@@ -29,6 +29,7 @@
 	},
 	"dependencies": {
 		"@formatjs/intl-localematcher": "^0.5.4",
+		"@napi-rs/keyring": "^2.1.2",
 		"@sentry/electron": "^8.5.0",
 		"@vscode/sudo-prompt": "^9.3.2",
 		"@wordpress/i18n": "^6.30.0",

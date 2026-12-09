@@ -78,7 +78,7 @@ export function DestinationChooser( {
 				trailing={
 					<>
 						{ live && <span className={ styles.chooserLive }>{ __( 'Live' ) }</span> }
-						<ChevronRightIcon data-navigation-chevron />
+						<ChevronRightIcon />
 					</>
 				}
 			/>

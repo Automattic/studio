@@ -13,7 +13,7 @@ import {
 	IconButton,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { GlobeIcon, PlusIcon, PlayIcon, UnlockIcon } from '@studio/ds/icons';
+import { PlusIcon, UnlockIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
@@ -128,17 +128,14 @@ interface ComposerProps {
 	ariaLabel?: string;
 	// The placeholder describes work in progress (e.g. the site starting).
 	placeholderBusy?: boolean;
-	// Offers the auto-start preference, for a chat on a local site.
-	canAutoStart?: boolean;
 	onStartSite?: () => void;
 	onStopSite?: () => void;
 	onAnnotate?: () => void;
 	annotationDisabled?: boolean;
 	siteActionDisabled?: boolean;
 	isSiteStarting?: boolean;
-	// The site the chat works on; a chat on the live site can switch back to local.
+	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
-	onEnvironmentChange?: ( environment: 'local' | 'live' ) => void;
 	// Where files can be dropped; the composer itself when absent.
 	dropTarget?: HTMLElement | null;
 	// The site whose preview annotations go out with the next message.
@@ -183,7 +180,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		placeholder: placeholderOverride,
 		ariaLabel,
 		placeholderBusy = false,
-		canAutoStart = false,
 		onStartSite,
 		onStopSite,
 		onAnnotate,
@@ -191,7 +187,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteActionDisabled = false,
 		isSiteStarting = false,
 		environment = 'local',
-		onEnvironmentChange,
 		dropTarget,
 		annotationSiteId,
 		onModelChange,
@@ -265,15 +260,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 
 	const { data: preferences } = useUserPreferences();
 	const savePreferences = useSaveUserPreferences();
-	const autoStartOn = canAutoStart && preferences?.autoStartSiteOnChat === true;
-	const setAutoStart = ( autoStartSiteOnChat: boolean ) =>
-		savePreferences.mutate( { autoStartSiteOnChat } );
 	// An older server doesn't know Auto, so its preferences leave it out.
 	const canAutoMode = ! isField && typeof preferences?.agentAutoMode === 'boolean';
 	const autoModeOn = canAutoMode && preferences?.agentAutoMode === true;
 	const setAutoMode = ( agentAutoMode: boolean ) => savePreferences.mutate( { agentAutoMode } );
 
-	// A chat on the live site doesn't work in the local site's folder.
+	// A chat on a live site doesn't work in a local site's folder.
 	const userSkills = useUserSkillCommands(
 		isField || environment === 'live' ? undefined : ownerSiteId
 	);
@@ -281,24 +273,18 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		value,
 		userSkills,
 		commands: getComposerCommands( {
-			canAutoStart,
 			panelCommand,
 			siteCommand,
 			canAnnotate: ! isField && !! onAnnotate,
 			canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
-			autoStartOn,
 			canAutoMode,
 			autoModeOn,
 			canChooseModel: showModelPicker && ! busy,
-			environment,
-			canChangeEnvironment: !! onEnvironmentChange,
 		} ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
 			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ) ||
-			( ( name === 'auto-start' || name === 'auto' ) &&
-				( ! preferences || savePreferences.isPending ) ) ||
-			( ( name === 'live' || name === 'local' ) && busy ),
+			( name === 'auto' && ( ! preferences || savePreferences.isPending ) ),
 	} );
 
 	const addSearch = sheet.addSearch;
@@ -336,12 +322,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				pendingCommandRef.current = () => setModelOpen( true );
 			} else if ( name === 'connect-provider' ) {
 				openSettings( 'providers', undefined, 'ai-providers' );
-			} else if ( name === 'local' ) {
-				onEnvironmentChange?.( name );
 			} else if ( name === 'panel' ) {
 				panelCommand?.run();
-			} else if ( name === 'auto-start' ) {
-				setAutoStart( true );
 			} else if ( name === 'auto' ) {
 				setAutoMode( ! autoModeOn );
 			} else if ( name === 'new' ) {
@@ -403,6 +385,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
+		pendingDroppedImages,
 		onFileInputChange,
 	} = useDraftAttachments( {
 		initialAttachments: initialDraft.attachments,
@@ -412,6 +395,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef,
 	} );
 	const hasAttachments = attachments.length > 0;
+	const isAttachingImage = pendingDroppedImages > 0;
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const account = aiSettings?.accounts[ sessionProvider ];
@@ -512,6 +496,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			const sentNotes = draftEdit.editing ? [] : getStagedAnnotations( annotationSiteId );
 			if (
 				sending ||
+				isAttachingImage ||
 				( ! trimmed &&
 					attachments.length === 0 &&
 					sentNotes.length === 0 &&
@@ -597,6 +582,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			value,
 			draftKey,
 			sending,
+			isAttachingImage,
 			attachments,
 			blockingNotice,
 			isOutOfCredits,
@@ -637,8 +623,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef.current?.focus();
 	}, [] );
 
-	const showStart = ! draftEdit.editing && ! busy && ! sending && ! hasContent && !! onStartSite;
-	const canSend = hasContent && ! sending;
+	const showStart =
+		! draftEdit.editing &&
+		! busy &&
+		! sending &&
+		! isAttachingImage &&
+		! hasContent &&
+		!! onStartSite;
+	const canSend = hasContent && ! sending && ! isAttachingImage;
 	const queueMessage = busy && ! ( answerQuestion && value.trim() );
 	const placeholder = answerQuestion
 		? __( 'Your answer' )
@@ -654,7 +646,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		: __( 'Send message' );
 	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
-	const canUseInline = ! isField && ! reply && ! shownAttachments.length && ! draftEdit.editing;
+	const canUseInline =
+		! isField && ! reply && ! shownAttachments.length && ! isAttachingImage && ! draftEdit.editing;
 	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
 
 	return (
@@ -738,9 +731,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							/>
 						</AttachmentChip>
 					) : null }
-					{ shownAttachments.length ? (
+					{ shownAttachments.length || isAttachingImage ? (
 						<AttachmentChips
 							attachments={ shownAttachments }
+							pendingDroppedImages={ pendingDroppedImages }
 							annotationsAttachment={ annotationsAttachment }
 							annotationSiteId={ annotationSiteId }
 							onRemove={ removeShownAttachment }
@@ -852,26 +846,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					</div>
 					<div className={ styles.leftActions }>
 						<Popover.Trigger render={ addButton } />
-						{ autoStartOn ? (
-							<ModeChip
-								icon={ PlayIcon }
-								label={ __( 'Auto-start' ) }
-								onRemove={ () => setAutoStart( false ) }
-							/>
-						) : null }
 						{ autoModeOn ? (
 							<ModeChip
 								icon={ UnlockIcon }
 								label={ __( 'Auto' ) }
 								onRemove={ () => setAutoMode( false ) }
-							/>
-						) : null }
-						{ environment === 'live' ? (
-							<ModeChip
-								icon={ GlobeIcon }
-								label={ __( 'Live' ) }
-								disabled={ busy || draftEdit.editing }
-								onRemove={ () => onEnvironmentChange?.( 'local' ) }
 							/>
 						) : null }
 						<input

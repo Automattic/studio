@@ -39,6 +39,7 @@ import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { exportStaticContent } from 'cli/lib/static-content';
+import { syncedSite } from '@studio/common/lib/sync/synced-site';
 import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { fetchSyncableSites, toLoggerError } from 'cli/lib/sync-api';
 import { selectSyncItemsForPush } from 'cli/lib/sync-selector';
@@ -279,7 +280,7 @@ async function runPush(
 	}
 
 	pushed.selection ??= classifySyncSelection( { optionsToSync, specificSelectionPaths } );
-	if ( provider === 'wpcom' && pushesDatabase( optionsToSync ) ) {
+	if ( sites.content === 'archive' && pushesDatabase( optionsToSync ) ) {
 		logger.reportWarning( getPushUsersWarning() );
 	}
 
@@ -712,11 +713,12 @@ async function recordSyncPushEvent( siteFolder: string, props: SyncEventProps ):
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const stopListeningForCancel = exitOnCancel();
 	try {
-		await runCommand( argv.path, argv.options, argv.remoteSite, defaultLogger, {
+		const remoteSite = await runCommand( argv.path, argv.options, argv.remoteSite, defaultLogger, {
 			includeOnly: argv.includeOnly,
 			dryRun: argv.dryRun,
 			review: reviewInTerminal,
 		} );
+		defaultLogger.reportResult( remoteSite && syncedSite( remoteSite ) );
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {
 			defaultLogger.reportError( error );

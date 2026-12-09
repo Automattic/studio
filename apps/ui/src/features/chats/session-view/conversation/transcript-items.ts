@@ -119,6 +119,104 @@ function isPromptEntry( entry: SessionEntry ): boolean {
 	);
 }
 
+function collectAssistantMessageItems(
+	items: RenderItem[],
+	entry: SessionEntry,
+	entryIndex: number,
+	resultsByToolCallId?: Map< string, NormalizedToolResult >
+): void {
+	const message = ( entry as { message?: unknown } ).message as PiAssistantMessageLike | undefined;
+	if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
+		return;
+	}
+	// A single assistant message can hold several text blocks split by tool
+	// calls. Copy must yield the whole message, so join every text block and
+	// hang one copy button off the last one rather than one per fragment.
+	const textBlocks = message.content.filter(
+		( block ) => block.type === 'text' && typeof block.text === 'string' && block.text.trim()
+	);
+	const fullMessageText = textBlocks
+		.map( ( block ) => ( block.text as string ).trim() )
+		.join( '\n\n' );
+	const lastTextBlock = textBlocks[ textBlocks.length - 1 ];
+
+	message.content.forEach( ( block, blockIndex ) => {
+		if ( block.type === 'text' && typeof block.text === 'string' ) {
+			const text = block.text.trim();
+			if ( text ) {
+				items.push( {
+					kind: 'assistant-text',
+					entryId:
+						isStreamingReply( entry ) || 'pendingPersistence' in entry ? undefined : entry.id,
+					key: `${ entryIndex }:${ blockIndex }:text`,
+					text,
+					messageText: fullMessageText,
+					copyText: block === lastTextBlock ? fullMessageText : undefined,
+					streaming: isStreamingReply( entry ) || undefined,
+				} );
+			}
+		} else if (
+			block.type === 'toolCall' &&
+			typeof block.id === 'string' &&
+			typeof block.name === 'string' &&
+			! HIDDEN_TOOL_ROWS.has( block.name )
+		) {
+			items.push( {
+				kind: 'tool-use',
+				key: `${ entryIndex }:${ blockIndex }:tool`,
+				name: block.name,
+				input: ( block.arguments as Record< string, unknown > ) ?? {},
+				result: resultsByToolCallId?.get( block.id ),
+			} );
+		}
+	} );
+}
+
+export function getStreamingTail( entries: SessionEntry[] ): SessionEntry | undefined {
+	const tail = entries.at( -1 );
+	if ( tail?.type !== 'message' || ! isStreamingReply( tail ) ) return;
+	const message = tail.message as PiAssistantMessageLike | undefined;
+	if (
+		message?.role === 'assistant' &&
+		Array.isArray( message.content ) &&
+		message.content.every( ( block ) => block.type === 'text' )
+	) {
+		return tail;
+	}
+}
+
+export function appendStreamingReply(
+	items: TranscriptItem[],
+	reply: SessionEntry,
+	entryIndex: number,
+	startedAt: number | null
+): TranscriptItem[] {
+	const rendered: RenderItem[] = [];
+	collectAssistantMessageItems( rendered, reply, entryIndex );
+	const replyItems = rendered.filter( ( item ) => item.kind === 'assistant-text' );
+	for ( let index = items.length - 1; index >= 0; index-- ) {
+		const item = items[ index ];
+		if ( item.kind === 'activity' && item.status === 'running' ) {
+			if ( replyItems.length === 0 ) return items;
+			const next = [ ...items ];
+			next[ index ] = { ...item, items: [ ...item.items, ...replyItems ] };
+			return next;
+		}
+	}
+	// A reply can arrive immediately after a closed turn, before any other entries.
+	return [
+		...items,
+		{
+			kind: 'activity',
+			key: `${ entryIndex }:activity`,
+			status: 'running',
+			startedAt,
+			endedAt: null,
+			items: replyItems,
+		},
+	];
+}
+
 export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 	// First pass: collect tool_call_id → tool_result pairings so each
 	// `toolCall` row can render its output inline.
@@ -193,53 +291,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 		}
 
 		if ( entry.type === 'message' ) {
-			const message = ( entry as { message?: unknown } ).message as
-				| PiAssistantMessageLike
-				| undefined;
-			if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
-				continue;
-			}
-			// A single assistant message can hold several text blocks split by tool
-			// calls. Copy must yield the whole message, so join every text block and
-			// hang one copy button off the last one rather than one per fragment.
-			const textBlocks = message.content.filter(
-				( block ) => block.type === 'text' && typeof block.text === 'string' && block.text.trim()
-			);
-			const fullMessageText = textBlocks
-				.map( ( block ) => ( block.text as string ).trim() )
-				.join( '\n\n' );
-			const lastTextBlock = textBlocks[ textBlocks.length - 1 ];
-
-			message.content.forEach( ( block, blockIndex ) => {
-				if ( block.type === 'text' && typeof block.text === 'string' ) {
-					const text = block.text.trim();
-					if ( text ) {
-						items.push( {
-							kind: 'assistant-text',
-							entryId:
-								isStreamingReply( entry ) || 'pendingPersistence' in entry ? undefined : entry.id,
-							key: `${ entryIndex }:${ blockIndex }:text`,
-							text,
-							messageText: fullMessageText,
-							copyText: block === lastTextBlock ? fullMessageText : undefined,
-							streaming: isStreamingReply( entry ) || undefined,
-						} );
-					}
-				} else if (
-					block.type === 'toolCall' &&
-					typeof block.id === 'string' &&
-					typeof block.name === 'string' &&
-					! HIDDEN_TOOL_ROWS.has( block.name )
-				) {
-					items.push( {
-						kind: 'tool-use',
-						key: `${ entryIndex }:${ blockIndex }:tool`,
-						name: block.name,
-						input: ( block.arguments as Record< string, unknown > ) ?? {},
-						result: resultsByToolCallId.get( block.id ),
-					} );
-				}
-			} );
+			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId );
 			continue;
 		}
 

@@ -10,6 +10,12 @@
 	--surface: var( --popover );
 
 	position: relative;
+	isolation: isolate;
+}
+
+/* Paint the full focus ring over the adjoining edge of the command tray. */
+.root[data-tray-open] > .shell {
+	z-index: calc( var( --z-popover ) + 1 );
 }
 
 .root[data-tray-open]::before {
@@ -230,16 +236,21 @@
 }
 
 .searchableModelMenu {
-	inline-size: min( 17rem, var( --available-width ) );
+	inline-size: min( 12.5rem, var( --available-width ) );
 	min-inline-size: 0;
 }
 
 .modelResults {
 	overflow-y: auto;
-	max-height: min( 22rem, 45vh );
+	max-block-size: min( calc( 5 * var( --control-size ) ), 45vh );
 }
 .searchableModelMenu .modelResults {
 	margin-block-start: var( --space-1 );
+}
+.searchableModelMenu .modelLabel {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .modelDetail {
 	color: var( --muted-foreground );
@@ -264,16 +275,6 @@
 .effortValue {
 	composes: modelDetail;
 	flex: 1;
-	text-align: end;
-}
-
-.catalogRow {
-	display: grid;
-	grid-template-columns: auto minmax( 0, 1fr ) auto;
-	padding-inline-end: var( --control-icon-padding );
-}
-.catalogRow > .modelDetail {
-	margin-inline-start: var( --space-2_5 );
 	text-align: end;
 }
 
@@ -307,6 +308,10 @@
 
 .modelPin[data-highlighted] {
 	color: var( --foreground );
+}
+
+.modelPin > svg {
+	color: inherit;
 }
 
 @media ( hover: hover ) {

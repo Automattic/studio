@@ -40,7 +40,6 @@ const COMMAND_ICONS: IconMap = {
 	start: PlayIcon,
 	stop: SquareIcon,
 	annotate: AnnotateIcon,
-	'auto-start': PlayIcon,
 	auto: UnlockIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ProvidersIcon,
@@ -55,25 +54,17 @@ export function getSkillIcon( name: string ) {
 
 // The composer's own actions, offered next to the skills.
 export function getComposerCommands( {
-	canAutoStart,
-	autoStartOn,
 	canAutoMode = false,
 	autoModeOn = false,
 	canChooseModel,
-	environment,
-	canChangeEnvironment,
 	panelCommand,
 	siteCommand,
 	canAnnotate,
 	canStartNewChat,
 }: {
-	canAutoStart: boolean;
-	autoStartOn: boolean;
 	canAutoMode?: boolean;
 	autoModeOn?: boolean;
 	canChooseModel: boolean;
-	environment: 'local' | 'live';
-	canChangeEnvironment: boolean;
 	panelCommand?: SkillSlashCommand;
 	siteCommand?: 'start' | 'stop';
 	canAnnotate?: boolean;
@@ -112,7 +103,6 @@ export function getComposerCommands( {
 					},
 			  ]
 			: [] ),
-		// Before Auto-start, so `/auto` picks it.
 		...( canAutoMode
 			? [
 					autoModeOn
@@ -130,15 +120,6 @@ export function getComposerCommands( {
 						  },
 			  ]
 			: [] ),
-		...( canAutoStart && ! autoStartOn
-			? [
-					{
-						name: 'auto-start',
-						displayName: __( 'Auto-start' ),
-						description: __( 'Start sites when you send a message.' ),
-					},
-			  ]
-			: [] ),
 		...( panelCommand ? [ panelCommand ] : [] ),
 		...( canChooseModel
 			? [
@@ -154,15 +135,6 @@ export function getComposerCommands( {
 			displayName: __( 'Connect more providers' ),
 			description: __( 'Use a subscription or API key.' ),
 		},
-		...( canChangeEnvironment && environment === 'live'
-			? [
-					{
-						name: 'local',
-						displayName: __( 'Work on local site' ),
-						description: __( 'Switch to your local copy.' ),
-					},
-			  ]
-			: [] ),
 	];
 }
 
@@ -172,13 +144,11 @@ export function getCommandGroups( {
 	skills,
 	matches,
 	searching = false,
-	isDisabled,
 }: {
 	addOpen: boolean;
 	skills: SkillSlashCommand[];
 	matches: SkillSlashCommand[];
 	searching?: boolean;
-	isDisabled: ( name: string ) => boolean;
 } ): CommandGroup[] {
 	const isSkill = ( command: SkillSlashCommand ) =>
 		skills.some( ( skill ) => skill.name === command.name );
@@ -190,7 +160,6 @@ export function getCommandGroups( {
 			icon: isSkill( command )
 				? getSkillIcon( command.name )
 				: COMMAND_ICONS[ command.name ] ?? SparklesIcon,
-			disabled: isDisabled( command.name ),
 		};
 	};
 	const actions = matches

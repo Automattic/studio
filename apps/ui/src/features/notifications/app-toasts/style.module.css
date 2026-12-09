@@ -109,9 +109,20 @@
 }
 
 @media ( prefers-reduced-motion: no-preference ) {
-	.toast[data-starting-style],
-	.toast[data-ending-style]:not( [data-swipe-direction] ) {
+	:where( .notices[data-placement='bottom-end'] )
+		.toast:is( [data-starting-style], [data-ending-style]:not( [data-swipe-direction] ) ) {
 		transform: translateY( var( --entry-offset ) );
+	}
+
+	/* Electron updates the title bar's drag region during layout. */
+	.notices[data-placement='top-center'] .viewport:not( [data-overflow] ) .toast {
+		transition-property: transform, height, opacity, inset-block-start;
+	}
+
+	.notices[data-placement='top-center']
+		.viewport:not( [data-overflow] )
+		.toast:is( [data-starting-style], [data-ending-style]:not( [data-swipe-direction] ) ) {
+		inset-block-start: calc( -1.5 * var( --height ) );
 	}
 
 	.toast[data-ending-style]:is( [data-swipe-direction='down'], [data-swipe-direction='up'] ) {

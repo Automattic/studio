@@ -8,13 +8,11 @@ interface SiteChatDraft {
 	model?: AiModelId;
 	provider?: ProviderId;
 	thinking?: ThinkingSetting;
-	activeEnvironment: 'local' | 'live';
-	lastSelectedWpcomSiteId?: number;
 	sessionId?: string;
 	pendingPrompt?: string;
 }
 
-const EMPTY_DRAFT: SiteChatDraft = { activeEnvironment: 'local' };
+const EMPTY_DRAFT: SiteChatDraft = {};
 
 export function useSiteChatDraft( siteId: string | undefined ) {
 	const queryClient = useQueryClient();

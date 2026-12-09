@@ -63,7 +63,7 @@ type ContextPopupProps = Omit<
 
 type PopupProps = ContextPopupProps & {
 	container?: ComponentPropsWithoutRef< typeof BaseMenu.Portal >[ 'container' ];
-	/** Side relative to the trigger. Defaults to `top` (opens upward). */
+	/** Side relative to the trigger. Defaults to `bottom`. */
 	side?: ComponentPropsWithoutRef< typeof BaseMenu.Positioner >[ 'side' ];
 	anchor?: ComponentPropsWithoutRef< typeof BaseMenu.Positioner >[ 'anchor' ];
 	align?: 'start' | 'center' | 'end';
@@ -80,7 +80,7 @@ type PopupProps = ContextPopupProps & {
 export function Popup( {
 	children,
 	container,
-	side = 'top',
+	side = 'bottom',
 	anchor,
 	align = 'start',
 	sideOffset = 4,

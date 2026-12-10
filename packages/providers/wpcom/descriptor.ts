@@ -155,5 +155,20 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 			site.syncSupport !== 'deleted' &&
 			site.syncSupport !== 'missing-permissions' &&
 			site.syncSupport !== 'unsupported',
+		// The agent works on a site's server, which a WordPress.com site has with hosting features.
+		liveIssue: ( site ) =>
+			site.isPressable || site.hostingFeatures !== false
+				? undefined
+				: {
+						message: __(
+							'Enable hosting features on WordPress.com to work on this site in WordPress Studio.'
+						),
+						link: {
+							title: __( 'Enable hosting features' ),
+							url: `https://my.wordpress.com/sites/${
+								URL.canParse( site.url ) ? new URL( site.url ).hostname : site.id
+							}?activate-hosting=true`,
+						},
+				  },
 	},
 };

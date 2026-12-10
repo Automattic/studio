@@ -96,6 +96,29 @@ describe( 'openSiteSsh', () => {
 		] );
 	} );
 
+	it( 'sends the key again while the connection is open, and follows the SSH user it then gets', async () => {
+		vi.useFakeTimers();
+		try {
+			fakeClient();
+			const connection = ( await openSiteSsh( 'token', 42 ) )!;
+			const { post } = vi.mocked( wpcomClient ).mock.results[ 0 ].value.req;
+			post.mockResolvedValueOnce( { ...added, ssh_user: 'live.wordpress.com-studio-2' } );
+
+			await vi.advanceTimersByTimeAsync( 30 * 60 * 1000 );
+
+			expect( post ).toHaveBeenCalledTimes( 2 );
+			expect( post.mock.calls[ 1 ] ).toEqual( post.mock.calls[ 0 ] );
+			expect( connection.destination ).toBe( 'live.wordpress.com-studio-2@ssh.wp.com' );
+
+			await connection[ Symbol.asyncDispose ]();
+			await vi.advanceTimersByTimeAsync( 60 * 60 * 1000 );
+			// Only the removal followed.
+			expect( post ).toHaveBeenCalledTimes( 3 );
+		} finally {
+			vi.useRealTimers();
+		}
+	} );
+
 	it( "resolves to undefined, with SSH left as it is, when the site's plan has no SSH", async () => {
 		const calls = fakeClient( 'ssh_feature_missing' );
 

@@ -8,6 +8,9 @@ import type { SshConnection } from '../ssh/shell';
 // The host key every gateway of ssh.wp.com shares.
 const HOST_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEKFSysgfpefV2K8pKJH/CJnLagw9IztP/SYdg5kxlmr';
 
+// WordPress.com removes the key two hours after Studio last sent it.
+const RENEW_EVERY_MS = 30 * 60 * 1000;
+
 // A string as SSH encodes it: its length as a big-endian uint32, then its bytes.
 function sshString( value: Buffer | string ): Buffer {
 	const bytes = Buffer.from( value );
@@ -64,10 +67,11 @@ function errorCode( error: unknown ): unknown {
 }
 
 /**
- * How this computer reaches a site over SSH, for one push: gives the site a new key, which
- * WordPress.com removes on its own a while after the push, and turns SSH on for the site when it's
- * off. Resolves to undefined when the site's plan has no SSH. Disposing removes the key from the
- * site and this computer.
+ * How this computer reaches a site over SSH, for one push or one turn of a chat: gives the site a
+ * new key, under an SSH user of its own, so whatever else runs at the same time keeps its access.
+ * Turns SSH on for the site when it's off. Resolves to undefined when the site's plan has no SSH.
+ * The key lasts as long as the connection is open, and disposing removes it from the site and this
+ * computer; WordPress.com removes on its own the key of a Studio that quit first.
  */
 export async function openSiteSsh(
 	token: string,
@@ -103,7 +107,18 @@ export async function openSiteSsh(
 		identity.knownHosts,
 		`${ port === 22 ? host : `[${ host }]:${ port }` } ${ HOST_KEY }\n`
 	);
-	return {
+	// Sending the key again restarts its two hours. After this computer slept through them,
+	// WordPress.com adds it anew, which can be under another SSH user.
+	const renewal = setInterval( () => {
+		addKey().then(
+			( renewed ) => {
+				connection.destination = `${ renewed.ssh_user }@${ renewed.host }`;
+			},
+			() => undefined
+		);
+	}, RENEW_EVERY_MS );
+	renewal.unref();
+	const connection = {
 		destination: `${ user }@${ host }`,
 		...( port === 22 ? {} : { port } ),
 		path: '/srv/htdocs',
@@ -111,9 +126,11 @@ export async function openSiteSsh(
 		contentDir: '/srv/htdocs/wp-content',
 		identity,
 		async [ Symbol.asyncDispose ]() {
+			clearInterval( renewal );
 			await rm( dir, { recursive: true, force: true } );
 			// The key expires anyway.
 			await req.post( { ...route, method: 'DELETE' }, { sha256 }, {} ).catch( () => undefined );
 		},
 	};
+	return connection;
 }

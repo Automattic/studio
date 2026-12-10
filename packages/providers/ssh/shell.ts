@@ -471,12 +471,13 @@ fi` )
 		);
 	}
 	if ( state !== 'ready' ) {
+		// Under a name of its own until it's whole: two chats, or a chat and a push, can upload at once.
 		await ssh.transfer(
 			`set -e
 ${ studioBase( site.path ) }
 mkdir -p "$base/.studio-sync"
-cat > ${ phar }.part
-mv ${ phar }.part ${ phar }
+cat > ${ phar }.$$.part
+mv ${ phar }.$$.part ${ phar }
 for old in "$base"/.studio-sync/wp-cli-*.phar; do [ "$old" = ${ phar } ] || rm -f "$old"; done`,
 			{ stdin: createReadStream( file ) }
 		);

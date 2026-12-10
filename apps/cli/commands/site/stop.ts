@@ -11,6 +11,7 @@ import { getSiteDetails } from 'cli/lib/site-details';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { stopWarmWpCli } from 'cli/lib/warm-wp-cli';
 import {
 	getRunningSiteCount,
 	isServerRunning,
@@ -56,6 +57,7 @@ export async function runCommand(
 	siteFolder: string | undefined,
 	logger: Logger< LoggerAction > = defaultLogger
 ): Promise< void > {
+	stopWarmWpCli( target === Mode.STOP_SINGLE_SITE ? siteFolder : undefined );
 	// Stopping everything is the quit path — it kills the daemon outright, so
 	// there is no per-site operation to take (and taking one for every site could
 	// block on an operation this is about to terminate anyway).

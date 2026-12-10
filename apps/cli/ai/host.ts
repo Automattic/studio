@@ -51,6 +51,7 @@ import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
 import { recordTracksEvent, withTracksProps } from 'cli/lib/tracks';
+import { runWarmWpCli } from 'cli/lib/warm-wp-cli';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { coerceWpVersionOption, resolveReleasedWpVersion } from 'cli/lib/wp-version-option';
 import { authRequiredError } from 'cli/lib/wpcom-auth';
@@ -189,7 +190,13 @@ export const cliAgentHost: StudioAgentHost = {
 		wpCli: ( site, args, signal ) =>
 			withDaemon( async () => {
 				signal?.throwIfAborted();
-				await using command = await runWpCliCommand( await getSiteByFolder( site.path ), args );
+				const configSite = await getSiteByFolder( site.path );
+				const warm = await runWarmWpCli( configSite, args, { signal } );
+				signal?.throwIfAborted();
+				if ( warm ) {
+					return warm;
+				}
+				await using command = await runWpCliCommand( configSite, args );
 				const stop = () => command[ Symbol.dispose ]();
 				signal?.addEventListener( 'abort', stop, { once: true } );
 				try {

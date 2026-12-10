@@ -38,7 +38,8 @@ describe( 'teeToBoundedTail', () => {
 		source.end();
 
 		expect( await readText( tail ) ).toBe( output.subarray( -( 1024 * 1024 ) ).toString() );
-		expect( Buffer.concat( received ) ).toEqual( output );
+		// Compare bytes without walking a megabyte of Buffer properties in the matcher.
+		expect( Buffer.concat( received ).equals( output ) ).toBe( true );
 	} );
 
 	it( 'propagates a destination error and destroys the source', async () => {

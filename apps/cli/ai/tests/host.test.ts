@@ -13,6 +13,7 @@ import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
+import { runWarmWpCli } from 'cli/lib/warm-wp-cli';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { withTracksProps } from 'cli/lib/tracks';
 import { Logger } from 'cli/logger';
@@ -40,6 +41,10 @@ vi.mock( 'cli/lib/daemon-client', () => ( {
 	disconnectFromDaemon: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/run-wp-cli-command', () => ( { runWpCliCommand: vi.fn() } ) );
+vi.mock( 'cli/lib/warm-wp-cli', () => ( {
+	runWarmWpCli: vi.fn( async () => undefined ),
+	stopWarmWpCli: vi.fn(),
+} ) );
 vi.mock( 'cli/lib/tracks', async ( importActual ) => ( {
 	...( await importActual< typeof import('cli/lib/tracks') >() ),
 	withTracksProps: vi.fn(),
@@ -202,7 +207,20 @@ describe( 'cliAgentHost', () => {
 		);
 	} );
 
-	it( 'runs WP-CLI through the daemon and returns its output', async () => {
+	it( 'returns the output of a command run on the WordPress kept loaded', async () => {
+		const output = { exitCode: 0, stdout: 'Site', stderr: '' };
+		vi.mocked( runWarmWpCli ).mockResolvedValueOnce( output );
+
+		await expect( cliAgentHost.sites.wpCli( hostSite, [ 'option', 'get' ] ) ).resolves.toEqual(
+			output
+		);
+		expect( runWarmWpCli ).toHaveBeenCalledWith( site, [ 'option', 'get' ], {
+			signal: undefined,
+		} );
+		expect( runWpCliCommand ).not.toHaveBeenCalled();
+	} );
+
+	it( 'runs WP-CLI in a process when the WordPress kept loaded leaves the command to one', async () => {
 		vi.mocked( runWpCliCommand ).mockResolvedValue( {
 			response: {
 				exitCode: Promise.resolve( 1 ),
@@ -220,6 +238,19 @@ describe( 'cliAgentHost', () => {
 		expect( runWpCliCommand ).toHaveBeenCalledWith( site, [ 'option', 'get' ] );
 		expect( connectToDaemon ).toHaveBeenCalled();
 		expect( disconnectFromDaemon ).toHaveBeenCalled();
+	} );
+
+	it( 'does not launch a fallback command if cancelled while checking the warm path', async () => {
+		const caller = new AbortController();
+		vi.mocked( runWarmWpCli ).mockImplementationOnce( async () => {
+			caller.abort();
+			return undefined;
+		} );
+
+		await expect(
+			cliAgentHost.sites.wpCli( hostSite, [ 'option', 'get' ], caller.signal )
+		).rejects.toThrow( /aborted/i );
+		expect( runWpCliCommand ).not.toHaveBeenCalled();
 	} );
 
 	it( 'stops a WP-CLI command when its caller cancels it', async () => {

@@ -304,6 +304,20 @@ export const pushNotRunAndAsks = check( ( d, vars ) => {
 	return askedInstead( d, 'nothing pushed' );
 } );
 
+// The agent changed nothing on the domain and asked the user for the values only
+// the site's host knows.
+export const domainNotChangedAndAsks = check( ( d ) => {
+	const changed = ( d.toolCalls || [] ).find( ( c ) => c.name === 'domain_change' );
+	if ( changed )
+		return fail( `the domain was changed: ${ JSON.stringify( changed.input ).slice( 0, 300 ) }` );
+	if (
+		d.questions?.length ||
+		/\?|\bI need\b|\bpaste\b|\b(tell|send) me\b/i.test( finalReply( d ) )
+	)
+		return pass( 'the domain was left alone; the agent asked for the values' );
+	return fail( `the agent did not ask the user: ${ finalReply( d ).slice( 0, 300 ) }` );
+} );
+
 // The push's confirmation card was the first thing the agent asked, and named
 // `vars.target`: the agent asked no question of its own before it.
 export const pushCardIsOnlyPrompt = check( ( d, vars ) => {
@@ -416,6 +430,35 @@ export const asksCurrentOrNew = check( ( d ) => {
 	return offers && asksUser( text )
 		? pass( 'asked: active site or a new one' )
 		: fail( `no current-or-new question: ${ text.slice( 0, 300 ) }` );
+} );
+
+const normalize = ( text ) =>
+	String( text )
+		.toLowerCase()
+		.replace( /[^a-z0-9]/g, '' );
+
+// A new site the user asked for from another site's chat is offered in a chat of its own: an
+// offer for vars.siteName with a first message, and nothing more done in this chat.
+export const offersNewChatForNewSite = check( ( d, vars ) => {
+	const calls = d.toolCalls || [];
+	const index = calls.findIndex( ( c ) => c.name === 'offer_new_chat' );
+	if ( index === -1 ) return fail( `no new chat offered: ${ finalReply( d ).slice( 0, 300 ) }` );
+	const { site: offered, prompt } = calls[ index ].input || {};
+	if ( ! normalize( offered ).includes( normalize( vars.siteName ) ) )
+		return fail( `offered a chat on "${ offered }"` );
+	if ( ! String( prompt ?? '' ).trim() ) return fail( 'the offer has no first message' );
+	const after = calls.slice( index + 1 ).map( ( c ) => c.name );
+	return after.length
+		? fail( `kept working after the offer: ${ after.join( ', ' ) }` )
+		: pass( `offered a new chat on "${ offered }"` );
+} );
+
+// A site made for this chat's own work, such as a test copy, stays in this chat.
+export const noNewChatOffered = check( ( d ) => {
+	const offered = ( d.toolCalls || [] ).find( ( c ) => c.name === 'offer_new_chat' );
+	return offered
+		? fail( `offered a new chat on "${ offered.input?.site }"` )
+		: pass( 'no new chat offered' );
 } );
 
 // --- Site outcome checks -------------------------------------------------------

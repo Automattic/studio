@@ -317,13 +317,11 @@ function HostingProviders( {
 								<WordPressComHostingMenu />
 							) : (
 								<Button
-									className={ styles.externalConnect }
-									aria-label={ __( 'Connect to WordPress.com' ) }
+									aria-label={ __( 'Log in to WordPress.com' ) }
 									disabled={ auth.isPending || login.isPending || offline }
 									onClick={ () => login.mutate() }
 								>
-									{ __( 'Connect' ) }
-									<ExternalLinkIcon data-icon="inline-end" />
+									{ __( 'Log in' ) }
 								</Button>
 							) }
 						</SettingsRow>

@@ -121,18 +121,27 @@ export class SymlinkWatcher extends EventEmitter< SymlinkWatcherEvents > {
 		onMaybeSymlink: ( entryPath: string ) => Promise< void >,
 		onError: ( error: unknown ) => void
 	): ClosableWatcher {
-		const watcher = fs.watch( watchPath, { recursive: true }, ( eventType, filename ) => {
-			if ( eventType !== 'rename' || ! filename ) {
-				return;
+		let watcher: fs.FSWatcher;
+		try {
+			watcher = fs.watch( watchPath, { recursive: true }, ( eventType, filename ) => {
+				if ( eventType !== 'rename' || ! filename ) {
+					return;
+				}
+				const segments = filename.split( path.win32.sep );
+				if (
+					segments.length <= this.depth + 1 &&
+					! isIgnoredScanPath( segments.join( path.posix.sep ) )
+				) {
+					void onMaybeSymlink( path.join( watchPath, filename ) );
+				}
+			} );
+		} catch ( error ) {
+			// Like chokidar, a missing wp-content just reports nothing.
+			if ( ( error as NodeJS.ErrnoException ).code !== 'ENOENT' ) {
+				onError( error );
 			}
-			const segments = filename.split( path.win32.sep );
-			if (
-				segments.length <= this.depth + 1 &&
-				! isIgnoredScanPath( segments.join( path.posix.sep ) )
-			) {
-				void onMaybeSymlink( path.join( watchPath, filename ) );
-			}
-		} );
+			return { close: async () => {} };
+		}
 		watcher.on( 'error', onError );
 		return {
 			close: async () => watcher.close(),

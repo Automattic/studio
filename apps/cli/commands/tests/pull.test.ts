@@ -489,51 +489,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 		}
 	} );
 
-	it( "refuses to place pulled core that doesn't run the remote's version, changing nothing", async () => {
-		const technicalSiteDirectory = fs.mkdtempSync(
-			path.join( os.tmpdir(), 'studio-import-pull-core-version-' )
-		);
-		const sitePath = path.join( technicalSiteDirectory, 'site' );
-		fs.mkdirSync( path.join( sitePath, 'wp-includes' ), { recursive: true } );
-		fs.writeFileSync(
-			path.join( sitePath, 'wp-includes', 'version.php' ),
-			"<?php\n$wp_version = '7.1.3';\n"
-		);
-		stubReprint( sitePath );
-
-		try {
-			await expect(
-				runFullPull(
-					{
-						sitePath,
-						technicalSiteDirectory,
-						stateDirectory: path.join( technicalSiteDirectory, 'state' ),
-						localUrl: 'http://localhost:8881',
-					},
-					'https://example.com/?reprint-api-jetpack',
-					false,
-					false,
-					{},
-					{
-						...knownContentDirMetadata,
-						sourceSite: { ...knownContentDirMetadata.sourceSite, wordpressVersion: '7.1.5' },
-					}
-				)
-			).rejects.toThrow( 'The pulled WordPress core' );
-
-			expect(
-				fs.readFileSync( path.join( sitePath, 'wp-includes', 'version.php' ), 'utf8' )
-			).toContain( '7.1.3' );
-			expect(
-				fs.existsSync(
-					path.join( sitePath, 'wordpress', 'core', PULLED_CORE_VERSION, 'wp-login.php' )
-				)
-			).toBe( true );
-		} finally {
-			fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
-		}
-	} );
-
 	it( 'finishes placing core on resume after a pull stopped partway through it', async () => {
 		const technicalSiteDirectory = fs.mkdtempSync(
 			path.join( os.tmpdir(), 'studio-import-pull-core-resume-' )

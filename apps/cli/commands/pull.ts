@@ -5,7 +5,6 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
 import { encodePassword } from '@studio/common/lib/passwords';
 import { rememberRemoteSite } from '@studio/common/lib/remote-sites';
 import {
@@ -717,7 +716,6 @@ interface ReprintPullPlan {
 	filesArgs: string[];
 	/** Where `pull-files` writes the remote's core in the site folder, or null when unknown. */
 	pulledCoreDirectory: string | null;
-	remoteWpVersion: string | null;
 }
 
 /**
@@ -752,7 +750,6 @@ export function planReprintPull(
 		pullsCore,
 		filesArgs: filesSelectionArgs( selection, pullsCore ),
 		pulledCoreDirectory: pulledCoreDirectory( metadata.sitePath, reprintMetadata ),
-		remoteWpVersion: reprintMetadata.sourceSite.wordpressVersion,
 	};
 }
 
@@ -975,17 +972,6 @@ function placePulledCore( plan: ReprintPullPlan ): void {
 	const pulledCore = plan.pulledCoreDirectory;
 	if ( ! pulledCore || ! fs.existsSync( path.join( pulledCore, 'wp-includes', 'version.php' ) ) ) {
 		throw new LoggerError( __( 'The pulled WordPress core is incomplete.' ) );
-	}
-	const pulledVersion = getWordPressVersion( pulledCore );
-	if ( plan.remoteWpVersion && pulledVersion !== plan.remoteWpVersion ) {
-		throw new LoggerError(
-			sprintf(
-				/* translators: 1: a WordPress version, 2: the WordPress version the remote site runs */
-				__( 'The pulled WordPress core runs version %1$s instead of the remote site’s %2$s.' ),
-				pulledVersion,
-				plan.remoteWpVersion
-			)
-		);
 	}
 	// wp-includes goes last: until it does, the site's version.php says core is still to place.
 	const entries = fs

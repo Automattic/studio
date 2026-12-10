@@ -18,6 +18,18 @@
 	min-width: 0;
 }
 
+.connectToolbar {
+	flex-wrap: wrap;
+}
+
+.connectToolbar > :is( .search, .skeletonSearch ) {
+	flex-basis: 8rem;
+}
+
+.connectToolbar > .skeletonIconButton {
+	width: 7rem;
+}
+
 .sectionHeader h2 {
 	font-size: var( --text-sm );
 	font-weight: var( --font-weight-medium );

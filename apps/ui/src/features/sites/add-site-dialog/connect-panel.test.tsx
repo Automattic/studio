@@ -167,9 +167,11 @@ describe( 'ConnectPanel', () => {
 		expect( await screen.findByText( 'Recovered site' ) ).toBeVisible();
 	} );
 
-	it( 'refreshes the list', async () => {
+	it( 'refreshes the list from a button with a visible label', async () => {
 		const { connector } = setup( [ site( 1 ), site( 2 ) ] );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Refresh list' } ) );
+		const refresh = await screen.findByRole( 'button', { name: 'Refresh list' } );
+		expect( within( refresh ).getByText( 'Refresh list' ) ).toBeVisible();
+		fireEvent.click( refresh );
 		await waitFor( () => expect( connector.listAccountSites ).toHaveBeenCalledTimes( 2 ) );
 	} );
 } );

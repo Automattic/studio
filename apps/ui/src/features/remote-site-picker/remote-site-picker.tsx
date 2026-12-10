@@ -131,7 +131,11 @@ export function RemoteSitePickerSkeleton( {
 } ) {
 	return (
 		<div className={ styles.picker }>
-			<div className={ styles.toolbar } role="status" aria-label={ label }>
+			<div
+				className={ clsx( styles.toolbar, plain && styles.connectToolbar ) }
+				role="status"
+				aria-label={ label }
+			>
 				<Skeleton aria-hidden="true" className={ styles.skeletonSearch } />
 				<Skeleton aria-hidden="true" className={ styles.skeletonIconButton } />
 			</div>
@@ -232,7 +236,7 @@ export function RemoteSitePicker< Item >( {
 
 	return (
 		<div className={ styles.picker }>
-			<div className={ styles.toolbar }>
+			<div className={ clsx( styles.toolbar, connect && styles.connectToolbar ) }>
 				{ ( ! connect || items.length > 1 || needle ) && (
 					<InputGroup className={ styles.search }>
 						<InputGroupAddon>
@@ -247,13 +251,26 @@ export function RemoteSitePicker< Item >( {
 						/>
 					</InputGroup>
 				) }
-				<IconButton
-					variant="outline"
-					icon={ <RotateCwIcon /> }
-					label={ refreshing ? __( 'Refreshing…' ) : __( 'Refresh list' ) }
-					disabled={ disabled || refreshing }
-					onClick={ onRefresh }
-				/>
+				{ connect ? (
+					<Button
+						variant="outline"
+						loading={ refreshing }
+						loadingAnnouncement={ __( 'Refreshing…' ) }
+						disabled={ disabled }
+						onClick={ onRefresh }
+					>
+						{ ! refreshing && <RotateCwIcon data-icon="inline-start" /> }
+						{ __( 'Refresh list' ) }
+					</Button>
+				) : (
+					<IconButton
+						variant="outline"
+						icon={ <RotateCwIcon /> }
+						label={ refreshing ? __( 'Refreshing…' ) : __( 'Refresh list' ) }
+						disabled={ disabled || refreshing }
+						onClick={ onRefresh }
+					/>
+				) }
 			</div>
 			{ results }
 		</div>

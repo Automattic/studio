@@ -37,6 +37,7 @@ const KEEP_INFLIGHT_FETCH = { cancelRefetch: false } as const;
 
 const START_SITE_MUTATION_KEY = [ 'startSite' ] as const;
 const STOP_SITE_MUTATION_KEY = [ 'stopSite' ] as const;
+const SITE_CREATED_NOTICE_DELAY_MS = 320;
 // Keyed so progress survives navigation: a `useMutation` observer dies with the
 // component that created it, so a remounted screen would report "idle" while
 // the work is still running. Counting the mutation cache instead is the same
@@ -77,12 +78,17 @@ export function useCreateSite() {
 	const queryClient = useQueryClient();
 	return useMutation( {
 		mutationFn: ( params: CreateSiteParams ) => connector.createSite( params ),
-		onSuccess: ( site, { path } ) => {
+		onSuccess: async ( site, { path, flowType } ) => {
+			await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 			// translators: %s is the site name.
 			toast.success( sprintf( __( 'Site created: %s' ), site.name ), {
 				id: `create-site:${ path }`,
+				// Leave time for the dialog to navigate and the preview panel to open.
+				delayMs:
+					site.running && flowType !== 'import' && flowType !== 'sync'
+						? SITE_CREATED_NOTICE_DELAY_MS
+						: undefined,
 			} );
-			return queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 		},
 		onError: ( error, { name, path } ) =>
 			// translators: %s is the site name.

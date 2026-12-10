@@ -1,4 +1,4 @@
-export { AccountPrompt, AccountPromptDialog } from './account-prompt';
+export { AccountPrompt, AccountPromptArtwork, AccountPromptDialog } from './account-prompt';
 export { ProviderBetaBadge } from './provider-beta-badge';
 export { ProviderLogo } from '@/lib/provider-logo';
 export { SpacefastConnectDialog, ProviderConnectDialog } from './spacefast-connect-dialog';

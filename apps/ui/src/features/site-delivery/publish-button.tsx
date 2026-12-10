@@ -1633,7 +1633,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				/>
 			) }
 			<Dialog open={ previewLimitOpen } onOpenChange={ setPreviewLimitOpen }>
-				<DialogContent layout="confirmation" finalFocus={ trigger }>
+				<DialogContent layout="compact" finalFocus={ trigger }>
 					<DialogHeader>
 						<DialogTitle>{ __( 'Preview limit reached' ) }</DialogTitle>
 						<DialogDescription>

@@ -287,7 +287,7 @@ describe( 'useAgentRun queued handoff', () => {
 		expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
 	} );
 
-	it( 'restores the waiting batch when sending a regular message cannot dismiss its questions', async () => {
+	it( 'restores the waiting batch and holds the message when it cannot dismiss the questions', async () => {
 		const { connector } = await setup();
 		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Disconnected' ) );
 		act( () => {
@@ -307,7 +307,10 @@ describe( 'useAgentRun queued handoff', () => {
 				Q1: SKIPPED_QUESTION,
 			} )
 		);
-		await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '0' ) );
+		await waitFor( () =>
+			expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' )
+		);
+		expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' );
 		expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'pending-question' );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) );

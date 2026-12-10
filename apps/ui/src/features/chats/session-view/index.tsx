@@ -190,7 +190,8 @@ function SessionViewContent( {
 		() => new Set( pendingQuestions.map( ( q ) => q.question ) ),
 		[ pendingQuestions ]
 	);
-	const composerBusy = hasActiveRun || pendingQuestions.length > 0;
+	const waitingForAnswer = pendingQuestions.length > 0;
+	const composerBusy = hasActiveRun || waitingForAnswer;
 	const sendingFromQueue = sendingPrompt && queuedPrompts[ 0 ] === sendingPrompt;
 	const visibleQueuedPrompts = sendingFromQueue ? queuedPrompts.slice( 1 ) : queuedPrompts;
 	const resumeQueueAction =
@@ -293,7 +294,7 @@ function SessionViewContent( {
 		scrollNode,
 		sessionId: draftKey,
 		content: scrollContent,
-		paused: pendingQuestions.length > 0,
+		paused: waitingForAnswer,
 	} );
 	useSessionCommands( sessionId );
 	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
@@ -544,6 +545,7 @@ function SessionViewContent( {
 									prompts={ visibleQueuedPrompts }
 									onRemove={ removeQueuedPrompt }
 									pauseReason={ queuePauseReason }
+									waitingForAnswer={ waitingForAnswer }
 									busy={ hasActiveRun }
 									steeringAvailable={ steeringAvailable }
 									editingId={ editingQueuedPromptId }

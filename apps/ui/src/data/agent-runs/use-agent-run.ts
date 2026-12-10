@@ -144,7 +144,7 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			) {
 				const id = options.turnId ?? newId();
 				const previous = live.queuedPrompts.find( ( queued ) => queued.id === id );
-				const item = {
+				const item: QueuedPrompt = {
 					...options,
 					id,
 					prompt,
@@ -154,17 +154,20 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 					type: previous ? 'queue_update' : 'queue_append',
 					prompt: item,
 				} );
-				if ( live.pendingQuestions.length ) {
-					try {
-						await dismissUnansweredQuestions( sessionId );
-					} catch ( error ) {
-						if ( stateStore.getState()[ sessionId ]?.queuedPrompts.includes( item ) ) {
-							dispatchSession(
-								sessionId,
-								previous ? { type: 'queue_update', prompt: previous } : { type: 'queue_remove', id }
-							);
-						}
-						throw error;
+				if ( ! item.showInTranscript ) {
+					return;
+				}
+				try {
+					await dismissUnansweredQuestions( sessionId );
+				} catch {
+					// Delivery failed, but the queue can retain the message while the
+					// composer keeps any draft the user has started in the meantime.
+					if ( stateStore.getState()[ sessionId ]?.queuedPrompts.includes( item ) ) {
+						dispatchSession( sessionId, { type: 'queue_pause', reason: 'error' } );
+						dispatchSession( sessionId, {
+							type: 'queue_update',
+							prompt: { ...item, showInTranscript: false },
+						} );
 					}
 				}
 				return;

@@ -326,7 +326,9 @@ describe( 'Auth Login Command', () => {
 
 		it( 'does not record a prompt or an attempt for non-interactive auth-required errors', async () => {
 			await withTerminal( false, async () => {
-				await expect( requireAuthToken() ).rejects.toThrow();
+				await expect( requireAuthToken() ).rejects.toThrow(
+					'Run `studio auth login` in your own terminal'
+				);
 				expect( confirm ).not.toHaveBeenCalled();
 				expect( recordTracksEvent ).not.toHaveBeenCalled();
 			} );

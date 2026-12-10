@@ -105,6 +105,16 @@ export async function signInInteractively(
 	}
 }
 
+export function authRequiredError( failureCode = 'auth_required' ): LoggerError {
+	return new LoggerError(
+		__(
+			'Authentication required. Run `studio auth login` in your own terminal to sign in to WordPress.com.'
+		),
+		undefined,
+		failureCode
+	);
+}
+
 /**
  * Returns the stored WordPress.com token. When there is none and someone is at the terminal, offers
  * to sign them in and carries on with the command. Otherwise (declined, or the app, agents and
@@ -134,9 +144,5 @@ export async function requireAuthToken(
 			return signInInteractively( analytics );
 		}
 	}
-	throw new LoggerError(
-		__( 'Authentication required. Please log in with `studio auth login`.' ),
-		undefined,
-		failureCode
-	);
+	throw authRequiredError( failureCode );
 }

@@ -280,7 +280,11 @@ describe.each( [ 'old', 'new' ] as const )( 'authentication on the %s revisions'
 			expect( await listPreviews() ).toMatchObject( {
 				isError: true,
 				content: [
-					{ text: expect.stringMatching( /Authentication required.*studio auth login/i ) },
+					{
+						text: expect.stringMatching(
+							/Authentication required.*`studio auth login` in your own terminal/
+						),
+					},
 				],
 			} );
 

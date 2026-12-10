@@ -45,6 +45,11 @@ interface AddSiteContextValue {
 	source: SetupSource;
 	// Makes a chosen WordPress folder the source unless another source was picked.
 	adoptFolder: ( folder: SelectedSiteFolder ) => void;
+	folderResetKey: number;
+	clearSetupSource: () => void;
+	browseBlueprints: () => void;
+	onFile: ( file: File ) => void;
+	onFolder: () => Promise< void >;
 	createdSite?: CreatedSetupSite;
 	setCreatedSite: Dispatch< SetStateAction< CreatedSetupSite | undefined > >;
 	briefDraftKey: string;

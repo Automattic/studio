@@ -59,7 +59,7 @@ import { getUseCases } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
 import { BlueprintGallery } from './blueprint-gallery';
 import { ConnectPanel } from './connect-panel';
-import { AddSiteContext, type CreatedSetupSite } from './context';
+import { AddSiteContext, type CreatedSetupSite, type SetupSource } from './context';
 import { CreatePanel, mapBlueprintToFormValues } from './create-panel';
 import { ImportPanel } from './import-panel';
 import styles from './style.module.css';
@@ -170,7 +170,7 @@ export function AddSiteDialog() {
 	const [ isBlueprintValid, setIsBlueprintValid ] = useState( true );
 	const [ lastViewed, setLastViewed ] = useState< string >();
 	const [ setupDraft, setSetupDraft ] = useState< CreateSiteFormDraft >();
-	const { source, setSource, adoptFolder } = useSetupSource();
+	const { source, setSource, adoptFolder, folderResetKey, removeFolder } = useSetupSource();
 	const briefDraftKey = useId();
 	useEffect( () => {
 		if ( addSite ) return;
@@ -235,13 +235,31 @@ export function AddSiteDialog() {
 			setView( { name: 'setup', from: view } );
 		}
 	}, [ view, viewHistory, setView ] );
+	const selectSetupSource = useCallback(
+		( next: Exclude< SetupSource, { type: 'folder' } > ) => {
+			if ( view.name !== 'setup' && source.type === 'folder' ) {
+				setSetupDraft( ( current ) => {
+					if ( ! current?.isWordPress ) return current;
+					const {
+						path: _path,
+						isWordPress: _isWordPress,
+						matchSiteName: _matchSiteName,
+						...draft
+					} = current;
+					return draft;
+				} );
+			}
+			setSource( next );
+			showSetup();
+		},
+		[ setSource, showSetup, source.type, view.name ]
+	);
 	useEffect( () => {
 		if ( ! addSite || ! pendingBlueprint ) return;
-		setSource( { type: 'blueprint', blueprint: pendingBlueprint } );
 		pendingBlueprintSlot.clear( pendingBlueprint );
 		setIsBlueprintValid( true );
-		showSetup();
-	}, [ addSite, pendingBlueprint, setSource, showSetup ] );
+		selectSetupSource( { type: 'blueprint', blueprint: pendingBlueprint } );
+	}, [ addSite, pendingBlueprint, selectSetupSource ] );
 	useEffect( () => {
 		if ( ! addSite || ! pendingFolder ) return;
 		if ( view.name !== 'setup' || source.type === 'connect' ) {
@@ -253,18 +271,16 @@ export function AddSiteDialog() {
 		( blueprint: SelectedBlueprint ) => {
 			// For a Blueprint that didn't come through its details: an upload, or a link.
 			connector.prefetchBlueprintPackages?.( blueprint.blueprint );
-			setSource( { type: 'blueprint', blueprint } );
 			setIsBlueprintValid( true );
-			showSetup();
+			selectSetupSource( { type: 'blueprint', blueprint } );
 		},
-		[ connector, setIsBlueprintValid, setSource, showSetup ]
+		[ connector, selectSetupSource ]
 	);
 	const selectBackup = useCallback(
 		( backup: File | { name: string; path: string } ) => {
-			setSource( { type: 'import', backup } );
-			showSetup();
+			selectSetupSource( { type: 'import', backup } );
 		},
-		[ setSource, showSetup ]
+		[ selectSetupSource ]
 	);
 	const pendingBackup = useSyncExternalStore(
 		pendingBackupSlot.subscribe,
@@ -448,6 +464,18 @@ export function AddSiteDialog() {
 		setSetupDraft,
 		source,
 		adoptFolder,
+		folderResetKey,
+		clearSetupSource: () => {
+			cancelUpload();
+			if ( source.type === 'folder' ) removeFolder();
+			else setSource( { type: 'blank' } );
+		},
+		browseBlueprints: () => {
+			cancelUpload();
+			setView( { name: 'gallery' } );
+		},
+		onFile: handleSiteFile,
+		onFolder: handleFolder,
 		createdSite,
 		setCreatedSite,
 		briefDraftKey,
@@ -619,18 +647,8 @@ export function AddSiteDialog() {
 								setView( { name: 'gallery' } );
 							} }
 							onBlank={ () => {
-								if ( source.type === 'folder' && setupDraft?.isWordPress ) {
-									const {
-										path: _path,
-										isWordPress: _isWordPress,
-										matchSiteName: _matchSiteName,
-										...draft
-									} = setupDraft;
-									setSetupDraft( draft );
-								}
-								setSource( { type: 'blank' } );
 								setIsBlueprintValid( true );
-								showSetup();
+								selectSetupSource( { type: 'blank' } );
 							} }
 							onView={ ( blueprint ) => {
 								setLastViewed( blueprint.slug );
@@ -657,8 +675,7 @@ export function AddSiteDialog() {
 					{ view.name === 'connect' ? (
 						<ConnectPanel
 							onConnect={ ( provider, remote ) => {
-								setSource( { type: 'connect', provider, remote } );
-								showSetup();
+								selectSetupSource( { type: 'connect', provider, remote } );
 							} }
 						/>
 					) : null }

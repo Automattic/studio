@@ -14,7 +14,7 @@ import { CreateSiteForm } from '@/features/sites/create-site-form';
 import { usePendingSiteFolder } from '@/features/sites/pending-site-folder';
 import { useCanWorkOnSiteLive, useConnectSite } from './connect-site';
 import { useAddSite } from './context';
-import { SetupSourceSummary } from './setup-source-summary';
+import { SetupSourceField } from './setup-source-field';
 import { useSetupPrompt } from './use-setup-prompt';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { CreateSiteFormValues } from '@/features/sites/create-site-form';
@@ -56,6 +56,7 @@ export function CreatePanel() {
 		isBlueprintValid,
 		source,
 		adoptFolder,
+		folderResetKey,
 	} = useAddSite();
 	const [ restoredDraft ] = useState( setupDraft );
 	const { data: sites } = useSites();
@@ -145,11 +146,12 @@ export function CreatePanel() {
 					( ( source.type === 'blueprint' && ! selectedBlueprint ) || source.type === 'import' ) )
 			}
 			requiresCustomDomain={ requiresCustomDomain }
-			sourceControl={ <SetupSourceSummary /> }
+			sourceControl={ <SetupSourceField disabled={ submittedInitialValues !== null } /> }
 			submitLabel={ createsSite ? __( 'Create site' ) : undefined }
 			submittingLabel={ createsSite ? __( 'Creating site' ) : undefined }
 			onExistingChange={ setExisting }
 			onFolderChange={ adoptFolder }
+			resetPathKey={ folderResetKey }
 			requiresExistingPath={ source.type === 'folder' }
 			requiresEmptyPath={ !! remote || !! selectedBlueprint }
 			draft={ restoredDraft }

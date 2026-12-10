@@ -13,7 +13,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useState, Fragment, type ReactNode } from 'react';
 import styles from './style.module.css';
 
-function getRemoteSiteScreenshot( url: string ): string {
+export function getRemoteSiteScreenshot( url: string ): string {
 	return `https://s0.wp.com/mshots/v1/${ encodeURIComponent( url ) }?w=600&h=400`;
 }
 

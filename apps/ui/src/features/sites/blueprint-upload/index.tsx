@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
 import styles from './style.module.css';
 
-const SITE_FILE_UPLOAD_TYPES = [ '.json', ...ACCEPTED_ADD_SITE_FILE_TYPES ];
+export const SITE_FILE_UPLOAD_TYPES = [ '.json', ...ACCEPTED_ADD_SITE_FILE_TYPES ];
 
 interface SiteFileUploadProps {
 	disabled?: boolean;

@@ -11,7 +11,7 @@ import { CreateSiteForm } from '@/features/sites/create-site-form';
 import { usePendingSiteFolder } from '@/features/sites/pending-site-folder';
 import { useAddSite, type SiteBackup } from './context';
 import styles from './import-panel.module.css';
-import { SetupSourceSummary } from './setup-source-summary';
+import { SetupSourceField } from './setup-source-field';
 import { useSetupPrompt } from './use-setup-prompt';
 import type { CreateSiteFormError, CreateSiteFormValues } from '@/features/sites/create-site-form';
 
@@ -183,7 +183,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				requiresEmptyPath
 				draft={ restoredDraft }
 				onDraftChange={ setSetupDraft }
-				sourceControl={ <SetupSourceSummary /> }
+				sourceControl={ <SetupSourceField disabled={ isWorking } /> }
 			>
 				{ prompt.field }
 			</CreateSiteForm>

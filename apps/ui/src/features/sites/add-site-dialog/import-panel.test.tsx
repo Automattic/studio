@@ -63,7 +63,7 @@ describe( 'Add site › Import', () => {
 				expect( screen.getByLabelText( 'Site folder' ) ).toHaveValue( previousPath );
 				expect( within( dialog ).getByText( backup.name ) ).toBeVisible();
 			} else {
-				await screen.findByText( 'Existing WordPress site:' );
+				await screen.findByText( 'Existing WordPress site' );
 				expect( screen.getByLabelText( 'Site folder' ) ).toHaveValue( '/projects/destination' );
 				expect( within( dialog ).queryByText( backup.name ) ).not.toBeInTheDocument();
 			}

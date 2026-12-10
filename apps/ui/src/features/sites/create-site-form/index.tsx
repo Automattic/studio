@@ -85,6 +85,7 @@ interface CreateSiteFormProps {
 	// Refuses a folder holding a WordPress site, for a site whose files come from elsewhere.
 	requiresEmptyPath?: boolean;
 	requiresExistingPath?: boolean;
+	resetPathKey?: number;
 	onFolderChange?: ( folder: SelectedSiteFolder ) => void;
 	// The fields edited in an earlier opening of the form, restored as edits.
 	draft?: CreateSiteFormDraft;
@@ -109,6 +110,7 @@ export function CreateSiteForm( {
 	onExistingChange,
 	requiresEmptyPath,
 	requiresExistingPath,
+	resetPathKey,
 	onFolderChange,
 	draft,
 	onDraftChange,
@@ -193,6 +195,22 @@ export function CreateSiteForm( {
 		requiresExistingPath
 	);
 
+	const previousResetKey = useRef( resetPathKey );
+	useEffect( () => {
+		if ( previousResetKey.current === resetPathKey ) return;
+		previousResetKey.current = resetPathKey;
+		dirtyFieldsRef.current.delete( 'path' );
+		isSubmitQueuedRef.current = false;
+		handleChangePartial( {
+			path: '',
+			hasCustomPath: false,
+			matchSiteName: false,
+			pathError: '',
+			isWordPress: false,
+			isPathPending: true,
+		} );
+	}, [ resetPathKey, handleChangePartial ] );
+
 	const handleChange = useCallback(
 		( update: Partial< FormData > ) => {
 			isSubmitQueuedRef.current = false;
@@ -261,7 +279,12 @@ export function CreateSiteForm( {
 		! isSubmitting &&
 		( advanced.open || ( advancedAttention !== advanced.attention && !! advancedAttention ) );
 	useEffect( () => onExistingChange?.( existing ), [ existing, onExistingChange ] );
+	const lastFolderReset = useRef( resetPathKey );
 	useEffect( () => {
+		if ( lastFolderReset.current !== resetPathKey ) {
+			lastFolderReset.current = resetPathKey;
+			return;
+		}
 		if ( existing && ! pathError )
 			onFolderChange?.( {
 				path: data.path,
@@ -269,7 +292,7 @@ export function CreateSiteForm( {
 				isEmpty: false,
 				isWordPress: true,
 			} );
-	}, [ existing, pathError, data.path, onFolderChange ] );
+	}, [ existing, pathError, data.path, onFolderChange, resetPathKey ] );
 	useEffect( () => {
 		const values = {
 			...getSubmittedValues( data ),

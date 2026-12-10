@@ -181,7 +181,9 @@ describe( 'Add site flow', () => {
 			fireEvent.click( screen.getByRole( 'tab', { name: 'Connect' } ) );
 			fireEvent.click( await screen.findByRole( 'button', { name: /Remote site/ } ) );
 			await screen.findByRole( 'heading', { name: 'Set up your WordPress' } );
-			expect( screen.queryByRole( 'img', { name: 'Site preview' } ) ).not.toBeInTheDocument();
+			const source = within( screen.getByRole( 'group', { name: 'Start from (optional)' } ) );
+			expect( source.getByRole( 'img', { name: 'Site preview' } ) ).toBeVisible();
+			expect( source.getByText( remote.url ) ).toBeVisible();
 			await submit();
 			await waitFor( () =>
 				expect( connector.trackEvent ).toHaveBeenCalledWith(

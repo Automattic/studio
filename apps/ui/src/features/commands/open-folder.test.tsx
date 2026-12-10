@@ -44,7 +44,7 @@ describe( 'Open Folder', () => {
 		connector.selectSiteFolder.mockResolvedValueOnce( folder );
 		act( () => connector.emit( 'onOpenFolder' ) );
 		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
-		await within( dialog ).findByText( 'Existing WordPress site:' );
+		await within( dialog ).findByText( 'Existing WordPress site' );
 		expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( folder.name );
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Advanced' } ) );
 		expect( screen.getByLabelText( 'Site folder' ) ).toHaveAttribute( 'title', folder.path );

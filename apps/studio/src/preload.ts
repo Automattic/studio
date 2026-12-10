@@ -42,6 +42,11 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'getSitePublishStatus', siteId, remoteSiteId, provider ),
 	getPreviewStatus: ( hostname ) => ipcRendererInvoke( 'getPreviewStatus', hostname ),
 	deleteAllSnapshots: () => ipcRendererInvoke( 'deleteAllSnapshots' ),
+	searchDomains: ( query, remoteSiteId ) =>
+		ipcRendererInvoke( 'searchDomains', query, remoteSiteId ),
+	listSiteDomains: ( remoteSiteId ) => ipcRendererInvoke( 'listSiteDomains', remoteSiteId ),
+	addDomainToCart: ( domain, remoteSiteId ) =>
+		ipcRendererInvoke( 'addDomainToCart', domain, remoteSiteId ),
 	getSiteDetails: () => ipcRendererInvoke( 'getSiteDetails' ),
 	setSiteFrontendAdminBar: ( siteId, hidden ) =>
 		ipcRendererInvoke( 'setSiteFrontendAdminBar', siteId, hidden ),

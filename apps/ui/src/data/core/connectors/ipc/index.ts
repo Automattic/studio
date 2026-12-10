@@ -153,6 +153,7 @@ export function createIpcConnector(): Connector {
 			skillEditing: true,
 			checkpoints: true,
 			remoteChats: true,
+			domains: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -532,6 +533,15 @@ export function createIpcConnector(): Connector {
 		},
 		async getPreviewStatus( hostname ): Promise< PreviewStatus > {
 			return ( await ipcApi.getPreviewStatus( hostname ) ) as PreviewStatus;
+		},
+		async searchDomains( query, remoteSiteId ) {
+			return ipcApi.searchDomains( query, remoteSiteId );
+		},
+		async getSiteDomains( remoteSiteId ) {
+			return ipcApi.listSiteDomains( remoteSiteId );
+		},
+		async addDomainToCart( domain, remoteSiteId ) {
+			return ipcApi.addDomainToCart( domain, remoteSiteId );
 		},
 
 		// Remote sites

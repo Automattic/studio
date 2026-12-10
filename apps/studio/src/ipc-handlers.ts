@@ -300,6 +300,12 @@ export {
 	setUserPreferences,
 } from 'src/modules/user-settings/lib/ipc-handlers';
 
+export {
+	addDomainToCart,
+	listSiteDomains,
+	searchDomains,
+} from 'src/modules/domains/lib/ipc-handlers';
+
 export { importSite, exportSite } from 'src/modules/import-export/lib/ipc-handlers';
 
 export async function recordAnalyticsEvent(

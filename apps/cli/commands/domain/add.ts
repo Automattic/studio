@@ -223,6 +223,17 @@ export const registerCommand = ( yargs: StudioArgv ) =>
 					description: __( 'Open checkout in the browser. Use --no-open to print its link only' ),
 				} )
 				.option( 'remote-site', remoteSiteOption )
+				.option( 'source', {
+					type: 'string',
+					hidden: true,
+					description: __( 'The Studio surface that sold the domain, such as studio-app' ),
+					coerce: ( value?: string ) => {
+						if ( value !== undefined && ! /^[a-z][a-z0-9-]*$/.test( value ) ) {
+							throw new Error( __( 'The source is lowercase words joined by dashes.' ) );
+						}
+						return value;
+					},
+				} )
 				.option( 'format', formatOption ),
 		handler: async ( argv ) => {
 			const opened = argv.open && process.stdout.isTTY && argv.format === 'table';
@@ -236,6 +247,7 @@ export const registerCommand = ( yargs: StudioArgv ) =>
 						authCode: argv.authCode,
 						remoteSite: argv.remoteSite,
 						sitePath: argv.path,
+						...( argv.source && { attribution: { source: argv.source } } ),
 						...( process.stdin.isTTY && {
 							chooseKind: ( domain, kinds ) =>
 								select( {

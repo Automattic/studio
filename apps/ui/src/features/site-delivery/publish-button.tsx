@@ -68,6 +68,7 @@ import { useSiteSyncActivity } from '@/data/sync-activity';
 import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { SpacefastConnectDialog } from '@/features/account';
+import { GetDomainDialog, useDomainOffer, type DomainSiteTarget } from '@/features/domains';
 import { PreviewManagementDialog, type PreviewManagementAction } from '@/features/sharing';
 import { clearPublishSetupError, retryPublishSetup, usePublishSetupError } from '@/features/sync';
 import { DestinationActionsMenu } from './destination-actions-menu';
@@ -375,6 +376,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const [ previewsBeforeCreation, setPreviewsBeforeCreation ] = useState< Set< number > >();
 	const activePreviewCreation = useRef< Set< number > >( undefined );
 	const [ previewAction, setPreviewAction ] = useState< PreviewManagementAction | null >( null );
+	const [ domainTarget, setDomainTarget ] = useState< DomainSiteTarget >();
 	const [ removeTarget, setRemoveTarget ] = useState< {
 		target: PublishTarget;
 		hostname?: string;
@@ -462,6 +464,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		pullPreview ||
 		previewAction ||
 		removeTarget ||
+		domainTarget ||
 		previewLiveSite !== undefined ||
 		publishConfirmation ||
 		showingSpacefast
@@ -483,6 +486,12 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		activity?.kind === 'pending';
 	const disabled = pending || offline || busy || ( ! selected && connection.loading );
 	const selectedSignedOut = !! selected && ! connectedProviders.includes( selected.provider );
+	const domainOffer = useDomainOffer(
+		selected?.provider,
+		remote,
+		site.id,
+		open && ! selectedSignedOut
+	);
 	const resetClosedOptions = () => {
 		setPublicPreviewKey( undefined );
 		if ( ! publishingNewSite ) {
@@ -1165,6 +1174,17 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						} }
 					/>
 				) }
+				{ domainOffer && (
+					<DestinationRow
+						icon={ <PlusIcon /> }
+						label={ __( 'Get a domain' ) }
+						disabled={ disabled }
+						onClick={ () => {
+							close();
+							setDomainTarget( domainOffer );
+						} }
+					/>
+				) }
 				{ remote && SiteRows && (
 					<SiteRows
 						key={ remote.id }
@@ -1733,6 +1753,14 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						setPullPreview( undefined );
 						requestAnimationFrame( () => transferFocus()?.focus() );
 					} }
+				/>
+			) }
+			{ domainTarget && (
+				<GetDomainDialog
+					site={ domainTarget }
+					initialQuery={ site.name }
+					returnFocus={ trigger }
+					onClose={ () => setDomainTarget( undefined ) }
 				/>
 			) }
 			{ removeTarget?.target.remote && (

@@ -210,6 +210,7 @@ import {
 import { readGlobalStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource } from '@studio/common/sites/site-source';
+import { addDomainToCart, listSiteDomains, searchDomains } from '@studio/common/sites/domains';
 import {
 	deleteAllPreviewSites,
 	deletePreviewSite,
@@ -673,6 +674,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				agentSteering: true,
 				branchSession: true,
 				checkpoints: true,
+				domains: true,
 				remoteChats: true,
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
@@ -2447,6 +2449,50 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/snapshots/:hostname/status',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await getPreviewStatus( execute, req.params.hostname ) );
+		} )
+	);
+
+	// WordPress.com domains, for a site by its `remoteSiteId` or on their own.
+	const remoteSiteIdOf = ( value: unknown ) =>
+		typeof value === 'string' && /^\d+$/.test( value )
+			? Number( value )
+			: typeof value === 'number'
+			? value
+			: undefined;
+
+	api.get(
+		'/domains/search',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const query = typeof req.query.query === 'string' ? req.query.query.trim() : '';
+			if ( ! query ) {
+				res.status( 400 ).json( { error: 'query is required' } );
+				return;
+			}
+			res.json( await searchDomains( execute, query, remoteSiteIdOf( req.query.remoteSiteId ) ) );
+		} )
+	);
+
+	api.get(
+		'/domains/sites/:remoteSiteId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const remoteSiteId = remoteSiteIdOf( req.params.remoteSiteId );
+			if ( remoteSiteId === undefined ) {
+				res.status( 400 ).json( { error: 'remoteSiteId must be a number' } );
+				return;
+			}
+			res.json( await listSiteDomains( execute, remoteSiteId ) );
+		} )
+	);
+
+	api.post(
+		'/domains/cart',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { domain, remoteSiteId } = req.body as { domain?: unknown; remoteSiteId?: unknown };
+			if ( typeof domain !== 'string' || ! domain.trim() ) {
+				res.status( 400 ).json( { error: 'domain is required' } );
+				return;
+			}
+			res.json( await addDomainToCart( execute, domain, remoteSiteIdOf( remoteSiteId ) ) );
 		} )
 	);
 

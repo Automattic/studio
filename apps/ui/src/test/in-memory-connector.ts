@@ -347,6 +347,14 @@ export function createInMemoryConnector(
 			localChanged: null,
 			previewChanged: null,
 		} ),
+		searchDomains: async () => [],
+		getSiteDomains: async () => [],
+		addDomainToCart: async ( domain ) => ( {
+			domain,
+			kind: 'register',
+			onItsOwn: true,
+			checkoutUrl: 'https://wordpress.com/checkout/no-site',
+		} ),
 		getSiteVisibility: async () => {
 			throw new Error( 'Visibility unavailable' );
 		},

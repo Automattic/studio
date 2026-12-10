@@ -15,4 +15,6 @@ export const USER_SCOPED_QUERY_KEYS: ReadonlyArray< readonly string[] > = [
 	[ 'publish-target' ],
 	[ 'site-visibility' ],
 	[ 'preview-status' ],
+	[ 'site-domains' ],
+	[ 'domain-search' ],
 ];

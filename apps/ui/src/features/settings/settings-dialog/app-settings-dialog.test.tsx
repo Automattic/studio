@@ -1303,6 +1303,28 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( connector.setAiProvider ).not.toHaveBeenCalled();
 	} );
 
+	it( 'finds a domain on its own in Studio when the host can sell one', async () => {
+		const { connector } = await setup( {
+			section: 'providers',
+			overrides: { capabilities: { domains: true } as Connector[ 'capabilities' ] },
+		} );
+		await selectProviderSection( 'Hosting' );
+		fireEvent.click(
+			within( await findProviderRow( 'wpcom-hosting' ) ).getByRole( 'button', {
+				name: 'WordPress.com hosting actions',
+			} )
+		);
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Find a domain…' } ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Get a domain' } );
+		const search = within( dialog ).getByRole( 'searchbox', { name: 'Search domains' } );
+		fireEvent.change( search, { target: { value: 'lente' } } );
+		fireEvent.submit( search );
+		await waitFor( () =>
+			expect( connector.searchDomains ).toHaveBeenCalledWith( 'lente', undefined )
+		);
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+	} );
+
 	it( 'opens a direct link to a hosting connection and focuses its action', async () => {
 		await setup( { section: 'providers&settingsFocus=spacefast-provider' } );
 		await waitFor( () =>

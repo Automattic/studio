@@ -409,6 +409,12 @@
 	.button[data-loading-mode='replace'] {
 		position: relative;
 
+		.loadingLabel {
+			display: inline-flex;
+			align-items: center;
+			gap: inherit;
+		}
+
 		&[aria-busy='true'] {
 			.loadingLabel {
 				opacity: 0;

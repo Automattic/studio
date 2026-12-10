@@ -1,0 +1,70 @@
+.body {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-3 );
+	min-width: 0;
+}
+
+.results {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-1 );
+	max-height: 18rem;
+	overflow-y: auto;
+}
+
+.result {
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0;
+	width: 100%;
+	height: auto;
+	padding-block: var( --space-1_5 );
+	white-space: normal;
+	text-align: start;
+}
+
+.resultDomain {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	max-width: 100%;
+}
+
+.resultPrice {
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	font-weight: var( --font-weight-normal );
+	line-height: var( --text-xxs--line-height );
+}
+
+.resultPrice[data-free] {
+	color: var( --foreground );
+}
+
+.skeletonRow {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-1 );
+	padding: var( --space-2 );
+}
+
+.skeletonText {
+	height: var( --text-xs--line-height );
+}
+
+.state {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var( --space-2 );
+	margin: 0;
+	color: var( --muted-foreground );
+}
+
+.state p {
+	margin: 0;
+}
+
+.error {
+	margin: 0;
+	color: var( --destructive );
+}

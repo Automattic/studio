@@ -241,6 +241,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	let serverCapabilities: {
 		branchSession?: boolean;
 		checkpoints?: boolean;
+		domains?: boolean;
 		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
 		remoteChats?: boolean;
@@ -287,6 +288,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		skillEditing: ! remote,
 		// The server says in `init()`.
 		checkpoints: false,
+		domains: false,
 		remoteChats: ! remote,
 	};
 
@@ -301,6 +303,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
 			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
 			capabilities.checkpoints = serverCapabilities.checkpoints === true;
+			capabilities.domains = serverCapabilities.domains === true;
 			if ( remote ) {
 				const { version } = server;
 				agentSteering = serverCapabilities.agentSteering === true;
@@ -801,6 +804,22 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 		async getPreviewStatus( hostname ): Promise< PreviewStatus > {
 			return api< PreviewStatus >( `/snapshots/${ encodeURIComponent( hostname ) }/status` );
+		},
+		async searchDomains( query, remoteSiteId ) {
+			const params = new URLSearchParams( { query } );
+			if ( remoteSiteId !== undefined ) {
+				params.set( 'remoteSiteId', String( remoteSiteId ) );
+			}
+			return api( `/domains/search?${ params }` );
+		},
+		async getSiteDomains( remoteSiteId ) {
+			return api( `/domains/sites/${ remoteSiteId }` );
+		},
+		async addDomainToCart( domain, remoteSiteId ) {
+			return api( '/domains/cart', {
+				method: 'POST',
+				body: JSON.stringify( { domain, remoteSiteId } ),
+			} );
 		},
 		async getRemoteSites( provider, localSiteId ) {
 			return api(

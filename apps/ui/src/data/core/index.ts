@@ -13,6 +13,7 @@ export type {
 	ColorScheme,
 	Connector,
 	CreateSiteParams,
+	DomainCheckout,
 	InstalledApps,
 	LoadedAiSession,
 	TourProgress,

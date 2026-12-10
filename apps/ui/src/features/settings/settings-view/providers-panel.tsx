@@ -17,6 +17,7 @@ import {
 } from '@studio/ds/icons';
 import { getProvider, getProviderAccountLabel, getProviderSites } from '@studio/providers';
 import { __, _x } from '@wordpress/i18n';
+import { useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import {
 	useAiSettings,
@@ -28,6 +29,7 @@ import { useConnectedHostingProviders, useSitesProviders } from '@/data/queries/
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { ProviderBetaBadge } from '@/features/account';
+import { GetDomainDialog } from '@/features/domains';
 import { AiProviders } from './ai-panel';
 import { ProviderGroups } from './provider-groups';
 import { ProviderLogo } from './provider-logo';
@@ -227,31 +229,47 @@ function AiDefaults( {
 
 function WordPressComHostingMenu() {
 	const connector = useConnector();
+	const [ findingDomain, setFindingDomain ] = useState( false );
+	const trigger = useRef< HTMLButtonElement >( null );
+	const links = [
+		{ label: __( 'Manage sites' ), url: 'https://my.wordpress.com/sites' },
+		...( connector.capabilities.domains
+			? []
+			: [ { label: __( 'Find a domain' ), url: 'https://wordpress.com/domains/' } ] ),
+	];
 	return (
-		<Menu.Root>
-			<Menu.Trigger
-				render={
-					<IconButton
-						variant="outline"
-						icon={ <EllipsisVerticalIcon /> }
-						label={ __( 'WordPress.com hosting actions' ) }
-					/>
-				}
-			/>
-			<Menu.Popup side="bottom" align="end">
-				{ [
-					{ label: __( 'Manage sites' ), url: 'https://my.wordpress.com/sites' },
-					{ label: __( 'Find a domain' ), url: 'https://wordpress.com/domains/' },
-				].map( ( { label, url } ) => (
-					<Menu.Item key={ url } onClick={ () => void connector.openExternalUrl( url ) }>
-						{ label }
-						<Menu.Shortcut>
-							<ExternalLinkIcon data-icon="inline-end" />
-						</Menu.Shortcut>
-					</Menu.Item>
-				) ) }
-			</Menu.Popup>
-		</Menu.Root>
+		<>
+			<Menu.Root>
+				<Menu.Trigger
+					render={
+						<IconButton
+							ref={ trigger }
+							variant="outline"
+							icon={ <EllipsisVerticalIcon /> }
+							label={ __( 'WordPress.com hosting actions' ) }
+						/>
+					}
+				/>
+				<Menu.Popup side="bottom" align="end">
+					{ links.map( ( { label, url } ) => (
+						<Menu.Item key={ url } onClick={ () => void connector.openExternalUrl( url ) }>
+							{ label }
+							<Menu.Shortcut>
+								<ExternalLinkIcon data-icon="inline-end" />
+							</Menu.Shortcut>
+						</Menu.Item>
+					) ) }
+					{ connector.capabilities.domains && (
+						<Menu.Item onClick={ () => setFindingDomain( true ) }>
+							{ __( 'Find a domain…' ) }
+						</Menu.Item>
+					) }
+				</Menu.Popup>
+			</Menu.Root>
+			{ findingDomain && (
+				<GetDomainDialog returnFocus={ trigger } onClose={ () => setFindingDomain( false ) } />
+			) }
+		</>
 	);
 }
 

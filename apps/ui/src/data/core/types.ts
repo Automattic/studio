@@ -60,6 +60,7 @@ import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
 import type { SiteDesign } from '@studio/common/sites/site-design';
 import type { SiteEmail, SiteEmailSummary } from '@studio/common/sites/site-email';
+import type { DomainCheckout } from '@studio/common/sites/domains';
 import type { PreviewStatus } from '@studio/common/sites/snapshots';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 import type { Snapshot } from '@studio/common/types/snapshot';
@@ -75,9 +76,11 @@ import type {
 	AiModelId,
 	AiProviderId,
 	CatalogModel,
+	DomainAvailability,
 	PendingConnect,
 	ProviderId,
 	ProviderSites,
+	SiteDomain,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -97,6 +100,7 @@ export type { Snapshot } from '@studio/common/types/snapshot';
 export type { SnapshotUsage } from '@studio/common/lib/snapshots';
 export type { Checkpoint } from '@studio/common/sites/checkpoints';
 export type { PreviewStatus } from '@studio/common/sites/snapshots';
+export type { DomainCheckout } from '@studio/common/sites/domains';
 export type { PullSyncOptions, PushSyncOptions, SyncSite } from '@studio/common/types/sync';
 export type { RemoteSiteConnection } from '@studio/common/lib/remote-sites';
 export type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
@@ -249,6 +253,9 @@ interface ConnectorCapabilities {
 	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
 	// live mode needs. A Studio Cloud machine on an older Studio doesn't.
 	remoteChats: boolean;
+	// The host finds WordPress.com domains and adds them to the cart (`searchDomains`,
+	// `getSiteDomains`, `addDomainToCart`). A Studio Cloud machine on an older Studio doesn't.
+	domains?: boolean;
 }
 
 export interface Connector {
@@ -429,6 +436,13 @@ export interface Connector {
 		provider?: SitesProviderId
 	): Promise< { localChanged: boolean | null } >;
 	getPreviewStatus( hostname: string ): Promise< PreviewStatus >;
+
+	// WordPress.com domains, for a site by its ID or, without one, on their own. Adding one fills the
+	// cart and returns its checkout, which the user completes in a browser. Gated by
+	// `capabilities.domains`.
+	searchDomains( query: string, remoteSiteId?: number ): Promise< DomainAvailability[] >;
+	getSiteDomains( remoteSiteId: number ): Promise< Pick< SiteDomain, 'domain' | 'kind' >[] >;
+	addDomainToCart( domain: string, remoteSiteId?: number ): Promise< DomainCheckout >;
 
 	getSiteVisibility(
 		provider: SitesProviderId,

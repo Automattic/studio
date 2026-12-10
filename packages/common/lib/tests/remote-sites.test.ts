@@ -9,7 +9,11 @@ import {
 	forgetRemoteSite,
 	getRemoteSites,
 	rememberRemoteSite,
+	removeRemoteSite,
+	saveRemoteSite,
 } from '../remote-sites';
+import { listAccountSites } from '../../sites/remote-sites';
+import type { ProviderSites } from '@studio/providers';
 import type { SyncSite } from '../../types/sync';
 
 // As the account's site list returns it: without sync times.
@@ -227,4 +231,25 @@ it( 'keeps existing connections when a new destination is pushed from the CLI', 
 	expect( await getRemoteSites( 'spacefast', 'local-a' ) ).toMatchObject( [
 		{ id: 'space', localVersionId: 'new-version' },
 	] );
+} );
+
+const server: ProviderSites[ 'ssh' ] = {
+	id: 'deploy@example.com:/var/www/html',
+	name: 'Server',
+	url: 'https://server.example.com',
+	contentDir: '/var/www/html/wp-content',
+};
+
+const ssh = { id: 'ssh', sites: { list: async () => [] } } as unknown as Parameters<
+	typeof listAccountSites
+>[ 0 ];
+
+it( 'lists only the servers kept in live mode, and leaves connections when one is removed', async () => {
+	await connectPublishingSite( 'ssh', 'local-a', server );
+	expect( await listAccountSites( ssh ) ).toEqual( [] );
+	await saveRemoteSite( 'ssh', server );
+	expect( await listAccountSites( ssh ) ).toEqual( [ server ] );
+	await removeRemoteSite( 'ssh', server.id );
+	expect( await listAccountSites( ssh ) ).toEqual( [] );
+	expect( await getRemoteSites( 'ssh', 'local-a' ) ).toHaveLength( 1 );
 } );

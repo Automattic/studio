@@ -195,6 +195,21 @@ function PreferencesPanel( {
 						onChange={ ( locale ) => onChange( { locale } ) }
 					/>
 				</SettingsRow>
+				{ connector.capabilities.checkpoints && (
+					<SettingsRow
+						settingId="checkpoints-enabled"
+						title={ __( 'Save checkpoints automatically' ) }
+						description={ __(
+							'Saves each site before a chat message, pull or import, so you can restore it. Kept for 30 days.'
+						) }
+					>
+						<SettingsToggle
+							label={ __( 'Save checkpoints automatically' ) }
+							checked={ data.checkpointsEnabled }
+							onChange={ ( checkpointsEnabled ) => onChange( { checkpointsEnabled } ) }
+						/>
+					</SettingsRow>
+				) }
 				{ connector.capabilities.localMachine && (
 					<>
 						{ data.reprintPull !== undefined && (

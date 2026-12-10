@@ -1,4 +1,17 @@
-import { Badge, Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
+import {
+	AlertDialog,
+	Badge,
+	Button,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+	Menu,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@studio/ds';
 import {
 	ChevronDownIcon,
 	ExternalLinkIcon,
@@ -6,14 +19,18 @@ import {
 	LinkIcon,
 	PinIcon,
 	SquarePenIcon,
+	TrashIcon,
 	UnpinIcon,
 } from '@studio/ds/icons';
+import { getProvider, parseRemoteSite } from '@studio/providers';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { __ } from '@wordpress/i18n';
-import { useState, type ReactNode } from 'react';
+import { __, sprintf } from '@wordpress/i18n';
+import { useRef, useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
+import { invalidateAddedSites } from '@/data/queries/use-live-sites';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import styles from '../site-menu/style.module.css';
 import type { SiteDetails } from '@/data/core';
@@ -22,10 +39,13 @@ import type { SiteDetails } from '@/data/core';
 export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: () => void } = {} ) {
 	const connector = useConnector();
 	const navigate = useNavigate();
-	const preview = useOptionalSessionPreviewUI();
+	const preview = useSessionPreviewActions();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const { isPinned, togglePin } = useSidebarPins();
+	const [ removing, setRemoving ] = useState( false );
 	const url = site.url ?? '';
+	// A provider without an account lists the sites the user keeps in live mode, which they can remove.
+	const removable = ! getProvider( parseRemoteSite( site.id ).provider ).account;
 	return {
 		pinned: isPinned( sitePinKey( site.id ) ),
 		newChat: () => {
@@ -40,7 +60,59 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 			void connector.openExternalUrl( `${ url.replace( /\/+$/, '' ) }/wp-admin/` ),
 		copyLink: () => void connector.copyText( url ),
 		togglePin: () => togglePin( sitePinKey( site.id ) ),
+		remove: removable ? () => setRemoving( true ) : undefined,
+		// Rendered apart from the menu, which closes when the dialog opens.
+		removeDialog: removing && (
+			<RemoveLiveSiteDialog site={ site } onClose={ () => setRemoving( false ) } />
+		),
 	};
+}
+
+function RemoveLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: () => void } ) {
+	const connector = useConnector();
+	const queryClient = useQueryClient();
+	const cancel = useRef< HTMLButtonElement >( null );
+	const { provider, identifier } = parseRemoteSite( site.id );
+	const remove = useMutation( {
+		mutationFn: () => connector.removeRemoteSite( provider, identifier ?? '' ),
+		onSuccess: async () => {
+			await invalidateAddedSites( queryClient, provider );
+			onClose();
+		},
+	} );
+	return (
+		<AlertDialog open onOpenChange={ ( next ) => ! next && onClose() }>
+			<DialogContent layout="confirmation" initialFocus={ cancel }>
+				<DialogHeader>
+					<DialogTitle>
+						{ sprintf(
+							/* translators: %s: site name. */ __( 'Remove %s from WordPress Studio?' ),
+							site.name
+						) }
+					</DialogTitle>
+					<DialogDescription>
+						{ __(
+							'Its chats stay. Nothing changes on the server or in local sites connected to it, and you can add it again later.'
+						) }
+					</DialogDescription>
+				</DialogHeader>
+				{ remove.error && <p role="alert">{ remove.error.message }</p> }
+				<DialogFooter>
+					<Button ref={ cancel } disabled={ remove.isPending } onClick={ onClose }>
+						{ __( 'Cancel' ) }
+					</Button>
+					<Button
+						variant="accent"
+						loadingMode="replace"
+						loading={ remove.isPending }
+						onClick={ () => remove.mutate() }
+					>
+						{ __( 'Remove' ) }
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</AlertDialog>
+	);
 }
 
 export function LiveSiteMenuItems( {
@@ -71,6 +143,15 @@ export function LiveSiteMenuItems( {
 				<LinkIcon />
 				{ __( 'Copy link' ) }
 			</Menu.Item>
+			{ actions.remove && (
+				<>
+					<Menu.Separator />
+					<Menu.Item onClick={ actions.remove }>
+						<TrashIcon />
+						{ __( 'Remove from WordPress Studio' ) }
+					</Menu.Item>
+				</>
+			) }
 		</>
 	);
 }
@@ -108,6 +189,7 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 					<LiveSiteMenuItems actions={ actions } />
 				</Menu.Popup>
 			</Menu.Root>
+			{ actions.removeDialog }
 			<Tooltip>
 				<TooltipTrigger render={ <Badge variant="muted" /> }>{ __( 'Live' ) }</TooltipTrigger>
 				<TooltipContent side="bottom">

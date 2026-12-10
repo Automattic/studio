@@ -26,9 +26,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"%1$s が、このサイトに必要なポート%2$dを使用しています。終了してから、もう一度お試しください"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s を%3$d個中%2$d番目に移動しました。"
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"月間上限の残り%1$s (%2$sにリセット)"
 	],
@@ -41,14 +38,8 @@
 	"%d queued message": [
 		"キュー内のメッセージ%d件"
 	],
-	"%s (optional)": [
-		"%s (任意)"
-	],
 	"%s KB": [
 		"%s KB"
-	],
-	"%s actions": [
-		"%s の操作"
 	],
 	"%s credit": [
 		"%sクレジット"
@@ -506,9 +497,6 @@
 	"Connect your account to use its AI models in chat.": [
 		"アカウントを連携すると、その AI モデルをチャットで使用できます。"
 	],
-	"Connected to %s": [
-		"%s と連携しました"
-	],
 	"Connecting replaces the connected ChatGPT account.": [
 		"連携すると、連携済みの ChatGPT アカウントが置き換えられます。"
 	],
@@ -526,9 +514,6 @@
 	],
 	"Continue to Grok Build": [
 		"Grok Build に進む"
-	],
-	"Continue?": [
-		"続行しますか ?"
 	],
 	"Copy links": [
 		"リンクをコピー"
@@ -731,9 +716,6 @@
 	"Deactivate plugin": [
 		"プラグインを無効化"
 	],
-	"Decline": [
-		"拒否"
-	],
 	"Default": [
 		"デフォルト"
 	],
@@ -817,9 +799,6 @@
 	],
 	"Discard this annotation?": [
 		"この注釈を破棄しますか ?"
-	],
-	"Disconnect %s?": [
-		"%s との連携を解除しますか ?"
 	],
 	"Disconnect a provider": [
 		"プロバイダーの連携を解除"
@@ -950,9 +929,6 @@
 	"File…": [
 		"ファイル…"
 	],
-	"Find a domain": [
-		"ドメインを検索"
-	],
 	"Find on-page SEO issues.": [
 		"オンページ SEO の問題を見つけます。"
 	],
@@ -986,17 +962,11 @@
 	"Get ready to chat": [
 		"チャットの準備をしましょう"
 	],
-	"Getting started": [
-		"はじめに"
-	],
 	"Give it a moment, then try again.": [
 		"しばらくしてから、もう一度お試しください。"
 	],
 	"Google Gemini API key": [
 		"Google Gemini API キー"
-	],
-	"Got it": [
-		"了解"
 	],
 	"Grok Build": [
 		"Grok Build"
@@ -1196,9 +1166,6 @@
 	"Manage site options": [
 		"サイトのオプションを管理"
 	],
-	"Manage sites": [
-		"サイトを管理"
-	],
 	"Manage sites and run WP-CLI from your terminal.": [
 		"ターミナルからサイトを管理し、WP-CLI を実行します。"
 	],
@@ -1310,9 +1277,6 @@
 	"Open annotation browser": [
 		"注釈ブラウザーを開く"
 	],
-	"Open chat": [
-		"チャットを開く"
-	],
 	"Open documentation": [
 		"ドキュメントを開く"
 	],
@@ -1375,9 +1339,6 @@
 	],
 	"Other models": [
 		"その他のモデル"
-	],
-	"Out of credits": [
-		"クレジット切れ"
 	],
 	"Overwrite": [
 		"上書き"
@@ -1448,9 +1409,6 @@
 	"Preview limit reached": [
 		"プレビューの上限に達しました"
 	],
-	"Preview links": [
-		"プレビューリンク"
-	],
 	"Preview links expire after about a week without an update.": [
 		"プレビューリンクは、更新がないまま約1週間経つと期限切れになります。"
 	],
@@ -1483,9 +1441,6 @@
 	],
 	"Publish to %s again?": [
 		"もう一度 %s に公開しますか ?"
-	],
-	"Publish to %s?": [
-		"%s に公開しますか ?"
 	],
 	"Publish to Spacefast": [
 		"Spacefast に公開"
@@ -1532,9 +1487,6 @@
 	"Push site": [
 		"サイトをプッシュ"
 	],
-	"Queue": [
-		"キューに追加"
-	],
 	"Queue a message or manage queued work": [
 		"メッセージをキューに追加、またはキュー内の作業を管理"
 	],
@@ -1559,14 +1511,8 @@
 	"Remote environment: %s": [
 		"リモート環境: %s"
 	],
-	"Remove %s?": [
-		"%s を削除しますか ?"
-	],
 	"Remove Blueprint": [
 		"ブループリントを削除"
-	],
-	"Remove expired preview?": [
-		"期限切れのプレビューを削除しますか ?"
 	],
 	"Remove reply": [
 		"返信を削除"
@@ -1639,9 +1585,6 @@
 	],
 	"Responsive preview": [
 		"レスポンシブプレビュー"
-	],
-	"Restart to finish updating": [
-		"再起動して更新を完了"
 	],
 	"Restart to update": [
 		"再起動して更新"
@@ -1723,9 +1666,6 @@
 	],
 	"Sending message": [
 		"メッセージを送信中"
-	],
-	"Sending…": [
-		"送信中…"
 	],
 	"Server": [
 		"サーバー"
@@ -1867,9 +1807,6 @@
 	],
 	"Skip tour": [
 		"ツアーをスキップ"
-	],
-	"Skipped": [
-		"スキップ済み"
 	],
 	"Slash": [
 		"スラッシュ"
@@ -2252,9 +2189,6 @@
 	"Visit previews": [
 		"プレビューを表示"
 	],
-	"Visitors see a coming soon page.": [
-		"訪問者には近日公開ページが表示されます。"
-	],
 	"Visual Annotations": [
 		"ビジュアル注釈"
 	],
@@ -2353,9 +2287,6 @@
 	],
 	"You got %s free AI credit": [
 		"無料の AI クレジットを%s獲得しました"
-	],
-	"Your WordPress is public.": [
-		"WordPress サイトは公開されています。"
 	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"現在のプロバイダーはここでは利用できません。チャットでの編集を続けるには、別のプロバイダーと連携してください。"

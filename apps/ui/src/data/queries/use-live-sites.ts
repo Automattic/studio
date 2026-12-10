@@ -1,5 +1,6 @@
 import {
 	formatRemoteSite,
+	getProvider,
 	getProviderSites,
 	parseRemoteSite,
 	SITES_PROVIDER_IDS,
@@ -9,7 +10,11 @@ import {
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useConnector } from '@/data/core';
-import { accountSitesQuery, useConnectedHostingProviders } from '@/data/queries/use-remote-sites';
+import {
+	accountSitesQuery,
+	accountSitesQueryKey,
+	useConnectedHostingProviders,
+} from '@/data/queries/use-remote-sites';
 import { useSites } from '@/data/queries/use-sites';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
@@ -83,6 +88,15 @@ export function useLiveSites() {
 		isLoading: query.isLoading,
 		signedIn,
 	};
+}
+
+// After the user added a site of a provider without an account to live mode, or removed one.
+export async function invalidateAddedSites( queryClient: QueryClient, provider: SitesProviderId ) {
+	if ( getProvider( provider ).account ) return;
+	await Promise.all( [
+		queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } ),
+		queryClient.invalidateQueries( { queryKey: [ ...ACCOUNT_SITES_QUERY_KEY, 'live' ] } ),
+	] );
 }
 
 // The live site with that id, read through the account's cached sites.

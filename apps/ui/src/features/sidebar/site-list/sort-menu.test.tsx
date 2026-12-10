@@ -134,24 +134,26 @@ it( 'sorts live sites and searches the remote site palette by domain', async () 
 			preferences: { sidebarMode: 'live', sidebarSiteSort: 'status' },
 		},
 		{
-			listAccountSites: async () =>
-				[
-					{
-						id: 2,
-						name: 'Zeta',
-						url: 'https://alpha.example',
-						createdAt: '2025-01-01',
-						visibility: 'public',
-						syncSupport: 'syncable',
-					},
-					{
-						id: 1,
-						name: 'Eta',
-						url: 'https://eta.example',
-						visibility: 'private',
-						syncSupport: 'syncable',
-					},
-				] as never,
+			listAccountSites: async ( provider: string ) =>
+				( provider === 'wpcom'
+					? [
+							{
+								id: 2,
+								name: 'Zeta',
+								url: 'https://alpha.example',
+								createdAt: '2025-01-01',
+								visibility: 'public',
+								syncSupport: 'syncable',
+							},
+							{
+								id: 1,
+								name: 'Eta',
+								url: 'https://eta.example',
+								visibility: 'private',
+								syncSupport: 'syncable',
+							},
+					  ]
+					: [] ) as never,
 		}
 	);
 	renderApp( { connector, path: '/sites/a' } );

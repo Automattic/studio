@@ -244,7 +244,9 @@ export {
 	getSiteCreationVisibility,
 	getSiteVisibility,
 	setSiteVisibility,
+	addRemoteSite,
 	connectRemoteSite,
+	removeRemoteSite,
 	resolveRemoteSite,
 	runSitesAction,
 	createRemoteSite,
@@ -256,6 +258,15 @@ export {
 	pullSite,
 	pushSite,
 } from 'src/modules/sync/lib/ipc-handlers';
+
+export {
+	createCheckpoint,
+	deleteAllCheckpoints,
+	deleteCheckpoint,
+	getCheckpoints,
+	getCheckpointStorage,
+	restoreCheckpoint,
+} from 'src/modules/checkpoints/lib/ipc-handlers';
 
 export {
 	deleteAllSnapshots,

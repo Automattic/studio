@@ -4,6 +4,7 @@ import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { TracksAiIdentity } from '@studio/common/lib/record-tracks-event';
 import type { StudioChatArtifactWidgetDraft } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioToolProgressUpdate } from '@studio/agent/protocol/tool-progress';
+import type { LiveSiteAccess } from '@studio/providers';
 
 /**
  * Tool authors throw on failure; pi's loop catches and produces a tool-result
@@ -31,6 +32,9 @@ export interface ToolResult {
 	// Data for the host's MCP App, kept out of the model's context. Not
 	// `structuredContent`: Claude Code gives that to the model instead of `content`.
 	_meta?: Record< string, unknown >;
+	// The result as data, for a tool with an `outputSchema`. It says the same as `content`: an
+	// MCP client gives the model one or the other.
+	structuredContent?: Record< string, unknown >;
 	// Work the tool leaves running after it returns, settling with an optional
 	// report for the agent. A runtime that cannot wait for it later awaits it
 	// before answering.
@@ -47,13 +51,17 @@ export interface StudioToolResultDetails {
 interface ToolContext {
 	host: StudioAgentHost;
 	onProgress: ( message: string, update?: boolean ) => void;
+	// Aborts when the caller cancels the call. A tool passes it to the work that can stop.
+	signal?: AbortSignal;
 	// The agent session calling the tool, for the Tracks events its change records; absent until
 	// an MCP client is known.
 	tracks?: TracksAiIdentity;
+	// The live site the chat works on, which the tools that change a site reach through `openSite`.
+	liveSite?: LiveSiteAccess;
 }
 
 // What a caller of a bound tool passes; the host is already bound.
-type CallContext = Pick< ToolContext, 'onProgress' >;
+type CallContext = Partial< Pick< ToolContext, 'onProgress' | 'signal' > >;
 
 export type ToolHandler< TProps extends TProperties > = (
 	args: Static< TObject< TProps > >,
@@ -101,8 +109,19 @@ export const REMOTE_OVERWRITE: ToolAnnotations = {
 	openWorldHint: true,
 };
 
-export interface ToolOptions extends ToolPromptOptions {
+export interface ToolOptions< TProps extends TProperties = TProperties > extends ToolPromptOptions {
+	// A short name for people, which agent apps show in place of the tool's name (MCP `title`).
+	// For the tools a person asks for or approves, not for the agent's own steps. A function, so
+	// that it is translated when the tools are listed.
+	title?: () => string;
+	// The shape of the tool's `structuredContent`, for MCP clients that call tools from code.
+	// A client rejects a result that does not match it, so require only what is always there.
+	outputSchema?: TObject;
 	annotations: ToolAnnotations;
+	// The question to ask the user before the tool runs, in their language, for a runtime that
+	// asks it itself: `studio mcp`, with a client that shows forms. Studio Code asks with
+	// confirm_action instead.
+	confirmation?( args: Static< TObject< TProps > >, host: StudioAgentHost ): Promise< string >;
 	// The tool renders the site, so it runs only once the pending work of
 	// earlier tools, such as images still being generated, has settled.
 	settlesPendingWork?: boolean;
@@ -110,7 +129,7 @@ export interface ToolOptions extends ToolPromptOptions {
 
 // A tool as defined: everything but the host it runs against.
 export interface StudioToolDefinition< TProps extends TProperties = TProperties >
-	extends ToolOptions {
+	extends ToolOptions< TProps > {
 	name: string;
 	description: string;
 	label: string;
@@ -123,7 +142,7 @@ export interface StudioToolDefinition< TProps extends TProperties = TProperties 
 export type StudioAgentTool< TProps extends TProperties = TProperties > = AgentTool<
 	TObject< TProps >
 > &
-	ToolOptions & {
+	ToolOptions< TProps > & {
 		rawHandler: (
 			args: Static< TObject< TProps > >,
 			context?: CallContext
@@ -148,7 +167,10 @@ export interface AnyStudioAgentTool {
 	executionMode?: unknown;
 	promptSnippet?: string;
 	settlesPendingWork?: boolean;
+	title?: () => string;
+	outputSchema?: unknown;
 	annotations: ToolAnnotations;
+	confirmation?: ( args: never, host: StudioAgentHost ) => Promise< string >;
 }
 
 export function defineTool< TProps extends TProperties >(
@@ -156,7 +178,7 @@ export function defineTool< TProps extends TProperties >(
 	description: string,
 	properties: TProps,
 	handler: ToolHandler< TProps >,
-	options: ToolOptions
+	options: ToolOptions< TProps >
 ): StudioToolDefinition< TProps > {
 	return {
 		name,
@@ -165,7 +187,10 @@ export function defineTool< TProps extends TProperties >(
 		label: name,
 		...( options.promptSnippet ? { promptSnippet: options.promptSnippet } : {} ),
 		...( options.settlesPendingWork ? { settlesPendingWork: true } : {} ),
+		...( options.title ? { title: options.title } : {} ),
+		...( options.outputSchema ? { outputSchema: options.outputSchema } : {} ),
 		annotations: options.annotations,
+		...( options.confirmation ? { confirmation: options.confirmation } : {} ),
 		handler,
 	};
 }
@@ -173,16 +198,25 @@ export function defineTool< TProps extends TProperties >(
 export function bindTool< TProps extends TProperties >(
 	{ handler, ...tool }: StudioToolDefinition< TProps >,
 	host: StudioAgentHost,
-	tracks?: TracksAiIdentity
+	tracks?: TracksAiIdentity,
+	liveSite?: LiveSiteAccess
 ): StudioAgentTool< TProps > {
 	return {
 		...tool,
 		rawHandler: ( args, context ) =>
-			handler( args, { host, tracks, onProgress: context?.onProgress ?? ( () => {} ) } ),
-		execute: async ( _toolCallId, params, _signal, onUpdate ) => {
+			handler( args, {
+				host,
+				tracks,
+				liveSite,
+				onProgress: context?.onProgress ?? ( () => {} ),
+				signal: context?.signal,
+			} ),
+		execute: async ( _toolCallId, params, signal, onUpdate ) => {
 			const context: ToolContext = {
 				host,
 				tracks,
+				liveSite,
+				signal,
 				onProgress: ( message, update ) => {
 					const details: StudioToolProgressUpdate = { studioProgress: { message, update } };
 					onUpdate?.( { content: [], details } );

@@ -1,16 +1,17 @@
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
+import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
-import { textResult } from './utils';
+import { describeRemoteSite, textResult } from './utils';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 
-// A production site still on the address WordPress.com gave it, which a domain of its own would
-// replace. Any other site, or one whose domains can't be read, gets no note.
+// A WordPress.com production site still on the address WordPress.com gave it, which a domain of
+// its own would replace. Other providers don't report `isStaging`, so they get no note.
 async function domainNote(
 	host: StudioAgentHost,
 	site: { url: string; isStaging?: boolean }
 ): Promise< string > {
-	if ( site.isStaging ) {
+	if ( site.isStaging !== false ) {
 		return '';
 	}
 	const domains = await host.domains.list( site.url ).catch( () => [] );
@@ -49,7 +50,8 @@ export const pushSiteTool = defineTool(
 				site,
 				args.options ?? 'all',
 				args.remoteSite,
-				context.onProgress
+				context.onProgress,
+				context.signal
 			);
 			if ( ! remoteSite ) {
 				return textResult( 'Push cancelled.' );
@@ -69,6 +71,16 @@ export const pushSiteTool = defineTool(
 	{
 		promptSnippet:
 			'Push a local site to one of its remote sites: WordPress.com (requires signing in), or another provider such as Spacefast. Specify the remote site and sync options (all, sqls, uploads, plugins, themes, contents).',
+		title: () => __( 'Push a site' ),
 		annotations: REMOTE_OVERWRITE,
+		confirmation: async ( args, host ) => {
+			const site = await host.sites.resolve( args.nameOrPath );
+			return sprintf(
+				// translators: %1$s is the name of a local site, %2$s the name and address of a remote site.
+				__( 'Push "%1$s" to %2$s? This replaces what is on the remote site.' ),
+				site.name,
+				await describeRemoteSite( host, site, args.remoteSite )
+			);
+		},
 	}
 );

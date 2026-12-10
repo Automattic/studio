@@ -80,9 +80,8 @@ describe( 'site.selected', () => {
 			id: 'site-1',
 			name: 'My Site',
 			path: '/tmp/my-site',
-			remote: true,
+			remoteSite: 'wpcom:42',
 			url: 'https://mysite.example',
-			wpcomSiteId: 42,
 		} );
 	} );
 
@@ -117,9 +116,8 @@ describe( 'site.selected', () => {
 		expect( resolveActiveSiteFromEntries( entries ) ).toEqual( {
 			name: 'My Site',
 			path: '/tmp/my-site',
-			remote: false,
+			remoteSite: undefined,
 			url: undefined,
-			wpcomSiteId: undefined,
 		} );
 	} );
 } );

@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { secret } from '../secret';
 
 export const spacefastConfigSchema = z.object( {
-	apiKey: z.string().min( 1 ),
+	apiKey: secret(),
 	// When the key stops working, or null when it doesn't expire.
 	expiresAt: z.string().nullable().optional(),
 } );

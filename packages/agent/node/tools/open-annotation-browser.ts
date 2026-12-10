@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { annotateInBrowser } from '@studio/agent/node/inspector/inspector-inject';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
@@ -23,7 +24,7 @@ export const openAnnotationBrowserTool = defineTool(
 	},
 	async ( args, context ) => {
 		try {
-			await checkPageUrl( args.url, context.host );
+			await checkPageUrl( args.url, context.host, context.liveSite?.url );
 			context.onProgress( `Opening annotation browser at ${ args.url }…` );
 			const notes = await annotateInBrowser( args.url, ( args.timeoutMinutes ?? 30 ) * 60 * 1000, {
 				siteCertificate: await isStudioSiteUrl( args.url, context.host ),
@@ -49,5 +50,5 @@ export const openAnnotationBrowserTool = defineTool(
 			);
 		}
 	},
-	{ annotations: LOCAL_CHANGE }
+	{ title: () => __( 'Open the annotation browser' ), annotations: LOCAL_CHANGE }
 );

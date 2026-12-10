@@ -125,7 +125,7 @@ function SitePreviewContent( {
 	const stopPending = useIsSiteStopping( site.id );
 	const live = !! liveUrl;
 	// This window's own start or stop lands before the CLI records it.
-	const isRestarting = useIsSiteRestarting( site.id ) && ! live;
+	const isRestarting = useIsSiteRestarting( site ) && ! live;
 	const isStarting = ! live && ( isRestarting || startPending || operation === 'start' );
 	const isStopping = ! live && ! isRestarting && ( stopPending || operation === 'stop' );
 	const siteUrl = liveUrl ?? getSiteUrl( site );
@@ -358,14 +358,15 @@ function SitePreviewContent( {
 	const handleAnnotationToolEvent = annotationTools.handleEvent;
 	const discard = useCallback( () => discardAnnotations( site.id ), [ site.id ] );
 	const capturePage = usePreviewCapture( site.id, siteUrl, viewportRef );
+	const captureReloadVersion = `${ surfaces.site?.reloadNonce }:${ surfaces.site?.reloadCommandId }`;
 	const handleSurfaceLoad = useCallback(
 		( key: PreviewSurfaceKey, url: string, guestId?: number ) => {
 			reveal();
 			if ( key === 'site' && ! live && ! inactive ) {
-				capturePage( url, guestId );
+				capturePage( url, captureReloadVersion, guestId );
 			}
 		},
-		[ capturePage, live, reveal, inactive ]
+		[ capturePage, captureReloadVersion, live, reveal, inactive ]
 	);
 	const handleSurfaceBrowserState = useCallback(
 		( key: PreviewSurfaceKey, browser: BrowserNavigationState ) => {

@@ -1,6 +1,7 @@
 import { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-instructions-length';
+import { parseRemoteSite } from '@studio/providers';
 import { formatActiveSite } from './site-selection';
-import { findSkill } from './skills';
+import { findLiveSkill } from './skills';
 import { BIG_LIVE_CHANGE } from './tools/confirm-action';
 import type { SiteInfo } from './types';
 
@@ -30,6 +31,8 @@ export interface BuildSystemPromptOptions {
 	// The site this turn works on. The prompt is rebuilt every turn, so this
 	// always reflects the current site, also after compaction.
 	activeSite?: SiteInfo | null;
+	// The live site's folders on its server, when the file tools and wp_cli work there.
+	liveSite?: { path: string; drafts: string };
 	// The active site's DESIGN.md, when it has one.
 	activeSiteDesignPath?: string;
 	// The folder where Studio saves the email the active site sends.
@@ -49,7 +52,6 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 
 - You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
 - A request works on exactly one site, settled before any change. Use the active site unless the prompt names another: find an existing site with site_list and select it with site_info, and call site_create only when the user asks for a new site. With no active site and nothing to go on, ask whether to use an existing site or create a new one. site_create, site_info, and site_start make the site they touch the active site.
-- Any block content you generate MUST pass validate_blocks before it reaches the site. Never apply unvalidated block content.
 - Change a site through the most structured channel that fits: a block's own attributes and settings first, then theme.json or global styles, then a registered block style variation; custom CSS only for what those cannot express.
 
 ${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ renderToolSections(
@@ -60,7 +62,8 @@ ${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ buildActiv
 		options.activeSite,
 		options.activeSiteDesignPath,
 		options.activeSiteEmailPath,
-		! options.autoMode && !! options.tools?.some( ( tool ) => tool.name === 'confirm_action' )
+		! options.autoMode && !! options.tools?.some( ( tool ) => tool.name === 'confirm_action' ),
+		options.liveSite
 	) }${ buildUserInstructionsSection( options.userInstructions ) }
 `;
 }
@@ -69,19 +72,25 @@ function buildActiveSiteSection(
 	site?: SiteInfo | null,
 	designPath?: string,
 	emailPath?: string,
-	confirmBigLiveChanges?: boolean
+	confirmBigLiveChanges?: boolean,
+	liveSite?: { path: string; drafts: string }
 ): string {
 	if ( ! site ) {
 		return '';
 	}
-	// A WordPress.com site is live and changes only through wpcom_request, so
-	// its runbook comes with it rather than waiting for the agent to load it.
-	const runbook = site.remote ? findSkill( 'edit-manage-remote-site' )?.body : undefined;
+	// A live site changes only through its provider's tools, so its provider's
+	// runbook comes with it rather than waiting for the agent to load it.
+	const runbook = site.remoteSite
+		? findLiveSkill( parseRemoteSite( site.remoteSite ).provider )?.body
+		: undefined;
 	const confirmation =
-		site.remote && confirmBigLiveChanges
+		site.remoteSite && confirmBigLiveChanges
 			? `\n\nThis site is live. Call confirm_action before ${ BIG_LIVE_CHANGE }, even when the user asked for that change. Small edits they asked for, like a text fix or a new page, go ahead without a card.`
 			: '';
-	return `\n\n## Active site\n\n${ formatActiveSite( site, designPath, emailPath ) }${
+	const files = liveSite
+		? `\n\nThe file tools and the tools that change a site work on its server: its files are in ${ liveSite.path }, and drafts go in ${ liveSite.drafts }.`
+		: '';
+	return `\n\n## Active site\n\n${ formatActiveSite( site, designPath, emailPath ) }${ files }${
 		runbook ? `\n\n${ runbook }` : ''
 	}${ confirmation }`;
 }

@@ -92,6 +92,17 @@ export function useComposerNotice(
 			},
 		};
 	}
+	if ( reason === 'email-unverified' ) {
+		return {
+			message: __( 'Verify your email to use WordPress.com AI.' ),
+			tourReason: 'verify_email',
+			tourTitle: __( 'Verify your email' ),
+			tourDescription: __(
+				'Open the verification email from WordPress.com and follow its link, then come back.'
+			),
+			action: refresh,
+		};
+	}
 	if ( reason === 'payment-required' ) {
 		return {
 			message: __( 'Add a payment method to use WordPress.com AI.' ),

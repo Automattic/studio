@@ -1,5 +1,5 @@
 import path from 'path';
-import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
+import { DEFAULT_PHP_VERSION, DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
 import { REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
@@ -11,8 +11,8 @@ import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import { getAiPayloadsPath } from '@studio/common/lib/well-known-paths';
 import wpcomFactory from '@studio/common/lib/wpcom-factory';
 import wpcomXhrRequest from '@studio/common/lib/wpcom-xhr-request-factory';
-import { listAccountSites } from '@studio/common/sites/remote-sites';
-import { getProviderSites, SITES_PROVIDER_IDS } from '@studio/providers';
+import { listAccountSites, openLiveSite } from '@studio/common/sites/remote-sites';
+import { getProviderSites, parseRemoteSite, SITES_PROVIDER_IDS } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { __ } from '@wordpress/i18n';
 import { getStudioUserAgent, resolveImageGenerator } from 'cli/ai/auth';
@@ -53,6 +53,7 @@ import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
 import { recordTracksEvent, withTracksProps } from 'cli/lib/tracks';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
+import { coerceWpVersionOption, resolveReleasedWpVersion } from 'cli/lib/wp-version-option';
 import { Logger, LoggerError } from 'cli/logger';
 import type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/node';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -134,6 +135,10 @@ async function withDaemon< T >( fn: () => Promise< T > ): Promise< T > {
 export const cliAgentHost: StudioAgentHost = {
 	sitesRoot: STUDIO_SITES_ROOT,
 	imageGenerator: resolveImageGenerator,
+	openLiveSite: async ( remoteSite ) => {
+		const { provider, identifier } = parseRemoteSite( remoteSite );
+		return identifier ? openLiveSite( getProviderServices( provider ), identifier ) : undefined;
+	},
 	sites: {
 		resolve: async ( nameOrPath ) => toHostSite( await resolveSite( nameOrPath ) ),
 		findByFolder: async ( folder ) => {
@@ -144,13 +149,15 @@ export const cliAgentHost: StudioAgentHost = {
 		list: () => listSites(),
 		status: ( site ) =>
 			withDaemon( async () => getSiteStatus( await getSiteByFolder( site.path ) ) ),
-		create: ( name, sitePath, onProgress ) =>
+		create: async ( name, sitePath, onProgress, options = {} ) =>
 			runCreateSiteCommand(
 				sitePath,
 				{
 					name,
-					wpVersion: 'latest',
-					phpVersion: DEFAULT_PHP_VERSION,
+					wpVersion: await resolveReleasedWpVersion(
+						coerceWpVersionOption( options.wpVersion ?? DEFAULT_WORDPRESS_VERSION )
+					),
+					phpVersion: options.phpVersion ?? DEFAULT_PHP_VERSION,
 					fileAccess: SITE_FILE_ACCESS_ALL_FILES,
 					enableHttps: false,
 					noStart: false,
@@ -159,8 +166,8 @@ export const cliAgentHost: StudioAgentHost = {
 				},
 				new Logger( { onProgress } )
 			),
-		start: ( site, onProgress ) =>
-			runStartSiteCommand( site.path, true, true, new Logger( { onProgress } ) ),
+		start: ( site, onProgress, signal ) =>
+			runStartSiteCommand( site.path, true, true, new Logger( { onProgress } ), signal ),
 		stop: ( site, onProgress ) =>
 			runStopSiteCommand( StopMode.STOP_SINGLE_SITE, site.path, new Logger( { onProgress } ) ),
 		delete: ( site, deleteFiles, onProgress ) =>
@@ -179,14 +186,23 @@ export const cliAgentHost: StudioAgentHost = {
 				false,
 				new Logger( { onProgress } )
 			),
-		wpCli: ( site, args ) =>
+		wpCli: ( site, args, signal ) =>
 			withDaemon( async () => {
+				signal?.throwIfAborted();
 				await using command = await runWpCliCommand( await getSiteByFolder( site.path ), args );
-				return {
-					exitCode: await command.response.exitCode,
-					stdout: await command.response.stdoutText,
-					stderr: await command.response.stderrText,
-				};
+				const stop = () => command[ Symbol.dispose ]();
+				signal?.addEventListener( 'abort', stop, { once: true } );
+				try {
+					const output = {
+						exitCode: await command.response.exitCode,
+						stdout: await command.response.stdoutText,
+						stderr: await command.response.stderrText,
+					};
+					signal?.throwIfAborted();
+					return output;
+				} finally {
+					signal?.removeEventListener( 'abort', stop );
+				}
 			} ),
 	},
 	previews: {

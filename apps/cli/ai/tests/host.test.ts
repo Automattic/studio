@@ -1,5 +1,6 @@
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
+import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
 import { vi } from 'vitest';
 import { cliAgentHost } from 'cli/ai/host';
 import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/create';
@@ -18,6 +19,7 @@ import { Logger } from 'cli/logger';
 
 vi.mock( '@studio/common/lib/auth-token', () => ( { readAuthToken: vi.fn() } ) );
 vi.mock( '@studio/common/lib/config/store', () => ( { readConfig: vi.fn() } ) );
+vi.mock( '@studio/common/lib/wordpress-versions', () => ( { fetchWordPressVersions: vi.fn() } ) );
 vi.mock( 'cli/lib/snapshots', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('cli/lib/snapshots') >() ),
 	getSnapshotsFromConfig: vi.fn(),
@@ -117,6 +119,26 @@ describe( 'cliAgentHost', () => {
 		);
 	} );
 
+	it( 'creates a site on the released WordPress version and the PHP version it is given', async () => {
+		vi.mocked( fetchWordPressVersions ).mockResolvedValue( [
+			{ label: '6.7.2', value: '6.7.2', isBeta: false, isDevelopment: false },
+		] );
+
+		await cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn(), {
+			wpVersion: '6.7',
+			phpVersion: '8.3',
+		} );
+		expect( runCreateSiteCommand ).toHaveBeenLastCalledWith(
+			'/sites/my-site',
+			expect.objectContaining( { wpVersion: '6.7.2', phpVersion: '8.3' } ),
+			expect.any( Logger )
+		);
+
+		await expect(
+			cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn(), { wpVersion: '6.9' } )
+		).rejects.toThrow( 'WordPress version "6.9" is not available' );
+	} );
+
 	it( 'runs the preview commands with the hostname and the site folder', async () => {
 		await cliAgentHost.previews.update( hostSite, 'demo.wordpress.com', true, vi.fn() );
 		await cliAgentHost.previews.delete( 'demo.wordpress.com', vi.fn() );
@@ -198,6 +220,29 @@ describe( 'cliAgentHost', () => {
 		expect( runWpCliCommand ).toHaveBeenCalledWith( site, [ 'option', 'get' ] );
 		expect( connectToDaemon ).toHaveBeenCalled();
 		expect( disconnectFromDaemon ).toHaveBeenCalled();
+	} );
+
+	it( 'stops a WP-CLI command when its caller cancels it', async () => {
+		let exit: ( code: number ) => void = () => {};
+		const exitCode = new Promise< number >( ( resolve ) => ( exit = resolve ) );
+		const dispose = vi.fn( () => exit( 1 ) );
+		vi.mocked( runWpCliCommand ).mockResolvedValue( {
+			response: {
+				exitCode,
+				stdoutText: Promise.resolve( '' ),
+				stderrText: Promise.resolve( '' ),
+			},
+			[ Symbol.dispose ]: dispose,
+		} as never );
+		const caller = new AbortController();
+
+		const output = cliAgentHost.sites.wpCli( hostSite, [ 'search-replace' ], caller.signal );
+		await vi.waitFor( () => expect( runWpCliCommand ).toHaveBeenCalled() );
+		expect( dispose ).not.toHaveBeenCalled();
+		caller.abort();
+
+		await expect( output ).rejects.toThrow( /aborted/i );
+		expect( dispose ).toHaveBeenCalled();
 	} );
 
 	it( 'asks the user to log in before sending feedback while signed out', async () => {

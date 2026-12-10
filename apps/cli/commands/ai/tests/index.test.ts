@@ -1,3 +1,6 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { runStudioAgentTurn } from '@studio/agent/node/runtime';
 import { holdAiSession } from '@studio/agent/node/sessions/manage';
 import { resolveResumeSessionContext } from '@studio/agent/node/sessions/context';
@@ -12,17 +15,22 @@ import {
 	describeAccount,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { updateConfig } from '@studio/common/lib/config/store';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { vi, type Mock } from 'vitest';
+import type { AskUserQuestion } from '@studio/agent/node';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
 import { JsonAdapter } from 'cli/ai/output-adapter';
+import { listCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { isProviderConnected } from 'cli/lib/providers';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { runCommand } from '../index';
+
+type AskUserCallback = ( questions: AskUserQuestion[] ) => Promise< Record< string, string > >;
 
 vi.mock( '@studio/common/lib/auth-token', () => ( {
 	readAuthToken: vi.fn(),
@@ -413,16 +421,15 @@ describe( 'AI runCommand — active site banner running state', () => {
 			activeSite: {
 				name: 'Live',
 				path: '',
-				remote: true,
+				remoteSite: 'wpcom:123',
 				url: 'https://example.wordpress.com',
-				wpcomSiteId: 123,
 			},
 		} );
 
 		expect( findSiteByFolder ).not.toHaveBeenCalled();
 		expect( isSiteRunning ).not.toHaveBeenCalled();
 		expect( dispatched().prompt ).toBe( 'hello' );
-		expect( dispatched().activeSite ).toMatchObject( { remote: true, wpcomSiteId: 123 } );
+		expect( dispatched().activeSite ).toMatchObject( { remoteSite: 'wpcom:123' } );
 	} );
 } );
 
@@ -780,5 +787,183 @@ describe( 'AI runCommand — session hold', () => {
 		expect( holdAiSession ).toHaveBeenCalledWith( 'session-id' );
 		expect( releasedDuringTurn ).toBe( false );
 		expect( ( holdAiSession as Mock ).mock.results.at( -1 )!.value ).toHaveBeenCalledOnce();
+	} );
+} );
+
+describe( 'AI runCommand — prompt checkpoints', () => {
+	let root: string;
+	let site: {
+		id: string;
+		name: string;
+		path: string;
+		port: number;
+		phpVersion: string;
+	};
+	let entries: unknown[];
+	let stdoutSpy: ReturnType< typeof vi.spyOn >;
+
+	const promptEntry = () =>
+		(
+			( createStudioSession as Mock ).mock.results.at( -1 )!.value as Promise< {
+				appendCustomEntry: Mock;
+			} >
+		 ).then(
+			( session ) =>
+				session.appendCustomEntry.mock.calls.find(
+					( [ type, data ] ) => type === 'studio.user_prompt' && data.source === 'prompt'
+				)![ 1 ]
+		);
+	const prompt = ( message = 'Make the header blue' ) =>
+		runCommand( {
+			adapter: new JsonAdapter(),
+			initialMessage: message,
+			activeSite: { name: site.name, path: site.path },
+		} );
+
+	beforeEach( () => {
+		vi.clearAllMocks();
+		root = fs.mkdtempSync( path.join( os.tmpdir(), 'prompt-checkpoints-' ) );
+		vi.stubEnv( 'DEV_CONFIG_DIR', path.join( root, 'config' ) );
+		site = {
+			id: 'site-1',
+			name: 'My Site',
+			path: path.join( root, 'site' ),
+			port: 8881,
+			phpVersion: '8.3',
+		};
+		fs.mkdirSync( path.join( site.path, 'wp-content/themes/theme' ), { recursive: true } );
+		fs.writeFileSync( path.join( site.path, 'wp-content/themes/theme/style.css' ), 'body {}' );
+		entries = [];
+		( findSiteByFolder as Mock ).mockImplementation( async () => site );
+		( createStudioSession as Mock ).mockImplementation( async () => ( {
+			appendCustomEntry: vi.fn( () => 'entry-id' ),
+			getSessionId: () => 'session-id',
+			getEntries: () => entries,
+		} ) );
+		( readAuthToken as Mock ).mockResolvedValue( null );
+		( readSelectedAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		stdoutSpy = vi.spyOn( process.stdout, 'write' ).mockImplementation( () => true );
+	} );
+
+	afterEach( () => {
+		stdoutSpy.mockRestore();
+		vi.unstubAllEnvs();
+		fs.rmSync( root, { recursive: true, force: true } );
+	} );
+
+	it( 'saves a checkpoint before the agent runs and records it on the prompt', async () => {
+		let checkpointsWhenAgentRan: Awaited< ReturnType< typeof listCheckpoints > > = [];
+		( runStudioAgentTurn as Mock ).mockImplementationOnce( () => ( {
+			result: listCheckpoints( site.id ).then( ( checkpoints ) => {
+				checkpointsWhenAgentRan = checkpoints;
+			} ),
+			interrupt: vi.fn(),
+			hasTool: () => true,
+		} ) );
+
+		await prompt();
+
+		expect( checkpointsWhenAgentRan ).toHaveLength( 1 );
+		const [ checkpoint ] = checkpointsWhenAgentRan;
+		expect( checkpoint.origin ).toEqual( { kind: 'prompt', prompt: 'Make the header blue' } );
+		expect( await promptEntry() ).toMatchObject( {
+			checkpoint: { siteId: site.id, id: checkpoint.id },
+		} );
+	} );
+
+	it( 'saves none for an answer or a steered message after the agent changed the site', async () => {
+		const adapter = new JsonAdapter();
+		adapter.permissionResponse = { 'Which color?': 'Blue' };
+		let finish!: () => void;
+		const steer = vi.fn().mockResolvedValue( true );
+		( runStudioAgentTurn as Mock ).mockImplementationOnce(
+			( _host: unknown, { onAskUser }: { onAskUser: AskUserCallback } ) => ( {
+				result: ( async () => {
+					fs.writeFileSync( path.join( site.path, 'wp-content/themes/theme/style.css' ), 'h1 {}' );
+					await onAskUser( [ { question: 'Which color?', options: [], multiSelect: false } ] );
+					await new Promise< void >( ( resolve ) => ( finish = resolve ) );
+				} )(),
+				interrupt: vi.fn(),
+				hasTool: () => true,
+				steer,
+			} )
+		);
+		const command = runCommand( {
+			adapter,
+			initialMessage: 'Make the header blue',
+			activeSite: { name: site.name, path: site.path },
+		} );
+		await vi.waitFor( () => expect( finish ).toBeTypeOf( 'function' ) );
+		const delivery = adapter.onSteer!( 'steer-id', { prompt: 'Also the footer' } );
+		const { onEvent } = vi.mocked( runStudioAgentTurn ).mock.calls.at( -1 )![ 1 ];
+		const message = ( text: string ) => ( {
+			type: 'message_start',
+			message: { role: 'user', content: text, timestamp: 1 },
+		} );
+		onEvent( message( 'Make the header blue' ) as never );
+		onEvent( message( 'Also the footer' ) as never );
+		await delivery;
+		finish();
+		await command;
+
+		expect( await listCheckpoints( site.id ) ).toHaveLength( 1 );
+	} );
+
+	it( 'records the most recent checkpoint, adding none, for a prompt on a site unchanged since it', async () => {
+		await prompt( 'Which color should the header be?' );
+		const [ asked ] = await listCheckpoints( site.id );
+
+		await prompt( 'Blue' );
+
+		expect( await listCheckpoints( site.id ) ).toEqual( [ asked ] );
+		const entry = await promptEntry();
+		expect( entry.checkpoint ).toEqual( { siteId: site.id, id: asked.id } );
+		expect( entry ).not.toHaveProperty( 'checkpointError' );
+	} );
+
+	it( 'runs the prompt and records why when its checkpoint can’t be saved', async () => {
+		fs.rmSync( site.path, { recursive: true } );
+
+		await prompt();
+
+		expect( runStudioAgentTurn ).toHaveBeenCalled();
+		const entry = await promptEntry();
+		expect( entry.checkpoint ).toBeUndefined();
+		expect( entry.checkpointError ).toContain( 'ENOENT' );
+	} );
+
+	it.each( [
+		[
+			'saves none when the app setting is off',
+			async () =>
+				updateConfig( ( { preferences } ) => {
+					preferences.checkpointsEnabled = false;
+				} ),
+		],
+		[
+			'saves none for a MySQL site',
+			async () => fs.writeFileSync( path.join( site.path, 'wp-config.php' ), '<?php' ),
+		],
+	] as const )( '%s', async ( _, setUp ) => {
+		await setUp();
+
+		await prompt();
+
+		expect( await listCheckpoints( site.id ) ).toHaveLength( 0 );
+		expect( ( await promptEntry() ).checkpointError ).toBeUndefined();
+	} );
+
+	it.each( [
+		[
+			'a chat set to the live site',
+			{ name: 'Live', path: '', remoteSite: 'wpcom:1', url: 'https://example.com' },
+		],
+		[ 'a chat without a site', undefined ],
+	] )( 'saves none for %s', async ( _, activeSite ) => {
+		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'hello', activeSite } );
+
+		expect( fs.existsSync( path.join( root, 'config', 'checkpoints' ) ) ).toBe( false );
+		expect( await promptEntry() ).not.toHaveProperty( 'checkpoint' );
 	} );
 } );

@@ -15,6 +15,7 @@ import { formatRemoteEnvironment } from '@studio/common/lib/sync/remote-environm
 import { PullCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, sprintf } from '@wordpress/i18n';
 import chalk from 'chalk';
+import { saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { linkPulledPreview } from 'cli/lib/cli-config/snapshots';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -53,6 +54,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
+import { syncedSite } from '@studio/common/lib/sync/synced-site';
 import { exitOnCancel, isCancellingSync, reportSyncActivity } from 'cli/lib/sync-activity';
 import {
 	describePullSelection,
@@ -96,7 +98,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const stopListeningForCancel = exitOnCancel();
 
 	try {
-		await runCommand(
+		const remoteSite = await runCommand(
 			argv.path,
 			argv.remoteSite,
 			verbose,
@@ -107,6 +109,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 				review: reviewInTerminal,
 			}
 		);
+		logger.reportResult( remoteSite && syncedSite( remoteSite ) );
 		// The pulled site's server keeps handles open.
 		process.exit( 0 );
 	} catch ( error ) {
@@ -427,6 +430,7 @@ async function pullSite(
 		run.selection = classifySyncSelection( selection );
 
 		await withSiteOperation( site.path, 'import', async () => {
+			await saveCheckpointBefore( site, 'pull', logger, LoggerAction.SAVE_CHECKPOINT );
 			const pulledAt = isFullPull( selection ) ? Date.now() : undefined;
 			const plan = planReprintPull(
 				studioMetadata,

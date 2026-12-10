@@ -232,12 +232,20 @@ const config: ForgeConfig = {
 					);
 				} );
 
+			// Packages that ship prebuilt binaries per platform, such as the keychain's, install the
+			// target's: Windows and Linux arm64 builds run on x64 machines.
+			const targetEnv = {
+				npm_config_os: platform,
+				npm_config_cpu: arch,
+				...( platform === 'linux' && { npm_config_libc: 'glibc' } ),
+			};
+
 			console.log( 'Installing Studio app dependencies for bundling ...' );
 			// NOTE: The `app:install:bundle` script mutates the `apps/studio/node_modules` directory. You
 			// may need to rerun `npm ci` from the repo root to reset the dependency tree after packaging.
 			const studioNodeModules = path.join( repoRoot, 'apps', 'studio', 'node_modules' );
 			fs.rmSync( studioNodeModules, { recursive: true, force: true } );
-			await execAsync( [ 'npm', 'run', 'app:install:bundle' ] );
+			await execAsync( [ 'npm', 'run', 'app:install:bundle' ], targetEnv );
 
 			if ( process.env.SKIP_LANGUAGE_PACKS ) {
 				console.log( 'Skipping language packs because SKIP_LANGUAGE_PACKS is set ...' );
@@ -251,7 +259,7 @@ const config: ForgeConfig = {
 			// rerun `npm ci` from the repo root to reset the dependency tree after packaging.
 			const cliNodeModulesSource = path.join( repoRoot, 'apps', 'cli', 'node_modules' );
 			fs.rmSync( cliNodeModulesSource, { recursive: true, force: true } );
-			await execAsync( [ 'npm', 'run', 'cli:package' ] );
+			await execAsync( [ 'npm', 'run', 'cli:package' ], targetEnv );
 
 			// Remove native binaries for other platforms from CLI's node_modules.
 			// Some packages ship binaries for all platforms which causes code-signing failures

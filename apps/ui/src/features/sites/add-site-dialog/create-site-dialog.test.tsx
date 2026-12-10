@@ -221,14 +221,14 @@ describe( 'Add site flow', () => {
 		}
 	);
 
-	it( 'creates the local copy of a site it reaches over SSH', async () => {
-		const { connector, site } = setup();
-		const sshSite = {
-			id: 'deploy@acme.test:/srv/www',
-			name: 'Acme',
-			url: 'https://acme.test',
-			contentDir: '/srv/www/wp-content',
-		};
+	const sshSite = {
+		id: 'deploy@acme.test:/srv/www',
+		name: 'Acme',
+		url: 'https://acme.test',
+		contentDir: '/srv/www/wp-content',
+	};
+
+	async function connectOverSsh( connector: ReturnType< typeof setup >[ 'connector' ] ) {
 		connector.runSitesAction.mockResolvedValue( [ { name: 'acme' } ] );
 		connector.resolveRemoteSite.mockResolvedValue( sshSite );
 		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
@@ -248,15 +248,34 @@ describe( 'Add site flow', () => {
 			host: 'acme',
 			path: '/srv/www',
 		} );
+	}
+
+	it( 'creates the local copy of a site it reaches over SSH, and keeps it in live mode', async () => {
+		const { connector, site } = setup();
+		await connectOverSsh( connector );
+		expect( screen.getByRole( 'checkbox', { name: 'Also work on it live' } ) ).toBeChecked();
 
 		await submit();
 		await waitFor( () => expect( connector.pullSite ).toHaveBeenCalled() );
 		expect( connector.connectRemoteSite ).toHaveBeenCalledWith( 'ssh', site.id, sshSite );
+		expect( connector.addRemoteSite ).toHaveBeenCalledWith( 'ssh', sshSite );
 		expect( connector.pullSite.mock.calls[ 0 ].slice( 0, 3 ) ).toEqual( [
 			'ssh',
 			site.id,
 			sshSite.id,
 		] );
+	} );
+
+	it( 'leaves a site it reaches over SSH out of live mode when asked', async () => {
+		const { connector, site } = setup();
+		await connectOverSsh( connector );
+		fireEvent.click( screen.getByRole( 'checkbox', { name: 'Also work on it live' } ) );
+
+		await submit();
+		await waitFor( () =>
+			expect( connector.connectRemoteSite ).toHaveBeenCalledWith( 'ssh', site.id, sshSite )
+		);
+		expect( connector.addRemoteSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'retraces tab changes and closes from the initial screen', async () => {
@@ -505,7 +524,7 @@ describe( 'Add site flow', () => {
 		expect( dialog ).not.toHaveAttribute( 'data-dragging' );
 		fireEvent.drop( instructions, { dataTransfer: { ...dataTransfer, files: [ file ] } } );
 		expect(
-			await within( dialog ).findByRole( 'listitem', { name: 'reference.png' } )
+			await within( dialog ).findByRole( 'button', { name: 'Preview reference.png' } )
 		).toBeVisible();
 	} );
 

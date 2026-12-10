@@ -8,6 +8,7 @@ import type {
 	TracksEventName,
 	TracksProps,
 } from '@studio/common/lib/record-tracks-event';
+import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 import type { SiteStatus } from '@studio/common/types/site-status';
 import type { Snapshot } from '@studio/common/types/snapshot';
 import type { SyncSite } from '@studio/common/types/sync';
@@ -18,6 +19,7 @@ import type {
 	DomainKind,
 	DomainNameservers,
 	DomainOrder,
+	LiveSiteAccess,
 	ProviderSites,
 	SitesProviderId,
 	SiteDomain,
@@ -35,7 +37,7 @@ export interface HostSite {
 	adminPassword?: string;
 }
 
-interface WpCliOutput {
+export interface WpCliOutput {
 	exitCode: number;
 	stdout: string;
 	stderr: string;
@@ -49,8 +51,15 @@ interface HostSites {
 	all(): Promise< HostSite[] >;
 	list(): Promise< Omit< SiteListItem, 'adminPassword' >[] >;
 	status( site: HostSite ): Promise< SiteStatus >;
-	create( name: string, sitePath: string, onProgress: ProgressCallback ): Promise< void >;
-	start( site: HostSite, onProgress: ProgressCallback ): Promise< void >;
+	// Without a version, the site gets the recommended PHP and an auto-updating WordPress.
+	create(
+		name: string,
+		sitePath: string,
+		onProgress: ProgressCallback,
+		options?: { wpVersion?: string; phpVersion?: SupportedPHPVersion }
+	): Promise< void >;
+	// `signal` stops a start that is still in progress.
+	start( site: HostSite, onProgress: ProgressCallback, signal?: AbortSignal ): Promise< void >;
 	stop( site: HostSite, onProgress: ProgressCallback ): Promise< void >;
 	// `warnings` names what the delete left behind, such as files it could not move to trash.
 	delete(
@@ -66,7 +75,8 @@ interface HostSites {
 		mode: 'full' | 'db',
 		onProgress: ProgressCallback
 	): Promise< void >;
-	wpCli( site: HostSite, args: string[] ): Promise< WpCliOutput >;
+	// `signal` stops the command while it runs.
+	wpCli( site: HostSite, args: string[], signal?: AbortSignal ): Promise< WpCliOutput >;
 }
 
 // Preview sites: temporary WordPress.com copies of a local site.
@@ -104,6 +114,7 @@ export interface HostRemoteSite {
 // Push and pull return the remote site they synced with, or nothing when the
 // user backed out. A remote site is named as `formatRemoteSite` writes it, or by
 // a WordPress.com site's URL or ID.
+// `signal` asks a sync to stop, which a host that can stop one does while stopping is safe.
 interface HostSync {
 	// The remote sites the local site is connected to, on every provider this
 	// host publishes to.
@@ -112,7 +123,8 @@ interface HostSync {
 		site: HostSite,
 		options: string,
 		remoteSite: string | undefined,
-		onProgress: ProgressCallback
+		onProgress: ProgressCallback,
+		signal?: AbortSignal
 	): Promise<
 		| ( Pick< SyncSite, 'name' | 'url' > &
 				Partial< Pick< SyncSite, 'isStaging' | 'environmentType' > > )
@@ -122,7 +134,8 @@ interface HostSync {
 		site: HostSite,
 		options: string,
 		remoteSite: string | undefined,
-		onProgress: ProgressCallback
+		onProgress: ProgressCallback,
+		signal?: AbortSignal
 	): Promise<
 		| ( Pick< SyncSite, 'name' | 'url' > &
 				Partial< Pick< SyncSite, 'isStaging' | 'environmentType' > > )
@@ -215,6 +228,9 @@ export interface StudioAgentHost {
 	// Image generation through a connected provider that offers it, or nothing
 	// when none does: generate_images and the imagery prompt sections.
 	imageGenerator?(): Promise< ImageGenerator | undefined >;
+	// Opens a live site, as `<provider>:<id>`, whose provider lets the agent change it with WP-CLI
+	// and its files; nothing for another provider's. The file tools and the tools that change a site then work there.
+	openLiveSite?( remoteSite: string ): Promise< LiveSiteAccess | undefined >;
 	// Sends a feedback report to the WordPress Studio team as the signed-in user,
 	// returning the ID the service assigned it: send_feedback and the feedback skill.
 	sendFeedback?( feedback: StudioFeedback ): Promise< { feedbackId: number } >;

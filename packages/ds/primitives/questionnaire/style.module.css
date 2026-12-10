@@ -129,7 +129,7 @@
 
 	.questionnaire[data-variant='message']
 		.item:not( [data-checked] )
-		> .choice:has( > .input[type='checkbox'] ):not( :hover, :active ) {
+		> .choice:not( :hover, :active ) {
 		--questionnaire-row-alpha: 0%;
 	}
 

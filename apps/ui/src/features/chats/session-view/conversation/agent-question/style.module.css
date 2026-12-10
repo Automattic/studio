@@ -23,7 +23,6 @@
 	grid-auto-flow: column;
 	grid-auto-columns: 1fr;
 	gap: var( --space-1 );
-	margin-block-start: calc( var( --space-1 ) - var( --space-2 ) );
 }
 
 .questionOptionImage,

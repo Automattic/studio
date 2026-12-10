@@ -1,5 +1,6 @@
 import {
 	AI_PROVIDER_IDS,
+	getAiModels,
 	getConnectMethod,
 	getProvider,
 	getProviderAccountLabel,
@@ -29,6 +30,17 @@ export function useAiSettings() {
 // Whether a provider that serves AI models is connected.
 export function hasConnectedProvider( settings: AiSettings | undefined ): boolean {
 	return AI_PROVIDER_IDS.some( ( id ) => settings?.accounts[ id ].connected );
+}
+
+export function hasAvailableAiModels( settings: AiSettings | undefined ): boolean {
+	if ( ! settings ) return false;
+	return (
+		( settings.imageProviders?.length ?? 0 ) > 0 ||
+		AI_PROVIDER_IDS.some( ( id ) => {
+			const account = settings.accounts[ id ];
+			return account?.connected && getAiModels( id, account ).length > 0;
+		} )
+	);
 }
 
 // The sites of the account a provider was connected to are no longer the ones it has.

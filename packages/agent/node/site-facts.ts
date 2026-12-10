@@ -60,8 +60,9 @@ async function activeThemeOptions(
 }
 
 /**
- * The WordPress version, the active theme (with its parent for a child theme)
- * and WordPress's default theme for that version, of the local site at `root`.
+ * The WordPress version and the active theme (with its parent for a child
+ * theme) of the local site at `root`, noting a theme that is that version's
+ * default: models trained before a default changed assume an older one.
  */
 export async function readSiteFacts( root: string ): Promise< string[] > {
 	const version = getWordPressVersion( root );
@@ -83,9 +84,6 @@ export async function readSiteFacts( root: string ): Promise< string[] > {
 				? `Active theme: ${ describe( stylesheet ) }; a child theme of ${ describe( parent ) }.`
 				: `Active theme: ${ describe( stylesheet ) }.`
 		);
-	}
-	if ( fallback && fallback !== stylesheet && fallback !== template ) {
-		facts.push( `${ wordPress } default theme is ${ fallback }.` );
 	}
 	return facts;
 }

@@ -26,6 +26,7 @@ interface QueuedPromptsProps {
 	prompts: QueuedPrompt[];
 	onRemove: ( id: string ) => void;
 	pauseReason: QueuePauseReason | null;
+	waitingForAnswer: boolean;
 	busy: boolean;
 	steeringAvailable: boolean;
 	editingId?: string;
@@ -57,6 +58,7 @@ export function QueuedPrompts( {
 	prompts,
 	onRemove,
 	pauseReason,
+	waitingForAnswer,
 	busy,
 	steeringAvailable,
 	editingId,
@@ -64,8 +66,17 @@ export function QueuedPrompts( {
 	onReorder,
 	onSend,
 }: QueuedPromptsProps ) {
-	const reorderable = prompts.length > 1 && prompts.every( ( item ) => ! item.pendingDelivery );
 	if ( ! prompts.length ) return null;
+	const hasPendingDelivery = prompts.some( ( item ) => item.pendingDelivery );
+	const reorderable = prompts.length > 1 && ! hasPendingDelivery;
+	const status =
+		waitingForAnswer || ! pauseReason
+			? __( 'Queued' )
+			: pauseReason === 'error'
+			? hasPendingDelivery
+				? __( 'Delivery not confirmed' )
+				: __( 'Couldn’t send' )
+			: __( 'Queue paused' );
 	return (
 		<section className={ styles.root } aria-label={ __( 'Queued messages' ) }>
 			<VisuallyHidden role="status">
@@ -74,9 +85,7 @@ export function QueuedPrompts( {
 					prompts.length
 				) }
 			</VisuallyHidden>
-			{ pauseReason === 'error' ? (
-				<NoticeTabRow message={ __( 'Waiting after an error' ) } role="status" />
-			) : null }
+			<NoticeTabRow className={ styles.status } message={ status } role="status" />
 			<div className={ styles.scroll }>
 				<ReorderableList
 					items={ prompts }

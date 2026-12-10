@@ -1,5 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { domainsConfig, formatOption, remote, runAndPrint, wpcomDomains } from 'cli/lib/domains';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import type { DomainNameservers } from '@studio/providers';
@@ -25,6 +26,10 @@ export async function runCommand( options: {
 	await remote( __( 'Failed to change the nameservers' ), () =>
 		wpcomDomains.setNameservers( config, options.domain, wanted )
 	);
+	await recordTracksEvent( TRACKS_EVENTS.DOMAIN_CHANGE, {
+		action: 'nameservers',
+		target: options.wpcom ? 'wpcom' : 'host',
+	} );
 	return read();
 }
 

@@ -8,6 +8,7 @@ import {
 	wpcomDomains,
 	type OutputFormat,
 } from 'cli/lib/domains';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { StudioArgv } from 'cli/types';
 import type { DnsChanges, DnsRecord, DomainNameservers } from '@studio/providers';
 
@@ -44,6 +45,11 @@ export async function updateRecords(
 	const records = await remote( __( 'Failed to update DNS records' ), () =>
 		wpcomDomains.updateDns( config, domain, changes )
 	);
+	await recordTracksEvent( TRACKS_EVENTS.DOMAIN_CHANGE, {
+		action: 'dns',
+		added: changes.add?.length ?? 0,
+		removed: changes.remove?.length ?? 0,
+	} );
 	const nameservers = await wpcomDomains.nameservers( config, domain ).catch( () => undefined );
 	return { records, ...( nameservers && ! nameservers.usesProvider && { nameservers } ) };
 }

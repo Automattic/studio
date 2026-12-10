@@ -1839,7 +1839,7 @@ it( 'keeps the current visibility checked after a failed save and permits retry'
 	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
 	await actions.click( screen.getByRole( 'combobox', { name: 'Who can view' } ) );
 	await actions.click( await screen.findByRole( 'option', { name: 'Only you' } ) );
-	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Could not save visibility' );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( /^Couldn’t save\. Try again\.$/ );
 	expect( screen.getByRole( 'option', { name: 'Everyone', selected: true } ) ).toBeVisible();
 	expect( screen.getByRole( 'option', { name: 'Only you', selected: false } ) ).toBeVisible();
 	connector.setSiteVisibility.mockResolvedValue( {

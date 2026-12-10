@@ -1,4 +1,5 @@
 import { STUDIO_ASSISTANT_QUOTA_OFFLINE } from '@studio/common/lib/studio-assistant-quota';
+import { SKIPPED_QUESTION } from '@studio/agent/protocol/tools';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -390,7 +391,72 @@ describe( 'SessionView stopped site', () => {
 } );
 
 describe( 'SessionView questions', () => {
-	it( 'answers the question on screen with what the composer sends, then moves on', async () => {
+	it( 'sends both answers together when the final choice is picked', async () => {
+		const connector = chatConnector();
+		renderApp( { connector, path: PATH } );
+		await composer();
+		const timestamp = new Date().toISOString();
+		const emit = ( event: AgentRunEvent[ 'event' ] ) =>
+			connector.emit( 'onAgentEvent', { sessionId: 'chat', runId: 'test-run', event } );
+		const options = ( ...labels: string[] ) =>
+			labels.map( ( label ) => ( { label, description: '' } ) );
+		act( () => {
+			emit( { type: 'run.started', timestamp } );
+			emit( {
+				type: 'question.asked',
+				timestamp,
+				questions: [
+					{ question: 'Which pages?', options: options( 'Blog', 'Contact' ), multiSelect: true },
+					{ question: 'Which layout?', options: options( 'Grid', 'List' ) },
+				],
+			} );
+		} );
+
+		fireEvent.click( await screen.findByRole( 'checkbox', { name: 'Blog' } ) );
+		fireEvent.click( screen.getByRole( 'checkbox', { name: 'Contact' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
+		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+
+		fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'test-run', {
+			'Which pages?': 'Blog, Contact',
+			'Which layout?': 'Grid',
+		} );
+	} );
+
+	it( 'sends the batch once when the last remaining question is skipped', async () => {
+		const connector = chatConnector();
+		renderApp( { connector, path: PATH } );
+		await composer();
+		const timestamp = new Date().toISOString();
+		const emit = ( event: AgentRunEvent[ 'event' ] ) =>
+			connector.emit( 'onAgentEvent', { sessionId: 'chat', runId: 'test-run', event } );
+		act( () => {
+			emit( { type: 'run.started', timestamp } );
+			emit( {
+				type: 'question.asked',
+				timestamp,
+				questions: [
+					{ question: 'Install Jetpack?', options: [ { label: 'Yes', description: '' } ] },
+					{ question: 'Pick a layout?', options: [ { label: 'Grid', description: '' } ] },
+					{ question: 'Enable comments?', options: [ { label: 'Yes', description: '' } ] },
+				],
+			} );
+		} );
+
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Skip' } ) );
+		fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
+		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
+
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'test-run', {
+			'Install Jetpack?': SKIPPED_QUESTION,
+			'Pick a layout?': 'Grid',
+			'Enable comments?': SKIPPED_QUESTION,
+		} );
+	} );
+
+	it( 'answers the question on screen after explicitly choosing to type an answer', async () => {
 		const connector = chatConnector();
 		renderApp( { connector, path: PATH } );
 		await composer();
@@ -403,8 +469,8 @@ describe( 'SessionView questions', () => {
 					type: 'question.asked',
 					timestamp: new Date().toISOString(),
 					questions: [
-						{ question: 'Install Jetpack?', options: options( 'Yes', 'No' ) },
-						{ question: 'Activate dark mode?', options: options( 'Yes', 'No' ) },
+						{ question: 'Install Jetpack?', options: options( 'Yes', 'No', 'Something else' ) },
+						{ question: 'Activate dark mode?', options: options( 'Yes', 'No', 'Something else' ) },
 						{ question: 'Pick a layout?', options: options( 'Grid', 'List' ) },
 					],
 				},
@@ -417,6 +483,7 @@ describe( 'SessionView questions', () => {
 			}
 		} );
 		const typeAnswer = ( text: string ) => {
+			fireEvent.click( screen.getByRole( 'radio', { name: 'Something else' } ) );
 			setComposerText( screen.getByRole( 'combobox', { name: 'Answer WordPress Studio' } ), text );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
 		};
@@ -438,6 +505,50 @@ describe( 'SessionView questions', () => {
 				'Pick a layout?': 'Grid',
 			} )
 		);
+	} );
+
+	it( 'sends a regular message and skips unanswered questions, even when the message matches an option', async () => {
+		const connector = chatConnector( { entries: [ prompt( 'Ask me two questions' ) ] } );
+		renderApp( { connector, path: PATH } );
+		await composer();
+		const timestamp = new Date().toISOString();
+		const emit = ( event: AgentRunEvent[ 'event' ] ) =>
+			connector.emit( 'onAgentEvent', { sessionId: 'chat', runId: 'waiting-run', event } );
+		act( () => {
+			emit( { type: 'run.started', timestamp } );
+			emit( {
+				type: 'question.asked',
+				timestamp,
+				questions: [
+					{ question: 'Install Jetpack?', options: [ { label: 'Yes', description: '' } ] },
+					{ question: 'Pick a layout?', options: [ { label: 'Grid', description: '' } ] },
+				],
+			} );
+		} );
+		fireEvent.click( await screen.findByRole( 'radio', { name: 'Yes' } ) );
+		expect( screen.getByRole( 'radio', { name: 'Grid' } ) ).not.toBeChecked();
+		setComposerText( screen.getByRole( 'combobox', COMPOSER ), 'Grid' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		const sentMessages = () =>
+			screen
+				.getAllByText( 'Grid', { exact: true } )
+				.filter( ( item ) => item.closest( '[data-side="user"]' ) );
+		expect( sentMessages() ).toHaveLength( 1 );
+		expect( screen.getByText( 'Sending…', { exact: true } ) ).toBeVisible();
+		expect( screen.queryByRole( 'region', { name: 'Queued messages' } ) ).not.toBeInTheDocument();
+		await waitFor( () =>
+			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'waiting-run', {
+				'Install Jetpack?': 'Yes',
+				'Pick a layout?': SKIPPED_QUESTION,
+			} )
+		);
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		act( () => emit( { type: 'run.exited', timestamp, status: 'success', code: 0 } ) );
+		await waitFor( () =>
+			expect( connector.continueSession ).toHaveBeenCalledWith( 'chat', 'Grid', expect.anything() )
+		);
+		expect( sentMessages() ).toHaveLength( 1 );
+		expect( screen.queryByText( 'Sending…', { exact: true } ) ).not.toBeInTheDocument();
 	} );
 } );
 

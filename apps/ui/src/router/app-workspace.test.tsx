@@ -56,7 +56,12 @@ const liveChat = chat( {
 } );
 
 // Signed in to an account with one WordPress.com site.
-function withRemoteSite( sessions: ReturnType< typeof chat >[] = [] ) {
+function withRemoteSite(
+	sessions: ReturnType< typeof chat >[] = [],
+	name = 'Live site',
+	visibility?: SiteDetails[ 'liveVisibility' ],
+	isPressable = false
+) {
 	return {
 		signedIn: true,
 		sessions,
@@ -64,7 +69,16 @@ function withRemoteSite( sessions: ReturnType< typeof chat >[] = [] ) {
 		overrides: {
 			listAccountSites: async ( provider: string ) =>
 				( provider === 'wpcom'
-					? [ { id: 123, url: 'https://example.test', name: 'Live site', syncSupport: 'syncable' } ]
+					? [
+							{
+								id: 123,
+								url: 'https://example.test',
+								name,
+								syncSupport: 'syncable',
+								visibility,
+								isPressable,
+							},
+					  ]
 					: [] ) as never,
 		},
 	};
@@ -693,8 +707,7 @@ describe( 'Studio workspace', () => {
 			expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' )
 		);
 		expect( composer() ).toBeVisible();
-		const header = document.querySelector< HTMLElement >( '[data-site-header]' )!;
-		expect( within( header ).getByText( 'Live' ) ).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Start site' } ) ).not.toBeInTheDocument();
 		expect( connector.startSite ).not.toHaveBeenCalled();
 		const tabs = within( screen.getByRole( 'tablist', { name: 'Preview tabs' } ) );
@@ -703,6 +716,51 @@ describe( 'Studio workspace', () => {
 		expect( tabs.getAllByRole( 'tab' ) ).toHaveLength( 2 );
 		expect( tabs.getAllByRole( 'tab' )[ 1 ] ).toHaveAttribute( 'aria-selected', 'true' );
 		expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'uses the hosted site actions and changes visibility from the Live panel', async () => {
+		const liveSite = withRemoteSite( [ liveChat ] );
+		const url = 'https://example.test';
+		const { connector, user } = setup( {
+			...liveSite,
+			path: '/sessions/live-chat',
+			overrides: {
+				...liveSite.overrides,
+				getSiteVisibility: async () => ( { url, visibility: 'coming-soon' } ),
+				setSiteVisibility: async ( _provider, _id, visibility ) => ( { url, visibility } ),
+			},
+		} );
+		const liveButton = await screen.findByRole( 'button', { name: 'Live site status' } );
+		expect( connector.getSiteVisibility ).not.toHaveBeenCalled();
+		await user.click( liveButton );
+		const panel = within( await screen.findByRole( 'dialog', { name: 'Live site' } ) );
+		await user.click( panel.getByRole( 'button', { name: 'Site actions' } ) );
+		const menu = within( await screen.findByRole( 'menu', { name: 'Site actions' } ) );
+		await user.click( menu.getByRole( 'menuitem', { name: 'Copy link' } ) );
+		expect( connector.copyText ).toHaveBeenCalledWith( url );
+		expect( menu.getByRole( 'menuitem', { name: 'Manage domains' } ) ).toBeVisible();
+		await user.click( menu.getByRole( 'menuitem', { name: 'View backups' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+			'https://wordpress.com/backup/example.test'
+		);
+
+		const access = panel.getByRole( 'combobox', { name: 'Who can view' } );
+		await waitFor( () => expect( access ).toHaveTextContent( 'Only you' ) );
+		expect( connector.getSiteVisibility ).toHaveBeenCalledWith( 'wpcom', 123 );
+		await user.click( access );
+		await user.click( await screen.findByRole( 'option', { name: 'Everyone' } ) );
+		expect( connector.setSiteVisibility ).toHaveBeenCalledExactlyOnceWith( 'wpcom', 123, 'public' );
+		await waitFor( () => expect( access ).toHaveTextContent( 'Everyone' ) );
+	} );
+
+	it( 'omits visibility controls for a Pressable site', async () => {
+		const liveSite = withRemoteSite( [ liveChat ], 'Pressable site', undefined, true );
+		const { connector, user } = setup( { ...liveSite, path: '/sessions/live-chat' } );
+		await user.click( await screen.findByRole( 'button', { name: 'Live site status' } ) );
+		const panel = within( await screen.findByRole( 'dialog', { name: 'Live site' } ) );
+		expect( panel.getByRole( 'link', { name: 'Open example.test' } ) ).toBeVisible();
+		expect( panel.queryByRole( 'combobox', { name: 'Who can view' } ) ).not.toBeInTheDocument();
+		expect( connector.getSiteVisibility ).not.toHaveBeenCalled();
 	} );
 
 	it( 'moves a live site from the header while the sidebar is in Local mode', async () => {

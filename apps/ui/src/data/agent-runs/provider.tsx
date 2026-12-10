@@ -22,7 +22,9 @@ import {
 	createSessionStateStore,
 	getSubmittedInputIds,
 	initialAgentRunState,
+	OPTIMISTIC_QUESTION_ID_PREFIX,
 	type AgentRunAction,
+	type AgentRunState,
 	type QueuedPrompt,
 	type SendMessageOptions,
 } from './store';
@@ -460,7 +462,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 							( q ) =>
 								( {
 									type: 'custom',
-									id: shortEntryId(),
+									id: OPTIMISTIC_QUESTION_ID_PREFIX + shortEntryId(),
 									parentId: null,
 									timestamp: event.timestamp,
 									customType: 'studio.agent_question',
@@ -712,6 +714,48 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		},
 		[ dispatchSession, setCachedSelectedLabel ]
 	);
+	const sendQuestionAnswers = useCallback(
+		async ( sessionId: string, state: AgentRunState, answers: Record< string, string > ) => {
+			if ( ! state.runId ) return;
+			dispatchSession( sessionId, { type: 'batch_dispatched' } );
+			try {
+				await connector.answerAgentQuestion( state.runId, answers );
+			} catch ( error ) {
+				const current = stateStore.getState()[ sessionId ];
+				if (
+					current?.runId !== state.runId ||
+					current.phase !== 'running' ||
+					current.pendingQuestions.length
+				) {
+					return;
+				}
+				dispatchSession( sessionId, {
+					type: 'batch_dispatch_failed',
+					questions: state.pendingQuestions,
+					answers: state.pendingAnswers,
+				} );
+				throw error;
+			}
+		},
+		[ connector, dispatchSession, stateStore ]
+	);
+	const dismissUnansweredQuestions = useCallback(
+		async ( sessionId: string ) => {
+			const state = stateStore.getState()[ sessionId ];
+			if ( ! state?.runId || state.isInterrupting || ! state.pendingQuestions.length ) return;
+			const answers = { ...state.pendingAnswers };
+			for ( const { question } of state.pendingQuestions ) {
+				answers[ question ] ??= SKIPPED_QUESTION;
+			}
+			try {
+				await sendQuestionAnswers( sessionId, state, answers );
+			} catch ( error ) {
+				toast.error( __( 'Couldn’t send the message' ), { description: getErrorMessage( error ) } );
+				throw error;
+			}
+		},
+		[ sendQuestionAnswers, stateStore ]
+	);
 
 	const answerQuestion = useCallback(
 		( sessionId: string, question: string, answer: string ) => {
@@ -732,25 +776,16 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				( q ) => typeof nextAnswers[ q.question ] === 'string'
 			);
 			if ( complete ) {
-				dispatchSession( sessionId, { type: 'batch_dispatched' } );
-				const runId = state.runId;
-				void connector.answerAgentQuestion( runId, nextAnswers ).catch( ( error ) => {
-					if ( stateStore.getState()[ sessionId ]?.runId !== runId ) {
-						return;
-					}
-					dispatchSession( sessionId, {
-						type: 'questions_added',
-						questions: state.pendingQuestions,
-					} );
+				void sendQuestionAnswers( sessionId, state, nextAnswers ).catch( ( error ) =>
 					toast.error( __( 'Couldn’t send the answers' ), {
 						description: getErrorMessage( error ),
-					} );
-				} );
+					} )
+				);
 			} else {
 				dispatchSession( sessionId, { type: 'question_answered', question, answer } );
 			}
 		},
-		[ connector, dispatchSession, setCachedSelectedLabel, stateStore ]
+		[ dispatchSession, sendQuestionAnswers, setCachedSelectedLabel, stateStore ]
 	);
 
 	const value = useMemo< AgentRunStore >(
@@ -762,10 +797,12 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			startQueuedPrompt,
 			interrupt,
 			answerQuestion,
+			dismissUnansweredQuestions,
 			clearQuestionAnswer,
 		} ),
 		[
 			answerQuestion,
+			dismissUnansweredQuestions,
 			clearQuestionAnswer,
 			dispatchSession,
 			interrupt,

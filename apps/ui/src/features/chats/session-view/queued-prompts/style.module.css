@@ -33,7 +33,7 @@
 	touch-action: pan-y;
 }
 
-.item:is( :hover, .dragPreview ) {
+.item.dragPreview {
 	--surface: var( --muted );
 
 	background-color: var( --reorder-preview-background );

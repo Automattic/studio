@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useState, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
@@ -20,19 +21,24 @@ function site( id: number, overrides: Partial< SyncSite > = {} ): SyncSite {
 	};
 }
 
-function setup( remoteSites: SyncSite[] = [], { signedIn = true, localMachine = true } = {} ) {
+function TestConnectPanel( {
+	onConnect,
+	ssh,
+}: Pick< ComponentProps< typeof ConnectPanel >, 'onConnect' | 'ssh' > ) {
+	const [ query, setQuery ] = useState( '' );
+	return (
+		<ConnectPanel onConnect={ onConnect } ssh={ ssh } query={ query } onQueryChange={ setQuery } />
+	);
+}
+
+function setup( remoteSites: SyncSite[] = [], { signedIn = true, ssh = false } = {} ) {
 	const onConnect = vi.fn();
 	const connector = createFakeConnector( signedIn ? {} : { user: null }, {
 		listAccountSites: async () => remoteSites,
-		capabilities: {
-			nativeFolderPicker: true,
-			annotatePreview: true,
-			studioLogs: true,
-			loopbackSignIn: true,
-			localMachine,
-		},
 	} );
-	const view = renderWithProviders( <ConnectPanel onConnect={ onConnect } />, { connector } );
+	const view = renderWithProviders( <TestConnectPanel onConnect={ onConnect } ssh={ ssh } />, {
+		connector,
+	} );
 	return { ...view, onConnect };
 }
 
@@ -60,7 +66,7 @@ describe( 'ConnectPanel', () => {
 		expect( onConnect ).not.toHaveBeenCalled();
 	} );
 
-	it( 'leaves out connected sites, separates unavailable ones and searches', async () => {
+	it( 'lists eligible sites and excludes unavailable sites from search', async () => {
 		const pressable = site( 1, {
 			name: 'Pressable store',
 			isPressable: true,
@@ -70,47 +76,34 @@ describe( 'ConnectPanel', () => {
 			pressable,
 			site( 2, { name: 'Already local', syncSupport: 'already-connected' } ),
 			site( 3, { name: 'Free site', syncSupport: 'needs-upgrade', planName: 'Free' } ),
+			site( 4, { name: 'WordPress.com blog' } ),
 		] );
 		fireEvent.click( await screen.findByText( 'Pressable store' ) );
 		expect( onConnect ).toHaveBeenCalledWith( 'wpcom', pressable );
 		expect( screen.getByText( 'Pressable' ) ).toBeVisible();
 		expect( screen.getByText( 'Staging' ) ).toBeVisible();
+		expect( screen.getByText( 'WordPress.com blog' ) ).toBeVisible();
+		expect( screen.queryByText( 'Production' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Already local' ) ).not.toBeInTheDocument();
-		const unavailable = screen
-			.getByRole( 'heading', { name: 'Unavailable' } )
-			.closest( 'section' )!;
-		expect( within( unavailable ).getByText( 'Free site' ).closest( 'button' ) ).toBeDisabled();
-		expect(
-			within( unavailable ).getByText(
-				'Upgrade this site to a supported plan before connecting it.'
-			)
-		).toBeVisible();
+		expect( screen.queryByText( 'Free site' ) ).not.toBeInTheDocument();
 
-		fireEvent.change( screen.getByRole( 'searchbox', { name: 'Search sites' } ), {
-			target: { value: 'Pressable' },
-		} );
+		const search = screen.getByRole( 'searchbox', { name: 'Search sites' } );
+		fireEvent.change( search, { target: { value: 'Free site' } } );
+		expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'No sites match “Free site”.' );
+		expect( screen.queryByText( 'Pressable store' ) ).not.toBeInTheDocument();
+
+		fireEvent.change( search, { target: { value: 'Pressable' } } );
 		expect( screen.getByText( 'Pressable store' ) ).toBeVisible();
 		expect( screen.queryByText( 'Free site' ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'offers the providers that pull, leaving out SSH off the local machine', async () => {
-		setup( [ site( 1 ) ] );
-		expect( await screen.findByRole( 'tab', { name: 'WordPress.com' } ) ).toHaveAttribute(
-			'aria-selected',
-			'true'
-		);
-		expect( screen.queryByRole( 'tab', { name: 'Spacefast' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'SSH Beta' } ) );
-		expect( await screen.findByRole( 'combobox', { name: 'Host' } ) ).toBeVisible();
+		expect( screen.queryByText( 'WordPress.com blog' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'adds an SSH host from the host menu and picks it', async () => {
-		const { connector } = setup();
+		const { connector } = setup( [], { ssh: true } );
 		connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
 			action === 'hosts' ? [] : { name: 'acme' }
 		);
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'SSH Beta' } ) );
-		fireEvent.click( screen.getByRole( 'combobox', { name: 'Host' } ) );
+		fireEvent.click( await screen.findByRole( 'combobox', { name: 'Host' } ) );
 		const add = await screen.findByRole( 'option', { name: 'Add SSH host…' } );
 		fireEvent.pointerDown( add, { pointerType: 'mouse' } );
 		fireEvent.click( add );
@@ -129,12 +122,6 @@ describe( 'ConnectPanel', () => {
 		} );
 	} );
 
-	it( 'shows only WordPress.com sites off the local machine', async () => {
-		setup( [ site( 1 ) ], { localMachine: false } );
-		expect( await screen.findByText( 'Site 1' ) ).toBeVisible();
-		expect( screen.queryByRole( 'tab' ) ).not.toBeInTheDocument();
-	} );
-
 	it( 'shows an offline state instead of fetching remote sites', async () => {
 		vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
 		const { connector } = setup( [ site( 1 ) ] );
@@ -151,23 +138,26 @@ describe( 'ConnectPanel', () => {
 		expect( await screen.findByRole( 'heading', { name: 'No sites found' } ) ).toBeVisible();
 	} );
 
-	it( 'shows a single available site without search, framing a broken thumbnail', async () => {
+	it( 'shows a single available site without search or a thumbnail', async () => {
 		const only = site( 1, { name: 'Only site' } );
 		const { container, onConnect } = setup( [ only ] );
 		fireEvent.click( await screen.findByText( 'Only site' ) );
 		expect( onConnect ).toHaveBeenCalledWith( 'wpcom', only );
 		expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
-		fireEvent.error( container.querySelector( 'img' )! );
 		expect( container.querySelector( 'img' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'labels a single unavailable site and explains why it cannot connect', async () => {
-		setup( [ site( 1, { syncSupport: 'needs-upgrade' } ) ] );
-		expect( await screen.findByRole( 'heading', { name: 'Unavailable' } ) ).toBeVisible();
+	it( 'shows an empty state when the account has no eligible sites', async () => {
+		setup( [
+			site( 1, { syncSupport: 'needs-upgrade' } ),
+			site( 2, { syncSupport: 'already-connected' } ),
+		] );
 		expect(
-			screen.getByText( 'Upgrade this site to a supported plan before connecting it.' )
+			await screen.findByRole( 'heading', { name: 'No sites available to connect' } )
 		).toBeVisible();
-		expect( screen.getByText( 'Site 1' ).closest( 'button' ) ).toBeDisabled();
+		expect( screen.queryByText( 'Site 1' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Site 2' ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'retries the remote site list after an error', async () => {
@@ -177,13 +167,9 @@ describe( 'ConnectPanel', () => {
 		expect( await screen.findByText( 'Recovered site' ) ).toBeVisible();
 	} );
 
-	it( 'refreshes the list and links to the supported sites', async () => {
+	it( 'refreshes the list', async () => {
 		const { connector } = setup( [ site( 1 ), site( 2 ) ] );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Refresh list' } ) );
 		await waitFor( () => expect( connector.listAccountSites ).toHaveBeenCalledTimes( 2 ) );
-		fireEvent.click( screen.getByRole( 'button', { name: /Supported sites/ } ) );
-		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
-			'https://wordpress.studio/docs/sync/#compatible-sites'
-		);
 	} );
 } );

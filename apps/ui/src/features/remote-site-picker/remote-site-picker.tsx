@@ -1,16 +1,16 @@
 import {
 	Button,
+	FieldGroup,
 	IconButton,
 	InputGroup,
 	InputGroupAddon,
 	InputGroupInput,
-	PreviewFrame,
-	PreviewImage,
 	Skeleton,
 } from '@studio/ds';
-import { ExternalLinkIcon, RotateCwIcon, SearchIcon } from '@studio/ds/icons';
+import { ChevronRightIcon, ExternalLinkIcon, RotateCwIcon, SearchIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { useState, Fragment, type ReactNode } from 'react';
+import { clsx } from 'clsx';
+import { Fragment, useState, type ReactNode } from 'react';
 import styles from './style.module.css';
 
 export function getRemoteSiteScreenshot( url: string ): string {
@@ -20,9 +20,10 @@ export function getRemoteSiteScreenshot( url: string ): string {
 export function RemoteSiteCard( {
 	name,
 	url,
-	icon,
+	leading,
+	trailing,
 	description,
-	badges,
+	plain = false,
 	disabled,
 	onSelect,
 	onOpen,
@@ -30,39 +31,45 @@ export function RemoteSiteCard( {
 }: {
 	name: string;
 	url: string;
-	icon?: ReactNode;
+	leading?: ReactNode;
+	trailing?: ReactNode;
 	description?: string;
-	badges?: ReactNode;
+	plain?: boolean;
 	disabled?: boolean;
 	onSelect: () => void;
 	onOpen?: () => void;
 	children?: ReactNode;
 } ) {
-	const selectButton = (
-		<Button
-			layout="row"
-			className={ styles.siteRow }
-			aria-description={ description }
-			disabled={ disabled }
-			onClick={ onSelect }
-		>
-			{ icon ?? (
-				<PreviewFrame className={ styles.siteThumb }>
-					<PreviewImage src={ getRemoteSiteScreenshot( url ) } alt="" />
-				</PreviewFrame>
-			) }
+	const rowClassName = clsx( styles.siteRow, plain && styles.plainSiteRow );
+	const identity = (
+		<>
+			{ leading }
 			<span className={ styles.siteText }>
 				<span className={ styles.siteName }>{ name }</span>
 				<span className={ styles.siteUrl }>{ url.replace( /^https?:\/\//, '' ) }</span>
 			</span>
-			<span className={ styles.badges }>{ badges }</span>
+			{ trailing && <span className={ styles.siteDetails }>{ trailing }</span> }
+		</>
+	);
+	const row = (
+		<Button
+			layout="row"
+			variant={ plain ? 'ghost' : 'outline' }
+			className={ rowClassName }
+			aria-description={ description }
+			disabled={ disabled }
+			onClick={ onSelect }
+		>
+			{ identity }
+			{ plain && ! disabled && <ChevronRightIcon className={ styles.siteChevron } /> }
 		</Button>
 	);
+
 	return (
 		<li className={ styles.site }>
 			{ onOpen ? (
 				<div className={ styles.siteRowWithLink }>
-					{ selectButton }
+					{ row }
 					<IconButton
 						icon={ <ExternalLinkIcon /> }
 						label={ sprintf(
@@ -74,14 +81,40 @@ export function RemoteSiteCard( {
 					/>
 				</div>
 			) : (
-				selectButton
+				row
 			) }
 			{ children }
 		</li>
 	);
 }
 
-// Varied widths, so the placeholder rows read as a list of different sites.
+function RemoteSiteList( {
+	grouped,
+	children,
+	loading,
+}: {
+	grouped?: boolean;
+	children: ReactNode;
+	loading?: boolean;
+} ) {
+	const list = (
+		<ul
+			className={ clsx( styles.siteList, grouped && styles.groupedList ) }
+			aria-hidden={ loading }
+		>
+			{ children }
+		</ul>
+	);
+
+	return grouped ? (
+		<FieldGroup variant="settings" className={ styles.siteGroup }>
+			{ list }
+		</FieldGroup>
+	) : (
+		list
+	);
+}
+
 const SKELETON_ROWS = [
 	{ name: '45%', url: '30%' },
 	{ name: '25%', url: '65%' },
@@ -89,52 +122,42 @@ const SKELETON_ROWS = [
 	{ name: '40%', url: '45%' },
 ];
 
-/**
- * Stands in for `RemoteSitePicker` while its sites load, in the same layout.
- * `compact` matches the picker's `compactControls`, with provider logos and
- * an open link on each row.
- */
 export function RemoteSitePickerSkeleton( {
 	label,
-	compact = false,
+	plain = false,
 }: {
 	label: string;
-	compact?: boolean;
+	plain?: boolean;
 } ) {
 	return (
-		<div
-			role="status"
-			aria-label={ label }
-			className={ compact ? styles.compactSections : styles.sections }
-		>
-			<div className={ compact ? styles.compactControls : styles.siteControls } aria-hidden="true">
-				<Skeleton className={ styles.skeletonSearch } />
-				<Skeleton className={ compact ? styles.skeletonIconButton : styles.skeletonLinks } />
+		<div className={ styles.picker }>
+			<div className={ styles.toolbar } role="status" aria-label={ label }>
+				<Skeleton aria-hidden="true" className={ styles.skeletonSearch } />
+				<Skeleton aria-hidden="true" className={ styles.skeletonIconButton } />
 			</div>
-			<div className={ styles.section } aria-hidden="true">
-				{ ! compact && (
-					<div className={ styles.skeletonHeader }>
-						<Skeleton className={ styles.skeletonText } style={ { width: '35%' } } />
-						<Skeleton className={ styles.skeletonText } style={ { width: '55%' } } />
-					</div>
-				) }
-				<ul className={ styles.siteList }>
-					{ SKELETON_ROWS.map( ( row, index ) => (
-						<li key={ index } className={ styles.skeletonRow }>
-							<Skeleton className={ compact ? styles.skeletonLogo : styles.skeletonThumb } />
-							<span className={ styles.siteText }>
-								<Skeleton className={ styles.skeletonText } style={ { width: row.name } } />
-								<Skeleton className={ styles.skeletonText } style={ { width: row.url } } />
-							</span>
-							<span className={ styles.badges }>
-								<Skeleton className={ styles.skeletonBadge } />
-								<Skeleton className={ styles.skeletonBadge } />
-							</span>
-							{ compact && <Skeleton className={ styles.skeletonLinkIcon } /> }
-						</li>
-					) ) }
-				</ul>
-			</div>
+			<RemoteSiteList grouped={ plain } loading>
+				{ SKELETON_ROWS.map( ( row ) => (
+					<li
+						key={ row.name }
+						className={ clsx( styles.skeletonRow, plain && styles.plainSkeletonRow ) }
+					>
+						{ ! plain && <Skeleton className={ styles.skeletonLogo } /> }
+						<span className={ styles.siteText }>
+							<Skeleton className={ styles.skeletonText } style={ { width: row.name } } />
+							<Skeleton className={ styles.skeletonText } style={ { width: row.url } } />
+						</span>
+						{ ! plain && (
+							<>
+								<span className={ styles.siteDetails }>
+									<Skeleton className={ styles.skeletonBadge } />
+									<Skeleton className={ styles.skeletonBadge } />
+								</span>
+								<Skeleton className={ styles.skeletonLinkIcon } />
+							</>
+						) }
+					</li>
+				) ) }
+			</RemoteSiteList>
 		</div>
 	);
 }
@@ -148,44 +171,69 @@ export function RemoteSitePicker< Item >( {
 	refreshing,
 	disabled,
 	onRefresh,
-	help,
-	availableDescription,
-	compactControls = false,
+	connect,
 }: {
 	items: Item[];
 	getKey: ( item: Item ) => string | number;
 	getSearchText: ( item: Item ) => string;
-	isAvailable: ( item: Item ) => boolean;
+	isAvailable?: ( item: Item ) => boolean;
 	renderItem: ( item: Item ) => ReactNode;
 	refreshing: boolean;
 	disabled?: boolean;
 	onRefresh: () => void;
-	help?: ReactNode;
-	availableDescription?: string;
-	compactControls?: boolean;
+	connect?: {
+		query: string;
+		onQueryChange: ( query: string ) => void;
+		empty: ReactNode;
+	};
 } ) {
-	const [ query, setQuery ] = useState( '' );
+	const [ localQuery, setLocalQuery ] = useState( '' );
+	const query = connect?.query ?? localQuery;
+	const setQuery = connect?.onQueryChange ?? setLocalQuery;
+	const needle = query.trim().toLowerCase();
 	const filtered = items.filter( ( item ) =>
-		getSearchText( item ).toLowerCase().includes( query.trim().toLowerCase() )
+		getSearchText( item ).toLowerCase().includes( needle )
 	);
-	const sections = [
-		{
-			key: 'available',
-			title: availableDescription ? __( 'Available to connect' ) : undefined,
-			description: availableDescription,
-			items: filtered.filter( isAvailable ),
-		},
-		{
-			key: 'unavailable',
-			title: __( 'Unavailable' ),
-			description: __( 'These sites cannot currently be connected to WordPress Studio.' ),
-			items: filtered.filter( ( item ) => ! isAvailable( item ) ),
-		},
-	];
+	const available = isAvailable ? filtered.filter( isAvailable ) : filtered;
+	const unavailable = isAvailable ? filtered.filter( ( item ) => ! isAvailable( item ) ) : [];
+	const renderList = ( entries: Item[] ) => (
+		<RemoteSiteList grouped={ !! connect }>
+			{ entries.map( ( item ) => (
+				<Fragment key={ getKey( item ) }>{ renderItem( item ) }</Fragment>
+			) ) }
+		</RemoteSiteList>
+	);
+
+	const results = (
+		<>
+			{ items.length === 0 && connect
+				? connect.empty
+				: filtered.length === 0 && (
+						<p className={ styles.state } role="status">
+							{ sprintf(
+								/* translators: %s is the site search query. */
+								__( 'No sites match “%s”.' ),
+								query.trim()
+							) }
+						</p>
+				  ) }
+			{ available.length > 0 && renderList( available ) }
+			{ unavailable.length > 0 && (
+				<section className={ styles.unavailable }>
+					<div className={ styles.sectionHeader }>
+						<h2>{ __( 'Unavailable' ) }</h2>
+						<p>{ __( 'These sites cannot currently be connected to WordPress Studio.' ) }</p>
+					</div>
+					{ renderList( unavailable ) }
+				</section>
+			) }
+		</>
+	);
+
 	return (
-		<div className={ compactControls ? styles.compactSections : styles.sections }>
-			<div className={ compactControls ? styles.compactControls : styles.siteControls }>
-				{ ( compactControls || items.length !== 1 || query.trim() ) && (
+		<div className={ styles.picker }>
+			<div className={ styles.toolbar }>
+				{ ( ! connect || items.length > 1 || needle ) && (
 					<InputGroup className={ styles.search }>
 						<InputGroupAddon>
 							<SearchIcon />
@@ -199,65 +247,15 @@ export function RemoteSitePicker< Item >( {
 						/>
 					</InputGroup>
 				) }
-				{ compactControls ? (
-					<IconButton
-						variant="outline"
-						icon={ <RotateCwIcon /> }
-						label={ refreshing ? __( 'Refreshing…' ) : __( 'Refresh list' ) }
-						disabled={ disabled || refreshing }
-						onClick={ onRefresh }
-					/>
-				) : (
-					<div className={ styles.helperLinks }>
-						<Button
-							type="button"
-							variant="ghost"
-							disabled={ disabled || refreshing }
-							onClick={ onRefresh }
-						>
-							{ refreshing ? __( 'Refreshing…' ) : __( 'Refresh list' ) }
-						</Button>
-						{ help && (
-							<>
-								<span aria-hidden="true">·</span>
-								{ help }
-							</>
-						) }
-					</div>
-				) }
+				<IconButton
+					variant="outline"
+					icon={ <RotateCwIcon /> }
+					label={ refreshing ? __( 'Refreshing…' ) : __( 'Refresh list' ) }
+					disabled={ disabled || refreshing }
+					onClick={ onRefresh }
+				/>
 			</div>
-			{ filtered.length === 0 ? (
-				<div className={ styles.state } role="status">
-					<p>
-						{ sprintf(
-							/* translators: %s is the site search query. */
-							__( 'No sites match “%s”.' ),
-							query
-						) }
-					</p>
-				</div>
-			) : (
-				<div className={ styles.sections }>
-					{ sections.map(
-						( section ) =>
-							section.items.length > 0 && (
-								<section key={ section.key } className={ styles.section }>
-									{ section.title && (
-										<div className={ styles.sectionHeader }>
-											<h2>{ section.title }</h2>
-											<p>{ section.description }</p>
-										</div>
-									) }
-									<ul className={ styles.siteList }>
-										{ section.items.map( ( item ) => (
-											<Fragment key={ getKey( item ) }>{ renderItem( item ) }</Fragment>
-										) ) }
-									</ul>
-								</section>
-							)
-					) }
-				</div>
-			) }
+			{ results }
 		</div>
 	);
 }

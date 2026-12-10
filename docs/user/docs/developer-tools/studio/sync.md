@@ -46,15 +46,15 @@ To publish from WordPress Studio, connect an account in **Settings → Hosting**
 1.  Click **Add site** (**+**) next to **Sites** at the top of the sidebar.
 2.  Choose **Connect**.
 3.  If you aren’t logged in, [log in to WordPress.com](https://wordpress.studio/docs/#connect-to-wordpresscom).
-4.  Under **Available to connect**, click the website. Use **Search sites** to filter the list.
+4.  Choose the website by its name and domain. Use **Search sites** to filter the list.
 5.  Review the site name and site folder. The folder must be empty.
 6.  Click **Add site**.
 
 WordPress Studio creates the local site, saves the connection, and opens the site. It pulls the website into the local site in the background, and a **Pulling changes…** notification shows the progress.
 
-Each site in the list is labeled as a WordPress.com or Pressable site, and as production, staging, or development. Sites that can’t be connected are listed under **Unavailable**, with the reason. Some entries link to WordPress.com so you can fix the problem. **View plans** appears for a site that needs a supported plan. **Enable hosting features** appears for a site that needs hosting features turned on. Click **Refresh list** to load the list again. Click **Supported sites** to see which sites you can connect.
+The picker lists sites you can connect. Pressable sites have a **Pressable** badge, and staging and development sites show their environment. Click **Refresh list** to load the list again.
 
-![The Connect tab of the Add site dialog in WordPress Studio, signed in, with WordPress.com and SSH Beta tabs, a Search sites field, Refresh list and Supported sites links, WordPress.com and Pressable sites listed under Available to connect, and a site listed under Unavailable.](../../../screenshots/images/add-site-connect-signed-in.webp)
+![The Connect view in WordPress Studio, with search and refresh above the eligible sites and SSH in the sidebar.](../../../screenshots/images/add-site-connect-signed-in.webp)
 
 To add a WordPress site that’s already on your computer instead, see [Add a new site using an existing WordPress directory](https://wordpress.studio/docs/sites/#add-a-new-site-using-an-existing-wordpress-directory).
 
@@ -219,12 +219,11 @@ You need:
 
 To connect an existing site over SSH:
 
-1.  Click **Publish** at the top right of the site preview (or open **Add site → Connect** and select **SSH** to import a remote site into a new local site).
-2.  Choose **Connect to an existing site** (or under **Destination**, pick **SSH** if shown) and select **SSH**.
-3.  Under **Host**, pick a host from your `~/.ssh/config`, or choose **Add SSH host…** to enter a **Name**, **Server** (`user@example.com`), optional **Port**, and optional **SSH key** path (saved to `~/.ssh/studio_config` and included in `~/.ssh/config`).
-4.  Enter the **WordPress folder** on the server (the directory containing `wp-config.php`, such as `/var/www/html`).
-5.  (Optional) Enter a **PHP command** if `php` on the server uses another name or path.
-6.  Click **Connect**.
+1.  To add a new local copy, open **Add site** and choose **SSH** under **Connect**. To connect a local site you already have, click **Publish** at the top right of its preview, choose **Connect to an existing site**, and select **SSH**. You can also choose **SSH** directly under **Destination** when it appears.
+2.  Under **Host**, pick a host from your `~/.ssh/config`, or choose **Add SSH host…** to enter a **Name**, **Server** (`user@example.com`), optional **Port**, and optional **SSH key** path (saved to `~/.ssh/studio_config` and included in `~/.ssh/config`).
+3.  Enter the **WordPress folder** on the server (the directory containing `wp-config.php`, such as `/var/www/html`).
+4.  (Optional) Enter a **PHP command** if `php` on the server uses another name or path.
+5.  Click **Connect**.
 
 Once connected, **Publish** shows the **Server** and **Folder**, **Pull from live site…**, and **Update…**:
 

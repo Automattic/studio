@@ -3,7 +3,6 @@ export { AddSiteDialog } from './add-site-dialog';
 export { AppIcon } from './app-icon';
 export { createSelectedBlueprint } from './blueprint-selection';
 export { DeleteSiteDialog } from './delete-site-dialog';
-export { FileAccessNotice } from './file-access-notice';
 export { getFileManager } from './open-in-menu/get-file-manager';
 export { getSiteUrl } from './get-site-url';
 export { useOpenInDestinations } from './open-in-menu/use-open-in-destinations';
@@ -56,3 +55,4 @@ export { PanelLayoutControls } from './panel-layout-controls';
 
 export { PreviewTabs } from './preview-tabs';
 export { LiveSiteMenu, LiveSiteMenuItems, useLiveSiteActions } from './live-site-menu';
+export { useFileAccessNotice } from './file-access-notice/use-file-access-notice';

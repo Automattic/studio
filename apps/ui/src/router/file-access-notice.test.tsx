@@ -3,11 +3,13 @@ import { expect, it } from 'vitest';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 
+const title = 'This site can run faster with All files access';
+
 it.each( [
 	[ 'Switch to All files', 'all-files' ],
-	[ 'Keep Site directory', 'site-directory' ],
+	[ `Dismiss ${ title }`, 'site-directory' ],
 ] as const )(
-	'only prompts sites without a saved choice and persists %s',
+	'only offers All files to sites without a saved choice, and %s saves %s',
 	async ( button, fileAccess ) => {
 		const connector = createFakeConnector( {
 			sites: [
@@ -16,19 +18,20 @@ it.each( [
 			],
 		} );
 		const { history, user } = renderApp( { connector, path: '/sites/configured' } );
-		const notice = { name: 'This site can run faster with All files access' };
 		await screen.findByRole( 'button', { name: 'Site menu' } );
-		expect( screen.queryByRole( 'group', notice ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( title ) ).not.toBeInTheDocument();
 
 		await act( async () => history.push( '/sites/legacy' ) );
-		expect( await screen.findByRole( 'group', notice ) ).toBeVisible();
+		expect( await screen.findByText( title ) ).toBeVisible();
 		expect( connector.updateSite ).not.toHaveBeenCalled();
 		await user.click( screen.getByRole( 'button', { name: button } ) );
 
-		expect( connector.updateSite ).toHaveBeenCalledWith(
-			expect.objectContaining( { id: 'legacy', fileAccess } ),
-			undefined
+		await waitFor( () =>
+			expect( connector.updateSite ).toHaveBeenCalledWith(
+				expect.objectContaining( { id: 'legacy', fileAccess } ),
+				undefined
+			)
 		);
-		await waitFor( () => expect( screen.queryByRole( 'group', notice ) ).not.toBeInTheDocument() );
+		await waitFor( () => expect( screen.queryByText( title ) ).not.toBeInTheDocument() );
 	}
 );

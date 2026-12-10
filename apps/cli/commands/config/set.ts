@@ -74,12 +74,8 @@ export interface SetCommandOptions {
 }
 
 // Installing WordPress writes wp-config.php and creates the database. A site with neither (one an
-// older `site create --no-start` left) can't boot WP-CLI. Pulled/imported sites keep their config
-// outside the site directory, so they never count as unprovisioned.
+// older `site create --no-start` left) can't boot WP-CLI.
 async function isUnprovisionedSite( site: ConfigSite ): Promise< boolean > {
-	if ( site.runtimeBlueprintPath ) {
-		return false;
-	}
 	const [ hasConfig, hasDatabase ] = await Promise.all( [
 		pathExists( path.join( site.path, 'wp-config.php' ) ),
 		pathExists( path.join( site.path, 'wp-content', 'database', '.ht.sqlite' ) ),

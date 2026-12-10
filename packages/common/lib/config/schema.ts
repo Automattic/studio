@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { siteDetailsSchema } from '@studio/common/lib/cli-events';
+import { siteDetailsSchema, siteStatusSchema } from '@studio/common/lib/cli-events';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { siteOperationSchema } from '@studio/common/lib/site-operation';
 import { snapshotSchema } from '@studio/common/types/snapshot';
@@ -106,17 +106,6 @@ const savedRemoteSiteSchema = z.looseObject( {
 } );
 
 export type SavedRemoteSite = z.infer< typeof savedRemoteSiteSchema >;
-
-/**
- * Health of a site's local install.
- *
- *   - `ready`        a normal, fully-written site (the default).
- *   - `pulling`      a reprint pull is in flight, or was interrupted mid-flight: the site
- *                    directory may be partially written and must not be trusted.
- *   - `pull-failed`  the last reprint pull errored or was killed; recovered by re-running
- *                    `pull --path <site>` or `site delete`.
- */
-const siteStatusSchema = z.enum( [ 'ready', 'pulling', 'pull-failed' ] );
 
 export const configSiteSchema = siteDetailsSchema
 	.omit( { emailPath: true, phpMyAdminSupported: true } )

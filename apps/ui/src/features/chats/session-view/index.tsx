@@ -27,6 +27,7 @@ import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/u
 import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import {
+	isSiteIncomplete,
 	useIsSiteBusy,
 	useIsSiteStarting,
 	useIsSiteStopping,
@@ -351,7 +352,8 @@ function SessionViewContent( {
 				canAutoStart &&
 				preferences?.autoStartSiteOnChat &&
 				! ownerSite.running &&
-				! isSiteBusy
+				! isSiteBusy &&
+				! isSiteIncomplete( ownerSite )
 			) {
 				startSite( ownerSite.id );
 			}

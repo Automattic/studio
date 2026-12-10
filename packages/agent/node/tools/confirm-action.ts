@@ -4,7 +4,7 @@ import { defineTool, READ_ONLY, type StudioToolDefinition } from './define-tool'
 import { textResult } from './utils';
 import type { AskUserHandler } from '@studio/agent/node/types';
 
-export const BIG_LIVE_CHANGE =
+const BIG_LIVE_CHANGE =
 	'the first write of a big change its visitors will see at once, such as a new theme, a redesigned page or template, or edits to many posts';
 
 const WHEN_TO_ASK =

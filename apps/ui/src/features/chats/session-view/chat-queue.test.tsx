@@ -140,10 +140,10 @@ it( 'brings back a saved queue paused, without the messages already sent', async
 		],
 	} );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	expect( within( queue ).getByText( 'Queue paused' ) ).toBeVisible();
+	expect( within( queue ).getByText( 'These messages won’t send by themselves.' ) ).toBeVisible();
 	expect( connector.continueSession ).not.toHaveBeenCalled();
 
-	fireEvent.click( screen.getByRole( 'button', { name: 'Resume queue' } ) );
+	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Send now' } ) );
 	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 	expect( connector.continueSession ).toHaveBeenCalledWith(
 		'queue-chat',
@@ -460,7 +460,11 @@ it( 'uses the Stop button to resume a held queue after adding a draft', async ()
 		code: 0,
 	} );
 	const resume = screen.getByRole( 'button', { name: 'Resume queue' } );
-	expect( within( queue ).getByText( 'Queue paused' ).closest( '[role="status"]' ) ).toBe( status );
+	expect(
+		within( queue )
+			.getByText( 'These messages won’t send by themselves.' )
+			.closest( '[role="status"]' )
+	).toBe( status );
 	expect( resume ).toBe( stop );
 	expect( resume ).toHaveFocus();
 	expect( connector.continueSession ).not.toHaveBeenCalled();

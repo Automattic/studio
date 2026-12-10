@@ -48,6 +48,17 @@
 	border-radius: var( --radius-control );
 }
 
+.checkpointActions {
+	display: flex;
+	gap: var( --space-2 );
+}
+
+.empty {
+	padding: var( --space-4 ) var( --space-5 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
 .content :global( [data-variant='settings'] > [data-settings-match] ) {
 	position: relative;
 	outline: none;

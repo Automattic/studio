@@ -25,6 +25,7 @@ import type {
 	AiSessionSummary,
 	AppGlobals,
 	AuthUser,
+	Checkpoint,
 	Connector,
 	InstalledApps,
 	LoadedAiSession,
@@ -244,6 +245,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	let agentSteering = ! remote;
 	let serverCapabilities: {
 		branchSession?: boolean;
+		checkpoints?: boolean;
 		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
 		remoteChats?: boolean;
@@ -258,6 +260,15 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			method: 'POST',
 			body: JSON.stringify( { entryId } ),
 		} );
+	const downloadChatImage: NonNullable< Connector[ 'downloadChatImage' ] > = async ( url ) => {
+		const response = await request( '/media/attach-image', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify( { url } ),
+		} );
+		if ( response.status === 413 ) return 'too-large';
+		return response.ok ? response.blob() : null;
+	};
 
 	const setSessionThinking: Connector[ 'setSessionThinking' ] = ( sessionId, model, thinking ) =>
 		api< void >( `/sessions/${ encodeURIComponent( sessionId ) }/thinking`, {
@@ -279,6 +290,8 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		// `studio ui` serves this UI itself; a remote server says in `init()`.
 		globalSkills: ! remote,
 		skillEditing: ! remote,
+		// The server says in `init()`.
+		checkpoints: false,
 		remoteChats: ! remote,
 	};
 
@@ -292,6 +305,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			serverCapabilities = server.capabilities ?? {};
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
 			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
+			capabilities.checkpoints = serverCapabilities.checkpoints === true;
 			if ( remote ) {
 				const { version } = server;
 				agentSteering = serverCapabilities.agentSteering === true;
@@ -643,6 +657,42 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( { hidden } ),
 			} );
 		},
+
+		async getCheckpoints( siteId ) {
+			return api< Checkpoint[] >( `/sites/${ encodeURIComponent( siteId ) }/checkpoints` );
+		},
+		async createCheckpoint( siteId, name ) {
+			return api< Checkpoint >( `/sites/${ encodeURIComponent( siteId ) }/checkpoints`, {
+				method: 'POST',
+				body: JSON.stringify( { name } ),
+			} );
+		},
+		async restoreCheckpoint( siteId, checkpointId ) {
+			await api(
+				`/sites/${ encodeURIComponent( siteId ) }/checkpoints/${ encodeURIComponent(
+					checkpointId
+				) }/restore`,
+				{ method: 'POST' }
+			);
+		},
+		async deleteCheckpoint( siteId, checkpointId ) {
+			await api(
+				`/sites/${ encodeURIComponent( siteId ) }/checkpoints/${ encodeURIComponent(
+					checkpointId
+				) }`,
+				{ method: 'DELETE' }
+			);
+		},
+		async deleteAllCheckpoints( siteId ) {
+			await api( `/sites/${ encodeURIComponent( siteId ) }/checkpoints`, { method: 'DELETE' } );
+		},
+		async getCheckpointStorage( siteId ) {
+			return (
+				await api< { bytes: number } >(
+					`/sites/${ encodeURIComponent( siteId ) }/checkpoints/storage`
+				)
+			).bytes;
+		},
 		// Export downloads the archive in the browser (no native Save-As dialog).
 		async exportFullSite( siteId, options ): Promise< string | null > {
 			options?.onStarted?.();
@@ -667,6 +717,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// back the server-side temp path the path-based operations expect.
 			return uploadFile( file );
 		},
+		downloadChatImage: remote ? undefined : downloadChatImage,
 		async readLocalMediaFile( filePath ): Promise< LocalMediaFile > {
 			const response = await request( `/media/read?path=${ encodeURIComponent( filePath ) }` );
 			if ( ! response.ok ) {
@@ -774,6 +825,14 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 		async listAccountSites( provider ) {
 			return api( `/remote-sites/${ provider }/account` );
+		},
+		async addRemoteSite( provider, site ) {
+			await api( `/remote-sites/${ provider }`, { method: 'POST', body: JSON.stringify( site ) } );
+		},
+		async removeRemoteSite( provider, remoteSiteId ) {
+			await api( `/remote-sites/${ provider }/${ encodeURIComponent( remoteSiteId ) }`, {
+				method: 'DELETE',
+			} );
 		},
 		async connectRemoteSite( provider, localSiteId, site ) {
 			await api( `/sites/${ encodeURIComponent( localSiteId ) }/remote-sites/${ provider }`, {

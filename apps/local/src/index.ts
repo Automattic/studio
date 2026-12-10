@@ -26,6 +26,8 @@ import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import {
+	STUDIO_CHAT_IMAGE_MIME_TYPES,
+	STUDIO_CHAT_MAX_IMAGE_BYTES,
 	STUDIO_CHAT_MAX_TOTAL_IMAGE_BYTES,
 	validateStudioChatImages,
 } from '@studio/agent/protocol/chat-images';
@@ -85,6 +87,7 @@ import {
 	detectAgentApps,
 	refreshAgentPlugins,
 } from '@studio/common/lib/connect-agent-app';
+import { downloadImage } from '@studio/common/lib/download-image';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, STUDIO_FEEDBACK_TYPES } from '@studio/common/lib/feedback';
 import {
@@ -122,6 +125,8 @@ import {
 	forgetRemoteSite,
 	getRemoteSites,
 	connectPublishingSite,
+	removeRemoteSite,
+	saveRemoteSite,
 } from '@studio/common/lib/remote-sites';
 import {
 	ROOT_CA_CERT_PATH,
@@ -175,6 +180,14 @@ import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/site
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
 import { deleteSite, PortConflictError, startSite, stopSite } from '@studio/common/sites/lifecycle';
 import { listSites } from '@studio/common/sites/list';
+import {
+	createCheckpoint,
+	deleteAllCheckpoints,
+	deleteCheckpoint,
+	getCheckpoints,
+	getCheckpointStorage,
+	restoreCheckpoint,
+} from '@studio/common/sites/checkpoints';
 import { setSiteFrontendAdminBar, updateSiteMetadata } from '@studio/common/sites/metadata';
 import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
@@ -283,6 +296,7 @@ export interface LocalServerOptions {
 	// Path to the built browser UI (apps/ui `dist-local`). Served when present
 	// so the server is the only process needed; omitted in dev (Vite serves it).
 	uiDist?: string;
+	allowImageDownloads?: boolean;
 	// Injected by `studio ui` rather than imported, so this package doesn't depend
 	// on the CLI.
 	recordTracksEvent?: ( event: TracksEventName, props?: TracksProps ) => Promise< void >;
@@ -658,6 +672,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			capabilities: {
 				agentSteering: true,
 				branchSession: true,
+				checkpoints: true,
 				remoteChats: true,
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
@@ -1075,6 +1090,57 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			}
 			await setSiteFrontendAdminBar( req.params.id, parsed.data.hidden );
 			res.sendStatus( 204 );
+		} )
+	);
+
+	// --- Checkpoints ---------------------------------------------------------
+	api.get(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await getCheckpoints( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const parsed = z.object( { name: z.string().optional() } ).safeParse( req.body ?? {} );
+			if ( ! parsed.success ) {
+				res.status( 400 ).json( { error: 'name must be a string' } );
+				return;
+			}
+			res.json( await createCheckpoint( execute, req.params.id, parsed.data.name ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints/:checkpointId/restore',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await restoreCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints/:checkpointId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteAllCheckpoints( execute, req.params.id );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.get(
+		'/sites/:id/checkpoints/storage',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( { bytes: await getCheckpointStorage( req.params.id ) } );
 		} )
 	);
 
@@ -1742,6 +1808,31 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	if ( options.allowImageDownloads && isLoopbackHost( host ) ) {
+		// Browser drags can supply an image URL whose host restricts cross-origin reads.
+		api.post(
+			'/media/attach-image',
+			asyncHandler( async ( req: Request, res: Response ) => {
+				const image = await downloadImage( req.body?.url, {
+					mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+					maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+				} );
+				if ( image === 'too-large' ) {
+					res.status( 413 ).end();
+					return;
+				}
+				if ( ! image ) {
+					res.status( 422 ).end();
+					return;
+				}
+				res
+					.set( 'Content-Type', image.mimeType )
+					.set( 'Cache-Control', 'no-store' )
+					.send( Buffer.from( image.data ) );
+			} )
+		);
+	}
+
 	// Reachable cross-origin from the browser, so deliberately not a general
 	// file read: raster images under the sessions root or inside a site folder
 	// (where generated images go) only.
@@ -2168,6 +2259,29 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( provider ) {
 				const { localSiteId } = req.query as { localSiteId?: string };
 				res.json( await getRemoteSites( provider, localSiteId ) );
+			}
+		} )
+	);
+
+	// The sites of providers without an account that the user keeps in live mode.
+	api.post(
+		'/remote-sites/:provider',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await saveRemoteSite( provider, req.body );
+				res.sendStatus( 204 );
+			}
+		} )
+	);
+
+	api.delete(
+		'/remote-sites/:provider/:remoteSiteId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await removeRemoteSite( provider, remoteSiteIdParam( provider, req ) );
+				res.sendStatus( 204 );
 			}
 		} )
 	);

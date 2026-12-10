@@ -261,6 +261,9 @@ export const Conversation = memo( function Conversation( {
 								text={ item.text }
 								attachments={ item.attachments }
 								annotation={ item.annotation }
+								// A restore while the agent works would be followed by more of its edits.
+								checkpoint={ isRunning ? undefined : item.checkpoint }
+								checkpointError={ item.checkpointError }
 								{ ...joined }
 							/>
 						);
@@ -359,6 +362,7 @@ export const Conversation = memo( function Conversation( {
 			baseEntries,
 			branchTitle,
 			freeFormQuestion,
+			isRunning,
 			onAnswerQuestion,
 			onBranch,
 			onChooseFreeForm,

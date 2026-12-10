@@ -25,7 +25,7 @@ import { PaperclipIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAgentRunStore } from '@/data/agent-runs/context';
 import { toast } from '@/data/app-messages';
@@ -37,9 +37,15 @@ import { openNewSession, SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions'
 import {
 	toComposerSendAttachments,
 	useComposerAttachments,
-	useFileDrop,
+	useComposerDrop,
 } from '@/data/use-composer-attachments';
-import { getComposerDraft, saveComposerDraft, useComposerNotice } from '@/features/composer';
+import {
+	ComposerAttachmentChip,
+	getComposerDraft,
+	PendingImageAttachments,
+	saveComposerDraft,
+	useComposerNotice,
+} from '@/features/composer';
 import { useAddSite } from './context';
 import styles from './style.module.css';
 import type { SetupBrief } from './context';
@@ -56,19 +62,20 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const brief = useRef< SetupBrief | null >( null );
 	const [ initialDraft ] = useState( () => getComposerDraft( briefDraftKey ) );
 	const [ text, setText ] = useState( initialDraft.text );
+	const composerAttachments = useComposerAttachments( initialDraft.attachments );
 	const {
 		attachments,
 		addFiles,
+		pendingDroppedImages,
 		removeAttachment,
 		pasteHandlers,
 		error: attachmentError,
-	} = useComposerAttachments( initialDraft.attachments );
+	} = composerAttachments;
 	useEffect( () => {
 		saveComposerDraft( briefDraftKey, { text, attachments } );
 	}, [ briefDraftKey, text, attachments ] );
 	const [ dropTarget, setDropTarget ] = useState< HTMLDivElement | null >( null );
-	const attachFiles = useCallback( ( files: FileList ) => void addFiles( files ), [ addFiles ] );
-	const dragging = useFileDrop( busy ? null : dropTarget, attachFiles );
+	const dragging = useComposerDrop( busy ? null : dropTarget, composerAttachments );
 	const [ retrying, setRetrying ] = useState( false );
 	const { data: settings } = useAiSettings();
 	const { data: preferences } = useUserPreferences();
@@ -162,23 +169,33 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 			<FieldLabel htmlFor={ inputId }>{ __( 'Instructions' ) }</FieldLabel>
 			<InputGroup ref={ setDropTarget }>
 				{ dragging && <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay> }
-				{ attachments.length > 0 && (
+				{ ( attachments.length > 0 || pendingDroppedImages > 0 ) && (
 					<ul className={ styles.briefAttachments } aria-label={ __( 'Attachments' ) }>
-						{ attachments.map( ( attachment ) => (
-							<AttachmentChip
-								render={ <li /> }
-								key={ attachment.id }
-								aria-label={ attachment.name }
-							>
-								<PaperclipIcon aria-hidden="true" />
-								<span className={ styles.briefAttachmentName }>{ attachment.name }</span>
-								<AttachmentRemoveButton
-									label={ __( 'Remove attachment' ) }
+						{ attachments.map( ( attachment ) =>
+							attachment.kind === 'image' ? (
+								<ComposerAttachmentChip
+									key={ attachment.id }
+									attachment={ attachment }
 									disabled={ busy }
-									onClick={ () => removeAttachment( attachment.id ) }
+									onRemove={ () => removeAttachment( attachment.id ) }
 								/>
-							</AttachmentChip>
-						) ) }
+							) : (
+								<AttachmentChip
+									render={ <li /> }
+									key={ attachment.id }
+									aria-label={ attachment.name }
+								>
+									<PaperclipIcon aria-hidden="true" />
+									<span className={ styles.briefAttachmentName }>{ attachment.name }</span>
+									<AttachmentRemoveButton
+										label={ __( 'Remove attachment' ) }
+										disabled={ busy }
+										onClick={ () => removeAttachment( attachment.id ) }
+									/>
+								</AttachmentChip>
+							)
+						) }
+						<PendingImageAttachments count={ pendingDroppedImages } />
 					</ul>
 				) }
 				<InputGroupTextarea
@@ -206,7 +223,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 						className={ styles.fileInput }
 						disabled={ busy }
 						onChange={ ( event ) => {
-							if ( event.target.files ) attachFiles( event.target.files );
+							if ( event.target.files ) void addFiles( event.target.files );
 							event.target.value = '';
 						} }
 					/>
@@ -231,6 +248,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	return {
 		field,
 		recovery,
+		isAttachingImage: enabled && pendingDroppedImages > 0,
 		hasCreatedSite: () => !! createdSite,
 		capture: () => {
 			const prompt = text.trim();

@@ -36,9 +36,6 @@
 	"%1$s isn’t connected. Use /connect %2$s to connect it.": [
 		"%1$s tidak terhubung. Gunakan /connect %2$s untuk menghubungkannya."
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s dipindahkan ke posisi %2$d dari %3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"%1$s dari batas bulanan tersisa (diatur ulang pada %2$s)"
 	],
@@ -71,9 +68,6 @@
 	],
 	"%s KB": [
 		"%s KB"
-	],
-	"%s actions": [
-		"Tindakan %s"
 	],
 	"%s credit": [
 		"%s kredit",
@@ -209,9 +203,6 @@
 	"Address is required": [
 		"Alamat wajib diisi"
 	],
-	"Admin bar": [
-		"Bilah admin"
-	],
 	"Agent apps": [
 		"Aplikasi agen"
 	],
@@ -312,9 +303,6 @@
 	"Audit performance": [
 		"Audit performa"
 	],
-	"Authenticated": [
-		"Terautentikasi"
-	],
 	"Auto": [
 		"Otomatis"
 	],
@@ -392,9 +380,6 @@
 	],
 	"Change this for individual local sites in Browser options.": [
 		"Ubah pengaturan ini untuk tiap-tiap situs lokal di Pilihan browser."
-	],
-	"Changelog": [
-		"Catatan perubahan"
 	],
 	"Changes batched": [
 		"Perubahan dikirim secara batch"
@@ -556,17 +541,11 @@
 	"Connect to your own model server.": [
 		"Hubungkan ke server model Anda sendiri."
 	],
-	"Connect with WordPress.com": [
-		"Hubungkan dengan WordPress.com"
-	],
 	"Connect your account to use its AI models in chat.": [
 		"Hubungkan akun Anda untuk menggunakan model AI-nya di obrolan."
 	],
 	"Connected %s.": [
 		"%s terhubung."
-	],
-	"Connected to %s": [
-		"Terhubung ke %s"
 	],
 	"Connecting": [
 		"Menghubungkan"
@@ -597,9 +576,6 @@
 	],
 	"Continue with GitHub": [
 		"Lanjutkan dengan GitHub"
-	],
-	"Continue?": [
-		"Lanjutkan?"
 	],
 	"Copy links": [
 		"Salin tautan"
@@ -847,9 +823,6 @@
 	"Default terminal app": [
 		"Aplikasi terminal default"
 	],
-	"Defaults": [
-		"Default"
-	],
 	"Delete %s": [
 		"Hapus %s"
 	],
@@ -906,9 +879,6 @@
 	],
 	"Discard this annotation?": [
 		"Buang anotasi ini?"
-	],
-	"Disconnect %s?": [
-		"Putuskan sambungan %s?"
 	],
 	"Dismiss credit notice": [
 		"Tutup pemberitahuan kredit"
@@ -1069,9 +1039,6 @@
 	"File…": [
 		"File…"
 	],
-	"Find a domain": [
-		"Cari domain"
-	],
 	"Find on-page SEO issues.": [
 		"Temukan masalah SEO di halaman."
 	],
@@ -1122,9 +1089,6 @@
 	],
 	"Google Gemini API key": [
 		"Kunci API Google Gemini"
-	],
-	"Got it": [
-		"Mengerti"
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
@@ -1486,9 +1450,6 @@
 	"Open %s settings": [
 		"Buka pengaturan %s"
 	],
-	"Open Settings": [
-		"Buka Pengaturan"
-	],
 	"Open annotation browser": [
 		"Buka browser anotasi"
 	],
@@ -1567,9 +1528,6 @@
 	"Other models": [
 		"Model lainnya"
 	],
-	"Out of credits": [
-		"Kredit habis"
-	],
 	"Overwrite": [
 		"Timpa"
 	],
@@ -1645,17 +1603,11 @@
 	"Preview details": [
 		"Detail pratinjau"
 	],
-	"Preview links": [
-		"Tautan pratinjau"
-	],
 	"Preview links expire after about a week without an update.": [
 		"Tautan pratinjau kedaluwarsa setelah sekitar seminggu tanpa pembaruan."
 	],
 	"Preview of %s": [
 		"Pratinjau %s"
-	],
-	"Preview ready": [
-		"Pratinjau siap"
 	],
 	"Preview site not found": [
 		"Situs pratinjau tidak ditemukan"
@@ -1674,9 +1626,6 @@
 	],
 	"Publish to %s again?": [
 		"Publikasikan ke %s lagi?"
-	],
-	"Publish to %s?": [
-		"Publikasikan ke %s?"
 	],
 	"Publish to WordPress.com or Pressable.": [
 		"Publikasikan ke WordPress.com atau Pressable."
@@ -1710,9 +1659,6 @@
 	],
 	"Push and pull changes using your SSH key. The server must run PHP.": [
 		"Dorong dan tarik perubahan menggunakan kunci SSH Anda. Server harus menjalankan PHP."
-	],
-	"Queue": [
-		"Antrekan"
 	],
 	"Queue a message or manage queued work": [
 		"Antrekan pesan atau kelola pekerjaan dalam antrean"
@@ -1755,12 +1701,6 @@
 	],
 	"Remote environment: %s": [
 		"Lingkungan jarak jauh: %s"
-	],
-	"Remove %s?": [
-		"Hapus %s?"
-	],
-	"Remove expired preview?": [
-		"Hapus pratinjau yang kedaluwarsa?"
 	],
 	"Remove reply": [
 		"Hapus balasan"
@@ -1830,9 +1770,6 @@
 	],
 	"Responsive preview": [
 		"Pratinjau responsif"
-	],
-	"Restart to finish updating": [
-		"Mulai ulang untuk menyelesaikan pembaruan"
 	],
 	"Restart to update": [
 		"Mulai ulang untuk memperbarui"
@@ -2086,9 +2023,6 @@
 	],
 	"Skip tour": [
 		"Lewati tur"
-	],
-	"Skipped": [
-		"Dilewati"
 	],
 	"Slash": [
 		"Garis miring"
@@ -2585,9 +2519,6 @@
 	"Versatile": [
 		"Serbaguna"
 	],
-	"View site": [
-		"Lihat situs"
-	],
 	"View versions": [
 		"Lihat versi"
 	],
@@ -2599,9 +2530,6 @@
 	],
 	"Visit previews": [
 		"Kunjungi pratinjau"
-	],
-	"Visitors see a coming soon page.": [
-		"Pengunjung akan melihat halaman segera hadir."
 	],
 	"Visual Annotations": [
 		"Anotasi Visual"
@@ -2748,9 +2676,6 @@
 	"Your Studio, in the cloud.": [
 		"Studio Anda, di cloud."
 	],
-	"Your WordPress is public.": [
-		"WordPress Anda bersifat publik."
-	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"Penyedia Anda saat ini tidak tersedia di sini. Hubungkan penyedia lain untuk terus mengedit melalui obrolan."
 	],
@@ -2796,9 +2721,6 @@
 	"You’re now sharing usage data": [
 		"Anda sekarang membagikan data penggunaan"
 	],
-	"You’re offline": [
-		"Anda sedang offline"
-	],
 	"You’re out of WordPress.com AI credits.": [
 		"Kredit AI WordPress.com Anda habis."
 	],
@@ -2816,9 +2738,6 @@
 	],
 	"enter save · esc cancel": [
 		"enter simpan · esc batal"
-	],
-	"files": [
-		"file"
 	],
 	"files and database": [
 		"file dan basis data"

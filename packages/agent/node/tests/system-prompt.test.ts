@@ -65,7 +65,7 @@ describe( 'buildSystemPrompt', () => {
 		expect( buildSystemPrompt( {} ) ).not.toContain( '## Common wp/v2 Endpoints' );
 	} );
 
-	it( 'states a remote site of a provider without a runbook, and carries none', () => {
+	it( 'states an SSH site with its folders on the server, and carries its runbook', () => {
 		const prompt = buildSystemPrompt( {
 			activeSite: {
 				name: 'Blog',
@@ -74,11 +74,17 @@ describe( 'buildSystemPrompt', () => {
 				remoteSite: 'ssh:deploy@example.com:/var/www',
 				url: 'https://example.com',
 			},
+			liveSite: { path: '/var/www', drafts: '/home/deploy/.studio-sync/drafts' },
 		} );
+		const runbook = loadSkills().find( ( skill ) => skill.live === 'ssh' );
 
 		expect( prompt ).toContain(
 			'"Blog" (ID: deploy@example.com:/var/www) at https://example.com (SSH)'
 		);
+		expect( prompt ).toContain(
+			'its files are in /var/www, and drafts go in /home/deploy/.studio-sync/drafts'
+		);
+		expect( prompt ).toContain( runbook?.body );
 		expect( prompt ).not.toContain( '## Common wp/v2 Endpoints' );
 	} );
 

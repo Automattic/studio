@@ -8,8 +8,8 @@ import {
 	SidebarMenuLabel,
 } from '@studio/ds';
 import {
+	CloudIcon,
 	EllipsisVerticalIcon,
-	GlobeIcon,
 	SquarePenIcon,
 	TriangleAlertIcon,
 } from '@studio/ds/icons';
@@ -17,12 +17,12 @@ import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useOpenSite } from '@/data/use-open-site';
-import { LiveSiteMenuItems, useLiveSiteActions } from '@/features/sites';
+import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
-import { SiteSectionSubmenu } from './custom-sections';
 import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats } from './site-chats';
 import styles from './style.module.css';
@@ -87,6 +87,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 		openSite( site );
 	};
 	const actions = useLiveSiteActions( site, { onOpen: onSiteOpen } );
+	const siteName = getRemoteSiteName( site );
 	const sectionMenu = <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } />;
 
 	return (
@@ -97,6 +98,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 		>
 			<Menu.ContextMenuRoot open={ menuOpen } onOpenChange={ setMenuOpen }>
 				<Menu.ContextMenuTrigger
+					{ ...actions.shortcuts }
 					render={
 						<SidebarMenuButton
 							render={ <div /> }
@@ -106,7 +108,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 							data-needs-input={ needsInput || undefined }
 							onClick={ handleOpenSite }
 						>
-							<GlobeIcon />
+							<CloudIcon />
 							<div className={ styles.siteText }>
 								<SidebarMenuLabel
 									render={ <button type="button" /> }
@@ -130,7 +132,12 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 						onPointerDown={ stopPropagation }
 					/>
 				) : (
-					<Menu.ContextPopup onClick={ stopPropagation } onPointerDown={ stopPropagation }>
+					<Menu.ContextPopup
+						aria-label={ siteName }
+						onClick={ stopPropagation }
+						onPointerDown={ stopPropagation }
+						{ ...actions.shortcuts }
+					>
 						<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
 					</Menu.ContextPopup>
 				) }
@@ -167,10 +174,11 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 								icon={ <EllipsisVerticalIcon /> }
 								label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
 								tooltipLabel={ __( 'Site menu' ) }
+								{ ...actions.shortcuts }
 							/>
 						}
 					/>
-					<Menu.Popup side="bottom" align="start">
+					<Menu.Popup aria-label={ siteName } { ...actions.shortcuts }>
 						<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
 					</Menu.Popup>
 				</Menu.Root>

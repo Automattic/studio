@@ -78,7 +78,7 @@ describe( 'sidebar selection', () => {
 		const { connector } = await setup( { pins: [ 'site:two' ], recent: true } );
 		select( 'two', 'three' );
 		fireEvent.click(
-			within( await bulkMenu( 'three' ) ).getByRole( 'menuitem', { name: 'Section' } )
+			within( await bulkMenu( 'three' ) ).getByRole( 'menuitem', { name: 'Move to' } )
 		);
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
 		fireEvent.change( await screen.findByRole( 'textbox', { name: 'Section name' } ), {
@@ -96,7 +96,7 @@ describe( 'sidebar selection', () => {
 		] );
 		select( 'two', 'three' );
 		fireEvent.click(
-			within( await bulkMenu( 'two' ) ).getByRole( 'menuitem', { name: 'Section' } )
+			within( await bulkMenu( 'two' ) ).getByRole( 'menuitem', { name: 'Move to' } )
 		);
 		expect( screen.queryByRole( 'menuitem', { name: 'Move to Sites' } ) ).not.toBeInTheDocument();
 		fireEvent.click(
@@ -332,7 +332,7 @@ describe( 'sidebar selection', () => {
 		expect( connector.deleteSite ).not.toHaveBeenCalled();
 		expect( connector.updateSessionMetadata ).toHaveBeenCalledTimes( 2 );
 		menu = await bulkMenu( 'one' );
-		expect( within( menu ).getByRole( 'menuitem', { name: 'Section' } ) ).toBeVisible();
+		expect( within( menu ).getByRole( 'menuitem', { name: 'Move to' } ) ).toBeVisible();
 		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /Delete 2 sites/ } ) );
 		const dialog = await screen.findByRole( 'alertdialog' );
 		expect( dialog ).toHaveAccessibleName( 'Remove 2 sites from WordPress Studio?' );

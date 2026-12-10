@@ -7,6 +7,7 @@ import {
 	generatesImages,
 	getProvider,
 	NotConnectedError,
+	parseRemoteSite,
 	type AiConnection,
 	type AiModelId,
 	type AiProviderId,
@@ -117,6 +118,18 @@ export async function resolveAiConnection(
 		}
 		throw error;
 	}
+}
+
+// Experimental: the remote site's own agent, which a chat on that site talks to in place of the
+// model, when its provider runs one there.
+export async function resolveSiteAgent(
+	remoteSite: string,
+	sessionId: string
+): Promise< AiConnection | undefined > {
+	const { provider, identifier } = parseRemoteSite( remoteSite );
+	const agent = getProviderServices( provider ).sites?.agent;
+	if ( ! identifier || ! agent ) return undefined;
+	return agent( await readUsableProviderConfig( provider ), identifier, { sessionId } );
 }
 
 async function bindImageGenerator< Id extends AiProviderId >(

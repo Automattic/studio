@@ -28,6 +28,7 @@ import {
 } from './domains';
 import { createPreview, deletePreview, getEditedAt, listPreviews, updatePreview } from './previews';
 import { enableReprintExporter, getReprintApiUrl, installReprintPublicKey } from './reprint';
+import { createSiteAgentConnection, hasSiteAgent } from './agent';
 import { createTusUpload } from './upload';
 import { getWpcomSiteVisibility, setWpcomSiteVisibility } from './visibility';
 import type { PushStatus, SitesServices } from '../../types';
@@ -216,6 +217,11 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 		get: ( config, id ) => getWpcomSiteVisibility( requireToken( config ), Number( id ) ),
 		set: ( config, id, value ) =>
 			setWpcomSiteVisibility( requireToken( config ), Number( id ), value ),
+	},
+	async agent( config, id, { sessionId } ) {
+		const token = config?.token;
+		if ( ! token || ! ( await hasSiteAgent( token, Number( id ) ) ) ) return undefined;
+		return createSiteAgentConnection( { token, blogId: Number( id ), sessionId } );
 	},
 	list: ( config, options = {} ) =>
 		step( __( 'Failed to fetch WordPress.com sites' ), 'site_fetch', () =>

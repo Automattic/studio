@@ -48,6 +48,7 @@ vi.mock( 'cli/ai/auth', () => ( {
 	getStudioUserAgent: () => 'WordPressStudio',
 	resolveInitialAiProvider: vi.fn(),
 	resolveAiConnection: vi.fn(),
+	resolveSiteAgent: vi.fn(),
 	resolveImageGenerator: vi.fn(),
 	resolveUnavailableAiProvider: vi.fn(),
 } ) );

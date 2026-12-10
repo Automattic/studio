@@ -73,6 +73,7 @@ import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	resolveAiConnection,
+	resolveSiteAgent,
 	resolveImageGenerator,
 	resolveInitialAiProvider,
 	resolveUnavailableAiProvider,
@@ -640,7 +641,10 @@ export async function runCommand( options: {
 		const sm = await ensureSession();
 		const sessionId = sm.getSessionId();
 		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
-		const ai = await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
+		const site = ui.activeSite;
+		const ai =
+			( site?.remoteSite && ( await resolveSiteAgent( site.remoteSite, sessionId ) ) ) ||
+			( await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } ) );
 
 		ui.beginAgentTurn( sessionId );
 
@@ -648,7 +652,6 @@ export async function runCommand( options: {
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = formatReplyPrompt( prompt, reply );
-		const site = ui.activeSite;
 		const siteData = await refreshActiveSite( site );
 
 		// Non-image files ride as absolute-path references the agent reads with

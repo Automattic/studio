@@ -46,6 +46,12 @@ const githubReleaseSchema = z.object( {
 const sourcesSchema = z.record( z.string(), z.object( { url: z.string(), key: z.string() } ) );
 type Sources = z.infer< typeof sourcesSchema >;
 
+const SQLITE_DATABASE_INTEGRATION_VERSION = 'v3.2.0';
+const WP_CLI_VERSION = '3.0.1';
+const WORDPRESS_IMPORTER_VERSION = '0.9.5';
+const SIMPLY_STATIC_VERSION = '3.8.14';
+const REPRINT_VERSION = 'v0.11.13';
+
 type Artifact = {
 	name: string;
 	outputs: string[];
@@ -66,13 +72,13 @@ const ARTIFACTS: Artifact[] = [
 		name: 'sqlite',
 		outputs: [ 'sqlite-database-integration/load.php' ],
 		extract: true,
-		url: 'https://github.com/WordPress/sqlite-database-integration/releases/download/v3.2.0/plugin-sqlite-database-integration.zip',
+		url: `https://github.com/WordPress/sqlite-database-integration/releases/download/${ SQLITE_DATABASE_INTEGRATION_VERSION }/plugin-sqlite-database-integration.zip`,
 		packages: [ 'yauzl' ],
 	},
 	{
 		name: 'wp-cli',
 		outputs: [ 'wp-cli/wp-cli.phar' ],
-		url: 'https://github.com/wp-cli/wp-cli/releases/download/v3.0.1/wp-cli-3.0.1.phar',
+		url: `https://github.com/wp-cli/wp-cli/releases/download/v${ WP_CLI_VERSION }/wp-cli-${ WP_CLI_VERSION }.phar`,
 	},
 	{
 		name: 'sqlite-command',
@@ -91,17 +97,17 @@ const ARTIFACTS: Artifact[] = [
 	{
 		name: 'wordpress-importer',
 		outputs: [ 'wordpress-importer.zip' ],
-		url: 'https://downloads.wordpress.org/plugin/wordpress-importer.0.9.5.zip',
+		url: `https://downloads.wordpress.org/plugin/wordpress-importer.${ WORDPRESS_IMPORTER_VERSION }.zip`,
 	},
 	{
 		name: 'simply-static',
 		outputs: [ 'simply-static.zip' ],
-		url: 'https://downloads.wordpress.org/plugin/simply-static.3.8.14.zip',
+		url: `https://downloads.wordpress.org/plugin/simply-static.${ SIMPLY_STATIC_VERSION }.zip`,
 	},
 	{
 		name: 'reprint',
 		outputs: [ 'reprint/reprint.phar' ],
-		url: 'https://github.com/WordPress/reprint/releases/download/v0.11.13/reprint.phar',
+		url: `https://github.com/WordPress/reprint/releases/download/${ REPRINT_VERSION }/reprint.phar`,
 	},
 ];
 

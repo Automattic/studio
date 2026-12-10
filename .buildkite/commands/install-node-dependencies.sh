@@ -24,7 +24,10 @@ echo "npm cache set to $(npm get cache)"
 echo "--- :npm: Restore npm cache if present"
 restore_cache "$CACHEKEY"
 
-STUDIO_DOWNLOAD_CACHE_KEY="$BUILDKITE_PIPELINE_SLUG-studio-downloads-$PLATFORM-$(hash_file scripts/download-wp-server-files.ts)"
+# The cache holds raw downloads keyed by URL, so a stale entry is harmless. The week rolls the key so a
+# new WordPress release (resolved at install time) gets saved, since save_cache skips existing keys.
+STUDIO_DOWNLOAD_SCRIPTS_HASH="$(hash_file scripts/download-wp-server-files.ts)-$(hash_file scripts/lib/server-files.ts)"
+STUDIO_DOWNLOAD_CACHE_KEY="$BUILDKITE_PIPELINE_SLUG-studio-downloads-$PLATFORM-$STUDIO_DOWNLOAD_SCRIPTS_HASH-$(date -u +%G-%V)"
 export STUDIO_DOWNLOAD_CACHE_DIR="$PWD/vendor/studio-downloads"
 mkdir -p vendor/studio-downloads
 echo "--- :inbox_tray: Restore server downloads cache if present"

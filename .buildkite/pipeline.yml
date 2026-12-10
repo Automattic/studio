@@ -74,6 +74,17 @@ steps:
           context: Lint
         even-if-skipped: true
 
+  # Scans the checked-out files for committed secrets, with the allowlists in `.gitleaks.toml`.
+  # Not skipped with the other validation steps: docs and config changes can leak secrets too.
+  - label: ":closed_lock_with_key: Gitleaks"
+    agents:
+      queue: linter
+    key: gitleaks
+    command: gitleaks
+    notify:
+      - github_commit_status:
+          context: Gitleaks
+
   - label: ":fastlane: fastlane Helper Tests"
     agents:
       queue: default

@@ -2,11 +2,18 @@ import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PortConflictError } from '@/data/core/port-conflict';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import type { SiteDetails } from '@/data/core';
 
-const site = makeSite( { id: 'one', name: 'Example', path: '/sites/example', running: true } );
+const site = makeSite( {
+	id: 'one',
+	name: 'Example',
+	path: '/sites/example',
+	running: true,
+	port: 8881,
+} );
 
 function setup( {
 	logExists = false,
@@ -19,7 +26,7 @@ function setup( {
 	logExists?: boolean;
 	sites?: SiteDetails[];
 	signedIn?: boolean;
-	section?: string;
+	section?: string | null;
 	colorScheme?: 'light' | 'dark';
 	wpVersion?: string;
 } = {} ) {
@@ -50,9 +57,9 @@ function setup( {
 					  ],
 		}
 	);
-	connector.updateSite.mockImplementation( async ( updated ) => {
+	connector.updateSite.mockImplementation( async ( updated, _wpVersion, port ) => {
 		connector.state.sites = connector.state.sites.map( ( entry ) =>
-			entry.id === updated.id ? updated : entry
+			entry.id === updated.id ? { ...updated, port: port ?? updated.port } : entry
 		);
 		connector.emit( 'onSiteEvent', {
 			event: SITE_EVENTS.UPDATED,
@@ -60,7 +67,10 @@ function setup( {
 			running: !! updated.running,
 		} );
 	} );
-	const view = renderApp( { connector, path: `/sites/one?settings=${ section }` } );
+	const view = renderApp( {
+		connector,
+		path: section ? `/sites/one?settings=${ section }` : '/sites/one',
+	} );
 	const settingsParam = () => new URLSearchParams( view.history.location.search ).get( 'settings' );
 	return { ...view, settingsParam };
 }
@@ -77,6 +87,69 @@ async function choose( combobox: string, option: string | RegExp ) {
 afterEach( () => vi.unstubAllGlobals() );
 
 describe( 'site settings', () => {
+	it( 'shows the new address and validates the local port before saving', async () => {
+		const { connector } = setup();
+		const port = await screen.findByRole( 'textbox', { name: 'Port' } );
+		expect( port ).toHaveValue( String( site.port ) );
+		fireEvent.change( port, { target: { value: '443' } } );
+		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
+		expect( port ).toHaveAccessibleDescription( 'Enter a whole number from 1024 to 65535.' );
+
+		connector.updateSite.mockRejectedValueOnce( new Error( 'Port 9009 is unavailable.' ) );
+		fireEvent.change( port, { target: { value: '9009' } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+		await waitFor( () =>
+			expect( port ).toHaveAccessibleDescription( 'Port 9009 is unavailable.' )
+		);
+
+		fireEvent.change( port, { target: { value: '9010' } } );
+		expect( port ).toHaveAccessibleDescription(
+			'Opens at http://localhost:9010. Saving restarts the site.'
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+		await waitFor( () =>
+			expect( connector.updateSite ).toHaveBeenCalledWith(
+				expect.objectContaining( { id: 'one' } ),
+				undefined,
+				9010
+			)
+		);
+		expect( connector.startSite ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [ 'light', 'dark' ] as const )(
+		'opens the affected site’s port setting and retries startup after saving (%s)',
+		async ( colorScheme ) => {
+			const { connector, settingsParam } = setup( {
+				sites: [ { ...site, running: false } ],
+				section: null,
+				colorScheme,
+			} );
+			connector.startSite.mockRejectedValueOnce(
+				new PortConflictError( 'Port is in use', {
+					port: site.port,
+					canChangeSitePort: true,
+					suggestedPort: 9010,
+				} )
+			);
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Start Example' } ) );
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Change port…' } ) );
+			const port = await screen.findByRole( 'textbox', { name: 'Port' } );
+			await waitFor( () => expect( port ).toHaveFocus() );
+			expect( port ).toHaveValue( '9010' );
+			expect( port ).toHaveAccessibleDescription(
+				'Opens at http://localhost:9010. Saving tries to start the site again.'
+			);
+			expect( connector.updateSite ).not.toHaveBeenCalled();
+
+			fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledTimes( 2 ) );
+			expect( connector.state.sites[ 0 ].port ).toBe( 9010 );
+			expect( connector.closePortHolder ).not.toHaveBeenCalled();
+			await waitFor( () => expect( settingsParam() ).toBeNull() );
+		}
+	);
+
 	it.each( [ 'light', 'dark' ] as const )(
 		'shows the account prompt only in App settings (%s)',
 		async ( colorScheme ) => {

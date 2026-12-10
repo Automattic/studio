@@ -1202,7 +1202,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			try {
-				res.json( await startSite( execute, site.path ) );
+				res.json( await startSite( execute, site.path, site.id ) );
 			} catch ( error ) {
 				if ( ! ( error instanceof PortConflictError ) ) {
 					throw error;
@@ -1582,9 +1582,14 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sites/:id/update',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { site: updated, wpVersion } = ( req.body ?? {} ) as {
+			const {
+				site: updated,
+				wpVersion,
+				port,
+			} = ( req.body ?? {} ) as {
 				site?: Partial< SiteListItem >;
 				wpVersion?: string;
+				port?: number;
 			};
 			const current = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
 			if ( ! current ) {
@@ -1596,11 +1601,11 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 
-			const options = getSiteEditOptions( current, updated, wpVersion );
+			const edits = getSiteEditOptions( current, updated, wpVersion, port );
 			// More than path + siteId means a real change to apply.
-			if ( Object.keys( options ).length > 2 ) {
+			if ( Object.keys( edits ).length > 2 ) {
 				await new Promise< void >( ( resolve, reject ) => {
-					const [ emitter ] = execute( buildSiteSetArgs( options ), { output: 'capture' } );
+					const [ emitter ] = execute( buildSiteSetArgs( edits ), { output: 'capture' } );
 					emitter.on( 'success', () => resolve() );
 					emitter.on( 'failure', ( { error } ) => reject( error ) );
 					emitter.on( 'error', ( { error } ) => reject( error ) );

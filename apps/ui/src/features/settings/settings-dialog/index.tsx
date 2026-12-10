@@ -172,10 +172,13 @@ function focusControl( row: HTMLElement ) {
 export function SettingsDialog() {
 	const navigate = useNavigate();
 	const connector = useConnector();
-	const { settings, settingsSite, settingsFocus } = useSearch( { strict: false } ) as {
+	const { settings, settingsSite, settingsFocus, settingsPortRecovery } = useSearch( {
+		strict: false,
+	} ) as {
 		settings?: SettingsSectionId;
 		settingsSite?: string;
 		settingsFocus?: string;
+		settingsPortRecovery?: number | true;
 	};
 	const user = useAuthUser();
 	const signedIn = ! user.isSuccess || !! user.data;
@@ -322,6 +325,7 @@ export function SettingsDialog() {
 				settings: _section,
 				settingsSite: _site,
 				settingsFocus: _focus,
+				settingsPortRecovery: _portRecovery,
 				...rest
 			}: Record< string, unknown > ) => rest,
 			replace: true,
@@ -652,7 +656,13 @@ export function SettingsDialog() {
 												styles.hidden
 										) }
 									>
-										<SiteSettingsForm key={ site.id } site={ site } section={ formSection } />
+										<SiteSettingsForm
+											key={ site.id }
+											site={ site }
+											section={ formSection }
+											portRecovery={ localMachine ? settingsPortRecovery : undefined }
+											onFinishPortRecovery={ closeNow }
+										/>
 									</div>
 								</>
 							) : null }

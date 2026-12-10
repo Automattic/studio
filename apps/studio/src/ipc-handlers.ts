@@ -788,14 +788,15 @@ export async function createSite(
 export async function updateSite(
 	event: IpcMainInvokeEvent,
 	updatedSite: SiteDetails,
-	wpVersion?: string
+	wpVersion?: string,
+	port?: number
 ): Promise< void > {
 	const site = await getSite( updatedSite.id );
 	if ( ! site ) {
 		throw new Error( `Site not found: ${ updatedSite.id }` );
 	}
 
-	const options = getSiteEditOptions( site, updatedSite, wpVersion );
+	const options = getSiteEditOptions( site, updatedSite, wpVersion, port );
 	if ( Object.keys( options ).length > 2 ) {
 		await editSiteViaCli( options );
 	}
@@ -816,7 +817,7 @@ export async function startServer(
 	// otherwise the recovery error server still bound to the site's port causes EADDRINUSE.
 	await stopErrorRecovery( id );
 
-	const start = () => startSite( executeCliCommand, site.path );
+	const start = () => startSite( executeCliCommand, site.path, site.id );
 	try {
 		console.log( `Starting server for '${ site.name }'` );
 		const started = await start();

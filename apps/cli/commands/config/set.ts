@@ -9,6 +9,7 @@ import {
 	validateAdminEmail,
 	validateAdminUsername,
 } from '@studio/common/lib/passwords';
+import { isPortFree } from '@studio/common/lib/port-finder';
 import {
 	getSiteFileAccess,
 	siteFileAccessSchema,
@@ -22,6 +23,7 @@ import {
 	getSitePhpWorkers,
 	sitePhpWorkersSchema,
 } from '@studio/common/lib/site-php-workers';
+import { getSitePortValidationError } from '@studio/common/lib/site-port';
 import { getWordPressVersionUrl } from '@studio/common/lib/wordpress-version-utils';
 import {
 	getWpEnvironmentType,
@@ -33,13 +35,14 @@ import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-a
 import { SupportedPHPVersions } from '@studio/common/types/php-versions';
 import { __, sprintf } from '@wordpress/i18n';
 import { generateSiteCertificate } from 'cli/lib/certificate-manager';
-import { getSiteByFolder } from 'cli/lib/cli-config/sites';
+import { getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/daemon-client';
 import { getWordPressVersionPath } from 'cli/lib/dependency-management/paths';
 import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
 import { updateDomainInHosts } from 'cli/lib/hosts-file';
 import { validateSupportedPhpVersion } from 'cli/lib/php-versions';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
+import { backUpSiteDatabase, migrateSiteAddress } from 'cli/lib/site-address-migration';
 import { markSiteRestarting, withSiteOperation } from 'cli/lib/site-operations';
 import { setupCustomDomain } from 'cli/lib/site-utils';
 import {
@@ -57,6 +60,7 @@ const logger = new Logger< LoggerAction >();
 
 export interface SetCommandOptions {
 	name?: string;
+	port?: number;
 	domain?: string;
 	https?: boolean;
 	php?: string;
@@ -126,6 +130,7 @@ export async function runCommand( sitePath: string, options: SetCommandOptions )
 function validateSetOptions( options: SetCommandOptions ): SetCommandOptions {
 	const {
 		name,
+		port,
 		domain,
 		https,
 		php,
@@ -144,6 +149,7 @@ function validateSetOptions( options: SetCommandOptions ): SetCommandOptions {
 
 	if (
 		name === undefined &&
+		port === undefined &&
 		domain === undefined &&
 		https === undefined &&
 		php === undefined &&
@@ -161,9 +167,14 @@ function validateSetOptions( options: SetCommandOptions ): SetCommandOptions {
 	) {
 		throw new LoggerError(
 			__(
-				'At least one option (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.'
+				'At least one option (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.'
 			)
 		);
+	}
+
+	if ( port !== undefined ) {
+		const error = getSitePortValidationError( port );
+		if ( error ) throw new LoggerError( error );
 	}
 
 	if ( phpWorkers !== undefined && ! sitePhpWorkersSchema.safeParse( phpWorkers ).success ) {
@@ -206,6 +217,7 @@ function validateSetOptions( options: SetCommandOptions ): SetCommandOptions {
 async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Promise< void > {
 	const {
 		name,
+		port,
 		domain,
 		https,
 		php,
@@ -230,6 +242,12 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 		const validatedPhp = php === undefined ? undefined : validateSupportedPhpVersion( php );
 
 		const initialCliConfig = await readConfig();
+		const newPort = port === site.port ? undefined : port;
+		const previousUrl = getSiteUrl( site );
+		if ( newPort !== undefined ) {
+			assertPortUnassigned( initialCliConfig.sites, site.id, newPort );
+			await assertPortAvailable( newPort );
+		}
 
 		if ( domain ) {
 			const existingDomainNames = initialCliConfig.sites
@@ -286,6 +304,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 
 		const hasChanges =
 			nameChanged ||
+			newPort !== undefined ||
 			domainChanged ||
 			httpsChanged ||
 			phpChanged ||
@@ -305,6 +324,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 		}
 
 		const needsRestart = siteNeedsRestart( {
+			portChanged: newPort !== undefined,
 			domainChanged,
 			httpsChanged,
 			phpChanged,
@@ -379,7 +399,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 
 		if ( domainChanged ) {
 			logger.reportStart( LoggerAction.ADD_DOMAIN_TO_HOSTS, __( 'Updating hosts file…' ) );
-			await updateDomainInHosts( oldDomain, domain, site.port );
+			await updateDomainInHosts( oldDomain, domain, newPort ?? site.port );
 			logger.reportSuccess( __( 'Hosts file updated' ) );
 		}
 
@@ -416,7 +436,15 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 			} );
 		}
 
-		if ( needsRestart && wasRunning ) {
+		if ( newPort !== undefined ) {
+			await changeSitePort(
+				site,
+				previousUrl,
+				newPort,
+				Boolean( wasRunning ),
+				credentialsChanged ? previousCredentials : undefined
+			);
+		} else if ( needsRestart && wasRunning ) {
 			if ( site.customDomain ) {
 				await setupCustomDomain( site, logger, { skipHostsUpdate: true } );
 			}
@@ -449,6 +477,93 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 	}
 }
 
+function assertPortUnassigned( sites: ConfigSite[], siteId: string, port: number ) {
+	const otherSite = sites.find( ( site ) => site.id !== siteId && site.port === port );
+	if ( otherSite ) {
+		throw new LoggerError(
+			sprintf(
+				/* translators: 1: port number, 2: site name. */
+				__( 'Port %1$d is already assigned to “%2$s”.' ),
+				port,
+				otherSite.name
+			)
+		);
+	}
+}
+
+async function assertPortAvailable( port: number ) {
+	if ( ! ( await isPortFree( port ) ) ) {
+		throw new LoggerError(
+			sprintf( /* translators: %d: port number. */ __( 'Port %d is unavailable.' ), port )
+		);
+	}
+}
+
+async function restartSiteOnPort( site: ConfigSite ) {
+	await setupCustomDomain( site, logger, { skipHostsUpdate: true } );
+	logger.reportStart( LoggerAction.START_SITE, __( 'Starting WordPress server…' ) );
+	await startWordPressServer( site, logger, 'config' );
+	logger.reportSuccess( __( 'WordPress server started' ) );
+}
+
+async function changeSitePort(
+	site: ConfigSite,
+	previousUrl: string,
+	port: number,
+	wasRunning: boolean,
+	previousCredentials?: Parameters< typeof restoreAdminCredentials >[ 1 ]
+) {
+	const updated = { ...site, port };
+	const nextUrl = getSiteUrl( updated );
+	let database: Awaited< ReturnType< typeof backUpSiteDatabase > > | undefined;
+	let keepBackup = false;
+	try {
+		// Keep the old assignment reserved until the new server is ready and the save commits.
+		if ( previousUrl !== nextUrl && ! ( await isUnprovisionedSite( site ) ) ) {
+			database = await backUpSiteDatabase( site );
+			await migrateSiteAddress( site, previousUrl, nextUrl );
+		}
+		if ( wasRunning ) {
+			await assertPortAvailable( port );
+			await restartSiteOnPort( updated );
+		}
+		await updateConfig( async ( config ) => {
+			assertPortUnassigned( config.sites, site.id, port );
+			const saved = config.sites.find( ( candidate ) => candidate.id === site.id );
+			if ( ! saved ) {
+				throw new LoggerError( __( 'The specified directory is not added to Studio.' ) );
+			}
+			if ( ! wasRunning ) await assertPortAvailable( port );
+			saved.port = port;
+		} );
+	} catch ( error ) {
+		try {
+			if ( wasRunning ) await stopWordPressServer( site.id );
+			await database?.restore();
+			if ( wasRunning ) {
+				const original = previousCredentials
+					? await restoreAdminCredentials( site.id, previousCredentials )
+					: site;
+				await restartSiteOnPort( original );
+			}
+		} catch ( recoveryError ) {
+			keepBackup = true;
+			const message = database
+				? sprintf(
+						/* translators: %s: path to the database backup. */
+						__( 'Could not recover from the failed port change. Database backup: %s' ),
+						database.folder
+				  )
+				: __( 'Could not restart the site on its previous port.' );
+			console.error( 'Port change failed:', error );
+			throw new LoggerError( message, recoveryError );
+		}
+		throw error;
+	} finally {
+		if ( ! keepBackup ) await database?.discard().catch( console.error );
+	}
+}
+
 async function restoreAdminCredentials(
 	siteId: string,
 	credentials: Pick< ConfigSite, 'adminUsername' | 'adminPassword' | 'adminEmail' >
@@ -472,6 +587,10 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 				.option( 'name', {
 					type: 'string',
 					description: __( 'Site name' ),
+				} )
+				.option( 'port', {
+					type: 'number',
+					description: __( 'Local port for this site' ),
 				} )
 				.option( 'domain', {
 					type: 'string',
@@ -544,6 +663,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 			try {
 				await runCommand( argv.path, {
 					name: argv.name,
+					port: argv.port,
 					domain: argv.domain,
 					https: argv.https,
 					php: argv.php,

@@ -30,12 +30,7 @@ import {
 	WorkspaceLayoutTracksContext,
 } from '@/data/use-workspace-layout-tracks';
 import { AccountPromptDialog } from '@/features/account';
-import {
-	getSiteAnnotations,
-	requestAnnotationSend,
-	setAnnotating,
-	useSiteAnnotations,
-} from '@/features/annotations';
+import { getSiteAnnotations, requestAnnotationSend, setAnnotating } from '@/features/annotations';
 import { SiteWorkspace, SessionHeader } from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
@@ -160,7 +155,6 @@ function DashboardLayout() {
 	const liveUrl = isLiveSiteId( previewSiteId )
 		? previewSite?.url?.replace( /\/+$/, '' )
 		: undefined;
-	const annotations = useSiteAnnotations( previewSiteId );
 	const { setSite: setPreviewSite } = preview;
 	useLayoutEffect( () => {
 		if ( previewSiteId ) {
@@ -431,18 +425,11 @@ function DashboardLayout() {
 		[ connector, supportsPreview, routeSite, setPanelOpen, setPanelFullscreen ]
 	);
 
-	useEffect( () => {
-		if ( annotations.active ) setPanelFullscreen( false );
-	}, [ annotations.active, setPanelFullscreen ] );
-
 	const startAnnotating = useCallback( () => {
-		if ( hasProvider ) {
-			setPanelFullscreen( false );
-			return true;
-		}
+		if ( hasProvider ) return true;
 		setProviderPromptOpen( true );
 		return false;
-	}, [ hasProvider, setPanelFullscreen ] );
+	}, [ hasProvider ] );
 	// The notes go to the chat beside the preview, or to a new one for the site.
 	const sendAnnotations = useCallback(
 		( siteId: string, noteIds?: string[] ) => {

@@ -21,6 +21,11 @@ it.each( [
 		await screen.findByRole( 'button', { name: 'Site menu' } );
 		expect( screen.queryByText( title ) ).not.toBeInTheDocument();
 
+		// Leaving the site clears the notice without saving a choice.
+		await act( async () => history.push( '/sites/legacy' ) );
+		expect( await screen.findByText( title ) ).toBeVisible();
+		await act( async () => history.push( '/sites/configured' ) );
+		await waitFor( () => expect( screen.queryByText( title ) ).not.toBeInTheDocument() );
 		await act( async () => history.push( '/sites/legacy' ) );
 		expect( await screen.findByText( title ) ).toBeVisible();
 		expect( connector.updateSite ).not.toHaveBeenCalled();

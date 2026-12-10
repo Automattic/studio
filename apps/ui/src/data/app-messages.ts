@@ -229,7 +229,8 @@ export function showToast( input: ToastInput ): string {
 
 export function dismissToast( id: string ): void {
 	const target = [ ...visible, ...queued ].find( ( toast ) => toast.id === id );
-	if ( target?.dismissible === false ) return;
+	// The renderer closes a leaving notice after the store already removed it (expiry, clear or action).
+	if ( target?.dismissible === false || target?.leaving ) return;
 	cancelDelayedToast( id );
 	if ( target?.processing ) dismissedProcessingNotices.add( id );
 	beginToastExit( id );

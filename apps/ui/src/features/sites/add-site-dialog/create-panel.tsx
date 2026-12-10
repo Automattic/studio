@@ -1,8 +1,9 @@
 import { inspectBlueprint } from '@studio/blueprints';
 import { generateCustomDomainFromSiteName } from '@studio/common/lib/domains';
 import { isSupportedPHPVersion } from '@studio/common/types/php-versions';
+import { Checkbox, Field, FieldLabel } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
 	useExistingCustomDomains,
 	useProposedSiteName,
@@ -11,7 +12,7 @@ import { useCreateSite, useSites } from '@/data/queries/use-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { CreateSiteForm } from '@/features/sites/create-site-form';
 import { usePendingSiteFolder } from '@/features/sites/pending-site-folder';
-import { useConnectSite } from './connect-site';
+import { useCanWorkOnSiteLive, useConnectSite } from './connect-site';
 import { useAddSite } from './context';
 import { SetupSourceField } from './setup-source-field';
 import { useSetupPrompt } from './use-setup-prompt';
@@ -72,6 +73,9 @@ export function CreatePanel() {
 	);
 	const createSite = useCreateSite();
 	const connectSite = useConnectSite();
+	const canWorkLive = useCanWorkOnSiteLive( remote?.provider, remote?.remote );
+	const [ alsoLive, setAlsoLive ] = useState( true );
+	const alsoLiveId = useId();
 	const [ existing, setExisting ] = useState( false );
 	const [ submittedInitialValues, setSubmittedInitialValues ] =
 		useState< Partial< CreateSiteFormValues > | null >( null );
@@ -104,7 +108,9 @@ export function CreatePanel() {
 				adminEmail: values.adminEmail || undefined,
 			};
 			if ( remote ) {
-				await connectSite( remote.provider, remote.remote, params );
+				await connectSite( remote.provider, remote.remote, params, {
+					live: canWorkLive && alsoLive,
+				} );
 				return;
 			}
 			const site = await createSite.mutateAsync( {
@@ -156,6 +162,17 @@ export function CreatePanel() {
 			onDraftChange={ setSetupDraft }
 		>
 			{ prompt.field }
+			{ canWorkLive && (
+				<Field orientation="horizontal">
+					<Checkbox
+						id={ alsoLiveId }
+						checked={ alsoLive }
+						onCheckedChange={ setAlsoLive }
+						disabled={ submittedInitialValues !== null }
+					/>
+					<FieldLabel htmlFor={ alsoLiveId }>{ __( 'Also work on it live' ) }</FieldLabel>
+				</Field>
+			) }
 		</CreateSiteForm>
 	);
 }

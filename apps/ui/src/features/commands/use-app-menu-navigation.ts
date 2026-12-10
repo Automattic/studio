@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { validateSelectedSitePath } from '@studio/common/lib/site-path-validation';
 import { replaceOpenDialogs } from '@studio/ds';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,7 +12,7 @@ import { usePullSite } from '@/data/queries/use-sync-site';
 import { resolveSettingsLink } from '@/data/settings-sections';
 import { getSnapshotHostname } from '@/data/snapshot-url';
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
-import { useOpenSettings } from '@/data/use-open-settings';
+import { KEYBOARD_SETTINGS_SHORTCUT_KEY, useOpenSettings } from '@/data/use-open-settings';
 import { useOpenSite } from '@/data/use-open-site';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import {
@@ -22,6 +23,7 @@ import {
 	pendingRemoteSiteSlot,
 	pendingSiteFolderSlot,
 } from '@/features/sites';
+import { isShortcut } from '@/lib/keyboard';
 
 export function useAppMenuNavigation() {
 	const connector = useConnector();
@@ -34,6 +36,22 @@ export function useAppMenuNavigation() {
 	const { mutate: publishPreview } = usePublishPreviewSite();
 
 	const pickingFolder = useRef( false );
+
+	useEffect( () => {
+		const onKeyDown = ( event: KeyboardEvent ) => {
+			if (
+				event.defaultPrevented ||
+				event.repeat ||
+				! isShortcut( event, KEYBOARD_SETTINGS_SHORTCUT_KEY )
+			) {
+				return;
+			}
+			event.preventDefault();
+			openSettings( 'keyboard' );
+		};
+		document.addEventListener( 'keydown', onKeyDown );
+		return () => document.removeEventListener( 'keydown', onKeyDown );
+	}, [ openSettings ] );
 
 	useEffect(
 		() =>
@@ -68,13 +86,15 @@ export function useAppMenuNavigation() {
 							}
 							const result = validateSelectedSitePath( folder, false );
 							if ( result.error ) {
-								toast.error( result.error );
+								toast.error( __( 'Couldn’t open the folder' ), { description: result.error } );
 								return;
 							}
 							pendingSiteFolderSlot.set( folder );
 							openAddSite();
-						} catch {
-							toast.error( __( 'WordPress Studio could not open the folder. Please try again.' ) );
+						} catch ( error ) {
+							toast.error( __( 'Couldn’t open the folder' ), {
+								description: getErrorMessage( error ),
+							} );
 						} finally {
 							pickingFolder.current = false;
 						}
@@ -141,16 +161,16 @@ export function useAppMenuNavigation() {
 						if ( previewChanged && localChanged === false ) {
 							pullSite( { provider: 'wpcom', siteId: previewSite.id, remoteSiteId } );
 						} else if ( previewChanged ) {
-							toast.info( __( 'This site and its preview both changed' ), {
-								description: __( 'Pulling the preview replaces the changes made here.' ),
+							toast.info( __( 'Your preview has changes' ), {
+								description: __( 'Using the preview will replace any edits on your local site.' ),
 								action: {
-									label: __( 'Pull preview' ),
+									label: __( 'Use preview version' ),
 									onClick: () =>
 										pullSite( { provider: 'wpcom', siteId: previewSite.id, remoteSiteId } ),
 								},
 							} );
 						} else if ( localChanged ) {
-							toast.info( __( "This site has changes its preview doesn't" ), {
+							toast.info( __( 'Your local site has unpublished changes' ), {
 								action: {
 									label: __( 'Update preview' ),
 									onClick: () =>

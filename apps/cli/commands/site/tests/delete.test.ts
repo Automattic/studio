@@ -1,11 +1,16 @@
+import { mkdtemp, mkdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import fs from 'fs';
 import { deleteAiSessionsForSite } from '@studio/agent/node/sessions/manage';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
+import { getCheckpointsDirectory } from '@studio/common/lib/well-known-paths';
 import trash from 'trash';
 import { vi } from 'vitest';
+import { cleanupEvalSites } from 'cli/ai/eval-site-cleanup';
 import { deleteSiteCertificate } from 'cli/lib/certificate-manager';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/daemon-client';
@@ -109,6 +114,39 @@ describe( 'CLI: studio site delete', () => {
 
 	let testSite: ConfigSite;
 	const originalExitCode = process.exitCode;
+
+	it( 'permanently removes only the eval case’s sites root without using Trash', async () => {
+		const tempDir = await mkdtemp( path.join( os.tmpdir(), 'studio-eval-delete-' ) );
+		try {
+			const sitesRoot = await realpath( await mkdtemp( path.join( tempDir, 'case-' ) ) );
+			const fixtureName = 'eval-bystander-portfolio';
+			const sitePath = path.join( sitesRoot, fixtureName );
+			const otherSitePath = path.join( `${ sitesRoot }-other`, fixtureName );
+			const otherSiteFile = path.join( otherSitePath, 'keep.txt' );
+			await mkdir( sitePath );
+			await mkdir( path.join( sitesRoot, 'partially-created-site' ) );
+			await mkdir( otherSitePath, { recursive: true } );
+			await writeFile( otherSiteFile, 'keep' );
+			const linkedSitePath = path.join( sitesRoot, 'linked-site' );
+			await symlink( otherSitePath, linkedSitePath, 'junction' );
+			const otherSite = createTestSite( { id: 'other-site', path: otherSitePath } );
+			const linkedSite = createTestSite( { id: 'linked-site', path: linkedSitePath } );
+			config.sites = [
+				createTestSite( { path: sitePath, technicalSiteDirectory: otherSitePath } ),
+				otherSite,
+				linkedSite,
+			];
+
+			await cleanupEvalSites( sitesRoot );
+
+			expect( config.sites ).toEqual( [ otherSite, linkedSite ] );
+			await expect( stat( sitesRoot ) ).rejects.toMatchObject( { code: 'ENOENT' } );
+			await expect( readFile( otherSiteFile, 'utf8' ) ).resolves.toBe( 'keep' );
+			expect( trash ).not.toHaveBeenCalled();
+		} finally {
+			await rm( tempDir, { recursive: true, force: true } );
+		}
+	} );
 
 	beforeEach( () => {
 		vi.clearAllMocks();
@@ -252,6 +290,17 @@ describe( 'CLI: studio site delete', () => {
 			expect( deleteAiSessionsForSite ).toHaveBeenCalledWith( expect.any( String ), {
 				id: testSite.id,
 				path: testSite.path,
+			} );
+		} );
+
+		it( 'removes the site’s checkpoints when deleting it, even when its files are kept', async () => {
+			const rmSync = vi.spyOn( fs, 'rmSync' );
+
+			await runCommand( testSiteFolder, false );
+
+			expect( rmSync ).toHaveBeenCalledWith( path.join( getCheckpointsDirectory(), testSite.id ), {
+				recursive: true,
+				force: true,
 			} );
 		} );
 

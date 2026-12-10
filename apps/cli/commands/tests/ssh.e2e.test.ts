@@ -1,0 +1,155 @@
+/**
+ * @vitest-environment node
+ *
+ * Real end-to-end tests for SSH sites: the built CLI pulls and pushes a site on a real server, the
+ * one `packages/providers/ssh/tests/server/server.sh` sets up on this computer, port 2222. The
+ * suite skips itself unless STUDIO_SSH_E2E_KEY names the private key the server accepts. CI runs it
+ * once per kind of server (`.buildkite/commands/run-ssh-e2e-tests.sh`). On another computer, run
+ * the server in Docker:
+ *
+ *   ssh-keygen -t ed25519 -N '' -f /tmp/studio-ssh-e2e
+ *   docker build -t studio-ssh-e2e-server packages/providers/ssh/tests/server
+ *   docker run -d -p 127.0.0.1:2222:2222 -v /tmp/studio-ssh-e2e.pub:/key.pub:ro -e KIND=gateway studio-ssh-e2e-server
+ *   STUDIO_SSH_E2E_KEY=/tmp/studio-ssh-e2e npm test -- --project cli --tagsFilter='e2e' ssh.e2e
+ */
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+	cleanupCliEnv,
+	cliE2ePrerequisitesMet,
+	readConfigFile,
+	runCli,
+	setupCliEnv,
+	type CliEnv,
+} from '../site/tests/helpers/cli-e2e';
+
+const KEY = process.env.STUDIO_SSH_E2E_KEY;
+const REMOTE_SITE = 'ssh:acme:/var/www/html';
+const TEST = { tags: [ 'e2e' ], timeout: 300_000 };
+
+describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', () => {
+	let env: CliEnv;
+	let sitePath: string;
+
+	// An `ssh` that reaches the server as `acme`, with its own key and known hosts.
+	beforeAll( () => {
+		env = setupCliEnv();
+		sitePath = path.join( env.sitesDir, 'acme' );
+		const bin = path.join( env.root, 'bin' );
+		const config = path.join( env.root, 'ssh_config' );
+		const knownHosts = path.join( env.root, 'known_hosts' );
+		fs.mkdirSync( bin );
+		fs.writeFileSync(
+			config,
+			`Host acme\n\tHostName 127.0.0.1\n\tPort 2222\n\tUser deploy\n\tIdentityFile ${ KEY }\n\tIdentitiesOnly yes\n\tUserKnownHostsFile ${ knownHosts }\n`
+		);
+		fs.writeFileSync( knownHosts, execFileSync( 'ssh-keyscan', [ '-p', '2222', '127.0.0.1' ] ) );
+		fs.writeFileSync(
+			path.join( bin, 'ssh' ),
+			`#!/bin/sh\nexec /usr/bin/ssh -F ${ config } "$@"\n`,
+			{
+				mode: 0o755,
+			}
+		);
+		vi.stubEnv( 'PATH', `${ bin }${ path.delimiter }${ process.env.PATH }` );
+	} );
+
+	afterAll( async () => {
+		await runCli( [ 'site', 'stop', '--all' ], env );
+		cleanupCliEnv( env );
+		vi.unstubAllEnvs();
+	}, 60_000 );
+
+	const onServer = ( command: string ) =>
+		execFileSync( 'ssh', [ 'acme', command ], { encoding: 'utf8' } );
+	const wp = ( ...args: string[] ) => runCli( [ 'wp', '--path', sitePath, ...args ], env );
+	const sync = ( command: 'pull' | 'push', options: string ) =>
+		runCli(
+			[ command, '--path', sitePath, '--remote-site', REMOTE_SITE, '--options', options ],
+			env
+		);
+
+	it( 'pulls the site', TEST, async () => {
+		expect(
+			await runCli( [ 'site', 'create', '--name', 'Acme', '--path', sitePath, '--no-start' ], env )
+		).toMatchObject( { code: 0 } );
+		expect( await sync( 'pull', 'all' ) ).toMatchObject( { code: 0 } );
+		expect( ( await wp( 'post', 'list', '--field=post_title' ) ).stdout ).toContain(
+			'Only on production'
+		);
+		expect( fs.existsSync( path.join( sitePath, 'wp-content/uploads/prod/kept.txt' ) ) ).toBe(
+			true
+		);
+	} );
+
+	it(
+		'pushes a new post with the server’s URL and administrator, keeping its uploads',
+		TEST,
+		async () => {
+			// Studio's local admin isn't a user of the server, whose administrator, boss, is user 1.
+			const admin = ( await wp( 'user', 'get', 'admin', '--field=ID' ) ).stdout.trim();
+			await wp(
+				'post',
+				'create',
+				'--post_title=From Studio',
+				'--post_status=publish',
+				`--post_author=${ admin }`
+			);
+			fs.rmSync( path.join( sitePath, 'wp-content/uploads/prod' ), { recursive: true } );
+			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'acme-posts' ) ).toContain( '"From Studio",1,http://acme.test/' );
+			expect( onServer( 'cat /var/www/html/wp-content/uploads/prod/kept.txt' ) ).toBe( 'prod\n' );
+		}
+	);
+
+	it( 'gives links the server’s URL, though the local database holds another', TEST, async () => {
+		const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
+		const local = `http://localhost:${ site?.port }`;
+		await wp( 'option', 'update', 'siteurl', 'http://stale.test' );
+		await wp(
+			'post',
+			'create',
+			'--post_title=Linked',
+			'--post_status=publish',
+			`--post_content=<a href="${ local }/about/">About</a>`
+		);
+		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		const content = onServer( 'acme-wp post list --title=Linked --field=post_content' );
+		expect( content ).toContain( 'http://acme.test/about/' );
+		expect( content ).not.toContain( local );
+	} );
+
+	it( 'gives links in pushed theme files the server’s URL', TEST, async () => {
+		const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
+		const local = `http://localhost:${ site?.port }`;
+		const header = path.join( sitePath, 'wp-content/themes/acme-theme/parts/header.html' );
+		fs.mkdirSync( path.dirname( header ), { recursive: true } );
+		fs.writeFileSync( header, `<!-- wp:navigation-link {"url":"${ local }/about/"} /-->\n` );
+		expect( await sync( 'push', 'themes' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'cat /var/www/html/wp-content/themes/acme-theme/parts/header.html' ) ).toBe(
+			'<!-- wp:navigation-link {"url":"http://acme.test/about/"} /-->\n'
+		);
+	} );
+
+	it( 'pushes only the plugins when asked, leaving the database alone', TEST, async () => {
+		await wp( 'post', 'create', '--post_title=Not pushed', '--post_status=publish' );
+		const plugin = path.join( sitePath, 'wp-content/plugins/local-only/local-only.php' );
+		fs.mkdirSync( path.dirname( plugin ) );
+		fs.writeFileSync( plugin, '<?php // Plugin Name: Local only\n' );
+		expect( await sync( 'push', 'plugins' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'ls /var/www/html/wp-content/plugins' ) ).toContain( 'local-only' );
+		expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
+	} );
+
+	it( 'says what went wrong with a folder the server doesn’t have', TEST, async () => {
+		const { code, stdout, stderr } = await runCli(
+			[ 'pull', '--path', sitePath, '--remote-site', 'ssh:acme:/var/www/missing' ],
+			env
+		);
+		expect( code ).not.toBe( 0 );
+		expect( stdout + stderr ).toContain( '/var/www/missing' );
+		expect( stdout + stderr ).not.toContain( 'syntax error' );
+	} );
+} );

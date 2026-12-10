@@ -29,8 +29,8 @@ export type ButtonProps = ComponentProps< typeof BaseButton > & {
 	disabledAppearance?: 'icon' | 'outline';
 	/** Whether an expanded or pressed ARIA state keeps the button highlighted. */
 	highlightOnToggle?: boolean;
-	/** Uses a destructive foreground on hover, press, and keyboard focus. */
-	destructive?: boolean;
+	/** Uses a destructive foreground on interaction, or at rest as well with 'always'. */
+	destructive?: boolean | 'always';
 	/** Disables the button and leads its label with a spinner. */
 	loading?: boolean;
 	/** Replaces the visible label with a centered spinner while preserving its width. */
@@ -88,10 +88,38 @@ export function Button( {
 	);
 }
 
+/** A native radio choice with the outline button's interaction states. */
+export function RadioButton( {
+	children,
+	className,
+	size,
+	...props
+}: Omit< ComponentProps< 'input' >, 'type' | 'size' > & {
+	children: ReactNode;
+	size?: Extract< ButtonProps[ 'size' ], 'xl' >;
+} ) {
+	return (
+		<label
+			className={ clsx( styles.button, styles.radioButton, className ) }
+			data-variant="outline"
+			data-size={ size }
+		>
+			<input type="radio" { ...props } />
+			{ children }
+		</label>
+	);
+}
+
+export function ToolbarButton( { className, ...props }: ButtonProps ) {
+	return (
+		<Button variant="ghost" className={ clsx( styles.toolbarButton, className ) } { ...props } />
+	);
+}
+
 type Shortcut = { displayShortcut: string; ariaKeyShortcut: string };
 
 type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {
-	size?: 'compact';
+	size?: 'compact' | 'sm';
 	icon: ReactNode;
 	/** The accessible name, also shown in the tooltip. */
 	label: string;

@@ -14,14 +14,13 @@ import {
 	DialogTitle,
 	Field,
 	FieldError,
-	IconButton,
+	SidebarIconButton,
 	Input,
 	Menu,
 } from '@studio/ds';
 import {
 	EllipsisVerticalIcon,
 	FolderOpenIcon,
-	GlobeIcon,
 	PencilIcon,
 	PlusIcon,
 	TrashIcon,
@@ -30,22 +29,26 @@ import { __, sprintf } from '@wordpress/i18n';
 import { createContext, useContext, useId, useRef, useState } from 'react';
 import styles from './style.module.css';
 
-export type SectionEditor = { siteIds?: string[]; section?: SidebarSection };
+export type SectionEditor =
+	| { section: SidebarSection }
+	| { section?: undefined; siteIds?: string[]; afterGroupId: string };
 export const SiteSectionContext = createContext<
 	| {
 			sections: SidebarSection[];
 			move: ( siteIds: string[], sectionId?: string ) => void;
-			create: ( siteIds?: string[] ) => void;
+			create: ( siteIds?: string[], sourceSiteId?: string ) => void;
 	  }
 	| undefined
 >( undefined );
 
 export function SiteSectionSubmenu( {
 	siteIds,
+	sourceSiteId = siteIds[ 0 ],
 	pinned,
 	onChoose,
 }: {
 	siteIds: string[];
+	sourceSiteId?: string;
 	pinned: boolean;
 	onChoose?: () => void;
 } ) {
@@ -71,25 +74,21 @@ export function SiteSectionSubmenu( {
 				{ __( 'Section' ) }
 			</Menu.SubmenuTrigger>
 			<Menu.SubmenuPopup>
-				{ ( groups.length > 0 || pinned ) && (
-					<Menu.Item onClick={ () => move() }>
-						<GlobeIcon />
-						{ __( 'Move to Sites' ) }
-					</Menu.Item>
-				) }
-				{ context.sections.length > 0 && (
-					<Menu.RadioGroup value={ current } onValueChange={ move }>
-						{ context.sections.map( ( section ) => (
-							<Menu.RadioItem key={ section.id } value={ section.id }>
-								{ section.name }
-							</Menu.RadioItem>
-						) ) }
-					</Menu.RadioGroup>
-				) }
-				{ ( context.sections.length > 0 || pinned ) && <Menu.Separator /> }
+				{ context.sections.map( ( section ) => (
+					<Menu.CheckboxItem
+						key={ section.id }
+						className={ styles.sectionChoice }
+						checked={ current === section.id }
+						onCheckedChange={ ( checked ) => move( checked ? section.id : undefined ) }
+						closeOnClick
+					>
+						{ section.name }
+					</Menu.CheckboxItem>
+				) ) }
+				{ context.sections.length > 0 && <Menu.Separator /> }
 				<Menu.Item
 					onClick={ () => {
-						context.create( siteIds );
+						context.create( siteIds, sourceSiteId );
 						onChoose?.();
 					} }
 				>
@@ -119,8 +118,7 @@ export function SectionActions( {
 			<Menu.Root>
 				<Menu.Trigger
 					render={
-						<IconButton
-							variant="muted-ghost"
+						<SidebarIconButton
 							className={ styles.groupHoverAction }
 							icon={ <EllipsisVerticalIcon /> }
 							label={ sprintf( __( 'Options for %s' ), section.name ) }
@@ -186,11 +184,12 @@ export function SectionDialog( {
 	const [ name, setName ] = useState( editor.section?.name ?? '' );
 	const sections = useContext( SiteSectionContext )?.sections ?? [];
 	const errorId = useId();
+	const input = useRef< HTMLInputElement >( null );
 	const trimmedName = name.trim();
 	const duplicate = hasSidebarSectionName( sections, trimmedName, editor.section?.id );
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
-			<DialogContent layout="compact">
+			<DialogContent layout="compact" initialFocus={ input }>
 				<form
 					className={ styles.sectionForm }
 					onSubmit={ ( event ) => {
@@ -200,17 +199,20 @@ export function SectionDialog( {
 				>
 					<DialogHeader>
 						<DialogTitle>
-							{ editor.section ? __( 'Rename section' ) : __( 'New section' ) }
+							{ editor.section ? __( 'Rename section' ) : __( 'Create section' ) }
 						</DialogTitle>
-						{ ! editor.section && (
-							<DialogDescription>
-								{ __( 'Group related sites in your sidebar.' ) }
-							</DialogDescription>
-						) }
+						<DialogDescription>
+							{ editor.section
+								? __( 'Group sites by client or project.' )
+								: __( 'Group related sites in your sidebar.' ) }
+						</DialogDescription>
 					</DialogHeader>
 					<Field>
 						<Input
-							autoFocus
+							ref={ input }
+							onFocus={ ( event ) => {
+								if ( editor.section ) event.target.select();
+							} }
 							aria-label={ __( 'Section name' ) }
 							aria-describedby={ duplicate ? errorId : undefined }
 							aria-invalid={ duplicate || undefined }

@@ -1,8 +1,9 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { Tooltip, TooltipContent, TooltipTrigger, Menu, Button } from '@studio/ds';
+import { Tooltip, TooltipContent, TooltipTrigger, Menu, ToolbarButton } from '@studio/ds';
 import {
 	ChevronDownIcon,
+	ClockIcon,
 	ExportIcon,
 	ExternalLinkIcon,
 	ChatIcon,
@@ -19,7 +20,6 @@ import {
 	SquareIcon,
 	UnpinIcon,
 } from '@studio/ds/icons';
-import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useContext, useId, useRef, useState } from 'react';
@@ -28,12 +28,17 @@ import { useConnector } from '@/data/core';
 import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
-import { useIsSiteBusy, useSites, useStopSite, useRestartSite } from '@/data/queries/use-sites';
+import {
+	useIsSiteBusy,
+	useSites,
+	useStopSiteAction,
+	useRestartSite,
+} from '@/data/queries/use-sites';
 import { useOpenSettings } from '@/data/use-open-settings';
+import { useOpenNewChat } from '@/data/use-open-site';
 import { PanelCommandContext } from '@/data/use-panel-command';
-import { useSessionPreviewUI } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
-import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
+import { SaveCheckpointDialog } from '@/features/checkpoints';
 import { SiteShareMenuItem } from '@/features/sharing';
 import { DeleteSiteDialog } from '@/features/sites/delete-site-dialog';
 import {
@@ -76,16 +81,16 @@ export function useSiteActions(
 	{ onOpen, onStart }: { onOpen?: () => void; onStart?: () => void } = {}
 ) {
 	const connector = useConnector();
-	const navigate = useNavigate();
+	const openNewChat = useOpenNewChat();
 	const openSettings = useOpenSettings();
-	const preview = useSessionPreviewUI();
 	const { data: sites } = useSites();
 	const startSite = useStartSiteWithChat();
-	const stopSite = useStopSite();
+	const stopSite = useStopSiteAction();
 	const restartSite = useRestartSite();
 	const busy = useIsSiteBusy( site );
 	const { isPinned, togglePin } = useSidebarPins();
 	const [ deleteOpen, setDeleteOpen ] = useState( false );
+	const [ saveCheckpointOpen, setSaveCheckpointOpen ] = useState( false );
 	const importInputRef = useRef< HTMLInputElement >( null );
 	const backupImport = useSiteBackupImport( site );
 	const running = ( sites ?? [] ).filter( ( candidate ) => candidate.running );
@@ -100,7 +105,7 @@ export function useSiteActions(
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const toggleRunning = () => {
 		if ( site.running ) {
-			stopSite.mutate( site.id );
+			stopSite( site.id );
 			return;
 		}
 		startSite.mutate( site.id );
@@ -113,7 +118,6 @@ export function useSiteActions(
 	} );
 
 	const toolActions = useSiteToolActions( site );
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 
 	return {
 		site,
@@ -123,10 +127,7 @@ export function useSiteActions(
 		shortcuts,
 		newChat: () => {
 			onOpen?.();
-			runLayoutTransition( () => {
-				preview.setChatHidden( false, site.id );
-				return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-			} );
+			openNewChat( site.id );
 		},
 		openSiteSettings: () => openSiteSettings(),
 		rename,
@@ -134,11 +135,12 @@ export function useSiteActions(
 		togglePin: togglePinned,
 		toggleRunning,
 		stop: ( stopping: SiteDetails[] ) =>
-			stopping.forEach( ( candidate ) => stopSite.mutate( candidate.id ) ),
+			stopping.forEach( ( candidate ) => stopSite( candidate.id ) ),
 		restart: () => restartSite.mutate( site.id ),
 		...toolActions,
 		openImport: () => importInputRef.current?.click(),
 		openDelete: () => setDeleteOpen( true ),
+		openSaveCheckpoint: () => setSaveCheckpointOpen( true ),
 		dialogs: (
 			<>
 				<input
@@ -155,14 +157,17 @@ export function useSiteActions(
 				/>
 				<ImportSiteDialog
 					site={ site }
-					validationError={ backupImport.validationError }
-					onClearValidationError={ backupImport.clearValidationError }
 					file={ backupImport.file }
 					open={ backupImport.isConfirming }
 					onCancel={ backupImport.cancel }
 					onConfirm={ () => void backupImport.confirm() }
 				/>
 				<DeleteSiteDialog sites={ [ site ] } open={ deleteOpen } onOpenChange={ setDeleteOpen } />
+				<SaveCheckpointDialog
+					site={ site }
+					open={ saveCheckpointOpen }
+					onOpenChange={ setSaveCheckpointOpen }
+				/>
 			</>
 		),
 	};
@@ -235,59 +240,52 @@ export function SiteMenuItems( {
 					<Menu.Separator />
 				</>
 			) : null }
-			{ site.running ? null : (
+			{ ! site.running ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
 					<PlayIcon />
 					{ __( 'Start' ) }
 					{ lifecycleShortcut }
 				</Menu.Item>
-			) }
-			{ site.running && running.length <= 1 ? (
+			) : running.length <= 1 ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
-					<SquareIcon />
+					<SquareIcon fill="currentColor" />
 					{ __( 'Stop' ) }
 					{ lifecycleShortcut }
 				</Menu.Item>
-			) : running.length > 1 ? (
+			) : (
 				<Menu.SubmenuRoot>
 					<Menu.SubmenuTrigger
 						disabled={ busy }
 						onClick={ ( event ) => {
-							if ( site.running && event.target === stopLabel.current ) {
+							if ( event.target === stopLabel.current ) {
 								event.preventBaseUIHandler();
 								closeMenu();
 								actions.toggleRunning();
 							}
 						} }
 					>
-						<SquareIcon />
-						<span ref={ stopLabel } className={ site.running ? styles.stopLabel : undefined }>
+						<SquareIcon fill="currentColor" />
+						<span ref={ stopLabel } className={ styles.stopLabel }>
 							{ __( 'Stop' ) }
 						</span>
 					</Menu.SubmenuTrigger>
 					<Menu.SubmenuPopup { ...actions.shortcuts }>
-						{ site.running ? (
-							<Menu.Item onClick={ actions.toggleRunning }>
-								<SquareIcon />
-								{ __( 'Stop site' ) }
-								{ lifecycleShortcut }
-							</Menu.Item>
-						) : null }
-						{ site.running && othersRunning.length ? (
-							<Menu.Item onClick={ () => actions.stop( othersRunning ) }>
-								<CircleStopIcon />
-								{ __( 'Stop other sites' ) }
-							</Menu.Item>
-						) : null }
-						{ running.length > 1 ? (
-							<Menu.Item onClick={ () => actions.stop( running ) }>
-								<CircleStopIcon />
-								{ __( 'Stop all sites' ) }
-							</Menu.Item>
-						) : null }
+						<Menu.Item onClick={ actions.toggleRunning }>
+							<SquareIcon fill="currentColor" />
+							{ __( 'Stop site' ) }
+							{ lifecycleShortcut }
+						</Menu.Item>
+						<Menu.Item onClick={ () => actions.stop( othersRunning ) }>
+							<CircleStopIcon />
+							{ __( 'Stop other sites' ) }
+						</Menu.Item>
+						<Menu.Item onClick={ () => actions.stop( running ) }>
+							<CircleStopIcon />
+							{ __( 'Stop all sites' ) }
+						</Menu.Item>
 					</Menu.SubmenuPopup>
 				</Menu.SubmenuRoot>
-			) : null }
+			) }
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger disabled={ busy }>
 					<PlusIcon />
@@ -351,6 +349,12 @@ export function SiteMenuItems( {
 				<Menu.Shortcut>{ displayShortcut.primaryAlt( 'r' ) }</Menu.Shortcut>
 			</Menu.Item>
 			{ manageItem( manage.duplicate ) }
+			{ capabilities.checkpoints && (
+				<Menu.Item onClick={ actions.openSaveCheckpoint }>
+					<ClockIcon />
+					{ __( 'Save checkpoint…' ) }
+				</Menu.Item>
+			) }
 			<Menu.Item onClick={ actions.openSiteSettings }>
 				<SlidersVerticalIcon />
 				{ __( 'Settings' ) }
@@ -388,8 +392,7 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 						render={
 							<TooltipTrigger
 								render={
-									<Button
-										variant="ghost"
+									<ToolbarButton
 										aria-label={ label }
 										aria-busy={ actions.busy || undefined }
 										className={ styles.trigger }

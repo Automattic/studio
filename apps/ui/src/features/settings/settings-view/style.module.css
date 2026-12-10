@@ -12,9 +12,8 @@
 }
 
 .settingsGroup {
-	--muted: inherit;
-	--surface: color-mix( in oklab, var( --muted ) 60%, var( --chrome ) );
 	--settings-row-icon-size: 32px;
+	--settings-icon-offset: calc( var( --settings-row-icon-size ) * -0.1 );
 	--settings-row-icon-gap: var( --space-2 );
 }
 
@@ -26,12 +25,16 @@
 }
 
 .groupLegend {
+	color: var( --foreground );
+}
+
+.groupLegend:has( + .groupDescription ) {
 	margin-block-end: var( --space-0_5 );
 }
 
 .groupDescription {
 	margin-block-end: var( --space-2 );
-	padding-inline: var( --space-5 );
+	padding-inline: var( --space-fieldset-inset );
 }
 
 .rowDescription,
@@ -39,14 +42,10 @@
 	text-wrap: pretty;
 }
 
-:global( [data-settings-match] ) .rowDescription:not( [data-error] ) {
-	color: var( --accent-text );
-}
-
 .rowLead {
 	display: flex;
 	flex: 1 1 auto;
-	align-items: flex-start;
+	align-items: center;
 	gap: var( --settings-row-icon-gap, var( --space-2 ) );
 	min-width: 0;
 }
@@ -64,18 +63,18 @@
 	flex-shrink: 0;
 	align-items: center;
 	justify-content: center;
+	/* Align the visible tile within the app artwork with the fieldset inset. */
+	margin-inline-start: var( --settings-icon-offset, -3.2px );
 	width: var( --app-icon-size );
 	height: var( --app-icon-size );
 }
 
-.providerSelectIcon {
-	--app-icon-size: var( --space-5 );
-
-	display: inline-grid;
-	flex: none;
-	width: var( --app-icon-size );
-	height: var( --app-icon-size );
-	place-items: center;
+.clampedTitle {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow-wrap: anywhere;
 }
 
 .rowTitle {
@@ -84,12 +83,18 @@
 	gap: var( --space-1 );
 }
 
+.providerBetaBadge {
+	margin-inline-start: var( --space-0_5 );
+	padding-block: var( --space-0_5 );
+}
+
 .rowTitle[data-wrap] {
 	flex-wrap: wrap;
 	row-gap: var( --space-0_5 );
 }
 
 .linkButton {
+	margin-block: calc( -1 * var( --space-1 ) );
 	opacity: 0;
 }
 
@@ -106,17 +111,26 @@
 }
 
 .settingsControl {
+	--settings-control-gap: var( --space-2 );
 	display: flex;
 	align-items: center;
-	gap: var( --space-2 ) var( --space-1 );
+	gap: var( --space-2 ) var( --settings-control-gap );
+}
+
+@media ( width >= 640px ) {
+	.settingsRow[data-single-line] > .settingsControl {
+		min-block-size: var( --control-size );
+	}
 }
 
 .externalConnect {
 	column-gap: var( --space-0_5 );
 }
 
-.providerFormToggle[aria-expanded='true'] > svg {
-	transform: rotate( 180deg );
+.providerSignInActions {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
 }
 
 .settingsRow[data-orientation='vertical'] > .settingsControl {
@@ -133,20 +147,6 @@
 
 .apiKeyInput {
 	max-inline-size: 420px;
-}
-
-.pathPickerButton {
-	inline-size: 100%;
-}
-
-.pathPickerValue {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-	min-width: 0;
-}
-
-.pathPickerPlaceholder {
-	composes: pathPickerValue;
-	color: var( --muted-foreground );
 }
 
 .cliToggleTrigger {
@@ -200,18 +200,22 @@
    idiom as the AI credits placeholder, in neutral disabled colors. */
 .unavailableBar {
 	inline-size: 100%;
-	block-size: 4px;
+	block-size: var( --progress-track-height );
 	border-radius: var( --radius-full );
 	background: repeating-linear-gradient(
 			135deg,
 			color-mix( in srgb, var( --muted-foreground ) 22%, transparent ) 0 3px,
 			transparent 3px 8px
 		),
-		transparent;
+		var( --control-track-background );
 }
 
 .meterRow {
 	gap: var( --space-2 );
+}
+
+.creditBalance {
+	gap: var( --space-3 );
 }
 
 .meterSummary {
@@ -222,6 +226,28 @@
 	gap: var( --space-1 ) var( --space-4 );
 }
 
+.creditBalancePlaceholderSummary > span {
+	block-size: var( --space-2_5 );
+}
+
+.creditBalancePlaceholderSummary {
+	min-block-size: var( --text-xxs--line-height );
+}
+
+.creditBalancePlaceholderSummary > span:first-child {
+	inline-size: 10rem;
+}
+
+.creditBalancePlaceholderSummary > span:last-child {
+	inline-size: 2.5rem;
+}
+
+.creditBalancePlaceholderMeter {
+	block-size: var( --progress-track-height );
+	border-radius: var( --radius-full );
+	scale: 1 1.25;
+}
+
 /* The label row holds an inline help button. */
 .meterLabel {
 	gap: var( --space-1 );
@@ -229,22 +255,6 @@
 
 .meterLabel > button {
 	margin-block: calc( var( --space-1 ) * -1 );
-}
-
-.aiCreditsTrack {
-	block-size: 4px;
-	border-radius: var( --radius-full );
-	background: linear-gradient(
-			90deg,
-			color-mix( in srgb, var( --accent-text ) 32%, transparent ),
-			color-mix( in srgb, var( --accent-text ) 14%, transparent )
-		),
-		repeating-linear-gradient(
-			135deg,
-			color-mix( in srgb, var( --accent-text ) 18%, transparent ) 0 8px,
-			transparent 8px 16px
-		),
-		color-mix( in srgb, var( --accent-text ) 14%, var( --border ) );
 }
 
 .expiredToggle {
@@ -274,58 +284,40 @@
 	display: flex;
 }
 
-.previewIllustration {
-	width: 176px;
-	overflow: hidden;
-	border: 1px solid var( --border );
-	border-radius: var( --radius-xl );
-	background: var( --chrome );
-	box-shadow: var( --shadow-xs );
-}
-
-.previewIllustrationBar {
-	display: flex;
-	justify-content: flex-end;
-	padding: var( --space-2 ) var( --space-3 );
-	border-bottom: 1px solid var( --border );
-}
-
-.previewIllustrationButton {
-	padding: var( --space-0_5 ) var( --space-2 );
-	border: 1px solid var( --border );
-	border-radius: var( --radius-lg );
-	box-shadow: 0 0 0 3px color-mix( in srgb, var( --accent ) 25%, transparent );
-	font-size: var( --text-xxs );
-	font-weight: var( --font-weight-medium );
-}
-
-.previewIllustration img {
-	width: 100%;
-	aspect-ratio: 2 / 1;
-	object-fit: cover;
-	object-position: top;
-}
-
 .dialogError {
 	color: var( --destructive );
 }
 
-.pathForm {
-	display: flex;
-	gap: var( --space-1 );
+.folderPath {
+	align-self: center;
+	flex: 1;
+	min-inline-size: 0;
+	padding: var( --space-1 ) var( --space-2 );
+	border-radius: var( --radius-control );
+	background: color-mix( in oklab, var( --foreground ) 6%, transparent );
+	font-size: var( --text-xs );
+	overflow-wrap: anywhere;
+	user-select: text;
 }
 
-/* A provider's connect form or models, under its row and lined up with the row's text rather
-   than its logo. */
-.connectForm,
+.pathForm {
+	display: flex;
+	gap: var( --settings-control-gap );
+}
+
 .providerModels {
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-4 );
-	padding-inline-start: calc( var( --settings-row-icon-size ) + var( --settings-row-icon-gap ) );
+	padding-inline-start: calc(
+		var( --settings-row-icon-size ) + var( --settings-icon-offset ) + var( --settings-row-icon-gap )
+	);
 }
 
-.connectForm + [data-settings-row],
+.settingsRow:has( + .providerModels ) {
+	padding-block-end: var( --space-3 );
+}
+
 .providerModels + [data-settings-row] {
 	margin-block-start: var( --space-4 );
 	border-top: 1px solid var( --border );
@@ -343,27 +335,233 @@
 	line-height: inherit;
 }
 
-.keyForm {
-	display: flex;
-	align-items: center;
-	gap: var( --space-1 );
-}
-
-.settingsControl:has( > .colorControl, > .sliderControl ) {
+.settingsControl:has( > .sliderControl ) {
 	min-width: 192px;
 	max-width: 100%;
 }
 
 .colorControl {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var( --space-2 ) var( --space-1 );
-	width: 100%;
+	width: 112px;
+	max-width: 100%;
 }
 
 .sliderControl {
 	display: flex;
 	align-items: center;
 	width: 100%;
+}
+
+.settingsRow:has( > .settingsControl > .creditPurchase ) {
+	gap: var( --space-4 );
+}
+
+.creditPurchase {
+	display: grid;
+	gap: var( --space-4 );
+}
+
+.creditPacks {
+	--credit-pack-price-line-height: calc( var( --text-xl ) * var( --leading-snug ) );
+
+	display: grid;
+	grid-template-columns: repeat( auto-fit, minmax( min( 6rem, 100% ), 1fr ) );
+	gap: var( --space-1 );
+}
+
+.creditPackCard {
+	height: auto;
+	padding-inline: var( --space-1 );
+	white-space: normal;
+	padding-block: var( --space-3 );
+}
+
+.creditPackPlaceholder {
+	min-height: calc(
+		2 * var( --space-3 ) + var( --credit-pack-price-line-height ) + var( --text-xxs--line-height ) +
+			2 * var( --border-width )
+	);
+	border-radius: var( --radius-control );
+}
+
+.creditPackLabel {
+	display: grid;
+	justify-items: center;
+	font-size: var( --text-xl );
+	line-height: var( --credit-pack-price-line-height );
+}
+
+.creditPackQuantity {
+	font-size: var( --text-2xs );
+	font-weight: var( --font-weight-normal );
+	line-height: var( --text-xxs--line-height );
+	color: var( --muted-foreground );
+}
+
+.creditCheckout {
+	display: grid;
+	gap: var( --space-4 );
+}
+
+.checkoutNote {
+	text-align: center;
+}
+
+.providerHelpAction {
+	margin-inline-end: auto;
+}
+
+.providerDialogForm {
+	display: contents;
+}
+
+.providerChoices {
+	display: grid;
+	gap: var( --space-2 );
+}
+
+.modelActions,
+.modelChoice {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+}
+.modelChoice {
+	min-height: var( --control-size );
+}
+.modelChoice,
+.modelLabel {
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+}
+.settingsGroup:has( > .pinnedModels ) {
+	--pinned-model-inset: var( --space-2 );
+
+	padding: var( --pinned-model-inset );
+	border-radius: calc( var( --radius-menu-row ) + var( --pinned-model-inset ) );
+}
+.pinnedModels {
+	gap: var( --space-row-gap );
+}
+.pinnedModelItem {
+	--reorder-preview-background: var( --hover );
+
+	border-radius: var( --radius-menu-row );
+}
+.pinnedModelItem:hover:has( [data-model-handle] ) {
+	background-color: var( --reorder-preview-background );
+}
+.pinnedModelRow {
+	--pinned-model-grip-inset: calc(
+		( var( --control-size ) - var( --space-4 ) ) / 2 - var( --space-0_5 )
+	);
+
+	display: flex;
+	align-items: center;
+	min-height: var( --control-size );
+	touch-action: pan-y;
+}
+.pinnedModelLead {
+	display: flex;
+	align-items: center;
+	align-self: stretch;
+	flex: 1;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var( --radius-menu-row );
+	background: transparent;
+	color: inherit;
+	text-align: start;
+}
+.pinnedModelLead:focus-visible {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --focus-width ) );
+}
+
+.pinnedModelLead:where( div ) {
+	padding-inline-start: var( --pinned-model-grip-inset );
+}
+
+.pinnedModelGrip {
+	display: flex;
+	align-items: center;
+	flex: none;
+	inline-size: calc(
+		var( --pinned-model-grip-inset ) + var( --space-4 ) + var( --space-control-gap )
+	);
+	padding-inline-start: var( --pinned-model-grip-inset );
+	color: var( --muted-foreground );
+}
+.pinnedModelIcon {
+	inline-size: var( --space-4 );
+	margin-inline-end: var( --space-control-gap );
+}
+.pinnedModelRow > .modelActions {
+	flex: none;
+	gap: var( --band-gap );
+	margin-inline-start: var( --space-2 );
+}
+.pinnedModelRow:has( [data-model-handle] ) > .modelActions > button {
+	--button-hover-background: transparent;
+}
+.pinnedModels[data-reordering] .modelActions {
+	pointer-events: none;
+}
+.pinnedModelRow [data-model-handle] {
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+}
+.pinnedModelRow [data-model-handle]:active,
+.pinnedModels[data-reordering] [data-model-handle],
+.pinnedModels[data-reordering] {
+	cursor: grabbing;
+}
+.pinnedModelLead:is( :hover, :focus-visible ) .pinnedModelGrip {
+	color: var( --foreground );
+}
+.modelLabel {
+	align-self: stretch;
+	align-content: center;
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.modelLabel:has( .modelNeedsCredits ) {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+}
+.modelNeedsCredits {
+	display: flex;
+	color: var( --destructive );
+}
+.modelProviderName {
+	margin-inline-start: var( --space-2 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+.titleAction {
+	margin-inline-start: auto;
+}
+
+.providerSelectIcon {
+	composes: icon from '../../model-presentation/style.module.css';
+}
+
+.modelProviderStatus {
+	display: inline-flex;
+	align-items: center;
+	gap: var( --space-1_5 );
+}
+
+.modelProviderStatus::before {
+	content: '';
+	flex: none;
+	inline-size: var( --space-1_5 );
+	block-size: var( --space-1_5 );
+	border-radius: var( --radius-full );
+	background-color: var( --success );
 }

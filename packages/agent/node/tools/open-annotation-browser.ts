@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { annotateInBrowser } from '@studio/agent/node/inspector/inspector-inject';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
@@ -49,5 +50,5 @@ export const openAnnotationBrowserTool = defineTool(
 			);
 		}
 	},
-	{ annotations: LOCAL_CHANGE }
+	{ title: () => __( 'Open the annotation browser' ), annotations: LOCAL_CHANGE }
 );

@@ -45,11 +45,14 @@ import {
 	formatUsageCapNotice,
 	getTotalRemainingAiCredits,
 } from '@studio/common/lib/studio-assistant-quota';
+import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import {
 	DEFAULT_PROVIDER_ID,
 	findAiModel,
+	formatRemoteSite,
 	getDefaultAiModel,
 	getProvider,
+	parseRemoteSite,
 	type AiModelId,
 	type AiProviderId,
 } from '@studio/providers';
@@ -114,6 +117,8 @@ class PromptEditor implements Component, Focusable {
 	busyMessage: string | null = null;
 	hints: string[] = [];
 	statusMessage: string | null = null;
+	// Studio Code acts without asking.
+	autoMode = false;
 	showBottomBar = true;
 
 	get focused(): boolean {
@@ -230,6 +235,9 @@ class PromptEditor implements Component, Focusable {
 				  activeHints.map( ( h ) => theme.fg( 'muted', h ) ).join( theme.fg( 'muted', ' · ' ) )
 				: '';
 		const rightSegments: string[] = [];
+		if ( this.autoMode ) {
+			rightSegments.push( theme.fg( 'warning', __( 'Auto' ) ) );
+		}
 		if ( this.statusMessage ) {
 			rightSegments.push( theme.fg( 'muted', this.statusMessage ) );
 		}
@@ -309,6 +317,8 @@ export class AiChatUI implements AiOutputAdapter {
 	private optionPickerInput: Input | null = null;
 	private optionPickerItems: SelectItem[] = [];
 	private optionPickerQuestion = '';
+	// A confirmation card's detail lines, shown under its heading.
+	private optionPickerCardDetails: string[] | null = null;
 	private optionPickerChecked: Set< string > | null = null;
 	private static readonly OPTION_PICKER_THEME: SelectListTheme = {
 		selectedPrefix: ( text: string ) => theme.fg( 'accent', text ),
@@ -679,9 +689,8 @@ export class AiChatUI implements AiOutputAdapter {
 				name: site.name,
 				path: '',
 				running: false,
-				remote: true,
+				remoteSite: formatRemoteSite( 'wpcom', site.id ),
 				url: site.url,
-				wpcomSiteId: site.id,
 			} ) );
 			this.sitePickerRemoteLoading = false;
 			this.rebuildSitePickerList();
@@ -719,7 +728,7 @@ export class AiChatUI implements AiOutputAdapter {
 	}
 
 	private selectFilteredSite( site: SiteInfo ): void {
-		if ( site.remote ) {
+		if ( site.remoteSite ) {
 			this._activeSiteData = null;
 		} else {
 			const originalIndex = this.sitePickerItems.indexOf( site );
@@ -731,7 +740,7 @@ export class AiChatUI implements AiOutputAdapter {
 	}
 
 	private siteInfoToSelectItem( site: SiteInfo ): SelectItem {
-		if ( site.remote ) {
+		if ( site.remoteSite ) {
 			return {
 				value: site.url ?? site.name,
 				label: site.name,
@@ -829,11 +838,12 @@ export class AiChatUI implements AiOutputAdapter {
 		this._activeSite = site;
 		this.editor.activeSiteName = site.name;
 		this.refreshPromptChrome();
-		const label = site.remote
+		const label = site.remoteSite
 			? sprintf(
-					/* translators: %s: site name */
-					__( ' Selected site: %s (WordPress.com)' ),
-					site.name
+					/* translators: 1: site name, 2: hosting provider, such as WordPress.com */
+					__( ' Selected site: %1$s (%2$s)' ),
+					site.name,
+					getProvider( parseRemoteSite( site.remoteSite ).provider ).label
 			  )
 			: sprintf(
 					/* translators: %s: site name */
@@ -882,9 +892,9 @@ export class AiChatUI implements AiOutputAdapter {
 		if ( ! a ) {
 			return false;
 		}
-		// Remote sites have no stable path, so never match them against local sites
-		if ( a.remote !== b.remote ) {
-			return false;
+		// Remote sites have no path: they match by id, and never a local site.
+		if ( a.remoteSite || b.remoteSite ) {
+			return a.remoteSite === b.remoteSite;
 		}
 		return a.path === b.path || a.name.toLowerCase() === b.name.toLowerCase();
 	}
@@ -977,7 +987,7 @@ export class AiChatUI implements AiOutputAdapter {
 		if ( ! site ) {
 			return;
 		}
-		if ( site.remote && site.url ) {
+		if ( site.remoteSite && site.url ) {
 			await openBrowser( site.url );
 			return;
 		}
@@ -996,7 +1006,7 @@ export class AiChatUI implements AiOutputAdapter {
 	}
 
 	async openActiveSiteInBrowser(): Promise< boolean > {
-		if ( this._activeSite?.remote && this._activeSite?.url ) {
+		if ( this._activeSite?.remoteSite && this._activeSite?.url ) {
 			await openBrowser( this._activeSite.url );
 			return true;
 		}
@@ -1005,8 +1015,11 @@ export class AiChatUI implements AiOutputAdapter {
 		}
 		// Re-read the config to get the current site state (port/domain may have changed)
 		const config = await readConfig();
-		const activeSiteName = this._activeSite?.name ?? this._activeSiteData?.name;
-		const freshSiteData = config.sites?.find( ( site ) => site.name === activeSiteName );
+		const activeSiteId = this._activeSite?.id ?? this._activeSiteData?.id;
+		const activeSitePath = this._activeSite?.path ?? this._activeSiteData?.path;
+		const freshSiteData = config.sites?.find( ( site ) =>
+			activeSiteId ? site.id === activeSiteId : site.path === activeSitePath
+		);
 		const siteData = freshSiteData ?? this._activeSiteData;
 		if ( siteData ) {
 			this._activeSiteData = siteData;
@@ -1070,9 +1083,11 @@ export class AiChatUI implements AiOutputAdapter {
 		if ( this.optionPickerChecked ) {
 			lines.push( '', theme.fg( 'muted', __( 'space to toggle · enter to confirm' ) ) );
 		}
-		const question = this.optionPickerQuestion
-			? '\n' + theme.bold( this.optionPickerQuestion ) + '\n'
-			: '';
+		const title = this.optionPickerCardDetails
+			? theme.fg( 'warning', theme.bold( `⚠ ${ this.optionPickerQuestion }` ) ) +
+			  this.optionPickerCardDetails.map( ( line ) => `\n  ${ line }` ).join( '' )
+			: theme.bold( this.optionPickerQuestion );
+		const question = this.optionPickerQuestion ? '\n' + title + '\n' : '';
 		this.optionPickerContainer.addChild( new Text( question + lines.join( '\n' ), 1, 0 ) );
 		this.tui.requestRender();
 	}
@@ -1129,6 +1144,7 @@ export class AiChatUI implements AiOutputAdapter {
 		this.optionPickerItemCount = 0;
 		this.optionPickerItems = [];
 		this.optionPickerQuestion = '';
+		this.optionPickerCardDetails = null;
 		this.optionPickerChecked = null;
 		this.deactivateOptionPickerOther();
 		this.tui.requestRender();
@@ -1143,6 +1159,10 @@ export class AiChatUI implements AiOutputAdapter {
 
 	start(): void {
 		this.tui.start();
+		readAgentAutoMode().then(
+			( on ) => this.setAutoMode( on ),
+			() => {}
+		);
 		void refineStudioTheme( this.tui ).then( ( changed ) => {
 			if ( changed ) {
 				this.tui.requestRender( true );
@@ -1889,6 +1909,12 @@ export class AiChatUI implements AiOutputAdapter {
 		this.tui.requestRender();
 	}
 
+	// Shows Auto in the prompt area while it is on.
+	setAutoMode( on: boolean ): void {
+		this.editor.autoMode = on;
+		this.tui.requestRender();
+	}
+
 	private busyTimer: ReturnType< typeof setInterval > | null = null;
 	private busyFrameIndex = 0;
 	private static readonly BUSY_FRAMES = [ '⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏' ];
@@ -2008,6 +2034,7 @@ export class AiChatUI implements AiOutputAdapter {
 			if ( q.options.length > 0 ) {
 				this.hideEditor();
 				this.optionPickerQuestion = q.question;
+				this.optionPickerCardDetails = q.confirmation?.details ?? null;
 				// Use SelectList for option-based questions.
 				// When allowFreeForm is true, append an "Other" option with inline input.
 				const selectItems: SelectItem[] = q.options.map( ( opt, i ) => ( {
@@ -2059,11 +2086,13 @@ export class AiChatUI implements AiOutputAdapter {
 
 				this.showEditor();
 
-				if ( ! selected ) {
+				// Escape declines a confirmation card, whose options are approve then decline.
+				const answer = selected || ( q.confirmation ? q.options[ 1 ].label : '' );
+				if ( ! answer ) {
 					return answers;
 				}
-				answers[ q.question ] = selected;
-				this.echoAnsweredQuestion( q.question, selected );
+				answers[ q.question ] = answer;
+				this.echoAnsweredQuestion( q.question, answer );
 			} else {
 				this.messages.addChild( new Text( '\n' + theme.bold( q.question ), 1, 0 ) );
 				this.tui.requestRender();

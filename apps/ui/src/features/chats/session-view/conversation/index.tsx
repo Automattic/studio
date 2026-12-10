@@ -4,7 +4,6 @@ import {
 	getLocalMediaPath,
 	getMediaAltText,
 	getSafeMediaUrl,
-	isDesignSystemPreviewWidget,
 	type StudioChatArtifactWidgetDraft,
 } from '@studio/agent/protocol/chat-artifacts';
 import {
@@ -15,23 +14,29 @@ import {
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
+import { IconButton } from '@studio/ds';
+import { DownloadIcon } from '@studio/ds/icons';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
-import { memo, useMemo, useState, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
+import { getImageFilename, SAVE_IMAGE_ATTRIBUTE, saveImage } from '@/features/chats/save-image';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
+import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import { ToolUseRow, TurnActivityLine } from '@/features/chats/session-view/conversation/trace';
 import {
+	appendStreamingReply,
 	entriesToTranscriptItems,
 	getProgressMessage,
 	getSender,
+	getStreamingTail,
 } from '@/features/chats/session-view/conversation/transcript-items';
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import styles from './style.module.css';
-import type { LoadedAiSession } from '@/data/core';
+import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
 const ChatArtifact = memo( function ChatArtifact( {
@@ -39,13 +44,9 @@ const ChatArtifact = memo( function ChatArtifact( {
 }: {
 	widgets: StudioChatArtifactWidgetDraft[];
 } ) {
-	const mediaWidgets = widgets.filter( ( widget ) => ! isDesignSystemPreviewWidget( widget ) );
-	if ( ! mediaWidgets.length ) {
-		return null;
-	}
 	return (
 		<div className={ styles.mediaArtifacts }>
-			{ mediaWidgets.map( ( widget, index ) => (
+			{ widgets.map( ( widget, index ) => (
 				<MediaArtifactImage key={ `${ widget.type }:${ index }` } widget={ widget } />
 			) ) }
 		</div>
@@ -60,9 +61,24 @@ function MediaArtifactImage( { widget }: { widget: StudioChatArtifactWidgetDraft
 	const src = localPath ? localFileQuery.data ?? null : safeUrl;
 
 	if ( src ) {
+		const filename = src.startsWith( 'data:' ) ? getImageFilename( src, localPath ) : null;
 		return (
 			<div className={ styles.mediaArtifactImage }>
-				<img src={ src } alt={ getMediaAltText( widget, __( 'Image' ) ) } />
+				<img
+					src={ src }
+					alt={ getMediaAltText( widget, __( 'Image' ) ) }
+					{ ...( filename ? { [ SAVE_IMAGE_ATTRIBUTE ]: filename } : {} ) }
+				/>
+				{ filename ? (
+					<IconButton
+						className={ styles.saveImage }
+						variant="outline"
+						size="compact"
+						icon={ <DownloadIcon /> }
+						label={ __( 'Save image' ) }
+						onClick={ () => saveImage( src, filename ) }
+					/>
+				) : null }
 			</div>
 		);
 	}
@@ -118,6 +134,39 @@ function useStableItems< T >( value: T ): T {
 	return next;
 }
 
+function useTranscriptItems( entries: SessionEntry[], running: boolean, startedAt: number | null ) {
+	const streaming = running ? getStreamingTail( entries ) : undefined;
+	const baseEntries = useStableItems( streaming ? entries.slice( 0, -1 ) : entries );
+	const baseItems = useStableItems(
+		useMemo(
+			() => entriesToTranscriptItems( baseEntries, { running, startedAt } ),
+			[ baseEntries, running, startedAt ]
+		)
+	);
+	const items = useMemo(
+		() =>
+			streaming
+				? appendStreamingReply( baseItems, streaming, baseEntries.length, startedAt )
+				: baseItems,
+		[ baseEntries.length, baseItems, startedAt, streaming ]
+	);
+	return { items, baseEntries };
+}
+
+function getFinalReplyKey( item: TranscriptItem | undefined ) {
+	const reply = item?.kind === 'activity' && item.status !== 'running' ? item.items.at( -1 ) : item;
+	return reply?.kind === 'assistant-text' && ! reply.streaming ? reply.key : undefined;
+}
+
+function getLastMessageKey( items: TranscriptItem[] ) {
+	for ( let index = items.length - 1; index >= 0; index-- ) {
+		const item = items[ index ];
+		if ( item.kind === 'user-text' ) return item.key;
+		if ( item.kind === 'assistant-text' || item.kind === 'activity' )
+			return getFinalReplyKey( item );
+	}
+}
+
 export const Conversation = memo( function Conversation( {
 	data,
 	isRunning,
@@ -125,6 +174,8 @@ export const Conversation = memo( function Conversation( {
 	pendingQuestions,
 	pendingAnswers,
 	freeFormQuestion,
+	shownQuestion,
+	onShowQuestion,
 	onAnswerQuestion,
 	onChooseFreeForm,
 	onBranch,
@@ -142,6 +193,10 @@ export const Conversation = memo( function Conversation( {
 	// Question whose "Something else" option is armed; its answer arrives from
 	// the composer rather than from an option click.
 	freeFormQuestion: string | null;
+	// Question the open batch shows, after Next or Back; null follows the first
+	// unanswered one.
+	shownQuestion: string | null;
+	onShowQuestion: ( question: string ) => void;
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
 	onBranch?: ( entryId: string ) => void;
@@ -152,140 +207,177 @@ export const Conversation = memo( function Conversation( {
 	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
 } ) {
 	const entries = data.entries;
-	const items = useStableItems(
-		useMemo(
-			() => entriesToTranscriptItems( entries, { running: isRunning, startedAt } ),
-			[ entries, isRunning, startedAt ]
-		)
+	const { items, baseEntries } = useTranscriptItems( entries, isRunning, startedAt );
+	const progressMessage = getProgressMessage( entries );
+	let lastAgentIndex = items.length - 1;
+	while ( lastAgentIndex >= 0 && getSender( items[ lastAgentIndex ] ) !== 'assistant' ) {
+		lastAgentIndex--;
+	}
+	const lastAgentItem = items[ lastAgentIndex ];
+	const visibleActionsKey = getFinalReplyKey( lastAgentItem );
+
+	const renderItems = useCallback(
+		function renderRows(
+			rows: TranscriptItem[],
+			lastMessageKey: string | undefined,
+			visibleRows = rows
+		): ReactNode {
+			return rows.map( ( item, rowIndex ) => {
+				const index = rows === visibleRows ? rowIndex : visibleRows.indexOf( item );
+				const joined = {
+					joinedAbove: canJoinBubbles( visibleRows[ index - 1 ], item ),
+					joinedBelow: canJoinBubbles( item, visibleRows[ index + 1 ] ),
+				};
+				switch ( item.kind ) {
+					case 'branch-origin':
+						return (
+							<BranchMarker
+								key={ item.key }
+								title={ branchTitle }
+								href={ `/sessions/${ encodeURIComponent( item.sessionId ) }` }
+								onOpen={ onOpenBranch ? () => onOpenBranch( item.sessionId ) : undefined }
+							/>
+						);
+					case 'user-text':
+						return (
+							<UserTurn
+								entryId={ item.entryId }
+								showActions={ item.key === lastMessageKey }
+								reply={ item.reply }
+								onOpenReply={ onOpenReply }
+								onReply={
+									item.entryId && onReply
+										? () =>
+												onReply(
+													item.entryId!,
+													item.text ||
+														item.attachments?.map( ( a ) => a.name ).join( ', ' ) ||
+														item.annotation?.elementLabel ||
+														__( 'Attachment' )
+												)
+										: undefined
+								}
+								key={ item.key }
+								text={ item.text }
+								attachments={ item.attachments }
+								annotation={ item.annotation }
+								// A restore while the agent works would be followed by more of its edits.
+								checkpoint={ isRunning ? undefined : item.checkpoint }
+								checkpointError={ item.checkpointError }
+								{ ...joined }
+							/>
+						);
+					case 'assistant-text':
+						return (
+							<AssistantText
+								actionsVisible={ item.key === visibleActionsKey }
+								showActions={ item.key === lastMessageKey }
+								entryId={ item.entryId }
+								onBranch={
+									item.key === lastMessageKey &&
+									item.entryId &&
+									onBranch &&
+									item.copyText &&
+									! item.streaming &&
+									getCompletedTurnBoundary( baseEntries, item.entryId )
+										? () => onBranch( item.entryId! )
+										: undefined
+								}
+								onReply={
+									item.entryId && onReply && item.copyText && ! item.streaming
+										? () => onReply( item.entryId!, item.messageText )
+										: undefined
+								}
+								key={ item.key }
+								text={ item.text }
+								messageText={ item.messageText }
+								copyText={ item.copyText }
+								streaming={ item.streaming }
+								{ ...joined }
+							/>
+						);
+					case 'tool-use':
+						return (
+							<ToolUseRow
+								key={ item.key }
+								name={ item.name }
+								input={ item.input }
+								result={ item.result }
+								isRunning={ item.running ?? false }
+							/>
+						);
+					case 'agent-question-batch': {
+						const [ card ] = item.questions;
+						return card.confirmation ? (
+							<ConfirmationCard
+								key={ item.key }
+								question={ card }
+								// An answered card stays read-only when a later card with the same
+								// heading waits: answers travel keyed by the heading.
+								isWaiting={
+									! card.pickedLabel &&
+									pendingQuestions.has( card.question ) &&
+									! pendingAnswers[ card.question ]
+								}
+								pickedLabel={ card.pickedLabel ?? pendingAnswers[ card.question ] }
+								onAnswer={ onAnswerQuestion }
+								{ ...joined }
+							/>
+						) : (
+							<AgentQuestionBatch
+								key={ item.key }
+								questions={ item.questions }
+								pendingQuestions={ pendingQuestions }
+								pendingAnswers={ pendingAnswers }
+								freeFormQuestion={ freeFormQuestion }
+								shownQuestion={ shownQuestion }
+								onShowQuestion={ onShowQuestion }
+								onAnswer={ onAnswerQuestion }
+								onChooseFreeForm={ onChooseFreeForm }
+								{ ...joined }
+							/>
+						);
+					}
+					case 'chat-artifact':
+						return <ChatArtifact key={ item.key } widgets={ item.widgets } />;
+					case 'activity':
+						return (
+							<TurnActivityLine
+								key={ item.key }
+								activity={ item }
+								revealMessage={ revealMessage }
+								waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
+								progressMessage={ item.status === 'running' ? progressMessage : null }
+								renderItems={ renderRows }
+								lastMessageKey={ lastMessageKey }
+								itemsClassName={ styles.activityItems }
+							/>
+						);
+					case 'error-marker':
+						return <TurnErrorMarker key={ item.key } message={ item.message } />;
+				}
+			} );
+		},
+		[
+			baseEntries,
+			branchTitle,
+			freeFormQuestion,
+			isRunning,
+			onAnswerQuestion,
+			onBranch,
+			onChooseFreeForm,
+			onOpenBranch,
+			onOpenReply,
+			onReply,
+			onShowQuestion,
+			pendingAnswers,
+			pendingQuestions,
+			progressMessage,
+			revealMessage,
+			shownQuestion,
+			visibleActionsKey,
+		]
 	);
-	const progressMessage = useMemo( () => getProgressMessage( entries ), [ entries ] );
-
-	const lastAgentItem = [ ...items ]
-		.reverse()
-		.find( ( item ) => getSender( item ) === 'assistant' );
-	const latestResponse =
-		lastAgentItem?.kind === 'activity' && lastAgentItem.status !== 'running'
-			? lastAgentItem.items.at( -1 )
-			: lastAgentItem;
-	const visibleActionsKey =
-		latestResponse?.kind === 'assistant-text' && ! latestResponse.streaming
-			? latestResponse.key
-			: undefined;
-
-	const renderItems = ( rows: TranscriptItem[], visibleRows = rows ): ReactNode =>
-		rows.map( ( item ) => {
-			const index = visibleRows.indexOf( item );
-			const joined = {
-				joinedAbove: canJoinBubbles( item, visibleRows[ index - 1 ] ),
-				joinedBelow: canJoinBubbles( item, visibleRows[ index + 1 ] ),
-			};
-			switch ( item.kind ) {
-				case 'branch-origin':
-					return (
-						<BranchMarker
-							key={ item.key }
-							title={ branchTitle }
-							href={ `/sessions/${ encodeURIComponent( item.sessionId ) }` }
-							onOpen={ onOpenBranch ? () => onOpenBranch( item.sessionId ) : undefined }
-						/>
-					);
-				case 'user-text':
-					return (
-						<UserTurn
-							entryId={ item.entryId }
-							reply={ item.reply }
-							onOpenReply={ onOpenReply }
-							onReply={
-								item.entryId && onReply
-									? () =>
-											onReply(
-												item.entryId!,
-												item.text ||
-													item.attachments?.map( ( a ) => a.name ).join( ', ' ) ||
-													item.annotation?.elementLabel ||
-													__( 'Attachment' )
-											)
-									: undefined
-							}
-							key={ item.key }
-							text={ item.text }
-							attachments={ item.attachments }
-							annotation={ item.annotation }
-							{ ...joined }
-						/>
-					);
-				case 'assistant-text':
-					return (
-						<AssistantText
-							actionsVisible={ item.key === visibleActionsKey }
-							showActions={ visibleRows[ index + 1 ]?.kind !== 'assistant-text' }
-							entryId={ item.entryId }
-							onBranch={
-								item.entryId &&
-								onBranch &&
-								item.copyText &&
-								! item.streaming &&
-								getCompletedTurnBoundary( entries, item.entryId )
-									? () => onBranch( item.entryId! )
-									: undefined
-							}
-							onReply={
-								item.entryId && onReply && item.copyText && ! item.streaming
-									? () => onReply( item.entryId!, item.messageText )
-									: undefined
-							}
-							key={ item.key }
-							text={ item.text }
-							messageText={ item.messageText }
-							copyText={ item.copyText }
-							streaming={ item.streaming }
-							{ ...joined }
-						/>
-					);
-				case 'tool-use':
-					return (
-						<ToolUseRow
-							key={ item.key }
-							name={ item.name }
-							input={ item.input }
-							result={ item.result }
-							isRunning={ item.running ?? false }
-						/>
-					);
-				case 'agent-question-batch':
-					return (
-						<AgentQuestionBatch
-							key={ item.key }
-							questions={ item.questions }
-							pendingQuestions={ pendingQuestions }
-							pendingAnswers={ pendingAnswers }
-							freeFormQuestion={ freeFormQuestion }
-							onAnswer={ onAnswerQuestion }
-							onChooseFreeForm={ onChooseFreeForm }
-							{ ...joined }
-						/>
-					);
-				case 'chat-artifact':
-					return <ChatArtifact key={ item.key } widgets={ item.widgets } />;
-				case 'activity':
-					return (
-						<TurnActivityLine
-							key={ item.key }
-							activity={ item }
-							revealMessage={ revealMessage }
-							waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
-							progressMessage={ item.status === 'running' ? progressMessage : null }
-							renderItems={ ( activityItems, visibleItems ) => (
-								<div className={ styles.activityItems }>
-									{ renderItems( activityItems, visibleItems ) }
-								</div>
-							) }
-						/>
-					);
-				case 'error-marker':
-					return <TurnErrorMarker key={ item.key } message={ item.message } />;
-			}
-		} );
 	const groups: Array< { sender: ReturnType< typeof getSender >; items: TranscriptItem[] } > = [];
 	for ( const item of items ) {
 		const sender = getSender( item );
@@ -304,7 +396,7 @@ export const Conversation = memo( function Conversation( {
 					className={ styles.speakerGroup }
 					data-speaker={ group.sender }
 				>
-					{ renderItems( group.items ) }
+					{ renderItems( group.items, getLastMessageKey( group.items ) ) }
 				</div>
 			) ) }
 		</div>

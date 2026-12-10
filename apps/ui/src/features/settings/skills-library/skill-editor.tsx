@@ -1,3 +1,4 @@
+import { DiscardChangesDialog } from '@/features/dialogs';
 import {
 	getSkillId,
 	SKILL_DESCRIPTION_MAX_LENGTH,
@@ -5,13 +6,7 @@ import {
 	SKILL_NAME_MAX_LENGTH,
 } from '@studio/common/lib/skill-draft';
 import {
-	AlertDialog,
 	Button,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
 	Field,
 	FieldDescription,
 	FieldLabel,
@@ -22,7 +17,7 @@ import {
 import { ArrowLeftIcon, FileTextIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSaveSkill, useSkill } from '@/data/queries/use-skill';
 import { useSettingsDialog } from '@/features/settings/settings-dialog/context';
@@ -104,7 +99,7 @@ function EditorHeader( {
 	onBack: () => void;
 } ) {
 	return (
-		<SettingsGroup>
+		<SettingsGroup title={ __( 'Current skill' ) }>
 			<SettingsRow
 				icon={
 					<IconButton
@@ -158,7 +153,6 @@ function SkillForm( {
 	const [ draft, setDraft ] = useState( initial );
 	const [ confirmingDiscard, setConfirmingDiscard ] = useState( false );
 	const save = useSaveSkill( siteId );
-	const keepRef = useRef< HTMLButtonElement >( null );
 	const formId = useId();
 	const id = getSkillId( draft.name );
 	const dirty =
@@ -227,7 +221,7 @@ function SkillForm( {
 				onBack={ leave }
 			/>
 			<div className={ styles.fields }>
-				<SettingsGroup>
+				<SettingsGroup title={ __( 'Skill details' ) }>
 					<Field>
 						<FieldLabel htmlFor={ `${ formId }-name` }>{ __( 'Name' ) }</FieldLabel>
 						<Input
@@ -316,22 +310,11 @@ function SkillForm( {
 					) ) }
 				</SettingsGroup>
 			) : null }
-			<AlertDialog open={ confirmingDiscard } onOpenChange={ setConfirmingDiscard }>
-				<DialogContent layout="confirmation" showCloseButton={ false } initialFocus={ keepRef }>
-					<DialogHeader>
-						<DialogTitle>{ __( 'Discard changes?' ) }</DialogTitle>
-						<DialogDescription>{ __( 'Your unsaved changes will be lost.' ) }</DialogDescription>
-					</DialogHeader>
-					<DialogFooter>
-						<Button ref={ keepRef } onClick={ () => setConfirmingDiscard( false ) }>
-							{ __( 'Cancel' ) }
-						</Button>
-						<Button variant="destructive" onClick={ onBack }>
-							{ __( 'Discard changes' ) }
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</AlertDialog>
+			<DiscardChangesDialog
+				open={ confirmingDiscard }
+				onOpenChange={ setConfirmingDiscard }
+				onDiscard={ onBack }
+			/>
 		</form>
 	);
 }

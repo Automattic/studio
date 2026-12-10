@@ -33,7 +33,7 @@ afterEach( () => {
 		setAnnotating( 'one', false );
 	} );
 } );
-async function setup( running = true, signedIn = false ) {
+async function setup( running = true, signedIn = false, path = '/sites/one/new' ) {
 	const connector = createFakeConnector( {
 		user: signedIn ? TEST_USER : null,
 		sites: [
@@ -41,7 +41,7 @@ async function setup( running = true, signedIn = false ) {
 			makeSite( { id: 'two', name: 'Second', running } ),
 		],
 	} );
-	const view = renderApp( { connector, path: '/sites/one/new' } );
+	const view = renderApp( { connector, path } );
 	await screen.findByRole( 'button', { name: 'Site menu' } );
 	if ( screen.queryByRole( 'button', { name: 'Show panel' } ) )
 		fireEvent.click( screen.getByRole( 'button', { name: 'Show panel' } ) );
@@ -269,49 +269,30 @@ it.each( [ 'header', 'shortcut', 'palette' ] )(
 		expect( composerText( composer ) ).toBe( 'Keep this draft' );
 	}
 );
-it.each( [ false, true ] )(
-	'restores the normal stopped preview after closing the final tab (thumbnail: %s)',
-	async ( thumbnail ) => {
-		const { connector } = await setup();
-		connector.getSiteThumbnail.mockResolvedValue( thumbnail ? 'data:image/png;base64,eA==' : null );
-		const first = screen.getByRole( 'tab', { name: 'First' } );
-		const frame = document.querySelector( 'iframe' );
-		await newBrowserTab();
-		expect( screen.getAllByRole( 'tab' )[ 1 ] ).toHaveAttribute( 'aria-selected', 'true' );
-		expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
-			'http://localhost:9010'
-		);
-		expect( document.querySelectorAll( 'iframe' ) ).toHaveLength( 2 );
-		fireEvent.click( first );
-		expect( activePreview( 'iframe' ) ).toBe( frame );
-		fireEvent.click( screen.getAllByRole( 'button', { name: 'Close First' } )[ 1 ] );
-		expect( first ).toHaveAttribute( 'aria-selected', 'true' );
-		expect( connector.stopSite ).not.toHaveBeenCalled();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Close First' } ) );
-		const show = await screen.findByRole( 'button', { name: 'Show panel' } );
-		await waitFor( () => expect( show ).toHaveFocus() );
-		expect( document.querySelector( 'iframe' ) ).not.toBeInTheDocument();
-		fireEvent.click( show );
-		await waitFor( () =>
-			expect( screen.getByRole( 'button', { name: 'Expand panel' } ) ).toBeVisible()
-		);
-		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
-		await waitFor( () => expect( screen.queryByRole( 'tab' ) ).not.toBeInTheDocument() );
-		expect(
-			screen.queryByRole( 'toolbar', { name: 'Preview browser controls' } )
-		).not.toBeInTheDocument();
-		expect(
-			screen.getByRole( 'complementary', { name: 'Panel' } ).querySelector( 'canvas' )
-		).toBeInTheDocument();
-		const pane = screen.getByRole( 'complementary', { name: 'Panel' } );
-		expect(
-			await within( pane ).findByRole( 'button', {
-				name: 'Browser B',
-			} )
-		).toBeVisible();
-	}
-);
+it( 'closes the final tab and reopens a fresh preview without restarting the site', async () => {
+	const { connector } = await setup();
+	const first = screen.getByRole( 'tab', { name: 'First' } );
+	const frame = document.querySelector( 'iframe' );
+	await newBrowserTab();
+	expect( screen.getAllByRole( 'tab' )[ 1 ] ).toHaveAttribute( 'aria-selected', 'true' );
+	expect( document.querySelectorAll( 'iframe' ) ).toHaveLength( 2 );
+	fireEvent.click( first );
+	expect( activePreview( 'iframe' ) ).toBe( frame );
+	fireEvent.click( screen.getAllByRole( 'button', { name: 'Close First' } )[ 1 ] );
+	expect( first ).toHaveAttribute( 'aria-selected', 'true' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Close First' } ) );
+	const show = await screen.findByRole( 'button', { name: 'Show panel' } );
+	await waitFor( () => expect( show ).toHaveFocus() );
+	expect( frame ).not.toBeInTheDocument();
+	fireEvent.click( show );
+	expect( await screen.findByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
+		'http://localhost:9010'
+	);
+	expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 1 );
+	expect( connector.stopSite ).not.toHaveBeenCalled();
+	expect( connector.startSite ).not.toHaveBeenCalled();
+} );
 it( 'retains separate mounted pages and restores each project’s tabs', async () => {
 	await setup();
 	const firstFrame = document.querySelector( 'iframe' );
@@ -579,7 +560,7 @@ it( 'closes tabs from the context menu without selecting the right-clicked tab',
 	await screen.findByRole( 'button', { name: 'Show panel' } );
 } );
 
-it( 'opens the tab menu from the keyboard and stops the site when closing all tabs', async () => {
+it( 'opens the tab menu from the keyboard and hides the panel when closing all tabs', async () => {
 	const { connector } = await setup();
 	await newBrowserTab();
 	await newBrowserTab();
@@ -590,9 +571,9 @@ it( 'opens the tab menu from the keyboard and stops the site when closing all ta
 	const show = await screen.findByRole( 'button', { name: 'Show panel' } );
 	await waitFor( () => expect( show ).toHaveFocus() );
 	fireEvent.click( show );
-	await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
-	await waitFor( () => expect( screen.queryByRole( 'tab' ) ).not.toBeInTheDocument() );
-	expect( document.querySelector( 'iframe' ) ).not.toBeInTheDocument();
+	await screen.findByRole( 'textbox', { name: 'Address' } );
+	expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 1 );
+	expect( connector.stopSite ).not.toHaveBeenCalled();
 } );
 
 it( 'keeps Admin in the preview picker while the site menu offers it externally', async () => {
@@ -638,7 +619,7 @@ it( 'keeps Admin in the preview picker while the site menu offers it externally'
 
 it( 'starts a stopped project from Browser and uses its first preview tab', async () => {
 	const { connector, user } = await setup( false );
-	await user.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
+	await user.click( screen.getByRole( 'button', { name: 'Start site B' } ) );
 	expect( await screen.findByRole( 'button', { name: 'New tab' } ) ).toBeVisible();
 	await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 	await waitFor( () => expect( document.querySelector( 'iframe' ) ).not.toBeNull() );
@@ -735,6 +716,7 @@ it.each( [ false, true ] )(
 		const { connector, user } = await setup( blank );
 		if ( blank ) {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Close First' } ) );
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Stop site' } ) );
 			await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 			await screen.findByRole( 'button', { name: 'Start First' } );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Show panel' } ) );
@@ -748,7 +730,7 @@ it.each( [ false, true ] )(
 			await ready;
 			return start( id );
 		} );
-		await user.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Start site B' } ) );
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 		const preview = screen.getByRole( 'complementary', { name: 'Panel' } );
 		expect( within( preview ).getByText( 'Loading site preview' ) ).toBeInTheDocument();
@@ -772,27 +754,14 @@ it.each( [ false, true ] )(
 	}
 );
 
-it( 'closes the panel immediately while the final tab’s site is still stopping', async () => {
-	const { connector } = await setup();
-	let finish!: () => void;
-	const stopping = new Promise< void >( ( resolve ) => {
-		finish = resolve;
-	} );
-	const stop = connector.stopSite.getMockImplementation()!;
-	connector.stopSite.mockImplementation( async ( id ) => {
-		await stopping;
-		return stop( id );
-	} );
+it( 'closes the final tab from the site home and leaves the site running', async () => {
+	const { connector, history } = await setup( true, false, '/sites/one' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Close First' } ) );
 	await screen.findByRole( 'button', { name: 'Show panel' } );
-	await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
+	expect( history.location.pathname ).toBe( '/sites/one/new' );
 	expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();
-	expect( document.querySelector( 'iframe' ) ).not.toBeInTheDocument();
-	await act( async () => {
-		finish();
-		await stopping;
-	} );
-	await waitFor( () => expect( connector.state.sites[ 0 ].running ).toBe( false ) );
+	expect( connector.stopSite ).not.toHaveBeenCalled();
+	expect( connector.state.sites[ 0 ].running ).toBe( true );
 } );
 
 it.each( [ false, true ] )(
@@ -855,7 +824,7 @@ it( 'focuses the centered tools with the primary T shortcut on a stopped site', 
 	const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 	fireEvent.keyDown( document, { key: 't', code: 'KeyT', metaKey: isApple, ctrlKey: ! isApple } );
 	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Browser B' } ) ).toHaveFocus()
+		expect( screen.getByRole( 'button', { name: 'Start site B' } ) ).toHaveFocus()
 	);
 } );
 
@@ -878,10 +847,11 @@ it( 'opens a new tab from the tab context menu', async () => {
 } );
 
 it.each( [ 'composer', 'sidebar', 'palette' ] )(
-	'loads the normal project preview when restarted after closing the last tab from %s',
+	'loads the normal project preview when started from the %s after closing the last tab and stopping',
 	async ( control ) => {
 		const { connector } = await setup();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Close First' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Stop site' } ) );
 		await screen.findByRole( 'button', { name: 'Start First' } );
 		let resume!: () => void;
 		const ready = new Promise< void >( ( resolve ) => {
@@ -1176,9 +1146,7 @@ it( 'selects an existing project tab when reviewing a note on its page', async (
 		setAnnotating( 'one', false );
 	} );
 	fireEvent.click( await screen.findByRole( 'button', { name: '1 annotation' } ) );
-	fireEvent.click(
-		await screen.findByRole( 'button', { name: 'Edit annotation: Fix this title' } )
-	);
+
 	await waitFor( () =>
 		expect( screen.getAllByRole( 'tab' )[ 0 ] ).toHaveAttribute( 'aria-selected', 'true' )
 	);
@@ -1193,7 +1161,7 @@ it( 'selects an existing project tab when reviewing a note on its page', async (
 		setAnnotating( 'one', false );
 	} );
 	fireEvent.click( screen.getByRole( 'button', { name: '1 annotation' } ) );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Edit annotation: Fix this title' } ) );
+
 	expect( getSiteAnnotations( 'one' ).editingId ).toBe( draft );
 	expect( getSiteAnnotations( 'one' ).active ).toBe( true );
 	expect( getSiteAnnotations( 'one' ).notes ).toHaveLength( 2 );
@@ -1222,9 +1190,7 @@ it( 'reopens a batched design note in its existing tab without scrolling', async
 	} );
 	await newBrowserTab();
 	await user.click( screen.getByRole( 'button', { name: '1 annotation' } ) );
-	await user.click(
-		screen.getByRole( 'button', { name: 'Edit annotation: Give this title more space' } )
-	);
+
 	expect( screen.getByRole( 'tab', { name: 'Design System' } ) ).toHaveAttribute(
 		'aria-selected',
 		'true'

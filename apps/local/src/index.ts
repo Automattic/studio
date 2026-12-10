@@ -4,9 +4,7 @@ import {
 	deleteHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
-	reconcileSessionEnvironment,
 	searchSessionMessages,
-	setSessionEnvironment,
 	updateHydratedAiSessionMetadata,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -28,6 +26,8 @@ import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import {
+	STUDIO_CHAT_IMAGE_MIME_TYPES,
+	STUDIO_CHAT_MAX_IMAGE_BYTES,
 	STUDIO_CHAT_MAX_TOTAL_IMAGE_BYTES,
 	validateStudioChatImages,
 } from '@studio/agent/protocol/chat-images';
@@ -36,6 +36,7 @@ import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands'
 import { THINKING_SETTINGS } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { openBlueprint } from '@studio/blueprints/node';
+import type { Blueprint } from '@studio/blueprints';
 import { DEBUG_LOG_RELATIVE_PATH } from '@studio/common/constants';
 import { isAgentAppId } from '@studio/common/lib/agent-apps';
 import {
@@ -86,6 +87,7 @@ import {
 	detectAgentApps,
 	refreshAgentPlugins,
 } from '@studio/common/lib/connect-agent-app';
+import { downloadImage } from '@studio/common/lib/download-image';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, STUDIO_FEEDBACK_TYPES } from '@studio/common/lib/feedback';
 import {
@@ -112,6 +114,7 @@ import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { decodePassword } from '@studio/common/lib/passwords';
+import { closePortHolder } from '@studio/common/lib/port-holder';
 import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
 import {
 	getInstructionsLengthBucket,
@@ -142,6 +145,7 @@ import { resolveSiteTracksEventProps } from '@studio/common/lib/site-tracks';
 import { fetchSnapshotUsage } from '@studio/common/lib/snapshots';
 import { requestStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { fetchStudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import { requestStudioReferral } from '@studio/common/lib/studio-referral';
 import { getLocalFileSize, listLocalFileTree } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
@@ -152,8 +156,11 @@ import {
 } from '@studio/common/lib/user-settings/installed-apps';
 import {
 	readOnboardingCompleted,
+	readUsageNoticePending,
 	writeOnboardingCompleted,
+	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
+import { initializeTour } from '@studio/common/lib/user-settings/tour';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import {
@@ -165,11 +172,20 @@ import {
 	writeOnboardingHints,
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
+import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefetch';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
-import { deleteSite, startSite, stopSite } from '@studio/common/sites/lifecycle';
+import { deleteSite, PortConflictError, startSite, stopSite } from '@studio/common/sites/lifecycle';
 import { listSites } from '@studio/common/sites/list';
+import {
+	createCheckpoint,
+	deleteAllCheckpoints,
+	deleteCheckpoint,
+	getCheckpoints,
+	getCheckpointStorage,
+	restoreCheckpoint,
+} from '@studio/common/sites/checkpoints';
 import { setSiteFrontendAdminBar, updateSiteMetadata } from '@studio/common/sites/metadata';
 import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
@@ -229,7 +245,7 @@ import {
 } from './open-in-os';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
-import type { AiSessionMetadata } from '@studio/agent/protocol/sessions/types';
+import type { AiSessionMetadata, RemoteSessionSite } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { SiteListItem } from '@studio/common/lib/cli-events';
@@ -278,6 +294,7 @@ export interface LocalServerOptions {
 	// Path to the built browser UI (apps/ui `dist-local`). Served when present
 	// so the server is the only process needed; omitted in dev (Vite serves it).
 	uiDist?: string;
+	allowImageDownloads?: boolean;
 	// Injected by `studio ui` rather than imported, so this package doesn't depend
 	// on the CLI.
 	recordTracksEvent?: ( event: TracksEventName, props?: TracksProps ) => Promise< void >;
@@ -411,6 +428,7 @@ function sanitizeTracksProps( value: unknown ): TracksProps {
 }
 
 export async function startLocalServer( options: LocalServerOptions ): Promise< LocalServer > {
+	await initializeTour();
 	const { cliBinary, nodeBinary, sessionsRoot, sitesRoot, uiDist } = options;
 	const port = options.port ?? Number( process.env.STUDIO_LOCAL_SERVER_PORT ?? DEFAULT_PORT );
 	const host = options.host ?? '127.0.0.1';
@@ -648,7 +666,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.get( '/version', ( _req: Request, res: Response ) => {
 		res.json( {
 			version: options.version ?? null,
-			capabilities: { agentSteering: true, branchSession: true },
+			features: { walkthroughEnrollment: true },
+			capabilities: {
+				agentSteering: true,
+				branchSession: true,
+				checkpoints: true,
+				remoteChats: true,
+				sessionProviderThinking: true,
+				sidebarSiteReorder: true,
+				sidebarSiteInsert: true,
+				studioReferral: true,
+			},
 		} );
 	} );
 
@@ -1063,6 +1091,57 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// --- Checkpoints ---------------------------------------------------------
+	api.get(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await getCheckpoints( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const parsed = z.object( { name: z.string().optional() } ).safeParse( req.body ?? {} );
+			if ( ! parsed.success ) {
+				res.status( 400 ).json( { error: 'name must be a string' } );
+				return;
+			}
+			res.json( await createCheckpoint( execute, req.params.id, parsed.data.name ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints/:checkpointId/restore',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await restoreCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints/:checkpointId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteAllCheckpoints( execute, req.params.id );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.get(
+		'/sites/:id/checkpoints/storage',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( { bytes: await getCheckpointStorage( req.params.id ) } );
+		} )
+	);
+
 	api.get(
 		'/sites/:id/thumbnail',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -1120,7 +1199,27 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
-			res.json( await startSite( execute, site.path ) );
+			try {
+				res.json( await startSite( execute, site.path ) );
+			} catch ( error ) {
+				if ( ! ( error instanceof PortConflictError ) ) {
+					throw error;
+				}
+				res.status( 409 ).json( error.result );
+			}
+		} )
+	);
+
+	api.post(
+		'/port-holders/close',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { port, pid } = req.body ?? {};
+			if ( ! Number.isInteger( port ) || ! Number.isInteger( pid ) ) {
+				res.status( 400 ).json( { error: 'port and pid are required' } );
+				return;
+			}
+			await closePortHolder( port, pid );
+			res.status( 204 ).end();
 		} )
 	);
 
@@ -1632,6 +1731,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// Starts downloading the plugins and themes a Blueprint installs; answers before they are in.
+	api.post( '/blueprints/prefetch', ( req: Request, res: Response ) => {
+		const blueprint: unknown = req.body?.blueprint;
+		if ( ! blueprint || typeof blueprint !== 'object' || Array.isArray( blueprint ) ) {
+			res.status( 400 ).json( { error: 'A Blueprint is required' } );
+			return;
+		}
+		prefetchBlueprintPackages( execute, blueprint as Blueprint );
+		res.status( 204 ).end();
+	} );
+
 	// Reads an uploaded Blueprint file for the add-site preview, then removes the upload.
 	api.post(
 		'/blueprints/read',
@@ -1695,6 +1805,31 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			res.status( 204 ).end();
 		} )
 	);
+
+	if ( options.allowImageDownloads && isLoopbackHost( host ) ) {
+		// Browser drags can supply an image URL whose host restricts cross-origin reads.
+		api.post(
+			'/media/attach-image',
+			asyncHandler( async ( req: Request, res: Response ) => {
+				const image = await downloadImage( req.body?.url, {
+					mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+					maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+				} );
+				if ( image === 'too-large' ) {
+					res.status( 413 ).end();
+					return;
+				}
+				if ( ! image ) {
+					res.status( 422 ).end();
+					return;
+				}
+				res
+					.set( 'Content-Type', image.mimeType )
+					.set( 'Cache-Control', 'no-store' )
+					.send( Buffer.from( image.data ) );
+			} )
+		);
+	}
 
 	// Reachable cross-origin from the browser, so deliberately not a general
 	// file read: raster images under the sessions root or inside a site folder
@@ -1866,6 +2001,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.get(
+		'/usage-notice',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await readUsageNoticePending() );
+		} )
+	);
+
+	api.put(
+		'/usage-notice/seen',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			await writeUsageNoticeSeen();
+			res.status( 204 ).end();
+		} )
+	);
+
+	api.get(
 		'/onboarding-hints',
 		asyncHandler( async ( _req: Request, res: Response ) => {
 			res.json( await readOnboardingHints() );
@@ -2030,6 +2180,24 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					  )
 					: null
 			);
+		} )
+	);
+
+	// The signed-in account's invite link, proxied for the same reason as the quota. `null` when
+	// signed out.
+	api.get(
+		'/referral',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			const token = await readAuthToken();
+			if ( ! token?.accessToken ) {
+				res.json( null );
+				return;
+			}
+			try {
+				res.json( await requestStudioReferral( token.accessToken ) );
+			} catch ( error ) {
+				res.status( 502 ).json( { error: ( error as Error ).message } );
+			}
 		} )
 	);
 
@@ -2403,8 +2571,12 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sessions',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			// Bind the new chat to the requested local site (the same way the
-			// desktop does), so "new chat" on a site is placed under it.
-			const { siteId } = req.body as { siteId?: string };
+			// desktop does), so "new chat" on a site is placed under it, or to
+			// the remote site it works on directly.
+			const { siteId, remoteSite } = req.body as {
+				siteId?: string;
+				remoteSite?: RemoteSessionSite;
+			};
 			let site;
 			if ( siteId ) {
 				const found = ( await listSites( execute ) ).find( ( s ) => s.id === siteId );
@@ -2412,13 +2584,22 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					site = { id: found.id, name: found.name, path: found.path };
 				}
 			}
-			const summary = await createHydratedAiSession( sessionsRoot, { site } );
+			let summary;
+			try {
+				summary = await createHydratedAiSession( sessionsRoot, {
+					site,
+					remoteSite,
+				} );
+			} catch ( error ) {
+				res.status( 400 ).json( { error: ( error as Error ).message } );
+				return;
+			}
 			res.json( summary );
 
 			// Created in-process here, as in the desktop's Main.
 			trackEvent( TRACKS_EVENTS.CODE_SESSION_CREATED, {
 				...getAiTracksIdentity( summary.id ),
-				has_site: Boolean( site ),
+				has_site: Boolean( site || remoteSite ),
 			} );
 		} )
 	);
@@ -2492,7 +2673,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sessions/:id/provider',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { provider: requested, model } = req.body as { provider?: string; model?: string };
+			const {
+				provider: requested,
+				model,
+				thinking,
+			} = req.body as {
+				provider?: string;
+				model?: string;
+				thinking?: string;
+			};
 			const provider = requested ? normalizeProviderId( requested, AI_PROVIDER_IDS ) : undefined;
 			if ( ! provider ) {
 				res.status( 400 ).json( { error: `Unknown AI provider: ${ requested }` } );
@@ -2502,9 +2691,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: `Model ${ model } is not served by ${ provider }` } );
 				return;
 			}
+			const level = THINKING_SETTINGS.find( ( id ) => id === thinking );
+			if ( thinking !== undefined && ! level ) {
+				res.status( 400 ).json( { error: `Unknown thinking level: ${ thinking }` } );
+				return;
+			}
 			await appendStudioEntry( sessionsRoot, req.params.id, 'studio.session_context', {
 				provider: toStoredProviderId( provider ),
 				model,
+				thinking: level,
 			} );
 			res.sendStatus( 204 );
 		} )
@@ -2527,19 +2722,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				model,
 				thinking: level,
 			} );
-			res.sendStatus( 204 );
-		} )
-	);
-
-	api.post(
-		'/sessions/:id/environment',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			const { environment } = req.body as { environment?: string };
-			if ( environment !== 'local' && environment !== 'live' ) {
-				res.status( 400 ).json( { error: `Unknown environment: ${ environment }` } );
-				return;
-			}
-			await setSessionEnvironment( sessionsRoot, req.params.id, environment );
 			res.sendStatus( 204 );
 		} )
 	);
@@ -2569,7 +2751,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: ( error as Error ).message } );
 				return;
 			}
-			await reconcileSessionEnvironment( sessionsRoot, req.params.id );
 			const { runId } = runManager.startAgentRun( {
 				sessionId: req.params.id,
 				prompt: expandSkillCommandPrompt( prompt ),

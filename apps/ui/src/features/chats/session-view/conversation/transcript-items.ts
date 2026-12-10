@@ -1,6 +1,5 @@
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
-	isDesignSystemPreviewWidget,
 	isRenderableMediaWidget,
 	isStudioChatArtifactData,
 	stripMediaWidgetPayloadLines,
@@ -28,6 +27,8 @@ export interface AgentQuestionRenderItem {
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	pickedLabel?: string;
+	// Studio's confirmation card: `options` are approve then decline.
+	confirmation?: { details: string[] };
 }
 
 type RenderItem =
@@ -40,6 +41,9 @@ type RenderItem =
 			text: string;
 			attachments?: StudioChatAttachmentSummary[];
 			annotation?: StudioVisualAnnotationSummary;
+			// The checkpoint saved as the prompt started, or why none could be.
+			checkpoint?: { siteId: string; id: string };
+			checkpointError?: string;
 	  }
 	| {
 			kind: 'assistant-text';
@@ -104,7 +108,11 @@ interface PiToolResultLike {
 	isError?: boolean;
 }
 
-const HIDDEN_TOOL_ROWS = new Set( [ 'AskUserQuestion', 'present_design_options' ] );
+const HIDDEN_TOOL_ROWS = new Set( [
+	'AskUserQuestion',
+	'confirm_action',
+	'present_design_options',
+] );
 const ANSI_STYLE_SEQUENCE = new RegExp( `${ String.fromCharCode( 27 ) }\\[[\\d;]*m`, 'g' );
 
 function isPromptEntry( entry: SessionEntry ): boolean {
@@ -112,6 +120,104 @@ function isPromptEntry( entry: SessionEntry ): boolean {
 		isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
 		( entry as StudioCustomEntry< 'studio.user_prompt' > ).data?.source === 'prompt'
 	);
+}
+
+function collectAssistantMessageItems(
+	items: RenderItem[],
+	entry: SessionEntry,
+	entryIndex: number,
+	resultsByToolCallId?: Map< string, NormalizedToolResult >
+): void {
+	const message = ( entry as { message?: unknown } ).message as PiAssistantMessageLike | undefined;
+	if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
+		return;
+	}
+	// A single assistant message can hold several text blocks split by tool
+	// calls. Copy must yield the whole message, so join every text block and
+	// hang one copy button off the last one rather than one per fragment.
+	const textBlocks = message.content.filter(
+		( block ) => block.type === 'text' && typeof block.text === 'string' && block.text.trim()
+	);
+	const fullMessageText = textBlocks
+		.map( ( block ) => ( block.text as string ).trim() )
+		.join( '\n\n' );
+	const lastTextBlock = textBlocks[ textBlocks.length - 1 ];
+
+	message.content.forEach( ( block, blockIndex ) => {
+		if ( block.type === 'text' && typeof block.text === 'string' ) {
+			const text = block.text.trim();
+			if ( text ) {
+				items.push( {
+					kind: 'assistant-text',
+					entryId:
+						isStreamingReply( entry ) || 'pendingPersistence' in entry ? undefined : entry.id,
+					key: `${ entryIndex }:${ blockIndex }:text`,
+					text,
+					messageText: fullMessageText,
+					copyText: block === lastTextBlock ? fullMessageText : undefined,
+					streaming: isStreamingReply( entry ) || undefined,
+				} );
+			}
+		} else if (
+			block.type === 'toolCall' &&
+			typeof block.id === 'string' &&
+			typeof block.name === 'string' &&
+			! HIDDEN_TOOL_ROWS.has( block.name )
+		) {
+			items.push( {
+				kind: 'tool-use',
+				key: `${ entryIndex }:${ blockIndex }:tool`,
+				name: block.name,
+				input: ( block.arguments as Record< string, unknown > ) ?? {},
+				result: resultsByToolCallId?.get( block.id ),
+			} );
+		}
+	} );
+}
+
+export function getStreamingTail( entries: SessionEntry[] ): SessionEntry | undefined {
+	const tail = entries.at( -1 );
+	if ( tail?.type !== 'message' || ! isStreamingReply( tail ) ) return;
+	const message = tail.message as PiAssistantMessageLike | undefined;
+	if (
+		message?.role === 'assistant' &&
+		Array.isArray( message.content ) &&
+		message.content.every( ( block ) => block.type === 'text' )
+	) {
+		return tail;
+	}
+}
+
+export function appendStreamingReply(
+	items: TranscriptItem[],
+	reply: SessionEntry,
+	entryIndex: number,
+	startedAt: number | null
+): TranscriptItem[] {
+	const rendered: RenderItem[] = [];
+	collectAssistantMessageItems( rendered, reply, entryIndex );
+	const replyItems = rendered.filter( ( item ) => item.kind === 'assistant-text' );
+	for ( let index = items.length - 1; index >= 0; index-- ) {
+		const item = items[ index ];
+		if ( item.kind === 'activity' && item.status === 'running' ) {
+			if ( replyItems.length === 0 ) return items;
+			const next = [ ...items ];
+			next[ index ] = { ...item, items: [ ...item.items, ...replyItems ] };
+			return next;
+		}
+	}
+	// A reply can arrive immediately after a closed turn, before any other entries.
+	return [
+		...items,
+		{
+			kind: 'activity',
+			key: `${ entryIndex }:activity`,
+			status: 'running',
+			startedAt,
+			endedAt: null,
+			items: replyItems,
+		},
+	];
 }
 
 export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
@@ -172,6 +278,9 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 								: annotationIndex === 0
 						),
 						annotation,
+						...( annotationIndex === 0
+							? { checkpoint: data.checkpoint, checkpointError: data.checkpointError }
+							: {} ),
 					} );
 				} );
 				continue;
@@ -183,58 +292,14 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				key: `${ entryIndex }:user`,
 				text: data.text,
 				attachments: data.attachments,
+				checkpoint: data.checkpoint,
+				checkpointError: data.checkpointError,
 			} );
 			continue;
 		}
 
 		if ( entry.type === 'message' ) {
-			const message = ( entry as { message?: unknown } ).message as
-				| PiAssistantMessageLike
-				| undefined;
-			if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
-				continue;
-			}
-			// A single assistant message can hold several text blocks split by tool
-			// calls. Copy must yield the whole message, so join every text block and
-			// hang one copy button off the last one rather than one per fragment.
-			const textBlocks = message.content.filter(
-				( block ) => block.type === 'text' && typeof block.text === 'string' && block.text.trim()
-			);
-			const fullMessageText = textBlocks
-				.map( ( block ) => ( block.text as string ).trim() )
-				.join( '\n\n' );
-			const lastTextBlock = textBlocks[ textBlocks.length - 1 ];
-
-			message.content.forEach( ( block, blockIndex ) => {
-				if ( block.type === 'text' && typeof block.text === 'string' ) {
-					const text = block.text.trim();
-					if ( text ) {
-						items.push( {
-							kind: 'assistant-text',
-							entryId:
-								isStreamingReply( entry ) || 'pendingPersistence' in entry ? undefined : entry.id,
-							key: `${ entryIndex }:${ blockIndex }:text`,
-							text,
-							messageText: fullMessageText,
-							copyText: block === lastTextBlock ? fullMessageText : undefined,
-							streaming: isStreamingReply( entry ) || undefined,
-						} );
-					}
-				} else if (
-					block.type === 'toolCall' &&
-					typeof block.id === 'string' &&
-					typeof block.name === 'string' &&
-					! HIDDEN_TOOL_ROWS.has( block.name )
-				) {
-					items.push( {
-						kind: 'tool-use',
-						key: `${ entryIndex }:${ blockIndex }:tool`,
-						name: block.name,
-						input: ( block.arguments as Record< string, unknown > ) ?? {},
-						result: resultsByToolCallId.get( block.id ),
-					} );
-				}
-			} );
+			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId );
 			continue;
 		}
 
@@ -251,6 +316,10 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				if ( ! data ) {
 					continue;
 				}
+				// A confirmation card stands on its own, never in a batch of questions.
+				if ( questions.length && ( data.confirmation || questions[ 0 ].confirmation ) ) {
+					break;
+				}
 				questions.push( {
 					key: `${ entryIndex }:question`,
 					entryId: entries[ entryIndex ].id,
@@ -258,6 +327,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 					options: data.options,
 					multiSelect: data.multiSelect,
 					pickedLabel: data.selectedLabel ?? resolveBatchedAnswerForQuestion( entries, entryIndex ),
+					...( data.confirmation ? { confirmation: data.confirmation } : {} ),
 				} );
 			}
 			entryIndex -= 1;
@@ -279,9 +349,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			if ( ! isStudioChatArtifactData( data ) ) {
 				continue;
 			}
-			const widgets = data.widgets.filter(
-				( widget ) => isRenderableMediaWidget( widget ) || isDesignSystemPreviewWidget( widget )
-			);
+			const widgets = data.widgets.filter( isRenderableMediaWidget );
 			if ( widgets.length > 0 ) {
 				items.push( {
 					kind: 'chat-artifact',
@@ -314,10 +382,6 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 	}
 
 	return items;
-}
-
-function isDesignSystemArtifact( item: RenderItem ) {
-	return item.kind === 'chat-artifact' && item.widgets.every( isDesignSystemPreviewWidget );
 }
 
 function getTimestamp( entry: SessionEntry | undefined ): number | null {
@@ -367,13 +431,8 @@ export function entriesToTranscriptItems(
 		const worked = turnItems.some(
 			( item ) => item.kind === 'tool-use' || item.kind === 'progress'
 		);
-		// Repeated DESIGN.md writes in one turn offer the design system once, at the last write.
-		const lastDesignSystem = [ ...turnItems ].reverse().find( isDesignSystemArtifact );
 		const visible = turnItems.flatMap( ( item ): Exclude< RenderItem, { kind: 'progress' } >[] => {
 			if ( item.kind === 'progress' ) {
-				return [];
-			}
-			if ( isDesignSystemArtifact( item ) && item !== lastDesignSystem ) {
 				return [];
 			}
 			return [ item.kind === 'tool-use' && running ? { ...item, running } : item ];

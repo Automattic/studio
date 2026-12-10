@@ -2,10 +2,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getConfigPath } from '@studio/common/lib/config/store';
+import { getConfigPath, updateConfig, readConfig } from '@studio/common/lib/config/store';
 import { isAnalyticsOptedOut } from '@studio/common/lib/install';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import {
+	readAgentAutoMode,
 	readUserPreferences,
 	userPreferencesPatchSchema,
 	writeUserPreferences,
@@ -62,6 +64,56 @@ it( 'records the analytics toggle while analytics is on', async () => {
 	expect( optedOutWhenRecorded ).toEqual( [ false, false ] );
 } );
 
+it( 'starts with WordPress.com models pinned and keeps a saved selection, including no pins', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [
+		'wpcom:fast',
+		'wpcom:balanced',
+		'wpcom:strong',
+	] );
+	const unpin = ( key: string ) =>
+		writeUserPreferences( { pinnedModelChange: { key, pinned: false } }, context );
+	await Promise.all( [
+		unpin( 'wpcom:balanced' ),
+		writeUserPreferences( { pinnedModelChange: { key: 'local-llm:test', pinned: true } }, context ),
+	] );
+	await writeUserPreferences(
+		{ pinnedModelChange: { order: [ 'wpcom:strong', 'wpcom:balanced', 'wpcom:fast' ] } },
+		context
+	);
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [
+		'wpcom:strong',
+		'wpcom:fast',
+		'local-llm:test',
+	] );
+	await Promise.all( [ 'wpcom:strong', 'wpcom:fast', 'local-llm:test' ].map( unpin ) );
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [] );
+} );
+
+it( 'keeps pins saved by earlier preview builds when a pin changes', async () => {
+	writePreferences( { favoriteModels: [ 'wpcom:strong' ] } );
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).pinnedModels ).toEqual( [ 'wpcom:strong' ] );
+	await writeUserPreferences( { pinnedModelChange: { key: 'wpcom:fast', pinned: true } }, context );
+	expect( ( await readConfig() ).preferences ).toEqual( {
+		pinnedModels: [ 'wpcom:strong', 'wpcom:fast' ],
+	} );
+} );
+
+it( 'saves each pinned effort independently and can restore the server default', async () => {
+	const context = { sitesRoot: configDir };
+	const save = ( key: string, level: 'high' | 'off' | null ) =>
+		writeUserPreferences( { pinnedEffortChange: { key, level } }, context );
+	await Promise.all( [ save( 'anthropic:a', 'high' ), save( 'local:b', 'off' ) ] );
+	expect( ( await readUserPreferences( context ) ).pinnedModelEfforts ).toEqual( {
+		'anthropic:a': 'high',
+		'local:b': 'off',
+	} );
+	await save( 'local:b', null );
+	expect( ( await readUserPreferences( context ) ).pinnedModelEfforts ).toEqual( {
+		'anthropic:a': 'high',
+	} );
+} );
 it( 'keeps the sidebar preferences, which default to recent chats shown and sites folding', async () => {
 	const context = { sitesRoot: configDir, installedApps: {} as never };
 	expect( await readUserPreferences( context ) ).toMatchObject( {
@@ -84,6 +136,55 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 		showRecentChats: false,
 		autoCollapseSites: false,
 	} );
+} );
+
+it( 'keeps Live sections and their order separate from Local', async () => {
+	const context = { sitesRoot: configDir };
+	const local = { id: 'clients', name: 'Clients', siteIds: [ 'local' ] };
+	writePreferences( {
+		sidebarSections: [ local ],
+		sidebarGroupOrder: [ 'sites' ],
+		sidebarPins: [ 'site:wpcom:42' ],
+	} );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( {
+			sidebarLiveSectionChange: { type: 'create', sectionId: 'remote-clients', name: 'Clients' },
+			sidebarLiveGroupOrder: [ 'remote', 'custom-remote-clients' ],
+		} ),
+		context
+	);
+	await writeUserPreferences(
+		{
+			sidebarLiveSectionChange: {
+				type: 'moveSites',
+				siteIds: [ 'wpcom:42' ],
+				sectionId: 'remote-clients',
+			},
+		},
+		context
+	);
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarLiveSections: [ { id: 'remote-clients', name: 'Clients', siteIds: [ 'wpcom:42' ] } ],
+		sidebarLiveGroupOrder: [ 'remote', 'custom-remote-clients' ],
+		sidebarSections: [ local ],
+		sidebarGroupOrder: [ 'sites' ],
+		sidebarPins: [],
+	} );
+} );
+
+it( 'keeps concurrent site pins when both clients send an older list', async () => {
+	const context = { sitesRoot: configDir };
+	writePreferences( { sidebarPins: [ 'chat:existing' ] } );
+	const pin = ( key: string ) =>
+		writeUserPreferences(
+			userPreferencesPatchSchema.parse( { sidebarPinToAdd: key, sidebarPins: [ key ] } ),
+			context
+		);
+	await Promise.all( [ pin( 'site:first' ), pin( 'site:second' ) ] );
+	await pin( 'site:first' );
+	const { sidebarPins } = await readUserPreferences( context );
+	expect( sidebarPins[ 0 ] ).toBe( 'chat:existing' );
+	expect( [ ...sidebarPins ].sort() ).toEqual( [ 'chat:existing', 'site:first', 'site:second' ] );
 } );
 
 it( 'places a newly created site without overwriting section edits made during creation', async () => {
@@ -207,6 +308,23 @@ it( 'opens chat on site start by default and persists the opt-out', async () => 
 	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( true );
 } );
 
+it( 'pulls with a Jetpack Backup unless STUDIO_ENABLE_PULL_REPRINT is set', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBeUndefined();
+	expect( usesReprintPull( '123' ) ).toBe( false );
+
+	vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', '1' );
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( true );
+	expect( usesReprintPull( '123' ) ).toBe( true );
+	expect( usesReprintPull( 'spacefast:456' ) ).toBe( false );
+
+	await writeUserPreferences( userPreferencesPatchSchema.parse( { reprintPull: false } ), context );
+
+	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( false );
+	expect( usesReprintPull( '123' ) ).toBe( false );
+	vi.unstubAllEnvs();
+} );
+
 it( 'saves and clears the browser preference without changing the editor', async () => {
 	const context = { sitesRoot: configDir };
 	expect( ( await readUserPreferences( context ) ).browser ).toBeNull();
@@ -232,6 +350,31 @@ it( 'keeps annotation batching on by default and persists it across preference r
 	expect( ( await readUserPreferences( context ) ).batchAnnotations ).toBe( true );
 } );
 
+it( 'asks before Studio Code’s destructive actions until Auto is turned on, from any front end', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
+	expect( await readAgentAutoMode() ).toBe( false );
+
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( { agentAutoMode: true } ),
+		context
+	);
+	expect( await readAgentAutoMode() ).toBe( true );
+	await writeUserPreferences( { agentAutoMode: null }, context );
+	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
+} );
+
+it( 'keeps checkpoints on until turned off', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( true );
+
+	await writeUserPreferences( { checkpointsEnabled: false }, context );
+	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( false );
+
+	await writeUserPreferences( { checkpointsEnabled: null }, context );
+	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( true );
+} );
+
 it( 'stores and clears the default hosting provider', async () => {
 	const context = { sitesRoot: configDir };
 	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBeNull();
@@ -239,4 +382,104 @@ it( 'stores and clears the default hosting provider', async () => {
 	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBe( 'spacefast' );
 	await writeUserPreferences( { defaultHostingProvider: null }, context );
 	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBeNull();
+} );
+
+it( 'saves a section’s manual site order and rejects sites outside it', async () => {
+	await updateConfig( ( config ) => {
+		config.sites = [ 'moved', 'pin', 'first', 'second' ].map( ( id, index ) => ( {
+			id,
+			name: id,
+			path: path.join( configDir, id ),
+			port: 8900 + index,
+			phpVersion: '8.3',
+			sortOrder: 1000 * ( index + 1 ),
+		} ) );
+		Object.assign( config.preferences, {
+			sidebarSiteSort: 'status',
+			sidebarPins: [ 'site:pin' ],
+			sidebarSections: [
+				{ id: 'clients', name: 'Clients', siteIds: [ 'first', 'second', 'moved' ] },
+			],
+		} );
+	} );
+	const change = {
+		type: 'reorderSite' as const,
+		siteId: 'moved',
+		sectionId: 'clients',
+		order: [ 'second', 'moved', 'first' ],
+	};
+	await writeUserPreferences( { sidebarSectionChange: change }, { sitesRoot: configDir } );
+	const after = await readConfig();
+	expect( after.preferences ).toMatchObject( {
+		sidebarSiteSort: 'manual',
+		sidebarPins: [ 'site:pin' ],
+		sidebarSections: [ { id: 'clients', siteIds: [ 'first', 'second', 'moved' ] } ],
+	} );
+	expect( after.sites.map( ( site ) => site.sortOrder ) ).toEqual( [ 3000, 2000, 4000, 1000 ] );
+	await expect(
+		writeUserPreferences(
+			{ sidebarSectionChange: { ...change, siteId: 'pin' } },
+			{ sitesRoot: configDir }
+		)
+	).rejects.toThrow();
+	await expect(
+		writeUserPreferences(
+			{
+				sidebarSectionChange: {
+					...change,
+					sectionId: undefined,
+				},
+			},
+			{ sitesRoot: configDir }
+		)
+	).rejects.toThrow();
+	expect( await readConfig() ).toEqual( after );
+} );
+
+it( 'inserts a site beside its anchor after the destination order changes', async () => {
+	const context = { sitesRoot: configDir };
+	await updateConfig( ( config ) => {
+		config.sites = [ 'first', 'second', 'third', 'moved' ].map( ( id, index ) => ( {
+			id,
+			name: id,
+			path: path.join( configDir, id ),
+			port: 8900 + index,
+			phpVersion: '8.3',
+			sortOrder: 1000 * ( index + 1 ),
+		} ) );
+		config.preferences.sidebarSiteSort = 'manual';
+		config.preferences.sidebarSections = [
+			{ id: 'destination', name: 'Destination', siteIds: [ 'first', 'second', 'third' ] },
+			{ id: 'source', name: 'Source', siteIds: [ 'moved' ] },
+		];
+	} );
+	const pendingDrop = userPreferencesPatchSchema.parse( {
+		sidebarSectionChange: {
+			type: 'reorderSite',
+			sectionId: 'destination',
+			siteId: 'moved',
+			order: [ 'first', 'second', 'moved', 'third' ],
+			insertion: { anchorSiteId: 'second', position: 'after' },
+		},
+	} );
+
+	await writeUserPreferences(
+		{
+			sidebarSectionChange: {
+				type: 'reorderSite',
+				sectionId: 'destination',
+				siteId: 'third',
+				order: [ 'third', 'first', 'second' ],
+			},
+		},
+		context
+	);
+	await writeUserPreferences( pendingDrop, context );
+
+	const after = await readConfig();
+	expect( after.sites.map( ( site ) => site.sortOrder ) ).toEqual( [ 2000, 3000, 1000, 4000 ] );
+	expect( after.preferences.sidebarSections ).toEqual( [
+		{ id: 'destination', name: 'Destination', siteIds: [ 'first', 'second', 'third', 'moved' ] },
+		{ id: 'source', name: 'Source', siteIds: [] },
+	] );
 } );

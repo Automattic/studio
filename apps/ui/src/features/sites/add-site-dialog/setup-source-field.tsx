@@ -17,7 +17,6 @@ import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { getRemoteSiteScreenshot } from '@/features/remote-site-picker';
 import { SITE_FILE_UPLOAD_TYPES } from '@/features/sites/blueprint-upload';
-import { getBlueprintThumbnail } from './blueprint-screenshots';
 import { useAddSite } from './context';
 import styles from './style.module.css';
 
@@ -38,11 +37,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 			? blueprint.title
 			: blueprint.file.name
 		: backup?.name ?? remote?.name ?? folder?.name;
-	const image = blueprint?.image
-		? getBlueprintThumbnail( { slug: blueprint.slug ?? '', image: blueprint.image } )
-		: remote
-		? getRemoteSiteScreenshot( remote.url )
-		: undefined;
+	const image = blueprint?.image || ( remote ? getRemoteSiteScreenshot( remote.url ) : undefined );
 	const description = blueprint
 		? __( 'Blueprint' )
 		: backup
@@ -63,7 +58,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 		try {
 			await onFolder();
 		} catch ( error ) {
-			toast.error( getErrorMessage( error ) ?? __( 'Unable to open this source.' ) );
+			toast.error( __( 'Couldn’t open the source' ), { description: getErrorMessage( error ) } );
 		} finally {
 			setChoosing( false );
 		}

@@ -14,8 +14,27 @@
 	-webkit-app-region: no-drag;
 }
 
-.root:has( [data-drag-source] ) {
+body:has( .root [data-reordering] ) .siteThumbnail {
+	display: none;
+}
+
+.siteThumbnailLoading {
+	--preview-frame-shadow: none;
+	display: grid;
+	place-items: center;
+	border-radius: var( --radius-menu-row );
+	color: var( --muted-foreground );
+}
+
+/* Keep drop zones available for hit-testing while their controls ignore hover. */
+.root:has( [data-reordering] )
+	:not( [data-reorder-id], [data-reordering], .groupHeader, .siteDropList ) {
 	pointer-events: none;
+}
+
+.root:has( [data-reordering] )
+	:is( [data-reorder-id], [data-reordering], .groupHeader, .siteDropList ) {
+	pointer-events: auto;
 }
 
 .dragWrapper {
@@ -29,9 +48,9 @@
 }
 
 .dragPreview {
-	opacity: 0.95;
+	--surface: var( --sidebar-surface );
+	opacity: 0.8;
 	border-radius: var( --radius-control );
-	background-color: var( --hover );
 }
 
 .groupPanel,
@@ -89,8 +108,12 @@
 .chats {
 	display: flex;
 	flex-direction: column;
-	padding-block-start: 1px;
-	padding-block-end: var( --space-3 );
+	padding-block-start: var( --space-row-gap );
+}
+
+.site:has( + li:not( [data-reorder-preview] ) ) .chats {
+	/* The sidebar menu already adds the row gap. */
+	padding-block-end: calc( var( --space-4 ) - var( --space-row-gap ) );
 }
 
 .empty {
@@ -121,36 +144,70 @@
 	display: flex;
 	flex-direction: column;
 	flex-shrink: 0;
+	margin-block-start: var( --group-header-inset, var( --space-3 ) );
 	padding-block: 0;
+}
+
+.group[data-open] {
+	margin-block-end: var( --space-1 );
 }
 
 .groupHeader {
 	gap: var( --sidebar-action-gap );
 	flex-shrink: 0;
-	margin-block-start: var( --space-3 );
-	margin-block-end: var( --space-0_5 );
 	position: sticky;
 	top: 0;
 	z-index: 1;
 	isolation: isolate;
 }
 
+.groupHeader > :first-child {
+	touch-action: none;
+}
+
 .sectionList {
 	gap: 0;
 }
 
+.sectionList > [data-reorder-target] > .group {
+	position: relative;
+	isolation: isolate;
+}
+
+.sectionList > [data-reorder-target] > .group::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	pointer-events: none;
+	border-radius: var( --radius-control );
+}
+
+.sectionChoice[data-highlighted],
+.sectionList > [data-reorder-target] > .group::after {
+	background-color: var( --accent-highlight );
+}
+
+@media ( prefers-reduced-transparency: reduce ) {
+	.sectionList > [data-reorder-target] > .group::after {
+		/* The opaque fill sits behind the rows so their labels stay visible. */
+		z-index: -1;
+	}
+}
+
+.sectionList > li:first-child {
+	--group-header-inset: calc( var( --band-inset ) + 1px );
+}
+
 .sectionList > li:first-child > .group > .groupHeader {
-	margin-block-start: var( --space-1_5 );
-	top: var( --space-1_5 );
+	top: var( --group-header-inset );
 }
 
 .groupPanel {
-	mask-image: linear-gradient(
-		to bottom,
-		transparent var( --group-clip-top, 0px ),
-		rgb( 0 0 0 / 0.65 ) calc( var( --group-clip-top, 0px ) + var( --group-fade-size, 0px ) * 0.35 ),
-		#000 calc( var( --group-clip-top, 0px ) + var( --group-fade-size, 0px ) )
-	);
+	composes: headerScrollFade from '@studio/ds/theme/recipes.module.css';
+	--header-clip: var( --group-clip-top, 0px );
+	--header-fade: var( --group-fade-size, 0px );
+	margin-block-start: var( --space-row-gap );
 }
 
 .groupHeader:hover .groupHoverAction,
@@ -179,7 +236,7 @@
 }
 
 .loadingMenu {
-	gap: var( --space-1 );
+	gap: var( --space-row-gap );
 	padding-block-start: var( --space-3 );
 }
 
@@ -193,4 +250,8 @@
 
 .sectionForm {
 	display: contents;
+}
+
+.chatActions > button {
+	--button-hover-background: transparent;
 }

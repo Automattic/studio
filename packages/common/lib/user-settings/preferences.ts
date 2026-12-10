@@ -76,11 +76,13 @@ export const INTERFACE_PREFERENCE_DEFAULTS = {
 	autoStartSiteOnChat: false,
 	openChatOnSiteStart: true,
 	hideFrontendAdminBar: DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
+	previewToolbar: Array.from( DEFAULT_PREVIEW_TOOLBAR ),
 	batchAnnotations: true,
 	showRecentChats: true,
 	autoCollapseSites: true,
 	sidebarPinnedSort: 'type',
 	sidebarSiteSort: 'manual',
+	sidebarLiveSiteSort: 'name',
 	sidebarChatSort: 'updated',
 	accentColor: DEFAULT_ACCENT_COLOR,
 	tintIntensity: DEFAULT_TINT_INTENSITY,
@@ -89,9 +91,14 @@ export const INTERFACE_PREFERENCE_DEFAULTS = {
 
 export const SIDEBAR_PINNED_SORTS = [ 'type', 'manual' ] as const;
 export type SidebarPinnedSort = ( typeof SIDEBAR_PINNED_SORTS )[ number ];
+export const LIVE_SITE_SORTS = [ 'name', 'domain', 'created', 'status', 'manual' ] as const;
+export type LiveSiteSort = ( typeof LIVE_SITE_SORTS )[ number ];
 export const SIDEBAR_SITE_SORTS = [ 'status', 'manual' ] as const;
 export type SidebarSiteSort = ( typeof SIDEBAR_SITE_SORTS )[ number ];
 export const SIDEBAR_CHAT_SORTS = [ 'updated', 'manual' ] as const;
+// Which sites the sidebar lists: the local ones, or the remote ones a chat works on directly.
+export const SIDEBAR_MODES = [ 'local', 'live' ] as const;
+export type SidebarMode = ( typeof SIDEBAR_MODES )[ number ];
 export type SidebarChatSort = ( typeof SIDEBAR_CHAT_SORTS )[ number ];
 
 export function getDefaultSidebarChatSort(

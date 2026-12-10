@@ -12,6 +12,7 @@ import {
 } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useImportSite } from '@/data/queries/use-import-site';
 import { useSettleSync } from '@/data/queries/use-sync-site';
@@ -37,7 +38,6 @@ export function useSiteBackupImport( site: SiteDetails ) {
 	const settleSync = useSettleSync();
 	// Everything here is stamped with a site id, so a pending pick can't follow
 	// the user to another site's surface.
-	const [ validationError, setValidationError ] = useState< string | null >( null );
 	const [ pending, setPending ] = useState< PendingImport | null >( null );
 
 	// The activity store is keyed by site and lives outside React, so progress
@@ -54,14 +54,18 @@ export function useSiteBackupImport( site: SiteDetails ) {
 		// The input's `accept` filter is advisory — a drag or an "All files"
 		// pick can still hand us something unsupported.
 		if ( ! isSupportedBackupFilename( picked.name ) ) {
-			setValidationError(
-				__(
-					'This file type is not supported. Please use a .zip, .gz, .gzip, .tar, .tar.gz, .wpress, .sql, or .xml file'
-				)
+			const extension = picked.name.match( /\.[a-z0-9]{1,12}$/i )?.[ 0 ];
+			toast.error(
+				extension
+					? sprintf(
+							/* translators: %s is the selected file extension, such as .txt. */
+							__( 'Can’t import %s files as backups' ),
+							extension
+					  )
+					: __( 'Choose a supported backup file' )
 			);
 			return;
 		}
-		setValidationError( null );
 		setPending( { siteId: site.id, file: picked, confirming: true } );
 	};
 
@@ -99,8 +103,6 @@ export function useSiteBackupImport( site: SiteDetails ) {
 	};
 
 	return {
-		validationError,
-		clearValidationError: () => setValidationError( null ),
 		file: active?.file ?? null,
 		isConfirming: active?.confirming ?? false,
 		selectFile,
@@ -116,8 +118,6 @@ interface ImportSiteDialogProps {
 	open: boolean;
 	onCancel: () => void;
 	onConfirm: () => void;
-	validationError?: string | null;
-	onClearValidationError?: () => void;
 }
 
 export function ImportSiteDialog( {
@@ -126,37 +126,39 @@ export function ImportSiteDialog( {
 	open,
 	onCancel,
 	onConfirm,
-	validationError,
-	onClearValidationError,
 }: ImportSiteDialogProps ) {
-	const confirmLabel = __( 'Import' );
+	const extension = file?.name.split( '.' ).pop()?.toLowerCase();
+	const contentImport = extension === 'xml';
+	const databaseImport = extension === 'sql';
+	const confirmLabel = contentImport
+		? __( 'Import' )
+		: databaseImport
+		? __( 'Import database' )
+		: __( 'Overwrite' );
+	const title = contentImport
+		? /* translators: %s: local site name. */ sprintf( __( 'Import content into %s?' ), site.name )
+		: databaseImport
+		? /* translators: %s: local site name. */ sprintf(
+				__( 'Import a database into %s?' ),
+				site.name
+		  )
+		: /* translators: %s: local site name. */ sprintf( __( 'Overwrite %s?' ), site.name );
 	const handleKeyDown = useConfirmOnEnter( confirmLabel );
 	const cancelRef = useRef< HTMLButtonElement >( null );
 
-	if ( validationError ) {
-		return (
-			<AlertDialog open onOpenChange={ ( next ) => ! next && onClearValidationError?.() }>
-				<DialogContent layout="compact">
-					<DialogHeader>
-						<DialogTitle>{ __( 'Unsupported backup file' ) }</DialogTitle>
-						<DialogDescription>{ validationError }</DialogDescription>
-					</DialogHeader>
-					<DialogFooter>
-						<Button onClick={ onClearValidationError }>{ __( 'Done' ) }</Button>
-					</DialogFooter>
-				</DialogContent>
-			</AlertDialog>
-		);
-	}
 	return (
 		<AlertDialog open={ open } onOpenChange={ ( next ) => ! next && onCancel() }>
 			<DialogContent layout="compact" initialFocus={ cancelRef } onKeyDown={ handleKeyDown }>
 				<DialogHeader>
-					<DialogTitle>{ sprintf( __( 'Overwrite %s?' ), site.name ) }</DialogTitle>
+					<DialogTitle>{ title }</DialogTitle>
 					<DialogDescription>
-						{ __(
-							'Importing a backup will replace the existing files and database for your site.'
-						) }
+						{ contentImport
+							? __(
+									'This WordPress export adds its posts, pages, terms, authors, and media to your site.'
+							  )
+							: databaseImport
+							? __( 'This SQL file can overwrite data in the site’s database.' )
+							: __( 'This backup will replace the site’s files and database.' ) }
 					</DialogDescription>
 				</DialogHeader>
 				{ file ? <p className={ styles.fileName }>{ file.name }</p> : null }
@@ -164,9 +166,7 @@ export function ImportSiteDialog( {
 					<Button ref={ cancelRef } onClick={ onCancel }>
 						{ __( 'Cancel' ) }
 					</Button>
-					{ /* Not destructive: the importer moves the site's existing wp-content
-					     and database to the trash rather than deleting them. */ }
-					<Button variant="accent" onClick={ onConfirm }>
+					<Button variant={ contentImport ? 'accent' : 'destructive' } onClick={ onConfirm }>
 						{ confirmLabel }
 					</Button>
 				</DialogFooter>

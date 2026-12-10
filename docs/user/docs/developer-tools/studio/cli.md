@@ -23,11 +23,11 @@ Choose one way to install the CLI. If you already have the WordPress Studio app,
 
 1.  <span id="wordpress-studio-app"></span>Open WordPress Studio.
 2.  Press ⌘, (Ctrl+, on Windows and Linux) to open **Settings**.
-3.  On the **General** page, under **WordPress Studio CLI**, turn on **WordPress Studio CLI for terminal**.
+3.  On the **General** page, turn on **Enable the CLI in your terminal**.
 
 No password is needed. WordPress Studio turns this option on the first time you open the app, unless you turned it off before. You can also open **Settings** with the **Settings** button at the bottom of the sidebar.
 
-![The General page of WordPress Studio Settings, scrolled to the WordPress Studio CLI section with the WordPress Studio CLI for terminal option turned off.](../../../screenshots/images/settings-studio-cli.webp)
+![The General page of WordPress Studio Settings, showing the Enable the CLI in your terminal switch.](../../../screenshots/images/settings-studio-cli.webp)
 
 The option isn’t available in the Microsoft Store version of WordPress Studio, because that version can’t add `studio` to your `PATH`. Use the standalone installer or npm instead. If you installed the CLI with the standalone installer, the option is turned on and can’t be changed in the app.
 
@@ -59,6 +59,8 @@ studio --help
 npm install -g wp-studio
 ```
 
+If you also have the WordPress Studio app, the npm copy usually comes first on your `PATH` and doesn’t update with the app. When the app has a newer `studio` command, the npm CLI tells you so and suggests `npm uninstall -g wp-studio`, so you use the app’s.
+
 ### Uninstall the CLI
 
 <span id="uninstall"></span>To remove a CLI installed with the standalone installer:
@@ -69,11 +71,11 @@ studio uninstall
 
 This stops your running sites and removes the CLI and its `PATH` entry. Your sites and your WordPress Studio configuration, which lives in `~/.studio/config.json`, stay. Add `--purge` to also delete `~/.studio`.
 
-| Installed with | How to remove it |
-| --- | --- |
-| Standalone installer | `studio uninstall` |
-| npm | `npm rm -g wp-studio` |
-| WordPress Studio app | Uninstall the app |
+| Installed with       | How to remove it      |
+| -------------------- | --------------------- |
+| Standalone installer | `studio uninstall`    |
+| npm                  | `npm rm -g wp-studio` |
+| WordPress Studio app | Uninstall the app     |
 
 ## Usage
 
@@ -103,6 +105,8 @@ Commands:
   studio stop                        Stop site(s)
   studio delete [sites..]            Delete site
   studio status                      Get status of site
+  studio checkpoint                  Save and restore checkpoints of a site’s files and
+                                     database
   studio push                        Push your local site to a WordPress.com site, or
                                      publish it to Spacefast
   studio pull                        Pull a WordPress.com or Pressable site to your local
@@ -137,22 +141,22 @@ studio auth status     # Check which account is logged in
 studio auth logout     # Log out and clear stored credentials
 ```
 
-`studio auth login` opens WordPress.com in your browser. Approve the connection, then paste the authentication token it gives you into the terminal.
+`studio auth login` opens WordPress.com in your browser and prints the same address, so you can open it on another device. Approve the connection, then paste the token it gives you at the **Authentication token:** prompt.
 
 If you run a command that needs a login while logged out, the CLI asks “You’re not logged in to WordPress.com. Log in now?” Answer yes to log in and continue. If you answer no, or the command runs without a terminal, for example from a script, it stops and asks you to run `studio auth login`.
 
 ## Manage local sites
 
-| Command | What it does |
-| --- | --- |
-| `studio create` | Creates a new local site |
-| `studio list` | Lists your local sites |
-| `studio status` | Shows the status and details of a site |
-| `studio start` | Starts a site |
-| `studio stop` | Stops a site, or every site with `--all` |
-| `studio delete` | Deletes one or more sites |
-| `studio config get` | Shows a site’s settings |
-| `studio config set` | Changes a site’s settings |
+| Command             | What it does                             |
+| ------------------- | ---------------------------------------- |
+| `studio create`     | Creates a new local site                 |
+| `studio list`       | Lists your local sites                   |
+| `studio status`     | Shows the status and details of a site   |
+| `studio start`      | Starts a site                            |
+| `studio stop`       | Stops a site, or every site with `--all` |
+| `studio delete`     | Deletes one or more sites                |
+| `studio config get` | Shows a site’s settings                  |
+| `studio config set` | Changes a site’s settings                |
 
 <span id="local-site-management-commands"></span>Earlier versions grouped these commands under `studio site`, for example `studio site create` and `studio site set`. Those forms still work but are deprecated. Use `studio create` and `studio config set` instead.
 
@@ -245,6 +249,8 @@ studio stop --all
 
 <span id="starting-and-stopping-sites"></span>Starting a site launches the local services it needs to open in a browser. Stopping it shuts them down.
 
+If another app already uses the port a site needs, `studio start` stops and names that app and the port, for example “nginx is using port 8881, which this site needs. Quit it and try again”. For ports 80 and 443, which custom domains use, you can also turn off the site’s custom domain to use `localhost`.
+
 ### Delete a site
 
 <span id="deleting-a-local-site"></span>`studio delete` removes a site from WordPress Studio.
@@ -263,7 +269,7 @@ studio delete /path/to/site-one /path/to/site-two
 studio delete /path/to/site-one --dry-run
 ```
 
-If the CLI can’t move a site’s files to the trash, it still removes the site and warns “The site files could not be moved to trash. Delete them yourself:”, followed by the folders to delete.
+If the CLI can’t move a site’s files to the trash, it still removes the site and warns “The site was removed from WordPress Studio. To finish, delete”, followed by the folders to delete.
 
 ### Change site settings
 
@@ -305,15 +311,15 @@ studio config set --environment-type staging
 studio config get xdebug
 ```
 
-`studio config set` accepts these debug options. Each one matches a setting on the **Debug** page of the site’s settings in the app.
+`studio config set` accepts these debug options. Each one matches a setting on the **Development** page of the site’s settings in the app.
 
-| Option | What it sets |
-| --- | --- |
-| `--xdebug` | Turns Xdebug on for the site. Only one site can have Xdebug on at a time. See [Xdebug in WordPress Studio](https://wordpress.studio/docs/xdebug/) |
-| `--debug-log` | Sets `WP_DEBUG` and `WP_DEBUG_LOG`, so PHP errors go to `wp-content/debug.log` |
-| `--debug-display` | Sets `WP_DEBUG` and `WP_DEBUG_DISPLAY`, so PHP errors show in the page |
-| `--script-debug` | Sets `SCRIPT_DEBUG`, so WordPress loads unminified JavaScript and CSS |
-| `--environment-type <type>` | Sets `WP_ENVIRONMENT_TYPE` to `local`, `development`, `staging`, or `production` |
+| Option                      | What it sets                                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--xdebug`                  | Turns Xdebug on for the site. Only one site can have Xdebug on at a time. See [Xdebug in WordPress Studio](https://wordpress.studio/docs/xdebug/) |
+| `--debug-log`               | Sets `WP_DEBUG` and `WP_DEBUG_LOG`, so PHP errors go to `wp-content/debug.log`                                                                    |
+| `--debug-display`           | Sets `WP_DEBUG` and `WP_DEBUG_DISPLAY`, so PHP errors show in the page                                                                            |
+| `--script-debug`            | Sets `SCRIPT_DEBUG`, so WordPress loads unminified JavaScript and CSS                                                                             |
+| `--environment-type <type>` | Sets `WP_ENVIRONMENT_TYPE` to `local`, `development`, `staging`, or `production`                                                                  |
 
 To turn off an on/off option, add `no-` to its name, such as `--no-debug-log`. You can combine options in one command. If the site is running, WordPress Studio restarts it to apply the change. `studio config get` reads each setting back by the same name without the dashes, such as `studio config get debug-log`. `studio create` doesn’t take these options, so set them after you create the site.
 
@@ -329,15 +335,15 @@ For what each setting does, see [Debugging in WordPress Studio](https://wordpres
 
 <span id="preview-site-commands"></span><span id="listing-preview-sites"></span>A [preview](https://wordpress.studio/docs/preview-sites/) is a temporary copy of your site on WordPress.com that anyone with its preview link can open. Preview commands need a WordPress.com login.
 
-| Command | What it does |
-| --- | --- |
-| `studio preview create` | Creates a preview of the site and prints its preview link. Add `--name` to name it, and `--live-site` with a connected site’s ID, or `none`, to choose which live site it shows changes to |
-| `studio preview list` | Lists the site’s previews. Add `--all` for the previews of every local site |
-| `studio preview update <host>` | Updates a preview with your local changes. Add `--overwrite` to update it from another site folder than the one it was made from |
-| `studio preview status <host>` | Shows whether the preview or its local site changed since the last update |
-| `studio preview launch <host>` | Opens the WordPress.com checkout that makes the preview your live site |
-| `studio preview set <host>` | Changes a preview’s settings, such as its name |
-| `studio preview delete <host>` | Deletes a preview, or every preview with `--all` |
+| Command                        | What it does                                                                                                                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `studio preview create`        | Creates a preview of the site and prints its preview link. Add `--name` to name it, and `--live-site` with a connected site’s ID, or `none`, to choose which live site it shows changes to |
+| `studio preview list`          | Lists the site’s previews. Add `--all` for the previews of every local site                                                                                                                |
+| `studio preview update <host>` | Updates a preview with your local changes. Add `--overwrite` to update it from another site folder than the one it was made from                                                           |
+| `studio preview status <host>` | Shows whether the preview or its local site changed since the last update                                                                                                                  |
+| `studio preview launch <host>` | Opens the WordPress.com checkout that makes the preview your live site                                                                                                                     |
+| `studio preview set <host>`    | Changes a preview’s settings, such as its name                                                                                                                                             |
+| `studio preview delete <host>` | Deletes a preview, or every preview with `--all`                                                                                                                                           |
 
 ### Create a preview
 
@@ -380,7 +386,7 @@ studio preview delete --all
 
 ## Publish and pull
 
-<span id="syncing-with-wordpresscom-and-pressable"></span>Use `studio push` to publish a local site to its connected WordPress.com or Pressable site, and `studio pull` to bring that site into the local site. Both need a WordPress.com login. See [Publish and pull your site](https://wordpress.studio/docs/sync/).
+<span id="syncing-with-wordpresscom-and-pressable"></span>Use `studio push` to publish a local site to its connected WordPress.com, Pressable, Spacefast, or SSH site, and `studio pull` to bring a WordPress.com, Pressable, or SSH site into the local site. WordPress.com and Pressable sites need a WordPress.com login; Spacefast and SSH work with their own connections. See [Publish and pull your site](https://wordpress.studio/docs/sync/).
 
 ```bash
 # Publish the local site to its connected website
@@ -392,11 +398,24 @@ studio pull
 # Choose the website by URL or ID, and publish only some parts of the site
 studio push --remote-site example.com --options plugins,themes
 
+# See which website a push would replace, and with what, without pushing
+studio push --remote-site example.com --dry-run
+
 # Publish a static copy to Spacefast
 studio push --remote-site spacefast
+
+# Push to or pull from a WordPress site over SSH (Beta)
+studio push --remote-site ssh:user@example.com:/var/www/html
+studio pull --remote-site ssh:acme-production:/var/www/html
 ```
 
-`--options` takes a comma-separated list of `all`, `sqls` (the database), `uploads`, `plugins`, `themes`, and `contents`. With `studio push`, `--include-only` limits the push to the paths you list, from what `--options` selected. For Spacefast, `--remote-site spacefast:<space>` takes a Space’s ID, URL, or slug. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast).
+`--options` takes a comma-separated list of `all`, `sqls` (the database), `uploads`, `plugins`, `themes`, and `contents`. With `studio push`, `--include-only` limits the push to the paths you list, from what `--options` selected. Give them relative to `wp-content`, such as `--options=themes --include-only=themes/my-theme`; a path that isn't there stops the push. For Spacefast, `--remote-site spacefast:<space>` takes a Space’s ID, URL, or slug. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast) and [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh).
+
+Without `--remote-site`, both commands use the local site’s connected website when it has only one. When it has several, they ask which one in a terminal and stop with the list of `--remote-site` values otherwise.
+
+Before replacing anything, both commands name the website, its environment, and what they replace. In a terminal they ask you to confirm, and the default answer is No, unless you just picked the website from a list. Without a terminal, for example in a script, they print the summary and continue. `--dry-run` shows the same summary and stops without pushing or pulling.
+
+When a push to WordPress.com or Pressable includes the database, `studio push` warns that users aren’t published and that posts by authors who aren’t users of the live site are credited to you. The push leaves the website’s `wp-config.php` as it is.
 
 ## Import and export
 
@@ -415,6 +434,8 @@ studio export /path/to/database.sql --mode db
 
 Exports can be `.zip` or `.tar.gz`. Database-only exports can also be `.sql`. Use `--mode content` to export only the site content.
 
+Before `studio import` or `studio pull` changes the site, it saves a **Before import** or **Before pull** [checkpoint](#save-and-restore-checkpoints) of it, unless automatic checkpoints are turned off or the site hasn’t changed since its latest checkpoint. If the checkpoint can’t be saved, the command stops without changing the site.
+
 ### Export static HTML
 
 `studio export-static` exports the site as static HTML files you can host anywhere. If the site is stopped, WordPress Studio starts it for the export, then stops it.
@@ -429,9 +450,31 @@ studio export-static /path/to/folder --base-url https://example.com
 
 Without `--base-url`, links are root-relative. If the folder isn’t empty, add `--overwrite` to replace its contents.
 
+## Save and restore checkpoints
+
+Use `studio checkpoint` to save a site’s files and database as a checkpoint, and to return the site to one. These are the checkpoints the app lists in the site’s settings. See [Checkpoints](https://wordpress.studio/docs/sites/#checkpoints).
+
+```bash
+# Save a checkpoint of the site in the current directory, with an optional name
+studio checkpoint create --name "Before redesign"
+
+# List the site's checkpoints, newest first, as a table or as JSON
+studio checkpoint list
+studio checkpoint list --format json
+
+# Restore the site to a checkpoint, or delete one, by its ID from the list
+studio checkpoint restore <id>
+studio checkpoint delete <id>
+
+# Delete all of the site's checkpoints
+studio checkpoint delete --all
+```
+
+`studio checkpoint list` shows each checkpoint’s ID, date, and origin. `studio checkpoint restore` first saves the site as it is as a **Before restore** checkpoint, then rewrites the site’s files and database; when the site hasn’t changed since its latest checkpoint, it keeps that one to undo the restore. A running site stops during the restore and starts again after it. In a terminal, `restore` and `delete` ask you to confirm; run from a script, they don’t.
+
 ## Run WP-CLI commands
 
-<span id="using-wp-cli-through-wordpress-studio"></span><span id="2-automated-debugging-and-wp-cli-operations"></span>`studio wp` runs [WP-CLI](https://developer.wordpress.org/cli/commands/) on a WordPress Studio site. You don’t need to install WP-CLI. WordPress Studio sets the environment, paths, and credentials for the site, so commands work on the right database and files.
+<span id="using-wp-cli-through-wordpress-studio"></span><span id="2-automated-debugging-and-wp-cli-operations"></span>`studio wp` runs [WP-CLI](https://developer.wordpress.org/cli/commands/) on a WordPress Studio site. You don’t need to install WP-CLI. WordPress Studio comes with WP-CLI 3.0.1 and sets the environment, paths, and credentials for the site, so commands work on the right database and files. WP-CLI runs without a PHP memory limit, so large imports and other long commands aren’t stopped by the 512 MB limit that applies to the site’s pages.
 
 ```bash
 studio wp [<wp-cli-command>] [<wp-cli-arguments>...]
@@ -491,7 +534,7 @@ Press Ctrl+C in the terminal to stop it.
 
 <span id="using-wordpress-studio-cli-with-ai-coding-agents"></span><span id="typical-workflows-with-ai-agents"></span><span id="best-practices-when-using-ai-agents-with-wordpress-studio-cli"></span>Agents that can run shell commands, such as Claude Code and Cursor, can run `studio` commands for you. They can tell that a project is a WordPress Studio site, manage sites, previews, and WP-CLI tasks with `studio` commands, and use the output to guide their next change.
 
-<span id="1-spinning-up-and-managing-a-local-site"></span>For example, you might ask *“Set up a new local WordPress site using PHP version 8.2 using WordPress Studio in this folder, start it, and tell me the local URL.”* The agent might run these commands:
+<span id="1-spinning-up-and-managing-a-local-site"></span>For example, you might ask _“Set up a new local WordPress site using PHP version 8.2 using WordPress Studio in this folder, start it, and tell me the local URL.”_ The agent might run these commands:
 
 ```bash
 studio create --php 8.2
@@ -499,7 +542,7 @@ studio start
 studio status
 ```
 
-<span id="3-creating-and-updating-preview-sites-for-review"></span>You might also ask *“Create a preview of this project and give me the preview link. Then, after each code change, update the same preview.”* The agent might run these commands:
+<span id="3-creating-and-updating-preview-sites-for-review"></span>You might also ask _“Create a preview of this project and give me the preview link. Then, after each code change, update the same preview.”_ The agent might run these commands:
 
 ```bash
 studio auth login              # if needed
@@ -518,11 +561,11 @@ When you work with an agent:
 
 ### Why does my terminal say studio isn’t found?
 
-After you install with the standalone installer, open a new terminal so `studio` is on your `PATH`. If you use the CLI that comes with the app, check that **WordPress Studio CLI for terminal** is turned on in **Settings → General**. The “not found” message comes from your shell, not from WordPress Studio.
+After you install with the standalone installer, open a new terminal so `studio` is on your `PATH`. If you use the CLI that comes with the app, check that **Enable the CLI in your terminal** is turned on in **Settings → General**. The “not found” message comes from your shell, not from WordPress Studio.
 
 ### Why can’t I turn off WordPress Studio CLI for terminal?
 
-You installed the CLI with the standalone installer, so the option stays on. Run `studio uninstall` to remove that CLI.
+You installed the CLI with the standalone installer, so **Enable the CLI in your terminal** stays on. Run `studio uninstall` to remove that CLI.
 
 ### Why does a command ask me to log in?
 

@@ -2,7 +2,7 @@ import path from 'path';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { arePathsEqual, isWordPressDirectory } from '@studio/common/lib/fs-utils';
 import { __ } from '@wordpress/i18n';
-import { LoggerError } from 'cli/logger';
+import { LoggerError } from 'cli/lib/logger-error';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 export async function getSiteByFolder( siteFolder: string ): Promise< ConfigSite > {

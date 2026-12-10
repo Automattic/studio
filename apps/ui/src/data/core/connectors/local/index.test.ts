@@ -14,6 +14,91 @@ describe( 'createLocalConnector Connect contracts', () => {
 		vi.unstubAllGlobals();
 	} );
 
+	it.each( [ false, true ] )( 'detects remote tour support: %s', async ( supported ) => {
+		fetchMock.mockResolvedValue(
+			Response.json( {
+				version: '2.3.1',
+				...( supported ? { features: { walkthroughEnrollment: true } } : {} ),
+			} )
+		);
+		vi.stubGlobal(
+			'EventSource',
+			class {
+				close() {}
+			}
+		);
+		vi.spyOn( window, 'setInterval' ).mockReturnValue( 0 as never );
+		const connector = createLocalConnector( {
+			apiBaseUrl: 'http://localhost:8081',
+			remote: { signIn: vi.fn(), signOut: vi.fn(), getBilling: vi.fn() },
+		} );
+		await connector.init?.();
+		expect( connector.capabilities.interactiveTour ).toBe( supported );
+	} );
+
+	it.each( [ true, false ] )(
+		'persists effort when switching providers (combined write supported: %s)',
+		async ( supported ) => {
+			const base = 'http://localhost:8081';
+			const provider = 'github-copilot';
+			const model = 'claude-sonnet-5-5';
+			const thinking = 'default';
+			fetchMock
+				.mockResolvedValueOnce(
+					Response.json( {
+						version: '2.3.1',
+						...( supported && { capabilities: { sessionProviderThinking: true } } ),
+					} )
+				)
+				.mockResolvedValue( new Response( null, { status: 204 } ) );
+			vi.stubGlobal( 'EventSource', class {} );
+			const connector = createLocalConnector( { apiBaseUrl: base } );
+			await connector.init?.();
+			await connector.setSessionProvider( 'one', provider, model, thinking );
+			const writes = fetchMock.mock.calls
+				.slice( 1 )
+				.map( ( [ url, request ] ) => [ url, JSON.parse( request.body ) ] );
+			expect( writes ).toEqual(
+				supported
+					? [ [ base + '/api/sessions/one/provider', { provider, model, thinking } ] ]
+					: [
+							[ base + '/api/sessions/one/provider', { provider, model } ],
+							[ base + '/api/sessions/one/thinking', { model, thinking } ],
+					  ]
+			);
+			fetchMock.mockClear();
+			await connector.setSessionProvider( 'one', provider, model );
+			expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+		}
+	);
+
+	it( 'reads saved tour progress and clears only the requested field', async () => {
+		fetchMock
+			.mockResolvedValueOnce(
+				Response.json( {
+					walkthroughStep: 'create',
+					walkthroughPause: { blueprint: 'substrata' },
+					walkthroughGallery: 'design',
+					annotateHintDismissed: true,
+				} )
+			)
+			.mockResolvedValueOnce( new Response( null, { status: 204 } ) );
+		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+		await expect( connector.getTourProgress() ).resolves.toEqual( {
+			step: 'create',
+			pause: { blueprint: 'substrata' },
+			gallery: 'design',
+		} );
+		await connector.updateTourProgress( { pause: null } );
+		expect( fetchMock ).toHaveBeenLastCalledWith(
+			'http://localhost:8081/api/onboarding-hints',
+			expect.objectContaining( {
+				method: 'PATCH',
+				body: JSON.stringify( { walkthroughPause: null } ),
+			} )
+		);
+	} );
+
 	it( 'uploads a picked Blueprint and reads it back for the preview', async () => {
 		const file = new File( [ 'zip fixture' ], 'blueprint.zip', { type: 'application/zip' } );
 		fetchMock
@@ -344,6 +429,62 @@ describe( 'createLocalConnector Connect contracts', () => {
 			);
 		}
 	);
+	it.each( [ undefined, false, true ] )(
+		'enables atomic site reordering only when the server advertises it (%s)',
+		async ( sidebarSiteReorder ) => {
+			vi.stubGlobal(
+				'EventSource',
+				class {
+					close() {}
+				}
+			);
+			fetchMock.mockResolvedValueOnce(
+				Response.json( { version: '2.4.0', capabilities: { sidebarSiteReorder } } )
+			);
+			const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+			await connector.init?.();
+			expect( connector.capabilities.sidebarSiteReorder ).toBe( sidebarSiteReorder === true );
+		}
+	);
+
+	it.each( [ undefined, true ] )(
+		'offers checkpoints only when the server reports them (%s)',
+		async ( checkpoints ) => {
+			vi.stubGlobal(
+				'EventSource',
+				class {
+					close() {}
+				}
+			);
+			fetchMock.mockResolvedValueOnce(
+				Response.json( { version: '2.4.0', capabilities: { checkpoints } } )
+			);
+			const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+			await connector.init?.();
+			expect( connector.capabilities.checkpoints ).toBe( checkpoints === true );
+		}
+	);
+
+	it( 'reaches a site’s checkpoints through the server’s routes', async () => {
+		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
+
+		await connector.restoreCheckpoint( 'site 1', 'a1b2' );
+		await connector.deleteCheckpoint( 'site 1', 'a1b2' );
+		await connector.deleteAllCheckpoints( 'site 1' );
+		fetchMock.mockResolvedValueOnce( Response.json( { bytes: 2048 } ) );
+		expect( await connector.getCheckpointStorage( 'site 1' ) ).toBe( 2048 );
+
+		expect(
+			fetchMock.mock.calls.map( ( [ url, init ] ) => [ String( url ), init?.method ?? 'GET' ] )
+		).toEqual( [
+			[ 'http://localhost:8081/api/sites/site%201/checkpoints/a1b2/restore', 'POST' ],
+			[ 'http://localhost:8081/api/sites/site%201/checkpoints/a1b2', 'DELETE' ],
+			[ 'http://localhost:8081/api/sites/site%201/checkpoints', 'DELETE' ],
+			[ 'http://localhost:8081/api/sites/site%201/checkpoints/storage', 'GET' ],
+		] );
+	} );
+
 	it( 'preserves the reply reference on send', async () => {
 		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
 		expect( connector.capabilities.messageReplies ).toBe( true );

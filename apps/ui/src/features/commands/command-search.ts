@@ -2,21 +2,25 @@ import { GROUPS, getGroupLabel } from '@/features/commands/studio-commands';
 import type { GroupId, PaletteCommand } from '@/features/commands/studio-commands';
 import type { CommandGroup } from '@studio/ds';
 
+const scopeOrder = { site: 0, chat: 1, app: 2 };
+
+const byGroupAndScope = ( a: PaletteCommand, b: PaletteCommand ) =>
+	GROUPS.indexOf( a.group ) - GROUPS.indexOf( b.group ) ||
+	scopeOrder[ a.scope ?? 'app' ] - scopeOrder[ b.scope ?? 'app' ];
+
 const byPriority = ( a: PaletteCommand, b: PaletteCommand ) =>
 	( a.priority ?? 0 ) - ( b.priority ?? 0 );
 
 const normalize = ( value: string ) => value.trim().toLocaleLowerCase().replace( /\s+/g, ' ' );
 
 // Commands whose label or an alias contains every typed word rank above those
-// matching only through keywords; groups are ordered by their best match.
+// matching only through keywords within the same group.
 export function matchCommands( commands: PaletteCommand[], query: string ) {
 	const words = normalize( query ).split( ' ' ).filter( Boolean );
 	if ( ! words.length ) {
 		return commands
 			.filter( ( command ) => ! command.searchOnly )
-			.sort(
-				( a, b ) => GROUPS.indexOf( a.group ) - GROUPS.indexOf( b.group ) || byPriority( a, b )
-			);
+			.sort( ( a, b ) => byGroupAndScope( a, b ) || byPriority( a, b ) );
 	}
 	const scored = commands
 		.filter( ( command ) => ! command.browseOnly )
@@ -33,27 +37,20 @@ export function matchCommands( commands: PaletteCommand[], query: string ) {
 			return { command, score };
 		} )
 		.filter( ( match ) => match.score > 0 );
-	const best = new Map< GroupId, number >();
-	for ( const { command, score } of scored ) {
-		best.set( command.group, Math.max( best.get( command.group ) ?? 0, score ) );
-	}
 	return scored
 		.sort(
 			( a, b ) =>
-				best.get( b.command.group )! - best.get( a.command.group )! ||
-				GROUPS.indexOf( a.command.group ) - GROUPS.indexOf( b.command.group ) ||
+				byGroupAndScope( a.command, b.command ) ||
 				b.score - a.score ||
 				byPriority( a.command, b.command )
 		)
 		.map( ( match ) => match.command );
 }
 
-// Keep each group at its first match, including later matches from that group.
+// Message-only chat matches can arrive after the local results.
 export function groupCommands( commands: PaletteCommand[] ): CommandGroup[] {
-	const groups: CommandGroup[] = [];
 	const byGroup = new Map< GroupId, CommandGroup >();
 	for ( const command of commands ) {
-		const label = getGroupLabel( command.group );
 		const item = {
 			value: command.id,
 			label: command.label,
@@ -63,11 +60,11 @@ export function groupCommands( commands: PaletteCommand[] ): CommandGroup[] {
 		};
 		let group = byGroup.get( command.group );
 		if ( ! group ) {
+			const label = getGroupLabel( command.group );
 			group = { label, heading: label, items: [] };
 			byGroup.set( command.group, group );
-			groups.push( group );
 		}
 		group.items.push( item );
 	}
-	return groups;
+	return GROUPS.flatMap( ( id ) => byGroup.get( id ) ?? [] );
 }

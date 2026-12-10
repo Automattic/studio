@@ -1,4 +1,4 @@
-import { Button, IconButton, Menu } from '@studio/ds';
+import { IconButton, Menu } from '@studio/ds';
 import { UpdateIcon } from '@studio/ds/icons';
 import { useMutation } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
@@ -6,50 +6,44 @@ import { clsx } from 'clsx';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAppUpdateStatus, useRetryAppUpdate } from '@/data/queries/use-app-update';
+import type { ReactNode } from 'react';
 import styles from './style.module.css';
 
 export function AppUpdateButton( {
 	className,
 	placement = 'sidebar',
+	menuFallback,
 }: {
 	className?: string;
+	menuFallback?: ReactNode;
 	placement?: 'sidebar' | 'menu';
 } ) {
 	const connector = useConnector();
-	const { data: status } = useAppUpdateStatus();
+	const { data: status, isPending } = useAppUpdateStatus();
 	const retry = useRetryAppUpdate();
 	const install = useMutation( {
 		mutationFn: () => connector.installAppUpdate(),
 		onError: ( error ) =>
-			toast.error( __( 'Couldn’t update Studio' ), { description: error.message } ),
+			toast.error( __( 'Couldn’t update WordPress Studio' ), { description: error.message } ),
 	} );
 
-	if ( ! status || status.state === 'idle' ) return null;
 	if ( placement === 'menu' ) {
-		if ( status.state !== 'ready' ) return null;
+		if ( isPending ) return null;
+		if ( status?.state !== 'ready' ) return menuFallback ?? null;
 		return (
 			<Menu.Item
-				className={ styles.update }
+				className={ className }
 				closeOnClick={ false }
 				disabled={ install.isPending }
 				onClick={ () => install.mutate() }
 			>
-				<span>{ __( 'Update available' ) }</span>
-				<Button
-					render={ <span /> }
-					nativeButton={ false }
-					role="presentation"
-					tabIndex={ -1 }
-					variant="accent"
-					className={ styles.action }
-				>
-					<UpdateIcon data-icon="inline-start" />
-					{ install.isPending ? __( 'Updating…' ) : __( 'Update' ) }
-				</Button>
+				<UpdateIcon />
+				{ install.isPending ? __( 'Updating…' ) : __( 'Restart to update' ) }
 			</Menu.Item>
 		);
 	}
 
+	if ( ! status || status.state === 'idle' ) return null;
 	const checking = status.state === 'checking' || retry.isPending;
 	const downloading = status.state === 'downloading';
 	const failed = status.state === 'error';
@@ -70,7 +64,6 @@ export function AppUpdateButton( {
 			variant="accent"
 			icon={ <UpdateIcon /> }
 			label={ label }
-			tooltipSideOffset={ 4 }
 			tooltipLabel={
 				status.state === 'ready' && ! install.isPending
 					? status.newVersion

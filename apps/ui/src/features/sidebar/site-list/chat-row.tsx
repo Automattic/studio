@@ -1,13 +1,14 @@
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
 	Badge,
-	IconButton,
+	SidebarIconButton,
 	Menu,
 	NotificationDot,
 	SidebarMenuActions,
 	SidebarMenuButton,
 	SidebarMenuItem,
 	SidebarMenuLabel,
+	Spinner,
 	VisuallyHidden,
 } from '@studio/ds';
 import {
@@ -24,7 +25,7 @@ import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { useSessions } from '@/data/queries/use-sessions';
 import { chatPinKey } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { ChatActionsMenuItems, useChatActions, getSessionTitle } from '@/features/chats';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
@@ -66,12 +67,14 @@ export function ChatRow( {
 	itemProps?: ReorderableItemProps;
 } ) {
 	const navigate = useNavigate();
-	const preview = useOptionalSessionPreviewUI();
+	const preview = useSessionPreviewActions();
 	const { data: sites } = useSites();
 	const owner = findAiSessionOwnerSite( sites, session );
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( owner?.id );
-	const { sessionId } = useParams( { strict: false } );
-	const isCurrentChat = session.id === sessionId;
+	const isCurrentChat = useParams( {
+		strict: false,
+		select: ( params ) => params.sessionId === session.id,
+	} );
 	const activity = useSiteAgentActivity( [ session.id ] );
 	const actions = useChatActions( session, isCurrentChat, navigation );
 	const selectable = useSelectableRow( chatPinKey( session.id ) );
@@ -79,6 +82,7 @@ export function ChatRow( {
 	const pressed = useRowPressed( chatPinKey( session.id ) );
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const titleId = useId();
+	const isPreview = !! itemProps?.[ 'data-reorder-preview' ];
 	const title = getSessionTitle( session );
 	const needsInput = activity === 'pending-question';
 
@@ -115,7 +119,7 @@ export function ChatRow( {
 					render={
 						<SidebarMenuItem { ...itemProps } { ...selectable } { ...actions.shortcuts }>
 							<SidebarMenuButton
-								active={ active }
+								active={ active && ! isPreview }
 								inset={ nested }
 								className={ needsInput ? styles.chatNeedsInput : undefined }
 								aria-current={ active ? 'page' : undefined }
@@ -145,7 +149,7 @@ export function ChatRow( {
 								</SidebarMenuLabel>
 								{ session.unread && ! isCurrentChat ? (
 									<NotificationDot
-										position={ needsInput ? 'inline' : 'end' }
+										position={ needsInput || actions.archiveBlocked ? 'inline' : 'end' }
 										label={ __( 'Unread' ) }
 									/>
 								) : null }
@@ -161,23 +165,32 @@ export function ChatRow( {
 									</Badge>
 								) : null }
 							</SidebarMenuButton>
-							{ needsInput ? null : (
-								<SidebarMenuActions showOnHover={ ! active || nested } data-reorder-exclude>
-									<IconButton
-										variant="muted-ghost"
-										size="compact"
-										icon={ actions.archiveBlocked ? null : <ArchiveIcon /> }
-										label={ actions.archiveBlocked ? __( 'Working…' ) : __( 'Archive chat' ) }
-										loading={ actions.archiveBlocked }
-										onClick={ () => void actions.archive() }
-									/>
+							{ needsInput || isPreview ? null : (
+								<SidebarMenuActions
+									className={ styles.chatActions }
+									showOnHover={ ! actions.archiveBlocked && ( ! active || nested ) }
+									data-reorder-exclude
+								>
+									{ ! actions.archiveBlocked && (
+										<SidebarIconButton
+											size="compact"
+											icon={ <ArchiveIcon /> }
+											label={ __( 'Archive chat' ) }
+											onClick={ () => void actions.archive() }
+										/>
+									) }
 									<Menu.Root modal={ false }>
 										<Menu.Trigger
 											render={
-												<IconButton
-													variant="muted-ghost"
+												<SidebarIconButton
 													size="compact"
-													icon={ <EllipsisVerticalIcon /> }
+													icon={
+														actions.archiveBlocked ? (
+															<Spinner aria-hidden="true" />
+														) : (
+															<EllipsisVerticalIcon />
+														)
+													}
 													label={ __( 'More chat actions' ) }
 													aria-describedby={ titleId }
 												/>

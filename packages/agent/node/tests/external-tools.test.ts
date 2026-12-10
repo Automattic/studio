@@ -12,6 +12,7 @@ describe( 'resolveExternalTools', () => {
 		const names = resolveExternalTools( createFakeHost() ).map( ( tool ) => tool.name );
 		expect( names[ 0 ] ).toBe( 'studio_instructions' );
 		expect( names ).toContain( 'present_design_options' );
+		expect( names ).not.toContain( 'confirm_action' );
 	} );
 
 	it( 'adds the declared settings of the core blocks a result shows, from the site the call names, once', async () => {

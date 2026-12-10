@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { textResult } from './utils';
@@ -11,7 +12,7 @@ export const startSiteTool = defineTool(
 	async ( args, context ) => {
 		try {
 			const site = await context.host.sites.resolve( args.nameOrPath );
-			await context.host.sites.start( site, context.onProgress );
+			await context.host.sites.start( site, context.onProgress, context.signal );
 			return textResult( `Site "${ site.name }" started at ${ site.url }` );
 		} catch ( error ) {
 			throw new Error(
@@ -19,5 +20,9 @@ export const startSiteTool = defineTool(
 			);
 		}
 	},
-	{ promptSnippet: 'Start a stopped site', annotations: LOCAL_CHANGE }
+	{
+		promptSnippet: 'Start a stopped site',
+		title: () => __( 'Start a site' ),
+		annotations: LOCAL_CHANGE,
+	}
 );

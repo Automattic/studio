@@ -1,14 +1,113 @@
 .root {
-	--composer-input-inset: var( --space-3_5 );
+	--composer-tray-surface: var( --muted );
 
 	display: flex;
 	flex-direction: column;
 }
 
+/* Continue the tray surface behind the composer's rounded top corners. */
+.root[data-tray-open] {
+	--surface: var( --popover );
+
+	position: relative;
+	isolation: isolate;
+}
+
+/* Paint the full focus ring over the adjoining edge of the command tray. */
+.root[data-tray-open] > .shell {
+	z-index: calc( var( --z-popover ) + 1 );
+}
+
+.root[data-tray-open]::before {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto;
+	height: var( --radius-composer );
+	border-inline: var( --hairline-width ) solid var( --popover-border );
+	background-color: var( --surface );
+	pointer-events: none;
+}
+
+.commandTray {
+	position: relative;
+	border-radius: var( --radius-popup ) var( --radius-popup ) 0 0;
+	box-shadow: none;
+}
+
+.commandTray::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border: var( --hairline-width ) solid var( --popover-border );
+	border-block-end: 0;
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+.traySurface {
+	--tray-inset: var( --space-command-inset );
+	--tray-radius: calc( var( --radius-menu-row ) + var( --tray-inset ) );
+	--surface: var( --composer-tray-surface );
+	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
+	background-color: var( --surface );
+}
+
 .shell {
-	flex-direction: column;
-	align-items: stretch;
+	--action-inset: var( --space-composer-toolbar-inset );
+
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr ) auto;
+	align-items: center;
+	column-gap: var( --space-2 );
 	height: auto;
+}
+
+.shell > :not( .leftActions, .rightActions ) {
+	grid-column: 1 / -1;
+}
+
+.shell[data-chat] {
+	--action-inset: var( --composer-chat-action-inset );
+	border-width: 0;
+	box-shadow: none;
+}
+
+/* Keep the hairline out of the toolbar's 8px inset at every display scale. */
+.shell[data-chat]::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border: var( --input-group-border-width ) solid;
+	border-color: inherit;
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+.shell[data-inline] {
+	grid-template-columns: auto minmax( 0, 1fr ) auto;
+	reading-flow: grid-rows;
+	border-radius: var( --radius-full );
+}
+
+.shell[data-inline] .leftActions {
+	grid-area: 1 / 1;
+}
+
+.shell[data-inline] .inputArea {
+	grid-area: 1 / 2;
+}
+
+.shell[data-inline] .rightActions {
+	grid-area: 1 / 3;
+}
+
+.shell[data-inline] .skillEditor :global( .cm-content ) {
+	padding: var( --space-2 ) 0;
+}
+
+.shell[data-inline] .placeholder {
+	inset-block-start: var( --space-2 );
+	inset-inline: 0;
 }
 
 .fileInput {
@@ -40,75 +139,43 @@
 	pointer-events: none;
 }
 
-.toolbar {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var( --space-2 );
-	min-width: 0;
-	padding: var( --composer-toolbar-inset, var( --space-composer-toolbar-inset ) );
-}
-
 .leftActions,
 .rightActions {
 	display: flex;
+	align-self: end;
+	gap: var( --band-gap );
 	align-items: center;
+	padding-block: var( --action-inset );
 }
 
 .leftActions {
-	flex: 1 1 auto;
+	justify-self: start;
 	min-width: 0;
+	max-width: 100%;
+	padding-inline-start: var( --action-inset );
 	overflow-x: auto;
 	scrollbar-width: none;
 }
 
 .rightActions {
-	flex: 0 0 auto;
-	gap: var( --space-1 );
+	padding-inline-end: var( --action-inset );
 }
 
 .dialogDescription {
 	text-wrap: pretty;
 }
 
-.flyoutChevron {
-	color: var( --muted-foreground );
-	rotate: -90deg;
-}
-
-.flyoutChevron:dir( rtl ) {
-	rotate: 90deg;
-}
-
 .replyContext {
-	--surface: inherit;
-
-	border: var( --border-width ) solid var( --border );
-	background-color: transparent;
 	max-width: none;
-	margin: var( --composer-toolbar-inset ) var( --composer-toolbar-inset ) 0;
-	border-radius: var( --radius-composer-action );
-	padding: 0;
+	margin: var( --composer-attachment-inset ) var( --composer-attachment-inset ) 0;
 }
-.replyTrigger {
-	padding-inline: var( --space-2 ) var( --space-8 );
-	color: var( --muted-foreground );
-}
+
 .replyText {
 	color: var( --muted-foreground );
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	flex: 1;
 	min-width: 0;
 }
-.replyRemove {
-	inset-inline-end: calc( var( --space-control-inset ) - var( --border-width ) );
-	inset-block-start: 50%;
-	translate: 0 -50%;
-	opacity: 1;
-	transform: none;
-	pointer-events: auto;
-}
-
 .skillEditor {
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
@@ -119,7 +186,13 @@
 .skillEditor :global( .cm-scroller ) {
 	font: inherit;
 	max-height: calc( 6lh + 24px );
+	overflow-x: hidden;
 	overflow-y: auto;
+}
+@media ( forced-colors: none ) {
+	.skillEditor :global( .cm-scroller[data-scroll-bottom] ) {
+		mask-image: linear-gradient( to top, transparent, black var( --scroll-fade-bottom ) );
+	}
 }
 .skillEditor :global( .cm-content ) {
 	min-width: 0;
@@ -130,38 +203,24 @@
 .skillEditor :global( .cm-line ) {
 	padding: 0;
 }
-.shell:has( .skillEditor :focus-visible ):not( :has( [aria-invalid='true'] ) ) {
-	border-color: var( --ring );
-	outline: var( --focus-border-width ) solid var( --ring );
-	outline-offset: calc( -1 * var( --input-group-border-width ) );
-}
 .skillLabel {
+	composes: inlineAction from '@studio/ds/focus.module.css';
 	display: inline-flex;
 	max-width: 100%;
 	align-items: baseline;
 	gap: var( --space-1 );
+	margin-inline-end: var( --space-1 );
 	padding: 0;
 	border: 0;
 	background: transparent;
-	color: var( --accent-text );
 	font: inherit;
-	font-weight: 500;
+	font-weight: var( --font-weight-medium );
 	cursor: pointer;
 	overflow-wrap: anywhere;
 }
 .skillLabel svg {
-	width: 1em;
-	height: 1em;
 	align-self: center;
 	flex-shrink: 0;
-}
-.skillLabel:hover {
-	color: var( --accent-text-hover );
-	text-decoration: underline;
-}
-.skillLabel:focus-visible {
-	outline: var( --focus-border-width ) solid var( --ring );
-	border-radius: var( --radius-xs );
 }
 .skillDetails {
 	padding: var( --space-3 );
@@ -170,4 +229,108 @@
 	max-height: var( --available-height );
 	overflow: auto;
 	overflow-wrap: anywhere;
+}
+
+.modelMenu {
+	min-width: min( 12.5rem, var( --available-width ) );
+}
+
+.searchableModelMenu {
+	inline-size: min( 12.5rem, var( --available-width ) );
+	min-inline-size: 0;
+}
+
+.modelResults {
+	overflow-y: auto;
+	max-block-size: min( calc( 5 * var( --control-size ) ), 45vh );
+}
+.searchableModelMenu .modelResults {
+	margin-block-start: var( --space-1 );
+}
+.searchableModelMenu .modelLabel {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.modelDetail {
+	color: var( --muted-foreground );
+}
+
+.modelMenu [data-locked] {
+	color: var( --muted-foreground );
+}
+
+.lockedIcon {
+	margin-inline-start: auto;
+	color: var( --destructive );
+}
+
+.modelEmpty {
+	composes: modelDetail;
+	padding: var( --space-4 ) var( --space-5 );
+	font-size: var( --text-xs );
+	text-align: center;
+}
+
+.effortValue {
+	composes: modelDetail;
+	flex: 1;
+	text-align: end;
+}
+
+.modelChoice {
+	position: relative;
+	border-radius: var( --radius-menu-row );
+}
+
+.modelChoice:is( :hover, :focus-within, :has( [data-highlighted] ) ) {
+	background-color: var( --hover );
+}
+
+.modelChoice > [data-highlighted] {
+	background-color: transparent;
+}
+
+.modelChoice > [role='menuitemradio'] {
+	padding-inline-end: var( --control-size );
+}
+
+.modelPin {
+	composes: control from '@studio/ds/focus.module.css';
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 0;
+	width: var( --control-size );
+	justify-content: center;
+	padding: 0;
+	color: var( --muted-foreground );
+}
+
+.modelPin[data-highlighted] {
+	color: var( --foreground );
+}
+
+.modelPin > svg {
+	color: inherit;
+}
+
+@media ( hover: hover ) {
+	.modelPin:hover {
+		outline-color: transparent;
+	}
+
+	.modelChoice > [role='menuitemradio'][aria-checked='true'] {
+		padding-inline-end: var( --control-icon-padding );
+	}
+
+	.modelChoice:is( :hover, :has( .modelPin:focus-visible ) )
+		> [role='menuitemradio']
+		> [data-icon='inline-end'] {
+		visibility: hidden;
+	}
+
+	.modelChoice:not( :hover, :has( .modelPin:focus-visible ) ) > .modelPin {
+		opacity: 0;
+		pointer-events: none;
+	}
 }

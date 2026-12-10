@@ -24,6 +24,8 @@ import { openBlueprint } from '@studio/blueprints/node';
 
 `fetchLibraryBlueprints( { locale } )` lists the Blueprint Library from WordPress.com, in the user's language. Each `LibraryBlueprint` has what a gallery shows (`slug`, `title`, `excerpt`, `image`, `playgroundUrl`), the Blueprint itself, and `bundleUrl` when its steps use files that ship beside it in a zip. The `blueprint` field is only loosely checked, so open the entry before running it.
 
+`fetchStudioBlueprints( { locale } )` supplies the app gallery. It returns Blueprints assigned to the Studio category or one of its direct children. Each entry’s `categories` lists its Studio child terms by slug and name, and `images` contains gallery screenshots when the Library provides them.
+
 ## Checking and reading a Blueprint
 
 `validateBlueprint( data )` checks data against Playground's Blueprint v1 schema and returns it as a `Blueprint`, or throws a translated message naming the first problem (`"name" is not a valid Blueprint property at /steps/2`). It checks the shape only: whether a plugin exists or a bundled file is in the zip shows when the Blueprint runs.

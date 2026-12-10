@@ -27,6 +27,8 @@ export function renderConversation(
 				pendingQuestions={ new Set() }
 				pendingAnswers={ {} }
 				freeFormQuestion={ null }
+				shownQuestion={ null }
+				onShowQuestion={ vi.fn() }
 				onAnswerQuestion={ vi.fn() }
 				onChooseFreeForm={ vi.fn() }
 				{ ...props }
@@ -67,6 +69,7 @@ function InteractiveConversation( {
 	onAnswerQuestion: ( question: string, label: string ) => void;
 } ) {
 	const [ pendingAnswers, setPendingAnswers ] = useState< Record< string, string > >( {} );
+	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
 
 	return (
 		<Conversation
@@ -76,6 +79,8 @@ function InteractiveConversation( {
 			pendingQuestions={ new Set( pendingQuestionTexts ) }
 			pendingAnswers={ pendingAnswers }
 			freeFormQuestion={ null }
+			shownQuestion={ shownQuestion }
+			onShowQuestion={ setShownQuestion }
 			onAnswerQuestion={ ( question, label ) => {
 				onAnswerQuestion( question, label );
 				setPendingAnswers( ( answers ) => ( { ...answers, [ question ]: label } ) );
@@ -92,7 +97,6 @@ export function loadedSession( entries: SessionEntry[] ): LoadedAiSession {
 			filePath: '/tmp/session-1.json',
 			createdAt: '2026-06-05T12:00:00.000Z',
 			updatedAt: '2026-06-05T12:00:00.000Z',
-			activeEnvironment: 'local',
 			eventCount: entries.length,
 		},
 		entries,

@@ -7,9 +7,10 @@ import {
 	historyKeymap,
 	isolateHistory,
 } from '@codemirror/commands';
-import { Transaction } from '@codemirror/state';
+import { Annotation, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { Popover } from '@studio/ds';
+import { useScrollFade } from '@studio/ds/hooks';
 import {
 	useId,
 	useImperativeHandle,
@@ -75,6 +76,7 @@ function SkillLabel( {
 interface Props {
 	ref: Ref< ComposerEditorHandle >;
 	value: string;
+	draftBeforeSearch?: string;
 	skills: SkillSlashCommand[];
 	onChange: ( value: string, endsInSkill?: boolean ) => void;
 	onPaste: ClipboardEventHandler;
@@ -83,10 +85,37 @@ interface Props {
 	aria: AriaAttributes;
 }
 
+const restoringDraft = Annotation.define< boolean >();
+
+function replaceEditorText(
+	editor: EditorView,
+	value: string,
+	annotations: Annotation< unknown >[]
+) {
+	const text = editor.state.doc.toString();
+	let start = 0;
+	while ( start < text.length && start < value.length && text[ start ] === value[ start ] ) {
+		start++;
+	}
+	let oldEnd = text.length;
+	let newEnd = value.length;
+	while ( oldEnd > start && newEnd > start && text[ oldEnd - 1 ] === value[ newEnd - 1 ] ) {
+		oldEnd--;
+		newEnd--;
+	}
+	editor.dispatch( {
+		changes: { from: start, to: oldEnd, insert: value.slice( start, newEnd ) },
+		selection: { anchor: value.length },
+		annotations,
+	} );
+}
+
 export function SkillEditor( { ref, ...props }: Props ) {
 	const host = useRef< HTMLDivElement >( null );
+	const setScrollElement = useScrollFade< HTMLElement >();
 	const view = useRef< EditorView | null >( null );
 	const latest = useRef( props );
+	const draftBeforeSearch = useRef( props.draftBeforeSearch );
 	const [ widgets, setWidgets ] = useState( () => new Map< HTMLElement, SkillSlashCommand >() );
 
 	function setSelectionRange( start: number, end: number ) {
@@ -137,7 +166,13 @@ export function SkillEditor( { ref, ...props }: Props ) {
 			extensions: [
 				tokens,
 				EditorView.lineWrapping,
+				EditorView.contentAttributes.of( { 'data-slot': 'input-group-control' } ),
 				history(),
+				EditorState.transactionExtender.of( ( transaction ) =>
+					transaction.docChanged && latest.current.draftBeforeSearch !== undefined
+						? { annotations: Transaction.addToHistory.of( false ) }
+						: null
+				),
 				keymap.of( [
 					...historyKeymap,
 					{ key: 'ArrowLeft', run: cursorCharLeft },
@@ -146,7 +181,13 @@ export function SkillEditor( { ref, ...props }: Props ) {
 					{ key: 'Delete', run: deleteCharForward },
 				] ),
 				EditorView.updateListener.of( ( update ) => {
-					if ( update.docChanged && update.state.doc.toString() !== latest.current.value )
+					if (
+						update.docChanged &&
+						! update.transactions.some( ( transaction ) =>
+							transaction.annotation( restoringDraft )
+						) &&
+						update.state.doc.toString() !== latest.current.value
+					)
 						latest.current.onChange(
 							update.state.doc.toString(),
 							endsWithSkill( update.view.plugin( tokens )?.ranges, update.state.doc.length )
@@ -155,11 +196,13 @@ export function SkillEditor( { ref, ...props }: Props ) {
 			],
 		} );
 		view.current = editor;
+		setScrollElement( editor.scrollDOM );
 		return () => {
 			view.current = null;
+			setScrollElement( null );
 			editor.destroy();
 		};
-	}, [] );
+	}, [ setScrollElement ] );
 
 	const catalog = JSON.stringify( props.skills );
 	useLayoutEffect( () => {
@@ -172,15 +215,27 @@ export function SkillEditor( { ref, ...props }: Props ) {
 	useLayoutEffect( () => {
 		const editor = view.current;
 		if ( ! editor ) return;
+		const previousDraft = draftBeforeSearch.current;
+		draftBeforeSearch.current = props.draftBeforeSearch;
+		if (
+			previousDraft !== undefined &&
+			props.draftBeforeSearch === undefined &&
+			previousDraft !== editor.state.doc.toString()
+		) {
+			// Remove the temporary fragment before recording a selected skill or a regular edit.
+			replaceEditorText( editor, previousDraft, [
+				restoringDraft.of( true ),
+				Transaction.addToHistory.of( false ),
+			] );
+		}
 		const text = editor.state.doc.toString();
 		if ( text !== props.value ) {
-			editor.dispatch( {
-				changes: { from: 0, to: text.length, insert: props.value },
-				selection: { anchor: props.value.length },
-				annotations: [ Transaction.addToHistory.of( !! props.value ), isolateHistory.of( 'full' ) ],
-			} );
+			replaceEditorText( editor, props.value, [
+				Transaction.addToHistory.of( props.draftBeforeSearch === undefined && !! props.value ),
+				isolateHistory.of( 'full' ),
+			] );
 		}
-	}, [ props.value ] );
+	}, [ props.draftBeforeSearch, props.value ] );
 
 	useLayoutEffect( () => {
 		const editor = view.current;

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { resolveSettingsLink } from '@/data/settings-sections';
 import { SettingsLinkContext } from '@/features/settings/settings-dialog/context';
@@ -24,9 +25,24 @@ describe( 'setting link labels', () => {
 	it( 'copies the stable link and keeps the label accessible', async () => {
 		const { button, connector } = await renderLabel();
 		fireEvent.click( button );
-		expect( await screen.findByText( 'Copied' ) ).toBeInTheDocument();
+		await waitFor( () => expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Copied' ) );
+		expect( button ).toHaveAccessibleName( 'Copy link to Language' );
+		fireEvent.click( button );
+		expect( connector.copyText ).toHaveBeenCalledTimes( 2 );
 		expect( connector.copyText ).toHaveBeenCalledWith( 'wp-studio://app/v1/settings?id=language' );
 		expect( screen.getByRole( 'textbox', { name: 'Language' } ) ).toBeInTheDocument();
+	} );
+
+	it( 'dismisses the copy tooltip with Escape while the checkmark is still visible', async () => {
+		const { button } = await renderLabel();
+		const user = userEvent.setup();
+		await user.hover( button );
+		await screen.findByText( 'Copy link to Language' );
+		await user.click( button );
+		await screen.findByText( 'Copied', { selector: '[data-slot="tooltip-content"][data-open]' } );
+		await user.keyboard( '{Escape}' );
+		expect( button ).not.toHaveAttribute( 'data-popup-open' );
+		expect( button ).toHaveAttribute( 'data-copied' );
 	} );
 
 	it( 'leaves site labels and dynamic labels without link buttons', async () => {

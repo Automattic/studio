@@ -11,7 +11,7 @@ import { extractZip } from '../packages/common/lib/extract-zip.ts';
 import { fetch, sharedDispatcher, throwForHttpStatus, withRetry } from './lib/with-retry.ts';
 import { hashFile, listFiles, zipFiles } from './lib/zip-files.ts';
 
-const SQLITE_DATABASE_INTEGRATION_VERSION = 'v3.1.3';
+const SQLITE_DATABASE_INTEGRATION_VERSION = 'v3.2.0';
 const SQLITE_DATABASE_INTEGRATION_RELEASE_URL = `https://github.com/WordPress/sqlite-database-integration/releases/download/${ SQLITE_DATABASE_INTEGRATION_VERSION }/plugin-sqlite-database-integration.zip`;
 
 async function fetchWithRetry( name: string, url: string ): Promise< Buffer > {
@@ -37,10 +37,11 @@ const LEGACY_EXTRACTED_PATHS = [ 'phpmyadmin', 'wordpress-importer', 'simply-sta
 );
 
 // Pinned so builds are reproducible. Bump deliberately.
+const WP_CLI_VERSION = '3.0.1';
 const WORDPRESS_IMPORTER_VERSION = '0.9.5';
 const SIMPLY_STATIC_VERSION = '3.8.14';
 // Used only when the latest release cannot be looked up (no GitHub API access).
-const SQLITE_COMMAND_FALLBACK_VERSION = 'v1.1.12';
+const SQLITE_COMMAND_FALLBACK_VERSION = 'v1.1.13';
 const PHPMYADMIN_PATCH_FILES_PATH = path.join( import.meta.dirname, '..', 'apps', 'cli', 'php' );
 const PHPMYADMIN_LOCAL_PATCH_FILES = new Map< string, string >( [
 	[ 'config.inc.php', path.join( PHPMYADMIN_PATCH_FILES_PATH, 'config.inc.php' ) ],
@@ -111,8 +112,9 @@ const FILES_TO_DOWNLOAD: FileToDownload[] = [
 	},
 	{
 		name: 'wp-cli',
-		description: 'WP-CLI phar file',
-		getUrl: () => 'https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar',
+		description: `WP-CLI ${ WP_CLI_VERSION }`,
+		getUrl: () =>
+			`https://github.com/wp-cli/wp-cli/releases/download/v${ WP_CLI_VERSION }/wp-cli-${ WP_CLI_VERSION }.phar`,
 		destinationPath: path.join( WP_SERVER_FILES_PATH, 'wp-cli' ),
 	},
 	{

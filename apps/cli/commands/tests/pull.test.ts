@@ -42,6 +42,8 @@ vi.mock( '@studio/common/lib/auth-token', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/auth-token') >() ),
 	readAuthToken: vi.fn(),
 } ) );
+// The sites here aren't real WordPress folders; the store has its own tests.
+vi.mock( 'cli/lib/checkpoints' );
 vi.mock( 'cli/lib/pull/reprint-key', () => ( {
 	ensureReprintKey: vi.fn(),
 	reprintKeyArgs: () => [ '--private-key-path=/machine/reprint-key.pem' ],
@@ -848,6 +850,69 @@ describe( 'CLI: studio pull single pull phase', () => {
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
+
+	it( 'resumes an interrupted pull-db without running pull-files again', async () => {
+		const technicalSiteDirectory = fs.mkdtempSync(
+			path.join( os.tmpdir(), 'studio-import-pull-resume-' )
+		);
+		const stateDirectory = path.join( technicalSiteDirectory, 'state' );
+		const rawDirectory = path.join( technicalSiteDirectory, 'raw' );
+		const runtimeDirectory = path.join( technicalSiteDirectory, 'runtime' );
+		fs.mkdirSync( stateDirectory, { recursive: true } );
+		fs.mkdirSync( rawDirectory, { recursive: true } );
+
+		// The first pull-db stops partway. Reprint then refuses `pull-files` until pull-db resumes.
+		let pullDbFails = true;
+		const reprint = vi
+			.spyOn( reprintClient, 'runReprintCommandUntilComplete' )
+			.mockImplementation( async ( args ) => {
+				if ( args[ 0 ] === 'pull-db' && pullDbFails ) {
+					pullDbFails = false;
+					throw new Error( 'SQL execution error at statement 2' );
+				}
+				return { stdout: '{"ok":true}', stderr: '', exitCode: 0 };
+			} );
+
+		const metadata = {
+			sitePath: path.join( technicalSiteDirectory, 'site' ),
+			technicalSiteDirectory,
+			rawDirectory,
+			stateDirectory,
+			runtimeDirectory,
+			runtimeBlueprintPath: path.join( runtimeDirectory, 'blueprint.json' ),
+			localUrl: 'http://localhost:8881',
+		} as never;
+		const reprintMetadata = {
+			...emptyReprintMetadata,
+			sourceSite: {
+				...emptyReprintMetadata.sourceSite,
+				contentDirectory: '/srv/htdocs/wp-content',
+			},
+		};
+		const pull = () =>
+			runFullPull(
+				metadata,
+				'https://example.com/?reprint-api-jetpack',
+				false,
+				true,
+				{},
+				reprintMetadata
+			);
+
+		await expect( pull() ).rejects.toThrow( 'SQL execution error' );
+		reprint.mockClear();
+		await pull();
+
+		const commands = reprint.mock.calls.map( ( call ) => ( call[ 0 ] as string[] )[ 0 ] );
+		expect( commands ).toEqual( [
+			'pull-db',
+			'merge-wp-content',
+			'flat-docroot',
+			'apply-runtime',
+		] );
+
+		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+	} );
 } );
 
 describe( 'CLI: studio pull requires an existing site', () => {
@@ -964,6 +1029,32 @@ describe( 'CLI: studio pull requires an existing site', () => {
 		expect( config.sites[ 0 ].technicalSiteDirectory ).toBe(
 			path.join( pullsRoot(), 'existing-id' )
 		);
+	} );
+
+	it( 'says what it would pull on a dry run, before reaching the remote', async () => {
+		const { runCommand } = await loadRunCommandWithFakeHome();
+		mockWpComPullSource();
+		const sitePath = path.join( fakeHome, 'Studio', 'Existing-Site' );
+		seedConfigSites( fakeHome, [ makeSiteRecord( { name: 'Existing Site', path: sitePath } ) ] );
+		const reprint = await import( 'cli/lib/pull/reprint-client' );
+		const reprintSpy = vi.spyOn( reprint, 'runReprintCommandUntilComplete' );
+		const logged = vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+
+		await expect(
+			runCommand( sitePath, 'https://example.com', false, { skipDatabase: true }, undefined, {
+				dryRun: true,
+			} )
+		).resolves.toBeUndefined();
+
+		expect( logged.mock.calls.flat().join( '\n' ) ).toContain(
+			'Pull Example (https://example.com) into "Existing Site"\nEnvironment: Production\nReplaces in the local site: files'
+		);
+		const { ensureReprintKey } = await import( 'cli/lib/pull/reprint-key' );
+		expect( ensureReprintKey ).not.toHaveBeenCalled();
+		expect( reprintSpy ).not.toHaveBeenCalled();
+		expect( fs.existsSync( pullsRoot() ) ).toBe( false );
+		const { saveCheckpointBefore } = await import( 'cli/lib/checkpoints' );
+		expect( saveCheckpointBefore ).not.toHaveBeenCalled();
 	} );
 
 	it( 'reports the Reprint source environment without inferring it from wpcomstaging.com', async () => {

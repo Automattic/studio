@@ -21,6 +21,10 @@ import {
 	formatTopUpOptionCreditsLabel,
 } from '@studio/common/lib/studio-assistant-top-up-pricing';
 import {
+	readAgentAutoMode,
+	writeUserPreferences,
+} from '@studio/common/lib/user-settings/user-preferences';
+import {
 	AI_PROVIDER_IDS,
 	findAiModel,
 	getAiModels,
@@ -42,6 +46,7 @@ import { runCommand as runPushCommand } from 'cli/commands/push';
 import { openBrowser } from 'cli/lib/browser';
 import { getAppLocale } from 'cli/lib/i18n';
 import { isProviderConnected } from 'cli/lib/providers';
+import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotLink, getSnapshotsFromConfig, isSnapshotExpired } from 'cli/lib/snapshots';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
 import { recordTracksEvent } from 'cli/lib/tracks';
@@ -175,8 +180,51 @@ async function pickProvider< Id extends ProviderId >(
 	return ids.find( ( id ) => getProvider( id ).label === selected );
 }
 
+// askUser() returns the chosen label, so each label must be unique.
+function getPublishSiteOptions< T extends { id: number; name: string; url: string } >(
+	sites: T[]
+): Array< { label: string; description: string; site: T } > {
+	const countBy = ( values: string[] ) => {
+		const counts = new Map< string, number >();
+		for ( const value of values ) {
+			counts.set( value, ( counts.get( value ) ?? 0 ) + 1 );
+		}
+		return counts;
+	};
+	const nameCounts = countBy( sites.map( ( s ) => s.name ) );
+	const withUrl = sites.map( ( s ) =>
+		( nameCounts.get( s.name ) ?? 0 ) > 1 ? `${ s.name } (${ s.url })` : s.name
+	);
+	const labelCounts = countBy( withUrl );
+	return sites.map( ( s, i ) => ( {
+		label:
+			( labelCounts.get( withUrl[ i ] ) ?? 0 ) > 1 ? `${ withUrl[ i ] } #${ s.id }` : withUrl[ i ],
+		description: s.url,
+		site: s,
+	} ) );
+}
+
 export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 	{ name: 'queue', description: __( 'Queue a message or manage queued work' ) },
+	{
+		name: 'auto',
+		description: __( 'Switch between Ask and Auto for actions that delete or replace your work' ),
+		handler: async ( _prompt, ctx ) => {
+			const on = ! ( await readAgentAutoMode() );
+			await writeUserPreferences( { agentAutoMode: on }, { sitesRoot: STUDIO_SITES_ROOT } );
+			ctx.ui.setAutoMode( on );
+			ctx.ui.showInfo(
+				on
+					? __(
+							'Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.'
+					  )
+					: __(
+							'Ask is on: Studio Code asks before it deletes or replaces work you didn’t ask it to.'
+					  )
+			);
+			return 'continue';
+		},
+	},
 	{
 		name: 'browser',
 		description: __( 'Open the active site in the browser' ),
@@ -722,21 +770,36 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 				}
 
 				// Let the user pick which site to publish to.
-				const siteOptions = syncable.map( ( s ) => ( {
-					label: s.name,
-					description: s.url,
-				} ) );
+				const siteOptions = getPublishSiteOptions( syncable );
 				ctx.ui.setBusy( false );
 				const answer = await ctx.ui.askUser( [
 					{
 						question: __( 'Select a WordPress.com site to publish to' ),
-						options: siteOptions,
+						options: siteOptions.map( ( { label, description } ) => ( { label, description } ) ),
 					},
 				] );
-				const selectedName = Object.values( answer )[ 0 ] as string;
-				const remoteSite = syncable.find( ( s ) => s.name === selectedName );
+				const selectedLabel = Object.values( answer )[ 0 ] as string;
+				const remoteSite = siteOptions.find( ( option ) => option.label === selectedLabel )?.site;
 				if ( ! remoteSite ) {
 					ctx.ui.showInfo( __( 'No site selected.' ) );
+					return 'continue';
+				}
+
+				const publishLabel = __( 'Publish' );
+				const confirmation = await ctx.ui.askUser( [
+					{
+						question: sprintf(
+							__( 'Publish to %s? This replaces the content of that site.' ),
+							remoteSite.url
+						),
+						options: [
+							{ label: publishLabel, description: remoteSite.url },
+							{ label: __( 'Cancel' ), description: '' },
+						],
+					},
+				] );
+				if ( Object.values( confirmation )[ 0 ] !== publishLabel ) {
+					ctx.ui.showInfo( __( 'Publish canceled.' ) );
 					return 'continue';
 				}
 

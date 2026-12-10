@@ -4,6 +4,7 @@
 	flex-direction: column;
 	gap: var( --space-4 );
 	margin-top: auto;
+	padding-bottom: var( --space-3 );
 }
 
 .privacy::before {
@@ -16,18 +17,22 @@
 
 .analytics {
 	justify-content: center;
-	text-align: center;
+	column-gap: var( --space-3 );
 }
 
 .analyticsLabel {
 	flex: 0 1 auto;
+	max-inline-size: 38ch;
+	text-align: start;
+	text-wrap: balance;
 	color: var( --muted-foreground );
 	font-size: var( --text-xxs );
 	line-height: var( --leading-normal );
 }
 
 .legal {
-	padding: 0 var( --space-8 ) var( --space-2 );
+	max-width: 320px;
+	margin: 0 0 var( --space-3 );
 	text-align: center;
 	color: var( --muted-foreground );
 	font-size: var( --text-xxs );

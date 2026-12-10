@@ -1,6 +1,6 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
-import { TooltipAppearanceProvider, VisuallyHidden } from '@studio/ds';
+import { VisuallyHidden } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
@@ -55,8 +55,6 @@ import {
 	subscribePreviewOpenLink,
 	type WebviewTag,
 } from './preview-surface/webview';
-import { getPreviewThemeStyle } from './preview-theme';
-import themeStyles from './preview-theme.module.css';
 import { getFitScale } from './responsive-preview/settings';
 import { ResponsiveToolbar } from './responsive-preview/toolbar';
 import styles from './style.module.css';
@@ -127,7 +125,7 @@ function SitePreviewContent( {
 	const stopPending = useIsSiteStopping( site.id );
 	const live = !! liveUrl;
 	// This window's own start or stop lands before the CLI records it.
-	const isRestarting = useIsSiteRestarting( site.id ) && ! live;
+	const isRestarting = useIsSiteRestarting( site ) && ! live;
 	const isStarting = ! live && ( isRestarting || startPending || operation === 'start' );
 	const isStopping = ! live && ! isRestarting && ( stopPending || operation === 'stop' );
 	const siteUrl = liveUrl ?? getSiteUrl( site );
@@ -360,14 +358,15 @@ function SitePreviewContent( {
 	const handleAnnotationToolEvent = annotationTools.handleEvent;
 	const discard = useCallback( () => discardAnnotations( site.id ), [ site.id ] );
 	const capturePage = usePreviewCapture( site.id, siteUrl, viewportRef );
+	const captureReloadVersion = `${ surfaces.site?.reloadNonce }:${ surfaces.site?.reloadCommandId }`;
 	const handleSurfaceLoad = useCallback(
 		( key: PreviewSurfaceKey, url: string, guestId?: number ) => {
 			reveal();
 			if ( key === 'site' && ! live && ! inactive ) {
-				capturePage( url, guestId );
+				capturePage( url, captureReloadVersion, guestId );
 			}
 		},
-		[ capturePage, live, reveal, inactive ]
+		[ capturePage, captureReloadVersion, live, reveal, inactive ]
 	);
 	const handleSurfaceBrowserState = useCallback(
 		( key: PreviewSurfaceKey, browser: BrowserNavigationState ) => {
@@ -478,21 +477,9 @@ function SitePreviewContent( {
 		  }
 		: undefined;
 
-	const themeStyle =
-		! responsiveEnabled && ! blank && canPreview && ! rendered && ! browserState.failed
-			? getPreviewThemeStyle( activeSurface?.themeColor ?? null )
-			: undefined;
-	const tooltipAppearance = themeStyle
-		? {
-				className: themeStyles.popup,
-				style: themeStyle,
-				colorScheme: themeStyle[ '--preview-theme-color-scheme' ],
-		  }
-		: undefined;
 	const header = (
 		<PreviewHeader
 			inactive={ inactive }
-			themeStyle={ themeStyle }
 			site={ site }
 			siteUrl={ siteUrl }
 			path={ safePath }
@@ -531,27 +518,29 @@ function SitePreviewContent( {
 		<aside
 			className={ styles.root }
 			data-browser-bar={ showBrowserBar || undefined }
-			style={ themeStyle }
 			aria-label={ __( 'Panel' ) }
 		>
-			<div className={ styles.chrome } data-preview-theme={ !! themeStyle || undefined }>
-				<TooltipAppearanceProvider value={ tooltipAppearance }>
-					{ showBrowserBar && activeSurfaceKey !== 'email' ? header : null }
-				</TooltipAppearanceProvider>
-				{ showBrowserBar && responsiveEnabled ? (
-					<ResponsiveToolbar
-						siteId={ site.id }
-						settings={ responsiveSettings }
-						fitScale={ fitScale }
-						active={ responsiveActive }
-					/>
-				) : null }
-			</div>
+			{ showBrowserBar && activeSurfaceKey !== 'email' ? header : null }
+			{ showBrowserBar && responsiveEnabled ? (
+				<ResponsiveToolbar
+					siteId={ site.id }
+					settings={ responsiveSettings }
+					fitScale={ fitScale }
+					active={ responsiveActive }
+				/>
+			) : null }
 			<div className={ styles.body }>
 				<div
 					ref={ viewportRef }
 					className={ styles.previewViewport }
-					onScrollCapture={ () => setAnnotationAnchor( null ) }
+					onScrollCapture={ ( event ) => {
+						if (
+							event.target instanceof Element &&
+							event.target.closest( '[data-annotation-overlay]' )
+						)
+							return;
+						setAnnotationAnchor( null );
+					} }
 				>
 					{ ! blank &&
 						canPreview &&
@@ -641,7 +630,6 @@ function SitePreviewContent( {
 											annotationTool={ annotationTools.tool }
 											clearSelection={ annotationTools.clearSelection }
 											browserCommand={ surface.browserCommand }
-											onThemeColorChange={ ( themeColor ) => patchSurface( key, { themeColor } ) }
 											onBrowserStateChange={ ( state ) => handleSurfaceBrowserState( key, state ) }
 											onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
 											onAdminBarVisibilityChange={
@@ -660,8 +648,6 @@ function SitePreviewContent( {
 											src={ `${ siteUrl }${ surface.requestedPath }` }
 											title={ site.name }
 											browserCommand={ surface.browserCommand }
-											themeColorActive={ active && ! inactive && ! collapsed }
-											onThemeColorChange={ ( themeColor ) => patchSurface( key, { themeColor } ) }
 											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
 											onAdminBarVisibilityChange={
 												key === 'site' && ! live

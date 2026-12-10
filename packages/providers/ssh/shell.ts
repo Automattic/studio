@@ -25,12 +25,15 @@ export interface SshConnection extends SshTarget {
 
 /**
  * Shell lines that set `$base` to where Studio keeps its files on the server: the login user's home,
- * unless the site's folder holds it, where the web server might serve them.
+ * unless the site's folder holds it, where the web server might serve them. WP Engine deletes what a
+ * session writes outside the site's folder, and keeps `_wpeprivate` in it off the web.
  */
 function studioBase( sitePath: string ): string {
 	return `root=$(cd ${ shellQuote( sitePath ) } && pwd -P)
 home=$(cd ~ && pwd -P)
-case "$home/" in "$root"/*) base=\${TMPDIR:-/tmp} ;; *) base=$home ;; esac`;
+if [ -d "$root/_wpeprivate" ] && [ -w "$root/_wpeprivate" ]; then base=$root/_wpeprivate
+else case "$home/" in "$root"/*) base=\${TMPDIR:-/tmp} ;; *) base=$home ;; esac
+fi`;
 }
 
 // Shell lines that set `$dir` to the folder of a push or pull named `run`.
@@ -56,7 +59,7 @@ if [ ! -e wp-includes/version.php ] && [ -L wp-load.php ]; then
 	studio_core=$(dirname "$(readlink wp-load.php)")
 	case "$studio_core" in /*) ;; *) studio_core=${ shellQuote( path ) }/$studio_core ;; esac
 fi
-studio_wp() { ${ php } "$base/.studio-sync/${ wpCli }" \${studio_core:+"--path=$studio_core"} $( [ "$(id -u)" != 0 ] || echo --allow-root ) --skip-plugins --skip-themes "$@"; }`;
+studio_wp() { ${ php } -d memory_limit=-1 "$base/.studio-sync/${ wpCli }" \${studio_core:+"--path=$studio_core"} $( [ "$(id -u)" != 0 ] || echo --allow-root ) --skip-plugins --skip-themes "$@"; }`;
 }
 
 // Windows ships the OpenSSH client, which an app's PATH doesn't always include.
@@ -109,20 +112,46 @@ function sshArgs(
 		...( port ? [ '-p', String( port ) ] : [] ),
 		'--',
 		destination,
-		command,
+		// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes
+		// back as 254.
+		oneLine( `(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"` ),
 	];
 }
 
-function sshError( target: SshHost, exitCode: number | null, stderr: string ): RemoteSiteError {
+/**
+ * Runs a script in `sh`, whatever the login shell, from a line that no SSH gateway changes. Some,
+ * such as WP Engine's, split a command as a shell would, dropping its quotes and backslashes, and
+ * join the words back with spaces. The script travels as `printf` octal escapes, whose backslash
+ * `tr` makes from the range `Z-]`.
+ */
+function oneLine( script: string ): string {
+	const format = Array.from( Buffer.from( script ), ( byte ) => {
+		const char = String.fromCharCode( byte );
+		if ( char === '%' ) {
+			return '%%';
+		}
+		return /[\w.,:/+@=-]/.test( char ) ? char : '${b}' + byte.toString( 8 ).padStart( 3, '0' );
+	} ).join( '' );
+	return `set -f;b=$(echo C|LC_ALL=C tr A-D Z-]);IFS=;exec sh -c $(printf ${ format })`;
+}
+
+const lastLine = ( text: string ) =>
+	text
+		.trim()
+		.split( '\n' )
+		.pop()
+		?.replace( /^Error:\s*/, '' ) ?? '';
+
+function sshError(
+	target: SshHost,
+	exitCode: number | null,
+	stderr: string,
+	stdout = ''
+): RemoteSiteError {
 	const hostname = target.destination.replace( /^.*@/, '' );
 	// How known_hosts names it: a host on another port is `[host]:port`.
 	const host = target.port ? `[${ hostname }]:${ target.port }` : hostname;
-	const detail =
-		stderr
-			.trim()
-			.split( '\n' )
-			.pop()
-			?.replace( /^Error:\s*/, '' ) ?? '';
+	const detail = lastLine( stderr );
 	if ( exitCode === 255 ) {
 		if ( stderr.includes( 'Host key verification failed' ) ) {
 			return new RemoteSiteError(
@@ -158,12 +187,18 @@ function sshError( target: SshHost, exitCode: number | null, stderr: string ): R
 			);
 		}
 		return new RemoteSiteError(
-			sprintf(
-				// translators: 1: an SSH destination, 2: the error ssh reported
-				__( 'Could not connect to %1$s over SSH: %2$s' ),
-				target.destination,
-				detail
-			),
+			detail
+				? sprintf(
+						// translators: 1: an SSH destination, 2: the error ssh reported
+						__( 'Could not connect to %1$s over SSH: %2$s' ),
+						target.destination,
+						detail
+				  )
+				: sprintf(
+						// translators: %s: an SSH destination
+						__( 'The SSH connection to %s closed unexpectedly.' ),
+						target.destination
+				  ),
 			'ssh_connect'
 		);
 	}
@@ -179,7 +214,11 @@ function sshError( target: SshHost, exitCode: number | null, stderr: string ): R
 			'ssh_wp_cli'
 		);
 	}
-	return new RemoteSiteError( detail || __( 'The command on the server failed.' ), 'ssh_command' );
+	// PHP prints a fatal error to stdout.
+	return new RemoteSiteError(
+		detail || lastLine( stdout ) || __( 'The command on the server failed.' ),
+		'ssh_command'
+	);
 }
 
 function spawnError( error: NodeJS.ErrnoException ): Error {
@@ -240,7 +279,7 @@ export function runSsh(
 		child.on( 'close', ( exitCode ) => {
 			if ( exitCode !== 0 ) {
 				void output?.abort().catch( () => undefined );
-				reject( sshError( target, exitCode, stderr ) );
+				reject( sshError( target, exitCode, stderr, stdout ) );
 			} else if ( output ) {
 				output.close().then( () => resolve( '' ), reject );
 			} else {

@@ -11,8 +11,9 @@ import { SessionUIProvider } from '@/data/use-session-ui';
 import { useAppMenuNavigation } from '@/features/commands';
 import { useAiCreditsPurchaseResult } from '@/features/credits';
 import { FeedbackDialog } from '@/features/feedback';
-import { WelcomeDialog } from '@/features/onboarding';
-import { WapuuWorldMount, SettingsDialog } from '@/features/settings';
+import { UsageNotice, WelcomeDialog } from '@/features/onboarding';
+import { Tour } from '@/features/tour';
+import { WapuuWorldMount, SettingsDialog, StandaloneProviderConnection } from '@/features/settings';
 import { AddSiteDialog, isAddSiteSection } from '@/features/sites';
 import type { AiSessionSummary, Connector, SiteDetails } from '@/data/core';
 import type { SettingsSectionId } from '@/data/settings-sections';
@@ -20,6 +21,7 @@ import type { AddSiteSection } from '@/features/sites';
 import type { QueryClient } from '@tanstack/react-query';
 
 export interface RouterContext {
+	startupLists?: { sites: Promise< SiteDetails[] >; sessions: Promise< AiSessionSummary[] > };
 	queryClient: QueryClient;
 	connector: Connector;
 }
@@ -112,7 +114,11 @@ interface RootSearch {
 
 export const rootRoute = createRootRouteWithContext< RouterContext >()( {
 	validateSearch: ( search: Record< string, unknown > ): RootSearch => ( {
-		...( isSettingsSection( search.settings ) ? { settings: search.settings } : {} ),
+		...( search.settings === 'php' || search.settings === 'debugging'
+			? { settings: 'development' as const }
+			: isSettingsSection( search.settings )
+			? { settings: search.settings }
+			: {} ),
 		...( typeof search.settingsSite === 'string' ? { settingsSite: search.settingsSite } : {} ),
 		...( typeof search.settingsFocus === 'string' ? { settingsFocus: search.settingsFocus } : {} ),
 		...( isAddSiteSection( search.addSite ) ? { addSite: search.addSite } : {} ),
@@ -131,9 +137,12 @@ export const rootRoute = createRootRouteWithContext< RouterContext >()( {
 			<WapuuWorldMount />
 			<Outlet />
 			<SettingsDialog />
+			<StandaloneProviderConnection />
 			<AddSiteDialog />
 			<WelcomeDialog />
+			<UsageNotice />
 			<FeedbackDialog />
+			<Tour />
 		</SessionUIProvider>
 	),
 } );

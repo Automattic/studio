@@ -4,7 +4,7 @@ import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { __ } from '@wordpress/i18n';
 import { openBrowser } from 'cli/lib/browser';
 import { capturePreview } from 'cli/lib/capture-preview';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import type { builder } from 'cli/commands/ui.command';
 import type { CommandArgs } from 'cli/types';
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
@@ -41,9 +41,9 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 		sitesRoot: STUDIO_SITES_ROOT,
 		port: argv.port as number | undefined,
 		uiDist,
+		allowImageDownloads: true,
 		// The CLI wrapper owns the opt-out and the common props.
-		recordTracksEvent: ( event, props ) =>
-			recordTracksEvent( event, { ...getTracksOrigin(), ...props } ),
+		recordTracksEvent,
 		capturePreview,
 		userAgent: getStudioUserAgent( __STUDIO_CLI_VERSION__ ),
 	} );
@@ -51,9 +51,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	// The browser UI's equivalent of the desktop's `appBoot` launch event. No
 	// `is_first_launch`: the marker the desktop reads and the install id are
 	// shared, so neither can tell a first browser launch from a first desktop one.
-	void recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH, { ...getTracksOrigin() } ).catch(
-		() => undefined
-	);
+	void recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH ).catch( () => undefined );
 
 	console.log( '' );
 	console.log( __( 'WordPress Studio is running at:' ) );

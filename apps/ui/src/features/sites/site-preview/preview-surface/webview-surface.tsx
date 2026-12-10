@@ -1,6 +1,5 @@
 import {
 	INSPECTOR_PAGE_SCRIPT,
-	transformAnchor,
 	parseInspectorMessage,
 	type InspectorEvent,
 } from '@studio/agent/protocol/inspector/page-script';
@@ -29,7 +28,6 @@ import {
 	type WebviewFailLoadEvent,
 	type WebviewPageTitleUpdatedEvent,
 	type WebviewStartNavigationEvent,
-	type WebviewThemeColorEvent,
 	type WebviewTag,
 	type PreviewColorScheme,
 } from './webview';
@@ -49,7 +47,6 @@ interface WebviewSurfaceProps {
 	onBrowserStateChange?: ( state: BrowserNavigationState ) => void;
 	onNavigate?: ( url: string ) => void;
 	onAdminBarVisibilityChange?: ( visible: boolean | null ) => void;
-	onThemeColorChange?: ( color: string | null ) => void;
 	// A page finished loading, with the webview's guest id for capturing it.
 	onLoad?: ( url: string, guestId: number ) => void;
 	// Whether to inject the annotation inspector into the guest page. Off for
@@ -76,7 +73,6 @@ export function WebviewSurface( {
 	onBrowserStateChange,
 	onNavigate,
 	onAdminBarVisibilityChange,
-	onThemeColorChange,
 	onLoad,
 	inspector = true,
 }: WebviewSurfaceProps ) {
@@ -89,7 +85,6 @@ export function WebviewSurface( {
 	const onBrowserStateChangeRef = useRef( onBrowserStateChange );
 	const onNavigateRef = useRef( onNavigate );
 	const onAdminBarVisibilityRef = useRef( onAdminBarVisibilityChange );
-	const onThemeColorRef = useRef( onThemeColorChange );
 	const visibilityRequestRef = useRef( 0 );
 	const onLoadRef = useRef( onLoad );
 	const browserStateRef = useRef< BrowserNavigationState >( EMPTY_BROWSER_STATE );
@@ -112,9 +107,6 @@ export function WebviewSurface( {
 	useEffect( () => {
 		onAdminBarVisibilityRef.current = onAdminBarVisibilityChange;
 	}, [ onAdminBarVisibilityChange ] );
-	useEffect( () => {
-		onThemeColorRef.current = onThemeColorChange;
-	}, [ onThemeColorChange ] );
 	useEffect( () => {
 		onLoadRef.current = onLoad;
 	}, [ onLoad ] );
@@ -263,10 +255,12 @@ export function WebviewSurface( {
 			if ( ! parsed ) return;
 			if ( 'anchor' in parsed && parsed.anchor ) {
 				const box = webview.getBoundingClientRect();
-				parsed.anchor = transformAnchor( parsed.anchor, box, {
-					x: webview.clientWidth ? box.width / webview.clientWidth : 1,
-					y: webview.clientHeight ? box.height / webview.clientHeight : 1,
-				} );
+				const scaleX = webview.clientWidth ? box.width / webview.clientWidth : 1;
+				const scaleY = webview.clientHeight ? box.height / webview.clientHeight : 1;
+				parsed.anchor = {
+					left: box.left + parsed.anchor.left * scaleX,
+					top: box.top + parsed.anchor.top * scaleY,
+				};
 			}
 			onInspectorEventRef.current?.( parsed );
 		};
@@ -322,11 +316,6 @@ export function WebviewSurface( {
 			}
 		};
 
-		const handleThemeColor = ( event: Event ) => {
-			onThemeColorRef.current?.( ( event as WebviewThemeColorEvent ).themeColor || null );
-		};
-
-		webview.addEventListener( 'did-change-theme-color', handleThemeColor );
 		webview.addEventListener( 'dom-ready', handleDomReady );
 		webview.addEventListener( 'console-message', handleConsoleMessage );
 		webview.addEventListener( 'page-title-updated', handlePageTitleUpdated );
@@ -354,7 +343,6 @@ export function WebviewSurface( {
 		return () => {
 			domReadyRef.current = false;
 			visibilityRequestRef.current += 1;
-			webview.removeEventListener( 'did-change-theme-color', handleThemeColor );
 			webview.removeEventListener( 'dom-ready', handleDomReady );
 			webview.removeEventListener( 'console-message', handleConsoleMessage );
 			webview.removeEventListener( 'page-title-updated', handlePageTitleUpdated );
@@ -487,6 +475,9 @@ export function WebviewSurface( {
 				// unknown attributes, which leaves Electron blocking every popup.
 				allowpopups={ 'true' as unknown as boolean }
 				partition="persist:site-preview"
+				// A guest is transparent by default, which shows Studio's own background behind a
+				// page that sets none; a browser paints it from the page's color scheme instead.
+				webpreferences="transparent=no"
 			/>
 		</>
 	);

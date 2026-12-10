@@ -36,7 +36,6 @@ export function getInspectorCommand(
 		tool,
 		areaSelection: true,
 		busy: !! ( annotations.preparing || annotations.sending ),
-		blockedNavigation: annotations.blockedNavigation ?? 0,
 		editingId: notes.some( ( note ) => note.id === annotations.editingId )
 			? annotations.editingId
 			: null,
@@ -61,8 +60,6 @@ export function getInspectorCommand(
 			theme.getPropertyValue( '--accent-solid' ).trim() ||
 			theme.getPropertyValue( '--accent' ).trim(),
 		onAccent: theme.getPropertyValue( '--accent-foreground' ).trim(),
-		destructive: theme.getPropertyValue( '--destructive' ).trim(),
-		onDestructive: theme.getPropertyValue( '--destructive-foreground' ).trim(),
 		motionDuration: theme.getPropertyValue( '--motion-duration-surface' ).trim(),
 		motionEasing: theme.getPropertyValue( '--motion-ease-enter' ).trim(),
 	};

@@ -13,8 +13,3 @@ export function useAddAiCreditsUrlBuilder(): ( credits?: number ) => string {
 	const returnsToDesktop = !! appGlobals && appGlobals.platform !== 'browser';
 	return ( credits?: number ) => getAddAiCreditsUrl( { returnsToDesktop, credits } );
 }
-
-/** Checkout URL for the default single top-up. */
-export function useAddAiCreditsUrl(): string {
-	return useAddAiCreditsUrlBuilder()();
-}

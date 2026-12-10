@@ -148,6 +148,10 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		describe: describeWpcomSite,
 		issue: wpcomSiteIssue,
 		issueAction: wpcomSiteIssueAction,
+		activation: {
+			available: ( site ) => site.syncSupport === 'needs-transfer' && ! site.isPressable,
+			ready: ( site ) => site.syncSupport === 'syncable',
+		},
 		pushWarning: wpcomPushWarning,
 		// A site without a plan that supports publishing has no backups to browse.
 		hasBackups: ( site ) => ! site.pushNeedsUpgrade,

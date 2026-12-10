@@ -36,6 +36,7 @@ import {
 	RemoteSiteCard as SiteCard,
 	RemoteSitePicker,
 	RemoteSitePickerSkeleton,
+	SiteIssueAction,
 } from '@/features/remote-site-picker';
 import { pendingRemoteSiteSlot } from '@/features/sites/pending-remote-site';
 import styles from './connect-panel.module.css';
@@ -65,7 +66,7 @@ function getEnvironmentVariant( site: SyncSite ) {
 
 function getSiteStatus( site: SyncSite, group: ConnectSiteGroup ): string {
 	if ( group === 'needs-transfer' ) {
-		return __( 'Enable hosting features on WordPress.com before connecting this site.' );
+		return __( 'Enable hosting before connecting this site.' );
 	}
 	if ( group === 'needs-upgrade' ) {
 		return __( 'Upgrade this site to a supported plan before connecting it.' );
@@ -84,7 +85,6 @@ function RemoteSiteCard( {
 }: ReturnType< typeof presentRemoteSites >[ number ] & {
 	onSelect: ( site: SyncSite ) => void;
 } ) {
-	const connector = useConnector();
 	const isAvailable = group === 'available';
 	const siteName = getRemoteSiteName( site );
 	const providerLabel = site.isPressable
@@ -92,7 +92,7 @@ function RemoteSiteCard( {
 		: _x( 'WP.com', 'hosting provider name' );
 	const environmentLabel = getEnvironmentLabel( site );
 	const siteStatus = isAvailable ? '' : getSiteStatus( site, group );
-	const issueAction = ! isAvailable && getProviderSites( 'wpcom' ).issueAction?.( site );
+	const issueAction = isAvailable ? undefined : getProviderSites( 'wpcom' ).issueAction?.( site );
 
 	return (
 		<SiteCard
@@ -108,17 +108,12 @@ function RemoteSiteCard( {
 			}
 		>
 			{ siteStatus && <p className={ styles.siteStatus }>{ siteStatus }</p> }
-			{ issueAction && (
-				<Button
-					type="button"
-					variant="inline-accent"
-					className={ styles.siteAction }
-					onClick={ () => void connector.openExternalUrl( issueAction.url ) }
-				>
-					{ issueAction.title }
-					<ExternalLinkIcon data-icon="inline-end" />
-				</Button>
-			) }
+			<SiteIssueAction
+				provider="wpcom"
+				site={ site }
+				action={ issueAction }
+				className={ styles.siteAction }
+			/>
 		</SiteCard>
 	);
 }

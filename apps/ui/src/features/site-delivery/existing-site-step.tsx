@@ -2,7 +2,6 @@ import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
 import { Button, Badge } from '@studio/ds';
-import { ExternalLinkIcon } from '@studio/ds/icons';
 import {
 	getProvider,
 	getProviderSites,
@@ -23,6 +22,7 @@ import {
 	RemoteSitePicker,
 	RemoteSitePickerSkeleton,
 	RemoteSiteCard,
+	SiteIssueAction,
 } from '@/features/remote-site-picker';
 import styles from './existing-site-step.module.css';
 import { ProviderLogo } from './provider-logo';
@@ -188,16 +188,13 @@ export function ExistingSiteStep( {
 							) ) }
 						>
 							{ issue && <p>{ issue }</p> }
-							{ issue && issueAction && (
-								<Button
-									type="button"
-									variant="inline-accent"
-									onClick={ () => void connector.openExternalUrl( issueAction.url ) }
-								>
-									{ issueAction.title }
-									<ExternalLinkIcon data-icon="inline-end" />
-								</Button>
-							) }
+							<SiteIssueAction
+								provider={ provider }
+								site={ site }
+								action={ issue ? issueAction : undefined }
+								disabled={ disabled || connect.isPending || refreshing }
+								localSiteId={ siteId }
+							/>
 						</RemoteSiteCard>
 					) }
 				/>

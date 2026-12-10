@@ -119,8 +119,8 @@ export function wpcomSiteIssue( site: SyncSite, direction: 'push' | 'pull' ): st
 			return publishingNeedsUpgrade();
 		case 'needs-transfer':
 			return direction === 'pull'
-				? __( 'Finish activating hosting on WordPress.com before pulling.' )
-				: __( 'Finish activating hosting on WordPress.com before publishing.' );
+				? __( 'Enable hosting before pulling from this site.' )
+				: __( 'Enable hosting before publishing to this site.' );
 		case 'unsupported':
 			return __( 'Publishing and pulling require a supported WordPress.com or Pressable website.' );
 		default:

@@ -49,6 +49,23 @@ export async function listAccountSites( provider: SitesProvider ): Promise< Site
 	];
 }
 
+export async function activateRemoteSite(
+	provider: SitesProvider,
+	id: Site[ 'id' ],
+	step: unknown
+) {
+	if ( step !== 'eligibility' && step !== 'initiate' && step !== 'status' ) {
+		throw new Error( 'Invalid site activation step.' );
+	}
+	const activate = sites( provider ).activation;
+	if ( ! activate ) {
+		throw new Error( 'This provider does not support site activation.' );
+	}
+	return forgetRejectedConfig( provider.id as SitesProviderId, async () =>
+		activate( await config( provider ), id, step )
+	);
+}
+
 // Opens one of the provider's live sites for the agent, or nothing when the agent can't reach the
 // provider's sites that way.
 export async function openLiveSite(

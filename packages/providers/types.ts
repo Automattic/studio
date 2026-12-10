@@ -217,6 +217,22 @@ export interface ConnectContext {
 	remembered?: Record< string, string >;
 }
 
+export type SiteActivationStep = 'eligibility' | 'initiate' | 'status';
+
+export type SiteActivationResult =
+	| {
+			step: 'eligibility';
+			eligible: boolean;
+			errors: string[];
+			warnings: {
+				name?: string;
+				description: string;
+				addressChange?: { from: string; to: string };
+			}[];
+	  }
+	| { step: 'initiate' }
+	| { step: 'status'; status: 'pending' | 'completed' | 'failed' };
+
 export interface SiteLink {
 	title: string;
 	url: string;
@@ -267,6 +283,8 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	issue?( site: Site, direction: 'push' | 'pull' ): string | null;
 	// Where the user can resolve a site issue on the provider.
 	issueAction?( site: Site ): SiteLink | undefined;
+	// Whether the site offers in-app hosting activation, and when it is ready to use.
+	activation?: { available( site: Site ): boolean; ready( site: Site ): boolean };
 	// Something to know before pushing the local site, which doesn't block it.
 	pushWarning?( site: Site, local: { multisite?: boolean } ): string | null;
 	// Whether the site keeps backups a selective pull can browse.
@@ -583,6 +601,11 @@ export interface LiveSiteAccess {
 // Sends local sites to a provider's sites and brings them back. The provider
 // owns the remote side; Studio builds the content and applies what it pulls.
 export interface SitesServices< Config, Site extends RemoteSite > {
+	activation?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		step: SiteActivationStep
+	): Promise< SiteActivationResult >;
 	visibility?: {
 		get( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteVisibilityDetails >;
 		set(

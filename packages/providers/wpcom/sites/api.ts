@@ -142,6 +142,69 @@ export async function launchSite( token: string, remoteSiteId: number ): Promise
 	} );
 }
 
+const hostingEligibilitySchema = z.object( {
+	is_eligible: z.boolean(),
+	errors: z.array( z.object( { code: z.string(), message: z.string() } ) ),
+	warnings: z.record(
+		z.string(),
+		z.array(
+			z.object( {
+				name: z.string().optional(),
+				description: z.string(),
+				domain_names: z.object( { current: z.string(), new: z.string() } ).optional(),
+			} )
+		)
+	),
+} );
+
+const hostingTransferSchema = z.object( {
+	atomic_transfer_id: z.number(),
+	blog_id: z.number(),
+	status: z.string(),
+	created_at: z.string(),
+	is_stuck: z.boolean(),
+} );
+
+export async function fetchHostingEligibility( token: string, siteId: number ) {
+	return hostingEligibilitySchema.parse(
+		await wpcomClient( token ).req.get( {
+			path: `/sites/${ siteId }/automated-transfers/eligibility`,
+			apiVersion: '1.1',
+		} )
+	);
+}
+
+export async function initiateHostingTransfer( token: string, siteId: number ) {
+	return hostingTransferSchema.extend( { success: z.literal( true ) } ).parse(
+		await wpcomClient( token ).req.post( {
+			path: `/sites/${ siteId }/automated-transfers/initiate`,
+			apiVersion: '1.1',
+			body: { context: 'hosting' },
+		} )
+	);
+}
+
+export async function fetchLatestHostingTransfer( token: string, siteId: number ) {
+	try {
+		return hostingTransferSchema.parse(
+			await wpcomClient( token ).req.get( {
+				path: `/sites/${ siteId }/atomic/transfers/latest`,
+				apiNamespace: 'wpcom/v2',
+			} )
+		);
+	} catch ( error ) {
+		if (
+			error &&
+			typeof error === 'object' &&
+			'error' in error &&
+			error.error === 'no_transfer_record'
+		) {
+			return null;
+		}
+		throw error;
+	}
+}
+
 export async function pollImportStatus(
 	token: string,
 	remoteSiteId: number

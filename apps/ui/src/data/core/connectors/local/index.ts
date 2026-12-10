@@ -246,6 +246,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		remoteChats?: boolean;
 		sidebarSiteReorder?: boolean;
 		sidebarSiteInsert?: boolean;
+		siteActivation?: boolean;
 		studioReferral?: boolean;
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
@@ -300,6 +301,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			serverCapabilities = server.capabilities ?? {};
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
 			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
+			capabilities.siteActivation = serverCapabilities.siteActivation === true;
 			capabilities.checkpoints = serverCapabilities.checkpoints === true;
 			if ( remote ) {
 				const { version } = server;
@@ -808,6 +810,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 					localSiteId ? `?localSiteId=${ encodeURIComponent( localSiteId ) }` : ''
 				}`
 			);
+		},
+		async activateRemoteSite( provider, id, step ) {
+			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/activation`, {
+				method: 'POST',
+				body: JSON.stringify( { step } ),
+			} );
 		},
 		async getSiteVisibility( provider, id ) {
 			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/visibility` );

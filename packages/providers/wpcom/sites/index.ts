@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { NotConnectedError, RemoteSiteError } from '../../errors';
 import {
 	checkBackupSize,
+	fetchHostingEligibility,
+	fetchLatestHostingTransfer,
+	initiateHostingTransfer,
 	fetchLatestRewindId,
 	fetchRemoteFileTreeContents,
 	fetchSyncableSites,
@@ -224,6 +227,50 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 				planRequired: options.planRequired,
 			} )
 		),
+
+	async activation( config, id, phase ) {
+		const token = requireToken( config );
+		if ( ! Number.isSafeInteger( id ) || id <= 0 ) {
+			throw new Error( 'Invalid WordPress.com site id.' );
+		}
+		switch ( phase ) {
+			case 'eligibility': {
+				const result = await fetchHostingEligibility( token, id );
+				return {
+					step: phase,
+					eligible: result.is_eligible,
+					errors: result.errors.map( ( error ) => error.message ),
+					warnings: Object.values( result.warnings )
+						.flat()
+						.map( ( warning ) => ( {
+							name: warning.name,
+							description: warning.description,
+							addressChange: warning.domain_names && {
+								from: warning.domain_names.current,
+								to: warning.domain_names.new,
+							},
+						} ) ),
+				};
+			}
+			case 'initiate':
+				await initiateHostingTransfer( token, id );
+				return { step: phase };
+			case 'status': {
+				const transfer = await fetchLatestHostingTransfer( token, id );
+				const status = transfer?.status ?? '';
+				if ( status === 'completed' || status === 'complete' ) {
+					return { step: phase, status: 'completed' };
+				}
+				return {
+					step: phase,
+					status:
+						transfer?.is_stuck || [ 'error', 'failure', 'conflicts', 'reverted' ].includes( status )
+							? 'failed'
+							: 'pending',
+				};
+			}
+		}
+	},
 
 	async push( config, site, content, options, onStatus, signal ) {
 		const token = requireToken( config );

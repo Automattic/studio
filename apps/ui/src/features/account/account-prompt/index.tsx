@@ -1,30 +1,11 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import {
-	StudioIcon,
-	Button,
-	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-	VisuallyHidden,
-} from '@studio/ds';
+import { Button } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { __ } from '@wordpress/i18n';
-import { clsx } from 'clsx';
-import {
-	useId,
-	useState,
-	type ComponentProps,
-	type ReactNode,
-	type Ref,
-	type RefObject,
-} from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { useAnalyticsExposure } from '@/data/account-analytics';
 import { useLogin } from '@/data/queries/use-auth-user';
-import { AnnotationIllustration } from './annotation-illustration';
-import site1 from './assets/site-1.png';
-import site2 from './assets/site-2.png';
-import site3 from './assets/site-3.png';
+import { IllustratedDialog, IllustratedPrompt } from './illustrated-dialog';
 import styles from './style.module.css';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
@@ -46,8 +27,8 @@ export function AccountPrompt( {
 	busy,
 	disabled,
 	flush,
-	showStudioIcon = true,
-	illustration = 'sites',
+	showStudioIcon,
+	illustration,
 	beforeActions,
 	className,
 }: {
@@ -87,78 +68,69 @@ export function AccountPrompt( {
 	const pending = busy || disabled;
 	const error = login.error ?? signup.error;
 	return (
-		<div ref={ exposure } className={ clsx( styles.body, flush && styles.flush, className ) }>
-			{ illustration === 'annotations' ? (
-				<AnnotationIllustration />
-			) : (
-				<AccountPromptArtwork showStudioIcon={ showStudioIcon } />
-			) }
-			<h2 className={ styles.title }>{ title }</h2>
-			<p id={ descriptionId } className={ styles.description }>
-				{ offline && ! onContinue
+		<IllustratedPrompt
+			title={ title }
+			description={
+				offline && ! onContinue
 					? __( 'Connect to the internet to create an account or log in.' )
-					: description }
-			</p>
-			{ error ? (
-				<p role="alert" className={ styles.error }>
-					{ error instanceof Error ? error.message : String( error ) }
-				</p>
-			) : null }
-			<div className={ styles.actions }>
-				{ beforeActions }
-				<Button
-					variant="accent"
-					loadingMode="replace"
-					size="xl"
-					disabled={ ( ! onContinue && offline ) || pending }
-					loading={ busy }
-					onClick={ () => {
-						if ( onContinue ) {
-							onContinue();
-						} else {
-							onCreateAccount?.();
-							signup.mutate();
-						}
-					} }
-				>
-					{ onContinue
-						? __( 'Continue' )
-						: onSkip
-						? __( 'Continue with WordPress.com' )
-						: __( 'Create account' ) }
-				</Button>
-				{ ( onSkip || ! onContinue ) && (
-					<p className={ styles.loginPrompt }>
-						{ ! onSkip && <>{ __( 'Already have an account?' ) } </> }
-						<Button
-							variant="inline-accent"
-							size="inline"
-							disabled={ onSkip ? busy || disabled : offline || pending }
-							onClick={ () => {
-								if ( onSkip ) {
-									onSkip();
-								} else {
-									login.mutate();
-								}
-							} }
-						>
-							{ onSkip ? secondaryLabel ?? __( 'Not now' ) : __( 'Log in' ) }
-						</Button>
+					: description
+			}
+			descriptionId={ descriptionId }
+			illustration={ illustration }
+			showStudioIcon={ showStudioIcon }
+			flush={ flush }
+			className={ className }
+			ref={ exposure }
+			notice={
+				error ? (
+					<p role="alert" className={ styles.error }>
+						{ error instanceof Error ? error.message : String( error ) }
 					</p>
-				) }
-			</div>
-		</div>
-	);
-}
-
-export function AccountPromptArtwork( { showStudioIcon }: { showStudioIcon: boolean } ) {
-	return (
-		<div aria-hidden="true" className={ styles.illustration }>
-			<span className={ styles.cardStart } style={ { backgroundImage: `url(${ site1 })` } } />
-			<span className={ styles.cardEnd } style={ { backgroundImage: `url(${ site3 })` } } />
-			<span className={ styles.cardCenter } style={ { backgroundImage: `url(${ site2 })` } } />
-			{ showStudioIcon ? <StudioIcon className={ styles.studioIcon } /> : null }
-		</div>
+				) : null
+			}
+		>
+			{ beforeActions }
+			<Button
+				variant="accent"
+				loadingMode="replace"
+				size="xl"
+				disabled={ ( ! onContinue && offline ) || pending }
+				loading={ busy }
+				onClick={ () => {
+					if ( onContinue ) {
+						onContinue();
+					} else {
+						onCreateAccount?.();
+						signup.mutate();
+					}
+				} }
+			>
+				{ onContinue
+					? __( 'Continue' )
+					: onSkip
+					? __( 'Continue with WordPress.com' )
+					: __( 'Create account' ) }
+			</Button>
+			{ ( onSkip || ! onContinue ) && (
+				<p className={ styles.loginPrompt }>
+					{ ! onSkip && <>{ __( 'Already have an account?' ) } </> }
+					<Button
+						variant="inline-accent"
+						size="inline"
+						disabled={ onSkip ? busy || disabled : offline || pending }
+						onClick={ () => {
+							if ( onSkip ) {
+								onSkip();
+							} else {
+								login.mutate();
+							}
+						} }
+					>
+						{ onSkip ? secondaryLabel ?? __( 'Not now' ) : __( 'Log in' ) }
+					</Button>
+				</p>
+			) }
+		</IllustratedPrompt>
 	);
 }
 
@@ -170,32 +142,21 @@ export function AccountPromptDialog( {
 	ref,
 	footer,
 	...prompt
-}: Parameters< typeof AccountPrompt >[ 0 ] & {
-	open: boolean;
-	onOpenChange: ( open: boolean ) => void;
-	finalFocus?: RefObject< HTMLElement | null >;
-	initialFocus?: ComponentProps< typeof DialogContent >[ 'initialFocus' ];
-	ref?: Ref< HTMLDivElement >;
-	footer?: ReactNode;
-} ) {
-	const descriptionId = useId();
+}: Parameters< typeof AccountPrompt >[ 0 ] &
+	Omit< ComponentProps< typeof IllustratedDialog >, 'children' | 'title' > ) {
 	return (
-		<Dialog open={ open } onOpenChange={ onOpenChange }>
-			<DialogContent
-				ref={ ref }
-				className={ styles.dialog }
-				aria-describedby={ descriptionId }
-				finalFocus={ finalFocus }
-				initialFocus={ initialFocus }
-			>
-				<DialogHeader>
-					<VisuallyHidden>
-						<DialogTitle>{ prompt.title }</DialogTitle>
-					</VisuallyHidden>
-				</DialogHeader>
+		<IllustratedDialog
+			open={ open }
+			onOpenChange={ onOpenChange }
+			title={ prompt.title }
+			ref={ ref }
+			finalFocus={ finalFocus }
+			initialFocus={ initialFocus }
+			footer={ footer }
+		>
+			{ ( descriptionId ) => (
 				<AccountPrompt { ...prompt } active={ open } descriptionId={ descriptionId } flush />
-				{ footer && <div className={ styles.footer }>{ footer }</div> }
-			</DialogContent>
-		</Dialog>
+			) }
+		</IllustratedDialog>
 	);
 }

@@ -13,7 +13,7 @@ export default class AddSite {
 	constructor( private page: Page ) {}
 
 	get dialog() {
-		return this.page.getByRole( 'dialog', { name: 'Add site' } );
+		return this.page.getByRole( 'dialog', { name: 'Add a WordPress' } );
 	}
 
 	get siteNameInput() {

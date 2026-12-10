@@ -71,6 +71,8 @@ interface CreateSiteFormProps {
 	suggestedName?: string;
 	existingDomainNames: string[];
 	onSubmit: ( values: CreateSiteFormValues ) => void;
+	submitLabel?: string;
+	submittingLabel?: string;
 	isSubmitting?: boolean;
 	isSubmitDisabled?: boolean;
 	requiresCustomDomain?: boolean;
@@ -83,8 +85,6 @@ interface CreateSiteFormProps {
 	// Refuses a folder holding a WordPress site, for a site whose files come from elsewhere.
 	requiresEmptyPath?: boolean;
 	requiresExistingPath?: boolean;
-	resetPathKey?: number;
-	folderDescription?: string;
 	onFolderChange?: ( folder: SelectedSiteFolder ) => void;
 	// The fields edited in an earlier opening of the form, restored as edits.
 	draft?: CreateSiteFormDraft;
@@ -97,6 +97,8 @@ export function CreateSiteForm( {
 	suggestedName,
 	existingDomainNames,
 	onSubmit,
+	submitLabel = __( 'Add site' ),
+	submittingLabel = __( 'Adding site' ),
 	isSubmitting,
 	isSubmitDisabled,
 	requiresCustomDomain,
@@ -107,8 +109,6 @@ export function CreateSiteForm( {
 	onExistingChange,
 	requiresEmptyPath,
 	requiresExistingPath,
-	resetPathKey,
-	folderDescription,
 	onFolderChange,
 	draft,
 	onDraftChange,
@@ -192,21 +192,6 @@ export function CreateSiteForm( {
 		requiresEmptyPath,
 		requiresExistingPath
 	);
-	const previousResetKey = useRef( resetPathKey );
-	useEffect( () => {
-		if ( previousResetKey.current === resetPathKey ) return;
-		previousResetKey.current = resetPathKey;
-		dirtyFieldsRef.current.delete( 'path' );
-		isSubmitQueuedRef.current = false;
-		handleChangePartial( {
-			path: '',
-			hasCustomPath: false,
-			matchSiteName: false,
-			pathError: '',
-			isWordPress: false,
-			isPathPending: true,
-		} );
-	}, [ resetPathKey, handleChangePartial ] );
 
 	const handleChange = useCallback(
 		( update: Partial< FormData > ) => {
@@ -276,12 +261,7 @@ export function CreateSiteForm( {
 		! isSubmitting &&
 		( advanced.open || ( advancedAttention !== advanced.attention && !! advancedAttention ) );
 	useEffect( () => onExistingChange?.( existing ), [ existing, onExistingChange ] );
-	const lastFolderReset = useRef( resetPathKey );
 	useEffect( () => {
-		if ( lastFolderReset.current !== resetPathKey ) {
-			lastFolderReset.current = resetPathKey;
-			return;
-		}
 		if ( existing && ! pathError )
 			onFolderChange?.( {
 				path: data.path,
@@ -289,7 +269,7 @@ export function CreateSiteForm( {
 				isEmpty: false,
 				isWordPress: true,
 			} );
-	}, [ existing, pathError, data.path, onFolderChange, resetPathKey ] );
+	}, [ existing, pathError, data.path, onFolderChange ] );
 	useEffect( () => {
 		const values = {
 			...getSubmittedValues( data ),
@@ -542,10 +522,10 @@ export function CreateSiteForm( {
 				disabled={ ! canSubmit }
 				loadingMode="replace"
 				loading={ isSubmitting }
-				loadingAnnouncement={ __( 'Adding site' ) }
+				loadingAnnouncement={ submittingLabel }
 				data-testid="create-site-submit"
 			>
-				{ __( 'Add site' ) }
+				{ submitLabel }
 			</Button>
 		</>
 	);
@@ -573,7 +553,6 @@ export function CreateSiteForm( {
 						error={ pathError }
 						requiresEmptyPath={ requiresEmptyPath }
 						requiresExistingPath={ requiresExistingPath }
-						description={ folderDescription }
 						disabled={ isSubmitting }
 						onChange={ handleChange }
 					/>

@@ -28,13 +28,13 @@ describe( 'Open Folder', () => {
 			blueprint: { meta: { title: 'Fashion Magazine', author: 'Automattic' } },
 		} );
 		act( () => connector.emit( 'onOpenFolder' ) );
-		const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		await within( dialog ).findByText( 'formwork.zip', { selector: 'span' } );
 		expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'Fashion Magazine' );
 		expect(
 			within( dialog ).queryByText( 'Existing local WordPress site' )
 		).not.toBeInTheDocument();
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Add site' } ) );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Create site' } ) );
 		await waitFor( () => expect( connector.createSite ).toHaveBeenCalled() );
 		expect( connector.createSite.mock.calls[ 0 ][ 0 ].blueprint ).toBe( '/downloads/formwork.zip' );
 	} );
@@ -43,10 +43,8 @@ describe( 'Open Folder', () => {
 		const { connector } = await setup();
 		connector.selectSiteFolder.mockResolvedValueOnce( folder );
 		act( () => connector.emit( 'onOpenFolder' ) );
-		const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
-		await within( dialog ).findByText(
-			'WordPress Studio will use this WordPress site in place. No files will be moved.'
-		);
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+		await within( dialog ).findByText( 'Existing WordPress site:' );
 		expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( folder.name );
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Advanced' } ) );
 		expect( screen.getByLabelText( 'Site folder' ) ).toHaveAttribute( 'title', folder.path );
@@ -69,7 +67,7 @@ describe( 'Open Folder', () => {
 			await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two/new' ) );
 			expect( connector.createSite ).not.toHaveBeenCalled();
 			expect( connector.startSite ).toHaveBeenCalledTimes( running ? 0 : 1 );
-			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
 		}
 	);
 
@@ -81,7 +79,7 @@ describe( 'Open Folder', () => {
 		expect(
 			screen.getByText( 'Choose an empty folder or an existing WordPress site.' )
 		).toBeVisible();
-		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 } );

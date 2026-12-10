@@ -11,7 +11,7 @@ import { CreateSiteForm } from '@/features/sites/create-site-form';
 import { usePendingSiteFolder } from '@/features/sites/pending-site-folder';
 import { useAddSite, type SiteBackup } from './context';
 import styles from './import-panel.module.css';
-import { SetupSourceField } from './setup-source-field';
+import { SetupSourceSummary } from './setup-source-summary';
 import { useSetupPrompt } from './use-setup-prompt';
 import type { CreateSiteFormError, CreateSiteFormValues } from '@/features/sites/create-site-form';
 
@@ -180,17 +180,10 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				isSubmitting={ isWorking }
 				submitError={ submitError ?? undefined }
 				isSubmitDisabled={ prompt.isAttachingImage || ! isBlueprintValid }
-				folderDescription={
-					selectedFile.name.toLowerCase().endsWith( '.xml' )
-						? __(
-								'WordPress Studio will create a site in an empty folder and import this WordPress export.'
-						  )
-						: __( 'WordPress Studio will restore this backup into an empty folder.' )
-				}
 				requiresEmptyPath
 				draft={ restoredDraft }
 				onDraftChange={ setSetupDraft }
-				sourceControl={ <SetupSourceField disabled={ isWorking } /> }
+				sourceControl={ <SetupSourceSummary /> }
 			>
 				{ prompt.field }
 			</CreateSiteForm>

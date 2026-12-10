@@ -9,8 +9,8 @@ import { validateSelectedSitePath } from '@studio/common/lib/site-path-validatio
 import {
 	DropOverlay,
 	Button,
-	IconButton,
 	Dialog,
+	DialogBackButton,
 	DialogContent,
 	DialogFooter,
 	DialogPanel,
@@ -25,7 +25,7 @@ import {
 	TabsTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { ChevronLeftIcon, CloudDownloadIcon, DownloadIcon, PlusIcon } from '@studio/ds/icons';
+import { CloudDownloadIcon, DownloadIcon, PlusIcon } from '@studio/ds/icons';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 
@@ -170,7 +170,7 @@ export function AddSiteDialog() {
 	const [ isBlueprintValid, setIsBlueprintValid ] = useState( true );
 	const [ lastViewed, setLastViewed ] = useState< string >();
 	const [ setupDraft, setSetupDraft ] = useState< CreateSiteFormDraft >();
-	const { source, setSource, adoptFolder, folderResetKey, removeFolder } = useSetupSource();
+	const { source, setSource, adoptFolder } = useSetupSource();
 	const briefDraftKey = useId();
 	useEffect( () => {
 		if ( addSite ) return;
@@ -390,7 +390,8 @@ export function AddSiteDialog() {
 			} );
 		}
 	};
-	const choosingBlueprint = viewHistory.some( ( entry ) => entry.name === 'setup' );
+	const choosingBlueprint =
+		setupDraft !== undefined || viewHistory.some( ( entry ) => entry.name === 'setup' );
 	const addBlueprint = async ( blueprint: SelectedBlueprint ) => {
 		if ( addingBlueprint.current === visit ) return;
 		const { name: baseName, ...defaults } = mapBlueprintToFormValues( blueprint );
@@ -442,18 +443,11 @@ export function AddSiteDialog() {
 		actions,
 		formActions,
 		isBlueprintValid,
-		setIsBlueprintValid,
 		placeNewSite,
 		setupDraft,
 		setSetupDraft,
 		source,
-		setSource,
 		adoptFolder,
-		browseBlueprints: () => setView( { name: 'gallery' } ),
-		onFile: handleSiteFile,
-		onFolder: handleFolder,
-		folderResetKey,
-		removeFolder,
 		createdSite,
 		setCreatedSite,
 		briefDraftKey,
@@ -501,11 +495,12 @@ export function AddSiteDialog() {
 		}
 	};
 
+	const dialogTitle = __( 'Add a WordPress' );
 	const title =
 		view.name === 'details'
 			? view.blueprint.title
 			: view.name === 'setup'
-			? __( 'Add site' )
+			? __( 'Set up your WordPress' )
 			: view.name === 'connect'
 			? __( 'Connect to an existing WordPress' )
 			: view.name === 'import'
@@ -551,6 +546,7 @@ export function AddSiteDialog() {
 		);
 	};
 
+	const hasBreadcrumb = view.name === 'details';
 	const panel = (
 		<DialogPanel
 			scrollRef={ scrollArea }
@@ -561,11 +557,10 @@ export function AddSiteDialog() {
 			}
 			header={
 				<PanelHeader
+					titleAlign={ hasBreadcrumb ? 'start' : 'center' }
 					leading={
 						<div className={ styles.leading }>
-							<IconButton
-								variant="outline"
-								icon={ <ChevronLeftIcon /> }
+							<DialogBackButton
 								label={
 									previousView?.name === 'gallery' &&
 									( view.name === 'details' || view.name === 'gallery' )
@@ -575,13 +570,13 @@ export function AddSiteDialog() {
 								disabled={ !! progress }
 								onClick={ goBack }
 							/>
-							{ view.name === 'details' || ( view.name === 'gallery' && view.useCase ) ? (
+							{ hasBreadcrumb ? (
 								<>
 									<Button
 										variant="inline-text"
 										size="inline"
 										disabled={ !! progress }
-										onClick={ view.name === 'gallery' ? () => selectSection( 'create' ) : back }
+										onClick={ back }
 									>
 										{ __( 'Blueprints' ) }
 									</Button>
@@ -598,15 +593,14 @@ export function AddSiteDialog() {
 						</span>
 					}
 					actions={
-						<>
-							{ progress && followedSite && view.name !== 'details' ? (
-								<Progress siteId={ followedSite } />
-							) : null }
+						view.name === 'details' ? (
 							<div ref={ setActions } className={ styles.actions } />
-						</>
+						) : progress && followedSite ? (
+							<Progress siteId={ followedSite } />
+						) : null
 					}
 					onClose={ close }
-					closeLabel={ __( 'Close Add site' ) }
+					closeLabel={ __( 'Close Add a WordPress' ) }
 				/>
 			}
 		>
@@ -625,6 +619,15 @@ export function AddSiteDialog() {
 								setView( { name: 'gallery' } );
 							} }
 							onBlank={ () => {
+								if ( source.type === 'folder' && setupDraft?.isWordPress ) {
+									const {
+										path: _path,
+										isWordPress: _isWordPress,
+										matchSiteName: _matchSiteName,
+										...draft
+									} = setupDraft;
+									setSetupDraft( draft );
+								}
 								setSource( { type: 'blank' } );
 								setIsBlueprintValid( true );
 								showSetup();
@@ -660,7 +663,13 @@ export function AddSiteDialog() {
 						/>
 					) : null }
 					{ view.name === 'import' ? (
-						<SiteFileUpload onFile={ handleSiteFile } disabled={ !! progress } />
+						<SiteFileUpload
+							onFile={ handleSiteFile }
+							onChooseSource={
+								connector.capabilities.nativeFolderPicker ? () => handleFolder() : undefined
+							}
+							disabled={ !! progress }
+						/>
 					) : null }
 				</AddSiteContext.Provider>
 			</div>
@@ -682,7 +691,7 @@ export function AddSiteDialog() {
 				initialFocus={ getInitialFocus }
 				finalFocus={ getFinalFocus }
 			>
-				<DialogTitle render={ <VisuallyHidden /> }>{ __( 'Add site' ) }</DialogTitle>
+				<DialogTitle render={ <VisuallyHidden /> }>{ dialogTitle }</DialogTitle>
 				{ ( isDragging || upload.isLoading ) && ! progress ? (
 					<DropOverlay>
 						{ upload.isLoading ? <Spinner aria-hidden="true" /> : null }

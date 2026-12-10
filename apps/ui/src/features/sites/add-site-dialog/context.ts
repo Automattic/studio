@@ -37,21 +37,14 @@ interface AddSiteContextValue {
 	actions: HTMLElement | null;
 	formActions: HTMLElement | null;
 	isBlueprintValid: boolean;
-	setIsBlueprintValid: ( isValid: boolean ) => void;
 	// Places a new site in the sidebar group that opened the dialog.
 	placeNewSite: ( siteId: string ) => void;
 	// What was typed in the setup form, kept while Back shows the starting points.
 	setupDraft?: CreateSiteFormDraft;
 	setSetupDraft: ( draft: CreateSiteFormDraft ) => void;
 	source: SetupSource;
-	setSource: ( source: SetupSource ) => void;
 	// Makes a chosen WordPress folder the source unless another source was picked.
 	adoptFolder: ( folder: SelectedSiteFolder ) => void;
-	folderResetKey: number;
-	removeFolder: () => void;
-	browseBlueprints: () => void;
-	onFile: ( file: File ) => void;
-	onFolder: ( path?: string, usePath?: boolean ) => Promise< void >;
 	createdSite?: CreatedSetupSite;
 	setCreatedSite: Dispatch< SetStateAction< CreatedSetupSite | undefined > >;
 	briefDraftKey: string;

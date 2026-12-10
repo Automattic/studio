@@ -1,5 +1,4 @@
 .sidebarHeader {
-	justify-content: space-between;
 	display: flex;
 	align-items: center;
 	padding: var( --dialog-inset ) var( --dialog-inset ) 0;
@@ -19,8 +18,10 @@
 
 .actions {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: var( --space-2 );
+	justify-content: flex-end;
+	gap: var( --space-1_5 );
 }
 
 .hidden {

@@ -18,97 +18,14 @@
 	display: none;
 }
 
-.sourceArea {
-	min-width: 0;
-}
-
-.sourceDropZone {
-	gap: var( --space-3 );
-	padding-block: var( --space-6 );
-	background-color: var( --muted );
-}
-
-.sourceDropZone p:empty {
-	display: none;
-}
-
-.selectedSource {
-	display: flex;
-	align-items: center;
-	gap: var( --space-3 );
-	min-width: 0;
-	padding: var( --space-3 );
-	border: 1px solid var( --border );
-	border-radius: var( --radius-lg );
-}
-
-.sourceActions {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: var( --space-1 );
-}
-
-.sourceThumbnail,
-.sourceSiteThumbnail,
-.sourceIcon {
-	flex: none;
-	width: 112px;
-	height: 80px;
-	border-radius: var( --radius-md );
-}
-
-.sourceThumbnail {
-	height: auto;
-	aspect-ratio: auto;
-}
-
-.sourceScreenshot {
-	height: auto;
-}
-
-.sourceIcon {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	background-color: var( --muted );
+.sourceSummary {
 	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	overflow-wrap: anywhere;
 }
 
-.sourceIcon svg {
-	width: var( --space-8 );
-	height: var( --space-8 );
-}
-
-.sourceInfo {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: var( --space-1 );
-	min-width: 0;
-}
-
-.selectedSourceName,
-.sourceDescription {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-}
-
-.sourceDescription {
-	color: var( --muted-foreground );
-	font-size: var( --text-xxs );
-}
-
-@container ( width < 380px ) {
-	.sourceThumbnail,
-	.sourceSiteThumbnail,
-	.sourceIcon {
-		width: 80px;
-		height: 64px;
-	}
-
-	.sourceThumbnail {
-		height: auto;
-	}
+.sourceName {
+	color: var( --foreground );
 }
 
 .brief {
@@ -119,15 +36,6 @@
 
 .brief[hidden] {
 	display: none;
-}
-
-.briefTitle {
-	gap: var( --space-1 );
-}
-
-.briefOptional {
-	color: var( --muted-foreground );
-	font-weight: var( --font-weight-normal );
 }
 
 .briefTextarea {

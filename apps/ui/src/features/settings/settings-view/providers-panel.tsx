@@ -150,10 +150,7 @@ function AiDefaults( {
 	};
 	const availableItems = <ConnectProviderItems options={ available } onConnect={ onConnect } />;
 	return (
-		<SettingsGroup
-			title={ __( 'Defaults' ) }
-			description={ __( 'Choose what powers AI features.' ) }
-		>
+		<SettingsGroup title={ __( 'Defaults' ) }>
 			<SettingsRow
 				title={ __( 'Chat provider' ) }
 				settingId="default-provider"

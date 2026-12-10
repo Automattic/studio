@@ -14,7 +14,7 @@ import { CreateSiteForm } from '@/features/sites/create-site-form';
 import { usePendingSiteFolder } from '@/features/sites/pending-site-folder';
 import { useCanWorkOnSiteLive, useConnectSite } from './connect-site';
 import { useAddSite } from './context';
-import { SetupSourceField } from './setup-source-field';
+import { SetupSourceSummary } from './setup-source-summary';
 import { useSetupPrompt } from './use-setup-prompt';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { CreateSiteFormValues } from '@/features/sites/create-site-form';
@@ -56,7 +56,6 @@ export function CreatePanel() {
 		isBlueprintValid,
 		source,
 		adoptFolder,
-		folderResetKey,
 	} = useAddSite();
 	const [ restoredDraft ] = useState( setupDraft );
 	const { data: sites } = useSites();
@@ -128,6 +127,7 @@ export function CreatePanel() {
 		}
 	};
 	if ( prompt.recovery ) return prompt.recovery;
+	const createsSite = ! remote && source.type !== 'folder' && ! existing;
 	return (
 		<CreateSiteForm
 			actionsContainer={ formActions }
@@ -145,18 +145,12 @@ export function CreatePanel() {
 					( ( source.type === 'blueprint' && ! selectedBlueprint ) || source.type === 'import' ) )
 			}
 			requiresCustomDomain={ requiresCustomDomain }
-			sourceControl={ <SetupSourceField disabled={ submittedInitialValues !== null } /> }
+			sourceControl={ <SetupSourceSummary /> }
+			submitLabel={ createsSite ? __( 'Create site' ) : undefined }
+			submittingLabel={ createsSite ? __( 'Creating site' ) : undefined }
 			onExistingChange={ setExisting }
 			onFolderChange={ adoptFolder }
-			resetPathKey={ folderResetKey }
 			requiresExistingPath={ source.type === 'folder' }
-			folderDescription={
-				selectedBlueprint
-					? __( 'WordPress Studio will create a site from this blueprint in an empty folder.' )
-					: remote
-					? __( 'WordPress Studio will create a local copy of this site in an empty folder.' )
-					: undefined
-			}
 			requiresEmptyPath={ !! remote || !! selectedBlueprint }
 			draft={ restoredDraft }
 			onDraftChange={ setSetupDraft }

@@ -1,5 +1,6 @@
 .dialog {
 	row-gap: 0;
+	padding-block-end: var( --space-6 );
 }
 
 .footer {

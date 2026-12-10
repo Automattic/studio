@@ -1,18 +1,7 @@
-import {
-	Button,
-	Dialog,
-	DialogClose,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from '@studio/ds';
+import { Button, DialogClose } from '@studio/ds';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { clsx } from 'clsx';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import grantStyles from './free-credit-grant-dialog.module.css';
-import { AccountPromptArtwork } from './index';
-import styles from './style.module.css';
+import { IllustratedDialog, IllustratedPrompt } from './illustrated-dialog';
 
 export function FreeCreditGrantDialog( {
 	amount,
@@ -31,22 +20,20 @@ export function FreeCreditGrantDialog( {
 	);
 
 	return (
-		<Dialog open={ open } onOpenChange={ onOpenChange }>
-			<DialogContent className={ styles.dialog }>
-				<DialogHeader />
-				<div className={ clsx( styles.body, styles.flush ) }>
-					<AccountPromptArtwork showStudioIcon={ false } />
-					<DialogTitle className={ styles.title }>{ title }</DialogTitle>
-					<DialogDescription className={ styles.description }>
-						{ __( 'Use them to build and edit sites in WordPress Studio.' ) }
-					</DialogDescription>
-					<div className={ clsx( styles.actions, grantStyles.actions ) }>
-						<DialogClose render={ <Button variant="accent" size="xl" /> }>
-							{ __( 'Continue' ) }
-						</DialogClose>
-					</div>
-				</div>
-			</DialogContent>
-		</Dialog>
+		<IllustratedDialog open={ open } onOpenChange={ onOpenChange } title={ title }>
+			{ ( descriptionId ) => (
+				<IllustratedPrompt
+					title={ title }
+					description={ __( 'Use them to build and edit sites in WordPress Studio.' ) }
+					descriptionId={ descriptionId }
+					showStudioIcon={ false }
+					flush
+				>
+					<DialogClose render={ <Button variant="accent" size="xl" /> }>
+						{ __( 'Continue' ) }
+					</DialogClose>
+				</IllustratedPrompt>
+			) }
+		</IllustratedDialog>
 	);
 }

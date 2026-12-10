@@ -22,6 +22,8 @@ type ToastInput = {
 	title: string;
 	description?: string;
 	action?: ToastAction;
+	// Delays adding the notice to the visible stack or its queue.
+	delayMs?: number;
 	// Zero keeps the notice visible until it is dismissed or replaced.
 	durationMs?: number;
 	dismissible?: boolean;
@@ -68,6 +70,7 @@ const dismissedProcessingNotices = new Set< string >();
 const pendingActions = new Set< ToastAction >();
 
 const timers = new Map< string, ReturnType< typeof setTimeout > >();
+const delayedToasts = new Map< string, ReturnType< typeof setTimeout > >();
 const listeners = new Set< () => void >();
 
 let snapshot: readonly ToastMessage[] = visible;
@@ -85,6 +88,11 @@ function clearExpiryTimer( id: string ) {
 		clearTimeout( timer );
 		timers.delete( id );
 	}
+}
+
+function cancelDelayedToast( id: string ) {
+	clearTimeout( delayedToasts.get( id ) );
+	delayedToasts.delete( id );
 }
 
 // Expiry timers live in the store (not the component) so queue promotion is
@@ -167,8 +175,15 @@ export function showToast( input: ToastInput ): string {
 						item.description === input.description
 			  )
 			: undefined;
+	const id = input.id ?? duplicate?.id ?? `toast-${ nextId++ }`;
+	cancelDelayedToast( id );
+	if ( input.delayMs ) {
+		const timer = setTimeout( () => showToast( { ...input, id, delayMs: 0 } ), input.delayMs );
+		delayedToasts.set( id, timer );
+		return id;
+	}
 	const toastMessage: ToastMessage = {
-		id: input.id ?? duplicate?.id ?? `toast-${ nextId++ }`,
+		id,
 		intent,
 		icon: input.icon,
 		title: input.title,
@@ -211,12 +226,14 @@ export function showToast( input: ToastInput ): string {
 export function dismissToast( id: string ): void {
 	const target = [ ...visible, ...queued ].find( ( toast ) => toast.id === id );
 	if ( target?.dismissible === false ) return;
+	cancelDelayedToast( id );
 	if ( target?.processing ) dismissedProcessingNotices.add( id );
 	beginToastExit( id );
 }
 
 // Programmatic completion also releases a dismissed operation for its next run.
 export function clearToast( id: string ): void {
+	cancelDelayedToast( id );
 	dismissedProcessingNotices.delete( id );
 	beginToastExit( id );
 }
@@ -378,6 +395,10 @@ export function resetAppMessagesForTests(): void {
 		clearTimeout( timer );
 	}
 	timers.clear();
+	for ( const timer of delayedToasts.values() ) {
+		clearTimeout( timer );
+	}
+	delayedToasts.clear();
 	visible = [];
 	queued = [];
 	nextId = 1;

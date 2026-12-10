@@ -504,6 +504,15 @@ export function useSiteOperation( site: SiteDetails | undefined ): SiteOperation
 }
 
 /**
+ * Whether a pull left the site partly written: one is running or was interrupted (`pulling`), or the
+ * last one failed. `studio site start` refuses such a site until a pull finishes it, so nothing here
+ * should offer or attempt a start.
+ */
+export function isSiteIncomplete( site: Pick< SiteDetails, 'status' > | undefined ): boolean {
+	return site?.status === 'pulling' || site?.status === 'pull-failed';
+}
+
+/**
  * Whether the site is mid-transition and its actions should be disabled. Folds
  * this client's in-flight start/stop — which lands before the CLI writes its
  * operation — into the CLI's authoritative view.
@@ -619,7 +628,7 @@ export function useAutoStartSites(): void {
 			.fetchQuery( { queryKey: SITES_QUERY_KEY, queryFn: () => connector.getSites() } )
 			.then( ( sites ) => {
 				for ( const site of sites ) {
-					if ( site.autoStart && ! site.running ) {
+					if ( site.autoStart && ! site.running && ! isSiteIncomplete( site ) ) {
 						startSite( site.id );
 					}
 				}

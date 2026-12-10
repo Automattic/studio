@@ -14,6 +14,17 @@ import { wpEnvironmentTypeSchema } from '@studio/common/lib/wp-environment-type'
 import { snapshotSchema } from '@studio/common/types/snapshot';
 
 /**
+ * Health of a site's local install.
+ *
+ *   - `ready`        a normal, fully-written site (the default).
+ *   - `pulling`      a reprint pull is in flight, or was interrupted mid-flight: the site
+ *                    directory may be partially written and must not be trusted.
+ *   - `pull-failed`  the last reprint pull errored or was killed; recovered by re-running
+ *                    `pull --path <site>` or `site delete`.
+ */
+export const siteStatusSchema = z.enum( [ 'ready', 'pulling', 'pull-failed' ] );
+
+/**
  * Site data included in events. This is the data Studio needs to display sites.
  */
 export const siteDetailsSchema = z.object( {
@@ -37,6 +48,8 @@ export const siteDetailsSchema = z.object( {
 	enableScriptDebug: z.boolean().optional(),
 	environmentType: wpEnvironmentTypeSchema.optional(),
 	technicalSiteDirectory: z.string().optional(),
+	// `site start` refuses a site that isn't `ready`, so the app disables starting it too.
+	status: siteStatusSchema.optional(),
 	landingPage: z.string().optional(),
 	// The in-flight Studio operation holding the site, if any. The UI disables
 	// the actions it blocks, so it stays correct even when the agent started it.

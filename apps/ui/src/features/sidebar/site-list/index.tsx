@@ -53,16 +53,22 @@ import {
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { getSessionTitle } from '@/features/chats';
-import { AddLiveSiteDialog, useAddableLiveProviders, useOpenAddSite } from '@/features/sites';
+import {
+	AddLiveSiteDialog,
+	useAddableLiveProviders,
+	customGroupId,
+	getSiteGroupIds,
+	mainSiteGroupId,
+	SectionDialog,
+	SiteSectionContext,
+	saveNewSiteSection,
+	useOpenAddSite,
+	type SectionEditor,
+} from '@/features/sites';
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { LiveSiteSection } from './live-site-section';
 import { useProvideCollapseAll } from './collapse-all';
-import {
-	SiteSectionContext,
-	SectionActions,
-	SectionDialog,
-	type SectionEditor,
-} from './custom-sections';
+import { SectionActions } from './custom-sections';
 import { SidebarSelection } from './selection';
 import {
 	createSiteRows,
@@ -82,7 +88,6 @@ import { useRevealedSites } from './use-revealed-sites';
 import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
-const customGroupId = ( sectionId: string ) => `custom-${ sectionId }`;
 const NO_CHATS: AiSessionSummary[] = [];
 
 function SiteRowThumbnail( { siteId }: { siteId: string } ) {
@@ -150,7 +155,7 @@ export function SiteList( {
 	sections?: boolean;
 } ) {
 	const { live } = useLiveMode();
-	const mainGroupId = live ? 'remote' : 'sites';
+	const mainGroupId = mainSiteGroupId( live );
 	const [ thumbnailPreview ] = useState( createThumbnailPreviewHandle< string > );
 	const openAddSite = useOpenAddSite();
 	const openNewChat = useOpenNewChat();
@@ -159,6 +164,7 @@ export function SiteList( {
 	const queryClient = useQueryClient();
 	const {
 		customSections,
+		moveSitesToSection,
 		liveSiteSort,
 		liveSiteOrder,
 		groupOrder,
@@ -779,12 +785,7 @@ export function SiteList( {
 		</SiteListGroup>,
 	];
 	const byId = new Map( groups.map( ( group ) => [ group.props.id, group ] ) );
-	// A group the saved order doesn't name yet goes after the group it follows by default.
-	const defaultIds = [ ...byId.keys() ];
-	const ids = [ ...new Set( groupOrder ) ].filter( ( id ) => byId.has( id ) );
-	defaultIds.forEach( ( id, index ) => {
-		if ( ! ids.includes( id ) ) ids.splice( ids.indexOf( defaultIds[ index - 1 ] ) + 1, 0, id );
-	} );
+	const ids = getSiteGroupIds( [ ...byId.keys() ], groupOrder );
 	const ordered = ids.map( ( id ) => byId.get( id )! );
 	const visible = ordered.filter( ( group ) => ! group.props.hidden );
 	const canReorderSections = !! groupOrder && visible.length > 1;
@@ -800,8 +801,7 @@ export function SiteList( {
 				value={
 					customSections && {
 						sections: customSections,
-						move: ( siteIds, sectionId ) =>
-							save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),
+						move: moveSitesToSection,
 						create: ( siteIds, sourceSiteId ) => {
 							const sourceSection = sourceSiteId && sectionBySite.get( sourceSiteId );
 							const afterGroupId =
@@ -862,8 +862,9 @@ export function SiteList( {
 						onClose={ () => setAddingLiveSite( false ) }
 					/>
 				) }
-				{ editor && (
+				{ editor && customSections && (
 					<SectionDialog
+						sections={ customSections }
 						editor={ editor }
 						onClose={ () => setEditor( null ) }
 						onSave={ ( name ) => {
@@ -872,21 +873,7 @@ export function SiteList( {
 									sidebarSectionChange: { type: 'rename', sectionId: editor.section.id, name },
 								} );
 							} else {
-								const sectionId = crypto.randomUUID();
-								const afterGroupId = ids.includes( editor.afterGroupId )
-									? editor.afterGroupId
-									: mainGroupId;
-								save( {
-									sidebarSectionChange: {
-										type: 'create',
-										sectionId,
-										name,
-										siteIds: editor.siteIds,
-									},
-									sidebarGroupOrder: ids.flatMap( ( id ) =>
-										id === afterGroupId ? [ id, customGroupId( sectionId ) ] : [ id ]
-									),
-								} );
+								saveNewSiteSection( save, editor, name, ids, mainGroupId );
 							}
 							setEditor( null );
 						} }

@@ -49,7 +49,6 @@ function SidebarContents( {
 	scrollRef,
 }: {
 	active: boolean;
-	// The flyout sidebar has no header, so its contents carry the mode switch.
 	flyout?: boolean;
 	hasMacTitleBar: boolean;
 	onSiteOpen?: () => void;
@@ -59,7 +58,7 @@ function SidebarContents( {
 		<>
 			{ flyout ? (
 				<div inert={ ! active }>
-					<SidebarModeSwitch placement="panel" />
+					<SidebarModeSwitch className={ styles.flyoutModeSwitch } />
 				</div>
 			) : null }
 			<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>

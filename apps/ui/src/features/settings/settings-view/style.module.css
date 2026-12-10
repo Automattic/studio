@@ -150,6 +150,14 @@
 		flex-direction: column;
 		align-items: stretch;
 	}
+
+	.wrapSelectLabel {
+		min-block-size: var( --control-height );
+		block-size: auto;
+		padding-block: var( --space-1 );
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
 }
 
 .apiKeyInput {

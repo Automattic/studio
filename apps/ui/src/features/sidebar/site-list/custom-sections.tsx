@@ -12,6 +12,8 @@ import {
 import { EllipsisVerticalIcon, PencilIcon, PlusIcon, TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
+import type { SiteFilter } from '@/data/use-sidebar-view';
+import { getSiteFilterLabel, SiteFilterMenu } from './site-filters';
 import styles from './style.module.css';
 import type { SidebarSection } from '@studio/common/lib/user-settings/sidebar-sections';
 
@@ -20,11 +22,15 @@ export function SectionActions( {
 	onRename,
 	onCreate,
 	onRemove,
+	filter,
+	onFilter,
 }: {
 	section: SidebarSection;
 	onRename: () => void;
 	onCreate: () => void;
 	onRemove: () => void;
+	filter: SiteFilter;
+	onFilter?: ( filter: SiteFilter ) => void;
 } ) {
 	const [ confirming, setConfirming ] = useState( false );
 	const cancelRef = useRef< HTMLButtonElement >( null );
@@ -37,10 +43,13 @@ export function SectionActions( {
 							className={ styles.groupHoverAction }
 							icon={ <EllipsisVerticalIcon /> }
 							label={ sprintf( __( 'Options for %s' ), section.name ) }
+							data-filtered={ filter !== 'all' || undefined }
+							aria-description={ filter !== 'all' ? getSiteFilterLabel( filter ) : undefined }
 						/>
 					}
 				/>
 				<Menu.Popup side="bottom" align="start">
+					{ onFilter && <SiteFilterMenu filter={ filter } onChange={ onFilter } /> }
 					<Menu.Item onClick={ onRename }>
 						<PencilIcon />
 						{ __( 'Rename' ) }

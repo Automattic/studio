@@ -35,6 +35,7 @@ import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
 import {
 	applySidebarSectionChange,
 	applySidebarSiteOrder,
+	applyWorkspaceSiteOrder,
 	sidebarSectionChangeSchema,
 	sidebarSectionEditSchema,
 	sidebarSectionsSchema,
@@ -84,6 +85,7 @@ export interface UserPreferences extends ColorTint {
 	sidebarGroupOrder: string[];
 	sidebarPinnedSort: SidebarPinnedSort;
 	sidebarSiteSort: SidebarSiteSort;
+	sidebarSiteOrder?: string[];
 	sidebarChatSort: SidebarChatSort;
 	sidebarMode: SidebarMode;
 	// Each site's chats in the order the user dragged them into, by site id.
@@ -186,6 +188,8 @@ export const userPreferencesPatchSchema = z.object( {
 } );
 
 export type UserPreferencesPatch = z.infer< typeof userPreferencesPatchSchema >;
+
+const sidebarSiteOrderSchema = z.array( z.string() ).optional().catch( undefined );
 
 // Patch key -> stored field.
 const STORED_KEYS = [
@@ -294,6 +298,7 @@ export async function readUserPreferences( {
 			.catch( 'type' )
 			.parse( config.sidebarPinnedSort ),
 		sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).catch( 'manual' ).parse( config.sidebarSiteSort ),
+		sidebarSiteOrder: sidebarSiteOrderSchema.parse( config.sidebarSiteOrder ),
 		sidebarChatSort: z
 			.enum( SIDEBAR_CHAT_SORTS )
 			.catch( getDefaultSidebarChatSort( sidebarChatOrder ) )
@@ -471,13 +476,21 @@ export async function writeUserPreferences(
 			if ( change.type === 'reorderSite' ) {
 				Object.assign(
 					stored,
-					applySidebarSiteOrder(
-						sites,
-						sections,
-						pins,
-						change,
-						stored.sidebarSiteSort !== 'status'
-					)
+					change.workspaceOrder
+						? applyWorkspaceSiteOrder(
+								sections,
+								pins,
+								sidebarSiteOrderSchema.parse( stored.sidebarSiteOrder ),
+								change,
+								( stored.sidebarSiteSort ?? 'manual' ) === 'manual'
+						  )
+						: applySidebarSiteOrder(
+								sites,
+								sections,
+								pins,
+								change,
+								( stored.sidebarSiteSort ?? 'manual' ) === 'manual'
+						  )
 				);
 			} else {
 				const result = applySidebarSectionChange( sections, pins, change );

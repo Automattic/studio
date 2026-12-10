@@ -30,6 +30,7 @@ import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useSidebarView } from '@/data/use-sidebar-view';
 import { SettingsHelpLink } from '../settings-help-link';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
@@ -160,7 +161,6 @@ function isDefaultInterface( saved: UserPreferences ) {
 	return (
 		! hasCustomPanelLayout() &&
 		! saved.sidebarGroupOrder?.length &&
-		! ( ! saved.sidebarLiveSiteSort && saved.sidebarLiveSiteOrder?.length ) &&
 		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every( ( [ key, value ] ) => {
 			const current = saved[ key as keyof UserPreferences ] ?? value;
 			if ( Array.isArray( value ) && Array.isArray( current ) ) {
@@ -473,6 +473,9 @@ function usePreferencesForm() {
 export function GeneralSettings() {
 	const connector = useConnector();
 	const preview = useOptionalSessionPreviewUI();
+	const { filters, sessionSort } = useSidebarView();
+	const hasCustomSidebar =
+		!! sessionSort || Object.values( filters ).some( ( filter ) => filter && filter !== 'all' );
 	const { data: sites } = useSites();
 	const { data: installedApps } = useInstalledApps();
 	const { saved, data, handleChange, resetInterface, saveError, loadFailed, retry } =
@@ -499,7 +502,7 @@ export function GeneralSettings() {
 			data={ data }
 			installedApps={ installedApps }
 			saveError={ saveError }
-			interfaceIsDefault={ ! hasCustomPreview && isDefaultInterface( saved ) }
+			interfaceIsDefault={ ! hasCustomPreview && ! hasCustomSidebar && isDefaultInterface( saved ) }
 			onResetInterface={ resetInterface }
 			onDefaultSiteDirectorySelect={
 				connector.capabilities.nativeFolderPicker ? () => void selectDefaultDirectory() : undefined

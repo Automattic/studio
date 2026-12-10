@@ -7,6 +7,7 @@ import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	applySidebarSiteOrder,
+	applyWorkspaceSiteOrder,
 	applySidebarSectionChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
@@ -489,6 +490,19 @@ export function createInMemoryConnector(
 			const sections = preferences.sidebarSections ?? [];
 			const pins = preferences.sidebarPins ?? [];
 			if ( sidebarSectionChange?.type === 'reorderSite' ) {
+				if ( sidebarSectionChange.workspaceOrder ) {
+					state.preferences = {
+						...preferences,
+						...applyWorkspaceSiteOrder(
+							sections,
+							pins,
+							preferences.sidebarSiteOrder,
+							sidebarSectionChange,
+							( preferences.sidebarSiteSort ?? 'manual' ) === 'manual'
+						),
+					};
+					return;
+				}
 				const sites = state.sites.map( ( site ) => ( { ...site } ) );
 				Object.assign(
 					preferences,
@@ -497,7 +511,7 @@ export function createInMemoryConnector(
 						sections,
 						pins,
 						sidebarSectionChange,
-						preferences.sidebarSiteSort !== 'status'
+						( preferences.sidebarSiteSort ?? 'manual' ) === 'manual'
 					)
 				);
 				state.sites = sites;
@@ -643,6 +657,7 @@ export function createInMemoryConnector(
 			interactiveTour: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
+			sidebarSiteOrder: true,
 			globalSkills: true,
 			skillEditing: true,
 			checkpoints: true,

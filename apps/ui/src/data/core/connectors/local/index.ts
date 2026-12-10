@@ -246,6 +246,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		remoteChats?: boolean;
 		sidebarSiteReorder?: boolean;
 		sidebarSiteInsert?: boolean;
+		sidebarSiteOrder?: boolean;
 		studioReferral?: boolean;
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
@@ -275,6 +276,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		messageReplies: ! remote,
 		sidebarSiteReorder: false,
 		sidebarSiteInsert: false,
+		sidebarSiteOrder: false,
 		nativeFolderPicker: false,
 		annotatePreview: false,
 		studioLogs: false,
@@ -300,6 +302,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			serverCapabilities = server.capabilities ?? {};
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
 			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
+			capabilities.sidebarSiteOrder = serverCapabilities.sidebarSiteOrder === true;
 			capabilities.checkpoints = serverCapabilities.checkpoints === true;
 			if ( remote ) {
 				const { version } = server;

@@ -171,7 +171,12 @@ export const HELPERS: Record< ( typeof HELPER_NAMES )[ number ], Helper > = {
 	async openAddSite( { w } ) {
 		const tabs = w.getByRole( 'tablist', { name: 'Ways to add a site' } );
 		await tabs.waitFor( { timeout: 10_000 } ).catch( async () => {
-			await w.getByRole( 'button', { name: 'Add site' } ).first().click();
+			const trigger = w.getByRole( 'button', { name: 'Add site', exact: true } ).first();
+			const opensMenu = ( await trigger.getAttribute( 'aria-haspopup' ) ) === 'menu';
+			await trigger.click();
+			if ( opensMenu ) {
+				await w.getByRole( 'menuitem', { name: 'Add local site', exact: true } ).click();
+			}
 			await tabs.waitFor();
 		} );
 	},

@@ -138,6 +138,7 @@ describe( 'sidebar site list', () => {
 		const clients = within( await screen.findByRole( 'group', { name: 'Clients' } ) );
 		await user.click( clients.getByRole( 'button', { name: 'Options for Clients' } ) );
 		expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
+			'Filter by',
 			'Rename',
 			'New section',
 			'Delete section',
@@ -424,6 +425,37 @@ describe( 'sidebar site list', () => {
 
 		expect( connector.updateSitesSortOrder ).not.toHaveBeenCalled();
 		expect( site ).toHaveAttribute( 'aria-expanded', 'false' );
+	} );
+
+	it( 'drags a Local row past a Live row and saves the mixed order', async () => {
+		const connector = createFakeConnector(
+			{ sites: [ mySite, runningSite ], user: TEST_USER },
+			{
+				listAccountSites: async ( provider ) =>
+					provider === 'wpcom'
+						? ( [
+								{
+									id: 41,
+									name: 'North Studio',
+									url: 'https://north.example',
+									syncSupport: 'syncable',
+								},
+						  ] as never )
+						: [],
+			}
+		);
+		renderApp( { connector, path: '/sites/one' } );
+		const [ local ] = stackRows( [
+			await siteButton( 'My site' ),
+			await siteButton( 'North Studio' ),
+			await siteButton( 'Running site' ),
+		] );
+		drag( local, 60 );
+		fireEvent( window, pointer( 'pointerup', 60 ) );
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarSiteOrder ).toEqual( [ 'wpcom:41', 'one', 'two' ] )
+		);
+		expect( connector.updateSitesSortOrder ).not.toHaveBeenCalled();
 	} );
 
 	it( 'shows a dropped chat in its new slot before the order is saved', async () => {

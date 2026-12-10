@@ -34,12 +34,7 @@ import { getSiteAnnotations, requestAnnotationSend, setAnnotating } from '@/feat
 import { SiteWorkspace, SessionHeader } from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
-import {
-	SidebarLayout,
-	HeaderSidebarToggle,
-	rememberVisit,
-	useSidebarModeFollowsSite,
-} from '@/features/sidebar';
+import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
 import {
 	PanelSplitFrame,
 	type PanelSplitFramePanelProps,
@@ -117,7 +112,6 @@ function DashboardLayout() {
 		? workspaceSites?.find( ( site ) => site.id === newSessionSiteId )
 		: undefined;
 	const routeSite = homeSite ?? newSessionSite ?? sessionSite;
-	useSidebarModeFollowsSite( routeSite?.id );
 	// The command palette only registers local site commands for local sites.
 	const routeLocalSite = isLiveSiteId( routeSite?.id ) ? undefined : routeSite;
 	// While session or site data is still loading, preview-capable routes stay

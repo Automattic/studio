@@ -1,6 +1,6 @@
-import { sortSites } from '@studio/common/lib/sort-sites';
 import {
 	createThumbnailPreviewHandle,
+	Menu,
 	PreviewFrame,
 	SidebarGroupHeader,
 	SidebarGroupLabel,
@@ -14,7 +14,14 @@ import {
 	ThumbnailPreviewCard,
 	ThumbnailTooltipImage,
 } from '@studio/ds';
-import { CollapseAllIcon, SearchIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
+import {
+	CloudIcon,
+	CollapseAllIcon,
+	GlobeIcon,
+	SearchIcon,
+	PlusIcon,
+	SquarePenIcon,
+} from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
@@ -33,18 +40,12 @@ import {
 } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import {
-	getLiveSiteDomain,
-	isLiveSiteId,
-	useLiveMode,
-	useLiveSites,
-} from '@/data/queries/use-live-sites';
+import { isLiveSiteId, useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
-import { useSites, useUpdateSitesSortOrder } from '@/data/queries/use-sites';
+import { useUpdateSitesSortOrder } from '@/data/queries/use-sites';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
-import { getRemoteSiteName } from '@/data/remote-site-name';
 import {
 	LIVE_SITE_PAGE_SIZE,
 	PANEL_WIDTHS_RESET_EVENT,
@@ -53,6 +54,7 @@ import {
 } from '@/data/resizable-panels';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenNewChat } from '@/data/use-open-site';
+import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
 import { getSessionTitle } from '@/features/chats';
 import {
 	AddLiveSiteDialog,
@@ -83,10 +85,12 @@ import {
 import { SiteListGroup } from './sidebar-group';
 import { SidebarReorderableList } from './sidebar-reorderable-list';
 import { SiteSection } from './site-section';
+import { getSiteRowName, sortSidebarSites } from './site-order';
 import { PinnedSortMenu, SitesSortMenu } from './sort-menu';
 import styles from './style.module.css';
 import { useRevealedSites } from './use-revealed-sites';
-import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core';
+import type { SidebarSiteSort } from '@studio/common/lib/user-settings/preferences';
+import type { AiSessionSummary, UserPreferences } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const NO_CHATS: AiSessionSummary[] = [];
@@ -155,97 +159,71 @@ export function SiteList( {
 	/** The sidebar groups sites, with their chats, and recent chats. */
 	sections?: boolean;
 } ) {
-	const { live } = useLiveMode();
-	const mainGroupId = mainSiteGroupId( live );
+	const mainGroupId = mainSiteGroupId;
 	const [ thumbnailPreview ] = useState( createThumbnailPreviewHandle< string > );
 	const openAddSite = useOpenAddSite();
 	const openNewChat = useOpenNewChat();
-	const { sidebarSiteReorder: canReorderSectionSites, sidebarSiteInsert } =
-		useConnector().capabilities;
+	const {
+		sidebarSiteReorder: canReorderSectionSites,
+		sidebarSiteInsert,
+		sidebarSiteOrder: canSaveWorkspaceOrder,
+		remoteChats,
+	} = useConnector().capabilities;
 	const queryClient = useQueryClient();
 	const {
 		customSections,
 		moveSitesToSection,
-		liveSiteSort,
-		liveSiteOrder,
+		siteOrder,
 		groupOrder,
 		pins,
 		chatOrder,
 		pinnedSort,
-		siteSort,
+		siteSort: savedSiteSort,
 		chatSort,
 		showRecentChats,
 		autoCollapseSites,
 		save,
 		saveAsync,
-	} = useSidebarPreferences( live );
-	// Live mode lists the remote sites a chat works on directly, and their chats.
+	} = useSidebarPreferences();
+	const { filters, setFilters, sessionSort, setSessionSort } = useSidebarView();
+	const siteSort = sessionSort ?? savedSiteSort;
+	const onSiteSort = ( sort: SidebarSiteSort ) => {
+		if ( ! canSaveWorkspaceOrder && sort !== 'manual' && sort !== 'status' ) {
+			setSessionSort( sort );
+			return;
+		}
+		setSessionSort( undefined );
+		save( { sidebarSiteSort: sort } );
+	};
 
-	const localSites = useSites();
-	const liveSites = useLiveSites();
-	const { data: sites, isLoading: sitesLoading } = live ? liveSites : localSites;
-
+	const { local, live } = useWorkspaceSiteLists();
+	const sitesLoading = local.isLoading || live.isPending;
 	const sessionsQuery = useSessions();
-	const { isLoading: sessionsLoading, isError: sessionsError } = sessionsQuery;
-	const allSessions = useMemo(
-		() => sessionsQuery.data?.filter( ( session ) => isLiveSiteId( session.ownerSiteId ) === live ),
-		[ live, sessionsQuery.data ]
-	);
+	const { data: allSessions, isLoading: sessionsLoading, isError: sessionsError } = sessionsQuery;
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
 	const scheduleNavigation = useSidebarNavigation();
 	const activeSessionId = params.sessionId;
-	const sessions = useMemo( () => getListedSessions( allSessions ), [ allSessions ] );
+	const sessions = useMemo( () => {
+		const liveIds = new Set( live.data?.map( ( site ) => site.id ) );
+		return getListedSessions( allSessions )?.filter(
+			( session ) =>
+				! isLiveSiteId( session.ownerSiteId ) || liveIds.has( session.ownerSiteId ?? '' )
+		);
+	}, [ allSessions, live.data ] );
 	const activeSiteId = params.siteId;
 	const chatNavigation = useRouterState( {
 		select: ( state ) => state.location.state.chatNavigation,
 	} );
 	const updateSitesSortOrder = useUpdateSitesSortOrder();
 
-	const orderedSites = useMemo( () => {
-		const siteList = sites ?? [];
-		if ( live && liveSiteSort === 'name' ) {
-			const collator = new Intl.Collator( undefined, { numeric: true, sensitivity: 'accent' } );
-			return siteList
-				.map( ( site ) => ( { site, label: getRemoteSiteName( site ) } ) )
-				.sort( ( a, b ) => collator.compare( a.label, b.label ) )
-				.map( ( { site } ) => site );
-		}
-
-		const sorted = sortSites( [ ...siteList ] );
-		if ( ! live ) return sorted;
-		switch ( liveSiteSort ) {
-			case 'domain':
-				return sorted.sort( ( a, b ) =>
-					getLiveSiteDomain( a ).localeCompare( getLiveSiteDomain( b ), undefined, {
-						numeric: true,
-					} )
-				);
-			case 'created': {
-				const time = ( site: SiteDetails ) => {
-					const date = Date.parse( site.liveCreatedAt ?? '' );
-					return Number.isFinite( date ) ? date : -Infinity;
-				};
-				return sorted.sort( ( a, b ) => time( b ) - time( a ) );
-			}
-			case 'status': {
-				const rank = { public: 0, 'coming-soon': 1, private: 2 };
-				return sorted.sort(
-					( a, b ) =>
-						( a.liveVisibility ? rank[ a.liveVisibility ] : 3 ) -
-						( b.liveVisibility ? rank[ b.liveVisibility ] : 3 )
-				);
-			}
-			case 'manual': {
-				const ranks = new Map( liveSiteOrder?.map( ( id, i ) => [ id, i ] ) );
-				return sorted.sort(
-					( a, b ) => ( ranks.get( a.id ) ?? Infinity ) - ( ranks.get( b.id ) ?? Infinity )
-				);
-			}
-			default:
-				return sorted;
-		}
-	}, [ sites, live, liveSiteSort, liveSiteOrder ] );
+	const orderedSites = useMemo(
+		() =>
+			sortSidebarSites( [ ...( local.data ?? [] ), ...( live.data ?? [] ) ], siteSort, siteOrder ),
+		[ local.data, live.data, siteSort, siteOrder ]
+	);
+	const hasLiveSites = !! live.data?.length;
+	const useWorkspaceOrder = canSaveWorkspaceOrder && ( hasLiveSites || !! siteOrder?.length );
 	const rows = useMemo(
 		() => createSiteRows( orderedSites, sessions ),
 		[ orderedSites, sessions ]
@@ -265,16 +243,16 @@ export function SiteList( {
 				pins: sections ? pins : [],
 				chatOrder,
 				pinnedSort,
-				// Live sites have already been sorted by their remote metadata.
-				siteSort: live ? 'manual' : siteSort,
 				chatSort,
 			} ),
-		[ rows, sessions, sections, pins, chatOrder, pinnedSort, live, siteSort, chatSort ]
+		[ rows, sessions, sections, pins, chatOrder, pinnedSort, chatSort ]
 	);
 	const pinnedIsEmpty =
 		sections &&
 		!! groupOrder &&
-		!! sites &&
+		! sitesLoading &&
+		! local.isError &&
+		! live.isError &&
 		!! allSessions &&
 		! sessionsError &&
 		pinnedItems.length === 0;
@@ -334,11 +312,14 @@ export function SiteList( {
 		return () => cancelAnimationFrame( frame );
 	}, [ activeChatIsShortcut, activeSessionId, revealChatId ] );
 
-	const getRowLabel = ( { site }: SiteRow ) => {
-		if ( ! live ) return site.name;
-		return liveSiteSort === 'domain'
-			? getLiveSiteDomain( site ) || getRemoteSiteName( site )
-			: getRemoteSiteName( site );
+	const getRowLabel = ( { site }: SiteRow ) => getSiteRowName( site );
+	const getFilter = ( sectionId?: string ) => filters[ sectionId ?? mainGroupId ] ?? 'all';
+	const setFilter = ( filter: SiteFilter, sectionId?: string ) => {
+		setFilters( ( current ) => ( { ...current, [ sectionId ?? mainGroupId ]: filter } ) );
+	};
+	const matchesFilter = ( id: string, sectionId?: string ) => {
+		const filter = getFilter( sectionId );
+		return filter === 'all' || isLiveSiteId( id ) === ( filter === 'live' );
 	};
 	const openRow = useCallback(
 		( siteId: string, openSite?: () => void ) => {
@@ -385,7 +366,7 @@ export function SiteList( {
 			onReorderChats: reorderChats,
 			onSiteOpen,
 		};
-		return live ? (
+		return isLiveSiteId( row.site.id ) ? (
 			<LiveSiteSection key={ row.site.id } { ...sectionProps } rowLabel={ getRowLabel( row ) } />
 		) : (
 			<SiteSection key={ row.site.id } { ...sectionProps } thumbnailPreview={ thumbnailPreview } />
@@ -399,7 +380,10 @@ export function SiteList( {
 		return () => window.removeEventListener( PANEL_WIDTHS_RESET_EVENT, reset );
 	}, [] );
 	const renderList = ( groupRows: SiteRow[], sectionId?: string, footer?: ReactNode ) => {
-		if ( ! reorderable || ( live && ! customSections ) ) {
+		const hasLiveMembers = siteRows.some(
+			( row ) => sectionBySite.get( row.site.id ) === sectionId && isLiveSiteId( row.site.id )
+		);
+		if ( ! reorderable || sessionSort || ( ! useWorkspaceOrder && hasLiveMembers ) ) {
 			return (
 				<SidebarMenu>
 					{ groupRows.map( ( row ) => renderSiteRow( row ) ) }
@@ -422,7 +406,11 @@ export function SiteList( {
 										section.dataset.siteSection === ( sectionId ?? '' )
 									)
 										return;
-									if ( ! sidebarSiteInsert || live || hit.closest( `.${ styles.groupHeader }` ) ) {
+									if (
+										! sidebarSiteInsert ||
+										( hasLiveSites && ! useWorkspaceOrder ) ||
+										hit.closest( `.${ styles.groupHeader }` )
+									) {
 										return { element: section };
 									}
 
@@ -463,6 +451,9 @@ export function SiteList( {
 													sectionId: destination,
 													siteId,
 													order: [ ...order, siteId ],
+													...( useWorkspaceOrder && {
+														workspaceOrder: orderedSites.map( ( site ) => site.id ),
+													} ),
 												},
 											},
 											__( 'Couldn’t save the site order' )
@@ -480,9 +471,7 @@ export function SiteList( {
 									const stored = queryClient.getQueryData< UserPreferences >(
 										USER_PREFERENCES_QUERY_KEY
 									);
-									const savedSections = live
-										? stored?.sidebarLiveSections
-										: stored?.sidebarSections;
+									const savedSections = stored?.sidebarSections;
 									if ( ! savedSections ) return false;
 									return (
 										savedSections.find( ( section ) => section.siteIds.includes( siteId ) )?.id ===
@@ -496,14 +485,19 @@ export function SiteList( {
 				getItemLabel={ getRowLabel }
 				renderItem={ renderSiteRow }
 				onReorder={ ( ids, movedId ) => {
-					if ( live ) {
-						const order = [
-							...new Set( [ ...( liveSiteOrder ?? [] ), ...orderedSites.map( ( s ) => s.id ) ] ),
-						];
-						return saveAsync( {
-							sidebarLiveSiteSort: 'manual',
-							sidebarLiveSiteOrder: mergeVisibleOrder( order, ids ),
-						} );
+					if ( useWorkspaceOrder ) {
+						return saveAsync(
+							{
+								sidebarSectionChange: {
+									type: 'reorderSite',
+									sectionId,
+									siteId: movedId,
+									order: ids,
+									workspaceOrder: orderedSites.map( ( site ) => site.id ),
+								},
+							},
+							__( 'Couldn’t save the site order' )
+						);
 					}
 					if ( sections && customSections && canReorderSectionSites ) {
 						return saveAsync(
@@ -521,7 +515,9 @@ export function SiteList( {
 					return updateSitesSortOrder
 						.mutateAsync(
 							mergeVisibleOrder(
-								orderedSites.map( ( site ) => site.id ),
+								orderedSites
+									.filter( ( site ) => ! isLiveSiteId( site.id ) )
+									.map( ( site ) => site.id ),
 								ids
 							),
 							{
@@ -540,8 +536,32 @@ export function SiteList( {
 			</SidebarReorderableList>
 		);
 	};
+	const clearFilter = ( sectionId?: string ) => (
+		<SidebarMenu>
+			<SidebarMenuItem>
+				<SidebarMenuButton muted inset onClick={ () => setFilter( 'all', sectionId ) }>
+					<SidebarMenuLabel>{ __( 'Clear site filter' ) }</SidebarMenuLabel>
+				</SidebarMenuButton>
+			</SidebarMenuItem>
+		</SidebarMenu>
+	);
+	const matching = ungrouped.filter( ( row ) => matchesFilter( row.site.id ) );
+	const visibleLiveIds = new Set(
+		matching
+			.filter( ( { site } ) => isLiveSiteId( site.id ) )
+			.slice( 0, liveSiteCount )
+			.map( ( { site } ) => site.id )
+	);
+	const visibleSites = matching.filter(
+		( { site } ) =>
+			! sections ||
+			! isLiveSiteId( site.id ) ||
+			visibleLiveIds.has( site.id ) ||
+			site.id === activeSiteKey
+	);
+	const moreLiveSites = visibleSites.length < matching.length;
 	let listContent: ReactNode;
-	if ( sitesLoading ) {
+	if ( orderedSites.length === 0 && sitesLoading ) {
 		listContent = (
 			<SidebarMenu className={ styles.loadingMenu } aria-hidden="true">
 				{ [ '65%', '48%', '72%', '56%', '62%', '43%' ].map( ( width ) => (
@@ -551,20 +571,15 @@ export function SiteList( {
 				) ) }
 			</SidebarMenu>
 		);
-	} else if ( rows.length === 0 ) {
-		if ( live ) {
-			listContent = <p className={ styles.empty }>{ __( 'No sites in your account' ) }</p>;
-		} else {
-			listContent = sections ? null : <p className={ styles.empty }>{ __( 'No sites yet' ) }</p>;
-		}
-	} else if ( live && sections && ungrouped.length > liveSiteCount ) {
-		const visible = ungrouped.filter(
-			( row, index ) => index < liveSiteCount || row.site.id === activeSiteKey
-		);
+	} else if ( getFilter() !== 'all' && ! matching.length ) {
+		listContent = clearFilter();
+	} else if ( ! matching.length && ! sections ) {
+		listContent = <p className={ styles.empty }>{ __( 'No sites yet' ) }</p>;
+	} else {
 		listContent = renderList(
-			visible,
+			visibleSites,
 			undefined,
-			visible.length < ungrouped.length && (
+			moreLiveSites && (
 				<SidebarMenuItem>
 					<SidebarMenuButton
 						muted
@@ -580,8 +595,6 @@ export function SiteList( {
 				</SidebarMenuItem>
 			)
 		);
-	} else {
-		listContent = renderList( ungrouped );
 	}
 	const canCollapseAll = sections && hasSeveralUnfoldedSites( siteRows, chatsBySite, revealed );
 	useProvideCollapseAll( active && canCollapseAll ? collapseAll : undefined );
@@ -590,7 +603,7 @@ export function SiteList( {
 		return <div className={ clsx( styles.root, className ) }>{ listContent }</div>;
 	}
 
-	if ( sitesLoading ) {
+	if ( sitesLoading && ! orderedSites.length ) {
 		return <div className={ clsx( styles.root, className ) }>{ listContent }</div>;
 	}
 
@@ -617,6 +630,7 @@ export function SiteList( {
 				navigation === 'recent'
 					? ( siteId ) => {
 							const sectionId = sectionBySite.get( siteId );
+							if ( ! matchesFilter( siteId, sectionId ) ) setFilter( 'all', sectionId );
 							const openGroup = pins.includes( sitePinKey( siteId ) )
 								? openPinned.current
 								: sectionId
@@ -651,13 +665,11 @@ export function SiteList( {
 							customSections ? () => setEditor( { afterGroupId: 'pinned' } ) : undefined
 						}
 					/>
-					{ live ? null : (
-						<SidebarIconButton
-							icon={ <PlusIcon /> }
-							label={ __( 'Add pinned site' ) }
-							onClick={ () => openAddSite( 'create', { pin: true } ) }
-						/>
-					) }
+					<SidebarIconButton
+						icon={ <PlusIcon /> }
+						label={ __( 'Add pinned site' ) }
+						onClick={ () => openAddSite( 'create', { pin: true } ) }
+					/>
 				</>
 			}
 		>
@@ -684,7 +696,7 @@ export function SiteList( {
 			title={ __( 'Sites' ) }
 			itemKeys={ loaded ? ungrouped.map( ( row ) => row.site.id ) : undefined }
 			onFold={ () => fold( ungrouped.map( ( row ) => row.site.id ) ) }
-			foldable={ sitesLoading || ungrouped.length > 0 || live }
+			foldable={ sitesLoading || ungrouped.length > 0 || getFilter() !== 'all' }
 			action={
 				<>
 					{ canCollapseAll ? (
@@ -699,23 +711,37 @@ export function SiteList( {
 						siteSort={ siteSort }
 						chatSort={ chatSort }
 						save={ save }
-						liveSiteSort={ live ? liveSiteSort : undefined }
+						onSiteSort={ onSiteSort }
+						filter={ getFilter() }
+						onFilter={ remoteChats ? ( filter ) => setFilter( filter ) : undefined }
 					/>
-					{ live ? (
-						<>
-							<SidebarIconButton
-								icon={ <SearchIcon /> }
-								label={ __( 'Search remote sites' ) }
-								onClick={ () => setCommandPaletteOpen( 'remote-sites' ) }
+					<SidebarIconButton
+						icon={ <SearchIcon /> }
+						label={ __( 'Search sites' ) }
+						onClick={ () => setCommandPaletteOpen( 'sites' ) }
+					/>
+					{ addLiveProvider ? (
+						<Menu.Root>
+							<Menu.Trigger
+								render={
+									<SidebarIconButton
+										icon={ <PlusIcon /> }
+										label={ __( 'Add site' ) }
+										data-tour="intro"
+									/>
+								}
 							/>
-							{ addLiveProvider && (
-								<SidebarIconButton
-									icon={ <PlusIcon /> }
-									label={ __( 'Add live site' ) }
-									onClick={ () => setAddingLiveSite( true ) }
-								/>
-							) }
-						</>
+							<Menu.Popup align="end">
+								<Menu.Item onClick={ () => openAddSite() }>
+									<GlobeIcon />
+									{ __( 'Add local site' ) }
+								</Menu.Item>
+								<Menu.Item onClick={ () => setAddingLiveSite( true ) }>
+									<CloudIcon />
+									{ __( 'Add live site' ) }
+								</Menu.Item>
+							</Menu.Popup>
+						</Menu.Root>
 					) : (
 						<SidebarIconButton
 							icon={ <PlusIcon /> }
@@ -732,6 +758,7 @@ export function SiteList( {
 		...( customSections ?? [] ).map( ( section ) => {
 			const members = siteRows.filter( ( row ) => sectionBySite.get( row.site.id ) === section.id );
 			const ids = members.map( ( row ) => row.site.id );
+			const visibleMembers = members.filter( ( row ) => matchesFilter( row.site.id, section.id ) );
 			return (
 				<SiteListGroup
 					id={ customGroupId( section.id ) }
@@ -741,12 +768,14 @@ export function SiteList( {
 					} }
 					title={ section.name }
 					itemKeys={ loaded ? ids : undefined }
-					foldable={ !! ids.length }
+					foldable={ !! ids.length || getFilter( section.id ) !== 'all' }
 					onFold={ () => fold( ids ) }
 					action={
 						<>
 							<SectionActions
 								section={ section }
+								filter={ getFilter( section.id ) }
+								onFilter={ remoteChats ? ( filter ) => setFilter( filter, section.id ) : undefined }
 								onCreate={ () => setEditor( { afterGroupId: customGroupId( section.id ) } ) }
 								onRename={ () => setEditor( { section } ) }
 								onRemove={ () =>
@@ -755,17 +784,17 @@ export function SiteList( {
 									} )
 								}
 							/>
-							{ ! live && (
-								<SidebarIconButton
-									icon={ <PlusIcon /> }
-									label={ sprintf( __( 'Add site to %s' ), section.name ) }
-									onClick={ () => openAddSite( 'create', { sidebarSection: section.id } ) }
-								/>
-							) }
+							<SidebarIconButton
+								icon={ <PlusIcon /> }
+								label={ sprintf( __( 'Add site to %s' ), section.name ) }
+								onClick={ () => openAddSite( 'create', { sidebarSection: section.id } ) }
+							/>
 						</>
 					}
 				>
-					{ renderList( members, section.id ) }
+					{ getFilter( section.id ) !== 'all' && ! visibleMembers.length
+						? clearFilter( section.id )
+						: renderList( visibleMembers, section.id ) }
 				</SiteListGroup>
 			);
 		} ),
@@ -778,7 +807,7 @@ export function SiteList( {
 				currentSite && (
 					<SidebarIconButton
 						icon={ <SquarePenIcon /> }
-						label={ sprintf( __( 'New chat in %s' ), currentSite.name ) }
+						label={ sprintf( __( 'New chat in %s' ), getSiteRowName( currentSite ) ) }
 						onClick={ () => {
 							onSiteOpen?.();
 							openNewChat( currentSite.id );
@@ -827,7 +856,7 @@ export function SiteList( {
 					}
 				}
 			>
-				<SidebarSelection key={ mainGroupId }>
+				<SidebarSelection filters={ filters }>
 					<ReorderableList
 						className={ styles.sectionList }
 						previewClassName={ styles.dragPreview }

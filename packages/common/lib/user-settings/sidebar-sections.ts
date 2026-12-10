@@ -12,6 +12,7 @@ const reorderSite = z.object( {
 	siteId: id,
 	sectionId: id.optional(),
 	order: z.array( id ).min( 2 ),
+	workspaceOrder: z.array( id ).optional(),
 	insertion: z.object( { anchorSiteId: id, position: z.enum( [ 'before', 'after' ] ) } ).optional(),
 } );
 
@@ -147,6 +148,59 @@ export function applySidebarSiteOrder(
 		item.sortOrder = ( slot + 1 ) * 1000;
 	} );
 	return { ...placement, sidebarSiteSort: 'manual' as const };
+}
+
+// Remote and local site IDs share an order. Apply only the moved ID under the config lock.
+export function applyWorkspaceSiteOrder(
+	sections: SidebarSection[],
+	pins: string[],
+	savedOrder: string[] | undefined,
+	change: z.infer< typeof reorderSite >,
+	manual: boolean
+) {
+	const { sectionId, siteId, insertion, order, workspaceOrder = [] } = change;
+	const sectionOf = ( id: string ) =>
+		sections.find( ( section ) => section.siteIds.includes( id ) )?.id;
+	const isMember = ( id: string ) =>
+		sectionOf( id ) === sectionId && ! pins.includes( 'site:' + id );
+	const movedIndex = order.indexOf( siteId );
+	if (
+		( sectionId && ! sections.some( ( section ) => section.id === sectionId ) ) ||
+		movedIndex === -1 ||
+		new Set( order ).size !== order.length ||
+		pins.includes( 'site:' + siteId ) ||
+		( ! insertion && ! isMember( siteId ) ) ||
+		( insertion && ( insertion.anchorSiteId === siteId || ! isMember( insertion.anchorSiteId ) ) )
+	) {
+		throw new Error( 'The sites in this section changed while reordering.' );
+	}
+
+	const ranks = [
+		...new Set( [
+			...( manual ? savedOrder ?? [] : [] ),
+			...workspaceOrder,
+			...( savedOrder ?? [] ),
+		] ),
+	];
+	const placement = insertion ? placeSites( sections, pins, [ siteId ], sectionId ) : undefined;
+	const visible = new Set( order.filter( isMember ) );
+	const scope = insertion ? ranks : ranks.filter( ( id ) => visible.has( id ) );
+	const remaining = scope.filter( ( id ) => id !== siteId );
+	const anchor =
+		insertion?.anchorSiteId ?? order.slice( movedIndex + 1 ).find( ( id ) => visible.has( id ) );
+	const anchorIndex = anchor === undefined ? remaining.length : remaining.indexOf( anchor );
+	if ( anchorIndex < 0 || ! ranks.includes( siteId ) ) {
+		throw new Error( 'The sites in this section changed while reordering.' );
+	}
+	remaining.splice( anchorIndex + ( insertion?.position === 'after' ? 1 : 0 ), 0, siteId );
+	let index = 0;
+	return {
+		...placement,
+		sidebarSiteOrder: insertion
+			? remaining
+			: ranks.map( ( id ) => ( visible.has( id ) ? remaining[ index++ ] : id ) ),
+		sidebarSiteSort: 'manual' as const,
+	};
 }
 
 function placeSites(

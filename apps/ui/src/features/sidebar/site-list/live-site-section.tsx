@@ -112,6 +112,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 							<div className={ styles.siteText }>
 								<SidebarMenuLabel
 									render={ <button type="button" /> }
+									aria-description={ __( 'Live site' ) }
 									aria-current={ isChatActive ? 'page' : undefined }
 									aria-pressed={ pressed }
 									aria-expanded={

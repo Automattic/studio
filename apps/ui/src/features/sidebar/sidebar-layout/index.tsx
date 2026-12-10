@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useConnector } from '@/data/core';
 import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { useFullscreen } from '@/data/host/use-fullscreen';
-import { useSites } from '@/data/queries/use-sites';
+import { useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import {
 	PANEL_WIDTHS_RESET_EVENT,
 	PANEL_SPLIT_MIN_WIDTH,
@@ -25,7 +25,6 @@ import {
 import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
-import { SidebarModeSwitch } from '@/features/sidebar/sidebar-mode-switch';
 import { SiteList } from '@/features/sidebar/site-list';
 import styles from './style.module.css';
 import { useResizablePanel } from './use-resizable-panel';
@@ -43,24 +42,17 @@ const findToggle = () =>
 
 function SidebarContents( {
 	active,
-	flyout = false,
 	hasMacTitleBar,
 	onSiteOpen,
 	scrollRef,
 }: {
 	active: boolean;
-	flyout?: boolean;
 	hasMacTitleBar: boolean;
 	onSiteOpen?: () => void;
 	scrollRef: RefCallback< HTMLDivElement >;
 } ) {
 	return (
 		<>
-			{ flyout ? (
-				<div inert={ ! active }>
-					<SidebarModeSwitch className={ styles.flyoutModeSwitch } />
-				</div>
-			) : null }
 			<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>
 				<Menu.CollisionPaddingContext.Provider
 					value={ hasMacTitleBar ? MAC_MENU_PADDING : undefined }
@@ -100,8 +92,9 @@ export function SidebarLayout( {
 		storageKey: SIDEBAR_PANEL_STORAGE_KEY,
 		onCollapse: () => setCollapsed( true ),
 	} );
-	const sites = useSites();
-	const emptyWorkspace = sites.isSuccess && sites.data.length === 0;
+	const { local, live } = useWorkspaceSiteLists();
+	const workspaceLoaded = local.isSuccess && ! live.isPending;
+	const emptyWorkspace = workspaceLoaded && ! local.data.length && ! live.data?.length;
 
 	const [ sidebarFlyoutState, setSidebarFlyoutState ] = useState< 'closed' | 'hover' | 'open' >(
 		'closed'
@@ -169,12 +162,12 @@ export function SidebarLayout( {
 	const overlay = sidebarResize.viewportWidth - sidebarResize.width < PANEL_SPLIT_MIN_WIDTH;
 	const wasEmptyWorkspace = useRef( false );
 	useEffect( () => {
-		if ( ! sites.isSuccess ) return;
+		if ( ! workspaceLoaded ) return;
 		if ( emptyWorkspace || ( wasEmptyWorkspace.current && ! overlay ) ) {
 			setCollapsed( emptyWorkspace );
 		}
 		wasEmptyWorkspace.current = emptyWorkspace;
-	}, [ sites.isSuccess, emptyWorkspace, overlay, setCollapsed ] );
+	}, [ workspaceLoaded, emptyWorkspace, overlay, setCollapsed ] );
 	useEffect( () => {
 		if ( overlay ) setCollapsed( true );
 		return clearHoverTimer;
@@ -405,7 +398,6 @@ export function SidebarLayout( {
 											>
 												<SidebarContents
 													active={ peek || sidebarFlyoutOpen }
-													flyout
 													hasMacTitleBar={ hasMacTitleBar }
 													onSiteOpen={ closeSidebarFlyout }
 													scrollRef={ ( node ) => {

@@ -2,9 +2,9 @@ import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-si
 import {
 	getDefaultSidebarChatSort,
 	type SidebarPinnedSort,
-	type SidebarSiteSort,
 	type SidebarChatSort,
 } from '@studio/common/lib/user-settings/preferences';
+import { getSiteRowName } from './site-order';
 import { chatPinKey, orderChats, sitePinKey } from '@/data/queries/use-sidebar-pins';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
 
@@ -101,13 +101,11 @@ export function getSidebarCollections(
 		pins,
 		chatOrder,
 		pinnedSort = 'type',
-		siteSort = 'manual',
 		chatSort = getDefaultSidebarChatSort( chatOrder ),
 	}: {
 		pins: string[];
 		chatOrder: Record< string, string[] | undefined >;
 		pinnedSort?: SidebarPinnedSort;
-		siteSort?: SidebarSiteSort;
 		chatSort?: SidebarChatSort;
 	}
 ) {
@@ -123,17 +121,14 @@ export function getSidebarCollections(
 		if ( row ) {
 			return [ { key, row } ];
 		}
-		return session && ! session.archived
-			? [ { key, session, siteName: findSessionSiteRow( rows, session.id )?.site.name } ]
-			: [];
+		if ( ! session || session.archived ) return [];
+		const site = findSessionSiteRow( rows, session.id )?.site;
+		return [ { key, session, siteName: site ? getSiteRowName( site ) : undefined } ];
 	} );
 	if ( pinnedSort === 'type' ) {
 		pinnedItems.sort( ( a, b ) => Number( !! b.row ) - Number( !! a.row ) );
 	}
 	const siteRows = rows.filter( ( row ) => ! pinned.has( sitePinKey( row.site.id ) ) );
-	if ( siteSort === 'status' ) {
-		siteRows.sort( ( a, b ) => Number( b.site.running ) - Number( a.site.running ) );
-	}
 	const chatsBySite = new Map(
 		rows.map( ( row ) => [
 			row.site.id,

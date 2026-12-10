@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-type PaletteState = boolean | 'remote-sites';
+type PaletteState = boolean | 'sites';
 let paletteOpen: PaletteState = false;
 const listeners = new Set< () => void >();
 

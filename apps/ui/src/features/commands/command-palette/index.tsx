@@ -1,5 +1,6 @@
-import { GlobeIcon } from '@studio/ds/icons';
-import { getLiveSiteDomain, useLiveSites } from '@/data/queries/use-live-sites';
+import { CloudIcon, GlobeIcon } from '@studio/ds/icons';
+import { getLiveSiteDomain, isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useOpenSite } from '@/data/use-open-site';
 import { replaceOpenDialogs } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
@@ -60,7 +61,7 @@ export function CommandPalette( {
 		return () => document.removeEventListener( 'keydown', onKeyDown );
 	}, [ open ] );
 
-	if ( open === 'remote-sites' ) return <RemoteSitePalette />;
+	if ( open === 'sites' ) return <SitePalette />;
 	const palette = { open, onOpenChange: setCommandPaletteOpen, ...appCommands };
 	return site ? (
 		<SiteCommands
@@ -75,17 +76,19 @@ export function CommandPalette( {
 	);
 }
 
-function RemoteSitePalette() {
-	const { data: sites } = useLiveSites();
+function SitePalette() {
+	const sites = useWorkspaceSites();
 	const openSite = useOpenSite();
 	const commands = ( sites ?? [] ).map( ( site ) => {
-		const domain = getLiveSiteDomain( site );
+		const live = isLiveSiteId( site.id );
+		const domain = site.customDomain || getLiveSiteDomain( site );
+		const label = live ? getRemoteSiteName( site ) : site.name;
 		return {
 			id: 'site-' + site.id,
 			group: 'sites' as const,
-			label: site.name || domain,
-			description: site.name ? domain : undefined,
-			icon: GlobeIcon,
+			label,
+			description: label !== domain ? domain : undefined,
+			icon: live ? CloudIcon : GlobeIcon,
 			keywords: [ domain, site.url ?? '' ],
 			run: () => openSite( site ),
 		};
@@ -96,7 +99,7 @@ function RemoteSitePalette() {
 			onOpenChange={ setCommandPaletteOpen }
 			commands={ commands }
 			chats={ [] }
-			remoteSites
+			sitesOnly
 		/>
 	);
 }

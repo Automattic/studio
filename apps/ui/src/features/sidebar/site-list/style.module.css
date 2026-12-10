@@ -211,9 +211,21 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 
 .groupHeader:hover .groupHoverAction,
 .groupHeader:has( :focus-visible ) .groupHoverAction,
-.groupHoverAction[aria-expanded='true'] {
+.groupHoverAction[aria-expanded='true'],
+.groupHoverAction[data-filtered] {
 	opacity: 1;
 	pointer-events: auto;
+}
+
+.groupHoverAction[data-filtered] {
+	color: var( --foreground );
+}
+
+.filterValue {
+	flex: 1;
+	margin-inline-start: var( --space-2 );
+	color: var( --item-detail-foreground, var( --muted-foreground ) );
+	text-align: end;
 }
 
 .groupHeader[data-clipped] > :not( :first-child ) {

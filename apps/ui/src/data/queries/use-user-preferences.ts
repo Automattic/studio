@@ -69,6 +69,7 @@ function refreshSidebarSiteOrder( queryClient: QueryClient, connector: Connector
 				sidebarSections: preferences.sidebarSections,
 				sidebarPins: preferences.sidebarPins,
 				sidebarSiteSort: preferences.sidebarSiteSort,
+				sidebarSiteOrder: preferences.sidebarSiteOrder,
 			} ) );
 			queryClient.setQueryData( SITES_QUERY_KEY, sites );
 		} );

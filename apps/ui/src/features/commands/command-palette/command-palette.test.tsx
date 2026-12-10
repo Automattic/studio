@@ -834,6 +834,7 @@ describe( 'Command palette in the Studio workspace', () => {
 			if ( ! empty ) {
 				await screen.findByRole( 'button', { name: 'Site menu' } );
 				fireEvent.click( screen.getByRole( 'button', { name: 'Add site' } ) );
+				fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Add local site' } ) );
 			}
 			const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 			const blank = await within( dialog ).findByRole( 'button', {

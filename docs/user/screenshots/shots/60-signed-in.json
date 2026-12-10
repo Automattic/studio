@@ -566,13 +566,7 @@
 			"description": "Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
-				{
-					"click": {
-						"role": "button",
-						"name": "Add site",
-						"first": true
-					}
-				},
+				{ "helper": "openAddSite" },
 				{
 					"click": {
 						"within": {
@@ -593,7 +587,7 @@
 			"capture": {
 				"target": {
 					"role": "dialog",
-					"name": "Add site"
+					"name": "Add a WordPress"
 				}
 			},
 			"after": [

@@ -483,3 +483,24 @@ it( 'inserts a site beside its anchor after the destination order changes', asyn
 		{ id: 'source', name: 'Source', siteIds: [] },
 	] );
 } );
+
+it( 'saves a mixed sidebar order and retains rows hidden during a drag', async () => {
+	const context = { sitesRoot: configDir };
+	await updateConfig( ( { preferences } ) => {
+		preferences.sidebarSiteOrder = [ 'local-one', 'wpcom:31', 'local-two', 'wpcom:32' ];
+	} );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( {
+			sidebarSectionChange: {
+				type: 'reorderSite',
+				siteId: 'wpcom:32',
+				order: [ 'wpcom:32', 'wpcom:31' ],
+				workspaceOrder: [ 'local-one', 'wpcom:31', 'local-two', 'wpcom:32' ],
+			},
+		} ),
+		context
+	);
+	const after = await readUserPreferences( context );
+	expect( after.sidebarSiteOrder ).toEqual( [ 'local-one', 'wpcom:32', 'local-two', 'wpcom:31' ] );
+	expect( after.sidebarSiteSort ).toBe( 'manual' );
+} );

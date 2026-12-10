@@ -285,6 +285,7 @@ it.each( [
 	const sidebar = await open();
 	if ( button === 'Add site' ) {
 		await user.click( within( sidebar ).getByRole( 'button', { name: button } ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Add local site' } ) );
 	} else {
 		await user.click( within( sidebar ).getByRole( 'button', { name: 'Account' } ) );
 		await user.click(

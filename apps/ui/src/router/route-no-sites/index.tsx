@@ -13,7 +13,7 @@ import { clsx } from 'clsx';
 import { useEffect, useRef } from 'react';
 import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
 import { useWelcomeOpen } from '@/data/queries/use-onboarding-completed';
-import { useSites } from '@/data/queries/use-sites';
+import { useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import { useSidebarCollapsed } from '@/data/use-sidebar-collapsed';
 import { HeaderSidebarToggle } from '@/features/sidebar';
 import { PreviewParticles, useOpenAddSite } from '@/features/sites';
@@ -52,7 +52,7 @@ function NoSites() {
 }
 
 function NoSitesContent() {
-	const sites = useSites();
+	const { local: sites, live } = useWorkspaceSiteLists();
 	const navigate = useNavigate();
 	const openAddSite = useOpenAddSite();
 	const welcome = useWelcomeOpen();
@@ -60,8 +60,8 @@ function NoSitesContent() {
 		addSite?: string;
 		settings?: string;
 	};
-	const hasSites = !! sites.data?.length;
-	const empty = sites.isSuccess && ! hasSites;
+	const hasSites = !! ( sites.data?.length || live.data?.length );
+	const empty = sites.isSuccess && ! live.isPending && ! hasSites;
 	const offered = useRef( false );
 	useEffect( () => {
 		if ( welcome ) offered.current = true;
@@ -77,7 +77,7 @@ function NoSitesContent() {
 			void navigate( { to: '/', search: true, replace: true } );
 		}
 	}, [ hasSites, addSite, navigate ] );
-	if ( sites.isError ) {
+	if ( sites.isError && ! hasSites ) {
 		return (
 			<Empty>
 				<EmptyHeader>

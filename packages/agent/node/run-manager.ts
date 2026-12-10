@@ -12,11 +12,6 @@ import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
-import {
-	getCreatedSiteFromArtifact,
-	setAiSessionSitePlacement,
-	type AiSessionPlacementUpdatedEvent,
-} from '@studio/agent/node/sessions/placement';
 import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type {
@@ -29,8 +24,8 @@ import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visua
 /**
  * Runs the Studio Code agent as a CLI child process: forks the CLI
  * (`code sessions resume …`), relays the agent's JSON transport events, owns the
- * run lifecycle (ids, ordering, interrupt policy), records usage stats, persists
- * session placement, and reports errors to Sentry.
+ * run lifecycle (ids, ordering, interrupt policy), records usage stats, and
+ * reports errors to Sentry.
  *
  * Two things are injected via {@link AgentRunManagerConfig}: which CLI binary to
  * fork, and how run output reaches the UI ({@link emit}). `surface` tags
@@ -50,12 +45,9 @@ interface AgentRun {
 	pendingQuestions: NonNullable< ActiveAgentRun[ 'pendingQuestions' ] >;
 }
 
-// Everything a run produces for the UI. The host maps each kind to its transport
-// (desktop → the `ai-agent-event` / `ai-session-placement-updated` IPC channels;
-// server → the SSE `agent` / `placement` channels).
-export type RunManagerOutput =
-	| { kind: 'agent'; runId: string; event: AgentRunEvent }
-	| { kind: 'placement'; runId: string; event: AiSessionPlacementUpdatedEvent };
+// Everything a run produces for the UI. The host maps it to its transport
+// (desktop → the `ai-agent-event` IPC channel; server → the SSE `agent` channel).
+export type RunManagerOutput = { kind: 'agent'; runId: string; event: AgentRunEvent };
 
 export interface AgentRunManagerConfig {
 	// Absolute path to the CLI entry to fork (e.g. `.../cli/main.mjs`).
@@ -130,34 +122,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		} );
 	}
 
-	// When the agent reports it created a site, bind the session to it and tell
-	// the UI. Persisted to the config file.
-	async function applyPlacementFromEvent( run: AgentRun, event: JsonEvent ): Promise< void > {
-		if ( event.type !== 'chat.artifact' ) {
-			return;
-		}
-		const createdSite = getCreatedSiteFromArtifact( event.artifact );
-		if ( ! createdSite ) {
-			return;
-		}
-		const placement = await setAiSessionSitePlacement( run.sessionId, createdSite );
-		config.emit( {
-			kind: 'placement',
-			runId: run.runId,
-			event: { sessionId: run.sessionId, placement },
-		} );
-	}
-
-	async function sendQueuedJsonEvent( run: AgentRun, event: JsonEvent ): Promise< void > {
-		try {
-			await applyPlacementFromEvent( run, event );
-		} catch ( error ) {
-			sendEvent( run, {
-				type: 'error',
-				timestamp: nowIso(),
-				message: error instanceof Error ? error.message : 'Failed to update session placement',
-			} );
-		}
+	function sendQueuedJsonEvent( run: AgentRun, event: JsonEvent ): void {
 		if ( event.type === 'steer.result' ) {
 			run.pendingSteers.get( event.id )?.( event.delivered );
 			run.pendingSteers.delete( event.id );

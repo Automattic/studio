@@ -13,10 +13,6 @@ vi.mock( '@studio/agent/node/agent-stats', () => ( {
 	recordAgentSend: vi.fn(),
 	recordAgentRun: vi.fn(),
 } ) );
-vi.mock( '@studio/agent/node/sessions/placement', () => ( {
-	getCreatedSiteFromArtifact: vi.fn(),
-	setAiSessionSitePlacement: vi.fn(),
-} ) );
 vi.mock( '@studio/common/lib/error-reporting', () => ( { captureException: vi.fn() } ) );
 vi.mock( '@studio/common/lib/session-metadata', () => ( {
 	updateSessionMetadata: vi.fn().mockResolvedValue( undefined ),

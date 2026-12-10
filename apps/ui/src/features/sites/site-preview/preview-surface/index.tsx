@@ -3,7 +3,10 @@ import { isAppleOS } from '@wordpress/keycodes';
 import { clsx } from 'clsx';
 import { useEffect, useRef } from 'react';
 import { PanelLoadError } from '@/features/sites/panel-load-error';
-import { normalizeDocumentTitle } from '@/features/sites/site-preview/browser-state';
+import {
+	getPreviewWebUrl,
+	normalizeDocumentTitle,
+} from '@/features/sites/site-preview/browser-state';
 import { forwardCommandPaletteShortcut } from '@/lib/keyboard';
 import { ResponsiveViewport } from '../responsive-preview/viewport';
 import styles from './style.module.css';
@@ -57,9 +60,11 @@ export function SurfaceLayer( {
 	);
 }
 
-function getIframeTitle( iframe: HTMLIFrameElement ) {
+function getIframePage( iframe: HTMLIFrameElement ) {
 	try {
-		return normalizeDocumentTitle( iframe.contentDocument?.title );
+		const document = iframe.contentDocument;
+		const url = document && getPreviewWebUrl( document.URL );
+		return url && { url: url.href, title: normalizeDocumentTitle( document.title ) };
 	} catch {
 		return null;
 	}
@@ -212,7 +217,8 @@ export function FrameSurface( {
 					},
 					new URL( loadedSrc ).origin
 				);
-				const pageTitle = getIframeTitle( event.currentTarget );
+				const page = getIframePage( event.currentTarget );
+				if ( page && page.url !== loadedSrc ) callbacks.current.onNavigate?.( page.url );
 				onLoad( loadedSrc );
 				// A frame fires `load` for the browser's own error page too, and
 				// it's cross-origin, so ask the server whether it's there at all.
@@ -227,7 +233,7 @@ export function FrameSurface( {
 					)
 					.then( ( failed ) => {
 						if ( probe === pendingProbe.current )
-							callbacks.current.onSettle( loadedSrc, pageTitle, failed );
+							callbacks.current.onSettle( page?.url ?? loadedSrc, page?.title ?? null, failed );
 					} );
 			} }
 		/>

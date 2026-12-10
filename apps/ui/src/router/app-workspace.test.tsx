@@ -297,7 +297,7 @@ describe( 'Studio workspace', () => {
 			try {
 				fireEvent.click( screen.getByRole( 'button', { name: 'Annotate' } ) );
 				expect( connector.startSite ).not.toHaveBeenCalled();
-				await findLayoutControl( 'split' );
+				await findLayoutControl( layout === 'Panel' ? 'panel' : 'split' );
 				expect( getSiteAnnotations( 'one' ).active ).toBe( true );
 			} finally {
 				act( () => setAnnotating( 'one', false ) );

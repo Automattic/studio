@@ -78,9 +78,15 @@ function RemoteSiteCard( {
 				( site.isPressable || environmentLabel ) && (
 					<>
 						{ site.isPressable && (
-							<Badge variant="secondary">{ _x( 'Pressable', 'hosting provider name' ) }</Badge>
+							<Badge size="xs" variant="secondary">
+								{ _x( 'Pressable', 'hosting provider name' ) }
+							</Badge>
 						) }
-						{ environmentLabel && <Badge variant="secondary">{ environmentLabel }</Badge> }
+						{ environmentLabel && (
+							<Badge size="xs" variant="secondary">
+								{ environmentLabel }
+							</Badge>
+						) }
 					</>
 				)
 			}

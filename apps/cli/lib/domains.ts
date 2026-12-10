@@ -71,11 +71,7 @@ export const remoteSiteOption = {
 	),
 } as const;
 
-function printResult(
-	format: OutputFormat,
-	value: unknown,
-	renderTable: () => string
-): void {
+function printResult( format: OutputFormat, value: unknown, renderTable: () => string ): void {
 	if ( format === 'json' ) {
 		console.log( JSON.stringify( value ) );
 		new Logger< string >().reportResult( value );
@@ -118,6 +114,18 @@ export function renderTable( head: string[], rows: string[][] ): string {
 function reportFailure( error: unknown, fallback: string ): void {
 	new Logger< string >().reportError(
 		error instanceof LoggerError ? error : new LoggerError( fallback, error )
+	);
+}
+
+// The next step after a list of domains: the command that puts one in the cart of the same site.
+export function addDomainHint( remoteSite?: string ): string {
+	const command = remoteSite
+		? `studio domain add <domain> --remote-site ${ remoteSite }`
+		: 'studio domain add <domain>';
+	return sprintf(
+		/* translators: %s: a command, such as `studio domain add <domain>`. */
+		__( 'To buy one, run `%s`: it adds the domain to your cart and gives you the checkout link.' ),
+		command
 	);
 }
 

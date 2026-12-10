@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import {
+	addDomainHint,
 	cartSite,
 	domainsConfig,
 	formatOption,
@@ -34,12 +35,12 @@ export async function runCommand( options: {
 	);
 }
 
-function render( domains: DomainAvailability[] ): string {
+function render( domains: DomainAvailability[], remoteSite?: string ): string {
 	if ( ! domains.length ) {
 		return __( 'No domains found.' );
 	}
 	const anyFree = domains.some( ( domain ) => domain.free );
-	return renderTable(
+	const table = renderTable(
 		[ __( 'Domain' ), __( 'Price' ), ...( anyFree ? [ __( 'Note' ) ] : [] ) ],
 		domains.map( ( domain ) => [
 			domain.domain,
@@ -49,6 +50,7 @@ function render( domains: DomainAvailability[] ): string {
 				: [] ),
 		] )
 	);
+	return `${ table }\n${ addDomainHint( remoteSite ) }`;
 }
 
 export const registerCommand = ( yargs: StudioArgv ) =>
@@ -91,7 +93,7 @@ export const registerCommand = ( yargs: StudioArgv ) =>
 						remoteSite: argv.remoteSite,
 						sitePath: argv.path,
 					} ),
-				render
+				( domains ) => render( domains, argv.remoteSite )
 			);
 		},
 	} );

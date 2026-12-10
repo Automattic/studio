@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import {
+	addDomainHint,
 	cartSite,
 	domainsConfig,
 	formatOption,
@@ -33,8 +34,8 @@ export async function runCommand( options: {
 	);
 }
 
-function render( results: DomainAvailability[] ): string {
-	return renderTable(
+function render( results: DomainAvailability[], remoteSite?: string ): string {
+	const table = renderTable(
 		[ __( 'Domain' ), __( 'Options' ), __( 'Price' ), __( 'Note' ) ],
 		results.map( ( result ) => [
 			result.domain,
@@ -43,6 +44,9 @@ function render( results: DomainAvailability[] ): string {
 			result.free ? __( 'Free for the first year with the site’s plan' ) : result.reason ?? '',
 		] )
 	);
+	return results.some( ( result ) => result.kinds.length )
+		? `${ table }\n${ addDomainHint( remoteSite ) }`
+		: table;
 }
 
 export const registerCommand = ( yargs: StudioArgv ) =>
@@ -71,7 +75,7 @@ export const registerCommand = ( yargs: StudioArgv ) =>
 						remoteSite: argv.remoteSite,
 						sitePath: argv.path,
 					} ),
-				render
+				( results ) => render( results, argv.remoteSite )
 			);
 		},
 	} );

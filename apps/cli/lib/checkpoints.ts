@@ -27,9 +27,8 @@ import { __ } from '@wordpress/i18n';
 import { isAlreadyCompressedFile } from 'cli/lib/already-compressed-file';
 import { LoggerError } from 'cli/lib/logger-error';
 import { needsSqliteSetup } from 'cli/lib/sqlite-integration';
-import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
-import type { TracksProps } from '@studio/common/lib/record-tracks-event';
 import type { Logger } from 'cli/logger';
 import type { DatabaseSync } from 'node:sqlite';
 
@@ -519,11 +518,6 @@ async function cleanUp( db: DatabaseSync, siteId: string, storageCap: number ): 
 	}
 }
 
-// Usage of checkpoints, which never fails the operation it describes.
-async function track( event: TracksEventName, props: TracksProps ): Promise< void > {
-	await recordTracksEvent( event, props ).catch( () => undefined );
-}
-
 /**
  * Saves the site's whole folder, its database included, as a checkpoint, then cleans up the site's
  * checkpoints by age and storage cap. An automatic save on a site unchanged since its latest
@@ -553,7 +547,7 @@ export async function saveCheckpoint(
 			db.close();
 		}
 	} finally {
-		await track( TRACKS_EVENTS.CHECKPOINT_CREATE, {
+		await recordTracksEvent( TRACKS_EVENTS.CHECKPOINT_CREATE, {
 			site_id: site.id,
 			checkpoint_kind: origin.kind,
 			success,
@@ -605,7 +599,7 @@ export async function deleteCheckpoint( siteId: string, id: string ): Promise< v
 	if ( ! deleted ) {
 		throw checkpointNotFoundError();
 	}
-	await track( TRACKS_EVENTS.CHECKPOINT_DELETE, {
+	await recordTracksEvent( TRACKS_EVENTS.CHECKPOINT_DELETE, {
 		site_id: siteId,
 		all: false,
 		checkpoint_kind: deleted.origin.kind,
@@ -620,7 +614,7 @@ export async function deleteAllCheckpoints( siteId: string ): Promise< void > {
 			dropUnheldData( db );
 		} )
 	);
-	await track( TRACKS_EVENTS.CHECKPOINT_DELETE, { site_id: siteId, all: true } );
+	await recordTracksEvent( TRACKS_EVENTS.CHECKPOINT_DELETE, { site_id: siteId, all: true } );
 }
 
 /** Removes the store of a site that is being deleted. */
@@ -704,7 +698,7 @@ export async function restoreCheckpoint( site: StoreSite, id: string ): Promise<
 			db.close();
 		}
 	} finally {
-		await track( TRACKS_EVENTS.CHECKPOINT_RESTORE, {
+		await recordTracksEvent( TRACKS_EVENTS.CHECKPOINT_RESTORE, {
 			site_id: site.id,
 			checkpoint_kind: target?.origin.kind,
 			age_ms: target && startedAt - Date.parse( target.createdAt ),

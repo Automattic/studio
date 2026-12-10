@@ -177,7 +177,7 @@ where the sender actually runs — see Testing below for what fires in which bui
 - **`studio_checkpoint_*`** are emitted **only** by the CLI, from the checkpoint store
   (`apps/cli/lib/checkpoints.ts`), which every save, restore and deletion goes through: the
   `checkpoint` commands the apps run, and the automatic checkpoints Studio Code, `pull` and `import`
-  save. A failure to record never fails the checkpoint operation.
+  save.
 - **`studio_sync_*`** are the deliberate exception to the CLI-is-the-sole-emitter pattern. Sync has
   **two independent implementations** — Classic's Redux thunks and pollers and the CLI `push`/`pull` commands —
   sharing only the connected-sites storage and the WordPress.com endpoints. Classic never invokes the

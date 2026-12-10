@@ -331,12 +331,14 @@ describe( 'sidebar site list', () => {
 		} );
 	} );
 
-	it( 'keeps Share and Export available in the sidebar without a Publish item', async () => {
-		await setup();
+	it( 'opens Publish for the site selected from the sidebar menu', async () => {
+		const { history } = await setup();
 		fireEvent.contextMenu( await siteButton( 'My site' ) );
 		expect( await screen.findByRole( 'menuitem', { name: 'Share' } ) ).toBeVisible();
 		expect( screen.getByRole( 'menuitem', { name: 'Export' } ) ).toBeVisible();
-		expect( screen.queryByRole( 'menuitem', { name: 'Publish' } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Publish' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Publish' } ) ).toBeVisible();
+		expect( history.location.pathname ).toMatch( /^\/sites\/one(?:\/|$)/ );
 	} );
 
 	it.each( [ true, false ] )(

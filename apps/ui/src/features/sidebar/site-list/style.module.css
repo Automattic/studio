@@ -183,7 +183,6 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	border-radius: var( --radius-control );
 }
 
-.sectionChoice[data-highlighted],
 .sectionList > [data-reorder-target] > .group::after {
 	background-color: var( --accent-highlight );
 }
@@ -246,10 +245,6 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 .statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
 	display: block;
-}
-
-.sectionForm {
-	display: contents;
 }
 
 .chatActions > button {

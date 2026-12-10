@@ -16,16 +16,17 @@ import { updateResponsivePreview } from '@/data/responsive-preview';
 import {
 	isSiteRestarting,
 	RESTART_SITE_MUTATION_KEY,
+	SITES_QUERY_KEY,
 	useIsSiteRestarting,
 } from '@/data/site-restarts';
 import { useOpenSite } from '@/data/use-open-site';
-import { PanelCommandContext } from '@/data/use-panel-command';
+import { CloseSitePanelContext } from '@/data/use-panel-command';
 import type { Connector, CreateSiteParams, SiteDetails } from '@/data/core';
 import type { SiteEvent, SiteListItem } from '@studio/common/lib/cli-events';
 import type { SiteOperationKind } from '@studio/common/lib/site-operation';
 import type { QueryClient } from '@tanstack/react-query';
 
-export const SITES_QUERY_KEY = [ 'sites' ] as const;
+export { SITES_QUERY_KEY };
 
 // The index route's redirect `beforeLoad` fetches the site and session lists to
 // choose a destination. Refreshing those lists after a delete with the default
@@ -318,9 +319,9 @@ export function useStopSite() {
 
 export function useStopSiteAction() {
 	const { mutate } = useStopSite();
-	const panel = useContext( PanelCommandContext );
+	const closeSitePanel = useContext( CloseSitePanelContext );
 	return ( siteId: string ) => {
-		if ( panel?.siteId === siteId && ! panel.isLive ) panel.close();
+		closeSitePanel?.( siteId );
 		mutate( siteId );
 	};
 }
@@ -502,7 +503,7 @@ export function useIsSiteBusy( site: SiteDetails | undefined ): boolean {
 	const isStarting = useIsSiteStarting( site?.id );
 	const isStopping = useIsSiteStopping( site?.id );
 	const operation = useSiteOperation( site );
-	const isRestarting = useIsSiteRestarting( site?.id );
+	const isRestarting = useIsSiteRestarting( site );
 	return isStarting || isStopping || isRestarting || operation !== null;
 }
 

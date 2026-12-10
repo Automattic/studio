@@ -28,4 +28,5 @@ export {
 	type FormField,
 } from './connection';
 export { ConnectError, NotConnectedError, RemoteSiteError } from './errors';
+export { getSecretFields } from './secret';
 export type * from './types';

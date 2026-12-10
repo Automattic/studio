@@ -28,6 +28,7 @@ import type {
 	AiSessionPlacementUpdatedEvent,
 	AppGlobals,
 	AuthUser,
+	Checkpoint,
 	Connector,
 	InstalledApps,
 	LocalMediaFile,
@@ -52,6 +53,7 @@ import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token-schema';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { ImageDownload } from '@studio/common/lib/download-image';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
@@ -150,6 +152,7 @@ export function createIpcConnector(): Connector {
 			interactiveTour: true,
 			globalSkills: true,
 			skillEditing: true,
+			checkpoints: true,
 			remoteChats: true,
 		},
 
@@ -312,6 +315,12 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.getWpVersion( siteId ) ) as string;
 		},
 
+		async downloadChatImage( url ) {
+			const image: ImageDownload = await ipcApi.downloadChatImage( url );
+			return image && image !== 'too-large'
+				? new Blob( [ image.data ], { type: image.mimeType } )
+				: image;
+		},
 		async getFilePath( file ) {
 			// `webUtils.getPathForFile` is a synchronous preload-only API; the
 			// connector wraps it in a Promise to keep the surface uniform and
@@ -366,6 +375,25 @@ export function createIpcConnector(): Connector {
 
 		async setSiteFrontendAdminBar( siteId, hidden ) {
 			await ipcApi.setSiteFrontendAdminBar( siteId, hidden );
+		},
+
+		async getCheckpoints( siteId ) {
+			return unwrapIpcError( ipcApi.getCheckpoints( siteId ) ) as Promise< Checkpoint[] >;
+		},
+		async createCheckpoint( siteId, name ) {
+			return unwrapIpcError( ipcApi.createCheckpoint( siteId, name ) ) as Promise< Checkpoint >;
+		},
+		async restoreCheckpoint( siteId, checkpointId ) {
+			await unwrapIpcError( ipcApi.restoreCheckpoint( siteId, checkpointId ) );
+		},
+		async deleteCheckpoint( siteId, checkpointId ) {
+			await unwrapIpcError( ipcApi.deleteCheckpoint( siteId, checkpointId ) );
+		},
+		async deleteAllCheckpoints( siteId ) {
+			await unwrapIpcError( ipcApi.deleteAllCheckpoints( siteId ) );
+		},
+		async getCheckpointStorage( siteId ) {
+			return ( await ipcApi.getCheckpointStorage( siteId ) ) as number;
 		},
 
 		async getSiteThumbnail( siteId ): Promise< string | null > {
@@ -522,6 +550,12 @@ export function createIpcConnector(): Connector {
 			return await ipcApi.listAccountSites( provider );
 		},
 
+		async addRemoteSite( provider, site ): Promise< void > {
+			await ipcApi.addRemoteSite( provider, site );
+		},
+		async removeRemoteSite( provider, remoteSiteId ): Promise< void > {
+			await ipcApi.removeRemoteSite( provider, remoteSiteId );
+		},
 		async connectRemoteSite( provider, localSiteId, site ): Promise< void > {
 			await ipcApi.connectRemoteSite( provider, localSiteId, site );
 		},

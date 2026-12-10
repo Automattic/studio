@@ -6,6 +6,7 @@ import {
 	getDefaultAiModel,
 	getFormFields,
 	getProvider,
+	getSecretFields,
 	normalizeProviderId,
 	PROVIDER_IDS,
 	servesAiModel,
@@ -40,6 +41,30 @@ describe( 'registry', () => {
 				Boolean( getProvider( id ).sites!.connect )
 			);
 		}
+	} );
+} );
+
+describe( 'credentials', () => {
+	it( 'marks the fields of each account config that Studio keeps in the keychain', () => {
+		const secrets = Object.fromEntries(
+			PROVIDER_IDS.map( ( id ) => {
+				const { account } = getProvider( id );
+				return [ id, account && getSecretFields( account.configSchema ) ];
+			} )
+		);
+		expect( secrets ).toEqual( {
+			wpcom: [ 'token' ],
+			anthropic: [ 'apiKey', 'token' ],
+			openai: [ 'accessToken', 'refreshToken', 'apiKey' ],
+			xai: [ 'accessToken', 'refreshToken', 'apiKey' ],
+			gemini: [ 'apiKey' ],
+			'github-copilot': [ 'githubToken', 'copilotToken' ],
+			openrouter: [ 'apiKey' ],
+			meta: [ 'apiKey' ],
+			'local-llm': [ 'apiKey' ],
+			spacefast: [ 'apiKey' ],
+			ssh: undefined,
+		} );
 	} );
 } );
 

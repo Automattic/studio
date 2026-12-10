@@ -179,7 +179,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				onSubmit={ handleSubmit }
 				isSubmitting={ isWorking }
 				submitError={ submitError ?? undefined }
-				isSubmitDisabled={ ! isBlueprintValid }
+				isSubmitDisabled={ prompt.isAttachingImage || ! isBlueprintValid }
 				folderDescription={
 					selectedFile.name.toLowerCase().endsWith( '.xml' )
 						? __(

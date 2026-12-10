@@ -4,6 +4,7 @@ import { Type } from 'typebox';
 import { defineTool, READ_ONLY } from './define-tool';
 import { textResult } from './utils';
 import type { Snapshot } from '@studio/common/types/snapshot';
+import { ToolError } from './tool-error';
 
 // Tags each preview with an explicit category discriminator and an expiry flag,
 // so the agent never mistakes a temporary preview site for a durable connected
@@ -34,10 +35,11 @@ export const listPreviewsTool = defineTool(
 			const site = await context.host.sites.resolve( args.nameOrPath );
 			return textResult( enrichPreviewListOutput( await context.host.previews.list( site ) ) );
 		} catch ( error ) {
-			throw new Error(
+			throw new ToolError(
 				`Failed to list preview sites: ${
 					error instanceof Error ? error.message : String( error )
-				}`
+				}`,
+				error
 			);
 		}
 	},

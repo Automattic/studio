@@ -4,6 +4,7 @@ import { Type } from 'typebox';
 import { skillFiles } from '@studio/agent/node/skills';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 const TAXONOMIST_SCRIPTS_DIR = 'tmp/taxonomist';
 
@@ -27,10 +28,11 @@ export const installTaxonomyScriptsTool = defineTool(
 				`Taxonomist scripts installed to ${ TAXONOMIST_SCRIPTS_DIR }/ in the site directory.`
 			);
 		} catch ( error ) {
-			throw new Error(
+			throw new ToolError(
 				`Failed to install taxonomy scripts: ${
 					error instanceof Error ? error.message : String( error )
-				}`
+				}`,
+				error
 			);
 		}
 	},

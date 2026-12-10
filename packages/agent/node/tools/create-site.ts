@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const createSiteTool = defineTool(
 	'site_create',
@@ -76,8 +77,9 @@ export const createSiteTool = defineTool(
 				],
 			};
 		} catch ( error ) {
-			throw new Error(
-				`Failed to create site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to create site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

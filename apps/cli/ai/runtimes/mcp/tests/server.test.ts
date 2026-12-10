@@ -14,6 +14,7 @@ import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
 import { cliAgentHost } from 'cli/ai/host';
 import { serveMcp } from 'cli/ai/runtimes/mcp';
 import * as designPicker from 'cli/ai/runtimes/mcp/design-picker';
+import * as errorReporting from 'cli/lib/error-reporting';
 import * as tracks from 'cli/lib/tracks';
 
 vi.mock( 'cli/lib/daemon-client' );
@@ -257,6 +258,41 @@ describe.each( [ 'old', 'new' ] as const )(
 				wordpressCom: { signedIn: false, sites: [] },
 			} );
 			expect( JSON.parse( result.content[ 0 ].text ) ).toEqual( result.structuredContent );
+			await client.close();
+		} );
+
+		it( 'reports a bug in a tool, in the trace the client names, and still answers the call', async () => {
+			const report = vi.spyOn( errorReporting, 'reportHandledError' ).mockReturnValue();
+			const bug = new TypeError( "Cannot read properties of undefined (reading 'name')" );
+			vi.spyOn( cliAgentHost.sites, 'list' ).mockRejectedValue( bug );
+			const client = await connect( revision, 'claude-code' );
+			const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
+
+			const result = await client.call( 'site_list', {}, { traceparent } );
+
+			expect( result ).toMatchObject( {
+				isError: true,
+				content: [ { text: `Failed to list sites: ${ bug.message }` } ],
+			} );
+			expect( report ).toHaveBeenCalledWith( bug, {
+				tags: { mcp_tool: 'site_list', mcp_client: 'claude-code' },
+				traceparent,
+			} );
+			await client.close();
+		} );
+
+		it( 'does not report what a tool tells the agent went wrong', async () => {
+			const report = vi.spyOn( errorReporting, 'reportHandledError' ).mockReturnValue();
+			const list = vi.spyOn( cliAgentHost.sites, 'list' );
+			const client = await connect( revision, 'claude-code' );
+
+			list.mockRejectedValue( new Error( 'The sites could not be read.' ) );
+			expect( await client.call( 'site_list', {} ) ).toMatchObject( { isError: true } );
+			// No connection, which is not a bug.
+			list.mockRejectedValue( new TypeError( 'fetch failed' ) );
+			expect( await client.call( 'site_list', {} ) ).toMatchObject( { isError: true } );
+
+			expect( report ).not.toHaveBeenCalled();
 			await client.close();
 		} );
 	}

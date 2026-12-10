@@ -6,6 +6,7 @@ import { validateBlocks, type ValidationReportBase } from '@studio/agent/node/bl
 import { generateUnifiedPatch } from '@studio/agent/node/unified-patch';
 import { defineTool, LOCAL_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 function formatPreview( content: string ): string {
 	const compact = content.replace( /\s+/g, ' ' ).trim();
@@ -182,10 +183,11 @@ export const validateBlocksTool = defineTool(
 
 			return textResult( lines.join( '\n' ) );
 		} catch ( error ) {
-			throw new Error(
+			throw new ToolError(
 				`Block validation could not run: ${
 					error instanceof Error ? error.message : String( error )
-				}`
+				}`,
+				error
 			);
 		}
 	},

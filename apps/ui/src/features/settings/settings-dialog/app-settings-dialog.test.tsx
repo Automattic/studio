@@ -416,12 +416,12 @@ describe( 'WordPress Studio settings', () => {
 		}
 	} );
 
-	it( 'offers Default, the installed editors and a saved editor that is gone', async () => {
+	it( 'offers auto-detection, the installed editors and a saved editor that is gone', async () => {
 		const { connector } = await setup( { preferences: { editor: 'cursor' } } );
 		fireEvent.click( await screen.findByRole( 'combobox', { name: 'Code editor' } ) );
 		const options = await screen.findAllByRole( 'option' );
 		expect( options.map( ( option ) => option.textContent ) ).toEqual( [
-			'System',
+			'Auto-detect',
 			supportedEditorConfig.cursor.label(),
 			supportedEditorConfig.vscode.label(),
 		] );

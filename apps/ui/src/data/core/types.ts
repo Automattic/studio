@@ -572,8 +572,7 @@ export interface Connector {
 	// `remoteSite` directly.
 	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
-	// Each chat's queued messages, kept on the backend so they outlive the window. Absent where
-	// the backend can't keep them; the queue then lives only in memory.
+	// Absent where the backend can't keep queues: they then live only in memory.
 	getChatQueues?(): Promise< ChatQueue[] >;
 	saveChatQueue?( sessionId: string, queue: Omit< ChatQueue, 'sessionId' > ): Promise< void >;
 

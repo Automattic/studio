@@ -2674,12 +2674,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.put(
 		'/sessions/:id/queue',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { pauseReason, messages } = req.body ?? {};
-			if ( ! Array.isArray( messages ) ) {
-				res.status( 400 ).json( { error: 'messages must be an array.' } );
-				return;
-			}
-			await writeChatQueue( sessionsRoot, req.params.id, { pauseReason, messages } );
+			await writeChatQueue( sessionsRoot, req.params.id, req.body );
 			res.sendStatus( 204 );
 		} )
 	);

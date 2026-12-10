@@ -244,17 +244,10 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				queuePauseReason: state.queuePauseReason === 'user' ? 'user' : 'error',
 			};
 		}
-		case 'queue_hydrate': {
-			const known = new Set( state.queuedPrompts.map( ( item ) => item.id ) );
-			const restored = action.prompts.filter( ( item ) => ! known.has( item.id ) );
-			return restored.length
-				? {
-						...state,
-						queuedPrompts: [ ...restored, ...state.queuedPrompts ],
-						queuePauseReason: state.queuePauseReason ?? action.pauseReason,
-				  }
-				: state;
-		}
+		case 'queue_hydrate':
+			return state.queuedPrompts.length
+				? state
+				: { ...state, queuedPrompts: action.prompts, queuePauseReason: action.pauseReason };
 		case 'queue_reorder': {
 			const positions = new Map( action.ids.map( ( id, index ) => [ id, index ] ) );
 			return {

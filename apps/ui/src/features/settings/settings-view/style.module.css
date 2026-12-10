@@ -69,6 +69,17 @@
 	height: var( --app-icon-size );
 }
 
+.rowIcon:has( > .accountAvatar ) {
+	--settings-row-icon-size: var( --space-6 );
+	--settings-icon-offset: 0px;
+}
+
+.accountAvatar {
+	--gravatar-image-size: var( --app-icon-size );
+
+	display: flex;
+}
+
 .clampedTitle {
 	display: -webkit-box;
 	overflow: hidden;
@@ -123,11 +134,7 @@
 	}
 }
 
-.externalConnect {
-	column-gap: var( --space-0_5 );
-}
-
-.providerSignInActions {
+.compactActions {
 	display: flex;
 	align-items: center;
 	gap: var( --space-1 );
@@ -142,6 +149,14 @@
 	.settingsRow[data-orientation='horizontal'] {
 		flex-direction: column;
 		align-items: stretch;
+	}
+
+	.wrapSelectLabel {
+		min-block-size: var( --control-height );
+		block-size: auto;
+		padding-block: var( --space-1 );
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 }
 

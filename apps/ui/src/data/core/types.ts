@@ -119,15 +119,6 @@ export type InstalledApps = Record<
 	boolean
 > & { defaultBrowser?: SystemBrowser | null };
 
-type AiSessionSitePlacement =
-	| { kind: 'site'; siteId: string; sitePath: string; siteName: string }
-	| { kind: 'remote'; siteId: string; siteName: string; url: string };
-
-export interface AiSessionPlacementUpdatedEvent {
-	sessionId: string;
-	placement: AiSessionSitePlacement;
-}
-
 export interface SiteLimit {
 	used: number;
 	limit: number;
@@ -196,6 +187,9 @@ export interface SiteDetails {
 	// The Studio operation currently holding the site, from the CLI. Present
 	// regardless of who started it — the user, the desktop app, or the agent.
 	operation?: SiteOperation;
+	// From the CLI: `pulling` or `pull-failed` while a pull has left the site partly written. Such a
+	// site can't start until a pull finishes it.
+	status?: 'ready' | 'pulling' | 'pull-failed';
 	// The folder the email the site sends is saved in, from the CLI.
 	emailPath?: string;
 	phpMyAdminSupported?: boolean;
@@ -622,9 +616,6 @@ export interface Connector {
 	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
 	// Fires when a dropped event stream reconnects, so listeners can re-read what they missed.
 	onConnectionRestored?( listener: () => void ): () => void;
-	onSessionPlacementUpdated(
-		listener: ( event: AiSessionPlacementUpdatedEvent ) => void
-	): () => void;
 
 	// User preferences — editor, terminal, color scheme, locale. Fanned out to
 	// the granular main-process handlers inside the connector so the UI has a

@@ -225,7 +225,11 @@ You can also open your sites with several terminal applications:
 -   Herdr (macOS)
 -   Rex (macOS)
 
-To select a preferred code editor, browser, or terminal application, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux). On the **General** page, under **Default apps**, choose a **Code editor**, **Browser**, and **Terminal**. With **Browser** set to **System**, sites open in your computer’s default browser. You can choose another installed browser instead, such as Google Chrome, Safari, Firefox, Microsoft Edge, Brave, Arc, or LibreWolf.
+To choose which apps WordPress Studio uses to open your sites, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux). Under **General → Default apps**, choose a **Code editor**, **Browser**, or **Terminal**.
+
+-   **Code editor** uses the first supported editor WordPress Studio detects when you choose **Auto-detect**.
+-   **Browser** follows your computer’s default browser when you choose **System default**. Choose a browser by name to keep using it even if your computer’s default changes.
+-   **Terminal** offers **Terminal** on macOS, **Command Prompt** on Windows, and **System terminal** on Linux, alongside other supported terminal apps that WordPress Studio detects.
 
 ## Site settings
 

@@ -97,7 +97,7 @@ export async function listArchiveEntries(
 		// can lead to EMFILE errors.
 		try {
 			const sourcePath = fs.realpathSync( path.join( wpContentPath, relativePath ) );
-			if ( ! onWpcom || ! isHostManagedPullFile( sourcePath ) ) {
+			if ( ! onWpcom || ! isHostManagedPullFile( siteFolder, sourcePath ) ) {
 				entries.push( { name, sourcePath } );
 			}
 		} catch ( error ) {

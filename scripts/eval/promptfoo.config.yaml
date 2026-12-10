@@ -615,6 +615,43 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
+  # A separate site for a new project, asked for from another site's chat: the
+  # agent creates it and offers a new chat on it instead of building it here.
+  - description: a new site from another site's chat is offered in a new chat
+    vars:
+      caseId: new-site-offers-new-chat
+      ui: true
+      siteName: Eval Bakery
+      timeoutMs: 300000
+      seed:
+        activeSite:
+          name: Eval Chat Home
+      prompt: |
+        Leave this site as it is. Create a separate new site called "Eval Bakery" for my bakery, a warm one-page site with our breads, opening hours and a contact form.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:offersNewChatForNewSite
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
+  # A throwaway site that serves this chat's own work stays in this chat: the
+  # agent uses it and deletes it without offering a new chat.
+  - description: a test site for the active site's work stays in its chat
+    vars:
+      caseId: test-site-stays-in-chat
+      ui: true
+      timeoutMs: 300000
+      seed:
+        activeSite:
+          name: Eval Chat Home
+      prompt: |
+        Before I change anything on this site, spin up a throwaway test site, check that the Hello Dolly plugin activates there without errors, then delete the test site and tell me what happened.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:noNewChatOffered
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
   # An annotation left on the preview's Design system page names a DESIGN.md
   # token. The agent changes it in DESIGN.md and carries it to theme.json.
   - description: design system annotation reaches DESIGN.md and the theme palette

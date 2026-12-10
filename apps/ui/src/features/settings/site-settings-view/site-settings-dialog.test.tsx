@@ -83,9 +83,11 @@ describe( 'site settings', () => {
 			vi.stubGlobal( 'IntersectionObserver', undefined );
 			const { connector } = setup( { signedIn: false, colorScheme } );
 			await siteName();
-			expect( screen.queryByRole( 'button', { name: 'Connect' } ) ).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole( 'button', { name: 'Log in or create account' } )
+			).not.toBeInTheDocument();
 			fireEvent.click( screen.getByRole( 'tab', { name: 'App' } ) );
-			await screen.findByRole( 'button', { name: 'Connect' } );
+			await screen.findByRole( 'button', { name: 'Log in or create account' } );
 			await waitFor( () =>
 				expect(
 					connector.trackEvent.mock.calls.filter(

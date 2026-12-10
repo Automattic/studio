@@ -22,7 +22,7 @@ function Prompt() {
 }
 
 describe( 'AccountPromptDialog', () => {
-	it( 'offers WordPress.com and a different provider without starting authentication for the latter', async () => {
+	it( 'offers the WordPress.com account action alongside a different provider', async () => {
 		const connector = createFakeConnector( { user: null } );
 		const chooseProvider = vi.fn();
 		renderWithProviders(
@@ -40,9 +40,13 @@ describe( 'AccountPromptDialog', () => {
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Choose a different provider' } ) );
 		expect( chooseProvider ).toHaveBeenCalledOnce();
 		expect( connector.authenticate ).not.toHaveBeenCalled();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Continue with WordPress.com' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
-			expect( connector.authenticate ).toHaveBeenCalledWith( true, 'assistant_tab' )
+			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
+				true,
+				'assistant_tab',
+				expect.objectContaining( { account_choice: 'browser' } )
+			)
 		);
 	} );
 
@@ -60,14 +64,15 @@ describe( 'AccountPromptDialog', () => {
 			/>,
 			{ connector }
 		);
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Log in' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledWith(
-				false,
+				true,
 				'sync_tab',
 				expect.objectContaining( {
 					placement: 'publish',
 					intent: 'publish',
+					account_choice: 'browser',
 					journey_id: expect.any( String ),
 				} )
 			)
@@ -80,7 +85,7 @@ describe( 'AccountPromptDialog', () => {
 		const connector = createFakeConnector( { user: null } );
 		connector.authenticate.mockReturnValue( new Promise( () => {} ) );
 		renderWithProviders( <Prompt />, { connector } );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Log in' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledTimes( 1 ) );
 		expect( screen.getByText( 'Log in to share your site.' ) ).toBeVisible();
 
@@ -88,7 +93,7 @@ describe( 'AccountPromptDialog', () => {
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Share' } ) );
 
-		const logIn = await screen.findByRole( 'button', { name: 'Log in' } );
+		const logIn = await screen.findByRole( 'button', { name: 'Log in or create account' } );
 		expect( logIn ).toBeEnabled();
 		fireEvent.click( logIn );
 		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledTimes( 2 ) );

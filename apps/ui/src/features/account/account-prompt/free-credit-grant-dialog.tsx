@@ -1,7 +1,16 @@
-import { Button, DialogClose } from '@studio/ds';
+import {
+	Button,
+	Dialog,
+	DialogClose,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from '@studio/ds';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { IllustratedDialog, IllustratedPrompt } from './illustrated-dialog';
+import { AccountPromptArtwork } from './index';
 
 export function FreeCreditGrantDialog( {
 	amount,
@@ -13,27 +22,29 @@ export function FreeCreditGrantDialog( {
 	onOpenChange: ( open: boolean ) => void;
 } ) {
 	const locale = useUserLocale();
-	const title = sprintf(
-		/* translators: %s: the number of free AI credits added to the account. */
-		_n( 'You got %s free AI credit', 'You got %s free AI credits', amount ),
+	const description = sprintf(
+		_n(
+			/* translators: %s: the number of free AI credits added to the account. */
+			'We added %s free AI credit to your account.',
+			'We added %s free AI credits to your account.',
+			amount
+		),
 		new Intl.NumberFormat( locale ).format( amount )
 	);
 
 	return (
-		<IllustratedDialog open={ open } onOpenChange={ onOpenChange } title={ title }>
-			{ ( descriptionId ) => (
-				<IllustratedPrompt
-					title={ title }
-					description={ __( 'Use them to build and edit sites in WordPress Studio.' ) }
-					descriptionId={ descriptionId }
-					showStudioIcon={ false }
-					flush
-				>
+		<Dialog open={ open } onOpenChange={ onOpenChange }>
+			<DialogContent layout="illustrated">
+				<DialogHeader illustration={ <AccountPromptArtwork showStudioIcon={ false } /> }>
+					<DialogTitle>{ __( 'AI credits added' ) }</DialogTitle>
+					<DialogDescription>{ description }</DialogDescription>
+				</DialogHeader>
+				<DialogFooter>
 					<DialogClose render={ <Button variant="accent" size="xl" /> }>
-						{ __( 'Continue' ) }
+						{ __( 'Start building' ) }
 					</DialogClose>
-				</IllustratedPrompt>
-			) }
-		</IllustratedDialog>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
 	);
 }

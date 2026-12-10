@@ -9,7 +9,7 @@ import { registerOpenDialog, replaceOpenDialogs } from './replacement';
 import styles from './style.module.css';
 import type { ComponentProps, ReactNode, Ref } from 'react';
 
-type Layout = 'default' | 'compact' | 'settings' | 'creation' | 'confirmation';
+type Layout = 'default' | 'compact' | 'settings' | 'creation' | 'illustrated';
 
 const DialogRole = createContext< 'dialog' | 'alertdialog' >( 'dialog' );
 
@@ -130,9 +130,15 @@ export function DialogContent( {
 	);
 }
 
-export function DialogHeader( { className, children, ...props }: ComponentProps< 'div' > ) {
+export function DialogHeader( {
+	className,
+	children,
+	illustration,
+	...props
+}: ComponentProps< 'div' > & { illustration?: ReactNode } ) {
 	return (
 		<div data-slot="dialog-header" className={ clsx( styles.header, className ) } { ...props }>
+			{ illustration && <div className={ styles.illustration }>{ illustration }</div> }
 			{ children }
 			<BaseDialog.Close className={ styles.headerClose } render={ <DialogDismissButton /> } />
 		</div>

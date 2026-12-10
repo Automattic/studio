@@ -96,7 +96,7 @@ function SaveCheckpointForm( {
 				<DialogClose render={ <Button /> } disabled={ save.isPending }>
 					{ __( 'Cancel' ) }
 				</DialogClose>
-				<Button variant="accent" type="submit" loadingMode="replace" loading={ save.isPending }>
+				<Button variant="neutral" type="submit" loadingMode="replace" loading={ save.isPending }>
 					{ __( 'Save checkpoint' ) }
 				</Button>
 			</DialogFooter>

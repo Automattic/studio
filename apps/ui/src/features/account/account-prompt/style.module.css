@@ -1,12 +1,6 @@
-.dialog {
-	row-gap: 0;
-	padding-block-end: var( --space-6 );
-}
-
 .footer {
 	display: grid;
 	gap: var( --space-4 );
-	margin-top: var( --space-6 );
 }
 
 .body {

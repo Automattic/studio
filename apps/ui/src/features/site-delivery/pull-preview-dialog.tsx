@@ -44,7 +44,7 @@ export function PullPreviewDialog( {
 	const cancel = useRef< HTMLButtonElement >( null );
 	return (
 		<AlertDialog open onOpenChange={ ( open ) => ! open && onClose() }>
-			<DialogContent layout="confirmation" initialFocus={ cancel } finalFocus={ false }>
+			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ false }>
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(

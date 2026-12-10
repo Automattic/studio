@@ -81,17 +81,17 @@ function RemoveLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 	} );
 	return (
 		<AlertDialog open onOpenChange={ ( next ) => ! next && onClose() }>
-			<DialogContent layout="confirmation" initialFocus={ cancel }>
+			<DialogContent layout="compact" initialFocus={ cancel }>
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(
-							/* translators: %s: site name. */ __( 'Remove %s from WordPress Studio?' ),
+							/* translators: %s: site name. */ __( 'Remove %s from the sidebar?' ),
 							site.name
 						) }
 					</DialogTitle>
 					<DialogDescription>
 						{ __(
-							'Its chats stay. Nothing changes on the server or in local sites connected to it, and you can add it again later.'
+							'You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.'
 						) }
 					</DialogDescription>
 				</DialogHeader>
@@ -101,7 +101,7 @@ function RemoveLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button
-						variant="accent"
+						variant="neutral"
 						loadingMode="replace"
 						loading={ remove.isPending }
 						onClick={ () => remove.mutate() }
@@ -143,7 +143,7 @@ export function LiveSiteMenuItems( {
 					<Menu.Separator />
 					<Menu.Item onClick={ actions.remove }>
 						<TrashIcon />
-						{ __( 'Remove from WordPress Studio' ) }
+						{ __( 'Remove from sidebar' ) }
 					</Menu.Item>
 				</>
 			) }

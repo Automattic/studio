@@ -57,7 +57,7 @@ export function SectionActions( {
 				</Menu.Popup>
 			</Menu.Root>
 			<AlertDialog open={ confirming } onOpenChange={ setConfirming }>
-				<DialogContent layout="confirmation" initialFocus={ cancelRef }>
+				<DialogContent layout="compact" initialFocus={ cancelRef }>
 					<DialogHeader>
 						<DialogTitle>{ __( 'Delete section?' ) }</DialogTitle>
 						<DialogDescription>

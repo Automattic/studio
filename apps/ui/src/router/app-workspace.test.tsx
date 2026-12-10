@@ -916,16 +916,14 @@ describe( 'Studio workspace', () => {
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Live site' } ) );
 		expect( await screen.findByRole( 'menuitem', { name: 'Copy link' } ) ).toBeVisible();
 		expect(
-			screen.queryByRole( 'menuitem', { name: 'Remove from WordPress Studio' } )
+			screen.queryByRole( 'menuitem', { name: 'Remove from sidebar' } )
 		).not.toBeInTheDocument();
 		fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
 
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Acme' } ) );
-		fireEvent.click(
-			await screen.findByRole( 'menuitem', { name: 'Remove from WordPress Studio' } )
-		);
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove from sidebar' } ) );
 		const dialog = await screen.findByRole( 'alertdialog', {
-			name: 'Remove Acme from WordPress Studio?',
+			name: 'Remove Acme from the sidebar?',
 		} );
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Remove' } ) );
 		await waitFor( () =>

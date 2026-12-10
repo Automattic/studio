@@ -171,12 +171,11 @@ describe( 'installCuratedAdmin', () => {
 		await installCuratedAdmin( host, site, manifest );
 
 		expect( ( await installed() ).role.slug ).toBe( 'fern_staff' );
-		expect( wpCli ).toHaveBeenCalledWith( site, [
-			'plugin',
-			'activate',
-			'curate-admin',
-			'curate-admin-site',
-		] );
+		expect( wpCli ).toHaveBeenCalledWith(
+			site,
+			[ 'plugin', 'activate', 'curate-admin', 'curate-admin-site' ],
+			undefined
+		);
 	} );
 
 	it( 'copies the runtime in', async () => {

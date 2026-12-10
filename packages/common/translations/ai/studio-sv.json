@@ -32,9 +32,6 @@
 	"%1$s isn’t connected. Use /connect %2$s to connect it.": [
 		"%1$s är inte ansluten. Använd /connect %2$s för att ansluta den."
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s flyttades till position %2$d av %3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"%1$s av månadsgränsen kvar (återställs den %2$s)"
 	],
@@ -64,9 +61,6 @@
 	],
 	"%s (optional):": [
 		"%s (valfritt):"
-	],
-	"%s actions": [
-		"Åtgärder för %s"
 	],
 	"%s credit": [
 		"%s kredit",
@@ -205,9 +199,6 @@
 	"Add to queue": [
 		"Lägg till i kön"
 	],
-	"Admin bar": [
-		"Adminfält"
-	],
 	"Agent apps": [
 		"Agentappar"
 	],
@@ -301,9 +292,6 @@
 	],
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"Auto är på: Studio Code agerar utan att fråga, såvida inte en åtgärd kan avslöja hemligheter eller skada din dator. Kör /auto igen för att växla tillbaka till Fråga."
-	],
-	"Available": [
-		"Tillgängliga"
 	],
 	"Available model providers": [
 		"Tillgängliga modelleverantörer"
@@ -555,9 +543,6 @@
 	"Connect to your own model server.": [
 		"Anslut till din egen modellserver."
 	],
-	"Connect with WordPress.com": [
-		"Anslut med WordPress.com"
-	],
 	"Connect your account to use its AI models in chat.": [
 		"Anslut ditt konto för att använda dess AI-modeller i chatten."
 	],
@@ -593,9 +578,6 @@
 	],
 	"Continue with GitHub": [
 		"Fortsätt med GitHub"
-	],
-	"Continue?": [
-		"Fortsätta?"
 	],
 	"Copy links": [
 		"Kopiera länkar"
@@ -789,9 +771,6 @@
 	"Deactivate plugin": [
 		"Inaktivera tillägg"
 	],
-	"Decline": [
-		"Neka"
-	],
 	"Default": [
 		"Standard"
 	],
@@ -821,9 +800,6 @@
 	],
 	"Default site folder": [
 		"Standardmapp för webbplatser"
-	],
-	"Defaults": [
-		"Standardinställningar"
 	],
 	"Delete %s": [
 		"Ta bort %s"
@@ -876,9 +852,6 @@
 	"Discard this annotation?": [
 		"Förkasta den här anteckningen?"
 	],
-	"Disconnect %s?": [
-		"Koppla från %s?"
-	],
 	"Disconnect a provider": [
 		"Koppla från en leverantör"
 	],
@@ -893,9 +866,6 @@
 	],
 	"Do more with WordPress": [
 		"Gör mer med WordPress"
-	],
-	"Docs": [
-		"Dokumentation"
 	],
 	"Download WordPress Studio": [
 		"Ladda ner WordPress Studio"
@@ -1032,9 +1002,6 @@
 	"Get ready to chat": [
 		"Gör dig redo att chatta"
 	],
-	"Getting started": [
-		"Kom igång"
-	],
 	"Giant Steps": [
 		"Giant Steps"
 	],
@@ -1046,9 +1013,6 @@
 	],
 	"Google Gemini API key": [
 		"Google Gemini API-nyckel"
-	],
-	"Got it": [
-		"Uppfattat"
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
@@ -1431,9 +1395,6 @@
 	"Only you": [
 		"Bara du"
 	],
-	"Open Settings": [
-		"Öppna Inställningar"
-	],
 	"Open chat": [
 		"Öppna chatt"
 	],
@@ -1584,9 +1545,6 @@
 	"Preview of %s": [
 		"Förhandsgranskning av %s"
 	],
-	"Preview ready": [
-		"Förhandsgranskningen är klar"
-	],
 	"Preview updated": [
 		"Förhandsgranskning uppdaterad"
 	],
@@ -1610,9 +1568,6 @@
 	],
 	"Publish to %s to apply these changes.": [
 		"Publicera till %s för att tillämpa ändringarna."
-	],
-	"Publish to %s?": [
-		"Publicera på %s?"
 	],
 	"Publish to Spacefast": [
 		"Publicera till Spacefast"
@@ -1665,9 +1620,6 @@
 	"Push site": [
 		"Överför webbplats"
 	],
-	"Queue": [
-		"Köa"
-	],
 	"Queue a message or manage queued work": [
 		"Köa ett meddelande eller hantera köat arbete"
 	],
@@ -1707,14 +1659,8 @@
 	"Remote environment: %s": [
 		"Fjärrmiljö: %s"
 	],
-	"Remove %s?": [
-		"Ta bort %s?"
-	],
 	"Remove Blueprint": [
 		"Ta bort blueprint"
-	],
-	"Remove expired preview?": [
-		"Ta bort utgången förhandsgranskning?"
 	],
 	"Remove reply": [
 		"Ta bort svar"
@@ -1796,9 +1742,6 @@
 	],
 	"Responsive preview": [
 		"Responsiv förhandsgranskning"
-	],
-	"Restart to finish updating": [
-		"Starta om för att slutföra uppdateringen"
 	],
 	"Restart to update": [
 		"Starta om för att uppdatera"
@@ -1902,9 +1845,6 @@
 	],
 	"Sending message": [
 		"Skickar meddelande"
-	],
-	"Sending…": [
-		"Skickar …"
 	],
 	"Server": [
 		"Server"
@@ -2017,9 +1957,6 @@
 	"Signing in took too long. Try again.": [
 		"Inloggningen tog för lång tid. Försök igen."
 	],
-	"Site details": [
-		"Webbplatsdetaljer"
-	],
 	"Site files left on disk": [
 		"Webbplatsfiler kvar på disken"
 	],
@@ -2056,12 +1993,6 @@
 	"Skills your other agents save in ~/.agents/skills show here.": [
 		"Färdigheter som dina andra agenter sparar i ~/.agents/skills visas här."
 	],
-	"Skip tour": [
-		"Hoppa över rundturen"
-	],
-	"Skipped": [
-		"Hoppades över"
-	],
 	"Slash": [
 		"Snedstreck"
 	],
@@ -2073,9 +2004,6 @@
 	],
 	"Start building with free AI credits.": [
 		"Börja bygga med gratis AI-krediter."
-	],
-	"Start from scratch": [
-		"Börja från grunden"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"Börja från grunden, prova en design eller ta in en befintlig webbplats i WordPress Studio. Du kan utforska utan att skapa en till webbplats."
@@ -2539,9 +2467,6 @@
 	"Visit previews": [
 		"Besök förhandsgranskningar"
 	],
-	"Visitors see a coming soon page.": [
-		"Besökare ser en Kommer snart-sida."
-	],
 	"Visual Annotations": [
 		"Visuella anteckningar"
 	],
@@ -2663,9 +2588,6 @@
 	"Your WordPress exceeds the %s GB publishing limit.": [
 		"Din WordPress överskrider publiceringsgränsen på %s GB."
 	],
-	"Your WordPress is public.": [
-		"Din WordPress är offentlig."
-	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"Din nuvarande leverantör är inte tillgänglig här. Anslut en annan för att fortsätta redigera via chatten."
 	],
@@ -2732,9 +2654,6 @@
 	],
 	"enter save · esc cancel": [
 		"enter spara · esc avbryt"
-	],
-	"files": [
-		"filer"
 	],
 	"files and database": [
 		"filer och databas"

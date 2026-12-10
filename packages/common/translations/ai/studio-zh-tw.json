@@ -23,9 +23,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"%1$s 正在使用此網站所需的通訊埠 %2$d。請將其結束，然後再試一次"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s 已移至第 %2$d 個位置 (共 %3$d 個)。"
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"每月上限還剩 %1$s (重設日期：%2$s)"
 	],
@@ -41,17 +38,11 @@
 	"%d queued message": [
 		"佇列中有 %d 則訊息"
 	],
-	"%s (optional)": [
-		"%s (選用)"
-	],
 	"%s (optional):": [
 		"%s (選填)："
 	],
 	"%s KB": [
 		"%s KB"
-	],
-	"%s actions": [
-		"%s 動作"
 	],
 	"%s credit": [
 		"%s 點"
@@ -182,9 +173,6 @@
 	"Address to listen on": [
 		"要監聽的位址"
 	],
-	"Admin bar": [
-		"管理員列"
-	],
 	"Agents": [
 		"代理程式"
 	],
@@ -275,14 +263,8 @@
 	"Authenticated": [
 		"已驗證"
 	],
-	"Auto": [
-		"自動"
-	],
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"「自動」已開啟：除非動作可能洩漏機密或損害你的電腦，否則 Studio Code 會直接執行而不詢問。再次執行 /auto 即可切換回「詢問」。"
-	],
-	"Available": [
-		"可用"
 	],
 	"Available model providers": [
 		"可用的模型提供者"
@@ -500,9 +482,6 @@
 	"Connected %s.": [
 		"已連結 %s。"
 	],
-	"Connected to %s": [
-		"已連結至 %s"
-	],
 	"Connecting replaces the connected ChatGPT account.": [
 		"連結後將取代已連結的 ChatGPT 帳號。"
 	],
@@ -520,9 +499,6 @@
 	],
 	"Continue to Grok Build": [
 		"繼續前往 Grok Build"
-	],
-	"Continue?": [
-		"要繼續嗎？"
 	],
 	"Copy links": [
 		"複製連結"
@@ -761,9 +737,6 @@
 	"Default terminal app": [
 		"預設終端機應用程式"
 	],
-	"Defaults": [
-		"預設值"
-	],
 	"Delete a preview in Previews settings to create another.": [
 		"在「預覽」設定中刪除預覽以建立其他預覽。"
 	],
@@ -805,9 +778,6 @@
 	],
 	"Discard this annotation?": [
 		"要捨棄此註解嗎？"
-	],
-	"Disconnect %s?": [
-		"要中斷與 %s 的連結嗎？"
 	],
 	"Dismiss credit notice": [
 		"關閉點數通知"
@@ -973,9 +943,6 @@
 	],
 	"Google Gemini API key": [
 		"Google Gemini API 金鑰"
-	],
-	"Got it": [
-		"知道了"
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
@@ -1214,12 +1181,6 @@
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"請將 WordPress Studio 移至「應用程式」資料夾，以啟用自動更新。"
 	],
-	"Move down": [
-		"下移"
-	],
-	"Move up": [
-		"上移"
-	],
 	"Needs credits": [
 		"需要點數"
 	],
@@ -1343,9 +1304,6 @@
 	"Other models": [
 		"其他模型"
 	],
-	"Out of credits": [
-		"點數已用完"
-	],
 	"Overwrite": [
 		"覆寫"
 	],
@@ -1415,9 +1373,6 @@
 	"Preview links expire after about a week without an update.": [
 		"預覽連結若約一週未更新就會到期。"
 	],
-	"Preview ready": [
-		"預覽已就緒"
-	],
 	"Preview site not found": [
 		"找不到預覽網站"
 	],
@@ -1448,9 +1403,6 @@
 	"Publish to %s again?": [
 		"要再次發佈至 %s 嗎？"
 	],
-	"Publish to %s?": [
-		"要發佈至 %s 嗎？"
-	],
 	"Publish to Spacefast": [
 		"發佈至 Spacefast"
 	],
@@ -1480,9 +1432,6 @@
 	],
 	"Push and pull changes using your SSH key. The server must run PHP.": [
 		"使用你的 SSH 金鑰推送和提取變更。伺服器必須執行 PHP。"
-	],
-	"Queue": [
-		"加入佇列"
 	],
 	"Queue a message or manage queued work": [
 		"將訊息加入佇列，或管理佇列中的工作"
@@ -1523,14 +1472,8 @@
 	"Remote environment: %s": [
 		"遠端環境：%s"
 	],
-	"Remove %s?": [
-		"要移除 %s 嗎？"
-	],
 	"Remove Blueprint": [
 		"移除藍圖"
-	],
-	"Remove expired preview?": [
-		"要移除到期的預覽嗎？"
 	],
 	"Remove reply": [
 		"移除回覆"
@@ -1594,9 +1537,6 @@
 	],
 	"Resize viewport: %s": [
 		"調整檢視區大小：%s"
-	],
-	"Restart to finish updating": [
-		"重新啟動以完成更新"
 	],
 	"Restart to update": [
 		"重新啟動以更新"
@@ -1681,9 +1621,6 @@
 	],
 	"Sending message": [
 		"正在傳送訊息"
-	],
-	"Sending…": [
-		"正在傳送…"
 	],
 	"Server": [
 		"伺服器"
@@ -1817,9 +1754,6 @@
 	"Skip tour": [
 		"略過導覽"
 	],
-	"Skipped": [
-		"已略過"
-	],
 	"Slash": [
 		"斜線"
 	],
@@ -1834,9 +1768,6 @@
 	],
 	"Start building with free AI credits.": [
 		"使用免費 AI 點數開始建置。"
-	],
-	"Start from scratch": [
-		"從頭開始"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"你可以從頭開始、試用某個設計，或將現有網站帶進 WordPress Studio。不必再建立網站也能隨意探索。"
@@ -2180,9 +2111,6 @@
 	"Visibility settings are only available for WordPress.com sites.": [
 		"可見度設定僅適用於 WordPress.com 網站。"
 	],
-	"Visitors see a coming soon page.": [
-		"訪客會看到即將推出頁面。"
-	],
 	"Wait for the current run to stop before resuming the queue.": [
 		"請等候目前的執行停止後，再繼續佇列。"
 	],
@@ -2287,9 +2215,6 @@
 	],
 	"You got %s free AI credit": [
 		"你已獲得 %s 點免費 AI 點數"
-	],
-	"Your WordPress is public.": [
-		"你的 WordPress 網站為公開狀態。"
 	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"你目前的提供者無法在此使用。請連結其他提供者，以繼續透過聊天編輯。"

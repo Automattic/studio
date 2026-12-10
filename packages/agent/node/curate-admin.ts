@@ -7,7 +7,7 @@ import {
 import { designSheet, fontFamilyName, parseDesignMd } from '@studio/design-md';
 import { z } from 'zod';
 import { skillFiles } from './skills';
-import { runWpCli } from './tools/utils';
+import { localSite, runSiteWpCli } from './site-access';
 import type { HostSite, StudioAgentHost } from './host';
 
 const CURATE_ADMIN_PLUGIN_SLUG = 'curate-admin';
@@ -508,7 +508,7 @@ async function ensureStaffAccount(
 		}
 		return;
 	}
-	await runWpCli( host, site, [
+	await runSiteWpCli( localSite( host, site ), [
 		'user',
 		'create',
 		staff.login,
@@ -530,7 +530,7 @@ async function removeStaffAccount(
 	role: string
 ): Promise< void > {
 	const owner = (
-		await runWpCli( host, site, [
+		await runSiteWpCli( localSite( host, site ), [
 			'user',
 			'list',
 			'--role=administrator',
@@ -566,7 +566,7 @@ export async function installCuratedAdmin(
 	const pagesEntry = parsed.menu.keep?.find( ( { screen } ) => screen === PAGES_SCREEN );
 	if ( pagesEntry?.only ) {
 		const slugs = (
-			await runWpCli( host, site, [
+			await runSiteWpCli( localSite( host, site ), [
 				'post',
 				'list',
 				'--post_type=page',
@@ -618,7 +618,7 @@ export async function installCuratedAdmin(
 		JSON.stringify( manifest, null, '\t' ) + '\n'
 	);
 
-	await runWpCli( host, site, [
+	await runSiteWpCli( localSite( host, site ), [
 		'plugin',
 		'activate',
 		CURATE_ADMIN_PLUGIN_SLUG,
@@ -627,7 +627,7 @@ export async function installCuratedAdmin(
 
 	const postTypes = ( parsed.postTypes ?? [] ).map( ( type ) => `'${ type.slug }'` ).join( ',' );
 	const taken = (
-		await runWpCli( host, site, [
+		await runSiteWpCli( localSite( host, site ), [
 			'eval',
 			`foreach ( array( ${ postTypes } ) as $type ) { $object = get_post_type_object( $type ); if ( $object && empty( $object->curate_admin ) ) { echo $type, ' '; } }`,
 		] )
@@ -644,7 +644,9 @@ export async function installCuratedAdmin(
 		await removeStaffAccount( host, site, previous.staff.login, previous.role.slug );
 	}
 
-	const locale = ( await runWpCli( host, site, [ 'eval', 'echo get_locale();' ] ) ).trim();
+	const locale = (
+		await runSiteWpCli( localSite( host, site ), [ 'eval', 'echo get_locale();' ] )
+	).trim();
 	const strings = locale.startsWith( 'en' ) ? [] : getRuntimeStrings();
 	return {
 		manifest,

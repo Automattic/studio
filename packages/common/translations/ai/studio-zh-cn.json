@@ -29,9 +29,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"%1$s 正在使用此站点所需的端口 %2$d。请将其退出，然后重试"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s 已移至第 %2$d 位（共 %3$d 位）。"
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"每月限额剩余 %1$s（将在 %2$s 重置）"
 	],
@@ -50,17 +47,11 @@
 	"%d queued message": [
 		"队列中有 %d 条消息"
 	],
-	"%s (optional)": [
-		"%s（可选）"
-	],
 	"%s (optional):": [
 		"%s（可选）："
 	],
 	"%s KB": [
 		"%s KB"
-	],
-	"%s actions": [
-		"%s 操作"
 	],
 	"%s credit": [
 		"%s 积分"
@@ -290,9 +281,6 @@
 	"Audit performance": [
 		"审计性能"
 	],
-	"Authenticated": [
-		"已通过身份验证"
-	],
 	"Auto": [
 		"自动"
 	],
@@ -379,9 +367,6 @@
 	],
 	"Change this for individual local sites in Browser options.": [
 		"可在“浏览器选项”中针对各个本地站点更改此设置。"
-	],
-	"Changelog": [
-		"更新日志"
 	],
 	"Changes batched": [
 		"更改将批量发送"
@@ -533,17 +518,11 @@
 	"Connect to your own model server.": [
 		"连接到您自己的模型服务器。"
 	],
-	"Connect with WordPress.com": [
-		"连接 WordPress.com"
-	],
 	"Connect your account to use its AI models in chat.": [
 		"连接您的账户，即可在聊天中使用其 AI 模型。"
 	],
 	"Connected %s.": [
 		"已连接 %s。"
-	],
-	"Connected to %s": [
-		"已连接到 %s"
 	],
 	"Connecting": [
 		"正在连接"
@@ -571,9 +550,6 @@
 	],
 	"Continue to checkout": [
 		"继续结账"
-	],
-	"Continue?": [
-		"是否继续？"
 	],
 	"Copy links": [
 		"复制链接"
@@ -806,9 +782,6 @@
 	"Default site folder": [
 		"默认站点文件夹"
 	],
-	"Defaults": [
-		"默认设置"
-	],
 	"Delete a preview in Previews settings to create another.": [
 		"请在“预览”设置中删除一个预览，以便创建另一个。"
 	],
@@ -850,9 +823,6 @@
 	],
 	"Discard this annotation?": [
 		"放弃此批注？"
-	],
-	"Disconnect %s?": [
-		"断开与 %s 的连接？"
 	],
 	"Disconnect site": [
 		"断开站点连接"
@@ -971,9 +941,6 @@
 	"File…": [
 		"文件…"
 	],
-	"Find a domain": [
-		"查找域名"
-	],
 	"Find on-page SEO issues.": [
 		"查找页面 SEO 问题。"
 	],
@@ -1006,9 +973,6 @@
 	],
 	"Get site info": [
 		"获取站点信息"
-	],
-	"Getting started": [
-		"开始使用"
 	],
 	"Getting your sign-in code…": [
 		"正在获取您的登录代码…"
@@ -1060,9 +1024,6 @@
 	],
 	"High": [
 		"高"
-	],
-	"Hosting": [
-		"主机服务"
 	],
 	"Hosts": [
 		"主机"
@@ -1520,9 +1481,6 @@
 	"Publish to %s again?": [
 		"再次发布到 %s？"
 	],
-	"Publish to %s?": [
-		"发布到 %s？"
-	],
 	"Publish to Spacefast": [
 		"发布到 Spacefast"
 	],
@@ -1577,9 +1535,6 @@
 	"Push your local site to a WordPress.com site, or publish it to Spacefast": [
 		"将您的本地站点推送到 WordPress.com 站点，或将其发布到 Spacefast"
 	],
-	"Queue": [
-		"加入队列"
-	],
 	"Queue a message or manage queued work": [
 		"将消息加入队列，或管理队列中的工作"
 	],
@@ -1609,12 +1564,6 @@
 	],
 	"Remote environment: %s": [
 		"远程环境：%s"
-	],
-	"Remove %s?": [
-		"移除 %s？"
-	],
-	"Remove expired preview?": [
-		"移除已过期的预览？"
 	],
 	"Remove reply": [
 		"移除回复"
@@ -1694,9 +1643,6 @@
 	"Responsive preview": [
 		"响应式预览"
 	],
-	"Restart to finish updating": [
-		"重新启动以完成更新"
-	],
 	"Restart to update": [
 		"重新启动以更新"
 	],
@@ -1766,9 +1712,6 @@
 	"Searching chats…": [
 		"正在搜索聊天…"
 	],
-	"Section": [
-		"分区"
-	],
 	"Section name": [
 		"分区名称"
 	],
@@ -1798,9 +1741,6 @@
 	],
 	"Sending message": [
 		"正在发送消息"
-	],
-	"Sending…": [
-		"正在发送…"
 	],
 	"Server": [
 		"服务器"
@@ -1904,9 +1844,6 @@
 	"Signing in replaces the connected xAI API key.": [
 		"登录后将替换已连接的 xAI API 密钥。"
 	],
-	"Site details": [
-		"站点详情"
-	],
 	"Site exported": [
 		"站点已导出"
 	],
@@ -1942,9 +1879,6 @@
 	],
 	"Skip tour": [
 		"跳过导览"
-	],
-	"Skipped": [
-		"已跳过"
 	],
 	"Slash": [
 		"斜杠"
@@ -2363,9 +2297,6 @@
 	"Visit previews": [
 		"访问预览"
 	],
-	"Visitors see a coming soon page.": [
-		"访客会看到一个“即将推出”页面。"
-	],
 	"Visual Annotations": [
 		"可视化批注"
 	],
@@ -2473,9 +2404,6 @@
 	],
 	"Your Grok or X plan can’t be used in WordPress Studio.": [
 		"您的 Grok 或 X 套餐无法在 WordPress Studio 中使用。"
-	],
-	"Your WordPress is public.": [
-		"您的 WordPress 站点已公开。"
 	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"您当前的提供程序在此处不可用。请连接其他提供程序，以继续通过聊天进行编辑。"

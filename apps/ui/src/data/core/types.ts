@@ -467,6 +467,14 @@ export interface Connector {
 		localSiteId: string,
 		site: ProviderSites[ SitesProviderId ]
 	): Promise< void >;
+	// Keeps a site of a provider without an account, such as SSH, in live mode, which lists only
+	// the ones the user keeps.
+	addRemoteSite(
+		provider: SitesProviderId,
+		site: ProviderSites[ SitesProviderId ]
+	): Promise< void >;
+	// Takes a site out of live mode. Local sites connected to it stay connected.
+	removeRemoteSite( provider: SitesProviderId, remoteSiteId: string | number ): Promise< void >;
 	// The site the values of the provider's `sites.connect` form describe, once the provider reached it.
 	resolveRemoteSite(
 		provider: SitesProviderId,

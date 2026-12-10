@@ -8,7 +8,7 @@ import {
 } from '@studio/agent/node/curate-admin';
 import { openPage } from '@studio/agent/node/pages';
 import { defineTool, LOCAL_CHANGE, type StudioToolDefinition } from './define-tool';
-import { runWpCli } from './utils';
+import { localSite, runSiteWpCli } from '@studio/agent/node/site-access';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 import type { Page } from 'playwright';
 
@@ -301,7 +301,7 @@ async function checkPostType(
 		...( type.hasArchive
 			? [
 					(
-						await runWpCli( host, site, [
+						await runSiteWpCli( localSite( host, site ), [
 							'eval',
 							`echo get_post_type_archive_link( '${ type.slug }' );`,
 						] )
@@ -541,7 +541,7 @@ async function checkCapabilities(
 		...( kept.includes( 'edit-comments.php' ) ? [] : [ "'moderate_comments'" ] ),
 	];
 	const held = JSON.parse(
-		await runWpCli( host, site, [
+		await runSiteWpCli( localSite( host, site ), [
 			'eval',
 			`wp_set_current_user( get_user_by( 'login', '${ login }' )->ID );
 			echo wp_json_encode( array_values( array_filter( array( ${ closed.join(
@@ -569,7 +569,7 @@ async function checkRawHtml(
 	if ( ! entry ) {
 		return [];
 	}
-	const pages = await runWpCli( host, site, [
+	const pages = await runSiteWpCli( localSite( host, site ), [
 		'eval',
 		`foreach ( get_posts( array( 'post_type' => 'page', 'numberposts' => -1 ) ) as $page ) { if ( has_block( 'core/html', $page ) ) { echo $page->post_name, ' '; } }`,
 	] );
@@ -599,7 +599,7 @@ async function checkClosed(
 	const kept = keptScreens( manifest );
 	const pagesEntry = manifest.menu.keep?.find( ( { screen } ) => screen === PAGES_SCREEN );
 	const pages = JSON.parse(
-		await runWpCli( host, site, [
+		await runSiteWpCli( localSite( host, site ), [
 			'post',
 			'list',
 			'--post_type=page',
@@ -821,7 +821,7 @@ export function createVerifyCuratedAdminTool( { visionEnabled }: { visionEnabled
 			} finally {
 				await restoreSettings();
 				if ( created.length ) {
-					await runWpCli( context.host, site, [
+					await runSiteWpCli( localSite( context.host, site ), [
 						'post',
 						'delete',
 						...created.map( String ),

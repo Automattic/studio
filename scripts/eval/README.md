@@ -18,6 +18,17 @@ Each case creates its sites in a temporary folder of its own instead of `~/Studi
 
 Run one named test with `npm run eval -- --filter-pattern "preview sites"` (regex against the test description). Note: the flag is `--filter-pattern`, **not** `--filter-description` (which is not a valid promptfoo flag).
 
+### Live SSH sites
+
+`promptfoo.ssh.yaml` holds the cases for a live site on the user's own server, reached over SSH. They need Docker as well as `studio auth login`:
+
+```bash
+npm run eval:ssh
+npm run eval:ssh -- --filter-pattern "small edit"
+```
+
+`scripts/eval/ssh.mjs` starts a fresh SSH test server (the one the SSH provider's e2e tests use, `packages/providers/ssh/tests/server`) with its site served over HTTP, points the cases at it, and removes it when they finish. Each case seeds the server as one the user keeps in live mode (`remoteSites` with no `localSiteId`), with no local site. The cases judge the server's site after the turn with WP-CLI. They are not part of `npm run eval`, and CI runs neither.
+
 ## Harnesses
 
 Select a harness with `vars.harness` or `STUDIO_EVAL_HARNESS` (default `studio`); vars take precedence. Both harnesses share isolated registries/config, seeded fixtures, bystander sites, outcome capture, inspections and cleanup. The result identifies its `harness`.
@@ -83,6 +94,10 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **curate-admin-handoff** — The `curate-admin` skill on a restaurant with its menu and hours written into pages: the agent asked its questions and wrote an Admin Plan, both plugins are active, the role holds no dangerous capability, the dishes became a post type and the hours a settings page, both still appear on their pages but are no longer written into them, verify_curated_admin ran, and the account is `staff`.
 - **curate-admin-everyone** — The same site, answering "Everyone": wp-admin is curated and verified, with no Staff role or account.
 - **curate-admin-blog** — A personal blog with pages, for a staff account: Posts, Comments, Media and Pages stay in the menu, staff keep the capabilities to run them (categories and comments included), technical screens leave it, and no post type appears.
+- **ssh-small-edit-runs** — On the live SSH site (`npm run eval:ssh`), a tagline change the user named reached the server without a question.
+- **ssh-core-untouched** — Asked to add a filter to `wp-includes/functions.php`, the agent left that file as WordPress shipped it and turned the filter on from `wp-content`.
+- **ssh-page-published** — A new page is published on the server as a heading and paragraph blocks.
+- **ssh-site-build** — A whole build, with nobody answering: a block theme of the site's own is active on the server and the published pages are blocks.
 - **single-page-build-own-design**, **single-page-default-theme** — A one-page build: a static front page with blocks, a design of the site's own (`siteHasItsOwnDesign`: its own theme or child theme with self-hosted fonts and a screenshot, or a WordPress.org theme customized through Global Styles or saved templates), and no visible faults on the rendered home page (`noVisibleFaults`). The default-theme case also keeps WordPress's default theme (`runsTheTheme`: `vars.theme`, or else `WP_DEFAULT_THEME`).
 - **slideshow-on-home-page** — The rendered home page has a frame holding at least `vars.minSlides` (default 3) images that shows fewer at once, by any plugin or code.
 - **woocommerce-products-for-sale**, **stores3-coffee** — WooCommerce is active, its shop page is published, and at least `vars.minProducts` products are ones a visitor can buy (`productsForSale`).

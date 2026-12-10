@@ -8,7 +8,7 @@ import { bindTool } from './define-tool';
 import { deletePreviewTool } from './delete-preview';
 import { deleteSiteTool } from './delete-site';
 import { exportSiteTool } from './export-site';
-import { generateImagesTool } from './generate-images';
+import { createGenerateImagesTool, generateImagesTool } from './generate-images';
 import { importSiteTool } from './import-site';
 import { createInspectDesignTool, inspectDesignTool } from './inspect-design';
 import { inspectWpAdminTool } from './inspect-wp-admin';
@@ -37,7 +37,7 @@ import { createTakeScreenshotTool, takeScreenshotTool } from './take-screenshot'
 import { updatePreviewTool } from './update-preview';
 import { validateBlocksTool } from './validate-blocks';
 import { createVerifyCuratedAdminTool, verifyCuratedAdminTool } from './verify-curated-admin';
-import { runWpCliTool } from './wp-cli';
+import { createWpCliTool, runWpCliTool } from './wp-cli';
 import { createWpcomRequestTool, WPCOM_REQUEST_TOOL_NAME } from './wpcom-request';
 import type {
 	AnyStudioAgentTool,
@@ -48,6 +48,7 @@ import type { DesignTracksContext } from '@studio/agent/node/design-tracks';
 import type { StudioAgentHost, StudioAgentUi } from '@studio/agent/node/host';
 import type { AskUserHandler } from '@studio/agent/node/types';
 import type { UserSkill } from '@studio/common/lib/user-skills';
+import type { LiveSiteAccess } from '@studio/providers';
 
 // The tools as defined for `host`.
 export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefinition[] {
@@ -103,6 +104,9 @@ export interface StudioToolsOptions {
 	// How a local image is linked in the agent's reply so the host shows it to the user.
 	// Set by hosts without Studio's chat UI, which shows images as chat artifacts instead.
 	imageLink?: ( file: string ) => string;
+	// The live site the chat works on, when the host opened it: the tools that change a site change
+	// it, on its server.
+	liveSite?: LiveSiteAccess;
 }
 
 // The Studio tools, bound to `host`. Visual results show in the conversation
@@ -126,6 +130,12 @@ export function resolveStudioTools(
 			return [];
 		}
 		let tool = candidate;
+		if ( candidate.name === runWpCliTool.name && options.liveSite ) {
+			tool = createWpCliTool( options.liveSite );
+		}
+		if ( candidate.name === generateImagesTool.name && options.liveSite ) {
+			tool = createGenerateImagesTool( true );
+		}
 		if ( candidate.name === takeScreenshotTool.name ) {
 			tool = createTakeScreenshotTool( {
 				visionEnabled: options.visionEnabled !== false,
@@ -145,7 +155,9 @@ export function resolveStudioTools(
 				tracks: options.tracks,
 			} );
 		}
-		return [ withChatArtifactEmission( bindTool( tool, host, options.tracks ), host.ui ) ];
+		return [
+			withChatArtifactEmission( bindTool( tool, host, options.tracks, options.liveSite ), host.ui ),
+		];
 	} );
 }
 
@@ -159,7 +171,7 @@ export function resolveConversationTools(
 		tracks,
 		userSkills,
 		...options
-	}: Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' > & {
+	}: Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' | 'liveSite' > & {
 		onAskUser?: AskUserHandler;
 		// The user's Auto setting, which narrows what confirm_action asks about.
 		autoMode?: boolean;
@@ -179,7 +191,14 @@ export function resolveConversationTools(
 			  ]
 			: [] ),
 		...( onAskUser && host.ui
-			? [ bindTool( createPresentDesignOptionsTool( { onAskUser, tracks } ), host ) ]
+			? [
+					bindTool(
+						createPresentDesignOptionsTool( { onAskUser, tracks } ),
+						host,
+						undefined,
+						options.liveSite
+					),
+			  ]
 			: [] ),
 		...( skillTool ? [ bindTool( skillTool, host ), bindTool( saveSkillTool, host ) ] : [] ),
 	] as AnyStudioAgentTool[];

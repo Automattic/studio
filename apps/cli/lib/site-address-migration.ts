@@ -85,7 +85,7 @@ export async function backUpSiteDatabase( site: ConfigSite ) {
 }
 
 export async function migrateSiteAddress( site: ConfigSite, from: string, to: string ) {
-	const escapeSlashes = ( value: string ) => value.replace( /\//g, '\\/' );
+	const escapeSlashes = ( value: string ) => value.replace( /[\\/]/g, '\\$&' );
 	const failureMessage = sprintf( __( 'Could not update links to %s.' ), from );
 	for ( const format of [ ( value: string ) => value, encodeURIComponent, escapeSlashes ] ) {
 		const escapedFrom = format( from ).replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );

@@ -77,7 +77,7 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 			const links = {
 				media: `${ oldUrl }/wp-content/uploads/image.png`,
 				encoded: encodeURIComponent( `${ oldUrl }/sample-page/` ),
-				escaped: `${ oldUrl }/sample-page/`.replace( /\//g, '\\/' ),
+				escaped: String.raw`http:\/\/localhost:${ original.port }\/sample-page\/`,
 				remote: 'https://example.com/image.png',
 				nearMatch: `${ oldUrl }5/image.png`,
 			};
@@ -132,7 +132,7 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 				...links,
 				media: `${ nextUrl }/wp-content/uploads/image.png`,
 				encoded: encodeURIComponent( `${ nextUrl }/sample-page/` ),
-				escaped: `${ nextUrl }/sample-page/`.replace( /\//g, '\\/' ),
+				escaped: String.raw`http:\/\/localhost:${ next.port }\/sample-page\/`,
 			} );
 		} finally {
 			await otherApp?.close();

@@ -1,6 +1,7 @@
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
 	isAdminLinkWidget,
+	getNewChatOffer,
 	isRenderableMediaWidget,
 	isStudioChatArtifactData,
 	stripMediaWidgetPayloadLines,
@@ -351,7 +352,10 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				continue;
 			}
 			const widgets = data.widgets.filter(
-				( widget ) => isRenderableMediaWidget( widget ) || isAdminLinkWidget( widget )
+				( widget ) =>
+					isRenderableMediaWidget( widget ) ||
+					isAdminLinkWidget( widget ) ||
+					getNewChatOffer( widget )
 			);
 			if ( widgets.length > 0 ) {
 				items.push( {

@@ -18,6 +18,7 @@ import { listConnectedRemoteSitesTool } from './list-connected-remote-sites';
 import { listPreviewsTool } from './list-previews';
 import { listSitesTool } from './list-sites';
 import { auditPerformanceTool } from './need-for-speed';
+import { offerNewChatTool } from './offer-new-chat';
 import { openAnnotationBrowserTool } from './open-annotation-browser';
 import { createPickDesignTool, pickDesignTool } from './pick-design';
 import { createPresentDesignOptionsTool } from './present-design-options';
@@ -84,6 +85,7 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		exportSiteTool,
 		openAnnotationBrowserTool,
 		refreshBrowserTool,
+		offerNewChatTool,
 		sendFeedbackTool,
 	];
 }
@@ -122,8 +124,11 @@ export function resolveStudioTools(
 		if ( candidate.name === WPCOM_REQUEST_TOOL_NAME && options.wpcomRequest === false ) {
 			return [];
 		}
-		// Only a Studio UI shows the preview it reloads.
-		if ( candidate.name === refreshBrowserTool.name && ! host.ui ) {
+		// Only a Studio UI shows the preview it reloads and the card that starts a chat.
+		if (
+			( candidate.name === refreshBrowserTool.name || candidate.name === offerNewChatTool.name ) &&
+			! host.ui
+		) {
 			return [];
 		}
 		if ( candidate.name === sendFeedbackTool.name && ! host.sendFeedback ) {

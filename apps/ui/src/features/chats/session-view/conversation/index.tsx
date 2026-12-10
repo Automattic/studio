@@ -3,8 +3,10 @@ import { BranchMarker } from './branch-marker';
 import {
 	getLocalMediaPath,
 	getMediaAltText,
+	getNewChatOffer,
 	getSafeMediaUrl,
 	isAdminLinkWidget,
+	type NewChatOffer,
 	type StudioChatArtifactWidgetDraft,
 } from '@studio/agent/protocol/chat-artifacts';
 import {
@@ -28,6 +30,7 @@ import { getImageFilename, SAVE_IMAGE_ATTRIBUTE, saveImage } from '@/features/ch
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
+import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import { ToolUseRow, TurnActivityLine } from '@/features/chats/session-view/conversation/trace';
 import {
@@ -44,18 +47,24 @@ import type { TranscriptItem } from '@/features/chats/session-view/conversation/
 
 const ChatArtifact = memo( function ChatArtifact( {
 	widgets,
+	onStartChat,
 }: {
 	widgets: StudioChatArtifactWidgetDraft[];
+	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
 	return (
 		<div className={ styles.mediaArtifacts }>
-			{ widgets.map( ( widget, index ) =>
-				isAdminLinkWidget( widget ) ? (
+			{ widgets.map( ( widget, index ) => {
+				const offer = getNewChatOffer( widget );
+				if ( offer ) {
+					return <NewChatOfferCard key={ index } offer={ offer } onStart={ onStartChat } />;
+				}
+				return isAdminLinkWidget( widget ) ? (
 					<AdminLinkArtifact key={ `${ widget.type }:${ index }` } widget={ widget } />
 				) : (
 					<MediaArtifactImage key={ `${ widget.type }:${ index }` } widget={ widget } />
-				)
-			) }
+				);
+			} ) }
 		</div>
 	);
 } );
@@ -207,6 +216,7 @@ export const Conversation = memo( function Conversation( {
 	revealMessage,
 	onReply,
 	onOpenReply,
+	onStartChat,
 }: {
 	data: LoadedAiSession;
 	isRunning: boolean;
@@ -228,6 +238,7 @@ export const Conversation = memo( function Conversation( {
 	revealMessage?: { entryId: string; request: number };
 	onReply?: ( entryId: string, text: string ) => void;
 	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
+	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
 	const entries = data.entries;
 	const { items, baseEntries } = useTranscriptItems( entries, isRunning, startedAt );
@@ -362,7 +373,9 @@ export const Conversation = memo( function Conversation( {
 						);
 					}
 					case 'chat-artifact':
-						return <ChatArtifact key={ item.key } widgets={ item.widgets } />;
+						return (
+							<ChatArtifact key={ item.key } widgets={ item.widgets } onStartChat={ onStartChat } />
+						);
 					case 'activity':
 						return (
 							<TurnActivityLine
@@ -393,6 +406,7 @@ export const Conversation = memo( function Conversation( {
 			onOpenReply,
 			onReply,
 			onShowQuestion,
+			onStartChat,
 			pendingAnswers,
 			pendingQuestions,
 			progressMessage,

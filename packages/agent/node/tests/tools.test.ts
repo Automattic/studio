@@ -135,6 +135,24 @@ describe( 'Studio AI MCP tools', () => {
 		expect( ui.reloadPreview ).toHaveBeenCalled();
 	} );
 
+	it( 'offers offer_new_chat only when a Studio UI shows its card', async () => {
+		const names = () => resolveStudioTools( host ).map( ( tool ) => tool.name );
+		expect( names() ).not.toContain( 'offer_new_chat' );
+		withUi();
+		expect( names() ).toContain( 'offer_new_chat' );
+
+		const result = await getTool( 'offer_new_chat' ).rawHandler( {
+			site: 'My Site',
+			prompt: 'Build a bakery site',
+		} as never );
+		expect( result.studioArtifacts ).toEqual( [
+			{
+				type: 'new-chat-offer',
+				widgetProps: { siteId: 'site-123', siteName: 'My Site', prompt: 'Build a bakery site' },
+			},
+		] );
+	} );
+
 	it( 'marks only reads and non-destructive local changes as safe to run without asking', () => {
 		const annotations = Object.fromEntries(
 			studioToolDefinitions( host ).map( ( tool ) => [ tool.name, tool.annotations ] )

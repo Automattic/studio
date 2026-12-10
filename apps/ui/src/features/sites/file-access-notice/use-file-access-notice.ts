@@ -10,7 +10,9 @@ import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 export function useFileAccessNotice( site: SiteDetails | undefined ) {
 	const { mutateAsync: updateSite } = useUpdateSite();
 	const latest = useRef( { site, updateSite } );
-	latest.current = { site, updateSite };
+	useEffect( () => {
+		latest.current = { site, updateSite };
+	} );
 	const siteId = site?.fileAccess === undefined ? site?.id : undefined;
 
 	useEffect( () => {

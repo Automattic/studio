@@ -1,16 +1,20 @@
-import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import { Type } from 'typebox';
 import { designCatalog, drawDesign, lookThemeJson } from '@studio/agent/node/design-catalog';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
-import { runWpCli, slugify, textResult } from './utils';
+import { openSite, runSiteWpCli, type SiteAccess } from '../site-access';
+import { slugify, textResult } from './utils';
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 
 /** A header of a theme's style.css, read as get_file_data() reads it. */
-async function readThemeHeader( themeDir: string, header: string ): Promise< string > {
-	const css = await readFile( path.join( themeDir, 'style.css' ), 'utf8' );
+async function readThemeHeader(
+	site: SiteAccess,
+	themeDir: string,
+	header: string
+): Promise< string > {
+	const css = ( await site.files.read( site.resolve( `${ themeDir }/style.css` ) ) ).toString(
+		'utf8'
+	);
 	return css.match( new RegExp( `^[ \\t/*#@]*${ header }:(.*)$`, 'im' ) )?.[ 1 ].trim() ?? '';
 }
 
@@ -88,12 +92,18 @@ const blockThemeFiles = (
  * get_stylesheet_uri() and get_stylesheet_directory_uri() name the child once
  * it is active (wp-includes/theme.php), so the parent's style.css stops loading.
  */
-async function loadsStylesheetOfActiveTheme( parentDir: string ): Promise< boolean > {
-	const phpFiles = ( await readdir( parentDir, { recursive: true } ) ).filter(
-		( file ) => file.endsWith( '.php' ) && ! file.split( path.sep ).includes( 'node_modules' )
+async function loadsStylesheetOfActiveTheme(
+	site: SiteAccess,
+	parentDir: string
+): Promise< boolean > {
+	const phpFiles = ( await site.files.list( parentDir ) ).filter(
+		( file ) => file.endsWith( '.php' ) && ! file.split( /[\\/]/ ).includes( 'node_modules' )
 	);
 	for ( const file of phpFiles ) {
-		const php = await readFile( path.join( parentDir, file ), 'utf8' ).catch( () => '' );
+		const php = await site.files
+			.read( site.resolve( `${ parentDir }/${ file }` ) )
+			.then( ( bytes ) => bytes.toString( 'utf8' ) )
+			.catch( () => '' );
 		if (
 			/\bget_stylesheet_uri\s*\(|\bget_stylesheet_directory_uri\s*\(\s*\)\s*\.\s*['"]\/style\.css/.test(
 				php
@@ -107,29 +117,33 @@ async function loadsStylesheetOfActiveTheme( parentDir: string ): Promise< boole
 
 /** A child theme's files: its style.css naming the parent, and a functions.php when the parent needs one. */
 async function childThemeFiles(
+	site: SiteAccess,
 	themes: string,
 	parent: string,
 	name: string,
 	slug: string,
 	siteName: string
 ): Promise< { files: Record< string, string >; parentName: string } > {
-	const parentDir = path.join( themes, parent );
-	if ( ! SLUG.test( parent ) || ! existsSync( path.join( parentDir, 'style.css' ) ) ) {
+	const parentDir = site.resolve( `${ themes }/${ parent }` );
+	if (
+		! SLUG.test( parent ) ||
+		( await site.files.type( site.resolve( `${ parentDir }/style.css` ) ) ) !== 'file'
+	) {
 		throw new Error(
 			`No theme ${ parent } is installed on ${ siteName }: wp-content/themes/${ parent }/style.css is missing.`
 		);
 	}
-	const grandparent = await readThemeHeader( parentDir, 'Template' );
+	const grandparent = await readThemeHeader( site, parentDir, 'Template' );
 	if ( grandparent ) {
 		throw new Error(
 			`${ parent } is a child theme of ${ grandparent }, and WordPress allows two generations: a child of a child theme gets the theme_parent_invalid error and no parent (WP_Theme::__construct() in wp-includes/class-wp-theme.php). Make the child theme of ${ grandparent }, or change ${ parent } itself if it is the site's own.`
 		);
 	}
-	const parentName = ( await readThemeHeader( parentDir, 'Theme Name' ) ) || parent;
+	const parentName = ( await readThemeHeader( site, parentDir, 'Theme Name' ) ) || parent;
 	const files: Record< string, string > = {
 		'style.css': `/*\nTheme Name: ${ name }\nTemplate: ${ parent }\nDescription: A child theme of ${ parentName }.\nVersion: 1.0.0\nText Domain: ${ slug }\n*/\n`,
 	};
-	if ( await loadsStylesheetOfActiveTheme( parentDir ) ) {
+	if ( await loadsStylesheetOfActiveTheme( site, parentDir ) ) {
 		files[
 			'functions.php'
 		] = `<?php\n/**\n * ${ parentName } loads its stylesheet by the active theme's URI, which names this theme;\n * load ${ parentName }'s here.\n */\nadd_action(\n\t'wp_enqueue_scripts',\n\tfunction () {\n\t\twp_enqueue_style( '${ parent }-parent-style', get_template_directory_uri() . '/style.css', array(), wp_get_theme( get_template() )->get( 'Version' ) );\n\t},\n\t1\n);\n`;
@@ -166,9 +180,14 @@ export const scaffoldThemeTool = defineTool(
 		),
 	},
 	async ( args, context ) => {
-		const site = await context.host.sites.resolve( args.nameOrPath );
-		const themes = path.join( site.path, 'wp-content', 'themes' );
+		const site = await openSite( context, args.nameOrPath );
+		const siteName = context.liveSite
+			? site.url
+			: ( await context.host.sites.resolve( args.nameOrPath ) ).name;
+		const themes = site.resolve( 'wp-content/themes' );
 		const name = args.name.trim();
+		if ( [ ...name ].some( ( c ) => c.charCodeAt( 0 ) < 32 ) || /\*\/|<\?|\?>/.test( name ) )
+			throw new Error( 'Theme name must be plain text on one line.' );
 		const slug = args.slug?.trim() || slugify( name );
 		if ( ! name || ! SLUG.test( slug ) ) {
 			throw new Error(
@@ -177,20 +196,19 @@ export const scaffoldThemeTool = defineTool(
 		}
 		const parent = args.parentTheme?.trim();
 		const child = parent
-			? await childThemeFiles( themes, parent, name, slug, site.name )
+			? await childThemeFiles( site, themes, parent, name, slug, siteName )
 			: undefined;
-		const dir = path.join( themes, slug );
-		if ( existsSync( dir ) ) {
+		const dir = site.resolve( `${ themes }/${ slug }` );
+		if ( await site.files.type( dir ) ) {
 			throw new Error( `wp-content/themes/${ slug } already exists. Choose another slug.` );
 		}
 		const { looks, layout } = drawDesign( Math.random, args.look );
 		const look = looks[ 0 ]?.theme;
 		const files = child?.files ?? blockThemeFiles( name, slug, look && lookThemeJson( look ) );
 		for ( const [ file, content ] of Object.entries( files ) ) {
-			await mkdir( path.dirname( path.join( dir, file ) ), { recursive: true } );
-			await writeFile( path.join( dir, file ), content );
+			await site.files.write( site.resolve( `${ dir }/${ file }` ), content );
 		}
-		await runWpCli( context.host, site, [ 'theme', 'activate', slug ] );
+		await runSiteWpCli( site, [ 'theme', 'activate', slug ], context.signal );
 		const written = Object.keys( files ).join( ', ' );
 		// The files as written, which the agent edits next rather than reads.
 		const contents = Object.entries( files ).map(
@@ -210,8 +228,8 @@ export const scaffoldThemeTool = defineTool(
 		return textResult(
 			[
 				child
-					? `Made ${ name }, a child theme of ${ child.parentName }, at wp-content/themes/${ slug }/ (${ written }), and activated it on ${ site.name }. WordPress reads each file it lacks from ${ parent } and merges its theme.json over ${ parent }'s (WP_Theme_JSON_Resolver::get_theme_data() in wp-includes/class-wp-theme-json-resolver.php): add only what changes. A \`file:\` path in its theme.json resolves to its own file, or else the parent's (get_theme_file_uri()).`
-					: `Made ${ name }, a block theme, at wp-content/themes/${ slug }/ (${ written }), and activated it on ${ site.name }. Its palette, fonts and styles are in theme.json, its header and footer in its parts. WordPress renders any template it lacks, such as archive or 404, with templates/index.html (wp-includes/template.php).`,
+					? `Made ${ name }, a child theme of ${ child.parentName }, at wp-content/themes/${ slug }/ (${ written }), and activated it on ${ siteName }. WordPress reads each file it lacks from ${ parent } and merges its theme.json over ${ parent }'s (WP_Theme_JSON_Resolver::get_theme_data() in wp-includes/class-wp-theme-json-resolver.php): add only what changes. A \`file:\` path in its theme.json resolves to its own file, or else the parent's (get_theme_file_uri()).`
+					: `Made ${ name }, a block theme, at wp-content/themes/${ slug }/ (${ written }), and activated it on ${ siteName }. Its palette, fonts and styles are in theme.json, its header and footer in its parts. WordPress renders any template it lacks, such as archive or 404, with templates/index.html (wp-includes/template.php).`,
 				...design,
 				...contents,
 			].join( '\n\n' )

@@ -5,6 +5,9 @@
 #   server.sh install                  installs the packages, WordPress and the user
 #   server.sh start <key.pub> <kind>   seeds the site and starts sshd in the background
 #
+# With WEB_URL set, such as http://localhost:8095, the site lives at that address and PHP serves it
+# on port 8080, for the agent evals that open its pages (scripts/eval/ssh.mjs).
+#
 # Kinds of server:
 #   bash         bash login shell
 #   zsh          zsh login shell
@@ -49,13 +52,14 @@ start)
 	echo prod > "$site/wp-content/uploads/prod/kept.txt"
 	echo '<?php // Plugin Name: Prod only' > "$site/wp-content/plugins/prod-only/prod-only.php"
 	chown -R deploy "$site"
-	printf '#!/bin/sh\nexec wp --path=%s post list --field=post_title\n' "$core" > /usr/local/bin/acme-posts
-	chmod +x /usr/local/bin/acme-posts
+	printf '#!/bin/sh\nexec wp --path=%s post list --fields=post_title,post_author,guid --format=csv\n' "$core" > /usr/local/bin/acme-posts
+	printf '#!/bin/sh\nexec wp --path=%s "$@"\n' "$core" > /usr/local/bin/acme-wp
+	chmod +x /usr/local/bin/acme-posts /usr/local/bin/acme-wp
 	su deploy -s /bin/sh -c "set -e
 		printf '%s\n' \"define( 'WP_CONTENT_DIR', '$site/wp-content' );\" |
 			wp --path=$core config create --config-file=$site/wp-config.php --dbname=wp --dbuser=wp \
 				--dbpass=wp --dbprefix=acme_ --extra-php --quiet
-		wp --path=$core core install --url=http://acme.test --title='Acme Production' \
+		wp --path=$core core install --url=${WEB_URL:-http://acme.test} --title='Acme Production' \
 			--admin_user=boss --admin_password=boss --admin_email=boss@acme.test --skip-email --quiet
 		wp --path=$core post create --post_title='Only on production' --post_status=publish --quiet"
 
@@ -75,6 +79,22 @@ start)
 	done ;;
 	esac
 	/usr/sbin/sshd -p 2222 -o PasswordAuthentication=no
+	if [ -n "${WEB_URL:-}" ]; then
+		# PHP's own server, sending what isn't a file to WordPress.
+		cat > /usr/local/lib/router.php <<-EOF
+			<?php
+			\$path = parse_url( \$_SERVER['REQUEST_URI'], PHP_URL_PATH );
+			\$file = '$site' . \$path;
+			if ( is_file( \$file ) ) {
+				return false;
+			}
+			\$index = is_dir( \$file ) && is_file( rtrim( \$file, '/' ) . '/index.php' ) ? rtrim( \$path, '/' ) . '/index.php' : '/index.php';
+			\$_SERVER['SCRIPT_NAME'] = \$index;
+			require '$site' . \$index;
+		EOF
+		su deploy -s /bin/sh -c "PHP_CLI_SERVER_WORKERS=8 php -S 0.0.0.0:8080 -t $site \
+			/usr/local/lib/router.php > /tmp/web.log 2>&1 &"
+	fi
 	echo "SSH server ready: $kind"
 	;;
 esac

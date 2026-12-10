@@ -39,6 +39,12 @@ function autoLoginUrl( url: string ): string {
 	return `${ origin }/studio-auto-login?redirect_to=${ encodeURIComponent( pathname + search ) }`;
 }
 
+// A session that signs the browser into a site as its administrator, as cookies for its address.
+type SignInCookies = () => Promise< { name: string; value: string }[] >;
+
+// How a page signs into its site: Studio's auto-login on a Studio site, or session cookies.
+export type PageSignIn = boolean | SignInCookies;
+
 const statuses = new WeakMap< Page, number >();
 const responses = new WeakMap< Page, Response >();
 
@@ -129,7 +135,7 @@ async function waitOutBrowserCheck(
  * links are of its own origin and their rules readable (CSSStyleSheet.cssRules).
  */
 export async function openPage(
-	target: { url: string; signIn?: boolean } | { html: string; at?: string },
+	target: { url: string; signIn?: PageSignIn } | { html: string; at?: string },
 	options: PageOptions = {}
 ): Promise< Page > {
 	if ( 'url' in target ) {
@@ -173,6 +179,13 @@ export async function openPage(
 			// document does not declare a charset.
 			await writeFile( documentFile, `\ufeff${ target.html }` );
 			url = pathToFileURL( documentFile ).href;
+		} else if ( typeof target.signIn === 'function' ) {
+			const address = new URL( '/', target.url ).href;
+			const cookies = await target.signIn();
+			await page
+				.context()
+				.addCookies( cookies.map( ( cookie ) => ( { ...cookie, url: address } ) ) );
+			url = target.url;
 		} else {
 			url = target.signIn ? autoLoginUrl( target.url ) : target.url;
 		}

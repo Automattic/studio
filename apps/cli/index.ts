@@ -17,6 +17,7 @@ import { registerCommand as registerSiteListCommand } from 'cli/commands/site/li
 import { registerCommand as registerSiteStartCommand } from 'cli/commands/site/start.command';
 import { registerCommand as registerSiteStatusCommand } from 'cli/commands/site/status.command';
 import { registerCommand as registerSiteStopCommand } from 'cli/commands/site/stop.command';
+import { registerCommand as registerTelemetryCommand } from 'cli/commands/telemetry.command';
 import { registerCommand as registerUiCommand } from 'cli/commands/ui.command';
 import { registerCommand as registerUninstallCommand } from 'cli/commands/uninstall.command';
 import { recordLaunchStats } from 'cli/lib/bump-stat';
@@ -26,6 +27,7 @@ import { loadTranslations } from 'cli/lib/i18n';
 import { keepStdoutForMcp } from 'cli/lib/mcp-stdout';
 import { setupTosNotice } from 'cli/lib/tos-notice';
 import { getUpdateInstruction, setupUpdateNotifier } from 'cli/lib/update-notifier';
+import { setupUsageNotice } from 'cli/lib/usage-notice';
 import { untildify } from 'cli/lib/utils';
 import { StudioArgv } from 'cli/types';
 
@@ -66,6 +68,7 @@ export async function main() {
 	}
 
 	await setupTosNotice();
+	await setupUsageNotice();
 
 	let showHelpOnFail = true;
 	const studioArgv: StudioArgv = yargs( process.argv.slice( 2 ) )
@@ -120,8 +123,12 @@ export async function main() {
 				await recordLaunchStats();
 			}
 		} )
-		.middleware( async () => {
-			await setupServerFiles();
+		.middleware( async ( argv ) => {
+			// The events relay runs as long as the app and never reads WordPress files, so unpacking them
+			// there would only leave that process holding the memory it used.
+			if ( argv._[ 0 ] !== '_events' ) {
+				await setupServerFiles();
+			}
 		} )
 		.command( 'auth', __( 'Manage authentication' ), async ( authYargs ) => {
 			const [
@@ -214,6 +221,33 @@ export async function main() {
 	registerSiteDeleteCommand( studioArgv );
 	registerSiteStatusCommand( studioArgv );
 
+	const checkpointCommandBuilder = async ( checkpointYargs: StudioArgv ) => {
+		const [
+			{ registerCommand: registerCheckpointCreateCommand },
+			{ registerCommand: registerCheckpointListCommand },
+			{ registerCommand: registerCheckpointRestoreCommand },
+			{ registerCommand: registerCheckpointDeleteCommand },
+		] = await Promise.all( [
+			import( 'cli/commands/checkpoint/create' ),
+			import( 'cli/commands/checkpoint/list' ),
+			import( 'cli/commands/checkpoint/restore' ),
+			import( 'cli/commands/checkpoint/delete' ),
+		] );
+
+		registerCheckpointCreateCommand( checkpointYargs );
+		registerCheckpointListCommand( checkpointYargs );
+		registerCheckpointRestoreCommand( checkpointYargs );
+		registerCheckpointDeleteCommand( checkpointYargs );
+		checkpointYargs
+			.version( false )
+			.demandCommand( 1, __( 'You must provide a valid checkpoint command' ) );
+	};
+	studioArgv.command(
+		'checkpoint',
+		__( 'Save and restore checkpoints of a site’s files and database' ),
+		checkpointCommandBuilder
+	);
+
 	studioArgv.command( {
 		command: '_publish-status <remoteSiteId>',
 		describe: false,
@@ -251,6 +285,7 @@ export async function main() {
 	registerUiCommand( studioArgv );
 	registerServeCommand( studioArgv );
 	registerUninstallCommand( studioArgv );
+	registerTelemetryCommand( studioArgv );
 
 	studioArgv.command( 'preview', __( 'Manage preview sites' ), async ( previewYargs ) => {
 		const [
@@ -280,6 +315,33 @@ export async function main() {
 		registerPreviewLaunchCommand( previewYargs );
 		previewYargs.version( false ).demandCommand( 1, __( 'You must provide a valid command' ) );
 	} );
+
+	studioArgv.command(
+		'domain',
+		__( 'Find, buy and manage domains on WordPress.com' ),
+		async ( domainYargs ) => {
+			const commands = await Promise.all( [
+				import( 'cli/commands/domain/search' ),
+				import( 'cli/commands/domain/check' ),
+				import( 'cli/commands/domain/list' ),
+				import( 'cli/commands/domain/add' ),
+				import( 'cli/commands/domain/primary' ),
+				import( 'cli/commands/domain/dns' ),
+				import( 'cli/commands/domain/nameservers' ),
+			] );
+			for ( const { registerCommand } of commands ) {
+				registerCommand( domainYargs );
+			}
+			domainYargs
+				.version( false )
+				.demandCommand( 1, __( 'You must provide a valid domain command' ) )
+				.epilogue(
+					__(
+						'These are domains on WordPress.com. For a local site’s address, such as mysite.local, use `studio config set --domain`.'
+					)
+				);
+		}
+	);
 
 	// Per-site configuration lives under `config` (e.g. `studio config get php`,
 	// `studio config set --php 8.3`).

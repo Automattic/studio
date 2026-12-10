@@ -9,10 +9,18 @@
 	flex-shrink: 0;
 }
 
+.root:has( > .image ) {
+	width: var( --gravatar-image-size, 20px );
+	height: var( --gravatar-image-size, 20px );
+}
+
 .fallback {
-	width: 100%;
-	height: 100%;
-	color: var( --muted-foreground );
+	width: 16px;
+	height: 16px;
+	color: var( --gravatar-fallback-color, var( --muted-foreground ) );
+	stroke: currentColor;
+	stroke-width: var( --gravatar-fallback-stroke-width, 0 );
+	stroke-linejoin: round;
 }
 
 .image {

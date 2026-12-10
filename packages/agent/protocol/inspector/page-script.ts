@@ -32,12 +32,13 @@ export const INSPECTOR_BRIDGE_PREFIX = '__studio-inspector__:';
 export const INSPECTOR_COMMAND_EVENT = '__studio-inspector-command';
 
 export const DESIGN_INSPECTOR_EVENT = '__studio-design-inspector';
-function inspectorScript( emit: string ) {
+function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, setup = '' ) {
 	return String.raw`
 (() => {
 	const KEY = '__studioInspectorDispose';
 	if (typeof window[KEY] === 'function') window[KEY]();
 	const abort = new AbortController();
+	${ setup }
 	const PREFIX = '${ INSPECTOR_BRIDGE_PREFIX }';
 	const host = document.createElement('div');
 	host.id = '__studio-inspector-host';
@@ -444,7 +445,7 @@ function inspectorScript( emit: string ) {
 	}
 
 	window.addEventListener(
-		'${ INSPECTOR_COMMAND_EVENT }',
+		${ JSON.stringify( commandEvent ) },
 		(e) => {
 			if (!e.detail) return;
 			if (typeof e.detail.clearSelection === 'string') {
@@ -678,9 +679,41 @@ function inspectorScript( emit: string ) {
 })();
 `;
 }
+// Electron blurs the guest before the toolbar click can enable Annotate, and again
+// when the note editor takes focus. Keep WordPress's open navigation overlay in place.
+function preservePreviewMenuOnBlur( signal: AbortSignal ) {
+	document.addEventListener(
+		'focusout',
+		( event ) => {
+			if (
+				event.relatedTarget === null &&
+				! document.hasFocus() &&
+				event.target instanceof Element &&
+				event.target.closest( '.wp-block-navigation__responsive-container.is-menu-open' )
+			) {
+				event.stopPropagation();
+			}
+		},
+		{ capture: true, signal }
+	);
+}
+
 export const INSPECTOR_PAGE_SCRIPT = inspectorScript(
-	'console.log(PREFIX + JSON.stringify(event));'
+	'console.log(PREFIX + JSON.stringify(event));',
+	INSPECTOR_COMMAND_EVENT,
+	`(${ preservePreviewMenuOnBlur.toString() })(abort.signal);`
 );
+/**
+ * The inspector for an isolated world, where page scripts can't reach it: it
+ * reports through `binding` (a CDP binding that takes a string) and listens for
+ * commands on `commandEvent`, a name the page doesn't know.
+ */
+export function isolatedInspectorScript( binding: string, commandEvent: string ): string {
+	return inspectorScript(
+		`window[${ JSON.stringify( binding ) }]?.(PREFIX + JSON.stringify(event));`,
+		commandEvent
+	);
+}
 export const DESIGN_INSPECTOR_SCRIPT = inspectorScript(
 	`window.dispatchEvent(new CustomEvent('${ DESIGN_INSPECTOR_EVENT }', {detail: PREFIX + JSON.stringify(event)}));`
 );

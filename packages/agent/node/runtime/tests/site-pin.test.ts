@@ -127,7 +127,7 @@ describe( 'SitePin', () => {
 			name: 'Live',
 			path: '',
 			running: true,
-			remote: { host: 'wpcom', id: 7 },
+			remoteSite: 'wpcom:7',
 		} );
 		expect(
 			await pin.confirmationFor( 'install_taxonomy_scripts', { nameOrPath: 'Shop' } )

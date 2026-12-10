@@ -76,5 +76,7 @@ export const sshProvider: Provider< undefined, SshSite > = {
 				links: [],
 			};
 		},
+		// The agent changes the site over SSH, with WP-CLI and its files.
+		live: () => true,
 	},
 };

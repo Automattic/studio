@@ -138,167 +138,6 @@ function finishLoading( runtime: Runtime ) {
 	}
 }
 
-it( 'keeps the page color until the next document reports its color', async () => {
-	await renderPreview( 'browser' );
-	finishLoading( 'browser' );
-	const frame = page() as HTMLIFrameElement;
-	const navigationId = frameNavigationIds.get( frame );
-	const report = ( data: object ) =>
-		fireEvent(
-			window,
-			new MessageEvent( 'message', { source: frame.contentWindow, origin: SITE_URL, data } )
-		);
-	report( { type: 'studio:preview:theme-color', color: '#3455c2', navigationId } );
-	const toolbar = await screen.findByRole( 'toolbar', { name: 'Preview browser controls' } );
-	expect( toolbar.parentElement ).toHaveAttribute( 'data-preview-theme' );
-	expect( toolbar.closest( 'aside' )?.style.getPropertyValue( '--preview-theme-background' ) ).toBe(
-		'#3455c2'
-	);
-	report( { type: 'studio:preview:navigating', navigationId } );
-	expect( toolbar.parentElement ).toHaveAttribute( 'data-preview-theme' );
-	report( { type: 'studio:preview:theme-color', color: '#abcdef', navigationId } );
-	expect( toolbar.parentElement ).toHaveAttribute( 'data-preview-theme' );
-	finishLoading( 'browser' );
-	report( { type: 'studio:preview:theme-color', color: null, navigationId: navigationId! + 1 } );
-	expect( toolbar.parentElement ).not.toHaveAttribute( 'data-preview-theme' );
-} );
-
-it( 'updates the recent-pages panel with the site color and restores its fallback', async () => {
-	localStorage.setItem(
-		'studio-preview-recent-locations:one',
-		JSON.stringify( {
-			version: 1,
-			locations: [ { path: '/', label: SITE_URL, title: 'Home' } ],
-		} )
-	);
-	const { user } = await renderPreview( 'browser' );
-	finishLoading( 'browser' );
-	const frame = page() as HTMLIFrameElement;
-	const report = ( color: string | null ) =>
-		fireEvent(
-			window,
-			new MessageEvent( 'message', {
-				source: frame.contentWindow,
-				origin: SITE_URL,
-				data: {
-					type: 'studio:preview:theme-color',
-					color,
-					navigationId: frameNavigationIds.get( frame ),
-				},
-			} )
-		);
-	report( '#480d1b' );
-	expect( screen.getByRole( 'toolbar', { name: 'Preview browser controls' } ) ).toHaveAttribute(
-		'data-color-scheme',
-		'dark'
-	);
-	await user.click( screen.getByRole( 'textbox', { name: 'Address' } ) );
-	const popup = await screen.findByRole( 'dialog', { name: 'Recent pages' } );
-	expect( popup.style.getPropertyValue( '--preview-theme-background' ) ).toBe( '#480d1b' );
-	expect( popup.parentElement ).toHaveAttribute( 'data-color-scheme', 'dark' );
-	report( '#f4e5d4' );
-	expect( popup.style.getPropertyValue( '--preview-theme-background' ) ).toBe( '#f4e5d4' );
-	expect( popup.parentElement ).toHaveAttribute( 'data-color-scheme', 'light' );
-	report( '#ffffff' );
-	expect( popup.style.getPropertyValue( '--preview-theme-background' ) ).toBe( '' );
-	expect( popup.parentElement ).not.toHaveAttribute( 'data-color-scheme' );
-	report( '#480d1b' );
-	expect( popup.style.getPropertyValue( '--preview-theme-background' ) ).toBe( '#480d1b' );
-	report( null );
-	expect( popup.style.getPropertyValue( '--preview-theme-background' ) ).toBe( '' );
-	localStorage.removeItem( 'studio-preview-recent-locations:one' );
-} );
-
-it( 'themes browser tooltips and keeps device toolbar tooltips in the app theme', async () => {
-	const { user } = await renderPreview( 'browser', {
-		site: makeSite( { id: 'themed-tooltip', port: 9010, running: true } ),
-	} );
-	finishLoading( 'browser' );
-	const frame = page() as HTMLIFrameElement;
-	const report = ( color: string | null ) =>
-		fireEvent(
-			window,
-			new MessageEvent( 'message', {
-				source: frame.contentWindow,
-				origin: SITE_URL,
-				data: {
-					type: 'studio:preview:theme-color',
-					color,
-					navigationId: frameNavigationIds.get( frame ),
-				},
-			} )
-		);
-	report( '#480d1b' );
-	const reload = screen.getByRole( 'button', { name: 'Reload' } );
-	await user.hover( reload );
-	const tooltip = ( await screen.findByText( 'Reload' ) ).closest< HTMLElement >(
-		'[data-slot="tooltip-content"]'
-	)!;
-	expect( tooltip.style.getPropertyValue( '--preview-theme-background' ) ).toBe( '#480d1b' );
-	expect( tooltip ).toHaveAttribute( 'data-color-scheme', 'dark' );
-	expect( tooltip.querySelector( 'kbd' ) ).toBeInTheDocument();
-	report( '#f4e5d4' );
-	expect( tooltip.style.getPropertyValue( '--preview-theme-background' ) ).toBe( '#f4e5d4' );
-	expect( tooltip ).toHaveAttribute( 'data-color-scheme', 'light' );
-	report( '#ffffff' );
-	expect( tooltip.style.getPropertyValue( '--preview-theme-background' ) ).toBe( '' );
-	expect( tooltip ).not.toHaveAttribute( 'data-color-scheme' );
-	await user.unhover( reload );
-	report( '#480d1b' );
-	const annotate = screen.getByRole( 'button', { name: 'Annotate' } );
-	await user.hover( annotate );
-	const annotationTooltip = (
-		await screen.findByText( 'Point to something you’d like to change.' )
-	).closest< HTMLElement >( '[data-slot="tooltip-content"]' )!;
-	expect( annotationTooltip.style.getPropertyValue( '--preview-theme-background' ) ).toBe(
-		'#480d1b'
-	);
-	await user.unhover( annotate );
-	await openBrowserOptions( user );
-	await user.click( screen.getByRole( 'menuitem', { name: 'Show device toolbar' } ) );
-	await user.hover( screen.getByRole( 'button', { name: 'Rotate to landscape' } ) );
-	const deviceTooltip = ( await screen.findByText( 'Rotate to landscape' ) ).closest< HTMLElement >(
-		'[data-slot="tooltip-content"]'
-	)!;
-	expect( deviceTooltip.style.getPropertyValue( '--preview-theme-background' ) ).toBe( '' );
-	expect( deviceTooltip ).not.toHaveAttribute( 'data-color-scheme' );
-} );
-
-it.each( [ 'toolbar', 'host' ] )(
-	'keeps the browser bar colored through a %s refresh',
-	async ( source ) => {
-		const { user, update } = await renderPreview( 'browser' );
-		finishLoading( 'browser' );
-		const original = page() as HTMLIFrameElement;
-		const report = ( frame: HTMLIFrameElement, color: string | null ) =>
-			fireEvent(
-				window,
-				new MessageEvent( 'message', {
-					source: frame.contentWindow,
-					origin: SITE_URL,
-					data: {
-						type: 'studio:preview:theme-color',
-						color,
-						navigationId: frameNavigationIds.get( frame ),
-					},
-				} )
-			);
-		report( original, '#3455c2' );
-		const toolbar = await screen.findByRole( 'toolbar', { name: 'Preview browser controls' } );
-		if ( source === 'toolbar' )
-			await user.click( screen.getByRole( 'button', { name: 'Reload' } ) );
-		else update( { reloadNonce: 1 } );
-		await waitFor( () => expect( page() ).not.toBe( original ) );
-		expect( toolbar.parentElement ).toHaveAttribute( 'data-preview-theme' );
-		finishLoading( 'browser' );
-		expect( toolbar.parentElement ).toHaveAttribute( 'data-preview-theme' );
-		report( page() as HTMLIFrameElement, '#cc7744' );
-		expect(
-			toolbar.closest( 'aside' )?.style.getPropertyValue( '--preview-theme-background' )
-		).toBe( '#cc7744' );
-	}
-);
-
 function reportAdminBarVisibility( runtime: Runtime, visible: boolean, url?: string ) {
 	const element = page()!;
 	if ( runtime === 'desktop' ) {
@@ -455,6 +294,39 @@ describe( 'site preview', () => {
 			);
 		}
 	);
+
+	it( 'reuses a recent homepage capture for navigation and refreshes it on reload', async () => {
+		const connector = createFakeConnector(
+			{},
+			{ captureSitePreview: async () => 'data:image/png;base64,home' }
+		);
+		const { update } = await renderPreview( 'browser', {}, connector );
+		vi.useFakeTimers();
+		const viewport = page()!.closest( 'div[class*="previewViewport"]' )!;
+		Object.defineProperties( viewport, {
+			clientWidth: { value: 800 },
+			clientHeight: { value: 600 },
+		} );
+		const finishCapture = async () => {
+			await act( async () => finishLoading( 'browser' ) );
+			await act( async () => vi.advanceTimersByTimeAsync( 1000 ) );
+		};
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 1 );
+
+		update( { path: '/about' } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 1 );
+
+		update( { reloadNonce: 1 } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 2 );
+
+		await act( async () => vi.advanceTimersByTimeAsync( 15_000 ) );
+		update( { path: '/contact' } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 3 );
+	} );
 
 	it.each( [ 'browser', 'desktop' ] as const )(
 		'keeps the %s page visible during loading, navigation, and reloads',
@@ -789,6 +661,67 @@ describe( 'site preview controls', () => {
 		expect( screen.queryByRole( 'option', { name: 'WordPress Admin' } ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'uses the committed live URL in the address and Recent pages after a redirect', async () => {
+		const liveUrl = 'http://example.wordpress.com';
+		const redirectedUrl = 'https://example.test/about/?from=home#team';
+		const site = makeSite( { id: 'wpcom:123', name: 'Live site', running: true } );
+		const connector = createFakeConnector();
+		const localHistoryKey = 'studio-preview-recent-locations:one';
+		const localHistory = localStorage.getItem( localHistoryKey );
+		await renderPreview( 'desktop', { liveUrl, site, path: '/old/' }, connector );
+		let documentTitle = 'About the team';
+		const webview = guest( { executeJavaScript: vi.fn( async () => documentTitle ) } );
+		fireEvent( webview, new Event( 'dom-ready' ) );
+		fireEvent( webview, Object.assign( new Event( 'did-navigate' ), { url: redirectedUrl } ) );
+		fireEvent(
+			webview,
+			Object.assign( new Event( 'page-title-updated' ), { title: 'About the team' } )
+		);
+		expect( address() ).toHaveValue( redirectedUrl );
+		expect( webview.loadURL ).not.toHaveBeenCalled();
+		fireEvent.click( address() );
+		expect( screen.queryByRole( 'dialog', { name: 'Recent pages' } ) ).not.toBeInTheDocument();
+		finishLoading( 'desktop' );
+		const recent = await screen.findByRole( 'option', { name: /About the team/ } );
+		expect( within( recent ).getByText( '— example.test/about/?from=home#team' ) ).toBeVisible();
+		fireEvent.keyDown( address(), { key: 'Escape' } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( redirectedUrl );
+
+		fireEvent.change( address(), { target: { value: '/contact/' } } );
+		fireEvent.submit( address().closest( 'form' )! );
+		const contactUrl = 'https://example.test/contact/';
+		await waitFor( () => expect( webview.loadURL ).toHaveBeenLastCalledWith( contactUrl ) );
+		documentTitle = '';
+		fireEvent( webview, Object.assign( new Event( 'did-navigate' ), { url: contactUrl } ) );
+		finishLoading( 'desktop' );
+		fireEvent.click( address() );
+		fireEvent.click( screen.getByRole( 'option', { name: /About the team/ } ) );
+		await waitFor( () => expect( webview.loadURL ).toHaveBeenLastCalledWith( redirectedUrl ) );
+		expect( webview.loadURL ).toHaveBeenCalledTimes( 2 );
+		expect( localStorage.getItem( 'studio-preview-recent-locations:wpcom:123' ) ).not.toContain(
+			`${ liveUrl }/old/`
+		);
+		expect( localStorage.getItem( localHistoryKey ) ).toBe( localHistory );
+	} );
+
+	it( 'keeps the requested live iframe address without adding it to Recent pages', async () => {
+		const liveUrl = 'https://example.wordpress.com';
+		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );
+		const onPathChange = vi.fn();
+		await renderPreview( 'browser', { liveUrl, site, path: '/redirect/', onPathChange } );
+		const frame = screen.getByTitle( site.name ) as HTMLIFrameElement;
+		vi.spyOn( frame, 'contentDocument', 'get' ).mockReturnValue( null );
+		finishLoading( 'browser' );
+
+		await waitFor( () => expect( address() ).toHaveValue( `${ liveUrl }/redirect/` ) );
+		expect( screen.queryByText( 'Loading site preview' ) ).not.toBeInTheDocument();
+		expect( onPathChange ).not.toHaveBeenCalled();
+		fireEvent.click( address() );
+		expect( screen.queryByRole( 'dialog', { name: 'Recent pages' } ) ).not.toBeInTheDocument();
+		expect( localStorage.getItem( 'studio-preview-recent-locations:wpcom:456' ) ).toBeNull();
+	} );
+
 	it( 'opens settings for the local site from its preview address bar', async () => {
 		const { user, history, update } = await renderPreview( 'browser' );
 		await user.click( screen.getByRole( 'button', { name: 'Site settings' } ) );
@@ -1076,82 +1009,42 @@ describe( 'preview browser menu', () => {
 		localStorage.removeItem( 'studio-test-keep' );
 	} );
 
-	it( 'follows the active site color and restores the default menu when it is unavailable', async () => {
-		const { user } = await renderPreview( 'browser' );
-		finishLoading( 'browser' );
-		const frame = page() as HTMLIFrameElement;
-		const report = ( color: string | null ) =>
-			fireEvent(
-				window,
-				new MessageEvent( 'message', {
-					source: frame.contentWindow,
-					origin: SITE_URL,
-					data: {
-						type: 'studio:preview:theme-color',
-						color,
-						navigationId: frameNavigationIds.get( frame ),
-					},
-				} )
-			);
-		report( '#4a1018' );
-		await openBrowserOptions( user );
-		const trigger = screen.getByRole( 'button', { name: 'Browser options' } );
-		expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
-		expect( trigger ).not.toHaveAttribute( 'data-toggle-highlight' );
-		const menu = screen.getByRole( 'menu' );
-		expect( menu.style.getPropertyValue( '--preview-theme-background' ) ).toBe( '#4a1018' );
-		report( null );
-		expect( trigger ).not.toHaveAttribute( 'data-toggle-highlight' );
-		expect( menu.style.getPropertyValue( '--preview-theme-background' ) ).toBe( '' );
-	} );
-
-	it( 'uses the app theme while the device toolbar is open and restores the site color afterward', async () => {
-		const { user } = await renderPreview( 'browser', {
-			site: makeSite( { id: 'themed-device', port: 9010, running: true } ),
-		} );
-		finishLoading( 'browser' );
-		const frame = page() as HTMLIFrameElement;
-		const report = ( color: string ) =>
-			fireEvent(
-				window,
-				new MessageEvent( 'message', {
-					source: frame.contentWindow,
-					origin: SITE_URL,
-					data: {
-						type: 'studio:preview:theme-color',
-						color,
-						navigationId: frameNavigationIds.get( frame ),
-					},
-				} )
-			);
-		report( '#4a1018' );
-		const toolbar = screen.getByRole( 'toolbar', { name: 'Preview browser controls' } );
-		expect( toolbar.parentElement ).toHaveAttribute( 'data-preview-theme' );
-		await openBrowserOptions( user );
-		await user.click( screen.getByRole( 'menuitem', { name: 'Show device toolbar' } ) );
-		expect( toolbar.parentElement ).not.toHaveAttribute( 'data-preview-theme' );
-		expect( toolbar ).not.toHaveAttribute( 'data-color-scheme' );
-		expect(
-			toolbar.closest( 'aside' )?.style.getPropertyValue( '--preview-theme-background' )
-		).toBe( '' );
-		await user.click( await screen.findByRole( 'button', { name: /^Responsive$/ } ) );
-		expect(
-			( await screen.findByRole( 'menu' ) ).style.getPropertyValue( '--preview-theme-background' )
-		).toBe( '' );
-		await user.keyboard( '{Escape}' );
-		await openBrowserOptions( user );
-		expect(
-			screen.getByRole( 'menu' ).style.getPropertyValue( '--preview-theme-background' )
-		).toBe( '' );
-		await user.keyboard( '{Escape}' );
-		report( '#3455c2' );
-		expect( toolbar.parentElement ).not.toHaveAttribute( 'data-preview-theme' );
-		await user.click( screen.getByRole( 'button', { name: 'Hide device toolbar' } ) );
-		expect( toolbar.parentElement ).toHaveAttribute( 'data-preview-theme' );
-		expect(
-			toolbar.closest( 'aside' )?.style.getPropertyValue( '--preview-theme-background' )
-		).toBe( '#3455c2' );
-	} );
+	it.each( [ 'browser', 'desktop' ] as const )(
+		'keeps the %s toolbar and browser menu in the app appearance when a page declares a theme color',
+		async ( runtime ) => {
+			const { user } = await renderPreview( runtime );
+			if ( runtime === 'desktop' ) guest();
+			finishLoading( runtime );
+			const color = '#4a1018';
+			const element = page()!;
+			if ( runtime === 'desktop' ) {
+				fireEvent(
+					element,
+					Object.assign( new Event( 'did-change-theme-color' ), { themeColor: color } )
+				);
+			} else {
+				fireEvent(
+					window,
+					new MessageEvent( 'message', {
+						source: ( element as HTMLIFrameElement ).contentWindow,
+						origin: SITE_URL,
+						data: {
+							type: 'studio:preview:theme-color',
+							color,
+							navigationId: frameNavigationIds.get( element ),
+						},
+					} )
+				);
+			}
+			const toolbar = await screen.findByRole( 'toolbar', { name: 'Preview browser controls' } );
+			expect( toolbar ).not.toHaveAttribute( 'data-color-scheme' );
+			await openBrowserOptions( user );
+			const trigger = screen.getByRole( 'button', { name: 'Browser options' } );
+			expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
+			expect( trigger ).not.toHaveAttribute( 'data-toggle-highlight' );
+			expect( screen.getByRole( 'menu' ) ).not.toHaveAttribute( 'data-color-scheme' );
+		}
+	);
 
 	it( 'offers the compact menu actions and opens DevTools for the active preview', async () => {
 		const width = vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 400 );

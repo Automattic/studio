@@ -4,10 +4,10 @@ import {
 	deleteHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
-	reconcileSessionEnvironment,
+	readChatQueues,
 	searchSessionMessages,
-	setSessionEnvironment,
 	updateHydratedAiSessionMetadata,
+	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import crypto from 'node:crypto';
@@ -28,6 +28,8 @@ import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import {
+	STUDIO_CHAT_IMAGE_MIME_TYPES,
+	STUDIO_CHAT_MAX_IMAGE_BYTES,
 	STUDIO_CHAT_MAX_TOTAL_IMAGE_BYTES,
 	validateStudioChatImages,
 } from '@studio/agent/protocol/chat-images';
@@ -87,6 +89,7 @@ import {
 	detectAgentApps,
 	refreshAgentPlugins,
 } from '@studio/common/lib/connect-agent-app';
+import { downloadImage } from '@studio/common/lib/download-image';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, STUDIO_FEEDBACK_TYPES } from '@studio/common/lib/feedback';
 import {
@@ -113,6 +116,7 @@ import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { decodePassword } from '@studio/common/lib/passwords';
+import { closePortHolder } from '@studio/common/lib/port-holder';
 import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
 import {
 	getInstructionsLengthBucket,
@@ -123,6 +127,8 @@ import {
 	forgetRemoteSite,
 	getRemoteSites,
 	connectPublishingSite,
+	removeRemoteSite,
+	saveRemoteSite,
 } from '@studio/common/lib/remote-sites';
 import {
 	ROOT_CA_CERT_PATH,
@@ -143,6 +149,7 @@ import { resolveSiteTracksEventProps } from '@studio/common/lib/site-tracks';
 import { fetchSnapshotUsage } from '@studio/common/lib/snapshots';
 import { requestStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { fetchStudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import { requestStudioReferral } from '@studio/common/lib/studio-referral';
 import { getLocalFileSize, listLocalFileTree } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
@@ -173,8 +180,16 @@ import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefet
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
-import { deleteSite, startSite, stopSite } from '@studio/common/sites/lifecycle';
+import { deleteSite, PortConflictError, startSite, stopSite } from '@studio/common/sites/lifecycle';
 import { listSites } from '@studio/common/sites/list';
+import {
+	createCheckpoint,
+	deleteAllCheckpoints,
+	deleteCheckpoint,
+	getCheckpoints,
+	getCheckpointStorage,
+	restoreCheckpoint,
+} from '@studio/common/sites/checkpoints';
 import { setSiteFrontendAdminBar, updateSiteMetadata } from '@studio/common/sites/metadata';
 import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
@@ -233,7 +248,7 @@ import {
 } from './open-in-os';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
-import type { AiSessionMetadata } from '@studio/agent/protocol/sessions/types';
+import type { AiSessionMetadata, RemoteSessionSite } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { SiteListItem } from '@studio/common/lib/cli-events';
@@ -282,6 +297,7 @@ export interface LocalServerOptions {
 	// Path to the built browser UI (apps/ui `dist-local`). Served when present
 	// so the server is the only process needed; omitted in dev (Vite serves it).
 	uiDist?: string;
+	allowImageDownloads?: boolean;
 	// Injected by `studio ui` rather than imported, so this package doesn't depend
 	// on the CLI.
 	recordTracksEvent?: ( event: TracksEventName, props?: TracksProps ) => Promise< void >;
@@ -521,7 +537,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		cliBinary,
 		nodeBinary,
 		surface: 'cliui',
-		// Agent-run events on `agent`, session-placement updates on `placement`.
+		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
 	const keepAlive = createKeepAlive( {
@@ -657,9 +673,13 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			capabilities: {
 				agentSteering: true,
 				branchSession: true,
+				checkpoints: true,
+				queuedMessages: true,
+				remoteChats: true,
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
 				sidebarSiteInsert: true,
+				studioReferral: true,
 			},
 		} );
 	} );
@@ -1075,6 +1095,57 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// --- Checkpoints ---------------------------------------------------------
+	api.get(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await getCheckpoints( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const parsed = z.object( { name: z.string().optional() } ).safeParse( req.body ?? {} );
+			if ( ! parsed.success ) {
+				res.status( 400 ).json( { error: 'name must be a string' } );
+				return;
+			}
+			res.json( await createCheckpoint( execute, req.params.id, parsed.data.name ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints/:checkpointId/restore',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await restoreCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints/:checkpointId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteAllCheckpoints( execute, req.params.id );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.get(
+		'/sites/:id/checkpoints/storage',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( { bytes: await getCheckpointStorage( req.params.id ) } );
+		} )
+	);
+
 	api.get(
 		'/sites/:id/thumbnail',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -1132,7 +1203,27 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
-			res.json( await startSite( execute, site.path ) );
+			try {
+				res.json( await startSite( execute, site.path ) );
+			} catch ( error ) {
+				if ( ! ( error instanceof PortConflictError ) ) {
+					throw error;
+				}
+				res.status( 409 ).json( error.result );
+			}
+		} )
+	);
+
+	api.post(
+		'/port-holders/close',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { port, pid } = req.body ?? {};
+			if ( ! Number.isInteger( port ) || ! Number.isInteger( pid ) ) {
+				res.status( 400 ).json( { error: 'port and pid are required' } );
+				return;
+			}
+			await closePortHolder( port, pid );
+			res.status( 204 ).end();
 		} )
 	);
 
@@ -1686,6 +1777,31 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	if ( options.allowImageDownloads && isLoopbackHost( host ) ) {
+		// Browser drags can supply an image URL whose host restricts cross-origin reads.
+		api.post(
+			'/media/attach-image',
+			asyncHandler( async ( req: Request, res: Response ) => {
+				const image = await downloadImage( req.body?.url, {
+					mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+					maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+				} );
+				if ( image === 'too-large' ) {
+					res.status( 413 ).end();
+					return;
+				}
+				if ( ! image ) {
+					res.status( 422 ).end();
+					return;
+				}
+				res
+					.set( 'Content-Type', image.mimeType )
+					.set( 'Cache-Control', 'no-store' )
+					.send( Buffer.from( image.data ) );
+			} )
+		);
+	}
+
 	// Reachable cross-origin from the browser, so deliberately not a general
 	// file read: raster images under the sessions root or inside a site folder
 	// (where generated images go) only.
@@ -2038,6 +2154,24 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// The signed-in account's invite link, proxied for the same reason as the quota. `null` when
+	// signed out.
+	api.get(
+		'/referral',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			const token = await readAuthToken();
+			if ( ! token?.accessToken ) {
+				res.json( null );
+				return;
+			}
+			try {
+				res.json( await requestStudioReferral( token.accessToken ) );
+			} catch ( error ) {
+				res.status( 502 ).json( { error: ( error as Error ).message } );
+			}
+		} )
+	);
+
 	// --- Remote sites: connections to sites on a provider ---------------------
 	// All backed by the same @studio/common code the desktop uses. Reads the
 	// providers' configs from the config file (WordPress.com: `studio auth login`).
@@ -2094,6 +2228,29 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( provider ) {
 				const { localSiteId } = req.query as { localSiteId?: string };
 				res.json( await getRemoteSites( provider, localSiteId ) );
+			}
+		} )
+	);
+
+	// The sites of providers without an account that the user keeps in live mode.
+	api.post(
+		'/remote-sites/:provider',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await saveRemoteSite( provider, req.body );
+				res.sendStatus( 204 );
+			}
+		} )
+	);
+
+	api.delete(
+		'/remote-sites/:provider/:remoteSiteId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await removeRemoteSite( provider, remoteSiteIdParam( provider, req ) );
+				res.sendStatus( 204 );
 			}
 		} )
 	);
@@ -2408,8 +2565,12 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sessions',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			// Bind the new chat to the requested local site (the same way the
-			// desktop does), so "new chat" on a site is placed under it.
-			const { siteId } = req.body as { siteId?: string };
+			// desktop does), so "new chat" on a site is placed under it, or to
+			// the remote site it works on directly.
+			const { siteId, remoteSite } = req.body as {
+				siteId?: string;
+				remoteSite?: RemoteSessionSite;
+			};
 			let site;
 			if ( siteId ) {
 				const found = ( await listSites( execute ) ).find( ( s ) => s.id === siteId );
@@ -2417,13 +2578,22 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					site = { id: found.id, name: found.name, path: found.path };
 				}
 			}
-			const summary = await createHydratedAiSession( sessionsRoot, { site } );
+			let summary;
+			try {
+				summary = await createHydratedAiSession( sessionsRoot, {
+					site,
+					remoteSite,
+				} );
+			} catch ( error ) {
+				res.status( 400 ).json( { error: ( error as Error ).message } );
+				return;
+			}
 			res.json( summary );
 
 			// Created in-process here, as in the desktop's Main.
 			trackEvent( TRACKS_EVENTS.CODE_SESSION_CREATED, {
 				...getAiTracksIdentity( summary.id ),
-				has_site: Boolean( site ),
+				has_site: Boolean( site || remoteSite ),
 			} );
 		} )
 	);
@@ -2457,6 +2627,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sessions/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await loadHydratedAiSession( sessionsRoot, req.params.id ) );
+		} )
+	);
+
+	api.get(
+		'/session-queues',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await readChatQueues( sessionsRoot ) );
+		} )
+	);
+
+	api.put(
+		'/sessions/:id/queue',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await writeChatQueue( sessionsRoot, req.params.id, req.body );
+			res.sendStatus( 204 );
 		} )
 	);
 
@@ -2551,19 +2736,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
-		'/sessions/:id/environment',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			const { environment } = req.body as { environment?: string };
-			if ( environment !== 'local' && environment !== 'live' ) {
-				res.status( 400 ).json( { error: `Unknown environment: ${ environment }` } );
-				return;
-			}
-			await setSessionEnvironment( sessionsRoot, req.params.id, environment );
-			res.sendStatus( 204 );
-		} )
-	);
-
-	api.post(
 		'/sessions/:id/messages',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const { prompt, displayMessage, visualAnnotations } = req.body as {
@@ -2588,7 +2760,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: ( error as Error ).message } );
 				return;
 			}
-			await reconcileSessionEnvironment( sessionsRoot, req.params.id );
 			const { runId } = runManager.startAgentRun( {
 				sessionId: req.params.id,
 				prompt: expandSkillCommandPrompt( prompt ),

@@ -10,8 +10,8 @@ import {
 	WindowControlsCornerContext,
 } from '@/data/host/use-window-controls-inset';
 import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
-import { useSession, useSessionLiveSite, useSessions } from '@/data/queries/use-sessions';
-import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { useSession, useSessions } from '@/data/queries/use-sessions';
 import {
 	getSiteStopState,
 	useIsSiteStarting,
@@ -23,23 +23,23 @@ import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { CHAT_WIDTH_RESET_EVENT, NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { getSiteRestartId, isSiteRestarting, useSiteRestartStates } from '@/data/site-restarts';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { PanelCommandContext } from '@/data/use-panel-command';
+import { CloseSitePanelContext, PanelCommandContext } from '@/data/use-panel-command';
 import { pathForSite, useSessionPreviewUI } from '@/data/use-session-ui';
 import {
 	useWorkspaceLayoutTracks,
 	WorkspaceLayoutTracksContext,
 } from '@/data/use-workspace-layout-tracks';
 import { AccountPromptDialog } from '@/features/account';
-import {
-	getSiteAnnotations,
-	requestAnnotationSend,
-	setAnnotating,
-	useSiteAnnotations,
-} from '@/features/annotations';
+import { getSiteAnnotations, requestAnnotationSend, setAnnotating } from '@/features/annotations';
 import { SiteWorkspace, SessionHeader } from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
-import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
+import {
+	SidebarLayout,
+	HeaderSidebarToggle,
+	rememberVisit,
+	useSidebarModeFollowsSite,
+} from '@/features/sidebar';
 import {
 	PanelSplitFrame,
 	type PanelSplitFramePanelProps,
@@ -97,34 +97,29 @@ function DashboardLayout() {
 	useEffect( () => {
 		if ( hasProvider ) setProviderPromptOpen( false );
 	}, [ hasProvider ] );
-	const routePreviewContext = useRouterState( {
-		select: ( state ) => ( {
-			pathname: state.location.pathname,
-			sessionId: getRouteSessionId( state.location.pathname ),
-			homeSiteId: getRouteHomeSiteId( state.location.pathname ),
-			newSessionSiteId: getNewSessionSiteId( state.location.pathname ),
-		} ),
-	} );
-	const { sessionId, homeSiteId, newSessionSiteId } = routePreviewContext;
+	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
+	const sessionId = getRouteSessionId( pathname );
+	const homeSiteId = getRouteHomeSiteId( pathname );
+	const newSessionSiteId = getNewSessionSiteId( pathname );
 	const { data: sites } = useSites();
+	const workspaceSites = useWorkspaceSites();
 	const { data: sessionData } = useSession( sessionId );
 	const { data: sessions } = useSessions();
 	const sessionSummary =
 		sessionData?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
 	const preview = useSessionPreviewUI();
 	const { data: preferences } = useUserPreferences();
-	const sessionSite = findAiSessionOwnerSite( sites, sessionSummary );
-	// A chat switched to Live previews its remote instead of the local site.
-	const { draft } = useSiteChatDraft( newSessionSiteId );
-	const liveUrl = useSessionLiveSite(
-		newSessionSiteId ? draft : sessionSummary,
-		newSessionSiteId ?? sessionSite?.id
-	)?.url.replace( /\/+$/, '' );
-	const homeSite = homeSiteId ? sites?.find( ( site ) => site.id === homeSiteId ) : undefined;
+	const sessionSite = findAiSessionOwnerSite( workspaceSites, sessionSummary );
+	const homeSite = homeSiteId
+		? workspaceSites?.find( ( site ) => site.id === homeSiteId )
+		: undefined;
 	const newSessionSite = newSessionSiteId
-		? sites?.find( ( site ) => site.id === newSessionSiteId )
+		? workspaceSites?.find( ( site ) => site.id === newSessionSiteId )
 		: undefined;
 	const routeSite = homeSite ?? newSessionSite ?? sessionSite;
+	useSidebarModeFollowsSite( routeSite?.id );
+	// The command palette only registers local site commands for local sites.
+	const routeLocalSite = isLiveSiteId( routeSite?.id ) ? undefined : routeSite;
 	// While session or site data is still loading, preview-capable routes stay
 	// preview-capable so navigation doesn't close and reopen the panel around
 	// the fetch.
@@ -152,11 +147,14 @@ function DashboardLayout() {
 		}
 	}, [ sessionSiteId, sessionId, newSessionSiteId, homeSiteId ] );
 	const lastPreviewSite = lastPreviewSiteId
-		? sites?.find( ( site ) => site.id === lastPreviewSiteId )
+		? workspaceSites?.find( ( site ) => site.id === lastPreviewSiteId )
 		: undefined;
 	const previewSite = routeSite ?? lastPreviewSite;
 	const previewSiteId = previewSite?.id;
-	const annotations = useSiteAnnotations( previewSiteId );
+	// A live site previews its own address.
+	const liveUrl = isLiveSiteId( previewSiteId )
+		? previewSite?.url?.replace( /\/+$/, '' )
+		: undefined;
 	const { setSite: setPreviewSite } = preview;
 	useLayoutEffect( () => {
 		if ( previewSiteId ) {
@@ -166,13 +164,6 @@ function DashboardLayout() {
 	// Look up by the route's site so the path is right even before the
 	// `setPreviewSite` effect lands.
 	const previewPath = pathForSite( preview.pathsBySiteId, previewSiteId );
-
-	// The remote's own path, so neither preview takes the other's page.
-	const [ livePath, setLivePath ] = useState( { url: liveUrl, path: '/' } );
-	const updateLivePath = useCallback(
-		( path: string ) => setLivePath( { url: liveUrl, path } ),
-		[ liveUrl ]
-	);
 	// A site's own page always shows its preview.
 	const startPending = useIsSiteStarting( previewSite?.id );
 	const stopPending = useIsSiteStopping( previewSite?.id );
@@ -220,32 +211,40 @@ function DashboardLayout() {
 	const panelExpanded = showPanel && ( ! narrow || chatHidden );
 	const showFullView = showPanel;
 	const [ tabHeader, setTabHeader ] = useState< HTMLDivElement | null >( null );
+	const routeSiteId = routeSite?.id;
 	useLayoutEffect( () => {
 		if ( ! tabHeader ) return;
 		const lead = tabHeader.querySelector< HTMLElement >( '[data-site-header-reserved]' );
 		const actions = tabHeader.querySelector< HTMLElement >( '[data-site-header-delivery]' );
 		const actionsContainer = tabHeader.querySelector< HTMLElement >( '[data-site-header-actions]' );
-		if ( ! lead || ! actions || ! actionsContainer ) return;
+		if ( ! lead ) return;
 		const measure = () => {
 			const box = tabHeader.getBoundingClientRect();
 			const title = lead.getBoundingClientRect();
-			const buttons = actions.getBoundingClientRect();
-			const gap =
-				Number.parseFloat( getComputedStyle( tabHeader ).getPropertyValue( '--band-gap' ) ) || 0;
 			tabHeader.style.setProperty(
 				'--tabs-lead-width',
 				`${ isRTL() ? box.right - title.left : title.right - box.left }px`
 			);
+			if ( ! actions || ! actionsContainer ) {
+				tabHeader.style.setProperty(
+					'--tabs-actions-width',
+					`calc(var(--band-inset) + ${ inlineEndControlsInset }px)`
+				);
+				return;
+			}
+			const buttons = actions.getBoundingClientRect();
+			const gap =
+				Number.parseFloat( getComputedStyle( tabHeader ).getPropertyValue( '--band-gap' ) ) || 0;
 			const inset = Number.parseFloat( getComputedStyle( actionsContainer ).paddingInlineEnd ) || 0;
 			tabHeader.style.setProperty( '--tabs-actions-width', `${ buttons.width + inset + gap }px` );
 		};
 		const observer = new ResizeObserver( measure );
 		observer.observe( lead );
-		observer.observe( actions );
+		if ( actions ) observer.observe( actions );
 		observer.observe( tabHeader );
 		measure();
 		return () => observer.disconnect();
-	}, [ tabHeader, chatHidden, showPanel ] );
+	}, [ tabHeader, chatHidden, showPanel, routeSiteId, inlineEndControlsInset ] );
 
 	const previousSites = useRef(
 		new Map<
@@ -343,6 +342,9 @@ function DashboardLayout() {
 		},
 		[ setOpen, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
 	);
+	const closePanel = () => {
+		if ( panelVisible ) setPanelOpen( false, { instant: true, userInitiated: true } );
+	};
 	const previousSite = useRef< {
 		id: string;
 		active: boolean;
@@ -423,18 +425,11 @@ function DashboardLayout() {
 		[ connector, supportsPreview, routeSite, setPanelOpen, setPanelFullscreen ]
 	);
 
-	useEffect( () => {
-		if ( annotations.active ) setPanelFullscreen( false );
-	}, [ annotations.active, setPanelFullscreen ] );
-
 	const startAnnotating = useCallback( () => {
-		if ( hasProvider ) {
-			setPanelFullscreen( false );
-			return true;
-		}
+		if ( hasProvider ) return true;
 		setProviderPromptOpen( true );
 		return false;
-	}, [ hasProvider, setPanelFullscreen ] );
+	}, [ hasProvider ] );
 	// The notes go to the chat beside the preview, or to a new one for the site.
 	const sendAnnotations = useCallback(
 		( siteId: string, noteIds?: string[] ) => {
@@ -469,12 +464,12 @@ function DashboardLayout() {
 				key={ liveUrl ?? 'local' }
 				site={ previewSite }
 				liveUrl={ liveUrl }
-				path={ liveUrl ? ( livePath.url === liveUrl ? livePath.path : '/' ) : previewPath }
+				path={ previewPath }
 				reloadNonce={ preview.reloadNonce }
 				onSendAnnotations={ sendAnnotations }
 				onStartAnnotating={ startAnnotating }
 				onAttachScreenshot={ attachScreenshot }
-				onPathChange={ liveUrl ? updateLivePath : preview.updatePath }
+				onPathChange={ preview.updatePath }
 				collapsed={ collapsed || ! panelExpanded }
 			/>
 		) : null;
@@ -518,7 +513,7 @@ function DashboardLayout() {
 			<SiteHeaderActionsProvider host={ panelExpanded ? 'panel' : 'chat' }>
 				<PanelSplitFrame
 					siteId={ previewSiteId }
-					navigationKey={ routeSite ? `/sites/${ routeSite.id }` : routePreviewContext.pathname }
+					navigationKey={ routeSite ? `/sites/${ routeSite.id }` : pathname }
 					panelOpen={ showPanel }
 					onPanelClose={ () => setPanelOpen( false, { userInitiated: true } ) }
 					onChatClose={ () => setPanelFullscreen( true, { userInitiated: true } ) }
@@ -549,7 +544,12 @@ function DashboardLayout() {
 										aria-hidden={ ! showPanel || undefined }
 										inert={ ! showPanel }
 									>
-										<PreviewTabs site={ routeSite } liveUrl={ liveUrl } path={ previewPath } />
+										<PreviewTabs
+											site={ routeSite }
+											liveUrl={ liveUrl }
+											path={ previewPath }
+											onClosePanel={ closePanel }
+										/>
 									</div>
 									<div
 										className={ styles.layoutControls }
@@ -574,29 +574,38 @@ function DashboardLayout() {
 				</PanelSplitFrame>
 			</SiteHeaderActionsProvider>
 			<CommandPalette
-				site={ homeSite ?? newSessionSite ?? sessionSite }
+				site={ routeLocalSite }
 				session={ sessionData?.summary }
 				panelShown={ panelVisible }
 			/>
 		</SidebarLayout>
 	);
+	const panelCommand = {
+		siteId: routeSite?.id,
+		isLive: !! liveUrl,
+		close: closePanel,
+		chatHidden,
+		toggleChat: panelVisible ? toggleChat : undefined,
+		toggle: () => {
+			if ( panelVisible ) closePanel();
+			else setPanelFullscreen( false, { instant: true, userInitiated: true } );
+		},
+	};
+	const shownPanel = useRef( panelCommand );
+	useLayoutEffect( () => {
+		shownPanel.current = panelCommand;
+	} );
+	const closeSitePanel = useCallback( ( siteId: string ) => {
+		const panel = shownPanel.current;
+		if ( panel.siteId === siteId && ! panel.isLive ) panel.close();
+	}, [] );
 	return (
-		<PanelCommandContext.Provider
-			value={ {
-				siteId: routeSite?.id,
-				chatHidden,
-				toggleChat: supportsPreview ? toggleChat : undefined,
-				toggle: () => {
-					if ( panelVisible ) setPanelOpen( false, { instant: true, userInitiated: true } );
-					else setPanelFullscreen( false, { instant: true, userInitiated: true } );
-				},
-			} }
-		>
-			<WorkspaceLayoutTracksContext.Provider
-				value={ { siteId: routeSite?.id, run: runLayoutTransition } }
-			>
-				{ content }
-			</WorkspaceLayoutTracksContext.Provider>
+		<PanelCommandContext.Provider value={ panelCommand }>
+			<CloseSitePanelContext.Provider value={ closeSitePanel }>
+				<WorkspaceLayoutTracksContext.Provider value={ runLayoutTransition }>
+					{ content }
+				</WorkspaceLayoutTracksContext.Provider>
+			</CloseSitePanelContext.Provider>
 		</PanelCommandContext.Provider>
 	);
 }

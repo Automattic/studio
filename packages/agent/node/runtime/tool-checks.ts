@@ -7,7 +7,13 @@ import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { type AgentTool } from '@earendil-works/pi-agent-core';
 import { type ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { classicThemeQuestion } from '@studio/agent/node/block-theme';
-import { type BlockValidationGate } from '@studio/agent/node/block-validation-gate';
+import {
+	blockEditorOf,
+	opensWithBlock,
+	type BlockValidationGate,
+} from '@studio/agent/node/block-validation-gate';
+import { validateBlocks } from '../block-validator';
+import type { LiveSiteAccess } from '@studio/providers';
 import { rewriteNotes } from '@studio/agent/node/file-rewrites';
 import { describeStillOpen, type OpenProblems } from '@studio/agent/node/open-problems';
 import { NO_CHANGES, type SiteChanges } from '@studio/agent/node/site-changes';
@@ -107,6 +113,7 @@ export function toToolDefinition(
 	blockValidationGate: BlockValidationGate,
 	{
 		confirm,
+		live,
 		sitePin,
 		siteNotes,
 		siteChanges,
@@ -118,6 +125,7 @@ export function toToolDefinition(
 		fileViews,
 	}: {
 		confirm: Confirmer;
+		live?: LiveSiteAccess;
 		sitePin: SitePin;
 		siteNotes: SiteNotes;
 		siteChanges: SiteChanges;
@@ -153,11 +161,11 @@ export function toToolDefinition(
 			);
 			// An irreversible call names its site in its own question, so it
 			// needs no second one about which site it changes.
-			const destructive = describeDestructiveCall( tool.name, params );
+			const destructive = describeDestructiveCall( tool.name, params, live?.url );
 			const crossSite = destructive
 				? undefined
 				: await sitePin.confirmationFor( tool.name, params );
-			const writtenFile = getWrittenFile( tool.name, params, host.sitesRoot );
+			const writtenFile = live ? undefined : getWrittenFile( tool.name, params, host.sitesRoot );
 			const declined = await confirm(
 				destructive ??
 					crossSite?.confirmation ??
@@ -327,6 +335,36 @@ export function toToolDefinition(
 			}
 			// The site a call names, or else the request's own, whose facts any
 			// call can change, as a shell command installing a plugin does.
+			if ( live && ( tool.name === 'Write' || tool.name === 'Edit' ) ) {
+				const file = ( params as { path?: string } ).path;
+				if ( file ) {
+					const content = ( await live.files.read( file ) ).toString( 'utf8' );
+					if ( opensWithBlock( content ) ) {
+						const report = await validateBlocks( content, live.url, blockEditorOf( { file } ) );
+						const fix = report.proposedFix;
+						if (
+							fix &&
+							! fix.losses.length &&
+							! fix.report.invalidBlocks &&
+							fix.fixedContent !== content &&
+							( await live.files.read( file ) ).toString( 'utf8' ) === content
+						) {
+							await live.files.write( file, fix.fixedContent );
+							result.content.push( {
+								type: 'text',
+								text: 'Saved lossless block serialization from the live editor.',
+							} );
+						} else if ( report.error || report.invalidBlocks ) {
+							result.content.push( {
+								type: 'text',
+								text:
+									report.error ??
+									`${ report.invalidBlocks } blocks are invalid in the live editor.`,
+							} );
+						}
+					}
+				}
+			}
 			const resultSite =
 				( await siteOfCall( host, tool, params ) )?.path ?? sitePin.localRequestSite();
 			const resultText = result.content

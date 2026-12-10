@@ -31,8 +31,9 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { DiscardChangesDialog } from '@/features/dialogs';
 import { useConnector } from '@/data/core';
-import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
+import { useAuthUser, useWordPressAccountAction } from '@/data/queries/use-auth-user';
 import { useSession } from '@/data/queries/use-sessions';
+import { AccountPromptArtwork } from '@/features/account';
 import { entriesToTranscriptItems } from '@/features/chats';
 import styles from './style.module.css';
 import { transcriptToText } from './transcript-text';
@@ -98,10 +99,7 @@ export function FeedbackDialog() {
 				}
 			} }
 		>
-			<DialogContent
-				layout="confirmation"
-				className={ user.isSuccess && ! user.data ? styles.signedOutDialog : undefined }
-			>
+			<DialogContent layout={ user.isSuccess && ! user.data ? 'illustrated' : 'compact' }>
 				<FeedbackForm
 					draft={ draft }
 					setDirty={ setDirty }
@@ -135,7 +133,10 @@ function FeedbackForm( {
 	const formRef = useRef< HTMLFormElement >( null );
 	const connector = useConnector();
 	const user = useAuthUser();
-	const login = useLogin( { signup: true, source: 'settings' } );
+	const { promptRef, ...account } = useWordPressAccountAction( {
+		source: 'settings',
+		trackExposure: user.data === null,
+	} );
 	const { sessionId } = useParams( { strict: false } ) as { sessionId?: string };
 	const session = useSession( sessionId );
 	const transcript = useMemo(
@@ -156,21 +157,23 @@ function FeedbackForm( {
 	if ( user.isSuccess && ! user.data ) {
 		return (
 			<>
-				<DialogHeader>
+				<DialogHeader illustration={ <AccountPromptArtwork showStudioIcon /> }>
 					<DialogTitle>{ __( 'Send feedback' ) }</DialogTitle>
 					<DialogDescription>
-						{ __( 'Share ideas and report problems with the WordPress Studio team.' ) }
+						{ account.offlineMessage ??
+							__( 'Share ideas and report problems with the WordPress Studio team.' ) }
 					</DialogDescription>
 				</DialogHeader>
-				<div className={ styles.signInActions }>
-					<FieldError>{ login.error ? errorMessage( login.error ) : null }</FieldError>
+				<DialogFooter>
+					{ account.error && <FieldError>{ errorMessage( account.error ) }</FieldError> }
 					<Button
+						ref={ promptRef }
 						variant="accent"
-						loading={ login.isPending }
-						loadingAnnouncement={ __( 'Connecting to WordPress.com' ) }
-						onClick={ () => login.mutate() }
+						size="xl"
+						disabled={ !! account.offlineMessage }
+						onClick={ () => account.mutate() }
 					>
-						{ __( 'Continue with WordPress.com' ) }
+						{ account.label }
 					</Button>
 					<Button
 						variant="muted-ghost"
@@ -179,7 +182,7 @@ function FeedbackForm( {
 						{ __( 'Report an issue on GitHub' ) }
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
-				</div>
+				</DialogFooter>
 			</>
 		);
 	}

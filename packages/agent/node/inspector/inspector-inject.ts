@@ -19,12 +19,11 @@ import {
 	type StudioChatImage,
 } from '@studio/agent/protocol/chat-images';
 import {
-	INSPECTOR_COMMAND_EVENT,
-	INSPECTOR_PAGE_SCRIPT,
+	isolatedInspectorScript,
 	parseInspectorMessage,
 	type InspectorEvent,
 } from '@studio/agent/protocol/inspector/page-script';
-import { NOTE_EDITOR_BINDING, NOTE_EDITOR_EVENT, NOTE_EDITOR_SCRIPT } from './note-editor';
+import { noteEditorScript } from './note-editor';
 import type { PageOptions } from '@studio/agent/node/pages';
 import type { VisualAnnotation } from '@studio/agent/protocol/visual-annotations';
 
@@ -35,6 +34,14 @@ interface BrowserAnnotation extends VisualAnnotation {
 
 type Browser = Awaited< ReturnType< ( typeof import('playwright') )[ 'chromium' ][ 'launch' ] > >;
 type Page = Awaited< ReturnType< Browser[ 'newPage' ] > >;
+type CDPSession = Awaited< ReturnType< ReturnType< Page[ 'context' ] >[ 'newCDPSession' ] > >;
+
+// The inspector and note editor run in this isolated world. Page scripts share
+// its DOM but not its globals, so they can't see the bindings, and the events
+// between the CLI and the scripts use names made per session.
+const WORLD = '__studio-annotation-browser';
+const INSPECTOR_BINDING = '__studioInspector';
+const NOTE_EDITOR_BINDING = '__studioNoteEditor';
 
 interface Anchor {
 	left: number;
@@ -44,6 +51,10 @@ interface Anchor {
 interface Session {
 	browser: Browser;
 	page: Page;
+	cdp: CDPSession;
+	contextId: number | null;
+	inspectorEvent: string;
+	noteEditorEvent: string;
 	notes: BrowserAnnotation[];
 	savedIds: Set< string >;
 	editingId: string | null;
@@ -74,22 +85,25 @@ function installProcessExitHook(): void {
 	process.once( 'SIGHUP', cleanup );
 }
 
-async function dispatch( page: Page, event: string, detail: unknown ): Promise< void > {
-	await page
-		.evaluate(
-			( [ name, data ] ) => window.dispatchEvent( new CustomEvent( name, { detail: data } ) ),
-			[ event, detail ] as const
-		)
+async function dispatch( current: Session, event: string, detail: unknown ): Promise< void > {
+	if ( current.contextId === null ) return;
+	await current.cdp
+		.send( 'Runtime.callFunctionOn', {
+			functionDeclaration:
+				'(name, detail) => { window.dispatchEvent(new CustomEvent(name, { detail })); }',
+			executionContextId: current.contextId,
+			arguments: [ { value: event }, { value: detail } ],
+		} )
 		.catch( () => undefined );
 }
 
 // `withEditor` reloads the open note into the editor, images included, so it is
 // left out on the high-frequency anchor updates.
 async function render( current: Session, withEditor = true ): Promise< void > {
-	const { page, notes, editingId } = current;
+	const { notes, editingId } = current;
 	const count = notes.filter( hasContent ).length;
 	const note = notes.find( ( item ) => item.id === editingId );
-	await dispatch( page, INSPECTOR_COMMAND_EVENT, {
+	await dispatch( current, current.inspectorEvent, {
 		active: true,
 		editingId,
 		notes: notes.map( ( { id, number, selector, url, documentRect, point } ) => ( {
@@ -109,7 +123,7 @@ async function render( current: Session, withEditor = true ): Promise< void > {
 	if ( ! withEditor ) {
 		return;
 	}
-	await dispatch( page, NOTE_EDITOR_EVENT, {
+	await dispatch( current, current.noteEditorEvent, {
 		anchor: current.anchor,
 		count,
 		editing: note
@@ -174,7 +188,7 @@ function onInspectorEvent( current: Session, event: InspectorEvent ): void {
 		case 'anchor':
 			if ( event.id === current.editingId ) {
 				current.anchor = event.anchor;
-				void dispatch( current.page, NOTE_EDITOR_EVENT, { anchor: event.anchor } );
+				void dispatch( current, current.noteEditorEvent, { anchor: event.anchor } );
 			}
 			return;
 		case 'escape':
@@ -270,9 +284,43 @@ function onEditorAction( current: Session, action: unknown ): void {
 }
 
 async function inject( current: Session ): Promise< void > {
-	await current.page.evaluate( INSPECTOR_PAGE_SCRIPT );
-	await current.page.evaluate( NOTE_EDITOR_SCRIPT );
+	const { cdp } = current;
+	const { frameTree } = await cdp.send( 'Page.getFrameTree' );
+	const { executionContextId } = await cdp.send( 'Page.createIsolatedWorld', {
+		frameId: frameTree.frame.id,
+		worldName: WORLD,
+	} );
+	current.contextId = executionContextId;
+	for ( const expression of [
+		isolatedInspectorScript( INSPECTOR_BINDING, current.inspectorEvent ),
+		noteEditorScript( NOTE_EDITOR_BINDING, current.noteEditorEvent ),
+	] ) {
+		await cdp.send( 'Runtime.evaluate', { expression, contextId: executionContextId } );
+	}
 	await render( current );
+}
+
+function onBindingCalled(
+	current: Session,
+	{
+		name,
+		payload,
+		executionContextId,
+	}: { name: string; payload: string; executionContextId: number }
+): void {
+	if ( executionContextId !== current.contextId ) return;
+	if ( name === INSPECTOR_BINDING ) {
+		const event = parseInspectorMessage( payload );
+		if ( event ) onInspectorEvent( current, event );
+	} else if ( name === NOTE_EDITOR_BINDING ) {
+		let action: unknown;
+		try {
+			action = JSON.parse( payload );
+		} catch {
+			return;
+		}
+		onEditorAction( current, action );
+	}
 }
 
 /**
@@ -339,6 +387,7 @@ async function launch(
 		viewport: null,
 		ignoreHTTPSErrors: !! options.siteCertificate,
 	} );
+	const cdp = await page.context().newCDPSession( page );
 	let finish: Session[ 'finish' ] = () => undefined;
 	pending = new Promise( ( resolve ) => {
 		let finished = false;
@@ -353,6 +402,10 @@ async function launch(
 	const current: Session = {
 		browser,
 		page,
+		cdp,
+		contextId: null,
+		inspectorEvent: `__studio-inspector-${ randomUUID() }`,
+		noteEditorEvent: `__studio-note-editor-${ randomUUID() }`,
 		notes: [],
 		savedIds: new Set(),
 		editingId: null,
@@ -361,15 +414,14 @@ async function launch(
 	};
 	session = current;
 
-	await page.exposeFunction( NOTE_EDITOR_BINDING, ( action: unknown ) =>
-		onEditorAction( current, action )
-	);
-	page.on( 'console', ( message ) => {
-		const event = parseInspectorMessage( message.text() );
-		if ( event ) onInspectorEvent( current, event );
-	} );
+	cdp.on( 'Runtime.bindingCalled', ( event ) => onBindingCalled( current, event ) );
+	await cdp.send( 'Runtime.enable' );
+	for ( const name of [ INSPECTOR_BINDING, NOTE_EDITOR_BINDING ] ) {
+		await cdp.send( 'Runtime.addBinding', { name, executionContextName: WORLD } );
+	}
 	page.on( 'domcontentloaded', () => {
 		closeEditor( current );
+		current.contextId = null;
 		void inject( current ).catch( () => undefined );
 	} );
 	// Playwright's chromium has no app menu, so closing the window is how the

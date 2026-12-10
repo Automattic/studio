@@ -17,7 +17,8 @@
 }
 
 .notice[data-has-queue] {
-	--notice-content-inset: var( --composer-chat-action-inset );
+	--notice-content-inset: var( --tray-inset );
+	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
 
 	padding: var( --notice-content-inset );
 	padding-block-end: calc( var( --radius-composer ) + var( --notice-content-inset ) );

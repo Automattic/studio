@@ -69,40 +69,59 @@ beforeEach( () => {
 } );
 
 describe( 'sidebar site sections', () => {
-	it.each( [ 'section header', 'site menu' ] )(
-		'creates a section below the source section from its %s',
-		async ( source ) => {
-			setup( {
-				sessions: [ chat( 'First', 'one' ) ],
-				preferences: {
-					sidebarSections: [ { id: 'clients', name: 'Clients', siteIds: [ 'one' ] } ],
-					sidebarGroupOrder: [ 'pinned', 'custom-clients', 'recent', 'sites' ],
-				},
-			} );
-			const clients = await screen.findByRole( 'group', { name: 'Clients' } );
-			if ( source === 'section header' ) {
-				fireEvent.click( within( clients ).getByRole( 'button', { name: 'Options for Clients' } ) );
-			} else {
-				fireEvent.contextMenu( within( clients ).getByRole( 'button', { name: 'My site' } ) );
-				fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Section' } ) );
-			}
-			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
-			fireEvent.change( await screen.findByRole( 'textbox', { name: 'Section name' } ), {
-				target: { value: 'New work' },
-			} );
-			fireEvent.click( screen.getByRole( 'button', { name: 'Create section' } ) );
-			const created = await screen.findByRole( 'group', { name: 'New work' } );
-			expect( created.closest( '[data-reorder-id]' )?.previousElementSibling ).toBe(
-				clients.closest( '[data-reorder-id]' )
+	it.each( [
+		[ 'custom section header', 'Clients' ],
+		[ 'site row menu', 'Clients' ],
+		[ 'workspace site menu', 'Clients' ],
+		[ 'Pinned header', 'Pinned' ],
+	] )( 'creates a section below the source section from its %s', async ( source, groupName ) => {
+		setup( {
+			sessions: [ chat( 'First', 'one' ) ],
+			preferences: {
+				sidebarPins: [ 'site:two' ],
+				sidebarSections: [ { id: 'clients', name: 'Clients', siteIds: [ 'one' ] } ],
+				sidebarGroupOrder: [ 'pinned', 'custom-clients', 'recent', 'sites' ],
+			},
+		} );
+		const sourceGroup = await screen.findByRole( 'group', { name: groupName } );
+		if ( source === 'site row menu' ) {
+			fireEvent.contextMenu( within( sourceGroup ).getByRole( 'button', { name: 'My site' } ) );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to' } ) );
+		} else if ( source === 'workspace site menu' ) {
+			fireEvent.click( screen.getByRole( 'button', { name: 'Hide sidebar' } ) );
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to' } ) );
+			expect(
+				await screen.findByRole( 'menuitemcheckbox', { name: 'Clients', checked: true } )
+			).toBeVisible();
+		} else {
+			fireEvent.click(
+				within( sourceGroup ).getByRole( 'button', { name: `Options for ${ groupName }` } )
 			);
 		}
-	);
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
+		fireEvent.change( await screen.findByRole( 'textbox', { name: 'Section name' } ), {
+			target: { value: 'New work' },
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Create section' } ) );
+		if ( source === 'workspace site menu' ) {
+			fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
+		}
+		const created = await screen.findByRole( 'group', { name: 'New work' } );
+		const updatedSource = screen.getByRole( 'group', { name: groupName } );
+		expect( created.closest( '[data-reorder-id]' )?.previousElementSibling ).toBe(
+			updatedSource.closest( '[data-reorder-id]' )
+		);
+		if ( source === 'workspace site menu' ) {
+			expect( within( created ).getByRole( 'button', { name: 'My site' } ) ).toBeVisible();
+		}
+	} );
 
 	it( 'creates a section from a site and returns its chats to Sites when removed', async () => {
 		setup( { sessions: [ chat( 'First', 'one' ) ] } );
 		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		fireEvent.contextMenu( await sidebar.findByRole( 'button', { name: 'My site' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Section' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
 		fireEvent.change( await screen.findByRole( 'textbox', { name: 'Section name' } ), {
 			target: { value: ' Client sites ' },
@@ -135,21 +154,28 @@ describe( 'sidebar site sections', () => {
 		const siteChat = siteChats.getByRole( 'button', { name: 'First' } );
 		const shortcutChat = shortcuts.getByRole( 'button', { name: 'First' } );
 		const selected = () => screen.getByRole( 'button', { name: 'First', current: 'page' } );
+		const actionsFor = ( row: HTMLElement ) =>
+			within( row.closest( 'li' )! ).getByRole( 'button', { name: 'More chat actions' } )
+				.parentElement;
 		expect( selected() ).toBe( siteChat );
+		expect( actionsFor( siteChat ) ).not.toHaveAttribute( 'data-show-on-hover' );
+		expect( actionsFor( shortcutChat ) ).toHaveAttribute( 'data-show-on-hover' );
 
 		fireEvent.click( shortcutChat );
 		await waitFor( () => expect( selected() ).toBe( shortcutChat ) );
-		for ( const [ open, close ] of [
-			[ 'Settings', 'Close settings' ],
-			[ 'Add site', 'Close Add site' ],
+		expect( actionsFor( siteChat ) ).toHaveAttribute( 'data-show-on-hover' );
+		expect( actionsFor( shortcutChat ) ).not.toHaveAttribute( 'data-show-on-hover' );
+		for ( const [ open, title, close ] of [
+			[ 'Settings', 'Settings', 'Close settings' ],
+			[ 'Add site', 'Add a WordPress', 'Close Add a WordPress' ],
 		] ) {
 			if ( open === 'Settings' ) {
 				fireEvent.click( screen.getByRole( 'button', { name: TEST_USER.displayName } ) );
 				fireEvent.click( await screen.findByRole( 'menuitem', { name: /Settings/ } ) );
 			} else {
-				fireEvent.click( screen.getByRole( 'button', { name: open } ) );
+				fireEvent.click( screen.getByRole( 'button', { name: 'Add site' } ) );
 			}
-			const dialog = await screen.findByRole( 'dialog', { name: open } );
+			const dialog = await screen.findByRole( 'dialog', { name: title } );
 			expect( shortcutChat ).toHaveAttribute( 'aria-current', 'page' );
 			fireEvent.click( within( dialog ).getByRole( 'button', { name: close } ) );
 			await waitFor( () => expect( selected() ).toBe( shortcutChat ) );

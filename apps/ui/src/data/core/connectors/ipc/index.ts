@@ -14,18 +14,20 @@ import {
 import { fetchSnapshotUsage } from '@studio/common/lib/snapshots';
 import { requestStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { fetchStudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import { requestStudioReferral } from '@studio/common/lib/studio-referral';
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
 import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
+import { toPortConflictError } from '@/data/core/port-conflict';
 import type {
 	AgentApp,
 	ActiveAgentRun,
 	AiSessionSummary,
-	AiSessionPlacementUpdatedEvent,
 	AppGlobals,
 	AuthUser,
+	Checkpoint,
 	Connector,
 	InstalledApps,
 	LocalMediaFile,
@@ -49,7 +51,8 @@ import type { Blueprint } from '@studio/blueprints';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token-schema';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
-import type { SiteEvent, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { ImageDownload } from '@studio/common/lib/download-image';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
@@ -148,6 +151,8 @@ export function createIpcConnector(): Connector {
 			interactiveTour: true,
 			globalSkills: true,
 			skillEditing: true,
+			checkpoints: true,
+			remoteChats: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -309,6 +314,12 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.getWpVersion( siteId ) ) as string;
 		},
 
+		async downloadChatImage( url ) {
+			const image: ImageDownload = await ipcApi.downloadChatImage( url );
+			return image && image !== 'too-large'
+				? new Blob( [ image.data ], { type: image.mimeType } )
+				: image;
+		},
 		async getFilePath( file ) {
 			// `webUtils.getPathForFile` is a synchronous preload-only API; the
 			// connector wraps it in a Promise to keep the surface uniform and
@@ -337,7 +348,16 @@ export function createIpcConnector(): Connector {
 		},
 
 		async startSite( id ) {
-			return unwrapIpcError( ipcApi.startServer( id ) );
+			const started = await unwrapIpcError< SiteListItem | undefined >( ipcApi.startServer( id ) );
+			const conflict = toPortConflictError( started );
+			if ( conflict ) {
+				throw conflict;
+			}
+			return started;
+		},
+
+		async closePortHolder( port, pid ) {
+			await unwrapIpcError( ipcApi.closePortHolder( port, pid ) );
 		},
 
 		async stopSite( id ) {
@@ -354,6 +374,25 @@ export function createIpcConnector(): Connector {
 
 		async setSiteFrontendAdminBar( siteId, hidden ) {
 			await ipcApi.setSiteFrontendAdminBar( siteId, hidden );
+		},
+
+		async getCheckpoints( siteId ) {
+			return unwrapIpcError( ipcApi.getCheckpoints( siteId ) ) as Promise< Checkpoint[] >;
+		},
+		async createCheckpoint( siteId, name ) {
+			return unwrapIpcError( ipcApi.createCheckpoint( siteId, name ) ) as Promise< Checkpoint >;
+		},
+		async restoreCheckpoint( siteId, checkpointId ) {
+			await unwrapIpcError( ipcApi.restoreCheckpoint( siteId, checkpointId ) );
+		},
+		async deleteCheckpoint( siteId, checkpointId ) {
+			await unwrapIpcError( ipcApi.deleteCheckpoint( siteId, checkpointId ) );
+		},
+		async deleteAllCheckpoints( siteId ) {
+			await unwrapIpcError( ipcApi.deleteAllCheckpoints( siteId ) );
+		},
+		async getCheckpointStorage( siteId ) {
+			return ( await ipcApi.getCheckpointStorage( siteId ) ) as number;
 		},
 
 		async getSiteThumbnail( siteId ): Promise< string | null > {
@@ -451,6 +490,11 @@ export function createIpcConnector(): Connector {
 			return token ? fetchStudioAssistantTopUpPricing( token.accessToken, locale ) : null;
 		},
 
+		async getStudioReferral() {
+			const token = ( await ipcApi.getAuthenticationToken() ) as StoredAuthToken | null;
+			return token ? requestStudioReferral( token.accessToken ) : null;
+		},
+
 		async deleteAllSnapshots(): Promise< void > {
 			await ipcApi.deleteAllSnapshots();
 		},
@@ -502,6 +546,12 @@ export function createIpcConnector(): Connector {
 			return await ipcApi.listAccountSites( provider );
 		},
 
+		async addRemoteSite( provider, site ): Promise< void > {
+			await ipcApi.addRemoteSite( provider, site );
+		},
+		async removeRemoteSite( provider, remoteSiteId ): Promise< void > {
+			await ipcApi.removeRemoteSite( provider, remoteSiteId );
+		},
 		async connectRemoteSite( provider, localSiteId, site ): Promise< void > {
 			await ipcApi.connectRemoteSite( provider, localSiteId, site );
 		},
@@ -623,9 +673,12 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.updateAiSessionMetadata( sessionId, patch ) ) as AiSessionSummary;
 		},
 
-		async createSession( siteId ): Promise< AiSessionSummary > {
-			return ( await ipcApi.createAiSession( siteId ) ) as AiSessionSummary;
+		async createSession( siteId, remoteSite ): Promise< AiSessionSummary > {
+			return ( await ipcApi.createAiSession( siteId, remoteSite ) ) as AiSessionSummary;
 		},
+
+		getChatQueues: () => ipcApi.listAiSessionQueues(),
+		saveChatQueue: ( sessionId, queue ) => ipcApi.saveAiSessionQueue( sessionId, queue ),
 
 		async branchSession( sessionId, entryId ) {
 			return await ipcApi.branchAiSession( sessionId, entryId );
@@ -653,10 +706,6 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionThinking( sessionId, model, thinking );
 		},
 
-		async setSessionEnvironment( sessionId, environment ) {
-			await ipcApi.setAiSessionEnvironment( sessionId, environment );
-		},
-
 		async steerAgentRun( runId, id, payload ) {
 			return ( await ipcApi.steerAiAgentRun( runId, id, payload ) ) as boolean;
 		},
@@ -673,15 +722,6 @@ export function createIpcConnector(): Connector {
 			const ipcListener = ( window as any ).ipcListener;
 			return ipcListener.subscribe( 'ai-agent-event', ( _event: unknown, payload: AgentRunEvent ) =>
 				listener( payload )
-			);
-		},
-
-		onSessionPlacementUpdated( listener ) {
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			const ipcListener = ( window as any ).ipcListener;
-			return ipcListener.subscribe(
-				'ai-session-placement-updated',
-				( _event: unknown, payload: AiSessionPlacementUpdatedEvent ) => listener( payload )
 			);
 		},
 

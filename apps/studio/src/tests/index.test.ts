@@ -160,6 +160,7 @@ function mockElectron() {
 			shell: {
 				openExternal: vi.fn().mockResolvedValue( undefined ),
 			},
+			clipboard: { writeText: vi.fn() },
 		};
 	} );
 
@@ -510,6 +511,20 @@ describe( 'App initialization', () => {
 				url,
 			} );
 		} );
+
+		it.each( [ 'http://localhost:8881/hello-world/', 'https://wordpress.org/' ] )(
+			'offers to copy %s from the guest context menu',
+			async ( url ) => {
+				const { contents } = await capturePopupHandling( 'webview' );
+				const { clipboard, Menu } = await import( 'electron' );
+				findListener( contents.on, 'context-menu' )?.( {}, { linkURL: url } );
+				const template = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
+				const item = template.at( -1 )!;
+				expect( item.label ).toBe( 'Copy link' );
+				item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
+				expect( clipboard.writeText ).toHaveBeenCalledWith( url );
+			}
+		);
 
 		it( 'opens plain links to other sites in the system browser', async () => {
 			const { contents, shell } = await capturePopupHandling( 'webview' );

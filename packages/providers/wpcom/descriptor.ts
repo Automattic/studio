@@ -83,7 +83,13 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		configSchema: wpcomConfigSchema,
 		// Connecting is signing in to Studio.
 		methods: [ { id: 'sign-in', label: () => __( 'Log in' ), kind: 'redirect' } ],
-		describe: ( config ) => ( { method: 'sign-in', summary: config.user?.email } ),
+		describe: ( config ) => ( {
+			method: 'sign-in',
+			summary: config.user?.email,
+			models: WPCOM_AI_MODELS.filter(
+				( { id } ) => ! config.enabledModelIds || config.enabledModelIds.includes( id )
+			).map( ( { id } ) => ( { id } ) ),
+		} ),
 		expiresAt: ( config ) => config.expiresAt,
 		owner: ( config ) => config.user && String( config.user.id ),
 	},
@@ -144,5 +150,10 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		// A site without a plan that supports publishing has no backups to browse.
 		hasBackups: ( site ) => ! site.pushNeedsUpgrade,
 		withDetails: withWpcomDetails,
+		// `wpcom_request` reaches WordPress.com's and Pressable's sites the account manages.
+		live: ( site ) =>
+			site.syncSupport !== 'deleted' &&
+			site.syncSupport !== 'missing-permissions' &&
+			site.syncSupport !== 'unsupported',
 	},
 };

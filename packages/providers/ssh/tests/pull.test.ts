@@ -24,6 +24,8 @@ describe.skipIf( process.platform === 'win32' )( 'pulling over SSH', () => {
 			'plugins/.htaccess',
 			'uploads/a.jpg',
 			'cache/page.html',
+			'jetpack-temp/jp-helper-a1.php',
+			'jetpack-waf/bootstrap.php',
 			'object-cache.php',
 		] ) {
 			mkdirSync( path.dirname( path.join( content, file ) ), { recursive: true } );
@@ -59,7 +61,7 @@ describe.skipIf( process.platform === 'win32' )( 'pulling over SSH', () => {
 		};
 	}
 
-	it( 'sends the database and content in Studio’s layout, with linked plugins and without caches or drop-ins', async () => {
+	it( 'sends the database and content in Studio’s layout, with linked plugins and without caches, Jetpack’s server files or drop-ins', async () => {
 		const { entries, percents } = await pull( [ 'all' ] );
 		expect( entries ).toEqual( [
 			'sql/database.sql',

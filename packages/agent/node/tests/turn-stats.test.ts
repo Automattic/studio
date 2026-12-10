@@ -231,11 +231,7 @@ describe( 'createTurnStatsTracker', () => {
 			'local'
 		);
 		expect(
-			tracker.getProps( {
-				outcome: 'success',
-				site: { remote: { host: 'wpcom', id: 7 } },
-				hasTool,
-			} ).site_kind
+			tracker.getProps( { outcome: 'success', site: { remoteSite: 'wpcom:1' }, hasTool } ).site_kind
 		).toBe( 'wpcom' );
 	} );
 
@@ -259,9 +255,10 @@ describe( 'createTurnStatsTracker', () => {
 } );
 
 describe( 'getTurnSiteKind', () => {
-	it( 'distinguishes local, WordPress.com and no site', () => {
+	it( "distinguishes a local site, a remote site's provider and no site", () => {
 		expect( getTurnSiteKind( {} ) ).toBe( 'local' );
-		expect( getTurnSiteKind( { remote: { host: 'wpcom', id: 7 } } ) ).toBe( 'wpcom' );
+		expect( getTurnSiteKind( { remoteSite: 'wpcom:1' } ) ).toBe( 'wpcom' );
+		expect( getTurnSiteKind( { remoteSite: 'ssh:deploy@example.com:/var/www' } ) ).toBe( 'ssh' );
 		expect( getTurnSiteKind( undefined ) ).toBe( 'none' );
 		expect( getTurnSiteKind( null ) ).toBe( 'none' );
 	} );

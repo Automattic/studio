@@ -118,7 +118,7 @@ The rule: **when both apps do something, it is written once in `@studio/common`*
 Shared modules are constructed with two injected dependencies and nothing Electron-specific:
 
 - **`executeCliCommand`** — produced by `createCliRunner` in `lib/cli-process.ts`. The desktop passes its bundled CLI and Node binaries, the Tracks origin, and echoes the CLI's stderr into its log; the local server passes `STUDIO_CLI_BIN ?? process.argv[1]` (the CLI that launched it).
-- **`emit`** — a single event sink. The desktop wires it to `webContents.send` on named IPC channels; the local server wires it to SSE channels (`agent`, `placement`, `sync-connect`).
+- **`emit`** — a single event sink. The desktop wires it to `webContents.send` on named IPC channels; the local server wires it to SSE channels (`agent`, `sync-connect`).
 
 So the agent run-manager, for instance, is `createAgentRunManager({ cliBinary, emit, surface, … })`: each app builds it with its own `emit`, and the orchestration code is identical.
 
@@ -151,7 +151,7 @@ All surfaces read the same WordPress.com sign-in from `~/.studio/config.json`, s
 
 - **`apps/ui`** builds into `dist-local` for `studio ui` (`STUDIO_TARGET=local`); the desktop bundles it with the `ipc` connector.
 - **`apps/local`** has no build of its own — the CLI's Vite build folds its source in (via an alias) and copies `dist-local` next to the CLI bundle, so `studio ui` is self-contained.
-- **`apps/mcp-ui`** builds into one HTML document, which the CLI's Vite build copies next to the CLI bundle as for `apps/ui`: release builds build it first, and `npm run cli:build:mcp-ui` does for development builds.
+- **`apps/mcp-ui`** builds into one HTML document per page, which the CLI's Vite build copies next to the CLI bundle as for `apps/ui`: release builds build it first, and `npm run cli:build:mcp-ui` does for development builds.
 - **`apps/cli`** is bundled with Vite and shipped inside the desktop app (and standalone to npm). See [cli.md](./cli.md) for installation details.
 - **`apps/studio`** is packaged per platform with electron-forge.
 

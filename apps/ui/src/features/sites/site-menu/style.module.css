@@ -9,15 +9,16 @@
 .siteName {
 	composes: siteHeaderTitle truncate from '@studio/ds/theme/recipes.module.css';
 	min-width: 0;
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+}
+
+.liveSiteName {
+	composes: siteName;
 }
 
 .items {
 	min-width: 180px;
-}
-
-.externalIndicator {
-	margin-inline-start: auto;
-	color: var( --muted-foreground );
 }
 
 .stopLabel::before {
@@ -35,7 +36,11 @@
 }
 
 @container site-header ( max-width: 240px ) {
-	.siteName {
+	.siteName:not( .liveSiteName ) {
 		display: none;
 	}
+}
+
+.sectionForm {
+	display: contents;
 }

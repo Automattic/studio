@@ -3,7 +3,8 @@
 	display: flex;
 	align-items: center;
 	gap: var( --band-gap );
-	height: var( --band-height );
+	min-height: var( --band-height );
+	flex-wrap: wrap;
 	flex-shrink: 0;
 	padding-inline: var( --header-inset ) var( --space-3 );
 	-webkit-app-region: drag;

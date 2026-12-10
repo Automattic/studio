@@ -46,6 +46,10 @@ export function getServerFilesPath(): string {
 	return path.join( getConfigDirectory(), 'server-files' );
 }
 
+export function getPhpBinaryRoot(): string {
+	return path.join( getConfigDirectory(), 'php-bin' );
+}
+
 export function getMuPluginsPath(): string {
 	return path.join( getConfigDirectory(), 'mu-plugins' );
 }
@@ -57,6 +61,11 @@ export function getMuPluginSettingsPath(): string {
 // In the mu-plugins directory, which the site servers' open_basedir already allows.
 export function getAdminApiSecretPath(): string {
 	return path.join( getMuPluginsPath(), 'admin-api-secret' );
+}
+
+// Each site's checkpoints, in a folder named for the site's id.
+export function getCheckpointsDirectory(): string {
+	return path.join( getConfigDirectory(), 'checkpoints' );
 }
 
 export function getAiPayloadsPath(): string {

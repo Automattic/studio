@@ -557,7 +557,7 @@ it( 'keeps a failed disconnect open for retry and preserves the preview after su
 	await user.click( screen.getByRole( 'menuitem', { name: 'Disconnect site…' } ) );
 	const dialog = await screen.findByRole( 'alertdialog', { name: /^Disconnect .+\?$/ } );
 	expect( connector.disconnectRemoteSite ).not.toHaveBeenCalled();
-	const confirm = within( dialog ).getByRole( 'button', { name: 'Disconnect site' } );
+	const confirm = within( dialog ).getByRole( 'button', { name: 'Disconnect' } );
 	await user.click( confirm );
 	expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent(
 		'Could not disconnect'
@@ -1401,7 +1401,7 @@ it.each( [
 		expect(
 			await screen.findByRole( 'button', { name: 'Publish…' }, { timeout: 4000 } )
 		).toBeVisible();
-		expect( localStorage.getItem( 'studio-last-publish-provider' ) ).toBe( 'spacefast' );
+		expect( localStorage.getItem( 'studio-last-publish-provider' ) ).toBe( '"spacefast"' );
 	}
 );
 
@@ -1444,7 +1444,7 @@ it.each( [ 'selected', 'only', 'with preview' ] )(
 		};
 		const cancelled = await showConfirmation();
 		expect( cancelled ).toHaveTextContent(
-			'You can reconnect this site later. Its local and published content will stay as it is.'
+			'This removes the connection to your local site. To publish to this destination again, reconnect it.'
 		);
 		await waitFor( () =>
 			expect( within( cancelled ).getByRole( 'button', { name: 'Cancel' } ) ).toHaveFocus()
@@ -1456,7 +1456,7 @@ it.each( [ 'selected', 'only', 'with preview' ] )(
 		await openFirstDestination();
 		await switchTo( 'lente.space.fast' );
 		const confirmation = await showConfirmation();
-		await user.click( within( confirmation ).getByRole( 'button', { name: 'Disconnect site' } ) );
+		await user.click( within( confirmation ).getByRole( 'button', { name: 'Disconnect' } ) );
 		await waitFor( () => expect( confirmation ).not.toBeInTheDocument() );
 		expect( connector.disconnectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
 			'spacefast',
@@ -1798,7 +1798,7 @@ it( 'connects Spacefast from the destination picker and returns to publishing', 
 	dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
 	expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
 	await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 2 ) );
-	await user.click( within( dialog ).getByRole( 'button', { name: 'Open Spacefast' } ) );
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Continue on Spacefast' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 3 );
 	expect( connector.startProviderConnect ).toHaveBeenCalledTimes( 1 );
 	await act( async () => approve() );
@@ -3874,7 +3874,7 @@ it( 'disconnects a Space using its newly published URL', async () => {
 	const dialog = await screen.findByRole( 'alertdialog', {
 		name: 'Disconnect published-now.space.fast?',
 	} );
-	await user.click( within( dialog ).getByRole( 'button', { name: 'Disconnect site' } ) );
+	await user.click( within( dialog ).getByRole( 'button', { name: 'Disconnect' } ) );
 	await waitFor( () =>
 		expect( connector.disconnectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
 			'spacefast',

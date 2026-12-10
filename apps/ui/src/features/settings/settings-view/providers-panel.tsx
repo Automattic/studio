@@ -1,6 +1,7 @@
 import {
 	compareProviders,
 	ConnectProviderItems,
+	getAvailableAiProviderOptions,
 	getConnectableAiProviders,
 	getProviderConnectMethods,
 } from '@/features/model-presentation';
@@ -14,10 +15,11 @@ import {
 	ExternalLinkIcon,
 	PlusIcon,
 } from '@studio/ds/icons';
-import { getProvider, getProviderSites } from '@studio/providers';
+import { getProvider, getProviderAccountLabel, getProviderSites } from '@studio/providers';
 import { __, _x } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
 import {
+	hasAvailableAiModels,
 	useAiSettings,
 	useSetAiProvider,
 	useSetImageProvider,
@@ -63,6 +65,11 @@ function DefaultProviderRow< Id extends ProviderId >( {
 	selectOnlyProvider?: boolean;
 	onChange: ( value: Id | null ) => void;
 } ) {
+	const { data: aiSettings } = useAiSettings();
+	const connectionMethod = ( id: Id ) => {
+		const account = aiSettings?.accounts[ id ];
+		return account?.connected ? account.method : undefined;
+	};
 	const shown =
 		selectOnlyProvider && connected.length === 1 && ! automatic ? connected[ 0 ] : value;
 	const hasProviders = connected.length > 0;
@@ -96,10 +103,10 @@ function DefaultProviderRow< Id extends ProviderId >( {
 						.sort( compareProviders )
 						.map( ( id ) => ( {
 							value: id,
-							label: getProvider( id ).label,
+							label: getProviderAccountLabel( id, aiSettings?.accounts[ id ] ),
 							icon: (
 								<span className={ styles.providerSelectIcon } aria-hidden="true">
-									<ProviderLogo provider={ id } />
+									<ProviderLogo provider={ id } method={ connectionMethod( id ) } />
 								</span>
 							),
 						} ) ),
@@ -115,27 +122,36 @@ function AiDefaults( {
 	onConnect,
 }: {
 	providers: AiProviderId[];
-	onConnect: ( id: AiProviderId ) => void;
+	onConnect: ( id: AiProviderId, method?: string ) => void;
 } ) {
 	const settings = useAiSettings();
 	const setAiProvider = useSetAiProvider();
 	const setImageProvider = useSetImageProvider();
+	const { loopbackSignIn } = useConnector().capabilities;
+	if ( ! hasAvailableAiModels( settings.data ) ) return null;
+
 	const sorted = providers.slice().sort( compareProviders );
 	const connected = sorted.filter( ( id ) => settings.data?.accounts[ id ].connected );
-	const available = sorted.filter( ( id ) => ! connected.includes( id ) );
+	const available = getAvailableAiProviderOptions( sorted, loopbackSignIn, settings.data );
 	const current =
 		connected.length === 1
 			? connected[ 0 ]
 			: connected.find( ( id ) => id === settings.data?.provider );
-	const label = ( id: AiProviderId ) => (
-		<>
-			<span className={ styles.providerSelectIcon } data-icon="inline-start">
-				<ProviderLogo provider={ id } />
-			</span>
-			{ getProvider( id ).label }
-		</>
-	);
-	const availableItems = <ConnectProviderItems providers={ available } onConnect={ onConnect } />;
+	const label = ( id: AiProviderId ) => {
+		const account = settings.data?.accounts[ id ];
+		return (
+			<>
+				<span className={ styles.providerSelectIcon } data-icon="inline-start">
+					<ProviderLogo
+						provider={ id }
+						method={ account?.connected ? account.method : undefined }
+					/>
+				</span>
+				{ getProviderAccountLabel( id, account ) }
+			</>
+		);
+	};
+	const availableItems = <ConnectProviderItems options={ available } onConnect={ onConnect } />;
 	return (
 		<SettingsGroup title={ __( 'Defaults' ) }>
 			<SettingsRow
@@ -301,13 +317,11 @@ function HostingProviders( {
 								<WordPressComHostingMenu />
 							) : (
 								<Button
-									className={ styles.externalConnect }
-									aria-label={ __( 'Connect to WordPress.com' ) }
+									aria-label={ __( 'Log in to WordPress.com' ) }
 									disabled={ auth.isPending || login.isPending || offline }
 									onClick={ () => login.mutate() }
 								>
-									{ __( 'Connect' ) }
-									<ExternalLinkIcon data-icon="inline-end" />
+									{ __( 'Log in' ) }
 								</Button>
 							) }
 						</SettingsRow>
@@ -318,9 +332,10 @@ function HostingProviders( {
 							key={ id }
 							title={ getProvider( id ).label }
 							settingId={ `${ id }-provider` }
+							showCopyLink={ id !== 'ssh' }
 							icon={ <ProviderLogo provider={ id } /> }
 							description={ getProvider( id ).description?.() }
-							badge={ <ProviderBetaBadge provider={ id } /> }
+							badge={ <ProviderBetaBadge provider={ id } className={ styles.providerBetaBadge } /> }
 						>
 							{ id === 'ssh' && (
 								<Button

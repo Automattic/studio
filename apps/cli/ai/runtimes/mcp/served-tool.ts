@@ -25,7 +25,8 @@ export async function runServedTool(
 	host: StudioAgentHost,
 	tool: AnyStudioAgentTool,
 	args: Record< string, unknown >,
-	{ siteNotes, siteChanges, gate }: ServedChecks
+	{ siteNotes, siteChanges, gate }: ServedChecks,
+	context: Parameters< AnyStudioAgentTool[ 'rawHandler' ] >[ 1 ] = {}
 ) {
 	// The client changes sites between calls too, with its own file tools and
 	// shell, so what changed since the last call is reported with this one.
@@ -48,7 +49,7 @@ export async function runServedTool(
 		return [ ...notes, ...( validation ? validationLines( validation ) : [] ) ];
 	};
 	try {
-		const result = await tool.rawHandler( args as never );
+		const result = await tool.rawHandler( args as never, context );
 		const site = await siteOfCall( host, tool, args );
 		const notes = studioMessage( 'notes', [
 			...( await changedContent( {
@@ -64,6 +65,7 @@ export async function runServedTool(
 				? [ ...result.content, { type: 'text' as const, text: notes } ]
 				: result.content,
 			_meta: result._meta,
+			structuredContent: result.structuredContent,
 			isError: false,
 		};
 	} catch ( error ) {

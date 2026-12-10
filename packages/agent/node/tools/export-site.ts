@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import path from 'node:path';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_OVERWRITE } from './define-tool';
@@ -39,6 +40,9 @@ export const exportSiteTool = defineTool(
 			return textResult( `Exported "${ site.name }" to ${ exportFile }.` );
 		} ),
 	{
+		promptSnippet:
+			'Export a local site to a backup file. Supports full-site (.zip, .tar.gz) or database-only (.sql) exports.',
+		title: () => __( 'Export a site' ),
 		annotations: LOCAL_OVERWRITE,
 	}
 );

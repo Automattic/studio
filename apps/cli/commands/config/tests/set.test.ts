@@ -58,6 +58,7 @@ vi.mock( 'cli/lib/daemon-client' );
 // any other export real rather than silently stubbing it.
 vi.mock( 'cli/lib/site-operations', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('cli/lib/site-operations') >() ),
+	markSiteRestarting: vi.fn(),
 	withSiteOperation: vi.fn( ( _folder: string, _kind: string, fn: () => unknown ) => fn() ),
 } ) );
 vi.mock( 'cli/lib/run-wp-cli-command' );
@@ -317,18 +318,6 @@ describe( 'CLI: studio config set', () => {
 
 		it( 'should still run WP-CLI when wp-config.php is missing but a database exists', async () => {
 			mockSiteFiles( { wpConfig: false, database: true } );
-
-			await runCommand( testSitePath, { wp: '6.7' } );
-
-			expect( runWpCliCommand ).toHaveBeenCalled();
-			expect( recursiveCopyDirectory ).not.toHaveBeenCalled();
-		} );
-
-		it( 'should still run WP-CLI for a pulled site with no wp-config.php in its directory', async () => {
-			const pulledSite = { ...getTestSite(), runtimeBlueprintPath: '/pulls/site-1/blueprint.json' };
-			vi.mocked( getSiteByFolder ).mockResolvedValue( pulledSite );
-			store.config = { sites: [ pulledSite ] };
-			mockSiteFiles( { wpConfig: false, database: false } );
 
 			await runCommand( testSitePath, { wp: '6.7' } );
 

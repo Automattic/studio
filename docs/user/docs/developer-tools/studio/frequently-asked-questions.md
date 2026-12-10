@@ -66,7 +66,7 @@ WordPress Studio’s phpMyAdmin supports SQLite only, so **Tools → Database** 
 Choose them when you create the site, under **Advanced** on the form where you name it. To change them later:
 
 1.  Choose **Settings** from the site menu.
-2.  Change the **WordPress version** on the **Settings** page, or the **PHP version** on the **PHP** page.
+2.  Change the **WordPress version** under **General**, or the **PHP version** under **Development → Runtime**.
 3.  Click **Save** at the top of the dialog.
 
 See [Edit a site](https://wordpress.studio/docs/sites/#edit-a-site).
@@ -79,7 +79,7 @@ See [Edit a site](https://wordpress.studio/docs/sites/#edit-a-site).
 - On Windows, WordPress Studio looks in each app’s usual install folder.
 - On Linux, the app must be on your `PATH`.
 
-If you haven’t chosen a **Default code editor** in **Settings → General**, the menu shows the first supported editor it finds, or no editor if none is installed. Without a **Default terminal app**, it uses Terminal on macOS, Command Prompt on Windows, and your system terminal, such as GNOME Terminal or Konsole, on Linux.
+If you haven’t chosen a **Code editor** under **Default apps** in **Settings → General**, the menu shows the first supported editor it finds, or no editor if none is installed. Without a **Terminal** chosen there, it uses Terminal on macOS, Command Prompt on Windows, and your system terminal, such as GNOME Terminal or Konsole, on Linux.
 
 ### How can I make WordPress Studio faster on Windows?
 
@@ -131,7 +131,7 @@ WordPress Studio saves them instead of sending them. To read them, choose **Tool
 
 ### Is it possible to change the port or URL of my WordPress Studio site?
 
-You can’t change the port of a `localhost` address, but you can [use a custom domain instead](https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl). WordPress Studio gives each site a unique port, starting from 8881. For example, your first site uses `http://localhost:8881`, and your second uses `http://localhost:8882`.
+You can’t change the port of a `localhost` address, but you can [use a custom domain instead](https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl). WordPress Studio gives each site a unique port, starting from 8881. For example, your first site uses `http://localhost:8881`, and your second uses `http://localhost:8882`. If another app is using a site’s port when you start it, see [What do I do when another app is using a port my site needs?](https://wordpress.studio/docs/sites/#what-do-i-do-when-another-app-is-using-a-port-my-site-needs)
 
 ### How can I use a tunneling tool (ngrok) with WordPress Studio?
 
@@ -140,15 +140,17 @@ Run [ngrok](https://ngrok.com/) to make your local site reachable from the inter
 To start the tunnel:
 
 1.  Start your WordPress Studio site.
-2.  Note the site’s address. A `localhost` site’s port, such as `8883`, is shown in the site preview’s address bar. A custom domain, such as `my-wordpress-website.wp.local`, is under **Local domain** on the **Settings** page of the site’s settings.
+2.  Note the site’s address. A `localhost` site’s port, such as `8883`, is shown in the site preview’s address bar. A custom domain, such as `my-wordpress-website.wp.local`, is under **Local domain** on the **General** page of the site’s settings.
 3.  In a terminal, [set up ngrok](https://dashboard.ngrok.com/get-started/setup) if you haven’t already.
 4.  Start the tunnel with the command for your site’s address.
 
-For a `localhost` site, use its port:
+For a `localhost` site, use its port, and have ngrok send `localhost` as the host name:
 
 ```bash
-ngrok http 8883
+ngrok http --host-header=rewrite 8883
 ```
+
+A site answers only requests addressed to `localhost`, `127.0.0.1`, or its own custom domain. Without `--host-header`, ngrok passes its own address as the host name, and the site answers “This site answers only on localhost or its own domain.”
 
 For a site with a custom domain:
 
@@ -219,4 +221,4 @@ For the full steps, see [Publish and pull your site](https://wordpress.studio/do
 
 ### Why don’t my local users appear on the WordPress.com site after publishing?
 
-Publishing sends all your content and your whole database except the `wp_users` and `wp_usermeta` tables. This keeps the Jetpack features on your WordPress.com site, such as single sign-on and image optimization, working after you publish.
+Publishing sends all your content and your whole database except the `wp_users` and `wp_usermeta` tables. This keeps the Jetpack features on your WordPress.com site, such as single sign-on and image optimization, working after you publish. Posts by authors who aren’t users of the WordPress.com site are credited to you, the person who published.

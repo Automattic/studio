@@ -21,6 +21,7 @@ import { useAuthUser } from '@/data/queries/use-auth-user';
 import { usePreviewStatus } from '@/data/queries/use-preview-status';
 import { useSnapshots } from '@/data/queries/use-snapshots';
 import { usePushSite, usePullSite } from '@/data/queries/use-sync-site';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { useTransferSelection, FilePicker } from '@/features/sync';
 import { PublishFilesDialog, PublishOptionsControl } from './publish-options-control';
 import styles from './style.module.css';
@@ -171,7 +172,7 @@ export function LiveSiteAction( {
 		return (
 			<AlertDialog open onOpenChange={ ( open ) => ! open && onBack?.() }>
 				<DialogContent
-					layout="confirmation"
+					layout="compact"
 					initialFocus={ confirmationView === 'review-files' ? publishOptionsTrigger : cancel }
 					finalFocus={ returnFocus }
 				>
@@ -192,7 +193,7 @@ export function LiveSiteAction( {
 									{ __(
 										'Publishing the database replaces changes made on the live site, including new comments or orders.'
 									) }
-									{ provider === 'wpcom' && ` ${ getPushUsersWarning() }` }
+									{ ` ${ getPushUsersWarning() }` }
 								</p>
 							) }
 						</DialogDescription>
@@ -225,13 +226,13 @@ export function LiveSiteAction( {
 	const hostname = new URL( remote.url ).hostname;
 	return (
 		<AlertDialog open onOpenChange={ ( open ) => ! open && onBack?.() }>
-			<DialogContent layout="confirmation" initialFocus={ cancel } finalFocus={ false }>
+			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ false }>
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(
 							/* translators: %s: local site's name. */
 							__( 'Replace content on %s?' ),
-							site.name
+							getSiteDisplayName( site.name )
 						) }
 					</DialogTitle>
 					<DialogDescription render={ <div /> }>

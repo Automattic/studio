@@ -73,6 +73,31 @@ describe( 'annotation inspector', () => {
 		document.body.replaceChildren();
 	} );
 
+	it( 'preserves an open WordPress menu when focus leaves the guest before or during annotation', () => {
+		mount();
+		const menu = document.createElement( 'nav' );
+		menu.className = 'wp-block-navigation__responsive-container is-menu-open';
+		const link = document.createElement( 'a' );
+		menu.append( link );
+		document.body.append( menu );
+		const dismiss = vi.fn();
+		menu.addEventListener( 'focusout', dismiss );
+		const hasFocus = vi.spyOn( document, 'hasFocus' ).mockReturnValue( false );
+		const leave = ( relatedTarget: EventTarget | null = null ) =>
+			link.dispatchEvent( new FocusEvent( 'focusout', { bubbles: true, relatedTarget } ) );
+		leave();
+		publish( { active: true } );
+		leave();
+		expect( dismiss ).not.toHaveBeenCalled();
+		leave( document.body );
+		hasFocus.mockReturnValue( true );
+		leave();
+		menu.classList.remove( 'is-menu-open' );
+		hasFocus.mockReturnValue( false );
+		leave();
+		expect( dismiss ).toHaveBeenCalledTimes( 3 );
+	} );
+
 	it( 'hides the element highlight while a drawing note is open and restores hover afterward', () => {
 		document.body.innerHTML = '<h1>Welcome</h1>';
 		const heading = document.querySelector( 'h1' )!;

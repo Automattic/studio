@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-let paletteOpen = false;
+type PaletteState = boolean | 'remote-sites';
+let paletteOpen: PaletteState = false;
 const listeners = new Set< () => void >();
 
 function subscribe( listener: () => void ) {
@@ -10,7 +11,7 @@ function subscribe( listener: () => void ) {
 	};
 }
 
-export function setCommandPaletteOpen( next: boolean ) {
+export function setCommandPaletteOpen( next: PaletteState ) {
 	if ( paletteOpen !== next ) {
 		paletteOpen = next;
 		listeners.forEach( ( listener ) => listener() );

@@ -49,6 +49,11 @@ import {
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import { createConnectionStream } from '@studio/agent/node/models';
 import { studioMessage } from '@studio/agent/node/studio-message';
+import { openSite } from '../site-access';
+import { createLiveFileTools } from './live-file-tools';
+import { findActiveSiteDesign } from '../site-selection';
+import { withLiveBlockEditors } from '../block-validator';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { buildSystemPrompt, buildTurnContext } from '@studio/agent/node/system-prompt';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import { withStringEdits } from '@studio/agent/node/tools/edit-arguments';
@@ -76,7 +81,7 @@ import { serveWpCli } from './wp-cli-server';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { AskUserHandler, SiteInfo } from '@studio/agent/node/types';
-import type { AiConnection, ThinkingLevel } from '@studio/providers';
+import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AgentToolAny = AgentTool< any >;
@@ -329,6 +334,7 @@ async function runAgentSessionTurn(
 	setActiveSession: ( session: AgentSession | undefined ) => void
 ): Promise< void > {
 	let session: AgentSession | undefined;
+	let live: LiveSiteAccess | undefined;
 	let unsubscribe: ( () => void ) | undefined;
 	const payloadGuardState: StudioToolPayloadGuardState = {};
 	let heldReply: AgentSessionEvent[] = [];
@@ -336,7 +342,9 @@ async function runAgentSessionTurn(
 		? shareSessionState( config.session, config.subagentOf.state )
 		: getSessionState( config.host, config.session );
 	try {
-		session = await createStudioAgentSession( config, state, payloadGuardState );
+		const remote = config.activeSite?.remoteSite;
+		live = remote ? await config.host.openLiveSite?.( remote ) : undefined;
+		session = await createStudioAgentSession( config, state, payloadGuardState, live );
 		setActiveSession( session );
 		const emit = ( event: AgentSessionEvent ) => {
 			config.onEvent( event );
@@ -429,42 +437,51 @@ async function runAgentSessionTurn(
 			return reminder ? { customType: OPEN_PROBLEMS_TYPE, content: reminder } : undefined;
 		};
 
-		await session.prompt( config.prompt, {
-			expandPromptTemplates: false,
-			source: 'rpc',
-			images: config.images?.map( ( image ) => ( {
-				type: 'image' as const,
-				data: image.dataBase64,
-				mimeType: image.mimeType,
-			} ) ),
-		} );
-		for ( let end = heldEnd; end; end = heldEnd ) {
-			heldEnd = undefined;
-			const next = await continuation( end );
-			const held = heldReply;
-			heldReply = [];
-			if ( ! next ) {
-				held.forEach( emit );
-				emit( end );
-				break;
+		const runningSession = session;
+		const run = async () => {
+			await runningSession.prompt( config.prompt, {
+				expandPromptTemplates: false,
+				source: 'rpc',
+				images: config.images?.map( ( image ) => ( {
+					type: 'image' as const,
+					data: image.dataBase64,
+					mimeType: image.mimeType,
+				} ) ),
+			} );
+			for ( let end = heldEnd; end; end = heldEnd ) {
+				heldEnd = undefined;
+				const next = await continuation( end );
+				const held = heldReply;
+				heldReply = [];
+				if ( ! next ) {
+					held.forEach( emit );
+					emit( end );
+					break;
+				}
+				const rewinds = next.customType === OPEN_PROBLEMS_TYPE;
+				held.forEach( ( event ) => emit( rewinds ? withoutReplyText( event ) : event ) );
+				emit( { ...end, willRetry: true } );
+				if ( controller.signal.aborted ) {
+					config.onEvent( syntheticErrorAgentEnd( 'aborted', '' ) );
+					break;
+				}
+				await runningSession.sendCustomMessage(
+					{ ...next, display: false },
+					{ triggerTurn: true }
+				);
 			}
-			const rewinds = next.customType === OPEN_PROBLEMS_TYPE;
-			held.forEach( ( event ) => emit( rewinds ? withoutReplyText( event ) : event ) );
-			emit( { ...end, willRetry: true } );
-			if ( controller.signal.aborted ) {
-				config.onEvent( syntheticErrorAgentEnd( 'aborted', '' ) );
-				break;
+			// A turn pi left on an overflow without compacting it ends with the connection's words.
+			const overflowed = overflowEnding.flush( controller.signal.aborted );
+			if ( overflowed.length ) {
+				heldReply.forEach( emit );
+				heldReply = [];
+				overflowed.forEach( emit );
 			}
-			await session.sendCustomMessage( { ...next, display: false }, { triggerTurn: true } );
-		}
-		// A turn pi left on an overflow without compacting it ends with the connection's words.
-		const overflowed = overflowEnding.flush( controller.signal.aborted );
-		if ( overflowed.length ) {
-			heldReply.forEach( emit );
-			heldReply = [];
-			overflowed.forEach( emit );
-		}
-		await pendingWork.settle();
+			await pendingWork.settle();
+		};
+		const signIn = live && ( await openSite( { host: config.host, liveSite: live }, '' ) ).signIn;
+		if ( live && typeof signIn === 'function' ) await withLiveBlockEditors( live.url, signIn, run );
+		else await run();
 	} catch ( error ) {
 		heldReply.forEach( config.onEvent );
 		const aborted = controller.signal.aborted;
@@ -475,13 +492,15 @@ async function runAgentSessionTurn(
 		session?.dispose();
 		setActiveSession( undefined );
 		state.writers.release( state.pendingWork );
+		await live?.close().catch( () => undefined );
 	}
 }
 
 async function createStudioAgentSession(
 	config: ResolvedStudioAgentTurnConfig,
 	state: SessionState,
-	payloadGuardState: StudioToolPayloadGuardState
+	payloadGuardState: StudioToolPayloadGuardState,
+	live?: LiveSiteAccess
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
@@ -497,14 +516,14 @@ async function createStudioAgentSession(
 	] = await Promise.all( [
 		readGlobalInstructions(),
 		config.host.imageGenerator?.().then( Boolean ) ?? false,
-		readActiveSiteFacts( config.host, config.activeSite ),
+		live ? [] : readActiveSiteFacts( config.host, config.activeSite ),
 		readMcpServers( config.host.remoteHosts ),
-		serveWpCli( config.host ),
+		live ? undefined : serveWpCli( config.host ),
 		// With no active site, the turn's context names the user's sites.
 		config.activeSite ? undefined : config.host.sites.all(),
 		// A WordPress.com site has no folder of its own skills, only the global ones.
 		readSkillsForAgent(
-			config.activeSite && ! config.activeSite.remote ? config.activeSite.path : undefined
+			config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
 		),
 		readAgentAutoMode(),
 	] );
@@ -520,7 +539,7 @@ async function createStudioAgentSession(
 	} = state;
 	const sitePin = new SitePin( config.host, config.activeSite );
 	const site = config.activeSite;
-	const localSite = site && ! site.remote ? site.path : undefined;
+	const localSite = site && ! site.remoteSite ? site.path : undefined;
 	const siteNotes = createSiteNotes( config.host, {
 		// The turn's context already states this turn's facts.
 		stated: new Map( localSite ? [ [ path.resolve( localSite ), activeSiteFacts ] ] : [] ),
@@ -569,7 +588,8 @@ async function createStudioAgentSession(
 		( skillName ) => {
 			skillScope.unlock( skillName );
 			activateTools();
-		}
+		},
+		live
 	);
 	const mcpTools = await createMcpTools(
 		mcpServers,
@@ -581,7 +601,10 @@ async function createStudioAgentSession(
 		userInstructions,
 	} );
 	const turnContext = buildTurnContext( {
-		shellDirectory: shellDirectory( config ),
+		designPath: await findActiveSiteDesign( site ),
+		emailPath: localSite && site?.id ? getSiteEmailDirectory( site.id ) : undefined,
+		shellDirectory: live ? undefined : shellDirectory( config ),
+		liveSite: live,
 		activeSite: config.activeSite,
 		activeSiteFacts: activeSiteFacts.flat(),
 		localSites,
@@ -598,6 +621,7 @@ async function createStudioAgentSession(
 	const toolDefinitions = [ ...tools, ...mcpTools ].map( ( tool ) =>
 		toToolDefinition( config.host, tool, payloadGuardState, pendingWork, blockValidationGate, {
 			confirm,
+			live,
 			sitePin,
 			siteNotes,
 			siteChanges,
@@ -746,7 +770,7 @@ function createProviderConfig( ai: AiConnection ): ProviderConfigInput {
 		apiKey: escapePiConfigValue( apiKey ),
 		api: model.api,
 		headers,
-		streamSimple: createConnectionStream( ai ),
+		streamSimple: ai.stream ?? createConnectionStream( ai ),
 		models: [
 			{
 				id: model.id,
@@ -787,7 +811,9 @@ function getStudioWpSpawnHook( wpCliServer: string | undefined ) {
 // where `studio wp` finds the site (getSiteContainingFolder() in cli/commands/wp.ts).
 function shellDirectory( config: ResolvedStudioAgentTurnConfig ): string {
 	const site = config.activeSite;
-	return site && ! site.remote && fs.existsSync( site.path ) ? site.path : config.host.sitesRoot;
+	return site && ! site.remoteSite && fs.existsSync( site.path )
+		? site.path
+		: config.host.sitesRoot;
 }
 
 function buildAgentTools(
@@ -798,7 +824,8 @@ function buildAgentTools(
 	visionEnabled: boolean,
 	wpCliServer: string | undefined,
 	userSkills: UserSkill[],
-	onSkillLoad: ( skillName: string ) => void
+	onSkillLoad: ( skillName: string ) => void,
+	live?: LiveSiteAccess
 ): AgentToolAny[] {
 	const { host } = config;
 	// pi's tools are registered under Studio's names.
@@ -806,29 +833,34 @@ function buildAgentTools(
 		( { ...tool, name, label: name } ) as AgentTool< S >;
 
 	const { sitesRoot } = host;
-	const piTools: AgentToolAny[] = [
-		renameTool(
-			visionEnabled
-				? createReadTool( sitesRoot )
-				: withTextOnlyImages( createReadTool( sitesRoot ) ),
-			'Read'
-		),
-		renameTool( createWriteTool( sitesRoot ), 'Write' ),
-		renameTool( withStringEdits( createEditTool( sitesRoot ) ), 'Edit' ),
-		renameTool(
-			withDefaultTimeout(
-				createBashTool( shellDirectory( config ), {
-					spawnHook: getStudioWpSpawnHook( wpCliServer ),
-				} )
-			),
-			'Bash'
-		),
-		renameTool( createGrepTool( sitesRoot ), 'Grep' ),
-		renameTool( createFindTool( sitesRoot ), 'Glob' ),
-		renameTool( createLsTool( sitesRoot ), 'Ls' ),
-	];
+	const piTools: AgentToolAny[] = live
+		? Object.entries( createLiveFileTools( live ) ).map( ( [ name, tool ] ) =>
+				renameTool( tool, name )
+		  )
+		: [
+				renameTool(
+					visionEnabled
+						? createReadTool( sitesRoot )
+						: withTextOnlyImages( createReadTool( sitesRoot ) ),
+					'Read'
+				),
+				renameTool( createWriteTool( sitesRoot ), 'Write' ),
+				renameTool( withStringEdits( createEditTool( sitesRoot ) ), 'Edit' ),
+				renameTool(
+					withDefaultTimeout(
+						createBashTool( shellDirectory( config ), {
+							spawnHook: getStudioWpSpawnHook( wpCliServer ),
+						} )
+					),
+					'Bash'
+				),
+				renameTool( createGrepTool( sitesRoot ), 'Grep' ),
+				renameTool( createFindTool( sitesRoot ), 'Glob' ),
+				renameTool( createLsTool( sitesRoot ), 'Ls' ),
+		  ];
 	const conversationTools = resolveConversationTools( host, {
-		shell: true,
+		shell: ! live,
+		liveSite: live,
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,

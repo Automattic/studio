@@ -443,10 +443,10 @@ it( 'keeps the chosen answer visible between work sections after completion', as
 	const before = screen.getByText( 'Checking the palette.' );
 	const after = screen.getByText( 'I’ll use blue.' );
 	const card = question.closest( 'fieldset' )!.parentElement!;
-	expect( card ).toHaveAttribute( 'data-joined-above' );
-	expect( card ).toHaveAttribute( 'data-joined-below' );
-	expect( before.closest( '[data-joined-below]' ) ).not.toBeNull();
-	expect( after.closest( '[data-joined-above]' ) ).not.toBeNull();
+	expect( card ).not.toHaveAttribute( 'data-joined-above' );
+	expect( card ).not.toHaveAttribute( 'data-joined-below' );
+	expect( before.closest( '[data-message-id]' ) ).not.toHaveAttribute( 'data-joined-below' );
+	expect( after.closest( '[data-message-id]' ) ).not.toHaveAttribute( 'data-joined-above' );
 	expect(
 		before.compareDocumentPosition( question ) & Node.DOCUMENT_POSITION_FOLLOWING
 	).toBeTruthy();
@@ -458,13 +458,13 @@ it( 'keeps the chosen answer visible between work sections after completion', as
 	}
 	fireEvent.click( header );
 	await waitFor( () => expect( screen.getByText( 'I’ll use blue.' ) ).toBeVisible() );
-	expect( card ).toHaveAttribute( 'data-joined-above' );
-	expect( card ).toHaveAttribute( 'data-joined-below' );
+	expect( card ).not.toHaveAttribute( 'data-joined-above' );
+	expect( card ).not.toHaveAttribute( 'data-joined-below' );
 	expect( question ).toBeVisible();
 	expect( screen.getByText( 'Blue', { exact: true } ) ).toBeVisible();
 } );
 
-it( 'keeps answered questions joined to the reply when streaming completes', () => {
+it( 'joins consecutive question cards and separates them from the reply when streaming completes', () => {
 	const entries = [
 		promptEntry( 'Ask me two questions' ),
 		agentQuestionEntry( 'Which color?', [ 'Blue', 'Green' ], 'color', 'Blue' ),
@@ -475,17 +475,20 @@ it( 'keeps answered questions joined to the reply when streaming completes', () 
 		isRunning: true,
 		startedAt: Date.now(),
 	} );
-	const expectJoinedReply = () => {
+	const expectQuestionGroup = () => {
+		const firstCard = screen.getByRole( 'group', { name: 'Which color?' } ).parentElement!;
 		const card = screen.getByRole( 'group', { name: 'Which season?' } ).parentElement!;
 		const reply = screen.getByText( 'Blue skies in spring.' );
-		expect( card ).toHaveAttribute( 'data-joined-below' );
-		expect( reply.closest( '[data-joined-above]' ) ).not.toBeNull();
+		expect( firstCard ).toHaveAttribute( 'data-joined-below' );
+		expect( card ).toHaveAttribute( 'data-joined-above' );
+		expect( card ).not.toHaveAttribute( 'data-joined-below' );
+		expect( reply.closest( '[data-message-id]' ) ).not.toHaveAttribute( 'data-joined-above' );
 		expect( card.closest( '[data-turn-activity]' ) ).toContainElement( reply );
 		expect( reply ).toBeVisible();
 	};
-	expectJoinedReply();
+	expectQuestionGroup();
 	view.rerenderSession( loadedSession( [ ...entries, turnClosedEntry( 'success' ) ] ) );
-	expectJoinedReply();
+	expectQuestionGroup();
 	expect( screen.queryByRole( 'button', { name: /^Worked/ } ) ).not.toBeInTheDocument();
 } );
 

@@ -21,15 +21,17 @@ describe( 'Shared settings dialog', () => {
 		await renderDialog();
 		const dialog = screen.getByRole( 'dialog', { name: 'Settings' } );
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Site' } ) );
-		expect( await screen.findByRole( 'heading', { name: 'Settings' } ) ).toBeVisible();
+		expect( await screen.findByRole( 'heading', { name: 'General' } ) ).toBeVisible();
 		expect( screen.getAllByRole( 'dialog', { name: 'Settings' } ) ).toEqual( [ dialog ] );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Back in settings' } ) );
+		fireEvent.click(
+			within( screen.getByRole( 'tabpanel' ) ).getByRole( 'button', { name: 'Back in settings' } )
+		);
 		expect( await screen.findByRole( 'heading', { name: 'General' } ) ).toBeVisible();
 		expect(
 			screen.queryByRole( 'button', { name: 'Forward in settings' } )
 		).not.toBeInTheDocument();
 		fireEvent.keyDown( dialog, { key: ']', ...primary() } );
-		expect( await screen.findByRole( 'heading', { name: 'Settings' } ) ).toBeVisible();
+		expect( await screen.findByRole( 'heading', { name: 'General' } ) ).toBeVisible();
 		expect( screen.getAllByRole( 'dialog', { name: 'Settings' } ) ).toEqual( [ dialog ] );
 	} );
 

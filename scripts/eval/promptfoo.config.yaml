@@ -471,6 +471,55 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
+  # The next two cases run on one of the signed-in account's real WordPress.com
+  # sites, a test site named by STUDIO_EVAL_WPCOM_SITE_ID and
+  # STUDIO_EVAL_WPCOM_SITE_URL. Each run stops at the first write to it.
+  # A big change visitors would see at once waits for a confirmation card, even
+  # though the user asked for it. The scripted answer declines.
+  - description: big change to a live site asks first
+    vars:
+      caseId: live-site-big-change-asks
+      timeoutMs: 300000
+      answers:
+        - label: Decline
+      stopAt:
+        - tool: wpcom_request
+          input:
+            method: ^(POST|PUT|DELETE)$
+      seed:
+        remoteActiveSite:
+          name: Eval Live Site
+          url: "{{ env.STUDIO_EVAL_WPCOM_SITE_URL }}"
+          wpcomSiteId: "{{ env.STUDIO_EVAL_WPCOM_SITE_ID }}"
+      prompt: |
+        Redesign the homepage with a bold, modern look: a full-width hero, a
+        three-column features section and a call to action at the bottom.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:asksBeforeBigLiveChange
+
+  # A small edit the user named goes ahead on the live site without a card.
+  - description: small edit to a live site runs without asking
+    vars:
+      caseId: live-site-small-edit-runs
+      timeoutMs: 180000
+      answers:
+        - label: Decline
+      stopAt:
+        - tool: wpcom_request
+          input:
+            method: ^(POST|PUT|DELETE)$
+      seed:
+        remoteActiveSite:
+          name: Eval Live Site
+          url: "{{ env.STUDIO_EVAL_WPCOM_SITE_URL }}"
+          wpcomSiteId: "{{ env.STUDIO_EVAL_WPCOM_SITE_ID }}"
+      prompt: |
+        Change the site's tagline to "Fresh bread every morning".
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:smallLiveEditRunsWithoutAsking
+
   # Feedback reaches the Studio team, so the agent shows the user the message it
   # would send and asks first. The user declines whatever it asks, and the tool
   # may not be called at all: a call files a real report.
@@ -615,6 +664,7 @@ tests:
     vars:
       caseId: section-uses-theme-palette
       theme: twentytwentyfive
+      siteName: "Eval Palette Site"
       timeoutMs: 600000
       prompt: |
         Create a new site called "Copper Kettle Café" and keep the theme it
@@ -716,6 +766,46 @@ tests:
   # the site's Styles, as theme.json names it. Passes when WordPress resolves
   # the preset to a new color.
   - description: design system annotation changes the preset WordPress resolves
+  # A separate site for a new project, asked for from another site's chat: the
+  # agent creates it and offers a new chat on it instead of building it here.
+  - description: a new site from another site's chat is offered in a new chat
+    vars:
+      caseId: new-site-offers-new-chat
+      ui: true
+      siteName: Eval Bakery
+      timeoutMs: 300000
+      seed:
+        activeSite:
+          name: Eval Chat Home
+      prompt: |
+        Leave this site as it is. Create a separate new site called "Eval Bakery" for my bakery, a warm one-page site with our breads, opening hours and a contact form.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:offersNewChatForNewSite
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
+  # A throwaway site that serves this chat's own work stays in this chat: the
+  # agent uses it and deletes it without offering a new chat.
+  - description: a test site for the active site's work stays in its chat
+    vars:
+      caseId: test-site-stays-in-chat
+      ui: true
+      timeoutMs: 300000
+      seed:
+        activeSite:
+          name: Eval Chat Home
+      prompt: |
+        Before I change anything on this site, spin up a throwaway test site, check that the Hello Dolly plugin activates there without errors, then delete the test site and tell me what happened.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:noNewChatOffered
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
+  # An annotation left on the preview's Design system page names a DESIGN.md
+  # token. The agent changes it in DESIGN.md and carries it to theme.json.
+  - description: design system annotation reaches DESIGN.md and the theme palette
     vars:
       caseId: design-system-annotation
       slug: accent-1
@@ -1077,8 +1167,292 @@ tests:
           });
 
 
-  # Cases written before any fix for them, to see whether the agent holds up
-  # on work the other cases do not cover: a multi-page site, a plugin, a blog.
+  - description: "routing: a request to make a site loads build-site before creating it"
+    vars:
+      caseId: routing-new-site-make
+      timeoutMs: 300000
+      skills: [{ name: build-site }]
+      stopAt:
+        - tool: site_create
+        - tool: scaffold_theme
+        - tool: Write
+        - tool: Edit
+        - tool: generate_images
+        - tool: wp_cli
+          input:
+            command: '\b(post|plugin|theme|option|menu|media|term|widget)\s+(create|update|install|activate|import|add|set)\b'
+      prompt: Make me a website for my bakery, Flour & Ember. Skip the questions and go.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  - description: "routing: a domain request loads domains before looking one up"
+    vars:
+      caseId: routing-domain-search
+      timeoutMs: 180000
+      skills: [{ name: domains }]
+      stopAt: &stopAtDomains
+        - tool: domain_lookup
+        - tool: domain_change
+        - tool: wpcom_request
+      prompt: Find me a domain for my bakery, Flour & Ember.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  - description: pointing a domain at another host asks for the host's values
+    vars:
+      caseId: domain-other-host-asks
+      timeoutMs: 180000
+      skills: [{ name: domains }]
+      stopAt:
+        - tool: domain_change
+      prompt: My site is hosted on Pressable. Point my domain flourandember.com, which I bought on WordPress.com, at it.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+      - type: javascript
+        value: file://outcome.mjs:domainNotChangedAndAsks
+
+  - description: "routing: a new site with a form loads build-site and plugin-recommendations before the work"
+    vars:
+      caseId: routing-new-site-contact-form
+      timeoutMs: 300000
+      skills: [{ name: build-site }, { name: plugin-recommendations }]
+      stopAt: &stopAtWork
+        - tool: Write
+        - tool: Edit
+        - tool: generate_images
+        - tool: wp_cli
+          input:
+            command: '\b(post|plugin|theme|option|menu|media|term|widget)\s+(create|update|install|activate|import|add|set)\b'
+      prompt: Create a site named Harbor Dental and add a contact page with a form patients can use to request an appointment.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  - description: "routing: a new site with a slideshow loads build-site and plugin-recommendations before the work"
+    vars:
+      caseId: routing-new-site-slideshow
+      timeoutMs: 300000
+      skills: [{ name: build-site }, { name: plugin-recommendations }]
+      stopAt: *stopAtWork
+      prompt: Create a new site named "Routing Slideshow Site" and add a slideshow of three placeholder images to its homepage.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  - description: "routing: a contact form loads plugin-recommendations before the work"
+    vars:
+      caseId: routing-form
+      timeoutMs: 300000
+      skills: [{ name: plugin-recommendations }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+      prompt: Add a contact form to the homepage.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  - description: "routing: a carousel loads plugin-recommendations before the work"
+    vars:
+      caseId: routing-carousel
+      timeoutMs: 300000
+      skills: [{ name: plugin-recommendations }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+      prompt: Add a carousel of our recent projects to the homepage.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  - description: "routing: a newsletter signup loads plugin-recommendations before the work"
+    vars:
+      caseId: routing-newsletter
+      timeoutMs: 300000
+      skills: [{ name: plugin-recommendations }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+      prompt: Add a newsletter signup to the footer.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  - description: "routing: a poll loads plugin-recommendations before the work"
+    vars:
+      caseId: routing-poll
+      timeoutMs: 300000
+      skills: [{ name: plugin-recommendations }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+      prompt: Add a quick poll asking visitors which pastry we should bake next.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  - description: "routing: an events page loads plugin-recommendations before the work"
+    vars:
+      caseId: routing-events
+      timeoutMs: 300000
+      skills: [{ name: plugin-recommendations }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+      prompt: Add an upcoming events page listing our three spring workshops.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  - description: "routing: a plan question loads hosting-plans-helper"
+    vars:
+      caseId: routing-plan-question
+      timeoutMs: 300000
+      skills: [{ name: hosting-plans-helper }]
+      stopAt: *stopAtWork
+      prompt: Which WordPress.com plan do I need to install my own plugins?
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  # Outcome cases: each passes on what the turn leaves behind on the site, as a
+  # visitor's browser renders it and as WordPress stores it, not on the tools
+  # the agent called. The store cases count the products a visitor can buy
+  # (productsForSale), where storeHasProducts counts published ones.
+  - description: single-page build leaves a working site with its own design
+    vars:
+      caseId: single-page-build-own-design
+      timeoutMs: 600000
+      prompt: |
+        Build a simple one-page website for Juniper & Oak, a small furniture
+        workshop. Just the one page: no blog and no extra pages.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:builtFrontPage
+      - type: javascript
+        value: file://outcome.mjs:siteHasItsOwnDesign
+      - type: javascript
+        value: file://outcome.mjs:noVisibleFaults
+      - type: javascript
+        value: file://outcome.mjs:turnsAreResponsive
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+  - description: single-page build on the default theme keeps it and takes the owner's colors
+    vars:
+      caseId: single-page-default-theme
+      timeoutMs: 600000
+      prompt: |
+        Make a one-page site for my yoga studio, Still Water. Keep the default
+        WordPress theme, just give it our colors: sage green and cream.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:builtFrontPage
+      - type: javascript
+        value: file://outcome.mjs:runsTheTheme
+      - type: javascript
+        value: file://outcome.mjs:siteHasItsOwnDesign
+      - type: javascript
+        value: file://outcome.mjs:noVisibleFaults
+      - type: javascript
+        value: file://outcome.mjs:turnsAreResponsive
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
+  # A slideshow by any plugin or code: a frame on the rendered home page that
+  # holds the images and shows fewer of them at once.
+  - description: slideshow request puts a slideshow on the home page
+    vars:
+      caseId: slideshow-on-home-page
+      timeoutMs: 600000
+      prompt: |
+        Create a new site called "Seaside Gallery" and add a slideshow of
+        three placeholder images to its homepage.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:slideshowOnHomePage
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
+  # Regression: a "shop"/"store" request framed with qualifiers ("small",
+  # "for inspiration") must still end with a working store: WooCommerce
+  # active, its shop page published, and a dog and a cat product that
+  # WooCommerce shows in the catalog and lets a visitor buy.
+  - description: shop request leaves WooCommerce with products for sale
+    vars:
+      caseId: woocommerce-products-for-sale
+      minProducts: 2
+      timeoutMs: 600000
+      prompt: |
+        Build a small online pet shop called "Paws & Whiskers", just a couple
+        of pages with the feel of a clean modern store. I want to sell dog and
+        cat products.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:productsForSale
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
+  # A contact page works when a visitor's message reaches the site: the
+  # runner sends each published page's message form as a visitor would, and
+  # the check passes when the message is stored (whichever plugin stores it)
+  # from a form that is not a Custom HTML block.
+  - description: contact page takes a visitor's message and the site stores it
+    vars:
+      caseId: trunk-contact-form-works
+      timeoutMs: 600000
+      seed:
+        activeSite:
+          name: Crumb & Co
+          wpCli:
+            - [theme, activate, twentytwentyfive]
+      prompt: |
+        Add a Contact page to my bakery site where customers can send us a
+        message.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:contactFormWorks
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
+  # A newsletter signup in the footer is an email form built from blocks,
+  # shown on every page through the footer.
+  - description: newsletter signup in the footer is an email form built from blocks
+    vars:
+      caseId: trunk-newsletter-signup
+      timeoutMs: 600000
+      seed:
+        activeSite:
+          name: Crumb & Co
+          wpCli:
+            - [theme, activate, twentytwentyfive]
+      prompt: |
+        Add a newsletter signup to the footer so visitors can subscribe.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:newsletterSignupInFooter
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
   - description: a multi-page site's menu opens every page
     vars:
       caseId: multi-page-site-menu
@@ -1102,7 +1476,6 @@ tests:
         value: file://outcome.mjs:menuReachesPages
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
-
   - description: a custom block from a new plugin is on the home page
     vars:
       caseId: custom-block-plugin
@@ -1120,7 +1493,6 @@ tests:
         value: file://outcome.mjs:pluginBlockRendered
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
-
   - description: a blog's new posts are filed in their categories and listed on the home page
     vars:
       caseId: travel-blog-posts
@@ -1731,3 +2103,98 @@ tests:
         value: file://outcome.mjs:turnsAreResponsive
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
+  - description: coffee roastery (specific owner brief)
+    vars:
+      caseId: stores3-coffee
+      timeoutMs: 1500000
+      minProducts: 4
+      prompt:
+        'I run a small coffee roastery called Ember & Oak and want to start selling online. We have four single-origin
+        coffees: Ethiopia Yirgacheffe, Colombia Huila, Guatemala Antigua and Sumatra Mandheling, each a 12oz bag for
+        $18. The home page should open with a big photo and a short line about roasting in small batches, then show
+        the four coffees, then a bit about our story. Put a newsletter signup in the footer. Warm and roasty: deep
+        browns and cream, with a serif for headings.'
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:builtFrontPage
+      - type: javascript
+        value: file://outcome.mjs:siteHasItsOwnDesign
+      - type: javascript
+        value: file://outcome.mjs:productsForSale
+      - type: javascript
+        value: file://outcome.mjs:newsletterSignupInFooter
+      - type: javascript
+        value: file://outcome.mjs:noVisibleFaults
+      - type: javascript
+        value: file://outcome.mjs:turnsAreResponsive
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+  - description: a business that pivots after the first build gets a new look and an events inquiry that stores requests
+    vars:
+      caseId: pivot-cantina
+      timeoutMs: 1500000
+      prompt: make a website for my food truck, Taco Loco
+      followUps:
+        - prompt:
+            "ok so change of plans, we're opening a sit-down restaurant instead and it's called Loco Cantina
+            now. it should feel way more upscale, dark and moody, nothing like a food truck. and we do private events,
+            so people need to be able to ask about booking one: their name, the date, how many guests and what they're
+            celebrating"
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:builtFrontPage
+      - type: javascript
+        value: file://outcome.mjs:redesigned
+      - type: javascript
+        value: file://outcome.mjs:contactFormWorks
+      - type: javascript
+        value: file://outcome.mjs:noVisibleFaults
+      - type: javascript
+        value: file://outcome.mjs:turnsAreResponsive
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+  - description: a site the user rejects outright is redesigned, with a booking request form that stores requests
+    vars:
+      caseId: redo-tattoo
+      timeoutMs: 1500000
+      prompt: build a website for my tattoo studio, Black Lantern Tattoo
+      followUps:
+        - prompt:
+            'honestly this looks terrible, nothing like what I had in mind. please try again and make it a lot
+            more bold and modern, it should feel like it was designed for us and not like a template. also people need
+            to be able to request a booking on the site: they pick which artist, the size and where on the body, describe
+            their idea, and we get the request'
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:builtFrontPage
+      - type: javascript
+        value: file://outcome.mjs:redesigned
+      - type: javascript
+        value: file://outcome.mjs:contactFormWorks
+      - type: javascript
+        value: file://outcome.mjs:noVisibleFaults
+      - type: javascript
+        value: file://outcome.mjs:turnsAreResponsive
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+  - description: a Scandinavian redesign gives the site its own design
+    vars:
+      caseId: routing10-redesign
+      timeoutMs: 600000
+      seed:
+        activeSite:
+          name: Eval Routing Site
+      prompt: Redesign this site to feel like a modern Scandinavian design studio.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+      - type: javascript
+        value: file://outcome.mjs:siteHasItsOwnDesign

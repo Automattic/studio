@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_OVERWRITE } from './define-tool';
 import { failsAs, textResult } from './utils';
@@ -17,6 +18,9 @@ export const importSiteTool = defineTool(
 			return textResult( `Imported ${ args.importFile } into "${ site.name }".` );
 		} ),
 	{
+		promptSnippet:
+			'Import a backup file (.zip, .tar.gz, .sql, .wpress, .xml WordPress export) into a local site.',
+		title: () => __( 'Import a site' ),
 		annotations: LOCAL_OVERWRITE,
 	}
 );

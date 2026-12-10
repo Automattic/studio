@@ -48,38 +48,38 @@ describe( 'Conversation Ask User questions', () => {
 				[ 'Install Jetpack?', 'Activate dark mode?', 'Pick a layout?' ],
 				onAnswerQuestion
 			);
-			expect( screen.getByRole( 'button', { name: 'Next' } ) ).toBeEnabled();
-			expect( screen.queryByRole( 'button', { name: 'Back' } ) ).not.toBeInTheDocument();
-			const pager = screen.getByRole( 'img', { name: 'Question 1 of 3' } );
-			expect( within( pager ).queryByRole( 'button' ) ).not.toBeInTheDocument();
-			fireEvent.click( pager );
-			expect( screen.getByRole( 'group', { name: 'Install Jetpack?' } ) ).toBeVisible();
+			const firstQuestion = screen.getByRole( 'group', { name: 'Install Jetpack?' } );
+			expect( within( firstQuestion ).getByRole( 'button', { name: 'Skip' } ) ).toBeVisible();
 			fireEvent.click( screen.getByRole( 'radio', { name: 'Yes' } ) );
 			expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Install Jetpack?', 'Yes' );
 			await advance( 20 );
 			expect( screen.getByRole( 'group', { name: 'Activate dark mode?' } ) ).toHaveFocus();
-			fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
-			expect( screen.getByRole( 'img', { name: 'Question 3 of 3' } ) ).toBeVisible();
-			expect( screen.getByRole( 'button', { name: 'Done' } ) ).toBeEnabled();
+			fireEvent.click( screen.getByRole( 'radio', { name: 'Yes' } ) );
+			const lastQuestion = screen.getByRole( 'group', { name: 'Pick a layout?' } );
+			expect( within( lastQuestion ).getAllByRole( 'button' ) ).toEqual( [
+				screen.getByRole( 'button', { name: 'Back' } ),
+				screen.getByRole( 'button', { name: 'Skip' } ),
+			] );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
-			expect( screen.getByRole( 'img', { name: 'Question 2 of 3' } ) ).toBeVisible();
+			expect( screen.getByRole( 'group', { name: 'Activate dark mode?' } ) ).toBeVisible();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
 			expect( screen.getByRole( 'radio', { name: 'Yes' } ) ).toBeChecked();
 			expect( screen.queryByRole( 'button', { name: 'Back' } ) ).not.toBeInTheDocument();
 			fireEvent.click( screen.getByRole( 'radio', { name: 'No' } ) );
-			expect( screen.getByRole( 'img', { name: 'Question 2 of 3' } ) ).toBeVisible();
+			expect( screen.getByRole( 'group', { name: 'Activate dark mode?' } ) ).toBeVisible();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
+			expect( onAnswerQuestion ).toHaveBeenCalledTimes( 3 );
 			fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
 			expect(
 				within( screen.getByRole( 'group', { name: 'Install Jetpack?' } ) ).getByText( 'No' )
 			).toBeVisible();
-			expect( screen.getByText( 'Grid' ) ).toBeVisible();
-			expect( screen.queryByText( 'List' ) ).not.toBeInTheDocument();
-			expect( screen.getByRole( 'group', { name: 'Activate dark mode?' } ) ).toBeDisabled();
-			expect( screen.queryByRole( 'button', { name: 'Skip' } ) ).not.toBeInTheDocument();
+			expect( screen.getByRole( 'radio', { name: 'Grid' } ) ).toBeChecked();
+			expect( screen.getByRole( 'radio', { name: 'List' } ) ).toBeDisabled();
+			const secondQuestion = within( screen.getByRole( 'group', { name: 'Activate dark mode?' } ) );
+			expect( secondQuestion.getByRole( 'radio', { name: 'Yes' } ) ).toBeChecked();
 		} );
 
-		it( 'allows Next without a selection and preserves a draft when going Back', () => {
+		it( 'preserves a multi-select draft when going Back', () => {
 			const onAnswerQuestion = vi.fn();
 			renderInteractiveConversation(
 				loadedSession( [
@@ -89,16 +89,16 @@ describe( 'Conversation Ask User questions', () => {
 				[ 'Page?', 'Layout?' ],
 				onAnswerQuestion
 			);
-			fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
-			expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Page?', SKIPPED_QUESTION );
+			fireEvent.click( screen.getByRole( 'radio', { name: 'Gallery' } ) );
+			expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Page?', 'Gallery' );
 			fireEvent.click( screen.getByRole( 'checkbox', { name: 'Grid' } ) );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
 			expect( onAnswerQuestion ).toHaveBeenCalledTimes( 1 );
 			fireEvent.click( screen.getByRole( 'radio', { name: 'Contact' } ) );
 			expect( screen.getByRole( 'checkbox', { name: 'Grid' } ) ).toBeChecked();
-			fireEvent.click( screen.getByRole( 'button', { name: 'Done' } ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Continue' } ) );
 			expect( onAnswerQuestion.mock.calls ).toEqual( [
-				[ 'Page?', SKIPPED_QUESTION ],
+				[ 'Page?', 'Gallery' ],
 				[ 'Page?', 'Contact' ],
 				[ 'Layout?', 'Grid' ],
 			] );
@@ -111,36 +111,19 @@ describe( 'Conversation Ask User questions', () => {
 				[ 'Page?' ],
 				onAnswerQuestion
 			);
+			expect(
+				within( screen.getByRole( 'group', { name: 'Page?' } ) ).queryByRole( 'button' )
+			).not.toBeInTheDocument();
 			fireEvent.click( screen.getByRole( 'radio', { name: 'Gallery' } ) );
 			expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Page?', 'Gallery' );
-			expect( screen.queryByRole( 'button', { name: 'Done' } ) ).not.toBeInTheDocument();
-			expect( screen.queryByText( 'Contact' ) ).not.toBeInTheDocument();
-		} );
-
-		it( 'submits unanswered questions as skipped rather than empty answers', () => {
-			const onAnswerQuestion = vi.fn();
-			renderInteractiveConversation(
-				loadedSession( [ agentQuestionEntry( 'Page?', [ 'Gallery', 'Contact' ], 'q1' ) ] ),
-				[ 'Page?' ],
-				onAnswerQuestion
-			);
-			fireEvent.click( screen.getByRole( 'button', { name: 'Done' } ) );
-			expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Page?', SKIPPED_QUESTION );
-			expect( screen.getByRole( 'group', { name: 'Page?' } ) ).toBeDisabled();
-		} );
-
-		it( 'allows every question to be skipped without selecting an answer', () => {
-			const onAnswerQuestion = vi.fn();
-			renderInteractiveConversation(
-				loadedSession( [ agentQuestionEntry( 'Pick a layout?', [ 'Grid', 'List' ], 'q1' ) ] ),
-				[ 'Pick a layout?' ],
-				onAnswerQuestion
-			);
-			fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
-			expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Pick a layout?', SKIPPED_QUESTION );
-			expect( screen.getByRole( 'group', { name: 'Pick a layout?' } ) ).toBeDisabled();
-			expect( screen.getByText( 'Skipped' ) ).toBeVisible();
-			expect( screen.queryByText( SKIPPED_QUESTION ) ).not.toBeInTheDocument();
+			const selected = screen.getByRole( 'radio', { name: 'Gallery' } );
+			const unselected = screen.getByRole( 'radio', { name: 'Contact' } );
+			expect( selected ).toBeChecked();
+			expect( selected ).toBeDisabled();
+			expect( unselected ).toBeVisible();
+			expect( unselected ).toBeDisabled();
+			fireEvent.click( screen.getByText( 'Contact' ) );
+			expect( onAnswerQuestion ).toHaveBeenCalledTimes( 1 );
 		} );
 
 		it( 'scrolls a lone question into view when it is asked', async () => {
@@ -180,13 +163,13 @@ describe( 'Conversation Ask User questions', () => {
 				scrollBy.mockClear();
 				fireEvent.click( screen.getByRole( 'radio', { name: 'Yes' } ) );
 				await advance( 20 );
-				expect( screen.getByRole( 'img', { name: 'Question 2 of 2' } ) ).toBeVisible();
+				expect( screen.getByRole( 'group', { name: 'Activate dark mode?' } ) ).toBeVisible();
 				expect( scrollBy ).toHaveBeenCalledWith( { top: 220, behavior } );
 			}
 		);
 	} );
 
-	it( 'renders submitted batch summaries without reopening their answers', () => {
+	it( 'renders submitted batches as read-only choices', () => {
 		renderConversation(
 			loadedSession( [
 				agentQuestionEntry( 'Install Jetpack?', [ 'Yes', 'No' ], 'q1' ),
@@ -196,16 +179,19 @@ describe( 'Conversation Ask User questions', () => {
 			] )
 		);
 
-		expect( screen.getByText( 'Install Jetpack?' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'Activate dark mode?' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'No' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'Yes' ) ).toBeInTheDocument();
+		const jetpack = within( screen.getByRole( 'group', { name: 'Install Jetpack?' } ) );
+		const darkMode = within( screen.getByRole( 'group', { name: 'Activate dark mode?' } ) );
+		expect( jetpack.getByRole( 'radio', { name: 'No' } ) ).toBeChecked();
+		expect( darkMode.getByRole( 'radio', { name: 'Yes' } ) ).toBeChecked();
+		for ( const option of screen.getAllByRole( 'radio' ) ) {
+			expect( option ).toBeDisabled();
+		}
 		expect( screen.queryByRole( 'button', { name: /^Edit question/ } ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( /^Asking question/ ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [ false, true ] )(
-		'shows only selected labels in answered cards (multiple: %s)',
+		'keeps every option visible and marks the submitted choices (multiple: %s)',
 		( multiSelect ) => {
 			const entry = agentQuestionEntry( 'Which pages?', [
 				{ label: 'Gallery', description: 'Photos of the dining room.' },
@@ -218,16 +204,22 @@ describe( 'Conversation Ask User questions', () => {
 					askUserAnswerEntry( 'answer', multiSelect ? 'Gallery, Menu' : 'Gallery' ),
 				] )
 			);
-			expect( screen.getByText( 'Gallery' ) ).toBeVisible();
-			expect( screen.queryByText( 'Photos of the dining room.' ) ).not.toBeInTheDocument();
+			const role = multiSelect ? 'checkbox' : 'radio';
+			const gallery = screen.getByRole( role, { name: 'Gallery' } );
+			const menu = screen.getByRole( role, { name: 'Menu' } );
+			const contact = screen.getByRole( role, { name: 'Contact' } );
+			expect( gallery ).toBeChecked();
 			if ( multiSelect ) {
-				expect( screen.getByText( 'Menu' ) ).toBeVisible();
+				expect( menu ).toBeChecked();
 			} else {
-				expect( screen.queryByText( 'Seasonal dishes and prices.' ) ).not.toBeInTheDocument();
+				expect( menu ).not.toBeChecked();
 			}
-			expect( screen.queryByText( 'Opening hours and directions.' ) ).not.toBeInTheDocument();
-			expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
-			expect( screen.queryByRole( 'checkbox' ) ).not.toBeInTheDocument();
+			expect( contact ).not.toBeChecked();
+			for ( const option of [ gallery, menu, contact ] ) {
+				expect( option ).toBeVisible();
+				expect( option ).toBeDisabled();
+				expect( option ).not.toHaveAttribute( 'aria-keyshortcuts' );
+			}
 		}
 	);
 
@@ -241,10 +233,12 @@ describe( 'Conversation Ask User questions', () => {
 			}
 		);
 
+		const continueButton = screen.getByRole( 'button', { name: 'Continue' } );
+		expect( continueButton ).toBeDisabled();
 		fireEvent.click( screen.getByRole( 'checkbox', { name: 'White' } ) );
 		fireEvent.click( screen.getByRole( 'checkbox', { name: 'Speckle' } ) );
 		expect( onAnswerQuestion ).not.toHaveBeenCalled();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Done' } ) );
+		fireEvent.click( continueButton );
 		expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Which finish?', 'White, Speckle' );
 	} );
 
@@ -254,12 +248,13 @@ describe( 'Conversation Ask User questions', () => {
 			loadedSession( [ agentQuestionEntry( 'Page?', [ 'Gallery', 'Contact' ], 'q1', 'Gallery' ) ] ),
 			{ pendingQuestions: new Set( [ 'Page?' ] ), onAnswerQuestion }
 		);
-		expect( screen.getByRole( 'radio', { name: 'Gallery' } ) ).toBeChecked();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Done' } ) );
+		const gallery = screen.getByRole( 'radio', { name: 'Gallery' } );
+		expect( gallery ).toBeChecked();
+		fireEvent.click( gallery );
 		expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Page?', 'Gallery' );
 	} );
 
-	it( 'keeps only the saved decision visible when reopening history', () => {
+	it( 'shows the saved decision and disabled alternatives when reopening history', () => {
 		renderConversation(
 			loadedSession( [
 				agentQuestionEntry( 'Which finish?', [ 'White', 'Speckle' ], 'q1', 'Speckle' ),
@@ -267,10 +262,9 @@ describe( 'Conversation Ask User questions', () => {
 		);
 
 		expect( screen.getByText( 'Which finish?' ) ).toBeVisible();
-		expect( screen.getByText( 'Speckle' ) ).toBeVisible();
-		expect( screen.queryByText( 'White' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'radio', { name: 'Speckle' } ) ).toBeChecked();
+		expect( screen.getByRole( 'radio', { name: 'White' } ) ).toBeDisabled();
 		expect( screen.queryByRole( 'textbox' ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
 	} );
 
 	describe( 'free-form answers', () => {
@@ -315,8 +309,9 @@ describe( 'Conversation Ask User questions', () => {
 
 			expect( screen.getByText( 'monsoon' ) ).toBeInTheDocument();
 			expect( screen.getAllByText( 'Blue' ) ).toHaveLength( 1 );
-			expect( screen.queryByText( 'Green' ) ).not.toBeInTheDocument();
-			expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
+			expect( screen.getByRole( 'radio', { name: 'Green' } ) ).toBeDisabled();
+			const season = within( screen.getByRole( 'group', { name: 'Favorite season?' } ) );
+			expect( season.queryByRole( 'radio' ) ).not.toBeInTheDocument();
 		} );
 
 		it( 'does not pass off the stop marker as something the user wrote', () => {
@@ -368,7 +363,7 @@ describe( 'Conversation Ask User questions', () => {
 			expect( screen.getByRole( 'group', { name: 'Favorite season?' } ) ).toBeDisabled();
 			expect( screen.getByText( 'Not answered' ) ).toBeVisible();
 			expect( screen.queryByText( 'Spring' ) ).not.toBeInTheDocument();
-			expect( screen.queryByText( 'Green' ) ).not.toBeInTheDocument();
+			expect( screen.getByRole( 'radio', { name: 'Green' } ) ).toBeDisabled();
 		} );
 
 		it( 'shows an answer typed into the composer for a multiple-choice question as given', () => {

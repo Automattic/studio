@@ -110,9 +110,8 @@ describe( 'Usage settings', () => {
 		],
 	] )( 'shows %s', async ( _name, quota, shown, hidden ) => {
 		setup( { quota } );
-		expect( await screen.findByText( shown[ 0 ] ) ).toBeVisible();
-		for ( const text of shown.slice( 1 ) ) {
-			expect( screen.getByText( text ) ).toBeVisible();
+		for ( const text of shown ) {
+			expect( await screen.findByText( text ) ).toBeVisible();
 		}
 		for ( const text of hidden ) {
 			expect( screen.queryByText( text ) ).not.toBeInTheDocument();
@@ -140,9 +139,8 @@ describe( 'Usage settings', () => {
 
 	it( 'groups credit balances under their provider', async () => {
 		setup( { quota: { ...BALANCES, purchasedRemaining: 500, purchasedAtTopUp: 1000 } } );
-		await screen.findByText( 'Free allowance' );
+		expect( await screen.findByText( '960,000 credits remaining' ) ).toBeVisible();
 		const purchased = screen.getByRole( 'group', { name: 'WordPress.com AI credits' } );
-		expect( screen.getByText( '960,000 credits remaining' ) ).toBeVisible();
 		expect( within( purchased ).getByText( '500 credits remaining' ) ).toBeVisible();
 		expect(
 			within( purchased ).getByText(
@@ -195,9 +193,20 @@ describe( 'Usage settings', () => {
 		expect( await screen.findByText( NO_BALANCE ) ).toBeVisible();
 	} );
 
-	it( 'shows a loading row while the quota loads', async () => {
-		setup( { overrides: { getStudioAssistantQuota: () => new Promise( () => {} ) } } );
-		expect( await screen.findByText( 'Loading…' ) ).toBeVisible();
+	it( 'shows the allowance and disabled checkout while the quota loads', async () => {
+		const { connector } = setup( {
+			overrides: { getStudioAssistantQuota: () => new Promise( () => {} ) },
+		} );
+		expect(
+			await screen.findByRole( 'status', { name: 'Loading AI credit balance…' } )
+		).toBeVisible();
+		expect( screen.getByRole( 'group', { name: 'WordPress.com AI credits' } ) ).toBeVisible();
+		expect( screen.getByText( 'Free allowance' ) ).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Buy credits' } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+		expect( connector.getStudioAssistantTopUpPricing ).not.toHaveBeenCalled();
 	} );
 
 	it( 'replaces figures and actions with the offline notice while offline', async () => {
@@ -211,7 +220,7 @@ describe( 'Usage settings', () => {
 			expect(
 				screen.queryByRole( 'button', { name: 'Preview site actions' } )
 			).not.toBeInTheDocument();
-			expect( screen.queryByLabelText( 'Sign in to WordPress Studio' ) ).not.toBeInTheDocument();
+			expect( screen.queryByLabelText( 'WordPress.com account' ) ).not.toBeInTheDocument();
 		} finally {
 			online.mockRestore();
 		}
@@ -219,12 +228,18 @@ describe( 'Usage settings', () => {
 
 	it( 'asks a signed-out user to log in instead of showing figures', async () => {
 		const { connector } = setup( { signedIn: false } );
-		expect( await screen.findByLabelText( 'Sign in to WordPress Studio' ) ).toBeVisible();
+		expect( await screen.findByLabelText( 'WordPress.com account' ) ).toBeVisible();
 		expect( screen.getByRole( 'img', { name: 'Unavailable' } ) ).toBeVisible();
 		expect( screen.queryByText( NO_BALANCE ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( /active preview site/ ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Log in with WordPress.com' } ) );
-		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalled() );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
+		await waitFor( () =>
+			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
+				true,
+				'settings',
+				expect.objectContaining( { placement: 'settings_usage', account_choice: 'browser' } )
+			)
+		);
 	} );
 
 	it( 'shows the plan’s site limits where the connector has them', async () => {

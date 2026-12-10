@@ -1,3 +1,4 @@
+import { parseRemoteSite, type SitesProviderId } from '@studio/providers';
 import {
 	isAiAccessRequiredError,
 	isAiBlockedError,
@@ -8,7 +9,6 @@ import { findSkill } from '@studio/agent/node/skills';
 import { addAssistantMessageUsage, addToolCallUsage, createTokenUsage } from './token-usage';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { TurnStatus } from '@studio/agent/protocol/sessions/types';
-import type { RemoteSite } from '@studio/agent/node/remote-hosts';
 
 // Per-turn stats for `studio_code_turn_completed`. Every prop is a count, a
 // boolean or a value from a fixed list, so no text from the user, the model, a
@@ -28,8 +28,8 @@ export type TurnErrorKind =
 	| 'network'
 	| 'other';
 
-// 'local', the id of the remote host the site is on, or 'none'.
-export type TurnSiteKind = string;
+// A remote site's kind is its provider.
+export type TurnSiteKind = 'local' | 'none' | SitesProviderId;
 
 interface TurnStatsProps {
 	tool_calls: number;
@@ -51,16 +51,16 @@ export interface TurnStatsTracker {
 	getProps( context: {
 		outcome: TurnStatus;
 		failure?: unknown;
-		site?: { remote?: RemoteSite } | null;
+		site?: { remoteSite?: string } | null;
 		hasTool: ( name: string ) => boolean;
 	} ): TurnStatsProps;
 }
 
-export function getTurnSiteKind( site: { remote?: RemoteSite } | null | undefined ): TurnSiteKind {
+export function getTurnSiteKind( site: { remoteSite?: string } | null | undefined ): TurnSiteKind {
 	if ( ! site ) {
 		return 'none';
 	}
-	return site.remote?.host ?? 'local';
+	return site.remoteSite ? parseRemoteSite( site.remoteSite ).provider : 'local';
 }
 
 const NETWORK_ERROR_CODES = new Set( [

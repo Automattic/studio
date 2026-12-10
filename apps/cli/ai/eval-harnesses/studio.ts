@@ -19,6 +19,7 @@ import {
 	type AiModelId,
 	type AiProviderId,
 } from '@studio/providers';
+import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	resolveAiConnection,
 	resolveInitialAiProvider,
@@ -100,8 +101,14 @@ export async function runStudioConversation(
 ): Promise< HarnessTranscript > {
 	// The real sendFeedback files a report with the Studio team under the eval user's login,
 	// so a case that fails by sending feedback would still deliver it.
+	let activeSite = ctx.activeSite && { ...ctx.activeSite };
 	const evalHost = {
 		...cliAgentHost,
+		selectSite: ( site: SiteInfo ) => {
+			activeSite = site;
+		},
+		// The real sendFeedback files a report with the Studio team under the eval user's login,
+		// so a case that fails by sending feedback would still deliver it.
 		sendFeedback: async () => ( { feedbackId: 0 } ),
 	};
 	// Seeded connections are made up, so filling them in from the account would report them gone.
@@ -116,13 +123,12 @@ export async function runStudioConversation(
 		: evalHost;
 	// A site the agent creates becomes the active site of the turns after it,
 	// as the app makes it (selectSite in commands/ai).
-	let selectedSite: SiteInfo | undefined;
 	const agent = createAgent( {
 		host: {
 			...host,
 			...( input.ui ? { ui: { showArtifact: () => {}, reloadPreview: () => {} } } : {} ),
 			selectSite: ( site ) => {
-				selectedSite = site;
+				activeSite = site;
 			},
 		},
 	} );
@@ -228,7 +234,7 @@ export async function runStudioConversation(
 		for ( const tc of extractToolCalls( event ) ) {
 			if ( input.stopAt && ! stoppedAt && matchesStopRule( tc, input.stopAt ) ) {
 				stoppedAt = { toolUseId: tc.id, toolName: tc.name, index: toolCalls.length };
-				void query.interrupt();
+				void query?.interrupt();
 			}
 			toolCalls.push( tc );
 			toolNameById.set( tc.id, tc.name );
@@ -308,25 +314,33 @@ export async function runStudioConversation(
 		}
 	};
 
-	const runTurn = ( turnPrompt: string ) =>
-		agent.runTurn( {
+	let query: ReturnType< typeof agent.runTurn > | undefined;
+	const runTurn = async ( turnPrompt: string ) => {
+		query = undefined;
+		await refreshActiveSite( activeSite );
+		if ( timedOut ) {
+			return;
+		}
+		query = agent.runTurn( {
 			prompt: turnPrompt,
 			ai,
 			session,
-			activeSite: selectedSite ?? ctx.activeSite,
+			activeSite,
 			onEvent: handleEvent,
 			onAskUser: scriptedUser?.onAskUser,
 		} );
-	let query = runTurn( input.prompt );
-	phaseTimingsMs.start_ai_agent_ms = Date.now() - phaseStartedAt;
+		phaseTimingsMs.start_ai_agent_ms ??= Date.now() - phaseStartedAt;
+		await query.result;
+		return query;
+	};
 
 	const timeout = setTimeout( () => {
 		timedOut = true;
-		void query.interrupt();
+		void query?.interrupt();
 	}, input.timeoutMs ?? 300000 );
 
 	try {
-		await query.result;
+		await runTurn( input.prompt );
 		// A turn that asks the user something before changing any site waits on
 		// the user, who answers it as their next message, at most twice.
 		for ( let replies = 0, from = 0; scriptedUser && replies < 2 && ! timedOut; replies++ ) {
@@ -342,25 +356,25 @@ export async function runStudioConversation(
 				break;
 			}
 			from = textSegments.length;
-			systemPrompts.push( query.systemPrompt() ?? '' );
-			query = runTurn( answer );
-			await query.result;
+			systemPrompts.push( query?.systemPrompt() ?? '' );
+			await runTurn( answer );
 		}
 		for ( const followUp of input.followUps ?? [] ) {
 			if ( timedOut || stoppedAt ) {
 				break;
 			}
-			systemPrompts.push( query.systemPrompt() ?? '' );
+			systemPrompts.push( query?.systemPrompt() ?? '' );
 			// What this turn left, for judging what the next one changes.
 			homeStylesByTurn.push( await captureHomeStyles( ctx.sitesBeforeTurn ) );
-			query = runTurn( followUp.prompt );
-			await query.result;
+			await ctx.beforeFollowUp?.();
+			turnStart = Date.now();
+			await runTurn( followUp.prompt );
 		}
 	} catch ( caught ) {
 		error = caught instanceof Error ? caught.message : String( caught );
 	} finally {
 		clearTimeout( timeout );
-		systemPrompts.push( query.systemPrompt() ?? '' );
+		systemPrompts.push( query?.systemPrompt() ?? '' );
 	}
 
 	return {

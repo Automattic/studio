@@ -119,14 +119,14 @@ describe( 'buildTurnContext', () => {
 				name: 'Live',
 				path: '',
 				running: false,
-				remote: { host: 'wpcom', id: 123 },
+				remoteSite: 'wpcom:123',
 				url: 'https://example.wordpress.com',
 			},
 			remoteHosts: { wpcom: fakeWpcom() },
 		} );
 
 		expect( prompt ).toContain(
-			'## Active site\n\n"Live" (ID: 123) at https://example.wordpress.com (WordPress.com)'
+			'## Active site\n\n"Live" (ID: 123) at https://example.wordpress.com, live on WordPress.com'
 		);
 	} );
 

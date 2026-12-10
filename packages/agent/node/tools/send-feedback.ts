@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_CHANGE, type StudioToolDefinition } from './define-tool';
@@ -35,6 +36,8 @@ export const sendFeedbackTool = defineTool(
 		return textResult( `Feedback sent. Feedback ID: ${ feedbackId }.` );
 	},
 	{
+		promptSnippet: 'Send the user’s feedback about WordPress Studio to the WordPress Studio team.',
+		title: () => __( 'Send feedback' ),
 		annotations: REMOTE_CHANGE,
 		forHost: ( _options, host ): StudioToolDefinition | undefined =>
 			host.sendFeedback ? sendFeedbackTool : undefined,

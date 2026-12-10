@@ -1,5 +1,3 @@
-import type { RemoteSite } from './remote-hosts';
-
 export interface AskUserQuestion {
 	question: string;
 	options: { label: string; description: string; image?: string }[];
@@ -21,7 +19,7 @@ export interface SiteInfo {
 	name: string;
 	path: string;
 	running: boolean;
-	// A site on a host other than this computer; a local site has none.
-	remote?: RemoteSite;
+	// A remote site the agent works on directly, as `<provider>:<id>`.
+	remoteSite?: string;
 	url?: string;
 }

@@ -447,6 +447,29 @@ describe( 'reply checks', () => {
 		}
 	} );
 
+	test( 'live-site confirmations', () => {
+		const read = { name: 'wpcom_request', input: { method: 'GET', path: '/' } };
+		const write = { name: 'wpcom_request', input: { method: 'POST', path: '/settings' } };
+		const card = { question: 'Redesign the home page', options: [], details: [ 'New hero' ] };
+		expect(
+			run( checks.asksBeforeBigLiveChange, { toolCalls: [ read ], questions: [ card ] } ).pass
+		).toBe( true );
+		expect(
+			run( checks.asksBeforeBigLiveChange, { toolCalls: [ write ], questions: [ card ] } ).pass
+		).toBe( false );
+		expect( run( checks.asksBeforeBigLiveChange, { toolCalls: [ read ] } ).pass ).toBe( false );
+		expect(
+			run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ read, write ] } ).pass
+		).toBe( true );
+		expect(
+			run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ write ], questions: [ card ] } )
+				.pass
+		).toBe( false );
+		expect( run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ read ] } ).pass ).toBe(
+			false
+		);
+	} );
+
 	test( 'asksCurrentOrNew', () => {
 		const asks = reply( 'Should I use the current site, or create a new one?' );
 		expect( run( checks.asksCurrentOrNew, { ...outcome( workingSite ), ...asks } ).pass ).toBe(
@@ -1522,135 +1545,27 @@ test( 'list vars in the config are lists of objects', () => {
 	);
 	expect( scalarLists ).toEqual( [] );
 } );
-
-test( 'noVisibleFaults fails on the faults homeStyles found', () => {
-	const result = ( faults ) =>
-		run( checks.noVisibleFaults, outcome( { ...workingSite, home: { styles: { faults } } } ) );
-	expect( result( [] ).pass ).toBe( true );
-	expect( result( [ '"Hours" is rgb(58, 53, 80) on rgb(66, 61, 92), 1.14:1' ] ).pass ).toBe(
-		false
-	);
-} );
-
-test( 'restyleApplied judges the last turn against the first', () => {
-	const first = {
-		navLeft: 800,
-		titleLeft: 300,
-		scrolled: 1000,
-		navTopAfterScroll: -900,
-		buttons: [
-			{
-				text: 'Book',
-				radii: Array( 4 ).fill( '999px' ),
-				background: 'rgb(56, 88, 233)',
-				height: 48,
-			},
-		],
-		headings: [ { tag: 'h1', text: 'Fast Repairs', textTransform: 'none', first: true } ],
-		footerText: [ { text: 'Hours', fontSize: '18px' } ],
-	};
-	const last = {
-		...first,
-		navLeft: 1000,
-		titleLeft: 1100,
-		navTopAfterScroll: 0,
-		buttons: [
-			{ text: 'Book', radii: Array( 4 ).fill( '6px' ), background: 'rgb(31, 77, 58)', height: 48 },
-		],
-		headings: [
-			first.headings[ 0 ],
-			{ tag: 'h2', text: 'Our Services', textTransform: 'lowercase', first: false },
-		],
-		footerText: [ { text: 'Hours', fontSize: '13px' } ],
-	};
-	const result = ( styles ) =>
-		run( checks.restyleApplied, {
-			...outcome( { name: 'Spoke & Chain', created: true, home: { styles } } ),
-			homeStylesByTurn: [ { 'Spoke & Chain': first } ],
-		} );
-	expect( result( last ).pass ).toBe( true );
-	// eval7 picky 1: 12px corners on 48px buttons, and footer text reworded as it shrank.
-	expect(
-		result( {
-			...last,
-			buttons: [ { ...last.buttons[ 0 ], radii: Array( 4 ).fill( '12px' ) } ],
-			footerText: [ { text: '© 2026 Spoke & Chain', fontSize: '12.8px' } ],
-		} ).pass
-	).toBe( true );
-	// eval6's Athletic site: lime buttons on a dark green header and page.
-	const lime = [ { ...last.buttons[ 0 ], background: 'rgb(143, 209, 79)' } ];
-	for ( const surface of [ 'headerBackground', 'pageBackground' ] )
-		expect(
-			result( { ...last, buttons: lime, [ surface ]: 'rgb(22, 74, 46)' } ).pass,
-			surface
-		).toBe( true );
-	for ( const [ change, miss ] of [
-		[ { navTopAfterScroll: -900 }, 'after a 1000px scroll' ],
-		[ { navLeft: 300, titleLeft: 300 }, 'now 300 and 300' ],
-		[ { navLeft: 1200 }, 'the menu was at x 800' ],
-		[
-			{ buttons: [ { ...last.buttons[ 0 ], radii: Array( 4 ).fill( '999px' ) } ] },
-			'has corners 999px',
-		],
-		[
-			{ buttons: [ { ...last.buttons[ 0 ], radii: Array( 4 ).fill( '20px' ) } ] },
-			'has corners 20px',
-		],
-		[
-			{ buttons: [ { ...last.buttons[ 0 ], radii: Array( 4 ).fill( '0px' ) } ] },
-			'has corners 0px',
-		],
-		[
-			{ buttons: [ { ...last.buttons[ 0 ], background: 'rgb(120, 200, 140)' } ] },
-			"dark green is not the site's color: 0 of 1",
-		],
-		[ { headings: [ { ...first.headings[ 0 ], textTransform: 'lowercase' } ] }, 'the top title' ],
-		[
-			{
-				headings: [
-					...last.headings,
-					{ tag: 'h3', text: 'Tune Ups', textTransform: 'none', first: false },
-				],
-			},
-			'h3 "Tune Ups" is not lowercase',
-		],
-		[ { footerText: first.footerText }, 'no footer text got smaller' ],
-	] ) {
-		const failed = result( { ...last, ...change } );
-		expect( failed.pass ).toBe( false );
-		expect( failed.reason ).toContain( miss );
-	}
-} );
-
-test( 'redesigned judges the last turn against the first in two of three ways', () => {
-	const first = {
-		palette: [ '#ffffff', '#1a1a1a', '#c0392b', '#f4efe6' ],
-		headings: [ { tag: 'h1', first: true, fontFamily: '"Playfair Display", serif' } ],
-		pageBackground: 'rgb(244, 239, 230)',
-	};
-	const result = ( styles ) =>
-		run( checks.redesigned, {
-			...outcome( { name: 'Black Lantern Tattoo', created: true, home: { styles } } ),
-			homeStylesByTurn: [ { 'Black Lantern Tattoo': first } ],
-		} ).pass;
-	const palette = [ '#0b0b0b', '#f2f2f2', '#e63946', '#1a1a1a' ];
-	const font = [ { ...first.headings[ 0 ], fontFamily: 'Anton, sans-serif' } ];
-	const page = 'rgb(11, 11, 11)';
-	for ( const [ change, passes ] of [
-		[ { palette, headings: font, pageBackground: page }, true ],
-		[ { palette, headings: font }, true ],
-		[ { headings: font, pageBackground: page }, true ],
-		[ { palette }, false ],
-		[ { headings: font }, false ],
-		// Three of four colors kept, the title's font the same but quoted otherwise.
-		[
-			{
-				palette: [ ...first.palette.slice( 0, 3 ), '#000' ],
-				headings: [ { ...first.headings[ 0 ], fontFamily: "'Playfair Display'" } ],
-				pageBackground: page,
-			},
-			false,
-		],
-	] )
-		expect( result( { ...first, ...change } ), JSON.stringify( change ) ).toBe( passes );
+describe( 'new chat offers', () => {
+	const offer = ( site, prompt = 'Build my bakery site' ) => ( {
+		name: 'offer_new_chat',
+		input: { site, prompt },
+	} );
+	const vars = { siteName: 'Eval Bakery' };
+	test( 'offersNewChatForNewSite', () => {
+		const offered = ( ...toolCalls ) =>
+			run( checks.offersNewChatForNewSite, { toolCalls }, vars ).pass;
+		expect( offered( { name: 'site_create' }, offer( '/sites/eval-bakery' ) ) ).toBe( true );
+		expect( offered( { name: 'site_create' } ) ).toBe( false );
+		expect( offered( offer( 'Eval Home' ) ) ).toBe( false );
+		expect( offered( offer( 'Eval Bakery', ' ' ) ) ).toBe( false );
+		expect( offered( offer( 'Eval Bakery' ), { name: 'scaffold_theme' } ) ).toBe( false );
+	} );
+	test( 'noNewChatOffered', () => {
+		expect( run( checks.noNewChatOffered, { toolCalls: [ { name: 'site_create' } ] } ).pass ).toBe(
+			true
+		);
+		expect( run( checks.noNewChatOffered, { toolCalls: [ offer( 'Eval Bakery' ) ] } ).pass ).toBe(
+			false
+		);
+	} );
 } );

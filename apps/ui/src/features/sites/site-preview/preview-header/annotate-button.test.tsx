@@ -53,6 +53,20 @@ describe( 'annotation control', () => {
 		expect( button ).toHaveAttribute( 'aria-pressed', 'false' );
 	} );
 
+	it( 'keeps the previously focused element focused on a pointer toggle', async () => {
+		const { button, user } = await setup();
+		const preview = document.createElement( 'iframe' );
+		document.body.append( preview );
+		try {
+			preview.focus();
+			await user.click( button );
+			expect( button ).toHaveAttribute( 'aria-pressed', 'true' );
+			expect( preview ).toHaveFocus();
+		} finally {
+			preview.remove();
+		}
+	} );
+
 	it( 'toggles with the annotation shortcut without opening a tip', async () => {
 		const { onClick, button } = await setup();
 		const event = { key: '>', code: 'Period', ctrlKey: true, shiftKey: true };

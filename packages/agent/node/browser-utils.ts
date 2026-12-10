@@ -282,7 +282,11 @@ export class EditorPage {
 	/** What the editor page threw, as message and the script line that threw it. */
 	loadErrors: string[] = [];
 
-	constructor( siteUrl: string, editorPath = '/wp-admin/post-new.php' ) {
+	constructor(
+		siteUrl: string,
+		editorPath = '/wp-admin/post-new.php',
+		private readonly signIn?: () => Promise< { name: string; value: string }[] >
+	) {
 		this.siteUrl = siteUrl;
 		this.editorPath = editorPath;
 	}
@@ -303,12 +307,27 @@ export class EditorPage {
 	}
 
 	private async load(): Promise< Page > {
-		const page = await openSharedPage( { ignoreHTTPSErrors: true } );
+		const page = await openSharedPage( { ignoreHTTPSErrors: ! this.signIn } );
 		const loadErrors: string[] = [];
 		page.on( 'pageerror', ( error ) => loadErrors.push( thrownAt( error ) ) );
 
 		const { editorPath } = this;
-		const loginUrl = `${ this.siteUrl }/studio-auto-login?redirect_to=${ editorPath }`;
+		const loginUrl = this.signIn
+			? `${ this.siteUrl }${ editorPath }`
+			: `${ this.siteUrl }/studio-auto-login?redirect_to=${ editorPath }`;
+		if ( this.signIn ) {
+			try {
+				const cookies = await this.signIn();
+				await page
+					.context()
+					.addCookies(
+						cookies.map( ( cookie ) => ( { ...cookie, url: new URL( '/', this.siteUrl ).href } ) )
+					);
+			} catch ( error ) {
+				await page.close();
+				throw error;
+			}
+		}
 		await page.goto( loginUrl, { waitUntil: 'commit', timeout: 30_000 } );
 		// A plugin can send the first admin page after its activation elsewhere
 		// once, as WooCommerce's setup wizard does with a transient it deletes on

@@ -138,6 +138,40 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 	} );
 } );
 
+it( 'keeps Live sections and their order separate from Local', async () => {
+	const context = { sitesRoot: configDir };
+	const local = { id: 'clients', name: 'Clients', siteIds: [ 'local' ] };
+	writePreferences( {
+		sidebarSections: [ local ],
+		sidebarGroupOrder: [ 'sites' ],
+		sidebarPins: [ 'site:wpcom:42' ],
+	} );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( {
+			sidebarLiveSectionChange: { type: 'create', sectionId: 'remote-clients', name: 'Clients' },
+			sidebarLiveGroupOrder: [ 'remote', 'custom-remote-clients' ],
+		} ),
+		context
+	);
+	await writeUserPreferences(
+		{
+			sidebarLiveSectionChange: {
+				type: 'moveSites',
+				siteIds: [ 'wpcom:42' ],
+				sectionId: 'remote-clients',
+			},
+		},
+		context
+	);
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarLiveSections: [ { id: 'remote-clients', name: 'Clients', siteIds: [ 'wpcom:42' ] } ],
+		sidebarLiveGroupOrder: [ 'remote', 'custom-remote-clients' ],
+		sidebarSections: [ local ],
+		sidebarGroupOrder: [ 'sites' ],
+		sidebarPins: [],
+	} );
+} );
+
 it( 'keeps concurrent site pins when both clients send an older list', async () => {
 	const context = { sitesRoot: configDir };
 	writePreferences( { sidebarPins: [ 'chat:existing' ] } );
@@ -328,6 +362,17 @@ it( 'asks before Studio Code’s destructive actions until Auto is turned on, fr
 	expect( await readAgentAutoMode() ).toBe( true );
 	await writeUserPreferences( { agentAutoMode: null }, context );
 	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
+} );
+
+it( 'keeps checkpoints on until turned off', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( true );
+
+	await writeUserPreferences( { checkpointsEnabled: false }, context );
+	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( false );
+
+	await writeUserPreferences( { checkpointsEnabled: null }, context );
+	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( true );
 } );
 
 it( 'stores and clears the default hosting provider', async () => {

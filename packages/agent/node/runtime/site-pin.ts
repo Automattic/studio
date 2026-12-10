@@ -121,8 +121,14 @@ export class SitePin {
 		private readonly host: StudioAgentHost,
 		activeSite: SiteInfo | null | undefined
 	) {
-		if ( activeSite?.remote ) {
-			this.requestSite = remoteTarget( activeSite.remote, activeSite.name );
+		if ( activeSite?.remoteSite ) {
+			this.requestSite = remoteTarget(
+				{
+					host: activeSite.remoteSite.split( ':' )[ 0 ],
+					id: activeSite.remoteSite.slice( activeSite.remoteSite.indexOf( ':' ) + 1 ),
+				},
+				activeSite.name
+			);
 		} else if ( activeSite?.path ) {
 			this.requestSite = localTarget( activeSite.path, activeSite.name );
 		}

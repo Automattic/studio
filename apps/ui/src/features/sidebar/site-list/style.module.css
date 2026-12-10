@@ -183,7 +183,6 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	border-radius: var( --radius-control );
 }
 
-.sectionChoice[data-highlighted],
 .sectionList > [data-reorder-target] > .group::after {
 	background-color: var( --accent-highlight );
 }
@@ -248,6 +247,6 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	display: block;
 }
 
-.sectionForm {
-	display: contents;
+.chatActions > button {
+	--button-hover-background: transparent;
 }

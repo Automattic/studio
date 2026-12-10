@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { seenBlockCode } from '@studio/agent/node/block-code';
 import { withTimeout } from '@studio/agent/node/tools/utils';
 import { EditorPage } from './browser-utils';
@@ -88,6 +89,32 @@ const EDITOR_PATHS: Record< BlockEditor, string > = {
 
 // Cache one EditorPage per site URL and editor so repeated validations reuse the same
 // browser tab instead of navigating and loading the block editor each time.
+// A live editor is scoped to its authenticated turn, never shared between sessions.
+const liveEditors = new AsyncLocalStorage< {
+	siteUrl: string;
+	editors: Map< BlockEditor, EditorPage >;
+} >();
+
+export async function withLiveBlockEditors< T >(
+	siteUrl: string,
+	signIn: () => Promise< { name: string; value: string }[] >,
+	run: () => Promise< T >
+): Promise< T > {
+	const editors = new Map(
+		( Object.keys( EDITOR_PATHS ) as BlockEditor[] ).map( ( editor ) => [
+			editor,
+			new EditorPage( siteUrl, EDITOR_PATHS[ editor ], signIn ),
+		] )
+	);
+	try {
+		return await liveEditors.run( { siteUrl, editors }, run );
+	} finally {
+		await Promise.all(
+			[ ...editors.values() ].map( ( editor ) => editor.close().catch( () => undefined ) )
+		);
+	}
+}
+
 const editorPages = new Map< string, EditorPage >();
 // The version of the site's block code (seenBlockCode()) each editor page was
 // loaded after, by its key.
@@ -95,6 +122,9 @@ const pageBlockCode = new Map< string, string | undefined >();
 
 function getEditorPage( siteUrl: string, editor: BlockEditor ): EditorPage {
 	const key = `${ editor } ${ siteUrl }`;
+	const live = liveEditors.getStore();
+	const livePage = live?.siteUrl === siteUrl ? live.editors.get( editor ) : undefined;
+	if ( livePage ) return livePage;
 	let ep = editorPages.get( key );
 	if ( ! ep ) {
 		ep = new EditorPage( siteUrl, EDITOR_PATHS[ editor ] );

@@ -3,6 +3,7 @@ import { MapIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { hasAvailableAiModels, useAiSettings } from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-interface';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
@@ -67,16 +68,6 @@ function useSettingToggles(): SettingToggles {
 				? __( 'Automatic sidebar collapsing disabled.' )
 				: __( 'Automatic sidebar collapsing enabled.' )
 		),
-		'auto-start-site': toggle(
-			'autoStartSiteOnChat',
-			preferences.autoStartSiteOnChat,
-			preferences.autoStartSiteOnChat
-				? __( 'Disable automatic site start on prompt' )
-				: __( 'Enable automatic site start on prompt' ),
-			preferences.autoStartSiteOnChat
-				? __( 'Automatic site start on prompt disabled.' )
-				: __( 'Automatic site start on prompt enabled.' )
-		),
 		'batch-notes': toggle(
 			'batchAnnotations',
 			preferences.batchAnnotations ?? true,
@@ -116,6 +107,7 @@ export function useSettingCommands(
 	const openSettings = useOpenSettings();
 	const toggles = useSettingToggles();
 	const user = useAuthUser();
+	const { data: aiSettings } = useAiSettings();
 	const connector = useConnector();
 	const locale = useUserLocale();
 	const resetAppearance = useResetAppearance();
@@ -126,9 +118,11 @@ export function useSettingCommands(
 		scope,
 		site,
 		signedIn: ! user.isSuccess || !! user.data,
+		hasAiModels: hasAvailableAiModels( aiSettings ),
 		localMachine: connector.capabilities.localMachine,
 		loopbackSignIn: connector.capabilities.loopbackSignIn,
 		globalSkills: connector.capabilities.globalSkills,
+		checkpoints: connector.capabilities.checkpoints,
 		toggles,
 		actions: {
 			'reset-appearance': {
@@ -137,12 +131,14 @@ export function useSettingCommands(
 			},
 			'reset-interface': { run: resetInterface.reset },
 			documentation: {
+				group: 'go-to',
 				label: __( 'Open documentation' ),
 				run: () => {
 					void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) );
 				},
 			},
 			'report-issue': {
+				group: 'go-to',
 				run: () => {
 					void connector.openExternalUrl( REPORT_ISSUE_URL );
 				},

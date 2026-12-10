@@ -18,31 +18,42 @@ import {
 } from '@studio/ds';
 import { ChevronRightIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { clsx } from 'clsx';
 
 import { createContext, useContext, useId } from 'react';
 import { CopyButton } from '@/features/clipboard';
 import { findSettingId } from '@/data/settings-sections';
 import { SettingsLinkContext } from '@/features/settings/settings-dialog/context';
 import styles from './style.module.css';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 /** A card of setting rows, with an optional heading above it. */
 export function SettingsGroup( {
 	title,
 	settingId,
+	showCopyLink = false,
 	description,
 	children,
 }: {
 	title: string;
 	settingId?: string;
+	showCopyLink?: boolean;
 	description?: ReactNode;
 	children: ReactNode;
 } ) {
+	const linkable = useContext( SettingsLinkContext );
+	const linkId = linkable && showCopyLink ? settingId : undefined;
+	const titleId = useId();
 	return (
-		<FieldSet data-settings-target={ settingId }>
-			<FieldLegend variant="label" className={ clsx( description && styles.groupLegend ) }>
-				{ title }
+		<FieldSet data-settings-target={ settingId } aria-labelledby={ linkId ? titleId : undefined }>
+			<FieldLegend variant="label" className={ styles.groupLegend }>
+				{ linkId ? (
+					<span className={ styles.rowTitle }>
+						<span id={ titleId }>{ title }</span>
+						<SettingLinkButton id={ linkId } title={ title } />
+					</span>
+				) : (
+					title
+				) }
 			</FieldLegend>
 			{ description ? (
 				<FieldDescription width="full" className={ styles.groupDescription }>
@@ -64,6 +75,7 @@ const SettingsRowContext = createContext< ControlProps >( {} );
 /** A setting: its name and description on the left, its control on the right. */
 export function SettingsRow( {
 	title,
+	clampTitle = false,
 	titleAction,
 	showCopyLink = true,
 	settingId,
@@ -77,6 +89,8 @@ export function SettingsRow( {
 	children,
 }: {
 	title: string;
+	// Cuts a long title, like a chat prompt, to two lines, with all of it in a tooltip.
+	clampTitle?: boolean;
 	titleAction?: ReactNode;
 	showCopyLink?: boolean;
 	settingId?: string;
@@ -108,7 +122,15 @@ export function SettingsRow( {
 		'aria-invalid': error ? true : undefined,
 	};
 	const content = typeof children === 'function' ? children( control ) : children;
-	const fieldTitle = <FieldTitle id={ `${ rowId }-title` }>{ title }</FieldTitle>;
+	const fieldTitle = (
+		<FieldTitle
+			id={ `${ rowId }-title` }
+			className={ clampTitle ? styles.clampedTitle : undefined }
+			title={ clampTitle ? title : undefined }
+		>
+			{ title }
+		</FieldTitle>
+	);
 	const fieldContent = (
 		<FieldContent>
 			{ linkId || badge || titleAction ? (
@@ -166,6 +188,7 @@ function SettingLinkButton( { id, title }: { id: string; title: string } ) {
 		<CopyButton
 			appLink={ buildSettingsLink( id ) }
 			size="compact"
+			variant="inline-text"
 			className={ styles.linkButton }
 			label={ sprintf(
 				/* translators: %s: a setting's name. */
@@ -213,15 +236,19 @@ export function SettingsSelect< TValue extends string >( {
 	label,
 	value,
 	options,
+	variant,
 	placeholder,
 	disabled,
+	wrapLabel = false,
 	onChange,
 }: {
 	label: string;
 	value: TValue | null;
 	options: Array< { value: TValue; label: string; icon?: ReactNode } >;
+	variant?: ComponentProps< typeof SelectTrigger >[ 'variant' ];
 	placeholder?: string;
 	disabled?: boolean;
+	wrapLabel?: boolean;
 	onChange: ( value: TValue ) => void;
 } ) {
 	const control = useContext( SettingsRowContext );
@@ -237,7 +264,12 @@ export function SettingsSelect< TValue extends string >( {
 				}
 			} }
 		>
-			<SelectTrigger aria-label={ label } { ...control }>
+			<SelectTrigger
+				aria-label={ label }
+				variant={ variant }
+				className={ wrapLabel ? styles.wrapSelectLabel : undefined }
+				{ ...control }
+			>
 				<SelectValue
 					placeholder={ placeholder }
 					data-icon={ selected?.icon ? 'inline-start' : undefined }

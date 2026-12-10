@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { siteDetailsSchema } from '@studio/common/lib/cli-events';
+import { siteDetailsSchema, siteStatusSchema } from '@studio/common/lib/cli-events';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { siteOperationSchema } from '@studio/common/lib/site-operation';
 import { snapshotSchema } from '@studio/common/types/snapshot';
@@ -80,6 +80,8 @@ const preferencesSchema = z.looseObject( {
 	// onboarding or in the one-time notice. Until then, logged-in events stay anonymous.
 	usageNoticeSeen: optional( z.boolean() ),
 	onboardingHints: optional( z.record( z.string(), z.unknown() ) ),
+	// False when the user switched automatic checkpoints off for every site.
+	checkpointsEnabled: optional( z.boolean() ),
 } );
 
 export const siteConnectionSchema = z.looseObject( {
@@ -96,16 +98,14 @@ export const siteConnectionSchema = z.looseObject( {
 
 export type SiteConnection = z.infer< typeof siteConnectionSchema >;
 
-/**
- * Health of a site's local install.
- *
- *   - `ready`        a normal, fully-written site (the default).
- *   - `pulling`      a reprint pull is in flight, or was interrupted mid-flight: the site
- *                    directory may be partially written and must not be trusted.
- *   - `pull-failed`  the last reprint pull errored or was killed; recovered by re-running
- *                    `pull --path <site>` or `site delete`.
- */
-const siteStatusSchema = z.enum( [ 'ready', 'pulling', 'pull-failed' ] );
+// A site of a provider without an account (SSH) the user keeps in live mode, whether or not a local
+// site is connected to it.
+const savedRemoteSiteSchema = z.looseObject( {
+	provider: z.string(),
+	site: z.record( z.string(), z.unknown() ),
+} );
+
+export type SavedRemoteSite = z.infer< typeof savedRemoteSiteSchema >;
 
 export const configSiteSchema = siteDetailsSchema
 	.omit( { emailPath: true, phpMyAdminSupported: true } )
@@ -130,12 +130,22 @@ export const configSiteSchema = siteDetailsSchema
 
 export type ConfigSite = z.infer< typeof configSiteSchema >;
 
-const sessionPlacementSchema = z.object( {
-	kind: z.literal( 'site' ),
-	siteId: z.string(),
-	sitePath: z.string(),
-	siteName: z.string(),
-} );
+const sessionPlacementSchema = z.discriminatedUnion( 'kind', [
+	z.object( {
+		kind: z.literal( 'site' ),
+		siteId: z.string(),
+		sitePath: z.string(),
+		siteName: z.string(),
+	} ),
+	// A remote site the chat works on directly: `siteId` is `formatRemoteSite`'s
+	// `<provider>:<id>`. Builds before it read the placement as missing.
+	z.object( {
+		kind: z.literal( 'remote' ),
+		siteId: z.string(),
+		siteName: z.string(),
+		url: z.string(),
+	} ),
+] );
 
 export type SessionPlacement = z.infer< typeof sessionPlacementSchema >;
 
@@ -145,7 +155,7 @@ const configSessionSchema = z.looseObject( {
 	title: optional( z.string() ),
 	// A turn finished that nobody has looked at yet.
 	unread: optional( z.boolean() ),
-	// The local site the session created or works on.
+	// The site the session created or works on.
 	placement: optional( sessionPlacementSchema ),
 } );
 
@@ -180,7 +190,12 @@ const desktopSchema = z.looseObject( {
 	wapuuScore: optional( z.number() ),
 	lastNightlyUpdateCheck: optional( z.number() ),
 	nightlyPromptResult: optional( promptResultSchema ),
-	promptWindowsSpeedUpResult: optional( promptResultSchema.extend( { appVersion: z.string() } ) ),
+	promptWindowsSpeedUpResult: optional(
+		promptResultSchema.extend( {
+			appVersion: z.string(),
+			includesPhp: z.boolean().optional(),
+		} )
+	),
 	dontShowArm64Warning: optional( z.boolean() ),
 	// The user removed the `studio` command, so Studio doesn't install it again.
 	cliUserUninstalled: optional( z.boolean() ),
@@ -200,6 +215,7 @@ const cliSchema = z.looseObject( {
 export const CONFIG_LISTS = {
 	sites: configSiteSchema,
 	snapshots: snapshotSchema.loose(),
+	remoteSites: savedRemoteSiteSchema,
 };
 
 export const CONFIG_SECTIONS = {
@@ -208,6 +224,7 @@ export const CONFIG_SECTIONS = {
 	preferences: preferencesSchema,
 	sites: tolerantArray( CONFIG_LISTS.sites ),
 	snapshots: tolerantArray( CONFIG_LISTS.snapshots ),
+	remoteSites: tolerantArray( CONFIG_LISTS.remoteSites ),
 	sessions: z.record( z.string(), configSessionSchema ),
 	stats: statsSchema,
 	desktop: desktopSchema,
@@ -226,6 +243,7 @@ export const EMPTY_SECTIONS: { [ Section in ConfigSectionName ]: unknown } = {
 	preferences: {},
 	sites: [],
 	snapshots: [],
+	remoteSites: [],
 	sessions: {},
 	stats: {},
 	desktop: {},

@@ -78,40 +78,37 @@ afterEach( () => vi.unstubAllGlobals() );
 
 describe( 'site settings', () => {
 	it.each( [ 'light', 'dark' ] as const )(
-		'records each return to the account prompt but not rerenders or scrolling (%s)',
+		'shows the account prompt only in App settings (%s)',
 		async ( colorScheme ) => {
 			vi.stubGlobal( 'IntersectionObserver', undefined );
 			const { connector } = setup( { signedIn: false, colorScheme } );
 			await siteName();
-			await waitFor( () =>
-				expect( document.documentElement ).toHaveAttribute( 'data-color-scheme', colorScheme )
-			);
-			const exposures = () =>
-				connector.trackEvent.mock.calls.filter(
-					( [ name, props ] ) =>
-						name === TRACKS_EVENTS.ACCOUNT_PROMPT_VIEWED && props?.placement === 'settings_account'
-				);
-			await waitFor( () => expect( exposures() ).toHaveLength( 1 ) );
-			fireEvent.scroll( screen.getByRole( 'button', { name: 'Connect' } ) );
-			fireEvent.change( await siteName(), { target: { value: 'Edited' } } );
-			expect( exposures() ).toHaveLength( 1 );
+			expect(
+				screen.queryByRole( 'button', { name: 'Log in or create account' } )
+			).not.toBeInTheDocument();
 			fireEvent.click( screen.getByRole( 'tab', { name: 'App' } ) );
-			await screen.findByRole( 'tab', { name: 'Appearance' } );
-			await waitFor( () => expect( exposures() ).toHaveLength( 2 ) );
-			fireEvent.click( screen.getByRole( 'tab', { name: 'Site' } ) );
-			await siteName();
-			await waitFor( () => expect( exposures() ).toHaveLength( 3 ) );
-			fireEvent.scroll( screen.getByRole( 'button', { name: 'Connect' } ) );
-			expect( exposures() ).toHaveLength( 3 );
+			await screen.findByRole( 'button', { name: 'Log in or create account' } );
+			await waitFor( () =>
+				expect(
+					connector.trackEvent.mock.calls.filter(
+						( [ name, props ] ) =>
+							name === TRACKS_EVENTS.ACCOUNT_PROMPT_VIEWED &&
+							props?.placement === 'settings_account'
+					)
+				).toHaveLength( 1 )
+			);
 		}
 	);
 	it( 'shows header actions only while there are unsaved changes', async () => {
 		setup();
 		const name = await siteName();
+		const header = screen
+			.getByRole( 'tabpanel' )
+			.querySelector< HTMLElement >( '[data-slot="panel-header"]' )!;
 		expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
 		fireEvent.change( name, { target: { value: 'Edited' } } );
-		expect( screen.getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeEnabled();
+		expect( within( header ).getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
+		expect( within( header ).getByRole( 'button', { name: 'Save' } ) ).toBeEnabled();
 		fireEvent.change( name, { target: { value: site.name } } );
 		expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Skills' } ) );
@@ -120,6 +117,39 @@ describe( 'site settings', () => {
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Instructions' } ) );
 		await screen.findByText( 'AGENTS.md' );
 		expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'releases a confirmed edit and preserves independent edits on later refreshes', async () => {
+		const { connector } = setup();
+		const name = await siteName();
+		const refreshName = ( value: string ) => {
+			connector.state.sites = [ { ...site, name: value, path: '/sites/' + value } ];
+			connector.emit( 'onSiteEvent', {
+				event: SITE_EVENTS.UPDATED,
+				siteId: site.id,
+				running: true,
+			} );
+		};
+		fireEvent.change( name, { target: { value: 'First rename' } } );
+		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeVisible();
+		const email = screen.getByRole( 'textbox', { name: 'Email' } );
+		fireEvent.change( email, { target: { value: 'new@example.com' } } );
+		refreshName( 'First rename' );
+		await waitFor( () =>
+			expect( screen.getByRole( 'textbox', { name: 'Site folder' } ) ).toHaveValue(
+				'/sites/First rename'
+			)
+		);
+		refreshName( 'Second rename' );
+		await waitFor( () => expect( name ).toHaveValue( 'Second rename' ) );
+		expect( email ).toHaveValue( 'new@example.com' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+		await waitFor( () =>
+			expect( connector.updateSite ).toHaveBeenCalledWith(
+				expect.objectContaining( { name: 'Second rename', adminEmail: 'new@example.com' } ),
+				undefined
+			)
+		);
 	} );
 
 	it( 'navigates from sidebar search to PHP version and saves the change', async () => {
@@ -152,31 +182,26 @@ describe( 'site settings', () => {
 	it( 'keeps the version selector enabled and turns automatic updates off when a version is chosen', async () => {
 		setup( { sites: [ { ...site, isWpAutoUpdating: false } ] } );
 		await siteName();
-		const toggle = screen.getByRole( 'switch', { name: 'Automatic updates' } );
 		const selector = screen.getByRole( 'combobox', { name: 'WordPress version' } );
 		await waitFor( () => expect( selector ).toHaveTextContent( '6.9' ) );
-		expect( toggle ).not.toBeChecked();
 		expect( selector ).toBeEnabled();
-		fireEvent.click( toggle );
+		await choose( 'WordPress version', /^Latest/ );
 		expect( selector ).toBeEnabled();
-		expect( selector ).toHaveTextContent( 'Auto-update' );
+		expect( selector ).toHaveTextContent( 'Latest (automatic)' );
 		expect( selector ).not.toHaveAttribute( 'data-placeholder' );
 		await choose( 'WordPress version', '6.9' );
-		expect( toggle ).not.toBeChecked();
 		expect( selector ).toHaveTextContent( '6.9' );
-		fireEvent.click( toggle );
-		expect( selector ).toHaveTextContent( 'Auto-update' );
+		await choose( 'WordPress version', /^Latest/ );
+		expect( selector ).toHaveTextContent( 'Latest (automatic)' );
 	} );
 
 	it( 'saves Latest as automatic updates rather than a pinned version', async () => {
 		const { connector } = setup( { sites: [ { ...site, isWpAutoUpdating: false } ] } );
 		await siteName();
 		const selector = screen.getByRole( 'combobox', { name: 'WordPress version' } );
-		expect( screen.getByRole( 'switch', { name: 'Automatic updates' } ) ).not.toBeChecked();
-		await choose( 'WordPress version', /^Auto-update/ );
-		expect( selector ).toHaveTextContent( 'Auto-update' );
+		await choose( 'WordPress version', /^Latest/ );
+		expect( selector ).toHaveTextContent( 'Latest (automatic)' );
 		expect( selector ).not.toHaveAttribute( 'data-placeholder' );
-		expect( screen.getByRole( 'switch', { name: 'Automatic updates' } ) ).toBeChecked();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 		await waitFor( () =>
 			expect( connector.updateSite ).toHaveBeenCalledWith(
@@ -194,7 +219,6 @@ describe( 'site settings', () => {
 		fireEvent.change( await siteName(), { target: { value: 'Renamed' } } );
 		const selector = screen.getByRole( 'combobox', { name: 'WordPress version' } );
 		await waitFor( () => expect( selector ).toHaveTextContent( 'Unknown version' ) );
-		expect( screen.getByRole( 'switch', { name: 'Automatic updates' } ) ).not.toBeChecked();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 		await waitFor( () =>
 			expect( connector.updateSite ).toHaveBeenCalledWith(
@@ -231,10 +255,15 @@ describe( 'site settings', () => {
 		}
 	} );
 
-	it( 'shows the local path read-only without site name or path copy buttons', async () => {
-		setup();
+	it( 'opens the read-only site folder without changing the site', async () => {
+		const { connector } = setup();
 		await siteName();
-		expect( screen.getByRole( 'textbox', { name: 'Local path' } ) ).toHaveAttribute( 'readonly' );
+		expect( screen.getByRole( 'textbox', { name: 'Site folder' } ) ).toHaveAttribute( 'readonly' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Open folder' } ) );
+		await waitFor( () =>
+			expect( connector.openSiteFolder ).toHaveBeenCalledExactlyOnceWith( 'one' )
+		);
+		expect( connector.updateSite ).not.toHaveBeenCalled();
 		expect( screen.queryByRole( 'button', { name: 'Copy local path' } ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'button', { name: 'Copy site name' } ) ).not.toBeInTheDocument();
 	} );
@@ -255,14 +284,17 @@ describe( 'site settings', () => {
 		setup();
 		await siteName();
 		const input = screen.getByLabelText( label, { selector: 'input' } );
-		const description = document.getElementById( input.getAttribute( 'aria-describedby' )! )!;
+		const help = input.getAttribute( 'aria-describedby' )
+			? document.getElementById( input.getAttribute( 'aria-describedby' )! )?.textContent ?? ''
+			: '';
 		const initialValue = ( input as HTMLInputElement ).value;
-		const help = description.textContent!;
 		fireEvent.change( input, { target: { value } } );
 		expect( input ).toHaveAttribute( 'aria-invalid', 'true' );
 		expect( input ).toHaveAccessibleDescription( message );
+		const description = document.getElementById( input.getAttribute( 'aria-describedby' )! )!;
 		expect( within( description ).getByRole( 'alert' ) ).toHaveTextContent( message );
-		expect( within( description ).getByText( help ) ).toHaveAttribute( 'aria-hidden', 'true' );
+		if ( help )
+			expect( within( description ).getByText( help ) ).toHaveAttribute( 'aria-hidden', 'true' );
 		expect( screen.getByRole( 'button', { name: /^Save$/ } ) ).toBeDisabled();
 		fireEvent.change( input, { target: { value: initialValue } } );
 		expect( input ).not.toHaveAttribute( 'aria-invalid' );
@@ -298,7 +330,7 @@ describe( 'site settings', () => {
 	it( 'opens an existing log inline even when logging is disabled', async () => {
 		const { connector } = setup( { logExists: true, section: 'debugging' } );
 		expect( await screen.findByRole( 'switch', { name: 'Debug log' } ) ).not.toBeChecked();
-		const link = await screen.findByRole( 'button', { name: 'Open log file' } );
+		const link = await screen.findByRole( 'button', { name: 'Open logs' } );
 		expect( link.closest( '[data-settings-row]' ) ).toHaveTextContent(
 			'Write PHP errors to wp-content/debug.log.'
 		);
@@ -312,27 +344,7 @@ describe( 'site settings', () => {
 			expect( screen.getByText( 'Write PHP errors to wp-content/debug.log.' ) ).toBeInTheDocument()
 		);
 		await waitFor( () => expect( connector.siteDebugLogExists ).toHaveBeenCalled() );
-		expect( screen.queryByRole( 'button', { name: 'Open log file' } ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'places the connection card first in General without submitting the site form', async () => {
-		const { connector } = setup( { signedIn: false } );
-		await siteName();
-		const login = await screen.findByRole( 'button', { name: 'Connect' } );
-		const card = login.closest( 'fieldset' )!;
-		expect( card ).toHaveTextContent( 'Do more with WordPress' );
-		expect( card.parentElement?.querySelector( 'fieldset' ) ).toBe( card );
-		expect( screen.queryByRole( 'button', { name: 'Discard' } ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
-		fireEvent.click( login );
-		await waitFor( () =>
-			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
-				'settings',
-				expect.any( Object )
-			)
-		);
-		expect( connector.updateSite ).not.toHaveBeenCalled();
+		expect( screen.queryByRole( 'button', { name: 'Open logs' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'opens the official documentation for each debugging setting', async () => {
@@ -354,7 +366,7 @@ describe( 'site settings', () => {
 	it( 'preserves edits across sections and supports subsequent saves', async () => {
 		const { connector, settingsParam } = setup();
 		fireEvent.change( await siteName(), { target: { value: 'Renamed' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Debug' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Development' } ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 		await waitFor( () =>
 			expect( connector.updateSite ).toHaveBeenCalledWith(
@@ -371,7 +383,7 @@ describe( 'site settings', () => {
 		await waitFor( () =>
 			expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument()
 		);
-		expect( settingsParam() ).toBe( 'debugging' );
+		expect( settingsParam() ).toBe( 'development' );
 	} );
 
 	it( 'cancels pending navigation when editing continues', async () => {
@@ -455,15 +467,15 @@ describe( 'site settings', () => {
 		setup( { section: 'php', sites: [ { ...site, phpVersion: '7.4' } ] } );
 		const version = await screen.findByRole( 'combobox', { name: 'PHP version' } );
 		expect( version ).toHaveTextContent( '7.4' );
-		expect( version ).toHaveAccessibleDescription( 'Native PHP will use 8.2' );
+		expect( version ).toHaveAccessibleDescription( 'This site will use PHP 8.2.' );
 	} );
 
 	it( 'pins the installed version when automatic updates are turned off', async () => {
 		const { connector } = setup( { sites: [ { ...site, isWpAutoUpdating: true } ] } );
 		await siteName();
 		const selector = screen.getByRole( 'combobox', { name: 'WordPress version' } );
-		await waitFor( () => expect( selector ).toHaveTextContent( 'Auto-update (6.9)' ) );
-		fireEvent.click( screen.getByRole( 'switch', { name: 'Automatic updates' } ) );
+		await waitFor( () => expect( selector ).toHaveTextContent( 'Latest (automatic)' ) );
+		await choose( 'WordPress version', '6.9' );
 		expect( selector ).toHaveTextContent( '6.9' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 		await waitFor( () =>

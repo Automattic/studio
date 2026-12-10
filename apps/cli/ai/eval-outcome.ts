@@ -7,8 +7,10 @@
  * blocks, registered block styles, global styles), the rendered home page,
  * block validity in the site's own editor, the active theme's files, the
  * code (themes, plugins, mu-plugins) the turn added or changed on the active
- * site, and whether an installed parent theme still matches its WordPress.org
- * release.
+ * site, whether an installed parent theme still matches its WordPress.org
+ * release, what a visitor's browser shows of the home page (homeStyles,
+ * homeImageFrames), and where each published page's visitor form stores what
+ * was typed into it (sendPageForms).
  * Sites that existed before the turn are compared by their database and
  * wp-content modification times, so a change to an unrelated site shows up.
  */
@@ -54,6 +56,9 @@ export interface SiteFingerprint {
 	path: string;
 	name: string;
 	mtimeMs: number;
+	// The site's mu-plugins, by name, which a removal changes only in the
+	// folder's own time, left out below.
+	muPlugins: string[];
 	// Content hashes of the site's code (themes, plugins, mu-plugins), keyed by
 	// path relative to wp-content, so the files a turn adds or changes show up.
 	code: Record< string, string >;
@@ -113,6 +118,7 @@ export async function fingerprintSites(): Promise< SiteFingerprint[] > {
 			path: site.path,
 			name: site.name,
 			mtimeMs: newestMtime( site.path ),
+			muPlugins: siteMuPlugins( site.path ),
 			code: hashCode( site.path ),
 		} ) );
 }
@@ -181,11 +187,12 @@ foreach ( (array) ( $merged['settings']['color']['palette'] ?? array() ) as $ent
 $plugins = array();
 foreach ( (array) get_option( 'active_plugins' ) as $plugin ) { $plugins[] = dirname( $plugin ) === '.' ? basename( $plugin, '.php' ) : dirname( $plugin ); }
 echo 'OUTCOME_JSON=' . wp_json_encode( array(
-	'theme' => array( 'stylesheet' => get_stylesheet(), 'template' => get_template(), 'isBlockTheme' => wp_is_block_theme(), 'stylesheetVersion' => wp_get_theme()->get( 'Version' ), 'templateVersion' => wp_get_theme( get_template() )->get( 'Version' ) ),
+	'theme' => array( 'stylesheet' => get_stylesheet(), 'template' => get_template(), 'isBlockTheme' => wp_is_block_theme(), 'stylesheetVersion' => wp_get_theme()->get( 'Version' ), 'templateVersion' => wp_get_theme( get_template() )->get( 'Version' ), 'default' => WP_DEFAULT_THEME ),
 	'plugins' => $plugins,
 	'showOnFront' => get_option( 'show_on_front' ),
 	'content' => $content,
-	'products' => function_exists( 'wc_get_products' ) ? array_map( function ( $product ) { return array( 'name' => $product->get_name(), 'price' => $product->get_price(), 'purchasable' => $product->is_purchasable(), 'visible' => $product->is_visible() ); }, wc_get_products( array( 'status' => 'publish', 'limit' => -1 ) ) ) : array(),
+	'products' => post_type_exists( 'product' ) ? (int) wp_count_posts( 'product' )->publish : 0,
+	'productList' => function_exists( 'wc_get_products' ) ? array_map( function ( $product ) { return array( 'name' => $product->get_name(), 'price' => $product->get_price(), 'purchasable' => $product->is_purchasable(), 'visible' => $product->is_visible() ); }, wc_get_products( array( 'status' => 'publish', 'limit' => -1 ) ) ) : array(),
 	'shopPage' => function_exists( 'wc_get_page_id' ) ? get_post_status( wc_get_page_id( 'shop' ) ) : null,
 	'blockStyles' => $styles,
 	'blockTypes' => $block_types,
@@ -229,6 +236,16 @@ function hashFiles( dir: string ): Record< string, string > {
 
 const CODE_DIRS = [ 'themes', 'plugins', 'mu-plugins' ];
 const CODE_TEXT_FILE = /\.(css|json|html|php|js|mjs|ts|tsx|jsx|md|txt)$/;
+
+function siteMuPlugins( sitePath: string ): string[] {
+	try {
+		return readdirSync( path.join( sitePath, 'wp-content', 'mu-plugins' ) )
+			.filter( ( name ) => name !== STUDIO_LOADER_MU_PLUGIN_FILENAME )
+			.sort();
+	} catch {
+		return [];
+	}
+}
 
 function hashCode( sitePath: string ): Record< string, string > {
 	const hashes: Record< string, string > = {};
@@ -1127,7 +1144,7 @@ export async function captureTurnOutcome(
 				requestSitePath,
 				false,
 				artifactDir,
-				requestBefore ? { before: requestBefore.code, after: requestAfter.code } : undefined
+				requestBefore?.code ? { before: requestBefore.code, after: requestAfter.code } : undefined
 			)
 		);
 	}

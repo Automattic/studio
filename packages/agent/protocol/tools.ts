@@ -333,6 +333,8 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		preview_list: __( 'List previews' ),
 		preview_update: __( 'Update preview' ),
 		preview_delete: __( 'Delete preview' ),
+		refresh_browser: __( 'Refresh preview' ),
+		offer_new_chat: __( 'Offer a new chat' ),
 		site_connected_remote_sites: __( 'List connected remote sites' ),
 		scaffold_theme: __( 'Scaffold theme' ),
 		take_screenshot: __( 'Take screenshot' ),
@@ -342,6 +344,9 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		need_for_speed: __( 'Audit performance' ),
 		rank_me_up: __( 'Audit SEO' ),
 		install_taxonomy_scripts: __( 'Install taxonomy scripts' ),
+		wpcom_request: __( 'WordPress.com API' ),
+		domain_lookup: __( 'Look up domains' ),
+		domain_change: __( 'Change domain' ),
 		send_feedback: __( 'Send feedback' ),
 		AskUserQuestion: __( 'Ask user' ),
 		Read: __( 'Read' ),
@@ -413,8 +418,6 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 	}
 	switch ( name ) {
 		case 'site_create':
-		case 'scaffold_theme':
-			return typeof input.name === 'string' ? input.name : '';
 		case 'site_info':
 		case 'site_start':
 		case 'site_stop':
@@ -434,6 +437,32 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		case 'wp_cli':
 			return typeof input.command === 'string' ? `wp ${ input.command }` : '';
 		case 'query_page':
+			return typeof input.url === 'string' ? input.url : '';
+		case 'domain_lookup':
+		case 'domain_change':
+			return [ input.action, input.domain ?? input.query ]
+				.filter( ( part ) => typeof part === 'string' )
+				.join( ' ' );
+		case 'scaffold_theme':
+			return typeof input.name === 'string' ? input.name : '';
+		case 'present_design_options':
+			return ( Array.isArray( input.options ) ? input.options : [] )
+				.map( ( option ) =>
+					option &&
+					typeof option === 'object' &&
+					typeof ( option as { label?: unknown } ).label === 'string'
+						? ( option as { label: string } ).label
+						: ''
+				)
+				.filter( Boolean )
+				.join( ' · ' );
+		case 'inspect_design':
+			return typeof input.url === 'string' ? input.url : '';
+		case 'validate_blocks':
+			if ( typeof input.filePath === 'string' ) {
+				return input.filePath.split( '/' ).slice( -2 ).join( '/' );
+			}
+			return __( 'inline content' );
 		case 'take_screenshot': {
 			if ( Array.isArray( input.url ) ) {
 				return input.url.join( ', ' );

@@ -13,7 +13,7 @@ import {
 	IconButton,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { GlobeIcon, PlusIcon, PlayIcon, UnlockIcon } from '@studio/ds/icons';
+import { PlusIcon, UnlockIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
@@ -96,6 +96,7 @@ export function ComposerSkeleton() {
 
 interface ComposerProps {
 	busy: boolean;
+	sendWhileWaitingForAnswer?: boolean;
 	steeringAvailable?: boolean;
 	isInterrupting?: boolean;
 	model: AiModelId;
@@ -128,17 +129,14 @@ interface ComposerProps {
 	ariaLabel?: string;
 	// The placeholder describes work in progress (e.g. the site starting).
 	placeholderBusy?: boolean;
-	// Offers the auto-start preference, for a chat on a local site.
-	canAutoStart?: boolean;
 	onStartSite?: () => void;
 	onStopSite?: () => void;
 	onAnnotate?: () => void;
 	annotationDisabled?: boolean;
 	siteActionDisabled?: boolean;
 	isSiteStarting?: boolean;
-	// The site the chat works on; a chat on the live site can switch back to local.
+	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
-	onEnvironmentChange?: ( environment: 'local' | 'live' ) => void;
 	// Where files can be dropped; the composer itself when absent.
 	dropTarget?: HTMLElement | null;
 	// The site whose preview annotations go out with the next message.
@@ -164,6 +162,7 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
 	{
 		busy,
+		sendWhileWaitingForAnswer = false,
 		steeringAvailable = false,
 		isInterrupting = false,
 		model,
@@ -183,7 +182,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		placeholder: placeholderOverride,
 		ariaLabel,
 		placeholderBusy = false,
-		canAutoStart = false,
 		onStartSite,
 		onStopSite,
 		onAnnotate,
@@ -191,7 +189,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteActionDisabled = false,
 		isSiteStarting = false,
 		environment = 'local',
-		onEnvironmentChange,
 		dropTarget,
 		annotationSiteId,
 		onModelChange,
@@ -232,7 +229,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const textareaRef = useRef< ComposerEditorHandle | null >( null );
 	const fileInputRef = useRef< HTMLInputElement | null >( null );
 	const insertedCursorRef = useRef< number | null >( null );
-	const commandListRef = useRef< HTMLDivElement | null >( null );
 	const pendingCommandRef = useRef< ( () => void ) | undefined >( undefined );
 	const slashListId = useId();
 	const draftEffectInitializedRef = useRef( false );
@@ -266,15 +262,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 
 	const { data: preferences } = useUserPreferences();
 	const savePreferences = useSaveUserPreferences();
-	const autoStartOn = canAutoStart && preferences?.autoStartSiteOnChat === true;
-	const setAutoStart = ( autoStartSiteOnChat: boolean ) =>
-		savePreferences.mutate( { autoStartSiteOnChat } );
 	// An older server doesn't know Auto, so its preferences leave it out.
 	const canAutoMode = ! isField && typeof preferences?.agentAutoMode === 'boolean';
 	const autoModeOn = canAutoMode && preferences?.agentAutoMode === true;
 	const setAutoMode = ( agentAutoMode: boolean ) => savePreferences.mutate( { agentAutoMode } );
 
-	// A chat on the live site doesn't work in the local site's folder.
+	// A chat on a live site doesn't work in a local site's folder.
 	const userSkills = useUserSkillCommands(
 		isField || environment === 'live' ? undefined : ownerSiteId
 	);
@@ -282,32 +275,40 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		value,
 		userSkills,
 		commands: getComposerCommands( {
-			canAutoStart,
 			panelCommand,
 			siteCommand,
 			canAnnotate: ! isField && !! onAnnotate,
 			canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
-			autoStartOn,
 			canAutoMode,
 			autoModeOn,
 			canChooseModel: showModelPicker && ! busy,
-			environment,
-			canChangeEnvironment: !! onEnvironmentChange,
 		} ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
 			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ) ||
-			( ( name === 'auto-start' || name === 'auto' ) &&
-				( ! preferences || savePreferences.isPending ) ) ||
-			( ( name === 'live' || name === 'local' ) && busy ),
+			( name === 'auto' && ( ! preferences || savePreferences.isPending ) ),
 	} );
+
+	const addSearch = sheet.addSearch;
+	const beforeAdd = addSearch ? value.slice( 0, addSearch.start ) : '';
+	const addPrefix = beforeAdd && ! /\s$/.test( beforeAdd ) ? beforeAdd + ' ' : beforeAdd;
+	const addTail = addSearch ? value.slice( addSearch.end ) : '';
+	const addSuffix = addTail && ! /^\s/.test( addTail ) ? ' ' + addTail : addTail;
+	const editorValue = addSearch?.fragment ? addPrefix + addSearch.fragment + addSuffix : value;
+
+	const closeCommandSheet = () => {
+		if ( addSearch?.fragment ) {
+			insertedCursorRef.current = addSearch.start;
+		}
+		sheet.close();
+	};
 
 	// Replaces the `/fragment` before the cursor: a skill lands as `/name`, an
 	// action runs and leaves the draft without its fragment.
 	const runCommand = ( name: string ) => {
-		sheet.close();
-		const start = textareaRef.current?.selectionStart ?? value.length;
-		const end = textareaRef.current?.selectionEnd ?? start;
+		closeCommandSheet();
+		const start = addSearch?.start ?? textareaRef.current?.selectionStart ?? value.length;
+		const end = addSearch?.end ?? textareaRef.current?.selectionEnd ?? start;
 		const isSkill = sheet.skills.some( ( skill ) => skill.name === name );
 		const draft = applyCommandToDraft( value, start, end, name, isSkill );
 		if ( ! isSkill ) {
@@ -323,12 +324,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				pendingCommandRef.current = () => setModelOpen( true );
 			} else if ( name === 'connect-provider' ) {
 				openSettings( 'providers', undefined, 'ai-providers' );
-			} else if ( name === 'local' ) {
-				onEnvironmentChange?.( name );
 			} else if ( name === 'panel' ) {
 				panelCommand?.run();
-			} else if ( name === 'auto-start' ) {
-				setAutoStart( true );
 			} else if ( name === 'auto' ) {
 				setAutoMode( ! autoModeOn );
 			} else if ( name === 'new' ) {
@@ -363,12 +360,19 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			textareaRef.current?.setSelectionRange( cursor, cursor );
 			insertedCursorRef.current = null;
 		}
-	}, [ value ] );
+	}, [ editorValue ] );
+
+	useLayoutEffect( () => {
+		if ( addSearch?.fragment === '' ) {
+			textareaRef.current?.setSelectionRange( addSearch.start, addSearch.end );
+			textareaRef.current?.focus();
+		}
+	}, [ addSearch ] );
 
 	const closeSheetOnFocusOut = ( event: FocusEvent< HTMLDivElement > ) => {
 		const next = event.relatedTarget;
-		if ( sheet.open && next && ! event.currentTarget.contains( next ) ) {
-			sheet.close();
+		if ( ( sheet.open || addSearch ) && next && ! event.currentTarget.contains( next ) ) {
+			closeCommandSheet();
 		}
 	};
 
@@ -383,6 +387,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
+		pendingDroppedImages,
 		onFileInputChange,
 	} = useDraftAttachments( {
 		initialAttachments: initialDraft.attachments,
@@ -392,6 +397,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef,
 	} );
 	const hasAttachments = attachments.length > 0;
+	const isAttachingImage = pendingDroppedImages > 0;
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const account = aiSettings?.accounts[ sessionProvider ];
@@ -492,6 +498,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			const sentNotes = draftEdit.editing ? [] : getStagedAnnotations( annotationSiteId );
 			if (
 				sending ||
+				isAttachingImage ||
 				( ! trimmed &&
 					attachments.length === 0 &&
 					sentNotes.length === 0 &&
@@ -577,6 +584,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			value,
 			draftKey,
 			sending,
+			isAttachingImage,
 			attachments,
 			blockingNotice,
 			isOutOfCredits,
@@ -600,6 +608,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			draftEdit.begin( { text: value, attachments, reply }, edit );
 			applyDraft( edit.draft );
 		},
+		reply,
 		setReply,
 		value,
 		setValue,
@@ -617,9 +626,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef.current?.focus();
 	}, [] );
 
-	const showStart = ! draftEdit.editing && ! busy && ! sending && ! hasContent && !! onStartSite;
-	const canSend = hasContent && ! sending;
-	const queueMessage = busy && ! ( answerQuestion && value.trim() );
+	const showStart =
+		! draftEdit.editing &&
+		! busy &&
+		! sending &&
+		! isAttachingImage &&
+		! hasContent &&
+		!! onStartSite;
+	const canSend = hasContent && ! sending && ! isAttachingImage;
+	const queueMessage = busy && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
 	const placeholder = answerQuestion
 		? __( 'Your answer' )
 		: placeholderOverride ??
@@ -634,17 +649,21 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		: __( 'Send message' );
 	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
-	const canUseInline = ! isField && ! reply && ! shownAttachments.length && ! draftEdit.editing;
+	const canUseInline =
+		! isField && ! reply && ! shownAttachments.length && ! isAttachingImage && ! draftEdit.editing;
 	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
 
 	return (
 		<Popover.Root
 			open={ sheet.open }
 			onOpenChange={ ( open, details ) => {
-				if ( open ) {
+				if ( details.reason === 'trigger-press' && ( ! addSearch || ! sheet.open ) ) {
+					const start = addSearch?.start ?? textareaRef.current?.selectionStart ?? value.length;
+					sheet.openAdd( start, addSearch?.end ?? textareaRef.current?.selectionEnd ?? start );
 					setModelOpen( false );
+				} else if ( ! open ) {
+					closeCommandSheet();
 				}
-				sheet.onOpenChange( open, details );
 			} }
 			onOpenChangeComplete={ ( open ) => {
 				const pending = pendingCommandRef.current;
@@ -715,16 +734,17 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							/>
 						</AttachmentChip>
 					) : null }
-					{ shownAttachments.length ? (
+					{ shownAttachments.length || isAttachingImage ? (
 						<AttachmentChips
 							attachments={ shownAttachments }
+							pendingDroppedImages={ pendingDroppedImages }
 							annotationsAttachment={ annotationsAttachment }
 							annotationSiteId={ annotationSiteId }
 							onRemove={ removeShownAttachment }
 						/>
 					) : null }
 					<div className={ styles.inputArea }>
-						{ value.length === 0 ? (
+						{ editorValue.length === 0 ? (
 							<span className={ styles.placeholder } aria-hidden="true">
 								<span className={ placeholderBusy ? 'studio-shimmer' : undefined }>
 									{ placeholder }
@@ -748,15 +768,34 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 										: __( 'Message WordPress Studio' ) ),
 								'aria-autocomplete': 'list',
 								'aria-haspopup': 'listbox',
-								'aria-expanded': sheet.open && ! sheet.addOpen,
-								'aria-controls': sheet.open && ! sheet.addOpen ? slashListId : undefined,
-								'aria-activedescendant':
-									! sheet.addOpen && sheet.activeCommand
-										? `${ slashListId }-${ sheet.activeCommand.value }`
-										: undefined,
+								'aria-expanded': sheet.open,
+								'aria-controls': sheet.open ? slashListId : undefined,
+								'aria-activedescendant': sheet.activeCommand
+									? `${ slashListId }-${ sheet.activeCommand.value }`
+									: undefined,
 							} }
-							value={ value }
+							value={ editorValue }
+							draftBeforeSearch={ addSearch ? value : undefined }
 							onChange={ ( text, endsInSkill ) => {
+								if ( addSearch ) {
+									const prefix = addSearch.fragment ? addPrefix : beforeAdd;
+									const suffix = addSearch.fragment ? addSuffix : addTail;
+									if ( text.startsWith( prefix ) && text.endsWith( suffix ) ) {
+										const fragment = text.slice( prefix.length, text.length - suffix.length );
+										if ( /^[\w-]+$/.test( fragment ) ) {
+											if ( prefix !== addPrefix || suffix !== addSuffix ) {
+												insertedCursorRef.current = addPrefix.length + fragment.length;
+											}
+											sheet.updateAdd( fragment );
+											return;
+										}
+										if ( ! fragment && addSearch.fragment ) {
+											sheet.updateAdd( '' );
+											return;
+										}
+									}
+									sheet.close();
+								}
 								setValue( text );
 								sheet.onDraftChange( endsInSkill ? text : null );
 							} }
@@ -767,7 +806,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								}
 								if (
 									sheet.open &&
-									! sheet.addOpen &&
 									handleCommandKey(
 										event,
 										sheet.groups,
@@ -781,7 +819,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								if ( event.key === 'Escape' && sheet.open ) {
 									return;
 								}
-								if ( event.key === 'Enter' && sheet.open ) {
+								if ( event.key === 'Escape' && addSearch ) {
+									event.preventDefault();
+									closeCommandSheet();
+									return;
+								}
+								if ( event.key === 'Enter' && ( sheet.open || addSearch ) ) {
 									event.preventDefault();
 									return;
 								}
@@ -806,26 +849,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					</div>
 					<div className={ styles.leftActions }>
 						<Popover.Trigger render={ addButton } />
-						{ autoStartOn ? (
-							<ModeChip
-								icon={ PlayIcon }
-								label={ __( 'Auto-start' ) }
-								onRemove={ () => setAutoStart( false ) }
-							/>
-						) : null }
 						{ autoModeOn ? (
 							<ModeChip
 								icon={ UnlockIcon }
 								label={ __( 'Auto' ) }
 								onRemove={ () => setAutoMode( false ) }
-							/>
-						) : null }
-						{ environment === 'live' ? (
-							<ModeChip
-								icon={ GlobeIcon }
-								label={ __( 'Live' ) }
-								disabled={ busy || draftEdit.editing }
-								onRemove={ () => onEnvironmentChange?.( 'local' ) }
 							/>
 						) : null }
 						<input
@@ -842,8 +870,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							<ModelPicker
 								open={ modelOpen }
 								onOpenChange={ ( open ) => {
-									if ( open && sheet.open ) {
-										sheet.close();
+									if ( open && ( sheet.open || addSearch ) ) {
+										closeCommandSheet();
 									}
 									setModelOpen( open );
 								} }
@@ -897,13 +925,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					highlighted={ sheet.highlight }
 					onHighlight={ sheet.setHighlight }
 					onSelect={ runCommand }
-					listRef={ commandListRef }
 					id={ slashListId }
 					anchor={ rootNode }
-					initialFocus={ () => ( sheet.addOpen ? commandListRef.current : false ) }
-					finalFocus={ () =>
-						modelOpen || pendingCommandRef.current ? false : textareaRef.current?.element ?? null
-					}
+					initialFocus={ false }
+					finalFocus={ () => {
+						const editor = textareaRef.current?.element;
+						return modelOpen || pendingCommandRef.current || editor === document.activeElement
+							? false
+							: editor ?? null;
+					} }
 				/>
 			</div>
 			<FamilySwitchConfirmDialog

@@ -91,13 +91,7 @@ async function choose( combobox: string, option: string ) {
 
 const row = ( id: string ) =>
 	document.querySelector< HTMLElement >( `[data-setting-id="${ id }"]` )!;
-// The site form stays mounted (hidden) in Studio scope, with its own connection card.
-const studioConnect = async () => {
-	await screen.findAllByRole( 'button', { name: 'Connect' } );
-	return screen
-		.getAllByRole( 'button', { name: 'Connect' } )
-		.find( ( button ) => ! button.closest( 'form' ) )!;
-};
+const accountButton = () => screen.findByRole( 'button', { name: 'Log in or create account' } );
 const searchBox = () => screen.getByRole( 'textbox', { name: 'Search settings' } );
 
 describe( 'WordPress Studio settings', () => {
@@ -159,6 +153,8 @@ describe( 'WordPress Studio settings', () => {
 		{ autoCollapseSites: false },
 		{ sidebarPinnedSort: 'manual' as const },
 		{ sidebarSiteSort: 'status' as const },
+		{ sidebarLiveSiteSort: 'status' as const },
+		{ sidebarLiveSiteOrder: [ 'one' ] },
 		{ sidebarGroupOrder: [ 'pinned', 'recent', 'sites' ] },
 		{ sidebarChatSort: 'manual' as const },
 	] )( 'enables interface reset for changed preferences: %j', async ( preferences ) => {
@@ -173,6 +169,7 @@ describe( 'WordPress Studio settings', () => {
 		const { connector } = await setup( {
 			preferences: {
 				sidebarPinnedSort: 'manual',
+				sidebarLiveSiteSort: 'status',
 				sidebarSiteSort: 'status',
 				sidebarGroupOrder: [ 'recent', 'custom-client', 'sites', 'pinned' ],
 				sidebarSections,
@@ -185,6 +182,7 @@ describe( 'WordPress Studio settings', () => {
 		await waitFor( () => {
 			expect( connector.state.preferences ).toMatchObject( {
 				sidebarPinnedSort: 'type',
+				sidebarLiveSiteSort: 'name',
 				sidebarSiteSort: 'manual',
 				sidebarGroupOrder: [],
 				sidebarSections,
@@ -261,47 +259,80 @@ describe( 'WordPress Studio settings', () => {
 		await waitFor( () => expect( localStorage.getItem( SIDEBAR_PANEL_STORAGE_KEY ) ).toBeNull() );
 	} );
 
-	it( 'starts WordPress.com signup from the launch card and hides it after sign-in', async () => {
+	it( 'opens the WordPress.com account page directly from General', async () => {
 		const { connector } = await setup( { signedIn: false } );
-		let finishLogin!: () => void;
-		connector.authenticate.mockImplementation(
-			() =>
-				new Promise< void >( ( resolve ) => {
-					finishLogin = resolve;
-				} )
-		);
-		const connect = await studioConnect();
-		expect( connect.closest( '[data-settings-row]' ) ).toHaveTextContent(
-			'Do more with WordPress'
-		);
-		fireEvent.click( connect );
-		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledOnce() );
-		expect( connect ).not.toHaveAttribute( 'aria-busy', 'true' );
-		expect( connect ).toBeEnabled();
-		connector.state.user = TEST_USER;
-		await act( async () => finishLogin() );
+		fireEvent.click( await accountButton() );
 		await waitFor( () =>
-			expect( screen.queryByRole( 'button', { name: 'Connect' } ) ).not.toBeInTheDocument()
+			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
+				true,
+				'settings',
+				expect.objectContaining( { placement: 'settings_account', account_choice: 'browser' } )
+			)
 		);
-		expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-			true,
-			'settings',
-			expect.any( Object )
-		);
+		const account = await screen.findByRole( 'group', { name: 'Account' } );
+		expect( within( account ).getByText( TEST_USER.displayName ) ).toBeVisible();
+		expect( within( account ).getByText( TEST_USER.email ) ).toBeVisible();
+		expect( within( account ).getByRole( 'button', { name: 'Log out' } ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'dialog', { name: 'Do more with WordPress' } )
+		).not.toBeInTheDocument();
 	} );
 
-	it( 'keeps the launch card available when connection fails', async () => {
-		const { connector } = await setup( { signedIn: false } );
-		connector.authenticate.mockRejectedValue( new Error( 'Connection failed' ) );
-		fireEvent.click( await studioConnect() );
-		expect( await screen.findByText( 'Connection failed' ) ).toBeVisible();
-		expect( await studioConnect() ).toBeEnabled();
-	} );
-
-	it( 'hides the launch card for connected accounts', async () => {
+	it( 'shows the signed-in account avatar alongside the account name', async () => {
 		await setup();
-		await screen.findByRole( 'combobox', { name: 'Language' } );
-		expect( screen.queryByRole( 'button', { name: 'Connect' } ) ).not.toBeInTheDocument();
+		const account = await screen.findByRole( 'group', { name: 'Account' } );
+		expect( within( account ).getByText( TEST_USER.displayName ) ).toBeVisible();
+		await waitFor( () =>
+			expect( account.querySelector( 'img' ) ).toHaveAttribute(
+				'src',
+				expect.stringContaining( 'https://www.gravatar.com/avatar/' )
+			)
+		);
+	} );
+
+	it( 'can retry authentication from General', async () => {
+		const { connector } = await setup( { signedIn: false } );
+		connector.authenticate.mockRejectedValueOnce( new Error( 'Connection failed' ) );
+		const login = await accountButton();
+		fireEvent.click( login );
+		expect( await screen.findByText( 'Connection failed' ) ).toBeVisible();
+		fireEvent.click( login );
+		expect( await screen.findByRole( 'button', { name: 'Log out' } ) ).toBeVisible();
+	} );
+
+	it( 'confirms logout, allows retry, and returns to the logged-out row', async () => {
+		const { connector } = await setup();
+		const logout = await screen.findByRole( 'button', { name: 'Log out' } );
+		const confirm = async () => {
+			fireEvent.click( logout );
+			return within(
+				await screen.findByRole( 'alertdialog', { name: 'Log out of WordPress.com?' } )
+			);
+		};
+		let dialog = await confirm();
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Cancel' } ) );
+		expect( connector.logout ).not.toHaveBeenCalled();
+		connector.logout.mockRejectedValueOnce( new Error( 'Try again' ) );
+		dialog = await confirm();
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Log out' } ) );
+		expect( await dialog.findByText( 'Try again' ) ).toBeVisible();
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Log out' } ) );
+		expect(
+			await screen.findByRole( 'button', { name: 'Log in or create account' } )
+		).toBeVisible();
+		expect( connector.logout ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it.each( [
+		[ 'Manage account', 'https://my.wordpress.com/me/account' ],
+		[ 'Manage sites', 'https://my.wordpress.com/sites' ],
+	] )( 'opens %s from the account menu', async ( label, url ) => {
+		const { connector } = await setup();
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'WordPress.com account actions' } )
+		);
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: label } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith( url );
 	} );
 
 	it.each( [
@@ -333,22 +364,6 @@ describe( 'WordPress Studio settings', () => {
 		);
 	} );
 
-	it( 'shows the System group without account actions when logged in', async () => {
-		await setup();
-		await screen.findByRole( 'combobox', { name: 'Language' } );
-		expect( screen.queryByText( TEST_USER.email ) ).not.toBeInTheDocument();
-		expect( screen.queryByText( TEST_USER.displayName ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'tab', { name: 'Account' } ) ).not.toBeInTheDocument();
-		const general = screen.getByRole( 'tabpanel', { name: 'General' } );
-		expect( within( general ).getByRole( 'group', { name: 'System' } ) ).toBeVisible();
-		expect(
-			within( general ).queryByRole( 'button', { name: 'Log out' } )
-		).not.toBeInTheDocument();
-		expect(
-			within( general ).queryByRole( 'button', { name: 'Connect' } )
-		).not.toBeInTheDocument();
-	} );
-
 	it( 'shows the System heading when logged out', async () => {
 		await setup( { signedIn: false } );
 		expect( await screen.findByRole( 'group', { name: 'System' } ) ).toBeVisible();
@@ -371,55 +386,42 @@ describe( 'WordPress Studio settings', () => {
 		expect( screen.queryByText( '2 of 10 preview sites used' ) ).not.toBeInTheDocument();
 	} );
 
-	it.each( [
-		[ 'Create account', true ],
-		[ 'Log in', false ],
-	] as const )( 'opens the %s flow from Previews settings', async ( label, signup ) => {
+	it( 'opens the WordPress.com account page from Previews settings', async () => {
 		const { connector } = await setup( { section: 'sharing', signedIn: false } );
 		expect( await screen.findByRole( 'tab', { name: 'Previews' } ) ).toHaveAttribute(
 			'aria-selected',
 			'true'
 		);
 		expect( await screen.findByRole( 'heading', { name: 'Share your WordPress' } ) ).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: label } ) );
-		await waitFor( () =>
-			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				signup,
-				'previews_tab',
-				expect.any( Object )
-			)
-		);
-	} );
-
-	it( 'connects a signed-out account from General', async () => {
-		const { connector } = await setup( { signedIn: false } );
-		expect( screen.queryByRole( 'tab', { name: 'Account' } ) ).not.toBeInTheDocument();
-		fireEvent.click( await studioConnect() );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
 				true,
-				'settings',
-				expect.any( Object )
+				'previews_tab',
+				expect.objectContaining( { placement: 'settings_sharing', account_choice: 'browser' } )
 			)
 		);
 	} );
 
-	it( 'disables Connect while offline', async () => {
+	it( 'explains unavailable authentication while offline', async () => {
 		const online = vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
 		try {
 			await setup( { signedIn: false } );
-			expect( await studioConnect() ).toBeDisabled();
+			expect( await accountButton() ).toBeDisabled();
+			expect(
+				screen.getByText( 'Connect to the internet to log in or create an account.' )
+			).toBeVisible();
 		} finally {
 			online.mockRestore();
 		}
 	} );
 
-	it( 'offers Default, the installed editors and a saved editor that is gone', async () => {
+	it( 'offers auto-detection, the installed editors and a saved editor that is gone', async () => {
 		const { connector } = await setup( { preferences: { editor: 'cursor' } } );
 		fireEvent.click( await screen.findByRole( 'combobox', { name: 'Code editor' } ) );
 		const options = await screen.findAllByRole( 'option' );
 		expect( options.map( ( option ) => option.textContent ) ).toEqual( [
-			'System',
+			'Auto-detect',
 			supportedEditorConfig.cursor.label(),
 			supportedEditorConfig.vscode.label(),
 		] );
@@ -615,9 +617,9 @@ describe( 'WordPress Studio settings', () => {
 			'General',
 			'Appearance',
 			'Models',
+			'Agents',
 			'Hosting',
 			'Usage',
-			'Agents',
 			'Previews',
 			'Skills',
 			'Instructions',
@@ -936,7 +938,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		const connect = await within( await findProviderRow( 'wpcom-provider' ) ).findByRole(
 			'button',
 			{
-				name: 'Connect to WordPress.com',
+				name: 'Log in or create account',
 			}
 		);
 		await waitFor( () => expect( connect ).toBeEnabled() );
@@ -948,7 +950,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( connect );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledWith(
-				false,
+				true,
 				'settings',
 				expect.any( Object )
 			)
@@ -964,7 +966,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( screen.queryByRole( 'tab', { name: 'Usage' } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'keeps the Connect label without a spinner while WordPress.com OAuth is pending', async () => {
+	it( 'keeps the account action available without a spinner while WordPress.com OAuth is pending', async () => {
 		let finishLogin!: () => void;
 		const { connector } = await setup( {
 			section: 'ai',
@@ -975,14 +977,12 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		} );
 		const connect = await within( await findProviderRow( 'wpcom-provider' ) ).findByRole(
 			'button',
-			{ name: 'Connect to WordPress.com' }
+			{ name: 'Log in or create account' }
 		);
 		await waitFor( () => expect( connect ).toBeEnabled() );
 		fireEvent.click( connect );
 		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledOnce() );
-		expect( connect ).toHaveAccessibleName( 'Connect to WordPress.com' );
 		expect( connect ).not.toHaveAttribute( 'aria-busy', 'true' );
-		expect( connect.querySelector( '[role="status"]' ) ).toBeNull();
 		expect( connect ).toBeEnabled();
 		fireEvent.click( connect );
 		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledTimes( 2 ) );
@@ -1014,6 +1014,64 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 	} );
 
+	it( 'turns WordPress.com tiers off without disabling the last enabled tier', async () => {
+		const catalog = [
+			{ id: 'fast', label: 'Fast', supportsImages: false, recommended: true },
+			{ id: 'balanced', label: 'Balanced', supportsImages: true, recommended: true },
+		] as const;
+		const settings = aiSettings( 'wpcom', [ 'wpcom' ] );
+		settings.accounts.wpcom = { connected: true, method: 'sign-in', models: [ ...catalog ] };
+		const { connector, user } = await setup( {
+			section: 'ai',
+			overrides: {
+				getAiSettings: async () => settings,
+				listProviderModels: async () => [ ...catalog ],
+				selectProviderModels: async ( _, models ) => ( {
+					...settings,
+					accounts: { ...settings.accounts, wpcom: { connected: true, method: 'sign-in', models } },
+				} ),
+			},
+		} );
+		const models = within( await screen.findByRole( 'group', { name: 'WordPress.com models' } ) );
+		const balanced = models.getByRole( 'switch', { name: 'Balanced' } );
+		await waitFor( () => expect( balanced ).toBeEnabled() );
+		await user.click( balanced );
+		expect( connector.selectProviderModels ).toHaveBeenCalledWith( 'wpcom', [ catalog[ 0 ] ] );
+		await waitFor( () =>
+			expect( models.getByRole( 'switch', { name: 'Fast' } ) ).toHaveAttribute(
+				'aria-disabled',
+				'true'
+			)
+		);
+		expect( balanced ).not.toBeChecked();
+	} );
+
+	it( 'marks the WordPress.com tiers the account has no credits for', async () => {
+		const catalog = [
+			{ id: 'fast', label: 'Fast', supportsImages: false, recommended: true },
+			{ id: 'balanced', label: 'Balanced', supportsImages: true, recommended: true },
+		] as const;
+		const settings = aiSettings( 'wpcom', [ 'wpcom' ] );
+		settings.accounts.wpcom = { connected: true, method: 'sign-in', models: [ ...catalog ] };
+		await setup( {
+			section: 'ai',
+			overrides: {
+				getAiSettings: async () => settings,
+				listProviderModels: async () => [ ...catalog ],
+				getStudioAssistantQuota: async () =>
+					( { costCap: 100, costUsage: 0, purchasedRemaining: 0 } ) as never,
+			},
+		} );
+		const models = within( await screen.findByRole( 'group', { name: 'WordPress.com models' } ) );
+		await waitFor( () =>
+			expect( models.getByRole( 'switch', { name: 'Balanced' } ) ).toBeEnabled()
+		);
+		expect( models.getAllByRole( 'img', { name: 'Needs credits' } ) ).toHaveLength( 1 );
+		expect( models.getByText( 'Balanced' ) ).toContainElement(
+			models.getByRole( 'img', { name: 'Needs credits' } )
+		);
+	} );
+
 	it( 'waits for completed WordPress.com OAuth before selecting its provider', async () => {
 		const { connector } = await setup( {
 			section: 'ai',
@@ -1023,14 +1081,14 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		const connect = await within( await findProviderRow( 'wpcom-provider' ) ).findByRole(
 			'button',
 			{
-				name: 'Connect to WordPress.com',
+				name: 'Log in or create account',
 			}
 		);
 		await waitFor( () => expect( connect ).toBeEnabled() );
 		fireEvent.click( connect );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledWith(
-				false,
+				true,
 				'settings',
 				expect.any( Object )
 			)
@@ -1039,7 +1097,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		act( () => connector.emit( 'onAuthStateChanged' ) );
 		await waitFor( () => expect( connector.setAiProvider ).toHaveBeenCalledWith( 'wpcom' ) );
 		const manage = await within( providerRow( 'wpcom-provider' ) ).findByRole( 'button', {
-			name: 'Manage AI credits',
+			name: 'View usage',
 		} );
 		fireEvent.click( manage );
 		expect( await screen.findByRole( 'tab', { name: 'Usage', selected: true } ) ).toBeVisible();
@@ -1051,18 +1109,14 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		const connect = await within( await findProviderRow( 'wpcom-provider' ) ).findByRole(
 			'button',
 			{
-				name: 'Connect to WordPress.com',
+				name: 'Log in or create account',
 			}
 		);
 		await waitFor( () => expect( connect ).toBeEnabled() );
 		fireEvent.click( connect );
 		await screen.findByText( 'Unable to connect' );
 		expect( connector.setAiProvider ).not.toHaveBeenCalled();
-		expect(
-			within( providerRow( 'wpcom-provider' ) ).getByRole( 'button', {
-				name: 'Connect to WordPress.com',
-			} )
-		).toBeEnabled();
+		expect( connect ).toBeEnabled();
 	} );
 
 	it( 'switches between connected hosting defaults independently of the AI provider', async () => {
@@ -1134,21 +1188,48 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 	} );
 
-	it( 'shows empty defaults and selects the connected host that creates sites over a stale choice', async () => {
+	it( 'shows model defaults after connecting the first provider with models', async () => {
+		await setup( {
+			section: 'providers',
+			signedIn: false,
+			overrides: { getAiSettings: async () => aiSettings() },
+		} );
+		const available = await screen.findByRole( 'group', { name: 'Available model providers' } );
+		const anthropic = await within( available ).findByRole( 'group', { name: 'Anthropic' } );
+		expect( screen.queryByRole( 'group', { name: 'Defaults' } ) ).not.toBeInTheDocument();
+		fireEvent.click( within( anthropic ).getByRole( 'button', { name: 'Connect' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
+		const connection = await screen.findByRole( 'dialog', { name: 'Anthropic API key' } );
+		fireEvent.change(
+			within( connection ).getByLabelText( 'Anthropic API key', { selector: 'input' } ),
+			{
+				target: { value: 'test-key' },
+			}
+		);
+		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Connect' } ) );
+		const defaults = await screen.findByRole( 'group', { name: 'Defaults' } );
+		expect( within( defaults ).getByRole( 'button', { name: 'Chat provider' } ) ).toHaveTextContent(
+			'Anthropic'
+		);
+	} );
+
+	it( 'hides model defaults when a connected provider offers no models', async () => {
+		await setup( {
+			section: 'providers',
+			signedIn: false,
+			overrides: { getAiSettings: async () => aiSettings( 'local-llm', [ 'local-llm' ] ) },
+		} );
+		expect( await screen.findByRole( 'group', { name: 'Connected' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'group', { name: 'Defaults' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'selects the connected host that creates sites over a stale choice', async () => {
 		const { connector } = await setup( {
 			section: 'providers',
 			signedIn: false,
 			preferences: { defaultHostingProvider: 'spacefast' },
 			overrides: { getAiSettings: async () => aiSettings( 'wpcom', [] ) },
 		} );
-		const ai = screen.getByRole( 'button', { name: 'Chat provider' } );
-		await waitFor( () => expect( ai ).toHaveTextContent( 'Connect provider' ) );
-		expect( ai ).toBeEnabled();
-		fireEvent.click( ai );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Anthropic' } ) );
-		const connection = await screen.findByRole( 'dialog', { name: 'Connect to Anthropic' } );
-		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Cancel' } ) );
-		expect( connector.setAiProvider ).not.toHaveBeenCalled();
 		await selectProviderSection( 'Hosting' );
 		const hosting = screen.getByRole( 'combobox', { name: 'Default hosting provider' } );
 		// SSH needs no account, but only connects sites the user already has: it isn't implied.
@@ -1203,7 +1284,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		} );
 		await selectProviderSection( 'Hosting' );
 		const hosting = await findProviderRow( 'wpcom-hosting' );
-		const login = within( hosting ).getByRole( 'button', { name: 'Connect to WordPress.com' } );
+		const login = within( hosting ).getByRole( 'button', { name: 'Log in to WordPress.com' } );
 		await waitFor( () => expect( login ).toBeEnabled() );
 		fireEvent.click( login );
 		await waitFor( () =>
@@ -1267,12 +1348,10 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 	it( 'signs in to ChatGPT in the browser', async () => {
 		const { connector } = await setup( { section: 'ai' } );
 		fireEvent.click(
-			await within( await findProviderRow( 'openai-provider' ) ).findByRole( 'button', {
-				name: 'Connect',
+			await within( await findProviderRow( 'chatgpt-provider' ) ).findByRole( 'button', {
+				name: 'Sign in with ChatGPT',
 			} )
 		);
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Use ChatGPT' } ) );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Continue to ChatGPT' } ) );
 		await waitFor( () =>
 			expect( connector.connectProvider ).toHaveBeenCalledWith( 'openai', 'chatgpt', {
 				state: 'state-1',
@@ -1285,15 +1364,31 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		[ 'gemini', 'Gemini API key', false ],
 		[ 'meta', 'Meta API key', false ],
 		[ 'openrouter', 'OpenRouter API key', true ],
-		[ 'xai', 'xAI API key', true ],
+		[ 'xai', 'xAI API key', false ],
 	] as const )( 'connects %s using its API key', async ( id, label, choose ) => {
 		const { connector } = await setup( { section: 'ai' } );
-		fireEvent.click(
-			within( await findProviderRow( id + '-provider' ) ).getByRole( 'button', { name: 'Connect' } )
-		);
+		connector.connectProvider.mockResolvedValue( aiSettings( 'wpcom', [ id ] ) );
+		const row = within( await findProviderRow( id + '-provider' ) );
+		fireEvent.click( row.getByRole( 'button', { name: 'Learn more' } ) );
+		const helpUrl = connector.openExternalUrl.mock.calls.at( -1 )?.[ 0 ];
+		expect( helpUrl ).toBeTruthy();
+		connector.openExternalUrl.mockClear();
+		fireEvent.click( row.getByRole( 'button', { name: 'Connect' } ) );
 		if ( choose )
 			fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
-		const dialog = await screen.findByRole( 'dialog', { name: 'API key' } );
+		const dialog = await screen.findByRole( 'dialog', {
+			name: id === 'gemini' ? 'Google Gemini API key' : id === 'openrouter' ? 'API key' : label,
+		} );
+		if ( id !== 'openrouter' ) {
+			expect( dialog ).toHaveAccessibleDescription(
+				expect.stringContaining( 'then paste it below.' )
+			);
+		}
+		const help = within( dialog ).getByRole( 'button', { name: 'Learn more' } );
+		expect( help ).toHaveAttribute( 'data-variant', 'outline' );
+		fireEvent.click( help );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith( helpUrl );
+		expect( dialog ).toBeVisible();
 		const input = within( dialog ).getByLabelText( label );
 		expect( input ).toHaveAttribute( 'type', 'password' );
 		fireEvent.change( input, { target: { value: 'test-key' } } );
@@ -1303,22 +1398,37 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				apiKey: 'test-key',
 			} )
 		);
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toContainEqual(
+				expect.objectContaining( {
+					id: `provider-connected-${ id }`,
+					intent: 'success',
+					durationMs: 0,
+				} )
+			)
+		);
 	} );
 	it.each( [
 		[ 'github-copilot', 'github', undefined ],
-		[ 'xai', 'grok', 'Sign in with Grok' ],
+		[ 'xai', 'grok', undefined ],
 		[ 'openrouter', 'sign-in', 'Sign in with OpenRouter' ],
 	] as const )( 'starts the registered browser sign-in for %s', async ( id, method, choice ) => {
 		const { connector } = await setup( { section: 'ai' } );
 		connector.connectProvider.mockImplementation( () => new Promise( () => {} ) );
 		fireEvent.click(
-			within( await findProviderRow( id + '-provider' ) ).getByRole( 'button', { name: 'Connect' } )
+			within(
+				await findProviderRow( id === 'xai' ? 'grok-provider' : id + '-provider' )
+			).getByRole( 'button', { name: id === 'xai' ? 'Sign in with Grok Build' : 'Connect' } )
 		);
 		if ( choice ) fireEvent.click( await screen.findByRole( 'button', { name: choice } ) );
 		await waitFor( () =>
 			expect( connector.startProviderConnect ).toHaveBeenCalledWith( id, method )
 		);
-		fireEvent.click( await screen.findByRole( 'button', { name: /^Continue to / } ) );
+		const continueButton = await screen.findByRole( 'button', {
+			name: id === 'github-copilot' ? 'Continue on GitHub' : /^Continue to /,
+		} );
+		await waitFor( () => expect( continueButton ).toBeEnabled() );
+		fireEvent.click( continueButton );
 		await waitFor( () =>
 			expect(
 				connector.connectProvider.mock.calls.some(
@@ -1327,30 +1437,29 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			).toBe( true )
 		);
 	} );
-	it( 'returns to Providers to connect with an API key after cancelling ChatGPT sign-in', async () => {
+	it( 'keeps Settings open during ChatGPT sign-in and lets you cancel to use an API key', async () => {
 		const { connector } = await setup( { section: 'ai' } );
 		connector.connectProvider.mockImplementation( async ( _provider, method ) =>
 			method === 'chatgpt' ? new Promise( () => {} ) : aiSettings( 'wpcom', [ 'openai' ] )
 		);
-		const connect = async () =>
-			fireEvent.click(
-				await within( await findProviderRow( 'openai-provider' ) ).findByRole( 'button', {
-					name: 'Connect',
-				} )
-			);
-		await connect();
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Use ChatGPT' } ) );
-		await screen.findByRole( 'button', { name: 'Continue to ChatGPT' } );
-		expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
-		expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
-		await connect();
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
+		const chatgpt = await findProviderRow( 'chatgpt-provider' );
+		fireEvent.click( within( chatgpt ).getByRole( 'button', { name: 'Sign in with ChatGPT' } ) );
+		await within( chatgpt ).findByRole( 'button', { name: 'Retry' } );
+		expect( screen.getByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'dialog', { name: 'Connect to ChatGPT' } )
+		).not.toBeInTheDocument();
+		fireEvent.click( within( chatgpt ).getByRole( 'button', { name: 'Cancel' } ) );
+		fireEvent.click(
+			within( await findProviderRow( 'openai-provider' ) ).getByRole( 'button', {
+				name: 'Connect',
+			} )
+		);
 		fireEvent.change( await screen.findByLabelText( 'OpenAI API key', { selector: 'input' } ), {
 			target: { value: 'sk-proj-key' },
 		} );
 		fireEvent.click(
-			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'dialog', { name: 'OpenAI API key' } ) ).getByRole( 'button', {
 				name: 'Connect',
 			} )
 		);
@@ -1360,6 +1469,49 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				apiKey: 'sk-proj-key',
 			} )
 		);
+	} );
+
+	it( 'warns before ChatGPT sign-in replaces a saved OpenAI API key', async () => {
+		const saved = aiSettings( 'wpcom', [ 'openai' ] );
+		saved.accounts.openai = { connected: true, method: 'api-key', summary: 'test' };
+		const { connector } = await setup( {
+			section: 'ai',
+			overrides: { getAiSettings: async () => saved },
+		} );
+		const row = await findProviderRow( 'chatgpt-provider' );
+		fireEvent.click( within( row ).getByRole( 'button', { name: 'Sign in with ChatGPT' } ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Connect to ChatGPT' } );
+		expect( dialog ).toHaveTextContent( 'Signing in replaces the connected OpenAI API key.' );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		expect( screen.getByRole( 'dialog', { name: 'Settings', hidden: true } ) ).toBeVisible();
+	} );
+
+	it( 'keeps saved sign-in connections manageable on API-key-only hosts', async () => {
+		const saved = aiSettings( 'wpcom', [ 'openai', 'xai' ] );
+		saved.accounts.openai = { connected: true, method: 'chatgpt' };
+		saved.accounts.xai = { connected: true, method: 'grok' };
+		await setup( {
+			section: 'ai',
+			overrides: {
+				getAiSettings: async () => saved,
+				capabilities: {
+					nativeFolderPicker: false,
+					annotatePreview: false,
+					studioLogs: false,
+					loopbackSignIn: false,
+					remoteChats: false,
+					localMachine: false,
+					globalSkills: true,
+					skillEditing: true,
+				},
+			},
+		} );
+		const chatgpt = await findProviderRow( 'chatgpt-provider' );
+		const grok = await findProviderRow( 'grok-provider' );
+		expect( within( grok ).getByRole( 'button', { name: 'Grok Build actions' } ) ).toBeVisible();
+		fireEvent.click( within( chatgpt ).getByRole( 'button', { name: 'ChatGPT actions' } ) );
+		expect( await screen.findByRole( 'menuitem', { name: 'Disconnect' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'menuitem', { name: /sign in/i } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'offers only an OpenAI API key where a ChatGPT sign-in can’t come back', async () => {
@@ -1374,6 +1526,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 					localMachine: false,
 					globalSkills: true,
 					skillEditing: true,
+					remoteChats: true,
 				},
 			},
 		} );
@@ -1383,9 +1536,9 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			} )
 		);
 		expect( await screen.findByLabelText( 'OpenAI API key', { selector: 'input' } ) ).toBeVisible();
-		expect( screen.queryByRole( 'button', { name: 'Use ChatGPT' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'group', { name: 'ChatGPT' } ) ).not.toBeInTheDocument();
 		fireEvent.click(
-			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'dialog', { name: 'OpenAI API key' } ) ).getByRole( 'button', {
 				name: 'Cancel',
 			} )
 		);
@@ -1427,11 +1580,16 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( screen.queryByLabelText( 'Anthropic API key' ) ).not.toBeInTheDocument();
 		fireEvent.click( connect );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
+		expect(
+			screen.getByRole( 'dialog', { name: 'Anthropic API key' } )
+		).toHaveAccessibleDescription(
+			expect.stringMatching( /Create a key in the Claude Console\s*, then paste it below./ )
+		);
 		const input = await screen.findByLabelText( 'Anthropic API key', { selector: 'input' } );
 		expect( input ).toHaveAttribute( 'type', 'password' );
 		fireEvent.change( input, { target: { value: '  personal-key  ' } } );
 		fireEvent.click(
-			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'dialog', { name: 'Anthropic API key' } ) ).getByRole( 'button', {
 				name: 'Connect',
 			} )
 		);
@@ -1501,11 +1659,9 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				address: 'localhost:11434',
 			} )
 		);
-		expect(
-			await within( await findProviderRow( 'local-llm-provider' ) ).findByText(
-				'http://localhost:11434'
-			)
-		).toBeVisible();
+		const connectedRow = within( await findProviderRow( 'local-llm-provider' ) );
+		expect( await connectedRow.findByText( 'Connected' ) ).toBeVisible();
+		expect( connectedRow.getByText( /http:\/\/localhost:11434/ ) ).toBeVisible();
 	} );
 
 	it( 'connects with the method the user picks', async () => {
@@ -1554,7 +1710,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( input ).toHaveAttribute( 'type', 'password' );
 		fireEvent.change( input, { target: { value: '  test-key  ' } } );
 		const save = () =>
-			within( screen.getByRole( 'dialog', { name: 'API key' } ) ).getByRole( 'button', {
+			within( screen.getByRole( 'dialog', { name: 'Anthropic API key' } ) ).getByRole( 'button', {
 				name: 'Save',
 			} );
 		fireEvent.click( save() );

@@ -26,8 +26,11 @@ export interface StudioSiteSelectedData {
 	// Local site id. Optional: events written before it existed carry only the
 	// path, and consumers fall back to path resolution for those.
 	siteId?: string;
-	remote?: boolean;
+	// A remote site, as `<provider>:<id>`. Read it with `remoteSiteIdOf`, which also
+	// reads the WordPress.com sites older chats named with `remote` and `wpcomSiteId`.
+	remoteSite?: string;
 	url?: string;
+	remote?: boolean;
 	wpcomSiteId?: number;
 }
 
@@ -94,6 +97,9 @@ export interface StudioUserPromptData {
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
+	// The checkpoint of the chat's local site saved as the prompt started, or why none could be.
+	checkpoint?: { siteId: string; id: string };
+	checkpointError?: string;
 }
 
 export interface StudioMessageEditedData {

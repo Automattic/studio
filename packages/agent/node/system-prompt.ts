@@ -34,6 +34,10 @@ export interface BuildSystemPromptOptions {
 // prompt cache holds across turns: a prompt naming the sites changes near its
 // top as soon as a turn creates one, and every later token is read uncached.
 export interface TurnContextOptions {
+	liveSite?: { path: string; drafts: string };
+	designPath?: string;
+	emailPath?: string;
+	facts?: string[];
 	// The site this turn works on.
 	activeSite?: SiteInfo | null;
 	// Facts about the active site read from its own data, one line each (for
@@ -137,8 +141,17 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 		shellDirectory ? `\n- Each Bash command starts in ${ shellDirectory }.` : ''
 	}${ buildActiveSiteSection(
 		activeSite,
-		options.activeSiteFacts,
-		options.remoteHosts ?? {}
+		[
+			...( options.activeSiteFacts ?? options.facts ?? [] ),
+			...( options.liveSite
+				? [
+						`On the server, its files are in ${ options.liveSite.path }, and drafts go in ${ options.liveSite.drafts }.`,
+						'Skill: edit-manage-ssh-site',
+				  ]
+				: [] ),
+		],
+		options.designPath,
+		options.emailPath
 	) }`.trim();
 	return studioMessage( 'context', [ lines ] ) ?? '';
 }
@@ -146,14 +159,16 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 function buildActiveSiteSection(
 	site: SiteInfo | null | undefined,
 	facts: string[] = [],
-	remoteHosts: Record< string, RemoteHost >
+	designPath?: string,
+	emailPath?: string
 ): string {
 	if ( ! site ) {
 		return '';
 	}
-	return `\n\n## Active site\n\n${ [ formatActiveSite( site, remoteHosts ), ...facts ].join(
-		'\n'
-	) }`;
+	return `\n\n## Active site\n\n${ [
+		formatActiveSite( site, designPath, emailPath ),
+		...facts,
+	].join( '\n' ) }`;
 }
 
 function buildUserSkillsSection( userSkills: { name: string; description: string }[] = [] ) {

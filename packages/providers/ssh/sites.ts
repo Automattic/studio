@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { RemoteSiteError } from '../errors';
 import { formatSshAddress, parseSshAddress, parseSshHost, sitePath, sshHostInput } from './address';
 import { sshProvider, type SshSite } from './descriptor';
+import { openLiveSite } from './live';
 import { pullOverSsh } from './pull';
 import { pushOverSsh } from './push';
 import { inSite, shellQuote, uploadWpCli, withSsh, type SshConnection } from './shell';
@@ -117,4 +118,5 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 		pushOverSsh( connection( site ), content, onStatus, signal ),
 	pullArchive: ( _config, site, options, archive, onProgress, signal ) =>
 		pullOverSsh( connection( site ), options, archive, onProgress, signal ),
+	openLive: ( _config, site ) => openLiveSite( connection( site ), site.url ),
 };

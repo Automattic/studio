@@ -92,6 +92,17 @@ export function useComposerNotice(
 			},
 		};
 	}
+	if ( reason === 'email-unverified' ) {
+		return {
+			message: __( 'Verify your email to use WordPress.com AI.' ),
+			tourReason: 'verify_email',
+			tourTitle: __( 'Verify your email' ),
+			tourDescription: __(
+				'Open the verification email from WordPress.com and follow its link, then come back.'
+			),
+			action: refresh,
+		};
+	}
 	if ( reason === 'payment-required' ) {
 		return {
 			message: __( 'Add a payment method to use WordPress.com AI.' ),
@@ -103,6 +114,18 @@ export function useComposerNotice(
 			action: {
 				label: __( 'Set up' ),
 				onClick: () => void connector.openExternalUrl( ADD_PAYMENT_METHOD_URL ),
+			},
+		};
+	}
+	if ( reason === 'no-usable-model' ) {
+		return {
+			message: __( 'The models you turned on need credits.' ),
+			tourReason: 'credits',
+			tourTitle: __( 'Your models need credits' ),
+			tourDescription: __( 'Add AI credits, or turn on another model in Settings.' ),
+			action: {
+				label: __( 'Add credits' ),
+				onClick: () => openSettings( 'usage', undefined, 'add-credits' ),
 			},
 		};
 	}

@@ -23,6 +23,9 @@ export interface HarnessContext {
 	cwd: string;
 	// The sites before the conversation, to tell what it changes.
 	sitesBeforeTurn: SiteFingerprint[];
+	// Called once a turn ends and before each follow-up is sent, so the runner
+	// can record what that turn left for checks that judge later turns against it.
+	beforeFollowUp?: () => Promise< void >;
 }
 
 export interface HarnessTranscript {

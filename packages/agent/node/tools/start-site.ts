@@ -1,6 +1,7 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
-import { failsAs, textResult } from './utils';
+import { textResult } from './utils';
 
 export const startSiteTool = defineTool(
 	'site_start',
@@ -8,11 +9,21 @@ export const startSiteTool = defineTool(
 	{
 		nameOrPath: Type.String( { description: 'The site name or file system path to the site' } ),
 	},
-	( args, context ) =>
-		failsAs( 'Failed to start site', async () => {
+	async ( args, context ) => {
+		try {
 			const site = await context.host.sites.resolve( args.nameOrPath );
-			await context.host.sites.start( site, context.onProgress );
+			await context.host.sites.start( site, context.onProgress, context.signal );
 			return textResult( `Site "${ site.name }" started at ${ site.url }` );
-		} ),
-	{ annotations: LOCAL_CHANGE, reportsChecks: true }
+		} catch ( error ) {
+			throw new Error(
+				`Failed to start site: ${ error instanceof Error ? error.message : String( error ) }`
+			);
+		}
+	},
+	{
+		promptSnippet: 'Start a stopped site',
+		title: () => __( 'Start a site' ),
+		annotations: LOCAL_CHANGE,
+		reportsChecks: true,
+	}
 );

@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { getSnapshotLink, isSnapshotExpired } from '@studio/common/lib/snapshots';
 import { Type } from 'typebox';
 import { defineTool, READ_ONLY } from './define-tool';
@@ -34,6 +35,7 @@ export const listPreviewsTool = defineTool(
 			return textResult( enrichPreviewListOutput( await context.host.previews.list( site ) ) );
 		} ),
 	{
+		title: () => __( 'List preview sites' ),
 		annotations: READ_ONLY,
 	}
 );

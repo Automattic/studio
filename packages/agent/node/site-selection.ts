@@ -1,18 +1,35 @@
-import type { RemoteHost } from './remote-hosts';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { getProvider, parseRemoteSite } from '@studio/providers';
 import type { SiteInfo } from './types';
 
-// The active site, as the turn's context states it: which site the session is
-// attached to, rebuilt every turn from Studio's site data. What Studio knows
-// of a local site, such as the folder its email is saved in, is one of its
-// facts (site-facts.ts), stated after this line and on a tool result for a
-// site the agent has no facts of yet, such as one site_create made.
+// The active site, as the turn context states it: which site the session is
+// attached to, read every turn from Studio's site data.
 export function formatActiveSite(
 	site: SiteInfo,
-	remoteHosts: Record< string, RemoteHost > = {}
+	designPath?: string,
+	emailPath?: string
 ): string {
-	if ( site.remote && site.url ) {
-		const hostName = remoteHosts[ site.remote.host ]?.name ?? site.remote.host;
-		return `"${ site.name }" (ID: ${ site.remote.id }) at ${ site.url } (${ hostName })`;
+	if ( site.remoteSite ) {
+		const { provider, identifier } = parseRemoteSite( site.remoteSite );
+		return `"${ site.name }" (ID: ${ identifier }) at ${ site.url }, live on ${
+			getProvider( provider ).label
+		}`;
 	}
-	return `"${ site.name }" at ${ site.path }${ site.running ? ' (running)' : ' (stopped)' }`;
+	const design = designPath ? `, design system: ${ designPath }` : '';
+	const email = emailPath ? `, email it sends: ${ emailPath } (one .eml file per message)` : '';
+	return `"${ site.name }" at ${ site.path }${
+		site.running ? ' (running)' : ' (stopped)'
+	}${ design }${ email }`;
+}
+
+// The active local site's DESIGN.md, when it has one.
+export async function findActiveSiteDesign(
+	site: SiteInfo | null | undefined
+): Promise< string | undefined > {
+	if ( ! site || site.remoteSite ) {
+		return undefined;
+	}
+	const designPath = path.join( site.path, 'DESIGN.md' );
+	return existsSync( designPath ) ? designPath : undefined;
 }

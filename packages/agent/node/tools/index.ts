@@ -6,14 +6,16 @@ import { createSiteTool } from './create-site';
 import { bindTool } from './define-tool';
 import { deletePreviewTool } from './delete-preview';
 import { deleteSiteTool } from './delete-site';
+import { domainChangeTool, domainLookupTool } from './domains';
 import { exportSiteTool } from './export-site';
-import { generateImagesTool } from './generate-images';
+import { createGenerateImagesTool, generateImagesTool } from './generate-images';
 import { importSiteTool } from './import-site';
 import { installTaxonomyScriptsTool } from './install-taxonomy-scripts';
 import { listConnectedRemoteSitesTool } from './list-connected-remote-sites';
 import { listPreviewsTool } from './list-previews';
 import { listSitesTool } from './list-sites';
 import { auditPerformanceTool } from './need-for-speed';
+import { offerNewChatTool } from './offer-new-chat';
 import { openAnnotationBrowserTool } from './open-annotation-browser';
 import { pullSiteTool } from './pull-site';
 import { pushSiteTool } from './push-site';
@@ -28,7 +30,8 @@ import { startSiteTool } from './start-site';
 import { stopSiteTool } from './stop-site';
 import { takeScreenshotTool } from './take-screenshot';
 import { updatePreviewTool } from './update-preview';
-import { runWpCliTool } from './wp-cli';
+import { createWpcomRequestTool, WPCOM_REQUEST_TOOL_NAME } from './wpcom-request';
+import { createWpCliTool, runWpCliTool } from './wp-cli';
 import type {
 	AnyStudioAgentTool,
 	StudioToolDefinition,
@@ -42,7 +45,7 @@ import type { UserSkill } from '@studio/common/lib/user-skills';
 
 export type { StudioToolsOptions } from './define-tool';
 
-export const studioToolDefinitions: StudioToolDefinition[] = [
+export const studioToolDefinitions = ( host: StudioAgentHost ): StudioToolDefinition[] => [
 	createSiteTool,
 	listSitesTool,
 	getSiteInfoTool,
@@ -69,6 +72,10 @@ export const studioToolDefinitions: StudioToolDefinition[] = [
 	exportSiteTool,
 	openAnnotationBrowserTool,
 	sendFeedbackTool,
+	domainLookupTool,
+	domainChangeTool,
+	offerNewChatTool,
+	createWpcomRequestTool( host.wpcom.payloadsDirectory ),
 ];
 
 // The Studio tools as they appear to an agent, bound to `host`: each decides
@@ -78,10 +85,25 @@ export function resolveStudioTools(
 	host: StudioAgentHost,
 	options: StudioToolsOptions = {}
 ): AnyStudioAgentTool[] {
-	return studioToolDefinitions.flatMap( ( definition ) => {
+	return studioToolDefinitions( host ).flatMap( ( definition ) => {
+		if ( definition.name === offerNewChatTool.name && ! host.ui ) return [];
+		if ( definition.name === WPCOM_REQUEST_TOOL_NAME && options.wpcomRequest === false ) return [];
+		if ( definition.name === sendFeedbackTool.name && ! host.sendFeedback ) return [];
+		if ( definition.name === generateImagesTool.name && ! options.imageGeneration ) return [];
+		if ( definition.name === generateImagesTool.name && options.liveSite )
+			definition = createGenerateImagesTool( true );
+		if ( definition.name === runWpCliTool.name ) {
+			if ( options.liveSite ) definition = createWpCliTool( options.liveSite );
+			else if ( options.shell ) return [];
+		}
 		const tool = definition.forHost ? definition.forHost( options, host ) : definition;
 		return tool
-			? [ withChatArtifactEmission( bindTool( tool, host, options.tracks ), host.ui ) ]
+			? [
+					withChatArtifactEmission(
+						bindTool( tool, host, options.tracks, options.liveSite ),
+						host.ui
+					),
+			  ]
 			: [];
 	} );
 }

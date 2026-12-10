@@ -274,7 +274,7 @@ it( 'has no facts of its own for a WordPress.com site, or for no site', async ()
 			name: 'Live',
 			path: '',
 			running: false,
-			remote: { host: 'wpcom', id: 7 },
+			remoteSite: 'wpcom:7',
 		} )
 	).toEqual( [] );
 	expect( await readActiveSiteFacts( host, null ) ).toEqual( [] );

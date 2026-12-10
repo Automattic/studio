@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { formatRemoteSite, getProvider, getProviderSites } from '@studio/providers';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_READ } from './define-tool';
@@ -39,5 +40,5 @@ export const listConnectedRemoteSitesTool = defineTool(
 			} );
 			return textResult( JSON.stringify( summary, null, 2 ) );
 		} ),
-	{ annotations: REMOTE_READ }
+	{ annotations: REMOTE_READ, title: () => __( 'List connected remote sites' ) }
 );

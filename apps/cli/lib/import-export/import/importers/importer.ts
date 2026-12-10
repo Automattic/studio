@@ -149,7 +149,22 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 
 		await this.useImportedTablePrefix( site );
 		await updateSiteUrl( site );
+		await this.upgradeDatabase( site );
 		this.emit( ImportEvents.IMPORT_DATABASE_COMPLETE );
+	}
+
+	// A database from an older WordPress would otherwise send wp-admin to its "Database Update
+	// Required" screen. Left as is on failure: that screen still offers the upgrade.
+	protected async upgradeDatabase( site: ConfigSite ): Promise< void > {
+		await using command = await runWpCliCommand(
+			site,
+			[ 'core', 'update-db', '--skip-plugins', '--skip-themes' ],
+			{ phpVersion: this.resolvePhpVersion( site ) }
+		);
+		const stderr = await command.response.stderrText;
+		if ( ( await command.response.exitCode ) !== 0 ) {
+			console.error( `Database upgrade failed: ${ summarizeWpCliStderr( stderr ) }` );
+		}
 	}
 
 	// A database from another site may prefix its tables otherwise: wp-config.php names the prefix of
@@ -295,11 +310,9 @@ abstract class BaseBackupImporter extends BaseImporter {
 			await fs.promises.copyFile( wpConfigSamplePath, wpConfigPath );
 		}
 
-		if ( ! site.runtimeBlueprintPath ) {
-			await ensureWpConfig( site.path, this.resolvePhpVersion( site ), undefined, {
-				forceDefaultDatabaseName: true,
-			} );
-		}
+		await ensureWpConfig( site.path, this.resolvePhpVersion( site ), undefined, {
+			forceDefaultDatabaseName: true,
+		} );
 	}
 
 	protected async importWpContent( site: ConfigSite ): Promise< void > {
@@ -455,6 +468,7 @@ export class PlaygroundImporter extends BaseBackupImporter {
 			} );
 		}
 		await updateSiteUrl( site );
+		await this.upgradeDatabase( site );
 
 		this.emit( ImportEvents.IMPORT_DATABASE_COMPLETE );
 	}

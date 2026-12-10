@@ -17,7 +17,6 @@ import { ToolbarActions } from './toolbar-actions';
 import type { SiteDetails } from '@/data/core';
 import type { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
 import type { BrowserNavigationState } from '@/features/sites/site-preview/browser-state';
-import type { PreviewThemeStyle } from '@/features/sites/site-preview/preview-theme';
 import type { useBrowserShortcuts } from '@/features/sites/site-preview/use-browser-shortcuts';
 import type { BrowserShortcutCommand } from '@studio/agent/protocol/inspector/page-script';
 
@@ -43,7 +42,6 @@ interface PreviewHeaderProps {
 	responsive?: PreviewResponsiveActions;
 	screenshot?: PreviewScreenshotActions;
 	annotation?: BrowserMenuItemsProps[ 'annotation' ];
-	themeStyle?: PreviewThemeStyle;
 }
 
 export function PreviewHeader( {
@@ -68,7 +66,6 @@ export function PreviewHeader( {
 	screenshot,
 	annotation,
 	inactive = false,
-	themeStyle,
 }: PreviewHeaderProps ) {
 	const { layout: headerLayout, attachBrowserHeader } = useSiteHeader();
 	const windowControlsInset = useWindowControlsInset( 'toolbar' );
@@ -83,13 +80,13 @@ export function PreviewHeader( {
 			remote={ live }
 			onNavigate={ ( nextPath ) => onPathChange?.( nextPath ) }
 			pageTitle={ browserState.title }
+			pageUrl={ browserState.failed ? null : browserState.url }
 			loading={ browserState.loading }
 			compact={ headerLayout === 'mobile-overflow' }
 			onOpenExternal={ onOpenExternal }
 			onOpenSiteSettings={ live ? undefined : () => openSettings( 'site', site.id ) }
 			onExternalNavigate={ onExternalNavigate }
 			disabled={ ! canPreview || isStarting || isStopping }
-			themeStyle={ themeStyle }
 		/>
 	);
 
@@ -97,7 +94,6 @@ export function PreviewHeader( {
 		<div
 			ref={ inactive ? undefined : attachBrowserHeader }
 			data-preview-browser-controls
-			data-color-scheme={ themeStyle?.[ '--preview-theme-color-scheme' ] }
 			data-site-header-layout={ headerLayout }
 			className={ styles.header }
 			style={
@@ -123,9 +119,9 @@ export function PreviewHeader( {
 				<div data-site-header-navigation className={ styles.navigation }>
 					<BrowserHistoryButton
 						direction="back"
+						showFullUrl={ live }
 						browserState={ browserState }
 						shortcut={ shortcuts.back }
-						themeStyle={ themeStyle }
 						disabled={ disabled }
 						onStep={ () => onBrowserCommand( 'back' ) }
 						onJump={ onJump }
@@ -133,9 +129,9 @@ export function PreviewHeader( {
 					<span hidden={ headerLayout === 'mobile-overflow' && ! browserState.canGoForward }>
 						<BrowserHistoryButton
 							direction="forward"
+							showFullUrl={ live }
 							browserState={ browserState }
 							shortcut={ shortcuts.forward }
-							themeStyle={ themeStyle }
 							disabled={ disabled }
 							onStep={ () => onBrowserCommand( 'forward' ) }
 							onJump={ onJump }
@@ -157,7 +153,6 @@ export function PreviewHeader( {
 			<ToolbarActions
 				canPreview={ canPreview }
 				compact={ headerLayout === 'mobile-overflow' }
-				themeStyle={ themeStyle }
 				actions={ browserActions }
 				adminBar={ adminBarActions }
 				responsive={ responsive }

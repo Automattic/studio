@@ -15,7 +15,13 @@
 				"e2e/**/*.test.ts"
 			],
 			"project": "{src,e2e}/**/*.{ts,tsx}",
-			"ignoreDependencies": [ "ignore", "tus-js-client", "wpcom", "@wp-playground/blueprints" ]
+			"ignoreDependencies": [
+				"ignore",
+				"tus-js-client",
+				"wpcom",
+				"@wp-playground/blueprints",
+				"@napi-rs/keyring"
+			]
 		},
 		"apps/cli": {
 			"entry": [
@@ -38,15 +44,19 @@
 				"@silvia-odwyer/photon-node",
 				"@jsquash/jpeg",
 				"@jsquash/png",
-				"@jsquash/webp"
+				"@jsquash/webp",
+				"@napi-rs/keyring"
 			]
 		},
 		"apps/ui": {
 			"entry": [
 				"src/main.local.tsx",
 				"src/main.cloud.tsx",
-				"src/dev/{chat,animation,annotate-tip,update-preview,email-preview,sidebar-preview,chat-replies,chat-branching,chat-queue,tour}.tsx"
+				"src/dev/{chat,animation,annotate-tip,update-preview,email-preview,sidebar-preview,chat-replies,chat-branching,chat-queue,tour,free-credit-grant}.tsx"
 			],
+			"project": "src/**/*.{ts,tsx}"
+		},
+		"apps/mcp-ui": {
 			"project": "src/**/*.{ts,tsx}"
 		},
 		"apps/local": {
@@ -83,6 +93,7 @@
 		"dpkg-deb",
 		"pgrep",
 		"php",
-		"ssh-keyscan"
+		"ssh-keyscan",
+		"ssh-keygen"
 	]
 }

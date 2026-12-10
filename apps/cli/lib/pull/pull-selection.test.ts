@@ -93,7 +93,6 @@ describe( 'applySelection with the picker', () => {
 			session: {
 				sitePath: path.join( root, 'site' ),
 				stateDirectory: path.join( root, 'state' ),
-				rawDirectory: path.join( root, 'raw' ),
 			} as never,
 			isFirstPull: true,
 			reprintMetadata: {
@@ -206,7 +205,6 @@ describe( 'applySelection after an interrupted pull', () => {
 			session: {
 				sitePath: path.join( root, 'site' ),
 				stateDirectory: path.join( root, 'state' ),
-				rawDirectory: path.join( root, 'raw' ),
 			} as never,
 			isFirstPull: true,
 			reprintMetadata: {
@@ -231,7 +229,6 @@ describe( 'applySelection after an interrupted pull', () => {
 			( {
 				sitePath: path.join( root, 'site' ),
 				stateDirectory: path.join( root, 'state' ),
-				rawDirectory: path.join( root, 'raw' ),
 			} ) as never;
 		const apply = ( cli: { only?: string[] } | undefined, pullStage: unknown = null ) =>
 			applySelection( {

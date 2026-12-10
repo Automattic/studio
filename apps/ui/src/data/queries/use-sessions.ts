@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
-import { useContext, useEffect } from 'react';
+import { useContext } from 'react';
 import { AgentRunContext } from '@/data/agent-runs/context';
 import { toast } from '@/data/app-messages';
 import { SESSIONS_QUERY_KEY, useConnector } from '@/data/core';
-import { useRemoteSites } from '@/data/queries/use-remote-sites';
 import type {
 	AiModelId,
 	AiSessionMetadata,
@@ -12,7 +11,6 @@ import type {
 	Connector,
 	LoadedAiSession,
 	SessionEntry,
-	SyncSite,
 } from '@/data/core';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 
@@ -150,21 +148,6 @@ export function useSession( sessionId: string | undefined ) {
 	} );
 }
 
-export function useSetSessionEnvironment( sessionId: string ) {
-	const connector = useConnector();
-	const queryClient = useQueryClient();
-	return useMutation( {
-		mutationFn: ( environment: 'local' | 'live' ) =>
-			connector.setSessionEnvironment( sessionId, environment ),
-		onError: ( error ) =>
-			toast.error( __( 'Couldn’t switch the site this chat works on' ), {
-				description: error.message,
-			} ),
-		onSettled: () =>
-			queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } ),
-	} );
-}
-
 export function useSetSessionThinking( sessionId: string ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
@@ -264,32 +247,4 @@ export function useUpdateSessionMetadata( sessionId?: string ) {
 			void queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
 		},
 	} );
-}
-
-/**
- * The connected remote a chat switched to Live works on. A chat whose remote
- * is no longer connected falls back to Local, without any cleanup write to
- * the JSONL.
- */
-export function useSessionLiveSite(
-	summary: Pick< AiSessionSummary, 'activeEnvironment' | 'lastSelectedWpcomSiteId' > | undefined,
-	ownerLocalSiteId: string | undefined
-): SyncSite | undefined {
-	const { data: connectedSites } = useRemoteSites( 'wpcom', ownerLocalSiteId );
-	return summary?.activeEnvironment === 'live'
-		? connectedSites?.find( ( site ) => site.id === summary.lastSelectedWpcomSiteId )
-		: undefined;
-}
-
-export function useSyncSessionsWithEvents(): void {
-	const connector = useConnector();
-	const queryClient = useQueryClient();
-	useEffect( () => {
-		return connector.onSessionPlacementUpdated( ( event ) => {
-			void queryClient.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY } );
-			void queryClient.invalidateQueries( {
-				queryKey: [ ...SESSIONS_QUERY_KEY, event.sessionId ],
-			} );
-		} );
-	}, [ connector, queryClient ] );
 }

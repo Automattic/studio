@@ -3,26 +3,40 @@ import {
 	getThinkingOptions,
 	type ThinkingSetting,
 } from '@studio/agent/protocol/thinking';
-import { Button, InputGroup, InputGroupAddon, InputGroupInput, Menu } from '@studio/ds';
+import {
+	Button,
+	IconButton,
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
+	Menu,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@studio/ds';
 import {
 	BrainIcon,
 	SearchIcon,
 	ChevronDownIcon,
-	ExternalLinkIcon,
 	ModelsIcon,
 	PlusIcon,
 	PinIcon,
+	SettingsIcon,
+	TriangleAlertIcon,
+	XIcon,
 } from '@studio/ds/icons';
 import {
 	findAiModel,
 	getAiModels,
 	getProvider,
+	getProviderAccountLabel,
 	THINKING_LEVELS,
 	type ProviderId,
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useWordPressAccountAction } from '@/data/queries/use-auth-user';
 import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -34,6 +48,7 @@ import {
 	useChangePinnedModels,
 	ConnectProviderItems,
 	getConnectableAiProviders,
+	getAvailableAiProviderOptions,
 	pendingProviderConnection,
 } from '@/features/model-presentation';
 import { getCreditsLabel } from '@/features/composer/model-options';
@@ -56,6 +71,10 @@ interface ModelPickerProps {
 	onThinkingChange?: ( thinking: ThinkingSetting ) => void;
 }
 
+// Leave 4px of overlap across the parent popup’s 6px inset and 1px border.
+const MODEL_SUBMENU_OFFSET = 3;
+const MODEL_SEARCH_THRESHOLD = 5;
+
 export function ModelPicker( {
 	open,
 	onOpenChange,
@@ -70,10 +89,19 @@ export function ModelPicker( {
 	onThinkingChange,
 }: ModelPickerProps ) {
 	const [ query, setQuery ] = useState( '' );
+	const triggerRef = useRef< HTMLButtonElement >( null );
 	const activeRowRef = useRef< HTMLDivElement >( null );
+	const manageModelsRef = useRef< HTMLDivElement >( null );
+	const pinFocus = useRef< { key: string; pinned: boolean; catalog: boolean } | null >( null );
 	const searchRef = useRef< HTMLInputElement >( null );
+	// Settings takes the focus when a locked model opens it, so the menu doesn't hand it back.
+	const leavingForSettings = useRef( false );
 	const catalogRef = useRef< HTMLDivElement >( null );
 	const openSettings = useOpenSettings();
+	const accountAction = useWordPressAccountAction( {
+		source: 'assistant_tab',
+		analytics: { placement: 'unknown', intent: 'build' },
+	} );
 	const connector = useConnector();
 	const {
 		data: quota,
@@ -86,7 +114,7 @@ export function ModelPicker( {
 	const isWpcom = sessionProvider === 'wpcom';
 
 	const account = aiSettings?.accounts[ sessionProvider ];
-	const { note, links = [] } = account?.connected ? account : {};
+	const note = account?.connected ? account.note : undefined;
 	// A provider whose plan decides which models it runs offers only those.
 	const modelsOf = ( provider: ProviderId ) => {
 		const account = aiSettings?.accounts[ provider ];
@@ -106,7 +134,7 @@ export function ModelPicker( {
 		supportsThinking && currentThinking && currentThinking !== defaultThinking
 			? thinkingOptions[ currentThinking ].label
 			: undefined;
-	const modelDetails = [ modelLabel, getProvider( sessionProvider ).label ];
+	const modelDetails = [ modelLabel, getProviderAccountLabel( sessionProvider, account ) ];
 	if ( effortLabel ) {
 		modelDetails.push(
 			sprintf(
@@ -122,17 +150,22 @@ export function ModelPicker( {
 	if ( note ) {
 		modelDetails.push( note );
 	}
+	const providerMethod = ( provider: ProviderId ) => {
+		const providerAccount = aiSettings?.accounts[ provider ];
+		return providerAccount?.connected ? providerAccount.method : undefined;
+	};
 	const models = [ ...providers ]
 		.sort( ( a, b ) => compareProviders( a, b, aiSettings?.provider ) )
 		.flatMap( ( provider ) =>
-			modelsOf( provider )
-				.filter( ( item ) => ! isModelLocked( item.id ) )
-				.map( ( item ) => ( {
-					provider,
-					id: item.id,
-					label: item.label(),
-					key: provider + ':' + item.id,
-				} ) )
+			modelsOf( provider ).map( ( item ) => ( {
+				provider,
+				id: item.id,
+				label: item.label(),
+				method: providerMethod( provider ),
+				key: provider + ':' + item.id,
+				// A paid model the account has no credits for: listed, and it leads to buying them.
+				locked: isModelLocked( item.id ),
+			} ) )
 		);
 	const current = models.find( ( item ) => item.id === model && item.provider === sessionProvider );
 	const pinnedModels = ( preferences?.pinnedModels ?? [] ).flatMap( ( key ) => {
@@ -142,27 +175,46 @@ export function ModelPicker( {
 	const mainModels =
 		current && ! pinnedModels.includes( current ) ? [ ...pinnedModels, current ] : pinnedModels;
 	const otherModels = models.filter( ( item ) => ! mainModels.includes( item ) );
-	const filter = query.trim().toLocaleLowerCase();
-	const availableProviders = getConnectableAiProviders( connector.capabilities.loopbackSignIn )
-		.filter( ( id ) => aiSettings && ! aiSettings.accounts[ id ].connected )
-		.sort( compareProviders );
+	const showSearch = otherModels.length > 0 && models.length > MODEL_SEARCH_THRESHOLD;
+	if ( ! showSearch && query ) setQuery( '' );
+	const filter = showSearch ? query.trim().toLocaleLowerCase() : '';
+	const { loopbackSignIn } = connector.capabilities;
+	const availableProviders = getAvailableAiProviderOptions(
+		getConnectableAiProviders( loopbackSignIn ),
+		loopbackSignIn,
+		aiSettings
+	);
 	const filtered = otherModels.filter( ( item ) =>
-		( item.label + ' ' + getProvider( item.provider ).label + ' ' + item.key )
+		(
+			item.label +
+			' ' +
+			getProviderAccountLabel( item.provider, aiSettings?.accounts[ item.provider ] ) +
+			' ' +
+			item.key
+		)
 			.toLocaleLowerCase()
 			.includes( filter )
 	);
-	function togglePin( key: string, pinned: boolean, catalog: boolean ) {
-		changePins( { key, pinned }, () => {
-			if ( key === current?.key ) return;
-			const keepSearching = catalog && otherModels.length > 1;
-			if ( catalog && ! keepSearching ) setQuery( '' );
-			requestAnimationFrame( () => {
-				const target = keepSearching ? searchRef.current : activeRowRef.current;
-				const doc = target?.ownerDocument;
-				// Only restore focus if removing the row left the menu without it.
-				if ( doc && doc.activeElement === doc.body ) target?.focus();
-			} );
+	useLayoutEffect( () => {
+		const pending = pinFocus.current;
+		if ( ! pending || preferences?.pinnedModels?.includes( pending.key ) !== pending.pinned )
+			return;
+		pinFocus.current = null;
+		const frame = requestAnimationFrame( () => {
+			const target = pending.catalog
+				? searchRef.current ??
+				  catalogRef.current?.querySelector< HTMLElement >( '[role="menuitemradio"]' ) ??
+				  manageModelsRef.current
+				: activeRowRef.current;
+			const doc = target?.ownerDocument;
+			if ( doc && doc.activeElement === doc.body ) target?.focus();
 		} );
+		return () => cancelAnimationFrame( frame );
+	}, [ preferences?.pinnedModels ] );
+
+	function togglePin( key: string, pinned: boolean, catalog: boolean ) {
+		pinFocus.current = key === current?.key ? null : { key, pinned, catalog };
+		changePins( { key, pinned } );
 	}
 
 	const modelRows = ( items: typeof models, catalog = false ) => (
@@ -170,73 +222,119 @@ export function ModelPicker( {
 			value={ current?.key ?? '' }
 			onValueChange={ ( key: string ) => {
 				const item = models.find( ( item ) => item.key === key );
-				if ( item ) onChange( item.provider, item.id as AiModelId );
+				if ( item?.locked ) {
+					leavingForSettings.current = true;
+					openSettings( 'usage', undefined, 'add-credits' );
+				} else if ( item ) {
+					onChange( item.provider, item.id as AiModelId );
+				}
 			} }
 		>
 			{ items.map( ( item ) => {
-				const action = (
+				const providerLabel = getProviderAccountLabel(
+					item.provider,
+					aiSettings?.accounts[ item.provider ]
+				);
+				const describeProvider =
+					catalog || items.some( ( other ) => other !== item && other.label === item.label );
+				const row = (
 					<Menu.RadioItem
 						ref={ ! catalog && item === current ? activeRowRef : undefined }
 						data-has-icon
-						className={ catalog ? styles.catalogRow : undefined }
+						data-locked={ item.locked || undefined }
+						aria-description={
+							item.locked ? __( 'Needs credits' ) : describeProvider ? providerLabel : undefined
+						}
 						key={ item.key }
 						value={ item.key }
 					>
-						<ModelProviderIcon provider={ item.provider } />
-						<span>{ item.label }</span>
-						{ ( catalog ||
-							items.some( ( other ) => other.key !== item.key && other.label === item.label ) ) && (
-							<span className={ styles.modelDetail }>{ getProvider( item.provider ).label }</span>
+						<ModelProviderIcon provider={ item.provider } method={ item.method } />
+						<span className={ styles.modelLabel }>{ item.label }</span>
+						{ item.locked && (
+							<TriangleAlertIcon data-icon="inline-end" className={ styles.lockedIcon } />
 						) }
 					</Menu.RadioItem>
 				);
+				// A locked model can't be used, so its row explains why in place of the pin.
+				if ( item.locked ) {
+					return (
+						<Tooltip key={ item.key }>
+							<TooltipTrigger render={ row } />
+							<TooltipContent side="inline-end">{ __( 'Needs credits' ) }</TooltipContent>
+						</Tooltip>
+					);
+				}
+				const action = row;
 				if ( ! preferences?.pinnedModels ) return action;
 				const pinned = preferences.pinnedModels.includes( item.key );
 				const pinLabel = sprintf( pinned ? __( 'Unpin %s' ) : __( 'Pin %s' ), item.label );
 				return (
 					<Menu.Group key={ item.key } className={ styles.modelChoice }>
 						{ action }
-						<Menu.CheckboxItem
-							className={ styles.modelPin }
-							aria-label={ pinLabel }
-							aria-description={ getProvider( item.provider ).label }
-							label={ pinLabel }
-							checked={ pinned }
-							showIndicator={ false }
-							closeOnClick={ false }
-							disabled={ ! canChangePins }
-							onCheckedChange={ ( next ) => togglePin( item.key, next, catalog ) }
-						>
-							<PinIcon data-icon="inline-end" fill={ pinned ? 'currentColor' : 'none' } />
-						</Menu.CheckboxItem>
+						<Tooltip>
+							<TooltipTrigger
+								render={
+									<Menu.CheckboxItem
+										className={ styles.modelPin }
+										aria-label={ pinLabel }
+										aria-description={ providerLabel }
+										label={ pinLabel }
+										checked={ pinned }
+										showIndicator={ false }
+										closeOnClick={ false }
+										disabled={ ! canChangePins }
+										onCheckedChange={ ( next ) => togglePin( item.key, next, catalog ) }
+									/>
+								}
+							>
+								<PinIcon data-icon="inline-end" fill={ pinned ? 'currentColor' : 'none' } />
+							</TooltipTrigger>
+							<TooltipContent>{ pinLabel }</TooltipContent>
+						</Tooltip>
 					</Menu.Group>
 				);
 			} ) }
 		</Menu.RadioGroup>
 	);
-	const nestConnectProviders =
-		otherModels.length > 0 && models.some( ( item ) => item.provider !== 'wpcom' );
 	const showEffort = supportsThinking && !! onThinkingChange;
-	const hasModelActions = showEffort || otherModels.length > 0 || availableProviders.length > 0;
-	const connectProvidersMenu = availableProviders.length > 0 && (
-		<Menu.SubmenuRoot>
-			<Menu.SubmenuTrigger>
-				<PlusIcon />
-				{ __( 'Connect providers' ) }
-			</Menu.SubmenuTrigger>
-			<Menu.SubmenuPopup
-				container={ anchor?.ownerDocument.body }
-				aria-label={ __( 'Connect providers' ) }
-			>
-				<ConnectProviderItems
-					providers={ availableProviders }
-					onConnect={ ( id ) => {
-						pendingProviderConnection.set( id );
-						openSettings( 'providers', undefined, id + '-provider' );
-					} }
-				/>
-			</Menu.SubmenuPopup>
-		</Menu.SubmenuRoot>
+	const modelSettingsActions = (
+		<>
+			{ availableProviders.length > 0 && (
+				<Menu.SubmenuRoot>
+					<Menu.SubmenuTrigger>
+						<PlusIcon />
+						{ __( 'Connect providers' ) }
+					</Menu.SubmenuTrigger>
+					<Menu.SubmenuPopup
+						sideOffset={ MODEL_SUBMENU_OFFSET }
+						alignOffset={ -3 }
+						container={ anchor?.ownerDocument.body }
+						aria-label={ __( 'Connect providers' ) }
+					>
+						<ConnectProviderItems
+							options={ availableProviders }
+							onConnect={ ( provider, method ) => {
+								if ( provider === 'wpcom' ) {
+									if ( ! accountAction.isPending ) {
+										accountAction.mutate( undefined, { onError: accountAction.showError } );
+									}
+									return;
+								}
+								pendingProviderConnection.set( {
+									provider,
+									method,
+									returnFocus: triggerRef.current,
+								} );
+							} }
+						/>
+					</Menu.SubmenuPopup>
+				</Menu.SubmenuRoot>
+			) }
+			<Menu.Item ref={ manageModelsRef } onClick={ () => openSettings( 'providers' ) }>
+				<SettingsIcon />
+				{ __( 'Manage models…' ) }
+			</Menu.Item>
+		</>
 	);
 
 	return (
@@ -244,6 +342,8 @@ export function ModelPicker( {
 			modal={ false }
 			open={ open }
 			onOpenChange={ ( next ) => {
+				if ( ! next ) pinFocus.current = null;
+				if ( next ) leavingForSettings.current = false;
 				onOpenChange( next );
 				if ( next && isWpcom ) void refetchQuota();
 			} }
@@ -252,6 +352,7 @@ export function ModelPicker( {
 				render={
 					<Button
 						variant="ghost"
+						ref={ triggerRef }
 						aria-label={ __( 'Model' ) }
 						aria-description={ modelDetails.join( ' · ' ) }
 						title={ modelDetails.join( ' · ' ) }
@@ -259,20 +360,23 @@ export function ModelPicker( {
 					/>
 				}
 			>
-				<ModelsIcon data-icon="inline-start" />
 				<span>{ modelLabel }</span>
 				{ effortLabel && <span className={ styles.modelDetail }>{ effortLabel }</span> }
 				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 			</Menu.Trigger>
 			<Menu.Popup
 				side="top"
-				align="end"
-				container={ anchor }
+				align="start"
+				container={ anchor?.ownerDocument.body }
 				className={ styles.modelMenu }
+				finalFocus={ () =>
+					! leavingForSettings.current &&
+					pendingProviderConnection.getSnapshot()?.returnFocus !== triggerRef.current
+				}
 				aria-label={ __( 'Choose a model' ) }
 			>
 				{ modelRows( mainModels ) }
-				{ mainModels.length > 0 && ( hasModelActions || links.length > 0 ) && <Menu.Separator /> }
+				{ mainModels.length > 0 && <Menu.Separator /> }
 				{ showEffort && (
 					<Menu.SubmenuRoot>
 						<Menu.SubmenuTrigger>
@@ -284,7 +388,11 @@ export function ModelPicker( {
 									: thinkingOptions.default.description }
 							</span>
 						</Menu.SubmenuTrigger>
-						<Menu.SubmenuPopup container={ anchor?.ownerDocument.body }>
+						<Menu.SubmenuPopup
+							container={ anchor?.ownerDocument.body }
+							sideOffset={ MODEL_SUBMENU_OFFSET }
+							alignOffset={ -3 }
+						>
 							<Menu.RadioGroup
 								aria-label={ __( 'Effort' ) }
 								value={ currentThinking ?? '' }
@@ -302,74 +410,80 @@ export function ModelPicker( {
 						</Menu.SubmenuPopup>
 					</Menu.SubmenuRoot>
 				) }
-				{ otherModels.length > 0 && (
-					<Menu.SubmenuRoot
-						onOpenChange={ ( next ) => {
-							if ( ! next ) setQuery( '' );
-						} }
+				<Menu.SubmenuRoot
+					onOpenChange={ ( next ) => {
+						if ( ! next ) setQuery( '' );
+					} }
+				>
+					<Menu.SubmenuTrigger>
+						<ModelsIcon />
+						{ __( 'Other models' ) }
+					</Menu.SubmenuTrigger>
+					<Menu.SubmenuPopup
+						sideOffset={ MODEL_SUBMENU_OFFSET }
+						alignOffset={ -3 }
+						container={ anchor?.ownerDocument.body }
+						aria-label={ __( 'Other models' ) }
+						className={ showSearch ? styles.searchableModelMenu : undefined }
 					>
-						<Menu.SubmenuTrigger>
-							<ModelsIcon />
-							{ __( 'Other models' ) }
-						</Menu.SubmenuTrigger>
-						<Menu.SubmenuPopup
-							container={ anchor?.ownerDocument.body }
-							className={ styles.modelPopover }
-							aria-label={ __( 'Other models' ) }
-						>
-							<InputGroup>
-								<InputGroupInput
-									ref={ searchRef }
-									autoFocus
-									role="searchbox"
-									enterKeyHint="search"
-									aria-label={ __( 'Search models' ) }
-									placeholder={ __( 'Search' ) }
-									value={ query }
-									onChange={ ( e ) => setQuery( e.target.value ) }
-									onKeyDown={ ( e ) => {
-										if ( e.key === 'ArrowDown' || e.key === 'Enter' ) {
-											const first =
-												catalogRef.current?.querySelector< HTMLElement >(
-													'[role="menuitemradio"]'
-												);
-											e.preventDefault();
-											e.stopPropagation();
-											if ( e.key === 'Enter' ) first?.click();
-											else first?.focus();
-										} else if ( e.key !== 'Escape' && e.key !== 'Tab' ) e.stopPropagation();
-									} }
-								/>
-								<InputGroupAddon>
-									<SearchIcon />
-								</InputGroupAddon>
-							</InputGroup>
-							<div ref={ catalogRef } className={ styles.modelResults }>
-								{ modelRows( filtered, true ) }
-								{ ! filtered.length && (
-									<span role="status" className={ styles.modelDetail }>
-										{ __( 'No models found.' ) }
-									</span>
+						{ otherModels.length > 0 && (
+							<>
+								{ showSearch && (
+									<InputGroup>
+										<InputGroupInput
+											ref={ searchRef }
+											autoFocus
+											role="searchbox"
+											enterKeyHint="search"
+											aria-label={ __( 'Search models' ) }
+											placeholder={ __( 'Search' ) }
+											value={ query }
+											onChange={ ( e ) => setQuery( e.target.value ) }
+											onKeyDown={ ( e ) => {
+												if ( e.key === 'ArrowDown' || e.key === 'Enter' ) {
+													const first =
+														catalogRef.current?.querySelector< HTMLElement >(
+															'[role="menuitemradio"]'
+														);
+													e.preventDefault();
+													e.stopPropagation();
+													if ( e.key === 'Enter' ) first?.click();
+													else first?.focus();
+												} else if ( e.key !== 'Escape' && e.key !== 'Tab' ) e.stopPropagation();
+											} }
+										/>
+										<InputGroupAddon>
+											<SearchIcon />
+										</InputGroupAddon>
+										{ query && (
+											<InputGroupAddon align="inline-end">
+												<IconButton
+													size="compact"
+													icon={ <XIcon /> }
+													label={ __( 'Clear search' ) }
+													onClick={ () => {
+														setQuery( '' );
+														searchRef.current?.focus();
+													} }
+												/>
+											</InputGroupAddon>
+										) }
+									</InputGroup>
 								) }
-							</div>
-							{ nestConnectProviders && connectProvidersMenu && (
-								<>
-									<Menu.Separator />
-									{ connectProvidersMenu }
-								</>
-							) }
-						</Menu.SubmenuPopup>
-					</Menu.SubmenuRoot>
-				) }
-				{ ! nestConnectProviders && connectProvidersMenu }
-				{ hasModelActions && links.length > 0 && <Menu.Separator /> }
-				{ links.map( ( link ) => (
-					<Menu.Item key={ link.url } onClick={ () => void connector.openExternalUrl( link.url ) }>
-						<ExternalLinkIcon />
-						{ link.label }
-						<span className={ styles.modelDetail }>{ note }</span>
-					</Menu.Item>
-				) ) }
+								<div ref={ catalogRef } className={ styles.modelResults }>
+									{ modelRows( filtered, true ) }
+									{ ! filtered.length && (
+										<div role="status" className={ styles.modelEmpty }>
+											{ __( 'No models found.' ) }
+										</div>
+									) }
+								</div>
+								<Menu.Separator />
+							</>
+						) }
+						{ modelSettingsActions }
+					</Menu.SubmenuPopup>
+				</Menu.SubmenuRoot>
 			</Menu.Popup>
 		</Menu.Root>
 	);

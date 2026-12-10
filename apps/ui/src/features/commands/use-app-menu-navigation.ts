@@ -7,12 +7,12 @@ import { useEffect, useRef } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { usePublishPreviewSite } from '@/data/queries/use-preview-site';
-import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
+import { isSiteIncomplete, SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { usePullSite } from '@/data/queries/use-sync-site';
 import { resolveSettingsLink } from '@/data/settings-sections';
 import { getSnapshotHostname } from '@/data/snapshot-url';
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
-import { useOpenSettings } from '@/data/use-open-settings';
+import { KEYBOARD_SETTINGS_SHORTCUT_KEY, useOpenSettings } from '@/data/use-open-settings';
 import { useOpenSite } from '@/data/use-open-site';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import {
@@ -23,6 +23,7 @@ import {
 	pendingRemoteSiteSlot,
 	pendingSiteFolderSlot,
 } from '@/features/sites';
+import { isShortcut } from '@/lib/keyboard';
 
 export function useAppMenuNavigation() {
 	const connector = useConnector();
@@ -35,6 +36,22 @@ export function useAppMenuNavigation() {
 	const { mutate: publishPreview } = usePublishPreviewSite();
 
 	const pickingFolder = useRef( false );
+
+	useEffect( () => {
+		const onKeyDown = ( event: KeyboardEvent ) => {
+			if (
+				event.defaultPrevented ||
+				event.repeat ||
+				! isShortcut( event, KEYBOARD_SETTINGS_SHORTCUT_KEY )
+			) {
+				return;
+			}
+			event.preventDefault();
+			openSettings( 'keyboard' );
+		};
+		document.addEventListener( 'keydown', onKeyDown );
+		return () => document.removeEventListener( 'keydown', onKeyDown );
+	}, [ openSettings ] );
 
 	useEffect(
 		() =>
@@ -64,7 +81,8 @@ export function useAppMenuNavigation() {
 							const existing = sites.find( ( _site, index ) => matches[ index ] );
 							if ( existing ) {
 								openSite( existing );
-								if ( ! existing.running ) startSite( existing.id );
+								if ( ! existing.running && ! isSiteIncomplete( existing ) )
+									startSite( existing.id );
 								return;
 							}
 							const result = validateSelectedSitePath( folder, false );
@@ -104,7 +122,7 @@ export function useAppMenuNavigation() {
 						const site = sites.find( ( candidate ) => candidate.id === siteId );
 						if ( site ) {
 							openSite( site );
-							if ( ! site.running ) {
+							if ( ! site.running && ! isSiteIncomplete( site ) ) {
 								startSite( site.id );
 							}
 						} else {

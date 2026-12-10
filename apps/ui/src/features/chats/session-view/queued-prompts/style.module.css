@@ -1,9 +1,26 @@
+.root,
+.item {
+	--queue-leading-inset: calc(
+		( var( --control-size ) - var( --space-4 ) ) / 2 - var( --space-0_5 )
+	);
+	--queue-leading-width: calc(
+		var( --queue-leading-inset ) + var( --space-4 ) + var( --space-control-gap )
+	);
+}
+
 .root {
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-control-inset );
 	color: var( --muted-foreground );
 }
+
+.root .status {
+	min-height: var( --text-xs--line-height );
+	padding-block-start: var( --space-1 );
+	padding-inline-start: var( --queue-leading-width );
+}
+
 .scroll {
 	max-height: min( 240px, 30dvh );
 	overflow-y: auto;
@@ -14,29 +31,23 @@
 .list {
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-row-gap );
 }
 
 .item {
-	--queue-leading-inset: calc(
-		( var( --control-size ) - var( --space-4 ) ) / 2 - var( --space-0_5 )
-	);
-	--queue-leading-width: calc(
-		var( --queue-leading-inset ) + var( --space-4 ) + var( --space-control-gap )
-	);
+	--muted: inherit;
+	--reorder-preview-background: var( --muted );
 
 	min-width: 0;
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-menu-row );
 	font-size: var( --text-xs );
 	line-height: var( --text-xs--line-height );
 	touch-action: pan-y;
 }
 
-.item:is( :hover, .dragPreview ) {
-	--muted: inherit;
+.item.dragPreview {
 	--surface: var( --muted );
 
-	background-color: var( --surface );
+	background-color: var( --reorder-preview-background );
 }
 
 .row {
@@ -67,10 +78,6 @@
 	padding-inline-start: calc( var( --queue-leading-inset ) - var( --border-width ) );
 }
 
-.dragPreview {
-	opacity: 1;
-}
-
 .queueIcon {
 	display: inline-flex;
 	align-items: center;
@@ -99,8 +106,11 @@
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: var( --band-gap );
 	margin-inline-start: var( --space-2 );
+}
+
+.actions > button {
+	--button-hover-background: transparent;
 }
 
 .list[data-reordering] .actions {

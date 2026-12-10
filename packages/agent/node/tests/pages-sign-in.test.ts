@@ -7,6 +7,7 @@ vi.mock( '@studio/agent/node/browser-utils', () => ( { openSharedPage: vi.fn() }
 // A page whose site answers `/wp-admin/` with its login form until it is signed in.
 function fakeSite() {
 	let current = 'about:blank';
+	const context = { addCookies: vi.fn( async () => undefined ) };
 	const page = {
 		goto: vi.fn( async ( address: string ) => {
 			const { origin, pathname } = new URL( address );
@@ -17,6 +18,7 @@ function fakeSite() {
 		url: () => current,
 		waitForLoadState: vi.fn( async () => undefined ),
 		frames: () => [],
+		context: () => context,
 		close: vi.fn( async () => undefined ),
 		on: vi.fn(),
 		evaluate: vi.fn( async () => undefined ),
@@ -33,6 +35,23 @@ describe( 'openPage sign-in', () => {
 
 		expect( page.goto ).toHaveBeenLastCalledWith(
 			'http://localhost:8888/studio-auto-login?redirect_to=%2Fwp-admin%2F',
+			expect.anything()
+		);
+	} );
+
+	it( 'signs into another site with the session cookies it is given', async () => {
+		const page = fakeSite();
+
+		await openPage( {
+			url: 'https://acme.test/wp-admin/post-new.php',
+			signIn: async () => [ { name: 'wordpress_logged_in_x', value: 'admin' } ],
+		} );
+
+		expect( page.context().addCookies ).toHaveBeenCalledWith( [
+			{ name: 'wordpress_logged_in_x', value: 'admin', url: 'https://acme.test/' },
+		] );
+		expect( page.goto ).toHaveBeenCalledWith(
+			'https://acme.test/wp-admin/post-new.php',
 			expect.anything()
 		);
 	} );

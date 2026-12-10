@@ -1,9 +1,9 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { useQueryClient } from '@tanstack/react-query';
-import { pickLiveSite } from '@studio/agent/protocol/sessions/effective-site';
 import {
 	getEffectiveSessionProvider,
+	offersSessionModel,
 	resolveSessionModelForProvider,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
@@ -23,22 +23,16 @@ import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-setti
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
-import { useRemoteSites } from '@/data/queries/use-remote-sites';
-import {
-	useSession,
-	useSessionLiveSite,
-	useSessions,
-	useSetSessionEnvironment,
-	useSetSessionThinking,
-} from '@/data/queries/use-sessions';
+import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import {
+	isSiteIncomplete,
 	useIsSiteBusy,
 	useIsSiteStarting,
 	useIsSiteStopping,
-	useSites,
 	useStartSite,
-	useStopSite,
+	useStopSiteAction,
 } from '@/data/queries/use-sites';
 import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
@@ -64,6 +58,7 @@ import {
 	useComposerNotice,
 	type ComposerHandle,
 } from '@/features/composer';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
 import { Conversation } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
@@ -74,6 +69,7 @@ import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
 import { useMarkChatRead } from './use-mark-chat-read';
 import { useSendSiteDraft } from './use-send-site-draft';
+import { useStartSiteChat } from './use-start-site-chat';
 import { useSessionCommands } from './use-session-commands';
 import { useMessageNavigation } from './use-message-navigation';
 
@@ -107,10 +103,9 @@ function SessionViewContent( {
 	const connector = useConnector();
 	const draftKey = sessionId ?? `site:${ siteId }`;
 	const { draft, update: updateDraft } = useSiteChatDraft( siteId );
-	const sendDraft = useSendSiteDraft( siteId );
 	const navigate = useNavigate();
 	const { data, isLoading, error, refetch } = useSession( sessionId );
-	const { data: sites } = useSites();
+	const sites = useWorkspaceSites();
 	const { data: sessions } = useSessions();
 	const branchReference = data && getBranchOrigin( data.entries )?.data;
 	const branchSource = sessions?.find( ( session ) => session.id === branchReference?.sessionId );
@@ -118,17 +113,14 @@ function SessionViewContent( {
 	const ownerSite = sessionId
 		? findAiSessionOwnerSite( sites, sessionSummary )
 		: sites?.find( ( site ) => site.id === siteId );
+	const siteExists = useSiteExists( siteId );
 	useEffect( () => {
-		if ( ! sessionId && sites && ! ownerSite ) {
+		if ( ! sessionId && siteExists === false ) {
 			void navigate( { to: '/' } );
 		}
-	}, [ navigate, ownerSite, sessionId, sites ] );
-	const effectiveEnvironment = useSessionLiveSite(
-		sessionId ? sessionSummary : draft,
-		ownerSite?.id
-	)
-		? 'live'
-		: 'local';
+	}, [ navigate, sessionId, siteExists ] );
+	const sendDraft = useSendSiteDraft( ownerSite );
+	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
 	const {
 		isRunning,
 		hasActiveRun,
@@ -137,6 +129,8 @@ function SessionViewContent( {
 		pendingQuestions,
 		pendingAnswers,
 		queuedPrompts,
+		sendingPrompt,
+		sendWhileWaitingForAnswer,
 		sendMessage: sendSessionMessage,
 		interrupt,
 		answerQuestion,
@@ -177,7 +171,13 @@ function SessionViewContent( {
 			} ),
 		[ data?.entries, sessionProvider, quota, authUser?.email, aiSettings ]
 	);
-	const currentModel = ( ! sessionId && draft.model ) || defaultModel;
+	const draftModel =
+		! sessionId &&
+		draft.model &&
+		offersSessionModel( sessionProvider, draft.model, aiSettings?.accounts[ sessionProvider ] )
+			? draft.model
+			: undefined;
+	const currentModel = draftModel || defaultModel;
 	const { data: preferences } = useUserPreferences();
 	const pinnedThinking = pinnedModelEffort( preferences, sessionProvider, currentModel );
 	const sendMessage = useCallback(
@@ -187,11 +187,15 @@ function SessionViewContent( {
 				: sendDraft( prompt, options, sessionProvider, currentModel, pinnedThinking ),
 		[ sessionId, sendSessionMessage, sendDraft, sessionProvider, currentModel, pinnedThinking ]
 	);
+	const startOfferedChat = useStartSiteChat( sessionProvider, currentModel, pinnedThinking );
 	const pendingQuestionTexts = useMemo(
 		() => new Set( pendingQuestions.map( ( q ) => q.question ) ),
 		[ pendingQuestions ]
 	);
-	const composerBusy = hasActiveRun || pendingQuestions.length > 0;
+	const waitingForAnswer = pendingQuestions.length > 0;
+	const composerBusy = hasActiveRun || waitingForAnswer;
+	const sendingFromQueue = sendingPrompt && queuedPrompts[ 0 ] === sendingPrompt;
+	const visibleQueuedPrompts = sendingFromQueue ? queuedPrompts.slice( 1 ) : queuedPrompts;
 	const resumeQueueAction =
 		! composerBusy && queuedPrompts.length && queuePauseReason
 			? {
@@ -268,8 +272,8 @@ function SessionViewContent( {
 		},
 		[ answerQuestion ]
 	);
-	// A reply answers the question the batch shows: the one the user moved to
-	// with Next or Back, otherwise the first unanswered in order.
+	// The visible question follows the batch's navigation independently of
+	// whether the composer is armed for a free-form answer.
 	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
 	const targetQuestion =
 		( shownQuestion && pendingQuestionTexts.has( shownQuestion ) ? shownQuestion : null ) ??
@@ -287,11 +291,12 @@ function SessionViewContent( {
 		},
 		[ answerQuestion, targetQuestion, pendingQuestions ]
 	);
+	const scrollContent = useMemo( () => [ data, sendingPrompt ], [ data, sendingPrompt ] );
 	const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
-		content: data,
-		paused: pendingQuestions.length > 0,
+		content: scrollContent,
+		paused: waitingForAnswer,
 	} );
 	useSessionCommands( sessionId );
 	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
@@ -312,7 +317,7 @@ function SessionViewContent( {
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
 	const { mutate: startSite } = useStartSite();
 	const { mutate: startSitePreview } = useStartSiteWithChat();
-	const { mutate: stopSite } = useStopSite();
+	const stopSite = useStopSiteAction();
 	const isSiteStarting = useIsSiteStarting( ownerSite?.id );
 	const isSiteStopping = useIsSiteStopping( ownerSite?.id );
 	const preview = useOptionalSessionPreviewUI();
@@ -344,20 +349,19 @@ function SessionViewContent( {
 	const selectionTime = useSiteSelectionTime( ownerSite?.id );
 	const isSiteBusy = useIsSiteBusy( ownerSite );
 	const canAutoStart = !! ownerSite && effectiveEnvironment === 'local';
-	const { data: connectedSites } = useRemoteSites( 'wpcom', ownerSite?.id );
-	const liveSite = pickLiveSite( connectedSites ?? [] );
-	const { mutate: setEnvironment } = useSetSessionEnvironment( sessionId ?? '' );
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
 	const thinking = sessionId
 		? resolveSessionThinking( data?.entries ?? [], currentModel )
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
+			setArmedFreeFormQuestion( null );
 			if (
 				canAutoStart &&
 				preferences?.autoStartSiteOnChat &&
 				! ownerSite.running &&
-				! isSiteBusy
+				! isSiteBusy &&
+				! isSiteIncomplete( ownerSite )
 			) {
 				startSite( ownerSite.id );
 			}
@@ -370,7 +374,7 @@ function SessionViewContent( {
 				isSiteStarting
 					? /* translators: %s: site name. */ __( 'Starting %s' )
 					: /* translators: %s: site name. */ __( 'Work with %s' ),
-				ownerSite.name
+				getSiteDisplayName( ownerSite.name )
 		  )
 		: undefined;
 
@@ -393,6 +397,24 @@ function SessionViewContent( {
 		! isQuotaLoading &&
 		! notice &&
 		! isOutOfCredits;
+	const sendingQuestionReplies = useRef( new Set< string >() );
+	const replyToQuestion = useCallback(
+		( entryId: string, question: string, answer: string, action: 'draft' | 'send' ) => {
+			if ( ! sessionId ) return;
+			const reply = { sessionId, entryId, excerpt: question.slice( 0, 4000 ) };
+			if ( action === 'draft' ) {
+				if ( answer ) setArmedFreeFormQuestion( null );
+				composerRef.current?.setReplyDraft( reply, answer );
+				return;
+			}
+			if ( ! answer || sendingQuestionReplies.current.has( entryId ) ) return;
+			sendingQuestionReplies.current.add( entryId );
+			void sendWithAutoStart( answer, { reply } )
+				.catch( () => undefined )
+				.finally( () => sendingQuestionReplies.current.delete( entryId ) );
+		},
+		[ sendWithAutoStart, sessionId ]
+	);
 
 	// Notes sent from the preview land in the composer, then go out with its
 	// draft, or alone when they were sent directly. Direct sends join the queue
@@ -521,11 +543,13 @@ function SessionViewContent( {
 						ref={ composerRef }
 						resumeQueueAction={ resumeQueueAction }
 						queue={
-							queuedPrompts.length ? (
+							visibleQueuedPrompts.length ? (
 								<QueuedPrompts
-									prompts={ queuedPrompts }
+									prompts={ visibleQueuedPrompts }
 									onRemove={ removeQueuedPrompt }
 									pauseReason={ queuePauseReason }
+									onResume={ resumeQueueAction?.onClick }
+									waitingForAnswer={ waitingForAnswer }
 									busy={ hasActiveRun }
 									steeringAvailable={ steeringAvailable }
 									editingId={ editingQueuedPromptId }
@@ -542,7 +566,9 @@ function SessionViewContent( {
 											onClose: () => finishEditingQueuedPrompt( item.id ),
 										} );
 									} }
-									onReorder={ reorderQueuedPrompts }
+									onReorder={ ( ids ) =>
+										reorderQueuedPrompts( sendingFromQueue ? [ sendingPrompt.id, ...ids ] : ids )
+									}
 									onSend={ ( item ) =>
 										void sendQueuedPrompt( item ).catch( ( error ) =>
 											toast.error( __( 'Couldn’t send the queued message' ), {
@@ -554,12 +580,17 @@ function SessionViewContent( {
 							) : undefined
 						}
 						busy={ composerBusy }
+						sendWhileWaitingForAnswer={ sendWhileWaitingForAnswer }
 						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
 						onSend={ sendWithAutoStart }
 						onOpenReply={ openMessage }
-						onAnswer={ targetQuestion ? answerTargetQuestion : undefined }
+						onAnswer={
+							freeFormQuestion && freeFormQuestion === targetQuestion
+								? answerTargetQuestion
+								: undefined
+						}
 						onInterrupt={ interrupt }
 						sessionId={ sessionId }
 						draftKey={ draftKey }
@@ -590,7 +621,6 @@ function SessionViewContent( {
 						onSwitchSession={ switchSession }
 						placeholder={ composerPlaceholder }
 						placeholderBusy={ isSiteStarting || isSiteStopping }
-						canAutoStart={ canAutoStart && ! ownerSite?.running }
 						onStartSite={
 							canAutoStart && ( ! ownerSite.running || isSiteStarting || isSiteStopping )
 								? () => startSitePreview( ownerSite.id )
@@ -606,17 +636,6 @@ function SessionViewContent( {
 						}
 						isSiteStarting={ isSiteStarting }
 						environment={ effectiveEnvironment }
-						onEnvironmentChange={
-							ownerSite
-								? ( environment ) =>
-										sessionId
-											? setEnvironment( environment )
-											: updateDraft( {
-													activeEnvironment: environment,
-													lastSelectedWpcomSiteId: liveSite?.id,
-											  } )
-								: undefined
-						}
 						dropTarget={ frameNode }
 						annotationSiteId={ annotationSiteId }
 						notice={ notice }
@@ -653,8 +672,14 @@ function SessionViewContent( {
 						onShowQuestion={ setShownQuestion }
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
+						queuedPrompts={ queuedPrompts }
+						sendingPrompt={ sendingPrompt }
+						onQuestionReply={
+							connector.capabilities.messageReplies && isChatReady ? replyToQuestion : undefined
+						}
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
 						onOpenBranch={ switchSession }
+						onStartChat={ startOfferedChat }
 						revealMessage={ revealMessage }
 						onBranch={
 							connector.branchSession && ! hasActiveRun && ! queuedPrompts.length && ! branching

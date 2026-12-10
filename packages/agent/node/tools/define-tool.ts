@@ -31,6 +31,7 @@ type ToolContent = ToolTextContent | ToolImageContent;
 
 export interface ToolResult {
 	content: ToolContent[];
+	structuredContent?: Record< string, unknown >;
 	// Ends the turn after this call, as Pi's AgentToolResult.terminate does.
 	terminate?: boolean;
 	studioArtifacts?: StudioChatArtifactWidgetDraft[];
@@ -59,6 +60,7 @@ export interface StudioToolResultDetails {
 
 interface ToolContext {
 	host: StudioAgentHost;
+	liveSite?: import('@studio/providers').LiveSiteAccess;
 	onProgress: ( message: string, update?: boolean ) => void;
 	/** Aborted when the turn is stopped, so a tool that waits stops waiting. */
 	signal?: AbortSignal;
@@ -68,7 +70,14 @@ interface ToolContext {
 }
 
 // What a caller of a bound tool passes; the host is already bound.
-type CallContext = Pick< ToolContext, 'onProgress' >;
+type CallContext = Partial< Pick< ToolContext, 'onProgress' | 'signal' > >;
+
+interface ToolListing {
+	promptSnippet?: string;
+	title?: () => string;
+	outputSchema?: TObject;
+	confirmation?( args: never, host: StudioAgentHost ): Promise< string >;
+}
 
 export type ToolHandler< TProps extends TProperties > = (
 	args: Static< TObject< TProps > >,
@@ -112,6 +121,8 @@ export const REMOTE_OVERWRITE: ToolAnnotations = {
 // What the agent running Studio's tools (Studio Code, an MCP client) can do.
 // Each tool decides from it whether and how it appears there.
 export interface StudioToolsOptions {
+	liveSite?: ToolContext[ 'liveSite' ];
+	wpcomRequest?: boolean;
 	// The agent has a shell whose `wp` runs Studio's WP-CLI (Studio Code's Bash).
 	shell?: boolean;
 	// Studio can generate images, and the agent has no image tool of its own.
@@ -126,7 +137,7 @@ export interface StudioToolsOptions {
 	tracks?: TracksAiIdentity;
 }
 
-export interface ToolOptions {
+export interface ToolOptions extends ToolListing {
 	annotations: ToolAnnotations;
 	// The tool as it appears to an agent, or undefined where it does not.
 	// Without it the tool appears everywhere as defined.
@@ -177,7 +188,7 @@ export type StudioAgentTool< TProps extends TProperties = TProperties > = AgentT
 
 // Tool registries are heterogeneous: each entry has a different TypeBox
 // argument schema, but callers operate on them uniformly by name.
-export interface AnyStudioAgentTool {
+export interface AnyStudioAgentTool extends ToolListing {
 	name: string;
 	description: string;
 	label: string;
@@ -213,13 +224,18 @@ export function defineTool< TProps extends TProperties >(
 	description: string,
 	properties: TProps,
 	handler: ToolHandler< TProps >,
-	options: ToolOptions
+	options: Omit< ToolOptions, 'confirmation' > & {
+		confirmation?( args: Static< TObject< TProps > >, host: StudioAgentHost ): Promise< string >;
+	}
 ): StudioToolDefinition< TProps > {
 	return {
 		name,
 		description,
 		parameters: Type.Object( properties ),
 		label: name,
+		...( options.title ? { title: options.title } : {} ),
+		...( options.outputSchema ? { outputSchema: options.outputSchema } : {} ),
+		...( options.confirmation ? { confirmation: options.confirmation } : {} ),
 		...( options.settlesPendingWork ? { settlesPendingWork: true } : {} ),
 		...( options.startsAtOnce ? { startsAtOnce: true } : {} ),
 		...( options.reportsChecks ? { reportsChecks: true } : {} ),
@@ -263,19 +279,27 @@ function parseJsonLists( parameters: TObject, args: unknown ): unknown {
 export function bindTool< TProps extends TProperties >(
 	{ handler, forHost: _forHost, ...tool }: StudioToolDefinition< TProps >,
 	host: StudioAgentHost,
-	tracks?: TracksAiIdentity
+	tracks?: TracksAiIdentity,
+	liveSite?: ToolContext[ 'liveSite' ]
 ): StudioAgentTool< TProps > {
 	return {
 		...tool,
 		prepareArguments: ( args ) =>
 			parseJsonLists( tool.parameters, args ) as AgentToolParams< TObject< TProps > >,
 		rawHandler: ( args, context ) =>
-			handler( args, { host, tracks, onProgress: context?.onProgress ?? ( () => {} ) } ),
+			handler( args, {
+				host,
+				tracks,
+				liveSite,
+				signal: context?.signal,
+				onProgress: context?.onProgress ?? ( () => {} ),
+			} ),
 		execute: async ( _toolCallId, params, signal, onUpdate ) => {
 			const context: ToolContext = {
 				host,
 				signal,
 				tracks,
+				liveSite,
 				onProgress: ( message, update ) => {
 					const details: StudioToolProgressUpdate = { studioProgress: { message, update } };
 					onUpdate?.( { content: [], details } );

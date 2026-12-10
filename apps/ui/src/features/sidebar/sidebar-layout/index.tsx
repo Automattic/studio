@@ -1,5 +1,5 @@
 import { Menu, Popover, ResizeHandle, ResizeOverlay, useHasOpenDialog } from '@studio/ds';
-import { useMediaQuery, useScrollFade, useStoredFlag } from '@studio/ds/hooks';
+import { useMediaQuery, useScrollFade } from '@studio/ds/hooks';
 import { getMotionDuration } from '@studio/ds/theme';
 import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -25,7 +25,9 @@ import {
 import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
+import { SidebarModeSwitch } from '@/features/sidebar/sidebar-mode-switch';
 import { SiteList } from '@/features/sidebar/site-list';
+import { useStoredFlag } from '@/lib/stored-map';
 import styles from './style.module.css';
 import { useResizablePanel } from './use-resizable-panel';
 import { useSidebarWindowButtons } from './use-sidebar-window-buttons';
@@ -42,17 +44,24 @@ const findToggle = () =>
 
 function SidebarContents( {
 	active,
+	flyout = false,
 	hasMacTitleBar,
 	onSiteOpen,
 	scrollRef,
 }: {
 	active: boolean;
+	flyout?: boolean;
 	hasMacTitleBar: boolean;
 	onSiteOpen?: () => void;
 	scrollRef: RefCallback< HTMLDivElement >;
 } ) {
 	return (
 		<>
+			{ flyout ? (
+				<div inert={ ! active }>
+					<SidebarModeSwitch className={ styles.flyoutModeSwitch } />
+				</div>
+			) : null }
 			<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>
 				<Menu.CollisionPaddingContext.Provider
 					value={ hasMacTitleBar ? MAC_MENU_PADDING : undefined }
@@ -98,6 +107,7 @@ export function SidebarLayout( {
 	const [ sidebarFlyoutState, setSidebarFlyoutState ] = useState< 'closed' | 'hover' | 'open' >(
 		'closed'
 	);
+	const [ retainFlyout, setRetainFlyout ] = useState( false );
 	const peek = sidebarFlyoutState === 'hover';
 	const sidebarFlyoutOpen = sidebarFlyoutState === 'open';
 	const focusDockedSidebar = useRef( false );
@@ -135,11 +145,15 @@ export function SidebarLayout( {
 		if ( hasOpenDialog ) {
 			pointerOnSidebarEdge.current = false;
 			setDockingFromPeek( false );
-			if ( sidebarFlyoutState !== 'closed' ) restoreSidebarDialogFocus.current = true;
+			if ( sidebarFlyoutState !== 'closed' ) {
+				setRetainFlyout( true );
+				restoreSidebarDialogFocus.current = true;
+			}
 			restoreSidebarFlyoutFocus.current = false;
 			closeSidebarFlyout();
 		} else if ( restoreSidebarDialogFocus.current ) {
 			restoreSidebarDialogFocus.current = false;
+			setRetainFlyout( false );
 			const frame = requestAnimationFrame( () => findToggle()?.focus( { preventScroll: true } ) );
 			return () => cancelAnimationFrame( frame );
 		}
@@ -329,7 +343,7 @@ export function SidebarLayout( {
 									className={ styles.sidebarFlyoutAnchor }
 									aria-hidden
 								/>
-								{ ( ! docked || hasOpenDialog ) && (
+								{ ( ! docked || retainFlyout ) && (
 									<Popover.Root
 										open={ peek || sidebarFlyoutOpen }
 										onOpenChange={ ( next, details ) => {
@@ -354,7 +368,7 @@ export function SidebarLayout( {
 										<Popover.Popup
 											preserveWindowDrag={ touringSites }
 											// Sidebar items own dialogs that must survive the flyout closing.
-											keepMounted={ hasOpenDialog }
+											keepMounted={ hasOpenDialog && ( sidebarFlyoutVisible || retainFlyout ) }
 											container={ workspaceRef }
 											anchor={ sidebarFlyoutAnchor }
 											side="bottom"
@@ -392,6 +406,7 @@ export function SidebarLayout( {
 											>
 												<SidebarContents
 													active={ peek || sidebarFlyoutOpen }
+													flyout
 													hasMacTitleBar={ hasMacTitleBar }
 													onSiteOpen={ closeSidebarFlyout }
 													scrollRef={ ( node ) => {

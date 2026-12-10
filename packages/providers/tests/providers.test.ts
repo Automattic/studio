@@ -6,6 +6,7 @@ import {
 	getDefaultAiModel,
 	getFormFields,
 	getProvider,
+	getSecretFields,
 	normalizeProviderId,
 	PROVIDER_IDS,
 	servesAiModel,
@@ -40,6 +41,30 @@ describe( 'registry', () => {
 				Boolean( getProvider( id ).sites!.connect )
 			);
 		}
+	} );
+} );
+
+describe( 'credentials', () => {
+	it( 'marks the fields of each account config that Studio keeps in the keychain', () => {
+		const secrets = Object.fromEntries(
+			PROVIDER_IDS.map( ( id ) => {
+				const { account } = getProvider( id );
+				return [ id, account && getSecretFields( account.configSchema ) ];
+			} )
+		);
+		expect( secrets ).toEqual( {
+			wpcom: [ 'token' ],
+			anthropic: [ 'apiKey', 'token' ],
+			openai: [ 'accessToken', 'refreshToken', 'apiKey' ],
+			xai: [ 'accessToken', 'refreshToken', 'apiKey' ],
+			gemini: [ 'apiKey' ],
+			'github-copilot': [ 'githubToken', 'copilotToken' ],
+			openrouter: [ 'apiKey' ],
+			meta: [ 'apiKey' ],
+			'local-llm': [ 'apiKey' ],
+			spacefast: [ 'apiKey' ],
+			ssh: undefined,
+		} );
 	} );
 } );
 
@@ -79,6 +104,25 @@ describe( 'models', () => {
 		expect( getDefaultAiModel( 'wpcom', { canUsePaidModels: true } ) ).toBe( 'balanced' );
 		expect( getDefaultAiModel( 'anthropic', { canUsePaidModels: true } ) ).toBe(
 			'claude-sonnet-5-5'
+		);
+	} );
+
+	it( 'offers enabled WordPress.com tiers while keeping other tiers runnable in existing chats', async () => {
+		const services = getProviderServices( 'wpcom' ).ai!;
+		const config = { token: 'test-token' };
+		const catalog = await services.listModels!( config );
+		expect( catalog.map( ( { id } ) => id ) ).toEqual( [ 'fast', 'balanced', 'strong' ] );
+		const selected = await services.selectModels!(
+			config,
+			catalog.filter( ( { id } ) => id === 'strong' )
+		);
+		const account = { connected: true, ...getProvider( 'wpcom' ).account!.describe( selected ) };
+		expect( account.models ).toEqual( [ { id: 'strong' } ] );
+		expect( getDefaultAiModel( 'wpcom', { account, canUsePaidModels: true } ) ).toBe( 'strong' );
+		expect( getDefaultAiModel( 'wpcom', { account, canUsePaidModels: false } ) ).toBe( 'strong' );
+		expect( servesAiModel( 'wpcom', 'balanced' ) ).toBe( true );
+		await expect( services.selectModels!( config, [] ) ).rejects.toThrow(
+			'Pick at least one model.'
 		);
 	} );
 } );

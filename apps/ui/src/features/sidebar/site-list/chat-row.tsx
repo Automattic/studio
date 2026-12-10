@@ -25,7 +25,7 @@ import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { useSessions } from '@/data/queries/use-sessions';
 import { chatPinKey } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { ChatActionsMenuItems, useChatActions, getSessionTitle } from '@/features/chats';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
@@ -67,12 +67,14 @@ export function ChatRow( {
 	itemProps?: ReorderableItemProps;
 } ) {
 	const navigate = useNavigate();
-	const preview = useOptionalSessionPreviewUI();
+	const preview = useSessionPreviewActions();
 	const { data: sites } = useSites();
 	const owner = findAiSessionOwnerSite( sites, session );
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( owner?.id );
-	const { sessionId } = useParams( { strict: false } );
-	const isCurrentChat = session.id === sessionId;
+	const isCurrentChat = useParams( {
+		strict: false,
+		select: ( params ) => params.sessionId === session.id,
+	} );
 	const activity = useSiteAgentActivity( [ session.id ] );
 	const actions = useChatActions( session, isCurrentChat, navigation );
 	const selectable = useSelectableRow( chatPinKey( session.id ) );
@@ -165,7 +167,8 @@ export function ChatRow( {
 							</SidebarMenuButton>
 							{ needsInput || isPreview ? null : (
 								<SidebarMenuActions
-									showOnHover={ ! actions.archiveBlocked && ( ! active || nested ) }
+									className={ styles.chatActions }
+									showOnHover={ ! actions.archiveBlocked && ! active }
 									data-reorder-exclude
 								>
 									{ ! actions.archiveBlocked && (

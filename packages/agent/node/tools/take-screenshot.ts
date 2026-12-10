@@ -1,5 +1,8 @@
+import { __ } from '@wordpress/i18n';
+import path from 'node:path';
 import { Type } from 'typebox';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
+import { openSite, openSiteOf } from '@studio/agent/node/site-access';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import {
 	browserCheckWarning,
@@ -86,6 +89,12 @@ export function createTakeScreenshotTool( {
 				? 'pass `display: true` for one to show the user, which comes back with image lines to put in your reply.'
 				: 'pass `display: true` to show one to the user in the chat as well.' ),
 		{
+			themeScreenshot: Type.Optional(
+				Type.String( {
+					description:
+						"The absolute path of a theme's directory in a Studio site (`<site path>/wp-content/themes/<slug>`): also saves the desktop capture there as screenshot.jpg, the theme's thumbnail in Appearance → Themes.",
+				} )
+			),
 			url: Type.Optional(
 				Type.Union(
 					[ Type.String(), Type.Array( Type.String(), { minItems: 1, maxItems: MAX_URLS } ) ],
@@ -135,11 +144,21 @@ export function createTakeScreenshotTool( {
 					if ( ! nameOrPath ) {
 						throw new Error( 'Provide either `url` or `nameOrPath`.' );
 					}
-					const site = await context.host.sites.resolve( nameOrPath );
+					const site = await openSite( context, nameOrPath );
 					urls = [ sitePageUrl( site.url, args.path ) ];
 				}
 				// Each page may load only web pages and Studio sites; a Studio site's
 				// certificate comes from Studio's own CA.
+				const themeDirectory =
+					args.themeScreenshot &&
+					( context.liveSite ? args.themeScreenshot : path.resolve( args.themeScreenshot ) );
+				const themeSite =
+					themeDirectory &&
+					( await openSiteOf( context, [ themeDirectory ] ).catch( () => {
+						throw new Error(
+							`themeScreenshot must be the absolute path of a theme directory in a Studio site (${ context.host.sitesRoot }/<site>/wp-content/themes/<slug>).`
+						);
+					} ) );
 				const access = new Map(
 					await Promise.all(
 						urls.map(
@@ -147,7 +166,7 @@ export function createTakeScreenshotTool( {
 								[
 									url,
 									{
-										allowUrl: await checkPageUrl( url, context.host ),
+										allowUrl: await checkPageUrl( url, context.host, context.liveSite?.url ),
 										siteCertificate: await isStudioSiteUrl( url, context.host ),
 									},
 								] as const
@@ -155,6 +174,8 @@ export function createTakeScreenshotTool( {
 					)
 				);
 				const viewportTypes = resolveViewportTypes( args.viewport );
+				if ( themeDirectory && ! viewportTypes.includes( 'desktop' ) )
+					throw new Error( 'themeScreenshot needs a desktop capture.' );
 				const colorSchemes = resolveColorSchemes( args.colorScheme );
 				const captureTargets: CaptureTarget[] = urls.flatMap( ( url ) =>
 					viewportTypes.flatMap( ( viewportType ) =>
@@ -276,6 +297,16 @@ export function createTakeScreenshotTool( {
 					captures.length === 1
 						? [ `Screenshot captured — ${ captureLines[ 0 ] }` ]
 						: [ 'Screenshots captured:', ...captureLines.map( ( line ) => `- ${ line }` ) ];
+				const desktop = captures.find( ( capture ) => capture.viewportType === 'desktop' );
+				if ( themeSite && desktop ) {
+					const themeScreenshot = themeSite.resolve(
+						path.join( themeDirectory, 'screenshot.jpg' )
+					);
+					await themeSite.files.write( themeScreenshot, desktop.buffer );
+					textLines.push(
+						`Saved the desktop capture as the theme screenshot: ${ themeScreenshot }`
+					);
+				}
 				if ( ! visionEnabled ) {
 					textLines.push( TEXT_ONLY_NOTE );
 				}
@@ -321,6 +352,7 @@ export function createTakeScreenshotTool( {
 		{
 			settlesPendingWork: true,
 			changesNoSite: true,
+			title: () => __( 'Take a screenshot' ),
 			annotations: LOCAL_CHANGE,
 			forHost: ( options, host ): StudioToolDefinition | undefined =>
 				createTakeScreenshotTool( {

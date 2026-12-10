@@ -1,3 +1,4 @@
+import { formatRemoteSite } from '@studio/providers';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 import type { AnyStudioAgentTool } from '@studio/agent/node/tools/define-tool';
 
@@ -20,6 +21,35 @@ export async function siteOfCall(
 		: undefined;
 }
 
+// A remote site as a person knows it: its name and address when the local site is connected
+// to it, else what the caller named.
+export async function describeRemoteSite(
+	host: StudioAgentHost,
+	site: HostSite,
+	remoteSite: string
+): Promise< string > {
+	const connected = await host.sync.connectedSites( site ).catch( () => [] );
+	const match = connected.find(
+		( { provider, site: remote } ) =>
+			formatRemoteSite( provider, remote.id ) === remoteSite ||
+			remote.url === remoteSite ||
+			String( remote.id ) === remoteSite
+	)?.site;
+	return match ? `${ match.name } (${ match.url })` : remoteSite;
+}
+
+// A result as JSON text and as the same data, for a tool with an `outputSchema`.
+export function dataResult( data: Record< string, unknown >, space?: number ) {
+	return { ...textResult( JSON.stringify( data, null, space ) ), structuredContent: data };
+}
+
+/**
+ * Keeps WordPress from spawning cron as Studio's PHP loads it: _wp_cron(),
+ * on every load (wp-includes/cron.php), stores the doing_cron lock and asks
+ * wp-cron.php to run the site's due events, so each look at a site would write
+ * to it and run its scheduled work. WP-CLI adds the hook before WordPress
+ * loads (WP_CLI::add_wp_hook()), where wp_get_ready_cron_jobs() finds none.
+ */
 export async function runWpCli(
 	host: StudioAgentHost,
 	site: HostSite,
@@ -33,13 +63,6 @@ export async function runWpCli(
 	return stdout;
 }
 
-/**
- * Keeps WordPress from spawning cron as Studio's PHP loads it: _wp_cron(),
- * on every load (wp-includes/cron.php), stores the doing_cron lock and asks
- * wp-cron.php to run the site's due events, so each look at a site would write
- * to it and run its scheduled work. WP-CLI adds the hook before WordPress
- * loads (WP_CLI::add_wp_hook()), where wp_get_ready_cron_jobs() finds none.
- */
 export const WITHOUT_CRON = `--exec=WP_CLI::add_wp_hook( 'pre_get_ready_cron_jobs', function () { return array(); } );`;
 
 /** Runs PHP with `wp eval`; `data`, when given, reaches the PHP as the array $data. WordPress spawns no cron for it. */

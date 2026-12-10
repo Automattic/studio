@@ -19,22 +19,12 @@ function setup( user: AuthUser | null = null, updateStatus?: AppUpdateStatus ) {
 		</>,
 		{ connector }
 	);
-	return {
-		...view,
-		changeUser: () => {
-			connector.state.user = TEST_USER;
-			connector.emit( 'onAuthStateChanged' );
-		},
-	};
+	return view;
 }
 
-const PROMPT = 'Do more with WordPress';
-
-async function openLoginDialog() {
+async function openAccountAction() {
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Account' } ) );
-	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Log in or create account' } ) );
-	const dialog = await screen.findByRole( 'dialog', { name: PROMPT } );
-	return within( dialog ).findByRole( 'button', { name: 'Log in' } );
+	return screen.findByRole( 'menuitem', { name: 'Log in or create account' } );
 }
 
 describe( 'AccountMenu', () => {
@@ -122,14 +112,14 @@ describe( 'AccountMenu', () => {
 		).toBeVisible();
 	} );
 
-	it.each( [ 'Help Center', 'Keyboard shortcuts', 'Send feedback' ] )(
+	it.each( [ 'Docs', 'Keyboard shortcuts', 'Send feedback' ] )(
 		'opens %s from Support',
 		async ( label ) => {
 			const { user, connector, history } = setup( TEST_USER );
 			await user.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
 			await user.click( await screen.findByRole( 'menuitem', { name: 'Support' } ) );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: label } ) );
-			if ( label === 'Help Center' ) {
+			if ( label === 'Docs' ) {
 				expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 					'https://wordpress.studio/docs/'
 				);
@@ -142,6 +132,15 @@ describe( 'AccountMenu', () => {
 			}
 		}
 	);
+
+	it( 'opens the changelog from the account menu', async () => {
+		const { connector, user } = setup();
+		await user.click( await screen.findByRole( 'button', { name: 'Account' } ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Changelog' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+			'https://wordpress.studio/changelog/'
+		);
+	} );
 
 	it.each( [ 'retry', 'background' ] )(
 		'clears account errors after %s recovery',
@@ -169,105 +168,51 @@ describe( 'AccountMenu', () => {
 		}
 	);
 
-	it( 'explains connection before starting authentication and allows dismissal', async () => {
+	it( 'opens the WordPress.com account page directly and restores the action after logout', async () => {
 		const { connector } = setup();
-		await openLoginDialog();
-		expect(
-			screen.getByText(
-				'Create a free WordPress.com account to build with the agent, share previews, and publish.'
-			)
-		).toBeVisible();
-		expect( connector.authenticate ).not.toHaveBeenCalled();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Close' } ) );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: PROMPT } ) ).not.toBeInTheDocument()
-		);
-		expect( connector.authenticate ).not.toHaveBeenCalled();
-	} );
-
-	it( 'authenticates from Log in, closes the dialog, and restores Log in after logout', async () => {
-		const { connector } = setup();
-		fireEvent.click( await openLoginDialog() );
+		fireEvent.click( await openAccountAction() );
 		await screen.findByRole( 'button', { name: TEST_USER.displayName } );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: PROMPT } ) ).not.toBeInTheDocument()
-		);
 		expect( await screen.findByText( 'Logged in to WordPress.com' ) ).toBeVisible();
 		expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-			false,
+			true,
 			'settings',
-			expect.any( Object )
+			expect.objectContaining( { placement: 'account_menu', account_choice: 'browser' } )
 		);
+		expect(
+			screen.queryByRole( 'dialog', { name: 'Do more with WordPress' } )
+		).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'button', { name: TEST_USER.displayName } ) );
 		const menu = await screen.findByRole( 'menu' );
 		expect( within( menu ).getByText( TEST_USER.displayName ) ).toBeVisible();
 		expect( within( menu ).getByText( TEST_USER.email ) ).toBeVisible();
-		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Log out' } ) );
-		await screen.findByRole( 'button', { name: 'Account' } );
-		expect( screen.queryByRole( 'dialog', { name: PROMPT } ) ).not.toBeInTheDocument();
+		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: 'Log out' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Log out' } ) );
 		expect( await screen.findByText( 'Logged out of WordPress.com' ) ).toBeVisible();
 		expect( connector.logout ).toHaveBeenCalledOnce();
+		expect( await openAccountAction() ).toBeEnabled();
 	} );
 
-	it( 'starts signup from Create account and closes after authentication', async () => {
+	it( 'lets the account action retry a canceled authentication', async () => {
 		const { connector } = setup();
-		await openLoginDialog();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Create account' } ) );
-		await screen.findByRole( 'button', { name: TEST_USER.displayName } );
-		expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-			true,
-			'settings',
-			expect.any( Object )
-		);
-		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: PROMPT } ) ).not.toBeInTheDocument()
-		);
-	} );
-
-	it( 'keeps both authentication paths available during signup and allows retry after failure', async () => {
-		const { connector } = setup();
-		let reject!: ( error: Error ) => void;
-		connector.authenticate.mockImplementationOnce(
-			() =>
-				new Promise< void >( ( _resolve, rejectPromise ) => {
-					reject = rejectPromise;
-				} )
-		);
-		const login = await openLoginDialog();
-		const signup = screen.getByRole( 'button', { name: 'Create account' } );
-		fireEvent.click( signup );
+		connector.authenticate.mockResolvedValueOnce();
+		fireEvent.click( await openAccountAction() );
 		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledOnce() );
-		expect( signup ).toBeEnabled();
-		expect( signup ).not.toHaveAttribute( 'aria-busy', 'true' );
-		expect( login ).toBeEnabled();
-		expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-			true,
-			'settings',
-			expect.any( Object )
-		);
-		await act( async () => reject( new Error( 'Signup failed' ) ) );
-		expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Signup failed' );
-		expect( signup ).toBeEnabled();
-		expect( login ).toBeEnabled();
-		fireEvent.click( signup );
+		expect( screen.queryByText( 'Logged in to WordPress.com' ) ).not.toBeInTheDocument();
+		fireEvent.click( await openAccountAction() );
 		await screen.findByRole( 'button', { name: TEST_USER.displayName } );
+		expect( connector.authenticate ).toHaveBeenCalledTimes( 2 );
 	} );
 
-	it.each( [ 'Create account', 'Log in' ] )(
-		'allows retrying %s while authentication is pending',
-		async ( label ) => {
-			const { connector } = setup();
-			connector.authenticate.mockReturnValue( new Promise( () => {} ) );
-			await openLoginDialog();
-			const button = screen.getByRole( 'button', { name: label } );
-			fireEvent.click( button );
-			await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledOnce() );
-			expect( button ).toBeEnabled();
-			expect( button ).not.toHaveAttribute( 'aria-busy', 'true' );
-			fireEvent.click( button );
-			await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledTimes( 2 ) );
-		}
-	);
+	it( 'shows a browser launch failure and allows the account action to retry', async () => {
+		const { connector } = setup();
+		connector.authenticate.mockRejectedValueOnce( new Error( 'Browser failed to open' ) );
+		fireEvent.click( await openAccountAction() );
+		expect( await screen.findByText( 'Could not open WordPress.com' ) ).toBeVisible();
+		expect( screen.queryByText( 'Logged in to WordPress.com' ) ).not.toBeInTheDocument();
+		fireEvent.click( await openAccountAction() );
+		await screen.findByRole( 'button', { name: TEST_USER.displayName } );
+		expect( connector.authenticate ).toHaveBeenCalledTimes( 2 );
+	} );
 
 	it( 'opens the shared settings while logged out', async () => {
 		const { history } = setup();
@@ -276,68 +221,15 @@ describe( 'AccountMenu', () => {
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=general' ) );
 	} );
 
-	it( 'closes the dialog when authentication changes outside the account menu', async () => {
-		const { changeUser } = setup();
-		await openLoginDialog();
-		act( changeUser );
-		await screen.findByRole( 'button', { name: TEST_USER.displayName } );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: PROMPT } ) ).not.toBeInTheDocument()
-		);
-		expect( await screen.findByText( 'Logged in to WordPress.com' ) ).toBeVisible();
-	} );
-
-	it( 'keeps the dialog open without confirming a canceled login', async () => {
-		const { connector } = setup();
-		connector.authenticate.mockResolvedValueOnce();
-		const next = await openLoginDialog();
-		fireEvent.click( next );
-		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledOnce() );
-		await waitFor( () => expect( next ).toBeEnabled() );
-		expect( screen.getByRole( 'dialog', { name: PROMPT } ) ).toBeVisible();
-		expect( screen.queryByText( 'Logged in to WordPress.com' ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'shows login failures in the dialog and permits retry', async () => {
-		const { connector } = setup();
-		connector.authenticate.mockRejectedValueOnce( new Error( 'Login failed' ) );
-		const next = await openLoginDialog();
-		fireEvent.click( next );
-		expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Login failed' );
-		expect( screen.queryByText( 'Logged in to WordPress.com' ) ).not.toBeInTheDocument();
-		await waitFor( () => expect( next ).toBeEnabled() );
-		fireEvent.click( next );
-		await screen.findByRole( 'button', { name: TEST_USER.displayName } );
-		expect( connector.authenticate ).toHaveBeenCalledTimes( 2 );
-	} );
-
-	it( 'clears an old login error when reopening the dialog', async () => {
-		const { connector } = setup();
-		connector.authenticate.mockRejectedValueOnce( new Error( 'Login failed' ) );
-		fireEvent.click( await openLoginDialog() );
-		await screen.findByText( 'Login failed' );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Close' } ) );
-		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-		await screen.findByRole( 'button', { name: 'Account' } );
-		await openLoginDialog();
-		expect( screen.queryByText( 'Login failed' ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'opens Models from the account menu', async () => {
-		const { history } = setup( TEST_USER );
-		fireEvent.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Models' } ) );
-		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
-	} );
-
-	it( 'reports a failed logout in a toast', async () => {
+	it( 'reports a failed logout in the confirmation', async () => {
 		const { connector } = setup( TEST_USER );
 		connector.logout.mockRejectedValueOnce( new Error( 'Network down' ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: TEST_USER.displayName } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Log out' } ) );
-		expect( await screen.findByText( 'Could not log out' ) ).toBeVisible();
-		expect( screen.getByText( 'Network down.' ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: TEST_USER.displayName } ) ).toBeVisible();
+		const dialog = await screen.findByRole( 'alertdialog', { name: 'Log out of WordPress.com?' } );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Log out' } ) );
+		expect( await within( dialog ).findByText( 'Network down' ) ).toBeVisible();
+		expect( within( dialog ).getByRole( 'button', { name: 'Log out' } ) ).toBeEnabled();
 	} );
 
 	it( 'keeps initial account lookup errors out of the footer', async () => {

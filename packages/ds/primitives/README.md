@@ -28,8 +28,8 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 - File drops: `DropOverlay` for drag feedback, with a translated action label as its children; `DropZone` for a file picker's resting placeholder, with an icon, title, description, and file-selection controls. `<DropZone compact>` uses text-xs and tighter caption spacing for compact areas. Feature code owns file handling.
 - A choice: `Select`, `Combobox` to check several items in a long, searchable list, `Switch` for on/off, `Checkbox` in forms, `Tabs` for sections or a scope switch, `Slider`. A question with options: `Questionnaire`.
 - A color: `ColorPicker`, with a controlled six-digit hex `value`, `onValueChange` for live previews and `onValueCommitted` for saves. Its editable hex field opens a saturation/brightness and hue popover.
-- A modal: `Dialog` with `DialogContent`. All dialogs share the settings dialog’s popover surface, popover-border outline, small shadow, and rounding. Dialog sidebars use the same background as their content. Settings field groups share the same muted fill in both color schemes. Small info dialogs and forms: `layout="compact"` (16px leading inset, standard 12px padding elsewhere, and extra space above actions). Confirmations: `AlertDialog` with `layout="confirmation"` (the same spacing at a wider width). Two panes: `DialogPanel`. Its optional `footer` accepts a `DialogFooter` outside the scrolling body, using the standard dialog inset.
-- Menu text: Use `Menu.ItemLabel` for item text that should truncate instead of widening the menu.
+- A modal: `Dialog` with `DialogContent`. All dialogs share the settings dialog’s popover surface, popover-border outline, small shadow, and rounding. Dialog sidebars use the same background as their content. Settings field groups share the same muted fill in both color schemes. Use `layout="compact"` for small forms and messages. Use the same layout with `AlertDialog` when the confirmation warrants an interruption. Two panes: `DialogPanel`. Its optional `footer` accepts a `DialogFooter` outside the scrolling body, using the standard dialog inset.
+- Dropdowns and context menus follow the [menu guidelines](menu/README.md).
 - Floating: `Menu` (right click: `Menu.ContextMenuRoot`), `Popover`, `Tooltip`. Use `Popover.Title` and `Popover.Description` for the shared informational text styles: 14px title at medium weight, 13px muted description, and a 4px gap, matching the empty notification popover.
 - Shortcut hints: `TooltipShortcutContent` lists action labels with right-aligned key labels and a divider between actions, as used by annotation and chat send controls.
 - Feature education: `FeaturePopover` composes `Popover` with an optional badge, dismiss action, and footer. Use `Navigation` for Next/Skip and step text. The caller owns opening, progression, dismissal, and persistence; the card supports both hover hints and controlled onboarding steps.
@@ -63,7 +63,7 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 
 ### Inset and larger actions
 
-- Center a 24px inset action in its 32px parent. Place field actions such as Show password and Copy together in a trailing `InputGroupAddon`. It and `SidebarMenuActions` size their buttons automatically. Single-line inputs fade each edge only while text is clipped there.
+- Center a 24px inset action in its 32px parent. Place field actions such as Show password and Copy together in a trailing `InputGroupAddon`, with 2px between their click targets. It and `SidebarMenuActions` size their buttons automatically. Single-line inputs fade each edge only while text is clipped there.
 - Give independent actions separate click targets, as with a tab and its close button. A keyboard shortcut displayed inside a preview tool button uses `<Kbd variant="inset">` and shares the button’s target.
 - Set `data-control-size="compact"` once on a compact group or use `<IconButton size="compact">` for one inset action. The responsive preview toolbar uses the compact group for its pickers, dimension fields, rotate button and close button.
 - The Publish footer uses `data-control-size="lg"` for 36px buttons. Use `<Button size="xl">` for prominent 44px actions such as **Create account** and **Start here**.
@@ -79,6 +79,11 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 | Header site name                                              | 14px               | 500    |
 
 Use the same row styling for workspace sidebar items and vertical sidebar tabs. Their icon spacing, hover, keyboard focus and selected treatment match. The active row uses `--primary` text on the `--muted` background. Align sidebar section titles with the leading icons below them.
+
+## Control feedback
+
+- A button, trigger, or menu item has one hit area. Its icon, chevron, selection check, and shortcut hint are part of that area. Use the parent control’s shared hover, pressed, and keyboard states. Keep passive elements free of their own hover fill, ring, motion, or pointer target. Mark trailing icons with `data-icon="inline-end"` to get the shared muted foreground, including on highlighted rows. Selection checks use foreground. Filled buttons derive their trailing icon color from the button’s own foreground and fill.
+- Give an affordance that runs its own action a separate control with an accessible name and its own hover and focus states. Place it beside the primary action in the DOM, as with Copy and Show password in an input group. Keep both actions reachable by keyboard and touch.
 
 ## Spacing and corners
 

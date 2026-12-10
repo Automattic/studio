@@ -8,14 +8,13 @@ import {
 	PlayIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
-import recipes from '@studio/ds/theme/recipes.module.css';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useRef } from 'react';
-import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
+import { previewTabsKey, useOpenPreviewTab } from '@/data/preview-tabs';
 import { useGlobalStyles } from '@/data/queries/use-global-styles';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
-import { useSessionPreviewUI } from '@/data/use-session-ui';
+import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getSiteUrl } from '@/features/sites/get-site-url';
@@ -57,19 +56,15 @@ export function useSiteToolActions(
 	{ liveUrl, onNavigate }: { liveUrl?: string; onNavigate?: ( path: string ) => void } = {}
 ) {
 	const navigate = useNavigate();
-	const preview = useSessionPreviewUI();
+	const preview = useSessionPreviewActions();
 	const startSite = useStartSiteWithChat();
-	const tabs = usePreviewTabs( previewTabsKey( site.id, liveUrl ) );
+	const openTab = useOpenPreviewTab( previewTabsKey( site.id, liveUrl ) );
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const trackOpen = usePreviewOpenTracks();
 	const open = async ( path: string ) => {
 		const location = liveUrl ? path : getRealmNavigationPath( path, getSiteUrl( site ) );
 		if ( onNavigate ) onNavigate( location );
-		else {
-			if ( ! liveUrl && ! site.running && tabs.workspace.tabs.length === 1 ) {
-				tabs.patch( tabs.workspace.selectedId, { path: location, title: null } );
-			} else tabs.add( location );
-		}
+		else openTab( location, { reuse: ! liveUrl && ! site.running } );
 		if (
 			! liveUrl &&
 			! site.running &&
@@ -78,9 +73,9 @@ export function useSiteToolActions(
 			return;
 		trackOpen( path );
 		runLayoutTransition( () => {
-			preview.setSite( site.id );
-			preview.setOpen( true );
-			if ( preview.siteId !== site.id ) {
+			preview?.setSite( site.id );
+			preview?.setOpen( true );
+			if ( preview?.current().siteId !== site.id ) {
 				return navigate( { to: '/sites/$siteId', params: { siteId: site.id } } );
 			}
 		} );
@@ -93,16 +88,16 @@ export function useSiteToolActions(
 		},
 		openEmail: () => void open( EMAIL_PREVIEW_PATH ),
 		openDesignSystem: () => void open( DESIGN_SYSTEM_PREVIEW_PATH ),
+		openPath: ( path: string ) => void open( path ),
 	};
 }
+
+type SiteToolActions = Omit< ReturnType< typeof useSiteToolActions >, 'openPath' >;
 
 function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 	const designAvailable = !! useGlobalStyles( site ).data;
 	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
-		.filter(
-			( id ) =>
-				( ! live || id === 'frontend' || id === 'admin' ) && ( id !== 'design' || designAvailable )
-		)
+		.filter( ( id ) => ( ! live || id === 'frontend' ) && ( id !== 'design' || designAvailable ) )
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),
@@ -117,7 +112,7 @@ export function SiteToolLauncher( {
 	active = true,
 }: {
 	site: SiteDetails;
-	actions: ReturnType< typeof useSiteToolActions >;
+	actions: SiteToolActions;
 	live?: boolean;
 	active?: boolean;
 } ) {
@@ -174,9 +169,7 @@ export function SiteToolLauncher( {
 						aria-keyshortcuts={ shortcut }
 					>
 						<ToolIcon data-icon="inline-start" />
-						<span className={ recipes.navigationLabel }>
-							{ startsSite ? __( 'Start site' ) : label }
-						</span>
+						{ startsSite ? __( 'Start site' ) : label }
 						<Kbd variant="inset">{ shortcut }</Kbd>
 					</Button>
 				);
@@ -197,7 +190,7 @@ export function SiteToolMenuItems( {
 	includeAdmin = true,
 }: {
 	site: SiteDetails;
-	actions: ReturnType< typeof useSiteToolActions >;
+	actions: SiteToolActions;
 	live?: boolean;
 	includeAdmin?: boolean;
 } ) {

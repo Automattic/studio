@@ -63,11 +63,40 @@ function describeCategoryPlan( command: string ): Confirmation | undefined {
 
 export function describeDestructiveCall(
 	toolName: string,
-	params: unknown
+	params: unknown,
+	liveUrl?: string
 ): Confirmation | undefined {
 	const site = stringArg( params, 'nameOrPath' );
 	const remote = stringArg( params, 'remoteSite' );
 	const command = stringArg( params, 'command' );
+	if ( toolName === 'domain_change' && stringArg( params, 'action' ) !== 'add' ) {
+		const domain = stringArg( params, 'domain' );
+		return {
+			question: `Change settings for ${ domain }?`,
+			consequence: `Applies ${ stringArg(
+				params,
+				'action'
+			) } to ${ domain }. DNS changes can affect the site and email.`,
+		};
+	}
+	const file = stringArg( params, 'path' );
+	if (
+		liveUrl &&
+		( toolName === 'scaffold_theme' ||
+			( toolName === 'wp_cli' &&
+				/^(?:theme (?:activate|delete|update)|plugin (?:activate|deactivate|delete|update)|core update|search-replace|db (?:import|reset|drop)|post delete|eval(?:-file)?)(?:\s|$)/.test(
+					command.trim()
+				) ) ||
+			( ( toolName === 'Write' || toolName === 'Edit' ) &&
+				/(?:^|\/)wp-content\/themes\//.test( file ) ) )
+	) {
+		return {
+			question: `Apply this change to the live site at ${ liveUrl }?`,
+			consequence: `${
+				command || file || stringArg( params, 'name' )
+			} can affect visitors immediately.`,
+		};
+	}
 	if ( command ) {
 		return describeCategoryPlan( command );
 	}

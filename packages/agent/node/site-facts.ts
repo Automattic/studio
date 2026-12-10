@@ -153,7 +153,7 @@ export async function readActiveSiteFacts(
 	if ( ! site ) {
 		return [];
 	}
-	return site.remote
-		? ( await host.remoteHosts[ site.remote.host ]?.sites?.facts( site ) ) ?? []
+	return site.remoteSite
+		? ( await host.remoteHosts[ site.remoteSite.split( ':' )[ 0 ] ]?.sites?.facts( site ) ) ?? []
 		: readSiteFacts( host, site.path );
 }

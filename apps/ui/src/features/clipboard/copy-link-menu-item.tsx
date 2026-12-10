@@ -8,14 +8,17 @@ export function CopyLinkMenuItem( {
 	url,
 	label = __( 'Copy link' ),
 	onCopy,
+	showCopyNotice = false,
 }: {
 	url: string;
 	label?: string;
+	showCopyNotice?: boolean;
 	onCopy?: () => void;
 } ) {
 	const itemRef = useRef< HTMLDivElement >( null );
 	const { copied, failed, feedbackSequence, copy } = useCopyText( url, {
-		isInlineFeedbackVisible: () => !! itemRef.current?.closest( '[role="menu"][data-open]' ),
+		isInlineFeedbackVisible: () =>
+			! showCopyNotice && !! itemRef.current?.closest( '[role="menu"][data-open]' ),
 		fallbackSuccessMessage: __( 'Link copied' ),
 	} );
 	const Icon = failed ? TriangleAlertIcon : copied ? CheckIcon : DuplicateIcon;
@@ -34,7 +37,7 @@ export function CopyLinkMenuItem( {
 			<span>{ label }</span>
 			{ failed && <span aria-hidden="true">{ __( 'Could not copy' ) }</span> }
 			<VisuallyHidden role="status">
-				{ feedbackSequence !== undefined && (
+				{ ! showCopyNotice && feedbackSequence !== undefined && (
 					<span key={ feedbackSequence }>{ failed ? __( 'Could not copy' ) : __( 'Copied' ) }</span>
 				) }
 			</VisuallyHidden>

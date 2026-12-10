@@ -8,6 +8,7 @@ import {
 	pageBrowserCheck,
 	pageHtml,
 	pageStatus,
+	type PageSignIn,
 } from '@studio/agent/node/pages';
 import {
 	pageBandGaps,
@@ -211,7 +212,7 @@ async function settleImages( page: Page, fullPage: boolean ): Promise< void > {
  * whether the page was clipped and how much remains.
  */
 export async function captureScreenshotBuffer(
-	target: { url: string } | { html: string },
+	target: { url: string; signIn?: PageSignIn } | { html: string },
 	viewport: { width: number; height: number },
 	options: {
 		fullPage: boolean;
@@ -242,7 +243,7 @@ export async function queryPage(
 	viewport: { width: number; height: number },
 	selectors: string[],
 	options: {
-		signIn?: boolean;
+		signIn?: PageSignIn;
 		scrollTo?: number;
 		html?: boolean;
 		allowUrl?: ( url: string ) => boolean;
@@ -276,7 +277,7 @@ export async function queryPage(
 
 // Loads a page as a visitor's browser does, without the admin bar and scrollbars.
 async function loadPage(
-	target: { url: string; signIn?: boolean } | { html: string },
+	target: { url: string; signIn?: PageSignIn } | { html: string },
 	viewport: { width: number; height: number },
 	options: {
 		fullPage: boolean;

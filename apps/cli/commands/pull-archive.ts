@@ -29,12 +29,14 @@ import {
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { __, sprintf } from '@wordpress/i18n';
+import { saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { clearSiteLatestCliPid, getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { DEFAULT_IMPORTER_OPTIONS, getImporter } from 'cli/lib/import-export/import/import-manager';
 import { confirm } from 'cli/lib/prompts';
-import { withSiteOperation } from 'cli/lib/site-operations';
+import { markSiteRestarting, withSiteOperation } from 'cli/lib/site-operations';
 import { getSiteVersion } from 'cli/lib/site-versions';
+import { syncedSite } from '@studio/common/lib/sync/synced-site';
 import { exitOnCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import {
 	backupRemoteSite,
@@ -291,11 +293,13 @@ export async function runCommand(
 			failurePhase = 'local_import';
 
 			await withSiteOperation( site.path, 'import', async () => {
+				await saveCheckpointBefore( site, 'pull', logger, LoggerAction.SAVE_CHECKPOINT );
 				const wasServerRunning = !! ( await isServerRunning( site.id ) );
 				let imported = false;
 				try {
 					if ( wasServerRunning ) {
 						logger.reportStart( LoggerAction.STOP_SITE, __( 'Stopping WordPress server…' ) );
+						await markSiteRestarting( site.id );
 						await stopWordPressServer( site.id );
 						await clearSiteLatestCliPid( site.id );
 						logger.reportSuccess( __( 'WordPress server stopped' ) );
@@ -467,7 +471,7 @@ async function recordSyncPullEvent(
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	const stopListeningForCancel = exitOnCancel();
 	try {
-		await runCommand(
+		const remoteSite = await runCommand(
 			argv.path,
 			argv.options as SyncOption[] | undefined,
 			argv.remoteSite,
@@ -488,6 +492,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			argv.only,
 			{ dryRun: argv.dryRun, review: reviewInTerminal }
 		);
+		defaultLogger.reportResult( remoteSite && syncedSite( remoteSite ) );
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {
 			defaultLogger.reportError( error );

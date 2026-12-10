@@ -21,7 +21,7 @@ GitHub Copilot uses the installed macOS app’s icon, exported with `sips` at 25
 
 Gemini, Spacefast, and WordPress.com use the supplied icon artwork, exported at 128 pixels.
 
-Grok Build uses the Grok logo from
+Grok Build uses the [shared Grok logo](../../../../lib/icons/grok.svg) from
 [SVGL](https://github.com/pheralb/svgl/blob/main/static/library/grok-dark.svg),
 downloaded on November 3, 2026, as white on a dark tile with the margin of the
 macOS app icons, kept as an SVG.
@@ -52,4 +52,7 @@ cmux uses the app icon from its
 downloaded on December 1, 2026, and resized to 64 pixels with `sips`.
 
 Herdr was exported from its macOS application bundle icon on December 1, 2026,
+using `sips` at 64 pixels.
+
+Rex was exported from its [official macOS application bundle](https://www.superlogical.com/rex/download)
 using `sips` at 64 pixels.

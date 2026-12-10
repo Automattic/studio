@@ -1,6 +1,15 @@
 import type { LibraryBlueprint } from '@studio/blueprints';
 
-const FEATURED_BLUEPRINTS = [ 'open-channel', 'substrata', 'brute', 'wedding-rsvp' ];
+const FEATURED_BLUEPRINTS = [
+	'ipsum',
+	'lather',
+	'brute',
+	'quennell',
+	'substrata',
+	'open-channel',
+	'wedding-rsvp',
+	'gaming-news-2',
+];
 
 export function compareBlueprintOrder(
 	a: Pick< LibraryBlueprint, 'slug' >,

@@ -9,14 +9,18 @@ import {
 vi.mock( '../../api' );
 
 it( 'parses WordPress.com hosting eligibility and transfer responses', async () => {
-	const siteId = 259639437;
+	const siteId = 258405988;
 	const domainNames = { current: 'example.wordpress.com', new: 'example.wpcomstaging.com' };
-	const transfer = {
-		atomic_transfer_id: 2160691,
-		blog_id: siteId,
+	const latestTransfer = {
+		atomic_transfer_id: '2161558',
+		blog_id: '258405988',
 		status: 'active',
-		created_at: '2026-12-10 12:00:00',
+		created_at: '2026-12-11 02:02:47',
 		is_stuck: false,
+		is_stuck_reset: false,
+		in_lossless_revert: false,
+		reverted_at: null,
+		reverted_for_expired_plan: false,
 	};
 	const get = vi
 		.fn()
@@ -39,8 +43,15 @@ it( 'parses WordPress.com hosting eligibility and transfer responses', async () 
 			},
 		} )
 		.mockRejectedValueOnce( { status: 404, error: 'no_transfer_record' } )
-		.mockResolvedValueOnce( { ...transfer, status: 'completed' } );
-	const post = vi.fn().mockResolvedValueOnce( { ...transfer, success: true } );
+		.mockResolvedValueOnce( latestTransfer );
+	const post = vi.fn().mockResolvedValueOnce( {
+		atomic_transfer_id: 2161558,
+		blog_id: siteId,
+		status: 'active',
+		created_at: '2026-12-11 02:02:47',
+		is_stuck: false,
+		success: true,
+	} );
 	vi.mocked( wpcomClient ).mockReturnValue( { req: { get, post } } as unknown as ReturnType<
 		typeof wpcomClient
 	> );
@@ -54,18 +65,15 @@ it( 'parses WordPress.com hosting eligibility and transfer responses', async () 
 		apiVersion: '1.1',
 	} );
 	await expect( fetchLatestHostingTransfer( 'token', siteId ) ).resolves.toBeNull();
-	await expect( initiateHostingTransfer( 'token', siteId ) ).resolves.toEqual( {
-		...transfer,
-		success: true,
-	} );
+	await initiateHostingTransfer( 'token', siteId );
 	expect( post ).toHaveBeenCalledExactlyOnceWith( {
 		path: `/sites/${ siteId }/automated-transfers/initiate`,
 		apiVersion: '1.1',
 		body: { context: 'hosting' },
 	} );
 	await expect( fetchLatestHostingTransfer( 'token', siteId ) ).resolves.toEqual( {
-		...transfer,
-		status: 'completed',
+		status: 'active',
+		is_stuck: false,
 	} );
 	expect( get ).toHaveBeenLastCalledWith( {
 		path: `/sites/${ siteId }/atomic/transfers/latest`,

@@ -157,13 +157,12 @@ const hostingEligibilitySchema = z.object( {
 	),
 } );
 
-const hostingTransferSchema = z.object( {
-	atomic_transfer_id: z.number(),
-	blog_id: z.number(),
+const hostingTransferStatusSchema = z.object( {
 	status: z.string(),
-	created_at: z.string(),
 	is_stuck: z.boolean(),
 } );
+
+const hostingTransferInitiationSchema = z.object( { success: z.literal( true ) } );
 
 export async function fetchHostingEligibility( token: string, siteId: number ) {
 	return hostingEligibilitySchema.parse(
@@ -174,8 +173,8 @@ export async function fetchHostingEligibility( token: string, siteId: number ) {
 	);
 }
 
-export async function initiateHostingTransfer( token: string, siteId: number ) {
-	return hostingTransferSchema.extend( { success: z.literal( true ) } ).parse(
+export async function initiateHostingTransfer( token: string, siteId: number ): Promise< void > {
+	hostingTransferInitiationSchema.parse(
 		await wpcomClient( token ).req.post( {
 			path: `/sites/${ siteId }/automated-transfers/initiate`,
 			apiVersion: '1.1',
@@ -186,7 +185,7 @@ export async function initiateHostingTransfer( token: string, siteId: number ) {
 
 export async function fetchLatestHostingTransfer( token: string, siteId: number ) {
 	try {
-		return hostingTransferSchema.parse(
+		return hostingTransferStatusSchema.parse(
 			await wpcomClient( token ).req.get( {
 				path: `/sites/${ siteId }/atomic/transfers/latest`,
 				apiNamespace: 'wpcom/v2',

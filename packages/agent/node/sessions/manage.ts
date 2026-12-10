@@ -12,6 +12,7 @@ import {
 	setAiSessionSitePlacement,
 } from '@studio/agent/node/sessions/placement';
 import {
+	appendStudioEntry,
 	createAiSession,
 	deleteAiSession,
 	listAiSessions,
@@ -177,7 +178,7 @@ export async function createHydratedAiSession(
 
 async function createRemoteAiSession(
 	rootDirectory: string,
-	{ id, name, url }: RemoteSessionSite
+	{ id, name, url, agent }: RemoteSessionSite
 ): Promise< AiSessionSummary > {
 	if (
 		! parseRemoteSite( String( id ) ).identifier ||
@@ -189,6 +190,9 @@ async function createRemoteAiSession(
 	const created = await createAiSession( rootDirectory, {
 		site: { id, name, path: '', remoteSite: id, url },
 	} );
+	if ( agent ) {
+		await appendStudioEntry( rootDirectory, created.id, 'studio.site_agent', { siteId: id } );
+	}
 	const placement: SessionPlacement = { kind: 'remote', siteId: id, siteName: name, url };
 	await updateSessionMetadata( created.id, { placement } );
 	return hydrateAiSessionSummary( created, { placement } );

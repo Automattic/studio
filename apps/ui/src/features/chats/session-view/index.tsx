@@ -23,6 +23,7 @@ import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-setti
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
+import { talksToSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
@@ -121,6 +122,17 @@ function SessionViewContent( {
 	}, [ navigate, sessionId, siteExists ] );
 	const sendDraft = useSendSiteDraft( ownerSite );
 	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
+	// Experimental: a new chat on a live site with its own agent talks to it unless the user picks
+	// Studio's; a chat keeps the agent it started with.
+	const talksToOwnAgent = sessionId
+		? !! ownerSite && talksToSiteAgent( data?.entries ?? [], ownerSite.id )
+		: !! ownerSite?.liveAgent && draft.siteAgent !== false;
+	const siteAgent =
+		! sessionId && ownerSite?.liveAgent
+			? { on: talksToOwnAgent, onChange: ( on: boolean ) => updateDraft( { siteAgent: on } ) }
+			: talksToOwnAgent
+			? { on: true }
+			: undefined;
 	const {
 		isRunning,
 		hasActiveRun,
@@ -636,6 +648,7 @@ function SessionViewContent( {
 						}
 						isSiteStarting={ isSiteStarting }
 						environment={ effectiveEnvironment }
+						siteAgent={ siteAgent }
 						dropTarget={ frameNode }
 						annotationSiteId={ annotationSiteId }
 						notice={ notice }

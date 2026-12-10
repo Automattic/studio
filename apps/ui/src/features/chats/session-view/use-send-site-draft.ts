@@ -46,6 +46,7 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 										id: siteId,
 										name: site!.name,
 										url: site!.url ?? '',
+										agent: !! site!.liveAgent && draft.siteAgent !== false,
 								  } )
 								: connector.createSession( siteId ) )
 						).id;
@@ -65,7 +66,7 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 				if ( router.state.location.pathname === pathname ) {
 					await router.navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
 				}
-				update( { sessionId: undefined, thinking: undefined } );
+				update( { sessionId: undefined, thinking: undefined, siteAgent: undefined } );
 			} finally {
 				update( { pendingPrompt: undefined } );
 			}

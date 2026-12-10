@@ -20,6 +20,8 @@ export const sitesEndpointSiteSchema = z.object( {
 		.optional(),
 	is_a8c: z.boolean().optional(),
 	is_wpcom_staging_site: z.boolean().optional().catch( undefined ),
+	// Only on sites whose own agent the user can talk to.
+	site_agent: z.boolean().optional().catch( undefined ),
 	icon: z
 		.object( {
 			img: z.string(),

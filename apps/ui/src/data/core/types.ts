@@ -160,6 +160,8 @@ export interface Billing {
 export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
+	// Experimental: the live site runs its own agent, which a new chat can talk to.
+	liveAgent?: boolean;
 	id: string;
 	name: string;
 	path: string;

@@ -120,15 +120,16 @@ export async function resolveAiConnection(
 	}
 }
 
-// Experimental: the remote site's own agent, which a chat on that site talks to in place of the
-// model, when its provider runs one there.
+// Experimental: the remote site's own agent, which a chat that chose it talks to in place of the model.
 export async function resolveSiteAgent(
 	remoteSite: string,
 	sessionId: string
-): Promise< AiConnection | undefined > {
+): Promise< AiConnection > {
 	const { provider, identifier } = parseRemoteSite( remoteSite );
 	const agent = getProviderServices( provider ).sites?.agent;
-	if ( ! identifier || ! agent ) return undefined;
+	if ( ! identifier || ! agent ) {
+		throw new Error( `No site agent for ${ remoteSite }` );
+	}
 	return agent( await readUsableProviderConfig( provider ), identifier, { sessionId } );
 }
 

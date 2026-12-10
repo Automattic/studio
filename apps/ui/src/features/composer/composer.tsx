@@ -13,7 +13,7 @@ import {
 	IconButton,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { PlusIcon, UnlockIcon } from '@studio/ds/icons';
+import { PlusIcon, UnlockIcon, WordPressIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
@@ -137,6 +137,9 @@ interface ComposerProps {
 	isSiteStarting?: boolean;
 	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
+	// Experimental: whether the chat talks to the live site's own agent in place of Studio's, which
+	// `onChange` switches before the chat starts.
+	siteAgent?: { on: boolean; onChange?: ( on: boolean ) => void };
 	// Where files can be dropped; the composer itself when absent.
 	dropTarget?: HTMLElement | null;
 	// The site whose preview annotations go out with the next message.
@@ -189,6 +192,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteActionDisabled = false,
 		isSiteStarting = false,
 		environment = 'local',
+		siteAgent,
 		dropTarget,
 		annotationSiteId,
 		onModelChange,
@@ -239,7 +243,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		entries,
 		provider,
 	} );
-	const showModelPicker = ! draftEdit.editing && providers.length > 0;
+	const showModelPicker = ! draftEdit.editing && providers.length > 0 && ! siteAgent?.on;
 	const isWpcom = sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const openAddCredits = () => openSettings( 'usage', undefined, 'add-credits' );
@@ -282,6 +286,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			canAutoMode,
 			autoModeOn,
 			canChooseModel: showModelPicker && ! busy,
+			siteAgentOn: siteAgent?.onChange ? siteAgent.on : undefined,
 		} ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
@@ -328,6 +333,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				panelCommand?.run();
 			} else if ( name === 'auto' ) {
 				setAutoMode( ! autoModeOn );
+			} else if ( name === 'site-agent' ) {
+				siteAgent?.onChange?.( ! siteAgent.on );
 			} else if ( name === 'new' ) {
 				pendingCommandRef.current = onNewChat;
 			}
@@ -849,6 +856,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					</div>
 					<div className={ styles.leftActions }>
 						<Popover.Trigger render={ addButton } />
+						{ siteAgent?.on ? (
+							<ModeChip
+								icon={ WordPressIcon }
+								label={ __( 'Site agent' ) }
+								description={ __( 'Talks to the site’s own agent on WordPress.com.' ) }
+								onRemove={ siteAgent.onChange && ( () => siteAgent.onChange?.( false ) ) }
+							/>
+						) : null }
 						{ autoModeOn ? (
 							<ModeChip
 								icon={ UnlockIcon }

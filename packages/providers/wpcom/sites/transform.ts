@@ -37,6 +37,7 @@ function transformSingleSiteResponse(
 				: ! site.plan.is_free && site.plan.expired !== true,
 		pushNeedsUpgrade: pushNeedsUpgrade( site ),
 		createdAt: site.options?.created_at,
+		agent: site.site_agent || undefined,
 	};
 }
 

@@ -36,6 +36,7 @@ export const syncSiteSchema = z.object( {
 	localVersionId: z.string().nullable().optional(),
 	launchStatus: z.string().optional(),
 	visibility: z.enum( [ 'private', 'coming-soon', 'public' ] ).optional(),
+	agent: z.boolean().optional(),
 } );
 
 export type SyncSite = z.infer< typeof syncSiteSchema >;

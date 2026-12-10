@@ -28,6 +28,7 @@ const SITE_FIELDS = [
 	'hosting_provider_guess',
 	'environment_type',
 	'is_wpcom_staging_site',
+	'site_agent',
 ].join( ',' );
 
 export async function fetchSyncableSites(

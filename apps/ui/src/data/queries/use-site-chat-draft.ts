@@ -8,6 +8,8 @@ interface SiteChatDraft {
 	model?: AiModelId;
 	provider?: ProviderId;
 	thinking?: ThinkingSetting;
+	// On a live site with its own agent, false when the chat is to talk to Studio's.
+	siteAgent?: boolean;
 	sessionId?: string;
 	pendingPrompt?: string;
 }

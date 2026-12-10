@@ -32,3 +32,11 @@ export function resolveActiveSiteFromEntries(
 
 	return state;
 }
+
+// Experimental: whether the chat talks to the remote site's own agent in place of Studio's.
+export function talksToSiteAgent( entries: SessionEntry[], remoteSite: string ): boolean {
+	return entries.some(
+		( entry ) =>
+			isStudioCustomEntryOfType( entry, 'studio.site_agent' ) && entry.data?.siteId === remoteSite
+	);
+}

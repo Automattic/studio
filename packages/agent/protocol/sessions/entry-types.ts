@@ -18,7 +18,8 @@ export type StudioCustomEntryType =
 	| 'studio.session_context'
 	| 'studio.user_prompt'
 	| 'studio.message_edited'
-	| 'studio.branch_origin';
+	| 'studio.branch_origin'
+	| 'studio.site_agent';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -116,6 +117,8 @@ export interface StudioCustomEntryDataMap {
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
 	'studio.branch_origin': { sessionId: string; entryId: string };
+	// Experimental: the chat talks to this remote site's own agent, by its `<provider>:<id>`.
+	'studio.site_agent': { siteId: string };
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

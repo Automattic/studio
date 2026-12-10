@@ -346,23 +346,3 @@ export function createSiteAgentConnection(
 		},
 	};
 }
-
-// Whether WordPress.com runs an agent on the site, from its runtime status. A failed check counts
-// as none, so the chat keeps Studio's model.
-export async function hasSiteAgent(
-	token: string,
-	blogId: number,
-	fetchImpl: typeof fetch = fetch
-): Promise< boolean > {
-	try {
-		const response = await fetchImpl(
-			`${ API_ROOT }/sites/${ blogId }/managed-agent-runtime/site-agent`,
-			{ headers: { Authorization: `Bearer ${ token }` } }
-		);
-		if ( ! response.ok ) return false;
-		const status: unknown = await response.json();
-		return isRecord( status ) && status.enabled === true;
-	} catch {
-		return false;
-	}
-}

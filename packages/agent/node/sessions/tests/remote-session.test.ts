@@ -5,7 +5,10 @@ import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHydratedAiSession } from '@studio/agent/node/sessions/manage';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
-import { resolveActiveSiteFromEntries } from '@studio/agent/protocol/sessions/active-site';
+import {
+	resolveActiveSiteFromEntries,
+	talksToSiteAgent,
+} from '@studio/agent/protocol/sessions/active-site';
 
 describe( 'createHydratedAiSession with a remote site', () => {
 	let root: string;
@@ -51,5 +54,14 @@ describe( 'createHydratedAiSession with a remote site', () => {
 		expect( resolveActiveSiteFromEntries( entries ) ).toMatchObject( {
 			remoteSite: 'ssh:me@host:/srv',
 		} );
+	} );
+
+	it( 'talks to the site’s own agent only when the chat chose it', async () => {
+		const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
+		for ( const agent of [ true, false ] ) {
+			const summary = await createHydratedAiSession( root, { remoteSite: { ...site, agent } } );
+			const { entries } = await loadAiSession( root, summary.id );
+			expect( talksToSiteAgent( entries, 'wpcom:42' ) ).toBe( agent );
+		}
 	} );
 } );

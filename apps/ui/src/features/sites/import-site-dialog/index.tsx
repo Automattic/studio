@@ -19,6 +19,7 @@ import { useImportSite } from '@/data/queries/use-import-site';
 import { useSettleSync } from '@/data/queries/use-sync-site';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useConfirmOnEnter } from '@/lib/keyboard';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
@@ -138,13 +139,19 @@ export function ImportSiteDialog( {
 		? __( 'Import database' )
 		: __( 'Overwrite' );
 	const title = contentImport
-		? /* translators: %s: local site name. */ sprintf( __( 'Import content into %s?' ), site.name )
+		? /* translators: %s: local site name. */ sprintf(
+				__( 'Import content into %s?' ),
+				getSiteDisplayName( site.name )
+		  )
 		: databaseImport
 		? /* translators: %s: local site name. */ sprintf(
 				__( 'Import a database into %s?' ),
-				site.name
+				getSiteDisplayName( site.name )
 		  )
-		: /* translators: %s: local site name. */ sprintf( __( 'Overwrite %s?' ), site.name );
+		: /* translators: %s: local site name. */ sprintf(
+				__( 'Overwrite %s?' ),
+				getSiteDisplayName( site.name )
+		  );
 	const handleKeyDown = useConfirmOnEnter( confirmLabel );
 	const cancelRef = useRef< HTMLButtonElement >( null );
 

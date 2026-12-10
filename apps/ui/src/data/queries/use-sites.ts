@@ -25,6 +25,7 @@ import type { Connector, CreateSiteParams, SiteDetails } from '@/data/core';
 import type { SiteEvent, SiteListItem } from '@studio/common/lib/cli-events';
 import type { SiteOperationKind } from '@studio/common/lib/site-operation';
 import type { QueryClient } from '@tanstack/react-query';
+import { getSiteDisplayName } from '@/data/site-display-name';
 
 export { SITES_QUERY_KEY };
 
@@ -81,7 +82,7 @@ export function useCreateSite() {
 		onSuccess: async ( site, { path, flowType } ) => {
 			await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 			// translators: %s is the site name.
-			toast.success( sprintf( __( 'Site created: %s' ), site.name ), {
+			toast.success( sprintf( __( 'Site created: %s' ), getSiteDisplayName( site.name ) ), {
 				id: `create-site:${ path }`,
 				// Leave time for the dialog to navigate and the preview panel to open.
 				delayMs:
@@ -144,7 +145,7 @@ export function useCopySite() {
 			} ),
 		onSuccess: ( site, _sourceSiteId, noticeId ) => {
 			/* translators: %s: name of the new copy of a site */
-			toast.success( sprintf( __( 'Site duplicated: %s' ), site.name ), {
+			toast.success( sprintf( __( 'Site duplicated: %s' ), getSiteDisplayName( site.name ) ), {
 				id: noticeId,
 				action: { label: __( 'Open site' ), onClick: () => openSite( site ) },
 			} );
@@ -479,7 +480,11 @@ function showBusyNotice( queryClient: QueryClient, siteId: string, description: 
 	if ( ! site?.operation ) return false;
 	/* translators: 1: site name, 2: operation in progress, e.g. “Importing”. */
 	toast.info(
-		sprintf( __( '%1$s: %2$s' ), site.name, getSiteOperationLabel( site.operation.kind ) ),
+		sprintf(
+			__( '%1$s: %2$s' ),
+			getSiteDisplayName( site.name ),
+			getSiteOperationLabel( site.operation.kind )
+		),
 		{
 			id: `busy-${ siteId }`,
 			description,

@@ -637,6 +637,26 @@ describe( 'Add site flow', () => {
 		}
 	);
 
+	it( 'creates a site with the decoded WordPress title from the Blueprint', async () => {
+		const blueprint = {
+			...portfolio.blueprint,
+			siteOptions: { blogname: 'Emma &amp; James' },
+		};
+		const { connector, history } = setup( { blueprint: { ...portfolio, blueprint } } );
+
+		await useBlueprint();
+		await created( history );
+
+		expect( connector.generateNumberedSiteName ).toHaveBeenCalledWith( 'Emma & James', [] );
+		expect( connector.createSite ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				name: 'Emma & James',
+				path: '/sites/Emma & James',
+				blueprint: { librarySlug: portfolio.slug, blueprint },
+			} )
+		);
+	} );
+
 	it( 'creates with Blueprint defaults and continues creation after dismissal', async () => {
 		const { connector, history, site } = setup( {
 			sites: [ makeSite( { id: 'existing', name: 'Existing site' } ) ],

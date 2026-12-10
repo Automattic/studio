@@ -21,8 +21,10 @@ import {
 } from '@studio/providers';
 import type {
 	AgentAppId,
+	AgentRunEvent,
 	AiSessionSummary,
 	AuthUser,
+	ChatQueue,
 	Checkpoint,
 	Connector,
 	InstalledApps,
@@ -33,6 +35,7 @@ import type {
 	UserPreferences,
 } from '@/data/core';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
+import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 
 type Methods = {
 	[ K in keyof Connector as Required< Connector >[ K ] extends ( ...args: never[] ) => unknown
@@ -55,6 +58,7 @@ export type InMemoryConnector = Connector & {
 export interface FakeConnectorState {
 	sites: SiteDetails[];
 	sessions: LoadedAiSession[];
+	chatQueues: ChatQueue[];
 	user: AuthUser | null;
 	onboardingCompleted: boolean;
 	tourProgress: TourProgress;
@@ -177,6 +181,7 @@ export function createInMemoryConnector(
 	const state: FakeConnectorState = {
 		sites: [],
 		sessions: [],
+		chatQueues: [],
 		user: TEST_USER,
 		onboardingCompleted: true,
 		tourProgress: { step: 'ineligible' },
@@ -203,7 +208,17 @@ export function createInMemoryConnector(
 		}
 		return session;
 	};
+	// The runs the agent has, as it would report them: started by a send or a `run.started`
+	// event, ended by `run.exited` or `run.interrupted`.
+	const activeRuns = new Map< string, ActiveAgentRun >();
 	const emit = ( event: string, ...args: unknown[] ) => {
+		if ( event === 'onAgentEvent' ) {
+			const { sessionId, runId, event: runEvent } = args[ 0 ] as AgentRunEvent;
+			if ( runEvent.type === 'run.started' )
+				activeRuns.set( sessionId, { sessionId, runId, startedAt: Date.now(), phase: 'running' } );
+			else if ( runEvent.type === 'run.exited' || runEvent.type === 'run.interrupted' )
+				activeRuns.delete( sessionId );
+		}
 		for ( const listener of listeners.get( event ) ?? [] ) {
 			( listener as ( ...values: unknown[] ) => void )( ...args );
 		}
@@ -409,6 +424,13 @@ export function createInMemoryConnector(
 			state.sessions = [ ...state.sessions, { summary, entries: [] } ];
 			return summary;
 		},
+		getChatQueues: async () => state.chatQueues,
+		saveChatQueue: async ( sessionId, queue ) => {
+			state.chatQueues = [
+				...state.chatQueues.filter( ( entry ) => entry.sessionId !== sessionId ),
+				...( queue.messages.length ? [ { sessionId, ...queue } ] : [] ),
+			];
+		},
 		branchSession: async ( sessionId, entryId ) => {
 			const source = state.sessions.find( ( s ) => s.summary.id === sessionId );
 			const boundary = source && getCompletedTurnBoundary( source.entries, entryId );
@@ -438,13 +460,20 @@ export function createInMemoryConnector(
 			} );
 			return summary;
 		},
-		continueSession: async () => ( { runId: `run-${ nextId++ }` } ),
-		getActiveAgentRuns: async () => [],
+		continueSession: async ( sessionId: string ) => {
+			const runId = `run-${ nextId++ }`;
+			activeRuns.set( sessionId, { sessionId, runId, startedAt: Date.now(), phase: 'running' } );
+			return { runId };
+		},
+		getActiveAgentRuns: async () => [ ...activeRuns.values() ],
 		setSessionModel: async () => {},
 		setSessionProvider: async () => {},
 		setSessionThinking: async () => {},
 		steerAgentRun: async () => false,
-		interruptAgentRun: async () => {},
+		interruptAgentRun: async ( runId: string ) => {
+			for ( const run of activeRuns.values() )
+				if ( run.runId === runId ) run.phase = 'interrupting';
+		},
 		answerAgentQuestion: async () => {},
 		onAgentEvent: subscribe( 'onAgentEvent' ),
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),

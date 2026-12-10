@@ -529,24 +529,20 @@ export async function saveCheckpoint(
 	origin: CheckpointOrigin,
 	{ storageCap = STORAGE_CAP }: { storageCap?: number } = {}
 ): Promise< Checkpoint > {
+	assertCheckpointsSupported( site );
 	const startedAt = Date.now();
+	const db = await openStore( site.id );
 	let success = false;
 	let reused: boolean | undefined;
 	try {
-		assertCheckpointsSupported( site );
-		const db = await openStore( site.id );
-		try {
-			const latest = latestSeq( db );
-			const seq = await inTransaction( db, () => addCheckpoint( db, site, origin ) );
-			reused = seq === latest;
-			await cleanUp( db, site.id, storageCap );
-			const checkpoint = readCheckpoint( db, seq );
-			success = true;
-			return checkpoint;
-		} finally {
-			db.close();
-		}
+		const latest = latestSeq( db );
+		const seq = await inTransaction( db, () => addCheckpoint( db, site, origin ) );
+		reused = seq === latest;
+		await cleanUp( db, site.id, storageCap );
+		success = true;
+		return readCheckpoint( db, seq );
 	} finally {
+		db.close();
 		await recordTracksEvent( TRACKS_EVENTS.CHECKPOINT_CREATE, {
 			site_id: site.id,
 			checkpoint_kind: origin.kind,
@@ -648,56 +644,52 @@ function writeFileVersion( db: DatabaseSync, version: Version, file: string ): v
  * written back whole.
  */
 export async function restoreCheckpoint( site: StoreSite, id: string ): Promise< Checkpoint > {
+	assertCheckpointsSupported( site );
 	const startedAt = Date.now();
+	const db = await openStore( site.id );
 	let target: Checkpoint | undefined;
 	let success = false;
 	try {
-		assertCheckpointsSupported( site );
-		const db = await openStore( site.id );
-		try {
-			const row = findCheckpoint( db, id );
-			target = toCheckpoint( row );
-			const undo = await inTransaction( db, () => addCheckpoint( db, site, { kind: 'restore' } ) );
-			const current = versionsHeldBy( db, undo );
-			const wanted = versionsHeldBy( db, row.seq );
-			const absolute = ( relativePath: string ) => path.join( site.path, relativePath );
-			// A folder's path sorts before the paths in it.
-			const byPath = ( versions: Map< string, Version > ) =>
-				[ ...versions ].sort( ( [ a ], [ b ] ) => ( a < b ? -1 : 1 ) );
+		const row = findCheckpoint( db, id );
+		target = toCheckpoint( row );
+		const undo = await inTransaction( db, () => addCheckpoint( db, site, { kind: 'restore' } ) );
+		const current = versionsHeldBy( db, undo );
+		const wanted = versionsHeldBy( db, row.seq );
+		const absolute = ( relativePath: string ) => path.join( site.path, relativePath );
+		// A folder's path sorts before the paths in it.
+		const byPath = ( versions: Map< string, Version > ) =>
+			[ ...versions ].sort( ( [ a ], [ b ] ) => ( a < b ? -1 : 1 ) );
 
-			// Deepest first, so a folder goes after what it held.
-			for ( const [ relativePath, version ] of byPath( current ).reverse() ) {
-				if ( wanted.get( relativePath )?.kind !== version.kind ) {
-					fs.rmSync( absolute( relativePath ), { recursive: true, force: true } );
-				}
+		// Deepest first, so a folder goes after what it held.
+		for ( const [ relativePath, version ] of byPath( current ).reverse() ) {
+			if ( wanted.get( relativePath )?.kind !== version.kind ) {
+				fs.rmSync( absolute( relativePath ), { recursive: true, force: true } );
 			}
-			for ( const companion of DATABASE_COMPANIONS ) {
-				fs.rmSync( absolute( companion ), { force: true } );
-			}
-			for ( const [ relativePath, version ] of byPath( wanted ) ) {
-				// The database file on disk may lack what its copy took from the database's companions.
-				if ( current.get( relativePath )?.id === version.id && relativePath !== DATABASE_PATH ) {
-					continue;
-				}
-				const file = absolute( relativePath );
-				if ( version.kind === 'folder' ) {
-					fs.mkdirSync( file, { recursive: true } );
-					fs.chmodSync( file, version.mode );
-				} else if ( version.kind === 'symlink' ) {
-					fs.rmSync( file, { force: true } );
-					fs.symlinkSync( version.target!, file );
-				} else {
-					writeFileVersion( db, version, file );
-				}
-			}
-			await cleanUp( db, site.id, STORAGE_CAP );
-			const checkpoint = readCheckpoint( db, undo );
-			success = true;
-			return checkpoint;
-		} finally {
-			db.close();
 		}
+		for ( const companion of DATABASE_COMPANIONS ) {
+			fs.rmSync( absolute( companion ), { force: true } );
+		}
+		for ( const [ relativePath, version ] of byPath( wanted ) ) {
+			// The database file on disk may lack what its copy took from the database's companions.
+			if ( current.get( relativePath )?.id === version.id && relativePath !== DATABASE_PATH ) {
+				continue;
+			}
+			const file = absolute( relativePath );
+			if ( version.kind === 'folder' ) {
+				fs.mkdirSync( file, { recursive: true } );
+				fs.chmodSync( file, version.mode );
+			} else if ( version.kind === 'symlink' ) {
+				fs.rmSync( file, { force: true } );
+				fs.symlinkSync( version.target!, file );
+			} else {
+				writeFileVersion( db, version, file );
+			}
+		}
+		await cleanUp( db, site.id, STORAGE_CAP );
+		success = true;
+		return readCheckpoint( db, undo );
 	} finally {
+		db.close();
 		await recordTracksEvent( TRACKS_EVENTS.CHECKPOINT_RESTORE, {
 			site_id: site.id,
 			checkpoint_kind: target?.origin.kind,

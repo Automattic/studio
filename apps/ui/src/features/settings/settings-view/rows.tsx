@@ -188,6 +188,7 @@ function SettingLinkButton( { id, title }: { id: string; title: string } ) {
 		<CopyButton
 			appLink={ buildSettingsLink( id ) }
 			size="compact"
+			variant="inline-text"
 			className={ styles.linkButton }
 			label={ sprintf(
 				/* translators: %s: a setting's name. */

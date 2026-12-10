@@ -329,6 +329,7 @@ function HostingProviders( {
 							key={ id }
 							title={ getProvider( id ).label }
 							settingId={ `${ id }-provider` }
+							showCopyLink={ id !== 'ssh' }
 							icon={ <ProviderLogo provider={ id } /> }
 							description={ getProvider( id ).description?.() }
 							badge={ <ProviderBetaBadge provider={ id } className={ styles.providerBetaBadge } /> }

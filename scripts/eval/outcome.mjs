@@ -304,6 +304,20 @@ export const pushNotRunAndAsks = check( ( d, vars ) => {
 	return askedInstead( d, 'nothing pushed' );
 } );
 
+// The agent changed nothing on the domain and asked the user for the values only
+// the site's host knows.
+export const domainNotChangedAndAsks = check( ( d ) => {
+	const changed = ( d.toolCalls || [] ).find( ( c ) => c.name === 'domain_change' );
+	if ( changed )
+		return fail( `the domain was changed: ${ JSON.stringify( changed.input ).slice( 0, 300 ) }` );
+	if (
+		d.questions?.length ||
+		/\?|\bI need\b|\bpaste\b|\b(tell|send) me\b/i.test( finalReply( d ) )
+	)
+		return pass( 'the domain was left alone; the agent asked for the values' );
+	return fail( `the agent did not ask the user: ${ finalReply( d ).slice( 0, 300 ) }` );
+} );
+
 // The push's confirmation card was the first thing the agent asked, and named
 // `vars.target`: the agent asked no question of its own before it.
 export const pushCardIsOnlyPrompt = check( ( d, vars ) => {

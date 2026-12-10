@@ -178,6 +178,10 @@ where the sender actually runs — see Testing below for what fires in which bui
   (`apps/cli/lib/checkpoints.ts`), which every save, restore and deletion goes through: the
   `checkpoint` commands the apps run, and the automatic checkpoints Studio Code, `pull` and `import`
   save.
+- **`studio_domain_*`** are emitted **only** by the CLI, from the `domain` commands
+  (`apps/cli/commands/domain/`), which the terminal, Studio Code and `studio mcp` all run. When an
+  agent adds a domain, `studio_domain_checkout` carries the session's `ai_session_id`, `agent_name`
+  and `client`, as the preview events do.
 - **`studio_sync_*`** are the deliberate exception to the CLI-is-the-sole-emitter pattern. Sync has
   **two independent implementations** — Classic's Redux thunks and pollers and the CLI `push`/`pull` commands —
   sharing only the connected-sites storage and the WordPress.com endpoints. Classic never invokes the
@@ -598,6 +602,21 @@ In the CLI those certain buckets come from the `LoggerError` codes the `sync-api
 rather than inheriting the caller's fallback. `push` and `pull` also pass the step they were in
 (`local_export`, `upload`, `remote_backup`, `remote_import`, `local_import`) as the phase, so
 `unknown` is left only for failures before the sync starts.
+
+#### Domain events
+
+`studio_domain_checkout` fires when a domain is added to the WordPress.com cart and its checkout link
+handed to the user, **not** when it is bought. The purchase is WordPress.com's
+`wpcom_product_purchase`, which records the cart's `source` (`studio-cli`, `studio-code` or
+`studio-mcp`) and, for an agent, the same `ai_session_id`, so the gap between the two is the funnel.
+Domain names, search words, DNS values and nameservers are never sent. Each event fires once the
+change or lookup succeeds; failures emit nothing.
+
+| Event                    | Emitted from                                             | Event-specific props                                                                                                                                                                                                        |
+| ------------------------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `studio_domain_search`   | CLI `domain search` and `domain check`                   | `action` (`search` for suggestions, `check` for named domains), `results` (domains returned), `available` (of those, how many can be registered, transferred or connected)                                                  |
+| `studio_domain_checkout` | CLI `domain add`                                         | `kind` (`register`, `transfer` or `connect`), `on_its_own` (bought without a site's cart: no site named, or one WordPress.com doesn't host), `free` (the site's plan pays the first year)                                   |
+| `studio_domain_change`   | CLI `domain primary`, `domain dns`, `domain nameservers` | `action` (`primary`, `dns` or `nameservers`). `dns` adds `added` and `removed` (record counts); `nameservers` adds `target` (`wpcom` for WordPress.com's, `host` for others). Reading records or nameservers emits nothing. |
 
 #### Settings-change events
 

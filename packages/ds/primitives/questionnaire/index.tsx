@@ -1,5 +1,7 @@
 import { clsx } from 'clsx';
 import { createContext, useContext, useId, type ComponentProps, type ReactNode } from 'react';
+import { CheckIcon } from '../../icons';
+import { Kbd } from '../kbd';
 import styles from './style.module.css';
 
 const QuestionnaireContext = createContext( { name: '', multiple: false } );
@@ -20,15 +22,21 @@ const ARROW_STEPS: Record< string, number > = {
 export function Questionnaire( {
 	multiple = false,
 	shortcuts = false,
+	variant,
 	className,
 	onKeyDown,
 	...props
-}: ComponentProps< 'fieldset' > & { multiple?: boolean; shortcuts?: boolean } ) {
+}: ComponentProps< 'fieldset' > & {
+	multiple?: boolean;
+	shortcuts?: boolean;
+	variant?: 'message';
+} ) {
 	const name = useId();
 	return (
 		<QuestionnaireContext.Provider value={ { name, multiple } }>
 			<fieldset
 				data-slot="questionnaire"
+				data-variant={ variant }
 				className={ clsx( styles.questionnaire, className ) }
 				onKeyDown={ ( event ) => {
 					onKeyDown?.( event );
@@ -99,21 +107,13 @@ export function QuestionnaireChoices( {
 	);
 }
 
-function Letter( { children }: { children: ReactNode } ) {
-	return (
-		<span className={ styles.letter } aria-hidden="true">
-			{ children }
-		</span>
-	);
-}
-
 export function QuestionnaireChoice( {
 	label,
 	description,
 	shortcut,
 	checked,
 	disabled,
-	muted = false,
+	variant,
 	wide = false,
 	media,
 	action,
@@ -122,11 +122,11 @@ export function QuestionnaireChoice( {
 }: {
 	label: string;
 	description?: ReactNode;
-	/** A letter, shown before the label, that picks this choice while the questionnaire takes shortcuts. */
+	/** A letter that picks this choice while the questionnaire takes shortcuts. */
 	shortcut?: string;
 	checked: boolean;
 	disabled?: boolean;
-	muted?: boolean;
+	variant?: 'muted-ghost';
 	/** Spans every column of a grid. */
 	wide?: boolean;
 	/** An image above the label. */
@@ -147,8 +147,8 @@ export function QuestionnaireChoice( {
 		>
 			<label
 				className={ styles.choice }
-				data-muted={ muted || undefined }
 				data-media={ media ? true : undefined }
+				data-variant={ variant }
 			>
 				<input
 					type={ multiple ? 'checkbox' : 'radio' }
@@ -164,7 +164,11 @@ export function QuestionnaireChoice( {
 					onClick={ ! multiple && checked ? onSelect : undefined }
 				/>
 				{ media }
-				{ shortcut ? <Letter>{ shortcut }</Letter> : null }
+				{ shortcut ? (
+					<Kbd variant="inset" aria-hidden="true">
+						{ shortcut }
+					</Kbd>
+				) : null }
 				<span className={ styles.label }>
 					<span id={ `${ id }-label` }>{ label }</span>
 					{ description ? (
@@ -173,31 +177,20 @@ export function QuestionnaireChoice( {
 						</span>
 					) : null }
 				</span>
+				{ checked ? <CheckIcon /> : null }
 			</label>
 			{ action }
 		</div>
 	);
 }
 
-/** An answered question's pick, in place of its choices. */
-export function QuestionnaireAnswer( {
-	letter,
-	description,
-	children,
-	className,
-}: {
-	letter?: string;
-	description?: string;
-	children: ReactNode;
-	className?: string;
-} ) {
+/** A response written in the user's own words. */
+export function QuestionnaireAnswer( { className, ...props }: ComponentProps< 'span' > ) {
 	return (
-		<span data-slot="questionnaire-answer" className={ clsx( styles.answer, className ) }>
-			{ letter ? <Letter>{ letter }</Letter> : null }
-			<span className={ clsx( styles.label, styles.answerLabel ) }>
-				<span>{ children }</span>
-				{ description ? <span className={ styles.description }>{ description }</span> : null }
-			</span>
-		</span>
+		<span
+			data-slot="questionnaire-answer"
+			className={ clsx( styles.answer, className ) }
+			{ ...props }
+		/>
 	);
 }

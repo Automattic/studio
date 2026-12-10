@@ -23,7 +23,9 @@ describe( 'Shared settings dialog', () => {
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Site' } ) );
 		expect( await screen.findByRole( 'heading', { name: 'General' } ) ).toBeVisible();
 		expect( screen.getAllByRole( 'dialog', { name: 'Settings' } ) ).toEqual( [ dialog ] );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Back in settings' } ) );
+		fireEvent.click(
+			within( screen.getByRole( 'tabpanel' ) ).getByRole( 'button', { name: 'Back in settings' } )
+		);
 		expect( await screen.findByRole( 'heading', { name: 'General' } ) ).toBeVisible();
 		expect(
 			screen.queryByRole( 'button', { name: 'Forward in settings' } )

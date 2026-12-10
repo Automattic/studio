@@ -1,13 +1,13 @@
 import { __ } from '@wordpress/i18n';
 import type { Checkpoint } from '@/data/core';
 
-/** What a checkpoint's row calls it: its prompt, its name, or the operation it came before. */
-export function describeCheckpoint( { origin }: Checkpoint ): string {
+/** Describes why the checkpoint was saved, when there is a name or an automatic trigger. */
+export function describeCheckpoint( { origin }: Checkpoint ): string | undefined {
 	switch ( origin.kind ) {
 		case 'prompt':
 			return origin.prompt;
 		case 'manual':
-			return origin.name ?? __( 'Saved by hand' );
+			return origin.name?.trim() || undefined;
 		case 'pull':
 			return __( 'Before pull' );
 		case 'import':

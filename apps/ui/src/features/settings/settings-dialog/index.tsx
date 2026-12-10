@@ -195,7 +195,9 @@ export function SettingsDialog() {
 			? resolveSettingsLink( focusId )
 			: undefined;
 	const linkedSection =
-		providerTarget === 'hosting' || ( providerTarget === 'mcp' && localMachine )
+		settings === 'general' && focusId === 'checkpoints-enabled' && checkpoints
+			? 'site-checkpoints'
+			: providerTarget === 'hosting' || ( providerTarget === 'mcp' && localMachine )
 			? providerTarget
 			: settings === 'ai' || ( settings === 'mcp' && ! localMachine )
 			? 'providers'

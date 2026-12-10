@@ -4,9 +4,9 @@ import {
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
-	ClockIcon,
 	CodeIcon,
 	ExternalLinkIcon,
+	FlagIcon,
 	SparklesIcon,
 	KeyboardIcon,
 	EarthIcon,
@@ -157,15 +157,6 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					'language',
 					EarthIcon
 				),
-				{
-					...setting(
-						'navigate',
-						__( 'Save checkpoints automatically' ),
-						__( 'Save each site before a chat message, a pull or an import, so you can go back.' ),
-						'checkpoints-enabled'
-					),
-					aliases: [ __( 'Checkpoints' ), __( 'Restore' ), __( 'Rollback' ) ],
-				},
 				setting(
 					'navigate',
 					__( 'Default code editor' ),
@@ -686,8 +677,18 @@ function getSiteSections(): Section[] {
 			id: 'site-checkpoints',
 			label: __( 'Checkpoints' ),
 			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
-			icon: ClockIcon,
-			settings: [ setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ) ],
+			icon: FlagIcon,
+			settings: [
+				setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ),
+				setting(
+					'navigate',
+					__( 'Save checkpoints automatically' ),
+					__(
+						'Applies to all sites. Saves a checkpoint before chat messages, pulls, and imports.'
+					),
+					'checkpoints-enabled'
+				),
+			],
 		},
 	];
 }
@@ -707,8 +708,6 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'https',
 	'xdebug',
 ] );
-
-const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
 
 export interface SectionCapabilities {
 	signedIn?: boolean;
@@ -737,7 +736,7 @@ export function getSections(
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
-		( checkpoints || ! CHECKPOINT_IDS.has( id ) );
+		( checkpoints || id !== 'site-checkpoints' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
 		.map( ( section ) => ( {
@@ -784,6 +783,7 @@ function hostingSettingId( provider: ( typeof SITES_PROVIDER_IDS )[ number ] ) {
 export function resolveSettingsLink( id: string ): SettingsSectionId {
 	if ( id === 'ai-providers' ) return 'providers';
 	if ( id === 'hosting-providers' ) return 'hosting';
+	if ( id === 'checkpoints-enabled' ) return 'site-checkpoints';
 	return (
 		getStudioSections( true ).find( ( section ) =>
 			section.settings.some( ( entry ) => entry.id === id )

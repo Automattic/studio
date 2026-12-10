@@ -4,6 +4,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useState } from 'react';
 import { useCheckpoints, useCheckpointStorage } from '@/data/queries/use-checkpoints';
 import { useUserLocale } from '@/data/queries/use-user-locale';
+import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import {
 	DeleteAllCheckpointsDialog,
 	DeleteCheckpointDialog,
@@ -12,10 +13,12 @@ import {
 	RestoreCheckpointDialog,
 	SaveCheckpointDialog,
 } from '@/features/checkpoints';
+import { SettingsHelpLink } from '@/features/settings/settings-help-link';
 import {
 	SettingsGroup,
 	SettingsLoadState,
 	SettingsRow,
+	SettingsToggle,
 } from '@/features/settings/settings-view/rows';
 import styles from './style.module.css';
 import type { Checkpoint, SiteDetails } from '@/data/core';
@@ -30,14 +33,21 @@ function CheckpointRow( {
 	onDelete: () => void;
 } ) {
 	const locale = useUserLocale();
+	const label = describeCheckpoint( checkpoint );
+	const savedAt = new Date( checkpoint.createdAt ).toLocaleString( locale, {
+		dateStyle: 'medium',
+		timeStyle: 'short',
+	} );
+	const details = label === undefined ? [] : [ savedAt ];
+	if ( checkpoint.origin.kind === 'manual' && checkpoint.origin.savedBy ) {
+		/* translators: %s: the display name of the person who saved the checkpoint */
+		details.push( sprintf( __( 'Saved by %s' ), checkpoint.origin.savedBy ) );
+	}
 	return (
 		<SettingsRow
-			title={ describeCheckpoint( checkpoint ) }
+			title={ label ?? savedAt }
 			clampTitle
-			description={ new Date( checkpoint.createdAt ).toLocaleString( locale, {
-				dateStyle: 'medium',
-				timeStyle: 'short',
-			} ) }
+			description={ details.join( ' · ' ) || undefined }
 		>
 			{ ( control ) => (
 				<div className={ styles.checkpointActions }>
@@ -46,7 +56,7 @@ function CheckpointRow( {
 					</Button>
 					<IconButton
 						{ ...control }
-						variant="muted-ghost"
+						variant="outline"
 						destructive
 						icon={ <TrashIcon /> }
 						label={ __( 'Delete checkpoint' ) }
@@ -58,7 +68,34 @@ function CheckpointRow( {
 	);
 }
 
-/** A site's checkpoints, and saving one now. */
+function AutomaticCheckpointRow() {
+	const { data: preferences, isError, refetch } = useUserPreferences();
+	const save = useSaveUserPreferences();
+	if ( ! preferences ) {
+		return <SettingsLoadState loadFailed={ isError } onRetry={ () => void refetch() } />;
+	}
+
+	const label = __( 'Save checkpoints automatically' );
+	return (
+		<SettingsRow
+			settingId="checkpoints-enabled"
+			title={ label }
+			description={ __(
+				'Applies to all sites. Saves a checkpoint before chat messages, pulls, and imports.'
+			) }
+			error={ save.isError ? __( 'Couldn’t save your settings. Try again.' ) : undefined }
+		>
+			<SettingsToggle
+				label={ label }
+				checked={ preferences.checkpointsEnabled ?? true }
+				disabled={ save.isPending }
+				onChange={ ( checkpointsEnabled ) => save.mutate( { checkpointsEnabled } ) }
+			/>
+		</SettingsRow>
+	);
+}
+
+/** A site's checkpoint history and the controls for saving checkpoints. */
 export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
 	const checkpoints = useCheckpoints( site.id );
 	const storage = useCheckpointStorage( site.id );
@@ -67,56 +104,68 @@ export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
 	const [ restoring, setRestoring ] = useState< Checkpoint | null >( null );
 	const [ deleting, setDeleting ] = useState< Checkpoint | null >( null );
 	const [ deletingAll, setDeletingAll ] = useState( false );
+	const checkpointCount = checkpoints.data?.length ?? 0;
+	const showHistory = checkpointCount > 0 || checkpoints.isPending || checkpoints.isError;
 	return (
 		<div className={ styles.sections }>
-			<SettingsGroup
-				title={ __( 'Checkpoints' ) }
-				description={ __(
-					'A checkpoint saves the site’s files and database, so you can restore them later.'
-				) }
-			>
+			<SettingsGroup title={ __( 'Save checkpoints' ) }>
 				<SettingsRow
 					title={ __( 'Save a checkpoint now' ) }
-					description={ __( 'Checkpoints you save yourself are kept until you delete them.' ) }
+					description={
+						<>
+							{ __(
+								'A checkpoint saves the site’s files and database, so you can restore them later.'
+							) }{ ' ' }
+							<SettingsHelpLink url="https://wordpress.studio/docs/sites/#checkpoints" />
+						</>
+					}
 				>
 					<Button onClick={ () => setSaving( true ) }>{ __( 'Save checkpoint…' ) }</Button>
 				</SettingsRow>
+				<AutomaticCheckpointRow />
 			</SettingsGroup>
-			<SettingsGroup settingId="site-checkpoint-list" title={ __( 'Saved checkpoints' ) }>
-				{ checkpoints.isPending || checkpoints.isError ? (
-					<SettingsLoadState
-						loadFailed={ checkpoints.isError }
-						onRetry={ () => void checkpoints.refetch() }
-					/>
-				) : null }
-				{ checkpoints.data?.length === 0 ? (
-					<div className={ styles.empty }>{ __( 'No checkpoints yet.' ) }</div>
-				) : null }
-				{ checkpoints.data?.map( ( checkpoint ) => (
-					<CheckpointRow
-						key={ checkpoint.id }
-						checkpoint={ checkpoint }
-						onRestore={ () => setRestoring( checkpoint ) }
-						onDelete={ () => setDeleting( checkpoint ) }
-					/>
-				) ) }
-				{ checkpoints.data?.length ? (
+			{ showHistory && (
+				<SettingsGroup
+					settingId="site-checkpoint-list"
+					title={ __( 'Saved checkpoints' ) }
+					description={ __(
+						'Restoring rolls back changes since the checkpoint. WordPress Studio saves your current site first.'
+					) }
+				>
+					{ checkpoints.isPending || checkpoints.isError ? (
+						<SettingsLoadState
+							loadFailed={ checkpoints.isError }
+							onRetry={ () => void checkpoints.refetch() }
+						/>
+					) : null }
+					{ checkpoints.data?.map( ( checkpoint ) => (
+						<CheckpointRow
+							key={ checkpoint.id }
+							checkpoint={ checkpoint }
+							onRestore={ () => setRestoring( checkpoint ) }
+							onDelete={ () => setDeleting( checkpoint ) }
+						/>
+					) ) }
+				</SettingsGroup>
+			) }
+			{ checkpointCount > 1 && (
+				<SettingsGroup title={ __( 'Storage' ) }>
 					<SettingsRow
 						title={ __( 'Delete all checkpoints' ) }
 						description={
 							storage.isSuccess
 								? sprintf(
 										/* translators: %s: disk space, e.g. 1.2 GB */
-										__( 'They use %s, including the ones you saved yourself.' ),
+										__( '%s on disk' ),
 										formatCheckpointSize( storage.data, locale )
 								  )
-								: __( 'Including the ones you saved yourself.' )
+								: undefined
 						}
 					>
 						<Button onClick={ () => setDeletingAll( true ) }>{ __( 'Delete all' ) }</Button>
 					</SettingsRow>
-				) : null }
-			</SettingsGroup>
+				</SettingsGroup>
+			) }
 			<SaveCheckpointDialog site={ site } open={ saving } onOpenChange={ setSaving } />
 			{ restoring ? (
 				<RestoreCheckpointDialog

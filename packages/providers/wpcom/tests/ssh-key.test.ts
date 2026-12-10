@@ -70,7 +70,10 @@ describe( 'openSiteSsh', () => {
 		const connection = await openSiteSsh( 'token', 42 );
 		const { identity } = connection;
 
-		expect( statSync( identity!.key ).mode & 0o777 ).toBe( 0o600 );
+		// Windows has no POSIX file modes.
+		if ( process.platform !== 'win32' ) {
+			expect( statSync( identity!.key ).mode & 0o777 ).toBe( 0o600 );
+		}
 		expect( readFileSync( identity!.knownHosts, 'utf8' ) ).toMatch( /^ssh\.wp\.com ssh-ed25519 / );
 		await connection[ Symbol.asyncDispose ]();
 		expect( existsSync( identity!.key ) ).toBe( false );

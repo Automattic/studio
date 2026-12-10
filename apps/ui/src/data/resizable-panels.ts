@@ -30,9 +30,10 @@ export const PANEL_SPLIT_MIN_WIDTH = PANEL_MIN_WIDTH + PANEL_MIN_CONTENT_WIDTH;
 const NARROW_WORKSPACE_MAX_WIDTH = 540;
 export const NARROW_WORKSPACE_QUERY = `(max-width: ${ NARROW_WORKSPACE_MAX_WIDTH }px)`;
 
+const SIDEBAR_MIN_WIDTH = 260;
 export const SIDEBAR_PANEL_CONFIG: ResizablePanelConfig = {
-	defaultWidth: 272,
-	minWidth: 264,
+	defaultWidth: SIDEBAR_MIN_WIDTH,
+	minWidth: SIDEBAR_MIN_WIDTH,
 	maxWidthRatio: 0.25,
 };
 

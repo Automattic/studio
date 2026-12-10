@@ -1,3 +1,23 @@
+.fileRow {
+	display: flex;
+	align-items: center;
+	gap: var( --space-control-gap );
+	min-width: 0;
+	height: var( --control-size );
+	padding-inline: var( --space-control-inline );
+	border: var( --border-width ) solid var( --border );
+	border-radius: var( --radius-control );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+}
+
+.fileRow svg {
+	flex: none;
+	color: var( --muted-foreground );
+}
+
 .fileName {
-	overflow-wrap: anywhere;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }

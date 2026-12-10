@@ -25,6 +25,7 @@ import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useIsSiteRestarting } from '@/data/site-restarts';
 import { useSessionPreviewUI } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { getFileManager } from '@/features/sites/open-in-menu/get-file-manager';
 import { useOpenInDestinations } from '@/features/sites/open-in-menu/use-open-in-destinations';
 import { getPreviewRealm } from '@/features/sites/site-preview/address-bar';
@@ -59,7 +60,7 @@ export function PreviewTabs( {
 	const browser = useOpenInDestinations( site ).find( ( entry ) => entry.id === 'browser' )!;
 	const siteId = site.id;
 	const live = !! liveUrl;
-	const siteName = live ? getRemoteSiteName( site ) : site.name;
+	const siteName = live ? getRemoteSiteName( site ) : getSiteDisplayName( site.name );
 	const restarting = useIsSiteRestarting( site );
 	const running = live || site.running || restarting;
 	const busy = useIsSiteBusy( site );

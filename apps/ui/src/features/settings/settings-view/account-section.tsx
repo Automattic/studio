@@ -51,6 +51,7 @@ export function AccountSection() {
 		<SettingsGroup title={ __( 'Account' ) }>
 			<SettingsRow
 				settingId="wpcom-account"
+				showCopyLink={ false }
 				icon={
 					user?.email ? (
 						<span className={ styles.accountAvatar }>

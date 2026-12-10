@@ -175,10 +175,13 @@ describe( 'site settings', () => {
 	it( 'shows header actions only while there are unsaved changes', async () => {
 		setup();
 		const name = await siteName();
+		const header = screen
+			.getByRole( 'tabpanel' )
+			.querySelector< HTMLElement >( '[data-slot="panel-header"]' )!;
 		expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
 		fireEvent.change( name, { target: { value: 'Edited' } } );
-		expect( screen.getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeEnabled();
+		expect( within( header ).getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
+		expect( within( header ).getByRole( 'button', { name: 'Save' } ) ).toBeEnabled();
 		fireEvent.change( name, { target: { value: site.name } } );
 		expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Skills' } ) );

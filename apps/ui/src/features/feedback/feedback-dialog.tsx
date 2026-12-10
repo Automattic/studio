@@ -33,6 +33,7 @@ import { DiscardChangesDialog } from '@/features/dialogs';
 import { useConnector } from '@/data/core';
 import { useAuthUser, useWordPressAccountAction } from '@/data/queries/use-auth-user';
 import { useSession } from '@/data/queries/use-sessions';
+import { AccountPromptArtwork } from '@/features/account';
 import { entriesToTranscriptItems } from '@/features/chats';
 import styles from './style.module.css';
 import { transcriptToText } from './transcript-text';
@@ -98,10 +99,7 @@ export function FeedbackDialog() {
 				}
 			} }
 		>
-			<DialogContent
-				layout="confirmation"
-				className={ user.isSuccess && ! user.data ? styles.signedOutDialog : undefined }
-			>
+			<DialogContent layout={ user.isSuccess && ! user.data ? 'illustrated' : 'compact' }>
 				<FeedbackForm
 					draft={ draft }
 					setDirty={ setDirty }
@@ -159,18 +157,19 @@ function FeedbackForm( {
 	if ( user.isSuccess && ! user.data ) {
 		return (
 			<>
-				<DialogHeader>
+				<DialogHeader illustration={ <AccountPromptArtwork showStudioIcon /> }>
 					<DialogTitle>{ __( 'Send feedback' ) }</DialogTitle>
 					<DialogDescription>
 						{ account.offlineMessage ??
 							__( 'Share ideas and report problems with the WordPress Studio team.' ) }
 					</DialogDescription>
 				</DialogHeader>
-				<div className={ styles.signInActions }>
+				<DialogFooter>
 					{ account.error && <FieldError>{ errorMessage( account.error ) }</FieldError> }
 					<Button
 						ref={ promptRef }
 						variant="accent"
+						size="xl"
 						disabled={ !! account.offlineMessage }
 						onClick={ () => account.mutate() }
 					>
@@ -183,7 +182,7 @@ function FeedbackForm( {
 						{ __( 'Report an issue on GitHub' ) }
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
-				</div>
+				</DialogFooter>
 			</>
 		);
 	}

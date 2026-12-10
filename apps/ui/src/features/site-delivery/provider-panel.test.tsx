@@ -3056,6 +3056,38 @@ it( 'searches existing sites and explains unavailable destinations in the shared
 	expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
 } );
 
+it.each( [
+	{
+		syncSupport: 'needs-transfer',
+		message: 'Finish activating hosting on WordPress.com before publishing.',
+		action: 'Enable hosting features',
+		url: 'https://wordpress.com/hosting-features/99',
+	},
+	{
+		syncSupport: 'needs-upgrade',
+		message: 'Publishing requires a supported plan.',
+		action: 'View plans',
+		url: 'https://wordpress.com/plans/99',
+	},
+] as const )(
+	'offers a publishing action for $syncSupport sites',
+	async ( { syncSupport, message, action, url } ) => {
+		const unavailable = { ...live, id: 99, name: 'Unavailable blog', syncSupport };
+		const { user, connector } = setup( {
+			getRemoteSites: async () => [],
+			getSnapshots: async () => [],
+			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ unavailable ] : [] ),
+		} );
+		await openFirstDestination();
+		const picker = within( await openExistingSitePicker( user ) );
+		expect( await picker.findByText( message ) ).toBeVisible();
+		expect( picker.getByRole( 'button', { name: /^Unavailable blog / } ) ).toBeDisabled();
+		await user.click( picker.getByRole( 'button', { name: action } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( url );
+		expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+	}
+);
+
 it( 'finds and connects a Space from a WordPress.com preview', async () => {
 	const linkedSpace = {
 		...space,

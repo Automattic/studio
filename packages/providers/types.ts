@@ -265,6 +265,8 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	};
 	// Why the site can't be published to or pulled from now, or null.
 	issue?( site: Site, direction: 'push' | 'pull' ): string | null;
+	// Where the user can resolve a site issue on the provider.
+	issueAction?( site: Site ): SiteLink | undefined;
 	// Something to know before pushing the local site, which doesn't block it.
 	pushWarning?( site: Site, local: { multisite?: boolean } ): string | null;
 	// Whether the site keeps backups a selective pull can browse.

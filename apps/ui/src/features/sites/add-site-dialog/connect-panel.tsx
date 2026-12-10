@@ -92,6 +92,7 @@ function RemoteSiteCard( {
 		: _x( 'WP.com', 'hosting provider name' );
 	const environmentLabel = getEnvironmentLabel( site );
 	const siteStatus = isAvailable ? '' : getSiteStatus( site, group );
+	const issueAction = ! isAvailable && getProviderSites( 'wpcom' ).issueAction?.( site );
 
 	return (
 		<SiteCard
@@ -107,29 +108,14 @@ function RemoteSiteCard( {
 			}
 		>
 			{ siteStatus && <p className={ styles.siteStatus }>{ siteStatus }</p> }
-			{ group === 'needs-transfer' && (
+			{ issueAction && (
 				<Button
 					type="button"
 					variant="inline-accent"
 					className={ styles.siteAction }
-					onClick={ () =>
-						void connector.openExternalUrl( `https://wordpress.com/hosting-features/${ site.id }` )
-					}
+					onClick={ () => void connector.openExternalUrl( issueAction.url ) }
 				>
-					{ __( 'Enable hosting features' ) }
-					<ExternalLinkIcon data-icon="inline-end" />
-				</Button>
-			) }
-			{ group === 'needs-upgrade' && (
-				<Button
-					type="button"
-					variant="inline-accent"
-					className={ styles.siteAction }
-					onClick={ () =>
-						void connector.openExternalUrl( `https://wordpress.com/plans/${ site.id }` )
-					}
-				>
-					{ __( 'View plans' ) }
+					{ issueAction.title }
 					<ExternalLinkIcon data-icon="inline-end" />
 				</Button>
 			) }

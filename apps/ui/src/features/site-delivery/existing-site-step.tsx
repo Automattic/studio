@@ -2,6 +2,7 @@ import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
 import { Button, Badge } from '@studio/ds';
+import { ExternalLinkIcon } from '@studio/ds/icons';
 import {
 	getProvider,
 	getProviderSites,
@@ -96,7 +97,8 @@ export function ExistingSiteStep( {
 				key: remotePublishTargetKey( provider, site.id ),
 				label: getProvider( provider ).label,
 				details: descriptor.describe( site ).details,
-				issue: descriptor.issue?.( site, 'pull' ) ?? null,
+				issue: descriptor.issue?.( site, 'push' ) ?? null,
+				issueAction: descriptor.issueAction?.( site ),
 				refreshing: isFetching,
 			};
 		} )
@@ -170,7 +172,7 @@ export function ExistingSiteStep( {
 					refreshing={ refreshing }
 					disabled={ connect.isPending }
 					onRefresh={ refresh }
-					renderItem={ ( { provider, site, label, details, issue, refreshing } ) => (
+					renderItem={ ( { provider, site, label, details, issue, issueAction, refreshing } ) => (
 						<RemoteSiteCard
 							name={ getRemoteSiteName( site ) }
 							url={ site.url }
@@ -186,6 +188,16 @@ export function ExistingSiteStep( {
 							) ) }
 						>
 							{ issue && <p>{ issue }</p> }
+							{ issue && issueAction && (
+								<Button
+									type="button"
+									variant="inline-accent"
+									onClick={ () => void connector.openExternalUrl( issueAction.url ) }
+								>
+									{ issueAction.title }
+									<ExternalLinkIcon data-icon="inline-end" />
+								</Button>
+							) }
 						</RemoteSiteCard>
 					) }
 				/>

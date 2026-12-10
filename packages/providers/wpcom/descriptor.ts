@@ -5,6 +5,7 @@ import {
 	withWpcomDetails,
 	wpcomPushWarning,
 	wpcomSiteIssue,
+	wpcomSiteIssueAction,
 	wpcomVisibilityLink,
 	type SyncSite,
 } from './sites/site';
@@ -146,6 +147,7 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		},
 		describe: describeWpcomSite,
 		issue: wpcomSiteIssue,
+		issueAction: wpcomSiteIssueAction,
 		pushWarning: wpcomPushWarning,
 		// A site without a plan that supports publishing has no backups to browse.
 		hasBackups: ( site ) => ! site.pushNeedsUpgrade,

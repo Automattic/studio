@@ -128,6 +128,18 @@ export function wpcomSiteIssue( site: SyncSite, direction: 'push' | 'pull' ): st
 	}
 }
 
+export function wpcomSiteIssueAction( site: SyncSite ): SiteLink | undefined {
+	switch ( site.syncSupport ) {
+		case 'needs-transfer':
+			return {
+				title: __( 'Enable hosting features' ),
+				url: `https://wordpress.com/hosting-features/${ site.id }`,
+			};
+		case 'needs-upgrade':
+			return { title: __( 'View plans' ), url: `https://wordpress.com/plans/${ site.id }` };
+	}
+}
+
 function wpcomEnvironmentLabel( site: SyncSite ): string {
 	const environment =
 		site.isPressable &&

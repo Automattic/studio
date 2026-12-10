@@ -1,3 +1,4 @@
+import { getProviderSites } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
@@ -5,7 +6,12 @@ import { PickerRow, type PickerOption } from './select-row';
 import styles from './style.module.css';
 import { VisibilityIcon, type AccessValue } from './visibility-icon';
 import type { useSiteVisibility } from '@/data/queries/use-site-visibility';
-import type { SiteCreationVisibility, SiteVisibility, ProviderSitesInfo } from '@studio/providers';
+import type {
+	ProviderSitesInfo,
+	RemoteSite,
+	SiteCreationVisibility,
+	SitesProviderId,
+} from '@studio/providers';
 import type { ComponentProps } from 'react';
 
 type VisibilityOptions = NonNullable< ProviderSitesInfo[ 'visibility' ] >[ 'options' ];
@@ -112,22 +118,24 @@ export function SiteCreationAccessControl( {
 export function HostedAccessControl( {
 	state,
 	disabled,
-	fallback,
-	getOptions,
-	managementLink,
+	provider,
+	site,
 }: {
 	state: ReturnType< typeof useSiteVisibility >;
 	disabled: boolean;
-	fallback?: SiteVisibility;
-	getOptions: VisibilityOptions;
-	managementLink?: { title: string; url: string };
+	provider: SitesProviderId;
+	site: RemoteSite;
 } ) {
 	const [ open, setOpen ] = useState( false );
 	const saving = useRef( false );
 	const connector = useConnector();
 	const { query, save } = state;
-	const value = query.isPending || query.isError ? undefined : query.data?.visibility ?? fallback;
-	const options = getOptions( value ).map( ( option ) => ( {
+	const visibility = getProviderSites( provider ).visibility;
+	const managementLink = visibility?.manage( site );
+	if ( ! visibility || ! managementLink || query.data === null ) return null;
+	const value =
+		query.isPending || query.isError ? undefined : query.data?.visibility ?? site.visibility;
+	const options = visibility.options( value ).map( ( option ) => ( {
 		...option,
 		disabled:
 			save.isPending ||
@@ -163,11 +171,13 @@ export function HostedAccessControl( {
 				} );
 			} }
 			managementAction={
-				managementLink && {
-					label: managementLink.title,
-					disabled: save.isPending,
-					onClick: () => void connector.openExternalUrl( managementLink.url ),
-				}
+				provider !== 'wpcom' || query.isError
+					? {
+							label: managementLink.title,
+							disabled: save.isPending,
+							onClick: () => void connector.openExternalUrl( managementLink.url ),
+					  }
+					: undefined
 			}
 		>
 			{ save.isError && (

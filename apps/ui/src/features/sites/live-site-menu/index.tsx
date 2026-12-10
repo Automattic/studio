@@ -1,6 +1,5 @@
 import {
 	AlertDialog,
-	Badge,
 	Button,
 	DialogContent,
 	DialogDescription,
@@ -190,12 +189,6 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 				</Menu.Popup>
 			</Menu.Root>
 			{ actions.removeDialog }
-			<Tooltip>
-				<TooltipTrigger render={ <Badge variant="muted" /> }>{ __( 'Live' ) }</TooltipTrigger>
-				<TooltipContent side="bottom">
-					{ __( 'Changes go to the live site right away.' ) }
-				</TooltipContent>
-			</Tooltip>
 		</>
 	);
 }

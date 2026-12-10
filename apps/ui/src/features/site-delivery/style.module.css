@@ -253,6 +253,10 @@
 .publishTrigger {
 	position: relative;
 }
+.liveDot {
+	display: flex;
+	color: var( --success );
+}
 .changeDot {
 	display: flex;
 	position: absolute;

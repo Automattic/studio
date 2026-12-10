@@ -24,8 +24,7 @@ export function SessionHeader( {
 	const reserveTrafficLightSpace = useTrafficLightSpace().start;
 	const windowControlsInset = useWindowControlsInset( 'toolbar' );
 	const { host } = useSiteHeader();
-	// A live site has no actions in the header.
-	const withSiteActions = !! site && ! isLiveSiteId( site.id ) && host !== null;
+	const withSiteActions = !! site && host !== null;
 
 	return (
 		<header

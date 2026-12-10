@@ -199,7 +199,7 @@
 	}
 
 	:is( .title, .description ):lang( en ) {
-		text-wrap-style: balance;
+		text-wrap-style: pretty;
 	}
 
 	.description p + p {

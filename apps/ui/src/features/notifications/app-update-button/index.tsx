@@ -3,9 +3,11 @@ import { UpdateIcon } from '@studio/ds/icons';
 import { useMutation } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
+import { useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAppUpdateStatus, useRetryAppUpdate } from '@/data/queries/use-app-update';
+import { AppUpdateDialog } from '../app-update-dialog';
 import type { ReactNode } from 'react';
 import styles from './style.module.css';
 
@@ -21,6 +23,9 @@ export function AppUpdateButton( {
 	const connector = useConnector();
 	const { data: status, isPending } = useAppUpdateStatus();
 	const retry = useRetryAppUpdate();
+	const [ confirmingDownload, setConfirmingDownload ] = useState( false );
+	// Kept while the dialog animates closed.
+	const [ confirmVersion, setConfirmVersion ] = useState< string | null >( null );
 	const install = useMutation( {
 		mutationFn: () => connector.installAppUpdate(),
 		onError: ( error ) =>
@@ -47,46 +52,68 @@ export function AppUpdateButton( {
 	const checking = status.state === 'checking' || retry.isPending;
 	const downloading = status.state === 'downloading';
 	const failed = status.state === 'error';
+	const available = status.state === 'available';
+	const expandable = ( status.state === 'ready' || available ) && ! install.isPending && ! checking;
 	const label = checking
 		? __( 'Checking for updates…' )
 		: downloading
 		? __( 'Downloading update…' )
-		: failed
+		: failed || available
 		? __( 'Download update' )
 		: install.isPending
 		? __( 'Updating…' )
 		: __( 'Update available' );
 
 	return (
-		<IconButton
-			className={ clsx( styles.sidebarButton, className ) }
-			data-expandable={ status.state === 'ready' && ! install.isPending ? '' : undefined }
-			variant="accent"
-			icon={ <UpdateIcon /> }
-			label={ label }
-			tooltipLabel={
-				status.state === 'ready' && ! install.isPending
-					? status.newVersion
+		<>
+			<IconButton
+				className={ clsx( styles.sidebarButton, className ) }
+				data-expandable={ expandable ? '' : undefined }
+				variant="accent"
+				icon={ <UpdateIcon /> }
+				label={ label }
+				tooltipLabel={
+					expandable && status.state === 'ready'
+						? status.newVersion
+							? sprintf(
+									/* translators: %s: the new version of Studio. */
+									__( 'Update to %s' ),
+									status.newVersion
+							  )
+							: __( 'Update available' )
+						: expandable && available && status.newVersion
 						? sprintf(
 								/* translators: %s: the new version of Studio. */
-								__( 'Update to %s' ),
+								__( 'Download version %s' ),
 								status.newVersion
 						  )
-						: __( 'Update available' )
-					: undefined
-			}
-			loading={ checking || downloading || install.isPending }
-			loadingMode={ checking || downloading || install.isPending ? 'replace' : 'leading' }
-			onClick={ () => {
-				if ( failed ) retry.mutate();
-				else if ( status.state === 'ready' ) install.mutate();
-			} }
-		>
-			{ status.state === 'ready' && ! install.isPending ? (
-				<span className={ styles.label } aria-hidden="true">
-					{ __( 'Update' ) }
-				</span>
-			) : null }
-		</IconButton>
+						: undefined
+				}
+				loading={ checking || downloading || install.isPending }
+				loadingMode={ checking || downloading || install.isPending ? 'replace' : 'leading' }
+				onClick={ () => {
+					if ( available ) {
+						setConfirmVersion( status.newVersion );
+						setConfirmingDownload( true );
+					} else if ( failed ) retry.mutate();
+					else if ( status.state === 'ready' ) install.mutate();
+				} }
+			>
+				{ expandable ? (
+					<span className={ styles.label } aria-hidden="true">
+						{ available ? __( 'Download' ) : __( 'Update' ) }
+					</span>
+				) : null }
+			</IconButton>
+			<AppUpdateDialog
+				open={ confirmingDownload && available }
+				version={ confirmVersion }
+				onClose={ () => setConfirmingDownload( false ) }
+				onConfirm={ () => {
+					setConfirmingDownload( false );
+					retry.mutate();
+				} }
+			/>
+		</>
 	);
 }

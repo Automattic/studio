@@ -27,6 +27,7 @@ import {
 	setAnnotating,
 	useSiteAnnotations,
 } from '@/features/annotations';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { DesignSystemView } from '@/features/sites/design-system-view';
 import { EmailView } from '@/features/sites/email-view';
 import { getSiteUrl } from '@/features/sites/get-site-url';
@@ -652,7 +653,7 @@ function SitePreviewContent( {
 											}
 											key={ frameKey }
 											src={ frameSrc }
-											title={ site.name }
+											title={ getSiteDisplayName( site.name ) }
 											browserCommand={ surface.browserCommand }
 											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
 											onAdminBarVisibilityChange={

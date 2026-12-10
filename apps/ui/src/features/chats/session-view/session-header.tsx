@@ -4,6 +4,7 @@ import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
 import { useWindowControlsInset } from '@/data/host/use-window-controls-inset';
 import { useSidebarCollapsed } from '@/data/use-sidebar-collapsed';
 import { isLiveSiteId } from '@/data/queries/use-live-sites';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { LiveSiteMenu, SiteMenu, SiteHeaderSpace, useSiteHeader } from '@/features/sites';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
@@ -47,7 +48,7 @@ export function SessionHeader( {
 				{ ! site && siteName ? (
 					<>
 						<GlobeIcon className={ styles.headerSiteIcon } />
-						<span className={ styles.headerSite }>{ siteName }</span>
+						<span className={ styles.headerSite }>{ getSiteDisplayName( siteName ) }</span>
 					</>
 				) : null }
 			</div>

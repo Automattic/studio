@@ -35,4 +35,4 @@ Install and activate with `wp_cli` (`plugin install <slug> --activate`). Updatin
 
 ## Verify
 
-Check every visible change with `take_screenshot` using `viewport: "all"`; when you cannot view images, use `inspect_design`. A caching plugin or the host's cache can serve the old page: run `cache flush`, and the cache plugin's own purge command when it has one, before checking.
+Check every visible change with `take_screenshot` using `viewport: "all"` and `display: false`; when you cannot view images, use `inspect_design`. A caching plugin or the host's cache can serve the old page: run `cache flush`, and the cache plugin's own purge command when it has one, before checking.

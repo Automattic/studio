@@ -66,20 +66,20 @@ afterEach( () => {
 
 describe( 'workspace sidebar layout', () => {
 	it.each( [
-		{ end: 201, closed: false },
-		{ end: 200, closed: true },
+		{ end: 197, closed: false },
+		{ end: 196, closed: true },
 	] )( 'closes on release past the sidebar threshold ($end)', async ( { end, closed } ) => {
 		await setup();
 		const handle = screen.getByRole( 'separator', { name: 'Resize sidebar' } );
 		fireEvent.keyDown( handle, { key: 'ArrowRight', shiftKey: true } );
-		fireEvent.mouseDown( handle, { button: 0, clientX: 312 } );
+		fireEvent.mouseDown( handle, { button: 0, clientX: 300 } );
 		fireEvent.mouseUp( document, { clientX: end } );
 		expect( docked() ).toBe( ! closed );
 		if ( closed ) {
 			fireEvent.click( toggle() );
 			expect( screen.getByRole( 'separator', { name: 'Resize sidebar' } ) ).toHaveAttribute(
 				'aria-valuenow',
-				'312'
+				'300'
 			);
 		}
 	} );

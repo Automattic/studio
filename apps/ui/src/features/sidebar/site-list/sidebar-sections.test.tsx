@@ -154,10 +154,17 @@ describe( 'sidebar site sections', () => {
 		const siteChat = siteChats.getByRole( 'button', { name: 'First' } );
 		const shortcutChat = shortcuts.getByRole( 'button', { name: 'First' } );
 		const selected = () => screen.getByRole( 'button', { name: 'First', current: 'page' } );
+		const actionsFor = ( row: HTMLElement ) =>
+			within( row.closest( 'li' )! ).getByRole( 'button', { name: 'More chat actions' } )
+				.parentElement;
 		expect( selected() ).toBe( siteChat );
+		expect( actionsFor( siteChat ) ).not.toHaveAttribute( 'data-show-on-hover' );
+		expect( actionsFor( shortcutChat ) ).toHaveAttribute( 'data-show-on-hover' );
 
 		fireEvent.click( shortcutChat );
 		await waitFor( () => expect( selected() ).toBe( shortcutChat ) );
+		expect( actionsFor( siteChat ) ).toHaveAttribute( 'data-show-on-hover' );
+		expect( actionsFor( shortcutChat ) ).not.toHaveAttribute( 'data-show-on-hover' );
 		for ( const [ open, title, close ] of [
 			[ 'Settings', 'Settings', 'Close settings' ],
 			[ 'Add site', 'Add a WordPress', 'Close Add a WordPress' ],

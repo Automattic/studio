@@ -368,7 +368,7 @@ function PreferencesPanel( {
 			<StudioCliSection />
 			<WapuuScore />
 			<SettingsGroup title={ __( 'Help' ) }>
-				<SettingsRow title={ __( 'Documentation' ) }>
+				<SettingsRow title={ __( 'Documentation' ) } showCopyLink={ false }>
 					<Button
 						onClick={ () =>
 							void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) )
@@ -378,7 +378,7 @@ function PreferencesPanel( {
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
 				</SettingsRow>
-				<SettingsRow title={ __( 'Report an issue on GitHub' ) }>
+				<SettingsRow title={ __( 'Report an issue on GitHub' ) } showCopyLink={ false }>
 					<Button onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }>
 						{ __( 'Report' ) }
 						<ExternalLinkIcon data-icon="inline-end" />

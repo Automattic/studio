@@ -53,6 +53,7 @@ import {
 } from '@/data/resizable-panels';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenNewChat } from '@/data/use-open-site';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { getSessionTitle } from '@/features/chats';
 import {
 	AddLiveSiteDialog,
@@ -335,7 +336,7 @@ export function SiteList( {
 	}, [ activeChatIsShortcut, activeSessionId, revealChatId ] );
 
 	const getRowLabel = ( { site }: SiteRow ) => {
-		if ( ! live ) return site.name;
+		if ( ! live ) return getSiteDisplayName( site.name );
 		return liveSiteSort === 'domain'
 			? getLiveSiteDomain( site ) || getRemoteSiteName( site )
 			: getRemoteSiteName( site );
@@ -611,7 +612,7 @@ export function SiteList( {
 					? activeChatIsShortcut && activeChatNavigation === navigation
 					: ! activeChatIsShortcut )
 			}
-			siteName={ siteName }
+			siteName={ siteName && getSiteDisplayName( siteName ) }
 			navigation={ navigation }
 			onShowInSite={
 				navigation === 'recent'
@@ -778,7 +779,7 @@ export function SiteList( {
 				currentSite && (
 					<SidebarIconButton
 						icon={ <SquarePenIcon /> }
-						label={ sprintf( __( 'New chat in %s' ), currentSite.name ) }
+						label={ sprintf( __( 'New chat in %s' ), getSiteDisplayName( currentSite.name ) ) }
 						onClick={ () => {
 							onSiteOpen?.();
 							openNewChat( currentSite.id );

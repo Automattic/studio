@@ -32,6 +32,7 @@ import {
 import { useOpenSettings } from '@/data/use-open-settings';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { SaveCheckpointDialog } from '@/features/checkpoints';
 import { SiteShareMenuItem } from '@/features/sharing';
 import { DeleteSiteDialog } from '@/features/sites/delete-site-dialog';
@@ -374,6 +375,7 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 	const { sectionMenu, sectionDialog } = useSiteSectionMenu( site.id, actions.pinned );
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const label = __( 'Site menu' );
+	const siteName = getSiteDisplayName( site.name );
 	return (
 		<>
 			<Menu.Root key={ site.id } open={ menuOpen } onOpenChange={ setMenuOpen } modal={ false }>
@@ -394,12 +396,12 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 						}
 					>
 						<SiteGlobeIcon data-icon="inline-start" />
-						<span className={ styles.siteName }>{ site.name }</span>
+						<span className={ styles.siteName }>{ siteName }</span>
 						<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 					</Menu.Trigger>
 					<TooltipContent side="bottom">{ label }</TooltipContent>
 				</Tooltip>
-				<Menu.Popup aria-label={ site.name } { ...actions.shortcuts }>
+				<Menu.Popup aria-label={ siteName } { ...actions.shortcuts }>
 					<SiteMenuItems
 						closeMenu={ () => setMenuOpen( false ) }
 						actions={ actions }

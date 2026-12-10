@@ -4,6 +4,7 @@ import path from 'node:path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as reprintClient from 'cli/lib/pull/reprint-client';
+import { markFilesPulled } from 'cli/lib/pull/pull-selection';
 import { emptyReprintMetadata } from 'cli/lib/pull/reprint-metadata';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
@@ -349,6 +350,92 @@ describe( 'CLI: studio pull single pull phase', () => {
 		expect( fs.readFileSync( sqlitePath, 'utf8' ) ).toBe( 'local database' );
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+	} );
+
+	it( "downloads core again when a retried re-pull finds the remote's core changed", async () => {
+		const technicalSiteDirectory = fs.mkdtempSync(
+			path.join( os.tmpdir(), 'studio-import-pull-core-changed-' )
+		);
+		const metadata = {
+			sitePath: path.join( technicalSiteDirectory, 'site' ),
+			technicalSiteDirectory,
+			stateDirectory: path.join( technicalSiteDirectory, 'state' ),
+			localUrl: 'http://localhost:8881',
+		};
+		fs.mkdirSync( path.join( metadata.sitePath, 'wp-includes' ), { recursive: true } );
+		fs.writeFileSync(
+			path.join( metadata.sitePath, 'wp-includes', 'version.php' ),
+			"<?php\n$wp_version = '7.1.3';\n"
+		);
+		// The failed attempt pulled its files while the remote ran another version, so the core this
+		// attempt needs was never downloaded.
+		markFilesPulled( metadata );
+		const reprint = stubReprint( metadata.sitePath );
+
+		try {
+			await runFullPull(
+				metadata,
+				'https://example.com/?reprint-api-jetpack',
+				false,
+				false,
+				{},
+				knownContentDirMetadata
+			);
+
+			const commands = reprint.mock.calls.map( ( call ) => ( call[ 0 ] as string[] )[ 0 ] );
+			// Reprint refuses `pull-files` while a `pull-db` can resume, so core comes after it.
+			expect( commands ).toEqual( [ 'pull-db', 'pull-files' ] );
+			expect(
+				fs.readFileSync( path.join( metadata.sitePath, 'wp-includes', 'version.php' ), 'utf8' )
+			).toContain( PULLED_CORE_VERSION );
+		} finally {
+			fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+		}
+	} );
+
+	it( 'keeps the pulled wp-content in the site when a first pull resumes after its files', async () => {
+		const technicalSiteDirectory = fs.mkdtempSync(
+			path.join( os.tmpdir(), 'studio-import-pull-resume-merged-' )
+		);
+		const metadata = {
+			sitePath: path.join( technicalSiteDirectory, 'site' ),
+			technicalSiteDirectory,
+			stateDirectory: path.join( technicalSiteDirectory, 'state' ),
+			localUrl: 'http://localhost:8881',
+		};
+		// The failed attempt downloaded the remote's wp-content and merged the site's back into it.
+		const pulledPlugin = path.join(
+			metadata.sitePath,
+			'wp-content',
+			'plugins',
+			'pulled',
+			'pulled.php'
+		);
+		fs.mkdirSync( path.dirname( pulledPlugin ), { recursive: true } );
+		fs.writeFileSync( pulledPlugin, '<?php // pulled' );
+		writePulledCore( metadata.sitePath );
+		markFilesPulled( metadata );
+		const reprint = stubReprint( metadata.sitePath );
+
+		try {
+			await runFullPull(
+				metadata,
+				'https://example.com/?reprint-api-jetpack',
+				false,
+				true,
+				{},
+				knownContentDirMetadata
+			);
+
+			const commands = reprint.mock.calls.map( ( call ) => ( call[ 0 ] as string[] )[ 0 ] );
+			expect( commands ).toEqual( [ 'pull-db' ] );
+			expect( fs.readFileSync( pulledPlugin, 'utf8' ) ).toBe( '<?php // pulled' );
+			expect( fs.existsSync( path.join( technicalSiteDirectory, 'local-wp-content' ) ) ).toBe(
+				false
+			);
+		} finally {
+			fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+		}
 	} );
 
 	it( 'threads --only into pull-files for a folder-restricted pull', async () => {

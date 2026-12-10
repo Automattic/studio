@@ -783,12 +783,14 @@ function pullsWpContent( selection: PullSelection ): boolean {
 /**
  * Whether a first pull moves the site's wp-content aside. The pulled copy has to win over a blank
  * install's, which `preserve-local` would keep, so it merges the site's back afterwards. A pull
- * that stopped after the move left the site's wp-content aside already.
+ * that stopped after the move left the site's wp-content aside already, and one that stopped after
+ * downloading its files has the remote's wp-content in the site, which stays.
  */
 function parksWpContent( plan: ReprintPullPlan ): boolean {
 	return (
 		plan.isFirstPull &&
 		pullsWpContent( plan.selection ) &&
+		! hasPulledFiles( plan.metadata ) &&
 		! fs.existsSync( localWpContentDirectory( plan.metadata ) ) &&
 		fs.existsSync( path.join( plan.metadata.sitePath, 'wp-content' ) )
 	);
@@ -800,17 +802,35 @@ function downloadsFiles( plan: ReprintPullPlan ): boolean {
 	);
 }
 
+/** Whether the remote's core is downloaded in full where `pull-files` writes it. */
+function hasPulledCore( plan: ReprintPullPlan ): boolean {
+	return (
+		plan.pulledCoreDirectory !== null &&
+		fs.existsSync( path.join( plan.pulledCoreDirectory, 'wp-includes', 'version.php' ) )
+	);
+}
+
+/**
+ * Whether the pull downloads core again after the database. A retry skips the files the failed
+ * attempt pulled, but reads the remote again: when its core has changed since, the core it needs
+ * isn't in the site folder. Reprint refuses `pull-files` while a `pull-db` can resume, so this
+ * runs once the database is done.
+ */
+function downloadsMissingCore( plan: ReprintPullPlan ): boolean {
+	return (
+		! plan.selection.skipFiles &&
+		plan.pullsCore &&
+		hasPulledFiles( plan.metadata ) &&
+		! hasPulledCore( plan )
+	);
+}
+
 /**
  * Whether the pull places core over the site's: core it downloads, or core an interrupted pull left
  * to place. Placing moves wp-includes, whose version.php marks the version, last.
  */
 function replacesCore( plan: ReprintPullPlan ): boolean {
-	return (
-		! plan.selection.skipFiles &&
-		( plan.pullsCore ||
-			( plan.pulledCoreDirectory !== null &&
-				fs.existsSync( path.join( plan.pulledCoreDirectory, 'wp-includes', 'version.php' ) ) ) )
-	);
+	return ! plan.selection.skipFiles && ( plan.pullsCore || hasPulledCore( plan ) );
 }
 
 /** Whether the pull moves folders the site's running server may hold files open in. */
@@ -862,11 +882,33 @@ function moveAcrossVolumes( from: string, to: string ): void {
 }
 
 /**
+ * Downloads the selected files into the site folder. The mirror deletes only paths an earlier pull
+ * wrote. `pull-db` writes the database outside them, so a pull that excludes the database leaves
+ * it in place.
+ */
+function pullFiles( plan: ReprintPullPlan ) {
+	const { metadata, apiUrl, filesArgs } = plan;
+	return runReprintStep( plan, __( 'Pulling files' ), [
+		'pull-files',
+		apiUrl,
+		...filesArgs,
+		...REMAP_ARGS,
+		'--mode=mirror',
+		'--on-fs-root-nonempty=preserve-local',
+		'--exclude-host-plugins',
+		'--no-adaptive',
+		...reprintKeyArgs(),
+		`--state-dir=${ metadata.stateDirectory }`,
+		`--fs-root=${ metadata.sitePath }`,
+	] );
+}
+
+/**
  * Fetches the selected files and database into the site folder. A later pull keeps the files the
  * user added locally since, like a theme in progress, which a mirror would delete.
  */
 export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< void > {
-	const { metadata, apiUrl, selection, sqlitePath, filesArgs } = plan;
+	const { metadata, apiUrl, selection, sqlitePath } = plan;
 
 	if ( parksWpContent( plan ) ) {
 		const siteWpContent = path.join( metadata.sitePath, 'wp-content' );
@@ -875,22 +917,9 @@ export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< voi
 		renameInSiteFolder( siteWpContent, localWpContent, siteWpContent );
 	}
 
+	const missingCore = downloadsMissingCore( plan );
 	if ( downloadsFiles( plan ) ) {
-		// The mirror deletes only paths an earlier pull wrote. `pull-db` writes the database outside
-		// them, so a pull that excludes the database leaves it in place.
-		await runReprintStep( plan, __( 'Pulling files' ), [
-			'pull-files',
-			apiUrl,
-			...filesArgs,
-			...REMAP_ARGS,
-			'--mode=mirror',
-			'--on-fs-root-nonempty=preserve-local',
-			'--exclude-host-plugins',
-			'--no-adaptive',
-			...reprintKeyArgs(),
-			`--state-dir=${ metadata.stateDirectory }`,
-			`--fs-root=${ metadata.sitePath }`,
-		] );
+		await pullFiles( plan );
 		markFilesPulled( metadata );
 	}
 
@@ -907,6 +936,10 @@ export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< voi
 			`--state-dir=${ metadata.stateDirectory }`,
 			`--fs-root=${ metadata.sitePath }`,
 		] );
+	}
+
+	if ( missingCore ) {
+		await pullFiles( plan );
 	}
 }
 

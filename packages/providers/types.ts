@@ -412,9 +412,19 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
-	// Experimental: the provider runs the site's own agent, which the user can talk to
+	// Experimental: the agents the site runs, which a chat can talk to in place of Studio's
 	// (`SitesServices.agent`).
-	agent?: boolean;
+	agents?: SiteAgent[];
+}
+
+// An agent a site runs, with its own tools, memory and conversations.
+export interface SiteAgent {
+	id: string;
+	// As the site names it, not translated.
+	name: string;
+	// The models the agent offers to run on, when the site lets the user pick one.
+	models?: { id: string; name: string }[];
+	defaultModel?: string;
 }
 
 // A temporary site a provider built from a local site.
@@ -589,13 +599,13 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 			value: SiteVisibility
 		): Promise< SiteVisibilityDetails >;
 	};
-	// Experimental: a connection to the site's own agent (`RemoteSite.agent`), which a chat can talk
-	// to in place of Studio's model. `sessionId` names the chat, under which the agent keeps the
-	// conversation.
+	// Experimental: a connection to one of the site's agents (`RemoteSite.agents`), which a chat can
+	// talk to in place of Studio's. `sessionId` names the chat, under which the agent keeps the
+	// conversation; `model` is one of the agent's `models`.
 	agent?(
 		config: Config | undefined,
 		id: Site[ 'id' ],
-		options: { sessionId: string }
+		options: { agentId: SiteAgent[ 'id' ]; sessionId: string; model?: string }
 	): AiConnection;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).

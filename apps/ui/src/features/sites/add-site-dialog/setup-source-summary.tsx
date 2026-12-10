@@ -14,6 +14,9 @@ export function SetupSourceSummary() {
 			? __( 'WordPress export:' )
 			: __( 'Site backup:' );
 		name = source.backup.name;
+	} else if ( source.type === 'connect' ) {
+		label = __( 'Source site:' );
+		name = source.remote.url;
 	} else if ( source.type === 'folder' ) {
 		label = __( 'Existing WordPress site:' );
 		name = source.folder.name;

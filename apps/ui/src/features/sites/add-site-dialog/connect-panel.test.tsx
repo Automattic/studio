@@ -39,26 +39,22 @@ function setup( remoteSites: SyncSite[] = [], { signedIn = true, localMachine = 
 afterEach( () => vi.restoreAllMocks() );
 
 describe( 'ConnectPanel', () => {
-	it( 'offers login and signup without leaving the Connect flow', async () => {
+	it( 'opens the WordPress.com account page without leaving the Connect flow', async () => {
 		const { connector, onConnect } = setup( [], { signedIn: false } );
 		connector.authenticate.mockResolvedValue();
 		expect(
 			await screen.findByRole( 'heading', { name: 'Connect your WordPress' } )
 		).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Create account' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
-			expect( connector.authenticate ).toHaveBeenCalledWith(
+			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
 				true,
 				'add_site',
-				expect.objectContaining( { placement: 'add_site_connect', intent: 'connect_site' } )
-			)
-		);
-		fireEvent.click( screen.getByRole( 'button', { name: 'Log in' } ) );
-		await waitFor( () =>
-			expect( connector.authenticate ).toHaveBeenCalledWith(
-				false,
-				'add_site',
-				expect.objectContaining( { placement: 'add_site_connect', intent: 'connect_site' } )
+				expect.objectContaining( {
+					placement: 'add_site_connect',
+					intent: 'connect_site',
+					account_choice: 'browser',
+				} )
 			)
 		);
 		expect( onConnect ).not.toHaveBeenCalled();

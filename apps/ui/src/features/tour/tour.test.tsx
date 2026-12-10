@@ -666,7 +666,7 @@ describe( 'interactive tour', () => {
 		await user.click( within( providerTip ).getByRole( 'button', { name: 'Got it' } ) );
 		expect(
 			within( screen.getByRole( 'tabpanel', { name: 'Models' } ) ).getByRole( 'button', {
-				name: 'Connect to WordPress.com',
+				name: 'Log in or create account',
 			} )
 		).toHaveFocus();
 		expect( screen.queryByRole( 'dialog', { name: 'Get ready to chat' } ) ).not.toBeInTheDocument();
@@ -714,7 +714,7 @@ describe( 'interactive tour', () => {
 		await user.click( within( providerTip ).getByRole( 'button', { name: 'Got it' } ) );
 		await user.click(
 			within( screen.getByRole( 'tabpanel', { name: 'Models' } ) ).getByRole( 'button', {
-				name: 'Connect to WordPress.com',
+				name: 'Log in or create account',
 			} )
 		);
 

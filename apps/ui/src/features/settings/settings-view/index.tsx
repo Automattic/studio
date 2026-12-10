@@ -26,7 +26,7 @@ import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-u
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { SettingsHelpLink } from '../settings-help-link';
-import { ConnectionCard } from './account-section';
+import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
 import { InstructionsEditor } from './instructions-editor';
 import { UNSET, toPreferencesFormData, toPreferencesPatch } from './preferences';
@@ -173,7 +173,7 @@ function PreferencesPanel( {
 	const locale = useUserLocale();
 	return (
 		<div className={ styles.preferencesPanel }>
-			<ConnectionCard />
+			<AccountSection />
 			{ saveError ? (
 				<div className={ styles.errorMessage }>
 					{ __( 'An error occurred while saving settings. Please try again.' ) }

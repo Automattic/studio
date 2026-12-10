@@ -118,6 +118,7 @@ Commands:
                                      browser
   studio uninstall                   Uninstall the standalone Studio CLI
   studio preview                     Manage preview sites
+  studio domain                      Find, buy and manage domains on WordPress.com
   studio config                      Manage site configuration
   studio wp                          WP-CLI
   studio blueprint                   Browse and use blueprints
@@ -416,6 +417,52 @@ Without `--remote-site`, both commands use the local site’s connected website 
 Before replacing anything, both commands name the website, its environment, and what they replace. In a terminal they ask you to confirm, and the default answer is No, unless you just picked the website from a list. Without a terminal, for example in a script, they print the summary and continue. `--dry-run` shows the same summary and stops without pushing or pulling.
 
 When a push to WordPress.com or Pressable includes the database, `studio push` warns that users aren’t published and that posts by authors who aren’t users of the live site are credited to you. The push leaves the website’s `wp-config.php` as it is.
+
+## Get a domain
+
+Domain commands find, buy and manage domains on WordPress.com, and need a WordPress.com login. They act on the WordPress.com site the local site is connected to, or the one `--remote-site` names by its ID or address. `studio domain search` and `studio domain check` work without a site; with one, they show which domains its plan pays the first year of.
+
+| Command                                                   | What it does                                                                                                                                     |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `studio domain search <words>`                            | Suggests available domains with their prices. Add `--tlds com,io` to choose the endings and `--count` for how many                               |
+| `studio domain check <domain>`                            | Shows whether a domain can be registered, transferred from another registrar, or connected, and its price                                        |
+| `studio domain add <domain>`                              | Adds the domain to the cart and opens WordPress.com checkout. For a domain you already own, add `--transfer` (with `--auth-code`) or `--connect` |
+| `studio domain list`                                      | Lists the site’s domains, or every domain of your account with `--all`                                                                           |
+| `studio domain primary <domain>`                          | Makes one of the site’s domains the address it shows under                                                                                       |
+| `studio domain dns list <domain>`                         | Shows a domain’s DNS records                                                                                                                     |
+| `studio domain dns add <domain> <type> <name> <value>`    | Adds a DNS record. The name is `@` for the domain itself, or a subdomain such as `www`                                                           |
+| `studio domain dns remove <domain> <type> <name> [value]` | Removes the record with that value, or every record of that type and name                                                                        |
+| `studio domain nameservers <domain> [nameservers..]`      | Shows a domain’s nameservers, or sets them. `--wpcom` uses WordPress.com’s again                                                                 |
+
+```bash
+# Find a domain for the site, then buy it
+studio domain search family farm
+studio domain add familyfarm.blog
+
+# Point a domain you own at the site, keeping it at its registrar
+studio domain add example.com --connect
+```
+
+`studio domain add` never pays: you complete the purchase at WordPress.com checkout. Add `--no-open` to print the checkout link instead of opening it. These are WordPress.com domains; a local site’s own address, such as `mysite.local`, is set with `studio config set --domain`.
+
+### A domain for a site hosted elsewhere
+
+For a site WordPress.com doesn’t host, such as one on Pressable, and outside any site, `studio domain add` buys the domain on its own. Once it is yours, point it at the site’s host with the DNS records the host gives, or with the host’s nameservers:
+
+```bash
+studio domain add example.com --remote-site mysite.example.net
+
+# The records the host asks for, here an address and a verification record
+studio domain dns remove example.com A @
+studio domain dns add example.com A @ 192.0.2.10
+studio domain dns add example.com CNAME www example.com
+studio domain dns add example.com TXT @ "host-verification=abc123"
+
+# Or let the host serve the domain's DNS
+studio domain nameservers example.com ns1.host.example ns2.host.example
+```
+
+`studio domain dns remove example.com A @` also removes the address records WordPress.com sets. DNS records on WordPress.com take effect only while the domain uses WordPress.com’s nameservers.
 
 ## Import and export
 

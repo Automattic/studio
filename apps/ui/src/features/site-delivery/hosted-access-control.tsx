@@ -182,7 +182,7 @@ export function HostedAccessControl( {
 		>
 			{ save.isError && (
 				<p role="alert" className={ styles.accessPickerError }>
-					{ save.error.message }
+					{ __( 'Couldn’t save. Try again.' ) }
 				</p>
 			) }
 			{ query.data?.message && (

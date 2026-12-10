@@ -306,11 +306,20 @@
 	}
 }
 
+.pickerContent {
+	inline-size: var( --anchor-width );
+	min-inline-size: 0;
+}
+
 .accessPickerError {
 	overflow-wrap: anywhere;
 	padding: var( --space-2 );
 	font-size: var( --text-xxs );
 	color: var( --muted-foreground );
+}
+
+.accessPickerError[role='alert'] {
+	text-align: center;
 }
 
 .publishFilesTrigger {

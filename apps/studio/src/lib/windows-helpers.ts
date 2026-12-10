@@ -17,9 +17,12 @@ export async function promptWindowsSpeedUpSites( {
 
 	const { promptWindowsSpeedUpResult: previousResult } = await readDesktopState();
 	const currentAppVersion = app.getVersion();
+	// A previous yes predates the PHP exclusion until phpExclusionApplied is saved, so ask once more.
 	if (
 		skipIfAlreadyPrompted &&
-		( previousResult?.response === 'no' || previousResult?.phpExclusionApplied )
+		( previousResult?.phpExclusionApplied ||
+			( previousResult?.response === 'no' &&
+				( previousResult.dontAskAgain || previousResult.appVersion === currentAppVersion ) ) )
 	) {
 		return;
 	}
@@ -30,13 +33,14 @@ export async function promptWindowsSpeedUpSites( {
 	const buttons = [ AUTOMATIC_UPDATE, NOT_INTERESTED ];
 
 	const mainWindow = await getMainWindow();
-	const { response } = await dialog.showMessageBox( mainWindow, {
+	const { response, checkboxChecked } = await dialog.showMessageBox( mainWindow, {
 		type: 'question',
 		buttons,
 		title: __( 'Want to speed up site creation?' ),
 		message: __(
 			"Microsoft Defender's real-time scanning may slow site creation. To speed it up, we recommend excluding files opened by WordPress Studio and its bundled PHP processes from real-time scanning."
 		),
+		...( skipIfAlreadyPrompted && { checkboxLabel: __( "Don't ask again" ) } ),
 		cancelId: buttons.indexOf( NOT_INTERESTED ),
 	} );
 
@@ -59,7 +63,7 @@ export async function promptWindowsSpeedUpSites( {
 				promptWindowsSpeedUpResult: {
 					response: 'yes',
 					appVersion: currentAppVersion,
-					dontAskAgain: true,
+					dontAskAgain: checkboxChecked,
 					phpExclusionApplied: true,
 				},
 			} );
@@ -69,7 +73,7 @@ export async function promptWindowsSpeedUpSites( {
 				promptWindowsSpeedUpResult: {
 					response: 'no',
 					appVersion: currentAppVersion,
-					dontAskAgain: true,
+					dontAskAgain: checkboxChecked,
 				},
 			} );
 			break;

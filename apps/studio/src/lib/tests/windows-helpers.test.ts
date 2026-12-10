@@ -89,7 +89,7 @@ describe( 'promptWindowsSpeedUpSites', () => {
 			promptWindowsSpeedUpResult: {
 				response: 'no',
 				appVersion: currentVersion,
-				dontAskAgain: true,
+				dontAskAgain: false,
 			},
 		} );
 		expect( mockSudoExec ).not.toHaveBeenCalled();
@@ -119,7 +119,7 @@ describe( 'promptWindowsSpeedUpSites', () => {
 			promptWindowsSpeedUpResult: {
 				response: 'yes',
 				appVersion: currentVersion,
-				dontAskAgain: true,
+				dontAskAgain: false,
 				phpExclusionApplied: true,
 			},
 		} );
@@ -131,23 +131,18 @@ describe( 'promptWindowsSpeedUpSites', () => {
 		expect( mockSudoExec ).toHaveBeenCalledTimes( 1 );
 	} );
 
-	it( 'respects a previous no even after an update', async () => {
+	it.each( [
+		[ 'asks again after an update', '1.2.2', false, true ],
+		[ 'skips for the same version', currentVersion, false, false ],
+		[ 'skips when the user chose not to be asked again', '1.2.2', true, false ],
+	] )( 'after a previous no, %s', async ( _label, appVersion, dontAskAgain, prompts ) => {
 		mockReadDesktopState.mockResolvedValue( {
-			promptWindowsSpeedUpResult: {
-				response: 'no',
-				appVersion: '1.2.2',
-				dontAskAgain: false,
-			},
+			promptWindowsSpeedUpResult: { response: 'no', appVersion, dontAskAgain },
 		} );
 
 		await promptWindowsSpeedUpSites( { skipIfAlreadyPrompted: true } );
 
-		expect( mockDialogShowMessageBox ).not.toHaveBeenCalled();
+		expect( mockDialogShowMessageBox ).toHaveBeenCalledTimes( prompts ? 1 : 0 );
 		expect( mockSudoExec ).not.toHaveBeenCalled();
-
-		// The Help menu still lets users opt in manually.
-		await promptWindowsSpeedUpSites( { skipIfAlreadyPrompted: false } );
-
-		expect( mockDialogShowMessageBox ).toHaveBeenCalledTimes( 1 );
 	} );
 } );

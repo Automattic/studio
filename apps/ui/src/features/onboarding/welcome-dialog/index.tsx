@@ -100,12 +100,12 @@ function WelcomeFlow() {
 			} }
 			title={ __( 'Welcome to WordPress Studio' ) }
 			description={ __(
-				'Create a free WordPress.com account to build with the agent, share previews, and publish.'
+				'With a WordPress.com account, you can build with the agent, share previews, and publish.'
 			) }
 			source="onboarding"
 			analytics={ { placement: 'welcome', intent: 'onboarding', journey_id: journeyId } }
 			onSkip={ () => void finish( 'continue_without_account' ) }
-			onCreateAccount={ () => setAuthenticationStarted( true ) }
+			onAuthenticateStart={ () => setAuthenticationStarted( true ) }
 			onContinue={ authUser ? () => void finish( 'authenticated_continue' ) : undefined }
 			busy={ finishing || authLoading }
 			disabled={ savePreferences.isPending }
@@ -113,7 +113,7 @@ function WelcomeFlow() {
 				<p className={ styles.legal }>
 					{ createInterpolateElement(
 						__(
-							'By choosing either option below, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.'
+							'By continuing with WordPress.com, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.'
 						),
 						{
 							tos_link: legalLink( 'a8cTos' ),

@@ -36,8 +36,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { errorMessage, toast } from '@/data/app-messages';
-import { useLogin } from '@/data/queries/use-auth-user';
+import { useWordPressAccountAction } from '@/data/queries/use-auth-user';
 import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -99,7 +98,10 @@ export function ModelPicker( {
 	const leavingForSettings = useRef( false );
 	const catalogRef = useRef< HTMLDivElement >( null );
 	const openSettings = useOpenSettings();
-	const login = useLogin( { source: 'assistant_tab' } );
+	const accountAction = useWordPressAccountAction( {
+		source: 'assistant_tab',
+		analytics: { placement: 'unknown', intent: 'build' },
+	} );
 	const connector = useConnector();
 	const {
 		data: quota,
@@ -313,13 +315,9 @@ export function ModelPicker( {
 							options={ availableProviders }
 							onConnect={ ( provider, method ) => {
 								if ( provider === 'wpcom' ) {
-									if ( ! login.isPending )
-										login.mutate( undefined, {
-											onError: ( error ) =>
-												toast.error( __( 'Could not open WordPress.com sign-in' ), {
-													description: errorMessage( error ),
-												} ),
-										} );
+									if ( ! accountAction.isPending ) {
+										accountAction.mutate( undefined, { onError: accountAction.showError } );
+									}
 									return;
 								}
 								pendingProviderConnection.set( {

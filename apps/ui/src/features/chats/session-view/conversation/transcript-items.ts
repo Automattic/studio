@@ -1,5 +1,6 @@
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
+	getNewChatOffer,
 	isRenderableMediaWidget,
 	isStudioChatArtifactData,
 	stripMediaWidgetPayloadLines,
@@ -349,7 +350,9 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			if ( ! isStudioChatArtifactData( data ) ) {
 				continue;
 			}
-			const widgets = data.widgets.filter( isRenderableMediaWidget );
+			const widgets = data.widgets.filter(
+				( widget ) => isRenderableMediaWidget( widget ) || getNewChatOffer( widget )
+			);
 			if ( widgets.length > 0 ) {
 				items.push( {
 					kind: 'chat-artifact',

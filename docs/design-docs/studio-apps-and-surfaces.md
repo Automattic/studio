@@ -118,7 +118,7 @@ The rule: **when both apps do something, it is written once in `@studio/common`*
 Shared modules are constructed with two injected dependencies and nothing Electron-specific:
 
 - **`executeCliCommand`** — produced by `createCliRunner` in `lib/cli-process.ts`. The desktop passes its bundled CLI and Node binaries, the Tracks origin, and echoes the CLI's stderr into its log; the local server passes `STUDIO_CLI_BIN ?? process.argv[1]` (the CLI that launched it).
-- **`emit`** — a single event sink. The desktop wires it to `webContents.send` on named IPC channels; the local server wires it to SSE channels (`agent`, `placement`, `sync-connect`).
+- **`emit`** — a single event sink. The desktop wires it to `webContents.send` on named IPC channels; the local server wires it to SSE channels (`agent`, `sync-connect`).
 
 So the agent run-manager, for instance, is `createAgentRunManager({ cliBinary, emit, surface, … })`: each app builds it with its own `emit`, and the orchestration code is identical.
 

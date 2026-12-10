@@ -315,6 +315,28 @@ describe( 'pi runtime', () => {
 		}
 	} );
 
+	it( 'runs the turn on a connection that streams it, such as an agent’s', async () => {
+		const ai = await connect( 'fast' );
+		const agentStream = vi.fn();
+		await agent.runTurn( {
+			prompt: 'hello',
+			ai: { ...ai, stream: agentStream },
+			session: newSession(),
+			onEvent: () => {},
+		} ).result;
+
+		const options = mocks.createdSessions[ 0 ].options;
+		const context = { messages: [ { role: 'user' as const, content: 'hi', timestamp: 0 } ] };
+		options.modelRuntime!.streamSimple( options.model!, context );
+		await vi.waitFor( () =>
+			expect( agentStream ).toHaveBeenCalledWith(
+				expect.objectContaining( { id: 'fast' } ),
+				context,
+				expect.anything()
+			)
+		);
+	} );
+
 	it( 'offers generate_images only when the host has an image generator', async () => {
 		const toolNames = ( index: number ) =>
 			( ( mocks.createdSessions[ index ].options.customTools ?? [] ) as { name: string }[] ).map(

@@ -111,9 +111,7 @@ export function SharingPanel() {
 					flush
 					showStudioIcon={ false }
 					title={ __( 'Share your WordPress' ) }
-					description={ __(
-						'Create an account or log in to share previews and keep your sites in sync.'
-					) }
+					description={ __( 'Use WordPress.com to share previews and keep your sites in sync.' ) }
 					source="previews_tab"
 					analytics={ { placement: 'settings_sharing', intent: 'share' } }
 				/>

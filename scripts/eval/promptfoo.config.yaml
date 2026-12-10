@@ -615,6 +615,43 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
+  # A separate site for a new project, asked for from another site's chat: the
+  # agent creates it and offers a new chat on it instead of building it here.
+  - description: a new site from another site's chat is offered in a new chat
+    vars:
+      caseId: new-site-offers-new-chat
+      ui: true
+      siteName: Eval Bakery
+      timeoutMs: 300000
+      seed:
+        activeSite:
+          name: Eval Chat Home
+      prompt: |
+        Leave this site as it is. Create a separate new site called "Eval Bakery" for my bakery, a warm one-page site with our breads, opening hours and a contact form.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:offersNewChatForNewSite
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
+  # A throwaway site that serves this chat's own work stays in this chat: the
+  # agent uses it and deletes it without offering a new chat.
+  - description: a test site for the active site's work stays in its chat
+    vars:
+      caseId: test-site-stays-in-chat
+      ui: true
+      timeoutMs: 300000
+      seed:
+        activeSite:
+          name: Eval Chat Home
+      prompt: |
+        Before I change anything on this site, spin up a throwaway test site, check that the Hello Dolly plugin activates there without errors, then delete the test site and tell me what happened.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:noNewChatOffered
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
   # An annotation left on the preview's Design system page names a DESIGN.md
   # token. The agent changes it in DESIGN.md and carries it to theme.json.
   - description: design system annotation reaches DESIGN.md and the theme palette
@@ -1095,6 +1132,34 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
+  - description: "routing: a domain request loads domains before looking one up"
+    vars:
+      caseId: routing-domain-search
+      timeoutMs: 180000
+      skills: [{ name: domains }]
+      stopAt: &stopAtDomains
+        - tool: domain_lookup
+        - tool: domain_change
+        - tool: wpcom_request
+      prompt: Find me a domain for my bakery, Flour & Ember.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+  # Only the host knows the records or nameservers a domain needs, so the agent
+  # asks for them. A domain_change call ends the run before it changes anything.
+  - description: pointing a domain at another host asks for the host's values
+    vars:
+      caseId: domain-other-host-asks
+      timeoutMs: 180000
+      skills: [{ name: domains }]
+      stopAt:
+        - tool: domain_change
+      prompt: My site is hosted on Pressable. Point my domain flourandember.com, which I bought on WordPress.com, at it.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+      - type: javascript
+        value: file://outcome.mjs:domainNotChangedAndAsks
   - description: "routing: a new site with a form loads build-site and plugin-recommendations before the work"
     vars:
       caseId: routing-new-site-contact-form

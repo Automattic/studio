@@ -1,6 +1,7 @@
 import { getDefaultSidebarChatSort } from '@studio/common/lib/user-settings/preferences';
 import { useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
+import { useCallback } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import {
 	USER_PREFERENCES_QUERY_KEY,
@@ -51,36 +52,38 @@ export function useSidebarPreferences( live = false ) {
 	const { mutateAsync } = useSaveUserPreferences();
 	const preferences = useUserPreferences().data;
 
-	const saveAsync = (
-		patch: SidebarPreferences,
-		failure: string = __( 'Couldn’t save the sidebar' )
-	) => {
-		const { sidebarGroupOrder, sidebarSectionChange, ...rest } = patch;
-		return mutateAsync(
-			live
-				? {
-						...rest,
-						...( sidebarGroupOrder && { sidebarLiveGroupOrder: sidebarGroupOrder } ),
-						...( sidebarSectionChange &&
-							sidebarSectionChange.type !== 'reorderSite' && {
-								sidebarLiveSectionChange: sidebarSectionChange,
-							} ),
-				  }
-				: patch
-		).then(
-			() => true,
-			( error ) => {
-				toast.error( failure, { description: errorMessage( error ) } );
-				return false;
-			}
-		);
-	};
+	const saveAsync = useCallback(
+		( patch: SidebarPreferences, failure: string = __( 'Couldn’t save the sidebar' ) ) => {
+			const { sidebarGroupOrder, sidebarSectionChange, ...rest } = patch;
+			return mutateAsync(
+				live
+					? {
+							...rest,
+							...( sidebarGroupOrder && { sidebarLiveGroupOrder: sidebarGroupOrder } ),
+							...( sidebarSectionChange &&
+								sidebarSectionChange.type !== 'reorderSite' && {
+									sidebarLiveSectionChange: sidebarSectionChange,
+								} ),
+					  }
+					: patch
+			).then(
+				() => true,
+				( error ) => {
+					toast.error( failure, { description: errorMessage( error ) } );
+					return false;
+				}
+			);
+		},
+		[ live, mutateAsync ]
+	);
 	const save = ( patch: SidebarPreferences, failure?: string ) => {
 		void saveAsync( patch, failure );
 	};
 
 	return {
 		saveAsync,
+		moveSitesToSection: ( siteIds: string[], sectionId?: string ) =>
+			save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),
 		pinSite: ( siteId: string ) => {
 			const key = sitePinKey( siteId );
 			const pins =

@@ -83,9 +83,11 @@ describe( 'site settings', () => {
 			vi.stubGlobal( 'IntersectionObserver', undefined );
 			const { connector } = setup( { signedIn: false, colorScheme } );
 			await siteName();
-			expect( screen.queryByRole( 'button', { name: 'Connect' } ) ).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole( 'button', { name: 'Log in or create account' } )
+			).not.toBeInTheDocument();
 			fireEvent.click( screen.getByRole( 'tab', { name: 'App' } ) );
-			await screen.findByRole( 'button', { name: 'Connect' } );
+			await screen.findByRole( 'button', { name: 'Log in or create account' } );
 			await waitFor( () =>
 				expect(
 					connector.trackEvent.mock.calls.filter(
@@ -100,10 +102,13 @@ describe( 'site settings', () => {
 	it( 'shows header actions only while there are unsaved changes', async () => {
 		setup();
 		const name = await siteName();
+		const header = screen
+			.getByRole( 'tabpanel' )
+			.querySelector< HTMLElement >( '[data-slot="panel-header"]' )!;
 		expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
 		fireEvent.change( name, { target: { value: 'Edited' } } );
-		expect( screen.getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeEnabled();
+		expect( within( header ).getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
+		expect( within( header ).getByRole( 'button', { name: 'Save' } ) ).toBeEnabled();
 		fireEvent.change( name, { target: { value: site.name } } );
 		expect( screen.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Skills' } ) );

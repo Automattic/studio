@@ -1,3 +1,4 @@
+export { AddLiveSiteDialog, useAddableLiveProviders } from './add-live-site-dialog';
 export { AddSiteDialog } from './add-site-dialog';
 export { AppIcon } from './app-icon';
 export { createSelectedBlueprint } from './blueprint-selection';
@@ -34,6 +35,14 @@ export {
 	SiteHeaderSpace,
 	useSiteHeader,
 } from './site-header-actions';
+export {
+	SiteSectionContext,
+	SiteSectionSubmenu,
+	SectionDialog,
+	saveNewSiteSection,
+	type SectionEditor,
+} from './site-section-menu';
+export { customGroupId, getSiteGroupIds, mainSiteGroupId } from './site-section-order';
 export { SitePreview } from './site-preview';
 export { getSiteTool, useSiteToolActions } from './site-tools';
 export { usePreviewOpenTracks } from './site-preview/use-preview-open-tracks';

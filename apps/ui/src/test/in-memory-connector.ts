@@ -355,6 +355,8 @@ export function createInMemoryConnector(
 		},
 		getRemoteSites: async () => [],
 		listAccountSites: async () => [],
+		addRemoteSite: async () => {},
+		removeRemoteSite: async () => {},
 		connectRemoteSite: async () => {},
 		runSitesAction: async ( _provider, action ) => {
 			throw new Error( `The ${ action } action is not faked` );
@@ -446,7 +448,6 @@ export function createInMemoryConnector(
 		answerAgentQuestion: async () => {},
 		onAgentEvent: subscribe( 'onAgentEvent' ),
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
-		onSessionPlacementUpdated: subscribe( 'onSessionPlacementUpdated' ),
 		getUserPreferences: async () => state.preferences,
 		setUserPreferences: async ( {
 			sidebarSectionChange,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { revealSite, toggleRevealedSite } from './sidebar-collections';
 
 // Sites whose chats show under their row. Opening a site unfolds it (and,
@@ -30,9 +30,16 @@ export function useRevealedSites(
 		setRevealed(
 			( current ) => new Set( [ ...current ].filter( ( id ) => ! siteIds.includes( id ) ) )
 		);
-	const toggle = ( siteId: string ) =>
-		setRevealed( ( current ) =>
-			toggleRevealedSite( current, siteId, activeSiteKey, autoCollapse )
-		);
+	const active = useRef( activeSiteKey );
+	useEffect( () => {
+		active.current = activeSiteKey;
+	} );
+	const toggle = useCallback(
+		( siteId: string ) =>
+			setRevealed( ( current ) =>
+				toggleRevealedSite( current, siteId, active.current, autoCollapse )
+			),
+		[ autoCollapse ]
+	);
 	return { revealed, reveal, collapseAll, fold, toggle };
 }

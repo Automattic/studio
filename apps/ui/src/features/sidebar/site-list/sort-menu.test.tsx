@@ -126,6 +126,43 @@ it.each( [
 	}
 );
 
+it( 'sorts live sites by their displayed names, including fallback domains', async () => {
+	const connector = createFakeConnector(
+		{ sites, user: TEST_USER, preferences: { sidebarMode: 'live' } },
+		{
+			listAccountSites: async ( provider ) => {
+				if ( provider !== 'wpcom' ) return [];
+				return [
+					{ name: '', url: 'https://r.example' },
+					{ name: 'Assembler', url: 'https://assembler.example' },
+					{ name: '  beta 10', url: 'https://beta10.example' },
+					{ name: 'Beta 2', url: 'https://beta2.example' },
+				].map( ( site, index ) => ( {
+					...site,
+					id: index + 1,
+					localSiteId: '',
+					isStaging: false,
+					isPressable: false,
+					syncSupport: 'syncable',
+					lastPullTimestamp: null,
+					lastPushTimestamp: null,
+				} ) );
+			},
+		}
+	);
+	renderApp( { connector, path: '/sites/a' } );
+	const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+	const labels = await group.findAllByRole( 'button', {
+		name: /^(Assembler|Beta 2|beta 10|r\.example)$/,
+	} );
+	expect( labels.map( ( button ) => button.textContent?.trim() ) ).toEqual( [
+		'Assembler',
+		'Beta 2',
+		'beta 10',
+		'r.example',
+	] );
+} );
+
 it( 'sorts live sites and searches the remote site palette by domain', async () => {
 	const connector = createFakeConnector(
 		{
@@ -134,24 +171,26 @@ it( 'sorts live sites and searches the remote site palette by domain', async () 
 			preferences: { sidebarMode: 'live', sidebarSiteSort: 'status' },
 		},
 		{
-			listAccountSites: async () =>
-				[
-					{
-						id: 2,
-						name: 'Zeta',
-						url: 'https://alpha.example',
-						createdAt: '2025-01-01',
-						visibility: 'public',
-						syncSupport: 'syncable',
-					},
-					{
-						id: 1,
-						name: 'Eta',
-						url: 'https://eta.example',
-						visibility: 'private',
-						syncSupport: 'syncable',
-					},
-				] as never,
+			listAccountSites: async ( provider: string ) =>
+				( provider === 'wpcom'
+					? [
+							{
+								id: 2,
+								name: 'Zeta',
+								url: 'https://alpha.example',
+								createdAt: '2025-01-01',
+								visibility: 'public',
+								syncSupport: 'syncable',
+							},
+							{
+								id: 1,
+								name: 'Eta',
+								url: 'https://eta.example',
+								visibility: 'private',
+								syncSupport: 'syncable',
+							},
+					  ]
+					: [] ) as never,
 		}
 	);
 	renderApp( { connector, path: '/sites/a' } );

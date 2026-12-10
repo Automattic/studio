@@ -171,7 +171,7 @@ export function LiveSiteAction( {
 		return (
 			<AlertDialog open onOpenChange={ ( open ) => ! open && onBack?.() }>
 				<DialogContent
-					layout="confirmation"
+					layout="compact"
 					initialFocus={ confirmationView === 'review-files' ? publishOptionsTrigger : cancel }
 					finalFocus={ returnFocus }
 				>
@@ -225,7 +225,7 @@ export function LiveSiteAction( {
 	const hostname = new URL( remote.url ).hostname;
 	return (
 		<AlertDialog open onOpenChange={ ( open ) => ! open && onBack?.() }>
-			<DialogContent layout="confirmation" initialFocus={ cancel } finalFocus={ false }>
+			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ false }>
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(

@@ -25,7 +25,6 @@ import type {
 	AgentApp,
 	ActiveAgentRun,
 	AiSessionSummary,
-	AiSessionPlacementUpdatedEvent,
 	AppGlobals,
 	AuthUser,
 	Checkpoint,
@@ -550,6 +549,12 @@ export function createIpcConnector(): Connector {
 			return await ipcApi.listAccountSites( provider );
 		},
 
+		async addRemoteSite( provider, site ): Promise< void > {
+			await ipcApi.addRemoteSite( provider, site );
+		},
+		async removeRemoteSite( provider, remoteSiteId ): Promise< void > {
+			await ipcApi.removeRemoteSite( provider, remoteSiteId );
+		},
 		async connectRemoteSite( provider, localSiteId, site ): Promise< void > {
 			await ipcApi.connectRemoteSite( provider, localSiteId, site );
 		},
@@ -717,15 +722,6 @@ export function createIpcConnector(): Connector {
 			const ipcListener = ( window as any ).ipcListener;
 			return ipcListener.subscribe( 'ai-agent-event', ( _event: unknown, payload: AgentRunEvent ) =>
 				listener( payload )
-			);
-		},
-
-		onSessionPlacementUpdated( listener ) {
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			const ipcListener = ( window as any ).ipcListener;
-			return ipcListener.subscribe(
-				'ai-session-placement-updated',
-				( _event: unknown, payload: AiSessionPlacementUpdatedEvent ) => listener( payload )
 			);
 		},
 

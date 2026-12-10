@@ -21,7 +21,6 @@ import { toPortConflictError } from '@/data/core/port-conflict';
 import type {
 	AgentApp,
 	ActiveAgentRun,
-	AiSessionPlacementUpdatedEvent,
 	AiSessionSummary,
 	AppGlobals,
 	AuthUser,
@@ -83,7 +82,6 @@ interface RemoteServerOptions {
 // can carry every live update consumed by the browser UI.
 type ServerEvent =
 	| { channel: 'agent'; payload: AgentRunEvent }
-	| { channel: 'placement'; payload: AiSessionPlacementUpdatedEvent }
 	| { channel: 'sync-activity'; payload: SyncEvent }
 	| {
 			channel: 'sync-connect';
@@ -109,7 +107,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	const base = `${ apiBaseUrl.replace( /\/$/, '' ) }/api`;
 
 	const agentListeners = new Set< ( event: AgentRunEvent ) => void >();
-	const placementListeners = new Set< ( event: AiSessionPlacementUpdatedEvent ) => void >();
 	const syncActivityListeners = new Set< ( event: SyncEvent ) => void >();
 	const syncConnectListeners = new Set<
 		( event: { remoteSiteId: number; studioSiteId: string } ) => void
@@ -219,8 +216,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			}
 			if ( parsed.channel === 'agent' ) {
 				agentListeners.forEach( ( listener ) => listener( parsed.payload ) );
-			} else if ( parsed.channel === 'placement' ) {
-				placementListeners.forEach( ( listener ) => listener( parsed.payload ) );
 			} else if ( parsed.channel === 'sync-activity' ) {
 				syncActivityListeners.forEach( ( listener ) => listener( parsed.payload ) );
 			} else if ( parsed.channel === 'sync-connect' ) {
@@ -826,6 +821,14 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		async listAccountSites( provider ) {
 			return api( `/remote-sites/${ provider }/account` );
 		},
+		async addRemoteSite( provider, site ) {
+			await api( `/remote-sites/${ provider }`, { method: 'POST', body: JSON.stringify( site ) } );
+		},
+		async removeRemoteSite( provider, remoteSiteId ) {
+			await api( `/remote-sites/${ provider }/${ encodeURIComponent( remoteSiteId ) }`, {
+				method: 'DELETE',
+			} );
+		},
 		async connectRemoteSite( provider, localSiteId, site ) {
 			await api( `/sites/${ encodeURIComponent( localSiteId ) }/remote-sites/${ provider }`, {
 				method: 'POST',
@@ -1051,10 +1054,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		onConnectionRestored( listener ) {
 			connectionRestoredListeners.add( listener );
 			return () => connectionRestoredListeners.delete( listener );
-		},
-		onSessionPlacementUpdated( listener ) {
-			placementListeners.add( listener );
-			return () => placementListeners.delete( listener );
 		},
 
 		// Preferences come from the machine's own Studio config, the same files

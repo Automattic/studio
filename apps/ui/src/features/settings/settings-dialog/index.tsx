@@ -3,8 +3,8 @@ import type { ProviderId } from '@studio/providers';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
 	IconButton,
-	SidebarIconButton,
 	Dialog,
+	DialogBackButton,
 	DialogContent,
 	DialogPanel,
 	DialogTitle,
@@ -21,7 +21,7 @@ import {
 	TabsTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { WorkspaceNavigationIcon, SearchIcon, XIcon } from '@studio/ds/icons';
+import { SearchIcon, XIcon } from '@studio/ds/icons';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { ariaKeyShortcut, displayShortcut, isKeyboardEvent } from '@wordpress/keycodes';
@@ -496,17 +496,6 @@ export function SettingsDialog() {
 									<TabsScopeIndicator />
 								</TabsList>
 							</Tabs>
-							<SidebarIconButton
-								tooltipSide="bottom"
-								icon={ <WorkspaceNavigationIcon glyph="back" /> }
-								label={ __( 'Back in settings' ) }
-								shortcut={ {
-									displayShortcut: displayShortcut.primary( '[' ),
-									ariaKeyShortcut: ariaKeyShortcut.primary( '[' ),
-								} }
-								disabled={ history.index < 1 }
-								onClick={ () => traverse( -1 ) }
-							/>
 						</div>
 						<InputGroup className={ styles.search }>
 							<InputGroupInput
@@ -592,9 +581,22 @@ export function SettingsDialog() {
 						header={
 							<PanelHeader
 								title={ current.label }
-								actions={ <div ref={ setActions } className={ styles.actions } /> }
+								titleAlign="center"
+								leading={
+									<DialogBackButton
+										label={ __( 'Back in settings' ) }
+										shortcut={ {
+											displayShortcut: displayShortcut.primary( '[' ),
+											ariaKeyShortcut: ariaKeyShortcut.primary( '[' ),
+										} }
+										disabled={ history.index < 1 }
+										onClick={ () => traverse( -1 ) }
+									/>
+								}
 								onClose={ close }
 								closeLabel={ __( 'Close settings' ) }
+								actionsPlacement="inline"
+								actions={ <div ref={ setActions } className={ styles.actions } /> }
 							/>
 						}
 					>

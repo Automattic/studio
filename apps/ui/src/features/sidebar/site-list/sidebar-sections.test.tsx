@@ -71,7 +71,8 @@ beforeEach( () => {
 describe( 'sidebar site sections', () => {
 	it.each( [
 		[ 'custom section header', 'Clients' ],
-		[ 'site menu', 'Clients' ],
+		[ 'site row menu', 'Clients' ],
+		[ 'workspace site menu', 'Clients' ],
 		[ 'Pinned header', 'Pinned' ],
 	] )( 'creates a section below the source section from its %s', async ( source, groupName ) => {
 		setup( {
@@ -83,9 +84,16 @@ describe( 'sidebar site sections', () => {
 			},
 		} );
 		const sourceGroup = await screen.findByRole( 'group', { name: groupName } );
-		if ( source === 'site menu' ) {
+		if ( source === 'site row menu' ) {
 			fireEvent.contextMenu( within( sourceGroup ).getByRole( 'button', { name: 'My site' } ) );
-			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Section' } ) );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to' } ) );
+		} else if ( source === 'workspace site menu' ) {
+			fireEvent.click( screen.getByRole( 'button', { name: 'Hide sidebar' } ) );
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to' } ) );
+			expect(
+				await screen.findByRole( 'menuitemcheckbox', { name: 'Clients', checked: true } )
+			).toBeVisible();
 		} else {
 			fireEvent.click(
 				within( sourceGroup ).getByRole( 'button', { name: `Options for ${ groupName }` } )
@@ -96,17 +104,24 @@ describe( 'sidebar site sections', () => {
 			target: { value: 'New work' },
 		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Create section' } ) );
+		if ( source === 'workspace site menu' ) {
+			fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
+		}
 		const created = await screen.findByRole( 'group', { name: 'New work' } );
+		const updatedSource = screen.getByRole( 'group', { name: groupName } );
 		expect( created.closest( '[data-reorder-id]' )?.previousElementSibling ).toBe(
-			sourceGroup.closest( '[data-reorder-id]' )
+			updatedSource.closest( '[data-reorder-id]' )
 		);
+		if ( source === 'workspace site menu' ) {
+			expect( within( created ).getByRole( 'button', { name: 'My site' } ) ).toBeVisible();
+		}
 	} );
 
 	it( 'creates a section from a site and returns its chats to Sites when removed', async () => {
 		setup( { sessions: [ chat( 'First', 'one' ) ] } );
 		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		fireEvent.contextMenu( await sidebar.findByRole( 'button', { name: 'My site' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Section' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
 		fireEvent.change( await screen.findByRole( 'textbox', { name: 'Section name' } ), {
 			target: { value: ' Client sites ' },
@@ -143,17 +158,17 @@ describe( 'sidebar site sections', () => {
 
 		fireEvent.click( shortcutChat );
 		await waitFor( () => expect( selected() ).toBe( shortcutChat ) );
-		for ( const [ open, close ] of [
-			[ 'Settings', 'Close settings' ],
-			[ 'Add site', 'Close Add site' ],
+		for ( const [ open, title, close ] of [
+			[ 'Settings', 'Settings', 'Close settings' ],
+			[ 'Add site', 'Add a WordPress', 'Close Add a WordPress' ],
 		] ) {
 			if ( open === 'Settings' ) {
 				fireEvent.click( screen.getByRole( 'button', { name: TEST_USER.displayName } ) );
 				fireEvent.click( await screen.findByRole( 'menuitem', { name: /Settings/ } ) );
 			} else {
-				fireEvent.click( screen.getByRole( 'button', { name: open } ) );
+				fireEvent.click( screen.getByRole( 'button', { name: 'Add site' } ) );
 			}
-			const dialog = await screen.findByRole( 'dialog', { name: open } );
+			const dialog = await screen.findByRole( 'dialog', { name: title } );
 			expect( shortcutChat ).toHaveAttribute( 'aria-current', 'page' );
 			fireEvent.click( within( dialog ).getByRole( 'button', { name: close } ) );
 			await waitFor( () => expect( selected() ).toBe( shortcutChat ) );

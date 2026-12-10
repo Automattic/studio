@@ -125,6 +125,8 @@ import {
 	forgetRemoteSite,
 	getRemoteSites,
 	connectPublishingSite,
+	removeRemoteSite,
+	saveRemoteSite,
 } from '@studio/common/lib/remote-sites';
 import {
 	ROOT_CA_CERT_PATH,
@@ -534,7 +536,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		cliBinary,
 		nodeBinary,
 		surface: 'cliui',
-		// Agent-run events on `agent`, session-placement updates on `placement`.
+		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
 	const keepAlive = createKeepAlive( {
@@ -2257,6 +2259,29 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( provider ) {
 				const { localSiteId } = req.query as { localSiteId?: string };
 				res.json( await getRemoteSites( provider, localSiteId ) );
+			}
+		} )
+	);
+
+	// The sites of providers without an account that the user keeps in live mode.
+	api.post(
+		'/remote-sites/:provider',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await saveRemoteSite( provider, req.body );
+				res.sendStatus( 204 );
+			}
+		} )
+	);
+
+	api.delete(
+		'/remote-sites/:provider/:remoteSiteId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await removeRemoteSite( provider, remoteSiteIdParam( provider, req ) );
+				res.sendStatus( 204 );
 			}
 		} )
 	);

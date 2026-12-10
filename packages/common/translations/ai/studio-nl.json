@@ -30,9 +30,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"%1$s gebruikt poort %2$d, die deze site nodig heeft. Sluit het af en probeer het opnieuw"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s verplaatst naar positie %2$d van %3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"%1$s van maandelijkse limiet over (wordt gereset op %2$s)"
 	],
@@ -61,9 +58,6 @@
 	],
 	"%s KB": [
 		"%s KB"
-	],
-	"%s actions": [
-		"Acties voor %s"
 	],
 	"%s credit": [
 		"%s credit",
@@ -211,9 +205,6 @@
 	"Add to queue": [
 		"Aan wachtrij toevoegen"
 	],
-	"Admin bar": [
-		"Beheerbalk"
-	],
 	"Agent apps": [
 		"Agent-apps"
 	],
@@ -268,9 +259,6 @@
 	"Apply your guidance to new chats across all sites.": [
 		"Pas je richtlijnen toe op nieuwe chats op alle sites."
 	],
-	"Approve": [
-		"Goedkeuren"
-	],
 	"Archived": [
 		"Gearchiveerd"
 	],
@@ -295,9 +283,6 @@
 	],
 	"Authenticated": [
 		"Geauthenticeerd"
-	],
-	"Auto": [
-		"Auto"
 	],
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"Auto staat aan: Studio Code handelt zonder te vragen, tenzij een actie geheimen kan blootleggen of je computer kan beschadigen. Voer /auto opnieuw uit om terug te gaan naar Vragen."
@@ -373,9 +358,6 @@
 	],
 	"Change this for individual local sites in Browser options.": [
 		"Wijzig dit voor afzonderlijke lokale sites in Browseropties."
-	],
-	"Changelog": [
-		"Changelog"
 	],
 	"Changes batched": [
 		"Wijzigingen worden gebundeld"
@@ -550,9 +532,6 @@
 	],
 	"Continue with GitHub": [
 		"Doorgaan met GitHub"
-	],
-	"Continue?": [
-		"Doorgaan?"
 	],
 	"Copy links": [
 		"Links kopiëren"
@@ -749,9 +728,6 @@
 	"Deactivate plugin": [
 		"Plugin deactiveren"
 	],
-	"Decline": [
-		"Weigeren"
-	],
 	"Default": [
 		"Standaard"
 	],
@@ -781,9 +757,6 @@
 	],
 	"Default site folder": [
 		"Standaardmap voor sites"
-	],
-	"Defaults": [
-		"Standaardinstellingen"
 	],
 	"Delete a preview in Previews settings to create another.": [
 		"Verwijder een voorbeeld in de instellingen voor Voorbeelden om een ander voorbeeld te maken."
@@ -826,9 +799,6 @@
 	],
 	"Discard this annotation?": [
 		"Deze aantekening weggooien?"
-	],
-	"Disconnect %s?": [
-		"Verbinding met %s verbreken?"
 	],
 	"Disconnect a provider": [
 		"Een provider loskoppelen"
@@ -929,9 +899,6 @@
 	"Files": [
 		"Bestanden"
 	],
-	"Find a domain": [
-		"Zoek een domein"
-	],
 	"Find on-page SEO issues.": [
 		"Vind on-page SEO-problemen."
 	],
@@ -962,9 +929,6 @@
 	"Get ready to chat": [
 		"Maak je klaar om te chatten"
 	],
-	"Getting started": [
-		"Aan de slag"
-	],
 	"Giant Steps": [
 		"Giant Steps"
 	],
@@ -979,9 +943,6 @@
 	],
 	"Google rejected this API key. Check the key and try again.": [
 		"Google heeft deze API-sleutel geweigerd. Controleer de sleutel en probeer het opnieuw."
-	],
-	"Got it": [
-		"Begrepen"
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
@@ -1177,9 +1138,6 @@
 	],
 	"Manage site options": [
 		"Site-opties beheren"
-	],
-	"Manage sites": [
-		"Sites beheren"
 	],
 	"Manage sites and run WP-CLI from your terminal.": [
 		"Beheer sites en voer WP-CLI uit vanuit je terminal."
@@ -1478,9 +1436,6 @@
 	"Publish to %s again?": [
 		"Opnieuw publiceren naar %s?"
 	],
-	"Publish to %s?": [
-		"Publiceren naar %s?"
-	],
 	"Publish to WordPress.com or Pressable.": [
 		"Publiceer naar WordPress.com of Pressable."
 	],
@@ -1517,9 +1472,6 @@
 	"Push site": [
 		"Site pushen"
 	],
-	"Queue": [
-		"In wachtrij zetten"
-	],
 	"Queue a message or manage queued work": [
 		"Zet een bericht in de wachtrij of beheer het werk in de wachtrij"
 	],
@@ -1552,12 +1504,6 @@
 	],
 	"Remote environment: %s": [
 		"Externe omgeving: %s"
-	],
-	"Remove %s?": [
-		"%s verwijderen?"
-	],
-	"Remove expired preview?": [
-		"Verlopen voorbeeld verwijderen?"
 	],
 	"Removing these sites deletes their chats and shared previews.": [
 		"Als je deze sites verwijdert, worden ook de chats en gedeelde voorbeelden ervan verwijderd."
@@ -1606,9 +1552,6 @@
 	],
 	"Responsive preview": [
 		"Responsief voorbeeld"
-	],
-	"Restart to finish updating": [
-		"Start opnieuw op om de update te voltooien"
 	],
 	"Restart to update": [
 		"Start opnieuw op om te updaten"
@@ -1712,9 +1655,6 @@
 	"Sending message": [
 		"Bericht wordt verzonden"
 	],
-	"Sending…": [
-		"Verzenden…"
-	],
 	"Server": [
 		"Server"
 	],
@@ -1793,9 +1733,6 @@
 	"Signing in replaces the connected xAI API key.": [
 		"Door je aan te melden wordt de verbonden xAI API-sleutel vervangen."
 	],
-	"Site details": [
-		"Sitegegevens"
-	],
 	"Site exported": [
 		"Site geëxporteerd"
 	],
@@ -1835,9 +1772,6 @@
 	"Skip tour": [
 		"Rondleiding overslaan"
 	],
-	"Skipped": [
-		"Overgeslagen"
-	],
 	"Slash": [
 		"Slash"
 	],
@@ -1852,9 +1786,6 @@
 	],
 	"Start building with free AI credits.": [
 		"Begin met bouwen met gratis AI-credits."
-	],
-	"Start from scratch": [
-		"Begin vanaf nul"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"Begin vanaf nul, probeer een ontwerp of haal een bestaande site naar WordPress Studio. Je kunt rondkijken zonder nog een site te maken."
@@ -2264,9 +2195,6 @@
 	"View versions": [
 		"Versies bekijken"
 	],
-	"Visitors see a coming soon page.": [
-		"Bezoekers krijgen een pagina ‘Binnenkort beschikbaar’ te zien."
-	],
 	"Wait for the current run to stop before resuming the queue.": [
 		"Wacht tot de huidige uitvoering is gestopt voordat je de wachtrij hervat."
 	],
@@ -2388,9 +2316,6 @@
 	"Your WordPress exceeds the %s GB publishing limit.": [
 		"Je WordPress overschrijdt de publicatielimiet van %s GB."
 	],
-	"Your WordPress is public.": [
-		"Je WordPress is openbaar."
-	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"Je huidige provider is hier niet beschikbaar. Verbind een andere om verder te bewerken via de chat."
 	],
@@ -2462,9 +2387,6 @@
 	],
 	"enter save · esc cancel": [
 		"enter opslaan · esc annuleren"
-	],
-	"files": [
-		"bestanden"
 	],
 	"files and database": [
 		"bestanden en database"

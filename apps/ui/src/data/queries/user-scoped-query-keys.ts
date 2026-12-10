@@ -1,5 +1,6 @@
 export const REMOTE_SITES_QUERY_KEY = [ 'remote-sites' ] as const;
 export const ACCOUNT_SITES_QUERY_KEY = [ 'account-sites' ] as const;
+export const LIVE_SITES_QUERY_KEY = [ ...ACCOUNT_SITES_QUERY_KEY, 'live' ] as const;
 export const SNAPSHOTS_QUERY_KEY = [ 'snapshots' ] as const;
 export const SNAPSHOT_USAGE_QUERY_KEY = [ 'snapshot-usage' ] as const;
 

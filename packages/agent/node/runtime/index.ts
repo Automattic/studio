@@ -43,6 +43,7 @@ import {
 	type PendingWork,
 } from '@studio/agent/node/pending-work';
 import { createResultNotes } from '@studio/agent/node/result-notes';
+import { createLiveFileTools } from '@studio/agent/node/runtime/live-file-tools';
 import { findActiveSiteDesign } from '@studio/agent/node/site-selection';
 import { buildSystemPrompt, type ToolPromptContribution } from '@studio/agent/node/system-prompt';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
@@ -57,7 +58,7 @@ import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { AskUserHandler, SiteInfo } from '@studio/agent/node/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
-import type { AiConnection, ThinkingLevel } from '@studio/providers';
+import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AgentToolAny = AgentTool< any >;
@@ -283,8 +284,11 @@ async function runAgentSessionTurn(
 ): Promise< void > {
 	let session: AgentSession | undefined;
 	let unsubscribe: ( () => void ) | undefined;
+	let live: LiveSiteAccess | undefined;
 	try {
-		session = await createStudioAgentSession( config );
+		const remoteSite = config.activeSite?.remoteSite;
+		live = remoteSite ? await config.host.openLiveSite?.( remoteSite ) : undefined;
+		session = await createStudioAgentSession( config, live );
 		setActiveSession( session );
 		let emptyStopContinues = 0;
 		let continueAfterEmptyStop = false;
@@ -349,11 +353,13 @@ async function runAgentSessionTurn(
 		unsubscribe?.();
 		session?.dispose();
 		setActiveSession( undefined );
+		await live?.close().catch( () => undefined );
 	}
 }
 
 async function createStudioAgentSession(
-	config: ResolvedStudioAgentTurnConfig
+	config: ResolvedStudioAgentTurnConfig,
+	live: LiveSiteAccess | undefined
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
@@ -374,16 +380,19 @@ async function createStudioAgentSession(
 		imageGenerationEnabled,
 		visionEnabled,
 		userSkills,
-		autoMode
+		autoMode,
+		live
 	);
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions,
 		tools: tools.map( toolPromptContribution ),
 		activeSite: config.activeSite,
+		liveSite: live && { path: live.path, drafts: live.drafts },
 		activeSiteDesignPath: designPath,
-		activeSiteEmailPath: config.activeSite?.id
-			? getSiteEmailDirectory( config.activeSite.id )
-			: undefined,
+		activeSiteEmailPath:
+			config.activeSite?.id && ! config.activeSite.remoteSite
+				? getSiteEmailDirectory( config.activeSite.id )
+				: undefined,
 		autoMode,
 	} );
 
@@ -508,7 +517,7 @@ function createProviderConfig( ai: AiConnection ): ProviderConfigInput {
 		apiKey: escapePiConfigValue( apiKey ),
 		api: model.api,
 		headers,
-		streamSimple: createConnectionStream( ai ),
+		streamSimple: ai.stream ?? createConnectionStream( ai ),
 		models: [
 			{
 				id: model.id,
@@ -590,7 +599,8 @@ function buildAgentTools(
 	imageGenerationEnabled: boolean,
 	visionEnabled: boolean,
 	userSkills: UserSkill[],
-	autoMode: boolean
+	autoMode: boolean,
+	live: LiveSiteAccess | undefined
 ): AgentToolAny[] {
 	const { host } = config;
 
@@ -600,15 +610,20 @@ function buildAgentTools(
 		( { ...tool, name, label: name, ...getFileToolPrompt( name ) } ) as AgentTool< S >;
 
 	const { sitesRoot } = host;
-	const piTools: AgentToolAny[] = [
-		renameTool( createReadTool( sitesRoot ), 'Read' ),
-		withDesignSystemPreview( renameTool( createWriteTool( sitesRoot ), 'Write' ), host ),
-		withDesignSystemPreview( renameTool( createEditTool( sitesRoot ), 'Edit' ), host ),
-		renameTool( createBashTool( sitesRoot ), 'Bash' ),
-		renameTool( createGrepTool( sitesRoot ), 'Grep' ),
-		renameTool( createFindTool( sitesRoot ), 'Glob' ),
-		renameTool( createLsTool( sitesRoot ), 'Ls' ),
-	];
+	// On a live site the file tools work on its server, and there is no shell.
+	const piTools: AgentToolAny[] = live
+		? Object.entries( createLiveFileTools( live ) ).map( ( [ name, tool ] ) =>
+				renameTool( tool, name )
+		  )
+		: [
+				renameTool( createReadTool( sitesRoot ), 'Read' ),
+				withDesignSystemPreview( renameTool( createWriteTool( sitesRoot ), 'Write' ), host ),
+				withDesignSystemPreview( renameTool( createEditTool( sitesRoot ), 'Edit' ), host ),
+				renameTool( createBashTool( sitesRoot ), 'Bash' ),
+				renameTool( createGrepTool( sitesRoot ), 'Grep' ),
+				renameTool( createFindTool( sitesRoot ), 'Glob' ),
+				renameTool( createLsTool( sitesRoot ), 'Ls' ),
+		  ];
 	const conversationTools = resolveConversationTools( host, {
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
@@ -616,6 +631,7 @@ function buildAgentTools(
 		autoMode,
 		tracks: getAiTracksIdentity( config.session.getSessionId() ),
 		userSkills,
+		liveSite: live,
 	} ) as unknown as AgentToolAny[];
 	return [ ...conversationTools, ...piTools ];
 }

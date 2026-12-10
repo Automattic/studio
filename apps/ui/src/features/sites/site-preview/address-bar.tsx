@@ -20,6 +20,7 @@ import {
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import styles from './address-bar.module.css';
+import { getHistoryEntryPath, getPreviewWebUrl } from './browser-state';
 import { PREVIEW_HISTORY_CLEARED_EVENT } from './preview-browser-settings';
 import type { SiteDetails } from '@/data/core';
 import type { ComponentType, FormEvent } from 'react';
@@ -45,6 +46,7 @@ function resolveSitePath( path: string, siteUrl: string ): URL {
 export type PreviewRealm = 'frontend' | 'admin' | 'database' | 'email' | 'design';
 
 export function isWordPressAuthPath( path: string ): boolean {
+	if ( path.startsWith( 'http' ) ) path = getHistoryEntryPath( path );
 	if ( path.startsWith( '/studio-auto-login' ) ) {
 		const redirect = new URLSearchParams( path.split( '?' )[ 1 ] ?? '' ).get( 'redirect_to' );
 		if ( redirect ) path = redirect.replace( /^https?:\/\/[^/?#]*/i, '' );
@@ -67,7 +69,7 @@ export function getPreviewRealm( path: string ): PreviewRealm {
 	if ( path === EMAIL_PREVIEW_PATH ) {
 		return 'email';
 	}
-	let target = path;
+	let target = path.startsWith( 'http' ) ? getHistoryEntryPath( path ) : path;
 	if ( path.startsWith( '/studio-auto-login' ) ) {
 		const query = path.split( '?' )[ 1 ] ?? '';
 		const redirectTo = new URLSearchParams( query ).get( 'redirect_to' ) ?? '';
@@ -134,10 +136,11 @@ interface PreviewAddressBarProps {
 	site: SiteDetails;
 	siteUrl: string;
 	path: string;
-	// A remote site: no local realms, auto-login or recent locations.
+	// A remote site navigates without local auto-login.
 	remote?: boolean;
 	onNavigate: ( path: string ) => void;
 	pageTitle?: string | null;
+	pageUrl?: string | null;
 	loading?: boolean;
 	onOpenExternal?: () => void;
 	onOpenSiteSettings?: () => void;
@@ -225,13 +228,13 @@ function storeRecentLocation(
 	return locations;
 }
 
-function getDisplayUrl( siteUrl: string, path: string ): string {
+function getDisplayUrl( siteUrl: string, path: string, remote = false ): string {
 	if ( path === EMAIL_PREVIEW_PATH ) return __( 'Email log' );
 	if ( path === DESIGN_SYSTEM_PREVIEW_PATH ) {
 		return __( 'Design System' );
 	}
 	try {
-		return resolveSitePath( path, siteUrl )
+		return ( ( remote && getPreviewWebUrl( path ) ) || resolveSitePath( path, siteUrl ) )
 			.toString()
 			.replace( /^(https?:\/\/[^/?#]+)\/$/i, '$1' );
 	} catch {
@@ -246,6 +249,7 @@ export function PreviewAddressBar( {
 	remote = false,
 	onNavigate,
 	pageTitle,
+	pageUrl,
 	loading = false,
 	onOpenExternal,
 	onOpenSiteSettings,
@@ -253,7 +257,8 @@ export function PreviewAddressBar( {
 	disabled = false,
 	compact = false,
 }: PreviewAddressBarProps ) {
-	const displayUrl = getDisplayUrl( siteUrl, path );
+	const livePage = remote ? getPreviewWebUrl( path ) : null;
+	const displayUrl = getDisplayUrl( siteUrl, path, remote );
 	const [ value, setValue ] = useState( displayUrl );
 	const [ invalid, setInvalid ] = useState( false );
 	const [ recentOpen, setRecentOpen ] = useState( false );
@@ -293,7 +298,22 @@ export function PreviewAddressBar( {
 	}, [ disabled ] );
 
 	useEffect( () => {
-		if ( remote || disabled || loading || ! pageTitle?.trim() ) return;
+		if ( disabled || loading ) return;
+		const title = pageTitle?.trim();
+		if ( remote ) {
+			const url = pageUrl && getPreviewWebUrl( pageUrl );
+			if (
+				url &&
+				getDisplayUrl( siteUrl, url.href, true ) === displayUrl &&
+				! isWordPressAuthPath( url.href )
+			) {
+				setRecentLocations(
+					storeRecentLocation( site.id, { path: url.href, label: displayUrl, title } )
+				);
+			}
+			return;
+		}
+		if ( ! title ) return;
 		const redirect = path.startsWith( '/studio-auto-login' )
 			? new URLSearchParams( path.split( '?' )[ 1 ] ).get( 'redirect_to' )
 			: null;
@@ -302,15 +322,18 @@ export function PreviewAddressBar( {
 			storeRecentLocation( site.id, {
 				path: getRealmNavigationPath( location, siteUrl ),
 				label: getDisplayUrl( siteUrl, location ),
-				title: pageTitle.trim(),
+				title,
 			} )
 		);
-	}, [ site.id, siteUrl, path, pageTitle, loading, disabled, remote ] );
+	}, [ site.id, siteUrl, path, pageTitle, pageUrl, loading, disabled, remote, displayUrl ] );
 
 	const handleSubmit = ( event: FormEvent< HTMLFormElement > ) => {
 		event.preventDefault();
 		if ( disabled ) return;
-		const intent = parseOmniboxInput( value, siteUrl );
+		const addressSiteUrl = livePage?.origin ?? siteUrl;
+		const intent =
+			parseOmniboxInput( value, addressSiteUrl ) ??
+			( livePage ? parseOmniboxInput( value, siteUrl ) : null );
 		if ( ! intent ) {
 			try {
 				const url = new URL( value );
@@ -326,14 +349,16 @@ export function PreviewAddressBar( {
 			setInvalid( value.trim() !== '' );
 			return;
 		}
-		const nextPath =
-			intent.type === 'search'
-				? `/?s=${ encodeURIComponent( intent.term ) }`
-				: remote
-				? intent.path
-				: getRealmNavigationPath( intent.path, siteUrl );
+		const location =
+			intent.type === 'search' ? `/?s=${ encodeURIComponent( intent.term ) }` : intent.path;
+		const absoluteAddress =
+			remote && intent.type === 'path' ? getPreviewWebUrl( value )?.href : undefined;
+		const nextPath = remote
+			? absoluteAddress ??
+			  ( livePage ? resolveSitePath( location, addressSiteUrl ).href : location )
+			: getRealmNavigationPath( location, siteUrl );
 		if ( ! remote ) {
-			const recentLabel = getDisplayUrl( siteUrl, intent.type === 'path' ? intent.path : nextPath );
+			const recentLabel = getDisplayUrl( siteUrl, location );
 			setRecentLocations( storeRecentLocation( site.id, { path: nextPath, label: recentLabel } ) );
 		}
 		setRecentOpen( false );
@@ -357,7 +382,7 @@ export function PreviewAddressBar( {
 			items: recentLocations.map( ( recent ) => ( {
 				value: `recent:${ recent.path }`,
 				label: recent.title || recent.label,
-				icon: realmIcons[ getPreviewRealm( recent.path ) ],
+				icon: remote ? GlobeIcon : realmIcons[ getPreviewRealm( recent.path ) ],
 				trailing: recent.title ? (
 					<span className={ styles.recentUrl }>
 						— { recent.label.replace( /^https?:\/\//, '' ) }
@@ -366,7 +391,7 @@ export function PreviewAddressBar( {
 			} ) ),
 		},
 	];
-	const isRecentOpen = recentOpen && ! disabled && ! remote && recentLocations.length > 0;
+	const isRecentOpen = recentOpen && ! disabled && recentLocations.length > 0;
 	const chooseRecent = ( value: string ) => {
 		const recent = recentLocations.find( ( location ) => `recent:${ location.path }` === value );
 		if ( recent ) chooseRecentLocation( recent );
@@ -380,7 +405,7 @@ export function PreviewAddressBar( {
 			modal
 			onOpenChange={ ( open, details ) => {
 				if ( disabled ) return;
-				if ( details.reason === 'trigger-press' && ( recentOpen || remote ) ) return;
+				if ( details.reason === 'trigger-press' && recentOpen ) return;
 				setRecentOpen( open );
 				setHighlighted( undefined );
 				if ( ! open ) {
@@ -406,7 +431,7 @@ export function PreviewAddressBar( {
 							value={ value }
 							onMouseDown={ ( event ) => {
 								selectOnMouseUp.current = document.activeElement !== event.currentTarget;
-								if ( event.button === 0 && ! remote ) setRecentOpen( true );
+								if ( event.button === 0 ) setRecentOpen( true );
 							} }
 							onMouseUp={ ( event ) => {
 								if ( selectOnMouseUp.current ) {
@@ -419,7 +444,7 @@ export function PreviewAddressBar( {
 								event.currentTarget.select();
 								setRecentLocations( loadRecentLocations( site.id ) );
 								setHighlighted( undefined );
-								if ( ! remote ) setRecentOpen( true );
+								setRecentOpen( true );
 							} }
 							onBlur={ () => {
 								selectOnMouseUp.current = false;

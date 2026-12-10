@@ -1,9 +1,12 @@
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { BranchMarker } from './branch-marker';
 import {
 	getLocalMediaPath,
 	getMediaAltText,
+	getNewChatOffer,
 	getSafeMediaUrl,
+	type NewChatOffer,
 	type StudioChatArtifactWidgetDraft,
 } from '@studio/agent/protocol/chat-artifacts';
 import {
@@ -13,18 +16,21 @@ import {
 	isOutOfCreditsError,
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
 import { IconButton } from '@studio/ds';
 import { DownloadIcon } from '@studio/ds/icons';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import { getImageFilename, SAVE_IMAGE_ATTRIBUTE, saveImage } from '@/features/chats/save-image';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
+import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import { ToolUseRow, TurnActivityLine } from '@/features/chats/session-view/conversation/trace';
 import {
@@ -36,19 +42,27 @@ import {
 } from '@/features/chats/session-view/conversation/transcript-items';
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import styles from './style.module.css';
+import type { QueuedPrompt } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
 const ChatArtifact = memo( function ChatArtifact( {
 	widgets,
+	onStartChat,
 }: {
 	widgets: StudioChatArtifactWidgetDraft[];
+	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
 	return (
 		<div className={ styles.mediaArtifacts }>
-			{ widgets.map( ( widget, index ) => (
-				<MediaArtifactImage key={ `${ widget.type }:${ index }` } widget={ widget } />
-			) ) }
+			{ widgets.map( ( widget, index ) => {
+				const offer = getNewChatOffer( widget );
+				return offer ? (
+					<NewChatOfferCard key={ index } offer={ offer } onStart={ onStartChat } />
+				) : (
+					<MediaArtifactImage key={ `${ widget.type }:${ index }` } widget={ widget } />
+				);
+			} ) }
 		</div>
 	);
 } );
@@ -184,6 +198,10 @@ export const Conversation = memo( function Conversation( {
 	revealMessage,
 	onReply,
 	onOpenReply,
+	queuedPrompts,
+	sendingPrompt,
+	onQuestionReply,
+	onStartChat,
 }: {
 	data: LoadedAiSession;
 	isRunning: boolean;
@@ -205,9 +223,34 @@ export const Conversation = memo( function Conversation( {
 	revealMessage?: { entryId: string; request: number };
 	onReply?: ( entryId: string, text: string ) => void;
 	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
+	queuedPrompts?: readonly QueuedPrompt[];
+	sendingPrompt?: QueuedPrompt;
+	onQuestionReply?: (
+		entryId: string,
+		question: string,
+		answer: string,
+		action: 'draft' | 'send'
+	) => void;
+	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
 	const entries = data.entries;
 	const { items, baseEntries } = useTranscriptItems( entries, isRunning, startedAt );
+	const showSendingPrompt =
+		sendingPrompt && ! getSubmittedInputIds( entries ).has( sendingPrompt.id );
+	const questionReplies = useMemo( () => {
+		const answers = new Map< string, string >();
+		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
+			if ( reply?.sessionId === data.summary.id ) answers.set( reply.entryId, prompt );
+		}
+		for ( const entry of baseEntries ) {
+			if ( ! isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) continue;
+			const reply = entry.data?.reply;
+			if ( reply?.sessionId === data.summary.id && entry.data?.text ) {
+				answers.set( reply.entryId, entry.data.text );
+			}
+		}
+		return answers;
+	}, [ baseEntries, data.summary.id, queuedPrompts ] );
 	const progressMessage = getProgressMessage( entries );
 	let lastAgentIndex = items.length - 1;
 	while ( lastAgentIndex >= 0 && getSender( items[ lastAgentIndex ] ) !== 'assistant' ) {
@@ -334,12 +377,17 @@ export const Conversation = memo( function Conversation( {
 								onShowQuestion={ onShowQuestion }
 								onAnswer={ onAnswerQuestion }
 								onChooseFreeForm={ onChooseFreeForm }
+								onReply={ onReply }
+								onQuestionReply={ onQuestionReply }
+								questionReplies={ questionReplies }
 								{ ...joined }
 							/>
 						);
 					}
 					case 'chat-artifact':
-						return <ChatArtifact key={ item.key } widgets={ item.widgets } />;
+						return (
+							<ChatArtifact key={ item.key } widgets={ item.widgets } onStartChat={ onStartChat } />
+						);
 					case 'activity':
 						return (
 							<TurnActivityLine
@@ -369,10 +417,13 @@ export const Conversation = memo( function Conversation( {
 			onOpenBranch,
 			onOpenReply,
 			onReply,
+			onQuestionReply,
 			onShowQuestion,
+			onStartChat,
 			pendingAnswers,
 			pendingQuestions,
 			progressMessage,
+			questionReplies,
 			revealMessage,
 			shownQuestion,
 			visibleActionsKey,
@@ -399,6 +450,30 @@ export const Conversation = memo( function Conversation( {
 					{ renderItems( group.items, getLastMessageKey( group.items ) ) }
 				</div>
 			) ) }
+			{ showSendingPrompt ? (
+				<div className={ styles.speakerGroup } data-speaker="user">
+					<UserTurn
+						showActions={ false }
+						text={
+							( sendingPrompt.displayMessage ?? sendingPrompt.prompt ) ||
+							sendingPrompt.visualAnnotations
+								?.map( ( note ) => note.comment )
+								.filter( Boolean )
+								.join( '\n' ) ||
+							''
+						}
+						attachments={ buildChatAttachmentSummaries(
+							sendingPrompt.images ?? [],
+							sendingPrompt.files ?? []
+						) }
+						reply={ sendingPrompt.reply }
+						onOpenReply={ onOpenReply }
+					/>
+					<span className={ styles.sendingStatus } role="status">
+						{ __( 'Sending…' ) }
+					</span>
+				</div>
+			) : null }
 		</div>
 	);
 } );

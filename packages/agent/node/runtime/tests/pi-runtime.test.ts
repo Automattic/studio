@@ -6,7 +6,7 @@ import { createAgent } from '@studio/agent/node/agent';
 import { createFakeHost } from '../../tests/fake-host';
 import type { AgentSessionEvent, CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent';
 import type { StudioAgentTurnConfig } from '@studio/agent/node/runtime';
-import type { AiModelId } from '@studio/providers';
+import type { AiModelId, LiveSiteAccess } from '@studio/providers';
 
 const mocks = vi.hoisted( () => ( {
 	createAgentSession: vi.fn(),
@@ -315,6 +315,28 @@ describe( 'pi runtime', () => {
 		}
 	} );
 
+	it( 'runs the turn on a connection that streams it, such as an agent’s', async () => {
+		const ai = await connect( 'fast' );
+		const agentStream = vi.fn();
+		await agent.runTurn( {
+			prompt: 'hello',
+			ai: { ...ai, stream: agentStream },
+			session: newSession(),
+			onEvent: () => {},
+		} ).result;
+
+		const options = mocks.createdSessions[ 0 ].options;
+		const context = { messages: [ { role: 'user' as const, content: 'hi', timestamp: 0 } ] };
+		options.modelRuntime!.streamSimple( options.model!, context );
+		await vi.waitFor( () =>
+			expect( agentStream ).toHaveBeenCalledWith(
+				expect.objectContaining( { id: 'fast' } ),
+				context,
+				expect.anything()
+			)
+		);
+	} );
+
 	it( 'offers generate_images only when the host has an image generator', async () => {
 		const toolNames = ( index: number ) =>
 			( ( mocks.createdSessions[ index ].options.customTools ?? [] ) as { name: string }[] ).map(
@@ -330,6 +352,51 @@ describe( 'pi runtime', () => {
 
 		expect( toolNames( 0 ) ).not.toContain( 'generate_images' );
 		expect( toolNames( 1 ) ).toContain( 'generate_images' );
+	} );
+
+	it( 'works on a live site’s server, with no shell, and closes it after the turn', async () => {
+		const live = {
+			path: '/var/www',
+			url: 'https://example.com',
+			drafts: '/home/deploy/.studio-sync/drafts',
+			wpCli: vi.fn( async () => ( { exitCode: 0, stdout: 'Blog', stderr: '' } ) ),
+			files: {} as LiveSiteAccess[ 'files' ],
+			close: vi.fn( async () => undefined ),
+		};
+		const openLiveSite = vi.fn( async () => live );
+		host.openLiveSite = openLiveSite;
+		try {
+			await runRuntime( {
+				prompt: 'hello',
+				model: 'fast',
+				session: newSession(),
+				activeSite: {
+					id: 'ssh:deploy@example.com:/var/www',
+					name: 'Blog',
+					path: '',
+					running: false,
+					remoteSite: 'ssh:deploy@example.com:/var/www',
+					url: 'https://example.com',
+				},
+			} );
+		} finally {
+			delete host.openLiveSite;
+		}
+
+		const toolNames = (
+			( mocks.createdSessions[ 0 ].options.customTools ?? [] ) as { name: string }[]
+		 ).map( ( tool ) => tool.name );
+		expect( openLiveSite ).toHaveBeenCalledWith( 'ssh:deploy@example.com:/var/www' );
+		expect( toolNames ).toEqual( expect.arrayContaining( [ 'Read', 'Write', 'Edit', 'Grep' ] ) );
+		expect( toolNames ).not.toContain( 'Bash' );
+		expect( live.close ).toHaveBeenCalled();
+
+		const result = await getCreatedTool( 'wp_cli' ).execute( '1', {
+			nameOrPath: 'Blog',
+			command: 'option get blogname',
+		} );
+		expect( live.wpCli ).toHaveBeenCalledWith( [ 'option', 'get', 'blogname' ] );
+		expect( result.content[ 0 ].text ).toBe( 'Blog' );
 	} );
 
 	it( 'advertises image input per model rather than per family', async () => {

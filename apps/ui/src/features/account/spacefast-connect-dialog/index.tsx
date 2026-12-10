@@ -79,7 +79,6 @@ export function ProviderConnectDialog( {
 	const code = pending?.code;
 	const url = pending?.url;
 	const loadingCode = ! explicitCancel && isPending && ! url && ! error;
-	const compactLayout = ( !! code || loadingCode ) && ! error && ! explicitCancel;
 	const waiting = !! pending && pending === opened;
 	const openSignIn = useCallback(
 		( attempt: PendingConnect ) => {
@@ -119,7 +118,7 @@ export function ProviderConnectDialog( {
 			: __( 'Approve the connection in your browser.' );
 	return (
 		<Dialog open={ open } onOpenChange={ ( isOpen ) => ! isOpen && onClose() }>
-			<DialogContent layout={ compactLayout ? 'compact' : undefined } finalFocus={ false }>
+			<DialogContent layout="compact" finalFocus={ false }>
 				<DialogHeader>
 					<DialogTitle>{ sprintf( __( 'Connect to %s' ), service ) }</DialogTitle>
 					{ ( purpose || url || loadingCode ) && (

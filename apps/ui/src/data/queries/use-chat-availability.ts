@@ -22,18 +22,20 @@ export function useChatAvailability( provider: ProviderId ) {
 		setSettledQuotaError( quota.error );
 	}
 	const quotaError = quota.error ?? settledQuotaError;
-	// A payment method added in the browser shows up once Studio is back in
-	// front, which a desktop window reports only as focus.
-	const needsPaymentMethod = provider === 'wpcom' && quota.data?.hasPaymentMethod === false;
+	// An email verified or a payment method added in the browser shows up once
+	// Studio is back in front, which a desktop window reports only as focus.
+	const needsAccountStep =
+		provider === 'wpcom' &&
+		( quota.data?.emailVerified === false || quota.data?.hasPaymentMethod === false );
 	const { refetch: refetchQuota } = quota;
 	useEffect( () => {
-		if ( ! needsPaymentMethod ) {
+		if ( ! needsAccountStep ) {
 			return;
 		}
 		const recheck = () => void refetchQuota();
 		window.addEventListener( 'focus', recheck );
 		return () => window.removeEventListener( 'focus', recheck );
-	}, [ needsPaymentMethod, refetchQuota ] );
+	}, [ needsAccountStep, refetchQuota ] );
 
 	const reason = () => {
 		const needsInternet = ! getProvider( provider ).ai?.local;
@@ -49,6 +51,7 @@ export function useChatAvailability( provider: ProviderId ) {
 		if ( ! quota.data ) return;
 		const access = getStudioCodeAiAccessState( quota.data );
 		if ( access === 'blocked' || access === 'not-enabled' ) return access;
+		if ( quota.data.emailVerified === false ) return 'email-unverified';
 		if ( ! quota.data.hasPaymentMethod ) return 'payment-required';
 		// Every model the account has turned on is a paid one it can't run.
 		const account = settings.data?.accounts.wpcom;

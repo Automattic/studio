@@ -1,6 +1,7 @@
 import { Button, IconButton, MarqueeLabel } from '@studio/ds';
 import { CreditBalanceIcon, CreditIcon, XIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { clsx } from 'clsx';
 import { useOpenSettings } from '@/data/use-open-settings';
 import styles from './style.module.css';
 import type { SubmitFeedback } from '@studio/ds/hooks';
@@ -15,6 +16,7 @@ export interface ComposerNotice {
 		| 'quota_error'
 		| 'provider_blocked'
 		| 'beta_access'
+		| 'verify_email'
 		| 'payment_method'
 		| 'credits';
 	tourTitle?: string;
@@ -25,6 +27,7 @@ export interface ComposerNotice {
 }
 
 export function NoticeTabRow( {
+	className,
 	message,
 	creditIndicator,
 	action,
@@ -37,6 +40,7 @@ export function NoticeTabRow( {
 	tourTitle,
 	tourDescription,
 }: ComposerNotice & {
+	className?: string;
 	feedback?: SubmitFeedback;
 	quietAction?: boolean;
 	role?: 'alert' | 'status';
@@ -51,7 +55,7 @@ export function NoticeTabRow( {
 	};
 	return (
 		<div
-			className={ styles.noticeContent }
+			className={ clsx( styles.noticeContent, className ) }
 			data-tour={ tour && ! action ? 'composer' : undefined }
 			{ ...tourProps }
 			role={ role }

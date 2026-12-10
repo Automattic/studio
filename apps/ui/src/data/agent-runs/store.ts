@@ -6,6 +6,8 @@ import type {
 	StudioVisualAnnotationSummary,
 } from '@/data/core';
 
+export const OPTIMISTIC_QUESTION_ID_PREFIX = 'optimistic-question:';
+
 export interface PendingQuestion {
 	question: string;
 	options: Array< { label: string; description: string; image?: string } >;
@@ -27,6 +29,7 @@ export interface SendMessageOptions {
 
 export interface QueuedPrompt extends SendMessageOptions {
 	pendingDelivery?: boolean;
+	showInTranscript?: boolean;
 	id: string;
 	prompt: string;
 }
@@ -50,6 +53,7 @@ export interface AgentRunState {
 	editingQueuedPromptId?: string;
 	// A failed start can reset the phase before its promise settles.
 	queueSubmissionId?: string;
+	sendingPrompt?: QueuedPrompt;
 	queuePauseReason: QueuePauseReason | null;
 }
 
@@ -81,6 +85,11 @@ export type AgentRunAction =
 	| { type: 'question_answered'; question: string; answer: string }
 	| { type: 'question_answer_cleared'; question: string }
 	| { type: 'batch_dispatched' }
+	| {
+			type: 'batch_dispatch_failed';
+			questions: PendingQuestion[];
+			answers: Record< string, string >;
+	  }
 	| { type: 'queue_append'; prompt: QueuedPrompt }
 	| { type: 'queue_remove'; id: string }
 	| { type: 'queue_submit'; id: string }
@@ -148,6 +157,7 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				queuePauseReason: state.queuedPrompts.length ? state.queuePauseReason : null,
 				editingQueuedPromptId: state.editingQueuedPromptId,
 				queueSubmissionId: state.queueSubmissionId,
+				sendingPrompt: state.sendingPrompt,
 			};
 		case 'interrupt_requested':
 			return {
@@ -178,6 +188,8 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 		}
 		case 'batch_dispatched':
 			return { ...state, pendingQuestions: [], pendingAnswers: {} };
+		case 'batch_dispatch_failed':
+			return { ...state, pendingQuestions: action.questions, pendingAnswers: action.answers };
 		case 'queue_append':
 			return {
 				...state,
@@ -225,6 +237,8 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				...state,
 				queueSubmissionId:
 					state.queueSubmissionId === action.prompt.id ? undefined : state.queueSubmissionId,
+				sendingPrompt:
+					state.sendingPrompt?.id === action.prompt.id ? undefined : state.sendingPrompt,
 				queuedPrompts,
 				queuePauseReason: state.queuePauseReason === 'user' ? 'user' : 'error',
 			};
@@ -244,12 +258,15 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 			return {
 				...state,
 				queueSubmissionId: action.id,
+				sendingPrompt: state.queuedPrompts.find(
+					( item ) => item.id === action.id && item.showInTranscript
+				),
 				queuedPrompts: state.queuedPrompts.filter( ( item ) => item.id !== action.id ),
 				queuePauseReason: state.queuedPrompts.length > 1 ? state.queuePauseReason : null,
 			};
 		case 'queue_submission_ended':
 			return state.queueSubmissionId === action.id
-				? { ...state, queueSubmissionId: undefined }
+				? { ...state, queueSubmissionId: undefined, sendingPrompt: undefined }
 				: state;
 	}
 }

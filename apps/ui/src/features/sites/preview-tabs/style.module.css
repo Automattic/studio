@@ -87,6 +87,9 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+.liveTooltip {
+	overflow-wrap: anywhere;
+}
 .icon {
 	flex: none;
 	width: 16px;

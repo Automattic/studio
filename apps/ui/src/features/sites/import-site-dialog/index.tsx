@@ -10,6 +10,7 @@ import {
 	DialogTitle,
 	Button,
 } from '@studio/ds';
+import { DatabaseIcon, FileArchiveIcon, FileTextIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
@@ -130,6 +131,7 @@ export function ImportSiteDialog( {
 	const extension = file?.name.split( '.' ).pop()?.toLowerCase();
 	const contentImport = extension === 'xml';
 	const databaseImport = extension === 'sql';
+	const FileIcon = contentImport ? FileTextIcon : databaseImport ? DatabaseIcon : FileArchiveIcon;
 	const confirmLabel = contentImport
 		? __( 'Import' )
 		: databaseImport
@@ -161,7 +163,14 @@ export function ImportSiteDialog( {
 							: __( 'This backup will replace the site’s files and database.' ) }
 					</DialogDescription>
 				</DialogHeader>
-				{ file ? <p className={ styles.fileName }>{ file.name }</p> : null }
+				{ file && (
+					<div className={ styles.fileRow }>
+						<FileIcon aria-hidden="true" />
+						<span className={ styles.fileName } title={ file.name }>
+							{ file.name }
+						</span>
+					</div>
+				) }
 				<DialogFooter>
 					<Button ref={ cancelRef } onClick={ onCancel }>
 						{ __( 'Cancel' ) }

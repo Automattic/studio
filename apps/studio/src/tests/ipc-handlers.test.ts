@@ -30,7 +30,7 @@ vi.mock( '@studio/common/lib/provider-config', async ( importOriginal ) => ( {
 vi.mock( '@studio/providers/services', async ( importOriginal ) => {
 	const actual = await importOriginal< typeof import('@studio/providers/services') >();
 	const sites = { list: vi.fn() };
-	return { ...actual, getProviderServices: () => ( { descriptor: { id: 'wpcom' }, sites } ) };
+	return { ...actual, getProviderServices: () => ( { id: 'wpcom', sites } ) };
 } );
 vi.mock( 'src/lib/oauth' );
 

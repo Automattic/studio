@@ -96,6 +96,7 @@ export function ComposerSkeleton() {
 
 interface ComposerProps {
 	busy: boolean;
+	sendWhileWaitingForAnswer?: boolean;
 	steeringAvailable?: boolean;
 	isInterrupting?: boolean;
 	model: AiModelId;
@@ -161,6 +162,7 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
 	{
 		busy,
+		sendWhileWaitingForAnswer = false,
 		steeringAvailable = false,
 		isInterrupting = false,
 		model,
@@ -606,6 +608,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			draftEdit.begin( { text: value, attachments, reply }, edit );
 			applyDraft( edit.draft );
 		},
+		reply,
 		setReply,
 		value,
 		setValue,
@@ -631,7 +634,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! hasContent &&
 		!! onStartSite;
 	const canSend = hasContent && ! sending && ! isAttachingImage;
-	const queueMessage = busy && ! ( answerQuestion && value.trim() );
+	const queueMessage = busy && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
 	const placeholder = answerQuestion
 		? __( 'Your answer' )
 		: placeholderOverride ??

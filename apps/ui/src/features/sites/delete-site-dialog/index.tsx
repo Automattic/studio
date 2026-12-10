@@ -136,7 +136,7 @@ export function DeleteSiteDialog( {
 				}
 			} }
 		>
-			<DialogContent layout="confirmation" initialFocus={ cancelRef }>
+			<DialogContent layout="compact" initialFocus={ cancelRef }>
 				<DialogHeader>
 					<DialogTitle>
 						{ count === 1

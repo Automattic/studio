@@ -130,8 +130,9 @@ it( 'sorts live sites by their displayed names, including fallback domains', asy
 	const connector = createFakeConnector(
 		{ sites, user: TEST_USER, preferences: { sidebarMode: 'live' } },
 		{
-			listAccountSites: async () =>
-				[
+			listAccountSites: async ( provider ) => {
+				if ( provider !== 'wpcom' ) return [];
+				return [
 					{ name: '', url: 'https://r.example' },
 					{ name: 'Assembler', url: 'https://assembler.example' },
 					{ name: '  beta 10', url: 'https://beta10.example' },
@@ -145,7 +146,8 @@ it( 'sorts live sites by their displayed names, including fallback domains', asy
 					syncSupport: 'syncable',
 					lastPullTimestamp: null,
 					lastPushTimestamp: null,
-				} ) ),
+				} ) );
+			},
 		}
 	);
 	renderApp( { connector, path: '/sites/a' } );
@@ -169,24 +171,26 @@ it( 'sorts live sites and searches the remote site palette by domain', async () 
 			preferences: { sidebarMode: 'live', sidebarSiteSort: 'status' },
 		},
 		{
-			listAccountSites: async () =>
-				[
-					{
-						id: 2,
-						name: 'Zeta',
-						url: 'https://alpha.example',
-						createdAt: '2025-01-01',
-						visibility: 'public',
-						syncSupport: 'syncable',
-					},
-					{
-						id: 1,
-						name: 'Eta',
-						url: 'https://eta.example',
-						visibility: 'private',
-						syncSupport: 'syncable',
-					},
-				] as never,
+			listAccountSites: async ( provider: string ) =>
+				( provider === 'wpcom'
+					? [
+							{
+								id: 2,
+								name: 'Zeta',
+								url: 'https://alpha.example',
+								createdAt: '2025-01-01',
+								visibility: 'public',
+								syncSupport: 'syncable',
+							},
+							{
+								id: 1,
+								name: 'Eta',
+								url: 'https://eta.example',
+								visibility: 'private',
+								syncSupport: 'syncable',
+							},
+					  ]
+					: [] ) as never,
 		}
 	);
 	renderApp( { connector, path: '/sites/a' } );

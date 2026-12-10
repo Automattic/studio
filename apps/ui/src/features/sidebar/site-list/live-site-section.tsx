@@ -8,8 +8,8 @@ import {
 	SidebarMenuLabel,
 } from '@studio/ds';
 import {
+	CloudIcon,
 	EllipsisVerticalIcon,
-	GlobeIcon,
 	SquarePenIcon,
 	TriangleAlertIcon,
 } from '@studio/ds/icons';
@@ -17,12 +17,13 @@ import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useOpenSite } from '@/data/use-open-site';
-import { LiveSiteMenuItems, useLiveSiteActions } from '@/features/sites';
+import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
-import { SiteSectionSubmenu } from './custom-sections';
+import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats } from './site-chats';
 import styles from './style.module.css';
 import type { SiteRow } from './sidebar-collections';
@@ -33,7 +34,7 @@ const stopPropagation = ( event: MouseEvent< HTMLElement > | PointerEvent< HTMLE
 	event.stopPropagation();
 
 // A remote site in live mode: its chats work on it directly, and it has no server to start.
-export function LiveSiteSection( {
+export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	rowLabel,
 	row,
 	chats,
@@ -55,8 +56,8 @@ export function LiveSiteSection( {
 	expanded: boolean;
 	loadError: boolean;
 	reorderable: boolean;
-	onOpen?: ( openSite?: () => void ) => void;
-	onReorderChats: ( ids: string[] ) => void;
+	onOpen?: ( siteId: string, openSite?: () => void ) => void;
+	onReorderChats: ( row: SiteRow, ids: string[] ) => void;
 	onSiteOpen?: () => void;
 	itemProps?: ReorderableItemProps;
 } ) {
@@ -79,13 +80,14 @@ export function LiveSiteSection( {
 	const openSite = useOpenSite( { animateSelection: ! ( onOpen && isChatActive && expanded ) } );
 	const handleOpenSite = () => {
 		if ( onOpen ) {
-			onOpen( isChatActive ? undefined : () => openSite( site ) );
+			onOpen( site.id, isChatActive ? undefined : () => openSite( site ) );
 			return;
 		}
 		onSiteOpen?.();
 		openSite( site );
 	};
 	const actions = useLiveSiteActions( site, { onOpen: onSiteOpen } );
+	const siteName = getRemoteSiteName( site );
 	const sectionMenu = <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } />;
 
 	return (
@@ -96,6 +98,7 @@ export function LiveSiteSection( {
 		>
 			<Menu.ContextMenuRoot open={ menuOpen } onOpenChange={ setMenuOpen }>
 				<Menu.ContextMenuTrigger
+					{ ...actions.shortcuts }
 					render={
 						<SidebarMenuButton
 							render={ <div /> }
@@ -105,7 +108,7 @@ export function LiveSiteSection( {
 							data-needs-input={ needsInput || undefined }
 							onClick={ handleOpenSite }
 						>
-							<GlobeIcon />
+							<CloudIcon />
 							<div className={ styles.siteText }>
 								<SidebarMenuLabel
 									render={ <button type="button" /> }
@@ -129,7 +132,12 @@ export function LiveSiteSection( {
 						onPointerDown={ stopPropagation }
 					/>
 				) : (
-					<Menu.ContextPopup onClick={ stopPropagation } onPointerDown={ stopPropagation }>
+					<Menu.ContextPopup
+						aria-label={ siteName }
+						onClick={ stopPropagation }
+						onPointerDown={ stopPropagation }
+						{ ...actions.shortcuts }
+					>
 						<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
 					</Menu.ContextPopup>
 				) }
@@ -166,14 +174,16 @@ export function LiveSiteSection( {
 								icon={ <EllipsisVerticalIcon /> }
 								label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
 								tooltipLabel={ __( 'Site menu' ) }
+								{ ...actions.shortcuts }
 							/>
 						}
 					/>
-					<Menu.Popup side="bottom" align="start">
+					<Menu.Popup aria-label={ siteName } { ...actions.shortcuts }>
 						<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
 					</Menu.Popup>
 				</Menu.Root>
 			</SidebarMenuActions>
+			{ actions.removeDialog }
 			<SiteChats
 				site={ site }
 				chats={ chats }
@@ -188,9 +198,9 @@ export function LiveSiteSection( {
 						: undefined
 				}
 				onOpenDraft={ actions.newChat }
-				onReorderChats={ onReorderChats }
+				onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
 				onSiteOpen={ onSiteOpen }
 			/>
 		</SidebarMenuItem>
 	);
-}
+} );

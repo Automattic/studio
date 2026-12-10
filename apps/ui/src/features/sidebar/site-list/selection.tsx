@@ -1,7 +1,7 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { VisuallyHidden, Menu } from '@studio/ds';
 import { ArchiveIcon, PinIcon, EyeIcon, TrashIcon, UnpinIcon, EyeOffIcon } from '@studio/ds/icons';
-import { useLocation, useParams, useRouter } from '@tanstack/react-router';
+import { useParams, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut, isAppleOS } from '@wordpress/keycodes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -11,9 +11,8 @@ import { useSessions, useUpdateSessionMetadata } from '@/data/queries/use-sessio
 import { chatPinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
 import { useLeaveArchivedChat } from '@/features/chats';
-import { useDeleteBlockedReason, DeleteSiteDialog } from '@/features/sites';
+import { useDeleteBlockedReason, DeleteSiteDialog, SiteSectionSubmenu } from '@/features/sites';
 import { isShortcut } from '@/lib/keyboard';
-import { SiteSectionSubmenu } from './custom-sections';
 import styles from './style.module.css';
 import type {
 	KeyboardEvent,
@@ -40,14 +39,17 @@ const SelectionContext = createContext< {
 	deleteSites: () => {},
 } );
 
+// On its own, so rows render again when the selection changes and not when its provider does.
+const SelectedRowsContext = createContext< string[] | null >( null );
+
 /** Whether rows are being multi-selected, which holds off dragging them. */
 export function useIsSelecting() {
-	return !! useContext( SelectionContext ).selection;
+	return !! useContext( SelectedRowsContext );
 }
 
 /** Props for a selectable row: its key, and whether it's part of the selection. */
 export function useSelectableRow( key: string ) {
-	const { selection } = useContext( SelectionContext );
+	const selection = useContext( SelectedRowsContext );
 	return {
 		[ KEY_ATTRIBUTE ]: key,
 		'data-selected': selection?.includes( key ) || undefined,
@@ -56,13 +58,13 @@ export function useSelectableRow( key: string ) {
 
 /** The row button's `aria-pressed` while rows are being multi-selected. */
 export function useRowPressed( key: string ) {
-	const { selection } = useContext( SelectionContext );
+	const selection = useContext( SelectedRowsContext );
 	return selection ? selection.includes( key ) : undefined;
 }
 
 /** Whether right-clicking this row should act on a multi-row selection. */
 export function useIsBulkTarget( key: string ) {
-	const { selection } = useContext( SelectionContext );
+	const selection = useContext( SelectedRowsContext );
 	return !! selection && selection.length > 1 && selection.includes( key );
 }
 
@@ -91,7 +93,8 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 	const anchor = useRef< string | null >( null );
 	const root = useRef< HTMLDivElement >( null );
 	const router = useRouter();
-	const href = useLocation( { select: ( location ) => location.href } );
+	// Where the user was when they asked to delete, to leave them be if they moved on since.
+	const deletingFrom = useRef< string | null >( null );
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const { data: sites } = useSites();
 	const { data: sessions } = useSessions();
@@ -119,6 +122,10 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 			const kept = current?.filter( ( key ) => ! keys.includes( key ) );
 			return kept?.length ? kept : null;
 		} );
+	}
+	function deleteSites( ids: string[] ) {
+		deletingFrom.current = router.state.location.href;
+		setDeleting( ids );
 	}
 	function reselect( keys: string[] ) {
 		if ( keys.length ) {
@@ -207,9 +214,7 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 	const viewing = sessions?.find( ( session ) => session.id === params.sessionId );
 
 	return (
-		<SelectionContext.Provider
-			value={ { selection, clear, deselect, reselect, deleteSites: setDeleting } }
-		>
+		<SelectionContext.Provider value={ { selection, clear, deselect, reselect, deleteSites } }>
 			<div
 				ref={ root }
 				className={ styles.selection }
@@ -223,7 +228,9 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 					}
 				} }
 			>
-				{ children }
+				<SelectedRowsContext.Provider value={ selection }>
+					{ children }
+				</SelectedRowsContext.Provider>
 				<VisuallyHidden role="status">
 					{ selection ? describeSelection( selection ) : '' }
 				</VisuallyHidden>
@@ -239,7 +246,7 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 							( site.id === params.siteId ||
 								( viewing && aiSessionBelongsToSite( viewing, site ) ) )
 					);
-					if ( viewingDeleted && router.state.location.href === href ) {
+					if ( viewingDeleted && router.state.location.href === deletingFrom.current ) {
 						void router.navigate( { to: '/' } );
 					}
 				} }

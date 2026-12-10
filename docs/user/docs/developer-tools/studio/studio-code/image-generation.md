@@ -19,7 +19,7 @@ Anthropic, GitHub Copilot, OpenRouter, and local models don’t make images.
 
 **Image generation provider**, in **Settings → Models**, sets which provider makes images. On **Auto**, the default, WordPress Studio Code uses the chat’s provider when it makes images. Otherwise it uses the first connected provider that does, in the order listed above. If no connected provider makes images, image generation is off.
 
-When another agent uses WordPress Studio over [MCP](https://wordpress.studio/docs/mcp-on-studio/), it gets the same image generation, from **Image generation provider** or the first connected provider that makes images. Codex is the exception: it makes site images with its own `image_gen` tool, on your Codex plan.
+When another agent uses WordPress Studio over [MCP](https://wordpress.studio/docs/mcp-on-studio/), it gets the same image generation, from **Image generation provider** or the first connected provider that makes images. If `studio mcp` can’t check that provider when it starts, for example because the agent app’s sandbox keeps it from writing to `~/.studio`, it starts with its other tools and without image generation. Codex is the exception: it makes site images with its own `image_gen` tool, on your Codex plan.
 
 ## Ask for images
 

@@ -1,4 +1,4 @@
-import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
+import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { Alert, AlertActions, AlertDescription, AlertTitle, Button } from '@studio/ds';
 import { CheckIcon, TriangleAlertIcon, XIcon } from '@studio/ds/icons';
 import { memo } from 'react';
@@ -24,7 +24,10 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 	const [ approve, decline ] = question.options;
 	const picked = question.options.find( ( option ) => option.label === pickedLabel );
 	// What the user wrote instead of choosing, which declined the action.
-	const reply = ! picked && pickedLabel !== STOPPED_WITHOUT_ANSWER ? pickedLabel : undefined;
+	const reply =
+		! picked && pickedLabel !== STOPPED_WITHOUT_ANSWER && pickedLabel !== SKIPPED_QUESTION
+			? pickedLabel
+			: undefined;
 	return (
 		<Alert
 			variant="warning"

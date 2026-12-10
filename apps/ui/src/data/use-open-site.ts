@@ -6,7 +6,7 @@ import { useConnector } from '@/data/core';
 import { resumeChat } from '@/data/last-visited';
 import { useSessions } from '@/data/queries/use-sessions';
 import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import type { SiteDetails } from '@/data/core';
 
@@ -29,7 +29,7 @@ export function useOpenSite( { animateSelection = true } = {} ) {
 	const navigate = useNavigate();
 	const connector = useConnector();
 	const { data: sessions } = useSessions();
-	const preview = useOptionalSessionPreviewUI();
+	const preview = useSessionPreviewActions();
 
 	return ( site: SiteDetails ) => {
 		if ( animateSelection ) {
@@ -54,7 +54,7 @@ export function useOpenSite( { animateSelection = true } = {} ) {
 }
 
 export function useRevealSiteChat() {
-	const preview = useOptionalSessionPreviewUI();
+	const preview = useSessionPreviewActions();
 	const setOpen = preview?.setOpen;
 	const setChatHidden = preview?.setChatHidden;
 	return useCallback(

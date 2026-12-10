@@ -40,7 +40,7 @@ import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
 import { updateDomainInHosts } from 'cli/lib/hosts-file';
 import { validateSupportedPhpVersion } from 'cli/lib/php-versions';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
-import { withSiteOperation } from 'cli/lib/site-operations';
+import { markSiteRestarting, withSiteOperation } from 'cli/lib/site-operations';
 import { setupCustomDomain } from 'cli/lib/site-utils';
 import {
 	isServerRunning,
@@ -74,12 +74,8 @@ export interface SetCommandOptions {
 }
 
 // Installing WordPress writes wp-config.php and creates the database. A site with neither (one an
-// older `site create --no-start` left) can't boot WP-CLI. Pulled/imported sites keep their config
-// outside the site directory, so they never count as unprovisioned.
+// older `site create --no-start` left) can't boot WP-CLI.
 async function isUnprovisionedSite( site: ConfigSite ): Promise< boolean > {
-	if ( site.runtimeBlueprintPath ) {
-		return false;
-	}
 	const [ hasConfig, hasDatabase ] = await Promise.all( [
 		pathExists( path.join( site.path, 'wp-config.php' ) ),
 		pathExists( path.join( site.path, 'wp-content', 'database', '.ht.sqlite' ) ),
@@ -401,6 +397,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 
 		if ( needsRestart && wasRunning ) {
 			logger.reportStart( LoggerAction.STOP_SITE, __( 'Stopping WordPress server…' ) );
+			await markSiteRestarting( site.id );
 			await stopWordPressServer( site.id );
 			logger.reportSuccess( __( 'WordPress server stopped' ) );
 		}

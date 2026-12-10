@@ -52,6 +52,15 @@ export enum SiteCommandLoggerAction {
 	DELETE_FILES = 'deleteFiles',
 	CHECKING_DEPENDENCY_UPDATES = 'checkingDependencyUpdates',
 	ENSURE_PHP_BINARY = 'ensurePhpBinary',
+	SAVE_CHECKPOINT = 'saveCheckpoint',
+}
+
+export enum CheckpointCommandLoggerAction {
+	SAVE = 'saveCheckpoint',
+	RESTORE = 'restoreCheckpoint',
+	DELETE = 'deleteCheckpoint',
+	STOP_SITE = 'stopSite',
+	START_SITE = 'startSite',
 }
 
 export enum PullCommandLoggerAction {
@@ -67,6 +76,7 @@ export enum PullCommandLoggerAction {
 	START_SITE = 'startSite',
 	IMPORT_SQL = 'importSql',
 	URL_REWRITE = 'urlRewrite',
+	SAVE_CHECKPOINT = 'saveCheckpoint',
 }
 
 export enum BlueprintCommandLoggerAction {
@@ -90,4 +100,5 @@ export enum SyncCommandLoggerAction {
 	START_SITE = 'startSite',
 	DOWNLOAD = 'download',
 	IMPORT = 'import',
+	SAVE_CHECKPOINT = 'saveCheckpoint',
 }

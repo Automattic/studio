@@ -78,6 +78,25 @@ export function createFakeHost( sitesRoot = '/sites' ): StudioAgentHost {
 			request: vi.fn( async () => ( {} ) ),
 			payloadsDirectory: '/payloads',
 		},
+		domains: {
+			search: vi.fn( async () => [] ),
+			check: vi.fn( async () => [] ),
+			list: vi.fn( async () => [] ),
+			add: vi.fn( async ( domain: string ) => ( {
+				domain,
+				kind: 'register' as const,
+				onItsOwn: true,
+				checkoutUrl: 'https://wordpress.com/checkout/no-site',
+			} ) ),
+			setPrimary: vi.fn( async () => {} ),
+			dns: vi.fn( async () => [] ),
+			updateDns: vi.fn( async () => ( { records: [] } ) ),
+			nameservers: vi.fn( async () => ( {
+				current: [ 'ns1.wordpress.com', 'ns2.wordpress.com' ],
+				provider: [ 'ns1.wordpress.com', 'ns2.wordpress.com' ],
+				usesProvider: true,
+			} ) ),
+		},
 		tracks: {
 			record: vi.fn( async () => {} ),
 		},

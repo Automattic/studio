@@ -2,7 +2,7 @@ import { SidebarIconButton, Menu } from '@studio/ds';
 import { ChatIcon, FilterIcon, GlobeIcon, PinIcon, PlusIcon, SortIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useContext } from 'react';
-import { SiteSectionContext } from './custom-sections';
+import { SiteSectionContext } from '@/features/sites';
 import styles from './style.module.css';
 import type { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import type { ReactNode } from 'react';

@@ -93,7 +93,7 @@ it.each( [ 'slash', 'palette' ] )(
 			}
 			fireEvent.click(
 				await screen.findByRole( 'option', {
-					name: source === 'palette' ? 'Toggle panel' : 'Toggle panel Show or hide the side panel.',
+					name: 'Toggle panel',
 				} )
 			);
 			expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();

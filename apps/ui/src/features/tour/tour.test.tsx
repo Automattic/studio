@@ -666,7 +666,7 @@ describe( 'interactive tour', () => {
 		await user.click( within( providerTip ).getByRole( 'button', { name: 'Got it' } ) );
 		expect(
 			within( screen.getByRole( 'tabpanel', { name: 'Models' } ) ).getByRole( 'button', {
-				name: 'Connect to WordPress.com',
+				name: 'Log in or create account',
 			} )
 		).toHaveFocus();
 		expect( screen.queryByRole( 'dialog', { name: 'Get ready to chat' } ) ).not.toBeInTheDocument();
@@ -714,7 +714,7 @@ describe( 'interactive tour', () => {
 		await user.click( within( providerTip ).getByRole( 'button', { name: 'Got it' } ) );
 		await user.click(
 			within( screen.getByRole( 'tabpanel', { name: 'Models' } ) ).getByRole( 'button', {
-				name: 'Connect to WordPress.com',
+				name: 'Log in or create account',
 			} )
 		);
 
@@ -877,7 +877,8 @@ describe( 'interactive tour', () => {
 				{ sites: [ makeSite( { running: width === 500 } ) ] }
 			);
 			const { history, user } = renderApp( { connector, path: '/sites/site-1' } );
-			await waitFor( () => expect( connector.listenerCount( 'onReplayTour' ) ).toBe( 1 ) );
+			// A replay does nothing until the sites have loaded.
+			await screen.findAllByText( 'My site' );
 			act( () => connector.emit( 'onReplayTour' ) );
 			const sidebarTip = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
 			await waitFor( () =>

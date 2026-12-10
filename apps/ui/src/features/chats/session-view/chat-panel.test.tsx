@@ -2,6 +2,7 @@ import { composerText, setComposerText } from '@/test/composer-input';
 import { ADD_PAYMENT_METHOD_URL } from '@studio/common/lib/studio-assistant-quota';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '@/test/deferred';
 import { createModelChangeEntry } from '@/data/queries/use-sessions';
 import {
 	changeAnnotation,
@@ -110,6 +111,7 @@ async function setupChat( {
 					costCap: 100,
 					allowanceRemaining: 100,
 					purchasedRemaining: 0,
+					emailVerified: true,
 					hasPaymentMethod: true,
 					...quota,
 				} as StudioAssistantQuota;
@@ -180,7 +182,7 @@ describe( 'Composer site controls', () => {
 	it( 'omits preview annotation when the connector cannot annotate the site', async () => {
 		const { connector, input } = await setupChat( { running: true, annotatePreview: false } );
 		setComposerText( input, '/annotate' );
-		expect( screen.queryByRole( 'option', { name: /^Annotate / } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'option', { name: 'Annotate' } ) ).not.toBeInTheDocument();
 		expect( getSiteAnnotations( SITE_ID ).active ).toBe( false );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 	} );
@@ -195,7 +197,7 @@ describe( 'Composer site controls', () => {
 					source === 'slash' ? 'Keep this draft /annotate' : 'Keep this draft'
 				);
 				if ( source === 'menu' ) fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-				const options = await screen.findAllByRole( 'option', { name: /^Annotate / } );
+				const options = await screen.findAllByRole( 'option', { name: 'Annotate' } );
 				expect( options ).toHaveLength( 1 );
 				if ( source === 'slash' ) fireEvent.keyDown( input, { key: 'Enter' } );
 				else fireEvent.click( options[ 0 ] );
@@ -215,7 +217,7 @@ describe( 'Composer site controls', () => {
 		const { connector, input } = await setupChat();
 		connector.startSite.mockRejectedValueOnce( new Error( 'Unable to start' ) );
 		setComposerText( input, '/annotate' );
-		await screen.findByRole( 'option', { name: /^Annotate / } );
+		await screen.findByRole( 'option', { name: 'Annotate' } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( SITE_ID ) );
 		await waitFor( () => expect( getSiteAnnotations( SITE_ID ).active ).toBe( false ) );
@@ -225,7 +227,7 @@ describe( 'Composer site controls', () => {
 	it( 'asks to connect a provider before enabling annotations', async () => {
 		const { connector, input } = await setupChat( { signedIn: false, hasAnthropicApiKey: false } );
 		setComposerText( input, '/annotate' );
-		await screen.findByRole( 'option', { name: /^Annotate / } );
+		await screen.findByRole( 'option', { name: 'Annotate' } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await screen.findByRole( 'dialog' );
 		expect( getSiteAnnotations( SITE_ID ).active ).toBe( false );
@@ -358,6 +360,27 @@ describe( 'Composer access notices', () => {
 		);
 		expect( composerText( input ) ).toBe( 'Preserve this draft' );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
+	} );
+
+	it( 'asks an unverified account to verify its email, not to add credits', async () => {
+		const { connector } = await setupChat( {
+			quota: { emailVerified: false, allowanceRemaining: 0, purchasedRemaining: 0 },
+		} );
+		const alert = await notice();
+		expect( alert ).toHaveTextContent( 'Verify your email to use WordPress.com AI.' );
+		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
+		expect(
+			within( alert ).queryByRole( 'button', { name: 'Add credits' } )
+		).not.toBeInTheDocument();
+
+		connector.getStudioAssistantQuota.mockResolvedValue( {
+			...( await connector.getStudioAssistantQuota() )!,
+			emailVerified: true,
+			allowanceRemaining: 100,
+		} );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Refresh' } ) );
+		await waitFor( () => expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument() );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	} );
 
 	it( 'pairs the payment notice with only Set up', async () => {
@@ -608,15 +631,18 @@ describe( 'Chat target selection', () => {
 		{ signedIn: false, hasAnthropicApiKey: true },
 		{ signedIn: true, hasAnthropicApiKey: true },
 	] )( 'only lists models for connected providers: %j', async ( connections ) => {
-		const { input, history } = await setupChat( connections );
+		const { input, history, user } = await setupChat( connections );
 		if ( ! connections.signedIn && ! connections.hasAnthropicApiKey ) {
 			expect( screen.queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-			await screen.findByRole( 'option', { name: /^Connect more providers/ } );
+			await screen.findByRole( 'option', { name: 'Add models…' } );
 			expect( screen.queryByRole( 'option', { name: /^Choose model/ } ) ).not.toBeInTheDocument();
-			fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
+			await user.keyboard( '{Escape}' );
 			setComposerText( input, '/model' );
+			expect( await screen.findByRole( 'option', { name: 'Add models…' } ) ).toBeVisible();
 			expect( screen.queryByRole( 'option', { name: /^Choose model/ } ) ).not.toBeInTheDocument();
+			setComposerText( input, '' );
+			await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
 			return;
 		}
 		const modelButton = screen.getByRole( 'button', { name: 'Model' } );
@@ -981,7 +1007,13 @@ describe( 'Chat pane context menu', () => {
 } );
 
 describe( 'Chat attachment drop target', () => {
+	afterEach( () => clearComposerDrafts() );
 	const frame = () => document.querySelector( '[data-chat-transcript]' )!;
+	const browserDrag = ( html: string, url: string ) => ( {
+		types: [ 'text/html', 'text/uri-list' ],
+		files: [],
+		getData: ( type: string ) => ( type === 'text/html' ? html : url ),
+	} );
 
 	it( 'attaches a file once from the chat body and keeps it inside the composer', async () => {
 		const { input } = await setupChat();
@@ -1027,6 +1059,61 @@ describe( 'Chat attachment drop target', () => {
 			} );
 			expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
 		}
+	} );
+
+	it( 'waits for a dragged web image before sending the draft with its attachment', async () => {
+		const { connector, input } = await setupChat( { provider: 'anthropic', running: true } );
+		const download = deferred< Blob >();
+		connector.downloadChatImage.mockReturnValueOnce( download.promise );
+		setComposerText( input, 'Describe this image' );
+		const source = 'https://images.example.com/photo.png';
+		const page = 'https://example.com/gallery';
+		const dataTransfer = browserDrag( `<a href="${ page }"><img src="${ source }"></a>`, page );
+		fireEvent.dragEnter( input, { dataTransfer } );
+		expect( screen.getByText( 'Drop to attach' ) ).toBeInTheDocument();
+		expect( fireEvent.drop( input, { dataTransfer } ) ).toBe( false );
+		const send = screen.getByRole( 'button', { name: 'Send message' } );
+		expect( send ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( screen.getByRole( 'status', { name: 'Attaching image…' } ) ).toBeVisible();
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+
+		download.resolve( new Blob( [ 'image' ], { type: 'image/png' } ) );
+		expect( await screen.findByRole( 'listitem', { name: /^photo.png,/ } ) ).toBeVisible();
+		expect( send ).not.toHaveAttribute( 'aria-disabled', 'true' );
+		expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
+		expect( connector.downloadChatImage ).toHaveBeenCalledExactlyOnceWith( source );
+		expect( connector.getFilePath ).not.toHaveBeenCalled();
+		expect( composerText( input ) ).toBe( 'Describe this image' );
+		fireEvent.click( send );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		expect( connector.continueSession.mock.calls[ 0 ].slice( 1, 3 ) ).toEqual( [
+			'Describe this image',
+			expect.objectContaining( {
+				images: [ expect.objectContaining( { mimeType: 'image/png' } ) ],
+			} ),
+		] );
+	} );
+
+	it( 'attaches embedded image data directly and leaves ordinary links alone', async () => {
+		const { connector } = await setupChat();
+		const page = 'https://example.com/';
+		const link = browserDrag( `<a href="${ page }">Example</a>`, page );
+		expect( fireEvent.drop( frame(), { dataTransfer: link } ) ).toBe( true );
+		fireEvent.drop( frame(), {
+			dataTransfer: browserDrag( '', 'data:image/gif;base64,R0lGODlh' ),
+		} );
+		expect( await screen.findByRole( 'listitem', { name: /^image.gif,/ } ) ).toBeVisible();
+		expect( connector.downloadChatImage ).not.toHaveBeenCalled();
+	} );
+
+	it( 'reports an oversized image supplied as a browser URL', async () => {
+		const { connector } = await setupChat();
+		connector.downloadChatImage.mockResolvedValueOnce( 'too-large' );
+		fireEvent.drop( frame(), {
+			dataTransfer: browserDrag( '', 'https://example.com/photo.webp?size=original' ),
+		} );
+		expect( await screen.findByText( 'Images must be 5 MB or smaller' ) ).toBeVisible();
 	} );
 } );
 

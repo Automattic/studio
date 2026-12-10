@@ -41,6 +41,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 		sitesRoot: STUDIO_SITES_ROOT,
 		port: argv.port as number | undefined,
 		uiDist,
+		allowImageDownloads: true,
 		// The CLI wrapper owns the opt-out and the common props.
 		recordTracksEvent,
 		capturePreview,

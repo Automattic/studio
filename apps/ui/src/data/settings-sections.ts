@@ -4,6 +4,7 @@ import {
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
+	ClockIcon,
 	CodeIcon,
 	ExternalLinkIcon,
 	SparklesIcon,
@@ -42,7 +43,13 @@ const STUDIO_SECTIONS = [
 	'instructions',
 	'keyboard',
 ] as const;
-const SITE_SECTIONS = [ 'site', 'development', 'site-skills', 'site-instructions' ] as const;
+const SITE_SECTIONS = [
+	'site',
+	'development',
+	'site-skills',
+	'site-instructions',
+	'site-checkpoints',
+] as const;
 
 export type SettingsSectionId =
 	| ( typeof STUDIO_SECTIONS )[ number ]
@@ -133,6 +140,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			label: __( 'General' ),
 			icon: SettingsIcon,
 			settings: [
+				setting( 'section', __( 'WordPress.com account' ), '', 'wpcom-account' ),
 				{
 					...setting(
 						'navigate',
@@ -149,6 +157,15 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					'language',
 					EarthIcon
 				),
+				{
+					...setting(
+						'navigate',
+						__( 'Save checkpoints automatically' ),
+						__( 'Save each site before a chat message, a pull or an import, so you can go back.' ),
+						'checkpoints-enabled'
+					),
+					aliases: [ __( 'Checkpoints' ), __( 'Restore' ), __( 'Rollback' ) ],
+				},
 				setting(
 					'navigate',
 					__( 'Default code editor' ),
@@ -665,6 +682,13 @@ function getSiteSections(): Section[] {
 				setting( 'section', __( 'Instructions on this site' ), '', 'site-agent-instructions' ),
 			],
 		},
+		{
+			id: 'site-checkpoints',
+			label: __( 'Checkpoints' ),
+			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
+			icon: ClockIcon,
+			settings: [ setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ) ],
+		},
 	];
 }
 
@@ -684,12 +708,16 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'xdebug',
 ] );
 
+const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
+
 export interface SectionCapabilities {
 	signedIn?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	// The host keeps the user's skills for all sites.
 	globalSkills?: boolean;
+	// The host saves and restores sites' checkpoints.
+	checkpoints?: boolean;
 }
 
 export function getSections(
@@ -699,14 +727,17 @@ export function getSections(
 		localMachine = true,
 		loopbackSignIn = true,
 		globalSkills = true,
+		checkpoints = true,
 	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
-	if ( localMachine && loopbackSignIn && globalSkills ) {
+	if ( localMachine && loopbackSignIn && globalSkills && checkpoints ) {
 		return sections;
 	}
 	const shown = ( id = '' ) =>
-		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) && ( globalSkills || id !== 'skills' );
+		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
+		( globalSkills || id !== 'skills' ) &&
+		( checkpoints || ! CHECKPOINT_IDS.has( id ) );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
 		.map( ( section ) => ( {

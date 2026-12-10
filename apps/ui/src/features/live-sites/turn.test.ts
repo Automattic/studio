@@ -15,7 +15,7 @@ const STREAM = [
 
 function play( events: TurnEvent[] ) {
 	const states: TurnState[] = [];
-	let state = startTurn();
+	let state = startTurn( 'turn' );
 	for ( const event of events ) {
 		state = reduceTurn( state, event );
 		states.push( state );
@@ -43,7 +43,7 @@ describe( 'a site agent turn', () => {
 			step: null,
 			replies: [ 'Updating the site title.', 'The site title is now **Corner Bakery**.' ],
 		} );
-		expect( getTurnMessages( completed, () => 'id' ).map( ( message ) => message.text ) ).toEqual( [
+		expect( getTurnMessages( completed ).map( ( message ) => message.text ) ).toEqual( [
 			'Updating the site title.',
 			'The site title is now **Corner Bakery**.',
 		] );
@@ -60,10 +60,10 @@ describe( 'a site agent turn', () => {
 			status: 'failed',
 			error: 'The agent is still working on your previous request.',
 		} );
-		expect( getTurnMessages( last, () => 'id' ) ).toEqual( [
-			{ id: 'id', role: 'agent', text: 'Starting.' },
+		expect( getTurnMessages( last ) ).toEqual( [
+			{ id: 'turn-0', role: 'agent', text: 'Starting.' },
 			{
-				id: 'id',
+				id: 'turn-error',
 				role: 'agent',
 				text: 'The agent is still working on your previous request.',
 				failed: true,

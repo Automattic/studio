@@ -44,7 +44,7 @@ import { isElectron, WebviewSurface } from '@/features/sites';
 import { LiveSitesHeader } from './live-sites-header';
 import styles from './style.module.css';
 import { useSiteAgentTurn } from './use-site-agent-turn';
-import type { TurnState } from './turn';
+import { getTurnMessages, isTurnOver, type TurnState } from './turn';
 import type { ClipboardEvent, FormEvent, KeyboardEvent } from 'react';
 
 // The server takes these image types only; other files need server support first.
@@ -100,19 +100,12 @@ function Message( { message, previews }: { message: LiveSiteMessage; previews?: 
 	);
 }
 
-function RunningTurn( { turn }: { turn: TurnState } ) {
+function TurnStep( { turn }: { turn: TurnState } ) {
 	return (
-		<>
-			{ turn.replies.map( ( text, index ) => (
-				<div key={ index } className={ styles.agentMessage }>
-					<Markdown>{ text }</Markdown>
-				</div>
-			) ) }
-			<div className={ styles.step } role="status">
-				<Spinner />
-				<span>{ turn.step ?? __( 'Working on your site…' ) }</span>
-			</div>
-		</>
+		<div className={ styles.step } role="status">
+			<Spinner />
+			<span>{ turn.step ?? __( 'Working on your site…' ) }</span>
+		</div>
 	);
 }
 
@@ -137,10 +130,18 @@ function Workspace( { site }: { site: LiveSite } ) {
 	const connector = useConnector();
 	const navigate = useNavigate();
 	const conversation = useLiveSitesState().conversations[ site.blogId ];
-	const messages = conversation?.messages ?? [];
+	const stored = conversation?.messages ?? [];
 	const [ reloadNonce, setReloadNonce ] = useState( 0 );
 	const reload = useCallback( () => setReloadNonce( ( nonce ) => nonce + 1 ), [] );
 	const { turn, send, cancel, imagePreviews } = useSiteAgentTurn( site.blogId, reload );
+	// What the running turn has said so far, under the ids it's stored with when the turn ends.
+	const storedIds = new Set( stored.map( ( message ) => message.id ) );
+	const messages = turn
+		? [
+				...stored,
+				...getTurnMessages( turn ).filter( ( message ) => ! storedIds.has( message.id ) ),
+		  ]
+		: stored;
 	const [ draft, setDraft ] = useState( '' );
 	const transcriptRef = useRef< HTMLDivElement >( null );
 	const fileInputRef = useRef< HTMLInputElement >( null );
@@ -171,7 +172,7 @@ function Workspace( { site }: { site: LiveSite } ) {
 	useEffect( () => {
 		const transcript = transcriptRef.current;
 		if ( transcript ) transcript.scrollTop = transcript.scrollHeight;
-	}, [ messages.length, turn ] );
+	}, [ messages.length, turn?.step ] );
 
 	const submit = ( event?: FormEvent ) => {
 		event?.preventDefault();
@@ -241,7 +242,7 @@ function Workspace( { site }: { site: LiveSite } ) {
 								previews={ imagePreviews[ message.id ] }
 							/>
 						) ) }
-						{ turn ? <RunningTurn turn={ turn } /> : null }
+						{ turn && ! isTurnOver( turn ) ? <TurnStep turn={ turn } /> : null }
 					</div>
 					<form className={ styles.composer } onSubmit={ submit }>
 						{ attachments.length ? (

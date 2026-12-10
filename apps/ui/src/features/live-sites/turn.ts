@@ -6,6 +6,9 @@ import type { LiveSiteMessage } from '@/data/live-sites';
 type TurnStatus = 'running' | 'completed' | 'failed' | 'cancelled';
 
 export interface TurnState {
+	// Prefixes the ids of the messages the turn leaves, so a reply keeps its id from the stream
+	// to the stored conversation and stays the same element on screen.
+	id: string;
 	status: TurnStatus;
 	// The step the agent is taking now, shown as a status line while it runs.
 	step: string | null;
@@ -16,8 +19,8 @@ export interface TurnState {
 
 export type TurnEvent = SiteAgentEvent | { type: 'cancelled' };
 
-export function startTurn(): TurnState {
-	return { status: 'running', step: null, replies: [], error: null };
+export function startTurn( id: string = crypto.randomUUID() ): TurnState {
+	return { id, status: 'running', step: null, replies: [], error: null };
 }
 
 export function isTurnOver( state: TurnState ) {
@@ -47,17 +50,14 @@ export function reduceTurn( state: TurnState, event: TurnEvent ): TurnState {
 }
 
 // The messages a finished turn leaves in the conversation.
-export function getTurnMessages(
-	state: TurnState,
-	createId: () => string = () => crypto.randomUUID()
-): LiveSiteMessage[] {
-	const messages: LiveSiteMessage[] = state.replies.map( ( text ) => ( {
-		id: createId(),
+export function getTurnMessages( state: TurnState ): LiveSiteMessage[] {
+	const messages: LiveSiteMessage[] = state.replies.map( ( text, index ) => ( {
+		id: `${ state.id }-${ index }`,
 		role: 'agent',
 		text,
 	} ) );
 	if ( state.error ) {
-		messages.push( { id: createId(), role: 'agent', text: state.error, failed: true } );
+		messages.push( { id: `${ state.id }-error`, role: 'agent', text: state.error, failed: true } );
 	}
 	return messages;
 }

@@ -236,6 +236,7 @@ describe( 'Studio workspace', () => {
 			sites: [ site( { running: true } ) ],
 			path: '/sites/one/new',
 			overrides: {
+				authenticate: async () => {},
 				capabilities: {
 					annotatePreview: true,
 					nativeFolderPicker: true,
@@ -262,9 +263,19 @@ describe( 'Studio workspace', () => {
 			await waitFor( () => expect( annotate ).toBeEnabled() );
 			fireEvent.click( annotate );
 
-			expect(
-				await screen.findByRole( 'dialog', { name: 'Put your feedback to work' } )
-			).toBeVisible();
+			const dialog = await screen.findByRole( 'dialog', { name: 'Put your feedback to work' } );
+			const accountAction = within( dialog ).getByRole( 'button', {
+				name: 'Log in or create account',
+			} );
+			fireEvent.click( accountAction );
+			await waitFor( () =>
+				expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
+					true,
+					'assistant_tab',
+					expect.objectContaining( { placement: 'annotation', account_choice: 'browser' } )
+				)
+			);
+			expect( dialog ).toBeVisible();
 			expect( connector.createSession ).not.toHaveBeenCalled();
 			expect( getSiteAnnotations( 'one' ).notes[ 0 ].comment ).toBe( 'Make this heading larger' );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Choose a different provider' } ) );

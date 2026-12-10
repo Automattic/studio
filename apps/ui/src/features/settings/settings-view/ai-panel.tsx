@@ -1,8 +1,6 @@
 import { getAiProviderOptions, getProviderConnectMethods } from '@/features/model-presentation';
 import { SettingsHelpLink } from '../settings-help-link';
 import { Button, FeaturePopover } from '@studio/ds';
-import { useOffline } from '@studio/ds/hooks';
-import { ExternalLinkIcon } from '@studio/ds/icons';
 import { getProviderAccountLabel, type AiProviderId } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { Fragment, useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
@@ -14,7 +12,7 @@ import {
 	useConnectProvider,
 	useSetAiProvider,
 } from '@/data/queries/use-ai-settings';
-import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
+import { useAuthUser, useWordPressAccountAction } from '@/data/queries/use-auth-user';
 import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { useTourTracking } from '@/data/tour-analytics';
 import { ProviderLogo } from '@/features/account';
@@ -23,7 +21,6 @@ import { ModelProviderStatus } from './model-provider-status';
 import { ProviderGroups } from './provider-groups';
 import { PinnedModels, FixedProviderModels, ProviderModels } from './provider-models';
 import { SettingsGroup, SettingsRow } from './rows';
-import styles from './style.module.css';
 
 export function AiProviders( {
 	Defaults,
@@ -48,7 +45,7 @@ export function AiProviders( {
 	const connector = useConnector();
 	const origin = getProviderIntent( connector );
 	const { loopbackSignIn } = connector.capabilities;
-	const { promptRef, ...login } = useLogin( {
+	const { promptRef, ...account } = useWordPressAccountAction( {
 		source: 'settings',
 		analytics: {
 			placement: 'settings_ai',
@@ -56,10 +53,9 @@ export function AiProviders( {
 			journey_id: origin?.journey_id,
 		},
 		scope: origin?.scope,
-		trackExposure: ! user && ! userLoading,
+		trackExposure: user === null,
 	} );
 	const setProvider = useSetAiProvider();
-	const isOffline = useOffline();
 	const [ wpcomRequested, setWpcomRequested ] = useState< 'settings' | 'tour' >();
 
 	const { data: progress } = useTourProgress();
@@ -78,7 +74,7 @@ export function AiProviders( {
 		!! connectButton &&
 		! user &&
 		! userLoading &&
-		! isOffline &&
+		! account.offlineMessage &&
 		isTourConnection &&
 		dismissedJourney !== origin?.journey_id;
 	const trackTour = useTourTracking( 'wpcom-connect', tourOpen );
@@ -169,18 +165,16 @@ export function AiProviders( {
 										<ModelProviderStatus detail={ user.email } />
 									) : (
 										<>
-											{ __( 'Sign in for free starter AI credits.' ) }{ ' ' }
+											{ account.offlineMessage ?? __( 'Get free starter AI credits.' ) }{ ' ' }
 											<SettingsHelpLink docsLinksKey="docsWordPressComProvider" />
 										</>
 									)
 								}
-								error={ login.error?.message }
+								error={ user === null ? account.error?.message : undefined }
 							>
 								<Button
-									className={ styles.externalConnect }
-									disabled={ userLoading || ( ! user && isOffline ) }
+									disabled={ userLoading || ( ! user && !! account.offlineMessage ) }
 									ref={ connectRef }
-									aria-label={ user ? undefined : __( 'Connect to WordPress.com' ) }
 									onClick={ () => {
 										if ( user ) {
 											onManageCredits();
@@ -189,7 +183,7 @@ export function AiProviders( {
 										if ( isTourConnection ) trackTour( 'connect' );
 										dismissTour();
 										setWpcomRequested( isTourConnection ? 'tour' : 'settings' );
-										login.mutate( undefined, {
+										account.mutate( undefined, {
 											onError: () => {
 												if ( isTourConnection ) trackTour( 'authentication_failed' );
 												setWpcomRequested( undefined );
@@ -197,8 +191,7 @@ export function AiProviders( {
 										} );
 									} }
 								>
-									{ user ? __( 'View usage' ) : __( 'Connect' ) }
-									{ ! user ? <ExternalLinkIcon data-icon="inline-end" /> : null }
+									{ user ? __( 'View usage' ) : account.label }
 								</Button>
 								{ tourOpen && connectButton ? (
 									<FeaturePopover.Root

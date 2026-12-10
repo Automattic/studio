@@ -238,6 +238,7 @@ export function SettingsSelect< TValue extends string >( {
 	variant,
 	placeholder,
 	disabled,
+	wrapLabel = false,
 	onChange,
 }: {
 	label: string;
@@ -246,6 +247,7 @@ export function SettingsSelect< TValue extends string >( {
 	variant?: ComponentProps< typeof SelectTrigger >[ 'variant' ];
 	placeholder?: string;
 	disabled?: boolean;
+	wrapLabel?: boolean;
 	onChange: ( value: TValue ) => void;
 } ) {
 	const control = useContext( SettingsRowContext );
@@ -261,7 +263,12 @@ export function SettingsSelect< TValue extends string >( {
 				}
 			} }
 		>
-			<SelectTrigger aria-label={ label } variant={ variant } { ...control }>
+			<SelectTrigger
+				aria-label={ label }
+				variant={ variant }
+				className={ wrapLabel ? styles.wrapSelectLabel : undefined }
+				{ ...control }
+			>
 				<SelectValue
 					placeholder={ placeholder }
 					data-icon={ selected?.icon ? 'inline-start' : undefined }

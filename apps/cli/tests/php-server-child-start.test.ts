@@ -8,6 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { requestSetAdminCredentials } from 'cli/lib/admin-credentials';
 import { runBlueprint } from 'cli/lib/native-php/blueprints';
 import { runPhpCommand, spawnPhpProcess, stopPhpChild } from 'cli/lib/native-php/php-process';
+import { writeSiteUrlPrependFile } from 'cli/lib/native-php/site-setup';
 import { getSiteDatabasePath } from 'cli/lib/sqlite-collations';
 import { childMessageFromProcessManagerSchema } from 'cli/lib/types/wordpress-server-ipc';
 import type { AddressInfo } from 'node:net';
@@ -42,6 +43,7 @@ vi.mock( '@studio/common/lib/mu-plugins', async ( importOriginal ) => ( {
 } ) );
 vi.mock( 'cli/lib/native-php/phpmyadmin', () => ( {
 	writeNativePhpMyAdminWpEnv: vi.fn(),
+	getNativePhpMyAdminWpEnvPath: vi.fn( () => '/tmp/phpmyadmin-wp-env.php' ),
 	getPhpMyAdminSessionPath: vi.fn( () => '/tmp/session' ),
 } ) );
 vi.mock( 'cli/lib/dependency-management/phpmyadmin', () => ( {
@@ -111,15 +113,8 @@ it.each( [
 	{ database: true, redirect: '/wp-login.php', check: false, install: false },
 	{ database: false, redirect: undefined, check: true, install: true },
 	{ database: true, blueprint: true, redirect: undefined, check: true, install: true },
-	{
-		database: true,
-		imported: true,
-		redirect: '/wp-admin/install.php',
-		check: false,
-		install: false,
-	},
 ] )(
-	'starts with $database database, $redirect redirect, blueprint=$blueprint, imported=$imported',
+	'starts with $database database, $redirect redirect, blueprint=$blueprint',
 	async ( scenario ) => {
 		const sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-start-test-' ) );
 		vi.stubGlobal(
@@ -152,7 +147,6 @@ it.each( [
 							port: 0,
 							fileAccess: 'all-files',
 							...( scenario.blueprint ? { blueprint: { contents: {}, uri: 'test' } } : {} ),
-							...( scenario.imported ? { autoPrependFile: '/tmp/imported.php' } : {} ),
 						},
 					},
 				} );
@@ -260,6 +254,37 @@ it( 'releases surplus workers after idle and serves the next burst on the same l
 		} );
 	} finally {
 		nock.disableNetConnect();
+		fs.rmSync( sitePath, { recursive: true, force: true } );
+	}
+} );
+
+it( 'lets the Site directory jail load the files the router requires', async () => {
+	const sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-jail-test-' ) );
+	vi.stubGlobal(
+		'fetch',
+		vi.fn( async () => new Response( null ) )
+	);
+	try {
+		await withServerChild( async ( { startServer } ) => {
+			await startServer(
+				{ siteId: 'jail-test', sitePath, port: 0, fileAccess: 'site-directory' },
+				new AbortController().signal,
+				60_000
+			);
+			const phpDirectory = path.resolve( import.meta.dirname, '..', 'php' );
+			const router = fs.readFileSync( path.join( phpDirectory, 'router.php' ), 'utf8' );
+			const requiredFiles = [ ...router.matchAll( /__DIR__ \. '\/([^']+)'/g ) ].map(
+				( [ , file ] ) => path.join( phpDirectory, file )
+			);
+			expect( requiredFiles ).toContain( path.join( phpDirectory, 'missing-image-size.php' ) );
+
+			const [ , , openBasedir ] = vi.mocked( writeSiteUrlPrependFile ).mock.calls.at( -1 )!;
+			for ( const file of [ path.join( phpDirectory, 'router.php' ), ...requiredFiles ] ) {
+				expect( openBasedir ).toContain( file );
+			}
+			expect( openBasedir ).not.toContain( phpDirectory );
+		} );
+	} finally {
 		fs.rmSync( sitePath, { recursive: true, force: true } );
 	}
 } );

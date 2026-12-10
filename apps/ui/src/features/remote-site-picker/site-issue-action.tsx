@@ -1,8 +1,11 @@
 import { TRACKS_EVENTS, type TracksEventName } from '@studio/common/lib/record-tracks-event';
 import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
 import {
+	Alert,
+	AlertDescription,
+	AlertDialog,
+	AlertTitle,
 	Button,
-	Dialog,
 	DialogClose,
 	DialogContent,
 	DialogDescription,
@@ -18,7 +21,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { accountSitesQuery } from '@/data/queries/use-remote-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
-import styles from './style.module.css';
 import type {
 	ProviderSites,
 	SiteActivationResult,
@@ -162,6 +164,7 @@ export function SiteIssueAction( {
 		}
 	}
 
+	const warnings = state?.phase === 'confirm' ? state.warnings : [];
 	const link = state?.phase === 'failed' ? fallback : action;
 	const canActivate =
 		state?.phase !== 'failed' &&
@@ -178,11 +181,11 @@ export function SiteIssueAction( {
 		<>
 			{ progress && <p role="status">{ progress }</p> }
 			{ state?.phase === 'failed' && (
-				<div role="alert">
+				<Alert variant="destructive">
 					{ state.messages.map( ( message, index ) => (
-						<p key={ index }>{ plainText( message ) }</p>
+						<AlertDescription key={ index }>{ plainText( message ) }</AlertDescription>
 					) ) }
-				</div>
+				</Alert>
 			) }
 			{ ! progress &&
 			( canActivate || state?.phase === 'checking' || state?.phase === 'confirm' ) ? (
@@ -211,7 +214,7 @@ export function SiteIssueAction( {
 					</Button>
 				)
 			) }
-			<Dialog
+			<AlertDialog
 				open={ state?.phase === 'confirm' }
 				onOpenChange={ ( open ) => {
 					if ( ! open )
@@ -232,40 +235,39 @@ export function SiteIssueAction( {
 									'Your site will move to WordPress.com hosting so you can connect it to WordPress Studio.'
 								) }
 							</p>
-							{ state?.phase === 'confirm' && state.warnings.length > 0 && (
-								<ul className={ styles.activationWarnings } role="list">
-									{ state.warnings.map( ( warning, index ) => (
-										<li key={ index }>
-											{ warning.addressChange ? (
-												sprintf(
-													/* translators: %1$s: current site address, %2$s: new site address. */ __(
-														'Your site address will change from %1$s to %2$s.'
-													),
-													warning.addressChange.from,
-													warning.addressChange.to
-												)
-											) : (
-												<>
-													{ warning.name && <strong>{ plainText( warning.name ) } </strong> }
-													{ plainText( warning.description ) }
-												</>
-											) }
-										</li>
-									) ) }
-								</ul>
+							{ warnings.map( ( { addressChange }, index ) =>
+								addressChange ? (
+									<p key={ index }>
+										{ sprintf(
+											/* translators: %1$s: current site address, %2$s: new site address. */ __(
+												'Your site address will change from %1$s to %2$s.'
+											),
+											addressChange.from,
+											addressChange.to
+										) }
+									</p>
+								) : null
 							) }
 						</DialogDescription>
 					</DialogHeader>
+					{ warnings.map( ( warning, index ) =>
+						warning.addressChange ? null : (
+							<Alert key={ index } variant="warning">
+								{ warning.name && <AlertTitle>{ plainText( warning.name ) }</AlertTitle> }
+								<AlertDescription>{ plainText( warning.description ) }</AlertDescription>
+							</Alert>
+						)
+					) }
 					<DialogFooter>
 						<DialogClose render={ <Button ref={ cancel } variant="outline" /> }>
 							{ __( 'Cancel' ) }
 						</DialogClose>
-						<Button variant="accent" onClick={ () => void enableHosting() }>
+						<Button variant="neutral" onClick={ () => void enableHosting() }>
 							{ __( 'Enable hosting' ) }
 						</Button>
 					</DialogFooter>
 				</DialogContent>
-			</Dialog>
+			</AlertDialog>
 		</>
 	);
 }

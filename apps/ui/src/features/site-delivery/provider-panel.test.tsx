@@ -3150,7 +3150,7 @@ it.each( [
 	if ( message ) {
 		expect( await picker.findByRole( 'alert' ) ).toHaveTextContent( message );
 		expect(
-			screen.queryByRole( 'dialog', { name: 'Enable hosting for Simple blog?' } )
+			screen.queryByRole( 'alertdialog', { name: 'Enable hosting for Simple blog?' } )
 		).not.toBeInTheDocument();
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.SYNC_HOSTING_FAILED,
@@ -3165,7 +3165,7 @@ it.each( [
 		return;
 	}
 	const dialog = within(
-		await screen.findByRole( 'dialog', { name: 'Enable hosting for Simple blog?' } )
+		await screen.findByRole( 'alertdialog', { name: 'Enable hosting for Simple blog?' } )
 	);
 	expect(
 		dialog.getByText(

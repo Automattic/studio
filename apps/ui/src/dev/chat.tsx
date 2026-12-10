@@ -37,6 +37,7 @@ function Sample( { sample }: { sample: ChatSample } ) {
 					setAnswers( ( current ) => ( { ...current, [ question ]: label } ) )
 				}
 				onChooseFreeForm={ () => {} }
+				onStartChat={ () => new Promise( ( resolve ) => setTimeout( resolve, 1500 ) ) }
 			/>
 		</section>
 	);

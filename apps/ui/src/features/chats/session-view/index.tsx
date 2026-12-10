@@ -67,8 +67,10 @@ import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
 import { useMarkChatRead } from './use-mark-chat-read';
 import { useSendSiteDraft } from './use-send-site-draft';
+import { useStartSiteChat } from './use-start-site-chat';
 import { useSessionCommands } from './use-session-commands';
 import { useMessageNavigation } from './use-message-navigation';
+import type { NewChatOffer } from '@studio/agent/protocol/chat-artifacts';
 
 interface SessionViewProps {
 	messageId?: string;
@@ -181,6 +183,12 @@ function SessionViewContent( {
 				? sendSessionMessage( prompt, options )
 				: sendDraft( prompt, options, sessionProvider, currentModel, pinnedThinking ),
 		[ sessionId, sendSessionMessage, sendDraft, sessionProvider, currentModel, pinnedThinking ]
+	);
+	const startSiteChat = useStartSiteChat();
+	const startOfferedChat = useCallback(
+		( offer: NewChatOffer ) =>
+			startSiteChat( offer, sessionProvider, currentModel, pinnedThinking ),
+		[ startSiteChat, sessionProvider, currentModel, pinnedThinking ]
 	);
 	const pendingQuestionTexts = useMemo(
 		() => new Set( pendingQuestions.map( ( q ) => q.question ) ),
@@ -635,6 +643,7 @@ function SessionViewContent( {
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
 						onOpenBranch={ switchSession }
+						onStartChat={ startOfferedChat }
 						revealMessage={ revealMessage }
 						onBranch={
 							connector.branchSession && ! hasActiveRun && ! queuedPrompts.length && ! branching

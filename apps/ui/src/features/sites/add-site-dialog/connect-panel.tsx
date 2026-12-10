@@ -235,7 +235,7 @@ function WpcomSites( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) 
 					flush
 					title={ __( 'Connect your WordPress' ) }
 					description={ __(
-						'Create an account or log in to connect your WordPress.com or Pressable sites.'
+						'Bring an existing WordPress.com or Pressable site into WordPress Studio.'
 					) }
 					source="add_site"
 					analytics={ { placement: 'add_site_connect', intent: 'connect_site' } }

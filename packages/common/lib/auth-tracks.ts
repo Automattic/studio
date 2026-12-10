@@ -45,6 +45,7 @@ export const authAnalyticsSchema = z.object( {
 	] ),
 	journey_id: z.string().uuid().optional(),
 	journey_started_at: z.number().int().nonnegative().max( Number.MAX_SAFE_INTEGER ).optional(),
+	account_choice: z.literal( 'browser' ).optional(),
 } );
 
 export type AuthAnalytics = z.infer< typeof authAnalyticsSchema >;
@@ -72,11 +73,12 @@ export function createAuthAttempt(
 }
 
 export function getAuthTracksProps( attempt?: AuthAttempt ): TracksProps {
-	// Publish offers signup and login from one action, so the account choice is unknown.
+	// A browser choice leaves the account type unknown.
 	return attempt
 		? {
 				source: attempt.source,
-				...( attempt.analytics?.placement === 'share'
+				...( attempt.analytics?.placement === 'share' ||
+				attempt.analytics?.account_choice === 'browser'
 					? {}
 					: { account_type: attempt.account_type } ),
 				auth_flow: attempt.auth_flow,

@@ -3,6 +3,7 @@ import { __ } from '@wordpress/i18n';
 import path from 'node:path';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
+import { readSiteFacts } from '../site-facts';
 import { textResult } from './utils';
 
 export const createSiteTool = defineTool(
@@ -57,6 +58,7 @@ export const createSiteTool = defineTool(
 							username: 'admin',
 							password: site.adminPassword,
 							phpVersion: site.phpVersion,
+							facts: await readSiteFacts( site.path ),
 						},
 						null,
 						2

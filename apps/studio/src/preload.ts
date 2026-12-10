@@ -217,6 +217,9 @@ const api: IpcApi = {
 	cancelAiSessionMessageSearch: ( requestId ) =>
 		ipcRendererInvoke( 'cancelAiSessionMessageSearch', requestId ),
 	loadAiSession: ( sessionIdOrPrefix ) => ipcRendererInvoke( 'loadAiSession', sessionIdOrPrefix ),
+	listAiSessionQueues: () => ipcRendererInvoke( 'listAiSessionQueues' ),
+	saveAiSessionQueue: ( sessionId, queue ) =>
+		ipcRendererInvoke( 'saveAiSessionQueue', sessionId, queue ),
 	branchAiSession: ( sessionId, entryId ) =>
 		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
 	createAiSession: ( siteId, remoteSite ) =>

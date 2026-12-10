@@ -72,6 +72,7 @@ import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSitesRunningStatus, isSiteRunning } from 'cli/lib/site-utils';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
+import { formatUsageNoticeLines } from 'cli/lib/usage-notice';
 import type { ToolResultMessage } from '@earendil-works/pi-ai';
 import type { AskUserQuestion, SiteInfo } from '@studio/agent/node';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -1236,9 +1237,15 @@ export class AiChatUI implements AiOutputAdapter {
 	}
 
 	showTosNotice(): void {
-		const lines = formatTosNoticeLines().map( ( line ) =>
-			line ? ' ' + theme.fg( 'muted', line ) : line
-		);
+		this.showNoticeLines( formatTosNoticeLines() );
+	}
+
+	showUsageNotice(): void {
+		this.showNoticeLines( formatUsageNoticeLines() );
+	}
+
+	private showNoticeLines( notice: string[] ): void {
+		const lines = notice.map( ( line ) => ( line ? ' ' + theme.fg( 'muted', line ) : line ) );
 		this.messages.addChild( new Text( lines.join( '\n' ) + '\n', 0, 0 ) );
 		this.tui.requestRender();
 	}

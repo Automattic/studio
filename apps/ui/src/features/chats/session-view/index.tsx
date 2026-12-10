@@ -555,6 +555,7 @@ function SessionViewContent( {
 									prompts={ visibleQueuedPrompts }
 									onRemove={ removeQueuedPrompt }
 									pauseReason={ queuePauseReason }
+									onResume={ resumeQueueAction?.onClick }
 									waitingForAnswer={ waitingForAnswer }
 									busy={ hasActiveRun }
 									steeringAvailable={ steeringAvailable }

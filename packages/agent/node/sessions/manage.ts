@@ -26,6 +26,7 @@ import type {
 import type { SessionPlacement } from '@studio/common/lib/config/schema';
 
 export { searchSessionMessages } from './message-search';
+export { readChatQueues, writeChatQueue } from './queue';
 
 /**
  * Session listing + creation, hydrated with the metadata that lives outside the

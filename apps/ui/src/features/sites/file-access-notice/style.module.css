@@ -1,0 +1,9 @@
+.notice {
+	position: absolute;
+	inset-block-start: calc( var( --band-height ) + var( --space-2 ) );
+	inset-inline-end: var( --space-2 );
+	z-index: var( --z-overlay );
+	width: fit-content;
+	max-width: calc( 100% - 2 * var( --space-2 ) );
+	box-shadow: var( --shadow-md );
+}

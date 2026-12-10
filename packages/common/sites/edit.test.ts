@@ -44,6 +44,13 @@ describe( 'getSiteEditOptions', () => {
 		).toEqual( base );
 	} );
 
+	it( 'forwards an explicit choice of the default file access mode', () => {
+		expect( getSiteEditOptions( site, { ...site, fileAccess: 'site-directory' } ) ).toEqual( {
+			...base,
+			fileAccess: 'site-directory',
+		} );
+	} );
+
 	it( 'forwards an admin email the user changed', () => {
 		expect( getSiteEditOptions( site, { ...site, adminEmail: 'me@example.com' } ).adminEmail ).toBe(
 			'me@example.com'

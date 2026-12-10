@@ -269,7 +269,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 		const httpsChanged = https !== undefined && https !== site.enableHttps;
 		const phpChanged = validatedPhp !== undefined && validatedPhp !== site.phpVersion;
 		const wpChanged = wp !== undefined;
-		const fileAccessChanged = fileAccess !== undefined && fileAccess !== getSiteFileAccess( site );
+		const fileAccessChanged = fileAccess !== undefined && fileAccess !== site.fileAccess;
 		const xdebugChanged = xdebug !== undefined && xdebug !== site.enableXdebug;
 		const phpWorkersChanged = phpWorkers !== undefined && phpWorkers !== getSitePhpWorkers( site );
 		const adminUsernameChanged =
@@ -309,7 +309,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 			httpsChanged,
 			phpChanged,
 			wpChanged,
-			fileAccessChanged,
+			fileAccessChanged: fileAccessChanged && fileAccess !== getSiteFileAccess( site ),
 			xdebugChanged,
 			phpWorkersChanged,
 			credentialsChanged,

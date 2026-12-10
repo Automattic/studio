@@ -41,6 +41,7 @@ import {
 	useSidebarModeFollowsSite,
 } from '@/features/sidebar';
 import {
+	FileAccessNotice,
 	PanelSplitFrame,
 	type PanelSplitFramePanelProps,
 	SiteHeaderActions,
@@ -566,6 +567,9 @@ function DashboardLayout() {
 										/>
 									</div>
 								</div>
+								{ routeLocalSite && routeLocalSite.fileAccess === undefined && (
+									<FileAccessNotice key={ routeLocalSite.id } site={ routeLocalSite } />
+								) }
 							</WindowControlsCornerContext.Provider>
 						) : null
 					}

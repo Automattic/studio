@@ -348,10 +348,14 @@ describe( 'CLI: studio config set', () => {
 			expect( startWordPressServer ).toHaveBeenCalled();
 		} );
 
-		it( 'should report no changes when the file access matches the default', async () => {
-			await expect( runCommand( testSitePath, { fileAccess: 'site-directory' } ) ).rejects.toThrow(
-				'No changes to apply. The site already has the specified settings.'
-			);
+		it( 'should save the default file access explicitly without restarting a running site', async () => {
+			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
+
+			await runCommand( testSitePath, { fileAccess: 'site-directory' } );
+
+			expect( savedSite() ).toMatchObject( { fileAccess: 'site-directory' } );
+			expect( stopWordPressServer ).not.toHaveBeenCalled();
+			expect( startWordPressServer ).not.toHaveBeenCalled();
 		} );
 
 		it( 'should save the PHP worker count and restart a running site', async () => {

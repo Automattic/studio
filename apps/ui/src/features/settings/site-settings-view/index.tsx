@@ -253,7 +253,7 @@ export function SiteSettingsForm( {
 			...site,
 			name: data.name,
 			phpVersion: data.phpVersion,
-			fileAccess: data.fileAccess,
+			fileAccess: edits.fileAccess ?? site.fileAccess,
 			isWpAutoUpdating: ! wpPinned,
 			customDomain: usedCustomDomain,
 			enableHttps: !! usedCustomDomain && data.enableHttps,

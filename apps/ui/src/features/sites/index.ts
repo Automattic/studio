@@ -3,6 +3,7 @@ export { AddSiteDialog } from './add-site-dialog';
 export { AppIcon } from './app-icon';
 export { createSelectedBlueprint } from './blueprint-selection';
 export { DeleteSiteDialog } from './delete-site-dialog';
+export { FileAccessNotice } from './file-access-notice';
 export { getFileManager } from './open-in-menu/get-file-manager';
 export { getSiteUrl } from './get-site-url';
 export { useOpenInDestinations } from './open-in-menu/use-open-in-destinations';

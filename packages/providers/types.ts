@@ -12,7 +12,13 @@ import type { SshSite } from './ssh/descriptor';
 import type { WpcomConfig } from './wpcom/config';
 import type { PullSyncOptions, PushSyncOptions, SyncSite } from './wpcom/sites/site';
 import type { XaiConfig } from './xai/config';
-import type { Api, Model } from '@earendil-works/pi-ai';
+import type {
+	Api,
+	AssistantMessageEventStream,
+	Model,
+	SimpleStreamOptions,
+	TranscriptContext,
+} from '@earendil-works/pi-ai';
 import type { ComponentType, ReactNode } from 'react';
 import type { z } from 'zod';
 
@@ -334,6 +340,13 @@ export interface AiConnection {
 	// compacts to fit it and never sends a request it can't hold, and a turn that still can't fit
 	// ends with `overflowMessage`.
 	exactContextWindow?: { overflowMessage: string };
+	// Runs the turn itself in place of pi's stream for `model.api`: a connection to an agent, which
+	// keeps its own tools, memory and conversation, rather than to a model.
+	stream?: (
+		model: Model< Api >,
+		context: TranscriptContext,
+		options?: SimpleStreamOptions
+	) => AssistantMessageEventStream;
 }
 
 export interface GenerateImageRequest {
@@ -399,6 +412,9 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
+	// Experimental: the provider runs the site's own agent, which the user can talk to
+	// (`SitesServices.agent`).
+	agent?: boolean;
 }
 
 // A temporary site a provider built from a local site.
@@ -486,6 +502,14 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 			value: SiteVisibility
 		): Promise< SiteVisibilityDetails >;
 	};
+	// Experimental: a connection to the site's own agent (`RemoteSite.agent`), which a chat can talk
+	// to in place of Studio's model. `sessionId` names the chat, under which the agent keeps the
+	// conversation.
+	agent?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		options: { sessionId: string }
+	): AiConnection;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).
 	list(

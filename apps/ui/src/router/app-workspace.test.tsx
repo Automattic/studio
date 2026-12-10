@@ -62,10 +62,10 @@ function withRemoteSite( sessions: ReturnType< typeof chat >[] = [] ) {
 		sessions,
 		preferences: { sidebarMode: 'live' } as FakeConnectorState[ 'preferences' ],
 		overrides: {
-			listAccountSites: async () =>
-				[
-					{ id: 123, url: 'https://example.test', name: 'Live site', syncSupport: 'syncable' },
-				] as never,
+			listAccountSites: async ( provider: string ) =>
+				( provider === 'wpcom'
+					? [ { id: 123, url: 'https://example.test', name: 'Live site', syncSupport: 'syncable' } ]
+					: [] ) as never,
 		},
 	};
 }
@@ -236,6 +236,7 @@ describe( 'Studio workspace', () => {
 			sites: [ site( { running: true } ) ],
 			path: '/sites/one/new',
 			overrides: {
+				authenticate: async () => {},
 				capabilities: {
 					annotatePreview: true,
 					nativeFolderPicker: true,
@@ -262,9 +263,19 @@ describe( 'Studio workspace', () => {
 			await waitFor( () => expect( annotate ).toBeEnabled() );
 			fireEvent.click( annotate );
 
-			expect(
-				await screen.findByRole( 'dialog', { name: 'Put your feedback to work' } )
-			).toBeVisible();
+			const dialog = await screen.findByRole( 'dialog', { name: 'Put your feedback to work' } );
+			const accountAction = within( dialog ).getByRole( 'button', {
+				name: 'Log in or create account',
+			} );
+			fireEvent.click( accountAction );
+			await waitFor( () =>
+				expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
+					true,
+					'assistant_tab',
+					expect.objectContaining( { placement: 'annotation', account_choice: 'browser' } )
+				)
+			);
+			expect( dialog ).toBeVisible();
 			expect( connector.createSession ).not.toHaveBeenCalled();
 			expect( getSiteAnnotations( 'one' ).notes[ 0 ].comment ).toBe( 'Make this heading larger' );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Choose a different provider' } ) );
@@ -731,6 +742,81 @@ describe( 'Studio workspace', () => {
 		);
 		expect( await screen.findByRole( 'button', { name: 'Live site' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'My site' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'removes a server the user added from live mode, and only such a site', async () => {
+		const server = {
+			id: 'deploy@acme.test:/srv/www',
+			name: 'Acme',
+			url: 'https://acme.test',
+			contentDir: '/srv/www/wp-content',
+		};
+		const { connector } = setup( {
+			...withRemoteSite(),
+			overrides: {
+				listAccountSites: async ( provider: string ) =>
+					( provider === 'ssh'
+						? [ server ]
+						: [ { id: 123, url: 'https://example.test', name: 'Live site' } ] ) as never,
+			},
+		} );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Live site' } ) );
+		expect( await screen.findByRole( 'menuitem', { name: 'Copy link' } ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'menuitem', { name: 'Remove from WordPress Studio' } )
+		).not.toBeInTheDocument();
+		fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
+
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Acme' } ) );
+		fireEvent.click(
+			await screen.findByRole( 'menuitem', { name: 'Remove from WordPress Studio' } )
+		);
+		const dialog = await screen.findByRole( 'alertdialog', {
+			name: 'Remove Acme from WordPress Studio?',
+		} );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Remove' } ) );
+		await waitFor( () =>
+			expect( connector.removeRemoteSite ).toHaveBeenCalledWith( 'ssh', server.id )
+		);
+		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	} );
+
+	it( 'adds a server to live mode from the sidebar, with no local copy', async () => {
+		const server = {
+			id: 'deploy@acme.test:/srv/www',
+			name: 'Acme',
+			url: 'https://acme.test',
+			contentDir: '/srv/www/wp-content',
+		};
+		const { connector, history } = setup( withRemoteSite() );
+		connector.runSitesAction.mockResolvedValue( [ { name: 'acme' } ] );
+		connector.resolveRemoteSite.mockResolvedValue( server );
+		connector.addRemoteSite.mockImplementation( async () => {
+			connector.listAccountSites.mockImplementation(
+				async ( provider ) =>
+					( provider === 'ssh'
+						? [ server ]
+						: [ { id: 123, url: 'https://example.test', name: 'Live site' } ] ) as never
+			);
+		} );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Add live site' } ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add live site' } );
+		fireEvent.click( within( dialog ).getByRole( 'combobox', { name: 'Host' } ) );
+		const host = await screen.findByRole( 'option', { name: 'acme' } );
+		fireEvent.pointerDown( host, { pointerType: 'mouse' } );
+		fireEvent.click( host );
+		fireEvent.change( within( dialog ).getByRole( 'textbox', { name: 'WordPress folder' } ), {
+			target: { value: '/srv/www' },
+		} );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Connect' } ) );
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe(
+				`/sites/ssh:${ server.id }/new`
+			)
+		);
+		expect( connector.addRemoteSite ).toHaveBeenCalledWith( 'ssh', server );
+		expect( connector.createSite ).not.toHaveBeenCalled();
+		expect( await screen.findByRole( 'button', { name: 'Acme' } ) ).toBeVisible();
 	} );
 
 	it( 'follows the site going back opens to its side of the sidebar', async () => {

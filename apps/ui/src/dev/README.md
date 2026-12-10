@@ -19,7 +19,7 @@ Each page shows light and dark side by side, or one scheme from the header. To a
 - `/sidebar-preview.html`: the real app shell with its sidebar held in loading. Use the links to switch to loaded rows or between light and dark mode.
   Add `&rows=30` for a scrolling sidebar or `&chat=long` for a sample conversation.
 - `/tour.html`: the interactive tour in the actual app with sample data. Use `?stage=options` for the existing-site introduction, `?stage=workspace` for the composer, `&scheme=dark` for dark mode, `&host=browser` to omit annotation controls, `&account=connected` for WordPress.com, or `&provider=anthropic` for an API key. Reload to restart.
-  Use `&site=running` to check that guidance pauses while annotating. Composer branches are available with `&credits=empty` or `&gate=payment|access|access-returning|blocked|offline|provider-error|quota-error` (WordPress.com gates require `&account=connected`).
+  Use `&site=running` to check that guidance pauses while annotating. Composer branches are available with `&credits=empty` or `&gate=email|payment|access|access-returning|blocked|offline|provider-error|quota-error` (WordPress.com gates require `&account=connected`).
 
 Replay the tour with **Take a tour** in Help (Desktop) or command search. Searching **Tour guide** or **Getting started** also finds it. Replaying preserves Welcome, account setup, and interface preferences.
 

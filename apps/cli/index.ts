@@ -218,6 +218,33 @@ export async function main() {
 	registerSiteDeleteCommand( studioArgv );
 	registerSiteStatusCommand( studioArgv );
 
+	const checkpointCommandBuilder = async ( checkpointYargs: StudioArgv ) => {
+		const [
+			{ registerCommand: registerCheckpointCreateCommand },
+			{ registerCommand: registerCheckpointListCommand },
+			{ registerCommand: registerCheckpointRestoreCommand },
+			{ registerCommand: registerCheckpointDeleteCommand },
+		] = await Promise.all( [
+			import( 'cli/commands/checkpoint/create' ),
+			import( 'cli/commands/checkpoint/list' ),
+			import( 'cli/commands/checkpoint/restore' ),
+			import( 'cli/commands/checkpoint/delete' ),
+		] );
+
+		registerCheckpointCreateCommand( checkpointYargs );
+		registerCheckpointListCommand( checkpointYargs );
+		registerCheckpointRestoreCommand( checkpointYargs );
+		registerCheckpointDeleteCommand( checkpointYargs );
+		checkpointYargs
+			.version( false )
+			.demandCommand( 1, __( 'You must provide a valid checkpoint command' ) );
+	};
+	studioArgv.command(
+		'checkpoint',
+		__( 'Save and restore checkpoints of a site’s files and database' ),
+		checkpointCommandBuilder
+	);
+
 	studioArgv.command( {
 		command: '_publish-status <remoteSiteId>',
 		describe: false,
@@ -284,6 +311,33 @@ export async function main() {
 		registerPreviewLaunchCommand( previewYargs );
 		previewYargs.version( false ).demandCommand( 1, __( 'You must provide a valid command' ) );
 	} );
+
+	studioArgv.command(
+		'domain',
+		__( 'Find, buy and manage domains on WordPress.com' ),
+		async ( domainYargs ) => {
+			const commands = await Promise.all( [
+				import( 'cli/commands/domain/search' ),
+				import( 'cli/commands/domain/check' ),
+				import( 'cli/commands/domain/list' ),
+				import( 'cli/commands/domain/add' ),
+				import( 'cli/commands/domain/primary' ),
+				import( 'cli/commands/domain/dns' ),
+				import( 'cli/commands/domain/nameservers' ),
+			] );
+			for ( const { registerCommand } of commands ) {
+				registerCommand( domainYargs );
+			}
+			domainYargs
+				.version( false )
+				.demandCommand( 1, __( 'You must provide a valid domain command' ) )
+				.epilogue(
+					__(
+						'These are domains on WordPress.com. For a local site’s address, such as mysite.local, use `studio config set --domain`.'
+					)
+				);
+		}
+	);
 
 	// Per-site configuration lives under `config` (e.g. `studio config get php`,
 	// `studio config set --php 8.3`).

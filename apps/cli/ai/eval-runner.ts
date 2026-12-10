@@ -25,18 +25,32 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { CONFIG_VERSION } from '@studio/common/lib/config/schema';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { portFinder } from '@studio/common/lib/port-finder';
-import { rememberRemoteSite } from '@studio/common/lib/remote-sites';
+import { readProviderConfig } from '@studio/common/lib/provider-config';
+import { rememberRemoteSite, saveRemoteSite } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { snapshotSchema } from '@studio/common/types/snapshot';
 import { syncSiteSchema } from '@studio/common/types/sync';
-import { formatRemoteSite, SITES_PROVIDER_IDS } from '@studio/providers';
+import { openLiveSite } from '@studio/common/sites/remote-sites';
+import {
+	formatRemoteSite,
+	parseRemoteSite,
+	PROVIDER_IDS,
+	SITES_PROVIDER_IDS,
+} from '@studio/providers';
+import { getProviderServices } from '@studio/providers/services';
 import { z } from 'zod';
-import { captureTurnOutcome, fingerprintSites, type TurnOutcome } from 'cli/ai/eval-outcome';
+import {
+	captureHomeStyles,
+	captureTurnOutcome,
+	fingerprintSites,
+	type TurnOutcome,
+} from 'cli/ai/eval-outcome';
 import { stopRuleSchema, type StopRule } from 'cli/ai/eval-stop';
 import { summarizeTiming } from 'cli/ai/eval-timing';
 import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
+import { getWpCliPharPath } from 'cli/lib/dependency-management/paths';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { Logger } from 'cli/logger';
@@ -60,12 +74,13 @@ const evalSeedSchema = z.object( {
 		} )
 		.optional(),
 	connectedWpcomSites: z.array( syncSiteSchema ).optional(),
-	// Sites on the other providers connected to a local site, such as Spacefast Spaces.
+	// Sites on the other providers connected to a local site, such as Spacefast Spaces, or kept
+	// in live mode, with no `localSiteId`, such as SSH servers.
 	remoteSites: z
 		.array(
 			z.object( {
 				provider: z.enum( SITES_PROVIDER_IDS ),
-				localSiteId: z.string(),
+				localSiteId: z.string().optional(),
 				site: z.record( z.string(), z.unknown() ),
 			} )
 		)
@@ -88,13 +103,21 @@ const evalSeedSchema = z.object( {
 			connectedWpcomSites: z.array( syncSiteSchema.omit( { localSiteId: true } ) ).optional(),
 		} )
 		.optional(),
-	// One of the user's WordPress.com sites, active for the turn as when it is
-	// picked in the app or CLI. Nothing is created; the site must exist.
+	// One of the user's live sites, active for the turn as when it is picked in
+	// the app or CLI: a WordPress.com site by its id, or another provider's as
+	// `<provider>:<id>`, connected with `remoteSites`. Nothing is created; the
+	// site must exist. Each `inspect` argv runs through WP-CLI on the site after
+	// the turn, where the provider reaches it, as the agent does.
 	remoteActiveSite: z
 		.object( {
 			name: z.string(),
 			url: z.string(),
-			wpcomSiteId: z.coerce.number().int().positive(),
+			wpcomSiteId: z.coerce.number().int().positive().optional(),
+			remoteSite: z.string().optional(),
+			inspect: z.array( z.array( z.string() ) ).optional(),
+		} )
+		.refine( ( site ) => Boolean( site.wpcomSiteId ) !== Boolean( site.remoteSite ), {
+			message: 'Give either wpcomSiteId or remoteSite',
 		} )
 		.optional(),
 } );
@@ -156,6 +179,12 @@ const STUDIO_DOWNLOADS = [ 'server-files', 'php-bin', 'import-runtime', 'mu-plug
 async function prepareStudioConfig() {
 	const userDir = getConfigDirectory();
 	const { sites, providers, install } = await readConfig();
+	// With their credentials, which the eval's own config directory keeps in its file.
+	const configs = Object.fromEntries(
+		await Promise.all(
+			PROVIDER_IDS.map( async ( provider ) => [ provider, await readProviderConfig( provider ) ] )
+		)
+	);
 	const ports = sites.map( ( site ) => site.port );
 	for ( const entry of readdirSync( os.tmpdir() ) ) {
 		if ( ! entry.startsWith( CONFIG_PREFIX ) ) continue;
@@ -180,7 +209,7 @@ async function prepareStudioConfig() {
 		}
 		writeFileSync(
 			path.join( dir, 'config.json' ),
-			JSON.stringify( { version: CONFIG_VERSION, providers, install } ),
+			JSON.stringify( { version: CONFIG_VERSION, providers: { ...providers, configs }, install } ),
 			{ mode: 0o600 }
 		);
 	};
@@ -257,7 +286,9 @@ async function seedFixtures( seed: EvalSeed, sitesRoot: string ): Promise< Seede
 		await rememberRemoteSite( 'wpcom', site.localSiteId, site );
 	}
 	for ( const { provider, localSiteId, site } of remoteSites ) {
-		await rememberRemoteSite( provider, localSiteId, site as never );
+		await ( localSiteId
+			? rememberRemoteSite( provider, localSiteId, site as never )
+			: saveRemoteSite( provider, site as never ) );
 	}
 
 	let seededSite: SiteInfo | undefined;
@@ -313,7 +344,14 @@ async function seedFixtures( seed: EvalSeed, sitesRoot: string ): Promise< Seede
 		}
 	}
 
+	const remoteSite =
+		remoteActiveSite &&
+		( remoteActiveSite.remoteSite ?? formatRemoteSite( 'wpcom', remoteActiveSite.wpcomSiteId! ) );
+
 	const inspect = async (): Promise< Inspection[] > => {
+		if ( remoteSite && remoteActiveSite?.inspect?.length ) {
+			return inspectLiveSite( remoteSite, remoteActiveSite.inspect );
+		}
 		if ( ! activeSitePath || ! activeSite?.inspect?.length ) {
 			return [];
 		}
@@ -343,16 +381,40 @@ async function seedFixtures( seed: EvalSeed, sitesRoot: string ): Promise< Seede
 	return {
 		inspect,
 		activeSitePath,
-		activeSite: remoteActiveSite
-			? {
-					name: remoteActiveSite.name,
-					url: remoteActiveSite.url,
-					path: '',
-					running: false,
-					remoteSite: formatRemoteSite( 'wpcom', remoteActiveSite.wpcomSiteId ),
-			  }
-			: seededSite,
+		activeSite:
+			remoteActiveSite && remoteSite
+				? {
+						name: remoteActiveSite.name,
+						url: remoteActiveSite.url,
+						path: '',
+						running: false,
+						remoteSite,
+				  }
+				: seededSite,
 	};
+}
+
+// Runs WP-CLI on a live site through its provider, as the agent's live access does.
+async function inspectLiveSite(
+	remoteSite: string,
+	commands: string[][]
+): Promise< Inspection[] > {
+	const { provider, identifier } = parseRemoteSite( remoteSite );
+	const live = identifier
+		? await openLiveSite( getProviderServices( provider ), identifier )
+		: undefined;
+	if ( ! live ) {
+		throw new Error( `Studio can't open ${ remoteSite } to inspect it` );
+	}
+	try {
+		const inspections: Inspection[] = [];
+		for ( const args of commands ) {
+			inspections.push( { args, ...( await live.wpCli( args ) ) } );
+		}
+		return inspections;
+	} finally {
+		await live.close();
+	}
 }
 
 function readInput(): EvalRunnerInput {
@@ -414,6 +476,9 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 	let inspections: Inspection[] = [];
 	let outcome: TurnOutcome | { error: string } | null = null;
 	let transcript: HarnessTranscript | undefined;
+	// The home page styles of the sites the turn created, after each turn
+	// followed by a follow-up, by site name.
+	const homeStylesByTurn: Array< Record< string, unknown > > = [];
 	try {
 		populateConfig();
 		await createBystanderSites( sitesRoot );
@@ -426,6 +491,9 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 					startedAt,
 					activeSite: seeded?.activeSite,
 					cwd: seeded?.activeSitePath ?? sitesRoot,
+					beforeFollowUp: async () => {
+						homeStylesByTurn.push( await captureHomeStyles( sitesBeforeTurn ) );
+					},
 					seededRemoteSites: Boolean(
 						input.seed?.connectedWpcomSites?.length ||
 							input.seed?.remoteSites?.length ||
@@ -449,6 +517,7 @@ async function runEval( input: EvalRunnerInput, sitesRoot: string ) {
 			timing: summarizeTiming( transcript.requests, transcript.toolEvents ),
 			inspections,
 			outcome,
+			homeStylesByTurn,
 		};
 	} finally {
 		await cleanupEvalSites( sitesRoot, input.seed?.localSite?.id ).catch( ( error ) => {
@@ -467,6 +536,8 @@ const RESULT_PREFIX = 'EVAL_RUNNER_RESULT_FILE=';
 // tmp file, and emit only `EVAL_RUNNER_RESULT_FILE=<path>` via a raw
 // `fs.writeSync(1, …)` that bypasses the wrapper.
 export async function main( sitesRoot: string ) {
+	// The WP-CLI the SSH sites provider runs on the servers it reaches, as the CLI names it.
+	process.env.STUDIO_WP_CLI_PHAR ??= getWpCliPharPath();
 	const filePath = path.join( os.tmpdir(), `studio-eval-${ Date.now() }-${ process.pid }.json` );
 
 	( process.stdout as unknown as { write: ( ...args: unknown[] ) => boolean } ).write = (

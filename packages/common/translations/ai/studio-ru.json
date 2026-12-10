@@ -26,9 +26,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"Порт %2$d, который нужен этому сайту, занят: %1$s. Освободите порт и повторите попытку"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"«%1$s»: перемещено на позицию %2$d из %3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"Осталось от месячного лимита: %1$s (будет восполнен %2$s)"
 	],
@@ -53,9 +50,6 @@
 	],
 	"%s (optional):": [
 		"%s (необязательно):"
-	],
-	"%s actions": [
-		"Действия: %s"
 	],
 	"%s credit": [
 		"%s кредит",
@@ -190,9 +184,6 @@
 	"Address to listen on": [
 		"Адрес для прослушивания"
 	],
-	"Admin bar": [
-		"Панель инструментов WordPress"
-	],
 	"Agents": [
 		"Агенты"
 	],
@@ -261,9 +252,6 @@
 	"Asking for permission to use ports 80 and 443 for custom domains…": [
 		"Запрос разрешения на использование портов 80 и 443 для пользовательских доменов…"
 	],
-	"Authenticated": [
-		"Вход выполнен"
-	],
 	"Auto": [
 		"Авто"
 	],
@@ -275,9 +263,6 @@
 	],
 	"Automatic sidebar collapsing enabled.": [
 		"Автоматическое сворачивание боковой панели включено."
-	],
-	"Available": [
-		"Доступные"
 	],
 	"Available model providers": [
 		"Доступные провайдеры моделей"
@@ -524,14 +509,8 @@
 	"Connect to your own model server.": [
 		"Подключитесь к собственному серверу моделей."
 	],
-	"Connect with WordPress.com": [
-		"Подключиться через WordPress.com"
-	],
 	"Connect your account to use its AI models in chat.": [
 		"Подключите свою учётную запись, чтобы использовать её ИИ-модели в чате."
-	],
-	"Connected to %s": [
-		"Подключено: %s"
 	],
 	"Connecting": [
 		"Подключение"
@@ -556,9 +535,6 @@
 	],
 	"Continue to Grok Build": [
 		"Перейти в Grok Build"
-	],
-	"Continue?": [
-		"Продолжить?"
 	],
 	"Copy links": [
 		"Копировать ссылки"
@@ -794,9 +770,6 @@
 	"Default site folder": [
 		"Папка сайтов по умолчанию"
 	],
-	"Defaults": [
-		"По умолчанию"
-	],
 	"Delete %s": [
 		"Удалить %s"
 	],
@@ -859,9 +832,6 @@
 	],
 	"Discard this annotation?": [
 		"Удалить эту аннотацию?"
-	],
-	"Disconnect %s?": [
-		"Отключить %s?"
 	],
 	"Disconnect a provider": [
 		"Отключить провайдера"
@@ -1553,9 +1523,6 @@
 	"Preview link is not available yet. Please try again.": [
 		"Ссылка для предварительного просмотра пока недоступна. Повторите попытку."
 	],
-	"Preview links": [
-		"Ссылки на предварительный просмотр"
-	],
 	"Preview links expire after about a week without an update.": [
 		"Срок действия ссылок на предварительный просмотр истекает примерно через неделю без обновлений."
 	],
@@ -1595,9 +1562,6 @@
 	"Publish to %s to apply these changes.": [
 		"Опубликуйте на %s, чтобы применить эти изменения."
 	],
-	"Publish to %s?": [
-		"Опубликовать на %s?"
-	],
 	"Publish to WordPress.com or Pressable.": [
 		"Публикуйте на WordPress.com или Pressable."
 	],
@@ -1634,9 +1598,6 @@
 	"Push and pull changes using your SSH key. The server must run PHP.": [
 		"Отправляйте и получайте изменения с помощью своего ключа SSH. На сервере должен работать PHP."
 	],
-	"Queue": [
-		"В очередь"
-	],
 	"Queue a message or manage queued work": [
 		"Поставить сообщение в очередь или управлять очередью"
 	],
@@ -1655,14 +1616,8 @@
 	"Reconnect to send your first prompt.": [
 		"Подключитесь снова, чтобы отправить первый запрос."
 	],
-	"Remove %s?": [
-		"Удалить %s?"
-	],
 	"Remove Blueprint": [
 		"Удалить Blueprint"
-	],
-	"Remove expired preview?": [
-		"Удалить просроченный предварительный просмотр?"
 	],
 	"Removing these sites deletes their chats and shared previews.": [
 		"При удалении этих сайтов будут удалены их чаты и опубликованные предварительные просмотры."
@@ -1742,9 +1697,6 @@
 	"Responsive preview": [
 		"Адаптивный предварительный просмотр"
 	],
-	"Restart to finish updating": [
-		"Перезапустите, чтобы завершить обновление"
-	],
 	"Restart to update": [
 		"Перезапустить для обновления"
 	],
@@ -1805,9 +1757,6 @@
 	"Search skills": [
 		"Поиск навыков"
 	],
-	"Section": [
-		"Раздел"
-	],
 	"Section name": [
 		"Название раздела"
 	],
@@ -1837,9 +1786,6 @@
 	],
 	"Sending message": [
 		"Отправка сообщения"
-	],
-	"Sending…": [
-		"Отправка…"
 	],
 	"Server": [
 		"Сервер"
@@ -1985,9 +1931,6 @@
 	"Skip tour": [
 		"Пропустить тур"
 	],
-	"Skipped": [
-		"Пропущено"
-	],
 	"Slash": [
 		"Косая черта"
 	],
@@ -1999,9 +1942,6 @@
 	],
 	"Start from": [
 		"Начать с"
-	],
-	"Start from scratch": [
-		"Начать с нуля"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"Начните с нуля, попробуйте готовый дизайн или перенесите существующий сайт в WordPress Studio. Осмотреться можно и без создания ещё одного сайта."
@@ -2387,9 +2327,6 @@
 	"View backups": [
 		"Просмотреть резервные копии"
 	],
-	"View site": [
-		"Просмотреть сайт"
-	],
 	"View versions": [
 		"Просмотреть версии"
 	],
@@ -2398,9 +2335,6 @@
 	],
 	"Visibility settings are only available for WordPress.com sites.": [
 		"Настройки видимости доступны только для сайтов WordPress.com."
-	],
-	"Visitors see a coming soon page.": [
-		"Посетители видят страницу «В разработке»."
 	],
 	"Wait for the current run to stop before resuming the queue.": [
 		"Дождитесь остановки текущего выполнения, прежде чем возобновлять очередь."
@@ -2518,9 +2452,6 @@
 	"Your Grok or X plan can’t be used in WordPress Studio.": [
 		"Ваш тарифный план Grok или X нельзя использовать в WordPress Studio."
 	],
-	"Your WordPress is public.": [
-		"Ваш WordPress общедоступен."
-	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"Ваш текущий провайдер здесь недоступен. Подключите другого, чтобы продолжить редактирование через чат."
 	],
@@ -2589,9 +2520,6 @@
 	],
 	"enter save · esc cancel": [
 		"enter сохранить · esc отменить"
-	],
-	"files": [
-		"файлы"
 	],
 	"files and database": [
 		"файлы и база данных"

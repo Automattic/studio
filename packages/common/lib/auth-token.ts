@@ -1,15 +1,12 @@
 import { isAutomatticianEmail } from './automattician';
-import { readConfig } from './config/store';
-import { providerConfigFrom } from './provider-config';
+import { readProviderConfig } from './provider-config';
 import type { StoredAuthToken } from './auth-token-schema';
-import type { Config } from './config/schema';
 
 export type { StoredAuthToken } from './auth-token-schema';
 
-// The Studio sign-in in `stored`: the WordPress.com provider's config, or null when signed out or
-// expired.
-export function authTokenFrom( stored: Config ): StoredAuthToken | null {
-	const config = providerConfigFrom( stored, 'wpcom' );
+// The Studio sign-in: the WordPress.com provider's config, or null when signed out or expired.
+export async function readAuthToken(): Promise< StoredAuthToken | null > {
+	const config = await readProviderConfig( 'wpcom' );
 	if ( ! config?.user ) {
 		return null;
 	}
@@ -20,10 +17,6 @@ export function authTokenFrom( stored: Config ): StoredAuthToken | null {
 		expiresIn: Math.round( ( expirationTime - Date.now() ) / 1000 ),
 		...config.user,
 	};
-}
-
-export async function readAuthToken(): Promise< StoredAuthToken | null > {
-	return authTokenFrom( await readConfig() );
 }
 
 export async function getCurrentUserId(): Promise< number | null > {

@@ -21,6 +21,7 @@ import type { AddSiteSection } from '@/features/sites';
 import type { QueryClient } from '@tanstack/react-query';
 
 export interface RouterContext {
+	startupLists?: { sites: Promise< SiteDetails[] >; sessions: Promise< AiSessionSummary[] > };
 	queryClient: QueryClient;
 	connector: Connector;
 }

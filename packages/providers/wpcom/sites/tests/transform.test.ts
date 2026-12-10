@@ -22,7 +22,7 @@ function simpleBusinessSite() {
 			product_name_short: 'Business',
 			product_slug: 'business-bundle',
 		},
-		options: { created_at: '2021-11-17T16:23:55+00:00', wpcom_staging_blog_ids: [] },
+		options: { created_at: '2021-11-17T16:23:55+00:00' },
 	};
 }
 
@@ -58,11 +58,7 @@ function atomicSite() {
 			product_name_short: 'Business',
 			product_slug: 'business-bundle',
 		},
-		options: {
-			created_at: '2021-11-17T16:23:55+00:00',
-			wpcom_staging_blog_ids: [],
-			software_version: '6.5',
-		},
+		options: { created_at: '2021-11-17T16:23:55+00:00', software_version: '6.5' },
 	};
 }
 
@@ -157,6 +153,18 @@ describe( 'transformSitesResponse', () => {
 		const [ result ] = transformSitesResponse( [ site ], { planRequired: false } );
 
 		expect( result ).toMatchObject( { syncSupport: 'syncable', pushNeedsUpgrade } );
+	} );
+
+	it( 'marks staging sites by their own flag', () => {
+		const result = transformSitesResponse( [
+			atomicSite(),
+			{ ...atomicSite(), ID: 4, is_wpcom_staging_site: true },
+		] );
+
+		expect( result.map( ( site ) => [ site.id, site.isStaging ] ) ).toEqual( [
+			[ 3, false ],
+			[ 4, true ],
+		] );
 	} );
 } );
 

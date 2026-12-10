@@ -36,8 +36,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { errorMessage, toast } from '@/data/app-messages';
-import { useLogin } from '@/data/queries/use-auth-user';
+import { useWordPressAccountAction } from '@/data/queries/use-auth-user';
 import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -99,7 +98,10 @@ export function ModelPicker( {
 	const leavingForSettings = useRef( false );
 	const catalogRef = useRef< HTMLDivElement >( null );
 	const openSettings = useOpenSettings();
-	const login = useLogin( { source: 'assistant_tab' } );
+	const accountAction = useWordPressAccountAction( {
+		source: 'assistant_tab',
+		analytics: { placement: 'unknown', intent: 'build' },
+	} );
 	const connector = useConnector();
 	const {
 		data: quota,
@@ -173,7 +175,7 @@ export function ModelPicker( {
 	const mainModels =
 		current && ! pinnedModels.includes( current ) ? [ ...pinnedModels, current ] : pinnedModels;
 	const otherModels = models.filter( ( item ) => ! mainModels.includes( item ) );
-	const showSearch = otherModels.length > MODEL_SEARCH_THRESHOLD;
+	const showSearch = otherModels.length > 0 && models.length > MODEL_SEARCH_THRESHOLD;
 	if ( ! showSearch && query ) setQuery( '' );
 	const filter = showSearch ? query.trim().toLocaleLowerCase() : '';
 	const { loopbackSignIn } = connector.capabilities;
@@ -229,32 +231,27 @@ export function ModelPicker( {
 			} }
 		>
 			{ items.map( ( item ) => {
+				const providerLabel = getProviderAccountLabel(
+					item.provider,
+					aiSettings?.accounts[ item.provider ]
+				);
+				const describeProvider =
+					catalog || items.some( ( other ) => other !== item && other.label === item.label );
 				const row = (
 					<Menu.RadioItem
 						ref={ ! catalog && item === current ? activeRowRef : undefined }
 						data-has-icon
-						className={ catalog ? styles.catalogRow : undefined }
 						data-locked={ item.locked || undefined }
-						aria-description={ item.locked ? __( 'Needs credits' ) : undefined }
+						aria-description={
+							item.locked ? __( 'Needs credits' ) : describeProvider ? providerLabel : undefined
+						}
 						key={ item.key }
 						value={ item.key }
 					>
 						<ModelProviderIcon provider={ item.provider } method={ item.method } />
-						<span>{ item.label }</span>
-						{ item.locked ? (
+						<span className={ styles.modelLabel }>{ item.label }</span>
+						{ item.locked && (
 							<TriangleAlertIcon data-icon="inline-end" className={ styles.lockedIcon } />
-						) : (
-							( catalog ||
-								items.some(
-									( other ) => other.key !== item.key && other.label === item.label
-								) ) && (
-								<span className={ styles.modelDetail }>
-									{ getProviderAccountLabel(
-										item.provider,
-										aiSettings?.accounts[ item.provider ]
-									) }
-								</span>
-							)
 						) }
 					</Menu.RadioItem>
 				);
@@ -280,10 +277,7 @@ export function ModelPicker( {
 									<Menu.CheckboxItem
 										className={ styles.modelPin }
 										aria-label={ pinLabel }
-										aria-description={ getProviderAccountLabel(
-											item.provider,
-											aiSettings?.accounts[ item.provider ]
-										) }
+										aria-description={ providerLabel }
 										label={ pinLabel }
 										checked={ pinned }
 										showIndicator={ false }
@@ -321,13 +315,9 @@ export function ModelPicker( {
 							options={ availableProviders }
 							onConnect={ ( provider, method ) => {
 								if ( provider === 'wpcom' ) {
-									if ( ! login.isPending )
-										login.mutate( undefined, {
-											onError: ( error ) =>
-												toast.error( __( 'Could not open WordPress.com sign-in' ), {
-													description: errorMessage( error ),
-												} ),
-										} );
+									if ( ! accountAction.isPending ) {
+										accountAction.mutate( undefined, { onError: accountAction.showError } );
+									}
 									return;
 								}
 								pendingProviderConnection.set( {

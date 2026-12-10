@@ -20,7 +20,7 @@ import {
 	type RefObject,
 } from 'react';
 import { useAnalyticsExposure } from '@/data/account-analytics';
-import { useLogin } from '@/data/queries/use-auth-user';
+import { BrowserAccountAction } from './actions';
 import { AnnotationIllustration } from './annotation-illustration';
 import site1 from './assets/site-1.png';
 import site2 from './assets/site-2.png';
@@ -39,7 +39,7 @@ export function AccountPrompt( {
 	analytics,
 	scope,
 	active = true,
-	onCreateAccount,
+	onAuthenticateStart,
 	onContinue,
 	onSkip,
 	secondaryLabel,
@@ -58,7 +58,7 @@ export function AccountPrompt( {
 	analytics?: AuthAnalytics;
 	scope?: string;
 	active?: boolean;
-	onCreateAccount?: () => void;
+	onAuthenticateStart?: () => void;
 	onContinue?: () => void;
 	onSkip?: () => void;
 	secondaryLabel?: string;
@@ -68,7 +68,7 @@ export function AccountPrompt( {
 	flush?: boolean;
 	showStudioIcon?: boolean;
 	illustration?: 'sites' | 'annotations';
-	/** Shown just above the buttons, such as the terms both of them accept. */
+	/** Shown above the account action, such as the terms of service. */
 	beforeActions?: ReactNode;
 	className?: string;
 } ) {
@@ -82,10 +82,6 @@ export function AccountPrompt( {
 		{ source, ...context },
 		active && ! onContinue
 	);
-	const login = useLogin( { source, analytics: context, scope } );
-	const signup = useLogin( { signup: true, source, analytics: context, scope } );
-	const pending = busy || disabled;
-	const error = login.error ?? signup.error;
 	return (
 		<div ref={ exposure } className={ clsx( styles.body, flush && styles.flush, className ) }>
 			{ illustration === 'annotations' ? (
@@ -96,55 +92,40 @@ export function AccountPrompt( {
 			<h2 className={ styles.title }>{ title }</h2>
 			<p id={ descriptionId } className={ styles.description }>
 				{ offline && ! onContinue
-					? __( 'Connect to the internet to create an account or log in.' )
+					? __( 'Connect to the internet to log in or create an account.' )
 					: description }
 			</p>
-			{ error ? (
-				<p role="alert" className={ styles.error }>
-					{ error instanceof Error ? error.message : String( error ) }
-				</p>
-			) : null }
 			<div className={ styles.actions }>
 				{ beforeActions }
-				<Button
-					variant="accent"
-					loadingMode="replace"
-					size="xl"
-					disabled={ ( ! onContinue && offline ) || pending }
-					loading={ busy }
-					onClick={ () => {
-						if ( onContinue ) {
-							onContinue();
-						} else {
-							onCreateAccount?.();
-							signup.mutate();
-						}
-					} }
-				>
-					{ onContinue
-						? __( 'Continue' )
-						: onSkip
-						? __( 'Continue with WordPress.com' )
-						: __( 'Create account' ) }
-				</Button>
-				{ ( onSkip || ! onContinue ) && (
-					<p className={ styles.loginPrompt }>
-						{ ! onSkip && <>{ __( 'Already have an account?' ) } </> }
-						<Button
-							variant="inline-accent"
-							size="inline"
-							disabled={ onSkip ? busy || disabled : offline || pending }
-							onClick={ () => {
-								if ( onSkip ) {
-									onSkip();
-								} else {
-									login.mutate();
-								}
-							} }
-						>
-							{ onSkip ? secondaryLabel ?? __( 'Not now' ) : __( 'Log in' ) }
-						</Button>
-					</p>
+				{ onContinue ? (
+					<Button
+						variant="accent"
+						loadingMode="replace"
+						size="xl"
+						disabled={ busy || disabled }
+						loading={ busy }
+						onClick={ onContinue }
+					>
+						{ __( 'Continue' ) }
+					</Button>
+				) : (
+					<BrowserAccountAction
+						source={ source }
+						analytics={ context }
+						scope={ scope }
+						disabled={ busy || disabled }
+						onAuthenticateStart={ onAuthenticateStart }
+					/>
+				) }
+				{ onSkip && (
+					<Button
+						variant="inline-accent"
+						size="inline"
+						disabled={ busy || disabled }
+						onClick={ onSkip }
+					>
+						{ secondaryLabel ?? __( 'Not now' ) }
+					</Button>
 				) }
 			</div>
 		</div>

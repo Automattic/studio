@@ -25,19 +25,19 @@ It describes the architecture and the rules, not the exact APIs, which are expec
 
 ## Providers
 
-| Provider                                     | Account                        | AI                                   | Sites      | Previews |
-| -------------------------------------------- | ------------------------------ | ------------------------------------ | ---------- | -------- |
-| WordPress.com (`wpcom`)                      | WordPress Studio sign-in       | `fast`, `balanced`, `strong`; images | push, pull | yes      |
-| Anthropic (`anthropic`)                      | API key, or subscription token | Claude models                        | —          | —        |
-| OpenAI (`openai`)                            | ChatGPT plan, or API key       | GPT models; images with an API key   | —          | —        |
-| Google Gemini (`gemini`)                     | API key                        | Gemini models; images                | —          | —        |
-| GitHub Copilot (`github-copilot`)            | Copilot plan, device sign-in   | Claude, GPT and Gemini models        | —          | —        |
-| Meta (`meta`)                                | API key                        | Muse models; images                  | —          | —        |
-| xAI (`xai`)                                  | Grok plan or API key           | Grok models; images                  | —          | —        |
-| OpenRouter (`openrouter`)                    | Sign-in or API key             | Models from many labs                | —          | —        |
-| Local LLM (`local-llm`)                      | Server address, optional key   | The models the server lists          | —          | —        |
-| Spacefast (`spacefast`)                      | Device sign-in                 | —                                    | publish    | —        |
-| SSH (`ssh`)                                  | None: the user's SSH setup     | —                                    | push, pull | —        |
+| Provider                          | Account                        | AI                                   | Sites      | Previews |
+| --------------------------------- | ------------------------------ | ------------------------------------ | ---------- | -------- |
+| WordPress.com (`wpcom`)           | WordPress Studio sign-in       | `fast`, `balanced`, `strong`; images | push, pull | yes      |
+| Anthropic (`anthropic`)           | API key, or subscription token | Claude models                        | —          | —        |
+| OpenAI (`openai`)                 | ChatGPT plan, or API key       | GPT models; images with an API key   | —          | —        |
+| Google Gemini (`gemini`)          | API key                        | Gemini models; images                | —          | —        |
+| GitHub Copilot (`github-copilot`) | Copilot plan, device sign-in   | Claude, GPT and Gemini models        | —          | —        |
+| Meta (`meta`)                     | API key                        | Muse models; images                  | —          | —        |
+| xAI (`xai`)                       | Grok plan or API key           | Grok models; images                  | —          | —        |
+| OpenRouter (`openrouter`)         | Sign-in or API key             | Models from many labs                | —          | —        |
+| Local LLM (`local-llm`)           | Server address, optional key   | The models the server lists          | —          | —        |
+| Spacefast (`spacefast`)           | Device sign-in                 | —                                    | publish    | —        |
+| SSH (`ssh`)                       | None: the user's SSH setup     | —                                    | push, pull | —        |
 
 The WordPress.com tiers are capability aliases. The proxy's `studio-agent` lane resolves each one to an upstream model server-side, so the mapping can change without a release.
 
@@ -88,6 +88,7 @@ It is a package of its own because sites and previews are not agent concerns, so
 - A credential that expires before the account does, like a ChatGPT access token, is renewed by the provider (`refresh`) before WordPress Studio uses the config. WordPress Studio stores the renewed config, under a lock of its own, since a refresh token works once. A provider that no longer accepts the renewal is disconnected.
 - When a provider has no usable config, it says so, along with how it can connect. The CLI asks the user; without a terminal, it reports the error.
 - WordPress Studio stores each provider's config under `providers.configs.<id>` in `config.json` and validates it against the provider's schema. Builds before `config.json` kept the first two in their own fields (`authToken` and `anthropicApiKey` in `shared.json`), which the legacy import moves there. Connecting one Anthropic method replaces the other. This storage is WordPress Studio's code; providers never see it. When `STUDIO_WPCOM_TOKEN` is set, the CLI uses it for the WordPress.com config.
+- A config's credentials, the fields its schema makes with `secret()`, go to the system's keychain: the macOS keychain, Windows Credential Manager or a Linux Secret Service, one entry each under the service "WordPress Studio". `config.json` keeps the rest of the config, which says who is connected, with a `keychain` id in place of the credentials. On macOS every process reaches the keychain through `/usr/bin/security`, so the Desktop app and any CLI, whichever Node runs it, share the entries without the system asking. Where there is no keychain, such as a machine without a desktop session or a keychain locked with no one to unlock it, the credentials stay in `config.json`, and so do a throwaway profile's (`DEV_CONFIG_DIR`) unless `STUDIO_SECRET_STORE=keychain`. Each start moves credentials an earlier build left in the file. A build from before the keychain finds the config incomplete and shows the provider as not connected.
 - The app's settings list every provider with its connection state and a summary the provider gives, such as a key's first and last characters, never the credential itself. WordPress.com shows the WordPress Studio sign-in; other providers show their form, picked from the Connect button's menu when the provider offers several methods. In `studio code`, `/connect [provider]` connects any provider the way it says, first asking how when it offers several methods, and `/disconnect [provider]` removes it; `/provider` asks for what is missing before switching. For WordPress.com these are `/login` and `/logout`, the WordPress Studio sign-in. No provider connects through `studio auth`.
 
 ## AI
@@ -173,6 +174,14 @@ The destination picker groups connected sites and previews by provider. Removing
 - WordPress Studio owns which local site each preview was made from and which connected site it shows changes to. Previews made on Jurassic Ninja by older builds are left to expire: updating one makes a new WordPress.com preview, and deleting one only drops it from the list.
 - Each transfer records its comparison version on the local site’s connection to that remote ID. A bought preview keeps the same connection. A partial transfer clears the comparison version.
 - `studio preview` stays the command family. WordPress.com is the only provider that offers previews, and the commands use it; naming the provider comes with a second one _(planned)_.
+
+## Domains
+
+- A provider whose sites can have domains offers `sites.domains`: finding the site `--remote-site` names, searching and checking domains, listing a site's or the account's domains, the primary domain, and a domain's DNS records and nameservers.
+- Getting a domain puts it in the site's cart, next to what the cart already holds, and ends at the provider's checkout, which the user completes in a browser. Neither the provider nor the CLI pays.
+- Each domain in the cart says who sold it, recorded on WordPress.com's purchase event: `source` is `studio-cli`, `studio-code` or `studio-mcp`, and an agent adds its `ai_session_id`, so a sale joins to the chat behind it.
+- A site the provider doesn't host (`hostedElsewhere`, such as a Pressable site on WordPress.com) gets its domains on their own, outside any site's cart. The user points them at the host with DNS records or nameservers, since only the host knows the values.
+- `studio domain` is the command family. WordPress.com is the only provider that offers domains, and the commands use it.
 
 ## Surfaces
 

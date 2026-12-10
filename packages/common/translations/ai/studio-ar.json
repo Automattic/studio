@@ -20,9 +20,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"%1$s يستخدم المنفذ %2$d الذي يحتاج إليه هذا الموقع. أنهِه وحاول مرة أخرى"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s انتقل إلى الموضع %2$d من %3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"يتبقى %1$s من الحد الشهري (يُعاد التعيين في %2$s)"
 	],
@@ -131,9 +128,6 @@
 	"API key ending in %s": [
 		"مفتاح واجهة برمجة التطبيقات (API) المنتهي بـ %s"
 	],
-	"Accent color": [
-		"لون التمييز"
-	],
 	"Across all sites": [
 		"في كل المواقع"
 	],
@@ -191,9 +185,6 @@
 	"Address is required": [
 		"العنوان مطلوب"
 	],
-	"Admin bar": [
-		"شريط المشرف"
-	],
 	"Agent apps": [
 		"تطبيقات الوكلاء"
 	],
@@ -248,9 +239,6 @@
 	"Apply your guidance to new chats across all sites.": [
 		"طبّق توجيهاتك على الدردشات الجديدة في كل المواقع."
 	],
-	"Approve": [
-		"موافقة"
-	],
 	"Archived chat": [
 		"دردشات مؤرشفة",
 		"دردشة مؤرشفة",
@@ -285,9 +273,6 @@
 	],
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"الوضع «تلقائي» مفعَّل: ينفّذ Studio Code الإجراءات دون أن يسأل، ما لم يكن الإجراء قد يكشف بيانات سرية أو يضر بحاسوبك. شغّل /auto مرة أخرى للعودة إلى «اسأل»."
-	],
-	"Available": [
-		"متاح"
 	],
 	"Available model providers": [
 		"مزوِّدو النماذج المتاحون"
@@ -339,9 +324,6 @@
 	],
 	"Change this for individual local sites in Browser options.": [
 		"غيّر هذا الإعداد لكل موقع محلي على حدة من خيارات المتصفح."
-	],
-	"Changelog": [
-		"سجل التغييرات"
 	],
 	"Changes batched": [
 		"تم تجميع التغييرات"
@@ -463,9 +445,6 @@
 	"Connect to your own model server.": [
 		"اتصل بخادم النماذج الخاص بك."
 	],
-	"Connect with WordPress.com": [
-		"الربط بـ WordPress.com"
-	],
 	"Connect your account to use its AI models in chat.": [
 		"اربط حسابك لاستخدام نماذج الذكاء الاصطناعي الخاصة به في الدردشة."
 	],
@@ -489,9 +468,6 @@
 	],
 	"Continue with GitHub": [
 		"المتابعة باستخدام GitHub"
-	],
-	"Continue?": [
-		"هل تريد المتابعة؟"
 	],
 	"Copy links": [
 		"نسخ الروابط"
@@ -682,9 +658,6 @@
 	"Default site folder": [
 		"مجلد المواقع الافتراضي"
 	],
-	"Defaults": [
-		"الإعدادات الافتراضية"
-	],
 	"Delete %s": [
 		"حذف %s"
 	],
@@ -724,14 +697,8 @@
 	"Discard this annotation?": [
 		"هل تريد تجاهل هذا التعليق التوضيحي؟"
 	],
-	"Disconnect %s?": [
-		"هل تريد قطع الاتصال بـ %s؟"
-	],
 	"Dismiss credit notice": [
 		"تجاهل إشعار الأرصدة"
-	],
-	"Docs": [
-		"المستندات"
 	],
 	"Download WordPress Studio": [
 		"تنزيل WordPress Studio"
@@ -829,9 +796,6 @@
 	"File…": [
 		"ملف…"
 	],
-	"Find a domain": [
-		"البحث عن نطاق"
-	],
 	"Find on-page SEO issues.": [
 		"اكتشف مشكلات تحسين محركات البحث (SEO) داخل الصفحة."
 	],
@@ -861,9 +825,6 @@
 	],
 	"Get site info": [
 		"الحصول على معلومات الموقع"
-	],
-	"Getting started": [
-		"بدء الاستخدام"
 	],
 	"GitHub sign-in was declined.": [
 		"تم رفض تسجيل الدخول إلى GitHub."
@@ -1090,12 +1051,6 @@
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"انقل WordPress Studio إلى مجلد التطبيقات لتفعيل التحديثات التلقائية."
 	],
-	"Move down": [
-		"نقل للأسفل"
-	],
-	"Move up": [
-		"نقل للأعلى"
-	],
 	"Needs credits": [
 		"يحتاج إلى أرصدة"
 	],
@@ -1216,9 +1171,6 @@
 	"Other models": [
 		"نماذج أخرى"
 	],
-	"Out of credits": [
-		"نفدت الأرصدة"
-	],
 	"Overwrite": [
 		"استبدال"
 	],
@@ -1276,9 +1228,6 @@
 	"Preview expiration": [
 		"انتهاء صلاحية المعاينة"
 	],
-	"Preview links": [
-		"روابط المعاينة"
-	],
 	"Preview links expire after about a week without an update.": [
 		"تنتهي صلاحية روابط المعاينة بعد نحو أسبوع من دون تحديث."
 	],
@@ -1297,9 +1246,6 @@
 	"Preview updated": [
 		"تم تحديث المعاينة"
 	],
-	"Previews": [
-		"المعاينات"
-	],
 	"Project tools": [
 		"أدوات المشروع"
 	],
@@ -1311,9 +1257,6 @@
 	],
 	"Publish to %s to apply these changes.": [
 		"انشر على %s لتطبيق هذه التغييرات."
-	],
-	"Publish to %s?": [
-		"هل تريد النشر على %s؟"
 	],
 	"Publish to Spacefast": [
 		"النشر على Spacefast"
@@ -1357,9 +1300,6 @@
 	"Push site": [
 		"دفع الموقع"
 	],
-	"Queue": [
-		"إدراج في قائمة الانتظار"
-	],
 	"Queue a message or manage queued work": [
 		"إدراج رسالة في قائمة الانتظار أو إدارة المهام المنتظرة"
 	],
@@ -1387,14 +1327,8 @@
 	"Remote environment: %s": [
 		"البيئة البعيدة: %s"
 	],
-	"Remove %s?": [
-		"هل تريد إزالة %s؟"
-	],
 	"Remove Blueprint": [
 		"إزالة المخطط"
-	],
-	"Remove expired preview?": [
-		"هل تريد إزالة المعاينة المنتهية الصلاحية؟"
 	],
 	"Remove reply": [
 		"إزالة الرد"
@@ -1455,9 +1389,6 @@
 	],
 	"Resize panel": [
 		"تغيير حجم اللوحة"
-	],
-	"Restart to finish updating": [
-		"أعِد التشغيل لإكمال التحديث"
 	],
 	"Restart to update": [
 		"أعِد التشغيل للتحديث"
@@ -1539,9 +1470,6 @@
 	],
 	"Sending message": [
 		"جارٍ إرسال الرسالة"
-	],
-	"Sending…": [
-		"جارٍ الإرسال…"
 	],
 	"Server": [
 		"الخادم"
@@ -1681,9 +1609,6 @@
 	"Skip tour": [
 		"تخطي الجولة"
 	],
-	"Skipped": [
-		"تم التخطي"
-	],
 	"Slash": [
 		"شرطة مائلة"
 	],
@@ -1695,9 +1620,6 @@
 	],
 	"Start from": [
 		"البدء من"
-	],
-	"Start from scratch": [
-		"البدء من الصفر"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"ابدأ من الصفر، أو جرّب تصميمًا، أو أحضر موقعًا موجودًا إلى WordPress Studio. يمكنك الاستكشاف دون إنشاء موقع آخر."
@@ -2050,9 +1972,6 @@
 	"View backups": [
 		"عرض النسخ الاحتياطية"
 	],
-	"View site": [
-		"عرض الموقع"
-	],
 	"View versions": [
 		"عرض الإصدارات"
 	],
@@ -2061,9 +1980,6 @@
 	],
 	"Visit previews": [
 		"زيارة المعاينات"
-	],
-	"Visitors see a coming soon page.": [
-		"يرى الزائرون صفحة «قريبًا»."
 	],
 	"Visual Annotations": [
 		"التعليقات التوضيحية المرئية"
@@ -2134,9 +2050,6 @@
 	"WordPress.com API": [
 		"واجهة برمجة تطبيقات WordPress.com"
 	],
-	"WordPress.com account": [
-		"حساب WordPress.com"
-	],
 	"WordPress.com hosting": [
 		"استضافة WordPress.com"
 	],
@@ -2174,9 +2087,6 @@
 	],
 	"Your ChatGPT plan can’t be used in WordPress Studio.": [
 		"لا يمكن استخدام خطة ChatGPT الخاصة بك في WordPress Studio."
-	],
-	"Your WordPress is public.": [
-		"موقعك على ووردبريس عام."
 	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"مزوِّدك الحالي غير متاح هنا. اربط مزوِّدًا آخر لمواصلة التحرير عبر الدردشة."

@@ -50,9 +50,6 @@
 	"%1$s isn’t connected. Use /connect %2$s to connect it.": [
 		"%1$s chưa được kết nối. Dùng /connect %2$s để kết nối."
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"Đã chuyển %1$s đến vị trí %2$d/%3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"Còn %1$s hạn mức hằng tháng (đặt lại vào %2$s)"
 	],
@@ -71,9 +68,6 @@
 	"%d queued message": [
 		"%d tin nhắn trong hàng chờ"
 	],
-	"%s (optional)": [
-		"%s (không bắt buộc)"
-	],
 	"%s (optional):": [
 		"%s (không bắt buộc):"
 	],
@@ -83,17 +77,11 @@
 	"%s KB": [
 		"%s KB"
 	],
-	"%s actions": [
-		"Thao tác với %s"
-	],
 	"%s billed yearly": [
 		"%s thanh toán hàng năm"
 	],
 	"%s credit": [
 		"%s tín dụng"
-	],
-	"%s credit left": [
-		"Còn %s tín dụng"
 	],
 	"%s credit remaining": [
 		"Còn lại %s tín dụng"
@@ -248,9 +236,6 @@
 	"Address to listen on": [
 		"Địa chỉ để lắng nghe"
 	],
-	"Admin bar": [
-		"Thanh quản trị"
-	],
 	"Agents read this only when the instructions point to it.": [
 		"Tác nhân AI chỉ đọc tệp này khi phần hướng dẫn trỏ tới."
 	],
@@ -313,9 +298,6 @@
 	],
 	"Apply your guidance to new chats across all sites.": [
 		"Áp dụng chỉ dẫn của bạn cho các cuộc trò chuyện mới trên mọi trang web."
-	],
-	"Approve": [
-		"Chấp thuận"
 	],
 	"Archived chat": [
 		"Cuộc trò chuyện đã lưu trữ"
@@ -644,9 +626,6 @@
 	"Connected %s.": [
 		"Đã kết nối %s."
 	],
-	"Connected to %s": [
-		"Đã kết nối với %s"
-	],
 	"Connecting": [
 		"Đang kết nối"
 	],
@@ -682,9 +661,6 @@
 	],
 	"Continue with GitHub": [
 		"Tiếp tục với GitHub"
-	],
-	"Continue?": [
-		"Tiếp tục?"
 	],
 	"Copy links": [
 		"Sao chép liên kết"
@@ -1031,9 +1007,6 @@
 	"Discard this annotation?": [
 		"Hủy chú thích này?"
 	],
-	"Disconnect %s?": [
-		"Ngắt kết nối %s?"
-	],
 	"Disconnect a provider": [
 		"Ngắt kết nối nhà cung cấp"
 	],
@@ -1208,9 +1181,6 @@
 	"Files could not be loaded.": [
 		"Không thể tải các tệp."
 	],
-	"Find a domain": [
-		"Tìm tên miền"
-	],
 	"Find on-page SEO issues.": [
 		"Tìm các vấn đề SEO trên trang."
 	],
@@ -1250,9 +1220,6 @@
 	"Get ready to chat": [
 		"Sẵn sàng trò chuyện"
 	],
-	"Getting started": [
-		"Bắt đầu"
-	],
 	"Giant Steps": [
 		"Giant Steps"
 	],
@@ -1264,9 +1231,6 @@
 	],
 	"Google Gemini API key": [
 		"Khóa API Google Gemini"
-	],
-	"Got it": [
-		"Đã hiểu"
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
@@ -1577,12 +1541,6 @@
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"Hãy chuyển WordPress Studio vào thư mục Ứng dụng để bật cập nhật tự động."
 	],
-	"Move down": [
-		"Chuyển xuống"
-	],
-	"Move up": [
-		"Chuyển lên"
-	],
 	"Needs credits": [
 		"Cần tín dụng"
 	],
@@ -1675,12 +1633,6 @@
 	],
 	"Open Folder…": [
 		"Mở thư mục…"
-	],
-	"Open Settings": [
-		"Mở Cài đặt"
-	],
-	"Open chat": [
-		"Mở cuộc trò chuyện"
 	],
 	"Open documentation": [
 		"Mở tài liệu"
@@ -1961,9 +1913,6 @@
 	"Push and pull changes using your SSH key. The server must run PHP.": [
 		"Đẩy lên và kéo về các thay đổi bằng khóa SSH của bạn. Máy chủ phải chạy PHP."
 	],
-	"Queue": [
-		"Đưa vào hàng chờ"
-	],
 	"Queue a message or manage queued work": [
 		"Đưa tin nhắn vào hàng chờ hoặc quản lý công việc đang chờ"
 	],
@@ -2005,12 +1954,6 @@
 	],
 	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
 		"URL hoặc ID trang web từ xa, hoặc `<provider>[:<site>]` cho trang web trên nhà cung cấp khác, chẳng hạn `spacefast` để xuất bản bản sao tĩnh lên Spacefast, hoặc `ssh:<user@host:/path>` cho trang web WordPress trên máy chủ bạn kết nối qua SSH"
-	],
-	"Remove %s?": [
-		"Gỡ %s?"
-	],
-	"Remove expired preview?": [
-		"Gỡ bản xem trước đã hết hạn?"
 	],
 	"Remove reply": [
 		"Gỡ trả lời"
@@ -2096,9 +2039,6 @@
 	"Resize viewport: %s": [
 		"Đổi kích thước khung nhìn: %s"
 	],
-	"Restart to finish updating": [
-		"Khởi động lại để hoàn tất cập nhật"
-	],
 	"Restart to update": [
 		"Khởi động lại để cập nhật"
 	],
@@ -2179,9 +2119,6 @@
 	],
 	"Searching chats…": [
 		"Đang tìm kiếm cuộc trò chuyện…"
-	],
-	"Section": [
-		"Mục"
 	],
 	"Section name": [
 		"Tên mục"
@@ -2342,9 +2279,6 @@
 	"Signing in was started again.": [
 		"Quá trình đăng nhập đã được bắt đầu lại."
 	],
-	"Site details": [
-		"Thông tin trang web"
-	],
 	"Site exported": [
 		"Đã xuất trang web"
 	],
@@ -2393,12 +2327,6 @@
 	"Skills your other agents save in ~/.agents/skills show here.": [
 		"Các kỹ năng mà tác nhân AI khác của bạn lưu trong ~/.agents/skills sẽ hiển thị tại đây."
 	],
-	"Skip tour": [
-		"Bỏ qua phần tham quan"
-	],
-	"Skipped": [
-		"Đã bỏ qua"
-	],
 	"Slash": [
 		"Dấu gạch chéo"
 	],
@@ -2416,9 +2344,6 @@
 	],
 	"Start from": [
 		"Bắt đầu từ"
-	],
-	"Start from scratch": [
-		"Bắt đầu từ đầu"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"Bắt đầu từ đầu, thử một thiết kế hoặc đưa một trang web có sẵn vào WordPress Studio. Bạn có thể khám phá mà không cần tạo thêm trang web."
@@ -2990,9 +2915,6 @@
 	"Versatile": [
 		"Đa năng"
 	],
-	"View site": [
-		"Xem trang web"
-	],
 	"View versions": [
 		"Xem các phiên bản"
 	],
@@ -3097,9 +3019,6 @@
 	],
 	"WordPress.com AI needs a payment method on file before you can send a message.": [
 		"AI của WordPress.com cần có phương thức thanh toán đã lưu trước khi bạn có thể gửi tin nhắn."
-	],
-	"WordPress.com account": [
-		"Tài khoản WordPress.com"
 	],
 	"WordPress.com hasn’t confirmed the visibility change yet. Please try again.": [
 		"WordPress.com chưa xác nhận thay đổi chế độ hiển thị. Vui lòng thử lại."
@@ -3268,9 +3187,6 @@
 	],
 	"enter save · esc cancel": [
 		"enter lưu · esc hủy"
-	],
-	"files": [
-		"file"
 	],
 	"files and database": [
 		"file và cơ sở dữ liệu"

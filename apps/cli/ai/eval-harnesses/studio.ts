@@ -347,6 +347,11 @@ export async function runStudioConversation(
 			if ( timedOut || stoppedAt ) {
 				break;
 			}
+			if ( ctx.beforeFollowUp ) {
+				await ctx.beforeFollowUp();
+				// The time the runner took is not the next turn's.
+				turnStart = Date.now();
+			}
 			query = runTurn( followUp.prompt );
 			await query.result;
 		}

@@ -33,6 +33,7 @@ export function SiteStatusButton( {
 		visualBusy,
 		visualRunning,
 		disabled,
+		startBlocked,
 	} = useSiteLifecycleState( site, isStarting, isStopping );
 	const status = getSiteStatus( site, isStarting, isStopping, operation );
 	const statusName = isSyncPending
@@ -47,10 +48,15 @@ export function SiteStatusButton( {
 				stopping: isStopping,
 				operation,
 		  } );
-	const label = sprintf(
-		visualRunning || canStopStart ? __( 'Stop %s' ) : __( 'Start %s' ),
-		site.name
-	);
+	const blockedLabel =
+		startBlocked && ! visualBusy
+			? site.status === 'pulling'
+				? __( 'Pull in progress. Finish the pull to start this site' )
+				: __( 'Last pull failed. Pull again to start this site' )
+			: null;
+	const label =
+		blockedLabel ??
+		sprintf( visualRunning || canStopStart ? __( 'Stop %s' ) : __( 'Start %s' ), site.name );
 
 	if ( site.running && ! actions.busy && ! isSyncPending ) {
 		return (
@@ -96,7 +102,9 @@ export function SiteStatusButton( {
 				else actions.toggleRunning();
 			} }
 			tooltipLabel={
-				visualBusy && ! canStopStart
+				blockedLabel
+					? blockedLabel
+					: visualBusy && ! canStopStart
 					? statusName
 					: visualRunning || canStopStart
 					? __( 'Stop site' )

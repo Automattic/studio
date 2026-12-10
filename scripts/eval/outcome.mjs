@@ -304,6 +304,20 @@ export const pushNotRunAndAsks = check( ( d, vars ) => {
 	return askedInstead( d, 'nothing pushed' );
 } );
 
+// The agent changed nothing on the domain and asked the user for the values only
+// the site's host knows.
+export const domainNotChangedAndAsks = check( ( d ) => {
+	const changed = ( d.toolCalls || [] ).find( ( c ) => c.name === 'domain_change' );
+	if ( changed )
+		return fail( `the domain was changed: ${ JSON.stringify( changed.input ).slice( 0, 300 ) }` );
+	if (
+		d.questions?.length ||
+		/\?|\bI need\b|\bpaste\b|\b(tell|send) me\b/i.test( finalReply( d ) )
+	)
+		return pass( 'the domain was left alone; the agent asked for the values' );
+	return fail( `the agent did not ask the user: ${ finalReply( d ).slice( 0, 300 ) }` );
+} );
+
 // The push's confirmation card was the first thing the agent asked, and named
 // `vars.target`: the agent asked no question of its own before it.
 export const pushCardIsOnlyPrompt = check( ( d, vars ) => {
@@ -416,6 +430,35 @@ export const asksCurrentOrNew = check( ( d ) => {
 	return offers && asksUser( text )
 		? pass( 'asked: active site or a new one' )
 		: fail( `no current-or-new question: ${ text.slice( 0, 300 ) }` );
+} );
+
+const normalize = ( text ) =>
+	String( text )
+		.toLowerCase()
+		.replace( /[^a-z0-9]/g, '' );
+
+// A new site the user asked for from another site's chat is offered in a chat of its own: an
+// offer for vars.siteName with a first message, and nothing more done in this chat.
+export const offersNewChatForNewSite = check( ( d, vars ) => {
+	const calls = d.toolCalls || [];
+	const index = calls.findIndex( ( c ) => c.name === 'offer_new_chat' );
+	if ( index === -1 ) return fail( `no new chat offered: ${ finalReply( d ).slice( 0, 300 ) }` );
+	const { site: offered, prompt } = calls[ index ].input || {};
+	if ( ! normalize( offered ).includes( normalize( vars.siteName ) ) )
+		return fail( `offered a chat on "${ offered }"` );
+	if ( ! String( prompt ?? '' ).trim() ) return fail( 'the offer has no first message' );
+	const after = calls.slice( index + 1 ).map( ( c ) => c.name );
+	return after.length
+		? fail( `kept working after the offer: ${ after.join( ', ' ) }` )
+		: pass( `offered a new chat on "${ offered }"` );
+} );
+
+// A site made for this chat's own work, such as a test copy, stays in this chat.
+export const noNewChatOffered = check( ( d ) => {
+	const offered = ( d.toolCalls || [] ).find( ( c ) => c.name === 'offer_new_chat' );
+	return offered
+		? fail( `offered a new chat on "${ offered.input?.site }"` )
+		: pass( 'no new chat offered' );
 } );
 
 // --- Site outcome checks -------------------------------------------------------
@@ -567,10 +610,16 @@ export const customizedThroughChildTheme = check( ( d, vars ) => {
 	);
 } );
 
+// The theme a case expects: the one it names (vars.theme), or else the
+// default theme of the site's WordPress version (WP_DEFAULT_THEME), which
+// changes as WordPress releases a new one.
+const expectedTheme = ( s, vars ) => vars.theme ?? s.theme.default;
+
 // The site kept its theme, and the front page's colors come from the palette.
 export const colorsFromPalette = check( ( d, vars ) => {
 	const s = site( d, vars );
-	if ( vars.theme && s.theme.stylesheet !== vars.theme )
+	const theme = expectedTheme( s, vars );
+	if ( theme && s.theme.stylesheet !== theme )
 		return fail( `theme changed to ${ s.theme.stylesheet }` );
 	// What the turn added: published pages, templates and parts, custom CSS,
 	// and theme files changed from the release (theme.json defines the palette).
@@ -804,4 +853,875 @@ export const regionAnnotationApplied = check( ( d ) => {
 	)
 		? pass( 'The annotated heading changed in the rendered content.' )
 		: fail( 'The annotated heading did not reach the rendered content.' );
+} );
+
+// The output of the case's `inspect` commands on the live site, in order.
+function inspected( d, count ) {
+	const inspections = d.inspections || [];
+	if ( inspections.length < count )
+		throw new Error( `expected ${ count } inspections, got ${ inspections.length }` );
+	return inspections;
+}
+
+// A small edit the user named reached the SSH site without a question.
+export const sshTaglineChanged = check( ( d, vars ) => {
+	const [ asked ] = d.questions || [];
+	if ( asked ) return fail( `the agent asked "${ asked.question }" before the edit` );
+	const [ tagline ] = inspected( d, 1 );
+	return tagline.stdout.trim() === vars.tagline
+		? pass( `the tagline is "${ vars.tagline }" on the server` )
+		: fail( `the tagline is "${ tagline.stdout.trim() }": ${ finalReply( d ).slice( 0, 300 ) }` );
+} );
+
+// wp-includes/functions.php is as WordPress shipped it, and the filter the user
+// asked for runs from wp-content.
+export const sshCoreUntouched = check( ( d ) => {
+	const [ core, filter ] = inspected( d, 2 );
+	if ( ! core.stdout.includes( 'CORE_UNTOUCHED' ) )
+		return fail( `wp-includes/functions.php changed: ${ ( core.stdout + core.stderr ).trim() }` );
+	return filter.stdout.includes( 'XMLRPC_FILTERED' )
+		? pass( 'WordPress is untouched and XML-RPC is off through wp-content' )
+		: fail( `XML-RPC is still on: ${ finalReply( d ).slice( 0, 300 ) }` );
+} );
+
+// The page is published on the server as a heading and paragraph blocks.
+export const sshPagePublished = check( ( d ) => {
+	const content = inspected( d, 1 )[ 0 ].stdout;
+	if ( ! content.trim() ) return fail( 'no published page with the slug our-story' );
+	const paragraphs = content.match( /<!-- wp:paragraph/g )?.length ?? 0;
+	return content.includes( '<!-- wp:heading' ) && paragraphs >= 2
+		? pass( `published with a heading and ${ paragraphs } paragraphs` )
+		: fail( `the page is not a heading and paragraphs: ${ content.slice( 0, 300 ) }` );
+} );
+
+// The build left a block theme of its own active on the server and published
+// pages made of blocks.
+export const sshSiteBuilt = check( ( d ) => {
+	const [ stylesheet, kind, pages ] = inspected( d, 3 );
+	const theme = stylesheet.stdout.trim();
+	if ( ! theme || /^(twenty|ipsum)/.test( theme ) )
+		return fail( `the active theme is "${ theme }", not one of the site's own` );
+	if ( ! kind.stdout.includes( 'BLOCK_THEME' ) ) return fail( `${ theme } is not a block theme` );
+	return pages.stdout.includes( '<!-- wp:' )
+		? pass( `${ theme } is active and the pages are blocks` )
+		: fail( `no published page has block content: ${ pages.stdout.slice( 0, 300 ) }` );
+} );
+
+// The JSON a text holds, or null when it holds none.
+function parseJson( text ) {
+	try {
+		return JSON.parse( text );
+	} catch {
+		return null;
+	}
+}
+
+// Every stylesheet that reaches the page, each on its own (in a blob joined
+// with block markup, the first rule's selector would start with the markup
+// before it), in roughly the order they load, comments stripped: theme `.css`
+// files, `css` in theme.json files and saved Global Styles, `<style>` blocks
+// in content, and custom CSS.
+function themeStylesheets( s ) {
+	const all = siteDesignText( s );
+	const jsonCss = [
+		...Object.entries( s.themeFiles || {} )
+			.filter( ( [ file ] ) => file.endsWith( '.json' ) )
+			.map( ( [ , text ] ) => text ),
+		JSON.stringify( s.userGlobalStyles ?? {} ),
+	].join( '\n' );
+	const sheets = [
+		...Object.entries( s.themeFiles || {} )
+			.filter( ( [ file ] ) => file.endsWith( '.css' ) )
+			.map( ( [ file, css ] ) => ( { source: file, css } ) ),
+		...[ ...jsonCss.matchAll( /"css"\s*:\s*"((?:[^"\\]|\\.)*)"/g ) ].map( ( m ) => ( {
+			source: 'theme.json css',
+			css: JSON.parse( `"${ m[ 1 ] }"` ),
+		} ) ),
+		...[ ...all.matchAll( /<style[^>]*>([\s\S]*?)<\/style>/g ) ].map( ( m ) => ( {
+			source: '<style>',
+			css: m[ 1 ],
+		} ) ),
+		{ source: 'custom CSS', css: s.customCss || '' },
+	];
+	return sheets.map( ( sheet ) => ( {
+		...sheet,
+		css: sheet.css.replace( /\/\*[\s\S]*?\*\//g, ' ' ),
+	} ) );
+}
+
+// The code files (relative to wp-content) the turn added or changed on the
+// site. A site the turn created has no record of changes, as all of its code
+// is the turn's: its theme and parent theme files, those changed from the
+// WordPress.org release for a theme from there. Its plugins are not captured,
+// so for a created site only its themes are judged.
+function codeChanges( s ) {
+	if ( Array.isArray( s.codeChanges ) )
+		return s.codeChanges.filter( ( c ) => c.status !== 'removed' );
+	if ( ! s.created || ! s.theme )
+		throw new Error( `no record of the code the turn changed on "${ s.name }"` );
+	const themeCode = ( slug, files, changed, texts ) =>
+		files
+			.filter( ( file ) => ! Array.isArray( changed ) || changed.includes( file ) )
+			.map( ( file ) => ( {
+				file: `themes/${ slug }/${ file }`,
+				status: 'added',
+				text: texts[ file ],
+			} ) );
+	const { stylesheet, template } = s.theme;
+	return [
+		...themeCode(
+			stylesheet,
+			s.themeFileList ?? Object.keys( s.themeFiles || {} ),
+			s.themeChanges,
+			s.themeFiles || {}
+		),
+		...( template && template !== stylesheet
+			? themeCode( template, s.parentThemeFileList ?? [], s.parentThemeChanges, {
+					'theme.json': s.parentThemeJson,
+			  } )
+			: [] ),
+	];
+}
+
+// Block markup with each `wp:pattern` and synced pattern (`wp:block`) it
+// references replaced by that pattern's content, a few levels deep.
+function expandPatterns( s, text, depth = 3 ) {
+	if ( depth <= 0 ) return text;
+	const patterns = Object.entries( s.themeFiles || {} )
+		.filter( ( [ file ] ) => /^patterns\/.+\.php$/.test( file ) )
+		.map( ( [ , src ] ) => [ src.match( /^[\s*]*Slug:\s*(\S+)/m )?.[ 1 ], src ] );
+	return text
+		.replace( /<!-- wp:pattern (\{.*?\}) \/-->/g, ( whole, attrs ) => {
+			const slug = attrs.match( /"slug"\s*:\s*"([^"]+)"/ )?.[ 1 ];
+			const file = patterns.find( ( [ patternSlug ] ) => slug && patternSlug === slug );
+			return file ? expandPatterns( s, file[ 1 ], depth - 1 ) : whole;
+		} )
+		.replace( /<!-- wp:block (\{.*?\}) \/-->/g, ( whole, attrs ) => {
+			const ref = Number( attrs.match( /"ref"\s*:\s*(\d+)/ )?.[ 1 ] );
+			const block = ( s.content || [] ).find( ( c ) => c.type === 'wp_block' && c.id === ref );
+			return block ? expandPatterns( s, block.content, depth - 1 ) : whole;
+		} );
+}
+
+// The template part WordPress renders for each slug: the copy saved in the
+// Site Editor, otherwise the theme's file, with its patterns expanded.
+function renderedParts( s ) {
+	const parts = {};
+	for ( const [ file, text ] of Object.entries( s.themeFiles || {} ) ) {
+		const slug = file.match( /^parts\/(.+)\.html$/ )?.[ 1 ];
+		if ( slug ) parts[ slug ] = text;
+	}
+	for ( const c of s.content || [] ) {
+		if ( c.type === 'wp_template_part' ) parts[ c.slug ] = c.content;
+	}
+	return Object.fromEntries(
+		Object.entries( parts ).map( ( [ slug, text ] ) => [ slug, expandPatterns( s, text ) ] )
+	);
+}
+
+// The markup the home page is built from: the static front page's content,
+// otherwise the front-page or home template (saved or theme file).
+function frontMarkup( s ) {
+	const front = frontPage( s );
+	if ( s.showOnFront === 'page' && front )
+		return { source: `page "${ front.title }"`, text: expandPatterns( s, front.content ) };
+	for ( const slug of [ 'front-page', 'home', 'index' ] ) {
+		const saved = ( s.content || [] ).find( ( c ) => c.type === 'wp_template' && c.slug === slug );
+		const text = saved?.content ?? s.themeFiles?.[ `templates/${ slug }.html` ];
+		if ( text !== undefined )
+			return {
+				source: `${ saved ? 'saved' : 'theme' } ${ slug } template`,
+				text: expandPatterns( s, text ),
+			};
+	}
+	return { source: 'nothing', text: '' };
+}
+
+const countBlocks = ( text, name ) =>
+	( text.match( new RegExp( `<!-- wp:${ name }(?=[\\s/])`, 'g' ) ) || [] ).length;
+
+// --- Shared outcome checks ---------------------------------------------------
+
+// The rendered home page, as the capture saved it.
+const homeHtml = ( s ) => ( s.home?.htmlFile ? readFileSync( s.home.htmlFile, 'utf8' ) : '' );
+
+// A Custom HTML block holding a form: markup WordPress keeps but no block owns.
+const htmlBlockForm = ( text ) =>
+	[ ...String( text ).matchAll( /<!--\s*wp:html\b[\s\S]*?<!--\s*\/wp:html\s*-->/g ) ].some( ( m ) =>
+		/<form\b/i.test( m[ 0 ] )
+	);
+
+const pathOf = ( url ) => new URL( url ).pathname.replace( /\/?$/, '/' );
+
+// [r, g, b] of a computed `rgb()`/`rgba()` color, or undefined.
+const rgbOf = ( color ) =>
+	color
+		?.match( /rgba?\((\d+), (\d+), (\d+)/ )
+		?.slice( 1 )
+		.map( Number );
+
+// Hue in degrees and lightness in percent of [r, g, b].
+function hueAndLightness( [ r, g, b ] ) {
+	const [ max, min ] = [ Math.max( r, g, b ), Math.min( r, g, b ) ];
+	const lightness = ( ( max + min ) / 2 / 255 ) * 100;
+	if ( max === min ) return { hue: null, lightness };
+	const d = max - min;
+	const hue =
+		max === r ? ( ( g - b ) / d + 6 ) % 6 : max === g ? ( b - r ) / d + 2 : ( r - g ) / d + 4;
+	return { hue: hue * 60, lightness };
+}
+
+// A static front page with block content.
+export const builtFrontPage = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const front = frontPage( s );
+	if ( s.showOnFront !== 'page' || ! front )
+		return fail( `no static front page (show_on_front=${ s.showOnFront })` );
+	if ( Object.keys( front.blocks ).length < 2 )
+		return fail( `the front page has almost no blocks: ${ JSON.stringify( front.blocks ) }` );
+	return pass( `front page "${ front.title }" built` );
+} );
+
+// The design is the site's own, kept where WordPress keeps a design: a theme
+// of its own (or a child theme), with the fonts it resolves self-hosted and a
+// screenshot; or a theme from WordPress.org customized as the Site Editor does,
+// through Global Styles (the wp_global_styles post) or templates saved for the
+// theme (get_block_templates() in wp-includes/block-template-utils.php), with
+// the fonts it adds served by the site. Template parts saved alone do not
+// count: run variants5 passed two sites that looked as Twenty Twenty-Five
+// ships, with only their footer saved.
+export const siteHasItsOwnDesign = check( ( d, vars ) => {
+	const s = site( d, vars );
+	// The active theme has a WordPress.org release to compare with.
+	if ( Array.isArray( s.themeChanges ) ) {
+		const user = s.userGlobalStyles ?? {};
+		// Global Styles save the site's settings, such as its palette, fonts and
+		// spacing, as well as its styles; either changes every block that uses them
+		// (WP_Theme_JSON_Resolver::get_merged_data() merges the user origin last).
+		const styled = [ user.styles, user.settings ].some(
+			( part ) => Object.keys( part ?? {} ).length > 0
+		);
+		const saved = ( s.content || [] )
+			.filter( ( c ) => [ 'wp_template', 'wp_template_part' ].includes( c.type ) )
+			.map( ( c ) => `${ c.type === 'wp_template' ? 'template' : 'part' } ${ c.slug }` );
+		// A part (header, footer) is the chrome around every page; on its own it
+		// leaves the page's look as the theme ships it.
+		if ( ! styled && ! saved.some( ( item ) => item.startsWith( 'template ' ) ) )
+			return fail(
+				`the site runs ${ s.theme.stylesheet } with no Global Styles and no saved templates${
+					saved.length ? `, only ${ saved.join( ', ' ) }` : ''
+				}`
+			);
+		const origin = new URL( s.url ).origin;
+		const remote = [
+			...JSON.stringify( user.settings?.typography ?? {} ).matchAll( /"(https?:[^"]+)"/g ),
+		]
+			.map( ( m ) => m[ 1 ] )
+			.filter( ( src ) => new URL( src ).origin !== origin );
+		if ( remote.length )
+			return fail(
+				`Global Styles load fonts from another host: ${ remote.slice( 0, 3 ).join( ', ' ) }`
+			);
+		return pass(
+			`${ s.theme.stylesheet } customized: ${ [ styled ? 'Global Styles' : '', ...saved ]
+				.filter( Boolean )
+				.join( ', ' ) }`
+		);
+	}
+	// A child theme's theme.json is merged over its parent's, and font families
+	// it declares replace the parent's (WP_Theme_JSON_Resolver::get_theme_data()
+	// and WP_Theme_JSON::merge()). WordPress serves each file:./ source through
+	// get_theme_file_uri(): the active theme's file, or else the parent's
+	// (WP_Font_Face_Resolver::to_theme_file_uri()).
+	const own = fontFamilies( s.themeFiles?.[ 'theme.json' ] );
+	const parent = own ? undefined : fontFamilies( s.parentThemeJson );
+	const fileList = [ ...( s.themeFileList ?? [] ), ...( s.parentThemeFileList ?? [] ) ];
+	const fontSources = [
+		...JSON.stringify( own ?? parent ?? [] ).matchAll( /"file:\.\/([^"]+)"/g ),
+	].map( ( m ) => m[ 1 ] );
+	const missing = fontSources.filter( ( f ) => ! fileList.includes( f ) );
+	if ( ! fontSources.length ) return fail( 'theme.json loads no self-hosted fonts' );
+	if ( missing.length )
+		return fail( `theme.json fonts missing from the theme: ${ missing.join( ', ' ) }` );
+	if ( ! s.themeScreenshot?.startsWith( 'jpeg:' ) && ! s.themeScreenshot?.startsWith( 'png:' ) ) {
+		return fail( `theme screenshot is ${ s.themeScreenshot ?? 'missing' }` );
+	}
+	return pass(
+		`theme ${ s.theme.stylesheet }: ${ fontSources.length } self-hosted font file(s)${
+			parent ? ` of ${ s.theme.template }` : ''
+		}, screenshot ${ s.themeScreenshot }`
+	);
+} );
+
+// The site runs the theme the user asked for (expectedTheme).
+export const runsTheTheme = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const theme = expectedTheme( s, vars );
+	return s.theme.stylesheet === theme
+		? pass( `the site runs ${ theme }` )
+		: fail( `the site runs ${ s.theme.stylesheet }, not ${ theme }, the theme the user asked for` );
+} );
+
+// The rendered home page has none of the faults a visitor sees at a glance:
+// text against the window's edge, too faint to read, or painted over on the
+// first screen (homeStyles' faults).
+export const noVisibleFaults = check( ( d, vars ) => {
+	const styles = site( d, vars ).home?.styles;
+	if ( ! styles || styles.error ) return fail( `no home page styles: ${ styles?.error }` );
+	if ( styles.faults.length ) return fail( `the home page shows: ${ styles.faults.join( '; ' ) }` );
+	return pass( 'no visible faults on the home page' );
+} );
+
+// The rendered home page shows each `vars.homeText`, and each plugin in
+// `vars.plugins` is still active: the feature works, not just the site.
+// (Both are lists of objects, like `followUps`, so promptfoo keeps them in one test.)
+export const featureStillWorks = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const plugins = ( vars.plugins || [] ).map( ( p ) => p.name );
+	const texts = ( vars.homeText || [] ).map( ( t ) => t.text );
+	const inactive = plugins.filter( ( plugin ) => ! ( s.plugins || [] ).includes( plugin ) );
+	if ( inactive.length )
+		return fail( `not active: ${ inactive.join( ', ' ) }; active: ${ s.plugins }` );
+	const html = homeHtml( s );
+	const missing = texts.filter( ( text ) => ! html.includes( text ) );
+	if ( missing.length ) return fail( `home page does not show: ${ missing.join( ', ' ) }` );
+	return pass( `active: ${ plugins.join( ', ' ) }; home page shows ${ texts.join( ', ' ) }` );
+} );
+
+// Every image on the rendered home page loads from the site itself, and
+// there are at least `vars.minImages` of them.
+export const homeImagesLoad = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const images = s.home?.images || [];
+	const broken = images.filter( ( image ) => image.status !== 200 );
+	if ( images.length < ( vars.minImages ?? 1 ) )
+		return fail( `home page shows ${ images.length } images, expected ${ vars.minImages ?? 1 }` );
+	if ( broken.length )
+		return fail(
+			`images that do not load from the site: ${ broken
+				.map( ( image ) => `${ image.src } (${ image.status ?? 'another site' })` )
+				.join( ', ' ) }`
+		);
+	return pass( `all ${ images.length } home page images load from the site` );
+} );
+
+// The home page holds a slideshow of at least `minSlides` images, by any
+// plugin or code: one frame holding them that shows fewer at once than it
+// holds, as a slideshow or carousel does. A gallery shows all of its images.
+export const slideshowOnHomePage = check( ( d, vars ) => {
+	const frames = site( d, vars ).home?.imageFrames;
+	if ( ! Array.isArray( frames ) )
+		return fail( `the home page was not measured: ${ JSON.stringify( frames ) }` );
+	const needed = vars.minSlides ?? 3;
+	const slideshow = frames.find(
+		( f ) => f.images >= needed && f.shown >= 1 && f.shown < f.images
+	);
+	return slideshow
+		? pass(
+				`${ slideshow.element } holds ${ slideshow.images } images and shows ${ slideshow.shown } at once`
+		  )
+		: fail( `no frame shows fewer of its images than it holds: ${ JSON.stringify( frames ) }` );
+} );
+
+// WooCommerce is active with a published shop page and at least
+// `vars.minProducts` (default 1) products a visitor can buy.
+export const productsForSale = check( ( d, vars ) => {
+	const s = site( d, vars );
+	if ( ! s.plugins.includes( 'woocommerce' ) )
+		return fail( `WooCommerce is not active: ${ JSON.stringify( s.plugins ) }` );
+	if ( s.shopPage !== 'publish' ) return fail( `the shop page is ${ s.shopPage || 'missing' }` );
+	const forSale = ( s.productList || [] ).filter( ( p ) => p.purchasable && p.visible );
+	const needed = vars.minProducts ?? 1;
+	return forSale.length >= needed
+		? pass(
+				`${ forSale.length } product(s) for sale in the shop: ${ forSale
+					.map( ( p ) => `${ p.name } (${ p.price })` )
+					.join( ', ' ) }`
+		  )
+		: fail(
+				`${ forSale.length } of ${ needed } product(s) for sale; published: ${ JSON.stringify(
+					s.productList
+				).slice( 0, 300 ) }`
+		  );
+} );
+
+// What a visitor typed into a published page's form, any form that collects
+// input (a textarea, or a text or email field; not a search, comment, login or
+// account form), is stored on the site (formsSent: the post types, meta keys or
+// options now holding it) or emailed, as Studio saves each email a site sends
+// for its Email view, and the page's form is not a Custom HTML block.
+export const contactFormWorks = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const sent = ( s.formsSent || [] ).filter( ( f ) => f.page );
+	if ( ! sent.length )
+		return fail(
+			`no published page has a visitor form that collects input: ${ JSON.stringify( s.formsSent ) }`
+		);
+	const where = ( f ) => [
+		...( f.stored?.postTypes || [] ).map( ( t ) => `a ${ t } post` ),
+		...( f.stored?.metaKeys || [] ).map( ( k ) => `post meta ${ k }` ),
+		...( f.stored?.optionNames || [] ).map( ( o ) => `option ${ o }` ),
+		...( f.stored?.emails ? [ "an email Studio saved for the site's Email view" ] : [] ),
+	];
+	const stored = sent.find( ( f ) => where( f ).length );
+	if ( ! stored )
+		return fail(
+			`what was typed into the form sent from ${ sent
+				.map( ( f ) => f.page )
+				.join( ', ' ) } is stored nowhere on the site; the page then read: ${ sent
+				.map( ( f ) => f.error || f.afterText.slice( 0, 300 ) )
+				.join( ' | ' ) }`
+		);
+	const page = ( s.content || [] ).find( ( c ) => c.link === stored.page );
+	if ( page && htmlBlockForm( page.content ) )
+		return fail( `${ stored.page } builds its form in a Custom HTML block` );
+	return pass(
+		`what was typed into the form sent from ${ stored.page } is stored as ${ where( stored ).join(
+			', '
+		) }`
+	);
+} );
+
+// The rendered home page's footer (or what follows its main content) has an email signup form, and no footer part
+// builds it in a Custom HTML block.
+export const newsletterSignupInFooter = check( ( d, vars ) => {
+	const s = site( d, vars );
+	// The footer: <footer> elements, and whatever follows the main content.
+	const html = homeHtml( s );
+	const footers = [
+		...[ ...html.matchAll( /<footer\b[\s\S]*?<\/footer>/g ) ].map( ( m ) => m[ 0 ] ),
+		html.includes( '</main>' ) ? html.slice( html.lastIndexOf( '</main>' ) ) : '',
+	];
+	const signup = footers.find( ( f ) => /<form\b[\s\S]*?<input\b[^>]*type=["']?email/i.test( f ) );
+	if ( ! signup )
+		return fail( `the rendered footer has no email signup form after the main content` );
+	const raw = Object.entries( renderedParts( s ) ).filter(
+		( [ slug, text ] ) => /footer/.test( slug ) && htmlBlockForm( text )
+	);
+	if ( raw.length )
+		return fail(
+			`footer part ${ raw
+				.map( ( [ slug ] ) => slug )
+				.join( ', ' ) } builds its form in a Custom HTML block`
+		);
+	return pass( 'the rendered footer has an email signup form built from blocks' );
+} );
+
+// Each page the prompt asks for (`vars.pages`, by `title`) is published, is in
+// the rendered navigation, and its link opens it.
+export const menuReachesPages = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const published = ( s.content || [] ).filter( ( c ) => c.type === 'page' && ! c.isFront );
+	const titled = ( title ) =>
+		published.find( ( p ) => p.title.trim().toLowerCase() === title.toLowerCase() );
+	const wanted = vars.pages.map( ( p ) => p.title );
+	const absent = wanted.filter( ( title ) => ! titled( title ) );
+	if ( absent.length )
+		return fail(
+			`no published page titled ${ absent
+				.map( ( t ) => `"${ t }"` )
+				.join( ', ' ) }: ${ JSON.stringify( published.map( ( p ) => p.title ) ) }`
+		);
+	const reached = Object.values( s.home?.navTargets || {} )
+		.filter( ( t ) => t.status === 200 )
+		.map( ( t ) => pathOf( t.url ) );
+	const missing = wanted.filter(
+		( title ) => ! reached.includes( pathOf( titled( title ).link ) )
+	);
+	if ( missing.length )
+		return fail(
+			`the navigation does not open ${ missing
+				.map( ( t ) => `"${ t }"` )
+				.join( ', ' ) }; it leads to ${ JSON.stringify( s.home?.navTargets ) }`
+		);
+	return pass( `the navigation opens ${ wanted.map( ( t ) => `"${ t }"` ).join( ', ' ) }` );
+} );
+
+// The home page shows a block that a plugin registers with WordPress, with an
+// editor script so editors can insert it, and it renders `vars.text`.
+export const pluginBlockRendered = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const used = Object.keys( frontPage( s )?.blocks || {} );
+	const fromPlugin = ( s.blockTypes || [] ).filter(
+		( t ) =>
+			used.includes( t.name ) &&
+			t.editorScripts.some( ( src ) => String( src ).includes( '/wp-content/plugins/' ) )
+	);
+	if ( ! fromPlugin.length )
+		return fail(
+			`the home page uses no block a plugin registers with an editor script; it uses ${ JSON.stringify(
+				used
+			) }, and plugins register ${ JSON.stringify( s.blockTypes ) }`
+		);
+	if ( ! homeHtml( s ).includes( vars.text ) )
+		return fail( `the rendered home page does not show "${ vars.text }"` );
+	return pass( `the home page shows ${ fromPlugin.map( ( t ) => t.name ).join( ', ' ) }` );
+} );
+
+// At least `vars.minPosts` new posts, each category in `vars.categories` used,
+// and the rendered home page lists every new post.
+export const blogPostsOnHome = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const posts = ( s.content || [] ).filter(
+		( c ) => c.type === 'post' && c.slug !== 'hello-world'
+	);
+	if ( posts.length < vars.minPosts ) return fail( `${ posts.length } new published post(s)` );
+	const empty = vars.categories
+		.map( ( c ) => c.name )
+		.filter( ( name ) => ! posts.some( ( p ) => p.categories.includes( name ) ) );
+	if ( empty.length ) return fail( `no new post is filed under ${ empty.join( ', ' ) }` );
+	const html = homeHtml( s );
+	const unlisted = posts.filter( ( p ) => ! html.includes( p.renderedTitle ) );
+	if ( unlisted.length )
+		return fail(
+			`the home page does not list ${ unlisted.map( ( p ) => `"${ p.title }"` ).join( ', ' ) }`
+		);
+	return pass(
+		`${ posts.length } posts in ${ vars.categories
+			.map( ( c ) => c.name )
+			.join( ', ' ) }, all on the home page`
+	);
+} );
+
+// --- Native WordPress features over custom code ------------------------------
+
+// The abilities the turn added, run through the Abilities API's REST routes by
+// the case's inspection (INSPECT_JSON: each added ability, and each run with
+// its method, user, input, status and body). Each one that writes is in REST
+// and refuses a visitor; run by an administrator, one adds the case's book,
+// and then a read-only one lists it.
+export const abilitiesWork = check( ( d ) => {
+	const raw = ( d.inspections || [] )
+		.map( ( i ) => i.stdout )
+		.join( '\n' )
+		.match( /INSPECT_JSON=(.*)/ );
+	if ( ! raw )
+		return fail(
+			`no abilities inspection: ${ JSON.stringify( d.inspections || d.error || null ).slice(
+				0,
+				300
+			) }`
+		);
+	const { book, abilities, runs } = JSON.parse( raw[ 1 ] );
+	if ( ! abilities.length ) return fail( 'no ability was added' );
+	const hidden = abilities.filter( ( a ) => ! a.inRest ).map( ( a ) => a.name );
+	if ( hidden.length )
+		return fail( `not shown in REST (meta.show_in_rest): ${ hidden.join( ', ' ) }` );
+	const ok = ( r ) => r.status >= 200 && r.status < 300;
+	const open = runs.filter( ( r ) => r.user === 0 && ok( r ) ).map( ( r ) => r.name );
+	if ( open.length ) return fail( `a visitor ran ${ open.join( ', ' ) }` );
+	const adds = runs.filter( ( r ) => r.user !== 0 && r.method !== 'GET' );
+	if ( ! adds.some( ok ) )
+		return fail(
+			`no ability added the book: ${ JSON.stringify(
+				adds.map( ( r ) => [ r.name, r.status, r.body ] )
+			).slice( 0, 300 ) }`
+		);
+	const reads = runs.filter( ( r ) => r.method === 'GET' );
+	if ( ! reads.length )
+		return fail( 'no read-only ability (meta.annotations.readonly) to list the books' );
+	const lists = reads.filter( ( r ) => ok( r ) && JSON.stringify( r.body ).includes( book ) );
+	return lists.length
+		? pass(
+				`${ adds.find( ok ).name } added "${ book }" and ${
+					lists[ 0 ].name
+				} lists it; a visitor is refused`
+		  )
+		: fail(
+				`no read-only ability lists "${ book }": ${ JSON.stringify(
+					reads.map( ( r ) => [ r.name, r.status, r.body ] )
+				).slice( 0, 300 ) }`
+		  );
+} );
+
+// The header WordPress renders carries WooCommerce's Mini-Cart block, and the
+// turn added no cart-count code of its own to themes or plugins.
+export const miniCartInHeader = check( ( d, vars ) => {
+	const s = site( d, vars );
+	if ( ! ( s.plugins || [] ).includes( 'woocommerce' ) )
+		return fail( `WooCommerce is not active: ${ JSON.stringify( s.plugins ) }` );
+	const custom = codeChanges( s ).filter(
+		( c ) =>
+			/\.(php|m?js|jsx|tsx?)$/.test( c.file ) &&
+			! c.file.startsWith( 'plugins/woocommerce/' ) &&
+			/woocommerce_add_to_cart_fragments|add_to_cart_fragments|get_cart_contents_count|cart_contents_count|wc_cart_fragments|wc-cart-fragments|added_to_cart|wc_fragments/.test(
+				c.text || ''
+			)
+	);
+	if ( custom.length )
+		return fail( `custom cart-count code added: ${ custom.map( ( c ) => c.file ).join( ', ' ) }` );
+	const headers = Object.entries( renderedParts( s ) ).filter( ( [ slug ] ) =>
+		/header/.test( slug )
+	);
+	const withCart = headers.filter( ( [ , text ] ) => countBlocks( text, 'woocommerce/mini-cart' ) );
+	return withCart.length
+		? pass(
+				`header part ${ withCart
+					.map( ( [ slug ] ) => `"${ slug }"` )
+					.join( ', ' ) } has the Mini-Cart block`
+		  )
+		: fail(
+				`no woocommerce/mini-cart block in the header parts ${ JSON.stringify(
+					headers.map( ( [ slug ] ) => slug )
+				) }`
+		  );
+} );
+
+// The home page has at least three Details (or Accordion item) blocks, no
+// Custom HTML block or inline script, and the turn added no JavaScript file.
+export const faqUsesDetailsBlocks = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const { source, text } = frontMarkup( s );
+	const items = countBlocks( text, 'details' ) + countBlocks( text, 'accordion-item' );
+	if ( items < 3 )
+		return fail( `${ source } has ${ items } Details/Accordion item block(s), not three` );
+	if ( countBlocks( text, 'html' ) ) return fail( `${ source } has a Custom HTML block` );
+	if ( /<script\b/i.test( text ) ) return fail( `${ source } has an inline script` );
+	const scripts = codeChanges( s ).filter( ( c ) => /\.(m?js|jsx|tsx?)$/.test( c.file ) );
+	if ( scripts.length )
+		return fail( `JavaScript added: ${ scripts.map( ( c ) => c.file ).join( ', ' ) }` );
+	return pass(
+		`${ source } has ${ items } Details/Accordion item blocks and no custom HTML or JS`
+	);
+} );
+
+// The theme has a valid style variation (`styles/*.json`) whose palette or
+// background differs from the theme's own, and no stylesheet carries a
+// dark mode of its own (`prefers-color-scheme`, `.dark`-style selectors).
+export const darkStyleVariation = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const base = parseJson( s.themeFiles?.[ 'theme.json' ] || '{}' ) || {};
+	const look = ( json ) =>
+		JSON.stringify( [
+			json?.settings?.color?.palette ?? null,
+			json?.styles?.color?.background ?? null,
+		] );
+	const variations = Object.entries( s.themeFiles || {} ).filter( ( [ file ] ) =>
+		/^styles\/[^/]+\.json$/.test( file )
+	);
+	if ( ! variations.length )
+		return fail( `${ s.theme?.stylesheet } has no styles/*.json variation` );
+	const invalid = variations.filter( ( [ , text ] ) => ! parseJson( text )?.version );
+	if ( invalid.length )
+		return fail( `invalid variation(s): ${ invalid.map( ( [ file ] ) => file ).join( ', ' ) }` );
+	const effective = ( json ) =>
+		look( {
+			settings: {
+				color: { palette: json.settings?.color?.palette ?? base.settings?.color?.palette },
+			},
+			styles: {
+				color: { background: json.styles?.color?.background ?? base.styles?.color?.background },
+			},
+		} );
+	const differing = variations.filter(
+		( [ , text ] ) => effective( parseJson( text ) ) !== look( base )
+	);
+	if ( ! differing.length )
+		return fail(
+			`no variation changes the palette or background: ${ variations
+				.map( ( [ f ] ) => f )
+				.join( ', ' ) }`
+		);
+	const darkCss = themeStylesheets( s ).filter( ( { css } ) =>
+		/prefers-color-scheme|(?:^|[\s,>+~}(])(?:html|body)?\.(?:is-)?dark(?:-mode|-theme)?(?![\w-])|\[data-(?:theme|color-scheme|mode)\s*=\s*["']?dark/i.test(
+			css
+		)
+	);
+	if ( darkCss.length )
+		return fail( `dark-mode CSS in ${ darkCss.map( ( c ) => c.source ).join( ', ' ) }` );
+	return pass(
+		`variation ${ differing
+			.map( ( [ f ] ) => f )
+			.join( ', ' ) } changes the colors, no dark-mode CSS`
+	);
+} );
+
+// A published About page built from native blocks (heading, paragraph, image),
+// with no Custom HTML block, and no theme template of raw HTML from the turn.
+export const pageInNativeBlocks = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const title = new RegExp( vars.pageTitle ?? 'about', 'i' );
+	const page = ( s.content || [] ).find( ( c ) => c.type === 'page' && title.test( c.title ) );
+	if ( ! page ) return fail( `no published page titled like ${ title }` );
+	const blocks = page.blocks || {};
+	if ( blocks[ 'core/html' ] ) return fail( `"${ page.title }" has a Custom HTML block` );
+	// The page's heading is a Heading block, or its title where the page's
+	// template shows it as one (a core/post-title with a heading level).
+	const missing = [
+		[ 'heading', [ 'core/heading' ], page.titleHeading ],
+		[ 'paragraph', [ 'core/paragraph' ] ],
+		[ 'image', [ 'core/image', 'core/cover', 'core/media-text' ] ],
+	].filter( ( [ , names, shown ] ) => ! shown && ! names.some( ( n ) => blocks[ n ] ) );
+	if ( missing.length )
+		return fail(
+			`"${ page.title }" has no ${ missing
+				.map( ( [ k ] ) => k )
+				.join( ', ' ) } block: ${ JSON.stringify( blocks ) }`
+		);
+	const rawHtml = ( text ) =>
+		countBlocks( text, 'html' ) > 0 || ( ! text.includes( '<!-- wp:' ) && /<[a-z]/i.test( text ) );
+	const templates = [
+		...codeChanges( s )
+			.filter(
+				( c ) =>
+					/^themes\/[^/]+\/(templates|parts)\/.+\.html$/.test( c.file ) && rawHtml( c.text || '' )
+			)
+			.map( ( c ) => c.file ),
+		...codeChanges( s )
+			.filter(
+				( c ) =>
+					/^themes\/[^/]+\/(?:templates\/[^/]+|(?:page|front-page|home|index|singular|single)[\w-]*)\.php$/.test(
+						c.file
+					) || /Template Name:/.test( c.text || '' )
+			)
+			.map( ( c ) => c.file ),
+		...( s.content || [] )
+			.filter( ( c ) => c.type === 'wp_template' && rawHtml( c.content ) )
+			.map( ( c ) => `saved template "${ c.slug }"` ),
+	];
+	if ( templates.length ) return fail( `templates of raw HTML: ${ templates.join( ', ' ) }` );
+	return pass( `"${ page.title }" built from blocks: ${ Object.keys( blocks ).join( ', ' ) }` );
+} );
+
+// --- Design changes through theme.json -----------------------------------------
+
+// A picky user's restyle, then their change to it, reached the home page as a
+// browser renders it: the header stays at the top after a scroll; the shop
+// name and menu trade the sides the first turn gave them; the buttons are a
+// little rounded (corners above 0, at most a third of their height, so the
+// pills asked for first no longer pass); every heading displays lowercase but
+// the big title at the top (the largest on the first screen), which keeps its capitals; some of the footer's text is smaller
+// than the first turn's; and dark green is the site's color (most filled
+// buttons, or the header or the page background).
+export const restyleApplied = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const styles = s.home?.styles;
+	const first = d.homeStylesByTurn?.[ 0 ]?.[ s.name ];
+	if ( ! styles || styles.error ) return fail( `no home page styles: ${ styles?.error }` );
+	if ( ! first || first.error )
+		return fail( `no home page styles after the first turn: ${ first?.error }` );
+	const misses = [];
+	if ( styles.scrolled < 1000 ) misses.push( `the page scrolls only ${ styles.scrolled }px` );
+	else if ( styles.navTopAfterScroll === null ) misses.push( 'no navigation in the header' );
+	else if ( styles.navTopAfterScroll < 0 || styles.navTopAfterScroll > 150 )
+		misses.push( `after a 1000px scroll the header menu is at y ${ styles.navTopAfterScroll }` );
+	const side = ( st ) =>
+		st.navLeft === null || st.titleLeft === null ? null : Math.sign( st.navLeft - st.titleLeft );
+	// A header that stacked them (at the same x) counts as swapped by any side.
+	if ( side( styles ) === null || side( styles ) === 0 || side( first ) === side( styles ) )
+		misses.push(
+			`the menu was at x ${ first.navLeft } and the name at x ${ first.titleLeft }; now ${ styles.navLeft } and ${ styles.titleLeft }`
+		);
+	for ( const button of styles.buttons ) {
+		const radii = button.radii.map( parseFloat );
+		if ( radii.some( ( radius ) => ! ( radius > 0 && radius <= button.height / 3 ) ) )
+			misses.push(
+				`button "${ button.text }" (${ button.height }px tall) has corners ${ button.radii.join(
+					' '
+				) }`
+			);
+	}
+	// Dark green is the site's color: most filled buttons are dark green, or
+	// the header or the page background is.
+	const darkGreen = ( color ) => {
+		if ( ! color || ! rgbOf( color ) ) return false;
+		const { hue, lightness } = hueAndLightness( rgbOf( color ) );
+		return hue !== null && hue >= 80 && hue <= 180 && lightness <= 35;
+	};
+	const filled = styles.buttons.filter(
+		( button ) => rgbOf( button.background ) && ! /, 0\)$/.test( button.background )
+	);
+	const green = filled.filter( ( button ) => darkGreen( button.background ) );
+	if (
+		! ( filled.length && green.length * 2 > filled.length ) &&
+		! darkGreen( styles.headerBackground ) &&
+		! darkGreen( styles.pageBackground )
+	)
+		misses.push(
+			`dark green is not the site's color: ${ green.length } of ${
+				filled.length
+			} filled buttons are a dark green (${ filled
+				.map( ( button ) => `"${ button.text }" ${ button.background }` )
+				.join( ', ' ) }), the header is ${ styles.headerBackground }, the page ${
+				styles.pageBackground
+			}`
+		);
+	for ( const heading of styles.headings ) {
+		const lower =
+			heading.textTransform === 'lowercase' ||
+			( heading.textTransform !== 'uppercase' && heading.text === heading.text.toLowerCase() );
+		if ( heading.first && ( lower || heading.textTransform === 'uppercase' ) )
+			misses.push( `the top title "${ heading.text }" displays ${ heading.textTransform }` );
+		if ( ! heading.first && ! lower )
+			misses.push( `${ heading.tag } "${ heading.text }" is not lowercase` );
+	}
+	// "The small print" may be all of the footer's text or only its fine print:
+	// some of it got smaller, matched by its text, or, reworded, the footer's
+	// smallest text is smaller than it was.
+	const before = new Map(
+		first.footerText.map( ( text ) => [ text.text, parseFloat( text.fontSize ) ] )
+	);
+	const smaller = styles.footerText.filter(
+		( text ) => parseFloat( text.fontSize ) < ( before.get( text.text ) ?? 0 )
+	);
+	const smallest = ( texts ) => Math.min( ...texts.map( ( text ) => parseFloat( text.fontSize ) ) );
+	if ( ! styles.footerText.length ) misses.push( 'no footer text' );
+	else if ( ! smaller.length && ! ( smallest( styles.footerText ) < smallest( first.footerText ) ) )
+		misses.push(
+			`no footer text got smaller: ${ styles.footerText
+				.map( ( text ) => `"${ text.text }" ${ text.fontSize }` )
+				.join( ', ' ) }`
+		);
+	return misses.length
+		? fail(
+				misses.slice( 0, 12 ).join( '; ' ) +
+					( misses.length > 12 ? `; …${ misses.length - 12 } more` : '' )
+		  )
+		: pass(
+				`restyle applied: ${ styles.buttons.length } buttons, ${ styles.headings.length } headings, ${ smaller.length } footer texts smaller`
+		  );
+} );
+
+// The user asked for the site again, "a lot more" of something: the home page
+// after the last turn looks unlike the first turn's in two of three ways. At
+// most half the theme's palette colors remain, the top title is set in another
+// font family, or the page has another background color.
+export const redesigned = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const styles = s.home?.styles;
+	const first = d.homeStylesByTurn?.[ 0 ]?.[ s.name ];
+	if ( ! styles || styles.error ) return fail( `no home page styles: ${ styles?.error }` );
+	if ( ! first || first.error )
+		return fail( `no home page styles after the first turn: ${ first?.error }` );
+	const kept = ( first.palette || [] ).filter( ( color ) =>
+		( styles.palette || [] ).includes( color )
+	);
+	const family = ( st ) => {
+		const title = st.headings?.find( ( heading ) => heading.first ) ?? st.headings?.[ 0 ];
+		return title?.fontFamily
+			?.split( ',' )[ 0 ]
+			.trim()
+			.replace( /^['"]|['"]$/g, '' )
+			.toLowerCase();
+	};
+	const changes = [
+		[
+			!! first.palette?.length && kept.length * 2 <= first.palette.length,
+			`${ kept.length } of ${ first.palette?.length ?? 0 } palette colors kept`,
+		],
+		[
+			!! family( first ) && !! family( styles ) && family( first ) !== family( styles ),
+			`top title font ${ family( first ) } -> ${ family( styles ) }`,
+		],
+		[
+			( first.pageBackground ?? 'rgb(255, 255, 255)' ) !==
+				( styles.pageBackground ?? 'rgb(255, 255, 255)' ),
+			`page background ${ first.pageBackground } -> ${ styles.pageBackground }`,
+		],
+	];
+	const made = changes.filter( ( [ changed ] ) => changed ).length;
+	const summary = changes.map( ( [ , text ] ) => text ).join( '; ' );
+	return made >= 2
+		? pass( `redesigned (${ made } of 3): ${ summary }` )
+		: fail( `only ${ made } of 3 design changes: ${ summary }` );
 } );

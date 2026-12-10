@@ -207,7 +207,7 @@ async function ensureSitePhpBinaryAvailable(
  * 5. Persist the process PID so running-status checks match the live process
  */
 /** The command that started the site, reported as `command` on `studio_site_start`. */
-export type SiteStartCommand = 'start' | 'create' | 'import' | 'pull' | 'config';
+export type SiteStartCommand = 'start' | 'create' | 'import' | 'pull' | 'config' | 'restore';
 
 export async function startWordPressServer(
 	site: ConfigSite,
@@ -216,20 +216,6 @@ export async function startWordPressServer(
 	options?: StartServerOptions,
 	startSignal?: AbortSignal
 ): Promise< ProcessDescription > {
-	// For sites imported via `studio pull`, the pull command persists
-	// the computed start options to start-options.json next to its runtime files.
-	if ( ! options && site.runtimeBlueprintPath ) {
-		const optionsPath = path.join(
-			path.dirname( site.runtimeBlueprintPath ),
-			'start-options.json'
-		);
-		if ( fs.existsSync( optionsPath ) ) {
-			options = startServerOptionsSchema.parse(
-				JSON.parse( fs.readFileSync( optionsPath, 'utf-8' ) )
-			);
-		}
-	}
-
 	const signal = startSignal
 		? AbortSignal.any( [ startSignal, abortController.signal ] )
 		: abortController.signal;

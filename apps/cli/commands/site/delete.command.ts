@@ -30,7 +30,7 @@ export const builder = ( yargs: StudioArgv ) => {
 export const registerCommand = ( yargs: StudioArgv ) => {
 	return yargs.command( {
 		command: 'delete [sites..]',
-		describe: __( 'Delete site' ),
+		describe: __( 'Delete a site and its chats' ),
 		builder,
 		handler: async ( argv ) => {
 			const { commandHandler } = await import( 'cli/commands/site/delete' );

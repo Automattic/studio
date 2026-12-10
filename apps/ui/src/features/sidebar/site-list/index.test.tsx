@@ -455,6 +455,19 @@ describe( 'sidebar site list', () => {
 		);
 	} );
 
+	it.each( [
+		[ 'pulling', 'Pull in progress. Finish the pull to start this site' ],
+		[ 'pull-failed', 'Last pull failed. Pull again to start this site' ],
+	] as const )( 'won’t start a site whose pull is %s', async ( status, label ) => {
+		const { connector } = await setup( { sites: [ { ...mySite, status }, runningSite ] } );
+		const button = await within( await siteRow( 'My site' ) ).findByRole( 'button', {
+			name: label,
+		} );
+		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
+		fireEvent.click( button );
+		expect( connector.startSite ).not.toHaveBeenCalled();
+	} );
+
 	it( 'shows the Xdebug glyph in place of the site icon', async () => {
 		await setup( { sites: [ { ...mySite, enableXdebug: true }, runningSite ] } );
 		expect(

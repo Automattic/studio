@@ -22,10 +22,13 @@ import {
 	type AnyStudioAgentTool,
 } from '@studio/agent/node/tools/define-tool';
 import { enrichPreviewListOutput } from '@studio/agent/node/tools/list-previews';
+import { createGenerateImagesTool } from '@studio/agent/node/tools/generate-images';
 import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screenshot';
 import { splitCommandArgs } from '@studio/agent/node/tools/wp-cli';
+import { openSite } from '@studio/agent/node/site-access';
 import { createFakeHost, fakeRemoteSite, fakeSite } from './fake-host';
 import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { LiveSiteAccess } from '@studio/providers';
 
 vi.mock( '@studio/agent/node/block-validator', () => ( {
 	validateBlocks: vi.fn(),
@@ -39,10 +42,10 @@ describe( 'Studio AI MCP tools', () => {
 	const mockSite = fakeSite;
 	let host: StudioAgentHost;
 
-	const getTool = ( name: string ) => {
+	const getTool = ( name: string, liveSite?: LiveSiteAccess ) => {
 		const tool = studioToolDefinitions( host ).find( ( definition ) => definition.name === name );
 		expect( tool ).toBeDefined();
-		return bindTool( tool!, host );
+		return bindTool( tool!, host, undefined, liveSite );
 	};
 	const withUi = () => {
 		const ui = { showArtifact: vi.fn(), reloadPreview: vi.fn() };
@@ -132,6 +135,24 @@ describe( 'Studio AI MCP tools', () => {
 		expect( ui.reloadPreview ).toHaveBeenCalled();
 	} );
 
+	it( 'offers offer_new_chat only when a Studio UI shows its card', async () => {
+		const names = () => resolveStudioTools( host ).map( ( tool ) => tool.name );
+		expect( names() ).not.toContain( 'offer_new_chat' );
+		withUi();
+		expect( names() ).toContain( 'offer_new_chat' );
+
+		const result = await getTool( 'offer_new_chat' ).rawHandler( {
+			site: 'My Site',
+			prompt: 'Build a bakery site',
+		} as never );
+		expect( result.studioArtifacts ).toEqual( [
+			{
+				type: 'new-chat-offer',
+				widgetProps: { siteId: 'site-123', siteName: 'My Site', prompt: 'Build a bakery site' },
+			},
+		] );
+	} );
+
 	it( 'marks only reads and non-destructive local changes as safe to run without asking', () => {
 		const annotations = Object.fromEntries(
 			studioToolDefinitions( host ).map( ( tool ) => [ tool.name, tool.annotations ] )
@@ -207,7 +228,8 @@ describe( 'Studio AI MCP tools', () => {
 
 		expect( validateBlocks ).toHaveBeenCalledWith(
 			originalContent,
-			expect.stringContaining( 'localhost:8888' )
+			expect.stringContaining( 'localhost:8888' ),
+			expect.objectContaining( { signIn: true, siteCertificate: true } )
 		);
 		const text = getTextContent( result );
 		expect( text ).toContain( 'Fixed block content:' );
@@ -539,12 +561,17 @@ describe( 'Studio AI MCP tools', () => {
 		);
 		expect( tool ).toBeDefined();
 
-		const result = await executeTool( tool!, { name: 'My Site' } );
+		const result = await executeTool( tool!, {
+			name: 'My Site',
+			wpVersion: '6.7',
+			phpVersion: '8.3',
+		} );
 
 		expect( host.sites.create ).toHaveBeenCalledWith(
 			'My Site',
 			path.join( os.tmpdir(), 'my-site' ),
-			expect.any( Function )
+			expect.any( Function ),
+			{ wpVersion: '6.7', phpVersion: '8.3' }
 		);
 		expect( ui.showArtifact ).toHaveBeenCalledWith(
 			expect.objectContaining( {
@@ -1133,6 +1160,157 @@ describe( 'Studio AI MCP tools', () => {
 		}
 	} );
 
+	it( 'on a live site, reserves the attachments and writes the images on its server', async () => {
+		const wpCli = vi
+			.fn()
+			.mockResolvedValueOnce( {
+				exitCode: 0,
+				stdout: JSON.stringify( [
+					{
+						id: 7,
+						file: 'wp-content/uploads/2026/12/hero.webp',
+						url: 'https://acme.test/hero.webp',
+					},
+				] ),
+				stderr: '',
+			} )
+			.mockResolvedValueOnce( { exitCode: 0, stdout: '', stderr: '' } );
+		const write = vi.fn( async () => undefined );
+		const live = {
+			path: '/var/www/html',
+			url: 'https://acme.test',
+			drafts: '/home/deploy/.studio-sync/drafts',
+			wpCli,
+			files: { write },
+			close: vi.fn(),
+		} as unknown as LiveSiteAccess;
+		host.imageGenerator = async () => async () => [ { ok: true, bytes: Buffer.from( 'webp' ) } ];
+
+		const result = await bindTool(
+			createGenerateImagesTool( true ),
+			host,
+			undefined,
+			live
+		).rawHandler( {
+			images: [ { path: 'wp-content/uploads/hero.webp', subject: 'A café counter at dawn' } ],
+		} as never );
+
+		expect( getTextContent( result ) ).toContain(
+			'- /var/www/html/wp-content/uploads/2026/12/hero.webp, attachment ID 7, URL https://acme.test/hero.webp'
+		);
+		expect( await result.pending ).toBeUndefined();
+		expect( write ).toHaveBeenCalledWith(
+			'/var/www/html/wp-content/uploads/2026/12/hero.webp',
+			Buffer.from( 'webp' )
+		);
+		expect( wpCli ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	describe( 'on a live site', () => {
+		// A live site whose files are in memory, by their path on the server.
+		function memoryLive( files: Record< string, string > = {} ) {
+			const at = ( file: string ) => path.posix.resolve( '/var/www/html', file );
+			const wpCli = vi.fn( async () => ( { exitCode: 0, stdout: 'Success.', stderr: '' } ) );
+			const live = {
+				path: '/var/www/html',
+				url: 'https://acme.test',
+				drafts: '/home/deploy/.studio-sync/drafts',
+				wpCli,
+				close: vi.fn(),
+				files: {
+					read: async ( file: string ) => Buffer.from( files[ at( file ) ] ),
+					write: async ( file: string, content: string | Uint8Array ) => {
+						files[ at( file ) ] = content.toString();
+					},
+					mkdir: async () => undefined,
+					type: async ( file: string ) =>
+						files[ at( file ) ] !== undefined
+							? 'file'
+							: Object.keys( files ).some( ( key ) => key.startsWith( at( file ) + '/' ) )
+							? 'directory'
+							: undefined,
+				},
+			} as unknown as LiveSiteAccess;
+			return { live, files, wpCli };
+		}
+
+		it( 'scaffolds and activates the theme on its server, whatever site the call names', async () => {
+			const { live, files, wpCli } = memoryLive( {
+				'/var/www/html/wp-content/themes/twentytwentyfive/style.css': '',
+			} );
+
+			await getTool( 'scaffold_theme', live ).rawHandler( {
+				nameOrPath: 'Acme Production',
+				name: 'Acme Studio',
+			} as never );
+
+			expect( files[ '/var/www/html/wp-content/themes/acme-studio/style.css' ] ).toContain(
+				'Theme Name: Acme Studio'
+			);
+			expect(
+				files[ '/var/www/html/wp-content/themes/acme-studio/templates/index.html' ]
+			).toBeDefined();
+			expect( wpCli ).toHaveBeenCalledWith( [ 'theme', 'activate', 'acme-studio' ] );
+			expect( host.sites.resolve ).not.toHaveBeenCalled();
+		} );
+
+		it( 'validates a file in its own editor, signed in, and writes the fix back', async () => {
+			const file = '/var/www/html/wp-content/themes/acme/parts/header.html';
+			const { live, files } = memoryLive( { [ file ]: '<!-- wp:separator /-->' } );
+			mockValidatedFix( '<!-- wp:separator {"opacity":"css"} /-->', 'core/separator' );
+
+			await getTool( 'validate_blocks', live ).rawHandler( {
+				nameOrPath: 'Acme Production',
+				filePath: 'wp-content/themes/acme/parts/header.html',
+			} as never );
+
+			expect( validateBlocks ).toHaveBeenCalledWith(
+				'<!-- wp:separator /-->',
+				'https://acme.test',
+				expect.objectContaining( { signIn: expect.any( Function ), siteCertificate: false } )
+			);
+			expect( files[ file ] ).toBe( '<!-- wp:separator {"opacity":"css"} /-->' );
+		} );
+
+		it( 'inspects its pages even at an address on this machine', async () => {
+			const { live } = memoryLive();
+			const page = {
+				emulateMedia: vi.fn(),
+				goto: vi.fn(),
+				url: () => 'about:blank',
+				route: vi.fn(),
+				frames: vi.fn( () => [] ),
+				waitForLoadState: vi.fn().mockResolvedValue( undefined ),
+				evaluate: vi.fn().mockResolvedValue( [] ),
+				close: vi.fn(),
+			};
+			vi.mocked( getSharedBrowser ).mockResolvedValue( {
+				newPage: vi.fn().mockResolvedValue( page ),
+			} as never );
+
+			const result = await getTool( 'inspect_design', {
+				...live,
+				url: 'http://localhost:64655',
+			} ).rawHandler( { url: 'http://localhost:64655/', selectors: [ 'h1' ] } as never );
+
+			expect( getTextContent( result ) ).not.toContain( 'is not a Studio site' );
+			expect( page.goto ).toHaveBeenCalledWith( 'http://localhost:64655/', expect.anything() );
+		} );
+
+		it( 'signs its pages in with session cookies that WP-CLI makes', async () => {
+			const { live, wpCli } = memoryLive();
+			const cookies = [ { name: 'wordpress_logged_in_x', value: 'admin|1|token|hash' } ];
+			wpCli.mockResolvedValueOnce( { exitCode: 0, stdout: JSON.stringify( cookies ), stderr: '' } );
+			const site = await openSite( { host, liveSite: live }, 'Acme Production' );
+
+			expect( typeof site.signIn === 'function' && ( await site.signIn() ) ).toEqual( cookies );
+			expect( wpCli ).toHaveBeenCalledWith( [
+				'eval',
+				expect.stringContaining( 'LOGGED_IN_COOKIE' ),
+			] );
+		} );
+	} );
+
 	describe( 'scaffold_theme', () => {
 		let tempSiteRoot: string;
 		let scaffoldSite: typeof mockSite;
@@ -1207,6 +1385,9 @@ describe( 'Studio AI MCP tools', () => {
 			) as Record< string, unknown >;
 			expect( themeJson.version ).toBe( 3 );
 			expect( ( themeJson.settings as Record< string, unknown > ).appearanceTools ).toBe( true );
+			expect( themeJson.customTemplates ).toEqual( [
+				{ name: 'page-no-title', title: 'Page (no title)', postTypes: [ 'page' ] },
+			] );
 
 			const functionsPhp = await readFile( path.join( themeDir, 'functions.php' ), 'utf8' );
 			expect( functionsPhp ).toContain( "'acme-studio-style'" );
@@ -1217,7 +1398,7 @@ describe( 'Studio AI MCP tools', () => {
 			);
 			expect( getTextContent( result ) ).toContain( 'wp theme activate acme-studio' );
 			expect( getTextContent( result ) ).toContain(
-				`<file path="${ path.join( 'templates', 'page-no-title.html' ) }">\n${ pageNoTitle }</file>`
+				`<file path="templates/page-no-title.html">\n${ pageNoTitle }</file>`
 			);
 		} );
 
@@ -1426,11 +1607,11 @@ describe( 'Studio AI MCP tools', () => {
 				name: 'Acme Studio',
 			} as never );
 
-			expect( host.sites.wpCli ).toHaveBeenCalledWith( scaffoldSite, [
-				'theme',
-				'activate',
-				'acme-studio',
-			] );
+			expect( host.sites.wpCli ).toHaveBeenCalledWith(
+				scaffoldSite,
+				[ 'theme', 'activate', 'acme-studio' ],
+				undefined
+			);
 			expect( getTextContent( result ) ).toContain(
 				"Activated: Success: Switched to 'Acme Studio' theme."
 			);

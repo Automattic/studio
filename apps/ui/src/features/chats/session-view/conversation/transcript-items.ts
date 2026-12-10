@@ -1,5 +1,6 @@
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
+	getNewChatOffer,
 	isRenderableMediaWidget,
 	isStudioChatArtifactData,
 	stripMediaWidgetPayloadLines,
@@ -41,6 +42,9 @@ type RenderItem =
 			text: string;
 			attachments?: StudioChatAttachmentSummary[];
 			annotation?: StudioVisualAnnotationSummary;
+			// The checkpoint saved as the prompt started, or why none could be.
+			checkpoint?: { siteId: string; id: string };
+			checkpointError?: string;
 	  }
 	| {
 			kind: 'assistant-text';
@@ -275,6 +279,9 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 								: annotationIndex === 0
 						),
 						annotation,
+						...( annotationIndex === 0
+							? { checkpoint: data.checkpoint, checkpointError: data.checkpointError }
+							: {} ),
 					} );
 				} );
 				continue;
@@ -286,6 +293,8 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				key: `${ entryIndex }:user`,
 				text: data.text,
 				attachments: data.attachments,
+				checkpoint: data.checkpoint,
+				checkpointError: data.checkpointError,
 			} );
 			continue;
 		}
@@ -341,7 +350,9 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			if ( ! isStudioChatArtifactData( data ) ) {
 				continue;
 			}
-			const widgets = data.widgets.filter( isRenderableMediaWidget );
+			const widgets = data.widgets.filter(
+				( widget ) => isRenderableMediaWidget( widget ) || getNewChatOffer( widget )
+			);
 			if ( widgets.length > 0 ) {
 				items.push( {
 					kind: 'chat-artifact',

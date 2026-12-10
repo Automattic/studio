@@ -133,7 +133,11 @@ In Add site, Connect lists every provider that pulls (`sites.pull`), WordPress.c
 
 The form picks a host from the user's SSH config: Studio lists the `Host` names of `~/.ssh/config` and the files it includes, without patterns, and `ssh -G` says who and where each connects as. "Add SSH host…" asks for a name, the user and server, a port and a key, writes the host to `~/.ssh/studio_config`, puts `Include ~/.ssh/studio_config` first in `~/.ssh/config` once, and keeps it only when `ssh` reaches the server with it, so the host works from the user's terminal too and Studio stores no connection details. The form reaches these through `Connector.runSitesAction` (`SitesServices.action`), which runs one of the provider's actions on the computer.
 
-The form's values go to `Connector.resolveRemoteSite`, which reaches the server before Studio creates or changes anything; `connectRemoteSite` then saves the site it returned. Both run in `@studio/common`, from the main process and from `studio ui`'s server (`POST /remote-sites/:provider/resolve`, and `POST /remote-sites/:provider/actions/:action` for the form's actions). No server version gate is needed: the `local` connector meets older servers only on Studio Cloud, which doesn't offer SSH.
+The form's values go to `Connector.resolveRemoteSite`, which reaches the server before Studio creates or changes anything; `connectRemoteSite` then saves the site it returned. Both run in `@studio/common`, from the main process and from `studio ui`'s server (`POST /remote-sites/:provider/resolve`, and `POST /remote-sites/:provider/actions/:action` for the form's actions). No server version gate is needed, for these or for adding and removing a live site (`POST` and `DELETE /remote-sites/:provider`): the `local` connector meets older servers only on Studio Cloud, which doesn't offer SSH.
+
+## Live mode
+
+An SSH site is a live site too (`live: () => true`), listed under Remote sites in the sidebar once the user keeps it there: with the "+" next to Search in live mode, which makes no local copy, or with "Also work on it live", checked by default, when creating a local site from it in Add site. A chat there changes it on the server: WP-CLI with the site's plugins and theme loaded, and the agent's file tools over the same connection (`packages/providers/ssh/live.ts`). How the agent works there is in [Live mode](live-mode.md#working-on-the-server).
 
 ## Security
 

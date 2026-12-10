@@ -118,7 +118,7 @@ export interface StudioCustomEntryDataMap {
 	'studio.message_edited': StudioMessageEditedData;
 	'studio.branch_origin': { sessionId: string; entryId: string };
 	// Experimental: the chat talks to this remote site's own agent, by its `<provider>:<id>`.
-	'studio.site_agent': { siteId: string };
+	'studio.site_agent': { siteId: string; agentId: string; model?: string };
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

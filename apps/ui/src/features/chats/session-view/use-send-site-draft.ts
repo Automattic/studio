@@ -7,7 +7,7 @@ import { useAgentRunStore } from '@/data/agent-runs/context';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
-import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import type { SendMessageOptions } from '@/data/agent-runs/store';
 import { isLiveSiteId } from '@/data/queries/use-live-sites';
 import type { AiModelId, LoadedAiSession, SiteDetails } from '@/data/core';
@@ -35,6 +35,7 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 			const draft = update( { pendingPrompt: options?.displayMessage ?? prompt } );
 			if ( ! draft ) return;
 			const thinking = draft.thinking ?? defaultThinking;
+			const siteAgent = resolveDraftSiteAgent( site?.agents, draft );
 			try {
 				let session: LoadedAiSession;
 				try {
@@ -46,7 +47,7 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 										id: siteId,
 										name: site!.name,
 										url: site!.url ?? '',
-										...( site!.liveAgent && draft.siteAgent !== false ? { agent: true } : {} ),
+										...( siteAgent ? { siteAgent } : {} ),
 								  } )
 								: connector.createSession( siteId ) )
 						).id;

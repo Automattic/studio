@@ -332,16 +332,22 @@ async function runTurn(
 
 // The chat's connection to the site agent: pi runs the turn through it as through a model.
 export function createSiteAgentConnection(
-	request: { token: string; blogId: number; sessionId: string },
+	{ token, blogId }: { token: string; blogId: number },
+	{ agentId, sessionId }: { agentId: string; sessionId: string; model?: string },
 	fetchImpl: typeof fetch = fetch
 ): AiConnection {
+	if ( agentId !== MODEL.id ) {
+		throw new Error( `Unknown WordPress.com site agent: ${ agentId }` );
+	}
 	return {
 		piProvider: PROVIDER,
-		apiKey: request.token,
+		apiKey: token,
 		model: MODEL,
 		stream( _model, context, options ) {
 			const stream = createAssistantMessageEventStream();
-			void runTurn( request, context, options, stream, fetchImpl ).finally( () => stream.end() );
+			void runTurn( { token, blogId, sessionId }, context, options, stream, fetchImpl ).finally(
+				() => stream.end()
+			);
 			return stream;
 		},
 	};

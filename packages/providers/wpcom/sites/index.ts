@@ -218,8 +218,8 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 		set: ( config, id, value ) =>
 			setWpcomSiteVisibility( requireToken( config ), Number( id ), value ),
 	},
-	agent: ( config, id, { sessionId } ) =>
-		createSiteAgentConnection( { token: requireToken( config ), blogId: Number( id ), sessionId } ),
+	agent: ( config, id, options ) =>
+		createSiteAgentConnection( { token: requireToken( config ), blogId: Number( id ) }, options ),
 	list: ( config, options = {} ) =>
 		step( __( 'Failed to fetch WordPress.com sites' ), 'site_fetch', () =>
 			fetchSyncableSites( requireToken( config ), {

@@ -53,7 +53,7 @@ function toLiveSites< Id extends SitesProviderId >(
 					site.visibility === 'private' )
 					? site.visibility
 					: undefined,
-			liveAgent: site.agent,
+			agents: site.agents,
 			url: site.url,
 			path: '',
 			port: 0,

@@ -19,7 +19,3 @@
 .modeChip:not( :disabled ):is( :hover, :focus-visible ) .modeChipIcon > :last-child {
 	visibility: visible;
 }
-
-.fixedIcon {
-	display: flex;
-}

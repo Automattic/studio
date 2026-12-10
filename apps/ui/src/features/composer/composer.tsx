@@ -13,8 +13,8 @@ import {
 	IconButton,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { PlusIcon, UnlockIcon, WordPressIcon } from '@studio/ds/icons';
-import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
+import { PlusIcon, UnlockIcon } from '@studio/ds/icons';
+import { findAiModel, getAiModels, type ProviderId, type SiteAgent } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
 import {
@@ -54,6 +54,8 @@ import {
 import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-confirm-dialog';
 import { ModeChip } from '@/features/composer/mode-chip';
 import { ModelPicker } from '@/features/composer/model-picker';
+import { PickerOptions } from './picker-menu';
+import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
 import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
 import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
 import { RunButton, SendButton, StartButton } from '@/features/composer/submit-button';
@@ -137,9 +139,9 @@ interface ComposerProps {
 	isSiteStarting?: boolean;
 	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
-	// Experimental: whether the chat talks to the live site's own agent in place of Studio's, which
-	// `onChange` switches before the chat starts.
-	siteAgent?: { on: boolean; onChange?: ( on: boolean ) => void };
+	siteAgents?: SiteAgent[];
+	siteAgent?: SiteAgentSelection;
+	onAgentChange?: ( selection: SiteAgentSelection | null ) => void;
 	// Where files can be dropped; the composer itself when absent.
 	dropTarget?: HTMLElement | null;
 	// The site whose preview annotations go out with the next message.
@@ -192,7 +194,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteActionDisabled = false,
 		isSiteStarting = false,
 		environment = 'local',
+		siteAgents,
 		siteAgent,
+		onAgentChange,
 		dropTarget,
 		annotationSiteId,
 		onModelChange,
@@ -227,6 +231,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		notes: PreviewAnnotation[];
 	} | null >( null );
 	const [ modelOpen, setModelOpen ] = useState( false );
+	const [ agentOpen, setAgentOpen ] = useState( false );
 	const { feedback: submitFeedback, shake } = useSubmitFeedback();
 	const [ shellNode, setShellNode ] = useState< HTMLDivElement | null >( null );
 	const [ rootNode, setRootNode ] = useState< HTMLDivElement | null >( null );
@@ -243,8 +248,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		entries,
 		provider,
 	} );
-	const showModelPicker = ! draftEdit.editing && providers.length > 0 && ! siteAgent?.on;
-	const isWpcom = sessionProvider === 'wpcom';
+	const selectedAgent = siteAgents?.find( ( agent ) => agent.id === siteAgent?.agentId );
+	const siteModels = selectedAgent?.models;
+	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
+	const showModelPicker =
+		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
+	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const openAddCredits = () => openSettings( 'usage', undefined, 'add-credits' );
 	const lowCreditNotice = useLowCreditNotice(
@@ -286,7 +295,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			canAutoMode,
 			autoModeOn,
 			canChooseModel: showModelPicker && ! busy,
-			siteAgentOn: siteAgent?.onChange ? siteAgent.on : undefined,
 		} ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
@@ -333,8 +341,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				panelCommand?.run();
 			} else if ( name === 'auto' ) {
 				setAutoMode( ! autoModeOn );
-			} else if ( name === 'site-agent' ) {
-				siteAgent?.onChange?.( ! siteAgent.on );
 			} else if ( name === 'new' ) {
 				pendingCommandRef.current = onNewChat;
 			}
@@ -408,11 +414,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const account = aiSettings?.accounts[ sessionProvider ];
-	const supportsImages = (
-		getAiModels( sessionProvider, account?.connected ? account : undefined ).find(
-			( { id } ) => id === model
-		) ?? findAiModel( model )?.model
-	)?.supportsImages;
+	const supportsImages = ! siteAgent
+		? (
+				getAiModels( sessionProvider, account?.connected ? account : undefined ).find(
+					( { id } ) => id === model
+				) ?? findAiModel( model )?.model
+		  )?.supportsImages
+		: undefined;
 	const currentValidationError =
 		validationError?.value === value &&
 		validationError.model === model &&
@@ -655,7 +663,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		? __( 'Send answer' )
 		: __( 'Send message' );
 	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
-	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
+	const trayOpen =
+		sheet.open || ( showModelPicker && modelOpen ) || ( showAgentPicker && agentOpen );
+	const changePickerOpen = ( setOpen: ( open: boolean ) => void ) => ( open: boolean ) => {
+		if ( open && ( sheet.open || addSearch ) ) closeCommandSheet();
+		setOpen( open );
+	};
 	const canUseInline =
 		! isField && ! reply && ! shownAttachments.length && ! isAttachingImage && ! draftEdit.editing;
 	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
@@ -856,14 +869,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					</div>
 					<div className={ styles.leftActions }>
 						<Popover.Trigger render={ addButton } />
-						{ siteAgent?.on ? (
-							<ModeChip
-								icon={ WordPressIcon }
-								label={ __( 'Site agent' ) }
-								description={ __( 'Talks to the site’s own agent on WordPress.com.' ) }
-								onRemove={ siteAgent.onChange && ( () => siteAgent.onChange?.( false ) ) }
-							/>
-						) : null }
 						{ autoModeOn ? (
 							<ModeChip
 								icon={ UnlockIcon }
@@ -881,26 +886,53 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						/>
 					</div>
 					<div className={ styles.rightActions }>
-						{ showModelPicker ? (
-							<ModelPicker
-								open={ modelOpen }
-								onOpenChange={ ( open ) => {
-									if ( open && ( sheet.open || addSearch ) ) {
-										closeCommandSheet();
-									}
-									setModelOpen( open );
-								} }
-								model={ model }
-								providers={ providers }
-								sessionProvider={ sessionProvider }
-								isModelLocked={ isModelLocked }
-								disabled={ busy }
+						{ showAgentPicker && (
+							<PickerOptions
+								label={ __( 'Agent' ) }
+								menuLabel={ __( 'Choose an agent' ) }
+								options={ [
+									{ id: '', name: __( 'Studio' ) },
+									...( siteAgents ?? [] ).map( ( { id, name } ) => ( {
+										id: `site:${ id }`,
+										name,
+									} ) ),
+								] }
+								value={ siteAgent ? `site:${ siteAgent.agentId }` : '' }
+								onChange={ ( id ) => onAgentChange?.( id ? { agentId: id.slice( 5 ) } : null ) }
+								disabled={ busy || sending || ! onAgentChange }
 								anchor={ rootNode }
-								onChange={ changeModel }
-								thinking={ thinking }
-								onThinkingChange={ onThinkingChange }
+								open={ agentOpen }
+								onOpenChange={ changePickerOpen( setAgentOpen ) }
 							/>
-						) : null }
+						) }
+						{ showModelPicker &&
+							( siteAgent && siteModels ? (
+								<PickerOptions
+									label={ __( 'Model' ) }
+									menuLabel={ __( 'Choose a model' ) }
+									options={ siteModels }
+									value={ siteAgent.model ?? '' }
+									onChange={ ( model ) => onAgentChange?.( { agentId: siteAgent.agentId, model } ) }
+									disabled={ busy || sending || ! onAgentChange }
+									anchor={ rootNode }
+									open={ modelOpen }
+									onOpenChange={ changePickerOpen( setModelOpen ) }
+								/>
+							) : (
+								<ModelPicker
+									open={ modelOpen }
+									onOpenChange={ changePickerOpen( setModelOpen ) }
+									model={ model }
+									providers={ providers }
+									sessionProvider={ sessionProvider }
+									isModelLocked={ isModelLocked }
+									disabled={ busy }
+									anchor={ rootNode }
+									onChange={ changeModel }
+									thinking={ thinking }
+									onThinkingChange={ onThinkingChange }
+								/>
+							) ) }
 						{ draftEdit.editing ? (
 							<>
 								<Button variant="ghost" onClick={ () => finishDraftEdit( false ) }>
@@ -945,7 +977,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					initialFocus={ false }
 					finalFocus={ () => {
 						const editor = textareaRef.current?.element;
-						return modelOpen || pendingCommandRef.current || editor === document.activeElement
+						return agentOpen ||
+							modelOpen ||
+							pendingCommandRef.current ||
+							editor === document.activeElement
 							? false
 							: editor ?? null;
 					} }

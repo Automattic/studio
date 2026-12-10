@@ -33,10 +33,15 @@ export function resolveActiveSiteFromEntries(
 	return state;
 }
 
-// Experimental: whether the chat talks to the remote site's own agent in place of Studio's.
-export function talksToSiteAgent( entries: SessionEntry[], remoteSite: string ): boolean {
-	return entries.some(
-		( entry ) =>
-			isStudioCustomEntryOfType( entry, 'studio.site_agent' ) && entry.data?.siteId === remoteSite
-	);
+export function getSessionSiteAgent( entries: SessionEntry[], remoteSite: string ) {
+	for ( const entry of entries ) {
+		if (
+			isStudioCustomEntryOfType( entry, 'studio.site_agent' ) &&
+			entry.data?.siteId === remoteSite
+		) {
+			if ( entry.data.agentId ) return entry.data;
+			// Early WordPress.com chats recorded the site but not its only agent's id.
+			if ( remoteSite.startsWith( 'wpcom:' ) ) return { ...entry.data, agentId: 'site-agent' };
+		}
+	}
 }

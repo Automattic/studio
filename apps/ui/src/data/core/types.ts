@@ -79,6 +79,7 @@ import type {
 	PendingConnect,
 	ProviderId,
 	ProviderSites,
+	SiteAgent,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -160,8 +161,7 @@ export interface Billing {
 export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
-	// Experimental: the live site runs its own agent, which a new chat can talk to.
-	liveAgent?: boolean;
+	agents?: SiteAgent[];
 	id: string;
 	name: string;
 	path: string;

@@ -4,34 +4,16 @@ import { __, sprintf } from '@wordpress/i18n';
 import styles from './style.module.css';
 import type { ComponentType } from 'react';
 
-// A mode the composer is in; hovering offers to remove it, when it can be removed.
+// A mode the composer is in; hovering offers to remove it.
 export function ModeChip( {
 	icon: ModeIcon,
 	label,
-	description,
 	onRemove,
-	disabled,
 }: {
 	icon: ComponentType< { className?: string } >;
 	label: string;
-	// What the mode does, shown when it can't be removed.
-	description?: string;
-	onRemove?: () => void;
-	disabled?: boolean;
+	onRemove: () => void;
 } ) {
-	if ( ! onRemove ) {
-		return (
-			<Tooltip>
-				<TooltipTrigger render={ <Button variant="muted" disabled={ disabled } /> }>
-					<span className={ styles.fixedIcon } data-icon="inline-start">
-						<ModeIcon />
-					</span>
-					{ label }
-				</TooltipTrigger>
-				{ description ? <TooltipContent>{ description }</TooltipContent> : null }
-			</Tooltip>
-		);
-	}
 	const removeLabel = sprintf(
 		/* translators: %s: name of a composer mode, e.g. "Auto". */
 		__( 'Remove %s' ),
@@ -45,7 +27,6 @@ export function ModeChip( {
 						variant="muted"
 						className={ styles.modeChip }
 						aria-label={ removeLabel }
-						disabled={ disabled }
 						onClick={ onRemove }
 					/>
 				}

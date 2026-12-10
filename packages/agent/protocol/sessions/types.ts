@@ -38,8 +38,12 @@ export interface RemoteSessionSite {
 	id: string;
 	name: string;
 	url: string;
-	// Experimental: the chat talks to the site's own agent (`RemoteSite.agent`) in place of Studio's.
-	agent?: boolean;
+	siteAgent?: SiteAgentSelection;
+}
+
+export interface SiteAgentSelection {
+	agentId: string;
+	model?: string;
 }
 
 export interface LoadedAiSession {

@@ -13,7 +13,6 @@ import {
 	TagIcon,
 	TrendingUpIcon,
 	UnlockIcon,
-	WordPressIcon,
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 
@@ -41,7 +40,6 @@ const COMMAND_ICONS: IconMap = {
 	stop: SquareIcon,
 	annotate: SelectIcon,
 	auto: UnlockIcon,
-	'site-agent': WordPressIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ModelsIcon,
 	model: ModelsIcon,
@@ -62,7 +60,6 @@ export function getComposerCommands( {
 	siteCommand,
 	canAnnotate,
 	canStartNewChat,
-	siteAgentOn,
 }: {
 	canAutoMode?: boolean;
 	autoModeOn?: boolean;
@@ -71,9 +68,6 @@ export function getComposerCommands( {
 	siteCommand?: 'start' | 'stop';
 	canAnnotate?: boolean;
 	canStartNewChat?: boolean;
-	// Experimental: whether a new chat on a live site with its own agent talks to it; without it,
-	// there is no choice.
-	siteAgentOn?: boolean;
 } ): SkillSlashCommand[] {
 	return [
 		{
@@ -125,23 +119,6 @@ export function getComposerCommands( {
 						  },
 			  ]
 			: [] ),
-		...( siteAgentOn === undefined
-			? []
-			: [
-					siteAgentOn
-						? {
-								name: 'site-agent',
-								displayName: __( 'Talk to Studio’s agent' ),
-								description: __( 'Build and edit with Studio’s tools and your chosen model.' ),
-						  }
-						: {
-								name: 'site-agent',
-								displayName: __( 'Talk to the site’s agent' ),
-								description: __(
-									'The site’s own agent on WordPress.com, with its memory and tools.'
-								),
-						  },
-			  ] ),
 		...( panelCommand ? [ panelCommand ] : [] ),
 		...( canChooseModel
 			? [

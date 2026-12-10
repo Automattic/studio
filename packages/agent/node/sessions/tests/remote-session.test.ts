@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHydratedAiSession } from '@studio/agent/node/sessions/manage';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
 import {
+	getSessionSiteAgent,
 	resolveActiveSiteFromEntries,
-	talksToSiteAgent,
 } from '@studio/agent/protocol/sessions/active-site';
 
 describe( 'createHydratedAiSession with a remote site', () => {
@@ -56,12 +56,15 @@ describe( 'createHydratedAiSession with a remote site', () => {
 		} );
 	} );
 
-	it( 'talks to the site’s own agent only when the chat chose it', async () => {
-		const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
-		for ( const agent of [ true, false ] ) {
-			const summary = await createHydratedAiSession( root, { remoteSite: { ...site, agent } } );
+	it.each( [ undefined, { agentId: 'site-agent' }, { agentId: 'editor', model: 'fast' } ] )(
+		'records the site agent selection %j',
+		async ( siteAgent ) => {
+			const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
+			const summary = await createHydratedAiSession( root, { remoteSite: { ...site, siteAgent } } );
 			const { entries } = await loadAiSession( root, summary.id );
-			expect( talksToSiteAgent( entries, 'wpcom:42' ) ).toBe( agent );
+			expect( getSessionSiteAgent( entries, site.id ) ).toEqual(
+				siteAgent && { siteId: site.id, ...siteAgent }
+			);
 		}
-	} );
+	);
 } );

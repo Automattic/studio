@@ -31,7 +31,8 @@ const context = {
 async function runTurn( response: Response ) {
 	const fetchImpl = vi.fn( async () => response );
 	const ai = createSiteAgentConnection(
-		{ token: 'token', blogId: 123, sessionId: 'chat-1' },
+		{ token: 'token', blogId: 123 },
+		{ agentId: 'site-agent', sessionId: 'chat-1' },
 		fetchImpl as unknown as typeof fetch
 	);
 	const message = await ai.stream!( ai.model as Model< Api >, context ).result();

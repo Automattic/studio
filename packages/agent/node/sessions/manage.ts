@@ -178,7 +178,7 @@ export async function createHydratedAiSession(
 
 async function createRemoteAiSession(
 	rootDirectory: string,
-	{ id, name, url, agent }: RemoteSessionSite
+	{ id, name, url, siteAgent }: RemoteSessionSite
 ): Promise< AiSessionSummary > {
 	if (
 		! parseRemoteSite( String( id ) ).identifier ||
@@ -190,8 +190,12 @@ async function createRemoteAiSession(
 	const created = await createAiSession( rootDirectory, {
 		site: { id, name, path: '', remoteSite: id, url },
 	} );
-	if ( agent ) {
-		await appendStudioEntry( rootDirectory, created.id, 'studio.site_agent', { siteId: id } );
+	if ( siteAgent ) {
+		await appendStudioEntry( rootDirectory, created.id, 'studio.site_agent', {
+			siteId: id,
+			agentId: siteAgent.agentId,
+			model: siteAgent.model,
+		} );
 	}
 	const placement: SessionPlacement = { kind: 'remote', siteId: id, siteName: name, url };
 	await updateSessionMetadata( created.id, { placement } );

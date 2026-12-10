@@ -63,6 +63,16 @@ function atomicSite() {
 }
 
 describe( 'transformSitesResponse', () => {
+	it.each( [ true, false, undefined ] )(
+		'lists the site agent only when enabled (%s)',
+		( enabled ) => {
+			const [ site ] = transformSitesResponse( [ { ...atomicSite(), site_agent: enabled } ] );
+			expect( site.agents ).toEqual(
+				enabled ? [ { id: 'site-agent', name: 'Site agent' } ] : undefined
+			);
+		}
+	);
+
 	it.each( [
 		{ plan: { ...simpleBusinessSite().plan, is_free: false }, paid: true },
 		{ plan: { ...simpleBusinessSite().plan, is_free: false, expired: true }, paid: false },

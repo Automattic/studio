@@ -98,7 +98,7 @@ import type {
 	StudioCustomEntryType,
 	StudioUserPromptData,
 } from '@studio/agent/protocol/sessions/entry-types';
-import { talksToSiteAgent } from '@studio/agent/protocol/sessions/active-site';
+import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 import type { TracksProps } from '@studio/common/lib/record-tracks-event';
@@ -643,9 +643,15 @@ export async function runCommand( options: {
 		const sessionId = sm.getSessionId();
 		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
 		const site = ui.activeSite;
+		const remoteSite = site?.remoteSite;
+		const siteAgent = remoteSite && getSessionSiteAgent( sm.getEntries(), remoteSite );
 		const ai =
-			site?.remoteSite && talksToSiteAgent( sm.getEntries(), site.remoteSite )
-				? await resolveSiteAgent( site.remoteSite, sessionId )
+			remoteSite && siteAgent
+				? await resolveSiteAgent( remoteSite, {
+						agentId: siteAgent.agentId,
+						sessionId,
+						model: siteAgent.model,
+				  } )
 				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
 
 		ui.beginAgentTurn( sessionId );

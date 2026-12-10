@@ -100,7 +100,9 @@ function RemoteSiteCard( {
 			name={ siteName }
 			url={ site.url }
 			disabled={ ! isAvailable }
-			onSelect={ () => onSelect( site ) }
+			// Experimental: a site whose own agent answers this user opens live, worked on through
+			// that agent, instead of pulling a copy. WordPress.com marks those sites.
+			onSelect={ () => ( onWorkLive && site.siteAgent ? onWorkLive( site ) : onSelect( site ) ) }
 			badges={
 				<>
 					<Badge variant="muted">{ providerLabel }</Badge>
@@ -109,18 +111,6 @@ function RemoteSiteCard( {
 			}
 		>
 			{ siteStatus && <p className={ styles.siteStatus }>{ siteStatus }</p> }
-			{ /* Experimental: work on the site live through its own agent instead of pulling a copy.
-			WordPress.com marks the sites whose agent answers this user. */ }
-			{ onWorkLive && isAvailable && site.siteAgent && (
-				<Button
-					type="button"
-					variant="inline-accent"
-					className={ styles.siteAction }
-					onClick={ () => onWorkLive( site ) }
-				>
-					{ __( 'Work on it live' ) }
-				</Button>
-			) }
 			{ group === 'needs-transfer' && (
 				<Button
 					type="button"

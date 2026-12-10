@@ -101,13 +101,14 @@ describe( 'ConnectPanel', () => {
 		expect( screen.queryByText( 'Free site' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'offers working live only on sites WordPress.com marks as having an agent for you', async () => {
+	it( 'opens a site live when WordPress.com marks it as having an agent for you', async () => {
 		const live = site( 1, { name: 'Agent site', siteAgent: true } );
-		const { onConnect, onWorkLive } = setup( [ live, site( 2, { name: 'Plain site' } ) ] );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Work on it live' } ) );
-		expect( onWorkLive ).toHaveBeenCalledWith( live );
-		expect( onConnect ).not.toHaveBeenCalled();
-		expect( screen.getAllByRole( 'button', { name: 'Work on it live' } ) ).toHaveLength( 1 );
+		const plain = site( 2, { name: 'Plain site' } );
+		const { onConnect, onWorkLive } = setup( [ live, plain ] );
+		fireEvent.click( await screen.findByRole( 'button', { name: /Agent site/ } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: /Plain site/ } ) );
+		expect( onWorkLive.mock.calls ).toEqual( [ [ live ] ] );
+		expect( onConnect.mock.calls ).toEqual( [ [ 'wpcom', plain ] ] );
 	} );
 
 	it( 'offers the providers that pull, leaving out SSH off the local machine', async () => {

@@ -260,7 +260,7 @@ export function RemoteSitePicker< Item >( {
 						onClick={ onRefresh }
 					>
 						{ ! refreshing && <RotateCwIcon data-icon="inline-start" /> }
-						{ __( 'Refresh list' ) }
+						{ __( 'Refresh' ) }
 					</Button>
 				) : (
 					<IconButton

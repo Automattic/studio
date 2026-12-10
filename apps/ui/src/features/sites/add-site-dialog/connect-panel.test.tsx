@@ -169,8 +169,8 @@ describe( 'ConnectPanel', () => {
 
 	it( 'refreshes the list from a button with a visible label', async () => {
 		const { connector } = setup( [ site( 1 ), site( 2 ) ] );
-		const refresh = await screen.findByRole( 'button', { name: 'Refresh list' } );
-		expect( within( refresh ).getByText( 'Refresh list' ) ).toBeVisible();
+		const refresh = await screen.findByRole( 'button', { name: 'Refresh' } );
+		expect( within( refresh ).getByText( 'Refresh' ) ).toBeVisible();
 		fireEvent.click( refresh );
 		await waitFor( () => expect( connector.listAccountSites ).toHaveBeenCalledTimes( 2 ) );
 	} );

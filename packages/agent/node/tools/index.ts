@@ -7,6 +7,7 @@ import { createConfirmActionTool } from './confirm-action';
 import { bindTool } from './define-tool';
 import { deletePreviewTool } from './delete-preview';
 import { deleteSiteTool } from './delete-site';
+import { domainChangeTool, domainLookupTool } from './domains';
 import { exportSiteTool } from './export-site';
 import { generateImagesTool } from './generate-images';
 import { importSiteTool } from './import-site';
@@ -71,6 +72,8 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		auditSeoTool,
 		listConnectedRemoteSitesTool,
 		createWpcomRequestTool( host.wpcom.payloadsDirectory ),
+		domainLookupTool,
+		domainChangeTool,
 		pushSiteTool,
 		pullSiteTool,
 		importSiteTool,

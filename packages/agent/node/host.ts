@@ -11,7 +11,17 @@ import type {
 import type { SiteStatus } from '@studio/common/types/site-status';
 import type { Snapshot } from '@studio/common/types/snapshot';
 import type { SyncSite } from '@studio/common/types/sync';
-import type { ProviderSites, SitesProviderId } from '@studio/providers';
+import type {
+	DnsChanges,
+	DnsRecord,
+	DomainAvailability,
+	DomainKind,
+	DomainNameservers,
+	DomainOrder,
+	ProviderSites,
+	SitesProviderId,
+	SiteDomain,
+} from '@studio/providers';
 
 type ProgressCallback = ( message: string, update?: boolean ) => void;
 
@@ -138,6 +148,33 @@ interface HostWpcom {
 	payloadsDirectory: string;
 }
 
+// Domains on WordPress.com, as the signed-in user. `remoteSite` names a WordPress.com site by
+// its ID or address. Buying ends at a checkout the user opens: nothing here pays.
+interface HostDomains {
+	search(
+		query: string,
+		options: { count?: number; tlds?: string[]; remoteSite?: string }
+	): Promise< DomainAvailability[] >;
+	check( domains: string[], remoteSite?: string ): Promise< DomainAvailability[] >;
+	// The site's domains, or every domain of the account.
+	list( remoteSite?: string ): Promise< SiteDomain[] >;
+	add(
+		domain: string,
+		options: { kind?: DomainKind; authCode?: string; remoteSite?: string },
+		onProgress: ProgressCallback,
+		tracks?: TracksAiIdentity
+	): Promise< DomainOrder >;
+	setPrimary( domain: string, remoteSite: string ): Promise< void >;
+	dns( domain: string ): Promise< DnsRecord[] >;
+	// `nameservers` comes back when they aren't WordPress.com's, which its records need.
+	updateDns(
+		domain: string,
+		changes: DnsChanges
+	): Promise< { records: DnsRecord[]; nameservers?: DomainNameservers } >;
+	// Sets them first when given: a host's, or `wpcom` for WordPress.com's.
+	nameservers( domain: string, set?: string[] | 'wpcom' ): Promise< DomainNameservers >;
+}
+
 interface HostTracks {
 	record( event: TracksEventName, props: TracksProps ): Promise< void >;
 }
@@ -161,6 +198,7 @@ export interface StudioAgentHost {
 	previews: HostPreviews;
 	sync: HostSync;
 	wpcom: HostWpcom;
+	domains: HostDomains;
 	tracks: HostTracks;
 
 	// Optional: each one a host provides turns on the tools, and the prompt text,

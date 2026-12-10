@@ -2,6 +2,23 @@ import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environmen
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
+import type { StudioAgentHost } from '@studio/agent/node/host';
+
+// A production site still on the address WordPress.com gave it, which a domain of its own would
+// replace. Any other site, or one whose domains can't be read, gets no note.
+async function domainNote(
+	host: StudioAgentHost,
+	site: { url: string; isStaging?: boolean }
+): Promise< string > {
+	if ( site.isStaging ) {
+		return '';
+	}
+	const domains = await host.domains.list( site.url ).catch( () => [] );
+	if ( ! domains.length || domains.some( ( domain ) => domain.kind !== 'address' ) ) {
+		return '';
+	}
+	return `\nThe site has no domain of its own yet: visitors reach it at ${ site.url }. Suggest getting one, once; if the user wants it, load the \`domains\` skill.`;
+}
 
 export const pushSiteTool = defineTool(
 	'site_push',
@@ -34,13 +51,14 @@ export const pushSiteTool = defineTool(
 				args.remoteSite,
 				context.onProgress
 			);
+			if ( ! remoteSite ) {
+				return textResult( 'Push cancelled.' );
+			}
 			return textResult(
-				remoteSite
-					? withRemoteEnvironment(
-							`Pushed "${ site.name }" to ${ remoteSite.name } (${ remoteSite.url }).`,
-							remoteSite
-					  )
-					: 'Push cancelled.'
+				withRemoteEnvironment(
+					`Pushed "${ site.name }" to ${ remoteSite.name } (${ remoteSite.url }).`,
+					remoteSite
+				) + ( await domainNote( context.host, remoteSite ) )
 			);
 		} catch ( error ) {
 			throw new Error(

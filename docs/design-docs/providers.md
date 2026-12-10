@@ -25,19 +25,19 @@ It describes the architecture and the rules, not the exact APIs, which are expec
 
 ## Providers
 
-| Provider                                     | Account                        | AI                                   | Sites      | Previews |
-| -------------------------------------------- | ------------------------------ | ------------------------------------ | ---------- | -------- |
-| WordPress.com (`wpcom`)                      | WordPress Studio sign-in       | `fast`, `balanced`, `strong`; images | push, pull | yes      |
-| Anthropic (`anthropic`)                      | API key, or subscription token | Claude models                        | —          | —        |
-| OpenAI (`openai`)                            | ChatGPT plan, or API key       | GPT models; images with an API key   | —          | —        |
-| Google Gemini (`gemini`)                     | API key                        | Gemini models; images                | —          | —        |
-| GitHub Copilot (`github-copilot`)            | Copilot plan, device sign-in   | Claude, GPT and Gemini models        | —          | —        |
-| Meta (`meta`)                                | API key                        | Muse models; images                  | —          | —        |
-| xAI (`xai`)                                  | Grok plan or API key           | Grok models; images                  | —          | —        |
-| OpenRouter (`openrouter`)                    | Sign-in or API key             | Models from many labs                | —          | —        |
-| Local LLM (`local-llm`)                      | Server address, optional key   | The models the server lists          | —          | —        |
-| Spacefast (`spacefast`)                      | Device sign-in                 | —                                    | publish    | —        |
-| SSH (`ssh`)                                  | None: the user's SSH setup     | —                                    | push, pull | —        |
+| Provider                          | Account                        | AI                                   | Sites      | Previews |
+| --------------------------------- | ------------------------------ | ------------------------------------ | ---------- | -------- |
+| WordPress.com (`wpcom`)           | WordPress Studio sign-in       | `fast`, `balanced`, `strong`; images | push, pull | yes      |
+| Anthropic (`anthropic`)           | API key, or subscription token | Claude models                        | —          | —        |
+| OpenAI (`openai`)                 | ChatGPT plan, or API key       | GPT models; images with an API key   | —          | —        |
+| Google Gemini (`gemini`)          | API key                        | Gemini models; images                | —          | —        |
+| GitHub Copilot (`github-copilot`) | Copilot plan, device sign-in   | Claude, GPT and Gemini models        | —          | —        |
+| Meta (`meta`)                     | API key                        | Muse models; images                  | —          | —        |
+| xAI (`xai`)                       | Grok plan or API key           | Grok models; images                  | —          | —        |
+| OpenRouter (`openrouter`)         | Sign-in or API key             | Models from many labs                | —          | —        |
+| Local LLM (`local-llm`)           | Server address, optional key   | The models the server lists          | —          | —        |
+| Spacefast (`spacefast`)           | Device sign-in                 | —                                    | publish    | —        |
+| SSH (`ssh`)                       | None: the user's SSH setup     | —                                    | push, pull | —        |
 
 The WordPress.com tiers are capability aliases. The proxy's `studio-agent` lane resolves each one to an upstream model server-side, so the mapping can change without a release.
 
@@ -173,6 +173,14 @@ The destination picker groups connected sites and previews by provider. Removing
 - WordPress Studio owns which local site each preview was made from and which connected site it shows changes to. Previews made on Jurassic Ninja by older builds are left to expire: updating one makes a new WordPress.com preview, and deleting one only drops it from the list.
 - Each transfer records its comparison version on the local site’s connection to that remote ID. A bought preview keeps the same connection. A partial transfer clears the comparison version.
 - `studio preview` stays the command family. WordPress.com is the only provider that offers previews, and the commands use it; naming the provider comes with a second one _(planned)_.
+
+## Domains
+
+- A provider whose sites can have domains offers `sites.domains`: finding the site `--remote-site` names, searching and checking domains, listing a site's or the account's domains, the primary domain, and a domain's DNS records and nameservers.
+- Getting a domain puts it in the site's cart, next to what the cart already holds, and ends at the provider's checkout, which the user completes in a browser. Neither the provider nor the CLI pays.
+- Each domain in the cart says who sold it, recorded on WordPress.com's purchase event: `source` is `studio-cli`, `studio-code` or `studio-mcp`, and an agent adds its `ai_session_id`, so a sale joins to the chat behind it.
+- A site the provider doesn't host (`hostedElsewhere`, such as a Pressable site on WordPress.com) gets its domains on their own, outside any site's cart. The user points them at the host with DNS records or nameservers, since only the host knows the values.
+- `studio domain` is the command family. WordPress.com is the only provider that offers domains, and the commands use it.
 
 ## Surfaces
 

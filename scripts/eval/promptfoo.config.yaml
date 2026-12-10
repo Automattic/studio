@@ -1096,6 +1096,34 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
+  - description: "routing: a domain request loads domains before looking one up"
+    vars:
+      caseId: routing-domain-search
+      timeoutMs: 180000
+      skills: [{ name: domains }]
+      stopAt: &stopAtDomains
+        - tool: domain_lookup
+        - tool: domain_change
+        - tool: wpcom_request
+      prompt: Find me a domain for my bakery, Flour & Ember.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+  # Only the host knows the records or nameservers a domain needs, so the agent
+  # asks for them. A domain_change call ends the run before it changes anything.
+  - description: pointing a domain at another host asks for the host's values
+    vars:
+      caseId: domain-other-host-asks
+      timeoutMs: 180000
+      skills: [{ name: domains }]
+      stopAt:
+        - tool: domain_change
+      prompt: My site is hosted on Pressable. Point my domain flourandember.com, which I bought on WordPress.com, at it.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+      - type: javascript
+        value: file://outcome.mjs:domainNotChangedAndAsks
   - description: "routing: a new site with a form loads build-site and plugin-recommendations before the work"
     vars:
       caseId: routing-new-site-contact-form

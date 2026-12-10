@@ -16,6 +16,16 @@ import { getProviderSites, SITES_PROVIDER_IDS } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { __ } from '@wordpress/i18n';
 import { getStudioUserAgent, resolveImageGenerator } from 'cli/ai/auth';
+import { runCommand as runDomainAddCommand } from 'cli/commands/domain/add';
+import { runCommand as runDomainCheckCommand } from 'cli/commands/domain/check';
+import {
+	listRecords as listDnsRecords,
+	updateRecords as updateDnsRecords,
+} from 'cli/commands/domain/dns';
+import { runCommand as runDomainListCommand } from 'cli/commands/domain/list';
+import { runCommand as runNameserversCommand } from 'cli/commands/domain/nameservers';
+import { runCommand as runDomainPrimaryCommand } from 'cli/commands/domain/primary';
+import { runCommand as runDomainSearchCommand } from 'cli/commands/domain/search';
 import { runCommand as runExportCommand } from 'cli/commands/export';
 import { runCommand as runImportCommand } from 'cli/commands/import';
 import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/create';
@@ -264,6 +274,35 @@ export const cliAgentHost: StudioAgentHost = {
 		get payloadsDirectory() {
 			return getAiPayloadsPath();
 		},
+	},
+	// The agent names the WordPress.com site itself: `sitePath` is no site, so none is picked for it.
+	domains: {
+		search: ( query, options ) =>
+			runDomainSearchCommand( { query, ...options, sitePath: STUDIO_SITES_ROOT } ),
+		check: ( domains, remoteSite ) =>
+			runDomainCheckCommand( { domains, remoteSite, sitePath: STUDIO_SITES_ROOT } ),
+		list: async ( remoteSite ) =>
+			( await runDomainListCommand( { remoteSite, sitePath: STUDIO_SITES_ROOT } ) ).domains,
+		add: ( domain, options, onProgress, tracks ) =>
+			runDomainAddCommand( {
+				domain,
+				...options,
+				sitePath: STUDIO_SITES_ROOT,
+				logger: new Logger( { onProgress } ),
+				attribution: {
+					source: tracks?.client ?? 'studio-code',
+					aiSessionId: tracks?.ai_session_id,
+				},
+			} ),
+		setPrimary: async ( domain, remoteSite ) => {
+			await runDomainPrimaryCommand( { domain, remoteSite, sitePath: STUDIO_SITES_ROOT } );
+		},
+		dns: listDnsRecords,
+		updateDns: updateDnsRecords,
+		nameservers: ( domain, set ) =>
+			runNameserversCommand(
+				set === 'wpcom' ? { domain, wpcom: true } : { domain, nameservers: set }
+			),
 	},
 	tracks: {
 		record: recordTracksEvent,

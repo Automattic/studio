@@ -174,6 +174,10 @@ where the sender actually runs — see Testing below for what fires in which bui
   `--suppress-tracks-event` flag and emit nothing. An aborted sync export also emits nothing (the CLI
   process is SIGTERM'd before it can record). Runs in parallel with the MC Stats import/export
   counters for now.
+- **`studio_checkpoint_*`** are emitted **only** by the CLI, from the checkpoint store
+  (`apps/cli/lib/checkpoints.ts`), which every save, restore and deletion goes through: the
+  `checkpoint` commands the apps run, and the automatic checkpoints Studio Code, `pull` and `import`
+  save. A failure to record never fails the checkpoint operation.
 - **`studio_sync_*`** are the deliberate exception to the CLI-is-the-sole-emitter pattern. Sync has
   **two independent implementations** — Classic's Redux thunks and pollers and the CLI `push`/`pull` commands —
   sharing only the connected-sites storage and the WordPress.com endpoints. Classic never invokes the
@@ -483,6 +487,20 @@ classifier returns directly — the raw, `__()`-translated error message is neve
 | ---------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `studio_site_imported` | CLI `import` | `success` (boolean), `importer_type` (`jetpack`/`local`/`playground`/`sql`/`wpress`/`xml`, or `unknown` when the failure occurred before an importer started), `time_ms` (total command duration, incl. the server restart). On failure also `failure_reason` (`disk_full`/`file_not_found`/`no_backup_handler`/`no_importer_found`/`invalid_zip`/`extract`/`database_import`/`wxr_import`/`bundled_wp_missing`/`unknown`). |
 | `studio_site_exported` | CLI `export` | `site_id` (opaque local site UUID when resolved), `success` (boolean), `export_type` (`full`/`content`/`db` — the `--mode` flag; sync pushes are suppressed, so in practice `content` appears only from standalone `studio export --mode content` runs), `time_ms` (export duration). On failure also `failure_reason` (`disk_full`/`no_exporter_found`/`database_export`/`site_meta`/`unknown`).                           |
+
+#### Checkpoint events
+
+Checkpoints save and restore a local site's files and database. Every surface acts on them through the
+CLI, so each event is counted once; filter by `channel` to tell the apps from the CLI. A checkpoint
+never carries its name or the prompt it was saved for. `checkpoint_kind` is what the checkpoint was
+saved for: `manual` (saved by a person), `prompt` (before a Studio Code prompt), `pull`, `import`, or
+`restore` (the "Before restore" checkpoint that undoes a restore).
+
+| Event                        | Emitted from                   | Event-specific props                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `studio_checkpoint_created`  | CLI checkpoint store (save)    | `site_id`, `checkpoint_kind` (`manual`/`prompt`/`pull`/`import`), `success` (boolean), `time_ms` (save duration, cleanup included). On success also `reused` (boolean: an automatic save on a site unchanged since its latest checkpoint, which then serves instead of a new one; always `false` for `manual`). The "Before restore" checkpoint is not counted here.             |
+| `studio_checkpoint_restored` | CLI checkpoint store (restore) | `site_id`, `checkpoint_kind` of the checkpoint restored (`prompt` is mostly Restore to before this in a chat), `age_ms` (how old it was), `success` (boolean), `time_ms` (the rewrite of the site, without stopping and starting it; a restart shows as `studio_site_start` with `command=restore`). `checkpoint_kind` and `age_ms` are absent when the checkpoint wasn't found. |
+| `studio_checkpoint_deleted`  | CLI checkpoint store (delete)  | `site_id`, `all` (boolean: every checkpoint of the site). For one checkpoint also `checkpoint_kind`. Sent only on success; the automatic cleanup by age and storage cap and the deletion of a site send nothing.                                                                                                                                                                 |
 
 #### Preview site events
 

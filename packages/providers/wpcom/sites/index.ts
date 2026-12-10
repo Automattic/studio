@@ -11,21 +11,30 @@ import {
 	fetchRemoteFileTreeContents,
 	fetchSyncableSites,
 	initiateBackup,
+	initiateImport,
+	lacksJetpackBackup,
 	launchSite,
 	pollBackupStatus,
+	pollImportStatus,
 } from './api';
 import { createPreview, deletePreview, getEditedAt, listPreviews, updatePreview } from './previews';
 import { enableReprintExporter, getReprintApiUrl, installReprintPublicKey } from './reprint';
+import { createTusUpload } from './upload';
 import { getWpcomSiteVisibility, setWpcomSiteVisibility } from './visibility';
-import type { SitesServices } from '../../types';
+import type { PushContent, PushStatus, SitesServices } from '../../types';
 import type { WpcomConfig } from '../config';
-import type { SyncSite } from './site';
+import type { ImportResponse } from './schemas';
+import type { PushSyncOptions, SyncSite } from './site';
 
 const POLL_INTERVAL_MS = 3000;
 // Remote backups can sit on one progress value for a long time on large sites.
 const MAX_STALLED_POLLS = ( 60 * 60 * 1000 ) / POLL_INTERVAL_MS;
-// The live site keeps backing up while this computer is offline or WordPress.com has a short
-// outage, so a status check that fails that way is tried again for this long.
+// The live site's import keeps one progress value for hours while it restores a large site's
+// files, and it fails the import itself after about 6 hours ("Import timed out"). This only
+// covers a status that never resolves.
+const IMPORT_DEADLINE_MS = 7 * 60 * 60 * 1000;
+// The live site keeps importing or backing up while this computer is offline or WordPress.com has
+// a short outage, so a status check that fails that way is tried again for this long.
 const MAX_FAILED_POLLS = ( 60 * 1000 ) / POLL_INTERVAL_MS;
 
 function requireToken( config: WpcomConfig | undefined ): string {
@@ -109,6 +118,184 @@ async function pollStep< T >(
 	}
 }
 
+function getImportFailureMessage( response: Extract< ImportResponse, { status: 'failed' } > ) {
+	if ( /importing sql dump/i.test( response.error_data?.vp_restore_message ?? '' ) ) {
+		return __(
+			'The database failed to import on the live site. Review your database and try again.'
+		);
+	}
+	if ( response.error === 'Import timed out' ) {
+		return __(
+			'The live site timed out while importing, likely because the site is too large. Try reducing its content or files.'
+		);
+	}
+	return __( 'Something went wrong while updating the live site.' );
+}
+
+// Polls the live site's import until it ends, reporting each step, and returns how it ended.
+async function followImport(
+	token: string,
+	site: Pick< SyncSite, 'id' | 'name' >,
+	onStatus: ( status: PushStatus ) => void,
+	signal?: AbortSignal
+): Promise< ImportResponse > {
+	const lostTrack = sprintf(
+		// translators: %s: the name of a WordPress.com site
+		__(
+			'Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.'
+		),
+		site.name
+	);
+	const deadline = Date.now() + IMPORT_DEADLINE_MS;
+	while ( Date.now() < deadline ) {
+		signal?.throwIfAborted();
+		const status = await pollStep(
+			lostTrack,
+			'remote_import',
+			() => pollImportStatus( token, site.id ),
+			signal
+		);
+		if ( status.status === 'failed' || status.status === 'finished' || ! status.success ) {
+			return status;
+		}
+
+		const report: PushStatus =
+			status.status === 'archive_import_started'
+				? { phase: 'applyingChanges', progress: status.import_progress ?? undefined }
+				: status.status === 'archive_import_finished'
+				? { phase: 'finishing' }
+				: { phase: 'creatingRemoteBackup', progress: status.backup_progress ?? undefined };
+		// Reported on every poll, even unchanged, so a Studio app that restarts or reloads while
+		// the live site updates shows the push again.
+		onStatus( report );
+
+		await sleep( POLL_INTERVAL_MS, signal );
+	}
+
+	throw new RemoteSiteError(
+		sprintf(
+			__(
+				'%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.'
+			),
+			site.name
+		),
+		'timeout'
+	);
+}
+
+// Pressable sites have no SSH key endpoint, so they import the archive through Jetpack Backup.
+async function pushThroughJetpack(
+	token: string,
+	site: Pick< SyncSite, 'id' | 'name' >,
+	content: PushContent,
+	options: PushSyncOptions,
+	onStatus: ( status: PushStatus ) => void,
+	signal?: AbortSignal
+) {
+	if ( content.kind !== 'archive' ) {
+		throw new Error( 'WordPress.com imports a WordPress archive.' );
+	}
+	// Pressable sites come with the Jetpack plugin but not a Backup plan. A failed check leaves the
+	// push to report its own error.
+	if ( await lacksJetpackBackup( token, site.id ).catch( () => false ) ) {
+		throw new RemoteSiteError(
+			sprintf(
+				// translators: %s: the name of a WordPress.com or Pressable site
+				__(
+					'%s needs Jetpack Backup to receive a push. Add a Jetpack plan that includes Backup (VaultPress Backup, Jetpack Security or Jetpack Complete) to the site, then try again.'
+				),
+				site.name
+			),
+			'missing_backup'
+		);
+	}
+	signal?.throwIfAborted();
+
+	onStatus( { phase: 'uploading', progress: 0 } );
+	const upload = createTusUpload( {
+		token,
+		remoteSiteId: site.id,
+		file: content.file,
+		filename: content.name,
+		size: content.size,
+		onProgress: ( percent ) => onStatus( { phase: 'uploading', progress: percent } ),
+	} );
+	signal?.addEventListener( 'abort', upload.abort, { once: true } );
+	const attachmentId = await step( __( 'Failed to upload archive' ), 'upload', () =>
+		upload.promise.finally( () => signal?.removeEventListener( 'abort', upload.abort ) )
+	);
+
+	// The live site runs one import at a time and refuses another with a 409 while one runs: wait
+	// for it to end, then start this one from the archive already uploaded.
+	for (;;) {
+		onStatus( { phase: 'creatingRemoteBackup', progress: 0 } );
+		const conflict = await step(
+			__( 'Failed to initiate import on remote site' ),
+			'remote_import',
+			async () => {
+				try {
+					await initiateImport( token, site.id, attachmentId, options );
+					return undefined;
+				} catch ( error ) {
+					if ( error instanceof Error && 'statusCode' in error && error.statusCode === 409 ) {
+						return error;
+					}
+					throw error;
+				}
+			}
+		);
+		if ( ! conflict ) {
+			break;
+		}
+		const running = await pollImportStatus( token, site.id ).catch( () => undefined );
+		if ( ! running?.success || running.status === 'finished' || running.status === 'failed' ) {
+			// The other reason the live site refuses an import is a sync with its staging site.
+			throw new RemoteSiteError(
+				__(
+					'The live site is syncing with its staging site. Wait for that to finish and try again.'
+				),
+				'remote_import',
+				{ cause: withServerDetail( conflict ) }
+			);
+		}
+		await followImport( token, site, () => onStatus( { phase: 'waitingForRemote' } ), signal );
+		signal?.throwIfAborted();
+	}
+
+	const status = await followImport( token, site, onStatus, signal );
+	if ( status.status === 'failed' ) {
+		throw new RemoteSiteError( getImportFailureMessage( status ), 'remote_import', {
+			cause: new Error( status.error_data?.vp_restore_message || status.error ),
+		} );
+	}
+	if ( ! status.success ) {
+		throw new RemoteSiteError(
+			__( 'Something went wrong while updating the live site.' ),
+			'remote_import'
+		);
+	}
+}
+
+async function pushOverWpcomSsh(
+	token: string,
+	site: Pick< SyncSite, 'id' | 'name' >,
+	content: PushContent,
+	onStatus: ( status: PushStatus ) => void,
+	signal?: AbortSignal
+) {
+	await using connection = await step(
+		sprintf(
+			// translators: %s: the name of a WordPress.com site
+			__( 'WordPress Studio couldn’t set up SSH access to %s.' ),
+			site.name
+		),
+		'ssh_setup',
+		() => openSiteSsh( token, site.id )
+	);
+	await pushOverSsh( connection, content, onStatus, signal );
+	await runSsh( connection, 'cd /srv/htdocs && wp edge-cache purge --domain --yes' );
+}
+
 export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 	async action( config, name, input ) {
 		if ( name !== 'plan-purchase' ) throw new Error( 'Unknown WordPress.com site action' );
@@ -148,22 +335,10 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 			return updatePreview( token, site.id, content, options.preview, onStatus, signal );
 		}
 		if ( site.isPressable ) {
-			throw new RemoteSiteError(
-				__( 'WordPress Studio can’t push to Pressable sites yet.' ),
-				'unsupported'
-			);
+			await pushThroughJetpack( token, site, content, options, onStatus, signal );
+		} else {
+			await pushOverWpcomSsh( token, site, content, onStatus, signal );
 		}
-		await using connection = await step(
-			sprintf(
-				// translators: %s: the name of a WordPress.com site
-				__( 'WordPress Studio couldn’t set up SSH access to %s.' ),
-				site.name
-			),
-			'ssh_setup',
-			() => openSiteSsh( token, site.id )
-		);
-		await pushOverSsh( connection, content, onStatus, signal );
-		await runSsh( connection, 'cd /srv/htdocs && wp edge-cache purge --domain --yes' );
 		if ( options.launchAfterPush ) {
 			onStatus( { phase: 'launching' } );
 			try {

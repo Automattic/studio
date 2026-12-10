@@ -99,7 +99,7 @@ The other tools fall back to PHP, run through that WP-CLI (`fallbacks.ts`): with
 
 ### WordPress.com sites
 
-The `wpcom` provider pushes with the same engine (`packages/providers/wpcom/ssh-key.ts`), with no SSH setup from the user:
+The `wpcom` provider pushes to WordPress.com sites with the same engine (`packages/providers/wpcom/ssh-key.ts`), with no SSH setup from the user. Pressable sites have no such endpoint, so they still import the archive through Jetpack Backup.
 
 - It turns SSH on for the site through the hosting API when the site allows only SFTP.
 - It generates an Ed25519 key in memory and sends the public half to `POST /sites/{id}/studio-app/ssh-key`, which only Studio's OAuth client can call. WordPress.com attaches the key to the site under an SSH user of its own, and answers with that user, the host and the port. The key expires two hours after it was added.

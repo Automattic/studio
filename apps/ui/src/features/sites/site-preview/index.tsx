@@ -596,6 +596,7 @@ function SitePreviewContent( {
 								);
 							}
 							const frameKey = getFrameKey( siteUrl, surface );
+							const frameSrc = resolvePreviewUrl( siteUrl, surface.requestedPath, live );
 							const inspectorProps = {
 								annotations: key === 'site' && ! inactive ? annotations : undefined,
 								onInspectorReady: ( inspectorReady: boolean ) => {
@@ -650,7 +651,7 @@ function SitePreviewContent( {
 												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
 											}
 											key={ frameKey }
-											src={ resolvePreviewUrl( siteUrl, surface.requestedPath, live ) }
+											src={ frameSrc }
 											title={ site.name }
 											browserCommand={ surface.browserCommand }
 											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
@@ -666,13 +667,13 @@ function SitePreviewContent( {
 											onLoad={ () => {
 												setLoadedFrames( ( frames ) => ( { ...frames, [ key ]: frameKey } ) );
 											} }
-											onSettle={ ( src, title, failed ) => {
+											onSettle={ ( url, title, failed ) => {
 												if ( ! failed ) {
-													handleSurfaceLoad( key, src );
+													handleSurfaceLoad( key, url ?? frameSrc );
 												}
 												handleSurfaceBrowserState( key, {
 													...EMPTY_BROWSER_STATE,
-													url: live && ! failed ? src : null,
+													url: live && ! failed ? url : null,
 													title,
 													failed,
 												} );

@@ -705,6 +705,23 @@ describe( 'site preview controls', () => {
 		expect( localStorage.getItem( localHistoryKey ) ).toBe( localHistory );
 	} );
 
+	it( 'keeps the requested live iframe address without adding it to Recent pages', async () => {
+		const liveUrl = 'https://example.wordpress.com';
+		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );
+		const onPathChange = vi.fn();
+		await renderPreview( 'browser', { liveUrl, site, path: '/redirect/', onPathChange } );
+		const frame = screen.getByTitle( site.name ) as HTMLIFrameElement;
+		vi.spyOn( frame, 'contentDocument', 'get' ).mockReturnValue( null );
+		finishLoading( 'browser' );
+
+		await waitFor( () => expect( address() ).toHaveValue( `${ liveUrl }/redirect/` ) );
+		expect( screen.queryByText( 'Loading site preview' ) ).not.toBeInTheDocument();
+		expect( onPathChange ).not.toHaveBeenCalled();
+		fireEvent.click( address() );
+		expect( screen.queryByRole( 'dialog', { name: 'Recent pages' } ) ).not.toBeInTheDocument();
+		expect( localStorage.getItem( 'studio-preview-recent-locations:wpcom:456' ) ).toBeNull();
+	} );
+
 	it( 'opens settings for the local site from its preview address bar', async () => {
 		const { user, history, update } = await renderPreview( 'browser' );
 		await user.click( screen.getByRole( 'button', { name: 'Site settings' } ) );

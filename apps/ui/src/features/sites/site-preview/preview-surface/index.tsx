@@ -87,8 +87,8 @@ export function FrameSurface( {
 	src: string;
 	title: string;
 	onLoad: ( src: string ) => void;
-	// Whether the server answered for the page, once asked.
-	onSettle: ( src: string, title: string | null, failed: boolean ) => void;
+	// Cross-origin frames can settle without exposing their committed URL.
+	onSettle: ( url: string | null, title: string | null, failed: boolean ) => void;
 	onNavigate?: ( url: string ) => void;
 	onLoadingChange?: ( loading: boolean ) => void;
 	browserCommand?: BrowserCommand | null;
@@ -233,7 +233,7 @@ export function FrameSurface( {
 					)
 					.then( ( failed ) => {
 						if ( probe === pendingProbe.current )
-							callbacks.current.onSettle( page?.url ?? loadedSrc, page?.title ?? null, failed );
+							callbacks.current.onSettle( page?.url ?? null, page?.title ?? null, failed );
 					} );
 			} }
 		/>

@@ -2050,8 +2050,9 @@ describe( 'CLI: studio pull of a site on another volume than ~/.studio', () => {
 					'utf8'
 				)
 			).toBe( '<?php // local' );
+			// Windows stores a relative link's target with its own separators.
 			expect( fs.readlinkSync( path.join( localWpContent, 'plugins', 'akismet' ) ) ).toBe(
-				'../../srv/wordpress/plugins/akismet'
+				path.join( '..', '..', 'srv', 'wordpress', 'plugins', 'akismet' )
 			);
 			expect( fs.readdirSync( technicalSiteDirectory ).sort() ).toEqual( [
 				'local-wp-content',

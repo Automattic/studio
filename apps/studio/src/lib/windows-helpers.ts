@@ -1,5 +1,6 @@
 import { app, dialog } from 'electron';
 import path from 'path';
+import { getPhpBinaryRoot } from '@studio/common/lib/well-known-paths';
 import sudo from '@vscode/sudo-prompt';
 import { __ } from '@wordpress/i18n';
 import { getMainWindow } from 'src/main-window';
@@ -10,22 +11,15 @@ export async function promptWindowsSpeedUpSites( {
 }: {
 	skipIfAlreadyPrompted: boolean;
 } ) {
-	const userData = await readDesktopState();
-	const currentAppVersion = app.getVersion();
-	const previousResponse = userData.promptWindowsSpeedUpResult?.response;
-	const previousAppVersion = userData.promptWindowsSpeedUpResult?.appVersion;
-	const dontAskAgain = userData.promptWindowsSpeedUpResult?.dontAskAgain;
-
-	if ( process.platform !== 'win32' ) {
+	if ( process.platform !== 'win32' || process.env.E2E ) {
 		return;
 	}
 
+	const { promptWindowsSpeedUpResult: previousResult } = await readDesktopState();
+	const currentAppVersion = app.getVersion();
 	if (
-		process.env.E2E ||
-		( skipIfAlreadyPrompted &&
-			( previousResponse === 'yes' ||
-				dontAskAgain ||
-				( previousResponse === 'no' && previousAppVersion === currentAppVersion ) ) )
+		skipIfAlreadyPrompted &&
+		( previousResult?.response === 'no' || previousResult?.phpExclusionApplied )
 	) {
 		return;
 	}
@@ -36,26 +30,18 @@ export async function promptWindowsSpeedUpSites( {
 	const buttons = [ AUTOMATIC_UPDATE, NOT_INTERESTED ];
 
 	const mainWindow = await getMainWindow();
-	const { response, checkboxChecked } = await dialog.showMessageBox( mainWindow, {
+	const { response } = await dialog.showMessageBox( mainWindow, {
 		type: 'question',
 		buttons,
 		title: __( 'Want to speed up site creation?' ),
 		message: __(
-			"Microsoft Defender's Real-time protection may slow site creation.\n\nTo create sites quickly, we recommend disabling Real-time protection for WordPress Studio."
+			"Microsoft Defender's real-time scanning may slow site creation. To speed it up, we recommend excluding files opened by WordPress Studio and its bundled PHP processes from real-time scanning."
 		),
-		...( skipIfAlreadyPrompted && { checkboxLabel: __( "Don't ask again" ) } ),
 		cancelId: buttons.indexOf( NOT_INTERESTED ),
 	} );
 
 	switch ( response ) {
 		case buttons.indexOf( AUTOMATIC_UPDATE ):
-			await updateDesktopState( {
-				promptWindowsSpeedUpResult: {
-					response: 'yes',
-					appVersion: currentAppVersion,
-					dontAskAgain: checkboxChecked,
-				},
-			} );
 			try {
 				await excludeProcessInWindowsDefender();
 			} catch ( _error ) {
@@ -67,14 +53,23 @@ export async function promptWindowsSpeedUpSites( {
 						'The configuration couldn\'t be changed to speed up site creation.\n\nTo initiate this process again, please go to "Help > How can I make WordPress Studio faster?" in the application menu.'
 					),
 				} );
+				return;
 			}
+			await updateDesktopState( {
+				promptWindowsSpeedUpResult: {
+					response: 'yes',
+					appVersion: currentAppVersion,
+					dontAskAgain: true,
+					phpExclusionApplied: true,
+				},
+			} );
 			break;
 		case buttons.indexOf( NOT_INTERESTED ):
 			await updateDesktopState( {
 				promptWindowsSpeedUpResult: {
 					response: 'no',
 					appVersion: currentAppVersion,
-					dontAskAgain: checkboxChecked,
+					dontAskAgain: true,
 				},
 			} );
 			break;
@@ -84,13 +79,22 @@ export async function promptWindowsSpeedUpSites( {
 async function excludeProcessInWindowsDefender() {
 	let exePath = app.getPath( 'exe' );
 	// When the app is packaged, the exe path points to "%appdata%\Local\studio\app-{app-version}\Studio.exe".
-	// To avoid updating this configuration on each update, we use a wilcard in the path to include all versions.
+	// Match all installed versions so app and PHP updates don't need new exclusions.
 	if ( app.isPackaged ) {
-		const exeFilename = path.basename( app.getPath( 'exe' ) );
-		const exeDir = path.dirname( app.getPath( 'exe' ) );
-		exePath = path.join( exeDir, '..', 'app-*', exeFilename );
+		const exeFilename = path.win32.basename( exePath );
+		const exeDir = path.win32.dirname( exePath );
+		exePath = path.win32.join( exeDir, '..', 'app-*', exeFilename );
 	}
-	const command = `PowerShell -NoProfile -ExecutionPolicy Bypass -Command "Add-MpPreference -ExclusionProcess ${ exePath }"`;
+	const phpPath = path.win32.join( getPhpBinaryRoot(), '*', 'php.exe' );
+	const exclusions = [ exePath, phpPath ]
+		.map( ( processPath ) => `'${ processPath.replace( /['‘’‚‛]/g, '$&$&' ) }'` )
+		.join( ', ' );
+	const script = `Add-MpPreference -ExclusionProcess ${ exclusions } -ErrorAction Stop`;
+	// sudo-prompt runs the command in a batch file, where even quoted paths can be expanded.
+	const command = `PowerShell -NoProfile -EncodedCommand ${ Buffer.from(
+		script,
+		'utf16le'
+	).toString( 'base64' ) }`;
 	const options = {
 		name: 'WordPress Studio',
 	};

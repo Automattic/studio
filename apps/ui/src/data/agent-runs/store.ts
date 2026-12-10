@@ -100,6 +100,7 @@ export type AgentRunAction =
 	| { type: 'queue_edit_start'; id: string }
 	| { type: 'queue_edit_end'; id: string }
 	| { type: 'queue_restore'; prompt: QueuedPrompt; index: number }
+	| { type: 'queue_hydrate'; prompts: QueuedPrompt[]; pauseReason: QueuePauseReason }
 	| { type: 'queue_reorder'; ids: string[] };
 
 function resolveRunStartedAt( state: AgentRunState, runId: string, startedAt: number ): number {
@@ -242,6 +243,17 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				queuedPrompts,
 				queuePauseReason: state.queuePauseReason === 'user' ? 'user' : 'error',
 			};
+		}
+		case 'queue_hydrate': {
+			const known = new Set( state.queuedPrompts.map( ( item ) => item.id ) );
+			const restored = action.prompts.filter( ( item ) => ! known.has( item.id ) );
+			return restored.length
+				? {
+						...state,
+						queuedPrompts: [ ...restored, ...state.queuedPrompts ],
+						queuePauseReason: state.queuePauseReason ?? action.pauseReason,
+				  }
+				: state;
 		}
 		case 'queue_reorder': {
 			const positions = new Map( action.ids.map( ( id, index ) => [ id, index ] ) );

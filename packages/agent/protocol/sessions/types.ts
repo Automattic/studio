@@ -44,3 +44,12 @@ export interface LoadedAiSession {
 	summary: AiSessionSummary;
 	entries: SessionEntry[];
 }
+
+// Messages a chat holds until the agent is free to take them. They're kept with the chat, so they
+// outlive the window that queued them. Each message is what the UI queued, at least its `id` and
+// `prompt`.
+export interface ChatQueue {
+	sessionId: string;
+	pauseReason?: 'user' | 'stopped' | 'error';
+	messages: Array< { id: string; prompt: string } >;
+}

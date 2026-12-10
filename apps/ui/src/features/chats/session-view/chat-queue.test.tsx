@@ -9,8 +9,8 @@ import { clearComposerDrafts } from '@/features/composer';
 import { deferred } from '@/test/deferred';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import { modelChangeEntry } from '@/test/session-entries';
-import type { AgentRunEvent } from '@/data/core';
+import { modelChangeEntry, promptEntry } from '@/test/session-entries';
+import type { AgentRunEvent, ChatQueue, SessionEntry } from '@/data/core';
 import type { FakeConnector } from '@/test/fake-connector';
 
 const COMPOSER = { name: 'Message WordPress Studio' };
@@ -70,11 +70,15 @@ it( 'keeps an image-only message captionless through queueing, editing, and subm
 	expect( screen.queryByText( 'Please review the attached files.' ) ).not.toBeInTheDocument();
 } );
 
-async function setupQueue() {
+async function setupQueue( {
+	chatQueues = [],
+	entries = [ modelChangeEntry( 'balanced' ) ],
+}: { chatQueues?: ChatQueue[]; entries?: SessionEntry[] } = {} ) {
 	const site = makeSite( { id: 'one', path: '/sites/my-site' } );
 	const connector = createFakeConnector(
 		{
 			sites: [ site ],
+			chatQueues,
 			sessions: [
 				{
 					summary: makeSession( {
@@ -83,7 +87,7 @@ async function setupQueue() {
 						ownerSiteId: 'one',
 						ownerSitePath: site.path,
 					} ),
-					entries: [ modelChangeEntry( 'balanced' ) ],
+					entries,
 				},
 			],
 		},
@@ -95,6 +99,58 @@ async function setupQueue() {
 	await waitFor( () => expect( input ).toBeEnabled() );
 	return { connector, input };
 }
+
+it( 'saves the queue for the next window and clears it once sent', async () => {
+	const { connector, input } = await setupQueue();
+	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+	setComposerText( input, 'Keep me' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
+	await waitFor( () =>
+		expect( connector.state.chatQueues ).toEqual( [
+			expect.objectContaining( {
+				sessionId: 'queue-chat',
+				messages: [ expect.objectContaining( { prompt: 'Keep me' } ) ],
+			} ),
+		] )
+	);
+
+	emitRun( connector, {
+		type: 'run.exited',
+		timestamp: new Date().toISOString(),
+		status: 'success',
+		code: 0,
+	} );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	await waitFor( () => expect( connector.state.chatQueues ).toEqual( [] ) );
+} );
+
+it( 'brings back a saved queue paused, without the messages already sent', async () => {
+	const sent = promptEntry( 'Sent before closing' );
+	Object.assign( sent, { data: { ...( sent as { data: object } ).data, inputId: 'sent' } } );
+	const { connector } = await setupQueue( {
+		entries: [ modelChangeEntry( 'balanced' ), sent ],
+		chatQueues: [
+			{
+				sessionId: 'queue-chat',
+				messages: [
+					{ id: 'sent', prompt: 'Sent before closing' },
+					{ id: 'waiting', prompt: 'Still waiting' },
+				],
+			},
+		],
+	} );
+	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+	expect( within( queue ).getByText( 'Queue paused' ) ).toBeVisible();
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+
+	fireEvent.click( screen.getByRole( 'button', { name: 'Resume queue' } ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	expect( connector.continueSession ).toHaveBeenCalledWith(
+		'queue-chat',
+		'Still waiting',
+		expect.anything()
+	);
+} );
 
 it( 'leaves the question open when queueing behind another message', async () => {
 	const { connector, input } = await setupQueue();

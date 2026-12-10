@@ -18,6 +18,7 @@ import {
 } from '@/data/queries/use-site-agent-files';
 import { AgentRunContext, type AgentRunStore } from './context';
 import { QueueDispatchers } from './queue-dispatchers';
+import { persistChatQueues } from './queue-persistence';
 import {
 	createSessionStateStore,
 	getSubmittedInputIds,
@@ -135,6 +136,8 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		streamingRepliesRef.current.delete( sessionId );
 		return reply;
 	}, [] );
+
+	useEffect( () => persistChatQueues( stateStore, connector ), [ connector, stateStore ] );
 
 	useEffect( () => {
 		let cancelled = false;

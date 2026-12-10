@@ -23,6 +23,7 @@ import type {
 	AgentAppId,
 	AiSessionSummary,
 	AuthUser,
+	ChatQueue,
 	Checkpoint,
 	Connector,
 	InstalledApps,
@@ -55,6 +56,7 @@ export type InMemoryConnector = Connector & {
 export interface FakeConnectorState {
 	sites: SiteDetails[];
 	sessions: LoadedAiSession[];
+	chatQueues: ChatQueue[];
 	user: AuthUser | null;
 	onboardingCompleted: boolean;
 	tourProgress: TourProgress;
@@ -177,6 +179,7 @@ export function createInMemoryConnector(
 	const state: FakeConnectorState = {
 		sites: [],
 		sessions: [],
+		chatQueues: [],
 		user: TEST_USER,
 		onboardingCompleted: true,
 		tourProgress: { step: 'ineligible' },
@@ -408,6 +411,13 @@ export function createInMemoryConnector(
 			} );
 			state.sessions = [ ...state.sessions, { summary, entries: [] } ];
 			return summary;
+		},
+		getChatQueues: async () => state.chatQueues,
+		saveChatQueue: async ( sessionId, queue ) => {
+			state.chatQueues = [
+				...state.chatQueues.filter( ( entry ) => entry.sessionId !== sessionId ),
+				...( queue.messages.length ? [ { sessionId, ...queue } ] : [] ),
+			];
 		},
 		branchSession: async ( sessionId, entryId ) => {
 			const source = state.sessions.find( ( s ) => s.summary.id === sessionId );

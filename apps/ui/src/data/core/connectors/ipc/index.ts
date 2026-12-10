@@ -680,6 +680,14 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.createAiSession( siteId, remoteSite ) ) as AiSessionSummary;
 		},
 
+		async getChatQueues() {
+			return await ipcApi.listAiSessionQueues();
+		},
+
+		async saveChatQueue( sessionId, queue ) {
+			await ipcApi.saveAiSessionQueue( sessionId, queue );
+		},
+
 		async branchSession( sessionId, entryId ) {
 			return await ipcApi.branchAiSession( sessionId, entryId );
 		},

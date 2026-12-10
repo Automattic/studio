@@ -123,7 +123,7 @@ function DashboardLayout() {
 		: undefined;
 	const routeSite = homeSite ?? newSessionSite ?? sessionSite;
 	useSidebarModeFollowsSite( routeSite?.id );
-	// A live site has no folder or server to manage, so the site's menu and actions leave it out.
+	// The command palette only registers local site commands for local sites.
 	const routeLocalSite = isLiveSiteId( routeSite?.id ) ? undefined : routeSite;
 	// While session or site data is still loading, preview-capable routes stay
 	// preview-capable so navigation doesn't close and reopen the panel around
@@ -217,32 +217,40 @@ function DashboardLayout() {
 	const panelExpanded = showPanel && ( ! narrow || chatHidden );
 	const showFullView = showPanel;
 	const [ tabHeader, setTabHeader ] = useState< HTMLDivElement | null >( null );
+	const routeSiteId = routeSite?.id;
 	useLayoutEffect( () => {
 		if ( ! tabHeader ) return;
 		const lead = tabHeader.querySelector< HTMLElement >( '[data-site-header-reserved]' );
 		const actions = tabHeader.querySelector< HTMLElement >( '[data-site-header-delivery]' );
 		const actionsContainer = tabHeader.querySelector< HTMLElement >( '[data-site-header-actions]' );
-		if ( ! lead || ! actions || ! actionsContainer ) return;
+		if ( ! lead ) return;
 		const measure = () => {
 			const box = tabHeader.getBoundingClientRect();
 			const title = lead.getBoundingClientRect();
-			const buttons = actions.getBoundingClientRect();
-			const gap =
-				Number.parseFloat( getComputedStyle( tabHeader ).getPropertyValue( '--band-gap' ) ) || 0;
 			tabHeader.style.setProperty(
 				'--tabs-lead-width',
 				`${ isRTL() ? box.right - title.left : title.right - box.left }px`
 			);
+			if ( ! actions || ! actionsContainer ) {
+				tabHeader.style.setProperty(
+					'--tabs-actions-width',
+					`calc(var(--band-inset) + ${ inlineEndControlsInset }px)`
+				);
+				return;
+			}
+			const buttons = actions.getBoundingClientRect();
+			const gap =
+				Number.parseFloat( getComputedStyle( tabHeader ).getPropertyValue( '--band-gap' ) ) || 0;
 			const inset = Number.parseFloat( getComputedStyle( actionsContainer ).paddingInlineEnd ) || 0;
 			tabHeader.style.setProperty( '--tabs-actions-width', `${ buttons.width + inset + gap }px` );
 		};
 		const observer = new ResizeObserver( measure );
 		observer.observe( lead );
-		observer.observe( actions );
+		if ( actions ) observer.observe( actions );
 		observer.observe( tabHeader );
 		measure();
 		return () => observer.disconnect();
-	}, [ tabHeader, chatHidden, showPanel ] );
+	}, [ tabHeader, chatHidden, showPanel, routeSiteId, inlineEndControlsInset ] );
 
 	const previousSites = useRef(
 		new Map<
@@ -543,7 +551,7 @@ function DashboardLayout() {
 											reserveSiteActions={ ! showPanel || chatHidden }
 										/>
 									</div>
-									{ routeLocalSite ? <SiteHeaderActions site={ routeLocalSite } /> : null }
+									<SiteHeaderActions site={ routeSite } />
 									<div
 										className={ styles.previewTabs }
 										aria-hidden={ ! showPanel || undefined }

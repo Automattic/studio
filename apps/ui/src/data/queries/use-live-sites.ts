@@ -16,11 +16,11 @@ import {
 	useConnectedHostingProviders,
 } from '@/data/queries/use-remote-sites';
 import { useSites } from '@/data/queries/use-sites';
-import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import { LIVE_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import type { Connector, SiteDetails } from '@/data/core';
 
-export function getLiveSiteDomain( site: SiteDetails ) {
+export function getLiveSiteDomain( site: Pick< SiteDetails, 'url' > ) {
 	return site.url && URL.canParse( site.url ) ? new URL( site.url ).hostname : '';
 }
 
@@ -68,7 +68,7 @@ export function useLiveSites() {
 	const queryClient = useQueryClient();
 	const { connected, isPending } = useConnectedHostingProviders( LIVE_PROVIDER_IDS );
 	const query = useQuery( {
-		queryKey: [ ...ACCOUNT_SITES_QUERY_KEY, 'live', ...connected ],
+		queryKey: [ ...LIVE_SITES_QUERY_KEY, ...connected ],
 		queryFn: async () =>
 			(
 				await Promise.all(
@@ -95,7 +95,7 @@ export async function invalidateAddedSites( queryClient: QueryClient, provider: 
 	if ( getProvider( provider ).account ) return;
 	await Promise.all( [
 		queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } ),
-		queryClient.invalidateQueries( { queryKey: [ ...ACCOUNT_SITES_QUERY_KEY, 'live' ] } ),
+		queryClient.invalidateQueries( { queryKey: LIVE_SITES_QUERY_KEY } ),
 	] );
 }
 

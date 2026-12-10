@@ -33,6 +33,7 @@ import type {
 } from '@/data/core';
 import type { SyncDirection } from '@studio/common/lib/sync/activity';
 import type { RemoteSite, SitesProviderId } from '@studio/providers';
+import { getSiteDisplayName } from '@/data/site-display-name';
 
 const PUSH_TO_LIVE_MUTATION_KEY = [ 'pushSite' ] as const;
 const PULL_FROM_LIVE_MUTATION_KEY = [ 'pullSite' ] as const;
@@ -286,7 +287,10 @@ export function useSettleSync() {
 				void queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 			}
 			const pulledTitle = siteName
-				? /* translators: %s: site name */ sprintf( __( 'Changes pulled into %s' ), siteName )
+				? /* translators: %s: site name */ sprintf(
+						__( 'Changes pulled into %s' ),
+						getSiteDisplayName( siteName )
+				  )
 				: __( 'Changes pulled' );
 			const isPush = settled.direction === 'push';
 			if ( settled.kind === 'success' ) {

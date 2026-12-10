@@ -21,6 +21,7 @@ import { useAuthUser } from '@/data/queries/use-auth-user';
 import { usePreviewStatus } from '@/data/queries/use-preview-status';
 import { useSnapshots } from '@/data/queries/use-snapshots';
 import { usePushSite, usePullSite } from '@/data/queries/use-sync-site';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { useTransferSelection, FilePicker } from '@/features/sync';
 import { PublishFilesDialog, PublishOptionsControl } from './publish-options-control';
 import styles from './style.module.css';
@@ -231,7 +232,7 @@ export function LiveSiteAction( {
 						{ sprintf(
 							/* translators: %s: local site's name. */
 							__( 'Replace content on %s?' ),
-							site.name
+							getSiteDisplayName( site.name )
 						) }
 					</DialogTitle>
 					<DialogDescription render={ <div /> }>

@@ -46,7 +46,7 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 										id: siteId,
 										name: site!.name,
 										url: site!.url ?? '',
-										agent: !! site!.liveAgent && draft.siteAgent !== false,
+										...( site!.liveAgent && draft.siteAgent !== false ? { agent: true } : {} ),
 								  } )
 								: connector.createSession( siteId ) )
 						).id;

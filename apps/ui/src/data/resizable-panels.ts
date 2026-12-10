@@ -1,3 +1,5 @@
+import { createStoredMap } from '@/lib/stored-map';
+
 export interface ResizablePanelConfig {
 	defaultWidth: number;
 	minWidth: number;
@@ -12,6 +14,8 @@ export const LEGACY_PANEL_LAYOUT_STORAGE_KEY = 'studio-ui-running-preview-layout
 export const SITE_CHAT_HIDDEN_STORAGE_KEY = 'studio-ui-chat-hidden-by-site';
 const LEGACY_SITE_PANEL_OPEN_STORAGE_KEY = 'studio-ui-preview-open-by-site';
 const PANEL_CONTENT_WIDTH_SITE_PREFIX = `${ PANEL_CONTENT_WIDTH_STORAGE_KEY }:`;
+// Panel widths, the live-site count and the collapsed sidebar, by storage key.
+const layout = createStoredMap< unknown >();
 
 interface PanelLayout {
 	open: boolean;
@@ -61,48 +65,32 @@ export function getStoredResizablePanelWidth(
 	config: ResizablePanelConfig,
 	viewportWidth = Number.POSITIVE_INFINITY
 ): number {
-	try {
-		const storedWidth = window.localStorage.getItem( storageKey );
-		if ( storedWidth ) {
-			const parsedWidth = Number( storedWidth );
-			if ( Number.isFinite( parsedWidth ) ) {
-				return clampResizablePanelWidth( parsedWidth, config, viewportWidth );
-			}
-		}
-	} catch {
-		// Ignore storage failures and fall back to the default width.
-	}
-
-	return clampResizablePanelWidth( config.defaultWidth, config, viewportWidth );
+	const storedWidth = layout.get( storageKey );
+	return clampResizablePanelWidth(
+		typeof storedWidth === 'number' && Number.isFinite( storedWidth )
+			? storedWidth
+			: config.defaultWidth,
+		config,
+		viewportWidth
+	);
 }
 
 export function storeResizablePanelWidth( storageKey: string, width: number ): void {
-	try {
-		window.localStorage.setItem( storageKey, String( width ) );
-	} catch {
-		// Ignore storage failures; resizing should still work for this session.
-	}
+	layout.set( storageKey, width );
 }
 
 export const LIVE_SITE_PAGE_SIZE = 10;
 const LIVE_SITE_COUNT_KEY = 'studio-ui-live-site-count';
 
 export function readLiveSiteCount() {
-	try {
-		const count = Number( window.localStorage.getItem( LIVE_SITE_COUNT_KEY ) );
-		if ( Number.isSafeInteger( count ) && count >= LIVE_SITE_PAGE_SIZE ) return count;
-	} catch {
-		// Storage can be unavailable in the browser.
-	}
-	return LIVE_SITE_PAGE_SIZE;
+	const count = Number( layout.get( LIVE_SITE_COUNT_KEY ) );
+	return Number.isSafeInteger( count ) && count >= LIVE_SITE_PAGE_SIZE
+		? count
+		: LIVE_SITE_PAGE_SIZE;
 }
 
 export function storeLiveSiteCount( count: number ) {
-	try {
-		window.localStorage.setItem( LIVE_SITE_COUNT_KEY, String( count ) );
-	} catch {
-		// The sidebar keeps the count in memory for this session.
-	}
+	layout.set( LIVE_SITE_COUNT_KEY, count );
 }
 
 const PANEL_WIDTH_STORAGE_KEYS = [ SIDEBAR_PANEL_STORAGE_KEY, PANEL_CONTENT_WIDTH_STORAGE_KEY ];
@@ -118,36 +106,26 @@ export const PANEL_WIDTHS_RESET_EVENT = 'studio-panel-widths-reset';
 function getPanelWidthStorageKeys(): string[] {
 	return [
 		...PANEL_WIDTH_STORAGE_KEYS,
-		...Object.keys( window.localStorage ).filter( ( key ) =>
-			key.startsWith( PANEL_CONTENT_WIDTH_SITE_PREFIX )
-		),
+		...layout.keys().filter( ( key ) => key.startsWith( PANEL_CONTENT_WIDTH_SITE_PREFIX ) ),
 	];
 }
 
 export function hasCustomPanelLayout(): boolean {
-	try {
-		return (
-			readLiveSiteCount() > LIVE_SITE_PAGE_SIZE ||
-			getPanelWidthStorageKeys().some( ( key ) => window.localStorage.getItem( key ) !== null ) ||
-			window.localStorage.getItem( SIDEBAR_COLLAPSED_STORAGE_KEY ) === 'true'
-		);
-	} catch {
-		return false;
-	}
+	return (
+		readLiveSiteCount() > LIVE_SITE_PAGE_SIZE ||
+		getPanelWidthStorageKeys().some( ( key ) => layout.get( key ) !== undefined ) ||
+		layout.get( SIDEBAR_COLLAPSED_STORAGE_KEY ) === true
+	);
 }
 
 // Restores panel widths and visibility; mounted panels listen for the event.
 export function resetPanelLayout(): void {
-	try {
-		[
-			...getPanelWidthStorageKeys(),
-			...LEGACY_PANEL_LAYOUT_STORAGE_KEYS,
-			LIVE_SITE_COUNT_KEY,
-			SIDEBAR_COLLAPSED_STORAGE_KEY,
-		].forEach( ( key ) => window.localStorage.removeItem( key ) );
-	} catch {
-		// Nothing stored to forget.
-	}
+	[
+		...getPanelWidthStorageKeys(),
+		...LEGACY_PANEL_LAYOUT_STORAGE_KEYS,
+		LIVE_SITE_COUNT_KEY,
+		SIDEBAR_COLLAPSED_STORAGE_KEY,
+	].forEach( ( key ) => layout.delete( key ) );
 	window.dispatchEvent( new Event( PANEL_WIDTHS_RESET_EVENT ) );
 }
 
@@ -205,13 +183,8 @@ export function getPanelSplitLayout(
 }
 
 export function getInitialPanelContentWidth(): number | null {
-	try {
-		const storedContentWidth = window.localStorage.getItem( PANEL_CONTENT_WIDTH_STORAGE_KEY );
-		const parsedContentWidth = storedContentWidth ? Number( storedContentWidth ) : NaN;
-		return Number.isFinite( parsedContentWidth ) && parsedContentWidth > 0
-			? Math.round( parsedContentWidth )
-			: null;
-	} catch {
-		return null;
-	}
+	const width = layout.get( PANEL_CONTENT_WIDTH_STORAGE_KEY );
+	return typeof width === 'number' && Number.isFinite( width ) && width > 0
+		? Math.round( width )
+		: null;
 }

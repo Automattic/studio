@@ -7,7 +7,7 @@ export interface ComposerDraft {
 	attachments: ComposerAttachment[];
 }
 
-const drafts = createStoredMap< ComposerDraft >( 'studio-ui-composer-draft:' );
+const drafts = createStoredMap< ComposerDraft >( 'studio-ui-composer-draft:', { delayMs: 500 } );
 
 export function getComposerDraft( sessionId: string | undefined ): ComposerDraft {
 	return ( sessionId && drafts.get( sessionId ) ) || { text: '', attachments: [] };

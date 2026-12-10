@@ -35,7 +35,7 @@ export function BrowserAccountAction( {
 				variant={ compact ? 'outline' : 'accent' }
 				size={ compact ? undefined : 'xl' }
 				ref={ promptRef }
-				disabled={ disabled || !! account.offlineMessage || account.status === 'pending' }
+				disabled={ disabled || !! account.offlineMessage }
 				onClick={ () => {
 					onAuthenticateStart?.();
 					account.mutate();

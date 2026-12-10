@@ -1825,6 +1825,32 @@ describe( 'CLI: studio pull of a running site', () => {
 		expect( record.latestCliPid ).toBeUndefined();
 	} );
 
+	it( 'stops a server started during preflight before a first pull moves the site', async () => {
+		const { runCommand, server, startPulledSite } = await loadPullOfRunningSite();
+		mockWpComPullSource();
+		const sitePath = seedSite();
+		const events: string[] = [];
+		const reprintCommand = await stubReprintCommands( sitePath, events );
+		// Stopped when the pull begins; something starts it while preflight runs.
+		vi.mocked( server.isServerRunning ).mockImplementation( async () =>
+			reprintCommand.mock.calls.some( ( [ args ] ) => args[ 0 ] === 'preflight' )
+				? ( { pid: 123, status: 'online' } as never )
+				: ( undefined as never )
+		);
+		vi.mocked( server.stopWordPressServer ).mockImplementation( async () => {
+			events.push( 'stop' );
+		} );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		await runCommand( sitePath, 'https://example.com', false, { only: [ 'themes' ] } );
+
+		expect( events ).toEqual( [ 'stop', 'pull-files', 'pull-db', 'merge-wp-content' ] );
+		expect( startPulledSite ).toHaveBeenCalledWith( expect.anything(), expect.anything(), {
+			restart: true,
+		} );
+	} );
+
 	it( "leaves the server stopped when a first pull fails after stopping it, as a pull-failed site can't start", async () => {
 		const { runCommand, server, startPulledSite } = await loadPullOfRunningSite();
 		mockWpComPullSource();

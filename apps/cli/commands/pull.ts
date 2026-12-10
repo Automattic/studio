@@ -373,13 +373,6 @@ async function pullSite(
 	console.log( `Site directory: ${ studioMetadata.sitePath }` );
 	console.log( '' );
 
-	let wasRunning = false;
-	try {
-		wasRunning = Boolean( await isServerRunning( site.id ) );
-	} finally {
-		await disconnectFromDaemon();
-	}
-
 	site.technicalSiteDirectory = studioMetadata.technicalSiteDirectory;
 	await updateSiteRecord( site.id, ( record ) => {
 		record.technicalSiteDirectory = studioMetadata.technicalSiteDirectory;
@@ -438,6 +431,14 @@ async function pullSite(
 		run.selection = classifySyncSelection( selection );
 
 		await withSiteOperation( site.path, 'import', async () => {
+			// Checked once the pull holds the site, which refuses a start from here on, so a start
+			// during preflight or the review still has its server stopped before folders move.
+			let wasRunning = false;
+			try {
+				wasRunning = Boolean( await isServerRunning( site.id ) );
+			} finally {
+				await disconnectFromDaemon();
+			}
 			const pulledAt = isFullPull( selection ) ? Date.now() : undefined;
 			const plan = planReprintPull(
 				studioMetadata,

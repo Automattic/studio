@@ -87,7 +87,6 @@ function MediaArtifactImage( { widget }: { widget: StudioChatArtifactWidgetDraft
 					<IconButton
 						className={ styles.saveImage }
 						variant="outline"
-						size="compact"
 						icon={ <DownloadIcon /> }
 						label={ __( 'Save image' ) }
 						onClick={ () => saveImage( src, filename ) }

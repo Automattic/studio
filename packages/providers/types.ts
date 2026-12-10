@@ -425,6 +425,93 @@ export interface PreviewOptions {
 	liveSiteId?: RemoteSite[ 'id' ];
 }
 
+// How a site gets a domain: registering it, moving it from another registrar, or pointing it at
+// the site while it stays with its registrar.
+export type DomainKind = 'register' | 'transfer' | 'connect';
+
+export interface DomainAvailability {
+	domain: string;
+	// Empty when the domain can't be had, with `reason` saying why.
+	kinds: DomainKind[];
+	// The first year's, of the first kind, such as "€13". It can be on sale, below `renewalPrice`.
+	price?: string;
+	renewalPrice?: string;
+	// The site's plan pays for the first year of a registration.
+	free?: boolean;
+	// The provider's code for why the domain can't be had, such as `blacklisted_domain`.
+	reason?: string;
+}
+
+export interface SiteDomain {
+	domain: string;
+	// The site it belongs to, for the account's list.
+	site?: { id: RemoteSite[ 'id' ]; url: string };
+	// `address` is the free address the provider gives every site.
+	kind: 'registration' | 'connection' | 'transfer' | 'address';
+	primary?: boolean;
+	// ISO 8601.
+	expires?: string;
+	autoRenew?: boolean;
+	// Whether its DNS sends visitors to the site.
+	pointsToSite?: boolean;
+	ssl?: string;
+	status?: string;
+}
+
+export interface DnsRecord {
+	type: string;
+	// `@` for the domain itself, otherwise relative to it, such as `www`.
+	name: string;
+	value?: string;
+	ttl?: number;
+	// MX priority.
+	priority?: number;
+	// Set by the provider for its own sites to work. It can be removed, not edited.
+	managed: boolean;
+}
+
+// Records to add, and ones to remove: all of a type and name when it has no value.
+export interface DnsChanges {
+	add?: ( Omit< DnsRecord, 'managed' | 'value' > & { value: string } )[];
+	remove?: Pick< DnsRecord, 'type' | 'name' | 'value' >[];
+}
+
+// A domain put in the cart, and the checkout that buys it.
+// `source` names the surface that sold the domain and `aiSessionId` the agent session behind it,
+// both recorded on the purchase.
+export interface DomainCartOrder {
+	domain: string;
+	kind: DomainKind;
+	authCode?: string;
+	source?: string;
+	aiSessionId?: string;
+}
+
+export interface DomainOrder {
+	domain: string;
+	kind: DomainKind;
+	// The site it was asked for. One the provider doesn't host gets the domain on its own.
+	site?: DomainSite;
+	onItsOwn: boolean;
+	price?: string;
+	renewalPrice?: string;
+	free?: boolean;
+	checkoutUrl: string;
+}
+
+export interface DomainNameservers {
+	current: string[];
+	// The provider's own, which its DNS records need to take effect.
+	provider: string[];
+	usesProvider: boolean;
+}
+
+// A site domains are bought for. One the provider doesn't host gets its domains on their own,
+// pointed at its host with DNS records or nameservers.
+export interface DomainSite extends RemoteSite {
+	hostedElsewhere: boolean;
+}
+
 // A site to connect: by its id, or by the values of the provider's `sites.connect` form.
 export type ResolveFrom = { id: string } | { input: Record< string, string > };
 
@@ -533,6 +620,51 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		list( config: Config | undefined ): Promise< PreviewSite[] >;
 		// Takes the preview down; one already gone counts as deleted.
 		delete( config: Config | undefined, preview: Pick< PreviewSite, 'id' > ): Promise< void >;
+	};
+	// Domains for the provider's sites. Getting one ends at the provider's checkout, which the user
+	// completes in a browser: nothing here pays.
+	domains?: {
+		// The site `--remote-site` names, by its id or address, whether or not it can sync.
+		find( config: Config | undefined, identifier: string ): Promise< DomainSite >;
+		search(
+			config: Config | undefined,
+			query: string,
+			options?: { count?: number; tlds?: string[]; site?: Pick< RemoteSite, 'id' > }
+		): Promise< DomainAvailability[] >;
+		check(
+			config: Config | undefined,
+			domain: string,
+			site?: Pick< RemoteSite, 'id' >
+		): Promise< DomainAvailability >;
+		// The site's domains, or every domain of the account.
+		list( config: Config | undefined, site?: Pick< RemoteSite, 'id' > ): Promise< SiteDomain[] >;
+		dns( config: Config | undefined, domain: string ): Promise< DnsRecord[] >;
+		// Removes the records matching `remove` (all of a type and name when it has no value) and
+		// adds `add`, then returns the domain's records.
+		updateDns(
+			config: Config | undefined,
+			domain: string,
+			changes: DnsChanges
+		): Promise< DnsRecord[] >;
+		nameservers( config: Config | undefined, domain: string ): Promise< DomainNameservers >;
+		setNameservers(
+			config: Config | undefined,
+			domain: string,
+			nameservers: string[]
+		): Promise< void >;
+		setPrimary(
+			config: Config | undefined,
+			site: Pick< RemoteSite, 'id' >,
+			domain: string
+		): Promise< void >;
+		// Puts the domain in the site's cart, next to what is already there, and returns the
+		// checkout that buys it. Without a site, it is bought on its own. A transfer needs the code
+		// the current registrar gives.
+		addToCart(
+			config: Config | undefined,
+			site: Pick< RemoteSite, 'id' | 'url' > | undefined,
+			order: DomainCartOrder
+		): Promise< { checkoutUrl: string } >;
 	};
 	// When the site's content was last edited on the provider, in milliseconds since the epoch.
 	editedAt?( config: Config | undefined, site: Pick< Site, 'id' > ): Promise< number >;

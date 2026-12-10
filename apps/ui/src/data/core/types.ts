@@ -187,6 +187,9 @@ export interface SiteDetails {
 	// The Studio operation currently holding the site, from the CLI. Present
 	// regardless of who started it — the user, the desktop app, or the agent.
 	operation?: SiteOperation;
+	// From the CLI: `pulling` or `pull-failed` while a pull has left the site partly written. Such a
+	// site can't start until a pull finishes it.
+	status?: 'ready' | 'pulling' | 'pull-failed';
 	// The folder the email the site sends is saved in, from the CLI.
 	emailPath?: string;
 	// The login of the site's Staff account, when its wp-admin is curated for one.

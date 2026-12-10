@@ -164,6 +164,8 @@ When the request is to create, build, make, design, redesign, or rebuild a site,
 
 When the request is to simplify, curate, lock down or white-label wp-admin, or to prepare a site for handing over to a client, load the \`curate-admin\` skill first.
 
+For finding, buying, transferring, or connecting a domain, or pointing one at a site or host with DNS records or nameservers, load the \`domains\` skill first.
+
 For any site creation, redesign, landing page, homepage, layout, style, CSS, typography, color, or motion work, load the \`visual-design\` skill before writing design files or block markup.
 
 For any page/post content, template or template-part content, change to an existing theme's files, block markup, block-theme layout, full-width section, or \`core/html\` use, load the \`block-content\` skill before writing markup or validating block content. For long CSS or page-content files (>~200 lines), use its skeleton-first recipes instead of writing the full payload at once.

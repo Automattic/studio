@@ -287,7 +287,9 @@ describe.each( [ 'old', 'new' ] as const )(
 					'accept'
 				);
 
-				expect( question ).toBe( 'Delete the site "My Blog" and move its files to the trash?' );
+				expect( question ).toBe(
+					'Delete the site "My Blog" and its chats, and move its files to the trash?'
+				);
 				expect( text ).toBe( 'Site "My Blog" deleted.' );
 				expect( remove ).toHaveBeenCalledTimes( 1 );
 				await client.close();

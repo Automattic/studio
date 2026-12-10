@@ -1929,7 +1929,6 @@ describe( 'Studio workspace', () => {
 				sites: [ ownerSite ],
 				preferences: { autoStartSiteOnChat: enabled } as never,
 			} );
-			state.connector.continueSession.mockResolvedValue( { runId: 'auto-start-run' } );
 			const input = await findComposer();
 			await waitFor( () => expect( input ).toBeEnabled() );
 			return { ...state, input };

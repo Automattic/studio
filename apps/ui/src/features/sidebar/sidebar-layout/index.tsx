@@ -1,5 +1,5 @@
 import { Menu, Popover, ResizeHandle, ResizeOverlay, useHasOpenDialog } from '@studio/ds';
-import { useMediaQuery, useScrollFade, useStoredFlag } from '@studio/ds/hooks';
+import { useMediaQuery, useScrollFade } from '@studio/ds/hooks';
 import { getMotionDuration } from '@studio/ds/theme';
 import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -26,6 +26,7 @@ import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SiteList } from '@/features/sidebar/site-list';
+import { useStoredFlag } from '@/lib/stored-map';
 import styles from './style.module.css';
 import { useResizablePanel } from './use-resizable-panel';
 import { useSidebarWindowButtons } from './use-sidebar-window-buttons';

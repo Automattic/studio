@@ -55,6 +55,7 @@ import {
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { getSessionTitle } from '@/features/chats';
 import {
 	AddLiveSiteDialog,
@@ -624,7 +625,7 @@ export function SiteList( {
 					? activeChatIsShortcut && activeChatNavigation === navigation
 					: ! activeChatIsShortcut )
 			}
-			siteName={ siteName }
+			siteName={ siteName && getSiteDisplayName( siteName ) }
 			navigation={ navigation }
 			onShowInSite={
 				navigation === 'recent'

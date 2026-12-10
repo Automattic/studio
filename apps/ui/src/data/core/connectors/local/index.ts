@@ -241,6 +241,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	let serverCapabilities: {
 		branchSession?: boolean;
 		checkpoints?: boolean;
+		queuedMessages?: boolean;
 		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
 		remoteChats?: boolean;
@@ -255,6 +256,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
 			method: 'POST',
 			body: JSON.stringify( { entryId } ),
+		} );
+	const getChatQueues: NonNullable< Connector[ 'getChatQueues' ] > = () => api( '/session-queues' );
+	const saveChatQueue: NonNullable< Connector[ 'saveChatQueue' ] > = ( sessionId, queue ) =>
+		api( `/sessions/${ encodeURIComponent( sessionId ) }/queue`, {
+			method: 'PUT',
+			body: JSON.stringify( queue ),
 		} );
 	const downloadChatImage: NonNullable< Connector[ 'downloadChatImage' ] > = async ( url ) => {
 		const response = await request( '/media/attach-image', {
@@ -989,6 +996,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 		get branchSession() {
 			return serverCapabilities.branchSession ? branchSession : undefined;
+		},
+		get getChatQueues() {
+			return serverCapabilities.queuedMessages ? getChatQueues : undefined;
+		},
+		get saveChatQueue() {
+			return serverCapabilities.queuedMessages ? saveChatQueue : undefined;
 		},
 
 		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {

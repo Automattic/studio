@@ -1,10 +1,11 @@
 import { isLiveSiteId } from '@/data/queries/use-live-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import type { SiteDetails } from '@/data/core';
 import type { SidebarSiteSort } from '@studio/common/lib/user-settings/preferences';
 
 export function getSiteRowName( site: SiteDetails ) {
-	return isLiveSiteId( site.id ) ? getRemoteSiteName( site ) : site.name;
+	return isLiveSiteId( site.id ) ? getRemoteSiteName( site ) : getSiteDisplayName( site.name );
 }
 
 function siteStatus( site: SiteDetails ) {

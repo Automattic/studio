@@ -4,6 +4,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useState } from 'react';
 import { useCheckpoints } from '@/data/queries/use-checkpoints';
 import { useSites } from '@/data/queries/use-sites';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { RestoreCheckpointDialog } from './checkpoint-dialogs';
 
 /**
@@ -39,7 +40,7 @@ export function RestoreToBeforeThis( {
 				title={ sprintf(
 					/* translators: %s: site name */
 					__( 'Restore %s to before this message?' ),
-					site.name
+					getSiteDisplayName( site.name )
 				) }
 				onClose={ () => setOpen( false ) }
 			/>

@@ -18,6 +18,7 @@ import {
 } from '@/data/queries/use-site-agent-files';
 import { AgentRunContext, type AgentRunStore } from './context';
 import { QueueDispatchers } from './queue-dispatchers';
+import { persistChatQueues } from './queue-persistence';
 import {
 	createSessionStateStore,
 	getSubmittedInputIds,
@@ -72,6 +73,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 	// Bumped by every change to a session's run, so a snapshot of active runs
 	// requested before the change doesn't overwrite it when it lands.
 	const sessionRevisionsRef = useRef< Map< string, number > >( new Map() );
+	const syncActiveRunsRef = useRef( async () => {} );
 	const streamingRepliesRef = useRef< Map< string, StreamingReply > >( new Map() );
 
 	const dispatchSession = useCallback(
@@ -136,6 +138,8 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		return reply;
 	}, [] );
 
+	useEffect( () => persistChatQueues( stateStore, connector ), [ connector, stateStore ] );
+
 	useEffect( () => {
 		let cancelled = false;
 		let snapshotVersion = 0;
@@ -183,6 +187,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			}
 		};
 
+		syncActiveRunsRef.current = syncActiveRuns;
 		void syncActiveRuns();
 		const unsubscribe = connector.onConnectionRestored?.( () => {
 			void syncActiveRuns();
@@ -626,6 +631,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				if ( state.runId ) {
 					await connector.interruptAgentRun( state.runId );
 				}
+				void syncActiveRunsRef.current();
 				return;
 			}
 			// A run blocked on `ask_user` is killed mid-call, so settle the call
@@ -662,6 +668,8 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			dispatchSession( sessionId, { type: 'interrupt_requested' } );
 			if ( interruptedRunId ) {
 				await connector.interruptAgentRun( interruptedRunId );
+				// The agent ignores a run it no longer has, so check that the run is still going.
+				void syncActiveRunsRef.current();
 			}
 		},
 		[ connector, dispatchSession, endStreamingReply, stateStore, updateCache ]
@@ -799,6 +807,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			answerQuestion,
 			dismissUnansweredQuestions,
 			clearQuestionAnswer,
+			syncActiveRuns: () => syncActiveRunsRef.current(),
 		} ),
 		[
 			answerQuestion,

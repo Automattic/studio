@@ -579,7 +579,7 @@ function DashboardLayout() {
 		isLive: !! liveUrl,
 		close: closePanel,
 		chatHidden,
-		toggleChat: supportsPreview ? toggleChat : undefined,
+		toggleChat: panelVisible ? toggleChat : undefined,
 		toggle: () => {
 			if ( panelVisible ) closePanel();
 			else setPanelFullscreen( false, { instant: true, userInitiated: true } );

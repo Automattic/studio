@@ -1401,7 +1401,7 @@ it.each( [
 		expect(
 			await screen.findByRole( 'button', { name: 'Publish…' }, { timeout: 4000 } )
 		).toBeVisible();
-		expect( localStorage.getItem( 'studio-last-publish-provider' ) ).toBe( 'spacefast' );
+		expect( localStorage.getItem( 'studio-last-publish-provider' ) ).toBe( '"spacefast"' );
 	}
 );
 

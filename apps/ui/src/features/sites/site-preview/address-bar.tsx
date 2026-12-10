@@ -21,7 +21,7 @@ import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import styles from './address-bar.module.css';
 import { getHistoryEntryPath, getPreviewWebUrl } from './browser-state';
-import { PREVIEW_HISTORY_CLEARED_EVENT } from './preview-browser-settings';
+import { PREVIEW_HISTORY_CLEARED_EVENT, recentPreviewLocations } from './preview-browser-settings';
 import type { SiteDetails } from '@/data/core';
 import type { ComponentType, FormEvent } from 'react';
 
@@ -158,10 +158,6 @@ interface RecentPreviewLocation {
 const RECENT_LOCATIONS_VERSION = 1;
 const RECENT_LOCATIONS_LIMIT = 8;
 
-function getRecentLocationsStorageKey( siteId: string ): string {
-	return `studio-preview-recent-locations:${ siteId }`;
-}
-
 function getRecentLocationKey( path: string ): string {
 	const suffixStart = path.search( /[?#]/ );
 	const pathname = suffixStart === -1 ? path : path.slice( 0, suffixStart );
@@ -186,30 +182,26 @@ function deduplicateRecentLocations( locations: RecentPreviewLocation[] ): Recen
 }
 
 function loadRecentLocations( siteId: string ): RecentPreviewLocation[] {
-	try {
-		const raw = window.localStorage.getItem( getRecentLocationsStorageKey( siteId ) );
-		if ( ! raw ) return [];
-		const stored = JSON.parse( raw ) as { version?: unknown; locations?: unknown };
-		if ( stored.version !== RECENT_LOCATIONS_VERSION || ! Array.isArray( stored.locations ) ) {
-			return [];
-		}
-		const locations = stored.locations.flatMap( ( value ) => {
-			if ( ! value || typeof value !== 'object' ) return [];
-			const location = value as { path?: unknown; label?: unknown; title?: unknown };
-			return typeof location.path === 'string' && typeof location.label === 'string'
-				? [
-						{
-							path: location.path,
-							label: location.label,
-							title: typeof location.title === 'string' ? location.title : undefined,
-						},
-				  ]
-				: [];
-		} );
-		return deduplicateRecentLocations( locations );
-	} catch {
+	const stored = recentPreviewLocations.get( siteId ) as
+		| { version?: unknown; locations?: unknown }
+		| undefined;
+	if ( stored?.version !== RECENT_LOCATIONS_VERSION || ! Array.isArray( stored.locations ) ) {
 		return [];
 	}
+	const locations = stored.locations.flatMap( ( value ) => {
+		if ( ! value || typeof value !== 'object' ) return [];
+		const location = value as { path?: unknown; label?: unknown; title?: unknown };
+		return typeof location.path === 'string' && typeof location.label === 'string'
+			? [
+					{
+						path: location.path,
+						label: location.label,
+						title: typeof location.title === 'string' ? location.title : undefined,
+					},
+			  ]
+			: [];
+	} );
+	return deduplicateRecentLocations( locations );
 }
 
 function storeRecentLocation(
@@ -217,14 +209,7 @@ function storeRecentLocation(
 	location: RecentPreviewLocation
 ): RecentPreviewLocation[] {
 	const locations = deduplicateRecentLocations( [ location, ...loadRecentLocations( siteId ) ] );
-	try {
-		window.localStorage.setItem(
-			getRecentLocationsStorageKey( siteId ),
-			JSON.stringify( { version: RECENT_LOCATIONS_VERSION, locations } )
-		);
-	} catch {
-		// Storage may be unavailable or full.
-	}
+	recentPreviewLocations.set( siteId, { version: RECENT_LOCATIONS_VERSION, locations } );
 	return locations;
 }
 

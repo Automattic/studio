@@ -779,17 +779,17 @@ describe( 'Command palette in the Studio workspace', () => {
 
 	it( 'switches sites and starts the selected site from the command palette', async () => {
 		const { connector } = setup( {
-			sites: [ site(), site( { id: 'two', name: 'Second site' } ) ],
+			sites: [ site(), site( { id: 'two', name: 'Emma &amp; James' } ) ],
 		} );
 		await screen.findByRole( 'button', { name: 'Site menu' } );
 		await openPalette();
-		search( 'Second site' );
-		fireEvent.click( await screen.findByRole( 'option', { name: 'Second site' } ) );
+		search( 'Emma & James' );
+		fireEvent.click( await screen.findByRole( 'option', { name: 'Emma & James' } ) );
 		expect( await screen.findByRole( 'button', { name: 'Site menu' } ) ).toBeVisible();
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		await openPalette();
 		search( 'Start site' );
-		fireEvent.click( await screen.findByRole( 'option', { name: 'Start site Second site' } ) );
+		fireEvent.click( await screen.findByRole( 'option', { name: 'Start site Emma & James' } ) );
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'two' ) );
 	} );
 

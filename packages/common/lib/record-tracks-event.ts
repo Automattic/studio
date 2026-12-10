@@ -78,6 +78,9 @@ export const TRACKS_EVENTS = {
 	SYNC_DISCONNECT: 'studio_sync_disconnect',
 	SYNC_CREATE_SITE: 'studio_sync_create_site',
 	SYNC_PUBLISH_SITE: 'studio_sync_publish_site',
+	DOMAIN_SEARCH: 'studio_domain_search',
+	DOMAIN_CHECKOUT: 'studio_domain_checkout',
+	DOMAIN_CHANGE: 'studio_domain_change',
 } as const;
 
 export type TracksEventName = ( typeof TRACKS_EVENTS )[ keyof typeof TRACKS_EVENTS ];

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { siteDesignQueryKey } from '@/data/queries/use-site-design';
 import { siteEmailsQueryKey } from '@/data/queries/use-site-emails';
 import { getPathFromPreviewUrl, getPreviewRealm } from './address-bar';
-import { EMPTY_BROWSER_STATE, type BrowserCommand } from './browser-state';
+import { EMPTY_BROWSER_STATE, getPreviewWebUrl, type BrowserCommand } from './browser-state';
 import {
 	aimMountedSurface,
 	createPreviewSurface,
@@ -22,6 +22,7 @@ import {
 export function usePreviewSurfaces( {
 	siteId,
 	siteUrl,
+	live,
 	path,
 	reloadNonce,
 	onPathChange,
@@ -29,6 +30,7 @@ export function usePreviewSurfaces( {
 }: {
 	siteId: string;
 	siteUrl: string;
+	live: boolean;
 	path: string;
 	reloadNonce: number;
 	onPathChange?: ( path: string ) => void;
@@ -49,7 +51,7 @@ export function usePreviewSurfaces( {
 		}
 	}, [ path, pathRealm ] );
 	const activeRealm = pathRealm === 'admin' && isStaffSession ? 'staff' : pathRealm;
-	const activeSurfaceKey = getSurfaceKey( activeRealm );
+	const activeSurfaceKey = live ? 'site' : getSurfaceKey( activeRealm );
 	// Surfaces mounted so far. Once created a surface stays mounted and warm;
 	// only the active one is visible.
 	const [ surfaces, setSurfaces ] = useState< MountedSurfaces >( () => ( {
@@ -67,7 +69,7 @@ export function usePreviewSurfaces( {
 	);
 	const handleSurfaceNavigation = useCallback(
 		( key: PreviewSurfaceKey, url: string ) => {
-			const nextPath = getPathFromPreviewUrl( url, siteUrl );
+			const nextPath = live ? getPreviewWebUrl( url )?.href : getPathFromPreviewUrl( url, siteUrl );
 			if ( ! nextPath ) {
 				return;
 			}
@@ -80,7 +82,7 @@ export function usePreviewSurfaces( {
 				onPathChange?.( nextPath );
 			}
 		},
-		[ activeSurfaceKey, onPathChange, patchSurface, path, siteUrl ]
+		[ activeSurfaceKey, live, onPathChange, patchSurface, path, siteUrl ]
 	);
 	// Commands are addressed to the surface on screen. Each has its own slot, so
 	// the hidden one never sees a command it should have missed — and never

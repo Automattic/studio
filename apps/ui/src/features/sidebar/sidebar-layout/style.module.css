@@ -224,6 +224,7 @@
 }
 
 .sidebarFlyoutContents {
+	position: relative;
 	border-radius: inherit;
 	overflow: hidden;
 	display: flex;
@@ -232,6 +233,17 @@
 	min-height: 0;
 	padding-block-start: calc( var( --band-height ) - var( --sidebar-flyout-top ) );
 	-webkit-app-region: no-drag;
+}
+
+.flyoutModeSwitch {
+	padding: 0 var( --space-3 ) var( --space-2 );
+}
+
+.root[data-mac-title-bar] .flyoutModeSwitch {
+	position: absolute;
+	inset-block-start: var( --band-inset );
+	inset-inline-end: var( --band-inset );
+	padding: 0;
 }
 
 .sidebarFlyout:is( [data-starting-style], [data-ending-style] ) {

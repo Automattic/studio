@@ -1,9 +1,26 @@
+.root,
+.item {
+	--queue-leading-inset: calc(
+		( var( --control-size ) - var( --space-4 ) ) / 2 - var( --space-0_5 )
+	);
+	--queue-leading-width: calc(
+		var( --queue-leading-inset ) + var( --space-4 ) + var( --space-control-gap )
+	);
+}
+
 .root {
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-control-inset );
 	color: var( --muted-foreground );
 }
+
+.root .status {
+	min-height: var( --text-xs--line-height );
+	padding-block-start: var( --space-1 );
+	padding-inline-start: var( --queue-leading-width );
+}
+
 .scroll {
 	max-height: min( 240px, 30dvh );
 	overflow-y: auto;
@@ -19,12 +36,6 @@
 .item {
 	--muted: inherit;
 	--reorder-preview-background: var( --muted );
-	--queue-leading-inset: calc(
-		( var( --control-size ) - var( --space-4 ) ) / 2 - var( --space-0_5 )
-	);
-	--queue-leading-width: calc(
-		var( --queue-leading-inset ) + var( --space-4 ) + var( --space-control-gap )
-	);
 
 	min-width: 0;
 	border-radius: var( --radius-menu-row );
@@ -33,7 +44,7 @@
 	touch-action: pan-y;
 }
 
-.item:is( :hover, .dragPreview ) {
+.item.dragPreview {
 	--surface: var( --muted );
 
 	background-color: var( --reorder-preview-background );

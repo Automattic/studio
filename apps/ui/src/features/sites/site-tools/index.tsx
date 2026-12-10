@@ -9,7 +9,6 @@ import {
 	PlayIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
-import recipes from '@studio/ds/theme/recipes.module.css';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { UserRoundIcon } from 'lucide-react';
@@ -199,9 +198,7 @@ export function SiteToolLauncher( {
 						aria-keyshortcuts={ shortcut }
 					>
 						<ToolIcon data-icon="inline-start" />
-						<span className={ recipes.navigationLabel }>
-							{ startsSite ? __( 'Start site' ) : label }
-						</span>
+						{ startsSite ? __( 'Start site' ) : label }
 						<Kbd variant="inset">{ shortcut }</Kbd>
 					</Button>
 				);

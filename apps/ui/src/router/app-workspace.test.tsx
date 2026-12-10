@@ -56,7 +56,12 @@ const liveChat = chat( {
 } );
 
 // Signed in to an account with one WordPress.com site.
-function withRemoteSite( sessions: ReturnType< typeof chat >[] = [] ) {
+function withRemoteSite(
+	sessions: ReturnType< typeof chat >[] = [],
+	name = 'Live site',
+	visibility?: SiteDetails[ 'liveVisibility' ],
+	isPressable = false
+) {
 	return {
 		signedIn: true,
 		sessions,
@@ -64,7 +69,16 @@ function withRemoteSite( sessions: ReturnType< typeof chat >[] = [] ) {
 		overrides: {
 			listAccountSites: async ( provider: string ) =>
 				( provider === 'wpcom'
-					? [ { id: 123, url: 'https://example.test', name: 'Live site', syncSupport: 'syncable' } ]
+					? [
+							{
+								id: 123,
+								url: 'https://example.test',
+								name,
+								syncSupport: 'syncable',
+								visibility,
+								isPressable,
+							},
+					  ]
 					: [] ) as never,
 		},
 	};
@@ -308,7 +322,7 @@ describe( 'Studio workspace', () => {
 			try {
 				fireEvent.click( screen.getByRole( 'button', { name: 'Annotate' } ) );
 				expect( connector.startSite ).not.toHaveBeenCalled();
-				await findLayoutControl( 'split' );
+				await findLayoutControl( layout === 'Panel' ? 'panel' : 'split' );
 				expect( getSiteAnnotations( 'one' ).active ).toBe( true );
 			} finally {
 				act( () => setAnnotating( 'one', false ) );
@@ -693,8 +707,7 @@ describe( 'Studio workspace', () => {
 			expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' )
 		);
 		expect( composer() ).toBeVisible();
-		const header = document.querySelector< HTMLElement >( '[data-site-header]' )!;
-		expect( within( header ).getByText( 'Live' ) ).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Start site' } ) ).not.toBeInTheDocument();
 		expect( connector.startSite ).not.toHaveBeenCalled();
 		const tabs = within( screen.getByRole( 'tablist', { name: 'Preview tabs' } ) );
@@ -703,6 +716,146 @@ describe( 'Studio workspace', () => {
 		expect( tabs.getAllByRole( 'tab' ) ).toHaveLength( 2 );
 		expect( tabs.getAllByRole( 'tab' )[ 1 ] ).toHaveAttribute( 'aria-selected', 'true' );
 		expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'uses the hosted site actions and changes visibility from the Live panel', async () => {
+		const liveSite = withRemoteSite( [ liveChat ] );
+		const url = 'https://example.test';
+		const { connector, user } = setup( {
+			...liveSite,
+			path: '/sessions/live-chat',
+			overrides: {
+				...liveSite.overrides,
+				getSiteVisibility: async () => ( { url, visibility: 'coming-soon' } ),
+				setSiteVisibility: async ( _provider, _id, visibility ) => ( { url, visibility } ),
+			},
+		} );
+		const liveButton = await screen.findByRole( 'button', { name: 'Live site status' } );
+		expect( connector.getSiteVisibility ).not.toHaveBeenCalled();
+		await user.click( liveButton );
+		const panel = within( await screen.findByRole( 'dialog', { name: 'Live site' } ) );
+		await user.click( panel.getByRole( 'button', { name: 'Site actions' } ) );
+		const menu = within( await screen.findByRole( 'menu', { name: 'Site actions' } ) );
+		await user.click( menu.getByRole( 'menuitem', { name: 'Copy link' } ) );
+		expect( connector.copyText ).toHaveBeenCalledWith( url );
+		expect( menu.getByRole( 'menuitem', { name: 'Manage domains' } ) ).toBeVisible();
+		await user.click( menu.getByRole( 'menuitem', { name: 'View backups' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+			'https://wordpress.com/backup/example.test'
+		);
+
+		const access = panel.getByRole( 'combobox', { name: 'Who can view' } );
+		await waitFor( () => expect( access ).toHaveTextContent( 'Only you' ) );
+		expect( connector.getSiteVisibility ).toHaveBeenCalledWith( 'wpcom', 123 );
+		await user.click( access );
+		await user.click( await screen.findByRole( 'option', { name: 'Everyone' } ) );
+		expect( connector.setSiteVisibility ).toHaveBeenCalledExactlyOnceWith( 'wpcom', 123, 'public' );
+		await waitFor( () => expect( access ).toHaveTextContent( 'Everyone' ) );
+	} );
+
+	it( 'omits visibility controls for a Pressable site', async () => {
+		const liveSite = withRemoteSite( [ liveChat ], 'Pressable site', undefined, true );
+		const { connector, user } = setup( { ...liveSite, path: '/sessions/live-chat' } );
+		await user.click( await screen.findByRole( 'button', { name: 'Live site status' } ) );
+		const panel = within( await screen.findByRole( 'dialog', { name: 'Live site' } ) );
+		expect( panel.getByRole( 'link', { name: 'Open example.test' } ) ).toBeVisible();
+		expect( panel.queryByRole( 'combobox', { name: 'Who can view' } ) ).not.toBeInTheDocument();
+		expect( connector.getSiteVisibility ).not.toHaveBeenCalled();
+	} );
+
+	it( 'moves a live site from the header while the sidebar is in Local mode', async () => {
+		const remote = withRemoteSite( [ liveChat ] );
+		const clients = { id: 'clients', name: 'Clients', siteIds: [] };
+		const production = { id: 'production', name: 'Production', siteIds: [] };
+		const { connector, user } = setup( {
+			...remote,
+			path: '/sessions/live-chat',
+			preferences: {
+				...remote.preferences,
+				sidebarSections: [ clients ],
+				sidebarLiveSections: [ production ],
+			},
+		} );
+
+		const header = await screen.findByRole( 'button', { name: 'Site menu for Live site' } );
+		await user.click( screen.getByRole( 'tab', { name: 'Local' } ) );
+		await user.click( header );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to' } ) );
+		expect( screen.queryByRole( 'menuitemcheckbox', { name: 'Clients' } ) ).not.toBeInTheDocument();
+		await user.click( await screen.findByRole( 'menuitemcheckbox', { name: 'Production' } ) );
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarLiveSections ).toEqual( [
+				{ ...production, siteIds: [ 'wpcom:123' ] },
+			] )
+		);
+		expect( connector.state.preferences.sidebarSections ).toEqual( [ clients ] );
+	} );
+
+	it( 'shares live site actions across the header, context, and ellipsis menus', async () => {
+		const name = 'Live site';
+		const { connector, user } = setup( {
+			...withRemoteSite( [ liveChat ] ),
+			path: '/sessions/live-chat',
+		} );
+		await chooseWorkspaceLayout( 'Split view' );
+		const headerTrigger = screen.getByRole( 'button', { name: `Site menu for ${ name }` } );
+		const sidebar = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+		const ellipsis = sidebar.getByRole( 'button', { name: `Actions for ${ name }` } );
+		const menu = async () => within( await screen.findByRole( 'menu', { name } ) );
+		const labels = async () =>
+			( await menu() ).getAllByRole( 'menuitem' ).map( ( item ) => item.textContent );
+		const shared = [
+			'Open in Browser',
+			'Open Admin',
+			'Copy link',
+			expect.stringMatching( /^Pin/ ),
+			'Move to',
+		];
+
+		await user.click( headerTrigger );
+		expect( await labels() ).toEqual( [ 'New chat', 'Hide chat', ...shared ] );
+		expect(
+			( await menu() ).getByRole( 'menuitem', { name: 'Copy link' } ).nextElementSibling
+		).toHaveRole( 'separator' );
+		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Hide chat' } ) );
+		expect( getLayoutControl( 'panel' ) ).toBeVisible();
+		await user.click( headerTrigger );
+		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Show chat' } ) );
+		expect( getLayoutControl( 'split' ) ).toBeVisible();
+
+		fireEvent.contextMenu( sidebar.getByRole( 'button', { name } ) );
+		expect( await labels() ).toEqual( shared );
+		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Open in Browser' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith( 'https://example.test' );
+
+		await user.click( ellipsis );
+		expect( await labels() ).toEqual( shared );
+		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Open Admin' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
+			'https://example.test/wp-admin/'
+		);
+		expect( connector.startSite ).not.toHaveBeenCalled();
+
+		await user.click( ellipsis );
+		const copy = ( await menu() ).getByRole( 'menuitem', { name: 'Copy link' } );
+		await user.click( copy );
+		expect( connector.copyText ).toHaveBeenCalledWith( 'https://example.test' );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toContainEqual(
+				expect.objectContaining( { title: 'Link copied', intent: 'success' } )
+			)
+		);
+		expect( copy ).toBeVisible();
+		fireEvent.keyDown( copy, {
+			code: 'KeyP',
+			key: 'p',
+			altKey: true,
+			metaKey: isApple,
+			ctrlKey: ! isApple,
+		} );
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarPins ).toEqual( [ 'site:wpcom:123' ] )
+		);
 	} );
 
 	it( 'starts a live site’s new chat on the remote site', async () => {

@@ -271,7 +271,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 				const item = section.items[ 0 ];
 				const previous = visibleItems[ visibleItems.indexOf( item ) - 1 ];
 				const content = renderItems && (
-					<div className={ itemsClassName }>
+					<div className={ itemsClassName } data-persistent={ section.persistent || undefined }>
 						{ renderItems( section.items, lastMessageKey, visibleItems ) }
 					</div>
 				);

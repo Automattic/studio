@@ -213,7 +213,7 @@ describe( 'PreviewAddressBar', () => {
 		await user.click( screen.getByRole( 'option', { name: /Example Site/ } ) );
 	} );
 
-	it( 'keeps remote addresses editable without local recent pages', async () => {
+	it( 'keeps remote addresses editable before the live preview reports a loaded page', async () => {
 		const user = userEvent.setup();
 		const { onNavigate } = renderAddressBar( { remote: true } );
 		const input = screen.getByRole( 'textbox', { name: 'Address' } );

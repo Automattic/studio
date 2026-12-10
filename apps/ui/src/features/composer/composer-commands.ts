@@ -1,12 +1,11 @@
 import {
-	AnnotateIcon,
-	GaugeIcon,
+	UsageGaugeIcon,
 	MessageSquareTextIcon,
 	ModelsIcon,
 	PanelRightIcon,
 	PaperclipIcon,
 	PlayIcon,
-	ProvidersIcon,
+	SelectIcon,
 	SkillsIcon,
 	SparklesIcon,
 	SquareIcon,
@@ -25,9 +24,9 @@ type IconMap = Partial< Record< string, ComponentType< { className?: string } > 
 
 const SKILL_ICONS = new Map(
 	Object.entries( {
-		annotate: AnnotateIcon,
+		annotate: SelectIcon,
 		taxonomist: TagIcon,
-		'need-for-speed': GaugeIcon,
+		'need-for-speed': UsageGaugeIcon,
 		'rank-me-up': TrendingUpIcon,
 		liberate: UnlockIcon,
 		'curate-admin': LayoutDashboardIcon,
@@ -40,10 +39,10 @@ const COMMAND_ICONS: IconMap = {
 	'add-files': PaperclipIcon,
 	start: PlayIcon,
 	stop: SquareIcon,
-	annotate: AnnotateIcon,
+	annotate: SelectIcon,
 	auto: UnlockIcon,
 	panel: PanelRightIcon,
-	'connect-provider': ProvidersIcon,
+	'connect-provider': ModelsIcon,
 	model: ModelsIcon,
 	local: PlayIcon,
 	new: SquarePenIcon,
@@ -133,7 +132,7 @@ export function getComposerCommands( {
 			: [] ),
 		{
 			name: 'connect-provider',
-			displayName: __( 'Connect more providers' ),
+			displayName: __( 'Add models…' ),
 			description: __( 'Use a subscription or API key.' ),
 		},
 	];
@@ -141,12 +140,10 @@ export function getComposerCommands( {
 
 // The add menu offers common actions; a `/fragment` also finds utility commands.
 export function getCommandGroups( {
-	addOpen,
 	skills,
 	matches,
 	searching = false,
 }: {
-	addOpen: boolean;
 	skills: SkillSlashCommand[];
 	matches: SkillSlashCommand[];
 	searching?: boolean;
@@ -154,13 +151,12 @@ export function getCommandGroups( {
 	const isSkill = ( command: SkillSlashCommand ) =>
 		skills.some( ( skill ) => skill.name === command.name );
 	const toCommand = ( command: SkillSlashCommand ): Command => {
+		const skill = isSkill( command );
 		return {
 			value: command.name,
 			label: command.displayName ?? command.name,
-			description: command.description,
-			icon: isSkill( command )
-				? getSkillIcon( command.name )
-				: COMMAND_ICONS[ command.name ] ?? SparklesIcon,
+			description: skill ? command.description : undefined,
+			icon: skill ? getSkillIcon( command.name ) : COMMAND_ICONS[ command.name ] ?? SparklesIcon,
 		};
 	};
 	const actions = matches
@@ -170,12 +166,9 @@ export function getCommandGroups( {
 		)
 		.map( toCommand );
 	const skillItems = matches.filter( isSkill ).map( toCommand );
-	if ( addOpen ) {
-		return [ { label: __( 'Commands' ), items: [ ...actions, ...skillItems ] } ];
-	}
 	return [
 		{ label: __( 'Commands' ), items: actions },
-		{ label: __( 'Skills' ), items: skillItems },
+		{ label: __( 'Skills' ), heading: __( 'Skills' ), items: skillItems },
 	];
 }
 

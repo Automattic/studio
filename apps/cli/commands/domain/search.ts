@@ -12,6 +12,7 @@ import {
 	runAndPrint,
 	wpcomDomains,
 } from 'cli/lib/domains';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { StudioArgv } from 'cli/types';
 import type { DomainAvailability } from '@studio/providers';
 
@@ -26,13 +27,19 @@ export async function runCommand( options: {
 	const site = await resolveDomainSite( config, options.sitePath, options.remoteSite, {
 		required: false,
 	} );
-	return remote( __( 'Failed to search for domains' ), () =>
+	const domains = await remote( __( 'Failed to search for domains' ), () =>
 		wpcomDomains.search( config, options.query, {
 			count: options.count,
 			tlds: options.tlds,
 			site: cartSite( site ),
 		} )
 	);
+	await recordTracksEvent( TRACKS_EVENTS.DOMAIN_SEARCH, {
+		action: 'search',
+		results: domains.length,
+		available: domains.filter( ( domain ) => domain.kinds.length ).length,
+	} );
+	return domains;
 }
 
 function render( domains: DomainAvailability[], remoteSite?: string ): string {

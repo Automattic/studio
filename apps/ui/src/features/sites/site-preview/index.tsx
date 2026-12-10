@@ -40,7 +40,12 @@ import {
 	getRealmNavigationPath,
 	isWordPressAuthPath,
 } from './address-bar';
-import { EMPTY_BROWSER_STATE, type BrowserNavigationState } from './browser-state';
+import {
+	EMPTY_BROWSER_STATE,
+	getPreviewWebUrl,
+	resolvePreviewUrl,
+	type BrowserNavigationState,
+} from './browser-state';
 import { PreviewHeader } from './preview-header';
 import { AnnotationTools } from './preview-header/annotation-tools';
 import {
@@ -76,9 +81,7 @@ interface SitePreviewProps {
 	site: SiteDetails;
 	// The connected remote to show instead, for a chat switched to Live.
 	liveUrl?: string;
-	// Path to display within the previewed site, controlled by the parent so
-	// it can be updated by chat artifact events even when the panel was
-	// previously collapsed.
+	// The preview location controlled by the parent, including the committed URL for Live pages.
 	path: string;
 	// Bumped by the parent to force a webview reload.
 	reloadNonce: number;
@@ -148,6 +151,7 @@ function SitePreviewContent( {
 	} = usePreviewSurfaces( {
 		siteId: site.id,
 		siteUrl,
+		live,
 		path: safePath,
 		reloadNonce,
 		onPathChange,
@@ -406,7 +410,7 @@ function SitePreviewContent( {
 	const openExternal = live
 		? () => {
 				trackOpen( safePath, 'external' );
-				void connector.openExternalUrl( `${ siteUrl }${ safePath }` );
+				void connector.openExternalUrl( resolvePreviewUrl( siteUrl, safePath, true ) );
 		  }
 		: rendered
 		? undefined
@@ -553,7 +557,7 @@ function SitePreviewContent( {
 								return null;
 							}
 							const active = key === activeSurfaceKey;
-							const surfaceUrl = `${ siteUrl }${ surface.path }`;
+							const surfaceUrl = resolvePreviewUrl( siteUrl, surface.path, live );
 							if ( key === 'design' ) {
 								return (
 									<SurfaceLayer key={ key } active={ active } design>
@@ -595,6 +599,7 @@ function SitePreviewContent( {
 								);
 							}
 							const frameKey = getFrameKey( siteUrl, surface );
+							const frameSrc = resolvePreviewUrl( siteUrl, surface.requestedPath, live );
 							const inspectorProps = {
 								annotations: key === 'site' && ! inactive ? annotations : undefined,
 								onInspectorReady: ( inspectorReady: boolean ) => {
@@ -624,6 +629,7 @@ function SitePreviewContent( {
 										<WebviewSurface
 											key={ `${ site.id }-${ key }` }
 											url={ surfaceUrl }
+											followRedirects={ live }
 											colorScheme={ previewBrowser.colorScheme }
 											reloadNonce={ surface.reloadNonce }
 											// phpMyAdmin isn't an annotation target, so the
@@ -648,7 +654,7 @@ function SitePreviewContent( {
 												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
 											}
 											key={ frameKey }
-											src={ `${ siteUrl }${ surface.requestedPath }` }
+											src={ frameSrc }
 											title={ site.name }
 											browserCommand={ surface.browserCommand }
 											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
@@ -664,12 +670,13 @@ function SitePreviewContent( {
 											onLoad={ () => {
 												setLoadedFrames( ( frames ) => ( { ...frames, [ key ]: frameKey } ) );
 											} }
-											onSettle={ ( src, title, failed ) => {
+											onSettle={ ( url, title, failed ) => {
 												if ( ! failed ) {
-													handleSurfaceLoad( key, src );
+													handleSurfaceLoad( key, url ?? frameSrc );
 												}
 												handleSurfaceBrowserState( key, {
 													...EMPTY_BROWSER_STATE,
+													url: live && ! failed ? url : null,
 													title,
 													failed,
 												} );
@@ -758,13 +765,16 @@ export function SitePreview( props: SitePreviewProps ) {
 		forwarded: string | null;
 	} >( { host: hostPath, selectedId: workspace.selectedId, forwarded: null } );
 	const root = useRef< HTMLDivElement >( null );
-	const siteUrl = props.liveUrl ?? getSiteUrl( props.site );
+	const live = !! props.liveUrl;
+	const siteUrl = props.liveUrl
+		? getPreviewWebUrl( selected.path ?? '' )?.origin ?? props.liveUrl
+		: getSiteUrl( props.site );
 	const openLinkInTab = useCallback(
 		( url: string ) => {
 			const path = getPathFromPreviewUrl( url, siteUrl );
-			if ( path ) add( path, { background: true } );
+			if ( path ) add( live ? url : path, { background: true } );
 		},
-		[ add, siteUrl ]
+		[ add, live, siteUrl ]
 	);
 	useEffect(
 		() =>

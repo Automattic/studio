@@ -9,6 +9,7 @@
  * data or rank tracking. Focus on structural fixes the user can apply.
  */
 
+import { sitePageUrl } from '@studio/agent/node/page-urls';
 import { fetchText, openPage, pageStatus } from '@studio/agent/node/pages';
 
 // ---------------------------------------------------------------------------
@@ -291,9 +292,12 @@ function collectSeoScript( origin: string ) {
 // Robots.txt and sitemap detection
 // ---------------------------------------------------------------------------
 
-async function checkResource( url: string ): Promise< { ok: boolean; body: string } > {
+async function checkResource(
+	url: string,
+	siteCertificate: boolean
+): Promise< { ok: boolean; body: string } > {
 	try {
-		const { status, body } = await fetchText( url );
+		const { status, body } = await fetchText( url, { siteCertificate } );
 		const ok = status >= 200 && status < 400;
 		return { ok, body: ok ? body : '' };
 	} catch {
@@ -327,14 +331,19 @@ function robotsBlocksAll( robotsTxt: string ): boolean {
 
 const AUDIT_VIEWPORT = { width: 1040, height: 1248 };
 
-export async function auditSeo( siteUrl: string, urlPath = '/' ): Promise< SeoAuditResult > {
+// `siteCertificate` is false for a site Studio doesn't serve.
+export async function auditSeo(
+	siteUrl: string,
+	urlPath = '/',
+	siteCertificate = true
+): Promise< SeoAuditResult > {
 	const origin = siteUrl.replace( /\/+$/, '' );
-	const targetUrl = `${ origin }${ urlPath }`;
+	const targetUrl = sitePageUrl( siteUrl, urlPath );
 
 	try {
 		const page = await openPage(
 			{ url: targetUrl },
-			{ viewport: AUDIT_VIEWPORT, waitUntil: 'networkidle' }
+			{ viewport: AUDIT_VIEWPORT, waitUntil: 'networkidle', siteCertificate }
 		);
 
 		try {
@@ -342,9 +351,9 @@ export async function auditSeo( siteUrl: string, urlPath = '/' ): Promise< SeoAu
 			const collected = await page.evaluate( collectSeoScript, origin );
 
 			const [ robotsResult, sitemapAtRoot, sitemapIndex ] = await Promise.all( [
-				checkResource( `${ origin }/robots.txt` ),
-				checkResource( `${ origin }/sitemap.xml` ),
-				checkResource( `${ origin }/sitemap_index.xml` ),
+				checkResource( `${ origin }/robots.txt`, siteCertificate ),
+				checkResource( `${ origin }/sitemap.xml`, siteCertificate ),
+				checkResource( `${ origin }/sitemap_index.xml`, siteCertificate ),
 			] );
 
 			let sitemapUrl: string | null = null;

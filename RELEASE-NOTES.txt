@@ -1,6 +1,139 @@
 Unreleased
 ==========
 
+2.6.0
+=====
+* Workspace: Group sites into sidebar sections of your own, drag sites between sections, and see where an item will land before you drop it #6303, #6398, #6422, #6479
+* Workspace: Take an interactive tour after you create your first site, and start a chat for the current site from Recent #5766, #6385
+* Workspace: A refreshed look, with stronger accent highlights, consistent control sizes and keyboard focus rings, redesigned dialogs and notifications, and reorganized settings #6465, #6468, #6485, #6455, #6456, #6484, #6512, #6531, #6533, #6538
+* Preview: Customize the preview toolbar by pinning and reordering its tools, open sites in the cmux and Herdr terminals, and keep site colors out of the toolbar #6331, #6384, #6349, #6350, #6541
+* Studio Code: Queue messages while the agent is working, then edit, reorder, delete, or steer them into the reply in progress #6270, #6393, #6483
+* Studio Code: Ask for confirmation before the agent runs destructive actions #6433, #6536
+* Studio Code: Open chat links to Studio sites in the preview, save images from the chat, answer the question on screen by typing, and pick commands and models from the composer #6532, #6500, #6503, #6501, #6377
+* Studio Code: Limit the agent's browser to web pages and Studio sites, sign it in when a page needs a login, and wait out browser-check pages #6309, #6527, #6498
+* Annotations: Simplify the annotation note composer, drafting, and review #6403, #6425
+* AI credits: Show remaining WordPress.com credits in the composer and Usage settings, separate the free allowance from purchased credits, and buy credits from Usage settings #6467, #6511, #6513, #6421
+* Providers: Strip line breaks and spaces from pasted Claude subscription tokens, and list the Claude subscription before the API key #6304, #6361
+* Previews: Explain why a preview couldn't be published with a link to the logs, and discard a preview whose first build failed #6415, #6083, #6334
+* Push & Pull: Stop a push early when the site has no Jetpack Backup, leave `wp-config.php` out of push archives, say that users aren't published, and stop syncs gracefully on Windows #6343, #6528, #6499, #6287
+* SSH: Fix SSH sites on hosts that rewrite commands (WP Engine) or use zsh, and fix localhost links after pushing a site over SSH #6402, #6525
+* Import: Upgrade an imported database to the bundled WordPress, import mysqldump `_binary` and `BIT` values, report the database error when an import fails, and turn sideways photos upright when making missing image sizes #6581, #6530, #6490, #6515
+* Sites: Use Blueprint Library categories and screenshots in the Add site gallery, create sites from Blueprints faster with a local plugin cache, and keep an existing WordPress folder's core files and version #6388, #6344, #6338
+* Sites: Name the app that holds a port and offer to force close it, release idle PHP workers so unused sites hold little memory, and run WP-CLI 3.0.1 without a memory limit #6526, #6414, #6412
+* Security: Require a Studio secret for the site admin API, give each loopback sign-in its own callback path, and check the Host header in the native PHP router #6310, #6311, #6312
+* CLI: Confirm before `studio push` or `studio pull` overwrites a site, add `--dry-run`, stop a push when an `--include-only` path is not in `wp-content`, and compose the Data Liberation and Static Site Importer CLIs in `studio create --from` #6496, #6492, #6345
+* CLI: Exit as soon as a command finishes, show the token prompt in `studio auth login`, keep stdout parseable in CI, grant ports 80 and 443 for custom domains on Linux, and keep older CLIs from downgrading a site's SQLite driver #6389, #5913, #6405, #6486, #6370, #6376, #6337, #6336
+* Usage data: Link usage statistics to the WordPress.com account going forward, after a one-time notice #5938, #6444, #6156
+* Fixed a crash in the existing-site list, the error when Studio Code deletes the site its chat belongs to, intermittent plugin and theme install failures from Blueprints, image drops in Add site, nested scrollbars in the advanced settings, the macOS window buttons in fullscreen, and starting the MCP server when the image provider's credential can't be renewed #6373, #6520, #6523, #6395, #6335, #6369, #6401
+* @ofri-peretz made their first contribution in https://github.com/Automattic/studio/pull/6516
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.5.0...v2.6.0
+
+2.5.0
+=====
+* SSH Hosting (Beta): Push and pull WordPress sites on any server over SSH — including WordPress.com and Pressable — with automatic retries on network errors and clearer server error reporting #6119, #6285, #6210, #6208, #6355
+* Skills: Add reusable skills for a site, for all sites, or imported from other coding agents, and run them directly from clickable skills in the composer #6182, #6295, #6301
+* MCP & Plugins: Serve skills over the MCP Skills extension (on MCP SDK 2), and use the WordPress Studio plugin in Google Antigravity #6201, #6175
+* Chat: Reply to earlier messages and branch completed conversations into new chats #6252, #6283, #6255, #6290
+* Chat: Search chats by title or content in the command palette, and start a new chat with a slash command #6272, #6233
+* Providers: Pick any model your AI provider account runs, use GPT-6.2 Sol and Fable 5.2, and sign in through focused provider dialogs #6204, #6209, #6274
+* Spacefast: Choose which team a new Space goes in, publish sites that already have Simply Static installed, and restore focus cleanly after connecting #6192, #6200, #6146
+* Studio Code: Generate WebP images instead of PNGs, link menu items to their pages, prefer block settings over custom CSS, fix Gemini 4 Argon build failures, and keep the agent out of Studio's settings folder #6211, #6212, #6216, #6186, #6222
+* Annotations: Select, draw, and annotate on Design System boards backed by Global Styles, and exit annotation mode automatically when stopping a site #6250, #6281, #6253
+* Preview: Hover over sidebar sites or inactive tabs to preview them, open same-site links in background tabs, match preview browser colors to declared site colors, and open Site settings from the address bar #6221, #6220, #6242, #6244, #6236
+* Workspace: Reveal the collapsed sidebar from the window edge, use quick action menus on sidebar site and chat rows, start/stop sites and toggle chat from the site header, and access WP Admin from the site menu #6223, #6229, #6228, #6234, #6237, #6258
+* Workspace: Refined sidebar, preview tab, chat, and settings layouts, icons, surfaces, and contrast, and preserved preferred sidebar widths on window resize
+* Security: Accept sign-in links only for sign-ins Studio started, and restrict custom-domain sites and auto-login to this computer (including on macOS) #6300, #6299, #6357
+* Local sites: Allow stopping a site during startup, enable theme development mode so new theme patterns show up without clearing caches, and generate missing image sizes on request for pulled WordPress.com sites #6227, #6213, #6189
+* Push & Pull: Wait for running or long live-site imports during push instead of timing out, and harden Reprint pulls (per-machine signing keys, HTTPS-only exporter, keeping local files on re-pull, and replacing interrupted selections) #6172, #6198, #6169, #6164, #6165, #6166, #6167
+* Import from URL: Run Data Liberation's media stage after an import capture #6273
+* Checkout: Send AI credits and Studio Cloud plans to the Studio-branded checkout #6107
+* Fixed file-lock `EEXIST` errors, sites stuck behind recycled process IDs, reopening Studio when launched while quitting, saved screenshot framing, toast hover flicker, and sidebar/menu/welcome-dialog quirks #6191, #6193, #6195, #6199, #6202, #6203, #6217, #6219, #6243
+* Updated PHP runtime metadata to 8.2.36, 8.3.37, 8.4.28, and 8.5.13 #6126, #6128, #6127, #6129
+* @rtio made their first contribution in https://github.com/Automattic/studio/pull/6107
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.4.0...v2.5.0
+
+2.4.0
+=====
+<!-- Release notes generated using configuration in .github/release.yml at HEAD -->
+* Providers: Connect a local LLM server, such as Ollama or LM Studio, to chat on its models #6027
+* Providers: Add OpenRouter with a sign-in or an API key #6029
+* Providers: Add xAI with a SuperGrok or X Premium sign-in and an API key #5949
+* Studio Code: Let a chat turn model thinking down or off #6094
+* Studio Code: Let take_screenshot accept a local site name or path #6038
+* Settings: Add a setting to pick the default image generation provider #6061
+* Settings: Rename the image provider's Automatic option to Auto #6136
+* Publish: Bring previews and hosted sites into one Publish flow #6091
+* Previews: Put a preview back with its local site, and name it, from what WordPress.com reports #6084
+* Previews: Point the expiration help at the current docs, without promising a one-week lifetime #6124
+* CLI: Offer to make a preview site live #6022
+* Sites start faster: start sites once the first PHP worker is ready #6088
+* Sites start faster: skip two site start steps that render WordPress with every plugin #6092
+* Sites create faster: stop checking wordpress.org on every site create #6102
+* Serve static files PHP has already served from the site proxy, so a site can't hang waiting on its own files #6023
+* Use less memory: stream session files when listing chats, so large chats can't run Studio out of memory #6097
+* Use less memory: run headless browser tools on Chromium's headless shell #6130
+* Use less memory: close the idle block editor page #6133
+* Merge shared.json, cli.json and app.json into one versioned config.json, so a site's settings go with it when it is deleted #6062
+* Improve sidebar and pane dragging and docking #6078
+* Refine workspace motion and preserve UI state #6109
+* Make Studio controls and surfaces consistent #6110
+* Add Show chat to the site menu #6112
+* Remove the hover background from sidebar row actions #6115
+* Restore the Design System diamonds and subtle Settings button #6046
+* Use keyboard-only focus rings for toast notifications #6079
+* Show temporary composer feedback when a send fails #6108
+* Keep the WordPress.com sign-in confirmation visible #6111
+* Warn when deleting a site leaves its files on disk #6041
+* Tell users once when antivirus removed Studio's bundled Node binary #6069
+* Keep an imported site when its server fails to start, and stop the server after a failed start #6056
+* Import from URL: Defer the Data Liberation compare reference, so a capture takes about half as long #6114
+* Import from URL: Accept materialized static site imports, and report their quality instead of rejecting them #6090
+* Push: Stop dropping plugin folders named Database and files named db.php #6123
+* Push: Show the live site's reason when a push fails #6095
+* Push: Ship wp-cli-sqlite-command v1.1.12 so pushes restore on Jetpack's first try #6185
+* Export: Ship wp-cli-sqlite-command v1.1.11 so exported dumps load into MySQL #6103
+* Pull: Update reprint.phar to v0.11.9, so pulls work on native Windows #6053
+* Pull: Update reprint.phar to v0.11.10 #6075
+* Updates: Retry Windows update checks when Update.exe prints nothing #6070
+* CLI: Install WordPress during site create --no-start #6052
+* CLI: Assign site ports while holding the config lock, so parallel creates don't pick the same port #6044
+* CLI: Check site capacity before capturing import sources #6018
+* PHP: Keep php.ini's CA bundle path valid when php-bin is reached through a link #6039
+* CLI: Add studio serve and the limits a host can set #6099
+* CLI: Keep a remote studio serve awake while its page has focus or an agent runs #6118
+* Remove Studio on the web #6100
+* Providers: Make previews part of the sites capability, and update a preview with a push #6031
+* Providers: Derive every provider list from the registry #6106
+* Sentry: Stop reporting offline failures, closed prompts, interrupted window loads and local browser builds #6071
+* Sentry: Stop e2e runs from reporting, so test launches stay out of release health #6082
+* Tracks: Record what PHP was doing when a site start times out #6021
+* CodeVitals: Add metrics for Studio's memory use #6131
+* Fail the CLI build when bundled code loads a file the build left out #6066
+* Add a skill to fill missing translations with AI at code freeze #6048
+* Require screenshots in PRs that change Studio's UI #6101
+* Docs: Update the user docs and screenshots for WordPress Studio 2.3.0 #6020
+* Docs: Rewrite the Sync, CLI, Studio Code, FAQ and Import/Export pages for Studio 2.3.1 #6122
+* Docs: Restructure Preview sites and add a .deployignore page #6121
+* Docs: Refresh Studio help and release notes #5983
+* Docs: Fix code block, label formatting and CLI setup line #6120
+* Docs: Give pages short ledes so the subtext doesn't repeat the opening paragraph #6125
+* Docs: Fix the macOS certificate trust step in the SSL guide #6037
+* Docs: Use the WordPress Studio product name in the providers design doc #6036
+* Tests: Run the previous release offline in the upgrade e2e tests #6057
+* Tests: Expect the previous release's daemon version in the upgrade e2e test #6077
+* Tests: Find sites in cli.json too, so the trunk perf baseline passes #6074
+* Tests: Fix a flaky unit test crash from the copy-link timer firing after unmount #6081
+* Tests: Fix the preview copy notice dismissal test #6116
+* Tests: Make the preview copy notice dismissal test independent of real time #6135
+* Tests: Make the PHP error recovery port test stable #6132
+* CI: Use the CI toolkit's pr_changed_files in the skip checks #6002
+* CI: Wait for npm before publishing Studio to the MCP Registry #6104
+* CI: Auto-approve PRs from trusted authors so auto-merge can land them #6134
+* Release: Find the hotfix base tag without relying on trunk's history #6064
+* Release: Stop copying trunk's branch protection in the release lanes #6148
+* @luisherranz made their first contribution in https://github.com/Automattic/studio/pull/6027
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.3.1...v2.4.0
+
 2.3.0
 =====
 <!-- Release notes generated using configuration in .github/release.yml at HEAD -->

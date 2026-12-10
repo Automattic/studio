@@ -1,0 +1,191 @@
+@layer ui {
+	.card {
+		--popover-action-inset: var( --space-2 );
+		--popover: var( --accent );
+		--popover-foreground: var( --accent-foreground );
+		--ring: var( --accent-foreground );
+		--muted: var( --accent-surface-muted );
+		--hover: var( --accent-surface-muted-hover );
+		--muted-foreground: var( --accent-surface-muted-foreground );
+		--foreground: var( --accent-foreground );
+		position: relative;
+		width: 320px;
+		max-width: calc( 100vw - 24px );
+		padding: var( --space-4 );
+	}
+
+	.card:not( [data-instant] ) {
+		--tip-enter-x: 0px;
+		--tip-enter-y: 0px;
+		translate: 0 0;
+		transition-property: opacity, translate;
+		transition-duration: var( --motion-duration-surface ), var( --motion-duration-reveal );
+		transition-timing-function: ease-out, var( --motion-ease-spring );
+	}
+
+	.card[data-side='top'] {
+		--tip-enter-y: -4px;
+	}
+
+	.card[data-side='bottom'] {
+		--tip-enter-y: 4px;
+	}
+
+	.card[data-side='left'] {
+		--tip-enter-x: -4px;
+	}
+
+	.card[data-side='right'] {
+		--tip-enter-x: 4px;
+	}
+
+	.card:not( [data-instant] ):is( [data-starting-style], [data-ending-style] ) {
+		opacity: 0;
+		scale: 1;
+		translate: var( --tip-enter-x ) var( --tip-enter-y );
+	}
+
+	.card:not( [data-instant] )[data-ending-style] {
+		transition: none;
+	}
+
+	@media ( prefers-reduced-motion: reduce ) {
+		.card:not( [data-instant] ) {
+			transition-property: opacity;
+			transition-duration: var( --motion-duration-surface );
+		}
+
+		.card:not( [data-instant] ):is( [data-starting-style], [data-ending-style] ) {
+			scale: 1;
+			translate: 0 0;
+		}
+	}
+
+	.card .copy > p {
+		text-wrap: pretty;
+		margin-top: var( --space-1 );
+		color: inherit;
+		font-size: var( --text-xs );
+		line-height: var( --leading-relaxed );
+	}
+
+	.card .progress {
+		color: var( --accent-foreground );
+	}
+
+	.card .actions button {
+		--button-background: var( --muted );
+		--button-hover-background: var( --accent-surface-muted-hover );
+		--button-hover-color: var( --accent-foreground );
+		color: var( --accent-foreground );
+	}
+
+	.card .actions button[data-variant='accent'] {
+		--button-background: var( --accent-foreground );
+		--button-hover-background: var( --accent-surface-primary-hover );
+		--button-hover-color: var( --accent );
+		color: var( --accent );
+	}
+
+	.card .actions button[data-variant='ghost'] {
+		--button-background: transparent;
+	}
+
+	.heading {
+		display: flex;
+		align-items: center;
+		gap: var( --space-2 );
+		padding-inline-end: var( --space-6 );
+	}
+
+	.card .dismiss {
+		--control-corner-radius: max(
+			0px,
+			calc( var( --radius-popup ) - var( --popover-action-inset ) )
+		);
+		--button-background: transparent;
+
+		position: absolute;
+		inset-block-start: var( --popover-action-inset );
+		inset-inline-end: var( --popover-action-inset );
+		color: inherit;
+	}
+
+	.arrow {
+		width: 36px;
+		height: 16px;
+	}
+
+	.arrow svg {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		transform: translate( -50%, -50% );
+	}
+
+	.arrowOutline {
+		stroke: var( --popover-border );
+		stroke-width: var( --hairline-width );
+	}
+
+	.arrow[data-side='bottom'] {
+		top: -14px;
+	}
+
+	.arrow[data-side='top'] {
+		bottom: -14px;
+	}
+
+	.arrow[data-side='top'] svg {
+		transform: translate( -50%, -50% ) rotate( 180deg );
+	}
+
+	.arrow:is( [data-side='left'], [data-side='right'] ) {
+		width: 16px;
+		height: 36px;
+	}
+
+	.arrow[data-side='left'] {
+		right: -14px;
+	}
+
+	.arrow[data-side='left'] svg {
+		transform: translate( -50%, -50% ) rotate( 90deg );
+	}
+
+	.arrow[data-side='right'] {
+		left: -14px;
+	}
+
+	.arrow[data-side='right'] svg {
+		transform: translate( -50%, -50% ) rotate( -90deg );
+	}
+
+	.footer {
+		margin-top: var( --space-4 );
+		margin-inline: calc( var( --popover-action-inset ) * -1 );
+		margin-bottom: calc( var( --popover-action-inset ) * -1 );
+	}
+
+	.navigation,
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: var( --space-1 );
+	}
+
+	.navigation {
+		justify-content: space-between;
+	}
+
+	.actions {
+		margin-inline-start: auto;
+	}
+
+	.progress {
+		margin-inline-start: var( --space-2 );
+		color: var( --muted-foreground );
+		font-size: var( --text-xs );
+		line-height: var( --text-xs--line-height );
+	}
+}

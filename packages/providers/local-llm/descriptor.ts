@@ -39,7 +39,7 @@ const mark =
 export const localLlmProvider: Provider< LocalLlmConfig > = {
 	id: 'local-llm',
 	label: 'Local LLM',
-	description: () => __( 'Use the models a server you run serves, such as on this computer.' ),
+	description: () => __( 'Connect to your own model server.' ),
 	icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ mark }</svg>`,
 	logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 36 36"><rect x="-6" y="-6" width="36" height="36" fill="#1E1E1E"/><g fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ mark }</g></svg>`,
 	account: {
@@ -53,9 +53,7 @@ export const localLlmProvider: Provider< LocalLlmConfig > = {
 				// The server is on the user's computer or network, which Studio running elsewhere can't reach.
 				hostOnly: true,
 				instructions: () =>
-					__(
-						'Start your model server with at least one model, then enter the address it listens on. Studio offers the models it serves.'
-					),
+					__( 'Start your model server with at least one model, then enter its address.' ),
 			},
 		],
 		describe: ( config ) => ( {
@@ -70,5 +68,10 @@ export const localLlmProvider: Provider< LocalLlmConfig > = {
 	},
 	// The models are the server's: an account always offers the ones it picked, so the default,
 	// which no server lists, never starts a chat.
-	ai: { models: [], defaultModel: LOCAL_LLM_MODEL_PREFIX, catalog: true, local: true },
+	ai: {
+		models: [],
+		defaultModel: LOCAL_LLM_MODEL_PREFIX,
+		catalog: { prefixes: [ LOCAL_LLM_MODEL_PREFIX ] },
+		local: true,
+	},
 };

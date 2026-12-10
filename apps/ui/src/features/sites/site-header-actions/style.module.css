@@ -25,7 +25,7 @@
 .delivery {
 	display: flex;
 	align-items: center;
-	gap: var( --band-gap );
+	gap: var( --space-2 );
 	pointer-events: auto;
 }
 
@@ -38,4 +38,13 @@
 .space {
 	flex-shrink: 0;
 	align-self: stretch;
+}
+
+.cancelStartIcon,
+.lifecycle:not( [data-start-clicked] ):is( :hover, :focus-visible ) .startSpinner {
+	display: none;
+}
+
+.lifecycle:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
+	display: block;
 }

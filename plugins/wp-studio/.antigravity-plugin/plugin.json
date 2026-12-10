@@ -1,0 +1,27 @@
+{
+	"$schema": "https://antigravity.google/schemas/v1/plugin.json",
+	"name": "wp-studio",
+	"displayName": "WordPress Studio",
+	"version": "0.1.1",
+	"description": "Build, design, and manage WordPress sites with WordPress Studio: create local sites with its design workflow, preview them, and publish to WordPress.com.",
+	"logo": "assets/logo.png",
+	"suggestedPrompts": [
+		"Build a WordPress site for my bakery",
+		"Redesign my WordPress Studio site",
+		"Publish my site to WordPress.com"
+	],
+	"author": {
+		"name": "Automattic Inc.",
+		"url": "https://automattic.com"
+	},
+	"homepage": "https://wordpress.studio/",
+	"repository": "https://github.com/Automattic/studio",
+	"license": "GPL-2.0-or-later",
+	"keywords": [
+		"wordpress",
+		"wordpress-studio",
+		"local-development",
+		"site-builder",
+		"block-theme"
+	]
+}

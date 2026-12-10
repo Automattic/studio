@@ -1,5 +1,6 @@
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
+import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
 import { vi } from 'vitest';
 import { cliAgentHost } from 'cli/ai/host';
 import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/create';
@@ -13,10 +14,12 @@ import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
+import { withTracksProps } from 'cli/lib/tracks';
 import { Logger } from 'cli/logger';
 
 vi.mock( '@studio/common/lib/auth-token', () => ( { readAuthToken: vi.fn() } ) );
 vi.mock( '@studio/common/lib/config/store', () => ( { readConfig: vi.fn() } ) );
+vi.mock( '@studio/common/lib/wordpress-versions', () => ( { fetchWordPressVersions: vi.fn() } ) );
 vi.mock( 'cli/lib/snapshots', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('cli/lib/snapshots') >() ),
 	getSnapshotsFromConfig: vi.fn(),
@@ -37,6 +40,10 @@ vi.mock( 'cli/lib/daemon-client', () => ( {
 	disconnectFromDaemon: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/run-wp-cli-command', () => ( { runWpCliCommand: vi.fn() } ) );
+vi.mock( 'cli/lib/tracks', async ( importActual ) => ( {
+	...( await importActual< typeof import('cli/lib/tracks') >() ),
+	withTracksProps: vi.fn(),
+} ) );
 const wpcomReq = vi.hoisted( () => ( { get: vi.fn() } ) );
 vi.mock( '@studio/common/lib/wpcom-factory', () => ( { default: () => ( { req: wpcomReq } ) } ) );
 
@@ -68,6 +75,7 @@ beforeEach( () => {
 	vi.resetAllMocks();
 	vi.mocked( readConfig ).mockResolvedValue( { sites: [ site ] } as never );
 	vi.mocked( getSiteByFolder ).mockResolvedValue( site );
+	vi.mocked( withTracksProps ).mockImplementation( ( _props, run ) => run() );
 } );
 
 describe( 'cliAgentHost', () => {
@@ -82,6 +90,17 @@ describe( 'cliAgentHost', () => {
 
 		await expect( cliAgentHost.sites.resolve( 'My Site' ) ).rejects.toThrow(
 			'/sites/my-site, /other/my-site'
+		);
+	} );
+
+	it( 'resolves a site by its folder name or path', async () => {
+		await expect( cliAgentHost.sites.resolve( 'my-site' ) ).resolves.toEqual( hostSite );
+		await expect( cliAgentHost.sites.resolve( '/sites/my-site' ) ).resolves.toEqual( hostSite );
+	} );
+
+	it( 'names the available sites when none matches the name or path', async () => {
+		await expect( cliAgentHost.sites.resolve( 'Old Name' ) ).rejects.toThrow(
+			'No Studio site named "Old Name" and no Studio site at that path. Available sites: "My Site"'
 		);
 	} );
 
@@ -100,6 +119,26 @@ describe( 'cliAgentHost', () => {
 		);
 	} );
 
+	it( 'creates a site on the released WordPress version and the PHP version it is given', async () => {
+		vi.mocked( fetchWordPressVersions ).mockResolvedValue( [
+			{ label: '6.7.2', value: '6.7.2', isBeta: false, isDevelopment: false },
+		] );
+
+		await cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn(), {
+			wpVersion: '6.7',
+			phpVersion: '8.3',
+		} );
+		expect( runCreateSiteCommand ).toHaveBeenLastCalledWith(
+			'/sites/my-site',
+			expect.objectContaining( { wpVersion: '6.7.2', phpVersion: '8.3' } ),
+			expect.any( Logger )
+		);
+
+		await expect(
+			cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn(), { wpVersion: '6.9' } )
+		).rejects.toThrow( 'WordPress version "6.9" is not available' );
+	} );
+
 	it( 'runs the preview commands with the hostname and the site folder', async () => {
 		await cliAgentHost.previews.update( hostSite, 'demo.wordpress.com', true, vi.fn() );
 		await cliAgentHost.previews.delete( 'demo.wordpress.com', vi.fn() );
@@ -115,6 +154,26 @@ describe( 'cliAgentHost', () => {
 			'demo.wordpress.com',
 			expect.any( Logger )
 		);
+	} );
+
+	it( "records each preview command's events for the agent session that ran it", async () => {
+		const tracks = { ai_session_id: 'session-1', agent_name: 'pi', client: 'studio-code' as const };
+		const scopes: unknown[] = [];
+		vi.mocked( withTracksProps ).mockImplementation( ( props, run ) => {
+			scopes.push( props );
+			return run();
+		} );
+		vi.mocked( runCreatePreviewCommand ).mockResolvedValue( preview );
+		vi.mocked( runUpdatePreviewCommand ).mockResolvedValue( preview );
+
+		await cliAgentHost.previews.create( hostSite, vi.fn(), tracks );
+		await cliAgentHost.previews.update( hostSite, 'demo.wp.build', false, vi.fn(), tracks );
+		await cliAgentHost.previews.delete( 'demo.wp.build', vi.fn(), tracks );
+
+		expect( scopes ).toEqual( [ tracks, tracks, tracks ] );
+		expect( runCreatePreviewCommand ).toHaveBeenCalledOnce();
+		expect( runUpdatePreviewCommand ).toHaveBeenCalledOnce();
+		expect( runDeletePreviewCommand ).toHaveBeenCalledOnce();
 	} );
 
 	it( 'returns the preview a command saved, and forwards its progress', async () => {
@@ -161,6 +220,29 @@ describe( 'cliAgentHost', () => {
 		expect( runWpCliCommand ).toHaveBeenCalledWith( site, [ 'option', 'get' ] );
 		expect( connectToDaemon ).toHaveBeenCalled();
 		expect( disconnectFromDaemon ).toHaveBeenCalled();
+	} );
+
+	it( 'stops a WP-CLI command when its caller cancels it', async () => {
+		let exit: ( code: number ) => void = () => {};
+		const exitCode = new Promise< number >( ( resolve ) => ( exit = resolve ) );
+		const dispose = vi.fn( () => exit( 1 ) );
+		vi.mocked( runWpCliCommand ).mockResolvedValue( {
+			response: {
+				exitCode,
+				stdoutText: Promise.resolve( '' ),
+				stderrText: Promise.resolve( '' ),
+			},
+			[ Symbol.dispose ]: dispose,
+		} as never );
+		const caller = new AbortController();
+
+		const output = cliAgentHost.sites.wpCli( hostSite, [ 'search-replace' ], caller.signal );
+		await vi.waitFor( () => expect( runWpCliCommand ).toHaveBeenCalled() );
+		expect( dispose ).not.toHaveBeenCalled();
+		caller.abort();
+
+		await expect( output ).rejects.toThrow( /aborted/i );
+		expect( dispose ).toHaveBeenCalled();
 	} );
 
 	it( 'asks the user to log in before sending feedback while signed out', async () => {

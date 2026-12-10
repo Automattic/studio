@@ -1,9 +1,9 @@
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { useState } from 'react';
 import { useAppGlobals } from '@/data/queries/use-app-globals';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import { LearnMoreLink } from '@/features/onboarding';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/lib/ui';
+import { SettingsHelpLink } from '../settings-help-link';
 import { SettingsGroup, SettingsRow, SettingsToggle } from './rows';
 import styles from './style.module.css';
 
@@ -37,7 +37,7 @@ export function StudioCliSection() {
 
 	const toggle = (
 		<SettingsToggle
-			label={ __( 'WordPress Studio CLI for terminal' ) }
+			label={ __( 'Enable the CLI in your terminal' ) }
 			checked={ checked }
 			disabled={ savePreferences.isPending || externallyManaged }
 			onChange={ handleChange }
@@ -47,11 +47,11 @@ export function StudioCliSection() {
 	return (
 		<SettingsGroup title={ __( 'WordPress Studio CLI' ) }>
 			<SettingsRow
-				title={ __( 'WordPress Studio CLI for terminal' ) }
+				title={ __( 'Enable the CLI in your terminal' ) }
 				description={
 					<>
-						{ __( 'Use the studio command in any terminal to manage sites and run WP-CLI.' ) }{ ' ' }
-						<LearnMoreLink docsLinksKey="docsCli" />
+						{ __( 'Manage sites and run WP-CLI from your terminal.' ) }{ ' ' }
+						<SettingsHelpLink docsLinksKey="docsCli" />
 					</>
 				}
 				error={

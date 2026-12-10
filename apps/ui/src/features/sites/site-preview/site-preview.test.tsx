@@ -1,7 +1,8 @@
+import { loadDesignFrame } from '@/test/design-frame';
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { READ_ADMIN_BAR_VISIBILITY_SCRIPT } from '@studio/common/lib/preview-shortcuts-script';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useSyncExternalStore, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
@@ -10,6 +11,7 @@ import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences'
 import { SessionUIProvider } from '@/data/use-session-ui';
 import {
 	changeAnnotation,
+	getSiteAnnotations,
 	pickAnnotation,
 	stageAnnotations,
 	setAnnotating,
@@ -21,6 +23,7 @@ import { renderWithProviders } from '@/test/render';
 import { SiteHeaderActionsProvider } from '../site-header-actions';
 import { setPreviewColorScheme } from './preview-browser-settings';
 import { SitePreview } from './index';
+import type { subscribePreviewOpenLink } from './preview-surface/webview';
 
 type Runtime = 'browser' | 'desktop';
 type Props = ComponentProps< typeof SitePreview >;
@@ -256,7 +259,7 @@ describe( 'site preview', () => {
 	} );
 
 	it.each( [ 'browser', 'desktop' ] as const )(
-		'captures the %s thumbnail after the preview panel opens',
+		'captures the %s thumbnail at desktop dimensions when the preview has size',
 		async ( runtime ) => {
 			const connector = createFakeConnector();
 			await renderPreview( runtime, {}, connector );
@@ -267,27 +270,63 @@ describe( 'site preview', () => {
 				clientWidth: { get: () => width },
 				clientHeight: { get: () => 800 },
 			} );
+			Object.defineProperties( page()!, {
+				clientWidth: { value: 400 },
+				clientHeight: { value: 800 },
+			} );
 			if ( runtime === 'desktop' ) {
 				guest();
 				fireEvent( page()!, new Event( 'dom-ready' ) );
 			}
 			finishLoading( runtime );
-			await act( async () => {} );
+			await act( async () => {
+				await vi.advanceTimersByTimeAsync( 1000 );
+			} );
 			expect( connector.captureSitePreview ).not.toHaveBeenCalled();
 			width = 600;
-			Object.defineProperties( page()!, {
-				clientWidth: { value: 400 },
-				clientHeight: { value: 800 },
-			} );
+			finishLoading( runtime );
 			await act( async () => {
 				await vi.advanceTimersByTimeAsync( 1000 );
 			} );
 			expect( connector.captureSitePreview ).toHaveBeenCalledExactlyOnceWith(
 				'one',
-				expect.objectContaining( { width: 400, height: 800 } )
+				expect.objectContaining( { width: 1040, height: 650 } )
 			);
 		}
 	);
+
+	it( 'reuses a recent homepage capture for navigation and refreshes it on reload', async () => {
+		const connector = createFakeConnector(
+			{},
+			{ captureSitePreview: async () => 'data:image/png;base64,home' }
+		);
+		const { update } = await renderPreview( 'browser', {}, connector );
+		vi.useFakeTimers();
+		const viewport = page()!.closest( 'div[class*="previewViewport"]' )!;
+		Object.defineProperties( viewport, {
+			clientWidth: { value: 800 },
+			clientHeight: { value: 600 },
+		} );
+		const finishCapture = async () => {
+			await act( async () => finishLoading( 'browser' ) );
+			await act( async () => vi.advanceTimersByTimeAsync( 1000 ) );
+		};
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 1 );
+
+		update( { path: '/about' } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 1 );
+
+		update( { reloadNonce: 1 } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 2 );
+
+		await act( async () => vi.advanceTimersByTimeAsync( 15_000 ) );
+		update( { path: '/contact' } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 3 );
+	} );
 
 	it.each( [ 'browser', 'desktop' ] as const )(
 		'keeps the %s page visible during loading, navigation, and reloads',
@@ -435,7 +474,47 @@ describe( 'site preview', () => {
 		expect(
 			await screen.findByText( 'No design system is available for this theme.' )
 		).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBeDisabled();
 		expect( connector.getSiteDesign ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it( 'tags annotations on a Global Styles board with their source', async () => {
+		const connector = createFakeConnector();
+		connector.getSiteDesign.mockResolvedValue( {
+			design: null,
+			themeJson: { settings: { color: { palette: [ { slug: 'accent', color: '#bd5838' } ] } } },
+		} );
+		const { user } = await renderPreview(
+			'browser',
+			{ path: DESIGN_SYSTEM_PREVIEW_PATH },
+			connector
+		);
+		const board = await loadDesignFrame();
+		const [ swatch ] = await board.findAllByText( '#bd5838' );
+		const annotate = screen.getByRole( 'button', { name: 'Annotate' } );
+		await user.click( annotate );
+		await user.click( swatch );
+		expect( await screen.findByRole( 'textbox', { name: 'Describe the change' } ) ).toBeVisible();
+		expect( getSiteAnnotations( 'one' ).notes ).toEqual( [
+			expect.objectContaining( { path: DESIGN_SYSTEM_PREVIEW_PATH, designToken: 'colors.accent' } ),
+		] );
+		const noteId = getSiteAnnotations( 'one' ).editingId;
+		const input = screen.getByRole( 'textbox', { name: 'Describe the change' } );
+		await user.type( input, 'Change accent' );
+		fireEvent.scroll( input );
+		expect( input ).toBeVisible();
+		await user.click( screen.getByRole( 'button', { name: 'Add annotation to batch' } ) );
+		await user.click( swatch );
+		expect( getSiteAnnotations( 'one' ).editingId ).toBe( noteId );
+		await user.click( board.getByRole( 'heading', { name: 'Color' } ) );
+		const { notes, editingId } = getSiteAnnotations( 'one' );
+		expect( notes.find( ( note ) => note.id === editingId ) ).toMatchObject( {
+			path: DESIGN_SYSTEM_PREVIEW_PATH,
+			tag: 'h2',
+			nearbyText: 'Color',
+		} );
+		expect( screen.getByRole( 'button', { name: 'Draw' } ) ).toBeEnabled();
+		await user.click( screen.getByRole( 'button', { name: 'Discard annotations' } ) );
 	} );
 
 	it( 'asks the site whether a framed page is there, and retries when it is not', async () => {
@@ -580,6 +659,80 @@ describe( 'site preview controls', () => {
 			screen.getByRole( 'option', { name: /Contact us.*localhost:9010\/contact\// } )
 		).toBeVisible();
 		expect( screen.queryByRole( 'option', { name: 'WordPress Admin' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'uses the committed live URL in the address and Recent pages after a redirect', async () => {
+		const liveUrl = 'http://example.wordpress.com';
+		const redirectedUrl = 'https://example.test/about/?from=home#team';
+		const site = makeSite( { id: 'wpcom:123', name: 'Live site', running: true } );
+		const connector = createFakeConnector();
+		const localHistoryKey = 'studio-preview-recent-locations:one';
+		const localHistory = localStorage.getItem( localHistoryKey );
+		await renderPreview( 'desktop', { liveUrl, site, path: '/old/' }, connector );
+		let documentTitle = 'About the team';
+		const webview = guest( { executeJavaScript: vi.fn( async () => documentTitle ) } );
+		fireEvent( webview, new Event( 'dom-ready' ) );
+		fireEvent( webview, Object.assign( new Event( 'did-navigate' ), { url: redirectedUrl } ) );
+		fireEvent(
+			webview,
+			Object.assign( new Event( 'page-title-updated' ), { title: 'About the team' } )
+		);
+		expect( address() ).toHaveValue( redirectedUrl );
+		expect( webview.loadURL ).not.toHaveBeenCalled();
+		fireEvent.click( address() );
+		expect( screen.queryByRole( 'dialog', { name: 'Recent pages' } ) ).not.toBeInTheDocument();
+		finishLoading( 'desktop' );
+		const recent = await screen.findByRole( 'option', { name: /About the team/ } );
+		expect( within( recent ).getByText( '— example.test/about/?from=home#team' ) ).toBeVisible();
+		fireEvent.keyDown( address(), { key: 'Escape' } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( redirectedUrl );
+
+		fireEvent.change( address(), { target: { value: '/contact/' } } );
+		fireEvent.submit( address().closest( 'form' )! );
+		const contactUrl = 'https://example.test/contact/';
+		await waitFor( () => expect( webview.loadURL ).toHaveBeenLastCalledWith( contactUrl ) );
+		documentTitle = '';
+		fireEvent( webview, Object.assign( new Event( 'did-navigate' ), { url: contactUrl } ) );
+		finishLoading( 'desktop' );
+		fireEvent.click( address() );
+		fireEvent.click( screen.getByRole( 'option', { name: /About the team/ } ) );
+		await waitFor( () => expect( webview.loadURL ).toHaveBeenLastCalledWith( redirectedUrl ) );
+		expect( webview.loadURL ).toHaveBeenCalledTimes( 2 );
+		expect( localStorage.getItem( 'studio-preview-recent-locations:wpcom:123' ) ).not.toContain(
+			`${ liveUrl }/old/`
+		);
+		expect( localStorage.getItem( localHistoryKey ) ).toBe( localHistory );
+	} );
+
+	it( 'keeps the requested live iframe address without adding it to Recent pages', async () => {
+		const liveUrl = 'https://example.wordpress.com';
+		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );
+		const onPathChange = vi.fn();
+		await renderPreview( 'browser', { liveUrl, site, path: '/redirect/', onPathChange } );
+		const frame = screen.getByTitle( site.name ) as HTMLIFrameElement;
+		vi.spyOn( frame, 'contentDocument', 'get' ).mockReturnValue( null );
+		finishLoading( 'browser' );
+
+		await waitFor( () => expect( address() ).toHaveValue( `${ liveUrl }/redirect/` ) );
+		expect( screen.queryByText( 'Loading site preview' ) ).not.toBeInTheDocument();
+		expect( onPathChange ).not.toHaveBeenCalled();
+		fireEvent.click( address() );
+		expect( screen.queryByRole( 'dialog', { name: 'Recent pages' } ) ).not.toBeInTheDocument();
+		expect( localStorage.getItem( 'studio-preview-recent-locations:wpcom:456' ) ).toBeNull();
+	} );
+
+	it( 'opens settings for the local site from its preview address bar', async () => {
+		const { user, history, update } = await renderPreview( 'browser' );
+		await user.click( screen.getByRole( 'button', { name: 'Site settings' } ) );
+		await waitFor( () => {
+			const search = new URLSearchParams( history.location.search );
+			expect( search.get( 'settings' ) ).toBe( 'site' );
+			expect( search.get( 'settingsSite' ) ).toBe( 'one' );
+		} );
+
+		update( { liveUrl: 'https://example.wordpress.com' } );
+		expect( screen.queryByRole( 'button', { name: 'Site settings' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'opens the front end externally logged out and WP Admin with auto-login', async () => {
@@ -822,11 +975,11 @@ describe( 'preview address bar', () => {
 				{ site: site( { running: false } ), onPathChange: vi.fn() },
 				connector
 			);
-			expect( screen.getByRole( 'button', { name: 'Browser B' } ) ).toBeVisible();
+			expect( screen.getByRole( 'button', { name: 'Start site B' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Admin A' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Database D' } ) ).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Email log E' } ) ).toBeVisible();
-			fireEvent.click( screen.getByRole( 'button', { name: 'Browser B' } ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Start site B' } ) );
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 			expect( screen.queryByRole( 'group', { name: 'Project tools' } ) ).not.toBeInTheDocument();
 			await act( async () => finish() );
@@ -856,6 +1009,43 @@ describe( 'preview browser menu', () => {
 		localStorage.removeItem( 'studio-test-keep' );
 	} );
 
+	it.each( [ 'browser', 'desktop' ] as const )(
+		'keeps the %s toolbar and browser menu in the app appearance when a page declares a theme color',
+		async ( runtime ) => {
+			const { user } = await renderPreview( runtime );
+			if ( runtime === 'desktop' ) guest();
+			finishLoading( runtime );
+			const color = '#4a1018';
+			const element = page()!;
+			if ( runtime === 'desktop' ) {
+				fireEvent(
+					element,
+					Object.assign( new Event( 'did-change-theme-color' ), { themeColor: color } )
+				);
+			} else {
+				fireEvent(
+					window,
+					new MessageEvent( 'message', {
+						source: ( element as HTMLIFrameElement ).contentWindow,
+						origin: SITE_URL,
+						data: {
+							type: 'studio:preview:theme-color',
+							color,
+							navigationId: frameNavigationIds.get( element ),
+						},
+					} )
+				);
+			}
+			const toolbar = await screen.findByRole( 'toolbar', { name: 'Preview browser controls' } );
+			expect( toolbar ).not.toHaveAttribute( 'data-color-scheme' );
+			await openBrowserOptions( user );
+			const trigger = screen.getByRole( 'button', { name: 'Browser options' } );
+			expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
+			expect( trigger ).not.toHaveAttribute( 'data-toggle-highlight' );
+			expect( screen.getByRole( 'menu' ) ).not.toHaveAttribute( 'data-color-scheme' );
+		}
+	);
+
 	it( 'offers the compact menu actions and opens DevTools for the active preview', async () => {
 		const width = vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 400 );
 		const { user } = await renderPreview( 'desktop', { onAttachScreenshot: vi.fn() } );
@@ -866,17 +1056,18 @@ describe( 'preview browser menu', () => {
 		screen.getByRole( 'button', { name: 'Browser options' } ).focus();
 		await user.keyboard( '{ArrowDown}' );
 		expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
+			'Annotate',
 			'Show admin bar',
 			'Show device toolbar',
-			'Annotate',
 			'Take screenshot',
-			'Appearance',
 			'Developer tools',
+			'Appearance',
 			'Clear browsing data',
 		] );
 		expect(
-			screen.getByRole( 'menuitem', { name: 'Annotate' } ).querySelector( 'svg' )
-		).toBeNull();
+			within( screen.getByRole( 'menu', { name: 'Browser options' } ) ).getByRole( 'separator' )
+				.nextElementSibling
+		).toHaveTextContent( 'Appearance' );
 		await user.click( screen.getByRole( 'menuitem', { name: 'Developer tools' } ) );
 		expect( openWebviewDevTools ).toHaveBeenCalledExactlyOnceWith( 42 );
 	} );
@@ -1236,7 +1427,7 @@ describe( 'preview browser menu', () => {
 			await waitFor( () =>
 				expect( getVisibleToasts() ).toContainEqual(
 					expect.objectContaining( {
-						title: 'Could not update the admin bar setting. Please try again.',
+						title: 'Couldn’t save your settings',
 						intent: 'error',
 					} )
 				)
@@ -1400,3 +1591,27 @@ it.each( [ 'browser', 'desktop' ] as const )(
 		expect( connector.setSiteFrontendAdminBar ).toHaveBeenCalledTimes( 1 );
 	}
 );
+
+it( 'opens native links only from the active same-site guest in a background tab', async () => {
+	const subscribe = vi.fn(
+		( _channel: string, _listener: Parameters< typeof subscribePreviewOpenLink >[ 0 ] ) => () => {}
+	);
+	vi.stubGlobal( 'ipcListener', { subscribe } );
+	const { update } = await renderPreview( 'desktop' );
+	const source = guest();
+	const request = ( url: string, guestId = 42 ) => {
+		const listener = subscribe.mock.lastCall?.[ 1 ];
+		expect( listener ).toBeDefined();
+		act( () => listener?.( undefined, { guestId, url } ) );
+	};
+	request( `${ SITE_URL }/wrong-guest/`, 43 );
+	request( 'https://example.org/other-site/' );
+	expect( document.querySelectorAll( 'webview' ) ).toHaveLength( 1 );
+	request( `${ SITE_URL }/about/?from=preview#team` );
+	expect( document.querySelectorAll( 'webview' ) ).toHaveLength( 2 );
+	expect( document.querySelector( '[data-active-tab] webview' ) ).toBe( source );
+	expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue( SITE_URL );
+	update( { collapsed: true } );
+	request( `${ SITE_URL }/collapsed/` );
+	expect( document.querySelectorAll( 'webview' ) ).toHaveLength( 2 );
+} );

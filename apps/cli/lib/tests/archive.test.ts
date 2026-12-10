@@ -1,5 +1,5 @@
+import { EventEmitter } from 'events';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { STUDIO_LOADER_MU_PLUGIN_FILENAME } from '@studio/common/lib/mu-plugins';
 import { ZipArchive } from 'archiver';
@@ -29,26 +29,24 @@ describe( 'Archive Module', () => {
 
 	let mockArchiver: ReturnType< typeof createMockArchiver >;
 
-	function createMockArchiver(): {
-		pipe: ReturnType< typeof vi.fn >;
-		directory: ReturnType< typeof vi.fn >;
-		file: ReturnType< typeof vi.fn >;
-		finalize: ReturnType< typeof vi.fn >;
-		on: ReturnType< typeof vi.fn >;
-	} {
-		return {
-			// Ending the (real memfs) output stream makes it emit 'close', which is
-			// what resolves archiveSiteContent. The real archiver would do this after
-			// streaming the entries; the mock just ends it immediately.
+	function createMockArchiver() {
+		const emitter = new EventEmitter();
+		let output: { end: () => void } | undefined;
+		return Object.assign( emitter, {
 			pipe: vi.fn( ( dest: { end: () => void } ) => {
-				dest.end();
-				return mockArchiver;
+				output = dest;
+				return emitter;
 			} ),
-			directory: vi.fn().mockReturnThis(),
-			file: vi.fn().mockReturnThis(),
-			finalize: vi.fn().mockResolvedValue( undefined ),
-			on: vi.fn().mockReturnThis(),
-		};
+			// Reports each entry as written, as the real archiver does once it has read it.
+			append: vi.fn( ( source: { destroy: () => void }, data: unknown ) => {
+				source.destroy();
+				setImmediate( () => emitter.emit( 'entry', data ) );
+				return emitter;
+			} ),
+			// Ending the (real memfs) output stream makes it emit 'close', which is
+			// what resolves archiveSiteContent.
+			finalize: vi.fn( async () => output?.end() ),
+		} );
 	}
 
 	// Makes `glob` resolve to the given wp-content-relative file paths.
@@ -58,8 +56,17 @@ describe( 'Archive Module', () => {
 		);
 	}
 
+	// The source path, name and store flag of each entry appended to the archive.
+	function archivedEntries(): { path: unknown; name: unknown; store: unknown }[] {
+		return mockArchiver.append.mock.calls.map( ( [ source, data ] ) => ( {
+			path: ( source as unknown as { path: unknown } ).path,
+			name: ( data as { name: unknown } ).name,
+			store: ( data as { store: unknown } ).store,
+		} ) );
+	}
+
 	function archivedNames(): unknown[] {
-		return mockArchiver.file.mock.calls.map( ( call ) => call[ 1 ].name );
+		return mockArchiver.append.mock.calls.map( ( call ) => ( call[ 1 ] as { name: string } ).name );
 	}
 
 	beforeEach( () => {
@@ -102,14 +109,16 @@ describe( 'Archive Module', () => {
 
 			await archiveSiteContent( mockSiteFolder, mockArchivePath, onWpcom );
 
-			expect( mockArchiver.file ).toHaveBeenCalledWith(
-				fs.realpathSync( path.join( mockWpContentPath, 'index.php' ) ),
-				{ name: 'wp-content/index.php', store: false }
-			);
-			expect( mockArchiver.file ).toHaveBeenCalledWith(
-				fs.realpathSync( path.join( mockWpContentPath, 'plugins', 'my-plugin.php' ) ),
-				{ name: 'wp-content/plugins/my-plugin.php', store: false }
-			);
+			expect( archivedEntries() ).toContainEqual( {
+				path: fs.realpathSync( path.join( mockWpContentPath, 'index.php' ) ),
+				name: 'wp-content/index.php',
+				store: false,
+			} );
+			expect( archivedEntries() ).toContainEqual( {
+				path: fs.realpathSync( path.join( mockWpContentPath, 'plugins', 'my-plugin.php' ) ),
+				name: 'wp-content/plugins/my-plugin.php',
+				store: false,
+			} );
 		} );
 
 		it( 'should store already-compressed files without compressing them again', async () => {
@@ -121,14 +130,16 @@ describe( 'Archive Module', () => {
 
 			await archiveSiteContent( mockSiteFolder, mockArchivePath, onWpcom );
 
-			expect( mockArchiver.file ).toHaveBeenCalledWith(
-				fs.realpathSync( path.join( mockWpContentPath, 'uploads', 'photo.JPG' ) ),
-				{ name: 'wp-content/uploads/photo.JPG', store: true }
-			);
-			expect( mockArchiver.file ).toHaveBeenCalledWith(
-				fs.realpathSync( path.join( mockWpContentPath, 'themes', 'style.css' ) ),
-				{ name: 'wp-content/themes/style.css', store: false }
-			);
+			expect( archivedEntries() ).toContainEqual( {
+				path: fs.realpathSync( path.join( mockWpContentPath, 'uploads', 'photo.JPG' ) ),
+				name: 'wp-content/uploads/photo.JPG',
+				store: true,
+			} );
+			expect( archivedEntries() ).toContainEqual( {
+				path: fs.realpathSync( path.join( mockWpContentPath, 'themes', 'style.css' ) ),
+				name: 'wp-content/themes/style.css',
+				store: false,
+			} );
 		} );
 
 		it( 'should skip deploy-ignored entries and the Studio loader mu-plugin', async () => {
@@ -181,22 +192,34 @@ describe( 'Archive Module', () => {
 			[
 				'a Jurassic Ninja preview keeps',
 				false,
-				[ 'wp-content/plugins/akismet/akismet.php', 'wp-content/plugins/jetpack/jetpack.php' ],
+				[
+					'wp-content/mu-plugins/host-managed/host-managed.php',
+					'wp-content/plugins/akismet/akismet.php',
+					'wp-content/plugins/jetpack/jetpack.php',
+				],
 			],
 		] )(
-			"%s WordPress.com's own plugins, linked from a pull or not",
-			async ( _, onWpcomPreview, providedPlugins ) => {
-				const raw = path.join( os.homedir(), '.studio', 'pulls', 'site-id', 'raw' );
+			"%s WordPress.com's own plugins and the files a pull links from the host's managed tree",
+			async ( _, onWpcomPreview, hostFiles ) => {
+				// A pull places WordPress.com's `/wordpress` tree in the site folder.
+				const managed = path.join( mockSiteFolder, 'wordpress/plugins' );
 				vol.fromJSON( {
-					[ path.join( raw, 'wordpress/plugins/jetpack/latest/jetpack.php' ) ]: '<?php',
+					[ path.join( managed, 'jetpack/16.5/jetpack.php' ) ]: '<?php',
+					[ path.join( managed, 'host-managed/1.0/host-managed.php' ) ]: '<?php',
 					[ path.join( mockWpContentPath, 'plugins/akismet/akismet.php' ) ]: '<?php',
 					[ path.join( mockWpContentPath, 'plugins/my-plugin/my-plugin.php' ) ]: '<?php',
 				} );
 				vol.symlinkSync(
-					path.join( raw, 'wordpress/plugins/jetpack/latest' ),
+					path.join( managed, 'jetpack/16.5' ),
 					path.join( mockWpContentPath, 'plugins/jetpack' )
 				);
+				vol.mkdirSync( path.join( mockWpContentPath, 'mu-plugins' ) );
+				vol.symlinkSync(
+					path.join( managed, 'host-managed/1.0' ),
+					path.join( mockWpContentPath, 'mu-plugins/host-managed' )
+				);
 				mockGlobResults( [
+					'mu-plugins/host-managed/host-managed.php',
 					'plugins/akismet/akismet.php',
 					'plugins/jetpack/jetpack.php',
 					'plugins/my-plugin/my-plugin.php',
@@ -205,7 +228,7 @@ describe( 'Archive Module', () => {
 				await archiveSiteContent( mockSiteFolder, mockArchivePath, { onWpcom: onWpcomPreview } );
 
 				expect( archivedNames().sort() ).toEqual( [
-					...providedPlugins,
+					...hostFiles,
 					'wp-content/plugins/my-plugin/my-plugin.php',
 				] );
 			}
@@ -219,6 +242,28 @@ describe( 'Archive Module', () => {
 			mockGlobResults( [ 'plugins/jetpack/jetpack.php', 'plugins/my-plugin/my-plugin.php' ] );
 
 			expect( await getArchiveContentSize( mockSiteFolder, onWpcom ) ).toBe( 10 );
+		} );
+
+		it( 'should size the remaining files when a listed file is removed before it is measured', async () => {
+			vol.fromJSON( {
+				[ path.join( mockWpContentPath, 'database/.ht.sqlite' ) ]: 'x'.repeat( 10 ),
+				[ path.join( mockWpContentPath, 'database/.ht.sqlite-wal' ) ]: 'x'.repeat( 1000 ),
+			} );
+			mockGlobResults( [ 'database/.ht.sqlite', 'database/.ht.sqlite-wal' ] );
+			// SQLite checkpoints right after the WAL is listed, removing it.
+			const realpathSync = fs.realpathSync;
+			const realpathSpy = vi.spyOn( fs, 'realpathSync' ).mockImplementation( ( (
+				filePath: string
+			) => {
+				const resolved = realpathSync( filePath );
+				if ( path.basename( resolved ) === '.ht.sqlite-wal' ) {
+					fs.unlinkSync( resolved );
+				}
+				return resolved;
+			} ) as typeof fs.realpathSync );
+
+			await expect( getArchiveContentSize( mockSiteFolder, onWpcom ) ).resolves.toBe( 10 );
+			realpathSpy.mockRestore();
 		} );
 
 		it( 'should skip a dangling symlink instead of aborting the archive', async () => {
@@ -252,7 +297,8 @@ describe( 'Archive Module', () => {
 
 			await archiveSiteContent( mockSiteFolder, mockArchivePath, onWpcom );
 
-			expect( mockArchiver.file ).toHaveBeenCalledWith( mockWpConfigPath, {
+			expect( archivedEntries() ).toContainEqual( {
+				path: mockWpConfigPath,
 				name: 'wp-config.php',
 				store: false,
 			} );
@@ -266,19 +312,23 @@ describe( 'Archive Module', () => {
 
 		it( 'should reject if archiver emits an error', async () => {
 			// Don't end the output stream, so the rejection (not 'close') settles it.
-			mockArchiver.pipe.mockReturnValue( mockArchiver );
 			const mockError = new Error( 'Archive error' );
-			mockArchiver.on.mockImplementation( ( event, callback ) => {
-				if ( event === 'error' ) {
-					setTimeout( () => callback( mockError ), 0 );
-				}
-				return mockArchiver;
+			mockArchiver.finalize.mockImplementation( async () => {
+				setTimeout( () => mockArchiver.emit( 'error', mockError ), 0 );
 			} );
-			mockArchiver.finalize.mockRejectedValue( mockError );
 
 			await expect(
 				archiveSiteContent( mockSiteFolder, mockArchivePath, onWpcom )
 			).rejects.toThrow( 'Archive error' );
+		} );
+	} );
+
+	describe( 'createArchive output errors', () => {
+		it( 'should reject if the archive file cannot be written', async () => {
+			// The parent folder does not exist, so the output stream emits 'error'.
+			await expect(
+				archiveSiteContent( mockSiteFolder, '/missing-folder/archive.zip', onWpcom )
+			).rejects.toThrow( 'Failed to create archive' );
 		} );
 	} );
 

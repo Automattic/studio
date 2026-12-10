@@ -3,11 +3,7 @@ import crypto from 'crypto';
 import { EventEmitter } from 'events';
 import fs from 'fs';
 import path from 'path';
-import {
-	LOCKFILE_STALE_TIME,
-	LOCKFILE_WAIT_TIME,
-	PROXY_PROCESS_NAME,
-} from '@studio/common/constants';
+import { LOCKFILE_WAIT_TIME, PROXY_PROCESS_NAME } from '@studio/common/constants';
 import { readConfig } from '@studio/common/lib/config/store';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
@@ -203,18 +199,25 @@ async function pingDaemon(): Promise< string | undefined > {
 	return response.success ? response.data.version : undefined;
 }
 
+// A check is one socket connection, and every client that starts with the daemon (the app's
+// first commands, a site start) waits on this one, so it checks often.
+const WAIT_FOR_POLL_MS = 10;
+
 async function waitFor( isDone: () => Promise< boolean >, timeoutMessage: string ) {
 	const start = Date.now();
 	while ( Date.now() - start < CONNECTION_TIMEOUT_MS ) {
 		if ( await isDone() ) {
 			return;
 		}
-		await new Promise( ( resolve ) => setTimeout( resolve, 100 ) );
+		await new Promise( ( resolve ) => setTimeout( resolve, WAIT_FOR_POLL_MS ) );
 	}
 	throw new Error( timeoutMessage );
 }
 
 function spawnDaemonProcess() {
+	if ( process.env.STUDIO_EVAL_DAEMON === '1' ) {
+		throw new Error( 'Cannot start an unowned process daemon for an eval' );
+	}
 	const daemonScriptPath = path.resolve( import.meta.dirname, 'process-manager-daemon.mjs' );
 	const daemonProcess = spawn( process.execPath, [ daemonScriptPath ], {
 		detached: true,
@@ -325,7 +328,10 @@ async function ensureDaemonIsRunning(): Promise< string[] > {
 		return [];
 	}
 
-	if ( ! isDaemonOutdated( daemonVersion, __STUDIO_CLI_VERSION__ ) ) {
+	if (
+		process.env.STUDIO_EVAL_DAEMON === '1' ||
+		! isDaemonOutdated( daemonVersion, __STUDIO_CLI_VERSION__ )
+	) {
 		return [];
 	}
 	return replaceDaemon();
@@ -413,10 +419,7 @@ export async function connectToDaemon(): Promise< void > {
 		return;
 	}
 	ensureProcessManagerHome();
-	await lockFileAsync( PROCESS_MANAGER_LOCKFILE_PATH, {
-		wait: LOCKFILE_WAIT_TIME,
-		stale: LOCKFILE_STALE_TIME,
-	} );
+	await lockFileAsync( PROCESS_MANAGER_LOCKFILE_PATH, { wait: LOCKFILE_WAIT_TIME } );
 
 	let processesToRestart: string[];
 	try {

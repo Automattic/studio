@@ -1,12 +1,21 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { designSheet, parseDesignMd, themeJsonDesign } from '@studio/design-md';
+import { Button, Kbd, Menu } from '@studio/ds';
+import {
+	DatabaseIcon,
+	DesignSystemIcon,
+	GlobeIcon,
+	PaperPlaneIcon,
+	PlayIcon,
+	WordPressIcon,
+} from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useMemo, useRef } from 'react';
-import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
+import { previewTabsKey, useOpenPreviewTab } from '@/data/preview-tabs';
 import { useSiteDesign } from '@/data/queries/use-site-design';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
-import { useSessionPreviewUI } from '@/data/use-session-ui';
+import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getSiteUrl } from '@/features/sites/get-site-url';
@@ -17,15 +26,7 @@ import {
 	getRealmNavigationPath,
 } from '@/features/sites/site-preview/address-bar';
 import { usePreviewOpenTracks } from '@/features/sites/site-preview/use-preview-open-tracks';
-import {
-	DatabaseIcon,
-	DesignSystemIcon,
-	GlobeIcon,
-	PaperPlaneIcon,
-	WordPressIcon,
-} from '@/lib/icons';
 import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
-import { Button, Kbd, Menu } from '@/lib/ui';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
@@ -56,19 +57,15 @@ export function useSiteToolActions(
 	{ liveUrl, onNavigate }: { liveUrl?: string; onNavigate?: ( path: string ) => void } = {}
 ) {
 	const navigate = useNavigate();
-	const preview = useSessionPreviewUI();
+	const preview = useSessionPreviewActions();
 	const startSite = useStartSiteWithChat();
-	const tabs = usePreviewTabs( previewTabsKey( site.id, liveUrl ) );
+	const openTab = useOpenPreviewTab( previewTabsKey( site.id, liveUrl ) );
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const trackOpen = usePreviewOpenTracks();
 	const open = async ( path: string ) => {
 		const location = liveUrl ? path : getRealmNavigationPath( path, getSiteUrl( site ) );
 		if ( onNavigate ) onNavigate( location );
-		else {
-			if ( ! liveUrl && ! site.running && tabs.workspace.tabs.length === 1 ) {
-				tabs.patch( tabs.workspace.selectedId, { path: location, title: null } );
-			} else tabs.add( location );
-		}
+		else openTab( location, { reuse: ! liveUrl && ! site.running } );
 		if (
 			! liveUrl &&
 			! site.running &&
@@ -77,9 +74,9 @@ export function useSiteToolActions(
 			return;
 		trackOpen( path );
 		runLayoutTransition( () => {
-			preview.setSite( site.id );
-			preview.setOpen( true );
-			if ( preview.siteId !== site.id ) {
+			preview?.setSite( site.id );
+			preview?.setOpen( true );
+			if ( preview?.current().siteId !== site.id ) {
 				return navigate( { to: '/sites/$siteId', params: { siteId: site.id } } );
 			}
 		} );
@@ -92,8 +89,11 @@ export function useSiteToolActions(
 		},
 		openEmail: () => void open( EMAIL_PREVIEW_PATH ),
 		openDesignSystem: () => void open( DESIGN_SYSTEM_PREVIEW_PATH ),
+		openPath: ( path: string ) => void open( path ),
 	};
 }
+
+type SiteToolActions = Omit< ReturnType< typeof useSiteToolActions >, 'openPath' >;
 
 function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 	const { data: design } = useSiteDesign( site );
@@ -108,11 +108,10 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 			return false;
 		}
 	}, [ design ] );
+	// A live site's preview isn't signed in to its host, so it shows only the site's pages; its
+	// dashboard opens in the user's browser.
 	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
-		.filter(
-			( id ) =>
-				( ! live || id === 'frontend' || id === 'admin' ) && ( id !== 'design' || designAvailable )
-		)
+		.filter( ( id ) => ( ! live || id === 'frontend' ) && ( id !== 'design' || designAvailable ) )
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),
@@ -127,7 +126,7 @@ export function SiteToolLauncher( {
 	active = true,
 }: {
 	site: SiteDetails;
-	actions: ReturnType< typeof useSiteToolActions >;
+	actions: SiteToolActions;
 	live?: boolean;
 	active?: boolean;
 } ) {
@@ -164,22 +163,31 @@ export function SiteToolLauncher( {
 		return () => document.removeEventListener( 'keydown', onKeyDown, true );
 	}, [ active, busy, tools, actions ] );
 	return (
-		<div className={ styles.launcher } role="group" aria-label={ __( 'Project tools' ) }>
-			{ tools.map( ( { id, label, Icon, shortcut, action, disabled } ) => (
-				<Button
-					key={ id }
-					variant="muted"
-					layout="inline"
-					disabled={ busy || disabled }
-					aria-describedby={ id === 'database' && databaseReason ? databaseReasonId : undefined }
-					onClick={ actions[ action ] }
-					aria-keyshortcuts={ shortcut }
-				>
-					<Icon data-icon="inline-start" />
-					<span>{ label }</span>
-					<Kbd className={ styles.shortcut }>{ shortcut }</Kbd>
-				</Button>
-			) ) }
+		<div
+			data-site-tool-launcher
+			className={ styles.launcher }
+			role="group"
+			aria-label={ __( 'Project tools' ) }
+		>
+			{ tools.map( ( { id, label, Icon, shortcut, action, disabled } ) => {
+				const startsSite = id === 'frontend' && ! live && ! site.running;
+				const ToolIcon = startsSite ? PlayIcon : Icon;
+				return (
+					<Button
+						key={ id }
+						variant="muted"
+						layout="inline"
+						disabled={ busy || disabled }
+						aria-describedby={ id === 'database' && databaseReason ? databaseReasonId : undefined }
+						onClick={ actions[ action ] }
+						aria-keyshortcuts={ shortcut }
+					>
+						<ToolIcon data-icon="inline-start" />
+						{ startsSite ? __( 'Start site' ) : label }
+						<Kbd variant="inset">{ shortcut }</Kbd>
+					</Button>
+				);
+			} ) }
 			{ databaseReason && (
 				<p id={ databaseReasonId } className={ styles.databaseReason }>
 					{ databaseReason }
@@ -193,12 +201,16 @@ export function SiteToolMenuItems( {
 	site,
 	actions,
 	live = false,
+	includeAdmin = true,
 }: {
 	site: SiteDetails;
-	actions: ReturnType< typeof useSiteToolActions >;
+	actions: SiteToolActions;
 	live?: boolean;
+	includeAdmin?: boolean;
 } ) {
-	const tools = useAvailableSiteTools( site, live );
+	const tools = useAvailableSiteTools( site, live ).filter(
+		( tool ) => includeAdmin || tool.id !== 'admin'
+	);
 	const group = useRef< HTMLDivElement >( null );
 	const databaseReason = live ? undefined : getPhpMyAdminUnavailableReason( site );
 	const databaseReasonId = useId();

@@ -21,6 +21,7 @@ import {
 	useSiteAnnotations,
 } from '@/features/annotations';
 import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
+import { captureDesignSelection } from '../design-system-view/capture';
 import { getWebviewContentsId, type WebviewTag } from './preview-surface/webview';
 import type { usePreviewAnnotations } from './use-preview-annotations';
 import type { InspectorEvent } from '@studio/agent/protocol/inspector/page-script';
@@ -30,10 +31,12 @@ export function useAnnotationTools( {
 	siteId,
 	enabled,
 	viewportRef,
+	surfaceKey,
 	onPick,
 }: {
 	siteId: string;
 	enabled: boolean;
+	surfaceKey: string;
 	viewportRef: RefObject< HTMLDivElement | null >;
 	onPick: ReturnType< typeof usePreviewAnnotations >[ 'handleAnnotationPick' ];
 } ) {
@@ -68,8 +71,9 @@ export function useAnnotationTools( {
 		}
 		return () => {
 			generation.current = currentGeneration + 1;
+			if ( draftRef.current ) clear();
 		};
-	}, [ enabled, annotations.active, siteId, clear ] );
+	}, [ enabled, annotations.active, siteId, clear, surfaceKey ] );
 
 	const capture = useCallback(
 		async ( selection: InspectorSelection, nextTool?: AnnotationTool ) => {
@@ -102,17 +106,12 @@ export function useAnnotationTools( {
 			if ( otherImages.length >= STUDIO_CHAT_MAX_IMAGES ) {
 				setFailed( true );
 				toast.error(
-					sprintf(
-						__(
-							'You can attach up to %d images. Send or delete an annotation before capturing another area.'
-						),
-						STUDIO_CHAT_MAX_IMAGES
-					)
+					sprintf( __( 'You can attach up to %d images per message' ), STUDIO_CHAT_MAX_IMAGES )
 				);
 				return;
 			}
 			const surface = viewportRef.current?.querySelector< HTMLElement >(
-				'[data-annotation-surface]'
+				surfaceKey === 'design' ? '[data-design-annotation-frame]' : '[data-annotation-surface]'
 			);
 			if ( ! surface ) return;
 			const attempt = generation.current;
@@ -121,10 +120,13 @@ export function useAnnotationTools( {
 			setFailed( false );
 			setAnnotationsPreparing( siteId, true );
 			try {
-				const image = await connector.captureAnnotationRegion( {
-					guestId: getWebviewContentsId( surface as WebviewTag ),
-					selection,
-				} );
+				const image =
+					surface instanceof HTMLIFrameElement
+						? await captureDesignSelection( surface, selection )
+						: await connector.captureAnnotationRegion( {
+								guestId: getWebviewContentsId( surface as WebviewTag ),
+								selection,
+						  } );
 				if ( generation.current !== attempt || draftRef.current?.id !== selection.id ) return;
 				validateStudioChatImages( [ ...otherImages, image ] );
 				const box = surface.getBoundingClientRect();
@@ -163,14 +165,14 @@ export function useAnnotationTools( {
 			} catch {
 				if ( generation.current !== attempt || draftRef.current?.id !== selection.id ) return;
 				setFailed( true );
-				toast.error( __( 'Could not capture the area. Your selection is kept. Try again.' ) );
+				toast.error( __( 'Couldn’t capture the selected area' ) );
 			} finally {
 				capturing.current = false;
 				setCapturePending( false );
 				setAnnotationsPreparing( siteId, false );
 			}
 		},
-		[ clear, connector, enabled, onPick, siteId, viewportRef ]
+		[ clear, connector, enabled, onPick, siteId, viewportRef, surfaceKey ]
 	);
 	useEffect( () => {
 		if ( enabled && annotations.active && draft && ! capturePending && ! failed )

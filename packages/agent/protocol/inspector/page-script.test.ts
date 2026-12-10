@@ -73,6 +73,31 @@ describe( 'annotation inspector', () => {
 		document.body.replaceChildren();
 	} );
 
+	it( 'preserves an open WordPress menu when focus leaves the guest before or during annotation', () => {
+		mount();
+		const menu = document.createElement( 'nav' );
+		menu.className = 'wp-block-navigation__responsive-container is-menu-open';
+		const link = document.createElement( 'a' );
+		menu.append( link );
+		document.body.append( menu );
+		const dismiss = vi.fn();
+		menu.addEventListener( 'focusout', dismiss );
+		const hasFocus = vi.spyOn( document, 'hasFocus' ).mockReturnValue( false );
+		const leave = ( relatedTarget: EventTarget | null = null ) =>
+			link.dispatchEvent( new FocusEvent( 'focusout', { bubbles: true, relatedTarget } ) );
+		leave();
+		publish( { active: true } );
+		leave();
+		expect( dismiss ).not.toHaveBeenCalled();
+		leave( document.body );
+		hasFocus.mockReturnValue( true );
+		leave();
+		menu.classList.remove( 'is-menu-open' );
+		hasFocus.mockReturnValue( false );
+		leave();
+		expect( dismiss ).toHaveBeenCalledTimes( 3 );
+	} );
+
 	it( 'hides the element highlight while a drawing note is open and restores hover afterward', () => {
 		document.body.innerHTML = '<h1>Welcome</h1>';
 		const heading = document.querySelector( 'h1' )!;
@@ -697,25 +722,6 @@ describe( 'annotation inspector', () => {
 		publish( { active: true, notes: [ note ] } );
 		expect( getComputedStyle( host ).display ).toBe( 'block' );
 		expect( root.querySelector( 'button' ) ).toBe( marker );
-	} );
-
-	it( 'briefly colors only the edited marker after rejecting another selection', () => {
-		vi.useFakeTimers();
-		document.body.innerHTML = '<h1>Welcome</h1><p>Other</p>';
-		mount();
-		const notes = [
-			{ id: 'one', number: 1, pending: true, selector: 'h1', url: location.href },
-			{ id: 'two', number: 2, selector: 'p', url: location.href },
-		];
-		publish( { active: true, notes, editingId: 'one', blockedNavigation: 0 } );
-		publish( { active: true, notes, editingId: 'one', blockedNavigation: 1 } );
-		const markers = document
-			.getElementById( '__studio-inspector-host' )!
-			.shadowRoot!.querySelectorAll( 'button' );
-		expect( markers[ 0 ] ).toHaveAttribute( 'data-feedback', 'error' );
-		expect( markers[ 1 ] ).not.toHaveAttribute( 'data-feedback' );
-		vi.advanceTimersByTime( 900 );
-		expect( markers[ 0 ] ).not.toHaveAttribute( 'data-feedback' );
 	} );
 
 	it( "ignores clicks in the host's own UI", () => {

@@ -5,10 +5,13 @@ import {
 	useCallback,
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useReducer,
+	useRef,
 	type Dispatch,
 	type ReactNode,
+	type RefObject,
 } from 'react';
 import { useConnector } from '@/data/core';
 import { getDefaultPanelLayout, PANEL_WIDTHS_RESET_EVENT } from '@/data/resizable-panels';
@@ -222,6 +225,10 @@ function rememberPath( preview: PreviewUIState, path: string ): Record< string, 
 // `useSessionCommands`) don't re-run on every state change.
 const SessionUIStateContext = createContext< SessionUIState | null >( null );
 const SessionUIDispatchContext = createContext< Dispatch< SessionUIAction > | null >( null );
+// The preview's state for event handlers, which read it without rendering on every change to it.
+const SessionUIPreviewRefContext = createContext< RefObject< SessionUIState[ 'preview' ] > | null >(
+	null
+);
 
 export function SessionUIProvider( { children }: { children: ReactNode } ) {
 	// Views mount their own provider so they stay usable standalone (e.g. in
@@ -259,9 +266,18 @@ function SessionUIProviderRoot( { children }: { children: ReactNode } ) {
 		[ connector, queryClient ]
 	);
 
+	const preview = useRef( state.preview );
+	useLayoutEffect( () => {
+		preview.current = state.preview;
+	} );
+
 	return (
 		<SessionUIDispatchContext.Provider value={ dispatch }>
-			<SessionUIStateContext.Provider value={ state }>{ children }</SessionUIStateContext.Provider>
+			<SessionUIPreviewRefContext.Provider value={ preview }>
+				<SessionUIStateContext.Provider value={ state }>
+					{ children }
+				</SessionUIStateContext.Provider>
+			</SessionUIPreviewRefContext.Provider>
 		</SessionUIDispatchContext.Provider>
 	);
 }
@@ -295,12 +311,13 @@ interface SessionPreviewUI {
 	setRevealing: ( siteId: string, value: boolean ) => void;
 }
 
-// Like `useSessionPreviewUI`, but returns null when no SessionUIProvider is
-// mounted (standalone views, tests), so callers can fall
-// back to non-preview behavior (e.g. opening the external browser).
-export function useOptionalSessionPreviewUI(): SessionPreviewUI | null {
-	const state = useContext( SessionUIStateContext );
+/**
+ * The preview's actions, and its state as `current()` for event handlers. Unlike
+ * `useOptionalSessionPreviewUI`, it doesn't render its caller again when the preview changes.
+ */
+export function useSessionPreviewActions() {
 	const dispatch = useContext( SessionUIDispatchContext );
+	const preview = useContext( SessionUIPreviewRefContext );
 	const setOpen = useCallback(
 		( value: boolean, { instant = false, siteId }: { instant?: boolean; siteId?: string } = {} ) =>
 			dispatch?.( { type: 'panel/set-open', value, instant, siteId } ),
@@ -331,7 +348,40 @@ export function useOptionalSessionPreviewUI(): SessionPreviewUI | null {
 		[ dispatch ]
 	);
 	return useMemo( () => {
-		if ( ! state || ! dispatch ) {
+		if ( ! dispatch || ! preview ) {
+			return null;
+		}
+		return {
+			current: () => preview.current,
+			setOpen,
+			toggle,
+			setChatHidden,
+			navigate,
+			updatePath,
+			setSite,
+			setRevealing,
+		};
+	}, [
+		dispatch,
+		preview,
+		setOpen,
+		toggle,
+		setChatHidden,
+		navigate,
+		updatePath,
+		setSite,
+		setRevealing,
+	] );
+}
+
+// Like `useSessionPreviewUI`, but returns null when no SessionUIProvider is
+// mounted (standalone views, tests), so callers can fall
+// back to non-preview behavior (e.g. opening the external browser).
+export function useOptionalSessionPreviewUI(): SessionPreviewUI | null {
+	const state = useContext( SessionUIStateContext );
+	const actions = useSessionPreviewActions();
+	return useMemo( () => {
+		if ( ! state || ! actions ) {
 			return null;
 		}
 		return {
@@ -347,25 +397,9 @@ export function useOptionalSessionPreviewUI(): SessionPreviewUI | null {
 			siteId: state.preview.siteId,
 			pathsBySiteId: state.preview.pathsBySiteId,
 			revealingSiteId: state.preview.revealingSiteId,
-			setOpen,
-			toggle,
-			setChatHidden,
-			navigate,
-			updatePath,
-			setSite,
-			setRevealing,
+			...actions,
 		};
-	}, [
-		state,
-		dispatch,
-		setOpen,
-		toggle,
-		setChatHidden,
-		navigate,
-		updatePath,
-		setSite,
-		setRevealing,
-	] );
+	}, [ state, actions ] );
 }
 
 export function useSessionPreviewUI(): SessionPreviewUI {

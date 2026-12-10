@@ -334,6 +334,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		preview_update: __( 'Update preview' ),
 		preview_delete: __( 'Delete preview' ),
 		refresh_browser: __( 'Refresh preview' ),
+		offer_new_chat: __( 'Offer a new chat' ),
 		site_connected_remote_sites: __( 'List connected remote sites' ),
 		scaffold_theme: __( 'Scaffold theme' ),
 		pick_design: __( 'Pick design' ),
@@ -347,8 +348,11 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		rank_me_up: __( 'Audit SEO' ),
 		install_taxonomy_scripts: __( 'Install taxonomy scripts' ),
 		wpcom_request: __( 'WordPress.com API' ),
+		domain_lookup: __( 'Look up domains' ),
+		domain_change: __( 'Change domain' ),
 		send_feedback: __( 'Send feedback' ),
 		AskUserQuestion: __( 'Ask user' ),
+		confirm_action: __( 'Ask for approval' ),
 		Read: __( 'Read' ),
 		Write: __( 'Write' ),
 		Edit: __( 'Edit' ),
@@ -437,6 +441,8 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 			return typeof input.host === 'string' ? input.host : '';
 		case 'AskUserQuestion':
 			return getAskUserDetail( input );
+		case 'confirm_action':
+			return typeof input.action === 'string' ? input.action : '';
 		case 'wpcom_request': {
 			const method = typeof input.method === 'string' ? input.method : '';
 			const path = typeof input.path === 'string' ? input.path : '';
@@ -444,6 +450,11 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		}
 		case 'wp_cli':
 			return typeof input.command === 'string' ? `wp ${ input.command }` : '';
+		case 'domain_lookup':
+		case 'domain_change':
+			return [ input.action, input.domain ?? input.query ]
+				.filter( ( part ) => typeof part === 'string' )
+				.join( ' ' );
 		case 'scaffold_theme':
 			return typeof input.name === 'string' ? input.name : '';
 		case 'present_design_options':
@@ -513,10 +524,27 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 	}
 }
 
+// The skill a `Skill` call loaded. The chat shows it in place of the skill's instructions.
+export interface ToolResultSkill {
+	name: string;
+	description: string;
+}
+
 export interface NormalizedToolResult {
 	text: string;
 	isError: boolean;
 	diff?: string;
+	skill?: ToolResultSkill;
+}
+
+export function getToolResultSkill( details: unknown ): ToolResultSkill | undefined {
+	if ( ! details || typeof details !== 'object' ) {
+		return undefined;
+	}
+	const skill = ( details as { skill?: Partial< ToolResultSkill > } ).skill;
+	return typeof skill?.name === 'string' && typeof skill.description === 'string'
+		? { name: skill.name, description: skill.description }
+		: undefined;
 }
 
 export function getToolResultDiff( details: unknown ): string | undefined {

@@ -1,17 +1,19 @@
+import { IconButton, VisuallyHidden } from '@studio/ds';
+import { RotateCwIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useWindowControlsInset } from '@/data/host/use-window-controls-inset';
+import { useOpenSettings } from '@/data/use-open-settings';
 import { useSiteHeader } from '@/features/sites/site-header-actions';
 import { PreviewAddressBar } from '@/features/sites/site-preview/address-bar';
-import { RotateCwIcon } from '@/lib/icons';
-import { IconButton, VisuallyHidden } from '@/lib/ui';
 import { BrowserHistoryButton } from './browser-history-button';
 import {
-	BrowserMenu,
+	type BrowserMenuItemsProps,
 	type PreviewBrowserActions,
 	type PreviewResponsiveActions,
 	type PreviewScreenshotActions,
 } from './browser-menu';
 import styles from './style.module.css';
+import { ToolbarActions } from './toolbar-actions';
 import type { SiteDetails } from '@/data/core';
 import type { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
 import type { BrowserNavigationState } from '@/features/sites/site-preview/browser-state';
@@ -39,7 +41,7 @@ interface PreviewHeaderProps {
 	onExternalNavigate?: ( url: string ) => void;
 	responsive?: PreviewResponsiveActions;
 	screenshot?: PreviewScreenshotActions;
-	annotation?: { active: boolean; disabled: boolean; disabledReason?: string; onClick: () => void };
+	annotation?: BrowserMenuItemsProps[ 'annotation' ];
 }
 
 export function PreviewHeader( {
@@ -65,8 +67,9 @@ export function PreviewHeader( {
 	annotation,
 	inactive = false,
 }: PreviewHeaderProps ) {
-	const { layout: headerLayout, attachAnnotationSpace, attachBrowserHeader } = useSiteHeader();
+	const { layout: headerLayout, attachBrowserHeader } = useSiteHeader();
 	const windowControlsInset = useWindowControlsInset( 'toolbar' );
+	const openSettings = useOpenSettings();
 	const disabled = ! canPreview || isStarting || isStopping;
 
 	const addressBar = (
@@ -77,9 +80,11 @@ export function PreviewHeader( {
 			remote={ live }
 			onNavigate={ ( nextPath ) => onPathChange?.( nextPath ) }
 			pageTitle={ browserState.title }
+			pageUrl={ browserState.failed ? null : browserState.url }
 			loading={ browserState.loading }
 			compact={ headerLayout === 'mobile-overflow' }
 			onOpenExternal={ onOpenExternal }
+			onOpenSiteSettings={ live ? undefined : () => openSettings( 'site', site.id ) }
 			onExternalNavigate={ onExternalNavigate }
 			disabled={ ! canPreview || isStarting || isStopping }
 		/>
@@ -114,6 +119,7 @@ export function PreviewHeader( {
 				<div data-site-header-navigation className={ styles.navigation }>
 					<BrowserHistoryButton
 						direction="back"
+						showFullUrl={ live }
 						browserState={ browserState }
 						shortcut={ shortcuts.back }
 						disabled={ disabled }
@@ -123,6 +129,7 @@ export function PreviewHeader( {
 					<span hidden={ headerLayout === 'mobile-overflow' && ! browserState.canGoForward }>
 						<BrowserHistoryButton
 							direction="forward"
+							showFullUrl={ live }
 							browserState={ browserState }
 							shortcut={ shortcuts.forward }
 							disabled={ disabled }
@@ -131,13 +138,11 @@ export function PreviewHeader( {
 						/>
 					</span>
 					<IconButton
-						size="icon-sm"
 						icon={ <RotateCwIcon /> }
 						label={ __( 'Reload' ) }
 						shortcut={ shortcuts.reload }
 						tooltipSide="bottom"
 						disabled={ disabled }
-						variant="ghost"
 						onClick={ () => onBrowserCommand( 'reload' ) }
 					/>
 				</div>
@@ -145,24 +150,16 @@ export function PreviewHeader( {
 			<div className={ styles.browserLocation } data-site-header-address>
 				{ addressBar }
 			</div>
-			<div className={ styles.headerSide }>
-				<span
-					ref={ inactive ? undefined : attachAnnotationSpace }
-					className={ styles.previewActions }
-					data-site-header-annotation
-					hidden={ headerLayout === 'mobile-overflow' }
-				/>
-				{ canPreview && ( browserActions || adminBarActions || responsive || screenshot ) ? (
-					<BrowserMenu
-						actions={ browserActions }
-						adminBar={ adminBarActions }
-						responsive={ responsive }
-						screenshot={ screenshot }
-						annotation={ headerLayout === 'mobile-overflow' ? annotation : undefined }
-						disabled={ disabled }
-					/>
-				) : null }
-			</div>
+			<ToolbarActions
+				canPreview={ canPreview }
+				compact={ headerLayout === 'mobile-overflow' }
+				actions={ browserActions }
+				adminBar={ adminBarActions }
+				responsive={ responsive }
+				screenshot={ screenshot }
+				annotation={ annotation }
+				disabled={ disabled }
+			/>
 		</div>
 	);
 }

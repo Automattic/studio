@@ -3,11 +3,27 @@ import type { ImageGenerator } from '@studio/agent/node/image-generation';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { SiteListItem } from '@studio/common/lib/cli-events';
 import type { StudioFeedback } from '@studio/common/lib/feedback';
-import type { TracksEventName, TracksProps } from '@studio/common/lib/record-tracks-event';
+import type {
+	TracksAiIdentity,
+	TracksEventName,
+	TracksProps,
+} from '@studio/common/lib/record-tracks-event';
+import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 import type { SiteStatus } from '@studio/common/types/site-status';
 import type { Snapshot } from '@studio/common/types/snapshot';
 import type { SyncSite } from '@studio/common/types/sync';
-import type { ProviderSites, SitesProviderId } from '@studio/providers';
+import type {
+	DnsChanges,
+	DnsRecord,
+	DomainAvailability,
+	DomainKind,
+	DomainNameservers,
+	DomainOrder,
+	LiveSiteAccess,
+	ProviderSites,
+	SitesProviderId,
+	SiteDomain,
+} from '@studio/providers';
 
 type ProgressCallback = ( message: string, update?: boolean ) => void;
 
@@ -21,7 +37,7 @@ export interface HostSite {
 	adminPassword?: string;
 }
 
-interface WpCliOutput {
+export interface WpCliOutput {
 	exitCode: number;
 	stdout: string;
 	stderr: string;
@@ -35,8 +51,15 @@ interface HostSites {
 	all(): Promise< HostSite[] >;
 	list(): Promise< Omit< SiteListItem, 'adminPassword' >[] >;
 	status( site: HostSite ): Promise< SiteStatus >;
-	create( name: string, sitePath: string, onProgress: ProgressCallback ): Promise< void >;
-	start( site: HostSite, onProgress: ProgressCallback ): Promise< void >;
+	// Without a version, the site gets the recommended PHP and an auto-updating WordPress.
+	create(
+		name: string,
+		sitePath: string,
+		onProgress: ProgressCallback,
+		options?: { wpVersion?: string; phpVersion?: SupportedPHPVersion }
+	): Promise< void >;
+	// `signal` stops a start that is still in progress.
+	start( site: HostSite, onProgress: ProgressCallback, signal?: AbortSignal ): Promise< void >;
 	stop( site: HostSite, onProgress: ProgressCallback ): Promise< void >;
 	// `warnings` names what the delete left behind, such as files it could not move to trash.
 	delete(
@@ -52,20 +75,31 @@ interface HostSites {
 		mode: 'full' | 'db',
 		onProgress: ProgressCallback
 	): Promise< void >;
-	wpCli( site: HostSite, args: string[] ): Promise< WpCliOutput >;
+	// `signal` stops the command while it runs.
+	wpCli( site: HostSite, args: string[], signal?: AbortSignal ): Promise< WpCliOutput >;
 }
 
 // Preview sites: temporary WordPress.com copies of a local site.
+// `tracks` is the agent session making the change, for the host to add to the events it records.
 interface HostPreviews {
 	list( site: HostSite ): Promise< Snapshot[] >;
-	create( site: HostSite, onProgress: ProgressCallback ): Promise< Snapshot >;
+	create(
+		site: HostSite,
+		onProgress: ProgressCallback,
+		tracks?: TracksAiIdentity
+	): Promise< Snapshot >;
 	update(
 		site: HostSite,
 		hostname: string,
 		overwrite: boolean,
-		onProgress: ProgressCallback
+		onProgress: ProgressCallback,
+		tracks?: TracksAiIdentity
 	): Promise< Snapshot >;
-	delete( hostname: string, onProgress: ProgressCallback ): Promise< void >;
+	delete(
+		hostname: string,
+		onProgress: ProgressCallback,
+		tracks?: TracksAiIdentity
+	): Promise< void >;
 }
 
 // A remote site a local site is connected to, on any provider.
@@ -80,6 +114,7 @@ export interface HostRemoteSite {
 // Push and pull return the remote site they synced with, or nothing when the
 // user backed out. A remote site is named as `formatRemoteSite` writes it, or by
 // a WordPress.com site's URL or ID.
+// `signal` asks a sync to stop, which a host that can stop one does while stopping is safe.
 interface HostSync {
 	// The remote sites the local site is connected to, on every provider this
 	// host publishes to.
@@ -88,7 +123,8 @@ interface HostSync {
 		site: HostSite,
 		options: string,
 		remoteSite: string | undefined,
-		onProgress: ProgressCallback
+		onProgress: ProgressCallback,
+		signal?: AbortSignal
 	): Promise<
 		| ( Pick< SyncSite, 'name' | 'url' > &
 				Partial< Pick< SyncSite, 'isStaging' | 'environmentType' > > )
@@ -98,8 +134,13 @@ interface HostSync {
 		site: HostSite,
 		options: string,
 		remoteSite: string | undefined,
-		onProgress: ProgressCallback
-	): Promise< SyncSite | undefined >;
+		onProgress: ProgressCallback,
+		signal?: AbortSignal
+	): Promise<
+		| ( Pick< SyncSite, 'name' | 'url' > &
+				Partial< Pick< SyncSite, 'isStaging' | 'environmentType' > > )
+		| undefined
+	>;
 }
 
 // WordPress.com, as the signed-in user.
@@ -118,6 +159,33 @@ interface HostWpcom {
 	): Promise< unknown >;
 	// The folder `wpcom_request` reads request bodies from.
 	payloadsDirectory: string;
+}
+
+// Domains on WordPress.com, as the signed-in user. `remoteSite` names a WordPress.com site by
+// its ID or address. Buying ends at a checkout the user opens: nothing here pays.
+interface HostDomains {
+	search(
+		query: string,
+		options: { count?: number; tlds?: string[]; remoteSite?: string }
+	): Promise< DomainAvailability[] >;
+	check( domains: string[], remoteSite?: string ): Promise< DomainAvailability[] >;
+	// The site's domains, or every domain of the account.
+	list( remoteSite?: string ): Promise< SiteDomain[] >;
+	add(
+		domain: string,
+		options: { kind?: DomainKind; authCode?: string; remoteSite?: string },
+		onProgress: ProgressCallback,
+		tracks?: TracksAiIdentity
+	): Promise< DomainOrder >;
+	setPrimary( domain: string, remoteSite: string ): Promise< void >;
+	dns( domain: string ): Promise< DnsRecord[] >;
+	// `nameservers` comes back when they aren't WordPress.com's, which its records need.
+	updateDns(
+		domain: string,
+		changes: DnsChanges
+	): Promise< { records: DnsRecord[]; nameservers?: DomainNameservers } >;
+	// Sets them first when given: a host's, or `wpcom` for WordPress.com's.
+	nameservers( domain: string, set?: string[] | 'wpcom' ): Promise< DomainNameservers >;
 }
 
 interface HostTracks {
@@ -143,6 +211,7 @@ export interface StudioAgentHost {
 	previews: HostPreviews;
 	sync: HostSync;
 	wpcom: HostWpcom;
+	domains: HostDomains;
 	tracks: HostTracks;
 
 	// Optional: each one a host provides turns on the tools, and the prompt text,
@@ -159,6 +228,9 @@ export interface StudioAgentHost {
 	// Image generation through a connected provider that offers it, or nothing
 	// when none does: generate_images and the imagery prompt sections.
 	imageGenerator?(): Promise< ImageGenerator | undefined >;
+	// Opens a live site, as `<provider>:<id>`, whose provider lets the agent change it with WP-CLI
+	// and its files; nothing for another provider's. The file tools and the tools that change a site then work there.
+	openLiveSite?( remoteSite: string ): Promise< LiveSiteAccess | undefined >;
 	// Sends a feedback report to the WordPress Studio team as the signed-in user,
 	// returning the ID the service assigned it: send_feedback and the feedback skill.
 	sendFeedback?( feedback: StudioFeedback ): Promise< { feedbackId: number } >;

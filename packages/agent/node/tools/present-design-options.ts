@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,25 +35,27 @@ const LOCAL_IMAGE_REFERENCE =
 
 // Referenced images are inlined rather than loaded by the rendered document.
 // They can live anywhere, such as where an agent's own image tool saved them.
-async function inlineLocalImages( html: string ): Promise< string > {
+async function inlineLocalImages(
+	html: string,
+	readImage: ( file: string ) => Promise< Uint8Array >
+): Promise< string > {
 	const references = [ ...html.matchAll( LOCAL_IMAGE_REFERENCE ) ];
 	const dataUrls = new Map< string, string >();
 	for ( const [ , , , reference ] of references ) {
 		if ( dataUrls.has( reference ) ) {
 			continue;
 		}
-		const filePath = path.resolve(
-			reference.startsWith( 'file://' ) ? fileURLToPath( reference ) : reference
-		);
 		let bytes: Uint8Array;
 		try {
-			bytes = await readFile( filePath );
+			bytes = await readImage(
+				path.resolve( reference.startsWith( 'file://' ) ? fileURLToPath( reference ) : reference )
+			);
 		} catch {
 			throw new Error(
 				`Preview image not found: ${ reference }. Generate it first, or use a solid color shape instead.`
 			);
 		}
-		const mimeType = INLINE_IMAGE_MIME_TYPES[ path.extname( filePath ).toLowerCase() ];
+		const mimeType = INLINE_IMAGE_MIME_TYPES[ path.extname( reference ).toLowerCase() ];
 		dataUrls.set(
 			reference,
 			`data:${ mimeType };base64,${ Buffer.from( bytes ).toString( 'base64' ) }`
@@ -248,7 +251,7 @@ export function createPresentDesignOptionsTool( {
 							? renderDesignBoard( option.preview, option.image )
 							: option.preview;
 						capture = await captureScreenshotBuffer(
-							{ html: await inlineLocalImages( html ) },
+							{ html: await inlineLocalImages( html, context.liveSite?.files.read ?? readFile ) },
 							PREVIEW_VIEWPORT,
 							{
 								fullPage: false,
@@ -321,6 +324,10 @@ export function createPresentDesignOptionsTool( {
 					: `The user picked option ${ picked + 1 }: ${ answer }`
 			);
 		},
-		{ settlesPendingWork: true, annotations: LOCAL_CHANGE }
+		{
+			settlesPendingWork: true,
+			title: () => __( 'Present design options' ),
+			annotations: LOCAL_CHANGE,
+		}
 	);
 }

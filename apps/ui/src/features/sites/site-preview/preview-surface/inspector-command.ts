@@ -1,3 +1,4 @@
+import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { INSPECTOR_COMMAND_EVENT } from '@studio/agent/protocol/inspector/page-script';
 import { __ } from '@wordpress/i18n';
 import type { SiteAnnotations } from '@/features/annotations';
@@ -16,16 +17,25 @@ export function buildInspectorCommandScript(
 	element: Element,
 	tool: AnnotationTool
 ): string {
-	const theme = getComputedStyle( element );
 	// Only notes picked on a page. Told about a note on the design system or
 	// in an email, the page would report it off screen and hide its editor.
-	const notes = annotations.notes.filter( ( note ) => note.url );
-	return dispatchCommand( {
+	const notes = annotations.notes.filter(
+		( note ) => note.url && note.url !== DESIGN_SYSTEM_PREVIEW_PATH
+	);
+	return dispatchCommand( getInspectorCommand( { ...annotations, notes }, element, tool ) );
+}
+export function getInspectorCommand(
+	annotations: SiteAnnotations,
+	element: Element,
+	tool: AnnotationTool
+) {
+	const theme = getComputedStyle( element );
+	const { notes } = annotations;
+	return {
 		active: annotations.active,
 		tool,
 		areaSelection: true,
 		busy: !! ( annotations.preparing || annotations.sending ),
-		blockedNavigation: annotations.blockedNavigation ?? 0,
 		editingId: notes.some( ( note ) => note.id === annotations.editingId )
 			? annotations.editingId
 			: null,
@@ -50,11 +60,9 @@ export function buildInspectorCommandScript(
 			theme.getPropertyValue( '--accent-solid' ).trim() ||
 			theme.getPropertyValue( '--accent' ).trim(),
 		onAccent: theme.getPropertyValue( '--accent-foreground' ).trim(),
-		destructive: theme.getPropertyValue( '--destructive' ).trim(),
-		onDestructive: theme.getPropertyValue( '--destructive-foreground' ).trim(),
 		motionDuration: theme.getPropertyValue( '--motion-duration-surface' ).trim(),
 		motionEasing: theme.getPropertyValue( '--motion-ease-enter' ).trim(),
-	} );
+	};
 }
 
 export function buildClearSelectionScript( selectionId: string ): string {

@@ -2,7 +2,7 @@ import fs from 'fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'path';
 import { readFile, writeFile } from 'atomically';
-import { LOCKFILE_STALE_TIME, LOCKFILE_WAIT_TIME } from '@studio/common/constants';
+import { LOCKFILE_WAIT_TIME } from '@studio/common/constants';
 import { importLegacyConfig } from '@studio/common/lib/config/legacy-import';
 import { migrateConfig } from '@studio/common/lib/config/migrations';
 import {
@@ -80,15 +80,17 @@ function isCurrent( raw: RawConfig | null | undefined ): raw is RawConfig {
 }
 
 async function writeRawConfig( raw: RawConfig ): Promise< void > {
+	// Only the user can read it: it holds their sign-ins and API keys.
 	await writeFile( getConfigPath(), JSON.stringify( raw, null, 2 ) + '\n', {
 		encoding: 'utf8',
+		mode: 0o600,
 	} );
 }
 
 async function ensureConfigDirectory(): Promise< void > {
 	const directory = getConfigDirectory();
 	if ( ! fs.existsSync( directory ) ) {
-		fs.mkdirSync( directory, { recursive: true } );
+		fs.mkdirSync( directory, { recursive: true, mode: 0o700 } );
 		await hideDirectoryOnWindows( directory );
 	}
 }
@@ -96,7 +98,7 @@ async function ensureConfigDirectory(): Promise< void > {
 async function withLock< T >( run: () => Promise< T > ): Promise< T > {
 	await ensureConfigDirectory();
 	const lockPath = `${ getConfigPath() }.lock`;
-	await lockFileAsync( lockPath, { wait: LOCKFILE_WAIT_TIME, stale: LOCKFILE_STALE_TIME } );
+	await lockFileAsync( lockPath, { wait: LOCKFILE_WAIT_TIME } );
 	try {
 		return await run();
 	} finally {
@@ -137,16 +139,38 @@ function toStored( name: ConfigSectionName, value: unknown, stored: unknown ): u
 	return [ ...value, ...stored.filter( ( entry ) => ! item.safeParse( entry ).success ) ];
 }
 
-function parseSections( raw: RawConfig ): Config {
-	const config = {} as Record< ConfigSectionName, unknown >;
-	for ( const name of SECTION_NAMES ) {
-		const parsed = CONFIG_SECTIONS[ name ].safeParse( raw[ name ] ?? EMPTY_SECTIONS[ name ] );
-		if ( parsed.success ) {
-			config[ name ] = parsed.data;
-		} else {
-			reportOnce( `Ignored the invalid "${ name }" config section: ${ parsed.error.message }` );
-			config[ name ] = CONFIG_SECTIONS[ name ].parse( EMPTY_SECTIONS[ name ] );
+function validateSection( raw: RawConfig, name: ConfigSectionName ): unknown {
+	const parsed = CONFIG_SECTIONS[ name ].safeParse( raw[ name ] ?? EMPTY_SECTIONS[ name ] );
+	if ( parsed.success ) {
+		return parsed.data;
+	}
+	reportOnce( `Ignored the invalid "${ name }" config section: ${ parsed.error.message }` );
+	return CONFIG_SECTIONS[ name ].parse( EMPTY_SECTIONS[ name ] );
+}
+
+// Validates each section the first time it is read, so a command pays only for the sections it uses.
+function parseSections(
+	raw: RawConfig,
+	onFirstRead?: ( name: ConfigSectionName, value: unknown ) => void
+): Config {
+	const values: Partial< Record< ConfigSectionName, unknown > > = {};
+	const read = ( name: ConfigSectionName ): unknown => {
+		if ( ! ( name in values ) ) {
+			values[ name ] = validateSection( raw, name );
+			onFirstRead?.( name, values[ name ] );
 		}
+		return values[ name ];
+	};
+	const config = {};
+	for ( const name of SECTION_NAMES ) {
+		Object.defineProperty( config, name, {
+			enumerable: true,
+			get: () => read( name ),
+			set: ( value: unknown ) => {
+				read( name );
+				values[ name ] = value;
+			},
+		} );
 	}
 	return config as Config;
 }
@@ -194,11 +218,14 @@ export async function updateConfig< T >(
 	return withLock( () =>
 		insideUpdate.run( true, async () => {
 			const raw = await prepareRaw();
-			const config = parseSections( raw );
-			const before = SECTION_NAMES.map( ( name ) => JSON.stringify( config[ name ] ) );
+			// Only the sections `update` reads can change.
+			const before = new Map< ConfigSectionName, string >();
+			const config = parseSections( raw, ( name, value ) =>
+				before.set( name, JSON.stringify( value ) )
+			);
 			const result = await update( config );
 			const changed = SECTION_NAMES.filter(
-				( name, index ) => JSON.stringify( config[ name ] ) !== before[ index ]
+				( name ) => before.has( name ) && JSON.stringify( config[ name ] ) !== before.get( name )
 			);
 			if ( changed.length ) {
 				for ( const name of changed ) {

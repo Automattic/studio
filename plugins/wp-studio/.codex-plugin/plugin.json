@@ -2,7 +2,7 @@
   "name": "wp-studio",
   "version": "0.1.1",
   "requires_local_executor": true,
-  "description": "Build, design, and manage WordPress sites with WordPress Studio: create local sites with Studio's design workflow, open your Studio and WordPress.com sites from the WordPress tab, preview them, and publish to WordPress.com.",
+  "description": "Build, design, and manage WordPress sites with WordPress Studio: create local sites with its design workflow, open your local and WordPress.com sites from the WordPress tab, preview them, and publish to WordPress.com.",
   "author": {
     "name": "Automattic Inc.",
     "url": "https://automattic.com"
@@ -42,7 +42,7 @@
     "termsOfServiceURL": "https://automattic.com/tos/",
     "defaultPrompt": [
       "Build a WordPress site for my bakery",
-      "Redesign my Studio site",
+      "Redesign my WordPress Studio site",
       "Publish my site to WordPress.com"
     ],
     "brandColor": "#101517",

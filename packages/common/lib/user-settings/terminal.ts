@@ -1,6 +1,14 @@
 import { __ } from '@wordpress/i18n';
 
-export const SUPPORTED_TERMINALS = [ 'terminal', 'iterm', 'warp', 'ghostty' ] as const;
+export const SUPPORTED_TERMINALS = [
+	'terminal',
+	'iterm',
+	'warp',
+	'ghostty',
+	'cmux',
+	'herdr',
+	'rex',
+] as const;
 export type SupportedTerminal = ( typeof SUPPORTED_TERMINALS )[ number ];
 
 // What an unset terminal preference resolves to.
@@ -68,6 +76,24 @@ export const terminalConfig: Record< SupportedTerminal, TerminalConfig > = {
 		platforms: [ 'darwin', 'linux' ],
 		linuxCommands: [ 'ghostty' ],
 		linuxArgs: ( cwd ) => [ `--working-directory=${ cwd }` ],
+	},
+	cmux: {
+		// translators: "cmux" is the brand name for a terminal app and does not need to be translated
+		name: () => __( 'cmux' ),
+		platforms: [ 'darwin' ],
+		linuxCommands: [],
+	},
+	herdr: {
+		// translators: "Herdr" is the brand name for a terminal app and does not need to be translated
+		name: () => __( 'Herdr' ),
+		platforms: [ 'darwin' ],
+		linuxCommands: [],
+	},
+	rex: {
+		// translators: "Rex" is the brand name for a terminal app and does not need to be translated
+		name: () => __( 'Rex' ),
+		platforms: [ 'darwin' ],
+		linuxCommands: [],
 	},
 };
 

@@ -1,31 +1,318 @@
 import {
+	DEFAULT_THINKING_LEVEL,
+	getThinkingOptions,
+	type ThinkingSetting,
+} from '@studio/agent/protocol/thinking';
+import { ModelProviderIcon, useChangePinnedModels } from '@/features/model-presentation';
+import {
+	Button,
+	FieldError,
+	IconButton,
+	Menu,
+	Switch,
+	ReorderableList,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@studio/ds';
+import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
+import { PinIcon, DragHandleIcon, TriangleAlertIcon, UnpinIcon } from '@studio/ds/icons';
+import {
 	getAiModels,
+	THINKING_LEVELS,
 	getProvider,
-	type AiModelId,
+	getProviderAccountLabel,
+	AI_PROVIDER_IDS,
 	type CatalogModel,
 	type ProviderId,
 } from '@studio/providers';
-import { __, _n, sprintf } from '@wordpress/i18n';
-import { useMemo, useRef, useState } from 'react';
-import { useProviderCatalog, useSelectProviderModels } from '@/data/queries/use-ai-settings';
+import { __, sprintf } from '@wordpress/i18n';
+import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
+import { useState, type ReactNode } from 'react';
+import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
+import { useAuthUser } from '@/data/queries/use-auth-user';
 import {
-	Button,
-	Combobox,
-	ComboboxCollection,
-	ComboboxContent,
-	ComboboxGroup,
-	ComboboxGroupLabel,
-	ComboboxItem,
-	ComboboxList,
-	ComboboxTrigger,
-} from '@/lib/ui';
-import { SettingsRow } from './rows';
+	useAiSettings,
+	useProviderCatalog,
+	useSelectProviderModels,
+} from '@/data/queries/use-ai-settings';
+import { errorMessage, toast } from '@/data/app-messages';
+import { SettingsGroup, SettingsSelect } from './rows';
+import styles from './style.module.css';
 import type { ProviderAccount } from '@studio/common/lib/ai-settings';
 
-const NAMED = 3;
+function ModelPinButton( {
+	provider,
+	model,
+	label,
+	enable,
+	disabled,
+	showUnpinIcon,
+}: {
+	provider: ProviderId;
+	model: string;
+	label: string;
+	enable?: () => Promise< unknown >;
+	disabled?: boolean;
+	showUnpinIcon?: boolean;
+} ) {
+	const { data } = useUserPreferences();
+	const { ready, update } = useChangePinnedModels();
+	if ( ! data?.pinnedModels ) return null;
+	const key = provider + ':' + model;
+	const pinned = data.pinnedModels.includes( key );
+	return (
+		<IconButton
+			variant="muted-ghost"
+			aria-description={ model }
+			disabled={ disabled || ! ready }
+			label={ sprintf( pinned ? __( 'Unpin %s' ) : __( 'Pin %s' ), label ) }
+			icon={
+				pinned && showUnpinIcon ? (
+					<UnpinIcon />
+				) : (
+					<PinIcon fill={ pinned ? 'currentColor' : 'none' } />
+				)
+			}
+			onClick={ async () => {
+				if ( pinned ) {
+					update( { key, pinned: false } );
+					return;
+				}
+				try {
+					await enable?.();
+					update( { key, pinned: true } );
+				} catch ( error ) {
+					toast.error( errorMessage( error ) );
+				}
+			} }
+		/>
+	);
+}
+function ModelRow( {
+	id,
+	label,
+	description,
+	needsCredits,
+	children,
+}: {
+	id: string;
+	label: string;
+	description?: string;
+	// A paid model the account has no credits for.
+	needsCredits?: boolean;
+	children: ReactNode;
+} ) {
+	return (
+		<div data-model-row className={ styles.modelChoice }>
+			<span
+				className={ styles.modelLabel }
+				title={ [ description, id ].filter( Boolean ).join( ' · ' ) }
+			>
+				{ label }
+				{ needsCredits && (
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<span
+									role="img"
+									aria-label={ __( 'Needs credits' ) }
+									className={ styles.modelNeedsCredits }
+								/>
+							}
+						>
+							<TriangleAlertIcon />
+						</TooltipTrigger>
+						<TooltipContent>{ __( 'Needs credits' ) }</TooltipContent>
+					</Tooltip>
+				) }
+			</span>
+			{ children }
+		</div>
+	);
+}
+export function FixedProviderModels( {
+	provider,
+	account,
+}: {
+	provider: ProviderId;
+	account: ProviderAccount & { connected: true };
+} ) {
+	return (
+		<div
+			className={ styles.providerModels }
+			data-setting-id={ provider + '-models' }
+			role="group"
+			aria-label={ sprintf(
+				__( '%s models' ),
+				getProviderAccountLabel( provider, account.method )
+			) }
+		>
+			<div>
+				{ getAiModels( provider, account ).map( ( model ) => (
+					<ModelRow key={ model.id } id={ model.id } label={ model.label() }>
+						<ModelPinButton provider={ provider } model={ model.id } label={ model.label() } />
+					</ModelRow>
+				) ) }
+			</div>
+		</div>
+	);
+}
+function PinnedEffort( {
+	modelKey,
+	label,
+	provider,
+}: {
+	modelKey: string;
+	label: string;
+	provider: ProviderId;
+} ) {
+	const { data } = useUserPreferences();
+	const save = useSaveUserPreferences();
+	const local = getProvider( provider ).ai?.local;
+	const options = getThinkingOptions( local );
+	const levels: readonly ThinkingSetting[] = local
+		? [ 'default', ...THINKING_LEVELS ]
+		: THINKING_LEVELS;
+	return (
+		<SettingsSelect
+			label={ sprintf( __( 'Effort for %s' ), label ) }
+			variant="ghost"
+			value={
+				data?.pinnedModelEfforts?.[ modelKey ] ?? ( local ? 'default' : DEFAULT_THINKING_LEVEL )
+			}
+			options={ levels.map( ( value ) => ( {
+				value,
+				label: value === 'default' ? options.default.description : options[ value ].label,
+			} ) ) }
+			disabled={ save.isPending }
+			onChange={ ( level ) =>
+				save.mutate(
+					{ pinnedEffortChange: { key: modelKey, level: level === 'default' ? null : level } },
+					{ onError: ( error ) => toast.error( errorMessage( error ) ) }
+				)
+			}
+		/>
+	);
+}
+export function PinnedModels() {
+	const { data: preferences } = useUserPreferences();
+	const { ready, update } = useChangePinnedModels();
+	const { data } = useAiSettings();
+	const items = AI_PROVIDER_IDS.flatMap( ( provider ) => {
+		const account = data?.accounts[ provider ];
+		return account?.connected
+			? getAiModels( provider, account ).map( ( model ) => ( {
+					key: provider + ':' + model.id,
+					id: model.id,
+					supportsEffort: model.thinking !== false,
+					provider,
+					label: model.label(),
+					providerLabel: getProviderAccountLabel( provider, account.method ),
+					providerMethod: account.method,
+			  } ) )
+			: [];
+	} );
+	const visible = ( preferences?.pinnedModels ?? [] ).flatMap(
+		( key ) => items.find( ( item ) => item.key === key ) ?? []
+	);
+	if ( ! visible.length ) return null;
+	const reorderable = ready && visible.length > 1;
+	const ModelLead = visible.length > 1 ? 'button' : 'div';
+	return (
+		<SettingsGroup
+			title={ __( 'Pinned' ) }
+			description={ __( 'Reorder the models you want quick access to in the composer.' ) }
+		>
+			<ReorderableList
+				className={ styles.pinnedModels }
+				items={ visible }
+				getItemId={ ( item ) => item.key }
+				getItemLabel={ ( item ) => item.label }
+				disabled={ ! reorderable }
+				handleSelector="[data-model-handle]"
+				itemClassName={ styles.pinnedModelItem }
+				previewClassName={ styles.pinnedModelItem }
+				reorderOnDrag
+				portalPreview
+				onReorder={ ( order ) => update( { order } ) }
+				renderItem={ (
+					{ key, id, provider, label, providerLabel, providerMethod, supportsEffort },
+					props
+				) => (
+					<li key={ key } { ...props }>
+						<div className={ styles.pinnedModelRow }>
+							<ModelLead
+								type={ visible.length > 1 ? 'button' : undefined }
+								disabled={ visible.length > 1 && ! ready }
+								className={ styles.pinnedModelLead }
+								data-model-handle={ reorderable || undefined }
+								aria-label={ visible.length > 1 ? sprintf( __( 'Reorder %s' ), label ) : undefined }
+								aria-description={
+									visible.length > 1
+										? __( 'Drag to reorder, or use the Up and Down arrow keys.' )
+										: undefined
+								}
+								aria-keyshortcuts={ reorderable ? 'ArrowUp ArrowDown' : undefined }
+								title={ label + ' · ' + providerLabel }
+							>
+								{ visible.length > 1 && (
+									<span className={ styles.pinnedModelGrip }>
+										<DragHandleIcon />
+									</span>
+								) }
+								<ModelProviderIcon
+									provider={ provider }
+									method={ providerMethod }
+									className={ styles.pinnedModelIcon }
+								/>
+								<span className={ styles.modelLabel }>
+									{ label }
+									<span className={ styles.modelProviderName }>{ providerLabel }</span>
+								</span>
+							</ModelLead>
+							<div className={ styles.modelActions }>
+								{ supportsEffort && (
+									<PinnedEffort provider={ provider } modelKey={ key } label={ label } />
+								) }
+								<ModelPinButton provider={ provider } model={ id } label={ label } showUnpinIcon />
+							</div>
+						</div>
+					</li>
+				) }
+			/>
+		</SettingsGroup>
+	);
+}
 
-// Which of a connected provider's models chat offers, checked in a list of its catalog. Each
-// change saves right away and shows before it lands.
+export function ResetModelsMenuItem( {
+	provider,
+	account,
+}: {
+	provider: ProviderId;
+	account: ProviderAccount & { connected: true };
+} ) {
+	const catalog = useProviderCatalog( provider );
+	const save = useSelectProviderModels( provider );
+	const recommended = catalog.data?.filter( ( model ) => model.recommended ) ?? [];
+	const selected = getAiModels( provider, account );
+	if (
+		! recommended.length ||
+		( recommended.length === selected.length &&
+			recommended.every( ( model, i ) => model.id === selected[ i ].id ) )
+	)
+		return null;
+	return (
+		<Menu.Item
+			onClick={ () =>
+				save.mutate( recommended, { onError: ( error ) => toast.error( errorMessage( error ) ) } )
+			}
+		>
+			{ __( 'Reset to recommended' ) }
+		</Menu.Item>
+	);
+}
+
 export function ProviderModels( {
 	provider,
 	account,
@@ -34,115 +321,126 @@ export function ProviderModels( {
 	account: ProviderAccount & { connected: true };
 } ) {
 	const catalog = useProviderCatalog( provider );
+	const [ expanded, setExpanded ] = useState( false );
 	const select = useSelectProviderModels( provider );
-	const [ picking, setPicking ] = useState< AiModelId[] >();
-	const triggerRef = useRef< HTMLButtonElement >( null );
-	const offered = getAiModels( provider, account );
-	const ids = picking ?? offered.map( ( { id } ) => id );
-	const recommended = catalog.data?.filter( ( model ) => model.recommended ) ?? [];
+	const [ pending, setPending ] = useState< CatalogModel[] >();
+	const models = catalog.data ?? [];
+	const byId = new Map( models.map( ( model ) => [ model.id, model ] ) );
+	const selected =
+		pending ??
+		getAiModels( provider, account ).map(
+			( model ) =>
+				byId.get( model.id ) ?? {
+					id: model.id,
+					label: model.label(),
+					supportsImages:
+						account.models?.find( ( item ) => item.id === model.id )?.supportsImages ?? false,
+				}
+		);
+	const enabled = new Set( selected.map( ( model ) => model.id ) );
+	const available = models.filter( ( model ) => ! enabled.has( model.id ) );
+	const { data: quota } = useStudioAssistantQuota();
+	const { data: authUser } = useAuthUser();
+	// Until the quota loads, nothing is known to be out of reach.
+	const canUsePaidTiers = ! quota || canUsePaidAiModels( quota, authUser?.email );
 
-	const pick = ( models: CatalogModel[] ) => {
-		const next = models.map( ( { id } ) => id );
-		if ( ! next.length ) {
-			return;
-		}
-		setPicking( next );
-		select.mutate( models, {
-			onSettled: () => setPicking( ( current ) => ( current === next ? undefined : current ) ),
+	const choices = [
+		...selected,
+		...available.filter( ( model ) => expanded || model.recommended ),
+	];
+	const visible =
+		provider === 'wpcom' && models.length
+			? models
+			: choices.sort(
+					( a, b ) =>
+						Number( !! byId.get( b.id )?.recommended ) -
+							Number( !! byId.get( a.id )?.recommended ) || a.label.localeCompare( b.label )
+			  );
+	function save( next: CatalogModel[] ) {
+		setPending( next );
+		select.mutate( next, {
+			onSettled: () => setPending( ( current ) => ( current === next ? undefined : current ) ),
 		} );
-	};
-
-	const groups = useMemo( () => {
-		const models = catalog.data ?? [];
-		return [
-			{ value: __( 'Recommended' ), items: models.filter( ( model ) => model.recommended ) },
-			{ value: __( 'All models' ), items: models.filter( ( model ) => ! model.recommended ) },
-		].filter( ( group ) => group.items.length );
-	}, [ catalog.data ] );
-
-	const labelOf = ( id: AiModelId ) =>
-		catalog.data?.find( ( model ) => model.id === id )?.label ??
-		offered.find( ( model ) => model.id === id )?.label() ??
-		id;
-	const names = ids.slice( 0, NAMED ).map( labelOf ).join( ', ' );
-	const others = ids.length - NAMED;
-
+	}
 	return (
-		<SettingsRow
-			title={ __( 'Models' ) }
-			settingId={ `${ provider }-models` }
-			description={
-				others > 0
-					? sprintf(
-							/* translators: 1: model names, 2: how many more models */
-							_n( '%1$s and %2$d other', '%1$s and %2$d others', others ),
-							names,
-							others
-					  )
-					: names
-			}
-			error={ ( catalog.error ?? select.error )?.message }
+		<div
+			className={ styles.providerModels }
+			data-setting-id={ provider + '-models' }
+			role="group"
+			aria-label={ sprintf(
+				__( '%s models' ),
+				getProviderAccountLabel( provider, account.method )
+			) }
 		>
-			<Combobox
-				items={ groups }
-				multiple
-				value={ catalog.data?.filter( ( model ) => ids.includes( model.id ) ) ?? [] }
-				onValueChange={ pick }
-				isItemEqualToValue={ ( item: CatalogModel, value: CatalogModel ) => item.id === value.id }
-				itemToStringLabel={ ( item: CatalogModel ) => item.label }
-			>
-				<ComboboxTrigger
-					ref={ triggerRef }
-					aria-label={ sprintf(
-						/* translators: %s: a service name such as OpenRouter */
-						__( '%s models' ),
-						getProvider( provider ).label
-					) }
-				>
-					{ sprintf(
-						/* translators: %d: number of models */
-						_n( '%d model', '%d models', ids.length ),
-						ids.length
-					) }
-				</ComboboxTrigger>
-				<ComboboxContent
-					anchor={ triggerRef }
-					searchLabel={ __( 'Search models' ) }
-					empty={ catalog.isLoading ? __( 'Loading models…' ) : __( 'No models found.' ) }
-					footer={
-						recommended.length > 0 && ids.join() !== recommended.map( ( { id } ) => id ).join() ? (
-							<Button variant="ghost" size="sm" onClick={ () => pick( recommended ) }>
-								{ __( 'Reset to recommended' ) }
-							</Button>
-						) : null
-					}
-				>
-					<ComboboxList>
-						{ ( group: ( typeof groups )[ number ] ) => (
-							<ComboboxGroup key={ group.value } items={ group.items }>
-								<ComboboxGroupLabel>{ group.value }</ComboboxGroupLabel>
-								<ComboboxCollection>
-									{ ( model: CatalogModel ) => (
-										<ComboboxItem
-											key={ model.id }
-											value={ model }
-											description={
-												model.supportsImages
-													? model.details
-													: [ model.details, __( 'Can’t see screenshots' ) ]
-															.filter( Boolean )
-															.join( ' · ' )
-											}
-										>
-											{ model.label }
-										</ComboboxItem>
-									) }
-								</ComboboxCollection>
-							</ComboboxGroup>
-						) }
-					</ComboboxList>
-				</ComboboxContent>
-			</Combobox>
-		</SettingsRow>
+			<div>
+				{ visible.map( ( model ) => {
+					const index = selected.findIndex( ( item ) => item.id === model.id );
+					return (
+						<ModelRow
+							key={ model.id }
+							id={ model.id }
+							label={ model.label }
+							needsCredits={
+								! canUsePaidTiers &&
+								!! getProvider( provider ).ai?.models.find( ( { id } ) => id === model.id )
+									?.requiresPaidAiCredits
+							}
+							description={
+								provider !== 'wpcom'
+									? [
+											model.label,
+											model.details,
+											model.supportsImages ? '' : __( 'Can’t see screenshots' ),
+									  ]
+											.filter( Boolean )
+											.join( ' · ' )
+									: undefined
+							}
+						>
+							<Switch
+								aria-label={ model.label }
+								checked={ index >= 0 }
+								disabled={
+									select.isPending || ! catalog.data || ( index >= 0 && selected.length === 1 )
+								}
+								onCheckedChange={ ( checked ) =>
+									save(
+										checked
+											? [ ...selected, model ]
+											: selected.filter( ( item ) => item.id !== model.id )
+									)
+								}
+							/>
+							<ModelPinButton
+								provider={ provider }
+								model={ model.id }
+								label={ model.label }
+								disabled={ select.isPending || ! catalog.data }
+								enable={
+									index < 0 ? () => select.mutateAsync( [ ...selected, model ] ) : undefined
+								}
+							/>
+						</ModelRow>
+					);
+				} ) }
+				{ ( expanded || available.some( ( model ) => ! model.recommended ) ) && (
+					<div className={ styles.modelChoice }>
+						<Button
+							variant="inline-text"
+							size="inline"
+							highlightOnToggle={ false }
+							aria-expanded={ expanded }
+							onClick={ () => setExpanded( ! expanded ) }
+						>
+							{ expanded ? __( 'Show fewer' ) : __( 'Show more' ) }
+						</Button>
+					</div>
+				) }
+			</div>
+			{ expanded && ! visible.length && <span>{ __( 'No models found.' ) }</span> }
+			{ ( catalog.error ?? select.error ) && (
+				<FieldError>{ ( catalog.error ?? select.error )?.message }</FieldError>
+			) }
+		</div>
 	);
 }

@@ -6,17 +6,17 @@ import {
 	hasComposerAttachmentVisualPreview,
 	watchComposerAttachmentTextScroll,
 } from '@studio/agent/protocol/composer-attachment-preview';
-import { __, sprintf } from '@wordpress/i18n';
-import { useLayoutEffect, useRef } from 'react';
-import { AnnotationReviewChip } from '@/features/annotations';
-import { StickerIcon } from '@/lib/icons';
 import {
 	AttachmentChip as AttachmentChipSurface,
 	AttachmentChipTrigger,
 	AttachmentRemoveButton,
 	Popover,
-} from '@/lib/ui';
-import { getComposerFileIcon } from './file-icon';
+	Spinner,
+} from '@studio/ds';
+import { AttachmentIcon, StickerIcon } from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { useLayoutEffect, useRef } from 'react';
+import { AnnotationReviewChip } from '@/features/annotations';
 import styles from './style.module.css';
 import type { ComposerAttachment } from '@/data/use-composer-attachments';
 
@@ -46,13 +46,15 @@ function renderAttachmentVisual( attachment: ComposerAttachment ) {
 	return textPreview ? <AttachmentTextPreview text={ textPreview } /> : null;
 }
 
-function AttachmentChip( {
+export function ComposerAttachmentChip( {
 	attachment,
-	isAnnotations,
+	isAnnotations = false,
+	disabled,
 	onRemove,
 }: {
 	attachment: ComposerAttachment;
-	isAnnotations: boolean;
+	isAnnotations?: boolean;
+	disabled?: boolean;
 	onRemove: () => void;
 } ) {
 	const imageSrc = attachment.kind === 'image' ? getComposerAttachmentImageSrc( attachment ) : null;
@@ -81,7 +83,11 @@ function AttachmentChip( {
 						<img className={ styles.attachmentThumb } src={ imageSrc } alt="" />
 					) : (
 						<>
-							{ isAnnotations ? <StickerIcon /> : getComposerFileIcon( attachment ) }
+							{ isAnnotations ? (
+								<StickerIcon />
+							) : (
+								<AttachmentIcon kind={ attachment.kind } mimeType={ attachment.mimeType } />
+							) }
 							<span className={ styles.attachmentName }>{ attachment.name }</span>
 						</>
 					) }
@@ -109,7 +115,12 @@ function AttachmentChip( {
 					</div>
 				</Popover.Popup>
 			</Popover.Root>
-			<AttachmentRemoveButton label={ __( 'Remove attachment' ) } onClick={ onRemove } />
+			<AttachmentRemoveButton
+				variant={ isAnnotations ? 'inset' : undefined }
+				label={ __( 'Remove attachment' ) }
+				disabled={ disabled }
+				onClick={ onRemove }
+			/>
 		</>
 	);
 	return imageSrc ? (
@@ -117,20 +128,34 @@ function AttachmentChip( {
 			{ content }
 		</li>
 	) : (
-		<AttachmentChipSurface render={ <li /> } aria-label={ label }>
+		<AttachmentChipSurface
+			variant={ isAnnotations ? 'outline' : undefined }
+			render={ <li /> }
+			aria-label={ label }
+		>
 			{ content }
 		</AttachmentChipSurface>
 	);
 }
 
+export function PendingImageAttachments( { count }: { count: number } ) {
+	return Array.from( { length: count }, ( _, index ) => (
+		<li key={ index } className={ styles.attachment } data-pending>
+			<Spinner aria-label={ __( 'Attaching image…' ) } />
+		</li>
+	) );
+}
+
 export function AttachmentChips( {
 	attachments,
+	pendingDroppedImages = 0,
 	annotationsAttachment,
 	annotationSiteId,
 	onRemove,
 }: {
 	annotationSiteId?: string;
 	attachments: ComposerAttachment[];
+	pendingDroppedImages?: number;
 	annotationsAttachment: ComposerAttachment | null;
 	onRemove: ( attachment: ComposerAttachment ) => void;
 } ) {
@@ -150,7 +175,7 @@ export function AttachmentChips( {
 						onRemove={ () => onRemove( attachment ) }
 					/>
 				) : (
-					<AttachmentChip
+					<ComposerAttachmentChip
 						key={ attachment.id }
 						attachment={ attachment }
 						isAnnotations={ attachment === annotationsAttachment }
@@ -158,6 +183,7 @@ export function AttachmentChips( {
 					/>
 				)
 			) }
+			<PendingImageAttachments count={ pendingDroppedImages } />
 		</ul>
 	);
 }

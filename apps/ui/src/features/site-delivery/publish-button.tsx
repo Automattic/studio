@@ -1,39 +1,7 @@
+import { useTourProgress } from '@/data/queries/use-tour-progress';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getQualifyingLiveSites } from '@studio/common/lib/live-preview-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import {
-	getProvider,
-	getProviderSites,
-	type ProviderSites,
-	type SiteCreationVisibility,
-	type SitesProviderId,
-} from '@studio/providers';
-import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
-import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { dismissToast, toast } from '@/data/app-messages';
-import { useConnector, type SiteDetails, type Snapshot, SyncSite } from '@/data/core';
-import { useAiSettings, useSpacefastConnection } from '@/data/queries/use-ai-settings';
-import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
-import {
-	accountSitesQueryKey,
-	publishTargetQueryKey,
-	remotePublishTargetKey,
-	remoteSitesQueryKey,
-} from '@/data/queries/use-remote-sites';
-import { useSiteVisibility } from '@/data/queries/use-site-visibility';
-import { useIsSiteBusy } from '@/data/queries/use-sites';
-import { usePushSite, useSyncNoticeVisibility } from '@/data/queries/use-sync-site';
-import { useUserPreferences } from '@/data/queries/use-user-preferences';
-import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
-import { getSnapshotHostname, getSnapshotUrl } from '@/data/snapshot-url';
-import { useSiteSyncActivity } from '@/data/sync-activity';
-import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
-import { useOpenSettings } from '@/data/use-open-settings';
-import { SpacefastConnectDialog } from '@/features/account';
-import { PreviewManagementDialog, type PreviewManagementAction } from '@/features/sharing';
-import { clearPublishSetupError, retryPublishSetup, usePublishSetupError } from '@/features/sync';
-import { useOffline, useSubmitFeedback } from '@/lib/hooks';
-import { GlobeIcon, PlusIcon, ExternalLinkIcon, ChevronRightIcon } from '@/lib/icons';
 import {
 	Alert,
 	AlertTitle,
@@ -44,10 +12,6 @@ import {
 	Popover,
 	Skeleton,
 	Spinner,
-	Tooltip,
-	TooltipTrigger,
-	TooltipContent,
-	AlertDialog,
 	Dialog,
 	Select,
 	SelectContent,
@@ -59,9 +23,44 @@ import {
 	DialogTitle,
 	DialogDescription,
 	DialogFooter,
-} from '@/lib/ui';
-import { ChangesIcon } from './changes-icon';
-import { ConnectSiteIcon } from './connection-icons';
+} from '@studio/ds';
+import { useOffline, useSubmitFeedback } from '@studio/ds/hooks';
+import { PlusIcon, ExternalLinkIcon, ChevronRightIcon, PlugsConnectedIcon } from '@studio/ds/icons';
+import {
+	getProvider,
+	getProviderSites,
+	type ProviderSites,
+	type SiteCreationVisibility,
+	type SitesProviderId,
+} from '@studio/providers';
+import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
+import { __, sprintf } from '@wordpress/i18n';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { dismissToast, toast } from '@/data/app-messages';
+import { getProviderUi } from '@studio/providers/ui';
+import { useConnector, type SiteDetails, type Snapshot, SyncSite } from '@/data/core';
+import { useAiSettings, useSpacefastConnection } from '@/data/queries/use-ai-settings';
+import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
+import {
+	accountSitesQueryKey,
+	publishTargetQueryKey,
+	remotePublishTargetKey,
+	remoteSitesQueryKey,
+	useConnectedHostingProviders,
+} from '@/data/queries/use-remote-sites';
+import { useSiteVisibility } from '@/data/queries/use-site-visibility';
+import { useIsSiteBusy } from '@/data/queries/use-sites';
+import { usePushSite, useSyncNoticeVisibility } from '@/data/queries/use-sync-site';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
+import { getSnapshotHostname, getSnapshotUrl } from '@/data/snapshot-url';
+import { useSiteSyncActivity } from '@/data/sync-activity';
+import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
+import { useOpenSettings } from '@/data/use-open-settings';
+import { SpacefastConnectDialog } from '@/features/account';
+import { PreviewManagementDialog, type PreviewManagementAction } from '@/features/sharing';
+import { clearPublishSetupError, retryPublishSetup, usePublishSetupError } from '@/features/sync';
 import { DestinationActionsMenu } from './destination-actions-menu';
 import { DestinationChooser } from './destination-chooser';
 import { DestinationRow } from './destination-row';
@@ -72,22 +71,21 @@ import {
 	PreviewAccessControl,
 	SiteCreationAccessControl,
 } from './hosted-access-control';
+import { HostedSiteRows } from './hosted-site-rows';
 import { LiveSiteAction } from './live-site-action';
 import { isNewDestination } from './new-destination';
-import { PlanIcon } from './plan-icon';
 import { PreviewExpiry } from './preview-expiry';
 import { PreviewOverwriteConfirmation } from './preview-overwrite-confirmation';
 import { PreviewTransferActions } from './preview-transfer-actions';
-import {
-	ProviderPicker,
-	rememberPublishProvider,
-	orderedPublishProviders,
-} from './provider-picker';
+import { ProviderPicker, rememberPublishProvider, defaultPublishProvider } from './provider-picker';
 import { PublishedTime } from './published-time';
 import { PullPreviewDialog } from './pull-preview-dialog';
 import { getShareViewTitle, shareEntryView } from './share-view';
+import { SiteAddressRow } from './site-address-row';
+import { SiteDeliveryPanel, SiteDeliveryTrigger } from './site-delivery-panel';
 import { SiteDeliveryStep } from './site-delivery-step';
 import styles from './style.module.css';
+import { SelectRow } from './select-row';
 import { usePublishNavigation } from './use-publish-navigation';
 import { usePublishPreview } from './use-publish-preview';
 import { usePublishTargets, type PublishTarget } from './use-publish-targets';
@@ -97,6 +95,7 @@ type PullRequest = { provider?: SitesProviderId; remoteSiteId?: string | number 
 type PendingPublishSignIn = { siteId: string; view: ShareView; publicPreviewKey?: string };
 
 const PUBLISH_SIGN_IN_KEY = 'studio-publish-sign-in';
+const noNewSiteInput: Record< string, string > = {};
 
 function readPendingSignIn(): PendingPublishSignIn | undefined {
 	try {
@@ -118,17 +117,10 @@ function storePendingSignIn( pending?: PendingPublishSignIn ) {
 	}
 }
 
-export function PublishButton( {
-	site,
-	variant = 'accent',
-}: {
-	site: SiteDetails;
-	variant?: 'accent' | 'outline';
-} ) {
+export function PublishButton( { site }: { site: SiteDetails } ) {
 	const connector = useConnector();
 	const client = useQueryClient();
 	const trigger = useRef< HTMLButtonElement >( null );
-	const anchor = useRef< HTMLSpanElement >( null );
 	const [ open, setOpen ] = useState( false );
 	const [ showingSpacefast, setShowingSpacefast ] = useState( false );
 	const spacefastVisible = useRef( false );
@@ -144,21 +136,19 @@ export function PublishButton( {
 		contentView.kind === 'details' ? contentView.previewSiteId : undefined
 	);
 	const user = useAuthUser();
+	const { data: progress } = useTourProgress();
 	const accounts = useAiSettings();
 	const { data: preferences } = useUserPreferences();
 	const openSettings = useOpenSettings();
 	const accountsReady = user.data !== undefined && accounts.data !== undefined;
 	const accountsFailed = ! accountsReady && ( user.isError || accounts.isError );
-	const connectedProviders = targets.providers.filter( ( provider ) =>
-		getProvider( provider ).account.methods.some( ( method ) => method.kind === 'redirect' )
-			? !! user.data
-			: accounts.data?.accounts[ provider ].connected
-	);
+	const { connected: connectedProviders } = useConnectedHostingProviders( targets.providers );
 	const stagedSite = useRef< {
 		provider: SitesProviderId;
 		siteId: string;
 		remote: ProviderSites[ SitesProviderId ];
 		visibility?: SiteCreationVisibility;
+		input: Record< string, string >;
 	} >( undefined );
 	const [ preparing, setPreparing ] = useState< 'checkout' | 'create' | 'confirm' >();
 	const publishingNewSite = preparing === 'create' || preparing === 'confirm';
@@ -248,8 +238,6 @@ export function PublishButton( {
 		open && view.kind === 'details' && !! snapshot,
 		open || !! snapshot
 	);
-	const links = remote && descriptor?.describe( remote ).links;
-	const visibilityLink = links?.find( ( link ) => link.role === 'visibility' );
 	const visibility = useSiteVisibility(
 		selected?.provider ?? targets.providers[ 0 ],
 		remote?.id,
@@ -273,7 +261,7 @@ export function PublishButton( {
 		( defaultProvider && connectedProviders.includes( defaultProvider )
 			? defaultProvider
 			: undefined ) ??
-		orderedPublishProviders( connectedProviders )[ 0 ] ??
+		defaultPublishProvider( connectedProviders ) ??
 		targets.providers[ 0 ];
 	const emptyDescriptor = getProviderSites( emptyDestination );
 	useEffect( () => {
@@ -303,13 +291,22 @@ export function PublishButton( {
 	const panelTitle = accountsReady ? getShareViewTitle( view, selected ) : __( 'Publish' );
 	const destinationProvider = selected?.provider ?? emptyDestination;
 	const connection = targets.connectionState( destinationProvider );
+	const { learnMoreUrl } = getProviderSites( destinationProvider ).intro;
 	const connectionUnavailable = ! selected && connection.unavailable;
 	const canCreate = ! selected && emptyDescriptor.newSite === 'create';
 	const [ requestedVisibility, setRequestedVisibility ] = useState< SiteCreationVisibility >();
+	const [ newSiteInput, setNewSiteInput ] = useState( noNewSiteInput );
+	const canCreateHere = canCreate && connectedProviders.includes( emptyDestination );
+	const { NewSiteRows } = getProviderUi( emptyDestination );
+	const runSitesAction = useCallback(
+		( action: string, input?: Record< string, string > ) =>
+			connector.runSitesAction( destinationProvider, action, input ),
+		[ connector, destinationProvider ]
+	);
 	const creationPolicy = useQuery( {
-		queryKey: [ 'site-creation-visibility', emptyDestination ],
-		queryFn: () => connector.getSiteCreationVisibility( emptyDestination ),
-		enabled: open && canCreate && connectedProviders.includes( emptyDestination ),
+		queryKey: [ 'site-creation-visibility', emptyDestination, newSiteInput ],
+		queryFn: () => connector.getSiteCreationVisibility( emptyDestination, newSiteInput ),
+		enabled: open && canCreateHere,
 		retry: false,
 		meta: { persist: false },
 	} );
@@ -333,7 +330,7 @@ export function PublishButton( {
 		)
 			return false;
 		const sites = getProviderSites( target.provider );
-		return !! sites.pull && ! sites.issue( target.remote, 'pull' );
+		return !! sites.pull && ! sites.issue?.( target.remote, 'pull' );
 	};
 	const pullTarget =
 		pullRequest &&
@@ -370,17 +367,20 @@ export function PublishButton( {
 	const [ previewsBeforeCreation, setPreviewsBeforeCreation ] = useState< Set< number > >();
 	const activePreviewCreation = useRef< Set< number > >( undefined );
 	const [ previewAction, setPreviewAction ] = useState< PreviewManagementAction | null >( null );
-	const [ removeTarget, setRemoveTarget ] = useState< PublishTarget >();
+	const [ removeTarget, setRemoveTarget ] = useState< {
+		target: PublishTarget;
+		hostname?: string;
+	} >();
 	const [ pullPreview, setPullPreview ] = useState< {
 		snapshot: Snapshot;
 		name: string;
 		provider: SitesProviderId;
 	} >();
+	const previewSiteSelect = useRef< HTMLButtonElement >( null );
 	const destinationTrigger = useRef< HTMLButtonElement >( null );
 	const targetActionsTrigger = useRef< HTMLButtonElement >( null );
 	const addDestinationTrigger = useRef< HTMLButtonElement >( null );
 	const connectExistingSiteTrigger = useRef< HTMLButtonElement >( null );
-	const linkedSiteTrigger = useRef< HTMLButtonElement >( null );
 	const pullButton = useRef< HTMLButtonElement >( null );
 	const updateButton = useRef< HTMLButtonElement >( null );
 	const transferOrigin = useRef< 'pull' | 'update' | 'menu' | 'trigger' >( 'menu' );
@@ -395,11 +395,12 @@ export function PublishButton( {
 			  targetActionsTrigger.current ??
 			  trigger.current;
 	const publishMain = useRef< HTMLDivElement >( null );
-	const showExistingSite = () => {
+	const showExistingSite = ( provider?: SitesProviderId ) => {
 		if ( view.kind === 'setup' || view.kind === 'chooser' )
 			navigate(
 				{
 					kind: 'existing',
+					provider,
 					returnTo:
 						view.kind === 'chooser'
 							? { ...view, autoSelectPreview: undefined, focusKey: 'connect-existing' }
@@ -420,17 +421,8 @@ export function PublishButton( {
 	};
 	const backFromDetails = () => {
 		if ( view.kind !== 'details' || ! view.returnTo ) return;
-		const parent = view.returnTo;
 		preview.cancelOverwrite();
-		if ( parent.kind !== 'chooser' ) {
-			const target = targets.findTarget( parent.targetKey );
-			if ( target ) targets.select( target );
-		}
-		navigate(
-			parent,
-			'back',
-			parent.kind !== 'chooser' ? () => linkedSiteTrigger.current?.focus() : undefined
-		);
+		navigate( view.returnTo, 'back' );
 	};
 	const backFromPreviewSetup = () => {
 		if ( contentView.kind !== 'setup' || ! contentView.returnTo ) return;
@@ -443,6 +435,7 @@ export function PublishButton( {
 		);
 		setPublicPreviewKey( undefined );
 		setRequestedVisibility( undefined );
+		setNewSiteInput( noNewSiteInput );
 		setFailure( undefined );
 	};
 	const showDestinationSetup = () => {
@@ -450,6 +443,7 @@ export function PublishButton( {
 		publishMain.current?.focus();
 		setPublicPreviewKey( undefined );
 		setRequestedVisibility( undefined );
+		setNewSiteInput( noNewSiteInput );
 		setFailure( undefined );
 		navigate( { kind: 'setup', returnTo: contentView }, 'forward' );
 	};
@@ -485,6 +479,7 @@ export function PublishButton( {
 		setPublicPreviewKey( undefined );
 		if ( ! publishingNewSite ) {
 			setRequestedVisibility( undefined );
+			setNewSiteInput( noNewSiteInput );
 			if ( selected ) setPublishProvider( undefined );
 		}
 	};
@@ -556,8 +551,6 @@ export function PublishButton( {
 	const upToDate = ! newDestination && targets.selectedStatus?.data?.localChanged === false;
 	const url = snapshot ? getSnapshotUrl( snapshot ) : remoteUrl;
 	const hostname = url ? new URL( url ).hostname : undefined;
-	const addDomain = links?.find( ( link ) => link.role === 'add-domain' );
-	const spacefastSecondaryUrl = addDomain?.url ?? getProvider( 'spacefast' ).learnMoreUrl;
 	const publicDestination = snapshot ? selected!.provider : emptyDestination;
 	const publicDescriptor = getProviderSites( publicDestination );
 	const publicProviderLabel = getProvider( publicDestination ).label;
@@ -569,18 +562,6 @@ export function PublishButton( {
 			: !! publicDescriptor.previews );
 	const previewAccessKey = selected?.key ?? emptyDestination;
 	const previewPublicSelected = showPreviewAccess && publicPreviewKey === previewAccessKey;
-	const wpcomSite = selected?.provider === 'wpcom' ? ( remote as SyncSite | undefined ) : undefined;
-	const paidSite =
-		wpcomSite?.hasPaidPlan === true && ! wpcomSite.isPressable ? wpcomSite : undefined;
-	const planUrl = paidSite
-		? `https://wordpress.com/plans/my-plan/${ new URL( paidSite.url ).hostname }`
-		: undefined;
-	const linkedSite =
-		snapshot?.liveSiteId &&
-		targets.siteTargets.find(
-			( target ) =>
-				target.provider === selected?.provider && target.remote?.id === snapshot.liveSiteId
-		);
 	const openingCheckout = ! remote && preparing === 'checkout';
 	const openingDescription = sprintf(
 		/* translators: %s: hosting provider name. */
@@ -600,7 +581,7 @@ export function PublishButton( {
 		setPullRequest( undefined );
 	};
 	const select = ( target: PublishTarget ) => {
-		if ( contentView.kind !== 'chooser' && contentView.kind !== 'details' ) return;
+		if ( contentView.kind !== 'chooser' ) return;
 		activePreviewCreation.current = undefined;
 		preview.cancelOverwrite();
 		setPullRequest( undefined );
@@ -610,8 +591,7 @@ export function PublishButton( {
 				kind: 'details',
 				targetKey: target.key,
 				previewSiteId: target.snapshot?.atomicSiteId,
-				returnTo:
-					contentView.kind === 'chooser' ? { kind: 'chooser', focusKey: target.key } : contentView,
+				returnTo: { kind: 'chooser', focusKey: target.key },
 			},
 			'forward'
 		);
@@ -667,10 +647,13 @@ export function PublishButton( {
 		provider: SitesProviderId,
 		{
 			visibility,
+			input = noNewSiteInput,
 			entryPoint = 'publish',
 		}: {
 			visibility?: SiteCreationVisibility;
-			entryPoint?: 'publish' | 'launch';
+			input?: Record< string, string >;
+			// Which button opened checkout: Publish, Launch, or Continue.
+			entryPoint?: 'publish' | 'launch' | 'continue';
 		} = {}
 	) => {
 		const sites = getProviderSites( provider );
@@ -691,10 +674,20 @@ export function PublishButton( {
 					return;
 				}
 				clearPublishSetupError( site.id );
-				void connector.trackEvent( TRACKS_EVENTS.SYNC_PUBLISH_SITE, { entry_point: entryPoint } );
+				void connector.trackEvent(
+					TRACKS_EVENTS.SYNC_PUBLISH_SITE,
+					{
+						entry_point: entryPoint,
+						// Checkout for a preview's site: the preview is the WordPress.com site bought.
+						...( snapshot ? { blog_id: snapshot.atomicSiteId } : {} ),
+					},
+					site.id
+				);
 				if ( ! snapshot ) {
-					void connector.watchForPublishedSite?.( site.id ).catch( () => {
-						toast.error( __( 'Could not watch for your new site. Please try again.' ) );
+					void connector.watchForPublishedSite?.( site.id ).catch( ( error ) => {
+						toast.error( __( 'Couldn’t watch for your new site' ), {
+							description: getErrorMessage( error ),
+						} );
 					} );
 				}
 				await connector.openExternalUrl( checkoutUrl );
@@ -704,10 +697,16 @@ export function PublishButton( {
 				const remote =
 					staged?.siteId === site.id &&
 					staged.provider === provider &&
-					staged.visibility === visibility
+					staged.visibility === visibility &&
+					staged.input === input
 						? staged.remote
-						: await connector.createRemoteSite( provider, site.id, site.name, visibility, false );
-				stagedSite.current = { provider, siteId: site.id, remote, visibility };
+						: await connector.createRemoteSite(
+								provider,
+								site.id,
+								{ name: site.name, visibility, input },
+								false
+						  );
+				stagedSite.current = { provider, siteId: site.id, remote, visibility, input };
 				dismissToast( creationErrorNotice );
 				try {
 					await push.mutateAsync( { provider, siteId: site.id, remoteSiteId: remote.id } );
@@ -733,8 +732,7 @@ export function PublishButton( {
 			}
 		} catch ( error ) {
 			if ( sites.newSite === 'create' ) void creationPolicy.refetch();
-			const message =
-				error instanceof Error ? error.message : __( 'Could not publish. Please try again.' );
+			const message = getErrorMessage( error );
 			if ( sites.newSite === 'create' ) {
 				showCreationFeedback();
 				toast.error( __( 'Publishing didn’t finish' ), {
@@ -743,7 +741,7 @@ export function PublishButton( {
 					durationMs: 0,
 				} );
 			} else {
-				setFailure( message );
+				setFailure( message ?? __( 'Could not publish. Please try again.' ) );
 			}
 		} finally {
 			setPreparing( createdSite ? 'confirm' : undefined );
@@ -752,6 +750,7 @@ export function PublishButton( {
 	const chooseProvider = ( provider: SitesProviderId ) => {
 		setPublicPreviewKey( undefined );
 		setRequestedVisibility( undefined );
+		setNewSiteInput( noNewSiteInput );
 		setFailure( undefined );
 		setPublishProvider( provider );
 	};
@@ -760,10 +759,16 @@ export function PublishButton( {
 		storePendingSignIn();
 		chooseProvider( provider );
 	};
+	// The popover reopens when the Spacefast dialog closes. Its content mounts
+	// later than any fixed frame on a slow machine, so the popover focuses it.
+	const focusDestinationOnOpen = useRef( false );
 	const restoreDestinationFocus = () => {
-		requestAnimationFrame(
-			() => ( destinationTrigger.current ?? backButton.current ?? trigger.current )?.focus()
-		);
+		focusDestinationOnOpen.current = true;
+	};
+	const popoverInitialFocus = () => {
+		if ( ! focusDestinationOnOpen.current ) return false;
+		focusDestinationOnOpen.current = false;
+		return destinationTrigger.current ?? backButton.current ?? trigger.current;
 	};
 	const spacefast = useSpacefastConnection( () => {
 		if ( ! spacefastVisible.current ) return;
@@ -811,7 +816,7 @@ export function PublishButton( {
 			} );
 		} else {
 			close();
-			openSettings( 'providers' );
+			openSettings( 'hosting' );
 		}
 	};
 	const deletePreview = ( snapshot: Snapshot ) => {
@@ -835,7 +840,7 @@ export function PublishButton( {
 			  activity.provider === selected?.provider &&
 			  activity.remoteSiteId === remote.id );
 	const previewPullIssue =
-		targets.previewAccountSite && descriptor?.issue( targets.previewAccountSite, 'pull' );
+		targets.previewAccountSite && descriptor?.issue?.( targets.previewAccountSite, 'pull' );
 	const canPullPreview = !! (
 		snapshot &&
 		descriptor?.pull &&
@@ -847,7 +852,7 @@ export function PublishButton( {
 	const comparison = preview.status.isSuccess ? preview.status.data : undefined;
 	const previewMayHaveChanges = comparison?.previewChanged !== false;
 	const showPreviewPull = canPullPreview && previewMayHaveChanges && ! previewPublicSelected;
-	const pushIssue = remote && descriptor?.issue( remote, 'push' );
+	const pushIssue = remote && descriptor?.issue?.( remote, 'push' );
 	const showLivePullAction = canPullLiveTarget( selected );
 	const pullIsPrimary = showLivePullAction && !! pushIssue;
 	const openPreviewPull = ( fromMenu = false ) => {
@@ -867,7 +872,7 @@ export function PublishButton( {
 			ref={ addDestinationTrigger }
 			icon={ <PlusIcon /> }
 			label={ __( 'Publish somewhere else' ) }
-			trailing={ <ChevronRightIcon data-navigation-chevron /> }
+			trailing={ <ChevronRightIcon /> }
 			disabled={ disabled }
 			onClick={ showDestinationSetup }
 		/>
@@ -875,11 +880,11 @@ export function PublishButton( {
 	const connectExistingSiteRow = (
 		<DestinationRow
 			ref={ connectExistingSiteTrigger }
-			icon={ <ConnectSiteIcon /> }
+			icon={ <PlugsConnectedIcon /> }
 			label={ __( 'Connect to an existing site' ) }
-			trailing={ <ChevronRightIcon data-navigation-chevron /> }
+			trailing={ <ChevronRightIcon /> }
 			disabled={ disabled }
-			onClick={ showExistingSite }
+			onClick={ () => showExistingSite() }
 		/>
 	);
 	const destinationsFeedback = ( targetsUnavailable ||
@@ -908,7 +913,6 @@ export function PublishButton( {
 			{ targetsUnavailable && (
 				<AlertActions>
 					<Button
-						variant="outline"
 						loading={ targets.refreshingTargets }
 						disabled={ targets.refreshingTargets }
 						onClick={ targets.retryUnavailable }
@@ -922,7 +926,6 @@ export function PublishButton( {
 	const launchButton = showPreviewAccess && (
 		<Button
 			className={ styles.launchButton }
-			variant="outline"
 			disabled={ disabled || connectionUnavailable }
 			loading={ openingCheckout }
 			aria-description={ openingCheckout ? openingDescription : undefined }
@@ -969,13 +972,27 @@ export function PublishButton( {
 				</Button>
 			);
 		}
+		if ( ! selected && ! emptyDescriptor.newSite ) {
+			return (
+				<Button
+					variant="accent"
+					disabled={ disabled }
+					onClick={ () => showExistingSite( emptyDestination ) }
+				>
+					{ __( 'Connect a site' ) }
+				</Button>
+			);
+		}
 		if ( ! selected && ! emptyDescriptor.previews ) {
 			return (
 				<Button
 					variant={ creationFeedback ? 'destructive' : 'accent' }
 					disabled={ disabled || connectionUnavailable || creationAccessUnavailable }
 					onClick={ () =>
-						void startProvider( emptyDestination, { visibility: creationVisibility } )
+						void startProvider( emptyDestination, {
+							visibility: creationVisibility,
+							input: newSiteInput,
+						} )
 					}
 				>
 					{ __( 'Publish' ) }
@@ -989,7 +1006,7 @@ export function PublishButton( {
 					disabled={ disabled || connectionUnavailable }
 					loading={ openingCheckout }
 					aria-description={ openingCheckout ? openingDescription : undefined }
-					onClick={ () => void startProvider( publicDestination ) }
+					onClick={ () => void startProvider( publicDestination, { entryPoint: 'continue' } ) }
 				>
 					{ continueLabel }
 					<ExternalLinkIcon data-icon="inline-end" />
@@ -1062,38 +1079,24 @@ export function PublishButton( {
 						ref={ destinationTrigger }
 						selectedProvider={ emptyDestination }
 						providers={ targets.providers }
-						onConnectExistingSite={ showExistingSite }
+						onConnectExistingSite={ () => showExistingSite() }
 						onSelect={ chooseDestination }
 						disabled={ disabled }
 					/>
 				) }
 				{ selected && url && hostname && (
-					<div
-						className={ styles.siteAddressRow }
-						role="group"
-						aria-disabled={ openingCheckout || undefined }
-						aria-label={
-							snapshot ? sprintf( __( 'Preview: %s' ), selected.label ) : selected.label
+					<SiteAddressRow
+						url={ url }
+						hostname={ hostname }
+						label={ selected.label }
+						preview={ !! snapshot }
+						disabled={ openingCheckout }
+						onOpen={
+							snapshot
+								? () => trackPreviewLink( connector, snapshot, 'open', 'publish_panel' )
+								: undefined
 						}
 					>
-						<DestinationRow
-							render={ <a href={ url } target="_blank" rel="noopener noreferrer" /> }
-							nativeButton={ false }
-							role="link"
-							icon={ <GlobeIcon /> }
-							label={ hostname }
-							title={ hostname }
-							aria-label={ sprintf(
-								/* translators: %s: the preview or site hostname. */
-								snapshot ? __( 'Open preview: %s' ) : __( 'Open %s' ),
-								hostname
-							) }
-							disabled={ openingCheckout }
-							onClick={ ( event ) => {
-								event.preventDefault();
-								void connector.openExternalUrl( url );
-							} }
-						/>
 						{ ! ( preview.overwrite && ! remote ) && (
 							<DestinationActionsMenu
 								selected={ selected }
@@ -1108,24 +1111,20 @@ export function PublishButton( {
 								onDeletePreview={ deletePreview }
 								onDisconnect={ () => {
 									close();
-									setRemoveTarget( selected );
+									setRemoveTarget( { target: selected, hostname } );
 								} }
 							/>
 						) }
-					</div>
+					</SiteAddressRow>
 				) }
-				{ remote &&
-					visibility.query.data !== null &&
-					visibilityLink &&
-					descriptor?.visibilityOptions && (
-						<HostedAccessControl
-							state={ visibility }
-							getOptions={ descriptor.visibilityOptions }
-							disabled={ disabled || selectedSignedOut }
-							fallback={ remote.visibility }
-							managementLink={ visibilityLink }
-						/>
-					) }
+				{ remote && (
+					<HostedAccessControl
+						provider={ destinationProvider }
+						site={ remote }
+						state={ visibility }
+						disabled={ disabled || selectedSignedOut }
+					/>
+				) }
 				{ ( showPreviewAccess || snapshot ) && (
 					<PreviewAccessControl
 						publicSelected={ previewPublicSelected }
@@ -1137,39 +1136,25 @@ export function PublishButton( {
 						} }
 					/>
 				) }
-				{ linkedSite && (
-					<DestinationRow
-						ref={ linkedSiteTrigger }
-						icon={ <ChangesIcon /> }
-						label={ sprintf( __( 'Changes to %s' ), linkedSite.label ) }
-						trailing={ <ChevronRightIcon data-navigation-chevron /> }
+				{ remote && (
+					<HostedSiteRows provider={ destinationProvider } site={ remote } disabled={ disabled } />
+				) }
+				{ canCreateHere && NewSiteRows && (
+					<NewSiteRows
+						input={ newSiteInput }
 						disabled={ disabled }
-						onClick={ () => select( linkedSite ) }
+						onChange={ setNewSiteInput }
+						run={ runSitesAction }
+						SelectRow={ SelectRow }
 					/>
 				) }
-				{ paidSite && planUrl && (
-					<DestinationRow
-						icon={ <PlanIcon /> }
-						label={ __( 'Plan' ) }
-						trailing={
-							<>
-								{ paidSite.planName || __( 'Paid plan' ) }
-								<ExternalLinkIcon />
-							</>
-						}
-						disabled={ disabled }
-						onClick={ () => void connector.openExternalUrl( planUrl ) }
-					/>
-				) }
-				{ showCreationAccess && emptyDescriptor.visibilityOptions && (
+				{ showCreationAccess && emptyDescriptor.visibility && (
 					<SiteCreationAccessControl
-						value={
-							connectedProviders.includes( emptyDestination ) ? creationVisibility : 'private'
-						}
+						value={ canCreateHere ? creationVisibility : 'private' }
 						policy={ creationPolicy.data ?? undefined }
 						loading={ creationPolicy.isFetching }
 						disabled={ disabled || creationAccessUnavailable }
-						getOptions={ emptyDescriptor.visibilityOptions }
+						getOptions={ emptyDescriptor.visibility.options }
 						onChange={ setRequestedVisibility }
 					/>
 				) }
@@ -1177,6 +1162,7 @@ export function PublishButton( {
 			</div>
 			<div
 				className={ styles.shareFooter }
+				data-control-size="lg"
 				role="group"
 				aria-label={ remote ? __( 'Published site actions' ) : __( 'Preview actions' ) }
 			>
@@ -1194,13 +1180,13 @@ export function PublishButton( {
 						{ __( 'Pull from live site…' ) }
 					</Button>
 				) }
-				{ ! addingDestination && destinationProvider === 'spacefast' && spacefastSecondaryUrl && (
-					<Button
-						variant="outline"
-						onClick={ () => void connector.openExternalUrl( spacefastSecondaryUrl ) }
-					>
-						{ addDomain && <GlobeIcon data-icon="inline-start" /> }
-						{ addDomain?.title ?? __( 'Learn about Spacefast' ) }
+				{ ! addingDestination && ! remote && learnMoreUrl && (
+					<Button onClick={ () => void connector.openExternalUrl( learnMoreUrl ) }>
+						{ sprintf(
+							/* translators: %s: a hosting provider, such as Spacefast */
+							__( 'Learn about %s' ),
+							getProvider( destinationProvider ).label
+						) }
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
 				) }
@@ -1298,7 +1284,6 @@ export function PublishButton( {
 					</AlertDescription>
 					<AlertActions>
 						<Button
-							variant="outline"
 							loading={ connection.refreshing }
 							disabled={ connection.refreshing }
 							onClick={ connection.retry }
@@ -1403,64 +1388,49 @@ export function PublishButton( {
 					resetClosedOptions();
 				} }
 			>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<Popover.Trigger
-								render={
-									<Button
-										ref={ trigger }
-										className={ styles.publishTrigger }
-										variant={ variant }
-										size="sm"
-										aria-label={ __( 'Publish…' ) }
-										aria-description={
-											setupError ??
-											( activity?.kind === 'error'
-												? activity.message
-												: pending || selectedPending
-												? activity?.direction === 'pull'
-													? __( 'Pulling…' )
-													: ( openingCheckout && openingDescription ) || __( 'Publishing…' )
-												: undefined )
-										}
-									>
-										{ ( ! publishingNewSite || ! open ) && ( pending || selectedPending ) && (
-											<Spinner data-icon="inline-start" />
-										) }
-										<span>{ __( 'Publish' ) }</span>
-										{ hasChanges && ! selectedPending && (
-											<span className={ styles.changeDot } data-pulse={ ! open || undefined }>
-												<NotificationDot
-													position="inline"
-													tone="current"
-													size="md"
-													label={ __( 'Local changes' ) }
-												/>
-											</span>
-										) }
-									</Button>
-								}
-							/>
-						}
-					/>
-					<TooltipContent>{ __( 'Share a preview or publish your site' ) }</TooltipContent>
-				</Tooltip>
-				<span
-					ref={ anchor }
-					className={ styles.publishAnchor }
-					data-site-stopped={ ! site.running || undefined }
-					aria-hidden="true"
+				<SiteDeliveryTrigger
+					tooltip={ __( 'Share a preview or publish your site' ) }
+					tooltipDisabled={ progress?.step === 'share' || progress?.step === 'publish' }
+					button={
+						<Button
+							ref={ trigger }
+							data-tour="publish"
+							className={ styles.publishTrigger }
+							variant="neutral"
+							aria-label={ __( 'Publish…' ) }
+							aria-description={
+								setupError ??
+								( activity?.kind === 'error'
+									? activity.message
+									: pending || selectedPending
+									? activity?.direction === 'pull'
+										? __( 'Pulling…' )
+										: ( openingCheckout && openingDescription ) || __( 'Publishing…' )
+									: undefined )
+							}
+						>
+							{ ( ! publishingNewSite || ! open ) && ( pending || selectedPending ) && (
+								<Spinner data-icon="inline-start" />
+							) }
+							<span>{ __( 'Publish' ) }</span>
+							{ hasChanges && ! selectedPending && (
+								<span className={ styles.changeDot } data-pulse={ ! open || undefined }>
+									<NotificationDot
+										position="inline"
+										tone="current"
+										size="md"
+										label={ __( 'Local changes' ) }
+									/>
+								</span>
+							) }
+						</Button>
+					}
 				/>
-				<Popover.Popup
-					anchor={ anchor }
-					aria-label={ panelTitle }
-					sideOffset={ 0 }
-					align="end"
+				<SiteDeliveryPanel
+					label={ panelTitle }
+					stopped={ ! site.running }
 					instant={ openingTargetDialog || !! previewOverwrite }
-					backdrop
-					className={ styles.publishPopover }
-					initialFocus={ false }
+					initialFocus={ popoverInitialFocus }
 					finalFocus={ openingTargetDialog || previewOverwrite ? false : undefined }
 				>
 					<div
@@ -1497,7 +1467,6 @@ export function PublishButton( {
 									<AlertTitle>{ __( 'Couldn’t load publishing accounts' ) }</AlertTitle>
 									<AlertActions>
 										<Button
-											variant="outline"
 											disabled={ user.isFetching || accounts.isFetching }
 											onClick={ () => {
 												if ( user.isError ) void user.refetch();
@@ -1522,12 +1491,17 @@ export function PublishButton( {
 								</div>
 							) : view.kind === 'existing' ? (
 								<ExistingSiteStep
-									providers={ connectedProviders }
-									availableProviders={ targets.providers }
+									providers={ view.provider ? [ view.provider ] : connectedProviders }
+									availableProviders={ view.provider ? [] : targets.providers }
 									siteId={ site.id }
 									replacing={ hasLiveSite }
 									disabled={ disabled || wpcomLogin.isPending }
 									onConnectProvider={ selectProvider }
+									onShowConnectForm={
+										view.provider
+											? undefined
+											: ( provider ) => navigate( { ...view, provider }, 'forward' )
+									}
 									onConnected={ ( provider, id ) => {
 										client.setQueryData(
 											publishTargetQueryKey( site.id ),
@@ -1556,7 +1530,7 @@ export function PublishButton( {
 							) }
 						</SiteDeliveryStep>
 					</div>
-				</Popover.Popup>
+				</SiteDeliveryPanel>
 			</Popover.Root>
 			<SpacefastConnectDialog
 				open={ showingSpacefast }
@@ -1584,9 +1558,9 @@ export function PublishButton( {
 
 			{ previewLiveSite !== undefined && (
 				<Dialog open onOpenChange={ ( next ) => ! next && setPreviewLiveSite( undefined ) }>
-					<DialogContent layout="compact" finalFocus={ trigger }>
+					<DialogContent initialFocus={ previewSiteSelect } layout="compact" finalFocus={ trigger }>
 						<DialogHeader>
-							<DialogTitle>{ __( 'Live site' ) }</DialogTitle>
+							<DialogTitle>{ __( 'Create preview' ) }</DialogTitle>
 							<DialogDescription>
 								{ __( 'Choose which live site this preview shows changes to.' ) }
 							</DialogDescription>
@@ -1602,7 +1576,7 @@ export function PublishButton( {
 							] }
 							onValueChange={ ( value ) => setPreviewLiveSite( value ?? 'none' ) }
 						>
-							<SelectTrigger aria-label={ __( 'Live site' ) } fullWidth>
+							<SelectTrigger ref={ previewSiteSelect } aria-label={ __( 'Live site' ) } fullWidth>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -1619,6 +1593,7 @@ export function PublishButton( {
 							</SelectContent>
 						</Select>
 						<DialogFooter>
+							<Button onClick={ () => setPreviewLiveSite( undefined ) }>{ __( 'Cancel' ) }</Button>
 							<Button
 								variant="accent"
 								disabled={ ! preview.canCreate }
@@ -1657,18 +1632,16 @@ export function PublishButton( {
 					} }
 				/>
 			) }
-			<AlertDialog open={ previewLimitOpen } onOpenChange={ setPreviewLimitOpen }>
+			<Dialog open={ previewLimitOpen } onOpenChange={ setPreviewLimitOpen }>
 				<DialogContent layout="confirmation" finalFocus={ trigger }>
 					<DialogHeader>
 						<DialogTitle>{ __( 'Preview limit reached' ) }</DialogTitle>
 						<DialogDescription>
-							{ __( 'Delete a preview in Sharing settings to create another.' ) }
+							{ __( 'Delete a preview in Previews settings to create another.' ) }
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
-						<Button variant="outline" onClick={ () => setPreviewLimitOpen( false ) }>
-							{ __( 'Cancel' ) }
-						</Button>
+						<Button onClick={ () => setPreviewLimitOpen( false ) }>{ __( 'Cancel' ) }</Button>
 						<Button
 							variant="accent"
 							onClick={ () => {
@@ -1680,7 +1653,7 @@ export function PublishButton( {
 						</Button>
 					</DialogFooter>
 				</DialogContent>
-			</AlertDialog>
+			</Dialog>
 			{ previewAction && (
 				<PreviewManagementDialog
 					action={ previewAction }
@@ -1711,11 +1684,12 @@ export function PublishButton( {
 					} }
 				/>
 			) }
-			{ removeTarget?.remote && (
+			{ removeTarget?.target.remote && (
 				<DisconnectSiteDialog
 					siteId={ site.id }
-					provider={ removeTarget.provider }
-					remote={ removeTarget.remote }
+					provider={ removeTarget.target.provider }
+					remote={ removeTarget.target.remote }
+					hostname={ removeTarget.hostname }
 					returnFocus={ trigger }
 					onClose={ () => setRemoveTarget( undefined ) }
 					onDisconnected={ () => {

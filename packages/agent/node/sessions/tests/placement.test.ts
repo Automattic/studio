@@ -4,12 +4,18 @@ import path from 'node:path';
 import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-	getCreatedSiteFromArtifact,
 	hydrateAiSessionSummaryWithPlacement,
 	setAiSessionSitePlacement,
 } from '@studio/agent/node/sessions/placement';
-import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { AiSessionSummary } from '@studio/agent/protocol/sessions/types';
+
+const SUMMARY = {
+	id: 'session-1',
+	filePath: '/sessions/session-1.jsonl',
+	createdAt: '2026-05-13T00:00:00.000Z',
+	updatedAt: '2026-05-13T00:00:00.000Z',
+	eventCount: 1,
+} satisfies AiSessionSummary;
 
 describe( 'ai session placement (shared)', () => {
 	let configDir: string;
@@ -49,7 +55,6 @@ describe( 'ai session placement (shared)', () => {
 			ownerSiteId: 'ignored-from-jsonl',
 			ownerSitePath: '/ignored/from-jsonl',
 			ownerSiteName: 'Ignored',
-			activeEnvironment: 'local',
 			eventCount: 1,
 		} satisfies AiSessionSummary;
 
@@ -72,20 +77,27 @@ describe( 'ai session placement (shared)', () => {
 		} );
 	} );
 
-	it( 'extracts a created site from a site-preview artifact', () => {
-		const artifact = {
-			widgets: [
-				{ type: 'site-preview', widgetProps: { siteId: 's', sitePath: '/p', siteName: 'N' } },
-			],
-		} as unknown as StudioChatArtifactData;
-
-		expect( getCreatedSiteFromArtifact( artifact ) ).toEqual( {
-			siteId: 's',
-			sitePath: '/p',
-			siteName: 'N',
-		} );
+	it( 'hydrates a remote placement', () => {
 		expect(
-			getCreatedSiteFromArtifact( { widgets: [] } as unknown as StudioChatArtifactData )
-		).toBeUndefined();
+			hydrateAiSessionSummaryWithPlacement( SUMMARY, {
+				kind: 'remote',
+				siteId: 'wpcom:42',
+				siteName: 'Live',
+				url: 'https://live.example',
+			} )
+		).toMatchObject( { ownerSiteId: 'wpcom:42', ownerSitePath: undefined, ownerSiteName: 'Live' } );
+	} );
+
+	it( 'gives a chat last selected on a remote site to that site', () => {
+		const summary = { ...SUMMARY, selectedSiteName: 'Live', selectedRemoteSiteId: 'wpcom:42' };
+
+		expect(
+			hydrateAiSessionSummaryWithPlacement( summary, {
+				kind: 'site',
+				siteId: 'site-1',
+				sitePath: '/sites/site-1',
+				siteName: 'Site One',
+			} )
+		).toMatchObject( { ownerSiteId: 'wpcom:42', ownerSitePath: undefined, ownerSiteName: 'Live' } );
 	} );
 } );

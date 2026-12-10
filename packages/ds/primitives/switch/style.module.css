@@ -1,0 +1,69 @@
+@layer ui {
+	.switch {
+		composes: control from '../focus.module.css';
+		position: relative;
+		display: inline-flex;
+		flex-shrink: 0;
+		align-items: center;
+		width: 36px;
+		height: 22px;
+		padding: 2px;
+		border: 1px solid transparent;
+		border-radius: var( --radius-full );
+		background-color: var( --control-track-background );
+		cursor: pointer;
+		outline: none;
+		transition: background-color var( --motion-duration-surface ) var( --motion-ease-layout );
+	}
+
+	.switch::after {
+		position: absolute;
+		inset: calc( var( --space-2 ) * -1 ) calc( var( --space-3 ) * -1 );
+		content: '';
+	}
+
+	.switch[data-checked] {
+		--control-focus-offset: var( --focus-gap );
+		background-color: var( --accent );
+	}
+
+	.switch[data-disabled] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	.thumb {
+		--thumb-growth: 0px;
+		display: block;
+		width: calc( 16px + var( --thumb-growth ) );
+		height: 16px;
+		border-radius: var( --radius-full );
+		background-color: light-dark( var( --background ), var( --accent-foreground ) );
+		box-shadow: var( --shadow-sm );
+		pointer-events: none;
+		transition:
+			translate var( --motion-duration-surface ) var( --motion-ease-layout ),
+			width var( --motion-duration-surface ) var( --motion-ease-layout );
+	}
+
+	.thumb[data-checked] {
+		background-color: var( --accent-foreground );
+		translate: calc( 14px - var( --thumb-growth ) ) 0;
+	}
+
+	.switch:dir( rtl ) > .thumb[data-checked] {
+		translate: calc( -14px + var( --thumb-growth ) ) 0;
+	}
+
+	@media ( hover: hover ) and ( pointer: fine ) and ( prefers-reduced-motion: no-preference ) {
+		.switch:not( [data-disabled] ):hover > .thumb {
+			--thumb-growth: 2px;
+		}
+	}
+
+	@media ( prefers-reduced-motion: reduce ) {
+		.thumb {
+			transition: none;
+		}
+	}
+}

@@ -74,7 +74,7 @@
 }
 
 .siteName {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
 }
 
 .siteUrl {
@@ -147,4 +147,90 @@
 	flex: 1;
 	min-width: 0;
 	border-color: transparent;
+}
+
+.skeletonSearch {
+	width: 100%;
+	height: var( --control-size );
+	border-radius: var( --radius-control );
+}
+
+.skeletonHeader {
+	--skeleton-line-height: var( --text-sm--line-height );
+
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-0_5 );
+}
+
+/* A bar the height of a line's glyphs, centred in that line. */
+.skeletonText {
+	--skeleton-text-height: 0.625rem;
+
+	height: var( --skeleton-text-height );
+	margin-block: calc(
+		( var( --skeleton-line-height, var( --text-xs--line-height ) ) - var( --skeleton-text-height ) ) /
+			2
+	);
+	border-radius: var( --radius-full );
+}
+
+.skeletonLinks {
+	composes: skeletonText;
+	--skeleton-line-height: var( --control-size );
+
+	width: 35%;
+}
+
+.skeletonRow {
+	display: flex;
+	align-items: center;
+	gap: var( --space-3 );
+	padding: var( --space-2 ) var( --space-control-inline );
+	border: var( --border-width ) solid var( --border );
+	border-radius: var( --radius-control );
+}
+
+.skeletonThumb {
+	flex: none;
+	width: 56px;
+	aspect-ratio: 16 / 10;
+	border-radius: var( --radius-sm );
+}
+
+.skeletonLogo {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	border-radius: var( --radius-sm );
+}
+
+/* Where `.siteRowWithLink` puts its open link: an icon centred in a control after the row button. */
+.skeletonLinkIcon {
+	--icon-inset: calc( ( var( --control-size ) - 16px ) / 2 );
+
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin-inline-start: calc(
+		var( --space-control-inline ) + var( --border-width ) + var( --space-1 ) + var( --icon-inset ) -
+			var( --space-3 )
+	);
+	margin-inline-end: calc(
+		var( --icon-inset ) + var( --space-1 ) - var( --space-control-inline ) - var( --border-width )
+	);
+	border-radius: var( --radius-sm );
+}
+
+.skeletonIconButton {
+	flex: none;
+	width: var( --control-size );
+	height: var( --control-size );
+	border-radius: var( --radius-control );
+}
+
+.skeletonBadge {
+	width: 56px;
+	height: 20px;
+	border-radius: var( --radius-full );
 }

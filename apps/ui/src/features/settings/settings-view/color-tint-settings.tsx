@@ -1,8 +1,8 @@
 import { getColorTint, type ColorTint } from '@studio/common/lib/user-settings/preferences';
+import { ColorPicker, Slider } from '@studio/ds';
+import { applyColorTint } from '@studio/ds/theme';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useRef, useState } from 'react';
-import { applyColorTint } from '@/lib/theme';
-import { ColorPicker, Slider } from '@/lib/ui';
 import { SettingsRow } from './rows';
 import styles from './style.module.css';
 
@@ -41,11 +41,8 @@ export function ColorTintSettings( {
 
 	return (
 		<>
-			<SettingsRow
-				title={ __( 'Accent' ) }
-				description={ __( 'Color may be adapted for your theme.' ) }
-			>
-				<div role="group" aria-label={ __( 'Accent' ) } className={ styles.colorControl }>
+			<SettingsRow title={ __( 'Accent color' ) }>
+				<div role="group" aria-label={ __( 'Accent color' ) } className={ styles.colorControl }>
 					<ColorPicker
 						value={ draft.accentColor }
 						onValueChange={ ( value ) => preview( { accentColor: value } ) }
@@ -53,23 +50,17 @@ export function ColorTintSettings( {
 					/>
 				</div>
 			</SettingsRow>
-			<SettingsRow
-				title={ __( 'Intensity' ) }
-				description={ __( 'Adjust the strength of the color tint.' ) }
-			>
+			<SettingsRow title={ __( 'Tint intensity' ) }>
 				<div className={ styles.sliderControl }>
 					<Slider
-						aria-label={ __( 'Intensity' ) }
+						aria-label={ __( 'Tint intensity' ) }
 						value={ draft.tintIntensity }
 						onValueChange={ ( value ) => preview( { tintIntensity: value as number } ) }
 						onValueCommitted={ ( value ) => commit( { tintIntensity: value as number } ) }
 					/>
 				</div>
 			</SettingsRow>
-			<SettingsRow
-				title={ __( 'Contrast' ) }
-				description={ __( 'Increase separation between surfaces.' ) }
-			>
+			<SettingsRow title={ __( 'Contrast' ) }>
 				<div className={ styles.sliderControl }>
 					<Slider
 						aria-label={ __( 'Contrast' ) }

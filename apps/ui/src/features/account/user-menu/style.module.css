@@ -1,16 +1,11 @@
 .root {
-	padding: 0 var( --space-2_5 ) var( --space-2_5 );
+	padding-block-end: var( --space-2_5 );
 }
 
 .row {
 	display: flex;
 	align-items: center;
 	gap: var( --space-1 );
-}
-
-.avatar {
-	width: 26px;
-	height: 26px;
 }
 
 .updateSlot {
@@ -21,15 +16,19 @@
 }
 
 .popup {
-	width: 228px;
+	width: 220px;
 	max-width: calc( 100vw - 24px );
 }
 
 .account {
+	--gravatar-fallback-color: currentColor;
+	--gravatar-fallback-stroke-width: 0.3;
+	--gravatar-image-size: 18px;
+
 	display: flex;
 	align-items: center;
 	gap: var( --space-1_5 );
-	padding: var( --space-2 ) var( --space-1_5 );
+	padding: var( --space-2 );
 }
 
 .accountText {
@@ -41,12 +40,12 @@
 }
 
 .accountName {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	font-weight: var( --font-weight-medium );
 }
 
 .accountEmail {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	color: var( --muted-foreground );
 }
 
@@ -54,7 +53,25 @@
 	flex: 1;
 }
 
-.shortcut {
-	color: var( --muted-foreground );
+.itemDetail {
 	font: inherit;
+}
+
+.primaryAction {
+	margin: var( --space-0_5 ) var( --space-0_5 ) var( --space-2 );
+	justify-content: center;
+	border-radius: var( --radius-control );
+	background-color: var( --accent );
+	color: var( --accent-foreground );
+	cursor: pointer;
+}
+
+.primaryAction[data-highlighted] {
+	background-color: var( --accent-hover );
+	color: var( --accent-foreground );
+}
+
+.primaryAction:focus-visible {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: var( --focus-gap );
 }

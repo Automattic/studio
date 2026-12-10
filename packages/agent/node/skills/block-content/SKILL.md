@@ -10,7 +10,7 @@ Use this skill before writing or editing page content, post content, templates, 
 ## Theme Files
 
 - Build new themes as block themes. Work on an existing classic theme in its own terms rather than converting it, and build a new classic theme only when the user explicitly asks — first say once that Studio's design flow and block tools are built for block themes.
-- Do NOT edit the files of installed third-party themes (default themes like twentytwentyfive, marketplace/community themes such as Ollie, anything installed via `wp theme install` or already present on the site) — a theme update silently wipes such edits. Default to a child theme: call `scaffold_theme` with `parentTheme` set to the installed theme's slug, then make every customization (style.css, theme.json, templates, parts, patterns) in the child theme. Themes Studio Code created — their style.css Description says "scaffolded by Studio Code" — are safe to edit directly. If the user explicitly asks you to edit an installed theme's files directly, comply, but first warn once that a theme update will overwrite the changes.
+- Do NOT edit the files of installed third-party themes (default themes like Ipsum or Twenty Twenty-Five, marketplace/community themes such as Ollie, anything installed via `wp theme install` or already present on the site) — a theme update silently wipes such edits. Default to a child theme: call `scaffold_theme` with `parentTheme` set to the installed theme's slug, then make every customization (style.css, theme.json, templates, parts, patterns) in the child theme. Themes Studio Code created — their style.css Description says "scaffolded by Studio Code" — are safe to edit directly. If the user explicitly asks you to edit an installed theme's files directly, comply, but first warn once that a theme update will overwrite the changes.
 
 ## Core Policy
 
@@ -23,7 +23,9 @@ Use this skill before writing or editing page content, post content, templates, 
 - No custom class names on inner DOM elements. Put custom classes only on the outermost block wrapper via the block `className` attribute.
 - A visual treatment repeated across instances of one block type (cards, outline buttons, framed images) is a registered block style variation, not a shared bare class. Register it in the theme's functions.php — `register_block_style( 'core/group', array( 'name' => 'card', 'label' => 'Card' ) )` — apply it with `"className":"is-style-card"`, and style it in `style.css` via `.is-style-card`. Registered variations appear in the editor's Styles switcher, so users can apply or remove the treatment without touching CSS. Keep bare custom classNames for one-off sections.
 - Style buttons via `.wp-element-button` — the inner element WordPress applies the button's padding, background, and border to (shared by the button block and buttons from other blocks). A custom class on a button block sits on the `.wp-block-button` wrapper, so descend to `.your-class .wp-element-button`; never style the wrapper directly, or its padding stacks on top of the default and the button doubles in size.
-- No inline `style` attributes or block `style` attributes for styling. Use `className` plus the theme's `style.css`.
+- Style a block through its own settings first: preset slugs (`"backgroundColor"`, `"fontSize"`, below) and a block `style` attribute whose values are presets, such as `"style":{"spacing":{"padding":{"top":"var:preset|spacing|40"}}}`, serialized on the wrapper as above. A font size takes the `"fontSize"` slug rather than a raw `"style":{"typography":{"fontSize":…}}`. These stay editable in the block's sidebar. A `className` plus a rule in the theme's `style.css` is for a treatment those settings can't express; remove any class that has no rule behind it.
+- **Responsive styles**: A change for small screens goes in the same settings, under `@mobile` (up to 480px) or `@tablet` (481–782px; a change for every screen up to 782px goes in both). For one block, it goes in the block's own `style` attribute, which is what the Site Editor writes when the user edits with Responsive styles on: `"style":{"@mobile":{"spacing":{"padding":{"top":"var:preset|spacing|40"}},"layout":{"orientation":"vertical"}}}` on a flex group also stacks its row, and `"@mobile":{"layout":{"columnCount":1}}` collapses a grid. For every block of a type, it goes in theme.json `styles.blocks.<block>.@mobile`, with `elements` nested inside it (top-level `styles.elements` take no breakpoint). `settings.viewport` moves the breakpoints. `@media` rules in `style.css` are for what those cannot target (descendant selectors, a concept's own classes).
+- Headings and paragraphs also take gradient text and text shadow as settings. Gradient text is `<!-- wp:heading {"style":{"background":{"gradient":"var:preset|gradient|gold","backgroundClip":"text"}}} -->` around a plain `<h2 class="wp-block-heading">`: WordPress adds the background styles when it renders, so they stay off the wrapper; the gradient is a slug from `settings.color.gradients` or a raw `linear-gradient(…)`. A text shadow is `<!-- wp:paragraph {"textShadow":"strong"} -->` around `<p class="has-strong-text-shadow">`, with a slug from `settings.typography.textShadowPresets` (core provides `light` and `strong`).
 - Prefer theme palette colors over hardcoded hex. Apply block colors with palette **slug** attributes — `{"backgroundColor":"accent-1","textColor":"base"}` — and in `style.css` reference palette colors as `var(--wp--preset--color--<slug>)`. Discover the available slugs from the active theme's `theme.json` `settings.color.palette` (for a theme you are building, the palette you defined there); when you want a color the palette lacks, prefer adding it to the palette and referencing its slug. Keeping colors on the palette keeps sections in sync with Global Styles, theme switching, and light/dark variations. A raw hex value is fine for a deliberate one-off, but it should be the exception, not the default.
 - Prefer theme font-size presets over raw values, the same way as palette colors. Apply text sizes with slug attributes — `{"fontSize":"large"}` — and in `style.css` reference them as `var(--wp--preset--font-size--<slug>)`. Discover the slugs from the active theme's `theme.json` `settings.typography.fontSizes`; when a size the scale lacks recurs, add it to the scale (e.g. an `x-small` preset) and reference its slug. A raw size is fine for a deliberate one-off, but a value repeated across blocks belongs in the scale.
 - Use `core/spacer` for empty spacing elements, not empty `core/group` blocks.
@@ -48,31 +50,31 @@ The common failures are a hero or banner that was intended to be full-width but 
 
 WordPress supplies horizontal padding in exactly one place: the root gutter (`styles.spacing.padding`) lands on full-width constrained groups via `.has-global-padding`, and core zeroes it again on constrained groups nested inside them. Every other box gets none — a full-width section with a `default`, `flex`, or `grid` layout, and any group, column, or cover that paints its own background, border, or shadow (a card, a callout, a tinted panel). Block themes do not load core's default `.has-background` padding either. Text sitting flush against its own background, border, or the viewport edge is the most common tell of an unfinished section, so:
 
-- Whenever a block paints its own box, give its class horizontal padding in `style.css` — `.is-style-card { padding: 1.5rem; }`.
-- Give a non-constrained full-width section the same gutter as the rest of the page — `padding-inline: var(--wp--style--root--padding-left);` — or place its text inside a constrained inner group, which keeps the gutter when it sits directly in a full-width `default` group.
+- Whenever a block paints its own box, give it horizontal padding through its spacing setting — `"style":{"spacing":{"padding":{"left":"var:preset|spacing|40","right":"var:preset|spacing|40"}}}` — or, for a registered block style variation, in its rule in `style.css` — `.is-style-card { padding: 1.5rem; }`.
+- Give a non-constrained full-width section the same gutter as the rest of the page: place its text inside a constrained inner group, which keeps the gutter when it sits directly in a full-width `default` group, or set its left and right padding to `var(--wp--style--root--padding-left)` in its spacing setting.
 
 ### Shrink-Wrapped Labels (Eyebrows, Badges, Pills)
 
 Constrained layouts keep children in the content column with `max-width` plus `margin-left/right: auto !important`. Auto margins only work on block-level boxes, so setting `display: inline-block` (or any `inline-*` value) on a block's wrapper class detaches it from the content column — it aligns to the edge of the full-width section instead. `width: fit-content` fails differently: the auto margins always center it, so it cannot sit left or right within the column.
 
-Never change the `display` of a block wrapper inside a constrained layout. To make a label hug its text — an eyebrow, badge, tag, or pill — wrap it in a flex row group and let flex do the shrink-wrapping:
+Never change the `display` of a block wrapper inside a constrained layout. To make a label hug its text — an eyebrow, badge, tag, or pill — wrap it in a flex row group and let flex do the shrink-wrapping. Give the label its look through the paragraph's own settings — background and text color, padding, border radius, and border width and color for an outlined pill — so it stays editable in the sidebar, with no class or CSS:
 
 ```html
 <!-- wp:group {"layout":{"type":"flex"}} -->
-<div class="wp-block-group"><!-- wp:paragraph {"className":"hero-eyebrow"} -->
-<p class="hero-eyebrow">New for 2026</p>
+<div class="wp-block-group"><!-- wp:paragraph {"style":{"spacing":{"padding":{"top":"var:preset|spacing|20","bottom":"var:preset|spacing|20","left":"var:preset|spacing|30","right":"var:preset|spacing|30"}},"border":{"radius":"999px"},"typography":{"textTransform":"uppercase","letterSpacing":"0.08em"}},"backgroundColor":"accent-1","textColor":"contrast","fontSize":"small"} -->
+<p class="has-contrast-color has-accent-1-background-color has-text-color has-background has-small-font-size" style="border-radius:999px;padding-top:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--20);padding-left:var(--wp--preset--spacing--30);letter-spacing:0.08em;text-transform:uppercase">New for 2026</p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group -->
 ```
 
-The group's `justifyContent` (`left`/`center`/`right`) controls where the label sits, and stays editable in the editor. Inside the flex row the label already shrink-wraps — flex items size to their content — so the label class never needs a `display` rule:
+A shadow is `"shadow":"var:preset|shadow|natural"` in `style`, serialized as `box-shadow:var(--wp--preset--shadow--natural)`; the paragraph's sidebar shows it from WordPress 7.2. The group's `justifyContent` (`left`/`center`/`right`) controls where the label sits, and stays editable in the editor. Inside the flex row the label already shrink-wraps — flex items size to their content — so it never needs a `display` rule:
 
 ```css
 /* Wrong — never an inline-level display on a block wrapper class */
 .hero-eyebrow { display: inline-block; }
 ```
 
-This holds even when it looks harmless: inside a flex row an `inline-block` or `inline-flex` declaration changes nothing (flex items blockify), but it becomes a live alignment bug the moment the user moves the block out of the wrapper in the editor. If the class already carries a `display` rule from an earlier pass, remove it when adding the wrapper.
+This holds even when it looks harmless: inside a flex row an `inline-block` or `inline-flex` declaration changes nothing (flex items blockify), but it becomes a live alignment bug the moment the user moves the block out of the wrapper in the editor. If a label class already carries a `display` rule from an earlier pass, remove it when adding the wrapper.
 
 ## Root Block Gap
 
@@ -102,6 +104,23 @@ A site's home page is the usual case for this: with a static front page and no `
 
 **Do not add a `front-page.html` to solve it.** That template overrides *every* other template for the front page — the hierarchy is `front-page → home → index` — and it applies whether the front page shows a static page or the latest posts. One containing `core/post-content` therefore breaks a blog-first site, whose front page belongs to `home.html`/`index.html`. Assigning `page-no-title` to the home page achieves the same result with no hierarchy side effects. Add a `front-page.html` only when the front page needs a structure that genuinely differs from a page's, and the site's front page is definitely static.
 
+## Menus
+
+Build a site's menu once its pages exist, as a `wp_navigation` post whose items link to the pages themselves. A typed URL is not connected to its page: WordPress can't mark it as the current item, and it breaks when the page's slug changes.
+
+- Leave the header's `<!-- wp:navigation /-->` without a `ref` and without inner links. A navigation block with neither renders the most recently published `wp_navigation` post, so the theme files hold no database IDs.
+- Link each page by its ID, with the binding that keeps its URL current:
+
+```html
+<!-- wp:navigation-link {"label":"About","type":"page","id":12,"url":"/about/","kind":"post-type","metadata":{"bindings":{"url":{"source":"core/post-data","args":{"key":"link"}}}}} /-->
+```
+
+- Write the links to a scratch file in the site directory and create the post with `wp_cli post create <file> --post_type=wp_navigation --post_status=publish --post_title=Header`. To change the menu later, update that post (`wp_cli post list --post_type=wp_navigation`).
+- Style the current page's item in theme.json `styles.blocks.core/navigation-link.-current`.
+- Keep plain `url` links for section anchors and external sites.
+- A second menu, such as one in the footer, needs its own `wp_navigation` post and `{"ref":<id>}` on its navigation block.
+- A header whose navigation holds typed page URLs: when you change that menu, move its items into a `wp_navigation` post as above and empty the header's navigation block.
+
 ## Anchor Links in Shared Parts
 
 Header and footer template parts render on **every** template — blog posts, archives, search results, the 404 page — not just the front page, even on a one-page site. A bare-hash link such as `"url":"#contact"` resolves against whatever URL the visitor is on, so it works on the front page and silently does nothing everywhere else.
@@ -128,14 +147,12 @@ For `style.css`, start with custom properties and anchor comments only:
 
 /* === reset === */
 /* === typography === */
-/* === hero === */
-/* === sections === */
-/* === cta === */
-/* === footer === */
+/* === block styles === */
+/* === effects === */
 /* === responsive === */
 ```
 
-Keep the skeleton under 2KB. Fill the anchors with as few `Edit` calls as the payload limit allows: one entry in `edits[]` per anchor, its `oldText` the anchor line and its `newText` the anchor plus the new styles, several entries per call and under ~8KB of new text per call. A typical `style.css` takes two or three such calls, never one call per anchor. When filling section styles, never set `display` or width on a class used as a block `className` — alignment and shrink-wrapping belong in block markup (see Shrink-Wrapped Labels).
+Keep the skeleton under 2KB. Fill the anchors with as few `Edit` calls as the payload limit allows: one entry in `edits[]` per anchor, its `oldText` the anchor line and its `newText` the anchor plus the new styles, several entries per call and under ~8KB of new text per call. A typical `style.css` takes two or three such calls, never one call per anchor. A section's padding and colors are block settings, and form fields are theme.json's `textInput`, `select` and `label` elements, which reach the search block, the comment form and Jetpack Forms: neither is a rule here; `style.css` holds block style variations, effects block settings can't express such as animations, and the responsive rules Responsive styles above leaves to CSS. Never set `display` or width on a class used as a block `className` — alignment and shrink-wrapping belong in block markup (see Shrink-Wrapped Labels).
 
 When `scaffold_theme` was used, do not `Write` over the scaffolded `style.css`; it already contains the required theme header. Use `Edit` to append the `:root` block and anchor comments below the existing content.
 

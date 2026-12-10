@@ -1,0 +1,81 @@
+.thumbnails {
+	display: inline-flex;
+	flex: none;
+	isolation: isolate;
+}
+
+.thumbnail {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+
+	--button-background: var( --muted );
+	--button-hover-background: var( --muted );
+	--thumbnail-size: var( --space-5 );
+
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	width: var( --thumbnail-size );
+	height: var( --thumbnail-size );
+	padding: 0;
+	overflow: hidden;
+	border: 0;
+	border-radius: var( --radius-control-compact );
+	background-color: var( --muted );
+}
+
+.thumbnails:has( > .thumbnail ~ .thumbnail ) > .thumbnail {
+	box-shadow: 0 0 0 var( --space-0_5 ) var( --surface );
+}
+
+/* Popover focus guards can sit between thumbnails. */
+.thumbnail ~ .thumbnail {
+	margin-inline-start: calc( -1 * var( --thumbnail-size ) / 2 );
+}
+
+button.thumbnail:nth-of-type( n + 4 ) {
+	display: none;
+}
+
+@container queued-message (width < 58px) {
+	button.thumbnail:nth-of-type( n + 3 ) {
+		display: none;
+	}
+}
+
+@container queued-message (width < 48px) {
+	button.thumbnail:nth-of-type( n + 2 ) {
+		display: none;
+	}
+}
+
+@container queued-message (width < 26px) {
+	.thumbnails:has( > button.thumbnail ) {
+		display: none;
+	}
+}
+
+.thumbnail:focus-visible {
+	z-index: 2;
+}
+
+.thumbnail img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.preview {
+	--preview-inset: var( --space-1 );
+	width: max-content;
+	max-width: none;
+	padding: var( --preview-inset );
+	border-radius: var( --radius-popup );
+}
+
+.preview img {
+	display: block;
+	max-width: min( 320px, calc( var( --available-width ) - 2 * var( --preview-inset ) ) );
+	max-height: min( 240px, calc( var( --available-height ) - 2 * var( --preview-inset ) ) );
+	border-radius: max( 0px, calc( var( --radius-popup ) - var( --preview-inset ) ) );
+}

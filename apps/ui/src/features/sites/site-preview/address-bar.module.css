@@ -2,13 +2,14 @@
 	-webkit-app-region: no-drag;
 	position: relative;
 	isolation: isolate;
-	display: flex;
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr ) auto;
 	width: 100%;
 	flex: 1 1 auto;
 	min-width: 0;
-	height: var( --control-size-sm );
+	height: var( --control-size );
 	align-items: center;
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-control );
 	transition: background-color var( --motion-duration-feedback ) ease;
 }
 
@@ -50,29 +51,16 @@
 }
 
 .actions {
-	position: absolute;
+	grid-area: 1 / 2;
 	z-index: 1;
-	inset-block: 0;
-	inset-inline-end: var( --space-control-inset );
+	margin-inline-end: var( --space-control-inset );
 	display: flex;
+	gap: var( --space-0_5 );
 	align-items: center;
 	border-radius: inherit;
 	opacity: 0;
 	pointer-events: none;
 	transition: opacity var( --motion-duration-feedback ) ease;
-}
-
-.action {
-	--radius-button: var( --radius-control-inset );
-
-	width: var( --control-size-inset );
-	height: var( --control-size-inset );
-	color: var( --foreground );
-}
-
-.action svg {
-	width: 16px;
-	height: 16px;
 }
 
 .addressBar:is( :hover, :focus-within ) .actions {
@@ -88,12 +76,12 @@
 }
 
 .input {
+	grid-area: 1 / 1 / 2 / -1;
 	background-color: transparent;
 	width: 100%;
 	height: 100%;
 	min-width: 0;
 	padding-inline: var( --space-3 );
-	padding-inline-end: var( --control-size-sm );
 	color: var( --foreground );
 	font-size: var( --text-xs );
 	line-height: var( --text-xs--line-height );
@@ -119,9 +107,8 @@
 }
 
 .displayUrl {
-	position: absolute;
-	inset-inline: var( --space-3 );
-	inset-inline-end: var( --control-size-sm );
+	grid-area: 1 / 1;
+	margin-inline: var( --space-3 );
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -130,16 +117,11 @@
 }
 
 .addressBar[data-compact] .input {
-	padding-inline-end: var( --space-3 );
 	text-overflow: ellipsis;
 }
 
 .input:not( :focus ) {
 	color: transparent;
-}
-
-.addressBar[data-compact] .displayUrl {
-	inset-inline-end: var( --space-3 );
 }
 
 .addressBar:has( .input:focus ) .displayUrl,

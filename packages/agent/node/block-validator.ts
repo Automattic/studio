@@ -1,4 +1,5 @@
-import { openPage } from '@studio/agent/node/pages';
+import { sitePageUrl } from '@studio/agent/node/page-urls';
+import { openPage, type PageSignIn } from '@studio/agent/node/pages';
 import { withTimeout } from '@studio/agent/node/tools/utils';
 import type { Page } from 'playwright';
 
@@ -34,6 +35,11 @@ const EDITOR_LOAD_TIMEOUT_MS = 30_000;
 // One page per site stays open on its block editor, so repeated validations
 // don't navigate and load every block script again.
 const editorPages = new Map< string, Promise< Page > >();
+
+// An open block editor holds a few hundred megabytes of browser memory, so its
+// page closes once the site has had no validation for this long.
+const EDITOR_IDLE_CLOSE_MS = 2 * 60_000;
+const editorUses = new Map< string, { active: number; idleTimer?: NodeJS.Timeout } >();
 
 function blocksRegistered(): boolean {
 	try {
@@ -77,11 +83,20 @@ async function describeEditorPage( page: Page ): Promise< string > {
 	}
 }
 
-async function loadEditorPage( siteUrl: string ): Promise< Page > {
-	const page = await openPage( {
-		url: `${ siteUrl.replace( /\/+$/, '' ) }/wp-admin/post-new.php`,
-		signIn: true,
-	} );
+// How the editor opens: a Studio site's by default.
+interface EditorSite {
+	signIn?: PageSignIn;
+	siteCertificate?: boolean;
+}
+
+async function loadEditorPage(
+	siteUrl: string,
+	{ signIn = true, siteCertificate = true }: EditorSite
+): Promise< Page > {
+	const page = await openPage(
+		{ url: sitePageUrl( siteUrl, 'wp-admin/post-new.php' ), signIn },
+		{ siteCertificate }
+	);
 	try {
 		await page.waitForFunction( blocksRegistered, undefined, { timeout: EDITOR_LOAD_TIMEOUT_MS } );
 	} catch ( error ) {
@@ -96,7 +111,7 @@ async function loadEditorPage( siteUrl: string ): Promise< Page > {
 	return page;
 }
 
-async function getEditorPage( siteUrl: string ): Promise< Page > {
+async function getEditorPage( siteUrl: string, site: EditorSite ): Promise< Page > {
 	const cached = editorPages.get( siteUrl );
 	if ( cached ) {
 		const page = await cached.catch( () => undefined );
@@ -105,11 +120,11 @@ async function getEditorPage( siteUrl: string ): Promise< Page > {
 		}
 		// Another call already replaced the closed page while this one waited.
 		if ( editorPages.get( siteUrl ) !== cached ) {
-			return getEditorPage( siteUrl );
+			return getEditorPage( siteUrl, site );
 		}
 	}
 	// Concurrent auto-logins overwrite each other's session tokens, so calls share one load.
-	const loading = loadEditorPage( siteUrl );
+	const loading = loadEditorPage( siteUrl, site );
 	editorPages.set( siteUrl, loading );
 	loading.catch( () => {
 		if ( editorPages.get( siteUrl ) === loading ) {
@@ -126,6 +141,27 @@ async function discardEditorPage( siteUrl: string ): Promise< void > {
 	await page?.close().catch( () => {} );
 }
 
+// Keeps the site's editor page open while a validation runs. The returned
+// function ends the hold; the page closes when no validation follows in time.
+function holdEditorPage( siteUrl: string ): () => void {
+	const use = editorUses.get( siteUrl ) ?? { active: 0 };
+	editorUses.set( siteUrl, use );
+	clearTimeout( use.idleTimer );
+	use.active++;
+	return () => {
+		use.active--;
+		if ( use.active > 0 ) {
+			return;
+		}
+		use.idleTimer = setTimeout( () => {
+			editorUses.delete( siteUrl );
+			void discardEditorPage( siteUrl );
+		}, EDITOR_IDLE_CLOSE_MS );
+		// The timer must not keep a finished CLI command alive.
+		use.idleTimer.unref();
+	};
+}
+
 /**
  * Validate WordPress block content using the site's own block editor in a
  * real browser.
@@ -138,10 +174,12 @@ async function discardEditorPage( siteUrl: string ): Promise< void > {
  */
 export async function validateBlocks(
 	content: string,
-	siteUrl: string
+	siteUrl: string,
+	site: EditorSite = {}
 ): Promise< ValidationReport > {
+	const release = holdEditorPage( siteUrl );
 	try {
-		const page = await getEditorPage( siteUrl );
+		const page = await getEditorPage( siteUrl, site );
 
 		const evaluation = page.evaluate( ( html: string ) => {
 			/* eslint-disable @typescript-eslint/no-explicit-any */
@@ -420,5 +458,7 @@ export async function validateBlocks(
 			results: [],
 			error: error instanceof Error ? error.message : String( error ),
 		};
+	} finally {
+		release();
 	}
 }

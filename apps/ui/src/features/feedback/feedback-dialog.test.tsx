@@ -108,26 +108,33 @@ describe( 'FeedbackDialog', () => {
 		expect( connector.authenticate ).not.toHaveBeenCalled();
 	} );
 
-	it( 'opens the feedback form in place after continuing with WordPress.com', async () => {
+	it( 'opens WordPress.com directly and returns to the feedback form after authentication', async () => {
 		const { connector, dialog, history, user } = await openFeedback( { user: null } );
 		await user.click(
-			within( dialog ).getByRole( 'button', { name: 'Continue with WordPress.com' } )
+			within( dialog ).getByRole( 'button', { name: 'Log in or create account' } )
 		);
 		await screen.findByRole( 'textbox', { name: 'Message' } );
-		expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith( true, 'settings' );
+		expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
+			true,
+			'settings',
+			expect.objectContaining( { account_choice: 'browser' } )
+		);
 		expect( history.location.search ).toContain( 'feedback=true' );
 		expect( history.location.search ).not.toContain( 'settings=' );
+		expect(
+			screen.queryByRole( 'dialog', { name: 'Do more with WordPress' } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'allows retrying the WordPress.com connection after a failure', async () => {
 		const { connector, dialog, user } = await openFeedback( { user: null } );
 		connector.authenticate.mockRejectedValueOnce( new Error( 'Could not connect.' ) );
-		const signup = within( dialog ).getByRole( 'button', { name: 'Continue with WordPress.com' } );
-		await user.click( signup );
+		const action = within( dialog ).getByRole( 'button', { name: 'Log in or create account' } );
+		await user.click( action );
 		expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent(
 			'Could not connect.'
 		);
-		await user.click( signup );
+		await user.click( action );
 		await screen.findByRole( 'textbox', { name: 'Message' } );
 		expect( connector.authenticate ).toHaveBeenCalledTimes( 2 );
 	} );
@@ -165,4 +172,23 @@ describe( 'FeedbackDialog', () => {
 			].join( '\n' )
 		);
 	} );
+} );
+
+it( 'restores the feedback draft when returning with browser Forward', async () => {
+	const { dialog, history, user } = await openFeedback();
+	await user.type(
+		within( dialog ).getByRole( 'textbox', { name: 'Message' } ),
+		'My unsent feedback'
+	);
+	await act( async () => history.back() );
+	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	await act( async () => history.forward() );
+	const reopened = await screen.findByRole( 'dialog', { name: 'Send feedback' } );
+	expect( within( reopened ).getByRole( 'textbox', { name: 'Message' } ) ).toHaveValue(
+		'My unsent feedback'
+	);
+	fireEvent.click( within( reopened ).getByRole( 'button', { name: 'Cancel' } ) );
+	const discard = await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } );
+	fireEvent.click( within( discard ).getByRole( 'button', { name: 'Discard changes' } ) );
+	await waitFor( () => expect( reopened ).not.toBeInTheDocument() );
 } );

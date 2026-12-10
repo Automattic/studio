@@ -1,0 +1,68 @@
+import {
+	Dialog,
+	Button,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from '@studio/ds';
+import { useSearch } from '@tanstack/react-router';
+import { __ } from '@wordpress/i18n';
+import { useSetUsageNoticeSeen, useUsageNoticePending } from '@/data/queries/use-usage-notice';
+import { useOpenSettings } from '@/data/use-open-settings';
+import { LearnMoreLink } from '../learn-more';
+
+/**
+ * Tells people onboarded before usage statistics were linked to the WordPress.com account that
+ * they now are. Shown once, after Settings or Add site closes. Until it is dismissed,
+ * logged-in events stay anonymous; new users see the same at onboarding and never get it.
+ */
+export function UsageNotice() {
+	const { settings, addSite } = useSearch( { strict: false } ) as {
+		settings?: string;
+		addSite?: string;
+	};
+	const { data: pending } = useUsageNoticePending();
+	const markSeen = useSetUsageNoticeSeen();
+	const openSettings = useOpenSettings();
+
+	if ( ! pending || settings || addSite ) {
+		return null;
+	}
+
+	const dismiss = () => markSeen.mutate();
+	const openUsageSettings = () => {
+		dismiss();
+		openSettings( 'general', undefined, 'usage-statistics' );
+	};
+
+	return (
+		<Dialog
+			open
+			onOpenChange={ ( open ) => {
+				if ( ! open ) dismiss();
+			} }
+		>
+			<DialogContent layout="confirmation">
+				<DialogHeader>
+					<DialogTitle>{ __( 'Usage data and your account' ) }</DialogTitle>
+					<DialogDescription>
+						{ __(
+							"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General."
+						) }{ ' ' }
+						<LearnMoreLink docsLinksKey="docsTelemetry" />
+					</DialogDescription>
+				</DialogHeader>
+				<DialogFooter>
+					<Button variant="outline" onClick={ openUsageSettings }>
+						{ __( 'Open Settings' ) }
+					</Button>
+					<Button variant="accent" onClick={ dismiss }>
+						{ __( 'Got it' ) }
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+	);
+}

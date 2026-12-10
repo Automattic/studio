@@ -1,4 +1,4 @@
-import { Button } from '@/lib/ui';
+import { Button } from '@studio/ds';
 import styles from './style.module.css';
 import type { ComponentProps, ReactNode } from 'react';
 
@@ -35,7 +35,11 @@ export function DestinationRow( {
 					</span>
 				) }
 			</span>
-			{ trailing && <span className={ styles.addressExternalIcon }>{ trailing }</span> }
+			{ trailing && (
+				<span className={ styles.addressExternalIcon } data-icon="inline-end">
+					{ trailing }
+				</span>
+			) }
 		</>
 	);
 	return (

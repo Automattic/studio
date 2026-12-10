@@ -1,3 +1,4 @@
+import { deferred } from '@/test/deferred';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { getVisibleToasts, runNoticeAction } from '@/data/app-messages';
@@ -73,6 +74,39 @@ async function bulkMenu( name = 'a' ) {
 }
 
 describe( 'sidebar selection', () => {
+	it( 'creates a section below the group that opened the bulk menu and toggles it off', async () => {
+		const { connector } = await setup( { pins: [ 'site:two' ], recent: true } );
+		select( 'two', 'three' );
+		fireEvent.click(
+			within( await bulkMenu( 'three' ) ).getByRole( 'menuitem', { name: 'Move to' } )
+		);
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
+		fireEvent.change( await screen.findByRole( 'textbox', { name: 'Section name' } ), {
+			target: { value: 'Clients' },
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Create section' } ) );
+		const clients = within( await screen.findByRole( 'group', { name: 'Clients' } ) );
+		await clients.findByRole( 'button', { name: 'Site two' } );
+		expect( clients.getByRole( 'button', { name: 'Site three' } ) ).toBeVisible();
+		expect( connector.state.preferences.sidebarGroupOrder ).toEqual( [
+			'pinned',
+			'sites',
+			`custom-${ connector.state.preferences.sidebarSections?.[ 0 ].id }`,
+			'recent',
+		] );
+		select( 'two', 'three' );
+		fireEvent.click(
+			within( await bulkMenu( 'two' ) ).getByRole( 'menuitem', { name: 'Move to' } )
+		);
+		expect( screen.queryByRole( 'menuitem', { name: 'Move to Sites' } ) ).not.toBeInTheDocument();
+		fireEvent.click(
+			await screen.findByRole( 'menuitemcheckbox', { name: 'Clients', checked: true } )
+		);
+		const sitesGroup = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+		await sitesGroup.findByRole( 'button', { name: 'Site two' } );
+		expect( sitesGroup.getByRole( 'button', { name: 'Site three' } ) ).toBeVisible();
+	} );
+
 	it( 'adds the open chat, toggles items, highlights duplicates, and clears on navigation', async () => {
 		const { history } = await setup( { path: '/sessions/a', recent: true } );
 		fireEvent.click( row( 'c' ), { metaKey: true } );
@@ -219,7 +253,11 @@ describe( 'sidebar selection', () => {
 		await waitFor( () => expect( history.location.pathname ).not.toBe( '/sessions/a' ) );
 		const left = history.location.pathname;
 		const notice = getVisibleToasts()[ 0 ];
-		expect( notice.action?.label ).toBe( 'Undo' );
+		expect( notice ).toMatchObject( {
+			title: 'Couldn’t update 1 of 2 chats',
+			description: 'Failed b',
+			action: { label: 'Undo' },
+		} );
 		await act( async () => {
 			expect( await runNoticeAction( notice.action! ) ).toBe( true );
 		} );
@@ -229,18 +267,35 @@ describe( 'sidebar selection', () => {
 		expect( history.location.pathname ).toBe( left );
 	} );
 
+	it( 'keeps chats with different failures selected for retry', async () => {
+		const { connector } = await setup( { path: '/sessions/a' } );
+		connector.updateSessionMetadata.mockImplementation( async ( id ) => {
+			throw new Error( id );
+		} );
+		select( 'b', 'two' );
+		const menu = await bulkMenu();
+		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /Archive/ } ) );
+		await waitFor( () =>
+			expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
+				title: 'Couldn’t update 2 of 2 chats',
+				description: 'The affected chats are still selected. Try updating them again.',
+			} )
+		);
+		expect( selected() ).toEqual( expect.arrayContaining( [ 'chat:a', 'chat:b' ] ) );
+	} );
+
 	it( 'undoes a bulk archive without reopening the archived chat', async () => {
 		const { connector, history } = await setup( { path: '/sessions/a' } );
 		select( 'b', 'two' );
 		const menu = await bulkMenu();
 		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: 'Archive 2 chats' } ) );
 		await waitFor( () =>
-			expect( getVisibleToasts().map( ( toast ) => toast.title ) ).toContain( '2 chats archived' )
+			expect( getVisibleToasts().map( ( toast ) => toast.title ) ).toContain( 'Archived chats' )
 		);
 		expect( selected() ).toEqual( [ 'site:two' ] );
 		await waitFor( () => expect( history.location.pathname ).not.toBe( '/sessions/a' ) );
 		const left = history.location.pathname;
-		const notice = getVisibleToasts().find( ( toast ) => toast.title === '2 chats archived' )!;
+		const notice = getVisibleToasts().find( ( toast ) => toast.title === 'Archived chats' )!;
 		await act( async () => {
 			expect( await runNoticeAction( notice.action! ) ).toBe( true );
 		} );
@@ -277,7 +332,7 @@ describe( 'sidebar selection', () => {
 		expect( connector.deleteSite ).not.toHaveBeenCalled();
 		expect( connector.updateSessionMetadata ).toHaveBeenCalledTimes( 2 );
 		menu = await bulkMenu( 'one' );
-		expect( within( menu ).getAllByRole( 'menuitem' ) ).toHaveLength( 3 );
+		expect( within( menu ).getByRole( 'menuitem', { name: 'Move to' } ) ).toBeVisible();
 		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /Delete 2 sites/ } ) );
 		const dialog = await screen.findByRole( 'alertdialog' );
 		expect( dialog ).toHaveAccessibleName( 'Remove 2 sites from WordPress Studio?' );
@@ -432,4 +487,31 @@ describe( 'sidebar selection', () => {
 			expect( connector.deleteSite ).toHaveBeenNthCalledWith( 2, 'two', files );
 		}
 	);
+} );
+
+it( 'keeps another site’s settings open when a dismissed removal finishes', async () => {
+	const { history, connector } = await setup();
+
+	const gate = deferred< { warnings: string[] } >();
+	connector.deleteSite.mockReturnValueOnce( gate.promise );
+	select( 'one', 'two' );
+	deleteShortcut( await bulkMenu( 'one' ) );
+	const dialog = await screen.findByRole( 'alertdialog' );
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Remove sites' } ) );
+	await waitFor( () => expect( connector.deleteSite ).toHaveBeenCalledTimes( 1 ) );
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
+	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	await act( async () => history.push( '/sites/three/new?settings=general' ) );
+	await screen.findByRole( 'dialog', { name: 'Settings' } );
+	expect( history.location.search ).toContain( 'settings=' );
+	await act( async () => {
+		connector.state.sites = connector.state.sites.filter( ( s ) => s.id !== 'one' );
+		gate.resolve( { warnings: [] } );
+	} );
+	await waitFor( () => expect( connector.deleteSite ).toHaveBeenCalledTimes( 2 ) );
+	await waitFor( () =>
+		expect( connector.state.sites.map( ( site ) => site.id ) ).toEqual( [ 'three' ] )
+	);
+	expect( history.location.pathname ).toBe( '/sites/three/new' );
+	expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
 } );

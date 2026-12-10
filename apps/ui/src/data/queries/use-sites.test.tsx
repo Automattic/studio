@@ -2,8 +2,9 @@ import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { dismissToast, getVisibleToasts } from '@/data/app-messages';
+import { dismissToast, getVisibleToasts, runNoticeAction } from '@/data/app-messages';
 import { ConnectorProvider } from '@/data/core';
+import { PortConflictError } from '@/data/core/port-conflict';
 import { updateResponsivePreview, useResponsivePreview } from '@/data/responsive-preview';
 import { createFakeConnector, makeSite, type FakeConnector } from '@/test/fake-connector';
 import { createTestQueryClient } from '@/test/render';
@@ -147,18 +148,82 @@ describe( 'useCreateSite', () => {
 } );
 
 describe( 'useStartSite', () => {
-	it( 'keeps a busy-site title short and puts recovery and diagnostics in the description', async () => {
-		const site = makeSite( { id: 'busy-site', operation: { kind: 'start', pid: 1234 } } );
+	it.each( [
+		{
+			holder: { pid: 4321, name: 'node (server.js)', shortName: 'node' },
+			title: 'node (server.js) is using port 80',
+			label: 'Close and retry',
+		},
+		{
+			holder: { pid: 4321, name: 'Another WordPress Studio site', isStudioSite: true },
+			title: 'Another site is blocking startup',
+			label: 'Try again',
+		},
+	] )( 'offers recovery for $title', async ( { holder, title, label } ) => {
+		const site = makeSite( { id: 'port-site', running: false } );
+		const connector = createFakeConnector( { sites: [ site ] } );
+		connector.startSite.mockRejectedValueOnce(
+			new PortConflictError( 'node (server.js) is using port 80', {
+				port: 80,
+				holder,
+			} )
+		);
+		const { result } = renderHook( () => useStartSite(), { wrapper: providers( connector ) } );
+
+		await expect( result.current.mutateAsync( site.id ) ).rejects.toThrow();
+		const notice = getVisibleToasts().at( -1 )!;
+		expect( notice ).toMatchObject( {
+			title,
+			action: { label },
+		} );
+		expect( notice.description ).toBeUndefined();
+		await act( () => runNoticeAction( notice.action! ) );
+
+		expect( connector.closePortHolder ).toHaveBeenCalledWith( 80, 4321 );
+		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledTimes( 2 ) );
+		await waitFor( () => expect( getVisibleToasts() ).toHaveLength( 0 ) );
+	} );
+
+	it( 'explains a port conflict without an action when the holder is unknown', async () => {
+		const site = makeSite( { id: 'hidden-holder', running: false } );
+		const connector = createFakeConnector( { sites: [ site ] } );
+		connector.startSite.mockRejectedValue(
+			new PortConflictError( 'Another app is using port 443', { port: 443 } )
+		);
+		const { result } = renderHook( () => useStartSite(), { wrapper: providers( connector ) } );
+
+		await expect( result.current.mutateAsync( site.id ) ).rejects.toThrow();
+
+		expect( getVisibleToasts().at( -1 ) ).toMatchObject( {
+			title: 'Failed to start site',
+			description: 'Another app is using port 443',
+		} );
+		dismissToast( `start-${ site.id }` );
+	} );
+
+	it( 'shares one busy notice across start and stop attempts', async () => {
+		const site = makeSite( { id: 'busy-site', operation: { kind: 'import', pid: 1234 } } );
 		const connector = createFakeConnector( { sites: [ site ] } );
 		connector.startSite.mockRejectedValue( new Error( 'Server could not listen' ) );
-		const { result } = renderHook( () => ( { sites: useSites(), start: useStartSite() } ), {
-			wrapper: providers( connector ),
-		} );
+		connector.stopSite.mockRejectedValue( new Error( 'Busy' ) );
+		const { result } = renderHook(
+			() => ( { sites: useSites(), start: useStartSite(), stop: useStopSite() } ),
+			{
+				wrapper: providers( connector ),
+			}
+		);
 		await waitFor( () => expect( result.current.sites.data ).toHaveLength( 1 ) );
 		await expect( result.current.start.mutateAsync( site.id ) ).rejects.toThrow();
 		expect( getVisibleToasts().at( -1 ) ).toMatchObject( {
-			title: 'Site is busy',
-			description: 'Wait for a site start to finish, then try again.\n\nServer could not listen',
+			title: `${ site.name }: Importing`,
+			description: 'Try starting the site again when this finishes.',
+		} );
+		await expect( result.current.stop.mutateAsync( site.id ) ).rejects.toThrow();
+		expect( getVisibleToasts() ).toHaveLength( 1 );
+		expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
+			title: `${ site.name }: Importing`,
+			description: 'Try stopping the site again when this finishes.',
+			intent: 'info',
 		} );
 	} );
 
@@ -200,6 +265,45 @@ describe( 'useStartSite', () => {
 		expect( connector.startSite ).not.toHaveBeenCalled();
 
 		releaseStop();
+	} );
+
+	it( 'honors a stop clicked before the CLI reports startup and ignores a late start result', async () => {
+		const site = { ...makeSite(), url: 'http://localhost:9010' };
+		const connector = createFakeConnector( { sites: [ site ] } );
+		let finish!: () => void;
+		connector.startSite.mockImplementationOnce(
+			() =>
+				new Promise( ( resolve ) => {
+					finish = () => resolve( { ...site, running: true } );
+				} )
+		);
+		const { result } = renderHook(
+			() => {
+				useSyncSitesWithEvents();
+				return { sites: useSites(), start: useStartSite(), stop: useStopSite() };
+			},
+			{ wrapper: providers( connector ) }
+		);
+		await waitFor( () => expect( result.current.sites.data ).toHaveLength( 1 ) );
+
+		const starting = result.current.start.mutateAsync( site.id );
+		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledOnce() );
+		const stopping = result.current.stop.mutateAsync( site.id );
+		await waitFor( () => expect( result.current.stop.isPending ).toBe( true ) );
+		expect( connector.stopSite ).not.toHaveBeenCalled();
+		act( () =>
+			connector.emit( 'onSiteEvent', {
+				event: SITE_EVENTS.UPDATED,
+				siteId: site.id,
+				running: false,
+				site: { ...site, operation: { kind: 'start', pid: 1, cancelRequested: false } },
+			} )
+		);
+		await stopping;
+		expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( site.id );
+		finish();
+		await expect( starting ).resolves.toBe( false );
+		await waitFor( () => expect( result.current.sites.data?.[ 0 ].running ).toBe( false ) );
 	} );
 
 	it( 'starts a different site while one is stopping', async () => {
@@ -370,7 +474,12 @@ describe( 'export notices', () => {
 			view.unmount();
 			await act( async () => finish( '/tmp/ocean.zip' ) );
 			expect( getVisibleToasts() ).toHaveLength( 1 );
-			expect( getVisibleToasts()[ 0 ] ).toMatchObject( { id, title: success, intent: 'success' } );
+			expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
+				id,
+				title: success,
+				intent: 'success',
+				icon: method === 'exportDatabase' ? 'database' : undefined,
+			} );
 			expect( getVisibleToasts()[ 0 ].leaving ).not.toBe( true );
 		}
 	);
@@ -383,19 +492,51 @@ describe( 'export notices', () => {
 		expect( getVisibleToasts() ).toHaveLength( 0 );
 	} );
 
+	it.each( [
+		[
+			useExportFullSite,
+			'exportFullSite',
+			new Error( 'ENOSPC: no space left on device' ),
+			'Free up disk space to export this site',
+		],
+		[
+			useExportDatabase,
+			'exportDatabase',
+			Object.assign( new Error( 'Write failed' ), { code: 'ENOSPC' } ),
+			'Free up disk space to export this database',
+		],
+	] as const )(
+		'shows a single actionable title when %s runs out of space',
+		async ( useExport, method, error, title ) => {
+			const connector = createFakeConnector();
+			connector[ method ].mockRejectedValue( error );
+			const view = renderHook( useExport, { wrapper: providers( connector ) } );
+			await act( async () => {
+				await expect( view.result.current.mutateAsync( 'site-1' ) ).rejects.toBe( error );
+			} );
+			expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
+				title,
+				intent: 'error',
+			} );
+		}
+	);
+
 	it( 'replaces progress with a failure', async () => {
 		const connector = createFakeConnector();
 		connector.exportFullSite.mockImplementation( async ( _siteId, options ) => {
 			options?.onStarted?.();
-			throw new Error( 'Disk full' );
+			throw new Error( 'Permission denied' );
 		} );
 		const view = renderHook( useExportFullSite, { wrapper: providers( connector ) } );
 		await act( async () => {
-			await expect( view.result.current.mutateAsync( 'site-1' ) ).rejects.toThrow( 'Disk full' );
+			await expect( view.result.current.mutateAsync( 'site-1' ) ).rejects.toThrow(
+				'Permission denied'
+			);
 		} );
 		expect( getVisibleToasts() ).toHaveLength( 1 );
 		expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
 			title: 'Failed to export site',
+			description: 'Permission denied',
 			intent: 'error',
 		} );
 	} );

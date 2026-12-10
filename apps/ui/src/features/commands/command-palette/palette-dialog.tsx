@@ -1,36 +1,121 @@
-import { __ } from '@wordpress/i18n';
-import { SearchIcon } from 'lucide-react';
-import { useId, useState } from 'react';
-import { groupCommands, matchCommands } from '@/features/commands/command-search';
+import {
+	getMessageSearchQuery,
+	MESSAGE_SEARCH_RESULT_LIMIT,
+} from '@studio/agent/protocol/sessions/message-search';
 import {
 	InputGroup,
 	InputGroupAddon,
 	InputGroupInput,
+	Spinner,
 	Dialog,
 	DialogContent,
 	CommandList,
 	getActiveCommand,
 	handleCommandKey,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { ChevronDownIcon, SearchIcon } from '@studio/ds/icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { __ } from '@wordpress/i18n';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useConnector } from '@/data/core';
+import { groupCommands, matchCommands } from '@/features/commands/command-search';
 import styles from './style.module.css';
-import type { PaletteCommand } from '@/features/commands/studio-commands';
+import type { PaletteChat, PaletteCommand } from '@/features/commands/studio-commands';
+
+const REMOTE_SITE_PAGE_SIZE = 20;
+const MORE_SITES = 'more-remote-sites';
 
 export type PaletteProps = {
+	remoteSites?: boolean;
 	open: boolean;
 	onOpenChange: ( open: boolean ) => void;
 	commands: PaletteCommand[];
+	chats: PaletteChat[];
 };
 
-export function PaletteDialog( { open, onOpenChange, commands }: PaletteProps ) {
+export function PaletteDialog( {
+	open,
+	onOpenChange,
+	commands,
+	chats,
+	remoteSites,
+}: PaletteProps ) {
+	const searchLabel = remoteSites ? __( 'Search remote sites' ) : __( 'Search commands' );
+	const [ remoteLimit, setRemoteLimit ] = useState( REMOTE_SITE_PAGE_SIZE );
 	const [ query, setQuery ] = useState( '' );
 	const [ highlight, setHighlight ] = useState< string >();
 	const listId = useId();
-	const matches = matchCommands( commands, query );
-	const groups = groupCommands( matches );
+	const connector = useConnector();
+	const queryClient = useQueryClient();
+	const term = getMessageSearchQuery( query );
+	const [ debounced, setDebounced ] = useState( '' );
+	useEffect( () => {
+		const timer = setTimeout( () => setDebounced( term ), 200 );
+		return () => clearTimeout( timer );
+	}, [ term ] );
+	useEffect( () => {
+		if ( ! open || term !== debounced ) {
+			void queryClient.cancelQueries( { queryKey: [ 'message-search' ] } );
+		}
+	}, [ open, term, debounced, queryClient ] );
+	const sessionIds = useMemo( () => chats.map( ( { session } ) => session.id ), [ chats ] );
+	const sessionVersions = useMemo(
+		() => chats.map( ( { session } ) => [ session.id, session.updatedAt, session.eventCount ] ),
+		[ chats ]
+	);
+	const canSearch =
+		connector.capabilities.localMachine && term.length >= 2 && sessionIds.length > 0;
+	const searching = open && canSearch && term === debounced;
+	const { data: results, isFetching } = useQuery( {
+		queryKey: [ 'message-search', debounced, searching ? sessionVersions : null ],
+		queryFn: ( { signal } ) => connector.searchMessages( debounced, sessionIds, signal ),
+		enabled: searching,
+		retry: false,
+		gcTime: 0,
+		meta: { persist: false },
+	} );
+	const matches = useMemo( () => {
+		const local = matchCommands( commands, query );
+		if ( ! searching || ! results?.length ) return local;
+		const excerpts = new Map(
+			results
+				.slice( 0, MESSAGE_SEARCH_RESULT_LIMIT )
+				.map( ( { sessionId, snippet } ) => [ `chat-${ sessionId }`, snippet ] )
+		);
+		const matches = local.map( ( command ) => {
+			const excerpt = excerpts.get( command.id );
+			if ( ! excerpt ) return command;
+			excerpts.delete( command.id );
+			return { ...command, excerpt };
+		} );
+		for ( const command of commands ) {
+			const excerpt = excerpts.get( command.id );
+			if ( excerpt ) matches.push( { ...command, excerpt } );
+		}
+		return matches;
+	}, [ commands, query, results, searching ] );
+	const groups = useMemo( () => {
+		const groups = groupCommands( remoteSites ? matches.slice( 0, remoteLimit ) : matches );
+		if ( remoteSites && matches.length > remoteLimit ) {
+			groups[ 0 ].items.push( {
+				value: MORE_SITES,
+				label: __( 'Show more' ),
+				icon: ChevronDownIcon,
+			} );
+		}
+		return groups;
+	}, [ matches, remoteSites, remoteLimit ] );
 	const active = getActiveCommand( groups, highlight );
 
 	const run = ( id: string ) => {
-		onOpenChange( false );
+		if ( id === MORE_SITES ) {
+			setHighlight( matches[ remoteLimit ]?.id );
+			setRemoteLimit( remoteLimit + REMOTE_SITE_PAGE_SIZE );
+			return;
+		}
+		// Restore the dialog’s accessibility attributes before a command hides another pane.
+		flushSync( () => onOpenChange( false ) );
 		matches.find( ( command ) => command.id === id )?.run();
 	};
 
@@ -41,6 +126,7 @@ export function PaletteDialog( { open, onOpenChange, commands }: PaletteProps ) 
 			onOpenChangeComplete={ ( isOpen ) => {
 				if ( ! isOpen ) {
 					setQuery( '' );
+					setDebounced( '' );
 				}
 			} }
 		>
@@ -56,11 +142,12 @@ export function PaletteDialog( { open, onOpenChange, commands }: PaletteProps ) 
 						aria-expanded
 						aria-controls={ listId }
 						aria-activedescendant={ active ? `${ listId }-${ active.value }` : undefined }
-						placeholder={ __( 'Search commands' ) }
-						aria-label={ __( 'Search commands' ) }
+						placeholder={ searchLabel }
+						aria-label={ searchLabel }
 						value={ query }
 						onChange={ ( event ) => {
 							setQuery( event.target.value );
+							setRemoteLimit( REMOTE_SITE_PAGE_SIZE );
 							setHighlight( undefined );
 						} }
 						onKeyDown={ ( event ) =>
@@ -74,20 +161,34 @@ export function PaletteDialog( { open, onOpenChange, commands }: PaletteProps ) 
 				<CommandList
 					className={ styles.list }
 					id={ listId }
-					label={ __( 'Commands' ) }
-					size="default"
+					label={ remoteSites ? __( 'Remote sites' ) : __( 'Commands' ) }
+					layout="palette"
 					groups={ groups }
 					highlighted={ active?.value }
 					onHighlight={ setHighlight }
 					onSelect={ run }
 					empty={
-						<div className={ styles.empty }>
-							<p className={ styles.emptyLabel }>{ __( 'No commands found.' ) }</p>
-							<hr className={ styles.divider } aria-hidden="true" />
-							<p className={ styles.haiku }>
-								{ __( 'From many, one tool.\nFind strength in community\nfor a better web.' ) }
-							</p>
-						</div>
+						canSearch && ( term !== debounced || isFetching ) ? (
+							<div className={ styles.emptyLabel }>
+								<Spinner aria-label={ __( 'Searching chats…' ) } />
+							</div>
+						) : (
+							<div className={ styles.empty }>
+								<p role="status" className={ styles.emptyLabel }>
+									{ remoteSites ? __( 'No matching sites' ) : __( 'Nothing found.' ) }
+								</p>
+								{ ! remoteSites && (
+									<>
+										<hr className={ styles.divider } aria-hidden="true" />
+										<p className={ styles.haiku }>
+											{ __(
+												'From many, one tool.\nFind strength in community\nfor a better web.'
+											) }
+										</p>
+									</>
+								) }
+							</div>
+						)
 					}
 				/>
 			</DialogContent>

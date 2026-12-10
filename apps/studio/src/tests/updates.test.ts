@@ -297,6 +297,17 @@ describe( 'update status emissions', () => {
 		} );
 	} );
 
+	it( 'tells the caller once the update is ready to install', async () => {
+		Object.defineProperty( process, 'platform', { value: 'darwin', configurable: true } );
+		const onUpdateReady = vi.fn();
+		setupUpdates( { onUpdateReady } );
+
+		expect( onUpdateReady ).not.toHaveBeenCalled();
+		await getHandler( 'update-downloaded' )?.( {}, 'notes', '1.9.0' );
+
+		expect( onUpdateReady ).toHaveBeenCalledOnce();
+	} );
+
 	it( 'emits an error state when the updater fails', async () => {
 		setupDarwinUpdates();
 
@@ -349,7 +360,7 @@ describe( 'update status emissions', () => {
 								state: 'error',
 								currentVersion: '1.8.2',
 								reason: 'generic',
-								detail: 'Check your internet connection and try again.',
+								detail: 'Check your internet connection.',
 						  }
 						: { state: 'idle', currentVersion: '1.8.2' }
 				);

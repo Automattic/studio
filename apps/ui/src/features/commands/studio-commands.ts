@@ -1,11 +1,10 @@
+import type { usePanelCommand } from '@/data/use-panel-command';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
-import { __, sprintf } from '@wordpress/i18n';
-import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
-import { getSessionTitle } from '@/features/chats';
 import {
 	SettingsIcon,
+	PlugIcon,
 	PlusIcon,
-	PaletteIcon,
+	AppearanceIcon,
 	ArchiveIcon,
 	ChatIcon,
 	CollapseAllIcon,
@@ -13,31 +12,30 @@ import {
 	MessageSquareTextIcon,
 	PinIcon,
 	PencilIcon,
-	SidebarIcon,
+	WorkspaceNavigationIcon,
 	UnpinIcon,
-	SparkleIcon,
-} from '@/lib/icons';
+} from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
+import { AppIcon } from '@/features/sites';
+import { ProviderLogo } from '@/lib/provider-logo';
+import { getSessionTitle } from '@/features/chats';
 import type { AiSessionSummary, SiteDetails, WritableUserPreferences } from '@/data/core';
 import type { useOpenSettings } from '@/data/use-open-settings';
 import type { useChatActions } from '@/features/chats';
-import type { ComponentType } from 'react';
+import { createElement } from 'react';
+import type { Command } from '@studio/ds';
 
-export const GROUPS = [
-	'quick',
-	'recent',
-	'commands',
-	'site-settings',
-	'settings',
-	'sites',
-	'chats',
-] as const;
+export const GROUPS = [ 'quick', 'commands', 'go-to', 'recent', 'chats', 'sites' ] as const;
 export type GroupId = ( typeof GROUPS )[ number ];
 
 export type PaletteCommand = {
 	id: string;
 	group: GroupId;
+	scope?: 'site' | 'chat';
 	label: string;
-	icon: ComponentType< { className?: string } >;
+	excerpt?: string;
+	icon: Command[ 'icon' ];
 	description?: string;
 	// Other names, ranked like the label.
 	aliases?: string[];
@@ -50,7 +48,7 @@ export type PaletteCommand = {
 	run: () => void;
 };
 
-export type PaletteChat = { session: AiSessionSummary; site: SiteDetails };
+export type PaletteChat = { session: AiSessionSummary; site?: SiteDetails };
 
 export type SettingToggles = Record<
 	string,
@@ -58,7 +56,7 @@ export type SettingToggles = Record<
 >;
 export type SettingActions = Record<
 	string,
-	{ label?: string; aliases?: string[]; run: () => void }
+	{ label?: string; aliases?: string[]; group?: 'go-to' | 'commands'; run: () => void }
 >;
 
 type OpenSettings = ReturnType< typeof useOpenSettings >;
@@ -68,24 +66,21 @@ const RECENT_CHATS_LIMIT = 5;
 export function getGroupLabel( group: GroupId ) {
 	return {
 		quick: __( 'Quick actions' ),
-		recent: __( 'Recent chats' ),
-		'site-settings': __( 'Site settings' ),
-		settings: __( 'App settings' ),
+		recent: __( 'Chats' ),
+		'go-to': __( 'Go to' ),
 		commands: __( 'Commands' ),
 		sites: __( 'Sites' ),
 		chats: __( 'Chats' ),
 	}[ group ];
 }
 
-// Unarchived chats of a known site, most recently updated first.
+// Most recently updated first.
 export function getPaletteChats(
 	sessions: AiSessionSummary[],
 	sites: SiteDetails[]
 ): PaletteChat[] {
 	return sessions
-		.filter( ( session ) => ! session.archived )
 		.map( ( session ) => ( { session, site: findAiSessionOwnerSite( sites, session ) } ) )
-		.filter( ( chat ): chat is PaletteChat => !! chat.site )
 		.sort(
 			( a, b ) =>
 				( Date.parse( b.session.updatedAt ) || 0 ) - ( Date.parse( a.session.updatedAt ) || 0 )
@@ -97,6 +92,7 @@ export function getAppCommands( {
 	chats,
 	colorScheme,
 	sidebarOpen,
+	panelCommand,
 	settingCommands,
 	openAddSite,
 	openSettings,
@@ -104,7 +100,6 @@ export function getAppCommands( {
 	openChat,
 	savePreferences,
 	toggleSidebar,
-	openWhatsNew,
 	openFeedback,
 	collapseAll,
 }: {
@@ -112,6 +107,7 @@ export function getAppCommands( {
 	chats: PaletteChat[];
 	colorScheme: 'light' | 'dark';
 	sidebarOpen: boolean;
+	panelCommand?: ReturnType< typeof usePanelCommand >;
 	settingCommands: PaletteCommand[];
 	openAddSite: () => void;
 	openSettings: () => void;
@@ -119,7 +115,6 @@ export function getAppCommands( {
 	openChat: ( session: AiSessionSummary ) => void;
 	savePreferences: ( preferences: Partial< WritableUserPreferences > ) => void;
 	toggleSidebar: () => void;
-	openWhatsNew: () => void;
 	openFeedback: () => void;
 	// Set while the sidebar has more than one site unfolded.
 	collapseAll?: () => void;
@@ -127,7 +122,9 @@ export function getAppCommands( {
 	const chatCommand = ( { session, site }: PaletteChat ) => ( {
 		label: getSessionTitle( session ),
 		icon: ChatIcon,
-		description: site.name,
+		description: [ site?.name, session.archived && __( 'Archived' ) ]
+			.filter( Boolean )
+			.join( ' · ' ),
 		run: () => openChat( session ),
 	} );
 
@@ -142,10 +139,10 @@ export function getAppCommands( {
 		},
 		{
 			id: 'settings',
-			group: 'quick',
+			group: 'go-to',
 			label: __( 'Settings' ),
 			icon: SettingsIcon,
-			priority: 2,
+			priority: -2,
 			aliases: [
 				__( 'App settings' ),
 				__( 'Open settings' ),
@@ -154,19 +151,22 @@ export function getAppCommands( {
 			],
 			run: openSettings,
 		},
-		...chats.slice( 0, RECENT_CHATS_LIMIT ).map(
-			( chat ): PaletteCommand => ( {
-				id: `recent-${ chat.session.id }`,
-				group: 'recent',
-				browseOnly: true,
-				...chatCommand( chat ),
-			} )
-		),
+		...chats
+			.filter( ( chat ) => chat.site && ! chat.session.archived )
+			.slice( 0, RECENT_CHATS_LIMIT )
+			.map(
+				( chat ): PaletteCommand => ( {
+					id: `recent-${ chat.session.id }`,
+					group: 'recent',
+					browseOnly: true,
+					...chatCommand( chat ),
+				} )
+			),
 		{
 			id: 'color-scheme',
 			group: 'commands',
 			label: colorScheme === 'dark' ? __( 'Use light mode' ) : __( 'Use dark mode' ),
-			icon: PaletteIcon,
+			icon: AppearanceIcon,
 			aliases: [ __( 'Toggle theme' ) ],
 			keywords: [ __( 'Appearance' ), __( 'Theme' ), __( 'Dark mode' ), __( 'Light mode' ) ],
 			run: () => savePreferences( { colorScheme: colorScheme === 'dark' ? 'light' : 'dark' } ),
@@ -176,25 +176,29 @@ export function getAppCommands( {
 			id: 'sidebar',
 			group: 'commands',
 			label: sidebarOpen ? __( 'Hide sidebar' ) : __( 'Show sidebar' ),
-			icon: SidebarIcon,
+			icon: createElement( WorkspaceNavigationIcon, { glyph: 'panel' } ),
 			keywords: [ __( 'Toggle sidebar' ) ],
 			run: toggleSidebar,
 		},
-		{
-			id: 'whats-new',
-			group: 'commands',
-			label: __( 'What’s New' ),
-			icon: SparkleIcon,
-			keywords: [ __( 'New features' ) ],
-			run: openWhatsNew,
-		},
+		...( panelCommand
+			? [
+					{
+						id: panelCommand.name,
+						group: 'commands' as const,
+						label: panelCommand.displayName,
+						keywords: [ __( 'Split view' ), __( 'Layout' ) ],
+						icon: panelCommand.icon,
+						run: panelCommand.run,
+					},
+			  ]
+			: [] ),
 		{
 			id: 'send-feedback',
-			group: 'commands' as const,
+			group: 'go-to',
 			label: __( 'Send feedback' ),
 			icon: MessageSquareTextIcon,
 			aliases: [ __( 'Feedback' ) ],
-			keywords: [ __( 'Report a bug' ), __( 'Feature request' ), __( 'WordPress Studio team' ) ],
+			keywords: [ __( 'Report a bug' ), __( 'Feature request' ) ],
 			run: openFeedback,
 		},
 		...( collapseAll
@@ -236,6 +240,8 @@ export function getSettingCommands( {
 	signedIn,
 	localMachine,
 	loopbackSignIn,
+	globalSkills,
+	checkpoints,
 	toggles,
 	actions = {},
 	openSettings,
@@ -245,39 +251,36 @@ export function getSettingCommands( {
 	signedIn: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
+	globalSkills?: boolean;
+	checkpoints?: boolean;
 	// The boolean preferences setting commands turn on or off in place, by the
 	// id of their row in Settings.
 	toggles: SettingToggles;
 	actions?: SettingActions;
 	openSettings: OpenSettings;
 } ): PaletteCommand[] {
-	const group = scope === 'site' ? 'site-settings' : 'settings';
+	const idPrefix = scope === 'site' ? 'site-settings' : 'settings';
 	if ( scope === 'site' && ! site ) return [];
-	return getSections( scope, { signedIn, localMachine, loopbackSignIn } ).flatMap( ( section ) => {
+	return getSections( scope, {
+		signedIn,
+		localMachine,
+		loopbackSignIn,
+		globalSkills,
+		checkpoints,
+	} ).flatMap( ( section ) => {
 		const folded = section.settings.filter( ( entry ) => entry.palette === 'section' );
 		const navigation: PaletteCommand[] = ! section.command
 			? [
 					{
-						id: `${ group }-${ section.id }`,
-						group,
+						id: `${ idPrefix }-${ section.id }`,
+						group: 'go-to',
 						label: section.label,
 						aliases: [
-							section.label,
-							sprintf(
-								/* translators: %s: the name of a settings section. */
-								__( 'Open %s settings' ),
-								section.label
-							),
 							...( section.aliases ?? [] ),
 							...folded.flatMap( ( entry ) => [ entry.title, ...( entry.aliases ?? [] ) ] ),
 						],
 						icon: section.icon,
 						description: site?.name,
-						keywords: [
-							getGroupLabel( group ),
-							...( scope === 'studio' ? [ 'WordPress Studio' ] : [] ),
-							...folded.map( ( entry ) => entry.description ),
-						],
 						run: () => {
 							const focus = folded.find( ( entry ) => entry.id )?.id;
 							if ( focus ) openSettings( section.id, site?.id, focus );
@@ -289,17 +292,18 @@ export function getSettingCommands( {
 		return [
 			...navigation,
 			...section.settings.flatMap(
-				( { id, title, description, icon, aliases, palette } ): PaletteCommand[] => {
+				( { id, title, icon, providerLogo, appIcon, aliases, palette } ): PaletteCommand[] => {
 					if ( palette !== 'navigate' && palette !== 'action' ) return [];
 					const toggle =
 						palette === 'action' && scope === 'studio' && id ? toggles[ id ] : undefined;
 					const action =
 						palette === 'action' && scope === 'studio' && id ? actions[ id ] : undefined;
 					if ( palette === 'action' && ! toggle && ! action ) return [];
+					const logo = providerLogo && createElement( ProviderLogo, providerLogo );
 					return [
 						{
-							id: `${ group }-${ section.id }-${ id }`,
-							group: palette === 'action' ? 'commands' : group,
+							id: `${ idPrefix }-${ section.id }-${ id }`,
+							group: action?.group ?? ( palette === 'action' ? 'commands' : 'go-to' ),
 							label: toggle
 								? toggle.label ??
 								  sprintf(
@@ -308,23 +312,14 @@ export function getSettingCommands( {
 										title
 								  )
 								: action?.label ?? title,
-							aliases: [
-								title,
-								...( palette === 'navigate'
-									? [
-											sprintf(
-												/* translators: %s: the name of a setting. */
-												__( 'Open %s settings' ),
-												title
-											),
-									  ]
-									: [] ),
-								...( aliases ?? [] ),
-								...( action?.aliases ?? [] ),
-							],
-							icon: icon ?? section.icon,
-							description: site?.name ?? section.label,
-							keywords: [ section.label, description ],
+							aliases: [ title, ...( aliases ?? [] ), ...( action?.aliases ?? [] ) ],
+							icon: appIcon
+								? createElement( AppIcon, {
+										app: appIcon,
+										fallback: logo ?? createElement( PlugIcon ),
+								  } )
+								: logo ?? icon ?? section.icon,
+							description: site?.name,
 							run: toggle?.run ?? action?.run ?? ( () => openSettings( section.id, site?.id, id ) ),
 						},
 					];
@@ -343,6 +338,7 @@ export function getChatCommands(
 		{
 			id: 'pin-chat',
 			group: 'commands',
+			scope: 'chat',
 			label: actions.pinned ? __( 'Unpin chat' ) : __( 'Pin chat' ),
 			icon: actions.pinned ? UnpinIcon : PinIcon,
 			description,
@@ -351,6 +347,7 @@ export function getChatCommands(
 		{
 			id: 'rename-chat',
 			group: 'commands',
+			scope: 'chat',
 			label: __( 'Rename chat…' ),
 			icon: PencilIcon,
 			description,
@@ -362,6 +359,7 @@ export function getChatCommands(
 					{
 						id: 'archive-chat',
 						group: 'commands' as const,
+						scope: 'chat' as const,
 						label: __( 'Archive chat' ),
 						icon: ArchiveIcon,
 						description,

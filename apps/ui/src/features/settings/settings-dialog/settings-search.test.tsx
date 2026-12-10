@@ -48,32 +48,47 @@ describe( 'Settings search', () => {
 		}
 	);
 
-	it( 'opens Providers without highlighting or focusing the AI providers group', async () => {
+	it.each( [ 'AI providers', 'Pinned', 'Pinned models', 'Effort' ] )(
+		'opens Models from the search term %s',
+		async ( query ) => {
+			const { input, section } = await renderSearch();
+			fireEvent.change( input, { target: { value: query } } );
+			fireEvent.click( screen.getByRole( 'tab', { name: 'Models' } ) );
+			await waitFor( () => expect( section() ).toBe( 'providers' ) );
+			const group = await screen.findByRole( 'group', { name: 'Available model providers' } );
+			expect( group ).not.toHaveAttribute( 'data-settings-match' );
+			expect( group ).not.toHaveAttribute( 'tabindex' );
+		}
+	);
+
+	it( 'opens the category containing each provider search result', async () => {
 		const { input, section } = await renderSearch();
-		fireEvent.change( input, { target: { value: 'AI providers' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'AI providers' } ) );
-		await waitFor( () => expect( section() ).toBe( 'providers' ) );
-		const group = await screen.findByRole( 'group', { name: 'AI providers' } );
-		expect( group ).not.toHaveAttribute( 'data-settings-match' );
-		expect( group ).not.toHaveAttribute( 'tabindex' );
+		for ( const [ title, tab, id ] of [
+			[ 'Default hosting provider', 'hosting', 'default-hosting-provider' ],
+			[ 'Image generation provider', 'providers', 'default-image-provider' ],
+		] ) {
+			fireEvent.change( input, { target: { value: title } } );
+			fireEvent.click( await screen.findByRole( 'tab', { name: title } ) );
+			await waitFor( () => expect( section() ).toBe( tab ) );
+			await waitFor( () => expect( row( id ) ).toHaveAttribute( 'data-settings-match' ) );
+		}
 	} );
 
-	it( 'temporarily highlights the whole field and restarts when selecting it again', async () => {
+	it( 'highlights the whole field without moving focus and restarts when selected again', async () => {
 		const { input, unmount } = await renderSearch();
+		input.focus();
 		fireEvent.change( input, { target: { value: 'theme' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Interface theme' } ) );
+		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () => expect( row( 'theme' ) ).toHaveAttribute( 'data-settings-match' ) );
 		const field = row( 'theme' )!;
-		const control = within( field as HTMLElement ).getByRole( 'combobox', {
-			name: 'Interface theme',
-		} );
+		expect( input ).toHaveFocus();
 		expect( within( field as HTMLElement ).getByText( 'Interface theme' ) ).not.toHaveAttribute(
 			'data-settings-match'
 		);
 		await waitFor( () => expect( field ).not.toHaveAttribute( 'data-settings-match' ), {
 			timeout: 4000,
 		} );
-		expect( control ).toHaveFocus();
+		expect( input ).toHaveFocus();
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Interface theme' } ) );
 		await waitFor( () => expect( field ).toHaveAttribute( 'data-settings-match' ) );
 		unmount();
@@ -82,12 +97,12 @@ describe( 'Settings search', () => {
 
 	it.each( [
 		[ 'keyboard', 'wapuu' ],
-		[ 'keyboard', 'WordPress.com account' ],
+		[ 'keyboard', 'free WordPress.com account' ],
 		[ 'keyboard', 'Log out' ],
-		[ 'php', 'WordPress credentials' ],
-		[ 'php', 'AGENTS.md' ],
-		[ 'php', 'CLAUDE.md' ],
-		[ 'php', 'STUDIO.md' ],
+		[ 'development', 'WordPress credentials' ],
+		[ 'development', 'AGENTS.md' ],
+		[ 'development', 'CLAUDE.md' ],
+		[ 'development', 'STUDIO.md' ],
 	] )( 'excludes the %s section or group title %s', async ( start, query ) => {
 		const { input, section } = await renderSearch( start );
 		fireEvent.change( input, { target: { value: query } } );
@@ -97,6 +112,16 @@ describe( 'Settings search', () => {
 		expect( screen.getByText( 'No settings found.' ) ).toHaveAttribute( 'role', 'status' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( section() ).toBe( start );
+	} );
+
+	it( 'finds the WordPress.com account in General settings', async () => {
+		const { input, section } = await renderSearch();
+		fireEvent.change( input, { target: { value: 'WordPress.com account' } } );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'WordPress.com account' } ) );
+		await waitFor( () => expect( section() ).toBe( 'general' ) );
+		await waitFor( () =>
+			expect( row( 'wpcom-account' ) ).toHaveAttribute( 'data-settings-match' )
+		);
 	} );
 
 	it( 'returns reset controls without the Reset group title', async () => {
@@ -112,7 +137,7 @@ describe( 'Settings search', () => {
 		const { input, section } = await renderSearch();
 		fireEvent.change( input, { target: { value: 'CLI' } } );
 		expect( screen.queryByRole( 'tab', { name: 'WordPress Studio CLI' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'WordPress Studio CLI for terminal' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Enable the CLI in your terminal' } ) );
 		await waitFor( () => expect( section() ).toBe( 'general' ) );
 	} );
 
@@ -136,9 +161,11 @@ describe( 'Settings search', () => {
 	it( 'finds controls by description and combines label and description words', async () => {
 		const { input, section } = await renderSearch();
 		fireEvent.change( input, { target: { value: 'coding standards' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Agent instructions' } ) );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Use custom instructions' } ) );
 		await waitFor( () => expect( section() ).toBe( 'instructions' ) );
-		fireEvent.change( input, { target: { value: 'directory creates' } } );
+		fireEvent.change( input, { target: { value: 'default directory' } } );
+		expect( screen.getByRole( 'tab', { name: 'Default site folder' } ) ).toBeInTheDocument();
+		fireEvent.change( input, { target: { value: 'folder creates' } } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () => expect( section() ).toBe( 'general' ) );
 		await waitFor( () =>
@@ -170,11 +197,11 @@ describe( 'Settings search', () => {
 		const { input, section } = await renderSearch( 'site' );
 		fireEvent.change( input, { target: { value: 'PHP version' } } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
-		await waitFor( () => expect( section() ).toBe( 'php' ) );
+		await waitFor( () => expect( section() ).toBe( 'development' ) );
 		fireEvent.change( input, { target: { value: 'no-match' } } );
 		expect( screen.getByText( 'No settings found.' ) ).toHaveAttribute( 'role', 'status' );
 		fireEvent.keyDown( input, { key: 'Escape' } );
 		expect( input ).toHaveValue( '' );
-		expect( screen.getByRole( 'tab', { name: 'PHP' } ) ).toBeVisible();
+		expect( screen.getByRole( 'tab', { name: 'Development' } ) ).toBeVisible();
 	} );
 } );

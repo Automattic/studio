@@ -1,11 +1,3 @@
-import { __, _n, sprintf } from '@wordpress/i18n';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { showToast } from '@/data/app-messages';
-import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
-import { useDeleteSite } from '@/data/queries/use-sites';
-import { SiteCard } from '@/features/site-card';
-import { getSiteUrl } from '@/features/sites/get-site-url';
-import { XIcon } from '@/lib/icons';
 import {
 	Button,
 	Checkbox,
@@ -18,7 +10,15 @@ import {
 	Field,
 	FieldLabel,
 	IconButton,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { XIcon } from '@studio/ds/icons';
+import { __, _n, sprintf } from '@wordpress/i18n';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { showToast } from '@/data/app-messages';
+import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
+import { useDeleteSite } from '@/data/queries/use-sites';
+import { SiteCard } from '@/features/site-card';
+import { getSiteUrl } from '@/features/sites/get-site-url';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 import type { ReactNode } from 'react';
@@ -52,6 +52,7 @@ export function DeleteSiteDialog( {
 }: DeleteSiteDialogProps ) {
 	const deleteSite = useDeleteSite();
 	const [ deleteFiles, setDeleteFiles ] = useState( false );
+	const active = useRef< symbol | null >( null );
 	const [ pending, setPending ] = useState( false );
 	const [ error, setError ] = useState< string >();
 	const cancelRef = useRef< HTMLButtonElement >( null );
@@ -74,6 +75,8 @@ export function DeleteSiteDialog( {
 
 	// One at a time, so a failure leaves the rest deleted and is reported.
 	const handleConfirm = async () => {
+		const operation = Symbol();
+		active.current = operation;
 		setPending( true );
 		setError( undefined );
 		const errors: string[] = [];
@@ -99,11 +102,11 @@ export function DeleteSiteDialog( {
 			onDeleted?.( deletedIds );
 		}
 		if ( ! errors.length ) {
-			onOpenChange( false );
+			if ( active.current === operation ) onOpenChange( false );
 			return;
 		}
 		const reason = errors.find( Boolean ) ?? __( 'Unable to delete the site. Please try again.' );
-		setError(
+		const message =
 			count === 1
 				? reason
 				: sprintf(
@@ -113,14 +116,18 @@ export function DeleteSiteDialog( {
 						count,
 						errors.length,
 						reason
-				  )
-		);
+				  );
+		if ( active.current === operation ) setError( message );
+		else showToast( { intent: 'error', title: message } );
 	};
 
 	return (
 		<AlertDialog
 			open={ open }
-			onOpenChange={ ( next ) => ! pending && onOpenChange( next ) }
+			onOpenChange={ ( next ) => {
+				if ( ! next ) active.current = null;
+				onOpenChange( next );
+			} }
 			onOpenChangeComplete={ ( next ) => {
 				if ( ! next ) {
 					setDeleteFiles( false );
@@ -129,16 +136,12 @@ export function DeleteSiteDialog( {
 				}
 			} }
 		>
-			<DialogContent
-				layout="confirmation"
-				closeButtonDisabled={ pending }
-				initialFocus={ cancelRef }
-			>
+			<DialogContent layout="confirmation" initialFocus={ cancelRef }>
 				<DialogHeader>
 					<DialogTitle>
 						{ count === 1
 							? /* translators: %s: site name. */
-							  sprintf( __( 'Remove %s' ), includedSites[ 0 ].name )
+							  sprintf( __( 'Remove %s?' ), includedSites[ 0 ].name )
 							: sprintf(
 									/* translators: %d: number of sites. */
 									_n(
@@ -151,12 +154,8 @@ export function DeleteSiteDialog( {
 					</DialogTitle>
 					<DialogDescription>
 						{ count === 1
-							? __(
-									'Are you sure you want to remove this site and delete its chats and any shared preview sites?'
-							  )
-							: __(
-									'Are you sure you want to remove these sites and delete their chats and any shared preview sites?'
-							  ) }
+							? __( 'Removing this site deletes its chats and shared previews.' )
+							: __( 'Removing these sites deletes their chats and shared previews.' ) }
 					</DialogDescription>
 				</DialogHeader>
 				<ul ref={ listRef } className={ styles.sites }>
@@ -171,7 +170,6 @@ export function DeleteSiteDialog( {
 											label={ __( 'Exclude' ) }
 											/* translators: %s: site name. */
 											aria-label={ sprintf( __( 'Exclude “%s” from removal' ), site.name ) }
-											size="icon-sm"
 											disabled={ pending }
 											onClick={ () => {
 												focusIndex.current = index;
@@ -201,12 +199,7 @@ export function DeleteSiteDialog( {
 					</p>
 				) : null }
 				<DialogFooter>
-					<Button
-						ref={ cancelRef }
-						variant="outline"
-						disabled={ pending }
-						onClick={ () => onOpenChange( false ) }
-					>
+					<Button ref={ cancelRef } disabled={ pending } onClick={ () => onOpenChange( false ) }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button variant="destructive" loading={ pending } onClick={ () => void handleConfirm() }>

@@ -1,3 +1,5 @@
+import { IconButton, Menu } from '@studio/ds';
+import { WorkspaceNavigationIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useState } from 'react';
 import {
@@ -5,13 +7,12 @@ import {
 	getHistoryEntryPath,
 	type BrowserNavigationState,
 } from '@/features/sites/site-preview/browser-state';
-import { ArrowLeftIcon, ArrowRightIcon } from '@/lib/icons';
-import { IconButton, Menu } from '@/lib/ui';
 import styles from './style.module.css';
 import type { NavigationShortcut } from '@/features/sites/site-preview/browser-shortcuts';
 
 export function BrowserHistoryButton( {
 	direction,
+	showFullUrl = false,
 	browserState,
 	shortcut,
 	disabled: disabledByHost,
@@ -19,6 +20,7 @@ export function BrowserHistoryButton( {
 	onJump,
 }: {
 	direction: 'back' | 'forward';
+	showFullUrl?: boolean;
 	browserState: BrowserNavigationState;
 	disabled: boolean;
 	shortcut: NavigationShortcut;
@@ -37,11 +39,9 @@ export function BrowserHistoryButton( {
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const trigger = (
 		<IconButton
-			size="icon-sm"
-			icon={ back ? <ArrowLeftIcon /> : <ArrowRightIcon /> }
+			icon={ <WorkspaceNavigationIcon glyph={ direction } /> }
 			label={ label }
 			shortcut={ shortcut }
-			variant="ghost"
 			tooltip={ ! disabled }
 			tooltipSide="bottom"
 			disabled={ disabled }
@@ -77,7 +77,9 @@ export function BrowserHistoryButton( {
 								<span className={ styles.historyTitle }>
 									{ entry.title || getHistoryEntryPath( entry.url ) }
 								</span>
-								<span className={ styles.historyPath }>{ getHistoryEntryPath( entry.url ) }</span>
+								<span className={ styles.historyPath }>
+									{ showFullUrl ? entry.url : getHistoryEntryPath( entry.url ) }
+								</span>
 							</span>
 						</Menu.Item>
 					) )

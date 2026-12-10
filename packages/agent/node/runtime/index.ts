@@ -27,8 +27,11 @@ import {
 	type SessionManager,
 	type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
+import { readSkillsForAgent } from '@studio/common/lib/global-skills';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { type UserSkill } from '@studio/common/lib/user-skills';
+import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { type TSchema } from 'typebox';
 import { withDesignSystemPreview } from '@studio/agent/node/chat-artifacts';
 import { getFileToolPrompt } from '@studio/agent/node/file-tool-prompts';
@@ -40,6 +43,7 @@ import {
 	type PendingWork,
 } from '@studio/agent/node/pending-work';
 import { createResultNotes } from '@studio/agent/node/result-notes';
+import { createLiveFileTools } from '@studio/agent/node/runtime/live-file-tools';
 import { findActiveSiteDesign } from '@studio/agent/node/site-selection';
 import { buildSystemPrompt, type ToolPromptContribution } from '@studio/agent/node/system-prompt';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
@@ -54,7 +58,7 @@ import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { AskUserHandler, SiteInfo } from '@studio/agent/node/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
-import type { AiConnection, ThinkingLevel } from '@studio/providers';
+import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AgentToolAny = AgentTool< any >;
@@ -188,6 +192,7 @@ interface ResolvedStudioAgentTurnConfig extends StudioAgentTurnConfig {
 export interface StudioAgentTurnHandle {
 	result: Promise< void >;
 	interrupt(): Promise< void >;
+	steer( text: string, images?: StudioChatImage[] ): Promise< boolean >;
 	/** Whether `name` is one of the turn's registered tools, not a name the model made up. */
 	hasTool( name: string ): boolean;
 }
@@ -198,6 +203,10 @@ export function runStudioAgentTurn(
 ): StudioAgentTurnHandle {
 	const controller = new AbortController();
 	let activeSession: AgentSession | undefined;
+	let resolveReady!: () => void;
+	const ready = new Promise< void >( ( resolve ) => {
+		resolveReady = resolve;
+	} );
 	const resolvedConfig: ResolvedStudioAgentTurnConfig = { ...config, host };
 
 	if ( ! fs.existsSync( host.sitesRoot ) ) {
@@ -206,10 +215,24 @@ export function runStudioAgentTurn(
 
 	const result = runAgentSessionTurn( resolvedConfig, controller, ( session ) => {
 		activeSession = session;
+		resolveReady();
 	} );
 
 	return {
 		result,
+		async steer( text, images = [] ) {
+			await ready;
+			if ( ! activeSession || controller.signal.aborted ) return false;
+			await activeSession.steer(
+				text,
+				images.map( ( image ) => ( {
+					type: 'image' as const,
+					mimeType: image.mimeType,
+					data: image.dataBase64,
+				} ) )
+			);
+			return true;
+		},
 		async interrupt() {
 			controller.abort();
 			await activeSession?.abort();
@@ -261,8 +284,11 @@ async function runAgentSessionTurn(
 ): Promise< void > {
 	let session: AgentSession | undefined;
 	let unsubscribe: ( () => void ) | undefined;
+	let live: LiveSiteAccess | undefined;
 	try {
-		session = await createStudioAgentSession( config );
+		const remoteSite = config.activeSite?.remoteSite;
+		live = remoteSite ? await config.host.openLiveSite?.( remoteSite ) : undefined;
+		session = await createStudioAgentSession( config, live );
 		setActiveSession( session );
 		let emptyStopContinues = 0;
 		let continueAfterEmptyStop = false;
@@ -327,36 +353,54 @@ async function runAgentSessionTurn(
 		unsubscribe?.();
 		session?.dispose();
 		setActiveSession( undefined );
+		await live?.close().catch( () => undefined );
 	}
 }
 
 async function createStudioAgentSession(
-	config: ResolvedStudioAgentTurnConfig
+	config: ResolvedStudioAgentTurnConfig,
+	live: LiveSiteAccess | undefined
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
-	const [ userInstructions, imageGenerationEnabled, designPath ] = await Promise.all( [
-		readGlobalInstructions(),
-		config.host.imageGenerator?.().then( Boolean ) ?? false,
-		findActiveSiteDesign( config.activeSite ),
-	] );
+	const [ userInstructions, imageGenerationEnabled, designPath, userSkills, autoMode ] =
+		await Promise.all( [
+			readGlobalInstructions(),
+			config.host.imageGenerator?.().then( Boolean ) ?? false,
+			findActiveSiteDesign( config.activeSite ),
+			// A WordPress.com site has no folder of its own skills, only the global ones.
+			readSkillsForAgent(
+				config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
+			),
+			readAgentAutoMode(),
+		] );
 
-	const tools = buildAgentTools( config, imageGenerationEnabled, visionEnabled );
+	const tools = buildAgentTools(
+		config,
+		imageGenerationEnabled,
+		visionEnabled,
+		userSkills,
+		autoMode,
+		live
+	);
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions,
 		tools: tools.map( toolPromptContribution ),
 		activeSite: config.activeSite,
+		liveSite: live && { path: live.path, drafts: live.drafts },
 		activeSiteDesignPath: designPath,
-		activeSiteEmailPath: config.activeSite?.id
-			? getSiteEmailDirectory( config.activeSite.id )
-			: undefined,
+		activeSiteEmailPath:
+			config.activeSite?.id && ! config.activeSite.remoteSite
+				? getSiteEmailDirectory( config.activeSite.id )
+				: undefined,
+		autoMode,
 	} );
 
 	const pendingWork = getPendingWork( config.session );
 	const site = config.activeSite;
 	const notes = createResultNotes();
 	const resultNotes =
-		site && ! site.remote ? ( text: string ) => notes( site.path, text ) : undefined;
+		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
 	const toolDefinitions = tools.map( ( tool ) =>
 		toToolDefinition( config.host, tool, pendingWork, resultNotes )
 	);
@@ -553,7 +597,10 @@ function toToolDefinition(
 function buildAgentTools(
 	config: ResolvedStudioAgentTurnConfig,
 	imageGenerationEnabled: boolean,
-	visionEnabled: boolean
+	visionEnabled: boolean,
+	userSkills: UserSkill[],
+	autoMode: boolean,
+	live: LiveSiteAccess | undefined
 ): AgentToolAny[] {
 	const { host } = config;
 
@@ -563,20 +610,28 @@ function buildAgentTools(
 		( { ...tool, name, label: name, ...getFileToolPrompt( name ) } ) as AgentTool< S >;
 
 	const { sitesRoot } = host;
-	const piTools: AgentToolAny[] = [
-		renameTool( createReadTool( sitesRoot ), 'Read' ),
-		withDesignSystemPreview( renameTool( createWriteTool( sitesRoot ), 'Write' ), host ),
-		withDesignSystemPreview( renameTool( createEditTool( sitesRoot ), 'Edit' ), host ),
-		renameTool( createBashTool( sitesRoot ), 'Bash' ),
-		renameTool( createGrepTool( sitesRoot ), 'Grep' ),
-		renameTool( createFindTool( sitesRoot ), 'Glob' ),
-		renameTool( createLsTool( sitesRoot ), 'Ls' ),
-	];
+	// On a live site the file tools work on its server, and there is no shell.
+	const piTools: AgentToolAny[] = live
+		? Object.entries( createLiveFileTools( live ) ).map( ( [ name, tool ] ) =>
+				renameTool( tool, name )
+		  )
+		: [
+				renameTool( createReadTool( sitesRoot ), 'Read' ),
+				withDesignSystemPreview( renameTool( createWriteTool( sitesRoot ), 'Write' ), host ),
+				withDesignSystemPreview( renameTool( createEditTool( sitesRoot ), 'Edit' ), host ),
+				renameTool( createBashTool( sitesRoot ), 'Bash' ),
+				renameTool( createGrepTool( sitesRoot ), 'Grep' ),
+				renameTool( createFindTool( sitesRoot ), 'Glob' ),
+				renameTool( createLsTool( sitesRoot ), 'Ls' ),
+		  ];
 	const conversationTools = resolveConversationTools( host, {
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,
+		autoMode,
 		tracks: getAiTracksIdentity( config.session.getSessionId() ),
+		userSkills,
+		liveSite: live,
 	} ) as unknown as AgentToolAny[];
 	return [ ...conversationTools, ...piTools ];
 }

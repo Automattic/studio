@@ -20,10 +20,17 @@ function site( id: number, overrides: Partial< SyncSite > = {} ): SyncSite {
 	};
 }
 
-function setup( remoteSites: SyncSite[] = [], { signedIn = true } = {} ) {
+function setup( remoteSites: SyncSite[] = [], { signedIn = true, localMachine = true } = {} ) {
 	const onConnect = vi.fn();
 	const connector = createFakeConnector( signedIn ? {} : { user: null }, {
 		listAccountSites: async () => remoteSites,
+		capabilities: {
+			nativeFolderPicker: true,
+			annotatePreview: true,
+			studioLogs: true,
+			loopbackSignIn: true,
+			localMachine,
+		},
 	} );
 	const view = renderWithProviders( <ConnectPanel onConnect={ onConnect } />, { connector } );
 	return { ...view, onConnect };
@@ -32,26 +39,22 @@ function setup( remoteSites: SyncSite[] = [], { signedIn = true } = {} ) {
 afterEach( () => vi.restoreAllMocks() );
 
 describe( 'ConnectPanel', () => {
-	it( 'offers login and signup without leaving the Connect flow', async () => {
+	it( 'opens the WordPress.com account page without leaving the Connect flow', async () => {
 		const { connector, onConnect } = setup( [], { signedIn: false } );
 		connector.authenticate.mockResolvedValue();
 		expect(
 			await screen.findByRole( 'heading', { name: 'Connect your WordPress' } )
 		).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Create account' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
-			expect( connector.authenticate ).toHaveBeenCalledWith(
+			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
 				true,
 				'add_site',
-				expect.objectContaining( { placement: 'add_site_connect', intent: 'connect_site' } )
-			)
-		);
-		fireEvent.click( screen.getByRole( 'button', { name: 'Log in' } ) );
-		await waitFor( () =>
-			expect( connector.authenticate ).toHaveBeenCalledWith(
-				false,
-				'add_site',
-				expect.objectContaining( { placement: 'add_site_connect', intent: 'connect_site' } )
+				expect.objectContaining( {
+					placement: 'add_site_connect',
+					intent: 'connect_site',
+					account_choice: 'browser',
+				} )
 			)
 		);
 		expect( onConnect ).not.toHaveBeenCalled();
@@ -69,7 +72,7 @@ describe( 'ConnectPanel', () => {
 			site( 3, { name: 'Free site', syncSupport: 'needs-upgrade', planName: 'Free' } ),
 		] );
 		fireEvent.click( await screen.findByText( 'Pressable store' ) );
-		expect( onConnect ).toHaveBeenCalledWith( pressable );
+		expect( onConnect ).toHaveBeenCalledWith( 'wpcom', pressable );
 		expect( screen.getByText( 'Pressable' ) ).toBeVisible();
 		expect( screen.getByText( 'Staging' ) ).toBeVisible();
 		expect( screen.queryByText( 'Already local' ) ).not.toBeInTheDocument();
@@ -88,6 +91,48 @@ describe( 'ConnectPanel', () => {
 		} );
 		expect( screen.getByText( 'Pressable store' ) ).toBeVisible();
 		expect( screen.queryByText( 'Free site' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'offers the providers that pull, leaving out SSH off the local machine', async () => {
+		setup( [ site( 1 ) ] );
+		expect( await screen.findByRole( 'tab', { name: 'WordPress.com' } ) ).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		expect( screen.queryByRole( 'tab', { name: 'Spacefast' } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'tab', { name: 'SSH Beta' } ) );
+		expect( await screen.findByRole( 'combobox', { name: 'Host' } ) ).toBeVisible();
+	} );
+
+	it( 'adds an SSH host from the host menu and picks it', async () => {
+		const { connector } = setup();
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+			action === 'hosts' ? [] : { name: 'acme' }
+		);
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'SSH Beta' } ) );
+		fireEvent.click( screen.getByRole( 'combobox', { name: 'Host' } ) );
+		const add = await screen.findByRole( 'option', { name: 'Add SSH host…' } );
+		fireEvent.pointerDown( add, { pointerType: 'mouse' } );
+		fireEvent.click( add );
+		const form = await screen.findByRole( 'form', { name: 'Add SSH host' } );
+		fireEvent.change( within( form ).getByRole( 'textbox', { name: 'Name' } ), {
+			target: { value: 'acme' },
+		} );
+		fireEvent.change( within( form ).getByRole( 'textbox', { name: 'Server' } ), {
+			target: { value: 'deploy@acme.com' },
+		} );
+		fireEvent.click( within( form ).getByRole( 'button', { name: 'Add SSH host' } ) );
+		expect( await screen.findByRole( 'combobox', { name: 'Host' } ) ).toHaveTextContent( 'acme' );
+		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'ssh', 'addHost', {
+			name: 'acme',
+			server: 'deploy@acme.com',
+		} );
+	} );
+
+	it( 'shows only WordPress.com sites off the local machine', async () => {
+		setup( [ site( 1 ) ], { localMachine: false } );
+		expect( await screen.findByText( 'Site 1' ) ).toBeVisible();
+		expect( screen.queryByRole( 'tab' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'shows an offline state instead of fetching remote sites', async () => {
@@ -110,7 +155,7 @@ describe( 'ConnectPanel', () => {
 		const only = site( 1, { name: 'Only site' } );
 		const { container, onConnect } = setup( [ only ] );
 		fireEvent.click( await screen.findByText( 'Only site' ) );
-		expect( onConnect ).toHaveBeenCalledWith( only );
+		expect( onConnect ).toHaveBeenCalledWith( 'wpcom', only );
 		expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
 		fireEvent.error( container.querySelector( 'img' )! );
 		expect( container.querySelector( 'img' ) ).not.toBeInTheDocument();

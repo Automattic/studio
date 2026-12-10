@@ -10,6 +10,16 @@ export const DEFAULT_COLOR_SCHEME: ColorScheme = 'system';
 
 export const DEFAULT_HIDE_FRONTEND_ADMIN_BAR = false;
 
+export const PREVIEW_TOOLBAR_ACTIONS = [
+	'annotate',
+	'admin-bar',
+	'device-toolbar',
+	'screenshot',
+	'developer-tools',
+] as const;
+export type PreviewToolbarAction = ( typeof PREVIEW_TOOLBAR_ACTIONS )[ number ];
+export const DEFAULT_PREVIEW_TOOLBAR: readonly PreviewToolbarAction[] = [ 'annotate' ];
+
 export const QUIT_SITES_BEHAVIORS = [ 'stop', 'stop-and-auto-start', 'leave-running' ] as const;
 export type QuitSitesBehavior = ( typeof QUIT_SITES_BEHAVIORS )[ number ];
 
@@ -42,6 +52,20 @@ export function getColorTint( config: {
 	};
 }
 
+export const DEFAULT_COLOR_TINT: ColorTint = {
+	accentColor: DEFAULT_ACCENT_COLOR,
+	tintIntensity: DEFAULT_TINT_INTENSITY,
+	contrast: DEFAULT_CONTRAST,
+};
+
+export function isDefaultColorTint( tint: ColorTint ): boolean {
+	return (
+		tint.accentColor === DEFAULT_ACCENT_COLOR &&
+		tint.tintIntensity === DEFAULT_TINT_INTENSITY &&
+		tint.contrast === DEFAULT_CONTRAST
+	);
+}
+
 /**
  * The interface preferences and their defaults: what Settings ▸ Reset interface
  * restores. `null` is a preference left unset ("Ask every time" on quit).
@@ -52,11 +76,13 @@ export const INTERFACE_PREFERENCE_DEFAULTS = {
 	autoStartSiteOnChat: false,
 	openChatOnSiteStart: true,
 	hideFrontendAdminBar: DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
+	previewToolbar: Array.from( DEFAULT_PREVIEW_TOOLBAR ),
 	batchAnnotations: true,
 	showRecentChats: true,
 	autoCollapseSites: true,
 	sidebarPinnedSort: 'type',
 	sidebarSiteSort: 'manual',
+	sidebarLiveSiteSort: 'name',
 	sidebarChatSort: 'updated',
 	accentColor: DEFAULT_ACCENT_COLOR,
 	tintIntensity: DEFAULT_TINT_INTENSITY,
@@ -65,9 +91,14 @@ export const INTERFACE_PREFERENCE_DEFAULTS = {
 
 export const SIDEBAR_PINNED_SORTS = [ 'type', 'manual' ] as const;
 export type SidebarPinnedSort = ( typeof SIDEBAR_PINNED_SORTS )[ number ];
+export const LIVE_SITE_SORTS = [ 'name', 'domain', 'created', 'status', 'manual' ] as const;
+export type LiveSiteSort = ( typeof LIVE_SITE_SORTS )[ number ];
 export const SIDEBAR_SITE_SORTS = [ 'status', 'manual' ] as const;
 export type SidebarSiteSort = ( typeof SIDEBAR_SITE_SORTS )[ number ];
 export const SIDEBAR_CHAT_SORTS = [ 'updated', 'manual' ] as const;
+// Which sites the sidebar lists: the local ones, or the remote ones a chat works on directly.
+export const SIDEBAR_MODES = [ 'local', 'live' ] as const;
+export type SidebarMode = ( typeof SIDEBAR_MODES )[ number ];
 export type SidebarChatSort = ( typeof SIDEBAR_CHAT_SORTS )[ number ];
 
 export function getDefaultSidebarChatSort(

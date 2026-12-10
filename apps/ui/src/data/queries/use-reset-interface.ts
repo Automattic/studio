@@ -1,11 +1,11 @@
 import {
+	DEFAULT_COLOR_TINT,
 	DEFAULT_COLOR_SCHEME,
 	INTERFACE_PREFERENCE_DEFAULTS,
 } from '@studio/common/lib/user-settings/preferences';
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { resetPanelLayout } from '@/data/resizable-panels';
-import { DEFAULT_COLOR_TINT } from '@/lib/theme';
 import { useSaveUserPreferences } from './use-user-preferences';
 
 export function useResetInterface() {
@@ -13,13 +13,14 @@ export function useResetInterface() {
 	const reset = () => {
 		if ( save.isPending ) return;
 		save.mutate(
-			{ ...INTERFACE_PREFERENCE_DEFAULTS },
+			{ ...INTERFACE_PREFERENCE_DEFAULTS, sidebarGroupOrder: [] },
 			{
 				onSuccess: () => {
 					resetPanelLayout();
 					toast.success( __( 'Interface reset.' ) );
 				},
-				onError: () => toast.error( __( 'Could not reset interface. Please try again.' ) ),
+				onError: ( error ) =>
+					toast.error( __( 'Couldn’t reset interface' ), { description: error.message } ),
 			}
 		);
 	};
@@ -34,7 +35,8 @@ export function useResetAppearance() {
 			{ ...DEFAULT_COLOR_TINT, colorScheme: DEFAULT_COLOR_SCHEME },
 			{
 				onSuccess: () => toast.success( __( 'Appearance reset.' ) ),
-				onError: () => toast.error( __( 'Could not reset appearance. Please try again.' ) ),
+				onError: ( error ) =>
+					toast.error( __( 'Couldn’t reset appearance' ), { description: error.message } ),
 			}
 		);
 	};

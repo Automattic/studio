@@ -99,13 +99,67 @@ describe( 'previews', () => {
 		] );
 	} );
 
-	it( 'fails when the archive import fails', async () => {
+	it( "fails with the importer's reason when the archive import fails, and discards the site so it does not count toward the limit", async () => {
 		attachments( '678' );
-		get.mockResolvedValue( { importId: 'new', importStatus: 'importFailure' } );
+		get.mockResolvedValue( {
+			importId: 'new',
+			importStatus: 'importFailure',
+			errorData: {
+				code: 'ssh_exec_failed',
+				description: 'An error occurred while importing your content. Import reference #123',
+			},
+			customData: { current_step: 'download_archive' },
+		} );
 
 		await expect(
 			previews.create( config, content, { name: 'My Preview' }, vi.fn() )
-		).rejects.toThrow( RemoteSiteError );
+		).rejects.toThrow(
+			'The preview site could not be built from the archive: An error occurred while importing your content. Import reference #123 (ssh_exec_failed, download_archive)'
+		);
+		expect( post ).toHaveBeenCalledWith(
+			expect.objectContaining( { path: '/wow-funnel/pending/discard', body: { blog_id: siteId } } )
+		);
+	} );
+
+	it( 'fails as soon as the importer reports an error, before the import has an ID or status', async () => {
+		attachments( '678' );
+		get.mockResolvedValue( {
+			importId: null,
+			importStatus: '?',
+			errorData: { code: 'ssh_exec_failed', description: 'Import reference #123' },
+			customData: { current_step: 'download_archive' },
+		} );
+
+		await expect(
+			previews.create( config, content, { name: 'My Preview' }, vi.fn() )
+		).rejects.toThrow( 'Import reference #123 (ssh_exec_failed, download_archive)' );
+	} );
+
+	it( 'reports the import failure when discarding the failed site fails too', async () => {
+		attachments( '678' );
+		get.mockResolvedValue( { importId: 'new', importStatus: 'importFailure' } );
+		post.mockImplementation( ( { path }: { path: string } ) =>
+			path === '/sites/new'
+				? Promise.resolve( { blog_details: { blogid: String( siteId ) } } )
+				: Promise.reject( new Error( 'Server error' ) )
+		);
+
+		await expect(
+			previews.create( config, content, { name: 'My Preview' }, vi.fn() )
+		).rejects.toThrow( 'The preview site could not be built from the archive.' );
+	} );
+
+	it( 'keeps the site when its import does not finish in time, since it may still finish', async () => {
+		attachments( '678' );
+		get.mockResolvedValue( { importId: 'new', importStatus: 'importPending' } );
+
+		const created = previews.create( config, content, { name: 'My Preview' }, vi.fn() );
+		const assertion = expect( created ).rejects.toThrow( RemoteSiteError );
+		await vi.advanceTimersByTimeAsync( 31 * 60 * 1000 );
+		await assertion;
+		expect( post ).not.toHaveBeenCalledWith(
+			expect.objectContaining( { path: '/wow-funnel/pending/discard' } )
+		);
 	} );
 
 	it( 'rebuilds a preview on a push to it, waiting for the new import', async () => {
@@ -137,6 +191,29 @@ describe( 'previews', () => {
 			path: `/sites/${ siteId }/wow-funnel/update`,
 			body: { args: { attachment_id: '679', origin_id: 'local-site' } },
 		} );
+	} );
+
+	it( 'does not take the error of the build a rebuild replaces for its own', async () => {
+		attachments( '679' );
+		const failed = {
+			importId: null,
+			importStatus: '?',
+			errorData: { code: 'ssh_exec_failed', description: 'Import reference #122' },
+		};
+		const imports = [ failed, failed, { importId: 'new', importStatus: 'importSuccess' } ];
+		get.mockImplementation( () => Promise.resolve( imports.shift() ) );
+
+		const update = wpcomSites.push(
+			config,
+			{ id: siteId, name: '' },
+			content,
+			{ preview: { originId: 'local-site' } },
+			vi.fn()
+		);
+		await vi.runAllTimersAsync();
+		await update;
+
+		expect( imports ).toHaveLength( 0 );
 	} );
 
 	it( 'lists standing previews by their preview link host, with expiry in milliseconds', async () => {

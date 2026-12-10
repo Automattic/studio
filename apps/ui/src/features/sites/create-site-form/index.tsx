@@ -2,6 +2,25 @@ import { DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
 import { getDomainNameValidationError } from '@studio/common/lib/domains';
 import { validateAdminEmail, validateAdminUsername } from '@studio/common/lib/passwords';
 import { getLatestVersionLabel } from '@studio/common/lib/wordpress-versions';
+import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	Button,
+	DialogClose,
+	CollapsiblePanel,
+	Field,
+	FieldContent,
+	FieldDescription,
+	FieldError,
+	FieldGroup,
+	FieldLabel,
+	FieldTitle,
+	Popover,
+	Switch,
+} from '@studio/ds';
+import { useOffline } from '@studio/ds/hooks';
+import { ChevronDownIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -17,24 +36,6 @@ import {
 	validateAdminPassword,
 	validateSiteName,
 } from '@/features/sites/site-fields';
-import { useOffline } from '@/lib/hooks';
-import { ChevronDownIcon } from '@/lib/icons';
-import {
-	Alert,
-	AlertDescription,
-	AlertTitle,
-	Button,
-	CollapsiblePanel,
-	Field,
-	FieldContent,
-	FieldDescription,
-	FieldError,
-	FieldGroup,
-	FieldLabel,
-	FieldTitle,
-	Popover,
-	Switch,
-} from '@/lib/ui';
 import { getFolderNameError, splitFolderPath } from './folder-path';
 import {
 	applyFormChange,
@@ -340,7 +341,6 @@ export function CreateSiteForm( {
 			__( "This Blueprint asks for WordPress %s, which WordPress Studio can't install." ),
 			unavailableWpVersion
 		);
-	const offlineMessage = __( 'Changing WordPress version requires an internet connection.' );
 	const advancedLabel = __( 'Advanced' );
 	const credentialsError =
 		advancedErrors.adminUsername || advancedErrors.adminPassword || advancedErrors.adminEmail;
@@ -388,7 +388,7 @@ export function CreateSiteForm( {
 						value={ data.wpVersion }
 						options={ wpVersionOptions }
 						disabled={ isOffline }
-						disabledReason={ offlineMessage }
+						disabledReason={ __( 'Requires internet connection.' ) }
 						onChange={ ( wpVersion ) => handleChange( { wpVersion } ) }
 					/>
 				) : (
@@ -433,7 +433,6 @@ export function CreateSiteForm( {
 								<Popover.Trigger
 									render={
 										<Button
-											variant="outline"
 											aria-describedby={
 												credentialsError && ! credentialsOpen
 													? `${ credentialsId }-error`
@@ -531,11 +530,17 @@ export function CreateSiteForm( {
 	const actions = (
 		<>
 			{ advancedTrigger }
+			{ actionsContainer && (
+				<DialogClose render={ <Button /> } disabled={ isSubmitting }>
+					{ __( 'Cancel' ) }
+				</DialogClose>
+			) }
 			<Button
 				variant="accent"
 				type="submit"
 				form={ formId }
 				disabled={ ! canSubmit }
+				loadingMode="replace"
 				loading={ isSubmitting }
 				loadingAnnouncement={ __( 'Adding site' ) }
 				data-testid="create-site-submit"

@@ -1,276 +1,51 @@
-import {
-	getConnectFields,
-	getProvider,
-	type AiProviderId,
-	type ConnectMethod,
-	type ProviderId,
-	needsHost,
-} from '@studio/providers';
-import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useState } from 'react';
+import { getAiProviderOptions, getProviderConnectMethods } from '@/features/model-presentation';
+import { SettingsHelpLink } from '../settings-help-link';
+import { Button, FeaturePopover } from '@studio/ds';
+import { getProviderAccountLabel, type AiProviderId } from '@studio/providers';
+import { __ } from '@wordpress/i18n';
+import { Fragment, useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { getProviderIntent } from '@/data/account-analytics';
+import { AVAILABLE_MODEL_PROVIDERS } from '@/data/settings-sections';
 import { useConnector } from '@/data/core';
 import {
 	useAiSettings,
 	useConnectProvider,
-	useDisconnectProvider,
 	useSetAiProvider,
 } from '@/data/queries/use-ai-settings';
-import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
-import { Markdown } from '@/features/chats';
-import { LearnMoreLink } from '@/features/onboarding';
-import { useOffline } from '@/lib/hooks';
-import { ChevronDownIcon, ExternalLinkIcon } from '@/lib/icons';
-import { Button, Input, Menu } from '@/lib/ui';
-import { ProviderLogo } from './provider-logo';
-import { ProviderModels } from './provider-models';
-import { connectedBadge, SettingsGroup, SettingsRow } from './rows';
-import styles from './style.module.css';
-
-export function getProviderConnectMethods( id: ProviderId, loopbackSignIn: boolean ) {
-	return getProvider( id ).account.methods.filter(
-		( method ) => method.kind !== 'redirect' && ( loopbackSignIn || ! needsHost( method ) )
-	);
-}
-
-// A provider's row: the ways its account connects, as a button or a menu, a form for the method
-// that asks for one, and where to sign in while a sign-in on its site is pending.
-export function ProviderRow( {
-	provider,
-	methods,
-}: {
-	provider: ProviderId;
-	methods: ConnectMethod[];
-} ) {
-	const settings = useAiSettings();
-	const connect = useConnectProvider( provider );
-	const disconnect = useDisconnectProvider( provider );
-	const offline = useOffline();
-	const descriptor = getProvider( provider );
-	const account = settings.data?.accounts[ provider ];
-	const connectedMethod = account?.connected ? account.method : undefined;
-	const [ formMethod, setFormMethod ] = useState< ConnectMethod >();
-	const [ values, setValues ] = useState< Record< string, string > >( {} );
-	const fields = formMethod ? getConnectFields( formMethod ) : [];
-	const instructions = formMethod?.instructions?.();
-	const signingIn = connect.isPending && connect.pending !== null;
-	// A sign-in waiting on the browser doesn't block connecting another way.
-	const pending =
-		settings.isLoading || ( connect.isPending && ! signingIn ) || disconnect.isPending;
-	const filled = fields.every( ( field ) => ! field.required || values[ field.name ]?.trim() );
-	const [ onlyMethod ] = methods;
-	const error = ( connect.error ?? disconnect.error )?.message;
-
-	const closeForm = () => {
-		setValues( {} );
-		setFormMethod( undefined );
-	};
-	const pick = ( method: ConnectMethod ) => {
-		if ( method.kind === 'form' ) {
-			setFormMethod( method );
-			return;
-		}
-		closeForm();
-		connect.mutate( { method: method.id } );
-	};
-	const save = async () => {
-		await connect.mutateAsync( { method: formMethod!.id, input: values } );
-		closeForm();
-	};
-
-	let control;
-	if ( methods.length > 1 && ! formMethod ) {
-		control = (
-			<Menu.Root>
-				<Menu.Trigger render={ <Button variant="outline" disabled={ pending } /> }>
-					{ account?.connected ? __( 'Manage' ) : __( 'Connect' ) }
-					<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
-				</Menu.Trigger>
-				<Menu.Popup side="bottom" align="end">
-					<Menu.RadioGroup value={ connectedMethod ?? '' }>
-						{ methods.map( ( method ) => (
-							<Menu.RadioItem
-								key={ method.id }
-								value={ method.id }
-								onClick={ () => pick( method ) }
-							>
-								{ method.label() }
-							</Menu.RadioItem>
-						) ) }
-					</Menu.RadioGroup>
-					{ account?.connected ? (
-						<Menu.Item onClick={ () => disconnect.mutate() }>{ __( 'Disconnect' ) }</Menu.Item>
-					) : null }
-				</Menu.Popup>
-			</Menu.Root>
-		);
-	} else if ( onlyMethod.kind === 'form' || formMethod ) {
-		control = (
-			<Button
-				className={ styles.providerFormToggle }
-				variant="outline"
-				aria-expanded={ !! formMethod }
-				disabled={ pending }
-				onClick={ () => ( formMethod ? closeForm() : pick( onlyMethod ) ) }
-			>
-				{ account?.connected ? __( 'Manage' ) : __( 'Connect' ) }
-				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
-			</Button>
-		);
-	} else if ( account?.connected ) {
-		control = (
-			<Button
-				variant="outline"
-				disabled={ disconnect.isPending }
-				onClick={ () => disconnect.mutate() }
-			>
-				{ __( 'Disconnect' ) }
-			</Button>
-		);
-	} else {
-		control = (
-			<Button
-				className={ styles.externalConnect }
-				variant="outline"
-				disabled={ settings.isLoading || offline }
-				loading={ connect.isPending && ! signingIn }
-				onClick={ () => pick( onlyMethod ) }
-			>
-				{ /* Signing in again starts over, for when the browser tab was closed. */ }
-				{ signingIn ? __( 'Try again' ) : __( 'Connect' ) }
-				<ExternalLinkIcon data-icon="inline-end" />
-			</Button>
-		);
-	}
-
-	let description;
-	if ( signingIn && ! formMethod && connect.pending?.code ) {
-		description = sprintf(
-			/* translators: 1: a sign-in code, 2: a service name such as Spacefast */
-			__( 'Approve the code %1$s on %2$s to connect.' ),
-			connect.pending.code,
-			descriptor.label
-		);
-	} else if ( signingIn && ! formMethod ) {
-		description = sprintf(
-			/* translators: %s: a service name such as ChatGPT */
-			__( 'Finish signing in to %s in your browser.' ),
-			descriptor.label
-		);
-	} else if ( account?.connected && account.summary ) {
-		description = account.summary;
-	} else {
-		description = descriptor.description?.();
-	}
-
-	return (
-		<>
-			<SettingsRow
-				title={ descriptor.label }
-				settingId={ `${ provider }-provider` }
-				icon={ <ProviderLogo provider={ provider } /> }
-				badge={ account?.connected ? connectedBadge() : null }
-				description={ description }
-				error={ formMethod ? undefined : error }
-			>
-				{ control }
-			</SettingsRow>
-			{ formMethod ? (
-				<form
-					className={ styles.connectForm }
-					aria-label={ sprintf(
-						/* translators: %s: provider name */
-						__( '%s connection' ),
-						descriptor.label
-					) }
-					onSubmit={ ( event ) => {
-						event.preventDefault();
-						if ( ! pending && filled ) {
-							void save().catch( () => {} );
-						}
-					} }
-				>
-					{ instructions ? (
-						<SettingsRow title={ __( 'How to connect' ) } stacked>
-							<div className={ styles.connectInstructions }>
-								<Markdown>{ instructions }</Markdown>
-							</div>
-						</SettingsRow>
-					) : null }
-					{ fields.map( ( field, index ) => (
-						<SettingsRow
-							key={ field.name }
-							title={ field.title }
-							description={ field.description }
-							error={ index === fields.length - 1 ? error : undefined }
-							stacked
-						>
-							<div className={ styles.keyForm }>
-								<Input
-									className={ styles.apiKeyInput }
-									type={ field.secret ? 'password' : 'text' }
-									autoComplete="off"
-									aria-label={ field.title }
-									placeholder={ field.placeholder }
-									value={ values[ field.name ] ?? '' }
-									disabled={ pending }
-									onChange={ ( event ) =>
-										setValues( { ...values, [ field.name ]: event.target.value } )
-									}
-								/>
-								{ index === fields.length - 1 ? (
-									<>
-										<Button
-											variant="accent"
-											type="submit"
-											disabled={ pending || ! filled }
-											loading={ connect.isPending && ! signingIn }
-											loadingAnnouncement={ __( 'Saving' ) }
-										>
-											{ __( 'Save' ) }
-										</Button>
-										{ account?.connected && methods.length === 1 ? (
-											<Button
-												variant="outline"
-												disabled={ pending }
-												onClick={ () => disconnect.mutate( undefined, { onSuccess: closeForm } ) }
-											>
-												{ __( 'Disconnect' ) }
-											</Button>
-										) : (
-											<Button variant="outline" disabled={ pending } onClick={ closeForm }>
-												{ __( 'Cancel' ) }
-											</Button>
-										) }
-									</>
-								) : null }
-							</div>
-						</SettingsRow>
-					) ) }
-				</form>
-			) : null }
-			{ account?.connected && descriptor.ai?.catalog && ! formMethod ? (
-				<div className={ styles.providerModels }>
-					<ProviderModels provider={ provider } account={ account } />
-				</div>
-			) : null }
-		</>
-	);
-}
+import { useAuthUser, useWordPressAccountAction } from '@/data/queries/use-auth-user';
+import { useTourProgress } from '@/data/queries/use-tour-progress';
+import { useTourTracking } from '@/data/tour-analytics';
+import { ProviderLogo } from '@/features/account';
+import { ModelProviderConnectionRow } from './model-provider-connection-row';
+import { ModelProviderStatus } from './model-provider-status';
+import { ProviderGroups } from './provider-groups';
+import { PinnedModels, FixedProviderModels, ProviderModels } from './provider-models';
+import { SettingsGroup, SettingsRow } from './rows';
 
 export function AiProviders( {
+	Defaults,
 	providers,
 	onManageCredits,
+	onResumeTour,
 }: {
 	providers: AiProviderId[];
+	Defaults: ComponentType< {
+		providers: AiProviderId[];
+		onConnect: ( id: AiProviderId, method?: string ) => void;
+	} >;
 	onManageCredits: () => void;
+	onResumeTour: () => void;
 } ) {
+	const launchers = useRef( new Map< string, ( onSuccess?: () => void ) => void >() );
 	const settings = useAiSettings();
+	const openAiConnection = useConnectProvider( 'openai' );
+	const { cancel: cancelOpenAiSignIn } = openAiConnection;
+	useEffect( () => cancelOpenAiSignIn, [ cancelOpenAiSignIn ] );
 	const { data: user, isLoading: userLoading } = useAuthUser();
 	const connector = useConnector();
 	const origin = getProviderIntent( connector );
 	const { loopbackSignIn } = connector.capabilities;
-	const { promptRef, ...login } = useLogin( {
+	const { promptRef, ...account } = useWordPressAccountAction( {
 		source: 'settings',
 		analytics: {
 			placement: 'settings_ai',
@@ -278,76 +53,209 @@ export function AiProviders( {
 			journey_id: origin?.journey_id,
 		},
 		scope: origin?.scope,
-		trackExposure: ! user && ! userLoading,
+		trackExposure: user === null,
 	} );
 	const setProvider = useSetAiProvider();
-	const isOffline = useOffline();
-	const [ wpcomRequested, setWpcomRequested ] = useState( false );
+	const [ wpcomRequested, setWpcomRequested ] = useState< 'settings' | 'tour' >();
+
+	const { data: progress } = useTourProgress();
+	const [ connectButton, setConnectButton ] = useState< HTMLButtonElement | null >( null );
+	const [ dismissedJourney, setDismissedJourney ] = useState< string >();
+	const connectRef = useCallback(
+		( button: HTMLButtonElement | null ) => {
+			promptRef( button );
+			setConnectButton( button );
+		},
+		[ promptRef ]
+	);
+	const isTourConnection =
+		progress?.step === 'composer' && ! progress.pause && origin?.intent === 'build';
+	const tourOpen =
+		!! connectButton &&
+		! user &&
+		! userLoading &&
+		! account.offlineMessage &&
+		isTourConnection &&
+		dismissedJourney !== origin?.journey_id;
+	const trackTour = useTourTracking( 'wpcom-connect', tourOpen );
+	const dismissTour = () => setDismissedJourney( origin?.journey_id );
 
 	// Connecting WordPress.com finishes once the sign-in lands.
 	const { mutate: selectProvider } = setProvider;
 	useEffect( () => {
 		if ( wpcomRequested && user ) {
-			setWpcomRequested( false );
-			selectProvider( 'wpcom' );
+			setWpcomRequested( undefined );
+			selectProvider( 'wpcom', {
+				onSuccess: () => {
+					if ( wpcomRequested === 'tour' ) {
+						trackTour( 'authenticated', 'resumed' );
+						onResumeTour();
+					}
+				},
+			} );
 		}
-	}, [ wpcomRequested, user, selectProvider ] );
+	}, [ wpcomRequested, user, selectProvider, onResumeTour, trackTour ] );
 
 	return (
-		<SettingsGroup
-			title={ __( 'AI providers' ) }
-			settingId="ai-providers"
-			description={
-				<>
-					{ __(
-						'Build and edit sites through chat. Use WordPress.com AI credits or bring your own subscription or API key.'
-					) }{ ' ' }
-					<LearnMoreLink docsLinksKey="docsAiProviders" />
-				</>
-			}
-		>
-			{ settings.isError ? (
-				<SettingsRow title={ __( "Couldn't load providers." ) }>
-					<Button variant="outline" onClick={ () => void settings.refetch() }>
-						{ __( 'Retry' ) }
-					</Button>
-				</SettingsRow>
-			) : null }
-			<SettingsRow
-				title={ __( 'WordPress.com' ) }
-				settingId="wpcom-provider"
-				icon={ <ProviderLogo provider="wpcom" /> }
-				badge={ user ? connectedBadge() : null }
-				description={ __( 'Sign in to get a one-time grant of free AI credits.' ) }
-				error={ login.error?.message }
+		<>
+			{ settings.isError && (
+				<SettingsGroup title={ __( 'Models' ) }>
+					<SettingsRow title={ __( "Couldn't load providers." ) }>
+						<Button onClick={ () => void settings.refetch() }>{ __( 'Retry' ) }</Button>
+					</SettingsRow>
+				</SettingsGroup>
+			) }
+			<Defaults
+				providers={ providers }
+				onConnect={ ( id, method ) => {
+					if ( id === 'wpcom' ) {
+						connectButton?.click();
+						return;
+					}
+					launchers.current.get( method ? id + ':' + method : id )?.( () => {
+						selectProvider( id );
+						if ( isTourConnection ) onResumeTour();
+					} );
+				} }
+			/>
+			<PinnedModels />
+			<ProviderGroups
+				firstConnected={ settings.data?.provider }
+				providers={ providers }
+				optionsFor={ ( id ) => {
+					const options = getAiProviderOptions( [ id ], loopbackSignIn );
+					const account = settings.data?.accounts[ id ];
+					if (
+						( id === 'openai' || id === 'xai' ) &&
+						account?.connected &&
+						account.method &&
+						! options.some( ( option ) => option.method === account.method )
+					) {
+						options.push( {
+							id,
+							method: account.method,
+							label: getProviderAccountLabel( id, account ),
+						} );
+					}
+					return options;
+				} }
+				connectedDescription={ __(
+					'Manage your provider connections and choose which models to pin.'
+				) }
+				availableTitle={ __( 'Available model providers' ) }
+				availableSettingId={ AVAILABLE_MODEL_PROVIDERS }
+				availableDescription={
+					<>
+						{ __( 'Connect a provider to use its models in chat.' ) }{ ' ' }
+						<SettingsHelpLink docsLinksKey="docsAiProviders" />
+					</>
+				}
 			>
-				<Button
-					className={ styles.externalConnect }
-					disabled={ userLoading || ( ! user && isOffline ) }
-					ref={ promptRef }
-					aria-label={ user ? undefined : __( 'Connect to WordPress.com' ) }
-					onClick={ () => {
-						if ( user ) {
-							onManageCredits();
-							return;
-						}
-						setWpcomRequested( true );
-						login.mutate( undefined, { onError: () => setWpcomRequested( false ) } );
-					} }
-				>
-					{ user ? __( 'Manage AI credits' ) : __( 'Connect' ) }
-					{ ! user ? <ExternalLinkIcon data-icon="inline-end" /> : null }
-				</Button>
-			</SettingsRow>
-			{ providers
-				.filter( ( id ) => id !== 'wpcom' )
-				.map( ( id ) => (
-					<ProviderRow
-						key={ id }
-						provider={ id }
-						methods={ getProviderConnectMethods( id, loopbackSignIn ) }
-					/>
-				) ) }
-		</SettingsGroup>
+				{ ( id, method ) =>
+					id === 'wpcom' ? (
+						<Fragment key={ id }>
+							{ ' ' }
+							<SettingsRow
+								key={ id }
+								title={ __( 'WordPress.com' ) }
+								settingId="wpcom-provider"
+								icon={ <ProviderLogo provider="wpcom" /> }
+								description={
+									user ? (
+										<ModelProviderStatus detail={ user.email } />
+									) : (
+										<>
+											{ account.offlineMessage ?? __( 'Get free starter AI credits.' ) }{ ' ' }
+											<SettingsHelpLink docsLinksKey="docsWordPressComProvider" />
+										</>
+									)
+								}
+								error={ user === null ? account.error?.message : undefined }
+							>
+								<Button
+									disabled={ userLoading || ( ! user && !! account.offlineMessage ) }
+									ref={ connectRef }
+									onClick={ () => {
+										if ( user ) {
+											onManageCredits();
+											return;
+										}
+										if ( isTourConnection ) trackTour( 'connect' );
+										dismissTour();
+										setWpcomRequested( isTourConnection ? 'tour' : 'settings' );
+										account.mutate( undefined, {
+											onError: () => {
+												if ( isTourConnection ) trackTour( 'authentication_failed' );
+												setWpcomRequested( undefined );
+											},
+										} );
+									} }
+								>
+									{ user ? __( 'View usage' ) : account.label }
+								</Button>
+								{ tourOpen && connectButton ? (
+									<FeaturePopover.Root
+										open
+										modal={ false }
+										onOpenChange={ ( open, details ) => {
+											if ( ! open && details.reason === 'escape-key' ) {
+												details.event.stopPropagation();
+												trackTour( 'escape' );
+												dismissTour();
+											}
+										} }
+									>
+										<FeaturePopover.Popup
+											anchor={ connectButton }
+											side="right"
+											align="start"
+											sideOffset={ 8 }
+											backdrop={ false }
+											initialFocus={ false }
+											finalFocus={ false }
+											title={ __( 'Connect with WordPress.com' ) }
+											description={ __(
+												'Sign in or create a free account to start making changes to your site through chat.'
+											) }
+											footer={
+												<FeaturePopover.Navigation
+													nextLabel={ __( 'Got it' ) }
+													onNext={ () => {
+														trackTour( 'dismiss' );
+														dismissTour();
+														connectButton.focus();
+													} }
+												/>
+											}
+										/>
+									</FeaturePopover.Root>
+								) : null }
+							</SettingsRow>
+							{ settings.data?.accounts.wpcom.connected &&
+								( settings.data.accounts.wpcom.models ? (
+									<ProviderModels provider="wpcom" account={ settings.data.accounts.wpcom } />
+								) : (
+									<FixedProviderModels provider="wpcom" account={ settings.data.accounts.wpcom } />
+								) ) }
+						</Fragment>
+					) : (
+						<ModelProviderConnectionRow
+							key={ method ? id + ':' + method : id }
+							method={ method }
+							connection={ id === 'openai' ? openAiConnection : undefined }
+							connectRef={ ( launch ) => {
+								if ( launch ) launchers.current.set( method ? id + ':' + method : id, launch );
+								else launchers.current.delete( method ? id + ':' + method : id );
+							} }
+							provider={ id }
+							methods={ getProviderConnectMethods( id, loopbackSignIn ).filter(
+								( item ) => ! method || item.id === method
+							) }
+							onConnected={ isTourConnection ? onResumeTour : undefined }
+						/>
+					)
+				}
+			</ProviderGroups>
+		</>
 	);
 }

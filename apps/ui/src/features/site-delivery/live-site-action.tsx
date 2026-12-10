@@ -1,12 +1,5 @@
 import { getLatestLinkedPreview, getPreviewPublishWarning } from '@studio/common/lib/snapshots';
-import { getProviderSites, type RemoteSite, type SitesProviderId } from '@studio/providers';
-import { __, sprintf } from '@wordpress/i18n';
-import { useId, useRef, useState, type RefObject } from 'react';
-import { useAuthUser } from '@/data/queries/use-auth-user';
-import { usePreviewStatus } from '@/data/queries/use-preview-status';
-import { useSnapshots } from '@/data/queries/use-snapshots';
-import { usePushSite, usePullSite } from '@/data/queries/use-sync-site';
-import { useTransferSelection, FilePicker } from '@/features/sync';
+import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import {
 	AlertDialog,
 	Button,
@@ -20,7 +13,15 @@ import {
 	SelectValue,
 	SelectContent,
 	SelectItem,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { getProviderSites, type RemoteSite, type SitesProviderId } from '@studio/providers';
+import { __, sprintf } from '@wordpress/i18n';
+import { useId, useRef, useState, type RefObject } from 'react';
+import { useAuthUser } from '@/data/queries/use-auth-user';
+import { usePreviewStatus } from '@/data/queries/use-preview-status';
+import { useSnapshots } from '@/data/queries/use-snapshots';
+import { usePushSite, usePullSite } from '@/data/queries/use-sync-site';
+import { useTransferSelection, FilePicker } from '@/features/sync';
 import { PublishFilesDialog, PublishOptionsControl } from './publish-options-control';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
@@ -78,7 +79,7 @@ export function LiveSiteAction( {
 	);
 	const push = usePushSite();
 	const pull = usePullSite();
-	const issue = descriptor.issue( remote, direction );
+	const issue = descriptor.issue?.( remote, direction );
 	const canAdjustSelection = !! onConfirmPublish && descriptor.selective;
 	const blocked =
 		!! issue ||
@@ -103,15 +104,11 @@ export function LiveSiteAction( {
 		}
 	};
 	const showDatabaseWarning =
-		confirmation &&
-		descriptor.selective &&
-		selection.options.push.optionsToSync?.some(
-			( option ) => option === 'all' || option === 'sqls'
-		);
+		confirmation && descriptor.selective && pushesDatabase( selection.options.push.optionsToSync );
 	const action = (
 		<Button
 			ref={ onConfirmPublish ? returnFocus : undefined }
-			variant="accent"
+			variant={ direction === 'pull' || showDatabaseWarning ? 'destructive' : 'accent' }
 			disabled={ disabled || blocked || working }
 			loading={ working || checking }
 			aria-describedby={ showDatabaseWarning ? databaseWarningId : undefined }
@@ -156,6 +153,10 @@ export function LiveSiteAction( {
 		{ value: 'content', label: __( 'Content and settings only' ) },
 		{ value: 'custom', label: __( 'Choose files…' ) },
 	] as const;
+	// Pulled files are picked from the website's backups.
+	const pullChoices = descriptor.hasBackups
+		? choices
+		: choices.filter( ( choice ) => choice.value !== 'custom' );
 	if ( confirmation && confirmationView === 'files' )
 		return (
 			<PublishFilesDialog
@@ -176,39 +177,37 @@ export function LiveSiteAction( {
 				>
 					<DialogHeader>
 						<DialogTitle>
-							{ confirmation === 'again' ? __( 'Publish again?' ) : __( 'Publish changes?' ) }
+							{ sprintf(
+								/* translators: %s: live site's domain. */ confirmation === 'again'
+									? __( 'Publish to %s again?' )
+									: __( 'Publish to %s?' ),
+								new URL( remote.url ).hostname
+							) }
 						</DialogTitle>
 						<DialogDescription render={ <div /> }>
-							<p>
-								{ sprintf(
-									/* translators: %s: the destination site's domain. */
-									__( 'Publish to %s.' ),
-									new URL( remote.url ).hostname
-								) }
-							</p>
+							<p>{ __( 'The selected changes will be visible on the live site.' ) }</p>
 							{ previewWarning && <p>{ previewWarning }</p> }
-						</DialogDescription>
-					</DialogHeader>
-					{ descriptor.selective && (
-						<div className={ styles.publishConfirmationOptions }>
-							<PublishOptionsControl
-								selection={ selection }
-								disabled={ disabled || working }
-								onChooseFiles={ () => setConfirmationView( 'files' ) }
-								triggerRef={ publishOptionsTrigger }
-							/>
 							{ showDatabaseWarning && (
 								<p id={ databaseWarningId }>
 									{ __(
 										'Publishing the database replaces changes made on the live site, including new comments or orders.'
 									) }
+									{ ` ${ getPushUsersWarning() }` }
 								</p>
 							) }
-						</div>
-					) }
+						</DialogDescription>
+					</DialogHeader>
 					{ publishMessage }
+					{ descriptor.selective && (
+						<PublishOptionsControl
+							selection={ selection }
+							disabled={ disabled || working }
+							onChooseFiles={ () => setConfirmationView( 'files' ) }
+							triggerRef={ publishOptionsTrigger }
+						/>
+					) }
 					<DialogFooter>
-						<Button ref={ cancel } variant="outline" onClick={ onBack }>
+						<Button ref={ cancel } onClick={ onBack }>
 							{ __( 'Cancel' ) }
 						</Button>
 						{ action }
@@ -230,19 +229,26 @@ export function LiveSiteAction( {
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(
-							/* translators: %s: the live site's domain. */
-							__( 'Update local site from %s?' ),
-							hostname
+							/* translators: %s: local site's name. */
+							__( 'Replace content on %s?' ),
+							site.name
 						) }
 					</DialogTitle>
-					<DialogDescription>
-						{ sprintf(
-							/* translators: %s: the live site's domain. */
-							__(
-								'This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.'
-							),
-							hostname
-						) }
+					<DialogDescription render={ <div /> }>
+						<p>
+							{ sprintf(
+								/* translators: %s: the live site's domain. */
+								__(
+									'This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.'
+								),
+								hostname
+							) }
+						</p>
+						{ descriptor.hasBackups &&
+							selection.filesUnavailable &&
+							selection.scope !== 'custom' && (
+								<p>{ __( 'Choosing individual files requires a backup of this website.' ) }</p>
+							) }
 					</DialogDescription>
 				</DialogHeader>
 				{ descriptor.selective && (
@@ -250,14 +256,14 @@ export function LiveSiteAction( {
 						<Select
 							value={ selection.scope }
 							onValueChange={ ( value ) => value && selection.setScope( value ) }
-							items={ choices }
+							items={ pullChoices }
 							disabled={ disabled || selection.loadingFiles }
 						>
 							<SelectTrigger aria-label={ __( 'What to replace' ) } fullWidth>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								{ choices.map( ( choice ) => (
+								{ pullChoices.map( ( choice ) => (
 									<SelectItem
 										key={ choice.value }
 										value={ choice.value }
@@ -278,26 +284,19 @@ export function LiveSiteAction( {
 						{ message }
 					</p>
 				) }
-				{ selection.filesUnavailable && (
+				{ descriptor.hasBackups && selection.filesUnavailable && selection.scope === 'custom' && (
 					<p role="status">
-						{ selection.scope === 'custom'
-							? __(
-									'Your selected files are unavailable. Retry the backup check or choose another option to continue.'
-							  )
-							: __( 'Choosing individual files requires a backup of this website.' ) }
-						{ selection.scope === 'custom' && (
-							<>
-								{ ' ' }
-								<Button
-									variant="inline-link"
-									size="inline"
-									disabled={ selection.loading }
-									onClick={ selection.retry }
-								>
-									{ __( 'Try again' ) }
-								</Button>
-							</>
-						) }
+						{ __(
+							'Your selected files are unavailable. Retry the backup check or choose another option to continue.'
+						) }{ ' ' }
+						<Button
+							variant="inline-link"
+							size="inline"
+							disabled={ selection.loading }
+							onClick={ selection.retry }
+						>
+							{ __( 'Try again' ) }
+						</Button>
 					</p>
 				) }
 				{ selection.error && (
@@ -309,7 +308,7 @@ export function LiveSiteAction( {
 					</p>
 				) }
 				<DialogFooter>
-					<Button ref={ cancel } variant="outline" onClick={ onBack }>
+					<Button ref={ cancel } onClick={ onBack }>
 						{ __( 'Cancel' ) }
 					</Button>
 					{ action }

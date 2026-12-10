@@ -1,0 +1,218 @@
+@layer ui {
+	.group {
+		display: flex;
+		flex-direction: column;
+		padding-block-start: var( --space-1 );
+	}
+
+	.group[data-open] {
+		padding-block-end: var( --space-3 );
+	}
+
+	.groupHeader {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: var( --control-size );
+	}
+
+	.groupLabel {
+		composes: navigationLabel from '../../theme/recipes.module.css';
+		composes: control from '../focus.module.css';
+		min-width: 0;
+		display: inline-flex;
+		flex: 1;
+		align-items: center;
+		gap: var( --space-control-gap );
+		height: 100%;
+		padding: 0 var( --space-control-inline );
+		padding-inline-start: var( --control-icon-padding );
+		border: var( --border-width ) solid transparent;
+		border-radius: var( --radius-control );
+		color: var( --muted-foreground );
+		font-weight: var( --font-weight-medium );
+	}
+
+	.groupTitle {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.groupLabel[aria-expanded] {
+		cursor: pointer;
+	}
+
+	.groupLabel[aria-expanded]:hover {
+		color: var( --foreground );
+	}
+
+	.groupLabel > svg {
+		opacity: 0;
+		transition:
+			rotate var( --motion-duration-feedback ) ease,
+			opacity var( --motion-duration-feedback ) ease;
+	}
+
+	.groupLabel[aria-expanded='true'] > svg {
+		rotate: 90deg;
+	}
+
+	.groupLabel:is( :hover, :focus-visible ) > svg,
+	.groupLabel[aria-expanded='false'] > svg {
+		opacity: 1;
+	}
+
+	.menu {
+		display: flex;
+		flex-direction: column;
+		gap: var( --space-row-gap );
+	}
+
+	.item {
+		--sidebar-row-action-inset: var( --space-control-inset );
+		--sidebar-row-action-gap: var( --band-gap );
+		--sidebar-row-action-size: var( --control-size-compact );
+
+		position: relative;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.button {
+		composes: buttonBase sidebarRow from '../control.module.css';
+		composes: navigationLabel from '../../theme/recipes.module.css';
+		composes: row from '../focus.module.css';
+		position: relative;
+		display: flex;
+	}
+
+	.groupLabel:has( > svg:last-child ) {
+		padding-inline-end: var( --control-icon-padding );
+	}
+
+	.button[data-inset] {
+		padding-inline-start: calc( var( --control-icon-padding ) + 16px + var( --space-control-gap ) );
+	}
+
+	.button[data-inset] > svg:first-child {
+		position: absolute;
+		inset-inline-start: var( --control-icon-padding );
+	}
+
+	.button > svg {
+		flex-shrink: 0;
+	}
+
+	.button :focus-visible {
+		outline: none;
+	}
+
+	.item:where( :has( > .actions:hover ) ) > .button {
+		background-color: var( --hover );
+	}
+
+	.button[data-popup-open],
+	.item:is( [data-popup-open], :has( > .actions [data-popup-open] ) ) > .button {
+		background-color: var( --hover );
+	}
+
+	.label {
+		--shimmer-highlight: var( --muted-foreground );
+
+		flex: 1 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		text-align: start;
+	}
+
+	/* Hovering an action also highlights its row. */
+	.actions {
+		--destructive: inherit;
+		--hover: inherit;
+		--surface: var( --hover );
+
+		position: absolute;
+		inset-block-start: var( --sidebar-row-action-inset );
+		inset-inline-end: var( --sidebar-row-action-inset );
+		display: flex;
+		gap: var( --sidebar-row-action-gap );
+	}
+
+	.item > .actions > button {
+		--button-hover-background: transparent;
+	}
+
+	/* While the row is idle, hover-only actions hide, apart from a busy one. */
+	.item:not(
+			[data-popup-open],
+			:has( > .actions [data-popup-open] ),
+			:has( > .button:is( :hover, :focus-visible, [data-popup-open] ) ),
+			:has( > .button :focus-visible ),
+			:has( > .actions:hover ),
+			:has( > .actions :focus-visible )
+		)
+		> .actions[data-show-on-hover]
+		> :not( [aria-busy='true'] ) {
+		opacity: 0;
+	}
+
+	/* A lone action or a visible spinner needs one slot beside the label. */
+	.item:has( > .actions > :only-child, > .actions > [aria-busy='true'] ) > .button {
+		padding-inline-end: calc(
+			var( --sidebar-row-action-inset ) + var( --sidebar-row-action-size ) + var( --space-2 )
+		);
+	}
+
+	/* A trailing dot sits in the last action's slot, and gives way to the actions. */
+	.button:has( > [data-slot='notification-dot'][data-position='end'] ) {
+		padding-inline-end: calc(
+			var( --sidebar-row-action-inset ) + var( --sidebar-row-action-size ) + var( --space-2 )
+		);
+	}
+
+	.item:is(
+			[data-popup-open],
+			:has( > .actions [data-popup-open] ),
+			:has( > .button:is( :hover, :focus-visible, [data-popup-open] ) ),
+			:has( > .button :focus-visible ),
+			:has( > .actions:hover ),
+			:has( > .actions :focus-visible )
+		)
+		> .button
+		> [data-slot='notification-dot'][data-position='end'] {
+		opacity: 0;
+	}
+
+	.item:has( > .actions > :nth-child( 2 ) ):is(
+			[data-popup-open],
+			:has( > .actions [data-popup-open] ),
+			:has( > .button:is( :hover, :focus-visible, [data-popup-open] ) ),
+			:has( > .button :focus-visible ),
+			:has( > .actions:hover ),
+			:has( > .actions :focus-visible ),
+			:has( > .actions:not( [data-show-on-hover] ) ),
+			:has( > .actions > [aria-busy='true']:not( :last-child ) )
+		)
+		> .button {
+		padding-inline-end: calc(
+			var( --sidebar-row-action-inset ) + 2 * var( --sidebar-row-action-size ) +
+				var( --sidebar-row-action-gap ) + var( --space-2 )
+		);
+	}
+
+	.skeleton {
+		display: flex;
+		align-items: center;
+		height: var( --control-size );
+	}
+
+	.skeletonLabel {
+		flex: 1;
+		max-width: var( --skeleton-width );
+		height: 100%;
+		border-radius: var( --radius-lg );
+	}
+}

@@ -1,3 +1,12 @@
+import {
+	branchSession,
+	createHydratedAiSession,
+	listHydratedAiSessions,
+	loadHydratedAiSession,
+	searchSessionMessages,
+	updateHydratedAiSessionMetadata,
+} from '@studio/agent/node/sessions/manage';
+import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import { exec, execFile, ExecOptions } from 'child_process';
 import {
 	BrowserWindow,
@@ -21,17 +30,14 @@ import {
 	setGlobalInstructionsEnabled as writeGlobalInstructionsEnabled,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
-import {
-	createHydratedAiSession,
-	listHydratedAiSessions,
-	loadHydratedAiSession,
-	reconcileSessionEnvironment,
-	setSessionEnvironment,
-	updateHydratedAiSessionMetadata,
-} from '@studio/agent/node/sessions/manage';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
-import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
+import {
+	STUDIO_CHAT_IMAGE_MIME_TYPES,
+	STUDIO_CHAT_MAX_IMAGE_BYTES,
+	validateStudioChatImages,
+} from '@studio/agent/protocol/chat-images';
+import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
 import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands';
 import { THINKING_SETTINGS, type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
@@ -39,15 +45,14 @@ import { type Blueprint } from '@studio/blueprints';
 import { openBlueprint } from '@studio/blueprints/node';
 import { DEBUG_LOG_RELATIVE_PATH, PROTOCOL_PREFIX } from '@studio/common/constants';
 import {
+	createSiteSkill,
+	getSiteSkillDetails,
+	updateSiteSkill,
 	getSiteAgentFiles as readSiteAgentFiles,
-	getSkillsStatusForAllSites,
-	installSkillToAllSites,
 	removeSiteAgentFile as deleteSiteAgentFile,
-	removeSkillFromAllSites,
 	setSiteAgentFileEnabled as writeSiteAgentFileEnabled,
 	type SiteAgentFile,
 	type SiteAgentFileKind,
-	type SkillStatus,
 } from '@studio/common/lib/agent-skills';
 import { disconnectProvider } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
@@ -59,6 +64,7 @@ import {
 } from '@studio/common/lib/auth-tracks';
 import { SITE_EVENTS, type SiteListItem } from '@studio/common/lib/cli-events';
 import { CliCommandError } from '@studio/common/lib/cli-process';
+import { downloadImage } from '@studio/common/lib/download-image';
 import { stripIpcErrorPrefix } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, type StudioFeedback } from '@studio/common/lib/feedback';
 import {
@@ -72,6 +78,17 @@ import {
 } from '@studio/common/lib/fs-utils';
 import { generateNumberedName, generateSiteName } from '@studio/common/lib/generate-site-name';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
+import {
+	createGlobalSkill,
+	getGlobalSkillDetails,
+	updateGlobalSkill,
+	getGlobalSkillDirectory,
+	getGlobalSkills as readGlobalSkills,
+	removeGlobalSkill as deleteGlobalSkill,
+	setGlobalSkillEnabled as writeGlobalSkillEnabled,
+	type GlobalSkill,
+	type GlobalSkillSource,
+} from '@studio/common/lib/global-skills';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
 import { decodePassword } from '@studio/common/lib/passwords';
@@ -84,6 +101,7 @@ import {
 import { sanitizeFolderName } from '@studio/common/lib/sanitize-folder-name';
 import { isSitePreviewPath, readSitePreview } from '@studio/common/lib/site-preview-cache';
 import { resolveSiteTracksEventProps } from '@studio/common/lib/site-tracks';
+import { type SkillDetails, type SkillDraft } from '@studio/common/lib/skill-draft';
 import {
 	getLocalFileSize,
 	listLocalFileTree as listSiteFileTree,
@@ -93,17 +111,26 @@ import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
 	readOnboardingCompleted,
+	readUsageNoticePending,
 	writeOnboardingCompleted,
+	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
+import {
+	closePortHolder as closePortHolderProcess,
+	type PortConflictResult,
+} from '@studio/common/lib/port-holder';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
+import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
+import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
 import {
 	deleteSite as deleteSiteViaCli,
+	PortConflictError,
 	SiteStartRefusedError,
 	startSite,
 	stopSite,
@@ -137,6 +164,7 @@ import {
 import { getProviderServices } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
 import { __ } from '@wordpress/i18n';
+import { TITLEBAR_HEIGHT, MACOS_TRAFFIC_LIGHT_POSITION } from 'src/constants';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { setPendingAuthContext, takePendingAuthContext } from 'src/lib/auth-tracks-context';
 import { bumpStat, getBlueprintMetric, StatsGroup } from 'src/lib/bump-stats';
@@ -177,6 +205,7 @@ import {
 import { popupMenu, setupMenu } from 'src/menu';
 import {
 	answerAgentRun,
+	steerAgentRun,
 	interruptAgentRun,
 	listActiveAgentRuns,
 	startAgentRun,
@@ -198,6 +227,7 @@ import type {
 	AiSessionMetadata,
 	AiSessionSummary,
 	LoadedAiSession,
+	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
@@ -214,7 +244,11 @@ export {
 	getSiteCreationVisibility,
 	getSiteVisibility,
 	setSiteVisibility,
+	addRemoteSite,
 	connectRemoteSite,
+	removeRemoteSite,
+	resolveRemoteSite,
+	runSitesAction,
 	createRemoteSite,
 	disconnectRemoteSite,
 	getRemoteBackupId,
@@ -224,6 +258,15 @@ export {
 	pullSite,
 	pushSite,
 } from 'src/modules/sync/lib/ipc-handlers';
+
+export {
+	createCheckpoint,
+	deleteAllCheckpoints,
+	deleteCheckpoint,
+	getCheckpoints,
+	getCheckpointStorage,
+	restoreCheckpoint,
+} from 'src/modules/checkpoints/lib/ipc-handlers';
 
 export {
 	deleteAllSnapshots,
@@ -248,6 +291,7 @@ export {
 	listAiProviderModels,
 	selectAiProviderModels,
 	startProviderConnect,
+	cancelProviderConnect,
 	saveGlobalAgentInstructions,
 	saveOnboardingHints,
 	saveWapuuScore,
@@ -283,6 +327,34 @@ export async function listAiSessions( _event: IpcMainInvokeEvent ): Promise< AiS
 	return listHydratedAiSessions( getSessionsDirectory() );
 }
 
+const messageSearches = new Map< string, AbortController >();
+
+export async function searchAiSessionMessages(
+	event: IpcMainInvokeEvent,
+	query: string,
+	sessionIds: string[],
+	requestId: string
+) {
+	const key = `${ event.sender.id }:${ requestId }`;
+	messageSearches.get( key )?.abort();
+	const controller = new AbortController();
+	messageSearches.set( key, controller );
+	try {
+		return await searchSessionMessages(
+			getSessionsDirectory(),
+			query,
+			sessionIds,
+			controller.signal
+		);
+	} finally {
+		if ( messageSearches.get( key ) === controller ) messageSearches.delete( key );
+	}
+}
+
+export function cancelAiSessionMessageSearch( event: IpcMainInvokeEvent, requestId: string ) {
+	messageSearches.get( `${ event.sender.id }:${ requestId }` )?.abort();
+}
+
 export async function loadAiSession(
 	_event: IpcMainInvokeEvent,
 	sessionIdOrPrefix: string
@@ -290,9 +362,18 @@ export async function loadAiSession(
 	return loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix );
 }
 
+export async function branchAiSession(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	entryId: string
+): Promise< AiSessionSummary > {
+	return branchSession( getSessionsDirectory(), sessionId, entryId );
+}
+
 export async function createAiSession(
 	_event: IpcMainInvokeEvent,
-	siteId?: string
+	siteId?: string,
+	remoteSite?: RemoteSessionSite
 ): Promise< AiSessionSummary > {
 	const sessionsRoot = getSessionsDirectory();
 	const site = siteId ? await readSite( siteId ) : undefined;
@@ -302,13 +383,14 @@ export async function createAiSession(
 
 	const summary = await createHydratedAiSession( sessionsRoot, {
 		site: site ? { id: site.id, name: site.name, path: site.path } : undefined,
+		remoteSite,
 	} );
 
 	// Fires from Main, not the CLI: sessions are created in-process.
 	// `studio ui` emits the same event from its own session route.
 	await recordTracksEvent( TRACKS_EVENTS.CODE_SESSION_CREATED, {
 		...getAiTracksIdentity( summary.id ),
-		has_site: Boolean( site ),
+		has_site: Boolean( site || remoteSite ),
 	} );
 
 	return summary;
@@ -328,13 +410,13 @@ export async function continueAiSession(
 	prompt: string,
 	options: {
 		turnId?: string;
+		reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 		displayMessage?: string;
 		images?: StudioChatImage[];
 		files?: StudioChatFileAttachment[];
 		visualAnnotations?: unknown;
 	} = {}
 ): Promise< { runId: string } > {
-	await reconcileSessionEnvironment( getSessionsDirectory(), sessionId );
 	const images = validateStudioChatImages( options.images );
 	const files = validateStudioChatFiles( options.files );
 	const visualAnnotations = validateStudioVisualAnnotations( options.visualAnnotations, images );
@@ -342,6 +424,7 @@ export async function continueAiSession(
 		sessionId,
 		prompt: expandSkillCommandPrompt( prompt ),
 		turnId: options.turnId,
+		reply: validateReplyReference( options.reply ),
 		displayMessage: options.displayMessage,
 		images,
 		files,
@@ -378,7 +461,8 @@ export async function setAiSessionProvider(
 	_event: IpcMainInvokeEvent,
 	sessionId: string,
 	requested: string,
-	model: string
+	model: string,
+	thinking?: ThinkingSetting
 ): Promise< void > {
 	const provider = normalizeProviderId( requested );
 	if ( ! provider ) {
@@ -387,9 +471,13 @@ export async function setAiSessionProvider(
 	if ( ! servesAiModel( provider, model ) ) {
 		throw new Error( `Model ${ model } is not served by provider ${ provider }` );
 	}
+	if ( thinking !== undefined && ! THINKING_SETTINGS.includes( thinking ) ) {
+		throw new Error( `Unknown thinking level: ${ thinking }` );
+	}
 	await appendStudioEntry( getSessionsDirectory(), sessionId, 'studio.session_context', {
 		provider: toStoredProviderId( provider ),
 		model,
+		thinking,
 	} );
 }
 
@@ -411,12 +499,13 @@ export async function setAiSessionThinking(
 	} );
 }
 
-export async function setAiSessionEnvironment(
+export async function steerAiAgentRun(
 	_event: IpcMainInvokeEvent,
-	sessionId: string,
-	environment: 'local' | 'live'
-): Promise< void > {
-	await setSessionEnvironment( getSessionsDirectory(), sessionId, environment );
+	runId: string,
+	id: string,
+	payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+): Promise< boolean > {
+	return steerAgentRun( runId, id, payload );
 }
 
 export async function interruptAiAgentRun(
@@ -434,24 +523,62 @@ export async function answerAiAgentQuestion(
 	answerAgentRun( runId, answers );
 }
 
-export async function getWordPressSkillsStatusAllSites(
-	_event: IpcMainInvokeEvent
-): Promise< SkillStatus[] > {
-	return getSkillsStatusForAllSites();
+export async function getGlobalSkills( _event: IpcMainInvokeEvent ): Promise< GlobalSkill[] > {
+	return readGlobalSkills();
 }
 
-export async function installWordPressSkillsToAllSites(
+export async function setGlobalSkillEnabled(
 	_event: IpcMainInvokeEvent,
-	options: { skillId: string; overwrite?: boolean }
+	source: GlobalSkillSource,
+	id: string,
+	enabled: boolean
 ): Promise< void > {
-	await installSkillToAllSites( getAiInstructionsPath(), options.skillId, options.overwrite );
+	await writeGlobalSkillEnabled( source, id, enabled );
 }
 
-export async function removeWordPressSkillFromAllSites(
+export async function removeGlobalSkill( _event: IpcMainInvokeEvent, id: string ): Promise< void > {
+	await deleteGlobalSkill( id );
+}
+
+export async function openGlobalSkill(
 	_event: IpcMainInvokeEvent,
-	skillId: string
+	source: GlobalSkillSource,
+	id: string
 ): Promise< void > {
-	await removeSkillFromAllSites( skillId );
+	await shell.openPath( await getGlobalSkillDirectory( source, id ) );
+}
+
+// A skill of the user's, made and changed in the app: one site's when `siteId` is set,
+// otherwise one of Studio's for all sites.
+export async function createSkill(
+	_event: IpcMainInvokeEvent,
+	siteId: string | null,
+	draft: SkillDraft
+): Promise< string > {
+	return siteId
+		? createSiteSkill( await requireSitePath( siteId ), draft, RESERVED_SKILL_NAMES )
+		: createGlobalSkill( draft, RESERVED_SKILL_NAMES );
+}
+
+export async function getSkill(
+	_event: IpcMainInvokeEvent,
+	siteId: string | null,
+	id: string
+): Promise< SkillDetails > {
+	return siteId
+		? getSiteSkillDetails( await requireSitePath( siteId ), id )
+		: getGlobalSkillDetails( id );
+}
+
+export async function updateSkill(
+	_event: IpcMainInvokeEvent,
+	siteId: string | null,
+	id: string,
+	draft: SkillDraft
+): Promise< string > {
+	return siteId
+		? updateSiteSkill( await requireSitePath( siteId ), id, draft, RESERVED_SKILL_NAMES )
+		: updateGlobalSkill( id, draft, RESERVED_SKILL_NAMES );
 }
 
 export async function getSiteAgentFiles(
@@ -678,7 +805,7 @@ export async function updateSite(
 export async function startServer(
 	event: IpcMainInvokeEvent,
 	id: string
-): Promise< SiteListItem | undefined > {
+): Promise< SiteListItem | PortConflictResult | undefined > {
 	// Starting only needs the path, which the config file has; the CLI's full details wait for a failure.
 	const site = await readSite( id );
 	if ( ! site ) {
@@ -698,6 +825,9 @@ export async function startServer(
 	} catch ( error ) {
 		// Too many running sites, a WordPress update or another operation on the site: expected, not a
 		// bug, and not the user's PHP either — skip Sentry and the error page
+		if ( error instanceof PortConflictError ) {
+			return error.result;
+		}
 		if ( error instanceof SiteStartRefusedError ) {
 			throw error;
 		}
@@ -767,6 +897,14 @@ export async function startServer(
 
 		throw error;
 	}
+}
+
+export async function closePortHolder(
+	_event: IpcMainInvokeEvent,
+	port: number,
+	pid: number
+): Promise< void > {
+	await closePortHolderProcess( port, pid );
 }
 
 export async function stopServer(
@@ -1159,8 +1297,19 @@ export async function openLocalPath( _event: IpcMainInvokeEvent, path: string ) 
 	await shell.openPath( path );
 }
 
+export function prefetchBlueprintPackages( _event: IpcMainInvokeEvent, blueprint: Blueprint ) {
+	prefetchBlueprintPackagesViaCli( executeCliCommand, blueprint );
+}
+
 export async function openStudioLogs( _event: IpcMainInvokeEvent ) {
 	await shell.openPath( getLogsFilePath() );
+}
+
+export function downloadChatImage( _event: IpcMainInvokeEvent, url: string ) {
+	return downloadImage( url, {
+		mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+		maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+	} );
 }
 
 export async function readLocalMediaFile(
@@ -1200,6 +1349,14 @@ export async function saveOnboarding(
 			...onboardingAnalyticsSchema.safeParse( analytics ).data,
 		} );
 	}
+}
+
+export async function getUsageNoticePending( _event: IpcMainInvokeEvent ): Promise< boolean > {
+	return readUsageNoticePending();
+}
+
+export async function saveUsageNoticeSeen( _event: IpcMainInvokeEvent ): Promise< void > {
+	await writeUsageNoticeSeen();
 }
 
 export { getAppUpdateStatus, checkForAppUpdates, installAppUpdate } from 'src/updates';
@@ -1258,13 +1415,7 @@ export async function openTerminalAtPath( _event: IpcMainInvokeEvent, targetPath
 	void recordTracksEvent( TRACKS_EVENTS.SITE_OPEN_IN_TERMINAL, { terminal: preferredTerminal } );
 
 	if ( platform === 'darwin' ) {
-		const bundleIds = {
-			warp: 'dev.warp.Warp-Stable',
-			ghostty: 'com.mitchellh.ghostty',
-			iterm: 'com.googlecode.iterm2',
-			terminal: 'com.apple.Terminal',
-		};
-		return promiseExecFile( 'open', [ '-b', bundleIds[ preferredTerminal ], targetPath ] );
+		return openMacosTerminal( preferredTerminal, targetPath );
 	} else if ( platform === 'win32' ) {
 		const defaultShell = process.env.ComSpec || 'cmd.exe';
 
@@ -1484,6 +1635,36 @@ export async function listLocalFileTree(
 export async function readBlueprint( _event: IpcMainInvokeEvent, source: string ) {
 	await using opened = await openBlueprint( source );
 	return opened.blueprint;
+}
+
+export function setTrafficLightState(
+	event: IpcMainInvokeEvent,
+	visible: boolean,
+	flyoutOrigin?: { x: number; y: number }
+) {
+	if ( process.platform !== 'darwin' || typeof visible !== 'boolean' ) return;
+	const win = BrowserWindow.fromWebContents( event.sender );
+	if ( ! win ) return;
+	// In fullscreen, macOS shows the buttons in the title bar it reveals at the top of the screen.
+	if ( win.isFullScreen() ) {
+		win.setWindowButtonVisibility( true );
+		return;
+	}
+	if ( ! visible ) {
+		win.setWindowButtonVisibility( false );
+		return;
+	}
+
+	const zoom = event.sender.getZoomFactor();
+	// AppKit keeps the buttons 14 points tall even when the renderer is zoomed.
+	const y = Math.round( ( TITLEBAR_HEIGHT * zoom - 14 ) / 2 );
+	const x =
+		flyoutOrigin && Number.isFinite( flyoutOrigin.x ) && Number.isFinite( flyoutOrigin.y )
+			? Math.round( ( flyoutOrigin.x - flyoutOrigin.y ) * zoom + y )
+			: MACOS_TRAFFIC_LIGHT_POSITION.x;
+	// Showing the native buttons can restore AppKit’s default inset. Position them last.
+	win.setWindowButtonVisibility( true );
+	win.setWindowButtonPosition( { x, y } );
 }
 
 // Repaints the window-controls overlay for whichever surface it is sitting on;

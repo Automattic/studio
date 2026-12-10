@@ -1,18 +1,19 @@
+import { IconButton, Menu } from '@studio/ds';
+import {
+	DownloadIcon,
+	EllipsisVerticalIcon,
+	ExternalLinkIcon,
+	TrashIcon,
+	UnlinkIcon,
+} from '@studio/ds/icons';
 import { getProviderSites } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useConnector, type Snapshot } from '@/data/core';
-import { useCopyText } from '@/data/host/use-copy-text';
-import {
-	EllipsisVerticalIcon,
-	DuplicateIcon,
-	ExternalLinkIcon,
-	GlobeIcon,
-	TrashIcon,
-} from '@/lib/icons';
-import { IconButton, Menu } from '@/lib/ui';
-import { DisconnectSiteIcon } from './connection-icons';
-import { PullPreviewIcon } from './pull-preview-icon';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
+import { CopyLinkMenuItem } from '@/features/clipboard';
+import styles from './style.module.css';
 import type { PublishTarget } from './use-publish-targets';
+import type { RemoteSite, SitesProviderId } from '@studio/providers';
 import type { ComponentProps, ReactNode, Ref } from 'react';
 
 function PublishMenuItem( {
@@ -31,10 +32,77 @@ function PublishMenuItem( {
 	);
 }
 
-function CopyLinkMenuItem( { url }: { url: string } ) {
-	const { copy } = useCopyText( url, __( 'Link copied' ) );
+export function SiteAddressActionsMenu( {
+	label,
+	menuLabel = label,
+	disabled,
+	openingDialog,
+	triggerRef,
+	children,
+}: {
+	label: string;
+	menuLabel?: string;
+	disabled?: boolean;
+	openingDialog?: boolean;
+	triggerRef?: Ref< HTMLButtonElement >;
+	children: ReactNode;
+} ) {
 	return (
-		<PublishMenuItem icon={ <DuplicateIcon /> } label={ __( 'Copy link' ) } onClick={ copy } />
+		<Menu.Root>
+			<Menu.Trigger
+				render={
+					<IconButton
+						ref={ triggerRef }
+						variant="muted-ghost"
+						icon={ <EllipsisVerticalIcon /> }
+						label={ label }
+						disabled={ disabled }
+					/>
+				}
+			/>
+			<Menu.Popup
+				align="end"
+				aria-label={ menuLabel }
+				finalFocus={ openingDialog ? false : undefined }
+			>
+				{ children }
+			</Menu.Popup>
+		</Menu.Root>
+	);
+}
+
+export function HostedSiteMenuItems( {
+	provider,
+	site,
+	url,
+}: {
+	provider: SitesProviderId;
+	site: RemoteSite;
+	url: string;
+} ) {
+	const connector = useConnector();
+	const hostingLinks = getProviderSites( provider ).describe( site ).links;
+	return (
+		<>
+			<CopyLinkMenuItem url={ url } />
+			{ hostingLinks.map( ( link ) => (
+				<PublishMenuItem
+					key={ link.url }
+					icon={
+						link.icon ? (
+							<span
+								className={ styles.linkIcon }
+								dangerouslySetInnerHTML={ { __html: link.icon } }
+							/>
+						) : (
+							<ExternalLinkIcon />
+						)
+					}
+					label={ link.title }
+					onClick={ () => void connector.openExternalUrl( link.url ) }
+				/>
+			) ) }
+		</>
 	);
 }
 
@@ -61,76 +129,55 @@ export function DestinationActionsMenu( {
 } ) {
 	const connector = useConnector();
 	const remote = selected.remote;
-	const descriptor = getProviderSites( selected.provider );
-	const hostingLinks = remote
-		? descriptor
-				.describe( remote )
-				.links.filter(
-					( link ) => link.role === 'dashboard' || link.role === 'domains' || link.role === 'more'
-				)
-		: [];
-
 	const label = remote ? __( 'Site actions' ) : __( 'Preview actions' );
 	return (
-		<Menu.Root>
-			<Menu.Trigger
-				render={
-					<IconButton
-						ref={ triggerRef }
-						variant="muted-ghost"
-						size="icon-sm"
-						icon={ <EllipsisVerticalIcon /> }
-						label={ label }
-						disabled={ openingCheckout }
+		<SiteAddressActionsMenu
+			label={ label }
+			menuLabel={ remote ? label : selected.label }
+			disabled={ openingCheckout }
+			openingDialog={ openingDialog }
+			triggerRef={ triggerRef }
+		>
+			{ remote ? (
+				<>
+					<HostedSiteMenuItems provider={ selected.provider } site={ remote } url={ url } />
+					<Menu.Separator />
+					<PublishMenuItem
+						icon={ <UnlinkIcon /> }
+						label={ __( 'Disconnect site…' ) }
+						destructive
+						disabled={ disabled }
+						onClick={ onDisconnect }
 					/>
-				}
-			/>
-			<Menu.Popup
-				align="end"
-				aria-label={ selected.remote ? label : selected.label }
-				finalFocus={ openingDialog ? false : undefined }
-			>
-				<CopyLinkMenuItem url={ url } />
-				{ remote ? (
-					<>
-						{ hostingLinks.map( ( link ) => (
-							<PublishMenuItem
-								key={ link.url }
-								icon={ link.role === 'domains' ? <GlobeIcon /> : <ExternalLinkIcon /> }
-								label={ link.title }
-								onClick={ () => void connector.openExternalUrl( link.url ) }
-							/>
-						) ) }
-						<Menu.Separator />
+				</>
+			) : (
+				<>
+					<CopyLinkMenuItem
+						url={ url }
+						onCopy={ () => {
+							if ( selected.snapshot ) {
+								trackPreviewLink( connector, selected.snapshot, 'copy', 'publish_panel' );
+							}
+						} }
+					/>
+					{ onPullPreview && (
 						<PublishMenuItem
-							icon={ <DisconnectSiteIcon /> }
-							label={ __( 'Disconnect site…' ) }
-							destructive
+							icon={ <DownloadIcon /> }
+							label={ __( 'Pull from preview…' ) }
 							disabled={ disabled }
-							onClick={ onDisconnect }
+							onClick={ onPullPreview }
 						/>
-					</>
-				) : (
-					<>
-						{ onPullPreview && (
-							<PublishMenuItem
-								icon={ <PullPreviewIcon /> }
-								label={ __( 'Pull from preview…' ) }
-								disabled={ disabled }
-								onClick={ onPullPreview }
-							/>
-						) }
-						<Menu.Separator />
-						<PublishMenuItem
-							icon={ <TrashIcon /> }
-							label={ __( 'Delete preview…' ) }
-							destructive
-							disabled={ disabled }
-							onClick={ () => onDeletePreview( selected.snapshot! ) }
-						/>
-					</>
-				) }
-			</Menu.Popup>
-		</Menu.Root>
+					) }
+					<Menu.Separator />
+					<PublishMenuItem
+						icon={ <TrashIcon /> }
+						label={ __( 'Delete preview…' ) }
+						destructive
+						disabled={ disabled }
+						onClick={ () => onDeletePreview( selected.snapshot! ) }
+					/>
+				</>
+			) }
+		</SiteAddressActionsMenu>
 	);
 }

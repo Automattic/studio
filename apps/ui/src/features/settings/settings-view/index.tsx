@@ -5,9 +5,17 @@ import { SUPPORTED_EDITORS, supportedEditorConfig } from '@studio/common/lib/use
 import {
 	getColorTint,
 	INTERFACE_PREFERENCE_DEFAULTS,
+	isDefaultColorTint,
 } from '@studio/common/lib/user-settings/preferences';
-import { SUPPORTED_TERMINALS, terminalConfig } from '@studio/common/lib/user-settings/terminal';
-import { __, sprintf } from '@wordpress/i18n';
+import {
+	DEFAULT_TERMINAL,
+	getTerminalName,
+	SUPPORTED_TERMINALS,
+	terminalConfig,
+} from '@studio/common/lib/user-settings/terminal';
+import { Input, Button } from '@studio/ds';
+import { ExternalLinkIcon } from '@studio/ds/icons';
+import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { persister } from '@/data/core/query-client';
@@ -15,7 +23,6 @@ import {
 	useAgentInstructionsEnabled,
 	useSetAgentInstructionsEnabled,
 } from '@/data/queries/use-agent-instructions';
-import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useInstalledApps } from '@/data/queries/use-installed-apps';
 import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-interface';
 import { useSites } from '@/data/queries/use-sites';
@@ -23,10 +30,8 @@ import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import { ExternalLinkIcon } from '@/lib/icons';
-import { isDefaultColorTint } from '@/lib/theme';
-import { Input, Button } from '@/lib/ui';
-import { ConnectionCard } from './account-section';
+import { SettingsHelpLink } from '../settings-help-link';
+import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
 import { InstructionsEditor } from './instructions-editor';
 import { UNSET, toPreferencesFormData, toPreferencesPatch } from './preferences';
@@ -51,15 +56,31 @@ import type {
 	UserPreferences,
 } from '@/data/core';
 
-// "System" first, then the installed apps and the saved one, even if it's gone.
+const ALTERNATIVE_TERMINALS = SUPPORTED_TERMINALS.filter(
+	( terminal ) => terminal !== DEFAULT_TERMINAL
+);
+
+function getDefaultTerminalLabel() {
+	const platform = navigator.platform.toLowerCase();
+	if ( platform.startsWith( 'mac' ) ) {
+		return getTerminalName( DEFAULT_TERMINAL, 'darwin' );
+	}
+	if ( platform.startsWith( 'win' ) ) {
+		return getTerminalName( DEFAULT_TERMINAL, 'win32' );
+	}
+	return __( 'System terminal' );
+}
+
+// Keep the saved app in the list if it has been uninstalled.
 function appElements< TApp extends keyof InstalledApps >(
 	apps: readonly TApp[],
 	installedApps: InstalledApps | undefined,
 	saved: TApp | typeof UNSET,
+	defaultLabel: string,
 	label: ( app: TApp ) => string
 ) {
 	return [
-		{ value: UNSET, label: __( 'System' ) },
+		{ value: UNSET, label: defaultLabel },
 		...apps
 			.filter( ( app ) => ! installedApps || installedApps[ app ] || app === saved )
 			.map( ( app ) => ( { value: app, label: label( app ) } ) ),
@@ -95,7 +116,7 @@ function DefaultSiteDirectoryRow( {
 	onSelect?: () => void;
 	onSave: ( directory: string ) => void;
 } ) {
-	const title = __( 'Default directory' );
+	const title = __( 'Default site folder' );
 	const description = __( 'The folder where WordPress Studio creates new sites.' );
 	const [ draft, setDraft ] = useState< string | null >( null );
 	// Without a native folder picker (the browser), the path is typed in.
@@ -117,7 +138,7 @@ function DefaultSiteDirectoryRow( {
 						value={ draft ?? value }
 						onChange={ ( event ) => setDraft( event.target.value ) }
 					/>
-					<Button type="submit" variant="outline" disabled={ ! directory || directory === value }>
+					<Button type="submit" disabled={ ! directory || directory === value }>
 						{ __( 'Save' ) }
 					</Button>
 				</form>
@@ -126,20 +147,10 @@ function DefaultSiteDirectoryRow( {
 	}
 	return (
 		<SettingsRow title={ title } description={ description } stacked>
-			<button
-				type="button"
-				className={ styles.pathPickerButton }
-				aria-label={
-					value
-						? sprintf( __( 'Default directory: %s. Choose a different folder.' ), value )
-						: __( 'Choose a default directory' )
-				}
-				onClick={ onSelect }
-			>
-				<span className={ value ? styles.pathPickerValue : styles.pathPickerPlaceholder }>
-					{ value || __( 'Choose a folder…' ) }
-				</span>
-			</button>
+			<div className={ styles.pathForm }>
+				<bdi className={ styles.folderPath }>{ value }</bdi>
+				<Button onClick={ onSelect }>{ __( 'Choose folder…' ) }</Button>
+			</div>
 		</SettingsRow>
 	);
 }
@@ -148,9 +159,17 @@ function DefaultSiteDirectoryRow( {
 function isDefaultInterface( saved: UserPreferences ) {
 	return (
 		! hasCustomPanelLayout() &&
-		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every(
-			( [ key, value ] ) => ( saved[ key as keyof UserPreferences ] ?? value ) === value
-		)
+		! saved.sidebarGroupOrder?.length &&
+		! ( ! saved.sidebarLiveSiteSort && saved.sidebarLiveSiteOrder?.length ) &&
+		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every( ( [ key, value ] ) => {
+			const current = saved[ key as keyof UserPreferences ] ?? value;
+			if ( Array.isArray( value ) && Array.isArray( current ) ) {
+				return (
+					current.length === value.length && current.every( ( item, i ) => item === value[ i ] )
+				);
+			}
+			return current === value;
+		} )
 	);
 }
 
@@ -173,20 +192,23 @@ function PreferencesPanel( {
 } ) {
 	const connector = useConnector();
 	const locale = useUserLocale();
-	const { data: user, isSuccess: authLoaded } = useAuthUser();
 	return (
 		<div className={ styles.preferencesPanel }>
-			<ConnectionCard />
+			<AccountSection />
 			{ saveError ? (
 				<div className={ styles.errorMessage }>
 					{ __( 'An error occurred while saving settings. Please try again.' ) }
 				</div>
 			) : null }
-			<SettingsGroup title={ authLoaded && ! user ? __( 'Application' ) : undefined }>
-				<SettingsRow
-					title={ __( 'Language' ) }
-					description={ __( 'Default language for WordPress Studio.' ) }
-				>
+			<SettingsGroup title={ __( 'System' ) }>
+				{ connector.capabilities.localMachine && (
+					<DefaultSiteDirectoryRow
+						value={ data.defaultSiteDirectory }
+						onSelect={ onDefaultSiteDirectorySelect }
+						onSave={ ( defaultSiteDirectory ) => onChange( { defaultSiteDirectory } ) }
+					/>
+				) }
+				<SettingsRow title={ __( 'Language' ) }>
 					<SettingsSelect
 						label={ __( 'Language' ) }
 						value={ data.locale }
@@ -194,69 +216,50 @@ function PreferencesPanel( {
 						onChange={ ( locale ) => onChange( { locale } ) }
 					/>
 				</SettingsRow>
+				{ connector.capabilities.checkpoints && (
+					<SettingsRow
+						settingId="checkpoints-enabled"
+						title={ __( 'Save checkpoints automatically' ) }
+						description={ __(
+							'Saves each site before a chat message, pull or import, so you can restore it. Kept for 30 days.'
+						) }
+					>
+						<SettingsToggle
+							label={ __( 'Save checkpoints automatically' ) }
+							checked={ data.checkpointsEnabled }
+							onChange={ ( checkpointsEnabled ) => onChange( { checkpointsEnabled } ) }
+						/>
+					</SettingsRow>
+				) }
 				{ connector.capabilities.localMachine && (
 					<>
-						<SettingsRow
-							title={ __( 'Default code editor' ) }
-							description={ __( 'The default code editor for your sites.' ) }
-						>
-							<SettingsSelect
-								label={ __( 'Default code editor' ) }
-								value={ data.editor }
-								options={ appElements( SUPPORTED_EDITORS, installedApps, data.editor, ( editor ) =>
-									supportedEditorConfig[ editor ].label()
+						{ data.reprintPull !== undefined && (
+							<SettingsRow
+								title={ __( 'Pull with Reprint' ) }
+								description={ __(
+									'Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.'
 								) }
-								onChange={ ( editor ) => onChange( { editor } ) }
-							/>
-						</SettingsRow>
+							>
+								<SettingsToggle
+									label={ __( 'Pull with Reprint' ) }
+									checked={ data.reprintPull }
+									onChange={ ( reprintPull ) => onChange( { reprintPull } ) }
+								/>
+							</SettingsRow>
+						) }
 						<SettingsRow
-							title={ __( 'Default browser' ) }
-							description={ __( 'The default browser for your sites.' ) }
-						>
-							<SettingsSelect
-								label={ __( 'Default browser' ) }
-								value={ data.browser }
-								options={ [
-									{ value: UNSET, label: __( 'System' ) },
-									...SUPPORTED_BROWSERS.filter(
-										( browser ) => installedApps?.[ browser ] || browser === data.browser
-									)
-										.map( ( browser ) => ( {
-											value: browser,
-											label: browserConfig[ browser ].name,
-										} ) )
-										.sort( ( a, b ) => a.label.localeCompare( b.label ) ),
-								] }
-								onChange={ ( browser ) => onChange( { browser } ) }
-							/>
-						</SettingsRow>
-						<SettingsRow
-							title={ __( 'Default terminal app' ) }
-							description={ __( 'The default terminal for your sites.' ) }
-						>
-							<SettingsSelect
-								label={ __( 'Default terminal app' ) }
-								value={ data.terminal }
-								options={ appElements(
-									SUPPORTED_TERMINALS,
-									installedApps,
-									data.terminal,
-									( terminal ) => terminalConfig[ terminal ].name()
-								) }
-								onChange={ ( terminal ) => onChange( { terminal } ) }
-							/>
-						</SettingsRow>
-						<DefaultSiteDirectoryRow
-							value={ data.defaultSiteDirectory }
-							onSelect={ onDefaultSiteDirectorySelect }
-							onSave={ ( defaultSiteDirectory ) => onChange( { defaultSiteDirectory } ) }
-						/>
-						<SettingsRow
-							title={ __( 'Improve WordPress Studio for everyone' ) }
-							description={ __( 'Share anonymous usage statistics to improve WordPress Studio.' ) }
+							title={ __( 'Help improve WordPress Studio' ) }
+							description={
+								<>
+									{ __(
+										'Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.'
+									) }{ ' ' }
+									<SettingsHelpLink docsLinksKey="docsTelemetry" />
+								</>
+							}
 						>
 							<SettingsToggle
-								label={ __( 'Improve WordPress Studio for everyone' ) }
+								label={ __( 'Help improve WordPress Studio' ) }
 								checked={ data.analyticsEnabled }
 								onChange={ ( analyticsEnabled ) => onChange( { analyticsEnabled } ) }
 							/>
@@ -264,14 +267,76 @@ function PreferencesPanel( {
 					</>
 				) }
 			</SettingsGroup>
-			<SettingsGroup title={ __( 'Interface' ) }>
+			{ connector.capabilities.localMachine && (
+				<SettingsGroup title={ __( 'Default apps' ) }>
+					<SettingsRow settingId="code-editor" title={ __( 'Code editor' ) }>
+						<SettingsSelect
+							label={ __( 'Code editor' ) }
+							value={ data.editor }
+							wrapLabel
+							options={ appElements(
+								SUPPORTED_EDITORS,
+								installedApps,
+								data.editor,
+								__( 'Auto-detect' ),
+								( editor ) => supportedEditorConfig[ editor ].label()
+							) }
+							onChange={ ( editor ) => onChange( { editor } ) }
+						/>
+					</SettingsRow>
+					<SettingsRow settingId="browser" title={ __( 'Browser' ) }>
+						<SettingsSelect
+							label={ __( 'Browser' ) }
+							value={ data.browser }
+							wrapLabel
+							options={ [
+								{ value: UNSET, label: __( 'System default' ) },
+								...SUPPORTED_BROWSERS.filter(
+									( browser ) => installedApps?.[ browser ] || browser === data.browser
+								)
+									.map( ( browser ) => ( {
+										value: browser,
+										label: browserConfig[ browser ].name,
+									} ) )
+									.sort( ( a, b ) => a.label.localeCompare( b.label ) ),
+							] }
+							onChange={ ( browser ) => onChange( { browser } ) }
+						/>
+					</SettingsRow>
+					<SettingsRow settingId="terminal" title={ __( 'Terminal' ) }>
+						<SettingsSelect
+							label={ __( 'Terminal' ) }
+							value={ data.terminal === DEFAULT_TERMINAL ? UNSET : data.terminal }
+							wrapLabel
+							options={ appElements(
+								ALTERNATIVE_TERMINALS,
+								installedApps,
+								data.terminal,
+								getDefaultTerminalLabel(),
+								( terminal ) => terminalConfig[ terminal ].name()
+							) }
+							onChange={ ( terminal ) => onChange( { terminal } ) }
+						/>
+					</SettingsRow>
+				</SettingsGroup>
+			) }
+			<SettingsGroup title={ __( 'Starting and stopping sites' ) }>
+				<SettingsRow title={ __( 'Start the site when you send a message' ) }>
+					<SettingsToggle
+						label={ __( 'Start the site when you send a message' ) }
+						checked={ data.autoStartSiteOnChat }
+						onChange={ ( autoStartSiteOnChat ) => onChange( { autoStartSiteOnChat } ) }
+					/>
+				</SettingsRow>
+				<SettingsRow title={ __( 'Show chat when a site starts' ) }>
+					<SettingsToggle
+						label={ __( 'Show chat when a site starts' ) }
+						checked={ data.openChatOnSiteStart }
+						onChange={ ( openChatOnSiteStart ) => onChange( { openChatOnSiteStart } ) }
+					/>
+				</SettingsRow>
 				{ connector.capabilities.localMachine && (
-					<SettingsRow
-						title={ __( 'When WordPress Studio quits' ) }
-						description={ __(
-							'Choose what happens to running sites when you quit WordPress Studio.'
-						) }
-					>
+					<SettingsRow title={ __( 'When WordPress Studio quits' ) }>
 						<SettingsSelect< QuitSitesBehavior | typeof UNSET >
 							label={ __( 'When WordPress Studio quits' ) }
 							value={ data.quitSitesBehavior }
@@ -280,59 +345,37 @@ function PreferencesPanel( {
 						/>
 					</SettingsRow>
 				) }
+			</SettingsGroup>
+			<SidebarSettings />
+			<SettingsGroup title={ __( 'Interface' ) }>
 				<SettingsRow
-					title={ __( 'Start site when sending a prompt' ) }
-					description={ __( 'Automatically start stopped sites when you send a chat message.' ) }
+					title={ __( 'Send annotations together' ) }
+					description={ __( 'Annotations stay in the composer until you send them.' ) }
 				>
 					<SettingsToggle
-						label={ __( 'Start site when sending a prompt' ) }
-						checked={ data.autoStartSiteOnChat }
-						onChange={ ( autoStartSiteOnChat ) => onChange( { autoStartSiteOnChat } ) }
-					/>
-				</SettingsRow>
-				<SettingsRow
-					title={ __( 'Start sites with chat' ) }
-					description={ __( 'Show chat beside the panel when starting a site.' ) }
-				>
-					<SettingsToggle
-						label={ __( 'Start sites with chat' ) }
-						checked={ data.openChatOnSiteStart }
-						onChange={ ( openChatOnSiteStart ) => onChange( { openChatOnSiteStart } ) }
-					/>
-				</SettingsRow>
-				<SettingsRow
-					title={ __( 'Batch notes' ) }
-					description={ __(
-						'Collect annotations and send them together instead of one at a time.'
-					) }
-				>
-					<SettingsToggle
-						label={ __( 'Batch notes' ) }
+						label={ __( 'Send annotations together' ) }
 						checked={ data.batchAnnotations }
 						onChange={ ( batchAnnotations ) => onChange( { batchAnnotations } ) }
 					/>
 				</SettingsRow>
 
 				<SettingsRow
-					title={ __( 'Hide admin bar' ) }
-					description={ __(
-						'Hide the WordPress admin bar by default on local sites. Change this for individual sites in Browser options.'
-					) }
+					title={ __( 'Hide WordPress admin bar by default' ) }
+					description={ __( 'Change this for individual local sites in Browser options.' ) }
 				>
 					<SettingsToggle
-						label={ __( 'Hide admin bar' ) }
+						label={ __( 'Hide WordPress admin bar by default' ) }
 						checked={ data.hideFrontendAdminBar }
 						onChange={ ( hideFrontendAdminBar ) => onChange( { hideFrontendAdminBar } ) }
 					/>
 				</SettingsRow>
-				<SidebarSettings />
 				<SettingsRow
 					title={ __( 'Reset interface' ) }
 					description={ __(
 						'Restore default panel widths, theme, colors, and interface settings.'
 					) }
 				>
-					<Button variant="outline" disabled={ interfaceIsDefault } onClick={ onResetInterface }>
+					<Button disabled={ interfaceIsDefault } onClick={ onResetInterface }>
 						{ __( 'Reset interface' ) }
 					</Button>
 				</SettingsRow>
@@ -340,12 +383,8 @@ function PreferencesPanel( {
 			<StudioCliSection />
 			<WapuuScore />
 			<SettingsGroup title={ __( 'Help' ) }>
-				<SettingsRow
-					title={ __( 'Documentation' ) }
-					description={ __( 'Guides for building and managing sites with WordPress Studio.' ) }
-				>
+				<SettingsRow title={ __( 'Documentation' ) }>
 					<Button
-						variant="outline"
 						onClick={ () =>
 							void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) )
 						}
@@ -354,14 +393,8 @@ function PreferencesPanel( {
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
 				</SettingsRow>
-				<SettingsRow
-					title={ __( 'Report an issue on GitHub' ) }
-					description={ __( 'Report a bug or request a feature.' ) }
-				>
-					<Button
-						variant="outline"
-						onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }
-					>
+				<SettingsRow title={ __( 'Report an issue on GitHub' ) }>
+					<Button onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }>
 						{ __( 'Report' ) }
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
@@ -491,11 +524,8 @@ export function AppearanceSettings() {
 					{ __( 'An error occurred while saving settings. Please try again.' ) }
 				</div>
 			) : null }
-			<SettingsGroup>
-				<SettingsRow
-					title={ __( 'Interface theme' ) }
-					description={ __( 'Choose light, dark, or system.' ) }
-				>
+			<SettingsGroup title={ __( 'Theme' ) }>
+				<SettingsRow title={ __( 'Interface theme' ) }>
 					<SettingsSelect
 						label={ __( 'Interface theme' ) }
 						value={ data.colorScheme }
@@ -504,16 +534,11 @@ export function AppearanceSettings() {
 					/>
 				</SettingsRow>
 				<ColorTintSettings tint={ tint } onCommit={ savePreferences.mutateAsync } />
-			</SettingsGroup>
-			<SettingsGroup title={ __( 'Reset' ) }>
 				<SettingsRow
 					title={ __( 'Reset appearance' ) }
-					description={ __(
-						'Restore the default interface theme, accent color, intensity, and contrast.'
-					) }
+					description={ __( 'Reset the theme, accent color, intensity, and contrast.' ) }
 				>
 					<Button
-						variant="outline"
 						disabled={ isDefaultColorTint( tint ) && data.colorScheme === 'system' }
 						onClick={ resetAppearance.reset }
 					>
@@ -530,12 +555,10 @@ export function InstructionsSettings( { onManageSite }: { onManageSite?: () => v
 	const setEnabled = useSetAgentInstructionsEnabled();
 	return (
 		<div className={ styles.preferencesPanel }>
-			<SettingsGroup>
+			<SettingsGroup title={ __( 'Across all sites' ) }>
 				<SettingsRow
-					title={ __( 'Agent instructions' ) }
-					description={ __(
-						'Set coding standards, preferred tools, and response style for new chats across all sites.'
-					) }
+					title={ __( 'Use custom instructions' ) }
+					description={ __( 'Apply your guidance to new chats across all sites.' ) }
 					additionalContent={
 						onManageSite ? (
 							<SettingsSectionLink onClick={ onManageSite }>
@@ -546,14 +569,12 @@ export function InstructionsSettings( { onManageSite }: { onManageSite?: () => v
 					error={ setEnabled.error?.message }
 				>
 					<SettingsToggle
-						label={ __( 'Agent instructions' ) }
+						label={ __( 'Use custom instructions' ) }
 						checked={ enabled ?? true }
 						disabled={ enabled === undefined }
 						onChange={ ( value ) => setEnabled.mutate( value ) }
 					/>
 				</SettingsRow>
-			</SettingsGroup>
-			<SettingsGroup title={ __( 'Custom instructions' ) }>
 				<InstructionsEditor />
 			</SettingsGroup>
 		</div>

@@ -1,0 +1,85 @@
+@layer ui {
+	.input {
+		composes: field from '../control.module.css';
+		composes: field from '../focus.module.css';
+		width: 100%;
+		min-width: 0;
+		padding-block: var( --space-1 );
+		border-color: var( --input );
+		font-size: var( --text-sm );
+		line-height: var( --text-sm--line-height );
+	}
+
+	.input::placeholder {
+		color: var( --placeholder-foreground );
+	}
+
+	:where( [data-control-size='compact'] ) .input:not( [data-variant='group'] ) {
+		height: var( --control-size-compact );
+		padding: 0 var( --space-control-compact-inline );
+		border-radius: var( --radius-control-compact );
+	}
+
+	.input:disabled {
+		cursor: not-allowed;
+		opacity: 0.5;
+		pointer-events: none;
+	}
+
+	.input[data-variant='ghost'] {
+		border-color: transparent;
+		background: transparent;
+		background-clip: padding-box;
+		box-shadow: none;
+	}
+
+	.input[data-variant='ghost']:is( :hover, :focus ) {
+		background-color: var( --hover );
+	}
+
+	@media ( hover: hover ) and ( pointer: fine ) and ( prefers-reduced-motion: no-preference ) {
+		.input[data-variant='ghost']:not( :focus-visible ) {
+			transition: background-color var( --motion-duration-feedback ) ease;
+		}
+	}
+
+	.input[aria-invalid='true'] {
+		border-color: var( --destructive );
+	}
+
+	.input[data-fade-start] {
+		--input-fade-start: var( --space-3 );
+	}
+
+	.input[data-fade-end] {
+		--input-fade-end: var( --space-3 );
+	}
+
+	.input:is( [data-fade-start], [data-fade-end] ) {
+		--input-fade-direction: to right;
+
+		/* Subtract only from the text area so the field border and focus ring stay solid. */
+		mask-image: linear-gradient( black, black ),
+			linear-gradient(
+				var( --input-fade-direction ),
+				black 0,
+				transparent var( --input-fade-start, 0px ),
+				transparent calc( 100% - var( --input-fade-end, 0px ) ),
+				black 100%
+			);
+		mask-clip: no-clip, content-box;
+		mask-origin: border-box, content-box;
+		mask-composite: subtract;
+	}
+
+	.input:is( [data-fade-start], [data-fade-end] ):dir( rtl ) {
+		--input-fade-direction: to left;
+	}
+
+	.input[data-variant='group'] {
+		flex: 1;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+}

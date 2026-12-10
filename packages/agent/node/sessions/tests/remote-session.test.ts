@@ -1,0 +1,55 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { readSessionMetadata } from '@studio/common/lib/session-metadata';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createHydratedAiSession } from '@studio/agent/node/sessions/manage';
+import { loadAiSession } from '@studio/agent/node/sessions/store';
+import { resolveActiveSiteFromEntries } from '@studio/agent/protocol/sessions/active-site';
+
+describe( 'createHydratedAiSession with a remote site', () => {
+	let root: string;
+
+	beforeEach( () => {
+		root = mkdtempSync( path.join( os.tmpdir(), 'studio-remote-session-' ) );
+		process.env.DEV_CONFIG_DIR = root;
+	} );
+
+	afterEach( () => {
+		delete process.env.DEV_CONFIG_DIR;
+		rmSync( root, { recursive: true, force: true } );
+	} );
+
+	it( 'places the chat on the remote site and works on it', async () => {
+		const summary = await createHydratedAiSession( root, {
+			remoteSite: { id: 'wpcom:42', name: 'Live', url: 'https://live.example' },
+		} );
+
+		expect( summary ).toMatchObject( { ownerSiteId: 'wpcom:42', ownerSiteName: 'Live' } );
+		await expect( readSessionMetadata( summary.id ) ).resolves.toEqual( {
+			placement: {
+				kind: 'remote',
+				siteId: 'wpcom:42',
+				siteName: 'Live',
+				url: 'https://live.example',
+			},
+		} );
+		const { entries } = await loadAiSession( root, summary.id );
+		expect( resolveActiveSiteFromEntries( entries ) ).toMatchObject( {
+			name: 'Live',
+			remoteSite: 'wpcom:42',
+			url: 'https://live.example',
+		} );
+	} );
+
+	it( 'works on a site of any provider', async () => {
+		const summary = await createHydratedAiSession( root, {
+			remoteSite: { id: 'ssh:me@host:/srv', name: 'Server', url: 'https://server.example' },
+		} );
+
+		const { entries } = await loadAiSession( root, summary.id );
+		expect( resolveActiveSiteFromEntries( entries ) ).toMatchObject( {
+			remoteSite: 'ssh:me@host:/srv',
+		} );
+	} );
+} );

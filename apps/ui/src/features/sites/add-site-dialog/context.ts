@@ -1,8 +1,9 @@
 import { createContext, useContext } from 'react';
-import type { SelectedSiteFolder, SyncSite } from '@/data/core';
+import type { SelectedSiteFolder } from '@/data/core';
 import type { ComposerSendAttachments } from '@/data/use-composer-attachments';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { CreateSiteFormDraft, CreateSiteFormError } from '@/features/sites/create-site-form';
+import type { ProviderSites, SitesProviderId } from '@studio/providers';
 import type { Dispatch, SetStateAction } from 'react';
 
 export type SiteBackup = File | { path: string; name: string };
@@ -24,11 +25,12 @@ export type SetupSource =
 	| { type: 'blueprint'; blueprint?: SelectedBlueprint }
 	| { type: 'import'; backup?: SiteBackup }
 	| { type: 'folder'; folder: SelectedSiteFolder }
-	| { type: 'connect'; remote: SyncSite };
+	| { type: 'connect'; provider: SitesProviderId; remote: ProviderSites[ SitesProviderId ] };
 
 interface AddSiteContextValue {
-	// Announces long work and locks the dialog until it's cleared.
-	setProgress: Dispatch< SetStateAction< string | null > >;
+	isDialogOpen: () => boolean;
+	// Announces long work while this dialog is open.
+	setProgress: ( message: string | null ) => void;
 	// Shows the progress the CLI publishes for this site in place of the panel's.
 	followSite: ( siteId: string | undefined ) => void;
 	// The header's action slot, for a panel's primary buttons.
@@ -36,8 +38,8 @@ interface AddSiteContextValue {
 	formActions: HTMLElement | null;
 	isBlueprintValid: boolean;
 	setIsBlueprintValid: ( isValid: boolean ) => void;
-	// Pins a site the dialog created when it was opened from the Pinned group.
-	pinNewSite: ( siteId: string ) => void;
+	// Places a new site in the sidebar group that opened the dialog.
+	placeNewSite: ( siteId: string ) => void;
 	// What was typed in the setup form, kept while Back shows the starting points.
 	setupDraft?: CreateSiteFormDraft;
 	setSetupDraft: ( draft: CreateSiteFormDraft ) => void;

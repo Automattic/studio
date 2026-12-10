@@ -22,15 +22,17 @@ export function getDefaultPanelLayout( running = true ): PanelLayout {
 	return { open: running, chatHidden: false };
 }
 
-export const PANEL_CONTENT_DEFAULT_WIDTH = 360;
+export const PANEL_CONTENT_DEFAULT_WIDTH = 380;
 export const PANEL_MIN_WIDTH = 360;
 export const PANEL_COLLAPSE_OVERSHOOT = 64;
 const PANEL_MIN_CONTENT_WIDTH = 360;
 export const PANEL_SPLIT_MIN_WIDTH = PANEL_MIN_WIDTH + PANEL_MIN_CONTENT_WIDTH;
+const NARROW_WORKSPACE_MAX_WIDTH = 540;
+export const NARROW_WORKSPACE_QUERY = `(max-width: ${ NARROW_WORKSPACE_MAX_WIDTH }px)`;
 
 export const SIDEBAR_PANEL_CONFIG: ResizablePanelConfig = {
-	defaultWidth: 256,
-	minWidth: 256,
+	defaultWidth: 272,
+	minWidth: 264,
 	maxWidthRatio: 0.25,
 };
 
@@ -57,7 +59,7 @@ export function getViewportWidth(): number {
 export function getStoredResizablePanelWidth(
 	storageKey: string,
 	config: ResizablePanelConfig,
-	viewportWidth: number
+	viewportWidth = Number.POSITIVE_INFINITY
 ): number {
 	try {
 		const storedWidth = window.localStorage.getItem( storageKey );
@@ -82,6 +84,27 @@ export function storeResizablePanelWidth( storageKey: string, width: number ): v
 	}
 }
 
+export const LIVE_SITE_PAGE_SIZE = 10;
+const LIVE_SITE_COUNT_KEY = 'studio-ui-live-site-count';
+
+export function readLiveSiteCount() {
+	try {
+		const count = Number( window.localStorage.getItem( LIVE_SITE_COUNT_KEY ) );
+		if ( Number.isSafeInteger( count ) && count >= LIVE_SITE_PAGE_SIZE ) return count;
+	} catch {
+		// Storage can be unavailable in the browser.
+	}
+	return LIVE_SITE_PAGE_SIZE;
+}
+
+export function storeLiveSiteCount( count: number ) {
+	try {
+		window.localStorage.setItem( LIVE_SITE_COUNT_KEY, String( count ) );
+	} catch {
+		// The sidebar keeps the count in memory for this session.
+	}
+}
+
 const PANEL_WIDTH_STORAGE_KEYS = [ SIDEBAR_PANEL_STORAGE_KEY, PANEL_CONTENT_WIDTH_STORAGE_KEY ];
 const LEGACY_PANEL_LAYOUT_STORAGE_KEYS = [
 	SITE_CHAT_HIDDEN_STORAGE_KEY,
@@ -89,6 +112,7 @@ const LEGACY_PANEL_LAYOUT_STORAGE_KEYS = [
 	LEGACY_PANEL_OPEN_STORAGE_KEY,
 	LEGACY_PANEL_LAYOUT_STORAGE_KEY,
 ];
+export const CHAT_WIDTH_RESET_EVENT = 'studio-chat-width-reset';
 export const PANEL_WIDTHS_RESET_EVENT = 'studio-panel-widths-reset';
 
 function getPanelWidthStorageKeys(): string[] {
@@ -103,6 +127,7 @@ function getPanelWidthStorageKeys(): string[] {
 export function hasCustomPanelLayout(): boolean {
 	try {
 		return (
+			readLiveSiteCount() > LIVE_SITE_PAGE_SIZE ||
 			getPanelWidthStorageKeys().some( ( key ) => window.localStorage.getItem( key ) !== null ) ||
 			window.localStorage.getItem( SIDEBAR_COLLAPSED_STORAGE_KEY ) === 'true'
 		);
@@ -117,6 +142,7 @@ export function resetPanelLayout(): void {
 		[
 			...getPanelWidthStorageKeys(),
 			...LEGACY_PANEL_LAYOUT_STORAGE_KEYS,
+			LIVE_SITE_COUNT_KEY,
 			SIDEBAR_COLLAPSED_STORAGE_KEY,
 		].forEach( ( key ) => window.localStorage.removeItem( key ) );
 	} catch {
@@ -145,7 +171,7 @@ export function getPanelSplitLayout(
 	preferredContentWidth: number
 ): PanelSplitLayout {
 	const width = Math.max( 0, Math.round( containerWidth ) );
-	if ( width <= 540 ) {
+	if ( width <= NARROW_WORKSPACE_MAX_WIDTH ) {
 		return {
 			contentWidth: width,
 			panelWidth: 0,

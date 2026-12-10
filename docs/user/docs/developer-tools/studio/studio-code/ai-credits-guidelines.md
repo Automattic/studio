@@ -1,6 +1,8 @@
 # How AI Credits Work
 
-This page explains how AI Credits work in WordPress Studio. It applies alongside our [Terms of Service](https://automattic.com/tos/), which governs your use of WordPress Studio. If anything here conflicts with the Terms of Service, the Terms of Service controls.
+This page explains how AI Credits work in WordPress Studio.
+
+This page applies alongside our [Terms of Service](https://automattic.com/tos/), which governs your use of WordPress Studio. If anything here conflicts with the Terms of Service, the Terms of Service controls.
 
 ## [What AI Credits are](#0-what-ai-credits-are)
 
@@ -18,7 +20,7 @@ You can buy AI Credits at any time. Purchased AI Credits don’t expire and stay
 
 The purchase amounts currently available are $10, $20, $50, and $100, but the amounts and availability may change.
 
-![The Add AI credits dialog in WordPress Studio, offering one-time amounts of $10 (100,000 credits), $20 (200,000 credits), $50 (500,000 credits), and $100 (1,000,000 credits), with Cancel and Continue for $10 buttons.](../../../../screenshots/images/add-ai-credits.webp)
+![The Buy credits section in WordPress Studio Usage settings, with four credit packs and a Buy credits button.](../../../../screenshots/images/add-ai-credits.webp)
 
 ## [Why similar tasks can cost more or less](#3-why-similar-tasks-can-cost-more-or-less)
 

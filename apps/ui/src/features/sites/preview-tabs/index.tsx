@@ -1,30 +1,44 @@
-import { __, sprintf } from '@wordpress/i18n';
+import {
+	IconButton,
+	Menu,
+	ThumbnailTooltip,
+	Tabs,
+	TabsList,
+	TabsTrigger,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+	VisuallyHidden,
+} from '@studio/ds';
+import { PlusIcon, XIcon } from '@studio/ds/icons';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { ariaKeyShortcut, displayShortcut } from '@wordpress/keycodes';
 import { clsx } from 'clsx';
-import { X } from 'lucide-react';
+
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { showToast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { previewTabsKey, usePreviewTabs, type PreviewTab } from '@/data/preview-tabs';
-import { useIsSiteBusy, useStopSite } from '@/data/queries/use-sites';
+import { getRemoteSiteName } from '@/data/remote-site-name';
+import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useIsSiteRestarting } from '@/data/site-restarts';
 import { useSessionPreviewUI } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getFileManager } from '@/features/sites/open-in-menu/get-file-manager';
 import { useOpenInDestinations } from '@/features/sites/open-in-menu/use-open-in-destinations';
 import { getPreviewRealm } from '@/features/sites/site-preview/address-bar';
+import { resolvePreviewUrl } from '@/features/sites/site-preview/browser-state';
 import { usePreviewOpenTracks } from '@/features/sites/site-preview/use-preview-open-tracks';
 import { getSiteTool, SiteToolMenuItems, useSiteToolActions } from '@/features/sites/site-tools';
-import { PlusIcon, XIcon } from '@/lib/icons';
 import { isDialogOpen, isShortcut } from '@/lib/keyboard';
-import { IconButton, Menu, Tabs, TabsList, TabsTrigger, VisuallyHidden } from '@/lib/ui';
 import styles from './style.module.css';
 import { useTabReorder } from './use-tab-reorder';
 import type { SiteDetails } from '@/data/core';
 
-function getTabTitle( tab: PreviewTab, siteName: string ) {
+function getTabTitle( tab: PreviewTab, siteName: string, live: boolean ) {
 	if ( tab.path === null ) return __( 'New tab' );
+	if ( live ) return tab.title || siteName;
 	const realm = getPreviewRealm( tab.path );
 	return realm === 'frontend' ? tab.title || siteName : getSiteTool( realm ).label;
 }
@@ -33,37 +47,37 @@ export function PreviewTabs( {
 	site,
 	liveUrl,
 	path,
+	onClosePanel,
 }: {
 	site: SiteDetails;
 	liveUrl?: string;
 	path: string;
+	onClosePanel: () => void;
 } ) {
 	const connector = useConnector();
 	const fileManager = getFileManager();
 	const browser = useOpenInDestinations( site ).find( ( entry ) => entry.id === 'browser' )!;
-	const { id: siteId, name: siteName } = site;
-	const restarting = useIsSiteRestarting( siteId );
-	const running = !! liveUrl || site.running || restarting;
+	const siteId = site.id;
+	const live = !! liveUrl;
+	const siteName = live ? getRemoteSiteName( site ) : site.name;
+	const restarting = useIsSiteRestarting( site );
+	const running = live || site.running || restarting;
 	const busy = useIsSiteBusy( site );
-	const stopSite = useStopSite();
 	const preview = useSessionPreviewUI();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( siteId );
 	const trackOpen = usePreviewOpenTracks();
-	const { workspace, add, patch, select, closeMany, update } = usePreviewTabs(
+	const { workspace, add, select, closeMany, update } = usePreviewTabs(
 		previewTabsKey( siteId, liveUrl ),
 		path
 	);
 	const tools = useSiteToolActions( site, {
 		liveUrl,
-		onNavigate: ( location ) => {
-			if ( ! running && workspace.tabs.length === 1 ) {
-				patch( workspace.selectedId, { path: location, title: null } );
-			} else add( location );
-		},
+		onNavigate: add,
 	} );
 	const reorder = useTabReorder( {
 		ids: workspace.tabs.map( ( tab ) => tab.id ),
-		getLabel: ( id ) => getTabTitle( workspace.tabs.find( ( tab ) => tab.id === id )!, siteName ),
+		getLabel: ( id ) =>
+			getTabTitle( workspace.tabs.find( ( tab ) => tab.id === id )!, siteName, live ),
 		onReorder: ( ids ) =>
 			update( ( current ) => {
 				if (
@@ -80,7 +94,7 @@ export function PreviewTabs( {
 	const draggedTab = workspace.tabs.find( ( tab ) => tab.id === reorder.drag?.id );
 	const dragSelected = draggedTab?.id === workspace.selectedId;
 	const DragIcon = getSiteTool(
-		draggedTab?.path ? getPreviewRealm( draggedTab.path ) : 'frontend'
+		! live && draggedTab?.path ? getPreviewRealm( draggedTab.path ) : 'frontend'
 	).Icon;
 	const list = useRef< HTMLDivElement >( null );
 	const newTabButton = useRef< HTMLButtonElement >( null );
@@ -136,11 +150,10 @@ export function PreviewTabs( {
 			event.preventDefault();
 			runLayoutTransition( () => setOpen( true, { siteId } ) );
 			requestAnimationFrame( () => {
-				if ( newTabButton.current && getComputedStyle( newTabButton.current ).display === 'none' ) {
-					add( '/' );
-					requestAnimationFrame( () => {
-						list.current?.querySelector< HTMLElement >( '[data-active]' )?.focus();
-					} );
+				if ( ! newTabButton.current ) {
+					document
+						.querySelector< HTMLElement >( '[data-active-tab] [data-site-tool-launcher] button' )
+						?.focus();
 					return;
 				}
 				newTabButton.current?.focus();
@@ -151,7 +164,7 @@ export function PreviewTabs( {
 		};
 		document.addEventListener( 'keydown', onKeyDown );
 		return () => document.removeEventListener( 'keydown', onKeyDown );
-	}, [ add, busy, setOpen, siteId, runLayoutTransition ] );
+	}, [ busy, setOpen, siteId, runLayoutTransition ] );
 	const openEmailFolder = () => {
 		void connector.openSiteEmailFolder( siteId ).catch( () =>
 			showToast( {
@@ -165,7 +178,7 @@ export function PreviewTabs( {
 		const realm = getPreviewRealm( tab.path );
 		trackOpen( tab.path, 'external' );
 		const opening = liveUrl
-			? connector.openExternalUrl( `${ liveUrl.replace( /\/$/, '' ) }${ tab.path }` )
+			? connector.openExternalUrl( resolvePreviewUrl( liveUrl, tab.path, true ) )
 			: connector.openSiteUrl( siteId, tab.path, {
 					autoLogin: realm !== 'frontend' && ! tab.path.startsWith( '/studio-auto-login' ),
 			  } );
@@ -176,10 +189,7 @@ export function PreviewTabs( {
 	const closeTabs = ( ids: string[] ) => {
 		const isLastTab = workspace.tabs.every( ( tab ) => ids.includes( tab.id ) );
 		closeMany( ids );
-		if ( isLastTab ) {
-			runLayoutTransition( () => preview.setOpen( false, { siteId, instant: true } ) );
-			if ( ! liveUrl && site.running && ! busy ) stopSite.mutate( siteId );
-		}
+		if ( isLastTab ) onClosePanel();
 		requestAnimationFrame( () => {
 			if ( isLastTab ) {
 				document.querySelector< HTMLElement >( '[data-workspace-layout="chat"]' )?.focus();
@@ -188,161 +198,185 @@ export function PreviewTabs( {
 			}
 		} );
 	};
+	if ( ! running ) return null;
+	const newTabTrigger = (
+		<IconButton
+			ref={ newTabButton }
+			onClick={ liveUrl ? tools.openBrowser : undefined }
+			icon={ <PlusIcon /> }
+			shortcut={ {
+				displayShortcut: displayShortcut.primary( 't' ),
+				ariaKeyShortcut: ariaKeyShortcut.primary( 't' ),
+			} }
+			label={ __( 'New tab' ) }
+			tooltipSide="bottom"
+			disabled={ busy }
+		/>
+	);
 	return (
 		<div className={ styles.root } data-preview-tabs>
-			{ running ? (
-				<Tabs
-					value={ workspace.selectedId }
-					onValueChange={ ( value ) => {
-						const id = String( value );
-						if ( id === workspace.selectedId ) return;
-						const tab = workspace.tabs.find( ( tab ) => tab.id === id );
-						if ( tab?.path !== null && tab?.path !== undefined ) trackOpen( tab.path );
-						select( id );
-					} }
-					className={ styles.tabs }
+			<Tabs
+				value={ workspace.selectedId }
+				onValueChange={ ( value ) => {
+					const id = String( value );
+					if ( id === workspace.selectedId ) return;
+					const tab = workspace.tabs.find( ( tab ) => tab.id === id );
+					if ( tab?.path !== null && tab?.path !== undefined ) trackOpen( tab.path );
+					select( id );
+				} }
+				className={ styles.tabs }
+			>
+				<TabsList
+					ref={ list }
+					variant="browser"
+					aria-label={ __( 'Preview tabs' ) }
+					className={ styles.list }
+					data-tab-dragging={ !! reorder.drag || undefined }
+					data-tab-drop-committed={ reorder.drag?.committed || undefined }
+					onPointerDown={ reorder.onPointerDown }
+					onClickCapture={ reorder.onClickCapture }
+					onDragStart={ ( event ) => event.preventDefault() }
 				>
-					<TabsList
-						ref={ list }
-						variant="browser"
-						aria-label={ __( 'Preview tabs' ) }
-						className={ styles.list }
-						data-tab-dragging={ !! reorder.drag || undefined }
-						data-tab-drop-committed={ reorder.drag?.committed || undefined }
-						onPointerDown={ reorder.onPointerDown }
-						onClickCapture={ reorder.onClickCapture }
-						onDragStart={ ( event ) => event.preventDefault() }
-					>
-						{ workspace.tabs.map( ( tab, index ) => {
-							const realm = tab.path === null ? 'frontend' : getPreviewRealm( tab.path );
-							const { Icon } = getSiteTool( realm );
-							const destination = realm === 'email' ? fileManager : browser;
-							const selected = tab.id === workspace.selectedId;
-							return (
-								<Menu.ContextMenuRoot key={ tab.id }>
-									<Menu.ContextMenuTrigger
-										render={
-											<div
-												className={ clsx( styles.tab, selected && styles.selected ) }
-												data-tab-reorder-id={ tab.id }
-												data-drag-source={ reorder.drag?.id === tab.id || undefined }
-												style={ {
-													transform: `translateX(${ reorder.getOffset( tab.id ) }px)`,
-												} }
-												data-preview-selected={ selected || undefined }
-											/>
-										}
-									>
-										<TabsTrigger
-											value={ tab.id }
-											className={ styles.trigger }
-											aria-description={ __(
-												'Use Alt+Shift+Left or Right Arrow to move this tab.'
+					{ workspace.tabs.map( ( tab ) => {
+						const realm = tab.path === null ? 'frontend' : getPreviewRealm( tab.path );
+						const livePage = live && tab.path !== null;
+						const { Icon } = getSiteTool( livePage ? 'frontend' : realm );
+						const title = getTabTitle( tab, siteName, live );
+						const destination = realm === 'email' ? fileManager : browser;
+						const selected = tab.id === workspace.selectedId;
+						const tabTrigger = (
+							<TabsTrigger
+								value={ tab.id }
+								className={ styles.trigger }
+								aria-description={
+									livePage
+										? __( 'Live site. Use Alt+Shift+Left or Right Arrow to move this tab.' )
+										: __( 'Use Alt+Shift+Left or Right Arrow to move this tab.' )
+								}
+								onKeyDown={ ( event ) => {
+									reorder.onKeyDown( event, tab.id );
+									if ( event.key === 'Delete' ) {
+										event.preventDefault();
+										closeTabs( [ tab.id ] );
+									}
+								} }
+							>
+								<Icon className={ styles.icon } />
+								<span className={ styles.title }>{ title }</span>
+							</TabsTrigger>
+						);
+						const contextTrigger = (
+							<Menu.ContextMenuTrigger
+								render={
+									<div
+										className={ clsx( styles.tab, selected && styles.selected ) }
+										data-tab-reorder-id={ tab.id }
+										data-drag-source={ reorder.drag?.id === tab.id || undefined }
+										style={ {
+											transform: `translateX(${ reorder.getOffset( tab.id ) }px)`,
+										} }
+										data-preview-selected={ selected || undefined }
+									/>
+								}
+							>
+								{ livePage ? (
+									<Tooltip disabled={ !! reorder.drag }>
+										<TooltipTrigger render={ tabTrigger } />
+										<TooltipContent side="bottom" className={ styles.liveTooltip }>
+											{ sprintf(
+												/* translators: %s: The tab title. */ __( '%s · Live site' ),
+												title
 											) }
-											onKeyDown={ ( event ) => {
-												reorder.onKeyDown( event, tab.id );
-												if ( event.key === 'Delete' ) {
-													event.preventDefault();
-													closeTabs( [ tab.id ] );
-												}
-											} }
-										>
-											<Icon className={ styles.icon } />
-											<span className={ styles.title }>{ getTabTitle( tab, siteName ) }</span>
-										</TabsTrigger>
-										<IconButton
-											variant="ghost"
-											size="icon-2xs"
-											className={ styles.close }
-											data-tab-close
-											icon={ <XIcon width={ 14 } height={ 14 } /> }
-											label={ sprintf( __( 'Close %s' ), getTabTitle( tab, siteName ) ) }
-											onClick={ () => closeTabs( [ tab.id ] ) }
-											tooltipSide="bottom"
-										/>
-									</Menu.ContextMenuTrigger>
-									<Menu.ContextPopup>
-										<Menu.Item disabled={ busy } onClick={ () => add( '/' ) }>
-											<PlusIcon />
-											{ __( 'New tab' ) }
-										</Menu.Item>
+										</TooltipContent>
+									</Tooltip>
+								) : (
+									tabTrigger
+								) }
+								<IconButton
+									variant="muted-ghost"
+									size="compact"
+									className={ styles.close }
+									data-tab-close
+									icon={ <XIcon width={ 12 } height={ 12 } /> }
+									label={ sprintf( __( 'Close %s' ), title ) }
+									onClick={ () => closeTabs( [ tab.id ] ) }
+									tooltip={ false }
+								/>
+							</Menu.ContextMenuTrigger>
+						);
+						return (
+							<Menu.ContextMenuRoot key={ tab.id }>
+								{ livePage ? (
+									contextTrigger
+								) : (
+									<ThumbnailTooltip
+										side="bottom"
+										independentHoverDelay={ 700 }
+										label={ sprintf( __( 'Preview of %s' ), title ) }
+										thumbnail={
+											tab.thumbnail && tab.thumbnail.path === tab.path ? tab.thumbnail.image : null
+										}
+										disabled={ selected || !! reorder.drag || ! tab.thumbnail }
+										trigger={ contextTrigger }
+									/>
+								) }
+								<Menu.ContextPopup>
+									<Menu.Item disabled={ busy } onClick={ () => add( '/' ) }>
+										<PlusIcon />
+										{ __( 'New tab' ) }
+									</Menu.Item>
+									{ workspace.tabs.length > 1 && <Menu.Separator /> }
+									<Menu.Item onClick={ () => closeTabs( [ tab.id ] ) }>
+										<XIcon />
+										{ __( 'Close tab' ) }
+									</Menu.Item>
+									{ workspace.tabs.length > 1 && (
 										<Menu.Item
-											disabled={ busy || tab.path === null || realm === 'design' }
-											onClick={ realm === 'email' ? openEmailFolder : () => openInBrowser( tab ) }
+											onClick={ () =>
+												closeTabs(
+													workspace.tabs
+														.filter( ( other ) => other.id !== tab.id )
+														.map( ( other ) => other.id )
+												)
+											}
 										>
-											{ destination.logo }
-											{ /* translators: %s: the browser or system file manager name. */ }
-											{ sprintf( __( 'Open in %s' ), destination.label ) }
+											<XIcon />
+											{ _n( 'Close other tab', 'Close other tabs', workspace.tabs.length - 1 ) }
 										</Menu.Item>
-										<Menu.Separator />
-										<Menu.Item onClick={ () => closeTabs( [ tab.id ] ) }>
-											<X />
-											{ __( 'Close tab' ) }
+									) }
+									{ workspace.tabs.length > 2 && (
+										<Menu.Item
+											onClick={ () => closeTabs( workspace.tabs.map( ( other ) => other.id ) ) }
+										>
+											<XIcon />
+											{ __( 'Close all tabs' ) }
 										</Menu.Item>
-										{ workspace.tabs.length > 1 && (
-											<Menu.Item
-												onClick={ () =>
-													closeTabs(
-														workspace.tabs
-															.filter( ( other ) => other.id !== tab.id )
-															.map( ( other ) => other.id )
-													)
-												}
-											>
-												<X />
-												{ __( 'Close other tabs' ) }
-											</Menu.Item>
-										) }
-										{ index > 0 && index < workspace.tabs.length - 1 && (
-											<Menu.Item
-												onClick={ () =>
-													closeTabs(
-														workspace.tabs.slice( index + 1 ).map( ( other ) => other.id )
-													)
-												}
-											>
-												<X />
-												{ __( 'Close tabs to the right' ) }
-											</Menu.Item>
-										) }
-										{ workspace.tabs.length > 1 && (
-											<Menu.Item
-												onClick={ () => closeTabs( workspace.tabs.map( ( other ) => other.id ) ) }
-											>
-												<X />
-												{ __( 'Close all tabs' ) }
-											</Menu.Item>
-										) }
-									</Menu.ContextPopup>
-								</Menu.ContextMenuRoot>
-							);
-						} ) }
-					</TabsList>
-				</Tabs>
-			) : null }
-			<Menu.Root>
-				<Menu.Trigger
-					render={
-						<IconButton
-							ref={ newTabButton }
-							className={ running ? styles.newTab : undefined }
-							size="icon-sm"
-							variant="ghost"
-							icon={ <PlusIcon /> }
-							shortcut={ {
-								displayShortcut: displayShortcut.primary( 't' ),
-								ariaKeyShortcut: ariaKeyShortcut.primary( 't' ),
-							} }
-							label={ __( 'New tab' ) }
-							tooltipSide="bottom"
-							disabled={ busy }
-						/>
-					}
-				/>
-				<Menu.Popup>
-					<SiteToolMenuItems site={ site } actions={ tools } live={ !! liveUrl } />
-				</Menu.Popup>
-			</Menu.Root>
+									) }
+									<Menu.Separator />
+									<Menu.Item
+										disabled={ busy || tab.path === null || realm === 'design' }
+										onClick={ realm === 'email' ? openEmailFolder : () => openInBrowser( tab ) }
+									>
+										{ destination.logo }
+										{ /* translators: %s: the browser or system file manager name. */ }
+										{ sprintf( __( 'Open in %s' ), destination.label ) }
+									</Menu.Item>
+								</Menu.ContextPopup>
+							</Menu.ContextMenuRoot>
+						);
+					} ) }
+				</TabsList>
+			</Tabs>
+			{ liveUrl ? (
+				newTabTrigger
+			) : (
+				<Menu.Root>
+					<Menu.Trigger render={ newTabTrigger } />
+					<Menu.Popup>
+						<SiteToolMenuItems site={ site } actions={ tools } />
+					</Menu.Popup>
+				</Menu.Root>
+			) }
 			<VisuallyHidden role="status">{ reorder.announcement }</VisuallyHidden>
 			{ reorder.drag && draggedTab
 				? createPortal(
@@ -359,7 +393,7 @@ export function PreviewTabs( {
 							} }
 						>
 							<DragIcon className={ styles.icon } />
-							<span className={ styles.title }>{ getTabTitle( draggedTab, siteName ) }</span>
+							<span className={ styles.title }>{ getTabTitle( draggedTab, siteName, live ) }</span>
 						</div>,
 						document.body
 				  )

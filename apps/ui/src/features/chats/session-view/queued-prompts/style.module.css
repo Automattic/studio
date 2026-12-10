@@ -1,53 +1,160 @@
-/* A little wider than the composer below it, as in the chat's 12px inset. */
+.root,
+.item {
+	--queue-leading-inset: calc(
+		( var( --control-size ) - var( --space-4 ) ) / 2 - var( --space-0_5 )
+	);
+	--queue-leading-width: calc(
+		var( --queue-leading-inset ) + var( --space-4 ) + var( --space-control-gap )
+	);
+}
+
 .root {
 	display: flex;
 	flex-direction: column;
-	max-height: 160px;
-	margin: 0 calc( var( --space-0_5 ) * -1 ) var( --space-3_5 );
-	padding: var( --space-2 );
+	gap: var( --space-control-inset );
+	color: var( --muted-foreground );
+}
+
+.root .status {
+	min-height: var( --text-xs--line-height );
+	padding-block-start: var( --space-1 );
+	padding-inline-start: var( --queue-leading-width );
+}
+
+.scroll {
+	max-height: min( 240px, 30dvh );
 	overflow-y: auto;
-	border: 1px solid var( --border );
-	border-radius: var( --radius-xl );
-	background-color: var( --background );
+	overflow-x: hidden;
+	color: var( --foreground );
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
 }
 
 .item {
-	display: flex;
-	flex-direction: column;
-	gap: var( --space-1 );
+	--muted: inherit;
+	--reorder-preview-background: var( --muted );
+
 	min-width: 0;
-	padding: var( --space-1 ) var( --space-2 );
-	border-radius: var( --radius-md );
-	font-size: var( --text-sm );
-	line-height: var( --text-sm--line-height );
+	border-radius: var( --radius-menu-row );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+	touch-action: pan-y;
+}
+
+.item.dragPreview {
+	--surface: var( --muted );
+
+	background-color: var( --reorder-preview-background );
 }
 
 .row {
 	display: flex;
-	gap: var( --space-2 );
 	align-items: center;
 }
 
-.text {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+.message {
+	container: queued-message / inline-size;
+	display: flex;
 	flex: 1;
+	gap: var( --space-control-gap );
+	align-items: center;
 	min-width: 0;
-	color: var( --muted-foreground );
+	min-height: var( --control-size );
+}
+
+.grip,
+.queueIcon {
+	flex: none;
+	justify-content: flex-start;
+	inline-size: var( --queue-leading-width );
+}
+
+.grip {
+	--button-hover-background: transparent;
+
+	padding-inline-start: calc( var( --queue-leading-inset ) - var( --border-width ) );
+}
+
+.queueIcon {
+	display: inline-flex;
+	align-items: center;
+	height: var( --control-size );
+	padding-inline-start: var( --queue-leading-inset );
+}
+
+.queueIcon svg {
+	width: var( --space-4 );
+	height: var( --space-4 );
+}
+
+.row [data-queue-reorder-handle] {
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+}
+
+.row [data-queue-reorder-handle]:active,
+.list[data-reordering] [data-queue-reorder-handle],
+.list[data-reordering] {
+	cursor: grabbing;
 }
 
 .actions {
 	display: flex;
+	flex: none;
+	align-items: center;
+	margin-inline-start: var( --space-2 );
+}
+
+.actions > button {
+	--button-hover-background: transparent;
+}
+
+.list[data-reordering] .actions {
+	pointer-events: none;
+}
+
+.text {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	flex: 1;
+	align-self: stretch;
+	align-content: center;
+	min-width: 0;
+}
+
+.row:has( .text[data-queue-reorder-handle]:hover ) .grip {
+	color: var( --foreground );
+}
+
+.details {
+	display: flex;
+	flex-direction: column;
 	gap: var( --space-1 );
-	opacity: 0;
-	transition: opacity var( --motion-duration-feedback ) ease;
+	margin-inline-start: var( --queue-leading-width );
 }
 
-.item:is( :hover, :focus-within ) .actions {
-	opacity: 1;
+.details:empty {
+	display: none;
 }
-
-@media ( hover: none ) {
-	.actions {
-		opacity: 1;
-	}
+.reference {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	font-size: var( --text-xs );
+}
+.reference svg {
+	display: inline;
+	width: var( --space-3 );
+	height: var( --space-3 );
+	margin-inline-end: var( --space-1 );
+}
+.attachments {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var( --space-1 );
+	margin-block: var( --space-1 );
+}
+.steerIcon {
+	rotate: 180deg;
 }

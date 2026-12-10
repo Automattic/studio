@@ -1,6 +1,6 @@
+import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
+import { XIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { XIcon } from '@/lib/icons';
-import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@/lib/ui';
 import styles from './style.module.css';
 import type { ComponentType } from 'react';
 
@@ -17,7 +17,7 @@ export function ModeChip( {
 	disabled?: boolean;
 } ) {
 	const removeLabel = sprintf(
-		/* translators: %s: name of a composer mode, e.g. "Auto-start". */
+		/* translators: %s: name of a composer mode, e.g. "Auto". */
 		__( 'Remove %s' ),
 		label
 	);
@@ -27,8 +27,6 @@ export function ModeChip( {
 				render={
 					<Button
 						variant="muted"
-						size="default"
-						shape="round"
 						className={ styles.modeChip }
 						aria-label={ removeLabel }
 						disabled={ disabled }

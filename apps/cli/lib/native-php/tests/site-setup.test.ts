@@ -1,5 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ensureWpConfig } from 'cli/lib/native-php/site-setup';
+import { ensureWpConfig, writeSiteUrlPrependFile } from 'cli/lib/native-php/site-setup';
 
 const runPhpCommand = vi.hoisted( () => vi.fn() );
 const isSqliteIntegrationInstalled = vi.hoisted( () => vi.fn() );
@@ -15,14 +17,20 @@ vi.mock( 'cli/lib/sqlite-integration', () => ( {
 	isSqliteIntegrationInstalled,
 } ) );
 
-// The constants are passed to PHP as the third positional arg, JSON-encoded.
+// The script's arguments after `-r <script>`: the transformer path, the wp-config.php path, the
+// constants to write and the constants to write only when undefined, both JSON-encoded.
+async function getScriptArgs(
+	config?: Parameters< typeof ensureWpConfig >[ 3 ]
+): Promise< string[] > {
+	runPhpCommand.mockClear();
+	await ensureWpConfig( '/nonexistent-site', '8.4', new AbortController().signal, config );
+	return ( runPhpCommand.mock.calls[ 0 ][ 0 ] as string[] ).slice( 2 );
+}
+
 async function getWrittenConstants(
 	config?: Parameters< typeof ensureWpConfig >[ 3 ]
 ): Promise< Record< string, unknown > > {
-	runPhpCommand.mockClear();
-	await ensureWpConfig( '/nonexistent-site', '8.4', new AbortController().signal, config );
-	const args = runPhpCommand.mock.calls[ 0 ][ 0 ] as string[];
-	return JSON.parse( args[ args.length - 1 ] );
+	return JSON.parse( ( await getScriptArgs( config ) )[ 2 ] );
 }
 
 describe( 'ensureWpConfig', () => {
@@ -36,6 +44,15 @@ describe( 'ensureWpConfig', () => {
 
 		expect( constants.SCRIPT_DEBUG ).toBe( false );
 		expect( constants.WP_ENVIRONMENT_TYPE ).toBe( 'local' );
+	} );
+
+	// WordPress caches theme patterns and theme.json outside theme development mode, so a pattern
+	// added to a theme wouldn't show up.
+	it( 'enables theme development mode unless wp-config.php already sets a mode', async () => {
+		const [ , , constants, constantsIfUndefined ] = await getScriptArgs();
+
+		expect( JSON.parse( constants ) ).not.toHaveProperty( 'WP_DEVELOPMENT_MODE' );
+		expect( JSON.parse( constantsIfUndefined ) ).toEqual( { WP_DEVELOPMENT_MODE: 'theme' } );
 	} );
 
 	it( 'omits DB_NAME when the SQLite integration is not installed', async () => {
@@ -71,5 +88,33 @@ describe( 'ensureWpConfig', () => {
 
 		expect( constants.WP_DEBUG ).toBe( true );
 		expect( constants.WP_DEBUG_LOG ).toBe( true );
+	} );
+} );
+
+describe( 'writeSiteUrlPrependFile', () => {
+	function readPrepend( ...args: Parameters< typeof writeSiteUrlPrependFile > ): string {
+		const prependPath = writeSiteUrlPrependFile( ...args );
+		const contents = fs.readFileSync( prependPath, 'utf8' );
+		fs.rmSync( path.dirname( prependPath ), { recursive: true } );
+		return contents;
+	}
+
+	// A pulled site's runtime.php is site-provided code, so it must run jailed.
+	it( 'sets open_basedir before chaining to the original prepend', () => {
+		const contents = readPrepend( 'http://localhost:8881', "/pulls/it's/runtime.php", [
+			'/sites/my-site',
+			"/pulls/it's",
+		] );
+
+		const jail = contents.indexOf( "ini_set( 'open_basedir', $open_basedir )" );
+		expect( jail ).toBeGreaterThan( -1 );
+		expect( jail ).toBeLessThan( contents.indexOf( 'runtime.php' ) );
+		expect( contents ).toContain(
+			`$open_basedir = '/sites/my-site${ path.delimiter }/pulls/it\\'s';`
+		);
+	} );
+
+	it( 'leaves open_basedir alone for All files sites', () => {
+		expect( readPrepend( 'http://localhost:8881' ) ).not.toContain( 'open_basedir' );
 	} );
 } );

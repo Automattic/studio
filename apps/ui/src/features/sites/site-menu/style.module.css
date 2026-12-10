@@ -1,20 +1,31 @@
 .trigger {
-	--control-size: 32px;
 	min-width: 0;
 	max-width: var( --site-menu-max-width, 100% );
 	flex-shrink: 1;
-	padding-inline-end: var( --space-1_5 );
 	color: var( --foreground );
 	-webkit-app-region: no-drag;
 }
 
 .siteName {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+	composes: siteHeaderTitle truncate from '@studio/ds/theme/recipes.module.css';
 	min-width: 0;
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+}
+
+.liveSiteName {
+	composes: siteName;
 }
 
 .items {
 	min-width: 180px;
+}
+
+.stopLabel::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	inset-inline-end: var( --control-size );
 }
 
 .databaseReason {
@@ -25,7 +36,11 @@
 }
 
 @container site-header ( max-width: 240px ) {
-	.siteName {
+	.siteName:not( .liveSiteName ) {
 		display: none;
 	}
+}
+
+.sectionForm {
+	display: contents;
 }

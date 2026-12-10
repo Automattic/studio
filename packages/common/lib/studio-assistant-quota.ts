@@ -20,10 +20,10 @@ export const AI_CREDITS_PURCHASED_RETURN_TO = 'ai-credits-purchased';
 // without pointing anywhere.
 const CHECKOUT_PLACEHOLDER_SITE_ID = 'b4b08783-91cd-4aa1-b2ee-28575c26a762';
 
-// WordPress.com checkout for a Studio Code AI credits top-up (STU-2299). The
-// `:-q-<n>` suffix is checkout's quantity syntax, in the same 1/10000 USD units
-// the quota reports — 100000 is the $10 top-up.
-const ADD_AI_CREDITS_CHECKOUT_URL = 'https://wordpress.com/checkout/wpcom/studio-code-ai-credits';
+// WordPress.com's Studio-branded checkout for a Studio Code AI credits top-up
+// (STU-2299). The `:-q-<n>` suffix is checkout's quantity syntax, in the same
+// 1/10000 USD units the quota reports — 100000 is the $10 top-up.
+const ADD_AI_CREDITS_CHECKOUT_URL = 'https://wordpress.com/checkout/studio/studio-code-ai-credits';
 
 // Quantity used wherever a surface offers a single top-up rather than the
 // priced options from `/top-up-pricing` (STU-2326).
@@ -220,156 +220,75 @@ export function formatQuotaResetDate( date: string, locale?: string ): string {
 	} ).format( new Date( date ) );
 }
 
-/**
- * The combined AI credits meter (STU-2326): one bar over both pools, free and
- * purchased. Each pool contributes its own denominator — `costCap` for the
- * free allowance, `purchasedAtTopUp` for the purchased pool — and a pool
- * stays out of the meter entirely when it has nothing to measure:
- *
- * - `purchasedAtTopUp` of 0/undefined means the account has never bought
- *   credits — there is no purchased pool, not an empty one.
- * - `purchasedRemaining` undefined with a real pool means billing was
- *   unreachable — the balance is unknown, and folding it in would draw the
- *   pool as fully spent.
- *
- * Resolves `null` when nothing is measurable (feature off, or no usable
- * denominator) so callers fall back to plain figures instead of a bar.
- */
-export interface AiCreditsMeter {
-	usedCredits: number;
-	totalCredits: number;
-	remainingCredits: number;
-	fraction: number;
+type CreditQuota = Pick<
+	StudioAssistantQuota,
+	'costCap' | 'allowanceRemaining' | 'purchasedRemaining' | 'purchasedAtTopUp'
+>;
+
+export interface AiCreditPool {
+	kind: 'free' | 'purchased';
+	remaining: number;
+	fraction: number | null;
 }
 
-export function getAiCreditsMeter(
-	quota: Pick<
-		StudioAssistantQuota,
-		'costCap' | 'allowanceRemaining' | 'purchasedRemaining' | 'purchasedAtTopUp'
-	>
-): AiCreditsMeter | null {
-	let totalCredits = 0;
-	let remainingCredits = 0;
-	const purchasedAtTopUp = quota.purchasedAtTopUp ?? 0;
-	const hasPurchasedPool = purchasedAtTopUp > 0 && quota.purchasedRemaining !== undefined;
-	// A spent welcome allowance drops out of the meter once a purchased pool
-	// can be measured instead: right after a top-up the bar should read as the
-	// fresh purchase, not as mostly-consumed because the old gift still counts
-	// against the total. Without a purchased pool the spent allowance stays —
-	// it is the only thing left to draw, and it reads as the full exhausted
-	// bar rather than no bar at all.
-	if (
-		quota.allowanceRemaining !== undefined &&
-		quota.costCap > 0 &&
-		( quota.allowanceRemaining > 0 || ! hasPurchasedPool )
-	) {
-		totalCredits += quota.costCap;
-		remainingCredits += quota.allowanceRemaining;
-	}
-	if ( hasPurchasedPool ) {
-		totalCredits += purchasedAtTopUp;
-		remainingCredits += quota.purchasedRemaining ?? 0;
-	}
-	if ( totalCredits <= 0 ) {
-		return null;
-	}
-	const usedCredits = Math.max( 0, totalCredits - remainingCredits );
-	return {
-		usedCredits,
-		totalCredits,
-		remainingCredits,
-		fraction: clampQuotaFraction( usedCredits, totalCredits ),
+export function getAiCreditPools( quota: CreditQuota ): AiCreditPool[] {
+	const pools: AiCreditPool[] = [];
+	const add = ( kind: AiCreditPool[ 'kind' ], remaining: number, total?: number ) => {
+		pools.push( {
+			kind,
+			remaining,
+			fraction: total && total > 0 ? clampQuotaFraction( remaining, total ) : null,
+		} );
 	};
-}
-
-export type AiCreditsMeterIntent = 'ok' | 'warning' | 'critical' | 'exhausted';
-
-/** Escalation steps for the meter's color and copy. */
-export function getAiCreditsMeterIntent( fraction: number ): AiCreditsMeterIntent {
-	if ( fraction >= 1 ) {
-		return 'exhausted';
+	if ( quota.allowanceRemaining !== undefined ) {
+		add( 'free', quota.allowanceRemaining, quota.costCap );
 	}
-	if ( fraction >= 0.9 ) {
-		return 'critical';
+	if (
+		quota.purchasedRemaining !== undefined &&
+		( quota.purchasedRemaining > 0 || ( quota.purchasedAtTopUp ?? 0 ) > 0 )
+	) {
+		add( 'purchased', quota.purchasedRemaining, quota.purchasedAtTopUp );
 	}
-	if ( fraction >= 0.8 ) {
-		return 'warning';
+	return pools;
+}
+
+export const LOW_CREDIT_FRACTION = 0.1;
+
+export function getAiCreditStatus( quota: CreditQuota ) {
+	if ( quota.allowanceRemaining === undefined || quota.purchasedRemaining === undefined ) {
+		return { state: 'unknown' } as const;
 	}
-	return 'ok';
+	const available = getAiCreditPools( quota ).filter( ( pool ) => pool.remaining > 0 );
+	if ( ! available.length ) {
+		return { state: 'empty' } as const;
+	}
+	if ( available.length > 1 ) {
+		return { state: 'available' } as const;
+	}
+	const [ pool ] = available;
+	if ( pool.fraction === null ) {
+		return { state: 'unknown' } as const;
+	}
+	return pool.fraction <= LOW_CREDIT_FRACTION
+		? ( { state: 'low', pool, fraction: pool.fraction } as const )
+		: ( { state: 'available' } as const );
 }
 
-export interface AiCreditsThresholdNoticeState {
-	visible: boolean;
-	// The dismissal that survives this intent. Null once the current usage has
-	// left the dismissed threshold behind — without dropping it, a threshold
-	// reached again after a top-up would stay silenced for the whole session.
-	dismissedIntent: AiCreditsMeterIntent | null;
+export function formatCreditPercentage( fraction: number, locale?: string ): string {
+	const format = new Intl.NumberFormat( locale, { style: 'percent', maximumFractionDigits: 0 } );
+	if ( fraction > 0 && fraction < 0.01 ) {
+		/* translators: %s: one percent in the user's locale. */
+		return sprintf( __( 'Less than %s' ), format.format( 0.01 ) );
+	}
+	return format.format( fraction );
 }
 
-/**
- * Whether the threshold notice belongs on screen, and which dismissal outlives
- * this intent.
- *
- * `ownedIntents` is the escalation steps the calling surface announces, so one
- * step is never stated twice on one screen. The sidebar notice takes `warning`
- * and `critical`, and the composer notice takes exhaustion.
- *
- * A dismissal is recorded against the intent it was made at, so moving between
- * steps re-arms the notice without a separate expiry rule.
- */
-export function resolveAiCreditsThresholdNotice(
-	intent: AiCreditsMeterIntent | null,
-	dismissedIntent: AiCreditsMeterIntent | null,
-	ownedIntents: readonly AiCreditsMeterIntent[]
-): AiCreditsThresholdNoticeState {
-	const surviving = dismissedIntent === intent ? dismissedIntent : null;
-	const owned = intent !== null && ownedIntents.includes( intent );
-	return { visible: owned && surviving === null, dismissedIntent: surviving };
-}
-
-/** Title of the AI credit usage notice, at both warning steps. */
-export function formatAiCreditsUsageTitle( fraction: number, locale?: string ): string {
+export function formatFreeAllowanceLeft( fraction: number, locale?: string ): string {
 	return sprintf(
-		/* translators: %s: share of the AI credit balance used, formatted as a percentage (e.g. 90%). */
-		__( 'At %s usage' ),
-		// Formatted, not concatenated: the percent sign moves and changes by locale.
-		new Intl.NumberFormat( locale, { style: 'percent', maximumFractionDigits: 0 } ).format(
-			fraction
-		)
+		/* translators: %s: percentage of the one-time free allowance remaining. */
+		__( '%s free left' ),
+		formatCreditPercentage( fraction, locale )
 	);
-}
-
-export function formatAiCreditsThresholdDescription(): string {
-	return __( 'Add AI credits to keep chatting without interruption.' );
-}
-
-/**
- * Encouragement line next to the "Add AI credits" button, escalating with the
- * meter. The welcome line shows the size of the free allowance (`costCap`,
- * never a hardcoded figure) and only while some of it is left — an account
- * that has bought credits, or spent the gift, gets the regular rotation.
- */
-export function formatAiCreditsCallout(
-	quota: Pick< StudioAssistantQuota, 'costCap' | 'allowanceRemaining' | 'purchasedAtTopUp' >,
-	meter: Pick< AiCreditsMeter, 'fraction' >,
-	locale?: string
-): string {
-	switch ( getAiCreditsMeterIntent( meter.fraction ) ) {
-		case 'exhausted':
-			return __( 'Your next idea is ready when you are. Top up to bring it to life.' );
-		case 'critical':
-			return __( 'You’re on a roll. Top up now and keep building.' );
-		case 'warning':
-			return __( 'Top up now so your next build doesn’t stop short.' );
-	}
-	if ( ( quota.purchasedAtTopUp ?? 0 ) === 0 && ( quota.allowanceRemaining ?? 0 ) > 0 ) {
-		return sprintf(
-			/* translators: %s: size of the free AI credits allowance (e.g. 1,500,000). */
-			__( 'Your first %s AI credits are on us.' ),
-			new Intl.NumberFormat( locale ).format( quota.costCap )
-		);
-	}
-	return __( 'Keep the ideas flowing. Stock up for whatever you build next.' );
 }
 
 /**

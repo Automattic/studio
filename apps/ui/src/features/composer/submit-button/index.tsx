@@ -1,31 +1,50 @@
+import { IconButton, Tooltip, TooltipShortcutContent, TooltipTrigger } from '@studio/ds';
+import { ArrowUpIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { ArrowUpIcon, PlayIcon, SquareIcon } from '@/lib/icons';
-import { IconButton } from '@/lib/ui';
+import { displayShortcut } from '@wordpress/keycodes';
 import styles from './style.module.css';
-import type { SubmitFeedback } from '@/lib/hooks';
+import type { SubmitFeedback } from '@studio/ds/hooks';
 
 export function SendButton( {
 	label,
+	tooltipLabel = label,
 	canSend,
+	steeringAvailable = false,
 	feedback,
 	onSend,
 }: {
 	label: string;
+	tooltipLabel?: string;
 	canSend: boolean;
+	steeringAvailable?: boolean;
 	feedback: SubmitFeedback;
 	onSend: () => void;
 } ) {
 	return (
-		<IconButton
-			variant={ feedback ? 'destructive' : 'accent' }
-			size="icon"
-			className={ styles.edgeAction }
-			onClick={ onSend }
-			disabled={ ! canSend }
-			label={ label }
-			shortcut={ { ariaKeyShortcut: 'Enter', displayShortcut: '↵' } }
-			icon={ <ArrowUpIcon /> }
-		/>
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<IconButton
+						data-composer-send
+						variant={ feedback ? 'destructive' : 'accent' }
+						onClick={ onSend }
+						disabled={ ! canSend }
+						label={ label }
+						shortcut={ { ariaKeyShortcut: 'Enter', displayShortcut: '↵' } }
+						icon={ <ArrowUpIcon /> }
+						tooltip={ false }
+					/>
+				}
+			/>
+			<TooltipShortcutContent
+				shortcuts={ [
+					{ label: tooltipLabel, shortcut: '↵' },
+					...( steeringAvailable
+						? [ { label: __( 'Steer' ), shortcut: displayShortcut.primary( '↵' ) } ]
+						: [] ),
+				] }
+			/>
+		</Tooltip>
 	);
 }
 
@@ -41,8 +60,6 @@ export function StartButton( {
 	return (
 		<IconButton
 			variant="accent"
-			size="icon"
-			className={ styles.edgeAction }
 			label={ isStarting ? __( 'Starting site' ) : __( 'Start site' ) }
 			icon={ <PlayIcon filled /> }
 			loading={ isStarting }
@@ -53,21 +70,28 @@ export function StartButton( {
 	);
 }
 
-export function StopButton( {
+export interface ResumeQueueAction {
+	label: string;
+	onClick: () => void;
+}
+
+export function RunButton( {
 	isInterrupting,
 	onStop,
+	resumeQueueAction,
 }: {
 	isInterrupting: boolean;
 	onStop: () => void;
+	resumeQueueAction?: ResumeQueueAction;
 } ) {
+	const stopLabel = isInterrupting ? __( 'Force stop' ) : __( 'Stop response' );
 	return (
 		<IconButton
 			variant="accent"
-			size="icon"
 			className={ styles.stopButton }
-			onClick={ onStop }
-			label={ isInterrupting ? __( 'Force stop' ) : __( 'Stop response' ) }
-			icon={ <SquareIcon fill="currentColor" /> }
+			onClick={ resumeQueueAction?.onClick ?? onStop }
+			label={ resumeQueueAction?.label ?? stopLabel }
+			icon={ resumeQueueAction ? <PlayIcon filled /> : <SquareIcon fill="currentColor" /> }
 			aria-busy={ isInterrupting }
 		/>
 	);

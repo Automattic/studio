@@ -1,0 +1,174 @@
+@layer ui {
+	.questionnaire {
+		--questionnaire-surface: var( --surface );
+		--questionnaire-muted: var( --muted );
+		--questionnaire-selected: var( --selected );
+		--questionnaire-row-alpha: var( --surface-alpha, 45% );
+		display: flex;
+		flex-direction: column;
+		gap: var( --space-2 );
+		min-inline-size: 0;
+	}
+
+	.questionnaire[data-variant='message'] {
+		--radius-questionnaire-row: max(
+			0px,
+			calc( var( --radius-message ) - var( --space-message-inline ) )
+		);
+		padding-block-end: max(
+			0px,
+			calc(
+				var( --space-message-inline ) - var( --space-message-block ) -
+					var( --questionnaire-bottom-inset, 0px )
+			)
+		);
+	}
+
+	/* A ghost row's keycap is its visible bottom edge. */
+	.questionnaire[data-variant='message']:has(
+			> .choices:not( [data-layout] ):last-child
+				> .item:last-child
+				> .choice[data-variant='muted-ghost']
+				> [data-slot='kbd']
+		) {
+		--questionnaire-bottom-inset: var( --space-control-inset );
+	}
+
+	/* The legend sits above the fieldset's content rather than in its flex
+	   layout, so it spaces itself from the choices. */
+	.title {
+		margin-block-end: var( --space-2 );
+		text-wrap: pretty;
+	}
+
+	.questionnaire[data-variant='message'] > :is( .title, .description ) {
+		padding-inline: var( --space-control-inset );
+	}
+
+	.questionnaire[data-variant='message'] > .title {
+		margin-block-end: var( --space-2_5 );
+		padding-block: var( --space-control-inset );
+	}
+
+	.description {
+		color: var( --muted-foreground );
+		font-size: var( --text-xs );
+		line-height: var( --text-xs--line-height );
+	}
+
+	.choices {
+		display: grid;
+		gap: var( --space-1 ) var( --space-row-gap );
+	}
+
+	.choices[data-layout='grid'] {
+		grid-template-columns: repeat( auto-fit, minmax( min( 100%, 240px ), 1fr ) );
+	}
+
+	.choices[data-layout='grid'] .item[data-wide] {
+		grid-column: 1 / -1;
+	}
+
+	.item {
+		position: relative;
+		min-width: 0;
+	}
+
+	.input {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset( 50% );
+		white-space: nowrap;
+		opacity: 0;
+	}
+
+	.choice,
+	.answer {
+		--questionnaire-row-fill: var( --questionnaire-muted );
+		/* Inset controls derive their colors from the row over the message surface. */
+		--surface: color-mix(
+			in oklab,
+			var( --questionnaire-row-fill ) var( --questionnaire-row-alpha ),
+			var( --questionnaire-surface )
+		);
+		display: flex;
+		align-items: center;
+		gap: var( --space-control-gap ) var( --space-2_5 );
+		min-height: var( --control-size );
+		padding: var( --space-control-inset ) var( --space-control-inline );
+		border-radius: var( --radius-questionnaire-row, var( --radius-control ) );
+		background-color: color-mix(
+			in oklab,
+			var( --questionnaire-row-fill ) var( --questionnaire-row-alpha ),
+			transparent
+		);
+	}
+
+	.choice:has( > [data-slot='kbd'] ) {
+		--radius-kbd-inset: max(
+			0px,
+			calc(
+				var( --radius-questionnaire-row, var( --radius-control ) ) - var( --space-control-inset )
+			)
+		);
+		padding-inline-start: var( --space-control-inset );
+	}
+
+	.choice > svg {
+		flex: none;
+	}
+
+	.choice {
+		composes: row from '../focus.module.css';
+		width: 100%;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.questionnaire[data-variant='message']
+		.item:not( [data-checked] )
+		> .choice:not( :hover, :active ) {
+		--questionnaire-row-alpha: 0%;
+	}
+
+	.choice:is( :hover, :active ):not( :has( > .input:disabled ) ),
+	.item[data-checked] .choice,
+	.answer {
+		--questionnaire-row-fill: var( --questionnaire-selected );
+	}
+
+	@media ( prefers-reduced-motion: no-preference ) {
+		.choice {
+			transition-property: background-color;
+			transition-duration: var( --motion-duration-feedback );
+			transition-timing-function: ease;
+		}
+	}
+
+	.choice:has( > .input:disabled ) {
+		cursor: default;
+	}
+
+	.choice[data-variant='muted-ghost'] {
+		--surface: var( --questionnaire-surface );
+		background-color: transparent;
+		color: var( --muted-foreground );
+	}
+
+	.choice[data-media] {
+		flex-wrap: wrap;
+		align-content: flex-start;
+		height: 100%;
+	}
+
+	.label {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+		line-height: var( --leading-snug );
+		overflow-wrap: anywhere;
+	}
+}

@@ -6,18 +6,18 @@
 }
 
 .editor {
-	composes: errorShake from '@/lib/theme/recipes.module.css';
-	composes: floating from '@/lib/ui/surface/style.module.css';
+	composes: errorShake from '@studio/ds/theme/recipes.module.css';
+	composes: floating from '@studio/ds/surface.module.css';
 	--error-shake-distance: var( --space-0_5 );
 
 	position: absolute;
 	display: flex;
 	flex-direction: column;
-	width: 320px;
+	width: 340px;
 	max-width: calc( 100% - 16px );
 	max-height: calc( 100% - 16px );
 	overflow-y: auto;
-	border-radius: var( --radius-3xl );
+	border-radius: calc( var( --control-size ) / 2 + var( --composer-chat-action-inset ) );
 	pointer-events: auto;
 }
 
@@ -26,23 +26,31 @@
 	flex-wrap: wrap;
 	align-items: flex-end;
 	gap: var( --space-2 );
-	padding: var( --space-2 ) var( --space-2 ) var( --space-0_5 );
+	padding: var( --composer-attachment-inset ) var( --composer-attachment-inset ) 0;
+}
+
+.error {
+	margin: var( --space-2 ) var( --space-4 ) 0;
 }
 
 .input {
-	min-height: 0;
-	max-height: calc( 6lh + 24px );
-	padding: var( --space-3_5 );
-	padding-block-end: var( --space-2_5 );
+	min-width: 0;
+	min-height: var( --control-size );
+	max-height: calc( var( --control-size ) + 5lh );
+	padding: calc( ( var( --control-size ) - 1lh ) / 2 )
+		calc( var( --composer-input-inset ) - var( --composer-chat-action-inset ) );
 	overflow-y: auto;
 }
 
 .image {
-	composes: imageOutline from '@/lib/theme/recipes.module.css';
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
 	position: relative;
 	width: 48px;
 	height: 48px;
-	border-radius: var( --radius-xl );
+	border-radius: calc(
+		var( --control-size ) / 2 + var( --composer-chat-action-inset ) -
+			var( --composer-attachment-inset )
+	);
 	background-color: var( --muted );
 }
 
@@ -53,16 +61,30 @@
 	object-fit: cover;
 }
 
-.toolbar {
+.composer {
 	display: flex;
-	align-items: center;
+	align-items: flex-end;
 	gap: var( --space-1 );
-	padding: var( --space-1_5 );
+	padding: var( --composer-chat-action-inset );
 }
 
-.save {
+.composer:has( .discardActions ) {
+	flex-wrap: wrap;
+}
+
+.composer:has( .discardActions ) .input {
+	flex-basis: 7ch;
+}
+
+.discardActions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	row-gap: inherit;
+	column-gap: var( --band-gap );
 	margin-inline-start: auto;
 }
+
 /* Matches the markers drawn on preview pages: the accent inside a white ring. */
 .marker {
 	display: inline-flex;
@@ -86,23 +108,6 @@
 	letter-spacing: normal;
 	text-transform: none;
 	white-space: nowrap;
-}
-
-.submitTooltip {
-	flex-direction: column;
-	align-items: stretch;
-}
-
-.submitSeparator {
-	composes: separator from '@/lib/ui/surface/style.module.css';
-	margin: 0;
-}
-
-.shortcutRow {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var( --space-4 );
 }
 
 .marker[data-active='true'] {
@@ -155,9 +160,4 @@
 	.marker[data-active='false'] {
 		animation: markerFadeOut 100ms ease-out both;
 	}
-}
-
-.marker[data-feedback] {
-	--accent: var( --destructive );
-	--accent-foreground: var( --destructive-foreground );
 }

@@ -1,0 +1,171 @@
+@layer ui {
+	.floating {
+		--surface: var( --popover );
+	}
+
+	.raised,
+	.floating {
+		--surface-shadow: var( --shadow-floating );
+
+		background-color: var( --surface );
+		color: var( --popover-foreground );
+		outline: none;
+		box-shadow:
+			0 0 0 var( --hairline-width ) var( --popover-border ),
+			var( --surface-shadow );
+	}
+
+	.popup {
+		--popup-inset: var( --space-menu-inset );
+		--item-leading-padding: var( --space-control-inline );
+		--item-detail-foreground: var( --muted-foreground );
+		--radius-popup: calc( var( --radius-menu-row ) + var( --popup-inset ) );
+
+		border-radius: var( --radius-popup );
+	}
+
+	.popup:has(
+			.item[data-has-icon],
+			.item > :is( svg, img ):first-child:not( [data-icon='inline-end'] ),
+			.item > [data-icon='inline-start']:first-child
+		) {
+		--item-leading-padding: calc(
+			var( --control-icon-padding ) + 16px + var( --space-control-gap )
+		);
+	}
+
+	.padded {
+		padding: var( --popup-inset, var( --space-menu-inset ) );
+	}
+
+	.commandPopup {
+		composes: popup padded;
+		--popup-inset: var( --composer-chat-action-inset );
+	}
+
+	.motion {
+		transform-origin: var( --transform-origin );
+		transition-property: opacity, scale, filter;
+		transition-duration: var( --motion-duration-surface );
+		transition-timing-function: var( --motion-ease-enter );
+	}
+
+	.motion:is( [data-starting-style], [data-ending-style] ) {
+		opacity: 0;
+		scale: 0.97;
+	}
+
+	.motion[data-instant]:not( [data-slot='popover-content'][data-instant='dismiss'] ) {
+		transition: none;
+	}
+
+	@media ( prefers-reduced-motion: reduce ) {
+		.motion {
+			transition-property: opacity;
+			transition-duration: var( --motion-duration-feedback );
+		}
+
+		.motion:is( [data-starting-style], [data-ending-style] ) {
+			scale: 1;
+		}
+	}
+
+	.menuMotion {
+		transform-origin: var( --transform-origin );
+		transition-property: opacity, scale;
+		transition-duration: var( --motion-duration-surface );
+		transition-timing-function: var( --motion-ease-enter );
+	}
+
+	.menuMotion:is( [data-starting-style], [data-ending-style] ) {
+		opacity: 0;
+	}
+
+	.menuMotion[data-starting-style] {
+		scale: 0.98;
+	}
+
+	.menuMotion[data-ending-style] {
+		scale: 1;
+		transition-duration: var( --motion-duration-feedback );
+	}
+
+	.menuMotion:is( [data-instant], :focus-visible, :has( :focus-visible ) ) {
+		transition: none;
+	}
+
+	@media ( prefers-reduced-motion: reduce ) {
+		.menuMotion {
+			transition-property: opacity;
+			transition-duration: var( --motion-duration-feedback );
+		}
+
+		.menuMotion[data-starting-style] {
+			scale: 1;
+		}
+	}
+
+	/* A menu or select row: 32px, 13px/450 text and a 16px icon. */
+	.item {
+		composes: menuRow from '../control.module.css';
+		position: relative;
+		display: flex;
+		min-height: var( --control-size );
+		padding-block: var( --space-1 );
+		padding-inline: var( --item-leading-padding, var( --space-control-inline ) )
+			var( --item-padding-inline-end, var( --space-control-inline ) );
+		border: var( --border-width ) solid transparent;
+		border-radius: var( --radius-menu-row );
+		font-weight: var( --font-weight-medium );
+		cursor: default;
+		outline: none;
+		user-select: none;
+	}
+
+	.item:has(
+			> :is( svg, img ):first-child:not( [data-icon='inline-end'] ),
+			> [data-icon='inline-start']:first-child
+		),
+	.item[data-has-icon] {
+		padding-inline-start: var( --control-icon-padding );
+	}
+
+	.item:has( > [data-icon='inline-end']:last-child ) {
+		padding-inline-end: var( --control-icon-padding );
+	}
+
+	.item > [data-icon='inline-end'] {
+		color: var( --item-detail-foreground, var( --muted-foreground ) );
+		pointer-events: none;
+	}
+
+	.item svg {
+		flex-shrink: 0;
+		pointer-events: none;
+	}
+
+	.item:is( [data-highlighted], [data-popup-open] ) {
+		--hover: inherit;
+		--surface: var( --hover );
+		background-color: var( --surface );
+		color: var( --item-hover-foreground, var( --foreground ) );
+	}
+
+	.item[data-disabled] {
+		opacity: 0.5;
+		pointer-events: none;
+	}
+
+	.separator {
+		height: 1px;
+		margin: var( --space-1_5 ) var( --space-2 );
+		background-color: var( --border );
+	}
+
+	.groupLabel {
+		padding: var( --space-1 ) var( --space-1_5 );
+		color: var( --muted-foreground );
+		font-size: var( --text-xs );
+		font-weight: var( --font-weight-medium );
+	}
+}

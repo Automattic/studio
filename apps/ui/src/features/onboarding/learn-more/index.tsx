@@ -1,9 +1,9 @@
 import { getLocalizedLink } from '@studio/common/lib/docs-links';
+import { Button } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useConnector } from '@/data/core';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { Button } from '@/lib/ui';
 import styles from './style.module.css';
 import type { DocsLinkKey } from '@studio/common/lib/docs-links';
 import type { MouseEvent } from 'react';
@@ -14,9 +14,16 @@ type Props = (
 	| { url: string; docsLinksKey?: never }
 ) & {
 	className?: string;
+	variant?: 'inline-link' | 'outline';
 };
 
-function MoreLink( { docsLinksKey, url, className, label }: Props & { label: string } ) {
+function MoreLink( {
+	docsLinksKey,
+	url,
+	className,
+	label,
+	variant = 'inline-link',
+}: Props & { label: string } ) {
 	const connector = useConnector();
 	const locale = useUserLocale();
 
@@ -28,9 +35,10 @@ function MoreLink( { docsLinksKey, url, className, label }: Props & { label: str
 
 	return (
 		<Button
-			variant="inline-link"
-			size="inline"
-			className={ clsx( styles.link, className ) }
+			type="button"
+			variant={ variant }
+			size={ variant === 'inline-link' ? 'inline' : undefined }
+			className={ clsx( variant === 'inline-link' && styles.link, className ) }
 			onClick={ handleClick }
 		>
 			{ label }
@@ -38,8 +46,11 @@ function MoreLink( { docsLinksKey, url, className, label }: Props & { label: str
 	);
 }
 
-export function LearnMoreLink( props: Props ) {
-	return <MoreLink { ...props } label={ __( 'Learn more…' ) } />;
+export function LearnMoreLink( {
+	label = __( 'Learn more…' ),
+	...props
+}: Props & { label?: string } ) {
+	return <MoreLink { ...props } label={ label } />;
 }
 
 export function LearnHowLink( props: Props ) {

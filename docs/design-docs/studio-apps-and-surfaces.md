@@ -56,7 +56,7 @@ Reading the stack bottom-up:
 
 `apps/ui` is a single React app (React 19, TanStack Query/Router, its own Base UI primitives and CSS theme tokens). It is rendered by **two** surfaces — desktop and local — without forking.
 
-Its source is split into app-agnostic internal packages (`lib/`: the primitives, theme, icons, generic hooks, keyboard handling) and product areas (`features/`), above `data/`, `router/` and `app/`. `lib/ui` and `lib/theme` are shaped so they can move to `packages/` and be shared with `apps/mcp-ui`. `apps/ui/README.md` has the layout and the lint-enforced boundaries.
+It builds on `@studio/ds` (`packages/ds`: the primitives, theme, icons and generic hooks), which other apps and packages can import too. Its source is split into app-agnostic internal packages (`lib/`: keyboard handling, pending slots) and product areas (`features/`), above `data/`, `router/` and `app/`. `apps/ui/README.md` has the layout and the lint-enforced boundaries.
 
 It reaches its backend exclusively through the **`Connector`** interface (`apps/ui/src/data/core/types.ts`). The UI never imports IPC, `fetch`, or SSE directly; it calls `connector.getSites()`, `connector.createSite()`, `connector.authenticate()`, etc. Each surface provides one implementation:
 
@@ -94,9 +94,9 @@ The `studio` command (see [cli.md](./cli.md)). A Node app bundled with Vite, run
 
 ### External agents — `studio mcp` (`apps/cli` + `apps/mcp-ui`)
 
-`studio mcp` is an MCP server that agent apps (Codex and ChatGPT, Claude, and others) start over stdio. The agent's own model drives Studio's tools, and loads Studio's instructions and runbooks on demand (`studio_instructions`); the tools run in the CLI process, as they do for Studio Code. What the server offers depends on the client, known once it connects (`apps/cli/ai/runtimes/mcp`).
+`studio mcp` is an MCP server that agent apps (Codex and ChatGPT, Claude, and others) start over stdio. The agent's own model drives Studio's tools, and loads Studio's instructions and runbooks on demand (`studio_instructions`); the tools run in the CLI process, as they do for Studio Code. What the server offers depends on the client (`apps/cli/ai/runtimes/mcp`). The server speaks both the 2025 protocol revisions, where a client names itself once when it connects, and 2026-07-28, where it does so in every request; the client picks. It serves skills through the [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills): the user's skills for all sites, and Studio's skills that users ask for directly (`user-invokable`). A host with the extension lists and loads them itself; for any other host, `studio_instructions` lists them and loads one on request. A host need not declare the extension, so the server takes a request for the skills as the sign that the host has it. The runbooks that other skills load stay with `studio_instructions` in every host, since they build on the rules it returns. A server the `wp-studio` plugin starts serves none of Studio's skills: the plugin lists them itself (`plugins/wp-studio/skills`), and a host would show each twice.
 
-Agent apps that render [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) also show Studio pages: the design picker under `present_design_options`, and the WordPress library (`apps/mcp-ui`), which OpenAI's apps open from their sidebar once the Studio plugin is installed. Each page:
+Agent apps that render [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) also show Studio pages, both built from `apps/mcp-ui`: the design picker under `present_design_options`, and the WordPress library, which OpenAI's apps open from their sidebar once the Studio plugin is installed. Each page:
 
 - is one self-contained HTML document, served as a `ui://` resource whose URI carries a hash of its content, since hosts cache pages by URI;
 - talks to the host over JSON-RPC on `postMessage`, and calls the server's tools through it, some of them visible to the page only;
@@ -118,7 +118,7 @@ The rule: **when both apps do something, it is written once in `@studio/common`*
 Shared modules are constructed with two injected dependencies and nothing Electron-specific:
 
 - **`executeCliCommand`** — produced by `createCliRunner` in `lib/cli-process.ts`. The desktop passes its bundled CLI and Node binaries, the Tracks origin, and echoes the CLI's stderr into its log; the local server passes `STUDIO_CLI_BIN ?? process.argv[1]` (the CLI that launched it).
-- **`emit`** — a single event sink. The desktop wires it to `webContents.send` on named IPC channels; the local server wires it to SSE channels (`agent`, `placement`, `sync-connect`).
+- **`emit`** — a single event sink. The desktop wires it to `webContents.send` on named IPC channels; the local server wires it to SSE channels (`agent`, `sync-connect`).
 
 So the agent run-manager, for instance, is `createAgentRunManager({ cliBinary, emit, surface, … })`: each app builds it with its own `emit`, and the orchestration code is identical.
 
@@ -151,7 +151,7 @@ All surfaces read the same WordPress.com sign-in from `~/.studio/config.json`, s
 
 - **`apps/ui`** builds into `dist-local` for `studio ui` (`STUDIO_TARGET=local`); the desktop bundles it with the `ipc` connector.
 - **`apps/local`** has no build of its own — the CLI's Vite build folds its source in (via an alias) and copies `dist-local` next to the CLI bundle, so `studio ui` is self-contained.
-- **`apps/mcp-ui`** builds into one HTML document, which the CLI's Vite build copies next to the CLI bundle as for `apps/ui`: release builds build it first, and `npm run cli:build:mcp-ui` does for development builds.
+- **`apps/mcp-ui`** builds into one HTML document per page, which the CLI's Vite build copies next to the CLI bundle as for `apps/ui`: release builds build it first, and `npm run cli:build:mcp-ui` does for development builds.
 - **`apps/cli`** is bundled with Vite and shipped inside the desktop app (and standalone to npm). See [cli.md](./cli.md) for installation details.
 - **`apps/studio`** is packaged per platform with electron-forge.
 

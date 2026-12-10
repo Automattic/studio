@@ -1,8 +1,3 @@
-import { __, _n, sprintf } from '@wordpress/i18n';
-import { ariaKeyShortcut, displayShortcut } from '@wordpress/keycodes';
-import { useEffect, useRef, useState } from 'react';
-import { AnnotateIcon } from '@/lib/icons';
-import { isDialogOpen, isShortcut } from '@/lib/keyboard';
 import {
 	IconButton,
 	Kbd,
@@ -10,7 +5,12 @@ import {
 	Tooltip,
 	TooltipTrigger,
 	TooltipContent,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { AnnotateIcon } from '@studio/ds/icons';
+import { __, _n, sprintf } from '@wordpress/i18n';
+import { ariaKeyShortcut, displayShortcut } from '@wordpress/keycodes';
+import { useEffect, useRef, useState } from 'react';
+import { isDialogOpen, isShortcut } from '@/lib/keyboard';
 import styles from './annotate-button.module.css';
 
 export function AnnotateButton( {
@@ -69,10 +69,10 @@ export function AnnotateButton( {
 				render={
 					<IconButton
 						ref={ modeButton }
+						data-tour="annotate"
 						className={ styles.button }
 						tooltip={ false }
 						variant="accent-ghost"
-						size="icon-sm"
 						icon={
 							<span className={ styles.icon }>
 								<AnnotateIcon />
@@ -102,6 +102,10 @@ export function AnnotateButton( {
 						disabled={ disabled }
 						focusableWhenDisabled={ false }
 						tooltipSide="bottom"
+						onMouseDown={ ( event ) => {
+							// Keep focus in the preview so open menus survive the toolbar click.
+							if ( event.button === 0 ) event.preventDefault();
+						} }
 						onClick={ onClick }
 					/>
 				}

@@ -1,22 +1,40 @@
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
+import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
-import { textResult } from './utils';
+import { describeRemoteSite, textResult } from './utils';
+import type { StudioAgentHost } from '@studio/agent/node/host';
+
+// A WordPress.com production site still on the address WordPress.com gave it, which a domain of
+// its own would replace. Other providers don't report `isStaging`, so they get no note.
+async function domainNote(
+	host: StudioAgentHost,
+	site: { url: string; isStaging?: boolean }
+): Promise< string > {
+	if ( site.isStaging !== false ) {
+		return '';
+	}
+	const domains = await host.domains.list( site.url ).catch( () => [] );
+	if ( ! domains.length || domains.some( ( domain ) => domain.kind !== 'address' ) ) {
+		return '';
+	}
+	return `\nThe site has no domain of its own yet: visitors reach it at ${ site.url }. Suggest getting one, once; if the user wants it, load the \`domains\` skill.`;
+}
 
 export const pushSiteTool = defineTool(
 	'site_push',
-	'Pushes a local WordPress site to one of its remote sites: a WordPress.com or Pressable site, which requires the user to be signed in to WordPress.com, or a site on another provider such as Spacefast, which receives a static copy of the whole site. ' +
+	'Pushes a local WordPress site to one of its remote sites: a WordPress.com or Pressable site, which requires the user to be signed in to WordPress.com, a WordPress site on a server Studio reaches over SSH, or a site on another provider such as Spacefast, which receives a static copy of the whole site. ' +
 		'Exports the local site, uploads it, and applies it on the remote site. ' +
 		'This can take several minutes depending on site size. ' +
-		'Never call it without explicit user confirmation of the target remote site, even when only one site is attached. Resolve the target first with site_connected_remote_sites: ' +
-		'with exactly one attached site, confirm it with AskUserQuestion when available (options "Yes" and "No", the description naming the remote site, its provider and its URL); ' +
+		'Resolve the target first with site_connected_remote_sites: ' +
+		'with exactly one attached site, that is the target; ' +
 		"with several, ask which one (one option per site: label = site name, description = provider and URL) and pass the chosen site's `remoteSite`; " +
 		'with none, ask in plain text for the URL or ID of the WordPress.com site to push to, without AskUserQuestion, and wait for the reply.',
 	{
 		nameOrPath: Type.String( { description: 'The local site name or file system path' } ),
 		remoteSite: Type.String( {
 			description:
-				'The remote site to push to: the `remoteSite` of an entry from site_connected_remote_sites, or a WordPress.com site URL or numeric site ID',
+				'The remote site to push to: the `remoteSite` of an entry from site_connected_remote_sites, a WordPress.com site URL or numeric site ID, or `ssh:<user@host:/path/to/wordpress>` for a site on a server the user named',
 		} ),
 		options: Type.Optional(
 			Type.String( {
@@ -32,15 +50,17 @@ export const pushSiteTool = defineTool(
 				site,
 				args.options ?? 'all',
 				args.remoteSite,
-				context.onProgress
+				context.onProgress,
+				context.signal
 			);
+			if ( ! remoteSite ) {
+				return textResult( 'Push cancelled.' );
+			}
 			return textResult(
-				remoteSite
-					? withRemoteEnvironment(
-							`Pushed "${ site.name }" to ${ remoteSite.name } (${ remoteSite.url }).`,
-							remoteSite
-					  )
-					: 'Push cancelled.'
+				withRemoteEnvironment(
+					`Pushed "${ site.name }" to ${ remoteSite.name } (${ remoteSite.url }).`,
+					remoteSite
+				) + ( await domainNote( context.host, remoteSite ) )
 			);
 		} catch ( error ) {
 			throw new Error(
@@ -51,6 +71,16 @@ export const pushSiteTool = defineTool(
 	{
 		promptSnippet:
 			'Push a local site to one of its remote sites: WordPress.com (requires signing in), or another provider such as Spacefast. Specify the remote site and sync options (all, sqls, uploads, plugins, themes, contents).',
+		title: () => __( 'Push a site' ),
 		annotations: REMOTE_OVERWRITE,
+		confirmation: async ( args, host ) => {
+			const site = await host.sites.resolve( args.nameOrPath );
+			return sprintf(
+				// translators: %1$s is the name of a local site, %2$s the name and address of a remote site.
+				__( 'Push "%1$s" to %2$s? This replaces what is on the remote site.' ),
+				site.name,
+				await describeRemoteSite( host, site, args.remoteSite )
+			);
+		},
 	}
 );

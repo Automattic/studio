@@ -29,6 +29,8 @@ export const SITE_OPERATIONS = [
 	'duplicate',
 	'import',
 	'export',
+	// Restoring a checkpoint stops the site and rewrites its files and database.
+	'restore',
 ] as const;
 
 export type SiteOperationKind = ( typeof SITE_OPERATIONS )[ number ];
@@ -42,6 +44,15 @@ export const siteOperationSchema = z.object( {
 	// reclaimed, so a crashed client can never wedge a site.
 	pid: z.number(),
 	kind: z.enum( SITE_OPERATIONS ),
+	// When the machine booted, in ms since the epoch. After a reboot the pid can
+	// belong to an unrelated process, so an entry from an earlier boot is stale too.
+	// Optional only so entries from older builds still parse; those count as stale.
+	bootTime: z.number().optional(),
+	// Present on starts that accept a stop while they are in flight.
+	cancelRequested: z.boolean().optional(),
+	// The operation stopped the site's server and starts it again when done, so the apps keep
+	// the site's preview open meanwhile.
+	restarting: z.boolean().optional(),
 } );
 
 export type SiteOperation = z.infer< typeof siteOperationSchema >;

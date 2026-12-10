@@ -30,12 +30,15 @@ export function useSiteHeaderLayout(
 		let current: SiteHeaderLayout = 'inline';
 		const measure = () => {
 			if ( ! header.clientWidth ) return;
-			const annotation = header.querySelector( '[data-site-header-annotation]' );
+			const shortcuts = header.querySelector( '[data-preview-toolbar-shortcuts]' );
 			const next: SiteHeaderLayout = header.clientWidth <= 540 ? 'mobile-overflow' : 'inline';
 			if ( next !== current ) {
 				const focused = document.activeElement;
 				refocus.current = Boolean(
-					focused && next === 'mobile-overflow' && annotation?.contains( focused )
+					focused &&
+						next === 'mobile-overflow' &&
+						shortcuts?.contains( focused ) &&
+						! focused.closest( '[data-retain-on-compact]' )
 				);
 				current = next;
 				setLayout( next );

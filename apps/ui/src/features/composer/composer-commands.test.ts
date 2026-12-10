@@ -9,33 +9,18 @@ const names = ( commands: { name: string }[] ) => commands.map( ( command ) => c
 
 describe( 'getComposerCommands', () => {
 	const base = {
-		canAutoStart: false,
-		autoStartOn: false,
 		canChooseModel: false,
-		environment: 'local' as const,
-		canChangeEnvironment: false,
 	};
 
 	it( 'always offers attachments and connecting a provider', () => {
 		expect( names( getComposerCommands( base ) ) ).toEqual( [ 'add-files', 'connect-provider' ] );
 	} );
 
-	it( 'offers auto-start until it is on, and the model when it can be chosen', () => {
-		expect(
-			names( getComposerCommands( { ...base, canAutoStart: true, canChooseModel: true } ) )
-		).toEqual( [ 'add-files', 'auto-start', 'model', 'connect-provider' ] );
-		expect(
-			names( getComposerCommands( { ...base, canAutoStart: true, autoStartOn: true } ) )
-		).toEqual( [ 'add-files', 'connect-provider' ] );
-	} );
-
-	it( 'offers switching back to the local site from the live one', () => {
-		const local = { ...base, canChangeEnvironment: true };
-		expect( names( getComposerCommands( local ) ) ).toEqual( [ 'add-files', 'connect-provider' ] );
-		expect( names( getComposerCommands( { ...local, environment: 'live' } ) ) ).toEqual( [
+	it( 'offers the model when it can be chosen', () => {
+		expect( names( getComposerCommands( { ...base, canChooseModel: true } ) ) ).toEqual( [
 			'add-files',
+			'model',
 			'connect-provider',
-			'local',
 		] );
 	} );
 } );
@@ -48,53 +33,43 @@ describe( 'getCommandGroups', () => {
 		group.items.map( ( item ) => item.value );
 
 	it( 'lists suggested commands and skills in the add menu', () => {
-		const [ actions, skillGroup ] = getCommandGroups( {
-			addOpen: true,
-			commands,
+		const groups = getCommandGroups( {
 			skills,
-			matches: [],
-			isDisabled: () => false,
+			matches: [ ...commands, ...skills ],
 		} );
-		expect( values( actions ) ).toEqual( [ 'add-files', 'connect-provider' ] );
-		expect( values( skillGroup ) ).toEqual( [ 'annotate', 'liberate' ] );
-		expect( skillGroup.heading ).toBe( 'Skills' );
+		expect( groups ).toHaveLength( 2 );
+		expect( values( groups[ 0 ] ) ).toEqual( [ 'add-files', 'connect-provider' ] );
+		expect( values( groups[ 1 ] ) ).toEqual( [ 'annotate', 'liberate' ] );
+		expect( groups[ 1 ].heading ).toBe( 'Skills' );
 	} );
 
 	it( 'splits slash matches into commands and skills', () => {
 		const [ actions, skillGroup ] = getCommandGroups( {
-			addOpen: false,
-			commands,
 			skills,
 			matches: [ command( 'liberate' ), command( 'model' ) ],
 			searching: true,
-			isDisabled: ( name ) => name === 'model',
 		} );
-		expect( actions.items ).toEqual( [
-			expect.objectContaining( { value: 'model', disabled: true } ),
-		] );
+		expect( values( actions ) ).toEqual( [ 'model' ] );
 		expect( values( skillGroup ) ).toEqual( [ 'liberate' ] );
-		expect( skillGroup.heading ).toBeUndefined();
+		expect( skillGroup.heading ).toBe( 'Skills' );
 	} );
 
-	it( 'keeps stop and panel out of default suggestions but includes their search matches', () => {
-		const utilities = [ command( 'stop' ), command( 'panel' ) ];
+	it( 'keeps utilities out of default suggestions but includes their search matches', () => {
+		const utilities = [ command( 'stop' ), command( 'panel' ), command( 'new' ) ];
 		const options = {
-			commands: [ ...commands, ...utilities ],
 			skills,
-			matches: [ ...commands, ...utilities ],
-			isDisabled: () => false,
+			matches: [ ...commands, ...utilities, ...skills ],
 		};
-		for ( const addOpen of [ true, false ] ) {
-			const [ actions ] = getCommandGroups( { ...options, addOpen } );
-			expect( values( actions ) ).toEqual( [ 'add-files', 'connect-provider' ] );
-		}
+		expect( values( getCommandGroups( options )[ 0 ] ) ).toEqual( [
+			'add-files',
+			'connect-provider',
+		] );
 		const [ actions ] = getCommandGroups( {
 			...options,
-			addOpen: false,
 			searching: true,
 			matches: utilities,
 		} );
-		expect( values( actions ) ).toEqual( [ 'stop', 'panel' ] );
+		expect( values( actions ) ).toEqual( [ 'stop', 'panel', 'new' ] );
 	} );
 } );
 

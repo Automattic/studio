@@ -9,11 +9,12 @@ import { useColorScheme } from '@/data/host/use-color-scheme';
 import {
 	areBrowserStatesEqual,
 	EMPTY_BROWSER_STATE,
+	getPreviewWebUrl,
 	normalizeDocumentTitle,
 	type BrowserCommand,
 	type BrowserNavigationState,
 } from '@/features/sites/site-preview/browser-state';
-import { getEmbeddedFontData } from '@/lib/theme';
+import { getEmbeddedFontData } from '@studio/ds/theme';
 import { buildClearSelectionScript, buildInspectorCommandScript } from './inspector-command';
 import styles from './style.module.css';
 import {
@@ -35,6 +36,7 @@ import type { SiteAnnotations } from '@/features/annotations';
 
 interface WebviewSurfaceProps {
 	url: string;
+	followRedirects?: boolean;
 	colorScheme?: PreviewColorScheme;
 	reloadNonce: number;
 	// The site's annotations, mirrored into the page as markers.
@@ -62,6 +64,7 @@ interface WebviewSurfaceProps {
  */
 export function WebviewSurface( {
 	url,
+	followRedirects = false,
 	colorScheme = 'system',
 	reloadNonce,
 	annotations,
@@ -250,7 +253,8 @@ export function WebviewSurface( {
 		};
 
 		const handleConsoleMessage = ( event: Event ) => {
-			const parsed = parseInspectorMessage( ( event as WebviewConsoleEvent ).message );
+			const message = ( event as WebviewConsoleEvent ).message;
+			const parsed = parseInspectorMessage( message );
 			if ( ! parsed ) return;
 			if ( 'anchor' in parsed && parsed.anchor ) {
 				const box = webview.getBoundingClientRect();
@@ -271,20 +275,30 @@ export function WebviewSurface( {
 		// once per event instead of once per navigation.
 		let didReadTitleAfterLoad = false;
 		const handleNavigate = ( event: Event ) => {
-			const navigateEvent = event as { url?: unknown };
+			const navigateEvent = event as { url?: unknown; isMainFrame?: boolean };
+			if ( navigateEvent.isMainFrame === false ) return;
 			if ( typeof navigateEvent.url === 'string' ) {
+				const committedUrl = followRedirects && getPreviewWebUrl( navigateEvent.url )?.href;
+				const newDocument = event.type === 'did-navigate';
+				if ( committedUrl && newDocument ) titleRequest++;
 				currentUrlRef.current = navigateEvent.url;
 				onNavigateRef.current?.( navigateEvent.url );
 				// Once per load, so a site that legitimately redirects can't loop.
 				if ( pendingLoadRef.current ) {
 					pendingLoadRef.current = false;
-					if ( isOffOriginRedirect( navigateEvent.url, urlRef.current ) ) {
+					if ( ! followRedirects && isOffOriginRedirect( navigateEvent.url, urlRef.current ) ) {
 						void reloadPreview( webview, urlRef.current, navigateEvent.url );
 					}
 				}
+				if ( committedUrl ) {
+					publishBrowserState( {
+						url: committedUrl,
+						...( newDocument && { title: null, loading: true } ),
+					} );
+				}
 			}
 			didReadTitleAfterLoad = false;
-			publishBrowserState();
+			if ( ! followRedirects ) publishBrowserState();
 			publishNavigationHistory();
 		};
 		// Only a new main document drops the inspector; frames and in-page
@@ -354,7 +368,7 @@ export function WebviewSurface( {
 			webview.removeEventListener( 'did-fail-load', handleFailLoad );
 			webview.removeEventListener( 'did-finish-load', handleStopLoading );
 		};
-	}, [ publishBrowserState, readAdminBarVisibility ] );
+	}, [ followRedirects, publishBrowserState, readAdminBarVisibility ] );
 
 	// Navigation effect — gated on `ready` so the first call happens after
 	// `dom-ready` (the initial url is loaded by the `src` attribute on the
@@ -474,6 +488,9 @@ export function WebviewSurface( {
 				// unknown attributes, which leaves Electron blocking every popup.
 				allowpopups={ 'true' as unknown as boolean }
 				partition="persist:site-preview"
+				// A guest is transparent by default, which shows Studio's own background behind a
+				// page that sets none; a browser paints it from the page's color scheme instead.
+				webpreferences="transparent=no"
 			/>
 		</>
 	);

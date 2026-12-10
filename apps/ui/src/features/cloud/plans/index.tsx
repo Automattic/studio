@@ -1,5 +1,7 @@
+import { Button } from '@studio/ds';
+import { CheckIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { CheckIcon } from 'lucide-react';
+
 import styles from '../style.module.css';
 
 // Studio Cloud's plans, sold as WordPress.com products: `studio-<tier>-<period>`.
@@ -9,7 +11,7 @@ type PlanTier = 'cloud' | 'pro';
 
 const planSlug = ( tier: PlanTier, period: BillingPeriod ) => `studio-${ tier }-${ period }`;
 
-export const checkoutUrl = ( slug: string ) => `https://wordpress.com/checkout/wpcom/${ slug }`;
+export const checkoutUrl = ( slug: string ) => `https://wordpress.com/checkout/studio/${ slug }`;
 
 /** The tier and period a plan slug names, or null for anything else. */
 export function parsePlanSlug(
@@ -64,6 +66,7 @@ export function PeriodToggle( {
 			{ options.map( ( [ value, label ] ) => (
 				<button
 					key={ value }
+					className={ styles.periodOption }
 					type="button"
 					aria-pressed={ period === value }
 					onClick={ () => onChange( value ) }
@@ -117,13 +120,14 @@ export function PlanCards( {
 							</li>
 						) ) }
 					</ul>
-					<button
+					<Button
+						variant={ plan.tier === featured ? 'accent' : 'outline' }
 						type="button"
 						className={ plan.tier === featured ? styles.primary : styles.secondary }
 						onClick={ () => onChoose( planSlug( plan.tier, period ) ) }
 					>
 						{ actionLabel }
-					</button>
+					</Button>
 				</article>
 			) ) }
 		</div>

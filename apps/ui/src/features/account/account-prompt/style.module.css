@@ -1,10 +1,5 @@
 .dialog {
 	row-gap: 0;
-	padding-bottom: var( --space-12 );
-}
-
-.dialogWithFooter {
-	padding-bottom: var( --dialog-inset );
 }
 
 .footer {
@@ -56,19 +51,19 @@
 }
 
 .cardStart {
-	composes: imagePreviewFrame from '@/lib/theme/recipes.module.css';
+	composes: imagePreviewFrame from '@studio/ds/theme/recipes.module.css';
 	left: 10%;
 	transform: translateY( -45% ) rotate( -8deg );
 }
 
 .cardEnd {
-	composes: imagePreviewFrame from '@/lib/theme/recipes.module.css';
+	composes: imagePreviewFrame from '@studio/ds/theme/recipes.module.css';
 	right: 10%;
 	transform: translateY( -45% ) rotate( 8deg );
 }
 
 .cardCenter {
-	composes: imagePreviewFrame from '@/lib/theme/recipes.module.css';
+	composes: imagePreviewFrame from '@studio/ds/theme/recipes.module.css';
 	left: 50%;
 	z-index: 1;
 	width: 43%;
@@ -107,12 +102,6 @@
 	line-height: var( --leading-relaxed );
 }
 
-.error {
-	margin: var( --space-3 ) 0 0;
-	color: var( --destructive );
-	font-size: var( --text-xs );
-}
-
 .actions {
 	display: flex;
 	flex-direction: column;
@@ -122,9 +111,16 @@
 	font-size: var( --text-xs );
 }
 
-.loginPrompt {
-	margin: 0;
-	color: var( --muted-foreground );
+.accountActions {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var( --space-4 );
+}
+
+.compactActions {
+	align-items: flex-start;
+	gap: var( --space-2 );
 }
 
 .studioIcon {

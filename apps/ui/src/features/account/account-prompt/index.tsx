@@ -1,4 +1,14 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import {
+	StudioIcon,
+	Button,
+	Dialog,
+	DialogContent,
+	DialogHeader,
+	DialogTitle,
+	VisuallyHidden,
+} from '@studio/ds';
+import { useOffline } from '@studio/ds/hooks';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import {
@@ -10,17 +20,7 @@ import {
 	type RefObject,
 } from 'react';
 import { useAnalyticsExposure } from '@/data/account-analytics';
-import { useLogin } from '@/data/queries/use-auth-user';
-import { useOffline } from '@/lib/hooks';
-import {
-	StudioIcon,
-	Button,
-	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-	VisuallyHidden,
-} from '@/lib/ui';
+import { BrowserAccountAction } from './actions';
 import { AnnotationIllustration } from './annotation-illustration';
 import site1 from './assets/site-1.png';
 import site2 from './assets/site-2.png';
@@ -28,8 +28,6 @@ import site3 from './assets/site-3.png';
 import styles from './style.module.css';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
-
-export const previewSiteImage = site2;
 
 // Asks a signed-out user to create a WordPress.com account or log in before
 // something that needs one, like publishing or sharing.
@@ -41,7 +39,7 @@ export function AccountPrompt( {
 	analytics,
 	scope,
 	active = true,
-	onCreateAccount,
+	onAuthenticateStart,
 	onContinue,
 	onSkip,
 	secondaryLabel,
@@ -50,6 +48,7 @@ export function AccountPrompt( {
 	flush,
 	showStudioIcon = true,
 	illustration = 'sites',
+	beforeActions,
 	className,
 }: {
 	title: string;
@@ -59,7 +58,7 @@ export function AccountPrompt( {
 	analytics?: AuthAnalytics;
 	scope?: string;
 	active?: boolean;
-	onCreateAccount?: () => void;
+	onAuthenticateStart?: () => void;
 	onContinue?: () => void;
 	onSkip?: () => void;
 	secondaryLabel?: string;
@@ -69,6 +68,8 @@ export function AccountPrompt( {
 	flush?: boolean;
 	showStudioIcon?: boolean;
 	illustration?: 'sites' | 'annotations';
+	/** Shown above the account action, such as the terms of service. */
+	beforeActions?: ReactNode;
 	className?: string;
 } ) {
 	const offline = useOffline();
@@ -81,75 +82,63 @@ export function AccountPrompt( {
 		{ source, ...context },
 		active && ! onContinue
 	);
-	const login = useLogin( { source, analytics: context, scope } );
-	const signup = useLogin( { signup: true, source, analytics: context, scope } );
-	const pending = busy || disabled;
-	const error = login.error ?? signup.error;
 	return (
 		<div ref={ exposure } className={ clsx( styles.body, flush && styles.flush, className ) }>
 			{ illustration === 'annotations' ? (
 				<AnnotationIllustration />
 			) : (
-				<div aria-hidden="true" className={ styles.illustration }>
-					<span className={ styles.cardStart } style={ { backgroundImage: `url(${ site1 })` } } />
-					<span className={ styles.cardEnd } style={ { backgroundImage: `url(${ site3 })` } } />
-					<span className={ styles.cardCenter } style={ { backgroundImage: `url(${ site2 })` } } />
-					{ showStudioIcon ? <StudioIcon className={ styles.studioIcon } /> : null }
-				</div>
+				<AccountPromptArtwork showStudioIcon={ showStudioIcon } />
 			) }
 			<h2 className={ styles.title }>{ title }</h2>
 			<p id={ descriptionId } className={ styles.description }>
 				{ offline && ! onContinue
-					? __( 'Connect to the internet to create an account or log in.' )
+					? __( 'Connect to the internet to log in or create an account.' )
 					: description }
 			</p>
-			{ error ? (
-				<p role="alert" className={ styles.error }>
-					{ error instanceof Error ? error.message : String( error ) }
-				</p>
-			) : null }
 			<div className={ styles.actions }>
-				<Button
-					variant="accent"
-					loadingMode="replace"
-					size="lg"
-					disabled={ ( ! onContinue && offline ) || pending }
-					loading={ busy }
-					onClick={ () => {
-						if ( onContinue ) {
-							onContinue();
-						} else {
-							onCreateAccount?.();
-							signup.mutate();
-						}
-					} }
-				>
-					{ onContinue
-						? __( 'Continue' )
-						: onSkip
-						? __( 'Continue with WordPress.com' )
-						: __( 'Create account' ) }
-				</Button>
-				{ ( onSkip || ! onContinue ) && (
-					<p className={ styles.loginPrompt }>
-						{ ! onSkip && <>{ __( 'Already have an account?' ) } </> }
-						<Button
-							variant="inline-accent"
-							size="inline"
-							disabled={ onSkip ? busy || disabled : offline || pending }
-							onClick={ () => {
-								if ( onSkip ) {
-									onSkip();
-								} else {
-									login.mutate();
-								}
-							} }
-						>
-							{ onSkip ? secondaryLabel ?? __( 'Not now' ) : __( 'Log in' ) }
-						</Button>
-					</p>
+				{ beforeActions }
+				{ onContinue ? (
+					<Button
+						variant="accent"
+						loadingMode="replace"
+						size="xl"
+						disabled={ busy || disabled }
+						loading={ busy }
+						onClick={ onContinue }
+					>
+						{ __( 'Continue' ) }
+					</Button>
+				) : (
+					<BrowserAccountAction
+						source={ source }
+						analytics={ context }
+						scope={ scope }
+						disabled={ busy || disabled }
+						onAuthenticateStart={ onAuthenticateStart }
+					/>
+				) }
+				{ onSkip && (
+					<Button
+						variant="inline-accent"
+						size="inline"
+						disabled={ busy || disabled }
+						onClick={ onSkip }
+					>
+						{ secondaryLabel ?? __( 'Not now' ) }
+					</Button>
 				) }
 			</div>
+		</div>
+	);
+}
+
+export function AccountPromptArtwork( { showStudioIcon }: { showStudioIcon: boolean } ) {
+	return (
+		<div aria-hidden="true" className={ styles.illustration }>
+			<span className={ styles.cardStart } style={ { backgroundImage: `url(${ site1 })` } } />
+			<span className={ styles.cardEnd } style={ { backgroundImage: `url(${ site3 })` } } />
+			<span className={ styles.cardCenter } style={ { backgroundImage: `url(${ site2 })` } } />
+			{ showStudioIcon ? <StudioIcon className={ styles.studioIcon } /> : null }
 		</div>
 	);
 }
@@ -175,7 +164,7 @@ export function AccountPromptDialog( {
 		<Dialog open={ open } onOpenChange={ onOpenChange }>
 			<DialogContent
 				ref={ ref }
-				className={ clsx( styles.dialog, footer && styles.dialogWithFooter ) }
+				className={ styles.dialog }
 				aria-describedby={ descriptionId }
 				finalFocus={ finalFocus }
 				initialFocus={ initialFocus }

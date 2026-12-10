@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getAddAiCreditsUrl } from '@studio/common/lib/studio-assistant-quota';
 import {
 	fetchStudioAssistantTopUpPricing,
-	formatContinueForPriceLabel,
 	formatTopUpOptionCreditsLabel,
 	parseStudioAssistantTopUpPricing,
 	studioAssistantTopUpPricingSchema,
@@ -108,28 +107,24 @@ describe( 'fetchStudioAssistantTopUpPricing', () => {
 	} );
 } );
 
-describe( 'purchase dialog copy', () => {
+describe( 'formatTopUpOptionCreditsLabel', () => {
 	const option = { credits: 100000, display: '£7.50' };
 
 	it( 'says how many credits an amount buys, formatted for the reader', () => {
 		expect( formatTopUpOptionCreditsLabel( option, 'en-US' ) ).toBe( '100,000 credits' );
-	} );
-
-	it( 'names the price on the confirm button', () => {
-		expect( formatContinueForPriceLabel( option ) ).toBe( 'Continue for £7.50' );
 	} );
 } );
 
 describe( 'getAddAiCreditsUrl', () => {
 	it( 'defaults to the single fixed top-up quantity', () => {
 		expect( getAddAiCreditsUrl( { returnsToDesktop: false } ) ).toBe(
-			'https://wordpress.com/checkout/wpcom/studio-code-ai-credits:-q-100000'
+			'https://wordpress.com/checkout/studio/studio-code-ai-credits:-q-100000'
 		);
 	} );
 
 	it( 'buys the requested quantity', () => {
 		expect( getAddAiCreditsUrl( { returnsToDesktop: false, credits: 500000 } ) ).toBe(
-			'https://wordpress.com/checkout/wpcom/studio-code-ai-credits:-q-500000'
+			'https://wordpress.com/checkout/studio/studio-code-ai-credits:-q-500000'
 		);
 	} );
 

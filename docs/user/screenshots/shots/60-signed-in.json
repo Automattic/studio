@@ -1,7 +1,7 @@
 {
 	"$schema": "../../../../tools/capture-harness/schemas/script.schema.json",
 	"name": "signed-in",
-	"description": "Signed in to WordPress.com: the account menu, Share and publish, the model menu, the account settings, and Send feedback",
+	"description": "Signed in to WordPress.com: the account menu, the Publish panel, the model menu, the account settings, and Send feedback",
 	"scene": "moire",
 	"look": "docs",
 	"signedIn": true,
@@ -33,7 +33,7 @@
 		},
 		{
 			"name": "account-menu",
-			"description": "Account menu: name, email, Providers, Usage, Support, Settings, Log out",
+			"description": "Account menu: name, email, Usage, Manage models, Support, Changelog, Settings, Log out",
 			"meta": { "pages": [ "index.md" ] },
 			"steps": [
 				{
@@ -58,7 +58,7 @@
 		},
 		{
 			"name": "composer-add-menu",
-			"description": "Chat box + menu, signed in: Add files, the commands, and Skills",
+			"description": "Composer + menu, signed in: Add files, the commands and the skills in one list",
 			"meta": { "pages": [ "studio-code/index.md" ] },
 			"steps": [
 				{
@@ -188,20 +188,20 @@
 					"press": "Escape"
 				},
 				{
-					"wait": 600
+					"waitFor": { "role": "button", "name": "Discard", "exact": true }
 				}
 			]
 		},
 		{
 			"name": "annotate-staged",
-			"description": "Annotate: two saved notes marked on the page and waiting in the chat box as \"2 annotations\"",
+			"description": "Annotate: two saved notes marked on the page and waiting in the composer as \"2 annotations\"",
 			"desktopOnly": true,
 			"meta": { "pages": [ "studio-code/index.md" ] },
 			"steps": [
 				{
 					"click": {
 						"role": "button",
-						"name": "Delete annotation",
+						"name": "Discard",
 						"exact": true
 					}
 				},
@@ -219,118 +219,58 @@
 			]
 		},
 		{
-			"name": "share-create-preview",
-			"description": "Share and publish → Share, with Create preview",
-			"meta": { "pages": [ "preview-sites.md" ], "replaces": [ "2025/01/studio-site-new-preview-1.png" ] },
+			"name": "publish-setup",
+			"description": "Publish panel on a site with nothing published yet: Destination (WordPress.com), Who can view (Anyone with the link), Launch on WordPress.com and Create preview",
+			"meta": { "pages": [ "sync.md", "preview-sites.md" ] },
 			"steps": [
-				{
-					"click": {
-						"role": "button",
-						"name": "Share",
-						"exact": true
-					}
-				},
-				{
-					"waitFor": {
-						"role": "tabpanel",
-						"name": "Share",
-						"exact": true
-					}
-				}
+				{ "click": { "role": "button", "name": "Publish…", "exact": true } },
+				{ "waitFor": { "role": "dialog", "name": "Publish", "exact": true } },
+				{ "waitFor": { "role": "combobox", "name": "Destination" } }
 			],
-			"capture": {
-				"target": {
-					"role": "dialog",
-					"name": "Share and publish"
-				}
-			}
+			"capture": { "target": { "role": "dialog", "name": "Publish", "exact": true } }
 		},
 		{
-			"name": "publish-panel",
-			"description": "Share and publish → Publish → Choose another host: where to publish, WordPress.com or Spacefast",
+			"name": "publish-destination",
+			"description": "Publish panel → Destination open: WordPress.com, Spacefast, SSH (Beta), and Connect to an existing site",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
-				{
-					"click": {
-						"within": {
-							"role": "tablist",
-							"name": "Share and publish"
-						},
-						"role": "tab",
-						"name": "Publish",
-						"exact": true
-					}
-				},
-				{
-					"click": {
-						"role": "button",
-						"name": "Choose another host"
-					}
-				},
-				{
-					"waitFor": {
-						"role": "heading",
-						"name": "Where do you want to publish?"
-					}
-				}
+				{ "click": { "role": "combobox", "name": "Destination" } },
+				{ "waitFor": { "role": "option", "name": "Spacefast", "first": true } }
 			],
 			"capture": {
-				"target": {
-					"role": "dialog",
-					"name": "Share and publish"
-				}
+				"target": [ { "role": "dialog", "name": "Publish", "exact": true }, { "role": "listbox" } ]
 			}
 		},
 		{
 			"name": "publish-choose-site",
-			"description": "Publish → Choose an existing site, listing the account’s WordPress.com and Pressable sites",
+			"description": "Publish → Destination → Connect to an existing site: Choose an existing site, listing the account’s WordPress.com and Pressable sites",
 			"meta": { "pages": [ "sync.md" ], "replaces": [ "2025/01/studio-connect-live-site.png" ] },
 			"steps": [
-				{
-					"click": {
-						"role": "button",
-						"pattern": "^WordPress\\.com"
-					}
-				},
-				{
-					"click": {
-						"role": "button",
-						"name": "Existing site…"
-					}
-				},
-				{
-					"waitFor": {
-						"role": "listbox",
-						"name": "Existing sites"
-					}
-				}
+				{ "click": { "role": "option", "pattern": "^Connect to an existing site" } },
+				{ "waitFor": { "role": "dialog", "name": "Choose an existing site" } },
+				{ "waitFor": { "role": "searchbox", "name": "Search sites" } },
+				{ "wait": 1000 }
 			],
-			"capture": {
-				"target": {
-					"role": "dialog",
-					"name": "Share and publish"
-				}
-			},
+			"capture": { "target": { "role": "dialog", "name": "Choose an existing site" } },
 			"after": [
+				{ "press": "Escape" },
+				{ "press": "Escape" },
+				{ "press": "Escape" },
 				{
-					"press": "Escape"
-				},
-				{
-					"press": "Escape"
-				},
-				{
-					"waitFor": {
-						"role": "dialog",
-						"name": "Share and publish"
-					},
+					"waitFor": { "role": "dialog", "pattern": "^(Publish|Choose|Preview details)" },
 					"hidden": true
 				}
 			]
 		},
 		{
 			"name": "model-menu",
-			"description": "Chat box model menu: Fast, Balanced and Strong, with the AI credits remaining",
-			"meta": { "pages": [ "studio-code/index.md", "studio-code/choosing-an-ai-model-tier-in-studio-code.md" ] },
+			"description": "Composer model menu with the active model, the pinned models and Other models",
+			"meta": {
+				"pages": [
+					"studio-code/index.md",
+					"studio-code/choosing-an-ai-model-tier-in-studio-code.md"
+				]
+			},
 			"steps": [
 				{
 					"click": {
@@ -340,7 +280,7 @@
 				},
 				{
 					"waitFor": {
-						"role": "listbox",
+						"role": "menu",
 						"name": "Choose a model"
 					}
 				}
@@ -348,7 +288,7 @@
 			"capture": {
 				"target": [
 					{
-						"role": "dialog",
+						"role": "menu",
 						"name": "Choose a model"
 					},
 					{
@@ -365,41 +305,51 @@
 		},
 		{
 			"name": "add-ai-credits",
-			"description": "Add AI credits: the four one-time credit amounts",
-			"meta": { "pages": [ "studio-code/ai-credits-guidelines.md" ] },
+			"description": "Buy credits in Usage settings",
+			"meta": {
+				"pages": [ "studio-code/ai-credits-guidelines.md" ]
+			},
 			"steps": [
 				{
-					"click": {
-						"role": "option",
-						"name": "Get more credits"
-					}
+					"press": "Escape"
+				},
+				{
+					"click": { "role": "button", "name": "{{account.name}}", "exact": true }
+				},
+				{
+					"click": { "role": "menuitem", "pattern": "^Usage" }
 				},
 				{
 					"waitFor": {
-						"role": "dialog",
-						"name": "Add AI credits"
+						"role": "button",
+						"name": "Buy credits",
+						"exact": true
 					}
 				}
 			],
 			"capture": {
 				"target": {
-					"role": "dialog",
-					"name": "Add AI credits"
+					"role": "group",
+					"name": "Buy credits",
+					"exact": true
 				}
 			},
 			"after": [
 				{
-					"click": {
-						"role": "button",
-						"name": "Cancel"
-					}
+					"press": "Escape"
 				}
 			]
 		},
 		{
 			"name": "settings-usage",
-			"description": "Settings → Usage: AI credits remaining, Add credits, and Preview sites",
-			"meta": { "pages": [ "preview-sites.md", "studio-code/index.md", "studio-code/ai-credits-guidelines.md" ] },
+			"description": "Settings → Usage with the Free allowance balance and the Buy credits group",
+			"meta": {
+				"pages": [
+					"preview-sites.md",
+					"studio-code/index.md",
+					"studio-code/ai-credits-guidelines.md"
+				]
+			},
 			"steps": [
 				{
 					"click": {
@@ -436,7 +386,11 @@
 					}
 				},
 				{
-					"waitFor": { "role": "group", "name": "Usage", "exact": true }
+					"waitFor": {
+						"role": "button",
+						"name": "Buy credits",
+						"exact": true
+					}
 				}
 			],
 			"capture": {
@@ -449,8 +403,11 @@
 		},
 		{
 			"name": "settings-sharing",
-			"description": "Settings → Sharing, signed in",
-			"meta": { "pages": [ "preview-sites.md" ], "replaces": [ "2025/01/studio-delete-all-preview-sites.png" ] },
+			"description": "Settings → Previews, signed in",
+			"meta": {
+				"pages": [ "preview-sites.md" ],
+				"replaces": [ "2025/01/studio-delete-all-preview-sites.png" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -459,14 +416,14 @@
 							"name": "Settings sections"
 						},
 						"role": "tab",
-						"name": "Sharing",
+						"name": "Previews",
 						"exact": true
 					}
 				},
 				{
 					"waitFor": {
 						"role": "group",
-						"name": "Sharing previews on WordPress.com"
+						"name": "Preview links"
 					}
 				}
 			],
@@ -480,8 +437,10 @@
 		},
 		{
 			"name": "settings-ai-providers-signed-in",
-			"description": "Settings → Providers, signed in: WordPress.com connected",
-			"meta": { "pages": [ "studio-code/index.md" ] },
+			"description": "Settings → Models, signed in: WordPress.com connected",
+			"meta": {
+				"pages": [ "studio-code/index.md" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -490,15 +449,15 @@
 							"name": "Settings sections"
 						},
 						"role": "tab",
-						"name": "Providers",
+						"name": "Models",
 						"exact": true
 					}
 				},
 				{
 					"waitFor": {
 						"role": "group",
-						"name": "WordPress.com",
-						"first": true
+						"name": "WordPress.com models",
+						"exact": true
 					}
 				}
 			],
@@ -508,16 +467,103 @@
 					"name": "Settings",
 					"exact": true
 				}
+			}
+		},
+		{
+			"name": "settings-provider-xai",
+			"description": "xAI API key dialog, from Connect on the xAI API row",
+			"meta": {
+				"pages": [ "providers.md" ]
+			},
+			"steps": [
+				{
+					"scrollTo": {
+						"css": "[data-setting-id=\"xai-provider\"]"
+					}
+				},
+				{
+					"click": {
+						"within": {
+							"css": "[data-setting-id=\"xai-provider\"]"
+						},
+						"role": "button",
+						"name": "Connect"
+					}
+				},
+				{
+					"waitFor": {
+						"role": "textbox",
+						"name": "xAI API key"
+					}
+				}
+			],
+			"capture": {
+				"target": {
+					"role": "dialog",
+					"name": "xAI API key",
+					"exact": true
+				},
+				"pad": 32
 			},
 			"after": [
 				{
 					"press": "Escape"
+				},
+				{
+					"waitFor": {
+						"role": "dialog",
+						"name": "xAI API key"
+					},
+					"hidden": true
 				}
 			]
 		},
 		{
+			"name": "settings-provider-local-llm",
+			"description": "Connect to Local LLM dialog",
+			"meta": {
+				"pages": [ "providers.md" ]
+			},
+			"steps": [
+				{
+					"scrollTo": {
+						"css": "[data-setting-id=\"local-llm-provider\"]"
+					}
+				},
+				{
+					"click": {
+						"within": {
+							"css": "[data-setting-id=\"local-llm-provider\"]"
+						},
+						"role": "button",
+						"name": "Connect"
+					}
+				},
+				{
+					"waitFor": {
+						"role": "textbox",
+						"name": "Server address"
+					}
+				}
+			],
+			"capture": {
+				"target": {
+					"role": "dialog",
+					"name": "Connect to Local LLM",
+					"exact": true
+				},
+				"pad": 32
+			},
+			"after": [
+				{ "press": "Escape" },
+				{ "waitFor": { "role": "dialog", "name": "Connect to Local LLM" }, "hidden": true },
+				{ "press": "Escape" },
+				{ "waitFor": { "role": "dialog", "name": "Settings", "exact": true }, "hidden": true }
+			]
+		},
+		{
 			"name": "add-site-connect-signed-in",
-			"description": "Add site → Connect, signed in, listing the account’s WordPress.com and Pressable sites",
+			"description": "Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{

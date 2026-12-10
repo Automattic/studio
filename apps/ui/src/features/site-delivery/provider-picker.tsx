@@ -1,5 +1,3 @@
-import { getProvider, getProviderSites, type SitesProviderId } from '@studio/providers';
-import { __ } from '@wordpress/i18n';
 import {
 	Select,
 	SelectContent,
@@ -7,9 +5,11 @@ import {
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
-} from '@/lib/ui';
-import { ConnectSiteIcon } from './connection-icons';
-import { DestinationIcon } from './destination-icon';
+} from '@studio/ds';
+import { MapPinIcon, PlugsConnectedIcon } from '@studio/ds/icons';
+import { getProvider, getProviderSites, type SitesProviderId } from '@studio/providers';
+import { __ } from '@wordpress/i18n';
+import { ProviderBetaBadge } from '@/features/account';
 import { ProviderLogo } from './provider-logo';
 import styles from './style.module.css';
 import type { ComponentProps } from 'react';
@@ -22,14 +22,19 @@ export function rememberPublishProvider( provider: SitesProviderId ) {
 		/* Storage can be unavailable. */
 	}
 }
-export function orderedPublishProviders( providers: SitesProviderId[] ) {
+// The provider Publish opens on: the last one used, when connected, or else the first connected one
+// that can start a site, rather than one that only connects sites the user already has.
+export function defaultPublishProvider( connected: SitesProviderId[] ) {
 	let last: string | null = null;
 	try {
 		last = localStorage.getItem( LAST_PROVIDER_KEY );
 	} catch {
 		/* Use descriptor order. */
 	}
-	return [ ...providers ].sort( ( a, b ) => Number( b === last ) - Number( a === last ) );
+	return (
+		connected.find( ( id ) => id === last ) ??
+		connected.find( ( id ) => getProviderSites( id ).newSite )
+	);
 }
 export function ProviderPicker( {
 	providers,
@@ -50,7 +55,7 @@ export function ProviderPicker( {
 	const items = providers.map( ( value ) => ( {
 		value,
 		label: getProvider( value ).label,
-		description: getProviderSites( value ).publishing.description(),
+		description: getProviderSites( value ).summary(),
 	} ) );
 	const existingSite = {
 		value: 'existing-site',
@@ -76,13 +81,14 @@ export function ProviderPicker( {
 				aria-description={ selected.label }
 			>
 				<span className={ styles.destinationRowIcon }>
-					<DestinationIcon />
+					<MapPinIcon />
 				</span>
 				<span className={ styles.accessTriggerLabel }>{ __( 'Destination' ) }</span>
-				<span className={ styles.accessTriggerEnd }>
+				<span className={ styles.accessTriggerEnd } data-icon="inline-end">
 					<SelectValue className={ styles.selectedProviderValue }>
 						<ProviderLogo provider={ selectedProvider } compact />
 						{ selected.label }
+						<ProviderBetaBadge provider={ selectedProvider } />
 					</SelectValue>
 				</span>
 			</SelectTrigger>
@@ -98,13 +104,14 @@ export function ProviderPicker( {
 						aria-description={ description }
 					>
 						{ label }
+						<ProviderBetaBadge provider={ value } />
 					</SelectItem>
 				) ) }
 				<SelectGroup className={ styles.selectActions }>
 					<SelectItem
 						value={ existingSite.value }
 						label={ existingSite.label }
-						icon={ <ConnectSiteIcon /> }
+						icon={ <PlugsConnectedIcon /> }
 						description={ existingSite.description }
 						aria-label={ existingSite.label }
 						aria-description={ existingSite.description }

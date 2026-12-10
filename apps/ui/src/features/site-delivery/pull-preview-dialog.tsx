@@ -1,7 +1,3 @@
-import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useRef } from 'react';
-import { usePullSite } from '@/data/queries/use-sync-site';
-import { useSiteSyncActivity } from '@/data/sync-activity';
 import {
 	AlertDialog,
 	Button,
@@ -10,7 +6,11 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { __, sprintf } from '@wordpress/i18n';
+import { useEffect, useRef } from 'react';
+import { usePullSite } from '@/data/queries/use-sync-site';
+import { useSiteSyncActivity } from '@/data/sync-activity';
 import type { SiteDetails, Snapshot } from '@/data/core';
 import type { SitesProviderId } from '@studio/providers';
 
@@ -43,24 +43,22 @@ export function PullPreviewDialog( {
 	}, [ activity, provider, snapshot.atomicSiteId, onClose ] );
 	const cancel = useRef< HTMLButtonElement >( null );
 	return (
-		<AlertDialog open onOpenChange={ ( open ) => ! open && ! pull.isPending && onClose() }>
-			<DialogContent
-				layout="confirmation"
-				initialFocus={ cancel }
-				finalFocus={ false }
-				closeButtonDisabled={ pull.isPending }
-			>
+		<AlertDialog open onOpenChange={ ( open ) => ! open && onClose() }>
+			<DialogContent layout="confirmation" initialFocus={ cancel } finalFocus={ false }>
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(
-							/* translators: %s: the preview's name. */
-							__( 'Update local site from %s?' ),
-							previewName
+							/* translators: %s: the local site's name. */
+							__( 'Replace %s?' ),
+							site.name
 						) }
 					</DialogTitle>
 					<DialogDescription>
-						{ __(
-							'This replaces your local site with the preview. Any local changes will be lost.'
+						{ sprintf(
+							/* translators: %s: preview name. */ __(
+								'The files and database from %s will overwrite your local site. Any local changes will be lost.'
+							),
+							previewName
 						) }
 					</DialogDescription>
 				</DialogHeader>
@@ -70,12 +68,13 @@ export function PullPreviewDialog( {
 					</p>
 				) : null }
 				<DialogFooter>
-					<Button ref={ cancel } variant="outline" disabled={ pull.isPending } onClick={ onClose }>
+					<Button ref={ cancel } disabled={ pull.isPending } onClick={ onClose }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button
-						variant="accent"
+						variant="destructive"
 						disabled={ disabled }
+						loadingMode="replace"
 						loading={ pull.isPending }
 						onClick={ () =>
 							pull.mutate(

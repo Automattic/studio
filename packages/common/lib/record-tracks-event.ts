@@ -3,6 +3,7 @@
 // and sender: it does NOT read config or opt-out state. Callers must go through the per-app wrappers
 // (`apps/studio/src/lib/tracks.ts`, `apps/cli/lib/tracks.ts`), which enforce the opt-out.
 
+import { isAutomatedRun } from './analytics-environment';
 import type { SitesProviderId } from '@studio/providers';
 
 const TRACKS_PIXEL_URL = 'https://pixel.wp.com/t.gif';
@@ -32,10 +33,15 @@ export const TRACKS_EVENTS = {
 	SITE_OPEN_FOLDER: 'studio_site_open_folder',
 	SITE_IMPORT: 'studio_site_imported',
 	SITE_EXPORT: 'studio_site_exported',
+	CHECKPOINT_CREATE: 'studio_checkpoint_created',
+	CHECKPOINT_RESTORE: 'studio_checkpoint_restored',
+	CHECKPOINT_DELETE: 'studio_checkpoint_deleted',
 	PREVIEW_SITE_CREATE: 'studio_preview_site_create',
 	PREVIEW_SITE_UPDATE: 'studio_preview_site_update',
 	PREVIEW_SITE_DELETE: 'studio_preview_site_delete',
 	PREVIEW_SITE_DELETE_ALL: 'studio_preview_site_delete_all',
+	// Opening or copying a preview's link, which the `action` prop tells apart.
+	PREVIEW_SITE_OPEN: 'studio_preview_site_open',
 	PANEL_OPENED: 'studio_panel_opened',
 	WORKSPACE_LAYOUT_CHANGED: 'studio_workspace_layout_changed',
 	RESPONSIVE_PREVIEW_CHANGED: 'studio_responsive_preview_changed',
@@ -56,6 +62,8 @@ export const TRACKS_EVENTS = {
 	CODE_DESIGN_OPTION_PROPOSED: 'studio_code_design_option_proposed',
 	CODE_DESIGN_OPTION_PICKED: 'studio_code_design_option_picked',
 	MCP_SESSION_START: 'studio_mcp_session_start',
+	TOUR_STEP_VIEWED: 'studio_walkthrough_step_viewed',
+	TOUR_ACTION: 'studio_walkthrough_action',
 	ONBOARDING_COMPLETE: 'studio_onboarding_complete',
 	WPCOM_AUTH: 'studio_wpcom_auth',
 	ACCOUNT_PROMPT_VIEWED: 'studio_account_prompt_viewed',
@@ -70,6 +78,9 @@ export const TRACKS_EVENTS = {
 	SYNC_DISCONNECT: 'studio_sync_disconnect',
 	SYNC_CREATE_SITE: 'studio_sync_create_site',
 	SYNC_PUBLISH_SITE: 'studio_sync_publish_site',
+	DOMAIN_SEARCH: 'studio_domain_search',
+	DOMAIN_CHECKOUT: 'studio_domain_checkout',
+	DOMAIN_CHANGE: 'studio_domain_change',
 } as const;
 
 export type TracksEventName = ( typeof TRACKS_EVENTS )[ keyof typeof TRACKS_EVENTS ];
@@ -82,18 +93,26 @@ export function isTracksEventName( value: unknown ): value is TracksEventName {
 	return typeof value === 'string' && TRACKS_EVENT_NAMES.has( value );
 }
 
-// Phase 1 is anonymous-only: `_ut=anon` with an anonymous install UUID. No PII is ever attached.
+// `_ut=anon` with the anonymous install UUID, or `_ut=wpcom:user_id` with the WordPress.com user id.
+// Resolved by `identifyTracksEvent()` in `./install.ts`; nothing else about the account is attached.
 export interface TracksIdentity {
-	type: 'anon';
+	type: 'anon' | 'wpcom:user_id';
 	id: string;
 }
 
 export type TracksProps = Record< string, string | number | boolean | undefined >;
 
-// Which application an event came from: the Electron app, the browser UI served by `studio ui`, a
-// bare terminal invocation, or an agent app running `studio mcp`. Orthogonal to `ui_version`, which
+// Which application an event came from: the Electron app, the browser UI served by `studio ui` on
+// the user's own computer, the UI served by `studio serve` on a Studio Cloud machine, a bare
+// terminal invocation, or an agent app running `studio mcp`. Orthogonal to `ui_version`, which
 // is the renderer chrome. See `docs/design-docs/analytics-tracks.md`.
-export const TRACKS_CHANNELS = [ 'studio-ui', 'studio-cli', 'studio-web', 'studio-mcp' ] as const;
+export const TRACKS_CHANNELS = [
+	'studio-ui',
+	'studio-cli',
+	'studio-browser',
+	'studio-cloud',
+	'studio-mcp',
+] as const;
 export type TracksChannel = ( typeof TRACKS_CHANNELS )[ number ];
 export type TracksUiVersion = 'v1' | 'v2';
 
@@ -282,10 +301,9 @@ function omitUndefined( props: TracksProps ): TracksProps {
 	);
 }
 
-// Returns true if we attempted to record the event. Fire-and-forget, no-ops in E2E/dev like
-// `__bumpStat`, and in tests, whose mocked boots would otherwise count as real launches. The timeout
-// prevents an unreachable endpoint from keeping short-lived CLI processes alive after their command
-// has completed.
+// Returns true if we attempted to record the event. Fire-and-forget, no-ops in dev and in test, CI
+// and E2E runs (`isAutomatedRun`), like `__bumpStat`. The timeout prevents an unreachable endpoint
+// from keeping short-lived CLI processes alive after their command has completed.
 export function __recordTracksEvent(
 	eventName: TracksEventName,
 	identity: TracksIdentity,
@@ -294,17 +312,14 @@ export function __recordTracksEvent(
 	const url = __buildTracksPixelUrl( eventName, identity, props );
 
 	if ( process.env.STUDIO_DEBUG_TRACKS ) {
-		console.info( `Tracks event URL: ${ url }` );
+		console.error( `Tracks event URL: ${ url }` );
 	}
 
-	if (
-		process.env.E2E ||
-		process.env.NODE_ENV === 'development' ||
-		process.env.NODE_ENV === 'test'
-	) {
+	if ( isAutomatedRun() || process.env.NODE_ENV === 'development' ) {
 		// Log what would actually be sent: the builder drops `undefined` props, so printing the raw
 		// object would show optional props as `undefined` and imply they were part of the request.
-		console.info( `Would have recorded Tracks event: ${ eventName }`, omitUndefined( props ) );
+		// Diagnostics go to stderr: a CLI command's stdout is its output, which callers parse.
+		console.error( `Would have recorded Tracks event: ${ eventName }`, omitUndefined( props ) );
 		return false;
 	}
 

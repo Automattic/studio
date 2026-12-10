@@ -2,23 +2,116 @@
 	"%1$dh %2$dm": [
 		"%1$d시간 %2$d분"
 	],
+	"%1$s (did you mean %2$s?)": [
+		"%1$s(%2$s을(를) 의미하셨나요?)"
+	],
+	"%1$s credits for %2$s": [
+		"%2$s에 크레딧 %1$s개"
+	],
+	"%1$s is now using port %2$d. Try again.": [
+		"이제 %1$s이(가) 포트 %2$d을(를) 사용 중입니다. 다시 시도하세요."
+	],
+	"%1$s is using port %2$d": [
+		"%1$s이(가) 포트 %2$d 사용 중"
+	],
+	"%1$s is using port %2$d, which Studio needs for custom domains. Quit it and try again, or turn off the custom domain to use localhost": [
+		"스튜디오에서 사용자 정의 도메인에 필요한 포트 %2$d을(를) %1$s이(가) 사용 중입니다. 종료한 후 다시 시도하거나 사용자 정의 도메인을 끄고 localhost를 사용하세요"
+	],
+	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
+		"이 사이트에 필요한 포트 %2$d을(를) %1$s이(가) 사용 중입니다. 종료한 후 다시 시도하세요"
+	],
+	"%1$s of monthly limit left (resets on %2$s)": [
+		"월간 한도 중 %1$s 남음(%2$s에 초기화)"
+	],
 	"%1$s screenshot %2$d": [
 		"%1$s 스크린샷 %2$d"
+	],
+	"%1$s, %2$s, and %3$s": [
+		"%1$s, %2$s 및 %3$s"
 	],
 	"%d image": [
 		"이미지 %d개"
 	],
-	"%s connection": [
-		"%s 연결"
+	"%d queued message": [
+		"대기 중인 메시지 %d개"
+	],
+	"%s (optional):": [
+		"%s(선택 사항):"
+	],
+	"%s credit": [
+		"%s 크레딧"
+	],
+	"%s credit left": [
+		"크레딧 %s개 남음"
+	],
+	"%s credit remaining": [
+		"남은 크레딧 %s개"
+	],
+	"%s free credit left": [
+		"무료 크레딧 %s개 남음"
+	],
+	"%s free left": [
+		"무료 제공량 %s 남음"
+	],
+	"%s left": [
+		"%s 남음"
+	],
+	"%s models": [
+		"%s 모델"
+	],
+	"%s needs Jetpack Backup to receive a push. Add a Jetpack plan that includes Backup (VaultPress Backup, Jetpack Security or Jetpack Complete) to the site, then try again.": [
+		"푸시를 받으려면 %s에 Jetpack Backup이 필요합니다. Backup이 포함된 젯팩 요금제(VaultPress Backup, Jetpack Security 또는 Jetpack Complete)를 사이트에 추가한 후 다시 시도하세요."
+	],
+	"%s of monthly limit left": [
+		"월간 한도 중 %s 남음"
+	],
+	"%s purchased credit left": [
+		"구매한 크레딧 %s개 남음"
+	],
+	"%s · Live site": [
+		"%s · 라이브 사이트"
+	],
+	"%s · Local changes": [
+		"%s · 로컬 변경 사항"
+	],
+	"%s.": [
+		"%s."
 	],
 	"(No subject)": [
 		"(제목 없음)"
 	],
+	"/month": [
+		"/월"
+	],
+	"/queue manage": [
+		"/queue 관리"
+	],
+	"A blank WordPress site, ready to become whatever you have in mind. Already have a site? Connect it or import a backup.": [
+		"무엇이든 될 수 있는 빈 워드프레스 사이트입니다. 이미 사이트가 있나요? 사이트를 연결하거나 백업을 가져오세요."
+	],
+	"A section with this name already exists.": [
+		"이 이름의 섹션이 이미 있습니다."
+	],
 	"AI apps": [
 		"AI 앱"
 	],
+	"AI is unavailable right now": [
+		"지금은 AI를 사용할 수 없음"
+	],
 	"API key": [
 		"API 키"
+	],
+	"API key ending in %s": [
+		"%s(으)로 끝나는 API 키"
+	],
+	"Accent color": [
+		"강조 색상"
+	],
+	"Across all sites": [
+		"모든 사이트"
+	],
+	"Act without asking, unless it could expose secrets or harm your computer.": [
+		"비밀 정보를 노출하거나 컴퓨터에 해를 끼칠 수 있는 경우가 아니면 묻지 않고 실행합니다."
 	],
 	"Activate all plugins": [
 		"모든 플러그인 활성화"
@@ -29,8 +122,41 @@
 	"Activate theme": [
 		"테마 활성화"
 	],
-	"Add or delete this annotation before starting another.": [
-		"다른 주석을 시작하기 전에 이 주석을 추가하거나 삭제하세요."
+	"Add AI credits to keep the conversation going.": [
+		"대화를 계속하려면 AI 크레딧을 추가하세요."
+	],
+	"Add AI credits, or turn on another model in Settings.": [
+		"AI 크레딧을 추가하거나 설정에서 다른 모델을 켜세요."
+	],
+	"Add SSH host": [
+		"SSH 호스트 추가"
+	],
+	"Add a domain": [
+		"도메인 추가"
+	],
+	"Add a new site": [
+		"새 사이트 추가"
+	],
+	"Add a payment method": [
+		"결제 수단 추가"
+	],
+	"Add a skill here or place its folder in ~/.studio/skills.": [
+		"여기에서 스킬을 추가하거나 스킬 폴더를 ~/.studio/skills에 넣으세요."
+	],
+	"Add anything else you’d like to change, then send your message.": [
+		"변경하고 싶은 다른 내용을 추가한 다음 메시지를 보내세요."
+	],
+	"Add site to %s": [
+		"%s에 사이트 추가"
+	],
+	"Add skill": [
+		"스킬 추가"
+	],
+	"Add to %s": [
+		"%s에 추가"
+	],
+	"Add to queue": [
+		"대기열에 추가"
 	],
 	"Agent apps": [
 		"에이전트 앱"
@@ -38,14 +164,41 @@
 	"Agents": [
 		"에이전트"
 	],
-	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
-		"로그인할 때 워드프레스 스튜디오가 ChatGPT 요금제를 사용하도록 허용하세요."
+	"Agents use these skills in any site’s chat.": [
+		"에이전트는 모든 사이트의 채팅에서 이 스킬을 사용합니다."
+	],
+	"All available model providers are connected.": [
+		"사용 가능한 모든 모델 제공업체가 연결되었습니다."
+	],
+	"All sites": [
+		"모든 사이트"
+	],
+	"Annotate changes": [
+		"변경 사항에 주석 달기"
 	],
 	"Annotation tools": [
 		"주석 도구"
 	],
-	"Anonymous usage statistics enabled.": [
-		"익명 사용 통계가 활성화되었습니다."
+	"Annotations stay in the composer until you send them.": [
+		"주석은 보낼 때까지 작성기에 남아 있습니다."
+	],
+	"Another WordPress Studio site": [
+		"다른 워드프레스 스튜디오 사이트"
+	],
+	"Another WordPress Studio site already uses this folder. Choose a different local folder.": [
+		"다른 워드프레스 스튜디오 사이트가 이미 이 폴더를 사용하고 있습니다. 다른 로컬 폴더를 선택하세요."
+	],
+	"Another WordPress Studio site already uses this folder. Choose a different site name or local folder.": [
+		"다른 워드프레스 스튜디오 사이트가 이미 이 폴더를 사용하고 있습니다. 다른 사이트 이름이나 로컬 폴더를 선택하세요."
+	],
+	"Another app": [
+		"다른 앱"
+	],
+	"Another operation is in progress.": [
+		"다른 작업이 진행 중입니다."
+	],
+	"Another site is blocking startup": [
+		"다른 사이트가 시작을 막고 있음"
 	],
 	"Anthropic API key": [
 		"Anthropic API 키"
@@ -56,14 +209,56 @@
 	"Anthropic rejected this token. Run claude setup-token again.": [
 		"Anthropic에서 이 토큰을 거부했습니다. claude setup-token을 다시 실행하세요."
 	],
+	"Apply your guidance to new chats across all sites.": [
+		"모든 사이트의 새 채팅에 가이드를 적용합니다."
+	],
+	"Approve": [
+		"승인"
+	],
+	"Archived chat": [
+		"보관된 채팅"
+	],
+	"Ask before deleting or replacing work you didn’t ask for.": [
+		"요청하지 않은 작업물을 삭제하거나 교체하기 전에 묻습니다."
+	],
+	"Ask for approval": [
+		"승인 요청"
+	],
+	"Ask is on: Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
+		"묻기 모드가 켜져 있습니다. 스튜디오 코드가 요청하지 않은 작업물을 삭제하거나 교체하기 전에 먼저 묻습니다."
+	],
+	"Asking for permission to use ports 80 and 443 for custom domains…": [
+		"사용자 정의 도메인에 포트 80 및 443을 사용할 권한 요청 중…"
+	],
 	"Audit SEO": [
 		"SEO 감사"
+	],
+	"Authenticated": [
+		"인증됨"
+	],
+	"Auto": [
+		"자동"
+	],
+	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
+		"자동 모드가 켜져 있습니다. 비밀 정보를 노출하거나 컴퓨터에 해를 끼칠 수 있는 작업이 아니라면 스튜디오 코드가 묻지 않고 실행합니다. 묻기 모드로 돌아가려면 /auto를 다시 실행하세요."
+	],
+	"Available": [
+		"사용 가능"
+	],
+	"Available model providers": [
+		"사용 가능한 모델 제공업체"
 	],
 	"Back to email list": [
 		"이메일 목록으로 돌아가기"
 	],
-	"Backups": [
-		"백업"
+	"Batch changes": [
+		"변경 사항 일괄 보내기"
+	],
+	"Before your first prompt": [
+		"첫 프롬프트를 보내기 전에"
+	],
+	"Beta": [
+		"베타"
 	],
 	"Birdland": [
 		"버드랜드"
@@ -71,14 +266,23 @@
 	"Blue Train": [
 		"블루 트레인"
 	],
+	"Blueprint contains invalid JSON": [
+		"설계도에 유효하지 않은 JSON이 포함됨"
+	],
 	"Blueprint file…": [
 		"청사진 파일..."
 	],
-	"Blueprint preview": [
-		"청사진 미리보기"
+	"Blueprint took too long to load": [
+		"설계도 로드 시간이 너무 오래 걸림"
 	],
-	"Browse Blueprints": [
-		"청사진 둘러보기"
+	"Branched conversation · using the same site": [
+		"분기된 대화 · 동일한 사이트 사용"
+	],
+	"Branched from": [
+		"다음에서 분기됨"
+	],
+	"Browse designs": [
+		"디자인 둘러보기"
 	],
 	"Browser could not load.": [
 		"브라우저를 로드할 수 없습니다."
@@ -86,41 +290,74 @@
 	"Browser options": [
 		"브라우저 옵션"
 	],
+	"By choosing either option below, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
+		"아래 옵션 중 하나를 선택하면 <tos_link>서비스 약관</tos_link>에 동의하고 <privacy_link>개인정보 취급방침</privacy_link>을 읽은 것으로 간주됩니다."
+	],
+	"Can’t import %s files as backups": [
+		"%s 파일은 백업으로 가져올 수 없음"
+	],
 	"Cc": [
 		"참조"
 	],
-	"Changes pushed, but the site could not be launched. Check your plan and permissions, then publish again to retry launching.": [
-		"변경 사항을 푸시했지만 사이트를 런칭할 수 없습니다. 요금제와 권한을 확인한 다음 다시 발행하여 런칭을 재시도하세요."
+	"Change defaults…": [
+		"기본값 변경…"
 	],
-	"Changes pushed, but the site could not be launched. Publish again to retry launching.": [
-		"변경 사항을 푸시했지만 사이트를 런칭할 수 없습니다. 다시 발행하여 런칭을 재시도하세요."
+	"Change this for individual local sites in Browser options.": [
+		"개별 로컬 사이트에 대해서는 브라우저 옵션에서 변경하세요."
 	],
-	"Changes pushed, but the site could not be launched. Verify your email, then publish again to retry launching.": [
-		"변경 사항을 푸시했지만 사이트를 런칭할 수 없습니다. 이메일을 인증한 다음 다시 발행하여 런칭을 재시도하세요."
+	"Changes batched": [
+		"변경 사항을 일괄로 보냄"
+	],
+	"Changes pulled": [
+		"변경 사항을 끌어옴"
+	],
+	"Changes sent one at a time": [
+		"변경 사항을 하나씩 보냄"
+	],
+	"Chat encountered an error": [
+		"채팅에서 오류 발생"
+	],
+	"Chat provider": [
+		"채팅 제공업체"
+	],
+	"ChatGPT": [
+		"ChatGPT"
 	],
 	"ChatGPT plan": [
 		"ChatGPT 요금제"
 	],
-	"ChatGPT plan usage is unavailable right now. Try again shortly.": [
-		"지금은 ChatGPT 요금제를 사용할 수 없습니다. 잠시 후 다시 시도하세요."
-	],
-	"ChatGPT sent back an incomplete sign-in.": [
-		"ChatGPT에서 불완전한 로그인 정보를 반환했습니다."
-	],
 	"ChatGPT sign-in could not be completed. Try again.": [
 		"ChatGPT 로그인을 완료할 수 없습니다. 다시 시도하세요."
 	],
-	"Check your internet connection and try again.": [
-		"인터넷 연결을 확인하고 다시 시도하세요."
+	"Check again": [
+		"다시 확인"
+	],
+	"Check that the backup is complete and in a supported format, then try again.": [
+		"백업이 완전하고 지원되는 형식인지 확인한 후 다시 시도하세요."
+	],
+	"Check that you have write permission for WordPress Studio in the Applications folder.": [
+		"응용프로그램 폴더의 워드프레스 스튜디오에 대한 쓰기 권한이 있는지 확인하세요."
+	],
+	"Check your internet connection.": [
+		"인터넷 연결을 확인하세요."
 	],
 	"Checking for updates…": [
 		"업데이트 확인 중..."
 	],
-	"Choose a Blueprint or backup": [
-		"청사진 또는 백업 선택"
+	"Choose a Blueprint, WordPress backup, or XML export": [
+		"설계도, 워드프레스 백업 또는 XML 내보내기 파일을 선택하세요"
+	],
+	"Choose a host": [
+		"호스트 선택"
+	],
+	"Choose a site": [
+		"사이트 선택"
 	],
 	"Choose a site source": [
 		"사이트 소스 선택"
+	],
+	"Choose a supported backup file": [
+		"지원되는 백업 파일을 선택하세요"
 	],
 	"Choose a topic": [
 		"주제 선택"
@@ -131,6 +368,24 @@
 	"Choose color": [
 		"색상 선택"
 	],
+	"Choose folder…": [
+		"폴더 선택…"
+	],
+	"Choose specific files": [
+		"특정 파일 선택"
+	],
+	"Choose the files agents use on this site. Turning a file off keeps your edits.": [
+		"이 사이트에서 에이전트가 사용할 파일을 선택하세요. 파일을 꺼도 편집 내용은 유지됩니다."
+	],
+	"Choose what powers AI features.": [
+		"AI 기능에 사용할 제공업체를 선택하세요."
+	],
+	"Choose where to publish or share previews.": [
+		"공개하거나 미리보기를 공유할 위치를 선택하세요."
+	],
+	"Choose your plan.": [
+		"요금제를 선택하세요."
+	],
 	"Choosing individual files requires a backup of this website.": [
 		"개별 파일을 선택하려면 이 웹사이트의 백업이 필요합니다."
 	],
@@ -140,8 +395,11 @@
 	"Claude subscription token": [
 		"Claude 구독 토큰"
 	],
-	"Click anything on the page to leave a note": [
-		"페이지에서 아무 요소나 클릭하여 메모를 남기세요"
+	"Clear reply": [
+		"답글 지우기"
+	],
+	"Click anywhere, select an area, or draw right on the page. Add a note about what you’d like to change.": [
+		"아무 곳이나 클릭하거나, 영역을 선택하거나, 페이지에 바로 그리세요. 변경하고 싶은 내용을 메모로 추가하세요."
 	],
 	"Close %s": [
 		"%s 닫기"
@@ -149,32 +407,80 @@
 	"Close all tabs": [
 		"모든 탭 닫기"
 	],
-	"Close other tabs": [
+	"Close and retry": [
+		"닫고 다시 시도"
+	],
+	"Close other tab": [
 		"다른 탭 닫기"
 	],
 	"Close tab": [
 		"탭 닫기"
 	],
-	"Close tabs to the right": [
-		"오른쪽 탭 닫기"
+	"Connect a provider to use its models in chat.": [
+		"제공업체를 연결하여 해당 모델을 채팅에서 사용하세요."
 	],
-	"Connect AI providers": [
-		"AI 제공업체 연결"
+	"Connect a site": [
+		"사이트 연결"
 	],
-	"Connect Spacefast to publish sites.": [
-		"사이트를 발행하려면 Spacefast를 연결하세요."
+	"Connect another MCP app to your local sites.": [
+		"다른 MCP 앱을 로컬 사이트에 연결하세요."
+	],
+	"Connect more providers": [
+		"제공업체 더 연결"
+	],
+	"Connect providers": [
+		"제공업체 연결"
+	],
+	"Connect to %s": [
+		"%s에 연결"
+	],
+	"Connect to Local LLM": [
+		"로컬 LLM에 연결"
 	],
 	"Connect to an existing WordPress": [
 		"기존 워드프레스에 연결"
 	],
+	"Connect to an existing site": [
+		"기존 사이트에 연결"
+	],
+	"Connect to share previews": [
+		"연결하여 미리보기 공유"
+	],
+	"Connect to your own model server.": [
+		"자체 모델 서버에 연결합니다."
+	],
 	"Connect your WordPress": [
 		"워드프레스 연결"
+	],
+	"Connect your account to use its AI models in chat.": [
+		"계정을 연결하여 해당 AI 모델을 채팅에서 사용하세요."
 	],
 	"Connected live site ID, or none": [
 		"연결된 라이브 사이트 ID 또는 없음"
 	],
-	"Continue with GitHub": [
-		"GitHub로 계속하기"
+	"Connected to %s": [
+		"%s에 연결됨"
+	],
+	"Connecting": [
+		"연결 중"
+	],
+	"Connecting replaces the connected ChatGPT account.": [
+		"연결하면 연결된 ChatGPT 계정이 교체됩니다."
+	],
+	"Connecting replaces the connected Grok Build account.": [
+		"연결하면 연결된 Grok Build 계정이 교체됩니다."
+	],
+	"Connecting to the %s site…": [
+		"%s 사이트에 연결 중…"
+	],
+	"Continue on GitHub": [
+		"GitHub에서 계속"
+	],
+	"Continue on Spacefast": [
+		"Spacefast에서 계속"
+	],
+	"Continue to Grok Build": [
+		"Grok Build로 계속하기"
 	],
 	"Copy links": [
 		"링크 복사"
@@ -182,50 +488,164 @@
 	"Cotton Tail": [
 		"코튼 테일"
 	],
-	"Could not delete the old preview site. It will expire on its own.": [
-		"이전 미리보기 사이트를 삭제할 수 없습니다. 해당 사이트는 자동으로 만료됩니다."
+	"Could not continue the tour. Please try again.": [
+		"둘러보기를 계속할 수 없습니다. 다시 시도해 주세요."
 	],
-	"Could not open Spacefast": [
-		"Spacefast를 열 수 없음"
+	"Could not load %s sites.": [
+		"%s 사이트를 로드할 수 없습니다."
 	],
-	"Could not reach Anthropic to verify the credential.": [
-		"자격 증명을 확인하기 위해 Anthropic에 연결할 수 없습니다."
+	"Could not open WordPress.com sign-in": [
+		"워드프레스닷컴 로그인을 열 수 없음"
+	],
+	"Could not open the setup page. Please try again.": [
+		"설정 페이지를 열 수 없습니다. 다시 시도해 주세요."
+	],
+	"Could not read the WordPress site in %s.": [
+		"%s에서 워드프레스 사이트를 읽을 수 없습니다."
+	],
+	"Could not search chats.": [
+		"채팅을 검색할 수 없습니다."
+	],
+	"Could not start the tour. Please try again.": [
+		"둘러보기를 시작할 수 없습니다. 다시 시도해 주세요."
 	],
 	"Could not take screenshot": [
 		"스크린샷을 찍을 수 없음"
 	],
-	"Could not update settings. Please try again.": [
-		"설정을 업데이트할 수 없습니다. 다시 시도해 주세요."
-	],
-	"Could not verify the credential with Anthropic.": [
-		"Anthropic에서 자격 증명을 확인할 수 없습니다."
-	],
 	"Couldn't load providers.": [
 		"제공업체를 로드할 수 없습니다."
+	],
+	"Couldn’t add the Blueprint": [
+		"설계도를 추가할 수 없음"
+	],
+	"Couldn’t branch the chat": [
+		"채팅을 분기할 수 없음"
+	],
+	"Couldn’t capture the selected area": [
+		"선택한 영역을 캡처할 수 없음"
+	],
+	"Couldn’t connect %s": [
+		"%s을(를) 연결할 수 없음"
+	],
+	"Couldn’t connect to %s": [
+		"%s에 연결할 수 없음"
+	],
+	"Couldn’t delete the skill": [
+		"스킬을 삭제할 수 없음"
+	],
+	"Couldn’t disconnect the site": [
+		"사이트 연결을 해제할 수 없음"
 	],
 	"Couldn’t load apps.": [
 		"앱을 로드할 수 없습니다."
 	],
+	"Couldn’t load the Blueprint": [
+		"설계도를 로드할 수 없음"
+	],
+	"Couldn’t open the folder": [
+		"폴더를 열 수 없음"
+	],
+	"Couldn’t open the instructions file": [
+		"지침 파일을 열 수 없음"
+	],
+	"Couldn’t open the new preview": [
+		"새 미리보기를 열 수 없음"
+	],
+	"Couldn’t open the skill": [
+		"스킬을 열 수 없음"
+	],
+	"Couldn’t open the skill on GitHub": [
+		"GitHub에서 스킬을 열 수 없음"
+	],
+	"Couldn’t open the source": [
+		"소스를 열 수 없음"
+	],
+	"Couldn’t publish the preview": [
+		"미리보기를 공개할 수 없음"
+	],
+	"Couldn’t reach your provider": [
+		"제공업체에 연결할 수 없음"
+	],
+	"Couldn’t read the Blueprint ZIP": [
+		"설계도 ZIP을 읽을 수 없음"
+	],
+	"Couldn’t read the Blueprint file": [
+		"설계도 파일을 읽을 수 없음"
+	],
+	"Couldn’t rename the preview": [
+		"미리보기 이름을 바꿀 수 없음"
+	],
+	"Couldn’t reset appearance": [
+		"디자인을 초기화할 수 없음"
+	],
+	"Couldn’t reset interface": [
+		"인터페이스를 초기화할 수 없음"
+	],
+	"Couldn’t resume the message queue": [
+		"메시지 대기열을 재개할 수 없음"
+	],
+	"Couldn’t save your settings": [
+		"설정을 저장할 수 없음"
+	],
+	"Couldn’t send feedback": [
+		"피드백을 보낼 수 없음"
+	],
+	"Couldn’t send the annotations": [
+		"주석을 보낼 수 없음"
+	],
+	"Couldn’t send the answers": [
+		"답변을 보낼 수 없음"
+	],
+	"Couldn’t send the message": [
+		"메시지를 보낼 수 없음"
+	],
+	"Couldn’t send the queued message": [
+		"대기 중인 메시지를 보낼 수 없음"
+	],
+	"Couldn’t start a new chat": [
+		"새 채팅을 시작할 수 없음"
+	],
+	"Couldn’t start the chat": [
+		"채팅을 시작할 수 없음"
+	],
+	"Couldn’t stop the response": [
+		"응답을 중지할 수 없음"
+	],
+	"Couldn’t update WordPress Studio": [
+		"워드프레스 스튜디오를 업데이트할 수 없음"
+	],
+	"Couldn’t watch for your new site": [
+		"새 사이트가 생성되었는지 확인할 수 없음"
+	],
 	"Create %s": [
 		"%s 생성"
 	],
-	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
-		"[Google AI Studio](https://aistudio.google.com/apikey)에서 키를 만든 다음 아래에 붙여넣으세요."
+	"Create section": [
+		"섹션 만들기"
 	],
-	"Create a key in the API keys tab of the [Meta Model API dashboard](https://dev.meta.ai), then paste it below.": [
-		"[Meta Model API 대시보드](https://dev.meta.ai)의 API 키 탭에서 키를 만든 다음 아래에 붙여넣으세요."
-	],
-	"Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.": [
-		"[Claude Console](https://platform.claude.com/settings/keys)에서 키를 만든 다음 아래에 붙여넣으세요."
-	],
-	"Create a key in the [OpenAI Platform](https://platform.openai.com/api-keys), then paste it below.": [
-		"[OpenAI Platform](https://platform.openai.com/api-keys)에서 키를 만든 다음 아래에 붙여넣으세요."
-	],
-	"Create another preview": [
-		"다른 미리보기 만들기"
+	"Create skill": [
+		"스킬 생성"
 	],
 	"Create user": [
 		"사용자 생성"
+	],
+	"Creating preview link…": [
+		"미리보기 링크 생성 중..."
+	],
+	"Credit balance unavailable.": [
+		"크레딧 잔액을 확인할 수 없습니다."
+	],
+	"Current skill": [
+		"현재 스킬"
+	],
+	"Currently using WordPress %s.": [
+		"현재 워드프레스 %s 버전을 사용 중입니다."
+	],
+	"Customize toolbar": [
+		"도구 모음 사용자 정의"
+	],
+	"Database only": [
+		"데이터베이스만"
 	],
 	"Deactivate all plugins": [
 		"모든 플러그인 비활성화"
@@ -233,26 +653,62 @@
 	"Deactivate plugin": [
 		"플러그인 비활성화"
 	],
+	"Decline": [
+		"거부"
+	],
 	"Default AI provider": [
 		"기본 AI 제공업체"
+	],
+	"Default apps": [
+		"기본 앱"
 	],
 	"Default browser": [
 		"기본 브라우저"
 	],
+	"Default chat provider": [
+		"기본 채팅 제공업체"
+	],
 	"Default code editor": [
 		"기본 코드 편집기"
+	],
+	"Default image generation provider": [
+		"기본 이미지 생성 제공업체"
+	],
+	"Default image provider": [
+		"기본 이미지 제공업체"
+	],
+	"Default image provider option, short for automatic: try the current chat provider first\u0004Auto": [
+		"자동"
+	],
+	"Default site folder": [
+		"기본 사이트 폴더"
 	],
 	"Default terminal app": [
 		"기본 터미널 앱"
 	],
+	"Defaults": [
+		"기본값"
+	],
 	"Delete %s": [
 		"%s 삭제"
 	],
-	"Delete annotation: %s": [
-		"주석 삭제: %s"
+	"Delete a preview in Previews settings to create another.": [
+		"다른 미리보기를 만들려면 미리보기 설정에서 미리보기를 삭제하세요."
+	],
+	"Delete annotation %1$d: %2$s": [
+		"주석 %1$d 삭제: %2$s"
 	],
 	"Delete plugin": [
 		"플러그인 삭제"
+	],
+	"Delete queued message": [
+		"대기 중인 메시지 삭제"
+	],
+	"Delete section": [
+		"섹션 삭제"
+	],
+	"Delete section?": [
+		"섹션을 삭제할까요?"
 	],
 	"Delete theme": [
 		"테마 삭제"
@@ -260,8 +716,26 @@
 	"Delete user": [
 		"사용자 삭제"
 	],
+	"Delivery not confirmed": [
+		"전달이 확인되지 않음"
+	],
 	"Design system could not load.": [
 		"디자인 시스템을 로드할 수 없습니다."
+	],
+	"Device toolbar": [
+		"기기 도구 모음"
+	],
+	"Discard this annotation?": [
+		"이 주석을 버릴까요?"
+	],
+	"Disconnect site": [
+		"사이트 연결 해제"
+	],
+	"Disconnect site…": [
+		"사이트 연결 해제…"
+	],
+	"Dismiss credit notice": [
+		"크레딧 알림 닫기"
 	],
 	"Dismiss tip": [
 		"팁 닫기"
@@ -269,11 +743,41 @@
 	"Do more with WordPress": [
 		"워드프레스로 더 많은 작업 수행"
 	],
-	"Domains": [
-		"도메인"
+	"Docs": [
+		"문서"
+	],
+	"Download WordPress Studio": [
+		"워드프레스 스튜디오 다운로드"
 	],
 	"Download update": [
 		"업데이트 다운로드"
+	],
+	"Downloading version %s": [
+		"버전 %s 다운로드 중"
+	],
+	"Drag to reorder, or use the Up and Down arrow keys.": [
+		"드래그하여 순서를 변경하거나 위쪽 및 아래쪽 화살표 키를 사용하세요."
+	],
+	"Earlier messages stay in this chat. You can come back to it anytime.": [
+		"이전 메시지는 이 채팅에 그대로 남습니다. 언제든지 다시 돌아올 수 있습니다."
+	],
+	"Edit annotation %1$d: %2$s": [
+		"주석 %1$d 편집: %2$s"
+	],
+	"Edit connection…": [
+		"연결 편집…"
+	],
+	"Edit local connection": [
+		"로컬 연결 편집"
+	],
+	"Edit message": [
+		"메시지 편집"
+	],
+	"Effort": [
+		"추론 수준"
+	],
+	"Effort for %s": [
+		"%s의 추론 수준"
 	],
 	"Email log": [
 		"이메일 로그"
@@ -284,14 +788,20 @@
 	"Emails sent by your site appear here.": [
 		"사이트에서 보낸 이메일이 여기에 표시됩니다."
 	],
-	"Enable anonymous usage statistics": [
-		"익명 사용 통계 활성화"
+	"Enable the CLI in your terminal": [
+		"터미널에서 CLI 활성화"
 	],
-	"Enter a token from claude setup-token, not an API key.": [
-		"API 키가 아닌 claude setup-token에서 받은 토큰을 입력하세요."
+	"Ends on %s": [
+		"%s에 종료"
+	],
+	"Enter a port number.": [
+		"포트 번호를 입력하세요."
 	],
 	"Esc": [
 		"Esc"
+	],
+	"Everyone": [
+		"모든 사용자"
 	],
 	"External AI apps": [
 		"외부 AI 앱"
@@ -305,8 +815,8 @@
 	"Failed to check the preview site": [
 		"미리보기 사이트 확인 실패"
 	],
-	"Failed to create the Space": [
-		"Space를 생성하지 못했습니다"
+	"Failed to download the site": [
+		"사이트 다운로드 실패"
 	],
 	"Failed to export static site": [
 		"정적 사이트 내보내기 실패"
@@ -314,20 +824,44 @@
 	"Failed to find existing preview site in config": [
 		"설정에서 기존 미리보기 사이트를 찾지 못했습니다"
 	],
-	"Failed to load your Spacefast Spaces": [
-		"Spacefast Space를 로드하지 못했습니다"
-	],
-	"Failed to publish to Spacefast": [
-		"Spacefast에 발행하지 못했습니다"
-	],
 	"Feedback areas": [
 		"피드백 영역"
 	],
 	"Feedback type": [
 		"피드백 유형"
 	],
+	"Files": [
+		"파일"
+	],
+	"Files could not be loaded.": [
+		"파일을 로드할 수 없습니다."
+	],
+	"Find a domain": [
+		"도메인 찾기"
+	],
+	"Find on-page SEO issues.": [
+		"온페이지 SEO 문제를 찾습니다."
+	],
+	"Find what slows a page down.": [
+		"페이지를 느리게 하는 원인을 찾습니다."
+	],
 	"Finish activating hosting on WordPress.com before publishing.": [
 		"발행하기 전에 워드프레스닷컴에서 호스팅 활성화를 완료하세요."
+	],
+	"For this chat.": [
+		"이 채팅에 적용됩니다."
+	],
+	"Free": [
+		"무료"
+	],
+	"Free allowance": [
+		"무료 제공량"
+	],
+	"Free up disk space to export this database": [
+		"이 데이터베이스를 내보내려면 디스크 공간을 확보하세요"
+	],
+	"Free up disk space to export this site": [
+		"이 사이트를 내보내려면 디스크 공간을 확보하세요"
 	],
 	"Gemini API key": [
 		"Gemini API 키"
@@ -338,8 +872,14 @@
 	"Generating static site…": [
 		"정적 사이트 생성 중..."
 	],
+	"Get ready to chat": [
+		"채팅 준비하기"
+	],
 	"Get site info": [
 		"사이트 정보 가져오기"
+	],
+	"Getting started": [
+		"시작하기"
 	],
 	"Getting your sign-in code…": [
 		"로그인 코드 가져오는 중..."
@@ -350,11 +890,44 @@
 	"GitHub sign-in was declined.": [
 		"GitHub 로그인이 거부되었습니다."
 	],
+	"Give it a moment, then try again.": [
+		"잠시 후 다시 시도하세요."
+	],
+	"Google Gemini API key": [
+		"Google Gemini API 키"
+	],
 	"Google rejected this API key. Check the key and try again.": [
 		"Google에서 이 API 키를 거부했습니다. 키를 확인하고 다시 시도하세요."
 	],
 	"Green Dolphin Street": [
 		"그린 돌핀 스트리트"
+	],
+	"Grok Build": [
+		"Grok Build"
+	],
+	"Grok sign-in could not be started. Try again.": [
+		"Grok 로그인을 시작할 수 없습니다. 다시 시도하세요."
+	],
+	"Grok sign-in was declined.": [
+		"Grok 로그인이 거부되었습니다."
+	],
+	"Group related sites in your sidebar.": [
+		"사이드바에서 관련 사이트를 그룹화하세요."
+	],
+	"Group sites by client or project.": [
+		"고객 또는 프로젝트별로 사이트를 그룹화하세요."
+	],
+	"Help improve WordPress Studio": [
+		"워드프레스 스튜디오 개선에 참여"
+	],
+	"Herdr": [
+		"Herdr"
+	],
+	"Hide WordPress admin bar by default": [
+		"워드프레스 관리자 표시줄 기본적으로 숨기기"
+	],
+	"Hide chat": [
+		"채팅 숨기기"
 	],
 	"Hide device toolbar": [
 		"기기 도구 모음 숨기기"
@@ -365,8 +938,14 @@
 	"Hide recent chats": [
 		"최근 채팅 숨기기"
 	],
-	"Hints": [
-		"힌트"
+	"High": [
+		"높음"
+	],
+	"Host": [
+		"호스트"
+	],
+	"Hosting": [
+		"호스팅"
 	],
 	"Hosting providers": [
 		"호스팅 제공업체"
@@ -374,8 +953,26 @@
 	"Hostname of the preview site": [
 		"미리보기 사이트의 호스트 이름"
 	],
+	"Hosts": [
+		"호스트"
+	],
 	"Image annotation": [
 		"이미지 주석"
+	],
+	"Image generation": [
+		"이미지 생성"
+	],
+	"Image generation provider": [
+		"이미지 생성 제공업체"
+	],
+	"Import a database into %s?": [
+		"%s(으)로 데이터베이스를 가져올까요?"
+	],
+	"Import content into %s?": [
+		"%s(으)로 콘텐츠를 가져올까요?"
+	],
+	"Import database": [
+		"데이터베이스 가져오기"
 	],
 	"Import media": [
 		"미디어 가져오기"
@@ -383,11 +980,11 @@
 	"Import site": [
 		"사이트 가져오기"
 	],
+	"Insert a new line": [
+		"새 줄 삽입"
+	],
 	"Inspect design": [
 		"디자인 검사"
-	],
-	"Install [Claude Code](https://code.claude.com/docs/en/setup), if you don’t have it yet.": [
-		"아직 없다면 [Claude Code](https://code.claude.com/docs/en/setup)를 설치하세요."
 	],
 	"Install plugin": [
 		"플러그인 설치"
@@ -398,35 +995,68 @@
 	"Install theme": [
 		"테마 설치"
 	],
+	"Instruction files": [
+		"지침 파일"
+	],
+	"Instructions for new chats": [
+		"새 채팅용 지침"
+	],
 	"Interface theme": [
 		"인터페이스 테마"
+	],
+	"Invited people": [
+		"초대한 사용자"
+	],
+	"Keep creating": [
+		"계속 만들기"
+	],
+	"Keep one site expanded at a time": [
+		"한 번에 하나의 사이트만 펼치기"
+	],
+	"Last updated on %s": [
+		"%s에 마지막으로 업데이트됨"
+	],
+	"Latest (automatic)": [
+		"최신(자동)"
+	],
+	"Learn more about SSH": [
+		"SSH에 대해 자세히 알아보기"
+	],
+	"Less than %s": [
+		"%s 미만"
 	],
 	"Liberate": [
 		"사이트 이전"
 	],
+	"Linked from ~/.agents/skills": [
+		"~/.agents/skills에서 연결됨"
+	],
 	"List": [
 		"목록"
 	],
-	"List connected remote sites": [
-		"연결된 원격 사이트 목록"
-	],
 	"List previews": [
-		"미리보기 목록"
+		"미리보기 나열"
 	],
 	"Load skill": [
 		"스킬 로드"
 	],
-	"Loading Blueprint…": [
-		"청사진 로드 중..."
+	"Loading AI credit balance…": [
+		"AI 크레딧 잔액 로드 중…"
 	],
 	"Loading file…": [
 		"파일 로드 중..."
 	],
-	"Log in to WordPress.com to sync sites.": [
-		"사이트를 동기화하려면 워드프레스닷컴에 로그인하세요."
+	"Local changes": [
+		"로컬 변경 사항"
 	],
-	"Manage AI credits": [
-		"AI 크레딧 관리"
+	"Lookbook post": [
+		"룩북 글"
+	],
+	"Low": [
+		"낮음"
+	],
+	"Make a change": [
+		"변경해 보기"
 	],
 	"Manage cache": [
 		"캐시 관리"
@@ -434,20 +1064,38 @@
 	"Manage content": [
 		"콘텐츠 관리"
 	],
+	"Manage credits": [
+		"크레딧 관리"
+	],
+	"Manage domains": [
+		"도메인 관리"
+	],
 	"Manage media": [
 		"미디어 관리"
 	],
 	"Manage menus": [
 		"메뉴 관리"
 	],
+	"Manage models": [
+		"모델 관리"
+	],
+	"Manage models…": [
+		"모델 관리…"
+	],
+	"Manage on Spacefast": [
+		"Spacefast에서 관리"
+	],
 	"Manage plugins": [
 		"플러그인 관리"
 	],
-	"Manage sharing": [
-		"공유 관리"
-	],
 	"Manage site options": [
 		"사이트 옵션 관리"
+	],
+	"Manage sites": [
+		"사이트 관리"
+	],
+	"Manage sites and run WP-CLI from your terminal.": [
+		"터미널에서 사이트를 관리하고 WP-CLI를 실행합니다."
 	],
 	"Manage terms": [
 		"용어 관리"
@@ -461,35 +1109,101 @@
 	"Manage users": [
 		"사용자 관리"
 	],
+	"Manage your provider connections and choose which models to pin.": [
+		"제공업체 연결을 관리하고 고정할 모델을 선택하세요."
+	],
 	"Manual MCP setup": [
 		"수동 MCP 설정"
+	],
+	"Mark up a page in your browser.": [
+		"브라우저에서 페이지에 표시를 남깁니다."
+	],
+	"Message actions": [
+		"메시지 작업"
 	],
 	"Meta API key": [
 		"Meta API 키"
 	],
-	"Meta is limiting requests on your API key. Try again shortly, or check your limits at dev.meta.ai.": [
-		"Meta에서 API 키의 요청을 제한하고 있습니다. 잠시 후 다시 시도하거나 dev.meta.ai에서 한도를 확인하세요."
-	],
 	"Meta rejected this API key. Check the key and try again.": [
 		"Meta에서 이 API 키를 거부했습니다. 키를 확인하고 다시 시도하세요."
+	],
+	"Migrate a site to WordPress.": [
+		"사이트를 워드프레스로 마이그레이션합니다."
+	],
+	"Model providers": [
+		"모델 제공업체"
 	],
 	"Mood Indigo": [
 		"무드 인디고"
 	],
+	"More chat actions": [
+		"더 많은 채팅 작업"
+	],
+	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
+		"자동 업데이트를 활성화하려면 워드프레스 스튜디오를 응용프로그램 폴더로 이동하세요."
+	],
+	"Move down": [
+		"아래로 이동"
+	],
+	"Move up": [
+		"위로 이동"
+	],
+	"Needs credits": [
+		"크레딧 필요"
+	],
 	"New WordPress Studio Site": [
 		"새 워드프레스 스튜디오 사이트"
+	],
+	"New chat in %s": [
+		"%s의 새 채팅"
+	],
+	"New chat ready": [
+		"새 채팅 준비됨"
+	],
+	"New chats": [
+		"새 채팅"
+	],
+	"New section": [
+		"새 섹션"
+	],
+	"New skill": [
+		"새 스킬"
 	],
 	"New tab": [
 		"새 탭"
 	],
+	"No WordPress.com AI credits left": [
+		"남은 워드프레스닷컴 AI 크레딧 없음"
+	],
 	"No design system is available for this theme.": [
 		"이 테마에 사용할 수 있는 디자인 시스템이 없습니다."
+	],
+	"No files are available to choose.": [
+		"선택할 수 있는 파일이 없습니다."
 	],
 	"No matching sites.": [
 		"일치하는 사이트가 없습니다."
 	],
+	"No models found.": [
+		"모델을 찾을 수 없습니다."
+	],
 	"No providers": [
 		"제공업체 없음"
+	],
+	"No queued messages. Use /queue followed by a message.": [
+		"대기 중인 메시지가 없습니다. /queue 뒤에 메시지를 입력하세요."
+	],
+	"No skills found": [
+		"스킬을 찾을 수 없음"
+	],
+	"Not answered": [
+		"답변하지 않음"
+	],
+	"Nothing to push at these --include-only paths: %s. Paths are relative to wp-content, such as themes/my-theme.": [
+		"다음 --include-only 경로에 푸시할 항목이 없습니다. %s. 경로는 wp-content 기준입니다(예: themes/my-theme)."
+	],
+	"Only push these paths from the selection made with --options, relative to wp-content, such as themes/my-theme": [
+		"--options로 선택한 항목 중 이 경로만 푸시합니다. 경로는 wp-content 기준입니다(예: themes/my-theme)"
 	],
 	"Open %s settings": [
 		"%s 설정 열기"
@@ -497,17 +1211,50 @@
 	"Open Folder…": [
 		"폴더 열기..."
 	],
+	"Open Settings": [
+		"설정 열기"
+	],
 	"Open a site or Blueprint": [
 		"사이트 또는 청사진 열기"
 	],
 	"Open annotation browser": [
 		"주석 브라우저 열기"
 	],
+	"Open chat": [
+		"채팅 열기"
+	],
 	"Open email log": [
 		"이메일 로그 열기"
 	],
+	"Open folder": [
+		"폴더 열기"
+	],
+	"Open keyboard shortcuts": [
+		"키보드 단축키 열기"
+	],
+	"Open link in browser": [
+		"브라우저에서 링크 열기"
+	],
+	"Open link in new tab": [
+		"새 탭에서 링크 열기"
+	],
 	"Open on GitHub": [
 		"GitHub에서 열기"
+	],
+	"Open preview: %s": [
+		"미리보기 열기: %s"
+	],
+	"Open the Publish panel to try the pull again.": [
+		"공개 패널을 열어 끌어오기를 다시 시도하세요."
+	],
+	"Open the sidebar": [
+		"사이드바 열기"
+	],
+	"Open the sidebar to find your sites and start your next idea.": [
+		"사이드바를 열어 사이트를 찾고 다음 아이디어를 시작하세요."
+	],
+	"OpenAI API": [
+		"OpenAI API"
 	],
 	"OpenAI API key": [
 		"OpenAI API 키"
@@ -515,11 +1262,44 @@
 	"OpenAI rejected this API key. Check the key and try again.": [
 		"OpenAI에서 이 API 키를 거부했습니다. 키를 확인하고 다시 시도하세요."
 	],
+	"OpenRouter API key": [
+		"OpenRouter API 키"
+	],
+	"OpenRouter sign-in could not be completed. Try again.": [
+		"OpenRouter 로그인을 완료할 수 없습니다. 다시 시도하세요."
+	],
+	"Options for %s": [
+		"%s 옵션"
+	],
+	"Options for Sites": [
+		"사이트 옵션"
+	],
+	"Other agents": [
+		"다른 에이전트"
+	],
+	"Other files": [
+		"기타 파일"
+	],
+	"Other models": [
+		"기타 모델"
+	],
+	"Overwrite": [
+		"덮어쓰기"
+	],
+	"Paid plan": [
+		"유료 요금제"
+	],
 	"Parent folder": [
 		"상위 폴더"
 	],
-	"Paste the token it prints. Usage counts against your Claude plan.": [
-		"출력된 토큰을 붙여넣으세요. 사용량은 Claude 요금제에서 차감됩니다."
+	"Paste API key": [
+		"API 키 붙여넣기"
+	],
+	"Paste OAuth token": [
+		"OAuth 토큰 붙여넣기"
+	],
+	"Pause queue": [
+		"대기열 일시 중지"
 	],
 	"Pending annotation": [
 		"대기 중인 주석"
@@ -527,26 +1307,89 @@
 	"Performance audit": [
 		"성능 감사"
 	],
+	"Pick at least one model OpenRouter offers.": [
+		"OpenRouter에서 제공하는 모델을 하나 이상 선택하세요."
+	],
+	"Pick at least one model.": [
+		"모델을 하나 이상 선택하세요."
+	],
 	"Pick design": [
 		"디자인 선택"
+	],
+	"Pin %s": [
+		"%s 고정"
+	],
+	"Pin %s to toolbar": [
+		"도구 모음에 %s 고정"
+	],
+	"Pinned models": [
+		"고정된 모델"
+	],
+	"Plan": [
+		"요금제"
+	],
+	"Plan ended": [
+		"요금제 종료됨"
+	],
+	"Point out a change on the preview.": [
+		"미리보기에서 변경할 부분을 가리킵니다."
+	],
+	"Point, select, or draw": [
+		"가리키거나, 선택하거나, 그리기"
+	],
+	"Port": [
+		"포트"
+	],
+	"Posts, pages, and settings": [
+		"글, 페이지 및 설정"
 	],
 	"Present design options": [
 		"디자인 옵션 제시"
 	],
+	"Preview expiration": [
+		"미리보기 만료"
+	],
+	"Preview limit reached": [
+		"미리보기 한도에 도달함"
+	],
+	"Preview link is not available yet. Please try again.": [
+		"미리보기 링크를 아직 사용할 수 없습니다. 다시 시도해 주세요."
+	],
+	"Preview links": [
+		"미리보기 링크"
+	],
+	"Preview links expire after about a week without an update.": [
+		"미리보기 링크는 업데이트 없이 약 일주일이 지나면 만료됩니다."
+	],
+	"Preview of %s": [
+		"%s 미리보기"
+	],
+	"Preview ready": [
+		"미리보기 준비됨"
+	],
 	"Preview site not found": [
 		"미리보기 사이트를 찾을 수 없음"
+	],
+	"Preview updated": [
+		"미리보기 업데이트됨"
+	],
+	"Previews": [
+		"미리보기"
 	],
 	"Project tools": [
 		"프로젝트 도구"
 	],
-	"Publish a static copy of your site to a Spacefast Space. Forms, comments and other features that need WordPress running won’t work in the copy.": [
-		"사이트의 정적 사본을 Spacefast Space에 발행합니다. 양식, 댓글 등 워드프레스가 실행되어야 하는 기능은 사본에서 작동하지 않습니다."
+	"Publish a static copy of your WordPress site.": [
+		"워드프레스 사이트의 정적 사본을 공개합니다."
 	],
-	"Publish a static copy of your sites to a Spacefast Space.": [
-		"사이트의 정적 사본을 Spacefast Space에 발행합니다."
+	"Publish to %s again?": [
+		"%s에 다시 공개할까요?"
 	],
 	"Publish to Spacefast": [
 		"Spacefast에 발행"
+	],
+	"Publish to WordPress.com or Pressable.": [
+		"워드프레스닷컴 또는 프레서블에 공개합니다."
 	],
 	"Publishing and pulling require a supported WordPress.com or Pressable website.": [
 		"발행하고 끌어오려면 지원되는 워드프레스닷컴 또는 Pressable 웹사이트가 필요합니다."
@@ -554,17 +1397,41 @@
 	"Publishing changes…": [
 		"변경 사항 발행 중..."
 	],
-	"Pull preview": [
-		"미리보기 끌어오기"
+	"Pull %1$s into \"%2$s\"": [
+		"%1$s을(를) \"%2$s\"(으)로 끌어오기"
+	],
+	"Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.": [
+		"Reprint로 워드프레스닷컴 사이트를 끌어옵니다. 대신 Jetpack Backup에서 끌어오려면 이 옵션을 끄세요."
 	],
 	"Pull site": [
 		"사이트 끌어오기"
 	],
-	"Pulling the preview replaces the changes made here.": [
-		"미리보기를 끌어오면 여기에서 변경한 내용이 대체됩니다."
+	"Pull with Reprint": [
+		"Reprint로 끌어오기"
+	],
+	"Purchased WordPress.com AI credits never expire.": [
+		"구매한 워드프레스닷컴 AI 크레딧은 만료되지 않습니다."
+	],
+	"Purchased credits": [
+		"구매한 크레딧"
+	],
+	"Push \"%1$s\" to %2$s": [
+		"\"%1$s\"을(를) %2$s에 푸시"
+	],
+	"Push and pull changes using your SSH key. The server must run PHP.": [
+		"SSH 키를 사용하여 변경 사항을 푸시하고 끌어옵니다. 서버에서 PHP가 실행되어야 합니다."
 	],
 	"Push site": [
 		"사이트 푸시"
+	],
+	"Queue a message or manage queued work": [
+		"메시지를 대기열에 추가하거나 대기 중인 작업 관리"
+	],
+	"Queue paused · /queue to manage": [
+		"대기열 일시 중지됨 · /queue로 관리"
+	],
+	"Queued message %d": [
+		"대기 중인 메시지 %d"
 	],
 	"Read": [
 		"읽기"
@@ -578,11 +1445,17 @@
 	"Read site title": [
 		"사이트 제목 읽기"
 	],
+	"Receipts": [
+		"영수증"
+	],
 	"Recent chats": [
 		"최근 채팅"
 	],
 	"Recent pages": [
 		"최근 페이지"
+	],
+	"Reconnect to send your first prompt.": [
+		"첫 프롬프트를 보내려면 다시 연결하세요."
 	],
 	"Refresh preview": [
 		"미리보기 새로 고침"
@@ -593,14 +1466,77 @@
 	"Remote environment: %s": [
 		"원격 환경: %s"
 	],
-	"Remove Blueprint": [
-		"청사진 제거"
+	"Remove reply": [
+		"답글 제거"
+	],
+	"Removing these sites deletes their chats and shared previews.": [
+		"이 사이트들을 제거하면 해당 채팅과 공유된 미리보기가 삭제됩니다."
+	],
+	"Removing this site deletes its chats and shared previews.": [
+		"이 사이트를 제거하면 해당 채팅과 공유된 미리보기가 삭제됩니다."
+	],
+	"Rename section": [
+		"섹션 이름 바꾸기"
+	],
+	"Renew": [
+		"갱신"
+	],
+	"Renew your plan": [
+		"요금제 갱신"
+	],
+	"Reorder %s": [
+		"%s 순서 변경"
+	],
+	"Reorder queued message %d": [
+		"대기 중인 메시지 %d 순서 변경"
+	],
+	"Reorder the models you want quick access to in the composer.": [
+		"작성기에서 빠르게 사용할 모델의 순서를 변경하세요."
+	],
+	"Replace %s?": [
+		"%s을(를) 교체할까요?"
+	],
+	"Replace API key…": [
+		"API 키 교체…"
+	],
+	"Replace content on %s?": [
+		"%s의 콘텐츠를 교체할까요?"
+	],
+	"Replace local site": [
+		"로컬 사이트 교체"
+	],
+	"Replace preview": [
+		"미리보기 교체"
+	],
+	"Replace selected content": [
+		"선택한 콘텐츠 교체"
+	],
+	"Replace token…": [
+		"토큰 교체…"
+	],
+	"Replaces in the local site: %s": [
+		"로컬 사이트에서 교체되는 항목: %s"
+	],
+	"Replaces on the remote site: %s": [
+		"원격 사이트에서 교체되는 항목: %s"
+	],
+	"Reply": [
+		"답글"
+	],
+	"Reply to a message": [
+		"메시지에 답글 달기"
+	],
+	"Reply to an earlier message": [
+		"이전 메시지에 답글 달기"
+	],
+	"Replying to: %s": [
+		"답글 대상: %s"
 	],
 	"Report an issue on GitHub": [
 		"GitHub에서 문제 신고"
 	],
-	"Request a feature or report a bug.": [
-		"기능을 요청하거나 버그를 신고하세요."
+	"Reset the theme, accent color, intensity, and contrast.": [
+		"테마, 강조 색상, 강도, 대비를 초기화합니다."
 	],
 	"Resize panel": [
 		"패널 크기 조정"
@@ -610,6 +1546,18 @@
 	],
 	"Responsive preview": [
 		"반응형 미리보기"
+	],
+	"Restart to update": [
+		"재시작하여 업데이트"
+	],
+	"Restricted": [
+		"제한됨"
+	],
+	"Resume queue": [
+		"대기열 재개"
+	],
+	"Retry queue": [
+		"대기열 다시 시도"
 	],
 	"Rotate to landscape": [
 		"가로 방향으로 회전"
@@ -623,6 +1571,9 @@
 	"Run": [
 		"실행"
 	],
+	"Run %s to use it, so it updates with the app": [
+		"%s을(를) 실행하면 해당 명령을 사용하게 되어 앱과 함께 업데이트됩니다"
+	],
 	"Run WordPress code": [
 		"워드프레스 코드 실행"
 	],
@@ -632,14 +1583,41 @@
 	"Run task": [
 		"작업 실행"
 	],
-	"Run this in a terminal, then sign in with your Claude account:": [
-		"터미널에서 다음을 실행한 다음 Claude 계정으로 로그인하세요:"
+	"Runtime": [
+		"런타임"
 	],
 	"SEO audit": [
 		"SEO 감사"
 	],
-	"Save annotation (Enter)": [
-		"주석 저장(Enter)"
+	"SSH key": [
+		"SSH 키"
+	],
+	"Save Image As…": [
+		"이미지를 다른 이름으로 저장…"
+	],
+	"Save image": [
+		"이미지 저장"
+	],
+	"Save steps for a recurring task.": [
+		"반복 작업의 단계를 저장합니다."
+	],
+	"Screenshot": [
+		"스크린샷"
+	],
+	"Search models": [
+		"모델 검색"
+	],
+	"Search skills": [
+		"스킬 검색"
+	],
+	"Section": [
+		"섹션"
+	],
+	"Section name": [
+		"섹션 이름"
+	],
+	"Select a connected site": [
+		"연결된 사이트 선택"
 	],
 	"Select an email to read it.": [
 		"읽을 이메일을 선택하세요."
@@ -647,20 +1625,110 @@
 	"Selected area": [
 		"선택한 영역"
 	],
-	"Show chat beside the panel when starting a site.": [
-		"사이트를 시작할 때 패널 옆에 채팅을 표시합니다."
+	"Send annotations together": [
+		"주석 함께 보내기"
+	],
+	"Send changes one at a time": [
+		"변경 사항을 하나씩 보내기"
+	],
+	"Send or remove an annotation to add another": [
+		"다른 주석을 추가하려면 기존 주석을 보내거나 제거하세요"
+	],
+	"Send your note": [
+		"메모 보내기"
+	],
+	"Sending message": [
+		"메시지 보내는 중"
+	],
+	"Server": [
+		"서버"
+	],
+	"Server address": [
+		"서버 주소"
+	],
+	"Setting up WordPress…": [
+		"워드프레스 설정 중..."
+	],
+	"Setting up the pulled site…": [
+		"끌어온 사이트 설정 중…"
+	],
+	"Share a preview to get feedback, or publish your site so anyone can discover it.": [
+		"미리보기를 공유하여 피드백을 받거나, 누구나 찾을 수 있도록 사이트를 공개하세요."
+	],
+	"Share ideas and report problems with the WordPress Studio team.": [
+		"아이디어를 공유하고 문제를 워드프레스 스튜디오 팀에 보고하세요."
+	],
+	"Share ideas or report bugs.": [
+		"아이디어를 공유하거나 버그를 신고합니다."
+	],
+	"Share usage data": [
+		"사용 데이터 공유"
+	],
+	"Share usage statistics": [
+		"사용 통계 공유"
+	],
+	"Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.": [
+		"사용하는 기능에 대한 사용 통계를 공유합니다. 워드프레스닷컴에 로그인한 경우 이 통계는 계정에 연결됩니다."
+	],
+	"Share usage statistics. When you're logged in to WordPress.com, stats are linked to your account.": [
+		"사용 통계를 공유합니다. 워드프레스닷컴에 로그인한 경우 통계는 계정에 연결됩니다."
+	],
+	"Show WordPress admin bar by default": [
+		"워드프레스 관리자 표시줄 기본적으로 표시"
+	],
+	"Show chat when a site starts": [
+		"사이트가 시작되면 채팅 표시"
 	],
 	"Show device toolbar": [
 		"기기 도구 모음 표시"
 	],
+	"Show fewer": [
+		"간략히 보기"
+	],
+	"Show or hide the side panel.": [
+		"사이드 패널을 표시하거나 숨깁니다."
+	],
 	"Show panel": [
 		"패널 표시"
 	],
-	"Sign in with ChatGPT or use an OpenAI API key.": [
-		"ChatGPT로 로그인하거나 OpenAI API 키를 사용하세요."
+	"Show which site would be overwritten and with what, without pushing": [
+		"푸시하지 않고, 어떤 사이트를 무엇으로 덮어쓰게 되는지 표시"
 	],
-	"Sign in with a GitHub account that has Copilot access.": [
-		"Copilot 액세스 권한이 있는 GitHub 계정으로 로그인하세요."
+	"Show which site would be pulled and what it would replace, without pulling": [
+		"끌어오지 않고, 어떤 사이트를 끌어오며 무엇을 교체하게 되는지 표시"
+	],
+	"Sign in for free starter AI credits.": [
+		"로그인하여 무료 스타터 AI 크레딧을 받으세요."
+	],
+	"Sign in or create a free account to start making changes to your site through chat.": [
+		"로그인하거나 무료 계정을 만들어 채팅으로 사이트를 변경해 보세요."
+	],
+	"Sign in to ChatGPT in your browser, then return to WordPress Studio.": [
+		"브라우저에서 ChatGPT에 로그인한 후 워드프레스 스튜디오로 돌아오세요."
+	],
+	"Sign in with ChatGPT": [
+		"ChatGPT로 로그인"
+	],
+	"Sign in with Grok Build": [
+		"Grok Build로 로그인"
+	],
+	"Sign in with OpenRouter": [
+		"OpenRouter로 로그인"
+	],
+	"Sign in with OpenRouter…": [
+		"OpenRouter로 로그인…"
+	],
+	"Sign in with your AI subscription or start with WordPress.com. Chat to make changes.": [
+		"AI 구독으로 로그인하거나 워드프레스닷컴으로 시작하세요. 채팅으로 변경 사항을 적용할 수 있습니다."
+	],
+	"Sign out": [
+		"로그아웃"
+	],
+	"Signing in replaces the connected OpenAI API key.": [
+		"로그인하면 연결된 OpenAI API 키가 교체됩니다."
+	],
+	"Signing in replaces the connected xAI API key.": [
+		"로그인하면 연결된 xAI API 키가 교체됩니다."
 	],
 	"Signing in was declined.": [
 		"로그인이 거부되었습니다."
@@ -671,11 +1739,32 @@
 	"Site folder": [
 		"사이트 폴더"
 	],
-	"Site folder is required.": [
-		"사이트 폴더는 필수입니다."
+	"Site link copied": [
+		"사이트 링크 복사됨"
+	],
+	"Site setup didn’t finish": [
+		"사이트 설정이 완료되지 않음"
 	],
 	"Sites could not be loaded. Check your internet connection and try again.": [
 		"사이트를 로드할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요."
+	],
+	"Skill details": [
+		"스킬 상세 정보"
+	],
+	"Skill library": [
+		"스킬 라이브러리"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to WordPress Studio.": [
+		"다른 에이전트가 사용하는 폴더인 ~/.agents/skills에 있는 스킬입니다. 스킬을 켜면 워드프레스 스튜디오에 추가됩니다."
+	],
+	"Skills list": [
+		"스킬 목록"
+	],
+	"Skip tour": [
+		"둘러보기 건너뛰기"
+	],
+	"Slash": [
+		"슬래시"
 	],
 	"Spacefast sign-in was declined.": [
 		"Spacefast 로그인이 거부되었습니다."
@@ -683,20 +1772,47 @@
 	"Split view": [
 		"분할 보기"
 	],
+	"Start a new chat with %s?": [
+		"%s(으)로 새 채팅을 시작할까요?"
+	],
+	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
+		"처음부터 시작하거나, 디자인을 사용해 보거나, 기존 사이트를 워드프레스 스튜디오로 가져오세요. 다른 사이트를 만들지 않고도 둘러볼 수 있습니다."
+	],
 	"Start here": [
 		"여기에서 시작"
 	],
-	"Start signing in to Spacefast again.": [
-		"Spacefast 로그인을 처음부터 다시 시작하세요."
+	"Start new chat": [
+		"새 채팅 시작"
 	],
-	"Start signing in with ChatGPT again.": [
-		"ChatGPT 로그인을 처음부터 다시 시작하세요."
+	"Start sites when you send a message.": [
+		"메시지를 보낼 때 사이트를 시작합니다."
 	],
-	"Start signing in with GitHub again.": [
-		"GitHub 로그인을 처음부터 다시 시작하세요."
+	"Start the site when you send a message": [
+		"메시지를 보낼 때 사이트 시작"
+	],
+	"Start with a blueprint": [
+		"설계도로 시작"
+	],
+	"Start with this design, then tell WordPress Studio what you’d like to change.": [
+		"이 디자인으로 시작한 다음 변경하고 싶은 내용을 워드프레스 스튜디오에 알려주세요."
+	],
+	"Start with this site": [
+		"이 사이트로 시작"
+	],
+	"Start your model server with at least one model, then enter its address.": [
+		"하나 이상의 모델로 모델 서버를 시작한 후 서버 주소를 입력하세요."
+	],
+	"Starting and stopping sites": [
+		"사이트 시작 및 중지"
+	],
+	"Static Site Importer cleanup failed. The imported site and staged import were preserved.": [
+		"Static Site Importer 정리에 실패했습니다. 가져온 사이트와 스테이징된 가져오기가 유지되었습니다."
 	],
 	"Static export failed: %s": [
 		"정적 내보내기 실패: %s"
+	],
+	"Steer": [
+		"방향 조정"
 	],
 	"Stop annotating": [
 		"주석 달기 중지"
@@ -704,62 +1820,218 @@
 	"Swing Time": [
 		"스윙 타임"
 	],
-	"Taxonomist": [
-		"카테고리 정리"
+	"Switch ChatGPT account…": [
+		"ChatGPT 계정 전환…"
+	],
+	"Switch GitHub account…": [
+		"GitHub 계정 전환…"
+	],
+	"Switch Grok Build account…": [
+		"Grok Build 계정 전환…"
+	],
+	"Switch OpenRouter account…": [
+		"OpenRouter 계정 전환…"
+	],
+	"Switch between Ask and Auto for actions that delete or replace your work": [
+		"작업물을 삭제하거나 교체하는 작업에 대해 묻기 모드와 자동 모드 간 전환"
+	],
+	"Switch providers": [
+		"제공업체 전환"
+	],
+	"Switch to API key…": [
+		"API 키로 전환…"
+	],
+	"Switch to ChatGPT…": [
+		"ChatGPT로 전환…"
+	],
+	"Switch to Claude subscription…": [
+		"Claude 구독으로 전환…"
+	],
+	"Switch to Grok Build…": [
+		"Grok Build로 전환…"
+	],
+	"Switch to your local copy.": [
+		"로컬 복사본으로 전환합니다."
+	],
+	"Sync your site with your own server.": [
+		"사이트를 자체 서버와 동기화합니다."
+	],
+	"Take a tour": [
+		"둘러보기"
 	],
 	"Team": [
 		"팀"
 	],
+	"Tell WordPress Studio what you have in mind and see it take shape. Add pages, refresh your design, or update words and images.": [
+		"생각하고 있는 것을 워드프레스 스튜디오에 알려주고 구체화되는 모습을 확인하세요. 페이지를 추가하거나, 디자인을 새롭게 바꾸거나, 문구와 이미지를 업데이트할 수 있습니다."
+	],
+	"Tell us what happened or what you’d like to improve.": [
+		"어떤 일이 있었는지 또는 무엇을 개선하고 싶은지 알려주세요."
+	],
 	"The GitHub sign-in expired. Try again.": [
 		"GitHub 로그인이 만료되었습니다. 다시 시도하세요."
+	],
+	"The Grok sign-in expired. Try again.": [
+		"Grok 로그인이 만료되었습니다. 다시 시도하세요."
+	],
+	"The OAuth token is valid for one year. Usage counts toward your Claude subscription.": [
+		"OAuth 토큰은 1년간 유효합니다. 사용량은 Claude 구독에 포함되어 계산됩니다."
+	],
+	"The SSH connection to %s closed unexpectedly.": [
+		"%s에 대한 SSH 연결이 예기치 않게 종료되었습니다."
+	],
+	"The SSH user and server.": [
+		"SSH 사용자 및 서버입니다."
 	],
 	"The Spacefast sign-in expired. Try again.": [
 		"Spacefast 로그인이 만료되었습니다. 다시 시도하세요."
 	],
+	"The affected chats are still selected. Try updating them again.": [
+		"영향을 받은 채팅이 여전히 선택되어 있습니다. 다시 업데이트해 보세요."
+	],
+	"The description is too long.": [
+		"설명이 너무 깁니다."
+	],
+	"The files and database from %s will overwrite your local site. Any local changes will be lost.": [
+		"%s의 파일과 데이터베이스가 로컬 사이트를 덮어씁니다. 로컬 변경 사항은 모두 사라집니다."
+	],
+	"The importer did not write a receipt.": [
+		"가져오기 도구가 영수증을 작성하지 않았습니다."
+	],
+	"The instructions are too long.": [
+		"지침이 너무 깁니다."
+	],
+	"The models you turned on need credits.": [
+		"켜 놓은 모델에는 크레딧이 필요합니다."
+	],
+	"The name is too long.": [
+		"이름이 너무 깁니다."
+	],
+	"The name, the description and the instructions.": [
+		"이름, 설명 및 지침입니다."
+	],
+	"The preview link is invalid.": [
+		"미리보기 링크가 유효하지 않습니다."
+	],
+	"The preview site could not be built from the archive: %s": [
+		"아카이브에서 미리보기 사이트를 만들 수 없습니다. %s"
+	],
 	"The preview site has no preview link.": [
 		"미리보기 사이트에 미리보기 링크가 없습니다."
 	],
-	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
-		"이 GitHub 계정에는 Copilot 요금제가 없습니다. github.com/features/copilot에서 요금제를 선택하세요."
+	"The requested site is unavailable.": [
+		"요청한 사이트를 사용할 수 없습니다."
 	],
-	"This ZIP could not be read. Check that it is a valid zip file.": [
-		"이 ZIP을 읽을 수 없습니다. 유효한 zip 파일인지 확인하세요."
+	"The selected changes will be visible on the live site.": [
+		"선택한 변경 사항이 라이브 사이트에 표시됩니다."
 	],
-	"This folder is already associated with another Studio site. Choose a different local folder.": [
-		"이 폴더는 이미 다른 스튜디오 사이트와 연결되어 있습니다. 다른 로컬 폴더를 선택하세요."
+	"The site couldn’t restart.": [
+		"사이트를 재시작할 수 없습니다."
 	],
-	"This folder is already associated with another Studio site. Choose a different site name or local folder.": [
-		"이 폴더는 이미 다른 스튜디오 사이트와 연결되어 있습니다. 다른 사이트 이름이나 로컬 폴더를 선택하세요."
+	"The site was created, but its chat couldn’t start.": [
+		"사이트가 생성되었지만 해당 채팅을 시작할 수 없습니다."
 	],
-	"This is an Anthropic key. Add it to Anthropic instead.": [
-		"Anthropic 키입니다. 대신 Anthropic에 추가하세요."
+	"The site was removed from WordPress Studio. To finish, delete %s.": [
+		"사이트가 워드프레스 스튜디오에서 제거되었습니다. 마무리하려면 %s을(를) 삭제하세요."
+	],
+	"Themes": [
+		"테마"
+	],
+	"Themes and plugins can use the environment to adjust caching and debugging.": [
+		"테마와 플러그인은 환경에 따라 캐싱과 디버깅을 조정할 수 있습니다."
+	],
+	"These skills are available only on this site.": [
+		"이 스킬은 이 사이트에서만 사용할 수 있습니다."
+	],
+	"This SQL file can overwrite data in the site’s database.": [
+		"이 SQL 파일은 사이트 데이터베이스의 데이터를 덮어쓸 수 있습니다."
+	],
+	"This WordPress export adds its posts, pages, terms, authors, and media to your site.": [
+		"이 워드프레스 내보내기 파일의 글, 페이지, 용어, 글쓴이, 미디어가 사이트에 추가됩니다."
+	],
+	"This also removes the linked folder from ~/.agents/skills, where your other agents use it. You can’t undo this.": [
+		"다른 에이전트가 사용하는 ~/.agents/skills에서 연결된 폴더도 함께 제거됩니다. 이 작업은 실행 취소할 수 없습니다."
+	],
+	"This backup will replace the site’s files and database.": [
+		"이 백업이 사이트의 파일과 데이터베이스를 교체합니다."
+	],
+	"This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.": [
+		"이 미리보기는 %s의 원본 테마 파일을 사용합니다. 편집 내용을 미리 보려면 사이트 편집기나 하위 테마를 사용하세요."
+	],
+	"This removes the expired preview from your list.": [
+		"만료된 미리보기가 목록에서 제거됩니다."
+	],
+	"This site is connected to several sites. Choose one with `--remote-site`: %s": [
+		"이 사이트는 여러 사이트에 연결되어 있습니다. `--remote-site`로 하나를 선택하세요. %s"
+	],
+	"This site is over %d GB. Select fewer files when publishing it back to WordPress.com.": [
+		"이 사이트는 %dGB를 초과합니다. 워드프레스닷컴에 다시 공개할 때 파일을 더 적게 선택하세요."
+	],
+	"This site will use PHP %s.": [
+		"이 사이트는 PHP %s 버전을 사용합니다."
 	],
 	"This website has been deleted. Choose another website.": [
 		"이 웹사이트는 삭제되었습니다. 다른 웹사이트를 선택하세요."
 	],
-	"This website needs a hosting plan that supports publishing from WordPress Studio.": [
-		"이 웹사이트에는 워드프레스 스튜디오에서 발행을 지원하는 호스팅 요금제가 필요합니다."
+	"This website needs a hosting plan that supports pulling into WordPress Studio.": [
+		"이 웹사이트에는 워드프레스 스튜디오로 끌어오기를 지원하는 호스팅 요금제가 필요합니다."
+	],
+	"Tidy up post categories.": [
+		"글 카테고리를 정리합니다."
+	],
+	"Tint intensity": [
+		"색조 강도"
 	],
 	"Token is required": [
 		"토큰이 필요합니다"
 	],
-	"Try downloading the update again.": [
-		"업데이트를 다시 다운로드해 보세요."
+	"Top up your credits": [
+		"크레딧 충전"
+	],
+	"Tour guide": [
+		"둘러보기 가이드 tour guide"
+	],
+	"Tour paused": [
+		"둘러보기 일시 중지됨"
+	],
+	"Try again. If it keeps failing, check your provider settings.": [
+		"다시 시도하세요. 계속 실패하면 제공업체 설정을 확인하세요."
 	],
 	"Try starting the chat again, or open your site.": [
 		"채팅을 다시 시작하거나 사이트를 여세요."
 	],
+	"Try starting the site again when this finishes.": [
+		"이 작업이 끝나면 사이트를 다시 시작해 보세요."
+	],
+	"Try stopping the site again when this finishes.": [
+		"이 작업이 끝나면 사이트를 다시 중지해 보세요."
+	],
+	"Turn off Auto (ask for confirmations)": [
+		"자동 모드 끄기(확인 요청)"
+	],
+	"Turn on Auto (skip confirmations)": [
+		"자동 모드 켜기(확인 건너뛰기)"
+	],
 	"Unable to open this folder.": [
 		"이 폴더를 열 수 없습니다."
 	],
-	"Unable to open this source.": [
-		"이 소스를 열 수 없습니다."
+	"Unpin %s": [
+		"%s 고정 해제"
 	],
-	"Unsupported backup file": [
-		"지원되지 않는 백업 파일"
+	"Unpin %s from toolbar": [
+		"도구 모음에서 %s 고정 해제"
+	],
+	"Up next · /queue to manage": [
+		"다음 차례 · /queue로 관리"
 	],
 	"Update %s": [
 		"%s 업데이트"
+	],
+	"Update WordPress Studio": [
+		"워드프레스 스튜디오 업데이트"
+	],
+	"Update WordPress Studio.": [
+		"워드프레스 스튜디오를 업데이트하세요."
 	],
 	"Update all plugins": [
 		"모든 플러그인 업데이트"
@@ -776,38 +2048,101 @@
 	"Uploading files…": [
 		"파일 업로드 중..."
 	],
-	"Usage is billed through your Anthropic account.": [
-		"사용량은 Anthropic 계정으로 청구됩니다."
+	"Uploads": [
+		"업로드"
 	],
-	"Usage is billed through your Google AI Studio project.": [
-		"사용량은 Google AI Studio 프로젝트로 청구됩니다."
+	"Usage data and your account": [
+		"사용 데이터 및 계정"
 	],
-	"Usage is billed through your Meta Model API account.": [
-		"사용량은 Meta Model API 계정으로 청구됩니다."
+	"Use %s models in chat.": [
+		"채팅에서 %s 모델을 사용합니다."
 	],
-	"Usage is billed through your OpenAI account.": [
-		"사용량은 OpenAI 계정으로 청구됩니다."
+	"Use Alt and the up or down arrow key to move this shortcut.": [
+		"Alt 키와 위쪽 또는 아래쪽 화살표 키를 사용하여 이 바로가기를 이동하세요."
 	],
-	"Use Gemini with a Gemini API key.": [
-		"Gemini API 키로 Gemini를 사용하세요."
+	"Use ChatGPT": [
+		"ChatGPT 사용"
 	],
-	"Use Muse models with your Meta API key.": [
-		"Meta API 키로 Muse 모델을 사용하세요."
+	"Use ChatGPT or an OpenAI API key.": [
+		"ChatGPT 또는 OpenAI API 키를 사용합니다."
 	],
-	"Use an Anthropic API key or a Claude subscription token.": [
-		"Anthropic API 키 또는 Claude 구독 토큰을 사용하세요."
+	"Use Claude with your subscription or an API key.": [
+		"구독 또는 API 키로 Claude를 사용합니다."
 	],
-	"Using ChatGPT plan": [
-		"ChatGPT 요금제 사용 중"
+	"Use Grok Build or an xAI API key.": [
+		"Grok Build 또는 xAI API 키를 사용합니다."
 	],
-	"Using Claude plan": [
-		"Claude 요금제 사용 중"
+	"Use Grok models in chat with your Grok Build subscription.": [
+		"Grok Build 구독으로 채팅에서 Grok 모델을 사용하세요."
 	],
-	"Using Copilot plan": [
-		"Copilot 요금제 사용 중"
+	"Use Select to click an element or drag across an area. Switch to Draw to circle or sketch what you’d like to change.": [
+		"선택을 사용하여 요소를 클릭하거나 영역을 드래그하세요. 그리기로 전환하면 변경하고 싶은 부분에 동그라미를 치거나 스케치할 수 있습니다."
+	],
+	"Use a Claude subscription": [
+		"Claude 구독 사용"
+	],
+	"Use a Claude token or an API key.": [
+		"Claude 토큰 또는 API 키를 사용합니다."
+	],
+	"Use a GitHub account with Copilot access.": [
+		"Copilot 접근 권한이 있는 GitHub 계정을 사용합니다."
+	],
+	"Use a subscription or API key.": [
+		"구독 또는 API 키를 사용합니다."
+	],
+	"Use an API key": [
+		"API 키 사용"
+	],
+	"Use an OpenAI API key.": [
+		"OpenAI API 키를 사용합니다."
+	],
+	"Use an xAI API key.": [
+		"xAI API 키를 사용합니다."
+	],
+	"Use custom instructions": [
+		"사용자 정의 지침 사용"
+	],
+	"Use models from your local server in chat.": [
+		"로컬 서버의 모델을 채팅에서 사용합니다."
+	],
+	"Use preview version": [
+		"미리보기 버전 사용"
+	],
+	"Use them to build and edit sites in WordPress Studio.": [
+		"워드프레스 스튜디오에서 사이트를 만들고 편집하는 데 사용하세요."
+	],
+	"Use your ChatGPT plan.": [
+		"ChatGPT 요금제를 사용합니다."
+	],
+	"Use your Gemini API key.": [
+		"Gemini API 키를 사용합니다."
+	],
+	"Use your Grok Build subscription.": [
+		"Grok Build 구독을 사용합니다."
+	],
+	"Use your OpenRouter credits.": [
+		"OpenRouter 크레딧을 사용합니다."
+	],
+	"Users aren’t published: posts by authors who aren’t users of the live site are credited to you.": [
+		"사용자는 공개되지 않습니다. 라이브 사이트의 사용자가 아닌 글쓴이의 글은 회원님이 작성한 것으로 표시됩니다."
+	],
+	"Using Grok Build": [
+		"Grok Build 사용"
+	],
+	"Using the preview will replace any edits on your local site.": [
+		"미리보기를 사용하면 로컬 사이트의 모든 편집 내용이 교체됩니다."
 	],
 	"Validate blocks": [
 		"블록 유효성 검사"
+	],
+	"View backups": [
+		"백업 보기"
+	],
+	"View site": [
+		"사이트 보기"
+	],
+	"View versions": [
+		"버전 보기"
 	],
 	"Visit previews": [
 		"미리보기 방문"
@@ -815,11 +2150,26 @@
 	"Visual Annotations": [
 		"시각적 주석"
 	],
+	"Wait for the current run to stop before resuming the queue.": [
+		"대기열을 재개하기 전에 현재 실행이 중지될 때까지 기다리세요."
+	],
+	"Waiting after an error": [
+		"오류 발생 후 대기 중"
+	],
 	"Waiting for %s": [
 		"%s 동안 대기 중"
 	],
 	"Waiting for approval…": [
 		"승인 대기 중..."
+	],
+	"When should agents use it?": [
+		"에이전트가 언제 사용해야 하나요?"
+	],
+	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
+		"워드프레스닷컴에 로그인한 경우 워드프레스 스튜디오가 새 사용 데이터를 계정에 연결합니다. 설정 → 일반에서 언제든지 공유를 끌 수 있습니다."
+	],
+	"WordPress Studio can’t close %s. Quit it yourself and try again.": [
+		"워드프레스 스튜디오가 %s을(를) 닫을 수 없습니다. 직접 종료한 후 다시 시도하세요."
 	],
 	"WordPress Studio could not download this backup.": [
 		"워드프레스 스튜디오에서 이 백업을 다운로드할 수 없습니다."
@@ -827,44 +2177,140 @@
 	"WordPress Studio could not open the email folder.": [
 		"워드프레스 스튜디오에서 이메일 폴더를 열 수 없습니다."
 	],
-	"WordPress Studio could not open the folder. Please try again.": [
-		"워드프레스 스튜디오에서 폴더를 열 수 없습니다. 다시 시도해 주세요."
-	],
 	"WordPress Studio could not open the site.": [
 		"워드프레스 스튜디오에서 사이트를 열 수 없습니다."
+	],
+	"WordPress Studio couldn’t check for changes on this preview. Replacing it will overwrite its files and database with your local copy.": [
+		"워드프레스 스튜디오가 이 미리보기의 변경 사항을 확인할 수 없습니다. 교체하면 미리보기의 파일과 데이터베이스를 로컬 복사본으로 덮어씁니다."
+	],
+	"WordPress Studio has a newer studio command: %1$s → %2$s": [
+		"워드프레스 스튜디오에 더 최신 studio 명령이 있습니다. %1$s → %2$s"
+	],
+	"WordPress Studio opens sites in this browser.": [
+		"워드프레스 스튜디오는 이 브라우저에서 사이트를 엽니다."
 	],
 	"WordPress Studio team": [
 		"워드프레스 스튜디오 팀"
 	],
+	"WordPress admin bar hidden by default.": [
+		"워드프레스 관리자 표시줄이 기본적으로 숨겨집니다."
+	],
+	"WordPress admin bar shown by default.": [
+		"워드프레스 관리자 표시줄이 기본적으로 표시됩니다."
+	],
+	"WordPress folder": [
+		"워드프레스 폴더"
+	],
+	"WordPress.com AI access": [
+		"워드프레스닷컴 AI 이용 권한"
+	],
+	"WordPress.com AI credits": [
+		"워드프레스닷컴 AI 크레딧"
+	],
+	"WordPress.com AI needs a payment method on file before you can send a message.": [
+		"메시지를 보내려면 워드프레스닷컴 AI에 결제 수단이 등록되어 있어야 합니다."
+	],
 	"WordPress.com API": [
 		"워드프레스닷컴 API"
+	],
+	"WordPress.com account": [
+		"워드프레스닷컴 계정"
 	],
 	"WordPress.com hosting": [
 		"워드프레스닷컴 호스팅"
 	],
+	"WordPress.com hosting actions": [
+		"워드프레스닷컴 호스팅 작업"
+	],
+	"Work with your WordPress": [
+		"내 워드프레스로 작업하기"
+	],
+	"Works on every site.": [
+		"모든 사이트에서 작동합니다."
+	],
 	"Workspace navigation": [
 		"작업 공간 탐색"
 	],
-	"You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.": [
-		"ChatGPT 요금제의 사용 한도에 도달했습니다. chatgpt.com/settings/usage에서 사용량을 관리하세요."
+	"You can also start with one of these designs. Change anything you like, from the words and photos to the layout.": [
+		"이 디자인 중 하나로 시작할 수도 있습니다. 문구와 사진부터 레이아웃까지 원하는 대로 변경하세요."
 	],
-	"You reached your Copilot plan’s usage limit. Manage usage at github.com/settings/copilot.": [
-		"Copilot 요금제의 사용 한도에 도달했습니다. github.com/settings/copilot에서 사용량을 관리하세요."
+	"You can attach up to %d images per message": [
+		"메시지당 이미지를 최대 %d개까지 첨부할 수 있습니다"
 	],
-	"Your ChatGPT plan can’t be used in WordPress Studio.": [
-		"사용 중인 ChatGPT 요금제는 워드프레스 스튜디오에서 사용할 수 없습니다."
+	"You can reconnect this site later. Its local and published content will stay as it is.": [
+		"나중에 이 사이트를 다시 연결할 수 있습니다. 로컬 콘텐츠와 공개된 콘텐츠는 그대로 유지됩니다."
 	],
-	"Your ChatGPT sign-in no longer works. Connect ChatGPT again in Settings.": [
-		"ChatGPT 로그인이 더 이상 유효하지 않습니다. 설정에서 ChatGPT를 다시 연결하세요."
+	"You got %s free AI credit": [
+		"무료 AI 크레딧 %s개를 받았습니다"
 	],
-	"Your Copilot plan doesn’t include this model. Pick another one, or turn it on at github.com/settings/copilot.": [
-		"사용 중인 Copilot 요금제에는 이 모델이 포함되어 있지 않습니다. 다른 모델을 선택하거나 github.com/settings/copilot에서 켜세요."
+	"Your Grok or X plan can’t be used in WordPress Studio.": [
+		"Grok 또는 X 요금제는 워드프레스 스튜디오에서 사용할 수 없습니다."
 	],
-	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
-		"Spacefast 로그인이 더 이상 유효하지 않습니다. Spacefast를 다시 연결하세요."
+	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
+		"현재 제공업체는 여기에서 사용할 수 없습니다. 채팅으로 계속 편집하려면 다른 제공업체를 연결하세요."
+	],
+	"Your local files and database will replace the changes made on this preview.": [
+		"로컬 파일과 데이터베이스가 이 미리보기에서 변경한 내용을 대체합니다."
+	],
+	"Your local site and its %s connection were kept.": [
+		"로컬 사이트와 해당 %s 연결이 유지되었습니다."
+	],
+	"Your local site has unpublished changes": [
+		"로컬 사이트에 공개되지 않은 변경 사항이 있음"
+	],
+	"Your models need credits": [
+		"모델에 크레딧이 필요함"
+	],
+	"Your next idea starts here. Add another WordPress site from scratch, choose a blueprint, or bring in a site you already have.": [
+		"다음 아이디어는 여기에서 시작됩니다. 처음부터 다른 워드프레스 사이트를 추가하거나, 설계도를 선택하거나, 이미 있는 사이트를 가져오세요."
+	],
+	"Your one-time free allowance is used before any credits you buy.": [
+		"일회성 무료 제공량이 구매한 크레딧보다 먼저 사용됩니다."
+	],
+	"Your preview has changes": [
+		"미리보기에 변경 사항이 있음"
+	],
+	"Your site was created": [
+		"사이트가 생성됨"
 	],
 	"Your site was created, but the AI chat could not start.": [
 		"사이트가 생성되었지만 AI 채팅을 시작할 수 없습니다."
+	],
+	"Your sites live here. Open the sidebar to explore ways to add a new site.": [
+		"사이트는 여기에 있습니다. 사이드바를 열어 새 사이트를 추가하는 방법을 살펴보세요."
+	],
+	"You’ll complete your purchase on WordPress.com.": [
+		"구매는 워드프레스닷컴에서 완료합니다."
+	],
+	"You’re now sharing usage data": [
+		"이제 사용 데이터를 공유합니다"
+	],
+	"You’re out of WordPress.com AI credits.": [
+		"워드프레스닷컴 AI 크레딧을 모두 사용했습니다."
+	],
+	"[Learn more](https://wordpress.studio/docs/providers/#anthropic)": [
+		"[더 알아보기](https://wordpress.studio/docs/providers/#anthropic)"
+	],
+	"cmux": [
+		"cmux"
+	],
+	"ctrl+enter steer": [
+		"ctrl+enter 방향 조정"
+	],
+	"database": [
+		"데이터베이스"
+	],
+	"enter queue": [
+		"enter 대기열에 추가"
+	],
+	"enter save · esc cancel": [
+		"enter 저장 · esc 취소"
+	],
+	"files": [
+		"파일"
+	],
+	"files and database": [
+		"파일 및 데이터베이스"
 	],
 	"inline content": [
 		"인라인 콘텐츠"
@@ -874,6 +2320,9 @@
 	],
 	"media items": [
 		"미디어 항목"
+	],
+	"other files": [
+		"기타 파일"
 	],
 	"page": [
 		"페이지"
@@ -890,7 +2339,25 @@
 	"products": [
 		"상품"
 	],
+	"themes": [
+		"테마"
+	],
+	"uploads": [
+		"업로드"
+	],
+	"wp-content files": [
+		"wp-content 파일"
+	],
+	"xAI API": [
+		"xAI API"
+	],
+	"xAI API key": [
+		"xAI API 키"
+	],
 	"· %d%%": [
 		"· %d%%"
+	],
+	"“%s” will be removed. The sites in this section are kept.": [
+		"“%s”이(가) 제거됩니다. 이 섹션의 사이트는 유지됩니다."
 	]
 }

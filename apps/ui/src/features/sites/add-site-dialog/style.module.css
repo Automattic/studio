@@ -22,15 +22,9 @@
 	min-width: 0;
 }
 
-.sourceDropZone,
-.selectedSource {
-	border-radius: var( --radius-lg );
-}
-
 .sourceDropZone {
 	gap: var( --space-3 );
 	padding-block: var( --space-6 );
-	border: 0;
 	background-color: var( --muted );
 }
 
@@ -45,6 +39,7 @@
 	min-width: 0;
 	padding: var( --space-3 );
 	border: 1px solid var( --border );
+	border-radius: var( --radius-lg );
 }
 
 .sourceActions {
@@ -95,7 +90,7 @@
 
 .selectedSourceName,
 .sourceDescription {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
 }
 
 .sourceDescription {
@@ -136,6 +131,7 @@
 }
 
 .briefTextarea {
+	max-height: 160px;
 	min-height: calc( 2 * var( --text-sm--line-height ) + var( --space-4 ) );
 }
 
@@ -147,8 +143,10 @@
 }
 
 .briefAttachments {
+	container-type: inline-size;
 	display: flex;
 	flex-wrap: wrap;
+	align-items: flex-end;
 	gap: var( --space-1 );
 	width: 100%;
 	padding: var( --space-2 ) var( --space-2 ) 0;
@@ -168,7 +166,7 @@
 }
 
 .title {
-	composes: truncate from '@/lib/theme/recipes.module.css';
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	display: block;
 }
 
@@ -211,10 +209,5 @@
 
 .useCaseHeader {
 	margin-block-start: var( --space-6 );
-}
-
-.useCaseHeading {
-	padding-inline: var( --space-2 );
-	color: var( --muted-foreground );
-	font-weight: var( --font-weight-medium );
+	padding-inline-start: calc( var( --space-control-inline ) - var( --control-icon-padding ) );
 }

@@ -25,14 +25,13 @@ export async function runCommand(): Promise< void > {
 		logger.reportError(
 			new LoggerError(
 				__(
-					'Login requires an interactive terminal. Run `studio auth login` in your own terminal and complete sign-in there. Do not share authentication tokens in chat.'
+					'Login requires an interactive terminal. Run `studio auth login` in your own terminal.'
 				)
 			)
 		);
 		return;
 	}
 
-	logger.reportStart( LoggerAction.LOGIN, __( 'Opening browser for authentication…' ) );
 	try {
 		await signInInteractively();
 		logger.reportSuccess( __( 'Authentication completed successfully!' ) );

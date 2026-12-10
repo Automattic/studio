@@ -1,21 +1,37 @@
-.surface {
-	border: var( --bubble-border-width, 0.5px ) solid
-		color-mix( in srgb, var( --border ) 65%, transparent );
-	border-radius: var( --radius-2xl );
+.shape {
+	border-radius: var( --radius-message );
+	transition: border-radius var( --motion-duration-disclosure ) var( --motion-ease-layout );
 }
 
-.surface:not( [data-side='user'] )[data-joined-above] {
+.shape:not( [data-side='user'] )[data-joined-above] {
 	border-start-start-radius: var( --radius-md );
 }
 
-.surface:not( [data-side='user'] )[data-joined-below] {
+.shape:not( [data-side='user'] )[data-joined-below] {
 	border-end-start-radius: var( --radius-md );
 }
 
-.surface[data-side='user'][data-joined-above] {
+.shape[data-side='user'][data-joined-above] {
 	border-start-end-radius: var( --radius-md );
 }
 
-.surface[data-side='user'][data-joined-below] {
+.shape[data-side='user'][data-joined-below] {
 	border-end-end-radius: var( --radius-md );
+}
+
+.filled {
+	composes: shape;
+	--muted: inherit;
+	--surface: var( --muted );
+	min-width: 0;
+	padding: var( --space-message-block ) var( --space-message-inline );
+	background-color: var( --surface );
+	color: var( --foreground );
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+	overflow-wrap: break-word;
+}
+
+.filled[data-highlighted] {
+	outline: var( --focus-width ) solid var( --ring );
 }

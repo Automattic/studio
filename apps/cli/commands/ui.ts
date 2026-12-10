@@ -4,7 +4,7 @@ import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { __ } from '@wordpress/i18n';
 import { openBrowser } from 'cli/lib/browser';
 import { capturePreview } from 'cli/lib/capture-preview';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import type { builder } from 'cli/commands/ui.command';
 import type { CommandArgs } from 'cli/types';
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
@@ -25,7 +25,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 
 	// Everything forked from here inherits this, so browser usage isn't counted as
 	// bare CLI. `v2` because the browser serves `apps/ui`.
-	process.env.STUDIO_TRACKS_ORIGIN = 'studio-web:v2';
+	process.env.STUDIO_TRACKS_ORIGIN = 'studio-browser:v2';
 
 	// The built browser UI (apps/ui `dist-local`) is copied next to the CLI
 	// bundle at build time. In dev it may be absent — the server then
@@ -41,9 +41,9 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 		sitesRoot: STUDIO_SITES_ROOT,
 		port: argv.port as number | undefined,
 		uiDist,
+		allowImageDownloads: true,
 		// The CLI wrapper owns the opt-out and the common props.
-		recordTracksEvent: ( event, props ) =>
-			recordTracksEvent( event, { ...getTracksOrigin(), ...props } ),
+		recordTracksEvent,
 		capturePreview,
 		userAgent: getStudioUserAgent( __STUDIO_CLI_VERSION__ ),
 	} );
@@ -51,9 +51,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 	// The browser UI's equivalent of the desktop's `appBoot` launch event. No
 	// `is_first_launch`: the marker the desktop reads and the install id are
 	// shared, so neither can tell a first browser launch from a first desktop one.
-	void recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH, { ...getTracksOrigin() } ).catch(
-		() => undefined
-	);
+	void recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH ).catch( () => undefined );
 
 	console.log( '' );
 	console.log( __( 'WordPress Studio is running at:' ) );

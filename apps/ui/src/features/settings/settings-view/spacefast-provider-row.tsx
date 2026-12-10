@@ -1,10 +1,10 @@
+import { Button } from '@studio/ds';
+import { useOffline } from '@studio/ds/hooks';
 import { getProvider } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useAiSettings, useDisconnectProvider } from '@/data/queries/use-ai-settings';
-import { useOffline } from '@/lib/hooks';
-import { Button } from '@/lib/ui';
 import { ProviderLogo } from './provider-logo';
-import { connectedBadge, SettingsRow } from './rows';
+import { SettingsRow } from './rows';
 
 export type SpacefastConnectControl = {
 	isPending: boolean;
@@ -23,12 +23,10 @@ export function SpacefastProviderRow( { isPending, onConnect }: SpacefastConnect
 			title={ descriptor.label }
 			settingId="spacefast-provider"
 			icon={ <ProviderLogo provider="spacefast" /> }
-			badge={ connected ? connectedBadge() : null }
 			description={ descriptor.description?.() }
 			error={ disconnect.error?.message }
 		>
 			<Button
-				variant="outline"
 				aria-haspopup={ connected ? undefined : 'dialog' }
 				disabled={
 					settings.isLoading || disconnect.isPending || ( ! connected && ! isPending && offline )

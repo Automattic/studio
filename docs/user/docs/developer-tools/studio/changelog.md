@@ -1,6 +1,152 @@
 # WordPress Studio Changelog
 
-WordPress Studio ships fast and often. This changelog highlights what’s new, what’s improved, and what’s been fixed in each release. While you can always [view technical release notes on GitHub](https://github.com/Automattic/studio/releases), this page gives you the bigger picture: how each update helps you build faster, safer, and smarter with WordPress.
+WordPress Studio ships fast and often. This changelog highlights what’s new, what’s improved, and what’s been fixed in each release.
+
+While you can always [view technical release notes on GitHub](https://github.com/Automattic/studio/releases), this page gives you the bigger picture: how each update helps you build faster, safer, and smarter with WordPress.
+
+## [2.6.0](#0-2-6-0)
+
+-   Workspace
+    -   Group sites into sidebar sections of your own: create one with **New section**, move sites with the site menu’s **Section** submenu or by dragging, and drag section headings to reorder them
+    -   Customize the preview toolbar by pinning **Annotate**, **Admin bar**, **Device toolbar**, **Screenshot**, and **Developer tools** as buttons, and drag them into the order you like
+    -   Take an interactive tour after you create your first site, and replay it any time with **Take a tour** in the command palette
+    -   Start a chat for the site you’re viewing from the button next to **Recent**, and sort sites and chats from **Options for Sites**
+    -   Open sites in the cmux and Herdr terminals on macOS
+    -   A refreshed look: new accent highlights, consistent control sizes and keyboard focus rings, redesigned dialogs and notifications, and a preview toolbar that no longer takes the site’s colors
+-   WordPress Studio Code
+    -   Queue messages while the agent is working, then edit, reorder, or delete them, or use **Steer** to send one into the reply in progress. In the terminal, manage the queue with `/queue`
+    -   WordPress Studio Code asks for confirmation before destructive actions you didn’t ask for. Turn on **Auto** to skip the confirmations
+    -   Links to your site in a chat open in the preview, and you can save images from a chat with **Save image**
+    -   Commands and skills share one list in the composer’s **+** menu, and the model menu lets you pin and unpin models, shared with **Settings → Models**
+    -   Type in the composer to answer the question on screen, and questions that can no longer be answered close on their own
+    -   The agent’s browser opens only web pages and WordPress Studio sites, signs in to your site when a page needs it, and waits out browser-check pages
+    -   A simpler annotation note: describe the change, then add it to the batch or send it on its own
+-   AI credits and providers
+    -   **Settings → Usage** shows your **Free allowance** and **Purchased credits** separately, and you can buy WordPress.com AI credits there
+    -   See your remaining credits from the composer’s model button and the account menu, with a notice when you’re running low
+    -   Balanced and Strong are marked **Needs credits** in the model menu until your first purchase
+    -   Pasted Claude subscription tokens are cleaned of stray spaces and line breaks, and the Claude subscription is listed before the API key
+-   Publishing, pulling, and previews
+    -   A preview that couldn’t be published says why, with a link to the logs, and a preview whose first build failed no longer counts toward your limit
+    -   The publish confirmation names the site you’re publishing to and notes that users aren’t published: posts by authors who aren’t users of the live site are credited to you
+    -   Publishing stops early with a clear message when the live site has no Jetpack Backup, and leaves `wp-config.php` out so the host keeps its own
+    -   Publishing over SSH replaces local addresses with the server’s in the database and in theme and plugin files, and works with hosts such as WP Engine and with zsh login shells
+    -   A paid WordPress.com site shows its **Plan** in the Publish panel
+    -   Sideways photos come out upright when missing image sizes are generated after a pull
+    -   Imports handle `_binary` and `BIT` values from mysqldump files, and a failed import reports the database error
+    -   Importing or pulling a site made with an older WordPress upgrades its database, so wp-admin no longer opens on **Database Update Required**
+-   Sites
+    -   The Add site gallery shows the Blueprint Library’s categories and screenshots
+    -   Sites are created from Blueprints faster, with a local cache of plugins and themes
+    -   Adding an existing WordPress folder keeps its core files and WordPress version
+    -   When another app holds a port a site needs, WordPress Studio names the app and offers **Close and retry**
+    -   Sites that aren’t in use hold less memory: idle PHP workers are released after a minute
+    -   Site settings are regrouped into **General** and **Development**, and **Settings → General** has clearer groups and labels
+    -   Local sites answer only on `localhost` or their own domain, so a tunnel such as ngrok needs to rewrite the Host header
+    -   WP-CLI 3.0.1, running without a memory limit
+-   CLI
+    -   `studio push` and `studio pull` show a summary and ask before overwriting a site, and `--dry-run` shows what would happen without doing it
+    -   `studio push --include-only` stops when a path isn’t in `wp-content`
+    -   `studio create --from` builds on the Data Liberation and Static Site Importer tools
+    -   On Linux, the standalone CLI asks for permission to use ports 80 and 443 for custom domains
+    -   An older `studio` installed with npm points you to the newer one that comes with the app, and no longer downgrades a site’s database driver
+    -   `studio auth login` shows its token prompt again, and `studio mcp` and analytics diagnostics no longer write to standard output, so scripts and CI can parse it
+    -   Commands finish and exit faster
+-   Usage data
+    -   When you’re logged in to WordPress.com, usage statistics from the app are linked to your account going forward, after a one-time notice. The CLI and MCP server stay anonymous, and you can turn usage statistics off in **Settings → General**
+-   Other Fixes
+    -   Syncs stop cleanly on Windows when you cancel them
+    -   Images dropped on **Instructions** in Add site stay there, and the advanced settings no longer show nested scrollbars
+    -   WordPress Studio Code no longer shows an error after deleting the site its chat belongs to
+    -   `studio mcp` starts without image generation when the image provider’s credential can’t be renewed
+    -   The macOS window buttons show in the fullscreen title bar
+-   Updated multiple dependencies
+-   Misc and maintenance improvements
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v2.6.0)
+
+*December 9, 2026*
+
+## [2.5.0](#0-2-5-0)
+
+-   Publishing and SSH
+    -   Push to and pull from WordPress sites on your own server over SSH (Beta), including WordPress.com and Pressable SSH hosts, using your local SSH setup
+    -   Pick which Spacefast team a new Space goes in when your account belongs to more than one team, and publish to Spacefast even when Simply Static is already installed on the local site
+    -   Pushing waits when another import is already running on the live site and rides out brief network drops instead of failing
+    -   Missing image sizes on pulled WordPress.com sites are generated on request as pages load, and re-pulling keeps files you added locally
+    -   Interrupted pulls name the remote site in the resume command, replace the previous selection when you pass a new one, and share a single per-machine key
+    -   AI credit and Studio Cloud plan checkouts now open in the Studio-branded checkout
+-   Skills and coding agents
+    -   Create, edit, and organize custom skills for one site, for all sites (`~/.studio/skills`), or linked from other agents (`~/.agents/skills`), and click skill labels right in the composer
+    -   `studio mcp` serves your global skills over the MCP Skills extension on MCP SDK 2
+    -   Install the WordPress Studio plugin in Google Antigravity
+-   WordPress Studio Code
+    -   Reply to earlier messages, quote selected text in the composer, and jump back to the original message from the reply chip
+    -   Branch any completed turn into a new chat, with a divider that links back to the original conversation
+    -   Start a new chat from the composer with `/new`
+    -   Pick any model your AI provider account runs, including GPT-6.2 Sol and Fable 5.2, and connect browser-based AI providers through focused sign-in dialogs
+    -   Generated images are saved as WebP instead of full-size PNGs
+    -   Use **Select** and **Draw** annotations on Design System boards backed by Global Styles
+    -   WordPress Studio Code builds menus linked to their WordPress pages, prefers block settings over custom CSS, and stays out of `~/.studio` settings files
+-   Workspace and preview
+    -   Search chats by title or message content (including archived chats) in the command palette (`⌘K` / `Ctrl+K`)
+    -   Start and stop the active site right beside **Publish** in the site header (and cancel startup while it starts), or stop a running site from **Browser options**
+    -   **WordPress admin** moves to the top level of the site menu, **Show chat / Hide chat** appears in the site menu, and **Site settings** opens from the preview address bar
+    -   Preview inactive browser tabs and sidebar sites on hover, open same-site links in background tabs, and match preview browser colors to the site’s palette
+    -   Reveal a collapsed sidebar from the window edge, keep your preferred sidebar width across window resizes, and use action menus on sidebar rows
+-   Sites and PHP
+    -   WordPress Studio enables theme development mode (`WP_DEVELOPMENT_MODE='theme'`) when none is set, so new block theme patterns show up without clearing the cache
+    -   Updated PHP 8.2.36, 8.3.37, 8.4.28, and 8.5.13 runtimes
+    -   Improved Data Liberation media handling on import and better Add site fallbacks
+-   Other Fixes
+    -   Custom domain proxies listen on loopback addresses only, auto-login works only from the local computer, and sign-in links are verified against active sign-in attempts
+    -   Refreshed file locks and stale process cleanup prevent sites from getting stuck behind interrupted operations
+    -   Reopen WordPress Studio cleanly when launched while quitting, keep the welcome dialog closed after closing Settings, and keep the composer add menu from covering Settings
+    -   Refined saved site screenshot framing and smoother toast animations
+-   Updated multiple dependencies
+-   Misc and maintenance improvements
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v2.5.0)
+
+*December 2, 2026*
+
+## [2.4.0](#0-2-4-0)
+
+-   AI providers
+    -   Chat with a SuperGrok or X Premium plan or an xAI API key, with OpenRouter through a sign-in or an API key, or with the models of a local server such as Ollama or LM Studio
+    -   Pick which OpenRouter or local models the model menu offers, in Settings → Providers
+    -   Generate site images with xAI, and choose which provider makes images with Default image provider
+    -   Turn a chat’s thinking down or off with Thinking in the model menu, or `/thinking` in the terminal
+-   Publishing and previews
+    -   One Publish button for previews and hosted sites: choose a Destination and Who can view, and find every website and preview of a site in one place
+    -   Choose what to publish from a checklist of Database, Plugins, Themes and Uploads, or pick specific files
+    -   Change who can view a connected WordPress.com site from the Publish panel
+    -   Update a preview, with a warning before replacing changes made on it, or pull those changes into your local site
+    -   Make a preview your live site with Launch on WordPress.com, or with `studio preview launch` in the CLI
+    -   A failed publish shows the live site’s own reason
+    -   Publishing to a Jetpack site restores the content on the first try
+    -   Publishing no longer leaves out plugin folders named Database, or plugin and theme files named db.php
+-   Workspace
+    -   Show chat in the site menu brings the chat back when the preview is expanded
+    -   Drag the sidebar, chat or panel past its edge to close it, and it reopens at the width it had
+    -   Smoother motion when the layout changes
+-   Sites
+    -   WordPress Studio tells you when a deleted site’s files couldn’t be moved to the Trash, and which folders to delete
+    -   An imported site is kept when its server fails to start, and sites start as soon as PHP is ready
+    -   `studio create --no-start` installs WordPress, so the site is ready to start later
+-   Settings
+    -   Your sites and settings are saved in one file, `~/.studio/config.json`, which earlier versions of WordPress Studio can’t read
+-   Other Fixes
+    -   WordPress Studio tells you when antivirus software removed one of its files, with a link to reinstall
+    -   A message that fails to send keeps your draft and attachments
+    -   Large chats no longer run WordPress Studio out of memory when it lists them
+    -   Exported databases load into MySQL
+-   Updated multiple dependencies
+-   Misc and maintenance improvements
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v2.4.0)
+
+*November 25, 2026*
 
 ## [2.3.0](#0-2-3-0)
 
@@ -319,6 +465,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Updated multiple dependencies
 -   Misc and maintenance improvements
 
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.23.0)
+
+*October 5, 2026*
+
 ## [1.22.0](#1-1-22-0)
 
 -   WordPress Studio Code now lets you pick your site’s design before it builds: four looks, then four layouts previewed in the look you chose, each shown as a rendered sneak peek with real imagery. Your pick is saved as `DESIGN.md` at the site root, which later sessions and other coding agents follow
@@ -357,6 +507,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Updated multiple dependencies and resolved fixable Dependabot alerts
 -   Misc and maintenance improvements
 
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.22.0)
+
+*September 21, 2026*
+
 ## [1.21.0](#2-1-21-0)
 
 -   Made your AI credit balance visible wherever you work: a meter in both the Agentic and Classic composers, the remaining balance in the CLI’s end-of-turn stats line, and a new `/credits` command to check it and top up without leaving the terminal
@@ -376,6 +530,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Updated multiple dependencies, including Electron 44, the WordPress, Sentry and testing groups, and the release toolkit
 -   Misc and maintenance improvements
 
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.21.0)
+
+*September 7, 2026*
+
 ## [1.20.0](#3-1-20-0)
 
 -   Added AI image generation to WordPress Studio Code: the agent now creates real images while it builds a site, instead of leaving placeholders behind, guided by a new imagery skill
@@ -391,6 +549,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Updated multiple dependencies, including the ESLint and testing groups, RuboCop and claude-code-action
 -   Misc and maintenance improvements
 
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.20.0)
+
+*August 28, 2026*
+
 ## [1.19.0](#4-1-19-0)
 
 -   Introduced AI credits in WordPress Studio Code: you can now purchase AI credits for your sessions. Your remaining balance now shows in the composer, in Usage settings, and in WordPress Studio Classic settings. You get a clear message and a working top-up link when you run out, and the balance refreshes as soon as you return from topping up
@@ -400,6 +562,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Improved WordPress Studio analytics
 -   Updated multiple dependencies, including Electron and the ESLint, Vite, testing and Ruby groups
 -   Misc and maintenance improvements
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.19.0)
+
+*August 24, 2026*
 
 ## [1.18.0](#5-1-18-0)
 
@@ -421,6 +587,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Updated multiple dependencies, including WP Playground, Electron and the pi (agent) packages, resolving several security alerts
 -   Misc and maintenance improvements
 
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.18.0)
+
+*August 14, 2026*
+
 ## [1.17.0](#6-1-17-0)
 
 -   Added support for importing WordPress export (WXR/.xml) files
@@ -438,6 +608,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Hardened security: fixed path injection in path comparison, ReDoS in the mu-plugins loader, and HTML sanitization in AI tool result previews; restricted local imports to registered uploads and scoped CLI preview listings to the authenticated user
 -   Updated multiple dependencies, including Electron, Sentry, tar and shell-quote, resolving security alerts for esbuild and brace-expansion
 -   Misc and maintenance improvements
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.17.0)
+
+*July 27, 2026*
 
 ## [1.16.0](#7-1-16-0)
 
@@ -461,6 +635,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Added Linux to the bug report Platform field and split out Architecture
 -   Misc and maintenance improvements
 
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.16.0)
+
+*July 20, 2026*
+
 ## [1.15.0](#8-1-15-0)
 
 -   Fixed Xdebug not starting on a normal page load on the native PHP runtime
@@ -474,6 +652,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Improved an error message when a site is in maintenance mode
 -   Improved CLI slash-command autocomplete with alphabetical sorting and match highlighting
 -   Misc CLI and maintenance improvements
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.15.0)
+
+*July 13, 2026*
 
 ## [1.14.0](#9-1-14-0)
 
@@ -489,6 +671,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Fixed occasional failures when duplicating a site
 -   Fixed broken Central Kurdish (Sorani) text on macOS by bundling the Vazirmatn font
 -   Updated multiple dependencies, including WP Playground and PHP-WASM, the SQLite database integration, and the pi (agent) packages
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.14.0)
+
+*July 7, 2026*
 
 ## [1.13.0](#10-1-13-0)
 
@@ -506,6 +692,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Fixed WordPress Studio Code annotate closing message that always referenced the CLI
 -   Removed noop menu items from topbar context menu
 
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.13.0)
+
+*July 2, 2026*
+
 ## [1.12.0](#11-1-12-0)
 
 -   Introduced PHP runtime and File Access options, and improved the native PHP runtime: fixed WP-CLI tool calls, asset loading for sites with a remote site URL, and blueprint creation from read-only directories, and made pull-reprint work with native PHP
@@ -522,6 +712,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Clarified Sync and quit-sites messaging, and fixed What’s New modal copy
 -   Updated multiple dependencies, including WP Playground, PHP-WASM, bundled PHP binaries, the SQLite database integration, and Reprint
 
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.12.0)
+
+*June 30, 2026*
+
 ## [1.11.0](#12-1-11-0)
 
 -   Made WordPress Studio Code the default in the WordPress Studio app, replacing the previous WordPress Studio Assistant tab
@@ -534,6 +728,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Added one-time ToS/Privacy disclaimer in WordPress Studio CLI and WordPress Studio Code
 -   Updated multiple dependencies, including WordPress packages and React
 
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.11.0)
+
+*June 15, 2026*
+
 ## [1.10.0](#13-1-10-0)
 
 -   Released remote-session as beta-feature
@@ -542,6 +740,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Added Linux beta builds, in-app update support, and improved certificate trust handling
 -   Preserved custom db.php drop-ins when updating WordPress Studio’s SQLite integration
 -   Updated multiple dependencies, including WP Playground, PHP-Wasm, WordPress packages, and React
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.10.0)
+
+*June 2, 2026*
 
 ## [1.9.0](#14-1-9-0)
 
@@ -554,6 +756,10 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Always ask before stopping running sites when quitting WordPress Studio
 -   Improved Linux packaging and installer size
 -   Updated multiple dependencies, including WordPress packages, WP Playground, and PHP-WASM
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v1.9.0)
+
+*May 11, 2026*
 
 ## [1.8.1 – CLI only](#15-1-8-1-cli-only)
 
@@ -570,6 +776,8 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 
 [View release notes](https://github.com/Automattic/studio/releases/tag/v1.8.1)
 
+*April 29, 2026*
+
 ## [1.7.11 – CLI only](#16-1-7-11-cli-only)
 
 -   Added PromptFoo evaluation framework for code agent
@@ -578,6 +786,8 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Fixed Jetpack backup import using stale .ht.sqlite instead of SQL dumps
 
 [View release notes](https://github.com/Automattic/studio/releases/tag/v1.7.11)
+
+*May 5, 2026*
 
 ## [1.7.10 – CLI only](#17-1-7-10-cli-only)
 
@@ -592,6 +802,8 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Updated multiple dependencies, including WP Playground and PHP-Wasm
 
 [View release notes](https://github.com/Automattic/studio/releases/tag/v1.7.10)
+
+*May 5, 2026*
 
 ## [1.7.9 – CLI only](#18-1-7-9-cli-only)
 
@@ -615,6 +827,8 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 
 [View release notes](https://github.com/Automattic/studio/releases/tag/v1.7.9)
 
+*May 5, 2026*
+
 ## [1.8.0](#19-1-8-0)
 
 -   Added resizable sidebar
@@ -633,6 +847,8 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 -   Updated multiple dependencies, including WP Playground and PHP-Wasm
 
 [View release notes](https://github.com/Automattic/studio/releases/tag/v1.8.0)
+
+*April 27, 2026*
 
 ## [1.7.8](#20-1-7-8)
 

@@ -32,10 +32,6 @@ vi.mock( 'cli/lib/native-php/php-process', () => ( {
 	reapPhpTreeOnInterrupt: () => () => {},
 } ) );
 
-vi.mock( 'cli/lib/pull/pulled-site-start-options', () => ( {
-	getPulledSiteStartOptions: () => undefined,
-} ) );
-
 vi.mock( '@studio/common/lib/mu-plugins', () => ( {
 	writeStudioMuPlugins: vi.fn().mockResolvedValue( undefined ),
 } ) );
@@ -74,6 +70,8 @@ describe( 'WP-CLI PHP ini policy', () => {
 			'display_errors=stderr',
 			'-d',
 			'log_errors=0',
+			'-d',
+			'memory_limit=-1',
 		] );
 	} );
 } );

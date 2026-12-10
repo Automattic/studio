@@ -120,7 +120,7 @@ describe( 'promptWindowsSpeedUpSites', () => {
 				response: 'yes',
 				appVersion: currentVersion,
 				dontAskAgain: false,
-				phpExclusionApplied: true,
+				includesPhp: true,
 			},
 		} );
 
@@ -129,6 +129,24 @@ describe( 'promptWindowsSpeedUpSites', () => {
 
 		expect( mockDialogShowMessageBox ).toHaveBeenCalledTimes( 1 );
 		expect( mockSudoExec ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'does not ask again on the next launch when the exclusion fails', async () => {
+		mockReadDesktopState.mockResolvedValue( {} );
+		mockDialogShowMessageBox.mockResolvedValue( { response: 0, checkboxChecked: false } );
+		mockSudoExec.mockImplementationOnce( ( _command, _options, callback ) =>
+			callback?.( new Error( 'User did not grant permission.' ) )
+		);
+
+		await promptWindowsSpeedUpSites( { skipIfAlreadyPrompted: true } );
+		expect( mockDialogShowMessageBox ).toHaveBeenLastCalledWith(
+			expect.anything(),
+			expect.objectContaining( { type: 'error' } )
+		);
+
+		mockReadDesktopState.mockResolvedValue( mockUpdateDesktopState.mock.calls[ 0 ][ 0 ] );
+		await promptWindowsSpeedUpSites( { skipIfAlreadyPrompted: true } );
+		expect( mockDialogShowMessageBox ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it.each( [

@@ -17,10 +17,10 @@ export async function promptWindowsSpeedUpSites( {
 
 	const { promptWindowsSpeedUpResult: previousResult } = await readDesktopState();
 	const currentAppVersion = app.getVersion();
-	// A previous yes predates the PHP exclusion until phpExclusionApplied is saved, so ask once more.
+	// A yes given before the prompt covered bundled PHP is asked once more.
 	if (
 		skipIfAlreadyPrompted &&
-		( previousResult?.phpExclusionApplied ||
+		( previousResult?.includesPhp ||
 			( previousResult?.response === 'no' &&
 				( previousResult.dontAskAgain || previousResult.appVersion === currentAppVersion ) ) )
 	) {
@@ -46,6 +46,15 @@ export async function promptWindowsSpeedUpSites( {
 
 	switch ( response ) {
 		case buttons.indexOf( AUTOMATIC_UPDATE ):
+			// Saved first so a cancelled UAC prompt doesn't re-ask on every launch; Help retries.
+			await updateDesktopState( {
+				promptWindowsSpeedUpResult: {
+					response: 'yes',
+					appVersion: currentAppVersion,
+					dontAskAgain: checkboxChecked,
+					includesPhp: true,
+				},
+			} );
 			try {
 				await excludeProcessInWindowsDefender();
 			} catch ( _error ) {
@@ -57,16 +66,7 @@ export async function promptWindowsSpeedUpSites( {
 						'The configuration couldn\'t be changed to speed up site creation.\n\nTo initiate this process again, please go to "Help > How can I make WordPress Studio faster?" in the application menu.'
 					),
 				} );
-				return;
 			}
-			await updateDesktopState( {
-				promptWindowsSpeedUpResult: {
-					response: 'yes',
-					appVersion: currentAppVersion,
-					dontAskAgain: checkboxChecked,
-					phpExclusionApplied: true,
-				},
-			} );
 			break;
 		case buttons.indexOf( NOT_INTERESTED ):
 			await updateDesktopState( {

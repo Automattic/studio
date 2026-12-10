@@ -193,7 +193,7 @@ const desktopSchema = z.looseObject( {
 	promptWindowsSpeedUpResult: optional(
 		promptResultSchema.extend( {
 			appVersion: z.string(),
-			phpExclusionApplied: z.boolean().optional(),
+			includesPhp: z.boolean().optional(),
 		} )
 	),
 	dontShowArm64Warning: optional( z.boolean() ),

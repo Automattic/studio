@@ -1,5 +1,6 @@
+import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { composerText, setComposerText } from '@/test/composer-input';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -7,19 +8,26 @@ import {
 	promptEntry,
 	assistantTextEntry,
 	assistantToolCallEntry,
+	agentQuestionEntry,
+	askUserAnswerEntry,
 	toolResultEntry,
 	turnClosedEntry,
 	visualAnnotationsEntry,
 } from '@/test/session-entries';
-import type { SessionEntry } from '@/data/core';
+import type { AgentRunEvent, SessionEntry } from '@/data/core';
 
 beforeEach( () => localStorage.clear() );
-async function setup( prompt = promptEntry( 'Help with the palette' ), messageReplies = true ) {
+async function setup(
+	prompt = promptEntry( 'Help with the palette' ),
+	messageReplies = true,
+	additionalEntries: SessionEntry[] = []
+) {
 	const site = makeSite( { id: 'one', path: '/sites/one', running: true } );
 	const entries = [
 		prompt,
 		assistantTextEntry( 'Use a coral palette for the header.' ),
 		turnClosedEntry( 'success' ),
+		...additionalEntries,
 	];
 	const summary = makeSession( {
 		id: 'interactions-chat',
@@ -94,6 +102,123 @@ it( 'opens the source from the composer reply chip while preserving the draft', 
 	fireEvent.click( screen.getByRole( 'button', { name: 'Remove reply' } ) );
 	expect( screen.queryByRole( 'link', { name: 'Help with the palette' } ) ).not.toBeInTheDocument();
 	expect( composerText( input ) ).toBe( 'Keep this draft' );
+} );
+
+it( 'sends an answer to a stopped question as a new reply to the saved question', async () => {
+	const { connector, entries, summary } = await setup();
+	const question = 'Which palette would you pick?';
+	const savedQuestion = agentQuestionEntry( question, [ 'Coral', 'Blue' ], 'saved-question' );
+	const timestamp = new Date().toISOString();
+	const emit = ( event: AgentRunEvent[ 'event' ] ) =>
+		connector.emit( 'onAgentEvent', { sessionId: summary.id, runId: 'question-run', event } );
+	const questionGroup = () => screen.getByRole( 'group', { name: question } );
+	act( () => {
+		emit( { type: 'run.started', timestamp } );
+		emit( {
+			type: 'question.asked',
+			timestamp,
+			questions: [
+				{
+					question,
+					options: [
+						{ label: 'Coral', description: '' },
+						{ label: 'Blue', description: '' },
+					],
+				},
+			],
+		} );
+	} );
+	expect(
+		within( questionGroup() ).queryByRole( 'button', { name: 'Reply' } )
+	).not.toBeInTheDocument();
+	fireEvent.keyDown( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ), {
+		key: 'Escape',
+	} );
+	await waitFor( () =>
+		expect( connector.interruptAgentRun ).toHaveBeenCalledWith( 'question-run' )
+	);
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'question-run', {
+		[ question ]: STOPPED_WITHOUT_ANSWER,
+	} );
+	expect( within( questionGroup() ).getByRole( 'radio', { name: 'Blue' } ) ).toBeDisabled();
+
+	connector.state.sessions = [
+		{
+			summary,
+			entries: [
+				...entries,
+				savedQuestion,
+				askUserAnswerEntry( 'stopped-answer', STOPPED_WITHOUT_ANSWER ),
+				turnClosedEntry( 'interrupted' ),
+			],
+		},
+	];
+	act( () => emit( { type: 'run.interrupted', timestamp } ) );
+	await waitFor( () =>
+		expect( within( questionGroup() ).getByRole( 'radio', { name: 'Blue' } ) ).toBeEnabled()
+	);
+	const reply = { sessionId: summary.id, entryId: savedQuestion.id, excerpt: question };
+	const input = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
+	setComposerText( input, 'Keep this draft' );
+	fireEvent.click( within( questionGroup() ).getByRole( 'radio', { name: 'Blue' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			summary.id,
+			'Blue',
+			expect.objectContaining( { reply } )
+		)
+	);
+	expect( composerText( input ) ).toBe( 'Keep this draft' );
+	const chosen = within( questionGroup() ).getByRole( 'radio', { name: 'Blue' } );
+	expect( chosen ).toBeChecked();
+	expect( chosen ).toBeDisabled();
+	const alternative = within( questionGroup() ).getByRole( 'radio', { name: 'Coral' } );
+	expect( alternative ).toBeVisible();
+	expect( alternative ).toBeDisabled();
+	fireEvent.click( screen.getByRole( 'link', { name: question } ) );
+	await waitFor( () => expect( questionGroup().parentElement ).toHaveFocus() );
+} );
+
+it( 'drafts selections from an older question in the composer and sends them as a reply', async () => {
+	const question = 'Which colors would you use?';
+	const entry = agentQuestionEntry(
+		question,
+		[ 'Coral', 'Blue' ],
+		'saved-question'
+	) as SessionEntry & {
+		data: object;
+	};
+	const { connector, input, summary } = await setup( undefined, true, [
+		{ ...entry, data: { ...entry.data, multiSelect: true } } as SessionEntry,
+		askUserAnswerEntry( 'stopped-answer', STOPPED_WITHOUT_ANSWER ),
+		turnClosedEntry( 'interrupted' ),
+	] );
+	const card = within( screen.getByRole( 'group', { name: question } ) );
+	const coral = card.getByRole( 'checkbox', { name: 'Coral' } );
+	const blue = card.getByRole( 'checkbox', { name: 'Blue' } );
+	expect( card.queryByRole( 'button', { name: 'Send reply' } ) ).not.toBeInTheDocument();
+
+	setComposerText( input, 'Use these in the header.' );
+	fireEvent.click( coral );
+	expect( composerText( input ) ).toBe( 'Coral\n\nUse these in the header.' );
+	fireEvent.click( coral );
+	expect( composerText( input ) ).toBe( 'Use these in the header.' );
+	expect( screen.queryByRole( 'button', { name: 'Remove reply' } ) ).not.toBeInTheDocument();
+
+	fireEvent.click( blue );
+	fireEvent.click( coral );
+	expect( composerText( input ) ).toBe( 'Coral, Blue\n\nUse these in the header.' );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+			summary.id,
+			'Coral, Blue\n\nUse these in the header.',
+			expect.objectContaining( {
+				reply: { sessionId: summary.id, entryId: entry.id, excerpt: question },
+			} )
+		)
+	);
 } );
 
 it( 'replies to an image-only message with its filename as context', async () => {

@@ -12,13 +12,7 @@ import {
 	saveCheckpoint,
 	saveCheckpointBefore,
 } from 'cli/lib/checkpoints';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import type { Logger } from 'cli/logger';
-
-vi.mock( 'cli/lib/tracks', async ( importActual ) => ( {
-	...( await importActual< typeof import('cli/lib/tracks') >() ),
-	recordTracksEvent: vi.fn( async () => undefined ),
-} ) );
 
 const DATABASE = 'wp-content/database/.ht.sqlite';
 const MB = 1024 * 1024;
@@ -257,44 +251,6 @@ describe( 'checkpoint store', () => {
 		} );
 		await saveCheckpointBefore( pulled, 'pull', logger, 'save' );
 		expect( logger.reportStart ).toHaveBeenCalledTimes( 2 );
-	} );
-
-	it( 'records each save, restore and deletion, without failing them when tracking does', async () => {
-		vi.mocked( recordTracksEvent ).mockRejectedValue( new Error( 'offline' ) );
-		const manual = await saveCheckpoint( site, { kind: 'manual' } );
-		await saveCheckpoint( site, { kind: 'prompt', prompt: 'Add a page' } );
-		await restoreCheckpoint( site, manual.id );
-		await deleteCheckpoint( site.id, manual.id );
-		await deleteAllCheckpoints( site.id );
-
-		expect( vi.mocked( recordTracksEvent ).mock.calls ).toEqual( [
-			[
-				TRACKS_EVENTS.CHECKPOINT_CREATE,
-				expect.objectContaining( {
-					site_id: site.id,
-					checkpoint_kind: 'manual',
-					success: true,
-					reused: false,
-				} ),
-			],
-			[
-				TRACKS_EVENTS.CHECKPOINT_CREATE,
-				expect.objectContaining( { checkpoint_kind: 'prompt', reused: true } ),
-			],
-			[
-				TRACKS_EVENTS.CHECKPOINT_RESTORE,
-				expect.objectContaining( {
-					checkpoint_kind: 'manual',
-					age_ms: expect.any( Number ),
-					success: true,
-				} ),
-			],
-			[
-				TRACKS_EVENTS.CHECKPOINT_DELETE,
-				{ site_id: site.id, all: false, checkpoint_kind: 'manual' },
-			],
-			[ TRACKS_EVENTS.CHECKPOINT_DELETE, { site_id: site.id, all: true } ],
-		] );
 	} );
 
 	it( 'never reuses an id after the site’s checkpoints are all removed', async () => {

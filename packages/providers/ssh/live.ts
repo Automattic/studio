@@ -34,6 +34,10 @@ export function isCoreFile( root: string, file: string ): boolean {
 
 const GLOB_LIMIT = 50000;
 
+// Folders searches skip. `.studio-sync` is WordPress Studio's own, with WP-CLI and push backups, which
+// some hosts, such as WP Engine, keep in the site's folder.
+const SKIPPED_FOLDERS = [ '.git', 'node_modules', '.studio-sync' ];
+
 export async function openLiveSite( site: SshConnection, url: string ): Promise< LiveSiteAccess > {
 	const ssh = await openSsh( site );
 	try {
@@ -152,9 +156,9 @@ done` );
 		glob: async ( pattern, folder, { ignore, limit } ) => {
 			const target = resolve( folder );
 			const output = await ssh.run(
-				`cd -- ${ shellQuote(
-					target
-				) } && find . \\( -name .git -o -name node_modules \\) -prune -o -type f -print | head -n ${ GLOB_LIMIT }`
+				`cd -- ${ shellQuote( target ) } && find . \\( ${ SKIPPED_FOLDERS.map(
+					( name ) => `-name ${ name }`
+				).join( ' -o ' ) } \\) -prune -o -type f -print | head -n ${ GLOB_LIMIT }`
 			);
 			const byPath = pattern.includes( '/' );
 			const matches: string[] = [];
@@ -185,11 +189,11 @@ done` );
 			].filter( Boolean );
 			// The pipeline exits as `head` does: an error shows as output on stderr alone.
 			const { stdout, stderr } = await ssh.exec(
-				`cd -- ${ shellQuote( root ) } && grep ${ flags.join(
-					' '
-				) } --exclude-dir=.git --exclude-dir=node_modules -e ${ shellQuote(
-					pattern
-				) } -- ${ shellQuote( target ) } | head -n ${ Math.max( 1, Math.floor( limit ) ) }`
+				`cd -- ${ shellQuote( root ) } && grep ${ flags.join( ' ' ) } ${ SKIPPED_FOLDERS.map(
+					( name ) => `--exclude-dir=${ name }`
+				).join( ' ' ) } -e ${ shellQuote( pattern ) } -- ${ shellQuote(
+					target
+				) } | head -n ${ Math.max( 1, Math.floor( limit ) ) }`
 			);
 			if ( ! stdout && stderr.trim() ) {
 				throw new Error( stderr.trim() );

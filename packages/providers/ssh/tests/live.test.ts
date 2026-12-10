@@ -143,6 +143,24 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				);
 			} );
 		} );
+
+		it( 'keeps WordPress Studio’s folder in WP Engine’s private folder, out of searches', async () => {
+			const studioFolder = path.join( root(), '_wpeprivate/.studio-sync' );
+			write( path.join( studioFolder, 'push-1/db.sql' ), "add_action( 'init' );\n" );
+			write( path.join( studioFolder, 'push-1/backup.php' ), "add_action( 'init' );\n" );
+			await withLive( async ( live ) => {
+				expect( live.drafts ).toBe(
+					path.join( realpathSync( root() ), '_wpeprivate/.studio-sync/drafts' )
+				);
+				await live.files.write( path.join( live.drafts, 'page.php' ), "add_action( 'init' );\n" );
+				expect( await live.files.glob( '*.php', root(), { ignore: [], limit: 10 } ) ).toEqual( [
+					'wp-includes/version.php',
+				] );
+				await expect(
+					live.files.grep( { pattern: "add_action( 'init'", literal: true, limit: 10 } )
+				).resolves.toBe( '' );
+			} );
+		} );
 	}
 );
 

@@ -48,6 +48,13 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			expect( calls().filter( ( call ) => call === 'own' ) ).toHaveLength( 1 );
 		} );
 
+		it( 'keeps Studio’s files in WP Engine’s private folder, where they outlive the session', async () => {
+			const folder = path.join( site().path, '_wpeprivate' );
+			mkdirSync( folder );
+			const name = await withSsh( site(), ( ssh ) => uploadWpCli( ssh, site() ) );
+			expect( readdirSync( path.join( folder, '.studio-sync' ) ) ).toEqual( [ name ] );
+		} );
+
 		it( 'reports a command that exits with 255, as PHP does on a fatal error, as its own error', async () => {
 			await expect(
 				withSsh( site(), ( ssh ) =>

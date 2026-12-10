@@ -207,7 +207,7 @@ async function ensureSitePhpBinaryAvailable(
  * 5. Persist the process PID so running-status checks match the live process
  */
 /** The command that started the site, reported as `command` on `studio_site_start`. */
-export type SiteStartCommand = 'start' | 'create' | 'import' | 'pull' | 'config';
+export type SiteStartCommand = 'start' | 'create' | 'import' | 'pull' | 'config' | 'restore';
 
 export async function startWordPressServer(
 	site: ConfigSite,

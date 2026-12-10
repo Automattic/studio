@@ -12,6 +12,7 @@ import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import trash from 'trash';
 import { deleteSiteCertificate } from 'cli/lib/certificate-manager';
+import { removeStore } from 'cli/lib/checkpoints';
 import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/daemon-client';
 import { removeDomainFromHosts } from 'cli/lib/hosts-file';
 import { deleteSnapshotSite } from 'cli/lib/preview-sites';
@@ -445,6 +446,16 @@ async function deleteSite(
 	} catch ( error ) {
 		logger.reportError(
 			new LoggerError( __( 'Failed to delete the email files. Proceeding anyway…' ), error ),
+			false
+		);
+	}
+
+	// Its checkpoints live in Studio's directory too, so they go whether or not its files do.
+	try {
+		removeStore( site.id );
+	} catch ( error ) {
+		logger.reportError(
+			new LoggerError( __( 'Failed to delete the site’s checkpoints. Proceeding anyway…' ), error ),
 			false
 		);
 	}

@@ -171,9 +171,6 @@
 	"%ds": [
 		"%d mp"
 	],
-	"%s (optional)": [
-		"%s (nem kötelező)"
-	],
 	"%s (optional):": [
 		"%s (nem kötelező):"
 	],
@@ -191,9 +188,6 @@
 	],
 	"%s KB": [
 		"%s KB"
-	],
-	"%s actions": [
-		"%s műveletei"
 	],
 	"%s billed yearly": [
 		"%s évente számlázva"
@@ -386,9 +380,6 @@
 	"API key ending in %s": [
 		"API-kulcs, amelynek a vége: %s"
 	],
-	"Accent color": [
-		"Kiemelőszín"
-	],
 	"Accent tag": [
 		"Kiemelő címke"
 	],
@@ -490,9 +481,6 @@
 	],
 	"Adjust the strength of the color tint.": [
 		"A színárnyalat erősségének beállítása."
-	],
-	"Admin bar": [
-		"Adminsáv"
 	],
 	"After approving access on WordPress.com, paste the authentication token here:": [
 		"Miután jóváhagytad a hozzáférést a WordPress.com-on, illeszd be ide a hitelesítési tokent:"
@@ -631,9 +619,6 @@
 	],
 	"Apply your guidance to new chats across all sites.": [
 		"Az útmutatásod alkalmazása az új csevegésekre minden oldalon."
-	],
-	"Approve": [
-		"Jóváhagyás"
 	],
 	"Approve the code %1$s at %2$s": [
 		"Hagyd jóvá a(z) %1$s kódot itt: %2$s"
@@ -1298,9 +1283,6 @@
 	"Connect to your own model server.": [
 		"Csatlakozz a saját modellszerveredhez."
 	],
-	"Connect with WordPress.com": [
-		"Csatlakozás a WordPress.com-mal"
-	],
 	"Connect your WordPress": [
 		"Csatlakoztasd a WordPressedet"
 	],
@@ -1312,9 +1294,6 @@
 	],
 	"Connected live site ID, or none": [
 		"A csatlakoztatott élő oldal azonosítója, vagy none"
-	],
-	"Connected to %s": [
-		"Csatlakoztatva: %s"
 	],
 	"Connecting": [
 		"Kapcsolódás"
@@ -1360,9 +1339,6 @@
 	],
 	"Continue with WordPress.com": [
 		"Folytatás WordPress.com fiókkal"
-	],
-	"Continue?": [
-		"Folytatod?"
 	],
 	"Control": [
 		"Control"
@@ -1889,9 +1865,6 @@
 	"Default terminal app": [
 		"Alapértelmezett terminálalkalmazás"
 	],
-	"Defaults": [
-		"Alapértelmezések"
-	],
 	"Delete %d site": [
 		"%d oldal törlése",
 		"%d oldal törlése"
@@ -1992,9 +1965,6 @@
 	],
 	"Discard this annotation?": [
 		"Elveted ezt a megjegyzést?"
-	],
-	"Disconnect %s?": [
-		"Lecsatlakoztatod ezt: %s?"
 	],
 	"Disconnect a provider": [
 		"Szolgáltató leválasztása"
@@ -3190,14 +3160,8 @@
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"Az automatikus frissítések engedélyezéséhez helyezd át a WordPress Studiót az Alkalmazások mappába."
 	],
-	"Move down": [
-		"Mozgatás lefelé"
-	],
 	"Move site files to trash (use --no-files to keep files)": [
 		"Az oldal fájljainak kukába helyezése (a fájlok megtartásához használd a --no-files kapcsolót)"
-	],
-	"Move up": [
-		"Mozgatás felfelé"
 	],
 	"Multiple WordPress.com sites are available. Re-run with `--remote-site <site-url-or-id>`.": [
 		"Több WordPress.com oldal is elérhető. Futtasd újra a `--remote-site <site-url-or-id>` kapcsolóval."
@@ -4025,9 +3989,6 @@
 		"Eltávolítasz %d oldalt a WordPress Studióból?",
 		"Eltávolítasz %d oldalt a WordPress Studióból?"
 	],
-	"Remove %s?": [
-		"Eltávolítod ezt: %s?"
-	],
 	"Remove Blueprint": [
 		"Blueprint eltávolítása"
 	],
@@ -4379,9 +4340,6 @@
 	"Secondary button": [
 		"Másodlagos gomb"
 	],
-	"Section": [
-		"Szakasz"
-	],
 	"Section name": [
 		"Szakasz neve"
 	],
@@ -4457,9 +4415,6 @@
 	],
 	"Sending message": [
 		"Üzenet küldése"
-	],
-	"Sending…": [
-		"Küldés…"
 	],
 	"Set STUDIO_SERVE_SECRET to serve beyond this computer.": [
 		"Állítsd be a STUDIO_SERVE_SECRET változót, hogy más gépekről is elérhető legyen."
@@ -4692,9 +4647,6 @@
 	"Site creation failed": [
 		"Az oldal létrehozása sikertelen"
 	],
-	"Site details": [
-		"Az oldal adatai"
-	],
 	"Site directory": [
 		"Oldal könyvtára"
 	],
@@ -4865,9 +4817,6 @@
 	],
 	"Start from preview": [
 		"Kiindulás az előnézetből"
-	],
-	"Start from scratch": [
-		"Kezdés a nulláról"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"Kezdd a nulláról, próbálj ki egy dizájnt, vagy hozz be egy meglévő oldalt a WordPress Studióba. Újabb oldal létrehozása nélkül is körülnézhetsz."
@@ -5952,9 +5901,6 @@
 	"View plans": [
 		"Csomagok megtekintése"
 	],
-	"View site": [
-		"Oldal megtekintése"
-	],
 	"View technical details": [
 		"Technikai részletek megtekintése"
 	],
@@ -6224,9 +6170,6 @@
 	],
 	"WordPress.com API": [
 		"WordPress.com API"
-	],
-	"WordPress.com account": [
-		"WordPress.com-fiók"
 	],
 	"WordPress.com does not support multisite. Publishing this network may cause problems.": [
 		"A WordPress.com nem támogatja a multisite-ot. Ennek a hálózatnak a közzététele problémákat okozhat."

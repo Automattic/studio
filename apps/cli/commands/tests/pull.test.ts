@@ -86,6 +86,8 @@ vi.mock( '@studio/common/lib/auth-token', async ( importOriginal ) => ( {
 	readAuthToken: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/sqlite-integration' );
+// The sites here aren't real WordPress folders; the store has its own tests.
+vi.mock( 'cli/lib/checkpoints' );
 vi.mock( 'cli/lib/pull/reprint-key', () => ( {
 	ensureReprintKey: vi.fn(),
 	reprintKeyArgs: () => [ '--private-key-path=/machine/reprint-key.pem' ],
@@ -1151,6 +1153,8 @@ describe( 'CLI: studio pull requires an existing site', () => {
 		expect( ensureReprintKey ).not.toHaveBeenCalled();
 		expect( reprintSpy ).not.toHaveBeenCalled();
 		expect( fs.existsSync( pullsRoot() ) ).toBe( false );
+		const { saveCheckpointBefore } = await import( 'cli/lib/checkpoints' );
+		expect( saveCheckpointBefore ).not.toHaveBeenCalled();
 	} );
 
 	it( 'reports the Reprint source environment without inferring it from wpcomstaging.com', async () => {

@@ -111,6 +111,7 @@ async function setupChat( {
 					costCap: 100,
 					allowanceRemaining: 100,
 					purchasedRemaining: 0,
+					emailVerified: true,
 					hasPaymentMethod: true,
 					...quota,
 				} as StudioAssistantQuota;
@@ -359,6 +360,27 @@ describe( 'Composer access notices', () => {
 		);
 		expect( composerText( input ) ).toBe( 'Preserve this draft' );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
+	} );
+
+	it( 'asks an unverified account to verify its email, not to add credits', async () => {
+		const { connector } = await setupChat( {
+			quota: { emailVerified: false, allowanceRemaining: 0, purchasedRemaining: 0 },
+		} );
+		const alert = await notice();
+		expect( alert ).toHaveTextContent( 'Verify your email to use WordPress.com AI.' );
+		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
+		expect(
+			within( alert ).queryByRole( 'button', { name: 'Add credits' } )
+		).not.toBeInTheDocument();
+
+		connector.getStudioAssistantQuota.mockResolvedValue( {
+			...( await connector.getStudioAssistantQuota() )!,
+			emailVerified: true,
+			allowanceRemaining: 100,
+		} );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Refresh' } ) );
+		await waitFor( () => expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument() );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	} );
 
 	it( 'pairs the payment notice with only Set up', async () => {

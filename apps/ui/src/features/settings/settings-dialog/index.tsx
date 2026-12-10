@@ -60,6 +60,7 @@ import { readLastVisited } from '@/features/sidebar';
 import { ProviderSignIn } from '../provider-sign-in';
 import { ProviderSignInContext, SettingsDialogContext, SettingsLinkContext } from './context';
 import { SiteAgentFiles } from './site-agent-files';
+import { SiteCheckpoints } from './site-checkpoints';
 import { SiteSkillsLibrary } from './site-skills-library';
 import styles from './style.module.css';
 import type { SiteSettingsSectionId } from './context';
@@ -184,7 +185,7 @@ export function SettingsDialog() {
 		setShown( settings );
 	}
 	const { site, isPending: sitePending } = useCurrentSiteId( settingsSite );
-	const { localMachine, loopbackSignIn, globalSkills } = connector.capabilities;
+	const { localMachine, loopbackSignIn, globalSkills, checkpoints } = connector.capabilities;
 	const focusId =
 		settingsFocus === 'automatic-updates'
 			? 'wordpress-version'
@@ -426,6 +427,7 @@ export function SettingsDialog() {
 		localMachine,
 		loopbackSignIn,
 		globalSkills,
+		checkpoints,
 	} );
 	const searching = !! query.trim();
 	const open = ( result: SearchResult ) => {
@@ -434,7 +436,13 @@ export function SettingsDialog() {
 			setTarget( { id: result.setting.id ?? result.setting.title, focus: false } );
 		}
 	};
-	const sections = getSections( scope, { signedIn, localMachine, loopbackSignIn, globalSkills } );
+	const sections = getSections( scope, {
+		signedIn,
+		localMachine,
+		loopbackSignIn,
+		globalSkills,
+		checkpoints,
+	} );
 	const current = sections.find( ( entry ) => entry.id === section ) ?? sections[ 0 ];
 
 	const providerSignInDialog = providerSignInOpen && providerSignIn && (
@@ -634,6 +642,9 @@ export function SettingsDialog() {
 											site={ site }
 											onManageAll={ () => go( 'instructions' ) }
 										/>
+									) : null }
+									{ scope === 'site' && section === 'site-checkpoints' ? (
+										<SiteCheckpoints key={ site.id } site={ site } />
 									) : null }
 									<div
 										className={ clsx(

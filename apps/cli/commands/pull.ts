@@ -16,6 +16,7 @@ import { formatRemoteEnvironment } from '@studio/common/lib/sync/remote-environm
 import { PullCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, sprintf } from '@wordpress/i18n';
 import chalk from 'chalk';
+import { saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { clearSiteLatestCliPid, getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { linkPulledPreview } from 'cli/lib/cli-config/snapshots';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -431,6 +432,7 @@ async function pullSite(
 		run.selection = classifySyncSelection( selection );
 
 		await withSiteOperation( site.path, 'import', async () => {
+			await saveCheckpointBefore( site, 'pull', logger, LoggerAction.SAVE_CHECKPOINT );
 			// Checked once the pull holds the site, which refuses a start from here on, so a start
 			// during preflight or the review still has its server stopped before folders move.
 			let wasRunning = false;

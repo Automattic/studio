@@ -1,5 +1,6 @@
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
+import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
 import { vi } from 'vitest';
 import { cliAgentHost } from 'cli/ai/host';
 import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/create';
@@ -18,6 +19,7 @@ import { Logger } from 'cli/logger';
 
 vi.mock( '@studio/common/lib/auth-token', () => ( { readAuthToken: vi.fn() } ) );
 vi.mock( '@studio/common/lib/config/store', () => ( { readConfig: vi.fn() } ) );
+vi.mock( '@studio/common/lib/wordpress-versions', () => ( { fetchWordPressVersions: vi.fn() } ) );
 vi.mock( 'cli/lib/snapshots', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('cli/lib/snapshots') >() ),
 	getSnapshotsFromConfig: vi.fn(),
@@ -115,6 +117,26 @@ describe( 'cliAgentHost', () => {
 			} ),
 			expect.any( Logger )
 		);
+	} );
+
+	it( 'creates a site on the released WordPress version and the PHP version it is given', async () => {
+		vi.mocked( fetchWordPressVersions ).mockResolvedValue( [
+			{ label: '6.7.2', value: '6.7.2', isBeta: false, isDevelopment: false },
+		] );
+
+		await cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn(), {
+			wpVersion: '6.7',
+			phpVersion: '8.3',
+		} );
+		expect( runCreateSiteCommand ).toHaveBeenLastCalledWith(
+			'/sites/my-site',
+			expect.objectContaining( { wpVersion: '6.7.2', phpVersion: '8.3' } ),
+			expect.any( Logger )
+		);
+
+		await expect(
+			cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn(), { wpVersion: '6.9' } )
+		).rejects.toThrow( 'WordPress version "6.9" is not available' );
 	} );
 
 	it( 'runs the preview commands with the hostname and the site folder', async () => {

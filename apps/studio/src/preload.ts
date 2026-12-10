@@ -45,6 +45,14 @@ const api: IpcApi = {
 	getSiteDetails: () => ipcRendererInvoke( 'getSiteDetails' ),
 	setSiteFrontendAdminBar: ( siteId, hidden ) =>
 		ipcRendererInvoke( 'setSiteFrontendAdminBar', siteId, hidden ),
+	getCheckpoints: ( siteId ) => ipcRendererInvoke( 'getCheckpoints', siteId ),
+	createCheckpoint: ( siteId, name ) => ipcRendererInvoke( 'createCheckpoint', siteId, name ),
+	restoreCheckpoint: ( siteId, checkpointId ) =>
+		ipcRendererInvoke( 'restoreCheckpoint', siteId, checkpointId ),
+	deleteCheckpoint: ( siteId, checkpointId ) =>
+		ipcRendererInvoke( 'deleteCheckpoint', siteId, checkpointId ),
+	deleteAllCheckpoints: ( siteId ) => ipcRendererInvoke( 'deleteAllCheckpoints', siteId ),
+	getCheckpointStorage: ( siteId ) => ipcRendererInvoke( 'getCheckpointStorage', siteId ),
 	openSiteURL: ( id, relativeURL = '', { autoLogin = true } = {} ) =>
 		ipcRendererSend( 'openSiteURL', id, relativeURL, { autoLogin } ),
 	openURL: ( url ) => ipcRendererSend( 'openURL', url ),
@@ -108,6 +116,9 @@ const api: IpcApi = {
 	getRemoteSites: ( provider, localSiteId ) =>
 		ipcRendererInvoke( 'getRemoteSites', provider, localSiteId ),
 	listAccountSites: ( provider ) => ipcRendererInvoke( 'listAccountSites', provider ),
+	addRemoteSite: ( provider, site ) => ipcRendererInvoke( 'addRemoteSite', provider, site ),
+	removeRemoteSite: ( provider, remoteSiteId ) =>
+		ipcRendererInvoke( 'removeRemoteSite', provider, remoteSiteId ),
 	connectRemoteSite: ( provider, localSiteId, site ) =>
 		ipcRendererInvoke( 'connectRemoteSite', provider, localSiteId, site ),
 	resolveRemoteSite: ( provider, input ) =>

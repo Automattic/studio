@@ -1,5 +1,5 @@
 import { sitePageUrl } from '@studio/agent/node/page-urls';
-import { openPage } from '@studio/agent/node/pages';
+import { openPage, type PageSignIn } from '@studio/agent/node/pages';
 import { withTimeout } from '@studio/agent/node/tools/utils';
 import type { Page } from 'playwright';
 
@@ -83,10 +83,19 @@ async function describeEditorPage( page: Page ): Promise< string > {
 	}
 }
 
-async function loadEditorPage( siteUrl: string ): Promise< Page > {
+// How the editor opens: a Studio site's by default.
+interface EditorSite {
+	signIn?: PageSignIn;
+	siteCertificate?: boolean;
+}
+
+async function loadEditorPage(
+	siteUrl: string,
+	{ signIn = true, siteCertificate = true }: EditorSite
+): Promise< Page > {
 	const page = await openPage(
-		{ url: sitePageUrl( siteUrl, 'wp-admin/post-new.php' ), signIn: true },
-		{ siteCertificate: true }
+		{ url: sitePageUrl( siteUrl, 'wp-admin/post-new.php' ), signIn },
+		{ siteCertificate }
 	);
 	try {
 		await page.waitForFunction( blocksRegistered, undefined, { timeout: EDITOR_LOAD_TIMEOUT_MS } );
@@ -102,7 +111,7 @@ async function loadEditorPage( siteUrl: string ): Promise< Page > {
 	return page;
 }
 
-async function getEditorPage( siteUrl: string ): Promise< Page > {
+async function getEditorPage( siteUrl: string, site: EditorSite ): Promise< Page > {
 	const cached = editorPages.get( siteUrl );
 	if ( cached ) {
 		const page = await cached.catch( () => undefined );
@@ -111,11 +120,11 @@ async function getEditorPage( siteUrl: string ): Promise< Page > {
 		}
 		// Another call already replaced the closed page while this one waited.
 		if ( editorPages.get( siteUrl ) !== cached ) {
-			return getEditorPage( siteUrl );
+			return getEditorPage( siteUrl, site );
 		}
 	}
 	// Concurrent auto-logins overwrite each other's session tokens, so calls share one load.
-	const loading = loadEditorPage( siteUrl );
+	const loading = loadEditorPage( siteUrl, site );
 	editorPages.set( siteUrl, loading );
 	loading.catch( () => {
 		if ( editorPages.get( siteUrl ) === loading ) {
@@ -165,11 +174,12 @@ function holdEditorPage( siteUrl: string ): () => void {
  */
 export async function validateBlocks(
 	content: string,
-	siteUrl: string
+	siteUrl: string,
+	site: EditorSite = {}
 ): Promise< ValidationReport > {
 	const release = holdEditorPage( siteUrl );
 	try {
-		const page = await getEditorPage( siteUrl );
+		const page = await getEditorPage( siteUrl, site );
 
 		const evaluation = page.evaluate( ( html: string ) => {
 			/* eslint-disable @typescript-eslint/no-explicit-any */

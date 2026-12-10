@@ -12,12 +12,15 @@ export function ConnectSiteForm( {
 	provider,
 	siteId,
 	disabled = false,
+	description,
 	onSite,
 }: {
 	provider: SitesProviderId;
 	// The local site, when there is one yet.
 	siteId?: string;
 	disabled?: boolean;
+	// What the site is for, in place of the provider form's own description.
+	description?: string;
 	onSite: ( site: ProviderSites[ SitesProviderId ] ) => Promise< void > | void;
 } ) {
 	const connector = useConnector();
@@ -53,6 +56,7 @@ export function ConnectSiteForm( {
 				error={ connect.error?.message }
 				onSubmit={ ( input ) => connect.mutate( input ) }
 				run={ run }
+				description={ description }
 			/>
 		)
 	);

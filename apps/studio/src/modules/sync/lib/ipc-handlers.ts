@@ -4,6 +4,8 @@ import {
 	forgetRemoteSite,
 	getRemoteSites as readRemoteSites,
 	connectPublishingSite,
+	removeRemoteSite as forgetSavedRemoteSite,
+	saveRemoteSite,
 	type RemoteSiteConnection,
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
@@ -73,6 +75,22 @@ export async function connectRemoteSite(
 	site: ProviderSites[ SitesProviderId ]
 ): Promise< void > {
 	await connectPublishingSite( parseProvider( provider ), localSiteId, site );
+}
+
+export async function addRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	site: ProviderSites[ SitesProviderId ]
+): Promise< void > {
+	await saveRemoteSite( parseProvider( provider ), site );
+}
+
+export async function removeRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	remoteSiteId: string | number
+): Promise< void > {
+	await forgetSavedRemoteSite( parseProvider( provider ), remoteSiteId );
 }
 
 export async function resolveRemoteSite(

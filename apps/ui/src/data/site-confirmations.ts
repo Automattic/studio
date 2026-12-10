@@ -1,7 +1,7 @@
 import { HandRaisedIcon, ShieldAlertIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 
-export const getSiteConfirmationsTitle = () => __( 'Site confirmations' );
+export const getSiteConfirmationSettingLabel = () => __( 'When to ask for confirmation' );
 
 export function getSiteConfirmationOption( skipConfirmations: boolean ) {
 	return skipConfirmations

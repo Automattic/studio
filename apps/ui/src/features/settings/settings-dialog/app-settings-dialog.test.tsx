@@ -91,8 +91,10 @@ async function choose( combobox: string, option: string ) {
 
 it( 'describes both site confirmation choices and saves the default', async () => {
 	const { connector } = await setup();
-	const group = await screen.findByRole( 'group', { name: 'Site confirmations' } );
-	const select = await within( group ).findByRole( 'combobox', { name: 'Default for chats' } );
+	const group = await screen.findByRole( 'group', { name: 'Chat' } );
+	const select = await within( group ).findByRole( 'combobox', {
+		name: 'When to ask for confirmation',
+	} );
 	expect( select ).toHaveTextContent( 'Ask for confirmations' );
 	expect( select ).toHaveAccessibleDescription(
 		'Use the composer to change confirmations for a single chat.'

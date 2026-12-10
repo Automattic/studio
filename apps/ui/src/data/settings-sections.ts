@@ -28,7 +28,7 @@ import {
 	needsHost,
 } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { getSiteConfirmationsTitle } from '@/data/site-confirmations';
+import { getSiteConfirmationSettingLabel } from '@/data/site-confirmations';
 import type { AgentAppId } from '@studio/common/lib/agent-apps';
 import type { ComponentType } from 'react';
 
@@ -226,12 +226,15 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'Start sites with chat' ) ],
 				},
-				setting(
-					'navigate',
-					getSiteConfirmationsTitle(),
-					__( 'Choose when WordPress Studio asks for confirmation in chats.' ),
-					'site-confirmations'
-				),
+				{
+					...setting(
+						'navigate',
+						getSiteConfirmationSettingLabel(),
+						__( 'Choose when WordPress Studio asks for confirmation in chats.' ),
+						'site-confirmations'
+					),
+					aliases: [ __( 'Site confirmations' ), __( 'Skip confirmations' ) ],
+				},
 				{
 					...setting(
 						'action',

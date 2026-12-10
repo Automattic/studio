@@ -45,7 +45,6 @@ import {
 	formatUsageCapNotice,
 	getTotalRemainingAiCredits,
 } from '@studio/common/lib/studio-assistant-quota';
-import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import {
 	DEFAULT_PROVIDER_ID,
 	findAiModel,
@@ -1159,10 +1158,6 @@ export class AiChatUI implements AiOutputAdapter {
 
 	start(): void {
 		this.tui.start();
-		readAgentAutoMode().then(
-			( on ) => this.setAutoMode( on ),
-			() => {}
-		);
 		void refineStudioTheme( this.tui ).then( ( changed ) => {
 			if ( changed ) {
 				this.tui.requestRender( true );

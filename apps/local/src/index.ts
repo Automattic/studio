@@ -674,6 +674,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				branchSession: true,
 				checkpoints: true,
 				remoteChats: true,
+				sessionConfirmations: true,
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
 				sidebarSiteInsert: true,

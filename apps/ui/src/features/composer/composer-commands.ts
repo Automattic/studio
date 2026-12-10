@@ -17,10 +17,12 @@ import {
 import { __ } from '@wordpress/i18n';
 
 import type { SkillSlashCommand } from '@studio/agent/protocol/slash-commands';
+import type { ChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import type { Command, CommandGroup } from '@studio/ds';
 import type { ComponentType } from 'react';
 
 type IconMap = Partial< Record< string, ComponentType< { className?: string } > > >;
+export type ComposerCommand = SkillSlashCommand & { icon?: Command[ 'icon' ] };
 
 const SKILL_ICONS = new Map(
 	Object.entries( {
@@ -39,7 +41,6 @@ const COMMAND_ICONS: IconMap = {
 	start: PlayIcon,
 	stop: SquareIcon,
 	annotate: SelectIcon,
-	auto: UnlockIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ModelsIcon,
 	model: ModelsIcon,
@@ -53,22 +54,20 @@ export function getSkillIcon( name: string ) {
 
 // The composer's own actions, offered next to the skills.
 export function getComposerCommands( {
-	canAutoMode = false,
-	autoModeOn = false,
+	confirmationCommand,
 	canChooseModel,
 	panelCommand,
 	siteCommand,
 	canAnnotate,
 	canStartNewChat,
 }: {
-	canAutoMode?: boolean;
-	autoModeOn?: boolean;
+	confirmationCommand?: ChatConfirmationCommand;
 	canChooseModel: boolean;
 	panelCommand?: SkillSlashCommand;
 	siteCommand?: 'start' | 'stop';
 	canAnnotate?: boolean;
 	canStartNewChat?: boolean;
-} ): SkillSlashCommand[] {
+} ): ComposerCommand[] {
 	return [
 		{
 			name: 'add-files',
@@ -102,21 +101,14 @@ export function getComposerCommands( {
 					},
 			  ]
 			: [] ),
-		...( canAutoMode
+		...( confirmationCommand
 			? [
-					autoModeOn
-						? {
-								name: 'auto',
-								displayName: __( 'Turn off Auto (ask for confirmations)' ),
-								description: __( 'Ask before deleting or replacing work you didn’t ask for.' ),
-						  }
-						: {
-								name: 'auto',
-								displayName: __( 'Turn on Auto (skip confirmations)' ),
-								description: __(
-									'Act without asking, unless it could expose secrets or harm your computer.'
-								),
-						  },
+					{
+						name: 'auto',
+						displayName: confirmationCommand.label,
+						description: '',
+						icon: confirmationCommand.icon,
+					},
 			  ]
 			: [] ),
 		...( panelCommand ? [ panelCommand ] : [] ),
@@ -149,13 +141,15 @@ export function getCommandGroups( {
 } ): CommandGroup[] {
 	const isSkill = ( command: SkillSlashCommand ) =>
 		skills.some( ( skill ) => skill.name === command.name );
-	const toCommand = ( command: SkillSlashCommand ): Command => {
+	const toCommand = ( command: ComposerCommand ): Command => {
 		const skill = isSkill( command );
 		return {
 			value: command.name,
 			label: command.displayName ?? command.name,
 			description: skill ? command.description : undefined,
-			icon: skill ? getSkillIcon( command.name ) : COMMAND_ICONS[ command.name ] ?? SparklesIcon,
+			icon: skill
+				? getSkillIcon( command.name )
+				: command.icon ?? COMMAND_ICONS[ command.name ] ?? SparklesIcon,
 		};
 	};
 	const actions = matches

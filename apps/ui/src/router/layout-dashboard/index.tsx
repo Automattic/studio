@@ -575,7 +575,8 @@ function DashboardLayout() {
 			</SiteHeaderActionsProvider>
 			<CommandPalette
 				site={ routeLocalSite }
-				session={ sessionData?.summary }
+				session={ sessionSummary }
+				draftSiteId={ newSessionSite?.id }
 				panelShown={ panelVisible }
 			/>
 		</SidebarLayout>

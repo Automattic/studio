@@ -433,6 +433,7 @@ export function SettingsDialog() {
 		loopbackSignIn,
 		globalSkills,
 		checkpoints,
+		sessionConfirmations: connector.capabilities.sessionConfirmations === true,
 	};
 	const results = searchSettings( query, scope, {
 		...sectionCapabilities,

@@ -89,6 +89,27 @@ async function choose( combobox: string, option: string ) {
 	fireEvent.click( item );
 }
 
+it( 'describes both site confirmation choices and saves the default', async () => {
+	const { connector } = await setup();
+	const group = await screen.findByRole( 'group', { name: 'Site confirmations' } );
+	const select = await within( group ).findByRole( 'combobox', { name: 'Default for chats' } );
+	expect( select ).toHaveTextContent( 'Ask for confirmations' );
+	expect( select ).toHaveAccessibleDescription(
+		'Use the composer to change confirmations for a single chat.'
+	);
+	fireEvent.click( select );
+	const ask = await screen.findByRole( 'option', { name: 'Ask for confirmations' } );
+	expect( ask ).toHaveAccessibleDescription( /major changes to a live site/ );
+	const skip = screen.getByRole( 'option', { name: 'Skip confirmations' } );
+	expect( skip ).toHaveAccessibleDescription( /Still ask before exposing secrets/ );
+	fireEvent.pointerDown( skip, { pointerType: 'mouse' } );
+	fireEvent.click( skip );
+	await waitFor( async () =>
+		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true )
+	);
+	expect( select ).toHaveTextContent( 'Skip confirmations' );
+} );
+
 const row = ( id: string ) =>
 	document.querySelector< HTMLElement >( `[data-setting-id="${ id }"]` )!;
 const accountButton = () => screen.findByRole( 'button', { name: 'Log in or create account' } );

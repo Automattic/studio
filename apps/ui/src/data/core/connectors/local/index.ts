@@ -241,6 +241,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	let serverCapabilities: {
 		branchSession?: boolean;
 		checkpoints?: boolean;
+		sessionConfirmations?: boolean;
 		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
 		remoteChats?: boolean;
@@ -301,6 +302,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
 			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
 			capabilities.checkpoints = serverCapabilities.checkpoints === true;
+			capabilities.sessionConfirmations = serverCapabilities.sessionConfirmations === true;
 			if ( remote ) {
 				const { version } = server;
 				agentSteering = serverCapabilities.agentSteering === true;

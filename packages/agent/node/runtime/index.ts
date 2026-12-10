@@ -372,7 +372,7 @@ async function createStudioAgentSession(
 			readSkillsForAgent(
 				config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
 			),
-			readAgentAutoMode(),
+			readAgentAutoMode( config.session.getSessionId() ),
 		] );
 
 	const tools = buildAgentTools(

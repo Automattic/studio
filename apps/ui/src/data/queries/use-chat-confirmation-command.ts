@@ -1,0 +1,70 @@
+import { useIsMutating } from '@tanstack/react-query';
+import { __ } from '@wordpress/i18n';
+import { toast } from '@/data/app-messages';
+import { useConnector, type AiSessionSummary } from '@/data/core';
+import { useUpdateSessionMetadata } from '@/data/queries/use-sessions';
+import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { getSiteConfirmationOption } from '@/data/site-confirmations';
+
+export type ChatConfirmationCommand = Pick<
+	ReturnType< typeof getSiteConfirmationOption >,
+	'icon'
+> & {
+	label: string;
+	run: () => void;
+};
+
+export function useChatConfirmationCommand( session?: AiSessionSummary, draftSiteId?: string ) {
+	const { capabilities } = useConnector();
+	const { data: preferences } = useUserPreferences();
+	const { draft, update } = useSiteChatDraft( draftSiteId );
+	const mutationKey = [ 'chat-confirmations', session?.id ];
+	const { mutateAsync } = useUpdateSessionMetadata( session?.id, mutationKey );
+	const pending = useIsMutating( {
+		mutationKey,
+		exact: true,
+	} );
+	const saving = !! session && pending > 0;
+	const defaultSkip = preferences?.agentAutoMode;
+	if (
+		! capabilities.sessionConfirmations ||
+		defaultSkip === undefined ||
+		saving ||
+		session?.archived ||
+		( ! session && ( ! draftSiteId || draft.pendingPrompt ) )
+	) {
+		return { saving, command: undefined };
+	}
+
+	const skipConfirmations = ! (
+		( session ? session.skipConfirmations : draft.skipConfirmations ) ?? defaultSkip
+	);
+	const { icon } = getSiteConfirmationOption( skipConfirmations );
+	const command: ChatConfirmationCommand = {
+		label: skipConfirmations
+			? __( 'Turn off site confirmations' )
+			: __( 'Turn on site confirmations' ),
+		icon,
+		run: async () => {
+			try {
+				if ( session ) {
+					await mutateAsync( { sessionId: session.id, patch: { skipConfirmations } } );
+				} else {
+					update( { skipConfirmations } );
+				}
+				toast.success(
+					skipConfirmations
+						? __( 'Site confirmations off for this chat' )
+						: __( 'Site confirmations on for this chat' ),
+					{ id: `site-confirmations-${ session?.id ?? draftSiteId }` }
+				);
+			} catch {
+				toast.error( __( 'Couldn’t update site confirmations' ), {
+					id: `site-confirmations-${ session?.id ?? draftSiteId }`,
+				} );
+			}
+		},
+	};
+	return { saving, command };
+}

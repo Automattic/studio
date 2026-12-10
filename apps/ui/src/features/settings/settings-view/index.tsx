@@ -29,6 +29,7 @@ import { useSites } from '@/data/queries/use-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
+import { getSiteConfirmationOption, getSiteConfirmationsTitle } from '@/data/site-confirmations';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { SettingsHelpLink } from '../settings-help-link';
 import { AccountSection } from './account-section';
@@ -192,6 +193,7 @@ function PreferencesPanel( {
 } ) {
 	const connector = useConnector();
 	const locale = useUserLocale();
+	const confirmationDefaultLabel = __( 'Default for chats' );
 	return (
 		<div className={ styles.preferencesPanel }>
 			<AccountSection />
@@ -346,6 +348,29 @@ function PreferencesPanel( {
 					</SettingsRow>
 				) }
 			</SettingsGroup>
+			{ connector.capabilities.sessionConfirmations && data.agentAutoMode !== undefined && (
+				<SettingsGroup title={ getSiteConfirmationsTitle() }>
+					<SettingsRow
+						settingId="site-confirmations"
+						title={ confirmationDefaultLabel }
+						description={ __( 'Use the composer to change confirmations for a single chat.' ) }
+					>
+						<SettingsSelect
+							label={ confirmationDefaultLabel }
+							value={ data.agentAutoMode ? 'skip' : 'ask' }
+							options={ ( [ 'ask', 'skip' ] as const ).map( ( value ) => {
+								const {
+									label,
+									description,
+									icon: Icon,
+								} = getSiteConfirmationOption( value === 'skip' );
+								return { value, label, description, icon: <Icon /> };
+							} ) }
+							onChange={ ( value ) => onChange( { agentAutoMode: value === 'skip' } ) }
+						/>
+					</SettingsRow>
+				</SettingsGroup>
+			) }
 			<SidebarSettings />
 			<SettingsGroup title={ __( 'Interface' ) }>
 				<SettingsRow

@@ -269,6 +269,42 @@ describe( 'command palette', () => {
 		).not.toBeInTheDocument();
 	} );
 
+	it( 'changes only the active chat’s confirmations and offers the reverse action', async () => {
+		resetAppMessagesForTests();
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{
+					summary: makeSession( { id: 'current', ownerSiteId: 'one', firstPrompt: 'Current' } ),
+					entries: [],
+				},
+				{
+					summary: makeSession( { id: 'other', ownerSiteId: 'one', firstPrompt: 'Other' } ),
+					entries: [],
+				},
+			],
+			preferences: { agentAutoMode: true },
+		} );
+		const { user } = await renderPalette( { connector, path: '/sessions/current' } );
+		await openPalette();
+		search( 'Turn on site confirmations' );
+		await user.click( await screen.findByRole( 'option', { name: 'Turn on site confirmations' } ) );
+		await paletteClosed();
+		await waitFor( () =>
+			expect( getVisibleToasts().map( ( item ) => item.title ) ).toContain(
+				'Site confirmations on for this chat'
+			)
+		);
+		expect( ( await connector.getSession( 'current' ) ).summary.skipConfirmations ).toBe( false );
+		expect( ( await connector.getSession( 'other' ) ).summary.skipConfirmations ).toBeUndefined();
+		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true );
+		await openPalette();
+		search( 'Turn off site confirmations' );
+		expect(
+			await screen.findByRole( 'option', { name: 'Turn off site confirmations' } )
+		).toBeVisible();
+	} );
+
 	it.each( [ false, true ] )(
 		'offers the Usage section only when signed in to WordPress.com: %s',
 		async ( signedIn ) => {

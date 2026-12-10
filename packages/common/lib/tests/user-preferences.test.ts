@@ -354,12 +354,21 @@ it( 'asks before Studio Code’s destructive actions until Auto is turned on, fr
 	const context = { sitesRoot: configDir };
 	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
 	expect( await readAgentAutoMode() ).toBe( false );
+	await updateConfig( ( { sessions } ) => {
+		sessions.skip = { skipConfirmations: true };
+		sessions.ask = { skipConfirmations: false };
+	} );
+	expect( await readAgentAutoMode( 'skip' ) ).toBe( true );
+	expect( await readAgentAutoMode( 'ask' ) ).toBe( false );
+	expect( await readAgentAutoMode( 'other' ) ).toBe( false );
 
 	await writeUserPreferences(
 		userPreferencesPatchSchema.parse( { agentAutoMode: true } ),
 		context
 	);
 	expect( await readAgentAutoMode() ).toBe( true );
+	expect( await readAgentAutoMode( 'ask' ) ).toBe( false );
+	expect( await readAgentAutoMode( 'other' ) ).toBe( true );
 	await writeUserPreferences( { agentAutoMode: null }, context );
 	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
 } );

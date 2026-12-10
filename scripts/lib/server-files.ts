@@ -24,6 +24,7 @@ const VERSION_FILE = 'latest/wordpress/wp-includes/version.php';
 const LOOKUP_TIMEOUT_MS = 3000;
 const MAX_CACHE_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const CACHE_FILENAME = /^[a-f0-9]{64}$/;
+const ZIP_MAGIC = Buffer.from( [ 0x50, 0x4b, 0x03, 0x04 ] );
 const LOCAL_PHP_FILES = {
 	'config.inc.php': 'config.inc.php',
 	'libraries/classes/Dbal/DbiMysqli.php': 'DbiMysqli.php',
@@ -273,21 +274,23 @@ async function pruneCache( cacheDir: string, wordpressVersion?: string ) {
 	}
 }
 
+// The filename is always a URL hash. Group WordPress archives by version so old releases can be
+// pruned without any separate cache index.
+function cachePathFor( source: Source, cacheDir: string ) {
+	return path.join(
+		cacheDir,
+		source.wordpressVersion ? `wordpress-${ source.wordpressVersion }.zip` : '',
+		sha256( source.url )
+	);
+}
+
 async function getDownload(
 	name: string,
 	source: Source,
 	fetcher: typeof fetch,
 	cacheDir?: string
 ) {
-	// The filename is always a URL hash. Group WordPress archives by version so old releases
-	// can be pruned without any separate cache index.
-	const cachePath =
-		cacheDir &&
-		path.join(
-			cacheDir,
-			source.wordpressVersion ? `wordpress-${ source.wordpressVersion }.zip` : '',
-			sha256( source.url )
-		);
+	const cachePath = cacheDir && cachePathFor( source, cacheDir );
 	if ( cachePath ) {
 		try {
 			const buffer = await fs.readFile( cachePath );
@@ -350,6 +353,12 @@ async function installArtifact(
 ) {
 	const { name } = artifact;
 	if ( ! artifact.extract ) {
+		const output = artifact.outputs[ 0 ];
+		const isZip = output.endsWith( '.zip' ) && buffer.subarray( 0, 4 ).equals( ZIP_MAGIC );
+		const looksLikeHtml = /^\s*<(?:!doctype|html)/i.test( buffer.subarray( 0, 64 ).toString() );
+		if ( ! buffer.length || looksLikeHtml || ( output.endsWith( '.zip' ) && ! isZip ) ) {
+			throw new Error( `[${ name }] Download is not a valid ${ path.extname( output ) } file` );
+		}
 		await atomicWrite( path.join( outputDir, artifact.outputs[ 0 ] ), buffer );
 		return;
 	}
@@ -410,6 +419,24 @@ async function readManifest( filename: string ): Promise< { raw?: string; source
 	}
 }
 
+// A killed run can leave staging directories or temp files behind, and the CLI build copies
+// everything in wp-files into the bundle.
+async function removeInterruptedFiles( outputDir: string ) {
+	const names = ARTIFACTS.map( ( { name } ) => name ).join( '|' );
+	const leftover = new RegExp( `^\\.(?:${ names })-|\\.[0-9a-f-]{36}\\.tmp$` );
+	const walk = async ( dir: string, depth: number ): Promise< void > => {
+		for ( const entry of await cacheEntries( dir ) ) {
+			const filename = path.join( dir, entry.name );
+			if ( leftover.test( entry.name ) ) {
+				await fs.rm( filename, { recursive: true, force: true } );
+			} else if ( entry.isDirectory() && depth > 0 ) {
+				await walk( filename, depth - 1 );
+			}
+		}
+	};
+	await walk( outputDir, 1 );
+}
+
 function keepExisting( name: string, error: unknown ) {
 	console.warn( `[${ name }] ${ error }; keeping existing files` );
 }
@@ -436,6 +463,7 @@ export async function downloadServerFiles( {
 	if ( ! force ) {
 		await pruneCache( cacheDir );
 	}
+	await removeInterruptedFiles( outputDir );
 
 	const resolved = await Promise.all(
 		ARTIFACTS.map( async ( artifact ) => {
@@ -494,6 +522,7 @@ export async function downloadServerFiles( {
 		}
 
 		let download;
+		let installed = source;
 		try {
 			download = await getDownload(
 				name,
@@ -502,20 +531,44 @@ export async function downloadServerFiles( {
 				force || source.fallback ? undefined : cacheDir
 			);
 		} catch ( error ) {
-			if ( source.fallback && hasOutput ) {
-				keepExisting( name, error );
-				continue;
+			let failure = error;
+			if ( source.wordpressVersion ) {
+				// The version-check API can name a release before its versioned zip is reachable.
+				console.warn( `[${ name }] ${ error }; trying latest.zip` );
+				installed = { url: WORDPRESS_FALLBACK_URL, fallback: true };
+				try {
+					download = await getDownload( name, installed, fetcher );
+				} catch ( fallbackError ) {
+					failure = fallbackError;
+				}
 			}
-			throw error;
+			if ( ! download ) {
+				if ( installed.fallback && hasOutput ) {
+					keepExisting( name, failure );
+					continue;
+				}
+				throw failure;
+			}
 		}
-		await installArtifact( artifact, download.buffer, outputDir, phpPatchDir );
+		try {
+			await installArtifact( artifact, download.buffer, outputDir, phpPatchDir );
+		} catch ( error ) {
+			if ( download.cachePath || ! cacheDir || force || installed.fallback ) {
+				throw error;
+			}
+			// A damaged cache entry would otherwise fail every install, so drop it and refetch once.
+			console.warn( `[${ name }] ${ error }; discarding the cached download` );
+			await fs.rm( cachePathFor( installed, cacheDir ), { force: true } );
+			download = await getDownload( name, installed, fetcher, cacheDir );
+			await installArtifact( artifact, download.buffer, outputDir, phpPatchDir );
+		}
 		if ( download.cachePath ) {
 			await atomicWrite( download.cachePath, download.buffer );
-			if ( source.wordpressVersion ) {
-				await pruneCache( cacheDir, source.wordpressVersion );
+			if ( installed.wordpressVersion ) {
+				await pruneCache( cacheDir, installed.wordpressVersion );
 			}
 		}
-		sources[ name ] = { url: source.url, key };
+		sources[ name ] = { url: installed.url, key };
 	}
 
 	for ( const name of [ 'phpmyadmin', 'wordpress-importer', 'simply-static' ] ) {

@@ -47,6 +47,7 @@ describe( 'downloadServerFiles', () => {
 	let wordpressBytes;
 	let failLookup;
 	let failDownloads;
+	let missingVersionedZip;
 	let warn;
 
 	const output = ( relative ) => path.join( options.outputDir, relative );
@@ -95,6 +96,8 @@ describe( 'downloadServerFiles', () => {
 				await makeZip( dir, 'sqlite', { 'plugin-sqlite-database-integration/load.php': '<?php' } ),
 			],
 		] );
+		const pluginZip = await makeZip( dir, 'plugin', { 'plugin/plugin.php': '<?php' } );
+		missingVersionedZip = false;
 		fetcher = vi.fn( async ( url ) => {
 			if ( failLookup.has( url ) ) {
 				throw new Error( 'Offline' );
@@ -111,10 +114,16 @@ describe( 'downloadServerFiles', () => {
 			if ( failDownloads ) {
 				return new Response( null, { status: 403 } );
 			}
+			if ( missingVersionedZip && url.startsWith( 'https://wordpress.org/wordpress-' ) ) {
+				return new Response( null, { status: 404 } );
+			}
 			if ( url === LATEST || url.startsWith( 'https://wordpress.org/wordpress-' ) ) {
 				return new Response( wordpressBytes );
 			}
-			return new Response( archives.get( url ) ?? `download: ${ url }` );
+			if ( archives.has( url ) ) {
+				return new Response( archives.get( url ) );
+			}
+			return new Response( url.endsWith( '.zip' ) ? pluginZip : `download: ${ url }` );
 		} );
 		options.fetch = fetcher;
 	} );
@@ -270,5 +279,48 @@ describe( 'downloadServerFiles', () => {
 				)
 			)
 		).toBe( true );
+	} );
+	it( 'replaces a damaged cached download instead of failing every install', async () => {
+		await run();
+		const cached = path.join( options.cacheDir, 'wordpress-6.9.2.zip', urlHash( WORDPRESS ) );
+		await fs.writeFile( cached, 'truncated' );
+		options.outputDir = path.join( dir, 'another-checkout' );
+		fetcher.mockClear();
+		await run();
+		expect( assetRequests() ).toEqual( [ WORDPRESS ] );
+		expect( await fs.readFile( output( VERSION_FILE ), 'utf8' ) ).toContain( '6.9.2' );
+		expect( await fs.readFile( cached ) ).toEqual( wordpressBytes );
+	} );
+
+	it( 'falls back to latest.zip when the versioned WordPress zip is unavailable', async () => {
+		missingVersionedZip = true;
+		await run();
+		expect( assetRequests() ).toContain( LATEST );
+		expect( ( await manifest() ).sources.wordpress.url ).toBe( LATEST );
+		expect( await fs.readFile( output( VERSION_FILE ), 'utf8' ) ).toContain( '6.9.2' );
+	} );
+
+	it( 'refuses to install or cache an HTML page served in place of a plugin zip', async () => {
+		const importer = 'https://downloads.wordpress.org/plugin/wordpress-importer.0.9.5.zip';
+		const original = fetcher.getMockImplementation();
+		fetcher.mockImplementation( async ( url, init ) =>
+			url === importer ? new Response( '<!DOCTYPE html><p>Error</p>' ) : original( url, init )
+		);
+		await expect( run() ).rejects.toThrow( /not a valid \.zip/ );
+		expect( await fs.pathExists( path.join( options.cacheDir, urlHash( importer ) ) ) ).toBe(
+			false
+		);
+	} );
+
+	it( 'removes staging directories and temp files left by an interrupted run', async () => {
+		await run();
+		const staging = output( '.wordpress-abc123' );
+		const temp = output( 'wp-cli/wp-cli.phar.0b8f2a7e-1c2d-4e5f-8a9b-0c1d2e3f4a5b.tmp' );
+		await fs.outputFile( path.join( staging, 'download.zip' ), 'partial' );
+		await fs.outputFile( temp, 'partial' );
+		await run();
+		expect( await fs.pathExists( staging ) ).toBe( false );
+		expect( await fs.pathExists( temp ) ).toBe( false );
+		expect( await fs.pathExists( output( 'wp-cli/wp-cli.phar' ) ) ).toBe( true );
 	} );
 } );

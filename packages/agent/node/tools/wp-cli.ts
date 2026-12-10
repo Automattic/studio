@@ -203,6 +203,7 @@ export const runWpCliTool = defineTool(
 	{
 		promptSnippet: 'Run WP-CLI commands on a running site',
 		title: () => __( 'Run a WP-CLI command' ),
+		attachedFilesIn: 'command',
 		annotations: REMOTE_OVERWRITE,
 	}
 );

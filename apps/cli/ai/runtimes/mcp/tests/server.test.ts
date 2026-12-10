@@ -32,6 +32,7 @@ interface Listing {
 		name: string;
 		title?: string;
 		description: string;
+		inputSchema: { properties: Record< string, unknown > };
 		outputSchema?: object;
 		_meta?: unknown;
 	}[];
@@ -491,5 +492,274 @@ it( 'starts without generate_images when the image provider can not be read', as
 	const tools = ( await client.tools() ).map( ( tool ) => tool.name );
 	expect( tools ).toContain( 'studio_instructions' );
 	expect( tools ).not.toContain( 'generate_images' );
+	await client.close();
+} );
+
+describe.each( [ 'old', 'new' ] as const )(
+	'a file in a tool call on the %s protocol revisions',
+	( revision ) => {
+		const FILES = { extensions: { 'io.modelcontextprotocol/files': {} } };
+		const backup = Buffer.from( 'a backup of a site' );
+		const file = ( changes: object = {} ) => ( {
+			id: 'file-1',
+			name: 'backup.zip',
+			mimeType: 'application/zip',
+			size: backup.length,
+			data: backup.toString( 'base64' ),
+			...changes,
+		} );
+		// What site_import was given, read while the tool runs.
+		let imported: { path: string; bytes: Buffer }[];
+
+		beforeEach( () => {
+			imported = [];
+			vi.spyOn( cliAgentHost.sites, 'resolve' ).mockResolvedValue( {
+				id: 'site-1',
+				name: 'Shop',
+				path: '/sites/shop',
+				url: 'http://localhost:8881',
+			} as Awaited< ReturnType< typeof cliAgentHost.sites.resolve > > );
+			vi.spyOn( cliAgentHost.sites, 'import' ).mockImplementation( async ( _site, importFile ) => {
+				imported.push( { path: importFile, bytes: await fs.readFile( importFile ) } );
+			} );
+		} );
+
+		it( 'offers the file argument only to a client that sends files', async () => {
+			const plain = await connect( revision, 'claude-code' );
+			const sender = await connect( revision, 'claude-code', FILES );
+			const importFile = async ( client: typeof plain ) =>
+				( await client.tools() ).find( ( tool ) => tool.name === 'site_import' )?.inputSchema
+					.properties.importFile;
+
+			expect( await importFile( plain ) ).toMatchObject( { type: 'string' } );
+			expect( await importFile( sender ) ).toMatchObject( {
+				anyOf: [
+					{ type: 'string' },
+					{
+						type: 'object',
+						'x-mcp-file': { accept: expect.arrayContaining( [ '.zip', '.sql' ] ) },
+						required: [ 'id', 'mimeType', 'size' ],
+					},
+				],
+			} );
+			await plain.close();
+			await sender.close();
+		} );
+
+		it( 'imports the file a call sends, then removes its copy', async () => {
+			const client = await connect( revision, 'claude-code', FILES );
+
+			const result = await client.call( 'site_import', { nameOrPath: 'Shop', importFile: file() } );
+
+			expect( result ).toMatchObject( {
+				isError: false,
+				content: [ { text: 'Imported backup.zip into "Shop".' } ],
+			} );
+			expect( imported ).toHaveLength( 1 );
+			expect( path.basename( imported[ 0 ].path ) ).toBe( 'backup.zip' );
+			expect( imported[ 0 ].bytes.equals( backup ) ).toBe( true );
+			await expect( fs.access( imported[ 0 ].path ) ).rejects.toThrow();
+			await client.close();
+		} );
+
+		it( 'takes a small file from a client that did not say it sends files', async () => {
+			const client = await connect( revision, 'claude-code' );
+
+			await client.call( 'site_import', { nameOrPath: 'Shop', importFile: file() } );
+
+			expect( imported[ 0 ]?.bytes.equals( backup ) ).toBe( true );
+			await client.close();
+		} );
+
+		it( 'still imports a file by its path', async () => {
+			const client = await connect( revision, 'claude-code', FILES );
+			const importFile = path.join( directory, 'backup.sql' );
+			await fs.writeFile( importFile, backup );
+
+			await client.call( 'site_import', { nameOrPath: 'Shop', importFile } );
+
+			expect( imported ).toEqual( [ { path: importFile, bytes: backup } ] );
+			await client.close();
+		} );
+
+		it( 'saves a file under its base name, inside its own folder', async () => {
+			const client = await connect( revision, 'claude-code', FILES );
+
+			await client.call( 'site_import', {
+				nameOrPath: 'Shop',
+				importFile: file( { name: '../../outside/backup.zip' } ),
+			} );
+
+			expect( path.basename( imported[ 0 ].path ) ).toBe( 'backup.zip' );
+			expect( imported[ 0 ].path.startsWith( os.tmpdir() ) ).toBe( true );
+			await client.close();
+		} );
+
+		it.each( [
+			[ 'has no data', { data: undefined }, /only in the call itself/ ],
+			[ 'is not the size it states', { size: backup.length + 1 }, /is not \d+ bytes/ ],
+			[ 'is not base64', { data: 'not base64!' }, /is not \d+ bytes/ ],
+			[
+				'does not match its digest',
+				{ digest: { algorithm: 'sha-256', value: 'wrong' } },
+				/does not match its digest/,
+			],
+			[ 'is of a type the tool does not take', { name: 'backup.exe' }, /one of these types/ ],
+			[ 'states a size over the limit', { size: 64 * 1024 * 1024 }, /Give the path/ ],
+		] )( 'does not run the tool for a file that %s', async ( _case, changes, message ) => {
+			const client = await connect( revision, 'claude-code', FILES );
+
+			const result = await client.call( 'site_import', {
+				nameOrPath: 'Shop',
+				importFile: file( changes ),
+			} );
+
+			expect( result ).toMatchObject( { isError: true } );
+			expect( result.content[ 0 ].text ).toMatch( message );
+			expect( imported ).toEqual( [] );
+			await client.close();
+		} );
+	}
+);
+
+describe.each( [ 'old', 'new' ] as const )(
+	'the files of a command on the %s protocol revisions',
+	( revision ) => {
+		const FILES = { extensions: { 'io.modelcontextprotocol/files': {} } };
+		const plugin = Buffer.from( 'a plugin' );
+		const file = ( name: string, changes: object = {} ) => ( {
+			id: name,
+			name,
+			mimeType: 'application/zip',
+			size: plugin.length,
+			data: plugin.toString( 'base64' ),
+			...changes,
+		} );
+		// The commands WP-CLI was given, with what the files they name held while it ran.
+		let commands: { args: string[]; files: string[] }[];
+
+		beforeEach( () => {
+			commands = [];
+			vi.spyOn( cliAgentHost.sites, 'resolve' ).mockResolvedValue( {
+				id: 'site-1',
+				name: 'Shop',
+				path: '/sites/shop',
+				url: 'http://localhost:8881',
+			} as Awaited< ReturnType< typeof cliAgentHost.sites.resolve > > );
+			vi.spyOn( cliAgentHost.sites, 'wpCli' ).mockImplementation( async ( _site, args ) => {
+				const paths = args.filter( ( arg ) => path.isAbsolute( arg ) );
+				const files = await Promise.all( paths.map( ( arg ) => fs.readFile( arg, 'utf8' ) ) );
+				commands.push( { args, files } );
+				return { exitCode: 0, stdout: `Installed ${ paths.join( ' ' ) }`, stderr: '' };
+			} );
+		} );
+
+		it( 'offers the files of a command only to a client that sends files', async () => {
+			const plain = await connect( revision, 'claude-code' );
+			const sender = await connect( revision, 'claude-code', FILES );
+			const properties = async ( client: typeof plain ) =>
+				( await client.tools() ).find( ( tool ) => tool.name === 'wp_cli' )?.inputSchema.properties;
+
+			expect( await properties( plain ) ).not.toHaveProperty( 'files' );
+			expect( await properties( sender ) ).toMatchObject( {
+				files: { type: 'array', items: { 'x-mcp-file': {} } },
+			} );
+			await plain.close();
+			await sender.close();
+		} );
+
+		it( 'runs the command on the files it names, then removes them', async () => {
+			const client = await connect( revision, 'claude-code', FILES );
+
+			const result = await client.call( 'wp_cli', {
+				nameOrPath: 'Shop',
+				command: 'plugin install my-plugin.zip second.zip --activate',
+				files: [ file( 'my-plugin.zip' ), file( 'second.zip' ) ],
+			} );
+
+			const [ { args, files } ] = commands;
+			expect( args.map( ( arg ) => path.basename( arg ) ) ).toEqual( [
+				'plugin',
+				'install',
+				'my-plugin.zip',
+				'second.zip',
+				'--activate',
+			] );
+			expect( files ).toEqual( [ 'a plugin', 'a plugin' ] );
+			await expect( fs.access( args[ 2 ] ) ).rejects.toThrow();
+			// The answer names the files as the client did, not where they were saved.
+			expect( result.content[ 0 ].text ).toBe( 'Installed my-plugin.zip second.zip' );
+			await client.close();
+		} );
+
+		it( 'names a file that is the value of an option', async () => {
+			const client = await connect( revision, 'claude-code', FILES );
+
+			await client.call( 'wp_cli', {
+				nameOrPath: 'Shop',
+				command: 'media import "team photo.jpg" --featured_image --post_id=4',
+				files: [ file( 'team photo.jpg' ) ],
+			} );
+
+			expect( path.basename( commands[ 0 ].args[ 2 ] ) ).toBe( 'team photo.jpg' );
+			expect( commands[ 0 ].files ).toEqual( [ 'a plugin' ] );
+			await client.close();
+		} );
+
+		it( 'runs a command with no files as before', async () => {
+			const client = await connect( revision, 'claude-code', FILES );
+
+			await client.call( 'wp_cli', { nameOrPath: 'Shop', command: 'plugin list' } );
+
+			expect( commands ).toEqual( [ { args: [ 'plugin', 'list' ], files: [] } ] );
+			await client.close();
+		} );
+
+		it.each( [
+			[ 'the command does not name', 'plugin list', [ file( 'my-plugin.zip' ) ], /does not name/ ],
+			[
+				'has the name of another file',
+				'plugin install a.zip',
+				[ file( 'a.zip' ), file( 'a.zip', { id: 'other' } ) ],
+				/a name of its own/,
+			],
+			[
+				'has no name',
+				'plugin install a.zip',
+				[ file( 'a.zip', { name: undefined } ) ],
+				/a name of its own/,
+			],
+			[
+				'has no data',
+				'plugin install a.zip',
+				[ file( 'a.zip', { data: undefined } ) ],
+				/only in the call itself/,
+			],
+		] )(
+			'does not run the command for a file that %s',
+			async ( _case, command, files, message ) => {
+				const client = await connect( revision, 'claude-code', FILES );
+
+				const result = await client.call( 'wp_cli', { nameOrPath: 'Shop', command, files } );
+
+				expect( result ).toMatchObject( { isError: true } );
+				expect( result.content[ 0 ].text ).toMatch( message );
+				expect( commands ).toEqual( [] );
+				await client.close();
+			}
+		);
+	}
+);
+
+it( 'says in its capabilities how large a file in a call can be', async () => {
+	const client = await connect( 'new', 'claude-code' );
+
+	const { capabilities } = await client.request< {
+		capabilities: { extensions?: Record< string, unknown > };
+	} >( 'server/discover' );
+
+	expect( capabilities.extensions?.[ 'io.modelcontextprotocol/files' ] ).toEqual( {
+		maxInlineBytes: 32 * 1024 * 1024,
+	} );
 	await client.close();
 } );

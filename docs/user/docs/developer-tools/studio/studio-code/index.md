@@ -229,6 +229,8 @@ Set them up in **Settings → Models** in the desktop app, or with `/connect` in
 
 In the desktop app, each site’s chats are listed under the site in the sidebar, and your latest chats also appear under **Recent**. When you switch to another site and back, WordPress Studio reopens the chat you last had open there. Hover over a chat in the sidebar to open its menu and **Pin**, **Rename**, **Mark as unread**, or **Archive** it (or right-click it). Archiving removes the chat from the sidebar; click **Undo** in the notification to bring it back. To find any chat later—including archived chats—press ⌘K (Ctrl+K on Windows and Linux) and search by chat title or message content.
 
+A chat stays with the site it started on. When you ask for a new, separate site, Studio Code creates it and offers to continue there in a new chat: click **Start chat** to open one on the new site, starting with a summary of what you asked for, or keep replying to stay in the current chat.
+
 ### Reply to an earlier message
 
 To reply to a specific part of a conversation:

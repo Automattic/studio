@@ -67,6 +67,7 @@ import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
 import { useMarkChatRead } from './use-mark-chat-read';
 import { useSendSiteDraft } from './use-send-site-draft';
+import { useStartSiteChat } from './use-start-site-chat';
 import { useSessionCommands } from './use-session-commands';
 import { useMessageNavigation } from './use-message-navigation';
 
@@ -184,6 +185,7 @@ function SessionViewContent( {
 				: sendDraft( prompt, options, sessionProvider, currentModel, pinnedThinking ),
 		[ sessionId, sendSessionMessage, sendDraft, sessionProvider, currentModel, pinnedThinking ]
 	);
+	const startOfferedChat = useStartSiteChat( sessionProvider, currentModel, pinnedThinking );
 	const pendingQuestionTexts = useMemo(
 		() => new Set( pendingQuestions.map( ( q ) => q.question ) ),
 		[ pendingQuestions ]
@@ -671,6 +673,7 @@ function SessionViewContent( {
 						}
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
 						onOpenBranch={ switchSession }
+						onStartChat={ startOfferedChat }
 						revealMessage={ revealMessage }
 						onBranch={
 							connector.branchSession && ! hasActiveRun && ! queuedPrompts.length && ! branching

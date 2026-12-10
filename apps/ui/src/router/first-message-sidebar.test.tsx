@@ -52,7 +52,10 @@ describe( 'First message in the sidebar', () => {
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 		await act( () => queryClient.invalidateQueries( { queryKey: [ 'sessions' ] } ) );
 		expect( sidebar().getByRole( 'button', { name: 'Build a gallery' } ) ).toBeVisible();
-		connector.state.sessions[ 0 ].summary.firstPrompt = 'Build a gallery';
+		connector.state.sessions[ 0 ].summary = {
+			...connector.state.sessions[ 0 ].summary,
+			firstPrompt: 'Build a gallery',
+		};
 		await act( async () => startup.resolve( { runId: 'gallery-run' } ) );
 		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
 		await waitFor( () =>

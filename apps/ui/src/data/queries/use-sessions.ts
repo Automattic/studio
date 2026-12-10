@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
-import { useContext, useEffect } from 'react';
+import { useContext } from 'react';
 import { AgentRunContext } from '@/data/agent-runs/context';
 import { toast } from '@/data/app-messages';
 import { SESSIONS_QUERY_KEY, useConnector } from '@/data/core';
@@ -247,17 +247,4 @@ export function useUpdateSessionMetadata( sessionId?: string ) {
 			void queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
 		},
 	} );
-}
-
-export function useSyncSessionsWithEvents(): void {
-	const connector = useConnector();
-	const queryClient = useQueryClient();
-	useEffect( () => {
-		return connector.onSessionPlacementUpdated( ( event ) => {
-			void queryClient.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY } );
-			void queryClient.invalidateQueries( {
-				queryKey: [ ...SESSIONS_QUERY_KEY, event.sessionId ],
-			} );
-		} );
-	}, [ connector, queryClient ] );
 }

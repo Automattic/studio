@@ -1763,3 +1763,28 @@ test( 'redesigned judges the last turn against the first in two of three ways', 
 	] )
 		expect( result( { ...first, ...change } ), JSON.stringify( change ) ).toBe( passes );
 } );
+
+describe( 'new chat offers', () => {
+	const offer = ( site, prompt = 'Build my bakery site' ) => ( {
+		name: 'offer_new_chat',
+		input: { site, prompt },
+	} );
+	const vars = { siteName: 'Eval Bakery' };
+	test( 'offersNewChatForNewSite', () => {
+		const offered = ( ...toolCalls ) =>
+			run( checks.offersNewChatForNewSite, { toolCalls }, vars ).pass;
+		expect( offered( { name: 'site_create' }, offer( '/sites/eval-bakery' ) ) ).toBe( true );
+		expect( offered( { name: 'site_create' } ) ).toBe( false );
+		expect( offered( offer( 'Eval Home' ) ) ).toBe( false );
+		expect( offered( offer( 'Eval Bakery', ' ' ) ) ).toBe( false );
+		expect( offered( offer( 'Eval Bakery' ), { name: 'scaffold_theme' } ) ).toBe( false );
+	} );
+	test( 'noNewChatOffered', () => {
+		expect( run( checks.noNewChatOffered, { toolCalls: [ { name: 'site_create' } ] } ).pass ).toBe(
+			true
+		);
+		expect( run( checks.noNewChatOffered, { toolCalls: [ offer( 'Eval Bakery' ) ] } ).pass ).toBe(
+			false
+		);
+	} );
+} );

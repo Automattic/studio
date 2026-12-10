@@ -13,6 +13,7 @@ import {
 	runAndPrint,
 	wpcomDomains,
 } from 'cli/lib/domains';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { StudioArgv } from 'cli/types';
 import type { DomainAvailability } from '@studio/providers';
 
@@ -25,13 +26,19 @@ export async function runCommand( options: {
 	const site = await resolveDomainSite( config, options.sitePath, options.remoteSite, {
 		required: false,
 	} );
-	return Promise.all(
+	const results = await Promise.all(
 		options.domains.map( ( domain ) =>
 			remote( __( 'Failed to check the domain' ), () =>
 				wpcomDomains.check( config, domain, cartSite( site ) )
 			)
 		)
 	);
+	await recordTracksEvent( TRACKS_EVENTS.DOMAIN_SEARCH, {
+		action: 'check',
+		results: results.length,
+		available: results.filter( ( result ) => result.kinds.length ).length,
+	} );
+	return results;
 }
 
 function render( results: DomainAvailability[], remoteSite?: string ): string {

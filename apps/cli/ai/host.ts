@@ -300,16 +300,18 @@ export const cliAgentHost: StudioAgentHost = {
 		list: async ( remoteSite ) =>
 			( await runDomainListCommand( { remoteSite, sitePath: STUDIO_SITES_ROOT } ) ).domains,
 		add: ( domain, options, onProgress, tracks ) =>
-			runDomainAddCommand( {
-				domain,
-				...options,
-				sitePath: STUDIO_SITES_ROOT,
-				logger: new Logger( { onProgress } ),
-				attribution: {
-					source: tracks?.client ?? 'studio-code',
-					aiSessionId: tracks?.ai_session_id,
-				},
-			} ),
+			withTracksProps( tracks, () =>
+				runDomainAddCommand( {
+					domain,
+					...options,
+					sitePath: STUDIO_SITES_ROOT,
+					logger: new Logger( { onProgress } ),
+					attribution: {
+						source: tracks?.client ?? 'studio-code',
+						aiSessionId: tracks?.ai_session_id,
+					},
+				} )
+			),
 		setPrimary: async ( domain, remoteSite ) => {
 			await runDomainPrimaryCommand( { domain, remoteSite, sitePath: STUDIO_SITES_ROOT } );
 		},

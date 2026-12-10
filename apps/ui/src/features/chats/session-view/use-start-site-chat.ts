@@ -14,18 +14,17 @@ import type { ProviderId } from '@studio/providers';
 
 // Starts a chat on the offered site with the offer's first message, on the model of the chat
 // that offered it, and opens it.
-export function useStartSiteChat() {
+export function useStartSiteChat(
+	provider: ProviderId,
+	model: AiModelId,
+	thinking?: ThinkingSetting
+) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 	const { startRun } = useAgentRunStore();
 	return useCallback(
-		async (
-			{ siteId, prompt }: NewChatOffer,
-			provider: ProviderId,
-			model: AiModelId,
-			thinking?: ThinkingSetting
-		) => {
+		async ( { siteId, prompt }: NewChatOffer ) => {
 			try {
 				const { id: sessionId } = await openNewSession( { connector, queryClient }, siteId );
 				await connector.setSessionProvider( sessionId, provider, model );
@@ -42,6 +41,6 @@ export function useStartSiteChat() {
 				toast.error( __( 'Couldn’t start the chat' ), { description: getErrorMessage( error ) } );
 			}
 		},
-		[ connector, queryClient, navigate, startRun ]
+		[ connector, queryClient, navigate, startRun, provider, model, thinking ]
 	);
 }

@@ -216,7 +216,6 @@ export const Conversation = memo( function Conversation( {
 	revealMessage?: { entryId: string; request: number };
 	onReply?: ( entryId: string, text: string ) => void;
 	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
-	// Starts the chat a new-chat offer proposes.
 	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
 	const entries = data.entries;

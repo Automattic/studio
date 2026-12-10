@@ -70,7 +70,6 @@ import { useSendSiteDraft } from './use-send-site-draft';
 import { useStartSiteChat } from './use-start-site-chat';
 import { useSessionCommands } from './use-session-commands';
 import { useMessageNavigation } from './use-message-navigation';
-import type { NewChatOffer } from '@studio/agent/protocol/chat-artifacts';
 
 interface SessionViewProps {
 	messageId?: string;
@@ -184,12 +183,7 @@ function SessionViewContent( {
 				: sendDraft( prompt, options, sessionProvider, currentModel, pinnedThinking ),
 		[ sessionId, sendSessionMessage, sendDraft, sessionProvider, currentModel, pinnedThinking ]
 	);
-	const startSiteChat = useStartSiteChat();
-	const startOfferedChat = useCallback(
-		( offer: NewChatOffer ) =>
-			startSiteChat( offer, sessionProvider, currentModel, pinnedThinking ),
-		[ startSiteChat, sessionProvider, currentModel, pinnedThinking ]
-	);
+	const startOfferedChat = useStartSiteChat( sessionProvider, currentModel, pinnedThinking );
 	const pendingQuestionTexts = useMemo(
 		() => new Set( pendingQuestions.map( ( q ) => q.question ) ),
 		[ pendingQuestions ]

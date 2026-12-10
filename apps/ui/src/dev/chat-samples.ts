@@ -104,17 +104,6 @@ function writer() {
 				id: `artifact-${ entries.length }`,
 				widgets: [ { type: 'site-preview', widgetProps: { path: DESIGN_SYSTEM_PREVIEW_PATH } } ],
 			} ),
-		newChatOffer: ( siteName: string, prompt: string ) =>
-			custom( 'studio.chat_artifact', {
-				version: 1,
-				id: `artifact-${ entries.length }`,
-				widgets: [
-					{
-						type: 'new-chat-offer',
-						widgetProps: { siteId: 'bakery', siteName, prompt },
-					},
-				],
-			} ),
 		closed: ( status = 'success', errorMessage?: string ) =>
 			custom( 'studio.turn_closed', { status, errorMessage }, 3 ),
 	};
@@ -599,25 +588,6 @@ The columns stack naturally on smaller screens.`
 			} );
 			t.designSystem();
 			t.assistant( `Updated the [Design System](${ DESIGN_SYSTEM_PREVIEW_PATH }).` );
-			t.closed();
-		} ),
-	},
-	{
-		title: 'New site offered in its own chat',
-		entries: transcript( ( t ) => {
-			t.prompt( 'Make me a separate site for my bakery.' );
-			t.assistant( {
-				name: 'site_create',
-				args: { name: 'Rise & Crumb' },
-				result: '{ "name": "Rise & Crumb" }',
-			} );
-			t.newChatOffer(
-				'Rise & Crumb',
-				'Build a one-page site for Rise & Crumb, my neighborhood bakery. Warm and hand-drawn, with a cream and terracotta palette. Sections: our breads, opening hours, where to find us, and a contact form for custom cake orders.'
-			);
-			t.assistant(
-				'I created “Rise & Crumb”. Start a chat there to build it, or reply here to keep going in this chat.'
-			);
 			t.closed();
 		} ),
 	},

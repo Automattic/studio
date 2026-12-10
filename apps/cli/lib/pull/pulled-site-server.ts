@@ -6,6 +6,7 @@ import { getSiteUrl, updateSiteLatestCliPid } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon, isProcessRunning } from 'cli/lib/daemon-client';
 import { type PullSession } from 'cli/lib/pull/pull-session';
 import { getPulledSiteStartOptions } from 'cli/lib/pull/pulled-site-start-options';
+import { markSiteRestarting } from 'cli/lib/site-operations';
 import {
 	getProcessName,
 	startWordPressServer,
@@ -51,6 +52,7 @@ export async function startPulledSite(
 
 		if ( restart ) {
 			if ( runningProcess ) {
+				await markSiteRestarting( site.id );
 				await stopWordPressServer( site.id );
 			}
 			await startWordPressServer( site, logger, 'pull', runtimeStartOptions );

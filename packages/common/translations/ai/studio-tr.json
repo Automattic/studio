@@ -23,9 +23,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"%1$s, bu sitenin ihtiyaç duyduğu %2$d numaralı bağlantı noktasını kullanıyor. Kapatıp tekrar deneyin"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s, %2$d/%3$d konumuna taşındı."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"Aylık limitten kalan: %1$s (%2$s tarihinde sıfırlanır)"
 	],
@@ -58,9 +55,6 @@
 	],
 	"%s KB": [
 		"%s KB"
-	],
-	"%s actions": [
-		"%s işlemleri"
 	],
 	"%s credit": [
 		"%s kredi",
@@ -290,9 +284,6 @@
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"Otomatik açık: Studio Code, bir işlem gizli bilgileri açığa çıkarabilecek veya bilgisayarınıza zarar verebilecek olmadıkça sormadan hareket eder. Sor moduna geri dönmek için /auto komutunu tekrar çalıştırın."
 	],
-	"Available": [
-		"Kullanılabilir"
-	],
 	"Available model providers": [
 		"Kullanılabilir model sağlayıcıları"
 	],
@@ -352,9 +343,6 @@
 	],
 	"Change this for individual local sites in Browser options.": [
 		"Bunu tek tek yerel siteler için Tarayıcı seçenekleri bölümünden değiştirin."
-	],
-	"Changelog": [
-		"Değişiklik günlüğü"
 	],
 	"Changes batched": [
 		"Değişiklikler toplu gönderiliyor"
@@ -492,14 +480,8 @@
 	"Connect to your own model server.": [
 		"Kendi model sunucunuza bağlanın."
 	],
-	"Connect with WordPress.com": [
-		"WordPress.com ile bağlan"
-	],
 	"Connect your account to use its AI models in chat.": [
 		"Yapay zeka modellerini sohbette kullanmak için hesabınızı bağlayın."
-	],
-	"Connected to %s": [
-		"Şuna bağlanıldı: %s"
 	],
 	"Connecting replaces the connected ChatGPT account.": [
 		"Bağlanmak, bağlı ChatGPT hesabının yerini alır."
@@ -521,9 +503,6 @@
 	],
 	"Continue with GitHub": [
 		"GitHub ile devam et"
-	],
-	"Continue?": [
-		"Devam edilsin mi?"
 	],
 	"Copy links": [
 		"Bağlantıları kopyala"
@@ -756,9 +735,6 @@
 	"Default terminal app": [
 		"Varsayılan terminal uygulaması"
 	],
-	"Defaults": [
-		"Varsayılanlar"
-	],
 	"Delete a preview in Previews settings to create another.": [
 		"Yeni bir tane oluşturmak için Önizlemeler ayarlarında bir önizlemeyi silin."
 	],
@@ -804,9 +780,6 @@
 	"Discard this annotation?": [
 		"Bu ek açıklama silinsin mi?"
 	],
-	"Disconnect %s?": [
-		"%s bağlantısı kesilsin mi?"
-	],
 	"Disconnect site": [
 		"Sitenin bağlantısını kes"
 	],
@@ -818,9 +791,6 @@
 	],
 	"Do more with WordPress": [
 		"WordPress ile daha fazlasını yapın"
-	],
-	"Docs": [
-		"Belgeler"
 	],
 	"Download update": [
 		"Güncellemeyi indir"
@@ -942,9 +912,6 @@
 	"File…": [
 		"Dosya…"
 	],
-	"Find a domain": [
-		"Alan adı bul"
-	],
 	"Find on-page SEO issues.": [
 		"Sayfa içi SEO sorunlarını bulun."
 	],
@@ -1040,9 +1007,6 @@
 	],
 	"High": [
 		"Yüksek"
-	],
-	"Hosting": [
-		"Barındırma"
 	],
 	"Hosting providers": [
 		"Barındırma sağlayıcıları"
@@ -1212,9 +1176,6 @@
 	"Manage site options": [
 		"Site seçeneklerini yönet"
 	],
-	"Manage sites": [
-		"Siteleri yönet"
-	],
 	"Manage sites and run WP-CLI from your terminal.": [
 		"Terminalinizden siteleri yönetin ve WP-CLI çalıştırın."
 	],
@@ -1262,12 +1223,6 @@
 	],
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"Otomatik güncellemeleri etkinleştirmek için WordPress Studio'yu Uygulamalar klasörüne taşıyın."
-	],
-	"Move down": [
-		"Aşağı taşı"
-	],
-	"Move up": [
-		"Yukarı taşı"
 	],
 	"Needs credits": [
 		"Kredi gerekiyor"
@@ -1331,9 +1286,6 @@
 	],
 	"Only you and people you invite can view.": [
 		"Yalnızca siz ve davet ettiğiniz kişiler görüntüleyebilir."
-	],
-	"Open Settings": [
-		"Ayarlar'ı aç"
 	],
 	"Open a project page to annotate.": [
 		"Ek açıklama eklemek için bir proje sayfası açın."
@@ -1419,9 +1371,6 @@
 	"Other models": [
 		"Diğer modeller"
 	],
-	"Out of credits": [
-		"Kredi kalmadı"
-	],
 	"Overwrite": [
 		"Üzerine yaz"
 	],
@@ -1494,9 +1443,6 @@
 	"Preview limit reached": [
 		"Önizleme sınırına ulaşıldı"
 	],
-	"Preview links": [
-		"Önizleme bağlantıları"
-	],
 	"Preview links expire after about a week without an update.": [
 		"Önizleme bağlantılarının süresi, güncelleme yapılmadan yaklaşık bir hafta geçtikten sonra dolar."
 	],
@@ -1536,9 +1482,6 @@
 	"Publish to %s again?": [
 		"%s adresinde tekrar yayımlansın mı?"
 	],
-	"Publish to %s?": [
-		"%s adresinde yayımlansın mı?"
-	],
 	"Publish to WordPress.com or Pressable.": [
 		"WordPress.com veya Pressable'da yayımlayın."
 	],
@@ -1568,9 +1511,6 @@
 	],
 	"Push and pull changes using your SSH key. The server must run PHP.": [
 		"SSH anahtarınızı kullanarak değişiklikleri gönderin ve çekin. Sunucuda PHP çalışıyor olmalıdır."
-	],
-	"Queue": [
-		"Kuyruğa al"
 	],
 	"Queue a message or manage queued work": [
 		"Bir mesajı kuyruğa alın veya kuyruktaki işleri yönetin"
@@ -1617,14 +1557,8 @@
 	"Remote environment: %s": [
 		"Uzak ortam: %s"
 	],
-	"Remove %s?": [
-		"%s kaldırılsın mı?"
-	],
 	"Remove Blueprint": [
 		"Modeli kaldır"
-	],
-	"Remove expired preview?": [
-		"Süresi dolan önizleme kaldırılsın mı?"
 	],
 	"Remove reply": [
 		"Yanıtı kaldır"
@@ -1688,9 +1622,6 @@
 	],
 	"Resize viewport: %s": [
 		"Görüntü alanını yeniden boyutlandır: %s"
-	],
-	"Restart to finish updating": [
-		"Güncellemeyi tamamlamak için yeniden başlatın"
 	],
 	"Restart to update": [
 		"Güncellemek için yeniden başlatın"
@@ -1781,9 +1712,6 @@
 	],
 	"Sending message": [
 		"Mesaj gönderiliyor"
-	],
-	"Sending…": [
-		"Gönderiliyor…"
 	],
 	"Server": [
 		"Sunucu"
@@ -1917,9 +1845,6 @@
 	"Skip tour": [
 		"Turu geç"
 	],
-	"Skipped": [
-		"Atlandı"
-	],
 	"Slash": [
 		"Eğik çizgi"
 	],
@@ -1934,9 +1859,6 @@
 	],
 	"Start a new chat with %s?": [
 		"%s ile yeni bir sohbet başlatılsın mı?"
-	],
-	"Start from scratch": [
-		"Sıfırdan başlayın"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"Sıfırdan başlayın, bir tasarım deneyin veya mevcut bir siteyi WordPress Studio'ya getirin. Başka bir site oluşturmadan keşfedebilirsiniz."
@@ -2331,9 +2253,6 @@
 	"Visit previews": [
 		"Önizlemeleri ziyaret et"
 	],
-	"Visitors see a coming soon page.": [
-		"Ziyaretçiler bir \"yakında\" sayfası görür."
-	],
 	"Visual Annotations": [
 		"Görsel Ek Açıklamalar"
 	],
@@ -2452,9 +2371,6 @@
 	"Your WordPress exceeds the %s GB publishing limit.": [
 		"WordPress'iniz %s GB yayımlama sınırını aşıyor."
 	],
-	"Your WordPress is public.": [
-		"WordPress'iniz herkese açık."
-	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"Geçerli sağlayıcınız burada kullanılamıyor. Sohbet yoluyla düzenlemeye devam etmek için başka bir sağlayıcı bağlayın."
 	],
@@ -2529,9 +2445,6 @@
 	],
 	"enter save · esc cancel": [
 		"enter kaydet · esc vazgeç"
-	],
-	"files": [
-		"dosyalar"
 	],
 	"files and database": [
 		"dosyalar ve veritabanı"

@@ -543,12 +543,17 @@ describe( 'Studio AI MCP tools', () => {
 		);
 		expect( tool ).toBeDefined();
 
-		const result = await executeTool( tool!, { name: 'My Site' } );
+		const result = await executeTool( tool!, {
+			name: 'My Site',
+			wpVersion: '6.7',
+			phpVersion: '8.3',
+		} );
 
 		expect( host.sites.create ).toHaveBeenCalledWith(
 			'My Site',
 			path.join( os.tmpdir(), 'my-site' ),
-			expect.any( Function )
+			expect.any( Function ),
+			{ wpVersion: '6.7', phpVersion: '8.3' }
 		);
 		expect( ui.showArtifact ).toHaveBeenCalledWith(
 			expect.objectContaining( {

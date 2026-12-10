@@ -1,5 +1,5 @@
 import path from 'path';
-import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
+import { DEFAULT_PHP_VERSION, DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
 import { REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
@@ -43,6 +43,7 @@ import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
 import { recordTracksEvent, withTracksProps } from 'cli/lib/tracks';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
+import { coerceWpVersionOption, resolveReleasedWpVersion } from 'cli/lib/wp-version-option';
 import { Logger, LoggerError } from 'cli/logger';
 import type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/node';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -138,13 +139,15 @@ export const cliAgentHost: StudioAgentHost = {
 		list: () => listSites(),
 		status: ( site ) =>
 			withDaemon( async () => getSiteStatus( await getSiteByFolder( site.path ) ) ),
-		create: ( name, sitePath, onProgress ) =>
+		create: async ( name, sitePath, onProgress, options = {} ) =>
 			runCreateSiteCommand(
 				sitePath,
 				{
 					name,
-					wpVersion: 'latest',
-					phpVersion: DEFAULT_PHP_VERSION,
+					wpVersion: await resolveReleasedWpVersion(
+						coerceWpVersionOption( options.wpVersion ?? DEFAULT_WORDPRESS_VERSION )
+					),
+					phpVersion: options.phpVersion ?? DEFAULT_PHP_VERSION,
 					fileAccess: SITE_FILE_ACCESS_ALL_FILES,
 					enableHttps: false,
 					noStart: false,

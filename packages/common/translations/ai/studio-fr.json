@@ -23,9 +23,6 @@
 	"%1$s isn’t connected. Use /connect %2$s to connect it.": [
 		"%1$s n’est pas connecté. Utilisez /connect %2$s pour le connecter."
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s déplacé en position %2$d sur %3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"%1$s restants sur la limite mensuelle (réinitialisation le %2$s)"
 	],
@@ -38,9 +35,6 @@
 	],
 	"%s (optional):": [
 		"%s (facultatif) :"
-	],
-	"%s actions": [
-		"Actions pour %s"
 	],
 	"%s credit": [
 		"%s crédit",
@@ -104,9 +98,6 @@
 	"API key ending in %s": [
 		"Clé API se terminant par %s"
 	],
-	"Accent color": [
-		"Couleur d’accentuation"
-	],
 	"Access unknown": [
 		"Accès inconnu"
 	],
@@ -160,9 +151,6 @@
 	],
 	"Address to listen on": [
 		"Adresse d’écoute"
-	],
-	"Admin bar": [
-		"Barre d’administration"
 	],
 	"Agents": [
 		"Agents"
@@ -243,14 +231,8 @@
 	"Authenticated": [
 		"Authentifié"
 	],
-	"Auto": [
-		"Auto"
-	],
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"Le mode Auto est activé : Studio Code agit sans demander, sauf si une action risque d’exposer des secrets ou d’endommager votre ordinateur. Exécutez à nouveau /auto pour revenir au mode Demander."
-	],
-	"Available": [
-		"Disponibles"
 	],
 	"Available model providers": [
 		"Fournisseurs de modèles disponibles"
@@ -451,9 +433,6 @@
 	"Connect to your own model server.": [
 		"Connectez-vous à votre propre serveur de modèles."
 	],
-	"Connect with WordPress.com": [
-		"Se connecter avec WordPress.com"
-	],
 	"Connect your account to use its AI models in chat.": [
 		"Connectez votre compte pour utiliser ses modèles d’IA dans la discussion."
 	],
@@ -486,9 +465,6 @@
 	],
 	"Continue with GitHub": [
 		"Continuer avec GitHub"
-	],
-	"Continue?": [
-		"Continuer ?"
 	],
 	"Copy links": [
 		"Copier les liens"
@@ -718,9 +694,6 @@
 	"Default site folder": [
 		"Dossier des sites par défaut"
 	],
-	"Defaults": [
-		"Valeurs par défaut"
-	],
 	"Delete a preview in Previews settings to create another.": [
 		"Supprimez un aperçu dans les réglages Aperçus pour en créer un autre."
 	],
@@ -766,9 +739,6 @@
 	"Discard this annotation?": [
 		"Supprimer cette annotation ?"
 	],
-	"Disconnect %s?": [
-		"Déconnecter %s ?"
-	],
 	"Disconnect a provider": [
 		"Déconnecter un fournisseur"
 	],
@@ -783,9 +753,6 @@
 	],
 	"Dismiss credit notice": [
 		"Ignorer la notification sur les crédits"
-	],
-	"Docs": [
-		"Documentation"
 	],
 	"Download WordPress Studio": [
 		"Télécharger WordPress Studio"
@@ -922,9 +889,6 @@
 	"Get ready to chat": [
 		"Préparez-vous à discuter"
 	],
-	"Getting started": [
-		"Premiers pas"
-	],
 	"Giant Steps": [
 		"Giant Steps"
 	],
@@ -933,9 +897,6 @@
 	],
 	"Google Gemini API key": [
 		"Clé API Google Gemini"
-	],
-	"Got it": [
-		"Compris"
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
@@ -1336,9 +1297,6 @@
 	"Preview link is not available yet. Please try again.": [
 		"Le lien de prévisualisation n’est pas encore disponible. Veuillez réessayer."
 	],
-	"Preview links": [
-		"Liens d’aperçu"
-	],
 	"Preview links expire after about a week without an update.": [
 		"Les liens d’aperçu expirent après environ une semaine sans mise à jour."
 	],
@@ -1351,9 +1309,6 @@
 	"Preview updated": [
 		"Aperçu mis à jour"
 	],
-	"Previews": [
-		"Aperçus"
-	],
 	"Private sites and preview links": [
 		"Sites privés et liens de prévisualisation"
 	],
@@ -1365,9 +1320,6 @@
 	],
 	"Publish to %s again?": [
 		"Publier à nouveau sur %s ?"
-	],
-	"Publish to %s?": [
-		"Publier sur %s ?"
 	],
 	"Publish to WordPress.com or Pressable.": [
 		"Publiez sur WordPress.com ou Pressable."
@@ -1402,9 +1354,6 @@
 	"Push and pull changes using your SSH key. The server must run PHP.": [
 		"Envoyez et extrayez des modifications à l’aide de votre clé SSH. Le serveur doit exécuter PHP."
 	],
-	"Queue": [
-		"Mettre en file d’attente"
-	],
 	"Queue a message or manage queued work": [
 		"Mettre un message en file d’attente ou gérer les tâches en attente"
 	],
@@ -1428,12 +1377,6 @@
 	],
 	"Refresh preview": [
 		"Actualiser l’aperçu"
-	],
-	"Remove %s?": [
-		"Supprimer %s ?"
-	],
-	"Remove expired preview?": [
-		"Supprimer l’aperçu expiré ?"
 	],
 	"Removing these sites deletes their chats and shared previews.": [
 		"La suppression de ces sites supprime leurs discussions et leurs aperçus partagés."
@@ -1494,9 +1437,6 @@
 	],
 	"Reset the theme, accent color, intensity, and contrast.": [
 		"Réinitialisez le thème, la couleur d’accentuation, l’intensité et le contraste."
-	],
-	"Restart to finish updating": [
-		"Redémarrez pour terminer la mise à jour"
 	],
 	"Restart to update": [
 		"Redémarrer pour mettre à jour"
@@ -1587,9 +1527,6 @@
 	],
 	"Sending message": [
 		"Envoi du message"
-	],
-	"Sending…": [
-		"Envoi…"
 	],
 	"Server": [
 		"Serveur"
@@ -1737,9 +1674,6 @@
 	],
 	"Skip tour": [
 		"Passer la visite guidée"
-	],
-	"Skipped": [
-		"Ignorée"
 	],
 	"Slash": [
 		"Barre oblique"
@@ -2131,17 +2065,11 @@
 	"Validate blocks": [
 		"Valider les blocs"
 	],
-	"View site": [
-		"Voir le site"
-	],
 	"View versions": [
 		"Voir les versions"
 	],
 	"Visibility settings are only available for WordPress.com sites.": [
 		"Les réglages de visibilité ne sont disponibles que pour les sites WordPress.com."
-	],
-	"Visitors see a coming soon page.": [
-		"Les visiteurs voient une page Bientôt disponible."
 	],
 	"Visual Annotations": [
 		"Annotations visuelles"
@@ -2276,9 +2204,6 @@
 	"Your Grok or X plan can’t be used in WordPress Studio.": [
 		"Votre plan Grok ou X ne peut pas être utilisé dans WordPress Studio."
 	],
-	"Your WordPress is public.": [
-		"Votre WordPress est public."
-	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"Votre fournisseur actuel n’est pas disponible ici. Connectez-en un autre pour continuer à modifier via la discussion."
 	],
@@ -2331,9 +2256,6 @@
 	"You’re now sharing usage data": [
 		"Vous partagez désormais vos données d’utilisation"
 	],
-	"You’re offline": [
-		"Vous êtes hors ligne"
-	],
 	"You’re out of WordPress.com AI credits.": [
 		"Vous n’avez plus de crédits IA WordPress.com."
 	],
@@ -2351,9 +2273,6 @@
 	],
 	"enter save · esc cancel": [
 		"entrée enregistrer · échap annuler"
-	],
-	"files": [
-		"fichiers"
 	],
 	"files and database": [
 		"fichiers et base de données"

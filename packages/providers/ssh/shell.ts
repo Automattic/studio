@@ -25,12 +25,15 @@ export interface SshConnection extends SshTarget {
 
 /**
  * Shell lines that set `$base` to where Studio keeps its files on the server: the login user's home,
- * unless the site's folder holds it, where the web server might serve them.
+ * unless the site's folder holds it, where the web server might serve them. WP Engine deletes what a
+ * session writes outside the site's folder, and keeps `_wpeprivate` in it off the web.
  */
 export function studioBase( sitePath: string ): string {
 	return `root=$(cd ${ shellQuote( sitePath ) } && pwd -P)
 home=$(cd ~ && pwd -P)
-case "$home/" in "$root"/*) base=\${TMPDIR:-/tmp} ;; *) base=$home ;; esac`;
+if [ -d "$root/_wpeprivate" ] && [ -w "$root/_wpeprivate" ]; then base=$root/_wpeprivate
+else case "$home/" in "$root"/*) base=\${TMPDIR:-/tmp} ;; *) base=$home ;; esac
+fi`;
 }
 
 // Shell lines that set `$dir` to the folder of a push or pull named `run`.

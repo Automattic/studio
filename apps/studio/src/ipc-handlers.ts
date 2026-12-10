@@ -260,6 +260,15 @@ export {
 } from 'src/modules/sync/lib/ipc-handlers';
 
 export {
+	createCheckpoint,
+	deleteAllCheckpoints,
+	deleteCheckpoint,
+	getCheckpoints,
+	getCheckpointStorage,
+	restoreCheckpoint,
+} from 'src/modules/checkpoints/lib/ipc-handlers';
+
+export {
 	deleteAllSnapshots,
 	deletePreviewSite,
 	fetchSnapshots,

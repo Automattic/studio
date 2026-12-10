@@ -146,6 +146,9 @@ describe( 'site creation', () => {
 							: 'Add site',
 				} )
 			);
+			if ( groupId === 'sites' ) {
+				fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Add local site' } ) );
+			}
 			const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 			await openBlankSetup( dialog );
 			fireEvent.change( within( dialog ).getByLabelText( 'Site name' ), {

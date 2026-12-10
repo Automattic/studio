@@ -51,6 +51,7 @@ function setup( {
 	colorScheme = 'light',
 	strict = false,
 	tourStep = 'ineligible',
+	remoteChats = false,
 }: {
 	blueprint?: GalleryEntry | null;
 	path?: string;
@@ -58,6 +59,7 @@ function setup( {
 	colorScheme?: 'light' | 'dark';
 	strict?: boolean;
 	tourStep?: TourProgress[ 'step' ];
+	remoteChats?: boolean;
 } = {} ) {
 	vi.stubGlobal(
 		'fetch',
@@ -71,11 +73,12 @@ function setup( {
 	const connector = createFakeConnector(
 		{ sites, preferences: { colorScheme }, tourProgress: { step: tourStep } },
 		{
+			capabilities: { remoteChats },
 			createSite: async () => {
 				connector.state.sites = [ ...connector.state.sites, site ];
 				return site;
 			},
-			listAccountSites: async () => [ remote ],
+			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ remote ] : [] ),
 			getFilePath: async () => '/tmp/upload/backup.zip',
 		}
 	);
@@ -246,7 +249,7 @@ describe( 'Add site flow', () => {
 	}
 
 	it( 'creates the local copy of a site it reaches over SSH, and keeps it in live mode', async () => {
-		const { connector, site } = setup();
+		const { connector, site } = setup( { remoteChats: true } );
 		await connectOverSsh( connector );
 		expect( screen.getByRole( 'checkbox', { name: 'Also work on it live' } ) ).toBeChecked();
 
@@ -262,7 +265,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'leaves a site it reaches over SSH out of live mode when asked', async () => {
-		const { connector, site } = setup();
+		const { connector, site } = setup( { remoteChats: true } );
 		await connectOverSsh( connector );
 		fireEvent.click( screen.getByRole( 'checkbox', { name: 'Also work on it live' } ) );
 

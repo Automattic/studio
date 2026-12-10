@@ -45,6 +45,7 @@ import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useUpdateSitesSortOrder } from '@/data/queries/use-sites';
+import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import {
 	LIVE_SITE_PAGE_SIZE,
@@ -291,6 +292,8 @@ export function SiteList( {
 
 	const [ editor, setEditor ] = useState< SectionEditor | null >( null );
 	const [ addLiveProvider ] = useAddableLiveProviders();
+	const { data: tour } = useTourProgress();
+	const showAddSiteMenu = addLiveProvider && ( tour?.step !== 'intro' || !! tour.pause );
 	const [ addingLiveSite, setAddingLiveSite ] = useState( false );
 	const sectionBySite = new Map(
 		customSections?.flatMap( ( section ) =>
@@ -721,7 +724,7 @@ export function SiteList( {
 						label={ __( 'Search sites' ) }
 						onClick={ () => setCommandPaletteOpen( 'sites' ) }
 					/>
-					{ addLiveProvider ? (
+					{ showAddSiteMenu ? (
 						<Menu.Root>
 							<Menu.Trigger
 								render={

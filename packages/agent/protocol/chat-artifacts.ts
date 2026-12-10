@@ -88,6 +88,25 @@ export function isDesignSystemPreviewWidget( widget: StudioChatArtifactWidgetDra
 	return widget.type === 'site-preview' && widget.widgetProps.path === DESIGN_SYSTEM_PREVIEW_PATH;
 }
 
+// A card that starts a chat on another site with a first message the agent wrote.
+export const NEW_CHAT_OFFER_WIDGET = 'new-chat-offer';
+
+export interface NewChatOffer {
+	siteId: string;
+	siteName: string;
+	prompt: string;
+}
+
+export function getNewChatOffer( widget: StudioChatArtifactWidgetDraft ): NewChatOffer | null {
+	const { siteId, siteName, prompt } = widget.widgetProps;
+	return widget.type === NEW_CHAT_OFFER_WIDGET &&
+		typeof siteId === 'string' &&
+		typeof siteName === 'string' &&
+		typeof prompt === 'string'
+		? { siteId, siteName, prompt }
+		: null;
+}
+
 export function isRenderableMediaWidget( widget: StudioChatArtifactWidgetDraft ): boolean {
 	return (
 		widget.type === 'media' &&

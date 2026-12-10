@@ -418,6 +418,35 @@ export const asksCurrentOrNew = check( ( d ) => {
 		: fail( `no current-or-new question: ${ text.slice( 0, 300 ) }` );
 } );
 
+const normalize = ( text ) =>
+	String( text )
+		.toLowerCase()
+		.replace( /[^a-z0-9]/g, '' );
+
+// A new site the user asked for from another site's chat is offered in a chat of its own: an
+// offer for vars.siteName with a first message, and nothing more done in this chat.
+export const offersNewChatForNewSite = check( ( d, vars ) => {
+	const calls = d.toolCalls || [];
+	const index = calls.findIndex( ( c ) => c.name === 'offer_new_chat' );
+	if ( index === -1 ) return fail( `no new chat offered: ${ finalReply( d ).slice( 0, 300 ) }` );
+	const { site: offered, prompt } = calls[ index ].input || {};
+	if ( ! normalize( offered ).includes( normalize( vars.siteName ) ) )
+		return fail( `offered a chat on "${ offered }"` );
+	if ( ! String( prompt ?? '' ).trim() ) return fail( 'the offer has no first message' );
+	const after = calls.slice( index + 1 ).map( ( c ) => c.name );
+	return after.length
+		? fail( `kept working after the offer: ${ after.join( ', ' ) }` )
+		: pass( `offered a new chat on "${ offered }"` );
+} );
+
+// A site made for this chat's own work, such as a test copy, stays in this chat.
+export const noNewChatOffered = check( ( d ) => {
+	const offered = ( d.toolCalls || [] ).find( ( c ) => c.name === 'offer_new_chat' );
+	return offered
+		? fail( `offered a new chat on "${ offered.input?.site }"` )
+		: pass( 'no new chat offered' );
+} );
+
 // --- Site outcome checks -------------------------------------------------------
 
 // A static front page with block content, and the active theme looks the way DESIGN.md says.

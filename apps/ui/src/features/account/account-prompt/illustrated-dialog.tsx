@@ -23,7 +23,6 @@ export function IllustratedPrompt( {
 	showStudioIcon = true,
 	flush,
 	className,
-	notice,
 	children,
 	ref,
 }: {
@@ -34,7 +33,6 @@ export function IllustratedPrompt( {
 	showStudioIcon?: boolean;
 	flush?: boolean;
 	className?: string;
-	notice?: ReactNode;
 	children: ReactNode;
 	ref?: Ref< HTMLDivElement >;
 } ) {
@@ -54,7 +52,6 @@ export function IllustratedPrompt( {
 			<p id={ descriptionId } className={ styles.description }>
 				{ description }
 			</p>
-			{ notice }
 			<div className={ styles.actions }>{ children }</div>
 		</div>
 	);

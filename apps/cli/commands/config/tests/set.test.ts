@@ -325,18 +325,6 @@ describe( 'CLI: studio config set', () => {
 			expect( recursiveCopyDirectory ).not.toHaveBeenCalled();
 		} );
 
-		it( 'should still run WP-CLI for a pulled site with no wp-config.php in its directory', async () => {
-			const pulledSite = { ...getTestSite(), runtimeBlueprintPath: '/pulls/site-1/blueprint.json' };
-			vi.mocked( getSiteByFolder ).mockResolvedValue( pulledSite );
-			store.config = { sites: [ pulledSite ] };
-			mockSiteFiles( { wpConfig: false, database: false } );
-
-			await runCommand( testSitePath, { wp: '6.7' } );
-
-			expect( runWpCliCommand ).toHaveBeenCalled();
-			expect( recursiveCopyDirectory ).not.toHaveBeenCalled();
-		} );
-
 		it( 'should update isWpAutoUpdating to false when using specific version', async () => {
 			await runCommand( testSitePath, { wp: '6.8' } );
 

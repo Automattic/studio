@@ -7,7 +7,7 @@ import styles from '../style.module.css';
 export function CloudSignIn( { onSignIn }: { onSignIn: () => void } ) {
 	const signIn = (
 		<Button variant="accent" type="button" className={ styles.primary } onClick={ onSignIn }>
-			{ __( 'Sign in with WordPress.com' ) }
+			{ __( 'Log in with WordPress.com' ) }
 		</Button>
 	);
 	return (
@@ -17,7 +17,7 @@ export function CloudSignIn( { onSignIn }: { onSignIn: () => void } ) {
 				<h1 className={ styles.title }>{ __( 'Your Studio, in the cloud.' ) }</h1>
 				<p className={ styles.lede }>
 					{ __(
-						'Your sites and Studio Code on a machine of your own, from any browser. Sign in with your WordPress.com account to open your workspace.'
+						'Your sites and Studio Code on a machine of your own, from any browser. Log in with your WordPress.com account to open your workspace.'
 					) }
 				</p>
 				<div className={ styles.actions }>{ signIn }</div>

@@ -27,6 +27,7 @@ import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/u
 import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import {
+	isSiteIncomplete,
 	useIsSiteBusy,
 	useIsSiteStarting,
 	useIsSiteStopping,
@@ -67,6 +68,7 @@ import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
 import { useMarkChatRead } from './use-mark-chat-read';
 import { useSendSiteDraft } from './use-send-site-draft';
+import { useStartSiteChat } from './use-start-site-chat';
 import { useSessionCommands } from './use-session-commands';
 import { useMessageNavigation } from './use-message-navigation';
 
@@ -182,6 +184,7 @@ function SessionViewContent( {
 				: sendDraft( prompt, options, sessionProvider, currentModel, pinnedThinking ),
 		[ sessionId, sendSessionMessage, sendDraft, sessionProvider, currentModel, pinnedThinking ]
 	);
+	const startOfferedChat = useStartSiteChat( sessionProvider, currentModel, pinnedThinking );
 	const pendingQuestionTexts = useMemo(
 		() => new Set( pendingQuestions.map( ( q ) => q.question ) ),
 		[ pendingQuestions ]
@@ -349,7 +352,8 @@ function SessionViewContent( {
 				canAutoStart &&
 				preferences?.autoStartSiteOnChat &&
 				! ownerSite.running &&
-				! isSiteBusy
+				! isSiteBusy &&
+				! isSiteIncomplete( ownerSite )
 			) {
 				startSite( ownerSite.id );
 			}
@@ -635,6 +639,7 @@ function SessionViewContent( {
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
 						onOpenBranch={ switchSession }
+						onStartChat={ startOfferedChat }
 						revealMessage={ revealMessage }
 						onBranch={
 							connector.branchSession && ! hasActiveRun && ! queuedPrompts.length && ! branching

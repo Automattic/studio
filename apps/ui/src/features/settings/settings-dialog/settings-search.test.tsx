@@ -114,6 +114,16 @@ describe( 'Settings search', () => {
 		expect( section() ).toBe( start );
 	} );
 
+	it( 'finds the WordPress.com account in General settings', async () => {
+		const { input, section } = await renderSearch();
+		fireEvent.change( input, { target: { value: 'WordPress.com account' } } );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'WordPress.com account' } ) );
+		await waitFor( () => expect( section() ).toBe( 'general' ) );
+		await waitFor( () =>
+			expect( row( 'wpcom-account' ) ).toHaveAttribute( 'data-settings-match' )
+		);
+	} );
+
 	it( 'returns reset controls without the Reset group title', async () => {
 		const { input, matches } = await renderSearch();
 		fireEvent.change( input, { target: { value: 'reset' } } );

@@ -35,6 +35,8 @@ const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
 	Skill: SkillsIcon,
 	wp_cli: TerminalIcon,
 	wpcom_request: WordPressIcon,
+	domain_lookup: GlobeIcon,
+	domain_change: GlobeIcon,
 	site_create: GlobeIcon,
 	site_list: GlobeIcon,
 	site_info: GlobeIcon,

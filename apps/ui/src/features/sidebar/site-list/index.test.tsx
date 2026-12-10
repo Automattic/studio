@@ -331,12 +331,14 @@ describe( 'sidebar site list', () => {
 		} );
 	} );
 
-	it( 'keeps Share and Export available in the sidebar without a Publish item', async () => {
-		await setup();
+	it( 'opens Publish for the site selected from the sidebar menu', async () => {
+		const { history } = await setup();
 		fireEvent.contextMenu( await siteButton( 'My site' ) );
 		expect( await screen.findByRole( 'menuitem', { name: 'Share' } ) ).toBeVisible();
 		expect( screen.getByRole( 'menuitem', { name: 'Export' } ) ).toBeVisible();
-		expect( screen.queryByRole( 'menuitem', { name: 'Publish' } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Publish' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Publish' } ) ).toBeVisible();
+		expect( history.location.pathname ).toMatch( /^\/sites\/one(?:\/|$)/ );
 	} );
 
 	it.each( [ true, false ] )(
@@ -453,6 +455,19 @@ describe( 'sidebar site list', () => {
 				undefined
 			)
 		);
+	} );
+
+	it.each( [
+		[ 'pulling', 'Pull in progress. Finish the pull to start this site' ],
+		[ 'pull-failed', 'Last pull failed. Pull again to start this site' ],
+	] as const )( 'won’t start a site whose pull is %s', async ( status, label ) => {
+		const { connector } = await setup( { sites: [ { ...mySite, status }, runningSite ] } );
+		const button = await within( await siteRow( 'My site' ) ).findByRole( 'button', {
+			name: label,
+		} );
+		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
+		fireEvent.click( button );
+		expect( connector.startSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'shows the Xdebug glyph in place of the site icon', async () => {

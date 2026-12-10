@@ -8,6 +8,8 @@ const sourceSiteSchema = z.object( {
 	wordpressDatabaseCharset: z.string().nullable(),
 	serverDatabaseCharset: z.string().nullable(),
 	contentDirectory: z.string().nullable(),
+	// The remote's ABSPATH, where `pull-files` writes core.
+	wordpressAbsolutePath: z.string().nullable().default( null ),
 	// Reprint releases before WordPress/reprint#982 don't report it.
 	wordpressVersion: z.string().nullable().default( null ),
 	extraDirectories: z.array( z.string() ),
@@ -46,6 +48,7 @@ export const emptyReprintMetadata: ReprintMetadata = {
 		wordpressDatabaseCharset: null,
 		serverDatabaseCharset: null,
 		contentDirectory: null,
+		wordpressAbsolutePath: null,
 		wordpressVersion: null,
 		extraDirectories: [],
 	},

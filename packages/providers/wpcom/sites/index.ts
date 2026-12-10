@@ -14,6 +14,18 @@ import {
 	pollImportStatus,
 } from './api';
 import { wpcomClient } from '../api';
+import {
+	addDomainToCart,
+	checkDomain,
+	findSite,
+	getDnsRecords,
+	getNameservers,
+	listDomains,
+	searchDomains,
+	setNameservers,
+	setPrimaryDomain,
+	updateDnsRecords,
+} from './domains';
 import { createPreview, deletePreview, getEditedAt, listPreviews, updatePreview } from './previews';
 import { enableReprintExporter, getReprintApiUrl, installReprintPublicKey } from './reprint';
 import { createTusUpload } from './upload';
@@ -329,6 +341,22 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 			createPreview( requireToken( config ), content, options, onStatus, signal ),
 		list: ( config ) => listPreviews( requireToken( config ) ),
 		delete: ( config, preview ) => deletePreview( requireToken( config ), Number( preview.id ) ),
+	},
+
+	domains: {
+		find: ( config, identifier ) => findSite( requireToken( config ), identifier ),
+		search: ( config, query, options ) => searchDomains( requireToken( config ), query, options ),
+		check: ( config, domain, site ) => checkDomain( requireToken( config ), domain, site ),
+		list: ( config, site ) => listDomains( requireToken( config ), site ),
+		dns: ( config, domain ) => getDnsRecords( requireToken( config ), domain ),
+		updateDns: ( config, domain, changes ) =>
+			updateDnsRecords( requireToken( config ), domain, changes ),
+		nameservers: ( config, domain ) => getNameservers( requireToken( config ), domain ),
+		setNameservers: ( config, domain, nameservers ) =>
+			setNameservers( requireToken( config ), domain, nameservers ),
+		setPrimary: ( config, site, domain ) =>
+			setPrimaryDomain( requireToken( config ), site, domain ),
+		addToCart: ( config, site, order ) => addDomainToCart( requireToken( config ), site, order ),
 	},
 
 	editedAt: ( config, site ) => getEditedAt( requireToken( config ), site.id ),

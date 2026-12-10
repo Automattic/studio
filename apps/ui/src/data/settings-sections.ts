@@ -140,6 +140,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			label: __( 'General' ),
 			icon: SettingsIcon,
 			settings: [
+				setting( 'section', __( 'WordPress.com account' ), '', 'wpcom-account' ),
 				{
 					...setting(
 						'navigate',

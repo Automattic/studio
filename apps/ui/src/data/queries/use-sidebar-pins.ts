@@ -82,6 +82,8 @@ export function useSidebarPreferences( live = false ) {
 
 	return {
 		saveAsync,
+		moveSitesToSection: ( siteIds: string[], sectionId?: string ) =>
+			save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),
 		pinSite: ( siteId: string ) => {
 			const key = sitePinKey( siteId );
 			const pins =

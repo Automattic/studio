@@ -589,6 +589,12 @@ function getSiteSections(): Section[] {
 				},
 				setting(
 					'navigate',
+					__( 'Port' ),
+					__( 'The local port assigned to this site.' ),
+					'site-port'
+				),
+				setting(
+					'navigate',
 					__( 'Use custom domain' ),
 					__( 'Use a local address like my-site.local.' ),
 					'custom-domain'
@@ -707,6 +713,7 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'quit-behavior',
 	'mcp',
 	'custom-domain',
+	'site-port',
 	'https',
 	'xdebug',
 ] );

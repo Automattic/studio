@@ -1,15 +1,9 @@
-import { Readable } from 'node:stream';
-import type { Socket } from 'node:net';
-import { openLiveSite } from '@studio/common/sites/remote-sites';
-import { parseRemoteSite } from '@studio/providers';
-import { getProviderServices } from '@studio/providers/services';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { ArgumentsCamelCase } from 'yargs';
 import yargsParser from 'yargs-parser';
 import { getSiteContainingFolder } from 'cli/lib/cli-config/sites';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { validatePhpVersion } from 'cli/lib/utils';
-import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { LoggerError } from 'cli/lib/logger-error';
 import { GlobalOptions } from 'cli/types';
 
@@ -25,49 +19,6 @@ export async function runCommand(
 	// streaming output and colors. `reapPhpTreeOnInterrupt` handles Ctrl+C.
 	await using command = await runWpCliCommand( site, args, { phpVersion, stdio: 'inherit' } );
 	process.exitCode = await command.exitCode;
-}
-
-// Runs WP-CLI on the site's server, as the agent does in a live chat.
-export async function runRemoteCommand( remoteSite: string, args: string[] ): Promise< void > {
-	const { provider, identifier } = parseRemoteSite( remoteSite );
-	if ( ! identifier ) {
-		throw new LoggerError(
-			sprintf( __( 'Name the site with `--remote-site %s:<site>`, its ID or URL.' ), provider )
-		);
-	}
-	if ( provider === 'wpcom' ) {
-		await requireAuthToken();
-	}
-	const live = await openLiveSite( getProviderServices( provider ), identifier );
-	if ( ! live ) {
-		throw new LoggerError(
-			sprintf(
-				// translators: %s: a site's ID or URL
-				__(
-					'Studio can’t reach %s over SSH. A WordPress.com site needs a plan with hosting features, activated in its settings.'
-				),
-				identifier
-			)
-		);
-	}
-	const stdin = process.stdin.isTTY ? undefined : process.stdin;
-	// Output a closed pipe, as `| head` leaves, no longer takes is dropped.
-	process.stdout.on( 'error', () => undefined );
-	try {
-		const { exitCode, stderr } = await live.wpCli( args, {
-			stdin: stdin && ( Readable.toWeb( stdin ) as ReadableStream< Uint8Array > ),
-			stdout: new WritableStream( {
-				write: ( chunk ) =>
-					new Promise( ( resolve ) => void process.stdout.write( chunk, () => resolve() ) ),
-			} ),
-		} );
-		process.stderr.write( stderr );
-		process.exitCode = exitCode;
-	} finally {
-		// Input the command didn't read stays open, and would keep the CLI running.
-		( stdin as Partial< Socket > | undefined )?.unref?.();
-		await live.close();
-	}
 }
 
 function removeArgumentFromArgv(
@@ -113,6 +64,8 @@ export async function commandHandler( argv: ArgumentsCamelCase< GlobalOptions > 
 
 		const remoteSite = parsedWpCliArgs[ 'remote-site' ];
 		if ( remoteSite !== undefined ) {
+			// Loaded only here: running WP-CLI on a local site stays free of the providers.
+			const { runRemoteCommand } = await import( 'cli/commands/wp-remote' );
 			await runRemoteCommand(
 				String( remoteSite === true ? '' : remoteSite ),
 				removeArgumentFromArgv( wpCliArgv, 'remote-site' )

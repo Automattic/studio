@@ -1,8 +1,5 @@
 import '@studio/agent/node/platform';
 import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
 import {
 	isContextOverflow,
@@ -46,6 +43,14 @@ import {
 	runWithPendingWork,
 	type PendingWork,
 } from '@studio/agent/core/pending-work';
+import { describeTurnEndProblems } from '@studio/agent/node/open-problems';
+import { CallNotes } from '@studio/agent/node/runtime/call-notes';
+import {
+	AfterChecks,
+	checksSiteChanges,
+	onlyReads,
+	resolveToolPath,
+} from '@studio/agent/node/runtime/tool-checks';
 import { createResultNotes } from '@studio/agent/node/result-notes';
 import { withBlockMarkupReview } from '@studio/agent/core/block-markup-review';
 import { createLiveFileTools, serverPath } from '@studio/agent/node/runtime/live-file-tools';
@@ -67,7 +72,6 @@ import {
 } from '@studio/agent/protocol/session-events';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StudioAgentHost } from '@studio/agent/core/host';
-import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
 import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { AgentClient, AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
@@ -75,6 +79,9 @@ import type { AgentClient, AiConnection, LiveSiteAccess, ThinkingLevel } from '@
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AgentToolAny = AgentTool< any >;
 type ProviderConfigInput = Parameters< ModelRuntime[ 'registerProvider' ] >[ 1 ];
+
+const checksBySession = new WeakMap< SessionManager, AfterChecks >();
+const TURN_END_CHECKS_TYPE = 'studio.turn_end_checks';
 
 const EMPTY_STOP_CONTINUE_TYPE = 'studio.empty_stop_continue';
 const STUDIO_COMPACTION_SETTINGS = {
@@ -350,7 +357,10 @@ async function runAgentSessionTurn(
 				} )
 				.finally( () => connecting && config.onConnecting?.( false ) );
 		}
-		session = await createStudioAgentSession( config, live, preview );
+		const checks = checksBySession.get( config.session ) ?? new AfterChecks( config.host );
+		checksBySession.set( config.session, checks );
+		const callNotes = new CallNotes();
+		session = await createStudioAgentSession( config, live, preview, checks, callNotes );
 		controller.signal.throwIfAborted();
 		const context = { host: config.host, liveSite: live };
 		photo = await prepareLiveGalleryEdit( context, config.images, config.liveGalleryEdit );
@@ -381,33 +391,51 @@ async function runAgentSessionTurn(
 		} );
 		setActiveSession( session );
 		let emptyStopContinues = 0;
-		let continueAfterEmptyStop = false;
-		let continuation = '';
+		let checked = false;
+		// The end of each run is held until it is known whether the turn continues:
+		// consumers wait for the turn's real end.
+		let heldEnd: AgentEndEvent | undefined;
 		const overflowEnding = createOverflowEnding( config.ai );
 		unsubscribe = session.subscribe( ( event ) => {
 			// A delivered steer can change the user's instructions mid-turn.
 			if ( event.type === 'message_start' && event.message.role === 'user' ) {
 				config.declinedActions.clear();
 			}
-			if (
-				event.type === 'agent_end' &&
-				! event.willRetry &&
-				emptyStopContinues < MAX_EMPTY_STOP_CONTINUES
-			) {
-				const lastAssistant = findLastAssistant( event.messages );
-				if ( isEmptyStop( lastAssistant ) ) {
-					// Not final: consumers wait for the turn's real end.
-					continueAfterEmptyStop = true;
-					continuation = getEmptyStopContinuation( lastAssistant );
-					config.onEvent( { ...event, willRetry: true } );
-					return;
-				}
-			}
 			if ( event.type === 'agent_end' && ! event.willRetry ) {
 				succeeded = getAgentEndTurnResult( event ).success;
 			}
-			overflowEnding.handle( event ).forEach( ( item ) => config.onEvent( item ) );
+			for ( const item of overflowEnding.handle( event ) ) {
+				if ( item.type === 'agent_end' && ! item.willRetry ) {
+					heldEnd = item;
+				} else {
+					config.onEvent( item );
+				}
+			}
 		} );
+		const pendingWork = getPendingWork( config.session );
+		// What continues the turn after a run ends, if anything: a reply cut off
+		// before it said anything, then, once, what Studio's checks of the sites find.
+		const continuation = async (
+			end: AgentEndEvent
+		): Promise< { customType: string; content: string } | undefined > => {
+			const lastAssistant = findLastAssistant( end.messages );
+			if ( isEmptyStop( lastAssistant ) && emptyStopContinues < MAX_EMPTY_STOP_CONTINUES ) {
+				emptyStopContinues++;
+				return {
+					customType: EMPTY_STOP_CONTINUE_TYPE,
+					content: getEmptyStopContinuation( lastAssistant ),
+				};
+			}
+			if ( checked || lastAssistant?.stopReason !== 'stop' || controller.signal.aborted ) {
+				return undefined;
+			}
+			checked = true;
+			await pendingWork.settle();
+			const problems = await checks.raise( controller.signal ).catch( () => [] );
+			return problems.length
+				? { customType: TURN_END_CHECKS_TYPE, content: describeTurnEndProblems( problems ) }
+				: undefined;
+		};
 
 		if ( controller.signal.aborted ) {
 			await session.abort();
@@ -424,24 +452,27 @@ async function runAgentSessionTurn(
 				mimeType: image.mimeType,
 			} ) ),
 		} );
-		while ( continueAfterEmptyStop ) {
-			continueAfterEmptyStop = false;
+		for ( let end = heldEnd; end; end = heldEnd ) {
+			heldEnd = undefined;
+			const next = await continuation( end );
+			if ( checked && controller.signal.aborted ) {
+				config.onEvent( syntheticErrorAgentEnd( 'aborted', '' ) );
+				break;
+			}
+			if ( ! next ) {
+				config.onEvent( end );
+				break;
+			}
+			config.onEvent( { ...end, willRetry: true } );
 			if ( controller.signal.aborted ) {
 				config.onEvent( syntheticErrorAgentEnd( 'aborted', '' ) );
 				break;
 			}
-			emptyStopContinues++;
-			await session.sendCustomMessage(
-				{
-					customType: EMPTY_STOP_CONTINUE_TYPE,
-					content: continuation,
-					display: false,
-				},
-				{ triggerTurn: true }
-			);
+			await session.sendCustomMessage( { ...next, display: false }, { triggerTurn: true } );
 		}
 		overflowEnding.flush( controller.signal.aborted ).forEach( ( item ) => config.onEvent( item ) );
-		await getPendingWork( config.session ).settle();
+		await pendingWork.settle();
+		await checks.settle();
 		if ( succeeded && ! controller.signal.aborted ) await photo?.finish();
 	} catch ( error ) {
 		const aborted = controller.signal.aborted;
@@ -461,7 +492,9 @@ async function runAgentSessionTurn(
 async function createStudioAgentSession(
 	config: ResolvedStudioAgentTurnConfig,
 	live: LiveSiteAccess | undefined,
-	preview: PreviewState
+	preview: PreviewState,
+	checks: AfterChecks,
+	callNotes: CallNotes
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
@@ -512,7 +545,17 @@ async function createStudioAgentSession(
 		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
 	const root = filesRoot( config );
 	const toolDefinitions = tools.map( ( tool ) =>
-		toToolDefinition( config.host, root, tool, pendingWork, preview, resultNotes )
+		toToolDefinition(
+			config.host,
+			root,
+			tool,
+			pendingWork,
+			preview,
+			checks,
+			callNotes,
+			site ?? undefined,
+			resultNotes
+		)
 	);
 	const modelRuntime = await createModelRuntime( config.ai );
 	const settingsManager = createSettingsManager(
@@ -560,6 +603,15 @@ async function createStudioAgentSession(
 		tools: toolDefinitions.map( ( tool ) => tool.name ),
 		sessionStartEvent: { type: 'session_start', reason: 'startup' },
 	} );
+
+	const agent = result.session.agent;
+	if ( agent ) {
+		const transform = agent.transformContext;
+		agent.transformContext = async ( messages, signal ) => {
+			await checks.settle();
+			return callNotes.place( transform ? await transform( messages, signal ) : messages );
+		};
+	}
 
 	// The turn's context comes with its prompt when it differs from the one the
 	// conversation last stated, also when compaction summed that one up. A
@@ -700,33 +752,10 @@ function filesRoot( { activeSite, host }: ResolvedStudioAgentTurnConfig ): strin
 	return activeSite && ! activeSite.remoteSite ? activeSite.path : host.sitesRoot;
 }
 
-// Where pi's file tools put a path: with `~` expanded, where a `file://` URL points, or, on Windows,
-// on the drive a shell path such as `/c/Users` names.
-function resolveToolPath( root: string, file: string ): string {
-	if ( file.startsWith( 'file://' ) ) {
-		return fileURLToPath( file );
-	}
-	if ( process.platform === 'win32' ) {
-		file = file.replace(
-			/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/([^\\]*))?$/i,
-			( _, drive: string, name = '' ) => `${ drive }:/${ name }`
-		);
-	}
-	const inHome = file === '~' || /^~[/\\]/.test( file );
-	return path.resolve( root, inHome ? path.join( os.homedir(), file.slice( 1 ) ) : file );
-}
-
 // Whether the site preview shows a page from before a change the turn made. A stale preview
 // reloads when the turn ends.
 interface PreviewState {
 	stale: boolean;
-}
-
-function onlyReads( tool: AgentToolAny, params: unknown ): boolean {
-	const { annotations, readsOnly } = tool as Partial<
-		Pick< AnyStudioAgentTool, 'annotations' | 'readsOnly' >
-	>;
-	return !! annotations?.readOnlyHint || !! readsOnly?.( params as never );
 }
 
 function toToolDefinition(
@@ -735,6 +764,9 @@ function toToolDefinition(
 	tool: AgentToolAny,
 	pendingWork: PendingWork,
 	preview: PreviewState,
+	checks: AfterChecks,
+	callNotes: CallNotes,
+	site?: SiteInfo,
 	resultNotes?: ( text: string ) => Promise< string >
 ): ToolDefinition {
 	return {
@@ -749,14 +781,28 @@ function toToolDefinition(
 			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
 				resolveToolPath( root, file )
 			);
-			const result = await runWithPendingWork(
-				{
-					settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,
-					pendingWork,
-					resultNotes,
-				},
-				() => tool.execute( toolCallId, params, signal, onUpdate )
-			);
+			const run = () =>
+				runWithPendingWork(
+					{
+						settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,
+						pendingWork,
+						resultNotes,
+					},
+					() => tool.execute( toolCallId, params, signal, onUpdate )
+				);
+			const result = await ( site?.remoteSite || ! checksSiteChanges( tool, params )
+				? run()
+				: checks.run(
+						tool.name,
+						params,
+						{
+							surface: 'chat',
+							activeSitePath: site?.path,
+							signal,
+							onNotes: ( notes ) => callNotes.set( toolCallId, notes ),
+						},
+						run
+				  ) );
 			if ( tool.name === 'refresh_browser' ) {
 				preview.stale = false;
 			} else if ( ! onlyReads( tool, params ) ) {

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { type AgentTool } from '@earendil-works/pi-agent-core';
+import { type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
 import {
 	isContextOverflow,
 	type Credential,
@@ -45,7 +45,12 @@ import {
 import { createResultNotes } from '@studio/agent/node/result-notes';
 import { createLiveFileTools } from '@studio/agent/node/runtime/live-file-tools';
 import { findActiveSiteDesign } from '@studio/agent/node/site-selection';
-import { buildSystemPrompt, type ToolPromptContribution } from '@studio/agent/node/system-prompt';
+import { readSiteFacts } from '@studio/agent/node/site-facts';
+import {
+	buildSystemPrompt,
+	buildTurnContext,
+	type ToolPromptContribution,
+} from '@studio/agent/node/system-prompt';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import {
@@ -363,7 +368,7 @@ async function createStudioAgentSession(
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
-	const [ userInstructions, imageGenerationEnabled, designPath, userSkills, autoMode ] =
+	const [ userInstructions, imageGenerationEnabled, designPath, userSkills, autoMode, siteFacts ] =
 		await Promise.all( [
 			readGlobalInstructions(),
 			config.host.imageGenerator?.().then( Boolean ) ?? false,
@@ -372,7 +377,10 @@ async function createStudioAgentSession(
 			readSkillsForAgent(
 				config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
 			),
-			readAgentAutoMode(),
+			readAgentAutoMode( config.session.getSessionId() ),
+			config.activeSite && ! config.activeSite.remoteSite
+				? readSiteFacts( config.activeSite.path )
+				: [],
 		] );
 
 	const tools = buildAgentTools(
@@ -386,14 +394,16 @@ async function createStudioAgentSession(
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions,
 		tools: tools.map( toolPromptContribution ),
+	} );
+	const turnContext = buildTurnContext( {
 		activeSite: config.activeSite,
 		liveSite: live && { path: live.path, drafts: live.drafts },
-		activeSiteDesignPath: designPath,
-		activeSiteEmailPath:
+		designPath,
+		emailPath:
 			config.activeSite?.id && ! config.activeSite.remoteSite
 				? getSiteEmailDirectory( config.activeSite.id )
 				: undefined,
-		autoMode,
+		facts: siteFacts,
 	} );
 
 	const pendingWork = getPendingWork( config.session );
@@ -451,7 +461,33 @@ async function createStudioAgentSession(
 		sessionStartEvent: { type: 'session_start', reason: 'startup' },
 	} );
 
+	// The turn's context comes with its prompt when it differs from the one the
+	// conversation last stated, also when compaction summed that one up. A
+	// conversation that stated a site and now has none says so, rather than
+	// leave the model working on the site it last named.
+	const stated = lastTurnContext( result.session.messages );
+	const context = turnContext || ( stated ? NO_ACTIVE_SITE : '' );
+	if ( context && context !== stated ) {
+		await result.session.sendCustomMessage(
+			{ customType: TURN_CONTEXT_TYPE, content: context, display: false },
+			{ deliverAs: 'nextTurn' }
+		);
+	}
 	return result.session;
+}
+
+const TURN_CONTEXT_TYPE = 'studio.turn_context';
+
+const NO_ACTIVE_SITE = '<studio-context>\nNo site is active.\n</studio-context>';
+
+function lastTurnContext( messages: AgentMessage[] ): string | undefined {
+	for ( let index = messages.length - 1; index >= 0; index-- ) {
+		const message = messages[ index ];
+		if ( message.role === 'custom' && message.customType === TURN_CONTEXT_TYPE ) {
+			return typeof message.content === 'string' ? message.content : undefined;
+		}
+	}
+	return undefined;
 }
 
 // In-memory credential store so the runtime never reads or writes an auth.json
@@ -517,7 +553,7 @@ function createProviderConfig( ai: AiConnection ): ProviderConfigInput {
 		apiKey: escapePiConfigValue( apiKey ),
 		api: model.api,
 		headers,
-		streamSimple: createConnectionStream( ai ),
+		streamSimple: ai.stream ?? createConnectionStream( ai ),
 		models: [
 			{
 				id: model.id,

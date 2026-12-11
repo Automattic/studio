@@ -10,10 +10,11 @@ import { errorMessage, toast } from '@/data/app-messages';
 import { useSessions, useUpdateSessionMetadata } from '@/data/queries/use-sessions';
 import { chatPinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
+import { isLiveSiteId, useLiveSites } from '@/data/queries/use-live-sites';
+import type { SiteFilters } from '@/data/use-sidebar-view';
 import { useLeaveArchivedChat } from '@/features/chats';
-import { useDeleteBlockedReason, DeleteSiteDialog } from '@/features/sites';
+import { useDeleteBlockedReason, DeleteSiteDialog, SiteSectionSubmenu } from '@/features/sites';
 import { isShortcut } from '@/lib/keyboard';
-import { SiteSectionSubmenu } from './custom-sections';
 import styles from './style.module.css';
 import type {
 	KeyboardEvent,
@@ -88,7 +89,13 @@ function isEditing( target: EventTarget | null, container: HTMLElement | null ) 
  * ⌘/Ctrl+Shift-click adds one, ⌘/Ctrl+A selects a group (or a site's chats),
  * Shift+↑/↓ extends the selection, and Escape clears it.
  */
-export function SidebarSelection( { children }: { children: ReactNode } ) {
+export function SidebarSelection( {
+	children,
+	filters,
+}: {
+	children: ReactNode;
+	filters: SiteFilters;
+} ) {
 	const [ selection, setSelection ] = useState< string[] | null >( null );
 	const [ deleting, setDeleting ] = useState< string[] | null >( null );
 	const anchor = useRef< string | null >( null );
@@ -98,6 +105,7 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 	const deletingFrom = useRef< string | null >( null );
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const { data: sites } = useSites();
+	const { data: liveSites } = useLiveSites();
 	const { data: sessions } = useSessions();
 
 	// Drop rows that went away (archived chats, deleted sites).
@@ -107,7 +115,7 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 			const kept = current?.filter( ( key ) => rendered.has( key ) );
 			return kept?.length === current?.length ? current : kept?.length ? kept : null;
 		} );
-	}, [ sites, sessions ] );
+	}, [ sites, liveSites, sessions, filters ] );
 
 	function rows( scope: Element | null = root.current ) {
 		return [ ...( scope?.querySelectorAll( `[${ KEY_ATTRIBUTE }]` ) ?? [] ) ].filter(
@@ -301,6 +309,7 @@ export function BulkMenu( {
 		.map( ( key ) => key.slice( 5 ) );
 	const chats = ( sessions ?? [] ).filter( ( session ) => chatIds.includes( session.id ) );
 	const selectedSites = ( sites ?? [] ).filter( ( site ) => siteIds.includes( site.id ) );
+	const canDelete = selectedSites.length > 0 && siteIds.every( ( id ) => ! isLiveSiteId( id ) );
 	const archiveBlocked = useSessionsBusy( chatIds );
 	const deleteBlocked = useDeleteBlockedReason(
 		selectedSites,
@@ -389,7 +398,7 @@ export function BulkMenu( {
 		} else if ( isShortcut( native, 'a', 'shift' ) && chatIds.length && ! archiveBlocked ) {
 			event.preventDefault();
 			void updateChats( { archived: true } );
-		} else if ( isShortcut( native, 'Backspace' ) && selectedSites.length && ! deleteBlocked ) {
+		} else if ( isShortcut( native, 'Backspace' ) && canDelete && ! deleteBlocked ) {
 			event.preventDefault();
 			confirmDelete();
 		}
@@ -458,7 +467,7 @@ export function BulkMenu( {
 					</Menu.Item>
 				</Menu.Group>
 			) : null }
-			{ selectedSites.length > 0 ? (
+			{ canDelete ? (
 				<Menu.Group>
 					<Menu.Item destructive disabled={ !! deleteBlocked } onClick={ confirmDelete }>
 						<TrashIcon />

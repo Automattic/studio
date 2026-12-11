@@ -26,6 +26,7 @@ import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
 	isSiteIncomplete,
 	useIsSiteBusy,
@@ -58,6 +59,7 @@ import {
 	useComposerNotice,
 	type ComposerHandle,
 } from '@/features/composer';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
 import { Conversation } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
@@ -109,6 +111,10 @@ function SessionViewContent( {
 	const branchReference = data && getBranchOrigin( data.entries )?.data;
 	const branchSource = sessions?.find( ( session ) => session.id === branchReference?.sessionId );
 	const sessionSummary = data?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
+	const { command: confirmationCommand, saving: savingConfirmations } = useChatConfirmationCommand(
+		sessionSummary,
+		sessionId ? undefined : siteId
+	);
 	const ownerSite = sessionId
 		? findAiSessionOwnerSite( sites, sessionSummary )
 		: sites?.find( ( site ) => site.id === siteId );
@@ -128,6 +134,8 @@ function SessionViewContent( {
 		pendingQuestions,
 		pendingAnswers,
 		queuedPrompts,
+		sendingPrompt,
+		sendWhileWaitingForAnswer,
 		sendMessage: sendSessionMessage,
 		interrupt,
 		answerQuestion,
@@ -157,7 +165,7 @@ function SessionViewContent( {
 		( ! sessionId && draft.provider ) ||
 		getEffectiveSessionProvider( data?.entries ?? [], aiSettings );
 	const isWpcom = sessionProvider === 'wpcom';
-	const notice = useComposerNotice( sessionProvider, ownerSite?.id );
+	const notice = useComposerNotice( sessionProvider, ownerSite );
 	// A fresh wpcom session defaults to balanced when the paid tiers are
 	// unlocked, fast otherwise.
 	const defaultModel = useMemo(
@@ -189,7 +197,10 @@ function SessionViewContent( {
 		() => new Set( pendingQuestions.map( ( q ) => q.question ) ),
 		[ pendingQuestions ]
 	);
-	const composerBusy = hasActiveRun || pendingQuestions.length > 0;
+	const waitingForAnswer = pendingQuestions.length > 0;
+	const composerBusy = hasActiveRun || waitingForAnswer;
+	const sendingFromQueue = sendingPrompt && queuedPrompts[ 0 ] === sendingPrompt;
+	const visibleQueuedPrompts = sendingFromQueue ? queuedPrompts.slice( 1 ) : queuedPrompts;
 	const resumeQueueAction =
 		! composerBusy && queuedPrompts.length && queuePauseReason
 			? {
@@ -266,8 +277,8 @@ function SessionViewContent( {
 		},
 		[ answerQuestion ]
 	);
-	// A reply answers the question the batch shows: the one the user moved to
-	// with Next or Back, otherwise the first unanswered in order.
+	// The visible question follows the batch's navigation independently of
+	// whether the composer is armed for a free-form answer.
 	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
 	const targetQuestion =
 		( shownQuestion && pendingQuestionTexts.has( shownQuestion ) ? shownQuestion : null ) ??
@@ -285,11 +296,12 @@ function SessionViewContent( {
 		},
 		[ answerQuestion, targetQuestion, pendingQuestions ]
 	);
+	const scrollContent = useMemo( () => [ data, sendingPrompt ], [ data, sendingPrompt ] );
 	const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
-		content: data,
-		paused: pendingQuestions.length > 0,
+		content: scrollContent,
+		paused: waitingForAnswer,
 	} );
 	useSessionCommands( sessionId );
 	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
@@ -348,6 +360,7 @@ function SessionViewContent( {
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
+			setArmedFreeFormQuestion( null );
 			if (
 				canAutoStart &&
 				preferences?.autoStartSiteOnChat &&
@@ -366,7 +379,7 @@ function SessionViewContent( {
 				isSiteStarting
 					? /* translators: %s: site name. */ __( 'Starting %s' )
 					: /* translators: %s: site name. */ __( 'Work with %s' ),
-				ownerSite.name
+				getSiteDisplayName( ownerSite.name )
 		  )
 		: undefined;
 
@@ -389,6 +402,24 @@ function SessionViewContent( {
 		! isQuotaLoading &&
 		! notice &&
 		! isOutOfCredits;
+	const sendingQuestionReplies = useRef( new Set< string >() );
+	const replyToQuestion = useCallback(
+		( entryId: string, question: string, answer: string, action: 'draft' | 'send' ) => {
+			if ( ! sessionId ) return;
+			const reply = { sessionId, entryId, excerpt: question.slice( 0, 4000 ) };
+			if ( action === 'draft' ) {
+				if ( answer ) setArmedFreeFormQuestion( null );
+				composerRef.current?.setReplyDraft( reply, answer );
+				return;
+			}
+			if ( ! answer || sendingQuestionReplies.current.has( entryId ) ) return;
+			sendingQuestionReplies.current.add( entryId );
+			void sendWithAutoStart( answer, { reply } )
+				.catch( () => undefined )
+				.finally( () => sendingQuestionReplies.current.delete( entryId ) );
+		},
+		[ sendWithAutoStart, sessionId ]
+	);
 
 	// Notes sent from the preview land in the composer, then go out with its
 	// draft, or alone when they were sent directly. Direct sends join the queue
@@ -490,6 +521,7 @@ function SessionViewContent( {
 						start={ headerStart }
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
+						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }
 					/>
 				)
 			}
@@ -515,13 +547,17 @@ function SessionViewContent( {
 					</div>
 					<Composer
 						ref={ composerRef }
+						confirmationCommand={ confirmationCommand }
+						savingConfirmations={ savingConfirmations }
 						resumeQueueAction={ resumeQueueAction }
 						queue={
-							queuedPrompts.length ? (
+							visibleQueuedPrompts.length ? (
 								<QueuedPrompts
-									prompts={ queuedPrompts }
+									prompts={ visibleQueuedPrompts }
 									onRemove={ removeQueuedPrompt }
 									pauseReason={ queuePauseReason }
+									onResume={ resumeQueueAction?.onClick }
+									waitingForAnswer={ waitingForAnswer }
 									busy={ hasActiveRun }
 									steeringAvailable={ steeringAvailable }
 									editingId={ editingQueuedPromptId }
@@ -538,7 +574,9 @@ function SessionViewContent( {
 											onClose: () => finishEditingQueuedPrompt( item.id ),
 										} );
 									} }
-									onReorder={ reorderQueuedPrompts }
+									onReorder={ ( ids ) =>
+										reorderQueuedPrompts( sendingFromQueue ? [ sendingPrompt.id, ...ids ] : ids )
+									}
 									onSend={ ( item ) =>
 										void sendQueuedPrompt( item ).catch( ( error ) =>
 											toast.error( __( 'Couldn’t send the queued message' ), {
@@ -550,12 +588,17 @@ function SessionViewContent( {
 							) : undefined
 						}
 						busy={ composerBusy }
+						sendWhileWaitingForAnswer={ sendWhileWaitingForAnswer }
 						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
 						onSend={ sendWithAutoStart }
 						onOpenReply={ openMessage }
-						onAnswer={ targetQuestion ? answerTargetQuestion : undefined }
+						onAnswer={
+							freeFormQuestion && freeFormQuestion === targetQuestion
+								? answerTargetQuestion
+								: undefined
+						}
 						onInterrupt={ interrupt }
 						sessionId={ sessionId }
 						draftKey={ draftKey }
@@ -637,6 +680,11 @@ function SessionViewContent( {
 						onShowQuestion={ setShownQuestion }
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
+						queuedPrompts={ queuedPrompts }
+						sendingPrompt={ sendingPrompt }
+						onQuestionReply={
+							connector.capabilities.messageReplies && isChatReady ? replyToQuestion : undefined
+						}
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
 						onOpenBranch={ switchSession }
 						onStartChat={ startOfferedChat }

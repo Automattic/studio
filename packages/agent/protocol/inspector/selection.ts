@@ -17,6 +17,7 @@ export interface AnnotationDrawing {
 export interface InspectorSelection {
 	id: string;
 	replaces?: string;
+	addsTo?: string;
 	target: VisualAnnotationTarget & {
 		kind: 'region' | 'drawing';
 		url: string;
@@ -31,6 +32,10 @@ export interface InspectorSelection {
 export const MAX_DRAWING_POINTS = 2048;
 export const MAX_DRAWING_STROKES = 128;
 export const ANNOTATION_PEN_WIDTH = 3;
+
+export function isSameRegionDocument( firstUrl: string | undefined, secondUrl: string ) {
+	return firstUrl?.split( '#', 1 )[ 0 ] === secondUrl.split( '#', 1 )[ 0 ];
+}
 
 const record = ( value: unknown ): value is Record< string, unknown > =>
 	typeof value === 'object' && value !== null;
@@ -73,6 +78,14 @@ export function parseInspectorSelection( value: unknown ): InspectorSelection | 
 		! record( value.scroll )
 	)
 		return null;
+	if (
+		value.addsTo !== undefined &&
+		( target.kind !== 'region' ||
+			typeof value.addsTo !== 'string' ||
+			! value.addsTo ||
+			value.addsTo.length > 100 )
+	)
+		return null;
 	const { width, height } = target.viewport;
 	const { left, top } = value.scroll;
 	const area = rect( value.rect );
@@ -112,7 +125,10 @@ export function parseInspectorSelection( value: unknown ): InspectorSelection | 
 		rect: area,
 		scroll: { left, top },
 	};
-	if ( target.kind === 'region' ) return value.drawing === undefined ? selection : null;
+	if ( target.kind === 'region' ) {
+		if ( value.drawing !== undefined ) return null;
+		return value.addsTo ? { ...selection, addsTo: value.addsTo } : selection;
+	}
 	const input = value.drawing;
 	if (
 		! record( input ) ||

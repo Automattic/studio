@@ -12,6 +12,7 @@ import {
 	validateAdminUsername,
 } from '@studio/common/lib/passwords';
 import { getSiteFileAccess } from '@studio/common/lib/site-file-access';
+import { getSitePortValidationError } from '@studio/common/lib/site-port';
 import { getWpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import {
 	getClosestSupportedPhpVersion,
@@ -33,8 +34,14 @@ import { createPortal } from 'react-dom';
 import { useConnector } from '@/data/core';
 import { useExistingCustomDomains } from '@/data/queries/use-create-site-helpers';
 import { useDebugLogExists } from '@/data/queries/use-debug-log';
-import { useIsSiteBusy, useUpdateSite, useXdebugEnabledSite } from '@/data/queries/use-sites';
+import {
+	useIsSiteBusy,
+	useStartSite,
+	useUpdateSite,
+	useXdebugEnabledSite,
+} from '@/data/queries/use-sites';
 import { useWordPressVersions, useWpVersion } from '@/data/queries/use-wordpress-versions';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { CopyButton } from '@/features/chats';
 import { SettingsHelpLink } from '../settings-help-link';
 import { useSettingsDialog } from '@/features/settings/settings-dialog/context';
@@ -62,6 +69,7 @@ import type { ComponentProps, FormEvent, ReactNode } from 'react';
 
 interface FormData {
 	name: string;
+	port: string;
 	phpVersion: SupportedPHPVersion;
 	fileAccess: SiteFileAccess;
 	// Empty string means "auto-update"; anything else pins the site to that
@@ -94,6 +102,7 @@ function getEffectiveWpVersion( site: SiteDetails, installedVersion?: string ): 
 function initialFormData( site: SiteDetails, installedWpVersion?: string ): FormData {
 	return {
 		name: site.name,
+		port: String( site.port ),
 		phpVersion: ( site.phpVersion as SupportedPHPVersion ) ?? RecommendedPHPVersion,
 		fileAccess: getSiteFileAccess( site ),
 		wpVersion: getEffectiveWpVersion( site, installedWpVersion ),
@@ -125,7 +134,7 @@ function pendingEdits( edits: Partial< FormData >, initial: FormData ) {
 const FORM_ID = 'site-settings-form';
 const AUTO_UPDATE_SELECT_VALUE = 'auto-update';
 
-type TextKey = 'name' | 'customDomain' | 'adminUsername' | 'adminPassword' | 'adminEmail';
+type TextKey = 'name' | 'port' | 'customDomain' | 'adminUsername' | 'adminPassword' | 'adminEmail';
 type ToggleKey =
 	| 'useCustomDomain'
 	| 'enableHttps'
@@ -142,9 +151,13 @@ type ToggleKey =
 export function SiteSettingsForm( {
 	site,
 	section,
+	portRecovery,
+	onFinishPortRecovery,
 }: {
 	site: SiteDetails;
 	section: SiteSettingsSectionId;
+	portRecovery?: number | true;
+	onFinishPortRecovery: () => void;
 } ) {
 	const dialog = useSettingsDialog();
 	const allDomains = useExistingCustomDomains();
@@ -154,13 +167,16 @@ export function SiteSettingsForm( {
 	);
 	const xdebugEnabledSite = useXdebugEnabledSite();
 	const xdebugConflictSiteName =
-		xdebugEnabledSite && xdebugEnabledSite.id !== site.id ? xdebugEnabledSite.name : undefined;
+		xdebugEnabledSite && xdebugEnabledSite.id !== site.id
+			? getSiteDisplayName( xdebugEnabledSite.name )
+			: undefined;
 
 	const connector = useConnector();
 	const folderAction = useOpenInDestinations( site ).find(
 		( destination ) => destination.id === 'files'
 	);
 	const updateSite = useUpdateSite();
+	const startSite = useStartSite();
 	const { data: logExists } = useDebugLogExists( site.id );
 	const handleOpenLog = useCallback( () => {
 		void connector.openSiteDebugLog( site.id ).catch( ( error ) => {
@@ -171,7 +187,9 @@ export function SiteSettingsForm( {
 	const { data: wpVersions } = useWordPressVersions();
 	const { data: installedWpVersion } = useWpVersion( site.id );
 	const isOffline = useOffline();
-	const [ submitError, setSubmitError ] = useState< string | null >( null );
+	const [ submitError, setSubmitError ] = useState< { message: string; field?: 'port' } | null >(
+		null
+	);
 	const [ isPasswordVisible, setIsPasswordVisible ] = useState( false );
 
 	const initial = useMemo(
@@ -179,6 +197,11 @@ export function SiteSettingsForm( {
 		[ site, installedWpVersion ]
 	);
 	const [ edits, setEdits ] = useState< Partial< FormData > >( {} );
+	useEffect( () => {
+		if ( typeof portRecovery === 'number' ) {
+			setEdits( ( previous ) => ( { ...previous, port: String( portRecovery ) } ) );
+		}
+	}, [ portRecovery ] );
 	useEffect( () => {
 		setEdits( ( previous ) => pendingEdits( previous, initial ) );
 	}, [ initial ] );
@@ -200,8 +223,19 @@ export function SiteSettingsForm( {
 			offline: isOffline,
 		} ) ?? [];
 
+	const port = /^[1-9]\d*$/.test( data.port ) ? Number( data.port ) : NaN;
+	const portChanged = connector.capabilities.localMachine && port !== site.port;
+	const portSaveHint =
+		portChanged &&
+		( portRecovery
+			? __( 'Saving tries to start the site again.' )
+			: site.running && __( 'Saving restarts the site.' ) );
 	const errors: Partial< Record< TextKey, string > > = {
 		name: validateSiteName( data.name ),
+		port:
+			portChanged || ( ! data.useCustomDomain && site.customDomain )
+				? getSitePortValidationError( port, ! data.useCustomDomain )
+				: undefined,
 		customDomain: getDomainNameValidationError(
 			data.useCustomDomain,
 			data.customDomain || generateCustomDomainFromSiteName( data.name ),
@@ -214,6 +248,7 @@ export function SiteSettingsForm( {
 	const isValid = ! Object.values( errors ).some( Boolean );
 
 	const handleChange = ( update: Partial< FormData > ) => {
+		setSubmitError( null );
 		setEdits( ( previous ) => {
 			const next = { ...previous, ...update };
 			if ( update.useCustomDomain && ! ( next.customDomain ?? initial.customDomain ) ) {
@@ -234,7 +269,7 @@ export function SiteSettingsForm( {
 	// CLI refuses it while anything else holds the site.
 	const isBusy = useIsSiteBusy( site );
 	const disabled = isBusy || updateSite.isPending;
-	const canSubmit = isValid && ! isUnchanged && ! disabled;
+	const canSubmit = isValid && ! isUnchanged && ! disabled && ( ! portRecovery || portChanged );
 
 	const dirty = ! isUnchanged || updateSite.isPending;
 	const { setDirty } = dialog;
@@ -275,14 +310,22 @@ export function SiteSettingsForm( {
 			{
 				site: updated,
 				wpVersion: wpVersionChanged ? wpPinned || DEFAULT_WORDPRESS_VERSION : undefined,
+				port: portChanged ? port : undefined,
 			},
 			{
 				onSuccess: () => {
 					setEdits( {} );
 					dialog.settle();
+					if ( portRecovery ) {
+						onFinishPortRecovery();
+						startSite.mutate( site.id );
+					}
 				},
 				onError: ( error ) => {
-					setSubmitError( ( error as Error ).message ?? __( 'Unable to save changes.' ) );
+					setSubmitError( {
+						message: ( error as Error ).message ?? __( 'Unable to save changes.' ),
+						field: portChanged && Object.keys( edits ).length === 1 ? 'port' : undefined,
+					} );
 				},
 			}
 		);
@@ -291,12 +334,16 @@ export function SiteSettingsForm( {
 	const textRow = (
 		key: TextKey,
 		title: string,
-		description?: string,
+		description?: ReactNode,
 		{ action, ...props }: ComponentProps< typeof Input > & { action?: ReactNode } = {}
 	) => {
 		const FieldInput = action ? InputGroupInput : Input;
 		return (
-			<SettingsRow title={ title } description={ description } error={ errors[ key ] }>
+			<SettingsRow
+				title={ title }
+				description={ description }
+				error={ errors[ key ] ?? ( submitError?.field === key ? submitError.message : undefined ) }
+			>
 				{ ( control ) => {
 					const input = (
 						<FieldInput
@@ -430,7 +477,22 @@ export function SiteSettingsForm( {
 					) }
 				</SettingsGroup>
 				{ connector.capabilities.localMachine && (
-					<SettingsGroup title={ __( 'Local domain' ) }>
+					<SettingsGroup title={ __( 'Local address' ) }>
+						{ textRow(
+							'port',
+							__( 'Port' ),
+							<>
+								{ data.useCustomDomain
+									? __( 'The port used behind this site’s custom domain.' )
+									: sprintf(
+											/* translators: %s: the site’s local URL. */
+											__( 'Opens at %s.' ),
+											`http://localhost:${ errors.port ? site.port : port }`
+									  ) }
+								{ portSaveHint && <> { portSaveHint }</> }
+							</>,
+							{ inputMode: 'numeric' }
+						) }
 						{ toggleRow(
 							'useCustomDomain',
 							__( 'Use custom domain' ),
@@ -597,9 +659,9 @@ export function SiteSettingsForm( {
 				</p>
 			) : null }
 			{ sections[ section ] }
-			{ submitError && (
+			{ submitError && ( submitError.field !== 'port' || section !== 'site' ) && (
 				<div role="alert" className={ styles.submitError }>
-					{ submitError }
+					{ submitError.message }
 				</div>
 			) }
 			{ dirty && dialog.actions
@@ -610,6 +672,7 @@ export function SiteSettingsForm( {
 								onClick={ () => {
 									setEdits( {} );
 									dialog.settle();
+									if ( portRecovery ) onFinishPortRecovery();
 								} }
 							>
 								{ __( 'Discard' ) }

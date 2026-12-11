@@ -2,6 +2,7 @@ import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifact
 import { designSheet, parseDesignMd, themeJsonDesign } from '@studio/design-md';
 import { Button, Kbd, Menu } from '@studio/ds';
 import {
+	CloudIcon,
 	DatabaseIcon,
 	DesignSystemIcon,
 	GlobeIcon,
@@ -9,7 +10,6 @@ import {
 	PlayIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
-import recipes from '@studio/ds/theme/recipes.module.css';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useMemo, useRef } from 'react';
@@ -116,6 +116,7 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),
+			...( live && id === 'frontend' && { Icon: CloudIcon } ),
 			disabled: id === 'database' && site.phpMyAdminSupported === false,
 		} ) );
 }
@@ -184,9 +185,7 @@ export function SiteToolLauncher( {
 						aria-keyshortcuts={ shortcut }
 					>
 						<ToolIcon data-icon="inline-start" />
-						<span className={ recipes.navigationLabel }>
-							{ startsSite ? __( 'Start site' ) : label }
-						</span>
+						{ startsSite ? __( 'Start site' ) : label }
 						<Kbd variant="inset">{ shortcut }</Kbd>
 					</Button>
 				);

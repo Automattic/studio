@@ -3,8 +3,10 @@ import {
 	createHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
+	readChatQueues,
 	searchSessionMessages,
 	updateHydratedAiSessionMetadata,
+	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import { exec, execFile, ExecOptions } from 'child_process';
@@ -225,6 +227,7 @@ import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type {
 	AiSessionMetadata,
+	ChatQueue,
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
@@ -254,6 +257,7 @@ export {
 	getRemoteBackupId,
 	getRemoteSites,
 	listAccountSites,
+	activateRemoteSite,
 	listRemoteBackupFiles,
 	pullSite,
 	pushSite,
@@ -360,6 +364,18 @@ export async function loadAiSession(
 	sessionIdOrPrefix: string
 ): Promise< LoadedAiSession > {
 	return loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix );
+}
+
+export async function listAiSessionQueues( _event: IpcMainInvokeEvent ): Promise< ChatQueue[] > {
+	return readChatQueues( getSessionsDirectory() );
+}
+
+export async function saveAiSessionQueue(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	queue: Omit< ChatQueue, 'sessionId' >
+): Promise< void > {
+	await writeChatQueue( getSessionsDirectory(), sessionId, queue );
 }
 
 export async function branchAiSession(
@@ -788,14 +804,15 @@ export async function createSite(
 export async function updateSite(
 	event: IpcMainInvokeEvent,
 	updatedSite: SiteDetails,
-	wpVersion?: string
+	wpVersion?: string,
+	port?: number
 ): Promise< void > {
 	const site = await getSite( updatedSite.id );
 	if ( ! site ) {
 		throw new Error( `Site not found: ${ updatedSite.id }` );
 	}
 
-	const options = getSiteEditOptions( site, updatedSite, wpVersion );
+	const options = getSiteEditOptions( site, updatedSite, wpVersion, port );
 	if ( Object.keys( options ).length > 2 ) {
 		await editSiteViaCli( options );
 	}
@@ -816,7 +833,7 @@ export async function startServer(
 	// otherwise the recovery error server still bound to the site's port causes EADDRINUSE.
 	await stopErrorRecovery( id );
 
-	const start = () => startSite( executeCliCommand, site.path );
+	const start = () => startSite( executeCliCommand, site.path, site.id );
 	try {
 		console.log( `Starting server for '${ site.name }'` );
 		const started = await start();
@@ -846,16 +863,24 @@ export async function startServer(
 			const errorMessage = parsePhpError( logContent );
 
 			try {
-				await startErrorRecovery( details, errorMessage, readProcessManagerLogs, start );
+				const reportRecoveryState = ( running: boolean ) =>
+					// Without the site's details, so the renderer refetches the list, where
+					// `getSites` gives the error page's URL while recovery is active.
+					sendIpcEventToRenderer( 'site-event', {
+						event: SITE_EVENTS.UPDATED,
+						siteId: id,
+						running,
+					} );
+				await startErrorRecovery(
+					details,
+					errorMessage,
+					readProcessManagerLogs,
+					start,
+					reportRecoveryState
+				);
 				console.log( `[PHP Recovery - ${ id }] Serving PHP error page on port ${ details.port }` );
 				const url = `http://localhost:${ details.port }`;
-				// Without the site's details, so the renderer refetches the list, where
-				// `getSites` gives the error page's URL.
-				void sendIpcEventToRenderer( 'site-event', {
-					event: SITE_EVENTS.UPDATED,
-					siteId: id,
-					running: true,
-				} );
+				void reportRecoveryState( true );
 				// Refresh the thumbnail so it shows the error page instead of a stale capture.
 				void captureSiteThumbnail( { id, url } );
 				return;

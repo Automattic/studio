@@ -287,7 +287,6 @@ function SkillForm( {
 						{ save.error.message }
 					</p>
 				) : null }
-				{ /* Like the site's settings form, the buttons are in the dialog's header. */ }
 				{ dialog.actions ? (
 					createPortal( buttons, dialog.actions )
 				) : (

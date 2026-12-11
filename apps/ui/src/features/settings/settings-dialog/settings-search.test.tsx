@@ -1,11 +1,14 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { createFakeConnector, makeSite } from '@/test/fake-connector';
+import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 
-async function renderSearch( section = 'keyboard' ) {
+async function renderSearch( section = 'keyboard', signedIn = true ) {
 	const view = renderApp( {
-		connector: createFakeConnector( { sites: [ makeSite( { id: 'one' } ) ] } ),
+		connector: createFakeConnector( {
+			sites: [ makeSite( { id: 'one' } ) ],
+			user: signedIn ? TEST_USER : null,
+		} ),
 		path: `/sites/one?settings=${ section }`,
 	} );
 	const site = await screen.findByRole( 'tab', { name: 'Site' } );
@@ -71,6 +74,15 @@ describe( 'Settings search', () => {
 			fireEvent.click( await screen.findByRole( 'tab', { name: title } ) );
 			await waitFor( () => expect( section() ).toBe( tab ) );
 			await waitFor( () => expect( row( id ) ).toHaveAttribute( 'data-settings-match' ) );
+		}
+	} );
+
+	it( 'omits model defaults from search when there are no models', async () => {
+		const { input } = await renderSearch( 'providers', false );
+		await screen.findByRole( 'group', { name: 'Available model providers' } );
+		for ( const title of [ 'Chat provider', 'Image generation provider' ] ) {
+			fireEvent.change( input, { target: { value: title } } );
+			expect( screen.queryByRole( 'tab', { name: title } ) ).not.toBeInTheDocument();
 		}
 	} );
 

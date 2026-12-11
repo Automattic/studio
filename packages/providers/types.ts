@@ -12,7 +12,13 @@ import type { SshSite } from './ssh/descriptor';
 import type { WpcomConfig } from './wpcom/config';
 import type { PullSyncOptions, PushSyncOptions, SyncSite } from './wpcom/sites/site';
 import type { XaiConfig } from './xai/config';
-import type { Api, Model } from '@earendil-works/pi-ai';
+import type {
+	Api,
+	AssistantMessageEventStream,
+	Model,
+	SimpleStreamOptions,
+	TranscriptContext,
+} from '@earendil-works/pi-ai';
 import type { ComponentType, ReactNode } from 'react';
 import type { z } from 'zod';
 
@@ -211,11 +217,30 @@ export interface ConnectContext {
 	remembered?: Record< string, string >;
 }
 
+export type SiteActivationStep = 'eligibility' | 'initiate' | 'status';
+
+export type SiteActivationResult =
+	| {
+			step: 'eligibility';
+			eligible: boolean;
+			errors: string[];
+			warnings: {
+				name?: string;
+				description: string;
+				addressChange?: { from: string; to: string };
+			}[];
+	  }
+	| { step: 'initiate' }
+	| {
+			step: 'status';
+			// `none` when the site has never started a transfer.
+			status: 'none' | 'pending' | 'completed' | 'failed';
+			startedAt?: string;
+	  };
+
 export interface SiteLink {
 	title: string;
 	url: string;
-	// An SVG document drawn in `currentColor`; without it, an external-link icon.
-	icon?: string;
 }
 
 // How Studio presents a provider's remote sites, so the publish panel names no provider.
@@ -259,6 +284,15 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	};
 	// Why the site can't be published to or pulled from now, or null.
 	issue?( site: Site, direction: 'push' | 'pull' ): string | null;
+	// Where the user can resolve a site issue on the provider.
+	issueAction?( site: Site ): SiteLink | undefined;
+	// Whether the site offers in-app hosting activation, when it is ready to use, and whether it
+	// may be finishing a recent activation.
+	activation?: {
+		available( site: Site ): boolean;
+		ready( site: Site ): boolean;
+		settling( site: Site ): boolean;
+	};
 	// Something to know before pushing the local site, which doesn't block it.
 	pushWarning?( site: Site, local: { multisite?: boolean } ): string | null;
 	// Whether the site keeps backups a selective pull can browse.
@@ -268,6 +302,9 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	// Whether the agent works on the account's site directly, which live mode lists. Without it,
 	// live mode leaves the provider out.
 	live?( site: Site ): boolean;
+	// What the user does on the provider before the agent can work on one of the sites `live` lists,
+	// which its chats show in place of sending.
+	liveIssue?( site: Site ): { message: string; link: SiteLink } | undefined;
 }
 
 // How a provider's account connects, and what surfaces show of it.
@@ -334,6 +371,13 @@ export interface AiConnection {
 	// compacts to fit it and never sends a request it can't hold, and a turn that still can't fit
 	// ends with `overflowMessage`.
 	exactContextWindow?: { overflowMessage: string };
+	// Runs the turn itself in place of pi's stream for `model.api`: a connection to an agent, which
+	// keeps its own tools, memory and conversation, rather than to a model.
+	stream?: (
+		model: Model< Api >,
+		context: TranscriptContext,
+		options?: SimpleStreamOptions
+	) => AssistantMessageEventStream;
 }
 
 export interface GenerateImageRequest {
@@ -399,6 +443,19 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
+	// Experimental: the agents the site runs, which a chat can talk to in place of Studio's
+	// (`SitesServices.agent`).
+	agents?: SiteAgent[];
+}
+
+// An agent a site runs, with its own tools, memory and conversations.
+export interface SiteAgent {
+	id: string;
+	// As the site names it, not translated.
+	name: string;
+	// The models the agent offers to run on, when the site lets the user pick one.
+	models?: { id: string; name: string }[];
+	defaultModel?: string;
 }
 
 // A temporary site a provider built from a local site.
@@ -557,7 +614,11 @@ export interface LiveSiteAccess {
 	url: string;
 	// A folder for drafts, such as post content to hand WP-CLI, which the site doesn't serve.
 	drafts: string;
-	wpCli( args: string[] ): Promise< { exitCode: number; stdout: string; stderr: string } >;
+	// With `io.stdout`, the output goes there instead of `stdout`.
+	wpCli(
+		args: string[],
+		io?: { stdin?: ReadableStream< Uint8Array >; stdout?: WritableStream< Uint8Array > }
+	): Promise< { exitCode: number; stdout: string; stderr: string } >;
 	files: LiveSiteFiles;
 	close(): Promise< void >;
 }
@@ -565,6 +626,11 @@ export interface LiveSiteAccess {
 // Sends local sites to a provider's sites and brings them back. The provider
 // owns the remote side; Studio builds the content and applies what it pulls.
 export interface SitesServices< Config, Site extends RemoteSite > {
+	activation?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		step: SiteActivationStep
+	): Promise< SiteActivationResult >;
 	visibility?: {
 		get( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteVisibilityDetails >;
 		set(
@@ -573,6 +639,14 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 			value: SiteVisibility
 		): Promise< SiteVisibilityDetails >;
 	};
+	// Experimental: a connection to one of the site's agents (`RemoteSite.agents`), which a chat can
+	// talk to in place of Studio's. `sessionId` names the chat, under which the agent keeps the
+	// conversation; `model` is one of the agent's `models`.
+	agent?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		options: { agentId: SiteAgent[ 'id' ]; sessionId: string; model?: string }
+	): AiConnection;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).
 	list(
@@ -678,8 +752,9 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		onProgress: ( percent: number ) => void,
 		signal?: AbortSignal
 	): Promise< void >;
-	// Opens one of the sites `ProviderSitesInfo.live` lists, for the agent to change it there.
-	openLive?( config: Config | undefined, site: Site ): Promise< LiveSiteAccess >;
+	// Opens one of the sites `ProviderSitesInfo.live` lists, for the agent to change it there, or
+	// resolves undefined when the agent changes that site another way, such as the provider's API.
+	openLive?( config: Config | undefined, site: Site ): Promise< LiveSiteAccess | undefined >;
 	pull?: {
 		// Backs the site up remotely and resolves with where to download the
 		// archive. `onProgress` gets the backup's percentage.

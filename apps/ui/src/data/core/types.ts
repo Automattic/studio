@@ -7,6 +7,7 @@ import type { MessageSearchResult } from '@studio/agent/protocol/sessions/messag
 import type {
 	AiSessionMetadata,
 	AiSessionSummary,
+	ChatQueue,
 	LoadedAiSession,
 	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
@@ -53,6 +54,7 @@ import type {
 import type {
 	SidebarSection,
 	SidebarSectionChange,
+	SidebarSectionEdit,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
@@ -70,6 +72,8 @@ import type { DesignFix } from '@studio/design-md';
 import type {
 	NewSite,
 	SiteCreationVisibility,
+	SiteActivationStep,
+	SiteActivationResult,
 	SiteVisibilityDetails,
 	SiteVisibility,
 	AiModelId,
@@ -78,6 +82,7 @@ import type {
 	PendingConnect,
 	ProviderId,
 	ProviderSites,
+	SiteLink,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -87,6 +92,7 @@ export type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 export type {
 	AiSessionMetadata,
 	AiSessionSummary,
+	ChatQueue,
 	LoadedAiSession,
 } from '@studio/agent/protocol/sessions/types';
 export type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -158,6 +164,11 @@ export interface Billing {
 export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
+	// What the user does on the provider before the agent can work on this live site.
+	liveIssue?: { message: string; link: SiteLink };
+	wpcomDashboardUrl?: string;
+	// The provider's record of this live site, for actions taken on the provider from Studio.
+	liveRemote?: { provider: SitesProviderId; site: ProviderSites[ SitesProviderId ] };
 	id: string;
 	name: string;
 	path: string;
@@ -212,10 +223,14 @@ export interface AuthUser {
 // "am I in Electron"). The desktop app has them all; `studio ui` and Studio Cloud
 // have fewer.
 interface ConnectorCapabilities {
+	siteActivation?: boolean;
 	messageReplies?: boolean;
+	sessionConfirmations?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
 	sidebarSiteInsert?: boolean;
+	sidebarSectionSort?: boolean;
+	sidebarSiteOrder?: boolean;
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
@@ -308,7 +323,7 @@ export interface Connector {
 	// Persists edits from the site-settings screen via the CLI-backed main
 	// process handler. `wpVersion` is only forwarded when the user explicitly
 	// picked a pinned version — undefined means "keep auto-updating".
-	updateSite( site: SiteDetails, wpVersion?: string ): Promise< void >;
+	updateSite( site: SiteDetails, wpVersion?: string, port?: number ): Promise< void >;
 	// Persists the sidebar's manual site order (each site's `sortOrder`).
 	updateSitesSortOrder( updates: { siteId: string; sortOrder: number }[] ): Promise< void >;
 	setSiteFrontendAdminBar( siteId: string, hidden: boolean | null ): Promise< void >;
@@ -433,6 +448,11 @@ export interface Connector {
 	): Promise< { localChanged: boolean | null } >;
 	getPreviewStatus( hostname: string ): Promise< PreviewStatus >;
 
+	activateRemoteSite(
+		provider: SitesProviderId,
+		id: string | number,
+		step: SiteActivationStep
+	): Promise< SiteActivationResult >;
 	getSiteVisibility(
 		provider: SitesProviderId,
 		id: string | number
@@ -570,6 +590,9 @@ export interface Connector {
 	// `remoteSite` directly.
 	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
+	// Absent where the backend can't keep queues: they then live only in memory.
+	getChatQueues?(): Promise< ChatQueue[] >;
+	saveChatQueue?( sessionId: string, queue: Omit< ChatQueue, 'sessionId' > ): Promise< void >;
 
 	// Continue an existing session by sending a new prompt. Returns a `runId`
 	// that identifies the in-flight agent run; live events for that run stream
@@ -962,6 +985,7 @@ export interface UserPreferences {
 	sidebarLiveSiteOrder?: string[];
 	sidebarGroupOrder?: string[];
 	sidebarPinnedSort?: SidebarPinnedSort;
+	sidebarSiteOrder?: string[];
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
 	// Which sites the sidebar lists: the local ones, or the account's remote ones.
@@ -1017,7 +1041,7 @@ export type WritableUserPreferences = Omit<
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
 	sidebarPinToAdd: string;
 	sidebarSectionChange: SidebarSectionChange;
-	sidebarLiveSectionChange: Exclude< SidebarSectionChange, { type: 'reorderSite' } >;
+	sidebarLiveSectionChange: SidebarSectionEdit;
 };
 
 // Attributes a preference write to an in-app surface for settings-change Tracks

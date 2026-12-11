@@ -5,6 +5,7 @@ export type TurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
 
 export interface AiSessionMetadata {
 	archived?: boolean;
+	skipConfirmations?: boolean;
 	title?: string;
 	unread?: boolean;
 }
@@ -43,4 +44,11 @@ export interface RemoteSessionSite {
 export interface LoadedAiSession {
 	summary: AiSessionSummary;
 	entries: SessionEntry[];
+}
+
+// A chat's queued messages, kept with the chat so they outlive the window that queued them.
+export interface ChatQueue {
+	sessionId: string;
+	pauseReason?: 'user' | 'stopped' | 'error';
+	messages: Array< { id: string; prompt: string } >;
 }

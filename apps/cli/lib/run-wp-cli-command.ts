@@ -19,7 +19,7 @@ import {
 	killPhpProcessTree,
 	reapPhpTreeOnInterrupt,
 } from './native-php/php-process';
-import { getWpCliPhpIniArgs } from './wp-cli-php-ini';
+import { getWpCliOpcacheArgs, getWpCliPhpIniArgs } from './wp-cli-php-ini';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
@@ -147,6 +147,7 @@ export type RunWpCliCommandOptions = {
 	phpVersion?: SupportedPHPVersion;
 	requireSqliteCliCommand?: boolean;
 	siteUrl?: string;
+	env?: NodeJS.ProcessEnv;
 	stdio?: 'inherit' | 'pipe';
 	/** Stream child output to the terminal while retaining a bounded failure tail. */
 	liveOutput?: boolean;
@@ -224,13 +225,14 @@ export async function runWpCliCommand(
 		[
 			...defaultArgs,
 			...getWpCliPhpIniArgs(),
+			...getWpCliOpcacheArgs( site.id ),
 			getWpCliPharPath(),
 			`--path=${ site.path }`,
 			...wpCliArgs,
 		],
 		{
 			cwd: site.path,
-			env: getPhpChildEnv(),
+			env: getPhpChildEnv( options.env ),
 			stdio: options.stdio === 'inherit' ? 'inherit' : [ 'ignore', 'pipe', 'pipe' ],
 			detached: DETACH_FOR_GROUP_KILL,
 		}

@@ -39,13 +39,21 @@ function publish( state: Record< string, unknown > ) {
 	);
 }
 
-function pointer( element: Element, type: string, x: number, y: number, id = 1 ) {
+function pointer(
+	element: Element,
+	type: string,
+	x: number,
+	y: number,
+	id = 1,
+	modifiers: MouseEventInit = {}
+) {
 	const event = new MouseEvent( type, {
 		bubbles: true,
 		cancelable: true,
 		clientX: x,
 		clientY: y,
 		button: 0,
+		...modifiers,
 	} );
 	Object.defineProperty( event, 'pointerId', { value: id } );
 	element.dispatchEvent( event );
@@ -71,6 +79,31 @@ describe( 'annotation inspector', () => {
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
 		document.body.replaceChildren();
+	} );
+
+	it( 'preserves an open WordPress menu when focus leaves the guest before or during annotation', () => {
+		mount();
+		const menu = document.createElement( 'nav' );
+		menu.className = 'wp-block-navigation__responsive-container is-menu-open';
+		const link = document.createElement( 'a' );
+		menu.append( link );
+		document.body.append( menu );
+		const dismiss = vi.fn();
+		menu.addEventListener( 'focusout', dismiss );
+		const hasFocus = vi.spyOn( document, 'hasFocus' ).mockReturnValue( false );
+		const leave = ( relatedTarget: EventTarget | null = null ) =>
+			link.dispatchEvent( new FocusEvent( 'focusout', { bubbles: true, relatedTarget } ) );
+		leave();
+		publish( { active: true } );
+		leave();
+		expect( dismiss ).not.toHaveBeenCalled();
+		leave( document.body );
+		hasFocus.mockReturnValue( true );
+		leave();
+		menu.classList.remove( 'is-menu-open' );
+		hasFocus.mockReturnValue( false );
+		leave();
+		expect( dismiss ).toHaveBeenCalledTimes( 3 );
 	} );
 
 	it( 'hides the element highlight while a drawing note is open and restores hover afterward', () => {
@@ -498,6 +531,42 @@ describe( 'annotation inspector', () => {
 		expect( events()[ 0 ] ).toMatchObject( { type: 'pick', target: { tag: 'h1' } } );
 	} );
 
+	it.each( [
+		[ 'MacIntel', { metaKey: true } ],
+		[ 'Win32', { ctrlKey: true } ],
+	] )( 'extends an area selection with the primary modifier on %s', ( platform, modifiers ) => {
+		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( platform );
+		const events = mount();
+		const firstRect = { left: 20, top: 30, width: 80, height: 30 };
+		const secondRect = { ...firstRect, top: 110 };
+		const note = { id: 'area', kind: 'region', url: location.href, documentRect: firstRect };
+		const state = { active: true, areaSelection: true, editingId: note.id };
+		publish( { ...state, notes: [ note ] } );
+		window.history.replaceState( null, '', '#second-section' );
+		// The modifier only needs to be held at the start of the drag.
+		pointer( document.body, 'pointerdown', 20, 110, 1, modifiers );
+		pointer( document.body, 'pointerup', 100, 140 );
+		window.history.replaceState( null, '', note.url );
+		expect( events().at( -1 ) ).toMatchObject( {
+			type: 'selection',
+			selection: { addsTo: note.id, rect: secondRect },
+		} );
+		publish( {
+			...state,
+			notes: [
+				{
+					...note,
+					regions: [ firstRect, secondRect ].map( ( documentRect ) => ( { documentRect } ) ),
+				},
+			],
+		} );
+		const root = document.getElementById( '__studio-inspector-host' )!.shadowRoot!;
+		expect( root.querySelectorAll( 'div > .highlight[data-region]:not([hidden])' ) ).toHaveLength(
+			2
+		);
+		expect( root.querySelectorAll( 'button:not([hidden])' ) ).toHaveLength( 1 );
+	} );
+
 	it( 'releases failed selections without clearing a newer capture or disabling annotation', () => {
 		const events = mount();
 		publish( { active: true, areaSelection: true } );
@@ -564,21 +633,92 @@ describe( 'annotation inspector', () => {
 		expect( events() ).toEqual( [] );
 	} );
 
-	it.each( [ 0, -20 ] )( 'keeps the highlight flush with the viewport at x=%s', ( left ) => {
-		document.body.innerHTML = '<header>Welcome</header>';
-		const header = document.querySelector( 'header' ) as HTMLElement;
-		vi.spyOn( header, 'getBoundingClientRect' ).mockReturnValue(
-			new DOMRect( left, 0, innerWidth - left, 40 )
-		);
+	it.each( [
+		{ left: 0, radius: '0px' },
+		{ left: -20, radius: '0px' },
+		{ left: -20, radius: '0%' },
+		{ left: -20, radius: '0px 0% / 0% 0px' },
+	] )(
+		'keeps the highlight flush with the viewport at x=$left and radius $radius',
+		( { left, radius } ) => {
+			document.body.innerHTML = '<header>Welcome</header>';
+			const header = document.querySelector( 'header' )!;
+			header.style.borderRadius = radius;
+			vi.spyOn( header, 'getBoundingClientRect' ).mockReturnValue(
+				new DOMRect( left, 0, innerWidth - left, 40 )
+			);
+			mount();
+			publish( { active: true } );
+			header.dispatchEvent(
+				new MouseEvent( 'click', { bubbles: true, clientX: 10, clientY: 10 } )
+			);
+			publish( { active: true } );
+			const highlight = document
+				.getElementById( '__studio-inspector-host' )
+				?.shadowRoot?.querySelector( '.highlight' );
+			expect( highlight ).toBeVisible();
+			expect( highlight ).toHaveStyle( { left: '0px', top: '0px', width: `${ innerWidth }px` } );
+		}
+	);
+
+	it.each( [
+		{ width: 120, height: 100, radius: '48px', expected: '24px / 24px' },
+		{
+			width: 120,
+			height: 160,
+			radius: 'calc(20% + 4px) 10% / 40px 15%',
+			expected: 'calc(20% + 2px) 10% / 32px 15%',
+		},
+		{ width: 240.375, height: 199.75, radius: '48px', expected: '48px' },
+	] )(
+		'matches the corner radii of a card rendered at $width × $height',
+		( { width, height, radius, expected } ) => {
+			document.body.innerHTML = '<article>Card</article>';
+			const card = document.querySelector( 'article' )!;
+			card.style.borderRadius = radius;
+			vi.spyOn( card, 'offsetWidth', 'get' ).mockReturnValue( 240 );
+			vi.spyOn( card, 'offsetHeight', 'get' ).mockReturnValue( 200 );
+			vi.spyOn( card, 'getBoundingClientRect' ).mockReturnValue(
+				new DOMRect( 20, 20, width, height )
+			);
+			mount();
+			publish( { active: true } );
+			pointer( card, 'click', 60, 60 );
+			publish( { active: true } );
+			const highlight = document
+				.getElementById( '__studio-inspector-host' )!
+				.shadowRoot!.querySelector( '.highlight' );
+			expect( highlight ).toBeVisible();
+			expect( highlight ).toHaveStyle( { borderRadius: expected } );
+		}
+	);
+
+	it( 'keeps rounded corners in place at the viewport edge and clears them for a drag selection', () => {
+		document.body.innerHTML =
+			'<article style="border-radius: 36px 12px / 24px 10px">Card</article>';
+		const card = document.querySelector( 'article' )!;
+		vi.spyOn( card, 'getBoundingClientRect' ).mockReturnValue( new DOMRect( -16, 20, 240, 120 ) );
 		mount();
-		publish( { active: true } );
-		header.dispatchEvent( new MouseEvent( 'click', { bubbles: true, clientX: 10, clientY: 10 } ) );
-		publish( { active: true } );
+		vi.stubGlobal( 'requestAnimationFrame', ( callback: FrameRequestCallback ) => {
+			callback( 0 );
+			return 0;
+		} );
+		publish( { active: true, areaSelection: true } );
+		pointer( card, 'pointermove', 40, 50 );
 		const highlight = document
-			.getElementById( '__studio-inspector-host' )
-			?.shadowRoot?.querySelector( '.highlight' );
+			.getElementById( '__studio-inspector-host' )!
+			.shadowRoot!.querySelector< HTMLElement >( '.highlight' )!;
 		expect( highlight ).toBeVisible();
-		expect( highlight ).toHaveStyle( { left: '0px', top: '0px', width: `${ innerWidth }px` } );
+		expect( highlight ).toHaveStyle( {
+			left: '-16px',
+			width: '240px',
+			borderRadius: '36px 12px / 24px 10px',
+		} );
+
+		pointer( card, 'pointerdown', 40, 50 );
+		pointer( document.documentElement, 'pointermove', 200, 110 );
+		expect( highlight ).toHaveAttribute( 'data-region' );
+		expect( highlight ).toHaveStyle( { borderRadius: '' } );
 	} );
 
 	it( 'keeps edge markers inside the viewport and changes the same marker on Save', () => {

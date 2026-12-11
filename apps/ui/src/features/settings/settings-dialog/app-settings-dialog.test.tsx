@@ -89,6 +89,31 @@ async function choose( combobox: string, option: string ) {
 	fireEvent.click( item );
 }
 
+it( 'describes both site confirmation choices and saves the default', async () => {
+	const { connector } = await setup();
+	const group = await screen.findByRole( 'group', { name: 'Chat' } );
+	const select = await within( group ).findByRole( 'combobox', {
+		name: 'Confirming changes',
+	} );
+	expect( select ).toHaveTextContent( 'Ask for approval' );
+	expect( select ).toHaveAccessibleDescription(
+		'Controls when WordPress Studio asks for approval.'
+	);
+	fireEvent.click( select );
+	const ask = await screen.findByRole( 'option', { name: 'Ask for approval' } );
+	expect( ask ).toHaveAccessibleDescription( /major changes to a live site/ );
+	const approve = screen.getByRole( 'option', { name: 'Approve for me' } );
+	expect( approve ).toHaveAccessibleDescription(
+		'Only ask for actions detected as potentially unsafe.'
+	);
+	fireEvent.pointerDown( approve, { pointerType: 'mouse' } );
+	fireEvent.click( approve );
+	await waitFor( async () =>
+		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true )
+	);
+	expect( select ).toHaveTextContent( 'Approve for me' );
+} );
+
 const row = ( id: string ) =>
 	document.querySelector< HTMLElement >( `[data-setting-id="${ id }"]` )!;
 const accountButton = () => screen.findByRole( 'button', { name: 'Log in or create account' } );
@@ -153,8 +178,7 @@ describe( 'WordPress Studio settings', () => {
 		{ autoCollapseSites: false },
 		{ sidebarPinnedSort: 'manual' as const },
 		{ sidebarSiteSort: 'status' as const },
-		{ sidebarLiveSiteSort: 'status' as const },
-		{ sidebarLiveSiteOrder: [ 'one' ] },
+		{ sidebarSiteSort: 'type' as const },
 		{ sidebarGroupOrder: [ 'pinned', 'recent', 'sites' ] },
 		{ sidebarChatSort: 'manual' as const },
 	] )( 'enables interface reset for changed preferences: %j', async ( preferences ) => {
@@ -165,30 +189,31 @@ describe( 'WordPress Studio settings', () => {
 	it( 'restores sidebar sorting without removing pins or saved chat order', async () => {
 		const sidebarPins = [ 'site:one' ];
 		const sidebarChatOrder = { one: [ 'chat-one', 'chat-two' ] };
+		const sidebarSiteOrder = [ 'one', 'wpcom:32' ];
 		const sidebarSections = [ { id: 'client', name: 'Client', siteIds: [ 'one' ] } ];
 		const { connector } = await setup( {
 			preferences: {
 				sidebarPinnedSort: 'manual',
-				sidebarLiveSiteSort: 'status',
 				sidebarSiteSort: 'status',
 				sidebarGroupOrder: [ 'recent', 'custom-client', 'sites', 'pinned' ],
 				sidebarSections,
 				sidebarChatSort: 'manual',
 				sidebarPins,
 				sidebarChatOrder,
+				sidebarSiteOrder,
 			},
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Reset interface' } ) );
 		await waitFor( () => {
 			expect( connector.state.preferences ).toMatchObject( {
 				sidebarPinnedSort: 'type',
-				sidebarLiveSiteSort: 'name',
 				sidebarSiteSort: 'manual',
 				sidebarGroupOrder: [],
 				sidebarSections,
 				sidebarChatSort: 'updated',
 				sidebarPins,
 				sidebarChatOrder,
+				sidebarSiteOrder,
 			} );
 		} );
 		expect( await screen.findByRole( 'button', { name: 'Reset interface' } ) ).toBeDisabled();
@@ -205,6 +230,15 @@ describe( 'WordPress Studio settings', () => {
 			preferences: {
 				hideFrontendAdminBar: true,
 				previewToolbar: [ 'device-toolbar', 'admin-bar' ],
+				sidebarSections: [
+					{
+						id: 'clients',
+						name: 'Clients',
+						siteIds: [ 'one' ],
+						siteSort: 'domain',
+						chatSort: 'manual',
+					},
+				],
 			},
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Reset interface' } ) );
@@ -213,10 +247,23 @@ describe( 'WordPress Studio settings', () => {
 			expect( screen.getByRole( 'button', { name: 'Reset interface' } ) ).toBeDisabled()
 		);
 		expect( connector.setUserPreferences ).toHaveBeenCalledExactlyOnceWith(
-			{ ...INTERFACE_PREFERENCE_DEFAULTS, sidebarGroupOrder: [] },
+			{
+				...INTERFACE_PREFERENCE_DEFAULTS,
+				sidebarGroupOrder: [],
+				sidebarSectionChange: { type: 'resetSorts' },
+			},
 			undefined
 		);
 		expect( connector.state.preferences.previewToolbar ).toEqual( [ 'annotate' ] );
+		expect( connector.state.preferences.sidebarSections ).toEqual( [
+			{
+				id: 'clients',
+				name: 'Clients',
+				siteIds: [ 'one' ],
+				siteSort: 'manual',
+				chatSort: 'updated',
+			},
+		] );
 		expect(
 			screen.getByRole( 'switch', { name: 'Hide WordPress admin bar by default' } )
 		).not.toBeChecked();
@@ -1188,21 +1235,48 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 	} );
 
-	it( 'shows empty defaults and selects the connected host that creates sites over a stale choice', async () => {
+	it( 'shows model defaults after connecting the first provider with models', async () => {
+		await setup( {
+			section: 'providers',
+			signedIn: false,
+			overrides: { getAiSettings: async () => aiSettings() },
+		} );
+		const available = await screen.findByRole( 'group', { name: 'Available model providers' } );
+		const anthropic = await within( available ).findByRole( 'group', { name: 'Anthropic' } );
+		expect( screen.queryByRole( 'group', { name: 'Defaults' } ) ).not.toBeInTheDocument();
+		fireEvent.click( within( anthropic ).getByRole( 'button', { name: 'Connect' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
+		const connection = await screen.findByRole( 'dialog', { name: 'Anthropic API key' } );
+		fireEvent.change(
+			within( connection ).getByLabelText( 'Anthropic API key', { selector: 'input' } ),
+			{
+				target: { value: 'test-key' },
+			}
+		);
+		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Connect' } ) );
+		const defaults = await screen.findByRole( 'group', { name: 'Defaults' } );
+		expect( within( defaults ).getByRole( 'button', { name: 'Chat provider' } ) ).toHaveTextContent(
+			'Anthropic'
+		);
+	} );
+
+	it( 'hides model defaults when a connected provider offers no models', async () => {
+		await setup( {
+			section: 'providers',
+			signedIn: false,
+			overrides: { getAiSettings: async () => aiSettings( 'local-llm', [ 'local-llm' ] ) },
+		} );
+		expect( await screen.findByRole( 'group', { name: 'Connected' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'group', { name: 'Defaults' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'selects the connected host that creates sites over a stale choice', async () => {
 		const { connector } = await setup( {
 			section: 'providers',
 			signedIn: false,
 			preferences: { defaultHostingProvider: 'spacefast' },
 			overrides: { getAiSettings: async () => aiSettings( 'wpcom', [] ) },
 		} );
-		const ai = screen.getByRole( 'button', { name: 'Chat provider' } );
-		await waitFor( () => expect( ai ).toHaveTextContent( 'Connect provider' ) );
-		expect( ai ).toBeEnabled();
-		fireEvent.click( ai );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Anthropic' } ) );
-		const connection = await screen.findByRole( 'dialog', { name: 'Connect to Anthropic' } );
-		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Cancel' } ) );
-		expect( connector.setAiProvider ).not.toHaveBeenCalled();
 		await selectProviderSection( 'Hosting' );
 		const hosting = screen.getByRole( 'combobox', { name: 'Default hosting provider' } );
 		// SSH needs no account, but only connects sites the user already has: it isn't implied.

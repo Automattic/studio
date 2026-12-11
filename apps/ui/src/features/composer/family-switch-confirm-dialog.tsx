@@ -52,7 +52,7 @@ export function FamilySwitchConfirmDialog( {
 						{ __( 'Cancel' ) }
 					</DialogClose>
 					<Button
-						variant="accent"
+						variant="neutral"
 						loadingMode="replace"
 						loading={ inFlight }
 						loadingAnnouncement={ __( 'Starting new chat' ) }

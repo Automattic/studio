@@ -29,7 +29,13 @@ import { useSites } from '@/data/queries/use-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
+import {
+	getSiteConfirmationOption,
+	getSiteConfirmationSettingLabel,
+} from '@/data/site-confirmations';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useSidebarView } from '@/data/use-sidebar-view';
+import { AutomaticCheckpointsRow } from '../automatic-checkpoints-row';
 import { SettingsHelpLink } from '../settings-help-link';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
@@ -160,7 +166,6 @@ function isDefaultInterface( saved: UserPreferences ) {
 	return (
 		! hasCustomPanelLayout() &&
 		! saved.sidebarGroupOrder?.length &&
-		! ( ! saved.sidebarLiveSiteSort && saved.sidebarLiveSiteOrder?.length ) &&
 		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every( ( [ key, value ] ) => {
 			const current = saved[ key as keyof UserPreferences ] ?? value;
 			if ( Array.isArray( value ) && Array.isArray( current ) ) {
@@ -192,6 +197,7 @@ function PreferencesPanel( {
 } ) {
 	const connector = useConnector();
 	const locale = useUserLocale();
+	const confirmationLabel = getSiteConfirmationSettingLabel();
 	return (
 		<div className={ styles.preferencesPanel }>
 			<AccountSection />
@@ -216,21 +222,7 @@ function PreferencesPanel( {
 						onChange={ ( locale ) => onChange( { locale } ) }
 					/>
 				</SettingsRow>
-				{ connector.capabilities.checkpoints && (
-					<SettingsRow
-						settingId="checkpoints-enabled"
-						title={ __( 'Save checkpoints automatically' ) }
-						description={ __(
-							'Saves each site before a chat message, pull or import, so you can restore it. Kept for 30 days.'
-						) }
-					>
-						<SettingsToggle
-							label={ __( 'Save checkpoints automatically' ) }
-							checked={ data.checkpointsEnabled }
-							onChange={ ( checkpointsEnabled ) => onChange( { checkpointsEnabled } ) }
-						/>
-					</SettingsRow>
-				) }
+				{ connector.capabilities.checkpoints && <AutomaticCheckpointsRow /> }
 				{ connector.capabilities.localMachine && (
 					<>
 						{ data.reprintPull !== undefined && (
@@ -346,6 +338,29 @@ function PreferencesPanel( {
 					</SettingsRow>
 				) }
 			</SettingsGroup>
+			{ connector.capabilities.sessionConfirmations && data.agentAutoMode !== undefined && (
+				<SettingsGroup title={ __( 'Chat' ) }>
+					<SettingsRow
+						settingId="site-confirmations"
+						title={ confirmationLabel }
+						description={ __( 'Controls when WordPress Studio asks for approval.' ) }
+					>
+						<SettingsSelect
+							label={ confirmationLabel }
+							value={ data.agentAutoMode ? 'skip' : 'ask' }
+							options={ ( [ 'ask', 'skip' ] as const ).map( ( value ) => {
+								const {
+									label,
+									description,
+									icon: Icon,
+								} = getSiteConfirmationOption( value === 'skip' );
+								return { value, label, description, icon: <Icon /> };
+							} ) }
+							onChange={ ( value ) => onChange( { agentAutoMode: value === 'skip' } ) }
+						/>
+					</SettingsRow>
+				</SettingsGroup>
+			) }
 			<SidebarSettings />
 			<SettingsGroup title={ __( 'Interface' ) }>
 				<SettingsRow
@@ -383,7 +398,7 @@ function PreferencesPanel( {
 			<StudioCliSection />
 			<WapuuScore />
 			<SettingsGroup title={ __( 'Help' ) }>
-				<SettingsRow title={ __( 'Documentation' ) }>
+				<SettingsRow title={ __( 'Documentation' ) } showCopyLink={ false }>
 					<Button
 						onClick={ () =>
 							void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) )
@@ -393,7 +408,7 @@ function PreferencesPanel( {
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
 				</SettingsRow>
-				<SettingsRow title={ __( 'Report an issue on GitHub' ) }>
+				<SettingsRow title={ __( 'Report an issue on GitHub' ) } showCopyLink={ false }>
 					<Button onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }>
 						{ __( 'Report' ) }
 						<ExternalLinkIcon data-icon="inline-end" />
@@ -473,6 +488,7 @@ function usePreferencesForm() {
 export function GeneralSettings() {
 	const connector = useConnector();
 	const preview = useOptionalSessionPreviewUI();
+	const { filters, sessionSort } = useSidebarView();
 	const { data: sites } = useSites();
 	const { data: installedApps } = useInstalledApps();
 	const { saved, data, handleChange, resetInterface, saveError, loadFailed, retry } =
@@ -480,6 +496,18 @@ export function GeneralSettings() {
 	if ( ! data || ! saved ) {
 		return <SettingsLoadState loadFailed={ loadFailed } onRetry={ retry } />;
 	}
+	const hasCustomSidebar =
+		!! sessionSort ||
+		( connector.capabilities.remoteChats &&
+			( !! filters.sites ||
+				saved.sidebarSections?.some( ( section ) => !! filters[ section.id ] ) ) );
+	const hasCustomSectionSorting =
+		connector.capabilities.sidebarSectionSort &&
+		saved.sidebarSections?.some(
+			( section ) =>
+				( section.siteSort ?? saved.sidebarSiteSort ?? 'manual' ) !== 'manual' ||
+				( section.chatSort ?? saved.sidebarChatSort ?? 'updated' ) !== 'updated'
+		);
 	const hasCustomPreview =
 		preview &&
 		( sites ?? [] ).some( ( site ) => {
@@ -499,7 +527,12 @@ export function GeneralSettings() {
 			data={ data }
 			installedApps={ installedApps }
 			saveError={ saveError }
-			interfaceIsDefault={ ! hasCustomPreview && isDefaultInterface( saved ) }
+			interfaceIsDefault={
+				! hasCustomPreview &&
+				! hasCustomSidebar &&
+				! hasCustomSectionSorting &&
+				isDefaultInterface( saved )
+			}
 			onResetInterface={ resetInterface }
 			onDefaultSiteDirectorySelect={
 				connector.capabilities.nativeFolderPicker ? () => void selectDefaultDirectory() : undefined

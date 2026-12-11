@@ -16,6 +16,7 @@ import { useAutoStartSites, useSyncSitesWithEvents } from '@/data/queries/use-si
 import { useSyncSnapshotsWithEvents } from '@/data/queries/use-snapshots';
 import { useSyncActivityEvents } from '@/data/queries/use-sync-site';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { SidebarViewProvider } from '@/data/use-sidebar-view';
 import { useSyncConnectSiteListener } from '@/features/sync';
 import type { Connector } from '@/data/core';
 import type { QueryClient } from '@tanstack/react-query';
@@ -71,7 +72,9 @@ export function AppProviders( {
 					<SiteEventsBridge />
 					<I18nProvider i18n={ defaultI18n }>
 						<PreviewTabsProvider>
-							<ThemedApp>{ children }</ThemedApp>
+							<ThemedApp>
+								<SidebarViewProvider>{ children }</SidebarViewProvider>
+							</ThemedApp>
 						</PreviewTabsProvider>
 					</I18nProvider>
 				</AgentRunProvider>

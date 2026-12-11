@@ -47,7 +47,7 @@ New sites are created in the **Default site folder** set in **Settings → Gener
 4.  Click **Add site**.
 5.  When your computer asks, enter your password. WordPress Studio adds the domain to your system’s hosts file, and the domain then points to your site.
 
-To add a domain to an existing site, use **Local domain** in its [site settings](https://wordpress.studio/docs/sites/#site-settings). For how HTTPS works and how to trust the certificate, see [SSL in WordPress Studio](https://wordpress.studio/docs/ssl-in-studio/).
+To add a domain to an existing site, use **Local address** in its [site settings](https://wordpress.studio/docs/sites/#site-settings). For how HTTPS works and how to trust the certificate, see [SSL in WordPress Studio](https://wordpress.studio/docs/ssl-in-studio/).
 
 ### Add an existing WordPress folder
 
@@ -170,9 +170,9 @@ The site menu groups its items:
 -   **Pin** or **Unpin**: keeps the site in the **Pinned** section at the top of the sidebar
 -   **Rename**
 -   **Duplicate**: a notice shows the progress while WordPress Studio copies the site
--   **Save checkpoint…**: saves a [checkpoint](https://wordpress.studio/docs/sites/#checkpoints) of the site now, with an optional name
 -   **Settings**: opens the site’s [settings](https://wordpress.studio/docs/sites/#site-settings)
 -   **Section** (when you open the menu from the sidebar): moves the site into one of your [sidebar sections](https://wordpress.studio/docs/sites/#organize-the-sidebar), or into a **New section**
+-   **Checkpoints**: **Save checkpoint…** creates a [checkpoint](https://wordpress.studio/docs/sites/#checkpoints) with an optional name. **View checkpoints** opens the site’s checkpoint history.
 -   **Share**: **Create preview**, and **Copy links** and **Visit previews** once the site has previews. See [Preview sites](https://wordpress.studio/docs/preview-sites/)
 -   **Publish**: see [WordPress Studio Sync](https://wordpress.studio/docs/sync/)
 -   **Export** (**Export site** or **Export database**): see [Import & export](https://wordpress.studio/docs/import-export/)
@@ -246,7 +246,7 @@ A site’s settings are grouped into these pages:
 -   **Site name**: Your local site’s name, as shown in WordPress Studio.
 -   **Site folder**: Choose **Open folder** to see the site’s files.
 -   **WordPress version**: The WordPress release for this site. Choose **Latest (automatic)** to keep WordPress updated, or select a specific release.
--   **Local domain**: **Use custom domain**, **Domain**, and **Enable HTTPS**. See [Using a custom domain and SSL](https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl).
+-   **Local address**: Choose an available **Port** from 1024 to 65535. For localhost addresses, choose a port that browsers allow. When the localhost address changes, WordPress Studio updates links to the previous address in the site's database. This group also includes **Use custom domain**, **Domain**, and **Enable HTTPS**. See [Using a custom domain and SSL](https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl).
 -   **WordPress credentials**: The **Username**, **Password**, and **Email** for the admin account, each with a copy button. You can use them to log into WP Admin on your local site and on your preview sites.
 
 **Development:** Under **Runtime**, choose the WordPress environment, PHP version, and file access. Under **Debugging**, configure Xdebug, the debug log, script debugging, and browser error display. See [PHP runtimes](https://wordpress.studio/docs/php-runtimes/) and [Debugging in WordPress Studio](https://wordpress.studio/docs/debugging/). The number of PHP workers is set with the CLI: see [PHP workers](https://wordpress.studio/docs/php-runtimes/#php-workers).
@@ -261,7 +261,7 @@ To change a site’s settings:
 
 1.  Open the site’s settings.
 2.  Change any setting. **Save** and **Discard** buttons appear at the top of the dialog.
-3.  Click **Save**. If the change needs it, such as a new PHP or WordPress version or a new domain, the site restarts.
+3.  Click **Save**. If the site is running and the change needs it, such as a new PHP version, WordPress version, port, or domain, the site restarts.
 
 You can change the site’s name, PHP and WordPress versions, admin credentials, and domain. You can also change the WordPress version of a site that has never been started. Saving doesn’t overwrite the WordPress admin email, and changing only the admin username renames the admin user.
 
@@ -277,7 +277,7 @@ A checkpoint saves a site’s files and database together, so you can return the
 -   Before every pull or import into the site, including the one that fills a site you add from a backup or a remote site. See [Publish and pull your site](https://wordpress.studio/docs/sync/) and [Import and export sites](https://wordpress.studio/docs/import-export/).
 -   Before every restore, so you can undo the restore.
 
-To save one yourself, choose **Save checkpoint…** from the [site menu](https://wordpress.studio/docs/sites/#site-menu), or click **Save checkpoint…** on the **Checkpoints** page of the site’s settings. You can give it a name, such as “Before redesign”.
+To save one yourself, choose **Checkpoints → Save checkpoint…** from the [site menu](https://wordpress.studio/docs/sites/#site-menu), or click **Save checkpoint…** on the **Checkpoints** page of the site’s settings. You can give it a name, such as “Before redesign”.
 
 If the site hasn’t changed since its latest checkpoint, WordPress Studio doesn’t save a new one automatically: the latest checkpoint already holds the site as it is, and it stands in for the new one. For example, when you answer a question the agent asked, your answer’s **Restore to before this** returns the site to that same checkpoint. A checkpoint you save yourself is always added.
 
@@ -286,19 +286,19 @@ If WordPress Studio can’t save the checkpoint for a chat message, the agent st
 ### Restore a checkpoint
 
 -   In a chat, hover over a message you sent and click **Restore to before this**. This returns the site to how it was when you sent the message, undoing what the agent did in answer to it. It isn’t available while the agent is working.
--   On the **Checkpoints** page of the site’s settings, click **Restore** next to a checkpoint.
+-   Choose **Checkpoints → View checkpoints** from the site menu, then click **Restore** next to a checkpoint.
 
 WordPress Studio asks you to confirm. A restore undoes every change made to the site since the checkpoint, including changes you made in the Site Editor or WP Admin. Before it restores, WordPress Studio saves the site as it is as a **Before restore** checkpoint, or keeps the latest checkpoint if the site hasn’t changed since: restore that one to undo the restore. A running site stops during the restore and starts again after it. Chats keep all their messages.
 
 ### Manage checkpoints
 
-The **Checkpoints** page of a site’s settings lists its checkpoints, newest first, with when each was saved and where it came from: the message, the name you gave it, or **Before pull**, **Before import**, or **Before restore**. A site’s checkpoints share whatever didn’t change between them, so a checkpoint of a small change takes little space. Click **Delete checkpoint** (the trash icon) to delete one, or **Delete all** to delete them all, including the ones you saved yourself. The **Delete all checkpoints** row shows how much space the site’s checkpoints use.
+The **Checkpoints** page of a site’s settings lists its checkpoints, newest first. The title shows the name you gave it, the chat message, or a label such as **Before import**, with the date and time underneath. If you save a checkpoint without naming it, the date and time are its title. A site’s checkpoints share whatever didn’t change between them, so a checkpoint of a small change takes little space. Click **Delete checkpoint** (the trash icon) to delete one. If the site has two or more checkpoints, **Storage** shows how much space they use and offers **Delete all**.
 
 Checkpoints are kept in WordPress Studio’s settings folder (`~/.studio/checkpoints/`), not in the site’s files, so they aren’t exported, published, or shared with the site. Archiving or deleting a chat keeps its checkpoints. Deleting the site deletes them.
 
 ### Checkpoint settings
 
-**Save checkpoints automatically**, in **Settings → General**, is on by default. Turn it off if your sites have very large uploads, where every checkpoint takes time and space. Sites keep their checkpoints, and you can still save and restore them.
+Use **Save checkpoints automatically** in **App Settings → General** or in a site’s **Checkpoints** panel. The switch is on by default, and changing it in either place applies to all sites. Turn it off if your sites have very large uploads, where every checkpoint takes time and space. Sites keep their checkpoints, and you can still save and restore them.
 
 Automatic checkpoints are deleted 30 days after they were saved, or after the last time they stood in for a new one. When a site’s checkpoints use more than 5 GB, WordPress Studio deletes its oldest automatic checkpoints until they fit, but never the site’s latest checkpoint. Checkpoints you saved yourself are kept until you delete them.
 
@@ -353,9 +353,11 @@ The folder must be empty, or contain an existing WordPress site. If it has other
 
 ### What do I do when another app is using a port my site needs?
 
-A site can’t start while another app holds its port, or port 80 or 443 for a site with a custom domain. WordPress Studio names the app in the notification, for example **Herd is using port 80**. Click **Close and retry** to have WordPress Studio close that app and start the site again. If the app runs as an administrator, your computer asks for your password first. Save your work in that app before you click: WordPress Studio asks it to quit, then force closes it after two seconds. On Windows, it force closes the app right away.
+A site can’t start while another app holds its port. Choose **Change port…** in the notification, accept the suggested port or enter your own, and choose **Save**. WordPress Studio tries to start the site again while the other app keeps running.
 
-If WordPress Studio can’t close the app, or the app takes the port again, quit it yourself and start the site again. When the port is held by a site from another copy of WordPress Studio, the notification says **Another site is blocking startup**, and **Try again** stops only that site. When your computer doesn’t reveal which app holds the port, WordPress Studio shows **Failed to start site** with the port number, and no button to close the app. For ports 80 and 443, you can also turn off the site’s custom domain to use `localhost`.
+Sites with a custom domain also need ports 80 and 443. If another app holds one of these ports, WordPress Studio can name it in the notification, for example **Herd is using port 80**. Click **Close and retry** to have WordPress Studio close that app and start the site again. If the app runs as an administrator, your computer asks for your password first. Save your work in that app before you click. WordPress Studio asks it to quit, then force closes it after two seconds. On Windows, it force closes the app right away.
+
+If WordPress Studio can’t close the app, or the app takes the port again, quit it yourself and start the site again. If WordPress Studio can’t identify the app holding the site’s port, it still offers **Change port…**. For a blocked custom-domain proxy port, the notification shows the port number and offers **Close and retry** when it can identify the app. For ports 80 and 443, you can also turn off the site’s custom domain to use `localhost`.
 
 ### Why are site actions turned off?
 

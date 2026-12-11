@@ -4,9 +4,9 @@ import {
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
-	ClockIcon,
 	CodeIcon,
 	ExternalLinkIcon,
+	FlagIcon,
 	SparklesIcon,
 	KeyboardIcon,
 	EarthIcon,
@@ -28,6 +28,7 @@ import {
 	needsHost,
 } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
+import { getSiteConfirmationSettingLabel } from '@/data/site-confirmations';
 import type { AgentAppId } from '@studio/common/lib/agent-apps';
 import type { ComponentType } from 'react';
 
@@ -92,6 +93,7 @@ type Setting = {
 	aliases?: string[];
 	// Shown only where the app can reach the user's computer, as a sign-in coming back to it or SSH do.
 	loopbackOnly?: boolean;
+	requiresAiModels?: boolean;
 };
 
 type SectionIcon = ComponentType< { className?: string } >;
@@ -226,6 +228,21 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				},
 				{
 					...setting(
+						'navigate',
+						getSiteConfirmationSettingLabel(),
+						__( 'Choose when WordPress Studio asks for approval in chats.' ),
+						'site-confirmations'
+					),
+					aliases: [
+						__( 'Confirming site changes' ),
+						__( 'Site confirmations' ),
+						__( 'Skip confirmations' ),
+						__( 'Ask for approval' ),
+						__( 'Approve for me' ),
+					],
+				},
+				{
+					...setting(
 						'action',
 						__( 'Hide WordPress admin bar by default' ),
 						__( 'Change this for individual local sites in Browser options.' ),
@@ -337,6 +354,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			settings: [
 				{
 					...setting( 'navigate', __( 'Chat provider' ), '', 'default-provider' ),
+					requiresAiModels: true,
 					aliases: [
 						__( 'Default chat provider' ),
 						__( 'Default AI provider' ),
@@ -346,6 +364,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				},
 				{
 					...setting( 'navigate', __( 'Image generation provider' ), '', 'default-image-provider' ),
+					requiresAiModels: true,
 					aliases: [
 						__( 'Default image generation provider' ),
 						__( 'Image generation' ),
@@ -586,6 +605,12 @@ function getSiteSections(): Section[] {
 				},
 				setting(
 					'navigate',
+					__( 'Port' ),
+					__( 'The local port assigned to this site.' ),
+					'site-port'
+				),
+				setting(
+					'navigate',
 					__( 'Use custom domain' ),
 					__( 'Use a local address like my-site.local.' ),
 					'custom-domain'
@@ -686,7 +711,7 @@ function getSiteSections(): Section[] {
 			id: 'site-checkpoints',
 			label: __( 'Checkpoints' ),
 			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
-			icon: ClockIcon,
+			icon: FlagIcon,
 			settings: [ setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ) ],
 		},
 	];
@@ -704,6 +729,7 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'quit-behavior',
 	'mcp',
 	'custom-domain',
+	'site-port',
 	'https',
 	'xdebug',
 ] );
@@ -712,38 +738,53 @@ const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
 
 export interface SectionCapabilities {
 	signedIn?: boolean;
+	hasAiModels?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	// The host keeps the user's skills for all sites.
 	globalSkills?: boolean;
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
+	sessionConfirmations?: boolean;
 }
 
 export function getSections(
 	scope: SettingsScope,
 	{
 		signedIn = true,
+		hasAiModels = true,
 		localMachine = true,
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
+		sessionConfirmations = true,
 	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
-	if ( localMachine && loopbackSignIn && globalSkills && checkpoints ) {
+	if (
+		hasAiModels &&
+		localMachine &&
+		loopbackSignIn &&
+		globalSkills &&
+		checkpoints &&
+		sessionConfirmations
+	) {
 		return sections;
 	}
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
-		( checkpoints || ! CHECKPOINT_IDS.has( id ) );
+		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
+		( sessionConfirmations || id !== 'site-confirmations' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
 		.map( ( section ) => ( {
 			...section,
 			settings: section.settings.filter(
-				( entry ) => shown( entry.id ) && ( loopbackSignIn || ! entry.loopbackOnly )
+				( entry ) =>
+					shown( entry.id ) &&
+					( loopbackSignIn || ! entry.loopbackOnly ) &&
+					( hasAiModels || ! entry.requiresAiModels )
 			),
 		} ) );
 }

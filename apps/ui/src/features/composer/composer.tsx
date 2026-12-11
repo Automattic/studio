@@ -13,7 +13,7 @@ import {
 	IconButton,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { PlusIcon, UnlockIcon } from '@studio/ds/icons';
+import { PlusIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
@@ -32,9 +32,9 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
+import type { ChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { useUserSkillCommands } from '@/data/queries/use-site-agent-files';
-import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { usePanelCommand } from '@/data/use-panel-command';
 import {
@@ -52,7 +52,6 @@ import {
 	type ComposerDraft,
 } from '@/features/composer/draft-store';
 import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-confirm-dialog';
-import { ModeChip } from '@/features/composer/mode-chip';
 import { ModelPicker } from '@/features/composer/model-picker';
 import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
 import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
@@ -96,6 +95,7 @@ export function ComposerSkeleton() {
 
 interface ComposerProps {
 	busy: boolean;
+	sendWhileWaitingForAnswer?: boolean;
 	steeringAvailable?: boolean;
 	isInterrupting?: boolean;
 	model: AiModelId;
@@ -147,6 +147,8 @@ interface ComposerProps {
 	notice?: ComposerNotice;
 	queue?: ReactNode;
 	resumeQueueAction?: ResumeQueueAction;
+	confirmationCommand?: ChatConfirmationCommand;
+	savingConfirmations?: boolean;
 }
 
 function shouldShellFocusTextarea( target: EventTarget ) {
@@ -161,6 +163,7 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
 	{
 		busy,
+		sendWhileWaitingForAnswer = false,
 		steeringAvailable = false,
 		isInterrupting = false,
 		model,
@@ -195,6 +198,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		notice: blockingNotice,
 		queue,
 		resumeQueueAction,
+		confirmationCommand,
+		savingConfirmations = false,
 	},
 	ref
 ) {
@@ -258,13 +263,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			  }
 			: undefined );
 
-	const { data: preferences } = useUserPreferences();
-	const savePreferences = useSaveUserPreferences();
-	// An older server doesn't know Auto, so its preferences leave it out.
-	const canAutoMode = ! isField && typeof preferences?.agentAutoMode === 'boolean';
-	const autoModeOn = canAutoMode && preferences?.agentAutoMode === true;
-	const setAutoMode = ( agentAutoMode: boolean ) => savePreferences.mutate( { agentAutoMode } );
-
 	// A chat on a live site doesn't work in a local site's folder.
 	const userSkills = useUserSkillCommands(
 		isField || environment === 'live' ? undefined : ownerSiteId
@@ -277,14 +275,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			siteCommand,
 			canAnnotate: ! isField && !! onAnnotate,
 			canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
-			canAutoMode,
-			autoModeOn,
+			confirmationCommand: isField || draftEdit.editing ? undefined : confirmationCommand,
 			canChooseModel: showModelPicker && ! busy,
 		} ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
-			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ) ||
-			( name === 'auto' && ( ! preferences || savePreferences.isPending ) ),
+			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ),
 	} );
 
 	const addSearch = sheet.addSearch;
@@ -325,7 +321,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			} else if ( name === 'panel' ) {
 				panelCommand?.run();
 			} else if ( name === 'auto' ) {
-				setAutoMode( ! autoModeOn );
+				confirmationCommand?.run();
 			} else if ( name === 'new' ) {
 				pendingCommandRef.current = onNewChat;
 			}
@@ -496,6 +492,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			const sentNotes = draftEdit.editing ? [] : getStagedAnnotations( annotationSiteId );
 			if (
 				sending ||
+				savingConfirmations ||
 				isAttachingImage ||
 				( ! trimmed &&
 					attachments.length === 0 &&
@@ -582,6 +579,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			value,
 			draftKey,
 			sending,
+			savingConfirmations,
 			isAttachingImage,
 			attachments,
 			blockingNotice,
@@ -606,6 +604,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			draftEdit.begin( { text: value, attachments, reply }, edit );
 			applyDraft( edit.draft );
 		},
+		reply,
 		setReply,
 		value,
 		setValue,
@@ -630,8 +629,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! isAttachingImage &&
 		! hasContent &&
 		!! onStartSite;
-	const canSend = hasContent && ! sending && ! isAttachingImage;
-	const queueMessage = busy && ! ( answerQuestion && value.trim() );
+	const canSend = hasContent && ! sending && ! savingConfirmations && ! isAttachingImage;
+	const queueMessage = busy && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
 	const placeholder = answerQuestion
 		? __( 'Your answer' )
 		: placeholderOverride ??
@@ -846,13 +845,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					</div>
 					<div className={ styles.leftActions }>
 						<Popover.Trigger render={ addButton } />
-						{ autoModeOn ? (
-							<ModeChip
-								icon={ UnlockIcon }
-								label={ __( 'Auto' ) }
-								onRemove={ () => setAutoMode( false ) }
-							/>
-						) : null }
 						<input
 							ref={ fileInputRef }
 							type="file"

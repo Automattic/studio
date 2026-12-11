@@ -30,21 +30,11 @@ import {
 	WorkspaceLayoutTracksContext,
 } from '@/data/use-workspace-layout-tracks';
 import { AccountPromptDialog } from '@/features/account';
-import {
-	getSiteAnnotations,
-	requestAnnotationSend,
-	setAnnotating,
-	useSiteAnnotations,
-} from '@/features/annotations';
+import { getSiteAnnotations, requestAnnotationSend, setAnnotating } from '@/features/annotations';
 import { SiteWorkspace, SessionHeader } from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
-import {
-	SidebarLayout,
-	HeaderSidebarToggle,
-	rememberVisit,
-	useSidebarModeFollowsSite,
-} from '@/features/sidebar';
+import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
 import {
 	PanelSplitFrame,
 	type PanelSplitFramePanelProps,
@@ -122,8 +112,7 @@ function DashboardLayout() {
 		? workspaceSites?.find( ( site ) => site.id === newSessionSiteId )
 		: undefined;
 	const routeSite = homeSite ?? newSessionSite ?? sessionSite;
-	useSidebarModeFollowsSite( routeSite?.id );
-	// A live site has no folder or server to manage, so the site's menu and actions leave it out.
+	// The command palette only registers local site commands for local sites.
 	const routeLocalSite = isLiveSiteId( routeSite?.id ) ? undefined : routeSite;
 	// While session or site data is still loading, preview-capable routes stay
 	// preview-capable so navigation doesn't close and reopen the panel around
@@ -160,7 +149,6 @@ function DashboardLayout() {
 	const liveUrl = isLiveSiteId( previewSiteId )
 		? previewSite?.url?.replace( /\/+$/, '' )
 		: undefined;
-	const annotations = useSiteAnnotations( previewSiteId );
 	const { setSite: setPreviewSite } = preview;
 	useLayoutEffect( () => {
 		if ( previewSiteId ) {
@@ -217,32 +205,40 @@ function DashboardLayout() {
 	const panelExpanded = showPanel && ( ! narrow || chatHidden );
 	const showFullView = showPanel;
 	const [ tabHeader, setTabHeader ] = useState< HTMLDivElement | null >( null );
+	const routeSiteId = routeSite?.id;
 	useLayoutEffect( () => {
 		if ( ! tabHeader ) return;
 		const lead = tabHeader.querySelector< HTMLElement >( '[data-site-header-reserved]' );
 		const actions = tabHeader.querySelector< HTMLElement >( '[data-site-header-delivery]' );
 		const actionsContainer = tabHeader.querySelector< HTMLElement >( '[data-site-header-actions]' );
-		if ( ! lead || ! actions || ! actionsContainer ) return;
+		if ( ! lead ) return;
 		const measure = () => {
 			const box = tabHeader.getBoundingClientRect();
 			const title = lead.getBoundingClientRect();
-			const buttons = actions.getBoundingClientRect();
-			const gap =
-				Number.parseFloat( getComputedStyle( tabHeader ).getPropertyValue( '--band-gap' ) ) || 0;
 			tabHeader.style.setProperty(
 				'--tabs-lead-width',
 				`${ isRTL() ? box.right - title.left : title.right - box.left }px`
 			);
+			if ( ! actions || ! actionsContainer ) {
+				tabHeader.style.setProperty(
+					'--tabs-actions-width',
+					`calc(var(--band-inset) + ${ inlineEndControlsInset }px)`
+				);
+				return;
+			}
+			const buttons = actions.getBoundingClientRect();
+			const gap =
+				Number.parseFloat( getComputedStyle( tabHeader ).getPropertyValue( '--band-gap' ) ) || 0;
 			const inset = Number.parseFloat( getComputedStyle( actionsContainer ).paddingInlineEnd ) || 0;
 			tabHeader.style.setProperty( '--tabs-actions-width', `${ buttons.width + inset + gap }px` );
 		};
 		const observer = new ResizeObserver( measure );
 		observer.observe( lead );
-		observer.observe( actions );
+		if ( actions ) observer.observe( actions );
 		observer.observe( tabHeader );
 		measure();
 		return () => observer.disconnect();
-	}, [ tabHeader, chatHidden, showPanel ] );
+	}, [ tabHeader, chatHidden, showPanel, routeSiteId, inlineEndControlsInset ] );
 
 	const previousSites = useRef(
 		new Map<
@@ -423,18 +419,11 @@ function DashboardLayout() {
 		[ connector, supportsPreview, routeSite, setPanelOpen, setPanelFullscreen ]
 	);
 
-	useEffect( () => {
-		if ( annotations.active ) setPanelFullscreen( false );
-	}, [ annotations.active, setPanelFullscreen ] );
-
 	const startAnnotating = useCallback( () => {
-		if ( hasProvider ) {
-			setPanelFullscreen( false );
-			return true;
-		}
+		if ( hasProvider ) return true;
 		setProviderPromptOpen( true );
 		return false;
-	}, [ hasProvider, setPanelFullscreen ] );
+	}, [ hasProvider ] );
 	// The notes go to the chat beside the preview, or to a new one for the site.
 	const sendAnnotations = useCallback(
 		( siteId: string, noteIds?: string[] ) => {
@@ -543,7 +532,7 @@ function DashboardLayout() {
 											reserveSiteActions={ ! showPanel || chatHidden }
 										/>
 									</div>
-									{ routeLocalSite ? <SiteHeaderActions site={ routeLocalSite } /> : null }
+									<SiteHeaderActions site={ routeSite } />
 									<div
 										className={ styles.previewTabs }
 										aria-hidden={ ! showPanel || undefined }
@@ -580,7 +569,8 @@ function DashboardLayout() {
 			</SiteHeaderActionsProvider>
 			<CommandPalette
 				site={ routeLocalSite }
-				session={ sessionData?.summary }
+				session={ sessionSummary }
+				draftSiteId={ newSessionSite?.id }
 				panelShown={ panelVisible }
 			/>
 		</SidebarLayout>
@@ -590,7 +580,7 @@ function DashboardLayout() {
 		isLive: !! liveUrl,
 		close: closePanel,
 		chatHidden,
-		toggleChat: supportsPreview ? toggleChat : undefined,
+		toggleChat: panelVisible ? toggleChat : undefined,
 		toggle: () => {
 			if ( panelVisible ) closePanel();
 			else setPanelFullscreen( false, { instant: true, userInitiated: true } );

@@ -15,7 +15,7 @@ import {
 } from '@studio/ds';
 import { ChevronDownIcon, SearchIcon } from '@studio/ds/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useConnector } from '@/data/core';
@@ -23,11 +23,12 @@ import { groupCommands, matchCommands } from '@/features/commands/command-search
 import styles from './style.module.css';
 import type { PaletteChat, PaletteCommand } from '@/features/commands/studio-commands';
 
-const REMOTE_SITE_PAGE_SIZE = 20;
-const MORE_SITES = 'more-remote-sites';
+const SITE_PAGE_SIZE = 20;
+const MORE_SITES = 'more-sites';
 
 export type PaletteProps = {
-	remoteSites?: boolean;
+	sitesOnly?: boolean;
+	sectionName?: string;
 	open: boolean;
 	onOpenChange: ( open: boolean ) => void;
 	commands: PaletteCommand[];
@@ -39,10 +40,15 @@ export function PaletteDialog( {
 	onOpenChange,
 	commands,
 	chats,
-	remoteSites,
+	sitesOnly,
+	sectionName,
 }: PaletteProps ) {
-	const searchLabel = remoteSites ? __( 'Search remote sites' ) : __( 'Search commands' );
-	const [ remoteLimit, setRemoteLimit ] = useState( REMOTE_SITE_PAGE_SIZE );
+	const searchLabel = sectionName
+		? sprintf( __( 'Search sites in %s' ), sectionName )
+		: sitesOnly
+		? __( 'Search sites' )
+		: __( 'Search commands' );
+	const [ siteLimit, setSiteLimit ] = useState( SITE_PAGE_SIZE );
 	const [ query, setQuery ] = useState( '' );
 	const [ highlight, setHighlight ] = useState< string >();
 	const listId = useId();
@@ -96,8 +102,8 @@ export function PaletteDialog( {
 		return matches;
 	}, [ commands, query, results, searching ] );
 	const groups = useMemo( () => {
-		const groups = groupCommands( remoteSites ? matches.slice( 0, remoteLimit ) : matches );
-		if ( remoteSites && matches.length > remoteLimit ) {
+		const groups = groupCommands( sitesOnly ? matches.slice( 0, siteLimit ) : matches );
+		if ( sitesOnly && matches.length > siteLimit ) {
 			groups[ 0 ].items.push( {
 				value: MORE_SITES,
 				label: __( 'Show more' ),
@@ -105,13 +111,13 @@ export function PaletteDialog( {
 			} );
 		}
 		return groups;
-	}, [ matches, remoteSites, remoteLimit ] );
+	}, [ matches, sitesOnly, siteLimit ] );
 	const active = getActiveCommand( groups, highlight );
 
 	const run = ( id: string ) => {
 		if ( id === MORE_SITES ) {
-			setHighlight( matches[ remoteLimit ]?.id );
-			setRemoteLimit( remoteLimit + REMOTE_SITE_PAGE_SIZE );
+			setHighlight( matches[ siteLimit ]?.id );
+			setSiteLimit( siteLimit + SITE_PAGE_SIZE );
 			return;
 		}
 		// Restore the dialog’s accessibility attributes before a command hides another pane.
@@ -147,7 +153,7 @@ export function PaletteDialog( {
 						value={ query }
 						onChange={ ( event ) => {
 							setQuery( event.target.value );
-							setRemoteLimit( REMOTE_SITE_PAGE_SIZE );
+							setSiteLimit( SITE_PAGE_SIZE );
 							setHighlight( undefined );
 						} }
 						onKeyDown={ ( event ) =>
@@ -161,7 +167,7 @@ export function PaletteDialog( {
 				<CommandList
 					className={ styles.list }
 					id={ listId }
-					label={ remoteSites ? __( 'Remote sites' ) : __( 'Commands' ) }
+					label={ sectionName ?? ( sitesOnly ? __( 'Sites' ) : __( 'Commands' ) ) }
 					layout="palette"
 					groups={ groups }
 					highlighted={ active?.value }
@@ -175,9 +181,9 @@ export function PaletteDialog( {
 						) : (
 							<div className={ styles.empty }>
 								<p role="status" className={ styles.emptyLabel }>
-									{ remoteSites ? __( 'No matching sites' ) : __( 'Nothing found.' ) }
+									{ sitesOnly ? __( 'No matching sites' ) : __( 'Nothing found.' ) }
 								</p>
-								{ ! remoteSites && (
+								{ ! sitesOnly && (
 									<>
 										<hr className={ styles.divider } aria-hidden="true" />
 										<p className={ styles.haiku }>

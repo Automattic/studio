@@ -104,10 +104,11 @@ describe( 'Stop other sites', () => {
 		async ( contextMenu ) => {
 			const { open, connector } = setup( { contextMenu } );
 			await open();
-			const admin = await screen.findByRole( 'menuitem', { name: 'Admin' } );
+			const admin = await screen.findByRole( 'menuitem', { name: 'Open Admin' } );
 			expect( admin.previousElementSibling ).toHaveTextContent( 'Open in' );
 			expect( admin.nextElementSibling ).toHaveRole( 'separator' );
-			expect( admin.lastElementChild ).toHaveAttribute( 'data-icon', 'inline-end' );
+			expect( admin.firstChild ).toBe( admin.querySelector( 'svg' ) );
+			expect( admin.children ).toHaveLength( 1 );
 			fireEvent.click( admin );
 			await waitFor( () =>
 				expect( connector.openSiteUrl ).toHaveBeenCalledExactlyOnceWith( 'selected', '/wp-admin/' )
@@ -122,7 +123,7 @@ describe( 'Stop other sites', () => {
 			expect( database ).toBeVisible();
 			expect(
 				within( database.closest( '[role="menu"]' ) as HTMLElement ).queryByRole( 'menuitem', {
-					name: 'Admin',
+					name: /^(Open )?Admin$/,
 				} )
 			).not.toBeInTheDocument();
 			fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
@@ -130,7 +131,7 @@ describe( 'Stop other sites', () => {
 			const browser = await screen.findByRole( 'menuitem', { name: 'Browser' } );
 			expect(
 				within( browser.closest( '[role="menu"]' ) as HTMLElement ).queryByRole( 'menuitem', {
-					name: 'Admin',
+					name: /^(Open )?Admin$/,
 				} )
 			).not.toBeInTheDocument();
 		}

@@ -1,4 +1,5 @@
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { BranchMarker } from './branch-marker';
 import {
 	getLocalMediaPath,
@@ -15,12 +16,14 @@ import {
 	isOutOfCreditsError,
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
 import { IconButton } from '@studio/ds';
 import { DownloadIcon } from '@studio/ds/icons';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import { getImageFilename, SAVE_IMAGE_ATTRIBUTE, saveImage } from '@/features/chats/save-image';
@@ -39,6 +42,7 @@ import {
 } from '@/features/chats/session-view/conversation/transcript-items';
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import styles from './style.module.css';
+import type { QueuedPrompt } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
@@ -83,7 +87,6 @@ function MediaArtifactImage( { widget }: { widget: StudioChatArtifactWidgetDraft
 					<IconButton
 						className={ styles.saveImage }
 						variant="outline"
-						size="compact"
 						icon={ <DownloadIcon /> }
 						label={ __( 'Save image' ) }
 						onClick={ () => saveImage( src, filename ) }
@@ -194,6 +197,9 @@ export const Conversation = memo( function Conversation( {
 	revealMessage,
 	onReply,
 	onOpenReply,
+	queuedPrompts,
+	sendingPrompt,
+	onQuestionReply,
 	onStartChat,
 }: {
 	data: LoadedAiSession;
@@ -216,10 +222,34 @@ export const Conversation = memo( function Conversation( {
 	revealMessage?: { entryId: string; request: number };
 	onReply?: ( entryId: string, text: string ) => void;
 	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
+	queuedPrompts?: readonly QueuedPrompt[];
+	sendingPrompt?: QueuedPrompt;
+	onQuestionReply?: (
+		entryId: string,
+		question: string,
+		answer: string,
+		action: 'draft' | 'send'
+	) => void;
 	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
 	const entries = data.entries;
 	const { items, baseEntries } = useTranscriptItems( entries, isRunning, startedAt );
+	const showSendingPrompt =
+		sendingPrompt && ! getSubmittedInputIds( entries ).has( sendingPrompt.id );
+	const questionReplies = useMemo( () => {
+		const answers = new Map< string, string >();
+		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
+			if ( reply?.sessionId === data.summary.id ) answers.set( reply.entryId, prompt );
+		}
+		for ( const entry of baseEntries ) {
+			if ( ! isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) continue;
+			const reply = entry.data?.reply;
+			if ( reply?.sessionId === data.summary.id && entry.data?.text ) {
+				answers.set( reply.entryId, entry.data.text );
+			}
+		}
+		return answers;
+	}, [ baseEntries, data.summary.id, queuedPrompts ] );
 	const progressMessage = getProgressMessage( entries );
 	let lastAgentIndex = items.length - 1;
 	while ( lastAgentIndex >= 0 && getSender( items[ lastAgentIndex ] ) !== 'assistant' ) {
@@ -346,6 +376,9 @@ export const Conversation = memo( function Conversation( {
 								onShowQuestion={ onShowQuestion }
 								onAnswer={ onAnswerQuestion }
 								onChooseFreeForm={ onChooseFreeForm }
+								onReply={ onReply }
+								onQuestionReply={ onQuestionReply }
+								questionReplies={ questionReplies }
 								{ ...joined }
 							/>
 						);
@@ -383,11 +416,13 @@ export const Conversation = memo( function Conversation( {
 			onOpenBranch,
 			onOpenReply,
 			onReply,
+			onQuestionReply,
 			onShowQuestion,
 			onStartChat,
 			pendingAnswers,
 			pendingQuestions,
 			progressMessage,
+			questionReplies,
 			revealMessage,
 			shownQuestion,
 			visibleActionsKey,
@@ -414,6 +449,30 @@ export const Conversation = memo( function Conversation( {
 					{ renderItems( group.items, getLastMessageKey( group.items ) ) }
 				</div>
 			) ) }
+			{ showSendingPrompt ? (
+				<div className={ styles.speakerGroup } data-speaker="user">
+					<UserTurn
+						showActions={ false }
+						text={
+							( sendingPrompt.displayMessage ?? sendingPrompt.prompt ) ||
+							sendingPrompt.visualAnnotations
+								?.map( ( note ) => note.comment )
+								.filter( Boolean )
+								.join( '\n' ) ||
+							''
+						}
+						attachments={ buildChatAttachmentSummaries(
+							sendingPrompt.images ?? [],
+							sendingPrompt.files ?? []
+						) }
+						reply={ sendingPrompt.reply }
+						onOpenReply={ onOpenReply }
+					/>
+					<span className={ styles.sendingStatus } role="status">
+						{ __( 'Sending…' ) }
+					</span>
+				</div>
+			) : null }
 		</div>
 	);
 } );

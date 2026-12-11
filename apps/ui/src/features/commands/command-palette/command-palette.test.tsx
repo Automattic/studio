@@ -140,9 +140,9 @@ describe( 'command palette', () => {
 		);
 		const connector = createFakeConnector( { sites: [], tourProgress: { step: 'skipped' } } );
 		const { user } = renderApp( { connector, path: '/sites' } );
-		await user.click( await screen.findByRole( 'button', { name: 'Close Add site' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Close Add a WordPress' } ) );
 		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument()
 		);
 		await openPalette();
 		search( 'Take a tour' );
@@ -267,6 +267,47 @@ describe( 'command palette', () => {
 		expect(
 			screen.queryByRole( 'option', { name: 'Show notifications' } )
 		).not.toBeInTheDocument();
+	} );
+
+	it( 'changes only the active chat’s confirmations and offers the reverse action', async () => {
+		resetAppMessagesForTests();
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				{
+					summary: makeSession( { id: 'current', ownerSiteId: 'one', firstPrompt: 'Current' } ),
+					entries: [],
+				},
+				{
+					summary: makeSession( { id: 'other', ownerSiteId: 'one', firstPrompt: 'Other' } ),
+					entries: [],
+				},
+			],
+			preferences: { agentAutoMode: true },
+		} );
+		const { user } = await renderPalette( { connector, path: '/sessions/current' } );
+		await openPalette();
+		search( 'confirmations' );
+		await user.click( await screen.findByRole( 'option', { name: 'Changes: Ask for approval' } ) );
+		await paletteClosed();
+		await waitFor( () =>
+			expect( getVisibleToasts().map( ( item ) => item.title ) ).toContain(
+				'This chat now uses “Ask for approval”'
+			)
+		);
+		expect( ( await connector.getSession( 'current' ) ).summary.skipConfirmations ).toBe( false );
+		expect( ( await connector.getSession( 'other' ) ).summary.skipConfirmations ).toBeUndefined();
+		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true );
+		await openPalette();
+		search( 'Approve for me' );
+		await user.click( await screen.findByRole( 'option', { name: 'Changes: Approve for me' } ) );
+		await paletteClosed();
+		await waitFor( () =>
+			expect( getVisibleToasts().map( ( item ) => item.title ) ).toContain(
+				'This chat now uses “Approve for me”'
+			)
+		);
+		expect( ( await connector.getSession( 'current' ) ).summary.skipConfirmations ).toBe( true );
 	} );
 
 	it.each( [ false, true ] )(
@@ -463,7 +504,7 @@ describe( 'command palette', () => {
 		} );
 		await openPalette();
 		fireEvent.click( option( 'New site' ) );
-		const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		expect(
 			await within( dialog ).findByRole( 'button', { name: 'Start with Blank site' } )
 		).toBeVisible();
@@ -471,7 +512,7 @@ describe( 'command palette', () => {
 
 	it( 'omits site commands without a site', async () => {
 		const { history, user } = renderApp( { connector: createFakeConnector(), path: '/sites' } );
-		fireEvent.keyDown( await screen.findByRole( 'dialog', { name: 'Add site' } ), {
+		fireEvent.keyDown( await screen.findByRole( 'dialog', { name: 'Add a WordPress' } ), {
 			key: 'Escape',
 		} );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
@@ -779,17 +820,17 @@ describe( 'Command palette in the Studio workspace', () => {
 
 	it( 'switches sites and starts the selected site from the command palette', async () => {
 		const { connector } = setup( {
-			sites: [ site(), site( { id: 'two', name: 'Second site' } ) ],
+			sites: [ site(), site( { id: 'two', name: 'Emma &amp; James' } ) ],
 		} );
 		await screen.findByRole( 'button', { name: 'Site menu' } );
 		await openPalette();
-		search( 'Second site' );
-		fireEvent.click( await screen.findByRole( 'option', { name: 'Second site' } ) );
+		search( 'Emma & James' );
+		fireEvent.click( await screen.findByRole( 'option', { name: 'Emma & James' } ) );
 		expect( await screen.findByRole( 'button', { name: 'Site menu' } ) ).toBeVisible();
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		await openPalette();
 		search( 'Start site' );
-		fireEvent.click( await screen.findByRole( 'option', { name: 'Start site Second site' } ) );
+		fireEvent.click( await screen.findByRole( 'option', { name: 'Start site Emma & James' } ) );
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'two' ) );
 	} );
 
@@ -835,19 +876,21 @@ describe( 'Command palette in the Studio workspace', () => {
 				await screen.findByRole( 'button', { name: 'Site menu' } );
 				fireEvent.click( screen.getByRole( 'button', { name: 'Add site' } ) );
 			}
-			const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+			const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 			const blank = await within( dialog ).findByRole( 'button', {
 				name: 'Start with Blank site',
 			} );
 			await waitFor( () => expect( blank ).toHaveFocus() );
 			pressK( blank );
 			await waitFor( () =>
-				expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+				expect(
+					screen.queryByRole( 'dialog', { name: 'Add a WordPress' } )
+				).not.toBeInTheDocument()
 			);
 			await waitFor( () => expect( input() ).toHaveFocus() );
 			fireEvent.change( input(), { target: { value: 'add' } } );
 			fireEvent.click( await screen.findByRole( 'option', { name: 'New site' } ) );
-			expect( await screen.findByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
+			expect( await screen.findByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
 			await waitFor( () =>
 				expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toHaveFocus()
 			);

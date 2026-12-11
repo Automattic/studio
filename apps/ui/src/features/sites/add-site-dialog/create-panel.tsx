@@ -128,6 +128,7 @@ export function CreatePanel() {
 		}
 	};
 	if ( prompt.recovery ) return prompt.recovery;
+	const createsSite = ! remote && source.type !== 'folder' && ! existing;
 	return (
 		<CreateSiteForm
 			actionsContainer={ formActions }
@@ -146,17 +147,12 @@ export function CreatePanel() {
 			}
 			requiresCustomDomain={ requiresCustomDomain }
 			sourceControl={ <SetupSourceField disabled={ submittedInitialValues !== null } /> }
+			submitLabel={ createsSite ? __( 'Create site' ) : undefined }
+			submittingLabel={ createsSite ? __( 'Creating site' ) : undefined }
 			onExistingChange={ setExisting }
 			onFolderChange={ adoptFolder }
 			resetPathKey={ folderResetKey }
 			requiresExistingPath={ source.type === 'folder' }
-			folderDescription={
-				selectedBlueprint
-					? __( 'WordPress Studio will create a site from this blueprint in an empty folder.' )
-					: remote
-					? __( 'WordPress Studio will create a local copy of this site in an empty folder.' )
-					: undefined
-			}
 			requiresEmptyPath={ !! remote || !! selectedBlueprint }
 			draft={ restoredDraft }
 			onDraftChange={ setSetupDraft }

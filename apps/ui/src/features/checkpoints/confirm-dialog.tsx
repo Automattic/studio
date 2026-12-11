@@ -63,7 +63,7 @@ export function CheckpointConfirmDialog( {
 				}
 			} }
 		>
-			<DialogContent layout="confirmation" initialFocus={ cancel }>
+			<DialogContent layout="compact" initialFocus={ cancel }>
 				<DialogHeader>
 					<DialogTitle>{ title }</DialogTitle>
 					<DialogDescription>{ description }</DialogDescription>

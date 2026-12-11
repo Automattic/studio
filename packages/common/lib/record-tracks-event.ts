@@ -75,9 +75,16 @@ export const TRACKS_EVENTS = {
 	SYNC_PULL: 'studio_sync_pull',
 	SYNC_PUSH: 'studio_sync_push',
 	SYNC_CONNECT: 'studio_sync_connect',
+	SYNC_HOSTING_CONFIRM_SHOWN: 'studio_sync_hosting_confirm_shown',
+	SYNC_HOSTING_STARTED: 'studio_sync_hosting_started',
+	SYNC_HOSTING_COMPLETED: 'studio_sync_hosting_completed',
+	SYNC_HOSTING_FAILED: 'studio_sync_hosting_failed',
 	SYNC_DISCONNECT: 'studio_sync_disconnect',
 	SYNC_CREATE_SITE: 'studio_sync_create_site',
 	SYNC_PUBLISH_SITE: 'studio_sync_publish_site',
+	DOMAIN_SEARCH: 'studio_domain_search',
+	DOMAIN_CHECKOUT: 'studio_domain_checkout',
+	DOMAIN_CHANGE: 'studio_domain_change',
 } as const;
 
 export type TracksEventName = ( typeof TRACKS_EVENTS )[ keyof typeof TRACKS_EVENTS ];

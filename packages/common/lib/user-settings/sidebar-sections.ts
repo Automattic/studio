@@ -1,17 +1,28 @@
 import { z } from 'zod';
 import { sortSites } from '../sort-sites';
+import { SIDEBAR_CHAT_SORTS, SIDEBAR_SITE_SORTS } from './preferences';
+import type { SidebarChatSort, SidebarSiteSort } from './preferences';
 
 const id = z.string().min( 1 );
 const name = z.string().trim().min( 1 );
 export const sidebarSectionsSchema = z.array(
-	z.object( { id, name: z.string().min( 1 ), siteIds: z.array( z.string() ) } )
+	z.object( {
+		id,
+		name: z.string().min( 1 ),
+		siteIds: z.array( z.string() ),
+		siteSort: z.enum( SIDEBAR_SITE_SORTS ).optional().catch( undefined ),
+		chatSort: z.enum( SIDEBAR_CHAT_SORTS ).optional().catch( undefined ),
+	} )
 );
+
+export const DEFAULT_SECTION_SORT = { siteSort: 'manual', chatSort: 'updated' } as const;
 
 const reorderSite = z.object( {
 	type: z.literal( 'reorderSite' ),
 	siteId: id,
 	sectionId: id.optional(),
 	order: z.array( id ).min( 2 ),
+	workspaceOrder: z.array( id ).optional(),
 	insertion: z.object( { anchorSiteId: id, position: z.enum( [ 'before', 'after' ] ) } ).optional(),
 } );
 
@@ -33,11 +44,43 @@ export const sidebarSectionEditSchema = z.discriminatedUnion( 'type', [
 
 export const sidebarSectionChangeSchema = z.discriminatedUnion( 'type', [
 	reorderSite,
+	z.object( {
+		type: z.literal( 'setSort' ),
+		sectionId: id,
+		siteSort: z.enum( SIDEBAR_SITE_SORTS ).optional(),
+		chatSort: z.enum( SIDEBAR_CHAT_SORTS ).optional(),
+	} ),
+	z.object( { type: z.literal( 'resetSorts' ) } ),
+	z.object( {
+		type: z.literal( 'reorderChats' ),
+		siteId: id,
+		chatIds: z.array( id ),
+		order: z.array( id ).min( 2 ),
+	} ),
 	...sidebarSectionEditSchema.options,
 ] );
 
 export type SidebarSection = z.infer< typeof sidebarSectionsSchema >[ number ];
+export type SidebarSectionEdit = z.infer< typeof sidebarSectionEditSchema >;
 export type SidebarSectionChange = z.infer< typeof sidebarSectionChangeSchema >;
+
+export function withSidebarSectionSorts(
+	sections: SidebarSection[],
+	siteSort: SidebarSiteSort,
+	chatSort: SidebarChatSort
+) {
+	return sections.map( ( section ) => ( {
+		...section,
+		siteSort: section.siteSort ?? siteSort,
+		chatSort: section.chatSort ?? chatSort,
+	} ) );
+}
+
+export function mergeVisibleOrder( ids: string[], moved: string[] ) {
+	const visible = new Set( moved );
+	let next = 0;
+	return ids.map( ( id ) => ( visible.has( id ) ? moved[ next++ ] : id ) );
+}
 
 export function hasSidebarSectionName(
 	sections: SidebarSection[],
@@ -53,7 +96,7 @@ export function hasSidebarSectionName(
 export function applySidebarSectionChange(
 	sidebarSections: SidebarSection[],
 	sidebarPins: string[],
-	change: Exclude< SidebarSectionChange, { type: 'reorderSite' } >
+	change: Exclude< SidebarSectionChange, { type: 'reorderSite' | 'reorderChats' } >
 ) {
 	switch ( change.type ) {
 		case 'create':
@@ -64,7 +107,10 @@ export function applySidebarSectionChange(
 				throw new Error( 'A section with this name already exists.' );
 			}
 			return placeSites(
-				[ ...sidebarSections, { id: change.sectionId, name: change.name, siteIds: [] } ],
+				[
+					...sidebarSections,
+					{ id: change.sectionId, name: change.name, siteIds: [], ...DEFAULT_SECTION_SORT },
+				],
 				sidebarPins,
 				change.siteIds ?? [],
 				change.sectionId
@@ -92,7 +138,61 @@ export function applySidebarSectionChange(
 				return { sidebarSections, sidebarPins };
 			}
 			return placeSites( sidebarSections, sidebarPins, change.siteIds, change.sectionId );
+		case 'setSort':
+			return {
+				sidebarSections: setSectionSort( sidebarSections, change.sectionId, {
+					...( change.siteSort && { siteSort: change.siteSort } ),
+					...( change.chatSort && { chatSort: change.chatSort } ),
+				} ),
+				sidebarPins,
+			};
+		case 'resetSorts':
+			return {
+				sidebarSections: sidebarSections.map( ( section ) => ( {
+					...section,
+					...DEFAULT_SECTION_SORT,
+				} ) ),
+				sidebarPins,
+			};
 	}
+}
+
+function setSectionSort(
+	sections: SidebarSection[],
+	sectionId: string,
+	sort: Pick< SidebarSection, 'siteSort' | 'chatSort' >
+) {
+	return sections.map( ( section ) =>
+		section.id === sectionId ? { ...section, ...sort } : section
+	);
+}
+
+function manualSiteSort( sections: SidebarSection[], sectionId: string | undefined ) {
+	return sectionId
+		? { sidebarSections: setSectionSort( sections, sectionId, { siteSort: 'manual' } ) }
+		: { sidebarSiteSort: 'manual' as const };
+}
+
+export function applySidebarChatOrder(
+	sections: SidebarSection[],
+	pins: string[],
+	savedOrder: Record< string, string[] >,
+	change: Extract< SidebarSectionChange, { type: 'reorderChats' } >
+) {
+	const { siteId, order, chatIds } = change;
+	const ranks = [ ...new Set( [ ...( savedOrder[ siteId ] ?? [] ), ...chatIds, ...order ] ) ];
+	const section = pins.includes( `site:${ siteId }` )
+		? undefined
+		: sections.find( ( item ) => item.siteIds.includes( siteId ) );
+	return {
+		sidebarChatOrder: {
+			...savedOrder,
+			[ siteId ]: mergeVisibleOrder( ranks, [ ...new Set( order ) ] ),
+		},
+		...( section
+			? { sidebarSections: setSectionSort( sections, section.id, { chatSort: 'manual' } ) }
+			: { sidebarChatSort: 'manual' as const } ),
+	};
 }
 
 // The caller holds the config lock so manual sorting and the new ranks are saved together.
@@ -146,7 +246,60 @@ export function applySidebarSiteOrder(
 		const item = byId.has( site.id ) ? byId.get( orderedIds[ index++ ] )! : site;
 		item.sortOrder = ( slot + 1 ) * 1000;
 	} );
-	return { ...placement, sidebarSiteSort: 'manual' as const };
+	return { ...placement, ...manualSiteSort( placement?.sidebarSections ?? sections, sectionId ) };
+}
+
+// Remote and local site IDs share an order. Apply only the moved ID under the config lock.
+export function applyWorkspaceSiteOrder(
+	sections: SidebarSection[],
+	pins: string[],
+	savedOrder: string[] | undefined,
+	change: z.infer< typeof reorderSite >,
+	manual: boolean
+) {
+	const { sectionId, siteId, insertion, order, workspaceOrder = [] } = change;
+	const sectionOf = ( id: string ) =>
+		sections.find( ( section ) => section.siteIds.includes( id ) )?.id;
+	const isMember = ( id: string ) =>
+		sectionOf( id ) === sectionId && ! pins.includes( 'site:' + id );
+	const movedIndex = order.indexOf( siteId );
+	if (
+		( sectionId && ! sections.some( ( section ) => section.id === sectionId ) ) ||
+		movedIndex === -1 ||
+		new Set( order ).size !== order.length ||
+		pins.includes( 'site:' + siteId ) ||
+		( ! insertion && ! isMember( siteId ) ) ||
+		( insertion && ( insertion.anchorSiteId === siteId || ! isMember( insertion.anchorSiteId ) ) )
+	) {
+		throw new Error( 'The sites in this section changed while reordering.' );
+	}
+
+	const ranks = [ ...new Set( [ ...( savedOrder ?? [] ), ...workspaceOrder ] ) ];
+	const placement = insertion ? placeSites( sections, pins, [ siteId ], sectionId ) : undefined;
+	const visibleOrder = order.filter( isMember );
+	const visible = new Set( visibleOrder );
+	if ( order.some( ( id ) => ! ranks.includes( id ) ) ) {
+		throw new Error( 'The sites in this section changed while reordering.' );
+	}
+	// Begin with the destination's visible sort when switching it to manual.
+	const base = manual ? ranks : mergeVisibleOrder( ranks, visibleOrder );
+	const scope = insertion ? base : base.filter( ( id ) => visible.has( id ) );
+	const remaining = scope.filter( ( id ) => id !== siteId );
+	const anchor =
+		insertion?.anchorSiteId ?? order.slice( movedIndex + 1 ).find( ( id ) => visible.has( id ) );
+	const anchorIndex = anchor === undefined ? remaining.length : remaining.indexOf( anchor );
+	if ( anchorIndex < 0 || ! ranks.includes( siteId ) ) {
+		throw new Error( 'The sites in this section changed while reordering.' );
+	}
+	remaining.splice( anchorIndex + ( insertion?.position === 'after' ? 1 : 0 ), 0, siteId );
+	let index = 0;
+	return {
+		...placement,
+		sidebarSiteOrder: insertion
+			? remaining
+			: ranks.map( ( id ) => ( visible.has( id ) ? remaining[ index++ ] : id ) ),
+		...manualSiteSort( placement?.sidebarSections ?? sections, sectionId ),
+	};
 }
 
 function placeSites(

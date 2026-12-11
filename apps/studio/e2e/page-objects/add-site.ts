@@ -13,7 +13,9 @@ export default class AddSite {
 	constructor( private page: Page ) {}
 
 	get dialog() {
-		return this.page.getByRole( 'dialog', { name: 'Add a WordPress' } );
+		// The performance comparison runs these page objects against older trunk
+		// builds too, whose dialog is "Add site".
+		return this.page.getByRole( 'dialog', { name: /^(Add a WordPress|Add site)/ } );
 	}
 
 	get siteNameInput() {

@@ -27,9 +27,6 @@ vi.mock( 'cli/lib/sqlite-collations', () => ( {
 	),
 	replaceMysql8OnlyCollations: vi.fn().mockResolvedValue( undefined ),
 } ) );
-vi.mock( 'cli/lib/sqlite-journal-mode', () => ( {
-	resetSqliteJournalModeToRollback: vi.fn().mockResolvedValue( undefined ),
-} ) );
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	updateSiteLatestCliPid: vi.fn(),
 } ) );

@@ -75,15 +75,13 @@ By default, all files and the database are pre-selected. Users can customize the
 
 See the Pull section for more details on the available options.
 
-When the user initiates the **Push**, Studio creates a backup archive containing only the files and database the user has selected. Studio then uploads this backup to the WPcom API, which restores the selected components on the remote site. The process is non-destructive: existing files and data not included in the backup are left unchanged.
-
-The backend will send a success email after the push finishes, telling the user it's complete and which options were synchronized.
+When the user initiates the **Push**, Studio creates a backup archive containing only the files and database the user has selected. Studio then applies it to the site over SSH, as it does for any SSH site (`ssh-sites.md`, WordPress.com sites), with a key WordPress.com gives the site for that push. The process is non-destructive: existing files and data not included in the backup are left unchanged. Pressable sites have no such key, and WordPress.com refuses one to a plan without SSH (the eCommerce and Personal trials), so for those Studio uploads the archive to the WPcom API, which restores the selected components through Jetpack Backup.
 
 ## Limitations
 
 Currently, Studio Sync does not support selective syncing of specific site elements, such as syncing only a single plugin, specific folder, or table. All sync operations involve the entire site, including the full database and wp-content files.
 
-The limit for Jetpack Backup when pushing is 5GB.
+An archive pushed to WordPress.com, or published as a preview site, can be up to 5GB.
 
 ## Selective Sync Pull
 

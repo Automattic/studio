@@ -86,6 +86,7 @@ export * from './square-pen-icon';
 export * from './sticker-icon';
 export * from './tag-icon';
 export * from './terminal-icon';
+export * from './terminal-prompt-icon';
 export * from './trash-icon';
 export * from './trending-up-icon';
 export * from './triangle-alert-icon';

@@ -22,6 +22,7 @@ function setup( {
 	section = 'site',
 	colorScheme = 'light',
 	wpVersion = '6.9',
+	path,
 }: {
 	logExists?: boolean;
 	sites?: SiteDetails[];
@@ -29,6 +30,7 @@ function setup( {
 	section?: string | null;
 	colorScheme?: 'light' | 'dark';
 	wpVersion?: string;
+	path?: string;
 } = {} ) {
 	const connector = createFakeConnector(
 		{ sites, ...( signedIn ? {} : { user: null } ), preferences: { colorScheme } },
@@ -69,7 +71,7 @@ function setup( {
 	} );
 	const view = renderApp( {
 		connector,
-		path: section ? `/sites/one?settings=${ section }` : '/sites/one',
+		path: path ?? ( section ? `/sites/one?settings=${ section }` : '/sites/one' ),
 	} );
 	const settingsParam = () => new URLSearchParams( view.history.location.search ).get( 'settings' );
 	return { ...view, settingsParam };
@@ -94,6 +96,12 @@ describe( 'site settings', () => {
 		fireEvent.change( port, { target: { value: '443' } } );
 		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
 		expect( port ).toHaveAccessibleDescription( 'Enter a whole number from 1024 to 65535.' );
+
+		fireEvent.change( port, { target: { value: '6000' } } );
+		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
+		expect( port ).toHaveAccessibleDescription(
+			'Browsers block this port. Choose a different port.'
+		);
 
 		connector.updateSite.mockRejectedValueOnce( new Error( 'Port 9009 is unavailable.' ) );
 		fireEvent.change( port, { target: { value: '9009' } } );
@@ -147,6 +155,20 @@ describe( 'site settings', () => {
 			expect( connector.state.sites[ 0 ].port ).toBe( 9010 );
 			expect( connector.closePortHolder ).not.toHaveBeenCalled();
 			await waitFor( () => expect( settingsParam() ).toBeNull() );
+		}
+	);
+
+	it.each( [ 'light', 'dark' ] as const )(
+		'closes recovery when its site is gone without editing the remaining site (%s)',
+		async ( colorScheme ) => {
+			const { connector, settingsParam } = setup( {
+				colorScheme,
+				path: '/sites/one?settings=site&settingsSite=deleted&settingsPortRecovery=9010',
+			} );
+			expect( await screen.findByText( 'This site is no longer available' ) ).toBeVisible();
+			await waitFor( () => expect( settingsParam() ).toBeNull() );
+			expect( screen.queryByRole( 'textbox', { name: 'Port' } ) ).not.toBeInTheDocument();
+			expect( connector.updateSite ).not.toHaveBeenCalled();
 		}
 	);
 

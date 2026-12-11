@@ -1,5 +1,5 @@
 import net from 'net';
-import { MAX_SITE_PORT, MIN_SITE_PORT } from './site-port';
+import { getSitePortValidationError, MAX_SITE_PORT, MIN_SITE_PORT } from './site-port';
 
 const basePortOverride = Number( process.env.STUDIO_BASE_PORT );
 const DEFAULT_PORT =
@@ -38,7 +38,11 @@ export async function suggestSitePort( assignedPorts: Iterable< number > ) {
 	const reserved = new Set( assignedPorts );
 	const first = Math.max( MIN_SITE_PORT, Math.min( DEFAULT_PORT, MAX_SITE_PORT ) );
 	for ( let port = first; port <= MAX_SITE_PORT; port++ ) {
-		if ( ! reserved.has( port ) && ( await isPortFree( port ) ) ) {
+		if (
+			! reserved.has( port ) &&
+			! getSitePortValidationError( port, true ) &&
+			( await isPortFree( port ) )
+		) {
 			return port;
 		}
 	}

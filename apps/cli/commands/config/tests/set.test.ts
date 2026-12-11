@@ -10,7 +10,12 @@ import { getWordPressVersionPath } from 'cli/lib/dependency-management/paths';
 import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
 import { updateDomainInHosts } from 'cli/lib/hosts-file';
 import { runWpCliCommand, WpCliResponse } from 'cli/lib/run-wp-cli-command';
-import { backUpSiteDatabase, migrateSiteAddress } from 'cli/lib/site-address-migration';
+import {
+	backUpSiteDatabase,
+	discardSiteDatabaseBackup,
+	migrateSiteAddress,
+	restoreSiteDatabase,
+} from 'cli/lib/site-address-migration';
 import { setupCustomDomain } from 'cli/lib/site-utils';
 import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import {
@@ -208,6 +213,13 @@ describe( 'CLI: studio config set', () => {
 			expect( updateConfig ).not.toHaveBeenCalled();
 		} );
 
+		it( 'rejects a browser-blocked port before editing a localhost site', async () => {
+			await expect( runCommand( testSitePath, { port: 6000 } ) ).rejects.toThrow(
+				'Browsers block this port. Choose a different port.'
+			);
+			expect( updateConfig ).not.toHaveBeenCalled();
+		} );
+
 		it( 'rejects a port assigned to another site, even if its server is stopped', async () => {
 			store.config.sites.push( {
 				...getTestSite(),
@@ -249,13 +261,8 @@ describe( 'CLI: studio config set', () => {
 		} );
 
 		it( 'restores links and restarts on the old port when the new server fails', async () => {
-			const restore = vi.fn().mockResolvedValue( undefined );
-			const discard = vi.fn().mockResolvedValue( undefined );
-			vi.mocked( backUpSiteDatabase ).mockResolvedValueOnce( {
-				folder: '/backup',
-				restore,
-				discard,
-			} );
+			vi.mocked( backUpSiteDatabase ).mockResolvedValueOnce( { folder: '/backup' } );
+			vi.mocked( discardSiteDatabaseBackup ).mockResolvedValue( undefined );
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 			vi.mocked( startWordPressServer ).mockRejectedValueOnce( new Error( 'Could not start' ) );
 
@@ -268,14 +275,51 @@ describe( 'CLI: studio config set', () => {
 				'http://localhost:8080',
 				'http://localhost:9010'
 			);
-			expect( restore ).toHaveBeenCalledOnce();
-			expect( discard ).toHaveBeenCalledOnce();
+			expect( restoreSiteDatabase ).toHaveBeenCalledWith( expect.anything(), {
+				folder: '/backup',
+			} );
+			expect( discardSiteDatabaseBackup ).toHaveBeenCalledWith( { folder: '/backup' } );
+			expect( savedSite().pendingPortChange ).toBeUndefined();
 			expect( savedSite().port ).toBe( 8080 );
 			expect( startWordPressServer ).toHaveBeenLastCalledWith(
 				expect.objectContaining( { port: 8080 } ),
 				expect.anything(),
 				'config'
 			);
+		} );
+		it( 'restores the old host and settings when a combined change fails to start', async () => {
+			vi.mocked( backUpSiteDatabase ).mockResolvedValueOnce( { folder: '/backup' } );
+			vi.mocked( discardSiteDatabaseBackup ).mockResolvedValue( undefined );
+			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
+			vi.mocked( startWordPressServer ).mockRejectedValueOnce( new Error( 'Could not start' ) );
+
+			await expect(
+				runCommand( testSitePath, { port: 9010, domain: 'example.local', https: true } )
+			).rejects.toThrow( 'Could not start' );
+
+			expect( updateDomainInHosts ).toHaveBeenNthCalledWith( 1, undefined, 'example.local', 9010 );
+			expect( updateDomainInHosts ).toHaveBeenNthCalledWith( 2, 'example.local', undefined, 8080 );
+			expect( savedSite() ).toEqual( getTestSite() );
+			expect( startWordPressServer ).toHaveBeenLastCalledWith(
+				getTestSite(),
+				expect.anything(),
+				'config'
+			);
+		} );
+
+		it( 'restores a recorded backup before accepting a different port', async () => {
+			const backup = { folder: '/backup' };
+			savedSite().pendingPortChange = { wasRunning: false, database: backup };
+			vi.mocked( getSiteByFolder ).mockImplementation( async () => structuredClone( savedSite() ) );
+			vi.mocked( backUpSiteDatabase ).mockResolvedValueOnce( { folder: '/new-backup' } );
+			vi.mocked( discardSiteDatabaseBackup ).mockResolvedValue( undefined );
+
+			await runCommand( testSitePath, { port: 9011 } );
+
+			expect( restoreSiteDatabase ).toHaveBeenCalledWith( expect.anything(), backup );
+			expect( restoreSiteDatabase ).toHaveBeenCalledBefore( vi.mocked( migrateSiteAddress ) );
+			expect( savedSite().port ).toBe( 9011 );
+			expect( savedSite().pendingPortChange ).toBeUndefined();
 		} );
 	} );
 

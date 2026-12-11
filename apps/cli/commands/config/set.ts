@@ -42,8 +42,13 @@ import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
 import { updateDomainInHosts } from 'cli/lib/hosts-file';
 import { validateSupportedPhpVersion } from 'cli/lib/php-versions';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
-import { backUpSiteDatabase, migrateSiteAddress } from 'cli/lib/site-address-migration';
+import {
+	backUpSiteDatabase,
+	discardSiteDatabaseBackup,
+	migrateSiteAddress,
+} from 'cli/lib/site-address-migration';
 import { markSiteRestarting, withSiteOperation } from 'cli/lib/site-operations';
+import { recoverSitePortChange } from 'cli/lib/site-port-recovery';
 import { setupCustomDomain } from 'cli/lib/site-utils';
 import {
 	isServerRunning,
@@ -239,11 +244,22 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 		let site = await getSiteByFolder( sitePath );
 		logger.reportSuccess( __( 'Site loaded' ) );
 
+		if ( site.pendingPortChange ) {
+			await connectToDaemon();
+			await recoverSitePortChange( site );
+			if ( site.pendingPortChange.wasRunning ) await restartSiteOnPort( site );
+			site = await getSiteByFolder( sitePath );
+		}
+
 		const validatedPhp = php === undefined ? undefined : validateSupportedPhpVersion( php );
 
 		const initialCliConfig = await readConfig();
 		const newPort = port === site.port ? undefined : port;
-		const previousUrl = getSiteUrl( site );
+		const exposesLocalhost = ! ( domain ?? site.customDomain );
+		if ( newPort !== undefined || ( exposesLocalhost && site.customDomain ) ) {
+			const error = getSitePortValidationError( newPort ?? site.port, exposesLocalhost );
+			if ( error ) throw new LoggerError( error );
+		}
 		if ( newPort !== undefined ) {
 			assertPortUnassigned( initialCliConfig.sites, site.id, newPort );
 			await assertPortAvailable( newPort );
@@ -324,7 +340,6 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 		}
 
 		const needsRestart = siteNeedsRestart( {
-			portChanged: newPort !== undefined,
 			domainChanged,
 			httpsChanged,
 			phpChanged,
@@ -345,12 +360,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 			adminEmail: site.adminEmail,
 		};
 
-		await updateConfig( ( cliConfig ) => {
-			const foundSite = cliConfig.sites.find( ( s ) => arePathsEqual( s.path, sitePath ) );
-			if ( ! foundSite ) {
-				throw new LoggerError( __( 'The specified directory is not added to Studio.' ) );
-			}
-
+		const applyChanges = ( foundSite: ConfigSite ) => {
 			if ( nameChanged ) {
 				foundSite.name = name!;
 			}
@@ -393,13 +403,30 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 			if ( environmentTypeChanged ) {
 				foundSite.environmentType = environmentType;
 			}
+		};
 
+		if ( newPort !== undefined ) {
+			const updated = { ...site, port: newPort };
+			applyChanges( updated );
+			await connectToDaemon();
+			await changeSitePort( site, updated, applyChanges, wp );
+			logger.reportSuccess( __( 'Site configuration updated' ) );
+			await emitCliEvent( { event: SITE_EVENTS.UPDATED, data: { siteId: site.id } } );
+			return;
+		}
+
+		await updateConfig( ( cliConfig ) => {
+			const foundSite = cliConfig.sites.find( ( s ) => arePathsEqual( s.path, sitePath ) );
+			if ( ! foundSite ) {
+				throw new LoggerError( __( 'The specified directory is not added to Studio.' ) );
+			}
+			applyChanges( foundSite );
 			site = foundSite;
 		} );
 
 		if ( domainChanged ) {
 			logger.reportStart( LoggerAction.ADD_DOMAIN_TO_HOSTS, __( 'Updating hosts file…' ) );
-			await updateDomainInHosts( oldDomain, domain, newPort ?? site.port );
+			await updateDomainInHosts( oldDomain, domain, site.port );
 			logger.reportSuccess( __( 'Hosts file updated' ) );
 		}
 
@@ -436,15 +463,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 			} );
 		}
 
-		if ( newPort !== undefined ) {
-			await changeSitePort(
-				site,
-				previousUrl,
-				newPort,
-				Boolean( wasRunning ),
-				credentialsChanged ? previousCredentials : undefined
-			);
-		} else if ( needsRestart && wasRunning ) {
+		if ( needsRestart && wasRunning ) {
 			if ( site.customDomain ) {
 				await setupCustomDomain( site, logger, { skipHostsUpdate: true } );
 			}
@@ -508,60 +527,89 @@ async function restartSiteOnPort( site: ConfigSite ) {
 
 async function changeSitePort(
 	site: ConfigSite,
-	previousUrl: string,
-	port: number,
-	wasRunning: boolean,
-	previousCredentials?: Parameters< typeof restoreAdminCredentials >[ 1 ]
+	updated: ConfigSite,
+	applyChanges: ( site: ConfigSite ) => void,
+	wp?: string
 ) {
-	const updated = { ...site, port };
+	const previousUrl = getSiteUrl( site );
 	const nextUrl = getSiteUrl( updated );
-	let database: Awaited< ReturnType< typeof backUpSiteDatabase > > | undefined;
-	let keepBackup = false;
-	try {
-		// Keep the old assignment reserved until the new server is ready and the save commits.
-		if ( previousUrl !== nextUrl && ! ( await isUnprovisionedSite( site ) ) ) {
-			database = await backUpSiteDatabase( site );
-			await migrateSiteAddress( site, previousUrl, nextUrl );
-		}
-		if ( wasRunning ) {
-			await assertPortAvailable( port );
-			await restartSiteOnPort( updated );
-		}
-		await updateConfig( async ( config ) => {
-			assertPortUnassigned( config.sites, site.id, port );
+	const wasRunning = Boolean( await isServerRunning( site.id ) );
+	const change: NonNullable< ConfigSite[ 'pendingPortChange' ] > = { wasRunning };
+	const savePendingChange = () =>
+		updateConfig( ( config ) => {
 			const saved = config.sites.find( ( candidate ) => candidate.id === site.id );
 			if ( ! saved ) {
 				throw new LoggerError( __( 'The specified directory is not added to Studio.' ) );
 			}
-			if ( ! wasRunning ) await assertPortAvailable( port );
-			saved.port = port;
+			saved.pendingPortChange = change;
+		} );
+
+	// The old address stays in config until the new server is ready. A later start or save can
+	// recover from this record even if WP-CLI's interrupt handler exits before we can roll back.
+	await savePendingChange();
+	try {
+		if ( wasRunning ) {
+			logger.reportStart( LoggerAction.STOP_SITE, __( 'Stopping WordPress server…' ) );
+			await markSiteRestarting( site.id );
+			await stopWordPressServer( site.id );
+			logger.reportSuccess( __( 'WordPress server stopped' ) );
+		}
+		if ( previousUrl !== nextUrl && ! ( await isUnprovisionedSite( site ) ) ) {
+			change.database = await backUpSiteDatabase( site );
+			await savePendingChange();
+			await migrateSiteAddress( site, previousUrl, nextUrl );
+		}
+		if ( wp !== undefined ) {
+			logger.reportStart( LoggerAction.SET_WP_VERSION, __( 'Updating WordPress version…' ) );
+			await setWordPressVersion( updated, wp );
+			updated.isWpAutoUpdating = wp === DEFAULT_WORDPRESS_VERSION;
+			logger.reportSuccess( __( 'WordPress version updated' ) );
+		}
+		if ( updated.customDomain !== site.customDomain ) {
+			change.hostsDomain = updated.customDomain ?? null;
+			await savePendingChange();
+			logger.reportStart( LoggerAction.ADD_DOMAIN_TO_HOSTS, __( 'Updating hosts file…' ) );
+			await updateDomainInHosts( site.customDomain, updated.customDomain, updated.port );
+			logger.reportSuccess( __( 'Hosts file updated' ) );
+		}
+		if (
+			updated.enableHttps &&
+			updated.customDomain &&
+			! wasRunning &&
+			updated.enableHttps !== site.enableHttps
+		) {
+			logger.reportStart( LoggerAction.GENERATE_CERT, __( 'Generating SSL certificates…' ) );
+			await generateSiteCertificate( updated.customDomain );
+			logger.reportSuccess( __( 'SSL certificates generated' ) );
+		}
+		if ( wasRunning ) {
+			await assertPortAvailable( updated.port );
+			await restartSiteOnPort( updated );
+		}
+		await updateConfig( async ( config ) => {
+			assertPortUnassigned( config.sites, site.id, updated.port );
+			const saved = config.sites.find( ( candidate ) => candidate.id === site.id );
+			if ( ! saved ) {
+				throw new LoggerError( __( 'The specified directory is not added to Studio.' ) );
+			}
+			if ( ! wasRunning ) await assertPortAvailable( updated.port );
+			applyChanges( saved );
+			saved.port = updated.port;
+			if ( wp !== undefined ) saved.isWpAutoUpdating = updated.isWpAutoUpdating;
+			delete saved.pendingPortChange;
 		} );
 	} catch ( error ) {
 		try {
-			if ( wasRunning ) await stopWordPressServer( site.id );
-			await database?.restore();
-			if ( wasRunning ) {
-				const original = previousCredentials
-					? await restoreAdminCredentials( site.id, previousCredentials )
-					: site;
-				await restartSiteOnPort( original );
-			}
+			await recoverSitePortChange( { ...site, pendingPortChange: change } );
+			if ( wasRunning ) await restartSiteOnPort( site );
 		} catch ( recoveryError ) {
-			keepBackup = true;
-			const message = database
-				? sprintf(
-						/* translators: %s: path to the database backup. */
-						__( 'Could not recover from the failed port change. Database backup: %s' ),
-						database.folder
-				  )
-				: __( 'Could not restart the site on its previous port.' );
 			console.error( 'Port change failed:', error );
-			throw new LoggerError( message, recoveryError );
+			throw recoveryError;
 		}
 		throw error;
-	} finally {
-		if ( ! keepBackup ) await database?.discard().catch( console.error );
 	}
+
+	if ( change.database ) await discardSiteDatabaseBackup( change.database ).catch( console.error );
 }
 
 async function restoreAdminCredentials(

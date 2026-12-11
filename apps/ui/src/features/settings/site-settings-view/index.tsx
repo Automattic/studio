@@ -232,7 +232,10 @@ export function SiteSettingsForm( {
 			: site.running && __( 'Saving restarts the site.' ) );
 	const errors: Partial< Record< TextKey, string > > = {
 		name: validateSiteName( data.name ),
-		port: portChanged ? getSitePortValidationError( port ) : undefined,
+		port:
+			portChanged || ( ! data.useCustomDomain && site.customDomain )
+				? getSitePortValidationError( port, ! data.useCustomDomain )
+				: undefined,
 		customDomain: getDomainNameValidationError(
 			data.useCustomDomain,
 			data.customDomain || generateCustomDomainFromSiteName( data.name ),

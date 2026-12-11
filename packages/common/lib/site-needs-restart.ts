@@ -1,5 +1,4 @@
 export interface SiteSettingChanges {
-	portChanged?: boolean;
 	domainChanged?: boolean;
 	httpsChanged?: boolean;
 	phpChanged?: boolean;
@@ -16,7 +15,6 @@ export interface SiteSettingChanges {
 
 export function siteNeedsRestart( changes: SiteSettingChanges ): boolean {
 	const {
-		portChanged,
 		domainChanged,
 		httpsChanged,
 		phpChanged,
@@ -32,7 +30,6 @@ export function siteNeedsRestart( changes: SiteSettingChanges ): boolean {
 	} = changes;
 
 	return !! (
-		portChanged ||
 		domainChanged ||
 		httpsChanged ||
 		phpChanged ||

@@ -1,19 +1,29 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
+import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
+import { EXPORT_SQL } from '@studio/providers/mysql-export';
 import { __, sprintf } from '@wordpress/i18n';
-import { getFullyResolvedTmpDirPath } from './native-php/tmp-dir';
 import { runWpCliCommand } from './run-wp-cli-command';
 import { summarizeWpCliStderr } from './wp-cli-stderr';
 import { LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-async function runDatabaseCommand( site: ConfigSite, args: string[], failureMessage: string ) {
+type DatabaseBackup = NonNullable< NonNullable< ConfigSite[ 'pendingPortChange' ] >[ 'database' ] >;
+
+const getBackupRoot = () => path.join( getConfigDirectory(), 'port-changes' );
+
+async function runDatabaseCommand(
+	site: ConfigSite,
+	args: string[],
+	failureMessage: string,
+	env?: NodeJS.ProcessEnv
+) {
 	await using command = await runWpCliCommand(
 		site,
 		[ ...args, '--skip-plugins', '--skip-themes' ],
-		{ phpVersion: resolveSupportedPhpVersion( site.phpVersion ) }
+		{ phpVersion: resolveSupportedPhpVersion( site.phpVersion ), env }
 	);
 	const { stdoutText, stderrText, exitCode } = command.response;
 	const [ output, stderr, code ] = await Promise.all( [ stdoutText, stderrText, exitCode ] );
@@ -29,22 +39,32 @@ async function copySqliteDatabase( source: string, destination: string ): Promis
 	await backup( database, destination );
 }
 
-export async function backUpSiteDatabase( site: ConfigSite ) {
-	const folder = await mkdtemp( path.join( getFullyResolvedTmpDirPath(), 'studio-port-change-' ) );
-	const discard = () => rm( folder, { force: true, recursive: true } );
+export async function backUpSiteDatabase( site: ConfigSite ): Promise< DatabaseBackup > {
+	const backupRoot = getBackupRoot();
+	await mkdir( backupRoot, { recursive: true } );
+	const folder = await mkdtemp( path.join( backupRoot, 'backup-' ) );
 	const failureMessage = __( 'Could not back up the site database.' );
 	try {
-		const sqliteFile = parseJsonFromPhpOutput< string | null >(
+		const { sqliteFile, hasDumpClient } = parseJsonFromPhpOutput< {
+			sqliteFile: string | null;
+			hasDumpClient: boolean;
+		} >(
 			await runDatabaseCommand(
 				site,
-				[ 'eval', 'echo wp_json_encode( defined( "FQDB" ) ? FQDB : null );' ],
+				[
+					'eval',
+					String.raw`echo wp_json_encode( array(
+						'sqliteFile' => defined( 'FQDB' ) ? FQDB : null,
+						'hasDumpClient' => ! defined( 'FQDB' ) && (bool) \WP_CLI\Utils\get_sql_dump_command(),
+					) );`,
+				],
 				failureMessage
 			)
 		);
 		if ( sqliteFile ) {
-			const backupFile = path.join( folder, 'backup.sqlite' );
-			await copySqliteDatabase( sqliteFile, backupFile );
-			return { folder, discard, restore: () => copySqliteDatabase( backupFile, sqliteFile ) };
+			const databasePath = path.resolve( site.path, sqliteFile );
+			await copySqliteDatabase( databasePath, path.join( folder, 'backup.sqlite' ) );
+			return { folder, sqliteFile: databasePath };
 		}
 
 		const tables = await runDatabaseCommand(
@@ -56,52 +76,81 @@ export async function backUpSiteDatabase( site: ConfigSite ) {
 			throw new LoggerError( failureMessage );
 		}
 		const backupFile = path.join( folder, 'backup.sql' );
-		await runDatabaseCommand(
-			site,
-			[
-				'db',
-				'export',
-				backupFile,
-				`--tables=${ tables }`,
-				'--add-drop-table',
-				'--single-transaction',
-			],
-			failureMessage
-		);
-		return {
-			folder,
-			discard,
-			restore: () =>
-				runDatabaseCommand(
-					site,
-					[ 'db', 'import', backupFile ],
-					__( 'Could not restore the site database.' )
-				),
-		};
+		if ( hasDumpClient ) {
+			await runDatabaseCommand(
+				site,
+				[
+					'db',
+					'export',
+					backupFile,
+					`--tables=${ tables }`,
+					'--add-drop-table',
+					'--single-transaction',
+				],
+				failureMessage
+			);
+		} else {
+			await runDatabaseCommand( site, [ 'eval', EXPORT_SQL ], failureMessage, {
+				STUDIO_FILE: backupFile,
+				STUDIO_TABLES: tables,
+			} );
+		}
+		return { folder };
 	} catch ( error ) {
-		await discard().catch( console.error );
+		await discardSiteDatabaseBackup( { folder } ).catch( console.error );
 		throw new LoggerError( failureMessage, error );
 	}
 }
 
+export async function restoreSiteDatabase( site: ConfigSite, backup: DatabaseBackup ) {
+	if ( backup.sqliteFile ) {
+		await copySqliteDatabase( path.join( backup.folder, 'backup.sqlite' ), backup.sqliteFile );
+		return;
+	}
+	await runDatabaseCommand(
+		site,
+		[ 'db', 'import', path.join( backup.folder, 'backup.sql' ) ],
+		__( 'Could not restore the site database.' )
+	);
+}
+
+export async function discardSiteDatabaseBackup( backup: DatabaseBackup ) {
+	if ( path.dirname( backup.folder ) !== getBackupRoot() ) {
+		throw new Error( 'Invalid site database backup location' );
+	}
+	await rm( backup.folder, { force: true, recursive: true } );
+}
+
 export async function migrateSiteAddress( site: ConfigSite, from: string, to: string ) {
 	const escapeSlashes = ( value: string ) => value.replace( /[\\/]/g, '\\$&' );
+	const escapeRegex = ( value: string ) => value.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
 	const failureMessage = sprintf( __( 'Could not update links to %s.' ), from );
 	for ( const format of [ ( value: string ) => value, encodeURIComponent, escapeSlashes ] ) {
-		const escapedFrom = format( from ).replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
-		await runDatabaseCommand(
-			site,
+		const replacements = [
+			[ escapeRegex( format( from ) ), format( to ) ],
 			[
-				'search-replace',
-				`${ escapedFrom }(?![\\w.:-])`,
-				format( to ).replace( /\\/g, '\\\\' ),
-				'--regex',
-				'--regex-flags=i',
-				'--precise',
-				'--all-tables-with-prefix',
-				'--skip-columns=guid',
+				// The colon excludes the same URL with a scheme, including a different scheme.
+				`(?<!${ escapeRegex( format( ':' ) ) })${ escapeRegex(
+					format( from.slice( from.indexOf( '//' ) ) )
+				) }`,
+				format( to.slice( to.indexOf( '//' ) ) ),
 			],
-			failureMessage
-		);
+		];
+		for ( const [ pattern, replacement ] of replacements ) {
+			await runDatabaseCommand(
+				site,
+				[
+					'search-replace',
+					`${ pattern }(?![\\w.:-])`,
+					replacement.replace( /\\/g, '\\\\' ),
+					'--regex',
+					'--regex-flags=i',
+					'--precise',
+					'--all-tables-with-prefix',
+					'--skip-columns=guid',
+				],
+				failureMessage
+			);
+		}
 	}
 }

@@ -1,14 +1,16 @@
 ---
 name: edit-manage-ssh-site
-description: Edit and manage a live site on the user's own server, reached over SSH — answer questions about it, or change its content, templates, styles, theme, and plugins with WP-CLI and its files. The runbook for a live chat on an SSH site.
-live: ssh
+description: Edit and manage a live site on its server, reached over SSH (the user's own server, or a WordPress.com site with hosting features) — answer questions about it, or change its content, templates, styles, theme, and plugins with WP-CLI and its files. The runbook for a live chat that works on the site's server.
+live: server
 ---
 
 # Edit and Manage a Site Over SSH
 
-This site is live, on the user's own server. `wp_cli` runs Studio's WP-CLI there with the site's plugins and theme loaded, and the file tools (Read, Write, Edit, Grep, Glob, Ls) work on the server's files. There is no shell. Work on a local copy only when the user asks for one (create a local site with `site_create`, then `site_pull` this site into it).
+This site is live, on its server. `wp_cli` runs Studio's WP-CLI there with the site's plugins and theme loaded, and the file tools (Read, Write, Edit, Grep, Glob, Ls) work on the server's files. There is no shell. Work on a local copy only when the user asks for one (create a local site with `site_create`, then `site_pull` this site into it).
 
 WordPress itself (`wp-admin/`, `wp-includes/`, and the root `wp-*.php` files, `wp-config.php` included) is read-only: updates replace those files. Change the site in `wp-content/` or through WP-CLI.
+
+On a WordPress.com site, `wpcom_request` still does what only WordPress.com does, such as its plan, domains, and hosting settings. WordPress Studio purges WordPress.com's edge cache after each of your turns that changed something, so visitors see the change.
 
 ## Understand the Site First
 
@@ -31,7 +33,7 @@ WordPress itself (`wp-admin/`, `wp-includes/`, and the root `wp-*.php` files, `w
 
 ## Plugins
 
-Install and activate with `wp_cli` (`plugin install <slug> --activate`). Updating or removing plugins and themes, and switching themes, are big changes: confirm them first.
+Install and activate with `wp_cli` (`plugin install <slug> --activate`).
 
 ## Verify
 

@@ -83,9 +83,10 @@ interface ConnectOptions {
 	master?: boolean;
 }
 
+// `remoteCommand` is what the server's login shell gets: `fromStdin` or `oneLine( … )`.
 function sshArgs(
-	{ destination, port }: SshHost,
-	command: string,
+	{ destination, port, identity }: SshHost,
+	remoteCommand: string,
 	{
 		acceptNewHostKey = false,
 		compress = false,
@@ -104,6 +105,13 @@ function sshArgs(
 		'RequestTTY=no',
 		'RemoteCommand=none',
 		'ClearAllForwardings=yes',
+		...( identity
+			? [
+					`IdentityFile="${ identity.key }"`,
+					'IdentitiesOnly=yes',
+					`UserKnownHostsFile="${ identity.knownHosts }"`,
+			  ]
+			: [] ),
 		...( control
 			? [ `ControlPath=${ control }`, `ControlMaster=${ master ? 'yes' : 'no' }` ]
 			: [] ),
@@ -117,11 +125,22 @@ function sshArgs(
 		...( port ? [ '-p', String( port ) ] : [] ),
 		'--',
 		destination,
-		// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes
-		// back as 254.
-		oneLine( `(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"` ),
+		remoteCommand,
 	];
 }
+
+// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes back
+// as 254.
+function withExitCode( command: string ): string {
+	return `(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"`;
+}
+
+/**
+ * Runs the script that ssh's stdin carries, which is then at its end for the script. A script of any
+ * length fits: Windows starts no program whose command line is over 32,767 characters, which a push's
+ * script exceeds once written as `oneLine` writes it.
+ */
+const fromStdin = 'set -f;IFS=;exec sh -c $(cat)';
 
 /**
  * Runs a script in `sh`, whatever the login shell, from a line that no SSH gateway changes. Some,
@@ -261,14 +280,19 @@ function spawnSsh(
 	options: RunOptions & ConnectOptions
 ): Promise< SshResult > {
 	return new Promise( ( resolve, reject ) => {
-		const child = spawn( sshExecutable(), sshArgs( target, command, options ), {
-			stdio: [ options.stdin ? 'pipe' : 'ignore', 'pipe', 'pipe' ],
-			signal: options.signal,
-		} );
-		if ( options.stdin && child.stdin ) {
-			// The command may exit before it reads everything; its exit code says what happened.
-			child.stdin.on( 'error', () => undefined );
-			options.stdin.pipe( child.stdin );
+		// A command that reads data from stdin travels as an argument: these are short.
+		const script = withExitCode( command );
+		const child = spawn(
+			sshExecutable(),
+			sshArgs( target, options.stdin ? oneLine( script ) : fromStdin, options ),
+			{ stdio: [ 'pipe', 'pipe', 'pipe' ], signal: options.signal }
+		);
+		// The command may exit before it reads everything; its exit code says what happened.
+		child.stdin!.on( 'error', () => undefined );
+		if ( options.stdin ) {
+			options.stdin.pipe( child.stdin! );
+		} else {
+			child.stdin!.end( script );
 		}
 		let stdout = '';
 		let stderr = '';
@@ -327,7 +351,11 @@ async function openShared(
 	await new Promise< void >( ( resolve, reject ) => {
 		const child = spawn(
 			sshExecutable(),
-			sshArgs( target, 'true', { acceptNewHostKey, control, master: true } ),
+			sshArgs( target, oneLine( withExitCode( 'true' ) ), {
+				acceptNewHostKey,
+				control,
+				master: true,
+			} ),
 			{ stdio: [ 'ignore', 'ignore', 'pipe' ] }
 		);
 		let stderr = '';
@@ -464,12 +492,13 @@ fi` )
 		);
 	}
 	if ( state !== 'ready' ) {
+		// Under a name of its own until it's whole: two chats, or a chat and a push, can upload at once.
 		await ssh.transfer(
 			`set -e
 ${ studioBase( site.path ) }
 mkdir -p "$base/.studio-sync"
-cat > ${ phar }.part
-mv ${ phar }.part ${ phar }
+cat > ${ phar }.$$.part
+mv ${ phar }.$$.part ${ phar }
 for old in "$base"/.studio-sync/wp-cli-*.phar; do [ "$old" = ${ phar } ] || rm -f "$old"; done`,
 			{ stdin: createReadStream( file ) }
 		);

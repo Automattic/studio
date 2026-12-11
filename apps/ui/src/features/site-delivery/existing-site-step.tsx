@@ -22,6 +22,7 @@ import {
 	RemoteSitePicker,
 	RemoteSitePickerSkeleton,
 	RemoteSiteCard,
+	SiteIssueAction,
 } from '@/features/remote-site-picker';
 import styles from './existing-site-step.module.css';
 import { ProviderLogo } from './provider-logo';
@@ -96,7 +97,8 @@ export function ExistingSiteStep( {
 				key: remotePublishTargetKey( provider, site.id ),
 				label: getProvider( provider ).label,
 				details: descriptor.describe( site ).details,
-				issue: descriptor.issue?.( site, 'pull' ) ?? null,
+				issue: descriptor.issue?.( site, 'push' ) ?? null,
+				issueAction: descriptor.issueAction?.( site ),
 				refreshing: isFetching,
 			};
 		} )
@@ -169,7 +171,7 @@ export function ExistingSiteStep( {
 					refreshing={ refreshing }
 					disabled={ connect.isPending }
 					onRefresh={ refresh }
-					renderItem={ ( { provider, site, label, details, issue, refreshing } ) => (
+					renderItem={ ( { provider, site, label, details, issue, issueAction, refreshing } ) => (
 						<RemoteSiteCard
 							name={ getRemoteSiteName( site ) }
 							url={ site.url }
@@ -184,7 +186,14 @@ export function ExistingSiteStep( {
 								</Badge>
 							) ) }
 						>
-							{ issue && <p>{ issue }</p> }
+							<SiteIssueAction
+								provider={ provider }
+								site={ site }
+								issue={ issue }
+								action={ issue ? issueAction : undefined }
+								disabled={ disabled || connect.isPending || refreshing }
+								localSiteId={ siteId }
+							/>
 						</RemoteSiteCard>
 					) }
 				/>

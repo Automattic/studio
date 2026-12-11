@@ -4,9 +4,9 @@ import {
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
-	ClockIcon,
 	CodeIcon,
 	ExternalLinkIcon,
+	FlagIcon,
 	SparklesIcon,
 	KeyboardIcon,
 	EarthIcon,
@@ -605,6 +605,12 @@ function getSiteSections(): Section[] {
 				},
 				setting(
 					'navigate',
+					__( 'Port' ),
+					__( 'The local port assigned to this site.' ),
+					'site-port'
+				),
+				setting(
+					'navigate',
 					__( 'Use custom domain' ),
 					__( 'Use a local address like my-site.local.' ),
 					'custom-domain'
@@ -705,7 +711,7 @@ function getSiteSections(): Section[] {
 			id: 'site-checkpoints',
 			label: __( 'Checkpoints' ),
 			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
-			icon: ClockIcon,
+			icon: FlagIcon,
 			settings: [ setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ) ],
 		},
 	];
@@ -723,6 +729,7 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'quit-behavior',
 	'mcp',
 	'custom-domain',
+	'site-port',
 	'https',
 	'xdebug',
 ] );

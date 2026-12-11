@@ -39,12 +39,14 @@ function toLiveSites< Id extends SitesProviderId >(
 	provider: Id,
 	sites: ProviderSites[ Id ][] | undefined
 ): SiteDetails[] {
-	const live = getProviderSites( provider ).live;
+	const { live, liveIssue } = getProviderSites( provider );
 	return ( sites ?? [] )
 		.filter( ( site ) => live?.( site ) )
 		.map( ( site ) => ( {
 			id: formatRemoteSite( provider, site.id ),
 			name: site.name,
+			liveIssue: liveIssue?.( site ),
+			liveRemote: { provider, site },
 			liveCreatedAt: 'createdAt' in site ? site.createdAt : undefined,
 			liveVisibility:
 				'visibility' in site &&

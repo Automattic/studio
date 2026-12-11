@@ -129,7 +129,7 @@ function StudioSection( {
 }
 
 // The route's site, or the last one visited.
-function useCurrentSiteId( requested?: string ) {
+function useCurrentSiteId( requested?: string, exact = false ) {
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const { data: sites, isPending } = useSites();
 	const { data: sessions } = useSessions();
@@ -139,7 +139,8 @@ function useCurrentSiteId( requested?: string ) {
 		params.siteId ??
 		findAiSessionOwnerSite( sites, session )?.id ??
 		readLastVisited()?.siteId;
-	return { site: sites?.find( ( site ) => site.id === siteId ) ?? sites?.[ 0 ], isPending };
+	const match = sites?.find( ( site ) => site.id === ( exact ? requested : siteId ) );
+	return { site: match ?? ( exact ? undefined : sites?.[ 0 ] ), isPending };
 }
 
 // A setting or group, by its link id or title.
@@ -176,10 +177,13 @@ function focusControl( row: HTMLElement ) {
 export function SettingsDialog() {
 	const navigate = useNavigate();
 	const connector = useConnector();
-	const { settings, settingsSite, settingsFocus } = useSearch( { strict: false } ) as {
+	const { settings, settingsSite, settingsFocus, settingsPortRecovery } = useSearch( {
+		strict: false,
+	} ) as {
 		settings?: SettingsSectionId;
 		settingsSite?: string;
 		settingsFocus?: string;
+		settingsPortRecovery?: number | true;
 	};
 	const user = useAuthUser();
 	const signedIn = ! user.isSuccess || !! user.data;
@@ -189,7 +193,10 @@ export function SettingsDialog() {
 	if ( settings && settings !== shown ) {
 		setShown( settings );
 	}
-	const { site, isPending: sitePending } = useCurrentSiteId( settingsSite );
+	const { site, isPending: sitePending } = useCurrentSiteId(
+		settingsSite,
+		!! settingsPortRecovery
+	);
 	const { localMachine, loopbackSignIn, globalSkills, checkpoints } = connector.capabilities;
 	const focusId =
 		settingsFocus === 'automatic-updates'
@@ -319,7 +326,7 @@ export function SettingsDialog() {
 		}
 	};
 
-	const closeNow = () => {
+	const closeNow = useCallback( () => {
 		void navigate( {
 			to: '.',
 			state: true,
@@ -327,11 +334,19 @@ export function SettingsDialog() {
 				settings: _section,
 				settingsSite: _site,
 				settingsFocus: _focus,
+				settingsPortRecovery: _portRecovery,
 				...rest
 			}: Record< string, unknown > ) => rest,
 			replace: true,
 		} );
-	};
+	}, [ navigate ] );
+
+	useEffect( () => {
+		if ( settings && settingsPortRecovery && ! sitePending && ! site ) {
+			toast.error( __( 'This site is no longer available' ) );
+			closeNow();
+		}
+	}, [ settings, settingsPortRecovery, sitePending, site, closeNow ] );
 
 	// Keep the form mounted while confirming so cancellation preserves its draft.
 	const close = () => {
@@ -658,7 +673,13 @@ export function SettingsDialog() {
 												styles.hidden
 										) }
 									>
-										<SiteSettingsForm key={ site.id } site={ site } section={ formSection } />
+										<SiteSettingsForm
+											key={ site.id }
+											site={ site }
+											section={ formSection }
+											portRecovery={ localMachine ? settingsPortRecovery : undefined }
+											onFinishPortRecovery={ closeNow }
+										/>
 									</div>
 								</>
 							) : null }

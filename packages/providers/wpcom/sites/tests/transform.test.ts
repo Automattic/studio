@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { wpcomProvider } from '../../descriptor';
 import { withWpcomDetails } from '../site';
 import { transformSitesResponse } from '../transform';
 
@@ -117,6 +118,24 @@ describe( 'transformSitesResponse', () => {
 		expect( result[ 0 ].launchStatus ).toBe( 'launched' );
 		expect( result[ 0 ].visibility ).toBeUndefined();
 	} );
+	it( 'asks for hosting features before the agent works live on a site without them', () => {
+		const [ atomic, simple, pressable ] = transformSitesResponse( [
+			atomicSite(),
+			simpleBusinessSite(),
+			{ ...atomicSite(), ID: 4, hosting_provider_guess: 'pressable' },
+		] );
+		const liveIssue = wpcomProvider.sites!.liveIssue!;
+
+		expect( atomic.hostingFeatures ).toBe( true );
+		expect( liveIssue( atomic ) ).toBeUndefined();
+		expect( liveIssue( pressable ) ).toBeUndefined();
+		expect( liveIssue( simple ) ).toMatchObject( {
+			link: {
+				url: 'https://my.wordpress.com/sites/simplebusiness.wordpress.com?activate-hosting=true',
+			},
+		} );
+	} );
+
 	it( 'retains Simple sites whose options omit software_version and classifies them', () => {
 		const result = transformSitesResponse( [ simpleBusinessSite(), freeSite() ] );
 

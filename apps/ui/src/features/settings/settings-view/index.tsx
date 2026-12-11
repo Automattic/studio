@@ -34,6 +34,7 @@ import {
 	getSiteConfirmationSettingLabel,
 } from '@/data/site-confirmations';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { AutomaticCheckpointsRow } from '../automatic-checkpoints-row';
 import { SettingsHelpLink } from '../settings-help-link';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
@@ -221,21 +222,7 @@ function PreferencesPanel( {
 						onChange={ ( locale ) => onChange( { locale } ) }
 					/>
 				</SettingsRow>
-				{ connector.capabilities.checkpoints && (
-					<SettingsRow
-						settingId="checkpoints-enabled"
-						title={ __( 'Save checkpoints automatically' ) }
-						description={ __(
-							'Saves each site before a chat message, pull or import, so you can restore it. Kept for 30 days.'
-						) }
-					>
-						<SettingsToggle
-							label={ __( 'Save checkpoints automatically' ) }
-							checked={ data.checkpointsEnabled }
-							onChange={ ( checkpointsEnabled ) => onChange( { checkpointsEnabled } ) }
-						/>
-					</SettingsRow>
-				) }
+				{ connector.capabilities.checkpoints && <AutomaticCheckpointsRow /> }
 				{ connector.capabilities.localMachine && (
 					<>
 						{ data.reprintPull !== undefined && (

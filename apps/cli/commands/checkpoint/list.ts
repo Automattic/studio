@@ -15,7 +15,7 @@ function describeOrigin( origin: Checkpoint[ 'origin' ] ): string {
 		case 'prompt':
 			return origin.prompt;
 		case 'manual':
-			return origin.name ?? __( 'Saved by hand' );
+			return origin.name?.trim() || __( 'Manual checkpoint' );
 		case 'pull':
 			return __( 'Before pull' );
 		case 'import':

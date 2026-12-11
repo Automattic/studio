@@ -248,9 +248,30 @@ describe( 'Add site › Import', () => {
 		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
 		await submit( 'Add site' );
 		expect(
-			await within( dialog ).findByRole( 'button', { name: 'Adding site Add site' } )
+			within( dialog ).getByRole( 'button', { name: 'Adding site Add site' } )
 		).toBeVisible();
-		expect( await within( dialog ).findByRole( 'button', { name: /^Back$/ } ) ).toBeVisible();
+		expect( within( dialog ).getByRole( 'button', { name: /^Back$/ } ) ).toBeVisible();
+	} );
+
+	it( 'shows a retry as under way at once while the folder is proposed again', async () => {
+		const { connector, dialog, submit } = await setup();
+		const generate = connector.generateProposedSitePath.getMockImplementation()!;
+		connector.generateProposedSitePath.mockImplementation( async ( ...args ) => {
+			await new Promise( ( resolve ) => setTimeout( resolve, 150 ) );
+			return generate( ...args );
+		} );
+		connector.getFilePath.mockRejectedValueOnce( new Error( 'Upload failed' ) );
+		await submit();
+		expect(
+			await within( dialog ).findByText( 'WordPress Studio could not access this backup.' )
+		).toBeVisible();
+
+		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
+		await submit( 'Add site' );
+		expect(
+			within( dialog ).getByRole( 'button', { name: 'Adding site Add site' } )
+		).toBeVisible();
+		await waitFor( () => expect( connector.getFilePath ).toHaveBeenCalledTimes( 2 ) );
 	} );
 
 	it( 'ignores a second submit while the import is under way', async () => {
@@ -269,7 +290,7 @@ describe( 'Add site › Import', () => {
 		await submit();
 		expect( await screen.findByText( 'Couldn’t create site: My Store' ) ).toBeVisible();
 		expect( within( dialog ).queryByRole( 'alert' ) ).not.toBeInTheDocument();
-		await waitFor( () => expect( within( dialog ).getByLabelText( 'Site name' ) ).toBeEnabled() );
+		expect( within( dialog ).getByLabelText( 'Site name' ) ).toBeEnabled();
 	} );
 
 	it.each( [

@@ -628,6 +628,11 @@ describe( 'CreateSiteForm path', () => {
 		fireEvent.change( siteName(), { target: { value: 'My site' } } );
 		expect( submitButton() ).toBeEnabled();
 		fireEvent.click( submitButton() );
+		expect( screen.getByRole( 'button', { name: 'Adding site Add site' } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+		expect( screen.getByRole( 'button', { name: 'Advanced' } ) ).toBeDisabled();
 		expect( onSubmit ).not.toHaveBeenCalled();
 		await pending.resolve( { path: '/sites/my-site', isEmpty: true, isWordPress: false } );
 		await waitFor( () =>
@@ -635,6 +640,25 @@ describe( 'CreateSiteForm path', () => {
 				expect.objectContaining( { path: '/sites/my-site' } )
 			)
 		);
+		expect( submitButton() ).toHaveAccessibleName( 'Add site' );
+	} );
+
+	it( 'cancels a queued submit, and its loading state, when the form is edited', async () => {
+		const pending = deferred< ProposedPath >();
+		const connector = createFakeConnector();
+		connector.generateProposedSitePath.mockReturnValue( pending.promise );
+		const { onSubmit } = await renderForm( {}, connector );
+		fireEvent.change( siteName(), { target: { value: 'My site' } } );
+		fireEvent.click( submitButton() );
+		expect( submitButton() ).toHaveAccessibleName( 'Adding site Add site' );
+		fireEvent.change( siteName(), { target: { value: 'My other site' } } );
+		expect( submitButton() ).toHaveAccessibleName( 'Add site' );
+		expect( submitButton() ).toBeEnabled();
+		await pending.resolve( { path: '/sites/my-other-site', isEmpty: true, isWordPress: false } );
+		advanced();
+		await waitFor( () => expect( localPath() ).toHaveAttribute( 'title', '/sites/my-other-site' ) );
+		expect( submitButton() ).toHaveAccessibleName( 'Add site' );
+		expect( onSubmit ).not.toHaveBeenCalled();
 	} );
 
 	it( 'keeps a chosen folder over a generated one still pending', async () => {

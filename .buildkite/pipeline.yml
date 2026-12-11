@@ -8,6 +8,12 @@ env:
 
 e2e_config: &e2e_config
   timeout_in_minutes: 100
+  retry: &retry_killed_command
+    automatic:
+      # On the mac agents, a signal sometimes kills the job's shell once the tests have passed,
+      # and the job exits with 255. A test failure exits with 1 and is not retried.
+      - exit_status: 255
+        limit: 1
   command: bash .buildkite/commands/run-e2e-tests.sh "{{matrix.platform}}" "{{matrix.arch}}"
   artifact_paths:
     - test-results/**/*.zip
@@ -208,9 +214,9 @@ steps:
       - label: CLI E2E Tests on {{matrix}}
         key: cli_e2e_tests_mac_windows
         command: bash .buildkite/commands/run-cli-e2e-tests.sh "{{matrix}}"
+        retry: *retry_killed_command
         artifact_paths:
           - test-results/daemon-logs/**/*.log
-          - test-results/diag/*.log
         agents:
           queue: "{{matrix}}"
         timeout_in_minutes: 30
@@ -218,18 +224,6 @@ steps:
         matrix:
           - mac
           - windows
-
-      # Temporary: more samples of the mac job, which fails only some of the time.
-      - label: CLI E2E Tests on mac, diagnostics
-        command: bash .buildkite/commands/run-cli-e2e-tests.sh "mac"
-        artifact_paths:
-          - test-results/daemon-logs/**/*.log
-          - test-results/diag/*.log
-        agents:
-          queue: mac
-        timeout_in_minutes: 30
-        plugins: [$CI_TOOLKIT_PLUGIN, $NVM_PLUGIN]
-        parallelism: 5
 
       # Separate from the matrix above: Mac and Windows share queue/plugin
       # defaults that Linux doesn't. Same pattern as the unit-test group.

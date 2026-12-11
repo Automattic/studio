@@ -3,13 +3,6 @@ set -euo pipefail
 
 PLATFORM=${1:-mac}
 
-if [ "$PLATFORM" = "mac" ]; then
-  # Temporary: find what kills this job at the end of the test run.
-  mkdir -p test-results/diag
-  perl .buildkite/commands/diagnose-signals.pl watch $$ "$PWD/test-results/diag" </dev/null >/dev/null 2>&1
-  perl .buildkite/commands/diagnose-signals.pl sampler "$PWD/test-results/diag" </dev/null >/dev/null 2>&1
-fi
-
 echo '--- :package: Install deps'
 if [ "$PLATFORM" = "linux" ]; then
   # Linux runs inside a Docker container with the a8c-ci-toolkit mounted; its

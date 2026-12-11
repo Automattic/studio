@@ -133,7 +133,6 @@ export function CreateSiteForm( {
 	const [ isNameEdited, setIsNameEdited ] = useState( draft?.name !== undefined );
 	const [ isNameFocused, setIsNameFocused ] = useState( false );
 	const [ isSubmitQueued, setIsSubmitQueued ] = useState( false );
-	const isBusy = !! isSubmitting || isSubmitQueued;
 	const name = data.name.trim() || suggestedName || '';
 
 	useEffect( () => {
@@ -276,6 +275,17 @@ export function CreateSiteForm( {
 			attention: advancedAttention,
 		} );
 	}
+	// `isPathPending` is deliberately absent from `canSubmit`: it toggles on
+	// every keystroke of the name field while the path auto-gen resolves, and
+	// disabling the submit button on it makes the button blink. Submits that
+	// land inside that window are queued and fired once the path resolves;
+	// a queued submit looks like a real one, so the click gets feedback.
+	const canSubmit =
+		! nameError && ! pathError && ! errorCount && ! isSubmitting && ! isSubmitDisabled;
+	// A queued submit shows as under way only while it can still fire: once the path
+	// resolves with an error, the error and the idle button appear in the same render.
+	const isQueuedVisible = isSubmitQueued && ( data.isPathPending || canSubmit );
+	const isBusy = !! isSubmitting || isQueuedVisible;
 	const showAdvanced =
 		! isBusy &&
 		( advanced.open || ( advancedAttention !== advanced.attention && !! advancedAttention ) );
@@ -311,13 +321,6 @@ export function CreateSiteForm( {
 		} );
 	}, [ data, onDraftChange ] );
 
-	// `isPathPending` is deliberately absent from `canSubmit`: it toggles on
-	// every keystroke of the name field while the path auto-gen resolves, and
-	// disabling the submit button on it makes the button blink. Submits that
-	// land inside that window are queued and fired once the path resolves;
-	// a queued submit looks like a real one, so the click gets feedback.
-	const canSubmit =
-		! nameError && ! pathError && ! errorCount && ! isSubmitting && ! isSubmitDisabled;
 
 	const submitForm = () => {
 		onSubmit( getSubmittedValues( data, suggestedName ) );
@@ -545,7 +548,7 @@ export function CreateSiteForm( {
 				variant="accent"
 				type="submit"
 				form={ formId }
-				disabled={ ! canSubmit || isSubmitQueued }
+				disabled={ ! canSubmit || isQueuedVisible }
 				loadingMode="replace"
 				loading={ isBusy }
 				loadingAnnouncement={ submittingLabel }

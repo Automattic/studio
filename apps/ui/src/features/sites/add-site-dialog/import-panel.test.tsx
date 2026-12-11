@@ -170,7 +170,7 @@ describe( 'Add site › Import', () => {
 		await waitFor( () =>
 			expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'My Edited Store' )
 		);
-		expect( within( dialog ).getByText( 'another-backup.zip' ) ).toBeVisible();
+		expect( await within( dialog ).findByText( 'another-backup.zip' ) ).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: 'Add site' } ) ).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) ).toBeVisible();
 	} );
@@ -248,9 +248,9 @@ describe( 'Add site › Import', () => {
 		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
 		await submit( 'Add site' );
 		expect(
-			within( dialog ).getByRole( 'button', { name: 'Adding site Add site' } )
+			await within( dialog ).findByRole( 'button', { name: 'Adding site Add site' } )
 		).toBeVisible();
-		expect( within( dialog ).getByRole( 'button', { name: /^Back$/ } ) ).toBeVisible();
+		expect( await within( dialog ).findByRole( 'button', { name: /^Back$/ } ) ).toBeVisible();
 	} );
 
 	it( 'ignores a second submit while the import is under way', async () => {
@@ -269,7 +269,7 @@ describe( 'Add site › Import', () => {
 		await submit();
 		expect( await screen.findByText( 'Couldn’t create site: My Store' ) ).toBeVisible();
 		expect( within( dialog ).queryByRole( 'alert' ) ).not.toBeInTheDocument();
-		expect( within( dialog ).getByLabelText( 'Site name' ) ).toBeEnabled();
+		await waitFor( () => expect( within( dialog ).getByLabelText( 'Site name' ) ).toBeEnabled() );
 	} );
 
 	it.each( [

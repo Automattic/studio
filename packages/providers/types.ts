@@ -586,7 +586,11 @@ export interface LiveSiteAccess {
 	url: string;
 	// A folder for drafts, such as post content to hand WP-CLI, which the site doesn't serve.
 	drafts: string;
-	wpCli( args: string[] ): Promise< { exitCode: number; stdout: string; stderr: string } >;
+	// With `io.stdout`, the output goes there instead of `stdout`.
+	wpCli(
+		args: string[],
+		io?: { stdin?: ReadableStream< Uint8Array >; stdout?: WritableStream< Uint8Array > }
+	): Promise< { exitCode: number; stdout: string; stderr: string } >;
 	files: LiveSiteFiles;
 	close(): Promise< void >;
 }

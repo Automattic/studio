@@ -313,6 +313,7 @@ it( 'sorts the combined list and searches by a live domain', async () => {
 } );
 
 it( 'filters each section independently and keeps Local sites visible when paginating Live sites', async () => {
+	const user = userEvent.setup();
 	const connector = createFakeConnector(
 		{
 			sites: [ ...sites, makeSite( { id: 'clients-local', name: 'Client copy' } ) ],
@@ -363,22 +364,44 @@ it( 'filters each section independently and keeps Local sites visible when pagin
 	renderApp( { connector, path: '/sites/a' } );
 	main = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 	clients = within( await screen.findByRole( 'group', { name: 'Clients' } ) );
-	expect( main.getByRole( 'button', { name: 'Options for Sites' } ) ).toHaveAccessibleDescription(
+	expect( main.getByRole( 'button', { name: 'Filter sites' } ) ).toHaveAccessibleDescription(
 		'Local'
 	);
+	const clientFilter = clients.getByRole( 'button', { name: 'Filter sites in Clients' } );
+	expect( clientFilter ).toHaveAccessibleDescription( 'Live' );
+	expect( main.queryByRole( 'button', { name: 'Search sites' } ) ).not.toBeInTheDocument();
 	expect(
-		clients.getByRole( 'button', { name: 'Options for Clients' } )
-	).toHaveAccessibleDescription( 'Live' );
+		clients.queryByRole( 'button', { name: 'Search sites in Clients' } )
+	).not.toBeInTheDocument();
 	fireEvent.click( main.getByRole( 'button', { name: 'Options for Sites' } ) );
 	const localFilter = await screen.findByRole( 'menuitem', { name: 'Filter by' } );
 	expect( within( localFilter ).getByText( 'Local' ) ).toBeVisible();
 	expect( localFilter ).toHaveAccessibleDescription( 'Local' );
 	fireEvent.click( localFilter );
-	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'All sites' } ) );
+	const reset = await screen.findByRole( 'menuitem', { name: 'Reset filter' } );
+	expect( reset.nextElementSibling ).toHaveRole( 'separator' );
+	fireEvent.click( reset );
+	expect( main.getByRole( 'button', { name: 'Search sites' } ) ).toBeInTheDocument();
+	expect( clientFilter ).toHaveAccessibleDescription( 'Live' );
 	fireEvent.click( main.getByRole( 'button', { name: 'Options for Sites' } ) );
 	const clearedFilter = await screen.findByRole( 'menuitem', { name: 'Filter by' } );
 	expect( clearedFilter ).not.toHaveAccessibleDescription();
 	expect( within( clearedFilter ).queryByText( 'Local' ) ).not.toBeInTheDocument();
+	await user.keyboard( '{Escape}' );
+
+	clientFilter.focus();
+	await user.keyboard( '{Enter}' );
+	const filterMenu = within(
+		await screen.findByRole( 'menu', { name: 'Filter sites in Clients' } )
+	);
+	expect( filterMenu.getByRole( 'menuitemradio', { name: 'Live' } ) ).toBeChecked();
+	await user.keyboard( '{Escape}' );
+	await waitFor( () => expect( clientFilter ).toHaveFocus() );
+	await user.keyboard( '{Enter}{Home}{Enter}' );
+	await waitFor( () =>
+		expect( clients.getByRole( 'button', { name: 'Search sites in Clients' } ) ).toHaveFocus()
+	);
+	expect( clients.getByRole( 'button', { name: 'Client copy' } ) ).toBeVisible();
 } );
 
 it.each( [ 'Settings', 'Command palette' ] )(
@@ -400,7 +423,9 @@ it.each( [ 'Settings', 'Command palette' ] )(
 		const liveFilter = await screen.findByRole( 'menuitemradio', { name: 'Live' } );
 		fireEvent.click( liveFilter );
 		await waitFor( () => expect( liveFilter ).not.toBeInTheDocument() );
-		expect( options() ).toHaveAccessibleDescription( 'Live' );
+		expect( group.getByRole( 'button', { name: 'Filter sites' } ) ).toHaveAccessibleDescription(
+			'Live'
+		);
 
 		if ( entry === 'Settings' ) {
 			act( () => history.push( '/sites/a?settings=general' ) );
@@ -422,7 +447,7 @@ it.each( [ 'Settings', 'Command palette' ] )(
 			fireEvent.click( await screen.findByRole( 'option', { name: 'Reset interface' } ) );
 		}
 
-		await waitFor( () => expect( options() ).not.toHaveAccessibleDescription() );
+		expect( await group.findByRole( 'button', { name: 'Search sites' } ) ).toBeVisible();
 		fireEvent.click( options() );
 		const filter = await screen.findByRole( 'menuitem', { name: 'Filter by' } );
 		expect( filter ).not.toHaveAccessibleDescription();

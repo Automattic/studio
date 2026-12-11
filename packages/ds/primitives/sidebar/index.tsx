@@ -160,8 +160,8 @@ export function SidebarMenuLabel( {
 
 /**
  * A row's trailing icon buttons, over its button's end. With `showOnHover` they
- * show while the row is hovered, focused or has its menu open. Busy buttons and
- * buttons with `data-always-visible` keep their slot when the row is idle.
+ * show only while the row is hovered, focused or has its menu open, apart from a
+ * busy one; the button makes room for them while they show.
  */
 export function SidebarMenuActions( {
 	showOnHover = false,

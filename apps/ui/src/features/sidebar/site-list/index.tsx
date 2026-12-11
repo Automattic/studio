@@ -13,7 +13,7 @@ import {
 	ThumbnailPreviewCard,
 	ThumbnailTooltipImage,
 } from '@studio/ds';
-import { CollapseAllIcon, SearchIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
+import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
@@ -75,6 +75,7 @@ import {
 } from './sidebar-collections';
 import { SiteListGroup } from './sidebar-group';
 import { SidebarReorderableList } from './sidebar-reorderable-list';
+import { SiteSearchOrFilter } from './site-filters';
 import { SiteSection } from './site-section';
 import { getSiteRowName, sortSidebarSites } from './site-order';
 import { PinnedSortMenu } from './sort-menu';
@@ -699,6 +700,8 @@ export function SiteList( {
 
 	const renderSiteGroupActions = ( section?: SidebarSection ) => {
 		const name = section?.name ?? __( 'Sites' );
+		const filter = getFilter( section?.id );
+		const updateFilter = ( value: SiteFilter ) => setFilter( value, section?.id );
 		const sorts = section
 			? sidebarSectionSort
 				? {
@@ -729,8 +732,8 @@ export function SiteList( {
 				<SiteGroupMenu
 					name={ name }
 					sorts={ sorts }
-					filter={ getFilter( section?.id ) }
-					onFilter={ remoteChats ? ( filter ) => setFilter( filter, section?.id ) : undefined }
+					filter={ filter }
+					onFilter={ remoteChats ? updateFilter : undefined }
 					onCreate={
 						customSections
 							? () =>
@@ -760,11 +763,11 @@ export function SiteList( {
 						onClick={ collapseAll }
 					/>
 				) }
-				<SidebarIconButton
-					icon={ <SearchIcon /> }
-					label={ section ? sprintf( __( 'Search sites in %s' ), name ) : __( 'Search sites' ) }
-					className={ styles.groupHoverAction }
-					onClick={ () => setCommandPaletteOpen( section ? { sectionId: section.id } : 'sites' ) }
+				<SiteSearchOrFilter
+					sectionName={ section?.name }
+					filter={ filter }
+					onChange={ updateFilter }
+					onSearch={ () => setCommandPaletteOpen( section ? { sectionId: section.id } : 'sites' ) }
 				/>
 				<SidebarIconButton
 					icon={ <PlusIcon /> }

@@ -9,7 +9,7 @@ import {
 	Menu,
 	ToolbarButton,
 } from '@studio/ds';
-import { ChevronDownIcon, ExternalLinkIcon, SiteGlobeIcon, TrashIcon } from '@studio/ds/icons';
+import { ChevronDownIcon, CloudIcon, ExternalLinkIcon, TrashIcon } from '@studio/ds/icons';
 import { getProvider, parseRemoteSite } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -180,7 +180,7 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 						/>
 					}
 				>
-					<SiteGlobeIcon data-icon="inline-start" />
+					<CloudIcon data-icon="inline-start" />
 					<span className={ styles.liveSiteName }>{ name }</span>
 					<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 				</Menu.Trigger>

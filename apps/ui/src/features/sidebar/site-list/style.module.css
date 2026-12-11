@@ -99,26 +99,6 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	color: var( --sidebar-site-live );
 }
 
-.liveSiteMenuIcon {
-	display: none;
-}
-
-.site:has(
-		> .siteRow:is( :hover, [data-popup-open] ),
-		> .siteRow :focus-visible,
-		> .siteActions:hover,
-		> .siteActions :is( :focus-visible, [data-popup-open] )
-	)
-	> .siteActions {
-	.liveSiteIcon {
-		display: none;
-	}
-
-	.liveSiteMenuIcon {
-		display: block;
-	}
-}
-
 .needsInputBadge {
 	background-color: transparent;
 	color: var( --accent );
@@ -239,13 +219,12 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 
 .groupHeader:hover .groupHoverAction,
 .groupHeader:has( :focus-visible ) .groupHoverAction,
-.groupHoverAction[aria-expanded='true'],
-.groupHoverAction[data-filtered] {
+.groupHoverAction[aria-expanded='true'] {
 	opacity: 1;
 	pointer-events: auto;
 }
 
-.groupHoverAction[data-filtered] {
+.activeGroupFilter {
 	color: var( --foreground );
 }
 

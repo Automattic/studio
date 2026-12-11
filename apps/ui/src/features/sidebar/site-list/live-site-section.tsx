@@ -10,7 +10,6 @@ import {
 import {
 	CloudIcon,
 	EllipsisVerticalIcon,
-	GlobeIcon,
 	SquarePenIcon,
 	TriangleAlertIcon,
 } from '@studio/ds/icons';
@@ -109,7 +108,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 							data-needs-input={ needsInput || undefined }
 							onClick={ handleOpenSite }
 						>
-							<GlobeIcon />
+							<CloudIcon className={ styles.liveSiteIcon } />
 							<div className={ styles.siteText }>
 								<SidebarMenuLabel
 									render={ <button type="button" /> }
@@ -171,15 +170,9 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 						render={
 							<SidebarIconButton
 								size="compact"
-								icon={
-									<>
-										<CloudIcon className={ styles.liveSiteIcon } />
-										<EllipsisVerticalIcon className={ styles.liveSiteMenuIcon } />
-									</>
-								}
+								icon={ <EllipsisVerticalIcon /> }
 								label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
 								tooltipLabel={ __( 'Site menu' ) }
-								data-always-visible
 								{ ...actions.shortcuts }
 							/>
 						}

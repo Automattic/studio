@@ -13,7 +13,7 @@ import { EllipsisVerticalIcon, PencilIcon, PlusIcon, TrashIcon } from '@studio/d
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState, type ComponentProps } from 'react';
 import type { SiteFilter } from '@/data/use-sidebar-view';
-import { getSiteFilterLabel, SiteFilterMenu } from './site-filters';
+import { SiteFilterMenu } from './site-filters';
 import { SiteSortMenuItems } from './sort-menu';
 import styles from './style.module.css';
 
@@ -45,8 +45,6 @@ export function SiteGroupMenu( {
 							className={ styles.groupHoverAction }
 							icon={ <EllipsisVerticalIcon /> }
 							label={ sprintf( __( 'Options for %s' ), name ) }
-							data-filtered={ filter !== 'all' || undefined }
-							aria-description={ filter !== 'all' ? getSiteFilterLabel( filter ) : undefined }
 						/>
 					}
 				/>

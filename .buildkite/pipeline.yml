@@ -405,6 +405,7 @@ steps:
             # TODO: restore the Buildkite npm cache used on Mac/Windows. The
             # toolkit's cache helpers live on the host, so wiring them around a
             # Docker step needs extra plumbing or a persistent agent volume.
+            export STUDIO_DOWNLOAD_CACHE_DIR="$$PWD/vendor/studio-downloads"
             npm ci --unsafe-perm --no-audit --no-progress --maxsockets 1
 
             node ./scripts/prepare-dev-build-version.mjs

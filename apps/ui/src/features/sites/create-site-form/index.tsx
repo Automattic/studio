@@ -71,6 +71,8 @@ interface CreateSiteFormProps {
 	suggestedName?: string;
 	existingDomainNames: string[];
 	onSubmit: ( values: CreateSiteFormValues ) => void;
+	submitLabel?: string;
+	submittingLabel?: string;
 	isSubmitting?: boolean;
 	isSubmitDisabled?: boolean;
 	requiresCustomDomain?: boolean;
@@ -84,7 +86,6 @@ interface CreateSiteFormProps {
 	requiresEmptyPath?: boolean;
 	requiresExistingPath?: boolean;
 	resetPathKey?: number;
-	folderDescription?: string;
 	onFolderChange?: ( folder: SelectedSiteFolder ) => void;
 	// The fields edited in an earlier opening of the form, restored as edits.
 	draft?: CreateSiteFormDraft;
@@ -97,6 +98,8 @@ export function CreateSiteForm( {
 	suggestedName,
 	existingDomainNames,
 	onSubmit,
+	submitLabel = __( 'Add site' ),
+	submittingLabel = __( 'Adding site' ),
 	isSubmitting,
 	isSubmitDisabled,
 	requiresCustomDomain,
@@ -108,7 +111,6 @@ export function CreateSiteForm( {
 	requiresEmptyPath,
 	requiresExistingPath,
 	resetPathKey,
-	folderDescription,
 	onFolderChange,
 	draft,
 	onDraftChange,
@@ -192,6 +194,7 @@ export function CreateSiteForm( {
 		requiresEmptyPath,
 		requiresExistingPath
 	);
+
 	const previousResetKey = useRef( resetPathKey );
 	useEffect( () => {
 		if ( previousResetKey.current === resetPathKey ) return;
@@ -542,10 +545,10 @@ export function CreateSiteForm( {
 				disabled={ ! canSubmit }
 				loadingMode="replace"
 				loading={ isSubmitting }
-				loadingAnnouncement={ __( 'Adding site' ) }
+				loadingAnnouncement={ submittingLabel }
 				data-testid="create-site-submit"
 			>
-				{ __( 'Add site' ) }
+				{ submitLabel }
 			</Button>
 		</>
 	);
@@ -573,7 +576,6 @@ export function CreateSiteForm( {
 						error={ pathError }
 						requiresEmptyPath={ requiresEmptyPath }
 						requiresExistingPath={ requiresExistingPath }
-						description={ folderDescription }
 						disabled={ isSubmitting }
 						onChange={ handleChange }
 					/>

@@ -109,25 +109,26 @@ describe( 'resizable sidebar', () => {
 
 	it( 'resizes with the keyboard, clamps bounds, and persists its width', async () => {
 		const { unmount } = await setup();
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '272' );
+		expect( handle() ).toHaveAttribute( 'aria-valuemin', '260' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '260' );
 		fireEvent.keyDown( handle(), { key: 'ArrowRight' } );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '288' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '276' );
 		unmount();
 		await setup();
 		const restored = handle();
-		expect( restored ).toHaveAttribute( 'aria-valuenow', '288' );
+		expect( restored ).toHaveAttribute( 'aria-valuenow', '276' );
 		fireEvent.keyDown( restored, { key: 'Home' } );
 		fireEvent.keyDown( restored, { key: 'ArrowLeft' } );
-		expect( restored ).toHaveAttribute( 'aria-valuenow', '264' );
+		expect( restored ).toHaveAttribute( 'aria-valuenow', '260' );
 		fireEvent.keyDown( restored, { key: 'ArrowRight', shiftKey: true } );
-		expect( restored ).toHaveAttribute( 'aria-valuenow', '304' );
+		expect( restored ).toHaveAttribute( 'aria-valuenow', '300' );
 		fireEvent.keyDown( restored, { key: 'End' } );
 		expect( restored ).toHaveAttribute( 'aria-valuenow', '320' );
 	} );
 
 	it.each( [
-		{ stored: null, expected: '272' },
-		{ stored: '240', expected: '264' },
+		{ stored: null, expected: '260' },
+		{ stored: '240', expected: '260' },
 		{ stored: '288', expected: '288' },
 	] )(
 		'restores the preferred $expected px width after narrowing the window',
@@ -150,7 +151,7 @@ describe( 'resizable sidebar', () => {
 		await setup();
 		resize( 1280 );
 		fireEvent.click( toggle() );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '272' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '260' );
 	} );
 
 	it( 'closes on a double-click and keeps its width when reopened', async () => {
@@ -159,7 +160,7 @@ describe( 'resizable sidebar', () => {
 		fireEvent.mouseDown( handle(), { detail: 2 } );
 		expect( screen.queryByRole( 'separator', { name: 'Resize sidebar' } ) ).not.toBeInTheDocument();
 		fireEvent.click( toggle() );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '288' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '276' );
 	} );
 
 	it( 'keeps the workspace toggle focused when collapsing and reopening the sidebar', async () => {
@@ -177,17 +178,19 @@ describe( 'resizable sidebar', () => {
 
 	it( 'stays collapsed across restarts until the interface is reset', async () => {
 		const { unmount } = await setup();
+		fireEvent.keyDown( handle(), { key: 'ArrowRight' } );
 		fireEvent.click( toggle() );
 		unmount();
 		await setup();
 		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
 		act( () => resetPanelLayout() );
 		expect( toggle() ).toHaveAccessibleName( 'Hide sidebar' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '260' );
 	} );
 
 	it( 'retains width but resets scroll after collapsing and reopening', async () => {
 		await setup();
-		fireEvent.mouseDown( handle(), { button: 0, clientX: 272 } );
+		fireEvent.mouseDown( handle(), { button: 0, clientX: 260 } );
 		fireEvent.mouseUp( document, { clientX: 320 } );
 		expect( handle() ).toHaveAttribute( 'aria-valuenow', '320' );
 		const sidebar = screen
@@ -203,11 +206,11 @@ describe( 'resizable sidebar', () => {
 
 	it( 'clamps a drag to the maximum and ignores non-primary buttons', async () => {
 		await setup();
-		fireEvent.mouseDown( handle(), { button: 2, clientX: 272 } );
+		fireEvent.mouseDown( handle(), { button: 2, clientX: 260 } );
 		fireEvent.mouseUp( document, { clientX: 900 } );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '272' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '260' );
 		expect( localStorage.getItem( SIDEBAR_PANEL_STORAGE_KEY ) ).toBeNull();
-		fireEvent.mouseDown( handle(), { button: 0, clientX: 272 } );
+		fireEvent.mouseDown( handle(), { button: 0, clientX: 260 } );
 		fireEvent.mouseUp( document, { clientX: 900 } );
 		expect( handle() ).toHaveAttribute( 'aria-valuenow', '320' );
 	} );
@@ -218,9 +221,9 @@ describe( 'resizable sidebar', () => {
 		await setup();
 		fireEvent.mouseDown( handle(), { button: 0, clientX: 500 } );
 		fireEvent.mouseUp( document, { clientX: 460 } );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '312' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '300' );
 		fireEvent.keyDown( handle(), { key: 'ArrowLeft' } );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '328' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '316' );
 	} );
 } );
 
@@ -243,18 +246,17 @@ describe( 'overlay sidebar', () => {
 	);
 
 	it( 'overlays the content below the docking width', async () => {
-		localStorage.setItem( SIDEBAR_PANEL_STORAGE_KEY, '264' );
-		resize( 983 );
+		resize( 979 );
 		await setup();
 		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
 		fireEvent.click( toggle() );
 		expect( screen.queryByRole( 'separator', { name: 'Resize sidebar' } ) ).not.toBeInTheDocument();
-		resize( 984 );
+		resize( 980 );
 		expect( screen.queryByRole( 'separator', { name: 'Resize sidebar' } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).toBeInTheDocument();
 		fireEvent.click( toggle() );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '264' );
-		resize( 983 );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '260' );
+		resize( 979 );
 		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
 	} );
 

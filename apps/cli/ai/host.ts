@@ -14,7 +14,6 @@ import wpcomXhrRequest from '@studio/common/lib/wpcom-xhr-request-factory';
 import { listAccountSites, openLiveSite } from '@studio/common/sites/remote-sites';
 import { getProviderSites, parseRemoteSite, SITES_PROVIDER_IDS } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
-import { __ } from '@wordpress/i18n';
 import { getStudioUserAgent, resolveImageGenerator } from 'cli/ai/auth';
 import { runCommand as runDomainAddCommand } from 'cli/commands/domain/add';
 import { runCommand as runDomainCheckCommand } from 'cli/commands/domain/check';
@@ -54,7 +53,8 @@ import { parseSyncOptions } from 'cli/lib/sync-api';
 import { recordTracksEvent, withTracksProps } from 'cli/lib/tracks';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { coerceWpVersionOption, resolveReleasedWpVersion } from 'cli/lib/wp-version-option';
-import { Logger, LoggerError } from 'cli/logger';
+import { authRequiredError } from 'cli/lib/wpcom-auth';
+import { Logger } from 'cli/logger';
 import type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/node';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
@@ -210,9 +210,7 @@ export const cliAgentHost: StudioAgentHost = {
 		list: async ( site ) => {
 			const token = await readAuthToken();
 			if ( ! token ) {
-				throw new LoggerError(
-					__( 'Authentication required. Please log in with `studio auth login`.' )
-				);
+				throw authRequiredError();
 			}
 			return getSnapshotsFromConfig( token.id, site.path );
 		},
@@ -269,9 +267,7 @@ export const cliAgentHost: StudioAgentHost = {
 		request: async ( method, path, query, body ) => {
 			const token = await readAuthToken();
 			if ( ! token?.accessToken ) {
-				throw new Error(
-					'Not logged in to WordPress.com. Ask the user to log in with `studio auth login`.'
-				);
+				throw authRequiredError();
 			}
 			const wpcom = wpcomFactory( token.accessToken, wpcomXhrRequest );
 			switch ( method ) {
@@ -300,16 +296,18 @@ export const cliAgentHost: StudioAgentHost = {
 		list: async ( remoteSite ) =>
 			( await runDomainListCommand( { remoteSite, sitePath: STUDIO_SITES_ROOT } ) ).domains,
 		add: ( domain, options, onProgress, tracks ) =>
-			runDomainAddCommand( {
-				domain,
-				...options,
-				sitePath: STUDIO_SITES_ROOT,
-				logger: new Logger( { onProgress } ),
-				attribution: {
-					source: tracks?.client ?? 'studio-code',
-					aiSessionId: tracks?.ai_session_id,
-				},
-			} ),
+			withTracksProps( tracks, () =>
+				runDomainAddCommand( {
+					domain,
+					...options,
+					sitePath: STUDIO_SITES_ROOT,
+					logger: new Logger( { onProgress } ),
+					attribution: {
+						source: tracks?.client ?? 'studio-code',
+						aiSessionId: tracks?.ai_session_id,
+					},
+				} )
+			),
 		setPrimary: async ( domain, remoteSite ) => {
 			await runDomainPrimaryCommand( { domain, remoteSite, sitePath: STUDIO_SITES_ROOT } );
 		},

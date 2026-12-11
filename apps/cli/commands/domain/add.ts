@@ -13,6 +13,7 @@ import {
 	wpcomDomains,
 } from 'cli/lib/domains';
 import { password, select } from 'cli/lib/prompts';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import type { DomainAvailability, DomainKind, DomainOrder } from '@studio/providers';
@@ -142,6 +143,11 @@ export async function runCommand( options: {
 				...( options.attribution ?? { source: 'studio-cli' } ),
 			} )
 		);
+		await recordTracksEvent( TRACKS_EVENTS.DOMAIN_CHECKOUT, {
+			kind,
+			on_its_own: ! cart,
+			free: kind === 'register' && !! availability.free,
+		} );
 		const priced = kind !== 'connect';
 		return {
 			domain: availability.domain,

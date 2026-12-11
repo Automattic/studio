@@ -26,7 +26,7 @@ export function PreviewOverwriteConfirmation( {
 	if ( ! overwrite ) return null;
 	return (
 		<AlertDialog open onOpenChange={ ( next ) => ! next && onCancel() }>
-			<DialogContent layout="confirmation" initialFocus={ cancel } finalFocus={ returnFocus }>
+			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ returnFocus }>
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(

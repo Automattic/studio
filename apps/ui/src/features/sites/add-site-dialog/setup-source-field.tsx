@@ -22,7 +22,7 @@ import styles from './style.module.css';
 
 export function SetupSourceField( { disabled = false }: { disabled?: boolean } ) {
 	const labelId = useId();
-	const { source, setSource, browseBlueprints, onFile, onFolder, removeFolder, isBlueprintValid } =
+	const { source, clearSetupSource, browseBlueprints, onFile, onFolder, isBlueprintValid } =
 		useAddSite();
 	const connector = useConnector();
 	const [ choosing, setChoosing ] = useState( false );
@@ -132,7 +132,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 								variant="inline-text"
 								size="inline"
 								disabled={ disabled }
-								onClick={ removeFolder }
+								onClick={ clearSetupSource }
 							>
 								{ __( 'Remove' ) }
 							</Button>
@@ -150,7 +150,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 									label={ __( 'Remove Blueprint' ) }
 									size="compact"
 									disabled={ disabled }
-									onClick={ () => setSource( { type: 'blank' } ) }
+									onClick={ clearSetupSource }
 								/>
 							</div>
 						) : (
@@ -167,13 +167,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 											? __( 'Choose…' )
 											: __( 'Choose file' ) }
 									</Menu.Item>
-									<Menu.Item
-										onClick={ () => {
-											setSource( { type: 'blank' } );
-										} }
-									>
-										{ __( 'Start blank' ) }
-									</Menu.Item>
+									<Menu.Item onClick={ clearSetupSource }>{ __( 'Start blank' ) }</Menu.Item>
 								</Menu.Popup>
 							</Menu.Root>
 						) }

@@ -1,6 +1,7 @@
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
+import { Button } from '@studio/ds';
 import { useReducedMotion } from '@studio/ds/hooks';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { memo, useEffect, useRef, useState } from 'react';
 import { AgentQuestion } from '@/features/chats/session-view/conversation/agent-question/agent-question';
 import { scrollElementIntoViewIfNeeded } from '@/features/chats/session-view/conversation/agent-question/scroll-into-view';
@@ -17,6 +18,9 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	onShowQuestion,
 	onAnswer,
 	onChooseFreeForm,
+	onReply,
+	onQuestionReply,
+	questionReplies,
 	joinedAbove,
 	joinedBelow,
 }: {
@@ -28,6 +32,14 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	onShowQuestion: ( question: string ) => void;
 	onAnswer: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
+	onReply?: ( entryId: string, text: string ) => void;
+	onQuestionReply?: (
+		entryId: string,
+		question: string,
+		answer: string,
+		action: 'draft' | 'send'
+	) => void;
+	questionReplies: ReadonlyMap< string, string >;
 } & Joined ) {
 	const [ drafts, setDrafts ] = useState< Record< string, string[] > >( {} );
 	const prefersReducedMotion = useReducedMotion();
@@ -70,33 +82,63 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 				className={ styles.questionBatch }
 				{ ...joinedAttributes( { joinedAbove, joinedBelow } ) }
 			>
-				{ questions.map( ( question, index ) => (
-					<AgentQuestion
-						key={ question.key }
-						question={ question.question }
-						options={ question.options }
-						multiSelect={ question.multiSelect }
-						isInteractive={ false }
-						pickedLabel={ pickedLabel( question ) }
-						onChooseFreeForm={ () => onChooseFreeForm( question.question ) }
-						joinedAbove={ joinedAbove || index > 0 }
-						joinedBelow={ joinedBelow || index < questions.length - 1 }
-					/>
-				) ) }
+				{ questions.map( ( question, index ) => {
+					const { entryId } = question;
+					const saved = pickedLabel( question );
+					const unanswered =
+						! saved || saved === SKIPPED_QUESTION || saved === STOPPED_WITHOUT_ANSWER;
+					const reply = entryId ? questionReplies.get( entryId ) : undefined;
+					const showOptions = !! onQuestionReply && unanswered && !! question.options.length;
+					const isInteractive = !! entryId && showOptions && ! reply;
+					const selection = drafts[ question.key ];
+					return (
+						<AgentQuestion
+							key={ question.key }
+							entryId={ entryId }
+							question={ question.question }
+							options={ question.options }
+							multiSelect={ question.multiSelect }
+							isInteractive={ isInteractive }
+							showUnansweredOptions={ showOptions }
+							pickedLabel={ unanswered ? reply ?? saved : saved }
+							selectedLabels={ selection }
+							onSelectionChange={ ( labels ) => {
+								if ( question.multiSelect ) {
+									setDrafts( ( previous ) => ( { ...previous, [ question.key ]: labels } ) );
+								}
+								if ( entryId && isInteractive ) {
+									onQuestionReply?.(
+										entryId,
+										question.question,
+										labels.join( ', ' ),
+										question.multiSelect ? 'draft' : 'send'
+									);
+								}
+							} }
+							onChooseFreeForm={ () => entryId && onReply?.( entryId, question.question ) }
+							joinedAbove={ joinedAbove || index > 0 }
+							joinedBelow={ joinedBelow || index < questions.length - 1 }
+						/>
+					);
+				} ) }
 			</div>
 		);
 	}
 
 	const question = questions[ activeIndex ];
 	const saved = pickedLabel( question );
+	const draft = drafts[ question.key ];
 	const selection =
-		drafts[ question.key ] ??
+		draft ??
 		( ! saved || saved === SKIPPED_QUESTION || saved === STOPPED_WITHOUT_ANSWER
 			? []
 			: question.multiSelect
 			? saved.split( ', ' )
 			: [ saved ] );
+	const isBatch = questions.length > 1;
 	const isLastQuestion = activeIndex === questions.length - 1;
+	const canGoNext =
+		! isLastQuestion && pendingAnswers[ question.question ] !== undefined && ! draft?.length;
 	const goToPage = ( index: number ) => {
 		shouldFocusActiveQuestionRef.current = true;
 		onShowQuestion( questions[ index ].question );
@@ -110,10 +152,23 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 		onAnswer( question.question, answer );
 		if ( ! isLastQuestion ) goToPage( activeIndex + 1 );
 	};
+	let forward: { label: string; onClick: () => void; disabled?: boolean } | undefined;
+	if ( canGoNext ) {
+		forward = { label: __( 'Next' ), onClick: () => goToPage( activeIndex + 1 ) };
+	} else if ( question.multiSelect && ( selection.length || ! isBatch ) ) {
+		forward = {
+			label: isLastQuestion ? __( 'Continue' ) : __( 'Next' ),
+			onClick: () => submit( selection.join( ', ' ) ),
+			disabled: ! selection.length,
+		};
+	} else if ( isBatch ) {
+		forward = { label: __( 'Skip' ), onClick: () => submit( SKIPPED_QUESTION ) };
+	}
 
 	const activeQuestion = (
 		<AgentQuestion
 			key={ question.key }
+			entryId={ question.entryId }
 			ref={ activeQuestionRef }
 			tabIndex={ -1 }
 			question={ question.question }
@@ -131,29 +186,15 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 			} }
 			freeFormActive={ freeFormQuestion === question.question }
 			onChooseFreeForm={ () => onChooseFreeForm( question.question ) }
-			onAnswer={ () => submit( selection.length ? selection.join( ', ' ) : SKIPPED_QUESTION ) }
-			onSkip={ () => submit( SKIPPED_QUESTION ) }
-			onBack={ activeIndex > 0 ? () => goToPage( activeIndex - 1 ) : undefined }
-			submitLabel={ isLastQuestion ? __( 'Done' ) : __( 'Next' ) }
-			pager={
-				questions.length > 1 ? (
-					<div
-						className={ styles.questionPager }
-						role="img"
-						aria-label={ sprintf(
-							__( 'Question %1$d of %2$d' ),
-							activeIndex + 1,
-							questions.length
-						) }
-					>
-						{ questions.map( ( item, index ) => (
-							<span
-								key={ item.key }
-								className={ styles.questionDot }
-								data-current={ index === activeIndex || undefined }
-								aria-hidden="true"
-							/>
-						) ) }
+			footer={
+				forward ? (
+					<div className={ styles.questionFooter }>
+						{ activeIndex > 0 ? (
+							<Button onClick={ () => goToPage( activeIndex - 1 ) }>{ __( 'Back' ) }</Button>
+						) : null }
+						<Button disabled={ forward.disabled } onClick={ forward.onClick }>
+							{ forward.label }
+						</Button>
 					</div>
 				) : null
 			}

@@ -692,11 +692,8 @@ describe( 'CreateSiteForm path', () => {
 			isWordPress: true,
 		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Change…' } ) );
-		expect(
-			await screen.findByText(
-				'WordPress Studio will use this WordPress site in place. No files will be moved.'
-			)
-		).toBeVisible();
+		await waitFor( () => expect( localPath() ).toHaveValue( '/sites/wordpress' ) );
+		expect( localPath() ).not.toHaveAttribute( 'aria-describedby' );
 		advanced();
 		expect( screen.queryByLabelText( /Username/ ) ).not.toBeInTheDocument();
 		await waitFor( () =>
@@ -719,11 +716,6 @@ describe( 'CreateSiteForm path', () => {
 		await waitFor( () =>
 			expect( localPath() ).toHaveAccessibleDescription( /Choose an empty folder to use a source/ )
 		);
-		expect(
-			screen.queryByText(
-				'WordPress Studio will use this WordPress site in place. No files will be moved.'
-			)
-		).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Add site' } ) ).toBeDisabled();
 	} );
 

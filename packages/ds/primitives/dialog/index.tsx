@@ -2,14 +2,14 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { createContext, useContext, useEffect, useRef } from 'react';
-import { XIcon } from '../../icons';
+import { WorkspaceNavigationIcon, XIcon } from '../../icons';
 import { IconButton } from '../button';
 import surfaceStyles from '../surface/style.module.css';
 import { registerOpenDialog, replaceOpenDialogs } from './replacement';
 import styles from './style.module.css';
 import type { ComponentProps, ReactNode, Ref } from 'react';
 
-type Layout = 'default' | 'compact' | 'settings' | 'creation' | 'confirmation';
+type Layout = 'default' | 'compact' | 'settings' | 'creation' | 'illustrated';
 
 const DialogRole = createContext< 'dialog' | 'alertdialog' >( 'dialog' );
 
@@ -53,6 +53,25 @@ export function AlertDialog( props: BaseDialog.Root.Props ) {
 export { replaceOpenDialogs };
 export { useHasOpenDialog } from './replacement';
 export const DialogClose = BaseDialog.Close;
+
+export function DialogBackButton( {
+	label = __( 'Back' ),
+	className,
+	...props
+}: Omit< ComponentProps< typeof IconButton >, 'icon' | 'variant' | 'label' > & {
+	label?: string;
+} ) {
+	return (
+		<IconButton
+			variant="muted-ghost"
+			icon={ <WorkspaceNavigationIcon glyph="back" /> }
+			label={ label }
+			tooltipSide="bottom"
+			className={ clsx( styles.panelBack, className ) }
+			{ ...props }
+		/>
+	);
+}
 
 export function DialogDismissButton( {
 	label = __( 'Close' ),
@@ -111,9 +130,15 @@ export function DialogContent( {
 	);
 }
 
-export function DialogHeader( { className, children, ...props }: ComponentProps< 'div' > ) {
+export function DialogHeader( {
+	className,
+	children,
+	illustration,
+	...props
+}: ComponentProps< 'div' > & { illustration?: ReactNode } ) {
 	return (
 		<div data-slot="dialog-header" className={ clsx( styles.header, className ) } { ...props }>
+			{ illustration && <div className={ styles.illustration }>{ illustration }</div> }
 			{ children }
 			<BaseDialog.Close className={ styles.headerClose } render={ <DialogDismissButton /> } />
 		</div>
@@ -152,27 +177,44 @@ export function DialogDescription( {
 /** A panel's top row: a title with optional leading content and actions, then a close button. */
 export function PanelHeader( {
 	title,
+	titleAlign = 'start',
 	leading,
 	actions,
+	actionsPlacement = 'below',
 	onClose,
 	closeLabel,
 	className,
 	...props
 }: Omit< ComponentProps< 'div' >, 'title' > & {
 	title: ReactNode;
+	titleAlign?: 'start' | 'center';
 	leading?: ReactNode;
 	actions?: ReactNode;
+	actionsPlacement?: 'below' | 'inline';
 	onClose?: () => void;
 	closeLabel?: string;
 } ) {
+	const headerActions = actions && <div className={ styles.panelActions }>{ actions }</div>;
+	const inlineActions = titleAlign === 'start' || actionsPlacement === 'inline';
 	return (
-		<div data-slot="panel-header" className={ clsx( styles.panelHeader, className ) } { ...props }>
+		<div
+			data-slot="panel-header"
+			data-title-align={ titleAlign }
+			data-actions-placement={ actionsPlacement }
+			className={ clsx( styles.panelHeader, className ) }
+			{ ...props }
+		>
 			<div className={ styles.panelTitle }>
 				{ leading }
 				<h1>{ title }</h1>
 			</div>
-			{ actions && <div className={ styles.panelActions }>{ actions }</div> }
-			<DialogDismissButton onClick={ onClose } label={ closeLabel } />
+			{ inlineActions && headerActions }
+			<DialogDismissButton
+				className={ styles.panelClose }
+				onClick={ onClose }
+				label={ closeLabel }
+			/>
+			{ ! inlineActions && headerActions }
 		</div>
 	);
 }

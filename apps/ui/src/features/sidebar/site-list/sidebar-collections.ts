@@ -102,11 +102,13 @@ export function getSidebarCollections(
 		chatOrder,
 		pinnedSort = 'type',
 		chatSort = getDefaultSidebarChatSort( chatOrder ),
+		chatSortForSite,
 	}: {
 		pins: string[];
 		chatOrder: Record< string, string[] | undefined >;
 		pinnedSort?: SidebarPinnedSort;
 		chatSort?: SidebarChatSort;
+		chatSortForSite?: ( siteId: string ) => SidebarChatSort | undefined;
 	}
 ) {
 	const pinned = new Set( pins );
@@ -130,13 +132,19 @@ export function getSidebarCollections(
 	}
 	const siteRows = rows.filter( ( row ) => ! pinned.has( sitePinKey( row.site.id ) ) );
 	const chatsBySite = new Map(
-		rows.map( ( row ) => [
-			row.site.id,
-			orderChats(
-				row.chats.filter( ( session ) => ! isChatPinned( session ) ),
-				chatSort === 'manual' ? chatOrder[ row.site.id ] : undefined
-			),
-		] )
+		rows.map( ( row ) => {
+			const siteId = row.site.id;
+			const sort = pinned.has( sitePinKey( siteId ) )
+				? chatSort
+				: chatSortForSite?.( siteId ) ?? chatSort;
+			return [
+				siteId,
+				orderChats(
+					row.chats.filter( ( session ) => ! isChatPinned( session ) ),
+					sort === 'manual' ? chatOrder[ siteId ] : undefined
+				),
+			];
+		} )
 	);
 
 	const openChats = ( sessions ?? [] )
@@ -183,9 +191,4 @@ export function hasSeveralUnfoldedSites(
 	);
 }
 
-// A drag reorders only the chats on show; the rest keep their places.
-export function mergeVisibleOrder( ids: string[], reorderedVisibleIds: string[] ): string[] {
-	const moved = [ ...reorderedVisibleIds ];
-	const visible = new Set( reorderedVisibleIds );
-	return ids.map( ( id ) => ( visible.has( id ) ? moved.shift()! : id ) );
-}
+export { mergeVisibleOrder } from '@studio/common/lib/user-settings/sidebar-sections';

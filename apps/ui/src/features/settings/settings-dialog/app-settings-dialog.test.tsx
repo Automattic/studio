@@ -205,6 +205,15 @@ describe( 'WordPress Studio settings', () => {
 			preferences: {
 				hideFrontendAdminBar: true,
 				previewToolbar: [ 'device-toolbar', 'admin-bar' ],
+				sidebarSections: [
+					{
+						id: 'clients',
+						name: 'Clients',
+						siteIds: [ 'one' ],
+						siteSort: 'domain',
+						chatSort: 'manual',
+					},
+				],
 			},
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Reset interface' } ) );
@@ -213,10 +222,23 @@ describe( 'WordPress Studio settings', () => {
 			expect( screen.getByRole( 'button', { name: 'Reset interface' } ) ).toBeDisabled()
 		);
 		expect( connector.setUserPreferences ).toHaveBeenCalledExactlyOnceWith(
-			{ ...INTERFACE_PREFERENCE_DEFAULTS, sidebarGroupOrder: [] },
+			{
+				...INTERFACE_PREFERENCE_DEFAULTS,
+				sidebarGroupOrder: [],
+				sidebarSectionChange: { type: 'resetSorts' },
+			},
 			undefined
 		);
 		expect( connector.state.preferences.previewToolbar ).toEqual( [ 'annotate' ] );
+		expect( connector.state.preferences.sidebarSections ).toEqual( [
+			{
+				id: 'clients',
+				name: 'Clients',
+				siteIds: [ 'one' ],
+				siteSort: 'manual',
+				chatSort: 'updated',
+			},
+		] );
 		expect(
 			screen.getByRole( 'switch', { name: 'Hide WordPress admin bar by default' } )
 		).not.toBeChecked();

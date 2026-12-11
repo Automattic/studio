@@ -474,8 +474,6 @@ export function GeneralSettings() {
 	const connector = useConnector();
 	const preview = useOptionalSessionPreviewUI();
 	const { filters, sessionSort } = useSidebarView();
-	const hasCustomSidebar =
-		!! sessionSort || Object.values( filters ).some( ( filter ) => filter && filter !== 'all' );
 	const { data: sites } = useSites();
 	const { data: installedApps } = useInstalledApps();
 	const { saved, data, handleChange, resetInterface, saveError, loadFailed, retry } =
@@ -483,6 +481,18 @@ export function GeneralSettings() {
 	if ( ! data || ! saved ) {
 		return <SettingsLoadState loadFailed={ loadFailed } onRetry={ retry } />;
 	}
+	const hasCustomSidebar =
+		!! sessionSort ||
+		( connector.capabilities.remoteChats &&
+			( !! filters.sites ||
+				saved.sidebarSections?.some( ( section ) => !! filters[ section.id ] ) ) );
+	const hasCustomSectionSorting =
+		connector.capabilities.sidebarSectionSort &&
+		saved.sidebarSections?.some(
+			( section ) =>
+				( section.siteSort ?? saved.sidebarSiteSort ?? 'manual' ) !== 'manual' ||
+				( section.chatSort ?? saved.sidebarChatSort ?? 'updated' ) !== 'updated'
+		);
 	const hasCustomPreview =
 		preview &&
 		( sites ?? [] ).some( ( site ) => {
@@ -502,7 +512,12 @@ export function GeneralSettings() {
 			data={ data }
 			installedApps={ installedApps }
 			saveError={ saveError }
-			interfaceIsDefault={ ! hasCustomPreview && ! hasCustomSidebar && isDefaultInterface( saved ) }
+			interfaceIsDefault={
+				! hasCustomPreview &&
+				! hasCustomSidebar &&
+				! hasCustomSectionSorting &&
+				isDefaultInterface( saved )
+			}
 			onResetInterface={ resetInterface }
 			onDefaultSiteDirectorySelect={
 				connector.capabilities.nativeFolderPicker ? () => void selectDefaultDirectory() : undefined

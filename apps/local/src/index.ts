@@ -680,6 +680,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
 				sidebarSiteInsert: true,
+				sidebarSectionSort: true,
 				sidebarSiteOrder: true,
 				studioReferral: true,
 			},

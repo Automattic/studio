@@ -278,21 +278,28 @@ describe( 'Add site flow', () => {
 		expect( connector.addRemoteSite ).not.toHaveBeenCalled();
 	} );
 
-	it( 'offers SSH in the Connect sidebar on supported devices', async () => {
-		setup( { path: '/?addSite=connect' } );
-		const nav = await screen.findByRole( 'tablist', { name: 'Ways to add a site' } );
-		const ssh = within( nav ).getByRole( 'tab', { name: 'SSH' } );
+	it( 'lists Live immediately above SSH on supported devices', async () => {
+		setup( { path: '/?addSite=connect', remoteChats: true } );
+		const nav = within( await screen.findByRole( 'tablist', { name: 'Ways to add a site' } ) );
+		const live = nav.getByRole( 'tab', { name: 'Live' } );
+		const ssh = nav.getByRole( 'tab', { name: 'SSH' } );
+		const tabs = nav.getAllByRole( 'tab' );
+		expect( tabs[ tabs.indexOf( live ) + 1 ] ).toBe( ssh );
+		fireEvent.click( live );
+		expect( live ).toHaveAttribute( 'aria-selected', 'true' );
+		expect( await screen.findByRole( 'heading', { name: 'Add live site' } ) ).toBeVisible();
 		fireEvent.click( ssh );
 		expect( ssh ).toHaveAttribute( 'aria-selected', 'true' );
 		expect( await screen.findByRole( 'combobox', { name: 'Host' } ) ).toBeVisible();
 	} );
 
-	it( 'omits SSH from Add Site on devices without local access', async () => {
-		setup( { path: '/?addSite=connect', localMachine: false } );
+	it( 'omits Live and SSH from Add Site on devices without local access', async () => {
+		setup( { path: '/?addSite=connect', localMachine: false, remoteChats: true } );
 		expect(
 			await screen.findByRole( 'button', { name: /Remote site remote.example/ } )
 		).toBeVisible();
 		expect( screen.queryByRole( 'tab', { name: 'SSH' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'tab', { name: 'Live' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'restores the site search when returning from SSH and setup', async () => {

@@ -1,7 +1,7 @@
 import {
 	Badge,
-	IconButton,
 	Menu,
+	SidebarIconButton,
 	SidebarMenuActions,
 	SidebarMenuButton,
 	SidebarMenuItem,
@@ -10,6 +10,7 @@ import {
 import {
 	CloudIcon,
 	EllipsisVerticalIcon,
+	GlobeIcon,
 	SquarePenIcon,
 	TriangleAlertIcon,
 } from '@studio/ds/icons';
@@ -108,7 +109,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 							data-needs-input={ needsInput || undefined }
 							onClick={ handleOpenSite }
 						>
-							<CloudIcon />
+							<GlobeIcon />
 							<div className={ styles.siteText }>
 								<SidebarMenuLabel
 									render={ <button type="button" /> }
@@ -159,8 +160,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 						<TriangleAlertIcon />
 					</Badge>
 				) : null }
-				<IconButton
-					variant="muted-ghost"
+				<SidebarIconButton
 					size="compact"
 					icon={ <SquarePenIcon /> }
 					label={ sprintf( __( 'New chat for %s' ), rowLabel ) }
@@ -169,12 +169,17 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 				<Menu.Root modal={ false }>
 					<Menu.Trigger
 						render={
-							<IconButton
-								variant="muted-ghost"
+							<SidebarIconButton
 								size="compact"
-								icon={ <EllipsisVerticalIcon /> }
+								icon={
+									<>
+										<CloudIcon className={ styles.liveSiteIcon } />
+										<EllipsisVerticalIcon className={ styles.liveSiteMenuIcon } />
+									</>
+								}
 								label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
 								tooltipLabel={ __( 'Site menu' ) }
+								data-always-visible
 								{ ...actions.shortcuts }
 							/>
 						}

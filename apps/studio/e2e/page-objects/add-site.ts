@@ -37,12 +37,7 @@ export default class AddSite {
 		await expect( this.dialog.or( sidebar.toggle ).first() ).toBeVisible( { timeout: 60_000 } );
 		if ( ! ( await this.dialog.isVisible() ) ) {
 			await sidebar.ensureOpen();
-			const trigger = addSiteButton.and( this.page.locator( ':not([inert] *)' ) );
-			const opensMenu = ( await trigger.getAttribute( 'aria-haspopup' ) ) === 'menu';
-			await trigger.click();
-			if ( opensMenu ) {
-				await this.page.getByRole( 'menuitem', { name: 'Add local site', exact: true } ).click();
-			}
+			await addSiteButton.and( this.page.locator( ':not([inert] *)' ) ).click();
 		}
 		await expect( this.dialog ).toBeVisible();
 	}

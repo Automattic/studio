@@ -15,7 +15,7 @@ import {
 } from '@studio/ds';
 import { ChevronDownIcon, SearchIcon } from '@studio/ds/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useConnector } from '@/data/core';
@@ -28,14 +28,26 @@ const MORE_SITES = 'more-sites';
 
 export type PaletteProps = {
 	sitesOnly?: boolean;
+	sectionName?: string;
 	open: boolean;
 	onOpenChange: ( open: boolean ) => void;
 	commands: PaletteCommand[];
 	chats: PaletteChat[];
 };
 
-export function PaletteDialog( { open, onOpenChange, commands, chats, sitesOnly }: PaletteProps ) {
-	const searchLabel = sitesOnly ? __( 'Search sites' ) : __( 'Search commands' );
+export function PaletteDialog( {
+	open,
+	onOpenChange,
+	commands,
+	chats,
+	sitesOnly,
+	sectionName,
+}: PaletteProps ) {
+	const searchLabel = sectionName
+		? sprintf( __( 'Search sites in %s' ), sectionName )
+		: sitesOnly
+		? __( 'Search sites' )
+		: __( 'Search commands' );
 	const [ siteLimit, setSiteLimit ] = useState( SITE_PAGE_SIZE );
 	const [ query, setQuery ] = useState( '' );
 	const [ highlight, setHighlight ] = useState< string >();
@@ -155,7 +167,7 @@ export function PaletteDialog( { open, onOpenChange, commands, chats, sitesOnly 
 				<CommandList
 					className={ styles.list }
 					id={ listId }
-					label={ sitesOnly ? __( 'Sites' ) : __( 'Commands' ) }
+					label={ sectionName ?? ( sitesOnly ? __( 'Sites' ) : __( 'Commands' ) ) }
 					layout="palette"
 					groups={ groups }
 					highlighted={ active?.value }

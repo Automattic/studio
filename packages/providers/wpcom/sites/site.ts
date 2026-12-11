@@ -161,14 +161,20 @@ export function describeWpcomSite( site: SyncSite ) {
 	};
 }
 
-function wpcomSiteLinks( site: SyncSite ): SiteLink[] {
-	if ( site.isPressable || ! URL.canParse( site.url ) ) return [];
+export function wpcomSiteDashboard( site: Pick< SyncSite, 'url' | 'isPressable' > ) {
+	if ( site.isPressable || ! URL.canParse( site.url ) ) return undefined;
 	const hostname = new URL( site.url ).hostname;
-	const dashboard = `https://my.wordpress.com/sites/${ hostname }`;
+	if ( ! hostname ) return undefined;
+	return { hostname, url: `https://my.wordpress.com/sites/${ hostname }` };
+}
+
+function wpcomSiteLinks( site: SyncSite ): SiteLink[] {
+	const dashboard = wpcomSiteDashboard( site );
+	if ( ! dashboard ) return [];
 	return [
-		{ title: __( 'Manage on WordPress.com' ), url: dashboard },
-		{ title: __( 'Manage domains' ), url: `${ dashboard }/domains` },
-		{ title: __( 'View backups' ), url: `https://wordpress.com/backup/${ hostname }` },
+		{ title: __( 'Manage on WordPress.com' ), url: dashboard.url },
+		{ title: __( 'Manage domains' ), url: `${ dashboard.url }/domains` },
+		{ title: __( 'View backups' ), url: `https://wordpress.com/backup/${ dashboard.hostname }` },
 	];
 }
 

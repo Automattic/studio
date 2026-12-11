@@ -770,6 +770,14 @@ describe( 'Studio workspace', () => {
 		expect( panel.getByRole( 'link', { name: 'Open example.test' } ) ).toBeVisible();
 		expect( panel.queryByRole( 'combobox', { name: 'Who can view' } ) ).not.toBeInTheDocument();
 		expect( connector.getSiteVisibility ).not.toHaveBeenCalled();
+		await user.keyboard( '{Escape}' );
+		await user.click( screen.getByRole( 'button', { name: 'Site menu for Pressable site' } ) );
+		const menu = within( await screen.findByRole( 'menu', { name: 'Pressable site' } ) );
+		expect( menu.getByRole( 'menuitem', { name: 'Open in Browser' } ) ).toBeVisible();
+		expect( menu.queryByRole( 'menuitem', { name: 'Open Admin' } ) ).not.toBeInTheDocument();
+		expect(
+			menu.queryByRole( 'menuitem', { name: 'Manage on WordPress.com' } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'moves a live site into a shared section from the header', async () => {
@@ -793,7 +801,7 @@ describe( 'Studio workspace', () => {
 		expect( section.getByRole( 'button', { name: 'Live site' } ) ).toBeVisible();
 	} );
 
-	it( 'shares live site actions across the header, context, and ellipsis menus', async () => {
+	it( 'shares live site actions across the header, context, and sidebar menus', async () => {
 		const name = 'Live site';
 		const { connector, user } = setup( {
 			...withRemoteSite( [ liveChat ] ),
@@ -802,13 +810,13 @@ describe( 'Studio workspace', () => {
 		await chooseWorkspaceLayout( 'Split view' );
 		const headerTrigger = screen.getByRole( 'button', { name: `Site menu for ${ name }` } );
 		const sidebar = within( screen.getByRole( 'group', { name: 'Sites' } ) );
-		const ellipsis = sidebar.getByRole( 'button', { name: `Actions for ${ name }` } );
+		const sidebarTrigger = sidebar.getByRole( 'button', { name: `Actions for ${ name }` } );
 		const menu = async () => within( await screen.findByRole( 'menu', { name } ) );
 		const labels = async () =>
 			( await menu() ).getAllByRole( 'menuitem' ).map( ( item ) => item.textContent );
 		const shared = [
 			'Open in Browser',
-			'Open Admin',
+			'Manage on WordPress.com',
 			'Copy link',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
@@ -830,15 +838,17 @@ describe( 'Studio workspace', () => {
 		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Open in Browser' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith( 'https://example.test' );
 
-		await user.click( ellipsis );
+		await user.click( sidebarTrigger );
 		expect( await labels() ).toEqual( shared );
-		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Open Admin' } ) );
+		await user.click(
+			( await menu() ).getByRole( 'menuitem', { name: 'Manage on WordPress.com' } )
+		);
 		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
-			'https://example.test/wp-admin/'
+			'https://my.wordpress.com/sites/example.test'
 		);
 		expect( connector.startSite ).not.toHaveBeenCalled();
 
-		await user.click( ellipsis );
+		await user.click( sidebarTrigger );
 		const copy = ( await menu() ).getByRole( 'menuitem', { name: 'Copy link' } );
 		await user.click( copy );
 		expect( connector.copyText ).toHaveBeenCalledWith( 'https://example.test' );
@@ -952,6 +962,9 @@ describe( 'Studio workspace', () => {
 		fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
 
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Acme' } ) );
+		expect(
+			screen.queryByRole( 'menuitem', { name: 'Manage on WordPress.com' } )
+		).not.toBeInTheDocument();
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove from sidebar' } ) );
 		const dialog = await screen.findByRole( 'alertdialog', {
 			name: 'Remove Acme from the sidebar?',
@@ -963,44 +976,58 @@ describe( 'Studio workspace', () => {
 		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
 	} );
 
-	it( 'adds a server to live mode from the sidebar, with no local copy', async () => {
-		const server = {
-			id: 'deploy@acme.test:/srv/www',
-			name: 'Acme',
-			url: 'https://acme.test',
-			contentDir: '/srv/www/wp-content',
-		};
-		const { connector, history } = setup( withRemoteSite() );
-		connector.runSitesAction.mockResolvedValue( [ { name: 'acme' } ] );
-		connector.resolveRemoteSite.mockResolvedValue( server );
-		connector.addRemoteSite.mockImplementation( async () => {
-			connector.listAccountSites.mockImplementation(
-				async ( provider ) =>
-					( provider === 'ssh'
-						? [ server ]
-						: [ { id: 123, url: 'https://example.test', name: 'Live site' } ] ) as never
+	it.each( [ undefined, 'clients' ] )(
+		'adds a live server from the Live tab to %s',
+		async ( sectionId ) => {
+			const server = {
+				id: 'deploy@acme.test:/srv/www',
+				name: 'Acme',
+				url: 'https://acme.test',
+				contentDir: '/srv/www/wp-content',
+			};
+			const { connector, history } = setup( {
+				...withRemoteSite(),
+				preferences: sectionId
+					? { sidebarSections: [ { id: sectionId, name: 'Clients', siteIds: [] } ] }
+					: {},
+			} );
+			connector.runSitesAction.mockResolvedValue( [ { name: 'acme' } ] );
+			connector.resolveRemoteSite.mockResolvedValue( server );
+			connector.addRemoteSite.mockImplementation( async () => {
+				connector.listAccountSites.mockImplementation(
+					async ( provider ) =>
+						( provider === 'ssh'
+							? [ server ]
+							: [ { id: 123, url: 'https://example.test', name: 'Live site' } ] ) as never
+				);
+			} );
+			fireEvent.click(
+				await screen.findByRole( 'button', {
+					name: sectionId ? 'Add site to Clients' : 'Add site',
+				} )
 			);
-		} );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Add site' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Add live site' } ) );
-		const dialog = await screen.findByRole( 'dialog', { name: 'Add live site' } );
-		fireEvent.click( within( dialog ).getByRole( 'combobox', { name: 'Host' } ) );
-		const host = await screen.findByRole( 'option', { name: 'acme' } );
-		fireEvent.pointerDown( host, { pointerType: 'mouse' } );
-		fireEvent.click( host );
-		fireEvent.change( within( dialog ).getByRole( 'textbox', { name: 'WordPress folder' } ), {
-			target: { value: '/srv/www' },
-		} );
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Connect' } ) );
-		await waitFor( () =>
-			expect( decodeURIComponent( history.location.pathname ) ).toBe(
-				`/sites/ssh:${ server.id }/new`
-			)
-		);
-		expect( connector.addRemoteSite ).toHaveBeenCalledWith( 'ssh', server );
-		expect( connector.createSite ).not.toHaveBeenCalled();
-		expect( await screen.findByRole( 'button', { name: 'Acme' } ) ).toBeVisible();
-	} );
+			const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+			fireEvent.click( within( dialog ).getByRole( 'tab', { name: 'Live' } ) );
+			fireEvent.click( within( dialog ).getByRole( 'combobox', { name: 'Host' } ) );
+			const host = await screen.findByRole( 'option', { name: 'acme' } );
+			fireEvent.pointerDown( host, { pointerType: 'mouse' } );
+			fireEvent.click( host );
+			fireEvent.change( within( dialog ).getByRole( 'textbox', { name: 'WordPress folder' } ), {
+				target: { value: '/srv/www' },
+			} );
+			fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Connect' } ) );
+			await waitFor( () =>
+				expect( decodeURIComponent( history.location.pathname ) ).toBe(
+					`/sites/ssh:${ server.id }/new`
+				)
+			);
+			expect( connector.addRemoteSite ).toHaveBeenCalledWith( 'ssh', server );
+			expect( connector.createSite ).not.toHaveBeenCalled();
+			expect( connector.pullSite ).not.toHaveBeenCalled();
+			const group = await screen.findByRole( 'group', { name: sectionId ? 'Clients' : 'Sites' } );
+			expect( await within( group ).findByRole( 'button', { name: 'Acme' } ) ).toBeVisible();
+		}
+	);
 
 	it( 'keeps both site types in the sidebar going back and forward', async () => {
 		const { history } = setup( withRemoteSite( [ liveChat ] ) );

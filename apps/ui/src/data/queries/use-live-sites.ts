@@ -7,6 +7,7 @@ import {
 	type ProviderSites,
 	type SitesProviderId,
 } from '@studio/providers';
+import { wpcomSiteDashboard } from '@studio/providers/wpcom';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useConnector } from '@/data/core';
@@ -49,6 +50,8 @@ function toLiveSites< Id extends SitesProviderId >(
 			name: site.name,
 			liveIssue: liveIssue?.( site ),
 			liveCreatedAt: 'createdAt' in site ? site.createdAt : undefined,
+			wpcomDashboardUrl:
+				provider === 'wpcom' && 'isPressable' in site ? wpcomSiteDashboard( site )?.url : undefined,
 			liveVisibility:
 				'visibility' in site &&
 				( site.visibility === 'public' ||

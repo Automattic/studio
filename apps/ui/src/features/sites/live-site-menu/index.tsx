@@ -7,12 +7,9 @@ import {
 	DialogHeader,
 	DialogTitle,
 	Menu,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
 	ToolbarButton,
 } from '@studio/ds';
-import { ChevronDownIcon, ExternalLinkIcon, CloudIcon, TrashIcon } from '@studio/ds/icons';
+import { ChevronDownIcon, ExternalLinkIcon, SiteGlobeIcon, TrashIcon } from '@studio/ds/icons';
 import { getProvider, parseRemoteSite } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -26,7 +23,7 @@ import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { CopyLinkMenuItem } from '@/features/clipboard';
 import { useItemShortcuts } from '@/features/sites/use-item-shortcuts';
-import { SiteAdminMenuItem, SiteChatMenuItems, SitePinMenuItem } from '../site-menu/shared-items';
+import { SiteChatMenuItems, SitePinMenuItem } from '../site-menu/shared-items';
 import styles from '../site-menu/style.module.css';
 import { useSiteSectionMenu } from '../site-section-menu';
 import type { SiteDetails } from '@/data/core';
@@ -40,6 +37,7 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	const { isPinned, togglePin } = useSidebarPins();
 	const [ removing, setRemoving ] = useState( false );
 	const url = site.url ?? '';
+	const { wpcomDashboardUrl } = site;
 	// A provider without an account lists the sites the user keeps in live mode, which they can remove.
 	const removable = ! getProvider( parseRemoteSite( site.id ).provider ).account;
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
@@ -57,7 +55,9 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 			} );
 		},
 		openSite: () => void connector.openExternalUrl( url ),
-		openAdmin: () => void connector.openExternalUrl( `${ url.replace( /\/+$/, '' ) }/wp-admin/` ),
+		manageOnWpcom: wpcomDashboardUrl
+			? () => void connector.openExternalUrl( wpcomDashboardUrl )
+			: undefined,
 		togglePin: togglePinned,
 		remove: removable ? () => setRemoving( true ) : undefined,
 		// Rendered apart from the menu, which closes when the dialog opens.
@@ -133,7 +133,12 @@ export function LiveSiteMenuItems( {
 				<ExternalLinkIcon />
 				{ __( 'Open in Browser' ) }
 			</Menu.Item>
-			<SiteAdminMenuItem open={ actions.openAdmin } />
+			{ actions.manageOnWpcom && (
+				<Menu.Item onClick={ actions.manageOnWpcom }>
+					<ExternalLinkIcon />
+					{ __( 'Manage on WordPress.com' ) }
+				</Menu.Item>
+			) }
 			<CopyLinkMenuItem url={ actions.url } showCopyNotice />
 			<Menu.Separator />
 			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
@@ -175,7 +180,7 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 						/>
 					}
 				>
-					<CloudIcon data-icon="inline-start" />
+					<SiteGlobeIcon data-icon="inline-start" />
 					<span className={ styles.liveSiteName }>{ name }</span>
 					<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 				</Menu.Trigger>

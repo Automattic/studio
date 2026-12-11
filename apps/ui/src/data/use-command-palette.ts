@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-type PaletteState = boolean | 'sites';
+type PaletteState = boolean | 'sites' | { sectionId: string };
 let paletteOpen: PaletteState = false;
 const listeners = new Set< () => void >();
 

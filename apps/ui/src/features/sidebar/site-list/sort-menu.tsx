@@ -1,10 +1,6 @@
 import { SidebarIconButton, Menu } from '@studio/ds';
-import { ChatIcon, FilterIcon, GlobeIcon, PinIcon, PlusIcon, SortIcon } from '@studio/ds/icons';
+import { ChatIcon, EllipsisVerticalIcon, GlobeIcon, PlusIcon, SortIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import type { SiteFilter } from '@/data/use-sidebar-view';
-import { getSiteFilterLabel, SiteFilterMenu } from './site-filters';
-import { useContext } from 'react';
-import { SiteSectionContext } from '@/features/sites';
 import styles from './style.module.css';
 import type { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import type { ReactNode } from 'react';
@@ -14,26 +10,20 @@ type Preferences = ReturnType< typeof useSidebarPreferences >;
 function SortMenu( {
 	label,
 	children,
-	icon = <SortIcon />,
 	onCreateSection,
-	filter = 'all',
 }: {
 	label: string;
 	children: ReactNode;
-	icon?: ReactNode;
 	onCreateSection?: () => void;
-	filter?: SiteFilter;
 } ) {
 	return (
 		<Menu.Root>
 			<Menu.Trigger
 				render={
 					<SidebarIconButton
-						icon={ icon }
+						icon={ <EllipsisVerticalIcon /> }
 						label={ label }
 						className={ styles.groupHoverAction }
-						data-filtered={ filter !== 'all' || undefined }
-						aria-description={ filter !== 'all' ? getSiteFilterLabel( filter ) : undefined }
 					/>
 				}
 			/>
@@ -66,7 +56,7 @@ export function PinnedSortMenu( {
 		>
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger>
-					<PinIcon />
+					<SortIcon />
 					{ sortLabel }
 				</Menu.SubmenuTrigger>
 				<Menu.SubmenuPopup>
@@ -84,26 +74,17 @@ export function PinnedSortMenu( {
 	);
 }
 
-export function SitesSortMenu( {
+export function SiteSortMenuItems( {
 	siteSort,
 	chatSort,
-	save,
 	onSiteSort,
-	filter,
-	onFilter,
-}: Pick< Preferences, 'siteSort' | 'chatSort' | 'save' > & {
+	onChatSort,
+}: Pick< Preferences, 'siteSort' | 'chatSort' > & {
 	onSiteSort: ( sort: Preferences[ 'siteSort' ] ) => void;
-	filter: SiteFilter;
-	onFilter?: ( filter: SiteFilter ) => void;
+	onChatSort: ( sort: Preferences[ 'chatSort' ] ) => void;
 } ) {
-	const context = useContext( SiteSectionContext );
 	return (
-		<SortMenu
-			label={ context || onFilter ? __( 'Options for Sites' ) : __( 'Sort by' ) }
-			icon={ <FilterIcon /> }
-			filter={ filter }
-			onCreateSection={ context ? () => context.create() : undefined }
-		>
+		<>
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger>
 					<GlobeIcon />
@@ -133,14 +114,13 @@ export function SitesSortMenu( {
 					<Menu.RadioGroup
 						aria-label={ __( 'Sort chats by' ) }
 						value={ chatSort }
-						onValueChange={ ( sidebarChatSort ) => save( { sidebarChatSort } ) }
+						onValueChange={ onChatSort }
 					>
 						<Menu.RadioItem value="updated">{ __( 'Last updated' ) }</Menu.RadioItem>
 						<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
 					</Menu.RadioGroup>
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
-			{ onFilter && <SiteFilterMenu filter={ filter } onChange={ onFilter } /> }
-		</SortMenu>
+		</>
 	);
 }

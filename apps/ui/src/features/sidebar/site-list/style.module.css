@@ -91,6 +91,34 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	align-items: center;
 }
 
+.runningSiteDot {
+	color: var( --sidebar-site-running );
+}
+
+.liveSiteIcon {
+	color: var( --sidebar-site-live );
+}
+
+.liveSiteMenuIcon {
+	display: none;
+}
+
+.site:has(
+		> .siteRow:is( :hover, [data-popup-open] ),
+		> .siteRow :focus-visible,
+		> .siteActions:hover,
+		> .siteActions :is( :focus-visible, [data-popup-open] )
+	)
+	> .siteActions {
+	.liveSiteIcon {
+		display: none;
+	}
+
+	.liveSiteMenuIcon {
+		display: block;
+	}
+}
+
 .needsInputBadge {
 	background-color: transparent;
 	color: var( --accent );
@@ -249,6 +277,11 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 .loadingMenu {
 	gap: var( --space-row-gap );
 	padding-block-start: var( --space-3 );
+}
+
+.stopSiteIcon,
+.cancelStartIcon {
+	color: var( --sidebar-site-stop );
 }
 
 .cancelStartIcon,

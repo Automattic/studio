@@ -61,7 +61,6 @@ describe( 'workspace navigation', () => {
 		fireEvent.click( within( settings ).getByRole( 'button', { name: 'Close settings' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add site' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Add local site' } ) );
 		const addSite = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		fireEvent.click( within( addSite ).getByRole( 'button', { name: 'Close Add a WordPress' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );

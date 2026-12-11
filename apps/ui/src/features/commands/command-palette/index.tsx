@@ -7,6 +7,7 @@ import { __ } from '@wordpress/i18n';
 import { useEffect, useEffectEvent } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { setCommandPaletteOpen, useCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenHeaderPanel } from '@/data/use-open-header-panel';
@@ -62,6 +63,9 @@ export function CommandPalette( {
 	}, [ open ] );
 
 	if ( open === 'sites' ) return <SitePalette />;
+	if ( typeof open === 'object' ) {
+		return <SitePalette key={ open.sectionId } sectionId={ open.sectionId } />;
+	}
 	const palette = { open, onOpenChange: setCommandPaletteOpen, ...appCommands };
 	return site ? (
 		<SiteCommands
@@ -76,10 +80,14 @@ export function CommandPalette( {
 	);
 }
 
-function SitePalette() {
+function SitePalette( { sectionId }: { sectionId?: string } ) {
 	const sites = useWorkspaceSites();
 	const openSite = useOpenSite();
-	const commands = ( sites ?? [] ).map( ( site ) => {
+	const { data: preferences } = useUserPreferences();
+	const section = preferences?.sidebarSections?.find( ( item ) => item.id === sectionId );
+	const members = new Set( section?.siteIds );
+	const scopedSites = sectionId ? sites?.filter( ( site ) => members.has( site.id ) ) : sites;
+	const commands = ( scopedSites ?? [] ).map( ( site ) => {
 		const live = isLiveSiteId( site.id );
 		const domain = site.customDomain || getLiveSiteDomain( site );
 		const label = live ? getRemoteSiteName( site ) : site.name;
@@ -100,6 +108,7 @@ function SitePalette() {
 			commands={ commands }
 			chats={ [] }
 			sitesOnly
+			sectionName={ section?.name }
 		/>
 	);
 }

@@ -174,7 +174,6 @@ describe( 'sidebar site sections', () => {
 				fireEvent.click( await screen.findByRole( 'menuitem', { name: /Settings/ } ) );
 			} else {
 				fireEvent.click( screen.getByRole( 'button', { name: 'Add site' } ) );
-				fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Add local site' } ) );
 			}
 			const dialog = await screen.findByRole( 'dialog', { name: title } );
 			expect( shortcutChat ).toHaveAttribute( 'aria-current', 'page' );

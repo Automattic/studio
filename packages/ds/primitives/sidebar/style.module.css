@@ -145,7 +145,7 @@
 		--button-hover-background: transparent;
 	}
 
-	/* While the row is idle, hover-only actions hide, apart from a busy one. */
+	/* Hide hover-only actions on idle rows. */
 	.item:not(
 			[data-popup-open],
 			:has( > .actions [data-popup-open] ),
@@ -155,12 +155,13 @@
 			:has( > .actions :focus-visible )
 		)
 		> .actions[data-show-on-hover]
-		> :not( [aria-busy='true'] ) {
+		> :not( [aria-busy='true'], [data-always-visible] ) {
 		opacity: 0;
 	}
 
-	/* A lone action or a visible spinner needs one slot beside the label. */
-	.item:has( > .actions > :only-child, > .actions > [aria-busy='true'] ) > .button {
+	/* An action that can show on an idle row needs one slot beside the label. */
+	.item:has( > .actions > :is( :only-child, [aria-busy='true'], [data-always-visible] ) )
+		> .button {
 		padding-inline-end: calc(
 			var( --sidebar-row-action-inset ) + var( --sidebar-row-action-size ) + var( --space-2 )
 		);
@@ -194,7 +195,7 @@
 			:has( > .actions:hover ),
 			:has( > .actions :focus-visible ),
 			:has( > .actions:not( [data-show-on-hover] ) ),
-			:has( > .actions > [aria-busy='true']:not( :last-child ) )
+			:has( > .actions > :is( [aria-busy='true'], [data-always-visible] ):not( :last-child ) )
 		)
 		> .button {
 		padding-inline-end: calc(

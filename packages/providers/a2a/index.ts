@@ -255,7 +255,7 @@ async function runTurn(
 			} );
 		};
 		let response = await send();
-		if ( refreshHeaders && ( response.status === 401 || response.status === 403 ) ) {
+		if ( refreshHeaders && response.status === 401 ) {
 			await response.body?.cancel();
 			signal?.throwIfAborted();
 			requestAuth = await refreshHeaders( signal );

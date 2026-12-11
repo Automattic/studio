@@ -120,6 +120,7 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 		name: probe.name || new URL( probe.home ).hostname,
 		url: probe.home,
 		...( php ? { php } : {} ),
+		...( form.wpUser ? { wpUser: form.wpUser } : {} ),
 		contentDir: probe.contentDir,
 		...( probe.agents.length && {
 			agents: probe.agents.map( ( { id, name } ) => ( { id, name } ) ),

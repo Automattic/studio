@@ -912,6 +912,62 @@ describe( 'Studio workspace', () => {
 		expect( connector.createSession ).not.toHaveBeenCalled();
 	} );
 
+	it( 'enables hosting from the chat notice on a WordPress.com site that can have it', async () => {
+		let initiated = false;
+		let transferred = false;
+		const remote = {
+			id: 123,
+			url: 'https://example.test',
+			name: 'Live site',
+			isPressable: false,
+		};
+		const { connector } = setup( {
+			...withRemoteSite(),
+			overrides: {
+				listAccountSites: async ( provider: string ) =>
+					( provider === 'wpcom'
+						? [
+								transferred
+									? { ...remote, syncSupport: 'syncable', hostingFeatures: true }
+									: { ...remote, syncSupport: 'needs-transfer', hostingFeatures: false },
+						  ]
+						: [] ) as never,
+				activateRemoteSite: vi.fn( async ( _provider, _id, step ) => {
+					if ( step === 'eligibility' ) return { step, eligible: true, errors: [], warnings: [] };
+					if ( step === 'initiate' ) {
+						initiated = true;
+						return { step };
+					}
+					if ( ! initiated ) return { step, status: 'none' };
+					transferred = true;
+					return { step, status: 'completed' };
+				} ) as Connector[ 'activateRemoteSite' ],
+			},
+		} );
+		await findComposer();
+		fireEvent.click(
+			await within( await screen.findByRole( 'group', { name: 'Sites' } ) ).findByRole( 'button', {
+				name: 'New chat for Live site',
+			} )
+		);
+		expect( await screen.findByText( 'This site needs hosting features.' ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Activate' } ) );
+		const dialog = within(
+			await screen.findByRole( 'alertdialog', { name: 'Activate hosting features for Live site?' } )
+		);
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Activate hosting features' } ) );
+		await waitFor( () =>
+			expect(
+				screen.queryByText( /needs hosting features|Activating hosting|Finishing setup/ )
+			).not.toBeInTheDocument()
+		);
+		expect( connector.activateRemoteSite ).toHaveBeenCalledWith( 'wpcom', 123, 'initiate' );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		setComposerText( await findComposer(), 'Build a site' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( connector.createSession ).toHaveBeenCalled() );
+	} );
+
 	it( 'shows both site types and exposes the type as an accessible description', async () => {
 		setup( withRemoteSite() );
 		const sites = within( await screen.findByRole( 'group', { name: 'Sites' } ) );

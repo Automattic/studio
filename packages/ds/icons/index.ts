@@ -40,6 +40,7 @@ export * from './eye-off-icon';
 export * from './file-archive-icon';
 export * from './file-icon';
 export * from './file-text-icon';
+export * from './flag-icon';
 export * from './folder-icon';
 export * from './folder-open-icon';
 export * from './folder-section-icon';

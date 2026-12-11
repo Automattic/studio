@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
 import { inSite, openSsh, shellQuote, studioBase, uploadWpCli, type SshConnection } from './shell';
@@ -207,11 +208,15 @@ done` );
 		url,
 		drafts,
 		files,
-		wpCli: async ( args ) => {
+		wpCli: async ( args, io ) => {
 			types.clear();
 			const { exitCode, stdout, stderr } = await ssh.exec(
 				`${ inSite( site, wpCli, { loadSite: true } ) }
-studio_wp ${ args.map( shellQuote ).join( ' ' ) }`
+studio_wp ${ args.map( shellQuote ).join( ' ' ) }`,
+				{
+					stdin: io?.stdin && Readable.fromWeb( io.stdin as NodeReadableStream< Uint8Array > ),
+					stdout: io?.stdout,
+				}
 			);
 			return { exitCode, stdout, stderr };
 		},

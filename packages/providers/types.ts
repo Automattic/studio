@@ -217,6 +217,27 @@ export interface ConnectContext {
 	remembered?: Record< string, string >;
 }
 
+export type SiteActivationStep = 'eligibility' | 'initiate' | 'status';
+
+export type SiteActivationResult =
+	| {
+			step: 'eligibility';
+			eligible: boolean;
+			errors: string[];
+			warnings: {
+				name?: string;
+				description: string;
+				addressChange?: { from: string; to: string };
+			}[];
+	  }
+	| { step: 'initiate' }
+	| {
+			step: 'status';
+			// `none` when the site has never started a transfer.
+			status: 'none' | 'pending' | 'completed' | 'failed';
+			startedAt?: string;
+	  };
+
 export interface SiteLink {
 	title: string;
 	url: string;
@@ -263,6 +284,15 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	};
 	// Why the site can't be published to or pulled from now, or null.
 	issue?( site: Site, direction: 'push' | 'pull' ): string | null;
+	// Where the user can resolve a site issue on the provider.
+	issueAction?( site: Site ): SiteLink | undefined;
+	// Whether the site offers in-app hosting activation, when it is ready to use, and whether it
+	// may be finishing a recent activation.
+	activation?: {
+		available( site: Site ): boolean;
+		ready( site: Site ): boolean;
+		settling( site: Site ): boolean;
+	};
 	// Something to know before pushing the local site, which doesn't block it.
 	pushWarning?( site: Site, local: { multisite?: boolean } ): string | null;
 	// Whether the site keeps backups a selective pull can browse.
@@ -584,7 +614,11 @@ export interface LiveSiteAccess {
 	url: string;
 	// A folder for drafts, such as post content to hand WP-CLI, which the site doesn't serve.
 	drafts: string;
-	wpCli( args: string[] ): Promise< { exitCode: number; stdout: string; stderr: string } >;
+	// With `io.stdout`, the output goes there instead of `stdout`.
+	wpCli(
+		args: string[],
+		io?: { stdin?: ReadableStream< Uint8Array >; stdout?: WritableStream< Uint8Array > }
+	): Promise< { exitCode: number; stdout: string; stderr: string } >;
 	files: LiveSiteFiles;
 	close(): Promise< void >;
 }
@@ -592,6 +626,11 @@ export interface LiveSiteAccess {
 // Sends local sites to a provider's sites and brings them back. The provider
 // owns the remote side; Studio builds the content and applies what it pulls.
 export interface SitesServices< Config, Site extends RemoteSite > {
+	activation?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		step: SiteActivationStep
+	): Promise< SiteActivationResult >;
 	visibility?: {
 		get( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteVisibilityDetails >;
 		set(

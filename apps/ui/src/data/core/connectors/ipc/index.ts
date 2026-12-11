@@ -144,6 +144,7 @@ export function createIpcConnector(): Connector {
 			sidebarSiteInsert: true,
 			sidebarSectionSort: true,
 			sidebarSiteOrder: true,
+			siteActivation: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
@@ -366,8 +367,8 @@ export function createIpcConnector(): Connector {
 			return ipcApi.stopServer( id );
 		},
 
-		async updateSite( site, wpVersion ) {
-			await ipcApi.updateSite( site, wpVersion );
+		async updateSite( site, wpVersion, port ) {
+			await ipcApi.updateSite( site, wpVersion, port );
 		},
 
 		async updateSitesSortOrder( updates ) {
@@ -541,6 +542,9 @@ export function createIpcConnector(): Connector {
 			return await ipcApi.getRemoteSites( provider, localSiteId );
 		},
 
+		async activateRemoteSite( provider, id, step ) {
+			return unwrapIpcError( ipcApi.activateRemoteSite( provider, id, step ) );
+		},
 		async getSiteVisibility( provider, id ) {
 			return ipcApi.getSiteVisibility( provider, id );
 		},

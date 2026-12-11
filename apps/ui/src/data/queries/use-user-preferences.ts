@@ -1,5 +1,5 @@
 import { notifyManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { QueryClient } from '@tanstack/react-query';
+import type { MutationKey, QueryClient } from '@tanstack/react-query';
 import { fetchSites, SITES_QUERY_KEY } from './use-sites';
 import { USAGE_NOTICE_QUERY_KEY } from './use-usage-notice';
 import { useConnector } from '@/data/core';
@@ -92,10 +92,11 @@ export function useUserPreferences() {
 
 type PreferencesPatch = Partial< WritableUserPreferences > & { source?: PreferenceChangeSource };
 
-export function useSaveUserPreferences() {
+export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation( {
+		mutationKey,
 		// The connector passes the surface separately from the preference values.
 		mutationFn: ( { source, ...partial }: PreferencesPatch ) =>
 			connector.setUserPreferences( partial, source ).then( () => partial ),
@@ -149,6 +150,10 @@ export function useSaveUserPreferences() {
 			}
 			if ( 'analyticsEnabled' in partial ) {
 				void queryClient.invalidateQueries( { queryKey: USAGE_NOTICE_QUERY_KEY } );
+			}
+			// Moving between the two checkpoint panels can read the old value while a save is pending.
+			if ( 'checkpointsEnabled' in partial ) {
+				return queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
 			}
 			// Reload settings whose committed values are computed by the host.
 			if ( partial.sidebarSectionChange?.type === 'reorderSite' ) {

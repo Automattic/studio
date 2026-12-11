@@ -249,6 +249,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		sidebarSiteInsert?: boolean;
 		sidebarSectionSort?: boolean;
 		sidebarSiteOrder?: boolean;
+		siteActivation?: boolean;
 		studioReferral?: boolean;
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
@@ -313,6 +314,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
 			capabilities.sidebarSectionSort = serverCapabilities.sidebarSectionSort === true;
 			capabilities.sidebarSiteOrder = serverCapabilities.sidebarSiteOrder === true;
+			capabilities.siteActivation = serverCapabilities.siteActivation === true;
 			capabilities.checkpoints = serverCapabilities.checkpoints === true;
 			if ( remote ) {
 				const { version } = server;
@@ -649,10 +651,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 		// Edit site settings — the server diffs against the current site and runs
 		// the CLI `site set`, the same path the desktop takes.
-		async updateSite( site, wpVersion ) {
+		async updateSite( site, wpVersion, port ) {
 			await api( `/sites/${ encodeURIComponent( site.id ) }/update`, {
 				method: 'POST',
-				body: JSON.stringify( { site, wpVersion } ),
+				body: JSON.stringify( { site, wpVersion, port } ),
 			} );
 		},
 		async updateSitesSortOrder( updates ) {
@@ -821,6 +823,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 					localSiteId ? `?localSiteId=${ encodeURIComponent( localSiteId ) }` : ''
 				}`
 			);
+		},
+		async activateRemoteSite( provider, id, step ) {
+			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/activation`, {
+				method: 'POST',
+				body: JSON.stringify( { step } ),
+			} );
 		},
 		async getSiteVisibility( provider, id ) {
 			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/visibility` );

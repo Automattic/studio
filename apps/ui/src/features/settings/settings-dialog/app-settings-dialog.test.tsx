@@ -104,7 +104,7 @@ it( 'describes both site confirmation choices and saves the default', async () =
 	expect( ask ).toHaveAccessibleDescription( /major changes to a live site/ );
 	const approve = screen.getByRole( 'option', { name: 'Approve for me' } );
 	expect( approve ).toHaveAccessibleDescription(
-		'Still asks if it detects a risk of exposing secrets or causing serious harm.'
+		'Only ask for actions detected as potentially unsafe.'
 	);
 	fireEvent.pointerDown( approve, { pointerType: 'mouse' } );
 	fireEvent.click( approve );

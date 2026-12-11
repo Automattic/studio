@@ -318,28 +318,46 @@ it( 'opens checkpoint history for the site whose sidebar menu was used', async (
 	expect( await within( settings ).findByText( 'Before changing themes' ) ).toBeVisible();
 } );
 
-it( 'opens the app-wide switch from the site’s Checkpoints panel', async () => {
+it( 'shares the automatic checkpoint preference between site and app settings', async () => {
 	const { connector } = setup( {}, { path: `/sites/${ SITE.id }?settings=site-checkpoints` } );
 	const label = 'Save checkpoints automatically';
-	const panel = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
-	expect( screen.queryByRole( 'switch', { name: label } ) ).not.toBeInTheDocument();
-	fireEvent.click(
-		await within( panel ).findByRole( 'button', { name: 'Manage automatic checkpoints' } )
+	const scope = await screen.findByRole( 'tablist', { name: 'Settings scope' } );
+	const sitePanel = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
+	const siteSwitch = await within( sitePanel ).findByRole( 'switch', { name: label } );
+	expect( siteSwitch ).toBeChecked();
+	expect( siteSwitch ).toHaveAccessibleDescription(
+		expect.stringContaining( 'Applies to all sites.' )
 	);
+	const setPreferences = connector.setUserPreferences.getMockImplementation()!;
+	let finishSaving!: () => void;
+	const saving = new Promise< void >( ( resolve ) => ( finishSaving = resolve ) );
+	connector.setUserPreferences.mockImplementationOnce( async ( ...args ) => {
+		await saving;
+		await setPreferences( ...args );
+	} );
+	fireEvent.click( siteSwitch );
+	await waitFor( () => expect( siteSwitch ).not.toBeChecked() );
 
+	// Opening General may fetch preferences before the site panel's save finishes.
+	fireEvent.click( within( scope ).getByRole( 'tab', { name: 'App' } ) );
 	const general = await screen.findByRole( 'tabpanel', { name: 'General' } );
-	const toggle = await within( general ).findByRole( 'switch', { name: label } );
-	await waitFor( () => expect( toggle ).toHaveFocus() );
-	expect( toggle ).toBeChecked();
-	fireEvent.click( toggle );
+	const appSwitch = await within( general ).findByRole( 'switch', { name: label } );
+	expect( appSwitch ).not.toBeChecked();
+	expect( appSwitch ).toHaveAttribute( 'aria-disabled', 'true' );
+	await act( async () => finishSaving() );
+	await waitFor( () => expect( appSwitch ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
+	await waitFor( () => expect( appSwitch ).not.toBeChecked() );
+	fireEvent.click( appSwitch );
 
 	await waitFor( () =>
-		expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-			{ checkpointsEnabled: false },
+		expect( connector.setUserPreferences ).toHaveBeenLastCalledWith(
+			{ checkpointsEnabled: true },
 			undefined
 		)
 	);
-	await waitFor( () => expect( toggle ).not.toBeChecked() );
+	fireEvent.click( within( scope ).getByRole( 'tab', { name: 'Site' } ) );
+	const reopened = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
+	expect( await within( reopened ).findByRole( 'switch', { name: label } ) ).toBeChecked();
 } );
 
 it( 'opens the existing automatic checkpoints link before adding any sites', async () => {

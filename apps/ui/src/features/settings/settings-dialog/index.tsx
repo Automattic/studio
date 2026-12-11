@@ -297,7 +297,7 @@ export function SettingsDialog() {
 		}
 	}, [ settings, section ] );
 
-	const go = ( next: SettingsSectionId, focus?: string ) => {
+	const go = ( next: SettingsSectionId ) => {
 		setTarget( null );
 		void navigate( {
 			to: '.',
@@ -305,7 +305,6 @@ export function SettingsDialog() {
 			search: ( { settingsFocus: _focus, ...previous }: Record< string, unknown > ) => ( {
 				...previous,
 				settings: next,
-				settingsFocus: focus,
 			} ),
 			replace: true,
 		} );
@@ -391,18 +390,8 @@ export function SettingsDialog() {
 				return;
 			}
 			row.scrollIntoView?.( { block: 'center' } );
-			const highlight = () => row?.setAttribute( 'data-settings-match', '' );
-			if ( target.focus ) {
-				// Let the dialog restore focus when the previous section unmounts.
-				frame = requestAnimationFrame( () => {
-					frame = requestAnimationFrame( () => {
-						if ( row ) focusControl( row );
-						highlight();
-					} );
-				} );
-			} else {
-				highlight();
-			}
+			row.setAttribute( 'data-settings-match', '' );
+			if ( target.focus ) frame = requestAnimationFrame( () => row && focusControl( row ) );
 		};
 		const observer = new MutationObserver( reveal );
 		observer.observe( root, { childList: true, subtree: true } );
@@ -660,11 +649,7 @@ export function SettingsDialog() {
 										/>
 									) : null }
 									{ scope === 'site' && section === 'site-checkpoints' ? (
-										<SiteCheckpoints
-											key={ site.id }
-											site={ site }
-											onManageAutomaticCheckpoints={ () => go( 'general', 'checkpoints-enabled' ) }
-										/>
+										<SiteCheckpoints key={ site.id } site={ site } />
 									) : null }
 									<div
 										className={ clsx(

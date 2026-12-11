@@ -12,12 +12,12 @@ import {
 	RestoreCheckpointDialog,
 	SaveCheckpointDialog,
 } from '@/features/checkpoints';
+import { AutomaticCheckpointsRow } from '@/features/settings/automatic-checkpoints-row';
 import { SettingsHelpLink } from '@/features/settings/settings-help-link';
 import {
 	SettingsGroup,
 	SettingsLoadState,
 	SettingsRow,
-	SettingsSectionLink,
 } from '@/features/settings/settings-view/rows';
 import styles from './style.module.css';
 import type { Checkpoint, SiteDetails } from '@/data/core';
@@ -68,13 +68,7 @@ function CheckpointRow( {
 }
 
 /** A site's checkpoint history and the controls for saving checkpoints. */
-export function SiteCheckpoints( {
-	site,
-	onManageAutomaticCheckpoints,
-}: {
-	site: SiteDetails;
-	onManageAutomaticCheckpoints: () => void;
-} ) {
+export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
 	const checkpoints = useCheckpoints( site.id );
 	const storage = useCheckpointStorage( site.id );
 	const locale = useUserLocale();
@@ -100,14 +94,10 @@ export function SiteCheckpoints( {
 							<SettingsHelpLink url="https://wordpress.studio/docs/sites/#checkpoints" />
 						</>
 					}
-					additionalContent={
-						<SettingsSectionLink onClick={ onManageAutomaticCheckpoints }>
-							{ __( 'Manage automatic checkpoints' ) }
-						</SettingsSectionLink>
-					}
 				>
 					<Button onClick={ () => setSaving( true ) }>{ __( 'Save checkpoint…' ) }</Button>
 				</SettingsRow>
+				<AutomaticCheckpointsRow />
 			</SettingsGroup>
 			{ showHistory && (
 				<SettingsGroup

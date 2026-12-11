@@ -7,7 +7,9 @@ export function getSiteConfirmationOption( skipConfirmations: boolean ) {
 	return skipConfirmations
 		? {
 				label: __( 'Approve for me' ),
-				description: __( 'Still asks before exposing secrets or risking serious harm.' ),
+				description: __(
+					'Still asks if it detects a risk of exposing secrets or causing serious harm.'
+				),
 				icon: ShieldAlertIcon,
 		  }
 		: {

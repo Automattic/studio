@@ -8,6 +8,7 @@ interface SiteChatDraft {
 	model?: AiModelId;
 	provider?: ProviderId;
 	thinking?: ThinkingSetting;
+	skipConfirmations?: boolean;
 	sessionId?: string;
 	pendingPrompt?: string;
 }

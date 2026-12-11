@@ -240,6 +240,7 @@ export function getSettingCommands( {
 	site,
 	signedIn,
 	hasAiModels,
+	sessionConfirmations,
 	localMachine,
 	loopbackSignIn,
 	globalSkills,
@@ -252,6 +253,7 @@ export function getSettingCommands( {
 	site?: SiteDetails;
 	signedIn: boolean;
 	hasAiModels?: boolean;
+	sessionConfirmations?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	globalSkills?: boolean;
@@ -267,6 +269,7 @@ export function getSettingCommands( {
 	return getSections( scope, {
 		signedIn,
 		hasAiModels,
+		sessionConfirmations,
 		localMachine,
 		loopbackSignIn,
 		globalSkills,

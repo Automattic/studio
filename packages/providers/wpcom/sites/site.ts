@@ -121,12 +121,24 @@ export function wpcomSiteIssue( site: SyncSite, direction: 'push' | 'pull' ): st
 			return publishingNeedsUpgrade();
 		case 'needs-transfer':
 			return direction === 'pull'
-				? __( 'Finish activating hosting on WordPress.com before pulling.' )
-				: __( 'Finish activating hosting on WordPress.com before publishing.' );
+				? __( 'Pulling needs hosting features.' )
+				: __( 'Publishing needs hosting features.' );
 		case 'unsupported':
 			return __( 'Publishing and pulling require a supported WordPress.com or Pressable website.' );
 		default:
 			return direction === 'push' && site.pushNeedsUpgrade ? publishingNeedsUpgrade() : null;
+	}
+}
+
+export function wpcomSiteIssueAction( site: SyncSite ): SiteLink | undefined {
+	switch ( site.syncSupport ) {
+		case 'needs-transfer':
+			return {
+				title: __( 'Activate on WordPress.com' ),
+				url: `https://wordpress.com/hosting-features/${ site.id }`,
+			};
+		case 'needs-upgrade':
+			return { title: __( 'View plans' ), url: `https://wordpress.com/plans/${ site.id }` };
 	}
 }
 

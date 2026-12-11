@@ -373,6 +373,9 @@ export function createInMemoryConnector(
 		addRemoteSite: async () => {},
 		removeRemoteSite: async () => {},
 		connectRemoteSite: async () => {},
+		activateRemoteSite: async () => {
+			throw new Error( 'Mock site activation to use it in this test.' );
+		},
 		runSitesAction: async ( _provider, action ) => {
 			throw new Error( `The ${ action } action is not faked` );
 		},
@@ -438,6 +441,7 @@ export function createInMemoryConnector(
 			const summary = makeSession( {
 				...source.summary,
 				id: `session-${ nextId++ }`,
+				skipConfirmations: undefined,
 				title: undefined,
 			} );
 			const entries = source.entries.slice(
@@ -665,6 +669,7 @@ export function createInMemoryConnector(
 		...overrides,
 		capabilities: {
 			nativeFolderPicker: true,
+			sessionConfirmations: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
@@ -672,6 +677,7 @@ export function createInMemoryConnector(
 			interactiveTour: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
+			siteActivation: true,
 			globalSkills: true,
 			skillEditing: true,
 			checkpoints: true,

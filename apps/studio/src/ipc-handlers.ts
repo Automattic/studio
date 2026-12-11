@@ -257,6 +257,7 @@ export {
 	getRemoteBackupId,
 	getRemoteSites,
 	listAccountSites,
+	activateRemoteSite,
 	listRemoteBackupFiles,
 	pullSite,
 	pushSite,

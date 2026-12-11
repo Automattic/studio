@@ -297,6 +297,18 @@ describe( 'AnnotationOverlay', () => {
 			expect( getVisibleToasts() ).toEqual( [] );
 		} );
 
+		it( 'processes a second paste after the previous image finishes preparing', async () => {
+			const images = editNote();
+			await setup();
+			paste( [ new File( [ 'first' ], 'first.png', { type: 'image/png' } ) ] );
+			expect( getSiteAnnotations( SITE ).preparing ).toBe( true );
+			paste( [ new File( [ 'second' ], 'second.png', { type: 'image/png' } ) ] );
+			await waitFor( () =>
+				expect( images().map( ( image ) => image.name ) ).toEqual( [ 'first.png', 'second.png' ] )
+			);
+			expect( getSiteAnnotations( SITE ).preparing ).toBe( false );
+		} );
+
 		it( 'rejects unsupported images instead of attaching them as filesystem paths', async () => {
 			const images = editNote();
 			const connector = await setup( { left: 10, top: 10 } );

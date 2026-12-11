@@ -15,4 +15,4 @@ paths = ['''^packages/providers/openai/tests/account\.test\.ts$''']
 [[allowlists]]
 description = "Placeholders in the WordPress code of the demo site backups used by the import tests"
 targetRules = ["generic-api-key"]
-paths = ['''^test-fixtures/backups/''']
+paths = ['''^test-fixtures/backups/aio-backup\.wpress$''']

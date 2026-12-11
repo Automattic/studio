@@ -58,7 +58,8 @@ function wait( delay: number, signal?: AbortSignal ): Promise< void > {
 
 /** Retries only the fetch up to response headers; the caller owns the final response body. */
 export async function fetchWithRetry< T extends FetchResponse >(
-	method: 'GET' | 'HEAD',
+	// What is being fetched, for the retry log, e.g. `GET https://…`.
+	label: string,
 	request: ( signal: AbortSignal ) => Promise< T >,
 	signal?: AbortSignal
 ): Promise< T > {
@@ -103,7 +104,7 @@ export async function fetchWithRetry< T extends FetchResponse >(
 			void response?.body?.cancel().catch( () => {} );
 			const reason = response ? `HTTP ${ response.status }` : ( failure as Error )?.message;
 			console.warn(
-				`Retrying ${ method } (attempt ${
+				`Retrying ${ label } (attempt ${
 					attempt + 1
 				}/${ MAX_ATTEMPTS }) in ${ delay } ms after ${ reason }`
 			);

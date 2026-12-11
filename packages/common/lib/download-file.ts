@@ -30,7 +30,7 @@ export async function downloadFile(
 	const dispatcher = new Agent( { allowH2: false } );
 	try {
 		const response = await fetchWithRetry(
-			'GET',
+			`GET ${ url }`,
 			( attemptSignal ) => fetch( url, { signal: attemptSignal, dispatcher } ),
 			signal
 		);

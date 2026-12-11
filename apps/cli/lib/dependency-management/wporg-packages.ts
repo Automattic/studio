@@ -103,7 +103,7 @@ async function waitForDownloadInProgress(
 // `gutenberg.24.5.0.zip`, so the file name says whether the cached zip is still the latest.
 async function resolveLatestZipUrl( latestUrl: string, signal?: AbortSignal ): Promise< string > {
 	const response = await fetchWithRetry(
-		'HEAD',
+		`HEAD ${ latestUrl }`,
 		( attemptSignal ) =>
 			fetch( latestUrl, { method: 'HEAD', redirect: 'manual', signal: attemptSignal } ),
 		signal
@@ -123,7 +123,7 @@ async function resolveLatestZipUrl( latestUrl: string, signal?: AbortSignal ): P
 
 async function getZipFingerprint( zipUrl: string, signal?: AbortSignal ): Promise< string > {
 	const response = await fetchWithRetry(
-		'HEAD',
+		`HEAD ${ zipUrl }`,
 		( attemptSignal ) => fetch( zipUrl, { method: 'HEAD', signal: attemptSignal } ),
 		signal
 	);

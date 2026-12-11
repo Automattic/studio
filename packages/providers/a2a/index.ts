@@ -124,7 +124,8 @@ function messageParts( context: TranscriptContext ) {
 		if ( part.type === 'text' ) return { kind: 'text', text: part.text };
 		// Bound the payload like the site-agent client, but let the server decide which MIME types it accepts.
 		const bytes = part.data.replace( /\s/g, '' );
-		const decodedSize = Math.floor( ( bytes.replace( /=+$/, '' ).length * 3 ) / 4 );
+		const padding = bytes.endsWith( '==' ) ? 2 : bytes.endsWith( '=' ) ? 1 : 0;
+		const decodedSize = Math.floor( ( ( bytes.length - padding ) * 3 ) / 4 );
 		if ( decodedSize > 5 * 1024 * 1024 ) {
 			throw new Error( __( 'The site’s agent takes images of 5 MB or smaller.' ) );
 		}

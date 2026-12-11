@@ -147,11 +147,11 @@ Two chats on one site, or a chat and a push, each sign in on their own, with a c
 
 ### Site agents
 
-When connecting, the same WP-CLI probe loads the site and discovers human-facing agents from Agents API 0.23 or later. WordPress Studio saves their names, IDs, and Agent Card URLs with the site. Reconnect a previously saved site to discover its agents.
+When connecting, the same WP-CLI probe loads the site and discovers human-facing agents from Agents API 0.23 or later. WordPress Studio saves their names, IDs, and Agent Card URLs with the site. Reconnect the site to pick up agents added later. A site without Agents API connects the same way, with Studio's agent only.
 
 The optional **WordPress user** field in the SSH connection settings takes the login or email of an existing WordPress user for site-agent chat. If left blank, WordPress Studio uses the site's only administrator. If the site has no administrators or more than one, enter a WordPress user explicitly.
 
-On the first chat turn, WordPress Studio asks Agents API to create an agent-scoped application password named “WordPress Studio” and saves it in the system keychain, not in the site record. This password works only on Agents API agent routes. Agents API replaces the selected user's previous agent-scoped password of the same name. If the site doesn't support scoped creation, update its Agents API; WordPress Studio does not fall back to or reuse a full application password. Revoke any previously issued full application password in the WordPress user's profile.
+On the first chat turn, WordPress Studio asks Agents API to create an agent-scoped application password named “WordPress Studio” and saves it in the system keychain, not in the site record. This password works only on Agents API agent routes. Agents API replaces the selected user's previous agent-scoped password of the same name. A site with an older Agents API asks for an update before its agents can chat.
 
 The A2A client uses the chat session ID as its context ID and retries with a fresh password at most once per turn, only on HTTP 401. It surfaces HTTP 403 without creating another password. Chat requires a system keychain, WordPress application passwords enabled, and an HTTPS endpoint on the Agent Card's origin (HTTP is allowed on loopback).
 

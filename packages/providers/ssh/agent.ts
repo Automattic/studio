@@ -137,9 +137,9 @@ export function connectAgent(
 				);
 			}
 			const wpUser = site.wpUser?.trim() ?? '';
-			// Do not reuse an unscoped password or a password for a different configured user.
+			// One password per site and WordPress user.
 			const key = createHash( 'sha256' ).update( JSON.stringify( [ id, wpUser ] ) );
-			const name = `ssh.agent.scoped.${ key.digest( 'hex' ) }`;
+			const name = `ssh.agent.${ key.digest( 'hex' ) }`;
 			const headers = ( { user_login, password }: z.infer< typeof credentialsSchema > ) => ( {
 				Authorization: `Basic ${ Buffer.from( `${ user_login }:${ password }` ).toString(
 					'base64'

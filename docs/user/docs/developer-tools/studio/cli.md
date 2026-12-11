@@ -547,6 +547,20 @@ studio wp plugin list --path /path/to/site
 
 Run `studio wp help` or `studio wp help <command>` for every WP-CLI command.
 
+### Run WP-CLI on a live site
+
+Add `--remote-site` to run the command on a live site’s server instead, over SSH, with the site’s plugins and theme loaded:
+
+```bash
+# A WordPress.com site with hosting features, by its URL or ID
+studio wp --remote-site example.com plugin list
+
+# A site you connected over SSH, by its address or URL
+studio wp --remote-site ssh:deploy@example.com:/var/www/html option get home
+```
+
+The site is one of your WordPress.com sites, or a site you connected in WordPress Studio, for live work or to push to it. On WordPress.com, WordPress Studio gives the site an SSH key of its own, turns SSH on if the site is set to SFTP only, and clears the site’s edge cache after the command. The command reads its input from a pipe, as in `studio wp --remote-site example.com eval-file - < script.php`, and can’t ask questions: add `--yes` to commands that confirm.
+
 ## Start WordPress Studio Code
 
 <span id="wordpress-studio-code"></span>`studio code` starts [WordPress Studio Code](https://wordpress.studio/docs/studio-code/), the agent, as a chat in your terminal. `studio ai`, the command’s older name, still works and points you to `studio code`.

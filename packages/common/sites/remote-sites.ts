@@ -1,7 +1,12 @@
 import { getProvider } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
-import { getSavedRemoteSites, rememberRemoteSite } from '@studio/common/lib/remote-sites';
+import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
+import {
+	getRemoteSites,
+	getSavedRemoteSites,
+	rememberRemoteSite,
+} from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import type {
 	LiveSiteAccess,
@@ -49,25 +54,32 @@ export async function listAccountSites( provider: SitesProvider ): Promise< Site
 	];
 }
 
-// Opens one of the provider's live sites for the agent, or nothing when the agent can't reach the
-// provider's sites that way.
+// Opens one of the provider's sites, the account's or one a local site is connected to, by its ID
+// or URL, for the agent or `studio wp`. Resolves undefined when the provider's sites can't be reached
+// that way.
 export async function openLiveSite(
 	provider: SitesProvider,
-	id: string
+	identifier: string
 ): Promise< LiveSiteAccess | undefined > {
 	const openLive = sites( provider ).openLive;
 	if ( ! openLive ) {
 		return undefined;
 	}
-	const site = ( await listAccountSites( provider ) ).find(
-		( candidate ) => String( candidate.id ) === id
+	const hostname = normalizeHostname( identifier );
+	const site = [
+		...( await listAccountSites( provider ) ),
+		...( await getRemoteSites( provider.id as SitesProviderId ) ),
+	].find(
+		( candidate ) =>
+			String( candidate.id ) === identifier || normalizeHostname( candidate.url ) === hostname
 	);
 	if ( ! site ) {
 		throw new Error(
 			sprintf(
-				// translators: %s: a hosting provider, such as SSH
-				__( 'Studio can’t find this %s site anymore. Connect it again.' ),
-				getProvider( provider.id ).label
+				// translators: 1: a hosting provider, such as SSH, 2: a site's ID or URL
+				__( 'Studio has no %1$s site %2$s. Connect it first.' ),
+				getProvider( provider.id ).label,
+				identifier
 			)
 		);
 	}

@@ -67,3 +67,103 @@
 .previewActions:empty {
 	display: none;
 }
+
+.shortcut {
+	display: flex;
+}
+
+.shortcut[hidden] {
+	display: none;
+}
+
+.shortcutContent {
+	display: flex;
+}
+
+.previewActions[data-reordering] {
+	--shortcut-step: calc( var( --control-size ) + var( --band-gap ) );
+}
+
+.dragShield {
+	position: fixed;
+	inset: 0;
+	z-index: var( --z-drag );
+	-webkit-app-region: no-drag;
+	cursor: grabbing;
+}
+
+.previewActions[data-reordering]:dir( rtl ) {
+	--shortcut-step: calc( -1 * ( var( --control-size ) + var( --band-gap ) ) );
+}
+
+.previewActions[data-reordering] .shortcutContent {
+	transition: translate var( --motion-duration-surface ) var( --motion-ease-layout );
+}
+
+.shortcutContent[data-shift='start'] {
+	translate: calc( -1 * var( --shortcut-step ) );
+}
+
+.shortcutContent[data-shift='end'] {
+	translate: var( --shortcut-step );
+}
+
+.shortcut[data-reorderable] {
+	touch-action: pan-y;
+}
+
+.shortcut[data-drag-source] {
+	position: relative;
+	z-index: 1;
+}
+
+.previewActions[data-reordering] .shortcut[data-drag-source] .shortcutContent {
+	transition: none;
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.previewActions[data-reordering] .shortcutContent {
+		transition: none;
+	}
+}
+
+.toggle[aria-pressed='false'] {
+	color: var( --foreground );
+}
+
+.shortcutMenuRow {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr ) var( --control-size );
+	align-items: center;
+	border-radius: var( --radius-menu-row );
+}
+
+.shortcutMenuRow:has( [data-highlighted] ) {
+	background-color: var( --hover );
+}
+
+.shortcutMenuAction[data-highlighted] {
+	background-color: transparent;
+}
+
+.shortcutMenuPin {
+	justify-content: center;
+	padding: 0;
+	color: var( --muted-foreground );
+}
+
+.shortcutMenuPin[data-highlighted] {
+	background-color: transparent;
+	color: var( --foreground );
+}
+
+.shortcutMenuPin > svg {
+	color: inherit;
+}
+
+@media ( hover: hover ) {
+	.shortcutMenuRow:not( :hover, :focus-within, :has( [data-highlighted] ) )
+		.shortcutMenuPin[aria-checked='false'] {
+		opacity: 0;
+	}
+}

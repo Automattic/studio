@@ -19,18 +19,21 @@
 	}
 
 	.commands {
-		composes: commands from '../surface/style.module.css';
+		composes: floating commandPopup from '../surface/style.module.css';
 		display: flex;
 		flex-direction: column;
 		width: var( --anchor-width );
 		max-width: var( --available-width );
 		max-height: var( --available-height );
+		overflow: hidden;
+		font-size: var( --text-sm );
+		line-height: var( --text-sm--line-height );
 		transform-origin: bottom;
 	}
 
 	.backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: calc( var( --z-toast ) - 1 );
+		z-index: calc( var( --z-popover ) - 1 );
 	}
 }

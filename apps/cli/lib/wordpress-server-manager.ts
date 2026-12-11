@@ -35,9 +35,8 @@ import { ensurePhpBinaryAvailable } from 'cli/lib/dependency-management/php-bina
 import { isPhpMyAdminSupported } from 'cli/lib/native-php/phpmyadmin';
 import { recordSiteRuntimeUsage } from 'cli/lib/site-runtime-stats';
 import { getSiteDatabasePath, replaceMysql8OnlyCollations } from 'cli/lib/sqlite-collations';
-import { resetSqliteJournalModeToRollback } from 'cli/lib/sqlite-journal-mode';
 import { diagnoseStalledPhp } from 'cli/lib/stalled-php';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { ProcessDescription, SITE_PROCESS_PREFIX } from 'cli/lib/types/process-manager-ipc';
 import {
 	ServerConfig,
@@ -207,7 +206,7 @@ async function ensureSitePhpBinaryAvailable(
  * 5. Persist the process PID so running-status checks match the live process
  */
 /** The command that started the site, reported as `command` on `studio_site_start`. */
-export type SiteStartCommand = 'start' | 'create' | 'import' | 'pull' | 'config';
+export type SiteStartCommand = 'start' | 'create' | 'import' | 'pull' | 'config' | 'restore';
 
 export async function startWordPressServer(
 	site: ConfigSite,
@@ -216,20 +215,6 @@ export async function startWordPressServer(
 	options?: StartServerOptions,
 	startSignal?: AbortSignal
 ): Promise< ProcessDescription > {
-	// For sites imported via `studio pull`, the pull command persists
-	// the computed start options to start-options.json next to its runtime files.
-	if ( ! options && site.runtimeBlueprintPath ) {
-		const optionsPath = path.join(
-			path.dirname( site.runtimeBlueprintPath ),
-			'start-options.json'
-		);
-		if ( fs.existsSync( optionsPath ) ) {
-			options = startServerOptionsSchema.parse(
-				JSON.parse( fs.readFileSync( optionsPath, 'utf-8' ) )
-			);
-		}
-	}
-
 	const signal = startSignal
 		? AbortSignal.any( [ startSignal, abortController.signal ] )
 		: abortController.signal;
@@ -245,11 +230,6 @@ export async function startWordPressServer(
 	const processName = getProcessName( site.id );
 	const serverConfig = buildServerConfig( site, options );
 
-	// The SQLite driver leaves the database in WAL mode, whose shared-memory
-	// index is backed by file locks that fail when several processes open one
-	// site's database at once. Convert it back before the server touches the
-	// file — subprocesses (a WP-CLI process per table during an export) hit this.
-	await resetSqliteJournalModeToRollback( site.path );
 	await replaceMysql8OnlyCollations( site.path );
 	// WordPress installs and Blueprints run during the start below and can create new tables.
 	const mayCreateTablesDuringStart =
@@ -308,7 +288,6 @@ export async function startWordPressServer(
 		// try/catch so best-effort telemetry can never block or fail the site start.
 		try {
 			await recordTracksEvent( TRACKS_EVENTS.SITE_START, {
-				...getTracksOrigin(),
 				command,
 				success: true,
 				...getMachineProps(),
@@ -337,7 +316,6 @@ export async function startWordPressServer(
 					: undefined;
 			if ( ! startSignal?.aborted )
 				await recordTracksEvent( TRACKS_EVENTS.SITE_START, {
-					...getTracksOrigin(),
 					command,
 					success: false,
 					...getMachineProps(),
@@ -739,7 +717,7 @@ export async function stopWordPressServer( siteId: string ): Promise< void > {
 	}
 }
 
-const PROCESS_EXIT_POLL_INTERVAL = 100;
+const PROCESS_EXIT_POLL_INTERVAL = 20;
 const PROCESS_EXIT_TIMEOUT = 5000;
 
 /**

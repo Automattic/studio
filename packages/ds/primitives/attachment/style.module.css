@@ -2,11 +2,10 @@
 	.remove {
 		composes: dismissIcon from '../../theme/recipes.module.css';
 		--button-background: transparent;
-		--button-control-size: var( --space-5 );
 
 		position: absolute;
-		inset-block-start: var( --attachment-remove-inset, var( --space-1 ) );
-		inset-inline-end: var( --attachment-remove-inset, var( --space-1 ) );
+		inset-block-start: var( --attachment-remove-inset, var( --space-0_5 ) );
+		inset-inline-end: var( --attachment-remove-inset, var( --space-0_5 ) );
 		z-index: 1;
 	}
 
@@ -16,11 +15,11 @@
 	}
 
 	.remove[data-slot][data-shape='round'] {
-		--radius-button: max(
+		--control-corner-radius: max(
 			0px,
 			calc(
 				var( --radius-composer-attachment, var( --radius-full ) ) -
-					var( --attachment-remove-inset, var( --space-1 ) )
+					var( --attachment-remove-inset, var( --space-0_5 ) ) - var( --space-0_5 )
 			)
 		);
 	}
@@ -31,21 +30,19 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 100%;
-		height: 100%;
+		width: var( --space-5 );
+		height: var( --space-5 );
 		border-radius: inherit;
 		pointer-events: none;
 	}
 
 	.remove:focus-visible .face {
-		outline: var( --focus-width ) solid var( --ring );
-		outline-offset: 2px;
 		transition: none;
 	}
 
 	.remove::after {
 		position: absolute;
-		inset: calc( var( --space-1_5 ) * -1 );
+		inset: calc( var( --space-1 ) * -1 );
 		content: '';
 	}
 

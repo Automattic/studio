@@ -13,6 +13,7 @@ import {
 	assertEmailHidden,
 	captureFailure,
 	captureShot,
+	prepareFrame,
 	drawWindowControls,
 	tidyText,
 	type FileResult,
@@ -154,7 +155,11 @@ async function assertFirstRunWelcome( ctx: Ctx, version: string ) {
  */
 async function ensureSiteRunning( ctx: Ctx, site: ResolvedSite, log: ( m: string ) => void ) {
 	const button = ( verb: string ) =>
-		ctx.w.getByRole( 'button', { name: `${ verb } ${ site.name }`, exact: true } ).first();
+		ctx.w
+			.locator( '[data-site-header-actions]' )
+			.getByRole( 'button', { name: `${ verb } site`, exact: true } )
+			.or( ctx.w.getByRole( 'button', { name: `${ verb } ${ site.name }`, exact: true } ) )
+			.first();
 	const previewTitle = async () =>
 		( await ctx.studio.inPreviews< string | null >( 'document.title' ) )[ 0 ]?.result ?? '';
 	for ( let attempt = 1; ; attempt++ ) {
@@ -512,6 +517,8 @@ export async function runScripts( options: RunOptions ): Promise< RunResult > {
 								log( `  ${ label } ${ path.basename( file.file ) }${ percent }` );
 								result.summary[ file.status ]++;
 							}
+						} else if ( options.mode === 'capture' || options.mode === 'check' ) {
+							await prepareFrame( ctx, { ...script.capture, ...shot.capture } );
 						}
 						if ( wanted ) {
 							result.shots.push( shotResult );

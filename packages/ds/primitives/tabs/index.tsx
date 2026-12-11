@@ -6,10 +6,10 @@ import type { ComponentProps } from 'react';
 /** Tabs; the `sidebar` layout puts a TabsSidebar beside the content. */
 export function Tabs( {
 	className,
-	orientation = 'horizontal',
-	layout = 'default',
+	layout,
+	orientation = layout === 'sidebar' ? 'vertical' : 'horizontal',
 	...props
-}: ComponentProps< typeof BaseTabs.Root > & { layout?: 'default' | 'sidebar' } ) {
+}: ComponentProps< typeof BaseTabs.Root > & { layout?: 'sidebar' } ) {
 	return (
 		<BaseTabs.Root
 			data-slot="tabs"
@@ -32,7 +32,9 @@ export function TabsList( {
 	className,
 	variant,
 	...props
-}: ComponentProps< typeof BaseTabs.List > & { variant: 'scope' | 'sidebar' | 'browser' } ) {
+}: ComponentProps< typeof BaseTabs.List > & {
+	variant: 'scope' | 'sidebar' | 'browser';
+} ) {
 	return (
 		<BaseTabs.List
 			data-slot="tabs-list"

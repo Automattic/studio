@@ -1,33 +1,32 @@
 import { getInputString, getToolDetail, getToolDisplayName } from '@studio/agent/protocol/tools';
 import {
-	AnnotateIcon,
-	AttachmentIcon,
 	ChatIcon,
 	ChecklistIcon,
 	CloudDownloadIcon,
 	CloudUploadIcon,
 	CodeIcon,
+	FileIcon,
 	FileImageIcon,
 	FolderOpenIcon,
-	GaugeIcon,
+	UsageGaugeIcon,
 	GlobeIcon,
 	PaletteIcon,
 	PencilIcon,
 	RotateCwIcon,
 	SearchIcon,
+	SelectIcon,
 	SkillsIcon,
-	SquarePenIcon,
 	TerminalIcon,
 	WordPressIcon,
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { createElement, type ComponentProps, type ComponentType } from 'react';
+import type { ComponentProps, ComponentType } from 'react';
 
 const TOOL_DETAIL_MAX_LENGTH = 96;
 
 const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
-	Read: () => createElement( AttachmentIcon, { kind: 'file' } ),
-	Write: SquarePenIcon,
+	Read: FileIcon,
+	Write: PencilIcon,
 	Edit: PencilIcon,
 	Bash: TerminalIcon,
 	Glob: SearchIcon,
@@ -36,6 +35,8 @@ const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
 	Skill: SkillsIcon,
 	wp_cli: TerminalIcon,
 	wpcom_request: WordPressIcon,
+	domain_lookup: GlobeIcon,
+	domain_change: GlobeIcon,
 	site_create: GlobeIcon,
 	site_list: GlobeIcon,
 	site_info: GlobeIcon,
@@ -59,8 +60,8 @@ const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
 	validate_blocks: CodeIcon,
 	take_screenshot: FileImageIcon,
 	generate_images: FileImageIcon,
-	open_annotation_browser: AnnotateIcon,
-	need_for_speed: GaugeIcon,
+	open_annotation_browser: SelectIcon,
+	need_for_speed: UsageGaugeIcon,
 	rank_me_up: SearchIcon,
 	send_feedback: ChatIcon,
 	AskUserQuestion: ChatIcon,

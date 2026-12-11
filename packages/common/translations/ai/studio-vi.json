@@ -1,9 +1,9 @@
 {
 	"$10 of AI credits every month": [
-		"$10 credit AI mỗi tháng"
+		"$10 tín dụng AI mỗi tháng"
 	],
 	"$30 of AI credits every month": [
-		"$30 credit AI mỗi tháng"
+		"$30 tín dụng AI mỗi tháng"
 	],
 	"%1$d of %2$d site": [
 		"%1$d/%2$d trang web"
@@ -13,6 +13,9 @@
 	],
 	"%1$dh %2$dm": [
 		"%1$d giờ %2$d phút"
+	],
+	"%1$s (did you mean %2$s?)": [
+		"%1$s (ý bạn là %2$s?)"
 	],
 	"%1$s +%2$d": [
 		"%1$s +%2$d"
@@ -26,14 +29,29 @@
 	"%1$s Use /connect %2$s to connect it.": [
 		"%1$s Dùng /connect %2$s để kết nối."
 	],
-	"%1$s and %2$d other": [
-		"%1$s và %2$d mô hình khác"
-	],
 	"%1$s couldn’t update the WordPress Studio plugin: %2$s": [
 		"%1$s không thể cập nhật plugin WordPress Studio: %2$s"
 	],
+	"%1$s credits for %2$s": [
+		"%1$s tín dụng với giá %2$s"
+	],
+	"%1$s is now using port %2$d. Try again.": [
+		"%1$s hiện đang dùng cổng %2$d. Hãy thử lại."
+	],
+	"%1$s is using port %2$d": [
+		"%1$s đang dùng cổng %2$d"
+	],
+	"%1$s is using port %2$d, which Studio needs for custom domains. Quit it and try again, or turn off the custom domain to use localhost": [
+		"%1$s đang dùng cổng %2$d mà Studio cần cho tên miền tùy chỉnh. Hãy thoát nó rồi thử lại, hoặc tắt tên miền tùy chỉnh để dùng localhost"
+	],
+	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
+		"%1$s đang dùng cổng %2$d mà trang web này cần. Hãy thoát nó rồi thử lại"
+	],
 	"%1$s isn’t connected. Use /connect %2$s to connect it.": [
 		"%1$s chưa được kết nối. Dùng /connect %2$s để kết nối."
+	],
+	"%1$s of monthly limit left (resets on %2$s)": [
+		"Còn %1$s hạn mức hằng tháng (đặt lại vào %2$s)"
 	],
 	"%1$s · %2$s context": [
 		"%1$s · ngữ cảnh %2$s"
@@ -47,8 +65,11 @@
 	"%d annotation ready to send": [
 		"%d chú thích sẵn sàng để gửi"
 	],
-	"%d model": [
-		"%d mô hình"
+	"%d queued message": [
+		"%d tin nhắn trong hàng chờ"
+	],
+	"%s (optional):": [
+		"%s (không bắt buộc):"
 	],
 	"%s (optional, saved for future use):": [
 		"%s (tùy chọn, được lưu để dùng sau):"
@@ -59,26 +80,56 @@
 	"%s billed yearly": [
 		"%s thanh toán hàng năm"
 	],
-	"%s connection": [
-		"Kết nối %s"
+	"%s credit": [
+		"%s tín dụng"
+	],
+	"%s credit remaining": [
+		"Còn lại %s tín dụng"
+	],
+	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
+		"%s không chấp nhận khóa SSH của bạn. Studio kết nối không hiện lời nhắc: `ssh %s` phải chạy được trong terminal mà không hỏi mật khẩu, với khóa có cụm mật khẩu đã được nạp vào ssh-agent."
+	],
+	"%s free credit left": [
+		"Còn %s tín dụng miễn phí"
+	],
+	"%s free left": [
+		"Còn %s hạn mức miễn phí"
+	],
+	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
+		"%s đang mất nhiều thời gian hơn dự kiến để cập nhật, nhưng quá trình này có thể vẫn đang chạy. Hãy kiểm tra trang web trực tuyến trước khi đẩy lên lại."
+	],
+	"%s left": [
+		"Còn %s"
 	],
 	"%s models": [
 		"Mô hình %s"
 	],
-	"%s only makes previews.": [
-		"%s chỉ tạo bản xem trước."
+	"%s needs Jetpack Backup to receive a push. Add a Jetpack plan that includes Backup (VaultPress Backup, Jetpack Security or Jetpack Complete) to the site, then try again.": [
+		"%s cần Jetpack Backup để nhận dữ liệu đẩy lên. Hãy thêm cho trang web một gói Jetpack có Backup (VaultPress Backup, Jetpack Security hoặc Jetpack Complete), rồi thử lại."
 	],
-	"%s preview is ready": [
-		"Bản xem trước của %s đã sẵn sàng"
+	"%s of monthly limit left": [
+		"Còn %s hạn mức hằng tháng"
+	],
+	"%s purchased credit left": [
+		"Còn %s tín dụng đã mua"
+	],
+	"%s sites can’t be pulled.": [
+		"Không thể kéo các trang web %s về."
 	],
 	"%s · Live site": [
-		"%s · Trang web trực tiếp"
+		"%s · Trang web trực tuyến"
 	],
 	"%s · Local changes": [
-		"%s · Thay đổi cục bộ"
+		"%s · Thay đổi trên máy"
+	],
+	"%s.": [
+		"%s."
 	],
 	"/month": [
 		"/tháng"
+	],
+	"/queue manage": [
+		"/queue quản lý"
 	],
 	"30 GB of storage": [
 		"30 GB dung lượng lưu trữ"
@@ -86,14 +137,50 @@
 	"6 GB of storage": [
 		"6 GB dung lượng lưu trữ"
 	],
+	"A WordPress site on your own server.": [
+		"Trang web WordPress trên máy chủ riêng của bạn."
+	],
+	"A blank WordPress site, ready to become whatever you have in mind. Already have a site? Connect it or import a backup.": [
+		"Một trang web WordPress trống, sẵn sàng trở thành bất cứ thứ gì bạn hình dung. Đã có trang web? Hãy kết nối trang đó hoặc nhập một bản sao lưu."
+	],
+	"A host from your SSH config.": [
+		"Một host trong cấu hình SSH của bạn."
+	],
+	"A private key. Leave empty to use your SSH agent or config.": [
+		"Khóa riêng tư. Để trống để dùng SSH agent hoặc cấu hình SSH của bạn."
+	],
+	"A section with this name already exists.": [
+		"Đã có mục mang tên này."
+	],
+	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
+		"Kỹ năng là một thư mục chứa tệp SKILL.md trong .agents/skills, nằm trong thư mục của trang web. Tác nhân AI sẽ tải kỹ năng này khi yêu cầu khớp với mô tả của nó."
+	],
+	"A skill named “%s” already exists.": [
+		"Đã tồn tại kỹ năng có tên “%s”."
+	],
 	"A static copy of your pages.": [
 		"Bản sao tĩnh các trang của bạn."
 	],
 	"AI apps": [
 		"Ứng dụng AI"
 	],
+	"AI is unavailable right now": [
+		"AI hiện không khả dụng"
+	],
+	"API key ending in %s": [
+		"Khóa API kết thúc bằng %s"
+	],
+	"Accent color": [
+		"Màu nhấn"
+	],
 	"Access unknown": [
 		"Không rõ quyền truy cập"
+	],
+	"Across all sites": [
+		"Trên mọi trang web"
+	],
+	"Act without asking, unless it could expose secrets or harm your computer.": [
+		"Thực hiện mà không hỏi, trừ khi thao tác có thể làm lộ thông tin bí mật hoặc gây hại cho máy tính của bạn."
 	],
 	"Activate all plugins": [
 		"Kích hoạt tất cả plugin"
@@ -104,26 +191,92 @@
 	"Activate theme": [
 		"Kích hoạt giao diện"
 	],
+	"Add AI credits to keep the conversation going.": [
+		"Hãy thêm tín dụng AI để tiếp tục cuộc trò chuyện."
+	],
+	"Add AI credits, or turn on another model in Settings.": [
+		"Hãy thêm tín dụng AI hoặc bật mô hình khác trong Cài đặt."
+	],
+	"Add SSH host": [
+		"Thêm host SSH"
+	],
+	"Add SSH host…": [
+		"Thêm host SSH…"
+	],
+	"Add a description so agents know when to use it.": [
+		"Thêm mô tả để tác nhân AI biết khi nào nên dùng."
+	],
+	"Add a new site": [
+		"Thêm trang web mới"
+	],
+	"Add a payment method": [
+		"Thêm phương thức thanh toán"
+	],
+	"Add a skill here or place its folder in ~/.studio/skills.": [
+		"Thêm kỹ năng tại đây hoặc đặt thư mục của kỹ năng vào ~/.studio/skills."
+	],
+	"Add anything else you’d like to change, then send your message.": [
+		"Thêm bất cứ điều gì khác bạn muốn thay đổi, rồi gửi tin nhắn."
+	],
+	"Add site to %s": [
+		"Thêm trang web vào %s"
+	],
+	"Add skill": [
+		"Thêm kỹ năng"
+	],
+	"Add to %s": [
+		"Thêm vào %s"
+	],
+	"Add to queue": [
+		"Thêm vào hàng chờ"
+	],
 	"Address is required": [
 		"Cần nhập địa chỉ"
 	],
 	"Address to listen on": [
 		"Địa chỉ để lắng nghe"
 	],
+	"Agents read this only when the instructions point to it.": [
+		"Tác nhân AI chỉ đọc tệp này khi phần hướng dẫn trỏ tới."
+	],
+	"Agents use these skills in any site’s chat.": [
+		"Tác nhân AI dùng các kỹ năng này trong cuộc trò chuyện của mọi trang web."
+	],
+	"All available model providers are connected.": [
+		"Tất cả nhà cung cấp mô hình có sẵn đều đã được kết nối."
+	],
 	"All but %s": [
 		"Tất cả trừ %s"
-	],
-	"All models": [
-		"Tất cả mô hình"
 	],
 	"An error occurred while updating the WordPress Studio CLI. Please try again.": [
 		"Đã xảy ra lỗi khi cập nhật WordPress Studio CLI. Vui lòng thử lại."
 	],
+	"Annotate changes": [
+		"Chú thích thay đổi"
+	],
 	"Annotation tools": [
 		"Công cụ chú thích"
 	],
+	"Annotations stay in the composer until you send them.": [
+		"Chú thích nằm trong khung soạn tin cho đến khi bạn gửi."
+	],
+	"Another WordPress Studio site": [
+		"Một trang web WordPress Studio khác"
+	],
+	"Another WordPress Studio site already uses this folder. Choose a different local folder.": [
+		"Một trang web WordPress Studio khác đã dùng thư mục này. Hãy chọn thư mục khác trên máy."
+	],
+	"Another WordPress Studio site already uses this folder. Choose a different site name or local folder.": [
+		"Một trang web WordPress Studio khác đã dùng thư mục này. Hãy chọn tên trang web hoặc thư mục khác trên máy."
+	],
+	"Another app": [
+		"Một ứng dụng khác"
+	],
 	"Another operation is in progress.": [
 		"Một thao tác khác đang diễn ra."
+	],
+	"Another site is blocking startup": [
+		"Một trang web khác đang chặn việc khởi động"
 	],
 	"Answers right away, fastest": [
 		"Trả lời ngay, nhanh nhất"
@@ -141,10 +294,28 @@
 		"Bất kỳ ai có liên kết"
 	],
 	"Anyone with the link will lose access, and this can’t be undone. Your local WordPress won’t change.": [
-		"Bất kỳ ai có liên kết sẽ mất quyền truy cập và không thể hoàn tác thao tác này. WordPress cục bộ của bạn sẽ không thay đổi."
+		"Bất kỳ ai có liên kết sẽ mất quyền truy cập và không thể hoàn tác thao tác này. WordPress trên máy của bạn sẽ không thay đổi."
+	],
+	"Apply your guidance to new chats across all sites.": [
+		"Áp dụng chỉ dẫn của bạn cho các cuộc trò chuyện mới trên mọi trang web."
+	],
+	"Archived chat": [
+		"Cuộc trò chuyện đã lưu trữ"
+	],
+	"Ask before deleting or replacing work you didn’t ask for.": [
+		"Hỏi trước khi xóa hoặc thay thế những phần bạn không yêu cầu."
+	],
+	"Ask for approval": [
+		"Xin chấp thuận"
+	],
+	"Ask is on: Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
+		"Chế độ Hỏi đang bật: Studio Code sẽ hỏi trước khi xóa hoặc thay thế những phần bạn không yêu cầu."
 	],
 	"Ask user": [
 		"Hỏi người dùng"
+	],
+	"Asking for permission to use ports 80 and 443 for custom domains…": [
+		"Đang xin quyền dùng cổng 80 và 443 cho tên miền tùy chỉnh…"
 	],
 	"At least one option (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
 		"Cần ít nhất một tùy chọn (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type)."
@@ -152,26 +323,44 @@
 	"Audit SEO": [
 		"Kiểm tra SEO"
 	],
+	"Authenticated": [
+		"Đã xác thực"
+	],
+	"Auto": [
+		"Tự động"
+	],
+	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
+		"Chế độ Tự động đang bật: Studio Code thực hiện mà không hỏi, trừ khi thao tác có thể làm lộ thông tin bí mật hoặc gây hại cho máy tính của bạn. Chạy lại /auto để chuyển về chế độ Hỏi."
+	],
 	"Automatic sidebar collapsing disabled.": [
 		"Đã tắt tự động thu gọn thanh bên."
 	],
 	"Automatic sidebar collapsing enabled.": [
 		"Đã bật tự động thu gọn thanh bên."
 	],
+	"Available": [
+		"Có sẵn"
+	],
+	"Available model providers": [
+		"Nhà cung cấp mô hình có sẵn"
+	],
 	"Back to email list": [
 		"Quay lại danh sách email"
+	],
+	"Back to skills": [
+		"Quay lại danh sách kỹ năng"
 	],
 	"Balanced": [
 		"Cân bằng"
 	],
+	"Batch changes": [
+		"Gom thay đổi"
+	],
 	"Batch notes": [
 		"Gom ghi chú"
 	],
-	"Batch notes disabled.": [
-		"Đã tắt gom ghi chú."
-	],
-	"Batch notes enabled.": [
-		"Đã bật gom ghi chú."
+	"Before your first prompt": [
+		"Trước yêu cầu đầu tiên của bạn"
 	],
 	"Billed monthly": [
 		"Thanh toán hàng tháng"
@@ -197,6 +386,30 @@
 	"Blue in Green": [
 		"Blue in Green"
 	],
+	"Blueprint contains invalid JSON": [
+		"Blueprint chứa JSON không hợp lệ"
+	],
+	"Blueprint took too long to load": [
+		"Tải Blueprint mất quá nhiều thời gian"
+	],
+	"Branch from a completed turn": [
+		"Rẽ nhánh từ một lượt đã hoàn tất"
+	],
+	"Branch in new chat": [
+		"Rẽ nhánh trong cuộc trò chuyện mới"
+	],
+	"Branched conversation · using the same site": [
+		"Cuộc trò chuyện rẽ nhánh · dùng cùng trang web"
+	],
+	"Branched from": [
+		"Rẽ nhánh từ"
+	],
+	"Branched from chat %s": [
+		"Đã rẽ nhánh từ cuộc trò chuyện %s"
+	],
+	"Browse designs": [
+		"Xem các thiết kế"
+	],
 	"Browser could not load.": [
 		"Không thể tải trình duyệt."
 	],
@@ -206,8 +419,11 @@
 	"Browsing data cleared": [
 		"Đã xóa dữ liệu duyệt web"
 	],
-	"Build and edit sites through chat. Use WordPress.com AI credits or bring your own subscription or API key.": [
-		"Xây dựng và chỉnh sửa trang web qua trò chuyện. Dùng tín dụng AI của WordPress.com hoặc dùng gói đăng ký hay khóa API của riêng bạn."
+	"By choosing either option below, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
+		"Khi chọn một trong hai tùy chọn bên dưới, bạn đồng ý với <tos_link>Điều khoản Dịch vụ</tos_link> và xác nhận đã đọc <privacy_link>Chính sách Bảo mật</privacy_link> của chúng tôi."
+	],
+	"Can’t import %s files as backups": [
+		"Không thể nhập file %s làm bản sao lưu"
 	],
 	"Can’t see screenshots": [
 		"Không xem được ảnh chụp màn hình"
@@ -215,11 +431,35 @@
 	"Cc": [
 		"Cc"
 	],
-	"Changes on %s will be replaced with your local files and database.": [
-		"Các thay đổi trên %s sẽ được thay thế bằng tệp và cơ sở dữ liệu cục bộ của bạn."
+	"Change defaults…": [
+		"Thay đổi mặc định…"
+	],
+	"Change this for individual local sites in Browser options.": [
+		"Bạn có thể thay đổi cho từng trang web trên máy trong Tùy chọn trình duyệt."
+	],
+	"Changelog": [
+		"Nhật ký thay đổi"
+	],
+	"Changes batched": [
+		"Thay đổi sẽ được gom lại"
 	],
 	"Changes published": [
 		"Đã xuất bản các thay đổi"
+	],
+	"Changes pulled": [
+		"Đã kéo thay đổi về"
+	],
+	"Changes sent one at a time": [
+		"Thay đổi sẽ được gửi từng cái một"
+	],
+	"Chat encountered an error": [
+		"Cuộc trò chuyện gặp lỗi"
+	],
+	"Chat provider": [
+		"Nhà cung cấp trò chuyện"
+	],
+	"ChatGPT": [
+		"ChatGPT"
 	],
 	"ChatGPT plan": [
 		"Gói ChatGPT"
@@ -230,11 +470,23 @@
 	"Check again": [
 		"Kiểm tra lại"
 	],
+	"Check that the backup is complete and in a supported format, then try again.": [
+		"Hãy kiểm tra xem bản sao lưu có đầy đủ và ở định dạng được hỗ trợ không, rồi thử lại."
+	],
+	"Check that you have write permission for WordPress Studio in the Applications folder.": [
+		"Hãy kiểm tra xem bạn có quyền ghi đối với WordPress Studio trong thư mục Ứng dụng hay không."
+	],
+	"Check your internet connection.": [
+		"Hãy kiểm tra kết nối Internet."
+	],
 	"Checking access…": [
 		"Đang kiểm tra quyền truy cập…"
 	],
 	"Checking for updates…": [
 		"Đang kiểm tra bản cập nhật…"
+	],
+	"Checking the host": [
+		"Đang kiểm tra host"
 	],
 	"Checking whether you can pull from this preview…": [
 		"Đang kiểm tra liệu bạn có thể kéo từ bản xem trước này hay không…"
@@ -242,11 +494,14 @@
 	"Checking…": [
 		"Đang kiểm tra…"
 	],
-	"Choose a default directory": [
-		"Chọn thư mục mặc định"
+	"Choose a Blueprint, WordPress backup, or XML export": [
+		"Hãy chọn Blueprint, bản sao lưu WordPress hoặc file xuất XML"
+	],
+	"Choose a host": [
+		"Chọn một host"
 	],
 	"Choose a plan to make it live: %s": [
-		"Chọn một gói để đưa trang web lên trực tiếp: %s"
+		"Chọn một gói để đưa trang web lên trực tuyến: %s"
 	],
 	"Choose a provider": [
 		"Chọn nhà cung cấp"
@@ -257,17 +512,35 @@
 	"Choose a site source": [
 		"Chọn nguồn trang web"
 	],
+	"Choose a site with `--remote-site %s:<site>`.": [
+		"Chọn một trang web bằng `--remote-site %s:<site>`."
+	],
+	"Choose a supported backup file": [
+		"Hãy chọn file sao lưu được hỗ trợ"
+	],
 	"Choose a topic": [
 		"Chọn chủ đề"
 	],
 	"Choose color": [
 		"Chọn màu"
 	],
+	"Choose folder…": [
+		"Chọn thư mục…"
+	],
 	"Choose specific files": [
 		"Chọn các tệp cụ thể"
 	],
+	"Choose the files agents use on this site. Turning a file off keeps your edits.": [
+		"Chọn các file mà tác nhân AI dùng trên trang web này. Tắt một file vẫn giữ lại các chỉnh sửa của bạn."
+	],
+	"Choose what powers AI features.": [
+		"Chọn nhà cung cấp cho các tính năng AI."
+	],
+	"Choose where to publish or share previews.": [
+		"Chọn nơi xuất bản hoặc chia sẻ bản xem trước."
+	],
 	"Choose which live site this preview shows changes to.": [
-		"Chọn trang web trực tiếp mà bản xem trước này hiển thị các thay đổi."
+		"Chọn trang web trực tuyến mà bản xem trước này hiển thị các thay đổi."
 	],
 	"Choose your plan.": [
 		"Chọn gói của bạn."
@@ -281,11 +554,26 @@
 	"Clear browsing data": [
 		"Xóa dữ liệu duyệt web"
 	],
+	"Clear reply": [
+		"Xóa trả lời"
+	],
+	"Click anywhere, select an area, or draw right on the page. Add a note about what you’d like to change.": [
+		"Nhấp vào bất kỳ đâu, chọn một vùng hoặc vẽ ngay trên trang. Thêm ghi chú về điều bạn muốn thay đổi."
+	],
 	"Close %s": [
 		"Đóng %s"
 	],
+	"Close and retry": [
+		"Đóng và thử lại"
+	],
+	"Close other tab": [
+		"Đóng tab khác"
+	],
 	"Color picker": [
 		"Bộ chọn màu"
+	],
+	"Command:": [
+		"Lệnh:"
 	],
 	"Commands": [
 		"Lệnh"
@@ -293,20 +581,29 @@
 	"Connect %s first.": [
 		"Hãy kết nối %s trước."
 	],
-	"Connect AI providers": [
-		"Kết nối nhà cung cấp AI"
-	],
 	"Connect a provider": [
 		"Kết nối nhà cung cấp"
 	],
 	"Connect a provider to see your existing sites.": [
 		"Kết nối một nhà cung cấp để xem các trang web hiện có của bạn."
 	],
+	"Connect a provider to use its models in chat.": [
+		"Kết nối một nhà cung cấp để dùng mô hình của họ trong cuộc trò chuyện."
+	],
+	"Connect another MCP app to your local sites.": [
+		"Kết nối một ứng dụng MCP khác với các trang web trên máy của bạn."
+	],
+	"Connect more providers": [
+		"Kết nối thêm nhà cung cấp"
+	],
+	"Connect providers": [
+		"Kết nối nhà cung cấp"
+	],
 	"Connect to %s": [
 		"Kết nối với %s"
 	],
-	"Connect to Spacefast": [
-		"Kết nối với Spacefast"
+	"Connect to Local LLM": [
+		"Kết nối với LLM cục bộ"
 	],
 	"Connect to an existing site": [
 		"Kết nối với một trang web hiện có"
@@ -317,17 +614,50 @@
 	"Connect to share previews": [
 		"Kết nối để chia sẻ bản xem trước"
 	],
+	"Connect to your own model server.": [
+		"Kết nối với máy chủ mô hình của riêng bạn."
+	],
+	"Connect with WordPress.com": [
+		"Kết nối với WordPress.com"
+	],
+	"Connect your account to use its AI models in chat.": [
+		"Kết nối tài khoản của bạn để dùng các mô hình AI của tài khoản đó trong cuộc trò chuyện."
+	],
 	"Connected %s.": [
 		"Đã kết nối %s."
+	],
+	"Connecting": [
+		"Đang kết nối"
 	],
 	"Connecting an existing site will disconnect your current destination from WordPress Studio. Its content won’t change.": [
 		"Kết nối một trang web hiện có sẽ ngắt kết nối đích hiện tại của bạn khỏi WordPress Studio. Nội dung của nó sẽ không thay đổi."
 	],
+	"Connecting replaces the connected ChatGPT account.": [
+		"Kết nối sẽ thay thế tài khoản ChatGPT đã kết nối."
+	],
+	"Connecting replaces the connected Grok Build account.": [
+		"Kết nối sẽ thay thế tài khoản Grok Build đã kết nối."
+	],
 	"Connecting to WordPress.com": [
 		"Đang kết nối với WordPress.com"
 	],
+	"Connecting to the %s site…": [
+		"Đang kết nối với trang web %s…"
+	],
 	"Continue on %s": [
 		"Tiếp tục trên %s"
+	],
+	"Continue on GitHub": [
+		"Tiếp tục trên GitHub"
+	],
+	"Continue on Spacefast": [
+		"Tiếp tục trên Spacefast"
+	],
+	"Continue to %s": [
+		"Tiếp tục đến %s"
+	],
+	"Continue to Grok Build": [
+		"Tiếp tục đến Grok Build"
 	],
 	"Continue with GitHub": [
 		"Tiếp tục với GitHub"
@@ -338,29 +668,35 @@
 	"Cotton Tail": [
 		"Cotton Tail"
 	],
-	"Could not capture the area. Your selection is kept. Try again.": [
-		"Không thể chụp vùng này. Vùng chọn của bạn vẫn được giữ. Hãy thử lại."
-	],
 	"Could not check Spacefast team access": [
 		"Không thể kiểm tra quyền truy cập của nhóm trên Spacefast"
 	],
 	"Could not clear browsing data": [
 		"Không thể xóa dữ liệu duyệt web"
 	],
+	"Could not connect to %1$s over SSH: %2$s": [
+		"Không thể kết nối tới %1$s qua SSH: %2$s"
+	],
 	"Could not connect to WordPress.com": [
 		"Không thể kết nối với WordPress.com"
+	],
+	"Could not connect to the %s site": [
+		"Không thể kết nối với trang web %s"
+	],
+	"Could not continue the tour. Please try again.": [
+		"Không thể tiếp tục phần tham quan. Vui lòng thử lại."
 	],
 	"Could not load %s sites.": [
 		"Không thể tải các trang web %s."
 	],
+	"Could not open %s": [
+		"Không thể mở %s"
+	],
 	"Could not open DevTools": [
 		"Không thể mở DevTools"
 	],
-	"Could not open Spacefast": [
-		"Không thể mở Spacefast"
-	],
-	"Could not open the new preview. Please try again.": [
-		"Không thể mở bản xem trước mới. Vui lòng thử lại."
+	"Could not open WordPress.com sign-in": [
+		"Không thể mở trang đăng nhập WordPress.com"
 	],
 	"Could not open the setup page. Please try again.": [
 		"Không thể mở trang thiết lập. Vui lòng thử lại."
@@ -371,35 +707,41 @@
 	"Could not reach Anthropic to verify the credential.": [
 		"Không thể kết nối với Anthropic để xác minh thông tin xác thực."
 	],
+	"Could not read the WordPress site in %s.": [
+		"Không thể đọc trang web WordPress tại %s."
+	],
 	"Could not read the table prefix from wp-config.php": [
 		"Không thể đọc tiền tố bảng từ wp-config.php"
 	],
 	"Could not read your settings": [
 		"Không thể đọc cài đặt của bạn"
 	],
-	"Could not reset tips. Please try again.": [
-		"Không thể đặt lại mẹo. Vui lòng thử lại."
+	"Could not search chats.": [
+		"Không thể tìm kiếm cuộc trò chuyện."
 	],
 	"Could not set $table_prefix to \"%s\" in wp-config.php.": [
 		"Không thể đặt $table_prefix thành \"%s\" trong wp-config.php."
 	],
+	"Could not start the tour. Please try again.": [
+		"Không thể bắt đầu phần tham quan. Vui lòng thử lại."
+	],
 	"Could not take screenshot": [
 		"Không thể chụp màn hình"
 	],
-	"Could not update settings. Please try again.": [
-		"Không thể cập nhật cài đặt. Vui lòng thử lại."
-	],
-	"Could not update the admin bar setting. Please try again.": [
-		"Không thể cập nhật cài đặt thanh quản trị. Vui lòng thử lại."
-	],
 	"Could not update your local site from this preview. Please try again.": [
-		"Không thể cập nhật trang web cục bộ của bạn từ bản xem trước này. Vui lòng thử lại."
+		"Không thể cập nhật trang web trên máy của bạn từ bản xem trước này. Vui lòng thử lại."
 	],
 	"Could not verify the credential with Anthropic.": [
 		"Không thể xác minh thông tin xác thực với Anthropic."
 	],
-	"Could not watch for your new site. Please try again.": [
-		"Không thể theo dõi trang web mới của bạn. Vui lòng thử lại."
+	"Couldn’t add the Blueprint": [
+		"Không thể thêm Blueprint"
+	],
+	"Couldn’t branch the chat": [
+		"Không thể rẽ nhánh cuộc trò chuyện"
+	],
+	"Couldn’t capture the selected area": [
+		"Không thể chụp vùng đã chọn"
 	],
 	"Couldn’t change how much the model thinks": [
 		"Không thể thay đổi mức suy nghĩ của mô hình"
@@ -416,11 +758,26 @@
 	"Couldn’t check who can view new sites for this team.": [
 		"Không thể kiểm tra ai có thể xem các trang web mới của nhóm này."
 	],
+	"Couldn’t connect %s": [
+		"Không thể kết nối %s"
+	],
+	"Couldn’t connect to %s": [
+		"Không thể kết nối với %s"
+	],
+	"Couldn’t delete the skill": [
+		"Không thể xóa kỹ năng"
+	],
+	"Couldn’t disconnect the site": [
+		"Không thể ngắt kết nối trang web"
+	],
 	"Couldn’t load apps.": [
 		"Không thể tải ứng dụng."
 	],
 	"Couldn’t load publishing accounts": [
 		"Không thể tải các tài khoản xuất bản"
+	],
+	"Couldn’t load the Blueprint": [
+		"Không thể tải Blueprint"
 	],
 	"Couldn’t load your %s sites": [
 		"Không thể tải các trang web %s của bạn"
@@ -431,6 +788,81 @@
 	"Couldn’t load your previews.": [
 		"Không thể tải các bản xem trước của bạn."
 	],
+	"Couldn’t open the folder": [
+		"Không thể mở thư mục"
+	],
+	"Couldn’t open the instructions file": [
+		"Không thể mở file hướng dẫn"
+	],
+	"Couldn’t open the new preview": [
+		"Không thể mở bản xem trước mới"
+	],
+	"Couldn’t open the skill": [
+		"Không thể mở kỹ năng"
+	],
+	"Couldn’t open the skill on GitHub": [
+		"Không thể mở kỹ năng trên GitHub"
+	],
+	"Couldn’t open the source": [
+		"Không thể mở nguồn"
+	],
+	"Couldn’t publish the preview": [
+		"Không thể xuất bản bản xem trước"
+	],
+	"Couldn’t reach your provider": [
+		"Không thể kết nối với nhà cung cấp của bạn"
+	],
+	"Couldn’t read the Blueprint ZIP": [
+		"Không thể đọc file ZIP Blueprint"
+	],
+	"Couldn’t read the Blueprint file": [
+		"Không thể đọc file Blueprint"
+	],
+	"Couldn’t rename the preview": [
+		"Không thể đổi tên bản xem trước"
+	],
+	"Couldn’t reset appearance": [
+		"Không thể đặt lại giao diện"
+	],
+	"Couldn’t reset interface": [
+		"Không thể đặt lại giao diện ứng dụng"
+	],
+	"Couldn’t resume the message queue": [
+		"Không thể tiếp tục hàng chờ tin nhắn"
+	],
+	"Couldn’t save your settings": [
+		"Không thể lưu cài đặt của bạn"
+	],
+	"Couldn’t send feedback": [
+		"Không thể gửi phản hồi"
+	],
+	"Couldn’t send the annotations": [
+		"Không thể gửi chú thích"
+	],
+	"Couldn’t send the answers": [
+		"Không thể gửi câu trả lời"
+	],
+	"Couldn’t send the message": [
+		"Không thể gửi tin nhắn"
+	],
+	"Couldn’t send the queued message": [
+		"Không thể gửi tin nhắn trong hàng chờ"
+	],
+	"Couldn’t start a new chat": [
+		"Không thể bắt đầu cuộc trò chuyện mới"
+	],
+	"Couldn’t start the chat": [
+		"Không thể bắt đầu cuộc trò chuyện"
+	],
+	"Couldn’t stop the response": [
+		"Không thể dừng câu trả lời"
+	],
+	"Couldn’t update WordPress Studio": [
+		"Không thể cập nhật WordPress Studio"
+	],
+	"Couldn’t watch for your new site": [
+		"Không thể theo dõi để phát hiện trang web mới của bạn"
+	],
 	"Create %s": [
 		"Tạo %s"
 	],
@@ -439,6 +871,15 @@
 	],
 	"Create a key in your [OpenRouter settings](https://openrouter.ai/settings/keys), then paste it below.": [
 		"Tạo khóa trong [cài đặt OpenRouter](https://openrouter.ai/settings/keys) của bạn, sau đó dán vào bên dưới."
+	],
+	"Create in chat instead": [
+		"Tạo trong cuộc trò chuyện"
+	],
+	"Create section": [
+		"Tạo mục"
+	],
+	"Create skill": [
+		"Tạo kỹ năng"
 	],
 	"Create user": [
 		"Tạo người dùng"
@@ -449,11 +890,26 @@
 	"Creating preview link…": [
 		"Đang tạo liên kết xem trước…"
 	],
+	"Credit balance unavailable.": [
+		"Không xem được số dư tín dụng."
+	],
+	"Current skill": [
+		"Kỹ năng hiện tại"
+	],
+	"Currently using WordPress %s.": [
+		"Hiện đang dùng WordPress %s."
+	],
 	"Custom selection": [
 		"Lựa chọn tùy chỉnh"
 	],
+	"Customize toolbar": [
+		"Tùy chỉnh thanh công cụ"
+	],
 	"Database only": [
 		"Chỉ cơ sở dữ liệu"
+	],
+	"Decline": [
+		"Từ chối"
 	],
 	"Default": [
 		"Mặc định"
@@ -461,20 +917,32 @@
 	"Default AI provider": [
 		"Nhà cung cấp AI mặc định"
 	],
+	"Default apps": [
+		"Ứng dụng mặc định"
+	],
 	"Default browser": [
 		"Trình duyệt mặc định"
 	],
-	"Default directory: %s. Choose a different folder.": [
-		"Thư mục mặc định: %s. Chọn thư mục khác."
+	"Default chat provider": [
+		"Nhà cung cấp trò chuyện mặc định"
+	],
+	"Default image generation provider": [
+		"Nhà cung cấp tạo ảnh mặc định"
 	],
 	"Default image provider": [
 		"Nhà cung cấp hình ảnh mặc định"
 	],
-	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+	"Default image provider option, short for automatic: try the current chat provider first\u0004Auto": [
 		"Tự động"
+	],
+	"Default site folder": [
+		"Thư mục trang web mặc định"
 	],
 	"Default terminal app": [
 		"Ứng dụng terminal mặc định"
+	],
+	"Defaults": [
+		"Mặc định"
 	],
 	"Delete %d site": [
 		"Xóa %d trang web"
@@ -482,17 +950,26 @@
 	"Delete %s": [
 		"Xóa %s"
 	],
-	"Delete a preview in Sharing settings to create another.": [
-		"Hãy xóa một bản xem trước trong cài đặt Chia sẻ để tạo bản khác."
+	"Delete a preview in Previews settings to create another.": [
+		"Hãy xóa một bản xem trước trong cài đặt Bản xem trước để tạo bản khác."
 	],
 	"Delete a site to create a new one.": [
 		"Hãy xóa một trang web để tạo trang mới."
 	],
-	"Delete annotation: %s": [
-		"Xóa chú thích: %s"
+	"Delete annotation %1$d: %2$s": [
+		"Xóa chú thích %1$d: %2$s"
 	],
 	"Delete plugin": [
 		"Xóa plugin"
+	],
+	"Delete queued message": [
+		"Xóa tin nhắn trong hàng chờ"
+	],
+	"Delete section": [
+		"Xóa mục"
+	],
+	"Delete section?": [
+		"Xóa mục?"
 	],
 	"Delete sites you no longer need to free up space.": [
 		"Hãy xóa những trang web bạn không còn cần để giải phóng dung lượng."
@@ -503,11 +980,23 @@
 	"Delete user": [
 		"Xóa người dùng"
 	],
+	"Delete “%1$s” from %2$s?": [
+		"Xóa “%1$s” khỏi %2$s?"
+	],
+	"Delete “%s” from all sites?": [
+		"Xóa “%s” khỏi mọi trang web?"
+	],
+	"Delivery not confirmed": [
+		"Chưa xác nhận đã gửi"
+	],
 	"Describe the change": [
 		"Mô tả thay đổi"
 	],
 	"Design system could not load.": [
 		"Không thể tải hệ thống thiết kế."
+	],
+	"Device toolbar": [
+		"Thanh công cụ thiết bị"
 	],
 	"Directory to write the static site to": [
 		"Thư mục để ghi trang web tĩnh"
@@ -515,8 +1004,8 @@
 	"Disable automatic sidebar collapsing": [
 		"Tắt tự động thu gọn thanh bên"
 	],
-	"Disable batch notes": [
-		"Tắt gom ghi chú"
+	"Discard this annotation?": [
+		"Hủy chú thích này?"
 	],
 	"Disconnect a provider": [
 		"Ngắt kết nối nhà cung cấp"
@@ -530,14 +1019,29 @@
 	"Disconnected %s.": [
 		"Đã ngắt kết nối %s."
 	],
+	"Dismiss credit notice": [
+		"Bỏ qua thông báo tín dụng"
+	],
 	"Dismiss tip": [
 		"Bỏ qua mẹo"
 	],
 	"Do more with WordPress": [
 		"Làm được nhiều hơn với WordPress"
 	],
+	"Docs": [
+		"Tài liệu"
+	],
 	"Download WordPress Studio": [
 		"Tải xuống WordPress Studio"
+	],
+	"Downloading site…": [
+		"Đang tải trang web xuống…"
+	],
+	"Downloading version %s": [
+		"Đang tải phiên bản %s"
+	],
+	"Drag to reorder, or use the Up and Down arrow keys.": [
+		"Kéo để sắp xếp lại, hoặc dùng phím mũi tên Lên và Xuống."
 	],
 	"Draw": [
 		"Vẽ"
@@ -545,8 +1049,26 @@
 	"Drop to add site": [
 		"Thả để thêm trang web"
 	],
-	"Edit annotation: %s": [
-		"Sửa chú thích: %s"
+	"Earlier messages stay in this chat. You can come back to it anytime.": [
+		"Các tin nhắn trước đó vẫn nằm trong cuộc trò chuyện này. Bạn có thể quay lại bất cứ lúc nào."
+	],
+	"Edit annotation %1$d: %2$s": [
+		"Sửa chú thích %1$d: %2$s"
+	],
+	"Edit connection…": [
+		"Sửa kết nối…"
+	],
+	"Edit local connection": [
+		"Sửa kết nối cục bộ"
+	],
+	"Edit message": [
+		"Sửa tin nhắn"
+	],
+	"Effort": [
+		"Mức suy nghĩ"
+	],
+	"Effort for %s": [
+		"Mức suy nghĩ cho %s"
 	],
 	"Email log": [
 		"Nhật ký email"
@@ -557,14 +1079,32 @@
 	"Enable automatic sidebar collapsing": [
 		"Bật tự động thu gọn thanh bên"
 	],
-	"Enable batch notes": [
-		"Bật gom ghi chú"
+	"Enable the CLI in your terminal": [
+		"Bật CLI trong terminal"
 	],
 	"Ends on %s": [
 		"Kết thúc vào %s"
 	],
+	"Enter a host from your SSH config, or user@server.": [
+		"Nhập một host từ cấu hình SSH của bạn hoặc user@server."
+	],
+	"Enter a port number.": [
+		"Nhập số cổng."
+	],
+	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
+		"Nhập lệnh chạy PHP, chẳng hạn php hoặc /opt/plesk/php/8.3/bin/php."
+	],
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"Nhập thư mục chứa WordPress, chẳng hạn /var/www/html."
+	],
 	"Enter the folder’s full path.": [
 		"Nhập đường dẫn đầy đủ của thư mục."
+	],
+	"Enter the path to a private key file.": [
+		"Nhập đường dẫn tới tệp khóa riêng tư."
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"Nhập tên người dùng và máy chủ, chẳng hạn deploy@example.com."
 	],
 	"Esc": [
 		"Esc"
@@ -593,20 +1133,26 @@
 	"Failed to create the Space": [
 		"Không thể tạo Space"
 	],
+	"Failed to download the site": [
+		"Không thể tải trang web xuống"
+	],
 	"Failed to export static site": [
 		"Không thể xuất trang web tĩnh"
 	],
 	"Failed to find existing preview site in config": [
-		"Không tìm thấy trang web xem trước hiện có trong cấu hình"
+		"Không tìm thấy bản xem trước hiện có trong cấu hình"
 	],
 	"Failed to find the preview site’s launch link": [
-		"Không tìm thấy liên kết ra mắt của trang web xem trước"
+		"Không tìm thấy liên kết ra mắt của bản xem trước"
 	],
 	"Failed to load your %s sites": [
 		"Không thể tải các trang web %s của bạn"
 	],
 	"Failed to load your Spacefast Spaces": [
 		"Không thể tải các Space trên Spacefast của bạn"
+	],
+	"Failed to load your Spacefast teams": [
+		"Không thể tải các nhóm Spacefast của bạn"
 	],
 	"Failed to publish to Spacefast": [
 		"Không thể xuất bản lên Spacefast"
@@ -635,17 +1181,35 @@
 	"Files could not be loaded.": [
 		"Không thể tải các tệp."
 	],
+	"Find on-page SEO issues.": [
+		"Tìm các vấn đề SEO trên trang."
+	],
+	"Find what slows a page down.": [
+		"Tìm nguyên nhân làm chậm một trang."
+	],
 	"Finish activating hosting on WordPress.com before pulling.": [
-		"Hãy hoàn tất kích hoạt lưu trữ trên WordPress.com trước khi kéo."
+		"Hãy hoàn tất kích hoạt hosting trên WordPress.com trước khi kéo."
 	],
 	"Finish checkout in the WordPress.com tab, then come back here. Your workspace sets itself up as soon as your plan is active.": [
 		"Hoàn tất thanh toán trong tab WordPress.com, sau đó quay lại đây. Không gian làm việc của bạn sẽ tự thiết lập ngay khi gói được kích hoạt."
 	],
-	"For generating images. Auto uses the AI provider when it can.": [
-		"Dùng để tạo hình ảnh. Tự động sẽ dùng nhà cung cấp AI khi có thể."
+	"Finish queued messages before branching.": [
+		"Hãy hoàn tất các tin nhắn trong hàng chờ trước khi rẽ nhánh."
+	],
+	"For this chat.": [
+		"Cho cuộc trò chuyện này."
 	],
 	"Free": [
 		"Miễn phí"
+	],
+	"Free allowance": [
+		"Hạn mức miễn phí"
+	],
+	"Free up disk space to export this database": [
+		"Hãy giải phóng dung lượng ổ đĩa để xuất cơ sở dữ liệu này"
+	],
+	"Free up disk space to export this site": [
+		"Hãy giải phóng dung lượng ổ đĩa để xuất trang web này"
 	],
 	"Gemini API key": [
 		"Khóa API Gemini"
@@ -653,11 +1217,26 @@
 	"Generating static site…": [
 		"Đang tạo trang web tĩnh…"
 	],
+	"Get ready to chat": [
+		"Sẵn sàng trò chuyện"
+	],
 	"Giant Steps": [
 		"Giant Steps"
 	],
+	"Give it a moment, then try again.": [
+		"Hãy chờ một lát rồi thử lại."
+	],
+	"Give the skill a name with letters or numbers.": [
+		"Đặt tên kỹ năng bằng chữ cái hoặc chữ số."
+	],
+	"Google Gemini API key": [
+		"Khóa API Google Gemini"
+	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
+	],
+	"Grok Build": [
+		"Grok Build"
 	],
 	"Grok sent back an incomplete sign-in.": [
 		"Grok đã trả về thông tin đăng nhập không đầy đủ."
@@ -668,8 +1247,26 @@
 	"Grok sign-in was declined.": [
 		"Đăng nhập Grok đã bị từ chối."
 	],
+	"Group related sites in your sidebar.": [
+		"Nhóm các trang web liên quan trong thanh bên."
+	],
+	"Group sites by client or project.": [
+		"Nhóm trang web theo khách hàng hoặc dự án."
+	],
+	"Help improve WordPress Studio": [
+		"Giúp cải thiện WordPress Studio"
+	],
+	"Herdr": [
+		"Herdr"
+	],
+	"Hide WordPress admin bar by default": [
+		"Mặc định ẩn thanh quản trị WordPress"
+	],
 	"Hide admin bar": [
 		"Ẩn thanh quản trị"
+	],
+	"Hide chat": [
+		"Ẩn cuộc trò chuyện"
 	],
 	"Hide chat when starting sites": [
 		"Ẩn cuộc trò chuyện khi khởi động trang web"
@@ -683,8 +1280,11 @@
 	"High": [
 		"Cao"
 	],
-	"Hints": [
-		"Gợi ý"
+	"Hosting": [
+		"Hosting"
+	],
+	"Hosts": [
+		"Host"
 	],
 	"How do you want to connect %s?": [
 		"Bạn muốn kết nối %s theo cách nào?"
@@ -692,11 +1292,20 @@
 	"How much should the model think?": [
 		"Mô hình nên suy nghĩ ở mức nào?"
 	],
-	"How to connect": [
-		"Cách kết nối"
+	"How to run PHP on the server, when it isn’t php.": [
+		"Cách chạy PHP trên máy chủ khi lệnh không phải là php."
 	],
 	"Image annotation": [
 		"Chú thích hình ảnh"
+	],
+	"Image generation": [
+		"Tạo ảnh"
+	],
+	"Image generation provider": [
+		"Nhà cung cấp tạo ảnh"
+	],
+	"Import a database into %s?": [
+		"Nhập cơ sở dữ liệu vào %s?"
 	],
 	"Import backup…": [
 		"Nhập bản sao lưu…"
@@ -704,20 +1313,41 @@
 	"Import cancelled": [
 		"Đã hủy nhập"
 	],
+	"Import content into %s?": [
+		"Nhập nội dung vào %s?"
+	],
+	"Import database": [
+		"Nhập cơ sở dữ liệu"
+	],
 	"Import site": [
 		"Nhập trang web"
 	],
 	"Include this chat’s transcript": [
 		"Kèm theo nội dung cuộc trò chuyện này"
 	],
+	"Insert a new line": [
+		"Chèn dòng mới"
+	],
 	"Inspect design": [
 		"Kiểm tra thiết kế"
+	],
+	"Instruction files": [
+		"File hướng dẫn"
+	],
+	"Instructions for new chats": [
+		"Hướng dẫn cho cuộc trò chuyện mới"
 	],
 	"Invited people": [
 		"Người được mời"
 	],
 	"I’ve paid, continue": [
 		"Tôi đã thanh toán, tiếp tục"
+	],
+	"Keep creating": [
+		"Tiếp tục sáng tạo"
+	],
+	"Keep one site expanded at a time": [
+		"Chỉ mở rộng một trang web tại một thời điểm"
 	],
 	"Kind of Blue": [
 		"Kind of Blue"
@@ -731,14 +1361,23 @@
 	"Last updated on %s": [
 		"Cập nhật lần cuối vào %s"
 	],
+	"Latest (automatic)": [
+		"Mới nhất (tự động)"
+	],
 	"Launch a public site with a paid plan.": [
 		"Ra mắt một trang web công khai với gói trả phí."
 	],
 	"Launch on %s": [
 		"Ra mắt trên %s"
 	],
-	"Learn about Spacefast": [
-		"Tìm hiểu về Spacefast"
+	"Lay out a seasonal lookbook post with the gallery pattern.": [
+		"Bố cục bài viết lookbook theo mùa bằng mẫu block thư viện ảnh."
+	],
+	"Learn about %s": [
+		"Tìm hiểu về %s"
+	],
+	"Learn more about SSH": [
+		"Tìm hiểu thêm về SSH"
 	],
 	"Learn more at <learnMoreLink>wordpress.studio/docs/studio-code</learnMoreLink>.": [
 		"Tìm hiểu thêm tại <learnMoreLink>wordpress.studio/docs/studio-code</learnMoreLink>."
@@ -746,8 +1385,20 @@
 	"Leave a note…": [
 		"Để lại ghi chú…"
 	],
+	"Leave empty for 22.": [
+		"Để trống để dùng cổng 22."
+	],
+	"Less than %s": [
+		"Ít hơn %s"
+	],
+	"Lightweight": [
+		"Nhẹ"
+	],
 	"Link copied": [
 		"Đã sao chép liên kết"
+	],
+	"Linked from ~/.agents/skills": [
+		"Được liên kết từ ~/.agents/skills"
 	],
 	"List %s": [
 		"Liệt kê %s"
@@ -761,6 +1412,9 @@
 	"List users": [
 		"Liệt kê người dùng"
 	],
+	"Loading AI credit balance…": [
+		"Đang tải số dư tín dụng AI…"
+	],
 	"Loading WordPress Studio…": [
 		"Đang tải WordPress Studio…"
 	],
@@ -770,17 +1424,17 @@
 	"Loading destinations": [
 		"Đang tải các đích"
 	],
-	"Loading models…": [
-		"Đang tải mô hình…"
-	],
 	"Local and preview changes": [
-		"Thay đổi cục bộ và trên bản xem trước"
+		"Thay đổi trên máy và trên bản xem trước"
 	],
 	"Local changes": [
-		"Thay đổi cục bộ"
+		"Thay đổi trên máy"
 	],
 	"Log in or create account": [
 		"Đăng nhập hoặc tạo tài khoản"
+	],
+	"Lookbook post": [
+		"Bài viết lookbook"
 	],
 	"Low": [
 		"Thấp"
@@ -788,17 +1442,17 @@
 	"Maiden Voyage": [
 		"Maiden Voyage"
 	],
+	"Make a change": [
+		"Thực hiện thay đổi"
+	],
 	"Make a preview site your live site": [
-		"Biến trang web xem trước thành trang web trực tiếp của bạn"
+		"Biến bản xem trước thành trang web trực tuyến của bạn"
 	],
 	"Make it your live site: %s": [
-		"Biến nó thành trang web trực tiếp của bạn: %s"
+		"Biến nó thành trang web trực tuyến của bạn: %s"
 	],
 	"Make sure the codes match in your browser, then approve the connection.": [
 		"Hãy đảm bảo các mã khớp nhau trong trình duyệt, sau đó chấp thuận kết nối."
-	],
-	"Manage AI credits": [
-		"Quản lý tín dụng AI"
 	],
 	"Manage cache": [
 		"Quản lý bộ nhớ đệm"
@@ -807,7 +1461,13 @@
 		"Quản lý nội dung"
 	],
 	"Manage credits": [
-		"Quản lý credit"
+		"Quản lý tín dụng"
+	],
+	"Manage models": [
+		"Quản lý mô hình"
+	],
+	"Manage models…": [
+		"Quản lý mô hình…"
 	],
 	"Manage on Spacefast": [
 		"Quản lý trên Spacefast"
@@ -817,6 +1477,12 @@
 	],
 	"Manage site options": [
 		"Quản lý tùy chọn trang web"
+	],
+	"Manage sites": [
+		"Quản lý trang web"
+	],
+	"Manage sites and run WP-CLI from your terminal.": [
+		"Quản lý trang web và chạy WP-CLI từ terminal."
 	],
 	"Manage themes": [
 		"Quản lý giao diện"
@@ -833,14 +1499,29 @@
 	"Manage visibility on Spacefast.": [
 		"Quản lý chế độ hiển thị trên Spacefast."
 	],
+	"Manage your provider connections and choose which models to pin.": [
+		"Quản lý kết nối với nhà cung cấp và chọn mô hình để ghim."
+	],
 	"Manual MCP setup": [
 		"Thiết lập MCP thủ công"
+	],
+	"Mark up a page in your browser.": [
+		"Đánh dấu trên một trang trong trình duyệt."
 	],
 	"Medium": [
 		"Trung bình"
 	],
+	"Message actions": [
+		"Thao tác với tin nhắn"
+	],
 	"Meta API key": [
 		"Khóa API Meta"
+	],
+	"Migrate a site to WordPress.": [
+		"Di chuyển một trang web sang WordPress."
+	],
+	"Model providers": [
+		"Nhà cung cấp mô hình"
 	],
 	"Monthly": [
 		"Hàng tháng"
@@ -848,14 +1529,47 @@
 	"Mood Indigo": [
 		"Mood Indigo"
 	],
+	"More chat actions": [
+		"Thêm thao tác trò chuyện"
+	],
+	"More matches found. Refine your search to see them.": [
+		"Có thêm kết quả phù hợp. Hãy thu hẹp tìm kiếm để xem."
+	],
 	"More room and more AI, for building every day.": [
 		"Nhiều dung lượng hơn và nhiều AI hơn, để xây dựng mỗi ngày."
+	],
+	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
+		"Hãy chuyển WordPress Studio vào thư mục Ứng dụng để bật cập nhật tự động."
+	],
+	"Needs credits": [
+		"Cần tín dụng"
 	],
 	"New WordPress Studio Site": [
 		"Trang web WordPress Studio mới"
 	],
+	"New chat in %s": [
+		"Cuộc trò chuyện mới trong %s"
+	],
+	"New chat ready": [
+		"Cuộc trò chuyện mới đã sẵn sàng"
+	],
+	"New chats": [
+		"Cuộc trò chuyện mới"
+	],
+	"New section": [
+		"Mục mới"
+	],
 	"New site \"%s\"": [
 		"Trang web mới \"%s\""
+	],
+	"New skill": [
+		"Kỹ năng mới"
+	],
+	"No WordPress.com AI credits left": [
+		"Không còn tín dụng AI của WordPress.com"
+	],
+	"No completed turns to branch from yet.": [
+		"Chưa có lượt nào hoàn tất để rẽ nhánh."
 	],
 	"No files are available to choose.": [
 		"Không có tệp nào để chọn."
@@ -869,8 +1583,29 @@
 	"No provider is connected.": [
 		"Chưa kết nối nhà cung cấp nào."
 	],
+	"No queued messages. Use /queue followed by a message.": [
+		"Không có tin nhắn nào trong hàng chờ. Hãy dùng /queue kèm theo tin nhắn."
+	],
 	"No recipient": [
 		"Không có người nhận"
+	],
+	"No skills for all sites yet": [
+		"Chưa có kỹ năng nào cho mọi trang web"
+	],
+	"No skills found": [
+		"Không tìm thấy kỹ năng nào"
+	],
+	"No skills found on this computer": [
+		"Không tìm thấy kỹ năng nào trên máy tính này"
+	],
+	"No skills on this site yet": [
+		"Chưa có kỹ năng nào trên trang web này"
+	],
+	"Not answered": [
+		"Chưa trả lời"
+	],
+	"Nothing to push at these --include-only paths: %s. Paths are relative to wp-content, such as themes/my-theme.": [
+		"Không có gì để đẩy lên ở các đường dẫn --include-only này: %s. Đường dẫn được tính từ wp-content, ví dụ themes/my-theme."
 	],
 	"Number of PHP workers, which caps how many requests the site serves at once (default %d)": [
 		"Số PHP worker, giới hạn số yêu cầu mà trang web xử lý cùng lúc (mặc định %d)"
@@ -880,6 +1615,9 @@
 	],
 	"Only if your server asks for one.": [
 		"Chỉ khi máy chủ của bạn yêu cầu."
+	],
+	"Only push these paths from the selection made with --options, relative to wp-content, such as themes/my-theme": [
+		"Chỉ đẩy lên các đường dẫn này trong phần đã chọn bằng --options, tính từ wp-content, ví dụ themes/my-theme"
 	],
 	"Only you": [
 		"Chỉ bạn"
@@ -896,20 +1634,44 @@
 	"Open Folder…": [
 		"Mở thư mục…"
 	],
-	"Open Spacefast": [
-		"Mở Spacefast"
-	],
 	"Open documentation": [
 		"Mở tài liệu"
 	],
 	"Open email log": [
 		"Mở nhật ký email"
 	],
+	"Open folder": [
+		"Mở thư mục"
+	],
+	"Open keyboard shortcuts": [
+		"Mở phím tắt"
+	],
+	"Open link in browser": [
+		"Mở liên kết trong trình duyệt"
+	],
+	"Open link in new tab": [
+		"Mở liên kết trong tab mới"
+	],
 	"Open on GitHub": [
 		"Mở trên GitHub"
 	],
 	"Open preview: %s": [
 		"Mở bản xem trước: %s"
+	],
+	"Open the Publish panel to try the pull again.": [
+		"Hãy mở khung Xuất bản để thử kéo về lại."
+	],
+	"Open the sidebar": [
+		"Mở thanh bên"
+	],
+	"Open the sidebar to find your sites and start your next idea.": [
+		"Mở thanh bên để tìm các trang web của bạn và bắt đầu ý tưởng tiếp theo."
+	],
+	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
+		"Mở trang đăng nhập trong trình duyệt. Đảm bảo các mã khớp nhau, sau đó phê duyệt kết nối."
+	],
+	"OpenAI API": [
+		"OpenAI API"
 	],
 	"OpenAI API key": [
 		"Khóa API OpenAI"
@@ -938,14 +1700,50 @@
 	"Opening %s": [
 		"Đang mở %s"
 	],
+	"Options for %s": [
+		"Tùy chọn cho %s"
+	],
+	"Options for Sites": [
+		"Tùy chọn cho Trang web"
+	],
+	"Original chat": [
+		"Cuộc trò chuyện gốc"
+	],
+	"Other agents": [
+		"Tác nhân AI khác"
+	],
 	"Other files": [
 		"Các tệp khác"
+	],
+	"Other models": [
+		"Mô hình khác"
+	],
+	"Out of credits": [
+		"Hết tín dụng"
+	],
+	"Overwrite": [
+		"Ghi đè"
+	],
+	"PHP command": [
+		"Lệnh PHP"
+	],
+	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
+		"Không tìm thấy PHP trên %s. Hãy cài đặt PHP hoặc đặt lệnh chạy PHP khi bạn kết nối trang web."
 	],
 	"PHP workers must be a whole number from 1 to 64.": [
 		"Số PHP worker phải là số nguyên từ 1 đến 64."
 	],
 	"Parent folder": [
 		"Thư mục cha"
+	],
+	"Paste API key": [
+		"Dán khóa API"
+	],
+	"Paste OAuth token": [
+		"Dán token OAuth"
+	],
+	"Pause queue": [
+		"Tạm dừng hàng chờ"
 	],
 	"Pending annotation": [
 		"Chú thích đang chờ"
@@ -959,14 +1757,41 @@
 	"Pick at least one model your server offers.": [
 		"Hãy chọn ít nhất một mô hình mà máy chủ của bạn cung cấp."
 	],
+	"Pick at least one model.": [
+		"Chọn ít nhất một mô hình."
+	],
 	"Pick design": [
 		"Chọn thiết kế"
+	],
+	"Pin %s": [
+		"Ghim %s"
+	],
+	"Pin %s to toolbar": [
+		"Ghim %s vào thanh công cụ"
+	],
+	"Pinned models": [
+		"Mô hình đã ghim"
 	],
 	"Plan ended": [
 		"Gói đã kết thúc"
 	],
+	"Point out a change on the preview.": [
+		"Chỉ ra một thay đổi trên bản xem trước."
+	],
+	"Point, select, or draw": [
+		"Trỏ, chọn hoặc vẽ"
+	],
+	"Port": [
+		"Cổng"
+	],
 	"Posts, pages, and settings": [
 		"Bài viết, trang và cài đặt"
+	],
+	"Powerful": [
+		"Mạnh mẽ"
+	],
+	"Preparing sign-in…": [
+		"Đang chuẩn bị đăng nhập…"
 	],
 	"Preview browser controls": [
 		"Điều khiển trình duyệt xem trước"
@@ -992,11 +1817,23 @@
 	"Preview link is not available yet. Please try again.": [
 		"Liên kết xem trước chưa sẵn sàng. Vui lòng thử lại."
 	],
-	"Preview link ready": [
-		"Liên kết xem trước đã sẵn sàng"
+	"Preview links": [
+		"Liên kết xem trước"
+	],
+	"Preview links expire after about a week without an update.": [
+		"Liên kết xem trước sẽ hết hạn sau khoảng một tuần nếu không được cập nhật."
+	],
+	"Preview ready": [
+		"Bản xem trước đã sẵn sàng"
 	],
 	"Preview sites are temporary. Updating your preview resets the expiration date.": [
-		"Trang web xem trước chỉ là tạm thời. Cập nhật bản xem trước sẽ đặt lại ngày hết hạn."
+		"Các bản xem trước chỉ là tạm thời. Cập nhật bản xem trước sẽ đặt lại ngày hết hạn."
+	],
+	"Preview updated": [
+		"Đã cập nhật bản xem trước"
+	],
+	"Previews": [
+		"Bản xem trước"
 	],
 	"Private sites and preview links": [
 		"Trang web riêng tư và liên kết xem trước"
@@ -1004,29 +1841,32 @@
 	"Project tools": [
 		"Công cụ dự án"
 	],
-	"Publish a static copy of your sites to a Spacefast Space.": [
-		"Xuất bản bản sao tĩnh của các trang web lên một Space trên Spacefast."
-	],
-	"Publish again?": [
-		"Xuất bản lại?"
+	"Publish a static copy of your WordPress site.": [
+		"Xuất bản một bản sao tĩnh của trang web WordPress của bạn."
 	],
 	"Publish options could not be loaded.": [
 		"Không thể tải các tùy chọn xuất bản."
 	],
+	"Publish over SSH": [
+		"Xuất bản qua SSH"
+	],
 	"Publish somewhere else": [
 		"Xuất bản ở nơi khác"
 	],
-	"Publish to %s.": [
-		"Xuất bản lên %s."
+	"Publish to %s again?": [
+		"Xuất bản lại lên %s?"
+	],
+	"Publish to %s?": [
+		"Xuất bản lên %s?"
 	],
 	"Publish to Spacefast": [
 		"Xuất bản lên Spacefast"
 	],
+	"Publish to WordPress.com or Pressable.": [
+		"Xuất bản lên WordPress.com hoặc Pressable."
+	],
 	"Publish to a site you already have.": [
 		"Xuất bản lên một trang web bạn đã có."
-	],
-	"Publish your site when it’s ready, or share a preview through WordPress.com.": [
-		"Xuất bản trang web khi đã sẵn sàng, hoặc chia sẻ bản xem trước qua WordPress.com."
 	],
 	"Published site actions": [
 		"Thao tác với trang web đã xuất bản"
@@ -1038,19 +1878,49 @@
 		"Cần có gói được hỗ trợ để xuất bản."
 	],
 	"Publishing the database replaces changes made on the live site, including new comments or orders.": [
-		"Xuất bản cơ sở dữ liệu sẽ thay thế các thay đổi đã thực hiện trên trang web trực tiếp, bao gồm cả bình luận hoặc đơn hàng mới."
+		"Xuất bản cơ sở dữ liệu sẽ thay thế các thay đổi đã thực hiện trên trang web trực tuyến, bao gồm cả bình luận hoặc đơn hàng mới."
+	],
+	"Pull %1$s into \"%2$s\"": [
+		"Kéo %1$s về \"%2$s\""
+	],
+	"Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.": [
+		"Kéo trang web WordPress.com về bằng Reprint. Tắt tùy chọn này để kéo về từ Jetpack Backup."
 	],
 	"Pull from live site…": [
-		"Kéo từ trang web trực tiếp…"
+		"Kéo từ trang web trực tuyến…"
 	],
 	"Pull from preview…": [
 		"Kéo từ bản xem trước…"
 	],
 	"Pull replaces your local copy. Update replaces the preview.": [
-		"Kéo sẽ thay thế bản sao cục bộ của bạn. Cập nhật sẽ thay thế bản xem trước."
+		"Kéo sẽ thay thế bản sao trên máy của bạn. Cập nhật sẽ thay thế bản xem trước."
+	],
+	"Pull with Reprint": [
+		"Kéo về bằng Reprint"
 	],
 	"Pulling from this preview is unavailable for this account.": [
 		"Tài khoản này không thể kéo từ bản xem trước này."
+	],
+	"Purchased WordPress.com AI credits never expire.": [
+		"Tín dụng AI của WordPress.com đã mua không bao giờ hết hạn."
+	],
+	"Purchased credits": [
+		"Tín dụng đã mua"
+	],
+	"Push \"%1$s\" to %2$s": [
+		"Đẩy \"%1$s\" lên %2$s"
+	],
+	"Push and pull changes using your SSH key. The server must run PHP.": [
+		"Đẩy lên và kéo về các thay đổi bằng khóa SSH của bạn. Máy chủ phải chạy PHP."
+	],
+	"Queue a message or manage queued work": [
+		"Đưa tin nhắn vào hàng chờ hoặc quản lý công việc đang chờ"
+	],
+	"Queue paused · /queue to manage": [
+		"Hàng chờ đã tạm dừng · /queue để quản lý"
+	],
+	"Queued message %d": [
+		"Tin nhắn %d trong hàng chờ"
 	],
 	"Read": [
 		"Đọc"
@@ -1076,23 +1946,50 @@
 	"Recent pages": [
 		"Trang gần đây"
 	],
+	"Reconnect to send your first prompt.": [
+		"Hãy kết nối lại để gửi yêu cầu đầu tiên."
+	],
 	"Remote environment: %s": [
 		"Môi trường từ xa: %s"
 	],
-	"Remove %s from WordPress Studio? The published site and your local WordPress won’t change.": [
-		"Xóa %s khỏi WordPress Studio? Trang web đã xuất bản và WordPress cục bộ của bạn sẽ không thay đổi."
+	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
+		"URL hoặc ID trang web từ xa, hoặc `<provider>[:<site>]` cho trang web trên nhà cung cấp khác, chẳng hạn `spacefast` để xuất bản bản sao tĩnh lên Spacefast, hoặc `ssh:<user@host:/path>` cho trang web WordPress trên máy chủ bạn kết nối qua SSH"
+	],
+	"Remove reply": [
+		"Gỡ trả lời"
+	],
+	"Removing these sites deletes their chats and shared previews.": [
+		"Gỡ các trang web này sẽ xóa các cuộc trò chuyện và bản xem trước đã chia sẻ của chúng."
+	],
+	"Removing this site deletes its chats and shared previews.": [
+		"Gỡ trang web này sẽ xóa các cuộc trò chuyện và bản xem trước đã chia sẻ của trang."
+	],
+	"Rename section": [
+		"Đổi tên mục"
+	],
+	"Reorder %s": [
+		"Sắp xếp lại %s"
+	],
+	"Reorder queued message %d": [
+		"Sắp xếp lại tin nhắn %d trong hàng chờ"
+	],
+	"Reorder the models you want quick access to in the composer.": [
+		"Sắp xếp lại các mô hình bạn muốn truy cập nhanh trong khung soạn tin."
+	],
+	"Replace %s?": [
+		"Thay thế %s?"
+	],
+	"Replace API key…": [
+		"Thay khóa API…"
+	],
+	"Replace content on %s?": [
+		"Thay thế nội dung trên %s?"
 	],
 	"Replace local site": [
-		"Thay thế trang web cục bộ"
+		"Thay thế trang web trên máy"
 	],
 	"Replace preview": [
 		"Thay thế bản xem trước"
-	],
-	"Replace preview changes?": [
-		"Thay thế các thay đổi trên bản xem trước?"
-	],
-	"Replace preview contents?": [
-		"Thay thế nội dung bản xem trước?"
 	],
 	"Replace selected content": [
 		"Thay thế nội dung đã chọn"
@@ -1100,17 +1997,41 @@
 	"Replace the contents of a non-empty output directory": [
 		"Thay thế nội dung của thư mục đầu ra không trống"
 	],
+	"Replace token…": [
+		"Thay token…"
+	],
+	"Replaces in the local site: %s": [
+		"Thay thế trên trang web trên máy: %s"
+	],
+	"Replaces on the remote site: %s": [
+		"Thay thế trên trang web từ xa: %s"
+	],
+	"Reply": [
+		"Trả lời"
+	],
+	"Reply to a message": [
+		"Trả lời tin nhắn"
+	],
+	"Reply to an earlier message": [
+		"Trả lời tin nhắn trước đó"
+	],
+	"Replying to: %s": [
+		"Đang trả lời: %s"
+	],
 	"Report a bug or request a feature.": [
 		"Báo lỗi hoặc đề xuất tính năng."
 	],
 	"Report an issue on GitHub": [
 		"Báo cáo sự cố trên GitHub"
 	],
+	"Requires internet connection.": [
+		"Yêu cầu kết nối internet."
+	],
 	"Reset folder name to match site name": [
 		"Đặt lại tên thư mục theo tên trang web"
 	],
-	"Reset tips": [
-		"Đặt lại mẹo"
+	"Reset the theme, accent color, intensity, and contrast.": [
+		"Đặt lại chế độ giao diện, màu nhấn, cường độ và độ tương phản."
 	],
 	"Reset to recommended": [
 		"Đặt lại về mô hình được đề xuất"
@@ -1118,8 +2039,17 @@
 	"Resize viewport: %s": [
 		"Đổi kích thước khung nhìn: %s"
 	],
+	"Restart to update": [
+		"Khởi động lại để cập nhật"
+	],
 	"Restarting site…": [
 		"Đang khởi động lại trang web…"
+	],
+	"Resume queue": [
+		"Tiếp tục hàng chờ"
+	],
+	"Retry queue": [
+		"Thử lại hàng chờ"
 	],
 	"Review the advanced settings to finish creating your site.": [
 		"Xem lại cài đặt nâng cao để hoàn tất việc tạo trang web."
@@ -1133,23 +2063,68 @@
 	"Run": [
 		"Chạy"
 	],
+	"Run %s to use it, so it updates with the app": [
+		"Chạy %s để dùng lệnh đó, nhờ vậy lệnh sẽ được cập nhật cùng ứng dụng"
+	],
 	"Run WordPress code": [
 		"Chạy mã WordPress"
 	],
 	"Run WordPress command": [
 		"Chạy lệnh WordPress"
 	],
+	"Runtime": [
+		"Môi trường chạy"
+	],
 	"SEO audit": [
 		"Kiểm tra SEO"
+	],
+	"SSH key": [
+		"Khóa SSH"
 	],
 	"Saturation and brightness": [
 		"Độ bão hòa và độ sáng"
 	],
+	"Save Image As…": [
+		"Lưu ảnh thành…"
+	],
 	"Save annotation (Enter)": [
 		"Lưu chú thích (Enter)"
 	],
+	"Save changes": [
+		"Lưu thay đổi"
+	],
+	"Save image": [
+		"Lưu ảnh"
+	],
+	"Save steps for a recurring task.": [
+		"Lưu các bước cho một tác vụ lặp lại."
+	],
+	"Saved in the folder of %s. It works on this site only.": [
+		"Đã lưu trong thư mục của %s. Chỉ hoạt động trên trang web này."
+	],
+	"Saving the %s connection…": [
+		"Đang lưu kết nối %s…"
+	],
+	"Say when agents should use the skill.": [
+		"Nêu rõ khi nào tác nhân AI nên dùng kỹ năng này."
+	],
+	"Screenshot": [
+		"Chụp màn hình"
+	],
 	"Search models": [
 		"Tìm mô hình"
+	],
+	"Search skills": [
+		"Tìm kỹ năng"
+	],
+	"Searching chats…": [
+		"Đang tìm kiếm cuộc trò chuyện…"
+	],
+	"Section name": [
+		"Tên mục"
+	],
+	"Select a connected site": [
+		"Chọn một trang web đã kết nối"
 	],
 	"Select an email to read it.": [
 		"Chọn một email để đọc."
@@ -1169,6 +2144,27 @@
 	"Send %d annotation": [
 		"Gửi %d chú thích"
 	],
+	"Send annotations together": [
+		"Gửi các chú thích cùng lúc"
+	],
+	"Send changes one at a time": [
+		"Gửi từng thay đổi một"
+	],
+	"Send or remove an annotation to add another": [
+		"Hãy gửi hoặc gỡ một chú thích để thêm chú thích khác"
+	],
+	"Send your note": [
+		"Gửi ghi chú của bạn"
+	],
+	"Sending message": [
+		"Đang gửi tin nhắn"
+	],
+	"Sending…": [
+		"Đang gửi…"
+	],
+	"Server": [
+		"Máy chủ"
+	],
 	"Set STUDIO_SERVE_SECRET to serve beyond this computer.": [
 		"Đặt STUDIO_SERVE_SECRET để phục vụ ra ngoài máy tính này."
 	],
@@ -1178,11 +2174,17 @@
 	"Setting up WordPress…": [
 		"Đang thiết lập WordPress…"
 	],
+	"Setting up the pulled site…": [
+		"Đang thiết lập trang web vừa kéo về…"
+	],
 	"Setting up your workspace…": [
 		"Đang thiết lập không gian làm việc của bạn…"
 	],
 	"Share a preview or publish your site": [
 		"Chia sẻ bản xem trước hoặc xuất bản trang web của bạn"
+	],
+	"Share a preview to get feedback, or publish your site so anyone can discover it.": [
+		"Chia sẻ bản xem trước để nhận phản hồi, hoặc xuất bản trang web để ai cũng có thể tìm thấy."
 	],
 	"Share a temporary preview link.": [
 		"Chia sẻ một liên kết xem trước tạm thời."
@@ -1190,29 +2192,86 @@
 	"Share details (required)": [
 		"Chia sẻ chi tiết (bắt buộc)"
 	],
+	"Share ideas and report problems with the WordPress Studio team.": [
+		"Chia sẻ ý tưởng và báo cáo sự cố cho nhóm WordPress Studio."
+	],
+	"Share ideas or report bugs.": [
+		"Chia sẻ ý tưởng hoặc báo lỗi."
+	],
+	"Share usage data": [
+		"Chia sẻ dữ liệu sử dụng"
+	],
+	"Share usage statistics": [
+		"Chia sẻ số liệu sử dụng"
+	],
+	"Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.": [
+		"Chia sẻ số liệu sử dụng về các tính năng bạn dùng. Khi bạn đã đăng nhập WordPress.com, các số liệu này được liên kết với tài khoản của bạn."
+	],
+	"Share usage statistics. When you're logged in to WordPress.com, stats are linked to your account.": [
+		"Chia sẻ số liệu sử dụng. Khi bạn đã đăng nhập WordPress.com, số liệu được liên kết với tài khoản của bạn."
+	],
+	"Show WordPress admin bar by default": [
+		"Mặc định hiện thanh quản trị WordPress"
+	],
+	"Show chat when a site starts": [
+		"Hiện cuộc trò chuyện khi trang web khởi động"
+	],
+	"Show fewer": [
+		"Hiện ít hơn"
+	],
+	"Show in site": [
+		"Hiển thị trong trang web"
+	],
+	"Show or hide the side panel.": [
+		"Hiện hoặc ẩn khung bên."
+	],
+	"Show which site would be overwritten and with what, without pushing": [
+		"Cho biết trang web nào sẽ bị ghi đè và bằng nội dung gì, mà không đẩy lên"
+	],
+	"Show which site would be pulled and what it would replace, without pulling": [
+		"Cho biết trang web nào sẽ được kéo về và sẽ thay thế những gì, mà không kéo về"
+	],
 	"Sign in at %s": [
 		"Đăng nhập tại %s"
+	],
+	"Sign in for free starter AI credits.": [
+		"Đăng nhập để nhận tín dụng AI miễn phí ban đầu."
+	],
+	"Sign in or create a free account to start making changes to your site through chat.": [
+		"Đăng nhập hoặc tạo tài khoản miễn phí để bắt đầu thay đổi trang web của bạn qua trò chuyện."
+	],
+	"Sign in to ChatGPT in your browser, then return to WordPress Studio.": [
+		"Hãy đăng nhập ChatGPT trong trình duyệt, rồi quay lại WordPress Studio."
 	],
 	"Sign in to create a preview link.": [
 		"Đăng nhập để tạo liên kết xem trước."
 	],
-	"Sign in with ChatGPT or use an OpenAI API key.": [
-		"Đăng nhập bằng ChatGPT hoặc dùng khóa API OpenAI."
+	"Sign in with ChatGPT": [
+		"Đăng nhập bằng ChatGPT"
 	],
-	"Sign in with Grok": [
-		"Đăng nhập bằng Grok"
+	"Sign in with Grok Build": [
+		"Đăng nhập bằng Grok Build"
 	],
 	"Sign in with OpenRouter": [
 		"Đăng nhập bằng OpenRouter"
 	],
+	"Sign in with OpenRouter…": [
+		"Đăng nhập bằng OpenRouter…"
+	],
 	"Sign in with WordPress.com": [
 		"Đăng nhập bằng WordPress.com"
 	],
-	"Sign in with an eligible Grok account or use an xAI API key.": [
-		"Đăng nhập bằng tài khoản Grok đủ điều kiện hoặc dùng khóa API xAI."
+	"Sign in with your AI subscription or start with WordPress.com. Chat to make changes.": [
+		"Đăng nhập bằng gói đăng ký AI của bạn hoặc bắt đầu với WordPress.com. Trò chuyện để thực hiện thay đổi."
 	],
 	"Sign out": [
 		"Đăng xuất"
+	],
+	"Signing in replaces the connected OpenAI API key.": [
+		"Đăng nhập sẽ thay thế khóa API OpenAI đã kết nối."
+	],
+	"Signing in replaces the connected xAI API key.": [
+		"Đăng nhập sẽ thay thế khóa API xAI đã kết nối."
 	],
 	"Signing in took too long. Try again.": [
 		"Đăng nhập mất quá nhiều thời gian. Hãy thử lại."
@@ -1232,8 +2291,44 @@
 	"Site imported, but the WordPress server failed to start: %s": [
 		"Đã nhập trang web, nhưng máy chủ WordPress không khởi động được: %s"
 	],
+	"Site link copied": [
+		"Đã sao chép liên kết trang web"
+	],
+	"Site setup didn’t finish": [
+		"Chưa hoàn tất thiết lập trang web"
+	],
 	"Site sources": [
 		"Nguồn trang web"
+	],
+	"Site start cancelled": [
+		"Đã hủy khởi động trang web"
+	],
+	"Skill": [
+		"Kỹ năng"
+	],
+	"Skill details": [
+		"Chi tiết kỹ năng"
+	],
+	"Skill library": [
+		"Thư viện kỹ năng"
+	],
+	"Skills for all sites": [
+		"Kỹ năng cho mọi trang web"
+	],
+	"Skills for this site": [
+		"Kỹ năng cho trang web này"
+	],
+	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to WordPress Studio.": [
+		"Các kỹ năng trong ~/.agents/skills, thư mục mà các tác nhân AI khác của bạn dùng. Bật một kỹ năng để thêm vào WordPress Studio."
+	],
+	"Skills list": [
+		"Danh sách kỹ năng"
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"Các kỹ năng mà tác nhân AI khác của bạn lưu trong ~/.agents/skills sẽ hiển thị tại đây."
+	],
+	"Slash": [
+		"Dấu gạch chéo"
 	],
 	"Some destinations could not be loaded": [
 		"Không thể tải một số đích"
@@ -1241,32 +2336,62 @@
 	"Spacefast is still applying the visibility change. Check access on Spacefast.": [
 		"Spacefast vẫn đang áp dụng thay đổi chế độ hiển thị. Hãy kiểm tra quyền truy cập trên Spacefast."
 	],
+	"Start a new chat with %s?": [
+		"Bắt đầu cuộc trò chuyện mới với %s?"
+	],
 	"Start building with free AI credits.": [
 		"Bắt đầu xây dựng với tín dụng AI miễn phí."
 	],
 	"Start from": [
 		"Bắt đầu từ"
 	],
+	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
+		"Bắt đầu từ đầu, thử một thiết kế hoặc đưa một trang web có sẵn vào WordPress Studio. Bạn có thể khám phá mà không cần tạo thêm trang web."
+	],
+	"Start new chat": [
+		"Bắt đầu cuộc trò chuyện mới"
+	],
 	"Start signing in again.": [
 		"Bắt đầu đăng nhập lại."
 	],
 	"Start signing in with Grok again.": [
-		"Hãy bắt đầu đăng nhập bằng Grok lại."
+		"Bắt đầu đăng nhập lại bằng Grok."
 	],
 	"Start signing in with OpenRouter again.": [
-		"Hãy bắt đầu đăng nhập bằng OpenRouter lại."
+		"Bắt đầu đăng nhập lại bằng OpenRouter."
 	],
-	"Start this site.": [
-		"Khởi động trang web này."
+	"Start sites when you send a message.": [
+		"Khởi động trang web khi bạn gửi tin nhắn."
 	],
-	"Start your model server with at least one model, then enter the address it listens on. Studio offers the models it serves.": [
-		"Khởi động máy chủ mô hình với ít nhất một mô hình, sau đó nhập địa chỉ mà máy chủ lắng nghe. Studio sẽ cung cấp các mô hình mà máy chủ phục vụ."
+	"Start the site when you send a message": [
+		"Khởi động trang web khi bạn gửi tin nhắn"
+	],
+	"Start with a blueprint": [
+		"Bắt đầu với một Blueprint"
+	],
+	"Start with this design, then tell WordPress Studio what you’d like to change.": [
+		"Bắt đầu với thiết kế này, rồi cho WordPress Studio biết bạn muốn thay đổi gì."
+	],
+	"Start with this site": [
+		"Bắt đầu với trang web này"
+	],
+	"Start your model server with at least one model, then enter its address.": [
+		"Hãy khởi động máy chủ mô hình với ít nhất một mô hình, rồi nhập địa chỉ của máy chủ."
+	],
+	"Starting and stopping sites": [
+		"Khởi động và dừng trang web"
 	],
 	"Starting chat…": [
 		"Đang bắt đầu cuộc trò chuyện…"
 	],
+	"Static Site Importer cleanup failed. The imported site and staged import were preserved.": [
+		"Static Site Importer dọn dẹp không thành công. Trang web đã nhập và lần nhập đã chuẩn bị vẫn được giữ lại."
+	],
 	"Static site exported to %s": [
 		"Đã xuất trang web tĩnh vào %s"
+	],
+	"Steer": [
+		"Điều hướng"
 	],
 	"Stop a site to start another.": [
 		"Hãy dừng một trang web để khởi động trang khác."
@@ -1283,17 +2408,83 @@
 	"Studio Code sets how much %s thinks.": [
 		"Studio Code đặt mức suy nghĩ của %s."
 	],
+	"Studio already has a skill named “%s”.": [
+		"Studio đã có một kỹ năng tên là “%s”."
+	],
+	"Studio can’t push to or pull from a multisite network yet.": [
+		"Studio chưa thể đẩy lên hoặc kéo về từ mạng multisite."
+	],
 	"Studio can’t run your sites because one of its files was removed, often by antivirus software. Reinstall WordPress Studio to restore it. If it happens again, allow WordPress Studio in your antivirus settings.": [
 		"Studio không thể chạy các trang web của bạn vì một trong các tệp của nó đã bị xóa, thường là do phần mềm diệt virus. Hãy cài đặt lại WordPress Studio để khôi phục tệp đó. Nếu điều này lại xảy ra, hãy cho phép WordPress Studio trong cài đặt của phần mềm diệt virus."
 	],
-	"Studio can’t tell whether anyone edited %s. Updating the preview will replace it with your local site.": [
-		"Studio không thể biết liệu có ai đã chỉnh sửa %s hay chưa. Cập nhật bản xem trước sẽ thay thế nó bằng trang web cục bộ của bạn."
+	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
+		"Studio kiểm tra host rồi lưu vào cấu hình SSH của bạn để dùng được cả từ terminal."
+	],
+	"Studio doesn’t know how to reach this site. Connect it again.": [
+		"Studio không biết cách kết nối tới trang web này. Hãy kết nối lại."
+	],
+	"Studio has its own skill named “%s”. Use another name.": [
+		"Studio có kỹ năng riêng tên là “%s”. Hãy dùng tên khác."
+	],
+	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
+		"Studio bị mất dấu quá trình cập nhật lên %s, nhưng quá trình này có thể vẫn đang chạy. Hãy kiểm tra trang web trực tuyến trước khi đẩy lên lại."
+	],
+	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
+		"Studio cần ứng dụng khách OpenSSH. Hãy thêm trong Cài đặt → Hệ thống → Tính năng tùy chọn, rồi thử lại."
+	],
+	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
+		"Studio cần lệnh ssh. Hãy cài đặt ứng dụng khách OpenSSH, rồi thử lại."
+	],
+	"Studio pushes a site over SSH as an archive.": [
+		"Studio đẩy trang web qua SSH dưới dạng tệp lưu trữ."
+	],
+	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
+		"Studio chạy WP-CLI trên máy chủ bằng PHP, nhưng %2$s không có lệnh %1$s. Hãy cài đặt PHP trên đó hoặc đặt lệnh chạy PHP khi bạn kết nối trang web."
 	],
 	"Swing Time": [
 		"Swing Time"
 	],
+	"Switch ChatGPT account…": [
+		"Đổi tài khoản ChatGPT…"
+	],
+	"Switch GitHub account…": [
+		"Đổi tài khoản GitHub…"
+	],
+	"Switch Grok Build account…": [
+		"Đổi tài khoản Grok Build…"
+	],
+	"Switch OpenRouter account…": [
+		"Đổi tài khoản OpenRouter…"
+	],
+	"Switch between Ask and Auto for actions that delete or replace your work": [
+		"Chuyển giữa chế độ Hỏi và Tự động cho các thao tác xóa hoặc thay thế công việc của bạn"
+	],
+	"Switch providers": [
+		"Đổi nhà cung cấp"
+	],
+	"Switch to API key…": [
+		"Chuyển sang khóa API…"
+	],
+	"Switch to ChatGPT…": [
+		"Chuyển sang ChatGPT…"
+	],
+	"Switch to Claude subscription…": [
+		"Chuyển sang gói đăng ký Claude…"
+	],
+	"Switch to Grok Build…": [
+		"Chuyển sang Grok Build…"
+	],
+	"Switch to your local copy.": [
+		"Chuyển sang bản sao trên máy."
+	],
+	"Sync your site with your own server.": [
+		"Đồng bộ trang web với máy chủ của riêng bạn."
+	],
 	"Take Five": [
 		"Take Five"
+	],
+	"Take a tour": [
+		"Tham quan nhanh"
 	],
 	"Taking screenshot…": [
 		"Đang chụp màn hình…"
@@ -1301,23 +2492,62 @@
 	"Team": [
 		"Nhóm"
 	],
+	"Tell WordPress Studio what you have in mind and see it take shape. Add pages, refresh your design, or update words and images.": [
+		"Hãy cho WordPress Studio biết ý tưởng của bạn và xem nó thành hình. Thêm trang, làm mới thiết kế hoặc cập nhật câu chữ và hình ảnh."
+	],
+	"Tell us what happened or what you’d like to improve.": [
+		"Hãy cho chúng tôi biết chuyện gì đã xảy ra hoặc bạn muốn cải thiện điều gì."
+	],
 	"The GitHub sign-in expired. Try again.": [
 		"Phiên đăng nhập GitHub đã hết hạn. Hãy thử lại."
 	],
 	"The Grok sign-in expired. Try again.": [
 		"Phiên đăng nhập Grok đã hết hạn. Hãy thử lại."
 	],
+	"The OAuth token is valid for one year. Usage counts toward your Claude subscription.": [
+		"Token OAuth có hiệu lực trong một năm. Mức sử dụng được tính vào gói đăng ký Claude của bạn."
+	],
+	"The SSH connection to %s closed unexpectedly.": [
+		"Kết nối SSH đến %s đã đóng đột ngột."
+	],
+	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
+		"Khóa host SSH của %1$s đã thay đổi. Nếu máy chủ đã được thiết lập lại, hãy xóa khóa cũ bằng `ssh-keygen -R '%1$s'`, rồi kết nối lại trang web."
+	],
+	"The SSH user and server.": [
+		"Người dùng và máy chủ SSH."
+	],
 	"The Spacefast sign-in expired. Try again.": [
 		"Phiên đăng nhập Spacefast đã hết hạn. Hãy thử lại."
+	],
+	"The affected chats are still selected. Try updating them again.": [
+		"Các cuộc trò chuyện bị ảnh hưởng vẫn đang được chọn. Hãy thử cập nhật lại."
+	],
+	"The command on the server failed.": [
+		"Lệnh trên máy chủ đã thất bại."
 	],
 	"The context %s runs with is too small for Studio Code. Raise its context length in your server’s settings.": [
 		"Ngữ cảnh mà %s đang chạy quá nhỏ đối với Studio Code. Hãy tăng độ dài ngữ cảnh trong cài đặt của máy chủ."
 	],
-	"The default browser for your sites.": [
-		"Trình duyệt mặc định cho các trang web của bạn."
+	"The description is too long.": [
+		"Mô tả quá dài."
+	],
+	"The files and database from %s will overwrite your local site. Any local changes will be lost.": [
+		"File và cơ sở dữ liệu từ %s sẽ ghi đè trang web trên máy của bạn. Mọi thay đổi trên máy sẽ bị mất."
+	],
+	"The folder with wp-config.php on the server.": [
+		"Thư mục chứa wp-config.php trên máy chủ."
 	],
 	"The full WordPress, with a domain.": [
 		"WordPress đầy đủ, kèm tên miền."
+	],
+	"The importer did not write a receipt.": [
+		"Trình nhập không ghi biên nhận."
+	],
+	"The instructions are too long.": [
+		"Hướng dẫn quá dài."
+	],
+	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
+		"Trang web trực tuyến đang đồng bộ với trang web thử nghiệm của nó. Hãy chờ hoàn tất rồi thử lại."
 	],
 	"The local server at %s isn’t answering. Start it, then send your message again.": [
 		"Máy chủ cục bộ tại %s không phản hồi. Hãy khởi động máy chủ, sau đó gửi lại tin nhắn."
@@ -1328,20 +2558,44 @@
 	"The local server refused the API key. Check the key, and connect again.": [
 		"Máy chủ cục bộ đã từ chối khóa API. Hãy kiểm tra khóa và kết nối lại."
 	],
+	"The models you turned on need credits.": [
+		"Các mô hình bạn đã bật cần tín dụng."
+	],
+	"The name is too long.": [
+		"Tên quá dài."
+	],
+	"The name, the description and the instructions.": [
+		"Tên, mô tả và hướng dẫn."
+	],
 	"The output directory %s is not empty.": [
 		"Thư mục đầu ra %s không trống."
 	],
 	"The output directory cannot be inside the site folder or contain it.": [
 		"Thư mục đầu ra không được nằm trong thư mục trang web hoặc chứa thư mục đó."
 	],
+	"The preview link is invalid.": [
+		"Liên kết xem trước không hợp lệ."
+	],
+	"The preview site could not be built from the archive: %s": [
+		"Không thể dựng trang web xem trước từ file lưu trữ: %s"
+	],
 	"The requested site is unavailable.": [
 		"Trang web được yêu cầu không khả dụng."
 	],
-	"The site files could not be moved to trash. Delete them yourself: %s": [
-		"Không thể chuyển tệp trang web vào thùng rác. Hãy tự xóa chúng: %s"
+	"The selected changes will be visible on the live site.": [
+		"Các thay đổi đã chọn sẽ hiển thị trên trang web trực tuyến."
+	],
+	"The site couldn’t restart.": [
+		"Không thể khởi động lại trang web."
 	],
 	"The site requested for this pull is unavailable.": [
 		"Trang web được yêu cầu cho lần kéo này không khả dụng."
+	],
+	"The site was created, but its chat couldn’t start.": [
+		"Trang web đã được tạo nhưng không thể bắt đầu cuộc trò chuyện của trang."
+	],
+	"The site was removed from WordPress Studio. To finish, delete %s.": [
+		"Trang web đã được gỡ khỏi WordPress Studio. Để hoàn tất, hãy xóa %s."
 	],
 	"The transfer could not be completed. Please try again.": [
 		"Không thể hoàn tất quá trình chuyển. Vui lòng thử lại."
@@ -1352,8 +2606,17 @@
 	"Themes": [
 		"Giao diện"
 	],
+	"Themes and plugins can use the environment to adjust caching and debugging.": [
+		"Giao diện và plugin có thể dựa vào môi trường để điều chỉnh bộ nhớ đệm và gỡ lỗi."
+	],
 	"Then add this configuration to your app.": [
 		"Sau đó thêm cấu hình này vào ứng dụng của bạn."
+	],
+	"There’s no SSH key at %s.": [
+		"Không có khóa SSH tại %s."
+	],
+	"These skills are available only on this site.": [
+		"Các kỹ năng này chỉ dùng được trên trang web này."
 	],
 	"Thinking: %s": [
 		"Suy nghĩ: %s"
@@ -1371,7 +2634,22 @@
 		"Khóa API này đã bị chặn hoặc vô hiệu hóa. Hãy kiểm tra trong xAI Console."
 	],
 	"This Grok account has no credits left. Add credits or get SuperGrok on grok.com.": [
-		"Tài khoản Grok này đã hết credit. Hãy thêm credit hoặc đăng ký SuperGrok trên grok.com."
+		"Tài khoản Grok này đã hết tín dụng. Hãy thêm tín dụng hoặc đăng ký SuperGrok trên grok.com."
+	],
+	"This SQL file can overwrite data in the site’s database.": [
+		"File SQL này có thể ghi đè dữ liệu trong cơ sở dữ liệu của trang web."
+	],
+	"This WordPress export adds its posts, pages, terms, authors, and media to your site.": [
+		"File xuất WordPress này sẽ thêm bài viết, trang, phân loại, tác giả và media của nó vào trang web của bạn."
+	],
+	"This also removes the linked folder from ~/.agents/skills, where your other agents use it. You can’t undo this.": [
+		"Thao tác này cũng gỡ thư mục được liên kết khỏi ~/.agents/skills, nơi các tác nhân AI khác của bạn dùng nó. Bạn không thể hoàn tác."
+	],
+	"This backup will replace the site’s files and database.": [
+		"Bản sao lưu này sẽ thay thế file và cơ sở dữ liệu của trang web."
+	],
+	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
+		"Máy tính này chưa biết khóa host SSH của %s. Hãy kết nối lại trang web."
 	],
 	"This destination cannot create a site from this panel yet.": [
 		"Đích này chưa thể tạo trang web từ bảng điều khiển này."
@@ -1383,43 +2661,88 @@
 		"Thao tác này cần khoảng %1$s GB dung lượng lưu trữ và gói của bạn còn %2$s GB. Hãy xóa những trang web bạn không còn cần, sau đó thử lại."
 	],
 	"This preview site can’t be made live: it was bought, ended or deleted, or it shows changes to a live site.": [
-		"Không thể biến trang web xem trước này thành trang web trực tiếp: trang đã được mua, đã kết thúc hoặc đã bị xóa, hoặc trang đang hiển thị các thay đổi cho một trang web trực tiếp."
+		"Không thể biến bản xem trước này thành trang web trực tuyến: bản xem trước đã được mua, đã kết thúc hoặc đã bị xóa, hoặc đang hiển thị các thay đổi cho một trang web trực tuyến."
+	],
+	"This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.": [
+		"Bản xem trước này dùng file giao diện gốc của %s. Để xem trước các chỉnh sửa của bạn, hãy dùng Trình chỉnh sửa trang web hoặc một giao diện con."
 	],
 	"This provider doesn’t make previews.": [
 		"Nhà cung cấp này không tạo bản xem trước."
 	],
-	"This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.": [
-		"Thao tác này sẽ thay thế các phần đã chọn của trang web cục bộ bằng nội dung trên %s. Mọi thay đổi cục bộ trong các phần đó sẽ bị mất."
+	"This removes the expired preview from your list.": [
+		"Thao tác này gỡ bản xem trước đã hết hạn khỏi danh sách của bạn."
 	],
-	"This replaces your local site with the preview. Any local changes will be lost.": [
-		"Thao tác này sẽ thay thế trang web cục bộ của bạn bằng bản xem trước. Mọi thay đổi cục bộ sẽ bị mất."
+	"This removes the skill’s folder and all its files. You can’t undo this.": [
+		"Thao tác này sẽ xóa thư mục kỹ năng và toàn bộ tệp bên trong. Bạn không thể hoàn tác."
+	],
+	"This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.": [
+		"Thao tác này sẽ thay thế các phần đã chọn của trang web trên máy bằng nội dung trên %s. Mọi thay đổi trên máy trong các phần đó sẽ bị mất."
+	],
+	"This sign-in is no longer active.": [
+		"Phiên đăng nhập này không còn hiệu lực."
 	],
 	"This site does not support pulling into WordPress Studio.": [
 		"Trang web này không hỗ trợ kéo về WordPress Studio."
 	],
+	"This site is connected to several sites. Choose one with `--remote-site`: %s": [
+		"Trang web này được kết nối với nhiều trang web. Hãy chọn một trang bằng `--remote-site`: %s"
+	],
+	"This site is over %d GB. Select fewer files when publishing it back to WordPress.com.": [
+		"Trang web này lớn hơn %d GB. Hãy chọn ít file hơn khi xuất bản lại lên WordPress.com."
+	],
+	"This site will use PHP %s.": [
+		"Trang web này sẽ dùng PHP %s."
+	],
 	"This website needs a hosting plan that supports pulling into WordPress Studio.": [
-		"Trang web này cần gói lưu trữ hỗ trợ kéo về WordPress Studio."
+		"Trang web này cần gói hosting hỗ trợ kéo về WordPress Studio."
 	],
 	"This xAI account has no credits left. Add credits in the xAI Console.": [
-		"Tài khoản xAI này đã hết credit. Hãy thêm credit trong xAI Console."
+		"Tài khoản xAI này đã hết tín dụng. Hãy thêm tín dụng trong xAI Console."
 	],
-	"Tips reset.": [
-		"Đã đặt lại mẹo."
+	"Tidy up post categories.": [
+		"Dọn dẹp danh mục bài viết."
+	],
+	"Tint intensity": [
+		"Cường độ màu phủ"
 	],
 	"To %s": [
 		"Đến %s"
 	],
+	"Top up your credits": [
+		"Nạp thêm tín dụng"
+	],
+	"Tour guide": [
+		"Hướng dẫn tham quan tour guide"
+	],
+	"Tour paused": [
+		"Đã tạm dừng phần tham quan"
+	],
 	"Try again to see where this WordPress is already connected.": [
 		"Hãy thử lại để xem WordPress này đã được kết nối ở đâu."
+	],
+	"Try again. If it keeps failing, check your provider settings.": [
+		"Hãy thử lại. Nếu vẫn không được, hãy kiểm tra cài đặt nhà cung cấp."
+	],
+	"Try starting the site again when this finishes.": [
+		"Hãy thử khởi động trang web lần nữa khi việc này hoàn tất."
+	],
+	"Try stopping the site again when this finishes.": [
+		"Hãy thử dừng trang web lần nữa khi việc này hoàn tất."
+	],
+	"Turn off Auto (ask for confirmations)": [
+		"Tắt chế độ Tự động (hỏi xác nhận)"
+	],
+	"Turn on Auto (skip confirmations)": [
+		"Bật chế độ Tự động (bỏ qua xác nhận)"
 	],
 	"Twice the CPU for faster builds": [
 		"Gấp đôi CPU để xây dựng nhanh hơn"
 	],
+	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
+		"URL hoặc ID WordPress.com của trang web từ xa để kéo về, hoặc `ssh:<address>` cho trang web trên máy chủ bạn kết nối qua SSH"
+	],
 	"Unable to open this folder.": [
 		"Không thể mở thư mục này."
-	],
-	"Unable to open this source.": [
-		"Không thể mở nguồn này."
 	],
 	"Unknown level %1$s. Choose one of: %2$s.": [
 		"Mức không xác định: %1$s. Hãy chọn một trong các mức: %2$s."
@@ -1427,8 +2750,17 @@
 	"Unlimited sites, 5 running at once": [
 		"Không giới hạn trang web, 5 trang chạy cùng lúc"
 	],
+	"Unpin %s": [
+		"Bỏ ghim %s"
+	],
+	"Unpin %s from toolbar": [
+		"Bỏ ghim %s khỏi thanh công cụ"
+	],
 	"Unsupported visibility setting.": [
 		"Cài đặt chế độ hiển thị không được hỗ trợ."
+	],
+	"Up next · /queue to manage": [
+		"Tiếp theo · /queue để quản lý"
 	],
 	"Up to 10 sites, 2 running at once": [
 		"Tối đa 10 trang web, 2 trang chạy cùng lúc"
@@ -1444,9 +2776,6 @@
 	],
 	"Update all plugins": [
 		"Cập nhật tất cả plugin"
-	],
-	"Update local site from %s?": [
-		"Cập nhật trang web cục bộ từ %s?"
 	],
 	"Update plugin": [
 		"Cập nhật plugin"
@@ -1464,10 +2793,13 @@
 		"Cập nhật người dùng"
 	],
 	"Updating %s will replace any edits made on the preview with your local copy.": [
-		"Cập nhật %s sẽ thay thế mọi chỉnh sửa trên bản xem trước bằng bản sao cục bộ của bạn."
+		"Cập nhật %s sẽ thay thế mọi chỉnh sửa trên bản xem trước bằng bản sao trên máy của bạn."
 	],
 	"Updating your workspace…": [
 		"Đang cập nhật không gian làm việc của bạn…"
+	],
+	"Usage data and your account": [
+		"Dữ liệu sử dụng và tài khoản của bạn"
 	],
 	"Usage is billed through your Anthropic account.": [
 		"Mức sử dụng được tính phí qua tài khoản Anthropic của bạn."
@@ -1485,19 +2817,85 @@
 		"Mức sử dụng được tính phí qua tài khoản xAI của bạn."
 	],
 	"Usage is paid with your OpenRouter credits.": [
-		"Mức sử dụng được thanh toán bằng credit OpenRouter của bạn."
+		"Mức sử dụng được thanh toán bằng tín dụng OpenRouter của bạn."
+	],
+	"Use %s models in chat.": [
+		"Dùng các mô hình %s trong cuộc trò chuyện."
 	],
 	"Use /connect %1$s to connect %2$s again.": [
 		"Dùng /connect %1$s để kết nối lại %2$s."
 	],
-	"Use an Anthropic API key or a Claude subscription token.": [
-		"Dùng khóa API Anthropic hoặc token gói đăng ký Claude."
+	"Use Alt and the up or down arrow key to move this shortcut.": [
+		"Dùng Alt và phím mũi tên lên hoặc xuống để di chuyển lối tắt này."
 	],
-	"Use models from many labs with your OpenRouter credits.": [
-		"Dùng mô hình từ nhiều phòng thí nghiệm với credit OpenRouter của bạn."
+	"Use ChatGPT": [
+		"Dùng ChatGPT"
 	],
-	"Use the models a server you run serves, such as on this computer.": [
-		"Dùng các mô hình do máy chủ bạn tự chạy cung cấp, chẳng hạn trên máy tính này."
+	"Use ChatGPT or an OpenAI API key.": [
+		"Dùng ChatGPT hoặc khóa API OpenAI."
+	],
+	"Use Claude with your subscription or an API key.": [
+		"Dùng Claude bằng gói đăng ký của bạn hoặc khóa API."
+	],
+	"Use Grok Build or an xAI API key.": [
+		"Dùng Grok Build hoặc khóa API xAI."
+	],
+	"Use Grok models in chat with your Grok Build subscription.": [
+		"Dùng các mô hình Grok trong cuộc trò chuyện bằng gói đăng ký Grok Build của bạn."
+	],
+	"Use Select to click an element or drag across an area. Switch to Draw to circle or sketch what you’d like to change.": [
+		"Dùng Chọn để nhấp vào một thành phần hoặc kéo qua một vùng. Chuyển sang Vẽ để khoanh tròn hoặc phác họa điều bạn muốn thay đổi."
+	],
+	"Use a Claude subscription": [
+		"Dùng gói đăng ký Claude"
+	],
+	"Use a Claude token or an API key.": [
+		"Dùng token Claude hoặc khóa API."
+	],
+	"Use a GitHub account with Copilot access.": [
+		"Dùng tài khoản GitHub có quyền dùng Copilot."
+	],
+	"Use a subscription or API key.": [
+		"Dùng gói đăng ký hoặc khóa API."
+	],
+	"Use an API key": [
+		"Dùng khóa API"
+	],
+	"Use an OpenAI API key.": [
+		"Dùng khóa API OpenAI."
+	],
+	"Use an xAI API key.": [
+		"Dùng khóa API xAI."
+	],
+	"Use custom instructions": [
+		"Dùng hướng dẫn tùy chỉnh"
+	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"Dùng chữ cái, chữ số, dấu chấm, dấu gạch ngang và dấu gạch dưới."
+	],
+	"Use models from your local server in chat.": [
+		"Dùng các mô hình từ máy chủ cục bộ của bạn trong cuộc trò chuyện."
+	],
+	"Use preview version": [
+		"Dùng phiên bản xem trước"
+	],
+	"Use them to build and edit sites in WordPress Studio.": [
+		"Hãy dùng chúng để xây dựng và chỉnh sửa trang web trong WordPress Studio."
+	],
+	"Use your ChatGPT plan.": [
+		"Dùng gói ChatGPT của bạn."
+	],
+	"Use your Gemini API key.": [
+		"Dùng khóa API Gemini của bạn."
+	],
+	"Use your Grok Build subscription.": [
+		"Dùng gói đăng ký Grok Build của bạn."
+	],
+	"Use your OpenRouter credits.": [
+		"Dùng tín dụng OpenRouter của bạn."
+	],
+	"Users aren’t published: posts by authors who aren’t users of the live site are credited to you.": [
+		"Người dùng không được xuất bản: bài viết của những tác giả không phải là người dùng trên trang web trực tuyến sẽ được ghi nhận cho bạn."
 	],
 	"Using ChatGPT plan": [
 		"Đang dùng gói ChatGPT"
@@ -1508,8 +2906,14 @@
 	"Using Copilot plan": [
 		"Đang dùng gói Copilot"
 	],
-	"Using Grok plan": [
-		"Đang dùng gói Grok"
+	"Using Grok Build": [
+		"Đang dùng Grok Build"
+	],
+	"Using the preview will replace any edits on your local site.": [
+		"Dùng bản xem trước sẽ thay thế mọi chỉnh sửa trên trang web trên máy của bạn."
+	],
+	"Versatile": [
+		"Đa năng"
 	],
 	"View versions": [
 		"Xem các phiên bản"
@@ -1520,17 +2924,35 @@
 	"Visibility settings are only available for WordPress.com sites.": [
 		"Cài đặt chế độ hiển thị chỉ khả dụng cho các trang web WordPress.com."
 	],
-	"Visitors see a coming soon page": [
-		"Khách truy cập sẽ thấy trang Sắp ra mắt"
+	"Visitors see a coming soon page.": [
+		"Khách truy cập sẽ thấy trang sắp ra mắt."
 	],
 	"Visual Annotations": [
 		"Chú thích trực quan"
 	],
+	"Wait for the current run to stop before resuming the queue.": [
+		"Hãy chờ lượt chạy hiện tại dừng rồi mới tiếp tục hàng chờ."
+	],
+	"Waiting after an error": [
+		"Đang chờ sau khi gặp lỗi"
+	],
+	"Waiting for another update to the live site to finish…": [
+		"Đang chờ một bản cập nhật khác lên trang web trực tuyến hoàn tất…"
+	],
 	"What to replace": [
 		"Nội dung cần thay thế"
 	],
-	"What’s New": [
-		"Có gì mới"
+	"When should agents use it?": [
+		"Khi nào tác nhân AI nên dùng kỹ năng này?"
+	],
+	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
+		"Khi bạn đã đăng nhập WordPress.com, WordPress Studio sẽ liên kết dữ liệu sử dụng mới với tài khoản của bạn. Bạn có thể tắt chia sẻ bất cứ lúc nào trong Cài đặt → Chung."
+	],
+	"Where skills are kept": [
+		"Nơi lưu giữ kỹ năng"
+	],
+	"Where the site is hosted": [
+		"Nơi lưu trữ trang web"
 	],
 	"Where your server listens, as it prints it when it starts.": [
 		"Địa chỉ máy chủ của bạn lắng nghe, như máy chủ hiển thị khi khởi động."
@@ -1541,17 +2963,23 @@
 	"WordPress Studio CLI for terminal": [
 		"WordPress Studio CLI cho terminal"
 	],
+	"WordPress Studio can’t close %s. Quit it yourself and try again.": [
+		"WordPress Studio không thể đóng %s. Hãy tự thoát rồi thử lại."
+	],
 	"WordPress Studio could not open the email folder.": [
 		"WordPress Studio không thể mở thư mục email."
-	],
-	"WordPress Studio could not open the folder. Please try again.": [
-		"WordPress Studio không thể mở thư mục. Vui lòng thử lại."
 	],
 	"WordPress Studio could not open the site.": [
 		"WordPress Studio không thể mở trang web."
 	],
 	"WordPress Studio could not read its settings in %s. Restart WordPress Studio to try again. If this keeps happening, contact support with the details below.": [
 		"WordPress Studio không thể đọc cài đặt trong %s. Hãy khởi động lại WordPress Studio để thử lại. Nếu lỗi này tiếp tục xảy ra, hãy liên hệ bộ phận hỗ trợ kèm thông tin chi tiết bên dưới."
+	],
+	"WordPress Studio couldn’t check for changes on this preview. Replacing it will overwrite its files and database with your local copy.": [
+		"WordPress Studio không thể kiểm tra thay đổi trên bản xem trước này. Thay thế nó sẽ ghi đè file và cơ sở dữ liệu của nó bằng bản sao trên máy của bạn."
+	],
+	"WordPress Studio has a newer studio command: %1$s → %2$s": [
+		"WordPress Studio có lệnh studio mới hơn: %1$s → %2$s"
 	],
 	"WordPress Studio is finishing an update": [
 		"WordPress Studio đang hoàn tất bản cập nhật"
@@ -1562,20 +2990,74 @@
 	"WordPress Studio is serving at:": [
 		"WordPress Studio đang phục vụ tại:"
 	],
+	"WordPress Studio opens sites in this browser.": [
+		"WordPress Studio mở trang web trong trình duyệt này."
+	],
 	"WordPress Studio will restore this backup into an empty folder.": [
 		"WordPress Studio sẽ khôi phục bản sao lưu này vào một thư mục trống."
+	],
+	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
+		"Thiếu bản sao WP-CLI của WordPress Studio. Hãy cài đặt lại WordPress Studio."
+	],
+	"WordPress admin bar hidden by default.": [
+		"Thanh quản trị WordPress sẽ ẩn theo mặc định."
+	],
+	"WordPress admin bar shown by default.": [
+		"Thanh quản trị WordPress sẽ hiện theo mặc định."
+	],
+	"WordPress folder": [
+		"Thư mục WordPress"
 	],
 	"WordPress set up": [
 		"Đã thiết lập WordPress"
 	],
+	"WordPress.com AI access": [
+		"Quyền dùng AI của WordPress.com"
+	],
+	"WordPress.com AI credits": [
+		"Tín dụng AI của WordPress.com"
+	],
+	"WordPress.com AI needs a payment method on file before you can send a message.": [
+		"AI của WordPress.com cần có phương thức thanh toán đã lưu trước khi bạn có thể gửi tin nhắn."
+	],
 	"WordPress.com hasn’t confirmed the visibility change yet. Please try again.": [
 		"WordPress.com chưa xác nhận thay đổi chế độ hiển thị. Vui lòng thử lại."
+	],
+	"WordPress.com hosting actions": [
+		"Thao tác hosting WordPress.com"
+	],
+	"Work with your WordPress": [
+		"Làm việc với WordPress của bạn"
+	],
+	"Works on every site.": [
+		"Hoạt động trên mọi trang web."
 	],
 	"Workspace navigation": [
 		"Điều hướng không gian làm việc"
 	],
+	"Write the instructions the agent must follow.": [
+		"Viết hướng dẫn mà tác nhân AI phải làm theo."
+	],
+	"Write the steps the agent must follow.": [
+		"Viết các bước tác nhân AI phải làm theo."
+	],
 	"Yearly, save 20%": [
 		"Hàng năm, tiết kiệm 20%"
+	],
+	"You": [
+		"Bạn"
+	],
+	"You can also start with one of these designs. Change anything you like, from the words and photos to the layout.": [
+		"Bạn cũng có thể bắt đầu với một trong các thiết kế này. Hãy thay đổi bất cứ thứ gì bạn muốn, từ câu chữ, hình ảnh đến bố cục."
+	],
+	"You can attach up to %d images per message": [
+		"Bạn có thể đính kèm tối đa %d ảnh cho mỗi tin nhắn"
+	],
+	"You can reconnect this site later. Its local and published content will stay as it is.": [
+		"Bạn có thể kết nối lại trang web này sau. Nội dung trên máy và nội dung đã xuất bản sẽ được giữ nguyên."
+	],
+	"You got %s free AI credit": [
+		"Bạn đã nhận được %s tín dụng AI miễn phí"
 	],
 	"You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.": [
 		"Bạn đã đạt giới hạn sử dụng của gói ChatGPT. Quản lý mức sử dụng tại chatgpt.com/settings/usage."
@@ -1599,7 +3081,10 @@
 		"Thông tin đăng nhập Grok của bạn không còn hoạt động. Hãy kết nối lại xAI trong Cài đặt."
 	],
 	"Your OpenRouter credits ran out, or this key reached its credit limit. Add credits on openrouter.ai.": [
-		"Credit OpenRouter của bạn đã hết hoặc khóa này đã đạt giới hạn credit. Hãy thêm credit trên openrouter.ai."
+		"Tín dụng OpenRouter của bạn đã hết hoặc khóa này đã đạt giới hạn tín dụng. Hãy thêm tín dụng trên openrouter.ai."
+	],
+	"Your SSH config already has a host named %s.": [
+		"Cấu hình SSH của bạn đã có một host tên là %s."
 	],
 	"Your Studio, in the cloud.": [
 		"Studio của bạn, trên đám mây."
@@ -1607,17 +3092,41 @@
 	"Your WordPress exceeds the %s GB publishing limit.": [
 		"WordPress của bạn vượt quá giới hạn xuất bản %s GB."
 	],
-	"Your WordPress is public": [
-		"WordPress của bạn đang công khai"
+	"Your WordPress is public.": [
+		"WordPress của bạn đang công khai."
+	],
+	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
+		"Nhà cung cấp hiện tại của bạn không dùng được ở đây. Hãy kết nối nhà cung cấp khác để tiếp tục chỉnh sửa qua trò chuyện."
+	],
+	"Your local files and database will replace the changes made on this preview.": [
+		"File và cơ sở dữ liệu trên máy của bạn sẽ thay thế các thay đổi đã thực hiện trên bản xem trước này."
 	],
 	"Your local server refused the request: %s.": [
 		"Máy chủ cục bộ của bạn đã từ chối yêu cầu: %s."
+	],
+	"Your local site and its %s connection were kept.": [
+		"Trang web trên máy của bạn và kết nối %s của nó vẫn được giữ lại."
+	],
+	"Your local site has unpublished changes": [
+		"Trang web trên máy của bạn có thay đổi chưa xuất bản"
+	],
+	"Your models need credits": [
+		"Các mô hình của bạn cần tín dụng"
+	],
+	"Your next idea starts here. Add another WordPress site from scratch, choose a blueprint, or bring in a site you already have.": [
+		"Ý tưởng tiếp theo của bạn bắt đầu từ đây. Thêm một trang web WordPress khác từ đầu, chọn một Blueprint hoặc đưa vào một trang web bạn đã có."
+	],
+	"Your one-time free allowance is used before any credits you buy.": [
+		"Hạn mức miễn phí dùng một lần của bạn sẽ được dùng trước tín dụng bạn mua."
 	],
 	"Your plan allows %d site. Delete a site to create a new one.": [
 		"Gói của bạn cho phép %d trang web. Hãy xóa một trang web để tạo trang mới."
 	],
 	"Your plan has ended.": [
 		"Gói của bạn đã kết thúc."
+	],
+	"Your preview has changes": [
+		"Bản xem trước của bạn có thay đổi"
 	],
 	"Your selected files are unavailable. Retry the backup check or choose another option to continue.": [
 		"Các tệp bạn đã chọn không khả dụng. Hãy thử kiểm tra bản sao lưu lại hoặc chọn tùy chọn khác để tiếp tục."
@@ -1631,11 +3140,17 @@
 	"Your site is ready to publish": [
 		"Trang web của bạn đã sẵn sàng để xuất bản"
 	],
+	"Your site was created": [
+		"Đã tạo trang web của bạn"
+	],
 	"Your sites and Studio Code on a machine of your own, from any browser. Sign in with your WordPress.com account to open your workspace.": [
 		"Các trang web của bạn và Studio Code trên một máy riêng của bạn, từ bất kỳ trình duyệt nào. Hãy đăng nhập bằng tài khoản WordPress.com để mở không gian làm việc của bạn."
 	],
 	"Your sites are kept until %s. Renew to pick up where you left off, or choose a plan below.": [
 		"Các trang web của bạn được giữ đến %s. Hãy gia hạn để tiếp tục từ chỗ bạn đã dừng, hoặc chọn một gói bên dưới."
+	],
+	"Your sites live here. Open the sidebar to explore ways to add a new site.": [
+		"Các trang web của bạn nằm ở đây. Mở thanh bên để khám phá các cách thêm trang web mới."
 	],
 	"Your team and people you give access to": [
 		"Nhóm của bạn và những người bạn cấp quyền truy cập"
@@ -1645,6 +3160,36 @@
 	],
 	"Your workspace runs on a Studio Cloud plan. Checkout opens on WordPress.com, and your workspace is ready about a minute after you pay.": [
 		"Không gian làm việc của bạn chạy trên gói Studio Cloud. Trang thanh toán sẽ mở trên WordPress.com, và không gian làm việc của bạn sẽ sẵn sàng khoảng một phút sau khi bạn thanh toán."
+	],
+	"You’ll complete your purchase on WordPress.com.": [
+		"Bạn sẽ hoàn tất giao dịch mua trên WordPress.com."
+	],
+	"You’re now sharing usage data": [
+		"Bạn hiện đang chia sẻ dữ liệu sử dụng"
+	],
+	"You’re offline": [
+		"Bạn đang ngoại tuyến"
+	],
+	"You’re out of WordPress.com AI credits.": [
+		"Bạn đã hết tín dụng AI của WordPress.com."
+	],
+	"[Learn more](https://wordpress.studio/docs/providers/#anthropic)": [
+		"[Tìm hiểu thêm](https://wordpress.studio/docs/providers/#anthropic)"
+	],
+	"cmux": [
+		"cmux"
+	],
+	"ctrl+enter steer": [
+		"ctrl+enter điều hướng"
+	],
+	"enter queue": [
+		"enter đưa vào hàng chờ"
+	],
+	"enter save · esc cancel": [
+		"enter lưu · esc hủy"
+	],
+	"files and database": [
+		"file và cơ sở dữ liệu"
 	],
 	"other files": [
 		"các tệp khác"
@@ -1670,11 +3215,17 @@
 	"uploads": [
 		"tệp tải lên"
 	],
+	"wp-content files": [
+		"file trong wp-content"
+	],
+	"xAI API": [
+		"xAI API"
+	],
 	"xAI API key": [
 		"Khóa API xAI"
 	],
 	"xAI refused the API key. Check its permissions and credits in the xAI Console.": [
-		"xAI đã từ chối khóa API. Hãy kiểm tra quyền và credit của khóa trong xAI Console."
+		"xAI đã từ chối khóa API. Hãy kiểm tra quyền và tín dụng của khóa trong xAI Console."
 	],
 	"xAI rejected the API key. Connect xAI again in Settings.": [
 		"xAI đã từ chối khóa API. Hãy kết nối lại xAI trong Cài đặt."
@@ -1684,5 +3235,8 @@
 	],
 	"· %d%%": [
 		"· %d%%"
+	],
+	"“%s” will be removed. The sites in this section are kept.": [
+		"“%s” sẽ bị gỡ. Các trang web trong mục này vẫn được giữ lại."
 	]
 }

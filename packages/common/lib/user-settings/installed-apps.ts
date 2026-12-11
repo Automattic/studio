@@ -74,6 +74,9 @@ const installationPaths: Record< string, PlatformPaths > = {
 		terminal: [ 'Terminal.app' ],
 		warp: [ 'Warp.app' ],
 		ghostty: [ 'Ghostty.app' ],
+		cmux: [ 'cmux.app' ],
+		herdr: [ 'Herdr.app' ],
+		rex: [ 'Rex.app' ],
 	},
 	linux: {
 		antigravity: [],
@@ -88,6 +91,9 @@ const installationPaths: Record< string, PlatformPaths > = {
 		terminal: [],
 		warp: [],
 		ghostty: [],
+		cmux: [],
+		herdr: [],
+		rex: [],
 	},
 	win32: {
 		antigravity: [
@@ -127,6 +133,9 @@ const installationPaths: Record< string, PlatformPaths > = {
 			path.win32.join( getProgramFilesPath(), 'Warp' ),
 		],
 		ghostty: [],
+		cmux: [],
+		herdr: [],
+		rex: [],
 	},
 };
 

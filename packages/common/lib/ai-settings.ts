@@ -23,7 +23,11 @@ import {
 	writeProviderConfig,
 	writeSelectedProvider,
 } from './provider-config';
-import { receiveRedirect } from './provider-connect';
+import {
+	assertProviderConnectAttempt,
+	cancelProviderConnect,
+	receiveRedirect,
+} from './provider-connect';
 
 // A provider's account as surfaces show it; never the credential itself.
 export type ProviderAccount = { connected: false } | ( { connected: true } & AccountDetails );
@@ -103,13 +107,46 @@ export async function connectProvider< Config >(
 	if ( ! account ) {
 		throw new Error( `${ id } has no account to connect` );
 	}
-	const config = await account.connect(
-		method,
-		getConnectMethod( id, method ).kind === 'loopback'
-			? await receiveRedirect( id, input, options.pasteUrl )
-			: input
-	);
-	await writeProviderConfig( id, config as ProviderConfigs[ ProviderId ] );
+	const { attemptId } = input;
+	if ( getConnectMethod( id, method ).kind === 'form' ) {
+		cancelProviderConnect( id );
+	}
+	if ( attemptId ) assertProviderConnectAttempt( id, attemptId );
+	try {
+		let config = await account.connect(
+			method,
+			getConnectMethod( id, method ).kind === 'loopback'
+				? await receiveRedirect( id, input, options.pasteUrl )
+				: input
+		);
+		if ( services.ai?.listModels && services.ai.selectModels ) {
+			const previous = describeAccount( id, await readProviderConfig( id ) );
+			if ( previous.connected && previous.models?.length ) {
+				const catalog = await services.ai.listModels( config );
+				const byId = new Map( catalog.map( ( model ) => [ model.id, model ] ) );
+				const retained = previous.models.flatMap( ( { id } ) => byId.get( id ) ?? [] );
+				if ( retained.length ) {
+					config = await services.ai.selectModels( config, retained );
+				} else if ( catalog.length ) {
+					const fresh = describeAccount( id, config );
+					if ( ! fresh.connected || ! fresh.models?.length ) {
+						const recommended = catalog.filter( ( model ) => model.recommended );
+						config = await services.ai.selectModels(
+							config,
+							recommended.length ? recommended : catalog.slice( 0, 1 )
+						);
+					}
+				}
+			}
+		}
+		await writeProviderConfig(
+			id,
+			config as ProviderConfigs[ ProviderId ],
+			attemptId ? () => assertProviderConnectAttempt( id, attemptId ) : undefined
+		);
+	} finally {
+		if ( attemptId ) cancelProviderConnect( id, attemptId );
+	}
 	// A chat provider becomes the default only when the current default can't be used, so
 	// connecting another provider never takes over from a connected WordPress.com.
 	const aiProvider = normalizeProviderId( id, AI_PROVIDER_IDS );
@@ -128,6 +165,7 @@ export async function disconnectProvider< Config >(
 	services: ProviderServices< Config >
 ): Promise< AiSettings > {
 	const { id } = services;
+	cancelProviderConnect( id );
 	const config = await readProviderConfig( id );
 	if ( config ) {
 		// Best-effort: disconnecting offline still forgets the account here.

@@ -1,5 +1,5 @@
 .root {
-	--chat-turn-gap: var( --space-6 );
+	--chat-turn-gap: var( --space-8 );
 	--chat-section-gap: var( --space-2 );
 	--chat-item-gap: var( --space-1 );
 
@@ -15,20 +15,18 @@
 	gap: var( --chat-item-gap );
 }
 
-.speakerGroup[data-speaker='assistant'] {
+:is( .speakerGroup[data-speaker='assistant'], .activityItems[data-persistent] ) {
 	gap: 0;
 }
 
-.speakerGroup[data-speaker='assistant'] > * + * {
+:is( .speakerGroup[data-speaker='assistant'], .activityItems[data-persistent] ) > * + * {
 	margin-block-start: var( --chat-section-gap );
 }
 
-.speakerGroup[data-speaker='assistant'] > * + [data-joined-above] {
+:is( .speakerGroup[data-speaker='assistant'], .activityItems[data-persistent] )
+	> *
+	+ [data-joined-above] {
 	margin-block-start: var( --chat-item-gap );
-}
-
-.activityItems {
-	--chat-item-gap: var( --space-1 );
 }
 
 /* Only speaker groups skip layout and paint: collapsible contents need their real
@@ -37,7 +35,7 @@
 	.root > * {
 		content-visibility: auto;
 		contain-intrinsic-size: auto 80px;
-		overflow-clip-margin: var( --space-8 );
+		overflow-clip-margin: var( --space-10 );
 	}
 }
 
@@ -45,7 +43,6 @@
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-1 );
-	max-width: min( 85%, 32rem );
 }
 
 .mediaArtifactImage {
@@ -61,12 +58,35 @@
 	border-radius: inherit;
 }
 
+.saveImage {
+	--button-background: var( --background );
+
+	position: absolute;
+	inset-block-start: var( --space-2 );
+	inset-inline-end: var( --space-2 );
+	z-index: 1;
+	opacity: 0;
+	transition: opacity var( --motion-duration-feedback ) ease;
+}
+
+.mediaArtifactImage:hover .saveImage,
+.saveImage:focus-visible {
+	opacity: 1;
+}
+
 .marker {
 	min-height: 16px;
 	color: var( --muted-foreground );
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
 	overflow-wrap: anywhere;
+}
+
+.sendingStatus {
+	text-align: end;
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
 }
 
 .marker a {

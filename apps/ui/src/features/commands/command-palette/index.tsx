@@ -1,15 +1,16 @@
+import { GlobeIcon } from '@studio/ds/icons';
+import { getLiveSiteDomain, useLiveSites } from '@/data/queries/use-live-sites';
+import { useOpenSite } from '@/data/use-open-site';
 import { replaceOpenDialogs } from '@studio/ds';
-import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { useCopyText } from '@/data/host/use-copy-text';
 import { setCommandPaletteOpen, useCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenHeaderPanel } from '@/data/use-open-header-panel';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { usePanelCommand } from '@/data/use-panel-command';
 import { useSessionUIDispatch, useSessionPreviewUI } from '@/data/use-session-ui';
-import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { setAnnotating, useSiteAnnotations } from '@/features/annotations';
 import { useChatActions } from '@/features/chats';
 import { getSiteCommands } from '@/features/commands/site-commands';
@@ -40,7 +41,7 @@ export function CommandPalette( {
 	panelShown?: boolean;
 } ) {
 	const open = useCommandPaletteOpen();
-	const commands = useAppCommands();
+	const appCommands = useAppCommands( site?.id );
 
 	// Takes the place of a replaceable dialog (Settings, Add site); other dialogs keep ⌘K.
 	useEffect( () => {
@@ -59,7 +60,8 @@ export function CommandPalette( {
 		return () => document.removeEventListener( 'keydown', onKeyDown );
 	}, [ open ] );
 
-	const palette = { open, onOpenChange: setCommandPaletteOpen, commands };
+	if ( open === 'remote-sites' ) return <RemoteSitePalette />;
+	const palette = { open, onOpenChange: setCommandPaletteOpen, ...appCommands };
 	return site ? (
 		<SiteCommands
 			key={ site.id }
@@ -70,6 +72,32 @@ export function CommandPalette( {
 		/>
 	) : (
 		<PaletteDialog { ...palette } />
+	);
+}
+
+function RemoteSitePalette() {
+	const { data: sites } = useLiveSites();
+	const openSite = useOpenSite();
+	const commands = ( sites ?? [] ).map( ( site ) => {
+		const domain = getLiveSiteDomain( site );
+		return {
+			id: 'site-' + site.id,
+			group: 'sites' as const,
+			label: site.name || domain,
+			description: site.name ? domain : undefined,
+			icon: GlobeIcon,
+			keywords: [ domain, site.url ?? '' ],
+			run: () => openSite( site ),
+		};
+	} );
+	return (
+		<PaletteDialog
+			open
+			onOpenChange={ setCommandPaletteOpen }
+			commands={ commands }
+			chats={ [] }
+			remoteSites
+		/>
 	);
 }
 
@@ -84,9 +112,9 @@ function SiteCommands( {
 	session?: AiSessionSummary;
 	panelShown?: boolean;
 } ) {
-	const navigate = useNavigate();
 	const openSettings = useOpenSettings();
 	const connector = useConnector();
+	const { copy: copySiteUrl } = useCopyText( getSiteUrl( site ) );
 	const actions = useSiteActions( site );
 	const destinations = useOpenInDestinations( site );
 	const manage = useSiteManagementActions( site, {
@@ -98,21 +126,8 @@ function SiteCommands( {
 	const openHeaderPanel = useOpenHeaderPanel();
 	const annotations = useSiteAnnotations( site.id );
 	const settingCommands = useSettingCommands( 'site', site );
-	const panelCommand = usePanelCommand( site.id );
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
-
-	useEffect(
-		() =>
-			connector.onNewChat( () => {
-				replaceOpenDialogs( () => {
-					runLayoutTransition( () => {
-						preview.setChatHidden( false, site.id );
-						return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-					} );
-				} );
-			} ),
-		[ connector, navigate, preview, site.id, runLayoutTransition ]
-	);
+	const onNewChat = useEffectEvent( () => replaceOpenDialogs( actions.newChat ) );
+	useEffect( () => connector.onNewChat( () => onNewChat() ), [ connector ] );
 
 	const siteCommands = getSiteCommands( {
 		site,
@@ -125,36 +140,22 @@ function SiteCommands( {
 		settingCommands,
 		openSettings,
 		openHeaderPanel,
-		newChat: () =>
-			runLayoutTransition( () => {
-				preview.setChatHidden( false, site.id );
-				return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-			} ),
+		newChat: actions.newChat,
 		reloadPreview: () => dispatch( { type: 'preview/reload' } ),
 		annotate: ( active ) => setAnnotating( site.id, active ),
-		copyUrl: () =>
-			void connector
-				.copyText( getSiteUrl( site ) )
-				.then( () => toast.success( __( 'Site URL copied' ) ) ),
+		copyUrl: async () => {
+			if ( await copySiteUrl() )
+				toast.success( __( 'Site link copied' ), { id: 'clipboard-success' } );
+		},
 	} );
 
 	const props = {
 		...palette,
 		commands: [
 			...commands,
-			...siteCommands,
-			...( panelCommand
-				? [
-						{
-							id: panelCommand.name,
-							group: 'commands' as const,
-							label: panelCommand.displayName,
-							keywords: [ __( 'Split view' ), __( 'Layout' ) ],
-							icon: panelCommand.icon,
-							run: panelCommand.run,
-						},
-				  ]
-				: [] ),
+			...siteCommands.map( ( command ) =>
+				command.group === 'commands' ? { ...command, scope: 'site' as const } : command
+			),
 		],
 	};
 	return (

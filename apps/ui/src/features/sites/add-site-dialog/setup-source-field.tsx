@@ -17,13 +17,12 @@ import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { getRemoteSiteScreenshot } from '@/features/remote-site-picker';
 import { SITE_FILE_UPLOAD_TYPES } from '@/features/sites/blueprint-upload';
-import { getBlueprintThumbnail } from './blueprint-screenshots';
 import { useAddSite } from './context';
 import styles from './style.module.css';
 
 export function SetupSourceField( { disabled = false }: { disabled?: boolean } ) {
 	const labelId = useId();
-	const { source, setSource, browseBlueprints, onFile, onFolder, removeFolder, isBlueprintValid } =
+	const { source, clearSetupSource, browseBlueprints, onFile, onFolder, isBlueprintValid } =
 		useAddSite();
 	const connector = useConnector();
 	const [ choosing, setChoosing ] = useState( false );
@@ -38,11 +37,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 			? blueprint.title
 			: blueprint.file.name
 		: backup?.name ?? remote?.name ?? folder?.name;
-	const image = blueprint?.image
-		? getBlueprintThumbnail( { slug: blueprint.slug ?? '', image: blueprint.image } )
-		: remote
-		? getRemoteSiteScreenshot( remote.url )
-		: undefined;
+	const image = blueprint?.image || ( remote ? getRemoteSiteScreenshot( remote.url ) : undefined );
 	const description = blueprint
 		? __( 'Blueprint' )
 		: backup
@@ -63,14 +58,13 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 		try {
 			await onFolder();
 		} catch ( error ) {
-			toast.error( getErrorMessage( error ) ?? __( 'Unable to open this source.' ) );
+			toast.error( __( 'Couldn’t open the source' ), { description: getErrorMessage( error ) } );
 		} finally {
 			setChoosing( false );
 		}
 	};
 	const actions = (
 		<Button
-			variant="outline"
 			disabled={ disabled || choosing || ! isBlueprintValid }
 			onClick={ () => void chooseFile() }
 			data-site-file-upload
@@ -138,7 +132,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 								variant="inline-text"
 								size="inline"
 								disabled={ disabled }
-								onClick={ removeFolder }
+								onClick={ clearSetupSource }
 							>
 								{ __( 'Remove' ) }
 							</Button>
@@ -147,16 +141,16 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 								<IconButton
 									icon={ <ShuffleIcon /> }
 									label={ __( 'Browse Blueprints' ) }
-									size="icon-xs"
+									size="compact"
 									disabled={ disabled }
 									onClick={ browseBlueprints }
 								/>
 								<IconButton
 									icon={ <XIcon /> }
 									label={ __( 'Remove Blueprint' ) }
-									size="icon-xs"
+									size="compact"
 									disabled={ disabled }
-									onClick={ () => setSource( { type: 'blank' } ) }
+									onClick={ clearSetupSource }
 								/>
 							</div>
 						) : (
@@ -173,13 +167,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 											? __( 'Choose…' )
 											: __( 'Choose file' ) }
 									</Menu.Item>
-									<Menu.Item
-										onClick={ () => {
-											setSource( { type: 'blank' } );
-										} }
-									>
-										{ __( 'Start blank' ) }
-									</Menu.Item>
+									<Menu.Item onClick={ clearSetupSource }>{ __( 'Start blank' ) }</Menu.Item>
 								</Menu.Popup>
 							</Menu.Root>
 						) }
@@ -188,7 +176,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 				{ ! selected && (
 					<DropZone
 						className={ styles.sourceDropZone }
-						size="sm"
+						compact
 						title={ null }
 						description={ __(
 							'Choose an existing WordPress folder, blueprint, backup, or export.'

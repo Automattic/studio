@@ -25,6 +25,7 @@ function transformSingleSiteResponse(
 			: undefined,
 		isStaging,
 		isPressable: pressable,
+		hostingFeatures: site.is_wpcom_atomic && ! pressable,
 		environmentType: site.environment_type,
 		syncSupport,
 		lastPullTimestamp: null,
@@ -70,10 +71,6 @@ export function transformSitesResponse(
 		}
 	}, [] );
 
-	const allStagingSiteIds = validatedSites.flatMap(
-		( site ) => site.options?.wpcom_staging_blog_ids ?? []
-	);
-
 	return validatedSites
 		.filter( ( site ) => ! site.is_a8c )
 		.filter(
@@ -81,12 +78,11 @@ export function transformSitesResponse(
 				! site.is_deleted ||
 				( connectedSiteIds.length > 0 && connectedSiteIds.some( ( id ) => id === site.ID ) )
 		)
-		.map( ( site ) => {
-			const isStaging = allStagingSiteIds.includes( site.ID );
-			const syncSupport = getSyncSupport( site, connectedSiteIds, {
-				planRequired: options?.planRequired,
-			} );
-
-			return transformSingleSiteResponse( site, syncSupport, isStaging );
-		} );
+		.map( ( site ) =>
+			transformSingleSiteResponse(
+				site,
+				getSyncSupport( site, connectedSiteIds, { planRequired: options?.planRequired } ),
+				site.is_wpcom_staging_site ?? false
+			)
+		);
 }

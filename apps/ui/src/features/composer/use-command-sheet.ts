@@ -7,8 +7,8 @@ import { getActiveCommand } from '@studio/ds';
 import { useState } from 'react';
 import { getCommandGroups } from '@/features/composer/composer-commands';
 
-// The sheet of commands and skills: the add button opens suggestions, a
-// `/fragment` in the draft its matches, until Escape dismisses that text.
+// The sheet of commands and skills: the add button opens suggestions, a slash or dollar
+// fragment in the draft its matches, until Escape dismisses that text.
 export function useCommandSheet( {
 	value,
 	commands,
@@ -21,7 +21,11 @@ export function useCommandSheet( {
 	userSkills?: SkillSlashCommand[];
 	isDisabled: ( name: string ) => boolean;
 } ) {
-	const [ addOpen, setAddOpen ] = useState( false );
+	const [ addSearch, setAddSearch ] = useState< {
+		start: number;
+		end: number;
+		fragment: string;
+	} >();
 	const [ dismissedText, setDismissedText ] = useState< string | null >( null );
 	const [ highlight, setHighlight ] = useState< string >();
 	// Studio's names are reserved: a skill of the user's with one of them never loads.
@@ -35,45 +39,38 @@ export function useCommandSheet( {
 			( skill ) => ! commands.some( ( command ) => command.name === skill.name )
 		),
 	];
-	const slash = getSlashCommandMatches( value, null, [ ...commands, ...userSkills ] );
-	const open = addOpen || ( slash.open && dismissedText !== value );
+	const searchText = addSearch ? `/${ addSearch.fragment }` : value;
+	const availableCommands = commands.filter( ( command ) => ! isDisabled( command.name ) );
+	const suggestions = getSlashCommandMatches( searchText, null, availableCommands, skills );
+	const open = suggestions.open && ( !! addSearch || dismissedText !== value );
 	const groups = getCommandGroups( {
-		addOpen,
-		commands,
 		skills,
-		userSkills,
-		matches: slash.matches.filter(
-			( match ) =>
-				! commands.some( ( command ) => command.name === match.name && command !== match )
-		),
-		searching: ! addOpen && slash.open && ! value.endsWith( '/' ),
-		isDisabled,
+		matches: suggestions.matches,
+		searching: suggestions.open && ! searchText.endsWith( '/' ),
 	} );
 
 	return {
 		open,
-		addOpen,
+		addSearch,
+		openAdd( start: number, end: number ) {
+			setAddSearch( { start, end, fragment: '' } );
+			setHighlight( undefined );
+		},
+		updateAdd( fragment: string ) {
+			setAddSearch( ( current ) => current && { ...current, fragment } );
+			setHighlight( undefined );
+		},
 		skills,
 		groups,
 		highlight,
 		setHighlight,
 		activeCommand: open ? getActiveCommand( groups, highlight ) : undefined,
 		close() {
-			setAddOpen( false );
+			setAddSearch( undefined );
 			setDismissedText( value );
 		},
-		onOpenChange( next: boolean, details: { reason: string } ) {
-			if ( details.reason === 'trigger-press' && ! addOpen ) {
-				setAddOpen( true );
-				return;
-			}
-			setAddOpen( next );
-			if ( ! next ) {
-				setDismissedText( value );
-			}
-		},
-		onDraftChange() {
-			setDismissedText( null );
+		onDraftChange( dismissed: string | null = null ) {
+			setDismissedText( dismissed );
 			setHighlight( undefined );
 		},
 	};

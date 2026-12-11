@@ -1,36 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { getBlueprintUseCases } from './blueprint-catalog';
+import { compareBlueprintOrder, getUseCases } from './blueprint-catalog';
 
-function withCategories( categories: unknown ) {
-	return { blueprint: { meta: { categories } } };
-}
-
-describe( 'getBlueprintUseCases', () => {
-	it( 'derives use cases from the Blueprint categories', () => {
+describe( 'Blueprint categories', () => {
+	it( 'sorts categories alphabetically by label while preserving their slugs', () => {
+		const blog = { slug: 'blog-studio', name: 'Blog' };
+		const portfolio = { slug: 'portfolio', name: 'Portfolio' };
 		expect(
-			getBlueprintUseCases( withCategories( [ 'Store', 'Studio', 'WooCommerce' ] ) )
-		).toEqual( [ 'store' ] );
-		expect( getBlueprintUseCases( withCategories( [ 'Blog', 'Portfolio' ] ) ) ).toEqual( [
-			'blog',
+			getUseCases( [
+				{ categories: [ portfolio, blog ] },
+				{ categories: [ portfolio, { slug: 'a-recipes', name: 'recipes' } ] },
+			] )
+		).toEqual( [ blog, portfolio, { slug: 'a-recipes', name: 'recipes' } ] );
+	} );
+} );
+
+it( 'features the curated Blueprints first and keeps the rest in library order', () => {
+	const blueprints = [
+		'quennell',
+		'store',
+		'brute',
+		'lather',
+		'wedding-rsvp',
+		'portfolio',
+		'open-channel',
+		'gaming-news-2',
+		'substrata',
+		'ipsum',
+	].map( ( slug ) => ( { slug } ) );
+	expect( blueprints.sort( compareBlueprintOrder ).map( ( blueprint ) => blueprint.slug ) ).toEqual(
+		[
+			'ipsum',
+			'lather',
+			'brute',
+			'quennell',
+			'substrata',
+			'open-channel',
+			'wedding-rsvp',
+			'gaming-news-2',
+			'store',
 			'portfolio',
-		] );
-	} );
-
-	it( 'ignores case and accepts singular category names', () => {
-		expect( getBlueprintUseCases( withCategories( [ 'Event', ' development ' ] ) ) ).toEqual( [
-			'events',
-			'development',
-		] );
-		expect( getBlueprintUseCases( withCategories( [ 'BUSINESS', 'Events' ] ) ) ).toEqual( [
-			'business',
-			'events',
-		] );
-	} );
-
-	it( 'returns no use cases when categories are missing or malformed', () => {
-		expect( getBlueprintUseCases( { blueprint: {} } ) ).toEqual( [] );
-		expect( getBlueprintUseCases( { blueprint: { meta: null } } ) ).toEqual( [] );
-		expect( getBlueprintUseCases( withCategories( 'Store' ) ) ).toEqual( [] );
-		expect( getBlueprintUseCases( withCategories( [ 42, null, 'Gallery' ] ) ) ).toEqual( [] );
-	} );
+		]
+	);
 } );

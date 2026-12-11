@@ -42,28 +42,11 @@ describe( 'buildSystemPrompt', () => {
 		}
 	} );
 
-	it( 'carries the remote-site runbook only when a WordPress.com site is active', () => {
-		const remote = buildSystemPrompt( {
-			activeSite: {
-				name: 'Live',
-				path: '',
-				running: false,
-				remote: true,
-				url: 'https://example.wordpress.com',
-				wpcomSiteId: 123,
-			},
-		} );
-		const local = buildSystemPrompt( {
-			activeSite: { name: 'My Site', path: '/sites/my-site', running: true },
-		} );
-		const runbook = loadSkills().find( ( skill ) => skill.name === 'edit-manage-remote-site' );
-
-		expect( remote ).toContain( runbook?.body );
-		expect( remote.indexOf( '## Active site' ) ).toBeLessThan(
-			remote.indexOf( '## Common wp/v2 Endpoints' )
+	it( 'routes live-site work to the skill the Active site context names, before any change', () => {
+		expect( buildSystemPrompt() ).toContain(
+			'Work on a live site loads the skill the Active site context names, before any change.'
 		);
-		expect( local ).not.toContain( '## Common wp/v2 Endpoints' );
-		expect( buildSystemPrompt( {} ) ).not.toContain( '## Common wp/v2 Endpoints' );
+		expect( buildSystemPrompt() ).not.toContain( '## Common wp/v2 Endpoints' );
 	} );
 
 	it( 'lists the remote-site skill with what it covers, for sites the user names', () => {
@@ -125,57 +108,6 @@ describe( 'buildSystemPrompt', () => {
 			'- refresh_browser:'
 		);
 		expect( buildSystemPrompt( { tools: toolsFor( {} ) } ) ).not.toContain( 'refresh_browser' );
-	} );
-
-	it( 'states the active site in its own section, above the user instructions', () => {
-		const prompt = buildSystemPrompt( {
-			userInstructions: 'Always answer in French.',
-			activeSite: { name: 'My Site', path: '/sites/my-site', running: true },
-		} );
-
-		expect( prompt ).toContain( '## Active site\n\n"My Site" at /sites/my-site (running)' );
-		expect( prompt.indexOf( '## Active site' ) ).toBeLessThan(
-			prompt.indexOf( "## User's global instructions" )
-		);
-		expect( buildSystemPrompt( {} ) ).not.toContain( '## Active site' );
-	} );
-
-	it( 'states a WordPress.com active site with its ID and URL', () => {
-		const prompt = buildSystemPrompt( {
-			activeSite: {
-				name: 'Live',
-				path: '',
-				running: false,
-				remote: true,
-				url: 'https://example.wordpress.com',
-				wpcomSiteId: 123,
-			},
-		} );
-
-		expect( prompt ).toContain(
-			'## Active site\n\n"Live" (ID: 123) at https://example.wordpress.com (WordPress.com)'
-		);
-	} );
-
-	it( "names the active site's design system when it has a DESIGN.md", () => {
-		const prompt = buildSystemPrompt( {
-			activeSite: { name: 'Designed', path: '/sites/designed', running: false },
-			activeSiteDesignPath: '/sites/designed/DESIGN.md',
-		} );
-		expect( prompt ).toContain(
-			'"Designed" at /sites/designed (stopped), design system: /sites/designed/DESIGN.md'
-		);
-	} );
-
-	it( "names the folder where Studio saves the active site's email", () => {
-		const prompt = buildSystemPrompt( {
-			activeSite: { id: 'site-1', name: 'Mailer', path: '/sites/mailer', running: true },
-			activeSiteEmailPath: '/email/site-1',
-		} );
-
-		expect( prompt ).toContain(
-			'"Mailer" at /sites/mailer (running), email it sends: /email/site-1 (one .eml file per message)'
-		);
 	} );
 
 	it( 'appends the user global instructions when set', () => {

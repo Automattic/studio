@@ -1,7 +1,14 @@
+import { applyPinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
+import { DEFAULT_PREVIEW_TOOLBAR } from '@studio/common/lib/user-settings/preferences';
+import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AGENT_APP_IDS } from '@studio/common/lib/agent-apps';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
+import {
+	applySidebarSiteOrder,
+	applySidebarSectionChange,
+} from '@studio/common/lib/user-settings/sidebar-sections';
 import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import {
 	AI_PROVIDER_IDS,
@@ -14,16 +21,21 @@ import {
 } from '@studio/providers';
 import type {
 	AgentAppId,
+	AgentRunEvent,
 	AiSessionSummary,
 	AuthUser,
+	ChatQueue,
+	Checkpoint,
 	Connector,
 	InstalledApps,
 	LoadedAiSession,
 	SiteDetails,
 	SiteEmail,
+	TourProgress,
 	UserPreferences,
 } from '@/data/core';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
+import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 
 type Methods = {
 	[ K in keyof Connector as Required< Connector >[ K ] extends ( ...args: never[] ) => unknown
@@ -46,11 +58,15 @@ export type InMemoryConnector = Connector & {
 export interface FakeConnectorState {
 	sites: SiteDetails[];
 	sessions: LoadedAiSession[];
+	chatQueues: ChatQueue[];
 	user: AuthUser | null;
 	onboardingCompleted: boolean;
+	tourProgress: TourProgress;
 	preferences: UserPreferences;
 	// Each site's email, newest first.
 	emails: Record< string, SiteEmail[] >;
+	// Each site's checkpoints, newest first.
+	checkpoints: Record< string, Checkpoint[] >;
 }
 
 export type FakeConnectorInitialState = Partial< Omit< FakeConnectorState, 'preferences' > > & {
@@ -81,9 +97,17 @@ export function makeSession( overrides: Partial< AiSessionSummary > = {} ): AiSe
 		filePath: `/sessions/${ id }.jsonl`,
 		createdAt: '2026-01-01T00:00:00.000Z',
 		updatedAt: '2026-01-01T00:00:00.000Z',
-		activeEnvironment: 'local',
 		eventCount: 0,
 		firstPrompt: overrides.title,
+		...overrides,
+	};
+}
+
+export function makeCheckpoint( overrides: Partial< Checkpoint > = {} ): Checkpoint {
+	return {
+		id: 'checkpoint-1',
+		createdAt: '2026-01-01T00:00:00.000Z',
+		origin: { kind: 'manual' },
 		...overrides,
 	};
 }
@@ -117,6 +141,12 @@ export function aiSettings(
 export const TEST_USER: AuthUser = { id: 1, email: 'test@example.test', displayName: 'Test User' };
 
 const defaultPreferences = (): UserPreferences => ( {
+	pinnedModels: [],
+	sidebarSections: [],
+	sidebarLiveSections: [],
+	sidebarLiveGroupOrder: [],
+	sidebarLiveSiteOrder: [],
+	sidebarGroupOrder: [],
 	editor: 'vscode',
 	browser: null,
 	terminal: 'terminal',
@@ -127,6 +157,8 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliInstalled: false,
 	studioCliExternallyManaged: false,
 	showRecentChats: true,
+	previewToolbar: [ ...DEFAULT_PREVIEW_TOOLBAR ],
+	agentAutoMode: false,
 } );
 
 const installedApps = () =>
@@ -149,9 +181,12 @@ export function createInMemoryConnector(
 	const state: FakeConnectorState = {
 		sites: [],
 		sessions: [],
+		chatQueues: [],
 		user: TEST_USER,
 		onboardingCompleted: true,
+		tourProgress: { step: 'ineligible' },
 		emails: {},
+		checkpoints: {},
 		...initial,
 		preferences: { ...defaultPreferences(), ...initial.preferences },
 	};
@@ -173,7 +208,17 @@ export function createInMemoryConnector(
 		}
 		return session;
 	};
+	// The runs the agent has, as it would report them: started by a send or a `run.started`
+	// event, ended by `run.exited` or `run.interrupted`.
+	const activeRuns = new Map< string, ActiveAgentRun >();
 	const emit = ( event: string, ...args: unknown[] ) => {
+		if ( event === 'onAgentEvent' ) {
+			const { sessionId, runId, event: runEvent } = args[ 0 ] as AgentRunEvent;
+			if ( runEvent.type === 'run.started' )
+				activeRuns.set( sessionId, { sessionId, runId, startedAt: Date.now(), phase: 'running' } );
+			else if ( runEvent.type === 'run.exited' || runEvent.type === 'run.interrupted' )
+				activeRuns.delete( sessionId );
+		}
 		for ( const listener of listeners.get( event ) ?? [] ) {
 			( listener as ( ...values: unknown[] ) => void )( ...args );
 		}
@@ -206,7 +251,9 @@ export function createInMemoryConnector(
 		setOnboardingCompleted: async ( completed ) => {
 			state.onboardingCompleted = completed;
 		},
-		getSites: async () => state.sites,
+		getUsageNoticePending: async () => false,
+		setUsageNoticeSeen: async () => {},
+		getSites: async () => [ ...state.sites ],
 		createSite: async ( params ) => {
 			const site = makeSite( {
 				id: `created-${ nextId++ }`,
@@ -234,10 +281,35 @@ export function createInMemoryConnector(
 			return copy;
 		},
 		startSite: async ( id ) => updateSite( id, { running: true } ),
+		closePortHolder: async () => {},
 		stopSite: async ( id ) => updateSite( id, { running: false } ),
 		updateSite: async ( site ) => updateSite( site.id, site ),
 		setSiteFrontendAdminBar: async ( siteId, hidden ) =>
 			updateSite( siteId, { hideFrontendAdminBar: hidden ?? undefined } ),
+		getCheckpoints: async ( siteId ) => state.checkpoints[ siteId ] ?? [],
+		createCheckpoint: async ( siteId, name ) => {
+			const checkpoint = makeCheckpoint( {
+				id: `checkpoint-${ nextId++ }`,
+				origin: { kind: 'manual', ...( name ? { name } : {} ) },
+			} );
+			state.checkpoints[ siteId ] = [ checkpoint, ...( state.checkpoints[ siteId ] ?? [] ) ];
+			return checkpoint;
+		},
+		restoreCheckpoint: async ( siteId ) => {
+			state.checkpoints[ siteId ] = [
+				makeCheckpoint( { id: `checkpoint-${ nextId++ }`, origin: { kind: 'restore' } } ),
+				...( state.checkpoints[ siteId ] ?? [] ),
+			];
+		},
+		deleteCheckpoint: async ( siteId, checkpointId ) => {
+			state.checkpoints[ siteId ] = ( state.checkpoints[ siteId ] ?? [] ).filter(
+				( checkpoint ) => checkpoint.id !== checkpointId
+			);
+		},
+		deleteAllCheckpoints: async ( siteId ) => {
+			delete state.checkpoints[ siteId ];
+		},
+		getCheckpointStorage: async ( siteId ) => ( state.checkpoints[ siteId ] ?? [] ).length * 1024,
 		updateSitesSortOrder: async ( updates ) => {
 			for ( const { siteId, sortOrder } of updates ) {
 				updateSite( siteId, { sortOrder } );
@@ -264,6 +336,7 @@ export function createInMemoryConnector(
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '6.9',
 		getFilePath: async ( file ) => `/files/${ file.name }`,
+		downloadChatImage: async () => null,
 		readLocalMediaFile: async ( path ) => ( {
 			name: path,
 			mimeType: 'image/png',
@@ -277,6 +350,7 @@ export function createInMemoryConnector(
 		getSnapshotUsage: async () => null,
 		getStudioAssistantQuota: async () => null,
 		getStudioAssistantTopUpPricing: async () => null,
+		getStudioReferral: async () => null,
 		deleteAllSnapshots: async () => {},
 		confirmDeleteAllPreviewSites: async () => true,
 		publishPreviewSite: async () => ( { url: 'preview.example.com' } ),
@@ -296,6 +370,8 @@ export function createInMemoryConnector(
 		},
 		getRemoteSites: async () => [],
 		listAccountSites: async () => [],
+		addRemoteSite: async () => {},
+		removeRemoteSite: async () => {},
 		connectRemoteSite: async () => {},
 		runSitesAction: async ( _provider, action ) => {
 			throw new Error( `The ${ action } action is not faked` );
@@ -323,21 +399,37 @@ export function createInMemoryConnector(
 		watchForPublishedSite: async () => {},
 		getSessions: async () => state.sessions.map( ( session ) => session.summary ),
 		getSession: async ( id ) => findSession( id ),
+		searchMessages: ( query, sessionIds, signal ) =>
+			searchMessagesInSessions(
+				query,
+				sessionIds.flatMap(
+					( id ) => state.sessions.find( ( session ) => session.summary.id === id )?.summary ?? []
+				),
+				async ( { id } ) => findSession( id ).entries,
+				signal
+			),
 		updateSessionMetadata: async ( id, patch ) => {
 			const session = findSession( id );
 			session.summary = { ...session.summary, ...patch };
 			return session.summary;
 		},
-		createSession: async ( siteId ) => {
+		createSession: async ( siteId, remoteSite ) => {
 			const site = state.sites.find( ( entry ) => entry.id === siteId );
 			const summary = makeSession( {
 				id: `session-${ nextId++ }`,
-				ownerSiteId: site?.id,
+				ownerSiteId: remoteSite?.id ?? site?.id,
 				ownerSitePath: site?.path,
-				ownerSiteName: site?.name,
+				ownerSiteName: remoteSite?.name ?? site?.name,
 			} );
 			state.sessions = [ ...state.sessions, { summary, entries: [] } ];
 			return summary;
+		},
+		getChatQueues: async () => state.chatQueues,
+		saveChatQueue: async ( sessionId, queue ) => {
+			state.chatQueues = [
+				...state.chatQueues.filter( ( entry ) => entry.sessionId !== sessionId ),
+				...( queue.messages.length ? [ { sessionId, ...queue } ] : [] ),
+			];
 		},
 		branchSession: async ( sessionId, entryId ) => {
 			const source = state.sessions.find( ( s ) => s.summary.id === sessionId );
@@ -368,23 +460,83 @@ export function createInMemoryConnector(
 			} );
 			return summary;
 		},
-		continueSession: async () => ( { runId: `run-${ nextId++ }` } ),
-		getActiveAgentRuns: async () => [],
+		continueSession: async ( sessionId: string ) => {
+			const runId = `run-${ nextId++ }`;
+			activeRuns.set( sessionId, { sessionId, runId, startedAt: Date.now(), phase: 'running' } );
+			return { runId };
+		},
+		getActiveAgentRuns: async () => [ ...activeRuns.values() ],
 		setSessionModel: async () => {},
 		setSessionProvider: async () => {},
 		setSessionThinking: async () => {},
-		setSessionEnvironment: async ( id, environment ) => {
-			const session = findSession( id );
-			session.summary = { ...session.summary, activeEnvironment: environment };
+		steerAgentRun: async () => false,
+		interruptAgentRun: async ( runId: string ) => {
+			for ( const run of activeRuns.values() )
+				if ( run.runId === runId ) run.phase = 'interrupting';
 		},
-		interruptAgentRun: async () => {},
 		answerAgentQuestion: async () => {},
 		onAgentEvent: subscribe( 'onAgentEvent' ),
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
-		onSessionPlacementUpdated: subscribe( 'onSessionPlacementUpdated' ),
 		getUserPreferences: async () => state.preferences,
-		setUserPreferences: async ( partial ) => {
-			state.preferences = { ...state.preferences, ...partial };
+		setUserPreferences: async ( {
+			sidebarSectionChange,
+			sidebarLiveSectionChange,
+			sidebarPinToAdd,
+			pinnedModelChange,
+			pinnedEffortChange,
+			...partial
+		} ) => {
+			const preferences = { ...state.preferences, ...partial };
+			if ( pinnedModelChange && preferences.pinnedModels )
+				preferences.pinnedModels = applyPinnedModelChange(
+					preferences.pinnedModels,
+					pinnedModelChange
+				);
+			if ( pinnedEffortChange ) {
+				preferences.pinnedModelEfforts = { ...preferences.pinnedModelEfforts };
+				if ( pinnedEffortChange.level )
+					preferences.pinnedModelEfforts[ pinnedEffortChange.key ] = pinnedEffortChange.level;
+				else delete preferences.pinnedModelEfforts[ pinnedEffortChange.key ];
+			}
+			if ( sidebarPinToAdd )
+				preferences.sidebarPins = [
+					...new Set( [ ...( state.preferences.sidebarPins ?? [] ), sidebarPinToAdd ] ),
+				];
+			if ( sidebarLiveSectionChange ) {
+				const result = applySidebarSectionChange(
+					preferences.sidebarLiveSections ?? [],
+					preferences.sidebarPins ?? [],
+					sidebarLiveSectionChange
+				);
+				state.preferences = {
+					...preferences,
+					sidebarLiveSections: result.sidebarSections,
+					sidebarPins: result.sidebarPins,
+				};
+				return;
+			}
+			const sections = preferences.sidebarSections ?? [];
+			const pins = preferences.sidebarPins ?? [];
+			if ( sidebarSectionChange?.type === 'reorderSite' ) {
+				const sites = state.sites.map( ( site ) => ( { ...site } ) );
+				Object.assign(
+					preferences,
+					applySidebarSiteOrder(
+						sites,
+						sections,
+						pins,
+						sidebarSectionChange,
+						preferences.sidebarSiteSort !== 'status'
+					)
+				);
+				state.sites = sites;
+			} else if ( sidebarSectionChange ) {
+				Object.assign(
+					preferences,
+					applySidebarSectionChange( sections, pins, sidebarSectionChange )
+				);
+			}
+			state.preferences = preferences;
 		},
 		selectDefaultSiteDirectory: async () => null,
 		isCertificateTrusted: async () => false,
@@ -407,6 +559,7 @@ export function createInMemoryConnector(
 		disconnectProvider: async () => aiSettings( 'wpcom', state.user ? [ 'wpcom' ] : [] ),
 		listProviderModels: async () => [],
 		selectProviderModels: async ( provider ) => aiSettings( 'wpcom', [ 'wpcom', provider ] ),
+		cancelProviderConnect: async () => {},
 		startProviderConnect: async () => ( {
 			url: 'https://auth.example.test/sign-in',
 			handoff: { state: 'state-1' },
@@ -445,6 +598,7 @@ export function createInMemoryConnector(
 		siteDebugLogExists: async () => false,
 		openSiteDebugLog: async () => {},
 		openStudioLogs: async () => {},
+		prefetchBlueprintPackages: () => {},
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),
@@ -491,13 +645,11 @@ export function createInMemoryConnector(
 		readyForDeeplinks: () => {},
 		onOpenSettings: subscribe( 'onOpenSettings' ),
 		onAiCreditsPurchased: subscribe( 'onAiCreditsPurchased' ),
-		getOnboardingHints: async () => ( {
-			tourDismissedVersion: Number.MAX_SAFE_INTEGER,
-			whatsNewSeenVersion: Number.MAX_SAFE_INTEGER,
-		} ),
-		setOnboardingHints: async () => {},
-		onShowGettingStarted: subscribe( 'onShowGettingStarted' ),
-		onShowWhatsNew: subscribe( 'onShowWhatsNew' ),
+		getTourProgress: async () => state.tourProgress,
+		updateTourProgress: async ( patch ) => {
+			state.tourProgress = { ...state.tourProgress, ...patch };
+		},
+		onReplayTour: subscribe( 'onReplayTour' ),
 		getAppUpdateStatus: async () => ( { state: 'idle', currentVersion: null } ),
 		installAppUpdate: async () => {},
 		checkForAppUpdates: async () => {},
@@ -517,8 +669,13 @@ export function createInMemoryConnector(
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,
+			interactiveTour: true,
+			sidebarSiteReorder: true,
+			sidebarSiteInsert: true,
 			globalSkills: true,
 			skillEditing: true,
+			checkpoints: true,
+			remoteChats: true,
 			...overrides.capabilities,
 		},
 		state,

@@ -7,6 +7,10 @@ export interface Skill {
 	// A top-level skill: something users ask for directly (`user-invokable: true`),
 	// as opposed to a runbook other skills load. Plugins expose these as their own skills.
 	userInvokable: boolean;
+	// The live sites this skill is the runbook for: a provider's (`live: wpcom`), or those whose
+	// server the host opened, whatever their provider (`live: server`). The system prompt carries it
+	// when the active site is one of them.
+	live?: string;
 }
 
 // Every file of every skill, by its path from here (`./skills/<name>/…`),
@@ -27,7 +31,8 @@ function parseSkillFile( contents: string ): Skill | null {
 	if ( ! name || ! description ) return null;
 
 	const userInvokable = /^user-invokable:\s*true\s*$/m.test( frontmatter );
-	return { name, description, body: body.trim(), userInvokable };
+	const live = frontmatter.match( /^live:\s*(.+)$/m )?.[ 1 ]?.trim();
+	return { name, description, body: body.trim(), userInvokable, ...( live && { live } ) };
 }
 
 // The files in one folder of a skill, such as `skillFiles( 'taxonomist', 'scripts' )`,
@@ -55,4 +60,8 @@ export function loadSkills(): Skill[] {
 
 export function findSkill( name: string ): Skill | undefined {
 	return loadSkills().find( ( skill ) => skill.name === name );
+}
+
+export function findLiveSkill( sites: string ): Skill | undefined {
+	return loadSkills().find( ( skill ) => skill.live === sites );
 }

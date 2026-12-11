@@ -1,3 +1,4 @@
+import { isSnapshotExpired } from '@studio/common/lib/snapshots';
 import {
 	AlertDialog,
 	Button,
@@ -44,49 +45,58 @@ export function PreviewManagementDialog( {
 	);
 }
 
-function DeletePreviewDialog( {
+export function DeletePreviewDialog( {
 	snapshot,
 	site,
 	onClose,
 }: {
 	snapshot: Snapshot;
-	site: SiteDetails;
+	site?: SiteDetails;
 	onClose: () => void;
 } ) {
-	const remove = useDeleteSnapshot();
+	const hostname = getSnapshotHostname( snapshot );
+	const remove = useDeleteSnapshot( hostname );
+	const expired = isSnapshotExpired( snapshot );
 	const snapshots = useSnapshots( snapshot.userId );
 	const locale = useUserLocale();
 	const cancel = useRef< HTMLButtonElement >( null );
 	const offline = useOffline();
 	const siteBusy = useIsSiteBusy( site );
-	const activity = useSiteSyncActivity( site.id );
+	const activity = useSiteSyncActivity( site?.id ?? snapshot.localSiteId );
 	const creating =
 		activity?.kind === 'pending' && activity.direction === 'preview' && ! activity.hostname;
 	return (
 		<AlertDialog
 			open
 			onOpenChange={ ( next ) => {
-				if ( ! next && ! remove.isPending ) onClose();
+				if ( ! next ) onClose();
 			} }
 		>
 			<DialogContent
-				layout="confirmation"
-				closeButtonDisabled={ remove.isPending }
+				layout="compact"
 				initialFocus={ cancel }
-				finalFocus={ false }
+				finalFocus={ site ? false : undefined }
 			>
 				<DialogHeader>
-					<DialogTitle>{ __( 'Delete preview?' ) }</DialogTitle>
+					<DialogTitle>
+						{ expired ? __( 'Remove expired preview?' ) : __( 'Delete preview?' ) }
+					</DialogTitle>
 					<DialogDescription>
-						{ __(
-							'Anyone with the link will lose access, and this can’t be undone. Your local WordPress won’t change.'
-						) }
+						{ expired
+							? __( 'This removes the expired preview from your list.' )
+							: __(
+									'Anyone with the link will lose access, and this can’t be undone. Your local WordPress won’t change.'
+							  ) }
 					</DialogDescription>
 				</DialogHeader>
 				<SiteCard
 					title={ getSnapshotName( snapshot, snapshots.data ) }
 					thumbnailUrl={ getWebsiteThumbnailUrl( getSnapshotUrl( snapshot ) ) }
-					description={ previewExpiry( snapshot, locale, { month: 'short', day: 'numeric' } ) }
+					description={
+						site && ! expired
+							? previewExpiry( snapshot, locale, { month: 'short', day: 'numeric' } )
+							: hostname
+					}
 				/>
 				{ remove.error ? (
 					<p className={ styles.error } role="alert">
@@ -94,23 +104,20 @@ function DeletePreviewDialog( {
 					</p>
 				) : null }
 				<DialogFooter>
-					<Button
-						ref={ cancel }
-						variant="outline"
-						disabled={ remove.isPending }
-						onClick={ onClose }
-					>
+					<Button ref={ cancel } disabled={ remove.isPending } onClick={ onClose }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button
 						variant="destructive"
-						disabled={ offline || ( ! creating && ( siteBusy || activity?.kind === 'pending' ) ) }
-						loading={ remove.isPending }
-						onClick={ () =>
-							remove.mutate( { hostname: getSnapshotHostname( snapshot ) }, { onSuccess: onClose } )
+						disabled={
+							! expired &&
+							( offline || ( ! creating && ( siteBusy || activity?.kind === 'pending' ) ) )
 						}
+						loadingMode="replace"
+						loading={ remove.isPending }
+						onClick={ () => remove.mutate( undefined, { onSuccess: onClose } ) }
 					>
-						{ __( 'Delete preview' ) }
+						{ expired ? __( 'Remove' ) : __( 'Delete' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>

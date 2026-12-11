@@ -1,6 +1,8 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, READ_ONLY } from './define-tool';
-import { textResult } from './utils';
+import { readSiteFacts } from '../site-facts';
+import { dataResult } from './utils';
 
 export const getSiteInfoTool = defineTool(
 	'site_info',
@@ -11,7 +13,9 @@ export const getSiteInfoTool = defineTool(
 	async ( args, context ) => {
 		try {
 			const site = await context.host.sites.resolve( args.nameOrPath );
-			return textResult( JSON.stringify( await context.host.sites.status( site ), null, 2 ) );
+			// Facts read from a local site's own files and database (site-facts.ts).
+			const facts = site.path ? await readSiteFacts( site.path ) : [];
+			return dataResult( { ...( await context.host.sites.status( site ) ), facts }, 2 );
 		} catch ( error ) {
 			throw new Error(
 				`Failed to get site info: ${ error instanceof Error ? error.message : String( error ) }`
@@ -20,6 +24,22 @@ export const getSiteInfoTool = defineTool(
 	},
 	{
 		promptSnippet: 'Get details about a specific site (path, URL, admin username, running status)',
+		title: () => __( 'Get site details' ),
+		outputSchema: Type.Object( {
+			url: Type.String(),
+			path: Type.String(),
+			emailPath: Type.String(),
+			running: Type.Boolean(),
+			phpVersion: Type.String(),
+			fileAccess: Type.String(),
+			xdebug: Type.Boolean(),
+			adminUsername: Type.String(),
+			autoLoginUrl: Type.Optional(
+				Type.String( { description: 'Logs into wp-admin. Only while the site runs.' } )
+			),
+			wpVersion: Type.Optional( Type.String() ),
+			adminEmail: Type.Optional( Type.String() ),
+		} ),
 		annotations: READ_ONLY,
 	}
 );

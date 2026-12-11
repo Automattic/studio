@@ -7,27 +7,25 @@ import {
 	getHistoryEntryPath,
 	type BrowserNavigationState,
 } from '@/features/sites/site-preview/browser-state';
-import themeStyles from '../preview-theme.module.css';
 import styles from './style.module.css';
-import type { PreviewThemeStyle } from '../preview-theme';
 import type { NavigationShortcut } from '@/features/sites/site-preview/browser-shortcuts';
 
 export function BrowserHistoryButton( {
 	direction,
+	showFullUrl = false,
 	browserState,
 	shortcut,
 	disabled: disabledByHost,
 	onStep,
 	onJump,
-	themeStyle,
 }: {
 	direction: 'back' | 'forward';
+	showFullUrl?: boolean;
 	browserState: BrowserNavigationState;
 	disabled: boolean;
 	shortcut: NavigationShortcut;
 	onStep: () => void;
 	onJump: ( index: number ) => void;
-	themeStyle?: PreviewThemeStyle;
 } ) {
 	const entries = getDirectionalHistoryEntries(
 		browserState.historyEntries,
@@ -41,11 +39,9 @@ export function BrowserHistoryButton( {
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const trigger = (
 		<IconButton
-			size="icon-sm"
 			icon={ <WorkspaceNavigationIcon glyph={ direction } /> }
 			label={ label }
 			shortcut={ shortcut }
-			variant="ghost"
 			tooltip={ ! disabled }
 			tooltipSide="bottom"
 			disabled={ disabled }
@@ -70,13 +66,7 @@ export function BrowserHistoryButton( {
 			} }
 		>
 			<Menu.Trigger render={ trigger } />
-			<Menu.Popup
-				side="bottom"
-				align="start"
-				className={ themeStyle ? themeStyles.popup : undefined }
-				style={ themeStyle }
-				data-color-scheme={ themeStyle?.[ '--preview-theme-color-scheme' ] }
-			>
+			<Menu.Popup side="bottom" align="start">
 				{ entries.length ? (
 					entries.map( ( entry ) => (
 						<Menu.Item
@@ -87,7 +77,9 @@ export function BrowserHistoryButton( {
 								<span className={ styles.historyTitle }>
 									{ entry.title || getHistoryEntryPath( entry.url ) }
 								</span>
-								<span className={ styles.historyPath }>{ getHistoryEntryPath( entry.url ) }</span>
+								<span className={ styles.historyPath }>
+									{ showFullUrl ? entry.url : getHistoryEntryPath( entry.url ) }
+								</span>
 							</span>
 						</Menu.Item>
 					) )

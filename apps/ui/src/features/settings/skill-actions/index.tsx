@@ -53,7 +53,6 @@ export function SkillActions( {
 			<Menu.Trigger
 				render={
 					<IconButton
-						size="icon-sm"
 						icon={ <EllipsisVerticalIcon /> }
 						/* translators: %s: a skill or instruction file name. */
 						label={ sprintf( __( 'Actions for %s' ), name ) }
@@ -81,7 +80,9 @@ export function SkillActions( {
 					<Menu.Item
 						onClick={ () => {
 							void connector.openExternalUrl( source ).catch( ( error: Error ) => {
-								toast.error( error.message );
+								toast.error( __( 'Couldn’t open the skill on GitHub' ), {
+									description: error.message,
+								} );
 							} );
 						} }
 					>

@@ -1,7 +1,10 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { openPage } from '@studio/agent/node/pages';
-import { defineTool, READ_ONLY } from './define-tool';
+import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
+import { openPage, pageBrowserCheck } from '@studio/agent/node/pages';
+import { defineTool, REMOTE_READ } from './define-tool';
 import {
+	browserCheckWarning,
 	screenshotPageOptions,
 	SCREENSHOT_COLOR_SCHEME_DESCRIPTION,
 	SCREENSHOT_COLOR_SCHEME_VALUES,
@@ -125,10 +128,17 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 
 			let page: Page | undefined;
 			try {
+				const allowUrl = await checkPageUrl( args.url, context.host, context.liveSite?.url );
 				page = await openPage(
 					{ url: args.url },
-					{ viewport: INSPECT_VIEWPORTS[ viewport ], ...screenshotPageOptions( args.colorScheme ) }
+					{
+						viewport: INSPECT_VIEWPORTS[ viewport ],
+						...screenshotPageOptions( args.colorScheme ),
+						allowUrl,
+						siteCertificate: await isStudioSiteUrl( args.url, context.host ),
+					}
 				);
+				const browserCheck = pageBrowserCheck( page );
 				await page.evaluate(
 					() => new Promise< void >( ( resolve ) => requestAnimationFrame( () => resolve() ) )
 				);
@@ -252,6 +262,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 							viewport,
 							viewportWidth: INSPECT_VIEWPORTS[ viewport ].width,
 							...( args.colorScheme ? { colorScheme: args.colorScheme } : {} ),
+							...( browserCheck ? { warning: browserCheckWarning( browserCheck ) } : {} ),
 							selectors: report,
 							...( hover ? { hover } : {} ),
 						},
@@ -269,7 +280,8 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 		},
 		{
 			settlesPendingWork: true,
-			annotations: READ_ONLY,
+			title: () => __( 'Inspect a page design' ),
+			annotations: REMOTE_READ,
 			promptSnippet: visionEnabled
 				? 'Inspect the rendered DOM and computed styles of a page by CSS selector to root-cause visual issues. Pair with take_screenshot when verifying or polishing a design.'
 				: 'Inspect the rendered DOM and computed styles of a page by CSS selector. This is your verification tool: read widths, positions, and padding from it instead of looking at a capture.',

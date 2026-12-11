@@ -6,23 +6,33 @@ import styles from './style.module.css';
 export function DismissButton( {
 	className,
 	label,
+	variant = 'floating',
 	...props
-}: Omit< ButtonProps, 'variant' | 'size' | 'shape' | 'children' > & { label: string } ) {
+}: Omit< ButtonProps, 'variant' | 'size' | 'shape' | 'children' > & {
+	label: string;
+	variant?: 'floating' | 'inset';
+} ) {
+	const floating = variant === 'floating';
 	return (
 		<IconButton
 			{ ...props }
 			icon={
-				<span className={ styles.face }>
+				floating ? (
+					<span className={ styles.face }>
+						<XIcon />
+					</span>
+				) : (
 					<XIcon />
-				</span>
+				)
 			}
 			label={ label }
 			data-slot="attachment-remove"
-			data-color-scheme="light"
-			variant="ghost"
-			size="icon-2xs"
+			data-dismiss-variant={ variant }
+			variant={ floating ? 'ghost' : 'muted-ghost' }
+			data-color-scheme={ floating ? 'light' : undefined }
+			size="compact"
 			shape="round"
-			className={ clsx( styles.remove, className ) }
+			className={ clsx( floating && styles.remove, className ) }
 		/>
 	);
 }

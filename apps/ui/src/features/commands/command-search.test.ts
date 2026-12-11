@@ -7,11 +7,12 @@ const command = ( id: string, group: PaletteCommand[ 'group' ], label: string, e
 
 const commands = [
 	command( 'sites', 'sites', 'Pine Studio' ),
-	command( 'settings', 'quick', 'Settings', {
+	command( 'settings', 'go-to', 'Settings', {
 		keywords: [ 'Preferences', 'Studio' ],
 		priority: 2,
 	} ),
 	command( 'new-site', 'quick', 'New site' ),
+	command( 'copy', 'commands', 'Copy site URL' ),
 	command( 'recent', 'recent', 'Fix the header', { browseOnly: true } ),
 	command( 'chat', 'chats', 'Fix the header', { searchOnly: true } ),
 ];
@@ -20,13 +21,13 @@ const ids = ( query: string ) => matchCommands( commands, query ).map( ( { id } 
 
 describe( 'matchCommands', () => {
 	it( 'lists recent chats before typing, and every chat while searching', () => {
-		expect( ids( '' ) ).toEqual( [ 'new-site', 'settings', 'recent', 'sites' ] );
+		expect( ids( '' ) ).toEqual( [ 'new-site', 'copy', 'settings', 'recent', 'sites' ] );
 		expect( ids( 'header' ) ).toEqual( [ 'chat' ] );
 	} );
 
-	it( 'ranks a label match above a keyword match', () => {
+	it( 'keeps group priority ahead of match strength', () => {
 		expect( ids( 'pre' ) ).toEqual( [ 'settings' ] );
-		expect( ids( 'studio' ) ).toEqual( [ 'sites', 'settings' ] );
+		expect( ids( 'studio' ) ).toEqual( [ 'settings', 'sites' ] );
 	} );
 
 	it( 'ranks an alias like the label', () => {
@@ -47,14 +48,30 @@ describe( 'matchCommands', () => {
 } );
 
 describe( 'groupCommands', () => {
-	it( 'gives each run of one group a heading', () => {
+	it( 'gives each group a heading', () => {
 		const groups = groupCommands( matchCommands( commands, '' ) );
 		expect(
 			groups.map( ( { heading, items } ) => [ heading, items.map( ( i ) => i.value ) ] )
 		).toEqual( [
-			[ 'Quick actions', [ 'new-site', 'settings' ] ],
-			[ 'Recent chats', [ 'recent' ] ],
+			[ 'Quick actions', [ 'new-site' ] ],
+			[ 'Commands', [ 'copy' ] ],
+			[ 'Go to', [ 'settings' ] ],
+			[ 'Chats', [ 'recent' ] ],
 			[ 'Sites', [ 'sites' ] ],
+		] );
+	} );
+
+	it( 'keeps chat title and message matches together when other groups fall between them', () => {
+		const groups = groupCommands( [
+			command( 'site', 'sites', 'Wool site' ),
+			command( 'chat', 'chats', 'Wool ideas' ),
+			command( 'message', 'chats', 'Use wool texture' ),
+		] );
+		expect(
+			groups.map( ( { heading, items } ) => [ heading, items.map( ( item ) => item.value ) ] )
+		).toEqual( [
+			[ 'Chats', [ 'chat', 'message' ] ],
+			[ 'Sites', [ 'site' ] ],
 		] );
 	} );
 } );

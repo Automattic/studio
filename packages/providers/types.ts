@@ -12,7 +12,13 @@ import type { SshSite } from './ssh/descriptor';
 import type { WpcomConfig } from './wpcom/config';
 import type { PullSyncOptions, PushSyncOptions, SyncSite } from './wpcom/sites/site';
 import type { XaiConfig } from './xai/config';
-import type { Api, Model } from '@earendil-works/pi-ai';
+import type {
+	Api,
+	AssistantMessageEventStream,
+	Model,
+	SimpleStreamOptions,
+	TranscriptContext,
+} from '@earendil-works/pi-ai';
 import type { ComponentType, ReactNode } from 'react';
 import type { z } from 'zod';
 
@@ -130,6 +136,7 @@ export interface SelectRowProps {
 export interface SiteRowsProps< Site extends RemoteSite = RemoteSite > {
 	site: Site;
 	disabled: boolean;
+	run( action: string, input?: Record< string, string > ): Promise< unknown >;
 	openUrl( url: string ): void;
 	// The panel's own row, so a provider's rows look like the rest.
 	Row: ComponentType< SiteRowProps >;
@@ -153,6 +160,8 @@ export interface ConnectFormProps {
 	onSubmit( input: Record< string, string > ): void;
 	// Runs one of the services' actions on the computer.
 	run( action: string, input?: Record< string, string > ): Promise< unknown >;
+	// What the site is for, in place of the form's own description.
+	description?: string;
 }
 
 // What surfaces show of a connected account; never the credential itself.
@@ -262,6 +271,12 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	hasBackups?( site: Site ): boolean;
 	// Fills stored connections in from the account's current sites.
 	withDetails?< Connection extends Site >( connections: Connection[], sites: Site[] ): Connection[];
+	// Whether the agent works on the account's site directly, which live mode lists. Without it,
+	// live mode leaves the provider out.
+	live?( site: Site ): boolean;
+	// What the user does on the provider before the agent can work on one of the sites `live` lists,
+	// which its chats show in place of sending.
+	liveIssue?( site: Site ): { message: string; link: SiteLink } | undefined;
 }
 
 // How a provider's account connects, and what surfaces show of it.
@@ -328,6 +343,13 @@ export interface AiConnection {
 	// compacts to fit it and never sends a request it can't hold, and a turn that still can't fit
 	// ends with `overflowMessage`.
 	exactContextWindow?: { overflowMessage: string };
+	// Runs the turn itself in place of pi's stream for `model.api`: a connection to an agent, which
+	// keeps its own tools, memory and conversation, rather than to a model.
+	stream?: (
+		model: Model< Api >,
+		context: TranscriptContext,
+		options?: SimpleStreamOptions
+	) => AssistantMessageEventStream;
 }
 
 export interface GenerateImageRequest {
@@ -393,6 +415,19 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
+	// Experimental: the agents the site runs, which a chat can talk to in place of Studio's
+	// (`SitesServices.agent`).
+	agents?: SiteAgent[];
+}
+
+// An agent a site runs, with its own tools, memory and conversations.
+export interface SiteAgent {
+	id: string;
+	// As the site names it, not translated.
+	name: string;
+	// The models the agent offers to run on, when the site lets the user pick one.
+	models?: { id: string; name: string }[];
+	defaultModel?: string;
 }
 
 // A temporary site a provider built from a local site.
@@ -419,8 +454,142 @@ export interface PreviewOptions {
 	liveSiteId?: RemoteSite[ 'id' ];
 }
 
+// How a site gets a domain: registering it, moving it from another registrar, or pointing it at
+// the site while it stays with its registrar.
+export type DomainKind = 'register' | 'transfer' | 'connect';
+
+export interface DomainAvailability {
+	domain: string;
+	// Empty when the domain can't be had, with `reason` saying why.
+	kinds: DomainKind[];
+	// The first year's, of the first kind, such as "€13". It can be on sale, below `renewalPrice`.
+	price?: string;
+	renewalPrice?: string;
+	// The site's plan pays for the first year of a registration.
+	free?: boolean;
+	// The provider's code for why the domain can't be had, such as `blacklisted_domain`.
+	reason?: string;
+}
+
+export interface SiteDomain {
+	domain: string;
+	// The site it belongs to, for the account's list.
+	site?: { id: RemoteSite[ 'id' ]; url: string };
+	// `address` is the free address the provider gives every site.
+	kind: 'registration' | 'connection' | 'transfer' | 'address';
+	primary?: boolean;
+	// ISO 8601.
+	expires?: string;
+	autoRenew?: boolean;
+	// Whether its DNS sends visitors to the site.
+	pointsToSite?: boolean;
+	ssl?: string;
+	status?: string;
+}
+
+export interface DnsRecord {
+	type: string;
+	// `@` for the domain itself, otherwise relative to it, such as `www`.
+	name: string;
+	value?: string;
+	ttl?: number;
+	// MX priority.
+	priority?: number;
+	// Set by the provider for its own sites to work. It can be removed, not edited.
+	managed: boolean;
+}
+
+// Records to add, and ones to remove: all of a type and name when it has no value.
+export interface DnsChanges {
+	add?: ( Omit< DnsRecord, 'managed' | 'value' > & { value: string } )[];
+	remove?: Pick< DnsRecord, 'type' | 'name' | 'value' >[];
+}
+
+// A domain put in the cart, and the checkout that buys it.
+// `source` names the surface that sold the domain and `aiSessionId` the agent session behind it,
+// both recorded on the purchase.
+export interface DomainCartOrder {
+	domain: string;
+	kind: DomainKind;
+	authCode?: string;
+	source?: string;
+	aiSessionId?: string;
+}
+
+export interface DomainOrder {
+	domain: string;
+	kind: DomainKind;
+	// The site it was asked for. One the provider doesn't host gets the domain on its own.
+	site?: DomainSite;
+	onItsOwn: boolean;
+	price?: string;
+	renewalPrice?: string;
+	free?: boolean;
+	checkoutUrl: string;
+}
+
+export interface DomainNameservers {
+	current: string[];
+	// The provider's own, which its DNS records need to take effect.
+	provider: string[];
+	usesProvider: boolean;
+}
+
+// A site domains are bought for. One the provider doesn't host gets its domains on their own,
+// pointed at its host with DNS records or nameservers.
+export interface DomainSite extends RemoteSite {
+	hostedElsewhere: boolean;
+}
+
 // A site to connect: by its id, or by the values of the provider's `sites.connect` form.
 export type ResolveFrom = { id: string } | { input: Record< string, string > };
+
+// A search of a live site's files, as the agent's Grep asks for it.
+export interface LiveSiteGrep {
+	pattern: string;
+	// The file or folder to search, the site's folder when absent.
+	path?: string;
+	// Only files whose name matches, such as `*.php`.
+	glob?: string;
+	ignoreCase?: boolean;
+	// The pattern is plain text, not a regular expression.
+	literal?: boolean;
+	// Lines shown around each match.
+	context?: number;
+	limit: number;
+}
+
+// The files of a live site, as the agent's file tools reach them. Paths are absolute, on the server.
+export interface LiveSiteFiles {
+	read( file: string ): Promise< Buffer >;
+	write( file: string, content: string | Uint8Array ): Promise< void >;
+	// Throws when the file can't be read, or with `write`, changed.
+	check( file: string, write?: boolean ): Promise< void >;
+	mkdir( folder: string ): Promise< void >;
+	// Undefined when nothing is there.
+	type( file: string ): Promise< 'file' | 'directory' | undefined >;
+	list( folder: string ): Promise< string[] >;
+	glob(
+		pattern: string,
+		folder: string,
+		options: { ignore: string[]; limit: number }
+	): Promise< string[] >;
+	// The matching lines, as `grep -n` prints them, with paths from the site's folder.
+	grep( search: LiveSiteGrep ): Promise< string >;
+}
+
+// The agent's way into one of the provider's sites, to change it live: WP-CLI and its files.
+export interface LiveSiteAccess {
+	// The site's folder on the server.
+	path: string;
+	// The site's address.
+	url: string;
+	// A folder for drafts, such as post content to hand WP-CLI, which the site doesn't serve.
+	drafts: string;
+	wpCli( args: string[] ): Promise< { exitCode: number; stdout: string; stderr: string } >;
+	files: LiveSiteFiles;
+	close(): Promise< void >;
+}
 
 // Sends local sites to a provider's sites and brings them back. The provider
 // owns the remote side; Studio builds the content and applies what it pulls.
@@ -433,6 +602,14 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 			value: SiteVisibility
 		): Promise< SiteVisibilityDetails >;
 	};
+	// Experimental: a connection to one of the site's agents (`RemoteSite.agents`), which a chat can
+	// talk to in place of Studio's. `sessionId` names the chat, under which the agent keeps the
+	// conversation; `model` is one of the agent's `models`.
+	agent?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		options: { agentId: SiteAgent[ 'id' ]; sessionId: string; model?: string }
+	): AiConnection;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).
 	list(
@@ -481,6 +658,51 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		// Takes the preview down; one already gone counts as deleted.
 		delete( config: Config | undefined, preview: Pick< PreviewSite, 'id' > ): Promise< void >;
 	};
+	// Domains for the provider's sites. Getting one ends at the provider's checkout, which the user
+	// completes in a browser: nothing here pays.
+	domains?: {
+		// The site `--remote-site` names, by its id or address, whether or not it can sync.
+		find( config: Config | undefined, identifier: string ): Promise< DomainSite >;
+		search(
+			config: Config | undefined,
+			query: string,
+			options?: { count?: number; tlds?: string[]; site?: Pick< RemoteSite, 'id' > }
+		): Promise< DomainAvailability[] >;
+		check(
+			config: Config | undefined,
+			domain: string,
+			site?: Pick< RemoteSite, 'id' >
+		): Promise< DomainAvailability >;
+		// The site's domains, or every domain of the account.
+		list( config: Config | undefined, site?: Pick< RemoteSite, 'id' > ): Promise< SiteDomain[] >;
+		dns( config: Config | undefined, domain: string ): Promise< DnsRecord[] >;
+		// Removes the records matching `remove` (all of a type and name when it has no value) and
+		// adds `add`, then returns the domain's records.
+		updateDns(
+			config: Config | undefined,
+			domain: string,
+			changes: DnsChanges
+		): Promise< DnsRecord[] >;
+		nameservers( config: Config | undefined, domain: string ): Promise< DomainNameservers >;
+		setNameservers(
+			config: Config | undefined,
+			domain: string,
+			nameservers: string[]
+		): Promise< void >;
+		setPrimary(
+			config: Config | undefined,
+			site: Pick< RemoteSite, 'id' >,
+			domain: string
+		): Promise< void >;
+		// Puts the domain in the site's cart, next to what is already there, and returns the
+		// checkout that buys it. Without a site, it is bought on its own. A transfer needs the code
+		// the current registrar gives.
+		addToCart(
+			config: Config | undefined,
+			site: Pick< RemoteSite, 'id' | 'url' > | undefined,
+			order: DomainCartOrder
+		): Promise< { checkoutUrl: string } >;
+	};
 	// When the site's content was last edited on the provider, in milliseconds since the epoch.
 	editedAt?( config: Config | undefined, site: Pick< Site, 'id' > ): Promise< number >;
 	// Writes the site to `archive` as a tar of Studio's backup format (`sql/`, `wp-content/`): the
@@ -493,6 +715,9 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		onProgress: ( percent: number ) => void,
 		signal?: AbortSignal
 	): Promise< void >;
+	// Opens one of the sites `ProviderSitesInfo.live` lists, for the agent to change it there, or
+	// resolves undefined when the agent changes that site another way, such as the provider's API.
+	openLive?( config: Config | undefined, site: Site ): Promise< LiveSiteAccess | undefined >;
 	pull?: {
 		// Backs the site up remotely and resolves with where to download the
 		// archive. `onProgress` gets the backup's percentage.

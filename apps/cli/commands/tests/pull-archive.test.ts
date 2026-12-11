@@ -2,6 +2,7 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { rememberRemoteSite } from '@studio/common/lib/remote-sites';
 import { SYNC_PUSH_SIZE_LIMIT_BYTES } from '@studio/common/lib/sync/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { getImporter } from 'cli/lib/import-export/import/import-manager';
 import { withSiteOperation } from 'cli/lib/site-operations';
@@ -25,6 +26,8 @@ vi.mock( '@studio/common/lib/auth-token', async ( importActual ) => ( {
 	readAuthToken: vi.fn(),
 } ) );
 vi.mock( '@studio/common/lib/remote-sites' );
+// The site folder isn't real here; the store has its own tests.
+vi.mock( 'cli/lib/checkpoints' );
 vi.mock( 'cli/lib/cli-config/sites', async ( importActual ) => ( {
 	...( await importActual< typeof import('cli/lib/cli-config/sites') >() ),
 	getSiteByFolder: vi.fn(),
@@ -161,6 +164,28 @@ describe( 'CLI: studio pull', () => {
 		);
 	} );
 
+	it( 'stops before the backup when the review declines', async () => {
+		const review = vi.fn().mockResolvedValue( false );
+
+		await runCommand(
+			site.path,
+			[ 'themes', 'sqls' ],
+			String( remoteSite.id ),
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			{ review }
+		);
+
+		expect( review ).toHaveBeenCalledWith(
+			expect.stringContaining( 'Replaces in the local site: themes, database' ),
+			{ picked: false }
+		);
+		expect( backupRemoteSite ).not.toHaveBeenCalled();
+		expect( getImporter ).not.toHaveBeenCalled();
+	} );
+
 	it.each( [ false, true ] )( 'classifies real paths (interactive: %s)', async ( interactive ) => {
 		vi.mocked( fetchPullTree ).mockResolvedValueOnce( { tree: [], rewindId: 'rewind' } );
 		vi.mocked( selectSyncItemsForPull ).mockResolvedValueOnce( {
@@ -225,4 +250,37 @@ describe( 'CLI: studio pull', () => {
 			] );
 		}
 	);
+
+	it( 'saves a "Before pull" checkpoint under the operation before stopping the site', async () => {
+		vi.mocked( saveCheckpointBefore ).mockImplementation(
+			async () => void steps.push( 'checkpoint' )
+		);
+
+		await runCommand( site.path, [ 'all' ], String( remoteSite.id ) );
+
+		expect( steps ).toEqual( [
+			'hold import',
+			'checkpoint',
+			'stop',
+			'import',
+			'start',
+			'release',
+		] );
+		expect( saveCheckpointBefore ).toHaveBeenCalledWith(
+			site,
+			'pull',
+			expect.anything(),
+			'saveCheckpoint'
+		);
+	} );
+
+	it( 'leaves the site unchanged when its checkpoint can’t be saved', async () => {
+		vi.mocked( saveCheckpointBefore ).mockRejectedValue( new Error( 'disk full' ) );
+
+		await expect( runCommand( site.path, [ 'all' ], String( remoteSite.id ) ) ).rejects.toThrow(
+			'disk full'
+		);
+
+		expect( steps ).toEqual( [ 'hold import', 'release' ] );
+	} );
 } );

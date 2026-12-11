@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aiSettings, createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -16,6 +16,35 @@ beforeEach( () => {
 } );
 
 describe( 'Conversation usage and model picker', () => {
+	it.each( [ { providers: [ 'wpcom' ] }, { providers: [ 'wpcom', 'anthropic' ] } ] as const )(
+		'opens Models settings from Other models with $providers connected',
+		async ( { providers } ) => {
+			const connector = createFakeConnector(
+				{ sites: [ site ] },
+				{
+					getAiSettings: async () => aiSettings( 'wpcom', [ ...providers ] ),
+				}
+			);
+			const { user } = renderApp( { connector, path: '/sites/one/new' } );
+			await user.click( await screen.findByRole( 'button', { name: 'Model' } ) );
+			const main = within( await screen.findByRole( 'menu', { name: 'Choose a model' } ) );
+			expect( main.queryByRole( 'menuitem', { name: 'Manage models…' } ) ).not.toBeInTheDocument();
+			expect(
+				main.queryByRole( 'menuitem', { name: 'Connect providers' } )
+			).not.toBeInTheDocument();
+			( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+			await user.keyboard( '{ArrowRight}' );
+			const catalog = within( await screen.findByRole( 'menu', { name: 'Other models' } ) );
+			const manageModels = catalog.getByRole( 'menuitem', { name: 'Manage models…' } );
+			expect( catalog.getAllByRole( 'menuitem' ).slice( -2 ) ).toEqual( [
+				catalog.getByRole( 'menuitem', { name: 'Connect providers' } ),
+				manageModels,
+			] );
+			await user.click( manageModels );
+			expect( await screen.findByRole( 'tabpanel', { name: 'Models' } ) ).toBeVisible();
+		}
+	);
+
 	it.each( [ 'wpcom', 'anthropic' ] as const )(
 		'shows credits for the effective provider with a saved key: %s',
 		async ( provider ) => {
@@ -40,30 +69,32 @@ describe( 'Conversation usage and model picker', () => {
 			const { user } = renderApp( { connector, path: '/sites/one/new' } );
 			await screen.findByRole( 'button', { name: 'Site menu' } );
 			await user.click( await screen.findByRole( 'button', { name: 'Model' } ) );
+			expect(
+				screen.queryByRole( 'menuitem', { name: 'Connect providers' } )
+			).not.toBeInTheDocument();
+			( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+			await user.keyboard( '{ArrowRight}' );
+			await screen.findByRole( 'menu', { name: 'Other models' } );
 			if ( provider === 'wpcom' ) {
-				expect( await screen.findByRole( 'option', { name: /Fast/ } ) ).toHaveTextContent(
-					'Quick fixes and questions'
-				);
-				expect( screen.getByRole( 'option', { name: /Balanced/ } ) ).toHaveAttribute(
-					'aria-disabled',
-					'true'
-				);
-				expect( screen.getByRole( 'option', { name: /Strong/ } ) ).toHaveTextContent(
-					'Purchased credits required'
-				);
+				expect( await screen.findByRole( 'menuitemradio', { name: /Fast/ } ) ).toBeChecked();
+				for ( const name of [ /^Balanced/, /^Strong/ ] ) {
+					expect( screen.getByRole( 'menuitemradio', { name } ) ).toHaveAccessibleDescription(
+						'Needs credits'
+					);
+				}
 			}
-			expect( await screen.findByRole( 'option', { name: /^Sonnet 5.5/ } ) ).toBeVisible();
-			expect( screen.getByRole( 'option', { name: /^Connect AI providers/ } ) ).toBeVisible();
+			expect( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) ).toBeVisible();
+			expect( screen.getByRole( 'menuitem', { name: /^Connect providers/ } ) ).toBeVisible();
 			await user.keyboard( '{Escape}' );
 			if ( provider === 'wpcom' ) {
 				expect( await screen.findByRole( 'button', { name: 'Model' } ) ).toHaveAttribute(
 					'aria-description',
-					expect.stringContaining( 'AI credits: 600 remaining' )
+					expect.stringContaining( '60% free left' )
 				);
 			} else {
 				expect( screen.getByRole( 'button', { name: 'Model' } ) ).not.toHaveAttribute(
 					'aria-description',
-					expect.stringContaining( 'AI credits:' )
+					expect.stringContaining( 'free left' )
 				);
 			}
 			expect( screen.queryByRole( 'combobox', { name: 'AI provider' } ) ).not.toBeInTheDocument();
@@ -75,7 +106,9 @@ describe( 'Conversation usage and model picker', () => {
 		const { user } = renderApp( { connector, path: '/sites/one/new' } );
 		await screen.findByRole( 'button', { name: 'Site menu' } );
 		await user.click( await screen.findByRole( 'button', { name: 'Model' } ) );
-		await user.click( await screen.findByRole( 'option', { name: /^Sonnet 5.5/ } ) );
+		( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		await user.click( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) );
 		expect( connector.createSession ).not.toHaveBeenCalled();
 		expect( connector.setSessionProvider ).not.toHaveBeenCalled();
 		await waitFor( () =>
@@ -83,7 +116,7 @@ describe( 'Conversation usage and model picker', () => {
 		);
 		expect( screen.getByRole( 'button', { name: 'Model' } ) ).not.toHaveAttribute(
 			'aria-description',
-			expect.stringContaining( 'AI credits:' )
+			expect.stringContaining( 'free left' )
 		);
 		await user.type(
 			screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ),
@@ -99,4 +132,80 @@ describe( 'Conversation usage and model picker', () => {
 		);
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );
 	} );
+} );
+
+it.each( [
+	[ 'Anthropic', 'Connect to Anthropic' ],
+	[ 'ChatGPT', 'Connect to ChatGPT' ],
+	[ 'Google Gemini', 'Google Gemini API key' ],
+	[ 'Meta', 'Meta API key' ],
+	[ 'OpenRouter', 'Connect to OpenRouter' ],
+	[ 'Local LLM', 'Connect to Local LLM' ],
+	[ 'OpenAI API', 'OpenAI API key' ],
+	[ 'Grok Build', 'Connect to Grok Build' ],
+	[ 'xAI API', 'xAI API key' ],
+	[ 'GitHub Copilot', 'Connect to GitHub' ],
+] )( 'connects %s from the composer without opening Settings', async ( providerName, title ) => {
+	const connector = createFakeConnector(
+		{ sites: [ site ] },
+		{ getAiSettings: async () => aiSettings( 'wpcom', [ 'wpcom' ] ) }
+	);
+	if ( providerName === 'Anthropic' ) {
+		connector.connectProvider.mockResolvedValue( aiSettings( 'wpcom', [ 'wpcom', 'anthropic' ] ) );
+	} else {
+		connector.connectProvider.mockImplementation( () => new Promise( () => {} ) );
+	}
+	const prefs = await connector.getUserPreferences();
+	connector.getUserPreferences.mockResolvedValue( {
+		...prefs,
+		pinnedModels: [ 'wpcom:fast', 'wpcom:balanced', 'wpcom:strong' ],
+	} );
+	const { user } = renderApp( { connector, path: '/sites/one/new' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Model' } ) );
+	( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+	await user.keyboard( '{ArrowRight}' );
+	const catalog = within( await screen.findByRole( 'menu', { name: 'Other models' } ) );
+	expect( catalog.getByRole( 'menuitem', { name: 'Manage models…' } ) ).toBeVisible();
+	catalog.getByRole( 'menuitem', { name: 'Connect providers' } ).focus();
+	await user.keyboard( '{ArrowRight}' );
+	const provider = await screen.findByRole( 'menuitem', { name: providerName } );
+	expect( screen.queryByRole( 'searchbox', { name: 'Search models' } ) ).not.toBeInTheDocument();
+	await user.click( provider );
+	const dialog = await screen.findByRole( 'dialog', { name: title } );
+	expect( dialog ).toBeVisible();
+	expect(
+		screen.queryByRole( 'dialog', { name: 'Settings', hidden: true } )
+	).not.toBeInTheDocument();
+	if ( providerName === 'ChatGPT' ) {
+		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalled() );
+	}
+	if ( providerName === 'OpenAI API' || providerName === 'xAI API' ) {
+		const input = within( dialog ).getByLabelText( providerName + ' key', { selector: 'input' } );
+		expect( input ).toBeEnabled();
+	}
+	if ( providerName === 'Anthropic' ) {
+		await user.click( within( dialog ).getByRole( 'button', { name: 'Use an API key' } ) );
+		const input = await screen.findByLabelText( 'Anthropic API key', { selector: 'input' } );
+		expect( input ).toHaveFocus();
+		await user.type( input, 'test-key' );
+		await user.click( within( dialog ).getByRole( 'button', { name: 'Connect' } ) );
+		await waitFor( () =>
+			expect( connector.connectProvider ).toHaveBeenCalledWith( 'anthropic', 'api-key', {
+				apiKey: 'test-key',
+			} )
+		);
+	} else {
+		await user.keyboard( '{Escape}' );
+	}
+	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument();
+	const modelButton = screen.getByRole( 'button', { name: 'Model' } );
+	await waitFor( () => expect( modelButton ).toHaveFocus() );
+	expect( modelButton ).toHaveTextContent( 'Fast' );
+	if ( providerName === 'Anthropic' ) {
+		await user.click( modelButton );
+		( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		expect( await screen.findByRole( 'menuitemradio', { name: /Sonnet/ } ) ).toBeVisible();
+	}
 } );

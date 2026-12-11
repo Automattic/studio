@@ -6,8 +6,10 @@ import {
 } from '@studio/providers';
 import { emitEvent, type TurnCompletedStatus } from 'cli/ai/json-events';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
+import { formatUsageNoticeLines } from 'cli/lib/usage-notice';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { AskUserQuestion, SiteInfo } from '@studio/agent/node';
+import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
 
 export interface AiOutputAdapter {
 	currentProvider: ProviderId;
@@ -15,11 +17,13 @@ export interface AiOutputAdapter {
 	activeSite: SiteInfo | null;
 	onSiteSelected: ( ( site: SiteInfo ) => void ) | null;
 	onInterrupt: ( () => void ) | null;
+	onSteer?: ( ( id: string, payload: StudioAiSessionInputPayload ) => Promise< boolean > ) | null;
 
 	start(): void;
 	stop(): void;
 	showWelcome(): void;
 	showTosNotice(): void;
+	showUsageNotice(): void;
 	showOnboarding(): void;
 	showCapabilities(): void;
 	showSuccess( message: string ): void;
@@ -47,6 +51,8 @@ export class JsonAdapter implements AiOutputAdapter {
 	activeSite: SiteInfo | null = null;
 	onSiteSelected: ( ( site: SiteInfo ) => void ) | null = null;
 	onInterrupt: ( () => void ) | null = null;
+	onSteer: ( ( id: string, payload: StudioAiSessionInputPayload ) => Promise< boolean > ) | null =
+		null;
 	onBeforeExit: ( () => Promise< void > ) | null = null;
 	permissionResponse: Record< string, string > | null = null;
 
@@ -61,6 +67,28 @@ export class JsonAdapter implements AiOutputAdapter {
 			return;
 		}
 		this.ipcMessageListener = ( message ) => {
+			if (
+				message &&
+				typeof message === 'object' &&
+				'type' in message &&
+				message.type === 'steer'
+			) {
+				const { id, payload } = message as { id?: string; payload?: StudioAiSessionInputPayload };
+				if ( typeof id === 'string' && typeof payload?.prompt === 'string' ) {
+					void ( this.onSteer?.( id, payload ) ?? Promise.resolve( false ) )
+						.catch( () => false )
+						.then( ( delivered ) => {
+							if ( ! delivered )
+								emitEvent( {
+									type: 'steer.result',
+									timestamp: new Date().toISOString(),
+									id,
+									delivered: false,
+								} );
+						} );
+				}
+				return;
+			}
 			if (
 				message &&
 				typeof message === 'object' &&
@@ -87,6 +115,10 @@ export class JsonAdapter implements AiOutputAdapter {
 		// Plain stderr keeps the NDJSON stdout stream clean; the caller already
 		// gates on IPC mode, where the desktop app shows its own disclaimer.
 		process.stderr.write( '\n' + formatTosNoticeLines().join( '\n' ) + '\n\n' );
+	}
+
+	showUsageNotice(): void {
+		process.stderr.write( '\n' + formatUsageNoticeLines().join( '\n' ) + '\n\n' );
 	}
 
 	showOnboarding(): void {
@@ -181,6 +213,7 @@ export class JsonAdapter implements AiOutputAdapter {
 				question: q.question,
 				options: q.options,
 				multiSelect: q.multiSelect,
+				...( q.confirmation ? { confirmation: q.confirmation } : {} ),
 			} ) ),
 		} );
 

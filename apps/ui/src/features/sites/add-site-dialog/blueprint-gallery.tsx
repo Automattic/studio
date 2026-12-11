@@ -15,27 +15,10 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef } from 'react';
 import { useConnector } from '@/data/core';
 import { useBlueprints } from '@/data/queries/use-blueprints';
-import { getBlueprintUseCases } from './blueprint-catalog';
+import { compareBlueprintOrder } from './blueprint-catalog';
 import styles from './blueprint-gallery.module.css';
-import { getBlueprintThumbnail } from './blueprint-screenshots';
 import dialogStyles from './style.module.css';
-import type { BlueprintUseCase } from './blueprint-catalog';
 import type { LibraryBlueprint } from '@studio/blueprints';
-
-export function getUseCases(): { value: BlueprintUseCase; label: string }[] {
-	return [
-		{ value: 'business', label: __( 'Business' ) },
-		{ value: 'blog', label: __( 'Blog' ) },
-		{ value: 'portfolio', label: __( 'Portfolio' ) },
-		{ value: 'store', label: __( 'Store' ) },
-		{ value: 'events', label: __( 'Events' ) },
-		{ value: 'development', label: __( 'Development' ) },
-	];
-}
-
-export function getUseCaseLabel( useCase: BlueprintUseCase ) {
-	return getUseCases().find( ( item ) => item.value === useCase )?.label ?? useCase;
-}
 
 export function BlueprintGallery( {
 	useCase,
@@ -44,7 +27,7 @@ export function BlueprintGallery( {
 	onBlank,
 	onView,
 }: {
-	useCase?: BlueprintUseCase;
+	useCase?: string;
 	// The Blueprint to focus, when coming back from its details.
 	focusSlug?: string;
 	onClearFilters: () => void;
@@ -56,8 +39,11 @@ export function BlueprintGallery( {
 	const root = useRef< HTMLDivElement >( null );
 	const { data: blueprints, isLoading, isError, isSuccess } = useBlueprints();
 	const items = ( blueprints ?? [] )
-		.filter( ( blueprint ) => ! useCase || getBlueprintUseCases( blueprint ).includes( useCase ) )
-		.sort( ( a, b ) => Number( b.slug === 'substrata' ) - Number( a.slug === 'substrata' ) );
+		.filter(
+			( blueprint ) =>
+				! useCase || blueprint.categories?.some( ( category ) => category.slug === useCase )
+		)
+		.sort( compareBlueprintOrder );
 
 	useEffect( () => {
 		root.current
@@ -88,6 +74,7 @@ export function BlueprintGallery( {
 						type="button"
 						className={ styles.card }
 						data-start-blank
+						data-tour="create"
 						aria-label={ __( 'Start with Blank site' ) }
 						onClick={ () => {
 							void connector
@@ -106,12 +93,13 @@ export function BlueprintGallery( {
 						<span className={ styles.cardTitle }>{ __( 'Blank site' ) }</span>
 					</button>
 				) : null }
-				{ items.map( ( blueprint ) => (
+				{ items.map( ( blueprint, index ) => (
 					<button
 						key={ blueprint.slug }
 						type="button"
 						className={ styles.card }
 						data-blueprint-slug={ blueprint.slug }
+						data-tour={ index === 0 ? 'create-design' : undefined }
 						aria-label={ sprintf(
 							// translators: %s is a Blueprint name.
 							__( 'View %s' ),
@@ -130,7 +118,7 @@ export function BlueprintGallery( {
 						<span className={ styles.thumbnail }>
 							<PreviewFrame className={ styles.thumbnailFrame }>
 								<PreviewImage
-									src={ getBlueprintThumbnail( blueprint ) }
+									src={ blueprint.image }
 									alt={ sprintf(
 										// translators: %s is a Blueprint name.
 										__( '%s preview' ),
@@ -153,9 +141,7 @@ export function BlueprintGallery( {
 						<EmptyDescription>{ __( 'No matching sites.' ) }</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>
-						<Button variant="outline" onClick={ onClearFilters }>
-							{ __( 'Clear filters' ) }
-						</Button>
+						<Button onClick={ onClearFilters }>{ __( 'Clear filters' ) }</Button>
 					</EmptyContent>
 				</Empty>
 			) : null }

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -37,7 +37,7 @@ function setup( supported = true ) {
 	const rendered = renderApp( { connector, path: '/sessions/source' } );
 	return { ...rendered, connector, first, entries };
 }
-it( 'branches through a completed response and links back to the original message', async () => {
+it( 'branches through a completed response and links back to the original chat', async () => {
 	const { user, connector, first, entries } = setup();
 	await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	expect( await screen.findByText( 'Good food. Familiar faces.' ) ).toBeVisible();
@@ -50,10 +50,7 @@ it( 'branches through a completed response and links back to the original messag
 		expect( connector.branchSession ).toHaveBeenCalledWith( 'source', first.id )
 	);
 	const link = await screen.findByRole( 'link', { name: 'A warmer welcome' } );
-	expect( link ).toHaveAttribute(
-		'href',
-		`/sessions/source?message=${ encodeURIComponent( first.id ) }`
-	);
+	expect( link ).toHaveAttribute( 'href', '/sessions/source' );
 	expect( screen.queryByText( 'The later response' ) ).not.toBeInTheDocument();
 	expect( connector.state.sessions.find( ( s ) => s.summary.id === 'source' )?.entries ).toEqual(
 		entries
@@ -64,17 +61,15 @@ it( 'branches through a completed response and links back to the original messag
 		'aria-expanded',
 		'false'
 	);
-	await waitFor( () =>
-		expect( document.querySelector( '[data-highlighted]' ) ).toHaveAttribute(
-			'data-message-id',
-			first.id
-		)
-	);
+	expect( document.querySelector( '[data-highlighted]' ) ).not.toBeInTheDocument();
 } );
 it( 'keeps Copy directly available on a host that does not support branching', async () => {
 	const { user, connector } = setup( false );
 	await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	expect( screen.queryByRole( 'button', { name: 'Branch in new chat' } ) ).not.toBeInTheDocument();
-	await user.click( screen.getAllByRole( 'button', { name: 'Copy message' } )[ 1 ] );
+	const response = screen
+		.getByText( 'Good food. Familiar faces.' )
+		.closest< HTMLElement >( '[data-message-id]' )!;
+	await user.click( within( response ).getByRole( 'button', { name: 'Copy message' } ) );
 	expect( connector.copyText ).toHaveBeenCalledWith( 'Good food. Familiar faces.' );
 } );

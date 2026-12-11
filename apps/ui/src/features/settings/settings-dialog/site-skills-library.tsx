@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useSiteAgentFiles, useUpdateSiteAgentFiles } from '@/data/queries/use-site-agent-files';
-import { LearnMoreLink } from '@/features/onboarding';
+import { getSiteDisplayName } from '@/data/site-display-name';
+import { SettingsHelpLink } from '../settings-help-link';
 import { SettingsLoadState, SettingsSectionLink } from '@/features/settings/settings-view/rows';
 import {
 	DeleteSkillDialog,
@@ -56,7 +57,7 @@ export function SiteSkillsLibrary( {
 	const skills = files.filter( ( file ) => file.installed && ! file.globalSource );
 	const shown = skills.filter( ( skill ) => matchesSkillSearch( skill, query ) );
 	const report = ( error: Error ) => {
-		toast.error( error.message );
+		toast.error( __( 'Couldn’t open the skill' ), { description: error.message } );
 	};
 
 	const actionsFor = ( skill: SiteAgentFile, canEdit: boolean ) => (
@@ -99,22 +100,15 @@ export function SiteSkillsLibrary( {
 				/* translators: 1: the skill's name, 2: the site's name. */
 				__( 'Delete “%1$s” from %2$s?' ),
 				deleting?.displayName ?? '',
-				site.name
+				getSiteDisplayName( site.name )
 			) }
 			pending={ update.isPending }
 			error={ update.error?.message }
-			onConfirm={ () =>
-				deleting &&
-				update.mutate(
-					{ remove: deleting.id },
-					{
-						onSuccess: () => {
-							setDeleteOpen( false );
-							setEditing( null );
-						},
-					}
-				)
-			}
+			onConfirm={ async () => {
+				if ( ! deleting ) return;
+				await update.mutateAsync( { remove: deleting.id } );
+				setEditing( ( current ) => ( current?.id === deleting.id ? null : current ) );
+			} }
 			onClose={ () => setDeleteOpen( false ) }
 			onClosed={ () => {
 				setDeleting( null );
@@ -129,7 +123,7 @@ export function SiteSkillsLibrary( {
 				<SkillEditor
 					key={ editing.id ?? '' }
 					siteId={ site.id }
-					scopeLabel={ site.name }
+					scopeLabel={ getSiteDisplayName( site.name ) }
 					skillId={ editing.id }
 					actions={ edited ? actionsFor( edited, false ) : undefined }
 					onBack={ () => setEditing( null ) }
@@ -146,11 +140,7 @@ export function SiteSkillsLibrary( {
 			query={ query }
 			onQueryChange={ setQuery }
 			title={ __( 'Skills on this site' ) }
-			description={ sprintf(
-				/* translators: %s: the site's name. */
-				__( 'Skills saved in the folder of %s. They work on this site only.' ),
-				site.name
-			) }
+			description={ __( 'These skills are available only on this site.' ) }
 			link={
 				globalSkills ? (
 					<SettingsSectionLink onClick={ onManageAll }>
@@ -180,7 +170,7 @@ export function SiteSkillsLibrary( {
 					{ __(
 						'A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.'
 					) }{ ' ' }
-					<LearnMoreLink docsLinksKey="docsSkills" />
+					<SettingsHelpLink docsLinksKey="docsSkills" />
 				</SkillsEmpty>
 			) }
 			{ deleteDialog }

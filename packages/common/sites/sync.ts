@@ -1,5 +1,9 @@
 import { killChild } from '@studio/common/lib/cli-process';
-import { isSyncCancelledError, SyncCancelledError } from '@studio/common/lib/sync/cancel';
+import {
+	CANCEL_SYNC_MESSAGE,
+	isSyncCancelledError,
+	SyncCancelledError,
+} from '@studio/common/lib/sync/cancel';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
 import type { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
 import type { SitesProviderId } from '@studio/providers';
@@ -14,10 +18,12 @@ function remoteSiteArg( { provider, id }: RemoteSiteRef ): string {
 
 // Syncs run as CLI commands, which publish their progress as sync activity events.
 
-function runSyncCommand(
+// `onMessage` gets what the command sends its host: its progress, and the result it reports.
+export function runSyncCommand(
 	executeCliCommand: ExecuteCliCommand,
 	args: string[],
-	signal: AbortSignal | undefined
+	signal: AbortSignal | undefined,
+	onMessage?: ( message: unknown ) => void
 ): Promise< void > {
 	return new Promise( ( resolve, reject ) => {
 		if ( signal?.aborted ) {
@@ -33,7 +39,11 @@ function runSyncCommand(
 		const cancel = () => {
 			cancelRequested = true;
 			try {
-				killChild( child, { force: false } );
+				if ( child.connected ) {
+					child.send( CANCEL_SYNC_MESSAGE );
+				} else {
+					killChild( child, { force: false } );
+				}
 			} catch ( error ) {
 				console.error( 'Failed to stop the CLI process for', args[ 0 ], error );
 				reject( new SyncCancelledError() );
@@ -45,6 +55,9 @@ function runSyncCommand(
 			run();
 		};
 
+		if ( onMessage ) {
+			emitter.on( 'data', ( { data } ) => onMessage( data ) );
+		}
 		emitter.on( 'success', () => settle( resolve ) );
 		emitter.on( 'failure', ( { error } ) =>
 			settle( () => reject( cancelRequested ? new SyncCancelledError() : error ) )

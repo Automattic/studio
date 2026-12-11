@@ -35,7 +35,7 @@ Some websites that turn a site into a WordPress backup, such as [liberate.sh](ht
 2.  Press ⌘K (Ctrl+K on Windows and Linux) to open the command palette.
 3.  Search for **Import backup…** and choose it.
 4.  Select your backup file.
-5.  When WordPress Studio asks **Overwrite** followed by the site’s name, click **Import**.
+5.  Confirm the site name. Click **Overwrite** for a full backup, **Import database** for a SQL file, or **Import** for a WordPress XML export.
 
 What happens depends on the file:
 
@@ -44,6 +44,8 @@ What happens depends on the file:
 | `.tar.gz`, `.tar`, `.zip`, `.wpress` | Replaces the site with the backup |
 | `.sql` | Imports the database dump on top of the existing site |
 | `.xml` (WordPress export) | Adds its posts, pages, terms, authors, and media to the existing site |
+
+Before the import changes the site, WordPress Studio saves a **Before import** checkpoint of it, so you can restore the site as it was. See [Checkpoints](https://wordpress.studio/docs/sites/#checkpoints).
 
 ## Export a site
 
@@ -123,7 +125,7 @@ Exports from WordPress Studio also have a `meta.json` file, which records the si
 
 ### What do I do when an import fails?
 
-WordPress Studio explains what went wrong and lets you try again. To see more detail, [open the logs](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-access-wordpress-studio-logs).
+An **Import didn’t complete** notification asks you to check that the backup is complete and in a supported format, then try again. To see more detail, click **Open logs**, or [open the logs](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-access-wordpress-studio-logs).
 
 ### Why can’t I add the site to this folder?
 

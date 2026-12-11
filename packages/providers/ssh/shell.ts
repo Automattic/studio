@@ -25,12 +25,15 @@ export interface SshConnection extends SshTarget {
 
 /**
  * Shell lines that set `$base` to where Studio keeps its files on the server: the login user's home,
- * unless the site's folder holds it, where the web server might serve them.
+ * unless the site's folder holds it, where the web server might serve them. WP Engine deletes what a
+ * session writes outside the site's folder, and keeps `_wpeprivate` in it off the web.
  */
-function studioBase( sitePath: string ): string {
+export function studioBase( sitePath: string ): string {
 	return `root=$(cd ${ shellQuote( sitePath ) } && pwd -P)
 home=$(cd ~ && pwd -P)
-case "$home/" in "$root"/*) base=\${TMPDIR:-/tmp} ;; *) base=$home ;; esac`;
+if [ -d "$root/_wpeprivate" ] && [ -w "$root/_wpeprivate" ]; then base=$root/_wpeprivate
+else case "$home/" in "$root"/*) base=\${TMPDIR:-/tmp} ;; *) base=$home ;; esac
+fi`;
 }
 
 // Shell lines that set `$dir` to the folder of a push or pull named `run`.
@@ -47,7 +50,10 @@ dir="$base/.studio-sync/${ run }"`;
  */
 export function inSite(
 	{ path, php }: Pick< SshConnection, 'path' | 'php' >,
-	wpCli: string
+	wpCli: string,
+	// Loads the site's plugins and theme, which the agent's commands on a live site need. A sync
+	// leaves them out, so that a broken plugin can't stop it.
+	{ loadSite = false }: { loadSite?: boolean } = {}
 ): string {
 	return `${ studioBase( path ) }
 cd ${ shellQuote( path ) }
@@ -56,7 +62,9 @@ if [ ! -e wp-includes/version.php ] && [ -L wp-load.php ]; then
 	studio_core=$(dirname "$(readlink wp-load.php)")
 	case "$studio_core" in /*) ;; *) studio_core=${ shellQuote( path ) }/$studio_core ;; esac
 fi
-studio_wp() { ${ php } "$base/.studio-sync/${ wpCli }" \${studio_core:+"--path=$studio_core"} $( [ "$(id -u)" != 0 ] || echo --allow-root ) --skip-plugins --skip-themes "$@"; }`;
+studio_wp() { ${ php } -d memory_limit=-1 "$base/.studio-sync/${ wpCli }" \${studio_core:+"--path=$studio_core"} $( [ "$(id -u)" != 0 ] || echo --allow-root )${
+		loadSite ? '' : ' --skip-plugins --skip-themes'
+	} "$@"; }`;
 }
 
 // Windows ships the OpenSSH client, which an app's PATH doesn't always include.
@@ -76,7 +84,7 @@ interface ConnectOptions {
 }
 
 function sshArgs(
-	{ destination, port }: SshHost,
+	{ destination, port, identity }: SshHost,
 	command: string,
 	{
 		acceptNewHostKey = false,
@@ -96,6 +104,13 @@ function sshArgs(
 		'RequestTTY=no',
 		'RemoteCommand=none',
 		'ClearAllForwardings=yes',
+		...( identity
+			? [
+					`IdentityFile="${ identity.key }"`,
+					'IdentitiesOnly=yes',
+					`UserKnownHostsFile="${ identity.knownHosts }"`,
+			  ]
+			: [] ),
 		...( control
 			? [ `ControlPath=${ control }`, `ControlMaster=${ master ? 'yes' : 'no' }` ]
 			: [] ),
@@ -109,20 +124,46 @@ function sshArgs(
 		...( port ? [ '-p', String( port ) ] : [] ),
 		'--',
 		destination,
-		command,
+		// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes
+		// back as 254.
+		oneLine( `(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"` ),
 	];
 }
 
-function sshError( target: SshHost, exitCode: number | null, stderr: string ): RemoteSiteError {
+/**
+ * Runs a script in `sh`, whatever the login shell, from a line that no SSH gateway changes. Some,
+ * such as WP Engine's, split a command as a shell would, dropping its quotes and backslashes, and
+ * join the words back with spaces. The script travels as `printf` octal escapes, whose backslash
+ * `tr` makes from the range `Z-]`.
+ */
+function oneLine( script: string ): string {
+	const format = Array.from( Buffer.from( script ), ( byte ) => {
+		const char = String.fromCharCode( byte );
+		if ( char === '%' ) {
+			return '%%';
+		}
+		return /[\w.,:/+@=-]/.test( char ) ? char : '${b}' + byte.toString( 8 ).padStart( 3, '0' );
+	} ).join( '' );
+	return `set -f;b=$(echo C|LC_ALL=C tr A-D Z-]);IFS=;exec sh -c $(printf ${ format })`;
+}
+
+const lastLine = ( text: string ) =>
+	text
+		.trim()
+		.split( '\n' )
+		.pop()
+		?.replace( /^Error:\s*/, '' ) ?? '';
+
+function sshError(
+	target: SshHost,
+	exitCode: number | null,
+	stderr: string,
+	stdout = ''
+): RemoteSiteError {
 	const hostname = target.destination.replace( /^.*@/, '' );
 	// How known_hosts names it: a host on another port is `[host]:port`.
 	const host = target.port ? `[${ hostname }]:${ target.port }` : hostname;
-	const detail =
-		stderr
-			.trim()
-			.split( '\n' )
-			.pop()
-			?.replace( /^Error:\s*/, '' ) ?? '';
+	const detail = lastLine( stderr );
 	if ( exitCode === 255 ) {
 		if ( stderr.includes( 'Host key verification failed' ) ) {
 			return new RemoteSiteError(
@@ -158,12 +199,18 @@ function sshError( target: SshHost, exitCode: number | null, stderr: string ): R
 			);
 		}
 		return new RemoteSiteError(
-			sprintf(
-				// translators: 1: an SSH destination, 2: the error ssh reported
-				__( 'Could not connect to %1$s over SSH: %2$s' ),
-				target.destination,
-				detail
-			),
+			detail
+				? sprintf(
+						// translators: 1: an SSH destination, 2: the error ssh reported
+						__( 'Could not connect to %1$s over SSH: %2$s' ),
+						target.destination,
+						detail
+				  )
+				: sprintf(
+						// translators: %s: an SSH destination
+						__( 'The SSH connection to %s closed unexpectedly.' ),
+						target.destination
+				  ),
 			'ssh_connect'
 		);
 	}
@@ -179,7 +226,11 @@ function sshError( target: SshHost, exitCode: number | null, stderr: string ): R
 			'ssh_wp_cli'
 		);
 	}
-	return new RemoteSiteError( detail || __( 'The command on the server failed.' ), 'ssh_command' );
+	// PHP prints a fatal error to stdout.
+	return new RemoteSiteError(
+		detail || lastLine( stdout ) || __( 'The command on the server failed.' ),
+		'ssh_command'
+	);
 }
 
 function spawnError( error: NodeJS.ErrnoException ): Error {
@@ -205,15 +256,17 @@ interface RunOptions {
 	stdout?: WritableStream< Uint8Array >;
 }
 
-/**
- * Runs a shell command on the server with the user's own `ssh`, so their keys, agent, config and
- * known hosts apply. Resolves with its output; rejects with a RemoteSiteError that says what to fix.
- */
-export function runSsh(
+interface SshResult {
+	exitCode: number | null;
+	stdout: string;
+	stderr: string;
+}
+
+function spawnSsh(
 	target: SshHost,
 	command: string,
-	options: RunOptions & ConnectOptions = {}
-): Promise< string > {
+	options: RunOptions & ConnectOptions
+): Promise< SshResult > {
 	return new Promise( ( resolve, reject ) => {
 		const child = spawn( sshExecutable(), sshArgs( target, command, options ), {
 			stdio: [ options.stdin ? 'pipe' : 'ignore', 'pipe', 'pipe' ],
@@ -238,16 +291,32 @@ export function runSsh(
 		child.stderr!.on( 'data', ( chunk: Buffer ) => ( stderr += chunk ) );
 		child.on( 'error', ( error ) => reject( spawnError( error ) ) );
 		child.on( 'close', ( exitCode ) => {
-			if ( exitCode !== 0 ) {
-				void output?.abort().catch( () => undefined );
-				reject( sshError( target, exitCode, stderr ) );
-			} else if ( output ) {
-				output.close().then( () => resolve( '' ), reject );
+			if ( ! output ) {
+				resolve( { exitCode, stdout, stderr } );
+			} else if ( exitCode !== 0 ) {
+				void output.abort().catch( () => undefined );
+				resolve( { exitCode, stdout, stderr } );
 			} else {
-				resolve( stdout );
+				output.close().then( () => resolve( { exitCode, stdout, stderr } ), reject );
 			}
 		} );
 	} );
+}
+
+/**
+ * Runs a shell command on the server with the user's own `ssh`, so their keys, agent, config and
+ * known hosts apply. Resolves with its output; rejects with a RemoteSiteError that says what to fix.
+ */
+export async function runSsh(
+	target: SshHost,
+	command: string,
+	options: RunOptions & ConnectOptions = {}
+): Promise< string > {
+	const { exitCode, stdout, stderr } = await spawnSsh( target, command, options );
+	if ( exitCode !== 0 ) {
+		throw sshError( target, exitCode, stderr, stdout );
+	}
+	return stdout;
 }
 
 /*
@@ -301,28 +370,50 @@ function closeShared( { destination }: SshHost, control: string ): Promise< void
 export interface Ssh {
 	// Runs a command over the shared connection.
 	run( command: string, options?: RunOptions ): Promise< string >;
+	// Runs a command over the shared connection and resolves with how it ended, whatever its exit
+	// code: only failing to reach the server rejects.
+	exec( command: string, options?: RunOptions ): Promise< { exitCode: number } & SshResult >;
 	// Runs a command that moves an archive, on a connection of its own: a shared one slows it to a
 	// crawl.
 	transfer( command: string, options?: RunOptions ): Promise< string >;
+}
+
+// Signs in to the server once, for commands to share until `close`.
+export async function openSsh(
+	target: SshHost,
+	{ acceptNewHostKey = false }: { acceptNewHostKey?: boolean } = {}
+): Promise< Ssh & { close(): Promise< void > } > {
+	const control = await openShared( target, acceptNewHostKey );
+	return {
+		run: ( command, options ) =>
+			runSsh( target, command, { ...options, acceptNewHostKey, control } ),
+		exec: async ( command, options ) => {
+			const result = await spawnSsh( target, command, { ...options, acceptNewHostKey, control } );
+			if ( result.exitCode === null || result.exitCode === 255 ) {
+				throw sshError( target, result.exitCode, result.stderr, result.stdout );
+			}
+			return { ...result, exitCode: result.exitCode };
+		},
+		transfer: ( command, options ) => runSsh( target, command, { ...options, acceptNewHostKey } ),
+		close: async () => {
+			if ( control ) {
+				await closeShared( target, control );
+			}
+		},
+	};
 }
 
 // Runs the commands of one push, pull or connection over one connection to the server.
 export async function withSsh< T >(
 	target: SshHost,
 	operation: ( ssh: Ssh ) => Promise< T >,
-	{ acceptNewHostKey = false }: { acceptNewHostKey?: boolean } = {}
+	options: { acceptNewHostKey?: boolean } = {}
 ): Promise< T > {
-	const control = await openShared( target, acceptNewHostKey );
+	const ssh = await openSsh( target, options );
 	try {
-		return await operation( {
-			run: ( command, options ) =>
-				runSsh( target, command, { ...options, acceptNewHostKey, control } ),
-			transfer: ( command, options ) => runSsh( target, command, { ...options, acceptNewHostKey } ),
-		} );
+		return await operation( ssh );
 	} finally {
-		if ( control ) {
-			await closeShared( target, control );
-		}
+		await ssh.close();
 	}
 }
 
@@ -380,12 +471,13 @@ fi` )
 		);
 	}
 	if ( state !== 'ready' ) {
+		// Under a name of its own until it's whole: two chats, or a chat and a push, can upload at once.
 		await ssh.transfer(
 			`set -e
 ${ studioBase( site.path ) }
 mkdir -p "$base/.studio-sync"
-cat > ${ phar }.part
-mv ${ phar }.part ${ phar }
+cat > ${ phar }.$$.part
+mv ${ phar }.$$.part ${ phar }
 for old in "$base"/.studio-sync/wp-cli-*.phar; do [ "$old" = ${ phar } ] || rm -f "$old"; done`,
 			{ stdin: createReadStream( file ) }
 		);

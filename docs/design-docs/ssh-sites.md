@@ -28,8 +28,8 @@ A connection is stored like any other, on the local site's record (`packages/com
 	"provider": "ssh",
 	"site": {
 		"id": "deploy@acme.com:/srv/www/acme/current", // the address; `--remote-site ssh:<id>`
-		"name": "Acme",                   // blogname, read when connecting
-		"url": "https://acme.com",        // home, read when connecting
+		"name": "Acme", // blogname, read when connecting
+		"url": "https://acme.com", // home, read when connecting
 		"php": "/opt/plesk/php/8.3/bin/php", // only when not `php`
 		"contentDir": "/srv/www/acme/current/wp-content" // WP_CONTENT_DIR
 	},
@@ -55,16 +55,16 @@ The package's surface entries use no Node APIs; its services may, so `ssh/shell.
 
 ## Files
 
-| File | Contents |
-|---|---|
-| `ssh/address.ts` | Parsing and formatting addresses and hosts, checking the PHP command, and the schema of a host to add. Browser-safe: the connect form validates with it. |
-| `ssh/descriptor.ts` | `SshSite`, and the provider: the connect form's fields (host, WordPress folder, PHP command), `pull`, `selective`, the intro, and the details and admin link shown for a connected site. |
-| `ssh/connect-form.tsx` | The form the apps show (`ssh/ui.tsx`, read through `getProviderUi`): a host from the user's SSH config, or one they add, then the folder and PHP command. |
-| `ssh/ssh-config.ts` | The hosts of the user's SSH config (`Host` lines, following `Include`), described with `ssh -G`, and adding one to `~/.ssh/studio_config`. |
-| `ssh/shell.ts` | `shellQuote`, the run folder on the server (`syncFolder`), `uploadWpCli` and `inSite`, which put Studio's WP-CLI on the server and run it, `runSsh`, which spawns `ssh`, streams stdin or stdout, and turns its failures into messages that say what to fix, and `withSsh`, which shares one connection between the steps of an operation. |
-| `ssh/fallbacks.ts` | The PHP that stands in for `mysqldump`, `mysql`, `tar` and `gzip` on a server without them. |
-| `ssh/sites.ts` | `resolve`, which reads the site with one `wp eval`; `list` returns none, since the connections are the list; and the form's actions, `hosts` and `addHost`. |
-| `ssh/push.ts`, `ssh/pull.ts` | The remote steps, each a POSIX shell script run by one `ssh` call. |
+| File                         | Contents                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ssh/address.ts`             | Parsing and formatting addresses and hosts, checking the PHP command, and the schema of a host to add. Browser-safe: the connect form validates with it.                                                                                                                                                                                   |
+| `ssh/descriptor.ts`          | `SshSite`, and the provider: the connect form's fields (host, WordPress folder, PHP command), `pull`, `selective`, the intro, and the details and admin link shown for a connected site.                                                                                                                                                   |
+| `ssh/connect-form.tsx`       | The form the apps show (`ssh/ui.tsx`, read through `getProviderUi`): a host from the user's SSH config, or one they add, then the folder and PHP command.                                                                                                                                                                                  |
+| `ssh/ssh-config.ts`          | The hosts of the user's SSH config (`Host` lines, following `Include`), described with `ssh -G`, and adding one to `~/.ssh/studio_config`.                                                                                                                                                                                                 |
+| `ssh/shell.ts`               | `shellQuote`, the run folder on the server (`syncFolder`), `uploadWpCli` and `inSite`, which put Studio's WP-CLI on the server and run it, `runSsh`, which spawns `ssh`, streams stdin or stdout, and turns its failures into messages that say what to fix, and `withSsh`, which shares one connection between the steps of an operation. |
+| `ssh/fallbacks.ts`           | The PHP that stands in for `mysqldump`, `mysql`, `tar` and `gzip` on a server without them.                                                                                                                                                                                                                                                |
+| `ssh/sites.ts`               | `resolve`, which reads the site with one `wp eval`; `list` returns none, since the connections are the list; and the form's actions, `hosts` and `addHost`.                                                                                                                                                                                |
+| `ssh/push.ts`, `ssh/pull.ts` | The remote steps, each a POSIX shell script run by one `ssh` call.                                                                                                                                                                                                                                                                         |
 
 ## SSH invocation
 
@@ -84,23 +84,33 @@ The other tools fall back to PHP, run through that WP-CLI (`fallbacks.ts`): with
 
 ## Push
 
-`apps/cli/commands/push.ts` exports the same archive as for WordPress.com. That archive leaves out users, `.deployignore` paths and the SQLite drop-in, and strips Studio's own `wp-config.php` constants. The provider then reports the usual push phases:
+`apps/cli/commands/push.ts` exports the same archive as for WordPress.com. That archive leaves out users, `.deployignore` paths, the SQLite drop-in and `wp-config.php`. The provider then reports the usual push phases:
 
 1. **Uploading**: the archive streams to `~/.studio-sync/push-<time>/`, with progress. The folder falls back to `$TMPDIR` when the site's folder contains the home folder, so the web server never serves it. The last three runs stay. Cancelling is possible only here, as for every push.
 2. **Backing up**: unpacks the archive and exports, gzipped into the run folder when the server has `gzip`, the live tables the push replaces.
 3. **Applying**:
    - Imports each table under the staging prefix `studio_new_`, after dropping any a failed push left. The SQLite export starts each statement on its own line and escapes newlines in values, so `sed` can rename tables by the start of the line.
-   - Replaces the local URL with the server's home on the staging tables only, in plain, URL-encoded and JSON-escaped forms, with `wp search-replace --all-tables --skip-columns=guid`.
+   - Replaces the local URL with the server's home on the staging tables only, in plain, URL-encoded and JSON-escaped forms, with `wp search-replace --all-tables`. GUIDs are included: posts pulled from the server already carry its URL, so only posts created locally change.
    - Keeps the server's own `home`, `siteurl`, `blog_public` and Jetpack connection options (`jetpack_options`, `jetpack_private_options`), as WordPress.com pushes do, and renames the roles option to the server's table prefix.
+   - Credits posts whose author isn't a user of the server to its first administrator, as WordPress.com credits them to the account that pushed, since users aren't pushed. Publish and `studio push` say so before a push that sends the database.
    - Replaces each pushed plugin and theme folder whole: it moves next to the live one, then two renames swap them, and the old one goes into the run folder. Uploads and other content merge, and nothing on the server is deleted. `wp-config.php` and the caching drop-ins (`advanced-cache.php`, `object-cache.php`) are never touched, as on WordPress.com.
    - Swaps in every staging table with one `RENAME TABLE` and drops the tables they replaced. A failure before the swap leaves the live database as it was.
 4. **Finishing**: `wp cache flush`, then removes the unpacked copy.
+
+### WordPress.com sites
+
+The `wpcom` provider pushes to WordPress.com sites with the same engine (`packages/providers/wpcom/ssh-key.ts`), with no SSH setup from the user. Pressable sites have no such endpoint, and it refuses a plan without SSH (the eCommerce and Personal trials) with `ssh_feature_missing`: those sites still import the archive through Jetpack Backup.
+
+- It derives an Ed25519 key in memory from the sign-in's token and the site's id, the same key every time, and sends the public half to `POST /sites/{id}/studio-app/ssh-key`, which only Studio's OAuth client can call. WordPress.com attaches the key to the site under an SSH user of its own, and answers with that user, the host and the port. It takes seconds to attach a new key and answers at once for one the site has. The key expires two hours after Studio last sent it, so Studio sends it again every 30 minutes for as long as the push runs, and leaves it on the site to expire. WordPress.com changes one of an account's keys at a time and refuses another change meanwhile (`ssh_keys_locked`), and attaching a key fails on its side now and then: Studio sends such a request again, for up to a minute.
+- When the site allows only SFTP, the endpoint refuses the key with `ssh_access_disabled`: Studio turns SSH on through the hosting API and sends the key again.
+- The private key goes to a temporary file that `ssh` reads with `IdentitiesOnly`, next to a known-hosts file holding ssh.wp.com's host key, so the user's keys, agent and `~/.ssh` aren't used or changed.
+- The site is `/srv/htdocs`; WordPress's own files are linked in from outside it. After the push, `wp edge-cache purge --domain --yes` clears the edge cache, and the key's files on this computer go.
 
 ## Pull
 
 `pull-archive.ts` is the archive engine of `studio pull`. It runs for WordPress.com's Jetpack Backup unless Reprint is on, and for any provider with `pullArchive`. Site loading, the selection, the import, activity, Tracks and remembering the connection are shared; only fetching the archive differs. A full pull starts the site, running or not, before it records the version Studio compares local changes against, so what the first start writes (the Studio admin user, the SQLite driver's schema) doesn't count as a change.
 
-On the server, a first call exports the site's own tables (`--all-tables-with-prefix`) and lists what was picked, in a folder where `wp-content` links to the site's content folder (a Bedrock `app` folder arrives as `wp-content`). It also measures the selection for progress. A second call streams it as an uncompressed tar, leaving out caches, backup-plugin folders, logs and the MySQL-bound drop-ins (`db.php`, `object-cache.php`, `advanced-cache.php`), then removes the folder, also when cancelled.
+On the server, a first call exports the site's own tables (`--all-tables-with-prefix`) and lists what was picked, in a folder where `wp-content` links to the site's content folder (a Bedrock `app` folder arrives as `wp-content`). It also measures the selection for progress. A second call streams it as an uncompressed tar, leaving out caches, backup-plugin folders, what Jetpack writes for the server (`jetpack-temp`, `jetpack-waf`), logs and the MySQL-bound drop-ins (`db.php`, `object-cache.php`, `advanced-cache.php`), then removes the folder, also when cancelled.
 
 Locally, the importer points `wp-config.php` at the imported tables' prefix, the shortest prefix of a table named `…options`, so a backup or `.sql` file whose tables aren't prefixed `wp_` imports too.
 
@@ -113,7 +123,7 @@ studio pull --path ~/Studio/acme --remote-site 'ssh:deploy@acme.com:/srv/www/acm
 studio push --path ~/Studio/acme --remote-site ssh:acme.com --options plugins,themes
 ```
 
-`--remote-site ssh:<site>` matches a connected site by its address, URL or host, or else connects the address given. In a terminal without a site, push asks for the address with the provider's form.
+`--remote-site ssh:<site>` matches a connected site by its address, URL or host, or else connects the address given. `--remote-site ssh` alone uses the local site's connected SSH site when it has one, asks which one in a terminal when it has several, and asks for the address with the provider's form when it has none.
 
 ## UI
 
@@ -123,7 +133,17 @@ In Add site, Connect lists every provider that pulls (`sites.pull`), WordPress.c
 
 The form picks a host from the user's SSH config: Studio lists the `Host` names of `~/.ssh/config` and the files it includes, without patterns, and `ssh -G` says who and where each connects as. "Add SSH host…" asks for a name, the user and server, a port and a key, writes the host to `~/.ssh/studio_config`, puts `Include ~/.ssh/studio_config` first in `~/.ssh/config` once, and keeps it only when `ssh` reaches the server with it, so the host works from the user's terminal too and Studio stores no connection details. The form reaches these through `Connector.runSitesAction` (`SitesServices.action`), which runs one of the provider's actions on the computer.
 
-The form's values go to `Connector.resolveRemoteSite`, which reaches the server before Studio creates or changes anything; `connectRemoteSite` then saves the site it returned. Both run in `@studio/common`, from the main process and from `studio ui`'s server (`POST /remote-sites/:provider/resolve`, and `POST /remote-sites/:provider/actions/:action` for the form's actions). No server version gate is needed: the `local` connector meets older servers only on Studio Cloud, which doesn't offer SSH.
+The form's values go to `Connector.resolveRemoteSite`, which reaches the server before Studio creates or changes anything; `connectRemoteSite` then saves the site it returned. Both run in `@studio/common`, from the main process and from `studio ui`'s server (`POST /remote-sites/:provider/resolve`, and `POST /remote-sites/:provider/actions/:action` for the form's actions). No server version gate is needed, for these or for adding and removing a live site (`POST` and `DELETE /remote-sites/:provider`): the `local` connector meets older servers only on Studio Cloud, which doesn't offer SSH.
+
+## Live mode
+
+An SSH site is a live site too (`live: () => true`), listed under Remote sites in the sidebar once the user keeps it there: with the "+" next to Search in live mode, which makes no local copy, or with "Also work on it live", checked by default, when creating a local site from it in Add site. A chat there changes it on the server: WP-CLI with the site's plugins and theme loaded, and the agent's file tools over the same connection (`packages/providers/ssh/live.ts`). How the agent works there is in [Live mode](live-mode.md#working-on-the-server).
+
+A WordPress.com site with hosting features opens the same way (`packages/providers/wpcom/sites/live.ts`), with the key a push uses ([WordPress.com sites](#wordpresscom-sites)): every turn sends it again, which is quick while the site still has it. After a turn that ran WP-CLI or wrote a file, `wp edge-cache purge --domain --yes` clears WordPress.com's edge cache. A site whose plan has no SSH stays with `wpcom_request`.
+
+### At the same time
+
+Two chats on one site, or a chat and a push, each sign in on their own, with a connection per push, pull or turn. On WordPress.com they share the sign-in's key for the site, which none of them removes, so one ending never takes another's access. On the server they share `.studio-sync`: WP-CLI uploads under a name of its own until it's whole, and each push has its own folder. Nothing orders their changes to the site itself. A push replaces the database and the plugin and theme folders it sends, whatever a chat changed there meanwhile, as it replaces changes made in wp-admin.
 
 ## Security
 

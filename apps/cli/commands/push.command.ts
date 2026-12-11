@@ -1,8 +1,8 @@
 import { __ } from '@wordpress/i18n';
-import { parseSyncOptions } from 'cli/lib/sync-api';
 import { StudioArgv } from 'cli/types';
 
-export const builder = ( yargs: StudioArgv ) => {
+export const builder = async ( yargs: StudioArgv ) => {
+	const { parseSyncOptions } = await import( 'cli/lib/sync-api' );
 	return yargs
 		.option( 'options', {
 			type: 'string',
@@ -21,7 +21,15 @@ export const builder = ( yargs: StudioArgv ) => {
 		.option( 'include-only', {
 			type: 'string',
 			array: true,
-			description: __( 'Only push these paths from the selection made with --options' ),
+			description: __(
+				'Only push these paths from the selection made with --options, relative to wp-content, such as themes/my-theme'
+			),
+		} )
+		.option( 'dry-run', {
+			alias: 'preview',
+			type: 'boolean',
+			description: __( 'Show which site would be overwritten and with what, without pushing' ),
+			default: false,
 		} );
 };
 

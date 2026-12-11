@@ -1,21 +1,37 @@
-import { useQuery } from '@tanstack/react-query';
+import { getAiCreditStatus } from '@studio/common/lib/studio-assistant-quota';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 
 export const ASSISTANT_QUOTA_QUERY_KEY = [ 'assistant-quota' ] as const;
+
+export const creditNoticeDismissalKey = ( userId?: number ) =>
+	[ 'credit-notice-dismissed', userId ] as const;
 
 export function useStudioAssistantQuota( {
 	enabled = true,
 	refetchOnMount,
 	refetchOnWindowFocus,
 }: { enabled?: boolean; refetchOnMount?: 'always'; refetchOnWindowFocus?: 'always' } = {} ) {
+	const queryClient = useQueryClient();
 	const connector = useConnector();
 	const { data: authUser } = useAuthUser();
 	const query = useQuery( {
 		// Keyed by user id so an account switch never surfaces the previous
 		// account's cached quota within the stale window.
 		queryKey: [ ...ASSISTANT_QUOTA_QUERY_KEY, authUser?.id ],
-		queryFn: () => connector.getStudioAssistantQuota(),
+		queryFn: async () => {
+			const quota = await connector.getStudioAssistantQuota();
+			const key = creditNoticeDismissalKey( authUser?.id );
+			if (
+				quota &&
+				queryClient.getQueryData( key ) &&
+				getAiCreditStatus( quota ).state === 'available'
+			) {
+				queryClient.setQueryData( key, false );
+			}
+			return quota;
+		},
 		enabled: enabled && !! authUser,
 		// Quota moves slowly; avoid refetching on every panel mount and
 		// window focus. Spending credits invalidates the query explicitly

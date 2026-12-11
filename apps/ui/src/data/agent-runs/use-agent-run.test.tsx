@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { rememberAccountJourney } from '@/data/account-analytics';
+import { getVisibleToasts } from '@/data/app-messages';
 import { createLocalConnector } from '@/data/core/connectors/local';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
@@ -18,8 +19,13 @@ import {
 	type FakeConnector,
 } from '@/test/fake-connector';
 import { createTestQueryClient, renderWithProviders } from '@/test/render';
+import {
+	assistantTextEntry,
+	turnClosedEntry,
+	visualAnnotationsEntry,
+} from '@/test/session-entries';
 import { useAgentRun, useSiteAgentActivity } from './use-agent-run';
-import type { AgentRunEvent, Connector, LoadedAiSession } from '@/data/core';
+import type { AgentRunEvent, Connector, LoadedAiSession, SessionEntry } from '@/data/core';
 import type { QueryClient } from '@tanstack/react-query';
 
 type Runs = Awaited< ReturnType< Connector[ 'getActiveAgentRuns' ] > >;
@@ -31,13 +37,22 @@ function Harness() {
 		<>
 			<span data-testid="activity">{ activity }</span>
 			<span data-testid="phase">{ run.hasActiveRun ? 'active' : 'idle' }</span>
+			<span data-testid="queue-count">{ run.queuedPrompts.length }</span>
+			<span data-testid="queue-paused">{ String( run.queuePauseReason !== null ) }</span>
 			<span data-testid="started-at">{ run.startedAt ?? 'none' }</span>
 			<button onClick={ () => void run.sendMessage( 'Queued follow-up' ).catch( () => {} ) }>
 				Queue
 			</button>
+			<button onClick={ () => void run.sendMessage( 'Queued follow-up', { delivery: 'steer' } ) }>
+				Steer
+			</button>
 			<button onClick={ () => run.answerQuestion( 'Q1', 'A1' ) }>Answer Q1</button>
 			<button onClick={ () => run.answerQuestion( 'Q2', SKIPPED_QUESTION ) }>Skip Q2</button>
 			<button onClick={ () => void run.interrupt() }>Stop</button>
+			<button onClick={ run.resumeQueue }>Resume</button>
+			<button onClick={ () => void run.sendQueuedPrompt( run.queuedPrompts[ 0 ] ) }>
+				Send queued
+			</button>
 		</>
 	);
 }
@@ -215,6 +230,7 @@ describe( 'useAgentRun queued handoff', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		const invalidate = vi.spyOn( queryClient, 'invalidateQueries' );
+		connector.getActiveAgentRuns.mockResolvedValue( [] );
 		await act( async () => connector.emit( 'onConnectionRestored' ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 		expect( invalidate ).toHaveBeenCalledWith(
@@ -272,6 +288,36 @@ describe( 'useAgentRun queued handoff', () => {
 		expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
 	} );
 
+	it( 'restores the waiting batch and holds the message when it cannot dismiss the questions', async () => {
+		const { connector } = await setup();
+		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Disconnected' ) );
+		act( () => {
+			connector.emit( 'onAgentEvent', started( 'waiting-run' ) );
+			connector.emit(
+				'onAgentEvent',
+				event( 'waiting-run', {
+					type: 'question.asked',
+					timestamp: new Date().toISOString(),
+					questions: [ { question: 'Q1', options: [ { label: 'A1', description: '' } ] } ],
+				} )
+			);
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+		await waitFor( () =>
+			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'waiting-run', {
+				Q1: SKIPPED_QUESTION,
+			} )
+		);
+		await waitFor( () =>
+			expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' )
+		);
+		expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' );
+		expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'pending-question' );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'waiting-run', { Q1: 'A1' } );
+	} );
+
 	it( 'recovers questions asked during a lost connection', async () => {
 		const { connector } = await setup();
 		connector.getActiveAgentRuns.mockResolvedValue( [
@@ -293,15 +339,29 @@ describe( 'useAgentRun queued handoff', () => {
 		);
 	} );
 
-	it( 'does not invalidate the session cache between an old run ending and a queued prompt starting', async () => {
+	it( 'restores a saved annotation reply before sending a queued follow-up', async () => {
+		const annotation = visualAnnotationsEntry( [ { comment: 'Reduce the space here' } ] );
+		const current = { ...session(), entries: [ annotation ] };
+		const savedReply = assistantTextEntry( 'I reduced the space.' );
+		const saved = deferred< LoadedAiSession >();
 		const queryClient = createTestQueryClient();
-		queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, 'session-1' ], session() );
-		const invalidateSpy = vi.spyOn( queryClient, 'invalidateQueries' );
-		const { connector } = await setup( { queryClient } );
+		const key = [ ...SESSIONS_QUERY_KEY, 'session-1' ];
+		queryClient.setQueryData( key, current );
+		const connector = createFakeConnector( { sessions: [ current ] } );
+		connector.getSession.mockReturnValue( saved.promise );
+		await setup( { connector, queryClient } );
 		act( () => connector.emit( 'onAgentEvent', started( 'run-old', '2026-06-24T12:00:00.000Z' ) ) );
 		await waitFor( () => expect( phase() ).toHaveTextContent( 'active' ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
 		act( () => connector.emit( 'onAgentEvent', exited( 'run-old' ) ) );
+		await waitFor( () => expect( connector.getSession ).toHaveBeenCalledWith( 'session-1' ) );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		await act( async () =>
+			saved.resolve( {
+				...current,
+				entries: [ annotation, savedReply, turnClosedEntry( 'success' ) ],
+			} )
+		);
 		await waitFor( () =>
 			expect( connector.continueSession ).toHaveBeenCalledWith(
 				'session-1',
@@ -309,21 +369,12 @@ describe( 'useAgentRun queued handoff', () => {
 				expect.objectContaining( { displayMessage: 'Queued follow-up' } )
 			)
 		);
-		expect( invalidateSpy ).not.toHaveBeenCalledWith(
-			expect.objectContaining( { queryKey: SESSIONS_QUERY_KEY } ),
-			expect.anything()
-		);
-		expect( invalidateSpy ).toHaveBeenCalledWith( { queryKey: ASSISTANT_QUOTA_QUERY_KEY } );
-		expect(
-			queryClient
-				.getQueryData< LoadedAiSession >( [ ...SESSIONS_QUERY_KEY, 'session-1' ] )
-				?.entries.some( ( entry ) => {
-					if ( entry.type !== 'custom' || entry.customType !== 'studio.user_prompt' ) {
-						return false;
-					}
-					return ( entry.data as { text?: string } ).text === 'Queued follow-up';
-				} )
-		).toBe( true );
+		const entries = queryClient.getQueryData< LoadedAiSession >( key )!.entries;
+		expect( entries[ 1 ] ).toEqual( savedReply );
+		expect( entries.at( -1 ) ).toMatchObject( {
+			customType: 'studio.user_prompt',
+			data: { text: 'Queued follow-up' },
+		} );
 	} );
 
 	it.each( [ 'wpcom', 'anthropic' ] as const )(
@@ -443,6 +494,9 @@ describe( 'useAgentRun queued handoff', () => {
 				event( 'run-old', { type: 'run.interrupted', timestamp: new Date().toISOString() } )
 			)
 		);
+		expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Resume' } ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 1 ) );
 	} );
 
@@ -474,9 +528,13 @@ describe( 'useAgentRun queued handoff', () => {
 			connector.emit( 'onAgentEvent', exited( 'run-old' ) );
 		} );
 		expect( invalidateSpy ).toHaveBeenCalledWith(
-			{ queryKey: SESSIONS_QUERY_KEY },
+			{ queryKey: SESSIONS_QUERY_KEY, exact: true },
 			{ cancelRefetch: false }
 		);
+		expect( invalidateSpy ).toHaveBeenCalledWith( {
+			queryKey: [ ...SESSIONS_QUERY_KEY, 'session-1' ],
+			exact: true,
+		} );
 		expect( invalidateSpy ).toHaveBeenCalledWith( { queryKey: ASSISTANT_QUOTA_QUERY_KEY } );
 		// The run may have saved a skill: the `/` menu and Settings read them again.
 		expect( invalidateSpy ).toHaveBeenCalledWith( { queryKey: GLOBAL_SKILLS_QUERY_KEY } );
@@ -628,6 +686,10 @@ describe( 'useAgentRun queued handoff', () => {
 		await waitFor( () =>
 			expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'pending-question' )
 		);
+		expect( getVisibleToasts().at( -1 ) ).toMatchObject( {
+			title: 'Couldn’t send the answers',
+			description: 'lost',
+		} );
 	} );
 
 	it( 'streams a reply into one entry, holding back tool calls until it ends', async () => {
@@ -833,4 +895,171 @@ it( 'does not cross attribution between overlapping sessions', async () => {
 		turn_id: idA,
 		completion_kind: 'ai_edit',
 	} );
+} );
+
+it( 'consumes a steering acknowledgement once without starting another turn', async () => {
+	const { connector, queryClient } = await setup();
+	const acknowledgement = deferred< boolean >();
+	connector.steerAgentRun.mockReturnValue( acknowledgement.promise );
+	act( () => connector.emit( 'onAgentEvent', started( 'steer-run' ) ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Steer' } ) );
+	await waitFor( () => expect( connector.steerAgentRun ).toHaveBeenCalledOnce() );
+	const id = connector.steerAgentRun.mock.calls[ 0 ][ 1 ];
+	expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' );
+	act( () =>
+		connector.emit(
+			'onAgentEvent',
+			event( 'steer-run', {
+				type: 'steer.result',
+				timestamp: new Date().toISOString(),
+				id,
+				delivered: true,
+				prompt: { source: 'steer', text: 'Queued follow-up' },
+			} )
+		)
+	);
+	await act( async () => acknowledgement.resolve( true ) );
+	act( () => connector.emit( 'onAgentEvent', exited( 'steer-run' ) ) );
+	await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '0' ) );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	expect(
+		queryClient
+			.getQueryData< LoadedAiSession >( [ ...SESSIONS_QUERY_KEY, 'session-1' ] )
+			?.entries.some(
+				( entry ) =>
+					entry.type === 'custom' &&
+					entry.customType === 'studio.user_prompt' &&
+					( entry.data as { source?: string } )?.source === 'steer'
+			)
+	).toBe( true );
+} );
+
+it( 'returns an undelivered steer to the queue after a successful run without pausing it', async () => {
+	const { connector } = await setup();
+	connector.steerAgentRun.mockReturnValue( new Promise( () => {} ) );
+	act( () => connector.emit( 'onAgentEvent', started( 'pending-steer' ) ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Steer' } ) );
+	await waitFor( () => expect( connector.steerAgentRun ).toHaveBeenCalledOnce() );
+	act( () => connector.emit( 'onAgentEvent', exited( 'pending-steer' ) ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'false' );
+} );
+
+it( 'keeps one saved correction when its acknowledgement arrives after a refetch', async () => {
+	const { connector, queryClient } = await setup();
+	const key = [ ...SESSIONS_QUERY_KEY, 'session-1' ];
+	const saved: SessionEntry = {
+		type: 'custom',
+		id: 'saved-correction',
+		parentId: null,
+		timestamp: new Date().toISOString(),
+		customType: 'studio.user_prompt',
+		data: { source: 'steer', inputId: 'correction-id', text: 'Use a shorter heading.' },
+	};
+	act( () => {
+		connector.emit( 'onAgentEvent', started( 'steer-run' ) );
+		queryClient.setQueryData( key, { ...session(), entries: [ saved ] } );
+		for ( let index = 0; index < 2; index++ )
+			connector.emit(
+				'onAgentEvent',
+				event( 'steer-run', {
+					type: 'steer.result',
+					timestamp: new Date().toISOString(),
+					id: 'correction-id',
+					delivered: true,
+					prompt: { source: 'steer', text: 'Use a shorter heading.' },
+				} )
+			);
+	} );
+	expect( queryClient.getQueryData< LoadedAiSession >( key )?.entries ).toEqual( [ saved ] );
+} );
+
+it( 'does not resend a manually dispatched item when Resume races its acknowledgement', async () => {
+	const { connector } = await setup();
+	const start = deferred< { runId: string } >();
+	connector.continueSession.mockReturnValueOnce( start.promise );
+	act( () => connector.emit( 'onAgentEvent', started( 'original' ) ) );
+	const click = ( name: string ) => fireEvent.click( screen.getByRole( 'button', { name } ) );
+	click( 'Queue' );
+	click( 'Queue' );
+	click( 'Stop' );
+	act( () => connector.emit( 'onAgentEvent', exited( 'original' ) ) );
+	click( 'Send queued' );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	act( () => connector.emit( 'onAgentEvent', started( 'manual' ) ) );
+	click( 'Resume' );
+	act( () => connector.emit( 'onAgentEvent', exited( 'manual' ) ) );
+	await act( async () => start.resolve( { runId: 'manual' } ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
+	const ids = connector.continueSession.mock.calls.map( ( [ , , options ] ) => options?.turnId );
+	expect( new Set( ids ).size ).toBe( 2 );
+} );
+
+it( 'retains a failed queued submission and requires Resume instead of cascading failures', async () => {
+	const { connector } = await setup();
+	connector.continueSession.mockRejectedValue( new Error( 'Disconnected' ) );
+	act( () => connector.emit( 'onAgentEvent', started( 'queue-run' ) ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+	await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '3' ) );
+	act( () => connector.emit( 'onAgentEvent', exited( 'queue-run' ) ) );
+	await waitFor( () => expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' ) );
+	expect( connector.continueSession ).toHaveBeenCalledTimes( 1 );
+	expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '3' );
+} );
+
+it.each( [ 'Resume', 'Send queued' ] )(
+	'recognizes a saved turn after a lost acknowledgement via %s',
+	async ( action ) => {
+		const { connector } = await setup();
+		connector.continueSession.mockImplementation( async ( _sessionId, prompt, options ) => {
+			connector.state.sessions[ 0 ].entries.push( {
+				type: 'custom',
+				id: 'saved-queued-turn',
+				parentId: null,
+				timestamp: new Date().toISOString(),
+				customType: 'studio.user_prompt',
+				data: { source: 'prompt', text: prompt, inputId: options?.turnId },
+			} as SessionEntry );
+			throw new Error( 'Connection lost after submission' );
+		} );
+		act( () => connector.emit( 'onAgentEvent', started( 'queue-run' ) ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+		await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' ) );
+		act( () => connector.emit( 'onAgentEvent', exited( 'queue-run' ) ) );
+		await waitFor( () =>
+			expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' )
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: action } ) );
+		await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '0' ) );
+		expect( connector.continueSession ).toHaveBeenCalledOnce();
+	}
+);
+
+it( 'does not resend a consumed correction after its HTTP acknowledgement was lost', async () => {
+	const { connector } = await setup();
+	let reject!: ( error: Error ) => void;
+	connector.steerAgentRun.mockReturnValue(
+		new Promise( ( _resolve, fail ) => {
+			reject = fail;
+		} )
+	);
+	act( () => connector.emit( 'onAgentEvent', started( 'lost-ack' ) ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Steer' } ) );
+	await waitFor( () => expect( connector.steerAgentRun ).toHaveBeenCalledOnce() );
+	const id = connector.steerAgentRun.mock.calls[ 0 ][ 1 ];
+	connector.state.sessions[ 0 ].entries.push( {
+		type: 'custom',
+		id: 'saved-steer',
+		parentId: null,
+		timestamp: new Date().toISOString(),
+		customType: 'studio.user_prompt',
+		data: { source: 'steer', text: 'Queued follow-up', inputId: id },
+	} as SessionEntry );
+	await act( async () => reject( new Error( 'Connection lost' ) ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Resume' } ) );
+	act( () => connector.emit( 'onAgentEvent', exited( 'lost-ack' ) ) );
+	await waitFor( () => expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '0' ) );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
 } );

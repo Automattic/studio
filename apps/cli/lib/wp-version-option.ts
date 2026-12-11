@@ -3,8 +3,10 @@ import {
 	isValidWordPressVersion,
 	isWordPressVersionAtLeast,
 } from '@studio/common/lib/wordpress-version-utils';
+import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
 import { __, sprintf } from '@wordpress/i18n';
 import { ValidationError } from 'cli/lib/validation-error';
+import { LoggerError } from 'cli/lib/logger-error';
 
 /**
  * CLI-facing name for the auto-update mode, matching the "Auto-update" option in
@@ -60,4 +62,38 @@ export function coerceWpVersionOption( value: string ): string {
 	}
 
 	return version;
+}
+
+/**
+ * Resolves a pinned version to a released one: "6.7" becomes "6.7.2". Throws when
+ * no release matches. Returns the version as given when the list of releases
+ * can't be fetched, so the download reports the failure.
+ */
+export async function resolveReleasedWpVersion( version: string ): Promise< string > {
+	if ( version === DEFAULT_WORDPRESS_VERSION || version === 'nightly' ) {
+		return version;
+	}
+
+	const availableVersions = await fetchWordPressVersions().catch( () => undefined );
+	if ( ! availableVersions ) {
+		return version;
+	}
+
+	const matchedVersion = availableVersions.find(
+		( v ) => v.value === version || v.value.startsWith( version + '.' )
+	);
+	if ( ! matchedVersion ) {
+		throw new LoggerError(
+			sprintf(
+				/* translators: %1$s: requested version, %2$s: list of available versions */
+				__( 'WordPress version "%1$s" is not available. Available versions: %2$s' ),
+				version,
+				availableVersions
+					.filter( ( v ) => v.value !== DEFAULT_WORDPRESS_VERSION )
+					.map( ( v ) => v.label )
+					.join( ', ' )
+			)
+		);
+	}
+	return matchedVersion.value;
 }

@@ -1,4 +1,5 @@
 import { findSkill } from '@studio/agent/node/skills';
+import { parseRemoteSite, type SitesProviderId } from '@studio/providers';
 import {
 	isAiAccessRequiredError,
 	isAiBlockedError,
@@ -27,7 +28,8 @@ export type TurnErrorKind =
 	| 'network'
 	| 'other';
 
-export type TurnSiteKind = 'local' | 'wpcom' | 'none';
+// A remote site's kind is its provider.
+export type TurnSiteKind = 'local' | 'none' | SitesProviderId;
 
 interface TurnStatsProps {
 	tool_calls: number;
@@ -49,16 +51,16 @@ export interface TurnStatsTracker {
 	getProps( context: {
 		outcome: TurnStatus;
 		failure?: unknown;
-		site?: { remote?: boolean } | null;
+		site?: { remoteSite?: string } | null;
 		hasTool: ( name: string ) => boolean;
 	} ): TurnStatsProps;
 }
 
-export function getTurnSiteKind( site: { remote?: boolean } | null | undefined ): TurnSiteKind {
+export function getTurnSiteKind( site: { remoteSite?: string } | null | undefined ): TurnSiteKind {
 	if ( ! site ) {
 		return 'none';
 	}
-	return site.remote ? 'wpcom' : 'local';
+	return site.remoteSite ? parseRemoteSite( site.remoteSite ).provider : 'local';
 }
 
 const NETWORK_ERROR_CODES = new Set( [

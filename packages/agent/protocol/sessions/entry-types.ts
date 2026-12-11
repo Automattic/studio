@@ -26,8 +26,11 @@ export interface StudioSiteSelectedData {
 	// Local site id. Optional: events written before it existed carry only the
 	// path, and consumers fall back to path resolution for those.
 	siteId?: string;
-	remote?: boolean;
+	// A remote site, as `<provider>:<id>`. Read it with `remoteSiteIdOf`, which also
+	// reads the WordPress.com sites older chats named with `remote` and `wpcomSiteId`.
+	remoteSite?: string;
 	url?: string;
+	remote?: boolean;
 	wpcomSiteId?: number;
 }
 
@@ -41,6 +44,8 @@ export interface StudioAgentQuestionData {
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	selectedLabel?: string;
+	// Studio's confirmation card: `options` are approve then decline.
+	confirmation?: { details: string[] };
 }
 
 export type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
@@ -88,10 +93,13 @@ export interface StudioUserPromptData {
 	inputId?: string;
 	reply?: ReplyReference;
 	text: string;
-	source: 'prompt' | 'ask_user';
+	source: 'prompt' | 'ask_user' | 'steer';
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
+	// The checkpoint of the chat's local site saved as the prompt started, or why none could be.
+	checkpoint?: { siteId: string; id: string };
+	checkpointError?: string;
 }
 
 export interface StudioMessageEditedData {

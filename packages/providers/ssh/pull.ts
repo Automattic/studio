@@ -2,10 +2,13 @@ import { CREATE_TAR, FALLBACKS } from './fallbacks';
 import { inSite, shellQuote, syncFolder, uploadWpCli, withSsh, type SshConnection } from './shell';
 import type { PullSyncOptions } from '../wpcom/sites/site';
 
-// What a local site can't use, or doesn't need: caches, backups, logs, and the drop-ins that bind
-// WordPress to the server's database or cache.
+// What a local site can't use, or doesn't need: caches, backups, logs, what Jetpack writes for the
+// server (its backup helpers and firewall), and the drop-ins that bind WordPress to the server's
+// database or cache.
 const EXCLUDED = [
 	'wp-content/cache',
+	'wp-content/jetpack-temp',
+	'wp-content/jetpack-waf',
 	'wp-content/upgrade',
 	'wp-content/updraft',
 	'wp-content/ai1wm-backups',

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { wpcomProvider } from '../../descriptor';
 import { withWpcomDetails } from '../site';
 import { transformSitesResponse } from '../transform';
 
@@ -22,7 +23,7 @@ function simpleBusinessSite() {
 			product_name_short: 'Business',
 			product_slug: 'business-bundle',
 		},
-		options: { created_at: '2021-11-17T16:23:55+00:00', wpcom_staging_blog_ids: [] },
+		options: { created_at: '2021-11-17T16:23:55+00:00' },
 	};
 }
 
@@ -58,11 +59,7 @@ function atomicSite() {
 			product_name_short: 'Business',
 			product_slug: 'business-bundle',
 		},
-		options: {
-			created_at: '2021-11-17T16:23:55+00:00',
-			wpcom_staging_blog_ids: [],
-			software_version: '6.5',
-		},
+		options: { created_at: '2021-11-17T16:23:55+00:00', software_version: '6.5' },
 	};
 }
 
@@ -121,6 +118,24 @@ describe( 'transformSitesResponse', () => {
 		expect( result[ 0 ].launchStatus ).toBe( 'launched' );
 		expect( result[ 0 ].visibility ).toBeUndefined();
 	} );
+	it( 'asks for hosting features before the agent works live on a site without them', () => {
+		const [ atomic, simple, pressable ] = transformSitesResponse( [
+			atomicSite(),
+			simpleBusinessSite(),
+			{ ...atomicSite(), ID: 4, hosting_provider_guess: 'pressable' },
+		] );
+		const liveIssue = wpcomProvider.sites!.liveIssue!;
+
+		expect( atomic.hostingFeatures ).toBe( true );
+		expect( liveIssue( atomic ) ).toBeUndefined();
+		expect( liveIssue( pressable ) ).toBeUndefined();
+		expect( liveIssue( simple ) ).toMatchObject( {
+			link: {
+				url: 'https://my.wordpress.com/sites/simplebusiness.wordpress.com?activate-hosting=true',
+			},
+		} );
+	} );
+
 	it( 'retains Simple sites whose options omit software_version and classifies them', () => {
 		const result = transformSitesResponse( [ simpleBusinessSite(), freeSite() ] );
 
@@ -157,6 +172,18 @@ describe( 'transformSitesResponse', () => {
 		const [ result ] = transformSitesResponse( [ site ], { planRequired: false } );
 
 		expect( result ).toMatchObject( { syncSupport: 'syncable', pushNeedsUpgrade } );
+	} );
+
+	it( 'marks staging sites by their own flag', () => {
+		const result = transformSitesResponse( [
+			atomicSite(),
+			{ ...atomicSite(), ID: 4, is_wpcom_staging_site: true },
+		] );
+
+		expect( result.map( ( site ) => [ site.id, site.isStaging ] ) ).toEqual( [
+			[ 3, false ],
+			[ 4, true ],
+		] );
 	} );
 } );
 

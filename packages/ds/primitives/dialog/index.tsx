@@ -1,27 +1,17 @@
-import { AlertDialog as BaseAlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { createContext, useContext, useEffect, useImperativeHandle, useRef } from 'react';
-import { useScrollFade } from '../../hooks';
-import { XIcon } from '../../icons';
+import { createContext, useContext, useEffect, useRef } from 'react';
+import { WorkspaceNavigationIcon, XIcon } from '../../icons';
 import { IconButton } from '../button';
 import surfaceStyles from '../surface/style.module.css';
 import { registerOpenDialog, replaceOpenDialogs } from './replacement';
 import styles from './style.module.css';
 import type { ComponentProps, ReactNode, Ref } from 'react';
 
-type Layout = 'default' | 'compact' | 'settings' | 'creation' | 'confirmation';
+type Layout = 'default' | 'compact' | 'settings' | 'creation' | 'illustrated';
 
-const DialogContentContext = createContext< {
-	showCloseButton: boolean;
-	closeButtonDisabled: boolean;
-	layout: Layout;
-} >( {
-	showCloseButton: true,
-	closeButtonDisabled: false,
-	layout: 'default',
-} );
+const DialogRole = createContext< 'dialog' | 'alertdialog' >( 'dialog' );
 
 // Registers while open, so another dialog can take a `replaceable` one's place
 // (`replaceOpenDialogs`) and a dialog that keeps its place blocks it.
@@ -44,18 +34,44 @@ export function Dialog( {
 	replaceable?: boolean;
 } ) {
 	const actionsRef = useOpenDialog( props.open, replaceable );
-	return <BaseDialog.Root actionsRef={ actionsRef } { ...props } />;
+	return (
+		<DialogRole.Provider value="dialog">
+			<BaseDialog.Root actionsRef={ actionsRef } { ...props } />
+		</DialogRole.Provider>
+	);
 }
 
-/** A dialog that only closes through its own actions: no outside click or backdrop dismissal. */
-export function AlertDialog( props: BaseAlertDialog.Root.Props ) {
+export function AlertDialog( props: BaseDialog.Root.Props ) {
 	const actionsRef = useOpenDialog( props.open, false );
-	return <BaseAlertDialog.Root actionsRef={ actionsRef } { ...props } />;
+	return (
+		<DialogRole.Provider value="alertdialog">
+			<BaseDialog.Root actionsRef={ actionsRef } { ...props } />
+		</DialogRole.Provider>
+	);
 }
 
 export { replaceOpenDialogs };
 export { useHasOpenDialog } from './replacement';
 export const DialogClose = BaseDialog.Close;
+
+export function DialogBackButton( {
+	label = __( 'Back' ),
+	className,
+	...props
+}: Omit< ComponentProps< typeof IconButton >, 'icon' | 'variant' | 'label' > & {
+	label?: string;
+} ) {
+	return (
+		<IconButton
+			variant="muted-ghost"
+			icon={ <WorkspaceNavigationIcon glyph="back" /> }
+			label={ label }
+			tooltipSide="bottom"
+			className={ clsx( styles.panelBack, className ) }
+			{ ...props }
+		/>
+	);
+}
 
 export function DialogDismissButton( {
 	label = __( 'Close' ),
@@ -64,7 +80,6 @@ export function DialogDismissButton( {
 	return (
 		<IconButton
 			variant="muted-ghost"
-			size="icon-sm"
 			icon={ <XIcon /> }
 			label={ label }
 			tooltip={ false }
@@ -76,30 +91,32 @@ export function DialogDismissButton( {
 export function DialogContent( {
 	className,
 	children,
-	showCloseButton = true,
-	closeButtonDisabled = false,
+	showCloseButton: _showCloseButton,
 	layout = 'default',
 	backdrop = 'dimmed',
 	keepMounted = false,
 	motion = 'default',
 	...props
 }: ComponentProps< typeof BaseDialog.Popup > & {
-	showCloseButton?: boolean;
-	closeButtonDisabled?: boolean;
+	/** @deprecated Custom headers such as the onboarding guide supply their own close button. */
+	showCloseButton?: false;
 	layout?: Layout;
 	backdrop?: 'dimmed' | 'transparent';
 	/** Keeps ongoing operations and form state alive after dismissal. */
 	keepMounted?: boolean;
 	motion?: 'default' | 'none';
 } ) {
+	const role = useContext( DialogRole );
 	return (
-		<BaseDialog.Portal keepMounted={ keepMounted }>
+		<BaseDialog.Portal keepMounted={ keepMounted } className={ styles.portal }>
 			<BaseDialog.Backdrop
+				forceRender={ backdrop === 'dimmed' }
 				data-variant={ backdrop }
 				data-motion={ motion }
 				className={ styles.overlay }
 			/>
 			<BaseDialog.Popup
+				role={ role }
 				data-slot="dialog-content"
 				data-layout={ layout }
 				data-backdrop={ backdrop }
@@ -107,26 +124,23 @@ export function DialogContent( {
 				className={ clsx( surfaceStyles.floating, styles.content, className ) }
 				{ ...props }
 			>
-				<DialogContentContext.Provider value={ { showCloseButton, closeButtonDisabled, layout } }>
-					{ children }
-				</DialogContentContext.Provider>
+				{ children }
 			</BaseDialog.Popup>
 		</BaseDialog.Portal>
 	);
 }
 
-export function DialogHeader( { className, children, ...props }: ComponentProps< 'div' > ) {
-	const { showCloseButton, closeButtonDisabled } = useContext( DialogContentContext );
+export function DialogHeader( {
+	className,
+	children,
+	illustration,
+	...props
+}: ComponentProps< 'div' > & { illustration?: ReactNode } ) {
 	return (
 		<div data-slot="dialog-header" className={ clsx( styles.header, className ) } { ...props }>
+			{ illustration && <div className={ styles.illustration }>{ illustration }</div> }
 			{ children }
-			{ showCloseButton && (
-				<BaseDialog.Close
-					className={ styles.headerClose }
-					disabled={ closeButtonDisabled }
-					render={ <DialogDismissButton /> }
-				/>
-			) }
+			<BaseDialog.Close className={ styles.headerClose } render={ <DialogDismissButton /> } />
 		</div>
 	);
 }
@@ -163,34 +177,44 @@ export function DialogDescription( {
 /** A panel's top row: a title with optional leading content and actions, then a close button. */
 export function PanelHeader( {
 	title,
+	titleAlign = 'start',
 	leading,
 	actions,
+	actionsPlacement = 'below',
 	onClose,
 	closeLabel,
-	disabled = false,
 	className,
 	...props
 }: Omit< ComponentProps< 'div' >, 'title' > & {
 	title: ReactNode;
+	titleAlign?: 'start' | 'center';
 	leading?: ReactNode;
 	actions?: ReactNode;
+	actionsPlacement?: 'below' | 'inline';
 	onClose?: () => void;
 	closeLabel?: string;
-	disabled?: boolean;
 } ) {
+	const headerActions = actions && <div className={ styles.panelActions }>{ actions }</div>;
+	const inlineActions = titleAlign === 'start' || actionsPlacement === 'inline';
 	return (
-		<div data-slot="panel-header" className={ clsx( styles.panelHeader, className ) } { ...props }>
-			{ leading && <div>{ leading }</div> }
+		<div
+			data-slot="panel-header"
+			data-title-align={ titleAlign }
+			data-actions-placement={ actionsPlacement }
+			className={ clsx( styles.panelHeader, className ) }
+			{ ...props }
+		>
 			<div className={ styles.panelTitle }>
+				{ leading }
 				<h1>{ title }</h1>
 			</div>
-			{ actions && <div className={ styles.panelActions }>{ actions }</div> }
+			{ inlineActions && headerActions }
 			<DialogDismissButton
-				size="icon-sm"
-				disabled={ disabled }
+				className={ styles.panelClose }
 				onClick={ onClose }
 				label={ closeLabel }
 			/>
+			{ ! inlineActions && headerActions }
 		</div>
 	);
 }
@@ -210,37 +234,10 @@ export function DialogPanel( {
 	return (
 		<div data-slot="dialog-panel" className={ clsx( styles.panel, className ) } { ...props }>
 			{ header }
-			<DialogScrollArea ref={ scrollRef } className={ styles.panelScroll }>
+			<div data-slot="dialog-scroll-area" ref={ scrollRef } className={ styles.panelScroll }>
 				<div className={ styles.panelBody }>{ children }</div>
-			</DialogScrollArea>
+			</div>
 			{ footer }
-		</div>
-	);
-}
-
-/** A scroll container that fades only its overflowing edges. */
-function DialogScrollArea( {
-	className,
-	onScroll,
-	ref,
-	children,
-	...props
-}: ComponentProps< 'div' > ) {
-	const element = useRef< HTMLDivElement >( null );
-	const setFadeElement = useScrollFade< HTMLDivElement >();
-	useImperativeHandle( ref, () => element.current!, [] );
-	return (
-		<div
-			{ ...props }
-			ref={ ( node ) => {
-				element.current = node;
-				setFadeElement( node );
-			} }
-			data-slot="dialog-scroll-area"
-			className={ clsx( styles.scrollArea, className ) }
-			onScroll={ onScroll }
-		>
-			{ children }
 		</div>
 	);
 }

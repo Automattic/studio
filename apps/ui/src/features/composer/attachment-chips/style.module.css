@@ -10,9 +10,14 @@
 .attachment {
 	composes: attachmentThumbnail from '@studio/ds/theme/recipes.module.css';
 
-	border-radius: var( --radius-composer-attachment );
 	font-size: var( --text-sm );
 	user-select: none;
+}
+
+.attachment[data-pending] {
+	align-items: center;
+	justify-content: center;
+	color: var( --muted-foreground );
 }
 
 @container ( max-width: 400px ) {

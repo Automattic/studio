@@ -1,7 +1,7 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { VisuallyHidden, Menu } from '@studio/ds';
 import { ArchiveIcon, PinIcon, EyeIcon, TrashIcon, UnpinIcon, EyeOffIcon } from '@studio/ds/icons';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { useParams, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut, isAppleOS } from '@wordpress/keycodes';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -11,7 +11,7 @@ import { useSessions, useUpdateSessionMetadata } from '@/data/queries/use-sessio
 import { chatPinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
 import { useLeaveArchivedChat } from '@/features/chats';
-import { useDeleteBlockedReason, DeleteSiteDialog } from '@/features/sites';
+import { useDeleteBlockedReason, DeleteSiteDialog, SiteSectionSubmenu } from '@/features/sites';
 import { isShortcut } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type {
@@ -39,14 +39,17 @@ const SelectionContext = createContext< {
 	deleteSites: () => {},
 } );
 
+// On its own, so rows render again when the selection changes and not when its provider does.
+const SelectedRowsContext = createContext< string[] | null >( null );
+
 /** Whether rows are being multi-selected, which holds off dragging them. */
 export function useIsSelecting() {
-	return !! useContext( SelectionContext ).selection;
+	return !! useContext( SelectedRowsContext );
 }
 
 /** Props for a selectable row: its key, and whether it's part of the selection. */
 export function useSelectableRow( key: string ) {
-	const { selection } = useContext( SelectionContext );
+	const selection = useContext( SelectedRowsContext );
 	return {
 		[ KEY_ATTRIBUTE ]: key,
 		'data-selected': selection?.includes( key ) || undefined,
@@ -55,13 +58,13 @@ export function useSelectableRow( key: string ) {
 
 /** The row button's `aria-pressed` while rows are being multi-selected. */
 export function useRowPressed( key: string ) {
-	const { selection } = useContext( SelectionContext );
+	const selection = useContext( SelectedRowsContext );
 	return selection ? selection.includes( key ) : undefined;
 }
 
 /** Whether right-clicking this row should act on a multi-row selection. */
 export function useIsBulkTarget( key: string ) {
-	const { selection } = useContext( SelectionContext );
+	const selection = useContext( SelectedRowsContext );
 	return !! selection && selection.length > 1 && selection.includes( key );
 }
 
@@ -89,7 +92,9 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 	const [ deleting, setDeleting ] = useState< string[] | null >( null );
 	const anchor = useRef< string | null >( null );
 	const root = useRef< HTMLDivElement >( null );
-	const navigate = useNavigate();
+	const router = useRouter();
+	// Where the user was when they asked to delete, to leave them be if they moved on since.
+	const deletingFrom = useRef< string | null >( null );
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const { data: sites } = useSites();
 	const { data: sessions } = useSessions();
@@ -117,6 +122,10 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 			const kept = current?.filter( ( key ) => ! keys.includes( key ) );
 			return kept?.length ? kept : null;
 		} );
+	}
+	function deleteSites( ids: string[] ) {
+		deletingFrom.current = router.state.location.href;
+		setDeleting( ids );
 	}
 	function reselect( keys: string[] ) {
 		if ( keys.length ) {
@@ -205,9 +214,7 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 	const viewing = sessions?.find( ( session ) => session.id === params.sessionId );
 
 	return (
-		<SelectionContext.Provider
-			value={ { selection, clear, deselect, reselect, deleteSites: setDeleting } }
-		>
+		<SelectionContext.Provider value={ { selection, clear, deselect, reselect, deleteSites } }>
 			<div
 				ref={ root }
 				className={ styles.selection }
@@ -221,7 +228,9 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 					}
 				} }
 			>
-				{ children }
+				<SelectedRowsContext.Provider value={ selection }>
+					{ children }
+				</SelectedRowsContext.Provider>
 				<VisuallyHidden role="status">
 					{ selection ? describeSelection( selection ) : '' }
 				</VisuallyHidden>
@@ -237,8 +246,8 @@ export function SidebarSelection( { children }: { children: ReactNode } ) {
 							( site.id === params.siteId ||
 								( viewing && aiSessionBelongsToSite( viewing, site ) ) )
 					);
-					if ( viewingDeleted ) {
-						void navigate( { to: '/' } );
+					if ( viewingDeleted && router.state.location.href === deletingFrom.current ) {
+						void router.navigate( { to: '/' } );
 					}
 				} }
 			/>
@@ -260,11 +269,6 @@ function describeSelection( selection: string[] ) {
 	return sprintf( _n( '%d item selected', '%d items selected', count ), count );
 }
 
-function itemsUpdated( count: number ) {
-	/* translators: %d: number of sites and chats updated. */
-	return sprintf( _n( '%d item updated', '%d items updated', count ), count );
-}
-
 /**
  * The right-click menu for a multi-row selection. Its shortcuts act on every
  * selected row: ⌥⌘P pins or unpins, ⇧⌘A archives, ⌘⌫ deletes the sites.
@@ -273,10 +277,12 @@ export function BulkMenu( {
 	onClose,
 	onClick,
 	onPointerDown,
+	sourceSiteId,
 }: {
 	onClose: () => void;
 	onClick?: MouseEventHandler< HTMLElement >;
 	onPointerDown?: PointerEventHandler< HTMLElement >;
+	sourceSiteId?: string;
 } ) {
 	const { selection, clear, deselect, reselect, deleteSites } = useContext( SelectionContext );
 	const params = useParams( { strict: false } ) as { sessionId?: string };
@@ -309,7 +315,6 @@ export function BulkMenu( {
 			pinned ? [ ...pins, ...changed ] : pins.filter( ( pin ) => ! changed.includes( pin ) )
 		);
 		clear();
-		toast.success( itemsUpdated( changed.length ) );
 	};
 
 	// Each chat is updated on its own, so one failure doesn't stop the rest. The
@@ -341,25 +346,25 @@ export function BulkMenu( {
 		if ( errors.length ) {
 			toast.error(
 				sprintf(
-					/* translators: 1: chats updated, 2: chats selected, 3: chats that failed. */
-					__( '%1$d of %2$d items updated. %3$d failed' ),
-					updated.length,
-					chatIds.length,
-					errors.length
+					/* translators: 1: number of chats that failed to update, 2: total selected. */
+					_n( 'Couldn’t update the chat', 'Couldn’t update %1$d of %2$d chats', chatIds.length ),
+					errors.length,
+					chatIds.length
 				),
-				{ description: [ ...new Set( errors ) ].join( '\n' ), action: undo }
+				{
+					description:
+						new Set( errors ).size === 1
+							? errors[ 0 ]
+							: __( 'The affected chats are still selected. Try updating them again.' ),
+					action: undo,
+				}
 			);
-		} else {
-			toast.success(
-				patch.archived
-					? sprintf(
-							/* translators: %d: number of archived chats. */
-							_n( '%d chat archived', '%d chats archived', updated.length ),
-							updated.length
-					  )
-					: itemsUpdated( updated.length ),
-				{ action: undo, durationMs: undo ? 10_000 : undefined }
-			);
+		} else if ( undo ) {
+			toast.success( _n( 'Archived chat', 'Archived chats', updated.length ), {
+				icon: 'archive',
+				action: undo,
+				durationMs: 10_000,
+			} );
 		}
 		const viewing = sessions?.find( ( session ) => session.id === params.sessionId );
 		if ( patch.archived && viewing && updated.includes( viewing.id ) ) {
@@ -383,7 +388,7 @@ export function BulkMenu( {
 		} else if ( isShortcut( native, 'a', 'shift' ) && chatIds.length && ! archiveBlocked ) {
 			event.preventDefault();
 			void updateChats( { archived: true } );
-		} else if ( isShortcut( native, 'Backspace' ) && siteIds.length && ! deleteBlocked ) {
+		} else if ( isShortcut( native, 'Backspace' ) && selectedSites.length && ! deleteBlocked ) {
 			event.preventDefault();
 			confirmDelete();
 		}
@@ -423,6 +428,17 @@ export function BulkMenu( {
 				{ __( 'Unpin' ) }
 				{ allPinned ? <Menu.Shortcut>{ displayShortcut.primaryAlt( 'p' ) }</Menu.Shortcut> : null }
 			</Menu.Item>
+			{ siteIds.length > 0 && ! chatIds.length && (
+				<SiteSectionSubmenu
+					siteIds={ siteIds }
+					sourceSiteId={ sourceSiteId }
+					pinned={ ! nonePinned }
+					onChoose={ () => {
+						onClose();
+						clear();
+					} }
+				/>
+			) }
 			<Menu.Separator />
 			{ chatIds.length > 0 ? (
 				<Menu.Group>
@@ -441,7 +457,7 @@ export function BulkMenu( {
 					</Menu.Item>
 				</Menu.Group>
 			) : null }
-			{ siteIds.length > 0 ? (
+			{ selectedSites.length > 0 ? (
 				<Menu.Group>
 					<Menu.Item destructive disabled={ !! deleteBlocked } onClick={ confirmDelete }>
 						<TrashIcon />

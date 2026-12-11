@@ -1,16 +1,24 @@
 import { clsx } from 'clsx';
-import { useId } from 'react';
+import { isValidElement, useId } from 'react';
 import { MarqueeLabel } from '../marquee-label';
 import * as Popover from '../popover';
 import styles from './style.module.css';
-import type { ComponentProps, ComponentType, KeyboardEvent, ReactNode, Ref } from 'react';
+import type {
+	ComponentProps,
+	ComponentType,
+	KeyboardEvent,
+	ReactElement,
+	ReactNode,
+	Ref,
+} from 'react';
 
 export interface Command {
 	value: string;
 	label: string;
-	description?: string;
+	description?: ReactNode;
+	excerpt?: string;
 	trailing?: ReactNode;
-	icon: ComponentType< { className?: string } >;
+	icon: ComponentType< { className?: string } > | ReactElement;
 	disabled?: boolean;
 }
 
@@ -41,7 +49,10 @@ export function handleCommandKey(
 	onHighlight: ( value: string ) => void,
 	onSelect: ( value: string ) => void
 ) {
-	const typing = event.target instanceof HTMLTextAreaElement;
+	const typing =
+		event.target instanceof HTMLTextAreaElement ||
+		( event.target instanceof HTMLElement &&
+			event.target.getAttribute( 'contenteditable' ) === 'true' );
 	const items = enabledItems( groups );
 	const active = getActiveCommand( groups, value );
 	if ( ! active ) {
@@ -56,7 +67,8 @@ export function handleCommandKey(
 	if ( target ) {
 		event.preventDefault();
 		onHighlight( target.value );
-		const listId = event.currentTarget.getAttribute( 'aria-controls' ) ?? event.currentTarget.id;
+		const control = typing ? ( event.target as HTMLElement ) : event.currentTarget;
+		const listId = control.getAttribute( 'aria-controls' ) ?? control.id;
 		document
 			.getElementById( `${ listId }-${ target.value }` )
 			?.scrollIntoView?.( { block: 'nearest' } );
@@ -73,8 +85,7 @@ export function handleCommandKey(
 /**
  * A list of commands that always highlights one of them. It takes focus, or a
  * text field drives it through `handleCommandKey`; only the keyboard scrolls
- * it. `sm` rows (32px, inline descriptions) suit sheets, and
- * `default` rows use regular button sizing, with descriptions at the end.
+ * it. Descriptions follow their label in sheets and align to the end in the command palette.
  */
 export function CommandList( {
 	label,
@@ -84,8 +95,7 @@ export function CommandList( {
 	onSelect,
 	listRef,
 	id: listId,
-	size = 'sm',
-	radius = 'default',
+	layout,
 	empty,
 	className,
 }: {
@@ -97,8 +107,7 @@ export function CommandList( {
 	onSelect: ( value: string ) => void;
 	listRef?: Ref< HTMLDivElement >;
 	id?: string;
-	size?: 'sm' | 'default';
-	radius?: 'default' | 'control' | 'menu';
+	layout?: 'palette';
 	empty?: ReactNode;
 	className?: string;
 } ) {
@@ -116,8 +125,7 @@ export function CommandList( {
 			tabIndex={ 0 }
 			aria-label={ label }
 			aria-activedescendant={ active ? optionId( active.value ) : undefined }
-			data-size={ size }
-			data-radius={ radius }
+			data-layout={ layout }
 			className={ clsx( styles.list, className ) }
 			onKeyDown={ ( event ) =>
 				handleCommandKey( event, groups, active?.value, onHighlight, onSelect )
@@ -132,22 +140,37 @@ export function CommandList( {
 						</div>
 					) : null }
 					{ group.items.map(
-						( { value, label: itemLabel, description, trailing, icon: Icon, disabled } ) => (
+						( {
+							value,
+							label: itemLabel,
+							description,
+							excerpt,
+							trailing,
+							icon: Icon,
+							disabled,
+						} ) => (
 							<div
 								key={ value }
 								id={ optionId( value ) }
 								role="option"
 								data-marquee-row
+								data-has-excerpt={ excerpt ? '' : undefined }
 								aria-selected={ value === active?.value }
 								aria-disabled={ disabled || undefined }
 								data-highlighted={ value === active?.value ? '' : undefined }
 								data-disabled={ disabled ? '' : undefined }
-								className={ size === 'default' ? styles.menuItem : styles.item }
+								className={ layout === 'palette' ? styles.menuItem : styles.item }
 								onPointerMove={ () => ! disabled && onHighlight( value, 'pointer' ) }
 								onMouseDown={ ( event ) => event.preventDefault() }
 								onClick={ () => ! disabled && onSelect( value ) }
 							>
-								<Icon className={ styles.icon } />
+								{ isValidElement( Icon ) ? (
+									<span className={ styles.icon } data-icon="inline-start" aria-hidden="true">
+										{ Icon }
+									</span>
+								) : (
+									<Icon className={ styles.icon } />
+								) }
 								{ description ? (
 									<span className={ styles.text }>
 										<span className={ styles.label }>{ itemLabel }</span>
@@ -156,6 +179,7 @@ export function CommandList( {
 								) : (
 									<span className={ styles.label }>{ itemLabel }</span>
 								) }
+								{ excerpt && <span className={ styles.excerpt }>{ excerpt }</span> }
 								{ trailing }
 							</div>
 						)
@@ -172,25 +196,33 @@ export function CommandList( {
  */
 export function CommandSheet( {
 	anchor,
+	container,
+	sideOffset,
+	popupClassName,
 	initialFocus,
 	finalFocus,
 	children,
 	...list
-}: ComponentProps< typeof CommandList > & {
-	anchor: ComponentProps< typeof Popover.Popup >[ 'anchor' ];
-	initialFocus?: ComponentProps< typeof Popover.Popup >[ 'initialFocus' ];
-	finalFocus?: ComponentProps< typeof Popover.Popup >[ 'finalFocus' ];
-	children?: ReactNode;
-} ) {
+}: ComponentProps< typeof CommandList > &
+	Pick<
+		ComponentProps< typeof Popover.Popup >,
+		'container' | 'sideOffset' | 'initialFocus' | 'finalFocus'
+	> & {
+		anchor: ComponentProps< typeof Popover.Popup >[ 'anchor' ];
+		popupClassName?: string;
+		children?: ReactNode;
+	} ) {
 	return (
 		<Popover.Popup
 			variant="commands"
 			side="top"
 			anchor={ anchor }
+			container={ container }
+			sideOffset={ sideOffset }
 			initialFocus={ initialFocus }
 			finalFocus={ finalFocus }
 			aria-label={ list.label }
-			className={ styles.sheet }
+			className={ clsx( styles.sheet, popupClassName ) }
 		>
 			<CommandList { ...list } />
 			{ children }

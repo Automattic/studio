@@ -1,13 +1,12 @@
 import {
-	AnnotateIcon,
-	GaugeIcon,
+	UsageGaugeIcon,
 	MessageSquareTextIcon,
+	ModelsIcon,
 	PanelRightIcon,
 	PaperclipIcon,
 	PlayIcon,
-	ProvidersIcon,
+	SelectIcon,
 	SkillsIcon,
-	SlidersHorizontalIcon,
 	SparklesIcon,
 	SquareIcon,
 	SquarePenIcon,
@@ -21,42 +20,50 @@ import type { SkillSlashCommand } from '@studio/agent/protocol/slash-commands';
 import type { Command, CommandGroup } from '@studio/ds';
 import type { ComponentType } from 'react';
 
-const COMMAND_ICONS: Partial< Record< string, ComponentType< { className?: string } > > > = {
+type IconMap = Partial< Record< string, ComponentType< { className?: string } > > >;
+
+const SKILL_ICONS = new Map(
+	Object.entries( {
+		annotate: SelectIcon,
+		taxonomist: TagIcon,
+		'need-for-speed': UsageGaugeIcon,
+		'rank-me-up': TrendingUpIcon,
+		liberate: UnlockIcon,
+		'create-skill': SkillsIcon,
+		feedback: MessageSquareTextIcon,
+	} )
+);
+
+const COMMAND_ICONS: IconMap = {
 	'add-files': PaperclipIcon,
 	start: PlayIcon,
 	stop: SquareIcon,
-	annotate: AnnotateIcon,
-	taxonomist: TagIcon,
-	'need-for-speed': GaugeIcon,
-	'rank-me-up': TrendingUpIcon,
-	liberate: UnlockIcon,
-	'create-skill': SkillsIcon,
-	feedback: MessageSquareTextIcon,
-	'auto-start': PlayIcon,
+	annotate: SelectIcon,
+	auto: UnlockIcon,
 	panel: PanelRightIcon,
-	'connect-provider': ProvidersIcon,
-	model: SlidersHorizontalIcon,
+	'connect-provider': ModelsIcon,
+	model: ModelsIcon,
 	local: PlayIcon,
 	new: SquarePenIcon,
 };
 
+export function getSkillIcon( name: string ) {
+	return SKILL_ICONS.get( name ) ?? SkillsIcon;
+}
+
 // The composer's own actions, offered next to the skills.
 export function getComposerCommands( {
-	canAutoStart,
-	autoStartOn,
+	canAutoMode = false,
+	autoModeOn = false,
 	canChooseModel,
-	environment,
-	canChangeEnvironment,
 	panelCommand,
 	siteCommand,
 	canAnnotate,
 	canStartNewChat,
 }: {
-	canAutoStart: boolean;
-	autoStartOn: boolean;
+	canAutoMode?: boolean;
+	autoModeOn?: boolean;
 	canChooseModel: boolean;
-	environment: 'local' | 'live';
-	canChangeEnvironment: boolean;
 	panelCommand?: SkillSlashCommand;
 	siteCommand?: 'start' | 'stop';
 	canAnnotate?: boolean;
@@ -82,7 +89,7 @@ export function getComposerCommands( {
 					{
 						name: 'annotate',
 						displayName: __( 'Annotate' ),
-						description: __( 'Point or draw to suggest a change.' ),
+						description: __( 'Point out a change on the preview.' ),
 					},
 			  ]
 			: [] ),
@@ -91,17 +98,25 @@ export function getComposerCommands( {
 					{
 						name: siteCommand,
 						displayName: siteCommand === 'start' ? __( 'Start site' ) : __( 'Stop site' ),
-						description: siteCommand === 'start' ? __( 'Start this site.' ) : '',
+						description: '',
 					},
 			  ]
 			: [] ),
-		...( canAutoStart && ! autoStartOn
+		...( canAutoMode
 			? [
-					{
-						name: 'auto-start',
-						displayName: __( 'Auto-start' ),
-						description: __( 'Start stopped sites when you send a chat message.' ),
-					},
+					autoModeOn
+						? {
+								name: 'auto',
+								displayName: __( 'Turn off Auto (ask for confirmations)' ),
+								description: __( 'Ask before deleting or replacing work you didn’t ask for.' ),
+						  }
+						: {
+								name: 'auto',
+								displayName: __( 'Turn on Auto (skip confirmations)' ),
+								description: __(
+									'Act without asking, unless it could expose secrets or harm your computer.'
+								),
+						  },
 			  ]
 			: [] ),
 		...( panelCommand ? [ panelCommand ] : [] ),
@@ -110,72 +125,49 @@ export function getComposerCommands( {
 					{
 						name: 'model',
 						displayName: __( 'Choose model' ),
-						description: __( 'Select a model for this chat.' ),
+						description: __( 'For this chat.' ),
 					},
 			  ]
 			: [] ),
 		{
 			name: 'connect-provider',
-			displayName: __( 'Connect AI providers' ),
-			description: __( 'Choose what powers chat in WordPress Studio.' ),
+			displayName: __( 'Add models…' ),
+			description: __( 'Use a subscription or API key.' ),
 		},
-		...( canChangeEnvironment && environment === 'live'
-			? [
-					{
-						name: 'local',
-						displayName: __( 'Work on local site' ),
-						description: __( 'Work on the local site on your computer.' ),
-					},
-			  ]
-			: [] ),
 	];
 }
 
 // The add menu offers common actions; a `/fragment` also finds utility commands.
 export function getCommandGroups( {
-	addOpen,
-	commands,
 	skills,
-	userSkills = [],
 	matches,
 	searching = false,
-	isDisabled,
 }: {
-	addOpen: boolean;
-	commands: SkillSlashCommand[];
 	skills: SkillSlashCommand[];
-	// The ones among `skills` that are the user's own.
-	userSkills?: SkillSlashCommand[];
 	matches: SkillSlashCommand[];
 	searching?: boolean;
-	isDisabled: ( name: string ) => boolean;
 } ): CommandGroup[] {
 	const isSkill = ( command: SkillSlashCommand ) =>
 		skills.some( ( skill ) => skill.name === command.name );
 	const toCommand = ( command: SkillSlashCommand ): Command => {
-		const userSkill = userSkills.find( ( skill ) => skill === command );
+		const skill = isSkill( command );
 		return {
 			value: command.name,
 			label: command.displayName ?? command.name,
-			description: command.description,
-			icon: userSkill ? SkillsIcon : COMMAND_ICONS[ command.name ] ?? SparklesIcon,
-			disabled: isDisabled( command.name ),
+			description: skill ? command.description : undefined,
+			icon: skill ? getSkillIcon( command.name ) : COMMAND_ICONS[ command.name ] ?? SparklesIcon,
 		};
 	};
+	const actions = matches
+		.filter( ( command ) => ! isSkill( command ) )
+		.filter(
+			( command ) => searching || ! [ 'stop', 'panel', 'model', 'new' ].includes( command.name )
+		)
+		.map( toCommand );
+	const skillItems = matches.filter( isSkill ).map( toCommand );
 	return [
-		{
-			label: __( 'Commands' ),
-			items: ( addOpen ? commands : matches.filter( ( command ) => ! isSkill( command ) ) )
-				.filter(
-					( command ) => searching || ! [ 'stop', 'panel', 'model', 'new' ].includes( command.name )
-				)
-				.map( toCommand ),
-		},
-		{
-			label: __( 'Skills' ),
-			heading: addOpen ? __( 'Skills' ) : undefined,
-			items: ( addOpen ? skills : matches.filter( isSkill ) ).map( toCommand ),
-		},
+		{ label: __( 'Commands' ), items: actions },
+		{ label: __( 'Skills' ), heading: __( 'Skills' ), items: skillItems },
 	];
 }
 
@@ -190,7 +182,7 @@ export function applyCommandToDraft(
 ): { text: string; cursor: number } | null {
 	const before = value.slice( 0, selectionStart );
 	const after = value.slice( selectionEnd );
-	const fragment = /(?:^|\s)(\/[\w-]*)$/.exec( before );
+	const fragment = /(?:^|\s)([/$][\w-]*)$/.exec( before );
 	const prefix = fragment ? before.slice( 0, -fragment[ 1 ].length ) : before;
 	if ( isSkill ) {
 		const command = `${ prefix && ! /\s$/.test( prefix ) ? ' ' : '' }/${ name }${

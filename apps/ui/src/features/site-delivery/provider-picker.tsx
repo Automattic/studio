@@ -6,32 +6,23 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from '@studio/ds';
+import { MapPinIcon, PlugsConnectedIcon } from '@studio/ds/icons';
 import { getProvider, getProviderSites, type SitesProviderId } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { ProviderBetaBadge } from '@/features/account';
-import { ConnectSiteIcon } from './connection-icons';
-import { DestinationIcon } from './destination-icon';
+import { createStoredValue } from '@/lib/stored-map';
 import { ProviderLogo } from './provider-logo';
 import styles from './style.module.css';
 import type { ComponentProps } from 'react';
 
-const LAST_PROVIDER_KEY = 'studio-last-publish-provider';
+const lastProvider = createStoredValue< string >( 'studio-last-publish-provider' );
 export function rememberPublishProvider( provider: SitesProviderId ) {
-	try {
-		localStorage.setItem( LAST_PROVIDER_KEY, provider );
-	} catch {
-		/* Storage can be unavailable. */
-	}
+	lastProvider.set( provider );
 }
 // The provider Publish opens on: the last one used, when connected, or else the first connected one
 // that can start a site, rather than one that only connects sites the user already has.
 export function defaultPublishProvider( connected: SitesProviderId[] ) {
-	let last: string | null = null;
-	try {
-		last = localStorage.getItem( LAST_PROVIDER_KEY );
-	} catch {
-		/* Use descriptor order. */
-	}
+	const last = lastProvider.get();
 	return (
 		connected.find( ( id ) => id === last ) ??
 		connected.find( ( id ) => getProviderSites( id ).newSite )
@@ -82,10 +73,10 @@ export function ProviderPicker( {
 				aria-description={ selected.label }
 			>
 				<span className={ styles.destinationRowIcon }>
-					<DestinationIcon />
+					<MapPinIcon />
 				</span>
 				<span className={ styles.accessTriggerLabel }>{ __( 'Destination' ) }</span>
-				<span className={ styles.accessTriggerEnd }>
+				<span className={ styles.accessTriggerEnd } data-icon="inline-end">
 					<SelectValue className={ styles.selectedProviderValue }>
 						<ProviderLogo provider={ selectedProvider } compact />
 						{ selected.label }
@@ -112,7 +103,7 @@ export function ProviderPicker( {
 					<SelectItem
 						value={ existingSite.value }
 						label={ existingSite.label }
-						icon={ <ConnectSiteIcon /> }
+						icon={ <PlugsConnectedIcon /> }
 						description={ existingSite.description }
 						aria-label={ existingSite.label }
 						aria-description={ existingSite.description }

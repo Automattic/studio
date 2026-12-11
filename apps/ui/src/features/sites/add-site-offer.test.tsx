@@ -49,7 +49,7 @@ describe( 'site creation', () => {
 				backup: { path: '/tmp/backup/example.com.zip', name: 'example.com.zip' },
 			} )
 		);
-		const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		expect( await within( dialog ).findByText( 'example.com.zip' ) ).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: 'Add site' } ) ).toBeVisible();
 		expect( connector.createSite ).not.toHaveBeenCalled();
@@ -76,7 +76,9 @@ describe( 'site creation', () => {
 				await screen.findByRole( 'button', { name: 'Site menu' } );
 				expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 			} else {
-				expect( await screen.findByRole( 'dialog', { name: 'Add site' } ) ).toBeInTheDocument();
+				expect(
+					await screen.findByRole( 'dialog', { name: 'Add a WordPress' } )
+				).toBeInTheDocument();
 			}
 		}
 	);
@@ -86,22 +88,22 @@ describe( 'site creation', () => {
 		const connector = createFakeConnector();
 		connector.createSite.mockRejectedValueOnce( new Error( 'Creation failed' ) );
 		renderApp( { connector } );
-		const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		await openBlankSetup( dialog );
 		fireEvent.change( within( dialog ).getByLabelText( 'Site name' ), {
 			target: { value: 'New site' },
 		} );
-		const submit = within( dialog ).getByRole( 'button', { name: 'Add site' } );
+		const submit = within( dialog ).getByRole( 'button', { name: 'Create site' } );
 		await waitFor( () => expect( submit ).toBeEnabled() );
 		fireEvent.click( submit );
-		expect( await screen.findByText( 'Creation failed' ) ).toBeInTheDocument();
+		expect( await screen.findByText( 'Creation failed.' ) ).toBeInTheDocument();
 		expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'New site' );
 	} );
 
 	it( 'creates a real connector site and selects it after the registry refresh', async () => {
 		await resetAddSiteOffer();
 		const { connector } = renderApp( { connector: createFakeConnector() } );
-		const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		await openBlankSetup( dialog );
 		fireEvent.change( within( dialog ).getByLabelText( 'Site name' ), {
 			target: { value: 'New site' },
@@ -109,9 +111,9 @@ describe( 'site creation', () => {
 		await waitFor( () =>
 			expect( screen.getByLabelText( 'Site folder' ) ).toHaveAttribute( 'title', '/sites/New site' )
 		);
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Add site' } ) );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Create site' } ) );
 		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument()
 		);
 		expect( connector.createSite ).toHaveBeenCalledWith(
 			expect.objectContaining( { name: 'New site', path: '/sites/New site' } )
@@ -120,22 +122,31 @@ describe( 'site creation', () => {
 		expect( await screen.findByRole( 'button', { name: 'Actions for New site' } ) ).toBeEnabled();
 	} );
 
-	it.each( [ false, true ] )(
-		'creates a site from its sidebar group (pinned: %s)',
-		async ( pinned ) => {
-			localStorage.setItem( 'studio-ui-sidebar-group-pinned', 'false' );
-			localStorage.setItem( 'studio-ui-sidebar-group-sites', 'false' );
+	it.each( [ 'sites', 'pinned', 'custom-client' ] )(
+		'creates a site from its sidebar group (%s)',
+		async ( groupId ) => {
+			localStorage.setItem( `studio-ui-sidebar-group-${ groupId }`, 'false' );
 			const { connector } = renderApp( {
 				connector: createFakeConnector( {
 					sites: [ mySite() ],
-					preferences: { sidebarPins: [ 'site:one' ] },
+					preferences: {
+						sidebarPins: [ 'site:one' ],
+						sidebarSections: [ { id: 'client', name: 'Client A', siteIds: [] } ],
+					},
 				} ),
 			} );
 			await screen.findByRole( 'button', { name: 'Site menu' } );
 			fireEvent.click(
-				screen.getByRole( 'button', { name: pinned ? 'Add pinned site' : 'Add site' } )
+				screen.getByRole( 'button', {
+					name:
+						groupId === 'custom-client'
+							? 'Add site to Client A'
+							: groupId === 'pinned'
+							? 'Add pinned site'
+							: 'Add site',
+				} )
 			);
-			const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+			const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 			await openBlankSetup( dialog );
 			fireEvent.change( within( dialog ).getByLabelText( 'Site name' ), {
 				target: { value: 'New site' },
@@ -146,9 +157,11 @@ describe( 'site creation', () => {
 					'/sites/New site'
 				)
 			);
-			fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Add site' } ) );
+			fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Create site' } ) );
 			await waitFor( () =>
-				expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+				expect(
+					screen.queryByRole( 'dialog', { name: 'Add a WordPress' } )
+				).not.toBeInTheDocument()
 			);
 			expect( connector.createSite ).toHaveBeenCalledWith(
 				expect.objectContaining( { name: 'New site', path: '/sites/New site' } )
@@ -158,18 +171,21 @@ describe( 'site creation', () => {
 			}`;
 			await waitFor( () =>
 				expect( connector.state.preferences.sidebarPins ).toEqual(
-					pinned ? [ 'site:one', created ] : [ 'site:one' ]
+					groupId === 'pinned' ? [ 'site:one', created ] : [ 'site:one' ]
 				)
 			);
 			expect( await screen.findByRole( 'button', { name: 'Site menu' } ) ).toBeInTheDocument();
 			await waitFor( () =>
-				expect(
-					localStorage.getItem(
-						pinned ? 'studio-ui-sidebar-group-pinned' : 'studio-ui-sidebar-group-sites'
-					)
-				).toBe( 'true' )
+				expect( localStorage.getItem( `studio-ui-sidebar-group-${ groupId }` ) ).toBe( 'true' )
 			);
-			expect( screen.getByRole( 'button', { name: 'New site' } ) ).toBeVisible();
+			expect(
+				within(
+					screen.getByRole( 'group', {
+						name:
+							groupId === 'custom-client' ? 'Client A' : groupId === 'pinned' ? 'Pinned' : 'Sites',
+					} )
+				).getByRole( 'button', { name: 'New site' } )
+			).toBeVisible();
 			expect( screen.getByRole( 'button', { name: 'Add pinned site' } ) ).toBeVisible();
 		}
 	);
@@ -188,7 +204,7 @@ describe( 'site creation', () => {
 		).not.toBeInTheDocument();
 		act( () => connector.emit( 'onToggleSidebar' ) );
 		act( () => connector.emit( 'onAddSite' ) );
-		const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		expect(
 			await within( dialog ).findByRole( 'button', { name: 'Start with Blank site' } )
 		).toBeVisible();
@@ -225,7 +241,7 @@ describe( 'site creation', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Change…' } ) );
 		await waitFor( () => expect( connector.selectSiteFolder ).toHaveBeenCalled() );
 		await waitFor( () =>
-			expect( within( dialog ).getByRole( 'button', { name: 'Add site' } ) ).toBeEnabled()
+			expect( within( dialog ).getByRole( 'button', { name: 'Create site' } ) ).toBeEnabled()
 		);
 		expect( screen.getByLabelText( 'Site folder' ) ).toHaveAttribute( 'title', '/sites/New site' );
 	} );
@@ -250,13 +266,13 @@ describe( 'site creation', () => {
 		await waitFor( () =>
 			expect( screen.getByLabelText( 'Site folder' ) ).toHaveAttribute( 'title', '/sites/my-site' )
 		);
-		const addButton = within( dialog ).getByRole( 'button', { name: 'Add site' } );
+		const addButton = within( dialog ).getByTestId( 'create-site-submit' );
 		expect( addButton ).toBeDisabled();
 		fireEvent.click( addButton );
 		await waitFor( () =>
 			expect(
 				screen.getByText(
-					'This folder is already associated with another Studio site. Choose a different local folder.'
+					'Another WordPress Studio site already uses this folder. Choose a different local folder.'
 				)
 			).toBeVisible()
 		);

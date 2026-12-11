@@ -1,7 +1,7 @@
 {
 	"$schema": "../../../../tools/capture-harness/schemas/script.schema.json",
 	"name": "first-run",
-	"description": "First launch, signed out: the welcome dialog, Add site, creating a site, and the orientation guide",
+	"description": "First launch, signed out: the welcome dialog, Add site, and the site setup form",
 	"scene": "moire",
 	"look": "docs",
 	"firstRun": true,
@@ -52,7 +52,10 @@
 		{
 			"name": "add-site",
 			"description": "Add site dialog: New / Connect / Import, Blueprint categories, and the Blueprints library",
-			"meta": { "pages": [ "sites.md", "blueprints/index.md" ], "replaces": [ "2025/01/add-a-site.png" ] },
+			"meta": {
+				"pages": [ "sites.md", "blueprints/index.md" ],
+				"replaces": [ "2025/01/add-a-site.png" ]
+			},
 			"steps": [
 				{
 					"helper": "openAddSite"
@@ -78,8 +81,11 @@
 		},
 		{
 			"name": "blueprints-library",
-			"description": "Add site → Blueprints → Business category",
-			"meta": { "pages": [ "blueprints/index.md" ], "replaces": [ "2025/10/blueprints-library.png" ] },
+			"description": "Add site → Blueprints → Store category",
+			"meta": {
+				"pages": [ "blueprints/index.md" ],
+				"replaces": [ "2025/10/blueprints-library.png" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -88,7 +94,7 @@
 							"name": "Ways to add a site"
 						},
 						"role": "tab",
-						"name": "Business",
+						"name": "Store",
 						"exact": true
 					}
 				},
@@ -113,8 +119,11 @@
 		},
 		{
 			"name": "blueprint-details",
-			"description": "A Blueprint’s details, with Preview in browser and Use Blueprint",
-			"meta": { "pages": [ "blueprints/index.md" ], "replaces": [ "2025/10/create-site-from-blueprint.png" ] },
+			"description": "A Blueprint’s details, with its screenshot, Preview in browser and Add site",
+			"meta": {
+				"pages": [ "blueprints/index.md" ],
+				"replaces": [ "2025/10/create-site-from-blueprint.png" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -159,7 +168,7 @@
 							"name": "Ways to add a site"
 						},
 						"role": "tab",
-						"name": "Business",
+						"name": "Store",
 						"exact": true
 					}
 				}
@@ -176,7 +185,7 @@
 		},
 		{
 			"name": "add-site-connect",
-			"description": "Add site → Connect, signed out: Connect to an existing WordPress",
+			"description": "Add site → Connect, signed out: Connect an existing WordPress",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{
@@ -193,7 +202,7 @@
 				{
 					"waitFor": {
 						"role": "heading",
-						"name": "Connect to an existing WordPress"
+						"name": "Connect an existing WordPress"
 					}
 				}
 			]
@@ -201,7 +210,10 @@
 		{
 			"name": "add-site-import",
 			"description": "Add site → Import: Drop your file here / Choose file, for Blueprints, backups and WordPress exports",
-			"meta": { "pages": [ "import-export.md", "blueprints/index.md" ], "replaces": [ "2025/01/add-a-site-1.png" ] },
+			"meta": {
+				"pages": [ "import-export.md", "blueprints/index.md" ],
+				"replaces": [ "2025/01/add-a-site-1.png" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -265,7 +277,10 @@
 		{
 			"name": "create-site-advanced",
 			"description": "Add site form → Advanced (WordPress and PHP versions, File access, WordPress credentials, Domain name and HTTPS)",
-			"meta": { "pages": [ "sites.md", "php-runtimes.md" ], "replaces": [ "2025/01/create-site-advanced.png" ] },
+			"meta": {
+				"pages": [ "sites.md", "php-runtimes.md" ],
+				"replaces": [ "2025/01/create-site-advanced.png" ]
+			},
 			"steps": [
 				{
 					"click": {
@@ -330,47 +345,6 @@
 						"role": "textbox",
 						"name": "Site name"
 					}
-				}
-			}
-		},
-		{
-			"name": "orientation-guide",
-			"description": "Orientation guide, page 1, shown after the first site is created",
-			"meta": { "pages": [ "index.md" ] },
-			"steps": [
-				{
-					"click": {
-						"role": "button",
-						"name": "Add site",
-						"exact": true,
-						"within": {
-							"role": "dialog",
-							"has": {
-								"role": "textbox",
-								"name": "Site name"
-							}
-						}
-					}
-				},
-				{
-					"waitFor": {
-						"role": "dialog",
-						"name": "Welcome to WordPress Studio"
-					},
-					"timeout": 180000
-				},
-				{
-					"waitFor": {
-						"css": "button[aria-label=\"Stop My WordPress Website\"]",
-						"first": true
-					},
-					"timeout": 120000
-				}
-			],
-			"capture": {
-				"target": {
-					"role": "dialog",
-					"name": "Welcome to WordPress Studio"
 				}
 			}
 		}

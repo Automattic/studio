@@ -47,7 +47,9 @@ export class JetpackValidator extends ImportExportEventEmitter implements Valida
 				extractedBackup.sqlFiles.push( fullPath );
 			} else if (
 				file.startsWith( 'wp-content/' ) &&
-				! file.startsWith( 'wp-content/database/' )
+				! file.startsWith( 'wp-content/database/' ) &&
+				// Jetpack's firewall, written for the remote server's paths.
+				! file.startsWith( 'wp-content/jetpack-waf/' )
 			) {
 				extractedBackup.wpContentFiles.push( fullPath );
 			} else if ( file === 'studio.json' || file === 'meta.json' ) {

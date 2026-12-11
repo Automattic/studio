@@ -18,8 +18,7 @@ export const sshProvider: Provider< undefined, SshSite > = {
 	id: 'ssh',
 	label: 'SSH',
 	beta: true,
-	description: () =>
-		__( 'Push to and pull from a WordPress site on any server you reach over SSH.' ),
+	description: () => __( 'Sync your site with your own server.' ),
 	icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg>',
 	sites: {
 		summary: () => __( 'A WordPress site on your own server.' ),
@@ -63,10 +62,7 @@ export const sshProvider: Provider< undefined, SshSite > = {
 		},
 		intro: {
 			title: () => __( 'Publish over SSH' ),
-			description: () =>
-				__(
-					'Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.'
-				),
+			description: () => __( 'Push and pull changes using your SSH key. The server must run PHP.' ),
 		},
 		describe: ( site ) => {
 			const target = parseSshAddress( site.id );
@@ -80,5 +76,7 @@ export const sshProvider: Provider< undefined, SshSite > = {
 				links: [],
 			};
 		},
+		// The agent changes the site over SSH, with WP-CLI and its files.
+		live: () => true,
 	},
 };

@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { getProvider } from './registry';
 import type { ConnectMethod, FormSchema, ProviderId } from './types';
 
@@ -13,6 +14,9 @@ export interface FormField {
 	required: boolean;
 	// An error message for the value, or undefined when it is valid.
 	validate( value: string ): string | undefined;
+	// The value as the provider stores it, such as a pasted token without its line breaks; one
+	// the schema rejects comes back as given.
+	clean( value: string ): string;
 }
 
 // The provider's method with that id, or its first.
@@ -22,6 +26,27 @@ export function getConnectMethod( provider: ProviderId, id?: string ): ConnectMe
 		throw new Error( `${ provider } has no account to connect` );
 	}
 	return methods.find( ( method ) => method.id === id ) ?? methods[ 0 ];
+}
+
+export function getProviderAccountLabel(
+	id: ProviderId,
+	connection?: string | { connected: false } | { connected: true; method?: string }
+) {
+	const method =
+		typeof connection === 'string'
+			? connection
+			: connection?.connected
+			? connection.method
+			: undefined;
+	if ( id === 'openai' ) {
+		if ( method === 'chatgpt' ) return __( 'ChatGPT' );
+		if ( method === 'api-key' ) return __( 'OpenAI API' );
+	}
+	if ( id === 'xai' ) {
+		if ( method === 'grok' ) return __( 'Grok Build' );
+		if ( method === 'api-key' ) return __( 'xAI API' );
+	}
+	return getProvider( id ).label;
 }
 
 // Whether only a process on the user's computer can connect with the method: a sign-in that comes
@@ -51,6 +76,10 @@ export function getFormFields( input: FormSchema ): FormField[] {
 			validate: ( value ) => {
 				const result = schema.safeParse( value );
 				return result.success ? undefined : result.error.issues[ 0 ]?.message;
+			},
+			clean: ( value ) => {
+				const result = schema.safeParse( value );
+				return result.success ? result.data : value;
 			},
 		};
 	} );

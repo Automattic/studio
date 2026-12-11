@@ -215,7 +215,6 @@ export function CertificateTrustNotice() {
 			<span className={ styles.helpAction }>
 				<Button
 					type="button"
-					variant="outline"
 					disabled={ trustCertificate.isPending }
 					onClick={ () => trustCertificate.mutate() }
 				>

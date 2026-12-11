@@ -19,7 +19,10 @@ import {
 	connectAgentApp as connectAgentAppToStudio,
 	detectAgentApps,
 } from '@studio/common/lib/connect-agent-app';
-import { startProviderConnect as startConnect } from '@studio/common/lib/provider-connect';
+import {
+	cancelProviderConnect as cancelConnect,
+	startProviderConnect as startConnect,
+} from '@studio/common/lib/provider-connect';
 import { getInstructionsLengthBucket } from '@studio/common/lib/record-tracks-event';
 import {
 	detectInstalledAppsWithDefaultBrowser,
@@ -107,7 +110,6 @@ export async function getWapuuScore(): Promise< number | undefined > {
 	return ( await readDesktopState() ).wapuuScore;
 }
 
-// Agentic UI onboarding state (orientation guide seen-state, migration marker).
 export async function getOnboardingHints(): Promise< OnboardingHints > {
 	return readOnboardingHints();
 }
@@ -141,6 +143,14 @@ export async function startProviderConnect(
 	method: string
 ) {
 	return startConnect( getProviderServices( parseProviderId( requested ) ), method );
+}
+
+export async function cancelProviderConnect(
+	_event: IpcMainInvokeEvent,
+	requested: string,
+	attemptId: string
+) {
+	cancelConnect( parseProviderId( requested ), attemptId );
 }
 
 export async function connectAiProvider(

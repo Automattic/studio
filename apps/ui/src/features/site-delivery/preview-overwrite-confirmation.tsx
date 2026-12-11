@@ -25,37 +25,33 @@ export function PreviewOverwriteConfirmation( {
 	const { overwrite, confirmOverwrite, canUpdate, pending } = preview;
 	if ( ! overwrite ) return null;
 	return (
-		<AlertDialog open onOpenChange={ ( next ) => ! next && ! pending && onCancel() }>
-			<DialogContent
-				layout="confirmation"
-				initialFocus={ cancel }
-				finalFocus={ returnFocus }
-				closeButtonDisabled={ pending }
-			>
+		<AlertDialog open onOpenChange={ ( next ) => ! next && onCancel() }>
+			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ returnFocus }>
 				<DialogHeader>
 					<DialogTitle>
-						{ overwrite.unknown
-							? __( 'Replace preview contents?' )
-							: __( 'Replace preview changes?' ) }
-					</DialogTitle>
-					<DialogDescription>
 						{ sprintf(
-							overwrite.unknown
-								? __(
-										'Studio can’t tell whether anyone edited %s. Updating the preview will replace it with your local site.'
-								  )
-								: __( 'Changes on %s will be replaced with your local files and database.' ),
+							/* translators: %s: preview hostname. */ __( 'Replace %s?' ),
 							getSnapshotHostname( overwrite.snapshot )
 						) }
+					</DialogTitle>
+					<DialogDescription>
+						{ overwrite.unknown
+							? __(
+									'WordPress Studio couldn’t check for changes on this preview. Replacing it will overwrite its files and database with your local copy.'
+							  )
+							: __(
+									'Your local files and database will replace the changes made on this preview.'
+							  ) }
 					</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
-					<Button ref={ cancel } variant="outline" disabled={ pending } onClick={ onCancel }>
+					<Button ref={ cancel } disabled={ pending } onClick={ onCancel }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button
-						variant="accent"
+						variant="destructive"
 						disabled={ ! canUpdate }
+						loadingMode="replace"
 						loading={ pending }
 						onClick={ () => void confirmOverwrite() }
 					>

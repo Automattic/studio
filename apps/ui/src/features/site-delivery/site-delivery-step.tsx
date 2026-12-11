@@ -1,5 +1,5 @@
 import { ChevronLeftIcon } from '@studio/ds/icons';
-import { Button, Popover } from '@studio/ds';
+import { Popover, IconButton } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 
 import styles from './site-delivery-step.module.css';
@@ -18,24 +18,24 @@ export function SiteDeliveryStep( {
 	titleClassName?: string;
 	onBack?: () => void;
 	disabled?: boolean;
-	backButton: Ref< HTMLButtonElement >;
-	section: Ref< HTMLElement >;
+	backButton?: Ref< HTMLButtonElement >;
+	section?: Ref< HTMLElement >;
 	children: ReactNode;
 } ) {
 	return (
 		<section className={ styles.step } ref={ section }>
 			{ onBack && (
 				<header className={ styles.header }>
-					<Button
+					<IconButton
 						ref={ backButton }
-						aria-label={ __( 'Back' ) }
+						label={ __( 'Back' ) }
 						variant="outline"
-						size="icon-sm"
+						icon={ <ChevronLeftIcon /> }
+						tooltip={ false }
+						focusableWhenDisabled={ false }
 						disabled={ disabled }
 						onClick={ onBack }
-					>
-						<ChevronLeftIcon />
-					</Button>
+					/>
 					<Popover.Title className={ titleClassName }>{ title }</Popover.Title>
 				</header>
 			) }

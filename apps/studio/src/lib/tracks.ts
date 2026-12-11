@@ -1,6 +1,7 @@
 import { app } from 'electron';
+import { isTestEnvironment } from '@studio/common/lib/analytics-environment';
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
-import { getOrCreateAnalyticsInstallId, isAnalyticsOptedOut } from '@studio/common/lib/install';
+import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import {
 	__recordTracksEvent,
 	type TracksEventName,
@@ -46,10 +47,11 @@ export async function recordTracksEvent(
 		return;
 	}
 
-	const installId = await getOrCreateAnalyticsInstallId();
-	__recordTracksEvent(
-		event,
-		{ type: 'anon', id: installId },
-		{ ...( await commonProps() ), ...props }
-	);
+	// `is_test` goes last so no caller, the renderer included, can override it.
+	const identified = await identifyTracksEvent( {
+		...( await commonProps() ),
+		...props,
+		is_test: isTestEnvironment(),
+	} );
+	__recordTracksEvent( event, identified.identity, identified.props );
 }

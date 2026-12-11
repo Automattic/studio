@@ -1,23 +1,36 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { runStudioAgentTurn } from '@studio/agent/node/runtime';
+import { holdAiSession } from '@studio/agent/node/sessions/manage';
 import { resolveResumeSessionContext } from '@studio/agent/node/sessions/context';
 import {
 	createStudioSession,
 	listStudioSessionFiles,
 	openStudioSession,
 } from '@studio/agent/node/sessions/pi-session';
-import { persistSelectedAiProvider, readSelectedAiProvider } from '@studio/common/lib/ai-settings';
+import {
+	persistSelectedAiProvider,
+	readSelectedAiProvider,
+	describeAccount,
+} from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { updateConfig } from '@studio/common/lib/config/store';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { vi, type Mock } from 'vitest';
+import type { AskUserQuestion } from '@studio/agent/node';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
 import { JsonAdapter } from 'cli/ai/output-adapter';
+import { listCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { isProviderConnected } from 'cli/lib/providers';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { runCommand } from '../index';
+
+type AskUserCallback = ( questions: AskUserQuestion[] ) => Promise< Record< string, string > >;
 
 vi.mock( '@studio/common/lib/auth-token', () => ( {
 	readAuthToken: vi.fn(),
@@ -68,6 +81,10 @@ vi.mock( '@studio/agent/node/sessions/pi-session', () => ( {
 	listStudioSessionFiles: vi.fn(),
 } ) );
 vi.mock( 'cli/ai/sessions/replay', () => ( { replaySessionHistory: vi.fn() } ) );
+vi.mock( '@studio/agent/node/sessions/manage', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/agent/node/sessions/manage') >() ),
+	holdAiSession: vi.fn( () => vi.fn() ),
+} ) );
 vi.mock( '@studio/common/lib/well-known-paths', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/well-known-paths') >() ),
 	getSessionsDirectory: vi.fn(),
@@ -131,6 +148,64 @@ describe( 'AI runCommand — Desktop (JSON mode) provider default', () => {
 			'studio.user_prompt',
 			expect.objectContaining( { text: 'Make it warmer', reply, inputId: expect.any( String ) } )
 		);
+	} );
+
+	it( 'acknowledges a correction only after the runtime consumes and records it', async () => {
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		const adapter = new JsonAdapter();
+		let finish!: () => void;
+		const result = new Promise< void >( ( resolve ) => {
+			finish = resolve;
+		} );
+		const steer = vi.fn().mockResolvedValue( true );
+		vi.mocked( runStudioAgentTurn ).mockReturnValueOnce( {
+			result,
+			interrupt: vi.fn(),
+			hasTool: () => true,
+			steer,
+		} );
+		const prompt = 'Check this image';
+		const command = runCommand( { adapter, initialMessage: prompt } );
+		await vi.waitFor( () => expect( adapter.onSteer ).toBeTypeOf( 'function' ) );
+		const image = {
+			id: 'img',
+			name: 'image.png',
+			size: 1,
+			mimeType: 'image/png' as const,
+			dataBase64: 'eA==',
+		};
+		const delivery = adapter.onSteer!( 'correction-id', { prompt, images: [ image ] } );
+		await vi.waitFor( () => expect( steer ).toHaveBeenCalled() );
+		const { onEvent } = vi.mocked( runStudioAgentTurn ).mock.calls.at( -1 )![ 1 ];
+		const session = await ( createStudioSession as Mock ).mock.results.at( -1 )!.value;
+		onEvent( { type: 'message_start', message: { role: 'user', content: prompt, timestamp: 1 } } );
+		expect( session.appendCustomEntry ).not.toHaveBeenCalledWith(
+			'studio.user_prompt',
+			expect.objectContaining( { source: 'steer' } )
+		);
+		onEvent( {
+			type: 'message_start',
+			message: {
+				role: 'user',
+				timestamp: 2,
+				content: [
+					{ type: 'text', text: prompt + '\n\n[Image resized to fit model limits]' },
+					{ type: 'image', mimeType: image.mimeType, data: image.dataBase64 },
+				],
+			},
+		} );
+		finish();
+		await command;
+		await expect( delivery ).resolves.toBe( true );
+		expect( session.appendCustomEntry ).toHaveBeenCalledWith(
+			'studio.user_prompt',
+			expect.objectContaining( {
+				text: prompt,
+				source: 'steer',
+				inputId: 'correction-id',
+			} )
+		);
+		expect( adapter.onSteer ).toBeNull();
 	} );
 
 	it( 'defaults to the wpcom provider on first run when none is configured', async () => {
@@ -225,6 +300,31 @@ describe( 'AI runCommand — resume by id restores session model', () => {
 
 		expect( runStudioAgentTurn ).toHaveBeenCalledTimes( 1 );
 		expect( resolveAiConnection ).toHaveBeenCalledWith( 'wpcom', 'strong', expect.anything() );
+	} );
+
+	it( 'leaves a recorded model the account has turned off', async () => {
+		( describeAccount as Mock ).mockReturnValue( {
+			connected: true,
+			models: [ { id: 'balanced' } ],
+		} );
+		( listStudioSessionFiles as Mock ).mockResolvedValue( [ '/sessions/session-1.jsonl' ] );
+		( openStudioSession as Mock ).mockResolvedValue( {
+			appendCustomEntry: vi.fn( () => 'entry-id' ),
+			getSessionId: () => 'resume-id-123',
+			getEntries: () => [ { type: 'model_change', id: 'e1', parentId: null, modelId: 'strong' } ],
+		} );
+
+		try {
+			await runCommand( {
+				adapter: new JsonAdapter(),
+				initialMessage: 'hello',
+				resumeSessionId: 'resume-id-123',
+			} );
+		} finally {
+			( describeAccount as Mock ).mockReturnValue( { connected: false } );
+		}
+
+		expect( resolveAiConnection ).toHaveBeenCalledWith( 'wpcom', 'balanced', expect.anything() );
 	} );
 } );
 
@@ -321,16 +421,15 @@ describe( 'AI runCommand — active site banner running state', () => {
 			activeSite: {
 				name: 'Live',
 				path: '',
-				remote: true,
+				remoteSite: 'wpcom:123',
 				url: 'https://example.wordpress.com',
-				wpcomSiteId: 123,
 			},
 		} );
 
 		expect( findSiteByFolder ).not.toHaveBeenCalled();
 		expect( isSiteRunning ).not.toHaveBeenCalled();
 		expect( dispatched().prompt ).toBe( 'hello' );
-		expect( dispatched().activeSite ).toMatchObject( { remote: true, wpcomSiteId: 123 } );
+		expect( dispatched().activeSite ).toMatchObject( { remoteSite: 'wpcom:123' } );
 	} );
 } );
 
@@ -660,5 +759,211 @@ describe( 'AI runCommand — a chat on a local server', () => {
 			} );
 		}
 		expect( JSON.stringify( calls ) ).not.toMatch( /gemma3|localhost/ );
+	} );
+} );
+
+describe( 'AI runCommand — session hold', () => {
+	beforeEach( () => {
+		vi.clearAllMocks();
+		( createStudioSession as Mock ).mockResolvedValue( {
+			appendCustomEntry: vi.fn( () => 'entry-id' ),
+			getSessionId: () => 'session-id',
+			getEntries: () => [],
+		} );
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+	} );
+
+	// Deleting the chat's own site mid-turn must not delete the session the turn writes to.
+	it( 'holds the session for the turn and releases it once a headless turn is over', async () => {
+		let releasedDuringTurn: boolean | undefined;
+		( runStudioAgentTurn as Mock ).mockImplementationOnce( () => {
+			const release = ( holdAiSession as Mock ).mock.results.at( -1 )!.value as Mock;
+			releasedDuringTurn = release.mock.calls.length > 0;
+			return { result: Promise.resolve(), interrupt: vi.fn(), hasTool: () => true };
+		} );
+
+		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'Delete this site' } );
+
+		expect( holdAiSession ).toHaveBeenCalledWith( 'session-id' );
+		expect( releasedDuringTurn ).toBe( false );
+		expect( ( holdAiSession as Mock ).mock.results.at( -1 )!.value ).toHaveBeenCalledOnce();
+	} );
+} );
+
+describe( 'AI runCommand — prompt checkpoints', () => {
+	let root: string;
+	let site: {
+		id: string;
+		name: string;
+		path: string;
+		port: number;
+		phpVersion: string;
+	};
+	let entries: unknown[];
+	let stdoutSpy: ReturnType< typeof vi.spyOn >;
+
+	const promptEntry = () =>
+		(
+			( createStudioSession as Mock ).mock.results.at( -1 )!.value as Promise< {
+				appendCustomEntry: Mock;
+			} >
+		 ).then(
+			( session ) =>
+				session.appendCustomEntry.mock.calls.find(
+					( [ type, data ] ) => type === 'studio.user_prompt' && data.source === 'prompt'
+				)![ 1 ]
+		);
+	const prompt = ( message = 'Make the header blue' ) =>
+		runCommand( {
+			adapter: new JsonAdapter(),
+			initialMessage: message,
+			activeSite: { name: site.name, path: site.path },
+		} );
+
+	beforeEach( () => {
+		vi.clearAllMocks();
+		root = fs.mkdtempSync( path.join( os.tmpdir(), 'prompt-checkpoints-' ) );
+		vi.stubEnv( 'DEV_CONFIG_DIR', path.join( root, 'config' ) );
+		site = {
+			id: 'site-1',
+			name: 'My Site',
+			path: path.join( root, 'site' ),
+			port: 8881,
+			phpVersion: '8.3',
+		};
+		fs.mkdirSync( path.join( site.path, 'wp-content/themes/theme' ), { recursive: true } );
+		fs.writeFileSync( path.join( site.path, 'wp-content/themes/theme/style.css' ), 'body {}' );
+		entries = [];
+		( findSiteByFolder as Mock ).mockImplementation( async () => site );
+		( createStudioSession as Mock ).mockImplementation( async () => ( {
+			appendCustomEntry: vi.fn( () => 'entry-id' ),
+			getSessionId: () => 'session-id',
+			getEntries: () => entries,
+		} ) );
+		( readAuthToken as Mock ).mockResolvedValue( null );
+		( readSelectedAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		stdoutSpy = vi.spyOn( process.stdout, 'write' ).mockImplementation( () => true );
+	} );
+
+	afterEach( () => {
+		stdoutSpy.mockRestore();
+		vi.unstubAllEnvs();
+		fs.rmSync( root, { recursive: true, force: true } );
+	} );
+
+	it( 'saves a checkpoint before the agent runs and records it on the prompt', async () => {
+		let checkpointsWhenAgentRan: Awaited< ReturnType< typeof listCheckpoints > > = [];
+		( runStudioAgentTurn as Mock ).mockImplementationOnce( () => ( {
+			result: listCheckpoints( site.id ).then( ( checkpoints ) => {
+				checkpointsWhenAgentRan = checkpoints;
+			} ),
+			interrupt: vi.fn(),
+			hasTool: () => true,
+		} ) );
+
+		await prompt();
+
+		expect( checkpointsWhenAgentRan ).toHaveLength( 1 );
+		const [ checkpoint ] = checkpointsWhenAgentRan;
+		expect( checkpoint.origin ).toEqual( { kind: 'prompt', prompt: 'Make the header blue' } );
+		expect( await promptEntry() ).toMatchObject( {
+			checkpoint: { siteId: site.id, id: checkpoint.id },
+		} );
+	} );
+
+	it( 'saves none for an answer or a steered message after the agent changed the site', async () => {
+		const adapter = new JsonAdapter();
+		adapter.permissionResponse = { 'Which color?': 'Blue' };
+		let finish!: () => void;
+		const steer = vi.fn().mockResolvedValue( true );
+		( runStudioAgentTurn as Mock ).mockImplementationOnce(
+			( _host: unknown, { onAskUser }: { onAskUser: AskUserCallback } ) => ( {
+				result: ( async () => {
+					fs.writeFileSync( path.join( site.path, 'wp-content/themes/theme/style.css' ), 'h1 {}' );
+					await onAskUser( [ { question: 'Which color?', options: [], multiSelect: false } ] );
+					await new Promise< void >( ( resolve ) => ( finish = resolve ) );
+				} )(),
+				interrupt: vi.fn(),
+				hasTool: () => true,
+				steer,
+			} )
+		);
+		const command = runCommand( {
+			adapter,
+			initialMessage: 'Make the header blue',
+			activeSite: { name: site.name, path: site.path },
+		} );
+		await vi.waitFor( () => expect( finish ).toBeTypeOf( 'function' ) );
+		const delivery = adapter.onSteer!( 'steer-id', { prompt: 'Also the footer' } );
+		const { onEvent } = vi.mocked( runStudioAgentTurn ).mock.calls.at( -1 )![ 1 ];
+		const message = ( text: string ) => ( {
+			type: 'message_start',
+			message: { role: 'user', content: text, timestamp: 1 },
+		} );
+		onEvent( message( 'Make the header blue' ) as never );
+		onEvent( message( 'Also the footer' ) as never );
+		await delivery;
+		finish();
+		await command;
+
+		expect( await listCheckpoints( site.id ) ).toHaveLength( 1 );
+	} );
+
+	it( 'records the most recent checkpoint, adding none, for a prompt on a site unchanged since it', async () => {
+		await prompt( 'Which color should the header be?' );
+		const [ asked ] = await listCheckpoints( site.id );
+
+		await prompt( 'Blue' );
+
+		expect( await listCheckpoints( site.id ) ).toEqual( [ asked ] );
+		const entry = await promptEntry();
+		expect( entry.checkpoint ).toEqual( { siteId: site.id, id: asked.id } );
+		expect( entry ).not.toHaveProperty( 'checkpointError' );
+	} );
+
+	it( 'runs the prompt and records why when its checkpoint can’t be saved', async () => {
+		fs.rmSync( site.path, { recursive: true } );
+
+		await prompt();
+
+		expect( runStudioAgentTurn ).toHaveBeenCalled();
+		const entry = await promptEntry();
+		expect( entry.checkpoint ).toBeUndefined();
+		expect( entry.checkpointError ).toContain( 'ENOENT' );
+	} );
+
+	it.each( [
+		[
+			'saves none when the app setting is off',
+			async () =>
+				updateConfig( ( { preferences } ) => {
+					preferences.checkpointsEnabled = false;
+				} ),
+		],
+		[
+			'saves none for a MySQL site',
+			async () => fs.writeFileSync( path.join( site.path, 'wp-config.php' ), '<?php' ),
+		],
+	] as const )( '%s', async ( _, setUp ) => {
+		await setUp();
+
+		await prompt();
+
+		expect( await listCheckpoints( site.id ) ).toHaveLength( 0 );
+		expect( ( await promptEntry() ).checkpointError ).toBeUndefined();
+	} );
+
+	it.each( [
+		[
+			'a chat set to the live site',
+			{ name: 'Live', path: '', remoteSite: 'wpcom:1', url: 'https://example.com' },
+		],
+		[ 'a chat without a site', undefined ],
+	] )( 'saves none for %s', async ( _, activeSite ) => {
+		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'hello', activeSite } );
+
+		expect( fs.existsSync( path.join( root, 'config', 'checkpoints' ) ) ).toBe( false );
+		expect( await promptEntry() ).not.toHaveProperty( 'checkpoint' );
 	} );
 } );

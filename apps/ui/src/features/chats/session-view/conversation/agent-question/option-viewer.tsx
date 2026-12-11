@@ -6,11 +6,12 @@ import {
 	DialogDismissButton,
 	IconButton,
 } from '@studio/ds';
-import { ChevronLeftIcon, ChevronRightIcon } from '@studio/ds/icons';
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon } from '@studio/ds/icons';
 import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
+import { getImageFilename, SAVE_IMAGE_ATTRIBUTE, saveImage } from '@/features/chats/save-image';
 import styles from './style.module.css';
 
 export function QuestionOptionViewer( {
@@ -26,6 +27,8 @@ export function QuestionOptionViewer( {
 } ) {
 	const option = index === null ? undefined : options[ index ];
 	const localFileQuery = useLocalMediaDataUrl( option?.image ?? null );
+	const src = localFileQuery.data;
+	const filename = src ? getImageFilename( src, option?.image ) : null;
 	const step = ( delta: number ) =>
 		index !== null && onIndexChange( ( index + delta + options.length ) % options.length );
 	const previousIcon = isRTL() ? <ChevronRightIcon /> : <ChevronLeftIcon />;
@@ -46,29 +49,38 @@ export function QuestionOptionViewer( {
 					}
 				} }
 			>
-				{ localFileQuery.data ? (
+				{ src && filename ? (
 					<span className={ styles.questionOptionZoomArtwork }>
 						<img
 							className={ styles.questionOptionZoomImage }
-							src={ localFileQuery.data }
+							src={ src }
 							alt={ option?.label }
+							{ ...{ [ SAVE_IMAGE_ATTRIBUTE ]: filename } }
 						/>
 					</span>
 				) : null }
-				<DialogClose
-					className={ styles.questionOptionZoomClose }
-					render={ <DialogDismissButton size="icon-2xs" /> }
-				/>
+				<span className={ styles.questionOptionZoomTools }>
+					{ src && filename ? (
+						<IconButton
+							variant="muted-ghost"
+							size="compact"
+							icon={ <DownloadIcon /> }
+							label={ __( 'Save image' ) }
+							onClick={ () => saveImage( src, filename ) }
+						/>
+					) : null }
+					<DialogClose render={ <DialogDismissButton size="compact" /> } />
+				</span>
 				<IconButton
 					className={ clsx( styles.questionOptionZoomStep, styles.questionOptionZoomPrevious ) }
-					size="icon-2xs"
+					size="compact"
 					icon={ previousIcon }
 					label={ __( 'Previous option' ) }
 					onClick={ () => step( -1 ) }
 				/>
 				<IconButton
 					className={ clsx( styles.questionOptionZoomStep, styles.questionOptionZoomNext ) }
-					size="icon-2xs"
+					size="compact"
 					icon={ nextIcon }
 					label={ __( 'Next option' ) }
 					onClick={ () => step( 1 ) }
@@ -77,7 +89,6 @@ export function QuestionOptionViewer( {
 					<Button
 						className={ styles.questionOptionZoomChoose }
 						variant="accent"
-						size="sm"
 						onClick={ () => {
 							onIndexChange( null );
 							onChoose( option.label );

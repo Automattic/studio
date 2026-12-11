@@ -72,12 +72,14 @@ The plugins are developed in [Automattic/studio](https://github.com/Automattic/s
 and published to [Automattic/studio-plugins](https://github.com/Automattic/studio-plugins) with each
 Studio release, versioned as that release and with the Studio CLI inside (`cli.tar.br`). Each release
 replaces that repository's single commit, so cloning it never fetches older copies of the CLI. The
-`claude-directory` branch holds the plugin for Anthropic's directory, Grok Build and Antigravity's
-marketplace (which takes plugins up to 64 MiB), which downloads the CLI from the Studio release
-instead of carrying it. The `cursor` branch holds the same plugin with Cursor's manifest alone, for
-Cursor's marketplace, which lists a plugin from the repository Cursor reviewed: unlike the other
-branches, it keeps a commit per release, as a listing stays on the commit Cursor last indexed. Open
-issues and pull requests in Automattic/studio.
+`claude-directory` branch holds the plugin for Anthropic's directory and Grok Build, which downloads
+the CLI from the Studio release instead of carrying it. The `antigravity` branch holds the same
+plugin with Antigravity's manifest alone, for Antigravity's marketplace, which takes plugins up to
+64 MiB: unlike the other branches, it keeps a commit per release. Its README is
+`wp-studio/.antigravity-plugin/README.md`, which the marketplace shows before install. The `cursor`
+branch holds the same plugin with Cursor's manifest alone, for Cursor's marketplace, and also keeps
+a commit per release, as a listing stays on the commit Cursor last indexed. Open issues and pull
+requests in Automattic/studio.
 
 To try your changes, add the marketplace from your checkout (`codex plugin marketplace add ./plugins`,
 `claude --plugin-dir ./plugins/wp-studio` for one Claude Code session, a copy of `plugins/wp-studio`
@@ -85,4 +87,4 @@ in `~/.cursor/plugins/local/WordPress-Studio`, as Cursor skips symlinks to folde
 `grok plugin install ./plugins/wp-studio --trust`, or `agy plugin install ./plugins/wp-studio`, after
 `agy plugin validate ./plugins/wp-studio`, whose one warning is about Codex's `.mcp.json`) and point the plugin at a Studio CLI build with
 `STUDIO_CLI_BIN`. `npm run cli:bundle:plugin` builds the plugin with the CLI inside, the plugins for
-Anthropic's directory and for Cursor's marketplace, and the CLI download to attach to the release.
+Anthropic's directory, for Antigravity's marketplace and for Cursor's marketplace, and the CLI download to attach to the release.

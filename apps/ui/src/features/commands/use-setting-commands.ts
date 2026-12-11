@@ -1,16 +1,17 @@
 import { getLocalizedLink, REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
-import { RotateCcwIcon } from '@studio/ds/icons';
+import { MapIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { hasAvailableAiModels, useAiSettings } from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
-import { useSetOnboardingHints } from '@/data/queries/use-onboarding-hints';
 import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-interface';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { getSettingCommands } from '@/features/commands/studio-commands';
+import { useReplayTour } from '@/features/tour';
 import type { SiteDetails, UserPreferences } from '@/data/core';
 import type { PaletteCommand, SettingToggles } from '@/features/commands/studio-commands';
 
@@ -29,13 +30,10 @@ function useSettingToggles(): SettingToggles {
 		run: () => {
 			if ( save.isPending ) return;
 			save.mutate(
-				{
-					[ key ]: ! checked,
-					...( key === 'analyticsEnabled' && { source: { surface: 'settings' as const } } ),
-				},
+				{ [ key ]: ! checked },
 				{
 					onSuccess: () => toast.success( success ),
-					onError: () => toast.error( __( 'Could not update settings. Please try again.' ) ),
+					onError: () => toast.error( __( 'Couldn’t save your settings' ) ),
 				}
 			);
 		},
@@ -48,11 +46,11 @@ function useSettingToggles(): SettingToggles {
 			'hideFrontendAdminBar',
 			preferences.hideFrontendAdminBar,
 			preferences.hideFrontendAdminBar
-				? __( 'Show admin bar by default' )
-				: __( 'Hide admin bar by default' ),
+				? __( 'Show WordPress admin bar by default' )
+				: __( 'Hide WordPress admin bar by default' ),
 			preferences.hideFrontendAdminBar
-				? __( 'Admin bar shown by default.' )
-				: __( 'Admin bar hidden by default.' )
+				? __( 'WordPress admin bar shown by default.' )
+				: __( 'WordPress admin bar hidden by default.' )
 		),
 		'show-recent-chats': toggle(
 			'showRecentChats',
@@ -70,25 +68,15 @@ function useSettingToggles(): SettingToggles {
 				? __( 'Automatic sidebar collapsing disabled.' )
 				: __( 'Automatic sidebar collapsing enabled.' )
 		),
-		'auto-start-site': toggle(
-			'autoStartSiteOnChat',
-			preferences.autoStartSiteOnChat,
-			preferences.autoStartSiteOnChat
-				? __( 'Disable automatic site start on prompt' )
-				: __( 'Enable automatic site start on prompt' ),
-			preferences.autoStartSiteOnChat
-				? __( 'Automatic site start on prompt disabled.' )
-				: __( 'Automatic site start on prompt enabled.' )
-		),
 		'batch-notes': toggle(
 			'batchAnnotations',
 			preferences.batchAnnotations ?? true,
 			preferences.batchAnnotations ?? true
-				? __( 'Disable batch notes' )
-				: __( 'Enable batch notes' ),
+				? __( 'Send changes one at a time' )
+				: __( 'Batch changes' ),
 			preferences.batchAnnotations ?? true
-				? __( 'Batch notes disabled.' )
-				: __( 'Batch notes enabled.' )
+				? __( 'Changes sent one at a time' )
+				: __( 'Changes batched' )
 		),
 
 		'open-chat-on-site-start': toggle(
@@ -105,8 +93,8 @@ function useSettingToggles(): SettingToggles {
 			'usage-statistics': toggle(
 				'analyticsEnabled',
 				false,
-				__( 'Enable anonymous usage statistics' ),
-				__( 'Anonymous usage statistics enabled.' )
+				__( 'Share usage data' ),
+				__( 'You’re now sharing usage data' )
 			),
 		} ),
 	};
@@ -119,19 +107,22 @@ export function useSettingCommands(
 	const openSettings = useOpenSettings();
 	const toggles = useSettingToggles();
 	const user = useAuthUser();
+	const { data: aiSettings } = useAiSettings();
 	const connector = useConnector();
 	const locale = useUserLocale();
 	const resetAppearance = useResetAppearance();
 	const resetInterface = useResetInterface();
-	const setHints = useSetOnboardingHints();
+	const replayTour = useReplayTour();
 
 	const commands = getSettingCommands( {
 		scope,
 		site,
 		signedIn: ! user.isSuccess || !! user.data,
+		hasAiModels: hasAvailableAiModels( aiSettings ),
 		localMachine: connector.capabilities.localMachine,
 		loopbackSignIn: connector.capabilities.loopbackSignIn,
 		globalSkills: connector.capabilities.globalSkills,
+		checkpoints: connector.capabilities.checkpoints,
 		toggles,
 		actions: {
 			'reset-appearance': {
@@ -140,12 +131,14 @@ export function useSettingCommands(
 			},
 			'reset-interface': { run: resetInterface.reset },
 			documentation: {
+				group: 'go-to',
 				label: __( 'Open documentation' ),
 				run: () => {
 					void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) );
 				},
 			},
 			'report-issue': {
+				group: 'go-to',
 				run: () => {
 					void connector.openExternalUrl( REPORT_ISSUE_URL );
 				},
@@ -153,21 +146,17 @@ export function useSettingCommands(
 		},
 		openSettings,
 	} );
-	if ( scope === 'studio' ) {
+	if ( scope === 'studio' && connector.capabilities.interactiveTour ) {
 		commands.push( {
-			id: 'reset-tips',
+			id: 'take-tour',
 			group: 'commands',
-			label: __( 'Reset tips' ),
-			icon: RotateCcwIcon,
-			keywords: [ __( 'Hints' ), __( 'First use' ) ],
+			label: __( 'Take a tour' ),
+			icon: MapIcon,
+			aliases: [ __( 'Getting started' ) ],
+			keywords: [ __( 'Tour guide' ) ],
 			run: () => {
-				if ( setHints.isPending ) return;
-				setHints.mutate(
-					{ annotateHintDismissed: false },
-					{
-						onSuccess: () => toast.success( __( 'Tips reset.' ) ),
-						onError: () => toast.error( __( 'Could not reset tips. Please try again.' ) ),
-					}
+				void replayTour().catch( () =>
+					toast.error( __( 'Could not start the tour. Please try again.' ) )
 				);
 			},
 		} );

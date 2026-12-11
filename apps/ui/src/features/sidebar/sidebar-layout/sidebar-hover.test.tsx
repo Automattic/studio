@@ -55,15 +55,13 @@ afterEach( () => {
 } );
 
 describe( 'sidebar hover overlay', () => {
-	it( 'navigates back and forward from the floating sidebar', async () => {
+	it( 'omits workspace navigation from the floating sidebar', async () => {
 		const { history, open } = await setup();
 		await act( () => history.push( '/sites/two' ) );
 		const sidebar = await open();
-		const nav = within( sidebar ).getByRole( 'group', { name: 'Workspace navigation' } );
-		fireEvent.click( within( nav ).getByRole( 'button', { name: 'Back' } ) );
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one' ) );
-		fireEvent.click( within( nav ).getByRole( 'button', { name: 'Forward' } ) );
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two' ) );
+		expect(
+			within( sidebar ).queryByRole( 'group', { name: 'Workspace navigation' } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'keeps the flyout open while toggling sites and closes when a chat opens', async () => {
@@ -280,9 +278,8 @@ it( 'focuses and keeps a narrow flyover open when the shortcut commits a hover p
 } );
 
 it.each( [
-	[ 'Add site', 'Add site' ],
+	[ 'Add site', 'Add a WordPress' ],
 	[ 'Settings', 'Settings' ],
-	[ 'Log in or create account', 'Do more with WordPress' ],
 ] )( 'dismisses the flyout while keeping the %s dialog open', async ( button, title ) => {
 	const { open, user, trigger, connector } = await setup( 800 );
 	const sidebar = await open();

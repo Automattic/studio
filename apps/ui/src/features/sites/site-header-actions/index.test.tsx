@@ -83,6 +83,24 @@ describe( 'SiteHeaderActions', () => {
 		}
 	);
 
+	it( 'leaves the sync spinner to Publish while a pull runs', async () => {
+		const { site, connector } = await renderActions( false, { running: true } );
+		act( () =>
+			connector.emit( 'onSyncActivity', {
+				siteId: site.id,
+				activity: { kind: 'pending', direction: 'pull' },
+			} )
+		);
+		await waitFor( () =>
+			expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toHaveAccessibleDescription(
+				'Pulling…'
+			)
+		);
+		const lifecycle = screen.getByRole( 'button', { name: 'Stop site' } );
+		expect( lifecycle ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( lifecycle ).not.toHaveAttribute( 'aria-busy' );
+	} );
+
 	it( 'shows startup before revealing cancellation on a fresh hover', async () => {
 		const { connector } = await renderActions();
 		let finishStart!: () => void;
@@ -129,7 +147,7 @@ describe( 'SiteHeaderActions', () => {
 		expect( screen.queryByRole( 'button', { name: 'Start' } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toHaveAttribute(
 			'data-variant',
-			'default'
+			'neutral'
 		);
 		expect(
 			screen.queryByRole( 'button', { name: 'Choose destination' } )

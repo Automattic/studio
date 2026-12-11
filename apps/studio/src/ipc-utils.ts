@@ -1,7 +1,6 @@
 import { BrowserWindow } from 'electron';
 import { SiteEvent, SnapshotEvent } from '@studio/common/lib/cli-events';
 import { getExistingMainWindow } from 'src/main-window';
-import type { AiSessionPlacementUpdatedEvent } from '@studio/agent/node/sessions/placement';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { Blueprint } from '@studio/blueprints';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token';
@@ -22,8 +21,7 @@ export interface IpcEvents {
 	'site-event': [ SiteEvent ];
 	'snapshot-event': [ SnapshotEvent ];
 	'sync-activity': [ SyncEvent ];
-	'show-whats-new': [ void ];
-	'show-getting-started': [ void ];
+	'replay-tour': [ void ];
 	'sync-connect-site': [
 		{
 			remoteSiteId: number;
@@ -37,7 +35,6 @@ export interface IpcEvents {
 	'user-settings': [ { tabName?: string; settingId?: string } ];
 	'window-fullscreen-change': [ boolean ];
 	'ai-agent-event': [ AgentRunEvent ];
-	'ai-session-placement-updated': [ AiSessionPlacementUpdatedEvent ];
 	'app-update-status': [ AppUpdateStatus ];
 	'app-update-not-available': [ { currentVersion: string } ];
 }

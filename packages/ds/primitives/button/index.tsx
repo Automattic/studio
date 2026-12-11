@@ -7,48 +7,30 @@ import styles from './style.module.css';
 import type { ComponentProps, ReactNode } from 'react';
 
 export type ButtonVariant =
-	| 'default'
+	| 'neutral'
 	| 'accent'
 	| 'outline'
 	| 'segmented'
-	| 'secondary'
 	| 'muted'
 	| 'ghost'
 	| 'accent-ghost'
 	| 'muted-ghost'
 	| 'destructive'
-	| 'link'
 	| 'inline-link'
 	| 'inline-text'
 	| 'inline-accent'
-	| 'overlay'
 	| 'unstyled';
-
-export type ButtonSize =
-	| 'default'
-	| 'composer-notice'
-	| '2xs'
-	| 'xs'
-	| 'sm'
-	| 'lg'
-	| 'inline'
-	| 'icon'
-	| 'icon-inset'
-	| 'icon-inline'
-	| 'icon-2xs'
-	| 'icon-xs'
-	| 'icon-sm';
 
 export type ButtonProps = ComponentProps< typeof BaseButton > & {
 	variant?: ButtonVariant;
-	size?: ButtonSize;
-	shape?: 'default' | 'round';
-	layout?: 'default' | 'row' | 'inline';
-	disabledAppearance?: 'default' | 'icon' | 'outline';
+	size?: 'xl' | 'inline';
+	shape?: 'round';
+	layout?: 'row' | 'inline';
+	disabledAppearance?: 'icon' | 'outline';
 	/** Whether an expanded or pressed ARIA state keeps the button highlighted. */
 	highlightOnToggle?: boolean;
-	/** Uses a destructive foreground on hover, press, and keyboard focus. */
-	destructive?: boolean;
+	/** Uses a destructive foreground on interaction, or at rest as well with 'always'. */
+	destructive?: boolean | 'always';
 	/** Disables the button and leads its label with a spinner. */
 	loading?: boolean;
 	/** Replaces the visible label with a centered spinner while preserving its width. */
@@ -59,10 +41,10 @@ export type ButtonProps = ComponentProps< typeof BaseButton > & {
 
 export function Button( {
 	variant = 'outline',
-	size = 'default',
-	shape = 'default',
-	layout = 'default',
-	disabledAppearance = 'default',
+	size,
+	shape,
+	layout,
+	disabledAppearance,
 	highlightOnToggle = true,
 	destructive = false,
 	loading = false,
@@ -79,9 +61,9 @@ export function Button( {
 			data-slot="button"
 			data-variant={ variant }
 			data-size={ size }
-			data-shape={ shape === 'default' ? undefined : shape }
-			data-layout={ layout === 'default' ? undefined : layout }
-			data-disabled-appearance={ disabledAppearance === 'default' ? undefined : disabledAppearance }
+			data-shape={ shape }
+			data-layout={ layout }
+			data-disabled-appearance={ disabledAppearance }
 			data-toggle-highlight={ highlightOnToggle ? undefined : 'false' }
 			data-destructive={ destructive || undefined }
 			data-loading-mode={ loadingMode === 'replace' ? loadingMode : undefined }
@@ -106,9 +88,38 @@ export function Button( {
 	);
 }
 
+/** A native radio choice with the outline button's interaction states. */
+export function RadioButton( {
+	children,
+	className,
+	size,
+	...props
+}: Omit< ComponentProps< 'input' >, 'type' | 'size' > & {
+	children: ReactNode;
+	size?: Extract< ButtonProps[ 'size' ], 'xl' >;
+} ) {
+	return (
+		<label
+			className={ clsx( styles.button, styles.radioButton, className ) }
+			data-variant="outline"
+			data-size={ size }
+		>
+			<input type="radio" { ...props } />
+			{ children }
+		</label>
+	);
+}
+
+export function ToolbarButton( { className, ...props }: ButtonProps ) {
+	return (
+		<Button variant="ghost" className={ clsx( styles.toolbarButton, className ) } { ...props } />
+	);
+}
+
 type Shortcut = { displayShortcut: string; ariaKeyShortcut: string };
 
-type IconButtonProps = Omit< ButtonProps, 'children' > & {
+type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {
+	size?: 'compact' | 'sm';
 	icon: ReactNode;
 	/** The accessible name, also shown in the tooltip. */
 	label: string;
@@ -117,7 +128,6 @@ type IconButtonProps = Omit< ButtonProps, 'children' > & {
 	tooltipLabel?: string;
 	tooltipSideOffset?: ComponentProps< typeof TooltipContent >[ 'sideOffset' ];
 	tooltipSide?: ComponentProps< typeof TooltipContent >[ 'side' ];
-	children?: ReactNode;
 };
 
 /** An icon-only Button, named by a tooltip. */
@@ -130,14 +140,14 @@ export function IconButton( {
 	tooltipSide = 'top',
 	tooltipSideOffset,
 	variant = 'ghost',
-	size = 'icon',
+	size,
 	children,
 	...props
 }: IconButtonProps ) {
 	const button = (
 		<Button
 			variant={ variant }
-			size={ size }
+			data-icon-button={ size ?? '' }
 			aria-label={ label }
 			aria-keyshortcuts={ shortcut?.ariaKeyShortcut }
 			focusableWhenDisabled

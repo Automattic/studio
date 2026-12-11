@@ -68,6 +68,22 @@ describe( 'JsonAdapter IPC messaging', () => {
 		expect( onInterrupt ).not.toHaveBeenCalled();
 	} );
 
+	it( 'routes a correction to the active turn and reports a rejected delivery', async () => {
+		const adapter = new JsonAdapter();
+		adapter.onSteer = vi.fn().mockResolvedValue( false );
+		const send = vi.spyOn( process, 'send' );
+		adapter.start();
+		const payload = { prompt: 'Make the heading shorter.' };
+		listeners[ 0 ]( { type: 'steer', id: 'input-1', payload } );
+		await vi.waitFor( () =>
+			expect( send ).toHaveBeenCalledWith(
+				expect.objectContaining( { type: 'steer.result', id: 'input-1', delivered: false } )
+			)
+		);
+		expect( adapter.onSteer ).toHaveBeenCalledWith( 'input-1', payload );
+		send.mockRestore();
+	} );
+
 	it( 'does nothing when onInterrupt is not set', () => {
 		const adapter = new JsonAdapter();
 		adapter.start();
@@ -99,7 +115,7 @@ describe( 'JsonAdapter IPC messaging', () => {
 	} );
 } );
 
-describe( 'JsonAdapter showTosNotice', () => {
+describe( 'JsonAdapter notices', () => {
 	let stderrWriteSpy: MockInstance;
 	let stdoutWriteSpy: MockInstance;
 
@@ -120,6 +136,14 @@ describe( 'JsonAdapter showTosNotice', () => {
 		const output = String( stderrWriteSpy.mock.calls[ 0 ][ 0 ] );
 		expect( output ).toContain( TOS_URL );
 		expect( output ).toContain( PRIVACY_POLICY_URL );
+		expect( stdoutWriteSpy ).not.toHaveBeenCalled();
+	} );
+
+	it( 'writes the usage notice to stderr, keeping stdout clean', () => {
+		new JsonAdapter().showUsageNotice();
+
+		expect( stderrWriteSpy ).toHaveBeenCalledTimes( 1 );
+		expect( String( stderrWriteSpy.mock.calls[ 0 ][ 0 ] ) ).toContain( 'studio telemetry off' );
 		expect( stdoutWriteSpy ).not.toHaveBeenCalled();
 	} );
 } );

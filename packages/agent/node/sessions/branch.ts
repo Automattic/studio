@@ -1,10 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { SessionManager } from '@earendil-works/pi-coding-agent';
-import { readSessionMetadata, deleteSessionMetadata } from '@studio/common/lib/session-metadata';
+import {
+	readSessionMetadata,
+	deleteSessionMetadata,
+	updateSessionMetadata,
+} from '@studio/common/lib/session-metadata';
 import { resolveResumeSessionContext } from './context';
 import { loadAiSession } from './store';
-import { setAiSessionSitePlacement, hydrateAiSessionSummaryWithPlacement } from './placement';
+import { hydrateAiSessionSummaryWithPlacement } from './placement';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { resolveSessionThinking } from '@studio/agent/protocol/sessions/model';
@@ -13,7 +17,10 @@ export async function branchSession( root: string, sessionId: string, entryId: s
 	const source = await loadAiSession( root, sessionId );
 	const boundary = getCompletedTurnBoundary( source.entries, entryId );
 	if ( ! boundary ) throw new Error( 'Choose a completed turn to branch from.' );
-	const manager = SessionManager.open( source.summary.filePath );
+	const manager = SessionManager.open(
+		source.summary.filePath,
+		path.dirname( source.summary.filePath )
+	);
 	const file = manager.createBranchedSession( boundary );
 	if ( ! file ) throw new Error( 'Could not create the branch.' );
 	const sourceStem = source.summary.filePath.slice( 0, -6 );
@@ -83,7 +90,7 @@ export async function branchSession( root: string, sessionId: string, entryId: s
 				.join( '\n' ) + '\n'
 		);
 		const placement = ( await readSessionMetadata( source.summary.id ) )?.placement;
-		if ( placement ) await setAiSessionSitePlacement( branch.getSessionId(), placement );
+		if ( placement ) await updateSessionMetadata( branch.getSessionId(), { placement } );
 		return hydrateAiSessionSummaryWithPlacement(
 			( await loadAiSession( root, branch.getSessionId() ) ).summary,
 			placement

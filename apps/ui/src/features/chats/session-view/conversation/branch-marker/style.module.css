@@ -1,3 +1,13 @@
+.marker {
+	gap: var( --space-2 );
+	padding-block: var( --space-2 ) 0;
+}
+
+.marker::before,
+.marker::after {
+	min-width: var( --space-6 );
+}
+
 .icon {
 	flex: none;
 	width: var( --space-4 );
@@ -9,6 +19,7 @@
 }
 
 .link {
+	flex-shrink: 1;
 	min-width: 0;
 	max-width: min( 240px, 35vw );
 }

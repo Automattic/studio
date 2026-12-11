@@ -16,24 +16,23 @@ import { emitCliEvent } from 'cli/lib/daemon-client';
 import { getAppLocale } from 'cli/lib/i18n';
 import { confirm, input } from 'cli/lib/prompts';
 import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { maybeShowUsageNotice, writeUsageNoticeBanner } from 'cli/lib/usage-notice';
 import { LoggerError } from 'cli/logger';
 
 const CLI_REDIRECT_URI = `https://developer.wordpress.com/copy-oauth-token`;
 
-// The authorization page shows the token for the user to copy back.
-export async function getCliAuthenticationUrl(): Promise< string > {
-	return getSignInUrl( { redirectUri: CLI_REDIRECT_URI, locale: await getAppLocale() } );
+// The authorization page shows the token for the user to copy back. `ref` says which prompt asked.
+export async function getCliAuthenticationUrl( ref?: string ): Promise< string > {
+	return getSignInUrl( { redirectUri: CLI_REDIRECT_URI, locale: await getAppLocale(), ref } );
 }
 
 // Checks a pasted token against WordPress.com and stores it. Throws a
 // user-facing LoggerError when it fails.
 export async function storeAuthToken( accessToken: string, attempt?: AuthAttempt ) {
 	// The copy-token flow has no signup route, including in the MCP library.
-	const origin = getTracksOrigin();
 	const authProps = {
 		...( attempt ? getAuthTracksProps( attempt ) : {} ),
-		...origin,
-		source: attempt?.source ?? ( origin.channel === 'studio-mcp' ? 'unknown' : 'cli' ),
+		source: attempt?.source ?? ( getTracksOrigin().channel === 'studio-mcp' ? 'unknown' : 'cli' ),
 		account_type: undefined,
 	};
 
@@ -77,8 +76,10 @@ export async function signInInteractively(
 	analytics: AuthAnalytics = { placement: 'cli', intent: 'account' }
 ): Promise< StoredAuthToken > {
 	const attempt = createAuthAttempt( 'cli', false, analytics );
-	const props = { ...getAuthTracksProps( attempt ), ...getTracksOrigin(), account_type: undefined };
+	const props = { ...getAuthTracksProps( attempt ), account_type: undefined };
 	void recordTracksEvent( TRACKS_EVENTS.WPCOM_AUTH_STARTED, props ).catch( () => undefined );
+	// Before the login, so the login itself is linked to the account.
+	await maybeShowUsageNotice( writeUsageNoticeBanner, { beforeLogin: true } );
 	const authUrl = await getCliAuthenticationUrl();
 	try {
 		await openBrowser( authUrl );
@@ -107,6 +108,16 @@ export async function signInInteractively(
 	}
 }
 
+export function authRequiredError( failureCode = 'auth_required' ): LoggerError {
+	return new LoggerError(
+		__(
+			'Authentication required. Run `studio auth login` in your own terminal to sign in to WordPress.com.'
+		),
+		undefined,
+		failureCode
+	);
+}
+
 /**
  * Returns the stored WordPress.com token. When there is none and someone is at the terminal, offers
  * to sign them in and carries on with the command. Otherwise (declined, or the app, agents and
@@ -130,16 +141,11 @@ export async function requireAuthToken(
 			recordTracksEvent( TRACKS_EVENTS.ACCOUNT_PROMPT_VIEWED, {
 				source: 'cli',
 				...analytics,
-				...getTracksOrigin(),
 			} ).catch( () => undefined ),
 		] );
 		if ( accepted ) {
 			return signInInteractively( analytics );
 		}
 	}
-	throw new LoggerError(
-		__( 'Authentication required. Please log in with `studio auth login`.' ),
-		undefined,
-		failureCode
-	);
+	throw authRequiredError( failureCode );
 }

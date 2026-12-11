@@ -6,6 +6,12 @@ import { AnnotateIcon } from '@studio/ds/icons';
 import { useId, useState } from 'react';
 import { renderPlayground } from './playground';
 
+const requestedSide = new URLSearchParams( window.location.search ).get( 'side' );
+const side =
+	requestedSide === 'top' || requestedSide === 'left' || requestedSide === 'right'
+		? requestedSide
+		: 'bottom';
+
 function Tip() {
 	const [ open, setOpen ] = useState( true );
 	return (
@@ -20,7 +26,7 @@ function Tip() {
 					}
 				/>
 				<FeaturePopover.Popup
-					side="bottom"
+					side={ side }
 					align="end"
 					sideOffset={ 10 }
 					initialFocus={ false }
@@ -34,7 +40,7 @@ function Tip() {
 	);
 }
 
-function Walkthrough() {
+function Tour() {
 	const [ step, setStep ] = useState( 0 );
 	const annotateId = useId();
 	const publishId = useId();
@@ -63,7 +69,7 @@ function Walkthrough() {
 						render={ <Button variant="accent-ghost">Publish</Button> }
 					/>
 					<FeaturePopover.Popup
-						side="bottom"
+						side={ side }
 						align="end"
 						sideOffset={ 10 }
 						initialFocus={ false }
@@ -85,21 +91,21 @@ function Walkthrough() {
 					/>
 				</FeaturePopover.Root>
 			</div>
-			{ ! open ? <Button onClick={ () => setStep( 0 ) }>Restart walkthrough</Button> : null }
+			{ ! open ? <Button onClick={ () => setStep( 0 ) }>Restart tour</Button> : null }
 		</div>
 	);
 }
 
 function Preview() {
-	const [ walkthrough, setWalkthrough ] = useState( true );
+	const [ tour, setTour ] = useState( true );
 	return (
 		<>
 			<div style={ { padding: 16 } }>
-				<Button variant="outline" onClick={ () => setWalkthrough( ! walkthrough ) }>
-					{ walkthrough ? 'Show announcement' : 'Show walkthrough' }
+				<Button onClick={ () => setTour( ! tour ) }>
+					{ tour ? 'Show announcement' : 'Show tour' }
 				</Button>
 			</div>
-			{ walkthrough ? <Walkthrough /> : <Tip /> }
+			{ tour ? <Tour /> : <Tip /> }
 		</>
 	);
 }

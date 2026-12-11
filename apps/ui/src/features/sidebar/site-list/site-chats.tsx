@@ -7,6 +7,7 @@ import {
 } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { getSessionTitle } from '@/features/chats';
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { mergeVisibleOrder } from './sidebar-collections';
@@ -43,11 +44,15 @@ export function SiteChats( {
 	activeSessionId?: string;
 	pendingChat?: { label: string; active: boolean };
 	onOpenDraft: () => void;
-	onReorderChats: ( ids: string[] ) => void;
+	onReorderChats: ( ids: string[] ) => void | Promise< unknown >;
 	onSiteOpen?: () => void;
 } ) {
 	const [ chatCount, setChatCount ] = useState( CHATS_INITIAL_COUNT );
-	const visibleChats = chats.slice( 0, chatCount );
+	const visibleCount = Math.max(
+		chatCount,
+		chats.findIndex( ( chat ) => chat.id === activeSessionId ) + 1
+	);
+	const visibleChats = chats.slice( 0, visibleCount );
 	const panelRef = useRef< HTMLDivElement >( null );
 	const previousHeight = useRef< number | undefined >( undefined );
 	const expansion = useRef< Animation | undefined >( undefined );
@@ -83,14 +88,14 @@ export function SiteChats( {
 		/>
 	);
 	const showMore =
-		chats.length > chatCount ? (
+		chats.length > visibleCount ? (
 			<SidebarMenuItem>
 				<SidebarMenuButton
 					muted
 					inset
 					onClick={ () => {
 						previousHeight.current = panelRef.current?.getBoundingClientRect().height;
-						setChatCount( ( count ) => count + CHATS_PAGE_SIZE );
+						setChatCount( visibleCount + CHATS_PAGE_SIZE );
 					} }
 				>
 					<SidebarMenuLabel>{ __( 'Show more' ) }</SidebarMenuLabel>
@@ -105,7 +110,7 @@ export function SiteChats( {
 				aria-label={ sprintf(
 					/* translators: %s: site name. */
 					__( '%s chats' ),
-					site.name
+					getSiteDisplayName( site.name )
 				) }
 				className={ styles.chats }
 			>
@@ -132,6 +137,7 @@ export function SiteChats( {
 				) : null }
 				{ reorderable ? (
 					<SidebarReorderableList
+						reorderOnDrag
 						items={ visibleChats }
 						getItemId={ ( session ) => session.id }
 						getItemLabel={ getSessionTitle }

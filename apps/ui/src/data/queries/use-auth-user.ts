@@ -1,4 +1,5 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { useOffline } from '@studio/ds/hooks';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -82,26 +83,28 @@ function useRemoveUserScopedQueries() {
 	}, [ queryClient ] );
 }
 
-export function useLogin( {
-	signup = false,
-	source,
-	analytics,
-	scope,
-	trackExposure = false,
-}: {
+type LoginOptions = {
 	signup?: boolean;
 	source: TracksAuthSource;
 	analytics?: AuthAnalytics;
 	scope?: string;
 	trackExposure?: boolean;
-} ) {
+};
+
+export function useLogin< T extends HTMLElement = HTMLButtonElement >( {
+	signup = false,
+	source,
+	analytics,
+	scope,
+	trackExposure = false,
+}: LoginOptions ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const [ journeyId ] = useState( () => crypto.randomUUID() );
 	const context = analytics
 		? { ...analytics, journey_id: analytics.journey_id ?? journeyId }
 		: undefined;
-	const promptRef = useAnalyticsExposure< HTMLButtonElement >(
+	const promptRef = useAnalyticsExposure< T >(
 		TRACKS_EVENTS.ACCOUNT_PROMPT_VIEWED,
 		{ source, ...context },
 		trackExposure
@@ -124,6 +127,28 @@ export function useLogin( {
 	// A login outlives the prompt that started it, so one opened meanwhile waits for it.
 	const running = useIsMutating( { mutationKey } ) > 0;
 	return { ...login, promptRef, isPending: login.isPending || running };
+}
+
+export function useWordPressAccountAction< T extends HTMLElement = HTMLButtonElement >( {
+	analytics = { placement: 'unknown', intent: 'account' },
+	...options
+}: Omit< LoginOptions, 'signup' > ) {
+	const offline = useOffline();
+	// WordPress.com offers a login link on this page that preserves the OAuth return.
+	const account = useLogin< T >( {
+		...options,
+		signup: true,
+		analytics: { ...analytics, account_choice: 'browser' },
+	} );
+	return {
+		...account,
+		label: __( 'Log in or create account' ),
+		offlineMessage: offline
+			? __( 'Connect to the internet to log in or create an account.' )
+			: undefined,
+		showError: ( error: Error ) =>
+			toast.error( __( 'Could not open WordPress.com' ), { description: error.message } ),
+	};
 }
 
 export function useLogout() {

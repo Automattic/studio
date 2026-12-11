@@ -44,6 +44,7 @@ export function InputGroupAddon( {
 			role="group"
 			data-slot="input-group-addon"
 			data-align={ align }
+			data-control-size="compact"
 			className={ clsx( styles.addon, className ) }
 			onClick={ ( event ) => {
 				focusControl( event );
@@ -54,7 +55,10 @@ export function InputGroupAddon( {
 	);
 }
 
-export function InputGroupInput( { className, ...props }: ComponentProps< typeof Input > ) {
+export function InputGroupInput( {
+	className,
+	...props
+}: Omit< ComponentProps< typeof Input >, 'variant' > ) {
 	return (
 		<Input
 			variant="group"
@@ -65,7 +69,10 @@ export function InputGroupInput( { className, ...props }: ComponentProps< typeof
 	);
 }
 
-export function InputGroupTextarea( { className, ...props }: ComponentProps< typeof Textarea > ) {
+export function InputGroupTextarea( {
+	className,
+	...props
+}: Omit< ComponentProps< typeof Textarea >, 'variant' > ) {
 	return (
 		<Textarea
 			variant="group"

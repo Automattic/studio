@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { textResult } from './utils';
@@ -19,5 +20,9 @@ export const stopSiteTool = defineTool(
 			);
 		}
 	},
-	{ promptSnippet: 'Stop a running site', annotations: LOCAL_CHANGE }
+	{
+		promptSnippet: 'Stop a running site',
+		title: () => __( 'Stop a site' ),
+		annotations: LOCAL_CHANGE,
+	}
 );

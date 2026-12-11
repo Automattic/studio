@@ -41,7 +41,7 @@ describe( 'annotation control', () => {
 		await user.click( button );
 		expect( button ).toHaveAttribute( 'aria-pressed', 'true' );
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
-		expect( connector.setOnboardingHints ).not.toHaveBeenCalled();
+		expect( connector.updateTourProgress ).not.toHaveBeenCalled();
 		await user.unhover( button );
 		await user.hover( button );
 		const exitLabel = await screen.findByText( 'Stop annotating' );
@@ -51,6 +51,20 @@ describe( 'annotation control', () => {
 		expect( button ).toHaveAttribute( 'aria-keyshortcuts', expect.stringContaining( 'Escape' ) );
 		await user.click( button );
 		expect( button ).toHaveAttribute( 'aria-pressed', 'false' );
+	} );
+
+	it( 'keeps the previously focused element focused on a pointer toggle', async () => {
+		const { button, user } = await setup();
+		const preview = document.createElement( 'iframe' );
+		document.body.append( preview );
+		try {
+			preview.focus();
+			await user.click( button );
+			expect( button ).toHaveAttribute( 'aria-pressed', 'true' );
+			expect( preview ).toHaveFocus();
+		} finally {
+			preview.remove();
+		}
 	} );
 
 	it( 'toggles with the annotation shortcut without opening a tip', async () => {

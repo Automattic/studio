@@ -1,0 +1,10 @@
+.root {
+	flex-shrink: 0;
+	-webkit-app-region: no-drag;
+}
+
+.trigger {
+	justify-content: center;
+	width: var( --control-size );
+	padding-inline: 0;
+}

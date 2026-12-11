@@ -965,6 +965,7 @@ describe( 'Studio workspace', () => {
 				{
 					id: 'editor',
 					name: 'Editor',
+					icon: 'data:image/png;base64,cG5n',
 					defaultModel: 'careful',
 					models: [
 						{ id: 'fast', name: 'Fast' },
@@ -987,6 +988,9 @@ describe( 'Studio workspace', () => {
 			'Editor',
 			'Reviewer',
 		] );
+		expect(
+			menu.getByRole( 'menuitemradio', { name: 'Editor' } ).querySelector( 'img' )
+		).toHaveAttribute( 'src', 'data:image/png;base64,cG5n' );
 		await user.click( menu.getByRole( 'menuitemradio', { name: agent } ) );
 		if ( agent === 'Editor' ) {
 			const model = screen.getByRole( 'button', { name: 'Model' } );

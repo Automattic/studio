@@ -40,7 +40,7 @@ case "$*" in
 		home="\${FAKE_AGENT_ORIGIN:-https://acme.test}"
 		if [ -n "$FAKE_AGENTS" ]; then
 			# wp_get_agents() includes editor and internal; only editor is human-facing.
-			agents=$(printf '[{"id":"editor","name":"Editor","card":"%s/?rest_route=/agents-api/v1/agent/editor/agent-card.json"}]' "$home")
+			agents=$(printf '[{"id":"editor","name":"Editor","card":"%s/?rest_route=/agents-api/v1/agent/editor/agent-card.json","icon":"https://acme.test/editor.png"}]' "$home")
 		fi
 		printf '{"home":"%s","name":"Acme","contentDir":"%s/wp-content","multisite":false,"agents":%s}\\n' "$home" "$PWD" "$agents" ;;
 	*) exit 1 ;;
@@ -74,12 +74,21 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 
 	it.each( [ false, true ] )( 'probes a site by ID (Agents API: %s)', async ( available ) => {
 		vi.stubEnv( 'FAKE_AGENTS', available ? '1' : '' );
+		const fetchIcon = vi.fn(
+			async () => new Response( 'png', { headers: { 'Content-Type': 'image/png' } } )
+		);
+		vi.stubGlobal( 'fetch', fetchIcon );
 		const folder = site();
 		const id = `ssh://deploy@acme.test:2222${ folder }`;
-		const remote = await sshSites.resolve!( undefined, { id } );
+		const remote = await sshSites.resolve!( undefined, { id } ).finally( () =>
+			vi.unstubAllGlobals()
+		);
 		expect( remote.id ).toBe( id );
 		if ( available ) {
-			expect( remote.agents ).toEqual( [ { id: 'editor', name: 'Editor' } ] );
+			expect( fetchIcon ).toHaveBeenCalledWith( 'https://acme.test/editor.png', expect.anything() );
+			expect( remote.agents ).toEqual( [
+				{ id: 'editor', name: 'Editor', icon: 'data:image/png;base64,cG5n' },
+			] );
 			expect( remote.agentCards ).toEqual( {
 				editor: 'https://acme.test/?rest_route=/agents-api/v1/agent/editor/agent-card.json',
 			} );

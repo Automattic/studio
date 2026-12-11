@@ -1,5 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
+import { readAgentIcon } from '../a2a';
 import { RemoteSiteError } from '../errors';
 import {
 	formatSshAddress,
@@ -39,6 +40,7 @@ if ( function_exists( 'wp_get_agents' ) ) {
 				'id' => $slug,
 				'name' => $agent->get_label(),
 				'card' => rest_url( 'agents-api/v1/agent/' . $slug . '/agent-card.json' ),
+				'icon' => method_exists( $agent, 'get_icon_url' ) ? $agent->get_icon_url() : '',
 			);
 		}
 	}
@@ -56,7 +58,9 @@ const probeSchema = z.object( {
 	name: z.string(),
 	contentDir: z.string(),
 	multisite: z.boolean(),
-	agents: z.array( z.object( { id: z.string(), name: z.string(), card: z.string() } ) ),
+	agents: z.array(
+		z.object( { id: z.string(), name: z.string(), card: z.string(), icon: z.string() } )
+	),
 } );
 
 function parseForm< Schema extends z.ZodType >(
@@ -115,6 +119,9 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 			'ssh_multisite'
 		);
 	}
+	const icons = await Promise.all(
+		probe.agents.map( ( { icon } ) => ( icon ? readAgentIcon( icon ) : undefined ) )
+	);
 	return {
 		id: formatSshAddress( server ),
 		name: probe.name || new URL( probe.home ).hostname,
@@ -123,7 +130,11 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 		...( form.wpUser ? { wpUser: form.wpUser } : {} ),
 		contentDir: probe.contentDir,
 		...( probe.agents.length && {
-			agents: probe.agents.map( ( { id, name } ) => ( { id, name } ) ),
+			agents: probe.agents.map( ( { id, name }, index ) => ( {
+				id,
+				name,
+				...( icons[ index ] ? { icon: icons[ index ] } : {} ),
+			} ) ),
 			agentCards: Object.fromEntries( probe.agents.map( ( { id, card } ) => [ id, card ] ) ),
 		} ),
 	};

@@ -455,6 +455,8 @@ export interface SiteAgent {
 	id: string;
 	// As the site names it, not translated.
 	name: string;
+	// The agent's avatar as a data: URL, read when the site was connected.
+	icon?: string;
 	// The models the agent offers to run on, when the site lets the user pick one.
 	models?: { id: string; name: string }[];
 	defaultModel?: string;

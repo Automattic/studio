@@ -210,6 +210,7 @@ steps:
         command: bash .buildkite/commands/run-cli-e2e-tests.sh "{{matrix}}"
         artifact_paths:
           - test-results/daemon-logs/**/*.log
+          - test-results/diag/*.log
         agents:
           queue: "{{matrix}}"
         timeout_in_minutes: 30
@@ -217,6 +218,18 @@ steps:
         matrix:
           - mac
           - windows
+
+      # Temporary: more samples of the mac job, which fails only some of the time.
+      - label: CLI E2E Tests on mac, diagnostics
+        command: bash .buildkite/commands/run-cli-e2e-tests.sh "mac"
+        artifact_paths:
+          - test-results/daemon-logs/**/*.log
+          - test-results/diag/*.log
+        agents:
+          queue: mac
+        timeout_in_minutes: 30
+        plugins: [$CI_TOOLKIT_PLUGIN, $NVM_PLUGIN]
+        parallelism: 5
 
       # Separate from the matrix above: Mac and Windows share queue/plugin
       # defaults that Linux doesn't. Same pattern as the unit-test group.

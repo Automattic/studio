@@ -42,14 +42,6 @@ export function getTracksOrigin(): TracksOrigin {
 	return { channel, ui_version: version === 'v2' ? 'v2' : 'v1' };
 }
 
-// Events are linked to the WordPress.com account only where a Studio app runs the CLI: the Desktop
-// app, `studio ui` and `studio serve`, which show the usage notice. A standalone run, `studio mcp`
-// included, stays anonymous even when logged in.
-function isStudioAppOrigin(): boolean {
-	const { channel } = getTracksOrigin();
-	return channel === 'studio-ui' || channel === 'studio-browser' || channel === 'studio-cloud';
-}
-
 const scopedProps = new AsyncLocalStorage< TracksProps >();
 
 /**
@@ -113,16 +105,13 @@ export async function recordTracksEvent(
 		return;
 	}
 
-	const identified = await identifyTracksEvent(
-		// Every CLI event carries its origin and `is_test`, which no caller can override.
-		{
-			...( await commonProps() ),
-			...scopedProps.getStore(),
-			...props,
-			...getTracksOrigin(),
-			is_test: isTestRun(),
-		},
-		{ linkAccount: isStudioAppOrigin() }
-	);
+	// Every CLI event carries its origin and `is_test`, which no caller can override.
+	const identified = await identifyTracksEvent( {
+		...( await commonProps() ),
+		...scopedProps.getStore(),
+		...props,
+		...getTracksOrigin(),
+		is_test: isTestRun(),
+	} );
 	__recordTracksEvent( event, identified.identity, identified.props );
 }

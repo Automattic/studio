@@ -33,12 +33,12 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 		async function withLive( run: ( live: LiveSiteAccess ) => Promise< void > ) {
 			write( path.join( root(), 'wp-includes/version.php' ), '<?php' );
 			write( path.join( root(), 'wp-content/themes/acme/style.css' ), 'body {}\n' );
-			const live = await sshSites.openLive!( undefined, {
+			const live = ( await sshSites.openLive!( undefined, {
 				id: `deploy@acme.test:${ root() }`,
 				name: 'Acme',
 				url: 'https://acme.test',
 				contentDir: path.join( root(), 'wp-content' ),
-			} );
+			} ) )!;
 			try {
 				await run( live );
 			} finally {

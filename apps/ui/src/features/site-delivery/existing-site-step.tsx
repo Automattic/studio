@@ -144,7 +144,7 @@ export function ExistingSiteStep( {
 				</>
 			) }
 			{ loading && eligible.length === 0 && (
-				<RemoteSitePickerSkeleton compact label={ __( 'Loading websites…' ) } />
+				<RemoteSitePickerSkeleton label={ __( 'Loading websites…' ) } />
 			) }
 			{ failed.map( ( { provider } ) => (
 				<p role="alert" key={ provider }>
@@ -160,7 +160,6 @@ export function ExistingSiteStep( {
 			) }
 			{ eligible.length > 0 && (
 				<RemoteSitePicker
-					compactControls
 					items={ eligible }
 					getKey={ ( row ) => row.key }
 					getSearchText={ ( { site, label, details } ) =>
@@ -174,12 +173,12 @@ export function ExistingSiteStep( {
 						<RemoteSiteCard
 							name={ getRemoteSiteName( site ) }
 							url={ site.url }
-							icon={ <ProviderLogo provider={ provider } compact /> }
+							leading={ <ProviderLogo provider={ provider } compact /> }
 							description={ label }
 							disabled={ connect.isPending || refreshing || !! issue }
 							onSelect={ () => connect.mutate( { provider, site } ) }
 							onOpen={ site.url ? () => void connector.openExternalUrl( site.url ) : undefined }
-							badges={ details.map( ( detail ) => (
+							trailing={ details.map( ( detail ) => (
 								<Badge key={ detail.title } variant="secondary">
 									{ detail.value }
 								</Badge>

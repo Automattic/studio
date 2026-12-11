@@ -1,7 +1,7 @@
 import {
 	Badge,
-	IconButton,
 	Menu,
+	SidebarIconButton,
 	SidebarMenuActions,
 	SidebarMenuButton,
 	SidebarMenuItem,
@@ -112,6 +112,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 							<div className={ styles.siteText }>
 								<SidebarMenuLabel
 									render={ <button type="button" /> }
+									aria-description={ __( 'Live site' ) }
 									aria-current={ isChatActive ? 'page' : undefined }
 									aria-pressed={ pressed }
 									aria-expanded={
@@ -158,8 +159,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 						<TriangleAlertIcon />
 					</Badge>
 				) : null }
-				<IconButton
-					variant="muted-ghost"
+				<SidebarIconButton
 					size="compact"
 					icon={ <SquarePenIcon /> }
 					label={ sprintf( __( 'New chat for %s' ), rowLabel ) }
@@ -168,8 +168,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 				<Menu.Root modal={ false }>
 					<Menu.Trigger
 						render={
-							<IconButton
-								variant="muted-ghost"
+							<SidebarIconButton
 								size="compact"
 								icon={ <EllipsisVerticalIcon /> }
 								label={ sprintf( __( 'Actions for %s' ), rowLabel ) }

@@ -3080,6 +3080,46 @@ it( 'offers View plans when publishing requires a plan upgrade', async () => {
 } );
 
 it.each( [
+	{
+		syncSupport: 'needs-transfer' as const,
+		status: 'pending' as const,
+		progress: 'Activating hosting features…',
+	},
+	{
+		syncSupport: 'missing-permissions' as const,
+		status: 'completed' as const,
+		progress: 'Hosting features activated. Waiting for the site to be ready…',
+	},
+] )(
+	'resumes an activation started earlier on a $syncSupport site',
+	async ( { syncSupport, status, progress } ) => {
+		const site = {
+			...live,
+			id: 99,
+			name: 'Simple blog',
+			syncSupport,
+			hostingFeatures: syncSupport === 'missing-permissions',
+		};
+		const { user, connector } = setup( {
+			getRemoteSites: async () => [],
+			getSnapshots: async () => [],
+			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ site ] : [] ),
+			activateRemoteSite: async ( _provider, _id, step ) =>
+				step === 'status'
+					? { step, status, startedAt: new Date( Date.now() - 60_000 ).toISOString() }
+					: ( { step } as never ),
+		} );
+		await openFirstDestination();
+		const picker = within( await openExistingSitePicker( user ) );
+		expect( await picker.findByText( progress ) ).toBeVisible();
+		expect(
+			picker.queryByRole( 'button', { name: 'Activate hosting features' } )
+		).not.toBeInTheDocument();
+		expect( connector.activateRemoteSite ).not.toHaveBeenCalledWith( 'wpcom', 99, 'initiate' );
+	}
+);
+
+it.each( [
 	{ errors: [], eligible: true, outcome: 'enables hosting', message: null },
 	{
 		errors: [ '<b>Verify your email first.</b>' ],
@@ -3106,6 +3146,7 @@ it.each( [
 		url: 'https://simple.wpcomstaging.com',
 		syncSupport: 'syncable' as const,
 	};
+	let initiated = false;
 	let statusReads = 0;
 	let accountReadsAfterTransfer = 0;
 	const { user, connector } = setup( {
@@ -3134,7 +3175,11 @@ it.each( [
 						{ name: 'Plugin', description: '<em>Will be removed.</em>' },
 					],
 				};
-			if ( step === 'initiate' ) return { step };
+			if ( step === 'initiate' ) {
+				initiated = true;
+				return { step };
+			}
+			if ( ! initiated ) return { step, status: 'none' };
 			return { step, status: ++statusReads === 1 ? 'pending' : 'completed' };
 		},
 	} );
@@ -3142,11 +3187,7 @@ it.each( [
 	const picker = within( await openExistingSitePicker( user ) );
 	expect( await picker.findByRole( 'button', { name: /^Simple blog / } ) ).toBeDisabled();
 	await user.click( picker.getByRole( 'button', { name: 'Activate hosting features' } ) );
-	expect( connector.activateRemoteSite ).toHaveBeenCalledExactlyOnceWith(
-		'wpcom',
-		99,
-		'eligibility'
-	);
+	expect( connector.activateRemoteSite ).toHaveBeenCalledWith( 'wpcom', 99, 'eligibility' );
 	if ( message ) {
 		expect( await picker.findByRole( 'alert' ) ).toHaveTextContent( message );
 		expect(
@@ -3161,7 +3202,7 @@ it.each( [
 		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 			'https://wordpress.com/hosting-features/99'
 		);
-		expect( connector.activateRemoteSite ).toHaveBeenCalledTimes( 1 );
+		expect( connector.activateRemoteSite ).not.toHaveBeenCalledWith( 'wpcom', 99, 'initiate' );
 		return;
 	}
 	const dialog = within(
@@ -3178,7 +3219,7 @@ it.each( [
 		await act( async () =>
 			fireEvent.click( dialog.getByRole( 'button', { name: 'Activate hosting features' } ) )
 		);
-		expect( connector.activateRemoteSite ).toHaveBeenNthCalledWith( 2, 'wpcom', 99, 'initiate' );
+		expect( connector.activateRemoteSite ).toHaveBeenCalledWith( 'wpcom', 99, 'initiate' );
 		expect( picker.getByText( 'Activating hosting features…' ) ).toBeVisible();
 		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
 		expect(

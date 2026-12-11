@@ -903,6 +903,7 @@ describe( 'Studio workspace', () => {
 	} );
 
 	it( 'enables hosting from the chat notice on a WordPress.com site that can have it', async () => {
+		let initiated = false;
 		let transferred = false;
 		const remote = {
 			id: 123,
@@ -923,7 +924,11 @@ describe( 'Studio workspace', () => {
 						: [] ) as never,
 				activateRemoteSite: vi.fn( async ( _provider, _id, step ) => {
 					if ( step === 'eligibility' ) return { step, eligible: true, errors: [], warnings: [] };
-					if ( step === 'initiate' ) return { step };
+					if ( step === 'initiate' ) {
+						initiated = true;
+						return { step };
+					}
+					if ( ! initiated ) return { step, status: 'none' };
 					transferred = true;
 					return { step, status: 'completed' };
 				} ) as Connector[ 'activateRemoteSite' ],

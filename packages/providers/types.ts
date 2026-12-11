@@ -231,7 +231,12 @@ export type SiteActivationResult =
 			}[];
 	  }
 	| { step: 'initiate' }
-	| { step: 'status'; status: 'pending' | 'completed' | 'failed' };
+	| {
+			step: 'status';
+			// `none` when the site has never started a transfer.
+			status: 'none' | 'pending' | 'completed' | 'failed';
+			startedAt?: string;
+	  };
 
 export interface SiteLink {
 	title: string;
@@ -283,8 +288,13 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	issue?( site: Site, direction: 'push' | 'pull' ): string | null;
 	// Where the user can resolve a site issue on the provider.
 	issueAction?( site: Site ): SiteLink | undefined;
-	// Whether the site offers in-app hosting activation, and when it is ready to use.
-	activation?: { available( site: Site ): boolean; ready( site: Site ): boolean };
+	// Whether the site offers in-app hosting activation, when it is ready to use, and whether it
+	// may be finishing a recent activation.
+	activation?: {
+		available( site: Site ): boolean;
+		ready( site: Site ): boolean;
+		settling( site: Site ): boolean;
+	};
 	// Something to know before pushing the local site, which doesn't block it.
 	pushWarning?( site: Site, local: { multisite?: boolean } ): string | null;
 	// Whether the site keeps backups a selective pull can browse.

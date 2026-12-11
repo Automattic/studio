@@ -151,6 +151,10 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		activation: {
 			available: ( site ) => site.syncSupport === 'needs-transfer' && ! site.isPressable,
 			ready: ( site ) => site.syncSupport === 'syncable',
+			// Right after a transfer, WordPress.com reports the site as Atomic before it reports the
+			// account as its administrator.
+			settling: ( site ) =>
+				site.syncSupport === 'missing-permissions' && !! site.hostingFeatures && ! site.isPressable,
 		},
 		pushWarning: wpcomPushWarning,
 		// A site without a plan that supports publishing has no backups to browse.

@@ -355,16 +355,20 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 				return { step: phase };
 			case 'status': {
 				const transfer = await fetchLatestHostingTransfer( token, id );
-				const status = transfer?.status ?? '';
+				if ( ! transfer ) return { step: phase, status: 'none' };
+				// WordPress.com reports the start time in UTC, without a zone.
+				const startedAt = `${ transfer.created_at.replace( ' ', 'T' ) }Z`;
+				const { status } = transfer;
 				if ( status === 'completed' || status === 'complete' ) {
-					return { step: phase, status: 'completed' };
+					return { step: phase, status: 'completed', startedAt };
 				}
 				return {
 					step: phase,
 					status:
-						transfer?.is_stuck || [ 'error', 'failure', 'conflicts', 'reverted' ].includes( status )
+						transfer.is_stuck || [ 'error', 'failure', 'conflicts', 'reverted' ].includes( status )
 							? 'failed'
 							: 'pending',
+					startedAt,
 				};
 			}
 		}

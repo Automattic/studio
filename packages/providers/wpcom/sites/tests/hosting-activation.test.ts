@@ -74,6 +74,7 @@ it( 'parses WordPress.com hosting eligibility and transfer responses', async () 
 	await expect( fetchLatestHostingTransfer( 'token', siteId ) ).resolves.toEqual( {
 		status: 'active',
 		is_stuck: false,
+		created_at: '2026-12-11 02:02:47',
 	} );
 	expect( get ).toHaveBeenLastCalledWith( {
 		path: `/sites/${ siteId }/atomic/transfers/latest`,

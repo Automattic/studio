@@ -160,6 +160,7 @@ const hostingEligibilitySchema = z.object( {
 const hostingTransferStatusSchema = z.object( {
 	status: z.string(),
 	is_stuck: z.boolean(),
+	created_at: z.string(),
 } );
 
 const hostingTransferInitiationSchema = z.object( { success: z.literal( true ) } );

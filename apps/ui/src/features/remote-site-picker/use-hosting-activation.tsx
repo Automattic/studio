@@ -13,11 +13,10 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from '@studio/ds';
-import { ExternalLinkIcon } from '@studio/ds/icons';
 import { getProviderSites } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { accountSitesQuery } from '@/data/queries/use-remote-sites';
 import { LIVE_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
@@ -39,6 +38,8 @@ const POLL_INTERVAL = 5_000;
 // The transfer itself takes about a minute, but WordPress.com can take several more
 // minutes to report the owner's permissions on the transferred site.
 const ACTIVATION_TIMEOUT = 10 * 60_000;
+// A transfer completed this recently may still be waiting on WordPress.com permissions.
+const RESUME_WINDOW = 30 * 60_000;
 
 function plainText( html: string ): string {
 	// Parse in an inert template, then render only text, never the returned markup.
@@ -110,13 +111,54 @@ export function useHostingActivation( {
 	}
 
 	async function enableHosting() {
+		if ( ! site || operation.current ) return;
+		track( TRACKS_EVENTS.SYNC_HOSTING_STARTED );
+		await watch( false, async () => {
+			const started = await connector.activateRemoteSite( provider, site.id, 'initiate' );
+			if ( started.step !== 'initiate' ) throw new Error( 'Unexpected activation response.' );
+		} );
+	}
+
+	// Picks up an activation started earlier, from this view or another, so a reopened picker or
+	// chat shows its progress instead of offering activation again.
+	const probe = useEffectEvent( ( controller: AbortController ) => {
+		if ( ! site || ! activation ) return;
+		const needsTransfer = activation.available( site );
+		if ( ! needsTransfer && ! activation.settling( site ) ) return;
+		operation.current = controller;
+		void ( async () => {
+			try {
+				const result = await connector.activateRemoteSite( provider, site.id, 'status' );
+				if ( controller.signal.aborted || result.step !== 'status' ) return;
+				operation.current = null;
+				const recent =
+					!! result.startedAt && Date.now() - Date.parse( result.startedAt ) < RESUME_WINDOW;
+				if ( needsTransfer && result.status === 'pending' ) void watch( false );
+				else if ( result.status === 'completed' && recent ) void watch( true );
+			} catch {
+				// Without a status, the site keeps offering activation and its issue.
+			} finally {
+				if ( operation.current === controller ) operation.current = null;
+			}
+		} )();
+	} );
+	const siteId = site?.id;
+	useEffect( () => {
+		if ( siteId === undefined ) return;
+		const controller = new AbortController();
+		probe( controller );
+		return () => controller.abort();
+	}, [ provider, siteId ] );
+
+	// Waits for the transfer to complete, then for the site to be ready to use.
+	async function watch( alreadyTransferred: boolean, begin?: () => Promise< void > ) {
 		if ( ! site || ! activation || operation.current ) return;
 		const controller = new AbortController();
 		const { signal } = controller;
 		operation.current = controller;
-		setState( { phase: 'transferring' } );
-		track( TRACKS_EVENTS.SYNC_HOSTING_STARTED );
-		let transferred = false;
+		let transferred = alreadyTransferred;
+		setTransferred( transferred );
+		setState( { phase: transferred ? 'waiting' : 'transferring' } );
 		const timeout = setTimeout( () => {
 			controller.abort();
 			fail( [
@@ -132,8 +174,7 @@ export function useHostingActivation( {
 		signal.addEventListener( 'abort', () => clearTimeout( timeout ), { once: true } );
 
 		try {
-			const started = await connector.activateRemoteSite( provider, site.id, 'initiate' );
-			if ( started.step !== 'initiate' ) throw new Error( 'Unexpected activation response.' );
+			await begin?.();
 			while ( ! signal.aborted ) {
 				if ( ! transferred ) {
 					const result = await connector.activateRemoteSite( provider, site.id, 'status' );

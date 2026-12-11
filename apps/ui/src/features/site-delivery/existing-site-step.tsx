@@ -57,6 +57,8 @@ export function ExistingSiteStep( {
 	const described = providers.filter( ( provider ) => getProviderSites( provider ).connect );
 	const sitesByProvider = usePickableSitesByProvider( listed );
 	const connectable = availableProviders.filter( ( provider ) => ! providers.includes( provider ) );
+	// Connecting one of these sites and publishing replaces it, and nothing comes back to Studio.
+	const publishOnly = listed.filter( ( provider ) => ! getProviderSites( provider ).pull );
 	const connect = useMutation( {
 		mutationKey: connectExistingSiteKey( siteId ),
 		mutationFn: ( { provider, site }: ExistingSite ) =>
@@ -125,6 +127,17 @@ export function ExistingSiteStep( {
 					) }
 				</p>
 			) }
+			{ publishOnly.map( ( provider ) => (
+				<p key={ provider }>
+					{ sprintf(
+						/* translators: %s: hosting provider name, such as Spacefast. */
+						__(
+							'%s sites can’t be pulled into Studio. Publishing to one replaces what’s there with your local site.'
+						),
+						getProvider( provider ).label
+					) }
+				</p>
+			) ) }
 			{ listed.length === 0 && connectable.length > 0 && (
 				<>
 					<p>{ __( 'Connect a provider to see your existing sites.' ) }</p>

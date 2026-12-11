@@ -25,7 +25,7 @@ import {
 	TabsTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { CloudDownloadIcon, DownloadIcon, PlusIcon } from '@studio/ds/icons';
+import { CloudDownloadIcon, DownloadIcon, PlusIcon, TerminalPromptIcon } from '@studio/ds/icons';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 
@@ -43,6 +43,7 @@ import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useBlueprints } from '@/data/queries/use-blueprints';
 import { usePathValidator } from '@/data/queries/use-create-site-helpers';
+import { useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useCreateSite, useSites } from '@/data/queries/use-sites';
 import { useSiteSyncActivity } from '@/data/sync-activity';
@@ -73,7 +74,7 @@ type View =
 	| { name: 'gallery'; useCase?: string }
 	| { name: 'details'; blueprint: LibraryBlueprint; useCase?: string }
 	| { name: 'setup'; from?: View }
-	| { name: 'connect' }
+	| { name: 'connect'; ssh?: true }
 	| { name: 'import' };
 
 function getInitialView( section: AddSiteSection ): View {
@@ -103,6 +104,7 @@ const getFinalFocus = () =>
  */
 export function AddSiteDialog() {
 	const connector = useConnector();
+	const canUseSsh = useSitesProviders( 'pull' ).includes( 'ssh' );
 	const { data: sites } = useSites();
 	const { generateProposedPath } = usePathValidator( sites, true );
 	const createSite = useCreateSite();
@@ -170,6 +172,7 @@ export function AddSiteDialog() {
 	const [ isBlueprintValid, setIsBlueprintValid ] = useState( true );
 	const [ lastViewed, setLastViewed ] = useState< string >();
 	const [ setupDraft, setSetupDraft ] = useState< CreateSiteFormDraft >();
+	const [ connectQuery, setConnectQuery ] = useState( '' );
 	const { source, setSource, adoptFolder, folderResetKey, removeFolder } = useSetupSource();
 	const briefDraftKey = useId();
 	useEffect( () => {
@@ -199,6 +202,7 @@ export function AddSiteDialog() {
 			setFollowedSite( undefined );
 			setLastViewed( undefined );
 			setSetupDraft( undefined );
+			setConnectQuery( '' );
 			setIsBlueprintValid( true );
 		}
 	}
@@ -524,13 +528,16 @@ export function AddSiteDialog() {
 	};
 
 	const dialogTitle = __( 'Add a WordPress' );
+	const isSsh = view.name === 'connect' && view.ssh && canUseSsh;
 	const title =
 		view.name === 'details'
 			? view.blueprint.title
 			: view.name === 'setup'
 			? __( 'Set up your WordPress' )
 			: view.name === 'connect'
-			? __( 'Connect to an existing WordPress' )
+			? isSsh
+				? __( 'Connect via SSH' )
+				: __( 'Connect an existing WordPress' )
 			: view.name === 'import'
 			? __( 'Import a blueprint or backup' )
 			: view.useCase
@@ -542,10 +549,21 @@ export function AddSiteDialog() {
 			? view.useCase
 				? `category:${ view.useCase }`
 				: 'create'
+			: isSsh
+			? 'ssh'
 			: view.name;
 	const navItems = [
 		{ value: 'create', label: __( 'New' ), icon: <PlusIcon /> },
 		{ value: 'connect', label: __( 'Connect' ), icon: <CloudDownloadIcon /> },
+		...( canUseSsh
+			? [
+					{
+						value: 'ssh',
+						label: __( 'SSH' ),
+						icon: <TerminalPromptIcon />,
+					},
+			  ]
+			: [] ),
 		{ value: 'import', label: __( 'Import' ), icon: <DownloadIcon /> },
 	];
 
@@ -565,8 +583,10 @@ export function AddSiteDialog() {
 		upload.cancel();
 		setIsBlueprintValid( true );
 		setView(
-			value === 'connect' || value === 'import'
-				? ( { name: value } as View )
+			value === 'ssh' && canUseSsh
+				? { name: 'connect', ssh: true }
+				: value === 'connect' || value === 'import'
+				? { name: value }
 				: {
 						name: 'gallery',
 						useCase,
@@ -616,7 +636,10 @@ export function AddSiteDialog() {
 						</div>
 					}
 					title={
-						<span className={ styles.title } title={ title }>
+						<span
+							className={ view.name === 'connect' ? styles.connectTitle : styles.title }
+							title={ title }
+						>
 							{ title }
 						</span>
 					}
@@ -674,6 +697,9 @@ export function AddSiteDialog() {
 					) : null }
 					{ view.name === 'connect' ? (
 						<ConnectPanel
+							ssh={ isSsh }
+							query={ connectQuery }
+							onQueryChange={ setConnectQuery }
 							onConnect={ ( provider, remote ) => {
 								selectSetupSource( { type: 'connect', provider, remote } );
 							} }
@@ -728,11 +754,15 @@ export function AddSiteDialog() {
 				/>
 				{ hasSidebar ? (
 					<Tabs layout="sidebar" value={ navValue } onValueChange={ selectSection }>
-						<TabsSidebar inert={ progress ? true : undefined }>
+						<TabsSidebar
+							className={ view.name === 'connect' ? styles.connectSidebar : undefined }
+							inert={ progress ? true : undefined }
+						>
 							<TabsList variant="sidebar" aria-label={ __( 'Ways to add a site' ) }>
 								{ navItems.map( ( item ) => (
 									<TabsTrigger
 										key={ item.value }
+										className={ item.value === 'ssh' ? styles.sshTab : undefined }
 										ref={ item.value === 'create' ? createTab : undefined }
 										value={ item.value }
 									>

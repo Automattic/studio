@@ -97,7 +97,7 @@ it( 'describes both site confirmation choices and saves the default', async () =
 	} );
 	expect( select ).toHaveTextContent( 'Ask for approval' );
 	expect( select ).toHaveAccessibleDescription(
-		'Sets when WordPress Studio asks for approval before changing a site.'
+		'Controls when WordPress Studio asks for approval.'
 	);
 	fireEvent.click( select );
 	const ask = await screen.findByRole( 'option', { name: 'Ask for approval' } );

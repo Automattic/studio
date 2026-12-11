@@ -356,9 +356,7 @@ function PreferencesPanel( {
 					<SettingsRow
 						settingId="site-confirmations"
 						title={ confirmationLabel }
-						description={ __(
-							'Sets when WordPress Studio asks for approval before changing a site.'
-						) }
+						description={ __( 'Controls when WordPress Studio asks for approval.' ) }
 					>
 						<SettingsSelect
 							label={ confirmationLabel }

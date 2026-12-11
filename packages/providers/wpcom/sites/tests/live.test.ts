@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { wpcomSites } from '..';
+import { RemoteSiteError } from '../../../errors';
 import { openLiveSite } from '../../../ssh/live';
 import { openSiteSsh } from '../../ssh-key';
 import type { LiveSiteAccess } from '../../../types';
@@ -61,6 +62,19 @@ describe( 'wpcomSites.openLive', () => {
 
 		expect( server.wpCli ).not.toHaveBeenCalled();
 		expect( connection[ Symbol.asyncDispose ] ).toHaveBeenCalled();
+	} );
+
+	it( 'connects once more when the connection drops as it opens', async () => {
+		fakeConnection();
+		const server = fakeServer();
+		const dropped = new RemoteSiteError( 'Closed unexpectedly', 'ssh_connect' );
+		vi.mocked( openLiveSite ).mockRejectedValueOnce( dropped );
+
+		await expect( open() ).resolves.toMatchObject( { drafts: server.drafts } );
+
+		vi.mocked( openLiveSite ).mockRejectedValue( dropped );
+		await expect( open() ).rejects.toThrow( dropped );
+		expect( openLiveSite ).toHaveBeenCalledTimes( 4 );
 	} );
 
 	it( 'closes the connection when the server can’t be opened', async () => {

@@ -1,3 +1,4 @@
+import { RemoteSiteError } from '../../errors';
 import { openLiveSite } from '../../ssh/live';
 import { openSiteSsh } from '../ssh-key';
 import type { LiveSiteAccess } from '../../types';
@@ -17,7 +18,13 @@ export async function openWpcomLiveSite(
 	}
 	let live: LiveSiteAccess;
 	try {
-		live = await openLiveSite( connection, site.url );
+		// WordPress.com now and then drops a connection as it opens: the second one holds.
+		live = await openLiveSite( connection, site.url ).catch( ( error ) => {
+			if ( error instanceof RemoteSiteError && error.code === 'ssh_connect' ) {
+				return openLiveSite( connection, site.url );
+			}
+			throw error;
+		} );
 	} catch ( error ) {
 		await connection[ Symbol.asyncDispose ]();
 		throw error;

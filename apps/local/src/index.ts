@@ -195,6 +195,7 @@ import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
 	getSiteCreationVisibility,
 	getSiteVisibility,
+	activateRemoteSite,
 	setSiteVisibility,
 	resolveRemoteSite,
 	runSitesAction,
@@ -680,6 +681,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
 				sidebarSiteInsert: true,
+				siteActivation: true,
 				studioReferral: true,
 			},
 		} );
@@ -2228,6 +2230,20 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		return provider;
 	}
 
+	api.post(
+		'/remote-sites/:provider/:remoteSiteId/activation',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await activateRemoteSite(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req ),
+					req.body?.step
+				)
+			);
+		} )
+	);
 	api.get(
 		'/remote-sites/:provider/:remoteSiteId/visibility',
 		asyncHandler( async ( req: Request, res: Response ) => {

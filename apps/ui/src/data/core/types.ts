@@ -71,6 +71,8 @@ import type { DesignFix } from '@studio/design-md';
 import type {
 	NewSite,
 	SiteCreationVisibility,
+	SiteActivationStep,
+	SiteActivationResult,
 	SiteVisibilityDetails,
 	SiteVisibility,
 	AiModelId,
@@ -163,6 +165,8 @@ export interface SiteDetails {
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
+	// The provider's record of this live site, for actions taken on the provider from Studio.
+	liveRemote?: { provider: SitesProviderId; site: ProviderSites[ SitesProviderId ] };
 	id: string;
 	name: string;
 	path: string;
@@ -217,6 +221,7 @@ export interface AuthUser {
 // "am I in Electron"). The desktop app has them all; `studio ui` and Studio Cloud
 // have fewer.
 interface ConnectorCapabilities {
+	siteActivation?: boolean;
 	messageReplies?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
@@ -438,6 +443,11 @@ export interface Connector {
 	): Promise< { localChanged: boolean | null } >;
 	getPreviewStatus( hostname: string ): Promise< PreviewStatus >;
 
+	activateRemoteSite(
+		provider: SitesProviderId,
+		id: string | number,
+		step: SiteActivationStep
+	): Promise< SiteActivationResult >;
 	getSiteVisibility(
 		provider: SitesProviderId,
 		id: string | number

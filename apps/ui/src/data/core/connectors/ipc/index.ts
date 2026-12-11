@@ -142,6 +142,7 @@ export function createIpcConnector(): Connector {
 			messageReplies: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
+			siteActivation: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
@@ -539,6 +540,9 @@ export function createIpcConnector(): Connector {
 			return await ipcApi.getRemoteSites( provider, localSiteId );
 		},
 
+		async activateRemoteSite( provider, id, step ) {
+			return unwrapIpcError( ipcApi.activateRemoteSite( provider, id, step ) );
+		},
 		async getSiteVisibility( provider, id ) {
 			return ipcApi.getSiteVisibility( provider, id );
 		},

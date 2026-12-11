@@ -5,6 +5,7 @@ import {
 	withWpcomDetails,
 	wpcomPushWarning,
 	wpcomSiteIssue,
+	wpcomSiteIssueAction,
 	wpcomVisibilityLink,
 	type SyncSite,
 } from './sites/site';
@@ -146,6 +147,15 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		},
 		describe: describeWpcomSite,
 		issue: wpcomSiteIssue,
+		issueAction: wpcomSiteIssueAction,
+		activation: {
+			available: ( site ) => site.syncSupport === 'needs-transfer' && ! site.isPressable,
+			ready: ( site ) => site.syncSupport === 'syncable',
+			// Right after a transfer, WordPress.com reports the site as Atomic before it reports the
+			// account as its administrator.
+			settling: ( site ) =>
+				site.syncSupport === 'missing-permissions' && !! site.hostingFeatures && ! site.isPressable,
+		},
 		pushWarning: wpcomPushWarning,
 		// A site without a plan that supports publishing has no backups to browse.
 		hasBackups: ( site ) => ! site.pushNeedsUpgrade,

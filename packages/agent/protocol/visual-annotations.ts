@@ -31,11 +31,20 @@ export interface VisualAnnotationTarget {
 	targetKey?: string;
 }
 
+export interface VisualAnnotationRegion
+	extends Pick< VisualAnnotationTarget, 'designToken' | 'nearbyText' > {
+	documentRect: NonNullable< VisualAnnotationTarget[ 'documentRect' ] >;
+	viewport: NonNullable< VisualAnnotationTarget[ 'viewport' ] >;
+	imageId: string;
+}
+
 export interface VisualAnnotation extends VisualAnnotationTarget {
 	id: string;
 	number: number;
 	comment: string;
 	images: ReadonlyArray< { id: string } >;
+	// When several areas share one comment, including the original area.
+	regions?: ReadonlyArray< VisualAnnotationRegion >;
 }
 
 export interface StudioVisualAnnotationSummary {
@@ -159,7 +168,9 @@ export function formatVisualAnnotationsPrompt(
 	lines.push( '## Submitted Annotations', '' );
 
 	notes.forEach( ( note, index ) => {
-		const tag = note.designToken
+		const tag = note.regions?.length
+			? 'selected areas'
+			: note.designToken
 			? `design token \`${ note.designToken }\``
 			: note.tag
 			? `<${ note.tag }>`
@@ -170,9 +181,10 @@ export function formatVisualAnnotationsPrompt(
 			: note.kind === 'drawing'
 			? 'drawing'
 			: 'element';
-		const nearbyText = note.nearbyText?.trim()
-			? ` - "${ truncateText( note.nearbyText.trim(), 120 ) }"`
-			: '';
+		const nearbyText =
+			! note.regions?.length && note.nearbyText?.trim()
+				? ` - "${ truncateText( note.nearbyText.trim(), 120 ) }"`
+				: '';
 		const page =
 			note.path === DESIGN_SYSTEM_PREVIEW_PATH
 				? 'Design system (WordPress Global Styles)'
@@ -184,7 +196,7 @@ export function formatVisualAnnotationsPrompt(
 		const imageNumbers = note.images.map(
 			( image ) => images.findIndex( ( item ) => item.id === image.id ) + 1
 		);
-		const { images: _images, number: _number, targetKey: _key, ...data } = note;
+		const { images: _images, number: _number, targetKey: _key, regions, ...data } = note;
 
 		lines.push(
 			`### ${ index + 1 }. ${ tag }${ nearbyText }`,
@@ -202,7 +214,20 @@ export function formatVisualAnnotationsPrompt(
 		if ( imageNumbers.length ) {
 			lines.push( `- Attached images (in attachment order): ${ imageNumbers.join( ', ' ) }` );
 		}
-		lines.push( '', '```json', JSON.stringify( data, null, 2 ), '```', '' );
+		const details = regions?.map( ( { imageId, ...region } ) => {
+			const imageNumber = images.findIndex( ( image ) => image.id === imageId ) + 1;
+			return { ...region, ...( imageNumber ? { imageNumber } : {} ) };
+		} );
+		if ( details?.length ) {
+			lines.push( 'The comment refers to all selected areas listed below.' );
+		}
+		lines.push(
+			'',
+			'```json',
+			JSON.stringify( details?.length ? { ...data, regions: details } : data, null, 2 ),
+			'```',
+			''
+		);
 	} );
 
 	return lines.join( '\n' ).trimEnd();

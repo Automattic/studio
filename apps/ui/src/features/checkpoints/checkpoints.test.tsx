@@ -174,7 +174,7 @@ describe( 'a site’s Checkpoints settings', () => {
 	it( 'lists each checkpoint with where it came from', async () => {
 		const withoutMessage = makeCheckpoint( {
 			id: 'no-message',
-			origin: { kind: 'prompt' },
+			origin: { kind: 'prompt', prompt: ' ' },
 			createdAt: '2026-06-04T14:24:00.000Z',
 		} );
 		const unnamed = makeCheckpoint( {

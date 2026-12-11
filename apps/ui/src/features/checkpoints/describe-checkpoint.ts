@@ -1,13 +1,13 @@
 import { __ } from '@wordpress/i18n';
 import type { Checkpoint } from '@/data/core';
 
-/** Describes what the checkpoint captures. */
-export function describeCheckpoint( { origin }: Checkpoint ): string {
+/** Returns the checkpoint's name or what triggered it. */
+export function describeCheckpoint( { origin }: Checkpoint ): string | undefined {
 	switch ( origin.kind ) {
 		case 'prompt':
 			return origin.prompt?.trim() || __( 'Before a chat message' );
 		case 'manual':
-			return origin.name?.trim() || __( 'Site checkpoint' );
+			return origin.name?.trim() || undefined;
 		case 'pull':
 			return __( 'Before pull' );
 		case 'import':

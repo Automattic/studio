@@ -208,9 +208,8 @@ describe( 'a site’s Checkpoints settings', () => {
 			dateStyle: 'medium',
 			timeStyle: 'short',
 		} );
-		const unnamedRow = screen
-			.getAllByRole( 'group', { name: 'Site checkpoint' } )
-			.find( ( row ) => within( row ).queryByText( savedAt ) )!;
+		const unnamedRow = screen.getByRole( 'group', { name: savedAt } );
+		expect( within( unnamedRow ).getAllByText( savedAt ) ).toHaveLength( 1 );
 		expect( within( unnamedRow ).queryByText( /Saved by/ ) ).not.toBeInTheDocument();
 		const author = screen.getByText( /Saved by Maya Okafor/ );
 		const attributedRow = author.closest< HTMLElement >( '[data-settings-row]' )!;
@@ -218,8 +217,9 @@ describe( 'a site’s Checkpoints settings', () => {
 			dateStyle: 'medium',
 			timeStyle: 'short',
 		} );
-		expect( attributedRow ).toHaveAccessibleName( 'Site checkpoint' );
-		expect( author ).toHaveTextContent( attributedAt );
+		expect( attributedRow ).toHaveAccessibleName( attributedAt );
+		expect( within( attributedRow ).getAllByText( attributedAt ) ).toHaveLength( 1 );
+		expect( author ).toHaveTextContent( /^Saved by Maya Okafor$/ );
 		const storage = screen.getByRole( 'group', { name: 'Storage' } );
 		expect( await within( storage ).findByText( '6 kB on disk' ) ).toBeVisible();
 		const history = screen.getByRole( 'group', { name: 'Saved checkpoints' } );

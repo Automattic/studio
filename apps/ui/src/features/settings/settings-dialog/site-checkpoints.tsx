@@ -32,20 +32,21 @@ function CheckpointRow( {
 	onDelete: () => void;
 } ) {
 	const locale = useUserLocale();
+	const label = describeCheckpoint( checkpoint );
 	const savedAt = new Date( checkpoint.createdAt ).toLocaleString( locale, {
 		dateStyle: 'medium',
 		timeStyle: 'short',
 	} );
-	const details = [ savedAt ];
+	const details = label === undefined ? [] : [ savedAt ];
 	if ( checkpoint.origin.kind === 'manual' && checkpoint.origin.savedBy ) {
 		/* translators: %s: the display name of the person who saved the checkpoint */
 		details.push( sprintf( __( 'Saved by %s' ), checkpoint.origin.savedBy ) );
 	}
 	return (
 		<SettingsRow
-			title={ describeCheckpoint( checkpoint ) }
+			title={ label ?? savedAt }
 			clampTitle
-			description={ details.join( ' · ' ) }
+			description={ details.join( ' · ' ) || undefined }
 		>
 			{ ( control ) => (
 				<div className={ styles.checkpointActions }>

@@ -10,7 +10,7 @@ SSH is a sites provider, `ssh`, next to `wpcom` and `spacefast` (`packages/provi
 
 Both directions move the archive Studio already uses (`sync.md`, Backup format): `sql/` and `wp-content/`. A push sends the archive the exporter makes for WordPress.com. A pull receives the same layout and imports it with the importer the Jetpack Backup pull uses. Neither side needs rsync, and Studio needs no `tar` binary: Node writes and reads archives locally, and the server uses its own `tar`.
 
-Studio runs the user's `ssh`, so their keys, `ssh-agent`, `~/.ssh/config` aliases, `ProxyJump` and `known_hosts` behave as in their terminal. Studio stores no password or key.
+WordPress Studio runs the user's `ssh`, so their keys, `ssh-agent`, `~/.ssh/config` aliases, `ProxyJump` and `known_hosts` behave as in their terminal. WordPress Studio stores no SSH password or key.
 
 ## Requirements on the server
 
@@ -130,9 +130,15 @@ The form's values go to `Connector.resolveRemoteSite`, which reaches the server 
 
 An SSH site is a live site too (`live: () => true`), listed under Remote sites in the sidebar once the user keeps it there: with the "+" next to Search in live mode, which makes no local copy, or with "Also work on it live", checked by default, when creating a local site from it in Add site. A chat there changes it on the server: WP-CLI with the site's plugins and theme loaded, and the agent's file tools over the same connection (`packages/providers/ssh/live.ts`). How the agent works there is in [Live mode](live-mode.md#working-on-the-server).
 
+### Site agents
+
+When connecting, the same WP-CLI probe loads the site and discovers human-facing agents from Agents API 0.23 or later. WordPress Studio saves their names, IDs, and Agent Card URLs with the site. Reconnect a previously saved site to discover its agents.
+
+On the first chat turn sent to a site agent, WordPress Studio creates an application password named “WordPress Studio” for the site's lowest-ID administrator and saves it in the system keychain, not in the site record. The A2A client uses the chat session ID as its context ID and replaces the password once per turn if the endpoint returns HTTP 401 or 403. This requires a system keychain, WordPress application passwords enabled, and an HTTPS endpoint on the Agent Card's origin (HTTP is allowed on loopback).
+
 ## Security
 
-- No password, passphrase or key is stored or typed into Studio.
+- No SSH password, passphrase or key is stored or typed into WordPress Studio.
 - Host keys are checked against the user's `known_hosts`, and a changed key always fails.
 - The destination is validated and follows `--`. The `-o` options are fixed, every value in a remote script goes through `shellQuote`, and the PHP command may only contain path characters.
 - Dumps and archives on the server are created with `umask 077`, outside the document root.

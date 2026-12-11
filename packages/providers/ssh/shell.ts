@@ -410,6 +410,20 @@ export async function withSsh< T >(
 	}
 }
 
+// WP-CLI output can be preceded by messages from plugins or the login shell.
+export function wpJson( output: string ): unknown {
+	const line = output
+		.trim()
+		.split( '\n' )
+		.reverse()
+		.find( ( candidate ) => candidate.startsWith( '{' ) );
+	try {
+		return line ? JSON.parse( line ) : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 // Studio's own WP-CLI, which each Studio process names in STUDIO_WP_CLI_PHAR, named by its hash.
 let studioWpCli: { file: string; name: Promise< string > } | undefined;
 function studioWpCliName( file: string ): Promise< string > {

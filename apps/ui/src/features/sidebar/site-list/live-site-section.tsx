@@ -108,7 +108,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 							data-needs-input={ needsInput || undefined }
 							onClick={ handleOpenSite }
 						>
-							<CloudIcon className={ styles.liveSiteIcon } />
+							<CloudIcon />
 							<div className={ styles.siteText }>
 								<SidebarMenuLabel
 									render={ <button type="button" /> }

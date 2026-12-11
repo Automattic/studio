@@ -98,7 +98,6 @@
 	/* Vercel Geist step 9 for the running and stop indicators. */
 	--sidebar-site-running: hsl( 211 100% 42% );
 	--sidebar-site-stop: hsl( 358 66% 48% );
-	--sidebar-site-live: #257747;
 
 	--radius: 0.575rem;
 	--radius-xs: calc( var( --radius ) * 0.4 );
@@ -357,7 +356,6 @@
 	--backdrop: rgb( 0 0 0 / 35% );
 	--sidebar-site-running: hsl( 210 100% 66% );
 	--sidebar-site-stop: hsl( 358 100% 69% );
-	--sidebar-site-live: #41c977;
 }
 
 @media ( color-gamut: p3 ) {

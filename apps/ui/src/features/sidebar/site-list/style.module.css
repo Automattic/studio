@@ -95,10 +95,6 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	color: var( --sidebar-site-running );
 }
 
-.liveSiteIcon {
-	color: var( --sidebar-site-live );
-}
-
 .needsInputBadge {
 	background-color: transparent;
 	color: var( --accent );

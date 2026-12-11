@@ -1,5 +1,5 @@
 import { Menu, Popover, ResizeHandle, ResizeOverlay, useHasOpenDialog } from '@studio/ds';
-import { useMediaQuery, useScrollFade, useStoredFlag } from '@studio/ds/hooks';
+import { useMediaQuery, useScrollFade } from '@studio/ds/hooks';
 import { getMotionDuration } from '@studio/ds/theme';
 import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -27,6 +27,7 @@ import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SidebarModeSwitch } from '@/features/sidebar/sidebar-mode-switch';
 import { SiteList } from '@/features/sidebar/site-list';
+import { useStoredFlag } from '@/lib/stored-map';
 import styles from './style.module.css';
 import { useResizablePanel } from './use-resizable-panel';
 import { useSidebarWindowButtons } from './use-sidebar-window-buttons';
@@ -49,7 +50,6 @@ function SidebarContents( {
 	scrollRef,
 }: {
 	active: boolean;
-	// The flyout sidebar has no header, so its contents carry the mode switch.
 	flyout?: boolean;
 	hasMacTitleBar: boolean;
 	onSiteOpen?: () => void;
@@ -59,7 +59,7 @@ function SidebarContents( {
 		<>
 			{ flyout ? (
 				<div inert={ ! active }>
-					<SidebarModeSwitch placement="panel" />
+					<SidebarModeSwitch className={ styles.flyoutModeSwitch } />
 				</div>
 			) : null }
 			<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>

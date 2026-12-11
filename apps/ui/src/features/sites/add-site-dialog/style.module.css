@@ -1,3 +1,13 @@
+@media ( width < 640px ) {
+	.connectSidebar {
+		width: clamp( 7.75rem, 29vw, 10rem );
+	}
+}
+
+.sshTab {
+	padding-inline-start: calc( var( --control-icon-padding ) + var( --space-1 ) );
+}
+
 .setupDialog {
 	inset: auto;
 	top: 50%;
@@ -168,6 +178,10 @@
 .title {
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	display: block;
+}
+
+.connectTitle {
+	text-wrap: balance;
 }
 
 .crumbSeparator {

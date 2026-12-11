@@ -222,8 +222,7 @@ it( 'links the account and sends the identity and props the identity resolver re
 	await recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH );
 
 	expect( mockIdentify ).toHaveBeenCalledWith(
-		expect.objectContaining( { channel: 'studio-ui', app_version: '9.9.9' } ),
-		{ linkAccount: true }
+		expect.objectContaining( { channel: 'studio-ui', app_version: '9.9.9' } )
 	);
 	expect( mockRecord ).toHaveBeenCalledWith(
 		TRACKS_EVENTS.APP_LAUNCH,

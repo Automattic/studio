@@ -44,3 +44,10 @@ export interface LoadedAiSession {
 	summary: AiSessionSummary;
 	entries: SessionEntry[];
 }
+
+// A chat's queued messages, kept with the chat so they outlive the window that queued them.
+export interface ChatQueue {
+	sessionId: string;
+	pauseReason?: 'user' | 'stopped' | 'error';
+	messages: Array< { id: string; prompt: string } >;
+}

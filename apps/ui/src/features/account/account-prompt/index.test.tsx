@@ -98,4 +98,17 @@ describe( 'AccountPromptDialog', () => {
 		fireEvent.click( logIn );
 		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledTimes( 2 ) );
 	} );
+
+	it( 'allows retrying while the first browser login is still pending', async () => {
+		const connector = createFakeConnector( { user: null } );
+		connector.authenticate.mockReturnValue( new Promise( () => {} ) );
+		const { user } = renderWithProviders( <Prompt />, { connector } );
+		const logIn = await screen.findByRole( 'button', { name: 'Log in or create account' } );
+		await user.click( logIn );
+		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledTimes( 1 ) );
+
+		expect( logIn ).toBeEnabled();
+		await user.click( logIn );
+		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalledTimes( 2 ) );
+	} );
 } );

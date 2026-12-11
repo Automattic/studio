@@ -73,17 +73,16 @@ async function unlinkFromInstall( props: TracksProps, userId: string ): Promise<
 }
 
 /**
- * Who an event is attributed to. Logged in to WordPress.com, it is the account, but only where
- * `linkAccount` (a Studio app, not the standalone CLI) and once the person has seen that usage
- * statistics are linked to it (`preferences.usageNoticeSeen`). Linking goes forward only: a
- * logged-in event carries neither the install id nor any id an anonymous event carries. Otherwise
- * the event is anonymous, attributed to the install.
+ * Who an event is attributed to. Logged in to WordPress.com, it is the account, but only once the
+ * person has seen that usage statistics are linked to it (`preferences.usageNoticeSeen`), in a
+ * Studio app or the CLI. Linking goes forward only: a logged-in event carries neither the install
+ * id nor any id an anonymous event carries. Otherwise the event is anonymous, attributed to the
+ * install.
  */
 export async function identifyTracksEvent(
-	props: TracksProps,
-	{ linkAccount }: { linkAccount: boolean }
+	props: TracksProps
 ): Promise< { identity: TracksIdentity; props: TracksProps } > {
-	if ( linkAccount && ( await readConfig() ).preferences.usageNoticeSeen === true ) {
+	if ( ( await readConfig() ).preferences.usageNoticeSeen === true ) {
 		const userId = await getCurrentUserId();
 		if ( userId ) {
 			return {

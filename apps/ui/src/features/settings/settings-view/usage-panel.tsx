@@ -446,6 +446,7 @@ function PlanUsage() {
 				<SettingsGroup title={ __( 'Plan' ) }>
 					<SettingsRow
 						settingId="plan"
+						showCopyLink={ false }
 						title={ plan.name }
 						description={
 							plan.expiresAt

@@ -12,7 +12,13 @@ import type { SshSite } from './ssh/descriptor';
 import type { WpcomConfig } from './wpcom/config';
 import type { PullSyncOptions, PushSyncOptions, SyncSite } from './wpcom/sites/site';
 import type { XaiConfig } from './xai/config';
-import type { Api, Model } from '@earendil-works/pi-ai';
+import type {
+	Api,
+	AssistantMessageEventStream,
+	Model,
+	SimpleStreamOptions,
+	TranscriptContext,
+} from '@earendil-works/pi-ai';
 import type { ComponentType, ReactNode } from 'react';
 import type { z } from 'zod';
 
@@ -334,6 +340,13 @@ export interface AiConnection {
 	// compacts to fit it and never sends a request it can't hold, and a turn that still can't fit
 	// ends with `overflowMessage`.
 	exactContextWindow?: { overflowMessage: string };
+	// Runs the turn itself in place of pi's stream for `model.api`: a connection to an agent, which
+	// keeps its own tools, memory and conversation, rather than to a model.
+	stream?: (
+		model: Model< Api >,
+		context: TranscriptContext,
+		options?: SimpleStreamOptions
+	) => AssistantMessageEventStream;
 }
 
 export interface GenerateImageRequest {
@@ -399,6 +412,19 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
+	// Experimental: the agents the site runs, which a chat can talk to in place of Studio's
+	// (`SitesServices.agent`).
+	agents?: SiteAgent[];
+}
+
+// An agent a site runs, with its own tools, memory and conversations.
+export interface SiteAgent {
+	id: string;
+	// As the site names it, not translated.
+	name: string;
+	// The models the agent offers to run on, when the site lets the user pick one.
+	models?: { id: string; name: string }[];
+	defaultModel?: string;
 }
 
 // A temporary site a provider built from a local site.
@@ -573,6 +599,14 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 			value: SiteVisibility
 		): Promise< SiteVisibilityDetails >;
 	};
+	// Experimental: a connection to one of the site's agents (`RemoteSite.agents`), which a chat can
+	// talk to in place of Studio's. `sessionId` names the chat, under which the agent keeps the
+	// conversation; `model` is one of the agent's `models`.
+	agent?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		options: { agentId: SiteAgent[ 'id' ]; sessionId: string; model?: string }
+	): AiConnection;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).
 	list(

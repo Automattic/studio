@@ -80,6 +80,7 @@ export function PreviewHeader( {
 			remote={ live }
 			onNavigate={ ( nextPath ) => onPathChange?.( nextPath ) }
 			pageTitle={ browserState.title }
+			pageUrl={ browserState.failed ? null : browserState.url }
 			loading={ browserState.loading }
 			compact={ headerLayout === 'mobile-overflow' }
 			onOpenExternal={ onOpenExternal }
@@ -118,6 +119,7 @@ export function PreviewHeader( {
 				<div data-site-header-navigation className={ styles.navigation }>
 					<BrowserHistoryButton
 						direction="back"
+						showFullUrl={ live }
 						browserState={ browserState }
 						shortcut={ shortcuts.back }
 						disabled={ disabled }
@@ -127,6 +129,7 @@ export function PreviewHeader( {
 					<span hidden={ headerLayout === 'mobile-overflow' && ! browserState.canGoForward }>
 						<BrowserHistoryButton
 							direction="forward"
+							showFullUrl={ live }
 							browserState={ browserState }
 							shortcut={ shortcuts.forward }
 							disabled={ disabled }

@@ -1,3 +1,5 @@
+import { createStoredValue } from '@/lib/stored-map';
+
 /**
  * Remembers the most recently visited site, and the chat last open in each
  * site, so the `/` index route and the sidebar return the user to them. Ids
@@ -10,34 +12,18 @@ interface LastVisited {
 	chats?: Record< string, string | null >;
 }
 
-const STORAGE_KEY = 'studio-ui-last-visited-v1';
+const lastVisited = createStoredValue< LastVisited >( 'studio-ui-last-visited-v1' );
 
 export function readLastVisited(): LastVisited {
-	try {
-		const stored = window.localStorage.getItem( STORAGE_KEY );
-		const parsed = stored ? JSON.parse( stored ) : {};
-		return {
-			siteId: typeof parsed.siteId === 'string' ? parsed.siteId : undefined,
-			chats: parsed.chats && typeof parsed.chats === 'object' ? parsed.chats : undefined,
-		};
-	} catch {
-		return {};
-	}
+	return lastVisited.get() ?? {};
 }
 
 export function rememberVisit( siteId: string, sessionId?: string | null ): void {
 	const { chats } = readLastVisited();
-	try {
-		window.localStorage.setItem(
-			STORAGE_KEY,
-			JSON.stringify( {
-				siteId,
-				chats: sessionId !== undefined ? { ...chats, [ siteId ]: sessionId } : chats,
-			} )
-		);
-	} catch {
-		// Best-effort; without it the index route falls back to the first site.
-	}
+	lastVisited.set( {
+		siteId,
+		chats: sessionId !== undefined ? { ...chats, [ siteId ]: sessionId } : chats,
+	} );
 }
 
 /** The site's chat to reopen: the one last open, else its most recent. */

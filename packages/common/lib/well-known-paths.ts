@@ -46,6 +46,10 @@ export function getServerFilesPath(): string {
 	return path.join( getConfigDirectory(), 'server-files' );
 }
 
+export function getPhpBinaryRoot(): string {
+	return path.join( getConfigDirectory(), 'php-bin' );
+}
+
 export function getMuPluginsPath(): string {
 	return path.join( getConfigDirectory(), 'mu-plugins' );
 }

@@ -277,7 +277,7 @@ describe( 'Chat composer', () => {
 				fireEvent.keyDown( input, { key: 'Enter' } );
 			} else {
 				fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-				await screen.findByRole( 'option', { name: /^Connect more providers/ } );
+				await screen.findByRole( 'option', { name: 'Add models…' } );
 				expect( screen.queryByRole( 'option', { name: /^Choose model/ } ) ).not.toBeInTheDocument();
 				fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
 				fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
@@ -327,7 +327,7 @@ describe( 'Chat composer', () => {
 		const { input, onSend, history } = await setup();
 		setComposerText( input, 'Keep this draft' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		fireEvent.click( await screen.findByRole( 'option', { name: /^Connect more providers/ } ) );
+		fireEvent.click( await screen.findByRole( 'option', { name: 'Add models…' } ) );
 		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
 		expect( composerText( input ) ).toBe( 'Keep this draft' );
 		expect( onSend ).not.toHaveBeenCalled();
@@ -632,14 +632,14 @@ describe( 'Chat composer', () => {
 		setComposerText( input, '/ann' );
 		await screen.findByRole( 'listbox' );
 		expect( screen.getByRole( 'group', { name: 'Skills' } ) ).toBeVisible();
-		expect( screen.queryByText( 'Skills' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Skills' ) ).toBeVisible();
 		expect( screen.queryByRole( 'group', { name: 'Commands' } ) ).not.toBeInTheDocument();
 		fireEvent.keyDown( input, { key: 'Escape' } );
 		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 		const picker = await screen.findByRole( 'listbox' );
-		expect( within( picker ).getAllByRole( 'group' ) ).toHaveLength( 1 );
-		expect( within( picker ).queryByText( 'Skills' ) ).not.toBeInTheDocument();
+		expect( within( picker ).getAllByRole( 'group' ) ).toHaveLength( 2 );
+		expect( within( picker ).getByText( 'Skills' ) ).toBeVisible();
 		const files = screen.getByRole( 'option', { name: 'Add files' } );
 		fireEvent.keyDown( picker, { key: 'Home' } );
 		expect( files ).toHaveAttribute( 'aria-selected', 'true' );
@@ -797,8 +797,8 @@ describe( 'Composer parity', () => {
 	it( 'omits unavailable annotations from Add and slash search', async () => {
 		const { input, user } = await setup( { onAnnotate: vi.fn(), annotationDisabled: true } );
 		await user.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		expect( await screen.findByRole( 'option', { name: /^Add files/ } ) ).toBeVisible();
-		expect( screen.queryByRole( 'option', { name: /^Annotate(?: |$)/ } ) ).not.toBeInTheDocument();
+		expect( await screen.findByRole( 'option', { name: 'Add files' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'option', { name: 'Annotate' } ) ).not.toBeInTheDocument();
 		await user.keyboard( '{Escape}' );
 		setComposerText( input, '/annotate' );
 		expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument();
@@ -839,7 +839,7 @@ describe( 'Composer parity', () => {
 
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 		const option = await screen.findByRole( 'option', {
-			name: /^Turn on Auto \(skip confirmations\) /,
+			name: 'Turn on Auto (skip confirmations)',
 		} );
 		await waitFor( () => expect( option ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
 		fireEvent.click( option );
@@ -860,14 +860,14 @@ describe( 'Composer parity', () => {
 		const connector = createFakeConnector();
 		const { input, onSend } = await setup( {}, connector );
 		setComposerText( input, '/auto' );
-		await screen.findByRole( 'option', { name: /^Turn on Auto \(skip confirmations\) / } );
+		await screen.findByRole( 'option', { name: 'Turn on Auto (skip confirmations)' } );
 		expect( screen.queryByRole( 'option', { name: /^Auto-start\b/ } ) ).not.toBeInTheDocument();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await screen.findByRole( 'button', { name: 'Remove Auto' } );
 
 		setComposerText( input, '/auto' );
 		const off = await screen.findByRole( 'option', {
-			name: /^Turn off Auto \(ask for confirmations\) /,
+			name: 'Turn off Auto (ask for confirmations)',
 		} );
 		await waitFor( () => expect( off ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
 		fireEvent.keyDown( input, { key: 'Enter' } );
@@ -884,7 +884,7 @@ describe( 'Composer parity', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 		await screen.findByRole( 'option', { name: 'Add files' } );
 		expect(
-			screen.queryByRole( 'option', { name: /^Turn on Auto \(skip confirmations\) / } )
+			screen.queryByRole( 'option', { name: 'Turn on Auto (skip confirmations)' } )
 		).not.toBeInTheDocument();
 	} );
 

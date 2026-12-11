@@ -92,6 +92,7 @@ type Setting = {
 	aliases?: string[];
 	// Shown only where the app can reach the user's computer, as a sign-in coming back to it or SSH do.
 	loopbackOnly?: boolean;
+	requiresAiModels?: boolean;
 };
 
 type SectionIcon = ComponentType< { className?: string } >;
@@ -337,6 +338,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			settings: [
 				{
 					...setting( 'navigate', __( 'Chat provider' ), '', 'default-provider' ),
+					requiresAiModels: true,
 					aliases: [
 						__( 'Default chat provider' ),
 						__( 'Default AI provider' ),
@@ -346,6 +348,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				},
 				{
 					...setting( 'navigate', __( 'Image generation provider' ), '', 'default-image-provider' ),
+					requiresAiModels: true,
 					aliases: [
 						__( 'Default image generation provider' ),
 						__( 'Image generation' ),
@@ -712,6 +715,7 @@ const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
 
 export interface SectionCapabilities {
 	signedIn?: boolean;
+	hasAiModels?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	// The host keeps the user's skills for all sites.
@@ -724,6 +728,7 @@ export function getSections(
 	scope: SettingsScope,
 	{
 		signedIn = true,
+		hasAiModels = true,
 		localMachine = true,
 		loopbackSignIn = true,
 		globalSkills = true,
@@ -731,7 +736,7 @@ export function getSections(
 	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
-	if ( localMachine && loopbackSignIn && globalSkills && checkpoints ) {
+	if ( hasAiModels && localMachine && loopbackSignIn && globalSkills && checkpoints ) {
 		return sections;
 	}
 	const shown = ( id = '' ) =>
@@ -743,7 +748,10 @@ export function getSections(
 		.map( ( section ) => ( {
 			...section,
 			settings: section.settings.filter(
-				( entry ) => shown( entry.id ) && ( loopbackSignIn || ! entry.loopbackOnly )
+				( entry ) =>
+					shown( entry.id ) &&
+					( loopbackSignIn || ! entry.loopbackOnly ) &&
+					( hasAiModels || ! entry.requiresAiModels )
 			),
 		} ) );
 }

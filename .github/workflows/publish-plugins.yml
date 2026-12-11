@@ -6,7 +6,7 @@ name: Publish Plugins
 # OpenAI's plugin directory is kept as a workflow artifact, and attached to releases: OpenAI's
 # dashboard has no API, so someone uploads it there. On releases, the plugins that download their
 # CLI from the release go to branches of the same repository: claude-directory for Anthropic's
-# directory, antigravity for Antigravity's marketplace.
+# directory, antigravity for Antigravity's marketplace, cursor for Cursor's marketplace.
 on:
   release:
     types: [published]
@@ -48,6 +48,7 @@ jobs:
           path: |
             standalone-bundles/wp-studio-directory
             standalone-bundles/wp-studio-antigravity
+            standalone-bundles/wp-studio-cursor
             standalone-bundles/wp-studio-cli-*.tar.br
           include-hidden-files: true
           compression-level: 0
@@ -126,3 +127,23 @@ jobs:
           # Publishing a release again changes nothing here.
           git diff --cached --quiet || git commit -qm "WordPress Studio $version for Antigravity's marketplace" -m "Published from Automattic/studio@$GITHUB_SHA."
           git push origin HEAD:antigravity
+
+      # Cursor lists a plugin at the commit it reviewed, until asked to index a newer one, so this
+      # branch keeps its history too.
+      - name: Publish the plugin for Cursor's marketplace
+        if: startsWith( github.ref, 'refs/tags/' )
+        run: |
+          version=$(jq -r .version apps/cli/package.json)
+          cd dist
+          if git fetch -q --depth 1 origin cursor 2>/dev/null; then
+            git checkout -q -B cursor FETCH_HEAD
+          else
+            git checkout -q --orphan cursor
+          fi
+          git rm -rqf .
+          cp -R ../standalone-bundles/wp-studio-cursor/. .
+          cp ../LICENSE.md .
+          git add -A
+          # Publishing a release again changes nothing here.
+          git diff --cached --quiet || git commit -qm "WordPress Studio $version for Cursor's marketplace" -m "Published from Automattic/studio@$GITHUB_SHA."
+          git push origin HEAD:cursor

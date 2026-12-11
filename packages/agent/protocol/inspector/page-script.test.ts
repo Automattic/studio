@@ -39,13 +39,21 @@ function publish( state: Record< string, unknown > ) {
 	);
 }
 
-function pointer( element: Element, type: string, x: number, y: number, id = 1 ) {
+function pointer(
+	element: Element,
+	type: string,
+	x: number,
+	y: number,
+	id = 1,
+	modifiers: MouseEventInit = {}
+) {
 	const event = new MouseEvent( type, {
 		bubbles: true,
 		cancelable: true,
 		clientX: x,
 		clientY: y,
 		button: 0,
+		...modifiers,
 	} );
 	Object.defineProperty( event, 'pointerId', { value: id } );
 	element.dispatchEvent( event );
@@ -521,6 +529,42 @@ describe( 'annotation inspector', () => {
 		heading.click();
 		expect( events() ).toHaveLength( 1 );
 		expect( events()[ 0 ] ).toMatchObject( { type: 'pick', target: { tag: 'h1' } } );
+	} );
+
+	it.each( [
+		[ 'MacIntel', { metaKey: true } ],
+		[ 'Win32', { ctrlKey: true } ],
+	] )( 'extends an area selection with the primary modifier on %s', ( platform, modifiers ) => {
+		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( platform );
+		const events = mount();
+		const firstRect = { left: 20, top: 30, width: 80, height: 30 };
+		const secondRect = { ...firstRect, top: 110 };
+		const note = { id: 'area', kind: 'region', url: location.href, documentRect: firstRect };
+		const state = { active: true, areaSelection: true, editingId: note.id };
+		publish( { ...state, notes: [ note ] } );
+		window.history.replaceState( null, '', '#second-section' );
+		// The modifier only needs to be held at the start of the drag.
+		pointer( document.body, 'pointerdown', 20, 110, 1, modifiers );
+		pointer( document.body, 'pointerup', 100, 140 );
+		window.history.replaceState( null, '', note.url );
+		expect( events().at( -1 ) ).toMatchObject( {
+			type: 'selection',
+			selection: { addsTo: note.id, rect: secondRect },
+		} );
+		publish( {
+			...state,
+			notes: [
+				{
+					...note,
+					regions: [ firstRect, secondRect ].map( ( documentRect ) => ( { documentRect } ) ),
+				},
+			],
+		} );
+		const root = document.getElementById( '__studio-inspector-host' )!.shadowRoot!;
+		expect( root.querySelectorAll( 'div > .highlight[data-region]:not([hidden])' ) ).toHaveLength(
+			2
+		);
+		expect( root.querySelectorAll( 'button:not([hidden])' ) ).toHaveLength( 1 );
 	} );
 
 	it( 'releases failed selections without clearing a newer capture or disabling annotation', () => {

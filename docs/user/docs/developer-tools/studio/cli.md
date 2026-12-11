@@ -284,6 +284,7 @@ studio config get [<key>]
 
 - Change the PHP version or WordPress version. Use `--wp auto-update` to let WordPress update itself.
 - Change the site name, custom domain, or HTTPS.
+- Change the local port with `studio config set --port 9010`. Choose an available port from 1024 to 65535 that browsers allow. A running site restarts, and when the localhost address changes, WordPress Studio updates links to the previous address in the site's database.
 - Switch file access.
 - Set the number of PHP workers with `--php-workers`, from 1 to 64 (default 4). Workers cap how many requests the site serves at once. See [PHP workers](https://wordpress.studio/docs/php-runtimes/#php-workers).
 - Turn debugging features on or off. See [Debug a site from the terminal](https://wordpress.studio/docs/cli/#debug-a-site-from-the-terminal).

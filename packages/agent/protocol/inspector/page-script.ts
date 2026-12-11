@@ -340,14 +340,23 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			top: r.top + r.height * (note.point ? note.point.y : 0),
 		});
 	}
-	function placeHighlight(node, rect) {
+	function placeHighlight(node, rect, borderRadius = '') {
 		if (!rect) { node.hidden = true; return; }
 		const left = Math.max(0, rect.left);
 		const top = Math.max(0, rect.top);
 		const right = Math.min(innerWidth, rect.left + rect.width);
 		const bottom = Math.min(innerHeight, rect.top + rect.height);
-		Object.assign(node.style, { left: left + 'px', top: top + 'px', width: Math.max(0, right - left) + 'px', height: Math.max(0, bottom - top) + 'px' });
-		node.hidden = right <= left || bottom <= top;
+		if (right <= left || bottom <= top) { node.hidden = true; return; }
+		// Keep the full rounded box so the viewport crops its corners in place.
+		const bounds = borderRadius ? rect : { left, top, width: right - left, height: bottom - top };
+		Object.assign(node.style, {
+			left: bounds.left + 'px',
+			top: bounds.top + 'px',
+			width: bounds.width + 'px',
+			height: bounds.height + 'px',
+			borderRadius,
+		});
+		node.hidden = false;
 	}
 	function renderRegions(note) {
 		const regions = note?.kind === 'region' && onPage(note) && note.documentRect
@@ -364,6 +373,21 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			}
 			placeHighlight(node, { ...rect, left: rect.left - scrollX, top: rect.top - scrollY });
 		}
+		return regions.length > 0;
+	}
+	function highlightBorderRadius(el, rect) {
+		const radius = getComputedStyle(el).borderRadius;
+		if (!radius || /^(?:0(?:px|%)|[\s/])+$/.test(radius)) return '';
+		const { offsetWidth, offsetHeight } = el;
+		if (!offsetWidth || !offsetHeight) return radius;
+		// Layout dimensions round to whole pixels. The ratio otherwise accounts for scale and zoom.
+		const scaleX = Math.round(rect.width) === offsetWidth ? 1 : rect.width / offsetWidth;
+		const scaleY = Math.round(rect.height) === offsetHeight ? 1 : rect.height / offsetHeight;
+		if (scaleX === 1 && scaleY === 1) return radius;
+		const [horizontal, vertical = horizontal] = radius.split(' / ');
+		// Percentages already resolve against the resized highlight box.
+		const scaleLengths = (values, scale) => values.replace(/-?(?:\d*\.)?\d+px\b/g, (length) => parseFloat(length) * scale + 'px');
+		return scaleLengths(horizontal, scaleX) + ' / ' + scaleLengths(vertical, scaleY);
 	}
 	function render() {
 		frame = 0;
@@ -441,14 +465,16 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 		replayEntry = false;
 		const note = state.notes.find((n) => n.id === state.editingId);
 		if (note) emit({ type: 'anchor', id: note.id, anchor: onPage(note) ? anchor(note) : null });
-		renderRegions(note);
+		const hasSelectedRegions = renderRegions(note);
 		const el = hovered || selected;
 		highlight.toggleAttribute('data-region', Boolean(gesture?.kind === 'region' && gesture.dragged || pendingSelection?.target.kind === 'region'));
 		let r = gesture?.rect || (pendingSelection?.target.kind === 'region' ? pendingSelection.rect : null);
-		if (!r && state.tool !== 'draw' && !note?.kind && el?.isConnected) {
+		let borderRadius = '';
+		if (!r && state.tool !== 'draw' && !hasSelectedRegions && note?.kind !== 'drawing' && el?.isConnected) {
 			r = el.getBoundingClientRect();
+			borderRadius = highlightBorderRadius(el, r);
 		}
-		placeHighlight(highlight, r);
+		placeHighlight(highlight, r, borderRadius);
 	}
 	function isOwnUi(e) {
 		return e.composedPath().some((node) => node instanceof Element && node.hasAttribute('data-studio-inspector'));

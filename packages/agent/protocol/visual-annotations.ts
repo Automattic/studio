@@ -31,7 +31,7 @@ export interface VisualAnnotationTarget {
 	targetKey?: string;
 }
 
-export interface VisualAnnotationRegion
+interface VisualAnnotationRegion
 	extends Pick< VisualAnnotationTarget, 'designToken' | 'nearbyText' > {
 	documentRect: NonNullable< VisualAnnotationTarget[ 'documentRect' ] >;
 	viewport: NonNullable< VisualAnnotationTarget[ 'viewport' ] >;

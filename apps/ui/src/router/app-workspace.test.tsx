@@ -892,7 +892,8 @@ describe( 'Studio workspace', () => {
 				name: 'New chat for Live site',
 			} )
 		);
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Enable hosting features' } ) );
+		expect( await screen.findByText( 'This site needs hosting features.' ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Activate' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 			'https://my.wordpress.com/sites/example.test?activate-hosting=true'
 		);

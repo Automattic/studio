@@ -160,11 +160,9 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 			site.isPressable || site.hostingFeatures !== false
 				? undefined
 				: {
-						message: __(
-							'Enable hosting features on WordPress.com to work on this site in WordPress Studio.'
-						),
+						message: __( 'This site needs hosting features.' ),
 						link: {
-							title: __( 'Enable hosting features' ),
+							title: __( 'Activate' ),
 							url: `https://my.wordpress.com/sites/${
 								URL.canParse( site.url ) ? new URL( site.url ).hostname : site.id
 							}?activate-hosting=true`,

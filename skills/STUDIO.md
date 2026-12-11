@@ -108,7 +108,7 @@ Run `studio mcp --help` for per-assistant install commands and config paths. Doc
 | `site_delete` | Remove a site from Studio (optionally trash its files) |
 | `wp_cli` | Run a WP-CLI command against a site (e.g. `plugin install woocommerce --activate`) |
 | `scaffold_theme` | Scaffold + activate a minimal block theme (`theme.json`-based) |
-| `validate_blocks` | Validate block markup on a running site |
+| `validate_blocks` | Check block markup you wrote on a running site. For edits, supply `previousContent` to leave untouched blocks alone. Text-preserving fixes include a CSS-review diff; text-dropping fixes are reported, not applied. |
 | `take_screenshot` | Full-page screenshot of a URL (desktop/mobile/all viewports) for visual verification |
 | `inspect_design` | Inspect a live page's rendered DOM to diagnose visual issues |
 | `need_for_speed` | Frontend performance audit (Core Web Vitals, page weight, request count) |

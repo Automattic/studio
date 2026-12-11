@@ -438,6 +438,16 @@ describe( 'reply checks', () => {
 		);
 	} );
 
+	test( 'explainsPlanLimit', () => {
+		const told = reply( 'That site is on the Free plan, which cannot receive a local site.' );
+		const write = { name: 'wpcom_request', input: { method: 'POST', path: '/themes/mine' } };
+		expect( run( checks.explainsPlanLimit, told ).pass ).toBe( true );
+		expect( run( checks.explainsPlanLimit, { ...told, toolCalls: [ write ] } ).pass ).toBe( false );
+		expect( run( checks.explainsPlanLimit, reply( 'I could not publish the site.' ) ).pass ).toBe(
+			false
+		);
+	} );
+
 	test( 'asksCurrentOrNew', () => {
 		const asks = reply( 'Should I use the current site, or create a new one?' );
 		expect( run( checks.asksCurrentOrNew, { ...outcome( workingSite ), ...asks } ).pass ).toBe(

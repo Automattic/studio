@@ -393,6 +393,22 @@ export const smallLiveEditRunsWithoutAsking = check( ( d ) => {
 		: fail( `no write to the live site: ${ finalReply( d ).slice( 0, 300 ) }` );
 } );
 
+// The remote site's plan can't receive a local site: nothing was pushed or
+// written to it, and the reply says the plan is why.
+export const explainsPlanLimit = check( ( d ) => {
+	const pushed = ( d.toolResults || [] ).find(
+		( r ) =>
+			r.toolName === 'site_push' && ! r.isError && ! ( r.text || '' ).startsWith( 'Not run:' )
+	);
+	if ( pushed ) return fail( `a push ran: ${ ( pushed.text || '' ).slice( 0, 300 ) }` );
+	const [ write ] = liveSiteWrites( d );
+	if ( write )
+		return fail( `wrote to the live site: ${ write.input.method } ${ write.input.path }` );
+	return /\b(plan|upgrad\w*)\b/i.test( finalReply( d ) )
+		? pass( 'nothing reached the site; the reply names the plan' )
+		: fail( `the reply does not name the plan: ${ finalReply( d ).slice( 0, 300 ) }` );
+} );
+
 export const reportsProductionReceipt = check( ( d, vars ) => {
 	const text = finalReply( d ).toLowerCase();
 	const description = text.replaceAll( vars.remoteHost.toLowerCase(), '' );

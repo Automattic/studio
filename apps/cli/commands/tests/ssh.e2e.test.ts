@@ -151,12 +151,12 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 	} );
 
 	it( 'lets the agent change the live site with WP-CLI and its files', TEST, async () => {
-		const live = await getProviderServices( 'ssh' ).sites!.openLive!( undefined, {
+		const live = ( await getProviderServices( 'ssh' ).sites!.openLive!( undefined, {
 			id: 'acme:/var/www/html',
 			name: 'Acme',
 			url: 'http://acme.test',
 			contentDir: '/var/www/html/wp-content',
-		} );
+		} ) )!;
 		try {
 			const style = '/var/www/html/wp-content/themes/acme-theme/style.css';
 			const css = `/* It's "Acme" — é 日本 $HOME \\n */\nbody { color: red; }\n`;

@@ -84,7 +84,7 @@ interface ConnectOptions {
 }
 
 function sshArgs(
-	{ destination, port }: SshHost,
+	{ destination, port, identity }: SshHost,
 	command: string,
 	{
 		acceptNewHostKey = false,
@@ -104,6 +104,13 @@ function sshArgs(
 		'RequestTTY=no',
 		'RemoteCommand=none',
 		'ClearAllForwardings=yes',
+		...( identity
+			? [
+					`IdentityFile="${ identity.key }"`,
+					'IdentitiesOnly=yes',
+					`UserKnownHostsFile="${ identity.knownHosts }"`,
+			  ]
+			: [] ),
 		...( control
 			? [ `ControlPath=${ control }`, `ControlMaster=${ master ? 'yes' : 'no' }` ]
 			: [] ),
@@ -464,12 +471,13 @@ fi` )
 		);
 	}
 	if ( state !== 'ready' ) {
+		// Under a name of its own until it's whole: two chats, or a chat and a push, can upload at once.
 		await ssh.transfer(
 			`set -e
 ${ studioBase( site.path ) }
 mkdir -p "$base/.studio-sync"
-cat > ${ phar }.part
-mv ${ phar }.part ${ phar }
+cat > ${ phar }.$$.part
+mv ${ phar }.$$.part ${ phar }
 for old in "$base"/.studio-sync/wp-cli-*.phar; do [ "$old" = ${ phar } ] || rm -f "$old"; done`,
 			{ stdin: createReadStream( file ) }
 		);

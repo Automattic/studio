@@ -329,10 +329,7 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 			themes: [],
 		};
 
-		const [ plugins, themes ] = await Promise.all( [
-			this.getSitePlugins( this.options.site ),
-			this.getSiteThemes( this.options.site ),
-		] );
+		const { plugins, themes } = await this.getSitePluginsAndThemes( this.options.site );
 
 		studioJson.plugins = this.options.ignoreFilter
 			? plugins.filter(
@@ -353,15 +350,18 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 		return studioJsonPath;
 	}
 
-	private async getSitePlugins( site: ConfigSite ) {
+	// One WP-CLI process for both lists: WordPress boots once, and two processes
+	// don't open the site's database at the same time.
+	private async getSitePluginsAndThemes( site: ConfigSite ) {
+		const listOptions = "array( 'return' => true, 'launch' => false, 'parse' => 'json' )";
 		await using command = await runWpCliCommand(
 			site,
 			[
-				'plugin',
-				'list',
-				'--status=active,inactive',
-				'--fields=name,status,version',
-				'--format=json',
+				'eval',
+				`echo json_encode( array(
+					'plugins' => WP_CLI::runcommand( 'plugin list --status=active,inactive --fields=name,status,version --format=json', ${ listOptions } ),
+					'themes' => WP_CLI::runcommand( 'theme list --fields=name,status,version --format=json', ${ listOptions } ),
+				) );`,
 				'--skip-plugins',
 				'--skip-themes',
 			],
@@ -374,70 +374,33 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 
 		if ( exitCode !== 0 ) {
 			throw new LoggerError(
-				sprintf( __( 'Failed to get site plugins: %s' ), stderr ),
+				sprintf( __( 'Failed to get site plugins and themes: %s' ), stderr ),
 				undefined,
 				'site_meta'
 			);
 		}
 
 		try {
-			return parseJsonFromPhpOutput( stdout );
-		} catch ( error ) {
-			if ( stderr ) {
-				console.error( sprintf( __( 'Could not get information about plugins: %s' ), stderr ) );
-			} else {
-				console.error(
-					sprintf( __( 'Could not parse plugins list. The WP CLI output: %s' ), stdout )
-				);
+			const { plugins, themes } = parseJsonFromPhpOutput< {
+				plugins: StudioJsonPluginOrTheme[];
+				themes: StudioJsonPluginOrTheme[];
+			} >( stdout );
+			if ( ! Array.isArray( plugins ) || ! Array.isArray( themes ) ) {
+				throw new Error( 'Unexpected output' );
 			}
-
-			throw new LoggerError(
-				__( 'Could not parse information about installed plugins to create meta.json file.' ),
-				undefined,
-				'site_meta'
-			);
-		}
-	}
-
-	private async getSiteThemes( site: ConfigSite ) {
-		await using command = await runWpCliCommand(
-			site,
-			[
-				'theme',
-				'list',
-				'--fields=name,status,version',
-				'--format=json',
-				'--skip-plugins',
-				'--skip-themes',
-			],
-			{ phpVersion: DEFAULT_PHP_VERSION }
-		);
-
-		const exitCode = await command.response.exitCode;
-		const stderr = await command.response.stderrText;
-		const stdout = await command.response.stdoutText;
-
-		if ( exitCode !== 0 ) {
-			throw new LoggerError(
-				sprintf( __( 'Failed to get site themes: %s' ), stderr ),
-				undefined,
-				'site_meta'
-			);
-		}
-
-		try {
-			return parseJsonFromPhpOutput( stdout );
+			return { plugins, themes };
 		} catch ( error ) {
-			if ( stderr ) {
-				console.error( sprintf( __( 'Could not get information about themes: %s' ), stderr ) );
-			} else {
-				console.error(
-					sprintf( __( 'Could not parse themes list. The WP CLI output: %s' ), stdout )
-				);
-			}
+			console.error(
+				sprintf(
+					__( 'Could not parse the plugins and themes list. The WP CLI output: %s' ),
+					stderr || stdout
+				)
+			);
 
 			throw new LoggerError(
-				__( 'Could not parse information about installed themes to create meta.json file.' ),
+				__(
+					'Could not parse information about installed plugins and themes to create meta.json file.'
+				),
 				undefined,
 				'site_meta'
 			);

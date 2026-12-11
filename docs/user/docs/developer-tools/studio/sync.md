@@ -52,7 +52,7 @@ To publish from WordPress Studio, connect an account in **Settings → Hosting**
 
 WordPress Studio creates the local site, saves the connection, and opens the site. It pulls the website into the local site in the background, and a **Pulling changes…** notification shows the progress.
 
-The picker lists sites you can connect. Pressable sites have a **Pressable** badge, and staging and development sites show their environment. Click **Refresh list** to load the list again.
+The picker lists sites you can connect. Pressable sites have a **Pressable** badge, and staging and development sites show their environment. Click **Refresh** to load the list again.
 
 ![The Connect view in WordPress Studio, with search and refresh above the eligible sites and SSH in the sidebar.](../../../screenshots/images/add-site-connect-signed-in.webp)
 

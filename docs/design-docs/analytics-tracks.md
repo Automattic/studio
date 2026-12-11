@@ -575,6 +575,12 @@ records the same event with `entry_point=preview_launch`. When checkout is for a
 event carries the preview's `blog_id` (the WordPress.com site that is bought), so a plan purchase can
 be traced back to the preview; checkout for a new site has none.
 
+In-app WordPress.com hosting activation in the existing-site pickers records
+`studio_sync_hosting_confirm_shown` when the confirmation opens and `studio_sync_hosting_started`
+on confirmation. `studio_sync_hosting_completed` fires only when a fresh account list shows the site
+is syncable. `studio_sync_hosting_failed` covers ineligibility, request or transfer failures, and
+timeouts. All four events carry `blog_id` and `sync_type`.
+
 No site names, URLs, paths, or raw error text are ever sent — `failure_reason` is a fixed bucket enum.
 
 | Event                      | Emitted from                                                                                         | Event-specific props                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

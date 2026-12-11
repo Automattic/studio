@@ -5,6 +5,7 @@ export type TurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
 
 export interface AiSessionMetadata {
 	archived?: boolean;
+	skipConfirmations?: boolean;
 	title?: string;
 	unread?: boolean;
 }

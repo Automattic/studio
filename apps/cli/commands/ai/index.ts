@@ -55,6 +55,7 @@ import {
 	fetchStudioAssistantQuota,
 } from '@studio/common/lib/studio-assistant-quota';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import {
 	AI_PROVIDER_IDS,
@@ -298,6 +299,13 @@ export async function runCommand( options: {
 		};
 	}
 	ui.start();
+	if ( ui instanceof AiChatUI ) {
+		ui.setAutoMode(
+			await readAgentAutoMode( options.resumeSession?.summary.id ?? options.resumeSessionId ).catch(
+				() => false
+			)
+		);
+	}
 	ui.showWelcome();
 
 	await maybeShowTosNotice( () => ui.showTosNotice() );
@@ -967,6 +975,9 @@ export async function runCommand( options: {
 		maybeAutoSwitchProvider,
 		persistSessionContext,
 		persistThinking,
+		async getSessionId() {
+			return ( await ensureSession() ).getSessionId();
+		},
 		async readThinking() {
 			return resolveSessionThinking( ( await ensureSession() ).getEntries(), currentModel );
 		},
@@ -1014,6 +1025,7 @@ export async function runCommand( options: {
 			);
 			const loaded = await loadHydratedAiSession( getSessionsDirectory(), summary.id );
 			session = await agent.sessions.open( summary.filePath );
+			ui.setAutoMode( await readAgentAutoMode( summary.id ) );
 			const context = resolveResumeSessionContext( loaded );
 			if ( context.provider ) {
 				currentProvider = context.provider;
@@ -1058,6 +1070,7 @@ export async function runCommand( options: {
 		async clearSession() {
 			ui.setReply( undefined );
 			session = await agent.sessions.create();
+			ui.setAutoMode( await readAgentAutoMode() );
 			ui.clearTranscript();
 			ui.showWelcome();
 			ui.showInfo( __( 'Conversation cleared' ) );

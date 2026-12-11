@@ -41,7 +41,14 @@ const pendingReview = createPendingSlot< { siteId: string; noteId: string } >();
 
 export function hasAnnotationContent( note: PreviewAnnotation ) {
 	return Boolean(
-		note.comment.trim() || note.images.some( ( image ) => image.id !== note.capturedImageId )
+		note.comment.trim() || note.images.some( ( image ) => ! isAnnotationCapture( note, image.id ) )
+	);
+}
+
+export function isAnnotationCapture( note: PreviewAnnotation, imageId: string ) {
+	return (
+		note.capturedImageId === imageId ||
+		!! note.regions?.some( ( region ) => region.imageId === imageId )
 	);
 }
 
@@ -215,7 +222,7 @@ export function changeAnnotation(
 	patch: Partial<
 		Pick<
 			PreviewAnnotation,
-			'comment' | 'images' | 'capturedImageId' | 'drawing' | 'documentRect' | 'viewport'
+			'comment' | 'images' | 'capturedImageId' | 'drawing' | 'documentRect' | 'viewport' | 'regions'
 		>
 	>
 ) {
@@ -227,6 +234,7 @@ export function changeAnnotation(
 				( patch.comment !== undefined && patch.comment !== note.comment ) ||
 				( patch.capturedImageId !== undefined && patch.capturedImageId !== note.capturedImageId ) ||
 				( patch.drawing !== undefined && patch.drawing !== note.drawing ) ||
+				( 'regions' in patch && patch.regions !== note.regions ) ||
 				( patch.images !== undefined &&
 					( patch.images.length !== note.images.length ||
 						patch.images.some( ( image, index ) => image.id !== note.images[ index ]?.id ) ) );

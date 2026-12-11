@@ -4,9 +4,9 @@ import {
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
-	ClockIcon,
 	CodeIcon,
 	ExternalLinkIcon,
+	FlagIcon,
 	SparklesIcon,
 	KeyboardIcon,
 	EarthIcon,
@@ -28,6 +28,7 @@ import {
 	needsHost,
 } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
+import { getSiteConfirmationSettingLabel } from '@/data/site-confirmations';
 import type { AgentAppId } from '@studio/common/lib/agent-apps';
 import type { ComponentType } from 'react';
 
@@ -224,6 +225,21 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						'open-chat-on-site-start'
 					),
 					aliases: [ __( 'Start sites with chat' ) ],
+				},
+				{
+					...setting(
+						'navigate',
+						getSiteConfirmationSettingLabel(),
+						__( 'Choose when WordPress Studio asks for approval in chats.' ),
+						'site-confirmations'
+					),
+					aliases: [
+						__( 'Confirming site changes' ),
+						__( 'Site confirmations' ),
+						__( 'Skip confirmations' ),
+						__( 'Ask for approval' ),
+						__( 'Approve for me' ),
+					],
 				},
 				{
 					...setting(
@@ -695,7 +711,7 @@ function getSiteSections(): Section[] {
 			id: 'site-checkpoints',
 			label: __( 'Checkpoints' ),
 			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
-			icon: ClockIcon,
+			icon: FlagIcon,
 			settings: [ setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ) ],
 		},
 	];
@@ -729,6 +745,7 @@ export interface SectionCapabilities {
 	globalSkills?: boolean;
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
+	sessionConfirmations?: boolean;
 }
 
 export function getSections(
@@ -740,16 +757,25 @@ export function getSections(
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
+		sessionConfirmations = true,
 	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
-	if ( hasAiModels && localMachine && loopbackSignIn && globalSkills && checkpoints ) {
+	if (
+		hasAiModels &&
+		localMachine &&
+		loopbackSignIn &&
+		globalSkills &&
+		checkpoints &&
+		sessionConfirmations
+	) {
 		return sections;
 	}
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
-		( checkpoints || ! CHECKPOINT_IDS.has( id ) );
+		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
+		( sessionConfirmations || id !== 'site-confirmations' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
 		.map( ( section ) => ( {

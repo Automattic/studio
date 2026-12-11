@@ -498,6 +498,60 @@ describe( 'Studio workspace', () => {
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );
 	} );
 
+	it( 'applies the composer confirmation choice to the first turn and keeps it with that chat', async () => {
+		const { connector, history } = setup( { signedIn: true, path: '/sites/one/new' } );
+		connector.continueSession.mockImplementation( async ( sessionId, text ) => {
+			const session = await connector.getSession( sessionId );
+			expect( session.summary.skipConfirmations ).toBe( true );
+			session.summary.firstPrompt = text;
+			return { runId: 'chat-confirmations-run' };
+		} );
+
+		const input = await findComposer();
+		setComposerText( input, '/auto' );
+		await screen.findByRole( 'option', { name: 'Changes: Approve for me' } );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await waitFor( () =>
+			expect( getVisibleToasts().map( ( item ) => item.title ) ).toContain(
+				'This chat now uses “Approve for me”'
+			)
+		);
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		expect( connector.createSession ).not.toHaveBeenCalled();
+
+		setComposerText( input, 'Describe this site' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
+		const id = history.location.pathname.split( '/' ).at( -1 )!;
+		expect( ( await connector.getSession( id ) ).summary.skipConfirmations ).toBe( true );
+		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
+		expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		expect(
+			await screen.findByRole( 'option', { name: 'Changes: Ask for approval' } )
+		).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'New chat for My site' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		expect(
+			await screen.findByRole( 'option', { name: 'Changes: Approve for me' } )
+		).toBeVisible();
+	} );
+
+	it( 'hides the chat confirmation command when the server does not support overrides', async () => {
+		setup( {
+			signedIn: true,
+			path: '/sites/one/new',
+			overrides: { capabilities: { sessionConfirmations: false } as Connector[ 'capabilities' ] },
+		} );
+		await findComposer();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		await screen.findByRole( 'option', { name: 'Add files' } );
+		expect( screen.queryByRole( 'option', { name: /^Changes: / } ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'centers notices only while chat is the sole workspace pane', async () => {
 		setup( { path: '/sites/one/new', sites: [ site( { running: true } ) ] } );
 		const notices = await screen.findByRole( 'region', { name: 'Notifications' } );
@@ -987,6 +1041,62 @@ describe( 'Studio workspace', () => {
 		setComposerText( await findComposer(), 'Build a site' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		expect( connector.createSession ).not.toHaveBeenCalled();
+	} );
+
+	it( 'enables hosting from the chat notice on a WordPress.com site that can have it', async () => {
+		let initiated = false;
+		let transferred = false;
+		const remote = {
+			id: 123,
+			url: 'https://example.test',
+			name: 'Live site',
+			isPressable: false,
+		};
+		const { connector } = setup( {
+			...withRemoteSite(),
+			overrides: {
+				listAccountSites: async ( provider: string ) =>
+					( provider === 'wpcom'
+						? [
+								transferred
+									? { ...remote, syncSupport: 'syncable', hostingFeatures: true }
+									: { ...remote, syncSupport: 'needs-transfer', hostingFeatures: false },
+						  ]
+						: [] ) as never,
+				activateRemoteSite: vi.fn( async ( _provider, _id, step ) => {
+					if ( step === 'eligibility' ) return { step, eligible: true, errors: [], warnings: [] };
+					if ( step === 'initiate' ) {
+						initiated = true;
+						return { step };
+					}
+					if ( ! initiated ) return { step, status: 'none' };
+					transferred = true;
+					return { step, status: 'completed' };
+				} ) as Connector[ 'activateRemoteSite' ],
+			},
+		} );
+		await findComposer();
+		fireEvent.click(
+			await within( await screen.findByRole( 'group', { name: 'Sites' } ) ).findByRole( 'button', {
+				name: 'New chat for Live site',
+			} )
+		);
+		expect( await screen.findByText( 'This site needs hosting features.' ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Activate' } ) );
+		const dialog = within(
+			await screen.findByRole( 'alertdialog', { name: 'Activate hosting features for Live site?' } )
+		);
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Activate hosting features' } ) );
+		await waitFor( () =>
+			expect(
+				screen.queryByText( /needs hosting features|Activating hosting|Finishing setup/ )
+			).not.toBeInTheDocument()
+		);
+		expect( connector.activateRemoteSite ).toHaveBeenCalledWith( 'wpcom', 123, 'initiate' );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		setComposerText( await findComposer(), 'Build a site' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( connector.createSession ).toHaveBeenCalled() );
 	} );
 
 	it( 'switches the sidebar between local and live sites', async () => {

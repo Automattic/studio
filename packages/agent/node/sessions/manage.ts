@@ -50,6 +50,7 @@ export function hydrateAiSessionSummary(
 		{
 			...summary,
 			archived: metadata?.archived,
+			skipConfirmations: metadata?.skipConfirmations,
 			title: metadata?.title,
 			unread: metadata?.unread,
 		},
@@ -57,16 +58,20 @@ export function hydrateAiSessionSummary(
 	);
 }
 
-// Archives, renames, or marks a session read/unread, keeping only the known
-// fields so a host can pass a request body straight through.
+// Keep only recognized fields so a host can pass a request body straight through.
 export async function updateHydratedAiSessionMetadata(
 	rootDirectory: string,
 	sessionIdOrPrefix: string,
-	{ archived, title, unread }: AiSessionMetadata
+	{ archived, skipConfirmations, title, unread }: AiSessionMetadata
 ): Promise< AiSessionSummary > {
 	const { summary } = await loadAiSession( rootDirectory, sessionIdOrPrefix );
 	const patch = Object.fromEntries(
-		Object.entries( { archived, title, unread } ).filter( ( [ , value ] ) => value !== undefined )
+		Object.entries( {
+			archived,
+			skipConfirmations: typeof skipConfirmations === 'boolean' ? skipConfirmations : undefined,
+			title,
+			unread,
+		} ).filter( ( [ , value ] ) => value !== undefined )
 	);
 	return hydrateAiSessionSummary( summary, await updateSessionMetadata( summary.id, patch ) );
 }

@@ -242,11 +242,13 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		branchSession?: boolean;
 		checkpoints?: boolean;
 		queuedMessages?: boolean;
+		sessionConfirmations?: boolean;
 		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
 		remoteChats?: boolean;
 		sidebarSiteReorder?: boolean;
 		sidebarSiteInsert?: boolean;
+		siteActivation?: boolean;
 		studioReferral?: boolean;
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
@@ -307,7 +309,9 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			serverCapabilities = server.capabilities ?? {};
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
 			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
+			capabilities.siteActivation = serverCapabilities.siteActivation === true;
 			capabilities.checkpoints = serverCapabilities.checkpoints === true;
+			capabilities.sessionConfirmations = serverCapabilities.sessionConfirmations === true;
 			if ( remote ) {
 				const { version } = server;
 				agentSteering = serverCapabilities.agentSteering === true;
@@ -815,6 +819,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 					localSiteId ? `?localSiteId=${ encodeURIComponent( localSiteId ) }` : ''
 				}`
 			);
+		},
+		async activateRemoteSite( provider, id, step ) {
+			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/activation`, {
+				method: 'POST',
+				body: JSON.stringify( { step } ),
+			} );
 		},
 		async getSiteVisibility( provider, id ) {
 			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/visibility` );

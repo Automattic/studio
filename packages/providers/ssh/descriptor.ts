@@ -10,8 +10,12 @@ export interface SshSite extends RemoteSite {
 	id: string;
 	// How to run PHP on the server, when it isn't `php`.
 	php?: string;
+	// The WordPress login or email to use for site-agent chat.
+	wpUser?: string;
 	// The server's WP_CONTENT_DIR, read when connecting.
 	contentDir: string;
+	// The REST URLs of the site's public Agent Cards, keyed by agent slug.
+	agentCards?: Record< string, string >;
 }
 
 export const sshProvider: Provider< undefined, SshSite > = {
@@ -57,6 +61,16 @@ export const sshProvider: Provider< undefined, SshSite > = {
 							title: __( 'PHP command' ),
 							description: __( 'How to run PHP on the server, when it isn’t php.' ),
 							examples: [ 'php' ],
+						} ),
+					wpUser: z
+						.string()
+						.trim()
+						.default( '' )
+						.meta( {
+							title: __( 'WordPress user' ),
+							description: __(
+								'Login or email for site-agent chat. Leave blank to use the site’s only administrator.'
+							),
 						} ),
 				} ),
 		},

@@ -116,6 +116,8 @@ const api: IpcApi = {
 	getRemoteSites: ( provider, localSiteId ) =>
 		ipcRendererInvoke( 'getRemoteSites', provider, localSiteId ),
 	listAccountSites: ( provider ) => ipcRendererInvoke( 'listAccountSites', provider ),
+	activateRemoteSite: ( provider, id, step ) =>
+		ipcRendererInvoke( 'activateRemoteSite', provider, id, step ),
 	addRemoteSite: ( provider, site ) => ipcRendererInvoke( 'addRemoteSite', provider, site ),
 	removeRemoteSite: ( provider, remoteSiteId ) =>
 		ipcRendererInvoke( 'removeRemoteSite', provider, remoteSiteId ),

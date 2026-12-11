@@ -11,6 +11,7 @@ interface SiteChatDraft {
 	thinking?: ThinkingSetting;
 	// Null selects Studio; an untouched draft defaults to the first site agent.
 	siteAgent?: SiteAgentSelection | null;
+	skipConfirmations?: boolean;
 	sessionId?: string;
 	pendingPrompt?: string;
 }

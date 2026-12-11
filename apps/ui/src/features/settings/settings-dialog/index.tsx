@@ -391,8 +391,18 @@ export function SettingsDialog() {
 				return;
 			}
 			row.scrollIntoView?.( { block: 'center' } );
-			row.setAttribute( 'data-settings-match', '' );
-			if ( target.focus ) frame = requestAnimationFrame( () => row && focusControl( row ) );
+			const highlight = () => row?.setAttribute( 'data-settings-match', '' );
+			if ( target.focus ) {
+				// Let the dialog restore focus when the previous section unmounts.
+				frame = requestAnimationFrame( () => {
+					frame = requestAnimationFrame( () => {
+						if ( row ) focusControl( row );
+						highlight();
+					} );
+				} );
+			} else {
+				highlight();
+			}
 		};
 		const observer = new MutationObserver( reveal );
 		observer.observe( root, { childList: true, subtree: true } );

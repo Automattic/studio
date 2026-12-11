@@ -287,22 +287,31 @@ describe( 'command palette', () => {
 		} );
 		const { user } = await renderPalette( { connector, path: '/sessions/current' } );
 		await openPalette();
-		search( 'Turn on site confirmations' );
-		await user.click( await screen.findByRole( 'option', { name: 'Turn on site confirmations' } ) );
+		search( 'confirmations' );
+		await user.click(
+			await screen.findByRole( 'option', { name: 'Site changes · Ask for approval' } )
+		);
 		await paletteClosed();
 		await waitFor( () =>
 			expect( getVisibleToasts().map( ( item ) => item.title ) ).toContain(
-				'Site confirmations on for this chat'
+				'This chat now uses “Ask for approval”'
 			)
 		);
 		expect( ( await connector.getSession( 'current' ) ).summary.skipConfirmations ).toBe( false );
 		expect( ( await connector.getSession( 'other' ) ).summary.skipConfirmations ).toBeUndefined();
 		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true );
 		await openPalette();
-		search( 'Turn off site confirmations' );
-		expect(
-			await screen.findByRole( 'option', { name: 'Turn off site confirmations' } )
-		).toBeVisible();
+		search( 'Approve for me' );
+		await user.click(
+			await screen.findByRole( 'option', { name: 'Site changes · Approve for me' } )
+		);
+		await paletteClosed();
+		await waitFor( () =>
+			expect( getVisibleToasts().map( ( item ) => item.title ) ).toContain(
+				'This chat now uses “Approve for me”'
+			)
+		);
+		expect( ( await connector.getSession( 'current' ) ).summary.skipConfirmations ).toBe( true );
 	} );
 
 	it.each( [ false, true ] )(

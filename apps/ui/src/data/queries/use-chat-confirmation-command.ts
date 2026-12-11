@@ -1,5 +1,5 @@
 import { useIsMutating } from '@tanstack/react-query';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useConnector, type AiSessionSummary } from '@/data/core';
 import { useUpdateSessionMetadata } from '@/data/queries/use-sessions';
@@ -40,11 +40,13 @@ export function useChatConfirmationCommand( session?: AiSessionSummary, draftSit
 	const skipConfirmations = ! (
 		( session ? session.skipConfirmations : draft.skipConfirmations ) ?? defaultSkip
 	);
-	const { icon } = getSiteConfirmationOption( skipConfirmations );
+	const { label, icon } = getSiteConfirmationOption( skipConfirmations );
 	const command: ChatConfirmationCommand = {
-		label: skipConfirmations
-			? __( 'Turn off site confirmations' )
-			: __( 'Turn on site confirmations' ),
+		label: sprintf(
+			/* translators: %s: confirmation mode, such as "Ask for approval". */
+			__( 'Site changes · %s' ),
+			label
+		),
 		icon,
 		run: async () => {
 			try {
@@ -54,9 +56,11 @@ export function useChatConfirmationCommand( session?: AiSessionSummary, draftSit
 					update( { skipConfirmations } );
 				}
 				toast.success(
-					skipConfirmations
-						? __( 'Site confirmations off for this chat' )
-						: __( 'Site confirmations on for this chat' ),
+					sprintf(
+						/* translators: %s: confirmation mode, such as "Ask for approval". */
+						__( 'This chat now uses “%s”' ),
+						label
+					),
 					{ id: `site-confirmations-${ session?.id ?? draftSiteId }` }
 				);
 			} catch {

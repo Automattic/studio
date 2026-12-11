@@ -77,6 +77,7 @@ export function CommandPalette( {
 						id: 'chat-confirmations',
 						group: 'commands',
 						scope: 'chat',
+						keywords: [ __( 'Site confirmations' ) ],
 					},
 			  ]
 			: appCommands.commands,

@@ -106,7 +106,7 @@ export function getComposerCommands( {
 					{
 						name: 'auto',
 						displayName: confirmationCommand.label,
-						description: '',
+						description: __( 'Site confirmations' ),
 						icon: confirmationCommand.icon,
 					},
 			  ]

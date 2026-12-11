@@ -228,7 +228,7 @@ export function getSiteCommands( {
 		{
 			id: 'publish',
 			group: 'commands',
-			label: __( 'Publish' ),
+			label: __( 'Publish…' ),
 			icon: PublishIcon,
 			description,
 			keywords: [ __( 'Share' ), __( 'Preview link' ) ],

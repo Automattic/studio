@@ -453,6 +453,75 @@ describe( 'command palette', () => {
 		await paletteClosed();
 	} );
 
+	it( 'highlights the first row again after dismissing the palette', async () => {
+		await renderPalette();
+		await openPalette();
+		fireEvent.keyDown( input(), { key: 'End' } );
+		expect( option( 'Test site' ) ).toHaveAttribute( 'aria-selected', 'true' );
+		fireEvent.keyDown( input(), { key: 'Escape' } );
+		await paletteClosed();
+
+		await openPalette();
+		expect( option( 'New site…' ) ).toHaveAttribute( 'aria-selected', 'true' );
+	} );
+
+	it.each( [ { isComposing: true }, { keyCode: 229 } ] )(
+		'leaves Enter to the input method during composition (%j)',
+		async ( composing ) => {
+			const { connector } = await renderPalette();
+			await openPalette();
+			search( 'Toggle theme' );
+
+			expect( fireEvent.keyDown( input(), { key: 'Enter', ...composing } ) ).toBe( true );
+			expect( input() ).toBeVisible();
+			expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+		}
+	);
+
+	it( 'opens a live site and offers commands for its chat', async () => {
+		const liveChat = makeSession( {
+			id: 'live-chat',
+			title: 'Hosted conversation',
+			firstPrompt: 'Update the homepage',
+			ownerSiteId: 'wpcom:123',
+		} );
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [ { summary: liveChat, entries: [] } ],
+			user: TEST_USER,
+		} );
+		connector.listAccountSites.mockImplementation(
+			async ( provider ) =>
+				( provider === 'wpcom'
+					? [
+							{
+								id: 123,
+								name: 'Hosted site',
+								url: 'https://example.test',
+								syncSupport: 'syncable',
+								hostingFeatures: true,
+							},
+					  ]
+					: [] ) as never
+		);
+		const { history, user } = await renderPalette( { connector } );
+		await openPalette();
+
+		for ( const query of [ 'Hosted site', 'example.test' ] ) {
+			search( query );
+			expect(
+				await screen.findByRole( 'option', { name: 'Hosted site example.test' } )
+			).toBeVisible();
+		}
+		await user.click( option( 'Hosted site example.test' ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
+
+		await openPalette();
+		search( 'rename chat' );
+		await user.click( option( 'Rename chat… Hosted conversation' ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Rename chat' } ) ).toBeVisible();
+	} );
+
 	it( 'hides unavailable actions while the site is busy', async () => {
 		const connector = createFakeConnector( { sites: [ testSite ] } );
 		connector.startSite.mockImplementation( () => new Promise( () => {} ) );
@@ -503,7 +572,7 @@ describe( 'command palette', () => {
 			connector: createFakeConnector( { sites: [ testSite ] } ),
 		} );
 		await openPalette();
-		fireEvent.click( option( 'New site' ) );
+		fireEvent.click( option( 'New site…' ) );
 		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		expect(
 			await within( dialog ).findByRole( 'button', { name: 'Start with Blank site' } )
@@ -519,12 +588,12 @@ describe( 'command palette', () => {
 		await openPalette();
 		expect( screen.queryByRole( 'option', { name: /New chat/ } ) ).not.toBeInTheDocument();
 		expect( option( 'Settings' ) ).toBeVisible();
-		expect( option( 'New site' ) ).toBeVisible();
+		expect( option( 'New site…' ) ).toBeVisible();
 		search( 'create' );
 		expect( screen.getByRole( 'group', { name: 'Quick actions' } ) ).toContainElement(
-			option( 'New site' )
+			option( 'New site…' )
 		);
-		await user.click( option( 'New site' ) );
+		await user.click( option( 'New site…' ) );
 		await waitFor( () => expect( searchParams( history ).addSite ).toBe( 'create' ) );
 	} );
 
@@ -544,7 +613,7 @@ describe( 'command palette', () => {
 		await renderPalette();
 		await openPalette();
 		for ( const name of [
-			'New site',
+			'New site…',
 			'Hide sidebar',
 			'Start site Test site',
 			'New chat Test site',
@@ -555,6 +624,8 @@ describe( 'command palette', () => {
 			'Skills Test site',
 			'Language',
 			'Reset appearance',
+			'Publish… Test site',
+			'Send feedback…',
 		] ) {
 			expect( option( name ) ).toBeVisible();
 		}
@@ -583,10 +654,10 @@ describe( 'command palette', () => {
 			await openPalette();
 			search( query );
 			const expected = query.endsWith( 'site' )
-				? [ 'New site' ]
+				? [ 'New site…' ]
 				: query.endsWith( 'chat' )
 				? [ 'New chat Test site' ]
-				: [ 'New site', 'New chat Test site' ];
+				: [ 'New site…', 'New chat Test site' ];
 			const options = screen.getAllByRole( 'option' );
 			for ( const [ index, name ] of expected.entries() ) {
 				expect( options[ index ] ).toHaveAccessibleName( name );
@@ -617,7 +688,7 @@ describe( 'command palette', () => {
 		search( 'download' );
 		expect( screen.queryByRole( 'option', { name: /^Publish/ } ) ).not.toBeInTheDocument();
 		search( 'team' );
-		expect( screen.queryByRole( 'option', { name: 'Send feedback' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'option', { name: 'Send feedback…' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'finds the settings destinations without matching every setting', async () => {
@@ -706,11 +777,10 @@ describe( 'command palette', () => {
 		const { connector, user } = await renderPalette();
 		await openPalette();
 		search( 'Collapse sidebar groups' );
-		const row = option( /^(Enable|Disable) automatic sidebar collapsing/ );
+		const name = /^(Keep one site expanded at a time|Allow multiple sites to stay expanded)$/;
+		const row = option( name );
 		expect(
-			within( screen.getByRole( 'group', { name: 'Commands' } ) ).getByRole( 'option', {
-				name: /^(Enable|Disable) automatic sidebar collapsing/,
-			} )
+			within( screen.getByRole( 'group', { name: 'Commands' } ) ).getByRole( 'option', { name } )
 		).toBe( row );
 		expect( screen.queryByRole( 'switch' ) ).not.toBeInTheDocument();
 		await user.click( row );
@@ -889,7 +959,7 @@ describe( 'Command palette in the Studio workspace', () => {
 			);
 			await waitFor( () => expect( input() ).toHaveFocus() );
 			fireEvent.change( input(), { target: { value: 'add' } } );
-			fireEvent.click( await screen.findByRole( 'option', { name: 'New site' } ) );
+			fireEvent.click( await screen.findByRole( 'option', { name: 'New site…' } ) );
 			expect( await screen.findByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
 			await waitFor( () =>
 				expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toHaveFocus()

@@ -11,6 +11,7 @@ import {
 	writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
@@ -33,6 +34,24 @@ function write( file: string, content: string ) {
 
 describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 	const server = useFakeServer( FAKE_WP );
+
+	it( 'refuses a multisite push without running SSH commands', async () => {
+		await expect(
+			sshSites.push(
+				undefined,
+				{
+					id: `deploy@acme.test:${ server.dir }/www`,
+					name: 'Acme',
+					contentDir: path.join( server.dir, 'www/wp-content' ),
+					multisite: true,
+				},
+				{ kind: 'archive', file: Readable.from( [] ), name: 'site.tar.gz', size: 0 },
+				{},
+				() => {}
+			)
+		).rejects.toMatchObject( { code: 'ssh_multisite' } );
+		expect( existsSync( path.join( server.dir, 'args.log' ) ) ).toBe( false );
+	} );
 
 	it( 'backs up, then replaces plugins whole, merges uploads, leaves caching drop-ins and host-linked plugins, and swaps staged tables in', async () => {
 		const local = path.join( server.dir, 'local' );

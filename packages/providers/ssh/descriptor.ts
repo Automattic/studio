@@ -12,6 +12,8 @@ export interface SshSite extends RemoteSite {
 	php?: string;
 	// The server's WP_CONTENT_DIR, read when connecting.
 	contentDir: string;
+	// Whether the probe found a multisite network.
+	multisite?: true;
 	// The REST URLs of the site's public Agent Cards, keyed by agent slug.
 	agentCards?: Record< string, string >;
 }

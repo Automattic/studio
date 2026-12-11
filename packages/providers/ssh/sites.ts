@@ -27,7 +27,7 @@ function connection( site: Pick< SshSite, 'id' > & Partial< SshSite > ): SshConn
 			'ssh_probe'
 		);
 	}
-	return { ...target, php, contentDir: site.contentDir };
+	return { ...target, php, contentDir: site.contentDir, multisite: site.multisite };
 }
 
 const PROBE = `$agents = array();
@@ -109,18 +109,13 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 		);
 	}
 	const probe = result.data;
-	if ( probe.multisite ) {
-		throw new RemoteSiteError(
-			__( 'Studio can’t push to or pull from a multisite network yet.' ),
-			'ssh_multisite'
-		);
-	}
 	return {
 		id: formatSshAddress( server ),
 		name: probe.name || new URL( probe.home ).hostname,
 		url: probe.home,
 		...( php ? { php } : {} ),
 		contentDir: probe.contentDir,
+		...( probe.multisite && { multisite: true as const } ),
 		...( probe.agents.length && {
 			agents: probe.agents.map( ( { id, name } ) => ( { id, name } ) ),
 			agentCards: Object.fromEntries( probe.agents.map( ( { id, card } ) => [ id, card ] ) ),

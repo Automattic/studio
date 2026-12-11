@@ -10,7 +10,9 @@ import {
 	runCliCommand,
 	type ExecuteCliCommand,
 } from '@studio/common/lib/cli-process';
+import { readConfig } from '@studio/common/lib/config/store';
 import { checkMaintenanceFile } from '@studio/common/lib/maintenance-file';
+import { suggestSitePort } from '@studio/common/lib/port-finder';
 import {
 	findPortConflict,
 	getPortConflictMessage,
@@ -18,6 +20,7 @@ import {
 	type PortConflictResult,
 } from '@studio/common/lib/port-holder';
 import { SITE_BUSY_ERROR_CODE } from '@studio/common/lib/site-operation';
+import { getSitePortValidationError } from '@studio/common/lib/site-port';
 
 // Start / stop / delete a local site via the Studio CLI's one-shot `site`
 // commands, for the desktop main process and the `studio ui` server alike.
@@ -59,7 +62,8 @@ export class PortConflictError extends SiteStartRefusedError {
 /** Start a local site's server via the Studio CLI. Resolves when it's already running. */
 export async function startSite(
 	execute: ExecuteCliCommand,
-	sitePath: string
+	sitePath: string,
+	siteId?: string
 ): Promise< SiteListItem > {
 	const requestedAt = Date.now();
 	const maintenance = checkMaintenanceFile( sitePath );
@@ -93,6 +97,16 @@ export async function startSite(
 		}
 		const portConflict = lastErrorMessage && ( await findPortConflict( lastErrorMessage ) );
 		if ( portConflict ) {
+			if ( siteId && ! getSitePortValidationError( portConflict.port ) ) {
+				const config = await readConfig().catch( () => undefined );
+				const site = config?.sites.find( ( candidate ) => candidate.id === siteId );
+				if ( config && site?.port === portConflict.port ) {
+					portConflict.canChangeSitePort = true;
+					portConflict.suggestedPort = await suggestSitePort(
+						config.sites.map( ( candidate ) => candidate.port )
+					).catch( () => undefined );
+				}
+			}
 			throw new PortConflictError( portConflict );
 		}
 		throw lastErrorMessage ? new Error( lastErrorMessage ) : error;

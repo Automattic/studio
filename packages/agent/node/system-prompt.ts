@@ -93,8 +93,9 @@ function buildActiveSiteSection(
 	if ( ! site ) {
 		return '';
 	}
+	// The server's runbook once the host opened the site there, or else its provider's.
 	const skill = site.remoteSite
-		? findLiveSkill( parseRemoteSite( site.remoteSite ).provider )?.name
+		? findLiveSkill( liveSite ? 'server' : parseRemoteSite( site.remoteSite ).provider )?.name
 		: undefined;
 	return `## Active site\n\n${ [
 		formatActiveSite( site, designPath, emailPath ),

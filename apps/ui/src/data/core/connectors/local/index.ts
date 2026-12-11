@@ -643,10 +643,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 		// Edit site settings — the server diffs against the current site and runs
 		// the CLI `site set`, the same path the desktop takes.
-		async updateSite( site, wpVersion ) {
+		async updateSite( site, wpVersion, port ) {
 			await api( `/sites/${ encodeURIComponent( site.id ) }/update`, {
 				method: 'POST',
-				body: JSON.stringify( { site, wpVersion } ),
+				body: JSON.stringify( { site, wpVersion, port } ),
 			} );
 		},
 		async updateSitesSortOrder( updates ) {

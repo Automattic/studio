@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { wpcomClient } from '../api';
@@ -7,15 +8,14 @@ vi.mock( '../api' );
 
 const added = {
 	name: 'studio',
-	sha256: 'SHA256:tPuQj3rwEXYVZeQoNjomBscbtwOkUjIYX2iV9uy6lK0',
 	ssh_user: 'live.wordpress.com-studio',
 	host: 'ssh.wp.com',
 	port: 22,
 };
 
 // A fake REST client that records every request, and refuses the site's first keys with these
-// error codes.
-function fakeClient( ...refusals: string[] ) {
+// error codes, or HTTP statuses.
+function fakeClient( ...refusals: ( string | number )[] ) {
 	const calls: unknown[][] = [];
 	const req = {
 		post: vi.fn( async ( ...args: unknown[] ) => {
@@ -24,7 +24,10 @@ function fakeClient( ...refusals: string[] ) {
 				? refusals.shift()
 				: undefined;
 			if ( refusal ) {
-				throw Object.assign( new Error( '400 status code' ), { error: refusal } );
+				throw Object.assign(
+					new Error( 'Refused' ),
+					typeof refusal === 'number' ? { statusCode: refusal } : { code: refusal }
+				);
 			}
 			return added;
 		} ),
@@ -88,12 +91,63 @@ describe( 'openSiteSsh', () => {
 		expect( readFileSync( identity!.knownHosts, 'utf8' ) ).toMatch( /^ssh\.wp\.com ssh-ed25519 / );
 		await connection[ Symbol.asyncDispose ]();
 		expect( existsSync( identity!.key ) ).toBe( false );
+		const blob = Buffer.from(
+			( calls[ 0 ][ 2 ] as { key: string } ).key.split( ' ' )[ 1 ],
+			'base64'
+		);
 		expect( calls.at( -1 ) ).toEqual( [
 			'POST',
 			{ path: '/sites/42/studio-app/ssh-key', apiNamespace: 'wpcom/v2', method: 'DELETE' },
-			{ sha256: added.sha256 },
+			{
+				sha256: `SHA256:${ createHash( 'sha256' )
+					.update( blob )
+					.digest( 'base64' )
+					.replace( /=+$/, '' ) }`,
+			},
 			{},
 		] );
+	} );
+
+	it( 'sends a key again when another key change is running or WordPress.com fails, to add it and to remove it', async () => {
+		vi.useFakeTimers();
+		try {
+			const calls = fakeClient( 'ssh_keys_locked', 500 );
+			const opening = openSiteSsh( 'token', 42 );
+			await vi.advanceTimersByTimeAsync( 3000 );
+			const connection = ( await opening )!;
+			expect( calls ).toHaveLength( 3 );
+
+			const { post } = vi.mocked( wpcomClient ).mock.results[ 0 ].value.req;
+			post.mockRejectedValueOnce( Object.assign( new Error(), { code: 'ssh_keys_locked' } ) );
+			const closing = connection[ Symbol.asyncDispose ]();
+			await vi.advanceTimersByTimeAsync( 1500 );
+			await closing;
+			expect( calls.at( -1 )?.[ 1 ] ).toMatchObject( { method: 'DELETE' } );
+		} finally {
+			vi.useRealTimers();
+		}
+	} );
+
+	it( 'gives the turns of a chat one key for the sign-in and the site, and leaves it on the site', async () => {
+		const calls = fakeClient();
+		const sent = async ( token: string, site: number ) => {
+			await using _connection = ( await openSiteSsh( token, site, { keep: true } ) )!;
+			return ( calls.at( -1 )![ 2 ] as { key: string } ).key;
+		};
+
+		const key = await sent( 'token', 42 );
+
+		expect( await sent( 'token', 42 ) ).toBe( key );
+		expect( await sent( 'token', 43 ) ).not.toBe( key );
+		expect( await sent( 'other token', 42 ) ).not.toBe( key );
+		expect( calls ).toHaveLength( 4 );
+	} );
+
+	it( 'removes a key WordPress.com may have kept when it can’t add it', async () => {
+		const calls = fakeClient( 'invalid_input_invalid_key' );
+
+		await expect( openSiteSsh( 'token', 42 ) ).rejects.toThrow( 'Refused' );
+		expect( calls.at( -1 )?.[ 1 ] ).toMatchObject( { method: 'DELETE' } );
 	} );
 
 	it( 'sends the key again while the connection is open, and follows the SSH user it then gets', async () => {

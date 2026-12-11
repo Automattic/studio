@@ -3,15 +3,15 @@ import { openSiteSsh } from '../ssh-key';
 import type { LiveSiteAccess } from '../../types';
 
 /**
- * Opens a WordPress.com site on its server for one turn of a chat, as an SSH site opens, with a key
- * of its own. Resolves to undefined when the site's plan has no SSH. Closing purges the edge cache
- * after a turn that ran WP-CLI or wrote a file, so visitors see the change.
+ * Opens a WordPress.com site on its server for one turn of a chat, as an SSH site opens, with the key
+ * its turns share. Resolves to undefined when the site's plan has no SSH. Closing purges the edge
+ * cache after a turn that ran WP-CLI or wrote a file, so visitors see the change.
  */
 export async function openWpcomLiveSite(
 	token: string,
 	site: { id: number; url: string }
 ): Promise< LiveSiteAccess | undefined > {
-	const connection = await openSiteSsh( token, site.id );
+	const connection = await openSiteSsh( token, site.id, { keep: true } );
 	if ( ! connection ) {
 		return undefined;
 	}

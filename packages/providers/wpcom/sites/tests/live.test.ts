@@ -38,7 +38,7 @@ beforeEach( () => {
 } );
 
 describe( 'wpcomSites.openLive', () => {
-	it( 'opens the site over SSH, purges the edge cache once a turn changed it, then removes its key', async () => {
+	it( 'opens the site over SSH with the key its turns share, and purges the edge cache once a turn changed it', async () => {
 		const connection = fakeConnection();
 		const server = fakeServer();
 
@@ -46,7 +46,7 @@ describe( 'wpcomSites.openLive', () => {
 		await live.files.write( '/srv/htdocs/wp-content/themes/acme/style.css', 'body {}' );
 		await live.close();
 
-		expect( openSiteSsh ).toHaveBeenCalledWith( 'token', 42 );
+		expect( openSiteSsh ).toHaveBeenCalledWith( 'token', 42, { keep: true } );
 		expect( openLiveSite ).toHaveBeenCalledWith( connection, site.url );
 		expect( server.wpCli ).toHaveBeenCalledWith( [ 'edge-cache', 'purge', '--domain', '--yes' ] );
 		expect( server.close ).toHaveBeenCalled();
@@ -63,7 +63,7 @@ describe( 'wpcomSites.openLive', () => {
 		expect( connection[ Symbol.asyncDispose ] ).toHaveBeenCalled();
 	} );
 
-	it( 'removes the key when the server can’t be opened', async () => {
+	it( 'closes the connection when the server can’t be opened', async () => {
 		const connection = fakeConnection();
 		vi.mocked( openLiveSite ).mockRejectedValue( new Error( 'No PHP' ) );
 

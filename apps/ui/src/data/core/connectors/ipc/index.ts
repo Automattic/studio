@@ -143,6 +143,8 @@ export function createIpcConnector(): Connector {
 			sessionConfirmations: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
+			sidebarSectionSort: true,
+			sidebarSiteOrder: true,
 			siteActivation: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,

@@ -29,6 +29,15 @@
 		box-shadow: inset 0 -1px 0 var( --border );
 	}
 
+	.resizeHighlight {
+		--resize-highlight: linear-gradient(
+			to bottom,
+			transparent,
+			var( --muted-foreground ) 42% 58%,
+			transparent
+		);
+	}
+
 	.headerFade {
 		mask-image: linear-gradient(
 			to bottom,

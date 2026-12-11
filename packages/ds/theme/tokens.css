@@ -95,6 +95,10 @@
 	--status-transitioning: #a16207;
 	--status-sync: #a855f7;
 
+	/* Vercel Geist step 9 for the running and stop indicators. */
+	--sidebar-site-running: hsl( 211 100% 42% );
+	--sidebar-site-stop: hsl( 358 66% 48% );
+
 	--radius: 0.575rem;
 	--radius-xs: calc( var( --radius ) * 0.4 );
 	--radius-sm: calc( var( --radius ) * 0.6 );
@@ -350,6 +354,21 @@
 	--destructive-fill: #ff8085;
 	--destructive-foreground: var( --background );
 	--backdrop: rgb( 0 0 0 / 35% );
+	--sidebar-site-running: hsl( 210 100% 66% );
+	--sidebar-site-stop: hsl( 358 100% 69% );
+}
+
+@media ( color-gamut: p3 ) {
+	:root,
+	[data-color-scheme] {
+		--sidebar-site-running: oklch( 53.18% 0.2399 256.99 );
+		--sidebar-site-stop: oklch( 54.99% 0.232 25.29 );
+	}
+
+	[data-color-scheme='dark'] {
+		--sidebar-site-running: oklch( 71.7% 0.1648 250.794 );
+		--sidebar-site-stop: oklch( 69.96% 0.2136 22.03 );
+	}
 }
 
 /* Text accounts for the strongest local fill, including hover/selection.

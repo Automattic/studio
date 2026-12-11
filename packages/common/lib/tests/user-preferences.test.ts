@@ -202,7 +202,13 @@ it( 'places a newly created site without overwriting section edits made during c
 	);
 	await writeUserPreferences( placement, context );
 	expect( ( await readUserPreferences( context ) ).sidebarSections ).toEqual( [
-		{ id: 'client', name: 'New name', siteIds: [ 'existing', 'new' ] },
+		{
+			id: 'client',
+			name: 'New name',
+			siteIds: [ 'existing', 'new' ],
+			siteSort: 'manual',
+			chatSort: 'updated',
+		},
 	] );
 
 	await writeUserPreferences(
@@ -420,9 +426,11 @@ it( 'saves a section’s manual site order and rejects sites outside it', async 
 	await writeUserPreferences( { sidebarSectionChange: change }, { sitesRoot: configDir } );
 	const after = await readConfig();
 	expect( after.preferences ).toMatchObject( {
-		sidebarSiteSort: 'manual',
+		sidebarSiteSort: 'status',
 		sidebarPins: [ 'site:pin' ],
-		sidebarSections: [ { id: 'clients', siteIds: [ 'first', 'second', 'moved' ] } ],
+		sidebarSections: [
+			{ id: 'clients', siteIds: [ 'first', 'second', 'moved' ], siteSort: 'manual' },
+		],
 	} );
 	expect( after.sites.map( ( site ) => site.sortOrder ) ).toEqual( [ 3000, 2000, 4000, 1000 ] );
 	await expect(
@@ -443,6 +451,40 @@ it( 'saves a section’s manual site order and rejects sites outside it', async 
 		)
 	).rejects.toThrow();
 	expect( await readConfig() ).toEqual( after );
+} );
+
+it( 'preserves inherited section sorting when Sites changes and saves chat ranks independently', async () => {
+	const context = { sitesRoot: configDir };
+	await updateConfig( ( { preferences } ) => {
+		preferences.sidebarSiteSort = 'status';
+		preferences.sidebarChatSort = 'updated';
+		preferences.sidebarChatOrder = { other: [ 'older', 'newer' ] };
+		preferences.sidebarSections = [
+			{ id: 'clients', name: 'Clients', siteIds: [ 'client' ] },
+			{ id: 'work', name: 'Work', siteIds: [ 'other' ] },
+		];
+	} );
+	await writeUserPreferences( { sidebarSiteSort: 'name' }, context );
+	await writeUserPreferences(
+		{
+			sidebarSectionChange: {
+				type: 'reorderChats',
+				siteId: 'client',
+				chatIds: [ 'first', 'second' ],
+				order: [ 'second', 'first' ],
+			},
+		},
+		context
+	);
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarSiteSort: 'name',
+		sidebarChatSort: 'updated',
+		sidebarChatOrder: { other: [ 'older', 'newer' ], client: [ 'second', 'first' ] },
+		sidebarSections: [
+			{ id: 'clients', siteSort: 'status', chatSort: 'manual' },
+			{ id: 'work', siteSort: 'status', chatSort: 'updated' },
+		],
+	} );
 } );
 
 it( 'inserts a site beside its anchor after the destination order changes', async () => {
@@ -487,8 +529,77 @@ it( 'inserts a site beside its anchor after the destination order changes', asyn
 
 	const after = await readConfig();
 	expect( after.sites.map( ( site ) => site.sortOrder ) ).toEqual( [ 2000, 3000, 1000, 4000 ] );
-	expect( after.preferences.sidebarSections ).toEqual( [
+	expect( after.preferences.sidebarSections ).toMatchObject( [
 		{ id: 'destination', name: 'Destination', siteIds: [ 'first', 'second', 'third', 'moved' ] },
 		{ id: 'source', name: 'Source', siteIds: [] },
 	] );
+} );
+
+it( 'switches only the destination to manual order when inserting a live site', async () => {
+	const context = { sitesRoot: configDir };
+	const ranks = [ 'work-one', 'local-one', 'work-two', 'local-two', 'wpcom:31', 'wpcom:32' ];
+	await updateConfig( ( { preferences } ) => {
+		preferences.sidebarSiteSort = 'name';
+		preferences.sidebarSiteOrder = ranks;
+		preferences.sidebarSections = [
+			{
+				id: 'clients',
+				name: 'Clients',
+				siteIds: [ 'local-one', 'local-two', 'wpcom:31' ],
+				siteSort: 'domain',
+			},
+			{
+				id: 'work',
+				name: 'Work',
+				siteIds: [ 'work-one', 'work-two', 'wpcom:32' ],
+				siteSort: 'status',
+			},
+		];
+	} );
+	await writeUserPreferences(
+		{
+			sidebarSectionChange: {
+				type: 'reorderSite',
+				sectionId: 'clients',
+				siteId: 'wpcom:32',
+				order: [ 'local-two', 'local-one', 'wpcom:32' ],
+				workspaceOrder: ranks,
+				insertion: { anchorSiteId: 'local-two', position: 'before' },
+			},
+		},
+		context
+	);
+	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarSiteSort: 'name',
+		sidebarSiteOrder: [ 'work-one', 'wpcom:32', 'local-two', 'work-two', 'local-one', 'wpcom:31' ],
+		sidebarSections: [
+			{
+				id: 'clients',
+				siteSort: 'manual',
+				siteIds: [ 'local-one', 'local-two', 'wpcom:31', 'wpcom:32' ],
+			},
+			{ id: 'work', siteSort: 'status', siteIds: [ 'work-one', 'work-two' ] },
+		],
+	} );
+} );
+
+it( 'saves a mixed sidebar order and retains rows hidden during a drag', async () => {
+	const context = { sitesRoot: configDir };
+	await updateConfig( ( { preferences } ) => {
+		preferences.sidebarSiteOrder = [ 'local-one', 'wpcom:31', 'local-two', 'wpcom:32' ];
+	} );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( {
+			sidebarSectionChange: {
+				type: 'reorderSite',
+				siteId: 'wpcom:32',
+				order: [ 'wpcom:32', 'wpcom:31' ],
+				workspaceOrder: [ 'local-one', 'wpcom:31', 'local-two', 'wpcom:32' ],
+			},
+		} ),
+		context
+	);
+	const after = await readUserPreferences( context );
+	expect( after.sidebarSiteOrder ).toEqual( [ 'local-one', 'wpcom:32', 'local-two', 'wpcom:31' ] );
+	expect( after.sidebarSiteSort ).toBe( 'manual' );
 } );

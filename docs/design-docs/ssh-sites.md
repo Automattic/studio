@@ -99,10 +99,10 @@ The other tools fall back to PHP, run through that WP-CLI (`fallbacks.ts`): with
 
 ### WordPress.com sites
 
-The `wpcom` provider pushes to WordPress.com sites with the same engine (`packages/providers/wpcom/ssh-key.ts`), with no SSH setup from the user. Pressable sites have no such endpoint, so they still import the archive through Jetpack Backup.
+The `wpcom` provider pushes to WordPress.com sites with the same engine (`packages/providers/wpcom/ssh-key.ts`), with no SSH setup from the user. Pressable sites have no such endpoint, and it refuses a plan without SSH (the eCommerce and Personal trials) with `ssh_feature_missing`: those sites still import the archive through Jetpack Backup.
 
-- It turns SSH on for the site through the hosting API when the site allows only SFTP.
 - It generates an Ed25519 key in memory and sends the public half to `POST /sites/{id}/studio-app/ssh-key`, which only Studio's OAuth client can call. WordPress.com attaches the key to the site under an SSH user of its own, and answers with that user, the host and the port. The key expires two hours after it was added.
+- When the site allows only SFTP, the endpoint refuses the key with `ssh_access_disabled`: Studio turns SSH on through the hosting API and sends the key again.
 - The private key goes to a temporary file that `ssh` reads with `IdentitiesOnly`, next to a known-hosts file holding ssh.wp.com's host key, so the user's keys, agent and `~/.ssh` aren't used or changed.
 - The site is `/srv/htdocs`; WordPress's own files are linked in from outside it. After the push, `wp edge-cache purge --domain --yes` clears the edge cache, then `DELETE /sites/{id}/studio-app/ssh-key` removes the key and its SSH user, and the files go.
 

@@ -13,16 +13,19 @@ const added = {
 	port: 22,
 };
 
-// A fake REST client that records every request and answers with the site's SSH setting.
-function fakeClient( setting: string ) {
+// A fake REST client that records every request, and refuses the site's first keys with these
+// error codes.
+function fakeClient( ...refusals: string[] ) {
 	const calls: unknown[][] = [];
 	const req = {
-		get: vi.fn( async ( ...args: unknown[] ) => {
-			calls.push( [ 'GET', ...args ] );
-			return { setting };
-		} ),
 		post: vi.fn( async ( ...args: unknown[] ) => {
 			calls.push( [ 'POST', ...args ] );
+			const refusal = ( args[ 0 ] as { path: string } ).path.endsWith( '/ssh-key' )
+				? refusals.shift()
+				: undefined;
+			if ( refusal ) {
+				throw Object.assign( new Error( '400 status code' ), { error: refusal } );
+			}
 			return added;
 		} ),
 	};
@@ -35,12 +38,20 @@ beforeEach( () => {
 } );
 
 describe( 'openSiteSsh', () => {
-	it( 'turns SSH on when it is off, then adds a new OpenSSH key to the site', async () => {
-		const calls = fakeClient( 'sftp' );
+	it( 'turns SSH on when the site refuses a key because it is off, then adds the key again', async () => {
+		const calls = fakeClient( 'ssh_access_disabled' );
 
-		await using connection = await openSiteSsh( 'token', 42 );
+		await using connection = ( await openSiteSsh( 'token', 42 ) )!;
 
-		expect( calls.slice( 1 ) ).toEqual( [
+		expect( calls ).toEqual( [
+			[
+				'POST',
+				{ path: '/sites/42/studio-app/ssh-key', apiNamespace: 'wpcom/v2' },
+				{
+					key: expect.stringMatching( /^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI/ ),
+					label: expect.any( String ),
+				},
+			],
 			[
 				'POST',
 				{ path: '/sites/42/hosting/ssh-access', apiNamespace: 'wpcom/v2' },
@@ -65,9 +76,9 @@ describe( 'openSiteSsh', () => {
 	} );
 
 	it( 'keeps the key for ssh alone, then removes it from the site and this computer', async () => {
-		const calls = fakeClient( 'ssh' );
+		const calls = fakeClient();
 
-		const connection = await openSiteSsh( 'token', 42 );
+		const connection = ( await openSiteSsh( 'token', 42 ) )!;
 		const { identity } = connection;
 
 		// Windows has no POSIX file modes.
@@ -83,5 +94,12 @@ describe( 'openSiteSsh', () => {
 			{ sha256: added.sha256 },
 			{},
 		] );
+	} );
+
+	it( "resolves to undefined, with SSH left as it is, when the site's plan has no SSH", async () => {
+		const calls = fakeClient( 'ssh_feature_missing' );
+
+		expect( await openSiteSsh( 'token', 42 ) ).toBeUndefined();
+		expect( calls ).toHaveLength( 1 );
 	} );
 } );

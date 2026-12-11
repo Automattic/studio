@@ -126,6 +126,16 @@ describe( 'push', () => {
 		expect( dispose ).toHaveBeenCalled();
 	} );
 
+	it( "imports through Jetpack Backup when the site's plan has no SSH", async () => {
+		vi.mocked( openSiteSsh ).mockResolvedValue( undefined );
+		vi.mocked( lacksJetpackBackup ).mockResolvedValue( true );
+
+		await expect(
+			wpcomSites.push( config, { id: 42, name: 'Live' }, archive, {}, vi.fn() )
+		).rejects.toMatchObject( { code: 'missing_backup' } );
+		expect( pushOverSsh ).not.toHaveBeenCalled();
+	} );
+
 	it.each( [
 		{ intent: false, refusal: undefined },
 		{ intent: true, refusal: undefined },

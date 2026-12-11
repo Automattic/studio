@@ -75,7 +75,7 @@ By default, all files and the database are pre-selected. Users can customize the
 
 See the Pull section for more details on the available options.
 
-When the user initiates the **Push**, Studio creates a backup archive containing only the files and database the user has selected. Studio then applies it to the site over SSH, as it does for any SSH site (`ssh-sites.md`, WordPress.com sites), with a key WordPress.com gives the site for that push. The process is non-destructive: existing files and data not included in the backup are left unchanged. Pressable sites have no such key, so Studio uploads the archive to the WPcom API, which restores the selected components through Jetpack Backup.
+When the user initiates the **Push**, Studio creates a backup archive containing only the files and database the user has selected. Studio then applies it to the site over SSH, as it does for any SSH site (`ssh-sites.md`, WordPress.com sites), with a key WordPress.com gives the site for that push. The process is non-destructive: existing files and data not included in the backup are left unchanged. Pressable sites have no such key, and WordPress.com refuses one to a plan without SSH (the eCommerce and Personal trials), so for those Studio uploads the archive to the WPcom API, which restores the selected components through Jetpack Backup.
 
 ## Limitations
 

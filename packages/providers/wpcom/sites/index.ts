@@ -195,7 +195,8 @@ async function followImport(
 	);
 }
 
-// Pressable sites have no SSH key endpoint, so they import the archive through Jetpack Backup.
+// Pressable sites, and WordPress.com plans without SSH (the eCommerce and Personal trials), import
+// the archive through Jetpack Backup.
 async function pushThroughJetpack(
 	token: string,
 	site: Pick< SyncSite, 'id' | 'name' >,
@@ -288,26 +289,6 @@ async function pushThroughJetpack(
 	}
 }
 
-async function pushOverWpcomSsh(
-	token: string,
-	site: Pick< SyncSite, 'id' | 'name' >,
-	content: PushContent,
-	onStatus: ( status: PushStatus ) => void,
-	signal?: AbortSignal
-) {
-	await using connection = await step(
-		sprintf(
-			// translators: %s: the name of a WordPress.com site
-			__( 'WordPress Studio couldn’t set up SSH access to %s.' ),
-			site.name
-		),
-		'ssh_setup',
-		() => openSiteSsh( token, site.id )
-	);
-	await pushOverSsh( connection, content, onStatus, signal );
-	await runSsh( connection, 'cd /srv/htdocs && wp edge-cache purge --domain --yes' );
-}
-
 export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 	async action( config, name, input ) {
 		if ( name !== 'plan-purchase' ) throw new Error( 'Unknown WordPress.com site action' );
@@ -346,10 +327,23 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 		if ( options.preview ) {
 			return updatePreview( token, site.id, content, options.preview, onStatus, signal );
 		}
-		if ( site.isPressable ) {
-			await pushThroughJetpack( token, site, content, options, onStatus, signal );
+		const ssh = site.isPressable
+			? undefined
+			: await step(
+					sprintf(
+						// translators: %s: the name of a WordPress.com site
+						__( 'WordPress Studio couldn’t set up SSH access to %s.' ),
+						site.name
+					),
+					'ssh_setup',
+					() => openSiteSsh( token, site.id )
+			  );
+		if ( ssh ) {
+			await using connection = ssh;
+			await pushOverSsh( connection, content, onStatus, signal );
+			await runSsh( connection, 'cd /srv/htdocs && wp edge-cache purge --domain --yes' );
 		} else {
-			await pushOverWpcomSsh( token, site, content, onStatus, signal );
+			await pushThroughJetpack( token, site, content, options, onStatus, signal );
 		}
 		if ( options.launchAfterPush ) {
 			onStatus( { phase: 'launching' } );

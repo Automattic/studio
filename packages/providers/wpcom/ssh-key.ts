@@ -59,38 +59,42 @@ interface StudioSshKey {
 	port: number;
 }
 
+function errorCode( error: unknown ): unknown {
+	return error instanceof Error && 'error' in error ? error.error : undefined;
+}
+
 /**
- * How this computer reaches a site over SSH, for one push: turns SSH on for the site when it's off,
- * and gives the site a new key, which WordPress.com removes on its own a while after the push.
- * Disposing removes the key from the site and this computer.
+ * How this computer reaches a site over SSH, for one push: gives the site a new key, which
+ * WordPress.com removes on its own a while after the push, and turns SSH on for the site when it's
+ * off. Resolves to undefined when the site's plan has no SSH. Disposing removes the key from the
+ * site and this computer.
  */
 export async function openSiteSsh(
 	token: string,
 	siteId: number
-): Promise< SshConnection & AsyncDisposable > {
+): Promise< ( SshConnection & AsyncDisposable ) | undefined > {
 	const { req } = wpcomClient( token );
-	const access: { setting: string } = await req.get( {
-		path: `/sites/${ siteId }/hosting/ssh-access`,
-		apiNamespace: 'wpcom/v2',
-	} );
-	if ( access.setting !== 'ssh' ) {
+	const key = generateKey();
+	const route = { path: `/sites/${ siteId }/studio-app/ssh-key`, apiNamespace: 'wpcom/v2' };
+	const addKey = (): Promise< StudioSshKey > =>
+		req.post( route, { key: key.publicKey, label: os.hostname() } );
+	let added: StudioSshKey;
+	try {
+		added = await addKey();
+	} catch ( error ) {
+		if ( errorCode( error ) === 'ssh_feature_missing' ) {
+			return undefined;
+		}
+		if ( errorCode( error ) !== 'ssh_access_disabled' ) {
+			throw error;
+		}
 		await req.post(
 			{ path: `/sites/${ siteId }/hosting/ssh-access`, apiNamespace: 'wpcom/v2' },
 			{ setting: 'ssh' }
 		);
+		added = await addKey();
 	}
-
-	const key = generateKey();
-	const route = { path: `/sites/${ siteId }/studio-app/ssh-key`, apiNamespace: 'wpcom/v2' };
-	const {
-		sha256,
-		ssh_user: user,
-		host,
-		port,
-	}: StudioSshKey = await req.post( route, {
-		key: key.publicKey,
-		label: os.hostname(),
-	} );
+	const { sha256, ssh_user: user, host, port } = added;
 
 	const dir = await mkdtemp( path.join( os.tmpdir(), 'studio-wpcom-ssh-' ) );
 	const identity = { key: path.join( dir, 'key' ), knownHosts: path.join( dir, 'known_hosts' ) };

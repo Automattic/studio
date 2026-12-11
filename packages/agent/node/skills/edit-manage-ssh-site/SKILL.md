@@ -33,7 +33,7 @@ On a WordPress.com site, `wpcom_request` still does what only WordPress.com does
 
 ## Plugins
 
-Install and activate with `wp_cli` (`plugin install <slug> --activate`). Updating or removing plugins and themes, and switching themes, are big changes: confirm them first.
+Install and activate with `wp_cli` (`plugin install <slug> --activate`).
 
 ## Verify
 

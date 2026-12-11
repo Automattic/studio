@@ -29,6 +29,7 @@ import {
 	setPrimaryDomain,
 	updateDnsRecords,
 } from './domains';
+import { openWpcomLiveSite } from './live';
 import { createPreview, deletePreview, getEditedAt, listPreviews, updatePreview } from './previews';
 import { enableReprintExporter, getReprintApiUrl, installReprintPublicKey } from './reprint';
 import { createTusUpload } from './upload';
@@ -393,6 +394,11 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 	},
 
 	editedAt: ( config, site ) => getEditedAt( requireToken( config ), site.id ),
+
+	// A site with hosting features opens over SSH, unless its plan has none; the others change
+	// through `wpcom_request`.
+	openLive: async ( config, site ) =>
+		site.hostingFeatures ? openWpcomLiveSite( requireToken( config ), site ) : undefined,
 
 	pull: {
 		async backup( config, site, options, onProgress, signal ) {

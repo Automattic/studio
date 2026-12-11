@@ -11,7 +11,6 @@ export default defineConfig( {
 			'./packages/agent/vitest.config.ts',
 			'./packages/blueprints/vitest.config.ts',
 			'./packages/common/vitest.config.ts',
-			'./packages/design-md/vitest.config.ts',
 			'./packages/ds/vitest.config.ts',
 			'./packages/providers/vitest.config.ts',
 			'./scripts/vitest.config.ts',

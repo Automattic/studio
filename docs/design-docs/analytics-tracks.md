@@ -211,22 +211,10 @@ where the sender actually runs — see Testing below for what fires in which bui
   via `createOrReuseAiSession` rather than by forking the CLI, so it fires from desktop Main
   (`createAiSession`). `createOrReuseAiSession` reuses an existing empty draft instead of piling up
   orphans, and returns a `created` flag so a reuse isn't counted as a creation.
-- **`studio_code_design_option_proposed`/`studio_code_design_option_picked`** are emitted **only** by
-  the CLI, from the two design tools every chat surface runs: `pick_design`
-  (`packages/agent/node/tools/pick-design.ts`) is the single place catalog entries are drawn, so it records what
-  was proposed; `present_design_options` (`packages/agent/node/tools/present-design-options.ts`) is the single
-  place the user's answer lands, so it records the pick. Both take the `ai_session_id` from the running
-  turn (`packages/agent/node/runtime/index.ts`); the MCP server gives each agent-app connection its own
-  `ai_session_id`, with the app's MCP client name as `agent_name` and `client=studio-mcp`
-  (`apps/cli/ai/runtimes/mcp/index.ts`). `channel`/`ui_version` resolve from `STUDIO_TRACKS_ORIGIN` exactly as for
-  `studio_code_message_sent`. **Coverage caveat:** `present_design_options` only exists when a Studio UI
-  is attached (rendered previews need a chat pane), so a terminal `studio code` session still records
-  proposals but picks made through the generic `AskUserQuestion` tool are not distinguishable and are
-  not recorded.
 - **`studio_mcp_session_start`** fires from the MCP server (`apps/cli/ai/runtimes/mcp/index.ts`) once
   an agent app (Codex, Claude Code, …) has connected to `studio mcp`. `studio mcp` sets
   `STUDIO_TRACKS_ORIGIN=studio-mcp` for itself, so every event from its process and the processes it
-  starts (the site, preview, sync and design events the agent triggers) carries `channel=studio-mcp`
+  starts (the site, preview and sync events the agent triggers) carries `channel=studio-mcp`
   instead of counting as terminal use, plus `mcp_client` and, when the Studio plugin started the server,
   `plugin` and `plugin_version`: the plugin's MCP config sets `STUDIO_PLUGIN_ID` and its launcher sets
   `STUDIO_PLUGIN_VERSION`, while a hand-configured `studio mcp` has neither.
@@ -324,17 +312,14 @@ they aggregate with other Automattic AI products. The shared identity props are 
 events are emitted from two places (the CLI for chat, Main for session creation) and the values must
 not drift.
 
-| Property        | Meaning                                                                                                                | Studio values                                                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `ai_session_id` | The chat session                                                                                                       | The session's `crypto.randomUUID()`. Always the **resolved** id — the IPC/HTTP boundary also accepts an id prefix or `latest`. |
-| `turn_id`       | One dispatched AI turn, shared by its start and completion                                                             | Opaque UUID; distinct from the chat session ID                                                                                 |
-| `agent_name`    | Agent runtime                                                                                                          | `pi`; for `studio mcp`, the agent app's MCP client name (`codex-mcp-client`, …)                                                |
-| `client`        | AI product                                                                                                             | `studio-code`, or `studio-mcp` for an agent app using Studio through `studio mcp` — `channel` still records the surface        |
-| `ability_name`  | Predefined skill invoked                                                                                               | `annotate`/`taxonomist`/`need-for-speed`/`rank-me-up`/`liberate`/`feedback`; absent for an ordinary message                    |
-| `outcome`       | How a turn ended                                                                                                       | `success`/`error`/`interrupted`/`max_turns` (mirrors the session log's `TurnStatus`)                                           |
-| `catalog`       | **Custom (Studio-only):** which design catalog a design event is about                                                 | `directions` (artistic direction, the look), `layouts` (signature concept, the page structure)                                 |
-| `draw_id`       | **Custom (Studio-only):** groups the `option_proposed` rows of one `pick_design` call back into the set shown together | A random UUID per call                                                                                                         |
-| `answer_type`   | **Custom (Studio-only):** how the user answered a design question                                                      | `picked`, `other_options` (asked for a fresh draw), `free_form` (typed their own answer — the text is **never** sent), `none`  |
+| Property        | Meaning                                                    | Studio values                                                                                                                  |
+| --------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ai_session_id` | The chat session                                           | The session's `crypto.randomUUID()`. Always the **resolved** id — the IPC/HTTP boundary also accepts an id prefix or `latest`. |
+| `turn_id`       | One dispatched AI turn, shared by its start and completion | Opaque UUID; distinct from the chat session ID                                                                                 |
+| `agent_name`    | Agent runtime                                              | `pi`; for `studio mcp`, the agent app's MCP client name (`codex-mcp-client`, …)                                                |
+| `client`        | AI product                                                 | `studio-code`, or `studio-mcp` for an agent app using Studio through `studio mcp` — `channel` still records the surface        |
+| `ability_name`  | Predefined skill invoked                                   | `annotate`/`taxonomist`/`need-for-speed`/`rank-me-up`/`liberate`/`feedback`; absent for an ordinary message                    |
+| `outcome`       | How a turn ended                                           | `success`/`error`/`interrupted`/`max_turns` (mirrors the session log's `TurnStatus`)                                           |
 
 **Provider props.** `provider`, `target_provider` and `previous_provider` are provider ids from
 `@studio/providers` (`wpcom`, `anthropic`, `openai`, `gemini`, `github-copilot`, `meta`, `xai`,
@@ -699,13 +684,6 @@ AI identity props described under "Property vocabulary" above. Filter by `channe
 | `studio_code_design_option_proposed` | CLI `pick_design`                                                                     | `catalog`, `option` (the catalog entry name), `position` (1-based display order), `is_chosen` (boolean — the model picked it itself rather than it being drawn at random; always true for directions), `options_count` (1 when the model settles the entry without asking, up to 4 when the user will pick), `is_redraw` (boolean — a further draw in the same turn after the user asked for other options), `draw_id`. One row **per entry shown**, so a four-option draw is four rows sharing a `draw_id`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `studio_code_design_option_picked`   | CLI `present_design_options`                                                          | `catalog` (passed by the model, the same value it gave `pick_design`), `options_count`, `answer_type`, `picked` (the entry name, only when `answer_type=picked`), `pick_index` (1-based position, only when picked). One per question shown.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
-The design pair is a funnel too. `option_proposed` is one row per entry shown, so per-entry rates need
-no unpivoting: an entry's pick rate is its `option_picked` rows (`picked=<name>`) over its
-`option_proposed` rows, and `draw_id` regroups a draw when the whole set matters (e.g. what Noir was
-shown against when it lost). Join the two events on `ai_session_id` and `catalog`, ordered by time, to
-pair each draw with its answer; `answer_type=other_options` is echoed on the next draw as
-`is_redraw=true`. `options_count=1` rows are not proposals: they are the model settling an entry
-without asking, which happens when the brief already names the look or when the session cannot ask.
 
 Both events carry `ai_session_id`, so turn position is a funnel rather than a prop: the first
 `studio_code_message_sent` after a `studio_code_session_created` with the same id is a conversation's

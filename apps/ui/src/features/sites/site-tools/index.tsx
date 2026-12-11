@@ -1,5 +1,4 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
-import { designSheet, parseDesignMd, themeJsonDesign } from '@studio/design-md';
 import { Button, Kbd, Menu } from '@studio/ds';
 import {
 	DatabaseIcon,
@@ -11,9 +10,9 @@ import {
 } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { previewTabsKey, useOpenPreviewTab } from '@/data/preview-tabs';
-import { useSiteDesign } from '@/data/queries/use-site-design';
+import { useGlobalStyles } from '@/data/queries/use-global-styles';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
@@ -96,20 +95,7 @@ export function useSiteToolActions(
 type SiteToolActions = Omit< ReturnType< typeof useSiteToolActions >, 'openPath' >;
 
 function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
-	const { data: design } = useSiteDesign( site );
-	const designAvailable = useMemo( () => {
-		if ( ! design ) return false;
-		try {
-			designSheet(
-				design.design ? parseDesignMd( design.design ) : themeJsonDesign( design.themeJson )
-			);
-			return true;
-		} catch {
-			return false;
-		}
-	}, [ design ] );
-	// A live site's preview isn't signed in to its host, so it shows only the site's pages; its
-	// dashboard opens in the user's browser.
+	const designAvailable = !! useGlobalStyles( site ).data;
 	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
 		.filter( ( id ) => ( ! live || id === 'frontend' ) && ( id !== 'design' || designAvailable ) )
 		.map( ( id ) => ( {

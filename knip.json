@@ -57,7 +57,6 @@
 			"project": "src/**/*.{ts,tsx}"
 		},
 		"apps/mcp-ui": {
-			"entry": [ "src/design-picker/main.ts" ],
 			"project": "src/**/*.{ts,tsx}"
 		},
 		"apps/local": {
@@ -93,6 +92,7 @@
 		"ditto",
 		"dpkg-deb",
 		"pgrep",
+		"php",
 		"ssh-keyscan",
 		"ssh-keygen"
 	]

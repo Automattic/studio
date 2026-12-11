@@ -59,6 +59,7 @@ it( 'refreshes the site selected during a turn before passing it to the follow-u
 			interrupt: async () => {},
 			steer: async () => false,
 			hasTool: () => false,
+			systemPrompt: () => undefined,
 		} ) );
 		return { ...actual.createAgent( { host } ), runTurn };
 	} );
@@ -68,6 +69,7 @@ it( 'refreshes the site selected during a turn before passing it to the follow-u
 		{
 			cwd: root,
 			startedAt: Date.now(),
+			sitesBeforeTurn: [],
 			activeSite: { name: seeded.name, path: seeded.path, running: false },
 		}
 	);

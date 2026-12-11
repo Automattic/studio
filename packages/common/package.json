@@ -21,7 +21,6 @@
 		"@modelcontextprotocol/client": "^2.4.0",
 		"@napi-rs/keyring": "^2.1.2",
 		"@studio/blueprints": "file:../blueprints",
-		"@studio/design-md": "file:../design-md",
 		"@studio/providers": "file:../providers",
 		"@vscode/sudo-prompt": "^9.3.2",
 		"@wordpress/i18n": "^6.30.0",

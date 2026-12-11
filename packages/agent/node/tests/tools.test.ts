@@ -1,13 +1,14 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'fs/promises';
+import { createGenerateImagesTool } from '../tools/generate-images';
+import { openSite } from '../site-access';
+import type { LiveSiteAccess } from '@studio/providers';
+import { mkdtemp, readdir, readFile, rm } from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { vi } from 'vitest';
-import { validateBlocks } from '@studio/agent/node/block-validator';
-import { getSharedBrowser } from '@studio/agent/node/browser-utils';
+import { openSharedPage } from '@studio/agent/node/browser-utils';
 import {
-	resolveConversationTools,
 	resolveStudioTools,
 	studioToolDefinitions,
 	withChatArtifactEmission,
@@ -22,20 +23,17 @@ import {
 	type AnyStudioAgentTool,
 } from '@studio/agent/node/tools/define-tool';
 import { enrichPreviewListOutput } from '@studio/agent/node/tools/list-previews';
-import { createGenerateImagesTool } from '@studio/agent/node/tools/generate-images';
 import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screenshot';
-import { splitCommandArgs } from '@studio/agent/node/tools/wp-cli';
-import { openSite } from '@studio/agent/node/site-access';
-import { createFakeHost, fakeRemoteSite, fakeSite } from './fake-host';
+import { splitCommandArgs } from '@studio/agent/node/wp-cli-args';
+import { createFakeHost, fakeRemoteSite, fakeSite, fakeWpcom } from './fake-host';
 import type { StudioAgentHost } from '@studio/agent/node/host';
-import type { LiveSiteAccess } from '@studio/providers';
 
 vi.mock( '@studio/agent/node/block-validator', () => ( {
 	validateBlocks: vi.fn(),
 } ) );
 
 vi.mock( '@studio/agent/node/browser-utils', () => ( {
-	getSharedBrowser: vi.fn(),
+	openSharedPage: vi.fn(),
 } ) );
 
 describe( 'Studio AI MCP tools', () => {
@@ -69,88 +67,39 @@ describe( 'Studio AI MCP tools', () => {
 		scaledBuffer?: Buffer;
 	} ) => ( {
 		emulateMedia: vi.fn(),
+		url: () => 'http://localhost:8888/',
 		goto: vi.fn(),
-		url: () => 'about:blank',
 		route: vi.fn(),
 		frames: vi.fn( () => [] ),
-		waitForLoadState: vi.fn().mockResolvedValue( undefined ),
-		evaluate: vi.fn( async ( _script: unknown, args?: { source?: string } ) =>
-			args?.source ? scaledBuffer.toString( 'base64' ) : documentHeight
-		),
+		on: vi.fn(),
+		// The page layout's scripts read the page's blocks and return lines.
+		evaluate: vi.fn( async ( script: unknown, args?: { source?: string } ) => {
+			if ( String( script ).includes( 'hyphens' ) ) {
+				return { edges: [], breaks: [] };
+			}
+			if ( String( script ).includes( 'scrolls sideways' ) ) {
+				return { lines: [], causes: [] };
+			}
+			if ( String( script ).includes( 'luminance' ) ) {
+				return [];
+			}
+			if ( String( script ).includes( 'wp-site-blocks' ) ) {
+				return [ 'main: y 0–900 (900px tall), x 0–1040' ];
+			}
+			return args?.source ? scaledBuffer.toString( 'base64' ) : documentHeight;
+		} ),
 		addStyleTag: vi.fn(),
 		screenshot: vi.fn().mockResolvedValue( buffer ),
 		close: vi.fn(),
 	} );
 	const mockScreenshotBrowser = ( ...pages: Array< ReturnType< typeof createMockPage > > ) => {
-		const newPage = vi.fn();
 		for ( const page of pages ) {
-			newPage.mockResolvedValueOnce( page );
+			vi.mocked( openSharedPage ).mockResolvedValueOnce( page as never );
 		}
-		vi.mocked( getSharedBrowser ).mockResolvedValue( { newPage } as never );
 	};
-	const mockValidatedFix = ( fixedContent: string, blockName = 'core/paragraph' ) => {
-		vi.mocked( validateBlocks ).mockResolvedValue( {
-			totalBlocks: 1,
-			validBlocks: 0,
-			invalidBlocks: 1,
-			results: [
-				{
-					blockName,
-					isValid: false,
-					issues: [],
-					originalContent: '',
-				},
-			],
-			proposedFix: {
-				fixedContent,
-				report: {
-					totalBlocks: 1,
-					validBlocks: 1,
-					invalidBlocks: 0,
-					results: [
-						{
-							blockName,
-							isValid: true,
-							issues: [],
-							originalContent: '',
-						},
-					],
-				},
-			},
-		} );
-	};
-
 	beforeEach( () => {
 		vi.resetAllMocks();
 		host = createFakeHost( os.tmpdir() );
-	} );
-
-	it( 'offers refresh_browser only when a Studio UI shows the preview', async () => {
-		const names = () => resolveStudioTools( host ).map( ( tool ) => tool.name );
-		expect( names() ).not.toContain( 'refresh_browser' );
-		const ui = withUi();
-		expect( names() ).toContain( 'refresh_browser' );
-
-		await getTool( 'refresh_browser' ).rawHandler( {} as never );
-		expect( ui.reloadPreview ).toHaveBeenCalled();
-	} );
-
-	it( 'offers offer_new_chat only when a Studio UI shows its card', async () => {
-		const names = () => resolveStudioTools( host ).map( ( tool ) => tool.name );
-		expect( names() ).not.toContain( 'offer_new_chat' );
-		withUi();
-		expect( names() ).toContain( 'offer_new_chat' );
-
-		const result = await getTool( 'offer_new_chat' ).rawHandler( {
-			site: 'My Site',
-			prompt: 'Build a bakery site',
-		} as never );
-		expect( result.studioArtifacts ).toEqual( [
-			{
-				type: 'new-chat-offer',
-				widgetProps: { siteId: 'site-123', siteName: 'My Site', prompt: 'Build a bakery site' },
-			},
-		] );
 	} );
 
 	it( 'marks only reads and non-destructive local changes as safe to run without asking', () => {
@@ -159,142 +108,20 @@ describe( 'Studio AI MCP tools', () => {
 		);
 		expect( annotations.site_list ).toEqual( REMOTE_READ );
 		expect( annotations.site_info ).toEqual( READ_ONLY );
-		expect( annotations.scaffold_theme ).toEqual( LOCAL_CHANGE );
-		for ( const name of [
-			'site_delete',
-			'site_push',
-			'site_pull',
-			'wp_cli',
-			'wpcom_request',
-			'send_feedback',
-			'validate_blocks',
-		] ) {
+		expect( annotations.site_create ).toEqual( LOCAL_CHANGE );
+		for ( const name of [ 'site_delete', 'site_push', 'site_pull', 'wp_cli', 'send_feedback' ] ) {
 			const { readOnlyHint, destructiveHint, openWorldHint } = annotations[ name ];
 			expect( readOnlyHint || ( ! destructiveHint && ! openWorldHint ) ).toBe( false );
 		}
 	} );
 
-	it( 'declares no tool parameters with patternProperties', () => {
-		for ( const tool of studioToolDefinitions( host ) ) {
-			expect( JSON.stringify( tool.parameters ), tool.name ).not.toContain( 'patternProperties' );
-		}
-	} );
-
-	it( 'offers send_feedback and the feedback skill only when the host sends feedback', () => {
-		const offered = () => {
-			const tools = resolveConversationTools( host, { tracks: {} as never } );
-			return {
-				tool: tools.some( ( tool ) => tool.name === 'send_feedback' ),
-				skill: tools.find( ( tool ) => tool.name === 'Skill' )?.description.includes( 'feedback:' ),
-			};
-		};
-		expect( offered() ).toEqual( { tool: false, skill: false } );
-		host.sendFeedback = vi.fn();
-		expect( offered() ).toEqual( { tool: true, skill: true } );
-	} );
-
-	it( 'leaves out wpcom_request only for hosts that turn it off', () => {
-		const names = ( options: StudioToolsOptions ) =>
-			resolveStudioTools( host, options ).map( ( tool ) => tool.name );
-		expect( names( {} ) ).toContain( 'wpcom_request' );
-		expect( names( { wpcomRequest: false } ) ).not.toContain( 'wpcom_request' );
-	} );
-
-	it( 'reports invalid core/html blocks and skips editor validation', async () => {
-		const result = await getTool( 'validate_blocks' ).rawHandler( {
-			nameOrPath: 'My Site',
-			content:
-				'<!-- wp:html --><form><label>Email<input type="email" /></label></form><!-- /wp:html -->',
-		} as never );
-
-		const text = getTextContent( result );
-		expect( text ).toContain( 'HTML block policy: 1/1 core/html blocks invalid' );
-		expect( text ).toContain( '<form>' );
-		// The HTML policy gate short-circuits before the live editor runs.
-		expect( validateBlocks ).not.toHaveBeenCalled();
-	} );
-
-	it( 'returns fixed inline block content', async () => {
-		const originalContent =
-			'<!-- wp:paragraph {"align":"center"} --><p>Hello</p><!-- /wp:paragraph -->';
-		const fixedContent =
-			'<!-- wp:paragraph {"align":"center"} -->\n<p class="has-text-align-center">Hello</p>\n<!-- /wp:paragraph -->';
-		mockValidatedFix( fixedContent );
-
-		const result = await getTool( 'validate_blocks' ).rawHandler( {
-			nameOrPath: 'My Site',
-			content: originalContent,
-		} as never );
-
-		expect( validateBlocks ).toHaveBeenCalledWith(
-			originalContent,
-			expect.stringContaining( 'localhost:8888' ),
-			expect.objectContaining( { signIn: true, siteCertificate: true } )
-		);
-		const text = getTextContent( result );
-		expect( text ).toContain( 'Fixed block content:' );
-		expect( text ).toContain( fixedContent );
-	} );
-
-	it( 'applies valid editor serialization fixes to files', async () => {
-		const tempDir = await mkdtemp( path.join( os.tmpdir(), 'studio-block-fix-' ) );
-		const filePath = path.join( tempDir, 'page.html' );
-		const originalContent =
-			'<!-- wp:separator {"className":"section-rule"} --><hr class="wp-block-separator section-rule"/><!-- /wp:separator -->';
-		const fixedContent =
-			'<!-- wp:separator {"opacity":"css","className":"section-rule"} -->\n<hr class="wp-block-separator has-css-opacity section-rule"/>\n<!-- /wp:separator -->';
-		await writeFile( filePath, originalContent );
-		mockValidatedFix( fixedContent, 'core/separator' );
-
-		try {
-			const result = await getTool( 'validate_blocks' ).rawHandler( {
-				nameOrPath: 'My Site',
-				filePath,
-			} as never );
-
-			await expect( readFile( filePath, 'utf8' ) ).resolves.toBe( fixedContent );
-			const text = getTextContent( result );
-			expect( text ).toContain( 'Auto-fix applied: 1/1 blocks valid' );
-			expect( text ).not.toContain( 'Fixed block content:' );
-		} finally {
-			await rm( tempDir, { recursive: true, force: true } );
-		}
-	} );
-
-	it( 'resolves a relative filePath against the site root', async () => {
-		const siteDir = await mkdtemp( path.join( os.tmpdir(), 'studio-block-fix-' ) );
-		const filePath = path.join( siteDir, 'tmp', 'page-home.html' );
-		const fixedContent = '<!-- wp:paragraph -->\n<p>Hello</p>\n<!-- /wp:paragraph -->';
-		await mkdir( path.dirname( filePath ), { recursive: true } );
-		await writeFile( filePath, '<!-- wp:paragraph --><p>Hello</p><!-- /wp:paragraph -->' );
-		vi.mocked( host.sites.resolve ).mockResolvedValue( { ...mockSite, path: siteDir } );
-		mockValidatedFix( fixedContent );
-
-		try {
-			const result = await getTool( 'validate_blocks' ).rawHandler( {
-				nameOrPath: 'My Site',
-				filePath: 'tmp/page-home.html',
-			} as never );
-
-			await expect( readFile( filePath, 'utf8' ) ).resolves.toBe( fixedContent );
-			expect( getTextContent( result ) ).toContain( 'written to tmp/page-home.html' );
-		} finally {
-			await rm( siteDir, { recursive: true, force: true } );
-		}
-	} );
-
-	it( 'pick_design offers options only when the user can be asked, and draws one otherwise', async () => {
-		expect( getTool( 'pick_design' ).description ).not.toContain( 'options: 4' );
-		expect(
-			resolveStudioTools( host, { canAskUser: true } ).find( ( t ) => t.name === 'pick_design' )
-				?.description
-		).toContain( 'options: 4' );
-		const text =
-			getTextContent(
-				await executeTool( getTool( 'pick_design' ), { catalog: 'layouts', options: 4 } )
-			) ?? '';
-		expect( text ).not.toContain( 'Option 1' );
-		expect( text ).toContain( 'cannot be asked in this session' );
+	it.each( [
+		{ options: {}, tool: 'wp_cli', appears: true },
+		{ options: { shell: true }, tool: 'wp_cli', appears: false },
+		{ options: {}, tool: 'generate_images', appears: false },
+		{ options: { imageGeneration: true }, tool: 'generate_images', appears: true },
+	] )( 'with options $options, $tool appears: $appears', ( { options, tool, appears } ) => {
+		expect( resolveStudioTools( host, options ).some( ( t ) => t.name === tool ) ).toBe( appears );
 	} );
 
 	describe( 'take_screenshot', () => {
@@ -321,6 +148,8 @@ describe( 'Studio AI MCP tools', () => {
 			const result = await getTool( 'take_screenshot' ).rawHandler( {
 				url: 'http://localhost:8888/',
 				viewport: 'all',
+				fullPage: true,
+				display: true,
 			} as never );
 
 			const text = getTextContent( result );
@@ -347,10 +176,14 @@ describe( 'Studio AI MCP tools', () => {
 			const tool = bindTool( createTakeScreenshotTool( { visionEnabled: false } ), host );
 			const result = await tool.rawHandler( {
 				url: 'http://localhost:8888/',
+				viewport: 'desktop',
 				display: false,
 			} as never );
 
 			expect( result.content.map( ( block ) => block.type ) ).toEqual( [ 'text' ] );
+			expect( result.content[ 0 ] ).toMatchObject( {
+				text: expect.stringContaining( '\n  main: y 0–900 (900px tall), x 0–1040\n' ),
+			} );
 			expect( result.studioArtifacts ).toBeUndefined();
 		} );
 
@@ -360,7 +193,8 @@ describe( 'Studio AI MCP tools', () => {
 				documentHeight: 900,
 			} );
 			mockScreenshotBrowser( page );
-			await getTool( 'take_screenshot' ).rawHandler( args as never );
+			// One viewport, so one page.
+			await getTool( 'take_screenshot' ).rawHandler( { viewport: 'desktop', ...args } as never );
 			return page.goto.mock.calls[ 0 ]?.[ 0 ];
 		};
 
@@ -422,6 +256,7 @@ describe( 'Studio AI MCP tools', () => {
 				);
 				const result = await tool!.rawHandler( {
 					url: 'http://localhost:8888/',
+					viewport: 'desktop',
 					display,
 				} as never );
 				return result.content.find( ( block ) => block.type === 'text' )?.text ?? '';
@@ -431,127 +266,13 @@ describe( 'Studio AI MCP tools', () => {
 			withUi();
 			expect( await resultWith( {} ) ).not.toContain( note );
 			host.ui = undefined;
-			const linked = await resultWith( { imageLink } );
+			const linked = await resultWith( { imageLink }, true );
 			expect( linked ).not.toContain( note );
 			expect( linked ).toContain(
 				`![Screenshot (desktop)](file://${ screenshotDirectory }${ path.sep }`
 			);
 			expect( await resultWith( { imageLink }, false ) ).not.toContain( '![' );
 		} );
-	} );
-
-	it( 'inspect_design returns rendered DOM facts for the requested selectors', async () => {
-		const report = [
-			{
-				selector: '.wp-block-button__link',
-				matchCount: 1,
-				matches: [
-					{
-						tag: 'a',
-						classes: [ 'wp-block-button__link', 'wp-element-button' ],
-						boundingBox: { x: 0, y: 0, width: 120, height: 44 },
-						computedStyle: { 'background-color': 'rgb(0, 0, 0)' },
-						ancestors: [ 'div.wp-block-button' ],
-					},
-				],
-			},
-		];
-		const page = {
-			emulateMedia: vi.fn(),
-			goto: vi.fn(),
-			url: () => 'about:blank',
-			route: vi.fn(),
-			frames: vi.fn( () => [] ),
-			waitForLoadState: vi.fn().mockResolvedValue( undefined ),
-			evaluate: vi.fn().mockResolvedValueOnce( undefined ).mockResolvedValueOnce( report ),
-			hover: vi.fn(),
-			mouse: { move: vi.fn() },
-			close: vi.fn(),
-		};
-		const browser = { newPage: vi.fn().mockResolvedValue( page ) };
-		vi.mocked( getSharedBrowser ).mockResolvedValue( browser as never );
-
-		const result = await getTool( 'inspect_design' ).rawHandler( {
-			url: 'http://localhost:8888/',
-			selectors: [ '.wp-block-button__link' ],
-		} as never );
-
-		const parsed = JSON.parse( getTextContent( result )! );
-		expect( parsed.viewport ).toBe( 'desktop' );
-		expect( parsed.viewportWidth ).toBe( 1040 );
-		expect( parsed.selectors[ 0 ].matchCount ).toBe( 1 );
-		expect( parsed.selectors[ 0 ].matches[ 0 ].computedStyle[ 'background-color' ] ).toBe(
-			'rgb(0, 0, 0)'
-		);
-		expect( parsed.hover ).toBeUndefined();
-		expect( page.hover ).not.toHaveBeenCalled();
-		expect( page.close ).toHaveBeenCalled();
-	} );
-
-	it( 'inspect_design can force a dark color scheme', async () => {
-		const report = [ { selector: '.hero', matchCount: 1, matches: [] } ];
-		const page = {
-			emulateMedia: vi.fn(),
-			goto: vi.fn(),
-			url: () => 'about:blank',
-			route: vi.fn(),
-			frames: vi.fn( () => [] ),
-			waitForLoadState: vi.fn().mockResolvedValue( undefined ),
-			evaluate: vi.fn().mockResolvedValueOnce( undefined ).mockResolvedValueOnce( report ),
-			hover: vi.fn(),
-			mouse: { move: vi.fn() },
-			close: vi.fn(),
-		};
-		const browser = { newPage: vi.fn().mockResolvedValue( page ) };
-		vi.mocked( getSharedBrowser ).mockResolvedValue( browser as never );
-
-		const result = await getTool( 'inspect_design' ).rawHandler( {
-			url: 'http://localhost:8888/',
-			selectors: [ '.hero' ],
-			colorScheme: 'dark',
-		} as never );
-
-		const parsed = JSON.parse( getTextContent( result )! );
-		expect( parsed.colorScheme ).toBe( 'dark' );
-		expect( page.emulateMedia ).toHaveBeenCalledWith( {
-			reducedMotion: 'reduce',
-			colorScheme: 'dark',
-		} );
-	} );
-
-	it( 'inspect_design captures hover styles when includeHover is set', async () => {
-		const report = [ { selector: '.wp-block-button__link', matchCount: 1, matches: [] } ];
-		const page = {
-			emulateMedia: vi.fn(),
-			goto: vi.fn(),
-			url: () => 'about:blank',
-			route: vi.fn(),
-			frames: vi.fn( () => [] ),
-			waitForLoadState: vi.fn().mockResolvedValue( undefined ),
-			evaluate: vi
-				.fn()
-				.mockResolvedValueOnce( undefined )
-				.mockResolvedValueOnce( report )
-				.mockResolvedValueOnce( { 'background-color': 'rgb(255, 0, 0)' } ),
-			hover: vi.fn().mockResolvedValue( undefined ),
-			mouse: { move: vi.fn().mockResolvedValue( undefined ) },
-			close: vi.fn(),
-		};
-		const browser = { newPage: vi.fn().mockResolvedValue( page ) };
-		vi.mocked( getSharedBrowser ).mockResolvedValue( browser as never );
-
-		const result = await getTool( 'inspect_design' ).rawHandler( {
-			url: 'http://localhost:8888/',
-			selectors: [ '.wp-block-button__link' ],
-			viewport: 'mobile',
-			includeHover: true,
-		} as never );
-
-		const parsed = JSON.parse( getTextContent( result )! );
-		expect( parsed.viewport ).toBe( 'mobile' );
-		expect( parsed.viewportWidth ).toBe( 390 );
-		expect( page.hover ).toHaveBeenCalledWith( '.wp-block-button__link', expect.anything() );
-		expect( parsed.hover[ 0 ].computedStyle[ 'background-color' ] ).toBe( 'rgb(255, 0, 0)' );
 	} );
 
 	it( 'emits a site preview artifact when site_create succeeds with chat artifacts enabled', async () => {
@@ -561,17 +282,13 @@ describe( 'Studio AI MCP tools', () => {
 		);
 		expect( tool ).toBeDefined();
 
-		const result = await executeTool( tool!, {
-			name: 'My Site',
-			wpVersion: '6.7',
-			phpVersion: '8.3',
-		} );
+		const result = await executeTool( tool!, { name: 'My Site' } );
 
 		expect( host.sites.create ).toHaveBeenCalledWith(
 			'My Site',
 			path.join( os.tmpdir(), 'my-site' ),
 			expect.any( Function ),
-			{ wpVersion: '6.7', phpVersion: '8.3' }
+			{ phpVersion: undefined, wpVersion: undefined }
 		);
 		expect( ui.showArtifact ).toHaveBeenCalledWith(
 			expect.objectContaining( {
@@ -656,6 +373,22 @@ describe( 'Studio AI MCP tools', () => {
 		} );
 	} );
 
+	it( 'creates the site when deleting its placeholder content fails', async () => {
+		vi.mocked( host.sites.wpCli ).mockResolvedValue( {
+			stdout: '',
+			stderr: 'Error: no database',
+			exitCode: 1,
+		} );
+
+		const result = await getTool( 'site_create' ).rawHandler( { name: 'My Site' } as never );
+
+		expect( host.sites.wpCli ).toHaveBeenCalledWith(
+			expect.objectContaining( { id: 'site-123' } ),
+			[ expect.any( String ), 'eval', expect.stringContaining( 'wp_delete_post( $id, true )' ) ]
+		);
+		expect( getTextContent( result ) ).toContain( '"id": "site-123"' );
+	} );
+
 	it( 'makes the created site the conversation site', async () => {
 		const selectSite = vi.fn();
 		host.selectSite = selectSite;
@@ -682,54 +415,6 @@ describe( 'Studio AI MCP tools', () => {
 
 		expect( host.sites.delete ).toHaveBeenCalledWith( mockSite, true, expect.any( Function ) );
 		expect( getTextContent( result ) ).toContain( 'The site files could not be moved to trash.' );
-	} );
-
-	describe( 'confirm_action', () => {
-		const onAskUser = vi.fn();
-		const getConfirmAction = ( { autoMode = false, canAsk = true } = {} ) =>
-			resolveConversationTools( host, {
-				onAskUser: canAsk ? onAskUser : undefined,
-				autoMode,
-				tracks: {} as never,
-			} ).find( ( tool ) => tool.name === 'confirm_action' );
-		const action = 'Push “My Site” to myprod.wordpress.com';
-		const confirm = () =>
-			getConfirmAction()!.rawHandler( {
-				action,
-				details: [ 'Replaces the remote site’s database.' ],
-			} as never );
-
-		it( 'is offered only when the user can be asked', () => {
-			expect( getConfirmAction( { canAsk: false } ) ).toBeUndefined();
-			expect( getConfirmAction() ).toBeDefined();
-		} );
-
-		it( 'shows the card and approves only on the approve option', async () => {
-			onAskUser.mockResolvedValueOnce( { [ action ]: 'Approve' } );
-			expect( getTextContent( await confirm() ) ).toBe( 'Approved.' );
-			expect( onAskUser ).toHaveBeenCalledWith( [
-				{
-					question: action,
-					options: [
-						{ label: 'Approve', description: '' },
-						{ label: 'Decline', description: '' },
-					],
-					confirmation: { details: [ 'Replaces the remote site’s database.' ] },
-				},
-			] );
-
-			onAskUser.mockResolvedValueOnce( { [ action ]: 'Push to staging instead' } );
-			expect( getTextContent( await confirm() ) ).toMatch(
-				/^Not approved\. The user answered: "Push to staging instead"\. Do not run it/
-			);
-			onAskUser.mockResolvedValueOnce( {} );
-			expect( getTextContent( await confirm() ) ).toMatch( /^Not approved\./ );
-		} );
-
-		it( 'asks only about grave harm in Auto', () => {
-			expect( getConfirmAction()!.description ).not.toContain( 'Auto is on' );
-			expect( getConfirmAction( { autoMode: true } )!.description ).toContain( 'Auto is on' );
-		} );
 	} );
 
 	it( 'lists previews as JSON for a resolved local site', async () => {
@@ -889,82 +574,38 @@ describe( 'Studio AI MCP tools', () => {
 		expect( host.sync.pull ).not.toHaveBeenCalled();
 	} );
 
-	it.each( [
-		[ 'site_list', {} ],
-		[ 'site_info', { nameOrPath: 'My Site' } ],
-	] )( 'returns the data of %s in the shape its output schema gives', async ( name, args ) => {
+	it( "lists local sites with each remote host's sites under its key", async () => {
+		const wpcom = fakeWpcom();
+		const listing = { signedIn: true, sites: [ { id: 111, name: 'Prod', url: 'https://p' } ] };
+		vi.mocked( wpcom.sites!.list ).mockResolvedValue( listing );
+		host.remoteHosts = { wpcom };
 		vi.mocked( host.sites.list ).mockResolvedValue( [
 			{
 				id: 'site-123',
 				name: 'My Site',
 				path: '/sites/my-site',
-				url: 'http://localhost:8888',
-				port: 8888,
+				url: 'http://localhost:8881',
+				running: false,
 				phpVersion: '8.4',
-				running: true,
+				emailPath: '/private/email/site-123',
+				adminEmail: 'admin@example.com',
+				runtimeBlueprintPath: '/private/runtime.json',
 			},
-		] );
-		const tool = getTool( name );
+		] as never );
 
-		const result = await tool.rawHandler( args as never );
+		const result = await getTool( 'site_list' ).rawHandler( {} as never );
 
-		expect( result.structuredContent ).toEqual( JSON.parse( getTextContent( result )! ) );
-		expect( [ ...Value.Errors( tool.outputSchema as TSchema, result.structuredContent ) ] ).toEqual(
-			[]
-		);
-	} );
-
-	describe( 'site_list', () => {
-		beforeEach( () => {
-			vi.mocked( host.sites.list ).mockResolvedValue( [
-				{ id: 'site-123', name: 'My Site', running: false },
-			] as never );
-		} );
-
-		it( 'lists local and WordPress.com sites together', async () => {
-			vi.mocked( host.wpcom.token ).mockResolvedValue( 'token' );
-			vi.mocked( host.wpcom.sites ).mockResolvedValue( [
-				{ id: 111, name: 'My Production Site', url: 'https://myprod.wordpress.com' },
-			] );
-
-			const result = await getTool( 'site_list' ).rawHandler( {} as never );
-
-			expect( host.wpcom.sites ).toHaveBeenCalled();
-			expect( JSON.parse( getTextContent( result )! ) ).toEqual( {
-				local: [ { id: 'site-123', name: 'My Site', running: false } ],
-				wordpressCom: {
-					signedIn: true,
-					sites: [ { id: 111, name: 'My Production Site', url: 'https://myprod.wordpress.com' } ],
+		expect( JSON.parse( getTextContent( result )! ) ).toEqual( {
+			local: [
+				{
+					id: 'site-123',
+					name: 'My Site',
+					path: '/sites/my-site',
+					url: 'http://localhost:8881',
+					running: false,
 				},
-			} );
-		} );
-
-		it( 'says when the user is not logged in to WordPress.com', async () => {
-			vi.mocked( host.wpcom.token ).mockResolvedValue( undefined );
-
-			const result = await getTool( 'site_list' ).rawHandler( {} as never );
-
-			expect( host.wpcom.sites ).not.toHaveBeenCalled();
-			expect( JSON.parse( getTextContent( result )! ).wordpressCom ).toEqual( {
-				signedIn: false,
-				sites: [],
-			} );
-		} );
-
-		it( 'keeps the local sites when WordPress.com cannot be reached', async () => {
-			vi.mocked( host.wpcom.token ).mockResolvedValue( 'token' );
-			vi.mocked( host.wpcom.sites ).mockRejectedValue( new Error( 'Failed to fetch' ) );
-
-			const parsed = JSON.parse(
-				getTextContent( await getTool( 'site_list' ).rawHandler( {} as never ) )!
-			);
-
-			expect( parsed.local ).toHaveLength( 1 );
-			expect( parsed.wordpressCom ).toEqual( {
-				signedIn: true,
-				sites: [],
-				error: 'Failed to fetch',
-			} );
+			],
+			wordpressCom: listing,
 		} );
 	} );
 
@@ -1104,6 +745,31 @@ describe( 'Studio AI MCP tools', () => {
 		expect( splitCommandArgs( command ) ).toEqual( expected );
 	} );
 
+	// A MySQL client's access denied, as `db query` gets on a Studio site, which keeps its data in SQLite.
+	it.each( [
+		{
+			stderr:
+				"ERROR 1045 (28000): Access denied for user 'username_here'@'localhost' (using password: YES)",
+			note: true,
+		},
+		{
+			stderr:
+				"mysqldump: Got error: 1045: Access denied for user 'username_here'@'localhost' (using password: YES) when trying to connect",
+			note: true,
+		},
+		{ stderr: 'Error: Could not find the post with ID 1045.', note: false },
+	] )(
+		'says where a Studio site keeps its data when WP-CLI fails with $stderr',
+		async ( { stderr, note } ) => {
+			vi.mocked( host.sites.wpCli ).mockResolvedValue( { stdout: '', stderr, exitCode: 1 } );
+			const error = await getTool( 'wp_cli' )
+				.rawHandler( { nameOrPath: 'My Site', command: 'db query "SELECT 1"' } as never )
+				.catch( ( caught: Error ) => caught.message );
+			expect( error ).toContain( stderr );
+			expect( String( error ).includes( 'stores its database in SQLite' ) ).toBe( note );
+		}
+	);
+
 	it( 'reserves media-library attachments, returns at once, and reports failures once the images are done', async () => {
 		const sitePath = await mkdtemp( path.join( os.tmpdir(), 'studio-generate-images-' ) );
 		const site = { ...mockSite, path: sitePath };
@@ -1121,7 +787,7 @@ describe( 'Studio AI MCP tools', () => {
 				exitCode: 0,
 				stdout: JSON.stringify( [
 					{ id: 7, file: 'wp-content/uploads/2026/09/hero.webp', url: urlOf( 'hero.webp' ) },
-					{ id: 8, file: 'wp-content/uploads/2026/09/buns.webp', url: urlOf( 'buns.webp' ) },
+					{ id: 8, file: 'wp-content/uploads/2026/09/buns-1.webp', url: urlOf( 'buns-1.webp' ) },
 				] ),
 				stderr: '',
 			} )
@@ -1142,14 +808,20 @@ describe( 'Studio AI MCP tools', () => {
 					'hero.webp'
 				) }`
 			);
+			// As the markup was told to use it: WordPress names it apart from a buns.webp already there.
 			expect( await result.pending ).toContain(
-				`FAILED ${ path.join( uploads, 'buns.webp' ) }: Timed out`
+				`FAILED ${ path.join(
+					uploads,
+					'2026',
+					'09',
+					'buns-1.webp'
+				) }, attachment ID 8, URL ${ urlOf( 'buns-1.webp' ) }: Timed out`
 			);
 			await expect(
 				readFile( path.join( uploads, '2026', '09', 'hero.webp' ), 'utf8' )
 			).resolves.toBe( 'webp' );
 			await expect( readFile( themeImage, 'utf8' ) ).resolves.toBe( 'webp' );
-			const finalize = vi.mocked( host.sites.wpCli ).mock.calls[ 1 ][ 1 ][ 1 ];
+			const finalize = vi.mocked( host.sites.wpCli ).mock.calls[ 1 ][ 1 ].at( -1 )!;
 			expect(
 				JSON.parse(
 					Buffer.from( finalize.match( /base64_decode\( '([^']+)' \)/ )![ 1 ], 'base64' ).toString()
@@ -1159,7 +831,6 @@ describe( 'Studio AI MCP tools', () => {
 			await rm( sitePath, { recursive: true, force: true } );
 		}
 	} );
-
 	it( 'on a live site, reserves the attachments and writes the images on its server', async () => {
 		const wpCli = vi
 			.fn()
@@ -1254,49 +925,6 @@ describe( 'Studio AI MCP tools', () => {
 			expect( host.sites.resolve ).not.toHaveBeenCalled();
 		} );
 
-		it( 'validates a file in its own editor, signed in, and writes the fix back', async () => {
-			const file = '/var/www/html/wp-content/themes/acme/parts/header.html';
-			const { live, files } = memoryLive( { [ file ]: '<!-- wp:separator /-->' } );
-			mockValidatedFix( '<!-- wp:separator {"opacity":"css"} /-->', 'core/separator' );
-
-			await getTool( 'validate_blocks', live ).rawHandler( {
-				nameOrPath: 'Acme Production',
-				filePath: 'wp-content/themes/acme/parts/header.html',
-			} as never );
-
-			expect( validateBlocks ).toHaveBeenCalledWith(
-				'<!-- wp:separator /-->',
-				'https://acme.test',
-				expect.objectContaining( { signIn: expect.any( Function ), siteCertificate: false } )
-			);
-			expect( files[ file ] ).toBe( '<!-- wp:separator {"opacity":"css"} /-->' );
-		} );
-
-		it( 'inspects its pages even at an address on this machine', async () => {
-			const { live } = memoryLive();
-			const page = {
-				emulateMedia: vi.fn(),
-				goto: vi.fn(),
-				url: () => 'about:blank',
-				route: vi.fn(),
-				frames: vi.fn( () => [] ),
-				waitForLoadState: vi.fn().mockResolvedValue( undefined ),
-				evaluate: vi.fn().mockResolvedValue( [] ),
-				close: vi.fn(),
-			};
-			vi.mocked( getSharedBrowser ).mockResolvedValue( {
-				newPage: vi.fn().mockResolvedValue( page ),
-			} as never );
-
-			const result = await getTool( 'inspect_design', {
-				...live,
-				url: 'http://localhost:64655',
-			} ).rawHandler( { url: 'http://localhost:64655/', selectors: [ 'h1' ] } as never );
-
-			expect( getTextContent( result ) ).not.toContain( 'is not a Studio site' );
-			expect( page.goto ).toHaveBeenCalledWith( 'http://localhost:64655/', expect.anything() );
-		} );
-
 		it( 'signs its pages in with session cookies that WP-CLI makes', async () => {
 			const { live, wpCli } = memoryLive();
 			const cookies = [ { name: 'wordpress_logged_in_x', value: 'admin|1|token|hash' } ];
@@ -1308,463 +936,6 @@ describe( 'Studio AI MCP tools', () => {
 				'eval',
 				expect.stringContaining( 'LOGGED_IN_COOKIE' ),
 			] );
-		} );
-	} );
-
-	describe( 'scaffold_theme', () => {
-		let tempSiteRoot: string;
-		let scaffoldSite: typeof mockSite;
-
-		beforeEach( async () => {
-			tempSiteRoot = await mkdtemp( path.join( os.tmpdir(), 'studio-scaffold-theme-' ) );
-			await mkdir( path.join( tempSiteRoot, 'wp-content', 'themes' ), { recursive: true } );
-			scaffoldSite = { ...mockSite, path: tempSiteRoot };
-			vi.mocked( host.sites.resolve ).mockResolvedValue( scaffoldSite );
-			vi.mocked( host.sites.isRunning ).mockResolvedValue( false );
-		} );
-
-		afterEach( async () => {
-			vi.unstubAllGlobals();
-			await rm( tempSiteRoot, { recursive: true, force: true } );
-		} );
-
-		it( 'creates the expected files and directories under wp-content/themes/<slug>', async () => {
-			const result = await getTool( 'scaffold_theme' ).rawHandler( {
-				nameOrPath: scaffoldSite.name,
-				name: 'Acme Studio',
-			} as never );
-
-			const themeDir = path.join( tempSiteRoot, 'wp-content', 'themes', 'acme-studio' );
-			const expectedFiles = [
-				'style.css',
-				'theme.json',
-				'functions.php',
-				'templates/index.html',
-				'templates/single.html',
-				'templates/page.html',
-				'templates/archive.html',
-				'templates/404.html',
-				'parts/header.html',
-				'parts/footer.html',
-			];
-			for ( const rel of expectedFiles ) {
-				await expect( stat( path.join( themeDir, rel ) ) ).resolves.toBeDefined();
-			}
-
-			const fontsDir = await stat( path.join( themeDir, 'assets', 'fonts' ) );
-			expect( fontsDir.isDirectory() ).toBe( true );
-			const patternsDir = await stat( path.join( themeDir, 'patterns' ) );
-			expect( patternsDir.isDirectory() ).toBe( true );
-
-			const styleCss = await readFile( path.join( themeDir, 'style.css' ), 'utf8' );
-			expect( styleCss ).toContain( 'Theme Name: Acme Studio' );
-			expect( styleCss ).toContain( 'Text Domain: acme-studio' );
-			expect( styleCss ).toContain( 'scaffolded by Studio Code' );
-			expect( styleCss ).not.toContain( 'Template:' );
-			expect( styleCss ).toContain( '.wp-site-blocks > * + * {' );
-			expect( styleCss ).toContain( 'margin-block-start: 0;' );
-			expect( styleCss ).toContain( '.wp-site-blocks main {' );
-			expect( styleCss ).toContain( '.wp-site-blocks main.is-flush {' );
-
-			const pageNoTitle = await readFile(
-				path.join( themeDir, 'templates', 'page-no-title.html' ),
-				'utf8'
-			);
-			expect( pageNoTitle ).toContain( '{"tagName":"main","className":"is-flush"}' );
-
-			for ( const template of await readdir( path.join( themeDir, 'templates' ) ) ) {
-				const markup = await readFile( path.join( themeDir, 'templates', template ), 'utf8' );
-				expect( markup.match( /<!-- wp:template-part .*?-->/g ) ).toEqual( [
-					'<!-- wp:template-part {"slug":"header","tagName":"header"} /-->',
-					'<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->',
-				] );
-			}
-
-			const themeJson = JSON.parse(
-				await readFile( path.join( themeDir, 'theme.json' ), 'utf8' )
-			) as Record< string, unknown >;
-			expect( themeJson.version ).toBe( 3 );
-			expect( ( themeJson.settings as Record< string, unknown > ).appearanceTools ).toBe( true );
-			expect( themeJson.customTemplates ).toEqual( [
-				{ name: 'page-no-title', title: 'Page (no title)', postTypes: [ 'page' ] },
-			] );
-
-			const functionsPhp = await readFile( path.join( themeDir, 'functions.php' ), 'utf8' );
-			expect( functionsPhp ).toContain( "'acme-studio-style'" );
-			expect( functionsPhp ).toContain( "add_editor_style( 'style.css' )" );
-
-			expect( getTextContent( result ) ).toContain(
-				"Block theme 'Acme Studio' scaffolded at wp-content/themes/acme-studio/."
-			);
-			expect( getTextContent( result ) ).toContain( 'wp theme activate acme-studio' );
-			expect( getTextContent( result ) ).toContain(
-				`<file path="templates/page-no-title.html">\n${ pageNoTitle }</file>`
-			);
-		} );
-
-		const writeNunitoDesign = () =>
-			writeFile(
-				path.join( tempSiteRoot, 'DESIGN.md' ),
-				'---\ncolors:\n  primary: "#e2231a"\ntypography:\n  body:\n    fontFamily: "Nunito, sans-serif"\n    fontWeight: 400\n  headline:\n    fontFamily: "Nunito, sans-serif"\n    fontWeight: 700\n---\n'
-			);
-
-		it( 'fills theme.json from DESIGN.md and downloads its fonts into the theme', async () => {
-			await writeNunitoDesign();
-			const face = ( subset: string, weight: number, file: string ) =>
-				`/* ${ subset } */\n@font-face {\n  font-family: 'Nunito';\n  font-style: normal;\n  font-weight: ${ weight };\n  src: url(https://fonts.gstatic.com/${ file }.woff2) format('woff2');\n  unicode-range: U+${ subset };\n}\n`;
-			const fetchMock = vi.fn( async ( url: string ) =>
-				url.startsWith( 'https://fonts.googleapis.com/' )
-					? new Response(
-							[ 400, 700 ]
-								.flatMap( ( weight ) => [
-									face( 'latin-ext', weight, 'ext' ),
-									face( 'latin', weight, 'latin' ),
-								] )
-								.join( '' )
-					  )
-					: new Response( new Uint8Array( [ 1, 2, 3 ] ) )
-			);
-			vi.stubGlobal( 'fetch', fetchMock );
-
-			const result = await getTool( 'scaffold_theme' ).rawHandler( {
-				nameOrPath: scaffoldSite.name,
-				name: 'Acme Studio',
-				activate: false,
-			} as never );
-
-			const themeDir = path.join( tempSiteRoot, 'wp-content', 'themes', 'acme-studio' );
-			const themeJson = JSON.parse( await readFile( path.join( themeDir, 'theme.json' ), 'utf8' ) );
-			expect( themeJson.settings.color.palette ).toEqual( [
-				{ slug: 'primary', color: '#e2231a', name: 'Primary' },
-			] );
-			expect( themeJson.settings.layout ).toEqual( { contentSize: '1000px', wideSize: '1280px' } );
-			expect( fetchMock ).toHaveBeenCalledWith(
-				'https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap',
-				expect.anything()
-			);
-			expect( themeJson.settings.typography.fontFamilies[ 0 ].fontFace ).toEqual(
-				[ 'latin-ext', 'latin' ].map( ( subset ) => ( {
-					fontFamily: 'Nunito',
-					fontStyle: 'normal',
-					fontWeight: '400 700',
-					src: [ `file:./assets/fonts/nunito/nunito-400-700-${ subset }.woff2` ],
-					unicodeRange: `U+${ subset }`,
-				} ) )
-			);
-			await expect(
-				readFile( path.join( themeDir, 'assets/fonts/nunito/nunito-400-700-latin.woff2' ) )
-			).resolves.toEqual( Buffer.from( [ 1, 2, 3 ] ) );
-			expect( getTextContent( result ) ).toContain(
-				'theme.json carries the DESIGN.md tokens under the same names (1 color, 1 font family, 2 text styles, 0 spacing steps), with its fonts downloaded to assets/fonts and declared as fontFace.'
-			);
-		} );
-
-		it( 'honors an explicit slug argument over the derived one', async () => {
-			await getTool( 'scaffold_theme' ).rawHandler( {
-				nameOrPath: scaffoldSite.name,
-				name: 'Acme Studio',
-				slug: 'custom-slug',
-			} as never );
-
-			await expect(
-				stat( path.join( tempSiteRoot, 'wp-content', 'themes', 'custom-slug' ) )
-			).resolves.toBeDefined();
-			await expect(
-				stat( path.join( tempSiteRoot, 'wp-content', 'themes', 'acme-studio' ) )
-			).rejects.toThrow();
-		} );
-
-		it( 'treats an empty parentTheme as no parent and scaffolds a blank theme', async () => {
-			const result = await getTool( 'scaffold_theme' ).rawHandler( {
-				nameOrPath: scaffoldSite.name,
-				name: 'Acme Studio',
-				parentTheme: '',
-			} as never );
-
-			expect( getTextContent( result ) ).not.toMatch( /Child theme/ );
-			await expect(
-				stat(
-					path.join(
-						tempSiteRoot,
-						'wp-content',
-						'themes',
-						'acme-studio',
-						'templates',
-						'index.html'
-					)
-				)
-			).resolves.toBeDefined();
-		} );
-
-		it( 'fails when the target theme directory already exists', async () => {
-			await mkdir( path.join( tempSiteRoot, 'wp-content', 'themes', 'acme-studio' ), {
-				recursive: true,
-			} );
-			await writeFile(
-				path.join( tempSiteRoot, 'wp-content', 'themes', 'acme-studio', 'sentinel.txt' ),
-				'preexisting'
-			);
-
-			await expect(
-				getTool( 'scaffold_theme' ).rawHandler( {
-					nameOrPath: scaffoldSite.name,
-					name: 'Acme Studio',
-				} as never )
-			).rejects.toThrow( /already exists/ );
-
-			// Pre-existing file is untouched.
-			const sentinel = await readFile(
-				path.join( tempSiteRoot, 'wp-content', 'themes', 'acme-studio', 'sentinel.txt' ),
-				'utf8'
-			);
-			expect( sentinel ).toBe( 'preexisting' );
-		} );
-
-		it( 'fails when wp-content/themes is missing from the site', async () => {
-			await rm( path.join( tempSiteRoot, 'wp-content' ), { recursive: true, force: true } );
-
-			await expect(
-				getTool( 'scaffold_theme' ).rawHandler( {
-					nameOrPath: scaffoldSite.name,
-					name: 'Acme Studio',
-				} as never )
-			).rejects.toThrow( /wp-content\/themes directory not found/ );
-		} );
-
-		it( 'rejects invalid explicit slugs', async () => {
-			await expect(
-				getTool( 'scaffold_theme' ).rawHandler( {
-					nameOrPath: scaffoldSite.name,
-					name: 'Acme Studio',
-					slug: 'Not Valid!',
-				} as never )
-			).rejects.toThrow( /slug must contain only/ );
-		} );
-
-		it( 'rejects empty theme names', async () => {
-			await expect(
-				getTool( 'scaffold_theme' ).rawHandler( {
-					nameOrPath: scaffoldSite.name,
-					name: '   ',
-				} as never )
-			).rejects.toThrow( /name must not be empty/ );
-		} );
-
-		it.each( [
-			[ 'a comment end', "Acme */ exec('whoami'); /*" ],
-			[ 'a PHP open tag', 'Acme <?php echo 1;' ],
-			[ 'a PHP close tag', 'Acme ?> <b>' ],
-			[ 'a newline', 'Acme\nTemplate: twentytwentyfive' ],
-			[ 'a carriage return', 'Acme\rVersion: 9' ],
-			[ 'a control character', 'Acme\u0000' ],
-			[ 'more than 100 characters', 'A'.repeat( 101 ) ],
-		] )( 'rejects a theme name with %s and writes nothing', async ( _, name ) => {
-			await mkdir( path.join( tempSiteRoot, 'wp-content', 'themes', 'ollie' ) );
-			await writeFile(
-				path.join( tempSiteRoot, 'wp-content', 'themes', 'ollie', 'style.css' ),
-				'/*\nTheme Name: Ollie\n*/\n'
-			);
-			for ( const parentTheme of [ undefined, 'ollie' ] ) {
-				await expect(
-					getTool( 'scaffold_theme' ).rawHandler( {
-						nameOrPath: scaffoldSite.name,
-						name,
-						slug: 'acme',
-						parentTheme,
-					} as never )
-				).rejects.toThrow( /Theme name must/ );
-				await expect(
-					stat( path.join( tempSiteRoot, 'wp-content', 'themes', 'acme' ) )
-				).rejects.toThrow();
-			}
-		} );
-
-		it( 'accepts theme names with accents and punctuation', async () => {
-			await getTool( 'scaffold_theme' ).rawHandler( {
-				nameOrPath: scaffoldSite.name,
-				name: "Café Zoë's — Studio (v2) / 2026",
-				slug: 'cafe-zoe',
-				activate: false,
-			} as never );
-
-			const styleCss = await readFile(
-				path.join( tempSiteRoot, 'wp-content', 'themes', 'cafe-zoe', 'style.css' ),
-				'utf8'
-			);
-			expect( styleCss ).toContain( "Theme Name: Café Zoë's — Studio (v2) / 2026\n" );
-		} );
-
-		it( 'activates the theme by default when the site is running', async () => {
-			vi.mocked( host.sites.isRunning ).mockResolvedValue( true );
-			vi.mocked( host.sites.wpCli ).mockResolvedValue( {
-				exitCode: 0,
-				stdout: "Success: Switched to 'Acme Studio' theme.",
-				stderr: '',
-			} );
-
-			const result = await getTool( 'scaffold_theme' ).rawHandler( {
-				nameOrPath: scaffoldSite.name,
-				name: 'Acme Studio',
-			} as never );
-
-			expect( host.sites.wpCli ).toHaveBeenCalledWith(
-				scaffoldSite,
-				[ 'theme', 'activate', 'acme-studio' ],
-				undefined
-			);
-			expect( getTextContent( result ) ).toContain(
-				"Activated: Success: Switched to 'Acme Studio' theme."
-			);
-			expect( getTextContent( result ) ).not.toContain( 'Activation skipped' );
-		} );
-
-		it( 'skips activation when activate is false', async () => {
-			vi.mocked( host.sites.isRunning ).mockResolvedValue( true );
-
-			const result = await getTool( 'scaffold_theme' ).rawHandler( {
-				nameOrPath: scaffoldSite.name,
-				name: 'Acme Studio',
-				activate: false,
-			} as never );
-
-			expect( host.sites.wpCli ).not.toHaveBeenCalled();
-			expect( getTextContent( result ) ).toContain(
-				'Activate with: wp theme activate acme-studio'
-			);
-		} );
-
-		it( 'reports activation skipped when the site is not running', async () => {
-			const result = await getTool( 'scaffold_theme' ).rawHandler( {
-				nameOrPath: scaffoldSite.name,
-				name: 'Acme Studio',
-			} as never );
-
-			expect( host.sites.wpCli ).not.toHaveBeenCalled();
-			expect( getTextContent( result ) ).toContain( 'Activation skipped:' );
-			expect( getTextContent( result ) ).toContain( 'Site is not running' );
-			expect( getTextContent( result ) ).toContain(
-				'Activate manually with: wp theme activate acme-studio'
-			);
-		} );
-
-		it( 'reports activation failure when WP-CLI returns a non-zero exit code', async () => {
-			vi.mocked( host.sites.isRunning ).mockResolvedValue( true );
-			vi.mocked( host.sites.wpCli ).mockResolvedValue( {
-				exitCode: 1,
-				stdout: '',
-				stderr: 'Error: stylesheet missing.',
-			} );
-
-			const result = await getTool( 'scaffold_theme' ).rawHandler( {
-				nameOrPath: scaffoldSite.name,
-				name: 'Acme Studio',
-			} as never );
-
-			expect( getTextContent( result ) ).toContain(
-				'Activation skipped: WP-CLI exited with code 1'
-			);
-			expect( getTextContent( result ) ).toContain( 'Error: stylesheet missing.' );
-		} );
-
-		describe( 'child themes (parentTheme)', () => {
-			async function installParentTheme( slug: string, styleCss?: string ) {
-				const parentDir = path.join( tempSiteRoot, 'wp-content', 'themes', slug );
-				await mkdir( parentDir, { recursive: true } );
-				await writeFile(
-					path.join( parentDir, 'style.css' ),
-					styleCss ?? `/*\nTheme Name: ${ slug }\n*/\n`,
-					'utf8'
-				);
-			}
-
-			it( 'scaffolds a minimal child theme when parentTheme is given', async () => {
-				await installParentTheme( 'ollie' );
-
-				const result = await getTool( 'scaffold_theme' ).rawHandler( {
-					nameOrPath: scaffoldSite.name,
-					name: 'Ollie Child',
-					parentTheme: 'ollie',
-				} as never );
-
-				const themeDir = path.join( tempSiteRoot, 'wp-content', 'themes', 'ollie-child' );
-
-				const styleCss = await readFile( path.join( themeDir, 'style.css' ), 'utf8' );
-				expect( styleCss ).toContain( 'Theme Name: Ollie Child' );
-				expect( styleCss ).toContain( 'Template: ollie' );
-				expect( styleCss ).toContain( 'scaffolded by Studio Code' );
-				expect( styleCss ).not.toContain( '.wp-site-blocks' );
-
-				const themeJson = JSON.parse(
-					await readFile( path.join( themeDir, 'theme.json' ), 'utf8' )
-				) as Record< string, unknown >;
-				expect( themeJson.version ).toBe( 3 );
-				expect( themeJson.settings ).toBeUndefined();
-
-				const functionsPhp = await readFile( path.join( themeDir, 'functions.php' ), 'utf8' );
-				expect( functionsPhp ).toContain(
-					"'ollie-parent-style',\n\t\tget_template_directory_uri() . '/style.css'"
-				);
-				expect( functionsPhp ).toContain(
-					"'ollie-child-style',\n\t\tget_stylesheet_directory_uri() . '/style.css',\n\t\tarray( 'ollie-parent-style' )"
-				);
-				expect( functionsPhp ).not.toContain( 'get_parent_theme_file_uri' );
-
-				await expect( stat( path.join( themeDir, 'templates' ) ) ).rejects.toThrow();
-				await expect( stat( path.join( themeDir, 'parts' ) ) ).rejects.toThrow();
-
-				expect( getTextContent( result ) ).toContain(
-					"Child theme 'Ollie Child' of 'ollie' scaffolded at wp-content/themes/ollie-child/."
-				);
-				expect( getTextContent( result ) ).toContain( "inherit from 'ollie'" );
-			} );
-
-			it( 'fails when the parent theme is not installed', async () => {
-				await expect(
-					getTool( 'scaffold_theme' ).rawHandler( {
-						nameOrPath: scaffoldSite.name,
-						name: 'Ollie Child',
-						parentTheme: 'ollie',
-					} as never )
-				).rejects.toThrow( /Parent theme 'ollie' is not installed/ );
-			} );
-
-			it( 'fails when the parent is itself a child theme', async () => {
-				await installParentTheme(
-					'ollie-child',
-					'/*\nTheme Name: Ollie Child\nTemplate: ollie\n*/\n'
-				);
-
-				await expect(
-					getTool( 'scaffold_theme' ).rawHandler( {
-						nameOrPath: scaffoldSite.name,
-						name: 'Grandchild',
-						parentTheme: 'ollie-child',
-					} as never )
-				).rejects.toThrow( /grandchild themes.*parentTheme: 'ollie'/ );
-			} );
-
-			it( 'fails when parentTheme equals the child slug', async () => {
-				await installParentTheme( 'ollie' );
-
-				await expect(
-					getTool( 'scaffold_theme' ).rawHandler( {
-						nameOrPath: scaffoldSite.name,
-						name: 'Ollie',
-						slug: 'ollie',
-						parentTheme: 'ollie',
-					} as never )
-				).rejects.toThrow( /must be different from the child theme slug/ );
-			} );
-
-			it( 'rejects invalid parent theme slugs', async () => {
-				await expect(
-					getTool( 'scaffold_theme' ).rawHandler( {
-						nameOrPath: scaffoldSite.name,
-						name: 'Ollie Child',
-						parentTheme: 'Not Valid!',
-					} as never )
-				).rejects.toThrow( /Parent theme slug must contain only/ );
-			} );
 		} );
 	} );
 } );

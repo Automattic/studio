@@ -461,7 +461,7 @@ describe( 'site preview', () => {
 
 	it( 'retries the design system query from the panel error', async () => {
 		const connector = createFakeConnector();
-		connector.getSiteDesign.mockRejectedValueOnce( new Error( 'Offline' ) );
+		connector.getGlobalStyles.mockRejectedValueOnce( new Error( 'Offline' ) );
 		const { user } = await renderPreview(
 			'browser',
 			{ path: DESIGN_SYSTEM_PREVIEW_PATH },
@@ -472,17 +472,17 @@ describe( 'site preview', () => {
 		);
 		await user.click( screen.getByRole( 'button', { name: 'Try again' } ) );
 		expect(
-			await screen.findByText( 'No design system is available for this theme.' )
+			await screen.findByText( 'This site has no design system.' )
 		).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBeDisabled();
-		expect( connector.getSiteDesign ).toHaveBeenCalledTimes( 2 );
+		expect( connector.getGlobalStyles ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it( 'tags annotations on a Global Styles board with their source', async () => {
 		const connector = createFakeConnector();
-		connector.getSiteDesign.mockResolvedValue( {
-			design: null,
-			themeJson: { settings: { color: { palette: [ { slug: 'accent', color: '#bd5838' } ] } } },
+		connector.getGlobalStyles.mockResolvedValue( {
+			settings: { color: { palette: [ { slug: 'accent', color: '#bd5838' } ] } },
+			styles: {},
 		} );
 		const { user } = await renderPreview(
 			'browser',
@@ -496,7 +496,7 @@ describe( 'site preview', () => {
 		await user.click( swatch );
 		expect( await screen.findByRole( 'textbox', { name: 'Describe the change' } ) ).toBeVisible();
 		expect( getSiteAnnotations( 'one' ).notes ).toEqual( [
-			expect.objectContaining( { path: DESIGN_SYSTEM_PREVIEW_PATH, designToken: 'colors.accent' } ),
+			expect.objectContaining( { path: DESIGN_SYSTEM_PREVIEW_PATH, designToken: 'var:preset|color|accent' } ),
 		] );
 		const noteId = getSiteAnnotations( 'one' ).editingId;
 		const input = screen.getByRole( 'textbox', { name: 'Describe the change' } );

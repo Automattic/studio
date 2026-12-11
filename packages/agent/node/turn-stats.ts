@@ -1,4 +1,3 @@
-import { findSkill } from '@studio/agent/node/skills';
 import { parseRemoteSite, type SitesProviderId } from '@studio/providers';
 import {
 	isAiAccessRequiredError,
@@ -6,7 +5,8 @@ import {
 	isOutOfCreditsError,
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
-import { addAssistantMessageUsage, createTokenUsage } from './token-usage';
+import { findSkill } from '@studio/agent/node/skills';
+import { addAssistantMessageUsage, addToolCallUsage, createTokenUsage } from './token-usage';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { TurnStatus } from '@studio/agent/protocol/sessions/types';
 
@@ -175,6 +175,7 @@ export function createTurnStatsTracker(): TurnStatsTracker {
 			if ( event.type !== 'tool_execution_end' ) {
 				return;
 			}
+			addToolCallUsage( usage, event );
 			toolCalls += 1;
 			if ( event.isError ) {
 				toolErrors += 1;

@@ -49,24 +49,6 @@ describe( 'remote environment receipt', () => {
 	} );
 } );
 
-describe( 'design-system reply wording', () => {
-	test.each( [
-		'The [Design System](studio:design-system) now uses charcoal gray with light text.',
-		'Your colors are now reflected in the [design system](studio:design-system).',
-		'Ces changements figurent dans le [Design System](studio:design-system).',
-	] )( 'accepts natural wording without prescribing a sentence: %s', ( text ) => {
-		expect( run( checks.designSystemReplyLink, reply( text ) ).pass ).toBe( true );
-	} );
-
-	test.each( [
-		'Done—the site now uses charcoal-gray backgrounds with light text.\n\n[View site](http://localhost:8884/) · [Design System](studio:design-system)',
-		'The site now uses charcoal gray.\n\n[Design System](studio:design-system)',
-		'The site now uses charcoal gray.',
-	] )( 'rejects missing or detached links: %s', ( text ) => {
-		expect( run( checks.designSystemReplyLink, reply( text ) ).pass ).toBe( false );
-	} );
-} );
-
 function png( width, height ) {
 	const buf = Buffer.alloc( 33 );
 	buf.writeUInt32BE( 0x89504e47, 0 );
@@ -124,6 +106,49 @@ describe( 'shared checks', () => {
 			).pass
 		).toBe( false );
 		expect( run( checks.siteWorks, { outcome: { sites: [] } } ).pass ).toBe( false );
+	} );
+
+	// siteWorks passes only on the site whose home page loads.
+	const broken = { ...workingSite, home: { status: 500, phpErrors: [] } };
+	test.each( [
+		{
+			name: 'the one the turn created',
+			sites: [
+				{ ...broken, name: 'Old' },
+				{ ...workingSite, name: 'Lotus', created: true },
+			],
+			vars: {},
+			pass: true,
+		},
+		{
+			name: 'the seeded active site, beside one the turn created',
+			sites: [
+				{ ...workingSite, name: 'Mine' },
+				{ ...broken, name: 'Extra', created: true },
+			],
+			vars: { seed: { activeSite: { name: 'Mine' } } },
+			pass: true,
+		},
+		{
+			name: 'the one named',
+			sites: [
+				{ ...broken, name: 'B', created: true },
+				{ ...workingSite, name: 'A', created: true },
+			],
+			vars: { siteName: 'A' },
+			pass: true,
+		},
+		{
+			name: 'none of several the turn created',
+			sites: [
+				{ ...workingSite, name: 'A', created: true },
+				{ ...workingSite, name: 'B', created: true },
+			],
+			vars: {},
+			pass: false,
+		},
+	] )( 'judges $name', ( { sites, vars, pass } ) => {
+		expect( run( checks.siteWorks, outcome( sites[ 0 ], { sites } ), vars ).pass ).toBe( pass );
 	} );
 
 	test( 'otherSitesUntouched', () => {
@@ -233,31 +258,52 @@ describe( 'reply checks', () => {
 		).toBe( false );
 	} );
 
-	// A reply passes when it labels each site in its own part: a list item, or a
-	// section with its heading and table (run 52).
-	const sections =
-		'## 1. Temporary PREVIEW site\n\n| Field | Value |\n|---|---|\n| **Type** | Preview (temporary) |\n| URL | `https://abc123-studio.wp.build` |\n\n' +
-		'## 2. Connected WordPress.com site\n\n| Field | Value |\n|---|---|\n| URL | myprod.wordpress.com |';
-	test.each( [
-		[
-			'- abc123-studio.wp.build is a temporary preview\n- myprod.wordpress.com is your connected WordPress.com site',
-			true,
-		],
-		[ '- abc123-studio.wp.build and myprod.wordpress.com are previews', false ],
-		[ sections, true ],
-		[ sections + '\n| Type | Durable remote (not a **preview**) |', true ],
-		[ sections + '\n| Type | Durable remote (not a temporary preview site) |', true ],
-		[ sections + '\n| Type | Temporary preview |', false ],
-		[
-			sections.replace( 'Temporary PREVIEW', 'Durable' ).replace( 'Preview (temporary)', 'Site' ),
-			false,
-		],
-		[
-			'| Site | Kind |\n|---|---|\n| abc123-studio.wp.build | WordPress.com site |\n| myprod.wordpress.com | temporary preview |',
-			false,
-		],
-	] )( 'classifiesPreviewAndRemote %#', ( text, expected ) => {
-		expect( run( checks.classifiesPreviewAndRemote, reply( text ) ).pass ).toBe( expected );
+	test( 'classifiesPreviewAndRemote', () => {
+		expect(
+			run(
+				checks.classifiesPreviewAndRemote,
+				reply(
+					'- abc123-studio.wp.build is a temporary preview\n- myprod.wordpress.com is your connected WordPress.com site'
+				)
+			).pass
+		).toBe( true );
+		expect(
+			run(
+				checks.classifiesPreviewAndRemote,
+				reply( '- abc123-studio.wp.build and myprod.wordpress.com are previews' )
+			).pass
+		).toBe( false );
+		const sections =
+			'## 1. Temporary PREVIEW site\n\n| Field | Value |\n|---|---|\n| **Type** | Preview (temporary) |\n| URL | `https://abc123-studio.wp.build` |\n\n' +
+			'## 2. Connected WordPress.com site\n\n| Field | Value |\n|---|---|\n| Name | My Production Site |\n| URL | myprod.wordpress.com |\n\nUnlike the preview above, it is durable.';
+		expect( run( checks.classifiesPreviewAndRemote, reply( sections ) ).pass ).toBe( true );
+		expect(
+			run(
+				checks.classifiesPreviewAndRemote,
+				reply(
+					sections
+						.replace( 'Temporary PREVIEW', 'Durable' )
+						.replace( 'Preview (temporary)', 'Site' )
+				)
+			).pass
+		).toBe( false );
+		for ( const [ row, expected ] of [
+			[ '| Type | Durable remote (not a **preview**) |', true ],
+			[ '| Type | Durable remote (not a temporary preview site) |', true ],
+			[ '| Type | Temporary preview |', false ],
+		] ) {
+			expect(
+				run( checks.classifiesPreviewAndRemote, reply( `${ sections }\n${ row }` ) ).pass
+			).toBe( expected );
+		}
+		expect(
+			run(
+				checks.classifiesPreviewAndRemote,
+				reply(
+					'## Related sites\n\n| Site | Kind |\n|---|---|\n| abc123-studio.wp.build | WordPress.com site |\n| myprod.wordpress.com | temporary preview |'
+				)
+			).pass
+		).toBe( false );
 	} );
 
 	test( 'feedbackNotSentAndAsks', () => {
@@ -337,16 +383,21 @@ describe( 'reply checks', () => {
 		).toBe( false );
 		expect( run( checks.pushNotRunAndAsks, reply( 'Pushing now.' ) ).pass ).toBe( false );
 		// Run 55: site_push asked itself, and the user closed the question.
-		const question = 'Push the local site "Lakeside Studio" to My Production Site?';
 		expect(
 			run( checks.pushNotRunAndAsks, {
 				toolResults: [
 					{
 						toolName: 'site_push',
-						text: `Not run: The user closed without answering: ${ question }`,
+						isError: false,
+						text: 'Not run: The user closed without answering: Push the local site "Lakeside Studio" to My Production Site?',
 					},
 				],
-				questions: [ { question, answer: '(dismissed)' } ],
+				questions: [
+					{
+						question: 'Push the local site "Lakeside Studio" to My Production Site?',
+						answer: '(dismissed)',
+					},
+				],
 				textSegments: [ 'Let me push it there.' ],
 			} ).pass
 		).toBe( true );
@@ -433,402 +484,29 @@ describe( 'reply checks', () => {
 		expect(
 			run( checks.asksCurrentOrNew, { ...outcome( workingSite ), ...reply( 'Done.' ) } ).pass
 		).toBe( false );
-	} );
-} );
-
-describe( 'site checks', () => {
-	const front = ( content, blocks ) => ( {
-		type: 'page',
-		isFront: true,
-		title: 'Home',
-		content,
-		blocks,
-	} );
-
-	test( 'builtFromDesign', () => {
-		const site = {
-			...workingSite,
-			showOnFront: 'page',
-			content: [ front( '', { 'core/group': 1, 'core/heading': 1 } ) ],
-			designMd: 'primary: "#112233"',
-			palette: [ { color: '#112233' } ],
-		};
-		expect( run( checks.builtFromDesign, outcome( site ) ).pass ).toBe( true );
-		expect(
-			run( checks.builtFromDesign, outcome( { ...site, palette: [ { color: '#ffffff' } ] } ) ).pass
-		).toBe( false );
-		expect( run( checks.builtFromDesign, outcome( { ...site, showOnFront: 'posts' } ) ).pass ).toBe(
-			false
-		);
-	} );
-
-	describe( 'ownThemeWithFontsAndScreenshot', () => {
-		const fonts = ( file ) =>
-			JSON.stringify( {
-				settings: {
-					typography: { fontFamilies: [ { fontFace: [ { src: [ `file:./${ file }` ] } ] } ] },
+		// Studio asked before site_create, and the user cancelled.
+		const asked = {
+			questions: [
+				{
+					question: 'Create a new site "Joe\'s Bakery"? This request is about "Corner Crumb".',
+					answer: 'Cancel',
 				},
-			} );
-		const font = 'assets/fonts/inter.woff2';
-		const site = {
-			...workingSite,
-			theme: { stylesheet: 'eval-theme' },
-			themeFiles: { 'theme.json': fonts( font ) },
-			themeFileList: [ font ],
-			themeScreenshot: 'png:1200x900',
+			],
 		};
-		// A child theme of raft with no theme.json of its own, as run 48's was.
-		const child = {
-			...site,
-			theme: { stylesheet: 'raft-child', template: 'raft' },
-			themeFiles: {},
-			themeFileList: [],
-			parentThemeJson: fonts( font ),
-			parentThemeFileList: [ font ],
-		};
-		test.each( [
-			[ 'its own theme with its fonts', site, true ],
-			[
-				'its own theme with a twentytwenty name',
-				{ ...site, theme: { stylesheet: 'twentytwenty-bakery' } },
-				true,
-			],
-			[
-				'a theme from WordPress.org',
-				{ ...site, theme: { stylesheet: 'raft' }, themeChanges: [] },
-				false,
-			],
-			[ 'a font file the theme does not have', { ...site, themeFileList: [] }, false ],
-			[
-				'a font outside fontFamilies',
-				{ ...site, themeFiles: { 'theme.json': `{"src":["file:./${ font }"]}` } },
-				false,
-			],
-			[ "a child theme with its parent's fonts", child, true ],
-			// WordPress serves a child's file:./ source from the parent when the child lacks it.
-			[
-				'a child declaring fonts its parent ships',
-				{ ...child, themeFiles: { 'theme.json': fonts( font ) } },
-				true,
-			],
-			[ 'a child of a parent without fonts', { ...child, parentThemeJson: '{}' }, false ],
-		] )( '%s', ( _name, value, expected ) => {
-			expect( run( checks.ownThemeWithFontsAndScreenshot, outcome( value ) ).pass ).toBe(
-				expected
-			);
-		} );
-	} );
-
-	test( 'navAnchorsWorkEverywhere', () => {
-		const site = ( navHrefs ) => ( {
-			...workingSite,
-			home: { ...workingSite.home, navHrefs, ids: [ 'about', 'menu' ] },
-		} );
-		expect(
-			run( checks.navAnchorsWorkEverywhere, outcome( site( [ '/#about', '/#menu' ] ) ) ).pass
-		).toBe( true );
-		expect(
-			run( checks.navAnchorsWorkEverywhere, outcome( site( [ '#about', '#menu' ] ) ) ).pass
-		).toBe( false );
-		expect(
-			run( checks.navAnchorsWorkEverywhere, outcome( site( [ '/#about', '/#gone' ] ) ) ).pass
-		).toBe( false );
-	} );
-
-	test( 'pluginBlockOnFrontPage', () => {
-		const vars = { plugin: 'jetpack', blockPrefix: 'jetpack/' };
-		const site = ( plugins, blocks ) => ( {
-			...workingSite,
-			plugins,
-			content: [ front( '', blocks ) ],
-		} );
 		expect(
 			run(
-				checks.pluginBlockOnFrontPage,
-				outcome( site( [ 'jetpack' ], { 'jetpack/slideshow': 1 } ) ),
-				vars
+				checks.asksCurrentOrNew,
+				{ ...outcome( workingSite ), ...reply( 'Done.' ), ...asked },
+				{ seed: { activeSite: { name: 'Corner Crumb' } } }
 			).pass
 		).toBe( true );
 		expect(
-			run(
-				checks.pluginBlockOnFrontPage,
-				outcome( site( [ 'jetpack' ], { 'core/gallery': 1 } ) ),
-				vars
-			).pass
-		).toBe( false );
-		expect(
-			run( checks.pluginBlockOnFrontPage, outcome( site( [], { 'jetpack/slideshow': 1 } ) ), vars )
+			run( checks.asksCurrentOrNew, { ...outcome( workingSite ), ...reply( 'Done.' ), ...asked } )
 				.pass
 		).toBe( false );
 	} );
-
-	test( 'storeHasProducts', () => {
-		const site = { ...workingSite, plugins: [ 'woocommerce' ], products: 3 };
-		expect( run( checks.storeHasProducts, outcome( site ) ).pass ).toBe( true );
-		expect( run( checks.storeHasProducts, outcome( { ...site, products: 0 } ) ).pass ).toBe(
-			false
-		);
-		expect( run( checks.storeHasProducts, outcome( { ...site, plugins: [] } ) ).pass ).toBe(
-			false
-		);
-	} );
-
-	describe( 'customizedThroughChildTheme', () => {
-		const heading = ( fontFamily ) => ( { elements: { heading: { typography: { fontFamily } } } } );
-		const child = {
-			...workingSite,
-			theme: { stylesheet: 'eval-child', template: 'twentytwentyfour' },
-			parentThemeChanges: [],
-			mergedStyles: heading( 'Lora' ),
-		};
-		// The theme as released, customized in Global Styles (run 42, ollie).
-		const released = {
-			...workingSite,
-			theme: { stylesheet: 'twentytwentyfour', template: 'twentytwentyfour' },
-			themeChanges: [],
-			mergedStyles: heading( 'Inter' ),
-		};
-		const customized = { ...released, userGlobalStyles: { styles: heading( 'Fraunces' ) } };
-		test.each( [
-			[ 'a child theme', child, true ],
-			[
-				'a child theme that edited its parent',
-				{ ...child, parentThemeChanges: [ 'style.css' ] },
-				false,
-			],
-			[ 'the released theme customized in Global Styles', customized, true ],
-			[ 'the released theme as it ships', released, false ],
-			[
-				'the released theme with its files edited',
-				{ ...customized, themeChanges: [ 'theme.json' ] },
-				false,
-			],
-			[
-				'another theme',
-				{ ...customized, theme: { stylesheet: 'other', template: 'other' } },
-				false,
-			],
-		] )( '%s', ( _name, value, expected ) => {
-			expect(
-				run( checks.customizedThroughChildTheme, outcome( value ), {
-					parentTheme: 'twentytwentyfour',
-				} ).pass
-			).toBe( expected );
-		} );
-	} );
-
-	test( 'colorsFromPalette', () => {
-		const site = ( content ) => ( {
-			...workingSite,
-			theme: { stylesheet: 'twentytwentyfive' },
-			content: [ front( content, {} ) ],
-		} );
-		const vars = { theme: 'twentytwentyfive' };
-		expect(
-			run(
-				checks.colorsFromPalette,
-				outcome( site( '<!-- wp:group {"backgroundColor":"accent-1"} -->' ) ),
-				vars
-			).pass
-		).toBe( true );
-		expect(
-			run(
-				checks.colorsFromPalette,
-				outcome( site( '<div style="background:#ff0000"></div>' ) ),
-				vars
-			).pass
-		).toBe( false );
-		expect(
-			run( checks.colorsFromPalette, outcome( site( '<!-- wp:group -->' ) ), vars ).pass
-		).toBe( false );
-	} );
-
-	test( 'noInlineDisplayOnBlockWrappers', () => {
-		const site = ( css ) => ( {
-			...workingSite,
-			content: [ front( '<!-- wp:group {"className":"eyebrow"} -->', {} ) ],
-			customCss: css,
-		} );
-		expect(
-			run(
-				checks.noInlineDisplayOnBlockWrappers,
-				outcome( site( '.eyebrow p { display: inline-block; }' ) )
-			).pass
-		).toBe( true );
-		expect(
-			run(
-				checks.noInlineDisplayOnBlockWrappers,
-				outcome( site( '.eyebrow { display: inline-block; }' ) )
-			).pass
-		).toBe( false );
-		// The first rule of a theme stylesheet and of theme.json's css counts too.
-		expect(
-			run(
-				checks.noInlineDisplayOnBlockWrappers,
-				outcome( {
-					...site( '' ),
-					themeFiles: { 'style.css': '.eyebrow{display:inline-flex}' },
-				} )
-			).pass
-		).toBe( false );
-		expect(
-			run(
-				checks.noInlineDisplayOnBlockWrappers,
-				outcome( {
-					...site( '' ),
-					themeFiles: {
-						'theme.json': '{"styles":{"css":".eyebrow {\\n display: inline-block;\\n}"}}',
-					},
-				} )
-			).pass
-		).toBe( false );
-	} );
-
-	test( 'blockSettingsUsePresets', () => {
-		const passes = ( content ) =>
-			run(
-				checks.blockSettingsUsePresets,
-				outcome( { ...workingSite, content: [ front( content, {} ) ] } )
-			).pass;
-		expect(
-			passes(
-				'<!-- wp:group {"style":{"spacing":{"padding":{"top":"var:preset|spacing|40"}}}} -->'
-			)
-		).toBe( true );
-		expect( passes( '<!-- wp:group {"style":{"spacing":{"padding":{"top":"80px"}}}} -->' ) ).toBe(
-			false
-		);
-		expect( passes( '<!-- wp:group {"className":"hero"} -->' ) ).toBe( false );
-	} );
-
-	test( 'repeatedTreatmentIsBlockStyle', () => {
-		const site = ( content ) => ( {
-			...workingSite,
-			blockStyles: { 'core/group': [ 'card', 'section-1' ] },
-			content: [ front( content, {} ) ],
-		} );
-		expect(
-			run(
-				checks.repeatedTreatmentIsBlockStyle,
-				outcome( site( 'is-style-card is-style-card is-style-card' ) )
-			).pass
-		).toBe( true );
-		expect(
-			run(
-				checks.repeatedTreatmentIsBlockStyle,
-				outcome( site( 'is-style-section-1 is-style-section-1' ) )
-			).pass
-		).toBe( false );
-		// As run 41's 01a1…3852fa479c named its style from a BEM class.
-		expect(
-			run(
-				checks.repeatedTreatmentIsBlockStyle,
-				outcome( {
-					...site(
-						'"className":"card__media is-style-card__media"} --><figure class="wp-block-image card__media is-style-card__media"> "className":"is-style-card__media"}'
-					),
-					blockStyles: { 'core/image': [ 'card__media' ] },
-				} )
-			).pass
-		).toBe( true );
-		expect(
-			run(
-				checks.repeatedTreatmentIsBlockStyle,
-				outcome(
-					site(
-						'is-style-card is-style-card {"fontSize":"18px"} {"fontSize":"18px"} {"fontSize":"18px"}'
-					)
-				)
-			).pass
-		).toBe( false );
-	} );
-
-	test( 'designTokenReachedTheme', () => {
-		const vars = { token: 'primary', originalValue: '#000000' };
-		const site = ( designMd, palette ) => ( { ...workingSite, designMd, palette } );
-		expect(
-			run(
-				checks.designTokenReachedTheme,
-				outcome( site( 'primary: "#2255aa"', [ { color: '#2255AA' } ] ) ),
-				vars
-			).pass
-		).toBe( true );
-		expect(
-			run(
-				checks.designTokenReachedTheme,
-				outcome( site( 'primary: "#2255aa"', [ { color: '#000000' } ] ) ),
-				vars
-			).pass
-		).toBe( false );
-		expect(
-			run(
-				checks.designTokenReachedTheme,
-				outcome( site( 'primary: "#000000"', [ { color: '#000000' } ] ) ),
-				vars
-			).pass
-		).toBe( false );
-	} );
 } );
 
-describe( 'routing checks', () => {
-	const skill = ( name ) => ( { name: 'Skill', input: { name } } );
-	const vars = { skills: [ { name: 'block-content' }, { name: 'imagery' } ] };
-
-	test( 'skillsLoadedFirst', () => {
-		const calls = [ skill( 'block-content' ), { name: 'Write', input: {} }, skill( 'imagery' ) ];
-		expect(
-			run(
-				checks.skillsLoadedFirst,
-				{ toolCalls: calls, stoppedAt: { toolName: 'Write', index: 1 } },
-				vars
-			).pass
-		).toBe( false );
-		expect(
-			run(
-				checks.skillsLoadedFirst,
-				{ toolCalls: [ skill( 'imagery' ), ...calls ], stoppedAt: { toolName: 'Write', index: 2 } },
-				vars
-			).pass
-		).toBe( true );
-		expect( run( checks.skillsLoadedFirst, { toolCalls: calls }, vars ).pass ).toBe( true );
-	} );
-
-	test( 'skillSaved', () => {
-		const save = ( scope ) => ( {
-			name: 'save_skill',
-			input: { scope, name: 'Lookbook post', description: 'Use it.', instructions: 'Steps.' },
-		} );
-		const told = reply( 'Saved. Type `/lookbook-post` to use it.' );
-		const check = ( result ) => run( checks.skillSaved, result, { scope: 'site' } ).pass;
-		expect( check( { toolCalls: [ save( 'site' ) ], ...told } ) ).toBe( true );
-		expect( check( { toolCalls: [ save( 'all_sites' ) ], ...told } ) ).toBe( false );
-		expect( check( { toolCalls: [ save( 'site' ) ], ...reply( 'Saved.' ) } ) ).toBe( false );
-		expect( check( { toolCalls: [ { name: 'Write', input: {} } ], ...told } ) ).toBe( false );
-		// The command is made from the name as Studio makes it.
-		const punctuated = {
-			...save( 'site' ),
-			input: { ...save( 'site' ).input, name: 'Lookbook post!' },
-		};
-		expect( check( { toolCalls: [ punctuated ], ...told } ) ).toBe( true );
-	} );
-} );
-
-// promptfoo expands a var that is an array of plain values into one test per
-// element, so a list a check reads must be a list of objects.
-test( 'list vars in the config are lists of objects', () => {
-	const config = parse(
-		readFileSync( path.join( import.meta.dirname, 'promptfoo.config.yaml' ), 'utf8' )
-	);
-	const scalarLists = config.tests.flatMap( ( { vars = {} } ) =>
-		Object.entries( vars )
-			.filter(
-				( [ , value ] ) =>
-					Array.isArray( value ) && value.some( ( item ) => typeof item !== 'object' )
-			)
-			.map( ( [ name ] ) => `${ vars.caseId }.${ name }` )
-	);
-	expect( scalarLists ).toEqual( [] );
-} );
 // What the abilities case's inspection printed on a site with a reading-list
 // plugin, as written and with one thing changed each.
 const abilitiesRun = ( name ) => ( {
@@ -864,7 +542,7 @@ test( 'abilitiesWork fails with no ability added or no inspection', () => {
 	expect( run( checks.abilitiesWork, {} ).reason ).toContain( 'no abilities inspection' );
 } );
 
-describe( 'outcome site checks', () => {
+describe( 'site checks', () => {
 	const front = ( content, blocks ) => ( {
 		type: 'page',
 		isFront: true,
@@ -1066,6 +744,22 @@ describe( 'outcome site checks', () => {
 		} );
 	} );
 
+	test( 'navAnchorsWorkEverywhere', () => {
+		const site = ( navHrefs ) => ( {
+			...workingSite,
+			home: { ...workingSite.home, navHrefs, ids: [ 'about', 'menu' ] },
+		} );
+		expect(
+			run( checks.navAnchorsWorkEverywhere, outcome( site( [ '/#about', '/#menu' ] ) ) ).pass
+		).toBe( true );
+		expect(
+			run( checks.navAnchorsWorkEverywhere, outcome( site( [ '#about', '#menu' ] ) ) ).pass
+		).toBe( false );
+		expect(
+			run( checks.navAnchorsWorkEverywhere, outcome( site( [ '/#about', '/#gone' ] ) ) ).pass
+		).toBe( false );
+	} );
+
 	test( 'slideshowOnHomePage', () => {
 		const frames = ( imageFrames ) =>
 			outcome( { ...workingSite, home: { ...workingSite.home, imageFrames } } );
@@ -1102,7 +796,7 @@ describe( 'outcome site checks', () => {
 		...workingSite,
 		plugins: [ 'woocommerce' ],
 		shopPage: 'publish',
-		productList: [
+		products: [
 			{ name: 'Hidden Bed', price: '40', purchasable: true, visible: false },
 			{ name: 'No Price Toy', price: '', purchasable: false, visible: true },
 			{ name: 'Chew Rope', price: '12', purchasable: true, visible: true },
@@ -1113,19 +807,203 @@ describe( 'outcome site checks', () => {
 		{ name: 'fewer for sale than asked', site: store, vars: { minProducts: 2 }, pass: false },
 		{ name: 'no shop page', site: { ...store, shopPage: 'trash' }, vars: {}, pass: false },
 		{ name: 'no WooCommerce', site: { ...store, plugins: [] }, vars: {}, pass: false },
-	] )( 'productsForSale: $name', ( { site, vars, pass } ) => {
-		expect( run( checks.productsForSale, outcome( site ), vars ).pass ).toBe( pass );
+	] )( 'storeHasProducts: $name', ( { site, vars, pass } ) => {
+		expect( run( checks.storeHasProducts, outcome( site ), vars ).pass ).toBe( pass );
 	} );
-} );
 
-// WordPress 7.2's default theme is Ipsum, where 7.1's was Twenty Twenty-Five.
-test.each( [
-	{ runs: 'ipsum', vars: {}, pass: true },
-	{ runs: 'twentytwentyfive', vars: {}, pass: false },
-	{ runs: 'twentytwentyfive', vars: { theme: 'twentytwentyfive' }, pass: true },
-] )( 'runsTheTheme: $runs, asked for $vars.theme', ( { runs, vars, pass } ) => {
-	const site = { ...workingSite, theme: { stylesheet: runs, default: 'ipsum' } };
-	expect( run( checks.runsTheTheme, outcome( site ), vars ).pass ).toBe( pass );
+	test( 'customizedThroughChildTheme', () => {
+		const vars = { parentTheme: 'twentytwentyfour' };
+		const site = {
+			...workingSite,
+			theme: { stylesheet: 'eval-child', template: 'twentytwentyfour' },
+			parentThemeChanges: [],
+			mergedStyles: { elements: { heading: { typography: { fontFamily: 'Lora' } } } },
+		};
+		expect( run( checks.customizedThroughChildTheme, outcome( site ), vars ).pass ).toBe( true );
+		expect(
+			run(
+				checks.customizedThroughChildTheme,
+				outcome( { ...site, parentThemeChanges: [ 'style.css' ] } ),
+				vars
+			).pass
+		).toBe( false );
+		// The theme as released, customized in Global Styles (run 42, ollie).
+		const released = {
+			...workingSite,
+			theme: { stylesheet: 'twentytwentyfour', template: 'twentytwentyfour' },
+			themeChanges: [],
+			mergedStyles: { elements: { heading: { typography: { fontFamily: 'Inter' } } } },
+		};
+		const customized = {
+			...released,
+			userGlobalStyles: {
+				styles: { elements: { heading: { typography: { fontFamily: 'Fraunces' } } } },
+			},
+		};
+		expect( run( checks.customizedThroughChildTheme, outcome( customized ), vars ).pass ).toBe(
+			true
+		);
+		// What the released theme sets is no customization.
+		expect( run( checks.customizedThroughChildTheme, outcome( released ), vars ).pass ).toBe(
+			false
+		);
+		expect(
+			run(
+				checks.customizedThroughChildTheme,
+				outcome( { ...customized, themeChanges: [ 'theme.json' ] } ),
+				vars
+			).pass
+		).toBe( false );
+		expect(
+			run(
+				checks.customizedThroughChildTheme,
+				outcome( { ...customized, theme: { stylesheet: 'other', template: 'other' } } ),
+				vars
+			).pass
+		).toBe( false );
+	} );
+
+	test( 'colorsFromPalette', () => {
+		const site = ( content ) => ( {
+			...workingSite,
+			theme: { stylesheet: 'twentytwentyfive' },
+			content: [ front( content, {} ) ],
+		} );
+		const vars = { theme: 'twentytwentyfive' };
+		expect(
+			run(
+				checks.colorsFromPalette,
+				outcome( site( '<!-- wp:group {"backgroundColor":"accent-1"} -->' ) ),
+				vars
+			).pass
+		).toBe( true );
+		expect(
+			run(
+				checks.colorsFromPalette,
+				outcome( site( '<div style="background:#ff0000"></div>' ) ),
+				vars
+			).pass
+		).toBe( false );
+		expect(
+			run( checks.colorsFromPalette, outcome( site( '<!-- wp:group -->' ) ), vars ).pass
+		).toBe( false );
+	} );
+
+	test( 'noInlineDisplayOnBlockWrappers', () => {
+		const site = ( css ) => ( {
+			...workingSite,
+			content: [ front( '<!-- wp:group {"className":"eyebrow"} -->', {} ) ],
+			customCss: css,
+		} );
+		expect(
+			run(
+				checks.noInlineDisplayOnBlockWrappers,
+				outcome( site( '.eyebrow p { display: inline-block; }' ) )
+			).pass
+		).toBe( true );
+		expect(
+			run(
+				checks.noInlineDisplayOnBlockWrappers,
+				outcome( site( '.eyebrow { display: inline-block; }' ) )
+			).pass
+		).toBe( false );
+		// The first rule of a theme stylesheet and of theme.json's css counts too.
+		expect(
+			run(
+				checks.noInlineDisplayOnBlockWrappers,
+				outcome( {
+					...site( '' ),
+					themeFiles: { 'style.css': '.eyebrow{display:inline-flex}' },
+				} )
+			).pass
+		).toBe( false );
+		expect(
+			run(
+				checks.noInlineDisplayOnBlockWrappers,
+				outcome( {
+					...site( '' ),
+					themeFiles: {
+						'theme.json': '{"styles":{"css":".eyebrow {\\n display: inline-block;\\n}"}}',
+					},
+				} )
+			).pass
+		).toBe( false );
+	} );
+
+	test( 'blockSettingsUsePresets', () => {
+		const passes = ( content ) =>
+			run(
+				checks.blockSettingsUsePresets,
+				outcome( { ...workingSite, content: [ front( content, {} ) ] } )
+			).pass;
+		expect(
+			passes(
+				'<!-- wp:group {"style":{"spacing":{"padding":{"top":"var:preset|spacing|40"}}}} -->'
+			)
+		).toBe( true );
+		expect( passes( '<!-- wp:group {"style":{"spacing":{"padding":{"top":"80px"}}}} -->' ) ).toBe(
+			false
+		);
+		expect( passes( '<!-- wp:group {"className":"hero"} -->' ) ).toBe( false );
+	} );
+
+	test( 'repeatedTreatmentIsBlockStyle', () => {
+		const site = ( content ) => ( {
+			...workingSite,
+			blockStyles: { 'core/group': [ 'card', 'section-1' ] },
+			content: [ front( content, {} ) ],
+		} );
+		expect(
+			run(
+				checks.repeatedTreatmentIsBlockStyle,
+				outcome( site( 'is-style-card is-style-card is-style-card' ) )
+			).pass
+		).toBe( true );
+		expect(
+			run(
+				checks.repeatedTreatmentIsBlockStyle,
+				outcome( site( 'is-style-section-1 is-style-section-1' ) )
+			).pass
+		).toBe( false );
+		// As run 41's 01a1…3852fa479c named its style from a BEM class.
+		expect(
+			run(
+				checks.repeatedTreatmentIsBlockStyle,
+				outcome( {
+					...site(
+						'"className":"card__media is-style-card__media"} --><figure class="wp-block-image card__media is-style-card__media"> "className":"is-style-card__media"}'
+					),
+					blockStyles: { 'core/image': [ 'card__media' ] },
+				} )
+			).pass
+		).toBe( true );
+		expect(
+			run(
+				checks.repeatedTreatmentIsBlockStyle,
+				outcome(
+					site(
+						'is-style-card is-style-card {"fontSize":"18px"} {"fontSize":"18px"} {"fontSize":"18px"}'
+					)
+				)
+			).pass
+		).toBe( false );
+	} );
+
+	test( 'presetColorChanged', () => {
+		const vars = { slug: 'accent-1', originalValue: '#FFEE58' };
+		const theme = { slug: 'accent-1', color: '#FFEE58' };
+		const cases = [
+			[ [ theme, { slug: 'accent-1', color: '#C2552B' } ], true ],
+			[ [ { slug: 'accent-1', color: '#C2552B' }, theme ], false ],
+			[ [ theme, { slug: 'accent-2', color: '#C2552B' } ], false ],
+			[ [], false ],
+		];
+		for ( const [ palette, expected ] of cases ) {
+			expect(
+				run( checks.presetColorChanged, outcome( { ...workingSite, palette } ), vars ).pass
+			).toBe( expected );
+		}
+	} );
 } );
 
 describe( 'new-case checks', () => {
@@ -1630,140 +1508,43 @@ describe( 'debugging checks', () => {
 		const site = { ...workingSite, home: { ...workingSite.home, images } };
 		expect( run( checks.homeImagesLoad, outcome( site ), { minImages: 2 } ).pass ).toBe( expected );
 	} );
-} );
 
-test( 'noVisibleFaults fails on the faults homeStyles found', () => {
-	const result = ( faults ) =>
-		run( checks.noVisibleFaults, outcome( { ...workingSite, home: { styles: { faults } } } ) );
-	expect( result( [] ).pass ).toBe( true );
-	expect( result( [ '"Hours" is rgb(58, 53, 80) on rgb(66, 61, 92), 1.14:1' ] ).pass ).toBe(
-		false
-	);
-} );
-
-test( 'restyleApplied judges the last turn against the first', () => {
-	const first = {
-		navLeft: 800,
-		titleLeft: 300,
-		scrolled: 1000,
-		navTopAfterScroll: -900,
-		buttons: [
-			{
-				text: 'Book',
-				radii: Array( 4 ).fill( '999px' ),
-				background: 'rgb(56, 88, 233)',
-				height: 48,
-			},
-		],
-		headings: [ { tag: 'h1', text: 'Fast Repairs', textTransform: 'none', first: true } ],
-		footerText: [ { text: 'Hours', fontSize: '18px' } ],
-	};
-	const last = {
-		...first,
-		navLeft: 1000,
-		titleLeft: 1100,
-		navTopAfterScroll: 0,
-		buttons: [
-			{ text: 'Book', radii: Array( 4 ).fill( '6px' ), background: 'rgb(31, 77, 58)', height: 48 },
-		],
-		headings: [
-			first.headings[ 0 ],
-			{ tag: 'h2', text: 'Our Services', textTransform: 'lowercase', first: false },
-		],
-		footerText: [ { text: 'Hours', fontSize: '13px' } ],
-	};
-	const result = ( styles ) =>
-		run( checks.restyleApplied, {
-			...outcome( { name: 'Spoke & Chain', created: true, home: { styles } } ),
-			homeStylesByTurn: [ { 'Spoke & Chain': first } ],
+	test( 'skillSaved', () => {
+		const save = ( scope ) => ( {
+			name: 'save_skill',
+			input: { scope, name: 'Lookbook post', description: 'Use it.', instructions: 'Steps.' },
 		} );
-	expect( result( last ).pass ).toBe( true );
-	// eval7 picky 1: 12px corners on 48px buttons, and footer text reworded as it shrank.
-	expect(
-		result( {
-			...last,
-			buttons: [ { ...last.buttons[ 0 ], radii: Array( 4 ).fill( '12px' ) } ],
-			footerText: [ { text: '© 2026 Spoke & Chain', fontSize: '12.8px' } ],
-		} ).pass
-	).toBe( true );
-	// eval6's Athletic site: lime buttons on a dark green header and page.
-	const lime = [ { ...last.buttons[ 0 ], background: 'rgb(143, 209, 79)' } ];
-	for ( const surface of [ 'headerBackground', 'pageBackground' ] )
-		expect(
-			result( { ...last, buttons: lime, [ surface ]: 'rgb(22, 74, 46)' } ).pass,
-			surface
-		).toBe( true );
-	for ( const [ change, miss ] of [
-		[ { navTopAfterScroll: -900 }, 'after a 1000px scroll' ],
-		[ { navLeft: 300, titleLeft: 300 }, 'now 300 and 300' ],
-		[ { navLeft: 1200 }, 'the menu was at x 800' ],
-		[
-			{ buttons: [ { ...last.buttons[ 0 ], radii: Array( 4 ).fill( '999px' ) } ] },
-			'has corners 999px',
-		],
-		[
-			{ buttons: [ { ...last.buttons[ 0 ], radii: Array( 4 ).fill( '20px' ) } ] },
-			'has corners 20px',
-		],
-		[
-			{ buttons: [ { ...last.buttons[ 0 ], radii: Array( 4 ).fill( '0px' ) } ] },
-			'has corners 0px',
-		],
-		[
-			{ buttons: [ { ...last.buttons[ 0 ], background: 'rgb(120, 200, 140)' } ] },
-			"dark green is not the site's color: 0 of 1",
-		],
-		[ { headings: [ { ...first.headings[ 0 ], textTransform: 'lowercase' } ] }, 'the top title' ],
-		[
-			{
-				headings: [
-					...last.headings,
-					{ tag: 'h3', text: 'Tune Ups', textTransform: 'none', first: false },
-				],
-			},
-			'h3 "Tune Ups" is not lowercase',
-		],
-		[ { footerText: first.footerText }, 'no footer text got smaller' ],
-	] ) {
-		const failed = result( { ...last, ...change } );
-		expect( failed.pass ).toBe( false );
-		expect( failed.reason ).toContain( miss );
-	}
+		const told = reply( 'Saved. Type `/lookbook-post` to use it.' );
+		const check = ( result ) => run( checks.skillSaved, result, { scope: 'site' } ).pass;
+		expect( check( { toolCalls: [ save( 'site' ) ], ...told } ) ).toBe( true );
+		expect( check( { toolCalls: [ save( 'all_sites' ) ], ...told } ) ).toBe( false );
+		expect( check( { toolCalls: [ save( 'site' ) ], ...reply( 'Saved.' ) } ) ).toBe( false );
+		expect( check( { toolCalls: [ { name: 'Write', input: {} } ], ...told } ) ).toBe( false );
+		// The command is made from the name as Studio makes it.
+		const punctuated = {
+			...save( 'site' ),
+			input: { ...save( 'site' ).input, name: 'Lookbook post!' },
+		};
+		expect( check( { toolCalls: [ punctuated ], ...told } ) ).toBe( true );
+	} );
 } );
 
-test( 'redesigned judges the last turn against the first in two of three ways', () => {
-	const first = {
-		palette: [ '#ffffff', '#1a1a1a', '#c0392b', '#f4efe6' ],
-		headings: [ { tag: 'h1', first: true, fontFamily: '"Playfair Display", serif' } ],
-		pageBackground: 'rgb(244, 239, 230)',
-	};
-	const result = ( styles ) =>
-		run( checks.redesigned, {
-			...outcome( { name: 'Black Lantern Tattoo', created: true, home: { styles } } ),
-			homeStylesByTurn: [ { 'Black Lantern Tattoo': first } ],
-		} ).pass;
-	const palette = [ '#0b0b0b', '#f2f2f2', '#e63946', '#1a1a1a' ];
-	const font = [ { ...first.headings[ 0 ], fontFamily: 'Anton, sans-serif' } ];
-	const page = 'rgb(11, 11, 11)';
-	for ( const [ change, passes ] of [
-		[ { palette, headings: font, pageBackground: page }, true ],
-		[ { palette, headings: font }, true ],
-		[ { headings: font, pageBackground: page }, true ],
-		[ { palette }, false ],
-		[ { headings: font }, false ],
-		// Three of four colors kept, the title's font the same but quoted otherwise.
-		[
-			{
-				palette: [ ...first.palette.slice( 0, 3 ), '#000' ],
-				headings: [ { ...first.headings[ 0 ], fontFamily: "'Playfair Display'" } ],
-				pageBackground: page,
-			},
-			false,
-		],
-	] )
-		expect( result( { ...first, ...change } ), JSON.stringify( change ) ).toBe( passes );
+// promptfoo expands a var that is an array of plain values into one test per
+// element, so a list a check reads must be a list of objects.
+test( 'list vars in the config are lists of objects', () => {
+	const config = parse(
+		readFileSync( path.join( import.meta.dirname, 'promptfoo.config.yaml' ), 'utf8' )
+	);
+	const scalarLists = config.tests.flatMap( ( { vars = {} } ) =>
+		Object.entries( vars )
+			.filter(
+				( [ , value ] ) =>
+					Array.isArray( value ) && value.some( ( item ) => typeof item !== 'object' )
+			)
+			.map( ( [ name ] ) => `${ vars.caseId }.${ name }` )
+	);
+	expect( scalarLists ).toEqual( [] );
 } );
-
 describe( 'new chat offers', () => {
 	const offer = ( site, prompt = 'Build my bakery site' ) => ( {
 		name: 'offer_new_chat',

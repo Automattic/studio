@@ -14,7 +14,7 @@ export const getSiteInfoTool = defineTool(
 		try {
 			const site = await context.host.sites.resolve( args.nameOrPath );
 			// Facts read from a local site's own files and database (site-facts.ts).
-			const facts = site.path ? await readSiteFacts( site.path ) : [];
+			const facts = site.path ? ( await readSiteFacts( context.host, site.path ) ).flat() : [];
 			return dataResult( { ...( await context.host.sites.status( site ) ), facts }, 2 );
 		} catch ( error ) {
 			throw new Error(
@@ -41,5 +41,6 @@ export const getSiteInfoTool = defineTool(
 			adminEmail: Type.Optional( Type.String() ),
 		} ),
 		annotations: READ_ONLY,
+		reportsChecks: true,
 	}
 );

@@ -42,7 +42,7 @@ describe( 'buildTurnContext', () => {
 		);
 	} );
 
-	it( "states a live site and names its provider's skill, without its runbook or a confirm rule", () => {
+	it( 'states a WordPress.com site without a runbook or a confirm rule', () => {
 		const context = buildTurnContext( { activeSite: LIVE } );
 
 		expect( context ).toBe(
@@ -51,11 +51,9 @@ describe( 'buildTurnContext', () => {
 				'## Active site',
 				'',
 				'"Live" (ID: 123) at https://example.wordpress.com, live on WordPress.com',
-				'Skill: edit-manage-remote-site',
 				'</studio-context>',
 			].join( '\n' )
 		);
-		expect( context ).not.toContain( findSkill( 'edit-manage-remote-site' )?.body );
 		expect( context ).not.toContain( 'confirm_action' );
 	} );
 

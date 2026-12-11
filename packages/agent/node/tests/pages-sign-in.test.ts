@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
-import { getSharedBrowser } from '@studio/agent/node/browser-utils';
+import { openSharedPage } from '@studio/agent/node/browser-utils';
 import { openPage } from '@studio/agent/node/pages';
 
-vi.mock( '@studio/agent/node/browser-utils', () => ( { getSharedBrowser: vi.fn() } ) );
+vi.mock( '@studio/agent/node/browser-utils', () => ( { openSharedPage: vi.fn() } ) );
 
 // A page whose site answers `/wp-admin/` with its login form until it is signed in.
 function fakeSite() {
@@ -21,8 +21,9 @@ function fakeSite() {
 		context: () => context,
 		close: vi.fn( async () => undefined ),
 		on: vi.fn(),
+		evaluate: vi.fn( async () => undefined ),
 	};
-	vi.mocked( getSharedBrowser ).mockResolvedValue( { newPage: async () => page } as never );
+	vi.mocked( openSharedPage ).mockResolvedValue( page as never );
 	return page;
 }
 

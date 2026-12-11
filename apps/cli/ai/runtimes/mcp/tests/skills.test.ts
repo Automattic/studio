@@ -31,7 +31,7 @@ describe( "Studio's skills over the MCP Skills extension", () => {
 		const direct = loadSkills().filter( ( skill ) => skill.userInvokable );
 		expect( servedStudioSkills() ).toEqual( direct.map( ( skill ) => skill.name ) );
 		expect( servedStudioSkills() ).toContain( 'build-site' );
-		expect( servedStudioSkills() ).not.toContain( 'block-content' );
+		expect( servedStudioSkills() ).not.toContain( 'create-skill' );
 
 		const served = await listServedSkills();
 		expect( served.map( ( skill ) => skill.frontmatter ) ).toEqual(
@@ -62,7 +62,7 @@ describe( "Studio's skills over the MCP Skills extension", () => {
 	} );
 
 	it( 'leaves the runbooks other skills load to studio_instructions', async () => {
-		for ( const name of [ 'block-content', 'visual-design', 'create-skill' ] ) {
+		for ( const name of [ 'create-skill', 'plugin-recommendations' ] ) {
 			expect( await getServedSkill( `skill://${ name }/SKILL.md` ) ).toBeUndefined();
 			expect( await readServedSkillFile( `skill://${ name }/SKILL.md` ) ).toBeUndefined();
 		}

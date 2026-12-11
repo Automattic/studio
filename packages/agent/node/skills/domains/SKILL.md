@@ -35,4 +35,4 @@ To make a domain the address a WordPress.com-hosted site shows under, use `set_p
 
 ## Before a change
 
-DNS and nameserver changes can take a site or its email offline. Unless the user gave the exact records or nameservers, call `confirm_action` first, naming the domain and what is removed and added. After the change, say it can take from a few minutes up to a day or two to reach everyone.
+DNS and nameserver changes can take a site or its email offline. Review the domain and the records or nameservers with the user before applying the change. WordPress Studio asks for approval when the change runs unless Auto is on. After the change, say it can take from a few minutes up to a day or two to reach everyone.

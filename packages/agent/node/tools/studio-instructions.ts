@@ -2,7 +2,7 @@ import { readSkillsForAgent } from '@studio/common/lib/global-skills';
 import { Type } from 'typebox';
 import { loadSkills } from '@studio/agent/node/skills';
 import { buildSystemPrompt } from '@studio/agent/node/system-prompt';
-import { defineTool, READ_ONLY, type AnyStudioAgentTool } from './define-tool';
+import { defineTool, READ_ONLY } from './define-tool';
 import { renderSkill, renderUserSkill, selectUserSkills } from './skill';
 import { textResult } from './utils';
 
@@ -18,10 +18,7 @@ export interface HostSkills {
 // The instructions of an agent that runs Studio's tools itself, fetched on
 // demand rather than sent as an MCP server's instructions, which hosts keep in
 // context for every conversation and may truncate.
-export function createStudioInstructionsTool(
-	tools: AnyStudioAgentTool[],
-	hostSkills?: HostSkills
-) {
+export function createStudioInstructionsTool( hostSkills?: HostSkills ) {
 	// create-skill saves with save_skill, which only a conversation has.
 	const skills = loadSkills().filter( ( skill ) => skill.name !== 'create-skill' );
 	const direct = skills.filter(
@@ -72,7 +69,6 @@ export function createStudioInstructionsTool(
 			return textResult(
 				buildSystemPrompt( {
 					external: true,
-					tools,
 					hostSkills: hostSkills?.studio,
 					userSkills: userSkills.filter( ( skill ) => ! loadedByHost.includes( skill.name ) ),
 				} )

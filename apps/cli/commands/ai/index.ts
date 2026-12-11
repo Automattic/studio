@@ -10,6 +10,7 @@ import {
 	createAgent,
 	createTurnStatsTracker,
 	resolveResumeSessionContext,
+	type SiteInfo,
 	type StudioAgentHost,
 	AskUserQuestion,
 } from '@studio/agent/node';
@@ -247,6 +248,7 @@ export async function runCommand( options: {
 				: undefined,
 	};
 	const agent = createAgent( { host } );
+	agent.prepare();
 	const resumeContext = resolveResumeSessionContext( options.resumeSession );
 	let currentProvider: AiProviderId =
 		resumeContext.provider ?? ( await resolveInitialAiProvider() );
@@ -388,8 +390,8 @@ export async function runCommand( options: {
 		);
 	}
 
-	ui.onSiteSelected = ( site ) => {
-		void append( ( sm ) =>
+	const appendSiteSelected = ( site: SiteInfo ) =>
+		append( ( sm ) =>
 			appendStudioEntry( sm, 'studio.site_selected', {
 				siteName: site.name,
 				sitePath: site.path,
@@ -398,6 +400,9 @@ export async function runCommand( options: {
 				url: site.url,
 			} )
 		);
+
+	ui.onSiteSelected = ( site ) => {
+		void appendSiteSelected( site );
 	};
 
 	if ( options.resumeSession ) {
@@ -1053,15 +1058,7 @@ export async function runCommand( options: {
 			await persistSessionContext();
 			const site = ui.activeSite;
 			if ( site ) {
-				await append( ( sm ) =>
-					appendStudioEntry( sm, 'studio.site_selected', {
-						siteName: site.name,
-						sitePath: site.path,
-						siteId: site.id,
-						remoteSite: site.remoteSite,
-						url: site.url,
-					} )
-				);
+				await appendSiteSelected( site );
 			}
 		},
 	};

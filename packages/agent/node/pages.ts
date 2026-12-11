@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { getSharedBrowser } from '@studio/agent/node/browser-utils';
+import { getSharedBrowser, openSharedPage } from '@studio/agent/node/browser-utils';
 import { parseWebUrl } from '@studio/agent/node/page-urls';
 import type { Page, Response } from 'playwright';
 
@@ -46,6 +46,42 @@ type SignInCookies = () => Promise< { name: string; value: string }[] >;
 export type PageSignIn = boolean | SignInCookies;
 
 const statuses = new WeakMap< Page, number >();
+const responses = new WeakMap< Page, Response >();
+
+// The requests a page has open, from before it navigates: what it loads
+// without them is all it loads, where waiting for 500ms of no network
+// activity ('networkidle') adds that half second to every page.
+function trackRequests( page: Page ): () => number {
+	const open = new Set< unknown >();
+	const done = ( request: unknown ) => open.delete( request );
+	page.on( 'request', ( request ) => open.add( request ) );
+	page.on( 'requestfinished', done );
+	page.on( 'requestfailed', done );
+	return () => open.size;
+}
+
+// Settled once no request the page made is open across a paint: what it
+// loads, and what its scripts fetch as it loads.
+async function waitForPageToSettle( page: Page, openRequests: () => number ): Promise< void > {
+	const end = Date.now() + PAGE_SETTLE_TIMEOUT_MS;
+	const paint = () =>
+		page
+			.evaluate(
+				() =>
+					new Promise< void >( ( resolve ) =>
+						requestAnimationFrame( () => requestAnimationFrame( () => resolve() ) )
+					)
+			)
+			.catch( () => {} );
+	await paint();
+	while ( openRequests() > 0 && Date.now() < end ) {
+		await new Promise( ( resolve ) => setTimeout( resolve, 50 ) );
+		if ( openRequests() === 0 ) {
+			await paint();
+		}
+	}
+}
+
 const browserChecks = new WeakMap< Page, string >();
 
 // The line of the page's title or opening text that reads like a browser check.
@@ -61,7 +97,10 @@ async function findBrowserCheck( page: Page ): Promise< string | undefined > {
 
 // Waits for a browser check to reload into the page. Returns the check's text
 // if it stays, and the status of the page it reloaded into.
-async function waitOutBrowserCheck( page: Page ): Promise< { check?: string; status?: number } > {
+async function waitOutBrowserCheck(
+	page: Page,
+	openRequests: () => number
+): Promise< { check?: string; status?: number } > {
 	let check = await findBrowserCheck( page ).catch( () => undefined );
 	if ( ! check ) {
 		return {};
@@ -83,9 +122,7 @@ async function waitOutBrowserCheck( page: Page ): Promise< { check?: string; sta
 		page.off( 'response', onResponse );
 	}
 	if ( ! check ) {
-		await page
-			.waitForLoadState( 'networkidle', { timeout: PAGE_SETTLE_TIMEOUT_MS } )
-			.catch( () => {} );
+		await waitForPageToSettle( page, openRequests );
 	}
 	return { check, status };
 }
@@ -94,17 +131,17 @@ async function waitOutBrowserCheck( page: Page ): Promise< { check?: string; sta
  * Opens a page in the shared browser and resolves once it has loaded. `signIn`
  * opens a site page as the site's administrator; a Studio site page that sends
  * the browser to its login form is opened that way too. `html` renders a
- * document of its own.
+ * document of its own, served at `at` when given, so the site's stylesheets it
+ * links are of its own origin and their rules readable (CSSStyleSheet.cssRules).
  */
 export async function openPage(
-	target: { url: string; signIn?: PageSignIn } | { html: string },
+	target: { url: string; signIn?: PageSignIn } | { html: string; at?: string },
 	options: PageOptions = {}
 ): Promise< Page > {
 	if ( 'url' in target ) {
 		parseWebUrl( target.url );
 	}
-	const browser = await getSharedBrowser();
-	const page = await browser.newPage( {
+	const page = await openSharedPage( {
 		viewport: options.viewport,
 		deviceScaleFactor: options.deviceScaleFactor,
 		ignoreHTTPSErrors: !! options.siteCertificate,
@@ -122,11 +159,18 @@ export async function openPage(
 				allowUrl( route.request().url() ) ? route.continue() : route.abort( 'blockedbyclient' )
 			);
 		}
+		const openRequests = trackRequests( page );
 		if ( options.initScript ) {
 			await page.addInitScript( options.initScript );
 		}
 		let url: string;
-		if ( 'html' in target ) {
+		if ( 'html' in target && target.at ) {
+			const { html } = target;
+			url = target.at;
+			await page.route( url, ( route ) =>
+				route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: html } )
+			);
+		} else if ( 'html' in target ) {
 			// A file rather than page.setContent, so the document's file: references load.
 			const directory = await mkdtemp( path.join( os.tmpdir(), 'studio-page-' ) );
 			page.once( 'close', () => void rm( directory, { recursive: true, force: true } ) );
@@ -151,9 +195,7 @@ export async function openPage(
 				timeout: PAGE_LOAD_TIMEOUT_MS,
 			} );
 			if ( options.waitUntil !== 'networkidle' ) {
-				await page
-					.waitForLoadState( 'networkidle', { timeout: PAGE_SETTLE_TIMEOUT_MS } )
-					.catch( () => {} );
+				await waitForPageToSettle( page, openRequests );
 			}
 			return loaded;
 		};
@@ -168,7 +210,7 @@ export async function openPage(
 		}
 		let status = response?.status() ?? 0;
 		if ( 'url' in target && ! options.siteCertificate ) {
-			const browserCheck = await waitOutBrowserCheck( page );
+			const browserCheck = await waitOutBrowserCheck( page, openRequests );
 			status = browserCheck.status ?? status;
 			if ( browserCheck.check ) {
 				browserChecks.set( page, browserCheck.check );
@@ -182,6 +224,9 @@ export async function openPage(
 			);
 		}
 		statuses.set( page, status );
+		if ( response && ! ( 'html' in target ) ) {
+			responses.set( page, response );
+		}
 		return page;
 	} catch ( error ) {
 		await page.close().catch( () => {} );
@@ -192,6 +237,14 @@ export async function openPage(
 // The HTTP status of the page's own response; 0 for a rendered document.
 export function pageStatus( page: Page ): number {
 	return statuses.get( page ) ?? 0;
+}
+
+// The HTML the server sent for a site page, before its scripts ran; undefined for a rendered document.
+export async function pageHtml( page: Page ): Promise< string | undefined > {
+	return responses
+		.get( page )
+		?.text()
+		.catch( () => undefined );
 }
 
 // The text of the browser check the page still showed once openPage gave up waiting on it.

@@ -34,7 +34,7 @@ describe( 'site skills in the Skill tool', () => {
 			'---\ndescription: Lay out a lookbook post.\n---\nAsk for the season.'
 		);
 		await addSkill( 'size-guide', '# No description' );
-		const tool = createSkillTool( [], await readSiteSkills( sitePath ) );
+		const tool = createSkillTool( { userSkills: await readSiteSkills( sitePath ) } );
 
 		expect( tool?.description ).toContain( '- lookbook-post: Lay out a lookbook post.' );
 		expect( tool?.description ).not.toContain( 'size-guide' );
@@ -54,7 +54,7 @@ describe( 'site skills in the Skill tool', () => {
 			description: 'A site skill with a reserved name.',
 			directory: await addSkill( 'build-site', '---\ndescription: x\n---\nSITE-SKILL-BODY' ),
 		};
-		const tool = createSkillTool( [], [ own ] );
+		const tool = createSkillTool( { userSkills: [ own ] } );
 
 		expect( tool?.description ).not.toContain( own.description );
 		expect( await loadSkill( tool, 'build-site' ) ).not.toContain( 'SITE-SKILL-BODY' );
@@ -65,7 +65,7 @@ describe( 'site skills in the Skill tool', () => {
 			'lookbook-post',
 			'---\ndescription: Lay out a lookbook post.\n---\nAsk for the season.'
 		);
-		const tool = createSkillTool( [], await readSiteSkills( sitePath ) );
+		const tool = createSkillTool( { userSkills: await readSiteSkills( sitePath ) } );
 		const details = async ( name: string ) =>
 			( await tool!.handler( { name } as never, {} as never ) ).details;
 

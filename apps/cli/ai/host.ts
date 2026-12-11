@@ -14,7 +14,9 @@ import wpcomXhrRequest from '@studio/common/lib/wpcom-xhr-request-factory';
 import { listAccountSites, openLiveSite } from '@studio/common/sites/remote-sites';
 import { getProviderSites, parseRemoteSite, SITES_PROVIDER_IDS } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
+import { getWpComSites } from 'cli/lib/api';
 import { getStudioUserAgent, resolveImageGenerator } from 'cli/ai/auth';
+import { HOSTS } from 'cli/ai/hosts';
 import { runCommand as runDomainAddCommand } from 'cli/commands/domain/add';
 import { runCommand as runDomainCheckCommand } from 'cli/commands/domain/check';
 import {
@@ -33,20 +35,18 @@ import {
 	runCommand as runDeletePreviewCommand,
 } from 'cli/commands/preview/delete';
 import { runCommand as runUpdatePreviewCommand } from 'cli/commands/preview/update';
-import { runCommand as runPullCommand } from 'cli/commands/pull';
-import { runCommand as runArchivePullCommand } from 'cli/commands/pull-archive';
-import { runCommand as runPushCommand } from 'cli/commands/push';
 import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
 import { runCommand as runDeleteSiteCommand } from 'cli/commands/site/delete';
 import { listSites } from 'cli/commands/site/list';
 import { runCommand as runStartSiteCommand } from 'cli/commands/site/start';
 import { getSiteStatus } from 'cli/commands/site/status';
 import { Mode as StopMode, runCommand as runStopSiteCommand } from 'cli/commands/site/stop';
-import { getWpComSites } from 'cli/lib/api';
+import { resolveWpCliProcess, runLoadedWpCli } from 'cli/commands/wp';
 import { findSiteByFolder, getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
-import { pullSelectionFromSyncOptions } from 'cli/lib/pull/pull-selection';
+import { resolvePhpTransformer } from 'cli/lib/import-runtime';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
+import { runWarmWpCliArgv, type WarmOutput } from 'cli/lib/warm-wp-cli';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
@@ -91,6 +91,7 @@ function toHostSite( site: ConfigSite ): HostSite {
 		url: getSiteUrl( site ),
 		phpVersion: site.phpVersion,
 		adminPassword: site.adminPassword,
+		enableDebugLog: site.enableDebugLog,
 	};
 }
 
@@ -130,6 +131,41 @@ async function withDaemon< T >( fn: () => Promise< T > ): Promise< T > {
 	} finally {
 		await disconnectFromDaemon();
 	}
+}
+
+/**
+ * WP-CLI on a site, for the agent: on a WordPress loaded once for the site
+ * (runWarmWpCliArgv()), or, for a command that runs before WordPress loads or
+ * where that cannot run, in a WP-CLI process of its own, run inside `around`.
+ */
+export async function runAgentWpCli(
+	site: ConfigSite,
+	args: string[],
+	around: < T >( run: () => Promise< T > ) => Promise< T > = ( run ) => run(),
+	signal?: AbortSignal
+): Promise< WarmOutput > {
+	signal?.throwIfAborted();
+	const warm = signal ? undefined : await runWarmWpCliArgv( site, args );
+	if ( warm ) {
+		return warm;
+	}
+	return around( async () => {
+		await using command = await runWpCliCommand( site, args );
+		const stop = () => command[ Symbol.dispose ]();
+		signal?.addEventListener( 'abort', stop, { once: true } );
+		try {
+			signal?.throwIfAborted();
+			const output = {
+				exitCode: await command.response.exitCode,
+				stdout: await command.response.stdoutText,
+				stderr: await command.response.stderrText,
+			};
+			signal?.throwIfAborted();
+			return output;
+		} finally {
+			signal?.removeEventListener( 'abort', stop );
+		}
+	} );
 }
 
 export const cliAgentHost: StudioAgentHost = {
@@ -186,24 +222,10 @@ export const cliAgentHost: StudioAgentHost = {
 				false,
 				new Logger( { onProgress } )
 			),
-		wpCli: ( site, args, signal ) =>
-			withDaemon( async () => {
-				signal?.throwIfAborted();
-				await using command = await runWpCliCommand( await getSiteByFolder( site.path ), args );
-				const stop = () => command[ Symbol.dispose ]();
-				signal?.addEventListener( 'abort', stop, { once: true } );
-				try {
-					const output = {
-						exitCode: await command.response.exitCode,
-						stdout: await command.response.stdoutText,
-						stderr: await command.response.stderrText,
-					};
-					signal?.throwIfAborted();
-					return output;
-				} finally {
-					signal?.removeEventListener( 'abort', stop );
-				}
-			} ),
+		wpCliProcess: ( cwd, argv, env ) => resolveWpCliProcess( cwd, argv, env ),
+		wpCliLoaded: ( cwd, argv, env ) => runLoadedWpCli( cwd, argv, env ),
+		wpCli: async ( site, args, signal ) =>
+			runAgentWpCli( await getSiteByFolder( site.path ), args, withDaemon, signal ),
 	},
 	previews: {
 		// The site's own previews; `preview list --format json` lists every site's.
@@ -232,31 +254,43 @@ export const cliAgentHost: StudioAgentHost = {
 				)
 			),
 	},
+	blocksEngine: () => resolvePhpTransformer(),
+	remoteHosts: HOSTS,
+	// The sync commands load only when the agent pushes or pulls.
 	sync: {
 		connectedSites: ( site ) => connectedRemoteSites( site, true ),
-		push: async ( site, options, remoteSite, onProgress ) =>
-			runPushCommand(
+		push: async ( site, options, remoteSite, onProgress ) => {
+			const { runCommand } = await import( 'cli/commands/push' );
+			return runCommand(
 				site.path,
 				parseSyncOptions( options ),
 				remoteSite,
 				new Logger( { onProgress } )
-			),
-		pull: async ( site, options, remoteSite, onProgress ) =>
-			usesReprintPull( remoteSite )
-				? runPullCommand(
-						site.path,
-						remoteSite,
-						false,
-						pullSelectionFromSyncOptions( parseSyncOptions( options ) ),
-						onProgress
-				  )
-				: runArchivePullCommand(
-						site.path,
-						parseSyncOptions( options ),
-						remoteSite,
-						undefined,
-						new Logger( { onProgress } )
-				  ),
+			);
+		},
+		pull: async ( site, options, remoteSite, onProgress ) => {
+			if ( usesReprintPull( remoteSite ) ) {
+				const [ { runCommand }, { pullSelectionFromSyncOptions } ] = await Promise.all( [
+					import( 'cli/commands/pull' ),
+					import( 'cli/lib/pull/pull-selection' ),
+				] );
+				return runCommand(
+					site.path,
+					remoteSite,
+					false,
+					pullSelectionFromSyncOptions( parseSyncOptions( options ) ),
+					onProgress
+				);
+			}
+			const { runCommand } = await import( 'cli/commands/pull-archive' );
+			return runCommand(
+				site.path,
+				parseSyncOptions( options ),
+				remoteSite,
+				undefined,
+				new Logger( { onProgress } )
+			);
+		},
 	},
 	wpcom: {
 		token: async () => ( await readAuthToken() )?.accessToken,

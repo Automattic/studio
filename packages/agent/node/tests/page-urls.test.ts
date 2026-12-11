@@ -2,16 +2,19 @@ import { vi } from 'vitest';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import { checkPageUrl, sitePageUrl } from '@studio/agent/node/page-urls';
 import { fetchText, openPage } from '@studio/agent/node/pages';
-import { bindTool, REMOTE_READ } from '@studio/agent/node/tools/define-tool';
-import { createInspectDesignTool } from '@studio/agent/node/tools/inspect-design';
-import { openAnnotationBrowserTool } from '@studio/agent/node/tools/open-annotation-browser';
+import { bindTool } from '@studio/agent/node/tools/define-tool';
 import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screenshot';
 import { createFakeHost } from './fake-host';
 
-vi.mock( '@studio/agent/node/browser-utils', () => ( {
-	getSharedBrowser: vi.fn(),
-	launchChromiumWithInstall: vi.fn(),
-} ) );
+vi.mock( '@studio/agent/node/browser-utils', () => {
+	const getSharedBrowser = vi.fn();
+	return {
+		getSharedBrowser,
+		launchChromiumWithInstall: vi.fn(),
+		// As the real one: a new page on the shared browser.
+		openSharedPage: async ( options?: object ) => ( await getSharedBrowser() ).newPage( options ),
+	};
+} );
 
 // The fake host has one site, at http://localhost:8888.
 const host = createFakeHost();
@@ -81,6 +84,9 @@ describe( 'browser tool URLs', () => {
 			waitForLoadState: vi.fn( async () => undefined ),
 			frames: () => [ { url: () => 'http://127.0.0.1:8081/api/sites' } ],
 			close: vi.fn( async () => undefined ),
+			on: vi.fn(),
+			off: vi.fn(),
+			evaluate: vi.fn( async () => undefined ),
 		};
 		vi.mocked( getSharedBrowser ).mockResolvedValue( {
 			newPage: async () => page,
@@ -94,24 +100,15 @@ describe( 'browser tool URLs', () => {
 		expect( page.close ).toHaveBeenCalled();
 	} );
 
-	it( 'keeps inspect_design, take_screenshot and the annotation browser off local files', async () => {
-		const inspect = bindTool( createInspectDesignTool( { visionEnabled: true } ), host );
+	it( 'keeps take_screenshot on Studio sites and web pages', async () => {
 		const screenshot = bindTool( createTakeScreenshotTool( { visionEnabled: true } ), host );
-		const annotate = bindTool( openAnnotationBrowserTool, host );
 
-		await expect(
-			inspect.rawHandler( { url: 'file:///etc/hosts', selectors: [ 'pre' ] } as never )
-		).rejects.toThrow( 'http and https' );
 		await expect(
 			screenshot.rawHandler( { url: 'http://localhost:8081/' } as never )
 		).rejects.toThrow( 'not a Studio site' );
-		await expect( annotate.rawHandler( { url: 'file:///etc/hosts' } as never ) ).rejects.toThrow(
+		await expect( screenshot.rawHandler( { url: 'file:///etc/hosts' } as never ) ).rejects.toThrow(
 			'http and https'
 		);
 		expect( getSharedBrowser ).not.toHaveBeenCalled();
-	} );
-
-	it( 'tells MCP hosts that inspect_design reaches beyond this machine', () => {
-		expect( createInspectDesignTool( { visionEnabled: true } ).annotations ).toEqual( REMOTE_READ );
 	} );
 } );

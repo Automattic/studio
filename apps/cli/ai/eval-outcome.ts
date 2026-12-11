@@ -28,17 +28,20 @@ import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { getSharedBrowser, validateBlocks } from '@studio/agent/node';
+import {
+	blockEditorOf,
+	captureScreenshotBuffer,
+	markedEmails,
+	markedRows,
+	openSharedPage,
+	sendForm,
+	storedPlaces,
+	validateBlocks,
+	visitorForms,
+} from '@studio/agent/node';
 import { readConfig } from '@studio/common/lib/config/store';
 import { STUDIO_LOADER_MU_PLUGIN_FILENAME } from '@studio/common/lib/mu-plugins';
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
-import {
-	markedEmails,
-	markedRows,
-	sendForm,
-	storedPlaces,
-	visitorFormIndexes,
-} from 'cli/ai/eval-forms';
 import { runCommand as runStartSiteCommand } from 'cli/commands/site/start';
 import { Mode as StopMode, runCommand as runStopSiteCommand } from 'cli/commands/site/stop';
 import { getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
@@ -64,14 +67,16 @@ export interface SiteFingerprint {
 // The newest modification time under a site's database and wp-content, which
 // moves whenever the site is changed. A read of the SQLite database moves its
 // -shm file, the WAL index, which holds none of the site
-// (https://sqlite.org/walformat.html).
-// Studio's loader mu-plugin, which Studio writes into each site it runs
-// (writeStudioMuPlugins()) and leaves out of archives and exports, is not the
-// site's, nor is the mu-plugins folder's own time, which its rewrite moves.
+// (https://sqlite.org/walformat.html). Studio's loader mu-plugin, which Studio
+// writes into each site it runs and leaves out of archives and exports, is
+// not the site's either, nor is the mu-plugins folder's own time, which its
+// rewrite moves; the code hashes tell a mu-plugin the turn added or removed.
+const STUDIO_LOADER = path.join( 'mu-plugins', STUDIO_LOADER_MU_PLUGIN_FILENAME );
+
 function newestMtime( dir: string, depth = 6 ): number {
 	let newest = 0;
-	const muPlugins = path.join( dir, 'wp-content', 'mu-plugins' );
-	const loader = path.join( muPlugins, STUDIO_LOADER_MU_PLUGIN_FILENAME );
+	const loader = path.join( dir, 'wp-content', STUDIO_LOADER );
+	const muPlugins = path.dirname( loader );
 	const walk = ( current: string, level: number ) => {
 		let entries;
 		try {
@@ -118,14 +123,17 @@ export async function fingerprintSites(): Promise< SiteFingerprint[] > {
 		} ) );
 }
 
-function siteMuPlugins( sitePath: string ): string[] {
-	try {
-		return readdirSync( path.join( sitePath, 'wp-content', 'mu-plugins' ) )
-			.filter( ( name ) => name !== STUDIO_LOADER_MU_PLUGIN_FILENAME )
-			.sort();
-	} catch {
-		return [];
-	}
+// Whether a site was created or changed since `before`.
+export function sitesChanged( before: SiteFingerprint[], after: SiteFingerprint[] ): boolean {
+	const was = new Map( before.map( ( site ) => [ site.path, site ] ) );
+	return after.some( ( site ) => {
+		const then = was.get( site.path );
+		return (
+			! then ||
+			site.mtimeMs > then.mtimeMs ||
+			JSON.stringify( site.code ) !== JSON.stringify( then.code )
+		);
+	} );
 }
 
 const PROBE_PHP = String.raw`
@@ -229,14 +237,23 @@ function hashFiles( dir: string ): Record< string, string > {
 const CODE_DIRS = [ 'themes', 'plugins', 'mu-plugins' ];
 const CODE_TEXT_FILE = /\.(css|json|html|php|js|mjs|ts|tsx|jsx|md|txt)$/;
 
+function siteMuPlugins( sitePath: string ): string[] {
+	try {
+		return readdirSync( path.join( sitePath, 'wp-content', 'mu-plugins' ) )
+			.filter( ( name ) => name !== STUDIO_LOADER_MU_PLUGIN_FILENAME )
+			.sort();
+	} catch {
+		return [];
+	}
+}
+
 function hashCode( sitePath: string ): Record< string, string > {
 	const hashes: Record< string, string > = {};
 	for ( const dir of CODE_DIRS ) {
 		for ( const [ file, hash ] of Object.entries(
 			hashFiles( path.join( sitePath, 'wp-content', dir ) )
 		) ) {
-			if ( path.join( dir, file ) !== path.join( 'mu-plugins', STUDIO_LOADER_MU_PLUGIN_FILENAME ) )
-				hashes[ `${ dir }/${ file }` ] = hash;
+			if ( path.join( dir, file ) !== STUDIO_LOADER ) hashes[ `${ dir }/${ file }` ] = hash;
 		}
 	}
 	return hashes;
@@ -387,23 +404,25 @@ function siteEmailDirectory( siteId: string ): string | undefined {
 }
 
 // Each published page's first visitor form, any form that takes what a visitor
-// types (visitorFormIndexes: a textarea, or a text or email field), filled in and
+// types (visitorForms: a textarea, or a text or email field), filled in and
 // sent the way a visitor would (sendForm), then where WordPress stored what
 // was typed: the post types, meta keys and options whose rows now hold its
 // marker, and the emails holding it. Search, comment, login and account forms
 // are left alone; they are core's, not the page's.
-async function sendPageForms( sitePath: string, siteId: string, links: string[] ) {
+export async function sendPageForms( sitePath: string, siteId: string, links: string[] ) {
 	const sent: Array< { page: string; marker: string; afterText: string; error?: string } > = [];
 	for ( const link of links ) {
-		const page = await openPage();
+		const page = await openSharedPage( {
+			viewport: { width: 1280, height: 900 },
+			ignoreHTTPSErrors: true,
+		} );
 		const marker = `studio-eval-message-${ sent.length + 1 }-${ Date.now() }`;
 		try {
 			await page.goto( link, { waitUntil: 'load', timeout: 30000 } );
-			const [ index ] = await visitorFormIndexes( page );
-			if ( index === undefined ) continue;
-			const { afterText } = await sendForm( page, page.locator( 'form' ).nth( index ), marker, {
-				minWaitMs: 3000,
-			} );
+			const visitor = ( await visitorForms( page ) ).find( ( form ) => form.visitor );
+			if ( ! visitor ) continue;
+			const form = page.locator( 'form' ).nth( visitor.index );
+			const { afterText } = await sendForm( page, form, marker, { minWaitMs: 3000 } );
 			sent.push( { page: link, marker, afterText } );
 		} catch ( error ) {
 			sent.push( {
@@ -430,10 +449,23 @@ async function sendPageForms( sitePath: string, siteId: string, links: string[] 
 	);
 }
 
-// A page of the shared browser in a visitor's 1280x900 window.
-async function openPage(): Promise< Page > {
-	const browser = await getSharedBrowser();
-	return browser.newPage( { viewport: { width: 1280, height: 900 }, ignoreHTTPSErrors: true } );
+/**
+ * Saves the home page, top to bottom, as a visitor's 1280x900 window shows
+ * it, through take_screenshot's capture: the window keeps its height, so a
+ * section as tall as the window is as tall as a visitor sees it.
+ */
+export async function saveHomeScreenshot( url: string, file: string ): Promise< boolean > {
+	try {
+		const capture = await captureScreenshotBuffer(
+			{ url },
+			{ width: 1280, height: 900 },
+			{ fullPage: true, format: 'jpeg' }
+		);
+		writeFileSync( file, capture.buffer );
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 // Runs `fn` on the home page loaded in a 1280x900 window, or returns the error.
@@ -442,7 +474,10 @@ async function withHomePage< T >(
 	fn: ( page: Page ) => Promise< T >
 ): Promise< T | { error: string } > {
 	try {
-		const page = await openPage();
+		const page = await openSharedPage( {
+			viewport: { width: 1280, height: 900 },
+			ignoreHTTPSErrors: true,
+		} );
 		try {
 			await page.goto( url, { waitUntil: 'load', timeout: 30000 } );
 			return await fn( page );
@@ -517,7 +552,7 @@ async function homeImageFrames( url: string ) {
 // styles: where the header sits after a scroll, the order of its menu and
 // title, the buttons' corners and colors, the headings' case, the footer's
 // text sizes and the palette's colors.
-async function homeStyles( url: string, siteName: string ) {
+export async function homeStyles( url: string, siteName: string ) {
 	return withHomePage( url, ( page ) =>
 		page.evaluate( async ( name ) => {
 			const visible = ( el: Element ) => {
@@ -676,9 +711,23 @@ async function homeStyles( url: string, siteName: string ) {
 			const pageWidth = document.documentElement.clientWidth;
 			const headerAllText = header instanceof HTMLElement ? header.innerText : '';
 			const footerAllText = footer instanceof HTMLElement ? footer.innerText : '';
+			// The body text's size: the median of the paragraphs outside the header and footer.
+			const bodySizes = [ ...document.querySelectorAll( 'p' ) ]
+				.filter(
+					( el ) =>
+						visible( el ) &&
+						( el.textContent ?? '' ).trim().length > 20 &&
+						! el.closest( 'header, footer' )
+				)
+				.map( ( el ) => parseFloat( getComputedStyle( el ).fontSize ) )
+				.sort( ( a, b ) => a - b );
+			const bodyFontSize = bodySizes.length
+				? bodySizes[ Math.floor( bodySizes.length / 2 ) ]
+				: null;
 			// Faults a visitor sees at a glance, in text of the page's own: text
-			// against the window's edge, too faint to read on its background, or
-			// painted over by another element on the first screen.
+			// against the window's edge, too faint to read on its background,
+			// painted over by another element on the first screen, or body text
+			// the size of a heading.
 			const faults: string[] = [];
 			// Any CSS color, as color(srgb …) and oklch() compute, read as sRGB by a canvas.
 			const pixel = document.createElement( 'canvas' ).getContext( '2d', {
@@ -872,6 +921,18 @@ async function homeStyles( url: string, siteName: string ) {
 					);
 			}
 			window.scrollTo( { top: 0, behavior: 'instant' } );
+			const bodySize = bodyFontSize ?? 16;
+			for ( const el of texts ) {
+				const fontSize = parseFloat( getComputedStyle( el ).fontSize );
+				// A quote block's paragraphs are a testimonial set large, as a design does.
+				if (
+					/^(P|LI)$/.test( el.tagName ) &&
+					! el.closest( 'blockquote' ) &&
+					( el.textContent ?? '' ).trim().length > 30 &&
+					fontSize > bodySize * 2.25
+				)
+					faults.push( `${ quote( el ) } is ${ fontSize }px, body text ${ bodySize }px` );
+			}
 			// Images on the first screen, as an img or a background, by their drawn width.
 			const firstScreenImages = [ ...document.querySelectorAll( 'body *' ) ]
 				.filter( ( el ) => {
@@ -904,6 +965,7 @@ async function homeStyles( url: string, siteName: string ) {
 				pageWidth,
 				headerAllText,
 				footerAllText,
+				bodyFontSize,
 				firstScreenImages,
 				faults,
 			};
@@ -958,14 +1020,15 @@ async function captureSiteOutcome(
 			outcome.parentThemeJson = readThemeText( parentDir )[ 'theme.json' ];
 			outcome.parentThemeFileList = Object.keys( hashFiles( parentDir ) ).sort();
 		}
-		const designPath = path.join( sitePath, 'DESIGN.md' );
-		outcome.designMd = existsSync( designPath ) ? readFileSync( designPath, 'utf8' ) : null;
-
+		const screenshot = path.join( artifactDir, `${ path.basename( sitePath ) }-home.jpg` );
 		const home = {
 			...( await renderHome( url ) ),
 			imageFrames: await homeImageFrames( url ),
 			styles: await homeStyles( url, site.name ),
 		};
+		outcome.homeScreenshot = ( await saveHomeScreenshot( url, screenshot ) )
+			? screenshot
+			: undefined;
 		if ( 'html' in home && home.html ) {
 			const file = path.join( artifactDir, `${ path.basename( sitePath ) }-home.html` );
 			writeFileSync( file, home.html );
@@ -983,6 +1046,19 @@ async function captureSiteOutcome(
 
 		// Every published page, template and part, validated by the site's own editor.
 		const invalid: Array< { id: number; type: string; slug: string; blocks: string[] } > = [];
+		const validate = async (
+			text: string,
+			editor: Parameters< typeof validateBlocks >[ 2 ],
+			entry: { id: number; type: string; slug: string }
+		) => {
+			const report = await validateBlocks( text, url, editor );
+			if ( report.invalidBlocks > 0 ) {
+				invalid.push( {
+					...entry,
+					blocks: report.results.filter( ( r ) => ! r.isValid ).map( ( r ) => r.blockName ),
+				} );
+			}
+		};
 		for ( const item of state.content as Array< {
 			id: number;
 			type: string;
@@ -990,15 +1066,11 @@ async function captureSiteOutcome(
 			content: string;
 		} > ) {
 			if ( ! item.content.includes( '<!-- wp:' ) ) continue;
-			const report = await validateBlocks( item.content, url );
-			if ( report.invalidBlocks > 0 ) {
-				invalid.push( {
-					id: item.id,
-					type: item.type,
-					slug: item.slug,
-					blocks: report.results.filter( ( r ) => ! r.isValid ).map( ( r ) => r.blockName ),
-				} );
-			}
+			await validate( item.content, blockEditorOf( item ), {
+				id: item.id,
+				type: item.type,
+				slug: item.slug,
+			} );
 		}
 		// A file as its WordPress.org release ships it is the theme author's, and
 		// may hold blocks of a plugin the site does not run.
@@ -1008,15 +1080,7 @@ async function captureSiteOutcome(
 			outcome.themeFiles as Record< string, string >
 		) ) {
 			if ( ! /^(templates|parts)\/.+\.html$/.test( file ) || released( file ) ) continue;
-			const report = await validateBlocks( text, url );
-			if ( report.invalidBlocks > 0 ) {
-				invalid.push( {
-					id: 0,
-					type: 'theme-file',
-					slug: file,
-					blocks: report.results.filter( ( r ) => ! r.isValid ).map( ( r ) => r.blockName ),
-				} );
-			}
+			await validate( text, 'site', { id: 0, type: 'theme-file', slug: file } );
 		}
 		outcome.invalidBlocks = invalid;
 	} catch ( error ) {
@@ -1067,10 +1131,7 @@ export async function captureTurnOutcome(
 	const created = [ ...after.values() ].filter( ( site ) => ! beforePaths.has( site.path ) );
 	const changed = ( site: SiteFingerprint ) => {
 		const now = after.get( site.path );
-		return (
-			( now?.mtimeMs ?? 0 ) > site.mtimeMs ||
-			now?.muPlugins.join( '\n' ) !== site.muPlugins.join( '\n' )
-		);
+		return now ? sitesChanged( [ site ], [ now ] ) : false;
 	};
 	const requestBefore = before.find( ( site ) => site.path === requestSitePath );
 	const others = before.filter( ( site ) => site.path !== requestSitePath );

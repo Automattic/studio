@@ -24,5 +24,6 @@ export const startSiteTool = defineTool(
 		promptSnippet: 'Start a stopped site',
 		title: () => __( 'Start a site' ),
 		annotations: LOCAL_CHANGE,
+		reportsChecks: true,
 	}
 );

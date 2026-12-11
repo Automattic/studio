@@ -337,11 +337,8 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		offer_new_chat: __( 'Offer a new chat' ),
 		site_connected_remote_sites: __( 'List connected remote sites' ),
 		scaffold_theme: __( 'Scaffold theme' ),
-		pick_design: __( 'Pick design' ),
-		present_design_options: __( 'Present design options' ),
-		inspect_design: __( 'Inspect design' ),
-		validate_blocks: __( 'Validate blocks' ),
 		take_screenshot: __( 'Take screenshot' ),
+		query_page: __( 'Query page' ),
 		generate_images: __( 'Generate images' ),
 		open_annotation_browser: __( 'Open annotation browser' ),
 		need_for_speed: __( 'Audit performance' ),
@@ -352,7 +349,6 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		domain_change: __( 'Change domain' ),
 		send_feedback: __( 'Send feedback' ),
 		AskUserQuestion: __( 'Ask user' ),
-		confirm_action: __( 'Ask for approval' ),
 		Read: __( 'Read' ),
 		Write: __( 'Write' ),
 		Edit: __( 'Edit' ),
@@ -361,8 +357,6 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		Grep: __( 'Search' ),
 		Ls: __( 'List' ),
 		Skill: __( 'Load skill' ),
-		Task: __( 'Run task' ),
-		TodoWrite: __( 'Update todo list' ),
 	};
 	return displayNames[ name ] ?? name;
 }
@@ -424,7 +418,6 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 	}
 	switch ( name ) {
 		case 'site_create':
-			return typeof input.name === 'string' ? input.name : '';
 		case 'site_info':
 		case 'site_start':
 		case 'site_stop':
@@ -441,15 +434,10 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 			return typeof input.host === 'string' ? input.host : '';
 		case 'AskUserQuestion':
 			return getAskUserDetail( input );
-		case 'confirm_action':
-			return typeof input.action === 'string' ? input.action : '';
-		case 'wpcom_request': {
-			const method = typeof input.method === 'string' ? input.method : '';
-			const path = typeof input.path === 'string' ? input.path : '';
-			return [ method, path ].filter( Boolean ).join( ' ' );
-		}
 		case 'wp_cli':
 			return typeof input.command === 'string' ? `wp ${ input.command }` : '';
+		case 'query_page':
+			return typeof input.url === 'string' ? input.url : '';
 		case 'domain_lookup':
 		case 'domain_change':
 			return [ input.action, input.domain ?? input.query ]
@@ -476,6 +464,9 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 			}
 			return __( 'inline content' );
 		case 'take_screenshot': {
+			if ( Array.isArray( input.url ) ) {
+				return input.url.join( ', ' );
+			}
 			const url = getInputString( input, 'url' );
 			if ( url ) {
 				return url;
@@ -487,8 +478,11 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 			const sitePath = getInputString( input, 'path' );
 			return sitePath && sitePath !== '/' ? `${ nameOrPath } ${ sitePath }` : nameOrPath;
 		}
-		case 'open_annotation_browser':
-			return typeof input.url === 'string' ? input.url : '';
+		case 'open_annotation_browser': {
+			const nameOrPath = getInputString( input, 'nameOrPath' );
+			const page = getInputString( input, 'page' );
+			return page && page !== '/' ? `${ nameOrPath } ${ page }` : nameOrPath;
+		}
 		case 'generate_images': {
 			const count = Array.isArray( input.images ) ? input.images.length : 0;
 			return count > 0 ? sprintf( _n( '%d image', '%d images', count ), count ) : '';

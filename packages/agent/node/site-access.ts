@@ -1,4 +1,4 @@
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { HostSite, StudioAgentHost, WpCliOutput } from '@studio/agent/node/host';
 import type { PageSignIn } from '@studio/agent/node/pages';
@@ -14,6 +14,7 @@ export interface SiteAccess {
 	path: string;
 	url: string;
 	files: {
+		list( folder: string ): Promise< string[] >;
 		read( file: string ): Promise< Buffer >;
 		write( file: string, content: string | Uint8Array ): Promise< void >;
 		mkdir( folder: string ): Promise< void >;
@@ -44,6 +45,7 @@ function localSite( host: StudioAgentHost, site: HostSite ): SiteAccess {
 		path: site.path,
 		url: site.url,
 		files: {
+			list: ( folder ) => readdir( resolve( folder ), { recursive: true } ),
 			read: ( file ) => readFile( resolve( file ) ),
 			write: async ( file, content ) => {
 				await mkdir( path.dirname( resolve( file ) ), { recursive: true } );

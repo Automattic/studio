@@ -1,4 +1,3 @@
-import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { VisuallyHidden } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
@@ -6,7 +5,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { useConnector } from '@/data/core';
 import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
 import { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
-import { useSiteDesign } from '@/data/queries/use-site-design';
+import { useGlobalStyles } from '@/data/queries/use-global-styles';
 import {
 	useIsSiteStarting,
 	useIsSiteStopping,
@@ -158,7 +157,7 @@ function SitePreviewContent( {
 		onPathChange,
 		active: ! inactive,
 	} );
-	const siteDesign = useSiteDesign( site );
+	const globalStyles = useGlobalStyles( site );
 	const onDesignReady = useCallback(
 		( inspectorReady: boolean ) => patchSurface( 'design', { inspectorReady } ),
 		[ patchSurface ]
@@ -561,15 +560,15 @@ function SitePreviewContent( {
 									<SurfaceLayer key={ key } active={ active } design>
 										{ /* The view waits for the site's font stylesheet; only this pane should. */ }
 										<Suspense fallback={ null }>
-											{ siteDesign.isPending ||
-											( siteDesign.isFetching && ! siteDesign.data ) ? null : (
+											{ globalStyles.isPending ||
+											( globalStyles.isFetching && ! globalStyles.data ) ? null : (
 												<DesignSystemView
 													siteId={ site.id }
-													siteDesign={ siteDesign.data ?? null }
+													globalStyles={ globalStyles.data ?? null }
 													onReadyChange={ onDesignReady }
-													error={ siteDesign.error }
-													onRetry={ () => void siteDesign.refetch() }
-													retrying={ siteDesign.isFetching }
+													error={ globalStyles.error }
+													onRetry={ () => void globalStyles.refetch() }
+													retrying={ globalStyles.isFetching }
 													active={ active && ! inactive && ! collapsed }
 													tool={ annotationTools.tool }
 													clearSelection={ annotationTools.clearSelection }
@@ -849,11 +848,7 @@ export function SitePreview( props: SitePreviewProps ) {
 				? requested
 				: current.notes.find( ( note ) => note.id === current.editingId );
 			if ( ! note ) return;
-			const path = note.email
-				? EMAIL_PREVIEW_PATH
-				: note.path === 'DESIGN.md'
-				? DESIGN_SYSTEM_PREVIEW_PATH
-				: note.path ?? '/';
+			const path = note.email ? EMAIL_PREVIEW_PATH : note.path ?? '/';
 			const match = workspace.tabs.find( ( tab ) => tab.path === path );
 			if ( match ) select( match.id );
 			else navigate( workspace.selectedId, path );

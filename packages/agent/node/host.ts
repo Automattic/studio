@@ -1,3 +1,4 @@
+import type { RemoteHost } from './remote-hosts';
 import type { SiteInfo } from './types';
 import type { ImageGenerator } from '@studio/agent/node/image-generation';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
@@ -25,7 +26,7 @@ import type {
 	SiteDomain,
 } from '@studio/providers';
 
-type ProgressCallback = ( message: string, update?: boolean ) => void;
+export type ProgressCallback = ( message: string, update?: boolean ) => void;
 
 // A local site as the agent's tools see it.
 export interface HostSite {
@@ -35,6 +36,16 @@ export interface HostSite {
 	url: string;
 	phpVersion: string;
 	adminPassword?: string;
+	// WordPress logs PHP errors to wp-content/debug.log (WP_DEBUG_LOG).
+	enableDebugLog?: boolean;
+}
+
+/** A process to spawn: its binary, arguments, directory and environment. */
+interface WpCliProcess {
+	command: string;
+	args: string[];
+	cwd: string;
+	env: Record< string, string | undefined >;
 }
 
 export interface WpCliOutput {
@@ -75,8 +86,28 @@ interface HostSites {
 		mode: 'full' | 'db',
 		onProgress: ProgressCallback
 	): Promise< void >;
-	// `signal` stops the command while it runs.
 	wpCli( site: HostSite, args: string[], signal?: AbortSignal ): Promise< WpCliOutput >;
+	/**
+	 * The process `studio wp` runs for the arguments after `wp`, given in
+	 * folder `cwd` with environment `env`, for the agent's shell to run
+	 * itself; it rejects with why it does not run.
+	 */
+	wpCliProcess?(
+		cwd: string,
+		argv: string[],
+		env: Record< string, string | undefined >
+	): Promise< WpCliProcess >;
+	/**
+	 * What `studio wp` gives for the arguments after `wp`, given in folder
+	 * `cwd` with environment `env` and no input, run on a WordPress the host
+	 * keeps loaded; undefined where the host runs that command in a process
+	 * of its own.
+	 */
+	wpCliLoaded?(
+		cwd: string,
+		argv: string[],
+		env: Record< string, string | undefined >
+	): Promise< WpCliOutput | undefined >;
 }
 
 // Preview sites: temporary WordPress.com copies of a local site.
@@ -209,6 +240,9 @@ export interface StudioAgentHost {
 
 	sites: HostSites;
 	previews: HostPreviews;
+	// The hosts besides this computer that the user's sites are on, by id.
+	remoteHosts: Record< string, RemoteHost >;
+	// Publishing local sites to remote sites, and pulling them back, on every provider.
 	sync: HostSync;
 	wpcom: HostWpcom;
 	domains: HostDomains;
@@ -218,7 +252,7 @@ export interface StudioAgentHost {
 	// that need it.
 
 	// A Studio UI shows the conversation: tool results show in it as chat
-	// artifacts, and refresh_browser is offered.
+	// artifacts.
 	ui?: StudioAgentUi;
 	// Where images the agent makes, such as screenshots, are saved; a temporary
 	// folder when absent or null.
@@ -228,6 +262,9 @@ export interface StudioAgentHost {
 	// Image generation through a connected provider that offers it, or nothing
 	// when none does: generate_images and the imagery prompt sections.
 	imageGenerator?(): Promise< ImageGenerator | undefined >;
+	// Blocks Engine's PHP transformer, which convert_to_blocks runs in a site's
+	// WordPress: the file that loads it, and its version. Installed on first use.
+	blocksEngine?(): Promise< { bootstrap: string; version: string } >;
 	// Opens a live site, as `<provider>:<id>`, whose provider lets the agent change it with WP-CLI
 	// and its files; nothing for another provider's. The file tools and the tools that change a site then work there.
 	openLiveSite?( remoteSite: string ): Promise< LiveSiteAccess | undefined >;

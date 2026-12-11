@@ -68,15 +68,9 @@ To give the agent instructions for every new chat, across all your sites, add th
 
 ### Designing a site
 
-When you ask the agent to build a site, it first offers four looks, then four layouts shown in the look you picked. It skips these questions when your request already describes a design. Your choice is saved as `DESIGN.md` in the site’s root folder, and later chats and other coding agents follow it. Fonts chosen in `DESIGN.md` are self-hosted on the site.
+When you ask WordPress Studio Code to build a site, it designs a block theme from your request: its colors, fonts and spacing go in the theme’s `theme.json`, and its layout in the theme’s templates and parts. Fonts from Google Fonts are downloaded into the theme, so the site serves its own. A theme WordPress Studio Code makes gets a thumbnail of its design in **Appearance → Themes**.
 
-![WordPress Studio Code asking “Which look should I build?” for a slow-fashion journal called Moire, with four looks drawn as design boards (Dia journal, Quiet linen, Monochrome atelier, and Deep wool), Show other options, and the Skip and Done buttons.](../../../../screenshots/images/design-looks.webp)
-
-To review the design system, click **New tab** (**+**) above the site preview and choose **Design System**. It shows the colors, type scale, spacing and corners, components, and guidelines from `DESIGN.md`. You can also choose **Tools → Design System** from the site menu, or click the link when the agent mentions the design system in a chat.
-
-If the theme’s `theme.json` no longer matches `DESIGN.md`, WordPress Studio lists each difference. Choose **Use DESIGN.md** or **Keep theme.json** for each one, or **Apply all from DESIGN.md**.
-
-![The Design System view in the site preview of the Moire journal: its name and tagline, Poppins type styles, and a dark brown, golden yellow, and pale yellow color palette, with a note that theme.json matches DESIGN.md.](../../../../screenshots/images/design-system.webp)
+To review the design system, click **New tab** (**+**) above the site preview and choose **Design System**, or choose **Tools → Design System** from the site menu. It shows the type, colors, type scale, components, and spacing and corners that the site’s block theme sets in its Styles. Annotate any part of it to ask WordPress Studio Code for a change.
 
 The agent can also make images for your site. See [Image generation in WordPress Studio Code](https://wordpress.studio/docs/studio-code/image-generation/).
 

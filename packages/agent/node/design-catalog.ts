@@ -1,131 +1,200 @@
-import { parse } from 'yaml';
-import { skillFiles } from './skills';
+/// <reference types="vite/client" />
 
-export type DesignCatalogKind = 'directions' | 'layouts';
-
+/**
+ * Trunk's design catalogs: artistic directions (a site's look) and layout
+ * concepts (its page structure), one markdown file per entry. A new block
+ * theme gets looks to choose from and a layout, drawn at random, so one site
+ * differs from the next.
+ */
 export interface DesignEntry {
 	name: string;
 	description: string;
 	details: string;
+	/** A look's theme.json values: its palette, the colors' roles, and its type. */
+	theme?: LookTheme;
 }
 
-// One markdown file per entry: `title` and `description` in the frontmatter
-// are shown to the agent when choosing; the body is only returned for drawn
-// entries.
-export const DESIGN_CATALOGS: Record<
-	DesignCatalogKind,
-	{ folder: string; placeholder: string; label: string }
-> = {
-	directions: {
-		folder: 'artistic-directions',
-		placeholder: '{{direction-index}}',
-		label: 'Artistic direction',
-	},
-	layouts: { folder: 'layouts', placeholder: '{{layout-index}}', label: 'Layout concept' },
+interface LookType {
+	/** A CSS font family list, the font first. */
+	font: string;
+	size: string;
+	lineHeight: string;
+	weight?: string;
+	letterSpacing?: string;
+	textTransform?: string;
+}
+
+export interface LookTheme {
+	/** Color names to hex values; the roles name colors of it. */
+	palette: Record< string, string >;
+	background: string;
+	text: string;
+	button: string;
+	buttonText: string;
+	link: string;
+	headings: LookType;
+	body: LookType;
+}
+
+// The files' text, bundled with the code.
+const files = {
+	directions: import.meta.glob< string >( './design-catalog/directions/*.md', {
+		query: '?raw',
+		import: 'default',
+		eager: true,
+	} ),
+	layouts: import.meta.glob< string >( './design-catalog/layouts/*.md', {
+		query: '?raw',
+		import: 'default',
+		eager: true,
+	} ),
 };
 
-export const DESIGN_CATALOG_KINDS = Object.keys( DESIGN_CATALOGS ) as DesignCatalogKind[];
-export const DESIGN_OPTIONS = 4;
-export const MAX_CHOSEN_LAYOUTS = 2;
-
-const cachedCatalogs = new Map< DesignCatalogKind, DesignEntry[] >();
-
-function parseDesignEntry( contents: string ): DesignEntry | null {
+function parseEntry( contents: string ): DesignEntry | undefined {
 	const match = contents.match( /^---\n([\s\S]*?)\n---\n([\s\S]*)$/ );
-	if ( ! match ) return null;
-	const { title, description } = parse( match[ 1 ] ) ?? {};
-	const details = match[ 2 ].trim();
-	if ( ! title || ! description || ! details ) return null;
-	return { name: String( title ), description: String( description ), details };
+	// Each frontmatter value is a JSON string.
+	const field = ( key: string ) => {
+		const value = match?.[ 1 ].match( new RegExp( `^${ key }: (".*")$`, 'm' ) )?.[ 1 ];
+		return value ? String( JSON.parse( value ) ) : undefined;
+	};
+	const [ title, description ] = [ field( 'title' ), field( 'description' ) ];
+	const theme = match?.[ 1 ].match( /^theme: (\{.*\})$/m )?.[ 1 ];
+	// The body says what to build; its Avoid line, a list of what to leave out,
+	// stays in the catalog.
+	const details = match?.[ 2 ]
+		.split( '\n' )
+		.filter( ( line ) => ! /^(\*\*)?Avoid(\*\*)?:/.test( line ) )
+		.join( '\n' )
+		.trim();
+	return title && description && details
+		? { name: title, description, details, ...( theme && { theme: JSON.parse( theme ) } ) }
+		: undefined;
 }
 
-export function loadDesignCatalog( kind: DesignCatalogKind ): DesignEntry[] {
-	const cached = cachedCatalogs.get( kind );
-	if ( cached ) return cached;
-	const entries = skillFiles( 'visual-design', DESIGN_CATALOGS[ kind ].folder )
-		.filter( ( [ file ] ) => file.endsWith( '.md' ) && file !== 'README.md' )
-		.flatMap( ( [ , contents ] ) => parseDesignEntry( contents ) ?? [] );
-	cachedCatalogs.set( kind, entries );
-	return entries;
+export function designCatalog( kind: 'directions' | 'layouts' ): DesignEntry[] {
+	return Object.entries( files[ kind ] )
+		.filter( ( [ file ] ) => ! file.endsWith( '/README.md' ) )
+		.sort( ( [ a ], [ b ] ) => a.localeCompare( b ) )
+		.map( ( [ , contents ] ) => parseEntry( contents ) )
+		.filter( ( entry ): entry is DesignEntry => !! entry );
 }
 
-function shuffle< T >( items: T[], random: () => number ): T[] {
-	const result = [ ...items ];
-	for ( let i = result.length - 1; i > 0; i-- ) {
-		const j = Math.floor( random() * ( i + 1 ) );
-		[ result[ i ], result[ j ] ] = [ result[ j ], result[ i ] ];
-	}
-	return result;
-}
+// The looks a new theme gets to choose from.
+const LOOK_OPTIONS = 3;
 
-export function renderDesignCatalogIndex( body: string ): string {
-	for ( const kind of DESIGN_CATALOG_KINDS ) {
-		const { placeholder } = DESIGN_CATALOGS[ kind ];
-		if ( ! body.includes( placeholder ) ) continue;
-		const rendered = loadDesignCatalog( kind )
-			.map( ( entry ) => `- **${ entry.name }** — ${ entry.description }` )
-			.join( '\n' );
-		// A function replacer: descriptions may contain `$` sequences that a
-		// string replacement would expand.
-		body = body.replace( placeholder, () => rendered );
-	}
-	return body;
-}
-
-export function findDesignEntry( kind: DesignCatalogKind, name: string ): DesignEntry | undefined {
-	const wanted = name.trim().toLowerCase();
-	return loadDesignCatalog( kind ).find( ( entry ) => entry.name.toLowerCase() === wanted );
-}
-
-export interface DesignDrawRequest {
-	kind: DesignCatalogKind;
-	count: number;
-	chosen?: string[];
-	shown?: string[];
-}
-
-function findChosenEntry( kind: DesignCatalogKind, name: string ): DesignEntry {
-	const entry = findDesignEntry( kind, name );
-	if ( ! entry ) {
-		throw new Error(
-			`"${ name }" is not a catalog ${ DESIGN_CATALOGS[
-				kind
-			].label.toLowerCase() }. Pass catalog names verbatim; if the brief asks for something the catalog lacks, skip this draw and design it from the brief. Catalog: ${ loadDesignCatalog(
-				kind
-			)
-				.map( ( e ) => e.name )
-				.join( ', ' ) }`
+/**
+ * Different looks to choose from and one layout, drawn at random; the look
+ * named `first`, when the catalog has it, comes first.
+ */
+export function drawDesign( random: () => number = Math.random, first?: string ) {
+	const draw = ( entries: DesignEntry[], count: number ) =>
+		Array.from(
+			{ length: Math.min( count, entries.length ) },
+			() => entries.splice( Math.floor( random() * entries.length ), 1 )[ 0 ]
 		);
-	}
-	return entry;
-}
-
-export function drawDesignEntries(
-	{ kind, count, chosen = [], shown = [] }: DesignDrawRequest,
-	random: () => number = Math.random
-): DesignEntry[] {
-	const picked = [ ...new Set( chosen.map( ( name ) => findChosenEntry( kind, name ) ) ) ];
-	const unseen = loadDesignCatalog( kind ).filter( ( entry ) => ! shown.includes( entry.name ) );
-	const seen = picked.filter( ( entry ) => ! unseen.includes( entry ) );
-	if ( seen.length ) {
-		throw new Error(
-			`Already shown to the user: ${ seen
-				.map( ( entry ) => entry.name )
-				.join( ', ' ) }. Choose others.`
-		);
-	}
-	if ( kind === 'directions' ) {
-		if ( picked.length < count ) {
-			throw new Error(
-				`Pass ${ count } in chosen, each with a reason: every artistic direction is yours to pick, none is drawn at random.`
-			);
-		}
-		return picked.slice( 0, count );
-	}
-	const kept = picked.slice( 0, Math.min( count, MAX_CHOSEN_LAYOUTS ) );
-	const drawn = shuffle(
-		unseen.filter( ( entry ) => ! kept.includes( entry ) ),
-		random
+	const directions = designCatalog( 'directions' );
+	const named = directions.findIndex(
+		( look ) => look.name.toLowerCase() === first?.trim().toLowerCase()
 	);
-	return shuffle( [ ...kept, ...drawn.slice( 0, count - kept.length ) ], random );
+	const chosen = named < 0 ? [] : directions.splice( named, 1 );
+	return {
+		looks: [ ...chosen, ...draw( directions, LOOK_OPTIONS - chosen.length ) ],
+		layout: draw( designCatalog( 'layouts' ), 1 )[ 0 ],
+	};
+}
+
+/**
+ * A look as theme.json settings and styles: its colors as palette presets
+ * named by role, as Twenty Twenty-Five names them (base, contrast, accent-N),
+ * so retuning a color keeps its slug true; its fonts as font family presets,
+ * whose files Studio fetches; a type scale from the look's body size to its
+ * h1 size, and a spacing scale, with Twenty Twenty-Five's slugs; and the
+ * colors and type of the page, its headings, links and buttons, and the
+ * site title, by those presets.
+ */
+export function lookThemeJson( theme: LookTheme ) {
+	const names = Object.keys( theme.palette );
+	const accents = names.filter( ( name ) => name !== theme.background && name !== theme.text );
+	const slugOf = ( name: string ) =>
+		name === theme.background
+			? 'base'
+			: name === theme.text
+			? 'contrast'
+			: `accent-${ accents.indexOf( name ) + 1 }`;
+	const color = ( name: string ) => `var:preset|color|${ slugOf( name ) }`;
+	const fonts = [ ...new Set( [ theme.headings.font, theme.body.font ] ) ];
+	const fontSlug = ( font: string ) =>
+		fonts.length === 1 ? 'body' : font === theme.headings.font ? 'heading' : 'body';
+	const type = ( { font, size, lineHeight, weight, letterSpacing, textTransform }: LookType ) => ( {
+		fontFamily: `var:preset|font-family|${ fontSlug( font ) }`,
+		fontSize: size,
+		lineHeight,
+		...( weight && { fontWeight: weight } ),
+		...( letterSpacing && { letterSpacing } ),
+		...( textTransform && { textTransform } ),
+	} );
+	const { fontSize: display, ...heading } = type( theme.headings );
+	const fontSizes = [
+		[ 'small', 'Small', '0.875rem' ],
+		[ 'medium', 'Medium', theme.body.size ],
+		[ 'large', 'Large', 'clamp(1.25rem, 2vw, 1.5rem)' ],
+		[ 'x-large', 'Extra Large', 'clamp(1.5rem, 3vw, 2.25rem)' ],
+		[ 'xx-large', 'Extra Extra Large', 'clamp(2rem, 4.5vw, 3.5rem)' ],
+		[ 'display', 'Display', display ],
+	].map( ( [ slug, name, size ] ) => ( { slug, name, size } ) );
+	const spacingSizes = [
+		[ '20', '2X-Small', '0.5rem' ],
+		[ '30', 'X-Small', '1rem' ],
+		[ '40', 'Small', 'clamp(1.5rem, 2.5vw, 2rem)' ],
+		[ '50', 'Medium', 'clamp(2rem, 4vw, 3rem)' ],
+		[ '60', 'Large', 'clamp(3rem, 6vw, 4.5rem)' ],
+		[ '70', 'X-Large', 'clamp(4rem, 8vw, 6.5rem)' ],
+		[ '80', '2X-Large', 'clamp(5.5rem, 11vw, 9rem)' ],
+	].map( ( [ slug, name, size ] ) => ( { slug, name, size } ) );
+	const sized = ( slug: string ) => ( {
+		typography: { fontSize: `var:preset|font-size|${ slug }` },
+	} );
+	return {
+		settings: {
+			color: {
+				palette: [ theme.background, theme.text, ...accents ].map( ( name ) => ( {
+					slug: slugOf( name ),
+					name,
+					color: theme.palette[ name ],
+				} ) ),
+			},
+			typography: {
+				fontFamilies: fonts.map( ( font ) => ( {
+					slug: fontSlug( font ),
+					name: font.split( ',' )[ 0 ],
+					fontFamily: font,
+				} ) ),
+				fontSizes,
+			},
+			spacing: { defaultSpacingSizes: false, spacingSizes },
+		},
+		styles: {
+			color: { background: color( theme.background ), text: color( theme.text ) },
+			typography: { ...type( theme.body ), fontSize: 'var:preset|font-size|medium' },
+			elements: {
+				heading: { typography: heading },
+				h1: sized( 'display' ),
+				h2: sized( 'xx-large' ),
+				h3: sized( 'x-large' ),
+				h4: sized( 'large' ),
+				h5: sized( 'medium' ),
+				h6: sized( 'small' ),
+				link: { color: { text: color( theme.link ) } },
+				button: {
+					color: { background: color( theme.button ), text: color( theme.buttonText ) },
+				},
+			},
+			blocks: {
+				'core/site-title': {
+					typography: { ...heading, fontSize: 'var:preset|font-size|large' },
+					elements: { link: { typography: { textDecoration: 'none' } } },
+				},
+			},
+		},
+	};
 }

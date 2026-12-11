@@ -51,3 +51,52 @@ $write( "/*!40014 SET FOREIGN_KEY_CHECKS=1 */;\\n" );
 if ( ! fflush( $out ) || ! fclose( $out ) ) {
 	WP_CLI::error( 'Could not finish writing the database backup.' );
 }`;
+
+// Runs SQL from STUDIO_FILE or stdin, one statement at a time, and stops at the first failure. A semicolon
+// ends a statement only outside quotes, since content often has one inside.
+export const IMPORT_SQL = `ini_set( 'display_errors', 'stderr' );
+global $wpdb;
+$db = $wpdb->dbh;
+if ( ! $db instanceof mysqli ) {
+	WP_CLI::error( 'Studio can’t import into this database without the mysql client.' );
+}
+$run = function ( $sql ) use ( $db ) {
+	if ( '' !== trim( $sql ) && ! mysqli_query( $db, $sql ) ) {
+		WP_CLI::error( mysqli_error( $db ) );
+	}
+};
+$run( 'SET FOREIGN_KEY_CHECKS=0' );
+$in = fopen( getenv( 'STUDIO_FILE' ) ?: 'php://stdin', 'rb' );
+if ( ! $in ) {
+	WP_CLI::error( 'Could not open the database backup.' );
+}
+$statement = '';
+$quote = '';
+while ( false !== ( $line = fgets( $in ) ) ) {
+	if ( '' === $quote && '' === trim( $statement ) && preg_match( '/^\\s*(--|#|$)/', $line ) ) {
+		continue;
+	}
+	$length = strlen( $line );
+	$start = 0;
+	for ( $i = 0; $i < $length; $i++ ) {
+		$i += strcspn( $line, '' === $quote ? "'\\"\`;" : $quote . '\\\\', $i );
+		if ( $i >= $length ) {
+			break;
+		}
+		$char = $line[ $i ];
+		if ( '\\\\' === $char ) {
+			$i++;
+		} elseif ( '' !== $quote ) {
+			$quote = $char === $quote ? '' : $quote;
+		} elseif ( ';' === $char ) {
+			$run( $statement . substr( $line, $start, $i - $start ) );
+			$statement = '';
+			$start = $i + 1;
+		} else {
+			$quote = $char;
+		}
+	}
+	$statement .= substr( $line, $start );
+}
+$run( $statement );
+$run( 'SET FOREIGN_KEY_CHECKS=1' );`;

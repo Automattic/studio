@@ -1,4 +1,4 @@
-import { EXPORT_SQL } from '../mysql-export';
+import { EXPORT_SQL, IMPORT_SQL } from '../mysql-backup';
 import { shellQuote } from './shell';
 
 /*
@@ -6,52 +6,6 @@ import { shellQuote } from './shell';
  * the MySQL client goes through WordPress's own database connection, and tar and gzip through PHP's
  * streams. Warnings go to stderr, so they can't end up in what a script writes to stdout.
  */
-
-// Runs the SQL on stdin, one statement at a time, and stops at the first one that fails. A semicolon
-// ends a statement only outside quotes, since content often has one inside.
-const IMPORT_SQL = `ini_set( 'display_errors', 'stderr' );
-global $wpdb;
-$db = $wpdb->dbh;
-if ( ! $db instanceof mysqli ) {
-	WP_CLI::error( 'Studio can’t import into this database without the mysql client.' );
-}
-$run = function ( $sql ) use ( $db ) {
-	if ( '' !== trim( $sql ) && ! mysqli_query( $db, $sql ) ) {
-		WP_CLI::error( mysqli_error( $db ) );
-	}
-};
-$run( 'SET FOREIGN_KEY_CHECKS=0' );
-$in = fopen( 'php://stdin', 'rb' );
-$statement = '';
-$quote = '';
-while ( false !== ( $line = fgets( $in ) ) ) {
-	if ( '' === $quote && '' === trim( $statement ) && preg_match( '/^\\s*(--|#|$)/', $line ) ) {
-		continue;
-	}
-	$length = strlen( $line );
-	$start = 0;
-	for ( $i = 0; $i < $length; $i++ ) {
-		$i += strcspn( $line, '' === $quote ? "'\\"\`;" : $quote . '\\\\', $i );
-		if ( $i >= $length ) {
-			break;
-		}
-		$char = $line[ $i ];
-		if ( '\\\\' === $char ) {
-			$i++;
-		} elseif ( '' !== $quote ) {
-			$quote = $char === $quote ? '' : $quote;
-		} elseif ( ';' === $char ) {
-			$run( $statement . substr( $line, $start, $i - $start ) );
-			$statement = '';
-			$start = $i + 1;
-		} else {
-			$quote = $char;
-		}
-	}
-	$statement .= substr( $line, $start );
-}
-$run( $statement );
-$run( 'SET FOREIGN_KEY_CHECKS=1' );`;
 
 // Unpacks the .tar.gz STUDIO_ARCHIVE into the folder STUDIO_TO: its folders and files, with the long
 // names of PAX and GNU headers.
@@ -206,7 +160,7 @@ studio_export() {
 # Runs the SQL on stdin.
 studio_import() {
 	if studio_has mysql || studio_has mariadb; then studio_wp db import -
-	else studio_wp eval ${ shellQuote( IMPORT_SQL ) }; fi
+	else STUDIO_FILE= studio_wp eval ${ shellQuote( IMPORT_SQL ) }; fi
 }
 # Unpacks the .tar.gz into the folder.
 studio_untar() {

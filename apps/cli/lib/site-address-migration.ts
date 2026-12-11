@@ -3,7 +3,7 @@ import path from 'node:path';
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
-import { EXPORT_SQL } from '@studio/providers/mysql-export';
+import { EXPORT_SQL, IMPORT_SQL } from '@studio/providers/mysql-backup';
 import { __, sprintf } from '@wordpress/i18n';
 import { runWpCliCommand } from './run-wp-cli-command';
 import { summarizeWpCliStderr } from './wp-cli-stderr';
@@ -45,9 +45,9 @@ export async function backUpSiteDatabase( site: ConfigSite ): Promise< DatabaseB
 	const folder = await mkdtemp( path.join( backupRoot, 'backup-' ) );
 	const failureMessage = __( 'Could not back up the site database.' );
 	try {
-		const { sqliteFile, hasDumpClient } = parseJsonFromPhpOutput< {
+		const { sqliteFile, hasSqlClients } = parseJsonFromPhpOutput< {
 			sqliteFile: string | null;
-			hasDumpClient: boolean;
+			hasSqlClients: boolean;
 		} >(
 			await runDatabaseCommand(
 				site,
@@ -55,7 +55,9 @@ export async function backUpSiteDatabase( site: ConfigSite ): Promise< DatabaseB
 					'eval',
 					String.raw`echo wp_json_encode( array(
 						'sqliteFile' => defined( 'FQDB' ) ? FQDB : null,
-						'hasDumpClient' => ! defined( 'FQDB' ) && (bool) \WP_CLI\Utils\get_sql_dump_command(),
+						'hasSqlClients' => ! defined( 'FQDB' )
+							&& (bool) \WP_CLI\Utils\get_sql_dump_command()
+							&& (bool) \WP_CLI\Utils\get_mysql_binary_path(),
 					) );`,
 				],
 				failureMessage
@@ -76,7 +78,7 @@ export async function backUpSiteDatabase( site: ConfigSite ): Promise< DatabaseB
 			throw new LoggerError( failureMessage );
 		}
 		const backupFile = path.join( folder, 'backup.sql' );
-		if ( hasDumpClient ) {
+		if ( hasSqlClients ) {
 			await runDatabaseCommand(
 				site,
 				[
@@ -95,7 +97,7 @@ export async function backUpSiteDatabase( site: ConfigSite ): Promise< DatabaseB
 				STUDIO_TABLES: tables,
 			} );
 		}
-		return { folder };
+		return { folder, phpDump: ! hasSqlClients };
 	} catch ( error ) {
 		await discardSiteDatabaseBackup( { folder } ).catch( console.error );
 		throw new LoggerError( failureMessage, error );
@@ -107,11 +109,15 @@ export async function restoreSiteDatabase( site: ConfigSite, backup: DatabaseBac
 		await copySqliteDatabase( path.join( backup.folder, 'backup.sqlite' ), backup.sqliteFile );
 		return;
 	}
-	await runDatabaseCommand(
-		site,
-		[ 'db', 'import', path.join( backup.folder, 'backup.sql' ) ],
-		__( 'Could not restore the site database.' )
-	);
+	const backupFile = path.join( backup.folder, 'backup.sql' );
+	const failureMessage = __( 'Could not restore the site database.' );
+	if ( backup.phpDump ) {
+		await runDatabaseCommand( site, [ 'eval', IMPORT_SQL ], failureMessage, {
+			STUDIO_FILE: backupFile,
+		} );
+	} else {
+		await runDatabaseCommand( site, [ 'db', 'import', backupFile ], failureMessage );
+	}
 }
 
 export async function discardSiteDatabaseBackup( backup: DatabaseBackup ) {

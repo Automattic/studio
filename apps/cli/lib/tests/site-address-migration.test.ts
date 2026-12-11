@@ -14,7 +14,7 @@ vi.mock( '../run-wp-cli-command', async ( importOriginal ) => ( {
 
 afterEach( () => vi.unstubAllEnvs() );
 
-it( 'exports through PHP when the MySQL dump client is unavailable', async () => {
+it( 'exports and restores through PHP when the MySQL clients are unavailable', async () => {
 	const configDir = await mkdtemp( path.join( tmpdir(), 'studio-port-mysql-' ) );
 	vi.stubEnv( 'DEV_CONFIG_DIR', configDir );
 	const site: ConfigSite = {
@@ -33,7 +33,7 @@ it( 'exports through PHP when the MySQL dump client is unavailable', async () =>
 		),
 	} );
 	vi.mocked( runWpCliCommand )
-		.mockResolvedValueOnce( ok( '{"sqliteFile":null,"hasDumpClient":false}' ) )
+		.mockResolvedValueOnce( ok( '{"sqliteFile":null,"hasSqlClients":false}' ) )
 		.mockResolvedValueOnce( ok( 'wp_posts,wp_options' ) )
 		.mockResolvedValueOnce( ok() )
 		.mockResolvedValueOnce( ok() );
@@ -53,8 +53,8 @@ it( 'exports through PHP when the MySQL dump client is unavailable', async () =>
 		expect( runWpCliCommand ).toHaveBeenNthCalledWith(
 			4,
 			site,
-			[ 'db', 'import', backupFile, '--skip-plugins', '--skip-themes' ],
-			expect.anything()
+			[ 'eval', expect.stringContaining( 'mysqli_query' ), '--skip-plugins', '--skip-themes' ],
+			expect.objectContaining( { env: { STUDIO_FILE: backupFile } } )
 		);
 	} finally {
 		await rm( configDir, { recursive: true, force: true } );

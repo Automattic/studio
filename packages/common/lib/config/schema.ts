@@ -123,7 +123,13 @@ export const configSiteSchema = siteDetailsSchema
 			.object( {
 				wasRunning: z.boolean(),
 				hostsDomain: z.string().nullable().optional(),
-				database: z.object( { folder: z.string(), sqliteFile: z.string().optional() } ).optional(),
+				database: z
+					.object( {
+						folder: z.string(),
+						sqliteFile: z.string().optional(),
+						phpDump: z.boolean().optional(),
+					} )
+					.optional(),
 			} )
 			.optional(),
 		sortOrder: optional( z.number() ),

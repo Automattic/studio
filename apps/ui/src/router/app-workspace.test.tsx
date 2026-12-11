@@ -614,6 +614,33 @@ describe( 'Studio workspace', () => {
 		expect( getLayoutControl( 'chat' ) ).toBeVisible();
 	} );
 
+	it( 'opens Publish from the sidebar for the last previewed site in a standalone chat', async () => {
+		const { history, user } = setup( {
+			path: '/sites/one/new',
+			sites: [ site( { running: true } ) ],
+			sessions: [
+				chat( {
+					id: 'standalone-chat',
+					title: 'Standalone chat',
+					ownerSiteId: undefined,
+					ownerSitePath: undefined,
+				} ),
+			],
+		} );
+		await findLayoutControl( 'split' );
+
+		await user.click( await screen.findByRole( 'button', { name: 'Standalone chat' } ) );
+		await waitFor( () => {
+			expect( history.location.pathname ).toBe( '/sessions/standalone-chat' );
+			expect( screen.queryByRole( 'button', { name: 'Publish…' } ) ).not.toBeInTheDocument();
+		} );
+
+		await user.click( screen.getByRole( 'button', { name: 'Actions for My site' } ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Publish' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Publish' } ) ).toBeVisible();
+		expect( history.location.pathname ).toBe( '/sites/one/new' );
+	} );
+
 	it( 'keeps an established header during a background site refresh', async () => {
 		const { connector, queryClient } = setup( { sites: [ site( { running: true } ) ] } );
 		const share = await screen.findByRole( 'button', { name: 'Publish…' } );

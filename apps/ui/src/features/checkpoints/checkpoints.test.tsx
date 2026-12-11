@@ -172,6 +172,11 @@ describe( 'a site’s Checkpoints settings', () => {
 	];
 
 	it( 'lists each checkpoint with where it came from', async () => {
+		const withoutMessage = makeCheckpoint( {
+			id: 'no-message',
+			origin: { kind: 'prompt' },
+			createdAt: '2026-06-04T14:24:00.000Z',
+		} );
 		const unnamed = makeCheckpoint( {
 			id: 'unnamed',
 			origin: { kind: 'manual' },
@@ -183,7 +188,7 @@ describe( 'a site’s Checkpoints settings', () => {
 			createdAt: '2026-06-04T15:00:00.000Z',
 		} );
 		const { connector } = setup(
-			{ checkpoints: { [ SITE.id ]: [ ...rows, unnamed, attributed ] } },
+			{ checkpoints: { [ SITE.id ]: [ ...rows, withoutMessage, unnamed, attributed ] } },
 			{ path: settings }
 		);
 
@@ -193,21 +198,30 @@ describe( 'a site’s Checkpoints settings', () => {
 		const prompted = prompt.closest< HTMLElement >( '[data-settings-row]' )!;
 		expect( screen.getByText( 'Before redesign' ) ).toBeVisible();
 		expect( screen.getByText( 'Before pull' ) ).toBeVisible();
+		const beforeMessage = screen.getByRole( 'group', { name: 'Before a chat message' } );
+		const messageSavedAt = new Date( withoutMessage.createdAt ).toLocaleString( 'en', {
+			dateStyle: 'medium',
+			timeStyle: 'short',
+		} );
+		expect( within( beforeMessage ).getByText( messageSavedAt ) ).toBeVisible();
 		const savedAt = new Date( unnamed.createdAt ).toLocaleString( 'en', {
 			dateStyle: 'medium',
 			timeStyle: 'short',
 		} );
-		const unnamedRow = screen.getByRole( 'group', { name: savedAt } );
+		const unnamedRow = screen
+			.getAllByRole( 'group', { name: 'Site checkpoint' } )
+			.find( ( row ) => within( row ).queryByText( savedAt ) )!;
 		expect( within( unnamedRow ).queryByText( /Saved by/ ) ).not.toBeInTheDocument();
-		const author = screen.getByText( 'Saved by Maya Okafor' );
+		const author = screen.getByText( /Saved by Maya Okafor/ );
 		const attributedRow = author.closest< HTMLElement >( '[data-settings-row]' )!;
 		const attributedAt = new Date( attributed.createdAt ).toLocaleString( 'en', {
 			dateStyle: 'medium',
 			timeStyle: 'short',
 		} );
-		expect( attributedRow ).toHaveAccessibleName( attributedAt );
+		expect( attributedRow ).toHaveAccessibleName( 'Site checkpoint' );
+		expect( author ).toHaveTextContent( attributedAt );
 		const storage = screen.getByRole( 'group', { name: 'Storage' } );
-		expect( await within( storage ).findByText( '5 kB on disk' ) ).toBeVisible();
+		expect( await within( storage ).findByText( '6 kB on disk' ) ).toBeVisible();
 		const history = screen.getByRole( 'group', { name: 'Saved checkpoints' } );
 		expect(
 			within( history ).queryByRole( 'button', { name: 'Delete all' } )

@@ -32,21 +32,20 @@ function CheckpointRow( {
 	onDelete: () => void;
 } ) {
 	const locale = useUserLocale();
-	const label = describeCheckpoint( checkpoint );
 	const savedAt = new Date( checkpoint.createdAt ).toLocaleString( locale, {
 		dateStyle: 'medium',
 		timeStyle: 'short',
 	} );
-	const details = label === undefined ? [] : [ savedAt ];
+	const details = [ savedAt ];
 	if ( checkpoint.origin.kind === 'manual' && checkpoint.origin.savedBy ) {
 		/* translators: %s: the display name of the person who saved the checkpoint */
 		details.push( sprintf( __( 'Saved by %s' ), checkpoint.origin.savedBy ) );
 	}
 	return (
 		<SettingsRow
-			title={ label ?? savedAt }
+			title={ describeCheckpoint( checkpoint ) }
 			clampTitle
-			description={ details.join( ' · ' ) || undefined }
+			description={ details.join( ' · ' ) }
 		>
 			{ ( control ) => (
 				<div className={ styles.checkpointActions }>
@@ -84,6 +83,7 @@ export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
 				settingId={ showHistory ? undefined : 'site-checkpoint-list' }
 				title={ __( 'Save checkpoints' ) }
 			>
+				<AutomaticCheckpointsRow />
 				<SettingsRow
 					title={ __( 'Save a checkpoint now' ) }
 					description={
@@ -97,7 +97,6 @@ export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
 				>
 					<Button onClick={ () => setSaving( true ) }>{ __( 'Save checkpoint…' ) }</Button>
 				</SettingsRow>
-				<AutomaticCheckpointsRow />
 			</SettingsGroup>
 			{ showHistory && (
 				<SettingsGroup

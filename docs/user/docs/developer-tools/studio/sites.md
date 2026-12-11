@@ -292,7 +292,7 @@ WordPress Studio asks you to confirm. A restore undoes every change made to the 
 
 ### Manage checkpoints
 
-The **Checkpoints** page of a site’s settings lists its checkpoints, newest first, with when each was saved and where it came from: the message, the name you gave it, or **Before pull**, **Before import**, or **Before restore**. A site’s checkpoints share whatever didn’t change between them, so a checkpoint of a small change takes little space. Click **Delete checkpoint** (the trash icon) to delete one. If the site has two or more checkpoints, **Storage** shows how much space they use and offers **Delete all**.
+The **Checkpoints** page of a site’s settings lists its checkpoints, newest first. The title shows the name you gave it, the chat message, or a label such as **Site checkpoint** or **Before import**. The date and time appear below the title. A site’s checkpoints share whatever didn’t change between them, so a checkpoint of a small change takes little space. Click **Delete checkpoint** (the trash icon) to delete one. If the site has two or more checkpoints, **Storage** shows how much space they use and offers **Delete all**.
 
 Checkpoints are kept in WordPress Studio’s settings folder (`~/.studio/checkpoints/`), not in the site’s files, so they aren’t exported, published, or shared with the site. Archiving or deleting a chat keeps its checkpoints. Deleting the site deletes them.
 

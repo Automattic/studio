@@ -28,7 +28,7 @@ export function AutomaticCheckpointsRow() {
 			settingId="checkpoints-enabled"
 			title={ label }
 			description={ __(
-				'Applies to all sites. Saves a checkpoint before chat messages, pulls, and imports.'
+				'Saves a checkpoint before chat messages, pulls, and imports. Applies to all sites.'
 			) }
 			error={
 				save.isError

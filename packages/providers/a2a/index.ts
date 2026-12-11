@@ -12,7 +12,7 @@ const agentCard = z.object( {
 	defaultInputModes: z.array( z.string() ),
 } );
 
-interface RequestOptions {
+interface RequestOptions extends Pick< RequestInit, 'redirect' > {
 	headers?: HeadersInit;
 	signal?: AbortSignal;
 }
@@ -27,6 +27,7 @@ export async function readAgentCard( url: string | URL, options: RequestOptions 
 	const request = {
 		headers: requestHeaders( options.headers, 'application/json' ),
 		signal: options.signal,
+		redirect: options.redirect,
 	};
 	let response = await fetch( cardUrl, request );
 	// A custom Card URL need not end in .json.
@@ -133,12 +134,17 @@ function messageParts( context: TranscriptContext ) {
 	} );
 }
 
-interface ConnectionOptions {
+interface EndpointOptions extends Pick< RequestInit, 'redirect' > {
 	endpoint: string;
 	headers?: HeadersInit;
-	contextId: string;
-	model?: string;
+	// Refresh rejected credentials without restarting an accepted turn (e.g. during polling).
+	refreshHeaders?: ( signal?: AbortSignal ) => Promise< HeadersInit >;
 }
+
+type ConnectionOptions = { contextId: string; model?: string } & (
+	| EndpointOptions
+	| { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > }
+);
 
 const PROVIDER = 'a2a';
 
@@ -151,7 +157,7 @@ export function createA2AConnection( connection: ConnectionOptions ): AiConnecti
 			name: connection.model ?? 'A2A',
 			api: PROVIDER,
 			provider: PROVIDER,
-			baseUrl: connection.endpoint,
+			baseUrl: 'endpoint' in connection ? connection.endpoint : '',
 			reasoning: false,
 			input: [ 'text', 'image' ],
 			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
@@ -231,15 +237,31 @@ async function runTurn(
 	write: ( text: string, index: number ) => void,
 	endBlock: ( index: number ) => void
 ) {
+	signal?.throwIfAborted();
+	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
+	let requestAuth = endpoint.headers;
+	let refreshHeaders = endpoint.refreshHeaders;
 	const call = async ( method: string, params: object, accept: string ) => {
-		const headers = requestHeaders( connection.headers, accept );
-		headers.set( 'Content-Type', 'application/json' );
-		const response = await fetch( connection.endpoint, {
-			method: 'POST',
-			headers,
-			body: JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } ),
-			signal,
-		} );
+		const body = JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } );
+		const send = () => {
+			const headers = requestHeaders( requestAuth, accept );
+			headers.set( 'Content-Type', 'application/json' );
+			return fetch( endpoint.endpoint, {
+				method: 'POST',
+				headers,
+				body,
+				signal,
+				redirect: endpoint.redirect,
+			} );
+		};
+		let response = await send();
+		if ( refreshHeaders && response.status === 401 ) {
+			await response.body?.cancel();
+			signal?.throwIfAborted();
+			requestAuth = await refreshHeaders( signal );
+			refreshHeaders = undefined;
+			response = await send();
+		}
 		if ( ! response.ok ) {
 			const payload: unknown = await response.json().catch( () => undefined );
 			const parsed = rpcResponse.safeParse( payload );

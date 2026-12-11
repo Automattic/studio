@@ -407,17 +407,35 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 		const region = note?.kind === 'region' && onPage(note) ? note.documentRect : null;
 		highlight.toggleAttribute('data-region', Boolean(gesture?.kind === 'region' && gesture.dragged || pendingSelection?.target.kind === 'region' || region));
 		let r = gesture?.rect || (pendingSelection?.target.kind === 'region' ? pendingSelection.rect : null);
+	let borderRadius = '';
 		if (!r && state.tool !== 'draw') {
 			if (region) r = { ...region, left: region.left - scrollX, top: region.top - scrollY };
-			else if (note?.kind !== 'drawing' && el?.isConnected) r = el.getBoundingClientRect();
+		else if (note?.kind !== 'drawing' && el?.isConnected) {
+			r = el.getBoundingClientRect();
+			borderRadius = getComputedStyle(el).borderRadius;
+		}
 		}
 		if (r) {
 			const left = Math.max(0, r.left);
 			const top = Math.max(0, r.top);
 			const right = Math.min(innerWidth, r.left + r.width);
 			const bottom = Math.min(innerHeight, r.top + r.height);
-			Object.assign(highlight.style, { left: left + 'px', top: top + 'px', width: Math.max(0, right - left) + 'px', height: Math.max(0, bottom - top) + 'px' });
-			highlight.hidden = right <= left || bottom <= top;
+		if (right <= left || bottom <= top) {
+			highlight.hidden = true;
+			return;
+		}
+		// Keep the full rounded box so the viewport crops its corners in place.
+		const bounds = borderRadius && borderRadius !== '0px'
+			? r
+			: { left, top, width: right - left, height: bottom - top };
+		Object.assign(highlight.style, {
+			left: bounds.left + 'px',
+			top: bounds.top + 'px',
+			width: bounds.width + 'px',
+			height: bounds.height + 'px',
+			borderRadius,
+		});
+		highlight.hidden = false;
 		} else highlight.hidden = true;
 	}
 	function isOwnUi(e) {

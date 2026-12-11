@@ -606,6 +606,34 @@ describe( 'annotation inspector', () => {
 		expect( highlight ).toHaveStyle( { left: '0px', top: '0px', width: `${ innerWidth }px` } );
 	} );
 
+	it( 'keeps rounded corners in place at the viewport edge and clears them for a drag selection', () => {
+		document.body.innerHTML =
+			'<article style="border-radius: 36px 12px / 24px 10px">Card</article>';
+		const card = document.querySelector( 'article' )!;
+		vi.spyOn( card, 'getBoundingClientRect' ).mockReturnValue( new DOMRect( -16, 20, 240, 120 ) );
+		mount();
+		vi.stubGlobal( 'requestAnimationFrame', ( callback: FrameRequestCallback ) => {
+			callback( 0 );
+			return 0;
+		} );
+		publish( { active: true, areaSelection: true } );
+		pointer( card, 'pointermove', 40, 50 );
+		const highlight = document
+			.getElementById( '__studio-inspector-host' )!
+			.shadowRoot!.querySelector< HTMLElement >( '.highlight' )!;
+		expect( highlight ).toBeVisible();
+		expect( highlight ).toHaveStyle( {
+			left: '-16px',
+			width: '240px',
+			borderRadius: '36px 12px / 24px 10px',
+		} );
+
+		pointer( card, 'pointerdown', 40, 50 );
+		pointer( document.documentElement, 'pointermove', 200, 110 );
+		expect( highlight ).toHaveAttribute( 'data-region' );
+		expect( highlight ).toHaveStyle( { borderRadius: '' } );
+	} );
+
 	it( 'keeps edge markers inside the viewport and changes the same marker on Save', () => {
 		document.body.innerHTML = '<h1>Welcome</h1>';
 		const heading = document.querySelector( 'h1' ) as HTMLElement;

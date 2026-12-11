@@ -140,6 +140,7 @@ export function createIpcConnector(): Connector {
 		// Native desktop app: every affordance is available.
 		capabilities: {
 			messageReplies: true,
+			sessionConfirmations: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
 			siteActivation: true,

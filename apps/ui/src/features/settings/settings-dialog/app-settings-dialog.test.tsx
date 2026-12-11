@@ -89,6 +89,31 @@ async function choose( combobox: string, option: string ) {
 	fireEvent.click( item );
 }
 
+it( 'describes both site confirmation choices and saves the default', async () => {
+	const { connector } = await setup();
+	const group = await screen.findByRole( 'group', { name: 'Chat' } );
+	const select = await within( group ).findByRole( 'combobox', {
+		name: 'Confirming changes',
+	} );
+	expect( select ).toHaveTextContent( 'Ask for approval' );
+	expect( select ).toHaveAccessibleDescription(
+		'Controls when WordPress Studio asks for approval.'
+	);
+	fireEvent.click( select );
+	const ask = await screen.findByRole( 'option', { name: 'Ask for approval' } );
+	expect( ask ).toHaveAccessibleDescription( /major changes to a live site/ );
+	const approve = screen.getByRole( 'option', { name: 'Approve for me' } );
+	expect( approve ).toHaveAccessibleDescription(
+		'Only ask for actions detected as potentially unsafe.'
+	);
+	fireEvent.pointerDown( approve, { pointerType: 'mouse' } );
+	fireEvent.click( approve );
+	await waitFor( async () =>
+		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true )
+	);
+	expect( select ).toHaveTextContent( 'Approve for me' );
+} );
+
 const row = ( id: string ) =>
 	document.querySelector< HTMLElement >( `[data-setting-id="${ id }"]` )!;
 const accountButton = () => screen.findByRole( 'button', { name: 'Log in or create account' } );

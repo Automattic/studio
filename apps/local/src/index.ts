@@ -678,6 +678,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				checkpoints: true,
 				queuedMessages: true,
 				remoteChats: true,
+				sessionConfirmations: true,
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
 				sidebarSiteInsert: true,

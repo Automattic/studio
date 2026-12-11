@@ -355,9 +355,12 @@ export async function writeQuitSitesBehavior( behavior: QuitSitesBehavior ): Pro
 	} );
 }
 
-// Whether Studio Code runs in Auto rather than Ask.
-export async function readAgentAutoMode(): Promise< boolean > {
-	return ( await readConfig() ).preferences.agentAutoMode === true;
+export async function readAgentAutoMode( sessionId?: string ): Promise< boolean > {
+	const { preferences, sessions } = await readConfig();
+	return (
+		( sessionId ? sessions[ sessionId ]?.skipConfirmations : undefined ) ??
+		preferences.agentAutoMode === true
+	);
 }
 
 async function ensureWritableDirectory( directory: string ): Promise< void > {

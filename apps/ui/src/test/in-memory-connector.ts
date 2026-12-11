@@ -441,6 +441,7 @@ export function createInMemoryConnector(
 			const summary = makeSession( {
 				...source.summary,
 				id: `session-${ nextId++ }`,
+				skipConfirmations: undefined,
 				title: undefined,
 			} );
 			const entries = source.entries.slice(
@@ -668,6 +669,7 @@ export function createInMemoryConnector(
 		...overrides,
 		capabilities: {
 			nativeFolderPicker: true,
+			sessionConfirmations: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,

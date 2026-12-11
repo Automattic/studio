@@ -8,6 +8,8 @@ export interface SshTarget {
 	port?: number;
 	// The WordPress root, absolute or relative to the login directory.
 	path: string;
+	// Files that sign in and check the server instead of the user's own keys and known hosts.
+	identity?: { key: string; knownHosts: string };
 }
 
 // No whitespace, shell metacharacters or leading `-`, which `ssh` would read as an option.

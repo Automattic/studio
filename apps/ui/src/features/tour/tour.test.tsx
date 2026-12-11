@@ -1054,6 +1054,21 @@ describe( 'interactive tour', () => {
 		expect( readProgress().step ).toBe( 'skipped' );
 	} );
 
+	it( 'lets Escape close site creation after skipping without focus on the tip', async () => {
+		const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
+		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
+		const tip = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
+		act( () => ( document.activeElement as HTMLElement | null )?.blur() );
+		fireEvent.click( within( tip ).getByRole( 'button', { name: 'Skip tour' } ) );
+		await waitFor( () => expect( tip ).not.toBeInTheDocument() );
+		expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toHaveFocus();
+		await user.keyboard( '{Escape}' );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument()
+		);
+		expect( readProgress().step ).toBe( 'skipped' );
+	} );
+
 	it( 'replays a skipped tour from Help while site creation remains open', async () => {
 		const { connector } = setup( { step: 'create' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );

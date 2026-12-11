@@ -533,11 +533,15 @@ export function Tour( {
 	const focusAnchor = () => getFocusTarget( anchor )?.focus();
 	const finish = ( next: Step, action = 'next' ) => {
 		track( action, next );
+		const active = document.activeElement;
+		const popup = active?.closest( '[data-slot="popover-content"]' );
 		if (
 			( next === 'completed' || next === 'skipped' ) &&
-			document.activeElement
-				?.closest( '[data-slot="popover-content"]' )
-				?.getAttribute( 'aria-describedby' ) === descriptionId
+			// A click that doesn't move focus (Safari, VoiceOver) can leave it on the body,
+			// outside the dialog that Escape should close.
+			( ! active ||
+				active === document.body ||
+				popup?.getAttribute( 'aria-describedby' ) === descriptionId )
 		) {
 			focusAnchor();
 		}

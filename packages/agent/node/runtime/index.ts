@@ -377,7 +377,7 @@ async function createStudioAgentSession(
 			readSkillsForAgent(
 				config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
 			),
-			readAgentAutoMode(),
+			readAgentAutoMode( config.session.getSessionId() ),
 			config.activeSite && ! config.activeSite.remoteSite
 				? readSiteFacts( config.activeSite.path )
 				: [],

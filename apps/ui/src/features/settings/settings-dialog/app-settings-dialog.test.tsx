@@ -89,6 +89,31 @@ async function choose( combobox: string, option: string ) {
 	fireEvent.click( item );
 }
 
+it( 'describes both site confirmation choices and saves the default', async () => {
+	const { connector } = await setup();
+	const group = await screen.findByRole( 'group', { name: 'Chat' } );
+	const select = await within( group ).findByRole( 'combobox', {
+		name: 'Confirming changes',
+	} );
+	expect( select ).toHaveTextContent( 'Ask for approval' );
+	expect( select ).toHaveAccessibleDescription(
+		'Controls when WordPress Studio asks for approval.'
+	);
+	fireEvent.click( select );
+	const ask = await screen.findByRole( 'option', { name: 'Ask for approval' } );
+	expect( ask ).toHaveAccessibleDescription( /major changes to a live site/ );
+	const approve = screen.getByRole( 'option', { name: 'Approve for me' } );
+	expect( approve ).toHaveAccessibleDescription(
+		'Only ask for actions detected as potentially unsafe.'
+	);
+	fireEvent.pointerDown( approve, { pointerType: 'mouse' } );
+	fireEvent.click( approve );
+	await waitFor( async () =>
+		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true )
+	);
+	expect( select ).toHaveTextContent( 'Approve for me' );
+} );
+
 const row = ( id: string ) =>
 	document.querySelector< HTMLElement >( `[data-setting-id="${ id }"]` )!;
 const accountButton = () => screen.findByRole( 'button', { name: 'Log in or create account' } );
@@ -153,8 +178,7 @@ describe( 'WordPress Studio settings', () => {
 		{ autoCollapseSites: false },
 		{ sidebarPinnedSort: 'manual' as const },
 		{ sidebarSiteSort: 'status' as const },
-		{ sidebarLiveSiteSort: 'status' as const },
-		{ sidebarLiveSiteOrder: [ 'one' ] },
+		{ sidebarSiteSort: 'type' as const },
 		{ sidebarGroupOrder: [ 'pinned', 'recent', 'sites' ] },
 		{ sidebarChatSort: 'manual' as const },
 	] )( 'enables interface reset for changed preferences: %j', async ( preferences ) => {
@@ -165,30 +189,31 @@ describe( 'WordPress Studio settings', () => {
 	it( 'restores sidebar sorting without removing pins or saved chat order', async () => {
 		const sidebarPins = [ 'site:one' ];
 		const sidebarChatOrder = { one: [ 'chat-one', 'chat-two' ] };
+		const sidebarSiteOrder = [ 'one', 'wpcom:32' ];
 		const sidebarSections = [ { id: 'client', name: 'Client', siteIds: [ 'one' ] } ];
 		const { connector } = await setup( {
 			preferences: {
 				sidebarPinnedSort: 'manual',
-				sidebarLiveSiteSort: 'status',
 				sidebarSiteSort: 'status',
 				sidebarGroupOrder: [ 'recent', 'custom-client', 'sites', 'pinned' ],
 				sidebarSections,
 				sidebarChatSort: 'manual',
 				sidebarPins,
 				sidebarChatOrder,
+				sidebarSiteOrder,
 			},
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Reset interface' } ) );
 		await waitFor( () => {
 			expect( connector.state.preferences ).toMatchObject( {
 				sidebarPinnedSort: 'type',
-				sidebarLiveSiteSort: 'name',
 				sidebarSiteSort: 'manual',
 				sidebarGroupOrder: [],
 				sidebarSections,
 				sidebarChatSort: 'updated',
 				sidebarPins,
 				sidebarChatOrder,
+				sidebarSiteOrder,
 			} );
 		} );
 		expect( await screen.findByRole( 'button', { name: 'Reset interface' } ) ).toBeDisabled();
@@ -205,6 +230,15 @@ describe( 'WordPress Studio settings', () => {
 			preferences: {
 				hideFrontendAdminBar: true,
 				previewToolbar: [ 'device-toolbar', 'admin-bar' ],
+				sidebarSections: [
+					{
+						id: 'clients',
+						name: 'Clients',
+						siteIds: [ 'one' ],
+						siteSort: 'domain',
+						chatSort: 'manual',
+					},
+				],
 			},
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Reset interface' } ) );
@@ -213,10 +247,23 @@ describe( 'WordPress Studio settings', () => {
 			expect( screen.getByRole( 'button', { name: 'Reset interface' } ) ).toBeDisabled()
 		);
 		expect( connector.setUserPreferences ).toHaveBeenCalledExactlyOnceWith(
-			{ ...INTERFACE_PREFERENCE_DEFAULTS, sidebarGroupOrder: [] },
+			{
+				...INTERFACE_PREFERENCE_DEFAULTS,
+				sidebarGroupOrder: [],
+				sidebarSectionChange: { type: 'resetSorts' },
+			},
 			undefined
 		);
 		expect( connector.state.preferences.previewToolbar ).toEqual( [ 'annotate' ] );
+		expect( connector.state.preferences.sidebarSections ).toEqual( [
+			{
+				id: 'clients',
+				name: 'Clients',
+				siteIds: [ 'one' ],
+				siteSort: 'manual',
+				chatSort: 'updated',
+			},
+		] );
 		expect(
 			screen.getByRole( 'switch', { name: 'Hide WordPress admin bar by default' } )
 		).not.toBeChecked();

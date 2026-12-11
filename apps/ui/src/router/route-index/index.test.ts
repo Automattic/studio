@@ -34,22 +34,25 @@ async function runBeforeLoad(
 	sites: SiteDetails[] | Error,
 	sessions: AiSessionSummary[],
 	search: Record< string, string > = {},
-	sidebarMode: 'local' | 'live' = 'local'
+	connected = false
 ) {
 	const context = {
 		queryClient: {
 			fetchQuery: async ( { queryFn }: { queryFn: () => unknown } ) => queryFn(),
 		},
 		connector: {
+			capabilities: { remoteChats: true },
 			getSites: async () => {
 				if ( sites instanceof Error ) throw sites;
 				return sites;
 			},
 			getSessions: async () => sessions,
-			getUserPreferences: async () => ( { sidebarMode } ),
-			listAccountSites: async () => [
-				{ id: 42, name: 'Live', url: 'https://live.example', syncSupport: 'syncable' },
-			],
+			getAuthUser: async () => ( connected ? { id: 1 } : null ),
+			getAiSettings: async () => undefined,
+			listAccountSites: async ( provider: string ) =>
+				connected && provider === 'wpcom'
+					? [ { id: 42, name: 'Live', url: 'https://live.example', syncSupport: 'syncable' } ]
+					: [],
 		},
 	};
 	try {
@@ -166,13 +169,13 @@ describe( 'indexRoute.beforeLoad', () => {
 		expect( redirect.params ).toEqual( { siteId: 'site-2' } );
 	} );
 
-	it( 'returns to the live site last visited in live mode', async () => {
+	it( 'returns to the live site last visited', async () => {
 		rememberVisit( 'wpcom:42', 'live-chat' );
 		const redirect = await runBeforeLoad(
 			[ createSite() ],
 			[ createSession( { id: 'live-chat', ownerSiteId: 'wpcom:42', ownerSitePath: undefined } ) ],
 			{},
-			'live'
+			true
 		);
 		expect( redirect ).toMatchObject( {
 			to: '/sessions/$sessionId',
@@ -180,7 +183,15 @@ describe( 'indexRoute.beforeLoad', () => {
 		} );
 	} );
 
-	it( 'opens the local sites when the last live site was visited before switching back', async () => {
+	it( 'opens a live site when it is the only available site', async () => {
+		const redirect = await runBeforeLoad( [], [], {}, true );
+		expect( redirect ).toMatchObject( {
+			to: '/sites/$siteId/new',
+			params: { siteId: 'wpcom:42' },
+		} );
+	} );
+
+	it( 'falls back to local sites when the last live site is unavailable', async () => {
 		rememberVisit( 'wpcom:42', 'live-chat' );
 		const redirect = await runBeforeLoad( [ createSite() ], [ createSession() ] );
 		expect( redirect ).toMatchObject( {

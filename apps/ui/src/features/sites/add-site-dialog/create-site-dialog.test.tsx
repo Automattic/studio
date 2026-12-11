@@ -52,6 +52,7 @@ function setup( {
 	strict = false,
 	tourStep = 'ineligible',
 	remoteChats = false,
+	localMachine = true,
 }: {
 	blueprint?: GalleryEntry | null;
 	path?: string;
@@ -60,6 +61,7 @@ function setup( {
 	strict?: boolean;
 	tourStep?: TourProgress[ 'step' ];
 	remoteChats?: boolean;
+	localMachine?: boolean;
 } = {} ) {
 	vi.stubGlobal(
 		'fetch',
@@ -73,7 +75,7 @@ function setup( {
 	const connector = createFakeConnector(
 		{ sites, preferences: { colorScheme }, tourProgress: { step: tourStep } },
 		{
-			capabilities: { remoteChats },
+			capabilities: { remoteChats, localMachine },
 			createSite: async () => {
 				connector.state.sites = [ ...connector.state.sites, site ];
 				return site;
@@ -231,7 +233,7 @@ describe( 'Add site flow', () => {
 		connector.resolveRemoteSite.mockResolvedValue( sshSite );
 		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Connect' } ) );
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'SSH Beta' } ) );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'SSH' } ) );
 		fireEvent.click( screen.getByRole( 'combobox', { name: 'Host' } ) );
 		const host = await screen.findByRole( 'option', { name: 'acme' } );
 		fireEvent.pointerDown( host, { pointerType: 'mouse' } );
@@ -274,6 +276,73 @@ describe( 'Add site flow', () => {
 			expect( connector.connectRemoteSite ).toHaveBeenCalledWith( 'ssh', site.id, sshSite )
 		);
 		expect( connector.addRemoteSite ).not.toHaveBeenCalled();
+	} );
+
+	it( 'offers SSH in the Connect sidebar on supported devices', async () => {
+		setup( { path: '/?addSite=connect' } );
+		const nav = await screen.findByRole( 'tablist', { name: 'Ways to add a site' } );
+		const ssh = within( nav ).getByRole( 'tab', { name: 'SSH' } );
+		fireEvent.click( ssh );
+		expect( ssh ).toHaveAttribute( 'aria-selected', 'true' );
+		expect( await screen.findByRole( 'combobox', { name: 'Host' } ) ).toBeVisible();
+	} );
+
+	it( 'omits SSH from Add Site on devices without local access', async () => {
+		setup( { path: '/?addSite=connect', localMachine: false } );
+		expect(
+			await screen.findByRole( 'button', { name: /Remote site remote.example/ } )
+		).toBeVisible();
+		expect( screen.queryByRole( 'tab', { name: 'SSH' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'restores the site search when returning from SSH and setup', async () => {
+		const { connector, user } = setup( { path: '/?addSite=connect' } );
+		connector.listAccountSites.mockResolvedValue( [
+			remote,
+			{ ...remote, id: 43, name: 'Another site', url: 'https://another.example' },
+		] );
+
+		await user.type(
+			await screen.findByRole( 'searchbox', { name: 'Search sites' } ),
+			'remote.example'
+		);
+		await user.click( screen.getByRole( 'tab', { name: 'SSH' } ) );
+		expect( await screen.findByRole( 'combobox', { name: 'Host' } ) ).toBeVisible();
+
+		await user.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		expect( await screen.findByRole( 'searchbox' ) ).toHaveValue( 'remote.example' );
+		await user.click( screen.getByRole( 'button', { name: /Remote site remote.example/ } ) );
+		expect( await screen.findByRole( 'textbox', { name: 'Site name' } ) ).toHaveValue(
+			'Remote site'
+		);
+
+		await user.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		expect( await screen.findByRole( 'searchbox' ) ).toHaveValue( 'remote.example' );
+		expect( screen.queryByRole( 'button', { name: /Another site/ } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'returns to the site picker when leaving while an SSH site is being checked', async () => {
+		const { connector, user } = setup( { path: '/?addSite=connect' } );
+		const resolution = deferred< typeof sshSite >();
+		connector.runSitesAction.mockResolvedValue( [ { name: 'acme' } ] );
+		connector.resolveRemoteSite.mockReturnValue( resolution.promise );
+
+		await screen.findByRole( 'button', { name: /Remote site remote.example/ } );
+		await user.click( screen.getByRole( 'tab', { name: 'SSH' } ) );
+		fireEvent.click( await screen.findByRole( 'combobox', { name: 'Host' } ) );
+		const host = await screen.findByRole( 'option', { name: 'acme' } );
+		fireEvent.pointerDown( host, { pointerType: 'mouse' } );
+		fireEvent.click( host );
+		await user.type( screen.getByRole( 'textbox', { name: 'WordPress folder' } ), '/srv/www' );
+		await user.click( screen.getByRole( 'button', { name: 'Connect' } ) );
+		await waitFor( () => expect( connector.resolveRemoteSite ).toHaveBeenCalled() );
+
+		await user.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		await act( async () => resolution.resolve( sshSite ) );
+		expect(
+			await screen.findByRole( 'heading', { name: 'Connect an existing WordPress' } )
+		).toBeVisible();
+		expect( screen.queryByRole( 'textbox', { name: 'Site name' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'retraces tab changes and closes from the initial screen', async () => {
@@ -391,7 +460,7 @@ describe( 'Add site flow', () => {
 		expect( screen.getAllByText( 'Create a new WordPress' ) ).toHaveLength( 1 );
 		expect(
 			within( screen.getByRole( 'tablist', { name: 'Ways to add a site' } ) ).getAllByRole( 'tab' )
-		).toHaveLength( 5 );
+		).toHaveLength( 6 );
 		const card = await screen.findByRole( 'button', { name: 'View Portfolio' } );
 		expect( within( card ).getByText( 'View Blueprint' ) ).toBeInTheDocument();
 		expect( within( card ).queryByRole( 'button' ) ).not.toBeInTheDocument();

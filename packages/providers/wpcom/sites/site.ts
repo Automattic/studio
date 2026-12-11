@@ -23,6 +23,8 @@ export const syncSiteSchema = z.object( {
 	url: z.string(),
 	isStaging: z.boolean(),
 	isPressable: z.boolean(),
+	// A WordPress.com site on Atomic, with SSH and WP-CLI: Business and Commerce plans.
+	hostingFeatures: z.boolean().optional(),
 	environmentType: z.string().nullable().optional(),
 	syncSupport: z.enum( syncSupportValues ),
 	lastPullTimestamp: z.string().nullable(),

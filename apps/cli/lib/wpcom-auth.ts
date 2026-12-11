@@ -16,6 +16,7 @@ import { emitCliEvent } from 'cli/lib/daemon-client';
 import { getAppLocale } from 'cli/lib/i18n';
 import { confirm, input } from 'cli/lib/prompts';
 import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { maybeShowUsageNotice, writeUsageNoticeBanner } from 'cli/lib/usage-notice';
 import { LoggerError } from 'cli/logger';
 
 const CLI_REDIRECT_URI = `https://developer.wordpress.com/copy-oauth-token`;
@@ -77,6 +78,8 @@ export async function signInInteractively(
 	const attempt = createAuthAttempt( 'cli', false, analytics );
 	const props = { ...getAuthTracksProps( attempt ), account_type: undefined };
 	void recordTracksEvent( TRACKS_EVENTS.WPCOM_AUTH_STARTED, props ).catch( () => undefined );
+	// Before the login, so the login itself is linked to the account.
+	await maybeShowUsageNotice( writeUsageNoticeBanner, { beforeLogin: true } );
 	const authUrl = await getCliAuthenticationUrl();
 	try {
 		await openBrowser( authUrl );

@@ -79,6 +79,7 @@ import type {
 	PendingConnect,
 	ProviderId,
 	ProviderSites,
+	SiteLink,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -160,6 +161,8 @@ export interface Billing {
 export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
+	// What the user does on the provider before the agent can work on this live site.
+	liveIssue?: { message: string; link: SiteLink };
 	id: string;
 	name: string;
 	path: string;

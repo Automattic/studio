@@ -165,6 +165,8 @@ export interface SiteDetails {
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
+	// The provider's record of this live site, for actions taken on the provider from Studio.
+	liveRemote?: { provider: SitesProviderId; site: ProviderSites[ SitesProviderId ] };
 	id: string;
 	name: string;
 	path: string;

@@ -121,8 +121,8 @@ export function wpcomSiteIssue( site: SyncSite, direction: 'push' | 'pull' ): st
 			return publishingNeedsUpgrade();
 		case 'needs-transfer':
 			return direction === 'pull'
-				? __( 'Enable hosting before pulling from this site.' )
-				: __( 'Enable hosting before publishing to this site.' );
+				? __( 'Activate hosting features before pulling from this site.' )
+				: __( 'Activate hosting features before publishing to this site.' );
 		case 'unsupported':
 			return __( 'Publishing and pulling require a supported WordPress.com or Pressable website.' );
 		default:
@@ -134,7 +134,7 @@ export function wpcomSiteIssueAction( site: SyncSite ): SiteLink | undefined {
 	switch ( site.syncSupport ) {
 		case 'needs-transfer':
 			return {
-				title: __( 'Enable hosting features' ),
+				title: __( 'Activate on WordPress.com' ),
 				url: `https://wordpress.com/hosting-features/${ site.id }`,
 			};
 		case 'needs-upgrade':

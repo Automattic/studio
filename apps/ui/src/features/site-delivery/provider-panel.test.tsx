@@ -3091,7 +3091,7 @@ it.each( [
 		errors: [],
 		eligible: false,
 		outcome: 'explains ineligibility without upstream errors',
-		message: 'This site is not eligible for hosting activation.',
+		message: 'This site is not eligible for hosting features.',
 	},
 ] )( '$outcome from the existing-site picker', async ( { errors, eligible, message } ) => {
 	const pending = {
@@ -3141,7 +3141,7 @@ it.each( [
 	await openFirstDestination();
 	const picker = within( await openExistingSitePicker( user ) );
 	expect( await picker.findByRole( 'button', { name: /^Simple blog / } ) ).toBeDisabled();
-	await user.click( picker.getByRole( 'button', { name: 'Enable hosting' } ) );
+	await user.click( picker.getByRole( 'button', { name: 'Activate hosting features' } ) );
 	expect( connector.activateRemoteSite ).toHaveBeenCalledExactlyOnceWith(
 		'wpcom',
 		99,
@@ -3150,14 +3150,14 @@ it.each( [
 	if ( message ) {
 		expect( await picker.findByRole( 'alert' ) ).toHaveTextContent( message );
 		expect(
-			screen.queryByRole( 'alertdialog', { name: 'Enable hosting for Simple blog?' } )
+			screen.queryByRole( 'alertdialog', { name: 'Activate hosting features for Simple blog?' } )
 		).not.toBeInTheDocument();
 		expect( connector.trackEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.SYNC_HOSTING_FAILED,
 			expect.objectContaining( { blog_id: 99 } ),
 			site.id
 		);
-		await user.click( picker.getByRole( 'button', { name: 'Enable hosting features' } ) );
+		await user.click( picker.getByRole( 'button', { name: 'Activate on WordPress.com' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 			'https://wordpress.com/hosting-features/99'
 		);
@@ -3165,7 +3165,7 @@ it.each( [
 		return;
 	}
 	const dialog = within(
-		await screen.findByRole( 'alertdialog', { name: 'Enable hosting for Simple blog?' } )
+		await screen.findByRole( 'alertdialog', { name: 'Activate hosting features for Simple blog?' } )
 	);
 	expect(
 		dialog.getByText(
@@ -3176,16 +3176,16 @@ it.each( [
 	vi.useFakeTimers();
 	try {
 		await act( async () =>
-			fireEvent.click( dialog.getByRole( 'button', { name: 'Enable hosting' } ) )
+			fireEvent.click( dialog.getByRole( 'button', { name: 'Activate hosting features' } ) )
 		);
 		expect( connector.activateRemoteSite ).toHaveBeenNthCalledWith( 2, 'wpcom', 99, 'initiate' );
-		expect( picker.getByText( 'Enabling hosting…' ) ).toBeVisible();
+		expect( picker.getByText( 'Activating hosting features…' ) ).toBeVisible();
 		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
 		expect(
-			picker.getByText( 'Hosting enabled. Waiting for the site to be ready…' )
+			picker.getByText( 'Hosting features activated. Waiting for the site to be ready…' )
 		).toBeVisible();
 		expect(
-			picker.queryByText( 'Enable hosting before publishing to this site.' )
+			picker.queryByText( 'Activate hosting features before publishing to this site.' )
 		).not.toBeInTheDocument();
 		expect( picker.getByRole( 'button', { name: /^Simple blog / } ) ).toBeDisabled();
 		await act( () => vi.advanceTimersByTimeAsync( 5_001 ) );

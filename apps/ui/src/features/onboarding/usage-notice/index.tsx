@@ -44,7 +44,7 @@ export function UsageNotice() {
 				if ( ! open ) dismiss();
 			} }
 		>
-			<DialogContent layout="confirmation">
+			<DialogContent layout="compact">
 				<DialogHeader>
 					<DialogTitle>{ __( 'Usage data and your account' ) }</DialogTitle>
 					<DialogDescription>
@@ -58,7 +58,7 @@ export function UsageNotice() {
 					<Button variant="outline" onClick={ openUsageSettings }>
 						{ __( 'Open Settings' ) }
 					</Button>
-					<Button variant="accent" onClick={ dismiss }>
+					<Button variant="neutral" onClick={ dismiss }>
 						{ __( 'Got it' ) }
 					</Button>
 				</DialogFooter>

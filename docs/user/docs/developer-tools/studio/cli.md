@@ -117,6 +117,7 @@ Commands:
   studio ui                          Start the local Studio web UI and open it in your
                                      browser
   studio uninstall                   Uninstall the standalone Studio CLI
+  studio telemetry [action]          Check or change whether usage data is shared
   studio preview                     Manage preview sites
   studio domain                      Find, buy and manage domains on WordPress.com
   studio config                      Manage site configuration

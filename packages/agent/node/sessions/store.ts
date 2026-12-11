@@ -57,7 +57,10 @@ export async function readPiFileEntries( filePath: string ): Promise< SessionEnt
 	return entries;
 }
 
-export async function listSessionFilesRecursively( directory: string ): Promise< string[] > {
+export async function listSessionFilesRecursively(
+	directory: string,
+	extension = '.jsonl'
+): Promise< string[] > {
 	try {
 		const entries = await fs.readdir( directory, { withFileTypes: true, encoding: 'utf8' } );
 
@@ -66,10 +69,10 @@ export async function listSessionFilesRecursively( directory: string ): Promise<
 				const fullPath = path.join( directory, entry.name );
 
 				if ( entry.isDirectory() ) {
-					return listSessionFilesRecursively( fullPath );
+					return listSessionFilesRecursively( fullPath, extension );
 				}
 
-				if ( entry.isFile() && entry.name.endsWith( '.jsonl' ) ) {
+				if ( entry.isFile() && entry.name.endsWith( extension ) ) {
 					return [ fullPath ];
 				}
 
@@ -170,7 +173,10 @@ async function resolveSessionFromFiles(
 	);
 }
 
-async function resolveSessionByIdOrPrefix( rootDirectory: string, sessionIdOrPrefix: string ) {
+export async function resolveSessionByIdOrPrefix(
+	rootDirectory: string,
+	sessionIdOrPrefix: string
+) {
 	const filePaths = await listSessionFilesRecursively( rootDirectory );
 	return resolveSessionFromFiles(
 		filePaths,

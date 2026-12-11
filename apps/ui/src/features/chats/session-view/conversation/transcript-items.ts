@@ -17,6 +17,7 @@ import {
 	getToolResultSkill,
 	type NormalizedToolResult,
 } from '@studio/agent/protocol/tools';
+import { OPTIMISTIC_QUESTION_ID_PREFIX } from '@/data/agent-runs/store';
 import { isStreamingReply } from '@/data/agent-runs/streaming-reply';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -321,9 +322,10 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				if ( questions.length && ( data.confirmation || questions[ 0 ].confirmation ) ) {
 					break;
 				}
+				const entryId = entries[ entryIndex ].id;
 				questions.push( {
 					key: `${ entryIndex }:question`,
-					entryId: entries[ entryIndex ].id,
+					entryId: entryId.startsWith( OPTIMISTIC_QUESTION_ID_PREFIX ) ? undefined : entryId,
 					question: data.question,
 					options: data.options,
 					multiSelect: data.multiSelect,

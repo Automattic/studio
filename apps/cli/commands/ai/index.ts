@@ -70,6 +70,7 @@ import {
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
+import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	resolveAiConnection,
 	resolveImageGenerator,
@@ -83,11 +84,10 @@ import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
 import { hasAutomaticCheckpoints, saveCheckpoint } from 'cli/lib/checkpoints';
-import { findSiteByFolder, findSiteById } from 'cli/lib/cli-config/sites';
-import { disconnectFromDaemon } from 'cli/lib/daemon-client';
+import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
-import { isSiteRunning } from 'cli/lib/site-utils';
 import { maybeShowTosNotice } from 'cli/lib/tos-notice';
+import { maybeShowUsageNotice } from 'cli/lib/usage-notice';
 import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/tracks';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
@@ -99,7 +99,6 @@ import type {
 } from '@studio/agent/protocol/sessions/entry-types';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
-import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { TracksProps } from '@studio/common/lib/record-tracks-event';
 
 const logger = new Logger< string >();
@@ -300,6 +299,7 @@ export async function runCommand( options: {
 	ui.showWelcome();
 
 	await maybeShowTosNotice( () => ui.showTosNotice() );
+	await maybeShowUsageNotice( () => ui.showUsageNotice() );
 
 	if ( options.showLegacyCommandNotice && ! isJsonMode ) {
 		ui.showInfo( __( 'ⓘ The "studio ai" command is now "studio code".' ) );
@@ -649,28 +649,7 @@ export async function runCommand( options: {
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = formatReplyPrompt( prompt, reply );
 		const site = ui.activeSite;
-		let siteData: ConfigSite | undefined;
-		// The stored running flag can be absent or stale — the session event log
-		// carries no running state, replay hardcodes false, and the site can be
-		// started/stopped mid-session — so ask the daemon before every turn.
-		// Resolve by id when the session recorded one, so a folder reused by a
-		// newer site can't redirect the turn; the registry record also refreshes
-		// a moved site's current name/path. Old events only carry the path.
-		if ( site && ! site.remoteSite ) {
-			siteData = site.id ? await findSiteById( site.id ) : await findSiteByFolder( site.path );
-			if ( siteData ) {
-				site.id = siteData.id;
-				site.name = siteData.name;
-				site.path = siteData.path;
-				site.running = await isSiteRunning( siteData.id );
-			} else {
-				site.running = false;
-			}
-			// isSiteRunning leaves a DaemonBus socket open, which keeps headless
-			// (--json) runs alive after turn.completed; close it so the process
-			// can exit naturally.
-			await disconnectFromDaemon();
-		}
+		const siteData = await refreshActiveSite( site );
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).

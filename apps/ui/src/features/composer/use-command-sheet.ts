@@ -44,7 +44,6 @@ export function useCommandSheet( {
 	const suggestions = getSlashCommandMatches( searchText, null, availableCommands, skills );
 	const open = suggestions.open && ( !! addSearch || dismissedText !== value );
 	const groups = getCommandGroups( {
-		addOpen: !! addSearch,
 		skills,
 		matches: suggestions.matches,
 		searching: suggestions.open && ! searchText.endsWith( '/' ),

@@ -7,6 +7,7 @@ import { useAgentRunStore } from './context';
 import {
 	hasUnansweredQuestion,
 	initialAgentRunState,
+	type AgentRunState,
 	type PendingQuestion,
 	type QueuedPrompt,
 	type QueuePauseReason,
@@ -35,6 +36,8 @@ interface LiveAgentEvents {
 	// Follow-up prompts the user staged while a turn was in flight. FIFO:
 	// the head auto-dispatches when the current run ends.
 	queuedPrompts: QueuedPrompt[];
+	sendingPrompt?: QueuedPrompt;
+	sendWhileWaitingForAnswer: boolean;
 	queuePauseReason: QueuePauseReason | null;
 	editingQueuedPromptId?: string;
 	editQueuedPrompt: ( id: string ) => void;
@@ -57,6 +60,16 @@ function newId(): string {
 	return crypto.randomUUID();
 }
 
+function canSendWhileWaitingForAnswer( state: AgentRunState ) {
+	return (
+		hasUnansweredQuestion( state ) &&
+		! state.isInterrupting &&
+		! state.queuedPrompts.length &&
+		! state.queuePauseReason &&
+		! state.queueSubmissionId
+	);
+}
+
 export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 	const connector = useConnector();
 	const {
@@ -67,7 +80,9 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		reconcileQueue,
 		interrupt: interruptRun,
 		answerQuestion: answerRunQuestion,
+		dismissUnansweredQuestions,
 		clearQuestionAnswer: clearRunQuestionAnswer,
+		syncActiveRuns,
 	} = useAgentRunStore();
 	// Per-session slices keep their identity while other sessions update, so
 	// this only re-renders when this session's state actually changes.
@@ -83,6 +98,8 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				throw new Error( 'No session selected' );
 			}
 			const live = stateStore.getState()[ sessionId ] ?? initialAgentRunState;
+			// A message held behind a run is the first sign the run may be over without saying so.
+			if ( live.runId ) void syncActiveRuns();
 			if (
 				connector.steerAgentRun &&
 				options.delivery === 'steer' &&
@@ -129,21 +146,46 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				live.queuePauseReason !== null
 			) {
 				const id = options.turnId ?? newId();
+				const previous = live.queuedPrompts.find( ( queued ) => queued.id === id );
+				const item: QueuedPrompt = {
+					...options,
+					id,
+					prompt,
+					showInTranscript: canSendWhileWaitingForAnswer( live ),
+				};
 				dispatchSession( sessionId, {
-					type: live.queuedPrompts.some( ( queued ) => queued.id === id )
-						? 'queue_update'
-						: 'queue_append',
-					prompt: {
-						...options,
-						id,
-						prompt,
-					},
+					type: previous ? 'queue_update' : 'queue_append',
+					prompt: item,
 				} );
+				if ( ! item.showInTranscript ) {
+					return;
+				}
+				try {
+					await dismissUnansweredQuestions( sessionId );
+				} catch {
+					// Delivery failed, but the queue can retain the message while the
+					// composer keeps any draft the user has started in the meantime.
+					if ( stateStore.getState()[ sessionId ]?.queuedPrompts.includes( item ) ) {
+						dispatchSession( sessionId, { type: 'queue_pause', reason: 'error' } );
+						dispatchSession( sessionId, {
+							type: 'queue_update',
+							prompt: { ...item, showInTranscript: false },
+						} );
+					}
+				}
 				return;
 			}
 			await startRun( sessionId, prompt, options );
 		},
-		[ connector, dispatchSession, stateStore, sessionId, startRun ]
+		[
+			connector,
+			dispatchSession,
+			dismissUnansweredQuestions,
+			stateStore,
+			sessionId,
+			startRun,
+			syncActiveRuns,
+		]
 	);
 
 	const interrupt = useCallback( async () => {
@@ -191,6 +233,12 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		pendingQuestions,
 		pendingAnswers,
 		queuedPrompts,
+		sendingPrompt:
+			state.sendingPrompt ??
+			( ! state.queuePauseReason && queuedPrompts[ 0 ]?.showInTranscript
+				? queuedPrompts[ 0 ]
+				: undefined ),
+		sendWhileWaitingForAnswer: canSendWhileWaitingForAnswer( state ),
 		queuePauseReason: state.queuePauseReason,
 		editingQueuedPromptId: state.editingQueuedPromptId,
 		editQueuedPrompt: ( id ) => {

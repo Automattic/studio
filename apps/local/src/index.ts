@@ -4,8 +4,10 @@ import {
 	deleteHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
+	readChatQueues,
 	searchSessionMessages,
 	updateHydratedAiSessionMetadata,
+	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import crypto from 'node:crypto';
@@ -673,6 +675,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				agentSteering: true,
 				branchSession: true,
 				checkpoints: true,
+				queuedMessages: true,
 				remoteChats: true,
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
@@ -2658,6 +2661,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sessions/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await loadHydratedAiSession( sessionsRoot, req.params.id ) );
+		} )
+	);
+
+	api.get(
+		'/session-queues',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await readChatQueues( sessionsRoot ) );
+		} )
+	);
+
+	api.put(
+		'/sessions/:id/queue',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await writeChatQueue( sessionsRoot, req.params.id, req.body );
+			res.sendStatus( 204 );
 		} )
 	);
 

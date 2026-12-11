@@ -563,7 +563,7 @@
 		},
 		{
 			"name": "add-site-connect-signed-in",
-			"description": "Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites",
+			"description": "Add site → Connect, signed in, with a searchable list of WordPress.com and Pressable sites",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{
@@ -585,8 +585,8 @@
 				},
 				{
 					"waitFor": {
-						"role": "heading",
-						"name": "Available to connect"
+						"role": "searchbox",
+						"name": "Search sites"
 					}
 				}
 			],

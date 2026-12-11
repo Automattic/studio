@@ -25,6 +25,7 @@ import type { Connector, CreateSiteParams, SiteDetails } from '@/data/core';
 import type { SiteEvent, SiteListItem } from '@studio/common/lib/cli-events';
 import type { SiteOperationKind } from '@studio/common/lib/site-operation';
 import type { QueryClient } from '@tanstack/react-query';
+import { getSiteDisplayName } from '@/data/site-display-name';
 
 export { SITES_QUERY_KEY };
 
@@ -37,6 +38,7 @@ const KEEP_INFLIGHT_FETCH = { cancelRefetch: false } as const;
 
 const START_SITE_MUTATION_KEY = [ 'startSite' ] as const;
 const STOP_SITE_MUTATION_KEY = [ 'stopSite' ] as const;
+const SITE_CREATED_NOTICE_DELAY_MS = 320;
 // Keyed so progress survives navigation: a `useMutation` observer dies with the
 // component that created it, so a remounted screen would report "idle" while
 // the work is still running. Counting the mutation cache instead is the same
@@ -77,12 +79,17 @@ export function useCreateSite() {
 	const queryClient = useQueryClient();
 	return useMutation( {
 		mutationFn: ( params: CreateSiteParams ) => connector.createSite( params ),
-		onSuccess: ( site, { path } ) => {
+		onSuccess: async ( site, { path, flowType } ) => {
+			await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 			// translators: %s is the site name.
-			toast.success( sprintf( __( 'Site created: %s' ), site.name ), {
+			toast.success( sprintf( __( 'Site created: %s' ), getSiteDisplayName( site.name ) ), {
 				id: `create-site:${ path }`,
+				// Leave time for the dialog to navigate and the preview panel to open.
+				delayMs:
+					site.running && flowType !== 'import' && flowType !== 'sync'
+						? SITE_CREATED_NOTICE_DELAY_MS
+						: undefined,
 			} );
-			return queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 		},
 		onError: ( error, { name, path } ) =>
 			// translators: %s is the site name.
@@ -138,7 +145,7 @@ export function useCopySite() {
 			} ),
 		onSuccess: ( site, _sourceSiteId, noticeId ) => {
 			/* translators: %s: name of the new copy of a site */
-			toast.success( sprintf( __( 'Site duplicated: %s' ), site.name ), {
+			toast.success( sprintf( __( 'Site duplicated: %s' ), getSiteDisplayName( site.name ) ), {
 				id: noticeId,
 				action: { label: __( 'Open site' ), onClick: () => openSite( site ) },
 			} );
@@ -463,7 +470,11 @@ function showBusyNotice( queryClient: QueryClient, siteId: string, description: 
 	if ( ! site?.operation ) return false;
 	/* translators: 1: site name, 2: operation in progress, e.g. “Importing”. */
 	toast.info(
-		sprintf( __( '%1$s: %2$s' ), site.name, getSiteOperationLabel( site.operation.kind ) ),
+		sprintf(
+			__( '%1$s: %2$s' ),
+			getSiteDisplayName( site.name ),
+			getSiteOperationLabel( site.operation.kind )
+		),
 		{
 			id: `busy-${ siteId }`,
 			description,

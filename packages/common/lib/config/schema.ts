@@ -190,7 +190,12 @@ const desktopSchema = z.looseObject( {
 	wapuuScore: optional( z.number() ),
 	lastNightlyUpdateCheck: optional( z.number() ),
 	nightlyPromptResult: optional( promptResultSchema ),
-	promptWindowsSpeedUpResult: optional( promptResultSchema.extend( { appVersion: z.string() } ) ),
+	promptWindowsSpeedUpResult: optional(
+		promptResultSchema.extend( {
+			appVersion: z.string(),
+			includesPhp: z.boolean().optional(),
+		} )
+	),
 	dontShowArm64Warning: optional( z.boolean() ),
 	// The user removed the `studio` command, so Studio doesn't install it again.
 	cliUserUninstalled: optional( z.boolean() ),

@@ -11,9 +11,8 @@ import { useSessions, useUpdateSessionMetadata } from '@/data/queries/use-sessio
 import { chatPinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
 import { useLeaveArchivedChat } from '@/features/chats';
-import { useDeleteBlockedReason, DeleteSiteDialog } from '@/features/sites';
+import { useDeleteBlockedReason, DeleteSiteDialog, SiteSectionSubmenu } from '@/features/sites';
 import { isShortcut } from '@/lib/keyboard';
-import { SiteSectionSubmenu } from './custom-sections';
 import styles from './style.module.css';
 import type {
 	KeyboardEvent,

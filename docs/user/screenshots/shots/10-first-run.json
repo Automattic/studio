@@ -185,7 +185,7 @@
 		},
 		{
 			"name": "add-site-connect",
-			"description": "Add site → Connect, signed out: Connect to an existing WordPress",
+			"description": "Add site → Connect, signed out: Connect an existing WordPress",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{
@@ -202,7 +202,7 @@
 				{
 					"waitFor": {
 						"role": "heading",
-						"name": "Connect to an existing WordPress"
+						"name": "Connect an existing WordPress"
 					}
 				}
 			]

@@ -1,4 +1,4 @@
-import { Alert, AlertDescription, Button } from '@studio/ds';
+import { Alert, AlertDescription, AlertTitle, Button, Spinner } from '@studio/ds';
 import { ExternalLinkIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
@@ -29,7 +29,13 @@ export function SiteIssueAction( {
 	return (
 		<>
 			{ issue && ! progress && ! transferred && <p>{ issue }</p> }
-			{ progress && <p role="status">{ progress }</p> }
+			{ progress && (
+				<Alert variant="info" role="status">
+					<Spinner aria-hidden="true" />
+					<AlertTitle>{ progress }</AlertTitle>
+					<AlertDescription>{ __( 'This can take a few minutes.' ) }</AlertDescription>
+				</Alert>
+			) }
 			{ failure && (
 				<Alert variant={ transferred ? 'info' : 'destructive' }>
 					{ failure.map( ( message, index ) => (

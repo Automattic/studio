@@ -228,7 +228,7 @@ export function useHostingActivation( {
 		state?.phase === 'transferring'
 			? __( 'Activating hosting features…' )
 			: state?.phase === 'waiting'
-			? __( 'Hosting features activated. Waiting for the site to be ready…' )
+			? __( 'Finishing setup on WordPress.com…' )
 			: null;
 	const warnings = state?.phase === 'confirm' ? state.warnings : [];
 	const dialog = (
@@ -257,10 +257,8 @@ export function useHostingActivation( {
 							addressChange ? (
 								<p key={ index }>
 									{ sprintf(
-										/* translators: %1$s: current site address, %2$s: new site address. */ __(
-											'Your site address will change from %1$s to %2$s.'
-										),
-										addressChange.from,
+										// Short enough that the address fits on one line instead of breaking at a hyphen.
+										/* translators: %s: new site address. */ __( 'New site address: %s' ),
 										addressChange.to
 									) }
 								</p>

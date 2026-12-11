@@ -59,7 +59,7 @@ export function useComposerNotice(
 		if ( hosting.canActivate || hosting.checking || hosting.confirming ) {
 			return {
 				message: site.liveIssue.message,
-				action: { label: __( 'Activate hosting features' ), onClick: () => void hosting.start() },
+				action: { label: __( 'Activate' ), onClick: () => void hosting.start() },
 				dialog: hosting.dialog,
 			};
 		}

@@ -941,14 +941,14 @@ describe( 'Studio workspace', () => {
 			} )
 		);
 		expect( await screen.findByText( 'This site needs hosting features.' ) ).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Activate hosting features' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Activate' } ) );
 		const dialog = within(
 			await screen.findByRole( 'alertdialog', { name: 'Activate hosting features for Live site?' } )
 		);
 		fireEvent.click( dialog.getByRole( 'button', { name: 'Activate hosting features' } ) );
 		await waitFor( () =>
 			expect(
-				screen.queryByText( /needs hosting features|Activating hosting|Waiting for the site/ )
+				screen.queryByText( /needs hosting features|Activating hosting|Finishing setup/ )
 			).not.toBeInTheDocument()
 		);
 		expect( connector.activateRemoteSite ).toHaveBeenCalledWith( 'wpcom', 123, 'initiate' );

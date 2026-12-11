@@ -3088,7 +3088,7 @@ it.each( [
 	{
 		syncSupport: 'missing-permissions' as const,
 		status: 'completed' as const,
-		progress: 'Hosting features activated. Waiting for the site to be ready…',
+		progress: 'Finishing setup on WordPress.com…',
 	},
 ] )(
 	'resumes an activation started earlier on a $syncSupport site',
@@ -3208,11 +3208,7 @@ it.each( [
 	const dialog = within(
 		await screen.findByRole( 'alertdialog', { name: 'Activate hosting features for Simple blog?' } )
 	);
-	expect(
-		dialog.getByText(
-			'Your site address will change from simple.wordpress.com to simple.wpcomstaging.com.'
-		)
-	).toBeVisible();
+	expect( dialog.getByText( 'New site address: simple.wpcomstaging.com' ) ).toBeVisible();
 	expect( dialog.getByText( 'Will be removed.' ) ).not.toContainHTML( '<em>' );
 	vi.useFakeTimers();
 	try {
@@ -3222,12 +3218,8 @@ it.each( [
 		expect( connector.activateRemoteSite ).toHaveBeenCalledWith( 'wpcom', 99, 'initiate' );
 		expect( picker.getByText( 'Activating hosting features…' ) ).toBeVisible();
 		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
-		expect(
-			picker.getByText( 'Hosting features activated. Waiting for the site to be ready…' )
-		).toBeVisible();
-		expect(
-			picker.queryByText( 'Activate hosting features before publishing to this site.' )
-		).not.toBeInTheDocument();
+		expect( picker.getByText( 'Finishing setup on WordPress.com…' ) ).toBeVisible();
+		expect( picker.queryByText( 'Publishing needs hosting features.' ) ).not.toBeInTheDocument();
 		expect( picker.getByRole( 'button', { name: /^Simple blog / } ) ).toBeDisabled();
 		await act( () => vi.advanceTimersByTimeAsync( 5_001 ) );
 	} finally {

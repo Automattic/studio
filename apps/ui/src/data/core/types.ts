@@ -80,6 +80,7 @@ import type {
 	ProviderId,
 	ProviderSites,
 	SiteAgent,
+	SiteLink,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -162,6 +163,8 @@ export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	agents?: SiteAgent[];
+	// What the user does on the provider before the agent can work on this live site.
+	liveIssue?: { message: string; link: SiteLink };
 	id: string;
 	name: string;
 	path: string;
@@ -312,7 +315,7 @@ export interface Connector {
 	// Persists edits from the site-settings screen via the CLI-backed main
 	// process handler. `wpVersion` is only forwarded when the user explicitly
 	// picked a pinned version — undefined means "keep auto-updating".
-	updateSite( site: SiteDetails, wpVersion?: string ): Promise< void >;
+	updateSite( site: SiteDetails, wpVersion?: string, port?: number ): Promise< void >;
 	// Persists the sidebar's manual site order (each site's `sortOrder`).
 	updateSitesSortOrder( updates: { siteId: string; sortOrder: number }[] ): Promise< void >;
 	setSiteFrontendAdminBar( siteId: string, hidden: boolean | null ): Promise< void >;

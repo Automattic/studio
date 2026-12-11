@@ -1,5 +1,6 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
+import { getSitePortValidationError } from '@studio/common/lib/site-port';
 import { useQueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Outlet, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
@@ -7,6 +8,7 @@ import { useConnector } from '@/data/core';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { isSettingsSection } from '@/data/settings-sections';
+import { OpenSettingsContext, useOpenSettings } from '@/data/use-open-settings';
 import { SessionUIProvider } from '@/data/use-session-ui';
 import { useAppMenuNavigation } from '@/features/commands';
 import { useAiCreditsPurchaseResult } from '@/features/credits';
@@ -106,6 +108,7 @@ interface RootSearch {
 	settings?: SettingsSectionId;
 	settingsSite?: string;
 	settingsFocus?: string;
+	settingsPortRecovery?: number | true;
 	addSite?: AddSiteSection;
 	pin?: true;
 	sidebarSection?: string;
@@ -121,6 +124,11 @@ export const rootRoute = createRootRouteWithContext< RouterContext >()( {
 			: {} ),
 		...( typeof search.settingsSite === 'string' ? { settingsSite: search.settingsSite } : {} ),
 		...( typeof search.settingsFocus === 'string' ? { settingsFocus: search.settingsFocus } : {} ),
+		...( search.settingsPortRecovery === true ||
+		( typeof search.settingsPortRecovery === 'number' &&
+			! getSitePortValidationError( search.settingsPortRecovery ) )
+			? { settingsPortRecovery: search.settingsPortRecovery }
+			: {} ),
 		...( isAddSiteSection( search.addSite ) ? { addSite: search.addSite } : {} ),
 		...( typeof search.sidebarSection === 'string' && isAddSiteSection( search.addSite )
 			? { sidebarSection: search.sidebarSection }
@@ -128,21 +136,28 @@ export const rootRoute = createRootRouteWithContext< RouterContext >()( {
 		...( search.pin === true || search.pin === 'true' ? { pin: true } : {} ),
 		...( search.feedback === true || search.feedback === 'true' ? { feedback: true } : {} ),
 	} ),
-	component: () => (
-		<SessionUIProvider>
-			<AppMenuNavigation />
-			<AiCreditsPurchaseResult />
-			<DeeplinkListenersReady />
-			<DeletedSiteRedirect />
-			<WapuuWorldMount />
-			<Outlet />
-			<SettingsDialog />
-			<StandaloneProviderConnection />
-			<AddSiteDialog />
-			<WelcomeDialog />
-			<UsageNotice />
-			<FeedbackDialog />
-			<Tour />
-		</SessionUIProvider>
-	),
+	component: RootLayout,
 } );
+
+function RootLayout() {
+	const openSettings = useOpenSettings();
+	return (
+		<OpenSettingsContext.Provider value={ openSettings }>
+			<SessionUIProvider>
+				<AppMenuNavigation />
+				<AiCreditsPurchaseResult />
+				<DeeplinkListenersReady />
+				<DeletedSiteRedirect />
+				<WapuuWorldMount />
+				<Outlet />
+				<SettingsDialog />
+				<StandaloneProviderConnection />
+				<AddSiteDialog />
+				<WelcomeDialog />
+				<UsageNotice />
+				<FeedbackDialog />
+				<Tour />
+			</SessionUIProvider>
+		</OpenSettingsContext.Provider>
+	);
+}

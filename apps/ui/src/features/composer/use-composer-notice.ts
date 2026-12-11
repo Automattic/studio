@@ -9,16 +9,18 @@ import { useConnector } from '@/data/core';
 import { useChatAvailability } from '@/data/queries/use-chat-availability';
 import { useOpenSettings } from '@/data/use-open-settings';
 import type { ComposerNotice } from './notice-tab';
+import type { SiteDetails } from '@/data/core';
 
 /**
  * Why this chat can't send right now, shown above the composer while the
  * transcript stays readable. WordPress.com requirements only apply to chats
  * on WordPress.com; the proxy stays the enforcement point, so an unknown
- * quota fails open. A chat on a local model sends offline.
+ * quota fails open. A chat on a local model sends offline. A live site can need something done on
+ * its provider first.
  */
 export function useComposerNotice(
 	provider: ProviderId,
-	siteId?: string
+	site?: SiteDetails
 ): ComposerNotice | undefined {
 	const connector = useConnector();
 	const openSettings = useOpenSettings();
@@ -33,6 +35,13 @@ export function useComposerNotice(
 			action: reason === 'quota-offline' ? refresh : undefined,
 		};
 	}
+	if ( site?.liveIssue ) {
+		const { message, link } = site.liveIssue;
+		return {
+			message,
+			action: { label: link.title, onClick: () => void connector.openExternalUrl( link.url ) },
+		};
+	}
 	if ( reason === 'settings-error' ) {
 		return {
 			message: __( 'Couldn’t load your AI provider.' ),
@@ -45,7 +54,7 @@ export function useComposerNotice(
 	const connect = {
 		label: __( 'Connect' ),
 		onClick: () =>
-			openSettings( 'providers', undefined, 'ai-providers', { intent: 'build', scope: siteId } ),
+			openSettings( 'providers', undefined, 'ai-providers', { intent: 'build', scope: site?.id } ),
 	};
 	if ( reason === 'signed-out' ) {
 		return {

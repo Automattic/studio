@@ -589,21 +589,92 @@ describe( 'annotation inspector', () => {
 		expect( events() ).toEqual( [] );
 	} );
 
-	it.each( [ 0, -20 ] )( 'keeps the highlight flush with the viewport at x=%s', ( left ) => {
-		document.body.innerHTML = '<header>Welcome</header>';
-		const header = document.querySelector( 'header' ) as HTMLElement;
-		vi.spyOn( header, 'getBoundingClientRect' ).mockReturnValue(
-			new DOMRect( left, 0, innerWidth - left, 40 )
-		);
+	it.each( [
+		{ left: 0, radius: '0px' },
+		{ left: -20, radius: '0px' },
+		{ left: -20, radius: '0%' },
+		{ left: -20, radius: '0px 0% / 0% 0px' },
+	] )(
+		'keeps the highlight flush with the viewport at x=$left and radius $radius',
+		( { left, radius } ) => {
+			document.body.innerHTML = '<header>Welcome</header>';
+			const header = document.querySelector( 'header' )!;
+			header.style.borderRadius = radius;
+			vi.spyOn( header, 'getBoundingClientRect' ).mockReturnValue(
+				new DOMRect( left, 0, innerWidth - left, 40 )
+			);
+			mount();
+			publish( { active: true } );
+			header.dispatchEvent(
+				new MouseEvent( 'click', { bubbles: true, clientX: 10, clientY: 10 } )
+			);
+			publish( { active: true } );
+			const highlight = document
+				.getElementById( '__studio-inspector-host' )
+				?.shadowRoot?.querySelector( '.highlight' );
+			expect( highlight ).toBeVisible();
+			expect( highlight ).toHaveStyle( { left: '0px', top: '0px', width: `${ innerWidth }px` } );
+		}
+	);
+
+	it.each( [
+		{ width: 120, height: 100, radius: '48px', expected: '24px / 24px' },
+		{
+			width: 120,
+			height: 160,
+			radius: 'calc(20% + 4px) 10% / 40px 15%',
+			expected: 'calc(20% + 2px) 10% / 32px 15%',
+		},
+		{ width: 240.375, height: 199.75, radius: '48px', expected: '48px' },
+	] )(
+		'matches the corner radii of a card rendered at $width × $height',
+		( { width, height, radius, expected } ) => {
+			document.body.innerHTML = '<article>Card</article>';
+			const card = document.querySelector( 'article' )!;
+			card.style.borderRadius = radius;
+			vi.spyOn( card, 'offsetWidth', 'get' ).mockReturnValue( 240 );
+			vi.spyOn( card, 'offsetHeight', 'get' ).mockReturnValue( 200 );
+			vi.spyOn( card, 'getBoundingClientRect' ).mockReturnValue(
+				new DOMRect( 20, 20, width, height )
+			);
+			mount();
+			publish( { active: true } );
+			pointer( card, 'click', 60, 60 );
+			publish( { active: true } );
+			const highlight = document
+				.getElementById( '__studio-inspector-host' )!
+				.shadowRoot!.querySelector( '.highlight' );
+			expect( highlight ).toBeVisible();
+			expect( highlight ).toHaveStyle( { borderRadius: expected } );
+		}
+	);
+
+	it( 'keeps rounded corners in place at the viewport edge and clears them for a drag selection', () => {
+		document.body.innerHTML =
+			'<article style="border-radius: 36px 12px / 24px 10px">Card</article>';
+		const card = document.querySelector( 'article' )!;
+		vi.spyOn( card, 'getBoundingClientRect' ).mockReturnValue( new DOMRect( -16, 20, 240, 120 ) );
 		mount();
-		publish( { active: true } );
-		header.dispatchEvent( new MouseEvent( 'click', { bubbles: true, clientX: 10, clientY: 10 } ) );
-		publish( { active: true } );
+		vi.stubGlobal( 'requestAnimationFrame', ( callback: FrameRequestCallback ) => {
+			callback( 0 );
+			return 0;
+		} );
+		publish( { active: true, areaSelection: true } );
+		pointer( card, 'pointermove', 40, 50 );
 		const highlight = document
-			.getElementById( '__studio-inspector-host' )
-			?.shadowRoot?.querySelector( '.highlight' );
+			.getElementById( '__studio-inspector-host' )!
+			.shadowRoot!.querySelector< HTMLElement >( '.highlight' )!;
 		expect( highlight ).toBeVisible();
-		expect( highlight ).toHaveStyle( { left: '0px', top: '0px', width: `${ innerWidth }px` } );
+		expect( highlight ).toHaveStyle( {
+			left: '-16px',
+			width: '240px',
+			borderRadius: '36px 12px / 24px 10px',
+		} );
+
+		pointer( card, 'pointerdown', 40, 50 );
+		pointer( document.documentElement, 'pointermove', 200, 110 );
+		expect( highlight ).toHaveAttribute( 'data-region' );
+		expect( highlight ).toHaveStyle( { borderRadius: '' } );
 	} );
 
 	it( 'keeps edge markers inside the viewport and changes the same marker on Save', () => {

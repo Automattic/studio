@@ -61,6 +61,7 @@ function withRemoteSite(
 	name = 'Live site',
 	visibility?: SiteDetails[ 'liveVisibility' ],
 	isPressable = false,
+	hostingFeatures = true,
 	agents?: SiteDetails[ 'agents' ]
 ) {
 	return {
@@ -78,6 +79,7 @@ function withRemoteSite(
 								syncSupport: 'syncable',
 								visibility,
 								isPressable,
+								hostingFeatures,
 								agents,
 							},
 					  ]
@@ -904,7 +906,7 @@ describe( 'Studio workspace', () => {
 		{ agent: 'Studio', selection: undefined },
 	] )( 'starts a live chat with $agent', async ( { agent, selection } ) => {
 		const { connector, history, user } = setup( {
-			...withRemoteSite( [], 'Live site', undefined, false, [
+			...withRemoteSite( [], 'Live site', undefined, false, true, [
 				{ id: 'site-agent', name: 'Site agent' },
 				{
 					id: 'editor',
@@ -967,6 +969,24 @@ describe( 'Studio workspace', () => {
 			expect( savedModel ).toBeDisabled();
 			expect( savedModel ).toHaveTextContent( 'Fast' );
 		}
+	} );
+
+	it( 'asks for hosting features before a chat works on a WordPress.com site without them', async () => {
+		const { connector } = setup( withRemoteSite( [], 'Live site', undefined, false, false ) );
+		await findComposer();
+		fireEvent.click(
+			await within( await screen.findByRole( 'group', { name: 'Sites' } ) ).findByRole( 'button', {
+				name: 'New chat for Live site',
+			} )
+		);
+		expect( await screen.findByText( 'This site needs hosting features.' ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Activate' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+			'https://my.wordpress.com/sites/example.test?activate-hosting=true'
+		);
+		setComposerText( await findComposer(), 'Build a site' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		expect( connector.createSession ).not.toHaveBeenCalled();
 	} );
 
 	it( 'switches the sidebar between local and live sites', async () => {

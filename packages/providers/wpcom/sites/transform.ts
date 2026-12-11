@@ -26,6 +26,7 @@ function transformSingleSiteResponse(
 			: undefined,
 		isStaging,
 		isPressable: pressable,
+		hostingFeatures: site.is_wpcom_atomic && ! pressable,
 		environmentType: site.environment_type,
 		syncSupport,
 		lastPullTimestamp: null,

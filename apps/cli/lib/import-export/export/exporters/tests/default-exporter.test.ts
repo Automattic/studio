@@ -107,14 +107,19 @@ describe( 'DefaultExporter', () => {
 				path.join( sitePath, 'wp-content', 'plugins', 'p', 'p.php' ),
 				'a'.repeat( 4096 )
 			);
-			vi.mocked( runWpCliCommand ).mockResolvedValue( {
-				response: {
-					exitCode: Promise.resolve( 0 ),
-					stderrText: Promise.resolve( '' ),
-					stdoutText: Promise.resolve( '[]' ),
-				},
-				[ Symbol.asyncDispose ]: async () => {},
-			} as unknown as Awaited< ReturnType< typeof runWpCliCommand > > );
+			vi.mocked( runWpCliCommand ).mockImplementation(
+				async ( _site, args ) =>
+					( {
+						response: {
+							exitCode: Promise.resolve( 0 ),
+							stderrText: Promise.resolve( '' ),
+							stdoutText: Promise.resolve(
+								args[ 0 ] === 'eval' ? '{"plugins":[],"themes":[]}' : '[]'
+							),
+						},
+						[ Symbol.asyncDispose ]: async () => {},
+					} ) as unknown as Awaited< ReturnType< typeof runWpCliCommand > >
+			);
 		} );
 
 		afterEach( () => {

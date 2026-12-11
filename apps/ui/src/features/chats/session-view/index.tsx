@@ -168,7 +168,7 @@ function SessionViewContent( {
 		( ! sessionId && draft.provider ) ||
 		getEffectiveSessionProvider( data?.entries ?? [], aiSettings );
 	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
-	const studioNotice = useComposerNotice( sessionProvider, ownerSite?.id );
+	const studioNotice = useComposerNotice( sessionProvider, ownerSite );
 	const notice = siteAgent ? undefined : studioNotice;
 	// A fresh wpcom session defaults to balanced when the paid tiers are
 	// unlocked, fast otherwise.

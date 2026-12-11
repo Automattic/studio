@@ -327,6 +327,20 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			top: r.top + r.height * (note.point ? note.point.y : 0),
 		});
 	}
+	function highlightBorderRadius(el, rect) {
+		const radius = getComputedStyle(el).borderRadius;
+		if (!radius || /^(?:0(?:px|%)|[\s/])+$/.test(radius)) return '';
+		const { offsetWidth, offsetHeight } = el;
+		if (!offsetWidth || !offsetHeight) return radius;
+		// Layout dimensions round to whole pixels. The ratio otherwise accounts for scale and zoom.
+		const scaleX = Math.round(rect.width) === offsetWidth ? 1 : rect.width / offsetWidth;
+		const scaleY = Math.round(rect.height) === offsetHeight ? 1 : rect.height / offsetHeight;
+		if (scaleX === 1 && scaleY === 1) return radius;
+		const [horizontal, vertical = horizontal] = radius.split(' / ');
+		// Percentages already resolve against the resized highlight box.
+		const scaleLengths = (values, scale) => values.replace(/-?(?:\d*\.)?\d+px\b/g, (length) => parseFloat(length) * scale + 'px');
+		return scaleLengths(horizontal, scaleX) + ' / ' + scaleLengths(vertical, scaleY);
+	}
 	function render() {
 		frame = 0;
 		host.hidden = !state.active && !exiting;
@@ -412,7 +426,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			if (region) r = { ...region, left: region.left - scrollX, top: region.top - scrollY };
 		else if (note?.kind !== 'drawing' && el?.isConnected) {
 			r = el.getBoundingClientRect();
-			borderRadius = getComputedStyle(el).borderRadius;
+			borderRadius = highlightBorderRadius(el, r);
 		}
 		}
 		if (r) {
@@ -425,9 +439,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			return;
 		}
 		// Keep the full rounded box so the viewport crops its corners in place.
-		const bounds = borderRadius && borderRadius !== '0px'
-			? r
-			: { left, top, width: right - left, height: bottom - top };
+		const bounds = borderRadius ? r : { left, top, width: right - left, height: bottom - top };
 		Object.assign(highlight.style, {
 			left: bounds.left + 'px',
 			top: bounds.top + 'px',

@@ -234,6 +234,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						'site-confirmations'
 					),
 					aliases: [
+						__( 'Confirming site changes' ),
 						__( 'Site confirmations' ),
 						__( 'Skip confirmations' ),
 						__( 'Ask for approval' ),

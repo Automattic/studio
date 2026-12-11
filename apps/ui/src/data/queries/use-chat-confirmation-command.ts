@@ -44,7 +44,7 @@ export function useChatConfirmationCommand( session?: AiSessionSummary, draftSit
 	const command: ChatConfirmationCommand = {
 		label: sprintf(
 			/* translators: %s: confirmation mode, such as "Ask for approval". */
-			__( 'Site changes · %s' ),
+			__( 'Changes: %s' ),
 			label
 		),
 		icon,

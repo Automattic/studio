@@ -288,9 +288,7 @@ describe( 'command palette', () => {
 		const { user } = await renderPalette( { connector, path: '/sessions/current' } );
 		await openPalette();
 		search( 'confirmations' );
-		await user.click(
-			await screen.findByRole( 'option', { name: 'Site changes · Ask for approval' } )
-		);
+		await user.click( await screen.findByRole( 'option', { name: 'Changes: Ask for approval' } ) );
 		await paletteClosed();
 		await waitFor( () =>
 			expect( getVisibleToasts().map( ( item ) => item.title ) ).toContain(
@@ -302,9 +300,7 @@ describe( 'command palette', () => {
 		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true );
 		await openPalette();
 		search( 'Approve for me' );
-		await user.click(
-			await screen.findByRole( 'option', { name: 'Site changes · Approve for me' } )
-		);
+		await user.click( await screen.findByRole( 'option', { name: 'Changes: Approve for me' } ) );
 		await paletteClosed();
 		await waitFor( () =>
 			expect( getVisibleToasts().map( ( item ) => item.title ) ).toContain(

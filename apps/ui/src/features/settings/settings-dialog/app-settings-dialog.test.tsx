@@ -93,7 +93,7 @@ it( 'describes both site confirmation choices and saves the default', async () =
 	const { connector } = await setup();
 	const group = await screen.findByRole( 'group', { name: 'Chat' } );
 	const select = await within( group ).findByRole( 'combobox', {
-		name: 'Confirming site changes',
+		name: 'Confirming changes',
 	} );
 	expect( select ).toHaveTextContent( 'Ask for approval' );
 	expect( select ).toHaveAccessibleDescription(

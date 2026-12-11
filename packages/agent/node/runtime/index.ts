@@ -299,12 +299,16 @@ async function runAgentSessionTurn(
 	try {
 		const remoteSite = config.activeSite?.remoteSite;
 		live = remoteSite ? await config.host.openLiveSite?.( remoteSite ) : undefined;
-		session = await createStudioAgentSession( config, live );
+		const renders = live ? undefined : followRenderedSite( config );
+		if ( renders ) {
+			config = { ...config, host: renders.host };
+		}
+		session = await createStudioAgentSession( config, live, renders?.target );
 		setActiveSession( session );
 		let emptyStopContinues = 0;
 		let continueAfterEmptyStop = false;
 		let continuation = '';
-		const renderCheck = renderedSitePath( config ) && getRenderCheck( config.session, config.host );
+		const renderCheck = renders?.target.check;
 		let renderFollowUps = 0;
 		// A turn's end held while the renders of its changes finish, to go on
 		// answering what they found broken.
@@ -403,7 +407,8 @@ async function runAgentSessionTurn(
 
 async function createStudioAgentSession(
 	config: ResolvedStudioAgentTurnConfig,
-	live: LiveSiteAccess | undefined
+	live: LiveSiteAccess | undefined,
+	renders?: RenderTarget
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
@@ -450,10 +455,6 @@ async function createStudioAgentSession(
 	const notes = createResultNotes();
 	const resultNotes =
 		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
-	const renderedSite = renderedSitePath( config );
-	const renderCheck = renderedSite ? getRenderCheck( config.session, config.host ) : undefined;
-	const renders =
-		renderedSite && renderCheck ? { check: renderCheck, sitePath: renderedSite } : undefined;
 	const toolDefinitions = tools.map( ( tool ) =>
 		toToolDefinition( config.host, tool, pendingWork, resultNotes, renders )
 	);
@@ -644,9 +645,31 @@ function resolveToolPath( { sitesRoot }: StudioAgentHost, file: string ): string
 }
 
 // The local site whose pages Studio renders after a call changes them: the active one.
-function renderedSitePath( config: ResolvedStudioAgentTurnConfig ): string | undefined {
-	const site = config.activeSite;
-	return site && ! site.remoteSite ? site.path : undefined;
+// The local site a turn's renders follow: the active one, then a site the turn
+// creates, which site_create selects.
+interface RenderTarget {
+	check: RenderCheck;
+	sitePath(): string | undefined;
+}
+
+function followRenderedSite(
+	config: ResolvedStudioAgentTurnConfig
+): { host: StudioAgentHost; target: RenderTarget } | undefined {
+	const check = getRenderCheck( config.session, config.host );
+	if ( ! check ) {
+		return undefined;
+	}
+	const active = config.activeSite;
+	let sitePath = active && ! active.remoteSite ? active.path : undefined;
+	const { host } = config;
+	const followingHost: StudioAgentHost = Object.assign( Object.create( host ), {
+		async selectSite( site: SiteInfo ) {
+			sitePath = site.path;
+			await check.seen( site.path, { created: true } ).catch( () => undefined );
+			await host.selectSite?.( site );
+		},
+	} );
+	return { host: followingHost, target: { check, sitePath: () => sitePath } };
 }
 
 // Whether a call of the tool can change what a site renders.
@@ -660,16 +683,17 @@ function toToolDefinition(
 	tool: AgentToolAny,
 	pendingWork: PendingWork,
 	resultNotes?: ( text: string ) => Promise< string >,
-	renders?: { check: RenderCheck; sitePath: string }
+	renders?: RenderTarget
 ): ToolDefinition {
 	const changes = !! renders && canChangeSite( tool );
 	// After the call: a render of what it changed starts, once the work it left
 	// running has settled, and the verdict of an earlier render is added.
 	const notes = renders
 		? async ( text: string ) => {
-				if ( changes ) {
+				const sitePath = changes && renders.sitePath();
+				if ( sitePath ) {
 					await renders.check
-						.changed( renders.sitePath, () => pendingWork.settle() )
+						.changed( sitePath, () => pendingWork.settle() )
 						.catch( () => undefined );
 				}
 				return [ await resultNotes?.( text ), await renders.check.takeReports() ]
@@ -689,8 +713,9 @@ function toToolDefinition(
 			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
 				resolveToolPath( host, file )
 			);
-			if ( changes ) {
-				await renders.check.seen( renders.sitePath ).catch( () => undefined );
+			const sitePath = changes && renders.sitePath();
+			if ( sitePath ) {
+				await renders.check.seen( sitePath ).catch( () => undefined );
 			}
 			return runWithPendingWork(
 				{

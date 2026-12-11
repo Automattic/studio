@@ -5,8 +5,9 @@ name: Publish Plugins
 # from (wp-studio, with its .antigravity-plugin manifest and mcp_config.json). The package for
 # OpenAI's plugin directory is kept as a workflow artifact, and attached to releases: OpenAI's
 # dashboard has no API, so someone uploads it there. On releases, the plugins that download their
-# CLI from the release go to branches of the same repository: claude-directory for Anthropic's
-# directory, antigravity for Antigravity's marketplace, cursor for Cursor's marketplace.
+# CLI from the release go to branches of the same repository, claude-directory for Anthropic's
+# directory and antigravity for Antigravity's marketplace, and to Automattic/cursor-studio-plugin
+# for Cursor's marketplace.
 on:
   release:
     types: [published]
@@ -128,22 +129,27 @@ jobs:
           git diff --cached --quiet || git commit -qm "WordPress Studio $version for Antigravity's marketplace" -m "Published from Automattic/studio@$GITHUB_SHA."
           git push origin HEAD:antigravity
 
-      # Cursor lists a plugin at the commit it reviewed, until asked to index a newer one, so this
-      # branch keeps its history too.
+      # Cursor's form takes a repository, not a branch, and lists the plugin at the commit of the
+      # default branch it reviewed, until asked to index a newer one. So this plugin has a repository
+      # of its own, which keeps a commit per release.
+      - if: startsWith( github.ref, 'refs/tags/' )
+        uses: actions/checkout@v7
+        with:
+          repository: Automattic/cursor-studio-plugin
+          ssh-key: ${{ secrets.CURSOR_STUDIO_PLUGIN_DEPLOY_KEY }}
+          path: cursor-dist
+
       - name: Publish the plugin for Cursor's marketplace
         if: startsWith( github.ref, 'refs/tags/' )
         run: |
           version=$(jq -r .version apps/cli/package.json)
-          cd dist
-          if git fetch -q --depth 1 origin cursor 2>/dev/null; then
-            git checkout -q -B cursor FETCH_HEAD
-          else
-            git checkout -q --orphan cursor
-          fi
+          cd cursor-dist
           git rm -rqf .
           cp -R ../standalone-bundles/wp-studio-cursor/. .
           cp ../LICENSE.md .
           git add -A
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           # Publishing a release again changes nothing here.
           git diff --cached --quiet || git commit -qm "WordPress Studio $version for Cursor's marketplace" -m "Published from Automattic/studio@$GITHUB_SHA."
-          git push origin HEAD:cursor
+          git push origin HEAD:trunk

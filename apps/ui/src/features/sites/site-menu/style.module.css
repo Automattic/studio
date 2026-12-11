@@ -21,6 +21,10 @@
 	min-width: 180px;
 }
 
+.sidebarStopIcon {
+	color: var( --sidebar-site-stop );
+}
+
 .stopLabel::before {
 	content: '';
 	position: absolute;

@@ -91,6 +91,10 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	align-items: center;
 }
 
+.runningSiteDot {
+	color: var( --sidebar-site-running );
+}
+
 .needsInputBadge {
 	background-color: transparent;
 	color: var( --accent );
@@ -216,6 +220,17 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	pointer-events: auto;
 }
 
+.activeGroupFilter {
+	color: var( --foreground );
+}
+
+.filterValue {
+	flex: 1;
+	margin-inline-start: var( --space-2 );
+	color: var( --item-detail-foreground, var( --muted-foreground ) );
+	text-align: end;
+}
+
 .groupHeader[data-clipped] > :not( :first-child ) {
 	visibility: hidden;
 }
@@ -237,6 +252,11 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 .loadingMenu {
 	gap: var( --space-row-gap );
 	padding-block-start: var( --space-3 );
+}
+
+.stopSiteIcon,
+.cancelStartIcon {
+	color: var( --sidebar-site-stop );
 }
 
 .cancelStartIcon,

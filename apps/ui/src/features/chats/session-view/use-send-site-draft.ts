@@ -54,6 +54,11 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 					if ( thinking ) {
 						await connector.setSessionThinking( sessionId, model, thinking );
 					}
+					if ( draft.skipConfirmations !== undefined ) {
+						await connector.updateSessionMetadata( sessionId, {
+							skipConfirmations: draft.skipConfirmations,
+						} );
+					}
 					session = await connector.getSession( sessionId );
 					queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, sessionId ], session );
 				} catch ( error ) {
@@ -65,7 +70,7 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 				if ( router.state.location.pathname === pathname ) {
 					await router.navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
 				}
-				update( { sessionId: undefined, thinking: undefined } );
+				update( { sessionId: undefined, thinking: undefined, skipConfirmations: undefined } );
 			} finally {
 				update( { pendingPrompt: undefined } );
 			}

@@ -138,8 +138,11 @@ describe( 'sidebar site list', () => {
 		const clients = within( await screen.findByRole( 'group', { name: 'Clients' } ) );
 		await user.click( clients.getByRole( 'button', { name: 'Options for Clients' } ) );
 		expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
-			'Rename',
+			'Sort sites by',
+			'Sort chats by',
+			'Filter by',
 			'New section',
+			'Rename',
 			'Delete section',
 		] );
 		await user.keyboard( '{Escape}' );
@@ -426,6 +429,37 @@ describe( 'sidebar site list', () => {
 		expect( site ).toHaveAttribute( 'aria-expanded', 'false' );
 	} );
 
+	it( 'drags a Local row past a Live row and saves the mixed order', async () => {
+		const connector = createFakeConnector(
+			{ sites: [ mySite, runningSite ], user: TEST_USER },
+			{
+				listAccountSites: async ( provider ) =>
+					provider === 'wpcom'
+						? ( [
+								{
+									id: 41,
+									name: 'North Studio',
+									url: 'https://north.example',
+									syncSupport: 'syncable',
+								},
+						  ] as never )
+						: [],
+			}
+		);
+		renderApp( { connector, path: '/sites/one' } );
+		const [ local ] = stackRows( [
+			await siteButton( 'My site' ),
+			await siteButton( 'North Studio' ),
+			await siteButton( 'Running site' ),
+		] );
+		drag( local, 60 );
+		fireEvent( window, pointer( 'pointerup', 60 ) );
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarSiteOrder ).toEqual( [ 'wpcom:41', 'one', 'two' ] )
+		);
+		expect( connector.updateSitesSortOrder ).not.toHaveBeenCalled();
+	} );
+
 	it( 'shows a dropped chat in its new slot before the order is saved', async () => {
 		const { connector } = await setup( {
 			sessions: [
@@ -451,7 +485,14 @@ describe( 'sidebar site list', () => {
 		expect( titles() ).toEqual( [ 'Prompt of older', 'Prompt of latest' ] );
 		await waitFor( () =>
 			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ sidebarChatOrder: { one: [ 'older', 'latest' ] }, sidebarChatSort: 'manual' },
+				{
+					sidebarSectionChange: {
+						type: 'reorderChats',
+						siteId: 'one',
+						chatIds: [ 'latest', 'older' ],
+						order: [ 'older', 'latest' ],
+					},
+				},
 				undefined
 			)
 		);
@@ -659,7 +700,7 @@ it.each( [ 'a settings edit', 'a second reorder' ] )(
 		const getSites = connector.getSites.getMockImplementation()!;
 		connector.getUserPreferences.mockImplementation( async () => {
 			const preferences = await getPreferences();
-			if ( preferences.sidebarSiteSort === 'manual' ) {
+			if ( preferences.sidebarSections?.some( ( section ) => section.siteSort === 'manual' ) ) {
 				reads[ refreshReads++ ]?.resolve();
 			}
 			return preferences;
@@ -693,7 +734,7 @@ it.each( [ 'a settings edit', 'a second reorder' ] )(
 			if ( event.type !== 'updated' || event.action.type !== 'success' ) return;
 			if ( event.query.queryKey[ 0 ] !== USER_PREFERENCES_QUERY_KEY[ 0 ] ) return;
 			const updated = event.query.state.data as UserPreferences;
-			if ( updated.sidebarSiteSort === 'manual' )
+			if ( updated.sidebarSections?.some( ( section ) => section.siteSort === 'manual' ) )
 				publishedSettings.push( updated.batchAnnotations );
 		} );
 		try {
@@ -741,7 +782,11 @@ it.each( [ 'a settings edit', 'a second reorder' ] )(
 		expect( new Set( publishedSettings ) ).toEqual( new Set( [ change === 'a second reorder' ] ) );
 		expect( document.querySelector( '[data-reorder-preview]' ) ).not.toBeInTheDocument();
 		expect( queryClient.getQueryData( USER_PREFERENCES_QUERY_KEY ) ).toMatchObject( {
-			sidebarSiteSort: 'manual',
+			sidebarSiteSort: 'status',
+			sidebarSections: [
+				{ id: 'personal', siteSort: 'manual' },
+				{ id: 'work', siteSort: change === 'a second reorder' ? 'manual' : 'status' },
+			],
 			batchAnnotations: change === 'a second reorder',
 		} );
 	}

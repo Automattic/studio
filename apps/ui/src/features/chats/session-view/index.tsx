@@ -26,6 +26,7 @@ import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
 	isSiteIncomplete,
 	useIsSiteBusy,
@@ -110,6 +111,10 @@ function SessionViewContent( {
 	const branchReference = data && getBranchOrigin( data.entries )?.data;
 	const branchSource = sessions?.find( ( session ) => session.id === branchReference?.sessionId );
 	const sessionSummary = data?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
+	const { command: confirmationCommand, saving: savingConfirmations } = useChatConfirmationCommand(
+		sessionSummary,
+		sessionId ? undefined : siteId
+	);
 	const ownerSite = sessionId
 		? findAiSessionOwnerSite( sites, sessionSummary )
 		: sites?.find( ( site ) => site.id === siteId );
@@ -516,6 +521,7 @@ function SessionViewContent( {
 						start={ headerStart }
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
+						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }
 					/>
 				)
 			}
@@ -541,6 +547,8 @@ function SessionViewContent( {
 					</div>
 					<Composer
 						ref={ composerRef }
+						confirmationCommand={ confirmationCommand }
+						savingConfirmations={ savingConfirmations }
 						resumeQueueAction={ resumeQueueAction }
 						queue={
 							visibleQueuedPrompts.length ? (

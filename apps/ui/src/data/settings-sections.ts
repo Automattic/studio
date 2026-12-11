@@ -230,10 +230,15 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					...setting(
 						'navigate',
 						getSiteConfirmationSettingLabel(),
-						__( 'Choose when WordPress Studio asks for confirmation in chats.' ),
+						__( 'Choose when WordPress Studio asks for approval in chats.' ),
 						'site-confirmations'
 					),
-					aliases: [ __( 'Site confirmations' ), __( 'Skip confirmations' ) ],
+					aliases: [
+						__( 'Site confirmations' ),
+						__( 'Skip confirmations' ),
+						__( 'Ask for approval' ),
+						__( 'Approve for me' ),
+					],
 				},
 				{
 					...setting(

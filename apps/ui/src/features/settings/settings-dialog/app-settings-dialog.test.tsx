@@ -95,21 +95,23 @@ it( 'describes both site confirmation choices and saves the default', async () =
 	const select = await within( group ).findByRole( 'combobox', {
 		name: 'Confirming site changes',
 	} );
-	expect( select ).toHaveTextContent( 'Ask for confirmations' );
+	expect( select ).toHaveTextContent( 'Ask for approval' );
 	expect( select ).toHaveAccessibleDescription(
 		'Use the composer to change confirmations for a single chat.'
 	);
 	fireEvent.click( select );
-	const ask = await screen.findByRole( 'option', { name: 'Ask for confirmations' } );
+	const ask = await screen.findByRole( 'option', { name: 'Ask for approval' } );
 	expect( ask ).toHaveAccessibleDescription( /major changes to a live site/ );
-	const skip = screen.getByRole( 'option', { name: 'Skip confirmations' } );
-	expect( skip ).toHaveAccessibleDescription( /Still ask before exposing secrets/ );
-	fireEvent.pointerDown( skip, { pointerType: 'mouse' } );
-	fireEvent.click( skip );
+	const approve = screen.getByRole( 'option', { name: 'Approve for me' } );
+	expect( approve ).toHaveAccessibleDescription(
+		'Still asks before exposing secrets or risking serious harm.'
+	);
+	fireEvent.pointerDown( approve, { pointerType: 'mouse' } );
+	fireEvent.click( approve );
 	await waitFor( async () =>
 		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true )
 	);
-	expect( select ).toHaveTextContent( 'Skip confirmations' );
+	expect( select ).toHaveTextContent( 'Approve for me' );
 } );
 
 const row = ( id: string ) =>

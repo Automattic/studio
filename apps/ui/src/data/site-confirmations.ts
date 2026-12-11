@@ -6,16 +6,14 @@ export const getSiteConfirmationSettingLabel = () => __( 'Confirming site change
 export function getSiteConfirmationOption( skipConfirmations: boolean ) {
 	return skipConfirmations
 		? {
-				label: __( 'Skip confirmations' ),
-				description: __(
-					'Still ask before exposing secrets or risking serious harm to your computer or accounts.'
-				),
+				label: __( 'Approve for me' ),
+				description: __( 'Still asks before exposing secrets or risking serious harm.' ),
 				icon: ShieldAlertIcon,
 		  }
 		: {
-				label: __( 'Ask for confirmations' ),
+				label: __( 'Ask for approval' ),
 				description: __(
-					'Ask before deleting or replacing work you didn’t specify, or making major changes to a live site.'
+					'Asks before deleting or replacing work you didn’t specify or making major changes to a live site.'
 				),
 				icon: HandRaisedIcon,
 		  };

@@ -4,7 +4,6 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useState } from 'react';
 import { useCheckpoints, useCheckpointStorage } from '@/data/queries/use-checkpoints';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import {
 	DeleteAllCheckpointsDialog,
 	DeleteCheckpointDialog,
@@ -18,7 +17,7 @@ import {
 	SettingsGroup,
 	SettingsLoadState,
 	SettingsRow,
-	SettingsToggle,
+	SettingsSectionLink,
 } from '@/features/settings/settings-view/rows';
 import styles from './style.module.css';
 import type { Checkpoint, SiteDetails } from '@/data/core';
@@ -68,35 +67,14 @@ function CheckpointRow( {
 	);
 }
 
-function AutomaticCheckpointRow() {
-	const { data: preferences, isError, refetch } = useUserPreferences();
-	const save = useSaveUserPreferences();
-	if ( ! preferences ) {
-		return <SettingsLoadState loadFailed={ isError } onRetry={ () => void refetch() } />;
-	}
-
-	const label = __( 'Save checkpoints automatically' );
-	return (
-		<SettingsRow
-			settingId="checkpoints-enabled"
-			title={ label }
-			description={ __(
-				'Applies to all sites. Saves a checkpoint before chat messages, pulls, and imports.'
-			) }
-			error={ save.isError ? __( 'Couldn’t save your settings. Try again.' ) : undefined }
-		>
-			<SettingsToggle
-				label={ label }
-				checked={ preferences.checkpointsEnabled ?? true }
-				disabled={ save.isPending }
-				onChange={ ( checkpointsEnabled ) => save.mutate( { checkpointsEnabled } ) }
-			/>
-		</SettingsRow>
-	);
-}
-
 /** A site's checkpoint history and the controls for saving checkpoints. */
-export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
+export function SiteCheckpoints( {
+	site,
+	onManageAutomaticCheckpoints,
+}: {
+	site: SiteDetails;
+	onManageAutomaticCheckpoints: () => void;
+} ) {
 	const checkpoints = useCheckpoints( site.id );
 	const storage = useCheckpointStorage( site.id );
 	const locale = useUserLocale();
@@ -108,7 +86,10 @@ export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
 	const showHistory = checkpointCount > 0 || checkpoints.isPending || checkpoints.isError;
 	return (
 		<div className={ styles.sections }>
-			<SettingsGroup title={ __( 'Save checkpoints' ) }>
+			<SettingsGroup
+				settingId={ showHistory ? undefined : 'site-checkpoint-list' }
+				title={ __( 'Save checkpoints' ) }
+			>
 				<SettingsRow
 					title={ __( 'Save a checkpoint now' ) }
 					description={
@@ -119,10 +100,14 @@ export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
 							<SettingsHelpLink url="https://wordpress.studio/docs/sites/#checkpoints" />
 						</>
 					}
+					additionalContent={
+						<SettingsSectionLink onClick={ onManageAutomaticCheckpoints }>
+							{ __( 'Manage automatic checkpoints' ) }
+						</SettingsSectionLink>
+					}
 				>
 					<Button onClick={ () => setSaving( true ) }>{ __( 'Save checkpoint…' ) }</Button>
 				</SettingsRow>
-				<AutomaticCheckpointRow />
 			</SettingsGroup>
 			{ showHistory && (
 				<SettingsGroup

@@ -200,9 +200,7 @@ export function SettingsDialog() {
 			? resolveSettingsLink( focusId )
 			: undefined;
 	const linkedSection =
-		settings === 'general' && focusId === 'checkpoints-enabled' && checkpoints
-			? 'site-checkpoints'
-			: providerTarget === 'hosting' || ( providerTarget === 'mcp' && localMachine )
+		providerTarget === 'hosting' || ( providerTarget === 'mcp' && localMachine )
 			? providerTarget
 			: settings === 'ai' || ( settings === 'mcp' && ! localMachine )
 			? 'providers'
@@ -299,7 +297,7 @@ export function SettingsDialog() {
 		}
 	}, [ settings, section ] );
 
-	const go = ( next: SettingsSectionId ) => {
+	const go = ( next: SettingsSectionId, focus?: string ) => {
 		setTarget( null );
 		void navigate( {
 			to: '.',
@@ -307,6 +305,7 @@ export function SettingsDialog() {
 			search: ( { settingsFocus: _focus, ...previous }: Record< string, unknown > ) => ( {
 				...previous,
 				settings: next,
+				settingsFocus: focus,
 			} ),
 			replace: true,
 		} );
@@ -651,7 +650,11 @@ export function SettingsDialog() {
 										/>
 									) : null }
 									{ scope === 'site' && section === 'site-checkpoints' ? (
-										<SiteCheckpoints key={ site.id } site={ site } />
+										<SiteCheckpoints
+											key={ site.id }
+											site={ site }
+											onManageAutomaticCheckpoints={ () => go( 'general', 'checkpoints-enabled' ) }
+										/>
 									) : null }
 									<div
 										className={ clsx(

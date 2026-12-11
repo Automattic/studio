@@ -259,6 +259,10 @@ describe( 'a site’s Checkpoints settings', () => {
 		await waitFor( () =>
 			expect( screen.queryByRole( 'group', { name: 'Saved checkpoints' } ) ).not.toBeInTheDocument()
 		);
+		expect( screen.getByRole( 'group', { name: 'Save checkpoints' } ) ).toHaveAttribute(
+			'data-settings-target',
+			'site-checkpoint-list'
+		);
 
 		fireEvent.click( within( saveRow ).getByRole( 'button', { name: 'Save checkpoint…' } ) );
 		const dialog = await screen.findByRole( 'dialog', { name: 'Save a checkpoint of Bakery' } );
@@ -272,6 +276,7 @@ describe( 'a site’s Checkpoints settings', () => {
 		);
 		const history = await screen.findByRole( 'group', { name: 'Saved checkpoints' } );
 		expect( await within( history ).findByText( 'Before launch' ) ).toBeVisible();
+		expect( history ).toHaveAttribute( 'data-settings-target', 'site-checkpoint-list' );
 		expect( screen.queryByRole( 'group', { name: 'Storage' } ) ).not.toBeInTheDocument();
 		expect( within( history ).getByRole( 'button', { name: 'Delete checkpoint' } ) ).toBeVisible();
 	} );
@@ -313,21 +318,18 @@ it( 'opens checkpoint history for the site whose sidebar menu was used', async (
 	expect( await within( settings ).findByText( 'Before changing themes' ) ).toBeVisible();
 } );
 
-it( 'finds automatic checkpoint settings from General and saves the app-wide preference', async () => {
-	const { connector } = setup( {}, { path: `/sites/${ SITE.id }?settings=general` } );
+it( 'opens the app-wide switch from the site’s Checkpoints panel', async () => {
+	const { connector } = setup( {}, { path: `/sites/${ SITE.id }?settings=site-checkpoints` } );
 	const label = 'Save checkpoints automatically';
-	await screen.findByRole( 'group', { name: 'System' } );
-	expect( screen.queryByRole( 'switch', { name: label } ) ).not.toBeInTheDocument();
-
-	fireEvent.change( screen.getByRole( 'textbox', { name: 'Search settings' } ), {
-		target: { value: label },
-	} );
-	fireEvent.click( screen.getByRole( 'tab', { name: label } ) );
-
 	const panel = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
-	const saving = within( panel ).getByRole( 'group', { name: 'Save checkpoints' } );
-	expect( within( saving ).getByRole( 'button', { name: 'Save checkpoint…' } ) ).toBeVisible();
-	const toggle = await within( saving ).findByRole( 'switch', { name: label } );
+	expect( screen.queryByRole( 'switch', { name: label } ) ).not.toBeInTheDocument();
+	fireEvent.click(
+		await within( panel ).findByRole( 'button', { name: 'Manage automatic checkpoints' } )
+	);
+
+	const general = await screen.findByRole( 'tabpanel', { name: 'General' } );
+	const toggle = await within( general ).findByRole( 'switch', { name: label } );
+	await waitFor( () => expect( toggle ).toHaveFocus() );
 	expect( toggle ).toBeChecked();
 	fireEvent.click( toggle );
 
@@ -340,12 +342,12 @@ it( 'finds automatic checkpoint settings from General and saves the app-wide pre
 	await waitFor( () => expect( toggle ).not.toBeChecked() );
 } );
 
-it( 'opens the moved switch from its existing settings link', async () => {
-	const { connector } = setup( {}, { path: `/sites/${ SITE.id }` } );
-	await screen.findByRole( 'button', { name: 'Site menu' } );
+it( 'opens the existing automatic checkpoints link before adding any sites', async () => {
+	const { connector } = setup( { sites: [], sessions: [] }, { path: '/sites' } );
+	await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 	act( () => connector.emit( 'onOpenSettings', { settingId: 'checkpoints-enabled' } ) );
 
-	const panel = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
+	const panel = await screen.findByRole( 'tabpanel', { name: 'General' } );
 	const toggle = await within( panel ).findByRole( 'switch', {
 		name: 'Save checkpoints automatically',
 	} );

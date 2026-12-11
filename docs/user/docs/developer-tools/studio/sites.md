@@ -298,7 +298,7 @@ Checkpoints are kept in WordPress Studio’s settings folder (`~/.studio/checkpo
 
 ### Checkpoint settings
 
-Open **Checkpoints → View checkpoints** from any site’s menu to find **Save checkpoints automatically**. It’s on by default and applies to all sites. Turn it off if your sites have very large uploads, where every checkpoint takes time and space. Sites keep their checkpoints, and you can still save and restore them.
+**Save checkpoints automatically** is in **App Settings → General**. You can also reach it through **Manage automatic checkpoints** in a site’s **Checkpoints** panel. It’s on by default and applies to all sites. Turn it off if your sites have very large uploads, where every checkpoint takes time and space. Sites keep their checkpoints, and you can still save and restore them.
 
 Automatic checkpoints are deleted 30 days after they were saved, or after the last time they stood in for a new one. When a site’s checkpoints use more than 5 GB, WordPress Studio deletes its oldest automatic checkpoints until they fit, but never the site’s latest checkpoint. Checkpoints you saved yourself are kept until you delete them.
 

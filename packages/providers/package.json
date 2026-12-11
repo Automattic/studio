@@ -10,6 +10,7 @@
 	"exports": {
 		".": "./index.ts",
 		"./services": "./services.ts",
+		"./a2a": "./a2a/index.ts",
 		"./mysql-backup": "./mysql-backup.ts",
 		"./wpcom": "./wpcom.ts",
 		"./ui": "./ui.tsx"

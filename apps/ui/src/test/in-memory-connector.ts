@@ -21,8 +21,11 @@ import {
 } from '@studio/providers';
 import type {
 	AgentAppId,
+	AgentRunEvent,
 	AiSessionSummary,
 	AuthUser,
+	ChatQueue,
+	Checkpoint,
 	Connector,
 	InstalledApps,
 	LoadedAiSession,
@@ -32,6 +35,7 @@ import type {
 	UserPreferences,
 } from '@/data/core';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
+import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 
 type Methods = {
 	[ K in keyof Connector as Required< Connector >[ K ] extends ( ...args: never[] ) => unknown
@@ -54,12 +58,15 @@ export type InMemoryConnector = Connector & {
 export interface FakeConnectorState {
 	sites: SiteDetails[];
 	sessions: LoadedAiSession[];
+	chatQueues: ChatQueue[];
 	user: AuthUser | null;
 	onboardingCompleted: boolean;
 	tourProgress: TourProgress;
 	preferences: UserPreferences;
 	// Each site's email, newest first.
 	emails: Record< string, SiteEmail[] >;
+	// Each site's checkpoints, newest first.
+	checkpoints: Record< string, Checkpoint[] >;
 }
 
 export type FakeConnectorInitialState = Partial< Omit< FakeConnectorState, 'preferences' > > & {
@@ -92,6 +99,15 @@ export function makeSession( overrides: Partial< AiSessionSummary > = {} ): AiSe
 		updatedAt: '2026-01-01T00:00:00.000Z',
 		eventCount: 0,
 		firstPrompt: overrides.title,
+		...overrides,
+	};
+}
+
+export function makeCheckpoint( overrides: Partial< Checkpoint > = {} ): Checkpoint {
+	return {
+		id: 'checkpoint-1',
+		createdAt: '2026-01-01T00:00:00.000Z',
+		origin: { kind: 'manual' },
 		...overrides,
 	};
 }
@@ -165,10 +181,12 @@ export function createInMemoryConnector(
 	const state: FakeConnectorState = {
 		sites: [],
 		sessions: [],
+		chatQueues: [],
 		user: TEST_USER,
 		onboardingCompleted: true,
 		tourProgress: { step: 'ineligible' },
 		emails: {},
+		checkpoints: {},
 		...initial,
 		preferences: { ...defaultPreferences(), ...initial.preferences },
 	};
@@ -190,7 +208,17 @@ export function createInMemoryConnector(
 		}
 		return session;
 	};
+	// The runs the agent has, as it would report them: started by a send or a `run.started`
+	// event, ended by `run.exited` or `run.interrupted`.
+	const activeRuns = new Map< string, ActiveAgentRun >();
 	const emit = ( event: string, ...args: unknown[] ) => {
+		if ( event === 'onAgentEvent' ) {
+			const { sessionId, runId, event: runEvent } = args[ 0 ] as AgentRunEvent;
+			if ( runEvent.type === 'run.started' )
+				activeRuns.set( sessionId, { sessionId, runId, startedAt: Date.now(), phase: 'running' } );
+			else if ( runEvent.type === 'run.exited' || runEvent.type === 'run.interrupted' )
+				activeRuns.delete( sessionId );
+		}
 		for ( const listener of listeners.get( event ) ?? [] ) {
 			( listener as ( ...values: unknown[] ) => void )( ...args );
 		}
@@ -258,6 +286,30 @@ export function createInMemoryConnector(
 		updateSite: async ( site ) => updateSite( site.id, site ),
 		setSiteFrontendAdminBar: async ( siteId, hidden ) =>
 			updateSite( siteId, { hideFrontendAdminBar: hidden ?? undefined } ),
+		getCheckpoints: async ( siteId ) => state.checkpoints[ siteId ] ?? [],
+		createCheckpoint: async ( siteId, name ) => {
+			const checkpoint = makeCheckpoint( {
+				id: `checkpoint-${ nextId++ }`,
+				origin: { kind: 'manual', ...( name ? { name } : {} ) },
+			} );
+			state.checkpoints[ siteId ] = [ checkpoint, ...( state.checkpoints[ siteId ] ?? [] ) ];
+			return checkpoint;
+		},
+		restoreCheckpoint: async ( siteId ) => {
+			state.checkpoints[ siteId ] = [
+				makeCheckpoint( { id: `checkpoint-${ nextId++ }`, origin: { kind: 'restore' } } ),
+				...( state.checkpoints[ siteId ] ?? [] ),
+			];
+		},
+		deleteCheckpoint: async ( siteId, checkpointId ) => {
+			state.checkpoints[ siteId ] = ( state.checkpoints[ siteId ] ?? [] ).filter(
+				( checkpoint ) => checkpoint.id !== checkpointId
+			);
+		},
+		deleteAllCheckpoints: async ( siteId ) => {
+			delete state.checkpoints[ siteId ];
+		},
+		getCheckpointStorage: async ( siteId ) => ( state.checkpoints[ siteId ] ?? [] ).length * 1024,
 		updateSitesSortOrder: async ( updates ) => {
 			for ( const { siteId, sortOrder } of updates ) {
 				updateSite( siteId, { sortOrder } );
@@ -284,6 +336,7 @@ export function createInMemoryConnector(
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '6.9',
 		getFilePath: async ( file ) => `/files/${ file.name }`,
+		downloadChatImage: async () => null,
 		readLocalMediaFile: async ( path ) => ( {
 			name: path,
 			mimeType: 'image/png',
@@ -317,7 +370,12 @@ export function createInMemoryConnector(
 		},
 		getRemoteSites: async () => [],
 		listAccountSites: async () => [],
+		addRemoteSite: async () => {},
+		removeRemoteSite: async () => {},
 		connectRemoteSite: async () => {},
+		activateRemoteSite: async () => {
+			throw new Error( 'Mock site activation to use it in this test.' );
+		},
 		runSitesAction: async ( _provider, action ) => {
 			throw new Error( `The ${ action } action is not faked` );
 		},
@@ -369,6 +427,13 @@ export function createInMemoryConnector(
 			state.sessions = [ ...state.sessions, { summary, entries: [] } ];
 			return summary;
 		},
+		getChatQueues: async () => state.chatQueues,
+		saveChatQueue: async ( sessionId, queue ) => {
+			state.chatQueues = [
+				...state.chatQueues.filter( ( entry ) => entry.sessionId !== sessionId ),
+				...( queue.messages.length ? [ { sessionId, ...queue } ] : [] ),
+			];
+		},
 		branchSession: async ( sessionId, entryId ) => {
 			const source = state.sessions.find( ( s ) => s.summary.id === sessionId );
 			const boundary = source && getCompletedTurnBoundary( source.entries, entryId );
@@ -376,6 +441,7 @@ export function createInMemoryConnector(
 			const summary = makeSession( {
 				...source.summary,
 				id: `session-${ nextId++ }`,
+				skipConfirmations: undefined,
 				title: undefined,
 			} );
 			const entries = source.entries.slice(
@@ -398,17 +464,23 @@ export function createInMemoryConnector(
 			} );
 			return summary;
 		},
-		continueSession: async () => ( { runId: `run-${ nextId++ }` } ),
-		getActiveAgentRuns: async () => [],
+		continueSession: async ( sessionId: string ) => {
+			const runId = `run-${ nextId++ }`;
+			activeRuns.set( sessionId, { sessionId, runId, startedAt: Date.now(), phase: 'running' } );
+			return { runId };
+		},
+		getActiveAgentRuns: async () => [ ...activeRuns.values() ],
 		setSessionModel: async () => {},
 		setSessionProvider: async () => {},
 		setSessionThinking: async () => {},
 		steerAgentRun: async () => false,
-		interruptAgentRun: async () => {},
+		interruptAgentRun: async ( runId: string ) => {
+			for ( const run of activeRuns.values() )
+				if ( run.runId === runId ) run.phase = 'interrupting';
+		},
 		answerAgentQuestion: async () => {},
 		onAgentEvent: subscribe( 'onAgentEvent' ),
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
-		onSessionPlacementUpdated: subscribe( 'onSessionPlacementUpdated' ),
 		getUserPreferences: async () => state.preferences,
 		setUserPreferences: async ( {
 			sidebarSectionChange,
@@ -597,6 +669,7 @@ export function createInMemoryConnector(
 		...overrides,
 		capabilities: {
 			nativeFolderPicker: true,
+			sessionConfirmations: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
@@ -604,8 +677,10 @@ export function createInMemoryConnector(
 			interactiveTour: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
+			siteActivation: true,
 			globalSkills: true,
 			skillEditing: true,
+			checkpoints: true,
 			remoteChats: true,
 			...overrides.capabilities,
 		},

@@ -7,7 +7,12 @@ import {
 	INTERFACE_PREFERENCE_DEFAULTS,
 	isDefaultColorTint,
 } from '@studio/common/lib/user-settings/preferences';
-import { SUPPORTED_TERMINALS, terminalConfig } from '@studio/common/lib/user-settings/terminal';
+import {
+	DEFAULT_TERMINAL,
+	getTerminalName,
+	SUPPORTED_TERMINALS,
+	terminalConfig,
+} from '@studio/common/lib/user-settings/terminal';
 import { Input, Button } from '@studio/ds';
 import { ExternalLinkIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
@@ -24,9 +29,14 @@ import { useSites } from '@/data/queries/use-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
+import {
+	getSiteConfirmationOption,
+	getSiteConfirmationSettingLabel,
+} from '@/data/site-confirmations';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { AutomaticCheckpointsRow } from '../automatic-checkpoints-row';
 import { SettingsHelpLink } from '../settings-help-link';
-import { ConnectionCard } from './account-section';
+import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
 import { InstructionsEditor } from './instructions-editor';
 import { UNSET, toPreferencesFormData, toPreferencesPatch } from './preferences';
@@ -51,15 +61,31 @@ import type {
 	UserPreferences,
 } from '@/data/core';
 
-// "System" first, then the installed apps and the saved one, even if it's gone.
+const ALTERNATIVE_TERMINALS = SUPPORTED_TERMINALS.filter(
+	( terminal ) => terminal !== DEFAULT_TERMINAL
+);
+
+function getDefaultTerminalLabel() {
+	const platform = navigator.platform.toLowerCase();
+	if ( platform.startsWith( 'mac' ) ) {
+		return getTerminalName( DEFAULT_TERMINAL, 'darwin' );
+	}
+	if ( platform.startsWith( 'win' ) ) {
+		return getTerminalName( DEFAULT_TERMINAL, 'win32' );
+	}
+	return __( 'System terminal' );
+}
+
+// Keep the saved app in the list if it has been uninstalled.
 function appElements< TApp extends keyof InstalledApps >(
 	apps: readonly TApp[],
 	installedApps: InstalledApps | undefined,
 	saved: TApp | typeof UNSET,
+	defaultLabel: string,
 	label: ( app: TApp ) => string
 ) {
 	return [
-		{ value: UNSET, label: __( 'System' ) },
+		{ value: UNSET, label: defaultLabel },
 		...apps
 			.filter( ( app ) => ! installedApps || installedApps[ app ] || app === saved )
 			.map( ( app ) => ( { value: app, label: label( app ) } ) ),
@@ -171,9 +197,10 @@ function PreferencesPanel( {
 } ) {
 	const connector = useConnector();
 	const locale = useUserLocale();
+	const confirmationLabel = getSiteConfirmationSettingLabel();
 	return (
 		<div className={ styles.preferencesPanel }>
-			<ConnectionCard />
+			<AccountSection />
 			{ saveError ? (
 				<div className={ styles.errorMessage }>
 					{ __( 'An error occurred while saving settings. Please try again.' ) }
@@ -195,6 +222,7 @@ function PreferencesPanel( {
 						onChange={ ( locale ) => onChange( { locale } ) }
 					/>
 				</SettingsRow>
+				{ connector.capabilities.checkpoints && <AutomaticCheckpointsRow /> }
 				{ connector.capabilities.localMachine && (
 					<>
 						{ data.reprintPull !== undefined && (
@@ -237,8 +265,13 @@ function PreferencesPanel( {
 						<SettingsSelect
 							label={ __( 'Code editor' ) }
 							value={ data.editor }
-							options={ appElements( SUPPORTED_EDITORS, installedApps, data.editor, ( editor ) =>
-								supportedEditorConfig[ editor ].label()
+							wrapLabel
+							options={ appElements(
+								SUPPORTED_EDITORS,
+								installedApps,
+								data.editor,
+								__( 'Auto-detect' ),
+								( editor ) => supportedEditorConfig[ editor ].label()
 							) }
 							onChange={ ( editor ) => onChange( { editor } ) }
 						/>
@@ -247,8 +280,9 @@ function PreferencesPanel( {
 						<SettingsSelect
 							label={ __( 'Browser' ) }
 							value={ data.browser }
+							wrapLabel
 							options={ [
-								{ value: UNSET, label: __( 'System' ) },
+								{ value: UNSET, label: __( 'System default' ) },
 								...SUPPORTED_BROWSERS.filter(
 									( browser ) => installedApps?.[ browser ] || browser === data.browser
 								)
@@ -264,11 +298,13 @@ function PreferencesPanel( {
 					<SettingsRow settingId="terminal" title={ __( 'Terminal' ) }>
 						<SettingsSelect
 							label={ __( 'Terminal' ) }
-							value={ data.terminal }
+							value={ data.terminal === DEFAULT_TERMINAL ? UNSET : data.terminal }
+							wrapLabel
 							options={ appElements(
-								SUPPORTED_TERMINALS,
+								ALTERNATIVE_TERMINALS,
 								installedApps,
 								data.terminal,
+								getDefaultTerminalLabel(),
 								( terminal ) => terminalConfig[ terminal ].name()
 							) }
 							onChange={ ( terminal ) => onChange( { terminal } ) }
@@ -302,6 +338,29 @@ function PreferencesPanel( {
 					</SettingsRow>
 				) }
 			</SettingsGroup>
+			{ connector.capabilities.sessionConfirmations && data.agentAutoMode !== undefined && (
+				<SettingsGroup title={ __( 'Chat' ) }>
+					<SettingsRow
+						settingId="site-confirmations"
+						title={ confirmationLabel }
+						description={ __( 'Controls when WordPress Studio asks for approval.' ) }
+					>
+						<SettingsSelect
+							label={ confirmationLabel }
+							value={ data.agentAutoMode ? 'skip' : 'ask' }
+							options={ ( [ 'ask', 'skip' ] as const ).map( ( value ) => {
+								const {
+									label,
+									description,
+									icon: Icon,
+								} = getSiteConfirmationOption( value === 'skip' );
+								return { value, label, description, icon: <Icon /> };
+							} ) }
+							onChange={ ( value ) => onChange( { agentAutoMode: value === 'skip' } ) }
+						/>
+					</SettingsRow>
+				</SettingsGroup>
+			) }
 			<SidebarSettings />
 			<SettingsGroup title={ __( 'Interface' ) }>
 				<SettingsRow
@@ -339,7 +398,7 @@ function PreferencesPanel( {
 			<StudioCliSection />
 			<WapuuScore />
 			<SettingsGroup title={ __( 'Help' ) }>
-				<SettingsRow title={ __( 'Documentation' ) }>
+				<SettingsRow title={ __( 'Documentation' ) } showCopyLink={ false }>
 					<Button
 						onClick={ () =>
 							void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) )
@@ -349,7 +408,7 @@ function PreferencesPanel( {
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
 				</SettingsRow>
-				<SettingsRow title={ __( 'Report an issue on GitHub' ) }>
+				<SettingsRow title={ __( 'Report an issue on GitHub' ) } showCopyLink={ false }>
 					<Button onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }>
 						{ __( 'Report' ) }
 						<ExternalLinkIcon data-icon="inline-end" />

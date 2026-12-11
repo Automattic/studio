@@ -33,7 +33,7 @@
 		},
 		{
 			"name": "account-menu",
-			"description": "Account menu: name, email, Models, Usage, Support, Settings, Log out",
+			"description": "Account menu: name, email, Usage, Manage models, Support, Changelog, Settings, Log out",
 			"meta": { "pages": [ "index.md" ] },
 			"steps": [
 				{
@@ -58,7 +58,7 @@
 		},
 		{
 			"name": "composer-add-menu",
-			"description": "Composer + menu, signed in: Add files, the commands, and Skills",
+			"description": "Composer + menu, signed in: Add files, the commands and the skills in one list",
 			"meta": { "pages": [ "studio-code/index.md" ] },
 			"steps": [
 				{
@@ -264,7 +264,7 @@
 		},
 		{
 			"name": "model-menu",
-			"description": "Composer model menu with the active model and Connect providers",
+			"description": "Composer model menu with the active model, the pinned models and Other models",
 			"meta": {
 				"pages": [
 					"studio-code/index.md",
@@ -342,7 +342,7 @@
 		},
 		{
 			"name": "settings-usage",
-			"description": "Settings → Usage with the free allowance balance and Add credits controls",
+			"description": "Settings → Usage with the Free allowance balance and the Buy credits group",
 			"meta": {
 				"pages": [
 					"preview-sites.md",
@@ -471,7 +471,7 @@
 		},
 		{
 			"name": "settings-provider-xai",
-			"description": "Connect to xAI dialog",
+			"description": "xAI API key dialog, from Connect on the xAI API row",
 			"meta": {
 				"pages": [ "providers.md" ]
 			},
@@ -492,15 +492,15 @@
 				},
 				{
 					"waitFor": {
-						"role": "button",
-						"name": "Sign in with Grok"
+						"role": "textbox",
+						"name": "xAI API key"
 					}
 				}
 			],
 			"capture": {
 				"target": {
 					"role": "dialog",
-					"name": "Connect to xAI",
+					"name": "xAI API key",
 					"exact": true
 				},
 				"pad": 32
@@ -508,6 +508,13 @@
 			"after": [
 				{
 					"press": "Escape"
+				},
+				{
+					"waitFor": {
+						"role": "dialog",
+						"name": "xAI API key"
+					},
+					"hidden": true
 				}
 			]
 		},
@@ -518,6 +525,11 @@
 				"pages": [ "providers.md" ]
 			},
 			"steps": [
+				{
+					"scrollTo": {
+						"css": "[data-setting-id=\"local-llm-provider\"]"
+					}
+				},
 				{
 					"click": {
 						"within": {
@@ -551,7 +563,7 @@
 		},
 		{
 			"name": "add-site-connect-signed-in",
-			"description": "Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites",
+			"description": "Add site → Connect, signed in, with a searchable list of WordPress.com and Pressable sites",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{
@@ -573,8 +585,8 @@
 				},
 				{
 					"waitFor": {
-						"role": "heading",
-						"name": "Available to connect"
+						"role": "searchbox",
+						"name": "Search sites"
 					}
 				}
 			],

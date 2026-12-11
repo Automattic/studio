@@ -75,6 +75,7 @@ const SettingsRowContext = createContext< ControlProps >( {} );
 /** A setting: its name and description on the left, its control on the right. */
 export function SettingsRow( {
 	title,
+	clampTitle = false,
 	titleAction,
 	showCopyLink = true,
 	settingId,
@@ -88,6 +89,8 @@ export function SettingsRow( {
 	children,
 }: {
 	title: string;
+	// Cuts a long title, like a chat prompt, to two lines, with all of it in a tooltip.
+	clampTitle?: boolean;
 	titleAction?: ReactNode;
 	showCopyLink?: boolean;
 	settingId?: string;
@@ -119,7 +122,15 @@ export function SettingsRow( {
 		'aria-invalid': error ? true : undefined,
 	};
 	const content = typeof children === 'function' ? children( control ) : children;
-	const fieldTitle = <FieldTitle id={ `${ rowId }-title` }>{ title }</FieldTitle>;
+	const fieldTitle = (
+		<FieldTitle
+			id={ `${ rowId }-title` }
+			className={ clampTitle ? styles.clampedTitle : undefined }
+			title={ clampTitle ? title : undefined }
+		>
+			{ title }
+		</FieldTitle>
+	);
 	const fieldContent = (
 		<FieldContent>
 			{ linkId || badge || titleAction ? (
@@ -177,6 +188,7 @@ function SettingLinkButton( { id, title }: { id: string; title: string } ) {
 		<CopyButton
 			appLink={ buildSettingsLink( id ) }
 			size="compact"
+			variant="inline-text"
 			className={ styles.linkButton }
 			label={ sprintf(
 				/* translators: %s: a setting's name. */
@@ -227,18 +239,21 @@ export function SettingsSelect< TValue extends string >( {
 	variant,
 	placeholder,
 	disabled,
+	wrapLabel = false,
 	onChange,
 }: {
 	label: string;
 	value: TValue | null;
-	options: Array< { value: TValue; label: string; icon?: ReactNode } >;
+	options: Array< { value: TValue; label: string; icon?: ReactNode; description?: string } >;
 	variant?: ComponentProps< typeof SelectTrigger >[ 'variant' ];
 	placeholder?: string;
 	disabled?: boolean;
+	wrapLabel?: boolean;
 	onChange: ( value: TValue ) => void;
 } ) {
 	const control = useContext( SettingsRowContext );
 	const selected = options.find( ( option ) => option.value === value );
+	const hasDescriptions = options.some( ( option ) => option.description );
 	return (
 		<Select
 			items={ options }
@@ -250,7 +265,12 @@ export function SettingsSelect< TValue extends string >( {
 				}
 			} }
 		>
-			<SelectTrigger aria-label={ label } variant={ variant } { ...control }>
+			<SelectTrigger
+				aria-label={ label }
+				variant={ variant }
+				className={ wrapLabel ? styles.wrapSelectLabel : undefined }
+				{ ...control }
+			>
 				<SelectValue
 					placeholder={ placeholder }
 					data-icon={ selected?.icon ? 'inline-start' : undefined }
@@ -263,10 +283,20 @@ export function SettingsSelect< TValue extends string >( {
 					) : undefined }
 				</SelectValue>
 			</SelectTrigger>
-			<SelectContent>
+			<SelectContent
+				align={ hasDescriptions ? 'end' : 'center' }
+				alignItemWithTrigger={ ! hasDescriptions }
+			>
 				{ options.map( ( option ) => (
-					<SelectItem key={ option.value } value={ option.value } label={ option.label }>
-						{ option.icon }
+					<SelectItem
+						key={ option.value }
+						value={ option.value }
+						label={ option.label }
+						icon={ option.icon }
+						description={ option.description }
+						aria-label={ option.label }
+						aria-description={ option.description }
+					>
 						{ option.label }
 					</SelectItem>
 				) ) }

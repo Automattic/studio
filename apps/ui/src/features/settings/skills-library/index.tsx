@@ -275,7 +275,7 @@ export function DeleteSkillDialog( {
 			onOpenChange={ ( isOpen ) => ! isOpen && close() }
 			onOpenChangeComplete={ ( isOpen ) => ! isOpen && onClosed() }
 		>
-			<DialogContent layout="confirmation" initialFocus={ cancelRef }>
+			<DialogContent layout="compact" initialFocus={ cancelRef }>
 				<DialogHeader>
 					<DialogTitle>{ question }</DialogTitle>
 					<DialogDescription>

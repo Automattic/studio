@@ -78,6 +78,39 @@ describe( 'annotationSubmission', () => {
 		] );
 	} );
 
+	it( 'identifies each design token and its image in a shared annotation', () => {
+		const documentRect = { left: 10, top: 120, width: 60, height: 60 };
+		const viewport = { width: 800, height: 600 };
+		const { prompt } = annotationSubmission(
+			'',
+			[],
+			[
+				note( {
+					kind: 'region',
+					path: DESIGN_SYSTEM_PREVIEW_PATH,
+					designToken: 'colors.primary',
+					images: [ image( 'primary' ), image( 'secondary' ) ],
+					regions: [
+						{ documentRect, viewport, imageId: 'primary', designToken: 'colors.primary' },
+						{
+							documentRect: { ...documentRect, left: 100 },
+							viewport,
+							imageId: 'secondary',
+							designToken: 'colors.secondary',
+							nearbyText: 'Secondary accent',
+						},
+					],
+				} ),
+			]
+		);
+		expect( prompt ).toContain( '### 1. selected areas' );
+		const details = JSON.parse( prompt.split( '```json\n' )[ 1 ].split( '\n```' )[ 0 ] );
+		expect( details.regions ).toMatchObject( [
+			{ designToken: 'colors.primary', imageNumber: 1 },
+			{ designToken: 'colors.secondary', nearbyText: 'Secondary accent', imageNumber: 2 },
+		] );
+	} );
+
 	it( 'keeps image data and local batching state out of the prompt', () => {
 		const { prompt } = annotationSubmission(
 			'',

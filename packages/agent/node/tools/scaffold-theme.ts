@@ -1,27 +1,24 @@
 import { __ } from '@wordpress/i18n';
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { downloadThemeFonts } from '@studio/common/lib/theme-fonts';
 import { parseDesignMd, ThemeJson, themeJsonFromDesign } from '@studio/design-md';
 import { Type } from 'typebox';
+import { openSite, runSiteWpCli, type SiteAccess } from '@studio/agent/node/site-access';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
-import { runWpCli, textResult } from './utils';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import { textResult } from './utils';
 
 async function activateTheme(
-	host: StudioAgentHost,
-	site: HostSite,
+	site: SiteAccess,
 	slug: string
 ): Promise< { ok: boolean; message: string } > {
 	try {
-		if ( ! ( await host.sites.isRunning( site ) ) ) {
+		if ( ! ( await site.isRunning() ) ) {
 			return {
 				ok: false,
 				message: `Site is not running. Start it (site_start) then run \`wp theme activate ${ slug }\`.`,
 			};
 		}
-		const stdout = await runWpCli( host, site, [ 'theme', 'activate', slug ] );
+		const stdout = await runSiteWpCli( site, [ 'theme', 'activate', slug ] );
 		return { ok: true, message: stdout || `Activated theme '${ slug }'.` };
 	} catch ( error ) {
 		return {
@@ -393,7 +390,7 @@ export const scaffoldThemeTool = defineTool(
 		'a registered page-no-title template to assign to designed pages whose content carries its own heading, ' +
 		'header/footer parts, and empty assets/fonts and patterns directories. ' +
 		'The result holds the content of every file it wrote, so edit them without reading them first. ' +
-		'When the site has a DESIGN.md, theme.json is filled from its tokens — palette, font families and sizes, spacing, rounded, and root, heading, link and button styles under the same names — and its Google Fonts are downloaded to assets/fonts and declared in theme.json. ' +
+		'When the site has a DESIGN.md, theme.json is filled from its tokens — palette, font families and sizes, spacing, rounded, and root, heading, link, button and form field styles under the same names — and its Google Fonts are downloaded to assets/fonts and declared in theme.json. ' +
 		'Use when the user wants to start a new custom theme — the agent fills in design-specific content afterwards. ' +
 		'Pass parentTheme to scaffold a child theme of an installed theme instead — required when customizing a third-party theme, whose files must never be edited directly. ' +
 		'Block themes only; does not support classic (PHP template) themes. ' +
@@ -428,7 +425,7 @@ export const scaffoldThemeTool = defineTool(
 	},
 	async ( args, context ) => {
 		try {
-			const site = await context.host.sites.resolve( args.nameOrPath );
+			const site = await openSite( context, args.nameOrPath );
 
 			const trimmedName = args.name.trim();
 			if ( ! trimmedName ) {
@@ -443,9 +440,11 @@ export const scaffoldThemeTool = defineTool(
 				);
 			}
 
-			const themesDir = path.join( site.path, 'wp-content', 'themes' );
-			if ( ! existsSync( themesDir ) ) {
-				throw new Error( `wp-content/themes directory not found in site: ${ themesDir }` );
+			const themesDir = path.posix.join( 'wp-content', 'themes' );
+			if ( ! ( await site.files.type( themesDir ) ) ) {
+				throw new Error(
+					`wp-content/themes directory not found in site: ${ site.resolve( themesDir ) }`
+				);
 			}
 
 			// An empty parentTheme means "no parent" — models tend to send "" for
@@ -463,15 +462,15 @@ export const scaffoldThemeTool = defineTool(
 						'parentTheme must be different from the child theme slug. Pick a distinct slug for the child theme.'
 					);
 				}
-				const parentStyleCssPath = path.join( themesDir, parentSlug, 'style.css' );
-				if ( ! existsSync( parentStyleCssPath ) ) {
+				const parentStyleCssPath = path.posix.join( themesDir, parentSlug, 'style.css' );
+				if ( ! ( await site.files.type( parentStyleCssPath ) ) ) {
 					throw new Error(
 						`Parent theme '${ parentSlug }' is not installed at wp-content/themes/${ parentSlug }/.`
 					);
 				}
-				const grandparentMatch = ( await readFile( parentStyleCssPath, 'utf8' ) ).match(
-					/^[ \t/*#@]*Template:[ \t]*(\S+)/im
-				);
+				const grandparentMatch = ( await site.files.read( parentStyleCssPath ) )
+					.toString( 'utf8' )
+					.match( /^[ \t/*#@]*Template:[ \t]*(\S+)/im );
 				if ( grandparentMatch ) {
 					throw new Error(
 						`'${ parentSlug }' is itself a child theme of '${ grandparentMatch[ 1 ] }' — WordPress does not support grandchild themes. Use parentTheme: '${ grandparentMatch[ 1 ] }' instead.`
@@ -479,18 +478,18 @@ export const scaffoldThemeTool = defineTool(
 				}
 			}
 
-			const themeDir = path.join( themesDir, slug );
-			if ( existsSync( themeDir ) ) {
+			const themeDir = path.posix.join( themesDir, slug );
+			if ( await site.files.type( themeDir ) ) {
 				throw new Error(
 					`A theme already exists at wp-content/themes/${ slug }. Choose a different slug or remove the existing directory first.`
 				);
 			}
 
 			const baseJson = parentSlug !== undefined ? childThemeJson() : baseThemeJson();
-			const designPath = path.join( site.path, 'DESIGN.md' );
-			const tokens = existsSync( designPath )
-				? parseDesignMd( await readFile( designPath, 'utf8' ) )
-				: undefined;
+			const tokens =
+				( await site.files.type( 'DESIGN.md' ) ) === 'file'
+					? parseDesignMd( ( await site.files.read( 'DESIGN.md' ) ).toString( 'utf8' ) )
+					: undefined;
 			let design = tokens && themeJsonFromDesign( tokens, baseJson );
 			let fontsError: string | undefined;
 			if ( tokens && design?.fontsUrl ) {
@@ -498,7 +497,7 @@ export const scaffoldThemeTool = defineTool(
 					design = themeJsonFromDesign(
 						tokens,
 						baseJson,
-						await downloadThemeFonts( design.fontsUrl, themeDir )
+						await downloadThemeFonts( design.fontsUrl, themeDir, site.files.write )
 					);
 				} catch ( error ) {
 					fontsError = error instanceof Error ? error.message : String( error );
@@ -517,33 +516,31 @@ export const scaffoldThemeTool = defineTool(
 					[ 'functions.php', renderChildFunctionsPhp( trimmedName, slug, parentSlug ) ],
 				];
 			} else {
-				for ( const folder of [ 'patterns', path.join( 'assets', 'fonts' ) ] ) {
-					await mkdir( path.join( themeDir, folder ), { recursive: true } );
+				for ( const folder of [ 'patterns', 'assets/fonts' ] ) {
+					await site.files.mkdir( path.posix.join( themeDir, folder ) );
 				}
 
 				themeFiles = [
 					[ 'style.css', renderStyleCss( trimmedName, slug ) ],
 					[ 'theme.json', renderThemeJson( themeJson ) ],
 					[ 'functions.php', renderFunctionsPhp( trimmedName, slug ) ],
-					[ path.join( 'templates', 'index.html' ), TEMPLATE_INDEX ],
-					[ path.join( 'templates', 'single.html' ), TEMPLATE_SINGLE ],
-					[ path.join( 'templates', 'page.html' ), TEMPLATE_PAGE ],
-					[ path.join( 'templates', 'page-no-title.html' ), TEMPLATE_PAGE_NO_TITLE ],
-					[ path.join( 'templates', 'archive.html' ), TEMPLATE_ARCHIVE ],
-					[ path.join( 'templates', '404.html' ), TEMPLATE_404 ],
-					[ path.join( 'parts', 'header.html' ), PART_HEADER ],
-					[ path.join( 'parts', 'footer.html' ), PART_FOOTER ],
+					[ 'templates/index.html', TEMPLATE_INDEX ],
+					[ 'templates/single.html', TEMPLATE_SINGLE ],
+					[ 'templates/page.html', TEMPLATE_PAGE ],
+					[ 'templates/page-no-title.html', TEMPLATE_PAGE_NO_TITLE ],
+					[ 'templates/archive.html', TEMPLATE_ARCHIVE ],
+					[ 'templates/404.html', TEMPLATE_404 ],
+					[ 'parts/header.html', PART_HEADER ],
+					[ 'parts/footer.html', PART_FOOTER ],
 				];
 			}
 
 			for ( const [ relPath, content ] of themeFiles ) {
-				const file = path.join( themeDir, relPath );
-				await mkdir( path.dirname( file ), { recursive: true } );
-				await writeFile( file, content );
+				await site.files.write( path.posix.join( themeDir, relPath ), content );
 			}
 
 			const shouldActivate = args.activate ?? true;
-			const activation = shouldActivate ? await activateTheme( context.host, site, slug ) : null;
+			const activation = shouldActivate ? await activateTheme( site, slug ) : null;
 
 			const summaryLines =
 				parentSlug !== undefined

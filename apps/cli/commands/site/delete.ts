@@ -12,6 +12,7 @@ import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import trash from 'trash';
 import { deleteSiteCertificate } from 'cli/lib/certificate-manager';
+import { removeStore } from 'cli/lib/checkpoints';
 import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/daemon-client';
 import { removeDomainFromHosts } from 'cli/lib/hosts-file';
 import { deleteSnapshotSite } from 'cli/lib/preview-sites';
@@ -22,6 +23,7 @@ import { getSnapshotsFromConfig, deleteSnapshotFromConfig } from 'cli/lib/snapsh
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { untildify } from 'cli/lib/utils';
 import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
+import { deleteSiteOpcache } from 'cli/lib/wp-cli-php-ini';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { builder } from 'cli/commands/site/delete.command';
@@ -438,13 +440,25 @@ async function deleteSite(
 		);
 	}
 
-	// The email the site sent and its file hashes live in Studio's directory, not the site's.
+	// The email the site sent, its file hashes and its compiled code live in Studio's
+	// directory, not the site's.
 	try {
 		fs.rmSync( getSiteEmailDirectory( site.id ), { recursive: true, force: true } );
 		deleteSiteVersionData( site.id );
+		deleteSiteOpcache( site.id );
 	} catch ( error ) {
 		logger.reportError(
 			new LoggerError( __( 'Failed to delete the email files. Proceeding anyway…' ), error ),
+			false
+		);
+	}
+
+	// Its checkpoints live in Studio's directory too, so they go whether or not its files do.
+	try {
+		removeStore( site.id );
+	} catch ( error ) {
+		logger.reportError(
+			new LoggerError( __( 'Failed to delete the site’s checkpoints. Proceeding anyway…' ), error ),
 			false
 		);
 	}

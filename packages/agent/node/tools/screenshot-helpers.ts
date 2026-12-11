@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { openPage, pageBrowserCheck, pageStatus } from '@studio/agent/node/pages';
+import { openPage, pageBrowserCheck, pageStatus, type PageSignIn } from '@studio/agent/node/pages';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { Page } from 'playwright';
 
@@ -198,7 +198,7 @@ export async function settlePage( page: Page, fullPage: boolean ): Promise< void
  * whether the page was clipped and how much remains.
  */
 export async function captureScreenshotBuffer(
-	target: { url: string } | { html: string },
+	target: { url: string; signIn?: PageSignIn } | { html: string },
 	viewport: { width: number; height: number },
 	options: {
 		fullPage: boolean;

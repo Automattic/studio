@@ -4,8 +4,10 @@ import {
 	deleteHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
+	readChatQueues,
 	searchSessionMessages,
 	updateHydratedAiSessionMetadata,
+	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import crypto from 'node:crypto';
@@ -26,6 +28,8 @@ import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import {
+	STUDIO_CHAT_IMAGE_MIME_TYPES,
+	STUDIO_CHAT_MAX_IMAGE_BYTES,
 	STUDIO_CHAT_MAX_TOTAL_IMAGE_BYTES,
 	validateStudioChatImages,
 } from '@studio/agent/protocol/chat-images';
@@ -85,6 +89,7 @@ import {
 	detectAgentApps,
 	refreshAgentPlugins,
 } from '@studio/common/lib/connect-agent-app';
+import { downloadImage } from '@studio/common/lib/download-image';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, STUDIO_FEEDBACK_TYPES } from '@studio/common/lib/feedback';
 import {
@@ -122,6 +127,8 @@ import {
 	forgetRemoteSite,
 	getRemoteSites,
 	connectPublishingSite,
+	removeRemoteSite,
+	saveRemoteSite,
 } from '@studio/common/lib/remote-sites';
 import {
 	ROOT_CA_CERT_PATH,
@@ -175,11 +182,20 @@ import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/site
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
 import { deleteSite, PortConflictError, startSite, stopSite } from '@studio/common/sites/lifecycle';
 import { listSites } from '@studio/common/sites/list';
+import {
+	createCheckpoint,
+	deleteAllCheckpoints,
+	deleteCheckpoint,
+	getCheckpoints,
+	getCheckpointStorage,
+	restoreCheckpoint,
+} from '@studio/common/sites/checkpoints';
 import { setSiteFrontendAdminBar, updateSiteMetadata } from '@studio/common/sites/metadata';
 import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
 	getSiteCreationVisibility,
 	getSiteVisibility,
+	activateRemoteSite,
 	setSiteVisibility,
 	resolveRemoteSite,
 	runSitesAction,
@@ -283,6 +299,7 @@ export interface LocalServerOptions {
 	// Path to the built browser UI (apps/ui `dist-local`). Served when present
 	// so the server is the only process needed; omitted in dev (Vite serves it).
 	uiDist?: string;
+	allowImageDownloads?: boolean;
 	// Injected by `studio ui` rather than imported, so this package doesn't depend
 	// on the CLI.
 	recordTracksEvent?: ( event: TracksEventName, props?: TracksProps ) => Promise< void >;
@@ -522,7 +539,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		cliBinary,
 		nodeBinary,
 		surface: 'cliui',
-		// Agent-run events on `agent`, session-placement updates on `placement`.
+		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
 	const keepAlive = createKeepAlive( {
@@ -658,10 +675,14 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			capabilities: {
 				agentSteering: true,
 				branchSession: true,
+				checkpoints: true,
+				queuedMessages: true,
 				remoteChats: true,
+				sessionConfirmations: true,
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
 				sidebarSiteInsert: true,
+				siteActivation: true,
 				studioReferral: true,
 			},
 		} );
@@ -1078,6 +1099,57 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// --- Checkpoints ---------------------------------------------------------
+	api.get(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await getCheckpoints( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const parsed = z.object( { name: z.string().optional() } ).safeParse( req.body ?? {} );
+			if ( ! parsed.success ) {
+				res.status( 400 ).json( { error: 'name must be a string' } );
+				return;
+			}
+			res.json( await createCheckpoint( execute, req.params.id, parsed.data.name ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints/:checkpointId/restore',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await restoreCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints/:checkpointId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteAllCheckpoints( execute, req.params.id );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.get(
+		'/sites/:id/checkpoints/storage',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( { bytes: await getCheckpointStorage( req.params.id ) } );
+		} )
+	);
+
 	api.get(
 		'/sites/:id/thumbnail',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -1136,7 +1208,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			try {
-				res.json( await startSite( execute, site.path ) );
+				res.json( await startSite( execute, site.path, site.id ) );
 			} catch ( error ) {
 				if ( ! ( error instanceof PortConflictError ) ) {
 					throw error;
@@ -1516,9 +1588,14 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sites/:id/update',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { site: updated, wpVersion } = ( req.body ?? {} ) as {
+			const {
+				site: updated,
+				wpVersion,
+				port,
+			} = ( req.body ?? {} ) as {
 				site?: Partial< SiteListItem >;
 				wpVersion?: string;
+				port?: number;
 			};
 			const current = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
 			if ( ! current ) {
@@ -1530,11 +1607,11 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 
-			const options = getSiteEditOptions( current, updated, wpVersion );
+			const edits = getSiteEditOptions( current, updated, wpVersion, port );
 			// More than path + siteId means a real change to apply.
-			if ( Object.keys( options ).length > 2 ) {
+			if ( Object.keys( edits ).length > 2 ) {
 				await new Promise< void >( ( resolve, reject ) => {
-					const [ emitter ] = execute( buildSiteSetArgs( options ), { output: 'capture' } );
+					const [ emitter ] = execute( buildSiteSetArgs( edits ), { output: 'capture' } );
 					emitter.on( 'success', () => resolve() );
 					emitter.on( 'failure', ( { error } ) => reject( error ) );
 					emitter.on( 'error', ( { error } ) => reject( error ) );
@@ -1741,6 +1818,31 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			res.status( 204 ).end();
 		} )
 	);
+
+	if ( options.allowImageDownloads && isLoopbackHost( host ) ) {
+		// Browser drags can supply an image URL whose host restricts cross-origin reads.
+		api.post(
+			'/media/attach-image',
+			asyncHandler( async ( req: Request, res: Response ) => {
+				const image = await downloadImage( req.body?.url, {
+					mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+					maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+				} );
+				if ( image === 'too-large' ) {
+					res.status( 413 ).end();
+					return;
+				}
+				if ( ! image ) {
+					res.status( 422 ).end();
+					return;
+				}
+				res
+					.set( 'Content-Type', image.mimeType )
+					.set( 'Cache-Control', 'no-store' )
+					.send( Buffer.from( image.data ) );
+			} )
+		);
+	}
 
 	// Reachable cross-origin from the browser, so deliberately not a general
 	// file read: raster images under the sessions root or inside a site folder
@@ -2129,6 +2231,20 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		return provider;
 	}
 
+	api.post(
+		'/remote-sites/:provider/:remoteSiteId/activation',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await activateRemoteSite(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req ),
+					req.body?.step
+				)
+			);
+		} )
+	);
 	api.get(
 		'/remote-sites/:provider/:remoteSiteId/visibility',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -2168,6 +2284,29 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( provider ) {
 				const { localSiteId } = req.query as { localSiteId?: string };
 				res.json( await getRemoteSites( provider, localSiteId ) );
+			}
+		} )
+	);
+
+	// The sites of providers without an account that the user keeps in live mode.
+	api.post(
+		'/remote-sites/:provider',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await saveRemoteSite( provider, req.body );
+				res.sendStatus( 204 );
+			}
+		} )
+	);
+
+	api.delete(
+		'/remote-sites/:provider/:remoteSiteId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await removeRemoteSite( provider, remoteSiteIdParam( provider, req ) );
+				res.sendStatus( 204 );
 			}
 		} )
 	);
@@ -2544,6 +2683,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sessions/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await loadHydratedAiSession( sessionsRoot, req.params.id ) );
+		} )
+	);
+
+	api.get(
+		'/session-queues',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await readChatQueues( sessionsRoot ) );
+		} )
+	);
+
+	api.put(
+		'/sessions/:id/queue',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await writeChatQueue( sessionsRoot, req.params.id, req.body );
+			res.sendStatus( 204 );
 		} )
 	);
 

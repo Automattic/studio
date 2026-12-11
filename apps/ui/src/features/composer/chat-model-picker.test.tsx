@@ -64,7 +64,9 @@ async function renderPicker( model: AiModelId, connector: FakeConnector, onModel
 		{ connector }
 	);
 	const trigger = await screen.findByRole( 'button', { name: 'Model' } );
-	await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalled() );
+	if ( connector.state.user ) {
+		await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalled() );
+	}
 	return { ...view, trigger, onModelChange };
 }
 
@@ -77,6 +79,34 @@ describe( 'Chat model picker', () => {
 		fireEvent.click( trigger );
 		const current = await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
 		expect( current ).toBeChecked();
+	} );
+
+	it( 'opens the WordPress.com account page directly from the provider menu', async () => {
+		const connector = createFakeConnector(
+			{ user: null },
+			{
+				getAiSettings: async () => aiSettings( 'anthropic', [ 'anthropic' ] ),
+				getStudioAssistantQuota: async () => paidQuota,
+			}
+		);
+		const { trigger, user } = await renderPicker( 'claude-opus-5-5', connector );
+		await user.click( trigger );
+		( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		( await screen.findByRole( 'menuitem', { name: 'Connect providers' } ) ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		const providers = within( await screen.findByRole( 'menu', { name: 'Connect providers' } ) );
+		await user.click( providers.getByRole( 'menuitem', { name: 'WordPress.com' } ) );
+		await waitFor( () =>
+			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
+				true,
+				'assistant_tab',
+				expect.objectContaining( { account_choice: 'browser' } )
+			)
+		);
+		expect(
+			screen.queryByRole( 'dialog', { name: 'Do more with WordPress' } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'shows an unpinned model after the saved pins only while it is active', async () => {

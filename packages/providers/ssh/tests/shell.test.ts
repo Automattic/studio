@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import { uploadWpCli, withSsh } from '../shell';
 import { HOST_PROFILES, useFakeServer } from './fake-ssh';
@@ -19,13 +20,37 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				.split( '\n' )
 				.map( ( call ) => /ControlMaster=\w+|-O exit/.exec( call )?.[ 0 ] ?? 'own' );
 
-		it( 'runs a script byte for byte as Studio wrote it', async () => {
+		it.each( [
+			[ 'a script', undefined ],
+			[ 'a script that reads data', () => Readable.from( [ 'data' ] ) ],
+		] )( 'runs %s byte for byte as Studio wrote it', async ( _, stdin ) => {
 			const ascii = Array.from( { length: 127 }, ( _, index ) => String.fromCharCode( index + 1 ) );
 			const text = `${ ascii.join( '' ) }\n  two  spaces\t%s %% \\n '"\\\n\né 日本 🙂`;
 			await withSsh( site(), ( ssh ) =>
-				ssh.run( `cat > "$HOME/script.txt" <<'STUDIO_END'\n${ text }\nSTUDIO_END` )
+				ssh.run(
+					`cat > "$HOME/script.txt" <<'STUDIO_END'\n${ text }\nSTUDIO_END\ncat > "$HOME/data.txt"`,
+					{
+						stdin: stdin?.(),
+					}
+				)
 			);
 			expect( readFileSync( path.join( server.dir, 'script.txt' ), 'utf8' ) ).toBe( `${ text }\n` );
+			expect( readFileSync( path.join( server.dir, 'data.txt' ), 'utf8' ) ).toBe(
+				stdin ? 'data' : ''
+			);
+		} );
+
+		it( 'runs a script longer than a command line may be on Windows', async () => {
+			const output = await withSsh( site(), ( ssh ) =>
+				ssh.run( `: '${ 'x'.repeat( 40_000 ) }'\nprintf done` )
+			);
+			expect( output ).toBe( 'done' );
+			const longest = Math.max(
+				...readFileSync( path.join( server.dir, 'args.log' ), 'utf8' )
+					.split( '\n' )
+					.map( ( call ) => call.length )
+			);
+			expect( longest ).toBeLessThan( 2_000 );
 		} );
 
 		it( 'shares one connection between commands, and gives a transfer its own', async () => {
@@ -34,6 +59,14 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				await ssh.transfer( 'true' );
 			} );
 			expect( calls() ).toEqual( [ 'ControlMaster=yes', 'ControlMaster=no', 'own', '-O exit' ] );
+		} );
+
+		it( 'signs in with the files a connection names instead of the user’s keys and known hosts', async () => {
+			const identity = { key: '/tmp/studio key', knownHosts: '/tmp/known_hosts' };
+			await withSsh( { ...site(), identity }, ( ssh ) => ssh.run( 'true' ) );
+			const args = readFileSync( path.join( server.dir, 'args.log' ), 'utf8' );
+			expect( args ).toContain( '-o IdentityFile="/tmp/studio key" -o IdentitiesOnly=yes' );
+			expect( args ).toContain( '-o UserKnownHostsFile="/tmp/known_hosts"' );
 		} );
 
 		it( 'puts Studio’s WP-CLI on the server once, by its hash, in place of older ones', async () => {
@@ -46,6 +79,13 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			expect( readdirSync( folder ) ).toEqual( [ name ] );
 			expect( readFileSync( path.join( folder, name ), 'utf8' ) ).toBe( 'phar' );
 			expect( calls().filter( ( call ) => call === 'own' ) ).toHaveLength( 1 );
+		} );
+
+		it( 'keeps Studio’s files in WP Engine’s private folder, where they outlive the session', async () => {
+			const folder = path.join( site().path, '_wpeprivate' );
+			mkdirSync( folder );
+			const name = await withSsh( site(), ( ssh ) => uploadWpCli( ssh, site() ) );
+			expect( readdirSync( path.join( folder, '.studio-sync' ) ) ).toEqual( [ name ] );
 		} );
 
 		it( 'reports a command that exits with 255, as PHP does on a fatal error, as its own error', async () => {

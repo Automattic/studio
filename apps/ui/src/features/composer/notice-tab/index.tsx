@@ -1,6 +1,7 @@
 import { Button, IconButton, MarqueeLabel } from '@studio/ds';
 import { CreditBalanceIcon, CreditIcon, XIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { clsx } from 'clsx';
 import { useOpenSettings } from '@/data/use-open-settings';
 import styles from './style.module.css';
 import type { SubmitFeedback } from '@studio/ds/hooks';
@@ -15,6 +16,7 @@ export interface ComposerNotice {
 		| 'quota_error'
 		| 'provider_blocked'
 		| 'beta_access'
+		| 'verify_email'
 		| 'payment_method'
 		| 'credits';
 	tourTitle?: string;
@@ -22,9 +24,12 @@ export interface ComposerNotice {
 	creditIndicator?: number | 'purchased';
 	onDismiss?: () => void;
 	action?: { label: string; onClick: () => void; ariaLabel?: string };
+	// A dialog the action opens, kept mounted with the notice.
+	dialog?: ReactNode;
 }
 
 export function NoticeTabRow( {
+	className,
 	message,
 	creditIndicator,
 	action,
@@ -36,7 +41,9 @@ export function NoticeTabRow( {
 	tourReason,
 	tourTitle,
 	tourDescription,
+	dialog,
 }: ComposerNotice & {
+	className?: string;
 	feedback?: SubmitFeedback;
 	quietAction?: boolean;
 	role?: 'alert' | 'status';
@@ -51,7 +58,7 @@ export function NoticeTabRow( {
 	};
 	return (
 		<div
-			className={ styles.noticeContent }
+			className={ clsx( styles.noticeContent, className ) }
 			data-tour={ tour && ! action ? 'composer' : undefined }
 			{ ...tourProps }
 			role={ role }
@@ -104,6 +111,7 @@ export function NoticeTabRow( {
 					) : null }
 				</div>
 			) : null }
+			{ dialog }
 		</div>
 	);
 }

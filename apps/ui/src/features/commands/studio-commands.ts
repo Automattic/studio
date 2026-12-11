@@ -17,6 +17,7 @@ import {
 } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { AppIcon } from '@/features/sites';
 import { ProviderLogo } from '@/lib/provider-logo';
 import { getSessionTitle } from '@/features/chats';
@@ -122,7 +123,7 @@ export function getAppCommands( {
 	const chatCommand = ( { session, site }: PaletteChat ) => ( {
 		label: getSessionTitle( session ),
 		icon: ChatIcon,
-		description: [ site?.name, session.archived && __( 'Archived' ) ]
+		description: [ site && getSiteDisplayName( site.name ), session.archived && __( 'Archived' ) ]
 			.filter( Boolean )
 			.join( ' · ' ),
 		run: () => openChat( session ),
@@ -217,7 +218,7 @@ export function getAppCommands( {
 			( site ): PaletteCommand => ( {
 				id: `site-${ site.id }`,
 				group: 'sites',
-				label: site.name,
+				label: getSiteDisplayName( site.name ),
 				icon: GlobeIcon,
 				run: () => openSite( site ),
 			} )
@@ -238,9 +239,12 @@ export function getSettingCommands( {
 	scope,
 	site,
 	signedIn,
+	hasAiModels,
+	sessionConfirmations,
 	localMachine,
 	loopbackSignIn,
 	globalSkills,
+	checkpoints,
 	toggles,
 	actions = {},
 	openSettings,
@@ -248,9 +252,12 @@ export function getSettingCommands( {
 	scope: 'studio' | 'site';
 	site?: SiteDetails;
 	signedIn: boolean;
+	hasAiModels?: boolean;
+	sessionConfirmations?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	globalSkills?: boolean;
+	checkpoints?: boolean;
 	// The boolean preferences setting commands turn on or off in place, by the
 	// id of their row in Settings.
 	toggles: SettingToggles;
@@ -261,9 +268,12 @@ export function getSettingCommands( {
 	if ( scope === 'site' && ! site ) return [];
 	return getSections( scope, {
 		signedIn,
+		hasAiModels,
+		sessionConfirmations,
 		localMachine,
 		loopbackSignIn,
 		globalSkills,
+		checkpoints,
 	} ).flatMap( ( section ) => {
 		const folded = section.settings.filter( ( entry ) => entry.palette === 'section' );
 		const navigation: PaletteCommand[] = ! section.command
@@ -277,7 +287,7 @@ export function getSettingCommands( {
 							...folded.flatMap( ( entry ) => [ entry.title, ...( entry.aliases ?? [] ) ] ),
 						],
 						icon: section.icon,
-						description: site?.name,
+						description: site && getSiteDisplayName( site.name ),
 						run: () => {
 							const focus = folded.find( ( entry ) => entry.id )?.id;
 							if ( focus ) openSettings( section.id, site?.id, focus );
@@ -316,7 +326,7 @@ export function getSettingCommands( {
 										fallback: logo ?? createElement( PlugIcon ),
 								  } )
 								: logo ?? icon ?? section.icon,
-							description: site?.name,
+							description: site && getSiteDisplayName( site.name ),
 							run: toggle?.run ?? action?.run ?? ( () => openSettings( section.id, site?.id, id ) ),
 						},
 					];

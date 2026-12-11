@@ -55,6 +55,7 @@ import {
 	fetchStudioAssistantQuota,
 } from '@studio/common/lib/studio-assistant-quota';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import {
 	AI_PROVIDER_IDS,
@@ -70,6 +71,7 @@ import {
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
+import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	resolveAiConnection,
 	resolveImageGenerator,
@@ -82,11 +84,11 @@ import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
-import { findSiteByFolder, findSiteById } from 'cli/lib/cli-config/sites';
-import { disconnectFromDaemon } from 'cli/lib/daemon-client';
+import { hasAutomaticCheckpoints, saveCheckpoint } from 'cli/lib/checkpoints';
+import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
-import { isSiteRunning } from 'cli/lib/site-utils';
 import { maybeShowTosNotice } from 'cli/lib/tos-notice';
+import { maybeShowUsageNotice } from 'cli/lib/usage-notice';
 import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/tracks';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
@@ -94,6 +96,7 @@ import type { SessionManager } from '@earendil-works/pi-coding-agent';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
+	StudioUserPromptData,
 } from '@studio/agent/protocol/sessions/entry-types';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -294,9 +297,17 @@ export async function runCommand( options: {
 		};
 	}
 	ui.start();
+	if ( ui instanceof AiChatUI ) {
+		ui.setAutoMode(
+			await readAgentAutoMode( options.resumeSession?.summary.id ?? options.resumeSessionId ).catch(
+				() => false
+			)
+		);
+	}
 	ui.showWelcome();
 
 	await maybeShowTosNotice( () => ui.showTosNotice() );
+	await maybeShowUsageNotice( () => ui.showUsageNotice() );
 
 	if ( options.showLegacyCommandNotice && ! isJsonMode ) {
 		ui.showInfo( __( 'ⓘ The "studio ai" command is now "studio code".' ) );
@@ -646,34 +657,34 @@ export async function runCommand( options: {
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = formatReplyPrompt( prompt, reply );
 		const site = ui.activeSite;
-		// The stored running flag can be absent or stale — the session event log
-		// carries no running state, replay hardcodes false, and the site can be
-		// started/stopped mid-session — so ask the daemon before every turn.
-		// Resolve by id when the session recorded one, so a folder reused by a
-		// newer site can't redirect the turn; the registry record also refreshes
-		// a moved site's current name/path. Old events only carry the path.
-		if ( site && ! site.remoteSite ) {
-			const siteData = site.id
-				? await findSiteById( site.id )
-				: await findSiteByFolder( site.path );
-			if ( siteData ) {
-				site.id = siteData.id;
-				site.name = siteData.name;
-				site.path = siteData.path;
-				site.running = await isSiteRunning( siteData.id );
-			} else {
-				site.running = false;
-			}
-			// isSiteRunning leaves a DaemonBus socket open, which keeps headless
-			// (--json) runs alive after turn.completed; close it so the process
-			// can exit naturally.
-			await disconnectFromDaemon();
-		}
+		const siteData = await refreshActiveSite( site );
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).
 		if ( files.length > 0 ) {
 			enrichedPrompt = `${ enrichedPrompt }${ buildAttachedFilesPromptBlock( files ) }`;
+		}
+
+		// Before the agent changes anything, so restoring it undoes the whole turn. A turn whose
+		// checkpoint fails still runs, noting why.
+		let checkpoint: StudioUserPromptData[ 'checkpoint' ];
+		let checkpointError: string | undefined;
+		if ( siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
+			try {
+				const saved = await saveCheckpoint( siteData, { kind: 'prompt', prompt: displayMessage } );
+				checkpoint = { siteId: siteData.id, id: saved.id };
+			} catch ( error ) {
+				checkpointError = getErrorMessage( error );
+				if ( ! isJsonMode ) {
+					ui.showInfo(
+						sprintf(
+							/* translators: %s: why the checkpoint couldn't be saved */
+							__( 'No checkpoint was saved for this prompt: %s' ),
+							checkpointError
+						)
+					);
+				}
+			}
 		}
 
 		await persistSessionContext();
@@ -705,6 +716,8 @@ export async function runCommand( options: {
 				sitePath: site?.path,
 				attachments: buildChatAttachmentSummaries( images, files ),
 				visualAnnotations,
+				...( checkpoint ? { checkpoint } : {} ),
+				...( checkpointError ? { checkpointError } : {} ),
 			} )
 		);
 
@@ -951,6 +964,9 @@ export async function runCommand( options: {
 		maybeAutoSwitchProvider,
 		persistSessionContext,
 		persistThinking,
+		async getSessionId() {
+			return ( await ensureSession() ).getSessionId();
+		},
 		async readThinking() {
 			return resolveSessionThinking( ( await ensureSession() ).getEntries(), currentModel );
 		},
@@ -998,6 +1014,7 @@ export async function runCommand( options: {
 			);
 			const loaded = await loadHydratedAiSession( getSessionsDirectory(), summary.id );
 			session = await agent.sessions.open( summary.filePath );
+			ui.setAutoMode( await readAgentAutoMode( summary.id ) );
 			const context = resolveResumeSessionContext( loaded );
 			if ( context.provider ) {
 				currentProvider = context.provider;
@@ -1042,6 +1059,7 @@ export async function runCommand( options: {
 		async clearSession() {
 			ui.setReply( undefined );
 			session = await agent.sessions.create();
+			ui.setAutoMode( await readAgentAutoMode() );
 			ui.clearTranscript();
 			ui.showWelcome();
 			ui.showInfo( __( 'Conversation cleared' ) );

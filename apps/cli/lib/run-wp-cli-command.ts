@@ -19,8 +19,7 @@ import {
 	killPhpProcessTree,
 	reapPhpTreeOnInterrupt,
 } from './native-php/php-process';
-import { getPulledSiteStartOptions } from './pull/pulled-site-start-options';
-import { getWpCliPhpIniArgs } from './wp-cli-php-ini';
+import { getWpCliOpcacheArgs, getWpCliPhpIniArgs } from './wp-cli-php-ini';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
@@ -148,6 +147,7 @@ export type RunWpCliCommandOptions = {
 	phpVersion?: SupportedPHPVersion;
 	requireSqliteCliCommand?: boolean;
 	siteUrl?: string;
+	env?: NodeJS.ProcessEnv;
 	stdio?: 'inherit' | 'pipe';
 	/** Stream child output to the terminal while retaining a bounded failure tail. */
 	liveOutput?: boolean;
@@ -215,14 +215,8 @@ export async function runWpCliCommand(
 	await ensurePhpBinaryAvailable( phpVersion );
 	await writeStudioMuPlugins( site.path, site.isWpAutoUpdating, site.id );
 
-	// Reprint-pulled sites wire SQLite through runtime.php (loaded as auto_prepend_file),
-	// so load it here too. No-op for normal sites (helper returns undefined).
-	const autoPrependFile = options.requireSqliteCliCommand
-		? undefined
-		: getPulledSiteStartOptions( site )?.autoPrependFile;
 	// Don't apply open_basedir or disable_functions to the WP-CLI process
 	const defaultArgs = getDefaultPhpArgs( phpVersion, {
-		autoPrependFile,
 		emailDirectory: getSiteEmailDirectory( site.id ),
 	} );
 	const wpCliArgs = applyWpCliCommandOptions( args, options );
@@ -231,13 +225,14 @@ export async function runWpCliCommand(
 		[
 			...defaultArgs,
 			...getWpCliPhpIniArgs(),
+			...getWpCliOpcacheArgs( site.id ),
 			getWpCliPharPath(),
 			`--path=${ site.path }`,
 			...wpCliArgs,
 		],
 		{
 			cwd: site.path,
-			env: getPhpChildEnv(),
+			env: getPhpChildEnv( options.env ),
 			stdio: options.stdio === 'inherit' ? 'inherit' : [ 'ignore', 'pipe', 'pipe' ],
 			detached: DETACH_FOR_GROUP_KILL,
 		}

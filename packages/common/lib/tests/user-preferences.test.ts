@@ -354,14 +354,34 @@ it( 'asks before Studio Code’s destructive actions until Auto is turned on, fr
 	const context = { sitesRoot: configDir };
 	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
 	expect( await readAgentAutoMode() ).toBe( false );
+	await updateConfig( ( { sessions } ) => {
+		sessions.skip = { skipConfirmations: true };
+		sessions.ask = { skipConfirmations: false };
+	} );
+	expect( await readAgentAutoMode( 'skip' ) ).toBe( true );
+	expect( await readAgentAutoMode( 'ask' ) ).toBe( false );
+	expect( await readAgentAutoMode( 'other' ) ).toBe( false );
 
 	await writeUserPreferences(
 		userPreferencesPatchSchema.parse( { agentAutoMode: true } ),
 		context
 	);
 	expect( await readAgentAutoMode() ).toBe( true );
+	expect( await readAgentAutoMode( 'ask' ) ).toBe( false );
+	expect( await readAgentAutoMode( 'other' ) ).toBe( true );
 	await writeUserPreferences( { agentAutoMode: null }, context );
 	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
+} );
+
+it( 'keeps checkpoints on until turned off', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( true );
+
+	await writeUserPreferences( { checkpointsEnabled: false }, context );
+	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( false );
+
+	await writeUserPreferences( { checkpointsEnabled: null }, context );
+	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( true );
 } );
 
 it( 'stores and clears the default hosting provider', async () => {

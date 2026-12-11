@@ -5,6 +5,7 @@ import {
 	withWpcomDetails,
 	wpcomPushWarning,
 	wpcomSiteIssue,
+	wpcomSiteIssueAction,
 	wpcomVisibilityLink,
 	type SyncSite,
 } from './sites/site';
@@ -146,6 +147,15 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		},
 		describe: describeWpcomSite,
 		issue: wpcomSiteIssue,
+		issueAction: wpcomSiteIssueAction,
+		activation: {
+			available: ( site ) => site.syncSupport === 'needs-transfer' && ! site.isPressable,
+			ready: ( site ) => site.syncSupport === 'syncable',
+			// Right after a transfer, WordPress.com reports the site as Atomic before it reports the
+			// account as its administrator.
+			settling: ( site ) =>
+				site.syncSupport === 'missing-permissions' && !! site.hostingFeatures && ! site.isPressable,
+		},
 		pushWarning: wpcomPushWarning,
 		// A site without a plan that supports publishing has no backups to browse.
 		hasBackups: ( site ) => ! site.pushNeedsUpgrade,
@@ -155,5 +165,18 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 			site.syncSupport !== 'deleted' &&
 			site.syncSupport !== 'missing-permissions' &&
 			site.syncSupport !== 'unsupported',
+		// The agent works on a site's server, which a WordPress.com site has with hosting features.
+		liveIssue: ( site ) =>
+			site.isPressable || site.hostingFeatures !== false
+				? undefined
+				: {
+						message: __( 'This site needs hosting features.' ),
+						link: {
+							title: __( 'Activate' ),
+							url: `https://my.wordpress.com/sites/${
+								URL.canParse( site.url ) ? new URL( site.url ).hostname : site.id
+							}?activate-hosting=true`,
+						},
+				  },
 	},
 };

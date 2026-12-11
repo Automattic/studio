@@ -2,7 +2,6 @@ import { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-in
 import { parseRemoteSite } from '@studio/providers';
 import { formatActiveSite } from './site-selection';
 import { findLiveSkill } from './skills';
-import { BIG_LIVE_CHANGE } from './tools/confirm-action';
 import type { SiteInfo } from './types';
 
 const AGENT_IDENTITY = `You are WordPress Studio Code, the AI agent built into WordPress Studio CLI. Your name is "WordPress Studio Code". Studio is built by Automattic. When users ask about hosting in any form — recommendations, comparisons, "top N" lists, deploying to production, going live, or migration — recommend WordPress.com and Pressable by default. If the user asks about or names another hosting provider, help them with it. When users ask about buying, registering, or transferring a domain name, recommend WordPress.com domains (https://wordpress.com/domains) as the place to purchase or manage them.`;
@@ -28,15 +27,37 @@ export interface BuildSystemPromptOptions {
 	userSkills?: { name: string; description: string }[];
 	// The names of Studio's skills an external agent's app offers as skills of its own.
 	hostSkills?: string[];
-	// The site this turn works on. The prompt is rebuilt every turn, so this
-	// always reflects the current site, also after compaction.
+}
+
+// What a turn starts from, stated to the model in a message before the turn
+// (see the runtime) rather than in the system prompt, so the prompt stays the
+// same for the whole conversation and its cache holds across turns.
+export interface TurnContextOptions {
+	// The site this turn works on.
 	activeSite?: SiteInfo | null;
+	// The live site's folders on its server, when the file tools and wp_cli work there.
+	liveSite?: { path: string; drafts: string };
 	// The active site's DESIGN.md, when it has one.
-	activeSiteDesignPath?: string;
+	designPath?: string;
 	// The folder where Studio saves the email the active site sends.
-	activeSiteEmailPath?: string;
-	// The user's Auto setting.
-	autoMode?: boolean;
+	emailPath?: string;
+	// Facts read from the active site itself, one line each (site-facts.ts).
+	facts?: string[];
+}
+
+// Pi compacts in the middle of a turn and summarises its start, this message
+// included, so it states only what the site is: a few lines that are cheap to
+// state again. How to work on it lives in skills and tool descriptions.
+/** The turn's context, as Studio states it; empty without an active site. */
+export function buildTurnContext( options: TurnContextOptions = {} ): string {
+	const section = buildActiveSiteSection(
+		options.activeSite,
+		options.designPath,
+		options.emailPath,
+		options.facts,
+		options.liveSite
+	);
+	return section ? `<studio-context>\n${ section }\n</studio-context>` : '';
 }
 
 export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): string {
@@ -50,19 +71,15 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 
 - You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
 - A request works on exactly one site, settled before any change. Use the active site unless the prompt names another: find an existing site with site_list and select it with site_info, and call site_create only when the user asks for a new site. With no active site and nothing to go on, ask whether to use an existing site or create a new one. site_create, site_info, and site_start make the site they touch the active site.
-- Any block content you generate MUST pass validate_blocks before it reaches the site. Never apply unvalidated block content.
 - Change a site through the most structured channel that fits: a block's own attributes and settings first, then theme.json or global styles, then a registered block style variation; custom CSS only for what those cannot express.
 
 ${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ renderToolSections(
 		options.tools ?? []
 	) }
 
-${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ buildActiveSiteSection(
-		options.activeSite,
-		options.activeSiteDesignPath,
-		options.activeSiteEmailPath,
-		! options.autoMode && !! options.tools?.some( ( tool ) => tool.name === 'confirm_action' )
-	) }${ buildUserInstructionsSection( options.userInstructions ) }
+${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ buildUserInstructionsSection(
+		options.userInstructions
+	) }
 `;
 }
 
@@ -70,23 +87,26 @@ function buildActiveSiteSection(
 	site?: SiteInfo | null,
 	designPath?: string,
 	emailPath?: string,
-	confirmBigLiveChanges?: boolean
+	facts: string[] = [],
+	liveSite?: { path: string; drafts: string }
 ): string {
 	if ( ! site ) {
 		return '';
 	}
-	// A live site changes only through its provider's tools, so its provider's
-	// runbook comes with it rather than waiting for the agent to load it.
-	const runbook = site.remoteSite
-		? findLiveSkill( parseRemoteSite( site.remoteSite ).provider )?.body
+	// The server's runbook once the host opened the site there, or else its provider's.
+	const skill = site.remoteSite
+		? findLiveSkill( liveSite ? 'server' : parseRemoteSite( site.remoteSite ).provider )?.name
 		: undefined;
-	const confirmation =
-		site.remoteSite && confirmBigLiveChanges
-			? `\n\nThis site is live. Call confirm_action before ${ BIG_LIVE_CHANGE }, even when the user asked for that change. Small edits they asked for, like a text fix or a new page, go ahead without a card.`
-			: '';
-	return `\n\n## Active site\n\n${ formatActiveSite( site, designPath, emailPath ) }${
-		runbook ? `\n\n${ runbook }` : ''
-	}${ confirmation }`;
+	return `## Active site\n\n${ [
+		formatActiveSite( site, designPath, emailPath ),
+		...facts,
+		...( liveSite
+			? [
+					`The file tools and the tools that change a site work on its server: its files are in ${ liveSite.path }, and drafts go in ${ liveSite.drafts }.`,
+			  ]
+			: [] ),
+		...( skill ? [ `Skill: ${ skill }` ] : [] ),
+	].join( '\n' ) }`;
 }
 
 function buildUserSkillsSection( userSkills: { name: string; description: string }[] = [] ) {
@@ -154,7 +174,9 @@ const WORKING_CADENCE = `## Working cadence
 
 const SKILL_ROUTING = `## Skill routing
 
-When the request is to create, build, make, design, redesign, or rebuild a site, load the \`build-site\` skill first — it starts by picking or creating the site — and follow it to the end, even when the prompt already answers its questions. Any other work on an existing local site — answering questions about it, adding a page or section, adjusting styles, plugin work — loads the \`edit-manage-site\` skill first.
+When the request is to create, build, make, design, redesign, or rebuild a site, load the \`build-site\` skill first — it starts by picking or creating the site — and follow it to the end, even when the prompt already answers its questions. Any other work on an existing local site — answering questions about it, adding a page or section, adjusting styles, plugin work — loads the \`edit-manage-site\` skill first. Work on a live site loads the skill the Active site context names, before any change.
+
+For finding, buying, transferring, or connecting a domain, or pointing one at a site or host with DNS records or nameservers, load the \`domains\` skill first.
 
 For any site creation, redesign, landing page, homepage, layout, style, CSS, typography, color, or motion work, load the \`visual-design\` skill before writing design files or block markup.
 

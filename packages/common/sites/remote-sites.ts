@@ -1,8 +1,15 @@
 import { getProvider } from '@studio/providers';
+import { __, sprintf } from '@wordpress/i18n';
 import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
-import { rememberRemoteSite } from '@studio/common/lib/remote-sites';
+import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
+import {
+	getRemoteSites,
+	getSavedRemoteSites,
+	rememberRemoteSite,
+} from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import type {
+	LiveSiteAccess,
 	NewSite,
 	ProviderConfigs,
 	ProviderServices,
@@ -28,13 +35,74 @@ function sites( provider: SitesProvider ) {
 	return provider.sites;
 }
 
-// The sites the account can connect a local site to.
+// The sites the account can connect a local site to. A provider without an account, such as SSH,
+// has the sites the user keeps in live mode.
 export async function listAccountSites( provider: SitesProvider ): Promise< Site[] > {
 	const id = provider.id as SitesProviderId;
-	return forgetRejectedConfig( id, async () =>
+	const listed = await forgetRejectedConfig( id, async () =>
 		sites( provider ).list( await readProviderConfig( id ), {
 			planRequired: ! isReprintPullEnabled(),
 		} )
+	);
+	if ( getProvider( id ).account ) {
+		return listed;
+	}
+	const ids = new Set( listed.map( ( site ) => site.id ) );
+	return [
+		...listed,
+		...( await getSavedRemoteSites( id ) ).filter( ( site ) => ! ids.has( site.id ) ),
+	];
+}
+
+export async function activateRemoteSite(
+	provider: SitesProvider,
+	id: Site[ 'id' ],
+	step: unknown
+) {
+	if ( step !== 'eligibility' && step !== 'initiate' && step !== 'status' ) {
+		throw new Error( 'Invalid site activation step.' );
+	}
+	const activate = sites( provider ).activation;
+	if ( ! activate ) {
+		throw new Error( 'This provider does not support site activation.' );
+	}
+	return forgetRejectedConfig( provider.id as SitesProviderId, async () =>
+		activate( await config( provider ), id, step )
+	);
+}
+
+// Opens one of the provider's sites, the account's or one a local site is connected to, by its ID
+// or URL, for the agent or `studio wp`. Resolves undefined when the provider's sites can't be reached
+// that way.
+export async function openLiveSite(
+	provider: SitesProvider,
+	identifier: string
+): Promise< LiveSiteAccess | undefined > {
+	const openLive = sites( provider ).openLive;
+	if ( ! openLive ) {
+		return undefined;
+	}
+	const hostname = normalizeHostname( identifier );
+	const site = [
+		...( await listAccountSites( provider ) ),
+		...( await getRemoteSites( provider.id as SitesProviderId ) ),
+	].find(
+		( candidate ) =>
+			String( candidate.id ) === identifier || normalizeHostname( candidate.url ) === hostname
+	);
+	if ( ! site ) {
+		throw new Error(
+			sprintf(
+				// translators: 1: a hosting provider, such as SSH, 2: a site's ID or URL
+				__( 'Studio has no %1$s site %2$s. Connect it first.' ),
+				getProvider( provider.id ).label,
+				identifier
+			)
+		);
+	}
+	const providerId = provider.id as SitesProviderId;
+	return forgetRejectedConfig( providerId, async () =>
+		openLive( await readProviderConfig( providerId ), site )
 	);
 }
 

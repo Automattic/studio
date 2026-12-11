@@ -104,6 +104,8 @@ export interface UserPreferences extends ColorTint {
 	// Studio Code acts without asking for confirmation, unless an action could do
 	// grave harm beyond a site. Off is Ask, the default.
 	agentAutoMode: boolean;
+	// Checkpoints saved before each prompt, pull and import.
+	checkpointsEnabled: boolean;
 }
 
 // Passed in, so this stays a pure reader over the config files.
@@ -171,6 +173,7 @@ export const userPreferencesPatchSchema = z.object( {
 	batchAnnotations: z.boolean().nullish(),
 	reprintPull: z.boolean().nullish(),
 	agentAutoMode: z.boolean().nullish(),
+	checkpointsEnabled: z.boolean().nullish(),
 	accentColor: z
 		.string()
 		.regex( /^#[0-9a-f]{6}$/i )
@@ -212,6 +215,7 @@ const STORED_KEYS = [
 	[ 'batchAnnotations', 'batchAnnotations' ],
 	[ 'reprintPull', 'reprintPull' ],
 	[ 'agentAutoMode', 'agentAutoMode' ],
+	[ 'checkpointsEnabled', 'checkpointsEnabled' ],
 	[ 'accentColor', 'accentColor' ],
 	[ 'tintIntensity', 'tintIntensity' ],
 	[ 'contrast', 'contrast' ],
@@ -312,6 +316,7 @@ export async function readUserPreferences( {
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
 			.parse( config.hideFrontendAdminBar ),
+		checkpointsEnabled: config.checkpointsEnabled !== false,
 		...getColorTint( config ),
 	};
 }
@@ -350,9 +355,12 @@ export async function writeQuitSitesBehavior( behavior: QuitSitesBehavior ): Pro
 	} );
 }
 
-// Whether Studio Code runs in Auto rather than Ask.
-export async function readAgentAutoMode(): Promise< boolean > {
-	return ( await readConfig() ).preferences.agentAutoMode === true;
+export async function readAgentAutoMode( sessionId?: string ): Promise< boolean > {
+	const { preferences, sessions } = await readConfig();
+	return (
+		( sessionId ? sessions[ sessionId ]?.skipConfirmations : undefined ) ??
+		preferences.agentAutoMode === true
+	);
 }
 
 async function ensureWritableDirectory( directory: string ): Promise< void > {

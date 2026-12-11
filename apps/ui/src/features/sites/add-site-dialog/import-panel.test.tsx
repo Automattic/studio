@@ -13,7 +13,7 @@ async function setup() {
 	connector.readBlueprint.mockRejectedValue( new Error( 'No blueprint.json found in the ZIP.' ) );
 	connector.getFilePath.mockResolvedValue( '/tmp/backup.zip' );
 	const view = renderApp( { connector, path: '/?addSite=import' } );
-	const dialog = await screen.findByRole( 'dialog', { name: 'Add site' } );
+	const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 	fireEvent.change( dialog.querySelector( 'input[type="file"]' )!, {
 		target: { files: [ backup ] },
 	} );
@@ -147,9 +147,8 @@ describe( 'Add site › Import', () => {
 			target: { value: 'Edited Store' },
 		} );
 		expect( within( dialog ).getByRole( 'button', { name: 'Back' } ) ).toBeVisible();
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Change' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Start blank' } ) );
-		await within( dialog ).findByRole( 'button', { name: /^Choose(?: file|…)$/ } );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: /^Back$/ } ) );
+		await within( dialog ).findByRole( 'button', { name: /^Choose file/ } );
 		fireEvent.change( dialog.querySelector( 'input[type="file"]' )!, {
 			target: { files: [ new File( [ 'backup' ], 'other.wpress' ) ] },
 		} );
@@ -157,20 +156,21 @@ describe( 'Add site › Import', () => {
 			expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'Edited Store' )
 		);
 	} );
-	it( 'changes the backup from its source area while retaining edited settings', async () => {
+	it( 'accepts another dropped backup while retaining edited settings', async () => {
 		const { dialog } = await setup();
 		fireEvent.change( within( dialog ).getByLabelText( 'Site name' ), {
 			target: { value: 'My Edited Store' },
 		} );
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Change' } ) );
-		expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'My Edited Store' );
-		fireEvent.change( dialog.querySelector( 'input[type="file"]' )!, {
-			target: { files: [ new File( [ 'backup' ], 'another-backup.zip' ) ] },
+		fireEvent.drop( dialog, {
+			dataTransfer: {
+				files: [ new File( [ 'backup' ], 'another-backup.zip' ) ],
+				types: [ 'Files' ],
+			},
 		} );
 		await waitFor( () =>
 			expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'My Edited Store' )
 		);
-		expect( within( dialog ).getByText( 'another-backup.zip' ) ).toBeVisible();
+		expect( await within( dialog ).findByText( 'another-backup.zip' ) ).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: 'Add site' } ) ).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) ).toBeVisible();
 	} );
@@ -207,7 +207,7 @@ describe( 'Add site › Import', () => {
 		expect( connector.deleteSite ).toHaveBeenCalledWith( firstSite, true );
 		expect( within( dialog ).getByText( /removed the incomplete site/i ) ).toBeVisible();
 		expect( within( dialog ).getByText( 'Import exploded' ) ).toBeInTheDocument();
-		expect( within( dialog ).getByRole( 'button', { name: 'Change' } ) ).toBeVisible();
+		expect( within( dialog ).getByRole( 'button', { name: /^Back$/ } ) ).toBeVisible();
 
 		await submit( 'Add site' );
 		await waitFor( () => expect( history.location.pathname ).not.toBe( '/' ) );
@@ -250,7 +250,28 @@ describe( 'Add site › Import', () => {
 		expect(
 			within( dialog ).getByRole( 'button', { name: 'Adding site Add site' } )
 		).toBeVisible();
-		expect( within( dialog ).getByRole( 'button', { name: 'Change' } ) ).toBeVisible();
+		expect( within( dialog ).getByRole( 'button', { name: /^Back$/ } ) ).toBeVisible();
+	} );
+
+	it( 'shows a retry as under way at once while the folder is proposed again', async () => {
+		const { connector, dialog, submit } = await setup();
+		const generate = connector.generateProposedSitePath.getMockImplementation()!;
+		connector.generateProposedSitePath.mockImplementation( async ( ...args ) => {
+			await new Promise( ( resolve ) => setTimeout( resolve, 150 ) );
+			return generate( ...args );
+		} );
+		connector.getFilePath.mockRejectedValueOnce( new Error( 'Upload failed' ) );
+		await submit();
+		expect(
+			await within( dialog ).findByText( 'WordPress Studio could not access this backup.' )
+		).toBeVisible();
+
+		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
+		await submit( 'Add site' );
+		expect(
+			within( dialog ).getByRole( 'button', { name: 'Adding site Add site' } )
+		).toBeVisible();
+		await waitFor( () => expect( connector.getFilePath ).toHaveBeenCalledTimes( 2 ) );
 	} );
 
 	it( 'ignores a second submit while the import is under way', async () => {
@@ -308,12 +329,12 @@ it( 'retains progress for the current import when a dismissed import finishes', 
 		.mockReturnValueOnce( new Promise< void >( () => {} ) );
 	await submit();
 	await waitFor( () => expect( connector.importSiteFromBackup ).toHaveBeenCalledTimes( 1 ) );
-	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close Add site' } ) );
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close Add a WordPress' } ) );
 	await waitFor( () =>
-		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+		expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument()
 	);
 	act( () => history.push( '/?addSite=import' ) );
-	const fresh = await screen.findByRole( 'dialog', { name: 'Add site' } );
+	const fresh = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 	fireEvent.change( fresh.querySelector( 'input[type="file"]' )!, {
 		target: { files: [ new File( [ 'backup' ], 'studio-backup-Other Store-2026-07-17.zip' ) ] },
 	} );

@@ -3,8 +3,8 @@ import type { ProviderId } from '@studio/providers';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
 	IconButton,
-	SidebarIconButton,
 	Dialog,
+	DialogBackButton,
 	DialogContent,
 	DialogPanel,
 	DialogTitle,
@@ -21,7 +21,7 @@ import {
 	TabsTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { WorkspaceNavigationIcon, SearchIcon, XIcon } from '@studio/ds/icons';
+import { SearchIcon, XIcon } from '@studio/ds/icons';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { ariaKeyShortcut, displayShortcut, isKeyboardEvent } from '@wordpress/keycodes';
@@ -31,7 +31,11 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { setProviderIntent } from '@/data/account-analytics';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { useSpacefastConnection } from '@/data/queries/use-ai-settings';
+import {
+	hasAvailableAiModels,
+	useAiSettings,
+	useSpacefastConnection,
+} from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useSessions } from '@/data/queries/use-sessions';
 import { useSites } from '@/data/queries/use-sites';
@@ -60,6 +64,7 @@ import { readLastVisited } from '@/features/sidebar';
 import { ProviderSignIn } from '../provider-sign-in';
 import { ProviderSignInContext, SettingsDialogContext, SettingsLinkContext } from './context';
 import { SiteAgentFiles } from './site-agent-files';
+import { SiteCheckpoints } from './site-checkpoints';
 import { SiteSkillsLibrary } from './site-skills-library';
 import styles from './style.module.css';
 import type { SiteSettingsSectionId } from './context';
@@ -124,7 +129,7 @@ function StudioSection( {
 }
 
 // The route's site, or the last one visited.
-function useCurrentSiteId( requested?: string ) {
+function useCurrentSiteId( requested?: string, exact = false ) {
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const { data: sites, isPending } = useSites();
 	const { data: sessions } = useSessions();
@@ -134,7 +139,8 @@ function useCurrentSiteId( requested?: string ) {
 		params.siteId ??
 		findAiSessionOwnerSite( sites, session )?.id ??
 		readLastVisited()?.siteId;
-	return { site: sites?.find( ( site ) => site.id === siteId ) ?? sites?.[ 0 ], isPending };
+	const match = sites?.find( ( site ) => site.id === ( exact ? requested : siteId ) );
+	return { site: match ?? ( exact ? undefined : sites?.[ 0 ] ), isPending };
 }
 
 // A setting or group, by its link id or title.
@@ -171,20 +177,27 @@ function focusControl( row: HTMLElement ) {
 export function SettingsDialog() {
 	const navigate = useNavigate();
 	const connector = useConnector();
-	const { settings, settingsSite, settingsFocus } = useSearch( { strict: false } ) as {
+	const { settings, settingsSite, settingsFocus, settingsPortRecovery } = useSearch( {
+		strict: false,
+	} ) as {
 		settings?: SettingsSectionId;
 		settingsSite?: string;
 		settingsFocus?: string;
+		settingsPortRecovery?: number | true;
 	};
 	const user = useAuthUser();
 	const signedIn = ! user.isSuccess || !! user.data;
+	const { data: aiSettings } = useAiSettings();
 	// Kept while the dialog animates closed.
 	const [ shown, setShown ] = useState< SettingsSectionId >( settings ?? 'general' );
 	if ( settings && settings !== shown ) {
 		setShown( settings );
 	}
-	const { site, isPending: sitePending } = useCurrentSiteId( settingsSite );
-	const { localMachine, loopbackSignIn, globalSkills } = connector.capabilities;
+	const { site, isPending: sitePending } = useCurrentSiteId(
+		settingsSite,
+		!! settingsPortRecovery
+	);
+	const { localMachine, loopbackSignIn, globalSkills, checkpoints } = connector.capabilities;
 	const focusId =
 		settingsFocus === 'automatic-updates'
 			? 'wordpress-version'
@@ -313,7 +326,7 @@ export function SettingsDialog() {
 		}
 	};
 
-	const closeNow = () => {
+	const closeNow = useCallback( () => {
 		void navigate( {
 			to: '.',
 			state: true,
@@ -321,11 +334,19 @@ export function SettingsDialog() {
 				settings: _section,
 				settingsSite: _site,
 				settingsFocus: _focus,
+				settingsPortRecovery: _portRecovery,
 				...rest
 			}: Record< string, unknown > ) => rest,
 			replace: true,
 		} );
-	};
+	}, [ navigate ] );
+
+	useEffect( () => {
+		if ( settings && settingsPortRecovery && ! sitePending && ! site ) {
+			toast.error( __( 'This site is no longer available' ) );
+			closeNow();
+		}
+	}, [ settings, settingsPortRecovery, sitePending, site, closeNow ] );
 
 	// Keep the form mounted while confirming so cancellation preserves its draft.
 	const close = () => {
@@ -420,12 +441,18 @@ export function SettingsDialog() {
 		  }
 		: undefined;
 
-	const results = searchSettings( query, scope, {
-		hasSite: !! site,
+	const sectionCapabilities = {
 		signedIn,
+		hasAiModels: hasAvailableAiModels( aiSettings ),
 		localMachine,
 		loopbackSignIn,
 		globalSkills,
+		checkpoints,
+		sessionConfirmations: connector.capabilities.sessionConfirmations === true,
+	};
+	const results = searchSettings( query, scope, {
+		...sectionCapabilities,
+		hasSite: !! site,
 	} );
 	const searching = !! query.trim();
 	const open = ( result: SearchResult ) => {
@@ -434,7 +461,7 @@ export function SettingsDialog() {
 			setTarget( { id: result.setting.id ?? result.setting.title, focus: false } );
 		}
 	};
-	const sections = getSections( scope, { signedIn, localMachine, loopbackSignIn, globalSkills } );
+	const sections = getSections( scope, sectionCapabilities );
 	const current = sections.find( ( entry ) => entry.id === section ) ?? sections[ 0 ];
 
 	const providerSignInDialog = providerSignInOpen && providerSignIn && (
@@ -488,17 +515,6 @@ export function SettingsDialog() {
 									<TabsScopeIndicator />
 								</TabsList>
 							</Tabs>
-							<SidebarIconButton
-								tooltipSide="bottom"
-								icon={ <WorkspaceNavigationIcon glyph="back" /> }
-								label={ __( 'Back in settings' ) }
-								shortcut={ {
-									displayShortcut: displayShortcut.primary( '[' ),
-									ariaKeyShortcut: ariaKeyShortcut.primary( '[' ),
-								} }
-								disabled={ history.index < 1 }
-								onClick={ () => traverse( -1 ) }
-							/>
 						</div>
 						<InputGroup className={ styles.search }>
 							<InputGroupInput
@@ -584,9 +600,22 @@ export function SettingsDialog() {
 						header={
 							<PanelHeader
 								title={ current.label }
-								actions={ <div ref={ setActions } className={ styles.actions } /> }
+								titleAlign="center"
+								leading={
+									<DialogBackButton
+										label={ __( 'Back in settings' ) }
+										shortcut={ {
+											displayShortcut: displayShortcut.primary( '[' ),
+											ariaKeyShortcut: ariaKeyShortcut.primary( '[' ),
+										} }
+										disabled={ history.index < 1 }
+										onClick={ () => traverse( -1 ) }
+									/>
+								}
 								onClose={ close }
 								closeLabel={ __( 'Close settings' ) }
+								actionsPlacement="inline"
+								actions={ <div ref={ setActions } className={ styles.actions } /> }
 							/>
 						}
 					>
@@ -635,13 +664,22 @@ export function SettingsDialog() {
 											onManageAll={ () => go( 'instructions' ) }
 										/>
 									) : null }
+									{ scope === 'site' && section === 'site-checkpoints' ? (
+										<SiteCheckpoints key={ site.id } site={ site } />
+									) : null }
 									<div
 										className={ clsx(
 											( scope !== 'site' || ! SITE_FORM_SECTIONS.includes( section ) ) &&
 												styles.hidden
 										) }
 									>
-										<SiteSettingsForm key={ site.id } site={ site } section={ formSection } />
+										<SiteSettingsForm
+											key={ site.id }
+											site={ site }
+											section={ formSection }
+											portRecovery={ localMachine ? settingsPortRecovery : undefined }
+											onFinishPortRecovery={ closeNow }
+										/>
 									</div>
 								</>
 							) : null }

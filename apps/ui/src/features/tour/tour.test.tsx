@@ -162,7 +162,7 @@ describe( 'interactive tour', () => {
 		await user.click( within( tip ).getByRole( 'button', { name: 'Done, thanks!' } ) );
 		await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
-		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [ 'try-chat', 'share' ] as const )(
@@ -312,7 +312,7 @@ describe( 'interactive tour', () => {
 		expect( screen.getByRole( 'button', { name: 'View Substrata' } ) ).toHaveFocus();
 		await firstView.user.keyboard( '{Escape}' );
 		await screen.findByText( 'Tour paused' );
-		expect( screen.getByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
+		expect( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
 		expect( readProgress().step ).toBe( 'create' );
 		firstView.unmount();
 		resetAppMessagesForTests();
@@ -347,7 +347,7 @@ describe( 'interactive tour', () => {
 		unmount();
 		connector.getTourProgress.mockClear();
 		renderApp( { connector, path: '/sites?addSite=create' } );
-		await screen.findByRole( 'dialog', { name: 'Add site' } );
+		await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		await waitFor( () => expect( connector.getTourProgress ).toHaveBeenCalled() );
 		expect(
 			screen.queryByRole( 'dialog', { name: 'Start from scratch' } )
@@ -540,7 +540,7 @@ describe( 'interactive tour', () => {
 			await screen.findByLabelText( 'Site name' );
 			expect( screen.queryByRole( 'dialog', { name: 'Make it yours' } ) ).not.toBeInTheDocument();
 			expect( readProgress().step ).toBe( 'create' );
-			const create = screen.getByRole( 'button', { name: 'Add site' } );
+			const create = screen.getByRole( 'button', { name: 'Create site' } );
 			await waitFor( () => expect( create ).toBeEnabled() );
 			await user.click( create );
 			expect(
@@ -548,7 +548,7 @@ describe( 'interactive tour', () => {
 			).toBeVisible();
 			expect( readProgress().step ).toBe( 'composer' );
 			expect( connector.createSite ).toHaveBeenCalledTimes( 1 );
-			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
 		}
 	);
 
@@ -557,7 +557,7 @@ describe( 'interactive tour', () => {
 		connector.createSite.mockRejectedValueOnce( new Error( 'Could not create the site.' ) );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		await user.click( await screen.findByRole( 'button', { name: 'Start with Blank site' } ) );
-		const create = screen.getByRole( 'button', { name: 'Add site' } );
+		const create = screen.getByRole( 'button', { name: 'Create site' } );
 		await waitFor( () => expect( create ).toBeEnabled() );
 		await user.click( create );
 		await waitFor( () => expect( connector.createSite ).toHaveBeenCalledTimes( 1 ) );
@@ -578,7 +578,7 @@ describe( 'interactive tour', () => {
 		screen.getByRole( 'button', { name: 'Skip tour' } ).focus();
 		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( readProgress().pause ).toBeTruthy() );
-		expect( screen.getByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
+		expect( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
 	} );
 
 	it( 'allows typing and other UI while a tour tip is open', async () => {
@@ -666,7 +666,7 @@ describe( 'interactive tour', () => {
 		await user.click( within( providerTip ).getByRole( 'button', { name: 'Got it' } ) );
 		expect(
 			within( screen.getByRole( 'tabpanel', { name: 'Models' } ) ).getByRole( 'button', {
-				name: 'Connect to WordPress.com',
+				name: 'Log in or create account',
 			} )
 		).toHaveFocus();
 		expect( screen.queryByRole( 'dialog', { name: 'Get ready to chat' } ) ).not.toBeInTheDocument();
@@ -714,7 +714,7 @@ describe( 'interactive tour', () => {
 		await user.click( within( providerTip ).getByRole( 'button', { name: 'Got it' } ) );
 		await user.click(
 			within( screen.getByRole( 'tabpanel', { name: 'Models' } ) ).getByRole( 'button', {
-				name: 'Connect to WordPress.com',
+				name: 'Log in or create account',
 			} )
 		);
 
@@ -877,7 +877,8 @@ describe( 'interactive tour', () => {
 				{ sites: [ makeSite( { running: width === 500 } ) ] }
 			);
 			const { history, user } = renderApp( { connector, path: '/sites/site-1' } );
-			await waitFor( () => expect( connector.listenerCount( 'onReplayTour' ) ).toBe( 1 ) );
+			// A replay does nothing until the sites have loaded.
+			await screen.findAllByText( 'My site' );
 			act( () => connector.emit( 'onReplayTour' ) );
 			const sidebarTip = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
 			await waitFor( () =>
@@ -908,7 +909,7 @@ describe( 'interactive tour', () => {
 			expect(
 				await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 			).toBeVisible();
-			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
 			expect( readProgress().step ).toBe( 'composer' );
 			expect( history.location.pathname ).toBe( '/sites/site-1/new' );
 			expect( connector.createSite ).not.toHaveBeenCalled();
@@ -1030,7 +1031,7 @@ describe( 'interactive tour', () => {
 	it( 'reopens site creation when replaying without a site', async () => {
 		const { connector } = setup( { step: 'skipped' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
-		await user.click( await screen.findByRole( 'button', { name: 'Close Add site' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Close Add a WordPress' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		act( () => connector.emit( 'onReplayTour' ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Start from scratch' } ) ).toBeVisible();
@@ -1048,7 +1049,7 @@ describe( 'interactive tour', () => {
 				.find( ( element ) => element.dataset.variant === 'dimmed' )!
 		);
 		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument()
 		);
 		expect( readProgress().step ).toBe( 'skipped' );
 	} );

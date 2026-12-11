@@ -10,6 +10,7 @@ import {
 	DialogTitle,
 	Button,
 } from '@studio/ds';
+import { DatabaseIcon, FileArchiveIcon, FileTextIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
@@ -18,6 +19,7 @@ import { useImportSite } from '@/data/queries/use-import-site';
 import { useSettleSync } from '@/data/queries/use-sync-site';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useConfirmOnEnter } from '@/lib/keyboard';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
@@ -130,19 +132,26 @@ export function ImportSiteDialog( {
 	const extension = file?.name.split( '.' ).pop()?.toLowerCase();
 	const contentImport = extension === 'xml';
 	const databaseImport = extension === 'sql';
+	const FileIcon = contentImport ? FileTextIcon : databaseImport ? DatabaseIcon : FileArchiveIcon;
 	const confirmLabel = contentImport
 		? __( 'Import' )
 		: databaseImport
 		? __( 'Import database' )
 		: __( 'Overwrite' );
 	const title = contentImport
-		? /* translators: %s: local site name. */ sprintf( __( 'Import content into %s?' ), site.name )
+		? /* translators: %s: local site name. */ sprintf(
+				__( 'Import content into %s?' ),
+				getSiteDisplayName( site.name )
+		  )
 		: databaseImport
 		? /* translators: %s: local site name. */ sprintf(
 				__( 'Import a database into %s?' ),
-				site.name
+				getSiteDisplayName( site.name )
 		  )
-		: /* translators: %s: local site name. */ sprintf( __( 'Overwrite %s?' ), site.name );
+		: /* translators: %s: local site name. */ sprintf(
+				__( 'Overwrite %s?' ),
+				getSiteDisplayName( site.name )
+		  );
 	const handleKeyDown = useConfirmOnEnter( confirmLabel );
 	const cancelRef = useRef< HTMLButtonElement >( null );
 
@@ -161,7 +170,14 @@ export function ImportSiteDialog( {
 							: __( 'This backup will replace the site’s files and database.' ) }
 					</DialogDescription>
 				</DialogHeader>
-				{ file ? <p className={ styles.fileName }>{ file.name }</p> : null }
+				{ file && (
+					<div className={ styles.fileRow }>
+						<FileIcon aria-hidden="true" />
+						<span className={ styles.fileName } title={ file.name }>
+							{ file.name }
+						</span>
+					</div>
+				) }
 				<DialogFooter>
 					<Button ref={ cancelRef } onClick={ onCancel }>
 						{ __( 'Cancel' ) }

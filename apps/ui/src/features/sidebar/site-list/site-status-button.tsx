@@ -3,8 +3,8 @@ import { SidebarIconButton, Menu, Spinner } from '@studio/ds';
 import { EllipsisVerticalIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useSiteLifecycleState } from '@/data/use-site-lifecycle-state';
-import { SiteSectionSubmenu } from './custom-sections';
-import { SiteMenuItems, type SiteActions } from '@/features/sites';
+import { getSiteDisplayName } from '@/data/site-display-name';
+import { SiteMenuItems, SiteSectionSubmenu, type SiteActions } from '@/features/sites';
 import { getSiteStatus, getSiteStatusName } from './site-status';
 import styles from './style.module.css';
 
@@ -33,6 +33,7 @@ export function SiteStatusButton( {
 		visualBusy,
 		visualRunning,
 		disabled,
+		startBlocked,
 	} = useSiteLifecycleState( site, isStarting, isStopping );
 	const status = getSiteStatus( site, isStarting, isStopping, operation );
 	const statusName = isSyncPending
@@ -47,10 +48,16 @@ export function SiteStatusButton( {
 				stopping: isStopping,
 				operation,
 		  } );
-	const label = sprintf(
-		visualRunning || canStopStart ? __( 'Stop %s' ) : __( 'Start %s' ),
-		site.name
-	);
+	const blockedLabel =
+		startBlocked && ! visualBusy
+			? site.status === 'pulling'
+				? __( 'Pull in progress. Finish the pull to start this site' )
+				: __( 'Last pull failed. Pull again to start this site' )
+			: null;
+	const siteName = getSiteDisplayName( site.name );
+	const label =
+		blockedLabel ??
+		sprintf( visualRunning || canStopStart ? __( 'Stop %s' ) : __( 'Start %s' ), siteName );
 
 	if ( site.running && ! actions.busy && ! isSyncPending ) {
 		return (
@@ -60,14 +67,14 @@ export function SiteStatusButton( {
 						<SidebarIconButton
 							size="compact"
 							icon={ <EllipsisVerticalIcon /> }
-							label={ sprintf( __( 'Actions for %s' ), site.name ) }
+							label={ sprintf( __( 'Actions for %s' ), siteName ) }
 							tooltipLabel={ __( 'Site menu' ) }
 							data-state="running"
 							{ ...actions.shortcuts }
 						/>
 					}
 				/>
-				<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
+				<Menu.Popup aria-label={ siteName } { ...actions.shortcuts }>
 					<SiteMenuItems
 						closeMenu={ () => onMenuOpenChange( false ) }
 						actions={ actions }
@@ -96,7 +103,9 @@ export function SiteStatusButton( {
 				else actions.toggleRunning();
 			} }
 			tooltipLabel={
-				visualBusy && ! canStopStart
+				blockedLabel
+					? blockedLabel
+					: visualBusy && ! canStopStart
 					? statusName
 					: visualRunning || canStopStart
 					? __( 'Stop site' )

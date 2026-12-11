@@ -14,6 +14,12 @@
 	user-select: none;
 }
 
+.attachment[data-pending] {
+	align-items: center;
+	justify-content: center;
+	color: var( --muted-foreground );
+}
+
 @container ( max-width: 400px ) {
 	.attachment {
 		width: 48px;

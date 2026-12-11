@@ -1,3 +1,13 @@
+@media ( width < 640px ) {
+	.connectSidebar {
+		width: clamp( 7.75rem, 29vw, 10rem );
+	}
+}
+
+.sshTab {
+	padding-inline-start: calc( var( --control-icon-padding ) + var( --space-1 ) );
+}
+
 .setupDialog {
 	inset: auto;
 	top: 50%;
@@ -143,8 +153,10 @@
 }
 
 .briefAttachments {
+	container-type: inline-size;
 	display: flex;
 	flex-wrap: wrap;
+	align-items: flex-end;
 	gap: var( --space-1 );
 	width: 100%;
 	padding: var( --space-2 ) var( --space-2 ) 0;
@@ -166,6 +178,10 @@
 .title {
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	display: block;
+}
+
+.connectTitle {
+	text-wrap: balance;
 }
 
 .crumbSeparator {

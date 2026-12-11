@@ -7,10 +7,12 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionUIProvider } from '@/data/use-session-ui';
 import {
+	annotationSubmission,
 	changeAnnotation,
 	editAnnotation,
 	escapeAnnotations,
 	getSiteAnnotations,
+	getStagedAnnotations,
 	pickAnnotation,
 	removeAnnotations,
 	setAnnotationsPreparing,
@@ -169,6 +171,85 @@ describe( 'annotation inspector navigation', () => {
 		expect( getSiteAnnotations( site.id ).notes ).toEqual( [] );
 		expect( drawButton() ).toHaveAttribute( 'aria-pressed', 'true' );
 		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'adds a second area to the same composer and submits one note with both captures', async () => {
+		const connector = createFakeConnector( { sites: [ site ] } );
+		const secondImage = { ...image, id: 'second-capture' };
+		vi.spyOn( connector, 'captureAnnotationRegion' )
+			.mockResolvedValueOnce( image )
+			.mockResolvedValueOnce( secondImage )
+			.mockResolvedValueOnce( secondImage );
+		const { emit, annotate, onSendAnnotations } = await setup( undefined, connector );
+		emit( 'dom-ready' );
+		await waitFor( () => expect( annotate() ).toBeEnabled() );
+		fireEvent.click( annotate() );
+		const select = ( region: InspectorSelection ) =>
+			emit( 'console-message', {
+				message:
+					INSPECTOR_BRIDGE_PREFIX + JSON.stringify( { type: 'selection', selection: region } ),
+			} );
+		const target = { ...selection.target, kind: 'region' as const };
+		select( { ...selection, target } );
+		const input = await screen.findByRole( 'textbox', { name: 'Describe the change' } );
+		const { editingId } = getSiteAnnotations( site.id );
+		const rect = { ...selection.rect, top: 210 };
+		const secondArea = {
+			...selection,
+			id: 'second',
+			addsTo: editingId!,
+			rect,
+			target: { ...target, url: target.url + '#second-section', documentRect: rect },
+		};
+		select( secondArea );
+		await screen.findByRole( 'img', { name: 'Selected area 2' } );
+		expect( screen.getAllByRole( 'textbox', { name: 'Describe the change' } ) ).toEqual( [
+			input,
+		] );
+		expect( screen.getByRole( 'button', { name: 'Add annotation to batch' } ) ).toBeDisabled();
+
+		fireEvent.change( input, { target: { value: 'Make these two spaces the same' } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Remove selected area' } ) );
+		expect( screen.queryByRole( 'img', { name: 'Selected area 2' } ) ).not.toBeInTheDocument();
+		fireEvent.paste( input, {
+			clipboardData: { files: [ new File( [ 'ref' ], 'reference.png', { type: 'image/png' } ) ] },
+		} );
+		await screen.findByRole( 'img', { name: 'reference.png' } );
+		select( { ...secondArea, id: 'second-retry' } );
+		await screen.findByRole( 'img', { name: 'Selected area 2' } );
+		expect( input ).toHaveValue( 'Make these two spaces the same' );
+
+		const { notes } = getSiteAnnotations( site.id );
+		expect( notes ).toHaveLength( 1 );
+		expect( notes[ 0 ].images.map( ( file ) => file.name ) ).toEqual( [
+			image.name,
+			secondImage.name,
+			'reference.png',
+		] );
+		const { prompt, options } = annotationSubmission( '', [], notes );
+		expect( options.visualAnnotations ).toEqual( [
+			expect.objectContaining( {
+				comment: 'Make these two spaces the same',
+				elementLabel: 'Selected areas',
+				imageIds: [ image.id, secondImage.id, notes[ 0 ].images[ 2 ].id ],
+			} ),
+		] );
+		const details = JSON.parse( prompt.split( '```json\n' )[ 1 ].split( '\n```' )[ 0 ] );
+		expect( details.regions ).toEqual( [
+			{ documentRect: selection.rect, viewport: target.viewport, imageNumber: 1 },
+			{ documentRect: rect, viewport: target.viewport, imageNumber: 2 },
+		] );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add annotation to batch' } ) );
+		expect( input ).not.toBeInTheDocument();
+		emit( 'console-message', {
+			message:
+				INSPECTOR_BRIDGE_PREFIX +
+				JSON.stringify( { type: 'edit', id: editingId, anchor: { left: 220, top: 30 } } ),
+		} );
+		const reopenedInput = await screen.findByRole( 'textbox', { name: 'Describe the change' } );
+		expect( getStagedAnnotations( site.id ).map( ( note ) => note.id ) ).toEqual( [ editingId ] );
+		fireEvent.keyDown( reopenedInput, { key: 'Enter', ctrlKey: true, metaKey: false } );
+		expect( onSendAnnotations ).toHaveBeenCalledWith( site.id, [ editingId ] );
 	} );
 
 	it.each( [

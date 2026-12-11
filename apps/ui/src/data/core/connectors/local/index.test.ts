@@ -430,8 +430,8 @@ describe( 'createLocalConnector Connect contracts', () => {
 		}
 	);
 	it.each( [ undefined, false, true ] )(
-		'enables atomic site reordering only when the server advertises it (%s)',
-		async ( sidebarSiteReorder ) => {
+		'enables atomic site reordering and section sorting only when the server advertises them (%s)',
+		async ( capability ) => {
 			vi.stubGlobal(
 				'EventSource',
 				class {
@@ -439,11 +439,15 @@ describe( 'createLocalConnector Connect contracts', () => {
 				}
 			);
 			fetchMock.mockResolvedValueOnce(
-				Response.json( { version: '2.4.0', capabilities: { sidebarSiteReorder } } )
+				Response.json( {
+					version: '2.4.0',
+					capabilities: { sidebarSiteReorder: capability, sidebarSectionSort: capability },
+				} )
 			);
 			const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
 			await connector.init?.();
-			expect( connector.capabilities.sidebarSiteReorder ).toBe( sidebarSiteReorder === true );
+			expect( connector.capabilities.sidebarSiteReorder ).toBe( capability === true );
+			expect( connector.capabilities.sidebarSectionSort ).toBe( capability === true );
 		}
 	);
 

@@ -25,7 +25,15 @@ import {
 	TabsTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { CloudDownloadIcon, DownloadIcon, PlusIcon, TerminalPromptIcon } from '@studio/ds/icons';
+import {
+	CloudDownloadIcon,
+	CloudIcon,
+	DownloadIcon,
+	PlusIcon,
+	TerminalPromptIcon,
+} from '@studio/ds/icons';
+import { formatRemoteSite } from '@studio/providers';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 
@@ -43,6 +51,7 @@ import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useBlueprints } from '@/data/queries/use-blueprints';
 import { usePathValidator } from '@/data/queries/use-create-site-helpers';
+import { invalidateAddedSites } from '@/data/queries/use-live-sites';
 import { useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useCreateSite, useSites } from '@/data/queries/use-sites';
@@ -59,7 +68,7 @@ import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
 import { getUseCases } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
 import { BlueprintGallery } from './blueprint-gallery';
-import { ConnectPanel } from './connect-panel';
+import { ConnectPanel, SshConnectPanel } from './connect-panel';
 import { AddSiteContext, type CreatedSetupSite, type SetupSource } from './context';
 import { CreatePanel, mapBlueprintToFormValues } from './create-panel';
 import { ImportPanel } from './import-panel';
@@ -69,12 +78,14 @@ import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { CreateSiteFormDraft } from '@/features/sites/create-site-form';
 import type { AddSiteSection } from '@/features/sites/use-open-add-site';
 import type { LibraryBlueprint } from '@studio/blueprints';
+import type { ProviderSites, SitesProviderId } from '@studio/providers';
 
 type View =
 	| { name: 'gallery'; useCase?: string }
 	| { name: 'details'; blueprint: LibraryBlueprint; useCase?: string }
 	| { name: 'setup'; from?: View }
 	| { name: 'connect'; ssh?: true }
+	| { name: 'live' }
 	| { name: 'import' };
 
 function getInitialView( section: AddSiteSection ): View {
@@ -104,7 +115,9 @@ const getFinalFocus = () =>
  */
 export function AddSiteDialog() {
 	const connector = useConnector();
+	const queryClient = useQueryClient();
 	const canUseSsh = useSitesProviders( 'pull' ).includes( 'ssh' );
+	const canAddLive = canUseSsh && connector.capabilities.remoteChats;
 	const { data: sites } = useSites();
 	const { generateProposedPath } = usePathValidator( sites, true );
 	const createSite = useCreateSite();
@@ -121,7 +134,11 @@ export function AddSiteDialog() {
 	const [ chosenView, replaceView ] = useState< View | null >( null );
 	const initialView = useMemo( () => getInitialView( addSite ?? 'create' ), [ addSite ] );
 	const view = chosenView ?? initialView;
-	const hasSidebar = view.name === 'gallery' || view.name === 'connect' || view.name === 'import';
+	const hasSidebar =
+		view.name === 'gallery' ||
+		view.name === 'connect' ||
+		view.name === 'live' ||
+		view.name === 'import';
 	const tourGallery = useSyncExternalStore(
 		pendingTourGallery.subscribe,
 		pendingTourGallery.getSnapshot
@@ -400,14 +417,23 @@ export function AddSiteDialog() {
 		canDropSiteFiles
 	);
 
-	const { customSections, pinSite, save } = useSidebarPreferences();
+	const { customSections, pinSite, saveAsync } = useSidebarPreferences();
 	const placeNewSite = ( siteId: string ) => {
 		if ( pin ) {
 			pinSite( siteId );
 		} else if ( sidebarSection && customSections ) {
-			save( {
+			return saveAsync( {
 				sidebarSectionChange: { type: 'moveSites', siteIds: [ siteId ], sectionId: sidebarSection },
 			} );
+		}
+	};
+	const addLiveSite = async ( site: ProviderSites[ SitesProviderId ] ) => {
+		await connector.addRemoteSite( 'ssh', site );
+		const siteId = formatRemoteSite( 'ssh', site.id );
+		await placeNewSite( siteId );
+		await invalidateAddedSites( queryClient, 'ssh' );
+		if ( isDialogOpen() ) {
+			await navigate( { to: '/sites/$siteId/new', params: { siteId } } );
 		}
 	};
 	const choosingBlueprint =
@@ -440,7 +466,7 @@ export function AddSiteDialog() {
 				path,
 				blueprint: blueprint.source,
 			} );
-			placeNewSite( site.id );
+			void placeNewSite( site.id );
 			if ( isDialogOpen() )
 				void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
 		} catch ( error ) {
@@ -538,6 +564,8 @@ export function AddSiteDialog() {
 			? isSsh
 				? __( 'Connect via SSH' )
 				: __( 'Connect an existing WordPress' )
+			: view.name === 'live'
+			? __( 'Add live site' )
 			: view.name === 'import'
 			? __( 'Import a blueprint or backup' )
 			: view.useCase
@@ -555,6 +583,7 @@ export function AddSiteDialog() {
 	const navItems = [
 		{ value: 'create', label: __( 'New' ), icon: <PlusIcon /> },
 		{ value: 'connect', label: __( 'Connect' ), icon: <CloudDownloadIcon /> },
+		...( canAddLive ? [ { value: 'live', label: __( 'Live' ), icon: <CloudIcon /> } ] : [] ),
 		...( canUseSsh
 			? [
 					{
@@ -585,7 +614,7 @@ export function AddSiteDialog() {
 		setView(
 			value === 'ssh' && canUseSsh
 				? { name: 'connect', ssh: true }
-				: value === 'connect' || value === 'import'
+				: value === 'connect' || value === 'import' || ( value === 'live' && canAddLive )
 				? { name: value }
 				: {
 						name: 'gallery',
@@ -705,6 +734,12 @@ export function AddSiteDialog() {
 							} }
 						/>
 					) : null }
+					{ view.name === 'live' && canAddLive ? (
+						<SshConnectPanel
+							description={ __( 'Connect over SSH to work directly on the live site.' ) }
+							onConnect={ addLiveSite }
+						/>
+					) : null }
 					{ view.name === 'import' ? (
 						<SiteFileUpload
 							onFile={ handleSiteFile }
@@ -755,7 +790,9 @@ export function AddSiteDialog() {
 				{ hasSidebar ? (
 					<Tabs layout="sidebar" value={ navValue } onValueChange={ selectSection }>
 						<TabsSidebar
-							className={ view.name === 'connect' ? styles.connectSidebar : undefined }
+							className={
+								view.name === 'connect' || view.name === 'live' ? styles.connectSidebar : undefined
+							}
 							inert={ progress ? true : undefined }
 						>
 							<TabsList variant="sidebar" aria-label={ __( 'Ways to add a site' ) }>

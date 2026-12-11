@@ -1,5 +1,6 @@
-import { GlobeIcon } from '@studio/ds/icons';
-import { getLiveSiteDomain, useLiveSites } from '@/data/queries/use-live-sites';
+import { CloudIcon, GlobeIcon } from '@studio/ds/icons';
+import { getLiveSiteDomain, isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useOpenSite } from '@/data/use-open-site';
 import { replaceOpenDialogs } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
@@ -7,6 +8,7 @@ import { useEffect, useEffectEvent } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { setCommandPaletteOpen, useCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenHeaderPanel } from '@/data/use-open-header-panel';
@@ -64,7 +66,10 @@ export function CommandPalette( {
 		return () => document.removeEventListener( 'keydown', onKeyDown );
 	}, [ open ] );
 
-	if ( open === 'remote-sites' ) return <RemoteSitePalette />;
+	if ( open === 'sites' ) return <SitePalette />;
+	if ( typeof open === 'object' ) {
+		return <SitePalette key={ open.sectionId } sectionId={ open.sectionId } />;
+	}
 	const palette: PaletteProps = {
 		...appCommands,
 		open,
@@ -95,17 +100,23 @@ export function CommandPalette( {
 	);
 }
 
-function RemoteSitePalette() {
-	const { data: sites } = useLiveSites();
+function SitePalette( { sectionId }: { sectionId?: string } ) {
+	const sites = useWorkspaceSites();
 	const openSite = useOpenSite();
-	const commands = ( sites ?? [] ).map( ( site ) => {
-		const domain = getLiveSiteDomain( site );
+	const { data: preferences } = useUserPreferences();
+	const section = preferences?.sidebarSections?.find( ( item ) => item.id === sectionId );
+	const members = new Set( section?.siteIds );
+	const scopedSites = sectionId ? sites?.filter( ( site ) => members.has( site.id ) ) : sites;
+	const commands = ( scopedSites ?? [] ).map( ( site ) => {
+		const live = isLiveSiteId( site.id );
+		const domain = site.customDomain || getLiveSiteDomain( site );
+		const label = live ? getRemoteSiteName( site ) : site.name;
 		return {
 			id: 'site-' + site.id,
 			group: 'sites' as const,
-			label: site.name || domain,
-			description: site.name ? domain : undefined,
-			icon: GlobeIcon,
+			label,
+			description: label !== domain ? domain : undefined,
+			icon: live ? CloudIcon : GlobeIcon,
 			keywords: [ domain, site.url ?? '' ],
 			run: () => openSite( site ),
 		};
@@ -116,7 +127,8 @@ function RemoteSitePalette() {
 			onOpenChange={ setCommandPaletteOpen }
 			commands={ commands }
 			chats={ [] }
-			remoteSites
+			sitesOnly
+			sectionName={ section?.name }
 		/>
 	);
 }

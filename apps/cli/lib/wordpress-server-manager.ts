@@ -35,7 +35,6 @@ import { ensurePhpBinaryAvailable } from 'cli/lib/dependency-management/php-bina
 import { isPhpMyAdminSupported } from 'cli/lib/native-php/phpmyadmin';
 import { recordSiteRuntimeUsage } from 'cli/lib/site-runtime-stats';
 import { getSiteDatabasePath, replaceMysql8OnlyCollations } from 'cli/lib/sqlite-collations';
-import { resetSqliteJournalModeToRollback } from 'cli/lib/sqlite-journal-mode';
 import { diagnoseStalledPhp } from 'cli/lib/stalled-php';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { ProcessDescription, SITE_PROCESS_PREFIX } from 'cli/lib/types/process-manager-ipc';
@@ -231,11 +230,6 @@ export async function startWordPressServer(
 	const processName = getProcessName( site.id );
 	const serverConfig = buildServerConfig( site, options );
 
-	// The SQLite driver leaves the database in WAL mode, whose shared-memory
-	// index is backed by file locks that fail when several processes open one
-	// site's database at once. Convert it back before the server touches the
-	// file — subprocesses (a WP-CLI process per table during an export) hit this.
-	await resetSqliteJournalModeToRollback( site.path );
 	await replaceMysql8OnlyCollations( site.path );
 	// WordPress installs and Blueprints run during the start below and can create new tables.
 	const mayCreateTablesDuringStart =

@@ -274,6 +274,9 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	// Whether the agent works on the account's site directly, which live mode lists. Without it,
 	// live mode leaves the provider out.
 	live?( site: Site ): boolean;
+	// What the user does on the provider before the agent can work on one of the sites `live` lists,
+	// which its chats show in place of sending.
+	liveIssue?( site: Site ): { message: string; link: SiteLink } | undefined;
 }
 
 // How a provider's account connects, and what surfaces show of it.
@@ -583,7 +586,11 @@ export interface LiveSiteAccess {
 	url: string;
 	// A folder for drafts, such as post content to hand WP-CLI, which the site doesn't serve.
 	drafts: string;
-	wpCli( args: string[] ): Promise< { exitCode: number; stdout: string; stderr: string } >;
+	// With `io.stdout`, the output goes there instead of `stdout`.
+	wpCli(
+		args: string[],
+		io?: { stdin?: ReadableStream< Uint8Array >; stdout?: WritableStream< Uint8Array > }
+	): Promise< { exitCode: number; stdout: string; stderr: string } >;
 	files: LiveSiteFiles;
 	close(): Promise< void >;
 }
@@ -712,8 +719,9 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		onProgress: ( percent: number ) => void,
 		signal?: AbortSignal
 	): Promise< void >;
-	// Opens one of the sites `ProviderSitesInfo.live` lists, for the agent to change it there.
-	openLive?( config: Config | undefined, site: Site ): Promise< LiveSiteAccess >;
+	// Opens one of the sites `ProviderSitesInfo.live` lists, for the agent to change it there, or
+	// resolves undefined when the agent changes that site another way, such as the provider's API.
+	openLive?( config: Config | undefined, site: Site ): Promise< LiveSiteAccess | undefined >;
 	pull?: {
 		// Backs the site up remotely and resolves with where to download the
 		// archive. `onProgress` gets the backup's percentage.

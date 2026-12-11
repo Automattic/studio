@@ -97,6 +97,15 @@ The other tools fall back to PHP, run through that WP-CLI (`fallbacks.ts`): with
    - Swaps in every staging table with one `RENAME TABLE` and drops the tables they replaced. A failure before the swap leaves the live database as it was.
 4. **Finishing**: `wp cache flush`, then removes the unpacked copy.
 
+### WordPress.com sites
+
+The `wpcom` provider pushes to WordPress.com sites with the same engine (`packages/providers/wpcom/ssh-key.ts`), with no SSH setup from the user. Pressable sites have no such endpoint, and it refuses a plan without SSH (the eCommerce and Personal trials) with `ssh_feature_missing`: those sites still import the archive through Jetpack Backup.
+
+- It derives an Ed25519 key in memory from the sign-in's token and the site's id, the same key every time, and sends the public half to `POST /sites/{id}/studio-app/ssh-key`, which only Studio's OAuth client can call. WordPress.com attaches the key to the site under an SSH user of its own, and answers with that user, the host and the port. It takes seconds to attach a new key and answers at once for one the site has. The key expires two hours after Studio last sent it, so Studio sends it again every 30 minutes for as long as the push runs, and leaves it on the site to expire. WordPress.com changes one of an account's keys at a time and refuses another change meanwhile (`ssh_keys_locked`), and attaching a key fails on its side now and then: Studio sends such a request again, for up to a minute.
+- When the site allows only SFTP, the endpoint refuses the key with `ssh_access_disabled`: Studio turns SSH on through the hosting API and sends the key again.
+- The private key goes to a temporary file that `ssh` reads with `IdentitiesOnly`, next to a known-hosts file holding ssh.wp.com's host key, so the user's keys, agent and `~/.ssh` aren't used or changed.
+- The site is `/srv/htdocs`; WordPress's own files are linked in from outside it. After the push, `wp edge-cache purge --domain --yes` clears the edge cache, and the key's files on this computer go.
+
 ## Pull
 
 `pull-archive.ts` is the archive engine of `studio pull`. It runs for WordPress.com's Jetpack Backup unless Reprint is on, and for any provider with `pullArchive`. Site loading, the selection, the import, activity, Tracks and remembering the connection are shared; only fetching the archive differs. A full pull starts the site, running or not, before it records the version Studio compares local changes against, so what the first start writes (the Studio admin user, the SQLite driver's schema) doesn't count as a change.
@@ -129,6 +138,12 @@ The form's values go to `Connector.resolveRemoteSite`, which reaches the server 
 ## Live mode
 
 An SSH site is a live site too (`live: () => true`), listed under Remote sites in the sidebar once the user keeps it there: with the "+" next to Search in live mode, which makes no local copy, or with "Also work on it live", checked by default, when creating a local site from it in Add site. A chat there changes it on the server: WP-CLI with the site's plugins and theme loaded, and the agent's file tools over the same connection (`packages/providers/ssh/live.ts`). How the agent works there is in [Live mode](live-mode.md#working-on-the-server).
+
+A WordPress.com site with hosting features opens the same way (`packages/providers/wpcom/sites/live.ts`), with the key a push uses ([WordPress.com sites](#wordpresscom-sites)): every turn sends it again, which is quick while the site still has it. After a turn that ran WP-CLI or wrote a file, `wp edge-cache purge --domain --yes` clears WordPress.com's edge cache. A site whose plan has no SSH stays with `wpcom_request`.
+
+### At the same time
+
+Two chats on one site, or a chat and a push, each sign in on their own, with a connection per push, pull or turn. On WordPress.com they share the sign-in's key for the site, which none of them removes, so one ending never takes another's access. On the server they share `.studio-sync`: WP-CLI uploads under a name of its own until it's whole, and each push has its own folder. Nothing orders their changes to the site itself. A push replaces the database and the plugin and theme folders it sends, whatever a chat changed there meanwhile, as it replaces changes made in wp-admin.
 
 ### Site agents
 

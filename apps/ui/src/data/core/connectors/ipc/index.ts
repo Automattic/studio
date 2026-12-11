@@ -364,8 +364,8 @@ export function createIpcConnector(): Connector {
 			return ipcApi.stopServer( id );
 		},
 
-		async updateSite( site, wpVersion ) {
-			await ipcApi.updateSite( site, wpVersion );
+		async updateSite( site, wpVersion, port ) {
+			await ipcApi.updateSite( site, wpVersion, port );
 		},
 
 		async updateSitesSortOrder( updates ) {

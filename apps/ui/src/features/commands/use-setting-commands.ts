@@ -119,6 +119,7 @@ export function useSettingCommands(
 		site,
 		signedIn: ! user.isSuccess || !! user.data,
 		hasAiModels: hasAvailableAiModels( aiSettings ),
+		sessionConfirmations: connector.capabilities.sessionConfirmations === true,
 		localMachine: connector.capabilities.localMachine,
 		loopbackSignIn: connector.capabilities.loopbackSignIn,
 		globalSkills: connector.capabilities.globalSkills,

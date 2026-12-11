@@ -7,6 +7,7 @@ import { __ } from '@wordpress/i18n';
 import { useEffect, useEffectEvent } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { setCommandPaletteOpen, useCommandPaletteOpen } from '@/data/use-command-palette';
@@ -37,13 +38,16 @@ export function CommandPalette( {
 	site,
 	session,
 	panelShown,
+	draftSiteId,
 }: {
 	site?: SiteDetails;
 	session?: AiSessionSummary;
 	panelShown?: boolean;
+	draftSiteId?: string;
 } ) {
 	const open = useCommandPaletteOpen();
 	const appCommands = useAppCommands( site?.id );
+	const { command: confirmationCommand } = useChatConfirmationCommand( session, draftSiteId );
 
 	// Takes the place of a replaceable dialog (Settings, Add site); other dialogs keep ⌘K.
 	useEffect( () => {
@@ -66,7 +70,23 @@ export function CommandPalette( {
 	if ( typeof open === 'object' ) {
 		return <SitePalette key={ open.sectionId } sectionId={ open.sectionId } />;
 	}
-	const palette = { open, onOpenChange: setCommandPaletteOpen, ...appCommands };
+	const palette: PaletteProps = {
+		...appCommands,
+		open,
+		onOpenChange: setCommandPaletteOpen,
+		commands: confirmationCommand
+			? [
+					...appCommands.commands,
+					{
+						...confirmationCommand,
+						id: 'chat-confirmations',
+						group: 'commands',
+						scope: 'chat',
+						keywords: [ __( 'Site confirmations' ) ],
+					},
+			  ]
+			: appCommands.commands,
+	};
 	return site ? (
 		<SiteCommands
 			key={ site.id }

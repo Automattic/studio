@@ -225,6 +225,7 @@ export interface AuthUser {
 interface ConnectorCapabilities {
 	siteActivation?: boolean;
 	messageReplies?: boolean;
+	sessionConfirmations?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
 	sidebarSiteInsert?: boolean;

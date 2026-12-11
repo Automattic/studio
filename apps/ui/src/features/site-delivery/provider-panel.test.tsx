@@ -3184,6 +3184,9 @@ it.each( [
 		expect(
 			picker.getByText( 'Hosting enabled. Waiting for the site to be ready…' )
 		).toBeVisible();
+		expect(
+			picker.queryByText( 'Enable hosting before publishing to this site.' )
+		).not.toBeInTheDocument();
 		expect( picker.getByRole( 'button', { name: /^Simple blog / } ) ).toBeDisabled();
 		await act( () => vi.advanceTimersByTimeAsync( 5_001 ) );
 	} finally {

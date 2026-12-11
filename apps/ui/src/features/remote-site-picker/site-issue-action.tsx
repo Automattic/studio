@@ -35,7 +35,9 @@ type State =
 	| { phase: 'failed'; messages: string[] };
 
 const POLL_INTERVAL = 5_000;
-const ACTIVATION_TIMEOUT = 3 * 60_000;
+// The transfer itself takes about a minute, but WordPress.com can take several more
+// minutes to report the owner's permissions on the transferred site.
+const ACTIVATION_TIMEOUT = 10 * 60_000;
 
 function plainText( html: string ): string {
 	// Parse in an inert template, then render only text, never the returned markup.
@@ -47,6 +49,7 @@ function plainText( html: string ): string {
 export function SiteIssueAction( {
 	provider,
 	site,
+	issue,
 	action,
 	className,
 	disabled,
@@ -54,6 +57,7 @@ export function SiteIssueAction( {
 }: {
 	provider: SitesProviderId;
 	site: ProviderSites[ SitesProviderId ];
+	issue?: string | null;
 	action?: SiteLink;
 	className?: string;
 	disabled?: boolean;
@@ -64,6 +68,8 @@ export function SiteIssueAction( {
 	const activation = getProviderSites( provider ).activation;
 	const [ state, setState ] = useState< State >();
 	const [ fallback, setFallback ] = useState< SiteLink >();
+	// Once WordPress.com reports the transfer complete, the listed issue and its link are stale.
+	const [ transferred, setTransferred ] = useState( false );
 	const operation = useRef< AbortController | null >( null );
 	const trigger = useRef< HTMLButtonElement >( null );
 	const cancel = useRef< HTMLButtonElement >( null );
@@ -110,12 +116,17 @@ export function SiteIssueAction( {
 		operation.current = controller;
 		setState( { phase: 'transferring' } );
 		track( TRACKS_EVENTS.SYNC_HOSTING_STARTED );
+		let transferred = false;
 		const timeout = setTimeout( () => {
 			controller.abort();
 			fail( [
-				__(
-					'This site is taking longer than expected to become ready. Check its status on WordPress.com, then refresh the list.'
-				),
+				transferred
+					? __(
+							'Hosting is enabled. WordPress.com is still finishing setup, which can take a few more minutes. Refresh the list to check again.'
+					  )
+					: __(
+							'This site is taking longer than expected to become ready. Check its status on WordPress.com, then refresh the list.'
+					  ),
 			] );
 		}, ACTIVATION_TIMEOUT );
 		signal.addEventListener( 'abort', () => clearTimeout( timeout ), { once: true } );
@@ -123,7 +134,6 @@ export function SiteIssueAction( {
 		try {
 			const started = await connector.activateRemoteSite( provider, site.id, 'initiate' );
 			if ( started.step !== 'initiate' ) throw new Error( 'Unexpected activation response.' );
-			let transferred = false;
 			while ( ! signal.aborted ) {
 				if ( ! transferred ) {
 					const result = await connector.activateRemoteSite( provider, site.id, 'status' );
@@ -132,7 +142,10 @@ export function SiteIssueAction( {
 						throw new Error( 'Hosting transfer failed.' );
 					}
 					transferred = result.status === 'completed';
-					if ( transferred ) setState( { phase: 'waiting' } );
+					if ( transferred ) {
+						setTransferred( true );
+						setState( { phase: 'waiting' } );
+					}
 				}
 				if ( transferred ) {
 					// Keep the progress card in place while permissions propagate. Only publish
@@ -165,8 +178,9 @@ export function SiteIssueAction( {
 	}
 
 	const warnings = state?.phase === 'confirm' ? state.warnings : [];
-	const link = state?.phase === 'failed' ? fallback : action;
+	const link = transferred ? undefined : state?.phase === 'failed' ? fallback : action;
 	const canActivate =
+		! transferred &&
 		state?.phase !== 'failed' &&
 		connector.capabilities.siteActivation &&
 		activation?.available( site );
@@ -179,9 +193,10 @@ export function SiteIssueAction( {
 
 	return (
 		<>
+			{ issue && ! progress && ! transferred && <p>{ issue }</p> }
 			{ progress && <p role="status">{ progress }</p> }
 			{ state?.phase === 'failed' && (
-				<Alert variant="destructive">
+				<Alert variant={ transferred ? 'info' : 'destructive' }>
 					{ state.messages.map( ( message, index ) => (
 						<AlertDescription key={ index }>{ plainText( message ) }</AlertDescription>
 					) ) }

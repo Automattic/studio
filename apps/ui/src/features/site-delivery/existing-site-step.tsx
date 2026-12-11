@@ -186,10 +186,10 @@ export function ExistingSiteStep( {
 								</Badge>
 							) ) }
 						>
-							{ issue && <p>{ issue }</p> }
 							<SiteIssueAction
 								provider={ provider }
 								site={ site }
+								issue={ issue }
 								action={ issue ? issueAction : undefined }
 								disabled={ disabled || connect.isPending || refreshing }
 								localSiteId={ siteId }

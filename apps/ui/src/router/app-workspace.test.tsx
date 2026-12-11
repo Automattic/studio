@@ -493,11 +493,11 @@ describe( 'Studio workspace', () => {
 
 		const input = await findComposer();
 		setComposerText( input, '/auto' );
-		await screen.findByRole( 'option', { name: 'Turn off site confirmations' } );
+		await screen.findByRole( 'option', { name: 'Site changes · Approve for me' } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () =>
 			expect( getVisibleToasts().map( ( item ) => item.title ) ).toContain(
-				'Site confirmations off for this chat'
+				'This chat now uses “Approve for me”'
 			)
 		);
 		expect( connector.continueSession ).not.toHaveBeenCalled();
@@ -512,7 +512,7 @@ describe( 'Studio workspace', () => {
 		expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 		expect(
-			await screen.findByRole( 'option', { name: 'Turn on site confirmations' } )
+			await screen.findByRole( 'option', { name: 'Site changes · Ask for approval' } )
 		).toBeVisible();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 
@@ -520,7 +520,7 @@ describe( 'Studio workspace', () => {
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 		expect(
-			await screen.findByRole( 'option', { name: 'Turn off site confirmations' } )
+			await screen.findByRole( 'option', { name: 'Site changes · Approve for me' } )
 		).toBeVisible();
 	} );
 
@@ -533,7 +533,7 @@ describe( 'Studio workspace', () => {
 		await findComposer();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 		await screen.findByRole( 'option', { name: 'Add files' } );
-		expect( screen.queryByRole( 'option', { name: /confirmations/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'option', { name: /^Site changes · / } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'centers notices only while chat is the sole workspace pane', async () => {

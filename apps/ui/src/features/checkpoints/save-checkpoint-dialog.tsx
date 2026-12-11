@@ -16,6 +16,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { errorMessage } from '@/data/app-messages';
 import { useCreateCheckpoint } from '@/data/queries/use-checkpoints';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
@@ -66,7 +67,7 @@ function SaveCheckpointForm( {
 					{ sprintf(
 						/* translators: %s: site name */
 						__( 'Save a checkpoint of %s' ),
-						site.name
+						getSiteDisplayName( site.name )
 					) }
 				</DialogTitle>
 				<DialogDescription>

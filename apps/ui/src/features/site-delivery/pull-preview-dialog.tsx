@@ -13,6 +13,7 @@ import { usePullSite } from '@/data/queries/use-sync-site';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import type { SiteDetails, Snapshot } from '@/data/core';
 import type { SitesProviderId } from '@studio/providers';
+import { getSiteDisplayName } from '@/data/site-display-name';
 
 export function PullPreviewDialog( {
 	site,
@@ -50,7 +51,7 @@ export function PullPreviewDialog( {
 						{ sprintf(
 							/* translators: %s: the local site's name. */
 							__( 'Replace %s?' ),
-							site.name
+							getSiteDisplayName( site.name )
 						) }
 					</DialogTitle>
 					<DialogDescription>

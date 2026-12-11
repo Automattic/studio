@@ -7,6 +7,7 @@ import type { MessageSearchResult } from '@studio/agent/protocol/sessions/messag
 import type {
 	AiSessionMetadata,
 	AiSessionSummary,
+	ChatQueue,
 	LoadedAiSession,
 	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
@@ -80,6 +81,7 @@ import type {
 	PendingConnect,
 	ProviderId,
 	ProviderSites,
+	SiteLink,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -89,6 +91,7 @@ export type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 export type {
 	AiSessionMetadata,
 	AiSessionSummary,
+	ChatQueue,
 	LoadedAiSession,
 } from '@studio/agent/protocol/sessions/types';
 export type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -160,6 +163,8 @@ export interface Billing {
 export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
+	// What the user does on the provider before the agent can work on this live site.
+	liveIssue?: { message: string; link: SiteLink };
 	id: string;
 	name: string;
 	path: string;
@@ -578,6 +583,9 @@ export interface Connector {
 	// `remoteSite` directly.
 	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
+	// Absent where the backend can't keep queues: they then live only in memory.
+	getChatQueues?(): Promise< ChatQueue[] >;
+	saveChatQueue?( sessionId: string, queue: Omit< ChatQueue, 'sessionId' > ): Promise< void >;
 
 	// Continue an existing session by sending a new prompt. Returns a `runId`
 	// that identifies the in-flight agent run; live events for that run stream

@@ -35,6 +35,7 @@ import { useExistingCustomDomains } from '@/data/queries/use-create-site-helpers
 import { useDebugLogExists } from '@/data/queries/use-debug-log';
 import { useIsSiteBusy, useUpdateSite, useXdebugEnabledSite } from '@/data/queries/use-sites';
 import { useWordPressVersions, useWpVersion } from '@/data/queries/use-wordpress-versions';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { CopyButton } from '@/features/chats';
 import { SettingsHelpLink } from '../settings-help-link';
 import { useSettingsDialog } from '@/features/settings/settings-dialog/context';
@@ -154,7 +155,9 @@ export function SiteSettingsForm( {
 	);
 	const xdebugEnabledSite = useXdebugEnabledSite();
 	const xdebugConflictSiteName =
-		xdebugEnabledSite && xdebugEnabledSite.id !== site.id ? xdebugEnabledSite.name : undefined;
+		xdebugEnabledSite && xdebugEnabledSite.id !== site.id
+			? getSiteDisplayName( xdebugEnabledSite.name )
+			: undefined;
 
 	const connector = useConnector();
 	const folderAction = useOpenInDestinations( site ).find(

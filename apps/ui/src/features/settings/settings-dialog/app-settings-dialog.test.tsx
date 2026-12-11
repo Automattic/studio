@@ -1188,21 +1188,48 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 	} );
 
-	it( 'shows empty defaults and selects the connected host that creates sites over a stale choice', async () => {
+	it( 'shows model defaults after connecting the first provider with models', async () => {
+		await setup( {
+			section: 'providers',
+			signedIn: false,
+			overrides: { getAiSettings: async () => aiSettings() },
+		} );
+		const available = await screen.findByRole( 'group', { name: 'Available model providers' } );
+		const anthropic = await within( available ).findByRole( 'group', { name: 'Anthropic' } );
+		expect( screen.queryByRole( 'group', { name: 'Defaults' } ) ).not.toBeInTheDocument();
+		fireEvent.click( within( anthropic ).getByRole( 'button', { name: 'Connect' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
+		const connection = await screen.findByRole( 'dialog', { name: 'Anthropic API key' } );
+		fireEvent.change(
+			within( connection ).getByLabelText( 'Anthropic API key', { selector: 'input' } ),
+			{
+				target: { value: 'test-key' },
+			}
+		);
+		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Connect' } ) );
+		const defaults = await screen.findByRole( 'group', { name: 'Defaults' } );
+		expect( within( defaults ).getByRole( 'button', { name: 'Chat provider' } ) ).toHaveTextContent(
+			'Anthropic'
+		);
+	} );
+
+	it( 'hides model defaults when a connected provider offers no models', async () => {
+		await setup( {
+			section: 'providers',
+			signedIn: false,
+			overrides: { getAiSettings: async () => aiSettings( 'local-llm', [ 'local-llm' ] ) },
+		} );
+		expect( await screen.findByRole( 'group', { name: 'Connected' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'group', { name: 'Defaults' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'selects the connected host that creates sites over a stale choice', async () => {
 		const { connector } = await setup( {
 			section: 'providers',
 			signedIn: false,
 			preferences: { defaultHostingProvider: 'spacefast' },
 			overrides: { getAiSettings: async () => aiSettings( 'wpcom', [] ) },
 		} );
-		const ai = screen.getByRole( 'button', { name: 'Chat provider' } );
-		await waitFor( () => expect( ai ).toHaveTextContent( 'Connect provider' ) );
-		expect( ai ).toBeEnabled();
-		fireEvent.click( ai );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Anthropic' } ) );
-		const connection = await screen.findByRole( 'dialog', { name: 'Connect to Anthropic' } );
-		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Cancel' } ) );
-		expect( connector.setAiProvider ).not.toHaveBeenCalled();
 		await selectProviderSection( 'Hosting' );
 		const hosting = screen.getByRole( 'combobox', { name: 'Default hosting provider' } );
 		// SSH needs no account, but only connects sites the user already has: it isn't implied.

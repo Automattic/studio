@@ -36,6 +36,14 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			expect( calls() ).toEqual( [ 'ControlMaster=yes', 'ControlMaster=no', 'own', '-O exit' ] );
 		} );
 
+		it( 'signs in with the files a connection names instead of the user’s keys and known hosts', async () => {
+			const identity = { key: '/tmp/studio key', knownHosts: '/tmp/known_hosts' };
+			await withSsh( { ...site(), identity }, ( ssh ) => ssh.run( 'true' ) );
+			const args = readFileSync( path.join( server.dir, 'args.log' ), 'utf8' );
+			expect( args ).toContain( '-o IdentityFile="/tmp/studio key" -o IdentitiesOnly=yes' );
+			expect( args ).toContain( '-o UserKnownHostsFile="/tmp/known_hosts"' );
+		} );
+
 		it( 'puts Studio’s WP-CLI on the server once, by its hash, in place of older ones', async () => {
 			const folder = path.join( server.dir, '.studio-sync' );
 			mkdirSync( folder );

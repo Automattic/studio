@@ -58,6 +58,7 @@ import {
 	useComposerNotice,
 	type ComposerHandle,
 } from '@/features/composer';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
 import { Conversation } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
@@ -159,7 +160,7 @@ function SessionViewContent( {
 		( ! sessionId && draft.provider ) ||
 		getEffectiveSessionProvider( data?.entries ?? [], aiSettings );
 	const isWpcom = sessionProvider === 'wpcom';
-	const notice = useComposerNotice( sessionProvider, ownerSite?.id );
+	const notice = useComposerNotice( sessionProvider, ownerSite );
 	// A fresh wpcom session defaults to balanced when the paid tiers are
 	// unlocked, fast otherwise.
 	const defaultModel = useMemo(
@@ -373,7 +374,7 @@ function SessionViewContent( {
 				isSiteStarting
 					? /* translators: %s: site name. */ __( 'Starting %s' )
 					: /* translators: %s: site name. */ __( 'Work with %s' ),
-				ownerSite.name
+				getSiteDisplayName( ownerSite.name )
 		  )
 		: undefined;
 
@@ -547,6 +548,7 @@ function SessionViewContent( {
 									prompts={ visibleQueuedPrompts }
 									onRemove={ removeQueuedPrompt }
 									pauseReason={ queuePauseReason }
+									onResume={ resumeQueueAction?.onClick }
 									waitingForAnswer={ waitingForAnswer }
 									busy={ hasActiveRun }
 									steeringAvailable={ steeringAvailable }

@@ -18,7 +18,7 @@
  *
  * Local packaging installs the build toolchain with a lockfile-accurate `npm ci --ignore-scripts`
  * and reuses bundled WordPress/server files when they already exist. Set `STUDIO_PACKAGE_FRESH=1`
- * to run a full `npm ci` instead, with postinstall re-downloading all bundled files.
+ * to run a full `npm ci` instead, with postinstall checking and preparing the bundled files.
  */
 
 import { spawnSync, type SpawnSyncOptions } from 'child_process';

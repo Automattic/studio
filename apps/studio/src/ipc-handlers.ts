@@ -3,8 +3,10 @@ import {
 	createHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
+	readChatQueues,
 	searchSessionMessages,
 	updateHydratedAiSessionMetadata,
+	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import { exec, execFile, ExecOptions } from 'child_process';
@@ -225,6 +227,7 @@ import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type {
 	AiSessionMetadata,
+	ChatQueue,
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
@@ -361,6 +364,18 @@ export async function loadAiSession(
 	sessionIdOrPrefix: string
 ): Promise< LoadedAiSession > {
 	return loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix );
+}
+
+export async function listAiSessionQueues( _event: IpcMainInvokeEvent ): Promise< ChatQueue[] > {
+	return readChatQueues( getSessionsDirectory() );
+}
+
+export async function saveAiSessionQueue(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	queue: Omit< ChatQueue, 'sessionId' >
+): Promise< void > {
+	await writeChatQueue( getSessionsDirectory(), sessionId, queue );
 }
 
 export async function branchAiSession(

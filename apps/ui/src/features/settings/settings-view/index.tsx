@@ -356,7 +356,9 @@ function PreferencesPanel( {
 					<SettingsRow
 						settingId="site-confirmations"
 						title={ confirmationLabel }
-						description={ __( 'Use the composer to change confirmations for a single chat.' ) }
+						description={ __(
+							'Sets when WordPress Studio asks for approval before changing a site.'
+						) }
 					>
 						<SettingsSelect
 							label={ confirmationLabel }

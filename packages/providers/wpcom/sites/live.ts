@@ -11,7 +11,7 @@ export async function openWpcomLiveSite(
 	token: string,
 	site: { id: number; url: string }
 ): Promise< LiveSiteAccess | undefined > {
-	const connection = await openSiteSsh( token, site.id, { keep: true } );
+	const connection = await openSiteSsh( token, site.id );
 	if ( ! connection ) {
 		return undefined;
 	}

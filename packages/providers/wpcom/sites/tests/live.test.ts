@@ -46,7 +46,7 @@ describe( 'wpcomSites.openLive', () => {
 		await live.files.write( '/srv/htdocs/wp-content/themes/acme/style.css', 'body {}' );
 		await live.close();
 
-		expect( openSiteSsh ).toHaveBeenCalledWith( 'token', 42, { keep: true } );
+		expect( openSiteSsh ).toHaveBeenCalledWith( 'token', 42 );
 		expect( openLiveSite ).toHaveBeenCalledWith( connection, site.url );
 		expect( server.wpCli ).toHaveBeenCalledWith( [ 'edge-cache', 'purge', '--domain', '--yes' ] );
 		expect( server.close ).toHaveBeenCalled();

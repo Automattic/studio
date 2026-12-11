@@ -1,4 +1,4 @@
-import { createHash, createPrivateKey, hkdfSync, randomBytes } from 'node:crypto';
+import { createPrivateKey, hkdfSync, randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,9 +21,8 @@ function sshString( value: Buffer | string ): Buffer {
 	return Buffer.concat( [ length, bytes ] );
 }
 
-// The Ed25519 key pair of a seed in OpenSSH's own formats, which `ssh` reads on every platform, and
-// the fingerprint WordPress.com knows the key by.
-function generateKey( seed: Buffer ): { privateKey: string; publicKey: string; sha256: string } {
+// The Ed25519 key pair of a seed in OpenSSH's own formats, which `ssh` reads on every platform.
+function generateKey( seed: Buffer ): { privateKey: string; publicKey: string } {
 	// PKCS #8 holds an Ed25519 seed after a fixed header.
 	const pkcs8 = Buffer.concat( [ Buffer.from( '302e020100300506032b657004220420', 'hex' ), seed ] );
 	const jwk = createPrivateKey( { key: pkcs8, format: 'der', type: 'pkcs8' } ).export( {
@@ -58,10 +57,6 @@ function generateKey( seed: Buffer ): { privateKey: string; publicKey: string; s
 			.match( /.{1,70}/g )!
 			.join( '\n' ) }\n-----END OPENSSH PRIVATE KEY-----\n`,
 		publicKey: `ssh-ed25519 ${ blob.toString( 'base64' ) }`,
-		sha256: `SHA256:${ createHash( 'sha256' )
-			.update( blob )
-			.digest( 'base64' )
-			.replace( /=+$/, '' ) }`,
 	};
 }
 
@@ -76,8 +71,8 @@ function errorCode( error: unknown ): unknown {
 }
 
 // WordPress.com changes one of an account's keys at a time, and refuses another change meanwhile:
-// two chats that start together, or one that ends as a push starts. Attaching a key also fails on
-// its side now and then, mostly when two arrive together, and works when sent again.
+// two chats that start together, or a chat and a push. Attaching a key also fails on its side now
+// and then, mostly when two arrive together, and works when sent again.
 async function keyChange< T >( change: () => Promise< T > ): Promise< T > {
 	const deadline = Date.now() + KEY_CHANGE_WAIT_MS;
 	for (;;) {
@@ -100,30 +95,25 @@ async function keyChange< T >( change: () => Promise< T > ): Promise< T > {
  * it's off, and sends the key again while the connection is open, since WordPress.com removes it two
  * hours after it last got it. Resolves to undefined when the site's plan has no SSH.
  *
- * A push gets a key of its own, which disposing removes from the site. With `keep`, for the turns of
- * a chat, the key is this sign-in's for the site, the same every time, and disposing leaves it there:
+ * The key is this sign-in's for the site, the same every time, and disposing leaves it there:
  * WordPress.com takes seconds to add a key and fails now and then, but answers at once for one the
- * site has, and turns that run together share the key without one taking it from another.
+ * site has, and a push and the chats that run together share the key without one taking it from
+ * another.
  */
 export async function openSiteSsh(
 	token: string,
-	siteId: number,
-	{ keep = false }: { keep?: boolean } = {}
+	siteId: number
 ): Promise< ( SshConnection & AsyncDisposable ) | undefined > {
 	const { req } = wpcomClient( token );
 	const key = generateKey(
-		keep
-			? Buffer.from(
-					hkdfSync( 'sha256', token, '', `WordPress Studio SSH key, site ${ siteId }`, 32 )
-			  )
-			: randomBytes( 32 )
+		Buffer.from( hkdfSync( 'sha256', token, '', `WordPress Studio SSH key, site ${ siteId }`, 32 ) )
 	);
-	const route = { path: `/sites/${ siteId }/studio-app/ssh-key`, apiNamespace: 'wpcom/v2' };
 	const addKey = (): Promise< StudioSshKey > =>
-		keyChange( () => req.post( route, { key: key.publicKey, label: os.hostname() } ) );
-	const removeKey = () =>
-		keyChange( () => req.post( { ...route, method: 'DELETE' }, { sha256: key.sha256 }, {} ) ).catch(
-			() => undefined
+		keyChange( () =>
+			req.post(
+				{ path: `/sites/${ siteId }/studio-app/ssh-key`, apiNamespace: 'wpcom/v2' },
+				{ key: key.publicKey, label: os.hostname() }
+			)
 		);
 	let added: StudioSshKey;
 	try {
@@ -140,10 +130,6 @@ export async function openSiteSsh(
 	} catch ( error ) {
 		if ( errorCode( error ) === 'ssh_feature_missing' ) {
 			return undefined;
-		}
-		// WordPress.com can have kept the key before it failed.
-		if ( ! keep ) {
-			await removeKey();
 		}
 		throw error;
 	}
@@ -177,10 +163,6 @@ export async function openSiteSsh(
 		async [ Symbol.asyncDispose ]() {
 			clearInterval( renewal );
 			await rm( dir, { recursive: true, force: true } );
-			// The key expires anyway.
-			if ( ! keep ) {
-				await removeKey();
-			}
 		},
 	};
 	return connection;

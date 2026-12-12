@@ -159,8 +159,6 @@ function PendingAttachmentChip( {
 				__( 'Cancel attaching %s' ),
 				item.label
 		  )
-		: item.count > 1
-		? __( 'Cancel attachments' )
 		: __( 'Cancel attachment' );
 	const cancel = (
 		<AttachmentRemoveButton
@@ -179,7 +177,7 @@ function PendingAttachmentChip( {
 	) : (
 		<AttachmentChipSurface render={ <li ref={ chipRef } /> }>
 			<Spinner aria-hidden="true" />
-			<span className={ styles.attachmentName }>{ item.label ?? __( 'Attaching files…' ) }</span>
+			<span className={ styles.attachmentName }>{ item.label }</span>
 			{ cancel }
 		</AttachmentChipSurface>
 	);

@@ -15,13 +15,11 @@
 }
 
 .attachment[data-pending] {
+	--image-outline-width: 0px;
+
 	align-items: center;
 	justify-content: center;
 	color: var( --muted-foreground );
-}
-
-.attachment[data-pending]::after {
-	content: none;
 }
 
 .imageTrigger {

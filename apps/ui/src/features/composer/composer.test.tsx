@@ -1,6 +1,7 @@
 import { deferred } from '@/test/deferred';
 import { undo } from '@codemirror/commands';
 import { composerEditor, composerText, setComposerText } from '@/test/composer-input';
+import { STUDIO_CHAT_MAX_IMAGE_BYTES } from '@studio/agent/protocol/chat-images';
 import { getAiSkillCommands } from '@studio/agent/protocol/slash-commands';
 import { Button } from '@studio/ds';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
@@ -1529,6 +1530,55 @@ describe( 'Composer drafts and attachments', () => {
 		}
 	} );
 
+	it( 'reserves each image immediately and skips only the canceled read', async () => {
+		const { onSend, user } = await setup( { model: 'balanced' } );
+		const files = [ 'first.png', 'second.png', 'third.png' ].map(
+			( name ) => new File( [ name ], name, { type: 'image/png' } )
+		);
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), { target: { files } } );
+		const list = within( screen.getByRole( 'list', { name: 'Attachments' } ) );
+		expect( list.getAllByRole( 'listitem' ) ).toHaveLength( 3 );
+		expect(
+			screen.getByText( 'Attaching files…', { selector: '[role="status"]' } )
+		).toBeInTheDocument();
+		fireEvent.click( list.getByRole( 'button', { name: 'Cancel attaching second.png' } ) );
+		expect( list.getAllByRole( 'listitem' ) ).toHaveLength( 2 );
+		await list.findByRole( 'button', { name: 'Preview third.png' } );
+		await user.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
+		expect( onSend.mock.calls[ 0 ][ 1 ]?.images?.map( ( image ) => image.name ) ).toEqual( [
+			'first.png',
+			'third.png',
+		] );
+		expect( screen.queryByText( 'Attachments ready' ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [ true, false ] )(
+		'reports partial attachment failures without announcing success (invalid first: %s)',
+		async ( invalidFirst ) => {
+			const { container } = await setup();
+			const image = new File( [ 'image' ], 'photo.png', { type: 'image/png' } );
+			const oversized = new File(
+				[ new Uint8Array( STUDIO_CHAT_MAX_IMAGE_BYTES + 1 ) ],
+				'large.png',
+				{ type: 'image/png' }
+			);
+			fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+				target: { files: invalidFirst ? [ oversized, image ] : [ image, oversized ] },
+			} );
+			await screen.findByRole( 'button', { name: 'Preview photo.png' } );
+			expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+				'Images must be 5 MB or smaller'
+			);
+			expect(
+				screen.queryByRole( 'button', { name: /^Cancel attaching/ } )
+			).not.toBeInTheDocument();
+			expect(
+				container.querySelector( '[role="status"][aria-atomic="true"]' )
+			).toBeEmptyDOMElement();
+		}
+	);
+
 	it( 'cancels a pending file by keyboard and ignores a late result', async () => {
 		const connector = createFakeConnector();
 		const pendingUpload = deferred< string >();
@@ -1724,8 +1774,10 @@ describe( 'Composer drafts and attachments', () => {
 		const { user } = await setup();
 		upload( 'notes.txt' );
 		await screen.findByRole( 'button', { name: 'Preview notes.txt' } );
+		const status = screen.getByText( 'Attachments ready', { selector: '[role="status"]' } );
 
 		await user.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
+		expect( status ).toBeEmptyDOMElement();
 
 		expect( screen.queryByRole( 'listitem', { name: /^notes\.txt/ } ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();

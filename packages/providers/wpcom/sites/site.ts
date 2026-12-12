@@ -43,6 +43,7 @@ export const syncSiteSchema = z.object( {
 			z.object( {
 				id: z.string(),
 				name: z.string(),
+				icon: z.string().optional(),
 				models: z.array( z.object( { id: z.string(), name: z.string() } ) ).optional(),
 				defaultModel: z.string().optional(),
 			} )

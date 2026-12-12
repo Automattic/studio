@@ -83,6 +83,8 @@ import type {
 	ProviderId,
 	ProviderSites,
 	SiteAgent,
+	SiteConversation,
+	SiteConversationSummary,
 	SiteLink,
 	SitesProviderId,
 } from '@studio/providers';
@@ -99,7 +101,7 @@ export type {
 export type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 export type { SessionEntry } from '@earendil-works/pi-coding-agent';
 export type { StudioCustomEntry } from '@studio/agent/protocol/sessions/entry-types';
-export type { AiModelId } from '@studio/providers';
+export type { AiModelId, SiteConversation, SiteConversationSummary } from '@studio/providers';
 export type { Snapshot } from '@studio/common/types/snapshot';
 export type { SnapshotUsage } from '@studio/common/lib/snapshots';
 export type { Checkpoint } from '@studio/common/sites/checkpoints';
@@ -269,6 +271,9 @@ interface ConnectorCapabilities {
 	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
 	// live mode needs. A Studio Cloud machine on an older Studio doesn't.
 	remoteChats: boolean;
+	// The host reads the conversations a remote site's agent recorded on the site
+	// (`listSiteConversations`), behind `STUDIO_ENABLE_SITE_CONVERSATIONS`.
+	siteConversations?: boolean;
 }
 
 export interface Connector {
@@ -586,6 +591,9 @@ export interface Connector {
 		signal?: AbortSignal
 	): Promise< MessageSearchResult[] >;
 	updateSessionMetadata( sessionId: string, patch: AiSessionMetadata ): Promise< AiSessionSummary >;
+	// Read-only conversations a live SSH site's agent recorded on the site, by the live site's id.
+	listSiteConversations?( siteId: string ): Promise< SiteConversationSummary[] >;
+	getSiteConversation?( siteId: string, conversationId: string ): Promise< SiteConversation >;
 
 	// Create an empty session file so it appears immediately. When `siteId`
 	// is omitted, the session is a user chat with no owner site, unless it works on

@@ -2,34 +2,16 @@ import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { readAgentIcon } from '../a2a';
 import { RemoteSiteError } from '../errors';
-import {
-	formatSshAddress,
-	isPhpCommand,
-	parseSshAddress,
-	parseSshHost,
-	sitePath,
-	sshHostInput,
-} from './address';
+import { formatSshAddress, parseSshAddress, parseSshHost, sitePath, sshHostInput } from './address';
 import { connectAgent } from './agent';
+import { connection } from './connection';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
 import { pullOverSsh } from './pull';
 import { pushOverSsh } from './push';
-import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
+import { inSite, shellQuote, uploadWpCli, withSsh, wpJson } from './shell';
 import { addSshHost, listSshHosts } from './ssh-config';
 import type { ResolveFrom, SitesServices } from '../types';
-
-function connection( site: Pick< SshSite, 'id' > & Partial< SshSite > ): SshConnection {
-	const target = parseSshAddress( site.id );
-	const php = site.php || 'php';
-	if ( ! target || ! site.contentDir || ! isPhpCommand( php ) ) {
-		throw new RemoteSiteError(
-			__( 'Studio doesn’t know how to reach this site. Connect it again.' ),
-			'ssh_probe'
-		);
-	}
-	return { ...target, php, contentDir: site.contentDir, multisite: site.multisite };
-}
 
 const PROBE = `$agents = array();
 if ( function_exists( 'wp_get_agents' ) ) {
@@ -139,7 +121,7 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 	// The connections are the sites: the user connects each one.
 	list: async () => [],
 	resolve: ( _config, from ) => resolve( from ),
-	agent: ( _config, id, options ) => connectAgent( id, options, connection ),
+	agent: ( _config, id, options ) => connectAgent( id, options ),
 	action: async ( _config, name, input ) => {
 		if ( name === 'hosts' ) {
 			return listSshHosts();

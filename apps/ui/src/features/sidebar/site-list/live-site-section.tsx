@@ -20,6 +20,7 @@ import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { useSiteConversations } from '@/data/queries/use-site-conversations';
 import { useOpenSite } from '@/data/use-open-site';
 import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
@@ -70,7 +71,16 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
 		draft.pendingPrompt !== undefined && ! chats.some( ( chat ) => chat.id === draft.sessionId );
-	const showChats = expanded && ( chats.length > 0 || pendingChat || loadError );
+	const conversations = useSiteConversations( site, expanded );
+	const conversationItems = conversations.data ?? [];
+	const conversationsError = conversations.error ? conversations.error.message : undefined;
+	const showChats =
+		expanded &&
+		( chats.length > 0 ||
+			pendingChat ||
+			loadError ||
+			conversationItems.length > 0 ||
+			!! conversationsError );
 	const agentActivity = useSiteAgentActivity( row.sessionIds );
 	const needsInput = ! expanded && agentActivity === 'pending-question';
 	const highlighted = isChatActive && ( ! showChats || ( ! activeSessionId && ! pendingChat ) );
@@ -116,7 +126,9 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 									aria-current={ isChatActive ? 'page' : undefined }
 									aria-pressed={ pressed }
 									aria-expanded={
-										onOpen && ( chats.length > 0 || pendingChat ) ? showChats : undefined
+										onOpen && ( chats.length > 0 || pendingChat || conversationItems.length > 0 )
+											? showChats
+											: undefined
 									}
 								>
 									{ rowLabel }
@@ -199,6 +211,15 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 				onOpenDraft={ actions.newChat }
 				onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
 				onSiteOpen={ onSiteOpen }
+				siteConversations={
+					conversations.data || conversationsError
+						? {
+								items: conversationItems,
+								error: conversationsError,
+								onRetry: () => void conversations.refetch(),
+						  }
+						: undefined
+				}
 			/>
 		</SidebarMenuItem>
 	);

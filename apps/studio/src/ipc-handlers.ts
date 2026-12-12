@@ -101,6 +101,7 @@ import {
 	trustRootCA,
 } from '@studio/common/lib/root-ca-trust';
 import { sanitizeFolderName } from '@studio/common/lib/sanitize-folder-name';
+import { isSiteConversationsEnabled } from '@studio/common/lib/site-conversations';
 import { isSitePreviewPath, readSitePreview } from '@studio/common/lib/site-preview-cache';
 import { resolveSiteTracksEventProps } from '@studio/common/lib/site-tracks';
 import { type SkillDetails, type SkillDraft } from '@studio/common/lib/skill-draft';
@@ -168,6 +169,10 @@ import { getSignInUrl } from '@studio/providers/wpcom';
 import { __ } from '@wordpress/i18n';
 import { TITLEBAR_HEIGHT, MACOS_TRAFFIC_LIGHT_POSITION } from 'src/constants';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
+import {
+	getSiteConversation as readSiteConversation,
+	listSiteConversations as readSiteConversations,
+} from 'src/lib/site-conversations';
 import { setPendingAuthContext, takePendingAuthContext } from 'src/lib/auth-tracks-context';
 import { bumpStat, getBlueprintMetric, StatsGroup } from 'src/lib/bump-stats';
 import { markDeeplinkListener } from 'src/lib/deeplink';
@@ -329,6 +334,22 @@ export async function recordAnalyticsEvent(
 
 export async function listAiSessions( _event: IpcMainInvokeEvent ): Promise< AiSessionSummary[] > {
 	return listHydratedAiSessions( getSessionsDirectory() );
+}
+
+export async function getSiteConversationsEnabled( _event: IpcMainInvokeEvent ) {
+	return isSiteConversationsEnabled();
+}
+
+export async function listSiteConversations( _event: IpcMainInvokeEvent, sshSiteId: string ) {
+	return readSiteConversations( sshSiteId );
+}
+
+export async function getSiteConversation(
+	_event: IpcMainInvokeEvent,
+	sshSiteId: string,
+	conversationId: string
+) {
+	return readSiteConversation( sshSiteId, conversationId );
 }
 
 const messageSearches = new Map< string, AbortController >();

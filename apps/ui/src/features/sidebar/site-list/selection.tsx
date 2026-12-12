@@ -12,7 +12,7 @@ import { chatPinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
 import { isLiveSiteId, useLiveSites } from '@/data/queries/use-live-sites';
 import type { SiteFilters } from '@/data/use-sidebar-view';
-import { useLeaveArchivedChat } from '@/features/chats';
+import { useArchiveConfirmation, useLeaveArchivedChat } from '@/features/chats';
 import { useDeleteBlockedReason, DeleteSiteDialog, SiteSectionSubmenu } from '@/features/sites';
 import { isShortcut } from '@/lib/keyboard';
 import styles from './style.module.css';
@@ -294,12 +294,12 @@ export function BulkMenu( {
 	sourceSiteId?: string;
 } ) {
 	const { selection, clear, deselect, reselect, deleteSites } = useContext( SelectionContext );
-	const params = useParams( { strict: false } ) as { sessionId?: string };
 	const { data: sessions } = useSessions();
 	const { data: sites } = useSites();
 	const { pins, setPins } = useSidebarPins();
 	const { mutateAsync } = useUpdateSessionMetadata();
 	const leaveArchivedChat = useLeaveArchivedChat();
+	const requestArchive = useArchiveConfirmation();
 	const keys = selection ?? [];
 	const chatIds = keys
 		.filter( ( key ) => key.startsWith( 'chat:' ) )
@@ -330,7 +330,6 @@ export function BulkMenu( {
 	// Each chat is updated on its own, so one failure doesn't stop the rest. The
 	// rest of the selection stays, and chats that failed come back for a retry.
 	const updateChats = async ( patch: { archived?: boolean; unread?: boolean } ) => {
-		onClose();
 		const chatKeys = chatIds.map( ( id ) => chatPinKey( id ) );
 		deselect( chatKeys );
 		const results = await Promise.allSettled(
@@ -376,10 +375,14 @@ export function BulkMenu( {
 				durationMs: 10_000,
 			} );
 		}
-		const viewing = sessions?.find( ( session ) => session.id === params.sessionId );
-		if ( patch.archived && viewing && updated.includes( viewing.id ) ) {
-			leaveArchivedChat( viewing, updated );
+		if ( patch.archived ) {
+			leaveArchivedChat( chats.filter( ( session ) => updated.includes( session.id ) ) );
 		}
+	};
+
+	const archive = () => {
+		onClose();
+		requestArchive( { sessionIds: chatIds, archive: () => updateChats( { archived: true } ) } );
 	};
 
 	const confirmDelete = () => {
@@ -397,7 +400,7 @@ export function BulkMenu( {
 			setPinned( ! allPinned );
 		} else if ( isShortcut( native, 'a', 'shift' ) && chatIds.length && ! archiveBlocked ) {
 			event.preventDefault();
-			void updateChats( { archived: true } );
+			archive();
 		} else if ( isShortcut( native, 'Backspace' ) && canDelete && ! deleteBlocked ) {
 			event.preventDefault();
 			confirmDelete();
@@ -414,14 +417,20 @@ export function BulkMenu( {
 				<>
 					<Menu.Item
 						disabled={ chats.every( ( chat ) => ! chat.unread ) }
-						onClick={ () => void updateChats( { unread: false } ) }
+						onClick={ () => {
+							onClose();
+							void updateChats( { unread: false } );
+						} }
 					>
 						<EyeIcon />
 						{ __( 'Mark as read' ) }
 					</Menu.Item>
 					<Menu.Item
 						disabled={ chats.every( ( chat ) => chat.unread ) }
-						onClick={ () => void updateChats( { unread: true } ) }
+						onClick={ () => {
+							onClose();
+							void updateChats( { unread: true } );
+						} }
 					>
 						<EyeOffIcon />
 						{ __( 'Mark as unread' ) }
@@ -452,11 +461,7 @@ export function BulkMenu( {
 			<Menu.Separator />
 			{ chatIds.length > 0 ? (
 				<Menu.Group>
-					<Menu.Item
-						destructive
-						disabled={ archiveBlocked }
-						onClick={ () => void updateChats( { archived: true } ) }
-					>
+					<Menu.Item destructive disabled={ archiveBlocked } onClick={ archive }>
 						<ArchiveIcon />
 						{ sprintf(
 							/* translators: %d: number of selected chats. */

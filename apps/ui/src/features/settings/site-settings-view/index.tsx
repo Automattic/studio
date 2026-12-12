@@ -34,14 +34,8 @@ import { createPortal } from 'react-dom';
 import { useConnector } from '@/data/core';
 import { useExistingCustomDomains } from '@/data/queries/use-create-site-helpers';
 import { useDebugLogExists } from '@/data/queries/use-debug-log';
-import {
-	useIsSiteBusy,
-	useStartSite,
-	useUpdateSite,
-	useXdebugEnabledSite,
-} from '@/data/queries/use-sites';
+import { useIsSiteBusy, useStartSite, useUpdateSite } from '@/data/queries/use-sites';
 import { useWordPressVersions, useWpVersion } from '@/data/queries/use-wordpress-versions';
-import { getSiteDisplayName } from '@/data/site-display-name';
 import { CopyButton } from '@/features/chats';
 import { SettingsHelpLink } from '../settings-help-link';
 import { useSettingsDialog } from '@/features/settings/settings-dialog/context';
@@ -165,12 +159,6 @@ export function SiteSettingsForm( {
 		() => allDomains.filter( ( domain ) => domain !== site.customDomain ),
 		[ allDomains, site.customDomain ]
 	);
-	const xdebugEnabledSite = useXdebugEnabledSite();
-	const xdebugConflictSiteName =
-		xdebugEnabledSite && xdebugEnabledSite.id !== site.id
-			? getSiteDisplayName( xdebugEnabledSite.name )
-			: undefined;
-
 	const connector = useConnector();
 	const folderAction = useOpenInDestinations( site ).find(
 		( destination ) => destination.id === 'files'
@@ -602,21 +590,9 @@ export function SiteSettingsForm( {
 							'enableXdebug',
 							__( 'Xdebug' ),
 							<>
-								{ __(
-									'Connect a debugger to inspect PHP execution. Only one site can have Xdebug enabled at a time.'
-								) }
+								{ __( 'Connect a debugger to inspect PHP execution.' ) }
 								{ learnMore( 'docsXdebug' ) }
-							</>,
-							xdebugConflictSiteName && ! data.enableXdebug
-								? {
-										error: sprintf(
-											/* translators: %s: the name of the site that has Xdebug enabled. */
-											__( 'Xdebug is enabled on another site: %s' ),
-											xdebugConflictSiteName
-										),
-										locked: true,
-								  }
-								: {}
+							</>
 						) }
 					<SettingsRow
 						title={ __( 'Debug log' ) }

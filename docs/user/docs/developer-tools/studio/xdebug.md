@@ -9,7 +9,6 @@ Turn on Xdebug for a WordPress Studio site to set breakpoints, step through PHP 
 ## Before you start
 
 - A code editor with Xdebug support. This page covers [Visual Studio Code](https://wordpress.studio/docs/xdebug/#set-up-visual-studio-code) and [PhpStorm](https://wordpress.studio/docs/xdebug/#set-up-phpstorm).
-- No other site with Xdebug turned on. Xdebug runs on one site at a time.
 
 ## Turn on Xdebug
 
@@ -27,6 +26,8 @@ studio config set --xdebug
 ```
 
 To turn it off, turn off **Xdebug** on the **Development** page and click **Save**, or run `studio config set --no-xdebug`.
+
+You can enable Xdebug on multiple sites at once. Each site's PHP process connects to your editor on port `9003`. Configure your editor to accept multiple debug connections and include each site's files in your workspace.
 
 ## Set up your editor
 
@@ -72,20 +73,9 @@ Steps 3 and 4 stop PhpStorm from pausing on the first line of every request.
 
 ## Limits
 
-- <span id="important-limitations"></span>**One site at a time.** If another site already has Xdebug on, the **Development** page shows “Xdebug is enabled on another site:” followed by that site’s name. Turn off Xdebug on that site first.
-- **Slower pages.** Xdebug slows down every request on the site, because each one starts a debug session. Turn it off when you aren’t debugging.
+- <span id="important-limitations"></span>**Slower pages.** Xdebug slows down every request on the site, because each one starts a debug session. Turn it off when you aren’t debugging.
 
 ## Troubleshooting
-
-### Why can’t I turn on Xdebug for this site?
-
-Another site has Xdebug on. In the app, the **Development** page names that site. In the terminal, `studio config set --xdebug` stops with this error:
-
-```text
-Only one site can have Xdebug enabled at a time. Disable Xdebug on "<site name>" first.
-```
-
-Turn off Xdebug on the named site, then turn it on for this one.
 
 ### Why doesn’t my editor stop at my breakpoints?
 

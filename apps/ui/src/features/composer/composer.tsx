@@ -51,6 +51,7 @@ import { ComposerTray } from '@/features/composer/composer-tray';
 import {
 	getComposerDraft,
 	saveComposerDraft,
+	usePendingDraftAttachments,
 	type ComposerDraft,
 } from '@/features/composer/draft-store';
 import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-confirm-dialog';
@@ -409,6 +410,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	} );
 	const hasAttachments = attachments.length > 0;
 	const isAttachingFile = pendingAttachments.length > 0;
+	usePendingDraftAttachments( draftKey, isAttachingFile );
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const account = aiSettings?.accounts[ sessionProvider ];

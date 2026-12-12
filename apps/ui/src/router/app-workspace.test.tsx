@@ -1818,16 +1818,32 @@ describe( 'Studio workspace', () => {
 		}
 	} );
 
+	it( 'keeps the chat visible from the sidebar until its only pending attachment is canceled', async () => {
+		const { connector } = setup( { signedIn: true, sites: [ site( { running: true } ) ] } );
+		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
+		await findComposer();
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+			target: { files: [ new File( [ 'notes' ], 'draft.txt', { type: 'text/plain' } ) ] },
+		} );
+
+		const newChat = screen.getByRole( 'button', { name: 'New chat for My site' } );
+		fireEvent.click( newChat );
+		expect( await findLayoutControl( 'split' ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Cancel attaching draft.txt' } ) );
+		fireEvent.click( newChat );
+		expect( await findLayoutControl( 'panel' ) ).toBeVisible();
+	} );
+
 	it( 'keeps a chat with only an attachment visible from the sidebar', async () => {
 		setup( { signedIn: true, sites: [ site( { running: true } ) ] } );
 		await findComposer();
-		fireEvent.change( document.querySelector( 'input[type="file"][multiple]' )!, {
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 			target: { files: [ new File( [ 'notes' ], 'draft.txt', { type: 'text/plain' } ) ] },
 		} );
-		// Clicks as soon as the attachment shows, before React runs any deferred effects.
+		// Clicks as soon as the attachment is ready, before React runs any deferred effects.
 		const newChat = screen.getByRole( 'button', { name: 'New chat for My site' } );
 		await waitFor( () => {
-			screen.getByText( 'draft.txt' );
+			screen.getByRole( 'button', { name: 'Preview draft.txt' } );
 			fireEvent.click( newChat );
 		} );
 		expect( await findLayoutControl( 'split' ) ).toBeVisible();

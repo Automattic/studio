@@ -3,6 +3,7 @@ export { Composer, ComposerSkeleton } from './composer';
 export {
 	clearComposerDrafts,
 	getComposerDraft,
+	hasComposerDraft,
 	saveComposerDraft,
 	type ComposerDraft,
 } from './draft-store';

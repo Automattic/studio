@@ -4,7 +4,6 @@ import {
 	type ThinkingSetting,
 } from '@studio/agent/protocol/thinking';
 import {
-	Button,
 	IconButton,
 	InputGroup,
 	InputGroupAddon,
@@ -17,7 +16,6 @@ import {
 import {
 	BrainIcon,
 	SearchIcon,
-	ChevronDownIcon,
 	ModelsIcon,
 	PlusIcon,
 	PinIcon,
@@ -52,6 +50,7 @@ import {
 	pendingProviderConnection,
 } from '@/features/model-presentation';
 import { getCreditsLabel } from '@/features/composer/model-options';
+import { PickerMenu } from './picker-menu';
 import styles from './style.module.css';
 import type { AiModelId } from '@/data/core';
 
@@ -338,8 +337,15 @@ export function ModelPicker( {
 	);
 
 	return (
-		<Menu.Root
-			modal={ false }
+		<PickerMenu
+			label={ __( 'Model' ) }
+			menuLabel={ __( 'Choose a model' ) }
+			valueLabel={ modelLabel }
+			valueDetail={ effortLabel && <span className={ styles.modelDetail }>{ effortLabel }</span> }
+			details={ modelDetails.join( ' · ' ) }
+			triggerRef={ triggerRef }
+			disabled={ disabled }
+			anchor={ anchor }
 			open={ open }
 			onOpenChange={ ( next ) => {
 				if ( ! next ) pinFocus.current = null;
@@ -347,144 +353,120 @@ export function ModelPicker( {
 				onOpenChange( next );
 				if ( next && isWpcom ) void refetchQuota();
 			} }
+			finalFocus={ () =>
+				! leavingForSettings.current &&
+				pendingProviderConnection.getSnapshot()?.returnFocus !== triggerRef.current
+			}
 		>
-			<Menu.Trigger
-				render={
-					<Button
-						variant="ghost"
-						ref={ triggerRef }
-						aria-label={ __( 'Model' ) }
-						aria-description={ modelDetails.join( ' · ' ) }
-						title={ modelDetails.join( ' · ' ) }
-						disabled={ disabled }
-					/>
-				}
-			>
-				<span>{ modelLabel }</span>
-				{ effortLabel && <span className={ styles.modelDetail }>{ effortLabel }</span> }
-				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
-			</Menu.Trigger>
-			<Menu.Popup
-				side="top"
-				align="start"
-				container={ anchor?.ownerDocument.body }
-				className={ styles.modelMenu }
-				finalFocus={ () =>
-					! leavingForSettings.current &&
-					pendingProviderConnection.getSnapshot()?.returnFocus !== triggerRef.current
-				}
-				aria-label={ __( 'Choose a model' ) }
-			>
-				{ modelRows( mainModels ) }
-				{ mainModels.length > 0 && <Menu.Separator /> }
-				{ showEffort && (
-					<Menu.SubmenuRoot>
-						<Menu.SubmenuTrigger>
-							<BrainIcon />
-							{ __( 'Effort' ) }
-							<span className={ styles.effortValue }>
-								{ currentThinking
-									? thinkingOptions[ currentThinking ].label
-									: thinkingOptions.default.description }
-							</span>
-						</Menu.SubmenuTrigger>
-						<Menu.SubmenuPopup
-							container={ anchor?.ownerDocument.body }
-							sideOffset={ MODEL_SUBMENU_OFFSET }
-							alignOffset={ -3 }
-						>
-							<Menu.RadioGroup
-								aria-label={ __( 'Effort' ) }
-								value={ currentThinking ?? '' }
-								onValueChange={ ( picked: ThinkingSetting ) => {
-									onOpenChange( false );
-									onThinkingChange?.( picked );
-								} }
-							>
-								{ THINKING_LEVELS.map( ( id ) => (
-									<Menu.RadioItem key={ id } value={ id }>
-										{ thinkingOptions[ id ].label }
-									</Menu.RadioItem>
-								) ) }
-							</Menu.RadioGroup>
-						</Menu.SubmenuPopup>
-					</Menu.SubmenuRoot>
-				) }
-				<Menu.SubmenuRoot
-					onOpenChange={ ( next ) => {
-						if ( ! next ) setQuery( '' );
-					} }
-				>
+			{ modelRows( mainModels ) }
+			{ mainModels.length > 0 && <Menu.Separator /> }
+			{ showEffort && (
+				<Menu.SubmenuRoot>
 					<Menu.SubmenuTrigger>
-						<ModelsIcon />
-						{ __( 'Other models' ) }
+						<BrainIcon />
+						{ __( 'Effort' ) }
+						<span className={ styles.effortValue }>
+							{ currentThinking
+								? thinkingOptions[ currentThinking ].label
+								: thinkingOptions.default.description }
+						</span>
 					</Menu.SubmenuTrigger>
 					<Menu.SubmenuPopup
+						container={ anchor?.ownerDocument.body }
 						sideOffset={ MODEL_SUBMENU_OFFSET }
 						alignOffset={ -3 }
-						container={ anchor?.ownerDocument.body }
-						aria-label={ __( 'Other models' ) }
-						className={ showSearch ? styles.searchableModelMenu : undefined }
 					>
-						{ otherModels.length > 0 && (
-							<>
-								{ showSearch && (
-									<InputGroup>
-										<InputGroupInput
-											ref={ searchRef }
-											autoFocus
-											role="searchbox"
-											enterKeyHint="search"
-											aria-label={ __( 'Search models' ) }
-											placeholder={ __( 'Search' ) }
-											value={ query }
-											onChange={ ( e ) => setQuery( e.target.value ) }
-											onKeyDown={ ( e ) => {
-												if ( e.key === 'ArrowDown' || e.key === 'Enter' ) {
-													const first =
-														catalogRef.current?.querySelector< HTMLElement >(
-															'[role="menuitemradio"]'
-														);
-													e.preventDefault();
-													e.stopPropagation();
-													if ( e.key === 'Enter' ) first?.click();
-													else first?.focus();
-												} else if ( e.key !== 'Escape' && e.key !== 'Tab' ) e.stopPropagation();
-											} }
-										/>
-										<InputGroupAddon>
-											<SearchIcon />
-										</InputGroupAddon>
-										{ query && (
-											<InputGroupAddon align="inline-end">
-												<IconButton
-													size="compact"
-													icon={ <XIcon /> }
-													label={ __( 'Clear search' ) }
-													onClick={ () => {
-														setQuery( '' );
-														searchRef.current?.focus();
-													} }
-												/>
-											</InputGroupAddon>
-										) }
-									</InputGroup>
-								) }
-								<div ref={ catalogRef } className={ styles.modelResults }>
-									{ modelRows( filtered, true ) }
-									{ ! filtered.length && (
-										<div role="status" className={ styles.modelEmpty }>
-											{ __( 'No models found.' ) }
-										</div>
-									) }
-								</div>
-								<Menu.Separator />
-							</>
-						) }
-						{ modelSettingsActions }
+						<Menu.RadioGroup
+							aria-label={ __( 'Effort' ) }
+							value={ currentThinking ?? '' }
+							onValueChange={ ( picked: ThinkingSetting ) => {
+								onOpenChange( false );
+								onThinkingChange?.( picked );
+							} }
+						>
+							{ THINKING_LEVELS.map( ( id ) => (
+								<Menu.RadioItem key={ id } value={ id }>
+									{ thinkingOptions[ id ].label }
+								</Menu.RadioItem>
+							) ) }
+						</Menu.RadioGroup>
 					</Menu.SubmenuPopup>
 				</Menu.SubmenuRoot>
-			</Menu.Popup>
-		</Menu.Root>
+			) }
+			<Menu.SubmenuRoot
+				onOpenChange={ ( next ) => {
+					if ( ! next ) setQuery( '' );
+				} }
+			>
+				<Menu.SubmenuTrigger>
+					<ModelsIcon />
+					{ __( 'Other models' ) }
+				</Menu.SubmenuTrigger>
+				<Menu.SubmenuPopup
+					sideOffset={ MODEL_SUBMENU_OFFSET }
+					alignOffset={ -3 }
+					container={ anchor?.ownerDocument.body }
+					aria-label={ __( 'Other models' ) }
+					className={ showSearch ? styles.searchableModelMenu : undefined }
+				>
+					{ otherModels.length > 0 && (
+						<>
+							{ showSearch && (
+								<InputGroup>
+									<InputGroupInput
+										ref={ searchRef }
+										autoFocus
+										role="searchbox"
+										enterKeyHint="search"
+										aria-label={ __( 'Search models' ) }
+										placeholder={ __( 'Search' ) }
+										value={ query }
+										onChange={ ( e ) => setQuery( e.target.value ) }
+										onKeyDown={ ( e ) => {
+											if ( e.key === 'ArrowDown' || e.key === 'Enter' ) {
+												const first =
+													catalogRef.current?.querySelector< HTMLElement >(
+														'[role="menuitemradio"]'
+													);
+												e.preventDefault();
+												e.stopPropagation();
+												if ( e.key === 'Enter' ) first?.click();
+												else first?.focus();
+											} else if ( e.key !== 'Escape' && e.key !== 'Tab' ) e.stopPropagation();
+										} }
+									/>
+									<InputGroupAddon>
+										<SearchIcon />
+									</InputGroupAddon>
+									{ query && (
+										<InputGroupAddon align="inline-end">
+											<IconButton
+												size="compact"
+												icon={ <XIcon /> }
+												label={ __( 'Clear search' ) }
+												onClick={ () => {
+													setQuery( '' );
+													searchRef.current?.focus();
+												} }
+											/>
+										</InputGroupAddon>
+									) }
+								</InputGroup>
+							) }
+							<div ref={ catalogRef } className={ styles.modelResults }>
+								{ modelRows( filtered, true ) }
+								{ ! filtered.length && (
+									<div role="status" className={ styles.modelEmpty }>
+										{ __( 'No models found.' ) }
+									</div>
+								) }
+							</div>
+							<Menu.Separator />
+						</>
+					) }
+					{ modelSettingsActions }
+				</Menu.SubmenuPopup>
+			</Menu.SubmenuRoot>
+		</PickerMenu>
 	);
 }

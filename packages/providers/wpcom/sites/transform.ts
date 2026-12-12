@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { sitesEndpointSiteSchema, type SitesEndpointSite } from './schemas';
 import { getSyncSupport, pushNeedsUpgrade, isPressableSite } from './support';
 import type { SyncSite, SyncSupport } from './site';
@@ -38,6 +39,17 @@ function transformSingleSiteResponse(
 				: ! site.plan.is_free && site.plan.expired !== true,
 		pushNeedsUpgrade: pushNeedsUpgrade( site ),
 		createdAt: site.options?.created_at,
+		...( site.site_agent
+			? {
+					agents: [
+						{
+							id: 'site-agent',
+							name: site.site_agent_name || __( 'Site agent' ),
+							...( site.site_agent_icon ? { icon: site.site_agent_icon } : {} ),
+						},
+					],
+			  }
+			: {} ),
 	};
 }
 

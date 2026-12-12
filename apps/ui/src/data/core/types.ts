@@ -82,6 +82,7 @@ import type {
 	PendingConnect,
 	ProviderId,
 	ProviderSites,
+	SiteAgent,
 	SiteLink,
 	SitesProviderId,
 } from '@studio/providers';
@@ -164,6 +165,7 @@ export interface Billing {
 export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
+	agents?: SiteAgent[];
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
 	wpcomDashboardUrl?: string;

@@ -72,6 +72,9 @@ import { ConnectPanel, SshConnectPanel } from './connect-panel';
 import { AddSiteContext, type CreatedSetupSite, type SetupSource } from './context';
 import { CreatePanel, mapBlueprintToFormValues } from './create-panel';
 import { ImportPanel } from './import-panel';
+import { StaticImportPanel } from './static-import-panel';
+import { getStaticSiteName } from './static-site-source';
+import { StaticSiteUrlForm } from './static-site-url-form';
 import styles from './style.module.css';
 import { useSetupSource } from './use-setup-source';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
@@ -303,6 +306,13 @@ export function AddSiteDialog() {
 		},
 		[ selectSetupSource ]
 	);
+	const canImportStaticSites = connector.capabilities.staticSiteImport === true;
+	const selectStaticSite = useCallback(
+		( staticSource: string, name = getStaticSiteName( staticSource ) ) => {
+			selectSetupSource( { type: 'static', source: staticSource, name } );
+		},
+		[ selectSetupSource ]
+	);
 	const pendingBackup = useSyncExternalStore(
 		pendingBackupSlot.subscribe,
 		pendingBackupSlot.getSnapshot
@@ -360,17 +370,24 @@ export function AddSiteDialog() {
 				);
 				return;
 			}
+			if ( ! folder.isWordPress && folder.isStaticSite && canImportStaticSites ) {
+				selectStaticSite( folder.path, folder.name );
+				return;
+			}
+			if ( ! folder.isWordPress ) {
+				throw new Error(
+					canImportStaticSites
+						? __( 'Choose a folder containing an existing WordPress site or a static HTML site.' )
+						: __( 'Choose a folder containing an existing WordPress site.' )
+				);
+			}
 			const matches = await Promise.all(
 				( sites ?? [] ).map( ( site ) => connector.comparePaths( site.path, folder.path ) )
 			);
 			if ( request !== folderRequest.current ) return;
 			const validated = validateSelectedSitePath( folder, matches.some( Boolean ), false );
 			if ( validated.error ) throw new Error( validated.error );
-			if ( folder.isWordPress ) {
-				setSource( { type: 'folder', folder } );
-			} else {
-				throw new Error( __( 'Choose a folder containing an existing WordPress site.' ) );
-			}
+			setSource( { type: 'folder', folder } );
 			pendingSiteFolderSlot.set( folder );
 			showSetup();
 		},
@@ -383,6 +400,8 @@ export function AddSiteDialog() {
 			showSetup,
 			selectBlueprint,
 			selectBackup,
+			selectStaticSite,
+			canImportStaticSites,
 			setSource,
 		]
 	);
@@ -720,6 +739,8 @@ export function AddSiteDialog() {
 					{ view.name === 'setup' ? (
 						source.type === 'import' && source.backup ? (
 							<ImportPanel backup={ source.backup } />
+						) : source.type === 'static' ? (
+							<StaticImportPanel source={ source.source } name={ source.name } />
 						) : (
 							<CreatePanel />
 						)
@@ -741,13 +762,22 @@ export function AddSiteDialog() {
 						/>
 					) : null }
 					{ view.name === 'import' ? (
-						<SiteFileUpload
-							onFile={ handleSiteFile }
-							onChooseSource={
-								connector.capabilities.nativeFolderPicker ? () => handleFolder() : undefined
-							}
-							disabled={ !! progress }
-						/>
+						<>
+							<SiteFileUpload
+								onFile={ handleSiteFile }
+								onChooseSource={
+									connector.capabilities.nativeFolderPicker ? () => handleFolder() : undefined
+								}
+								staticSites={ canImportStaticSites }
+								disabled={ !! progress }
+							/>
+							{ canImportStaticSites ? (
+								<StaticSiteUrlForm
+									disabled={ !! progress }
+									onSubmit={ ( url ) => selectStaticSite( url ) }
+								/>
+							) : null }
+						</>
 					) : null }
 				</AddSiteContext.Provider>
 			</div>

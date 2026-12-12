@@ -34,3 +34,6 @@ export {
 } from './browser-utils';
 export { captureScreenshotBuffer } from './tools/screenshot-helpers';
 export { validateBlocks } from './block-validator';
+
+export { formatCallNotes } from './runtime/call-notes';
+export { AfterChecks, checksSiteChanges } from './runtime/tool-checks';

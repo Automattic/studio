@@ -16,6 +16,7 @@ import {
 import { SKILLS_EXTENSION_ID, SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import {
+	AfterChecks,
 	bindTool,
 	createAgent,
 	type AnyStudioAgentTool,
@@ -232,6 +233,7 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		}
 	);
 	const server = mcp.server;
+	const checks = new AfterChecks( host );
 	server.registerCapabilities( { tools: { listChanged: true }, resources: {} } );
 	let client = describeClient();
 	let known = false;
@@ -356,10 +358,15 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		if ( unconfirmed ) {
 			return unconfirmed;
 		}
-		return runServedTool( tool, args, {
-			onProgress: progressReporter( context ),
-			signal: context.mcpReq.signal,
-		} );
+		return runServedTool(
+			tool,
+			args,
+			{
+				onProgress: progressReporter( context ),
+				signal: context.mcpReq.signal,
+			},
+			checks
+		);
 	} );
 
 	return mcp;

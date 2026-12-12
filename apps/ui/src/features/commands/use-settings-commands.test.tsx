@@ -38,7 +38,7 @@ it.each( [ false, true ] )(
 	async ( checked ) => {
 		const { connector, command } = setup( checked );
 		const label = ( on: boolean ) =>
-			on ? 'Disable automatic sidebar collapsing' : 'Enable automatic sidebar collapsing';
+			on ? 'Allow multiple sites to stay expanded' : 'Keep one site expanded at a time';
 		await waitFor( () => expect( command()?.label ).toBe( label( checked ) ) );
 		act( () => command()!.run() );
 		await waitFor( () => expect( command()?.label ).toBe( label( ! checked ) ) );
@@ -117,7 +117,7 @@ it.each( [ false, true ] )(
 						intent: 'error',
 						title: 'Couldn’t save your settings',
 				  }
-				: { intent: 'success', title: 'Automatic sidebar collapsing enabled.' }
+				: { intent: 'success', title: 'Only one site will stay expanded at a time.' }
 		);
 	}
 );
@@ -158,7 +158,9 @@ it.each( [ false, true ] )(
 		const command = () =>
 			result.current.find( ( entry ) => entry.id === 'settings-general-batch-notes' );
 		await waitFor( () =>
-			expect( command()?.label ).toBe( checked ? 'Send changes one at a time' : 'Batch changes' )
+			expect( command()?.label ).toBe(
+				checked ? 'Send annotations one at a time' : 'Send annotations together'
+			)
 		);
 		act( () => command()!.run() );
 		await waitFor( () =>

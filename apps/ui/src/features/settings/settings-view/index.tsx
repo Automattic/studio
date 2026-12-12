@@ -29,7 +29,7 @@ import { useSites } from '@/data/queries/use-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
-import { getAppSettingLabels, getChatOnSiteStartLabel } from '@/data/settings-sections';
+import { getAppSettingLabels } from '@/data/settings-sections';
 import {
 	getSiteConfirmationOption,
 	getSiteConfirmationSettingLabel,
@@ -200,7 +200,6 @@ function PreferencesPanel( {
 	const locale = useUserLocale();
 	const confirmationLabel = getSiteConfirmationSettingLabel();
 	const labels = getAppSettingLabels();
-	const chatOnSiteStartLabel = getChatOnSiteStartLabel();
 	return (
 		<div className={ styles.preferencesPanel }>
 			<AccountSection />
@@ -323,9 +322,9 @@ function PreferencesPanel( {
 						onChange={ ( autoStartSiteOnChat ) => onChange( { autoStartSiteOnChat } ) }
 					/>
 				</SettingsRow>
-				<SettingsRow title={ chatOnSiteStartLabel }>
+				<SettingsRow title={ __( 'Show chat when a site starts' ) }>
 					<SettingsToggle
-						label={ chatOnSiteStartLabel }
+						label={ __( 'Show chat when a site starts' ) }
 						checked={ data.openChatOnSiteStart }
 						onChange={ ( openChatOnSiteStart ) => onChange( { openChatOnSiteStart } ) }
 					/>

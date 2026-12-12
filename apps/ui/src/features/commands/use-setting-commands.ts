@@ -9,7 +9,6 @@ import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import { getChatOnSiteStartLabel } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { getSettingCommands } from '@/features/commands/studio-commands';
 import { useReplayTour } from '@/features/tour';
@@ -23,7 +22,7 @@ function useSettingToggles(): SettingToggles {
 	const toggle = (
 		key: keyof UserPreferences,
 		checked: boolean | undefined,
-		label: string,
+		label: string | undefined,
 		success: string
 	) => ( {
 		checked: !! checked,
@@ -62,28 +61,24 @@ function useSettingToggles(): SettingToggles {
 		'collapse-sidebar-groups': toggle(
 			'autoCollapseSites',
 			autoCollapseSites,
+			autoCollapseSites ? __( 'Allow multiple sites to stay expanded' ) : undefined,
 			autoCollapseSites
-				? __( 'Disable automatic sidebar collapsing' )
-				: __( 'Enable automatic sidebar collapsing' ),
-			autoCollapseSites
-				? __( 'Automatic sidebar collapsing disabled.' )
-				: __( 'Automatic sidebar collapsing enabled.' )
+				? __( 'Multiple sites can now stay expanded.' )
+				: __( 'Only one site will stay expanded at a time.' )
 		),
 		'batch-notes': toggle(
 			'batchAnnotations',
 			preferences.batchAnnotations ?? true,
+			preferences.batchAnnotations ?? true ? __( 'Send annotations one at a time' ) : undefined,
 			preferences.batchAnnotations ?? true
-				? __( 'Send changes one at a time' )
-				: __( 'Batch changes' ),
-			preferences.batchAnnotations ?? true
-				? __( 'Changes sent one at a time' )
-				: __( 'Changes batched' )
+				? __( 'Annotations will be sent one at a time.' )
+				: __( 'Annotations will be sent together.' )
 		),
 
 		'open-chat-on-site-start': toggle(
 			'openChatOnSiteStart',
 			preferences.openChatOnSiteStart,
-			getChatOnSiteStartLabel( ! preferences.openChatOnSiteStart ),
+			preferences.openChatOnSiteStart ? __( 'Hide chat when a site starts' ) : undefined,
 			preferences.openChatOnSiteStart
 				? __( 'Sites will start with the panel expanded.' )
 				: __( 'Sites will start with chat.' )

@@ -1,8 +1,8 @@
 import { useNavigate } from '@tanstack/react-router';
-import { useCallback } from 'react';
+import { useCallback, useContext } from 'react';
 import { useSites } from '@/data/queries/use-sites';
 import { useOpenSite } from '@/data/use-open-site';
-import { useSessionPreviewUI } from '@/data/use-session-ui';
+import { PanelCommandContext } from '@/data/use-panel-command';
 import type { SitesProviderId } from '@studio/providers';
 
 type HeaderPanelRequest = (
@@ -50,16 +50,16 @@ export function useOpenHeaderPanel() {
 	const navigate = useNavigate();
 	const { data: sites } = useSites();
 	const openSite = useOpenSite( { animateSelection: false } );
-	const { siteId: previewSiteId } = useSessionPreviewUI();
+	const headerSiteId = useContext( PanelCommandContext )?.siteId;
 	return useCallback(
 		( request: HeaderPanelRequest ) => {
 			requestHeaderPanel( request );
-			if ( previewSiteId !== request.siteId ) {
+			if ( headerSiteId !== request.siteId ) {
 				const site = sites?.find( ( candidate ) => candidate.id === request.siteId );
 				if ( site ) openSite( site );
 				else void navigate( { to: '/sites/$siteId/new', params: { siteId: request.siteId } } );
 			}
 		},
-		[ navigate, openSite, previewSiteId, sites ]
+		[ navigate, openSite, headerSiteId, sites ]
 	);
 }

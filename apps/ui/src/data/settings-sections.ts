@@ -69,10 +69,6 @@ export function getAppSettingLabels() {
 	};
 }
 
-export function getChatOnSiteStartLabel( showChat = true ) {
-	return showChat ? __( 'Show chat when a site starts' ) : __( 'Hide chat when a site starts' );
-}
-
 const AI_PROVIDER_DISPLAY_ORDER: readonly ( typeof AI_PROVIDER_IDS )[ number ][] = [
 	'wpcom',
 	'openai',
@@ -241,12 +237,13 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					aliases: [ __( 'Auto-start' ), __( 'Start site when sending a prompt' ) ],
 				},
 				{
-					...setting( 'action', getChatOnSiteStartLabel(), '', 'open-chat-on-site-start' ),
-					aliases: [
-						__( 'Start sites with chat' ),
-						__( 'Show chat when starting sites' ),
-						__( 'Hide chat when starting sites' ),
-					],
+					...setting(
+						'action',
+						__( 'Show chat when a site starts' ),
+						'',
+						'open-chat-on-site-start'
+					),
+					aliases: [ __( 'Start sites with chat' ) ],
 				},
 				{
 					...setting(

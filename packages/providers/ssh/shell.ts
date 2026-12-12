@@ -21,6 +21,16 @@ export function shellQuote( value: string ): string {
 export interface SshConnection extends SshTarget {
 	php: string;
 	contentDir: string;
+	multisite?: true;
+}
+
+export function requireSingleSite( site: SshConnection ): void {
+	if ( site.multisite ) {
+		throw new RemoteSiteError(
+			__( 'Studio can’t push to or pull from a multisite network yet.' ),
+			'ssh_multisite'
+		);
+	}
 }
 
 /**
@@ -435,6 +445,20 @@ export async function withSsh< T >(
 		return await operation( ssh );
 	} finally {
 		await ssh.close();
+	}
+}
+
+// WP-CLI output can be preceded by messages from plugins or the login shell.
+export function wpJson( output: string ): unknown {
+	const line = output
+		.trim()
+		.split( '\n' )
+		.reverse()
+		.find( ( candidate ) => candidate.startsWith( '{' ) );
+	try {
+		return line ? JSON.parse( line ) : undefined;
+	} catch {
+		return undefined;
 	}
 }
 

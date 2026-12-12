@@ -697,6 +697,21 @@ tests:
 
   # An annotation left on the preview's Design system page names a DESIGN.md
   # token. The agent changes it in DESIGN.md and carries it to theme.json.
+  - description: font variations are shown as rendered previews
+    vars:
+      caseId: variations-previewed
+      ui: true
+      timeoutMs: 420000
+      answers:
+        - label: Keep the current font for now.
+      seed:
+        activeSite:
+          name: Eval Variations Site
+      prompt: Show me a few heading font options for my site.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:variationsPreviewed
+
   - description: design system annotation reaches DESIGN.md and the theme palette
     vars:
       caseId: design-system-annotation

@@ -71,8 +71,15 @@ export interface HarnessTranscript {
 		turnIndex: number;
 	} | null;
 	textSegments: string[];
-	// `details` are a confirmation card's detail lines.
-	questions: Array< { question: string; options: string[]; answer: string; details?: string[] } >;
+	// `previews`: how many options came with a rendered image. `details` are a
+	// confirmation card's detail lines.
+	questions: Array< {
+		question: string;
+		options: string[];
+		previews: number;
+		answer: string;
+		details?: string[];
+	} >;
 	phaseTimingsMs: Record< string, number >;
 	unsupported?: string[];
 }

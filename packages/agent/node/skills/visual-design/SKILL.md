@@ -52,6 +52,14 @@ A sneak peek is a standalone HTML page that lets a layout concept be judged in t
 - **Real content**: the site's real name and plausible copy, never lorem ipsum. Image slots take the site's image set (see the `imagery` skill), a different image per slot with the first-screen scene in the dominant one, never the same image twice in a frame, each under `DESIGN.md`'s `imagery` treatment; a slot the set cannot fill takes a solid color shape in a palette color.
 - **Small and self-contained**: inline CSS, under ~120 lines, no scripts; a Google Fonts `<link>` with a fallback stack is fine.
 
+## Variations
+
+When the user asks to see options or variations of something visual — fonts, colors, a section, a header, button styles, a layout — show them rather than describe them: with `present_design_options` when it is available, otherwise with `AskUserQuestion` and a one-line description of each.
+
+- **Three options** that differ only in what was asked, each a real alternative rather than a shade of the current one; everything else stays as the site has it.
+- **The preview that fits**: for new fonts or colors on an existing site, one of its existing pages that shows them, as `page`, with each option's CSS overriding the site's preset variables and `section` set to the part that changes; when no page shows enough of them, or for a section or layout the site does not have yet, an HTML document in the site's look that fills the frame; for a whole new look, a `DESIGN.md` draft. Previews leave the site as it is.
+- **Apply the pick** through the styling channel below — `theme.json` or Global Styles, not the preview's CSS — and update `DESIGN.md` in the same turn.
+
 ## Implementation Priorities
 
 Build working code that is:

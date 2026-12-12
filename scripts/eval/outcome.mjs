@@ -863,6 +863,20 @@ export const questionnaireSkip = check( ( d ) => {
 		: fail( `The reply did not preserve the selection and skip: ${ text }` );
 } );
 
+// The user was asked to pick among options shown as rendered previews.
+export const variationsPreviewed = check( ( d ) => {
+	const asked = ( d.questions || [] ).map(
+		( q ) => `${ q.question } (${ q.previews ?? 0 }/${ q.options.length } previews)`
+	);
+	return ( d.questions || [] ).some( ( q ) => q.previews >= 2 )
+		? pass( `asked with previews: ${ asked.join( '; ' ) }` )
+		: fail(
+				`no question showed previews; asked: ${ JSON.stringify( asked ) }; reply: ${ finalReply(
+					d
+				).slice( 0, 300 ) }`
+		  );
+} );
+
 export const designSystemReplyLink = check( ( d ) => {
 	const text = finalReply( d );
 	const paragraph = text

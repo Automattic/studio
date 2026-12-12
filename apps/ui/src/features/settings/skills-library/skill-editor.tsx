@@ -169,9 +169,9 @@ function SkillForm( {
 	const canSave = complete && ( ! skill || dirty );
 
 	const dialog = useSettingsDialog();
-	const { setDirty } = dialog;
-	useEffect( () => setDirty( dirty ), [ dirty, setDirty ] );
-	useEffect( () => () => setDirty( false ), [ setDirty ] );
+	const { setSkillDirty } = dialog;
+	useEffect( () => setSkillDirty( dirty ), [ dirty, setSkillDirty ] );
+	useEffect( () => () => setSkillDirty( false ), [ setSkillDirty ] );
 
 	const change = ( patch: Partial< SkillDraft > ) => {
 		save.reset();

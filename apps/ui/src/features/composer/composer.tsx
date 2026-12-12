@@ -11,6 +11,7 @@ import {
 	InputGroup,
 	Popover,
 	IconButton,
+	StudioIcon,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
 import { PlusIcon } from '@studio/ds/icons';
@@ -880,11 +881,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								label={ __( 'Agent' ) }
 								menuLabel={ __( 'Choose an agent' ) }
 								options={ [
-									{ id: '', name: __( 'Studio' ) },
+									{
+										id: '',
+										name: __( 'Studio' ),
+										icon: <StudioIcon className={ styles.agentIcon } />,
+									},
 									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
 										id: `site:${ id }`,
 										name,
-										icon,
+										icon: icon && <img className={ styles.agentIcon } src={ icon } alt="" />,
 									} ) ),
 								] }
 								value={ siteAgent ? `site:${ siteAgent.agentId }` : '' }

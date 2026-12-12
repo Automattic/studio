@@ -29,7 +29,7 @@ export function PickerMenu( {
 	triggerRef?: Ref< HTMLButtonElement >;
 	finalFocus?: ComponentProps< typeof Menu.Popup >[ 'finalFocus' ];
 	valueDetail?: ReactNode;
-	valueIcon?: string;
+	valueIcon?: ReactNode;
 	children: ReactNode;
 } ) {
 	return (
@@ -46,7 +46,7 @@ export function PickerMenu( {
 					/>
 				}
 			>
-				{ valueIcon && <img className={ styles.agentIcon } src={ valueIcon } alt="" /> }
+				{ valueIcon }
 				<span>{ valueLabel }</span>
 				{ valueDetail }
 				<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
@@ -71,7 +71,7 @@ export function PickerOptions( {
 	onChange,
 	...menu
 }: Omit< ComponentProps< typeof PickerMenu >, 'children' | 'valueLabel' > & {
-	options: { id: string; name: string; icon?: string }[];
+	options: { id: string; name: string; icon?: ReactNode }[];
 	value: string;
 	onChange?: ( id: string ) => void;
 } ) {
@@ -85,8 +85,12 @@ export function PickerOptions( {
 				} }
 			>
 				{ options.map( ( option ) => (
-					<Menu.RadioItem key={ option.id } value={ option.id }>
-						{ option.icon && <img className={ styles.agentIcon } src={ option.icon } alt="" /> }
+					<Menu.RadioItem
+						key={ option.id }
+						value={ option.id }
+						data-has-icon={ !! option.icon || undefined }
+					>
+						{ option.icon }
 						<span className={ styles.modelLabel }>{ option.name }</span>
 					</Menu.RadioItem>
 				) ) }

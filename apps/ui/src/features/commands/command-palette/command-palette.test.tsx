@@ -478,48 +478,93 @@ describe( 'command palette', () => {
 		}
 	);
 
-	it( 'opens a live site and offers commands for its chat', async () => {
-		const liveChat = makeSession( {
-			id: 'live-chat',
-			title: 'Hosted conversation',
-			firstPrompt: 'Update the homepage',
-			ownerSiteId: 'wpcom:123',
-		} );
-		const connector = createFakeConnector( {
-			sites: [ testSite ],
-			sessions: [ { summary: liveChat, entries: [] } ],
-			user: TEST_USER,
-		} );
-		connector.listAccountSites.mockImplementation(
-			async ( provider ) =>
-				( provider === 'wpcom'
+	it.each( [ false, true ] )(
+		'offers live chat commands with a queued message: %s',
+		async ( queued ) => {
+			const liveChat = makeSession( {
+				id: 'live-chat',
+				title: 'Hosted conversation',
+				firstPrompt: 'Update the homepage',
+				ownerSiteId: 'wpcom:123',
+			} );
+			const connector = createFakeConnector( {
+				sites: [ testSite ],
+				sessions: [ { summary: liveChat, entries: [] } ],
+				user: TEST_USER,
+				chatQueues: queued
 					? [
 							{
-								id: 123,
-								name: 'Hosted site',
-								url: 'https://example.test',
-								syncSupport: 'syncable',
-								hostingFeatures: true,
+								sessionId: liveChat.id,
+								pauseReason: 'user',
+								messages: [ { id: 'follow-up', prompt: 'Queued follow-up' } ],
 							},
 					  ]
-					: [] ) as never
-		);
-		const { history, user } = await renderPalette( { connector } );
-		await openPalette();
+					: [],
+			} );
+			connector.listAccountSites.mockImplementation(
+				async ( provider ) =>
+					( provider === 'wpcom'
+						? [
+								{
+									id: 123,
+									name: 'Hosted site',
+									url: 'https://example.test',
+									syncSupport: 'syncable',
+									hostingFeatures: true,
+								},
+						  ]
+						: [] ) as never
+			);
+			const { history, user } = await renderPalette( { connector } );
+			await openPalette();
 
-		for ( const query of [ 'Hosted site', 'example.test' ] ) {
-			search( query );
+			for ( const query of [ 'Hosted site', 'example.test' ] ) {
+				search( query );
+				expect(
+					await screen.findByRole( 'option', { name: 'Hosted site example.test' } )
+				).toBeVisible();
+			}
+			await user.click( option( 'Hosted site example.test' ) );
+			await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
+			if ( queued ) {
+				const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+				expect( within( queue ).getByText( 'Queued follow-up' ) ).toBeVisible();
+			}
+
+			await openPalette();
+			search( 'archive chat' );
 			expect(
-				await screen.findByRole( 'option', { name: 'Hosted site example.test' } )
-			).toBeVisible();
+				screen.queryByRole( 'option', { name: 'Archive chat Hosted conversation' } ) !== null
+			).toBe( ! queued );
+			search( 'rename chat' );
+			await user.click( option( 'Rename chat… Hosted conversation' ) );
+			expect( await screen.findByRole( 'dialog', { name: 'Rename chat' } ) ).toBeVisible();
 		}
-		await user.click( option( 'Hosted site example.test' ) );
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
+	);
 
+	it.each( [
+		{ count: 0, command: 'Publish…', panel: 'Publish' },
+		{ count: 1, command: 'Publish', panel: 'Preview details' },
+		{ count: 2, command: 'Publish…', panel: 'Choose a site' },
+	] )( 'labels Publish for $count existing previews', async ( { count, command, panel } ) => {
+		const connector = createFakeConnector(
+			{ sites: [ testSite ], user: TEST_USER },
+			{
+				getSnapshots: async () =>
+					Array.from( { length: count }, ( _, index ) => ( {
+						atomicSiteId: index + 1,
+						localSiteId: testSite.id,
+						userId: TEST_USER.id,
+						date: Date.now(),
+						url: `preview-${ index + 1 }.example.test`,
+					} ) ),
+			}
+		);
+		const { user } = await renderPalette( { connector } );
 		await openPalette();
-		search( 'rename chat' );
-		await user.click( option( 'Rename chat… Hosted conversation' ) );
-		expect( await screen.findByRole( 'dialog', { name: 'Rename chat' } ) ).toBeVisible();
+		search( 'publish' );
+		await user.click( await screen.findByRole( 'option', { name: `${ command } Test site` } ) );
+		expect( await screen.findByRole( 'dialog', { name: panel } ) ).toBeVisible();
 	} );
 
 	it( 'hides unavailable actions while the site is busy', async () => {
@@ -624,7 +669,6 @@ describe( 'command palette', () => {
 			'Skills Test site',
 			'Language',
 			'Reset appearance',
-			'Publish… Test site',
 			'Send feedback…',
 		] ) {
 			expect( option( name ) ).toBeVisible();

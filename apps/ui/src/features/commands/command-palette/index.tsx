@@ -17,6 +17,7 @@ import { getSiteCommands } from '@/features/commands/site-commands';
 import { getChatCommands, getSiteNavigationCommands } from '@/features/commands/studio-commands';
 import { useAppCommands } from '@/features/commands/use-app-commands';
 import { useSettingCommands } from '@/features/commands/use-setting-commands';
+import { usePublishEntryNeedsInput } from '@/features/site-delivery';
 import {
 	useSiteActions,
 	useOpenInDestinations,
@@ -131,6 +132,7 @@ function SiteCommands( {
 	const preview = useSessionPreviewUI();
 	const dispatch = useSessionUIDispatch();
 	const openHeaderPanel = useOpenHeaderPanel();
+	const publishNeedsInput = usePublishEntryNeedsInput( site.id );
 	const annotations = useSiteAnnotations( site.id );
 	const settingCommands = useSettingCommands( 'site', site );
 	const onNewChat = useEffectEvent( () => replaceOpenDialogs( actions.newChat ) );
@@ -147,6 +149,7 @@ function SiteCommands( {
 		settingCommands,
 		openSettings,
 		openHeaderPanel,
+		publishNeedsInput,
 		newChat: actions.newChat,
 		reloadPreview: () => dispatch( { type: 'preview/reload' } ),
 		annotate: ( active ) => setAnnotating( site.id, active ),

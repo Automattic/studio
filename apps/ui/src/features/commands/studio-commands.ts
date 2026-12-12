@@ -379,7 +379,7 @@ export function getChatCommands(
 			description,
 			run: actions.rename,
 		},
-		...( actions.working
+		...( actions.archiveBlocked
 			? []
 			: [
 					{

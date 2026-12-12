@@ -36,7 +36,7 @@ describe( 'useSessionCommands preview reloads', () => {
 
 	const nonce = () => Number( screen.getByTestId( 'nonce' ).textContent );
 
-	it( 'reloads the preview only when the agent asks for it, not when a run ends', async () => {
+	it( 'reloads the preview for a host reload event and ignores run lifecycle events', async () => {
 		const { send } = await renderHarness();
 		const before = nonce();
 

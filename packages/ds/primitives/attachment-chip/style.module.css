@@ -51,6 +51,9 @@
 
 	.chip > [data-dismiss-variant='floating'] {
 		--attachment-remove-inset: var( --space-control-inset );
+
+		inset-block: 0;
+		margin-block: auto;
 	}
 
 	.chip > [data-dismiss-variant='floating'] > span {
@@ -58,12 +61,18 @@
 		border: var( --hairline-width ) solid var( --popover-border );
 	}
 
+	.chip:has( > [data-dismiss-variant='floating'] ) {
+		--attachment-fade-width: var( --space-12 );
+
+		min-width: calc( 2 * var( --attachment-fade-width ) );
+	}
+
 	.chip:has( > [data-dismiss-variant='floating'] )::before {
 		position: absolute;
 		z-index: 1;
 		inset-block: 0;
 		inset-inline-end: 0;
-		width: var( --space-12 );
+		width: var( --attachment-fade-width );
 		border-radius: inherit;
 		background-color: inherit;
 		mask-image: linear-gradient( to right, transparent, currentColor 50% );

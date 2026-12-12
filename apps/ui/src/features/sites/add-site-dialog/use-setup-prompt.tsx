@@ -20,12 +20,13 @@ import {
 	IconButton,
 	InputGroup,
 	InputGroupTextarea,
+	VisuallyHidden,
 } from '@studio/ds';
 import { PaperclipIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAgentRunStore } from '@/data/agent-runs/context';
 import { toast } from '@/data/app-messages';
@@ -42,7 +43,7 @@ import {
 import {
 	ComposerAttachmentChip,
 	getComposerDraft,
-	PendingImageAttachments,
+	PendingAttachments,
 	saveComposerDraft,
 	useComposerNotice,
 } from '@/features/composer';
@@ -59,6 +60,8 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		useAddSite();
 	const inputId = useId();
 	const fileInput = useRef< HTMLInputElement >( null );
+	const instructionsRef = useRef< HTMLTextAreaElement >( null );
+	const focusInstructions = useCallback( () => instructionsRef.current?.focus(), [] );
 	const brief = useRef< SetupBrief | null >( null );
 	const [ initialDraft ] = useState( () => getComposerDraft( briefDraftKey ) );
 	const [ text, setText ] = useState( initialDraft.text );
@@ -66,7 +69,8 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const {
 		attachments,
 		addFiles,
-		pendingDroppedImages,
+		pendingAttachments,
+		attachmentStatus,
 		removeAttachment,
 		pasteHandlers,
 		error: attachmentError,
@@ -167,9 +171,12 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const field = enabled ? (
 		<Field className={ styles.brief } hidden={ ! providerConnected } inert={ ! providerConnected }>
 			<FieldLabel htmlFor={ inputId }>{ __( 'Instructions' ) }</FieldLabel>
+			<VisuallyHidden role="status" aria-atomic="true">
+				{ attachmentStatus }
+			</VisuallyHidden>
 			<InputGroup ref={ setDropTarget }>
 				{ dragging && <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay> }
-				{ ( attachments.length > 0 || pendingDroppedImages > 0 ) && (
+				{ ( attachments.length > 0 || pendingAttachments.length > 0 ) && (
 					<ul className={ styles.briefAttachments } aria-label={ __( 'Attachments' ) }>
 						{ attachments.map( ( attachment ) =>
 							attachment.kind === 'image' ? (
@@ -195,10 +202,11 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 								</AttachmentChip>
 							)
 						) }
-						<PendingImageAttachments count={ pendingDroppedImages } />
+						<PendingAttachments items={ pendingAttachments } onReturnFocus={ focusInstructions } />
 					</ul>
 				) }
 				<InputGroupTextarea
+					ref={ instructionsRef }
 					id={ inputId }
 					className={ styles.briefTextarea }
 					rows={ 3 }
@@ -248,7 +256,8 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	return {
 		field,
 		recovery,
-		isAttachingImage: enabled && pendingDroppedImages > 0,
+		isAttachingFile: enabled && pendingAttachments.length > 0,
+		hasAttachmentError: enabled && !! attachmentError,
 		hasCreatedSite: () => !! createdSite,
 		capture: () => {
 			const prompt = text.trim();

@@ -24,7 +24,7 @@ import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { getStagedAnnotations } from '@/features/annotations';
-import { getComposerDraft } from '@/features/composer';
+import { hasComposerDraft } from '@/features/composer';
 import { XdebugIcon } from '@/features/sidebar/xdebug-icon';
 import { useSiteActions } from '@/features/sites';
 import { useRowPressed, useSelectableRow } from './selection';
@@ -192,7 +192,6 @@ export const SiteSection = memoRow( function SiteSection( {
 						label={ sprintf( __( 'New chat for %s' ), siteName ) }
 						onClick={ () => {
 							onSiteOpen?.();
-							const draft = getComposerDraft( `site:${ site.id }` );
 							const shown = preview?.current();
 							const hideChat =
 								isChatActive &&
@@ -201,8 +200,7 @@ export const SiteSection = memoRow( function SiteSection( {
 								shown?.siteId === site.id &&
 								shown.open &&
 								! shown.chatHiddenBySiteId[ site.id ] &&
-								! draft.text &&
-								draft.attachments.length === 0 &&
+								! hasComposerDraft( `site:${ site.id }` ) &&
 								getStagedAnnotations( site.id ).length === 0;
 							runLayoutTransition( () => {
 								preview?.setChatHidden( hideChat, site.id );

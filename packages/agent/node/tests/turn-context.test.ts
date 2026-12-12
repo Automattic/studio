@@ -81,6 +81,16 @@ describe( 'buildTurnContext', () => {
 		expect( context ).not.toContain( findSkill( 'edit-manage-ssh-site' )?.body );
 	} );
 
+	it( "names the server's skill for a WordPress.com site whose server the host opened", () => {
+		const context = buildTurnContext( {
+			activeSite: LIVE,
+			liveSite: { path: '/srv/htdocs', drafts: '/srv/htdocs/.studio-sync/drafts' },
+		} );
+
+		expect( context ).toContain( 'Skill: edit-manage-ssh-site' );
+		expect( context ).not.toContain( 'Skill: edit-manage-remote-site' );
+	} );
+
 	it( 'is empty without an active site', () => {
 		expect( buildTurnContext( {} ) ).toBe( '' );
 	} );

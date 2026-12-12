@@ -6,7 +6,7 @@ How WordPress Studio lets the user work on their remote sites directly: the side
 
 ## Decisions
 
-- **Providers**: WordPress.com sites, Pressable's among them, which the agent changes through `wpcom_request`, and SSH sites, which it changes with WP-CLI and their files on the server. The plumbing names no provider.
+- **Providers**: SSH sites and WordPress.com sites with hosting features, which the agent changes with WP-CLI and their files on the server, and the other WordPress.com sites, Pressable's among them, which it changes through `wpcom_request`. The plumbing names no provider.
 - **Entry**: a Remote sites group in the sidebar, after Sites and the user's sections, next to the local sites rather than behind a switch.
 - **Which sites**: every site the account manages that the agent can work on, and the sidebar's pins and chats as for local sites. No filter for now.
 - **Old Live chats**: a chat left on the old switch belongs to its remote site and shows under it in Remote sites.
@@ -37,11 +37,13 @@ A live site is named `formatRemoteSite( provider, id )`, as in `wpcom:123`, wher
 
 ### The agent
 
-The active site names its remote site as `<provider>:<id>` (`SiteInfo.remoteSite`), and the system prompt states it with the provider's label. A provider's runbook is the skill whose frontmatter says `live: <provider>`, which the system prompt inlines for that provider's sites: `edit-manage-remote-site` (`live: wpcom`), with which the agent changes the site through `wpcom_request`, and `edit-manage-ssh-site` (`live: ssh`). A provider without one gets the active site and the rule to confirm big changes, and no runbook.
+The active site names its remote site as `<provider>:<id>` (`SiteInfo.remoteSite`), and the turn's context states it with the provider's label and names its runbook for the agent to load, a skill whose frontmatter says `live:`: `edit-manage-ssh-site` (`live: server`) when the host opened the site's server, whatever its provider, or else the provider's own, `edit-manage-remote-site` (`live: wpcom`), with which the agent changes the site through `wpcom_request`. A provider without one gets the active site and no runbook.
 
 ### Working on the server
 
-A provider whose agent works on the site's own files offers `SitesServices.openLive`, which returns a `LiveSiteAccess`: WP-CLI, the site's files, and the folders the prompt names (the site's, and one for drafts the site doesn't serve). SSH's (`packages/providers/ssh/live.ts`) runs Studio's WP-CLI with the site's plugins and theme loaded, and the file operations as commands, over one connection.
+A provider whose agent works on the site's own files offers `SitesServices.openLive`, which returns a `LiveSiteAccess`: WP-CLI, the site's files, and the folders the prompt names (the site's, and one for drafts the site doesn't serve). SSH's (`packages/providers/ssh/live.ts`) runs Studio's WP-CLI with the site's plugins and theme loaded, and the file operations as commands, over one connection. WordPress.com's opens a site with hosting features the same way, over SSH with the key a push uses ([SSH sites](ssh-sites.md#live-mode)), turning SSH on for a site set to SFTP only, as a push does. It resolves undefined for a site whose plan has no SSH, whose chat works through `wpcom_request`.
+
+A provider can also say what the user does before the agent works on one of its live sites (`ProviderSitesInfo.liveIssue`): the site's chat shows it in place of sending, with a link, as Add site → Connect does. WordPress.com's asks a site without hosting features to activate them.
 
 - **A turn.** The runtime opens the active site through `host.openLiveSite` when the turn starts and closes it when the turn ends. Opening fails the turn with the provider's error, such as a key the server refused.
 - **Tools.** pi's Read, Write, Edit, Ls and Glob take the access's operations, rooted at the site's folder, and Grep runs on the server. There is no Bash. Studio's tools that change a site reach it through one `SiteAccess` (`packages/agent/node/site-access.ts`): its files, WP-CLI, its address and how its pages sign in. `openSite` gives a local site's, or in a live chat the live site's, whatever site the call names, so `wp_cli`, `scaffold_theme`, `validate_blocks`, `generate_images`, `take_screenshot` and the audits work the same on both. Pages sign in to a live site with session cookies that WP-CLI makes for its first administrator, and end in 15 minutes. The tools that manage local sites (create, start, push, previews…) are unchanged, and `install_taxonomy_scripts` stays local: the taxonomist reads its exports from `/tmp`.

@@ -114,6 +114,7 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 		name: probe.name || new URL( probe.home ).hostname,
 		url: probe.home,
 		...( php ? { php } : {} ),
+		...( form.wpUser ? { wpUser: form.wpUser } : {} ),
 		contentDir: probe.contentDir,
 		...( probe.multisite && { multisite: true as const } ),
 		...( probe.agents.length && {

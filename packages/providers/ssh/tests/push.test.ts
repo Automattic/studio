@@ -127,5 +127,12 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		expect(
 			readdirSync( path.join( server.dir, '.studio-sync', run, 'old/plugins/akismet' ) )
 		).toEqual( [ 'old.php' ] );
+
+		// Windows starts no program whose command line is longer.
+		for ( const call of readFileSync( path.join( server.dir, 'args.log' ), 'utf8' ).split(
+			'\n'
+		) ) {
+			expect( call.length ).toBeLessThan( 32_767 );
+		}
 	} );
 } );

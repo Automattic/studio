@@ -1,21 +1,23 @@
 .root,
 .sidebarFlyout {
-	--studio-sidebar-bg: var( --surface );
 	--surface-fade-size: var( --sidebar-header-fade-size );
 }
 
 .root {
+	composes: resizeHighlight from '@studio/ds/theme/recipes.module.css';
+
 	--motion-ease-layout: var( --motion-ease-drawer );
 	--sidebar-flyout-inset: var( --space-1_5 );
 	--sidebar-flyout-top: var( --sidebar-flyout-inset );
-
-	/* The sidebar and its header/footer share one surface. */
+	--workspace-radius: calc( var( --radius-control ) + var( --band-inset ) );
 	--studio-sidebar-bg: var( --sidebar-background, var( --sidebar-surface ) );
 
 	position: relative;
 	display: flex;
 	height: 100vh;
 	overflow: hidden;
+	/* Carry the sidebar's surface behind the workspace corners. */
+	background-image: linear-gradient( var( --studio-sidebar-bg ), var( --studio-sidebar-bg ) );
 	background-color: var( --window-background, var( --chat ) );
 }
 
@@ -45,7 +47,6 @@
 	   of truth and can crush the sidebar below its minimum width on narrow windows. */
 	min-width: 0;
 	flex-shrink: 0;
-	background-color: var( --studio-sidebar-bg );
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -103,20 +104,6 @@
 	-webkit-app-region: no-drag;
 }
 
-/* The sidebar's full-height edge, in its own last column. It slides out
-   with the frame, which clips it once collapsed. */
-.sidebarFrame::after {
-	content: '';
-	position: absolute;
-	z-index: 2;
-	top: 1px;
-	bottom: 0;
-	inset-inline-end: 0;
-	width: 1px;
-	background-color: var( --border );
-	pointer-events: none;
-}
-
 .sidebarCollapsed {
 	width: 0;
 }
@@ -137,6 +124,41 @@
 	overflow: hidden;
 	position: relative;
 	isolation: isolate;
+	background-color: var( --surface );
+}
+
+.main:where( :has( > .resizeHandle ) ) {
+	border-start-start-radius: var( --workspace-radius );
+	border-end-start-radius: var( --workspace-radius );
+}
+
+.main:where( :has( > .resizeHandle ) )::before,
+.main:where( :has( > .resizeHandle ) )::after {
+	content: '';
+	position: absolute;
+	inset-inline-start: 0;
+	z-index: var( --z-overlay );
+	pointer-events: none;
+}
+
+.main:where( :has( > .resizeHandle ) )::before {
+	inset-block: 0;
+	inline-size: var( --workspace-radius );
+	border: var( --workspace-edge-width, var( --border-width ) ) solid
+		var( --workspace-edge-color, var( --border ) );
+	border-inline-end: 0;
+	border-start-start-radius: inherit;
+	border-end-start-radius: inherit;
+}
+
+/* The macOS window already draws the top and bottom edge pixels. */
+.root[data-mac-title-bar] .main::before {
+	clip-path: inset( var( --border-width ) 0 );
+}
+
+.main:has( > .resizeHandle:focus-visible )::before {
+	--workspace-edge-width: var( --focus-width );
+	--workspace-edge-color: var( --ring );
 }
 
 /* Overlay the main edge so the hit area never consumes workspace width,
@@ -149,37 +171,24 @@
 	justify-content: flex-start;
 }
 
-.root:where( :has( > .main > .resizeHandle ) )::after {
-	content: '';
-	position: absolute;
-	inset-block: 1px 0;
-	inset-inline-start: var( --sidebar-width );
-	width: var( --focus-width );
-	/* A whole CSS-pixel offset keeps the 1.5px Retina line on physical pixels. */
-	translate: -1px;
-	z-index: var( --z-overlay );
-	pointer-events: none;
-	background-color: var( --ring );
+.main:where( :has( > .resizeHandle ) )::after {
+	inset-block: var( --workspace-radius );
+	inline-size: var( --border-width );
+	background-image: var( --resize-highlight );
 	opacity: 0;
 }
 
-.root:dir( rtl )::after {
-	translate: 1px;
-}
-
-.root:has( > .sidebarResizing )::after,
-.root:has( > .main > .resizeHandle:is( :hover, :focus-visible ) )::after {
+.root:has( > .sidebarResizing ) > .main::after,
+.main:has( > .resizeHandle:hover:not( :focus-visible ) )::after {
 	opacity: 1;
 }
 
 @media ( prefers-reduced-motion: no-preference ) {
-	.root::after {
+	.main::after {
 		transition: opacity var( --motion-duration-surface ) ease-out;
 	}
 
-	.root:not( :has( > .sidebarResizing ) ):has(
-			> .main > .resizeHandle:is( :hover, :focus-visible )
-		)::after {
+	.root:not( :has( > .sidebarResizing ) ) > .main:has( > .resizeHandle:hover )::after {
 		transition-delay: var( --motion-duration-feedback );
 	}
 }
@@ -235,17 +244,6 @@
 	-webkit-app-region: no-drag;
 }
 
-.flyoutModeSwitch {
-	padding: 0 var( --space-3 ) var( --space-2 );
-}
-
-.root[data-mac-title-bar] .flyoutModeSwitch {
-	position: absolute;
-	inset-block-start: var( --band-inset );
-	inset-inline-end: var( --band-inset );
-	padding: 0;
-}
-
 .sidebarFlyout:is( [data-starting-style], [data-ending-style] ) {
 	scale: 1;
 }
@@ -281,11 +279,6 @@
 
 .sidebarDocking:not( .sidebarResizing ) .sidebar {
 	transition: width var( --motion-duration-layout ) var( --motion-ease-layout );
-}
-
-.sidebarDocking::after {
-	inset-inline-start: calc( var( --sidebar-width ) - 1px );
-	inset-inline-end: auto;
 }
 
 .sidebarEdge {

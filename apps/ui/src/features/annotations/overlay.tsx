@@ -14,7 +14,7 @@ import {
 	VisuallyHidden,
 } from '@studio/ds';
 import { ArrowUpIcon, CheckIcon } from '@studio/ds/icons';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
@@ -27,6 +27,7 @@ import {
 	escapeAnnotations,
 	getSiteAnnotations,
 	hasAnnotationContent,
+	isAnnotationCapture,
 	isAnnotationsBusy,
 	removeAnnotations,
 	setAnnotationsPreparing,
@@ -115,6 +116,10 @@ function NoteEditor( {
 } ) {
 	const [ editorNode, setEditorNode ] = useState< HTMLDivElement | null >( null );
 	const textareaRef = useRef< HTMLTextAreaElement | null >( null );
+	const [ queuedImages, setQueuedImages ] = useState< File[] >( [] );
+	const editorBusy = busy || queuedImages.length > 0;
+	const isRegion = note.kind === 'region';
+	const areaCount = note.regions?.length ?? 1;
 	const shake = useCallback( () => {
 		if ( ! editorNode ) return;
 		editorNode.setAttribute( 'data-feedback', 'shake' );
@@ -128,7 +133,7 @@ function NoteEditor( {
 	const isConfirmingDiscard = Boolean( confirmingDiscard );
 	useLayoutEffect( () => {
 		textareaRef.current?.focus();
-	}, [ isConfirmingDiscard ] );
+	}, [ isConfirmingDiscard, areaCount ] );
 	useLayoutEffect( () => {
 		const textarea = textareaRef.current;
 		if ( ! textarea ) return;
@@ -145,9 +150,17 @@ function NoteEditor( {
 		removeAttachment,
 		error: attachmentError,
 		setError: setAttachmentError,
-	} = useComposerAttachments( note.images, shake );
-	// Drawing annotations keep their captured page image first.
-	const visibleAttachments = note.kind === 'drawing' ? attachments.slice( 1 ) : attachments;
+	} = useComposerAttachments(
+		isRegion
+			? note.images.filter( ( image ) => ! isAnnotationCapture( note, image.id ) )
+			: note.images,
+		shake
+	);
+	const regionCaptures = isRegion
+		? note.images.filter( ( image ) => isAnnotationCapture( note, image.id ) )
+		: [];
+	const visibleAttachments =
+		note.kind === 'drawing' ? attachments.slice( 1 ) : [ ...regionCaptures, ...attachments ];
 	const addImages = useCallback(
 		( files: FileList | File[] ) => {
 			const list = Array.from( files );
@@ -155,19 +168,58 @@ function NoteEditor( {
 				setAttachmentError( __( 'Only PNG, JPEG, GIF, and WebP images can be attached' ) );
 				return;
 			}
-			const otherImages = getSiteAnnotations( siteId )
-				.notes.filter( ( item ) => item.id !== note.id )
-				.flatMap( ( item ) => item.images );
-			setAnnotationsPreparing( siteId, true );
-			void addFiles( list, otherImages ).finally( () => setAnnotationsPreparing( siteId, false ) );
+			if ( list.length ) setQueuedImages( ( queued ) => [ ...queued, ...list ] );
 		},
-		[ addFiles, note.id, siteId, setAttachmentError ]
+		[ setAttachmentError ]
 	);
 	const isDragging = useFileDrop( editorNode, addImages );
 
 	useEffect( () => {
-		changeAnnotation( siteId, note.id, { images: attachments as ComposerImageAttachment[] } );
-	}, [ attachments, note.id, siteId ] );
+		const current = getSiteAnnotations( siteId ).notes.find( ( item ) => item.id === note.id );
+		if ( ! current ) return;
+		const captures = isRegion
+			? current.images.filter( ( image ) => isAnnotationCapture( current, image.id ) )
+			: [];
+		const references = current.images.filter(
+			( image ) => ! isRegion || ! isAnnotationCapture( current, image.id )
+		);
+		if (
+			references.length === attachments.length &&
+			references.every( ( image, index ) => image.id === attachments[ index ].id )
+		)
+			return;
+		changeAnnotation( siteId, note.id, {
+			images: [ ...captures, ...( attachments as ComposerImageAttachment[] ) ],
+		} );
+	}, [ attachments, isRegion, note.id, siteId ] );
+
+	useEffect( () => {
+		if ( busy || ! queuedImages.length ) return;
+		const current = getSiteAnnotations( siteId );
+		if ( isAnnotationsBusy( current ) ) return;
+		const otherImages = current.notes.flatMap( ( item ) =>
+			item.id === note.id
+				? item.images.filter( ( image ) => isRegion && isAnnotationCapture( item, image.id ) )
+				: item.images
+		);
+		setAnnotationsPreparing( siteId, true );
+		setQueuedImages( ( queued ) => queued.slice( queuedImages.length ) );
+		void addFiles( queuedImages, otherImages ).finally( () =>
+			setAnnotationsPreparing( siteId, false )
+		);
+	}, [ addFiles, busy, isRegion, note.id, queuedImages, siteId ] );
+
+	const removeImage = ( id: string ) => {
+		if ( ! isRegion || ! isAnnotationCapture( note, id ) ) {
+			removeAttachment( id );
+			return;
+		}
+		const regions = note.regions?.filter( ( region ) => region.imageId !== id );
+		changeAnnotation( siteId, note.id, {
+			regions: regions && regions.length > 1 ? regions : undefined,
+			images: note.images.filter( ( image ) => image.id !== id ),
+		} );
+	};
 
 	useLayoutEffect( () => {
 		const editor = editorNode;
@@ -208,7 +260,7 @@ function NoteEditor( {
 	const { data: preferences } = useUserPreferences();
 	const batchNotes = preferences?.batchAnnotations ?? true;
 	const submit = ( sendImmediately = false ) => {
-		if ( ! hasContent || busy || confirmingDiscard ) return;
+		if ( ! hasContent || editorBusy || confirmingDiscard ) return;
 		if ( batchNotes && ! sendImmediately ) stageAnnotations( siteId, [ note.id ], true );
 		else onSend( [ note.id ] );
 		closeAnnotationEditor( siteId );
@@ -232,16 +284,29 @@ function NoteEditor( {
 			{ isDragging ? <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay> : null }
 			{ visibleAttachments.length ? (
 				<ul className={ styles.images } aria-label={ __( 'Attachments' ) }>
-					{ visibleAttachments.map( ( attachment ) => (
+					{ visibleAttachments.map( ( attachment, index ) => (
 						<li key={ attachment.id } className={ styles.image }>
 							<img
 								src={ getComposerAttachmentImageSrc( attachment ) ?? undefined }
-								alt={ attachment.name }
+								alt={
+									note.regions && index < regionCaptures.length
+										? sprintf(
+												/* translators: %d: the selected area's number in the annotation. */
+												__( 'Selected area %d' ),
+												index + 1
+										  )
+										: attachment.name
+								}
 							/>
-							{ note.kind !== 'region' || attachment.id !== note.images[ 0 ]?.id ? (
+							{ ! isRegion || attachment.id !== note.capturedImageId ? (
 								<AttachmentRemoveButton
-									label={ __( 'Remove attachment' ) }
-									onClick={ () => removeAttachment( attachment.id ) }
+									label={
+										isRegion && isAnnotationCapture( note, attachment.id )
+											? __( 'Remove selected area' )
+											: __( 'Remove attachment' )
+									}
+									disabled={ editorBusy }
+									onClick={ () => removeImage( attachment.id ) }
 								/>
 							) : null }
 						</li>
@@ -283,7 +348,7 @@ function NoteEditor( {
 						<Button
 							shape="round"
 							variant="destructive"
-							disabled={ busy }
+							disabled={ editorBusy }
 							onClick={ () => removeAnnotations( siteId, [ note.id ] ) }
 						>
 							{ __( 'Discard' ) }
@@ -300,7 +365,7 @@ function NoteEditor( {
 									focusableWhenDisabled={ false }
 									shape="round"
 									label={ batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' ) }
-									disabled={ ! hasContent || busy }
+									disabled={ ! hasContent || editorBusy }
 									onClick={ () => submit() }
 								/>
 							}

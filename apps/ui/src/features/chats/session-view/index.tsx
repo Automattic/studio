@@ -530,6 +530,7 @@ function SessionViewContent( {
 						start={ headerStart }
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
+						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }
 					/>
 				)
 			}

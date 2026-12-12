@@ -241,8 +241,6 @@ export type SiteActivationResult =
 export interface SiteLink {
 	title: string;
 	url: string;
-	// An SVG document drawn in `currentColor`; without it, an external-link icon.
-	icon?: string;
 }
 
 // How Studio presents a provider's remote sites, so the publish panel names no provider.

@@ -248,6 +248,8 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		remoteChats?: boolean;
 		sidebarSiteReorder?: boolean;
 		sidebarSiteInsert?: boolean;
+		sidebarSectionSort?: boolean;
+		sidebarSiteOrder?: boolean;
 		siteActivation?: boolean;
 		studioReferral?: boolean;
 	} = {};
@@ -284,6 +286,8 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		messageReplies: ! remote,
 		sidebarSiteReorder: false,
 		sidebarSiteInsert: false,
+		sidebarSectionSort: false,
+		sidebarSiteOrder: false,
 		nativeFolderPicker: false,
 		annotatePreview: false,
 		studioLogs: false,
@@ -309,6 +313,8 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			serverCapabilities = server.capabilities ?? {};
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
 			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
+			capabilities.sidebarSectionSort = serverCapabilities.sidebarSectionSort === true;
+			capabilities.sidebarSiteOrder = serverCapabilities.sidebarSiteOrder === true;
 			capabilities.siteActivation = serverCapabilities.siteActivation === true;
 			capabilities.checkpoints = serverCapabilities.checkpoints === true;
 			capabilities.sessionConfirmations = serverCapabilities.sessionConfirmations === true;

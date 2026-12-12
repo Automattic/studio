@@ -384,7 +384,7 @@ describe( 'CreateSiteForm path', () => {
 		await screen.findByText(
 			'Choose an empty folder to use a source. The selected folder already contains a WordPress site.'
 		);
-		expect( submitButton() ).toBeDisabled();
+		await waitFor( () => expect( submitButton() ).toBeDisabled() );
 		expect( onSubmit ).not.toHaveBeenCalled();
 		fireEvent.change( siteName(), { target: { value: 'Fresh' } } );
 		expect( localPath() ).toHaveValue( 'fresh' );

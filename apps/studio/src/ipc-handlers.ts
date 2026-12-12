@@ -863,16 +863,24 @@ export async function startServer(
 			const errorMessage = parsePhpError( logContent );
 
 			try {
-				await startErrorRecovery( details, errorMessage, readProcessManagerLogs, start );
+				const reportRecoveryState = ( running: boolean ) =>
+					// Without the site's details, so the renderer refetches the list, where
+					// `getSites` gives the error page's URL while recovery is active.
+					sendIpcEventToRenderer( 'site-event', {
+						event: SITE_EVENTS.UPDATED,
+						siteId: id,
+						running,
+					} );
+				await startErrorRecovery(
+					details,
+					errorMessage,
+					readProcessManagerLogs,
+					start,
+					reportRecoveryState
+				);
 				console.log( `[PHP Recovery - ${ id }] Serving PHP error page on port ${ details.port }` );
 				const url = `http://localhost:${ details.port }`;
-				// Without the site's details, so the renderer refetches the list, where
-				// `getSites` gives the error page's URL.
-				void sendIpcEventToRenderer( 'site-event', {
-					event: SITE_EVENTS.UPDATED,
-					siteId: id,
-					running: true,
-				} );
+				void reportRecoveryState( true );
 				// Refresh the thumbnail so it shows the error page instead of a stale capture.
 				void captureSiteThumbnail( { id, url } );
 				return;

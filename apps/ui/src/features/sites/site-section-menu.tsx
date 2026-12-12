@@ -19,7 +19,6 @@ import {
 import { FolderSectionIcon, PlusIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { createContext, useContext, useId, useRef, useState } from 'react';
-import { isLiveSiteId } from '@/data/queries/use-live-sites';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { customGroupId, getSiteGroupIds, mainSiteGroupId } from './site-section-order';
 import styles from './site-menu/style.module.css';
@@ -182,15 +181,14 @@ export function saveNewSiteSection(
 }
 
 export function useSiteSectionMenu( siteId: string, pinned: boolean ) {
-	const live = isLiveSiteId( siteId );
 	const {
 		customSections = EMPTY_SECTIONS,
 		groupOrder,
 		save,
 		moveSitesToSection,
-	} = useSidebarPreferences( live );
+	} = useSidebarPreferences();
 	const [ editor, setEditor ] = useState< { siteId: string; afterGroupId: string } | null >( null );
-	const mainGroupId = mainSiteGroupId( live );
+	const mainGroupId = mainSiteGroupId;
 
 	return {
 		sectionMenu: (

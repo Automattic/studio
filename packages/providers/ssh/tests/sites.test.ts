@@ -42,7 +42,7 @@ case "$*" in
 			# wp_get_agents() includes editor and internal; only editor is human-facing.
 			agents=$(printf '[{"id":"editor","name":"Editor","card":"%s/?rest_route=/agents-api/v1/agent/editor/agent-card.json","icon":"https://acme.test/editor.png"}]' "$home")
 		fi
-		printf '{"home":"%s","name":"Acme","contentDir":"%s/wp-content","multisite":false,"agents":%s}\\n' "$home" "$PWD" "$agents" ;;
+		printf '{"home":"%s","name":"Acme","contentDir":"%s/wp-content","multisite":%s,"agents":%s}\\n' "$home" "$PWD" "\${FAKE_MULTISITE:-false}" "$agents" ;;
 	*) exit 1 ;;
 esac
 `;
@@ -70,6 +70,17 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 		expect( readFileSync( path.join( server.dir, 'args' ), 'utf8' ) ).toContain(
 			'StrictHostKeyChecking=accept-new'
 		);
+	} );
+
+	it( 'connects a multisite network with its human-facing agents', async () => {
+		vi.stubEnv( 'FAKE_MULTISITE', 'true' );
+		vi.stubEnv( 'FAKE_AGENTS', '1' );
+		await expect(
+			sshSites.resolve!( undefined, { input: { host: 'deploy@acme.test', path: site() } } )
+		).resolves.toMatchObject( {
+			multisite: true,
+			agents: [ { id: 'editor', name: 'Editor' } ],
+		} );
 	} );
 
 	it.each( [ false, true ] )( 'probes a site by ID (Agents API: %s)', async ( available ) => {

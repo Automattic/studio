@@ -28,7 +28,7 @@ function connection( site: Pick< SshSite, 'id' > & Partial< SshSite > ): SshConn
 			'ssh_probe'
 		);
 	}
-	return { ...target, php, contentDir: site.contentDir };
+	return { ...target, php, contentDir: site.contentDir, multisite: site.multisite };
 }
 
 const PROBE = `$agents = array();
@@ -113,12 +113,6 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 		);
 	}
 	const probe = result.data;
-	if ( probe.multisite ) {
-		throw new RemoteSiteError(
-			__( 'Studio can’t push to or pull from a multisite network yet.' ),
-			'ssh_multisite'
-		);
-	}
 	const icons = await Promise.all(
 		probe.agents.map( ( { icon } ) => ( icon ? readAgentIcon( icon ) : undefined ) )
 	);
@@ -129,6 +123,7 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 		...( php ? { php } : {} ),
 		...( form.wpUser ? { wpUser: form.wpUser } : {} ),
 		contentDir: probe.contentDir,
+		...( probe.multisite && { multisite: true as const } ),
 		...( probe.agents.length && {
 			agents: probe.agents.map( ( { id, name }, index ) => ( {
 				id,

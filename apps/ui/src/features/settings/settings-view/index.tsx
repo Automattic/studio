@@ -198,6 +198,8 @@ function PreferencesPanel( {
 	const connector = useConnector();
 	const locale = useUserLocale();
 	const confirmationLabel = getSiteConfirmationSettingLabel();
+	const showSiteConfirmations =
+		connector.capabilities.sessionConfirmations && data.agentAutoMode !== undefined;
 	return (
 		<div className={ styles.preferencesPanel }>
 			<AccountSection />
@@ -338,27 +340,41 @@ function PreferencesPanel( {
 					</SettingsRow>
 				) }
 			</SettingsGroup>
-			{ connector.capabilities.sessionConfirmations && data.agentAutoMode !== undefined && (
+			{ ( showSiteConfirmations || data.confirmChatArchive !== undefined ) && (
 				<SettingsGroup title={ __( 'Chat' ) }>
-					<SettingsRow
-						settingId="site-confirmations"
-						title={ confirmationLabel }
-						description={ __( 'Controls when WordPress Studio asks for approval.' ) }
-					>
-						<SettingsSelect
-							label={ confirmationLabel }
-							value={ data.agentAutoMode ? 'skip' : 'ask' }
-							options={ ( [ 'ask', 'skip' ] as const ).map( ( value ) => {
-								const {
-									label,
-									description,
-									icon: Icon,
-								} = getSiteConfirmationOption( value === 'skip' );
-								return { value, label, description, icon: <Icon /> };
-							} ) }
-							onChange={ ( value ) => onChange( { agentAutoMode: value === 'skip' } ) }
-						/>
-					</SettingsRow>
+					{ showSiteConfirmations && (
+						<SettingsRow
+							settingId="site-confirmations"
+							title={ confirmationLabel }
+							description={ __( 'Controls when WordPress Studio asks for approval.' ) }
+						>
+							<SettingsSelect
+								label={ confirmationLabel }
+								value={ data.agentAutoMode ? 'skip' : 'ask' }
+								options={ ( [ 'ask', 'skip' ] as const ).map( ( value ) => {
+									const {
+										label,
+										description,
+										icon: Icon,
+									} = getSiteConfirmationOption( value === 'skip' );
+									return { value, label, description, icon: <Icon /> };
+								} ) }
+								onChange={ ( value ) => onChange( { agentAutoMode: value === 'skip' } ) }
+							/>
+						</SettingsRow>
+					) }
+					{ data.confirmChatArchive !== undefined && (
+						<SettingsRow
+							settingId="confirm-chat-archive"
+							title={ __( 'Confirm before archiving chats' ) }
+						>
+							<SettingsToggle
+								label={ __( 'Confirm before archiving chats' ) }
+								checked={ data.confirmChatArchive }
+								onChange={ ( confirmChatArchive ) => onChange( { confirmChatArchive } ) }
+							/>
+						</SettingsRow>
+					) }
 				</SettingsGroup>
 			) }
 			<SidebarSettings />

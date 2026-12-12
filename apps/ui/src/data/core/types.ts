@@ -390,8 +390,8 @@ export interface Connector {
 	// Resolves the absolute filesystem path of a File handle picked or dropped
 	// in the renderer. Returns an empty string when the underlying file lacks
 	// a real path (synthetic blobs, non-Electron environments).
-	getFilePath( file: File ): Promise< string >;
-	downloadChatImage?( url: string ): Promise< Blob | 'too-large' | null >;
+	getFilePath( file: File, signal?: AbortSignal ): Promise< string >;
+	downloadChatImage?( url: string, signal?: AbortSignal ): Promise< Blob | 'too-large' | null >;
 	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
 
 	// Reads a picked Blueprint file (JSON or zip bundle) or path for the add-site preview,
@@ -997,6 +997,8 @@ export interface UserPreferences {
 	// The pinned browser shortcuts, in toolbar order.
 	previewToolbar?: PreviewToolbarAction[];
 	showRecentChats?: boolean;
+	// Absent when the host predates the archive confirmation preference.
+	confirmChatArchive?: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites?: boolean;
 	// Start a stopped local site when a chat message is sent to it.

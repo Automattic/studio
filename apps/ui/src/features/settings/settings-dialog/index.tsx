@@ -37,6 +37,7 @@ import {
 	useSpacefastConnection,
 } from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useSessions } from '@/data/queries/use-sessions';
 import { useSites } from '@/data/queries/use-sites';
 import {
@@ -188,6 +189,7 @@ export function SettingsDialog() {
 	const user = useAuthUser();
 	const signedIn = ! user.isSuccess || !! user.data;
 	const { data: aiSettings } = useAiSettings();
+	const { data: preferences } = useUserPreferences();
 	// Kept while the dialog animates closed.
 	const [ shown, setShown ] = useState< SettingsSectionId >( settings ?? 'general' );
 	if ( settings && settings !== shown ) {
@@ -449,6 +451,7 @@ export function SettingsDialog() {
 		globalSkills,
 		checkpoints,
 		sessionConfirmations: connector.capabilities.sessionConfirmations === true,
+		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
 	};
 	const results = searchSettings( query, scope, {
 		...sectionCapabilities,

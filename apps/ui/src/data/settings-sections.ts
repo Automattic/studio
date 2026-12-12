@@ -241,6 +241,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						__( 'Approve for me' ),
 					],
 				},
+				setting( 'navigate', __( 'Confirm before archiving chats' ), '', 'confirm-chat-archive' ),
 				{
 					...setting(
 						'action',
@@ -746,6 +747,7 @@ export interface SectionCapabilities {
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
 	sessionConfirmations?: boolean;
+	chatArchivePreference?: boolean;
 }
 
 export function getSections(
@@ -758,6 +760,7 @@ export function getSections(
 		globalSkills = true,
 		checkpoints = true,
 		sessionConfirmations = true,
+		chatArchivePreference = true,
 	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
@@ -767,7 +770,8 @@ export function getSections(
 		loopbackSignIn &&
 		globalSkills &&
 		checkpoints &&
-		sessionConfirmations
+		sessionConfirmations &&
+		chatArchivePreference
 	) {
 		return sections;
 	}
@@ -775,7 +779,8 @@ export function getSections(
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
-		( sessionConfirmations || id !== 'site-confirmations' );
+		( sessionConfirmations || id !== 'site-confirmations' ) &&
+		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
 		.map( ( section ) => ( {

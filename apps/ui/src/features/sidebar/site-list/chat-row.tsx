@@ -176,7 +176,7 @@ export function ChatRow( {
 											size="compact"
 											icon={ <ArchiveIcon /> }
 											label={ __( 'Archive chat' ) }
-											onClick={ () => void actions.archive() }
+											onClick={ actions.archive }
 										/>
 									) }
 									<Menu.Root modal={ false }>

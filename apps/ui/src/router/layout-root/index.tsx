@@ -10,6 +10,7 @@ import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { isSettingsSection } from '@/data/settings-sections';
 import { OpenSettingsContext, useOpenSettings } from '@/data/use-open-settings';
 import { SessionUIProvider } from '@/data/use-session-ui';
+import { ArchiveConfirmationProvider } from '@/features/chats';
 import { useAppMenuNavigation } from '@/features/commands';
 import { useAiCreditsPurchaseResult } from '@/features/credits';
 import { FeedbackDialog } from '@/features/feedback';
@@ -149,7 +150,9 @@ function RootLayout() {
 				<DeeplinkListenersReady />
 				<DeletedSiteRedirect />
 				<WapuuWorldMount />
-				<Outlet />
+				<ArchiveConfirmationProvider>
+					<Outlet />
+				</ArchiveConfirmationProvider>
 				<SettingsDialog />
 				<StandaloneProviderConnection />
 				<AddSiteDialog />

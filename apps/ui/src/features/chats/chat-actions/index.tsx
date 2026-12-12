@@ -8,6 +8,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useState, type ReactNode } from 'react';
+import { useArchiveConfirmation } from './archive-confirmation';
 import {
 	useSessionsBusy,
 	useSessionsNeedingInput,
@@ -106,6 +107,7 @@ export function useChatActions(
 ) {
 	const working = useSiteAgentActivity( [ session.id ] ) === 'working';
 	const archiveBlocked = useSessionsBusy( [ session.id ] );
+	const requestArchive = useArchiveConfirmation();
 	const { mutateAsync } = useUpdateSessionMetadata();
 	const leaveArchivedChat = useLeaveArchivedChat( group );
 	const [ renaming, setRenaming ] = useState( false );
@@ -120,11 +122,8 @@ export function useChatActions(
 			}
 		);
 
-	const archive = async () => {
-		if (
-			archiveBlocked ||
-			! ( await update( { archived: true }, __( 'Couldn’t archive the chat' ) ) )
-		) {
+	const archiveChat = async () => {
+		if ( ! ( await update( { archived: true }, __( 'Couldn’t archive the chat' ) ) ) ) {
 			return;
 		}
 		toast.success( __( 'Archived chat' ), {
@@ -140,12 +139,17 @@ export function useChatActions(
 		}
 	};
 
+	const archive = () => {
+		if ( ! archiveBlocked ) {
+			requestArchive( { sessionIds: [ session.id ], archive: archiveChat } );
+		}
+	};
 	const togglePinned = () => togglePin( chatPinKey( session.id ) );
 	const rename = () => setRenaming( true );
 	const shortcuts = useItemShortcuts( {
 		rename,
 		pin: togglePinned,
-		archive: archiveBlocked ? undefined : () => void archive(),
+		archive: archiveBlocked ? undefined : archive,
 	} );
 
 	return {
@@ -200,11 +204,7 @@ export function ChatActionsMenuItems( {
 				</>
 			) : null }
 			<Menu.Separator />
-			<Menu.Item
-				destructive
-				disabled={ actions.archiveBlocked }
-				onClick={ () => void actions.archive() }
-			>
+			<Menu.Item destructive disabled={ actions.archiveBlocked } onClick={ actions.archive }>
 				<ArchiveIcon />
 				{ __( 'Archive' ) }
 				<Menu.Shortcut>{ displayShortcut.primaryShift( 'a' ) }</Menu.Shortcut>

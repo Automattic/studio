@@ -95,6 +95,7 @@ export interface UserPreferences extends ColorTint {
 	// The pinned browser shortcuts, in toolbar order.
 	previewToolbar: PreviewToolbarAction[];
 	showRecentChats: boolean;
+	confirmChatArchive: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites: boolean;
 	// Start a stopped local site when a chat message is sent to it.
@@ -171,6 +172,7 @@ export const userPreferencesPatchSchema = z.object( {
 	sidebarMode: z.enum( SIDEBAR_MODES ).nullish(),
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
+	confirmChatArchive: z.boolean().nullish(),
 	autoCollapseSites: z.boolean().nullish(),
 	autoStartSiteOnChat: z.boolean().nullish(),
 	openChatOnSiteStart: z.boolean().nullish(),
@@ -215,6 +217,7 @@ const STORED_KEYS = [
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
 	[ 'sidebarMode', 'sidebarMode' ],
 	[ 'showRecentChats', 'showRecentChats' ],
+	[ 'confirmChatArchive', 'confirmChatArchive' ],
 	[ 'autoCollapseSites', 'autoCollapseSites' ],
 	[ 'autoStartSiteOnChat', 'autoStartSiteOnChat' ],
 	[ 'openChatOnSiteStart', 'openChatOnSiteStart' ],
@@ -314,6 +317,7 @@ export async function readUserPreferences( {
 		sidebarChatSort,
 		sidebarMode: z.enum( SIDEBAR_MODES ).catch( 'local' ).parse( config.sidebarMode ),
 		showRecentChats: z.boolean().catch( showRecentChats ).parse( config.showRecentChats ),
+		confirmChatArchive: config.confirmChatArchive !== false,
 		autoCollapseSites: z.boolean().catch( autoCollapseSites ).parse( config.autoCollapseSites ),
 		autoStartSiteOnChat: z
 			.boolean()

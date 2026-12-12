@@ -73,6 +73,11 @@ async function bulkMenu( name = 'a' ) {
 	return screen.findByRole( 'menu' );
 }
 
+async function confirmArchive( title = 'Archive 2 chats?' ) {
+	const dialog = await screen.findByRole( 'dialog', { name: title } );
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Archive' } ) );
+}
+
 describe( 'sidebar selection', () => {
 	it( 'creates a section below the group that opened the bulk menu and toggles it off', async () => {
 		const { connector } = await setup( { pins: [ 'site:two' ], recent: true } );
@@ -248,6 +253,7 @@ describe( 'sidebar selection', () => {
 		select( 'b', 'two' );
 		const menu = await bulkMenu();
 		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /Archive/ } ) );
+		await confirmArchive();
 		await waitFor( () => expect( getVisibleToasts() ).toHaveLength( 1 ) );
 		expect( selected() ).toEqual( [ 'chat:b', 'site:two' ] );
 		await waitFor( () => expect( history.location.pathname ).not.toBe( '/sessions/a' ) );
@@ -275,6 +281,7 @@ describe( 'sidebar selection', () => {
 		select( 'b', 'two' );
 		const menu = await bulkMenu();
 		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /Archive/ } ) );
+		await confirmArchive();
 		await waitFor( () =>
 			expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
 				title: 'Couldn’t update 2 of 2 chats',
@@ -289,6 +296,7 @@ describe( 'sidebar selection', () => {
 		select( 'b', 'two' );
 		const menu = await bulkMenu();
 		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: 'Archive 2 chats' } ) );
+		await confirmArchive();
 		await waitFor( () =>
 			expect( getVisibleToasts().map( ( toast ) => toast.title ) ).toContain( 'Archived chats' )
 		);
@@ -328,6 +336,7 @@ describe( 'sidebar selection', () => {
 		expect( within( menu ).getByRole( 'menuitem', { name: /Archive 2 chats/ } ) ).toBeVisible();
 		expect( within( menu ).getByRole( 'menuitem', { name: /Delete 2 sites/ } ) ).toBeVisible();
 		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /Archive 2 chats/ } ) );
+		await confirmArchive();
 		await waitFor( () => expect( selected() ).toEqual( [ 'site:one', 'site:two' ] ) );
 		expect( connector.deleteSite ).not.toHaveBeenCalled();
 		expect( connector.updateSessionMetadata ).toHaveBeenCalledTimes( 2 );
@@ -431,6 +440,7 @@ describe( 'sidebar selection', () => {
 		const menu = await screen.findByRole( 'menu' );
 		expect( within( menu ).getByRole( 'menuitem', { name: /Delete 1 site/ } ) ).toBeVisible();
 		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /Archive 1 chat/ } ) );
+		await confirmArchive( 'Archive chat?' );
 		await waitFor( () =>
 			expect( connector.updateSessionMetadata ).toHaveBeenCalledExactlyOnceWith( 'a', {
 				archived: true,

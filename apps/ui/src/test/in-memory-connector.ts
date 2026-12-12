@@ -1,5 +1,8 @@
 import { applyPinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
-import { DEFAULT_PREVIEW_TOOLBAR } from '@studio/common/lib/user-settings/preferences';
+import {
+	DEFAULT_PREVIEW_TOOLBAR,
+	getDefaultSidebarChatSort,
+} from '@studio/common/lib/user-settings/preferences';
 import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AGENT_APP_IDS } from '@studio/common/lib/agent-apps';
@@ -7,6 +10,9 @@ import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	applySidebarSiteOrder,
+	applySidebarChatOrder,
+	withSidebarSectionSorts,
+	applyWorkspaceSiteOrder,
 	applySidebarSectionChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import { SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
@@ -373,6 +379,9 @@ export function createInMemoryConnector(
 		addRemoteSite: async () => {},
 		removeRemoteSite: async () => {},
 		connectRemoteSite: async () => {},
+		activateRemoteSite: async () => {
+			throw new Error( 'Mock site activation to use it in this test.' );
+		},
 		runSitesAction: async ( _provider, action ) => {
 			throw new Error( `The ${ action } action is not faked` );
 		},
@@ -438,6 +447,7 @@ export function createInMemoryConnector(
 			const summary = makeSession( {
 				...source.summary,
 				id: `session-${ nextId++ }`,
+				skipConfirmations: undefined,
 				title: undefined,
 			} );
 			const entries = source.entries.slice(
@@ -477,7 +487,17 @@ export function createInMemoryConnector(
 		answerAgentQuestion: async () => {},
 		onAgentEvent: subscribe( 'onAgentEvent' ),
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
-		getUserPreferences: async () => state.preferences,
+		getUserPreferences: async () => ( {
+			...state.preferences,
+			sidebarSections: state.preferences.sidebarSections
+				? withSidebarSectionSorts(
+						state.preferences.sidebarSections,
+						state.preferences.sidebarSiteSort ?? 'manual',
+						state.preferences.sidebarChatSort ??
+							getDefaultSidebarChatSort( state.preferences.sidebarChatOrder ?? {} )
+				  )
+				: undefined,
+		} ),
 		setUserPreferences: async ( {
 			sidebarSectionChange,
 			sidebarLiveSectionChange,
@@ -487,6 +507,20 @@ export function createInMemoryConnector(
 			...partial
 		} ) => {
 			const preferences = { ...state.preferences, ...partial };
+			if (
+				preferences.sidebarSections &&
+				( 'sidebarSiteSort' in partial ||
+					'sidebarChatSort' in partial ||
+					sidebarSectionChange?.type === 'reorderSite' ||
+					sidebarSectionChange?.type === 'reorderChats' )
+			) {
+				preferences.sidebarSections = withSidebarSectionSorts(
+					preferences.sidebarSections,
+					state.preferences.sidebarSiteSort ?? 'manual',
+					state.preferences.sidebarChatSort ??
+						getDefaultSidebarChatSort( state.preferences.sidebarChatOrder ?? {} )
+				);
+			}
 			if ( pinnedModelChange && preferences.pinnedModels )
 				preferences.pinnedModels = applyPinnedModelChange(
 					preferences.pinnedModels,
@@ -518,18 +552,38 @@ export function createInMemoryConnector(
 			const sections = preferences.sidebarSections ?? [];
 			const pins = preferences.sidebarPins ?? [];
 			if ( sidebarSectionChange?.type === 'reorderSite' ) {
+				const sort = sections.find( ( section ) => section.id === sidebarSectionChange.sectionId )
+					?.siteSort;
+				const manual = ( sort ?? preferences.sidebarSiteSort ?? 'manual' ) === 'manual';
+				if ( sidebarSectionChange.workspaceOrder ) {
+					state.preferences = {
+						...preferences,
+						...applyWorkspaceSiteOrder(
+							sections,
+							pins,
+							preferences.sidebarSiteOrder,
+							sidebarSectionChange,
+							manual
+						),
+					};
+					return;
+				}
 				const sites = state.sites.map( ( site ) => ( { ...site } ) );
 				Object.assign(
 					preferences,
-					applySidebarSiteOrder(
-						sites,
-						sections,
-						pins,
-						sidebarSectionChange,
-						preferences.sidebarSiteSort !== 'status'
-					)
+					applySidebarSiteOrder( sites, sections, pins, sidebarSectionChange, manual )
 				);
 				state.sites = sites;
+			} else if ( sidebarSectionChange?.type === 'reorderChats' ) {
+				Object.assign(
+					preferences,
+					applySidebarChatOrder(
+						sections,
+						pins,
+						preferences.sidebarChatOrder ?? {},
+						sidebarSectionChange
+					)
+				);
 			} else if ( sidebarSectionChange ) {
 				Object.assign(
 					preferences,
@@ -665,6 +719,7 @@ export function createInMemoryConnector(
 		...overrides,
 		capabilities: {
 			nativeFolderPicker: true,
+			sessionConfirmations: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
@@ -672,6 +727,9 @@ export function createInMemoryConnector(
 			interactiveTour: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
+			sidebarSectionSort: true,
+			sidebarSiteOrder: true,
+			siteActivation: true,
 			globalSkills: true,
 			skillEditing: true,
 			checkpoints: true,

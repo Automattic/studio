@@ -121,7 +121,7 @@ export function SiteStatusButton( {
 						{ canStopStart && <SquareIcon className={ styles.cancelStartIcon } /> }
 					</>
 				) : visualRunning ? (
-					<SquareIcon />
+					<SquareIcon className={ styles.stopSiteIcon } />
 				) : (
 					<PlayIcon size={ 14 } />
 				)

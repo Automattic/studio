@@ -11,6 +11,7 @@ import {
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import { getSitePublishStatus as getPublishStatus } from '@studio/common/sites/publish-status';
 import {
+	activateRemoteSite as activateProviderSite,
 	getSiteCreationVisibility as readCreationVisibility,
 	getSiteVisibility as readVisibility,
 	setSiteVisibility as writeVisibility,
@@ -66,6 +67,15 @@ export async function listAccountSites(
 	provider: string
 ): Promise< ProviderSites[ SitesProviderId ][] > {
 	return listProviderAccountSites( getProviderServices( parseProvider( provider ) ) );
+}
+
+export async function activateRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number,
+	step: unknown
+) {
+	return activateProviderSite( getProviderServices( parseProvider( provider ) ), id, step );
 }
 
 export async function connectRemoteSite(

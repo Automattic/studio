@@ -215,7 +215,9 @@ You need:
 
 - An OpenSSH client (`ssh`) on your computer. On Windows, add it in **Settings → System → Optional features** if it isn’t installed.
 - Key-based SSH access to the server so `ssh <host>` connects in a terminal without prompting for a password (load passphrase-protected keys in `ssh-agent`).
-- PHP and a POSIX shell on the server. Multisite networks aren’t supported yet.
+- PHP and a POSIX shell on the server.
+
+You can connect a multisite network to preview its main site and chat with its agents, if available. You can’t push to or pull from the network.
 
 To connect an existing site over SSH:
 

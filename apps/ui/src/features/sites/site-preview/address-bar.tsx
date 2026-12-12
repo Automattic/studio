@@ -9,6 +9,7 @@ import {
 	type CommandGroup,
 } from '@studio/ds';
 import {
+	CloudIcon,
 	DatabaseIcon,
 	DesignSystemIcon,
 	ExternalLinkIcon,
@@ -367,7 +368,7 @@ export function PreviewAddressBar( {
 			items: recentLocations.map( ( recent ) => ( {
 				value: `recent:${ recent.path }`,
 				label: recent.title || recent.label,
-				icon: remote ? GlobeIcon : realmIcons[ getPreviewRealm( recent.path ) ],
+				icon: remote ? CloudIcon : realmIcons[ getPreviewRealm( recent.path ) ],
 				trailing: recent.title ? (
 					<span className={ styles.recentUrl }>
 						— { recent.label.replace( /^https?:\/\//, '' ) }

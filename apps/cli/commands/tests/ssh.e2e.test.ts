@@ -150,6 +150,20 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
 	} );
 
+	it( 'runs WP-CLI on the connected server, named by its address or URL', TEST, async () => {
+		const remoteWp = ( site: string, ...args: string[] ) =>
+			runCli( [ 'wp', '--remote-site', site, ...args ], env );
+		expect( await remoteWp( REMOTE_SITE, 'option', 'get', 'home' ) ).toMatchObject( {
+			code: 0,
+			stdout: 'http://acme.test\n',
+		} );
+		await remoteWp( 'ssh:acme.test', 'post', 'create', '--post_title=Remote WP-CLI' );
+		expect( onServer( 'acme-posts' ) ).toContain( 'Remote WP-CLI' );
+		const missing = await remoteWp( 'ssh:acme.test', 'option', 'get', 'missing' );
+		expect( missing.code ).toBe( 1 );
+		expect( missing.stderr ).toContain( "Could not get 'missing' option" );
+	} );
+
 	it( 'lets the agent change the live site with WP-CLI and its files', TEST, async () => {
 		const live = ( await getProviderServices( 'ssh' ).sites!.openLive!( undefined, {
 			id: 'acme:/var/www/html',

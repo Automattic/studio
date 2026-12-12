@@ -94,10 +94,12 @@ function RemoteSiteCard( {
 	);
 }
 
-function SshConnectPanel( {
+export function SshConnectPanel( {
+	description,
 	onConnect,
 }: {
-	onConnect: ( site: ProviderSites[ SitesProviderId ] ) => void;
+	description?: string;
+	onConnect: ( site: ProviderSites[ SitesProviderId ] ) => Promise< void > | void;
 } ) {
 	const form = useRef< HTMLDivElement | null >( null );
 	const focusForm = useCallback( ( container: HTMLDivElement | null ) => {
@@ -111,8 +113,9 @@ function SshConnectPanel( {
 		<div className={ styles.sshPage } ref={ focusForm }>
 			<ConnectSiteForm
 				provider="ssh"
+				description={ description }
 				onSite={ ( site ) => {
-					if ( form.current ) onConnect( site );
+					if ( form.current ) return onConnect( site );
 				} }
 			/>
 		</div>

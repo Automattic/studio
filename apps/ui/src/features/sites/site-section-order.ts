@@ -1,4 +1,4 @@
-export const mainSiteGroupId = ( live: boolean ) => ( live ? 'remote' : 'sites' );
+export const mainSiteGroupId = 'sites';
 export const customGroupId = ( sectionId: string ) => `custom-${ sectionId }`;
 
 export function getSiteGroupIds( defaultIds: string[], groupOrder: string[] = [] ) {

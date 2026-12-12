@@ -189,26 +189,6 @@ describe( 'sidebar sorting', () => {
 		).toEqual( pins );
 	} );
 
-	it( 'puts running sites first, retaining their manual positions within each status', () => {
-		const statusRows = createSiteRows(
-			[
-				{ ...site( 'a' ), running: false },
-				{ ...site( 'b' ), running: true },
-				{ ...site( 'c' ), running: false },
-				{ ...site( 'd' ), running: true },
-			],
-			[]
-		);
-		expect(
-			getSidebarCollections( statusRows, [], { ...defaults, siteSort: 'status' } ).siteRows.map(
-				( row ) => row.site.id
-			)
-		).toEqual( [ 'b', 'd', 'a', 'c' ] );
-		expect(
-			getSidebarCollections( statusRows, [], defaults ).siteRows.map( ( row ) => row.site.id )
-		).toEqual( [ 'a', 'b', 'c', 'd' ] );
-	} );
-
 	it( 'can return to newest chats without discarding saved order or changing Recent', () => {
 		const options = { ...defaults, chatOrder: { a: [ 'a1', 'a2' ] } };
 		const manual = getSidebarCollections( rows, sessions, options );

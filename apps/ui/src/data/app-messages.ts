@@ -28,6 +28,8 @@ type ToastInput = {
 	durationMs?: number;
 	dismissible?: boolean;
 	processing?: boolean;
+	// Runs when the person dismisses the notice, not when it expires, is cleared or its action resolves it.
+	onDismiss?: () => void;
 };
 
 export type ToastMessage = {
@@ -40,6 +42,7 @@ export type ToastMessage = {
 	durationMs: number;
 	dismissible?: boolean;
 	processing?: boolean;
+	onDismiss?: () => void;
 	// The renderer removes the toast and promotes the queue after its exit.
 	leaving?: boolean;
 	// True while the action runs; it can't be clicked again until it fails.
@@ -192,6 +195,7 @@ export function showToast( input: ToastInput ): string {
 		actionPending: input.action && pendingActions.has( input.action ) ? true : undefined,
 		dismissible: input.dismissible,
 		processing: input.processing,
+		onDismiss: input.onDismiss,
 		durationMs:
 			input.durationMs ?? ( intent === 'error' || intent === 'warning' ? 0 : DEFAULT_TOAST_TTL_MS ),
 	};
@@ -225,10 +229,12 @@ export function showToast( input: ToastInput ): string {
 
 export function dismissToast( id: string ): void {
 	const target = [ ...visible, ...queued ].find( ( toast ) => toast.id === id );
-	if ( target?.dismissible === false ) return;
+	// The renderer closes a leaving notice after the store already removed it (expiry, clear or action).
+	if ( target?.dismissible === false || target?.leaving ) return;
 	cancelDelayedToast( id );
 	if ( target?.processing ) dismissedProcessingNotices.add( id );
 	beginToastExit( id );
+	target?.onDismiss?.();
 }
 
 // Programmatic completion also releases a dismissed operation for its next run.

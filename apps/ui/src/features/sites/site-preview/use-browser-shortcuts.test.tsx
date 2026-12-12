@@ -38,7 +38,7 @@ it( 'routes to settings while the settings dialog is open', async () => {
 	);
 	await user.click( await screen.findByRole( 'tab', { name: 'Appearance' } ) );
 	await waitFor( () => expect( history.location.search ).toContain( 'appearance' ) );
-	fireEvent.keyDown( screen.getByRole( 'textbox', { name: 'Search settings' } ), {
+	fireEvent.keyDown( screen.getByRole( 'combobox', { name: 'Search settings' } ), {
 		key: '[',
 		ctrlKey: true,
 	} );

@@ -13,9 +13,9 @@ async function renderSearch( section = 'keyboard', signedIn = true ) {
 	} );
 	const site = await screen.findByRole( 'tab', { name: 'Site' } );
 	await waitFor( () => expect( site ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
-	const input = screen.getByRole( 'textbox', { name: 'Search settings' } );
+	const input = screen.getByRole( 'combobox', { name: 'Search settings' } );
 	const matches = () =>
-		within( screen.getByRole( 'tablist', { name: 'Matching settings' } ) ).getAllByRole( 'tab' );
+		within( screen.getByRole( 'listbox', { name: 'Matching settings' } ) ).getAllByRole( 'option' );
 	const section_ = () => new URLSearchParams( view.history.location.search ).get( 'settings' );
 	return { ...view, input, matches, section: section_ };
 }
@@ -42,21 +42,50 @@ describe( 'Settings search', () => {
 			expect( matches().map( ( tab ) => tab.textContent ) ).toEqual(
 				found.map( ( tab ) => tab.textContent )
 			);
-			fireEvent.click( screen.getByRole( 'tab', { name: 'Reset appearance' } ) );
+			fireEvent.click( screen.getByRole( 'option', { name: 'Reset appearance' } ) );
 			await waitFor( () => expect( section() ).toBe( 'appearance' ) );
 			expect( input ).toHaveValue( 'reset' );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Clear search' } ) );
 			expect( input ).toHaveValue( '' );
+			expect( input ).toHaveFocus();
 			expect( screen.getByRole( 'tab', { name: 'General' } ) ).toBeVisible();
 		}
 	);
+
+	it( 'announces the destination picked with the arrow keys and Enter', async () => {
+		const { input, section } = await renderSearch();
+		input.focus();
+		fireEvent.change( input, { target: { value: 'reset' } } );
+		fireEvent.keyDown( input, { key: 'ArrowDown' } );
+		const option = screen.getByRole( 'option', { name: 'Reset appearance', selected: true } );
+		expect( input ).toHaveAttribute( 'aria-activedescendant', option.id );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await waitFor( () => expect( section() ).toBe( 'appearance' ) );
+		expect( screen.getByText( 'Showing Reset appearance in Appearance.' ) ).toHaveAttribute(
+			'role',
+			'status'
+		);
+		expect( input ).toHaveFocus();
+	} );
+
+	it( 'offers the Previews sign-in destination when signed out', async () => {
+		const { input, section } = await renderSearch( 'general', false );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'tab', { name: 'Usage' } ) ).not.toBeInTheDocument()
+		);
+		fireEvent.change( input, { target: { value: 'Preview sites' } } );
+		expect( screen.queryByRole( 'option', { name: 'Preview sites' } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'option', { name: 'Previews' } ) );
+		await waitFor( () => expect( section() ).toBe( 'sharing' ) );
+		expect( await screen.findByText( 'Share your WordPress' ) ).toBeVisible();
+	} );
 
 	it.each( [ 'AI providers', 'Pinned', 'Pinned models', 'Effort' ] )(
 		'opens Models from the search term %s',
 		async ( query ) => {
 			const { input, section } = await renderSearch();
 			fireEvent.change( input, { target: { value: query } } );
-			fireEvent.click( screen.getByRole( 'tab', { name: 'Models' } ) );
+			fireEvent.click( screen.getByRole( 'option', { name: 'Models' } ) );
 			await waitFor( () => expect( section() ).toBe( 'providers' ) );
 			const group = await screen.findByRole( 'group', { name: 'Available model providers' } );
 			expect( group ).not.toHaveAttribute( 'data-settings-match' );
@@ -71,7 +100,7 @@ describe( 'Settings search', () => {
 			[ 'Image generation provider', 'providers', 'default-image-provider' ],
 		] ) {
 			fireEvent.change( input, { target: { value: title } } );
-			fireEvent.click( await screen.findByRole( 'tab', { name: title } ) );
+			fireEvent.click( await screen.findByRole( 'option', { name: title } ) );
 			await waitFor( () => expect( section() ).toBe( tab ) );
 			await waitFor( () => expect( row( id ) ).toHaveAttribute( 'data-settings-match' ) );
 		}
@@ -82,7 +111,7 @@ describe( 'Settings search', () => {
 		await screen.findByRole( 'group', { name: 'Available model providers' } );
 		for ( const title of [ 'Chat provider', 'Image generation provider' ] ) {
 			fireEvent.change( input, { target: { value: title } } );
-			expect( screen.queryByRole( 'tab', { name: title } ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'option', { name: title } ) ).not.toBeInTheDocument();
 		}
 	} );
 
@@ -101,7 +130,7 @@ describe( 'Settings search', () => {
 			timeout: 4000,
 		} );
 		expect( input ).toHaveFocus();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Interface theme' } ) );
+		fireEvent.click( screen.getByRole( 'option', { name: 'Interface theme' } ) );
 		await waitFor( () => expect( field ).toHaveAttribute( 'data-settings-match' ) );
 		unmount();
 		expect( field ).not.toHaveAttribute( 'data-settings-match' );
@@ -119,7 +148,7 @@ describe( 'Settings search', () => {
 		const { input, section } = await renderSearch( start );
 		fireEvent.change( input, { target: { value: query } } );
 		expect(
-			screen.queryByRole( 'tablist', { name: 'Matching settings' } )
+			screen.queryByRole( 'listbox', { name: 'Matching settings' } )
 		).not.toBeInTheDocument();
 		expect( screen.getByText( 'No settings found.' ) ).toHaveAttribute( 'role', 'status' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
@@ -129,7 +158,7 @@ describe( 'Settings search', () => {
 	it( 'finds the WordPress.com account in General settings', async () => {
 		const { input, section } = await renderSearch();
 		fireEvent.change( input, { target: { value: 'WordPress.com account' } } );
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'WordPress.com account' } ) );
+		fireEvent.click( await screen.findByRole( 'option', { name: 'WordPress.com account' } ) );
 		await waitFor( () => expect( section() ).toBe( 'general' ) );
 		await waitFor( () =>
 			expect( row( 'wpcom-account' ) ).toHaveAttribute( 'data-settings-match' )
@@ -148,16 +177,18 @@ describe( 'Settings search', () => {
 	it( 'finds the CLI toggle instead of its fieldset title', async () => {
 		const { input, section } = await renderSearch();
 		fireEvent.change( input, { target: { value: 'CLI' } } );
-		expect( screen.queryByRole( 'tab', { name: 'WordPress Studio CLI' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Enable the CLI in your terminal' } ) );
+		expect(
+			screen.queryByRole( 'option', { name: 'WordPress Studio CLI' } )
+		).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'option', { name: 'Enable the CLI in your terminal' } ) );
 		await waitFor( () => expect( section() ).toBe( 'general' ) );
 	} );
 
 	it( 'finds the custom domain toggle instead of its heading', async () => {
 		const { input, section } = await renderSearch( 'php' );
 		fireEvent.change( input, { target: { value: 'local domain' } } );
-		expect( screen.queryByRole( 'tab', { name: /^Local domain/ } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Use custom domain' } ) );
+		expect( screen.queryByRole( 'option', { name: /^Local domain/ } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'option', { name: 'Use custom domain' } ) );
 		await waitFor( () => expect( section() ).toBe( 'site' ) );
 	} );
 
@@ -165,7 +196,7 @@ describe( 'Settings search', () => {
 		const { input, section } = await renderSearch( 'php' );
 		for ( const label of [ 'Username', 'Password', 'Email' ] ) {
 			fireEvent.change( input, { target: { value: label } } );
-			fireEvent.click( screen.getByRole( 'tab', { name: label } ) );
+			fireEvent.click( screen.getByRole( 'option', { name: label } ) );
 			await waitFor( () => expect( section() ).toBe( 'site' ) );
 		}
 	} );
@@ -173,10 +204,10 @@ describe( 'Settings search', () => {
 	it( 'finds controls by description and combines label and description words', async () => {
 		const { input, section } = await renderSearch();
 		fireEvent.change( input, { target: { value: 'coding standards' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Use custom instructions' } ) );
+		fireEvent.click( screen.getByRole( 'option', { name: 'Use custom instructions' } ) );
 		await waitFor( () => expect( section() ).toBe( 'instructions' ) );
 		fireEvent.change( input, { target: { value: 'default directory' } } );
-		expect( screen.getByRole( 'tab', { name: 'Default site folder' } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'option', { name: 'Default site folder' } ) ).toBeInTheDocument();
 		fireEvent.change( input, { target: { value: 'folder creates' } } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () => expect( section() ).toBe( 'general' ) );
@@ -200,8 +231,8 @@ describe( 'Settings search', () => {
 	it( 'finds reset appearance within its section and opens that section', async () => {
 		const { input, section } = await renderSearch();
 		fireEvent.change( input, { target: { value: 'appearance' } } );
-		expect( screen.queryByRole( 'tab', { name: /^Usage/ } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Reset appearance' } ) );
+		expect( screen.queryByRole( 'option', { name: /^Usage/ } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'option', { name: 'Reset appearance' } ) );
 		await waitFor( () => expect( section() ).toBe( 'appearance' ) );
 	} );
 

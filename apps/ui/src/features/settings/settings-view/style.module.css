@@ -516,7 +516,7 @@
 	gap: var( --band-gap );
 	margin-inline-start: var( --space-2 );
 }
-.pinnedModelRow:has( [data-model-handle] ) > .modelActions > button {
+.pinnedModelRow:has( [data-model-handle] ) > .modelActions > button:not( .pinnedModelMenu ) {
 	--button-hover-background: transparent;
 }
 .pinnedModels[data-reordering] .modelActions {

@@ -1,10 +1,15 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 
 const mac = () => /Mac|iPhone|iPad/.test( navigator.platform );
 const primary = () => ( { metaKey: mac(), ctrlKey: ! mac() } );
+
+afterEach( () => {
+	act( () => setCommandPaletteOpen( false ) );
+} );
 
 async function renderDialog( section = 'general' ) {
 	const view = renderApp( {
@@ -38,7 +43,7 @@ describe( 'Shared settings dialog', () => {
 	it( 'opens the command palette through the Settings guard when clean', async () => {
 		await renderDialog();
 		const dialog = screen.getByRole( 'dialog', { name: 'Settings' } );
-		fireEvent.keyDown( within( dialog ).getByRole( 'textbox', { name: 'Search settings' } ), {
+		fireEvent.keyDown( within( dialog ).getByRole( 'combobox', { name: 'Search settings' } ), {
 			key: 'k',
 			code: 'KeyK',
 			...primary(),
@@ -48,4 +53,41 @@ describe( 'Shared settings dialog', () => {
 		);
 		expect( await screen.findByRole( 'dialog', { name: 'Command palette' } ) ).toBeVisible();
 	} );
+
+	it.each( [ 'section tab', 'search result', 'settings history' ] )(
+		'guards a skill draft when navigating via %s',
+		async ( source ) => {
+			await renderDialog();
+			fireEvent.click( screen.getByRole( 'tab', { name: 'Skills' } ) );
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Add skill' } ) );
+			fireEvent.change( screen.getByRole( 'textbox', { name: 'Name' } ), {
+				target: { value: 'Seasonal lookbook' },
+			} );
+			const leave = () => {
+				if ( source === 'section tab' ) {
+					fireEvent.click( screen.getByRole( 'tab', { name: 'General' } ) );
+				} else if ( source === 'search result' ) {
+					const search = screen.getByRole( 'combobox', { name: 'Search settings' } );
+					fireEvent.change( search, { target: { value: 'Language' } } );
+					fireEvent.keyDown( search, { key: 'Enter' } );
+				} else {
+					fireEvent.click( screen.getByRole( 'button', { name: 'Back in settings' } ) );
+				}
+			};
+			leave();
+			const confirmation = await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } );
+			fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Cancel' } ) );
+			expect( await screen.findByRole( 'textbox', { name: 'Name' } ) ).toHaveValue(
+				'Seasonal lookbook'
+			);
+			leave();
+			fireEvent.click(
+				within( await screen.findByRole( 'alertdialog' ) ).getByRole( 'button', {
+					name: 'Discard changes',
+				} )
+			);
+			expect( await screen.findByRole( 'heading', { name: 'General' } ) ).toBeVisible();
+			expect( screen.queryByRole( 'form', { name: 'New skill' } ) ).not.toBeInTheDocument();
+		}
+	);
 } );

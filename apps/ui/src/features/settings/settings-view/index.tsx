@@ -29,6 +29,7 @@ import { useSites } from '@/data/queries/use-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
+import { getAppSettingLabels } from '@/data/settings-sections';
 import {
 	getSiteConfirmationOption,
 	getSiteConfirmationSettingLabel,
@@ -198,6 +199,7 @@ function PreferencesPanel( {
 	const connector = useConnector();
 	const locale = useUserLocale();
 	const confirmationLabel = getSiteConfirmationSettingLabel();
+	const labels = getAppSettingLabels();
 	return (
 		<div className={ styles.preferencesPanel }>
 			<AccountSection />
@@ -261,9 +263,9 @@ function PreferencesPanel( {
 			</SettingsGroup>
 			{ connector.capabilities.localMachine && (
 				<SettingsGroup title={ __( 'Default apps' ) }>
-					<SettingsRow settingId="code-editor" title={ __( 'Code editor' ) }>
+					<SettingsRow settingId="code-editor" title={ labels.codeEditor }>
 						<SettingsSelect
-							label={ __( 'Code editor' ) }
+							label={ labels.codeEditor }
 							value={ data.editor }
 							wrapLabel
 							options={ appElements(
@@ -276,9 +278,9 @@ function PreferencesPanel( {
 							onChange={ ( editor ) => onChange( { editor } ) }
 						/>
 					</SettingsRow>
-					<SettingsRow settingId="browser" title={ __( 'Browser' ) }>
+					<SettingsRow settingId="browser" title={ labels.browser }>
 						<SettingsSelect
-							label={ __( 'Browser' ) }
+							label={ labels.browser }
 							value={ data.browser }
 							wrapLabel
 							options={ [
@@ -295,9 +297,9 @@ function PreferencesPanel( {
 							onChange={ ( browser ) => onChange( { browser } ) }
 						/>
 					</SettingsRow>
-					<SettingsRow settingId="terminal" title={ __( 'Terminal' ) }>
+					<SettingsRow settingId="terminal" title={ labels.terminal }>
 						<SettingsSelect
-							label={ __( 'Terminal' ) }
+							label={ labels.terminal }
 							value={ data.terminal === DEFAULT_TERMINAL ? UNSET : data.terminal }
 							wrapLabel
 							options={ appElements(
@@ -550,6 +552,7 @@ export function AppearanceSettings() {
 		return <SettingsLoadState loadFailed={ loadFailed } onRetry={ retry } />;
 	}
 	const tint = getColorTint( saved );
+	const { resetAppearance: resetLabel } = getAppSettingLabels();
 	return (
 		<div className={ styles.preferencesPanel }>
 			{ saveError || savePreferences.isError || resetAppearance.isError ? (
@@ -568,14 +571,14 @@ export function AppearanceSettings() {
 				</SettingsRow>
 				<ColorTintSettings tint={ tint } onCommit={ savePreferences.mutateAsync } />
 				<SettingsRow
-					title={ __( 'Reset appearance' ) }
+					title={ resetLabel }
 					description={ __( 'Reset the theme, accent color, intensity, and contrast.' ) }
 				>
 					<Button
 						disabled={ isDefaultColorTint( tint ) && data.colorScheme === 'system' }
 						onClick={ resetAppearance.reset }
 					>
-						{ __( 'Reset' ) }
+						{ resetLabel }
 					</Button>
 				</SettingsRow>
 			</SettingsGroup>

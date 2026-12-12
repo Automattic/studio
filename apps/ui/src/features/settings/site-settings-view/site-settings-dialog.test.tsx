@@ -250,10 +250,10 @@ describe( 'site settings', () => {
 	it( 'navigates from sidebar search to PHP version and saves the change', async () => {
 		const { connector } = setup();
 		await siteName();
-		const search = screen.getByRole( 'textbox', { name: 'Search settings' } );
+		const search = screen.getByRole( 'combobox', { name: 'Search settings' } );
 		fireEvent.change( search, { target: { value: 'PHP version' } } );
 		expect( screen.queryByRole( 'combobox', { name: 'PHP version' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'PHP version' } ) );
+		fireEvent.click( screen.getByRole( 'option', { name: 'PHP version' } ) );
 		await choose( 'PHP version', '8.4' );
 		expect( search ).toBeEnabled();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );

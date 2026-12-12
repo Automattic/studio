@@ -145,6 +145,24 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 
 function getStudioSections( signedIn: boolean ): Section[] {
 	const labels = getAppSettingLabels();
+	const previewSettings = [
+		{
+			...setting(
+				'section',
+				__( 'Preview links' ),
+				__( 'Share a temporary copy of your local site with anyone.' ),
+				'preview-sites'
+			),
+			aliases: [ __( 'Snapshots' ), __( 'Sharing previews on WordPress.com' ) ],
+		},
+		setting(
+			'navigate',
+			__( 'Preview sites' ),
+			__( 'Track your preview site usage.' ),
+			'preview-site-usage'
+		),
+		setting( 'section', __( 'Live previews' ) ),
+	];
 	const sections: Section[] = [
 		{
 			command: 'settings',
@@ -540,29 +558,10 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				__( 'Sharing' ),
 				...( signedIn
 					? []
-					: [ __( 'Preview sites' ), __( 'Preview links' ), __( 'Live previews' ) ] ),
+					: previewSettings.flatMap( ( { title, aliases } ) => [ title, ...( aliases ?? [] ) ] ) ),
 			],
 			icon: ShareIcon,
-			settings: signedIn
-				? [
-						{
-							...setting(
-								'section',
-								__( 'Preview links' ),
-								__( 'Share a temporary copy of your local site with anyone.' ),
-								'preview-sites'
-							),
-							aliases: [ __( 'Snapshots' ), __( 'Sharing previews on WordPress.com' ) ],
-						},
-						setting(
-							'navigate',
-							__( 'Preview sites' ),
-							__( 'Track your preview site usage.' ),
-							'preview-site-usage'
-						),
-						setting( 'section', __( 'Live previews' ) ),
-				  ]
-				: [],
+			settings: signedIn ? previewSettings : [],
 		},
 		{
 			id: 'skills',

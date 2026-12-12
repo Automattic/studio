@@ -65,6 +65,7 @@ import {
 } from '@/features/settings/settings-view';
 import { SiteSettingsForm } from '@/features/settings/site-settings-view';
 import { readLastVisited } from '@/features/sidebar';
+import { isImeComposing } from '@/lib/keyboard';
 import { ProviderSignIn } from '../provider-sign-in';
 import { ProviderSignInContext, SettingsDialogContext, SettingsLinkContext } from './context';
 import { SiteAgentFiles } from './site-agent-files';
@@ -73,7 +74,7 @@ import { SiteSkillsLibrary } from './site-skills-library';
 import styles from './style.module.css';
 import type { SiteSettingsSectionId } from './context';
 import type { SkillDraft } from '@/data/core';
-import type { SearchResult, SettingsScope, SettingsSectionId } from '@/data/settings-sections';
+import type { SettingsScope, SettingsSectionId } from '@/data/settings-sections';
 import type { SpacefastConnectControl } from '@/features/settings/settings-view/spacefast-provider-row';
 
 const SITE_FORM_SECTIONS: SettingsSectionId[] = [ 'site', 'development' ];
@@ -245,7 +246,8 @@ export function SettingsDialog() {
 	const panelTitle = useRef< HTMLSpanElement >( null );
 	// The setting to reveal, by link id or title.
 	const [ target, setTarget ] = useState< { id: string; focus: boolean } | null >( null );
-	const [ dirty, setDirty ] = useState( false );
+	const [ siteDirty, setSiteDirty ] = useState( false );
+	const [ skillDirty, setSkillDirty ] = useState( false );
 	const [ discardExit, setDiscardExit ] = useState< ( () => void ) | null >( null );
 	const [ showingSpacefast, setShowingSpacefast ] = useState( false );
 	const restoreProviderFocus = useRef< string | null >( null );
@@ -349,7 +351,7 @@ export function SettingsDialog() {
 			} );
 		};
 		setTarget( null );
-		if ( next !== section && dirty && ( section === 'skills' || section === 'site-skills' ) ) {
+		if ( next !== section && skillDirty ) {
 			confirmExit( navigateToSection );
 		} else {
 			navigateToSection();
@@ -388,7 +390,7 @@ export function SettingsDialog() {
 
 	// Keep the form mounted while confirming so cancellation preserves its draft.
 	const close = () => {
-		if ( dirty ) {
+		if ( siteDirty || skillDirty ) {
 			confirmExit( closeNow );
 			return;
 		}
@@ -494,21 +496,20 @@ export function SettingsDialog() {
 	} );
 	const searching = !! query.trim();
 	const resultsLabel = __( 'Matching settings' );
-	const resultGroups = [
-		{
-			label: resultsLabel,
-			items: results.map( ( item, index ) => ( {
-				value: String( index ),
-				label: item.setting?.title ?? item.section.label,
-				ariaDescription:
-					item.scope === 'site' ? __( 'Site settings' ) : __( 'WordPress Studio settings' ),
-				icon: item.section.icon,
-				trailing: (
-					<TabsScopeLabel>{ item.scope === 'site' ? __( 'Site' ) : __( 'App' ) }</TabsScopeLabel>
-				),
-			} ) ),
-		},
-	];
+	const resultItems = results.map( ( result ) => ( {
+		result,
+		value: `${ result.scope }:${ result.section.id }:${ encodeURIComponent(
+			result.setting?.id ?? result.setting?.title ?? ''
+		) }`,
+		label: result.setting?.title ?? result.section.label,
+		ariaDescription:
+			result.scope === 'site' ? __( 'Site settings' ) : __( 'WordPress Studio settings' ),
+		icon: result.section.icon,
+		trailing: (
+			<TabsScopeLabel>{ result.scope === 'site' ? __( 'Site' ) : __( 'App' ) }</TabsScopeLabel>
+		),
+	} ) );
+	const resultGroups = [ { label: resultsLabel, items: resultItems } ];
 	const activeResult = getActiveCommand( resultGroups, highlightedResult );
 	const updateQuery = ( value: string ) => {
 		setQuery( value );
@@ -516,8 +517,11 @@ export function SettingsDialog() {
 		setSearchAnnouncement( '' );
 	};
 	const openResult = ( value: string ) => {
-		const result: SearchResult = results[ Number( value ) ];
+		const item = resultItems.find( ( item ) => item.value === value );
+		if ( ! item ) return;
+		const { result } = item;
 		go( result.section.id, () => {
+			setHighlightedResult( value );
 			if ( result.setting ) {
 				setTarget( { id: result.setting.id ?? result.setting.title, focus: false } );
 			}
@@ -615,10 +619,20 @@ export function SettingsDialog() {
 								value={ query }
 								onChange={ ( event ) => updateQuery( event.target.value ) }
 								onKeyDown={ ( event ) => {
-									if ( event.key === 'Escape' && query ) {
+									const composing = isImeComposing( event );
+									if ( event.key === 'Escape' && ( composing || query ) ) {
 										event.stopPropagation();
-										updateQuery( '' );
-									} else if ( ! event.metaKey && ! event.ctrlKey && ! event.altKey ) {
+										if ( ! composing ) updateQuery( '' );
+									} else if (
+										! composing &&
+										( event.key === 'ArrowUp' ||
+											event.key === 'ArrowDown' ||
+											event.key === 'Enter' ) &&
+										! event.metaKey &&
+										! event.ctrlKey &&
+										! event.altKey &&
+										! event.shiftKey
+									) {
 										handleCommandKey(
 											event,
 											resultGroups,
@@ -673,6 +687,7 @@ export function SettingsDialog() {
 								tabIndex={ -1 }
 								label={ resultsLabel }
 								layout="palette"
+								wrapLabels
 								groups={ resultGroups }
 								highlighted={ activeResult.value }
 								onHighlight={ setHighlightedResult }
@@ -728,7 +743,9 @@ export function SettingsDialog() {
 							/>
 						}
 					>
-						<SettingsDialogContext.Provider value={ { actions, setDirty, settle } }>
+						<SettingsDialogContext.Provider
+							value={ { actions, setSiteDirty, setSkillDirty, settle } }
+						>
 							{ scope === 'studio' ? (
 								<SettingsLinkContext.Provider value>
 									<ProviderSignInContext.Provider
@@ -813,7 +830,6 @@ export function SettingsDialog() {
 				} }
 				onDiscard={ () => {
 					setDiscardExit( null );
-					setDirty( false );
 					discardExit?.();
 				} }
 			/>

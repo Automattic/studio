@@ -68,17 +68,55 @@ describe( 'Settings search', () => {
 		expect( input ).toHaveFocus();
 	} );
 
-	it( 'offers the Previews sign-in destination when signed out', async () => {
-		const { input, section } = await renderSearch( 'general', false );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'tab', { name: 'Usage' } ) ).not.toBeInTheDocument()
-		);
-		fireEvent.change( input, { target: { value: 'Preview sites' } } );
-		expect( screen.queryByRole( 'option', { name: 'Preview sites' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'option', { name: 'Previews' } ) );
-		await waitFor( () => expect( section() ).toBe( 'sharing' ) );
-		expect( await screen.findByText( 'Share your WordPress' ) ).toBeVisible();
+	it.each( [ { isComposing: true }, { keyCode: 229 } ] )(
+		'leaves keys to the input method during composition (%j)',
+		async ( composing ) => {
+			const { input, section } = await renderSearch( 'general' );
+			fireEvent.change( input, { target: { value: 'Interface theme' } } );
+			expect( fireEvent.keyDown( input, { key: 'Enter', ...composing } ) ).toBe( true );
+			fireEvent.keyDown( input, { key: 'Escape', ...composing } );
+			expect( input ).toHaveValue( 'Interface theme' );
+			expect( section() ).toBe( 'general' );
+		}
+	);
+
+	it( 'leaves Home and End to the search input while results are visible', async () => {
+		const { input } = await renderSearch();
+		fireEvent.change( input, { target: { value: 'reset' } } );
+		fireEvent.keyDown( input, { key: 'ArrowDown' } );
+		const option = screen.getByRole( 'option', { name: 'Reset appearance', selected: true } );
+		expect( fireEvent.keyDown( input, { key: 'Home' } ) ).toBe( true );
+		expect( fireEvent.keyDown( input, { key: 'End' } ) ).toBe( true );
+		expect( input ).toHaveAttribute( 'aria-activedescendant', option.id );
 	} );
+
+	it( 'keeps the selected result when results reorder after switching scopes', async () => {
+		const { input, section } = await renderSearch( 'general' );
+		fireEvent.change( input, { target: { value: 'Skills' } } );
+		fireEvent.keyDown( input, { key: 'ArrowDown' } );
+		const siteSkills = screen.getByRole( 'option', { name: 'Skills', selected: true } );
+		expect( siteSkills ).toHaveAttribute( 'aria-description', 'Site settings' );
+		expect( input ).toHaveAttribute( 'aria-activedescendant', siteSkills.id );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await waitFor( () => expect( section() ).toBe( 'site-skills' ) );
+		expect( siteSkills ).toHaveAttribute( 'aria-selected', 'true' );
+		expect( input ).toHaveAttribute( 'aria-activedescendant', siteSkills.id );
+	} );
+
+	it.each( [ 'Preview sites', 'Snapshots', 'Sharing previews on WordPress.com' ] )(
+		'offers the Previews sign-in destination for %s when signed out',
+		async ( query ) => {
+			const { input, section } = await renderSearch( 'general', false );
+			await waitFor( () =>
+				expect( screen.queryByRole( 'tab', { name: 'Usage' } ) ).not.toBeInTheDocument()
+			);
+			fireEvent.change( input, { target: { value: query } } );
+			expect( screen.queryByRole( 'option', { name: 'Preview sites' } ) ).not.toBeInTheDocument();
+			fireEvent.click( screen.getByRole( 'option', { name: 'Previews' } ) );
+			await waitFor( () => expect( section() ).toBe( 'sharing' ) );
+			expect( await screen.findByText( 'Share your WordPress' ) ).toBeVisible();
+		}
+	);
 
 	it.each( [ 'AI providers', 'Pinned', 'Pinned models', 'Effort' ] )(
 		'opens Models from the search term %s',

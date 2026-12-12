@@ -98,6 +98,7 @@ export function CommandList( {
 	id: listId,
 	tabIndex = 0,
 	layout,
+	wrapLabels,
 	empty,
 	className,
 }: {
@@ -111,6 +112,7 @@ export function CommandList( {
 	id?: string;
 	tabIndex?: number;
 	layout?: 'palette';
+	wrapLabels?: boolean;
 	empty?: ReactNode;
 	className?: string;
 } ) {
@@ -129,6 +131,7 @@ export function CommandList( {
 			aria-label={ label }
 			aria-activedescendant={ active ? optionId( active.value ) : undefined }
 			data-layout={ layout }
+			data-wrap-labels={ wrapLabels ? '' : undefined }
 			className={ clsx( styles.list, className ) }
 			onKeyDown={ ( event ) =>
 				handleCommandKey( event, groups, active?.value, onHighlight, onSelect )

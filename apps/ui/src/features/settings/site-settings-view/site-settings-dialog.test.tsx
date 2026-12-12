@@ -274,6 +274,34 @@ describe( 'site settings', () => {
 		expect( screen.getAllByRole( 'dialog' ) ).toHaveLength( 1 );
 	} );
 
+	it.each( [ false, true ] )(
+		'preserves unsaved site edits and their close warning after visiting Skills (skill draft: %s)',
+		async ( withSkillDraft ) => {
+			const { connector, settingsParam } = setup();
+			fireEvent.change( await siteName(), { target: { value: 'Edited' } } );
+			fireEvent.click( screen.getByRole( 'tab', { name: 'Skills' } ) );
+			const addSkill = await screen.findByRole( 'button', { name: 'Add skill' } );
+			if ( withSkillDraft ) {
+				fireEvent.click( addSkill );
+				fireEvent.change( await screen.findByRole( 'textbox', { name: 'Name' } ), {
+					target: { value: 'Draft skill' },
+				} );
+			}
+			fireEvent.click( screen.getByRole( 'tab', { name: 'General' } ) );
+			if ( withSkillDraft ) {
+				const confirm = await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } );
+				fireEvent.click( within( confirm ).getByRole( 'button', { name: 'Discard changes' } ) );
+			}
+			await waitFor( () => expect( settingsParam() ).toBe( 'site' ) );
+			expect( await siteName() ).toHaveValue( 'Edited' );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Close settings' } ) );
+			expect(
+				await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } )
+			).toBeVisible();
+			expect( connector.updateSite ).not.toHaveBeenCalled();
+		}
+	);
+
 	it( 'keeps the version selector enabled and turns automatic updates off when a version is chosen', async () => {
 		setup( { sites: [ { ...site, isWpAutoUpdating: false } ] } );
 		await siteName();

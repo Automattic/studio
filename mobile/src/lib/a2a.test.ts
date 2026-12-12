@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sendTurn } from './a2a';
+import { basicAuth } from './auth';
 
 const { fetch } = vi.hoisted( () => ( { fetch: vi.fn< typeof globalThis.fetch >() } ) );
 vi.mock( 'expo/fetch', () => ( { fetch } ) );
@@ -53,7 +54,13 @@ describe( 'sendTurn', () => {
 				{ kind: 'status-update', taskId: task.id, status: { state: 'working' }, final: true }
 			)
 		);
-		await sendTurn( { endpoint, credentials, text: 'Hello', onContext, onReply } );
+		await sendTurn( {
+			endpoint,
+			getAuthorization: () => basicAuth( credentials ),
+			text: 'Hello',
+			onContext,
+			onReply,
+		} );
 		expect( fetch ).toHaveBeenCalledTimes( 1 );
 		const [ url, request ] = fetch.mock.calls[ 0 ];
 		expect( url ).toBe( endpoint );
@@ -79,6 +86,28 @@ describe( 'sendTurn', () => {
 		expect( onReply ).toHaveBeenLastCalledWith( 'Hi, 🌍' );
 	} );
 
+	it( 'reads the context from a status event when no task snapshot is streamed', async () => {
+		const onContext = vi.fn();
+		fetch.mockResolvedValueOnce(
+			stream( {
+				kind: 'status-update',
+				taskId: task.id,
+				contextId: task.contextId,
+				status: { state: 'completed' },
+				final: true,
+			} )
+		);
+		await sendTurn( {
+			endpoint,
+			getAuthorization: () => 'Bearer example-token',
+			text: 'Hello',
+			onContext,
+			onReply: vi.fn(),
+		} );
+		expect( onContext ).toHaveBeenCalledWith( task.contextId );
+		expect( fetch ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'polls after early closure and takes the terminal artifact', async () => {
 		vi.useFakeTimers();
 		try {
@@ -97,7 +126,7 @@ describe( 'sendTurn', () => {
 				);
 			const done = sendTurn( {
 				endpoint,
-				credentials,
+				getAuthorization: async () => 'Bearer example-token',
 				text: 'Continue',
 				contextId: task.contextId,
 				onContext: vi.fn(),
@@ -116,7 +145,10 @@ describe( 'sendTurn', () => {
 				JSON.parse( String( fetch.mock.calls[ 0 ][ 1 ]?.body ) ).params.message.contextId
 			).toBe( task.contextId );
 			for ( const [ , request ] of fetch.mock.calls.slice( 1 ) ) {
-				expect( request?.headers ).toMatchObject( { Accept: 'application/json' } );
+				expect( request?.headers ).toMatchObject( {
+					Accept: 'application/json',
+					Authorization: 'Bearer example-token',
+				} );
 				expect( JSON.parse( String( request?.body ) ) ).toMatchObject( {
 					method: 'tasks/get',
 					params: { id: task.id },

@@ -1,7 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { fetch } from 'expo/fetch';
 import { z } from 'zod';
-import { basicAuth, type Credentials } from './auth';
 import { sseData } from './sse';
 
 const parts = z.array( z.object( { kind: z.string(), text: z.string().optional() } ) );
@@ -10,7 +9,7 @@ const status = z.object( { state: z.string(), message: z.object( { parts } ).opt
 const task = z.object( {
 	kind: z.literal( 'task' ),
 	id: z.string(),
-	contextId: z.string(),
+	contextId: z.string().optional(),
 	status,
 	artifacts: z.array( artifact ).optional(),
 } );
@@ -19,12 +18,14 @@ const event = z.discriminatedUnion( 'kind', [
 	z.object( {
 		kind: z.literal( 'artifact-update' ),
 		taskId: z.string(),
+		contextId: z.string().optional(),
 		artifact,
 		append: z.boolean().optional(),
 	} ),
 	z.object( {
 		kind: z.literal( 'status-update' ),
 		taskId: z.string(),
+		contextId: z.string().optional(),
 		status,
 		final: z.boolean(),
 	} ),
@@ -64,7 +65,8 @@ function delay( ms: number, signal?: AbortSignal ) {
 
 type Turn = {
 	endpoint: string;
-	credentials: Credentials;
+	getAuthorization: () => string | Promise< string >;
+	onHttpError?: ( status: number, body: unknown ) => void;
 	text: string;
 	contextId?: string;
 	signal?: AbortSignal;
@@ -73,21 +75,23 @@ type Turn = {
 };
 
 export async function sendTurn( turn: Turn ) {
-	const { endpoint, credentials, text, contextId, signal, onContext, onReply } = turn;
+	const { endpoint, getAuthorization, text, contextId, signal, onContext, onReply } = turn;
 	async function post( method: string, params: object, accept: string ) {
 		const response = await fetch( endpoint, {
 			method: 'POST',
 			redirect: 'error',
 			signal,
 			headers: {
-				Authorization: basicAuth( credentials ),
+				Authorization: await getAuthorization(),
 				'Content-Type': 'application/json',
 				Accept: accept,
 			},
 			body: JSON.stringify( { jsonrpc: '2.0', id: randomUUID(), method, params } ),
 		} );
 		if ( ! response.ok ) {
-			const data = rpc.safeParse( await response.json().catch( () => null ) );
+			const body = await response.json().catch( () => null );
+			turn.onHttpError?.( response.status, body );
+			const data = rpc.safeParse( body );
 			const code = data.success ? data.data.error?.code : undefined;
 			throw new Error(
 				code === undefined
@@ -111,7 +115,7 @@ export async function sendTurn( turn: Turn ) {
 	}
 	function applyTask( value: z.infer< typeof task > ) {
 		taskId = value.id;
-		onContext( value.contextId );
+		if ( value.contextId ) onContext( value.contextId );
 		if ( value.artifacts ) {
 			artifacts.clear();
 			for ( const item of value.artifacts ) artifacts.set( item.artifactId, textOf( item.parts ) );
@@ -148,6 +152,7 @@ export async function sendTurn( turn: Turn ) {
 		const id = update.kind === 'task' ? update.id : update.taskId;
 		taskId ??= id;
 		if ( taskId !== id ) throw new Error( 'The stream switched to a different task.' );
+		if ( update.kind !== 'task' && update.contextId ) onContext( update.contextId );
 		if ( update.kind === 'task' ) applyTask( update );
 		else if ( update.kind === 'status-update' ) applyStatus( update.status );
 		else {

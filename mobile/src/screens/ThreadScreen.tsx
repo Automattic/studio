@@ -17,20 +17,26 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Routes } from '../../App';
 import { sendTurn } from '../lib/a2a';
 import { getCard } from '../lib/agent-card';
+import { basicAuth } from '../lib/auth';
+import { chatIndexFor } from '../lib/chat-index';
 import { getMessages, type Message } from '../lib/conversations';
 import { getCredentials } from '../lib/storage';
-import { errorText, Field, Issue, Label, sourceLabel, styles } from '../ui';
+import { SignInAgainError, throwOnWpcomAuthError, wpcomAuthorization } from '../lib/wpcom-account';
+import { space, type } from '../theme';
+import { Action, errorText, Field, Issue, Label, sourceLabel, styles } from '../ui';
 
 const pageSize = 50;
 const markdownRules = { image: () => null }; // Don’t automatically load remote images from a chat.
 
-export function ThreadScreen( { route }: NativeStackScreenProps< Routes, 'Thread' > ) {
-	const { site, session } = route.params;
+export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Routes, 'Thread' > ) {
+	const { site, session, firstPrompt } = route.params;
 	const platform = session?.metadata?.platform;
 	const sessionId = session?.session_id;
+	const origin = 'provider' in site ? undefined : site.origin;
 	const { colors } = useTheme();
 	const headerHeight = useHeaderHeight();
-	const contextId = useRef( sessionId );
+	const contextId = useRef( route.params.contextId ?? sessionId );
+	const pendingPrompt = useRef( firstPrompt );
 	// An inverted list keeps the composer beside the newest messages, including during streaming.
 	const [ messages, setMessages ] = useState< Message[] >( [] );
 	const [ cursor, setCursor ] = useState(
@@ -39,8 +45,8 @@ export function ThreadScreen( { route }: NativeStackScreenProps< Routes, 'Thread
 	const [ ready, setReady ] = useState( ! sessionId );
 	const [ loading, setLoading ] = useState( !! sessionId );
 	const [ sending, setSending ] = useState( false );
-	const [ draft, setDraft ] = useState( '' );
-	const [ error, setError ] = useState( '' );
+	const [ draft, setDraft ] = useState( firstPrompt ?? '' );
+	const [ error, setError ] = useState< unknown >();
 	const request = useRef< AbortController | null >( null );
 	const turn = useRef< AbortController | null >( null );
 	const list = useRef< FlatList< Message > >( null );
@@ -55,20 +61,15 @@ export function ThreadScreen( { route }: NativeStackScreenProps< Routes, 'Thread
 
 	const loadPage = useCallback(
 		async ( offset: number, limit: number ) => {
-			if ( ! sessionId || request.current ) return;
+			if ( ! origin || ! sessionId || request.current ) return;
 			const controller = new AbortController();
 			const { signal } = controller;
 			request.current = controller;
 			setLoading( true );
-			setError( '' );
+			setError( undefined );
 			try {
-				const credentials = await getCredentials( site.origin );
-				const page = await getMessages(
-					{ origin: site.origin, credentials, signal },
-					sessionId,
-					offset,
-					limit
-				);
+				const credentials = await getCredentials( origin );
+				const page = await getMessages( { origin, credentials, signal }, sessionId, offset, limit );
 				if ( signal.aborted ) return;
 				const newestFirst = page.reverse();
 				setMessages( ( existing ) => {
@@ -78,7 +79,7 @@ export function ThreadScreen( { route }: NativeStackScreenProps< Routes, 'Thread
 				setCursor( offset );
 				setReady( true );
 			} catch ( err ) {
-				if ( ! signal.aborted ) setError( errorText( err ) );
+				if ( ! signal.aborted ) setError( err );
 			} finally {
 				if ( ! signal.aborted ) {
 					request.current = null;
@@ -86,7 +87,7 @@ export function ThreadScreen( { route }: NativeStackScreenProps< Routes, 'Thread
 				}
 			}
 		},
-		[ sessionId, site.origin ]
+		[ origin, sessionId ]
 	);
 
 	useEffect( () => {
@@ -104,58 +105,103 @@ export function ThreadScreen( { route }: NativeStackScreenProps< Routes, 'Thread
 		void loadPage( offset, cursor - offset );
 	}
 
-	async function send() {
-		const text = draft.trim();
-		if ( platform || ! ready || ! text || turn.current ) return;
-		const controller = new AbortController();
-		turn.current = controller;
-		const { signal } = controller;
-		setSending( true );
-		setError( '' );
-		const assistantId = randomUUID();
-		try {
-			const [ { card }, credentials ] = await Promise.all( [
-				getCard( site, signal ),
-				getCredentials( site.origin ),
-			] );
-			if ( signal.aborted ) return;
-			setDraft( '' );
-			setMessages( ( existing ) => [
-				{
-					id: randomUUID(),
-					role: 'user',
-					content: text,
-					metadata: { author_display_name: credentials.user_login },
-				},
-				...existing,
-			] );
-			list.current?.scrollToOffset( { offset: 0, animated: true } );
-			await sendTurn( {
-				endpoint: card.url,
-				credentials,
-				text,
-				contextId: contextId.current,
-				signal,
-				onContext: ( id ) => {
-					contextId.current = id;
-				},
-				onReply: ( content ) => {
-					if ( signal.aborted || ! content ) return;
-					setMessages( ( existing ) => [
-						{ id: assistantId, role: 'assistant', content },
-						...existing.filter( ( { id } ) => id !== assistantId ),
-					] );
-				},
-			} );
-		} catch ( err ) {
-			if ( ! signal.aborted ) setError( errorText( err ) );
-		} finally {
-			if ( ! signal.aborted ) {
-				turn.current = null;
-				setSending( false );
+	const send = useCallback(
+		async ( text: string ) => {
+			if ( platform || ! ready || ! text || turn.current ) return;
+			const controller = new AbortController();
+			turn.current = controller;
+			const { signal } = controller;
+			setSending( true );
+			setError( undefined );
+			const assistantId = randomUUID();
+			const wpcom = 'provider' in site;
+			const index = chatIndexFor( site );
+			let recordedId: string | undefined;
+			let indexWrite: Promise< void > | undefined;
+			let indexFailed = false;
+			function record( id: string ) {
+				if ( signal.aborted || id === recordedId ) return;
+				contextId.current = id;
+				recordedId = id;
+				indexWrite = index.recordActivity?.( id, firstPrompt ?? text ).catch( () => {
+					indexFailed = true;
+				} );
 			}
-		}
-	}
+			try {
+				let endpoint: string;
+				let getAuthorization: () => string | Promise< string >;
+				let author: string | undefined;
+				if ( wpcom ) {
+					if ( ! site.agent ) return;
+					endpoint = site.agent.endpoint;
+					getAuthorization = () => wpcomAuthorization( site.accountId );
+					await getAuthorization();
+					// Like desktop, send a client-chosen context for a new WordPress.com chat.
+					contextId.current ??= randomUUID();
+				} else {
+					const [ { card }, credentials ] = await Promise.all( [
+						getCard( site, signal ),
+						getCredentials( site.origin ),
+					] );
+					endpoint = card.url;
+					getAuthorization = () => basicAuth( credentials );
+					author = credentials.user_login;
+				}
+				if ( signal.aborted ) return;
+				setDraft( '' );
+				setMessages( ( existing ) => [
+					{
+						id: randomUUID(),
+						role: 'user',
+						content: text,
+						metadata: { author_display_name: author },
+					},
+					...existing,
+				] );
+				list.current?.scrollToOffset( { offset: 0, animated: true } );
+				await sendTurn( {
+					endpoint,
+					getAuthorization,
+					text,
+					contextId: contextId.current,
+					signal,
+					onHttpError: wpcom ? throwOnWpcomAuthError : undefined,
+					onContext: record,
+					onReply: ( content ) => {
+						if ( signal.aborted || ! content ) return;
+						setMessages( ( existing ) => [
+							{ id: assistantId, role: 'assistant', content },
+							...existing.filter( ( { id } ) => id !== assistantId ),
+						] );
+					},
+				} );
+				if ( contextId.current ) record( contextId.current );
+				await indexWrite;
+				if ( indexFailed ) throw new Error( 'Could not save this chat to the device’s chat list.' );
+			} catch ( err ) {
+				if ( ! signal.aborted ) setError( err );
+			} finally {
+				if ( ! signal.aborted ) {
+					turn.current = null;
+					setSending( false );
+				}
+			}
+		},
+		[ firstPrompt, platform, ready, site ]
+	);
+
+	useEffect( () => {
+		if ( ! pendingPrompt.current ) return;
+		const timer = setTimeout( () => {
+			const text = pendingPrompt.current;
+			pendingPrompt.current = undefined;
+			if ( text ) void send( text );
+		}, 0 );
+		return () => clearTimeout( timer );
+	}, [ send ] );
+
+	const wpcom = 'provider' in site;
+	const needsSignIn = error instanceof SignInAgainError;
 
 	return (
 		<SafeAreaView edges={ [ 'bottom', 'left', 'right' ] } style={ styles.page }>
@@ -182,7 +228,7 @@ export function ThreadScreen( { route }: NativeStackScreenProps< Routes, 'Thread
 						onEndReachedThreshold={ 0.25 }
 						keyboardShouldPersistTaps="handled"
 						ListFooterComponent={
-							loading ? (
+							wpcom ? undefined : loading ? (
 								<ActivityIndicator />
 							) : cursor > 0 ? (
 								<Button title="Load older messages" onPress={ loadOlder } disabled={ sending } />
@@ -205,7 +251,7 @@ export function ThreadScreen( { route }: NativeStackScreenProps< Routes, 'Thread
 									rules={ markdownRules }
 									onLinkPress={ ( url ) => /^https?:\/\//i.test( url ) }
 									style={ {
-										body: { color: colors.text, fontSize: 16 },
+										body: { color: colors.text, fontSize: type.body },
 										link: { color: colors.primary },
 										code_inline: { backgroundColor: colors.background },
 										code_block: { backgroundColor: colors.background },
@@ -220,23 +266,36 @@ export function ThreadScreen( { route }: NativeStackScreenProps< Routes, 'Thread
 					/>
 				) }
 				<View style={ [ styles.padded, { backgroundColor: colors.card } ] }>
-					{ !! error && <Issue text={ error } /> }
+					{ wpcom && route.params.contextId && (
+						<Label>Earlier messages stay with the site's agent</Label>
+					) }
+					{ !! error && <Issue text={ errorText( error ) } /> }
 					{ sending && <ActivityIndicator accessibilityLabel="Agent is replying" /> }
-					{ platform ? (
+					{ needsSignIn ? (
+						<Action
+							title="Sign in again"
+							onPress={ () => navigation.popTo( 'Sites', { reauth: true } ) }
+						/>
+					) : platform ? (
 						<Label>Recorded from { sourceLabel( platform ) }, read-only here</Label>
 					) : (
-						ready && (
-							<View style={ local.composer }>
+						ready &&
+						( ! wpcom || !! site.agent ) && (
+							<View style={ [ styles.composer, local.composer, { borderColor: colors.border } ] }>
 								<Field
 									accessibilityLabel="Message composer"
 									placeholder="Message the agent…"
-									style={ local.input }
+									style={ [ styles.composerInput, styles.grow ] }
 									value={ draft }
 									onChangeText={ setDraft }
 									editable={ ! sending }
 									multiline
 								/>
-								<Button title="Send" onPress={ send } disabled={ sending || ! draft.trim() } />
+								<Action
+									title="Send"
+									onPress={ () => send( draft.trim() ) }
+									disabled={ sending || ! draft.trim() }
+								/>
 							</View>
 						)
 					) }
@@ -248,17 +307,16 @@ export function ThreadScreen( { route }: NativeStackScreenProps< Routes, 'Thread
 
 const local = StyleSheet.create( {
 	message: {
-		marginHorizontal: 16,
-		marginVertical: 5,
-		paddingHorizontal: 12,
-		paddingVertical: 4,
+		marginHorizontal: space.lg,
+		marginVertical: space.xs,
+		paddingHorizontal: space.md,
+		paddingVertical: space.xs,
 		borderRadius: 12,
 		borderWidth: StyleSheet.hairlineWidth,
 		maxWidth: '90%',
 	},
 	user: { alignSelf: 'flex-end' },
 	assistant: { alignSelf: 'flex-start' },
-	author: { fontSize: 13, fontWeight: '600', paddingTop: 4 },
-	composer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-	input: { flex: 1, maxHeight: 140 },
+	author: { fontSize: type.small, fontWeight: '600', paddingTop: space.xs },
+	composer: { flexDirection: 'row', alignItems: 'center' },
 } );

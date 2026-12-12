@@ -13,12 +13,12 @@ const cardSchema = z.object( {
 } );
 
 export type AgentCard = z.infer< typeof cardSchema >;
-export type Site = { origin: string; cardUrl: string; name: string; iconUrl?: string };
+export type SelfHostedSite = { origin: string; cardUrl: string; name: string; iconUrl?: string };
 
 export async function discoverSite(
 	input: string,
 	signal?: AbortSignal
-): Promise< { site: Site; card: AgentCard } > {
+): Promise< { site: SelfHostedSite; card: AgentCard } > {
 	const value = input.trim();
 	const { origin } = siteUrl( value.includes( '://' ) ? value : `https://${ value }` );
 	const cardUrl = `${ origin }/.well-known/agent-card.json`;
@@ -26,7 +26,10 @@ export async function discoverSite(
 	return { site: { origin, cardUrl, name: card.name, iconUrl: card.iconUrl }, card };
 }
 
-export async function getCard( site: Pick< Site, 'origin' | 'cardUrl' >, signal?: AbortSignal ) {
+export async function getCard(
+	site: Pick< SelfHostedSite, 'origin' | 'cardUrl' >,
+	signal?: AbortSignal
+) {
 	const cardUrl = siteUrl( site.cardUrl );
 	if ( cardUrl.origin !== site.origin )
 		throw new Error( 'The agent card must be on the site’s origin.' );

@@ -147,6 +147,7 @@ export type RunWpCliCommandOptions = {
 	phpVersion?: SupportedPHPVersion;
 	requireSqliteCliCommand?: boolean;
 	siteUrl?: string;
+	env?: NodeJS.ProcessEnv;
 	stdio?: 'inherit' | 'pipe';
 	/** Stream child output to the terminal while retaining a bounded failure tail. */
 	liveOutput?: boolean;
@@ -232,7 +233,7 @@ export async function runWpCliCommand(
 		],
 		{
 			cwd: site.path,
-			env: getPhpChildEnv(),
+			env: getPhpChildEnv( options.env ),
 			stdio: options.stdio === 'inherit' ? 'inherit' : [ 'ignore', 'pipe', 'pipe' ],
 			detached: DETACH_FOR_GROUP_KILL,
 		}

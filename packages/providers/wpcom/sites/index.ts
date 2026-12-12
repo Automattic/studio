@@ -7,6 +7,9 @@ import { wpcomClient } from '../api';
 import { openSiteSsh } from '../ssh-key';
 import {
 	checkBackupSize,
+	fetchHostingEligibility,
+	fetchLatestHostingTransfer,
+	initiateHostingTransfer,
 	fetchLatestRewindId,
 	fetchRemoteFileTreeContents,
 	fetchSyncableSites,
@@ -322,6 +325,54 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 				planRequired: options.planRequired,
 			} )
 		),
+
+	async activation( config, id, phase ) {
+		const token = requireToken( config );
+		if ( ! Number.isSafeInteger( id ) || id <= 0 ) {
+			throw new Error( 'Invalid WordPress.com site id.' );
+		}
+		switch ( phase ) {
+			case 'eligibility': {
+				const result = await fetchHostingEligibility( token, id );
+				return {
+					step: phase,
+					eligible: result.is_eligible,
+					errors: result.errors.map( ( error ) => error.message ),
+					warnings: Object.values( result.warnings )
+						.flat()
+						.map( ( warning ) => ( {
+							name: warning.name,
+							description: warning.description,
+							addressChange: warning.domain_names && {
+								from: warning.domain_names.current,
+								to: warning.domain_names.new,
+							},
+						} ) ),
+				};
+			}
+			case 'initiate':
+				await initiateHostingTransfer( token, id );
+				return { step: phase };
+			case 'status': {
+				const transfer = await fetchLatestHostingTransfer( token, id );
+				if ( ! transfer ) return { step: phase, status: 'none' };
+				// WordPress.com reports the start time in UTC, without a zone.
+				const startedAt = `${ transfer.created_at.replace( ' ', 'T' ) }Z`;
+				const { status } = transfer;
+				if ( status === 'completed' || status === 'complete' ) {
+					return { step: phase, status: 'completed', startedAt };
+				}
+				return {
+					step: phase,
+					status:
+						transfer.is_stuck || [ 'error', 'failure', 'conflicts', 'reverted' ].includes( status )
+							? 'failed'
+							: 'pending',
+					startedAt,
+				};
+			}
+		}
+	},
 
 	async push( config, site, content, options, onStatus, signal ) {
 		const token = requireToken( config );

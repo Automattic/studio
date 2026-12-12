@@ -20,10 +20,8 @@ import {
 	fetchStudioAssistantTopUpPricing,
 	formatTopUpOptionCreditsLabel,
 } from '@studio/common/lib/studio-assistant-top-up-pricing';
-import {
-	readAgentAutoMode,
-	writeUserPreferences,
-} from '@studio/common/lib/user-settings/user-preferences';
+import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
+import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import {
 	AI_PROVIDER_IDS,
 	findAiModel,
@@ -46,7 +44,6 @@ import { runCommand as runPushCommand } from 'cli/commands/push';
 import { openBrowser } from 'cli/lib/browser';
 import { getAppLocale } from 'cli/lib/i18n';
 import { isProviderConnected } from 'cli/lib/providers';
-import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotLink, getSnapshotsFromConfig, isSnapshotExpired } from 'cli/lib/snapshots';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
 import { recordTracksEvent } from 'cli/lib/tracks';
@@ -63,6 +60,7 @@ export interface SlashCommandContext {
 	connect( provider: ProviderId, options?: { force?: boolean } ): Promise< void >;
 	maybeAutoSwitchProvider(): Promise< void >;
 	persistSessionContext(): Promise< void >;
+	getSessionId(): Promise< string >;
 	// The thinking level this chat picked for the current model; undefined for the default.
 	readThinking(): Promise< ThinkingLevel | undefined >;
 	persistThinking( thinking: ThinkingSetting ): Promise< void >;
@@ -210,16 +208,17 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 		name: 'auto',
 		description: __( 'Switch between Ask and Auto for actions that delete or replace your work' ),
 		handler: async ( _prompt, ctx ) => {
-			const on = ! ( await readAgentAutoMode() );
-			await writeUserPreferences( { agentAutoMode: on }, { sitesRoot: STUDIO_SITES_ROOT } );
+			const sessionId = await ctx.getSessionId();
+			const on = ! ( await readAgentAutoMode( sessionId ) );
+			await updateSessionMetadata( sessionId, { skipConfirmations: on } );
 			ctx.ui.setAutoMode( on );
 			ctx.ui.showInfo(
 				on
 					? __(
-							'Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.'
+							'Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.'
 					  )
 					: __(
-							'Ask is on: Studio Code asks before it deletes or replaces work you didn’t ask it to.'
+							'Ask is on for this chat. Studio Code asks before it deletes or replaces work you didn’t ask it to.'
 					  )
 			);
 			return 'continue';

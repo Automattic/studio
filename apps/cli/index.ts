@@ -148,7 +148,22 @@ export async function main() {
 		} );
 
 	const studioCodeCommandBuilder = async ( aiYargs: StudioArgv ) => {
-		const { registerCommand: registerAiCommand } = await import( 'cli/commands/ai' );
+		const [
+			{ registerCommand: registerAiCommand },
+			{ setSshAgentHost },
+			{ getSavedRemoteSites },
+			{ getKeychain },
+		] = await Promise.all( [
+			import( 'cli/commands/ai' ),
+			import( '@studio/providers/services' ),
+			import( '@studio/common/lib/remote-sites' ),
+			import( '@studio/common/lib/keychain' ),
+		] );
+		setSshAgentHost( {
+			findSite: async ( id ) =>
+				( await getSavedRemoteSites( 'ssh' ) ).find( ( site ) => site.id === id ),
+			getKeychain,
+		} );
 		registerAiCommand( aiYargs );
 		aiYargs.command(
 			'sessions',

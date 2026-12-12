@@ -8,6 +8,7 @@ import { __ } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
 import { useChatAvailability } from '@/data/queries/use-chat-availability';
 import { useOpenSettings } from '@/data/use-open-settings';
+import { useHostingActivation } from '@/features/remote-site-picker';
 import type { ComposerNotice } from './notice-tab';
 import type { SiteDetails } from '@/data/core';
 
@@ -26,6 +27,12 @@ export function useComposerNotice(
 	const openSettings = useOpenSettings();
 	const { reason, quota, refresh: refetch } = useChatAvailability( provider );
 	const refresh = { label: __( 'Refresh' ), onClick: refetch };
+	const hosting = useHostingActivation( {
+		provider: site?.liveRemote?.provider ?? 'wpcom',
+		site: site?.liveIssue ? site.liveRemote?.site : undefined,
+		action: site?.liveIssue?.link,
+		localSiteId: site?.id,
+	} );
 	if ( reason === 'offline' || reason === 'quota-offline' ) {
 		return {
 			message: __( 'You are offline. Reconnect to send a message.' ),
@@ -35,11 +42,34 @@ export function useComposerNotice(
 			action: reason === 'quota-offline' ? refresh : undefined,
 		};
 	}
+	if ( hosting.progress ) {
+		return { message: hosting.progress, dialog: hosting.dialog };
+	}
 	if ( site?.liveIssue ) {
-		const { message, link } = site.liveIssue;
+		const { link } = hosting;
+		if ( hosting.failure ) {
+			return {
+				message: hosting.failure.join( ' ' ),
+				action: link && {
+					label: link.title,
+					onClick: () => void connector.openExternalUrl( link.url ),
+				},
+			};
+		}
+		if ( hosting.canActivate || hosting.checking || hosting.confirming ) {
+			return {
+				message: site.liveIssue.message,
+				action: { label: __( 'Activate' ), onClick: () => void hosting.start() },
+				dialog: hosting.dialog,
+			};
+		}
+		const issueLink = site.liveIssue.link;
 		return {
-			message,
-			action: { label: link.title, onClick: () => void connector.openExternalUrl( link.url ) },
+			message: site.liveIssue.message,
+			action: {
+				label: issueLink.title,
+				onClick: () => void connector.openExternalUrl( issueLink.url ),
+			},
 		};
 	}
 	if ( reason === 'settings-error' ) {

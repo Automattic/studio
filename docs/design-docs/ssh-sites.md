@@ -10,14 +10,14 @@ SSH is a sites provider, `ssh`, next to `wpcom` and `spacefast` (`packages/provi
 
 Both directions move the archive Studio already uses (`sync.md`, Backup format): `sql/` and `wp-content/`. A push sends the archive the exporter makes for WordPress.com. A pull receives the same layout and imports it with the importer the Jetpack Backup pull uses. Neither side needs rsync, and Studio needs no `tar` binary: Node writes and reads archives locally, and the server uses its own `tar`.
 
-Studio runs the user's `ssh`, so their keys, `ssh-agent`, `~/.ssh/config` aliases, `ProxyJump` and `known_hosts` behave as in their terminal. Studio stores no password or key.
+WordPress Studio runs the user's `ssh`, so their keys, `ssh-agent`, `~/.ssh/config` aliases, `ProxyJump` and `known_hosts` behave as in their terminal. WordPress Studio stores no SSH password or key.
 
 ## Requirements on the server
 
 - A POSIX shell and PHP, with its `phar` extension. Windows servers are out of scope.
 - Nothing else: Studio brings its own WP-CLI, and uses `tar`, `gzip` and the MySQL or MariaDB client when the server has them (Server tools, below).
 - Key-based authentication that works without a prompt: an unencrypted key, or a key loaded in `ssh-agent` (on macOS, the keychain).
-- A single site: multisite is refused when connecting.
+- Push and pull require a single site. A multisite network can connect for live preview and agent chat on its main site, but push and pull fail before running any remote transfer commands.
 
 ## Connections
 
@@ -145,9 +145,19 @@ A WordPress.com site with hosting features opens the same way (`packages/provide
 
 Two chats on one site, or a chat and a push, each sign in on their own, with a connection per push, pull or turn. On WordPress.com they share the sign-in's key for the site, which none of them removes, so one ending never takes another's access. On the server they share `.studio-sync`: WP-CLI uploads under a name of its own until it's whole, and each push has its own folder. Nothing orders their changes to the site itself. A push replaces the database and the plugin and theme folders it sends, whatever a chat changed there meanwhile, as it replaces changes made in wp-admin.
 
+### Site agents
+
+When connecting, the same WP-CLI probe loads the site and discovers human-facing agents from Agents API 0.23 or later. WordPress Studio saves their names, IDs, and Agent Card URLs with the site. Reconnect the site to pick up agents added later. A site without Agents API connects the same way, with Studio's agent only.
+
+The optional **WordPress user** field in the SSH connection settings takes the login or email of an existing WordPress user for site-agent chat. If left blank, WordPress Studio uses the site's only administrator. If the site has no administrators or more than one, enter a WordPress user explicitly.
+
+On the first chat turn, WordPress Studio asks Agents API to create an agent-scoped application password named “WordPress Studio” and saves it in the system keychain, not in the site record. This password works only on Agents API agent routes. Agents API replaces the selected user's previous agent-scoped password of the same name. A site with an older Agents API asks for an update before its agents can chat.
+
+The A2A client uses the chat session ID as its context ID and retries with a fresh password at most once per turn, only on HTTP 401. It surfaces HTTP 403 without creating another password. Chat requires a system keychain, WordPress application passwords enabled, and an HTTPS endpoint on the Agent Card's origin (HTTP is allowed on loopback).
+
 ## Security
 
-- No password, passphrase or key is stored or typed into Studio.
+- No SSH password, passphrase or key is stored or typed into WordPress Studio.
 - Host keys are checked against the user's `known_hosts`, and a changed key always fails.
 - The destination is validated and follows `--`. The `-o` options are fixed, every value in a remote script goes through `shellQuote`, and the PHP command may only contain path characters.
 - Dumps and archives on the server are created with `umask 077`, outside the document root.
@@ -158,4 +168,4 @@ Two chats on one site, or a chat and a push, each sign in on their own, with a c
 - Send only changed files on repeat transfers: compare a remote `find` listing with the local tree, and still send a tar, so it works on Windows.
 - Browse remote files for a selective pull.
 - Restore a pre-push backup from Studio.
-- Multisite.
+- Push and pull for multisite networks.

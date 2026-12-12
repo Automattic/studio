@@ -15,7 +15,7 @@ import { USER_SCOPED_QUERY_KEYS } from '@/data/queries/user-scoped-query-keys';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 
-const AUTH_USER_QUERY_KEY = [ 'auth-user' ] as const;
+export const AUTH_USER_QUERY_KEY = [ 'auth-user' ] as const;
 
 export function useAuthUser() {
 	const connector = useConnector();

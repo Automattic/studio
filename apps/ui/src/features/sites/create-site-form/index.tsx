@@ -132,7 +132,7 @@ export function CreateSiteForm( {
 	const dirtyFieldsRef = useRef( getSuggestedFields( draft ?? {} ) );
 	const [ isNameEdited, setIsNameEdited ] = useState( draft?.name !== undefined );
 	const [ isNameFocused, setIsNameFocused ] = useState( false );
-	const isSubmitQueuedRef = useRef( false );
+	const [ isSubmitQueued, setIsSubmitQueued ] = useState( false );
 	const name = data.name.trim() || suggestedName || '';
 
 	useEffect( () => {
@@ -200,7 +200,7 @@ export function CreateSiteForm( {
 		if ( previousResetKey.current === resetPathKey ) return;
 		previousResetKey.current = resetPathKey;
 		dirtyFieldsRef.current.delete( 'path' );
-		isSubmitQueuedRef.current = false;
+		setIsSubmitQueued( false );
 		handleChangePartial( {
 			path: '',
 			hasCustomPath: false,
@@ -213,7 +213,7 @@ export function CreateSiteForm( {
 
 	const handleChange = useCallback(
 		( update: Partial< FormData > ) => {
-			isSubmitQueuedRef.current = false;
+			setIsSubmitQueued( false );
 			for ( const key of Object.keys( update ) ) {
 				if ( INITIAL_VALUE_FIELDS.includes( key as keyof CreateSiteFormValues ) ) {
 					dirtyFieldsRef.current.add( key as keyof CreateSiteFormValues );
@@ -275,8 +275,19 @@ export function CreateSiteForm( {
 			attention: advancedAttention,
 		} );
 	}
+	// `isPathPending` is deliberately absent from `canSubmit`: it toggles on
+	// every keystroke of the name field while the path auto-gen resolves, and
+	// disabling the submit button on it makes the button blink. Submits that
+	// land inside that window are queued and fired once the path resolves;
+	// a queued submit looks like a real one, so the click gets feedback.
+	const canSubmit =
+		! nameError && ! pathError && ! errorCount && ! isSubmitting && ! isSubmitDisabled;
+	// A queued submit shows as under way only while it can still fire: once the path
+	// resolves with an error, the error and the idle button appear in the same render.
+	const isQueuedVisible = isSubmitQueued && ( data.isPathPending || canSubmit );
+	const isBusy = !! isSubmitting || isQueuedVisible;
 	const showAdvanced =
-		! isSubmitting &&
+		! isBusy &&
 		( advanced.open || ( advancedAttention !== advanced.attention && !! advancedAttention ) );
 	useEffect( () => onExistingChange?.( existing ), [ existing, onExistingChange ] );
 	const lastFolderReset = useRef( resetPathKey );
@@ -310,12 +321,6 @@ export function CreateSiteForm( {
 		} );
 	}, [ data, onDraftChange ] );
 
-	// `isPathPending` is deliberately absent from `canSubmit`: it toggles on
-	// every keystroke of the name field while the path auto-gen resolves, and
-	// disabling the submit button on it makes the button blink. Submits that
-	// land inside that window are queued and fired once the path resolves.
-	const canSubmit =
-		! nameError && ! pathError && ! errorCount && ! isSubmitting && ! isSubmitDisabled;
 
 	const submitForm = () => {
 		onSubmit( getSubmittedValues( data, suggestedName ) );
@@ -324,18 +329,19 @@ export function CreateSiteForm( {
 	const handleSubmit = ( event: FormEvent ) => {
 		event.preventDefault();
 		if ( ! canSubmit ) return;
+		if ( isSubmitQueued ) return;
 		if ( data.isPathPending ) {
-			isSubmitQueuedRef.current = true;
+			setIsSubmitQueued( true );
 			return;
 		}
 		submitForm();
 	};
 
 	useEffect( () => {
-		if ( data.isPathPending || ! isSubmitQueuedRef.current ) return;
-		isSubmitQueuedRef.current = false;
-		if ( canSubmit ) submitForm();
-	} );
+		if ( data.isPathPending || ! isSubmitQueued ) return;
+		setIsSubmitQueued( false );
+		if ( canSubmit ) onSubmit( getSubmittedValues( data, suggestedName ) );
+	}, [ data, isSubmitQueued, canSubmit, onSubmit, suggestedName ] );
 
 	const wpVersionDescription =
 		unavailableWpVersion &&
@@ -355,7 +361,7 @@ export function CreateSiteForm( {
 			aria-expanded={ showAdvanced }
 			aria-controls={ advancedId }
 			aria-describedby={ ! showAdvanced && errorCount ? `${ advancedId }-error` : undefined }
-			disabled={ isSubmitting }
+			disabled={ isBusy }
 			onClick={ ( event ) => {
 				const trigger = event.currentTarget;
 				setAdvanced( ( previous ) => ( { ...previous, open: ! showAdvanced } ) );
@@ -383,7 +389,7 @@ export function CreateSiteForm( {
 			role="region"
 			aria-labelledby={ `${ advancedId }-trigger` }
 		>
-			<FieldGroup className={ styles.advancedFields } inert={ isSubmitting || undefined }>
+			<FieldGroup className={ styles.advancedFields } inert={ isBusy || undefined }>
 				{ existing ? null : wpVersionOptions ? (
 					<SelectField
 						label={ __( 'WordPress version' ) }
@@ -534,7 +540,7 @@ export function CreateSiteForm( {
 		<>
 			{ advancedTrigger }
 			{ actionsContainer && (
-				<DialogClose render={ <Button /> } disabled={ isSubmitting }>
+				<DialogClose render={ <Button /> } disabled={ isBusy }>
 					{ __( 'Cancel' ) }
 				</DialogClose>
 			) }
@@ -542,9 +548,9 @@ export function CreateSiteForm( {
 				variant="accent"
 				type="submit"
 				form={ formId }
-				disabled={ ! canSubmit }
+				disabled={ ! canSubmit || isQueuedVisible }
 				loadingMode="replace"
-				loading={ isSubmitting }
+				loading={ isBusy }
 				loadingAnnouncement={ submittingLabel }
 				data-testid="create-site-submit"
 			>
@@ -576,7 +582,7 @@ export function CreateSiteForm( {
 						error={ pathError }
 						requiresEmptyPath={ requiresEmptyPath }
 						requiresExistingPath={ requiresExistingPath }
-						disabled={ isSubmitting }
+						disabled={ isBusy }
 						onChange={ handleChange }
 					/>
 				) }

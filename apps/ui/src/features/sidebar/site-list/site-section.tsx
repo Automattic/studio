@@ -144,12 +144,19 @@ export const SiteSection = memoRow( function SiteSection( {
 							aria-label={ site.enableXdebug ? __( 'Xdebug enabled' ) : undefined }
 						>
 							{ site.enableXdebug ? <XdebugIcon /> : <GlobeIcon /> }
-							{ status === 'running' ? <NotificationDot position="icon" /> : null }
+							{ status === 'running' && (
+								<NotificationDot
+									position="icon"
+									tone="current"
+									className={ styles.runningSiteDot }
+								/>
+							) }
 						</span>
 						<div className={ styles.siteText }>
 							<SidebarMenuLabel
 								render={ <button type="button" /> }
 								className={ status === 'transitioning' ? 'studio-shimmer' : undefined }
+								aria-description={ __( 'Local site' ) }
 								aria-current={ isChatActive ? 'page' : undefined }
 								aria-pressed={ pressed }
 								aria-expanded={

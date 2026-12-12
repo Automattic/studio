@@ -26,6 +26,10 @@ export function usePathAutoGenerate(
 	}, [ onChange ] );
 
 	const pendingNameRef = useRef< string | null >( null );
+	// `isSubmitting` is a dependency on purpose: a failed submit can leave the
+	// proposed folder taken (a create that failed part way, or an import whose
+	// cleanup couldn't remove the site), so the path is proposed again once it
+	// ends. A click in that window is queued and shown as submitting.
 	useEffect( () => {
 		if ( isSubmitting ) return;
 		if ( data.hasCustomPath ) {

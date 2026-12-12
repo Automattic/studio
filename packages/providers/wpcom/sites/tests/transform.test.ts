@@ -65,6 +65,23 @@ function atomicSite() {
 
 describe( 'transformSitesResponse', () => {
 	it.each( [
+		[ { site_agent: false }, undefined ],
+		[ {}, undefined ],
+		[ { site_agent: true }, [ { id: 'site-agent', name: 'Site agent' } ] ],
+		[
+			{
+				site_agent: true,
+				site_agent_name: 'Franklin Jr.',
+				site_agent_icon: 'https://example.com/avatar.png',
+			},
+			[ { id: 'site-agent', name: 'Franklin Jr.', icon: 'https://example.com/avatar.png' } ],
+		],
+	] )( 'lists the site agent, by its name when it has one (%o)', ( fields, agents ) => {
+		const [ site ] = transformSitesResponse( [ { ...atomicSite(), ...fields } ] );
+		expect( site.agents ).toEqual( agents );
+	} );
+
+	it.each( [
 		{ plan: { ...simpleBusinessSite().plan, is_free: false }, paid: true },
 		{ plan: { ...simpleBusinessSite().plan, is_free: false, expired: true }, paid: false },
 		{ plan: freeSite().plan, paid: false },

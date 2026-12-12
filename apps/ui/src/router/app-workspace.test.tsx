@@ -62,7 +62,8 @@ function withRemoteSite(
 	name = 'Live site',
 	visibility?: SiteDetails[ 'liveVisibility' ],
 	isPressable = false,
-	hostingFeatures = true
+	hostingFeatures = true,
+	agents?: SiteDetails[ 'agents' ]
 ) {
 	return {
 		signedIn: true,
@@ -79,6 +80,7 @@ function withRemoteSite(
 								visibility,
 								isPressable,
 								hostingFeatures,
+								agents,
 							},
 					  ]
 					: [] ) as never,
@@ -122,15 +124,27 @@ function setup( {
 		overrides
 	);
 	// Drafts outlive a render, keyed by chat id, so every chat gets a fresh one.
-	connector.createSession.mockImplementation( async ( siteId ) => {
+	connector.createSession.mockImplementation( async ( siteId, remoteSite ) => {
 		const owner = connector.state.sites.find( ( entry ) => entry.id === siteId );
 		const summary = makeSession( {
 			id: `chat-${ ++createdChats }`,
-			ownerSiteId: owner?.id,
+			ownerSiteId: remoteSite?.id ?? owner?.id,
 			ownerSitePath: owner?.path,
-			ownerSiteName: owner?.name,
+			ownerSiteName: remoteSite?.name ?? owner?.name,
 		} );
-		connector.state.sessions = [ ...connector.state.sessions, { summary, entries: [] } ];
+		const entries: SessionEntry[] = remoteSite?.siteAgent
+			? [
+					{
+						type: 'custom',
+						id: 'agent-choice',
+						parentId: null,
+						timestamp: summary.createdAt,
+						customType: 'studio.site_agent',
+						data: { siteId: remoteSite.id, ...remoteSite.siteAgent },
+					},
+			  ]
+			: [];
+		connector.state.sessions = [ ...connector.state.sessions, { summary, entries } ];
 		return summary;
 	} );
 	const view = renderApp( { connector, path } );
@@ -964,6 +978,7 @@ describe( 'Studio workspace', () => {
 		);
 		const input = await findComposer();
 		await waitFor( () => expect( input ).toBeEnabled() );
+		expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
 		setComposerText( input, 'Add a contact page' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () =>
@@ -973,6 +988,82 @@ describe( 'Studio workspace', () => {
 				url: 'https://example.test',
 			} )
 		);
+	} );
+
+	it.each( [
+		{ agent: 'Site agent', selection: { agentId: 'site-agent' } },
+		{ agent: 'Editor', selection: { agentId: 'editor', model: 'fast' } },
+		{ agent: 'Reviewer', selection: { agentId: 'reviewer', model: 'fast' } },
+		{ agent: 'Studio', selection: undefined },
+	] )( 'starts a live chat with $agent', async ( { agent, selection } ) => {
+		const { connector, history, user } = setup( {
+			...withRemoteSite( [], 'Live site', undefined, false, true, [
+				{ id: 'site-agent', name: 'Site agent' },
+				{
+					id: 'editor',
+					name: 'Editor',
+					icon: 'data:image/png;base64,cG5n',
+					defaultModel: 'careful',
+					models: [
+						{ id: 'fast', name: 'Fast' },
+						{ id: 'careful', name: 'Careful' },
+					],
+				},
+				{ id: 'reviewer', name: 'Reviewer', models: [ { id: 'fast', name: 'Fast' } ] },
+			] ),
+			path: '/sites/wpcom%3A123/new',
+		} );
+		const input = await findComposer();
+		const picker = screen.getByRole( 'button', { name: 'Agent' } );
+		expect( picker ).toHaveTextContent( 'Site agent' );
+		expect( screen.queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
+		await user.click( picker );
+		const menu = within( await screen.findByRole( 'menu', { name: 'Choose an agent' } ) );
+		expect( menu.getAllByRole( 'menuitemradio' ).map( ( item ) => item.textContent ) ).toEqual( [
+			'Studio',
+			'Site agent',
+			'Editor',
+			'Reviewer',
+		] );
+		expect(
+			menu.getByRole( 'menuitemradio', { name: 'Editor' } ).querySelector( 'img' )
+		).toHaveAttribute( 'src', 'data:image/png;base64,cG5n' );
+		await user.click( menu.getByRole( 'menuitemradio', { name: agent } ) );
+		if ( agent === 'Editor' ) {
+			const model = screen.getByRole( 'button', { name: 'Model' } );
+			expect( model ).toHaveTextContent( 'Careful' );
+			await user.click( model );
+			const models = within( await screen.findByRole( 'menu', { name: 'Choose a model' } ) );
+			expect( models.getAllByRole( 'menuitemradio' ).map( ( item ) => item.textContent ) ).toEqual(
+				[ 'Fast', 'Careful' ]
+			);
+			await user.click( models.getByRole( 'menuitemradio', { name: 'Fast' } ) );
+		} else if ( agent === 'Reviewer' ) {
+			expect( screen.getByRole( 'button', { name: 'Model' } ) ).toHaveTextContent( 'Fast' );
+		} else if ( agent === 'Studio' ) {
+			expect( await screen.findByRole( 'button', { name: 'Model' } ) ).toBeVisible();
+		}
+		setComposerText( input, 'Add a contact page' );
+		await user.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () =>
+			expect( connector.createSession ).toHaveBeenCalledExactlyOnceWith( undefined, {
+				id: 'wpcom:123',
+				name: 'Live site',
+				url: 'https://example.test',
+				...( selection ? { siteAgent: selection } : {} ),
+			} )
+		);
+		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
+		await waitFor( () => {
+			const savedAgent = screen.getByRole( 'button', { name: 'Agent' } );
+			expect( savedAgent ).toBeDisabled();
+			expect( savedAgent ).toHaveTextContent( agent );
+		} );
+		if ( selection?.model ) {
+			const savedModel = screen.getByRole( 'button', { name: 'Model' } );
+			expect( savedModel ).toBeDisabled();
+			expect( savedModel ).toHaveTextContent( 'Fast' );
+		}
 	} );
 
 	it( 'asks for hosting features before a chat works on a WordPress.com site without them', async () => {

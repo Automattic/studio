@@ -22,6 +22,7 @@ import { getProviderServices } from '@studio/providers/services';
 import { vi, type Mock } from 'vitest';
 import type { AskUserQuestion } from '@studio/agent/node';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
+import { cliAgentHost } from 'cli/ai/host';
 import { JsonAdapter } from 'cli/ai/output-adapter';
 import { listCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
@@ -486,6 +487,93 @@ describe( 'AI runCommand — active site banner running state', () => {
 		expect( dispatched().prompt ).toBe( 'hello' );
 		expect( dispatched().activeSite ).toMatchObject( { remoteSite: 'wpcom:123' } );
 		expect( resolveAiConnection ).toHaveBeenCalled();
+	} );
+
+	it.each( [
+		[ 'theme edit', 1 ],
+		[ 'failed theme edit', 0 ],
+		[ 'scratch file edit', 0 ],
+		[ 'post update', 1 ],
+		[ 'failed post update', 0 ],
+		[ 'post list', 0 ],
+		[ 'another site', 0 ],
+		[ 'remote chat', 0 ],
+		[ 'explicit reload after edits', 1 ],
+	] )( 'handles %s with %i preview reloads', async ( scenario, expectedReloads ) => {
+		const site = { id: 'site-1', name: 'My Site', path: '/sites/my-site' };
+		( findSiteByFolder as Mock ).mockResolvedValue( site );
+		const send = vi.fn();
+		const originalSend = process.send;
+		const signal = new AbortController().signal;
+		process.send = send;
+		const wpCli = vi.spyOn( cliAgentHost.sites, 'wpCli' ).mockResolvedValue( {
+			exitCode: scenario === 'failed post update' ? 1 : 0,
+			stdout: '',
+			stderr: '',
+		} );
+		try {
+			( runStudioAgentTurn as Mock ).mockImplementationOnce(
+				( host: typeof cliAgentHost, { onEvent } ) => ( {
+					result: ( async () => {
+						if ( scenario.includes( 'edit' ) ) {
+							for ( const toolCallId of [ 'edit-1', 'edit-2' ] ) {
+								onEvent( {
+									type: 'tool_execution_start',
+									toolName: 'Edit',
+									toolCallId,
+									args: {
+										path:
+											scenario === 'scratch file edit'
+												? '/sites/my-site/scratch.txt'
+												: '/sites/my-site/wp-content/themes/theme/style.css',
+									},
+								} );
+								onEvent( {
+									type: 'tool_execution_end',
+									toolName: 'Edit',
+									toolCallId,
+									isError: scenario === 'failed theme edit',
+									result: {},
+								} );
+							}
+						} else {
+							await host.sites.wpCli(
+								{
+									...site,
+									id: scenario === 'another site' ? 'site-2' : site.id,
+									url: 'http://localhost:9010',
+									phpVersion: '8.3',
+								},
+								[ 'post', scenario === 'post list' ? 'list' : 'update', '42' ],
+								signal
+							);
+						}
+						if ( scenario === 'explicit reload after edits' ) host.ui?.reloadPreview();
+						onEvent( { type: 'agent_end', messages: [] } );
+					} )(),
+					interrupt: vi.fn(),
+					hasTool: () => true,
+				} )
+			);
+			await runCommand( {
+				adapter: new JsonAdapter(),
+				initialMessage: 'hello',
+				activeSite: {
+					name: site.name,
+					path: site.path,
+					...( scenario === 'remote chat' ? { remoteSite: 'wpcom:123' } : {} ),
+				},
+			} );
+			if ( ! scenario.includes( 'edit' ) ) {
+				expect( wpCli ).toHaveBeenCalledWith( expect.anything(), expect.anything(), signal );
+			}
+			expect(
+				send.mock.calls.filter( ( [ event ] ) => event.type === 'preview.reload' )
+			).toHaveLength( expectedReloads );
+		} finally {
+			process.send = originalSend;
+			wpCli.mockRestore();
+		}
 	} );
 } );
 

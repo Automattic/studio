@@ -139,7 +139,7 @@ export function CreatePanel() {
 			onSubmit={ handleSubmit }
 			isSubmitting={ submittedInitialValues !== null }
 			isSubmitDisabled={
-				prompt.isAttachingImage ||
+				prompt.isAttachingFile ||
 				! isBlueprintValid ||
 				( ! remote &&
 					! existing &&

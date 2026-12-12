@@ -1074,7 +1074,7 @@ describe( 'Chat attachment drop target', () => {
 		expect( fireEvent.drop( input, { dataTransfer } ) ).toBe( false );
 		const send = screen.getByRole( 'button', { name: 'Send message' } );
 		expect( send ).toHaveAttribute( 'aria-disabled', 'true' );
-		expect( screen.getByRole( 'status', { name: 'Attaching image…' } ) ).toBeVisible();
+		expect( screen.getByRole( 'status', { name: 'Attaching file…' } ) ).toBeVisible();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 

@@ -179,7 +179,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				onSubmit={ handleSubmit }
 				isSubmitting={ isWorking }
 				submitError={ submitError ?? undefined }
-				isSubmitDisabled={ prompt.isAttachingImage || ! isBlueprintValid }
+				isSubmitDisabled={ prompt.isAttachingFile || ! isBlueprintValid }
 				requiresEmptyPath
 				draft={ restoredDraft }
 				onDraftChange={ setSetupDraft }

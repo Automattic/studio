@@ -138,24 +138,24 @@ export function ComposerAttachmentChip( {
 	);
 }
 
-export function PendingImageAttachments( { count }: { count: number } ) {
+export function PendingAttachments( { count }: { count: number } ) {
 	return Array.from( { length: count }, ( _, index ) => (
 		<li key={ index } className={ styles.attachment } data-pending>
-			<Spinner aria-label={ __( 'Attaching image…' ) } />
+			<Spinner aria-label={ __( 'Attaching file…' ) } />
 		</li>
 	) );
 }
 
 export function AttachmentChips( {
 	attachments,
-	pendingDroppedImages = 0,
+	pendingAttachments = 0,
 	annotationsAttachment,
 	annotationSiteId,
 	onRemove,
 }: {
 	annotationSiteId?: string;
 	attachments: ComposerAttachment[];
-	pendingDroppedImages?: number;
+	pendingAttachments?: number;
 	annotationsAttachment: ComposerAttachment | null;
 	onRemove: ( attachment: ComposerAttachment ) => void;
 } ) {
@@ -183,7 +183,7 @@ export function AttachmentChips( {
 					/>
 				)
 			) }
-			<PendingImageAttachments count={ pendingDroppedImages } />
+			<PendingAttachments count={ pendingAttachments } />
 		</ul>
 	);
 }

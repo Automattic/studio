@@ -99,7 +99,7 @@ describe( 'Add site › blank setup', () => {
 			},
 		} );
 		expect( submit ).toBeDisabled();
-		expect( screen.getByRole( 'status', { name: 'Attaching image…' } ) ).toBeVisible();
+		expect( screen.getByRole( 'status', { name: 'Attaching file…' } ) ).toBeVisible();
 		fireEvent.submit( instructions.closest( 'form' )! );
 		expect( connector.createSite ).not.toHaveBeenCalled();
 

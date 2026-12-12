@@ -1488,6 +1488,43 @@ describe( 'Composer sending', () => {
 } );
 
 describe( 'Composer drafts and attachments', () => {
+	it( 'keeps typing available and waits for a chosen image before sending', async () => {
+		const { input, user, onSend } = await setup( { model: 'balanced' } );
+		const pendingRead = deferred< void >();
+		const readAsDataURL = FileReader.prototype.readAsDataURL;
+		const reader = vi
+			.spyOn( FileReader.prototype, 'readAsDataURL' )
+			.mockImplementationOnce( function ( this: FileReader, blob ) {
+				void pendingRead.promise.then( () => readAsDataURL.call( this, blob ) );
+			} );
+		try {
+			fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+				target: { files: [ new File( [ 'photo' ], 'photo.png', { type: 'image/png' } ) ] },
+			} );
+			expect( screen.getByRole( 'status', { name: 'Attaching file…' } ) ).toBeVisible();
+			await user.click( input );
+			await user.keyboard( 'Use this photo{Enter}' );
+			expect( composerText( input ) ).toBe( 'Use this photo' );
+			expect( screen.getByRole( 'button', { name: 'Send message' } ) ).toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
+			expect( onSend ).not.toHaveBeenCalled();
+
+			pendingRead.resolve();
+			await screen.findByRole( 'button', { name: 'Preview photo.png' } );
+			expect( screen.queryByRole( 'status', { name: 'Attaching file…' } ) ).not.toBeInTheDocument();
+			await user.keyboard( '{Enter}' );
+			await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
+			expect( onSend.mock.calls[ 0 ][ 0 ] ).toBe( 'Use this photo' );
+			expect( onSend.mock.calls[ 0 ][ 1 ]?.images ).toEqual( [
+				expect.objectContaining( { name: 'photo.png', dataBase64: 'cGhvdG8=' } ),
+			] );
+		} finally {
+			reader.mockRestore();
+		}
+	} );
+
 	it.each( [ 'accepted', 'rejected' ] )(
 		'keeps a %s reply send consistent after unmounting',
 		async ( outcome ) => {

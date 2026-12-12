@@ -28,7 +28,7 @@ export function useComposerAttachments(
 	onError?: () => void
 ) {
 	const connector = useConnector();
-	const [ pendingDroppedImages, setPendingDroppedImages ] = useState( 0 );
+	const [ pendingAttachments, setPendingAttachments ] = useState( 0 );
 	const [ error, setErrorMessage ] = useState< string | null >( null );
 	const setError = useCallback(
 		( message: string | null ) => {
@@ -69,14 +69,19 @@ export function useComposerAttachments(
 		[ setError, setTrackedAttachments ]
 	);
 
+	const trackAttachment = useCallback( async ( attach: () => Promise< void > ) => {
+		setPendingAttachments( ( count ) => count + 1 );
+		try {
+			await attach();
+		} finally {
+			setPendingAttachments( ( count ) => count - 1 );
+		}
+	}, [] );
+
 	// `reserved` attachments travel in the same message from elsewhere, so they
 	// count against the limits without joining this list.
-	const addFiles = useCallback(
+	const attachFiles = useCallback(
 		async ( incoming: FileList | File[], reserved: ComposerAttachment[] = [] ) => {
-			const list = Array.from( incoming );
-			if ( list.length === 0 ) {
-				return;
-			}
 			const messages = {
 				imageTooLarge: __( 'Images must be 5 MB or smaller' ),
 				imageReadFailed: __( 'Failed to read the attached image' ),
@@ -94,7 +99,7 @@ export function useComposerAttachments(
 				),
 			};
 
-			const prepared = await prepareComposerAttachments( list, {
+			const prepared = await prepareComposerAttachments( Array.from( incoming ), {
 				resolveFilePath: ( file ) => connector.getFilePath( file ),
 				messages,
 				existingAttachments: [ ...reserved, ...attachmentsRef.current ],
@@ -115,6 +120,14 @@ export function useComposerAttachments(
 		[ connector, setError, setTrackedAttachments ]
 	);
 
+	const addFiles = useCallback(
+		( incoming: FileList | File[], reserved?: ComposerAttachment[] ) =>
+			incoming.length > 0
+				? trackAttachment( () => attachFiles( incoming, reserved ) )
+				: Promise.resolve(),
+		[ attachFiles, trackAttachment ]
+	);
+
 	const onPaste = useCallback(
 		( event: React.ClipboardEvent ) => {
 			const files = getComposerClipboardFiles( event.clipboardData );
@@ -128,32 +141,30 @@ export function useComposerAttachments(
 	);
 
 	const addDroppedImage = useCallback(
-		async ( source: string ) => {
-			setPendingDroppedImages( ( count ) => count + 1 );
-			try {
-				const image = /^data:/i.test( source )
-					? readDroppedDataImage( source )
-					: /^https?:\/\//i.test( source )
-					? await connector.downloadChatImage?.( source )
-					: null;
-				if ( image === 'too-large' ) {
-					setError( __( 'Images must be 5 MB or smaller' ) );
-					return;
-				}
-				if ( ! image?.size || ! isStudioChatImageMimeType( image.type ) ) {
+		( source: string ) =>
+			trackAttachment( async () => {
+				try {
+					const image = /^data:/i.test( source )
+						? readDroppedDataImage( source )
+						: /^https?:\/\//i.test( source )
+						? await connector.downloadChatImage?.( source )
+						: null;
+					if ( image === 'too-large' ) {
+						setError( __( 'Images must be 5 MB or smaller' ) );
+						return;
+					}
+					if ( ! image?.size || ! isStudioChatImageMimeType( image.type ) ) {
+						setError( __( 'Failed to read the attached image' ) );
+						return;
+					}
+					await attachFiles( [
+						new File( [ image ], getDroppedImageName( source, image.type ), { type: image.type } ),
+					] );
+				} catch {
 					setError( __( 'Failed to read the attached image' ) );
-					return;
 				}
-				await addFiles( [
-					new File( [ image ], getDroppedImageName( source, image.type ), { type: image.type } ),
-				] );
-			} catch {
-				setError( __( 'Failed to read the attached image' ) );
-			} finally {
-				setPendingDroppedImages( ( count ) => count - 1 );
-			}
-		},
-		[ addFiles, connector, setError ]
+			} ),
+		[ attachFiles, connector, setError, trackAttachment ]
 	);
 
 	return {
@@ -161,7 +172,7 @@ export function useComposerAttachments(
 		setError,
 		attachments,
 		addFiles,
-		pendingDroppedImages,
+		pendingAttachments,
 		addDroppedImage: connector.downloadChatImage ? addDroppedImage : undefined,
 		removeAttachment,
 		restore,

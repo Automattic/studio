@@ -42,7 +42,7 @@ import {
 import {
 	ComposerAttachmentChip,
 	getComposerDraft,
-	PendingImageAttachments,
+	PendingAttachments,
 	saveComposerDraft,
 	useComposerNotice,
 } from '@/features/composer';
@@ -66,7 +66,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const {
 		attachments,
 		addFiles,
-		pendingDroppedImages,
+		pendingAttachments,
 		removeAttachment,
 		pasteHandlers,
 		error: attachmentError,
@@ -169,7 +169,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 			<FieldLabel htmlFor={ inputId }>{ __( 'Instructions' ) }</FieldLabel>
 			<InputGroup ref={ setDropTarget }>
 				{ dragging && <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay> }
-				{ ( attachments.length > 0 || pendingDroppedImages > 0 ) && (
+				{ ( attachments.length > 0 || pendingAttachments > 0 ) && (
 					<ul className={ styles.briefAttachments } aria-label={ __( 'Attachments' ) }>
 						{ attachments.map( ( attachment ) =>
 							attachment.kind === 'image' ? (
@@ -195,7 +195,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 								</AttachmentChip>
 							)
 						) }
-						<PendingImageAttachments count={ pendingDroppedImages } />
+						<PendingAttachments count={ pendingAttachments } />
 					</ul>
 				) }
 				<InputGroupTextarea
@@ -248,7 +248,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	return {
 		field,
 		recovery,
-		isAttachingImage: enabled && pendingDroppedImages > 0,
+		isAttachingFile: enabled && pendingAttachments > 0,
 		hasCreatedSite: () => !! createdSite,
 		capture: () => {
 			const prompt = text.trim();

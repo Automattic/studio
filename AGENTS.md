@@ -4,6 +4,10 @@ WordPress Studio - Electron desktop app for managing local WordPress sites. Buil
 
 Use **WordPress Studio** in full every time you name the app in user-facing copy, documentation, PR descriptions, and replies to the user (including progress updates). This applies after the first mention and when the user calls it “Studio.” Preserve literal commands, package names, and identifiers such as `studio ui` and `@studio/ds`. Call the message entry area the **composer** in UI copy and documentation. Use **chat** for the conversation.
 
+## Code reviews
+
+For every code review, follow the repository's [Rich Review skill](.agents/skills/rich-review/SKILL.md) (`$rich-review`). If skill discovery is unavailable, read the linked file directly.
+
 ## Essential Commands
 
 **Dev/Build**: `npm start` | `npm run cli:build` | `node apps/cli/dist/cli/main.mjs` | `npm -w @studio/ui run playground` (real `apps/ui` components with sample data and no backend, light and dark: chat transcript, preview animation; see `apps/ui/src/dev/README.md`)

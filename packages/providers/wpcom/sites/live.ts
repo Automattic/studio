@@ -32,9 +32,9 @@ export async function openWpcomLiveSite(
 	let changed = false;
 	return {
 		...live,
-		wpCli: ( args ) => {
+		wpCli: ( args, io ) => {
 			changed = true;
-			return live.wpCli( args );
+			return live.wpCli( args, io );
 		},
 		files: {
 			...live.files,

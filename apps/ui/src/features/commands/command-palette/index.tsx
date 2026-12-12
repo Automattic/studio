@@ -1,11 +1,11 @@
-import { GlobeIcon } from '@studio/ds/icons';
-import { getLiveSiteDomain, useLiveSites } from '@/data/queries/use-live-sites';
 import { useOpenSite } from '@/data/use-open-site';
 import { replaceOpenDialogs } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useEffectEvent } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { setCommandPaletteOpen, useCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenHeaderPanel } from '@/data/use-open-header-panel';
@@ -14,9 +14,10 @@ import { useSessionUIDispatch, useSessionPreviewUI } from '@/data/use-session-ui
 import { setAnnotating, useSiteAnnotations } from '@/features/annotations';
 import { useChatActions } from '@/features/chats';
 import { getSiteCommands } from '@/features/commands/site-commands';
-import { getChatCommands } from '@/features/commands/studio-commands';
+import { getChatCommands, getSiteNavigationCommands } from '@/features/commands/studio-commands';
 import { useAppCommands } from '@/features/commands/use-app-commands';
 import { useSettingCommands } from '@/features/commands/use-setting-commands';
+import { usePublishEntryNeedsInput } from '@/features/site-delivery';
 import {
 	useSiteActions,
 	useOpenInDestinations,
@@ -35,13 +36,16 @@ export function CommandPalette( {
 	site,
 	session,
 	panelShown,
+	draftSiteId,
 }: {
 	site?: SiteDetails;
 	session?: AiSessionSummary;
 	panelShown?: boolean;
+	draftSiteId?: string;
 } ) {
 	const open = useCommandPaletteOpen();
-	const appCommands = useAppCommands( site?.id );
+	const { sites, ...appCommands } = useAppCommands( site?.id );
+	const { command: confirmationCommand } = useChatConfirmationCommand( session, draftSiteId );
 
 	// Takes the place of a replaceable dialog (Settings, Add site); other dialogs keep ⌘K.
 	useEffect( () => {
@@ -60,56 +64,60 @@ export function CommandPalette( {
 		return () => document.removeEventListener( 'keydown', onKeyDown );
 	}, [ open ] );
 
-	if ( open === 'remote-sites' ) return <RemoteSitePalette />;
-	const palette = { open, onOpenChange: setCommandPaletteOpen, ...appCommands };
+	if ( open === 'sites' ) return <SitePalette sites={ sites } />;
+	if ( typeof open === 'object' ) {
+		return <SitePalette key={ open.sectionId } sectionId={ open.sectionId } sites={ sites } />;
+	}
+	const palette: PaletteWithChatProps = {
+		...appCommands,
+		session,
+		open,
+		onOpenChange: setCommandPaletteOpen,
+		commands: confirmationCommand
+			? [
+					...appCommands.commands,
+					{
+						...confirmationCommand,
+						id: 'chat-confirmations',
+						group: 'commands',
+						scope: 'chat',
+						keywords: [ __( 'Site confirmations' ) ],
+					},
+			  ]
+			: appCommands.commands,
+	};
 	return site ? (
-		<SiteCommands
-			key={ site.id }
-			site={ site }
-			session={ session }
-			panelShown={ panelShown }
-			{ ...palette }
-		/>
+		<SiteCommands key={ site.id } site={ site } panelShown={ panelShown } { ...palette } />
 	) : (
-		<PaletteDialog { ...palette } />
+		<PaletteWithChatCommands { ...palette } />
 	);
 }
 
-function RemoteSitePalette() {
-	const { data: sites } = useLiveSites();
+function SitePalette( { sites, sectionId }: { sites: SiteDetails[]; sectionId?: string } ) {
 	const openSite = useOpenSite();
-	const commands = ( sites ?? [] ).map( ( site ) => {
-		const domain = getLiveSiteDomain( site );
-		return {
-			id: 'site-' + site.id,
-			group: 'sites' as const,
-			label: site.name || domain,
-			description: site.name ? domain : undefined,
-			icon: GlobeIcon,
-			keywords: [ domain, site.url ?? '' ],
-			run: () => openSite( site ),
-		};
-	} );
+	const { data: preferences } = useUserPreferences();
+	const section = preferences?.sidebarSections?.find( ( item ) => item.id === sectionId );
+	const members = new Set( section?.siteIds );
+	const scopedSites = sectionId ? sites.filter( ( site ) => members.has( site.id ) ) : sites;
 	return (
 		<PaletteDialog
 			open
 			onOpenChange={ setCommandPaletteOpen }
-			commands={ commands }
+			commands={ getSiteNavigationCommands( scopedSites, openSite ) }
 			chats={ [] }
-			remoteSites
+			sitesOnly
+			sectionName={ section?.name }
 		/>
 	);
 }
 
 function SiteCommands( {
 	site,
-	session,
 	panelShown,
 	commands,
 	...palette
-}: PaletteProps & {
+}: PaletteWithChatProps & {
 	site: SiteDetails;
-	session?: AiSessionSummary;
 	panelShown?: boolean;
 } ) {
 	const openSettings = useOpenSettings();
@@ -124,6 +132,7 @@ function SiteCommands( {
 	const preview = useSessionPreviewUI();
 	const dispatch = useSessionUIDispatch();
 	const openHeaderPanel = useOpenHeaderPanel();
+	const publishNeedsInput = usePublishEntryNeedsInput( site.id );
 	const annotations = useSiteAnnotations( site.id );
 	const settingCommands = useSettingCommands( 'site', site );
 	const onNewChat = useEffectEvent( () => replaceOpenDialogs( actions.newChat ) );
@@ -140,6 +149,7 @@ function SiteCommands( {
 		settingCommands,
 		openSettings,
 		openHeaderPanel,
+		publishNeedsInput,
 		newChat: actions.newChat,
 		reloadPreview: () => dispatch( { type: 'preview/reload' } ),
 		annotate: ( active ) => setAnnotating( site.id, active ),
@@ -160,13 +170,19 @@ function SiteCommands( {
 	};
 	return (
 		<>
-			{ session && ! session.archived ? (
-				<ChatCommands key={ session.id } session={ session } { ...props } />
-			) : (
-				<PaletteDialog { ...props } />
-			) }
+			<PaletteWithChatCommands { ...props } />
 			{ actions.dialogs }
 		</>
+	);
+}
+
+type PaletteWithChatProps = PaletteProps & { session?: AiSessionSummary };
+
+function PaletteWithChatCommands( { session, ...palette }: PaletteWithChatProps ) {
+	return session && ! session.archived ? (
+		<ChatCommands key={ session.id } session={ session } { ...palette } />
+	) : (
+		<PaletteDialog { ...palette } />
 	);
 }
 

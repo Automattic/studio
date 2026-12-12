@@ -78,11 +78,19 @@ function isConnected(
 	return provider === 'wpcom' ? signedIn : settings?.accounts[ provider ].connected;
 }
 
+export function connectedHostingProviders(
+	providers: SitesProviderId[],
+	signedIn: boolean,
+	settings: AiSettings | undefined
+) {
+	return providers.filter( ( id ) => isConnected( id, signedIn, settings ) );
+}
+
 export function useConnectedHostingProviders( providers: SitesProviderId[] ) {
 	const auth = useAuthUser();
 	const settings = useAiSettings();
 	return {
-		connected: providers.filter( ( id ) => isConnected( id, !! auth.data, settings.data ) ),
+		connected: connectedHostingProviders( providers, !! auth.data, settings.data ),
 		isPending: providers.some( ( id ) => ( id === 'wpcom' ? auth.isPending : settings.isPending ) ),
 	};
 }

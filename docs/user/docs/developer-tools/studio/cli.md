@@ -284,6 +284,7 @@ studio config get [<key>]
 
 - Change the PHP version or WordPress version. Use `--wp auto-update` to let WordPress update itself.
 - Change the site name, custom domain, or HTTPS.
+- Change the local port with `studio config set --port 9010`. Choose an available port from 1024 to 65535 that browsers allow. A running site restarts, and when the localhost address changes, WordPress Studio updates links to the previous address in the site's database.
 - Switch file access.
 - Set the number of PHP workers with `--php-workers`, from 1 to 64 (default 4). Workers cap how many requests the site serves at once. See [PHP workers](https://wordpress.studio/docs/php-runtimes/#php-workers).
 - Turn debugging features on or off. See [Debug a site from the terminal](https://wordpress.studio/docs/cli/#debug-a-site-from-the-terminal).
@@ -545,6 +546,20 @@ studio wp plugin list --path /path/to/site
 ```
 
 Run `studio wp help` or `studio wp help <command>` for every WP-CLI command.
+
+### Run WP-CLI on a live site
+
+Add `--remote-site` to run the command on a live site’s server instead, over SSH, with the site’s plugins and theme loaded:
+
+```bash
+# A WordPress.com site with hosting features, by its URL or ID
+studio wp --remote-site example.com plugin list
+
+# A site you connected over SSH, by its address or URL
+studio wp --remote-site ssh:deploy@example.com:/var/www/html option get home
+```
+
+The site is one of your WordPress.com sites, or a site you connected in WordPress Studio, for live work or to push to it. On WordPress.com, WordPress Studio gives the site an SSH key of its own, turns SSH on if the site is set to SFTP only, and clears the site’s edge cache after the command. The command reads its input from a pipe, as in `studio wp --remote-site example.com eval-file - < script.php`, and can’t ask questions: add `--yes` to commands that confirm.
 
 ## Start WordPress Studio Code
 

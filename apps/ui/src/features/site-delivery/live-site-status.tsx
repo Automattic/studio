@@ -48,6 +48,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 				<SiteDeliveryStep title={ title }>
 					<div className={ styles.publishRows }>
 						<SiteAddressRow
+							live
 							url={ url }
 							hostname={ getLiveSiteDomain( { url } ) || url }
 							label={ getRemoteSiteName( site ) }

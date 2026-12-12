@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import { uploadWpCli, withSsh } from '../shell';
 import { HOST_PROFILES, useFakeServer } from './fake-ssh';
@@ -19,13 +20,37 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				.split( '\n' )
 				.map( ( call ) => /ControlMaster=\w+|-O exit/.exec( call )?.[ 0 ] ?? 'own' );
 
-		it( 'runs a script byte for byte as Studio wrote it', async () => {
+		it.each( [
+			[ 'a script', undefined ],
+			[ 'a script that reads data', () => Readable.from( [ 'data' ] ) ],
+		] )( 'runs %s byte for byte as Studio wrote it', async ( _, stdin ) => {
 			const ascii = Array.from( { length: 127 }, ( _, index ) => String.fromCharCode( index + 1 ) );
 			const text = `${ ascii.join( '' ) }\n  two  spaces\t%s %% \\n '"\\\n\né 日本 🙂`;
 			await withSsh( site(), ( ssh ) =>
-				ssh.run( `cat > "$HOME/script.txt" <<'STUDIO_END'\n${ text }\nSTUDIO_END` )
+				ssh.run(
+					`cat > "$HOME/script.txt" <<'STUDIO_END'\n${ text }\nSTUDIO_END\ncat > "$HOME/data.txt"`,
+					{
+						stdin: stdin?.(),
+					}
+				)
 			);
 			expect( readFileSync( path.join( server.dir, 'script.txt' ), 'utf8' ) ).toBe( `${ text }\n` );
+			expect( readFileSync( path.join( server.dir, 'data.txt' ), 'utf8' ) ).toBe(
+				stdin ? 'data' : ''
+			);
+		} );
+
+		it( 'runs a script longer than a command line may be on Windows', async () => {
+			const output = await withSsh( site(), ( ssh ) =>
+				ssh.run( `: '${ 'x'.repeat( 40_000 ) }'\nprintf done` )
+			);
+			expect( output ).toBe( 'done' );
+			const longest = Math.max(
+				...readFileSync( path.join( server.dir, 'args.log' ), 'utf8' )
+					.split( '\n' )
+					.map( ( call ) => call.length )
+			);
+			expect( longest ).toBeLessThan( 2_000 );
 		} );
 
 		it( 'shares one connection between commands, and gives a transfer its own', async () => {

@@ -21,6 +21,16 @@ export function shellQuote( value: string ): string {
 export interface SshConnection extends SshTarget {
 	php: string;
 	contentDir: string;
+	multisite?: true;
+}
+
+export function requireSingleSite( site: SshConnection ): void {
+	if ( site.multisite ) {
+		throw new RemoteSiteError(
+			__( 'Studio can’t push to or pull from a multisite network yet.' ),
+			'ssh_multisite'
+		);
+	}
 }
 
 /**
@@ -83,9 +93,10 @@ interface ConnectOptions {
 	master?: boolean;
 }
 
+// `remoteCommand` is what the server's login shell gets: `fromStdin` or `oneLine( … )`.
 function sshArgs(
 	{ destination, port, identity }: SshHost,
-	command: string,
+	remoteCommand: string,
 	{
 		acceptNewHostKey = false,
 		compress = false,
@@ -124,11 +135,22 @@ function sshArgs(
 		...( port ? [ '-p', String( port ) ] : [] ),
 		'--',
 		destination,
-		// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes
-		// back as 254.
-		oneLine( `(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"` ),
+		remoteCommand,
 	];
 }
+
+// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes back
+// as 254.
+function withExitCode( command: string ): string {
+	return `(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"`;
+}
+
+/**
+ * Runs the script that ssh's stdin carries, which is then at its end for the script. A script of any
+ * length fits: Windows starts no program whose command line is over 32,767 characters, which a push's
+ * script exceeds once written as `oneLine` writes it.
+ */
+const fromStdin = 'set -f;IFS=;exec sh -c $(cat)';
 
 /**
  * Runs a script in `sh`, whatever the login shell, from a line that no SSH gateway changes. Some,
@@ -268,14 +290,19 @@ function spawnSsh(
 	options: RunOptions & ConnectOptions
 ): Promise< SshResult > {
 	return new Promise( ( resolve, reject ) => {
-		const child = spawn( sshExecutable(), sshArgs( target, command, options ), {
-			stdio: [ options.stdin ? 'pipe' : 'ignore', 'pipe', 'pipe' ],
-			signal: options.signal,
-		} );
-		if ( options.stdin && child.stdin ) {
-			// The command may exit before it reads everything; its exit code says what happened.
-			child.stdin.on( 'error', () => undefined );
-			options.stdin.pipe( child.stdin );
+		// A command that reads data from stdin travels as an argument: these are short.
+		const script = withExitCode( command );
+		const child = spawn(
+			sshExecutable(),
+			sshArgs( target, options.stdin ? oneLine( script ) : fromStdin, options ),
+			{ stdio: [ 'pipe', 'pipe', 'pipe' ], signal: options.signal }
+		);
+		// The command may exit before it reads everything; its exit code says what happened.
+		child.stdin!.on( 'error', () => undefined );
+		if ( options.stdin ) {
+			options.stdin.pipe( child.stdin! );
+		} else {
+			child.stdin!.end( script );
 		}
 		let stdout = '';
 		let stderr = '';
@@ -334,7 +361,11 @@ async function openShared(
 	await new Promise< void >( ( resolve, reject ) => {
 		const child = spawn(
 			sshExecutable(),
-			sshArgs( target, 'true', { acceptNewHostKey, control, master: true } ),
+			sshArgs( target, oneLine( withExitCode( 'true' ) ), {
+				acceptNewHostKey,
+				control,
+				master: true,
+			} ),
 			{ stdio: [ 'ignore', 'ignore', 'pipe' ] }
 		);
 		let stderr = '';
@@ -414,6 +445,20 @@ export async function withSsh< T >(
 		return await operation( ssh );
 	} finally {
 		await ssh.close();
+	}
+}
+
+// WP-CLI output can be preceded by messages from plugins or the login shell.
+export function wpJson( output: string ): unknown {
+	const line = output
+		.trim()
+		.split( '\n' )
+		.reverse()
+		.find( ( candidate ) => candidate.startsWith( '{' ) );
+	try {
+		return line ? JSON.parse( line ) : undefined;
+	} catch {
+		return undefined;
 	}
 }
 

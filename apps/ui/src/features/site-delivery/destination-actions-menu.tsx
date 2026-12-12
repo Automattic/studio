@@ -11,7 +11,6 @@ import { __ } from '@wordpress/i18n';
 import { useConnector, type Snapshot } from '@/data/core';
 import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { CopyLinkMenuItem } from '@/features/clipboard';
-import styles from './style.module.css';
 import type { PublishTarget } from './use-publish-targets';
 import type { RemoteSite, SitesProviderId } from '@studio/providers';
 import type { ComponentProps, ReactNode, Ref } from 'react';
@@ -88,16 +87,7 @@ export function HostedSiteMenuItems( {
 			{ hostingLinks.map( ( link ) => (
 				<PublishMenuItem
 					key={ link.url }
-					icon={
-						link.icon ? (
-							<span
-								className={ styles.linkIcon }
-								dangerouslySetInnerHTML={ { __html: link.icon } }
-							/>
-						) : (
-							<ExternalLinkIcon />
-						)
-					}
+					icon={ <ExternalLinkIcon /> }
 					label={ link.title }
 					onClick={ () => void connector.openExternalUrl( link.url ) }
 				/>

@@ -3,9 +3,9 @@ import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { Tooltip, TooltipContent, TooltipTrigger, Menu, ToolbarButton } from '@studio/ds';
 import {
 	ChevronDownIcon,
-	ClockIcon,
 	ExportIcon,
 	ExternalLinkIcon,
+	FlagIcon,
 	SiteGlobeIcon,
 	SettingsIcon,
 	PlusIcon,
@@ -55,6 +55,7 @@ import { SiteAdminMenuItem, SiteChatMenuItems, SitePinMenuItem } from './shared-
 import { useSiteSectionMenu } from '../site-section-menu';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
+import type { SettingsSectionId } from '@/data/settings-sections';
 
 /** Why the sites can't be deleted yet, if they can't: deleting stops their chats and operations. */
 export function useDeleteBlockedReason( sites: SiteDetails[], sitesBusy: boolean ) {
@@ -93,12 +94,12 @@ export function useSiteActions(
 	const running = ( sites ?? [] ).filter( ( candidate ) => candidate.running );
 	const othersRunning = running.filter( ( candidate ) => candidate.id !== site.id );
 
-	const openSiteSettings = ( focus?: string ) => {
+	const openSiteSettings = ( section: SettingsSectionId = 'site', focus?: string ) => {
 		onOpen?.();
 		void connector.trackEvent( TRACKS_EVENTS.PANEL_OPENED, { panel: 'settings' } );
-		openSettings( 'site', site.id, focus );
+		openSettings( section, site.id, focus );
 	};
-	const rename = () => openSiteSettings( 'site-name' );
+	const rename = () => openSiteSettings( 'site', 'site-name' );
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const toggleRunning = () => {
 		if ( site.running ) {
@@ -138,6 +139,7 @@ export function useSiteActions(
 		openImport: () => importInputRef.current?.click(),
 		openDelete: () => setDeleteOpen( true ),
 		openSaveCheckpoint: () => setSaveCheckpointOpen( true ),
+		openCheckpoints: () => openSiteSettings( 'site-checkpoints' ),
 		dialogs: (
 			<>
 				<input
@@ -203,6 +205,7 @@ export function SiteMenuItems( {
 		} ).map( ( action ) => [ action.id, action ] )
 	) as Record< SiteManagementActionId, SiteManagementAction >;
 	const deleteBlocked = useDeleteBlockedReason( [ site ], busy );
+	const stopIconClassName = inSidebar ? styles.sidebarStopIcon : undefined;
 	const lifecycleShortcut = current ? (
 		<Menu.Shortcut>{ displayShortcut.primaryAlt( 's' ) }</Menu.Shortcut>
 	) : null;
@@ -232,7 +235,7 @@ export function SiteMenuItems( {
 				</Menu.Item>
 			) : running.length <= 1 ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
-					<SquareIcon fill="currentColor" />
+					<SquareIcon className={ stopIconClassName } fill="currentColor" />
 					{ __( 'Stop' ) }
 					{ lifecycleShortcut }
 				</Menu.Item>
@@ -248,23 +251,23 @@ export function SiteMenuItems( {
 							}
 						} }
 					>
-						<SquareIcon fill="currentColor" />
+						<SquareIcon className={ stopIconClassName } fill="currentColor" />
 						<span ref={ stopLabel } className={ styles.stopLabel }>
 							{ __( 'Stop' ) }
 						</span>
 					</Menu.SubmenuTrigger>
 					<Menu.SubmenuPopup { ...actions.shortcuts }>
 						<Menu.Item onClick={ actions.toggleRunning }>
-							<SquareIcon fill="currentColor" />
+							<SquareIcon className={ stopIconClassName } fill="currentColor" />
 							{ __( 'Stop site' ) }
 							{ lifecycleShortcut }
 						</Menu.Item>
 						<Menu.Item onClick={ () => actions.stop( othersRunning ) }>
-							<CircleStopIcon />
+							<CircleStopIcon className={ stopIconClassName } />
 							{ __( 'Stop other sites' ) }
 						</Menu.Item>
 						<Menu.Item onClick={ () => actions.stop( running ) }>
-							<CircleStopIcon />
+							<CircleStopIcon className={ stopIconClassName } />
 							{ __( 'Stop all sites' ) }
 						</Menu.Item>
 					</Menu.SubmenuPopup>
@@ -326,17 +329,29 @@ export function SiteMenuItems( {
 				<Menu.Shortcut>{ displayShortcut.primaryAlt( 'r' ) }</Menu.Shortcut>
 			</Menu.Item>
 			{ manageItem( manage.duplicate ) }
-			{ capabilities.checkpoints && (
-				<Menu.Item onClick={ actions.openSaveCheckpoint }>
-					<ClockIcon />
-					{ __( 'Save checkpoint…' ) }
-				</Menu.Item>
-			) }
 			<Menu.Item onClick={ actions.openSiteSettings }>
 				<SlidersVerticalIcon />
 				{ __( 'Settings' ) }
 			</Menu.Item>
 			<Menu.Separator />
+			{ capabilities.checkpoints && (
+				<Menu.SubmenuRoot>
+					<Menu.SubmenuTrigger>
+						<FlagIcon />
+						{ __( 'Checkpoints' ) }
+					</Menu.SubmenuTrigger>
+					<Menu.SubmenuPopup>
+						<Menu.Item onClick={ actions.openSaveCheckpoint }>
+							<PlusIcon />
+							{ __( 'Save checkpoint…' ) }
+						</Menu.Item>
+						<Menu.Item onClick={ actions.openCheckpoints }>
+							<FlagIcon />
+							{ __( 'View checkpoints' ) }
+						</Menu.Item>
+					</Menu.SubmenuPopup>
+				</Menu.SubmenuRoot>
+			) }
 			<SiteShareMenuItem site={ site } disabled={ busy } />
 			<SitePublishMenu site={ site } />
 			<Menu.SubmenuRoot>

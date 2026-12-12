@@ -14,7 +14,11 @@ import { readSite, readSitePath } from './site-path';
 export const checkpointOriginSchema = z.discriminatedUnion( 'kind', [
 	// Saved at the start of a Studio Code prompt.
 	z.object( { kind: z.literal( 'prompt' ), prompt: z.string() } ),
-	z.object( { kind: z.literal( 'manual' ), name: z.string().optional() } ),
+	z.object( {
+		kind: z.literal( 'manual' ),
+		name: z.string().optional(),
+		savedBy: z.string().optional(),
+	} ),
 	z.object( { kind: z.literal( 'pull' ) } ),
 	z.object( { kind: z.literal( 'import' ) } ),
 	z.object( { kind: z.literal( 'restore' ) } ),

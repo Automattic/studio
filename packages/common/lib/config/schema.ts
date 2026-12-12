@@ -119,6 +119,19 @@ export const configSiteSchema = siteDetailsSchema
 		// The in-flight Studio operation holding this site. Transient, unlike `status`: once its
 		// owning process is gone it's reclaimed on the next acquire. See `cli/lib/site-operations`.
 		operation: siteOperationSchema.optional(),
+		pendingPortChange: z
+			.object( {
+				wasRunning: z.boolean(),
+				hostsDomain: z.string().nullable().optional(),
+				database: z
+					.object( {
+						folder: z.string(),
+						sqliteFile: z.string().optional(),
+						phpDump: z.boolean().optional(),
+					} )
+					.optional(),
+			} )
+			.optional(),
 		sortOrder: optional( z.number() ),
 		autoStart: optional( z.boolean() ),
 		hideFrontendAdminBar: optional( z.boolean() ),
@@ -151,6 +164,7 @@ export type SessionPlacement = z.infer< typeof sessionPlacementSchema >;
 
 const configSessionSchema = z.looseObject( {
 	archived: optional( z.boolean() ),
+	skipConfirmations: optional( z.boolean() ),
 	// A name the user gave the chat, in place of its first prompt.
 	title: optional( z.string() ),
 	// A turn finished that nobody has looked at yet.

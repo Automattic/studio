@@ -9,6 +9,7 @@ import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
+import { getChatOnSiteStartLabel } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { getSettingCommands } from '@/features/commands/studio-commands';
 import { useReplayTour } from '@/features/tour';
@@ -82,9 +83,7 @@ function useSettingToggles(): SettingToggles {
 		'open-chat-on-site-start': toggle(
 			'openChatOnSiteStart',
 			preferences.openChatOnSiteStart,
-			preferences.openChatOnSiteStart
-				? __( 'Hide chat when starting sites' )
-				: __( 'Show chat when starting sites' ),
+			getChatOnSiteStartLabel( ! preferences.openChatOnSiteStart ),
 			preferences.openChatOnSiteStart
 				? __( 'Sites will start with the panel expanded.' )
 				: __( 'Sites will start with chat.' )

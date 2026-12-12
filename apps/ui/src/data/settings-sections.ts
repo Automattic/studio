@@ -60,6 +60,19 @@ export type SettingsScope = 'studio' | 'site';
 
 export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';
 
+export function getAppSettingLabels() {
+	return {
+		codeEditor: __( 'Code editor' ),
+		browser: __( 'Browser' ),
+		terminal: __( 'Terminal' ),
+		resetAppearance: __( 'Reset appearance' ),
+	};
+}
+
+export function getChatOnSiteStartLabel( showChat = true ) {
+	return showChat ? __( 'Show chat when a site starts' ) : __( 'Hide chat when a site starts' );
+}
+
 const AI_PROVIDER_DISPLAY_ORDER: readonly ( typeof AI_PROVIDER_IDS )[ number ][] = [
 	'wpcom',
 	'openai',
@@ -135,6 +148,7 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 }
 
 function getStudioSections( signedIn: boolean ): Section[] {
+	const labels = getAppSettingLabels();
 	const sections: Section[] = [
 		{
 			command: 'settings',
@@ -168,26 +182,35 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'Checkpoints' ), __( 'Restore' ), __( 'Rollback' ) ],
 				},
-				setting(
-					'navigate',
-					__( 'Default code editor' ),
-					__( 'The default code editor for your sites.' ),
-					'code-editor',
-					CodeIcon
-				),
-				setting(
-					'navigate',
-					__( 'Default browser' ),
-					__( 'WordPress Studio opens sites in this browser.' ),
-					'browser'
-				),
-				setting(
-					'navigate',
-					__( 'Default terminal app' ),
-					__( 'The default terminal for your sites.' ),
-					'terminal',
-					TerminalIcon
-				),
+				{
+					...setting(
+						'navigate',
+						labels.codeEditor,
+						__( 'The default code editor for your sites.' ),
+						'code-editor',
+						CodeIcon
+					),
+					aliases: [ __( 'Default code editor' ) ],
+				},
+				{
+					...setting(
+						'navigate',
+						labels.browser,
+						__( 'WordPress Studio opens sites in this browser.' ),
+						'browser'
+					),
+					aliases: [ __( 'Default browser' ) ],
+				},
+				{
+					...setting(
+						'navigate',
+						labels.terminal,
+						__( 'The default terminal for your sites.' ),
+						'terminal',
+						TerminalIcon
+					),
+					aliases: [ __( 'Default terminal app' ) ],
+				},
 				{
 					...setting(
 						'action',
@@ -218,13 +241,12 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					aliases: [ __( 'Auto-start' ), __( 'Start site when sending a prompt' ) ],
 				},
 				{
-					...setting(
-						'action',
-						__( 'Show chat when a site starts' ),
-						'',
-						'open-chat-on-site-start'
-					),
-					aliases: [ __( 'Start sites with chat' ) ],
+					...setting( 'action', getChatOnSiteStartLabel(), '', 'open-chat-on-site-start' ),
+					aliases: [
+						__( 'Start sites with chat' ),
+						__( 'Show chat when starting sites' ),
+						__( 'Hide chat when starting sites' ),
+					],
 				},
 				{
 					...setting(
@@ -332,7 +354,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				),
 				setting(
 					'action',
-					__( 'Reset appearance' ),
+					labels.resetAppearance,
 					__( 'Reset the theme, accent color, intensity, and contrast.' ),
 					'reset-appearance'
 				),
@@ -517,26 +539,33 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'sharing',
 			label: __( 'Previews' ),
-			aliases: [ __( 'Sharing' ) ],
-			icon: ShareIcon,
-			settings: [
-				{
-					...setting(
-						'section',
-						__( 'Preview links' ),
-						__( 'Share a temporary copy of your local site with anyone.' ),
-						'preview-sites'
-					),
-					aliases: [ __( 'Snapshots' ), __( 'Sharing previews on WordPress.com' ) ],
-				},
-				setting(
-					'navigate',
-					__( 'Preview sites' ),
-					__( 'Track your preview site usage.' ),
-					'preview-site-usage'
-				),
-				setting( 'section', __( 'Live previews' ) ),
+			aliases: [
+				__( 'Sharing' ),
+				...( signedIn
+					? []
+					: [ __( 'Preview sites' ), __( 'Preview links' ), __( 'Live previews' ) ] ),
 			],
+			icon: ShareIcon,
+			settings: signedIn
+				? [
+						{
+							...setting(
+								'section',
+								__( 'Preview links' ),
+								__( 'Share a temporary copy of your local site with anyone.' ),
+								'preview-sites'
+							),
+							aliases: [ __( 'Snapshots' ), __( 'Sharing previews on WordPress.com' ) ],
+						},
+						setting(
+							'navigate',
+							__( 'Preview sites' ),
+							__( 'Track your preview site usage.' ),
+							'preview-site-usage'
+						),
+						setting( 'section', __( 'Live previews' ) ),
+				  ]
+				: [],
 		},
 		{
 			id: 'skills',

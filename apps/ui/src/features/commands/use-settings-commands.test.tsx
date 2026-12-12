@@ -130,7 +130,7 @@ it.each( [ false, true ] )(
 			result.current.find( ( entry ) => entry.id === 'settings-general-open-chat-on-site-start' );
 		await waitFor( () =>
 			expect( command()?.label ).toBe(
-				split ? 'Hide chat when starting sites' : 'Show chat when starting sites'
+				split ? 'Hide chat when a site starts' : 'Show chat when a site starts'
 			)
 		);
 		expect( command()?.aliases ).toContain( 'Start sites with chat' );

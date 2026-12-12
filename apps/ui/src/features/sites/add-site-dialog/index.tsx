@@ -586,7 +586,9 @@ export function AddSiteDialog() {
 			: view.name === 'live'
 			? __( 'Add live site' )
 			: view.name === 'import'
-			? __( 'Import a blueprint or backup' )
+			? canImportStaticSites
+				? __( 'Import a blueprint, backup, or static site' )
+				: __( 'Import a blueprint or backup' )
 			: view.useCase
 			? useCases.find( ( category ) => category.slug === view.useCase )?.name ?? view.useCase
 			: __( 'Create a new WordPress' );

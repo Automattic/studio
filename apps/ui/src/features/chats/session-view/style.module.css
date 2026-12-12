@@ -136,6 +136,12 @@
 	pointer-events: auto;
 }
 
+.chatActivity:not( :empty ) {
+	margin-block-end: var( --space-2 );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
 .conversationSpacing {
 	padding-block: var( --space-4 ) var( --space-8 );
 }

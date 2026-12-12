@@ -554,6 +554,9 @@ function SessionViewContent( {
 							onClick={ scrollToLatest }
 						/>
 					</div>
+					<div className={ styles.chatActivity } role="status" aria-label={ __( 'Chat activity' ) }>
+						{ isRunning && ! isInterrupting && ! pendingQuestions.length ? __( 'Working' ) : null }
+					</div>
 					<Composer
 						ref={ composerRef }
 						confirmationCommand={ confirmationCommand }

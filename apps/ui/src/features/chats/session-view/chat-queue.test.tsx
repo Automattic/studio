@@ -294,7 +294,7 @@ it.each( [
 		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 			target: { files: [ new File( [ 'context' ], 'notes.txt', { type: 'text/plain' } ) ] },
 		} );
-		await screen.findByText( 'notes.txt' );
+		await screen.findByRole( 'button', { name: 'Preview notes.txt' } );
 		fireEvent.keyDown( input, { key: 'Enter', ...modifier, shiftKey: true } );
 		fireEvent.keyDown( input, { key: 'Enter', ...modifier, isComposing: true } );
 		expect( connector.steerAgentRun ).not.toHaveBeenCalled();
@@ -604,7 +604,7 @@ it( 'edits a queued message in the composer, holds delivery until save, and rest
 	fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 		target: { files: [ new File( [ 'twelve bytes' ], 'notes.txt', { type: 'text/plain' } ) ] },
 	} );
-	await screen.findByText( 'notes.txt' );
+	await screen.findByRole( 'button', { name: 'Preview notes.txt' } );
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
 	setComposerText( input, 'Original follow-up' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
@@ -614,7 +614,7 @@ it( 'edits a queued message in the composer, holds delivery until save, and rest
 	fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 		target: { files: [ new File( [ 'draft attachment' ], 'draft.txt', { type: 'text/plain' } ) ] },
 	} );
-	await screen.findByText( 'draft.txt' );
+	await screen.findByRole( 'button', { name: 'Preview draft.txt' } );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Edit queued message' } ) );
 	expect( screen.getByRole( 'combobox', COMPOSER ) ).toBe( input );
 	expect( composerText( input ) ).toBe( 'Original follow-up' );

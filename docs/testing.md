@@ -79,6 +79,7 @@ Buildkite runs the checks in [`.buildkite/pipeline.yml`](../.buildkite/pipeline.
 | Check                 | Platforms                           | When                                                                                                                           |
 | --------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Lint                  | Linux                               | Every build, unless only docs, config or localization changed                                                                  |
+| Gitleaks              | Linux                               | Every build, even when only docs, config or localization changed                                                               |
 | Unit Tests            | macOS, Windows, Linux (4 shards)    | Same as Lint                                                                                                                   |
 | CLI E2E Tests         | macOS, Windows, Linux               | Same as Lint, drafts included                                                                                                  |
 | E2E Tests             | macOS arm64, Windows x64, Linux x64 | Ready PRs and trunk, unless only docs, config, localization or agent files changed                                             |

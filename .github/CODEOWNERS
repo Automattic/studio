@@ -8,6 +8,7 @@ fastlane/             @Automattic/apps-infra-tooling
 .buildkite/           @Automattic/apps-infra-tooling
 .github/workflows/    @Automattic/apps-infra-tooling
 .github/dependabot.yml @Automattic/apps-infra-tooling
+.gitleaks*            @Automattic/apps-infra-tooling
 
 # Toolchain and environment pins
 .ruby-version         @Automattic/apps-infra-tooling

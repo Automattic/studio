@@ -21,6 +21,16 @@ export function shellQuote( value: string ): string {
 export interface SshConnection extends SshTarget {
 	php: string;
 	contentDir: string;
+	multisite?: true;
+}
+
+export function requireSingleSite( site: SshConnection ): void {
+	if ( site.multisite ) {
+		throw new RemoteSiteError(
+			__( 'Studio can’t push to or pull from a multisite network yet.' ),
+			'ssh_multisite'
+		);
+	}
 }
 
 /**

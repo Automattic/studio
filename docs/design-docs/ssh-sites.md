@@ -17,7 +17,7 @@ WordPress Studio runs the user's `ssh`, so their keys, `ssh-agent`, `~/.ssh/conf
 - A POSIX shell and PHP, with its `phar` extension. Windows servers are out of scope.
 - Nothing else: Studio brings its own WP-CLI, and uses `tar`, `gzip` and the MySQL or MariaDB client when the server has them (Server tools, below).
 - Key-based authentication that works without a prompt: an unencrypted key, or a key loaded in `ssh-agent` (on macOS, the keychain).
-- A single site: multisite is refused when connecting.
+- Push and pull require a single site. A multisite network can connect for live preview and agent chat on its main site, but push and pull fail before running any remote transfer commands.
 
 ## Connections
 
@@ -168,4 +168,4 @@ The A2A client uses the chat session ID as its context ID and retries with a fre
 - Send only changed files on repeat transfers: compare a remote `find` listing with the local tree, and still send a tar, so it works on Windows.
 - Browse remote files for a selective pull.
 - Restore a pre-push backup from Studio.
-- Multisite.
+- Push and pull for multisite networks.

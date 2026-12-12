@@ -38,7 +38,7 @@ export interface SiteAccessContext {
 	liveSite?: LiveSiteAccess;
 }
 
-function localSite( host: StudioAgentHost, site: HostSite ): SiteAccess {
+export function localSite( host: StudioAgentHost, site: HostSite ): SiteAccess {
 	const resolve = ( file: string ) => path.resolve( site.path, file );
 	return {
 		path: site.path,

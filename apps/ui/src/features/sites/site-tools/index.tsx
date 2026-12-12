@@ -12,6 +12,7 @@ import {
 } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
+import { UserRoundIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef } from 'react';
 import { previewTabsKey, useOpenPreviewTab } from '@/data/preview-tabs';
 import { useSiteDesign } from '@/data/queries/use-site-design';
@@ -31,11 +32,19 @@ import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
-export function getSiteTool( id: 'frontend' | 'admin' | 'database' | 'email' | 'design' ) {
+export function getSiteTool(
+	id: 'frontend' | 'admin' | 'staff' | 'database' | 'email' | 'design'
+) {
 	return (
 		{
 			frontend: { label: __( 'Browser' ), Icon: GlobeIcon, shortcut: 'B', action: 'openBrowser' },
 			admin: { label: __( 'Admin' ), Icon: WordPressIcon, shortcut: 'A', action: 'openAdmin' },
+			staff: {
+				label: __( 'Staff admin' ),
+				Icon: UserRoundIcon,
+				shortcut: 'T',
+				action: 'openStaffAdmin',
+			},
 			database: {
 				label: __( 'Database' ),
 				Icon: DatabaseIcon,
@@ -63,8 +72,8 @@ export function useSiteToolActions(
 	const openTab = useOpenPreviewTab( previewTabsKey( site.id, liveUrl ) );
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const trackOpen = usePreviewOpenTracks();
-	const open = async ( path: string ) => {
-		const location = liveUrl ? path : getRealmNavigationPath( path, getSiteUrl( site ) );
+	const open = async ( path: string, user?: string ) => {
+		const location = liveUrl ? path : getRealmNavigationPath( path, getSiteUrl( site ), user );
 		if ( onNavigate ) onNavigate( location );
 		else openTab( location, { reuse: ! liveUrl && ! site.running } );
 		if (
@@ -85,6 +94,7 @@ export function useSiteToolActions(
 	return {
 		openBrowser: () => void open( '/' ),
 		openAdmin: () => void open( '/wp-admin/' ),
+		openStaffAdmin: () => void open( '/wp-admin/', site.staffAdmin ),
 		openDatabase: () => {
 			if ( site.phpMyAdminSupported !== false ) void open( DATABASE_HOME_PATH );
 		},
@@ -111,8 +121,13 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 	}, [ design ] );
 	// A live site's preview isn't signed in to its host, so it shows only the site's pages; its
 	// dashboard opens in the user's browser.
-	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
-		.filter( ( id ) => ( ! live || id === 'frontend' ) && ( id !== 'design' || designAvailable ) )
+	return ( [ 'frontend', 'admin', 'staff', 'design', 'database', 'email' ] as const )
+		.filter(
+			( id ) =>
+				( ! live || id === 'frontend' ) &&
+				( id !== 'design' || designAvailable ) &&
+				( id !== 'staff' || !! site.staffAdmin )
+		)
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),

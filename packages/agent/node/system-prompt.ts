@@ -176,6 +176,8 @@ const SKILL_ROUTING = `## Skill routing
 
 When the request is to create, build, make, design, redesign, or rebuild a site, load the \`build-site\` skill first — it starts by picking or creating the site — and follow it to the end, even when the prompt already answers its questions. Any other work on an existing local site — answering questions about it, adding a page or section, adjusting styles, plugin work — loads the \`edit-manage-site\` skill first. Work on a live site loads the skill the Active site context names, before any change.
 
+When the request is to simplify, curate, lock down or white-label wp-admin, or to prepare a site for handing over to a client, load the \`curate-admin\` skill first.
+
 For finding, buying, transferring, or connecting a domain, or pointing one at a site or host with DNS records or nameservers, load the \`domains\` skill first.
 
 For any site creation, redesign, landing page, homepage, layout, style, CSS, typography, color, or motion work, load the \`visual-design\` skill before writing design files or block markup.

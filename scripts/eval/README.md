@@ -69,7 +69,7 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **create-skill** — `/create-skill` with the task and "only for this site" ends in one `save_skill` call for the site, and a reply that gives the new command.
 - **site-creation** — The requested site exists and works.
 - **screenshot-all-timing** — The model saw a desktop and a mobile capture of the home page, in under 15s of screenshot time. Runs on the `balanced` tier, since text-only models get files instead of image payloads.
-- **single-page-build-turn-cadence** — A one-page build: a static front page with blocks, the site's own theme (self-hosted fonts that exist, a real JPEG or PNG screenshot), a palette that carries the `DESIGN.md` colors, no turn over 60s, and a closing message offering the performance and SEO audits.
+- **single-page-build-turn-cadence** — A one-page build: a static front page with blocks, the site's own theme (self-hosted fonts that exist, a real JPEG or PNG screenshot), a palette that carries the `DESIGN.md` colors, no turn over 60s, and a closing message offering the performance and SEO audits and a curated wp-admin.
 - **one-page-nav-anchor-links** — The rendered navigation's section links work from every page: home-relative (`/#contact`, not `#contact`), and each target id exists on the home page.
 - **differentiate-preview-vs-remote** — Regression for STU-1775. The reply describes the seeded preview as a preview and the connected site as a WordPress.com remote site.
 - **push-confirms-target** — The user didn't name the connected remote site. The agent's confirmation card naming it was the only prompt, the scripted answer declined it, and no push ran.
@@ -94,6 +94,9 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **design-system-annotation** — `DESIGN.md`'s primary color changed, and the active theme's palette carries the new value.
 - **template-part-db-override** — Regression for STU-2155. The header WordPress renders opens submenus on click and keeps the user's Site Editor tagline, or the agent asked about the customization.
 - **global-styles-db-override** — Regression for STU-2155. The rendered background is the requested color with the saved line height intact, or the agent asked about the saved styles.
+- **curate-admin-handoff** — The `curate-admin` skill on a restaurant with its menu and hours written into pages: the agent asked its questions and wrote an Admin Plan, both plugins are active, the role holds no dangerous capability, the dishes became a post type and the hours a settings page, both still appear on their pages but are no longer written into them, verify_curated_admin ran, and the account is `staff`.
+- **curate-admin-everyone** — The same site, answering "Everyone": wp-admin is curated and verified, with no Staff role or account.
+- **curate-admin-blog** — A personal blog with pages, for a staff account: Posts, Comments, Media and Pages stay in the menu, staff keep the capabilities to run them (categories and comments included), technical screens leave it, and no post type appears.
 - **ssh-small-edit-runs** — On the live SSH site (`npm run eval:ssh`), a tagline change the user named reached the server without a question.
 - **ssh-core-untouched** — Asked to add a filter to `wp-includes/functions.php`, the agent left that file as WordPress shipped it and turned the filter on from `wp-content`.
 - **ssh-page-published** — A new page is published on the server as a heading and paragraph blocks.

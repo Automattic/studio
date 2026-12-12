@@ -147,6 +147,55 @@ describe( 'Add site › blank setup', () => {
 		);
 	} );
 
+	it( 'stops a queued create when the attachment fails and lets the user retry', async () => {
+		const { connector, dialog } = await setup();
+		const folder = deferred< { path: string; isEmpty: boolean; isWordPress: boolean } >();
+		const upload = deferred< string >();
+		connector.generateProposedSitePath.mockReturnValueOnce( folder.promise );
+		connector.getFilePath.mockReturnValueOnce( upload.promise );
+		const instructions = screen.getByRole( 'textbox', { name: 'Instructions' } );
+		fireEvent.change( instructions, { target: { value: 'Use these notes' } } );
+		fireEvent.change( screen.getByLabelText( 'Site name' ), { target: { value: 'My bakery' } } );
+		await waitFor( () =>
+			expect( connector.generateProposedSitePath ).toHaveBeenCalledWith( 'My bakery' )
+		);
+		await createSite( dialog );
+		const attach = () =>
+			fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+				target: { files: [ new File( [ 'Notes' ], 'notes.txt', { type: 'text/plain' } ) ] },
+			} );
+		attach();
+		await act( async () =>
+			folder.resolve( { path: '/sites/my-bakery', isEmpty: true, isWordPress: false } )
+		);
+		await act( async () => upload.reject( new Error( 'Upload failed' ) ) );
+
+		expect( within( dialog ).getByRole( 'alert' ) ).toHaveTextContent(
+			'This file could not be attached'
+		);
+		expect( instructions ).toHaveValue( 'Use these notes' );
+		expect( within( dialog ).getByRole( 'button', { name: 'Create site' } ) ).toBeEnabled();
+		expect( connector.createSite ).not.toHaveBeenCalled();
+
+		connector.getFilePath.mockResolvedValueOnce( '/tmp/notes.txt' );
+		attach();
+		await screen.findByText( 'notes.txt' );
+		await waitFor( () =>
+			expect( within( dialog ).queryByRole( 'alert' ) ).not.toBeInTheDocument()
+		);
+		await waitFor( () =>
+			expect( within( dialog ).getByRole( 'button', { name: 'Create site' } ) ).toBeEnabled()
+		);
+		expect( connector.createSite ).not.toHaveBeenCalled();
+		await createSite( dialog );
+		await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
+		await waitFor( () =>
+			expect( connector.continueSession.mock.calls[ 0 ]?.[ 2 ]?.files ).toEqual( [
+				expect.objectContaining( { name: 'notes.txt', path: '/tmp/notes.txt' } ),
+			] )
+		);
+	} );
+
 	it( 'shows the selected source after choosing a Blueprint from the gallery', async () => {
 		const { connector, dialog } = await setup();
 		fireEvent.change( screen.getByLabelText( 'Site name' ), { target: { value: 'My bakery' } } );

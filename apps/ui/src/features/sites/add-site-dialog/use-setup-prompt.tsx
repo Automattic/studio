@@ -257,6 +257,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		field,
 		recovery,
 		isAttachingFile: enabled && pendingAttachments.length > 0,
+		hasAttachmentError: enabled && !! attachmentError,
 		hasCreatedSite: () => !! createdSite,
 		capture: () => {
 			const prompt = text.trim();

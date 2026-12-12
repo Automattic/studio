@@ -76,6 +76,7 @@ interface CreateSiteFormProps {
 	isSubmitting?: boolean;
 	isSubmitDisabled?: boolean;
 	isPreparingSubmit?: boolean;
+	hasPreparationError?: boolean;
 	requiresCustomDomain?: boolean;
 	submitError?: string | CreateSiteFormError;
 	children?: ReactNode;
@@ -104,6 +105,7 @@ export function CreateSiteForm( {
 	isSubmitting,
 	isSubmitDisabled,
 	isPreparingSubmit,
+	hasPreparationError,
 	requiresCustomDomain,
 	submitError,
 	children,
@@ -286,8 +288,11 @@ export function CreateSiteForm( {
 		! nameError && ! pathError && ! errorCount && ! isSubmitting && ! isSubmitDisabled;
 	// A queued submit shows as under way only while it can still fire: once the path
 	// resolves with an error, the error and the idle button appear in the same render.
-	const isQueuedVisible = isSubmitQueued && ( data.isPathPending || canSubmit );
-	const isBusy = !! isSubmitting || isQueuedVisible;
+	const isQueueActive =
+		isSubmitQueued && ! hasPreparationError && ( data.isPathPending || canSubmit );
+	const canStartSubmit =
+		canSubmit && ! isPreparingSubmit && ! ( hasPreparationError && data.isPathPending );
+	const isBusy = !! isSubmitting || isQueueActive;
 	const showAdvanced =
 		! isBusy &&
 		( advanced.open || ( advancedAttention !== advanced.attention && !! advancedAttention ) );
@@ -329,7 +334,7 @@ export function CreateSiteForm( {
 
 	const handleSubmit = ( event: FormEvent ) => {
 		event.preventDefault();
-		if ( ! canSubmit || isPreparingSubmit || isSubmitQueued ) return;
+		if ( ! canStartSubmit || isSubmitQueued ) return;
 		if ( data.isPathPending ) {
 			setIsSubmitQueued( true );
 			return;
@@ -338,10 +343,11 @@ export function CreateSiteForm( {
 	};
 
 	useEffect( () => {
-		if ( ! isSubmitQueued || data.isPathPending || ( canSubmit && isPreparingSubmit ) ) return;
+		if ( ! isSubmitQueued || ( isQueueActive && ( data.isPathPending || isPreparingSubmit ) ) )
+			return;
 		setIsSubmitQueued( false );
-		if ( canSubmit ) onSubmit( getSubmittedValues( data, suggestedName ) );
-	}, [ data, isSubmitQueued, canSubmit, isPreparingSubmit, onSubmit, suggestedName ] );
+		if ( isQueueActive ) onSubmit( getSubmittedValues( data, suggestedName ) );
+	}, [ data, isSubmitQueued, isQueueActive, isPreparingSubmit, onSubmit, suggestedName ] );
 
 	const wpVersionDescription =
 		unavailableWpVersion &&
@@ -548,7 +554,7 @@ export function CreateSiteForm( {
 				variant="accent"
 				type="submit"
 				form={ formId }
-				disabled={ ! canSubmit || isPreparingSubmit || isQueuedVisible }
+				disabled={ ! canStartSubmit || isQueueActive }
 				loadingMode="replace"
 				loading={ isBusy }
 				loadingAnnouncement={ submittingLabel }

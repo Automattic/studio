@@ -180,6 +180,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				isSubmitting={ isWorking }
 				submitError={ submitError ?? undefined }
 				isPreparingSubmit={ prompt.isAttachingFile }
+				hasPreparationError={ prompt.hasAttachmentError }
 				isSubmitDisabled={ ! isBlueprintValid }
 				requiresEmptyPath
 				draft={ restoredDraft }

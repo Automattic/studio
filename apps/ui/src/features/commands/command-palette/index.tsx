@@ -191,7 +191,7 @@ function ChatCommands( {
 	commands,
 	...palette
 }: PaletteProps & { session: AiSessionSummary } ) {
-	const actions = useChatActions( session, true );
+	const actions = useChatActions( session );
 	return (
 		<>
 			<PaletteDialog

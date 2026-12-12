@@ -52,6 +52,7 @@ import {
 } from '@/features/sites/use-site-management-actions';
 import { SitePublishMenu } from '@/features/sync';
 import { SiteAdminMenuItem, SiteChatMenuItems, SitePinMenuItem } from './shared-items';
+import { HostedSiteMenuItems } from '../site-copy-menu';
 import { useSiteSectionMenu } from '../site-section-menu';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
@@ -354,6 +355,7 @@ export function SiteMenuItems( {
 			) }
 			<SiteShareMenuItem site={ site } disabled={ busy } />
 			<SitePublishMenu site={ site } />
+			{ capabilities.remoteChats && <HostedSiteMenuItems siteId={ site.id } /> }
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger disabled={ manage.export.disabled && manage[ 'export-db' ].disabled }>
 					<ExportIcon />

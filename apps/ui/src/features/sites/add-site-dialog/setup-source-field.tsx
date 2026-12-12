@@ -15,7 +15,8 @@ import { FileIcon, LayoutTemplateIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { getRemoteSiteScreenshot } from '@/features/remote-site-picker';
+import { getRemoteSiteName } from '@/data/remote-site-name';
+import { getRemoteSiteScreenshot, SiteIdentity } from '@/features/site-card';
 import { SITE_FILE_UPLOAD_TYPES } from '@/features/sites/blueprint-upload';
 import { useAddSite } from './context';
 import styles from './style.module.css';
@@ -36,8 +37,10 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 		? blueprint.slug
 			? blueprint.title
 			: blueprint.file.name
-		: backup?.name ?? remote?.name ?? folder?.name;
-	const image = blueprint?.image || ( remote ? getRemoteSiteScreenshot( remote.url ) : undefined );
+		: remote
+		? getRemoteSiteName( remote )
+		: backup?.name ?? folder?.name;
+	const image = blueprint?.image;
 	const description = blueprint
 		? __( 'Blueprint' )
 		: backup
@@ -46,8 +49,6 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 			: __( 'Site backup' )
 		: folder
 		? __( 'Existing WordPress site' )
-		: remote
-		? remote.url
 		: '';
 	const chooseFile = async () => {
 		if ( ! connector.capabilities.nativeFolderPicker ) {
@@ -75,8 +76,14 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 	return (
 		<Field aria-labelledby={ labelId }>
 			<FieldTitle id={ labelId } className={ styles.briefTitle }>
-				{ __( 'Start from' ) }
-				<span className={ styles.briefOptional }>{ __( '(optional)' ) }</span>
+				{ remote ? (
+					__( 'Copy from' )
+				) : (
+					<>
+						{ __( 'Start from' ) }
+						<span className={ styles.briefOptional }>{ __( '(optional)' ) }</span>
+					</>
+				) }
 			</FieldTitle>
 			<input
 				ref={ fileInput }
@@ -94,39 +101,48 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 			<div className={ styles.sourceArea }>
 				{ selected ? (
 					<div className={ styles.selectedSource }>
-						{ image && image !== failedImage ? (
-							<PreviewFrame
-								className={ remote ? styles.sourceSiteThumbnail : styles.sourceThumbnail }
-							>
-								<PreviewImage
-									key={ image }
-									src={ image }
-									onError={ () => setFailedImage( image ) }
-									alt={ remote ? __( 'Site preview' ) : __( 'Blueprint preview' ) }
-									className={ remote ? undefined : styles.sourceScreenshot }
-								/>
-							</PreviewFrame>
+						{ remote ? (
+							<SiteIdentity
+								title={ selected }
+								description={ remote.url }
+								thumbnailUrl={ getRemoteSiteScreenshot( remote ) }
+								thumbnailAlt={ __( 'Site preview' ) }
+							/>
 						) : (
-							<div className={ styles.sourceIcon } aria-hidden="true">
-								{ blueprint ? (
-									<LayoutTemplateIcon />
-								) : folder ? (
-									<FolderIcon />
-								) : backup ? (
-									<FileArchiveIcon />
+							<>
+								{ image && image !== failedImage ? (
+									<PreviewFrame className={ styles.sourceThumbnail }>
+										<PreviewImage
+											key={ image }
+											src={ image }
+											onError={ () => setFailedImage( image ) }
+											alt={ __( 'Blueprint preview' ) }
+											className={ styles.sourceScreenshot }
+										/>
+									</PreviewFrame>
 								) : (
-									<FileIcon />
+									<div className={ styles.sourceIcon } aria-hidden="true">
+										{ blueprint ? (
+											<LayoutTemplateIcon />
+										) : folder ? (
+											<FolderIcon />
+										) : backup ? (
+											<FileArchiveIcon />
+										) : (
+											<FileIcon />
+										) }
+									</div>
 								) }
-							</div>
+								<div className={ styles.sourceInfo }>
+									<span className={ styles.selectedSourceName } title={ selected }>
+										{ selected }
+									</span>
+									<span className={ styles.sourceDescription } title={ description }>
+										{ description }
+									</span>
+								</div>
+							</>
 						) }
-						<div className={ styles.sourceInfo }>
-							<span className={ styles.selectedSourceName } title={ selected }>
-								{ selected }
-							</span>
-							<span className={ styles.sourceDescription } title={ description }>
-								{ description }
-							</span>
-						</div>
 						{ folder ? (
 							<Button
 								variant="inline-text"

@@ -41,20 +41,20 @@ To publish from WordPress Studio, connect an account in **Settings → Hosting**
 
 ## Bring an existing website into WordPress Studio
 
-<span id="bring-an-existing-wordpresscom-site-into-wordpress-studio"></span>Use this when the website isn’t in WordPress Studio yet. WordPress Studio creates a new local site and pulls the website into it.
+<span id="bring-an-existing-wordpresscom-site-into-wordpress-studio"></span>Choose where you want to work. A local copy lets you test changes before publishing. Opening a hosted site directly applies edits to that site immediately.
 
-1.  Click **Add site** (**+**) next to **Sites** at the top of the sidebar.
-2.  Choose **Connect**.
-3.  If you aren’t logged in, [log in to WordPress.com](https://wordpress.studio/docs/#connect-to-wordpresscom).
-4.  Choose the website by its name and domain. Use **Search sites** to filter the list.
-5.  Review the site name and site folder. The folder must be empty.
-6.  Click **Add site**.
+1.  Click **Add site** (**+**) next to **Sites** in the sidebar and choose **Existing site**.
+2.  [Log in to WordPress.com](https://wordpress.studio/docs/#connect-to-wordpresscom) to see your WordPress.com and Pressable sites. You can also [use SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh) without logging in.
+3.  Choose a site by name and domain. Use **Search sites** to filter the list.
+4.  Choose **Work locally**. If the local site already exists, it opens immediately. Otherwise, review the site name and empty destination folder and click **Create local site**.
 
-WordPress Studio creates the local site, saves the connection, and opens the site. It pulls the website into the local site in the background, and a **Pulling changes…** notification shows the progress.
+WordPress Studio saves the connection and opens the new local site. The **Pulling changes…** notification shows the progress of the background transfer.
+
+To work directly on the server, choose **Work on live site**, **Work on staging site**, or **Work on development site** when available. Check the address by the composer before sending a message. The local copy and hosted site have separate chats. Use the site menu to move between them.
 
 The picker lists sites you can connect. Pressable sites have a **Pressable** badge, and staging and development sites show their environment. Click **Refresh** to load the list again.
 
-![The Connect view in WordPress Studio, with search and refresh above the eligible sites and SSH in the sidebar.](../../../screenshots/images/add-site-connect-signed-in.webp)
+![Existing site in WordPress Studio, with Search sites, Use SSH and Refresh above the site list.](../../../screenshots/images/add-site-connect-signed-in.webp)
 
 To add a WordPress site that’s already on your computer instead, see [Add a new site using an existing WordPress directory](https://wordpress.studio/docs/sites/#add-a-new-site-using-an-existing-wordpress-directory).
 
@@ -221,13 +221,13 @@ You can connect a multisite network to preview its main site and chat with its a
 
 To connect an existing site over SSH:
 
-1.  To add a new local copy, open **Add site** and choose **SSH** under **Connect**. To connect a local site you already have, click **Publish** at the top right of its preview, choose **Connect to an existing site**, and select **SSH**. You can also choose **SSH** directly under **Destination** when it appears.
+1.  Open **Add site → Existing site → Use SSH…**. To connect a local site you already have, click **Publish** at the top right of its preview, choose **Connect to an existing site**, and select **SSH**. You can also choose **SSH** directly under **Destination** when it appears.
 2.  Under **Host**, pick a host from your `~/.ssh/config`, or choose **Add SSH host…** to enter a **Name**, **Server** (`user@example.com`), optional **Port**, and optional **SSH key** path (saved to `~/.ssh/studio_config` and included in `~/.ssh/config`).
 3.  Enter the **WordPress folder** on the server (the directory containing `wp-config.php`, such as `/var/www/html`).
 4.  (Optional) Enter a **PHP command** if `php` on the server uses another name or path.
-5.  Click **Connect**.
+5.  In **Add site**, click **Find site**, then choose **Work locally** or **Work on live site**. In **Publish**, click **Connect**.
 
-Once connected, **Publish** shows the **Server** and **Folder**, **Pull from live site…**, and **Update…**:
+Once a local site is connected, **Publish** shows the **Server** and **Folder**, **Pull from live site…**, and **Update…**:
 
 - **Pushing:** Click **Update…** to send **Everything**, **Database**, **Plugins**, **Themes**, **Uploads**, or **Choose specific files**. WordPress Studio leaves `wp-config.php` and server cache drop-ins unchanged, keeps the server’s site URLs and Jetpack options, replaces your local site’s address with the server’s in the database and in the theme and plugin files it sends, skips host-managed symlinked plugin or theme folders, and saves a rollback backup on the server before swapping database tables. Only the upload step can be cancelled.
 - **Pulling:** Click **Pull from live site…** to replace **Entire site**, **Files only**, or **Content and settings only** (**Choose files…** isn’t available over SSH).

@@ -16,7 +16,9 @@ import {
 import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
-import { __, sprintf } from '@wordpress/i18n';
+import { getProvider } from '@studio/providers';
+import { getEnvironmentLabel, siteAddress } from '@/data/site-environment';
+import { __, _x, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import {
 	cloneElement,
@@ -50,6 +52,7 @@ import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { getSessionTitle } from '@/features/chats';
 import {
+	getSiteUrl,
 	customGroupId,
 	getSiteGroupIds,
 	mainSiteGroupId,
@@ -86,21 +89,44 @@ import type {
 	SidebarSiteSort,
 } from '@studio/common/lib/user-settings/preferences';
 import type { SidebarSection } from '@studio/common/lib/user-settings/sidebar-sections';
-import type { AiSessionSummary, UserPreferences } from '@/data/core';
+import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const NO_CHATS: AiSessionSummary[] = [];
 
-function SiteRowThumbnail( { siteId }: { siteId: string } ) {
-	const { data: thumbnail, isPending } = useSiteThumbnail( siteId );
-	if ( isPending ) {
-		return (
-			<PreviewFrame className={ styles.siteThumbnailLoading }>
-				<Spinner aria-label={ __( 'Loading site preview' ) } />
-			</PreviewFrame>
-		);
-	}
-	return <ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />;
+function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
+	const remote = site.liveRemote;
+	const { data: thumbnail, isPending } = useSiteThumbnail( site.id, { enabled: ! remote } );
+	const address = siteAddress( getSiteUrl( site ) );
+	const provider =
+		remote &&
+		( 'isPressable' in remote.site && remote.site.isPressable
+			? _x( 'Pressable', 'hosting provider name' )
+			: getProvider( remote.provider ).label );
+	const environment = remote ? getEnvironmentLabel( remote.site ) ?? __( 'Live' ) : __( 'Local' );
+	const detail = provider ?? ( site.running ? __( 'Running' ) : __( 'Stopped' ) );
+	return (
+		<>
+			{ ! remote && isPending ? (
+				<PreviewFrame className={ styles.siteThumbnailLoading }>
+					<Spinner aria-label={ __( 'Loading site preview' ) } />
+				</PreviewFrame>
+			) : (
+				<ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />
+			) }
+			<div className={ styles.previewDetails }>
+				<div>{ address }</div>
+				<div className={ styles.previewMeta }>
+					{ sprintf(
+						/* translators: 1: site environment, 2: provider or local status. */
+						__( '%1$s · %2$s' ),
+						environment,
+						detail
+					) }
+				</div>
+			</div>
+		</>
+	);
 }
 
 function useSidebarNavigation() {
@@ -399,7 +425,8 @@ export function SiteList( {
 	);
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
 		const isChatActive = ! activeChatIsShortcut && row.site.id === activeChatSiteKey;
-		const sectionProps: Omit< ComponentProps< typeof SiteSection >, 'thumbnailPreview' > = {
+		const sectionProps: ComponentProps< typeof SiteSection > = {
+			thumbnailPreview,
 			itemProps,
 			row,
 			chats: chatsBySite.get( row.site.id ) ?? NO_CHATS,
@@ -416,7 +443,7 @@ export function SiteList( {
 		return isLiveSiteId( row.site.id ) ? (
 			<LiveSiteSection key={ row.site.id } { ...sectionProps } rowLabel={ getRowLabel( row ) } />
 		) : (
-			<SiteSection key={ row.site.id } { ...sectionProps } thumbnailPreview={ thumbnailPreview } />
+			<SiteSection key={ row.site.id } { ...sectionProps } />
 		);
 	};
 
@@ -904,7 +931,10 @@ export function SiteList( {
 			<ThumbnailPreviewCard
 				handle={ thumbnailPreview }
 				className={ styles.siteThumbnail }
-				renderThumbnail={ ( siteId ) => <SiteRowThumbnail siteId={ siteId } /> }
+				renderThumbnail={ ( siteId ) => {
+					const site = orderedSites.find( ( item ) => item.id === siteId );
+					return site && <SiteRowThumbnail site={ site } />;
+				} }
 			/>
 			<SiteSectionContext.Provider
 				value={

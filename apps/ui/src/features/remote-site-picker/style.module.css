@@ -6,7 +6,8 @@
 	min-width: 0;
 }
 
-.toolbar {
+.toolbar,
+.toolbarActions {
 	display: flex;
 	align-items: center;
 	gap: var( --space-2 );
@@ -18,16 +19,15 @@
 	min-width: 0;
 }
 
-.connectToolbar {
+.connectToolbar,
+.toolbarActions {
+	justify-content: flex-end;
 	flex-wrap: wrap;
 }
 
-.connectToolbar > :is( .search, .skeletonSearch ) {
-	flex-basis: 8rem;
-}
-
-.connectToolbar > .skeletonIconButton {
-	width: 5.5rem;
+.connectToolbar > :is( .search, .skeletonSearch, .notice ) {
+	flex: 1 1 min( 100%, 24rem );
+	min-width: 0;
 }
 
 .sectionHeader h2 {
@@ -42,6 +42,9 @@
 }
 
 .siteList {
+	--site-thumbnail-width: 56px;
+
+	container-type: inline-size;
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-2 );
@@ -53,29 +56,6 @@
 	align-items: flex-start;
 	gap: var( --space-1 );
 	min-width: 0;
-}
-
-.siteText {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-width: 0;
-}
-
-.siteName {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-}
-
-.siteUrl {
-	composes: siteName;
-	color: var( --muted-foreground );
-	font-weight: var( --font-weight-normal );
-}
-
-.siteDetails {
-	display: flex;
-	flex: none;
-	gap: var( --space-1 );
 }
 
 .state {
@@ -102,46 +82,38 @@
 }
 
 .plainSiteRow {
-	display: flex;
-	align-items: center;
-	gap: var( --space-2 );
 	padding: var( --space-2 ) var( --space-control-inline );
 	border-radius: var( --radius-menu-row );
 }
 
-.plainSiteRow .siteName {
-	white-space: normal;
-	overflow-wrap: anywhere;
-}
-
-.plainSiteRow .siteName:not( .siteUrl ) {
-	font-weight: var( --font-weight-semibold );
-}
-
-.plainSiteRow .siteUrl {
-	font-size: var( --text-xs );
-}
-
-.plainSiteRow .siteDetails {
+.siteDetails {
+	display: flex;
+	flex: none;
+	gap: var( --space-1 );
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: flex-end;
 	max-width: 40%;
 }
 
+.siteDetails:empty {
+	display: none;
+}
+
 @container ( width < 340px ) {
-	.plainSiteRow {
+	.siteRow {
 		display: grid;
 		grid-template-columns: minmax( 0, 1fr ) auto;
 		column-gap: var( --space-2 );
 		row-gap: 0;
 	}
 
-	.plainSiteRow .siteDetails {
+	.siteDetails {
 		grid-column: 1;
 		max-width: none;
 		justify-content: flex-start;
-		margin-block-start: var( --space-0_5 );
+		margin-block-start: var( --space-1 );
+		padding-inline-start: calc( var( --site-thumbnail-width ) + var( --space-3 ) );
 	}
 
 	.siteChevron {
@@ -212,10 +184,17 @@
 	border-radius: 0;
 }
 
-.skeletonLogo {
+.skeletonLabels {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.skeletonThumbnail {
 	flex: none;
-	width: 20px;
-	height: 20px;
+	width: var( --site-thumbnail-width );
+	aspect-ratio: 16 / 10;
 	border-radius: var( --radius-sm );
 }
 

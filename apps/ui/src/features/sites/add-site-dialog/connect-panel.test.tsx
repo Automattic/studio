@@ -45,12 +45,27 @@ function setup( remoteSites: SyncSite[] = [], { signedIn = true, ssh = false } =
 afterEach( () => vi.restoreAllMocks() );
 
 describe( 'ConnectPanel', () => {
+	it( 'offers SSH without a WordPress.com account', async () => {
+		const onUseSsh = vi.fn();
+		const connector = createFakeConnector( { user: null } );
+		renderWithProviders(
+			<ConnectPanel
+				query=""
+				onQueryChange={ vi.fn() }
+				onUseSsh={ onUseSsh }
+				onConnect={ vi.fn() }
+			/>,
+			{ connector }
+		);
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Use SSH…' } ) );
+		expect( onUseSsh ).toHaveBeenCalledOnce();
+		expect( connector.authenticate ).not.toHaveBeenCalled();
+	} );
+
 	it( 'opens the WordPress.com account page without leaving the Connect flow', async () => {
 		const { connector, onConnect } = setup( [], { signedIn: false } );
 		connector.authenticate.mockResolvedValue();
-		expect(
-			await screen.findByRole( 'heading', { name: 'Connect your WordPress' } )
-		).toBeVisible();
+		expect( await screen.findByRole( 'heading', { name: 'Find your sites' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
@@ -74,17 +89,24 @@ describe( 'ConnectPanel', () => {
 		} );
 		const { onConnect } = setup( [
 			pressable,
-			site( 2, { name: 'Already local', syncSupport: 'already-connected' } ),
-			site( 3, { name: 'Free site', syncSupport: 'needs-upgrade', planName: 'Free' } ),
+			site( 2, { name: 'Missing permissions', syncSupport: 'missing-permissions' } ),
+			site( 3, {
+				name: 'Free site',
+				syncSupport: 'needs-upgrade',
+				hostingFeatures: false,
+				planName: 'Free',
+			} ),
 			site( 4, { name: 'WordPress.com blog' } ),
 		] );
 		fireEvent.click( await screen.findByText( 'Pressable store' ) );
+		expect( screen.getByRole( 'button', { name: 'Work on staging site' } ) ).toBeVisible();
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
 		expect( onConnect ).toHaveBeenCalledWith( 'wpcom', pressable );
 		expect( screen.getByText( 'Pressable' ) ).toBeVisible();
 		expect( screen.getByText( 'Staging' ) ).toBeVisible();
 		expect( screen.getByText( 'WordPress.com blog' ) ).toBeVisible();
 		expect( screen.queryByText( 'Production' ) ).not.toBeInTheDocument();
-		expect( screen.queryByText( 'Already local' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Missing permissions' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Free site' ) ).not.toBeInTheDocument();
 
 		const search = screen.getByRole( 'searchbox', { name: 'Search sites' } );
@@ -138,19 +160,40 @@ describe( 'ConnectPanel', () => {
 		expect( await screen.findByRole( 'heading', { name: 'No sites found' } ) ).toBeVisible();
 	} );
 
-	it( 'shows a single available site without search or a thumbnail', async () => {
+	it( 'keeps a placeholder without fetching a screenshot when visibility is unknown', async () => {
 		const only = site( 1, { name: 'Only site' } );
 		const { container, onConnect } = setup( [ only ] );
 		fireEvent.click( await screen.findByText( 'Only site' ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
 		expect( onConnect ).toHaveBeenCalledWith( 'wpcom', only );
 		expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
 		expect( container.querySelector( 'img' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'only requests public previews and keeps the same frame if a preview fails', async () => {
+		const { container } = setup( [
+			site( 1, { visibility: 'public' } ),
+			site( 2, { visibility: 'private' } ),
+			site( 3, { visibility: 'coming-soon' } ),
+			site( 4, { isPressable: true } ),
+		] );
+		const row = await screen.findByRole( 'button', { name: /Site 1 site-1.example.com/ } );
+		const frame = row.querySelector< HTMLElement >( '[data-slot="preview-frame"]' );
+		const preview = row.querySelector( 'img' )!;
+		expect( container.querySelectorAll( 'img' ) ).toHaveLength( 1 );
+		expect( container.querySelectorAll( '[data-slot="preview-frame"]' ) ).toHaveLength( 4 );
+		expect( preview ).toHaveAttribute( 'loading', 'lazy' );
+		expect( preview.src ).toContain( encodeURIComponent( 'https://site-1.example.com' ) );
+		fireEvent.error( preview );
+		expect( row ).toContainElement( frame );
+		expect( frame ).toBeEmptyDOMElement();
+		expect( row.querySelector( 'img' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'shows an empty state when the account has no eligible sites', async () => {
 		setup( [
-			site( 1, { syncSupport: 'needs-upgrade' } ),
-			site( 2, { syncSupport: 'already-connected' } ),
+			site( 1, { syncSupport: 'needs-upgrade', hostingFeatures: false } ),
+			site( 2, { syncSupport: 'missing-permissions' } ),
 		] );
 		expect(
 			await screen.findByRole( 'heading', { name: 'No sites available to connect' } )

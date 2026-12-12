@@ -4,10 +4,6 @@
 	}
 }
 
-.sshTab {
-	padding-inline-start: calc( var( --control-icon-padding ) + var( --space-1 ) );
-}
-
 .setupDialog {
 	inset: auto;
 	top: 50%;
@@ -60,7 +56,6 @@
 }
 
 .sourceThumbnail,
-.sourceSiteThumbnail,
 .sourceIcon {
 	flex: none;
 	width: 112px;
@@ -110,7 +105,6 @@
 
 @container ( width < 380px ) {
 	.sourceThumbnail,
-	.sourceSiteThumbnail,
 	.sourceIcon {
 		width: 80px;
 		height: 64px;

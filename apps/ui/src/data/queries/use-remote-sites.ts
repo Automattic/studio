@@ -39,7 +39,7 @@ export function accountSitesQuery< Id extends SitesProviderId >(
 	};
 }
 
-function allRemoteConnectionsQuery( connector: Connector, provider: SitesProviderId ) {
+export function allRemoteConnectionsQuery( connector: Connector, provider: SitesProviderId ) {
 	return {
 		queryKey: remoteSitesQueryKey( provider ),
 		queryFn: () => connector.getRemoteSites( provider ),

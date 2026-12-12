@@ -13,6 +13,7 @@ export function ConnectSiteForm( {
 	siteId,
 	disabled = false,
 	description,
+	submitLabel,
 	onSite,
 }: {
 	provider: SitesProviderId;
@@ -21,6 +22,7 @@ export function ConnectSiteForm( {
 	disabled?: boolean;
 	// What the site is for, in place of the provider form's own description.
 	description?: string;
+	submitLabel?: string;
 	onSite: ( site: ProviderSites[ SitesProviderId ] ) => Promise< void > | void;
 } ) {
 	const connector = useConnector();
@@ -57,6 +59,7 @@ export function ConnectSiteForm( {
 				onSubmit={ ( input ) => connect.mutate( input ) }
 				run={ run }
 				description={ description }
+				submitLabel={ submitLabel }
 			/>
 		)
 	);

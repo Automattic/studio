@@ -159,6 +159,7 @@ export function SshConnectForm( {
 	onSubmit,
 	run,
 	description,
+	submitLabel,
 }: ConnectFormProps ) {
 	const id = useId();
 	const { intro, connect } = sshProvider.sites!;
@@ -195,7 +196,7 @@ export function SshConnectForm( {
 	const ready = !! values[ host.name ] && isReady( fields, values );
 	return (
 		<Form
-			label={ intro.title() }
+			label={ submitLabel ?? intro.title() }
 			description={ description ?? intro.description() }
 			error={ error }
 			onSubmit={ () => ready && ! pending && onSubmit( values ) }
@@ -207,7 +208,7 @@ export function SshConnectForm( {
 					loading={ pending }
 					loadingAnnouncement={ __( 'Connecting' ) }
 				>
-					{ __( 'Connect' ) }
+					{ submitLabel ?? __( 'Connect' ) }
 				</Button>
 			}
 		>

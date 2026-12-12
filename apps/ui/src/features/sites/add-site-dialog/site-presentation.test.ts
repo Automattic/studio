@@ -18,7 +18,7 @@ function remoteSite( id: number, overrides: Partial< SyncSite > = {} ): SyncSite
 }
 
 describe( 'remote site presentation', () => {
-	it( 'leaves out connected sites and separates unsupported sites', () => {
+	it( 'retains connected sites and separates unsupported sites', () => {
 		const remoteSites = [
 			remoteSite( 1 ),
 			remoteSite( 2, { syncSupport: 'already-connected' } ),
@@ -28,6 +28,7 @@ describe( 'remote site presentation', () => {
 
 		expect( presentRemoteSites( remoteSites ) ).toMatchObject( [
 			{ site: { id: 1 }, group: 'available' },
+			{ site: { id: 2 }, group: 'unavailable' },
 			{ site: { id: 3 }, group: 'needs-upgrade' },
 			{ site: { id: 4 }, group: 'unavailable' },
 		] );

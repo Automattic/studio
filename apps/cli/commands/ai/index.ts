@@ -82,6 +82,7 @@ import {
 import { cliAgentHost } from 'cli/ai/host';
 import { emitEvent } from 'cli/ai/json-events';
 import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
+import { createPreviewReloadTracker } from 'cli/ai/preview-reload';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
@@ -739,13 +740,36 @@ export async function runCommand( options: {
 		let edits: number | undefined;
 		let statsComplete = true;
 
+		const previewUi = host.ui;
+		const previewReload =
+			previewUi && siteData
+				? createPreviewReloadTracker( host.sitesRoot, siteData, () => previewUi.reloadPreview() )
+				: undefined;
+		const turnAgent =
+			previewUi && previewReload
+				? createAgent( {
+						host: {
+							...host,
+							sites: {
+								...host.sites,
+								async wpCli( target, args, signal ) {
+									const result = await host.sites.wpCli( target, args, signal );
+									previewReload.afterWpCli( target.id, args, result.exitCode );
+									return result;
+								},
+							},
+							ui: { ...previewUi, reloadPreview: previewReload.reload },
+						},
+				  } )
+				: agent;
+
 		let initialPromptStarted = false;
 		const steering = new Map<
 			string,
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
 		>();
 		const releaseSession = holdAiSession( sessionId );
-		const agentQuery = agent.runTurn( {
+		const agentQuery = turnAgent.runTurn( {
 			prompt: enrichedPrompt,
 			images,
 			ai,
@@ -754,6 +778,7 @@ export async function runCommand( options: {
 			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			onEvent: ( event ) => {
+				previewReload?.onEvent( event );
 				if ( event.type === 'message_start' && event.message.role === 'user' ) {
 					// Pi delivers the initial user message, then steers in submission order.
 					// It can rewrite their text when it resizes an attached image.
@@ -855,6 +880,7 @@ export async function runCommand( options: {
 		try {
 			await consumeAgentTurnResult;
 		} finally {
+			previewReload?.flush();
 			ui.onSteer = null;
 			for ( const item of steering.values() ) item.resolve( false );
 			steering.clear();

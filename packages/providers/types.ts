@@ -443,7 +443,7 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
-	// Experimental: the agents the site runs, which a chat can talk to in place of Studio's
+	// The agents the site runs, which a chat can talk to in place of Studio's
 	// (`SitesServices.agent`).
 	agents?: SiteAgent[];
 }
@@ -641,7 +641,7 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 			value: SiteVisibility
 		): Promise< SiteVisibilityDetails >;
 	};
-	// Experimental: a connection to one of the site's agents (`RemoteSite.agents`), which a chat can
+	// A connection to one of the site's agents (`RemoteSite.agents`), which a chat can
 	// talk to in place of Studio's. `sessionId` names the chat, under which the agent keeps the
 	// conversation; `model` is one of the agent's `models`.
 	agent?(

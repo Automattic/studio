@@ -120,7 +120,7 @@ export async function resolveAiConnection(
 	}
 }
 
-// Experimental: the remote site's own agent, which a chat that chose it talks to in place of the model.
+// The remote site's own agent, which a chat that chose it talks to in place of the model.
 export async function resolveSiteAgent(
 	remoteSite: string,
 	options: { agentId: string; sessionId: string; model?: string }

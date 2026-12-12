@@ -1122,6 +1122,8 @@ describe( 'Command palette in the Studio workspace', () => {
 		);
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		await paletteCommand( 'archive chat', /^Archive chat/ );
+		const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+		fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 		await waitFor( () =>
 			expect( connector.updateSessionMetadata ).toHaveBeenCalledWith( 'palette-chat', {
 				archived: true,

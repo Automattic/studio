@@ -324,6 +324,8 @@ describe( 'sidebar site sections', () => {
 		const current = await within( recent ).findByRole( 'button', { name: 'Current' } );
 		fireEvent.contextMenu( current );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Archive' } ) );
+		const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+		fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/next' ) );
 	} );
 
@@ -348,6 +350,8 @@ describe( 'sidebar site sections', () => {
 			fireEvent.click( current );
 			fireEvent.contextMenu( current );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Archive' } ) );
+			const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+			fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 			await waitFor( () =>
 				expect( history.location.pathname ).toBe(
 					hasSibling ? '/sessions/sibling' : '/sites/one/new'
@@ -403,6 +407,8 @@ describe( 'sidebar site sections', () => {
 		);
 		fireEvent.contextMenu( restored );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Archive' } ) );
+		const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+		fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 		await waitFor( () =>
 			expect( connector.updateSessionMetadata ).toHaveBeenCalledWith( 'rename-chat', {
 				archived: true,

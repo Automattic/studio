@@ -259,6 +259,7 @@ export function getSettingCommands( {
 	signedIn,
 	hasAiModels,
 	sessionConfirmations,
+	chatArchivePreference,
 	localMachine,
 	loopbackSignIn,
 	globalSkills,
@@ -272,6 +273,7 @@ export function getSettingCommands( {
 	signedIn: boolean;
 	hasAiModels?: boolean;
 	sessionConfirmations?: boolean;
+	chatArchivePreference?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	globalSkills?: boolean;
@@ -288,6 +290,7 @@ export function getSettingCommands( {
 		signedIn,
 		hasAiModels,
 		sessionConfirmations,
+		chatArchivePreference,
 		localMachine,
 		loopbackSignIn,
 		globalSkills,
@@ -389,7 +392,7 @@ export function getChatCommands(
 						label: __( 'Archive chat' ),
 						icon: ArchiveIcon,
 						description,
-						run: () => void actions.archive(),
+						run: actions.archive,
 					},
 			  ] ),
 	];

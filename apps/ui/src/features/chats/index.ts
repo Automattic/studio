@@ -1,4 +1,8 @@
 export { ChatActionsMenuItems, useChatActions, useLeaveArchivedChat } from './chat-actions';
+export {
+	ArchiveConfirmationProvider,
+	useArchiveConfirmation,
+} from './chat-actions/archive-confirmation';
 export { CopyButton } from './copy-button';
 export { Markdown } from './markdown';
 export { SessionView } from './session-view';

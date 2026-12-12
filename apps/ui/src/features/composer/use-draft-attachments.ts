@@ -41,7 +41,8 @@ export function useDraftAttachments( {
 		attachments,
 		addFiles,
 		addDroppedImage,
-		pendingDroppedImages,
+		pendingAttachments,
+		attachmentStatus,
 		removeAttachment,
 		restore: restoreAttachments,
 		pasteHandlers,
@@ -109,7 +110,9 @@ export function useDraftAttachments( {
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
-		pendingDroppedImages,
+		pendingAttachments,
+		attachmentStatus,
+		focusComposer,
 		onFileInputChange,
 	};
 }

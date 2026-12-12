@@ -15,8 +15,7 @@ import { useReplayTour } from '@/features/tour';
 import type { SiteDetails, UserPreferences } from '@/data/core';
 import type { PaletteCommand, SettingToggles } from '@/features/commands/studio-commands';
 
-function useSettingToggles(): SettingToggles {
-	const { data: preferences } = useUserPreferences();
+function useSettingToggles( preferences: UserPreferences | undefined ): SettingToggles {
 	const { showRecentChats, autoCollapseSites } = useSidebarPreferences();
 	const save = useSaveUserPreferences();
 	const toggle = (
@@ -99,7 +98,8 @@ export function useSettingCommands(
 	site?: SiteDetails
 ): PaletteCommand[] {
 	const openSettings = useOpenSettings();
-	const toggles = useSettingToggles();
+	const { data: preferences } = useUserPreferences();
+	const toggles = useSettingToggles( preferences );
 	const user = useAuthUser();
 	const { data: aiSettings } = useAiSettings();
 	const connector = useConnector();
@@ -114,6 +114,7 @@ export function useSettingCommands(
 		signedIn: ! user.isSuccess || !! user.data,
 		hasAiModels: hasAvailableAiModels( aiSettings ),
 		sessionConfirmations: connector.capabilities.sessionConfirmations === true,
+		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
 		localMachine: connector.capabilities.localMachine,
 		loopbackSignIn: connector.capabilities.loopbackSignIn,
 		globalSkills: connector.capabilities.globalSkills,

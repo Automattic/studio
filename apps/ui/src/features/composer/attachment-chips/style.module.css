@@ -20,14 +20,8 @@
 	color: var( --muted-foreground );
 }
 
-.attachment[data-pending] > button {
-	position: absolute;
-	inset-block-start: var( --space-control-inset );
-	inset-inline-end: var( --space-control-inset );
-}
-
-.pendingFile > button {
-	flex-shrink: 0;
+.attachment[data-pending]::after {
+	content: none;
 }
 
 @container ( max-width: 400px ) {
@@ -36,9 +30,10 @@
 		height: 48px;
 	}
 
-	.attachment[data-pending] > button {
-		inset-block-start: 0;
-		inset-inline-end: 0;
+	.attachment[data-pending] {
+		/* Keep the spinner clear of the close button on compact tiles. */
+		padding-block-start: var( --space-3 );
+		padding-inline-end: var( --space-3 );
 	}
 }
 

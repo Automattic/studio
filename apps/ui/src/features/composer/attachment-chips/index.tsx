@@ -164,7 +164,6 @@ function PendingAttachmentChip( {
 		: __( 'Cancel attachment' );
 	const cancel = (
 		<AttachmentRemoveButton
-			variant="inset"
 			label={ cancelLabel }
 			onClick={ () => {
 				onReturnFocus();
@@ -178,11 +177,7 @@ function PendingAttachmentChip( {
 			{ cancel }
 		</li>
 	) : (
-		<AttachmentChipSurface
-			render={ <li ref={ chipRef } /> }
-			className={ styles.pendingFile }
-			data-pending
-		>
+		<AttachmentChipSurface render={ <li ref={ chipRef } /> }>
 			<Spinner aria-hidden="true" />
 			<span className={ styles.attachmentName }>{ item.label ?? __( 'Attaching files…' ) }</span>
 			{ cancel }

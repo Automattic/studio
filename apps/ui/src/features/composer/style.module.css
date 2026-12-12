@@ -343,10 +343,10 @@
 	object-fit: cover;
 }
 
-/* The Studio logo is a tile, not an avatar, and must beat StudioIcon's own 64px size. */
+/* The Studio logo, cropped like an avatar: beats StudioIcon's own size and shape. */
 span.agentIcon {
+	--preview-frame-shadow: 0 0 0 1px var( --border );
 	width: 16px;
 	height: 16px;
-	--preview-frame-shadow: 0 0 0 1px var( --border );
-	border-radius: 24%;
+	border-radius: 50%;
 }

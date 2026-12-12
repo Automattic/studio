@@ -1,8 +1,11 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
-import { openSite } from '@studio/agent/node/site-access';
-import { getUnsupportedWpCliPostContentMessage } from './wp-cli-post-content';
+import { openSite, type SiteAccess } from '@studio/agent/node/site-access';
+import {
+	getUnsupportedWpCliPostContentMessage,
+	runWithPostContentReview,
+} from './wp-cli-post-content';
 import type { LiveSiteAccess } from '@studio/providers';
 
 // Split a shell-ish command into args, respecting quotes. Quotes are only
@@ -142,17 +145,9 @@ function getUnsupportedWpCliOptionMessage( args: string[] ): string | null {
 	return `Unsupported WP-CLI option "${ unsupportedOption }": use ASCII hyphens, for example "--porcelain", not a typographic dash.`;
 }
 
-interface WpCliOutput {
-	exitCode: number;
-	stdout: string;
-	stderr: string;
-}
-
 // Runs the command as literal arguments, and reports its output, or throws it when it failed.
-async function runCommand(
-	command: string,
-	run: ( args: string[] ) => Promise< WpCliOutput >
-): Promise< string > {
+async function runCommand( command: string, site: SiteAccess, signal?: AbortSignal ) {
+	const notes: string[] = [];
 	try {
 		const wpCliArgs = splitCommandArgs( command );
 		const unsupportedOptionMessage = getUnsupportedWpCliOptionMessage( wpCliArgs );
@@ -164,23 +159,39 @@ async function runCommand(
 			throw new Error( unsupportedPostContentMessage );
 		}
 
-		const { exitCode, stdout, stderr } = await run( wpCliArgs );
+		const output = await runWithPostContentReview(
+			wpCliArgs,
+			site,
+			async ( args ) => {
+				const { exitCode, stdout, stderr } = await site.wpCli( args, signal );
 
-		let output = '';
-		if ( stdout ) {
-			output += stdout;
-		}
-		if ( stderr ) {
-			output += ( output ? '\n' : '' ) + `stderr: ${ stderr }`;
-		}
-		if ( exitCode !== 0 ) {
-			output += `\nExit code: ${ exitCode }`;
-			throw new Error( output || `WP-CLI exited with code ${ exitCode }` );
-		}
-		return output || 'Command completed with no output.';
+				let output = '';
+				if ( stdout ) {
+					output += stdout;
+				}
+				if ( stderr ) {
+					output += ( output ? '\n' : '' ) + `stderr: ${ stderr }`;
+				}
+				if ( exitCode !== 0 ) {
+					output += `\nExit code: ${ exitCode }`;
+					throw new Error( output || `WP-CLI exited with code ${ exitCode }` );
+				}
+				return output || 'Command completed with no output.';
+			},
+			notes,
+			signal
+		);
+		return {
+			content: [ ...output, ...notes ].map( ( text ) => ( { type: 'text' as const, text } ) ),
+		};
 	} catch ( error ) {
 		throw new Error(
-			`Failed to run WP-CLI command: ${ error instanceof Error ? error.message : String( error ) }`
+			[
+				`Failed to run WP-CLI command: ${
+					error instanceof Error ? error.message : String( error )
+				}`,
+				...notes,
+			].join( '\n' )
 		);
 	}
 }
@@ -191,11 +202,15 @@ const COMMAND_DESCRIPTION =
 const LITERAL_ARGUMENTS =
 	'The command takes literal arguments, not shell syntax — never use shell substitution or shell syntax such as `$(cat file)`, backticks, pipes, redirection, or environment variables to provide post content. ';
 
+const POST_REVIEW =
+	'For post create/update, WordPress Studio checks changed block markup before saving and reports any editor fixes or remaining problems. ';
+
 const LOCAL_DESCRIPTION =
 	'Runs a WP-CLI command on a specific WordPress site. The site must be running (site_start if needed). ' +
 	'Examples: "plugin install woocommerce --activate", "option get blogname", "user list". ' +
 	LITERAL_ARGUMENTS +
-	'For large post content, write the validated markup to a scratch file inside the site directory and pass its path to `post create <file>` (or `post update <id> <file>`) — this avoids the OS command-length limit. For smaller content you may instead pass it inline with `--post_content=...` as the final argument. ' +
+	'For large post content, write the markup to a scratch file inside the site directory and pass its path to `post create <file>` (or `post update <id> <file>`) — this avoids the OS command-length limit. For smaller content you may instead pass it inline with `--post_content=...` as the final argument. ' +
+	POST_REVIEW +
 	'Studio sites store their data in SQLite behind a MySQL emulation layer (the database file is `<site-path>/wp-content/database/.ht.sqlite`), so `db query` takes regular MySQL queries, and `db tables` and `db search` work too. Table names start with the site prefix that `db prefix` prints. `db export` writes a SQLite file, not a MySQL dump: use site_export to get a `.sql` file for a MySQL host. ' +
 	'Users can browse the database themselves with phpMyAdmin from the site overview in the Studio app while the site is running, or with `sqlite3 <site-path>/wp-content/database/.ht.sqlite` (pre-installed on macOS).';
 
@@ -204,6 +219,7 @@ const liveDescription = ( drafts: string ) =>
 	'Examples: "option get blogname", "post list --post_type=page", "plugin list". ' +
 	LITERAL_ARGUMENTS +
 	`For post content, write the markup with Write to a file in the drafts folder (${ drafts }) and pass its path to \`post create <file>\` (or \`post update <id> <file>\`). ` +
+	POST_REVIEW +
 	'The site runs MySQL or MariaDB.';
 
 // On a live site, the command runs on its server.
@@ -217,10 +233,7 @@ export const createWpCliTool = ( live?: Pick< LiveSiteAccess, 'drafts' > ) =>
 		},
 		async ( args, context ) => {
 			const site = await openSite( context, args.nameOrPath );
-			const text = await runCommand( args.command, ( wpCliArgs ) =>
-				site.wpCli( wpCliArgs, context.signal )
-			);
-			return { content: [ { type: 'text' as const, text } ] };
+			return runCommand( args.command, site, context.signal );
 		},
 		{
 			promptSnippet: live

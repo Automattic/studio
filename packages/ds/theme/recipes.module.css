@@ -115,6 +115,20 @@
 		color: var( --foreground );
 	}
 
+	@container ( max-width: 400px ) {
+		.attachmentThumbnail {
+			--attachment-remove-inset: 0px;
+
+			width: 48px;
+			height: 48px;
+		}
+
+		.attachmentThumbnail > [data-slot='spinner'] {
+			width: var( --space-3 );
+			height: var( --space-3 );
+		}
+	}
+
 	.attachmentThumbnailImage {
 		display: block;
 		width: 100%;

@@ -151,6 +151,7 @@ export type RunWpCliCommandOptions = {
 	stdio?: 'inherit' | 'pipe';
 	/** Stream child output to the terminal while retaining a bounded failure tail. */
 	liveOutput?: boolean;
+	liveStdout?: Writable;
 	/** Runs once immediately before the first live output is written. */
 	onLiveOutput?: () => void;
 };
@@ -271,7 +272,7 @@ export async function runWpCliCommand(
 		response: new WpCliResponse(
 			// Non-null: the 'pipe' stdio mode always provides stdout/stderr streams.
 			options.liveOutput
-				? teeToBoundedTail( child.stdout!, process.stdout, onLiveOutput )
+				? teeToBoundedTail( child.stdout!, options.liveStdout ?? process.stdout, onLiveOutput )
 				: drainToMemory( child.stdout! ),
 			options.liveOutput
 				? teeToBoundedTail( child.stderr!, process.stderr, onLiveOutput )

@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { readImportReport } from './report';
 import path from 'path';
 import { updateConfig } from '@studio/common/lib/config/store';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
@@ -203,7 +204,8 @@ export class StaticSiteImportRun {
 	constructor(
 		private readonly sitePath: string,
 		private readonly plan: StaticSiteImportPlan,
-		private readonly logger: Logger< LoggerAction >
+		private readonly logger: Logger< LoggerAction >,
+		private readonly json = false
 	) {}
 
 	/** Records the site already registered at the path, and whether its staged import is this one. */
@@ -255,6 +257,7 @@ export class StaticSiteImportRun {
 		try {
 			result = await runWpCli( site, args, {
 				liveOutput: true,
+				...( this.json && { liveStdout: process.stderr } ),
 				onLiveOutput: () => logger.spinner.stop(),
 			} );
 		} finally {
@@ -289,6 +292,17 @@ export class StaticSiteImportRun {
 			staticSiteImportProgressMessage( 'finalization', Date.now() - finalizationStartedAt )
 		);
 		logger.reportSuccess( __( 'Static site imported successfully' ) );
+		const report = readImportReport( site.path, receipt );
+		if ( this.json ) {
+			console.log( JSON.stringify( { report: report ?? null } ) );
+		} else if ( report ) {
+			console.log( sprintf( __( 'Import report: %s' ), report.path ) );
+			for ( const group of [ report.checks, report.metrics, report.handoff ] ) {
+				for ( const [ name, value ] of Object.entries( group ) ) {
+					console.log( name + ': ' + value );
+				}
+			}
+		}
 		this.outcome = cleanupSucceeded ? 'succeeded' : 'attempted';
 	}
 

@@ -7,6 +7,7 @@ import {
 	AppearanceIcon,
 	ArchiveIcon,
 	ChatIcon,
+	CloudIcon,
 	CollapseAllIcon,
 	GlobeIcon,
 	MessageSquareTextIcon,
@@ -16,6 +17,8 @@ import {
 	UnpinIcon,
 } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
+import { getLiveSiteDomain, isLiveSiteId } from '@/data/queries/use-live-sites';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { AppIcon } from '@/features/sites';
@@ -88,6 +91,29 @@ export function getPaletteChats(
 		);
 }
 
+function getPaletteSiteName( site: SiteDetails ) {
+	return isLiveSiteId( site.id ) ? getRemoteSiteName( site ) : getSiteDisplayName( site.name );
+}
+
+export function getSiteNavigationCommands(
+	sites: SiteDetails[],
+	openSite: ( site: SiteDetails ) => void
+): PaletteCommand[] {
+	return sites.map( ( site ) => {
+		const domain = site.customDomain || getLiveSiteDomain( site );
+		const label = getPaletteSiteName( site );
+		return {
+			id: `site-${ site.id }`,
+			group: 'sites',
+			label,
+			description: domain && label !== domain ? domain : undefined,
+			icon: isLiveSiteId( site.id ) ? CloudIcon : GlobeIcon,
+			keywords: [ domain, site.url ?? '' ],
+			run: () => openSite( site ),
+		};
+	} );
+}
+
 export function getAppCommands( {
 	sites,
 	chats,
@@ -123,7 +149,7 @@ export function getAppCommands( {
 	const chatCommand = ( { session, site }: PaletteChat ) => ( {
 		label: getSessionTitle( session ),
 		icon: ChatIcon,
-		description: [ site && getSiteDisplayName( site.name ), session.archived && __( 'Archived' ) ]
+		description: [ site && getPaletteSiteName( site ), session.archived && __( 'Archived' ) ]
 			.filter( Boolean )
 			.join( ' · ' ),
 		run: () => openChat( session ),
@@ -133,7 +159,7 @@ export function getAppCommands( {
 		{
 			id: 'new-site',
 			group: 'quick',
-			label: __( 'New site' ),
+			label: __( 'New site…' ),
 			icon: PlusIcon,
 			aliases: [ __( 'Add site' ), __( 'Create site' ) ],
 			run: openAddSite,
@@ -196,7 +222,7 @@ export function getAppCommands( {
 		{
 			id: 'send-feedback',
 			group: 'go-to',
-			label: __( 'Send feedback' ),
+			label: __( 'Send feedback…' ),
 			icon: MessageSquareTextIcon,
 			aliases: [ __( 'Feedback' ) ],
 			keywords: [ __( 'Report a bug' ), __( 'Feature request' ) ],
@@ -214,15 +240,7 @@ export function getAppCommands( {
 					},
 			  ]
 			: [] ),
-		...sites.map(
-			( site ): PaletteCommand => ( {
-				id: `site-${ site.id }`,
-				group: 'sites',
-				label: getSiteDisplayName( site.name ),
-				icon: GlobeIcon,
-				run: () => openSite( site ),
-			} )
-		),
+		...getSiteNavigationCommands( sites, openSite ),
 		...chats.map(
 			( chat ): PaletteCommand => ( {
 				id: `chat-${ chat.session.id }`,
@@ -311,14 +329,15 @@ export function getSettingCommands( {
 						{
 							id: `${ idPrefix }-${ section.id }-${ id }`,
 							group: action?.group ?? ( palette === 'action' ? 'commands' : 'go-to' ),
-							label: toggle
-								? toggle.label ??
-								  sprintf(
-										/* translators: %s: the name of a setting. */
-										toggle.checked ? __( 'Turn off “%s”' ) : __( 'Turn on “%s”' ),
-										title
-								  )
-								: action?.label ?? title,
+							label:
+								toggle?.label ??
+								( toggle?.checked
+									? sprintf(
+											/* translators: %s: the name of a setting. */
+											__( 'Turn off “%s”' ),
+											title
+									  )
+									: action?.label ?? title ),
 							aliases: [ title, ...( aliases ?? [] ), ...( action?.aliases ?? [] ) ],
 							icon: appIcon
 								? createElement( AppIcon, {
@@ -360,7 +379,7 @@ export function getChatCommands(
 			description,
 			run: actions.rename,
 		},
-		...( actions.working
+		...( actions.archiveBlocked
 			? []
 			: [
 					{

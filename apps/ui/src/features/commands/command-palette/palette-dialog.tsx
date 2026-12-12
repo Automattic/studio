@@ -20,6 +20,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useConnector } from '@/data/core';
 import { groupCommands, matchCommands } from '@/features/commands/command-search';
+import { isImeComposing } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type { PaletteChat, PaletteCommand } from '@/features/commands/studio-commands';
 
@@ -133,6 +134,7 @@ export function PaletteDialog( {
 				if ( ! isOpen ) {
 					setQuery( '' );
 					setDebounced( '' );
+					setHighlight( undefined );
 				}
 			} }
 		>
@@ -156,9 +158,11 @@ export function PaletteDialog( {
 							setSiteLimit( SITE_PAGE_SIZE );
 							setHighlight( undefined );
 						} }
-						onKeyDown={ ( event ) =>
-							handleCommandKey( event, groups, active?.value, setHighlight, run )
-						}
+						onKeyDown={ ( event ) => {
+							if ( ! isImeComposing( event ) ) {
+								handleCommandKey( event, groups, active?.value, setHighlight, run );
+							}
+						} }
 					/>
 					<InputGroupAddon>
 						<SearchIcon className={ styles.icon } />

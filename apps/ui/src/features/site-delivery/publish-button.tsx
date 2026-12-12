@@ -184,7 +184,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				  }
 				: view.target
 				? { kind: 'chooser' as const, unavailableTarget: true }
-				: shareEntryView( targets.targets, targetsUnavailable );
+				: targets.entryView;
 			if ( next.kind === 'details' ) targets.select( targets.findTarget( next.targetKey )! );
 			setView( next );
 		} else if (

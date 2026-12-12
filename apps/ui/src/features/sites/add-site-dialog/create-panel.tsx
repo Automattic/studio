@@ -138,8 +138,8 @@ export function CreatePanel() {
 			existingDomainNames={ existingDomainNames }
 			onSubmit={ handleSubmit }
 			isSubmitting={ submittedInitialValues !== null }
+			isPreparingSubmit={ prompt.isAttachingFile }
 			isSubmitDisabled={
-				prompt.isAttachingFile ||
 				! isBlueprintValid ||
 				( ! remote &&
 					! existing &&

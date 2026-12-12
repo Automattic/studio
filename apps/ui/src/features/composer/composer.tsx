@@ -12,6 +12,7 @@ import {
 	Popover,
 	IconButton,
 	StudioIcon,
+	VisuallyHidden,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
 import { PlusIcon } from '@studio/ds/icons';
@@ -396,6 +397,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		removeShownAttachment,
 		isDraggingFiles,
 		pendingAttachments,
+		attachmentStatus,
+		focusComposer,
 		onFileInputChange,
 	} = useDraftAttachments( {
 		initialAttachments: initialDraft.attachments,
@@ -405,7 +408,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef,
 	} );
 	const hasAttachments = attachments.length > 0;
-	const isAttachingFile = pendingAttachments > 0;
+	const isAttachingFile = pendingAttachments.length > 0;
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const account = aiSettings?.accounts[ sessionProvider ];
@@ -698,6 +701,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				onBlur={ closeSheetOnFocusOut }
 				data-tray-open={ sheet.open || undefined }
 			>
+				<VisuallyHidden role="status" aria-atomic="true">
+					{ attachmentStatus }
+				</VisuallyHidden>
 				{ notice || queue ? (
 					<NoticeTab
 						notice={ notice }
@@ -755,6 +761,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						<AttachmentChips
 							attachments={ shownAttachments }
 							pendingAttachments={ pendingAttachments }
+							onReturnFocus={ focusComposer }
 							annotationsAttachment={ annotationsAttachment }
 							annotationSiteId={ annotationSiteId }
 							onRemove={ removeShownAttachment }

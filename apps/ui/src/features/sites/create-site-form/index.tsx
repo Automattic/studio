@@ -75,6 +75,7 @@ interface CreateSiteFormProps {
 	submittingLabel?: string;
 	isSubmitting?: boolean;
 	isSubmitDisabled?: boolean;
+	isPreparingSubmit?: boolean;
 	requiresCustomDomain?: boolean;
 	submitError?: string | CreateSiteFormError;
 	children?: ReactNode;
@@ -102,6 +103,7 @@ export function CreateSiteForm( {
 	submittingLabel = __( 'Adding site' ),
 	isSubmitting,
 	isSubmitDisabled,
+	isPreparingSubmit,
 	requiresCustomDomain,
 	submitError,
 	children,
@@ -321,15 +323,13 @@ export function CreateSiteForm( {
 		} );
 	}, [ data, onDraftChange ] );
 
-
 	const submitForm = () => {
 		onSubmit( getSubmittedValues( data, suggestedName ) );
 	};
 
 	const handleSubmit = ( event: FormEvent ) => {
 		event.preventDefault();
-		if ( ! canSubmit ) return;
-		if ( isSubmitQueued ) return;
+		if ( ! canSubmit || isPreparingSubmit || isSubmitQueued ) return;
 		if ( data.isPathPending ) {
 			setIsSubmitQueued( true );
 			return;
@@ -338,10 +338,10 @@ export function CreateSiteForm( {
 	};
 
 	useEffect( () => {
-		if ( data.isPathPending || ! isSubmitQueued ) return;
+		if ( ! isSubmitQueued || data.isPathPending || ( canSubmit && isPreparingSubmit ) ) return;
 		setIsSubmitQueued( false );
 		if ( canSubmit ) onSubmit( getSubmittedValues( data, suggestedName ) );
-	}, [ data, isSubmitQueued, canSubmit, onSubmit, suggestedName ] );
+	}, [ data, isSubmitQueued, canSubmit, isPreparingSubmit, onSubmit, suggestedName ] );
 
 	const wpVersionDescription =
 		unavailableWpVersion &&
@@ -548,7 +548,7 @@ export function CreateSiteForm( {
 				variant="accent"
 				type="submit"
 				form={ formId }
-				disabled={ ! canSubmit || isQueuedVisible }
+				disabled={ ! canSubmit || isPreparingSubmit || isQueuedVisible }
 				loadingMode="replace"
 				loading={ isBusy }
 				loadingAnnouncement={ submittingLabel }

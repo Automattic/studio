@@ -23,12 +23,26 @@ import {
 export { toComposerSendAttachments };
 export type { ComposerAttachment, ComposerSendAttachments };
 
+type PendingAttachmentDetails = {
+	kind: 'file' | 'image';
+	label?: string;
+	count: number;
+};
+
+export type PendingAttachment = PendingAttachmentDetails & {
+	id: number;
+	cancel: () => void;
+};
+
 export function useComposerAttachments(
 	initialAttachments: ComposerAttachment[] = [],
 	onError?: () => void
 ) {
 	const connector = useConnector();
-	const [ pendingAttachments, setPendingAttachments ] = useState( 0 );
+	const [ pendingAttachments, setPendingAttachments ] = useState< PendingAttachment[] >( [] );
+	const [ completion, setCompletion ] = useState< 'ready' | 'cancelled' | null >( null );
+	const nextAttachmentId = useRef( 0 );
+
 	const [ error, setErrorMessage ] = useState< string | null >( null );
 	const setError = useCallback(
 		( message: string | null ) => {
@@ -69,19 +83,44 @@ export function useComposerAttachments(
 		[ setError, setTrackedAttachments ]
 	);
 
-	const trackAttachment = useCallback( async ( attach: () => Promise< void > ) => {
-		setPendingAttachments( ( count ) => count + 1 );
-		try {
-			await attach();
-		} finally {
-			setPendingAttachments( ( count ) => count - 1 );
-		}
-	}, [] );
+	const trackAttachment = useCallback(
+		async (
+			details: PendingAttachmentDetails,
+			attach: ( signal: AbortSignal ) => Promise< boolean >
+		) => {
+			const id = nextAttachmentId.current++;
+			const controller = new AbortController();
+			const finish = () =>
+				setPendingAttachments( ( pending ) => pending.filter( ( item ) => item.id !== id ) );
+			setCompletion( null );
+			setPendingAttachments( ( pending ) => [
+				...pending,
+				{
+					...details,
+					id,
+					cancel: () => {
+						controller.abort();
+						finish();
+						setCompletion( 'cancelled' );
+					},
+				},
+			] );
+			try {
+				const attached = await attach( controller.signal );
+				if ( ! controller.signal.aborted ) setCompletion( attached ? 'ready' : null );
+			} catch ( error ) {
+				if ( ! controller.signal.aborted ) throw error;
+			} finally {
+				if ( ! controller.signal.aborted ) finish();
+			}
+		},
+		[]
+	);
 
 	// `reserved` attachments travel in the same message from elsewhere, so they
 	// count against the limits without joining this list.
 	const attachFiles = useCallback(
-		async ( incoming: FileList | File[], reserved: ComposerAttachment[] = [] ) => {
+		async ( incoming: File[], signal: AbortSignal, reserved: ComposerAttachment[] = [] ) => {
 			const messages = {
 				imageTooLarge: __( 'Images must be 5 MB or smaller' ),
 				imageReadFailed: __( 'Failed to read the attached image' ),
@@ -99,32 +138,41 @@ export function useComposerAttachments(
 				),
 			};
 
-			const prepared = await prepareComposerAttachments( Array.from( incoming ), {
-				resolveFilePath: ( file ) => connector.getFilePath( file ),
+			const prepared = await prepareComposerAttachments( incoming, {
+				resolveFilePath: ( file ) => connector.getFilePath( file, signal ),
+				signal,
 				messages,
 				existingAttachments: [ ...reserved, ...attachmentsRef.current ],
 			} );
+			if ( signal.aborted ) return false;
 			if ( prepared.attachments.length === 0 ) {
 				if ( prepared.error ) setError( prepared.error );
-				return;
+				return false;
 			}
 
-			const merged = mergeComposerAttachments(
-				[ ...reserved, ...attachmentsRef.current ],
-				prepared.attachments,
-				messages
-			);
+			const existing = [ ...reserved, ...attachmentsRef.current ];
+			const merged = mergeComposerAttachments( existing, prepared.attachments, messages );
 			setError( merged.error ?? prepared.error ?? null );
 			setTrackedAttachments( merged.attachments.slice( reserved.length ) );
+			return merged.attachments.length > existing.length;
 		},
 		[ connector, setError, setTrackedAttachments ]
 	);
 
 	const addFiles = useCallback(
-		( incoming: FileList | File[], reserved?: ComposerAttachment[] ) =>
-			incoming.length > 0
-				? trackAttachment( () => attachFiles( incoming, reserved ) )
-				: Promise.resolve(),
+		async ( incoming: FileList | File[], reserved?: ComposerAttachment[] ) => {
+			const files = Array.from( incoming );
+			if ( ! files.length ) return;
+			const singleFile = files.length === 1 ? files[ 0 ] : undefined;
+			await trackAttachment(
+				{
+					kind: singleFile && isStudioChatImageMimeType( singleFile.type ) ? 'image' : 'file',
+					label: singleFile?.name,
+					count: files.length,
+				},
+				( signal ) => attachFiles( files, signal, reserved )
+			);
+		},
 		[ attachFiles, trackAttachment ]
 	);
 
@@ -142,30 +190,47 @@ export function useComposerAttachments(
 
 	const addDroppedImage = useCallback(
 		( source: string ) =>
-			trackAttachment( async () => {
+			trackAttachment( { kind: 'image', count: 1 }, async ( signal ) => {
 				try {
 					const image = /^data:/i.test( source )
 						? readDroppedDataImage( source )
 						: /^https?:\/\//i.test( source )
-						? await connector.downloadChatImage?.( source )
+						? await connector.downloadChatImage?.( source, signal )
 						: null;
+					if ( signal.aborted ) return false;
 					if ( image === 'too-large' ) {
 						setError( __( 'Images must be 5 MB or smaller' ) );
-						return;
+						return false;
 					}
 					if ( ! image?.size || ! isStudioChatImageMimeType( image.type ) ) {
 						setError( __( 'Failed to read the attached image' ) );
-						return;
+						return false;
 					}
-					await attachFiles( [
-						new File( [ image ], getDroppedImageName( source, image.type ), { type: image.type } ),
-					] );
+					return await attachFiles(
+						[
+							new File( [ image ], getDroppedImageName( source, image.type ), {
+								type: image.type,
+							} ),
+						],
+						signal
+					);
 				} catch {
-					setError( __( 'Failed to read the attached image' ) );
+					if ( ! signal.aborted ) setError( __( 'Failed to read the attached image' ) );
+					return false;
 				}
 			} ),
 		[ attachFiles, connector, setError, trackAttachment ]
 	);
+
+	const attachmentStatus = pendingAttachments.length
+		? pendingAttachments.length === 1 && pendingAttachments[ 0 ].count === 1
+			? __( 'Attaching file…' )
+			: __( 'Attaching files…' )
+		: completion === 'ready'
+		? __( 'Attachments ready' )
+		: completion === 'cancelled'
+		? __( 'Attachment canceled' )
+		: '';
 
 	return {
 		error,
@@ -173,6 +238,7 @@ export function useComposerAttachments(
 		attachments,
 		addFiles,
 		pendingAttachments,
+		attachmentStatus,
 		addDroppedImage: connector.downloadChatImage ? addDroppedImage : undefined,
 		removeAttachment,
 		restore,

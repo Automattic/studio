@@ -20,10 +20,25 @@
 	color: var( --muted-foreground );
 }
 
+.attachment[data-pending] > button {
+	position: absolute;
+	inset-block-start: var( --space-control-inset );
+	inset-inline-end: var( --space-control-inset );
+}
+
+.pendingFile > button {
+	flex-shrink: 0;
+}
+
 @container ( max-width: 400px ) {
 	.attachment {
 		width: 48px;
 		height: 48px;
+	}
+
+	.attachment[data-pending] > button {
+		inset-block-start: 0;
+		inset-inline-end: 0;
 	}
 }
 

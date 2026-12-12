@@ -538,7 +538,7 @@ it( 'keeps an incomplete pull visible and opens recovery for its destination', a
 		const failure = latestNotice();
 		expect( failure ).toMatchObject( {
 			title: 'Pull failed for Fieldwork',
-			description: 'The local site may be incomplete.',
+			description: undefined,
 			durationMs: 0,
 			action: { label: 'Open Publish', dismissOnSuccess: false },
 		} );

@@ -348,9 +348,6 @@ export function useSettleSync() {
 						: __( 'Couldn’t pull changes' );
 					toast.error( title, {
 						id: noticeId,
-						description: settled.localSiteIncomplete
-							? __( 'The local site may be incomplete.' )
-							: undefined,
 						action: {
 							label: __( 'Open Publish' ),
 							dismissOnSuccess: false,
@@ -390,7 +387,7 @@ function getPlainErrorMessage(
 		return __( 'Couldn’t restart the site. Your changes have already been pulled.' );
 	}
 	if ( localSiteIncomplete ) {
-		return __( 'The pull failed. The local site may be incomplete.' );
+		return __( 'The pull failed. Pull again before starting the site.' );
 	}
 	if ( direction === 'pull' ) {
 		return canOpenLogs

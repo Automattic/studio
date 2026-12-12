@@ -1,6 +1,12 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { SYNC_CANCELLED_MESSAGE } from '@studio/common/lib/sync/cancel';
 import { QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRouter,
+	RouterContextProvider,
+} from '@tanstack/react-router';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +21,6 @@ import {
 	runNoticeAction,
 	notifyRendererMounted,
 } from '@/data/app-messages';
-import { ConnectorProvider } from '@/data/core';
 import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { WP_VERSION_QUERY_KEY } from '@/data/queries/use-wordpress-versions';
@@ -23,6 +28,9 @@ import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { getSyncActivity, useSiteSyncActivity } from '@/data/sync-activity';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { createTestQueryClient } from '@/test/render';
+import { ConnectorProvider } from '@/data/core';
+import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
+import { PanelCommandContext } from '@/data/use-panel-command';
 import { usePublishPreviewSite } from './use-preview-site';
 import {
 	usePullSite,
@@ -57,9 +65,15 @@ function setup(
 		{},
 		{ capabilities: { nativeFolderPicker: true, annotatePreview: true, studioLogs } }
 	);
+	const router = createRouter( {
+		routeTree: createRootRoute(),
+		history: createMemoryHistory(),
+	} );
 	render(
 		<ConnectorProvider connector={ connector }>
-			<QueryClientProvider client={ queryClient }>{ ui }</QueryClientProvider>
+			<QueryClientProvider client={ queryClient }>
+				<RouterContextProvider router={ router }>{ ui }</RouterContextProvider>
+			</QueryClientProvider>
 		</ConnectorProvider>
 	);
 	const publish = ( event: SyncEvent ) => connector.emit( 'onSyncActivity', event );
@@ -306,7 +320,7 @@ describe( 'usePullSite', () => {
 	} );
 
 	it.each( [
-		[ 'pull', true, 'Pulling didn’t finish', 'Open the Publish panel to try the pull again.' ],
+		[ 'pull', true, 'Couldn’t pull changes', undefined ],
 		[
 			'import',
 			false,
@@ -337,12 +351,13 @@ describe( 'usePullSite', () => {
 			expect( latestNotice() ).toMatchObject( {
 				intent: 'error',
 				title,
-				description: expect.stringContaining( copy ),
+				description: copy,
 			} );
-			expect( latestNotice().action?.label ).toBe( studioLogs ? 'Open logs' : undefined );
+			expect( latestNotice().action?.label ).toBe(
+				direction === 'pull' ? 'Open Publish' : undefined
+			);
 			expect( console.error ).toHaveBeenCalledWith( 'Sync activity failed:', direction, rawError );
-			await latestNotice().action?.onClick();
-			expect( connector.openStudioLogs ).toHaveBeenCalledTimes( studioLogs ? 1 : 0 );
+			expect( connector.openStudioLogs ).not.toHaveBeenCalled();
 		}
 	);
 
@@ -475,10 +490,69 @@ it( 'shows a preview that worked with a warning as a warning', () => {
 	);
 	expect( latestNotice() ).toMatchObject( {
 		intent: 'warning',
-		title: 'Preview ready',
-		description: 'Theme edits won’t show.',
+		title: 'Preview is missing your theme edits',
+		description: undefined,
 		action: { label: 'Copy link', dismissOnSuccess: false },
 	} );
+} );
+
+it( 'keeps an incomplete pull visible and opens recovery for its destination', async () => {
+	const request = vi.fn();
+	const unsubscribe = subscribeHeaderPanelRequest( 'incomplete-site', 'publish', request );
+	const queryClient = createTestQueryClient();
+	queryClient.setQueryData( SITES_QUERY_KEY, [
+		makeSite( { id: 'incomplete-site', name: 'Fieldwork' } ),
+	] );
+	try {
+		const { publish } = setup(
+			<PanelCommandContext.Provider
+				value={ {
+					siteId: 'incomplete-site',
+					chatHidden: false,
+					isLive: false,
+					close: () => {},
+					toggle: () => {},
+				} }
+			>
+				<SyncActivityEvents />
+			</PanelCommandContext.Provider>,
+			{ queryClient }
+		);
+		act( () =>
+			publish( {
+				siteId: 'incomplete-site',
+				activity: { kind: 'pending', direction: 'pull', provider: 'wpcom', remoteSiteId: 42 },
+			} )
+		);
+		act( () =>
+			publish( {
+				siteId: 'incomplete-site',
+				activity: {
+					kind: 'error',
+					direction: 'pull',
+					message: 'Import failed',
+					localSiteIncomplete: true,
+				},
+			} )
+		);
+		const failure = latestNotice();
+		expect( failure ).toMatchObject( {
+			title: 'Pull failed for Fieldwork',
+			description: 'The local site may be incomplete.',
+			durationMs: 0,
+			action: { label: 'Open Publish', dismissOnSuccess: false },
+		} );
+		await failure.action!.onClick();
+		expect( request ).toHaveBeenCalledWith( {
+			panel: 'publish',
+			view: 'pull',
+			siteId: 'incomplete-site',
+			provider: 'wpcom',
+			remoteSiteId: 42,
+		} );
+	} finally {
+		unsubscribe();
+	}
 } );
 
 it( 'offers restarting after changes were pulled but the site could not restart', async () => {
@@ -499,8 +573,8 @@ it( 'offers restarting after changes were pulled but the site could not restart'
 	);
 	const failure = getVisibleToasts().find( ( item ) => item.id === 'pull-restart-site' )!;
 	expect( failure ).toMatchObject( {
-		title: 'Changes pulled',
-		description: 'The site couldn’t restart.',
+		title: 'Site couldn’t restart',
+		description: 'Your changes were pulled successfully.',
 		durationMs: 0,
 		action: { label: 'Start site' },
 	} );

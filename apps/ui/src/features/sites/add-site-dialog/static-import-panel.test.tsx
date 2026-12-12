@@ -69,9 +69,9 @@ describe( 'Add site › Import › Static site', () => {
 		const { connector, dialog } = await openImport();
 		const input = within( dialog ).getByLabelText( 'Import from a website URL' );
 		const importButton = within( dialog ).getByRole( 'button', { name: 'Import' } );
-		expect( importButton ).toBeDisabled();
+		expect( importButton ).toBeEnabled();
 
-		for ( const value of [ 'example.com', 'ftp://example.com', 'https://' ] ) {
+		for ( const value of [ '', 'example.com', 'ftp://example.com', 'https://' ] ) {
 			fireEvent.change( input, { target: { value } } );
 			fireEvent.click( importButton );
 			expect(
@@ -80,6 +80,7 @@ describe( 'Add site › Import › Static site', () => {
 				)
 			).toBeVisible();
 			expect( input ).toHaveAttribute( 'aria-invalid', 'true' );
+			expect( input ).toHaveFocus();
 		}
 		expect( within( dialog ).queryByLabelText( 'Site name' ) ).not.toBeInTheDocument();
 		expect( connector.createSite ).not.toHaveBeenCalled();
@@ -104,17 +105,20 @@ describe( 'Add site › Import › Static site', () => {
 		} );
 	} );
 
-	it( 'shows the CLI error when the import fails', async () => {
+	it( 'reports a failed import once and refreshes the sites it may have kept', async () => {
 		const { connector, dialog } = await openImport();
 		connector.createSite.mockRejectedValueOnce( new Error( 'No HTML files found in source' ) );
 		connector.selectSiteFolder.mockResolvedValueOnce( staticFolder );
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Choose file or folder' } ) );
 		await screen.findByText( 'Static site' );
+		const listCalls = connector.getSites.mock.calls.length;
 		await submit( dialog );
 
-		expect(
-			await within( dialog ).findByText( 'WordPress Studio could not import this static site.' )
-		).toBeVisible();
+		expect( await screen.findByText( 'Couldn’t create site: bakery-html' ) ).toBeVisible();
+		expect( screen.getAllByText( /Couldn’t create site|could not import/ ) ).toHaveLength( 1 );
+		await waitFor( () =>
+			expect( connector.getSites.mock.calls.length ).toBeGreaterThan( listCalls )
+		);
 		expect( connector.deleteSite ).not.toHaveBeenCalled();
 	} );
 

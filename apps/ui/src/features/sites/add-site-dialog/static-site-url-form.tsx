@@ -1,6 +1,6 @@
 import { Button, Field, FieldError, FieldLabel, Input } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { parseStaticSiteUrl } from './static-site-source';
 import styles from './style.module.css';
 
@@ -13,6 +13,7 @@ export function StaticSiteUrlForm( {
 } ) {
 	const inputId = useId();
 	const errorId = useId();
+	const inputRef = useRef< HTMLInputElement >( null );
 	const [ value, setValue ] = useState( '' );
 	const [ error, setError ] = useState< string | null >( null );
 	return (
@@ -24,6 +25,7 @@ export function StaticSiteUrlForm( {
 				const url = parseStaticSiteUrl( value );
 				if ( ! url ) {
 					setError( __( 'Enter a website URL that starts with http:// or https://.' ) );
+					inputRef.current?.focus();
 					return;
 				}
 				setError( null );
@@ -34,6 +36,7 @@ export function StaticSiteUrlForm( {
 				<FieldLabel htmlFor={ inputId }>{ __( 'Import from a website URL' ) }</FieldLabel>
 				<div className={ styles.staticUrlRow }>
 					<Input
+						ref={ inputRef }
 						id={ inputId }
 						type="url"
 						inputMode="url"
@@ -49,7 +52,7 @@ export function StaticSiteUrlForm( {
 							if ( error ) setError( null );
 						} }
 					/>
-					<Button type="submit" disabled={ disabled || ! value.trim() }>
+					<Button type="submit" disabled={ disabled }>
 						{ __( 'Import' ) }
 					</Button>
 				</div>

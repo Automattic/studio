@@ -1,9 +1,8 @@
-import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from '@/data/app-messages';
+import { SITES_QUERY_KEY, useCreateSite } from '@/data/queries/use-sites';
 import { useExistingCustomDomains } from '@/data/queries/use-create-site-helpers';
-import { useCreateSite } from '@/data/queries/use-sites';
 import { CreateSiteForm } from '@/features/sites/create-site-form';
 import { usePendingSiteFolder } from '@/features/sites/pending-site-folder';
 import { useAddSite } from './context';
@@ -11,33 +10,21 @@ import styles from './import-panel.module.css';
 import { SetupSourceField } from './setup-source-field';
 import { getStaticSiteName, isStaticSiteUrl } from './static-site-source';
 import { useSetupPrompt } from './use-setup-prompt';
-import type { CreateSiteFormError, CreateSiteFormValues } from '@/features/sites/create-site-form';
+import type { CreateSiteFormValues } from '@/features/sites/create-site-form';
 
 /**
  * Creates a site from a static HTML folder or a website URL. The CLI's
  * `site create --from` does the import, so a failed import is resumed or
- * cleaned up by the CLI, not here.
+ * cleaned up by the CLI, not here. `useCreateSite` reports the failure.
  */
 export function StaticImportPanel( { source, name }: { source: string; name: string } ) {
-	const {
-		isDialogOpen,
-		setProgress,
-		placeNewSite,
-		formActions,
-		isBlueprintValid,
-		setupDraft,
-		setSetupDraft,
-	} = useAddSite();
+	const { setProgress, placeNewSite, formActions, isBlueprintValid, setupDraft, setSetupDraft } =
+		useAddSite();
 	const [ restoredDraft ] = useState( setupDraft );
 	const selectedFolder = usePendingSiteFolder();
 	const existingDomainNames = useExistingCustomDomains();
 	const createSite = useCreateSite();
-
-	const [ submitError, setVisibleError ] = useState< CreateSiteFormError | null >( null );
-	const setSubmitError = ( error: CreateSiteFormError | null ) => {
-		if ( isDialogOpen() ) setVisibleError( error );
-		else if ( error ) toast.error( error.title, { description: error.message } );
-	};
+	const queryClient = useQueryClient();
 	const [ isWorking, setIsWorking ] = useState( false );
 	const isWorkingRef = useRef( false );
 	const prompt = useSetupPrompt( { busy: isWorking } );
@@ -50,7 +37,6 @@ export function StaticImportPanel( { source, name }: { source: string; name: str
 		prompt.capture();
 		isWorkingRef.current = true;
 		setIsWorking( true );
-		setSubmitError( null );
 		setProgress(
 			isUrl
 				? __( 'Capturing and importing the website… This can take a few minutes.' )
@@ -72,16 +58,9 @@ export function StaticImportPanel( { source, name }: { source: string; name: str
 			} );
 			placeNewSite( site.id );
 			await prompt.finish( site.id );
-		} catch ( error ) {
-			setSubmitError( {
-				title: __( 'WordPress Studio could not import this static site.' ),
-				message: isUrl
-					? __( 'Check that the website is reachable, then try again or choose another source.' )
-					: __(
-							'Check that the folder is still available and contains HTML files, then try again or choose another source.'
-					  ),
-				details: getErrorMessage( error ) ?? __( 'Failed to import site. Please try again.' ),
-			} );
+		} catch {
+			// A failure once the importer has started keeps the site so the import can resume.
+			void queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 		} finally {
 			isWorkingRef.current = false;
 			setIsWorking( false );
@@ -104,7 +83,6 @@ export function StaticImportPanel( { source, name }: { source: string; name: str
 				existingDomainNames={ existingDomainNames }
 				onSubmit={ handleSubmit }
 				isSubmitting={ isWorking }
-				submitError={ submitError ?? undefined }
 				isSubmitDisabled={ prompt.isAttachingImage || ! isBlueprintValid }
 				requiresEmptyPath
 				draft={ restoredDraft }

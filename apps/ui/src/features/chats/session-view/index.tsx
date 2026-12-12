@@ -23,9 +23,10 @@ import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-setti
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
+import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
-import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
 	isSiteIncomplete,
@@ -126,6 +127,13 @@ function SessionViewContent( {
 	}, [ navigate, sessionId, siteExists ] );
 	const sendDraft = useSendSiteDraft( ownerSite );
 	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
+	const agents = effectiveEnvironment === 'live' ? ownerSite?.agents : undefined;
+	const recordedSiteAgent =
+		data && sessionSummary?.ownerSiteId
+			? getSessionSiteAgent( data.entries, sessionSummary.ownerSiteId )
+			: undefined;
+	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
+	const canChooseAgent = ! sessionId && ! draft.sessionId;
 	const {
 		isRunning,
 		hasActiveRun,
@@ -159,13 +167,14 @@ function SessionViewContent( {
 	const { data: authUser } = useAuthUser();
 	// Refetching a failed check (opening the model picker does) puts the query
 	// back to pending; only the first check holds the chat back.
-	const isQuotaLoading = isQuotaPending && ! isQuotaFetched;
+	const isQuotaLoading = ! siteAgent && isQuotaPending && ! isQuotaFetched;
 	const { data: aiSettings } = useAiSettings();
 	const sessionProvider =
 		( ! sessionId && draft.provider ) ||
 		getEffectiveSessionProvider( data?.entries ?? [], aiSettings );
-	const isWpcom = sessionProvider === 'wpcom';
-	const notice = useComposerNotice( sessionProvider, ownerSite );
+	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
+	const studioNotice = useComposerNotice( sessionProvider, ownerSite );
+	const notice = siteAgent ? undefined : studioNotice;
 	// A fresh wpcom session defaults to balanced when the paid tiers are
 	// unlocked, fast otherwise.
 	const defaultModel = useMemo(
@@ -644,6 +653,11 @@ function SessionViewContent( {
 						}
 						isSiteStarting={ isSiteStarting }
 						environment={ effectiveEnvironment }
+						siteAgents={ agents }
+						siteAgent={ siteAgent }
+						onAgentChange={
+							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
+						}
 						dropTarget={ frameNode }
 						annotationSiteId={ annotationSiteId }
 						notice={ notice }

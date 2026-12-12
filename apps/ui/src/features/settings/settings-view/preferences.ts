@@ -30,6 +30,7 @@ export interface PreferencesFormData {
 	defaultSiteDirectory: string;
 	autoStartSiteOnChat: boolean;
 	agentAutoMode?: boolean;
+	confirmChatArchive?: boolean;
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
 	batchAnnotations: boolean;
@@ -59,6 +60,7 @@ export function toPreferencesFormData( prefs: UserPreferences ): PreferencesForm
 		autoStartSiteOnChat:
 			prefs.autoStartSiteOnChat ?? INTERFACE_PREFERENCE_DEFAULTS.autoStartSiteOnChat,
 		agentAutoMode: prefs.agentAutoMode,
+		confirmChatArchive: prefs.confirmChatArchive,
 		openChatOnSiteStart:
 			prefs.openChatOnSiteStart ?? INTERFACE_PREFERENCE_DEFAULTS.openChatOnSiteStart,
 		batchAnnotations: prefs.batchAnnotations ?? INTERFACE_PREFERENCE_DEFAULTS.batchAnnotations,

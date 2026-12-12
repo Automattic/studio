@@ -39,6 +39,12 @@ export interface RemoteSessionSite {
 	id: string;
 	name: string;
 	url: string;
+	siteAgent?: SiteAgentSelection;
+}
+
+export interface SiteAgentSelection {
+	agentId: string;
+	model?: string;
 }
 
 export interface LoadedAiSession {

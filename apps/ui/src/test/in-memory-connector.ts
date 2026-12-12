@@ -163,6 +163,7 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliInstalled: false,
 	studioCliExternallyManaged: false,
 	showRecentChats: true,
+	confirmChatArchive: true,
 	previewToolbar: [ ...DEFAULT_PREVIEW_TOOLBAR ],
 	agentAutoMode: false,
 } );

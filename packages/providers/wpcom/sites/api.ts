@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
+import { readAgentIcon } from '../../a2a';
 import { wpcomClient } from '../api';
 import {
 	sitesEndpointResponseSchema,
@@ -28,6 +29,9 @@ const SITE_FIELDS = [
 	'hosting_provider_guess',
 	'environment_type',
 	'is_wpcom_staging_site',
+	'site_agent',
+	'site_agent_name',
+	'site_agent_icon',
 ].join( ',' );
 
 export async function fetchSyncableSites(
@@ -50,7 +54,21 @@ export async function fetchSyncableSites(
 	);
 
 	const parsed = sitesEndpointResponseSchema.parse( rawResponse );
-	return transformSitesResponse( parsed.sites, options );
+	return Promise.all( transformSitesResponse( parsed.sites, options ).map( withAgentIcons ) );
+}
+
+// Swaps each site agent's avatar URL for the image itself, or drops an avatar that can't be read.
+async function withAgentIcons( site: SyncSite ): Promise< SyncSite > {
+	if ( ! site.agents?.some( ( agent ) => agent.icon ) ) {
+		return site;
+	}
+	const agents = await Promise.all(
+		site.agents.map( async ( { icon, ...agent } ) => {
+			const image = icon ? await readAgentIcon( icon ) : undefined;
+			return image ? { ...agent, icon: image } : agent;
+		} )
+	);
+	return { ...site, agents };
 }
 
 export async function initiateBackup(

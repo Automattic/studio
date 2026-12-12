@@ -1074,7 +1074,9 @@ describe( 'Chat attachment drop target', () => {
 		expect( fireEvent.drop( input, { dataTransfer } ) ).toBe( false );
 		const send = screen.getByRole( 'button', { name: 'Send message' } );
 		expect( send ).toHaveAttribute( 'aria-disabled', 'true' );
-		expect( screen.getByRole( 'status', { name: 'Attaching image…' } ) ).toBeVisible();
+		expect(
+			screen.getByText( 'Attaching file…', { selector: '[role="status"]' } )
+		).toBeInTheDocument();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 
@@ -1082,7 +1084,10 @@ describe( 'Chat attachment drop target', () => {
 		expect( await screen.findByRole( 'listitem', { name: /^photo.png,/ } ) ).toBeVisible();
 		expect( send ).not.toHaveAttribute( 'aria-disabled', 'true' );
 		expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
-		expect( connector.downloadChatImage ).toHaveBeenCalledExactlyOnceWith( source );
+		expect( connector.downloadChatImage ).toHaveBeenCalledExactlyOnceWith(
+			source,
+			expect.any( AbortSignal )
+		);
 		expect( connector.getFilePath ).not.toHaveBeenCalled();
 		expect( composerText( input ) ).toBe( 'Describe this image' );
 		fireEvent.click( send );

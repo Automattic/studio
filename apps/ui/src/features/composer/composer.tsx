@@ -12,6 +12,7 @@ import {
 	Popover,
 	IconButton,
 	StudioIcon,
+	VisuallyHidden,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
 import { PlusIcon } from '@studio/ds/icons';
@@ -395,7 +396,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
-		pendingDroppedImages,
+		pendingAttachments,
+		attachmentStatus,
+		focusComposer,
 		onFileInputChange,
 	} = useDraftAttachments( {
 		initialAttachments: initialDraft.attachments,
@@ -405,7 +408,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef,
 	} );
 	const hasAttachments = attachments.length > 0;
-	const isAttachingImage = pendingDroppedImages > 0;
+	const isAttachingFile = pendingAttachments.length > 0;
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const account = aiSettings?.accounts[ sessionProvider ];
@@ -509,7 +512,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			if (
 				sending ||
 				savingConfirmations ||
-				isAttachingImage ||
+				isAttachingFile ||
 				( ! trimmed &&
 					attachments.length === 0 &&
 					sentNotes.length === 0 &&
@@ -596,7 +599,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			draftKey,
 			sending,
 			savingConfirmations,
-			isAttachingImage,
+			isAttachingFile,
 			attachments,
 			blockingNotice,
 			isOutOfCredits,
@@ -642,10 +645,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! draftEdit.editing &&
 		! busy &&
 		! sending &&
-		! isAttachingImage &&
+		! isAttachingFile &&
 		! hasContent &&
 		!! onStartSite;
-	const canSend = hasContent && ! sending && ! savingConfirmations && ! isAttachingImage;
+	const canSend = hasContent && ! sending && ! savingConfirmations && ! isAttachingFile;
 	const queueMessage = busy && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
 	const placeholder = answerQuestion
 		? __( 'Your answer' )
@@ -667,7 +670,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		setOpen( open );
 	};
 	const canUseInline =
-		! isField && ! reply && ! shownAttachments.length && ! isAttachingImage && ! draftEdit.editing;
+		! isField && ! reply && ! shownAttachments.length && ! isAttachingFile && ! draftEdit.editing;
 	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
 
 	return (
@@ -698,6 +701,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				onBlur={ closeSheetOnFocusOut }
 				data-tray-open={ sheet.open || undefined }
 			>
+				<VisuallyHidden role="status" aria-atomic="true">
+					{ attachmentStatus }
+				</VisuallyHidden>
 				{ notice || queue ? (
 					<NoticeTab
 						notice={ notice }
@@ -751,10 +757,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							/>
 						</AttachmentChip>
 					) : null }
-					{ shownAttachments.length || isAttachingImage ? (
+					{ shownAttachments.length || isAttachingFile ? (
 						<AttachmentChips
 							attachments={ shownAttachments }
-							pendingDroppedImages={ pendingDroppedImages }
+							pendingAttachments={ pendingAttachments }
+							onReturnFocus={ focusComposer }
 							annotationsAttachment={ annotationsAttachment }
 							annotationSiteId={ annotationSiteId }
 							onRemove={ removeShownAttachment }

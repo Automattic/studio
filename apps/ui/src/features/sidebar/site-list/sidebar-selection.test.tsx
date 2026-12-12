@@ -313,6 +313,29 @@ describe( 'sidebar selection', () => {
 		expect( history.location.pathname ).toBe( left );
 	} );
 
+	it.each( [ 'c', 'd' ] )(
+		'uses the current chat when confirming a bulk archive after going Back to chat %s',
+		async ( previousChat ) => {
+			const { connector, history } = await setup( { path: `/sessions/${ previousChat }` } );
+			fireEvent.click( row( 'a' ) );
+			await waitFor( () => expect( row( 'a' ) ).toHaveAttribute( 'aria-current', 'page' ) );
+			select( 'c' );
+			const menu = await bulkMenu();
+			fireEvent.click( within( menu ).getByRole( 'menuitem', { name: 'Archive 2 chats' } ) );
+			await screen.findByRole( 'dialog', { name: 'Archive 2 chats?' } );
+
+			await act( () => history.back() );
+			await waitFor( () =>
+				expect( history.location.pathname ).toBe( `/sessions/${ previousChat }` )
+			);
+			await confirmArchive();
+			await waitFor( () => expect( getVisibleToasts()[ 0 ]?.title ).toBe( 'Archived chats' ) );
+			await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/d' ) );
+			expect( connector.updateSessionMetadata ).toHaveBeenCalledWith( 'a', { archived: true } );
+			expect( connector.updateSessionMetadata ).toHaveBeenCalledWith( 'c', { archived: true } );
+		}
+	);
+
 	it.each( [ 'interrupting', 'running' ] as const )(
 		'blocks archive while a selected chat is %s',
 		async ( phase ) => {

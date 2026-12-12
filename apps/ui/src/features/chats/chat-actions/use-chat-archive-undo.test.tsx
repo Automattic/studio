@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, it } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
+import { promptEntry } from '@/test/session-entries';
 
 it.each( [ 'type', 'manual' ] as const )(
 	'restores an archived pinned chat to its pinned place with %s sorting',
@@ -95,4 +96,49 @@ it( 'remembers the opt-out only after confirmation and lets the user turn it bac
 	expect( toggle ).not.toBeChecked();
 	await user.click( toggle );
 	await waitFor( () => expect( connector.state.preferences.confirmChatArchive ).toBe( true ) );
+} );
+
+it( 'keeps the chat reached via Back when confirming an archive', async () => {
+	const connector = createFakeConnector( {
+		sites: [ makeSite( { id: 's' } ) ],
+		sessions: [ 'a', 'b', 'c' ].map( ( id ) => ( {
+			summary: makeSession( { id, ownerSiteId: 's', title: `Chat ${ id }` } ),
+			entries: [],
+		} ) ),
+	} );
+	const { history } = renderApp( { connector, path: '/sessions/c' } );
+	const recent = await screen.findByRole( 'group', { name: 'Recent' } );
+	const chat = await within( recent ).findByRole( 'button', { name: 'Chat a' } );
+	fireEvent.click( chat );
+	await waitFor( () => expect( chat ).toHaveAttribute( 'aria-current', 'page' ) );
+	fireEvent.click(
+		within( chat.closest( 'li' )! ).getByRole( 'button', { name: 'Archive chat' } )
+	);
+	const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+
+	await act( () => history.back() );
+	await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/c' ) );
+	fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
+	await screen.findByRole( 'button', { name: 'Undo' } );
+	expect( connector.updateSessionMetadata ).toHaveBeenCalledWith( 'a', { archived: true } );
+	expect( history.location.pathname ).toBe( '/sessions/c' );
+} );
+
+it( 'ignores the archive shortcut in an archived chat', async () => {
+	const connector = createFakeConnector( {
+		sites: [ makeSite( { id: 's' } ) ],
+		sessions: [
+			{
+				summary: makeSession( { id: 'archived-chat', ownerSiteId: 's', archived: true } ),
+				entries: [ promptEntry( 'Previously archived message' ) ],
+			},
+		],
+	} );
+	renderApp( { connector, path: '/sessions/archived-chat' } );
+	await screen.findByText( 'Previously archived message' );
+	fireEvent.keyDown( document.body, { key: 'A', ctrlKey: true, shiftKey: true } );
+	expect( screen.queryByRole( 'dialog', { name: 'Archive chat?' } ) ).not.toBeInTheDocument();
+	expect( connector.updateSessionMetadata ).not.toHaveBeenCalledWith( 'archived-chat', {
+		archived: true,
+	} );
 } );

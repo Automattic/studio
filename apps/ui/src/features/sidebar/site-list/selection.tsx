@@ -294,7 +294,6 @@ export function BulkMenu( {
 	sourceSiteId?: string;
 } ) {
 	const { selection, clear, deselect, reselect, deleteSites } = useContext( SelectionContext );
-	const params = useParams( { strict: false } ) as { sessionId?: string };
 	const { data: sessions } = useSessions();
 	const { data: sites } = useSites();
 	const { pins, setPins } = useSidebarPins();
@@ -376,9 +375,8 @@ export function BulkMenu( {
 				durationMs: 10_000,
 			} );
 		}
-		const viewing = sessions?.find( ( session ) => session.id === params.sessionId );
-		if ( patch.archived && viewing && updated.includes( viewing.id ) ) {
-			leaveArchivedChat( viewing, updated );
+		if ( patch.archived ) {
+			leaveArchivedChat( chats.filter( ( session ) => updated.includes( session.id ) ) );
 		}
 	};
 

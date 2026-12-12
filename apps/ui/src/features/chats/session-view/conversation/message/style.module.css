@@ -111,13 +111,6 @@
 	composes: attachmentThumbnail from '@studio/ds/theme/recipes.module.css';
 }
 
-@container ( max-width: 400px ) {
-	.userImageAttachment {
-		width: 48px;
-		height: 48px;
-	}
-}
-
 .userImageAttachmentContent {
 	composes: attachmentThumbnailImage from '@studio/ds/theme/recipes.module.css';
 }

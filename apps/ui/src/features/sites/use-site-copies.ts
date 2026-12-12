@@ -16,10 +16,18 @@ export function useLocalCopies( provider: SitesProviderId, remoteId: string | nu
 	const ids = new Set(
 		connections.data?.filter( ( site ) => site.id === remoteId ).map( ( site ) => site.localSiteId )
 	);
+	const sitesFailed = sites.isError || ( sites.isPending && sites.isFetched );
+	const connectionsFailed =
+		connections.isError || ( connections.isPending && connections.isFetched );
 	return {
 		copies: sites.data?.filter( ( site ) => ids.has( site.id ) ) ?? [],
-		loading: sites.isPending || connections.isPending,
-		error: sites.isError || connections.isError,
+		// A cached empty list can predate a new connection.
+		loading: sites.isFetching || connections.isFetching,
+		error: sitesFailed || connectionsFailed,
+		retry() {
+			if ( sitesFailed ) void sites.refetch();
+			if ( connectionsFailed ) void connections.refetch();
+		},
 	};
 }
 

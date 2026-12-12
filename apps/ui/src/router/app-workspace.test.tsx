@@ -940,6 +940,45 @@ describe( 'Studio workspace', () => {
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
+	it( 'groups hosted sites beside Open Admin and shows their current addresses', async () => {
+		const live = {
+			id: 123,
+			name: 'Live site',
+			url: 'https://current.test',
+			isStaging: false,
+			isPressable: false,
+			syncSupport: 'syncable' as const,
+			localSiteId: 'one',
+			lastPullTimestamp: null,
+			lastPushTimestamp: null,
+		};
+		const staging = { ...live, id: 456, isStaging: true, url: 'https://staging.test' };
+		const { user, history } = setup( {
+			signedIn: true,
+			overrides: {
+				listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ live, staging ] : [] ),
+				getRemoteSites: async ( provider ) =>
+					provider === 'wpcom' ? [ live, { ...staging, url: 'https://old.test' } ] : [],
+			},
+		} );
+		const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+		fireEvent.contextMenu( await group.findByRole( 'button', { name: 'My site' } ) );
+		const trigger = await screen.findByRole( 'menuitem', { name: 'Open hosted site' } );
+		expect( screen.getByRole( 'menuitem', { name: 'Open Admin' } ).nextElementSibling ).toBe(
+			trigger
+		);
+		await user.click( trigger );
+		expect(
+			await screen.findByRole( 'menuitem', { name: 'Open live site (https://current.test)' } )
+		).toBeVisible();
+		fireEvent.click(
+			screen.getByRole( 'menuitem', { name: 'Open staging site (https://staging.test)' } )
+		);
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:456/new' )
+		);
+	} );
+
 	it.each( [ 'saved', 'missing', 'failed' ] )(
 		'checks the SSH record before opening a connected site (%s)',
 		async ( status ) => {
@@ -1013,8 +1052,11 @@ describe( 'Studio workspace', () => {
 		const sidebar = within( screen.getByRole( 'group', { name: 'Sites' } ) );
 		const sidebarTrigger = sidebar.getByRole( 'button', { name: `Actions for ${ name }` } );
 		const menu = async () => within( await screen.findByRole( 'menu', { name } ) );
-		const labels = async () =>
-			( await menu() ).getAllByRole( 'menuitem' ).map( ( item ) => item.textContent );
+		const labels = async () => {
+			const current = await menu();
+			await current.findByRole( 'menuitem', { name: 'Set up local site…' } );
+			return current.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent );
+		};
 		const shared = [
 			'Set up local site…',
 			'Open in Browser',
@@ -1025,7 +1067,6 @@ describe( 'Studio workspace', () => {
 		];
 
 		await user.click( headerTrigger );
-		await ( await menu() ).findByRole( 'menuitem', { name: 'Set up local site…' } );
 		expect( await labels() ).toEqual( [ 'New chat', 'Hide chat', ...shared ] );
 		expect(
 			( await menu() ).getByRole( 'menuitem', { name: 'Copy link' } ).nextElementSibling

@@ -71,7 +71,7 @@ export function HostedSiteMenuItems( { siteId }: { siteId: string } ) {
 			return [ { id, site, provider, remote } ];
 		} )
 	);
-	return targets.map( ( { id, site, provider, remote } ) => {
+	const items = targets.map( ( { id, site, provider, remote } ) => {
 		const label = getOpenRemoteLabel( site?.liveRemote?.site ?? remote );
 		return (
 			<Menu.Item
@@ -87,9 +87,19 @@ export function HostedSiteMenuItems( { siteId }: { siteId: string } ) {
 							/* translators: 1: action, 2: site address. */
 							__( '%1$s (%2$s)' ),
 							label,
-							remote.url
+							site?.url ?? remote.url
 					  ) }
 			</Menu.Item>
 		);
 	} );
+	if ( items.length < 2 ) return items;
+	return (
+		<Menu.SubmenuRoot>
+			<Menu.SubmenuTrigger>
+				<CloudIcon />
+				{ __( 'Open hosted site' ) }
+			</Menu.SubmenuTrigger>
+			<Menu.SubmenuPopup>{ items }</Menu.SubmenuPopup>
+		</Menu.SubmenuRoot>
+	);
 }

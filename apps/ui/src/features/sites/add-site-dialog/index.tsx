@@ -175,6 +175,7 @@ export function AddSiteDialog() {
 	const [ lastViewed, setLastViewed ] = useState< string >();
 	const [ setupDraft, setSetupDraft ] = useState< CreateSiteFormDraft >();
 	const [ connectQuery, setConnectQuery ] = useState( '' );
+	const [ sshDraft, setSshDraft ] = useState< Record< string, string > >();
 	const { source, setSource, adoptFolder, folderResetKey, removeFolder } = useSetupSource();
 	const briefDraftKey = useId();
 	useEffect( () => {
@@ -205,6 +206,7 @@ export function AddSiteDialog() {
 			setLastViewed( undefined );
 			setSetupDraft( undefined );
 			setConnectQuery( '' );
+			setSshDraft( undefined );
 			setIsBlueprintValid( true );
 		}
 	}
@@ -707,7 +709,11 @@ export function AddSiteDialog() {
 						<ConnectPanel
 							ssh={ isSsh }
 							resolved={ view.resolved }
-							onResolved={ ( resolved ) => setView( { name: 'connect', ssh: true, resolved } ) }
+							sshDraft={ sshDraft }
+							onResolved={ ( resolved, input ) => {
+								setSshDraft( input );
+								setView( { name: 'connect', ssh: true, resolved } );
+							} }
 							onUseSsh={ canUseSsh ? () => setView( { name: 'connect', ssh: true } ) : undefined }
 							placeNewSite={ placeNewSite }
 							isDialogOpen={ isDialogOpen }

@@ -2,6 +2,23 @@
 	.connectSidebar {
 		width: clamp( 7.75rem, 29vw, 10rem );
 	}
+
+	.connectSidebar [role='tab'] {
+		height: auto;
+		min-height: var( --control-size );
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+}
+
+@media ( width < 440px ) {
+	.connectSidebar {
+		width: 7.25rem;
+	}
+
+	.connectSidebar [role='tab'] > svg {
+		display: none;
+	}
 }
 
 .setupDialog {

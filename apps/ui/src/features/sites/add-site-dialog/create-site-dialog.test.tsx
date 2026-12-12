@@ -456,6 +456,31 @@ describe( 'Add site flow', () => {
 		expect( connector.pullSite ).not.toHaveBeenCalled();
 	} );
 
+	it( 'waits for refreshed connections before offering to create another local copy', async () => {
+		const local = makeSite( { id: 'one', customDomain: 'existing.local' } );
+		const { connector, history } = setup( {
+			sites: [ local ],
+			path: '/sites/one/new?addSite=connect',
+			remoteChats: true,
+		} );
+		const dialog = within( await screen.findByRole( 'dialog' ) );
+		const row = await dialog.findByRole( 'button', { name: /Remote site remote.example/ } );
+		fireEvent.click( row );
+		await dialog.findByRole( 'button', { name: 'Work locally' } );
+		fireEvent.click( row );
+		const lookup = deferred< SyncSite[] >();
+		connector.getRemoteSites.mockReturnValueOnce( lookup.promise );
+		fireEvent.click( row );
+		expect( dialog.queryByRole( 'button', { name: 'Work locally' } ) ).not.toBeInTheDocument();
+		expect( dialog.getByRole( 'button', { name: 'Work on live site' } ) ).toBeEnabled();
+		await act( async () => lookup.resolve( [ { ...remote, localSiteId: local.id } ] ) );
+		const action = await dialog.findByRole( 'button', { name: 'Work locally' } );
+		expect( action ).toHaveAccessibleDescription( 'existing.local' );
+		fireEvent.click( action );
+		await waitFor( () => expect( history.location.search ).not.toContain( 'addSite' ) );
+		expect( connector.createSite ).not.toHaveBeenCalled();
+	} );
+
 	it( 'offers one existing site tab and opens an account site without saving an SSH site', async () => {
 		const { connector, history } = setup( { path: '/?addSite=connect', remoteChats: true } );
 		const nav = within( await screen.findByRole( 'tablist', { name: 'Ways to add a site' } ) );
@@ -481,6 +506,36 @@ describe( 'Add site flow', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
 		expect( await screen.findByRole( 'button', { name: 'Work on live site' } ) ).toBeVisible();
 		expect( connector.resolveRemoteSite ).toHaveBeenCalledTimes( 1 );
+		expect( screen.getByRole( 'heading', { name: 'Acme' } ) ).toHaveFocus();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		const host = await screen.findByRole( 'combobox', { name: 'Host' } );
+		expect( host ).toHaveFocus();
+		expect( host ).toHaveTextContent( 'acme' );
+		expect( screen.getByRole( 'textbox', { name: 'WordPress folder' } ) ).toHaveValue( '/srv/www' );
+		expect( screen.getByRole( 'button', { name: 'Find site' } ) ).toHaveAttribute(
+			'data-variant',
+			'neutral'
+		);
+	} );
+
+	it( 'retries a failed local lookup without resolving the SSH site again', async () => {
+		const { connector, user } = setup( { remoteChats: true } );
+		connector.getRemoteSites.mockRejectedValueOnce( new Error( 'Unavailable' ) );
+		await connectOverSsh( connector );
+		expect( screen.getByRole( 'heading', { name: 'Acme' } ) ).toHaveFocus();
+		const notice = await screen.findByRole( 'alert' );
+		expect( notice ).toHaveTextContent( 'Couldn’t check for local sites' );
+		expect( screen.queryByRole( 'button', { name: 'Work locally' } ) ).not.toBeInTheDocument();
+		const retry = within( notice ).getByRole( 'button', { name: 'Retry' } );
+		const lookup = deferred< [] >();
+		connector.getRemoteSites.mockReturnValueOnce( lookup.promise );
+		retry.focus();
+		await user.keyboard( '{Enter}' );
+		await waitFor( () => expect( retry ).toHaveAttribute( 'aria-busy', 'true' ) );
+		expect( retry ).toHaveFocus();
+		await act( async () => lookup.resolve( [] ) );
+		expect( await screen.findByRole( 'button', { name: 'Work locally' } ) ).toHaveFocus();
+		expect( connector.resolveRemoteSite ).toHaveBeenCalledOnce();
 	} );
 
 	it( 'offers only direct access for a multisite network over SSH', async () => {

@@ -54,8 +54,14 @@
 }
 
 .page .choices {
-	padding-inline-start: calc( var( --site-thumbnail-width ) + var( --space-3 ) );
+	padding-inline-start: var( --site-text-inset );
 	margin-block-end: var( --space-2 );
+}
+
+@container ( width < 240px ) {
+	.page {
+		padding-inline: 0;
+	}
 }
 
 .sshPage .choices {

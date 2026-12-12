@@ -321,6 +321,7 @@ export function SiteMenuItems( {
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
 			<SiteAdminMenuItem open={ admin.open } disabled={ admin.disabled } />
+			{ capabilities.remoteChats && <HostedSiteMenuItems siteId={ site.id } /> }
 			<Menu.Separator />
 			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
 			{ sectionMenu }
@@ -355,7 +356,6 @@ export function SiteMenuItems( {
 			) }
 			<SiteShareMenuItem site={ site } disabled={ busy } />
 			<SitePublishMenu site={ site } />
-			{ capabilities.remoteChats && <HostedSiteMenuItems siteId={ site.id } /> }
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger disabled={ manage.export.disabled && manage[ 'export-db' ].disabled }>
 					<ExportIcon />

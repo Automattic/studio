@@ -152,7 +152,8 @@ export interface SiteRowProps {
 
 // What Studio gives a provider's own connect form.
 export interface ConnectFormProps {
-	submitLabel?: string;
+	findOnly?: boolean;
+	initialValues?: Record< string, string >;
 	disabled: boolean;
 	// Studio is reaching the site the form described.
 	pending: boolean;

@@ -62,10 +62,18 @@ function SiteChoices( {
 	isDialogOpen,
 }: SiteActions & { provider: SitesProviderId; site: Remote; save?: boolean } ) {
 	const { capabilities } = useConnector();
-	const { copies, loading, error } = useLocalCopies( provider, site.id );
+	const { copies, loading, error, retry } = useLocalCopies( provider, site.id );
 	const openSite = useOpenSite();
 	const openHosted = useOpenHostedSite();
 	const choices = useRef< HTMLDivElement >( null );
+	const restoreRetryFocus = useCallback( ( notice: HTMLDivElement | null ) => {
+		if ( ! notice ) return;
+		return () => {
+			if ( notice.contains( document.activeElement ) ) {
+				queueMicrotask( () => choices.current?.querySelector( 'button' )?.focus() );
+			}
+		};
+	}, [] );
 	const [ opening, setOpening ] = useState( false );
 	const descriptor = getProviderSites( provider );
 	const showLive =
@@ -90,12 +98,20 @@ function SiteChoices( {
 
 	return (
 		<div ref={ choices } className={ styles.choices }>
-			{ loading ? (
+			{ error ? (
+				<div ref={ restoreRetryFocus }>
+					<NoticeCard
+						variant="inline"
+						notice={ {
+							intent: 'error',
+							title: __( 'Couldn’t check for local sites' ),
+							action: { label: __( 'Retry' ), onClick: retry },
+							actionPending: loading,
+						} }
+					/>
+				</div>
+			) : loading ? (
 				<Spinner aria-label={ __( 'Checking for local sites…' ) } />
-			) : error ? (
-				<p className={ styles.detail } role="alert">
-					{ __( 'Couldn’t check for local sites.' ) }
-				</p>
 			) : multisite && ! copies.length ? (
 				<p className={ styles.detail }>
 					{ __( 'WordPress Studio can’t pull a multisite network over SSH.' ) }
@@ -149,21 +165,24 @@ function SiteChoices( {
 	);
 }
 
-function SshConnectPanel( { resolved, onResolved, ...actions }: PanelProps ) {
+function SshConnectPanel( { resolved, onResolved, sshDraft, ...actions }: PanelProps ) {
 	const form = useRef< HTMLDivElement | null >( null );
-	const focusForm = useCallback( ( container: HTMLDivElement | null ) => {
-		form.current = container;
-		container
-			?.querySelector< HTMLElement >( '[role="combobox"]' )
-			?.focus( { preventScroll: true } );
-	}, [] );
+	const focusForm = useCallback(
+		( container: HTMLDivElement | null ) => {
+			form.current = container;
+			container
+				?.querySelector< HTMLElement >( resolved ? 'h2' : '[role="combobox"]' )
+				?.focus( { preventScroll: true } );
+		},
+		[ resolved ]
+	);
 
 	return (
 		<div className={ styles.sshPage } ref={ focusForm }>
 			{ resolved ? (
 				<>
 					<div className={ styles.identity }>
-						<h2>{ getRemoteSiteName( resolved ) }</h2>
+						<h2 tabIndex={ -1 }>{ getRemoteSiteName( resolved ) }</h2>
 						<span className={ styles.detail }>{ resolved.url }</span>
 					</div>
 					<SiteChoices { ...actions } provider="ssh" site={ resolved } save />
@@ -172,9 +191,10 @@ function SshConnectPanel( { resolved, onResolved, ...actions }: PanelProps ) {
 				<ConnectSiteForm
 					provider="ssh"
 					description={ __( 'Find the WordPress site on your server, then choose where to work.' ) }
-					submitLabel={ __( 'Find site' ) }
-					onSite={ ( site ) => {
-						if ( form.current ) onResolved?.( site );
+					findOnly
+					initialValues={ sshDraft }
+					onSite={ ( site, input ) => {
+						if ( form.current ) onResolved?.( site, input );
 					} }
 				/>
 			) }
@@ -185,7 +205,8 @@ function SshConnectPanel( { resolved, onResolved, ...actions }: PanelProps ) {
 type PanelProps = SiteActions & {
 	ssh?: boolean;
 	resolved?: Remote;
-	onResolved?: ( site: Remote ) => void;
+	sshDraft?: Record< string, string >;
+	onResolved?: ( site: Remote, input: Record< string, string > ) => void;
 	onUseSsh?: () => void;
 	query: string;
 	onQueryChange: ( query: string ) => void;

@@ -17,7 +17,7 @@
 .thumbnail {
 	flex: none;
 	width: var( --site-thumbnail-width, 56px );
-	display: grid;
+	display: var( --site-thumbnail-display, grid );
 	place-items: center;
 	color: var( --muted-foreground );
 }

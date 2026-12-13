@@ -4,6 +4,7 @@ import { encodePassword } from '@studio/common/lib/passwords';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
 import { vi } from 'vitest';
 import { cliAgentHost } from 'cli/ai/host';
+import { runCommand as runSetSiteCommand } from 'cli/commands/config/set';
 import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/create';
 import {
 	Mode as PreviewDeleteMode,
@@ -33,6 +34,7 @@ vi.mock( import( 'cli/commands/preview/delete' ), async ( importActual ) => ( {
 } ) );
 vi.mock( 'cli/commands/preview/update', () => ( { runCommand: vi.fn() } ) );
 vi.mock( 'cli/commands/site/create', () => ( { runCommand: vi.fn() } ) );
+vi.mock( 'cli/commands/config/set', () => ( { runCommand: vi.fn() } ) );
 vi.mock( 'cli/lib/blueprint-library', () => ( { openBlueprintSource: vi.fn() } ) );
 vi.mock( 'cli/lib/cli-config/sites', async () => ( {
 	...( await vi.importActual( 'cli/lib/cli-config/sites' ) ),
@@ -177,6 +179,26 @@ describe( 'cliAgentHost', () => {
 			expect.any( Logger )
 		);
 		expect( dispose ).toHaveBeenCalled();
+	} );
+
+	it( 'changes the settings of the site folder with `studio site set`', async () => {
+		await cliAgentHost.sites.set(
+			hostSite,
+			{ wpVersion: 'auto-update', customDomain: 'site.local', enableHttps: true, debugLog: true },
+			vi.fn()
+		);
+
+		expect( runSetSiteCommand ).toHaveBeenCalledWith(
+			'/sites/my-site',
+			expect.objectContaining( {
+				wp: 'latest',
+				domain: 'site.local',
+				https: true,
+				debugLog: true,
+				php: undefined,
+			} ),
+			expect.any( Logger )
+		);
 	} );
 
 	it( 'runs the preview commands with the hostname and the site folder', async () => {

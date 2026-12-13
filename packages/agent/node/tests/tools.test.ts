@@ -705,6 +705,36 @@ describe( 'Studio AI MCP tools', () => {
 		expect( host.sites.create ).not.toHaveBeenCalled();
 	} );
 
+	it( 'changes the settings it is given and reports the site after the change', async () => {
+		vi.mocked( host.sites.resolve )
+			.mockResolvedValueOnce( mockSite )
+			.mockResolvedValueOnce( { ...mockSite, name: 'Renamed' } );
+
+		const result = await getTool( 'site_set' ).rawHandler( {
+			nameOrPath: 'My Site',
+			name: 'Renamed',
+			phpVersion: '8.3',
+			domain: '',
+			https: false,
+			debugLog: true,
+		} as never );
+
+		expect( host.sites.set ).toHaveBeenCalledWith(
+			mockSite,
+			{
+				name: 'Renamed',
+				phpVersion: '8.3',
+				customDomain: '',
+				enableHttps: false,
+				debugLog: true,
+			},
+			expect.any( Function )
+		);
+		expect( host.sites.resolve ).toHaveBeenLastCalledWith( mockSite.path );
+		expect( getTextContent( result ) ).toContain( '"name": "Renamed"' );
+		expect( getTextContent( result ) ).toContain( '"adminUsername": "admin"' );
+	} );
+
 	it( 'tells the agent when a deleted site left its files on disk', async () => {
 		vi.mocked( host.sites.delete ).mockResolvedValueOnce( {
 			warnings: [ 'The site files could not be moved to trash.' ],

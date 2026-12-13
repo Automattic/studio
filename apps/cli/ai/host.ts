@@ -16,6 +16,7 @@ import { listAccountSites, openLiveSite } from '@studio/common/sites/remote-site
 import { getProviderSites, parseRemoteSite, SITES_PROVIDER_IDS } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { getStudioUserAgent, resolveImageGenerator } from 'cli/ai/auth';
+import { runCommand as runSetSiteCommand } from 'cli/commands/config/set';
 import { runCommand as runDomainAddCommand } from 'cli/commands/domain/add';
 import { runCommand as runDomainCheckCommand } from 'cli/commands/domain/check';
 import {
@@ -179,6 +180,28 @@ export const cliAgentHost: StudioAgentHost = {
 				new Logger( { onProgress } )
 			);
 		},
+		set: ( site, options, onProgress ) =>
+			runSetSiteCommand(
+				site.path,
+				{
+					name: options.name,
+					port: options.port,
+					domain: options.customDomain,
+					https: options.enableHttps,
+					php: options.phpVersion,
+					wp: options.wpVersion && coerceWpVersionOption( options.wpVersion ),
+					fileAccess: options.fileAccess,
+					xdebug: options.xdebug,
+					phpWorkers: options.phpWorkers,
+					adminUsername: options.adminUsername,
+					adminEmail: options.adminEmail,
+					debugLog: options.debugLog,
+					debugDisplay: options.debugDisplay,
+					scriptDebug: options.scriptDebug,
+					environmentType: options.environmentType,
+				},
+				new Logger( { onProgress } )
+			),
 		start: ( site, onProgress, signal ) =>
 			runStartSiteCommand( site.path, true, true, new Logger( { onProgress } ), signal ),
 		stop: ( site, onProgress ) =>

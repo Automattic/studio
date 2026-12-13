@@ -30,6 +30,7 @@ import { scaffoldThemeTool } from './scaffold-theme';
 import { sendFeedbackTool } from './send-feedback';
 import { getSiteInfoTool } from './site-info';
 import { createSkillTool } from './skill';
+import { setSiteTool } from './set-site';
 import { startSiteTool } from './start-site';
 import { stopSiteTool } from './stop-site';
 import { createStudioInstructionsTool, type HostSkills } from './studio-instructions';
@@ -55,6 +56,7 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		createSiteTool,
 		listSitesTool,
 		getSiteInfoTool,
+		setSiteTool,
 		startSiteTool,
 		stopSiteTool,
 		deleteSiteTool,

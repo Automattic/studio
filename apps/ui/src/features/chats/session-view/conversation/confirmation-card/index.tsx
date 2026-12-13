@@ -2,11 +2,6 @@
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import {
 	Button,
-	Checkbox,
-	Field,
-	FieldContent,
-	FieldDescription,
-	FieldLabel,
 	Kbd,
 	Questionnaire,
 	QuestionnaireDescription,
@@ -15,9 +10,8 @@ import {
 } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut, isAppleOS } from '@wordpress/keycodes';
-import { memo, useId, useState, type KeyboardEvent } from 'react';
+import { memo, useState, type KeyboardEvent } from 'react';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { getSiteConfirmationOption } from '@/data/site-confirmations';
 import { isImeComposing, isShortcut } from '@/lib/keyboard';
 import questionStyles from '../agent-question/style.module.css';
 import { joinedAttributes, type Joined } from '../joined';
@@ -70,7 +64,6 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 	sending,
 	pickedLabel,
 	onAnswer,
-	onApproveForChat,
 	...joined
 }: {
 	question: AgentQuestionRenderItem;
@@ -78,16 +71,8 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 	sending?: boolean;
 	pickedLabel: string | undefined;
 	onAnswer: ( question: string, label: string ) => void;
-	onApproveForChat?: ( question: string, label: string ) => void;
 } & Joined ) {
 	const [ approve, decline ] = question.options;
-	const autoApproval =
-		isWaiting && onApproveForChat ? getSiteConfirmationOption( true ) : undefined;
-	const checkboxId = useId();
-	const [ switchMode, setSwitchMode ] = useState( false );
-	const approveAction = switchMode && onApproveForChat ? onApproveForChat : onAnswer;
-	const approveLabel =
-		switchMode && onApproveForChat ? __( 'Approve for this chat' ) : __( 'Approve' );
 	const locale = useUserLocale() ?? 'en';
 	const details = additionalDetails(
 		question.question,
@@ -101,8 +86,7 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 	function submit( option: typeof approve ) {
 		if ( ! isWaiting || sending ) return;
 		setSubmitted( option.label );
-		const answer = option === approve ? approveAction : onAnswer;
-		answer( question.question, option.label );
+		onAnswer( question.question, option.label );
 	}
 
 	function handleKeyDown( event: KeyboardEvent< HTMLFieldSetElement > ) {
@@ -158,30 +142,6 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 							) ) }
 						</ul>
 					) }
-					{ autoApproval && (
-						<Field orientation="horizontal" className={ styles.permission }>
-							<Checkbox
-								id={ checkboxId }
-								className={ styles.permissionCheckbox }
-								aria-describedby={ checkboxId + '-description' }
-								checked={ switchMode }
-								onCheckedChange={ setSwitchMode }
-								disabled={ sending }
-							/>
-							<FieldContent>
-								<FieldLabel htmlFor={ checkboxId }>
-									{ sprintf(
-										/* translators: %s is the permission mode “Approve for me”. */
-										__( 'Switch this chat to “%s”' ),
-										autoApproval.label
-									) }
-								</FieldLabel>
-								<FieldDescription id={ checkboxId + '-description' } width="full">
-									{ autoApproval.description }
-								</FieldDescription>
-							</FieldContent>
-						</Field>
-					) }
 					<div className={ styles.footer }>
 						{ isWaiting ? (
 							<>
@@ -189,7 +149,7 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 									<Button
 										key={ option.label }
 										layout="row"
-										variant="muted"
+										variant={ option === approve ? 'accent' : 'muted' }
 										className={ styles.action }
 										disabled={ sending }
 										loading={ sending && submitted === option.label }
@@ -200,7 +160,7 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 										onClick={ () => submit( option ) }
 									>
 										<span className={ styles.actionContent }>
-											<span>{ option === approve ? approveLabel : decline.label }</span>
+											<span>{ option.label }</span>
 											<Kbd variant="inset" aria-hidden="true">
 												{ option === approve ? displayShortcut.primary( '↵' ) : __( 'Esc' ) }
 											</Kbd>

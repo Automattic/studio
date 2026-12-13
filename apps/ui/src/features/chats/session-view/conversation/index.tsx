@@ -183,7 +183,6 @@ export const Conversation = memo( function Conversation( {
 	shownQuestion,
 	onShowQuestion,
 	onAnswerQuestion,
-	onApproveForChat,
 	onChooseFreeForm,
 	onBranch,
 	onOpenBranch,
@@ -211,7 +210,6 @@ export const Conversation = memo( function Conversation( {
 	shownQuestion: string | null;
 	onShowQuestion: ( question: string ) => void;
 	onAnswerQuestion: ( question: string, label: string ) => void;
-	onApproveForChat?: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
 	onBranch?: ( entryId: string ) => void;
 	onOpenBranch?: ( sessionId: string ) => void;
@@ -384,7 +382,6 @@ export const Conversation = memo( function Conversation( {
 									card.pickedLabel ?? ( active ? pendingAnswers[ card.question ] : undefined )
 								}
 								onAnswer={ onAnswerQuestion }
-								onApproveForChat={ active ? onApproveForChat : undefined }
 								{ ...joined }
 							/>
 						) : (
@@ -442,7 +439,6 @@ export const Conversation = memo( function Conversation( {
 			freeFormQuestion,
 			isRunning,
 			onAnswerQuestion,
-			onApproveForChat,
 			onBranch,
 			onChooseFreeForm,
 			onOpenBranch,

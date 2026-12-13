@@ -73,19 +73,15 @@ it( 'keeps an image-only message captionless through queueing, editing, and subm
 async function setupQueue( {
 	chatQueues = [],
 	entries = [ modelChangeEntry( 'balanced' ) ],
-	autoMode = false,
-	sessionConfirmations = true,
 }: {
 	chatQueues?: ChatQueue[];
 	entries?: SessionEntry[];
-	autoMode?: boolean;
-	sessionConfirmations?: boolean;
 } = {} ) {
 	const site = makeSite( { id: 'one', path: '/sites/my-site' } );
 	const connector = createFakeConnector(
 		{
 			sites: [ site ],
-			preferences: { agentAutoMode: autoMode },
+			preferences: { agentAutoMode: false },
 			chatQueues,
 			sessions: [
 				{
@@ -99,7 +95,7 @@ async function setupQueue( {
 				},
 			],
 		},
-		{ capabilities: { sessionConfirmations }, getFilePath: async () => '/tmp/notes.txt' }
+		{ capabilities: { sessionConfirmations: true }, getFilePath: async () => '/tmp/notes.txt' }
 	);
 	renderApp( { connector, path: '/sessions/queue-chat' } );
 	await screen.findByRole( 'button', { name: 'Site menu' } );
@@ -802,79 +798,25 @@ function requestApproval( connector: FakeConnector ) {
 	} );
 }
 
-const permission = { name: 'Switch this chat to “Approve for me”' };
-
-it( 'changes only this chat after the host accepts a checked approval', async () => {
+it( 'approves only the requested action without changing chat permissions', async () => {
 	const { connector } = await setupQueue();
-	const sent = deferred< void >();
-	connector.answerAgentQuestion.mockReturnValueOnce( sent.promise );
 	requestApproval( connector );
-	const checkbox = await screen.findByRole( 'checkbox', permission );
-	expect( checkbox ).not.toBeChecked();
-	expect( screen.getByRole( 'button', { name: 'Approve' } ) ).toBeVisible();
-	expect( checkbox ).toHaveAccessibleDescription(
-		'Only ask for actions detected as potentially unsafe.'
-	);
-	fireEvent.click( checkbox );
-	expect( checkbox ).toBeChecked();
-	fireEvent.click( screen.getByRole( 'button', { name: 'Approve for this chat' } ) );
+	const card = within( await screen.findByRole( 'group', { name: 'Publish?' } ) );
+	expect( card.queryByRole( 'checkbox' ) ).not.toBeInTheDocument();
+	fireEvent.click( card.getByRole( 'button', { name: 'Approve' } ) );
+	await screen.findByText( 'Approved' );
 	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'queue-run', {
 		'Publish?': 'Approve',
 	} );
-	expect( checkbox ).toHaveAttribute( 'aria-disabled', 'true' );
-	expect( connector.updateSessionMetadata ).not.toHaveBeenCalledWith( 'queue-chat', {
-		skipConfirmations: true,
-	} );
-	await act( async () => sent.resolve() );
-	await waitFor( () =>
-		expect( connector.updateSessionMetadata ).toHaveBeenCalledWith( 'queue-chat', {
-			skipConfirmations: true,
-		} )
-	);
-	expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
-	expect( screen.queryByRole( 'checkbox', permission ) ).not.toBeInTheDocument();
-} );
-
-it( 'keeps asking after a one-time approval', async () => {
-	const { connector } = await setupQueue();
-	requestApproval( connector );
-	const checkbox = await screen.findByRole( 'checkbox', permission );
-	fireEvent.click( checkbox );
-	fireEvent.click( checkbox );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Approve' } ) );
-	await screen.findByText( 'Approved' );
-	expect( connector.updateSessionMetadata ).not.toHaveBeenCalledWith( 'queue-chat', {
-		skipConfirmations: true,
-	} );
-} );
-
-it.each( [ { autoMode: true }, { sessionConfirmations: false } ] )(
-	'hides the permission change when unavailable or already enabled (%o)',
-	async ( options ) => {
-		const { connector } = await setupQueue( options );
-		requestApproval( connector );
-		await screen.findByRole( 'button', { name: 'Approve' } );
-		expect( screen.queryByRole( 'checkbox', permission ) ).not.toBeInTheDocument();
-	}
-);
-
-it( 'reports a permission save failure without resending the approval', async () => {
-	const { connector } = await setupQueue();
-	requestApproval( connector );
-	fireEvent.click( await screen.findByRole( 'checkbox', permission ) );
-	connector.updateSessionMetadata.mockRejectedValueOnce( new Error( 'Offline' ) );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Approve for this chat' } ) );
-	expect( await screen.findByText( 'Couldn’t update site confirmations' ) ).toBeVisible();
-	expect( connector.answerAgentQuestion ).toHaveBeenCalledOnce();
 	expect( connector.state.sessions[ 0 ].summary.skipConfirmations ).toBeUndefined();
+	expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
 } );
 
-it( 'keeps permissions unchanged after a failed approval and a checked decline', async () => {
+it( 'keeps permissions unchanged after a failed approval followed by a decline', async () => {
 	const { connector } = await setupQueue();
 	requestApproval( connector );
-	fireEvent.click( await screen.findByRole( 'checkbox', permission ) );
 	connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Offline' ) );
-	fireEvent.click( await screen.findByRole( 'button', { name: /Approve/ } ) );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Approve' } ) );
 	await waitFor( () => expect( connector.answerAgentQuestion ).toHaveBeenCalledOnce() );
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Decline' } ) );
 	expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'queue-run', {

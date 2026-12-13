@@ -217,38 +217,18 @@ it.each( [ 'MacIntel', 'Win32', 'Linux x86_64' ] )(
 	}
 );
 
-it.each( [ 'Escape', 'Enter' ] )(
-	'uses the checked permission only for keyboard approval (%s)',
-	( key ) => {
-		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
-		const onAnswerQuestion = vi.fn();
-		const onApproveForChat = vi.fn();
-		renderConversation( loadedSession( [ confirmationEntry() ] ), {
-			pendingQuestions: new Set( [ heading ] ),
-			onAnswerQuestion,
-			onApproveForChat,
-		} );
-		const checkbox = screen.getByRole( 'checkbox' );
-		checkbox.focus();
-		fireEvent.click( checkbox );
-		expect( checkbox ).toBeChecked();
-		expect( checkbox ).not.toHaveAttribute( 'aria-keyshortcuts' );
-		fireEvent.keyDown( checkbox, { key: 'Escape', isComposing: true } );
-		fireEvent.keyDown( checkbox, { key: 'Escape', repeat: true } );
-		fireEvent.keyDown( checkbox, { key: 'Escape', altKey: true } );
-		fireEvent.keyDown( checkbox, { key: 'Enter' } );
-		expect( onAnswerQuestion ).not.toHaveBeenCalled();
-		expect( onApproveForChat ).not.toHaveBeenCalled();
-		fireEvent.keyDown( checkbox, { key, metaKey: key === 'Enter' } );
-		if ( key === 'Enter' ) {
-			expect( onApproveForChat ).toHaveBeenCalledExactlyOnceWith( heading, 'Approve' );
-			expect( onAnswerQuestion ).not.toHaveBeenCalled();
-		} else {
-			expect( onAnswerQuestion ).toHaveBeenCalledExactlyOnceWith( heading, 'Decline' );
-			expect( onApproveForChat ).not.toHaveBeenCalled();
-		}
-	}
-);
+it( 'declines with Escape only when the pending card has focus', () => {
+	const answer = vi.fn();
+	renderInteractiveConversation( loadedSession( [ confirmationEntry() ] ), [ heading ], answer );
+	const approve = screen.getByRole( 'button', { name: 'Approve' } );
+	approve.focus();
+	fireEvent.keyDown( approve, { key: 'Escape', isComposing: true } );
+	fireEvent.keyDown( approve, { key: 'Escape', repeat: true } );
+	fireEvent.keyDown( approve, { key: 'Escape', altKey: true } );
+	expect( answer ).not.toHaveBeenCalled();
+	expect( fireEvent.keyDown( approve, { key: 'Escape' } ) ).toBe( false );
+	expect( answer ).toHaveBeenCalledExactlyOnceWith( heading, 'Decline' );
+} );
 
 it( 'keeps the action visible without offering another decision while sending', () => {
 	const onAnswerQuestion = vi.fn();

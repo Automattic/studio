@@ -70,9 +70,5 @@ export function useChatConfirmationCommand( session?: AiSessionSummary, draftSit
 			}
 		},
 	};
-	return {
-		saving,
-		command,
-		enableAutoApproval: session && skipConfirmations ? command.run : undefined,
-	};
+	return { saving, command };
 }

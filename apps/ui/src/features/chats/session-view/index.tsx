@@ -113,11 +113,10 @@ function SessionViewContent( {
 	const branchReference = data && getBranchOrigin( data.entries )?.data;
 	const branchSource = sessions?.find( ( session ) => session.id === branchReference?.sessionId );
 	const sessionSummary = data?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
-	const {
-		command: confirmationCommand,
-		saving: savingConfirmations,
-		enableAutoApproval,
-	} = useChatConfirmationCommand( sessionSummary, sessionId ? undefined : siteId );
+	const { command: confirmationCommand, saving: savingConfirmations } = useChatConfirmationCommand(
+		sessionSummary,
+		sessionId ? undefined : siteId
+	);
 	const ownerSite = sessionId
 		? findAiSessionOwnerSite( sites, sessionSummary )
 		: sites?.find( ( site ) => site.id === siteId );
@@ -767,13 +766,6 @@ function SessionViewContent( {
 							setShownQuestion( next );
 						} }
 						onAnswerQuestion={ answerQuestion }
-						onApproveForChat={
-							enableAutoApproval
-								? async ( question, label ) => {
-										if ( await answerQuestion( question, label ) ) enableAutoApproval();
-								  }
-								: undefined
-						}
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						queuedPrompts={ queuedPrompts }
 						sendingPrompt={ sendingPrompt }

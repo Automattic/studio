@@ -55,7 +55,6 @@ describe( 'handleAuthDeeplink', () => {
 
 	it( 'returns a Spacefast approval to its own attempt without consuming a WordPress.com sign-in', async () => {
 		const wpcomState = startSignIn();
-		vi.stubGlobal( 'fetch', async () => Response.json( { client_id: 'studio' }, { status: 201 } ) );
 		const uri = 'wp-studio://auth/spacefast';
 		const { url, handoff } = await startProviderConnect(
 			getProviderServices( 'spacefast' ),

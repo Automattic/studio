@@ -2,7 +2,7 @@ import type { Space } from './descriptor';
 import type { PushFile, SiteCreationVisibility } from '../types';
 
 export const API_URL = 'https://api.spacefast.com';
-const CLIENT_ID = 'wordpress-studio';
+export const CLIENT_ID = 'wordpress-studio';
 const UPLOAD_CONCURRENCY = 6;
 const VERSION_POLL_INTERVAL_MS = 1000;
 const VERSION_POLL_TIMEOUT_MS = 10 * 60 * 1000;

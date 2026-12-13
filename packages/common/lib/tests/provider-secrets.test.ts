@@ -74,7 +74,6 @@ describe( 'provider credentials', () => {
 		const config = {
 			apiKey: 'private-access',
 			refreshToken: 'private-refresh',
-			clientId: 'client',
 			accessTokenExpiresAt: 1,
 		};
 		await writeProviderConfig( 'spacefast', config );

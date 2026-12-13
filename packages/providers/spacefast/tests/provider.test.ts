@@ -7,15 +7,19 @@ afterEach( () => {
 	vi.unstubAllGlobals();
 } );
 
-it( 'registers a public client and binds the code exchange to the browser sign-in', async () => {
-	const account = spacefastServices.account!;
+const scope = 'teams:read spaces:read spaces:write publish:write offline_access';
+const account = spacefastServices.account!;
+
+it( 'binds the code exchange and revocation to the WordPress Studio client', async () => {
 	const requests: Request[] = [];
 	vi.stubGlobal( 'fetch', async ( url: string, init: RequestInit ) => {
-		const request = new Request( url, init );
-		requests.push( request );
-		if ( url.endsWith( '/register' ) )
-			return Response.json( { client_id: 'studio' }, { status: 201 } );
-		return Response.json( { access_token: 'access', refresh_token: 'refresh', expires_in: 900 } );
+		requests.push( new Request( url, init ) );
+		return Response.json( {
+			access_token: 'access',
+			refresh_token: 'refresh',
+			expires_in: 900,
+			scope,
+		} );
 	} );
 	const redirectUri = 'wp-studio://auth/spacefast';
 	const { url, handoff } = await account.start!( 'sign-in', { redirectUri, hostId: 'host' } );
@@ -23,59 +27,85 @@ it( 'registers a public client and binds the code exchange to the browser sign-i
 	expect( auth.origin + auth.pathname ).toBe(
 		'https://api.spacefast.com/v1/auth/oauth2/authorize'
 	);
-	expect( requests[ 0 ].url ).toBe( 'https://api.spacefast.com/v1/auth/oauth2/register' );
-	expect( await requests[ 0 ].json() ).toMatchObject( {
-		client_name: 'WordPress Studio',
-		redirect_uris: [
-			redirectUri,
-			'http://127.0.0.1/auth/spacefast',
-			'http://localhost/auth/spacefast',
-		],
-		token_endpoint_auth_method: 'none',
-		grant_types: [ 'authorization_code', 'refresh_token' ],
-		scope: 'teams:read spaces:read spaces:write publish:write offline_access',
-		resources: [ 'https://api.spacefast.com/v1' ],
-	} );
-	expect( Object.fromEntries( auth.searchParams ) ).toMatchObject( {
-		client_id: 'studio',
+	expect( Object.fromEntries( auth.searchParams ) ).toEqual( {
+		client_id: 'wordpress-studio',
 		redirect_uri: redirectUri,
 		response_type: 'code',
 		code_challenge_method: 'S256',
 		resource: 'https://api.spacefast.com/v1',
+		scope,
 		state: handoff.state,
 		code_challenge: createHash( 'sha256' ).update( handoff.verifier ).digest( 'base64url' ),
 	} );
 	const config = await account.connect( 'sign-in', { ...handoff, code: 'approved' } );
-	expect( requests[ 1 ].url ).toBe( 'https://api.spacefast.com/v1/auth/oauth2/token' );
-	expect( Object.fromEntries( await requests[ 1 ].formData() ) ).toEqual( {
+	expect( requests[ 0 ].url ).toBe( 'https://api.spacefast.com/v1/auth/oauth2/token' );
+	expect( Object.fromEntries( await requests[ 0 ].formData() ) ).toEqual( {
 		grant_type: 'authorization_code',
-		client_id: 'studio',
+		client_id: 'wordpress-studio',
 		code: 'approved',
 		code_verifier: handoff.verifier,
 		redirect_uri: redirectUri,
 		resource: 'https://api.spacefast.com/v1',
 	} );
-	expect( config ).toMatchObject( {
-		clientId: 'studio',
+	expect( config ).toEqual( {
 		apiKey: 'access',
 		refreshToken: 'refresh',
+		accessTokenExpiresAt: expect.any( Number ),
 	} );
 	await expect( account.refresh!( config ) ).resolves.toBeUndefined();
-	await expect( account.refresh!( { apiKey: 'legacy' } ) ).resolves.toBeUndefined();
+	await account.disconnect!( config );
+	expect( requests[ 1 ].url ).toBe( 'https://api.spacefast.com/v1/auth/oauth2/revoke' );
+	expect( Object.fromEntries( await requests[ 1 ].formData() ) ).toEqual( {
+		client_id: 'wordpress-studio',
+		token: 'refresh',
+		token_type_hint: 'refresh_token',
+	} );
+} );
+
+it( 'leaves existing API keys out of OAuth refresh and revocation', async () => {
+	vi.stubGlobal( 'fetch', async () => {
+		throw new Error( 'Unexpected OAuth request' );
+	} );
+	const legacy = { apiKey: 'legacy', expiresAt: null };
+	await expect( account.refresh!( legacy ) ).resolves.toBeUndefined();
+	await expect( account.disconnect!( legacy ) ).resolves.toBeUndefined();
+} );
+
+it( 'asks for the missing permissions on sign-in or a narrowed refresh', async () => {
+	vi.stubGlobal( 'fetch', async () =>
+		Response.json( {
+			access_token: 'limited',
+			refresh_token: 'next',
+			expires_in: 900,
+			scope: 'teams:read spaces:read spaces:write offline_access',
+		} )
+	);
+	await expect(
+		account.connect( 'sign-in', {
+			code: 'limited',
+			verifier: 'verifier',
+			redirectUri: 'http://127.0.0.1:41237/auth/spacefast',
+		} )
+	).rejects.toMatchObject( {
+		reason: 'denied',
+		message: expect.stringContaining( 'permissions' ),
+	} );
+	await expect(
+		account.refresh!( { apiKey: 'expired', refreshToken: 'original', accessTokenExpiresAt: 1 } )
+	).rejects.toBeInstanceOf( NotConnectedError );
 } );
 
 it( 'rotates expired credentials and distinguishes revocation from a temporary failure', async () => {
 	const expired = {
 		apiKey: 'expired',
 		refreshToken: 'original',
-		clientId: 'studio',
 		accessTokenExpiresAt: 1,
 	};
-	const refresh = spacefastServices.account!.refresh!;
+	const refresh = account.refresh!;
 	const fetch = vi
 		.fn()
 		.mockResolvedValueOnce(
-			Response.json( { access_token: 'fresh', refresh_token: 'next', expires_in: 900 } )
+			Response.json( { access_token: 'fresh', refresh_token: 'next', expires_in: 900, scope } )
 		)
 		.mockResolvedValueOnce( new Response( null, { status: 503 } ) )
 		.mockResolvedValueOnce( Response.json( { error: 'invalid_grant' }, { status: 400 } ) );
@@ -83,11 +113,10 @@ it( 'rotates expired credentials and distinguishes revocation from a temporary f
 	await expect( refresh( expired ) ).resolves.toMatchObject( {
 		apiKey: 'fresh',
 		refreshToken: 'next',
-		clientId: 'studio',
 	} );
 	expect( Object.fromEntries( fetch.mock.calls[ 0 ][ 1 ].body ) ).toEqual( {
 		grant_type: 'refresh_token',
-		client_id: 'studio',
+		client_id: 'wordpress-studio',
 		refresh_token: 'original',
 		resource: 'https://api.spacefast.com/v1',
 	} );

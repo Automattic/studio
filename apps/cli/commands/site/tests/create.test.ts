@@ -31,12 +31,14 @@ import { updateServerFiles } from 'cli/lib/dependency-management/setup';
 import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
 import { resolveStaticSiteImporterPlugin } from 'cli/lib/import-runtime';
 import { copyLanguagePackToSite } from 'cli/lib/language-packs';
+import { LoggerError } from 'cli/lib/logger-error';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { getPreferredSiteLanguage } from 'cli/lib/site-language';
 import { logSiteDetails, openSiteInBrowser, setupCustomDomain } from 'cli/lib/site-utils';
 import {
 	isSqliteIntegrationAvailable,
 	keepSqliteIntegrationUpdated,
+	needsSqliteSetup,
 } from 'cli/lib/sqlite-integration';
 import { importerBlueprint } from 'cli/lib/static-site-import/source';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
@@ -293,6 +295,7 @@ describe( 'CLI: studio create', () => {
 		vi.mocked( portFinder.getOpenPort ).mockResolvedValue( mockPort );
 		storedConfig = { sites: [], snapshots: [], preferences: {} };
 		vi.mocked( keepSqliteIntegrationUpdated ).mockResolvedValue( undefined );
+		vi.mocked( needsSqliteSetup ).mockReturnValue( true );
 		vi.mocked( isSqliteIntegrationAvailable ).mockResolvedValue( true );
 		vi.mocked( listProcesses ).mockResolvedValue( [] );
 		vi.mocked( connectToDaemon ).mockResolvedValue( undefined );
@@ -1602,6 +1605,24 @@ describe( 'CLI: studio create', () => {
 			);
 
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
+		} );
+
+		it( 'explains an unreachable database when the folder has its own wp-config.php', async () => {
+			vi.mocked( pathExists ).mockResolvedValue( true );
+			vi.mocked( isEmptyDir ).mockResolvedValue( false );
+			vi.mocked( isWordPressDirectory ).mockReturnValue( true );
+			vi.mocked( needsSqliteSetup ).mockReturnValue( false );
+			vi.mocked( startWordPressServer ).mockRejectedValue(
+				new Error( 'PHP stderr:\nError: Error establishing a database connection.' )
+			);
+
+			const failure = await runCommand( mockSitePath, { ...defaultTestOptions } ).catch(
+				( error: unknown ) => error
+			);
+
+			expect( failure ).toBeInstanceOf( LoggerError );
+			expect( ( failure as LoggerError ).message ).toContain( 'wp-config.php' );
+			expect( ( failure as LoggerError ).expected ).toBe( true );
 		} );
 
 		it( 'should handle Blueprint application failure', async () => {

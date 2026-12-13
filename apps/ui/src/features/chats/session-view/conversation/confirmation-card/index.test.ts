@@ -50,7 +50,7 @@ it( 'shows a waiting confirmation as a card of its own, whose buttons answer wit
 	expect( within( card ).queryByText( 'Which color?' ) ).not.toBeInTheDocument();
 	expect( within( card ).getByRole( 'button', { name: 'Decline' } ) ).toBeVisible();
 
-	const approve = within( card ).getByRole( 'button', { name: 'Approve once' } );
+	const approve = within( card ).getByRole( 'button', { name: 'Approve' } );
 	fireEvent.click( approve );
 
 	expect( onAnswerQuestion ).toHaveBeenCalledWith( heading, 'Approve' );
@@ -75,7 +75,7 @@ it.each( [
 	for ( const line of lines ) {
 		expect( card.queryByText( line ) ).not.toBeInTheDocument();
 	}
-	fireEvent.click( card.getByRole( 'button', { name: 'Approve once' } ) );
+	fireEvent.click( card.getByRole( 'button', { name: 'Approve' } ) );
 	expect( answer ).toHaveBeenCalledExactlyOnceWith( title, 'Approve' );
 	expect( card.getByText( title ) ).toBeVisible();
 	expect( card.queryByRole( 'list' ) ).not.toBeInTheDocument();
@@ -132,13 +132,13 @@ it( 'does not arm stale details while a newer request with the same heading is l
 			},
 		],
 	} );
-	expect( screen.queryByRole( 'button', { name: 'Approve once' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Approve' } ) ).not.toBeInTheDocument();
 	rerenderSession(
 		loadedSession( [
 			confirmationEntry( undefined, 'new-card', [ 'Also remove the site folder.' ] ),
 		] )
 	);
-	expect( screen.getByRole( 'button', { name: 'Approve once' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Approve' } ) ).toBeVisible();
 } );
 
 it( 'keeps an answered card read-only while a later card with the same heading waits', () => {
@@ -152,7 +152,7 @@ it( 'keeps an answered card read-only while a later card with the same heading w
 	const waiting = screen.getByRole( 'group', { name: request } );
 	expect( within( answered ).getByRole( 'status' ) ).toHaveTextContent( 'Approved' );
 	expect( within( answered ).queryByRole( 'button' ) ).not.toBeInTheDocument();
-	expect( within( waiting ).getByRole( 'button', { name: 'Approve once' } ) ).toBeVisible();
+	expect( within( waiting ).getByRole( 'button', { name: 'Approve' } ) ).toBeVisible();
 } );
 
 it( 'shows the answer of a card loaded from a saved session, also one the user wrote', () => {
@@ -179,7 +179,7 @@ it( 'declines in one step and records the decision without asking for feedback',
 	const buttons = card.getAllByRole( 'button' );
 	expect( buttons ).toHaveLength( 2 );
 	expect( buttons[ 0 ] ).toHaveAccessibleName( 'Decline' );
-	expect( buttons[ 1 ] ).toHaveAccessibleName( 'Approve once' );
+	expect( buttons[ 1 ] ).toHaveAccessibleName( 'Approve' );
 	const decline = card.getByRole( 'button', { name: 'Decline' } );
 	fireEvent.click( decline );
 	expect( answer ).toHaveBeenCalledExactlyOnceWith( heading, 'Decline' );
@@ -193,7 +193,7 @@ it.each( [ 'MacIntel', 'Win32', 'Linux x86_64' ] )(
 		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( platform );
 		const answer = vi.fn();
 		renderInteractiveConversation( loadedSession( [ confirmationEntry() ] ), [ heading ], answer );
-		const approve = screen.getByRole( 'button', { name: 'Approve once' } );
+		const approve = screen.getByRole( 'button', { name: 'Approve' } );
 		const decline = screen.getByRole( 'button', { name: 'Decline' } );
 		const mac = platform === 'MacIntel';
 		const shortcut = { key: 'Enter', metaKey: mac, ctrlKey: ! mac };
@@ -258,12 +258,12 @@ it( 'keeps the action visible without offering another decision while sending', 
 		onAnswerQuestion,
 	} );
 	const card = within( screen.getByRole( 'group', { name: request } ) );
-	fireEvent.keyDown( card.getByRole( 'button', { name: 'Approve once' } ), { key: 'Escape' } );
+	fireEvent.keyDown( card.getByRole( 'button', { name: 'Approve' } ), { key: 'Escape' } );
 	expect( onAnswerQuestion ).not.toHaveBeenCalled();
 	expect( card.getByRole( 'status' ) ).toHaveTextContent( 'Sending decision…' );
 	expect( card.getByText( details[ 0 ] ) ).toBeVisible();
 	expect( card.getByRole( 'button', { name: 'Decline' } ) ).toBeDisabled();
-	expect( card.getByRole( 'button', { name: 'Approve once' } ) ).toBeDisabled();
+	expect( card.getByRole( 'button', { name: 'Approve' } ) ).toBeDisabled();
 } );
 
 it( 'marks an unanswered confirmation as not approved and leaves it read-only', () => {

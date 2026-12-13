@@ -105,7 +105,11 @@ If you stop a reply, or a reply ends with an error, the queue pauses and nothing
 
 In the terminal, run `/queue` to manage the queue. Choose **Pause queue** or **Resume queue**, or pick a message and choose **Steer**, **Edit message**, **Move up**, **Move down**, or **Remove**. `/queue` followed by a message adds it to the queue, and `/queue pause` and `/queue resume` do the same as the menu.
 
-In the desktop app, answer questions directly in the chat. Choose an option or select **Skip**. If the agent offers **Something else**, select it to type your own answer. Review a group of answers before selecting **Send answers**. When an action needs permission, review what will change and choose **Approve once** or **Decline**. To suggest a different approach, decline and send a follow-up in the chat. A message sent from the composer while a decision is pending waits in the queue.
+In the desktop app, answer questions directly in the chat. Choose an option or select **Skip**. If the agent offers **Something else**, select it to type your own answer. Review a group of answers before selecting **Send answers**.
+
+When an action needs permission, review what will change and choose **Approve** or **Decline**. To also change the permission setting for this chat, check **Switch this chat to “Approve for me”** and choose **Approve for this chat**. Future changes in this chat can proceed without asking, including deletions and publishing. Other chats keep their settings.
+
+To suggest a different approach, decline and send a follow-up in the chat. A message sent from the composer while a decision is pending waits in the queue.
 
 ### Open links and save images from a chat
 

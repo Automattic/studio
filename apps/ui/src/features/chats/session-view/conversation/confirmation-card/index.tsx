@@ -86,7 +86,8 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 	const checkboxId = useId();
 	const [ switchMode, setSwitchMode ] = useState( false );
 	const approveAction = switchMode && onApproveForChat ? onApproveForChat : onAnswer;
-	const approveLabel = switchMode && onApproveForChat ? __( 'Approve' ) : __( 'Approve once' );
+	const approveLabel =
+		switchMode && onApproveForChat ? __( 'Approve for this chat' ) : __( 'Approve' );
 	const locale = useUserLocale() ?? 'en';
 	const details = additionalDetails(
 		question.question,
@@ -190,18 +191,16 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 										variant={ option === approve ? 'neutral' : 'outline' }
 										disabled={ sending }
 										loading={ sending && submitted === option.label }
-										loadingMode="replace"
+										loadingMode={ sending && submitted === option.label ? 'replace' : 'leading' }
 										aria-keyshortcuts={
 											option === decline ? 'Escape' : isAppleOS() ? 'Meta+Enter' : 'Control+Enter'
 										}
 										onClick={ () => submit( option ) }
 									>
-										<span className={ styles.action }>
-											{ option === approve ? approveLabel : decline.label }
-											<Kbd className={ styles.shortcut } aria-hidden="true">
-												{ option === approve ? displayShortcut.primary( '↵' ) : __( 'Esc' ) }
-											</Kbd>
-										</span>
+										{ option === approve ? approveLabel : decline.label }
+										<Kbd aria-hidden="true">
+											{ option === approve ? displayShortcut.primary( '↵' ) : __( 'Esc' ) }
+										</Kbd>
 									</Button>
 								) ) }
 								{ sending && (

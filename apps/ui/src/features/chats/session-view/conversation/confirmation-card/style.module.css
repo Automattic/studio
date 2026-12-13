@@ -3,7 +3,7 @@
 }
 
 [data-pending-decision] > .bubble {
-	max-inline-size: min( 85%, 420px );
+	max-inline-size: min( 100%, 420px );
 }
 
 .title {
@@ -43,20 +43,6 @@
 	flex-wrap: wrap;
 	gap: var( --space-2 );
 	margin-block-start: var( --space-1 );
-}
-
-.action {
-	display: inline-flex;
-	align-items: center;
-	gap: var( --space-2 );
-}
-
-.shortcut {
-	background-color: transparent;
-	color: inherit;
-	opacity: 0.72;
-	padding-inline: 0;
-	font-size: var( --text-xxs );
 }
 
 .result {

@@ -811,12 +811,13 @@ it( 'changes only this chat after the host accepts a checked approval', async ()
 	requestApproval( connector );
 	const checkbox = await screen.findByRole( 'checkbox', permission );
 	expect( checkbox ).not.toBeChecked();
+	expect( screen.getByRole( 'button', { name: 'Approve' } ) ).toBeVisible();
 	expect( checkbox ).toHaveAccessibleDescription(
 		'Only ask for actions detected as potentially unsafe.'
 	);
 	fireEvent.click( checkbox );
 	expect( checkbox ).toBeChecked();
-	fireEvent.click( screen.getByRole( 'button', { name: 'Approve' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Approve for this chat' } ) );
 	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'queue-run', {
 		'Publish?': 'Approve',
 	} );
@@ -840,7 +841,7 @@ it( 'keeps asking after a one-time approval', async () => {
 	const checkbox = await screen.findByRole( 'checkbox', permission );
 	fireEvent.click( checkbox );
 	fireEvent.click( checkbox );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Approve once' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Approve' } ) );
 	await screen.findByText( 'Approved' );
 	expect( connector.updateSessionMetadata ).not.toHaveBeenCalledWith( 'queue-chat', {
 		skipConfirmations: true,
@@ -852,7 +853,7 @@ it.each( [ { autoMode: true }, { sessionConfirmations: false } ] )(
 	async ( options ) => {
 		const { connector } = await setupQueue( options );
 		requestApproval( connector );
-		await screen.findByRole( 'button', { name: 'Approve once' } );
+		await screen.findByRole( 'button', { name: 'Approve' } );
 		expect( screen.queryByRole( 'checkbox', permission ) ).not.toBeInTheDocument();
 	}
 );
@@ -862,7 +863,7 @@ it( 'reports a permission save failure without resending the approval', async ()
 	requestApproval( connector );
 	fireEvent.click( await screen.findByRole( 'checkbox', permission ) );
 	connector.updateSessionMetadata.mockRejectedValueOnce( new Error( 'Offline' ) );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Approve' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Approve for this chat' } ) );
 	expect( await screen.findByText( 'Couldn’t update site confirmations' ) ).toBeVisible();
 	expect( connector.answerAgentQuestion ).toHaveBeenCalledOnce();
 	expect( connector.state.sessions[ 0 ].summary.skipConfirmations ).toBeUndefined();

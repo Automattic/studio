@@ -18,6 +18,7 @@ import { requestStudioReferral } from '@studio/common/lib/studio-referral';
 import { SyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { getFirstInstalledEditor } from '@studio/common/lib/user-settings/editor';
 import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
+import { parseRemoteSite } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
 import { toPortConflictError } from '@/data/core/port-conflict';
@@ -37,6 +38,8 @@ import type {
 	SelectedSiteFolder,
 	SiteDetails,
 	SiteAgentFile,
+	SiteConversation,
+	SiteConversationSummary,
 	GlobalSkill,
 	PreviewStatus,
 	Snapshot,
@@ -131,33 +134,38 @@ export function createIpcConnector(): Connector {
 		return site.path;
 	}
 
+	const capabilities: Connector[ 'capabilities' ] = {
+		messageReplies: true,
+		sessionConfirmations: true,
+		sidebarSiteReorder: true,
+		sidebarSiteInsert: true,
+		sidebarSectionSort: true,
+		sidebarSiteOrder: true,
+		siteActivation: true,
+		nativeFolderPicker: true,
+		annotatePreview: true,
+		studioLogs: true,
+		loopbackSignIn: true,
+		providerConnectCancellation: true,
+		localMachine: true,
+		interactiveTour: true,
+		globalSkills: true,
+		skillEditing: true,
+		checkpoints: true,
+		remoteChats: true,
+	};
+
 	return {
 		async init() {
 			// Install the application menu (View > Toggle DevTools, etc.).
 			await ipcApi.setupAppMenu();
+			capabilities.siteConversations = Boolean(
+				await ipcApi.getSiteConversationsEnabled().catch( () => false )
+			);
 		},
 
 		// Native desktop app: every affordance is available.
-		capabilities: {
-			messageReplies: true,
-			sessionConfirmations: true,
-			sidebarSiteReorder: true,
-			sidebarSiteInsert: true,
-			sidebarSectionSort: true,
-			sidebarSiteOrder: true,
-			siteActivation: true,
-			nativeFolderPicker: true,
-			annotatePreview: true,
-			studioLogs: true,
-			loopbackSignIn: true,
-			providerConnectCancellation: true,
-			localMachine: true,
-			interactiveTour: true,
-			globalSkills: true,
-			skillEditing: true,
-			checkpoints: true,
-			remoteChats: true,
-		},
+		capabilities,
 
 		agenticRequiresAuth: true,
 
@@ -677,6 +685,20 @@ export function createIpcConnector(): Connector {
 		},
 		async getSession( sessionId ): Promise< LoadedAiSession > {
 			return ( await ipcApi.loadAiSession( sessionId ) ) as LoadedAiSession;
+		},
+
+		async listSiteConversations( siteId ) {
+			const { identifier } = parseRemoteSite( siteId );
+			return ( await unwrapIpcError(
+				ipcApi.listSiteConversations( identifier )
+			) ) as SiteConversationSummary[];
+		},
+
+		async getSiteConversation( siteId, conversationId ) {
+			const { identifier } = parseRemoteSite( siteId );
+			return ( await unwrapIpcError(
+				ipcApi.getSiteConversation( identifier, conversationId )
+			) ) as SiteConversation;
 		},
 
 		async updateSessionMetadata( sessionId, patch ): Promise< AiSessionSummary > {

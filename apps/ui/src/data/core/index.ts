@@ -35,6 +35,8 @@ export type {
 	GlobalSkillSource,
 	SiteAgentFile,
 	SiteAgentFileKind,
+	SiteConversation,
+	SiteConversationSummary,
 	SkillDetails,
 	SkillDraft,
 	Snapshot,

@@ -6,6 +6,7 @@ export {
 export { CopyButton } from './copy-button';
 export { Markdown } from './markdown';
 export { SessionView } from './session-view';
+export { SiteConversationView } from './site-conversation';
 export {
 	entriesToTranscriptItems,
 	type TranscriptItem,

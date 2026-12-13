@@ -1,0 +1,10 @@
+.notice {
+	margin-block-end: var( --space-6 );
+}
+
+.author {
+	align-self: flex-end;
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
+}

@@ -10,15 +10,57 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { getSessionTitle } from '@/features/chats';
 import { ChatRow, RetryLoadingChats } from './chat-row';
+import { RetryLoadingSiteConversations, SiteConversationRow } from './site-conversation-row';
 import { mergeVisibleOrder } from './sidebar-collections';
 import { SidebarReorderableList } from './sidebar-reorderable-list';
 import styles from './style.module.css';
-import type { AiSessionSummary, SiteDetails } from '@/data/core';
+import type { AiSessionSummary, SiteConversationSummary, SiteDetails } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 // Chats listed at first under a site, and how many more each Show more adds.
 const CHATS_INITIAL_COUNT = 5;
 const CHATS_PAGE_SIZE = 10;
+
+// What the site's agent recorded on the site, listed beside its chats.
+interface SiteConversationsList {
+	items: SiteConversationSummary[];
+	error?: string;
+	onRetry: () => void;
+}
+
+type SiteChatItem =
+	| { kind: 'chat'; id: string; session: AiSessionSummary }
+	| { kind: 'site'; id: string; conversation: SiteConversationSummary };
+
+// Places each site conversation by its last activity, keeping the chats in their own order.
+function mergeByActivity(
+	chats: AiSessionSummary[],
+	conversations: SiteConversationSummary[]
+): SiteChatItem[] {
+	const sorted = [ ...conversations ].sort(
+		( a, b ) => Date.parse( b.updatedAt ) - Date.parse( a.updatedAt )
+	);
+	const merged: SiteChatItem[] = [];
+	let next = 0;
+	for ( const session of chats ) {
+		while (
+			next < sorted.length &&
+			Date.parse( sorted[ next ].updatedAt ) > Date.parse( session.updatedAt )
+		) {
+			merged.push( {
+				kind: 'site',
+				id: `site:${ sorted[ next ].id }`,
+				conversation: sorted[ next ],
+			} );
+			next++;
+		}
+		merged.push( { kind: 'chat', id: session.id, session } );
+	}
+	for ( const conversation of sorted.slice( next ) ) {
+		merged.push( { kind: 'site', id: `site:${ conversation.id }`, conversation } );
+	}
+	return merged;
+}
 
 // The chats listed under a site's row.
 export function SiteChats( {
@@ -33,6 +75,7 @@ export function SiteChats( {
 	onOpenDraft,
 	onReorderChats,
 	onSiteOpen,
+	siteConversations,
 }: {
 	site: SiteDetails;
 	chats: AiSessionSummary[];
@@ -46,11 +89,16 @@ export function SiteChats( {
 	onOpenDraft: () => void;
 	onReorderChats: ( ids: string[] ) => void | Promise< unknown >;
 	onSiteOpen?: () => void;
+	siteConversations?: SiteConversationsList;
 } ) {
 	const [ chatCount, setChatCount ] = useState( CHATS_INITIAL_COUNT );
+	const merged = siteConversations?.items.length
+		? mergeByActivity( chats, siteConversations.items )
+		: undefined;
+	const listLength = merged?.length ?? chats.length;
 	const visibleCount = Math.max(
 		chatCount,
-		chats.findIndex( ( chat ) => chat.id === activeSessionId ) + 1
+		( merged ?? chats ).findIndex( ( item ) => item.id === activeSessionId ) + 1
 	);
 	const visibleChats = chats.slice( 0, visibleCount );
 	const panelRef = useRef< HTMLDivElement >( null );
@@ -88,7 +136,7 @@ export function SiteChats( {
 		/>
 	);
 	const showMore =
-		chats.length > visibleCount ? (
+		listLength > visibleCount ? (
 			<SidebarMenuItem>
 				<SidebarMenuButton
 					muted
@@ -135,7 +183,33 @@ export function SiteChats( {
 						<RetryLoadingChats />
 					</SidebarMenu>
 				) : null }
-				{ reorderable ? (
+				{ siteConversations?.error ? (
+					<SidebarMenu>
+						<RetryLoadingSiteConversations
+							message={ siteConversations.error }
+							onRetry={ siteConversations.onRetry }
+						/>
+					</SidebarMenu>
+				) : null }
+				{ merged ? (
+					<SidebarMenu>
+						{ merged
+							.slice( 0, visibleCount )
+							.map( ( item ) =>
+								item.kind === 'chat' ? (
+									renderChat( item.session )
+								) : (
+									<SiteConversationRow
+										key={ item.id }
+										siteId={ site.id }
+										conversation={ item.conversation }
+										onOpen={ onSiteOpen }
+									/>
+								)
+							) }
+						{ showMore }
+					</SidebarMenu>
+				) : reorderable ? (
 					<SidebarReorderableList
 						reorderOnDrag
 						items={ visibleChats }

@@ -358,6 +358,32 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 }
 
 // Everything the runtime needs to register one model with pi.
+// A conversation a remote site's agent recorded on the site, such as a Discord thread. Studio
+// only reads it.
+export interface SiteConversationSummary {
+	id: string;
+	title?: string;
+	// Where it took place, such as "Discord".
+	source?: string;
+	messageCount?: number;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface SiteConversation {
+	id: string;
+	title?: string;
+	source?: string;
+	messages: Array< {
+		id: string;
+		role: 'user' | 'assistant';
+		content: string;
+		// The display name of who wrote a user message, on the platform it came from.
+		author?: string;
+		createdAt?: string;
+	} >;
+}
+
 export interface AiConnection {
 	piProvider: string;
 	apiKey: string;

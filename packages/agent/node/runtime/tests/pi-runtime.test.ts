@@ -1,9 +1,13 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { ModelRegistry, SessionManager } from '@earendil-works/pi-coding-agent';
 import { findAiModel } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
-import { createFakeHost } from '../../tests/fake-host';
+import { validateBlocks } from '@studio/agent/node/block-validator';
+import { createFakeHost, fakeSite } from '../../tests/fake-host';
 import type { AgentSessionEvent, CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent';
 import type { StudioAgentTurnConfig } from '@studio/agent/node/runtime';
 import type { AiModelId, LiveSiteAccess } from '@studio/providers';
@@ -32,14 +36,16 @@ vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
 		...actual,
 		createAgentSession: mocks.createAgentSession,
 		createReadTool: () => stub( 'Read' ),
-		createWriteTool: () => stub( 'Write' ),
-		createEditTool: () => stub( 'Edit' ),
+		createWriteTool: actual.createWriteTool,
+		createEditTool: actual.createEditTool,
 		createBashTool: () => stub( 'Bash' ),
 		createGrepTool: () => stub( 'Grep' ),
 		createFindTool: () => stub( 'Glob' ),
 		createLsTool: () => stub( 'Ls' ),
 	};
 } );
+
+vi.mock( '@studio/agent/node/block-validator', () => ( { validateBlocks: vi.fn() } ) );
 
 const host = createFakeHost( mocks.studioRoot );
 const agent = createAgent( { host } );
@@ -401,6 +407,221 @@ describe( 'pi runtime', () => {
 		} );
 		expect( live.wpCli ).toHaveBeenCalledWith( [ 'option', 'get', 'blogname' ] );
 		expect( result.content[ 0 ].text ).toBe( 'Blog' );
+	} );
+
+	it( 'checks local theme patterns and preserves their PHP header when fixing markup', async () => {
+		const dir = await mkdtemp( path.join( os.tmpdir(), 'studio-pattern-' ) );
+		const file = path.join( dir, 'wp-content/themes/acme/patterns/intro.php' );
+		const header = '<?php\n/**\n * Title: Intro\n * Slug: acme/intro\n */\n?>\n';
+		const original = '<!-- wp:paragraph --><p class="extra">Welcome</p><!-- /wp:paragraph -->';
+		const fixed = original.replace( ' class="extra"', '' );
+		const valid = { totalBlocks: 1, validBlocks: 1, invalidBlocks: 0, results: [] };
+		vi.mocked( validateBlocks ).mockResolvedValueOnce( {
+			...valid,
+			validBlocks: 0,
+			invalidBlocks: 1,
+			proposedFix: { fixedContent: fixed, report: valid },
+		} );
+		const sites = vi.spyOn( host.sites, 'all' ).mockResolvedValue( [ { ...fakeSite, path: dir } ] );
+		const prompt = vi.spyOn( FakeSession.prototype, 'prompt' ).mockImplementationOnce( async () => {
+			const result = await getCreatedTool( 'Write' ).execute( '1', {
+				path: file,
+				content: header + original,
+			} );
+			expect( result.content.some( ( part ) => part.text.includes( `+${ fixed }` ) ) ).toBe( true );
+			expect( await readFile( file, 'utf8' ) ).toBe( header + fixed );
+			expect( validateBlocks ).toHaveBeenCalledExactlyOnceWith(
+				original,
+				fakeSite.url,
+				expect.objectContaining( { siteCertificate: true } )
+			);
+		} );
+		try {
+			expect(
+				await runRuntime( { prompt: 'Add a theme pattern', model: 'fast', session: newSession() } )
+			).toEqual( [] );
+		} finally {
+			prompt.mockRestore();
+			sites.mockRestore();
+			vi.mocked( validateBlocks ).mockReset();
+			await rm( dir, { recursive: true, force: true } );
+		}
+	} );
+
+	describe( 'foreground block review in live chat', () => {
+		const path = '/var/www/html';
+		const drafts = '/home/deploy/.studio-sync/drafts';
+		const part = `${ path }/wp-content/themes/acme/parts/header.html`;
+		const url = 'https://acme.test';
+		const original = '<!-- wp:paragraph {"align":"center"} --><p>Keep me</p><!-- /wp:paragraph -->';
+		const fixed = original.replace( '<p>', '<p class="has-text-align-center">' );
+		const valid = { totalBlocks: 1, validBlocks: 1, invalidBlocks: 0, results: [] };
+		const invalid = {
+			...valid,
+			validBlocks: 0,
+			invalidBlocks: 1,
+			results: [
+				{
+					blockName: 'core/paragraph',
+					isValid: false,
+					issues: [ 'Unexpected paragraph markup.' ],
+					originalContent: original,
+				},
+			],
+		};
+		const files = new Map< string, string >();
+		const wpCli = vi.fn< LiveSiteAccess[ 'wpCli' ] >();
+
+		async function inChat( run: () => Promise< void > ) {
+			const serverPath = ( file: string ) =>
+				file.replace( /\\/g, '/' ).replace( /^[A-Za-z]:(?=\/)/, '' );
+			host.openLiveSite = async () => ( {
+				path,
+				drafts,
+				url,
+				wpCli,
+				files: {
+					mkdir: async () => undefined,
+					read: async ( file ) => {
+						const content = files.get( serverPath( file ) );
+						if ( content === undefined )
+							throw Object.assign( new Error( 'Not found' ), { code: 'ENOENT' } );
+						return Buffer.from( content );
+					},
+					write: async ( file, content ) => {
+						files.set( serverPath( file ), Buffer.from( content ).toString( 'utf8' ) );
+					},
+					remove: async ( file ) => {
+						files.delete( serverPath( file ) );
+					},
+					check: async () => undefined,
+					type: async ( file ) => ( files.has( serverPath( file ) ) ? 'file' : undefined ),
+					list: async () => [],
+					glob: async () => [],
+					grep: async () => '',
+				},
+				close: async () => undefined,
+			} );
+			const prompt = vi.spyOn( FakeSession.prototype, 'prompt' ).mockImplementationOnce( run );
+			try {
+				const id = 'ssh:deploy@acme.test:/var/www/html';
+				expect(
+					await runRuntime( {
+						prompt: 'Edit this site',
+						model: 'fast',
+						session: newSession(),
+						activeSite: { id, remoteSite: id, path: '', name: 'Acme', running: false, url },
+					} )
+				).toEqual( [] );
+			} finally {
+				prompt.mockRestore();
+				delete host.openLiveSite;
+				vi.mocked( validateBlocks ).mockReset();
+				wpCli.mockReset();
+				files.clear();
+			}
+		}
+
+		const write = ( file = part ) =>
+			getCreatedTool( 'Write' ).execute( '1', { path: file, content: original } );
+		const text = ( result: Awaited< ReturnType< RuntimeTool[ 'execute' ] > > ) =>
+			result.content.map( ( item ) => item.text ).join( '\n' );
+
+		it( 'reports invalid markup on the Write result for a page draft', () =>
+			inChat( async () => {
+				vi.mocked( validateBlocks ).mockResolvedValue( invalid );
+				expect( text( await write( `${ drafts }/page.html` ) ) ).toContain(
+					'Unexpected paragraph markup.'
+				);
+				expect( validateBlocks ).toHaveBeenCalledWith(
+					original,
+					url,
+					expect.objectContaining( { siteCertificate: false, signIn: expect.any( Function ) } )
+				);
+			} ) );
+
+		it( 'applies a text-preserving fix and returns the CSS-review diff on Write', () =>
+			inChat( async () => {
+				vi.mocked( validateBlocks ).mockResolvedValue( {
+					...invalid,
+					proposedFix: { fixedContent: fixed, report: valid },
+				} );
+				const result = text( await write() );
+				expect( files.get( part ) ).toBe( fixed );
+				expect( result ).toContain( `+${ fixed }` );
+			} ) );
+
+		it( 'leaves text-dropping fixes unapplied and reports the text', () =>
+			inChat( async () => {
+				vi.mocked( validateBlocks ).mockResolvedValue( {
+					...invalid,
+					proposedFix: { fixedContent: fixed.replace( 'Keep me', '' ), report: valid },
+				} );
+				const result = text( await write() );
+				expect( files.get( part ) ).toBe( original );
+				expect( result ).toContain( 'drops visible text' );
+				expect( result ).toContain( 'Written: "Keep me"' );
+			} ) );
+
+		it( 'only checks the changed top-level block on Edit', () =>
+			inChat( async () => {
+				const untouched = '<!-- wp:heading --><h1>Existing invalid block</h1><!-- /wp:heading -->';
+				files.set( part, `${ untouched }\n\n${ original }` );
+				vi.mocked( validateBlocks ).mockResolvedValue( invalid );
+				const changed = original.replace( 'Keep me', 'Edited' );
+				const result = await getCreatedTool( 'Edit' ).execute( '1', {
+					path: part,
+					edits: [ { oldText: 'Keep me', newText: 'Edited' } ],
+				} );
+				expect( text( result ) ).toContain( 'Unexpected paragraph markup.' );
+				expect( validateBlocks ).toHaveBeenCalledExactlyOnceWith( changed, url, expect.anything() );
+				expect( files.get( part ) ).toBe( `${ untouched }\n\n${ changed }` );
+			} ) );
+
+		it( 'does not offer manual validation in chat', () =>
+			inChat( async () => {
+				expect(
+					mocks.createdSessions[ 0 ].options.customTools?.map( ( tool ) => tool.name )
+				).not.toContain( 'validate_blocks' );
+			} ) );
+
+		it.each( [ 'file', 'inline' ] )(
+			'checks changed post blocks before WP-CLI update (%s)',
+			( source ) =>
+				inChat( async () => {
+					const file = `${ drafts }/page.html`;
+					const untouched =
+						'<!-- wp:heading --><h1>Existing invalid block</h1><!-- /wp:heading -->';
+					const next = `${ untouched }\n${ original }`;
+					files.set( file, next );
+					vi.mocked( validateBlocks ).mockResolvedValue( {
+						...invalid,
+						proposedFix: { fixedContent: fixed, report: valid },
+					} );
+					wpCli.mockImplementation( async ( args ) => {
+						if ( args[ 1 ] === 'get' ) return { exitCode: 0, stdout: untouched, stderr: '' };
+						expect( validateBlocks ).toHaveBeenCalledExactlyOnceWith(
+							original,
+							url,
+							expect.anything()
+						);
+						expect( args[ 2 ] ).toBe( '42' );
+						expect(
+							source === 'file'
+								? files.get( args[ 3 ] )
+								: args[ 3 ].slice( '--post_content='.length )
+						).toBe( `${ untouched }\n${ fixed }` );
+						return { exitCode: 0, stdout: 'Updated post 42.', stderr: '' };
+					} );
+					const result = await getCreatedTool( 'wp_cli' ).execute( '1', {
+						nameOrPath: 'Acme',
+						command: `post update 42 ${ source === 'file' ? file : `--post_content='${ next }'` }`,
+					} );
+					expect( text( result ) ).toContain( `+${ fixed }` );
+					expect( files.get( file ) ).toBe( next );
+					expect( files.size ).toBe( 1 );
+				} )
+		);
 	} );
 
 	it( 'advertises image input per model rather than per family', async () => {

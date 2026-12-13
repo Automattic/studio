@@ -1,4 +1,6 @@
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import type { HostSite, StudioAgentHost, WpCliOutput } from '@studio/agent/node/host';
 import type { PageSignIn } from '@studio/agent/node/pages';
@@ -20,6 +22,8 @@ export interface SiteAccess {
 		// Undefined when nothing is there.
 		type( file: string ): Promise< 'file' | 'directory' | undefined >;
 	};
+	// Run with a private scratch file without modifying the caller's source file.
+	withDraft< T >( content: string, run: ( file: string ) => Promise< T > ): Promise< T >;
 	// The absolute path of a file, as `files` takes it.
 	resolve( file: string ): string;
 	wpCli( args: string[], signal?: AbortSignal ): Promise< WpCliOutput >;
@@ -55,6 +59,16 @@ function localSite( host: StudioAgentHost, site: HostSite ): SiteAccess {
 				return stats && ( stats.isDirectory() ? 'directory' : 'file' );
 			},
 		},
+		withDraft: async ( content, run ) => {
+			const dir = await mkdtemp( path.join( os.tmpdir(), 'studio-post-' ) );
+			try {
+				const file = path.join( dir, 'post.html' );
+				await writeFile( file, content );
+				return await run( file );
+			} finally {
+				await rm( dir, { recursive: true, force: true } );
+			}
+		},
 		resolve,
 		wpCli: ( args, signal ) => host.sites.wpCli( site, args, signal ),
 		isRunning: () => host.sites.isRunning( site ),
@@ -82,6 +96,15 @@ function liveSite( live: LiveSiteAccess ): SiteAccess {
 		path: live.path,
 		url: live.url,
 		files: live.files,
+		withDraft: async ( content, run ) => {
+			const file = path.posix.join( live.drafts, `${ randomUUID() }.html` );
+			try {
+				await live.files.write( file, content );
+				return await run( file );
+			} finally {
+				await live.files.remove( file );
+			}
+		},
 		resolve: ( file ) => path.posix.resolve( live.path, file.replace( /\\/g, '/' ) ),
 		wpCli: ( args ) => live.wpCli( args ),
 		isRunning: async () => true,

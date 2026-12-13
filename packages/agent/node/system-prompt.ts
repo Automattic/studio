@@ -159,6 +159,7 @@ const buildExternalIntro = (
 ## Your tools and Studio's
 
 - Edit site files with your own file tools (read, write, edit, search). Wherever these instructions say Write or Edit, use them; site_info and site_create report the site's directory.
+- Your file tools do not trigger WordPress Studio's block checks. For block markup you write or edit with them, use \`validate_blocks\` with \`filePath\` before importing a draft (including via \`wp_cli eval\`) or after writing a live theme file. For edits, pass the original markup as \`previousContent\` so existing blocks are left alone.
 - Whenever these instructions name a skill, load it with \`studio_instructions\` (\`skill\` set to its name) and follow it: skills are the Studio runbooks.${
 	hostSkills.length
 		? ` Your app offers these as skills of its own, so load them there instead: ${ hostSkills
@@ -180,7 +181,7 @@ For finding, buying, transferring, or connecting a domain, or pointing one at a 
 
 For any site creation, redesign, landing page, homepage, layout, style, CSS, typography, color, or motion work, load the \`visual-design\` skill before writing design files or block markup.
 
-For any page/post content, template or template-part content, change to an existing theme's files, block markup, block-theme layout, full-width section, or \`core/html\` use, load the \`block-content\` skill before writing markup or validating block content. For long CSS or page-content files (>~200 lines), use its skeleton-first recipes instead of writing the full payload at once.
+For any page/post content, template or template-part content, change to an existing theme's files, block markup, block-theme layout, full-width section, or \`core/html\` use, load the \`block-content\` skill before writing block markup. For long CSS or page-content files (>~200 lines), use its skeleton-first recipes instead of writing the full payload at once.
 
 When the design calls for imagery (hero/cover backgrounds, feature, gallery, or card images, team photos, product shots) and you can make images (generate_images, or an image tool of your own), load the \`imagery\` skill and make the images BEFORE writing the markup that references them. Never source images from web URLs and never leave a broken image reference — if an image cannot be generated, adapt the layout instead.
 

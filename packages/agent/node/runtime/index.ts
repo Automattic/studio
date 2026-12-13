@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'node:url';
 import { type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
 import {
 	isContextOverflow,
@@ -43,6 +44,7 @@ import {
 	type PendingWork,
 } from '@studio/agent/node/pending-work';
 import { createResultNotes } from '@studio/agent/node/result-notes';
+import { withBlockMarkupReview } from '@studio/agent/node/runtime/block-markup-review';
 import { createLiveFileTools } from '@studio/agent/node/runtime/live-file-tools';
 import { findActiveSiteDesign } from '@studio/agent/node/site-selection';
 import { readSiteFacts } from '@studio/agent/node/site-facts';
@@ -590,14 +592,27 @@ function toolPromptContribution( tool: AgentToolAny ): ToolPromptContribution {
 	return { name: tool.name, promptSnippet: ( tool as ToolPromptFields ).promptSnippet };
 }
 
-// Where pi's file tools put a path: without a leading `@`, with `~` expanded.
-function resolveToolPath( { sitesRoot }: StudioAgentHost, file: string ): string {
-	const withoutAt = file.replace( /^@/, '' );
-	const expanded =
-		withoutAt === '~' || withoutAt.startsWith( '~/' )
-			? path.join( os.homedir(), withoutAt.slice( 1 ) )
-			: withoutAt;
-	return path.resolve( sitesRoot, expanded );
+// Match the path normalization used by pi's file tools.
+function resolveToolPath( sitesRoot: string, file: string ): string {
+	let normalized = file
+		.replace( /^@/, '' )
+		.replace( /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' ' );
+	if ( process.platform === 'win32' ) {
+		normalized = normalized.replace(
+			/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/([^\\]*))?$/i,
+			( _, drive: string, name = '' ) => `${ drive }:/${ name }`
+		);
+	}
+	if (
+		normalized === '~' ||
+		normalized.startsWith( '~/' ) ||
+		( process.platform === 'win32' && normalized.startsWith( '~\\' ) )
+	) {
+		normalized = path.join( os.homedir(), normalized.slice( 1 ) );
+	} else if ( normalized.startsWith( 'file://' ) ) {
+		normalized = fileURLToPath( normalized );
+	}
+	return path.resolve( sitesRoot, normalized );
 }
 
 function toToolDefinition(
@@ -616,7 +631,7 @@ function toToolDefinition(
 		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
 		execute: async ( toolCallId, params, signal, onUpdate ) => {
 			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
-				resolveToolPath( host, file )
+				resolveToolPath( host.sitesRoot, file )
 			);
 			return runWithPendingWork(
 				{
@@ -669,5 +684,17 @@ function buildAgentTools(
 		userSkills,
 		liveSite: live,
 	} ) as unknown as AgentToolAny[];
-	return [ ...conversationTools, ...piTools ];
+	return [
+		...conversationTools,
+		...piTools.map( ( tool ) =>
+			tool.name === 'Write' || tool.name === 'Edit'
+				? withBlockMarkupReview( tool, { host, liveSite: live }, ( file ) => {
+						const resolved = resolveToolPath( live?.path ?? sitesRoot, file );
+						return live
+							? resolved.replace( /\\/g, '/' ).replace( /^[A-Za-z]:(?=\/)/, '' )
+							: resolved;
+				  } )
+				: tool
+		),
+	];
 }

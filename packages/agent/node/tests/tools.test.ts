@@ -8,6 +8,7 @@ import { validateBlocks } from '@studio/agent/node/block-validator';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import {
 	resolveConversationTools,
+	resolveExternalTools,
 	resolveStudioTools,
 	studioToolDefinitions,
 	withChatArtifactEmission,
@@ -30,9 +31,7 @@ import { createFakeHost, fakeRemoteSite, fakeSite } from './fake-host';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { LiveSiteAccess } from '@studio/providers';
 
-vi.mock( '@studio/agent/node/block-validator', () => ( {
-	validateBlocks: vi.fn(),
-} ) );
+vi.mock( '@studio/agent/node/block-validator', () => ( { validateBlocks: vi.fn() } ) );
 
 vi.mock( '@studio/agent/node/browser-utils', () => ( {
 	getSharedBrowser: vi.fn(),
@@ -47,6 +46,46 @@ describe( 'Studio AI MCP tools', () => {
 		expect( tool ).toBeDefined();
 		return bindTool( tool!, host, undefined, liveSite );
 	};
+	const validateExternal = ( args: Record< string, unknown > ) =>
+		resolveExternalTools( host )
+			.find( ( tool ) => tool.name === 'validate_blocks' )!
+			.rawHandler( args as never );
+
+	it( 'checks the core/html policy before opening the editor', async () => {
+		const result = await validateExternal( {
+			nameOrPath: 'My Site',
+			content:
+				'<!-- wp:html --><form><label>Email<input type="email" /></label></form><!-- /wp:html -->',
+		} );
+		expect( getTextContent( result ) ).toContain( 'Editor validation was skipped' );
+		expect( validateBlocks ).not.toHaveBeenCalled();
+	} );
+
+	it( 'uses the supplied baseline for explicit validation of an external edit', async () => {
+		const existing = '<!-- wp:html --><form><input type="email"></form><!-- /wp:html -->';
+		const original = '<!-- wp:paragraph --><p class="extra">Hello &copy;</p><!-- /wp:paragraph -->';
+		const fixed = '<!-- wp:paragraph --><p>Hello ©</p><!-- /wp:paragraph -->';
+		const valid = { totalBlocks: 1, validBlocks: 1, invalidBlocks: 0, results: [] };
+		vi.mocked( validateBlocks ).mockResolvedValue( {
+			...valid,
+			validBlocks: 0,
+			invalidBlocks: 1,
+			proposedFix: { fixedContent: fixed, report: valid },
+		} );
+		const result = await validateExternal( {
+			nameOrPath: 'My Site',
+			previousContent: existing,
+			content: `${ existing }\n\n${ original }`,
+		} );
+		expect( validateBlocks ).toHaveBeenCalledExactlyOnceWith(
+			original,
+			mockSite.url,
+			expect.anything()
+		);
+		expect( getTextContent( result ) ).toContain( `+${ fixed }` );
+		expect( getTextContent( result ) ).toContain( `${ existing }\n\n${ fixed }` );
+	} );
+
 	const withUi = () => {
 		const ui = { showArtifact: vi.fn(), reloadPreview: vi.fn() };
 		host.ui = ui;
@@ -88,38 +127,6 @@ describe( 'Studio AI MCP tools', () => {
 		}
 		vi.mocked( getSharedBrowser ).mockResolvedValue( { newPage } as never );
 	};
-	const mockValidatedFix = ( fixedContent: string, blockName = 'core/paragraph' ) => {
-		vi.mocked( validateBlocks ).mockResolvedValue( {
-			totalBlocks: 1,
-			validBlocks: 0,
-			invalidBlocks: 1,
-			results: [
-				{
-					blockName,
-					isValid: false,
-					issues: [],
-					originalContent: '',
-				},
-			],
-			proposedFix: {
-				fixedContent,
-				report: {
-					totalBlocks: 1,
-					validBlocks: 1,
-					invalidBlocks: 0,
-					results: [
-						{
-							blockName,
-							isValid: true,
-							issues: [],
-							originalContent: '',
-						},
-					],
-				},
-			},
-		} );
-	};
-
 	beforeEach( () => {
 		vi.resetAllMocks();
 		host = createFakeHost( os.tmpdir() );
@@ -167,7 +174,6 @@ describe( 'Studio AI MCP tools', () => {
 			'wp_cli',
 			'wpcom_request',
 			'send_feedback',
-			'validate_blocks',
 		] ) {
 			const { readOnlyHint, destructiveHint, openWorldHint } = annotations[ name ];
 			expect( readOnlyHint || ( ! destructiveHint && ! openWorldHint ) ).toBe( false );
@@ -198,89 +204,6 @@ describe( 'Studio AI MCP tools', () => {
 			resolveStudioTools( host, options ).map( ( tool ) => tool.name );
 		expect( names( {} ) ).toContain( 'wpcom_request' );
 		expect( names( { wpcomRequest: false } ) ).not.toContain( 'wpcom_request' );
-	} );
-
-	it( 'reports invalid core/html blocks and skips editor validation', async () => {
-		const result = await getTool( 'validate_blocks' ).rawHandler( {
-			nameOrPath: 'My Site',
-			content:
-				'<!-- wp:html --><form><label>Email<input type="email" /></label></form><!-- /wp:html -->',
-		} as never );
-
-		const text = getTextContent( result );
-		expect( text ).toContain( 'HTML block policy: 1/1 core/html blocks invalid' );
-		expect( text ).toContain( '<form>' );
-		// The HTML policy gate short-circuits before the live editor runs.
-		expect( validateBlocks ).not.toHaveBeenCalled();
-	} );
-
-	it( 'returns fixed inline block content', async () => {
-		const originalContent =
-			'<!-- wp:paragraph {"align":"center"} --><p>Hello</p><!-- /wp:paragraph -->';
-		const fixedContent =
-			'<!-- wp:paragraph {"align":"center"} -->\n<p class="has-text-align-center">Hello</p>\n<!-- /wp:paragraph -->';
-		mockValidatedFix( fixedContent );
-
-		const result = await getTool( 'validate_blocks' ).rawHandler( {
-			nameOrPath: 'My Site',
-			content: originalContent,
-		} as never );
-
-		expect( validateBlocks ).toHaveBeenCalledWith(
-			originalContent,
-			expect.stringContaining( 'localhost:8888' ),
-			expect.objectContaining( { signIn: true, siteCertificate: true } )
-		);
-		const text = getTextContent( result );
-		expect( text ).toContain( 'Fixed block content:' );
-		expect( text ).toContain( fixedContent );
-	} );
-
-	it( 'applies valid editor serialization fixes to files', async () => {
-		const tempDir = await mkdtemp( path.join( os.tmpdir(), 'studio-block-fix-' ) );
-		const filePath = path.join( tempDir, 'page.html' );
-		const originalContent =
-			'<!-- wp:separator {"className":"section-rule"} --><hr class="wp-block-separator section-rule"/><!-- /wp:separator -->';
-		const fixedContent =
-			'<!-- wp:separator {"opacity":"css","className":"section-rule"} -->\n<hr class="wp-block-separator has-css-opacity section-rule"/>\n<!-- /wp:separator -->';
-		await writeFile( filePath, originalContent );
-		mockValidatedFix( fixedContent, 'core/separator' );
-
-		try {
-			const result = await getTool( 'validate_blocks' ).rawHandler( {
-				nameOrPath: 'My Site',
-				filePath,
-			} as never );
-
-			await expect( readFile( filePath, 'utf8' ) ).resolves.toBe( fixedContent );
-			const text = getTextContent( result );
-			expect( text ).toContain( 'Auto-fix applied: 1/1 blocks valid' );
-			expect( text ).not.toContain( 'Fixed block content:' );
-		} finally {
-			await rm( tempDir, { recursive: true, force: true } );
-		}
-	} );
-
-	it( 'resolves a relative filePath against the site root', async () => {
-		const siteDir = await mkdtemp( path.join( os.tmpdir(), 'studio-block-fix-' ) );
-		const filePath = path.join( siteDir, 'tmp', 'page-home.html' );
-		const fixedContent = '<!-- wp:paragraph -->\n<p>Hello</p>\n<!-- /wp:paragraph -->';
-		await mkdir( path.dirname( filePath ), { recursive: true } );
-		await writeFile( filePath, '<!-- wp:paragraph --><p>Hello</p><!-- /wp:paragraph -->' );
-		vi.mocked( host.sites.resolve ).mockResolvedValue( { ...mockSite, path: siteDir } );
-		mockValidatedFix( fixedContent );
-
-		try {
-			const result = await getTool( 'validate_blocks' ).rawHandler( {
-				nameOrPath: 'My Site',
-				filePath: 'tmp/page-home.html',
-			} as never );
-
-			await expect( readFile( filePath, 'utf8' ) ).resolves.toBe( fixedContent );
-			expect( getTextContent( result ) ).toContain( 'written to tmp/page-home.html' );
-		} finally {
-			await rm( siteDir, { recursive: true, force: true } );
-		}
 	} );
 
 	it( 'pick_design offers options only when the user can be asked, and draws one otherwise', async () => {
@@ -1252,24 +1175,6 @@ describe( 'Studio AI MCP tools', () => {
 			).toBeDefined();
 			expect( wpCli ).toHaveBeenCalledWith( [ 'theme', 'activate', 'acme-studio' ] );
 			expect( host.sites.resolve ).not.toHaveBeenCalled();
-		} );
-
-		it( 'validates a file in its own editor, signed in, and writes the fix back', async () => {
-			const file = '/var/www/html/wp-content/themes/acme/parts/header.html';
-			const { live, files } = memoryLive( { [ file ]: '<!-- wp:separator /-->' } );
-			mockValidatedFix( '<!-- wp:separator {"opacity":"css"} /-->', 'core/separator' );
-
-			await getTool( 'validate_blocks', live ).rawHandler( {
-				nameOrPath: 'Acme Production',
-				filePath: 'wp-content/themes/acme/parts/header.html',
-			} as never );
-
-			expect( validateBlocks ).toHaveBeenCalledWith(
-				'<!-- wp:separator /-->',
-				'https://acme.test',
-				expect.objectContaining( { signIn: expect.any( Function ), siteCertificate: false } )
-			);
-			expect( files[ file ] ).toBe( '<!-- wp:separator {"opacity":"css"} /-->' );
 		} );
 
 		it( 'inspects its pages even at an address on this machine', async () => {

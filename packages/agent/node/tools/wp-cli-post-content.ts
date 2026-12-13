@@ -1,3 +1,6 @@
+import { reviewBlockMarkup } from '../block-markup';
+import { runSiteWpCli, type SiteAccess } from '../site-access';
+
 const UNSUPPORTED_WP_CLI_POST_CONTENT_MESSAGE =
 	'Unsupported `--post_content` value: `wp_cli` does not run in a shell. Do not use `$(cat file)` or backticks. Pass the literal post content directly, or write large content to a scratch file inside the site directory and pass its path as a positional argument (`wp post create <file>`).';
 
@@ -50,4 +53,88 @@ export function getUnsupportedWpCliPostContentMessage( args: string[] ): string 
 	}
 
 	return null;
+}
+
+/** Review the content being sent to each post, without rewriting the source file. */
+export async function runWithPostContentReview< T >(
+	args: string[],
+	site: SiteAccess,
+	run: ( args: string[] ) => Promise< T >,
+	notes: string[],
+	signal?: AbortSignal
+): Promise< T[] > {
+	const [ command, action ] = args;
+	if ( command !== 'post' || ( action !== 'create' && action !== 'update' ) ) {
+		return [ await run( args ) ];
+	}
+	const positional = args.slice( 2 ).filter( ( arg ) => ! arg.startsWith( '--' ) );
+	const file =
+		action === 'create' ? positional[ 0 ] : positional.find( ( arg ) => ! /^\d+$/.test( arg ) );
+	const ids = action === 'update' ? positional.filter( ( arg ) => /^\d+$/.test( arg ) ) : [];
+	if ( file === '-' || ( action === 'update' && ! ids.length ) ) {
+		return [ await run( args ) ];
+	}
+	const content = file
+		? ( await site.files.read( site.resolve( file ) ) ).toString( 'utf8' )
+		: getPostContentArg( args );
+	if ( ! content || ! /<!--\s*wp:/.test( content ) ) {
+		return [ await run( args ) ];
+	}
+	const reviewed = await Promise.all(
+		( ids.length ? ids : [ undefined ] ).map( async ( id ) => {
+			const previous = id
+				? await runSiteWpCli(
+						site,
+						[
+							'post',
+							'get',
+							id,
+							'--field=post_content',
+							...args.filter( ( arg ) => arg.startsWith( '--url=' ) ),
+						],
+						signal
+				  )
+				: '';
+			const review = await reviewBlockMarkup(
+				site,
+				id ? `Post ${ id }` : file ?? 'New post',
+				content,
+				previous
+			);
+			return review;
+		} )
+	);
+	notes.push( ...reviewed.flatMap( ( review ) => review.notes ) );
+	const runReviewed = ( commandArgs: string[], fixed: string ) => {
+		if ( fixed === content ) {
+			return run( commandArgs );
+		}
+		return file
+			? site.withDraft( fixed, ( draft ) =>
+					run( commandArgs.map( ( arg, i ) => ( i >= 2 && arg === file ? draft : arg ) ) )
+			  )
+			: run(
+					commandArgs.map( ( arg ) =>
+						arg.startsWith( '--post_content=' ) ? `--post_content=${ fixed }` : arg
+					)
+			  );
+	};
+	if ( reviewed.every( ( review ) => review.content === reviewed[ 0 ].content ) ) {
+		return [ await runReviewed( args, reviewed[ 0 ].content ) ];
+	}
+	// A block can be unchanged on one post but new to another.
+	const results: T[] = [];
+	for ( const [ index, id ] of ids.entries() ) {
+		results.push(
+			await runReviewed(
+				[
+					...args.slice( 0, 2 ),
+					id,
+					...args.slice( 2 ).filter( ( arg ) => ! ids.includes( arg ) ),
+				],
+				reviewed[ index ].content
+			)
+		);
+	}
+	return results;
 }

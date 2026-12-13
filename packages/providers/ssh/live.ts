@@ -113,6 +113,10 @@ cat > "$f"`,
 				{ stdin: Readable.from( [ Buffer.from( content ) ] ) }
 			);
 		},
+		remove: async ( file ) => {
+			types.clear();
+			await ssh.run( `rm -f -- ${ shellQuote( resolve( file, true ) ) }` );
+		},
 		check: async ( file, write = false ) => {
 			const target = resolve( file, write );
 			const test = write

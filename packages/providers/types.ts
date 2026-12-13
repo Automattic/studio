@@ -593,6 +593,7 @@ export interface LiveSiteGrep {
 export interface LiveSiteFiles {
 	read( file: string ): Promise< Buffer >;
 	write( file: string, content: string | Uint8Array ): Promise< void >;
+	remove( file: string ): Promise< void >;
 	// Throws when the file can't be read, or with `write`, changed.
 	check( file: string, write?: boolean ): Promise< void >;
 	mkdir( folder: string ): Promise< void >;

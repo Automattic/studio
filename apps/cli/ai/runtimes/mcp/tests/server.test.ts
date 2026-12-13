@@ -227,6 +227,15 @@ it( 'lets a client keep what a build of Studio fixes, and not the tools', async 
 	await client.close();
 } );
 
+it( 'offers explicit block validation to external agents', async () => {
+	const client = await connect( 'new' );
+	try {
+		expect( ( await client.tools() ).map( ( tool ) => tool.name ) ).toContain( 'validate_blocks' );
+	} finally {
+		await client.close();
+	}
+} );
+
 it( 'serves a page to a client that asks for it before it lists the tools', async () => {
 	const apps = await connect( 'new', 'some-agent', APPS );
 	const read = await apps.request< { contents: { uri: string }[] } >( 'resources/read', {

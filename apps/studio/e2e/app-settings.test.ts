@@ -33,7 +33,7 @@ test.describe( 'Studio settings', () => {
 		const page = session.mainWindow;
 		const settings = new AppSettings( page );
 		await settings.open();
-		const search = page.getByRole( 'textbox', { name: 'Search settings' } );
+		const search = page.getByRole( 'combobox', { name: 'Search settings' } );
 		const searchField = page.locator( '[data-slot="input-group"]' ).filter( { has: search } );
 		await search.fill( 'language' );
 		const clear = page.getByRole( 'button', { name: 'Clear search' } );

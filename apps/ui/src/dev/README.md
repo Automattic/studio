@@ -8,7 +8,7 @@ npm -w @studio/ui run playground
 
 It opens http://localhost:5300, which links to each page:
 
-- `/chat.html`: the chat transcript in every state: Markdown, tool calls with results, diffs and errors, a running turn, streaming, pending and answered questions, the image picker, screenshots, annotations and the error markers. Samples are in `chat-samples.ts`.
+- `/chat.html`: the chat transcript in every state: Markdown, tool calls with results, diffs and errors, a running turn, streaming, pending and answered questions, the image picker, screenshots, annotations and the error markers. Add ?decisions=1 for the interactive decision cards. Samples are in `chat-samples.ts`.
 - `/animation.html`: the preview loading animation, active, still, easing and the selection wave.
 
 Each page shows light and dark side by side, or one scheme from the header. To add a page, add `<name>.html` next to `index.html`, an entry here that imports the theme CSS first and calls `renderPlayground`, a link in `playground.html`, and the entry to `knip.json`.
@@ -27,4 +27,4 @@ Replay the tour with **Take a tour** in Help (Desktop) or command search. Search
 
 - `/chat-replies.html`: real chat reply controls, composer reference and sent source navigation. Use `?scheme=dark`, `?image=1` for an image-only message, or `?legacy=1` for an older server without reply support. Sends stay within the in-memory fixture.
 
-- `/chat-queue.html`: real queued messages, grouped annotations and an inline image, with simulated active work. Try drag or keyboard reordering, Steer, Stop/Resume, and editing with a separate draft. Enter queues; Cmd+Enter (Ctrl+Enter elsewhere) steers the composer draft. The send arrow's tooltip shows both shortcuts. Use `?scheme=dark`, `?paused=1`, `?error=1` or `?legacy=1`. No provider or real site is used.
+- `/chat-queue.html`: real queued messages, grouped annotations and an inline image, with simulated active work. Try drag or keyboard reordering, Steer, Stop/Resume, and editing with a separate draft. Enter queues by default. Cmd+Enter (Ctrl+Enter elsewhere) steers the composer draft. Use ?steer=1 to reverse the shortcuts, ?gallery=1 to try replying with a screenshot, or ?long=1 to add 500 sample messages. Use `?scheme=dark`, `?paused=1`, `?error=1` or `?legacy=1`. No provider or real site is used.

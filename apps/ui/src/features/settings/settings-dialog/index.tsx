@@ -452,6 +452,7 @@ export function SettingsDialog() {
 		checkpoints,
 		sessionConfirmations: connector.capabilities.sessionConfirmations === true,
 		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
+		followUpPreference: !! connector.steerAgentRun && preferences?.followUpBehavior !== undefined,
 	};
 	const results = searchSettings( query, scope, {
 		...sectionCapabilities,

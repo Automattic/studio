@@ -191,6 +191,7 @@ export interface StudioAgentTurnConfig {
 }
 
 interface ResolvedStudioAgentTurnConfig extends StudioAgentTurnConfig {
+	declinedActions: Set< string >;
 	host: StudioAgentHost;
 }
 
@@ -212,7 +213,11 @@ export function runStudioAgentTurn(
 	const ready = new Promise< void >( ( resolve ) => {
 		resolveReady = resolve;
 	} );
-	const resolvedConfig: ResolvedStudioAgentTurnConfig = { ...config, host };
+	const resolvedConfig: ResolvedStudioAgentTurnConfig = {
+		...config,
+		host,
+		declinedActions: new Set(),
+	};
 
 	if ( ! fs.existsSync( host.sitesRoot ) ) {
 		fs.mkdirSync( host.sitesRoot, { recursive: true } );
@@ -300,6 +305,10 @@ async function runAgentSessionTurn(
 		let continuation = '';
 		const overflowEnding = createOverflowEnding( config.ai );
 		unsubscribe = session.subscribe( ( event ) => {
+			// A delivered steer can change the user's instructions mid-turn.
+			if ( event.type === 'message_start' && event.message.role === 'user' ) {
+				config.declinedActions.clear();
+			}
 			if (
 				event.type === 'agent_end' &&
 				! event.willRetry &&
@@ -664,6 +673,7 @@ function buildAgentTools(
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,
+		declinedActions: config.declinedActions,
 		autoMode,
 		tracks: getAiTracksIdentity( config.session.getSessionId() ),
 		userSkills,

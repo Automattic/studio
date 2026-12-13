@@ -18,7 +18,7 @@ import type { StudioChatFileAttachment, StudioChatImage } from '@/data/core';
  */
 export interface ComposerHandle {
 	editDraft( edit: ComposerDraftEdit ): void;
-	setReply( reply: ReplyReference ): void;
+	setReply( reply: ReplyReference, file?: File ): void;
 	setReplyDraft( reply: ReplyReference, text: string ): void;
 	appendDraft( text: string ): void;
 	replaceDraft(
@@ -42,6 +42,7 @@ export function useComposerHandle(
 		setValue,
 		setReply,
 		attachments,
+		addFiles,
 		restoreAttachments,
 		textareaRef,
 		send,
@@ -52,6 +53,7 @@ export function useComposerHandle(
 		value: string;
 		setValue: Dispatch< SetStateAction< string > >;
 		attachments: ComposerAttachment[];
+		addFiles: ( files: File[] ) => unknown;
 		restoreAttachments: ( attachments: ComposerAttachment[] ) => void;
 		textareaRef: { current: ComposerEditorHandle | null };
 		send: () => Promise< void >;
@@ -68,7 +70,8 @@ export function useComposerHandle(
 				editDraft( edit );
 				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
 			},
-			setReply( reply ) {
+			setReply( reply, file ) {
+				if ( file ) void addFiles( [ file ] );
 				setReply( reply );
 				queueMicrotask( () => textareaRef.current?.focusAtEnd() );
 			},
@@ -118,6 +121,7 @@ export function useComposerHandle(
 		} ),
 		[
 			editDraft,
+			addFiles,
 			reply,
 			setReply,
 			restoreAttachments,

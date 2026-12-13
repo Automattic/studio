@@ -1,5 +1,5 @@
 import { composerText, setComposerText } from '@/test/composer-input';
-import { SKIPPED_QUESTION } from '@studio/agent/protocol/tools';
+
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -73,11 +73,19 @@ it( 'keeps an image-only message captionless through queueing, editing, and subm
 async function setupQueue( {
 	chatQueues = [],
 	entries = [ modelChangeEntry( 'balanced' ) ],
-}: { chatQueues?: ChatQueue[]; entries?: SessionEntry[] } = {} ) {
+	autoMode = false,
+	sessionConfirmations = true,
+}: {
+	chatQueues?: ChatQueue[];
+	entries?: SessionEntry[];
+	autoMode?: boolean;
+	sessionConfirmations?: boolean;
+} = {} ) {
 	const site = makeSite( { id: 'one', path: '/sites/my-site' } );
 	const connector = createFakeConnector(
 		{
 			sites: [ site ],
+			preferences: { agentAutoMode: autoMode },
 			chatQueues,
 			sessions: [
 				{
@@ -91,7 +99,7 @@ async function setupQueue( {
 				},
 			],
 		},
-		{ getFilePath: async () => '/tmp/notes.txt' }
+		{ capabilities: { sessionConfirmations }, getFilePath: async () => '/tmp/notes.txt' }
 	);
 	renderApp( { connector, path: '/sessions/queue-chat' } );
 	await screen.findByRole( 'button', { name: 'Site menu' } );
@@ -123,7 +131,7 @@ it( 'ends a run the agent no longer has when it is stopped', async () => {
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
 	connector.getActiveAgentRuns.mockResolvedValue( [] );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Stop response' } ) );
-	fireEvent.click( await within( queue ).findByRole( 'button', { name: 'Send now' } ) );
+	fireEvent.click( await within( queue ).findByRole( 'button', { name: 'Resume' } ) );
 	await waitFor( () =>
 		expect( connector.continueSession ).toHaveBeenCalledWith(
 			'queue-chat',
@@ -173,10 +181,10 @@ it( 'brings back a saved queue paused, without the messages already sent', async
 		],
 	} );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	expect( within( queue ).getByText( 'These messages won’t send by themselves.' ) ).toBeVisible();
+	expect( within( queue ).getByText( 'Paused' ) ).toBeVisible();
 	expect( connector.continueSession ).not.toHaveBeenCalled();
 
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Send now' } ) );
+	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Resume' } ) );
 	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 	expect( connector.continueSession ).toHaveBeenCalledWith(
 		'queue-chat',
@@ -237,37 +245,22 @@ it( 'keeps a failed send available for retry alongside a newer draft and restore
 	} );
 	fireEvent.click( await screen.findByRole( 'radio', { name: 'Blue' } ) );
 	setComposerText( input, 'Change the footer' );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
-	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'queue-run', {
-		'Which color?': 'Blue',
-		'Which layout?': SKIPPED_QUESTION,
-	} );
-
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
+	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
 	setComposerText( input, 'New draft' );
+	fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send answers' } ) );
 	await act( async () => dismissal.reject( new Error( 'Disconnected' ) ) );
-
-	expect( composerText( input ) ).toBe( 'New draft' );
-	const queue = screen.getByRole( 'region', { name: 'Queued messages' } );
-	expect( within( queue ).getByText( 'Change the footer' ) ).toBeVisible();
-	expect( within( queue ).getByText( 'Queued' ) ).toBeVisible();
-	expect( within( queue ).queryByText( 'Couldn’t send' ) ).not.toBeInTheDocument();
-	const question = screen.getByRole( 'group', { name: 'Which layout?' } );
-	fireEvent.click( within( question ).getByRole( 'radio', { name: 'Grid' } ) );
+	expect(
+		within( screen.getByRole( 'region', { name: 'Queued messages' } ) ).getByText(
+			'Change the footer'
+		)
+	).toBeVisible();
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Send answers' } ) );
 	expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'queue-run', {
 		'Which color?': 'Blue',
 		'Which layout?': 'Grid',
 	} );
-	emitRun( connector, { type: 'run.exited', timestamp, status: 'success', code: 0 } );
-	expect( within( queue ).getByText( 'Couldn’t send' ) ).toBeVisible();
-	expect( connector.continueSession ).not.toHaveBeenCalled();
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
-	await waitFor( () =>
-		expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
-			'queue-chat',
-			'Change the footer',
-			expect.anything()
-		)
-	);
 	expect( composerText( input ) ).toBe( 'New draft' );
 } );
 
@@ -478,7 +471,7 @@ it( 'uses the Stop button to resume a held queue after adding a draft', async ()
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
 	expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
-	const status = within( queue ).getByText( 'Queued' ).closest( '[role="status"]' );
+	expect( within( queue ).queryByText( 'Queued' ) ).not.toBeInTheDocument();
 	const stop = await screen.findByRole( 'button', { name: 'Stop response' } );
 	await userEvent.click( stop );
 	await waitFor( () => expect( connector.interruptAgentRun ).toHaveBeenCalledOnce() );
@@ -493,17 +486,14 @@ it( 'uses the Stop button to resume a held queue after adding a draft', async ()
 		code: 0,
 	} );
 	const resume = screen.getByRole( 'button', { name: 'Resume queue' } );
-	expect(
-		within( queue )
-			.getByText( 'These messages won’t send by themselves.' )
-			.closest( '[role="status"]' )
-	).toBe( status );
+	expect( within( queue ).getByText( 'Paused' ).closest( '[role="status"]' ) ).toBeVisible();
 	expect( resume ).toBe( stop );
 	expect( resume ).toHaveFocus();
 	expect( connector.continueSession ).not.toHaveBeenCalled();
 
 	setComposerText( input, 'Check mobile spacing too' );
-	expect( screen.queryByRole( 'button', { name: 'Resume queue' } ) ).not.toBeInTheDocument();
+	expect( resume ).not.toBeInTheDocument();
+	expect( within( queue ).getByRole( 'button', { name: 'Resume' } ) ).toBeVisible();
 	expect( within( queue ).queryByText( 'Check mobile spacing too' ) ).not.toBeInTheDocument();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Add to queue' } ) );
 	expect( within( queue ).getAllByRole( 'listitem' )[ 1 ] ).toHaveTextContent(
@@ -529,7 +519,7 @@ it( 'explains a failed delivery and retries from the composer', async () => {
 		await act( async () => fireEvent.keyDown( input, { key: 'Enter' } ) );
 	}
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	const status = within( queue ).getByText( 'Queued' ).closest( '[role="status"]' );
+	expect( within( queue ).queryByText( 'Queued' ) ).not.toBeInTheDocument();
 	connector.continueSession.mockRejectedValueOnce( new Error( 'Disconnected' ) );
 	emitRun( connector, {
 		type: 'run.exited',
@@ -538,7 +528,7 @@ it( 'explains a failed delivery and retries from the composer', async () => {
 		code: 0,
 	} );
 	const failed = await within( queue ).findByText( 'Couldn’t send' );
-	expect( failed.closest( '[role="status"]' ) ).toBe( status );
+	expect( failed.closest( '[role="status"]' ) ).toBeVisible();
 	expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
 	expect(
 		within( queue ).queryByRole( 'button', { name: 'Retry queue' } )
@@ -597,6 +587,39 @@ it( 'keeps the message readable and in place while an explicitly chosen Steer is
 		'Make the heading shorter'
 	);
 	expect( within( queue ).getByText( 'Check mobile afterwards' ) ).toBeVisible();
+} );
+
+it( 'keeps failed and pending attachments with the original draft during a queue edit', async () => {
+	const { connector, input } = await setupQueue( {
+		chatQueues: [
+			{ sessionId: 'queue-chat', messages: [ { id: 'earlier', prompt: 'Original request' } ] },
+		],
+	} );
+	const pending = deferred< string >();
+	connector.getFilePath
+		.mockRejectedValueOnce( new Error( 'Offline' ) )
+		.mockReturnValueOnce( pending.promise );
+	setComposerText( input, 'Separate draft' );
+	fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+		target: {
+			files: [ 'retry.txt', 'wait.txt' ].map(
+				( name ) => new File( [ 'file' ], name, { type: 'text/plain' } )
+			),
+		},
+	} );
+	await screen.findByText( 'This file could not be attached' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Edit queued message' } ) );
+	await act( async () => pending.resolve( '/tmp/wait.txt' ) );
+	expect( screen.queryByText( 'wait.txt' ) ).not.toBeInTheDocument();
+	setComposerText( input, 'Revised request' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	await screen.findByText( 'Revised request' );
+	expect( composerText( input ) ).toBe( 'Separate draft' );
+	expect( screen.getByText( 'retry.txt' ) ).toBeVisible();
+	expect( await screen.findByRole( 'button', { name: 'Preview wait.txt' } ) ).toBeVisible();
+	fireEvent.keyDown( input, { key: 'Enter' } );
+	expect( composerText( input ) ).toBe( 'Separate draft' );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
 } );
 
 it( 'edits a queued message in the composer, holds delivery until save, and restores the draft', async () => {
@@ -698,4 +721,193 @@ it( 'dispatches the order chosen with the queue handles without changing the com
 		expect.any( Object )
 	);
 	expect( composerText( input ) ).toBe( 'Keep this separate draft' );
+} );
+
+it( 'queues an unrelated draft without skipping the first question', async () => {
+	const { connector, input } = await setupQueue();
+	const timestamp = new Date().toISOString();
+	emitRun( connector, { type: 'run.started', timestamp } );
+	emitRun( connector, {
+		type: 'question.asked',
+		timestamp,
+		questions: [
+			{
+				question: 'Which layout?',
+				options: [ { label: 'Grid', description: 'Use two columns.' } ],
+			},
+		],
+	} );
+	await screen.findByRole( 'radio', { name: /Grid/ } );
+	setComposerText( input, 'Change the footer too.' );
+	await act( async () => fireEvent.keyDown( input, { key: 'Enter' } ) );
+	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+	expect( screen.getByRole( 'radio', { name: /Grid/ } ) ).toBeEnabled();
+	expect(
+		within( screen.getByRole( 'region', { name: 'Queued messages' } ) ).getByText(
+			'Change the footer too.'
+		)
+	).toBeVisible();
+} );
+
+it( 'starts a repeated batch on the first question and keeps the old answers read-only', async () => {
+	const { connector } = await setupQueue();
+	const timestamp = new Date().toISOString();
+	emitRun( connector, { type: 'run.started', timestamp } );
+	const ask = ( questionRequestId: string ) =>
+		emitRun( connector, {
+			type: 'question.asked',
+			timestamp,
+			questionRequestId,
+			questions: [
+				{ question: 'Which color?', options: [ { label: 'Blue', description: '' } ] },
+				{ question: 'Which layout?', options: [ { label: 'Grid', description: '' } ] },
+			],
+		} );
+	ask( 'first' );
+	fireEvent.click( await screen.findByRole( 'radio', { name: 'Blue' } ) );
+	fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
+	await act( async () =>
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send answers' } ) )
+	);
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledWith(
+		'queue-run',
+		{ 'Which color?': 'Blue', 'Which layout?': 'Grid' },
+		'first'
+	);
+	ask( 'second' );
+	expect( await screen.findByText( 'Question 1 of 2' ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Send answers' } ) ).not.toBeInTheDocument();
+	const choices = screen.getAllByRole( 'radio', { name: 'Blue' } );
+	expect( choices ).toHaveLength( 2 );
+	expect( choices[ 0 ] ).toBeDisabled();
+	expect( choices[ 1 ] ).toBeEnabled();
+} );
+
+function requestApproval( connector: FakeConnector ) {
+	const timestamp = new Date().toISOString();
+	emitRun( connector, { type: 'run.started', timestamp } );
+	emitRun( connector, {
+		type: 'question.asked',
+		timestamp,
+		questions: [
+			{
+				question: 'Publish?',
+				options: [
+					{ label: 'Approve', description: '' },
+					{ label: 'Decline', description: '' },
+				],
+				confirmation: { details: [ 'Replace the homepage.' ] },
+			},
+		],
+	} );
+}
+
+const permission = { name: 'Switch this chat to “Approve for me”' };
+
+it( 'changes only this chat after the host accepts a checked approval', async () => {
+	const { connector } = await setupQueue();
+	const sent = deferred< void >();
+	connector.answerAgentQuestion.mockReturnValueOnce( sent.promise );
+	requestApproval( connector );
+	const checkbox = await screen.findByRole( 'checkbox', permission );
+	expect( checkbox ).not.toBeChecked();
+	expect( checkbox ).toHaveAccessibleDescription(
+		'Only ask for actions detected as potentially unsafe.'
+	);
+	fireEvent.click( checkbox );
+	expect( checkbox ).toBeChecked();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Approve' } ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'queue-run', {
+		'Publish?': 'Approve',
+	} );
+	expect( checkbox ).toHaveAttribute( 'aria-disabled', 'true' );
+	expect( connector.updateSessionMetadata ).not.toHaveBeenCalledWith( 'queue-chat', {
+		skipConfirmations: true,
+	} );
+	await act( async () => sent.resolve() );
+	await waitFor( () =>
+		expect( connector.updateSessionMetadata ).toHaveBeenCalledWith( 'queue-chat', {
+			skipConfirmations: true,
+		} )
+	);
+	expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
+	expect( screen.queryByRole( 'checkbox', permission ) ).not.toBeInTheDocument();
+} );
+
+it( 'keeps asking after a one-time approval', async () => {
+	const { connector } = await setupQueue();
+	requestApproval( connector );
+	const checkbox = await screen.findByRole( 'checkbox', permission );
+	fireEvent.click( checkbox );
+	fireEvent.click( checkbox );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Approve once' } ) );
+	await screen.findByText( 'Approved' );
+	expect( connector.updateSessionMetadata ).not.toHaveBeenCalledWith( 'queue-chat', {
+		skipConfirmations: true,
+	} );
+} );
+
+it.each( [ { autoMode: true }, { sessionConfirmations: false } ] )(
+	'hides the permission change when unavailable or already enabled (%o)',
+	async ( options ) => {
+		const { connector } = await setupQueue( options );
+		requestApproval( connector );
+		await screen.findByRole( 'button', { name: 'Approve once' } );
+		expect( screen.queryByRole( 'checkbox', permission ) ).not.toBeInTheDocument();
+	}
+);
+
+it( 'reports a permission save failure without resending the approval', async () => {
+	const { connector } = await setupQueue();
+	requestApproval( connector );
+	fireEvent.click( await screen.findByRole( 'checkbox', permission ) );
+	connector.updateSessionMetadata.mockRejectedValueOnce( new Error( 'Offline' ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Approve' } ) );
+	expect( await screen.findByText( 'Couldn’t update site confirmations' ) ).toBeVisible();
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledOnce();
+	expect( connector.state.sessions[ 0 ].summary.skipConfirmations ).toBeUndefined();
+} );
+
+it( 'keeps permissions unchanged after a failed approval and a checked decline', async () => {
+	const { connector } = await setupQueue();
+	requestApproval( connector );
+	fireEvent.click( await screen.findByRole( 'checkbox', permission ) );
+	connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Offline' ) );
+	fireEvent.click( await screen.findByRole( 'button', { name: /Approve/ } ) );
+	await waitFor( () => expect( connector.answerAgentQuestion ).toHaveBeenCalledOnce() );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Decline' } ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'queue-run', {
+		'Publish?': 'Decline',
+	} );
+	await screen.findByText( 'Declined' );
+	expect( connector.updateSessionMetadata ).not.toHaveBeenCalledWith( 'queue-chat', {
+		skipConfirmations: true,
+	} );
+} );
+
+it( 'holds the steer in the queue until its transcript event and renders it just once', async () => {
+	vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
+	const { connector, input } = await setupQueue();
+	const timestamp = new Date().toISOString();
+	emitRun( connector, { type: 'run.started', timestamp } );
+	connector.steerAgentRun.mockResolvedValue( true );
+	setComposerText( input, 'Keep the hero' );
+	expect( screen.queryByRole( 'button', { name: 'Steer' } ) ).not.toBeInTheDocument();
+	fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
+	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+	expect( await within( queue ).findByText( 'Steering…' ) ).toBeVisible();
+	const id = connector.steerAgentRun.mock.calls[ 0 ][ 1 ];
+	const event = {
+		type: 'steer.result' as const,
+		timestamp,
+		id,
+		delivered: true,
+		prompt: { source: 'steer' as const, text: 'Keep the hero' },
+	};
+	emitRun( connector, event );
+	emitRun( connector, event );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'region', { name: 'Queued messages' } ) ).not.toBeInTheDocument()
+	);
+	expect( await screen.findAllByText( 'Keep the hero' ) ).toHaveLength( 1 );
 } );

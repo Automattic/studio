@@ -62,7 +62,8 @@ import {
 } from '@/features/composer';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
-import { Conversation } from './conversation';
+import type { QueuedPrompt } from '@/data/agent-runs/store';
+import { Conversation, SendingPrompt } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
 import { SessionFrame } from './session-frame';
@@ -112,10 +113,11 @@ function SessionViewContent( {
 	const branchReference = data && getBranchOrigin( data.entries )?.data;
 	const branchSource = sessions?.find( ( session ) => session.id === branchReference?.sessionId );
 	const sessionSummary = data?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
-	const { command: confirmationCommand, saving: savingConfirmations } = useChatConfirmationCommand(
-		sessionSummary,
-		sessionId ? undefined : siteId
-	);
+	const {
+		command: confirmationCommand,
+		saving: savingConfirmations,
+		enableAutoApproval,
+	} = useChatConfirmationCommand( sessionSummary, sessionId ? undefined : siteId );
 	const ownerSite = sessionId
 		? findAiSessionOwnerSite( sites, sessionSummary )
 		: sites?.find( ( site ) => site.id === siteId );
@@ -143,7 +145,8 @@ function SessionViewContent( {
 		pendingAnswers,
 		queuedPrompts,
 		sendingPrompt,
-		sendWhileWaitingForAnswer,
+		sendingAnswers,
+		questionRequestId,
 		sendMessage: sendSessionMessage,
 		interrupt,
 		answerQuestion,
@@ -208,8 +211,23 @@ function SessionViewContent( {
 	);
 	const waitingForAnswer = pendingQuestions.length > 0;
 	const composerBusy = hasActiveRun || waitingForAnswer;
-	const sendingFromQueue = sendingPrompt && queuedPrompts[ 0 ] === sendingPrompt;
-	const visibleQueuedPrompts = sendingFromQueue ? queuedPrompts.slice( 1 ) : queuedPrompts;
+	const firstSend = ! sessionId ? draft.firstSend : undefined;
+	const failed = ! sessionId ? draft.failedPrompts : undefined;
+	const visibleQueuedPrompts = failed?.length
+		? failed.filter( ( item ) => item.id !== firstSend?.id )
+		: queuedPrompts;
+	const [ editingFirstId, setEditingFirstId ] = useState< string >();
+	const retryFirst = ( item: QueuedPrompt, resume = false ) => {
+		if ( ! firstSend && ! editingFirstId )
+			void sendDraft(
+				item.prompt,
+				{ ...item, turnId: item.id },
+				sessionProvider,
+				currentModel,
+				pinnedThinking,
+				resume
+			);
+	};
 	const resumeQueueAction =
 		! composerBusy && queuedPrompts.length && queuePauseReason
 			? {
@@ -237,7 +255,7 @@ function SessionViewContent( {
 	// in state lets the scroll effects re-run when it appears; a ref can't.
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
-	const { openMessage, revealMessage } = useMessageNavigation( {
+	const { returnToReply, openMessage, revealMessage } = useMessageNavigation( {
 		messageId,
 		sessionId,
 		scrollNode,
@@ -272,41 +290,29 @@ function SessionViewContent( {
 			// replaces it, and leaving it in place would dispatch the stale pick.
 			clearQuestionAnswer( question );
 			setArmedFreeFormQuestion( question );
-			composerRef.current?.focus();
 		},
 		[ clearQuestionAnswer ]
 	);
-	// Picking a listed option supersedes an armed free-form reply for that same
-	// question. Answering a *different* one leaves the arming alone, and
-	// arming again after picking still works, so a pick stays changeable.
-	const answerQuestionFromOption = useCallback(
-		( question: string, label: string ) => {
-			setArmedFreeFormQuestion( ( armed ) => ( armed === question ? null : armed ) );
-			answerQuestion( question, label );
-		},
-		[ answerQuestion ]
-	);
+
 	// The visible question follows the batch's navigation independently of
-	// whether the composer is armed for a free-form answer.
+	// the inline text field.
 	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
+	const [ displayedBatch, setDisplayedBatch ] = useState( pendingQuestions );
+	if ( displayedBatch !== pendingQuestions ) {
+		setDisplayedBatch( pendingQuestions );
+		setShownQuestion( null );
+		setArmedFreeFormQuestion( null );
+	}
 	const targetQuestion =
 		( shownQuestion && pendingQuestionTexts.has( shownQuestion ) ? shownQuestion : null ) ??
 		pendingQuestions.find( ( q ) => typeof pendingAnswers[ q.question ] !== 'string' )?.question ??
 		null;
-	const answerTargetQuestion = useCallback(
-		( answer: string ) => {
-			if ( ! targetQuestion ) {
-				return;
-			}
-			setArmedFreeFormQuestion( null );
-			answerQuestion( targetQuestion, answer );
-			const index = pendingQuestions.findIndex( ( q ) => q.question === targetQuestion );
-			setShownQuestion( pendingQuestions[ index + 1 ]?.question ?? null );
-		},
-		[ answerQuestion, targetQuestion, pendingQuestions ]
+
+	const scrollContent = useMemo(
+		() => [ data, sendingPrompt, firstSend, queuedPrompts ],
+		[ data, sendingPrompt, firstSend, queuedPrompts ]
 	);
-	const scrollContent = useMemo( () => [ data, sendingPrompt ], [ data, sendingPrompt ] );
-	const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
+	const { isScrolledAway, scrollToLatest, prepareSend } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
 		content: scrollContent,
@@ -369,7 +375,6 @@ function SessionViewContent( {
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
-			setArmedFreeFormQuestion( null );
 			if (
 				canAutoStart &&
 				preferences?.autoStartSiteOnChat &&
@@ -379,9 +384,11 @@ function SessionViewContent( {
 			) {
 				startSite( ownerSite.id );
 			}
-			return sendMessage( prompt, attachments );
+			const id = crypto.randomUUID();
+			prepareSend( id );
+			return sendMessage( prompt, { ...attachments, turnId: id } );
 		},
-		[ canAutoStart, isSiteBusy, ownerSite, preferences, sendMessage, startSite ]
+		[ canAutoStart, isSiteBusy, ownerSite, preferences, sendMessage, startSite, prepareSend ]
 	);
 	const composerPlaceholder = ownerSite
 		? sprintf(
@@ -393,7 +400,7 @@ function SessionViewContent( {
 		: undefined;
 
 	// The empty state fades out under the first prompt, then unmounts.
-	const showEmpty = isEmpty && ! queuedPrompts.length;
+	const showEmpty = ! firstSend && isEmpty && ! visibleQueuedPrompts.length;
 	const [ emptySessionId, setEmptySessionId ] = useState( showEmpty ? draftKey : null );
 	if ( showEmpty && emptySessionId !== draftKey ) {
 		setEmptySessionId( draftKey );
@@ -412,6 +419,25 @@ function SessionViewContent( {
 		! notice &&
 		! isOutOfCredits;
 	const sendingQuestionReplies = useRef( new Set< string >() );
+	const replyToMessage = useCallback(
+		( entryId: string, text: string, file?: File ) => {
+			if ( ! sessionId ) return;
+			const selected = window.getSelection();
+			const host =
+				selected?.anchorNode?.parentElement?.closest< HTMLElement >( '[data-message-id]' );
+			const excerpt =
+				! file &&
+				host?.dataset.messageId === entryId &&
+				host.contains( selected?.focusNode ?? null )
+					? selected?.toString().trim() || text
+					: text;
+			composerRef.current?.setReply(
+				{ sessionId, entryId, excerpt: excerpt.slice( 0, 4000 ) },
+				file
+			);
+		},
+		[ sessionId ]
+	);
 	const replyToQuestion = useCallback(
 		( entryId: string, question: string, answer: string, action: 'draft' | 'send' ) => {
 			if ( ! sessionId ) return;
@@ -543,15 +569,33 @@ function SessionViewContent( {
 					) }
 				>
 					<div className={ styles.scrollToLatestWrap }>
+						{ returnToReply && (
+							<Button
+								style={ { pointerEvents: 'auto' } }
+								variant="outline"
+								onClick={ returnToReply }
+							>
+								{ __( 'Return to reply' ) }
+							</Button>
+						) }
 						<IconButton
 							className={ styles.scrollToLatestButton }
 							icon={ isRunning ? <Spinner aria-hidden="true" /> : <ArrowDownIcon /> }
-							label={ __( 'Jump to latest' ) }
+							label={ waitingForAnswer ? __( 'Jump to pending decision' ) : __( 'Jump to latest' ) }
 							variant="outline"
 							shape="round"
 							data-visible={ isScrolledAway || undefined }
 							inert={ ! isScrolledAway }
-							onClick={ scrollToLatest }
+							onClick={ () => {
+								const decision =
+									scrollNode?.querySelector< HTMLElement >( '[data-pending-decision]' );
+								if ( waitingForAnswer && decision ) {
+									decision.scrollIntoView( { block: 'center' } );
+									decision
+										.querySelector< HTMLElement >( 'fieldset[tabindex="-1"]' )
+										?.focus( { preventScroll: true } );
+								} else scrollToLatest();
+							} }
 						/>
 					</div>
 					<Composer
@@ -563,51 +607,73 @@ function SessionViewContent( {
 							visibleQueuedPrompts.length ? (
 								<QueuedPrompts
 									prompts={ visibleQueuedPrompts }
-									onRemove={ removeQueuedPrompt }
-									pauseReason={ queuePauseReason }
-									onResume={ resumeQueueAction?.onClick }
+									onRemove={
+										failed?.length
+											? ( id ) =>
+													updateDraft( { failedPrompts: failed.filter( ( q ) => q.id !== id ) } )
+											: removeQueuedPrompt
+									}
+									pauseReason={ failed?.length ? 'error' : queuePauseReason }
+									onResume={
+										failed?.length && ! firstSend && ! editingFirstId
+											? () => retryFirst( failed[ 0 ], true )
+											: resumeQueueAction?.onClick
+									}
 									waitingForAnswer={ waitingForAnswer }
-									busy={ hasActiveRun }
+									busy={ hasActiveRun || !! firstSend }
 									steeringAvailable={ steeringAvailable }
-									editingId={ editingQueuedPromptId }
+									editingId={ editingFirstId ?? editingQueuedPromptId }
+									locked={ !! firstSend || !! editingFirstId }
 									onEdit={ ( item ) => {
 										if ( ! composerRef.current ) return;
-										editQueuedPrompt( item.id );
+										if ( failed?.length ) setEditingFirstId( item.id );
+										else editQueuedPrompt( item.id );
 										composerRef.current.editDraft( {
 											draft: getQueuedPromptDraft( item ),
 											hasAnnotationComments: item.annotationDraft?.notes.some(
 												( note ) => !! note.comment.trim()
 											),
 											onSave: ( draft ) =>
-												updateQueuedPrompt( updateQueuedPromptDraft( item, draft ) ),
-											onClose: () => finishEditingQueuedPrompt( item.id ),
+												failed?.length
+													? updateDraft( ( current ) => ( {
+															failedPrompts: current.failedPrompts?.map( ( q ) =>
+																q.id === item.id ? updateQueuedPromptDraft( item, draft ) : q
+															),
+													  } ) )
+													: updateQueuedPrompt( updateQueuedPromptDraft( item, draft ) ),
+											onClose: () =>
+												failed?.length
+													? setEditingFirstId( undefined )
+													: finishEditingQueuedPrompt( item.id ),
 										} );
 									} }
 									onReorder={ ( ids ) =>
-										reorderQueuedPrompts( sendingFromQueue ? [ sendingPrompt.id, ...ids ] : ids )
+										failed?.length
+											? updateDraft( {
+													failedPrompts: ids.map( ( id ) => failed.find( ( q ) => q.id === id )! ),
+											  } )
+											: reorderQueuedPrompts( ids )
 									}
 									onSend={ ( item ) =>
-										void sendQueuedPrompt( item ).catch( ( error ) =>
-											toast.error( __( 'Couldn’t send the queued message' ), {
-												description: getErrorMessage( error ),
-											} )
-										)
+										failed?.length
+											? retryFirst( item )
+											: void sendQueuedPrompt( item ).catch( ( error ) =>
+													toast.error( __( 'Couldn’t send the queued message' ), {
+														description: getErrorMessage( error ),
+													} )
+											  )
 									}
 								/>
 							) : undefined
 						}
 						busy={ composerBusy }
-						sendWhileWaitingForAnswer={ sendWhileWaitingForAnswer }
+						startingChat={ !! firstSend }
+						followUpBehavior={ preferences?.followUpBehavior }
 						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
 						onSend={ sendWithAutoStart }
 						onOpenReply={ openMessage }
-						onAnswer={
-							freeFormQuestion && freeFormQuestion === targetQuestion
-								? answerTargetQuestion
-								: undefined
-						}
 						onInterrupt={ interrupt }
 						sessionId={ sessionId }
 						draftKey={ draftKey }
@@ -682,17 +748,32 @@ function SessionViewContent( {
 			}
 		>
 			<div data-chat-transcript className={ clsx( styles.column, styles.conversationSpacing ) }>
-				{ data ? (
+				{ firstSend && ! sessionId ? (
+					<SendingPrompt sendingPrompt={ firstSend } />
+				) : data ? (
 					<Conversation
 						data={ data }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }
 						pendingAnswers={ pendingAnswers }
+						sendingAnswers={ sendingAnswers }
+						questionRequestId={ questionRequestId }
+						liveQuestions={ pendingQuestions }
 						freeFormQuestion={ freeFormQuestion }
 						shownQuestion={ targetQuestion }
-						onShowQuestion={ setShownQuestion }
-						onAnswerQuestion={ answerQuestionFromOption }
+						onShowQuestion={ ( next ) => {
+							setArmedFreeFormQuestion( null );
+							setShownQuestion( next );
+						} }
+						onAnswerQuestion={ answerQuestion }
+						onApproveForChat={
+							enableAutoApproval
+								? async ( question, label ) => {
+										if ( await answerQuestion( question, label ) ) enableAutoApproval();
+								  }
+								: undefined
+						}
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						queuedPrompts={ queuedPrompts }
 						sendingPrompt={ sendingPrompt }
@@ -729,28 +810,7 @@ function SessionViewContent( {
 								: undefined
 						}
 						onOpenReply={ openMessage }
-						onReply={
-							connector.capabilities.messageReplies
-								? ( entryId, text ) => {
-										setArmedFreeFormQuestion( null );
-										const selected = window.getSelection();
-										const host = Array.from(
-											scrollNode?.querySelectorAll< HTMLElement >( '[data-message-id]' ) ?? []
-										).find( ( node ) => node.dataset.messageId === entryId );
-										const excerpt =
-											selected?.anchorNode &&
-											host?.contains( selected.anchorNode ) &&
-											selected.toString().trim()
-												? selected.toString().trim()
-												: text;
-										composerRef.current?.setReply( {
-											sessionId: sessionId!,
-											entryId,
-											excerpt: excerpt.slice( 0, 4000 ),
-										} );
-								  }
-								: undefined
-						}
+						onReply={ connector.capabilities.messageReplies ? replyToMessage : undefined }
 					/>
 				) : null }
 			</div>

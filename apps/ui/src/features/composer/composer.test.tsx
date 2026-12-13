@@ -743,7 +743,7 @@ describe( 'Chat composer', () => {
 		await waitFor( () => expect( composerText( input ) ).toBe( '' ) );
 	} );
 
-	it( 'switches from Stop to Queue while drafting a follow-up and back after submission', async () => {
+	it( 'swaps Stop for the send arrow while drafting and restores it after queuing', async () => {
 		const { input, onSend } = await setup( { busy: true } );
 		expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeEnabled();
 		expect( screen.queryByRole( 'button', { name: 'Queue message' } ) ).not.toBeInTheDocument();
@@ -778,19 +778,24 @@ describe( 'Chat composer', () => {
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
-	it( 'answers a pending question without submitting a prompt while auto-start is on', async () => {
-		const onAnswer = vi.fn();
-		const { input, onSend } = await setup(
-			{ onAnswer },
-			createFakeConnector( {
-				preferences: { autoStartSiteOnChat: true } as never,
-			} )
+	it( 'uses one send arrow for steering and keeps Escape available without losing the draft', async () => {
+		const { input, onSend } = await setup( {
+			busy: true,
+			steeringAvailable: true,
+			followUpBehavior: 'steer',
+		} );
+		setComposerText( input, 'Use this now' );
+		expect(
+			screen.queryByRole( 'button', { name: /^(Stop response|Queue|Queue message|Steer)$/ } )
+		).not.toBeInTheDocument();
+		fireEvent.keyDown( input, { key: 'Escape' } );
+		expect( interrupt ).toHaveBeenCalledOnce();
+		expect( composerText( input ) ).toBe( 'Use this now' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Steer message' } ) );
+		expect( onSend ).toHaveBeenCalledWith(
+			'Use this now',
+			expect.objectContaining( { delivery: 'steer' } )
 		);
-		expect( input ).toHaveAttribute( 'aria-placeholder', 'Your answer' );
-		setComposerText( input, 'Blue' );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
-		expect( onAnswer ).toHaveBeenCalledWith( 'Blue' );
-		expect( onSend ).not.toHaveBeenCalled();
 	} );
 } );
 
@@ -930,26 +935,14 @@ describe( 'Annotation attachments in the composer', () => {
 		}
 	);
 
-	it( 'answers the active question while preserving annotations for the next message', async () => {
-		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
-		saveComposerDraft( 'test', { text: 'Keep my message', attachments: [] } );
+	it( 'queues staged annotations with a draft when steering is unavailable', async () => {
 		stageNote( 'Make the heading shorter' );
-		const onAnswer = vi.fn();
-		const { input, onSend } = await setup( {
-			busy: true,
-			steeringAvailable: true,
-			onAnswer,
-			annotationSiteId: SITE,
-		} );
-		setComposerText( input, 'The page title' );
-		fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
-		await waitFor( () => expect( onAnswer ).toHaveBeenCalledWith( 'The page title' ) );
-		expect( onSend ).not.toHaveBeenCalled();
-		expect( composerText( input ) ).toBe( '' );
-		expect( screen.getByRole( 'listitem', { name: /^1 annotation,/ } ) ).toBeVisible();
-		expect( getSiteAnnotations( SITE ).notes ).toHaveLength( 1 );
+		const { input, onSend } = await setup( { busy: true, annotationSiteId: SITE } );
+		setComposerText( input, 'Also check mobile' );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
+		expect( onSend.mock.calls[ 0 ][ 1 ]?.visualAnnotations?.length ).toBeGreaterThan( 0 );
 	} );
-
 	it.each( [ 'annotation', 'image' ] )(
 		'removes a mixed %s attachment independently',
 		async ( removed ) => {
@@ -1469,22 +1462,13 @@ describe( 'Composer sending', () => {
 		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'answers a pending question with typed text, but still queues skill commands', async () => {
-		const onAnswer = vi.fn();
-		const { input, onSend } = await setup( { busy: true, onAnswer } );
-
-		expect( input ).toHaveAttribute( 'aria-placeholder', 'Your answer' );
-		setComposerText( input, 'Something warmer' );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
-		expect( onAnswer ).toHaveBeenCalledWith( 'Something warmer' );
-		expect( composerText( input ) ).toBe( '' );
-
+	it( 'queues skill commands during work', async () => {
+		const { input, onSend } = await setup( { busy: true } );
 		setComposerText( input, '/annotate' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
 
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
 		expect( onSend.mock.calls[ 0 ][ 0 ] ).toBe( '/annotate' );
-		expect( onAnswer ).toHaveBeenCalledOnce();
 	} );
 } );
 
@@ -1576,8 +1560,47 @@ describe( 'Composer drafts and attachments', () => {
 			expect(
 				container.querySelector( '[role="status"][aria-atomic="true"]' )
 			).toBeEmptyDOMElement();
+			expect( screen.getByRole( 'button', { name: 'Send message' } ) ).toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
+			expect( screen.getByRole( 'button', { name: 'Retry' } ) ).toBeEnabled();
+			fireEvent.click( screen.getByRole( 'button', { name: 'Remove' } ) );
+			expect( screen.getByRole( 'button', { name: 'Send message' } ) ).not.toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
 		}
 	);
+
+	it( 'waits for a failed file to finish retrying and keeps its original position', async () => {
+		const connector = createFakeConnector();
+		const retry = deferred< string >();
+		connector.getFilePath
+			.mockRejectedValueOnce( new Error( 'Upload failed' ) )
+			.mockResolvedValueOnce( '/tmp/second.txt' )
+			.mockReturnValueOnce( retry.promise );
+		const { input, onSend } = await setup( {}, connector );
+		setComposerText( input, 'Review both files' );
+		upload( 'first.txt' );
+		await screen.findByRole( 'button', { name: 'Retry' } );
+		upload( 'second.txt' );
+		await screen.findByRole( 'button', { name: 'Preview second.txt' } );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( onSend ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Retry' } ) );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( onSend ).not.toHaveBeenCalled();
+		await act( async () => retry.resolve( '/tmp/first.txt' ) );
+		await screen.findByRole( 'button', { name: 'Preview first.txt' } );
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( onSend ).toHaveBeenCalledOnce();
+		expect( onSend.mock.calls[ 0 ][ 1 ]?.files?.map( ( file ) => file.name ) ).toEqual( [
+			'first.txt',
+			'second.txt',
+		] );
+	} );
 
 	it( 'cancels a pending file by keyboard and ignores a late result', async () => {
 		const connector = createFakeConnector();

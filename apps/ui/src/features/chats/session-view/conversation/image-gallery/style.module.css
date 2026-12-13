@@ -1,0 +1,164 @@
+.gallery {
+	width: min( 100%, 420px );
+	position: relative;
+}
+.gallery[data-compact] {
+	width: min( 100%, 144px );
+}
+.gallery[data-multiple] {
+	padding: var( --space-4 ) var( --space-3 ) var( --space-2 );
+}
+.stack {
+	position: relative;
+	display: grid;
+	width: 100%;
+	height: clamp( 144px, 48cqw, 300px );
+	cursor: zoom-in;
+	isolation: isolate;
+	border-radius: var( --radius-lg );
+	padding: 0;
+	border: none;
+	background: transparent;
+}
+.gallery[data-compact] .stack {
+	height: 112px;
+}
+.card {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	background: var( --muted );
+	border-radius: inherit;
+	overflow: hidden;
+	box-shadow: var( --shadow-raised );
+	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+	transition: transform var( --motion-duration-feedback ) ease;
+}
+.card img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: top;
+}
+.card:nth-child( 2 ) {
+	transform: translate( -2%, -3% ) rotate( -3deg );
+	z-index: -1;
+}
+.card:nth-child( 3 ) {
+	transform: translate( 2%, -3% ) rotate( 3deg );
+	z-index: -2;
+}
+.stack:is( :hover, :focus-visible ) .card:nth-child( 2 ) {
+	transform: translate( -4%, -5% ) rotate( -5deg );
+}
+.stack:is( :hover, :focus-visible ) .card:nth-child( 3 ) {
+	transform: translate( 4%, -5% ) rotate( 5deg );
+}
+.viewer {
+	width: 100%;
+	max-width: none;
+	height: 100dvh;
+	max-height: none;
+	grid-template-rows: auto minmax( 0, 1fr ) auto;
+	padding: var( --space-3 );
+	gap: var( --space-2 );
+	overflow: hidden;
+	background-color: color-mix( in srgb, var( --background ) 92%, transparent );
+	backdrop-filter: blur( 20px );
+	border-radius: 0;
+	box-shadow: none;
+}
+.tools,
+.navigation {
+	display: flex;
+	gap: var( --space-1 );
+	align-items: center;
+}
+.tools {
+	justify-content: flex-end;
+}
+.navigation {
+	justify-content: center;
+	font-size: var( --text-sm );
+	color: var( --muted-foreground );
+	font-variant-numeric: tabular-nums;
+}
+.name {
+	flex: 1;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	padding-inline-start: var( --space-2 );
+}
+.artwork {
+	container-type: size;
+	overflow: auto;
+	display: flex;
+	touch-action: pan-y;
+}
+.artwork > * {
+	margin: auto;
+}
+.photo {
+	composes: control from '@studio/ds/focus.module.css';
+	flex: none;
+	max-width: none;
+	cursor: zoom-in;
+	border-radius: var( --radius-md );
+	box-shadow: var( --shadow-md );
+}
+.photo img {
+	display: block;
+	max-width: 100cqw;
+	max-height: 100cqh;
+	border-radius: inherit;
+}
+.artwork[data-zoom] {
+	touch-action: auto;
+}
+.artwork[data-zoom] .photo {
+	cursor: zoom-out;
+}
+.artwork[data-zoom] img {
+	width: 100%;
+	max-width: none;
+	max-height: none;
+}
+@media ( prefers-reduced-motion: reduce ) {
+	.card {
+		transition: none;
+	}
+}
+
+.gallery:has( [data-highlighted] ) .stack {
+	outline: var( --focus-width ) solid var( --ring );
+}
+
+.card:nth-child( n + 4 ) {
+	z-index: -3;
+}
+.gallery[data-inline] {
+	flex: none;
+	width: var( --control-size );
+	padding: var( --space-1 );
+}
+.gallery[data-inline] .stack {
+	height: var( --space-5 );
+	width: var( --space-5 );
+	border-radius: var( --radius-sm );
+}
+.gallery[data-inline] .card:nth-child( 2 ) {
+	transform: translateX( -12% ) rotate( -9deg );
+}
+.gallery[data-inline] .card:nth-child( 3 ) {
+	transform: translateX( 12% ) rotate( 9deg );
+}
+.gallery .card[data-highlighted] {
+	z-index: 1;
+	transform: none;
+}

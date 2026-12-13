@@ -164,6 +164,7 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliExternallyManaged: false,
 	showRecentChats: true,
 	confirmChatArchive: true,
+	followUpBehavior: 'queue',
 	previewToolbar: [ ...DEFAULT_PREVIEW_TOOLBAR ],
 	agentAutoMode: false,
 } );

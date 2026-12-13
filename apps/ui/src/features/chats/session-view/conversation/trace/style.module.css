@@ -71,3 +71,8 @@
 .activityDetails[data-first] {
 	padding-block-start: 0;
 }
+
+.activityContent[data-steer]:not( [data-joined-above] ),
+.activityContent[data-steer] + .activityContent:not( [data-steer] ) {
+	margin-block-start: var( --chat-turn-gap );
+}

@@ -1,6 +1,6 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	loadedSession,
 	renderConversation,
@@ -60,7 +60,7 @@ it( 'shows image notes without a redundant label and keeps actual element refere
 } );
 
 describe( 'Conversation copy buttons', () => {
-	it( 'copies the last message from each speaker, including every part of an assistant reply', async () => {
+	it( 'copies each message from each speaker, including every part of an assistant reply', async () => {
 		const { connector } = renderConversation(
 			loadedSession( [
 				promptEntry( 'Hello there' ),
@@ -72,16 +72,16 @@ describe( 'Conversation copy buttons', () => {
 
 		expect( screen.queryByRole( 'button', { name: /^Worked/ } ) ).not.toBeInTheDocument();
 		const buttons = screen.getAllByRole( 'button', { name: 'Copy message' } );
-		expect( buttons ).toHaveLength( 2 );
-		fireEvent.click( buttons[ 0 ] );
+		expect( buttons ).toHaveLength( 4 );
+		fireEvent.click( buttons[ 1 ] );
 		await waitFor( () => expect( connector.copyText ).toHaveBeenCalledWith( 'One more thing' ) );
 		await waitFor( () =>
-			expect( within( buttons[ 0 ].parentElement! ).getByRole( 'status' ) ).toHaveTextContent(
+			expect( within( buttons[ 1 ].parentElement! ).getByRole( 'status' ) ).toHaveTextContent(
 				'Copied'
 			)
 		);
 		expect( screen.queryByRole( 'tooltip' ) ).not.toBeInTheDocument();
-		fireEvent.click( buttons[ 1 ] );
+		fireEvent.click( buttons[ 3 ] );
 		await waitFor( () =>
 			expect( connector.copyText ).toHaveBeenCalledWith( 'First part.\n\nSecond part.' )
 		);
@@ -587,10 +587,47 @@ it.each( [
 		if ( following === 'working' ) {
 			const update = screen.getByText( 'Checking the theme.' ).closest( '[data-message-id]' );
 			expect( update ).toBeVisible();
-			expect( update?.querySelector( 'button' ) ).toBeNull();
+			expect( update ).not.toHaveAttribute( 'data-actions-visible' );
 		}
 		const visible = view.container.querySelectorAll( '[data-actions-visible]' );
 		expect( visible ).toHaveLength( expected ? 1 : 0 );
 		if ( expected ) expect( visible[ 0 ] ).toHaveTextContent( expected );
 	}
 );
+
+it( 'navigates an image stack by keyboard and replies with only the chosen image', async () => {
+	const onReply = vi.fn();
+	const entry = promptEntry( 'Two views' );
+	const attachments = [ 'desktop.png', 'mobile.png' ].map( ( name ) => ( {
+		kind: 'image',
+		name,
+		previewDataUrl: 'data:image/png;base64,eA==',
+	} ) );
+	renderConversation(
+		loadedSession( [
+			{
+				...entry,
+				data: { source: 'prompt', text: 'Two views', attachments },
+			} as unknown as SessionEntry,
+		] ),
+		{ onReply }
+	);
+	const stack = screen.getByRole( 'button', { name: 'View 2 images' } );
+	expect( stack ).not.toHaveTextContent( '2' );
+	fireEvent.click( stack );
+	const dialog = await screen.findByRole( 'dialog', { name: 'desktop.png' } );
+	expect( within( dialog ).queryByText( 'desktop.png' ) ).not.toBeInTheDocument();
+	expect( within( dialog ).getByRole( 'button', { name: 'Save image' } ) ).toBeVisible();
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Zoom in' } ) );
+	expect( within( dialog ).getByRole( 'button', { name: 'Zoom out' } ) ).toBeVisible();
+	fireEvent.keyDown( dialog, { key: 'ArrowRight' } );
+	expect( within( dialog ).getByRole( 'img', { name: 'mobile.png' } ) ).toBeVisible();
+	expect( dialog ).toHaveTextContent( '2 / 2' );
+	expect( within( dialog ).getByRole( 'button', { name: 'Zoom in' } ) ).toBeVisible();
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Reply with image' } ) );
+	expect( onReply ).toHaveBeenCalledExactlyOnceWith(
+		entry.id + ':images:0-1',
+		'mobile.png',
+		expect.objectContaining( { name: 'mobile.png', type: 'image/png' } )
+	);
+} );

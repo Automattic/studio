@@ -260,6 +260,7 @@ export function getSettingCommands( {
 	hasAiModels,
 	sessionConfirmations,
 	chatArchivePreference,
+	followUpPreference,
 	localMachine,
 	loopbackSignIn,
 	globalSkills,
@@ -274,6 +275,7 @@ export function getSettingCommands( {
 	hasAiModels?: boolean;
 	sessionConfirmations?: boolean;
 	chatArchivePreference?: boolean;
+	followUpPreference?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	globalSkills?: boolean;
@@ -291,6 +293,7 @@ export function getSettingCommands( {
 		hasAiModels,
 		sessionConfirmations,
 		chatArchivePreference,
+		followUpPreference,
 		localMachine,
 		loopbackSignIn,
 		globalSkills,

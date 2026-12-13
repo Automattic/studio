@@ -27,6 +27,8 @@ interface ToolImageContent {
 type ToolContent = ToolTextContent | ToolImageContent;
 
 export interface ToolResult {
+	// End the turn when every tool in the batch asks to stop.
+	terminate?: boolean;
 	content: ToolContent[];
 	studioArtifacts?: StudioChatArtifactWidgetDraft[];
 	// Data for the host's MCP App, kept out of the model's context. Not
@@ -227,7 +229,11 @@ export function bindTool< TProps extends TProperties >(
 				result.details || result.studioArtifacts?.length || result.pending
 					? { ...result.details, studioArtifacts: result.studioArtifacts, pending: result.pending }
 					: undefined;
-			return { content: result.content, details };
+			return {
+				content: result.content,
+				details,
+				...( result.terminate ? { terminate: true } : {} ),
+			};
 		},
 	};
 }

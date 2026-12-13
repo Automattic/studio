@@ -45,35 +45,6 @@
 	gap: var( --space-1 );
 }
 
-.mediaArtifactImage {
-	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
-	position: relative;
-	max-width: 100%;
-	border-radius: var( --radius-md );
-}
-
-.mediaArtifactImage img {
-	display: block;
-	width: 100%;
-	border-radius: inherit;
-}
-
-.saveImage {
-	--button-background: var( --background );
-
-	position: absolute;
-	inset-block-start: var( --space-2 );
-	inset-inline-end: var( --space-2 );
-	z-index: 1;
-	opacity: 0;
-	transition: opacity var( --motion-duration-feedback ) ease;
-}
-
-.mediaArtifactImage:hover .saveImage,
-.saveImage:focus-visible {
-	opacity: 1;
-}
-
 .marker {
 	min-height: 16px;
 	color: var( --muted-foreground );

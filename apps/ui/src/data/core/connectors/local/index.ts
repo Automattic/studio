@@ -1075,10 +1075,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		async interruptAgentRun( runId ) {
 			await api( `/runs/${ encodeURIComponent( runId ) }/interrupt`, { method: 'POST' } );
 		},
-		async answerAgentQuestion( runId, answers ) {
+		async answerAgentQuestion( runId, answers, questionRequestId ) {
 			await api( `/runs/${ encodeURIComponent( runId ) }/answer`, {
 				method: 'POST',
-				body: JSON.stringify( { answers } ),
+				body: JSON.stringify( { answers, questionRequestId } ),
 			} );
 		},
 		onAgentEvent( listener ) {

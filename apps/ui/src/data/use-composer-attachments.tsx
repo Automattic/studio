@@ -32,12 +32,16 @@ export type PendingAttachment = {
 
 export function useComposerAttachments(
 	initialAttachments: ComposerAttachment[] = [],
-	onError?: () => void
+	{ onError, retainFailures = false }: { onError?: () => void; retainFailures?: boolean } = {}
 ) {
 	const connector = useConnector();
 	const [ pendingAttachments, setPendingAttachments ] = useState< PendingAttachment[] >( [] );
 	const [ completion, setCompletion ] = useState< 'ready' | 'cancelled' | null >( null );
 	const nextAttachmentId = useRef( 0 );
+	const [ failures, setFailures ] = useState<
+		{ id: number; source: File | string; reason: string }[]
+	>( [] );
+	const order = useRef( new Map< string, number >() );
 
 	const [ error, setErrorMessage ] = useState< string | null >( null );
 	const setError = useCallback(
@@ -59,6 +63,10 @@ export function useComposerAttachments(
 		(
 			items: ComposerAttachment[] | ( ( current: ComposerAttachment[] ) => ComposerAttachment[] )
 		) => {
+			if ( typeof items !== 'function' ) {
+				setFailures( [] );
+				order.current.clear();
+			}
 			setError( null );
 			setCompletion( null );
 			setTrackedAttachments(
@@ -76,7 +84,12 @@ export function useComposerAttachments(
 	// `reserved` attachments travel in the same message from elsewhere, so they
 	// count against the limits without joining this list.
 	const attachFile = useCallback(
-		async ( source: File | string, signal: AbortSignal, reserved: ComposerAttachment[] ) => {
+		async (
+			source: File | string,
+			signal: AbortSignal,
+			reserved: ComposerAttachment[],
+			id: number
+		) => {
 			const messages = {
 				imageTooLarge: __( 'Images must be 5 MB or smaller' ),
 				imageReadFailed: __( 'Failed to read the attached image' ),
@@ -126,17 +139,28 @@ export function useComposerAttachments(
 
 			const existing = [ ...reserved, ...attachmentsRef.current ];
 			const merged = mergeComposerAttachments( existing, prepared.attachments, messages );
-			setTrackedAttachments( merged.attachments.slice( reserved.length ) );
+			for ( const entry of prepared.attachments ) order.current.set( entry.id, id );
+			setTrackedAttachments(
+				merged.attachments
+					.slice( reserved.length )
+					.sort(
+						( a, b ) => ( order.current.get( a.id ) ?? -1 ) - ( order.current.get( b.id ) ?? -1 )
+					)
+			);
 			return merged.error;
 		},
 		[ connector, setTrackedAttachments ]
 	);
 
 	const attach = useCallback(
-		async ( sources: ( File | string )[], reserved: ComposerAttachment[] = [] ) => {
+		async (
+			sources: ( File | string )[],
+			reserved: ComposerAttachment[] = [],
+			retryId?: number
+		) => {
 			if ( ! sources.length ) return;
 			const queue = sources.map( ( source ) => {
-				const id = nextAttachmentId.current++;
+				const id = retryId ?? nextAttachmentId.current++;
 				const controller = new AbortController();
 				const finish = () =>
 					setPendingAttachments( ( pending ) => pending.filter( ( item ) => item.id !== id ) );
@@ -164,12 +188,20 @@ export function useComposerAttachments(
 
 			// Show the whole selection immediately, but apply attachment limits in selection order.
 			const errors = new Set< string >();
-			for ( const { source, signal, finish } of queue ) {
+			for ( const { item, source, signal, finish } of queue ) {
 				if ( signal.aborted ) continue;
 				try {
-					const failure = await attachFile( source, signal, reserved );
+					const failure = await attachFile( source, signal, reserved, item.id ).catch( () =>
+						__( 'This file could not be attached' )
+					);
 					if ( signal.aborted ) continue;
 					if ( failure ) {
+						if ( retainFailures ) {
+							setFailures( ( current ) => [
+								...current,
+								{ id: item.id, source, reason: failure },
+							] );
+						}
 						errors.add( failure );
 						setError( [ ...errors ].join( ' ' ) );
 					} else {
@@ -180,7 +212,7 @@ export function useComposerAttachments(
 				}
 			}
 		},
-		[ attachFile, setError ]
+		[ attachFile, retainFailures, setError ]
 	);
 
 	const addFiles = useCallback(
@@ -205,14 +237,29 @@ export function useComposerAttachments(
 	const getAttachmentStatus = () => {
 		if ( pendingAttachments.length > 1 ) return __( 'Attaching files…' );
 		if ( pendingAttachments.length ) return __( 'Attaching file…' );
-		if ( error ) return '';
+		if ( failures.length || error ) return '';
 		if ( completion === 'ready' ) return __( 'Attachments ready' );
 		if ( completion === 'cancelled' ) return __( 'Attachment canceled' );
 		return '';
 	};
 
 	return {
-		error,
+		failedAttachments: failures.map( ( { source, id } ) => {
+			const remove = () => {
+				setError( null );
+				setFailures( ( current ) => current.filter( ( f ) => f.id !== id ) );
+			};
+			return {
+				id,
+				name: typeof source === 'string' ? __( 'Image' ) : source.name,
+				remove,
+				retry: () => {
+					remove();
+					void attach( [ source ], [], id );
+				},
+			};
+		} ),
+		error: failures[ 0 ]?.reason ?? error,
 		setError,
 		attachments,
 		addFiles,

@@ -8,8 +8,7 @@ export interface AgentRunStore {
 	startRun: ( sessionId: string, prompt: string, options?: SendMessageOptions ) => Promise< void >;
 	startQueuedPrompt: ( sessionId: string, item: QueuedPrompt ) => Promise< void >;
 	interrupt: ( sessionId: string ) => Promise< void >;
-	answerQuestion: ( sessionId: string, question: string, answer: string ) => void;
-	dismissUnansweredQuestions: ( sessionId: string ) => Promise< void >;
+	answerQuestion: ( sessionId: string, question: string, answer: string ) => Promise< boolean >;
 	clearQuestionAnswer: ( sessionId: string, question: string ) => void;
 	// Ends any run the agent no longer has: one whose end was never reported.
 	syncActiveRuns: () => Promise< void >;

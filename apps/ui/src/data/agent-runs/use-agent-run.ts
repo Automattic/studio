@@ -7,7 +7,6 @@ import { useAgentRunStore } from './context';
 import {
 	hasUnansweredQuestion,
 	initialAgentRunState,
-	type AgentRunState,
 	type PendingQuestion,
 	type QueuedPrompt,
 	type QueuePauseReason,
@@ -37,7 +36,8 @@ interface LiveAgentEvents {
 	// the head auto-dispatches when the current run ends.
 	queuedPrompts: QueuedPrompt[];
 	sendingPrompt?: QueuedPrompt;
-	sendWhileWaitingForAnswer: boolean;
+	sendingAnswers: boolean;
+	questionRequestId?: string;
 	queuePauseReason: QueuePauseReason | null;
 	editingQueuedPromptId?: string;
 	editQueuedPrompt: ( id: string ) => void;
@@ -49,7 +49,8 @@ interface LiveAgentEvents {
 	sendQueuedPrompt: ( prompt: QueuedPrompt ) => Promise< void >;
 	sendMessage: ( prompt: string, options?: SendMessageOptions ) => Promise< void >;
 	interrupt: () => Promise< void >;
-	answerQuestion: ( question: string, answer: string ) => void;
+	// True only when the host accepted the completed batch.
+	answerQuestion: ( question: string, answer: string ) => Promise< boolean >;
 	clearQuestionAnswer: ( question: string ) => void;
 	removeQueuedPrompt: ( id: string ) => void;
 }
@@ -58,16 +59,6 @@ type SiteAgentActivity = 'idle' | 'working' | 'pending-question';
 
 function newId(): string {
 	return crypto.randomUUID();
-}
-
-function canSendWhileWaitingForAnswer( state: AgentRunState ) {
-	return (
-		hasUnansweredQuestion( state ) &&
-		! state.isInterrupting &&
-		! state.queuedPrompts.length &&
-		! state.queuePauseReason &&
-		! state.queueSubmissionId
-	);
 }
 
 export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
@@ -80,7 +71,7 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		reconcileQueue,
 		interrupt: interruptRun,
 		answerQuestion: answerRunQuestion,
-		dismissUnansweredQuestions,
+
 		clearQuestionAnswer: clearRunQuestionAnswer,
 		syncActiveRuns,
 	} = useAgentRunStore();
@@ -99,13 +90,14 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			}
 			const live = stateStore.getState()[ sessionId ] ?? initialAgentRunState;
 			// A message held behind a run is the first sign the run may be over without saying so.
-			if ( live.runId ) void syncActiveRuns();
+			if ( live.runId && ! live.pendingQuestions.length ) void syncActiveRuns();
 			if (
 				connector.steerAgentRun &&
 				options.delivery === 'steer' &&
 				live.phase === 'running' &&
 				live.runId &&
 				! live.isInterrupting &&
+				! live.sendingAnswers &&
 				! live.pendingQuestions.length
 			) {
 				const item: QueuedPrompt = {
@@ -124,12 +116,19 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				void connector
 					.steerAgentRun( live.runId, item.id, { ...payload, prompt } )
 					.then( ( delivered ) => {
-						dispatchSession(
-							sessionId,
-							delivered
-								? { type: 'queue_remove', id: item.id }
-								: { type: 'queue_update', prompt: { ...item, pendingDelivery: false } }
-						);
+						// A transport acknowledgement can beat the ordered transcript event.
+						if (
+							! delivered &&
+							stateStore.getState()[ sessionId ]?.queuedPrompts.includes( item )
+						) {
+							toast.info(
+								__( 'The agent couldn’t take the correction. It will stay in the queue.' )
+							);
+							dispatchSession( sessionId, {
+								type: 'queue_update',
+								prompt: { ...item, pendingDelivery: false },
+							} );
+						}
 					} )
 					.catch( () => {
 						const queued = stateStore.getState()[ sessionId ]?.queuedPrompts;
@@ -151,41 +150,25 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 					...options,
 					id,
 					prompt,
-					showInTranscript: canSendWhileWaitingForAnswer( live ),
 				};
 				dispatchSession( sessionId, {
 					type: previous ? 'queue_update' : 'queue_append',
 					prompt: item,
 				} );
-				if ( ! item.showInTranscript ) {
-					return;
-				}
-				try {
-					await dismissUnansweredQuestions( sessionId );
-				} catch {
-					// Delivery failed, but the queue can retain the message while the
-					// composer keeps any draft the user has started in the meantime.
-					if ( stateStore.getState()[ sessionId ]?.queuedPrompts.includes( item ) ) {
-						dispatchSession( sessionId, { type: 'queue_pause', reason: 'error' } );
-						dispatchSession( sessionId, {
-							type: 'queue_update',
-							prompt: { ...item, showInTranscript: false },
-						} );
-					}
-				}
 				return;
 			}
-			await startRun( sessionId, prompt, options );
+			const id = options.turnId ?? newId();
+			try {
+				await startRun( sessionId, prompt, { ...options, turnId: id } );
+			} catch {
+				dispatchSession( sessionId, {
+					type: 'queue_restore',
+					prompt: { ...options, id, prompt },
+					index: 0,
+				} );
+			}
 		},
-		[
-			connector,
-			dispatchSession,
-			dismissUnansweredQuestions,
-			stateStore,
-			sessionId,
-			startRun,
-			syncActiveRuns,
-		]
+		[ connector, dispatchSession, stateStore, sessionId, startRun, syncActiveRuns ]
 	);
 
 	const interrupt = useCallback( async () => {
@@ -196,13 +179,15 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 	}, [ interruptRun, sessionId ] );
 
 	const answerQuestion = useCallback(
-		( question: string, answer: string ) => {
-			if ( ! sessionId ) {
-				return;
-			}
-			answerRunQuestion( sessionId, question, answer );
+		async ( question: string, answer: string ) => {
+			if (
+				! sessionId ||
+				stateStore.getState()[ sessionId ]?.pendingQuestions !== pendingQuestions
+			)
+				return false;
+			return answerRunQuestion( sessionId, question, answer );
 		},
-		[ answerRunQuestion, sessionId ]
+		[ answerRunQuestion, sessionId, stateStore, pendingQuestions ]
 	);
 
 	const clearQuestionAnswer = useCallback(
@@ -233,12 +218,9 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		pendingQuestions,
 		pendingAnswers,
 		queuedPrompts,
-		sendingPrompt:
-			state.sendingPrompt ??
-			( ! state.queuePauseReason && queuedPrompts[ 0 ]?.showInTranscript
-				? queuedPrompts[ 0 ]
-				: undefined ),
-		sendWhileWaitingForAnswer: canSendWhileWaitingForAnswer( state ),
+		sendingPrompt: state.sendingPrompt,
+		sendingAnswers: !! state.sendingAnswers,
+		questionRequestId: state.questionRequestId,
 		queuePauseReason: state.queuePauseReason,
 		editingQueuedPromptId: state.editingQueuedPromptId,
 		editQueuedPrompt: ( id ) => {
@@ -252,6 +234,7 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			phase === 'running' &&
 			!! state.runId &&
 			! isInterrupting &&
+			! state.sendingAnswers &&
 			! pendingQuestions.length,
 		resumeQueue: () => {
 			if ( ! sessionId ) return;
@@ -285,7 +268,12 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			)
 				return;
 			if ( live.phase === 'idle' ) {
-				if ( await reconcileQueue( sessionId ) ) await startQueuedPrompt( sessionId, item );
+				if ( await reconcileQueue( sessionId ) ) {
+					const { queuedPrompts: remaining } =
+						stateStore.getState()[ sessionId ] ?? initialAgentRunState;
+					const current = remaining.find( ( q ) => q.id === item.id );
+					if ( current ) await startQueuedPrompt( sessionId, current );
+				}
 			} else {
 				await sendMessage( item.prompt, { ...item, turnId: item.id, delivery: 'steer' } );
 			}

@@ -15,14 +15,15 @@
 	color: var( --muted-foreground );
 }
 
-.root .status {
-	min-height: var( --text-xs--line-height );
-	padding-block-start: var( --space-1 );
+.recovery {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
 	padding-inline-start: var( --queue-leading-width );
+	font-size: var( --text-xs );
 }
-
 .scroll {
-	max-height: min( 240px, 30dvh );
+	max-height: min( calc( 3 * var( --control-size ) ), 30dvh );
 	overflow-y: auto;
 	overflow-x: hidden;
 	color: var( --foreground );
@@ -157,4 +158,8 @@
 }
 .steerIcon {
 	rotate: 180deg;
+}
+.delivery {
+	font-size: var( --text-xs );
+	color: var( --muted-foreground );
 }

@@ -19,7 +19,7 @@ import { clsx } from 'clsx';
 import { useState, type ReactNode, type Ref } from 'react';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import { getImageFilename, SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
-import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
+import { ImageViewer } from '../image-gallery';
 import bubbleStyles from '@/features/chats/session-view/conversation/bubble.module.css';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
 import styles from './style.module.css';
@@ -111,7 +111,7 @@ export function AgentQuestion( {
 				tabIndex={ tabIndex }
 				variant="message"
 				multiple={ multiSelect }
-				shortcuts={ isInteractive }
+				shortcuts={ isInteractive && ! freeFormActive }
 				disabled={ inactive }
 				className={ styles.questionnaire }
 			>
@@ -131,6 +131,7 @@ export function AgentQuestion( {
 						) : null }
 						<QuestionnaireChoices layout={ hasImages ? 'grid' : 'list' }>
 							{ options.map( ( option, index ) => {
+								if ( answered && ! displayedSelection.includes( option.label ) ) return null;
 								const isOwnFreeForm = option.label === ownFreeFormLabel;
 								const checked =
 									isInteractive && isOwnFreeForm
@@ -140,6 +141,7 @@ export function AgentQuestion( {
 									<QuestionnaireChoice
 										key={ index }
 										label={ option.label }
+										description={ ( isInteractive && option.description ) || undefined }
 										shortcut={ letter( index ) }
 										disabled={ ! isInteractive }
 										checked={ checked }
@@ -167,7 +169,8 @@ export function AgentQuestion( {
 							} ) }
 						</QuestionnaireChoices>
 						{ isInteractive && hasImages ? (
-							<QuestionOptionViewer
+							<ImageViewer
+								showLabel
 								options={ viewable }
 								index={ viewing }
 								onIndexChange={ setViewing }

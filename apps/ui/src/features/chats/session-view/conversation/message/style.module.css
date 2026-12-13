@@ -108,13 +108,9 @@
 }
 
 .userImageAttachment {
-	composes: attachmentThumbnail from '@studio/ds/theme/recipes.module.css';
+	max-width: 100%;
+	width: 144px;
 }
-
-.userImageAttachmentContent {
-	composes: attachmentThumbnailImage from '@studio/ds/theme/recipes.module.css';
-}
-
 .userAttachment {
 	max-width: min( 100%, 80cqw, 240px );
 }

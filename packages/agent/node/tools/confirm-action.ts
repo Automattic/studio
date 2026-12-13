@@ -24,7 +24,10 @@ const WHEN_TO_ASK_IN_AUTO =
 // judgment to what could do grave harm.
 export function createConfirmActionTool(
 	onAskUser: AskUserHandler,
-	{ autoMode }: { autoMode: boolean }
+	{
+		autoMode,
+		declinedActions = new Set< string >(),
+	}: { autoMode: boolean; declinedActions?: Set< string > }
 ): StudioToolDefinition {
 	return defineTool(
 		'confirm_action',
@@ -43,18 +46,29 @@ export function createConfirmActionTool(
 			} ),
 		},
 		async ( args ) => {
+			const key = JSON.stringify( [ args.action, args.details ] );
+			if ( declinedActions.has( key ) ) {
+				return {
+					...textResult( 'Not approved. The user already declined this action.' ),
+					terminate: true,
+				};
+			}
 			const approve = __( 'Approve' );
+			const decline = __( 'Decline' );
 			const answers = await onAskUser( [
 				{
 					question: args.action,
 					options: [
 						{ label: approve, description: '' },
-						{ label: __( 'Decline' ), description: '' },
+						{ label: decline, description: '' },
 					],
 					confirmation: { details: args.details },
 				},
 			] );
 			const answer = answers[ args.action ];
+			if ( answer === decline ) {
+				declinedActions.add( key );
+			}
 			return textResult(
 				answer === approve
 					? 'Approved.'

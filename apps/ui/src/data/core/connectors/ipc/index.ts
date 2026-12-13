@@ -723,8 +723,8 @@ export function createIpcConnector(): Connector {
 			await ipcApi.interruptAiAgentRun( runId );
 		},
 
-		async answerAgentQuestion( runId, answers ) {
-			await ipcApi.answerAiAgentQuestion( runId, answers );
+		async answerAgentQuestion( ...args ) {
+			await ipcApi.answerAiAgentQuestion( ...args );
 		},
 
 		onAgentEvent( listener ) {

@@ -340,46 +340,27 @@ function PreferencesPanel( {
 					</SettingsRow>
 				) }
 			</SettingsGroup>
-			{ ( showSiteConfirmations || data.confirmChatArchive !== undefined ) && (
-				<SettingsGroup title={ __( 'Chat' ) }>
-					{ showSiteConfirmations && (
-						<SettingsRow
-							settingId="site-confirmations"
-							title={ confirmationLabel }
-							description={ __( 'Controls when WordPress Studio asks for approval.' ) }
-						>
-							<SettingsSelect
-								label={ confirmationLabel }
-								value={ data.agentAutoMode ? 'skip' : 'ask' }
-								options={ ( [ 'ask', 'skip' ] as const ).map( ( value ) => {
-									const {
-										label,
-										description,
-										icon: Icon,
-									} = getSiteConfirmationOption( value === 'skip' );
-									return { value, label, description, icon: <Icon /> };
-								} ) }
-								onChange={ ( value ) => onChange( { agentAutoMode: value === 'skip' } ) }
-							/>
-						</SettingsRow>
-					) }
-					{ data.confirmChatArchive !== undefined && (
-						<SettingsRow
-							settingId="confirm-chat-archive"
-							title={ __( 'Confirm before archiving chats' ) }
-						>
-							<SettingsToggle
-								label={ __( 'Confirm before archiving chats' ) }
-								checked={ data.confirmChatArchive }
-								onChange={ ( confirmChatArchive ) => onChange( { confirmChatArchive } ) }
-							/>
-						</SettingsRow>
-					) }
-				</SettingsGroup>
-			) }
-			<SidebarSettings />
-			<SettingsGroup title={ __( 'Interface' ) }>
+
+			<SettingsGroup title={ __( 'Chat' ) }>
+				{ connector.steerAgentRun && data.followUpBehavior !== undefined && (
+					<SettingsRow
+						settingId="follow-up-behavior"
+						title={ __( 'While the agent is working' ) }
+						description={ __( 'Queue a new task or steer the current one.' ) }
+					>
+						<SettingsSelect
+							label={ __( 'While the agent is working' ) }
+							value={ data.followUpBehavior }
+							options={ [
+								{ value: 'queue' as const, label: __( 'Queue' ) },
+								{ value: 'steer' as const, label: __( 'Steer' ) },
+							] }
+							onChange={ ( followUpBehavior ) => onChange( { followUpBehavior } ) }
+						/>
+					</SettingsRow>
+				) }
 				<SettingsRow
+					settingId="batch-notes"
 					title={ __( 'Send annotations together' ) }
 					description={ __( 'Annotations stay in the composer until you send them.' ) }
 				>
@@ -389,7 +370,42 @@ function PreferencesPanel( {
 						onChange={ ( batchAnnotations ) => onChange( { batchAnnotations } ) }
 					/>
 				</SettingsRow>
-
+				{ showSiteConfirmations && (
+					<SettingsRow
+						settingId="site-confirmations"
+						title={ confirmationLabel }
+						description={ __( 'Controls when WordPress Studio asks for approval.' ) }
+					>
+						<SettingsSelect
+							label={ confirmationLabel }
+							value={ data.agentAutoMode ? 'skip' : 'ask' }
+							options={ ( [ 'ask', 'skip' ] as const ).map( ( value ) => {
+								const {
+									label,
+									description,
+									icon: Icon,
+								} = getSiteConfirmationOption( value === 'skip' );
+								return { value, label, description, icon: <Icon /> };
+							} ) }
+							onChange={ ( value ) => onChange( { agentAutoMode: value === 'skip' } ) }
+						/>
+					</SettingsRow>
+				) }
+				{ data.confirmChatArchive !== undefined && (
+					<SettingsRow
+						settingId="confirm-chat-archive"
+						title={ __( 'Confirm before archiving chats' ) }
+					>
+						<SettingsToggle
+							label={ __( 'Confirm before archiving chats' ) }
+							checked={ data.confirmChatArchive }
+							onChange={ ( confirmChatArchive ) => onChange( { confirmChatArchive } ) }
+						/>
+					</SettingsRow>
+				) }
+			</SettingsGroup>
+			<SidebarSettings />
+			<SettingsGroup title={ __( 'Interface' ) }>
 				<SettingsRow
 					title={ __( 'Hide WordPress admin bar by default' ) }
 					description={ __( 'Change this for individual local sites in Browser options.' ) }

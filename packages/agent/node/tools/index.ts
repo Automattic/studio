@@ -166,12 +166,14 @@ export function resolveConversationTools(
 	host: StudioAgentHost,
 	{
 		onAskUser,
+		declinedActions,
 		autoMode = false,
 		tracks,
 		userSkills,
 		...options
 	}: Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' | 'liveSite' > & {
 		onAskUser?: AskUserHandler;
+		declinedActions?: Set< string >;
 		// The user's Auto setting, which narrows what confirm_action asks about.
 		autoMode?: boolean;
 		tracks: DesignTracksContext;
@@ -186,7 +188,7 @@ export function resolveConversationTools(
 		...( onAskUser
 			? [
 					bindTool( createAskUserQuestionTool( onAskUser ), host ),
-					bindTool( createConfirmActionTool( onAskUser, { autoMode } ), host ),
+					bindTool( createConfirmActionTool( onAskUser, { autoMode, declinedActions } ), host ),
 			  ]
 			: [] ),
 		...( onAskUser && host.ui

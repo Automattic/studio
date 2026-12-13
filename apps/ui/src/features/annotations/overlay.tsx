@@ -154,7 +154,7 @@ function NoteEditor( {
 		isRegion
 			? note.images.filter( ( image ) => ! isAnnotationCapture( note, image.id ) )
 			: note.images,
-		shake
+		{ onError: shake }
 	);
 	const regionCaptures = isRegion
 		? note.images.filter( ( image ) => isAnnotationCapture( note, image.id ) )

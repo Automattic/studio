@@ -1,4 +1,5 @@
 import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
+import { clearComposerDrafts } from '@/features/composer';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -16,7 +17,10 @@ import {
 } from '@/test/session-entries';
 import type { AgentRunEvent, SessionEntry } from '@/data/core';
 
-beforeEach( () => localStorage.clear() );
+beforeEach( () => {
+	localStorage.clear();
+	clearComposerDrafts();
+} );
 async function setup(
 	prompt = promptEntry( 'Help with the palette' ),
 	messageReplies = true,
@@ -80,6 +84,34 @@ it.each( [
 		);
 	}
 );
+it( 'returns to the selected upload from an image reply', async () => {
+	const entry = promptEntry( 'Two views' );
+	const attachments = [ 'desktop.png', 'mobile.png' ].map( ( name ) => ( {
+		kind: 'image',
+		name,
+		previewDataUrl: 'data:image/png;base64,eA==',
+	} ) );
+	await setup( {
+		...entry,
+		data: { source: 'prompt', text: 'Two views', attachments },
+	} as SessionEntry );
+	const stack = () => screen.getByRole( 'button', { name: 'View 2 images' } );
+	fireEvent.click( stack() );
+	const dialog = await screen.findByRole( 'dialog', { name: 'desktop.png' } );
+	fireEvent.keyDown( dialog, { key: 'ArrowRight' } );
+	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Reply with image' } ) );
+	await screen.findByRole( 'button', { name: 'Preview mobile.png' } );
+	fireEvent.click( screen.getByRole( 'link', { name: 'mobile.png' } ) );
+	await waitFor( () =>
+		expect( document.querySelector( '[data-highlighted]' ) ).toHaveAttribute(
+			'data-message-id',
+			entry.id + ':images:0-1'
+		)
+	);
+	fireEvent.click( stack() );
+	expect( await screen.findByRole( 'dialog', { name: 'mobile.png' } ) ).toBeVisible();
+} );
+
 it( 'opens the source from the composer reply chip while preserving the draft', async () => {
 	const { input, entries } = await setup();
 	setComposerText( input, 'Keep this draft' );
@@ -172,9 +204,9 @@ it( 'sends an answer to a stopped question as a new reply to the saved question'
 	const chosen = within( questionGroup() ).getByRole( 'radio', { name: 'Blue' } );
 	expect( chosen ).toBeChecked();
 	expect( chosen ).toBeDisabled();
-	const alternative = within( questionGroup() ).getByRole( 'radio', { name: 'Coral' } );
-	expect( alternative ).toBeVisible();
-	expect( alternative ).toBeDisabled();
+	expect(
+		within( questionGroup() ).queryByRole( 'radio', { name: 'Coral' } )
+	).not.toBeInTheDocument();
 	fireEvent.click( screen.getByRole( 'link', { name: question } ) );
 	await waitFor( () => expect( questionGroup().parentElement ).toHaveFocus() );
 } );
@@ -411,13 +443,19 @@ it( 'uses the durable prompt identity after the entry is persisted', async () =>
 	);
 } );
 
-it( 'shows one action row on the last message from each speaker, even across tool activity', async () => {
+it( 'offers actions on every completed message across tool activity', async () => {
 	const site = makeSite( { id: 'actions-site', path: '/sites/actions', running: true } );
 	const summary = makeSession( {
 		id: 'consecutive-actions',
 		ownerSiteId: site.id,
 		ownerSitePath: site.path,
 	} );
+	const firstUser = promptEntry( 'Update the heading' );
+	const firstAssistant = assistantToolCallEntry(
+		'Read',
+		{ path: 'index.html' },
+		'I will check the heading.'
+	);
 	const lastUser = promptEntry( 'Make it shorter' );
 	const lastAssistant = assistantTextEntry( 'The heading is updated.' );
 	const connector = createFakeConnector(
@@ -427,9 +465,9 @@ it( 'shows one action row on the last message from each speaker, even across too
 				{
 					summary,
 					entries: [
-						promptEntry( 'Update the heading' ),
+						firstUser,
 						lastUser,
-						assistantToolCallEntry( 'Read', { path: 'index.html' }, 'I will check the heading.' ),
+						firstAssistant,
 						toolResultEntry( 'Current heading' ),
 						lastAssistant,
 						turnClosedEntry( 'success' ),
@@ -445,8 +483,23 @@ it( 'shows one action row on the last message from each speaker, even across too
 		screen
 			.getAllByRole( 'button', { name } )
 			.map( ( button ) => button.closest< HTMLElement >( '[data-message-id]' )?.dataset.messageId );
-	expect( messagesWithAction( 'Reply' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
+	expect( messagesWithAction( 'Reply' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Worked' } ) );
-	expect( messagesWithAction( 'Reply' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
-	expect( messagesWithAction( 'Copy message' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
+	expect( messagesWithAction( 'Reply' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
+	expect( messagesWithAction( 'Copy message' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
 } );

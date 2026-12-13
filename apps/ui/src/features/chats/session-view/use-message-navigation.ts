@@ -13,6 +13,7 @@ export function useMessageNavigation( {
 	loaded: boolean;
 } ) {
 	const navigate = useNavigate();
+	const [ returnId, setReturnId ] = useState< string >();
 	const [ jump, setJump ] = useState( 0 );
 	const [ reveal, setReveal ] = useState< { entryId: string; request: number } >();
 	useEffect( () => {
@@ -66,7 +67,10 @@ export function useMessageNavigation( {
 		};
 	}, [ messageId, sessionId, scrollNode, loaded, jump, reveal ] );
 	const openMessage = useCallback(
-		( source: { sessionId: string; entryId: string } ) => {
+		( source: { sessionId: string; entryId: string }, origin?: string ) => {
+			setReturnId(
+				source.sessionId === sessionId && origin !== source.entryId ? origin : undefined
+			);
 			if ( source.sessionId === sessionId && source.entryId === messageId ) {
 				setJump( ( n ) => n + 1 );
 				return;
@@ -79,5 +83,15 @@ export function useMessageNavigation( {
 		},
 		[ messageId, navigate, sessionId ]
 	);
-	return { openMessage, revealMessage: reveal?.entryId === messageId ? reveal : undefined };
+	return {
+		returnToReply:
+			returnId && sessionId && messageId
+				? () => {
+						openMessage( { sessionId, entryId: returnId } );
+						setReturnId( undefined );
+				  }
+				: undefined,
+		openMessage,
+		revealMessage: reveal?.entryId === messageId ? reveal : undefined,
+	};
 }

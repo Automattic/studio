@@ -6,7 +6,7 @@ import { memo, type ReactNode } from 'react';
 import { RestoreToBeforeThis } from '@/features/checkpoints';
 import { CopyButton } from '@/features/chats/copy-button';
 import { Markdown } from '@/features/chats/markdown';
-import { SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
+import { ImageGallery } from '../image-gallery';
 import {
 	joinedAttributes,
 	isThumbnail,
@@ -73,6 +73,7 @@ export const UserTurn = memo( function UserTurn( {
 	reply,
 	onReply,
 	onOpenReply,
+
 	text,
 	attachments,
 	annotation,
@@ -83,8 +84,9 @@ export const UserTurn = memo( function UserTurn( {
 	entryId?: string;
 	showActions: boolean;
 	reply?: ReplyReference;
-	onReply?: () => void;
-	onOpenReply?: ( reply: ReplyReference ) => void;
+	onReply?: ( entryId: string, text: string, file?: File ) => void;
+
+	onOpenReply?: ( reply: ReplyReference, origin?: string ) => void;
 	text: string;
 	attachments?: StudioChatAttachmentSummary[];
 	annotation?: StudioVisualAnnotationSummary;
@@ -94,21 +96,32 @@ export const UserTurn = memo( function UserTurn( {
 } & Joined ) {
 	const attachmentList = attachments?.length ? (
 		<ul className={ styles.userAttachments }>
-			{ attachments.map( ( attachment, index ) =>
-				attachment.kind === 'image' && attachment.previewDataUrl ? (
-					<li
-						key={ `${ attachment.name }:${ index }` }
-						className={ styles.userImageAttachment }
-						title={ attachment.name }
-					>
-						<img
-							className={ styles.userImageAttachmentContent }
-							src={ attachment.previewDataUrl }
-							alt={ attachment.name }
-							{ ...{ [ SAVE_IMAGE_ATTRIBUTE ]: attachment.name } }
-						/>
-					</li>
-				) : (
+			{ attachments.map( ( attachment, index ) => {
+				if ( attachment.kind === 'image' && attachment.previewDataUrl ) {
+					if ( isThumbnail( attachments[ index - 1 ] ) ) return null;
+					const images = [];
+					for ( const image of attachments.slice( index ) ) {
+						if ( image.kind !== 'image' || ! image.previewDataUrl ) break;
+						images.push( { name: image.name, label: image.name, src: image.previewDataUrl } );
+					}
+					const sourceId = entryId && images.length > 1 ? entryId + ':images:' + index : undefined;
+					return (
+						<li className={ styles.userImageAttachment } key={ index }>
+							<ImageGallery
+								compact
+								sourceId={ sourceId }
+								images={ images }
+								onReply={
+									entryId && onReply
+										? ( position, label, file ) =>
+												onReply( sourceId ? sourceId + '-' + position : entryId, label, file )
+										: undefined
+								}
+							/>
+						</li>
+					);
+				}
+				return (
 					<AttachmentChip
 						key={ `${ attachment.name }:${ index }` }
 						render={ <li /> }
@@ -118,8 +131,8 @@ export const UserTurn = memo( function UserTurn( {
 						<AttachmentIcon kind={ attachment.kind } mimeType={ attachment.mimeType } />
 						<span className={ styles.userAttachmentName }>{ attachment.name }</span>
 					</AttachmentChip>
-				)
-			) }
+				);
+			} ) }
 		</ul>
 	) : null;
 	const thumbnailAboveText = isThumbnail( attachments?.at( -1 ) );
@@ -186,7 +199,7 @@ export const UserTurn = memo( function UserTurn( {
 								! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
 							) {
 								event.preventDefault();
-								onOpenReply( reply );
+								onOpenReply( reply, entryId );
 							}
 						} }
 						title={ getMessagePreview( reply.excerpt ) }
@@ -218,7 +231,18 @@ export const UserTurn = memo( function UserTurn( {
 				{ ( showActions || checkpoint ) && (
 					<MessageActions
 						text={ showActions ? text : undefined }
-						onReply={ showActions ? onReply : undefined }
+						onReply={
+							showActions && entryId && onReply
+								? () =>
+										onReply(
+											entryId,
+											text ||
+												attachments?.map( ( a ) => a.name ).join( ', ' ) ||
+												annotation?.elementLabel ||
+												__( 'Attachment' )
+										)
+								: undefined
+						}
 					>
 						{ checkpoint ? <RestoreToBeforeThis checkpoint={ checkpoint } /> : null }
 					</MessageActions>
@@ -248,7 +272,7 @@ export const AssistantText = memo( function AssistantText( {
 	showActions?: boolean;
 	actionsVisible?: boolean;
 	entryId?: string;
-	onReply?: () => void;
+	onReply?: ( entryId: string, text: string, file?: File ) => void;
 	text: string;
 	messageText: string;
 	onBranch?: () => void;
@@ -270,7 +294,15 @@ export const AssistantText = memo( function AssistantText( {
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (
-				<MessageActions text={ copyText } onReply={ onReply } onBranch={ onBranch } />
+				<MessageActions
+					text={ copyText }
+					onReply={
+						entryId && onReply && messageText && ! streaming && copyText
+							? () => onReply( entryId, messageText )
+							: undefined
+					}
+					onBranch={ onBranch }
+				/>
 			) }
 		</div>
 	);

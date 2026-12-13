@@ -18,15 +18,12 @@ import {
 } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
-import { IconButton } from '@studio/ds';
-import { DownloadIcon } from '@studio/ds/icons';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
-import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
-import { getImageFilename, SAVE_IMAGE_ATTRIBUTE, saveImage } from '@/features/chats/save-image';
+import { ImageGallery, type GalleryImage } from './image-gallery';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
@@ -42,67 +39,60 @@ import {
 } from '@/features/chats/session-view/conversation/transcript-items';
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import styles from './style.module.css';
-import type { QueuedPrompt } from '@/data/agent-runs/store';
+import type { PendingQuestion, QueuedPrompt } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
+const noQuestions = new Set< string >();
+const noAnswers = {};
+
+type MessageReply = ( entryId: string, text: string, file?: File ) => void;
 const ChatArtifact = memo( function ChatArtifact( {
 	widgets,
+	artifactId,
+	onReply,
 	onStartChat,
 }: {
 	widgets: StudioChatArtifactWidgetDraft[];
+	artifactId: string;
+	onReply?: MessageReply;
 	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
-	return (
-		<div className={ styles.mediaArtifacts }>
-			{ widgets.map( ( widget, index ) => {
-				const offer = getNewChatOffer( widget );
-				return offer ? (
-					<NewChatOfferCard key={ index } offer={ offer } onStart={ onStartChat } />
-				) : (
-					<MediaArtifactImage key={ `${ widget.type }:${ index }` } widget={ widget } />
-				);
-			} ) }
-		</div>
-	);
-} );
-
-function MediaArtifactImage( { widget }: { widget: StudioChatArtifactWidgetDraft } ) {
-	const localPath = getLocalMediaPath( widget );
-	const safeUrl = getSafeMediaUrl( widget );
-	const localFileQuery = useLocalMediaDataUrl( localPath );
-
-	const src = localPath ? localFileQuery.data ?? null : safeUrl;
-
-	if ( src ) {
-		const filename = src.startsWith( 'data:' ) ? getImageFilename( src, localPath ) : null;
-		return (
-			<div className={ styles.mediaArtifactImage }>
-				<img
-					src={ src }
-					alt={ getMediaAltText( widget, __( 'Image' ) ) }
-					{ ...( filename ? { [ SAVE_IMAGE_ATTRIBUTE ]: filename } : {} ) }
-				/>
-				{ filename ? (
-					<IconButton
-						className={ styles.saveImage }
-						variant="outline"
-						icon={ <DownloadIcon /> }
-						label={ __( 'Save image' ) }
-						onClick={ () => saveImage( src, filename ) }
-					/>
-				) : null }
-			</div>
+	const rows: ReactNode[] = [];
+	let images: GalleryImage[] = [];
+	function flush( index: number ) {
+		if ( ! images.length ) return;
+		const sourceId = artifactId + '-' + ( index - images.length );
+		rows.push(
+			<ImageGallery
+				key={ sourceId }
+				sourceId={ sourceId }
+				images={ images }
+				onReply={
+					onReply
+						? ( position, label, file ) => onReply( sourceId + '-' + position, label, file )
+						: undefined
+				}
+			/>
 		);
+		images = [];
 	}
-	return (
-		<div className={ styles.marker } role="status">
-			{ localFileQuery.isError || ! localPath
-				? __( 'Image could not load' )
-				: __( 'Loading image…' ) }
-		</div>
-	);
-}
+	widgets.forEach( ( widget, index ) => {
+		const offer = getNewChatOffer( widget );
+		if ( offer ) {
+			flush( index );
+			rows.push( <NewChatOfferCard key={ index } offer={ offer } onStart={ onStartChat } /> );
+		} else {
+			images.push( {
+				image: getLocalMediaPath( widget ),
+				src: getSafeMediaUrl( widget ),
+				label: getMediaAltText( widget, __( 'Image' ) ),
+			} );
+		}
+	} );
+	flush( widgets.length );
+	return <div className={ styles.mediaArtifacts }>{ rows }</div>;
+} );
 
 // In-flow marker for a turn that ended in an error. The proxy's quota
 // refusals get dedicated copy instead of the raw provider message: the
@@ -186,10 +176,14 @@ export const Conversation = memo( function Conversation( {
 	startedAt,
 	pendingQuestions,
 	pendingAnswers,
+	sendingAnswers,
+	questionRequestId,
+	liveQuestions,
 	freeFormQuestion,
 	shownQuestion,
 	onShowQuestion,
 	onAnswerQuestion,
+	onApproveForChat,
 	onChooseFreeForm,
 	onBranch,
 	onOpenBranch,
@@ -207,21 +201,27 @@ export const Conversation = memo( function Conversation( {
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
 	pendingAnswers: Record< string, string >;
-	// Question whose "Something else" option is armed; its answer arrives from
-	// the composer rather than from an option click.
+	sendingAnswers?: boolean;
+	questionRequestId?: string;
+	liveQuestions?: PendingQuestion[];
+	// The question being answered in the inline text field.
 	freeFormQuestion: string | null;
 	// Question the open batch shows, after Next or Back; null follows the first
 	// unanswered one.
 	shownQuestion: string | null;
 	onShowQuestion: ( question: string ) => void;
 	onAnswerQuestion: ( question: string, label: string ) => void;
+	onApproveForChat?: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
 	onBranch?: ( entryId: string ) => void;
 	onOpenBranch?: ( sessionId: string ) => void;
 	branchTitle?: string;
 	revealMessage?: { entryId: string; request: number };
-	onReply?: ( entryId: string, text: string ) => void;
-	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
+	onReply?: MessageReply;
+	onOpenReply?: (
+		reply: import('@studio/agent/protocol/reply-reference').ReplyReference,
+		origin?: string
+	) => void;
 	queuedPrompts?: readonly QueuedPrompt[];
 	sendingPrompt?: QueuedPrompt;
 	onQuestionReply?: (
@@ -250,6 +250,36 @@ export const Conversation = memo( function Conversation( {
 		}
 		return answers;
 	}, [ baseEntries, data.summary.id, queuedPrompts ] );
+	// A repeated heading must never reactivate a card from an earlier request.
+	const activeBatches = useMemo( () => {
+		const latest = new Map< string, string >();
+		if ( pendingQuestions.size ) {
+			for ( const row of items ) {
+				for ( const item of row.kind === 'activity' ? row.items : [ row ] ) {
+					if ( item.kind !== 'agent-question-batch' ) continue;
+					for ( const q of item.questions ) {
+						if ( ! pendingQuestions.has( q.question ) ) continue;
+						// The active snapshot can arrive before the refreshed transcript.
+						// Never arm stale options or approval details under a new request ID.
+						const live =
+							questionRequestId &&
+							liveQuestions?.find( ( pending ) => pending.question === q.question );
+						if (
+							live &&
+							( replaceEqualDeep( q.confirmation, live.confirmation ) !== q.confirmation ||
+								replaceEqualDeep( q.options, live.options ) !== q.options ||
+								!! q.multiSelect !== !! live.multiSelect )
+						) {
+							latest.delete( q.question );
+							continue;
+						}
+						latest.set( q.question, item.key );
+					}
+				}
+			}
+		}
+		return new Set( latest.values() );
+	}, [ items, pendingQuestions, questionRequestId, liveQuestions ] );
 	const progressMessage = getProgressMessage( entries );
 	let lastAgentIndex = items.length - 1;
 	while ( lastAgentIndex >= 0 && getSender( items[ lastAgentIndex ] ) !== 'assistant' ) {
@@ -284,21 +314,10 @@ export const Conversation = memo( function Conversation( {
 						return (
 							<UserTurn
 								entryId={ item.entryId }
-								showActions={ item.key === lastMessageKey }
+								showActions={ true }
 								reply={ item.reply }
 								onOpenReply={ onOpenReply }
-								onReply={
-									item.entryId && onReply
-										? () =>
-												onReply(
-													item.entryId!,
-													item.text ||
-														item.attachments?.map( ( a ) => a.name ).join( ', ' ) ||
-														item.annotation?.elementLabel ||
-														__( 'Attachment' )
-												)
-										: undefined
-								}
+								onReply={ onReply }
 								key={ item.key }
 								text={ item.text }
 								attachments={ item.attachments }
@@ -313,7 +332,7 @@ export const Conversation = memo( function Conversation( {
 						return (
 							<AssistantText
 								actionsVisible={ item.key === visibleActionsKey }
-								showActions={ item.key === lastMessageKey }
+								showActions={ true }
 								entryId={ item.entryId }
 								onBranch={
 									item.key === lastMessageKey &&
@@ -325,11 +344,7 @@ export const Conversation = memo( function Conversation( {
 										? () => onBranch( item.entryId! )
 										: undefined
 								}
-								onReply={
-									item.entryId && onReply && item.copyText && ! item.streaming
-										? () => onReply( item.entryId!, item.messageText )
-										: undefined
-								}
+								onReply={ onReply }
 								key={ item.key }
 								text={ item.text }
 								messageText={ item.messageText }
@@ -350,27 +365,35 @@ export const Conversation = memo( function Conversation( {
 						);
 					case 'agent-question-batch': {
 						const [ card ] = item.questions;
+						const active = activeBatches.has( item.key );
+						const key = active && questionRequestId ? item.key + ':' + questionRequestId : item.key;
 						return card.confirmation ? (
 							<ConfirmationCard
-								key={ item.key }
+								key={ key }
 								question={ card }
+								sending={ sendingAnswers }
 								// An answered card stays read-only when a later card with the same
 								// heading waits: answers travel keyed by the heading.
 								isWaiting={
+									active &&
 									! card.pickedLabel &&
 									pendingQuestions.has( card.question ) &&
 									! pendingAnswers[ card.question ]
 								}
-								pickedLabel={ card.pickedLabel ?? pendingAnswers[ card.question ] }
+								pickedLabel={
+									card.pickedLabel ?? ( active ? pendingAnswers[ card.question ] : undefined )
+								}
 								onAnswer={ onAnswerQuestion }
+								onApproveForChat={ active ? onApproveForChat : undefined }
 								{ ...joined }
 							/>
 						) : (
 							<AgentQuestionBatch
-								key={ item.key }
+								key={ key }
 								questions={ item.questions }
-								pendingQuestions={ pendingQuestions }
-								pendingAnswers={ pendingAnswers }
+								sending={ sendingAnswers }
+								pendingQuestions={ active ? pendingQuestions : noQuestions }
+								pendingAnswers={ active ? pendingAnswers : noAnswers }
 								freeFormQuestion={ freeFormQuestion }
 								shownQuestion={ shownQuestion }
 								onShowQuestion={ onShowQuestion }
@@ -385,7 +408,13 @@ export const Conversation = memo( function Conversation( {
 					}
 					case 'chat-artifact':
 						return (
-							<ChatArtifact key={ item.key } widgets={ item.widgets } onStartChat={ onStartChat } />
+							<ChatArtifact
+								artifactId={ item.artifactId }
+								onReply={ onReply }
+								key={ item.key }
+								widgets={ item.widgets }
+								onStartChat={ onStartChat }
+							/>
 						);
 					case 'activity':
 						return (
@@ -407,10 +436,13 @@ export const Conversation = memo( function Conversation( {
 		},
 		[
 			baseEntries,
+			activeBatches,
+			questionRequestId,
 			branchTitle,
 			freeFormQuestion,
 			isRunning,
 			onAnswerQuestion,
+			onApproveForChat,
 			onBranch,
 			onChooseFreeForm,
 			onOpenBranch,
@@ -420,6 +452,7 @@ export const Conversation = memo( function Conversation( {
 			onShowQuestion,
 			onStartChat,
 			pendingAnswers,
+			sendingAnswers,
 			pendingQuestions,
 			progressMessage,
 			questionReplies,
@@ -450,29 +483,45 @@ export const Conversation = memo( function Conversation( {
 				</div>
 			) ) }
 			{ showSendingPrompt ? (
-				<div className={ styles.speakerGroup } data-speaker="user">
-					<UserTurn
-						showActions={ false }
-						text={
-							( sendingPrompt.displayMessage ?? sendingPrompt.prompt ) ||
-							sendingPrompt.visualAnnotations
-								?.map( ( note ) => note.comment )
-								.filter( Boolean )
-								.join( '\n' ) ||
-							''
-						}
-						attachments={ buildChatAttachmentSummaries(
-							sendingPrompt.images ?? [],
-							sendingPrompt.files ?? []
-						) }
-						reply={ sendingPrompt.reply }
-						onOpenReply={ onOpenReply }
-					/>
-					<span className={ styles.sendingStatus } role="status">
-						{ __( 'Sending…' ) }
-					</span>
-				</div>
+				<SendingPrompt sendingPrompt={ sendingPrompt } onOpenReply={ onOpenReply } />
 			) : null }
 		</div>
 	);
 } );
+
+export function SendingPrompt( {
+	sendingPrompt,
+	onOpenReply,
+}: {
+	sendingPrompt: QueuedPrompt;
+	onOpenReply?: (
+		reply: import('@studio/agent/protocol/reply-reference').ReplyReference,
+		origin?: string
+	) => void;
+} ) {
+	return (
+		<div className={ styles.speakerGroup } data-speaker="user">
+			<UserTurn
+				entryId={ sendingPrompt.id }
+				showActions={ false }
+				text={
+					( sendingPrompt.displayMessage ?? sendingPrompt.prompt ) ||
+					sendingPrompt.visualAnnotations
+						?.map( ( note ) => note.comment )
+						.filter( Boolean )
+						.join( '\n' ) ||
+					''
+				}
+				attachments={ buildChatAttachmentSummaries(
+					sendingPrompt.images ?? [],
+					sendingPrompt.files ?? []
+				) }
+				reply={ sendingPrompt.reply }
+				onOpenReply={ onOpenReply }
+			/>
+			<span className={ styles.sendingStatus } role="status">
+				{ __( 'Sending…' ) }
+			</span>
+		</div>
+	);
+}

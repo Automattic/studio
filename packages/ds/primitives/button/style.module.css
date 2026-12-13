@@ -165,6 +165,11 @@
 		color: var( --accent-foreground );
 	}
 
+	.button[data-variant='accent']:not( :disabled, [data-disabled] ) [data-slot='kbd'] {
+		--muted: var( --accent-surface-inset );
+		--muted-foreground: var( --button-detail-foreground );
+	}
+
 	.button[data-variant='destructive'] {
 		--button-hover-background: var( --destructive-button-hover );
 

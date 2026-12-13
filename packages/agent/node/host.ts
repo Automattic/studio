@@ -8,6 +8,7 @@ import type {
 	TracksEventName,
 	TracksProps,
 } from '@studio/common/lib/record-tracks-event';
+import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 import type { SiteStatus } from '@studio/common/types/site-status';
 import type { Snapshot } from '@studio/common/types/snapshot';
@@ -34,6 +35,7 @@ export interface HostSite {
 	path: string;
 	url: string;
 	phpVersion: string;
+	adminUsername?: string;
 	adminPassword?: string;
 }
 
@@ -41,6 +43,19 @@ export interface WpCliOutput {
 	exitCode: number;
 	stdout: string;
 	stderr: string;
+}
+
+// What `studio create` takes besides the site's name and folder. `blueprint` is what
+// `--blueprint` accepts: a URL, a file, folder or zip on this computer, or a Library slug.
+interface HostSiteCreateOptions {
+	wpVersion?: string;
+	phpVersion?: SupportedPHPVersion;
+	blueprint?: string;
+	fileAccess?: SiteFileAccess;
+	customDomain?: string;
+	enableHttps?: boolean;
+	adminUsername?: string;
+	adminEmail?: string;
 }
 
 // The site operations the tools run. Site operations belong to the app: the
@@ -56,7 +71,7 @@ interface HostSites {
 		name: string,
 		sitePath: string,
 		onProgress: ProgressCallback,
-		options?: { wpVersion?: string; phpVersion?: SupportedPHPVersion }
+		options?: HostSiteCreateOptions
 	): Promise< void >;
 	// `signal` stops a start that is still in progress.
 	start( site: HostSite, onProgress: ProgressCallback, signal?: AbortSignal ): Promise< void >;

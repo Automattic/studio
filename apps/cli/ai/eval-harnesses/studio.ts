@@ -137,6 +137,7 @@ export async function runStudioConversation(
 		questions.push( {
 			question,
 			options: options.map( ( option ) => option.label ),
+			previews: options.filter( ( option ) => option.image ).length,
 			answer,
 			...( confirmation ? { details: confirmation.details } : {} ),
 		} );

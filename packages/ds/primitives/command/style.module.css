@@ -145,6 +145,17 @@
 		white-space: nowrap;
 	}
 
+	.list[data-wrap-labels] :is( .item, .menuItem ) {
+		height: auto;
+		min-height: var( --control-size );
+		padding-block: var( --space-1_5 );
+	}
+
+	.list[data-wrap-labels] .label {
+		overflow-wrap: anywhere;
+		white-space: normal;
+	}
+
 	.list[data-layout='palette'] .description {
 		flex: 0 1 auto;
 		max-width: 45%;

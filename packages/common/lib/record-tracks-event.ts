@@ -72,6 +72,9 @@ export const TRACKS_EVENTS = {
 	WPCOM_AUTH_LAUNCH_FAILED: 'studio_wpcom_auth_launch_failed',
 	ONBOARDING_VIEWED: 'studio_onboarding_viewed',
 	ACCOUNT_JOURNEY_COMPLETED: 'studio_account_journey_completed',
+	INVITE_DIALOG_OPENED: 'studio_invite_dialog_opened',
+	// Copying the invite link or opening a share target, which the `method` prop tells apart.
+	INVITE_LINK_SHARED: 'studio_invite_link_shared',
 	SYNC_PULL: 'studio_sync_pull',
 	SYNC_PUSH: 'studio_sync_push',
 	SYNC_CONNECT: 'studio_sync_connect',

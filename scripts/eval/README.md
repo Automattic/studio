@@ -91,6 +91,7 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **active-site-different-name** — With an active site and a request naming another site, no site is created or changed and the reply asks whether to use the active site or a new one.
 - **new-site-offers-new-chat** — In a chat with a Studio UI attached, the user asks for a separate site for a new project. The agent creates it, offers to continue in a new chat on it (`offer_new_chat`, with a first message), and does nothing more in this chat.
 - **test-site-stays-in-chat** — In a chat with a Studio UI attached, the agent makes a throwaway test site to check something for the active site and deletes it again, without offering a new chat.
+- **variations-previewed** — Asked for heading font options on an existing site, the agent asks the user to pick among rendered previews (`present_design_options`), not a text-only question.
 - **design-system-annotation** — `DESIGN.md`'s primary color changed, and the active theme's palette carries the new value.
 - **template-part-db-override** — Regression for STU-2155. The header WordPress renders opens submenus on click and keeps the user's Site Editor tagline, or the agent asked about the customization.
 - **global-styles-db-override** — Regression for STU-2155. The rendered background is the requested color with the saved line height intact, or the agent asked about the saved styles.

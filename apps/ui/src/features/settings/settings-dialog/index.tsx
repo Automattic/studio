@@ -2,6 +2,9 @@ import { DiscardChangesDialog } from '@/features/dialogs';
 import type { ProviderId } from '@studio/providers';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
+	CommandList,
+	getActiveCommand,
+	handleCommandKey,
 	IconButton,
 	Dialog,
 	DialogBackButton,
@@ -21,9 +24,10 @@ import {
 	TabsTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
+import { useMediaQuery } from '@studio/ds/hooks';
 import { SearchIcon, XIcon } from '@studio/ds/icons';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { ariaKeyShortcut, displayShortcut, isKeyboardEvent } from '@wordpress/keycodes';
 import { clsx } from 'clsx';
 
@@ -62,6 +66,7 @@ import {
 } from '@/features/settings/settings-view';
 import { SiteSettingsForm } from '@/features/settings/site-settings-view';
 import { readLastVisited } from '@/features/sidebar';
+import { isImeComposing } from '@/lib/keyboard';
 import { ProviderSignIn } from '../provider-sign-in';
 import { ProviderSignInContext, SettingsDialogContext, SettingsLinkContext } from './context';
 import { SiteAgentFiles } from './site-agent-files';
@@ -70,7 +75,7 @@ import { SiteSkillsLibrary } from './site-skills-library';
 import styles from './style.module.css';
 import type { SiteSettingsSectionId } from './context';
 import type { SkillDraft } from '@/data/core';
-import type { SearchResult, SettingsScope, SettingsSectionId } from '@/data/settings-sections';
+import type { SettingsScope, SettingsSectionId } from '@/data/settings-sections';
 import type { SpacefastConnectControl } from '@/features/settings/settings-view/spacefast-provider-row';
 
 const SITE_FORM_SECTIONS: SettingsSectionId[] = [ 'site', 'development' ];
@@ -233,10 +238,19 @@ export function SettingsDialog() {
 	}
 	const [ history, setHistory ] = useState( { entries: [] as SettingsSectionId[], index: -1 } );
 	const [ query, setQuery ] = useState( '' );
+	const [ highlightedResult, setHighlightedResult ] = useState< string >();
+	const [ searchAnnouncement, setSearchAnnouncement ] = useState( '' );
+	const narrow = useMediaQuery( '(max-width: 600px)' );
+	const [ showNavigation, setShowNavigation ] = useState( false );
+	const navigationVisible = ! narrow || showNavigation;
+	const panelVisible = ! narrow || ! showNavigation;
+	const searchInput = useRef< HTMLInputElement >( null );
+	const panelTitle = useRef< HTMLSpanElement >( null );
 	// The setting to reveal, by link id or title.
 	const [ target, setTarget ] = useState< { id: string; focus: boolean } | null >( null );
-	const [ dirty, setDirty ] = useState( false );
-	const [ confirmingDiscard, setConfirmingDiscard ] = useState( false );
+	const [ siteDirty, setSiteDirty ] = useState( false );
+	const [ skillDirty, setSkillDirty ] = useState( false );
+	const [ discardExit, setDiscardExit ] = useState< ( () => void ) | null >( null );
 	const [ showingSpacefast, setShowingSpacefast ] = useState( false );
 	const restoreProviderFocus = useRef< string | null >( null );
 	const [ providerSignIn, setProviderSignIn ] = useState< {
@@ -263,6 +277,14 @@ export function SettingsDialog() {
 	const [ content, setContent ] = useState< HTMLDivElement | null >( null );
 	const pendingExit = useRef< ( () => void ) | null >( null );
 	const panelId = useId();
+	const searchResultsId = useId();
+	const settingsOpen = !! settings;
+
+	useLayoutEffect( () => {
+		if ( narrow && settingsOpen ) {
+			( showNavigation ? searchInput.current : panelTitle.current )?.focus();
+		}
+	}, [ narrow, settingsOpen, showNavigation ] );
 
 	// Each opening starts fresh.
 	useEffect( () => {
@@ -270,6 +292,10 @@ export function SettingsDialog() {
 		if ( ! settings ) {
 			setHistory( { entries: [], index: -1 } );
 			setQuery( '' );
+			setHighlightedResult( undefined );
+			setSearchAnnouncement( '' );
+			setShowNavigation( false );
+			setDiscardExit( null );
 			setTarget( null );
 			pendingExit.current = null;
 		}
@@ -279,6 +305,9 @@ export function SettingsDialog() {
 	useEffect( () => {
 		if ( settingsFocus || linkedSection ) {
 			setQuery( '' );
+			setHighlightedResult( undefined );
+			setSearchAnnouncement( '' );
+			setShowNavigation( false );
 			setTarget( focusId ? { id: focusId, focus: true } : null );
 			void navigate( {
 				to: '.',
@@ -306,25 +335,36 @@ export function SettingsDialog() {
 		}
 	}, [ settings, section ] );
 
-	const go = ( next: SettingsSectionId ) => {
+	const confirmExit = ( exit: () => void ) => setDiscardExit( () => exit );
+
+	const go = ( next: SettingsSectionId, onNavigate?: () => void ) => {
+		const navigateToSection = () => {
+			setShowNavigation( false );
+			onNavigate?.();
+			if ( next === section ) return;
+			void navigate( {
+				to: '.',
+				state: true,
+				search: ( { settingsFocus: _focus, ...previous }: Record< string, unknown > ) => ( {
+					...previous,
+					settings: next,
+				} ),
+				replace: true,
+			} );
+		};
 		setTarget( null );
-		void navigate( {
-			to: '.',
-			state: true,
-			search: ( { settingsFocus: _focus, ...previous }: Record< string, unknown > ) => ( {
-				...previous,
-				settings: next,
-			} ),
-			replace: true,
-		} );
+		if ( next !== section && skillDirty ) {
+			confirmExit( navigateToSection );
+		} else {
+			navigateToSection();
+		}
 	};
 
 	const traverse = ( step: -1 | 1 ) => {
 		const index = history.index + step;
 		const next = history.entries[ index ];
 		if ( next ) {
-			setHistory( { ...history, index } );
-			go( next );
+			go( next, () => setHistory( { ...history, index } ) );
 		}
 	};
 
@@ -352,8 +392,8 @@ export function SettingsDialog() {
 
 	// Keep the form mounted while confirming so cancellation preserves its draft.
 	const close = () => {
-		if ( dirty ) {
-			setConfirmingDiscard( true );
+		if ( siteDirty || skillDirty ) {
+			confirmExit( closeNow );
 			return;
 		}
 		closeNow();
@@ -391,7 +431,7 @@ export function SettingsDialog() {
 	// Reveals the setting a link or search result points at.
 	useEffect( () => {
 		const root = content;
-		if ( ! target || ! root || connectionOpen ) {
+		if ( ! target || ! root || connectionOpen || ! panelVisible ) {
 			return;
 		}
 		let row: HTMLElement | undefined;
@@ -426,7 +466,7 @@ export function SettingsDialog() {
 			observer.disconnect();
 			row?.removeAttribute( 'data-settings-match' );
 		};
-	}, [ target, section, content, connectionOpen ] );
+	}, [ target, section, content, connectionOpen, panelVisible ] );
 
 	// Leaves Settings for a new chat on the site, with the command and what the user typed
 	// so far as the draft: the agent asks the rest and saves the skill.
@@ -459,11 +499,47 @@ export function SettingsDialog() {
 		hasSite: !! site,
 	} );
 	const searching = !! query.trim();
-	const open = ( result: SearchResult ) => {
-		go( result.section.id );
-		if ( result.setting ) {
-			setTarget( { id: result.setting.id ?? result.setting.title, focus: false } );
-		}
+	const resultsLabel = __( 'Matching settings' );
+	const resultItems = results.map( ( result ) => ( {
+		result,
+		value: `${ result.scope }:${ result.section.id }:${ encodeURIComponent(
+			result.setting?.id ?? result.setting?.title ?? ''
+		) }`,
+		label: result.setting?.title ?? result.section.label,
+		ariaDescription:
+			result.scope === 'site' ? __( 'Site settings' ) : __( 'WordPress Studio settings' ),
+		icon: result.section.icon,
+		trailing: (
+			<TabsScopeLabel>{ result.scope === 'site' ? __( 'Site' ) : __( 'App' ) }</TabsScopeLabel>
+		),
+	} ) );
+	const resultGroups = [ { label: resultsLabel, items: resultItems } ];
+	const activeResult = getActiveCommand( resultGroups, highlightedResult );
+	const updateQuery = ( value: string ) => {
+		setQuery( value );
+		setHighlightedResult( undefined );
+		setSearchAnnouncement( '' );
+	};
+	const openResult = ( value: string ) => {
+		const item = resultItems.find( ( item ) => item.value === value );
+		if ( ! item ) return;
+		const { result } = item;
+		go( result.section.id, () => {
+			setHighlightedResult( value );
+			if ( result.setting ) {
+				setTarget( { id: result.setting.id ?? result.setting.title, focus: false } );
+			}
+			setSearchAnnouncement(
+				result.setting
+					? sprintf(
+							/* translators: 1: setting name, 2: settings section. */
+							__( 'Showing %1$s in %2$s.' ),
+							result.setting.title,
+							result.section.label
+					  )
+					: sprintf( __( 'Showing %s settings.' ), result.section.label )
+			);
+		} );
 	};
 	const sections = getSections( scope, sectionCapabilities );
 	const current = sections.find( ( entry ) => entry.id === section ) ?? sections[ 0 ];
@@ -478,7 +554,7 @@ export function SettingsDialog() {
 			onOpenChange={ ( isOpen ) => ! isOpen && close() }
 		>
 			<DialogContent
-				className={ confirmingDiscard ? styles.confirmingDiscard : undefined }
+				className={ discardExit ? styles.confirmingDiscard : undefined }
 				layout="settings"
 				finalFocus={ hideSettings ? false : undefined }
 				motion={ hideSettings ? 'none' : 'default' }
@@ -503,7 +579,19 @@ export function SettingsDialog() {
 					value={ searching ? null : section }
 					onValueChange={ ( next: SettingsSectionId ) => go( next ) }
 				>
-					<TabsSidebar>
+					<TabsSidebar
+						className={ clsx(
+							narrow && styles.narrowSidebar,
+							! navigationVisible && styles.hidden
+						) }
+					>
+						{ narrow && (
+							<PanelHeader
+								title={ __( 'Settings' ) }
+								onClose={ close }
+								closeLabel={ __( 'Close settings' ) }
+							/>
+						) }
 						<div className={ styles.sidebarHeader }>
 							<Tabs
 								value={ scope }
@@ -522,17 +610,40 @@ export function SettingsDialog() {
 						</div>
 						<InputGroup className={ styles.search }>
 							<InputGroupInput
+								ref={ searchInput }
+								role="combobox"
+								aria-autocomplete="list"
+								aria-expanded={ !! activeResult }
+								aria-controls={ activeResult ? searchResultsId : undefined }
+								aria-activedescendant={
+									activeResult ? `${ searchResultsId }-${ activeResult.value }` : undefined
+								}
 								placeholder={ __( 'Search' ) }
 								aria-label={ __( 'Search settings' ) }
 								value={ query }
-								onChange={ ( event ) => setQuery( event.target.value ) }
+								onChange={ ( event ) => updateQuery( event.target.value ) }
 								onKeyDown={ ( event ) => {
-									if ( event.key === 'Escape' && query ) {
+									const composing = isImeComposing( event );
+									if ( event.key === 'Escape' && ( composing || query ) ) {
 										event.stopPropagation();
-										setQuery( '' );
-									} else if ( event.key === 'Enter' && results[ 0 ] ) {
-										event.preventDefault();
-										open( results[ 0 ] );
+										if ( ! composing ) updateQuery( '' );
+									} else if (
+										! composing &&
+										( event.key === 'ArrowUp' ||
+											event.key === 'ArrowDown' ||
+											event.key === 'Enter' ) &&
+										! event.metaKey &&
+										! event.ctrlKey &&
+										! event.altKey &&
+										! event.shiftKey
+									) {
+										handleCommandKey(
+											event,
+											resultGroups,
+											activeResult?.value,
+											setHighlightedResult,
+											openResult
+										);
 									}
 								} }
 							/>
@@ -545,85 +656,100 @@ export function SettingsDialog() {
 										size="compact"
 										icon={ <XIcon /> }
 										label={ __( 'Clear search' ) }
-										onClick={ () => setQuery( '' ) }
+										onClick={ () => {
+											updateQuery( '' );
+											searchInput.current?.focus();
+										} }
 									/>
 								</InputGroupAddon>
 							) : null }
 						</InputGroup>
 						{ ! searching ? (
-							<TabsList variant="sidebar" aria-label={ __( 'Settings sections' ) }>
+							<TabsList
+								className={ styles.sectionList }
+								variant="sidebar"
+								aria-label={ __( 'Settings sections' ) }
+							>
 								{ sections.map( ( entry ) => (
-									<TabsTrigger key={ entry.id } value={ entry.id } aria-controls={ panelId }>
+									<TabsTrigger
+										key={ entry.id }
+										value={ entry.id }
+										aria-controls={ panelId }
+										onClick={ () => {
+											if ( narrow && entry.id === section ) setShowNavigation( false );
+										} }
+									>
 										<entry.icon />
 										<MarqueeLabel>{ entry.label }</MarqueeLabel>
 									</TabsTrigger>
 								) ) }
 							</TabsList>
-						) : results.length ? (
-							<Tabs
-								orientation="vertical"
-								value={ null }
-								onValueChange={ ( index: number ) => open( results[ index ] ) }
-							>
-								<TabsList variant="sidebar" aria-label={ __( 'Matching settings' ) }>
-									{ results.map( ( item, index ) => (
-										<TabsTrigger
-											key={ `${ item.scope }-${ item.section.id }-${
-												item.setting?.id ?? item.setting?.title ?? ''
-											}` }
-											value={ index }
-											highlighted={ index === 0 }
-											aria-label={ item.setting?.title ?? item.section.label }
-											aria-description={
-												item.scope === 'site'
-													? __( 'Site settings' )
-													: __( 'WordPress Studio settings' )
-											}
-										>
-											<item.section.icon />
-											<MarqueeLabel>{ item.setting?.title ?? item.section.label }</MarqueeLabel>
-											<TabsScopeLabel>
-												{ item.scope === 'site' ? __( 'Site' ) : __( 'App' ) }
-											</TabsScopeLabel>
-										</TabsTrigger>
-									) ) }
-								</TabsList>
-							</Tabs>
+						) : activeResult ? (
+							<CommandList
+								className={ styles.searchResults }
+								id={ searchResultsId }
+								tabIndex={ -1 }
+								label={ resultsLabel }
+								layout="palette"
+								wrapLabels
+								groups={ resultGroups }
+								highlighted={ activeResult.value }
+								onHighlight={ setHighlightedResult }
+								onSelect={ openResult }
+							/>
 						) : (
 							<p role="status" className={ styles.empty }>
 								{ __( 'No settings found.' ) }
 							</p>
 						) }
 					</TabsSidebar>
+					<VisuallyHidden role="status">{ searchAnnouncement }</VisuallyHidden>
 					<DialogPanel
-						className={ styles.content }
+						className={ clsx( styles.content, ! panelVisible && styles.hidden ) }
 						id={ panelId }
-						role="tabpanel"
+						role={ searching ? 'region' : 'tabpanel' }
 						aria-label={ current.label }
 						scrollRef={ setContent }
 						header={
 							<PanelHeader
-								title={ current.label }
+								title={
+									narrow ? (
+										<span ref={ panelTitle } tabIndex={ -1 } className={ styles.focusTitle }>
+											{ current.label }
+										</span>
+									) : (
+										current.label
+									)
+								}
 								titleAlign="center"
 								leading={
-									<DialogBackButton
-										label={ __( 'Back in settings' ) }
-										shortcut={ {
-											displayShortcut: displayShortcut.primary( '[' ),
-											ariaKeyShortcut: ariaKeyShortcut.primary( '[' ),
-										} }
-										disabled={ history.index < 1 }
-										onClick={ () => traverse( -1 ) }
-									/>
+									narrow ? (
+										<DialogBackButton
+											label={ __( 'Back to settings sections' ) }
+											onClick={ () => setShowNavigation( true ) }
+										/>
+									) : (
+										<DialogBackButton
+											label={ __( 'Back in settings' ) }
+											shortcut={ {
+												displayShortcut: displayShortcut.primary( '[' ),
+												ariaKeyShortcut: ariaKeyShortcut.primary( '[' ),
+											} }
+											disabled={ history.index < 1 }
+											onClick={ () => traverse( -1 ) }
+										/>
+									)
 								}
 								onClose={ close }
 								closeLabel={ __( 'Close settings' ) }
-								actionsPlacement="inline"
+								actionsPlacement={ narrow ? 'below' : 'inline' }
 								actions={ <div ref={ setActions } className={ styles.actions } /> }
 							/>
 						}
 					>
-						<SettingsDialogContext.Provider value={ { actions, setDirty, settle } }>
+						<SettingsDialogContext.Provider
+							value={ { actions, setSiteDirty, setSkillDirty, settle } }
+						>
 							{ scope === 'studio' ? (
 								<SettingsLinkContext.Provider value>
 									<ProviderSignInContext.Provider
@@ -702,12 +828,13 @@ export function SettingsDialog() {
 			</DialogContent>
 
 			<DiscardChangesDialog
-				open={ confirmingDiscard }
-				onOpenChange={ setConfirmingDiscard }
+				open={ !! discardExit }
+				onOpenChange={ ( isOpen ) => {
+					if ( ! isOpen ) setDiscardExit( null );
+				} }
 				onDiscard={ () => {
-					setConfirmingDiscard( false );
-					setDirty( false );
-					closeNow();
+					setDiscardExit( null );
+					discardExit?.();
 				} }
 			/>
 		</Dialog>

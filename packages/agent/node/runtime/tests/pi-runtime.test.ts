@@ -15,6 +15,7 @@ const mocks = vi.hoisted( () => ( {
 	continueEvents: [] as AgentSessionEvent[][],
 	customMessages: [] as Array< { message: unknown; options: unknown } >,
 	onCustomMessage: null as ( () => void ) | null,
+	onPrompt: null as ( () => Promise< void > ) | null,
 	studioRoot: '/tmp/studio-ai-pi-runtime',
 	configRoot: '/tmp/studio-ai-pi-runtime-config',
 } ) );
@@ -148,6 +149,7 @@ class FakeSession {
 	}
 
 	async prompt( _text: string ): Promise< void > {
+		await mocks.onPrompt?.();
 		const events = mocks.nextEvents ?? DEFAULT_MOCK_EVENTS;
 		mocks.nextEvents = null;
 		for ( const event of events ) {
@@ -265,6 +267,8 @@ describe( 'pi runtime', () => {
 		mocks.continueEvents = [];
 		mocks.customMessages = [];
 		mocks.onCustomMessage = null;
+		mocks.onPrompt = null;
+		delete host.ui;
 		mocks.createAgentSession.mockReset();
 		mocks.createAgentSession.mockImplementation( async ( options: CreateAgentSessionOptions ) => {
 			const session = new FakeSession( options );
@@ -509,6 +513,45 @@ describe( 'pi runtime', () => {
 				command: 'x'.repeat( 8 * 1024 + 1 ),
 			} )
 		).rejects.toThrow( /single-call safety limit/ );
+	} );
+
+	const edit = [ 'Edit', { path: '/tmp/studio/site/style.css', edits: [] } ] as const;
+	const wpCli = ( command: string ) => [ 'wp_cli', { nameOrPath: 'My Site', command } ] as const;
+
+	it.each( [
+		[ 'an edit', [ edit ], 1 ],
+		[ 'a WP-CLI update', [ wpCli( 'post update 42 --post_title=Hi' ) ], 1 ],
+		[ 'a shell command', [ [ 'Bash', { command: 'cp a b' } ] as const ], 0 ],
+		[ 'several changes', [ edit, edit, wpCli( 'option update blogname Hi' ) ], 1 ],
+		[ 'a change the agent reloaded for', [ edit, [ 'refresh_browser', {} ] as const ], 1 ],
+		[
+			'reads',
+			[
+				[ 'Read', { path: '/tmp/studio/site/style.css' } ] as const,
+				wpCli( 'post list' ),
+				wpCli( 'post meta get 42 color' ),
+			],
+			0,
+		],
+		[
+			'a failed edit',
+			[ [ 'Edit', { path: 'a.css', edits: [ { newText: 'x'.repeat( 15 * 1024 ) } ] } ] as const ],
+			0,
+		],
+	] )( 'reloads the preview after %s %i times', async ( _name, calls, reloads ) => {
+		const ui = { showArtifact: vi.fn(), reloadPreview: vi.fn() };
+		host.ui = ui;
+		mocks.onPrompt = async () => {
+			for ( const [ name, params ] of calls ) {
+				await getCreatedTool( name )
+					.execute( 'call', params )
+					.catch( () => {} );
+			}
+		};
+
+		await runRuntime( { prompt: 'hello', model: 'balanced', session: newSession() } );
+
+		expect( ui.reloadPreview ).toHaveBeenCalledTimes( reloads );
 	} );
 
 	describe( 'a reply with neither text nor a tool call', () => {

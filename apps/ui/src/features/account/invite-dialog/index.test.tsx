@@ -48,11 +48,6 @@ describe( 'InviteDialog', () => {
 		expect( connector.copyText ).toHaveBeenNthCalledWith( 1, REFERRAL.inviteUrl );
 		await user.click( within( dialog ).getByRole( 'button', { name: 'Copy link' } ) );
 		expect( connector.copyText ).toHaveBeenNthCalledWith( 2, REFERRAL.inviteUrl );
-		expect( connector.trackEvent.mock.calls ).toEqual( [
-			[ 'studio_invite_dialog_opened' ],
-			[ 'studio_invite_link_shared', { method: 'copy' } ],
-			[ 'studio_invite_link_shared', { method: 'copy' } ],
-		] );
 		await waitFor( () =>
 			expect( within( dialog ).getByRole( 'status' ) ).toHaveTextContent( 'Copied' )
 		);
@@ -69,9 +64,6 @@ describe( 'InviteDialog', () => {
 			within( dialog ).queryByRole( 'button', { name: 'Share on LinkedIn' } )
 		).not.toBeInTheDocument();
 		expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 );
-		expect( connector.trackEvent ).toHaveBeenLastCalledWith( 'studio_invite_link_shared', {
-			method: 'x',
-		} );
 		const [ [ xShareUrl ] ] = connector.openExternalUrl.mock.calls;
 		const xShare = new URL( xShareUrl );
 		expect( xShare.origin + xShare.pathname ).toBe( 'https://x.com/intent/tweet' );

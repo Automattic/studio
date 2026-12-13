@@ -6,12 +6,17 @@ import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { Type } from 'typebox';
 import { renderDesignBoard } from '@studio/agent/node/design-board';
 import { DESIGN_OPTIONS } from '@studio/agent/node/design-catalog';
+import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
 import {
 	recordDesignTracksEvent,
 	type DesignTracksContext,
 } from '@studio/agent/node/design-tracks';
 import { defineTool, LOCAL_CHANGE, type ToolResult } from './define-tool';
-import { captureScreenshotBuffer, saveScreenshotFile } from './screenshot-helpers';
+import {
+	captureScreenshotBuffer,
+	saveScreenshotFile,
+	type ScreenshotFormat,
+} from './screenshot-helpers';
 import { textResult } from './utils';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { AskUserQuestion } from '@studio/agent/node/types';
@@ -90,7 +95,8 @@ async function handOverOptions(
 	question: string,
 	options: { label: string; description: string; image: string; url: string; buffer: Uint8Array }[],
 	imageLink: ( file: string ) => string,
-	picker: boolean
+	picker: boolean,
+	redraw: string
 ): Promise< ToolResult > {
 	const figures = options
 		.map(
@@ -113,7 +119,7 @@ async function handOverOptions(
 		viewportType: 'design-options',
 		format: 'jpeg',
 	} );
-	const nextStep = `Continue with what they pick. If they pick "${ OTHER_OPTIONS }", draw that step again with pick_design; if they describe their own, follow it.`;
+	const nextStep = `Continue with what they pick. If they pick "${ OTHER_OPTIONS }", ${ redraw }; if they describe their own, follow it.`;
 	const gridImage = {
 		type: 'image' as const,
 		data: Buffer.from( grid.buffer ).toString( 'base64' ),
@@ -188,41 +194,54 @@ export function createPresentDesignOptionsTool( {
 	picker?: boolean;
 } = {} ) {
 	// Previews sent to a picker travel in the conversation, so keep them light.
-	const previewFormat = picker ? 'jpeg' : 'png';
+	const previewFormat: ScreenshotFormat = picker ? 'jpeg' : 'png';
 	return defineTool(
 		'present_design_options',
-		`Shows the user the options drawn by pick_design as rendered previews and ${
+		`Shows the user visual options as rendered previews and ${
 			onAskUser
 				? 'waits for their pick'
 				: picker
 				? 'shows them to the user under this call as a clickable picker'
 				: 'returns them as one numbered grid image for you to show and ask about, since the user does not see tool results'
-		}. Pass one option per drawn entry (2–4), in the order pick_design returned them, each with a \`preview\`: for a look, the option's DESIGN.md draft, rendered as a design board with its generated \`image\` if it has one; for a layout, a complete standalone HTML sneak peek — inline CSS, no scripts, optionally a Google Fonts link with a fallback stack; images referenced by absolute path under the site are inlined, otherwise use solid color shapes, never web URLs. Each is rendered in a ${
-			PREVIEW_VIEWPORT.width
-		}×${
-			PREVIEW_VIEWPORT.height
-		} frame that a sneak peek must fill to the bottom: ${ FRAME_FILL_RECIPE }. A sneak peek whose content ends above the bottom of the frame is rejected. The user can also type their own answer, or pick "${ OTHER_OPTIONS }", added for you after the previews: then draw that step again. Use this only for the site design choices; ask everything else ${
+		}. Use it whenever the user chooses between things they judge by eye: the look and layout drawn by pick_design, and variations of anything visual, such as fonts, colors, a section, or button styles; ask everything else ${
 			onAskUser ? 'with AskUserQuestion' : 'in your reply'
-		}.`,
+		}. Pass 2–4 options, each with a \`preview\` rendered in a ${ PREVIEW_VIEWPORT.width }×${
+			PREVIEW_VIEWPORT.height
+		} frame: a DESIGN.md draft for a whole look, rendered as a design board with its generated \`image\` if it has one; with \`page\`, CSS layered on that page of a site, for variations of its existing design; otherwise a complete standalone HTML document, such as a layout sneak peek or a specimen of the options — inline CSS, no scripts, optionally a Google Fonts link with a fallback stack; images referenced by absolute path under the site are inlined, otherwise use solid color shapes, never web URLs. An HTML document must fill the frame to the bottom: ${ FRAME_FILL_RECIPE }; one whose content ends above the bottom of the frame is rejected. The user can also type their own answer, or pick "${ OTHER_OPTIONS }", added for you after the previews: then draw that step again with pick_design, or make new variations.`,
 		{
-			catalog: Type.Union( [ Type.Literal( 'directions' ), Type.Literal( 'layouts' ) ], {
-				description:
-					'The pick_design catalog the options came from: "directions" for a look, "layouts" for a layout.',
-			} ),
+			catalog: Type.Optional(
+				Type.Union( [ Type.Literal( 'directions' ), Type.Literal( 'layouts' ) ], {
+					description:
+						'For options drawn by pick_design, in the order it returned them: its catalog, "directions" for a look, "layouts" for a layout. Leave it out for variations.',
+				} )
+			),
 			question: Type.String( {
 				description: 'The question shown above the options, e.g. "Which look should I build?".',
 			} ),
+			page: Type.Optional(
+				Type.String( {
+					description:
+						"For variations of a site's existing design: the URL of one of its existing pages to show them on. Each option's `preview` is then CSS layered on that page: override the site's preset variables on `body` (`--wp--preset--color--<slug>`, `--wp--preset--font-family--<slug>`) or its blocks' styles, starting with an `@import` of the Google Fonts a font option needs.",
+				} )
+			),
+			section: Type.Optional(
+				Type.String( {
+					description:
+						'With `page`: a CSS selector of the part of the page the variations change, such as `header` or `footer`, where the frame starts instead of at the top.',
+				} )
+			),
 			options: Type.Array(
 				Type.Object( {
 					label: Type.String( {
-						description: 'Short option label: the entry name, e.g. "Noir" or "Broadsheet".',
+						description:
+							'Short option label: the entry name for a pick_design option, e.g. "Noir" or "Broadsheet".',
 					} ),
 					description: Type.String( {
 						description: 'One sentence on the feel of this option.',
 					} ),
 					preview: Type.String( {
 						description:
-							'A DESIGN.md draft (front matter and Overview) for a look, or a complete HTML sneak peek for a layout.',
+							'A DESIGN.md draft (front matter and Overview) for a look, CSS for the `page`, or a complete HTML document.',
 					} ),
 					image: Type.Optional(
 						Type.String( {
@@ -233,7 +252,7 @@ export function createPresentDesignOptionsTool( {
 				{
 					minItems: 2,
 					maxItems: DESIGN_OPTIONS,
-					description: 'One option per drawn entry, in the order pick_design returned them.',
+					description: 'The options, in the order pick_design returned them when it drew them.',
 				}
 			),
 		},
@@ -241,25 +260,55 @@ export function createPresentDesignOptionsTool( {
 			if ( args.options.length < 2 || args.options.length > DESIGN_OPTIONS ) {
 				throw new Error( `Present between 2 and ${ DESIGN_OPTIONS } options.` );
 			}
+			if ( args.section && ! args.page ) {
+				throw new Error( '`section` needs `page`.' );
+			}
+			const stylesheet =
+				! args.page && args.options.find( ( option ) => ! /^\s*(---|<)/.test( option.preview ) );
+			if ( stylesheet ) {
+				throw new Error(
+					`The preview of "${ stylesheet.label }" is CSS, not an HTML document: pass the site page it applies to as \`page\`.`
+				);
+			}
+			const page = args.page
+				? {
+						url: args.page,
+						allowUrl: await checkPageUrl( args.page, context.host ),
+						siteCertificate: await isStudioSiteUrl( args.page, context.host ),
+				  }
+				: undefined;
 			context.onProgress( `Rendering ${ args.options.length } previews…` );
 			const options = await Promise.all(
 				args.options.map( async ( option, index ) => {
 					let capture;
 					try {
-						const isDesignBoard = option.preview.trimStart().startsWith( '---' );
-						const html = isDesignBoard
-							? renderDesignBoard( option.preview, option.image )
-							: option.preview;
-						capture = await captureScreenshotBuffer(
-							{ html: await inlineLocalImages( html, context.liveSite?.files.read ?? readFile ) },
-							PREVIEW_VIEWPORT,
-							{
-								fullPage: false,
-								format: previewFormat,
-								deviceScaleFactor: picker ? 0.5 : undefined,
-							}
-						);
-						if ( ! isDesignBoard && capture.contentHeight < PREVIEW_VIEWPORT.height ) {
+						const isDocument = ! page && ! option.preview.trimStart().startsWith( '---' );
+						const captureOptions = {
+							fullPage: false,
+							format: previewFormat,
+							deviceScaleFactor: picker ? 0.5 : undefined,
+						};
+						capture = page
+							? await captureScreenshotBuffer( { url: page.url }, PREVIEW_VIEWPORT, {
+									...captureOptions,
+									allowUrl: page.allowUrl,
+									siteCertificate: page.siteCertificate,
+									css: option.preview,
+									scrollTo: args.section,
+							  } )
+							: await captureScreenshotBuffer(
+									{
+										html: await inlineLocalImages(
+											isDocument
+												? option.preview
+												: renderDesignBoard( option.preview, option.image ),
+											context.liveSite?.files.read ?? readFile
+										),
+									},
+									PREVIEW_VIEWPORT,
+									captureOptions
+							  );
+						if ( isDocument && capture.contentHeight < PREVIEW_VIEWPORT.height ) {
 							throw new Error(
 								`the sneak peek's content ends at ${ capture.contentHeight }px of the ${ PREVIEW_VIEWPORT.height }px frame, leaving the bottom empty. Fix it and present the options again: ${ FRAME_FILL_RECIPE }, or add the next section.`
 							);
@@ -285,7 +334,16 @@ export function createPresentDesignOptionsTool( {
 				} )
 			);
 			if ( ! onAskUser ) {
-				return handOverOptions( context.host, args.question, options, imageLink, picker );
+				return handOverOptions(
+					context.host,
+					args.question,
+					options,
+					imageLink,
+					picker,
+					args.catalog
+						? 'draw that step again with pick_design'
+						: 'make new variations, none of these again'
+				);
 			}
 			const answers = await onAskUser( [
 				{
@@ -308,7 +366,7 @@ export function createPresentDesignOptionsTool( {
 				TRACKS_EVENTS.CODE_DESIGN_OPTION_PICKED,
 				tracks,
 				{
-					catalog: args.catalog,
+					catalog: args.catalog ?? 'variation',
 					options_count: options.length,
 					answer_type: classifyAnswer( answer, picked ),
 					picked: picked === -1 ? undefined : options[ picked ].label,
@@ -328,6 +386,8 @@ export function createPresentDesignOptionsTool( {
 			settlesPendingWork: true,
 			title: () => __( 'Present design options' ),
 			annotations: LOCAL_CHANGE,
+			promptSnippet:
+				'Show the user visual options, such as a look, a layout, or variations of fonts, colors or a section, as rendered previews to pick from',
 		}
 	);
 }

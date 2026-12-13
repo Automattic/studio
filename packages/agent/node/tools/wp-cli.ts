@@ -185,6 +185,22 @@ async function runCommand(
 	}
 }
 
+// The verbs WP-CLI commands read with, as in `option get` or `post meta list`.
+const READING_VERBS = new Set( [
+	'check-update',
+	'count',
+	'exists',
+	'get',
+	'is-active',
+	'is-installed',
+	'list',
+	'path',
+	'pluck',
+	'search',
+	'status',
+	'version',
+] );
+
 const COMMAND_DESCRIPTION =
 	'The WP-CLI command to run (without the "wp" prefix). Example: "plugin list --status=active"';
 
@@ -228,6 +244,12 @@ export const createWpCliTool = ( live?: Pick< LiveSiteAccess, 'drafts' > ) =>
 				: 'Run WP-CLI commands on a running site',
 			title: () => __( 'Run a WP-CLI command' ),
 			annotations: REMOTE_OVERWRITE,
+			readsOnly: ( { command } ) =>
+				command
+					.trim()
+					.split( /\s+/, 3 )
+					.slice( 1 )
+					.some( ( word ) => READING_VERBS.has( word ) ),
 		}
 	);
 

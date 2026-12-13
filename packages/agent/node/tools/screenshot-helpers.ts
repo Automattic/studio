@@ -136,6 +136,10 @@ export async function captureScreenshotBuffer(
 		forModel?: boolean;
 		allowUrl?: ( url: string ) => boolean;
 		siteCertificate?: boolean;
+		// A stylesheet layered on the page before the capture.
+		css?: string;
+		// For a viewport capture: a selector of the element the capture starts at.
+		scrollTo?: string;
 	}
 ): Promise< ScreenshotCapture > {
 	const format = options.format ?? 'png';
@@ -149,6 +153,31 @@ export async function captureScreenshotBuffer(
 
 	const pageResult = { status: pageStatus( page ), browserCheck: pageBrowserCheck( page ) };
 	try {
+		// Hide the WordPress admin bar and scrollbars for cleaner shots.
+		await page.evaluate( () => {
+			const style = document.createElement( 'style' );
+			style.textContent = `
+				#wpadminbar { display: none !important; }
+				html { margin-top: 0 !important; }
+				::-webkit-scrollbar { display: none !important; }
+				html, body { scrollbar-width: none !important; }
+			`;
+			document.head.appendChild( style );
+		} );
+		if ( options.css ) {
+			await page.addStyleTag( { content: options.css } );
+		}
+		if ( options.scrollTo ) {
+			const found = await page.evaluate( ( selector ) => {
+				const element = document.querySelector( selector );
+				element?.scrollIntoView( { block: 'start' } );
+				return Boolean( element );
+			}, options.scrollTo );
+			if ( ! found ) {
+				throw new Error( `Nothing on the page matches the selector ${ options.scrollTo }.` );
+			}
+		}
+
 		// For full-page captures, scroll through the entire document so
 		// lazy-loaded images can begin loading. For viewport captures we keep
 		// the page where it is and only wait on images that intersect the
@@ -162,6 +191,8 @@ export async function captureScreenshotBuffer(
 						requestAnimationFrame( () => requestAnimationFrame( () => resolve() ) );
 					} );
 
+				// Laying the page out first starts loading the fonts that injected styles use.
+				document.body.getBoundingClientRect();
 				await Promise.race( [ document.fonts?.ready ?? Promise.resolve(), delay( 1000 ) ] );
 
 				if ( fullPage ) {
@@ -201,18 +232,6 @@ export async function captureScreenshotBuffer(
 			},
 			{ fullPage: options.fullPage, imageSettleTimeoutMs: IMAGE_SETTLE_TIMEOUT_MS }
 		);
-
-		// Hide the WordPress admin bar and scrollbars for cleaner shots.
-		await page.evaluate( () => {
-			const style = document.createElement( 'style' );
-			style.textContent = `
-				#wpadminbar { display: none !important; }
-				html { margin-top: 0 !important; }
-				::-webkit-scrollbar { display: none !important; }
-				html, body { scrollbar-width: none !important; }
-			`;
-			document.head.appendChild( style );
-		} );
 
 		const dpr = options.deviceScaleFactor ?? 1;
 		const maxCssHeight = Math.floor( MAX_IMAGE_DIMENSION_PX / dpr );

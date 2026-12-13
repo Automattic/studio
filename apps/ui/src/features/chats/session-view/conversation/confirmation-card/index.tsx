@@ -189,19 +189,22 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 									<Button
 										key={ option.label }
 										layout="row"
-										variant={ option === approve ? 'neutral' : 'outline' }
+										variant="muted"
+										className={ styles.action }
 										disabled={ sending }
 										loading={ sending && submitted === option.label }
-										loadingMode={ sending && submitted === option.label ? 'replace' : 'leading' }
+										loadingMode="replace"
 										aria-keyshortcuts={
 											option === decline ? 'Escape' : isAppleOS() ? 'Meta+Enter' : 'Control+Enter'
 										}
 										onClick={ () => submit( option ) }
 									>
-										{ option === approve ? approveLabel : decline.label }
-										<Kbd variant="inset" aria-hidden="true">
-											{ option === approve ? displayShortcut.primary( '↵' ) : __( 'Esc' ) }
-										</Kbd>
+										<span className={ styles.actionContent }>
+											<span>{ option === approve ? approveLabel : decline.label }</span>
+											<Kbd variant="inset" aria-hidden="true">
+												{ option === approve ? displayShortcut.primary( '↵' ) : __( 'Esc' ) }
+											</Kbd>
+										</span>
 									</Button>
 								) ) }
 								{ sending && (

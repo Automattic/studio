@@ -43,6 +43,26 @@
 	margin-block-start: var( --space-1 );
 }
 
+.action {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr );
+	padding-inline: calc( var( --space-control-inset ) - var( --border-width ) );
+}
+
+.actionContent {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr ) auto minmax( max-content, 1fr );
+	align-items: center;
+	gap: var( --space-control-gap );
+	text-align: center;
+}
+
+.actionContent > span {
+	grid-column: 2;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+
 .result {
 	grid-column: 1 / -1;
 	font-size: var( --text-xs );

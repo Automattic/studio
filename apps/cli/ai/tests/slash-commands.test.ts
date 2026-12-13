@@ -58,6 +58,7 @@ function buildModelCtx(
 		connect: vi.fn().mockResolvedValue( undefined ),
 		maybeAutoSwitchProvider: vi.fn().mockResolvedValue( undefined ),
 		persistSessionContext: persistMock,
+		getSessionId: vi.fn(),
 		readThinking: vi.fn().mockResolvedValue( undefined ),
 		persistThinking: vi.fn(),
 		replyToMessage: vi.fn(),
@@ -68,23 +69,25 @@ function buildModelCtx(
 }
 
 describe( '/auto slash command', () => {
-	it( 'switches between Ask and Auto for every chat, and shows which is on', async () => {
+	it( 'switches between Ask and Auto for the current chat, leaving the default alone', async () => {
 		const configDir = await mkdtemp( path.join( os.tmpdir(), 'studio-auto-' ) );
 		vi.stubEnv( 'DEV_CONFIG_DIR', configDir );
 		const ui = { setAutoMode: vi.fn(), showInfo: vi.fn() };
 		const auto = () =>
 			AI_CHAT_SLASH_COMMANDS.find( ( command ) => command.name === 'auto' )!.handler!( '/auto', {
 				ui,
+				getSessionId: async () => 'this-chat',
 			} as never );
 
 		try {
 			await auto();
-			expect( await readAgentAutoMode() ).toBe( true );
+			expect( await readAgentAutoMode( 'this-chat' ) ).toBe( true );
+			expect( await readAgentAutoMode() ).toBe( false );
 			expect( ui.setAutoMode ).toHaveBeenLastCalledWith( true );
 			expect( ui.showInfo ).toHaveBeenLastCalledWith( expect.stringMatching( /^Auto is on/ ) );
 
 			await auto();
-			expect( await readAgentAutoMode() ).toBe( false );
+			expect( await readAgentAutoMode( 'this-chat' ) ).toBe( false );
 			expect( ui.setAutoMode ).toHaveBeenLastCalledWith( false );
 			expect( ui.showInfo ).toHaveBeenLastCalledWith( expect.stringMatching( /^Ask is on/ ) );
 		} finally {
@@ -245,6 +248,7 @@ describe( '/credits slash command', () => {
 			connect: vi.fn().mockResolvedValue( undefined ),
 			maybeAutoSwitchProvider: vi.fn().mockResolvedValue( undefined ),
 			persistSessionContext: vi.fn().mockResolvedValue( undefined ),
+			getSessionId: vi.fn(),
 			readThinking: vi.fn().mockResolvedValue( undefined ),
 			persistThinking: vi.fn(),
 			replyToMessage: vi.fn(),
@@ -413,6 +417,7 @@ describe( '/connect and /disconnect', () => {
 			connect: vi.fn(),
 			maybeAutoSwitchProvider: vi.fn(),
 			persistSessionContext: vi.fn(),
+			getSessionId: vi.fn(),
 			readThinking: vi.fn().mockResolvedValue( undefined ),
 			persistThinking: vi.fn(),
 			replyToMessage: vi.fn(),

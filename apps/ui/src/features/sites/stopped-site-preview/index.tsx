@@ -5,7 +5,9 @@ import { __ } from '@wordpress/i18n';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { SiteMenuItems, useSiteActions } from '@/features/sites/site-menu';
+import { useSiteSectionMenu } from '../site-section-menu';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 import type { ReactElement } from 'react';
@@ -40,15 +42,21 @@ function SiteActionsContextMenu( {
 } ) {
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const actions = useSiteActions( site );
+	const { sectionMenu, sectionDialog } = useSiteSectionMenu( site.id, actions.pinned );
 	return (
 		<>
 			<Menu.ContextMenuRoot disabled={ disabled } open={ menuOpen } onOpenChange={ setMenuOpen }>
 				<Menu.ContextMenuTrigger render={ children } />
-				<Menu.ContextPopup { ...actions.shortcuts }>
-					<SiteMenuItems closeMenu={ () => setMenuOpen( false ) } actions={ actions } />
+				<Menu.ContextPopup aria-label={ getSiteDisplayName( site.name ) } { ...actions.shortcuts }>
+					<SiteMenuItems
+						closeMenu={ () => setMenuOpen( false ) }
+						actions={ actions }
+						sectionMenu={ sectionMenu }
+					/>
 				</Menu.ContextPopup>
 			</Menu.ContextMenuRoot>
 			{ actions.dialogs }
+			{ sectionDialog }
 		</>
 	);
 }

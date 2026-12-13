@@ -102,6 +102,10 @@ export function AnnotateButton( {
 						disabled={ disabled }
 						focusableWhenDisabled={ false }
 						tooltipSide="bottom"
+						onMouseDown={ ( event ) => {
+							// Keep focus in the preview so open menus survive the toolbar click.
+							if ( event.button === 0 ) event.preventDefault();
+						} }
 						onClick={ onClick }
 					/>
 				}

@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { auditPerformance } from '@studio/agent/node/performance-audit';
+import { openSite } from '@studio/agent/node/site-access';
 import { defineTool, READ_ONLY } from './define-tool';
 import { textResult } from './utils';
 
@@ -24,13 +25,13 @@ export const auditPerformanceTool = defineTool(
 	},
 	async ( args, context ) => {
 		try {
-			const site = await context.host.sites.resolve( args.nameOrPath );
+			const site = await openSite( context, args.nameOrPath );
 			const siteUrl = site.url;
 			const urlPath = args.path ?? '/';
 
 			context.onProgress( `Auditing performance of ${ siteUrl }${ urlPath }…` );
 
-			const result = await auditPerformance( siteUrl, urlPath );
+			const result = await auditPerformance( siteUrl, urlPath, site );
 
 			if ( result.error ) {
 				context.onProgress( `Audit failed: ${ result.error.slice( 0, 80 ) }` );

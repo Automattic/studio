@@ -4,6 +4,7 @@ import {
 	useDeleteCheckpoint,
 	useRestoreCheckpoint,
 } from '@/data/queries/use-checkpoints';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { CheckpointConfirmDialog } from './confirm-dialog';
 import type { Checkpoint, SiteDetails } from '@/data/core';
 
@@ -30,7 +31,7 @@ export function RestoreCheckpointDialog( {
 				sprintf(
 					/* translators: %s: site name */
 					__( 'Restore %s to this checkpoint?' ),
-					site.name
+					getSiteDisplayName( site.name )
 				)
 			}
 			description={ __(
@@ -70,7 +71,7 @@ export function DeleteAllCheckpointsDialog( {
 			title={ sprintf(
 				/* translators: %s: site name */
 				__( 'Delete all checkpoints of %s?' ),
-				site.name
+				getSiteDisplayName( site.name )
 			) }
 			description={ __(
 				'Checkpoints you saved yourself are deleted too. You won’t be able to restore the site to any of them.'

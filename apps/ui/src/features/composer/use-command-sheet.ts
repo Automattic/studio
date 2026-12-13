@@ -5,7 +5,7 @@ import {
 } from '@studio/agent/protocol/slash-commands';
 import { getActiveCommand } from '@studio/ds';
 import { useState } from 'react';
-import { getCommandGroups } from '@/features/composer/composer-commands';
+import { getCommandGroups, type ComposerCommand } from '@/features/composer/composer-commands';
 
 // The sheet of commands and skills: the add button opens suggestions, a slash or dollar
 // fragment in the draft its matches, until Escape dismisses that text.
@@ -16,7 +16,7 @@ export function useCommandSheet( {
 	isDisabled,
 }: {
 	value: string;
-	commands: SkillSlashCommand[];
+	commands: ComposerCommand[];
 	// The user's own skills, for the site and for all sites. They show ahead of Studio's.
 	userSkills?: SkillSlashCommand[];
 	isDisabled: ( name: string ) => boolean;
@@ -44,7 +44,6 @@ export function useCommandSheet( {
 	const suggestions = getSlashCommandMatches( searchText, null, availableCommands, skills );
 	const open = suggestions.open && ( !! addSearch || dismissedText !== value );
 	const groups = getCommandGroups( {
-		addOpen: !! addSearch,
 		skills,
 		matches: suggestions.matches,
 		searching: suggestions.open && ! searchText.endsWith( '/' ),

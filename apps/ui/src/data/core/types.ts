@@ -7,6 +7,7 @@ import type { MessageSearchResult } from '@studio/agent/protocol/sessions/messag
 import type {
 	AiSessionMetadata,
 	AiSessionSummary,
+	ChatQueue,
 	LoadedAiSession,
 	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
@@ -53,6 +54,7 @@ import type {
 import type {
 	SidebarSection,
 	SidebarSectionChange,
+	SidebarSectionEdit,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
@@ -70,6 +72,8 @@ import type { DesignFix } from '@studio/design-md';
 import type {
 	NewSite,
 	SiteCreationVisibility,
+	SiteActivationStep,
+	SiteActivationResult,
 	SiteVisibilityDetails,
 	SiteVisibility,
 	AiModelId,
@@ -78,6 +82,8 @@ import type {
 	PendingConnect,
 	ProviderId,
 	ProviderSites,
+	SiteAgent,
+	SiteLink,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -87,6 +93,7 @@ export type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 export type {
 	AiSessionMetadata,
 	AiSessionSummary,
+	ChatQueue,
 	LoadedAiSession,
 } from '@studio/agent/protocol/sessions/types';
 export type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -118,15 +125,6 @@ export type InstalledApps = Record<
 	SupportedEditor | SupportedTerminal | SupportedBrowser,
 	boolean
 > & { defaultBrowser?: SystemBrowser | null };
-
-type AiSessionSitePlacement =
-	| { kind: 'site'; siteId: string; sitePath: string; siteName: string }
-	| { kind: 'remote'; siteId: string; siteName: string; url: string };
-
-export interface AiSessionPlacementUpdatedEvent {
-	sessionId: string;
-	placement: AiSessionSitePlacement;
-}
 
 export interface SiteLimit {
 	used: number;
@@ -167,6 +165,12 @@ export interface Billing {
 export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
+	agents?: SiteAgent[];
+	// What the user does on the provider before the agent can work on this live site.
+	liveIssue?: { message: string; link: SiteLink };
+	wpcomDashboardUrl?: string;
+	// The provider's record of this live site, for actions taken on the provider from Studio.
+	liveRemote?: { provider: SitesProviderId; site: ProviderSites[ SitesProviderId ] };
 	id: string;
 	name: string;
 	path: string;
@@ -196,6 +200,9 @@ export interface SiteDetails {
 	// The Studio operation currently holding the site, from the CLI. Present
 	// regardless of who started it — the user, the desktop app, or the agent.
 	operation?: SiteOperation;
+	// From the CLI: `pulling` or `pull-failed` while a pull has left the site partly written. Such a
+	// site can't start until a pull finishes it.
+	status?: 'ready' | 'pulling' | 'pull-failed';
 	// The folder the email the site sends is saved in, from the CLI.
 	emailPath?: string;
 	phpMyAdminSupported?: boolean;
@@ -218,10 +225,14 @@ export interface AuthUser {
 // "am I in Electron"). The desktop app has them all; `studio ui` and Studio Cloud
 // have fewer.
 interface ConnectorCapabilities {
+	siteActivation?: boolean;
 	messageReplies?: boolean;
+	sessionConfirmations?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
 	sidebarSiteInsert?: boolean;
+	sidebarSectionSort?: boolean;
+	sidebarSiteOrder?: boolean;
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
@@ -314,7 +325,7 @@ export interface Connector {
 	// Persists edits from the site-settings screen via the CLI-backed main
 	// process handler. `wpVersion` is only forwarded when the user explicitly
 	// picked a pinned version — undefined means "keep auto-updating".
-	updateSite( site: SiteDetails, wpVersion?: string ): Promise< void >;
+	updateSite( site: SiteDetails, wpVersion?: string, port?: number ): Promise< void >;
 	// Persists the sidebar's manual site order (each site's `sortOrder`).
 	updateSitesSortOrder( updates: { siteId: string; sortOrder: number }[] ): Promise< void >;
 	setSiteFrontendAdminBar( siteId: string, hidden: boolean | null ): Promise< void >;
@@ -379,8 +390,8 @@ export interface Connector {
 	// Resolves the absolute filesystem path of a File handle picked or dropped
 	// in the renderer. Returns an empty string when the underlying file lacks
 	// a real path (synthetic blobs, non-Electron environments).
-	getFilePath( file: File ): Promise< string >;
-	downloadChatImage?( url: string ): Promise< Blob | 'too-large' | null >;
+	getFilePath( file: File, signal?: AbortSignal ): Promise< string >;
+	downloadChatImage?( url: string, signal?: AbortSignal ): Promise< Blob | 'too-large' | null >;
 	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
 
 	// Reads a picked Blueprint file (JSON or zip bundle) or path for the add-site preview,
@@ -439,6 +450,11 @@ export interface Connector {
 	): Promise< { localChanged: boolean | null } >;
 	getPreviewStatus( hostname: string ): Promise< PreviewStatus >;
 
+	activateRemoteSite(
+		provider: SitesProviderId,
+		id: string | number,
+		step: SiteActivationStep
+	): Promise< SiteActivationResult >;
 	getSiteVisibility(
 		provider: SitesProviderId,
 		id: string | number
@@ -465,6 +481,14 @@ export interface Connector {
 		localSiteId: string,
 		site: ProviderSites[ SitesProviderId ]
 	): Promise< void >;
+	// Keeps a site of a provider without an account, such as SSH, in live mode, which lists only
+	// the ones the user keeps.
+	addRemoteSite(
+		provider: SitesProviderId,
+		site: ProviderSites[ SitesProviderId ]
+	): Promise< void >;
+	// Takes a site out of live mode. Local sites connected to it stay connected.
+	removeRemoteSite( provider: SitesProviderId, remoteSiteId: string | number ): Promise< void >;
 	// The site the values of the provider's `sites.connect` form describe, once the provider reached it.
 	resolveRemoteSite(
 		provider: SitesProviderId,
@@ -568,6 +592,9 @@ export interface Connector {
 	// `remoteSite` directly.
 	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
+	// Absent where the backend can't keep queues: they then live only in memory.
+	getChatQueues?(): Promise< ChatQueue[] >;
+	saveChatQueue?( sessionId: string, queue: Omit< ChatQueue, 'sessionId' > ): Promise< void >;
 
 	// Continue an existing session by sending a new prompt. Returns a `runId`
 	// that identifies the in-flight agent run; live events for that run stream
@@ -614,9 +641,6 @@ export interface Connector {
 	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
 	// Fires when a dropped event stream reconnects, so listeners can re-read what they missed.
 	onConnectionRestored?( listener: () => void ): () => void;
-	onSessionPlacementUpdated(
-		listener: ( event: AiSessionPlacementUpdatedEvent ) => void
-	): () => void;
 
 	// User preferences — editor, terminal, color scheme, locale. Fanned out to
 	// the granular main-process handlers inside the connector so the UI has a
@@ -965,6 +989,7 @@ export interface UserPreferences {
 	sidebarLiveSiteOrder?: string[];
 	sidebarGroupOrder?: string[];
 	sidebarPinnedSort?: SidebarPinnedSort;
+	sidebarSiteOrder?: string[];
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
 	// Which sites the sidebar lists: the local ones, or the account's remote ones.
@@ -974,6 +999,8 @@ export interface UserPreferences {
 	// The pinned browser shortcuts, in toolbar order.
 	previewToolbar?: PreviewToolbarAction[];
 	showRecentChats?: boolean;
+	// Absent when the host predates the archive confirmation preference.
+	confirmChatArchive?: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites?: boolean;
 	// Start a stopped local site when a chat message is sent to it.
@@ -1020,7 +1047,7 @@ export type WritableUserPreferences = Omit<
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
 	sidebarPinToAdd: string;
 	sidebarSectionChange: SidebarSectionChange;
-	sidebarLiveSectionChange: Exclude< SidebarSectionChange, { type: 'reorderSite' } >;
+	sidebarLiveSectionChange: SidebarSectionEdit;
 };
 
 // Attributes a preference write to an in-app surface for settings-change Tracks

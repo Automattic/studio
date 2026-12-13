@@ -24,7 +24,7 @@ Linking only applies going forward:
 - Nothing is linked until you’ve seen this explained. On a new install, that’s during onboarding. If you already used WordPress Studio before version 2.6.0, it’s once you close the one-time **Usage data and your account** notice in the app, with either **Got it** or **Open Settings**. If you had turned usage statistics off, you don’t see the notice and nothing is linked.
 - On a linked event, the random IDs for a site, preview, or chat are replaced with values that are specific to your account, so they can’t be matched to the IDs on anonymous events from the same computer.
 
-**CLI and MCP server:** if you use the WordPress Studio CLI without the app, or an agent app through `studio mcp`, events stay anonymous for now, even when you’re logged in with `studio auth login`.
+**CLI only:** if you use the WordPress Studio CLI without the app, it shows the same notice once in your terminal. You see it when you run `studio auth login`, or the next time you run a command while logged in. Scripts and agent apps that run the CLI without a terminal can’t show it, so their events stay anonymous until you’ve seen the notice in the app or in a terminal.
 
 ## What’s collected
 
@@ -83,9 +83,10 @@ The usage statistics setting turns off every usage event, logged in or not. You 
 - **During onboarding:** clear the **Share usage statistics** checkbox in the **Welcome to WordPress Studio** dialog.
 - **From the notice:** in **Usage data and your account**, click **Open Settings**. Settings opens on the usage statistics setting.
 - **In Settings:** open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux). On the **General** page, turn off **Help improve WordPress Studio**. WordPress Studio UI (`studio ui`) has the same setting.
+- **From the terminal:** run `studio telemetry off`. `studio telemetry on` turns it back on, and `studio telemetry` shows the current setting.
 - **To turn it back on:** use the same option, or search for **Share usage data** in the command palette (⌘K, or Ctrl+K on Windows and Linux). The command is listed only while usage statistics are off.
 
-The app and the CLI read the same setting from `~/.studio/config.json`, so turning it off in one turns it off in the other. The CLI has no command or flag of its own for it. If you only use the CLI, run `studio ui` and change it in **Settings**.
+The app and the CLI read the same setting from `~/.studio/config.json`, so turning it off in one turns it off in the other.
 
 ### What the setting doesn’t cover
 

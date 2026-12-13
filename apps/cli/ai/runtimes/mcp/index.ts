@@ -223,7 +223,7 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		{ name: 'studio', version: '1.0.0' },
 		{
 			instructions:
-				'WordPress Studio builds and manages local WordPress sites. Before any WordPress site task, call studio_instructions and follow what it returns.',
+				'WordPress Studio builds and manages local WordPress sites, which are available without signing in. Before any WordPress site task, call studio_instructions and follow what it returns. If a tool requires WordPress.com authentication, ask the user to complete sign-in through WordPress Studio, the WordPress library if available, or `studio auth login` in their own terminal. Do not run login for the user or ask for tokens in chat. Retry after the user confirms they are signed in.',
 			cacheHints: {
 				'server/discover': BUILD_CACHE_HINT,
 				'resources/list': BUILD_CACHE_HINT,

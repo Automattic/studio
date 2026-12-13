@@ -1,8 +1,7 @@
-import { readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import { Type } from 'typebox';
 import { validateHtmlBlockPolicy } from '@studio/agent/node/block-content-policy';
 import { validateBlocks, type ValidationReportBase } from '@studio/agent/node/block-validator';
+import { openSite } from '@studio/agent/node/site-access';
 import { generateUnifiedPatch } from '@studio/agent/node/unified-patch';
 import { defineTool, LOCAL_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
@@ -59,15 +58,15 @@ export const validateBlocksTool = defineTool(
 	},
 	async ( args, context ) => {
 		try {
-			const site = await context.host.sites.resolve( args.nameOrPath );
+			const site = await openSite( context, args.nameOrPath );
 			let blockContent: string;
 			let fileName = 'inline content';
 			let filePath: string | undefined;
 
 			if ( args.filePath ) {
-				filePath = path.resolve( site.path, args.filePath );
-				blockContent = await readFile( filePath, 'utf8' );
-				fileName = filePath.split( path.sep ).slice( -2 ).join( '/' );
+				filePath = site.resolve( args.filePath );
+				blockContent = ( await site.files.read( filePath ) ).toString( 'utf8' );
+				fileName = filePath.split( /[/\\]/ ).slice( -2 ).join( '/' );
 			} else if ( args.content !== undefined ) {
 				blockContent = args.content;
 			} else {
@@ -107,8 +106,7 @@ export const validateBlocksTool = defineTool(
 			// Stage 2: validate (and fix) in the site's real block editor.
 			context.onProgress( `Validating and fixing blocks in ${ fileName }…` );
 
-			const siteUrl = site.url;
-			const report = await validateBlocks( blockContent, siteUrl );
+			const report = await validateBlocks( blockContent, site.url, site );
 
 			if ( report.error ) {
 				context.onProgress(
@@ -150,7 +148,7 @@ export const validateBlocksTool = defineTool(
 					const fixedContent = report.proposedFix.fixedContent;
 					const diff = generateUnifiedPatch( fileName, blockContent, fixedContent );
 					if ( filePath ) {
-						await writeFile( filePath, fixedContent );
+						await site.files.write( filePath, fixedContent );
 						context.onProgress( `${ fileName }: editor serialization fix applied` );
 						lines.push(
 							'',
@@ -192,6 +190,6 @@ export const validateBlocksTool = defineTool(
 	{
 		annotations: LOCAL_OVERWRITE,
 		promptSnippet:
-			"Validate block content in two stages and return a combined report. First a static core/html policy check; if it finds invalid core/html blocks it returns only those (rewrite them as editable core or plugin blocks and call again) and skips the editor. Once it passes, validates in the running site's real block editor: with filePath, applies safe editor fixes directly to the file and returns a CSS-review diff; with inline content, returns exact fixed block content plus the diff. Requires a site name or path. Call after every file write/edit that contains block content.",
+			"Validate block content in two stages and return a combined report. First a static core/html policy check; if it finds invalid core/html blocks it returns only those (rewrite them as editable core or plugin blocks and call again) and skips the editor. Once it passes, validates in the running site's real block editor: with filePath, applies safe editor fixes directly to the file and returns a CSS-review diff; with inline content, returns exact fixed block content plus the diff. Requires a site name or path. Any block content you generate MUST pass it before it reaches the site: never apply unvalidated block content. Call after every file write/edit that contains block content.",
 	}
 );

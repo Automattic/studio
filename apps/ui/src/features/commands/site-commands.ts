@@ -1,10 +1,10 @@
 import {
-	AnnotateIcon,
 	DuplicateIcon,
 	SquarePenIcon,
 	PinIcon,
 	PencilIcon,
 	RotateCwIcon,
+	SelectIcon,
 	SlidersVerticalIcon,
 	PlayIcon,
 	CircleStopIcon,
@@ -13,6 +13,7 @@ import {
 	UnpinIcon,
 } from '@studio/ds/icons';
 import { createElement } from 'react';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { getSiteTool } from '@/features/sites';
 import { __, sprintf } from '@wordpress/i18n';
 import { getSettingsCommandAliases } from '@/data/settings-sections';
@@ -37,6 +38,7 @@ export function getSiteCommands( {
 	settingCommands,
 	openSettings,
 	openHeaderPanel,
+	publishNeedsInput,
 	newChat,
 	reloadPreview,
 	annotate,
@@ -52,13 +54,14 @@ export function getSiteCommands( {
 	settingCommands: PaletteCommand[];
 	openSettings: ReturnType< typeof useOpenSettings >;
 	openHeaderPanel: ReturnType< typeof useOpenHeaderPanel >;
+	publishNeedsInput: boolean;
 	newChat: () => void;
 	reloadPreview: () => void;
 	annotate: ( active: boolean ) => void;
 	copyUrl: () => void;
 } ): PaletteCommand[] {
 	const { busy, running, othersRunning } = actions;
-	const description = site.name;
+	const description = getSiteDisplayName( site.name );
 	const keywords: Record< string, string[] > = {
 		files: [ __( 'Folder' ), __( 'Directory' ), __( 'Finder' ) ],
 		editor: [ __( 'Code editor' ), __( 'IDE' ) ],
@@ -218,7 +221,7 @@ export function getSiteCommands( {
 						id: 'annotate',
 						group: 'commands' as const,
 						label: annotating ? __( 'Exit annotations' ) : __( 'Annotate' ),
-						icon: AnnotateIcon,
+						icon: SelectIcon,
 						description,
 						run: () => annotate( ! annotating ),
 					},
@@ -227,7 +230,7 @@ export function getSiteCommands( {
 		{
 			id: 'publish',
 			group: 'commands',
-			label: __( 'Publish' ),
+			label: publishNeedsInput ? __( 'Publish…' ) : __( 'Publish' ),
 			icon: PublishIcon,
 			description,
 			keywords: [ __( 'Share' ), __( 'Preview link' ) ],

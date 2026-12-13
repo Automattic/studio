@@ -67,8 +67,8 @@ into Studio, or log in to WordPress.com.
 
 ## The Studio CLI
 
-The plugin carries the Studio CLI of its own version. The copies in Anthropic's directory and
-Antigravity's marketplace are too small to carry it: the first time one starts, it downloads it from that version's
+The plugin carries the Studio CLI of its own version. The copies in Anthropic's directory,
+Antigravity's marketplace and Cursor's marketplace don't carry it: the first time one starts, it downloads it from that version's
 [Studio release](https://github.com/Automattic/studio/releases) on GitHub and checks it against the
 SHA-256 it carries. The plugin unpacks the CLI on its first start, which takes a few seconds, or a
 minute or two on Windows, and it updates with the plugin. In Antigravity, the CLI is unpacked in the
@@ -76,6 +76,12 @@ plugin's data folder. A Studio CLI from the desktop app or from
 npm is used instead when it is at least as recent. Like any Studio CLI outside the desktop app, it
 downloads PHP from Automattic's CDN (`appscdn.wordpress.com`) when it first starts a site. It
 connects to WordPress.com only for your WordPress.com sites, once you log in.
+
+## Support
+
+Read the [Studio documentation](https://wordpress.studio/docs/), report a problem in
+[Automattic/studio](https://github.com/Automattic/studio/issues), or
+[contact support](https://developer.wordpress.com/contact/).
 
 ## Telemetry
 

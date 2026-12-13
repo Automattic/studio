@@ -8,7 +8,7 @@
 		justify-content: center;
 		width: 16px;
 		height: 16px;
-		border: 1px solid var( --input );
+		border: 1px solid var( --muted-foreground );
 		/* eslint-disable-next-line studio/use-theme-tokens -- the checkbox's fixed 4px corner, which doesn't scale with --radius. */
 		border-radius: 4px;
 		background-color: light-dark(

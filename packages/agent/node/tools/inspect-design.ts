@@ -128,7 +128,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 
 			let page: Page | undefined;
 			try {
-				const allowUrl = await checkPageUrl( args.url, context.host );
+				const allowUrl = await checkPageUrl( args.url, context.host, context.liveSite?.url );
 				page = await openPage(
 					{ url: args.url },
 					{

@@ -42,7 +42,7 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `settings-sharing.webp` | signed-in | Settings → Previews, signed in | `preview-sites.md` | `2025/01/studio-delete-all-preview-sites.png` |
 | `settings-ai-providers-signed-in.webp` | signed-in | Settings → Models, signed in: WordPress.com connected | `studio-code/index.md` | — |
 | `settings-provider-local-llm.webp` | signed-in | Connect to Local LLM dialog | `providers.md` | — |
-| `add-site-connect-signed-in.webp` | signed-in | Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites | `sync.md` | — |
+| `add-site-connect-signed-in.webp` | signed-in | Add site → Connect, signed in, with a searchable list of WordPress.com and Pressable sites | `sync.md` | — |
 | `send-feedback.webp` | signed-in | Send feedback dialog, opened from the account menu → Support: Topic, Area, Message, Cancel and Send | `feedback/index.md` | — |
 | `publish-chooser.webp` | signed-in-previews | Publish panel on a site with two previews: Choose a site, listing the previews, then Publish somewhere else and Connect to an existing site | `preview-sites.md` | `2025/01/studio-new-site-preview-link.png` |
 | `preview-details.webp` | signed-in-previews | Publish → a preview: Preview details, with its link, Who can view, Update and when it expires | `preview-sites.md` | — |
@@ -70,7 +70,7 @@ No docs page shows these, so their images are not kept here. Capture them into `
 
 | Shot | Suite | Shows |
 | --- | --- | --- |
-| `add-site-connect` | first-run | Add site → Connect, signed out: Connect to an existing WordPress |
+| `add-site-connect` | first-run | Add site → Connect, signed out: Connect an existing WordPress |
 | `create-site` | first-run | Add site form for a blank site: Site name, Site folder, and Start from |
 | `main-window-signed-out` | workspace | Main window, signed out: sidebar, Studio Code chat, and the site preview |
 | `site-menu-export` | site-menu | Site menu → Export (Export site / Export database) |

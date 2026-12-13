@@ -39,6 +39,7 @@
 		"@wordpress/keycodes": "^4.47.0",
 		"@wordpress/react-i18n": "4.57.0",
 		"clsx": "^2.1.1",
+		"entities": "^6.0.0",
 		"html-to-image": "^1.11.13",
 		"lucide-react": "1.48.0",
 		"react": "^19.2.6",

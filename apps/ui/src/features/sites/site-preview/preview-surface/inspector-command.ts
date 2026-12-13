@@ -40,7 +40,7 @@ export function getInspectorCommand(
 			? annotations.editingId
 			: null,
 		notes: notes.map(
-			( { id, number, selector, url, documentRect, point, staged, kind, drawing } ) => ( {
+			( { id, number, selector, url, documentRect, point, staged, kind, drawing, regions } ) => ( {
 				id,
 				kind,
 				drawing,
@@ -48,6 +48,7 @@ export function getInspectorCommand(
 				selector,
 				url,
 				documentRect,
+				regions: regions?.map( ( { documentRect } ) => ( { documentRect } ) ),
 				point,
 				pending: ! staged,
 			} )

@@ -334,6 +334,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		preview_update: __( 'Update preview' ),
 		preview_delete: __( 'Delete preview' ),
 		refresh_browser: __( 'Refresh preview' ),
+		offer_new_chat: __( 'Offer a new chat' ),
 		site_connected_remote_sites: __( 'List connected remote sites' ),
 		scaffold_theme: __( 'Scaffold theme' ),
 		pick_design: __( 'Pick design' ),
@@ -347,6 +348,8 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		rank_me_up: __( 'Audit SEO' ),
 		install_taxonomy_scripts: __( 'Install taxonomy scripts' ),
 		wpcom_request: __( 'WordPress.com API' ),
+		domain_lookup: __( 'Look up domains' ),
+		domain_change: __( 'Change domain' ),
 		send_feedback: __( 'Send feedback' ),
 		AskUserQuestion: __( 'Ask user' ),
 		confirm_action: __( 'Ask for approval' ),
@@ -447,6 +450,11 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		}
 		case 'wp_cli':
 			return typeof input.command === 'string' ? `wp ${ input.command }` : '';
+		case 'domain_lookup':
+		case 'domain_change':
+			return [ input.action, input.domain ?? input.query ]
+				.filter( ( part ) => typeof part === 'string' )
+				.join( ' ' );
 		case 'scaffold_theme':
 			return typeof input.name === 'string' ? input.name : '';
 		case 'present_design_options':

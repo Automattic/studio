@@ -7,6 +7,7 @@ import {
 } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { getSessionTitle } from '@/features/chats';
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { mergeVisibleOrder } from './sidebar-collections';
@@ -109,7 +110,7 @@ export function SiteChats( {
 				aria-label={ sprintf(
 					/* translators: %s: site name. */
 					__( '%s chats' ),
-					site.name
+					getSiteDisplayName( site.name )
 				) }
 				className={ styles.chats }
 			>

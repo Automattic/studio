@@ -15,6 +15,7 @@ export interface EditSiteOptions {
 	path: string;
 	siteId: string;
 	name?: string;
+	port?: number;
 	domain?: string;
 	https?: boolean;
 	php?: string;
@@ -34,6 +35,7 @@ interface EditableSite {
 	id: string;
 	path: string;
 	name?: string;
+	port?: number;
 	customDomain?: string;
 	enableHttps?: boolean;
 	phpVersion?: string;
@@ -55,11 +57,15 @@ interface EditableSite {
 export function getSiteEditOptions(
 	current: EditableSite,
 	updated: Partial< EditableSite >,
-	wpVersion?: string
+	wpVersion?: string,
+	port?: number
 ): EditSiteOptions {
 	const options: EditSiteOptions = { path: current.path, siteId: current.id };
 	if ( updated.name !== undefined && updated.name !== current.name ) {
 		options.name = updated.name;
+	}
+	if ( port !== undefined && port !== current.port ) {
+		options.port = port;
 	}
 	if ( ( updated.customDomain ?? '' ) !== ( current.customDomain ?? '' ) ) {
 		options.domain = updated.customDomain ?? '';
@@ -122,6 +128,9 @@ export function buildSiteSetArgs( options: EditSiteOptions ): string[] {
 
 	if ( options.name !== undefined ) {
 		args.push( '--name', options.name );
+	}
+	if ( options.port !== undefined ) {
+		args.push( '--port', String( options.port ) );
 	}
 	if ( options.domain !== undefined ) {
 		args.push( '--domain', options.domain );

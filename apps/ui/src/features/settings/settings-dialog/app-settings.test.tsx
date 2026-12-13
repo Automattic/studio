@@ -53,32 +53,32 @@ describe( 'Settings in the Studio workspace', () => {
 	it( 'searches both settings scopes and opens the matching field across scopes', async () => {
 		setup();
 		await openSettings();
-		const search = await screen.findByRole( 'textbox', { name: 'Search settings' } );
+		const search = await screen.findByRole( 'combobox', { name: 'Search settings' } );
 		fireEvent.change( search, { target: { value: 'MCP' } } );
-		const matches = screen.getByRole( 'tablist', { name: 'Matching settings' } );
+		const matches = screen.getByRole( 'listbox', { name: 'Matching settings' } );
 		expect( within( matches ).getAllByText( 'App' )[ 0 ] ).toBeVisible();
 		expect( within( matches ).queryByText( 'Site' ) ).not.toBeInTheDocument();
 		fireEvent.change( search, { target: { value: 'PHP version' } } );
-		fireEvent.click( screen.getByRole( 'tab', { name: /^PHP version/ } ) );
+		fireEvent.click( screen.getByRole( 'option', { name: /^PHP version/ } ) );
 		const php = await screen.findByRole( 'combobox', { name: 'PHP version' } );
 		await waitFor( () =>
 			expect( php.closest( '[data-settings-row]' ) ).toHaveAttribute( 'data-settings-match' )
 		);
-		fireEvent.change( screen.getByRole( 'textbox', { name: 'Search settings' } ), {
+		fireEvent.change( screen.getByRole( 'combobox', { name: 'Search settings' } ), {
 			target: { value: 'Language' },
 		} );
-		fireEvent.keyDown( screen.getByRole( 'textbox', { name: 'Search settings' } ), {
+		fireEvent.keyDown( screen.getByRole( 'combobox', { name: 'Search settings' } ), {
 			key: 'Enter',
 		} );
 		expect( await screen.findByRole( 'combobox', { name: 'Language' } ) ).toBeVisible();
-		fireEvent.change( screen.getByRole( 'textbox', { name: 'Search settings' } ), {
+		fireEvent.change( screen.getByRole( 'combobox', { name: 'Search settings' } ), {
 			target: { value: 'zzzzzz' },
 		} );
 		expect(
 			within( screen.getByRole( 'dialog', { name: 'Settings' } ) ).getByText( 'No settings found.' )
 		).toBeVisible();
 		expect(
-			screen.queryByRole( 'tablist', { name: 'Matching settings' } )
+			screen.queryByRole( 'listbox', { name: 'Matching settings' } )
 		).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole( 'tablist', { name: 'Settings sections' } )
@@ -108,9 +108,12 @@ describe( 'Settings in the Studio workspace', () => {
 	it( 'disables the Site settings scope when no site is available', async () => {
 		setup( [] );
 		fireEvent.click(
-			within( await screen.findByRole( 'dialog', { name: 'Add site' } ) ).getByRole( 'button', {
-				name: 'Close Add site',
-			} )
+			within( await screen.findByRole( 'dialog', { name: 'Add a WordPress' } ) ).getByRole(
+				'button',
+				{
+					name: 'Close Add a WordPress',
+				}
+			)
 		);
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Show sidebar' } ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Account' } ) );
@@ -122,14 +125,19 @@ describe( 'Settings in the Studio workspace', () => {
 	} );
 } );
 
-it( 'offers installed browsers and saves or clears the site browser preference', async () => {
+it( 'offers System default and allows choosing the current default browser by name', async () => {
 	const connector = createFakeConnector( { sites: [ site() ], user: null } );
 	const installed = await connector.getInstalledApps();
-	connector.getInstalledApps.mockResolvedValue( { ...installed, chrome: true, safari: false } );
+	connector.getInstalledApps.mockResolvedValue( {
+		...installed,
+		chrome: true,
+		safari: false,
+		defaultBrowser: { name: 'Google Chrome', browser: 'chrome' },
+	} );
 	renderApp( { connector } );
 	await openSettings();
 	const browser = await screen.findByRole( 'combobox', { name: 'Browser' } );
-	expect( browser ).toHaveTextContent( 'System' );
+	expect( browser ).toHaveTextContent( /^System default$/ );
 	await userEvent.click( browser );
 	expect( await screen.findByRole( 'option', { name: 'Google Chrome' } ) ).toBeVisible();
 	expect( screen.queryByRole( 'option', { name: 'Safari' } ) ).not.toBeInTheDocument();
@@ -137,9 +145,34 @@ it( 'offers installed browsers and saves or clears the site browser preference',
 	await waitFor( () =>
 		expect( connector.setUserPreferences ).toHaveBeenCalledWith( { browser: 'chrome' }, undefined )
 	);
-	await userEvent.click( screen.getByRole( 'combobox', { name: 'Browser' } ) );
-	await userEvent.click( await screen.findByRole( 'option', { name: 'System' } ) );
+	await userEvent.click( browser );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'System default' } ) );
 	await waitFor( () =>
 		expect( connector.setUserPreferences ).toHaveBeenCalledWith( { browser: null }, undefined )
+	);
+} );
+
+it( 'shows a single choice for the default terminal with a saved Terminal preference', async () => {
+	const connector = createFakeConnector( { sites: [ site() ], user: null } );
+	const installed = await connector.getInstalledApps();
+	connector.getInstalledApps.mockResolvedValue( { ...installed, warp: true } );
+	renderApp( { connector } );
+	await openSettings();
+	const terminal = await screen.findByRole( 'combobox', { name: 'Terminal' } );
+	const defaultLabel = /^(Terminal|Command Prompt|System terminal)$/;
+	expect( terminal ).toHaveTextContent( defaultLabel );
+	await userEvent.click( terminal );
+	expect( await screen.findByRole( 'option', { name: defaultLabel } ) ).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
+	await userEvent.click( screen.getByRole( 'option', { name: 'Warp' } ) );
+	await waitFor( () =>
+		expect( connector.setUserPreferences ).toHaveBeenCalledWith( { terminal: 'warp' }, undefined )
+	);
+	await userEvent.click( terminal );
+	await userEvent.click( await screen.findByRole( 'option', { name: defaultLabel } ) );
+	await waitFor( () =>
+		expect( connector.setUserPreferences ).toHaveBeenCalledWith( { terminal: null }, undefined )
 	);
 } );

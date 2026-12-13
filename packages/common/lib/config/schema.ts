@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { siteDetailsSchema } from '@studio/common/lib/cli-events';
+import { siteDetailsSchema, siteStatusSchema } from '@studio/common/lib/cli-events';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { siteOperationSchema } from '@studio/common/lib/site-operation';
 import { snapshotSchema } from '@studio/common/types/snapshot';
@@ -98,16 +98,14 @@ export const siteConnectionSchema = z.looseObject( {
 
 export type SiteConnection = z.infer< typeof siteConnectionSchema >;
 
-/**
- * Health of a site's local install.
- *
- *   - `ready`        a normal, fully-written site (the default).
- *   - `pulling`      a reprint pull is in flight, or was interrupted mid-flight: the site
- *                    directory may be partially written and must not be trusted.
- *   - `pull-failed`  the last reprint pull errored or was killed; recovered by re-running
- *                    `pull --path <site>` or `site delete`.
- */
-const siteStatusSchema = z.enum( [ 'ready', 'pulling', 'pull-failed' ] );
+// A site of a provider without an account (SSH) the user keeps in live mode, whether or not a local
+// site is connected to it.
+const savedRemoteSiteSchema = z.looseObject( {
+	provider: z.string(),
+	site: z.record( z.string(), z.unknown() ),
+} );
+
+export type SavedRemoteSite = z.infer< typeof savedRemoteSiteSchema >;
 
 export const configSiteSchema = siteDetailsSchema
 	.omit( { emailPath: true, phpMyAdminSupported: true } )
@@ -121,6 +119,19 @@ export const configSiteSchema = siteDetailsSchema
 		// The in-flight Studio operation holding this site. Transient, unlike `status`: once its
 		// owning process is gone it's reclaimed on the next acquire. See `cli/lib/site-operations`.
 		operation: siteOperationSchema.optional(),
+		pendingPortChange: z
+			.object( {
+				wasRunning: z.boolean(),
+				hostsDomain: z.string().nullable().optional(),
+				database: z
+					.object( {
+						folder: z.string(),
+						sqliteFile: z.string().optional(),
+						phpDump: z.boolean().optional(),
+					} )
+					.optional(),
+			} )
+			.optional(),
 		sortOrder: optional( z.number() ),
 		autoStart: optional( z.boolean() ),
 		hideFrontendAdminBar: optional( z.boolean() ),
@@ -153,6 +164,7 @@ export type SessionPlacement = z.infer< typeof sessionPlacementSchema >;
 
 const configSessionSchema = z.looseObject( {
 	archived: optional( z.boolean() ),
+	skipConfirmations: optional( z.boolean() ),
 	// A name the user gave the chat, in place of its first prompt.
 	title: optional( z.string() ),
 	// A turn finished that nobody has looked at yet.
@@ -192,7 +204,12 @@ const desktopSchema = z.looseObject( {
 	wapuuScore: optional( z.number() ),
 	lastNightlyUpdateCheck: optional( z.number() ),
 	nightlyPromptResult: optional( promptResultSchema ),
-	promptWindowsSpeedUpResult: optional( promptResultSchema.extend( { appVersion: z.string() } ) ),
+	promptWindowsSpeedUpResult: optional(
+		promptResultSchema.extend( {
+			appVersion: z.string(),
+			includesPhp: z.boolean().optional(),
+		} )
+	),
 	dontShowArm64Warning: optional( z.boolean() ),
 	// The user removed the `studio` command, so Studio doesn't install it again.
 	cliUserUninstalled: optional( z.boolean() ),
@@ -212,6 +229,7 @@ const cliSchema = z.looseObject( {
 export const CONFIG_LISTS = {
 	sites: configSiteSchema,
 	snapshots: snapshotSchema.loose(),
+	remoteSites: savedRemoteSiteSchema,
 };
 
 export const CONFIG_SECTIONS = {
@@ -220,6 +238,7 @@ export const CONFIG_SECTIONS = {
 	preferences: preferencesSchema,
 	sites: tolerantArray( CONFIG_LISTS.sites ),
 	snapshots: tolerantArray( CONFIG_LISTS.snapshots ),
+	remoteSites: tolerantArray( CONFIG_LISTS.remoteSites ),
 	sessions: z.record( z.string(), configSessionSchema ),
 	stats: statsSchema,
 	desktop: desktopSchema,
@@ -238,6 +257,7 @@ export const EMPTY_SECTIONS: { [ Section in ConfigSectionName ]: unknown } = {
 	preferences: {},
 	sites: [],
 	snapshots: [],
+	remoteSites: [],
 	sessions: {},
 	stats: {},
 	desktop: {},

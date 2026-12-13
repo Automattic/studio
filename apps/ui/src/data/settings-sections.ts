@@ -4,9 +4,9 @@ import {
 	InstructionsIcon,
 	SettingsIcon,
 	AppearanceIcon,
-	ClockIcon,
 	CodeIcon,
 	ExternalLinkIcon,
+	FlagIcon,
 	SparklesIcon,
 	KeyboardIcon,
 	EarthIcon,
@@ -28,6 +28,7 @@ import {
 	needsHost,
 } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
+import { getSiteConfirmationSettingLabel } from '@/data/site-confirmations';
 import type { AgentAppId } from '@studio/common/lib/agent-apps';
 import type { ComponentType } from 'react';
 
@@ -58,6 +59,15 @@ export type SettingsSectionId =
 export type SettingsScope = 'studio' | 'site';
 
 export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';
+
+export function getAppSettingLabels() {
+	return {
+		codeEditor: __( 'Code editor' ),
+		browser: __( 'Browser' ),
+		terminal: __( 'Terminal' ),
+		resetAppearance: __( 'Reset appearance' ),
+	};
+}
 
 const AI_PROVIDER_DISPLAY_ORDER: readonly ( typeof AI_PROVIDER_IDS )[ number ][] = [
 	'wpcom',
@@ -92,6 +102,7 @@ type Setting = {
 	aliases?: string[];
 	// Shown only where the app can reach the user's computer, as a sign-in coming back to it or SSH do.
 	loopbackOnly?: boolean;
+	requiresAiModels?: boolean;
 };
 
 type SectionIcon = ComponentType< { className?: string } >;
@@ -133,6 +144,25 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 }
 
 function getStudioSections( signedIn: boolean ): Section[] {
+	const labels = getAppSettingLabels();
+	const previewSettings = [
+		{
+			...setting(
+				'section',
+				__( 'Preview links' ),
+				__( 'Share a temporary copy of your local site with anyone.' ),
+				'preview-sites'
+			),
+			aliases: [ __( 'Snapshots' ), __( 'Sharing previews on WordPress.com' ) ],
+		},
+		setting(
+			'navigate',
+			__( 'Preview sites' ),
+			__( 'Track your preview site usage.' ),
+			'preview-site-usage'
+		),
+		setting( 'section', __( 'Live previews' ) ),
+	];
 	const sections: Section[] = [
 		{
 			command: 'settings',
@@ -140,6 +170,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			label: __( 'General' ),
 			icon: SettingsIcon,
 			settings: [
+				setting( 'section', __( 'WordPress.com account' ), '', 'wpcom-account' ),
 				{
 					...setting(
 						'navigate',
@@ -165,26 +196,35 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'Checkpoints' ), __( 'Restore' ), __( 'Rollback' ) ],
 				},
-				setting(
-					'navigate',
-					__( 'Default code editor' ),
-					__( 'The default code editor for your sites.' ),
-					'code-editor',
-					CodeIcon
-				),
-				setting(
-					'navigate',
-					__( 'Default browser' ),
-					__( 'WordPress Studio opens sites in this browser.' ),
-					'browser'
-				),
-				setting(
-					'navigate',
-					__( 'Default terminal app' ),
-					__( 'The default terminal for your sites.' ),
-					'terminal',
-					TerminalIcon
-				),
+				{
+					...setting(
+						'navigate',
+						labels.codeEditor,
+						__( 'The default code editor for your sites.' ),
+						'code-editor',
+						CodeIcon
+					),
+					aliases: [ __( 'Default code editor' ) ],
+				},
+				{
+					...setting(
+						'navigate',
+						labels.browser,
+						__( 'WordPress Studio opens sites in this browser.' ),
+						'browser'
+					),
+					aliases: [ __( 'Default browser' ) ],
+				},
+				{
+					...setting(
+						'navigate',
+						labels.terminal,
+						__( 'The default terminal for your sites.' ),
+						'terminal',
+						TerminalIcon
+					),
+					aliases: [ __( 'Default terminal app' ) ],
+				},
 				{
 					...setting(
 						'action',
@@ -223,6 +263,22 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'Start sites with chat' ) ],
 				},
+				{
+					...setting(
+						'navigate',
+						getSiteConfirmationSettingLabel(),
+						__( 'Choose when WordPress Studio asks for approval in chats.' ),
+						'site-confirmations'
+					),
+					aliases: [
+						__( 'Confirming site changes' ),
+						__( 'Site confirmations' ),
+						__( 'Skip confirmations' ),
+						__( 'Ask for approval' ),
+						__( 'Approve for me' ),
+					],
+				},
+				setting( 'navigate', __( 'Confirm before archiving chats' ), '', 'confirm-chat-archive' ),
 				{
 					...setting(
 						'action',
@@ -314,7 +370,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				),
 				setting(
 					'action',
-					__( 'Reset appearance' ),
+					labels.resetAppearance,
 					__( 'Reset the theme, accent color, intensity, and contrast.' ),
 					'reset-appearance'
 				),
@@ -336,6 +392,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			settings: [
 				{
 					...setting( 'navigate', __( 'Chat provider' ), '', 'default-provider' ),
+					requiresAiModels: true,
 					aliases: [
 						__( 'Default chat provider' ),
 						__( 'Default AI provider' ),
@@ -345,6 +402,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				},
 				{
 					...setting( 'navigate', __( 'Image generation provider' ), '', 'default-image-provider' ),
+					requiresAiModels: true,
 					aliases: [
 						__( 'Default image generation provider' ),
 						__( 'Image generation' ),
@@ -497,26 +555,14 @@ function getStudioSections( signedIn: boolean ): Section[] {
 		{
 			id: 'sharing',
 			label: __( 'Previews' ),
-			aliases: [ __( 'Sharing' ) ],
-			icon: ShareIcon,
-			settings: [
-				{
-					...setting(
-						'section',
-						__( 'Preview links' ),
-						__( 'Share a temporary copy of your local site with anyone.' ),
-						'preview-sites'
-					),
-					aliases: [ __( 'Snapshots' ), __( 'Sharing previews on WordPress.com' ) ],
-				},
-				setting(
-					'navigate',
-					__( 'Preview sites' ),
-					__( 'Track your preview site usage.' ),
-					'preview-site-usage'
-				),
-				setting( 'section', __( 'Live previews' ) ),
+			aliases: [
+				__( 'Sharing' ),
+				...( signedIn
+					? []
+					: previewSettings.flatMap( ( { title, aliases } ) => [ title, ...( aliases ?? [] ) ] ) ),
 			],
+			icon: ShareIcon,
+			settings: signedIn ? previewSettings : [],
 		},
 		{
 			id: 'skills',
@@ -583,6 +629,12 @@ function getSiteSections(): Section[] {
 					...setting( 'navigate', __( 'WordPress version' ), '', 'wordpress-version' ),
 					aliases: [ __( 'Automatic updates' ), __( 'Auto-update' ) ],
 				},
+				setting(
+					'navigate',
+					__( 'Port' ),
+					__( 'The local port assigned to this site.' ),
+					'site-port'
+				),
 				setting(
 					'navigate',
 					__( 'Use custom domain' ),
@@ -685,7 +737,7 @@ function getSiteSections(): Section[] {
 			id: 'site-checkpoints',
 			label: __( 'Checkpoints' ),
 			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
-			icon: ClockIcon,
+			icon: FlagIcon,
 			settings: [ setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ) ],
 		},
 	];
@@ -703,6 +755,7 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'quit-behavior',
 	'mcp',
 	'custom-domain',
+	'site-port',
 	'https',
 	'xdebug',
 ] );
@@ -711,38 +764,57 @@ const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
 
 export interface SectionCapabilities {
 	signedIn?: boolean;
+	hasAiModels?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	// The host keeps the user's skills for all sites.
 	globalSkills?: boolean;
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
+	sessionConfirmations?: boolean;
+	chatArchivePreference?: boolean;
 }
 
 export function getSections(
 	scope: SettingsScope,
 	{
 		signedIn = true,
+		hasAiModels = true,
 		localMachine = true,
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
+		sessionConfirmations = true,
+		chatArchivePreference = true,
 	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
-	if ( localMachine && loopbackSignIn && globalSkills && checkpoints ) {
+	if (
+		hasAiModels &&
+		localMachine &&
+		loopbackSignIn &&
+		globalSkills &&
+		checkpoints &&
+		sessionConfirmations &&
+		chatArchivePreference
+	) {
 		return sections;
 	}
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
-		( checkpoints || ! CHECKPOINT_IDS.has( id ) );
+		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
+		( sessionConfirmations || id !== 'site-confirmations' ) &&
+		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
 		.map( ( section ) => ( {
 			...section,
 			settings: section.settings.filter(
-				( entry ) => shown( entry.id ) && ( loopbackSignIn || ! entry.loopbackOnly )
+				( entry ) =>
+					shown( entry.id ) &&
+					( loopbackSignIn || ! entry.loopbackOnly ) &&
+					( hasAiModels || ! entry.requiresAiModels )
 			),
 		} ) );
 }

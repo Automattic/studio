@@ -51,6 +51,10 @@ import { getSiteDatabasePath } from './lib/sqlite-collations';
 import { SymlinkWatcher, collectSymlinkAllowlistEntries } from './lib/symlinks';
 
 const ROUTER_PATH = path.resolve( import.meta.dirname, 'php', 'router.php' );
+// Files router.php requires itself, which open_basedir must allow like the router.
+const ROUTER_HELPER_PATHS = [
+	path.resolve( import.meta.dirname, 'php', 'missing-image-size.php' ),
+];
 const FINISH_INSTALL_PATH = path.resolve( import.meta.dirname, 'php', 'finish-install.php' );
 
 const PHP_WORKER_IDLE_TIMEOUT_MS = 60_000;
@@ -476,15 +480,7 @@ export async function startServer(
 	startupAbortController = new AbortController();
 	const stopSignal = AbortSignal.any( [ signal, startupAbortController.signal ] );
 
-	// Sites imported by `studio pull` arrive with WordPress already
-	// installed and a database already in place; reprint's auto_prepend_file
-	// owns their constants and SQLite wiring. So we skip wp-config rewriting,
-	// the WordPress installer, and Blueprint execution — running any of them
-	// against the imported database would be wrong — and just write Studio's
-	// mu-plugins before starting the workers.
-	const isImportedSite = Boolean( config.autoPrependFile );
 	const deferInstallCheck =
-		! isImportedSite &&
 		! config.blueprint &&
 		fs.existsSync( getSiteDatabasePath( config.sitePath ) );
 	// Set when this start ran the installer, which created the admin user with the
@@ -494,23 +490,21 @@ export async function startServer(
 	try {
 		stopSignal.throwIfAborted();
 
-		const blueprint = ! isImportedSite && ! deferInstallCheck ? config.blueprint : undefined;
+		const blueprint = ! deferInstallCheck ? config.blueprint : undefined;
 		const installed = await preinstallingBlueprintPackages(
 			config,
 			blueprint,
 			stopSignal,
 			async () => {
-				if ( ! isImportedSite ) {
-					await timePhase( 'wp_config', () =>
-						ensureWpConfig( config.sitePath, phpVersion, stopSignal, config )
-					);
-					stopSignal.throwIfAborted();
-				}
+				await timePhase( 'wp_config', () =>
+					ensureWpConfig( config.sitePath, phpVersion, stopSignal, config )
+				);
+				stopSignal.throwIfAborted();
 
 				await writeStudioMuPlugins( config.sitePath, config.isWpAutoUpdating, config.siteId );
 				stopSignal.throwIfAborted();
 
-				if ( isImportedSite || deferInstallCheck ) {
+				if ( deferInstallCheck ) {
 					return false;
 				}
 				return timePhase( 'wordpress_install', () =>
@@ -520,7 +514,7 @@ export async function startServer(
 		);
 		stopSignal.throwIfAborted();
 
-		if ( ! isImportedSite && ! deferInstallCheck ) {
+		if ( ! deferInstallCheck ) {
 			credentialsJustInstalled = installed && ! blueprint;
 			if ( blueprint ) {
 				await timePhase( 'blueprint', () =>
@@ -540,6 +534,7 @@ export async function startServer(
 		if ( isFileAccessRestricted( config ) ) {
 			staticOpenBasedirAllowlist.add( config.sitePath );
 			staticOpenBasedirAllowlist.add( ROUTER_PATH );
+			ROUTER_HELPER_PATHS.forEach( ( entry ) => staticOpenBasedirAllowlist.add( entry ) );
 			if ( phpMyAdminPath ) {
 				staticOpenBasedirAllowlist.add( phpMyAdminPath );
 			}
@@ -550,9 +545,6 @@ export async function startServer(
 			// server runs.
 			staticOpenBasedirAllowlist.add( getMuPluginsPath() );
 			staticOpenBasedirAllowlist.add( os.tmpdir() );
-			if ( config.autoPrependFile ) {
-				staticOpenBasedirAllowlist.add( path.dirname( config.autoPrependFile ) );
-			}
 			config.openBasedirAllowList?.forEach( ( entry ) => staticOpenBasedirAllowlist.add( entry ) );
 
 			// Snapshot existing symlink targets so open_basedir grants them upfront. New

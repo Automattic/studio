@@ -22,8 +22,9 @@ import { useIsSiteStarting, useIsSiteStopping, useSiteOperation } from '@/data/q
 import { useOpenSite } from '@/data/use-open-site';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { getStagedAnnotations } from '@/features/annotations';
-import { getComposerDraft } from '@/features/composer';
+import { hasComposerDraft } from '@/features/composer';
 import { XdebugIcon } from '@/features/sidebar/xdebug-icon';
 import { useSiteActions } from '@/features/sites';
 import { useRowPressed, useSelectableRow } from './selection';
@@ -71,6 +72,7 @@ export const SiteSection = memoRow( function SiteSection( {
 	itemProps?: ReorderableItemProps;
 } ) {
 	const { site } = row;
+	const siteName = getSiteDisplayName( site.name );
 	const [ openMenu, setOpenMenu ] = useState< 'context' | 'actions' | null >( null );
 	const handleMenuChange = ( menu: 'context' | 'actions', open: boolean ) => {
 		if ( open ) thumbnailPreview.close();
@@ -142,19 +144,26 @@ export const SiteSection = memoRow( function SiteSection( {
 							aria-label={ site.enableXdebug ? __( 'Xdebug enabled' ) : undefined }
 						>
 							{ site.enableXdebug ? <XdebugIcon /> : <GlobeIcon /> }
-							{ status === 'running' ? <NotificationDot position="icon" /> : null }
+							{ status === 'running' && (
+								<NotificationDot
+									position="icon"
+									tone="current"
+									className={ styles.runningSiteDot }
+								/>
+							) }
 						</span>
 						<div className={ styles.siteText }>
 							<SidebarMenuLabel
 								render={ <button type="button" /> }
 								className={ status === 'transitioning' ? 'studio-shimmer' : undefined }
+								aria-description={ __( 'Local site' ) }
 								aria-current={ isChatActive ? 'page' : undefined }
 								aria-pressed={ pressed }
 								aria-expanded={
 									onOpen && ( chats.length > 0 || pendingChat ) ? showChats : undefined
 								}
 							>
-								{ site.name }
+								{ siteName }
 							</SidebarMenuLabel>
 						</div>
 					</SidebarMenuButton>
@@ -180,10 +189,9 @@ export const SiteSection = memoRow( function SiteSection( {
 					<SidebarIconButton
 						size="compact"
 						icon={ <SquarePenIcon /> }
-						label={ sprintf( __( 'New chat for %s' ), site.name ) }
+						label={ sprintf( __( 'New chat for %s' ), siteName ) }
 						onClick={ () => {
 							onSiteOpen?.();
-							const draft = getComposerDraft( `site:${ site.id }` );
 							const shown = preview?.current();
 							const hideChat =
 								isChatActive &&
@@ -192,8 +200,7 @@ export const SiteSection = memoRow( function SiteSection( {
 								shown?.siteId === site.id &&
 								shown.open &&
 								! shown.chatHiddenBySiteId[ site.id ] &&
-								! draft.text &&
-								draft.attachments.length === 0 &&
+								! hasComposerDraft( `site:${ site.id }` ) &&
 								getStagedAnnotations( site.id ).length === 0;
 							runLayoutTransition( () => {
 								preview?.setChatHidden( hideChat, site.id );

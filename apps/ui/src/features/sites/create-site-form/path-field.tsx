@@ -28,7 +28,6 @@ export function PathField( {
 	error,
 	requiresEmptyPath,
 	requiresExistingPath,
-	description,
 	disabled,
 	onChange,
 }: {
@@ -36,7 +35,6 @@ export function PathField( {
 	error: string;
 	requiresEmptyPath?: boolean;
 	requiresExistingPath?: boolean;
-	description?: string;
 	disabled?: boolean;
 	onChange: ( update: Partial< FormData > ) => void;
 } ) {
@@ -68,15 +66,8 @@ export function PathField( {
 	const { parent: parentPath, name: folderName } = splitFolderPath( path );
 	const suggestedName = sanitizeFolderName( item.name );
 	const existing = requiresExistingPath || ( item.isWordPress && ! requiresEmptyPath );
-	const hint = existing
-		? __( 'WordPress Studio will use this WordPress site in place. No files will be moved.' )
-		: description;
-	const describedBy = [
-		hint ? `${ id }-hint` : undefined,
-		error || pickerError ? `${ id }-error` : undefined,
-	]
-		.filter( Boolean )
-		.join( ' ' );
+	const pathError = error || pickerError;
+	const errorId = pathError ? `${ id }-error` : undefined;
 	const showReset = item.hasCustomPath && !! suggestedName && folderName !== suggestedName;
 	const { parent: ancestor, name: parentName } = splitFolderPath( parentPath.slice( 0, -1 ) );
 	const separator = parentPath.slice( -1 );
@@ -156,7 +147,7 @@ export function PathField( {
 						disabled={ disabled }
 						title={ path }
 						aria-invalid={ error ? true : undefined }
-						aria-describedby={ describedBy || undefined }
+						aria-describedby={ errorId }
 					/>
 				) : (
 					<InputGroup title={ path }>
@@ -186,7 +177,7 @@ export function PathField( {
 							disabled={ disabled || ! parentPath }
 							title={ path }
 							aria-invalid={ error ? true : undefined }
-							aria-describedby={ [ `${ id }-parent`, describedBy ].filter( Boolean ).join( ' ' ) }
+							aria-describedby={ [ `${ id }-parent`, errorId ].filter( Boolean ).join( ' ' ) }
 							onChange={ ( event ) => {
 								const name = event.target.value;
 								if ( /[\\/]/.test( name ) ) return;
@@ -219,10 +210,7 @@ export function PathField( {
 					{ __( 'Change…' ) }
 				</Button>
 			</div>
-			{ error || pickerError ? (
-				<FieldDescription id={ `${ id }-error` } error={ error || pickerError } />
-			) : null }
-			{ hint ? <FieldDescription id={ `${ id }-hint` }>{ hint }</FieldDescription> : null }
+			{ pathError ? <FieldDescription id={ errorId } error={ pathError } /> : null }
 		</Field>
 	);
 }

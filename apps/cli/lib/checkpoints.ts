@@ -27,6 +27,7 @@ import { __ } from '@wordpress/i18n';
 import { isAlreadyCompressedFile } from 'cli/lib/already-compressed-file';
 import { LoggerError } from 'cli/lib/logger-error';
 import { needsSqliteSetup } from 'cli/lib/sqlite-integration';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { Logger } from 'cli/logger';
 import type { DatabaseSync } from 'node:sqlite';
@@ -529,13 +530,26 @@ export async function saveCheckpoint(
 	{ storageCap = STORAGE_CAP }: { storageCap?: number } = {}
 ): Promise< Checkpoint > {
 	assertCheckpointsSupported( site );
+	const startedAt = Date.now();
 	const db = await openStore( site.id );
+	let success = false;
+	let reused: boolean | undefined;
 	try {
+		const latest = latestSeq( db );
 		const seq = await inTransaction( db, () => addCheckpoint( db, site, origin ) );
+		reused = seq === latest;
 		await cleanUp( db, site.id, storageCap );
+		success = true;
 		return readCheckpoint( db, seq );
 	} finally {
 		db.close();
+		await recordTracksEvent( TRACKS_EVENTS.CHECKPOINT_CREATE, {
+			site_id: site.id,
+			checkpoint_kind: origin.kind,
+			success,
+			reused,
+			time_ms: Date.now() - startedAt,
+		} );
 	}
 }
 
@@ -573,13 +587,19 @@ export function listCheckpoints( siteId: string ): Promise< Checkpoint[] > {
 
 /** Deletes the checkpoint, and the data no other checkpoint of the site holds. */
 export async function deleteCheckpoint( siteId: string, id: string ): Promise< void > {
-	const deleted = await withExistingStore( siteId, false, async ( db ) => {
-		await inTransaction( db, () => removeCheckpoints( db, [ findCheckpoint( db, id ).seq ] ) );
-		return true;
+	const deleted = await withExistingStore( siteId, undefined, async ( db ) => {
+		const row = findCheckpoint( db, id );
+		await inTransaction( db, () => removeCheckpoints( db, [ row.seq ] ) );
+		return toCheckpoint( row );
 	} );
 	if ( ! deleted ) {
 		throw checkpointNotFoundError();
 	}
+	await recordTracksEvent( TRACKS_EVENTS.CHECKPOINT_DELETE, {
+		site_id: siteId,
+		all: false,
+		checkpoint_kind: deleted.origin.kind,
+	} );
 }
 
 /** Deletes every checkpoint of the site, manual ones included, after a save that is running. */
@@ -590,6 +610,7 @@ export async function deleteAllCheckpoints( siteId: string ): Promise< void > {
 			dropUnheldData( db );
 		} )
 	);
+	await recordTracksEvent( TRACKS_EVENTS.CHECKPOINT_DELETE, { site_id: siteId, all: true } );
 }
 
 /** Removes the store of a site that is being deleted. */
@@ -624,12 +645,16 @@ function writeFileVersion( db: DatabaseSync, version: Version, file: string ): v
  */
 export async function restoreCheckpoint( site: StoreSite, id: string ): Promise< Checkpoint > {
 	assertCheckpointsSupported( site );
+	const startedAt = Date.now();
 	const db = await openStore( site.id );
+	let target: Checkpoint | undefined;
+	let success = false;
 	try {
-		const target = findCheckpoint( db, id );
+		const row = findCheckpoint( db, id );
+		target = toCheckpoint( row );
 		const undo = await inTransaction( db, () => addCheckpoint( db, site, { kind: 'restore' } ) );
 		const current = versionsHeldBy( db, undo );
-		const wanted = versionsHeldBy( db, target.seq );
+		const wanted = versionsHeldBy( db, row.seq );
 		const absolute = ( relativePath: string ) => path.join( site.path, relativePath );
 		// A folder's path sorts before the paths in it.
 		const byPath = ( versions: Map< string, Version > ) =>
@@ -661,8 +686,16 @@ export async function restoreCheckpoint( site: StoreSite, id: string ): Promise<
 			}
 		}
 		await cleanUp( db, site.id, STORAGE_CAP );
+		success = true;
 		return readCheckpoint( db, undo );
 	} finally {
 		db.close();
+		await recordTracksEvent( TRACKS_EVENTS.CHECKPOINT_RESTORE, {
+			site_id: site.id,
+			checkpoint_kind: target?.origin.kind,
+			age_ms: target && startedAt - Date.parse( target.createdAt ),
+			success,
+			time_ms: Date.now() - startedAt,
+		} );
 	}
 }

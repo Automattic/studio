@@ -14,6 +14,7 @@ export function CopyButton( {
 	className,
 	keepTooltipOpenOnCopy = true,
 	size,
+	variant = 'muted-ghost',
 	disabled,
 	ref,
 	onCopy,
@@ -22,6 +23,7 @@ export function CopyButton( {
 	className?: string;
 	keepTooltipOpenOnCopy?: boolean;
 	size?: ComponentProps< typeof IconButton >[ 'size' ];
+	variant?: ComponentProps< typeof IconButton >[ 'variant' ];
 	disabled?: boolean;
 	ref?: Ref< HTMLButtonElement >;
 	onCopy?: () => void;
@@ -44,7 +46,7 @@ export function CopyButton( {
 					render={
 						<IconButton
 							ref={ ref }
-							variant="muted-ghost"
+							variant={ variant }
 							icon={ <Icon /> }
 							tooltip={ false }
 							focusableWhenDisabled={ false }

@@ -16,14 +16,11 @@ type SidebarPreferences = Partial<
 		| 'sidebarSectionChange'
 		| 'sidebarPinToAdd'
 		| 'sidebarGroupOrder'
-		| 'sidebarLiveSiteSort'
-		| 'sidebarLiveSiteOrder'
 		| 'sidebarPins'
 		| 'sidebarChatOrder'
 		| 'sidebarPinnedSort'
 		| 'sidebarSiteSort'
 		| 'sidebarChatSort'
-		| 'sidebarMode'
 		| 'showRecentChats'
 		| 'autoCollapseSites'
 	>
@@ -47,26 +44,14 @@ export const sitePinKey = ( siteId: string ) => `site:${ siteId }`;
 export const chatPinKey = ( sessionId: string ) => `chat:${ sessionId }`;
 
 // The sidebar's preferences, kept in the config file so both Studio apps share them.
-export function useSidebarPreferences( live = false ) {
+export function useSidebarPreferences() {
 	const queryClient = useQueryClient();
 	const { mutateAsync } = useSaveUserPreferences();
 	const preferences = useUserPreferences().data;
 
 	const saveAsync = useCallback(
 		( patch: SidebarPreferences, failure: string = __( 'Couldn’t save the sidebar' ) ) => {
-			const { sidebarGroupOrder, sidebarSectionChange, ...rest } = patch;
-			return mutateAsync(
-				live
-					? {
-							...rest,
-							...( sidebarGroupOrder && { sidebarLiveGroupOrder: sidebarGroupOrder } ),
-							...( sidebarSectionChange &&
-								sidebarSectionChange.type !== 'reorderSite' && {
-									sidebarLiveSectionChange: sidebarSectionChange,
-								} ),
-					  }
-					: patch
-			).then(
+			return mutateAsync( patch ).then(
 				() => true,
 				( error ) => {
 					toast.error( failure, { description: errorMessage( error ) } );
@@ -74,7 +59,7 @@ export function useSidebarPreferences( live = false ) {
 				}
 			);
 		},
-		[ live, mutateAsync ]
+		[ mutateAsync ]
 	);
 	const save = ( patch: SidebarPreferences, failure?: string ) => {
 		void saveAsync( patch, failure );
@@ -82,6 +67,8 @@ export function useSidebarPreferences( live = false ) {
 
 	return {
 		saveAsync,
+		moveSitesToSection: ( siteIds: string[], sectionId?: string ) =>
+			save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),
 		pinSite: ( siteId: string ) => {
 			const key = sitePinKey( siteId );
 			const pins =
@@ -89,12 +76,9 @@ export function useSidebarPreferences( live = false ) {
 				[];
 			save( { sidebarPinToAdd: key, sidebarPins: [ ...new Set( [ ...pins, key ] ) ] } );
 		},
-		customSections: live ? preferences?.sidebarLiveSections : preferences?.sidebarSections,
-		liveSiteSort:
-			preferences?.sidebarLiveSiteSort ??
-			( preferences?.sidebarLiveSiteOrder?.length ? 'manual' : 'name' ),
-		liveSiteOrder: preferences?.sidebarLiveSiteOrder,
-		groupOrder: live ? preferences?.sidebarLiveGroupOrder : preferences?.sidebarGroupOrder,
+		customSections: preferences?.sidebarSections,
+		groupOrder: preferences?.sidebarGroupOrder,
+		siteOrder: preferences?.sidebarSiteOrder,
 		pins: preferences?.sidebarPins ?? NO_PINS,
 		chatOrder: preferences?.sidebarChatOrder ?? NO_ORDER,
 		pinnedSort: preferences?.sidebarPinnedSort ?? 'type',

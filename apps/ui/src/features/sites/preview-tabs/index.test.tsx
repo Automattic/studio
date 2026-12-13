@@ -461,6 +461,25 @@ it( 'keeps Electron navigation and titles independent between mounted tabs', asy
 	await act( async () => {} );
 } );
 
+it( 'uses the live page title when available and restores the domain fallback for an untitled page', async () => {
+	vi.spyOn( navigator, 'userAgent', 'get' ).mockReturnValue( 'Mozilla/5.0 Electron/38.0.0' );
+	const connector = createFakeConnector(
+		{ user: TEST_USER },
+		{
+			listAccountSites: async () =>
+				[ { id: 42, url: 'https://live.example', name: '', syncSupport: 'syncable' } ] as never,
+		}
+	);
+	renderApp( { connector, path: '/sites/wpcom%3A42' } );
+	const tabs = within( await screen.findByRole( 'tablist', { name: 'Preview tabs' } ) );
+	const tab = tabs.getByRole( 'tab', { name: 'live.example' } );
+	const page = activePreview( 'webview' )!;
+	fireEvent( page, Object.assign( new Event( 'page-title-updated' ), { title: 'WordPress.com' } ) );
+	expect( tabs.getByRole( 'tab', { name: 'WordPress.com' } ) ).toBe( tab );
+	fireEvent( page, Object.assign( new Event( 'page-title-updated' ), { title: '   ' } ) );
+	expect( tabs.getByRole( 'tab', { name: 'live.example' } ) ).toBe( tab );
+} );
+
 it( 'opens the right-clicked tab in the preferred browser without selecting it', async () => {
 	const { connector } = await setup();
 	await act( () => connector.setUserPreferences( { browser: 'firefox' } ) );

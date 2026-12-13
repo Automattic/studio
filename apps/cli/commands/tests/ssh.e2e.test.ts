@@ -15,8 +15,10 @@
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { getProviderServices } from '@studio/providers/services';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+	CLI_MAIN,
 	cleanupCliEnv,
 	cliE2ePrerequisitesMet,
 	readConfigFile,
@@ -54,6 +56,11 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 			}
 		);
 		vi.stubEnv( 'PATH', `${ bin }${ path.delimiter }${ process.env.PATH }` );
+		// The WP-CLI the built CLI ships, for the agent's live access, which runs in this process.
+		vi.stubEnv(
+			'STUDIO_WP_CLI_PHAR',
+			path.join( path.dirname( CLI_MAIN ), 'wp-files/wp-cli/wp-cli.phar' )
+		);
 	} );
 
 	afterAll( async () => {
@@ -141,6 +148,62 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		expect( await sync( 'push', 'plugins' ) ).toMatchObject( { code: 0 } );
 		expect( onServer( 'ls /var/www/html/wp-content/plugins' ) ).toContain( 'local-only' );
 		expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
+	} );
+
+	it( 'runs WP-CLI on the connected server, named by its address or URL', TEST, async () => {
+		const remoteWp = ( site: string, ...args: string[] ) =>
+			runCli( [ 'wp', '--remote-site', site, ...args ], env );
+		expect( await remoteWp( REMOTE_SITE, 'option', 'get', 'home' ) ).toMatchObject( {
+			code: 0,
+			stdout: 'http://acme.test\n',
+		} );
+		await remoteWp( 'ssh:acme.test', 'post', 'create', '--post_title=Remote WP-CLI' );
+		expect( onServer( 'acme-posts' ) ).toContain( 'Remote WP-CLI' );
+		const missing = await remoteWp( 'ssh:acme.test', 'option', 'get', 'missing' );
+		expect( missing.code ).toBe( 1 );
+		expect( missing.stderr ).toContain( "Could not get 'missing' option" );
+	} );
+
+	it( 'lets the agent change the live site with WP-CLI and its files', TEST, async () => {
+		const live = ( await getProviderServices( 'ssh' ).sites!.openLive!( undefined, {
+			id: 'acme:/var/www/html',
+			name: 'Acme',
+			url: 'http://acme.test',
+			contentDir: '/var/www/html/wp-content',
+		} ) )!;
+		try {
+			const style = '/var/www/html/wp-content/themes/acme-theme/style.css';
+			const css = `/* It's "Acme" — é 日本 $HOME \\n */\nbody { color: red; }\n`;
+			await live.files.write( style, css );
+			expect( onServer( `cat ${ style }` ) ).toBe( css );
+			expect(
+				await live.files.grep( { pattern: 'color: red', path: 'wp-content/themes', limit: 10 } )
+			).toBe( 'wp-content/themes/acme-theme/style.css:2:body { color: red; }\n' );
+			await expect(
+				live.files.write( '/var/www/html/wp-config.php', '<?php' )
+			).rejects.toMatchObject( { code: 'ssh_live_core' } );
+
+			const draft = `${ live.drafts }/post.html`;
+			await live.files.write(
+				draft,
+				'<!-- wp:paragraph -->\n<p>It’s "live"</p>\n<!-- /wp:paragraph -->'
+			);
+			expect(
+				await live.wpCli( [
+					'post',
+					'create',
+					draft,
+					'--post_title=Live edit',
+					'--post_status=publish',
+				] )
+			).toMatchObject( { exitCode: 0 } );
+			expect( onServer( 'acme-posts' ) ).toContain( 'Live edit' );
+			expect( ( await live.wpCli( [ 'option', 'get', 'home' ] ) ).stdout.trim() ).toBe(
+				'http://acme.test'
+			);
+		} finally {
+			await live.close();
+		}
 	} );
 
 	it( 'says what went wrong with a folder the server doesn’t have', TEST, async () => {

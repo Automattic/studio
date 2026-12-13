@@ -13,6 +13,8 @@ Use this skill for any work on one of the user's WordPress.com sites. These site
 
 Before any change, call `GET /` with `apiNamespace: ""`. `plan.features.active` lists the features this site's plan includes, such as `global-styles`, `custom-design`, or `install-plugins`. A change that needs a feature the list lacks isn't available on this site's plan: say so, and link to https://wordpress.com/pricing, which lists what each plan includes. Inline styles and block style attributes are no way around a missing design feature; they produce invalid blocks on WordPress.com.
 
+Publishing a local Studio site to WordPress.com is a `site_push`, which needs a plan with hosting features. A site without one, such as a Free site, can't receive a local site, its theme, or its plugins. On that site Studio makes light edits in place: its content, and the styles its plan allows, on a theme from its own catalog. When the user wants their local site there, tell them the plan doesn't support it and link to https://wordpress.com/pricing.
+
 ## Block Content
 
 - Use only core WordPress blocks. No custom HTML blocks except for inline SVGs.
@@ -112,5 +114,5 @@ Do not combine `bodyFile` with `body` or `bodyFiles`.
 1. Check the site plan first (see above).
 2. Understand the site with lightweight reads, such as `GET /posts` and `GET /themes?status=active`.
 3. Make changes with POST requests to create or update content, manage templates, switch themes, or manage plugins. For content, template, or design changes the plan allows, load the `visual-design` skill first and follow the site's existing palette and theme, styling through block attributes and global styles; its catalogs, DESIGN.md, and `scaffold_theme` are for local sites.
-4. Verify with `take_screenshot` using `viewport: "all"` for desktop and mobile; when you cannot view images, verify from the rendered DOM with `inspect_design` instead.
+4. Verify with `take_screenshot` using `viewport: "all"` for desktop and mobile and `display: false`; when you cannot view images, verify from the rendered DOM with `inspect_design` instead.
 5. If an operation fails, inspect the error and try a lightweight GET request to discover the available shape before retrying.

@@ -5,6 +5,9 @@ import {
 	Tabs,
 	TabsList,
 	TabsTrigger,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
 import { PlusIcon, XIcon } from '@studio/ds/icons';
@@ -17,13 +20,16 @@ import { createPortal } from 'react-dom';
 import { showToast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { previewTabsKey, usePreviewTabs, type PreviewTab } from '@/data/preview-tabs';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useIsSiteRestarting } from '@/data/site-restarts';
 import { useSessionPreviewUI } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { getFileManager } from '@/features/sites/open-in-menu/get-file-manager';
 import { useOpenInDestinations } from '@/features/sites/open-in-menu/use-open-in-destinations';
 import { getPreviewRealm } from '@/features/sites/site-preview/address-bar';
+import { resolvePreviewUrl } from '@/features/sites/site-preview/browser-state';
 import { usePreviewOpenTracks } from '@/features/sites/site-preview/use-preview-open-tracks';
 import { getSiteTool, SiteToolMenuItems, useSiteToolActions } from '@/features/sites/site-tools';
 import { isDialogOpen, isShortcut } from '@/lib/keyboard';
@@ -31,8 +37,9 @@ import styles from './style.module.css';
 import { useTabReorder } from './use-tab-reorder';
 import type { SiteDetails } from '@/data/core';
 
-function getTabTitle( tab: PreviewTab, siteName: string ) {
+function getTabTitle( tab: PreviewTab, siteName: string, live: boolean ) {
 	if ( tab.path === null ) return __( 'New tab' );
+	if ( live ) return tab.title || siteName;
 	const realm = getPreviewRealm( tab.path );
 	return realm === 'frontend' ? tab.title || siteName : getSiteTool( realm ).label;
 }
@@ -51,9 +58,11 @@ export function PreviewTabs( {
 	const connector = useConnector();
 	const fileManager = getFileManager();
 	const browser = useOpenInDestinations( site ).find( ( entry ) => entry.id === 'browser' )!;
-	const { id: siteId, name: siteName } = site;
+	const siteId = site.id;
+	const live = !! liveUrl;
+	const siteName = live ? getRemoteSiteName( site ) : getSiteDisplayName( site.name );
 	const restarting = useIsSiteRestarting( site );
-	const running = !! liveUrl || site.running || restarting;
+	const running = live || site.running || restarting;
 	const busy = useIsSiteBusy( site );
 	const preview = useSessionPreviewUI();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( siteId );
@@ -68,7 +77,8 @@ export function PreviewTabs( {
 	} );
 	const reorder = useTabReorder( {
 		ids: workspace.tabs.map( ( tab ) => tab.id ),
-		getLabel: ( id ) => getTabTitle( workspace.tabs.find( ( tab ) => tab.id === id )!, siteName ),
+		getLabel: ( id ) =>
+			getTabTitle( workspace.tabs.find( ( tab ) => tab.id === id )!, siteName, live ),
 		onReorder: ( ids ) =>
 			update( ( current ) => {
 				if (
@@ -85,7 +95,7 @@ export function PreviewTabs( {
 	const draggedTab = workspace.tabs.find( ( tab ) => tab.id === reorder.drag?.id );
 	const dragSelected = draggedTab?.id === workspace.selectedId;
 	const DragIcon = getSiteTool(
-		draggedTab?.path ? getPreviewRealm( draggedTab.path ) : 'frontend'
+		! live && draggedTab?.path ? getPreviewRealm( draggedTab.path ) : 'frontend'
 	).Icon;
 	const list = useRef< HTMLDivElement >( null );
 	const newTabButton = useRef< HTMLButtonElement >( null );
@@ -169,7 +179,7 @@ export function PreviewTabs( {
 		const realm = getPreviewRealm( tab.path );
 		trackOpen( tab.path, 'external' );
 		const opening = liveUrl
-			? connector.openExternalUrl( `${ liveUrl.replace( /\/$/, '' ) }${ tab.path }` )
+			? connector.openExternalUrl( resolvePreviewUrl( liveUrl, tab.path, true ) )
 			: connector.openSiteUrl( siteId, tab.path, {
 					autoLogin: realm !== 'frontend' && ! tab.path.startsWith( '/studio-auto-login' ),
 			  } );
@@ -230,63 +240,87 @@ export function PreviewTabs( {
 				>
 					{ workspace.tabs.map( ( tab ) => {
 						const realm = tab.path === null ? 'frontend' : getPreviewRealm( tab.path );
-						const { Icon } = getSiteTool( realm );
+						const livePage = live && tab.path !== null;
+						const { Icon } = getSiteTool( livePage ? 'frontend' : realm );
+						const title = getTabTitle( tab, siteName, live );
 						const destination = realm === 'email' ? fileManager : browser;
 						const selected = tab.id === workspace.selectedId;
+						const tabTrigger = (
+							<TabsTrigger
+								value={ tab.id }
+								className={ styles.trigger }
+								aria-description={
+									livePage
+										? __( 'Live site. Use Alt+Shift+Left or Right Arrow to move this tab.' )
+										: __( 'Use Alt+Shift+Left or Right Arrow to move this tab.' )
+								}
+								onKeyDown={ ( event ) => {
+									reorder.onKeyDown( event, tab.id );
+									if ( event.key === 'Delete' ) {
+										event.preventDefault();
+										closeTabs( [ tab.id ] );
+									}
+								} }
+							>
+								<Icon className={ styles.icon } />
+								<span className={ styles.title }>{ title }</span>
+							</TabsTrigger>
+						);
+						const contextTrigger = (
+							<Menu.ContextMenuTrigger
+								render={
+									<div
+										className={ clsx( styles.tab, selected && styles.selected ) }
+										data-tab-reorder-id={ tab.id }
+										data-drag-source={ reorder.drag?.id === tab.id || undefined }
+										style={ {
+											transform: `translateX(${ reorder.getOffset( tab.id ) }px)`,
+										} }
+										data-preview-selected={ selected || undefined }
+									/>
+								}
+							>
+								{ livePage ? (
+									<Tooltip disabled={ !! reorder.drag }>
+										<TooltipTrigger render={ tabTrigger } />
+										<TooltipContent side="bottom" className={ styles.liveTooltip }>
+											{ sprintf(
+												/* translators: %s: The tab title. */ __( '%s · Live site' ),
+												title
+											) }
+										</TooltipContent>
+									</Tooltip>
+								) : (
+									tabTrigger
+								) }
+								<IconButton
+									variant="muted-ghost"
+									size="compact"
+									className={ styles.close }
+									data-tab-close
+									icon={ <XIcon width={ 12 } height={ 12 } /> }
+									label={ sprintf( __( 'Close %s' ), title ) }
+									onClick={ () => closeTabs( [ tab.id ] ) }
+									tooltip={ false }
+								/>
+							</Menu.ContextMenuTrigger>
+						);
 						return (
 							<Menu.ContextMenuRoot key={ tab.id }>
-								<ThumbnailTooltip
-									side="bottom"
-									independentHoverDelay={ 700 }
-									label={ sprintf( __( 'Preview of %s' ), getTabTitle( tab, siteName ) ) }
-									thumbnail={
-										tab.thumbnail && tab.thumbnail.path === tab.path ? tab.thumbnail.image : null
-									}
-									disabled={ selected || !! reorder.drag || ! tab.thumbnail }
-									trigger={
-										<Menu.ContextMenuTrigger
-											render={
-												<div
-													className={ clsx( styles.tab, selected && styles.selected ) }
-													data-tab-reorder-id={ tab.id }
-													data-drag-source={ reorder.drag?.id === tab.id || undefined }
-													style={ {
-														transform: `translateX(${ reorder.getOffset( tab.id ) }px)`,
-													} }
-													data-preview-selected={ selected || undefined }
-												/>
-											}
-										>
-											<TabsTrigger
-												value={ tab.id }
-												className={ styles.trigger }
-												aria-description={ __(
-													'Use Alt+Shift+Left or Right Arrow to move this tab.'
-												) }
-												onKeyDown={ ( event ) => {
-													reorder.onKeyDown( event, tab.id );
-													if ( event.key === 'Delete' ) {
-														event.preventDefault();
-														closeTabs( [ tab.id ] );
-													}
-												} }
-											>
-												<Icon className={ styles.icon } />
-												<span className={ styles.title }>{ getTabTitle( tab, siteName ) }</span>
-											</TabsTrigger>
-											<IconButton
-												variant="muted-ghost"
-												size="compact"
-												className={ styles.close }
-												data-tab-close
-												icon={ <XIcon width={ 12 } height={ 12 } /> }
-												label={ sprintf( __( 'Close %s' ), getTabTitle( tab, siteName ) ) }
-												onClick={ () => closeTabs( [ tab.id ] ) }
-												tooltip={ false }
-											/>
-										</Menu.ContextMenuTrigger>
-									}
-								/>
+								{ livePage ? (
+									contextTrigger
+								) : (
+									<ThumbnailTooltip
+										side="bottom"
+										independentHoverDelay={ 700 }
+										label={ sprintf( __( 'Preview of %s' ), title ) }
+										thumbnail={
+											tab.thumbnail && tab.thumbnail.path === tab.path ? tab.thumbnail.image : null
+										}
+										disabled={ selected || !! reorder.drag || ! tab.thumbnail }
+										trigger={ contextTrigger }
+									/>
+								) }
 								<Menu.ContextPopup>
 									<Menu.Item disabled={ busy } onClick={ () => add( '/' ) }>
 										<PlusIcon />
@@ -360,7 +394,7 @@ export function PreviewTabs( {
 							} }
 						>
 							<DragIcon className={ styles.icon } />
-							<span className={ styles.title }>{ getTabTitle( draggedTab, siteName ) }</span>
+							<span className={ styles.title }>{ getTabTitle( draggedTab, siteName, live ) }</span>
 						</div>,
 						document.body
 				  )

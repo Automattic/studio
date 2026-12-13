@@ -57,7 +57,7 @@
 			"project": "src/**/*.{ts,tsx}"
 		},
 		"apps/mcp-ui": {
-			"entry": ["src/design-picker/main.ts"],
+			"entry": [ "src/design-picker/main.ts" ],
 			"project": "src/**/*.{ts,tsx}"
 		},
 		"apps/local": {
@@ -86,5 +86,14 @@
 		}
 	},
 	"ignoreDependencies": [ "@automattic/wp-babel-makepot" ],
-	"ignoreBinaries": [ "attrib", "apt-get", "Xvfb", "ditto", "dpkg-deb", "pgrep", "ssh-keyscan" ]
+	"ignoreBinaries": [
+		"attrib",
+		"apt-get",
+		"Xvfb",
+		"ditto",
+		"dpkg-deb",
+		"pgrep",
+		"ssh-keyscan",
+		"ssh-keygen"
+	]
 }

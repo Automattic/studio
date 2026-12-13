@@ -107,7 +107,7 @@ function classifyTransientUpdateError( err: Error ): 'lock' | 'network' | 'no-ou
 	return null;
 }
 
-export function setupUpdates() {
+export function setupUpdates( { onUpdateReady }: { onUpdateReady?: () => void } = {} ) {
 	if ( process.env.E2E ) {
 		console.log( 'Skipping update server setup in E2E tests' );
 		updaterState = 'done';
@@ -226,6 +226,7 @@ export function setupUpdates() {
 		downloadedVersion = typeof releaseName === 'string' ? releaseName : null;
 		console.log( 'Update has been downloaded', { version: downloadedVersion } );
 		emitAppUpdateStatus();
+		onUpdateReady?.();
 	} );
 
 	if ( ! shouldPoll ) {

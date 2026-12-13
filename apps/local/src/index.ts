@@ -4,8 +4,10 @@ import {
 	deleteHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
+	readChatQueues,
 	searchSessionMessages,
 	updateHydratedAiSessionMetadata,
+	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import crypto from 'node:crypto';
@@ -125,6 +127,8 @@ import {
 	forgetRemoteSite,
 	getRemoteSites,
 	connectPublishingSite,
+	removeRemoteSite,
+	saveRemoteSite,
 } from '@studio/common/lib/remote-sites';
 import {
 	ROOT_CA_CERT_PATH,
@@ -191,6 +195,7 @@ import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
 	getSiteCreationVisibility,
 	getSiteVisibility,
+	activateRemoteSite,
 	setSiteVisibility,
 	resolveRemoteSite,
 	runSitesAction,
@@ -534,7 +539,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		cliBinary,
 		nodeBinary,
 		surface: 'cliui',
-		// Agent-run events on `agent`, session-placement updates on `placement`.
+		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
 	const keepAlive = createKeepAlive( {
@@ -671,10 +676,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				agentSteering: true,
 				branchSession: true,
 				checkpoints: true,
+				queuedMessages: true,
 				remoteChats: true,
+				sessionConfirmations: true,
 				sessionProviderThinking: true,
 				sidebarSiteReorder: true,
 				sidebarSiteInsert: true,
+				sidebarSectionSort: true,
+				sidebarSiteOrder: true,
+				siteActivation: true,
 				studioReferral: true,
 			},
 		} );
@@ -1200,7 +1210,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			try {
-				res.json( await startSite( execute, site.path ) );
+				res.json( await startSite( execute, site.path, site.id ) );
 			} catch ( error ) {
 				if ( ! ( error instanceof PortConflictError ) ) {
 					throw error;
@@ -1580,9 +1590,14 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sites/:id/update',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { site: updated, wpVersion } = ( req.body ?? {} ) as {
+			const {
+				site: updated,
+				wpVersion,
+				port,
+			} = ( req.body ?? {} ) as {
 				site?: Partial< SiteListItem >;
 				wpVersion?: string;
+				port?: number;
 			};
 			const current = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
 			if ( ! current ) {
@@ -1594,11 +1609,11 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 
-			const options = getSiteEditOptions( current, updated, wpVersion );
+			const edits = getSiteEditOptions( current, updated, wpVersion, port );
 			// More than path + siteId means a real change to apply.
-			if ( Object.keys( options ).length > 2 ) {
+			if ( Object.keys( edits ).length > 2 ) {
 				await new Promise< void >( ( resolve, reject ) => {
-					const [ emitter ] = execute( buildSiteSetArgs( options ), { output: 'capture' } );
+					const [ emitter ] = execute( buildSiteSetArgs( edits ), { output: 'capture' } );
 					emitter.on( 'success', () => resolve() );
 					emitter.on( 'failure', ( { error } ) => reject( error ) );
 					emitter.on( 'error', ( { error } ) => reject( error ) );
@@ -2218,6 +2233,20 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		return provider;
 	}
 
+	api.post(
+		'/remote-sites/:provider/:remoteSiteId/activation',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await activateRemoteSite(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req ),
+					req.body?.step
+				)
+			);
+		} )
+	);
 	api.get(
 		'/remote-sites/:provider/:remoteSiteId/visibility',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -2257,6 +2286,29 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( provider ) {
 				const { localSiteId } = req.query as { localSiteId?: string };
 				res.json( await getRemoteSites( provider, localSiteId ) );
+			}
+		} )
+	);
+
+	// The sites of providers without an account that the user keeps in live mode.
+	api.post(
+		'/remote-sites/:provider',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await saveRemoteSite( provider, req.body );
+				res.sendStatus( 204 );
+			}
+		} )
+	);
+
+	api.delete(
+		'/remote-sites/:provider/:remoteSiteId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await removeRemoteSite( provider, remoteSiteIdParam( provider, req ) );
+				res.sendStatus( 204 );
 			}
 		} )
 	);
@@ -2633,6 +2685,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sessions/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await loadHydratedAiSession( sessionsRoot, req.params.id ) );
+		} )
+	);
+
+	api.get(
+		'/session-queues',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await readChatQueues( sessionsRoot ) );
+		} )
+	);
+
+	api.put(
+		'/sessions/:id/queue',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await writeChatQueue( sessionsRoot, req.params.id, req.body );
+			res.sendStatus( 204 );
 		} )
 	);
 

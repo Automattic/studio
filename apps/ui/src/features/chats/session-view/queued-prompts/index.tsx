@@ -26,12 +26,15 @@ interface QueuedPromptsProps {
 	prompts: QueuedPrompt[];
 	onRemove: ( id: string ) => void;
 	pauseReason: QueuePauseReason | null;
+	waitingForAnswer: boolean;
 	busy: boolean;
 	steeringAvailable: boolean;
 	editingId?: string;
 	onEdit: ( prompt: QueuedPrompt ) => void;
 	onReorder: ( ids: string[] ) => void;
 	onSend: ( prompt: QueuedPrompt ) => void;
+	// Present while the queue is paused and the agent is free to take it.
+	onResume?: () => void;
 }
 
 function getQueuedPromptLabel( item: QueuedPrompt ) {
@@ -57,15 +60,26 @@ export function QueuedPrompts( {
 	prompts,
 	onRemove,
 	pauseReason,
+	waitingForAnswer,
 	busy,
 	steeringAvailable,
 	editingId,
 	onEdit,
 	onReorder,
 	onSend,
+	onResume,
 }: QueuedPromptsProps ) {
-	const reorderable = prompts.length > 1 && prompts.every( ( item ) => ! item.pendingDelivery );
 	if ( ! prompts.length ) return null;
+	const hasPendingDelivery = prompts.some( ( item ) => item.pendingDelivery );
+	const reorderable = prompts.length > 1 && ! hasPendingDelivery;
+	const status =
+		waitingForAnswer || ! pauseReason
+			? __( 'Queued' )
+			: pauseReason === 'error'
+			? hasPendingDelivery
+				? __( 'Delivery not confirmed' )
+				: __( 'Couldn’t send' )
+			: __( 'These messages won’t send by themselves.' );
 	return (
 		<section className={ styles.root } aria-label={ __( 'Queued messages' ) }>
 			<VisuallyHidden role="status">
@@ -74,9 +88,17 @@ export function QueuedPrompts( {
 					prompts.length
 				) }
 			</VisuallyHidden>
-			{ pauseReason === 'error' ? (
-				<NoticeTabRow message={ __( 'Waiting after an error' ) } role="status" />
-			) : null }
+			<NoticeTabRow
+				className={ styles.status }
+				message={ status }
+				role="status"
+				action={
+					onResume && {
+						label: pauseReason === 'error' ? __( 'Retry' ) : __( 'Send now' ),
+						onClick: onResume,
+					}
+				}
+			/>
 			<div className={ styles.scroll }>
 				<ReorderableList
 					items={ prompts }

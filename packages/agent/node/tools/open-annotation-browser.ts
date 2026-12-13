@@ -24,7 +24,7 @@ export const openAnnotationBrowserTool = defineTool(
 	},
 	async ( args, context ) => {
 		try {
-			await checkPageUrl( args.url, context.host );
+			await checkPageUrl( args.url, context.host, context.liveSite?.url );
 			context.onProgress( `Opening annotation browser at ${ args.url }…` );
 			const notes = await annotateInBrowser( args.url, ( args.timeoutMinutes ?? 30 ) * 60 * 1000, {
 				siteCertificate: await isStudioSiteUrl( args.url, context.host ),

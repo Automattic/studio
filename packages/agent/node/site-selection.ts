@@ -3,8 +3,8 @@ import path from 'node:path';
 import { getProvider, parseRemoteSite } from '@studio/providers';
 import type { SiteInfo } from './types';
 
-// The active site, as the system prompt states it: which site the session is
-// attached to, rebuilt every turn from Studio's site data.
+// The active site, as the turn context states it: which site the session is
+// attached to, read every turn from Studio's site data.
 export function formatActiveSite(
 	site: SiteInfo,
 	designPath?: string,
@@ -12,9 +12,9 @@ export function formatActiveSite(
 ): string {
 	if ( site.remoteSite ) {
 		const { provider, identifier } = parseRemoteSite( site.remoteSite );
-		return `"${ site.name }" (ID: ${ identifier }) at ${ site.url } (${
+		return `"${ site.name }" (ID: ${ identifier }) at ${ site.url }, live on ${
 			getProvider( provider ).label
-		})`;
+		}`;
 	}
 	const design = designPath ? `, design system: ${ designPath }` : '';
 	const email = emailPath ? `, email it sends: ${ emailPath } (one .eml file per message)` : '';

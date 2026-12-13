@@ -21,6 +21,17 @@ export async function runCommand(): Promise< void > {
 		return;
 	}
 
+	if ( ! process.stdin.isTTY || ! process.stdout.isTTY ) {
+		logger.reportError(
+			new LoggerError(
+				__(
+					'Login requires an interactive terminal. Run `studio auth login` in your own terminal.'
+				)
+			)
+		);
+		return;
+	}
+
 	try {
 		await signInInteractively();
 		logger.reportSuccess( __( 'Authentication completed successfully!' ) );

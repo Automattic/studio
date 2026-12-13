@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useId } from 'react';
 import { isDialogOpen, isShortcut, isTextEntry } from '@/lib/keyboard';
 
 type Handlers = {
-	rename: () => void;
+	rename?: () => void;
 	pin: () => void;
 	archive?: () => void;
 	lifecycle?: () => void;

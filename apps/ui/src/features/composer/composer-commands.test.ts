@@ -34,30 +34,24 @@ describe( 'getCommandGroups', () => {
 
 	it( 'lists suggested commands and skills in the add menu', () => {
 		const groups = getCommandGroups( {
-			addOpen: true,
 			skills,
 			matches: [ ...commands, ...skills ],
 		} );
-		expect( groups ).toHaveLength( 1 );
-		expect( values( groups[ 0 ] ) ).toEqual( [
-			'add-files',
-			'connect-provider',
-			'annotate',
-			'liberate',
-		] );
-		expect( groups[ 0 ].heading ).toBeUndefined();
+		expect( groups ).toHaveLength( 2 );
+		expect( values( groups[ 0 ] ) ).toEqual( [ 'add-files', 'connect-provider' ] );
+		expect( values( groups[ 1 ] ) ).toEqual( [ 'annotate', 'liberate' ] );
+		expect( groups[ 1 ].heading ).toBe( 'Skills' );
 	} );
 
 	it( 'splits slash matches into commands and skills', () => {
 		const [ actions, skillGroup ] = getCommandGroups( {
-			addOpen: false,
 			skills,
 			matches: [ command( 'liberate' ), command( 'model' ) ],
 			searching: true,
 		} );
 		expect( values( actions ) ).toEqual( [ 'model' ] );
 		expect( values( skillGroup ) ).toEqual( [ 'liberate' ] );
-		expect( skillGroup.heading ).toBeUndefined();
+		expect( skillGroup.heading ).toBe( 'Skills' );
 	} );
 
 	it( 'keeps utilities out of default suggestions but includes their search matches', () => {
@@ -66,17 +60,12 @@ describe( 'getCommandGroups', () => {
 			skills,
 			matches: [ ...commands, ...utilities, ...skills ],
 		};
-		for ( const addOpen of [ true, false ] ) {
-			const [ actions ] = getCommandGroups( { ...options, addOpen } );
-			expect( values( actions ) ).toEqual(
-				addOpen
-					? [ 'add-files', 'connect-provider', 'annotate', 'liberate' ]
-					: [ 'add-files', 'connect-provider' ]
-			);
-		}
+		expect( values( getCommandGroups( options )[ 0 ] ) ).toEqual( [
+			'add-files',
+			'connect-provider',
+		] );
 		const [ actions ] = getCommandGroups( {
 			...options,
-			addOpen: false,
 			searching: true,
 			matches: utilities,
 		} );

@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, READ_ONLY } from './define-tool';
+import { readSiteFacts } from '../site-facts';
 import { dataResult } from './utils';
 
 export const getSiteInfoTool = defineTool(
@@ -12,7 +13,9 @@ export const getSiteInfoTool = defineTool(
 	async ( args, context ) => {
 		try {
 			const site = await context.host.sites.resolve( args.nameOrPath );
-			return dataResult( { ...( await context.host.sites.status( site ) ) }, 2 );
+			// Facts read from a local site's own files and database (site-facts.ts).
+			const facts = site.path ? await readSiteFacts( site.path ) : [];
+			return dataResult( { ...( await context.host.sites.status( site ) ), facts }, 2 );
 		} catch ( error ) {
 			throw new Error(
 				`Failed to get site info: ${ error instanceof Error ? error.message : String( error ) }`

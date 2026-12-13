@@ -26,7 +26,7 @@
 	.kbd[data-variant='inset'] {
 		min-width: var( --control-size-compact );
 		height: var( --control-size-compact );
-		border-radius: var( --radius-control-compact );
+		border-radius: var( --radius-kbd-inset, var( --radius-control-compact ) );
 		margin-inline-start: auto;
 	}
 

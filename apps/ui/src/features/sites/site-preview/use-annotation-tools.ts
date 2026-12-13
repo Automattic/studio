@@ -3,6 +3,10 @@ import {
 	validateStudioChatImages,
 } from '@studio/agent/protocol/chat-images';
 import {
+	isSameRegionDocument,
+	type InspectorSelection,
+} from '@studio/agent/protocol/inspector/selection';
+import {
 	getAnnotationToolShortcut,
 	type AnnotationTool,
 } from '@studio/agent/protocol/inspector/shortcuts';
@@ -16,6 +20,7 @@ import {
 	closeAnnotationEditor,
 	getSiteAnnotations,
 	hasAnnotationContent,
+	isAnnotationCapture,
 	isAnnotationsBusy,
 	setAnnotationsPreparing,
 	useSiteAnnotations,
@@ -25,7 +30,6 @@ import { captureDesignSelection } from '../design-system-view/capture';
 import { getWebviewContentsId, type WebviewTag } from './preview-surface/webview';
 import type { usePreviewAnnotations } from './use-preview-annotations';
 import type { InspectorEvent } from '@studio/agent/protocol/inspector/page-script';
-import type { InspectorSelection } from '@studio/agent/protocol/inspector/selection';
 
 export function useAnnotationTools( {
 	siteId,
@@ -79,32 +83,57 @@ export function useAnnotationTools( {
 		async ( selection: InspectorSelection, nextTool?: AnnotationTool ) => {
 			const current = getSiteAnnotations( siteId );
 			if ( ! enabled || ! current.active || capturing.current ) return;
-			const replacement = selection.replaces
-				? current.notes.find(
-						( note ) =>
-							note.id === selection.replaces &&
-							note.id === current.editingId &&
-							note.kind === 'drawing' &&
-							note.url === selection.target.url &&
-							note.drawing?.originalStroke
-				  )
-				: undefined;
-			if ( selection.replaces && ! replacement ) {
+			const editId = selection.addsTo ?? selection.replaces;
+			const editingNote =
+				editId && editId === current.editingId
+					? current.notes.find(
+							( note ) =>
+								note.id === editId &&
+								( selection.addsTo
+									? isSameRegionDocument( note.url, selection.target.url )
+									: note.url === selection.target.url )
+					  )
+					: undefined;
+			const addingTo = selection.addsTo && editingNote?.kind === 'region' ? editingNote : undefined;
+			const originalArea =
+				addingTo?.documentRect && addingTo.viewport && addingTo.capturedImageId
+					? {
+							documentRect: addingTo.documentRect,
+							viewport: addingTo.viewport,
+							imageId: addingTo.capturedImageId,
+							designToken: addingTo.designToken,
+							nearbyText: addingTo.nearbyText,
+					  }
+					: undefined;
+			const replacement =
+				selection.replaces && editingNote?.kind === 'drawing' && editingNote.drawing?.originalStroke
+					? editingNote
+					: undefined;
+			if (
+				( selection.addsTo &&
+					( ! originalArea || current.confirmingDiscard || isAnnotationsBusy( current ) ) ) ||
+				( selection.replaces && ! replacement )
+			) {
 				clear( selection.id );
 				return;
 			}
-			if ( ! replacement && ! canPickAnnotation( siteId ) ) {
+			if ( ! replacement && ! addingTo && ! canPickAnnotation( siteId ) ) {
 				setFailed( true );
 				return;
 			}
 			const otherImages = [
 				...current.notes
-					.filter( ( note ) => note.id !== replacement?.id && hasAnnotationContent( note ) )
+					.filter(
+						( note ) =>
+							note.id !== replacement?.id &&
+							( note.id === addingTo?.id || hasAnnotationContent( note ) )
+					)
 					.flatMap( ( note ) => note.images ),
 				...( replacement?.images.slice( 1 ) ?? [] ),
 			];
 			if ( otherImages.length >= STUDIO_CHAT_MAX_IMAGES ) {
-				setFailed( true );
+				if ( addingTo ) clear( selection.id );
+				else setFailed( true );
 				toast.error(
 					sprintf( __( 'You can attach up to %d images per message' ), STUDIO_CHAT_MAX_IMAGES )
 				);
@@ -129,24 +158,44 @@ export function useAnnotationTools( {
 						  } );
 				if ( generation.current !== attempt || draftRef.current?.id !== selection.id ) return;
 				validateStudioChatImages( [ ...otherImages, image ] );
-				const box = surface.getBoundingClientRect();
-				const scaleX = box.width / selection.target.viewport.width;
-				const scaleY = box.height / selection.target.viewport.height;
 				setAnnotationsPreparing( siteId, false );
 				let id: string | null;
-				if ( replacement ) {
+				if ( editingNote ) {
 					const latest = getSiteAnnotations( siteId );
-					const note = latest.notes.find( ( note ) => note.id === replacement.id );
-					if ( ! note || latest.editingId !== note.id ) return;
-					changeAnnotation( siteId, note.id, {
-						drawing: selection.drawing,
-						capturedImageId: image.id,
-						documentRect: selection.target.documentRect,
-						viewport: selection.target.viewport,
-						images: [ { ...image, kind: 'image' }, ...note.images.slice( 1 ) ],
-					} );
+					const note = latest.notes.find( ( note ) => note.id === editingNote.id );
+					if ( ! note || latest.editingId !== note.id ) {
+						clear( selection.id );
+						return;
+					}
+					const { documentRect, viewport, designToken, nearbyText } = selection.target;
+					changeAnnotation(
+						siteId,
+						note.id,
+						originalArea
+							? {
+									regions: [
+										...( note.regions ?? [ originalArea ] ),
+										{ documentRect, viewport, designToken, nearbyText, imageId: image.id },
+									],
+									images: [
+										...note.images.filter( ( item ) => isAnnotationCapture( note, item.id ) ),
+										{ ...image, kind: 'image' },
+										...note.images.filter( ( item ) => ! isAnnotationCapture( note, item.id ) ),
+									],
+							  }
+							: {
+									drawing: selection.drawing,
+									capturedImageId: image.id,
+									documentRect,
+									viewport,
+									images: [ { ...image, kind: 'image' }, ...note.images.slice( 1 ) ],
+							  }
+					);
 					id = note.id;
-				} else
+				} else {
+					const box = surface.getBoundingClientRect();
+					const scaleX = box.width / selection.target.viewport.width;
+					const scaleY = box.height / selection.target.viewport.height;
 					id = onPick(
 						selection.target,
 						{
@@ -158,13 +207,15 @@ export function useAnnotationTools( {
 							...( selection.drawing ? { drawing: selection.drawing } : {} ),
 						}
 					);
+				}
 				if ( id ) {
 					clear( selection.id );
 					if ( nextTool ) setTool( nextTool );
 				}
 			} catch {
 				if ( generation.current !== attempt || draftRef.current?.id !== selection.id ) return;
-				setFailed( true );
+				if ( addingTo ) clear( selection.id );
+				else setFailed( true );
 				toast.error( __( 'Couldn’t capture the selected area' ) );
 			} finally {
 				capturing.current = false;

@@ -76,8 +76,11 @@ replaces that repository's single commit, so cloning it never fetches older copi
 the CLI from the Studio release instead of carrying it. The `antigravity` branch holds the same
 plugin with Antigravity's manifest alone, for Antigravity's marketplace, which takes plugins up to
 64 MiB: unlike the other branches, it keeps a commit per release. Its README is
-`wp-studio/.antigravity-plugin/README.md`, which the marketplace shows before install. Open issues and pull requests in
-Automattic/studio.
+`wp-studio/.antigravity-plugin/README.md`, which the marketplace shows before install. Cursor's
+marketplace lists a plugin from a repository's default branch, so the same plugin with Cursor's
+manifest alone goes to [Automattic/cursor-studio-plugin](https://github.com/Automattic/cursor-studio-plugin),
+which keeps a commit per release, as a listing stays on the commit Cursor last indexed. Open issues
+and pull requests in Automattic/studio.
 
 To try your changes, add the marketplace from your checkout (`codex plugin marketplace add ./plugins`,
 `claude --plugin-dir ./plugins/wp-studio` for one Claude Code session, a copy of `plugins/wp-studio`
@@ -85,4 +88,4 @@ in `~/.cursor/plugins/local/WordPress-Studio`, as Cursor skips symlinks to folde
 `grok plugin install ./plugins/wp-studio --trust`, or `agy plugin install ./plugins/wp-studio`, after
 `agy plugin validate ./plugins/wp-studio`, whose one warning is about Codex's `.mcp.json`) and point the plugin at a Studio CLI build with
 `STUDIO_CLI_BIN`. `npm run cli:bundle:plugin` builds the plugin with the CLI inside, the plugins for
-Anthropic's directory and for Antigravity's marketplace, and the CLI download to attach to the release.
+Anthropic's directory, for Antigravity's marketplace and for Cursor's marketplace, and the CLI download to attach to the release.

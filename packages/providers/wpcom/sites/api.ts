@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
+import { readAgentIcon } from '../../a2a';
 import { wpcomClient } from '../api';
 import {
 	sitesEndpointResponseSchema,
@@ -28,6 +29,9 @@ const SITE_FIELDS = [
 	'hosting_provider_guess',
 	'environment_type',
 	'is_wpcom_staging_site',
+	'site_agent',
+	'site_agent_name',
+	'site_agent_icon',
 ].join( ',' );
 
 export async function fetchSyncableSites(
@@ -50,7 +54,21 @@ export async function fetchSyncableSites(
 	);
 
 	const parsed = sitesEndpointResponseSchema.parse( rawResponse );
-	return transformSitesResponse( parsed.sites, options );
+	return Promise.all( transformSitesResponse( parsed.sites, options ).map( withAgentIcons ) );
+}
+
+// Swaps each site agent's avatar URL for the image itself, or drops an avatar that can't be read.
+async function withAgentIcons( site: SyncSite ): Promise< SyncSite > {
+	if ( ! site.agents?.some( ( agent ) => agent.icon ) ) {
+		return site;
+	}
+	const agents = await Promise.all(
+		site.agents.map( async ( { icon, ...agent } ) => {
+			const image = icon ? await readAgentIcon( icon ) : undefined;
+			return image ? { ...agent, icon: image } : agent;
+		} )
+	);
+	return { ...site, agents };
 }
 
 export async function initiateBackup(
@@ -140,6 +158,69 @@ export async function launchSite( token: string, remoteSiteId: number ): Promise
 		path: `/sites/${ remoteSiteId }/launch`,
 		apiVersion: '1.1',
 	} );
+}
+
+const hostingEligibilitySchema = z.object( {
+	is_eligible: z.boolean(),
+	errors: z.array( z.object( { code: z.string(), message: z.string() } ) ),
+	warnings: z.record(
+		z.string(),
+		z.array(
+			z.object( {
+				name: z.string().optional(),
+				description: z.string(),
+				domain_names: z.object( { current: z.string(), new: z.string() } ).optional(),
+			} )
+		)
+	),
+} );
+
+const hostingTransferStatusSchema = z.object( {
+	status: z.string(),
+	is_stuck: z.boolean(),
+	created_at: z.string(),
+} );
+
+const hostingTransferInitiationSchema = z.object( { success: z.literal( true ) } );
+
+export async function fetchHostingEligibility( token: string, siteId: number ) {
+	return hostingEligibilitySchema.parse(
+		await wpcomClient( token ).req.get( {
+			path: `/sites/${ siteId }/automated-transfers/eligibility`,
+			apiVersion: '1.1',
+		} )
+	);
+}
+
+export async function initiateHostingTransfer( token: string, siteId: number ): Promise< void > {
+	hostingTransferInitiationSchema.parse(
+		await wpcomClient( token ).req.post( {
+			path: `/sites/${ siteId }/automated-transfers/initiate`,
+			apiVersion: '1.1',
+			body: { context: 'hosting' },
+		} )
+	);
+}
+
+export async function fetchLatestHostingTransfer( token: string, siteId: number ) {
+	try {
+		return hostingTransferStatusSchema.parse(
+			await wpcomClient( token ).req.get( {
+				path: `/sites/${ siteId }/atomic/transfers/latest`,
+				apiNamespace: 'wpcom/v2',
+			} )
+		);
+	} catch ( error ) {
+		if (
+			error &&
+			typeof error === 'object' &&
+			'error' in error &&
+			error.error === 'no_transfer_record'
+		) {
+			return null;
+		}
+		throw error;
+	}
 }
 
 export async function pollImportStatus(

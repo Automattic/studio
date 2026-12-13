@@ -131,7 +131,7 @@ WordPress Studio saves them instead of sending them. To read them, choose **Tool
 
 ### Is it possible to change the port or URL of my WordPress Studio site?
 
-You can’t change the port of a `localhost` address, but you can [use a custom domain instead](https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl). WordPress Studio gives each site a unique port, starting from 8881. For example, your first site uses `http://localhost:8881`, and your second uses `http://localhost:8882`. If another app is using a site’s port when you start it, see [What do I do when another app is using a port my site needs?](https://wordpress.studio/docs/sites/#what-do-i-do-when-another-app-is-using-a-port-my-site-needs)
+Yes. WordPress Studio assigns each site an available port, starting from 8881. To change it, open **Settings → Site → General → Local address** and edit **Port**. You can also [use a custom domain](https://wordpress.studio/docs/sites/#using-a-custom-domain-and-ssl). If another app is using a site’s port when you start it, see [What do I do when another app is using a port my site needs?](https://wordpress.studio/docs/sites/#what-do-i-do-when-another-app-is-using-a-port-my-site-needs)
 
 ### How can I use a tunneling tool (ngrok) with WordPress Studio?
 

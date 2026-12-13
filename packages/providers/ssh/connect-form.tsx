@@ -152,7 +152,14 @@ function AddHostForm( {
 }
 
 // A site on a host of the user's SSH config, or one they add to it.
-export function SshConnectForm( { disabled, pending, error, onSubmit, run }: ConnectFormProps ) {
+export function SshConnectForm( {
+	disabled,
+	pending,
+	error,
+	onSubmit,
+	run,
+	description,
+}: ConnectFormProps ) {
 	const id = useId();
 	const { intro, connect } = sshProvider.sites!;
 	const [ host, ...fields ] = getFormFields( connect!.input() );
@@ -189,7 +196,7 @@ export function SshConnectForm( { disabled, pending, error, onSubmit, run }: Con
 	return (
 		<Form
 			label={ intro.title() }
-			description={ intro.description() }
+			description={ description ?? intro.description() }
 			error={ error }
 			onSubmit={ () => ready && ! pending && onSubmit( values ) }
 			actions={

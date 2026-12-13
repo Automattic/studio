@@ -1,17 +1,13 @@
-import { StrokeIcon } from './stroke-icon';
+import { Icon } from './icon';
 import type { ComponentProps } from 'react';
 
 export function UnlockIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<StrokeIcon { ...props }>
+		<Icon { ...props }>
 			<path
-				vectorEffect="non-scaling-stroke"
-				d="M8 22H16C18.8284 22 20.2426 22 21.1213 21.1213C22 20.2426 22 18.8284 22 16C22 13.1716 22 11.7574 21.1213 10.8787C20.2426 10 18.8284 10 16 10H8C5.17157 10 3.75736 10 2.87868 10.8787C2 11.7574 2 13.1716 2 16C2 18.8284 2 20.2426 2.87868 21.1213C3.75736 22 5.17157 22 8 22Z"
+				transform="translate(0.75 0.75) scale(0.9375)"
+				d="M7 10.9999V6.99991C6.99876 5.75996 7.45828 4.56378 8.28938 3.64358C9.12047 2.72338 10.2638 2.14481 11.4975 2.0202C12.7312 1.89558 13.9671 2.23381 14.9655 2.96922C15.9638 3.70463 16.6533 4.78476 16.9 5.99991M5 11H19C20.1046 11 21 11.8954 21 13V20C21 21.1046 20.1046 22 19 22H5C3.89543 22 3 21.1046 3 20V13C3 11.8954 3.89543 11 5 11Z"
 			/>
-			<path
-				vectorEffect="non-scaling-stroke"
-				d="M6 10V8C6 4.68629 8.68629 2 12 2C14.7958 2 17.1449 3.91216 17.811 6.5"
-			/>
-		</StrokeIcon>
+		</Icon>
 	);
 }

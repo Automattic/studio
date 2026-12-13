@@ -89,9 +89,6 @@
 
 .advancedTrigger {
 	gap: var( --space-1 );
-}
-
-.actions .advancedTrigger {
 	margin-inline-end: auto;
 }
 

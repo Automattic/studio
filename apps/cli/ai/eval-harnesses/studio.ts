@@ -9,6 +9,7 @@ import {
 	type AskUserHandler,
 	type AskUserQuestion,
 	type HostSite,
+	type SiteInfo,
 } from '@studio/agent/node';
 import { findLastAssistant } from '@studio/agent/protocol/session-events';
 import {
@@ -19,6 +20,7 @@ import {
 	type AiModelId,
 	type AiProviderId,
 } from '@studio/providers';
+import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	resolveAiConnection,
 	resolveInitialAiProvider,
@@ -140,10 +142,14 @@ export async function runStudioConversation(
 		} );
 		return answer;
 	};
-	// The real sendFeedback files a report with the Studio team under the eval user's login,
-	// so a case that fails by sending feedback would still deliver it.
+	let activeSite = ctx.activeSite && { ...ctx.activeSite };
 	const evalHost = {
 		...cliAgentHost,
+		selectSite: ( site: SiteInfo ) => {
+			activeSite = site;
+		},
+		// The real sendFeedback files a report with the Studio team under the eval user's login,
+		// so a case that fails by sending feedback would still deliver it.
 		sendFeedback: async () => ( { feedbackId: 0 } ),
 	};
 	// Seeded connections are made up, so filling them in from the account would report them gone.
@@ -262,7 +268,7 @@ export async function runStudioConversation(
 		for ( const tc of extractToolCalls( event ) ) {
 			if ( input.stopAt && ! stoppedAt && matchesStopRule( tc, input.stopAt ) ) {
 				stoppedAt = { toolUseId: tc.id, toolName: tc.name, index: toolCalls.length };
-				void query.interrupt();
+				void query?.interrupt();
 			}
 			toolCalls.push( tc );
 			toolNameById.set( tc.id, tc.name );
@@ -324,25 +330,32 @@ export async function runStudioConversation(
 		}
 	};
 
-	const runTurn = ( turnPrompt: string ) =>
-		agent.runTurn( {
+	let query: ReturnType< typeof agent.runTurn > | undefined;
+	const runTurn = async ( turnPrompt: string ) => {
+		query = undefined;
+		await refreshActiveSite( activeSite );
+		if ( timedOut ) {
+			return;
+		}
+		query = agent.runTurn( {
 			prompt: turnPrompt,
 			ai,
 			session,
-			activeSite: ctx.activeSite,
+			activeSite,
 			onEvent: handleEvent,
 			onAskUser,
 		} );
-	let query = runTurn( input.prompt );
-	phaseTimingsMs.start_ai_agent_ms = Date.now() - phaseStartedAt;
+		phaseTimingsMs.start_ai_agent_ms ??= Date.now() - phaseStartedAt;
+		await query.result;
+	};
 
 	const timeout = setTimeout( () => {
 		timedOut = true;
-		void query.interrupt();
+		void query?.interrupt();
 	}, input.timeoutMs ?? 300000 );
 
 	try {
-		await query.result;
+		await runTurn( input.prompt );
 		for ( const followUp of input.followUps ?? [] ) {
 			if ( timedOut || stoppedAt ) {
 				break;
@@ -352,8 +365,7 @@ export async function runStudioConversation(
 				// The time the runner took is not the next turn's.
 				turnStart = Date.now();
 			}
-			query = runTurn( followUp.prompt );
-			await query.result;
+			await runTurn( followUp.prompt );
 		}
 	} catch ( caught ) {
 		error = caught instanceof Error ? caught.message : String( caught );

@@ -1,7 +1,9 @@
 import { ACCEPTED_ADD_SITE_FILE_TYPES } from '@studio/common/constants';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Button, DropZone } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { toast } from '@/data/app-messages';
 import styles from './style.module.css';
 
 export const SITE_FILE_UPLOAD_TYPES = [ '.json', ...ACCEPTED_ADD_SITE_FILE_TYPES ];
@@ -9,10 +11,30 @@ export const SITE_FILE_UPLOAD_TYPES = [ '.json', ...ACCEPTED_ADD_SITE_FILE_TYPES
 interface SiteFileUploadProps {
 	disabled?: boolean;
 	onFile: ( file: File ) => void;
+	onChooseSource?: () => Promise< void >;
 }
 
-export function SiteFileUpload( { disabled = false, onFile }: SiteFileUploadProps ) {
+export function SiteFileUpload( {
+	disabled = false,
+	onFile,
+	onChooseSource,
+}: SiteFileUploadProps ) {
 	const fileInputRef = useRef< HTMLInputElement | null >( null );
+	const [ choosing, setChoosing ] = useState( false );
+	const chooseSource = async () => {
+		if ( ! onChooseSource ) {
+			fileInputRef.current?.click();
+			return;
+		}
+		setChoosing( true );
+		try {
+			await onChooseSource();
+		} catch ( error ) {
+			toast.error( __( 'Couldn’t open the source' ), { description: getErrorMessage( error ) } );
+		} finally {
+			setChoosing( false );
+		}
+	};
 	return (
 		<div className={ styles.panel }>
 			<input
@@ -29,16 +51,22 @@ export function SiteFileUpload( { disabled = false, onFile }: SiteFileUploadProp
 			/>
 			<DropZone
 				className={ styles.zone }
-				title={ __( 'Drop your file here' ) }
-				description={ __( 'Blueprints, backups, and WordPress exports' ) }
+				title={
+					onChooseSource ? __( 'Drop your file or folder here' ) : __( 'Drop your file here' )
+				}
+				description={
+					onChooseSource
+						? __( 'Blueprints, backups, WordPress exports, and existing WordPress sites' )
+						: __( 'Blueprints, backups, and WordPress exports' )
+				}
 			>
 				<Button
 					className={ styles.choose }
-					disabled={ disabled }
+					disabled={ disabled || choosing }
 					data-site-file-upload
-					onClick={ () => fileInputRef.current?.click() }
+					onClick={ () => void chooseSource() }
 				>
-					{ __( 'Choose file' ) }
+					{ onChooseSource ? __( 'Choose file or folder' ) : __( 'Choose file' ) }
 				</Button>
 				<p className={ styles.fileTypes }>
 					{ sprintf(

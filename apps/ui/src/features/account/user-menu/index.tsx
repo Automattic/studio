@@ -17,15 +17,14 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { GiftIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAgenticFeatures } from '@/data/queries/use-agentic-features';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { useAuthUser, useLogout } from '@/data/queries/use-auth-user';
+import { useAuthUser, useWordPressAccountAction } from '@/data/queries/use-auth-user';
 import { getSections } from '@/data/settings-sections';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { AccountPromptDialog } from '@/features/account/account-prompt';
+import { LogoutDialog } from '@/features/account/logout-dialog';
 import { Gravatar } from '@/features/account/gravatar';
 import { InviteDialog } from '@/features/account/invite-dialog';
 import { AppUpdateButton } from '@/features/notifications';
@@ -76,16 +75,17 @@ function UsageMenuDetail() {
 export function UserMenu() {
 	const connector = useConnector();
 	const { data: user } = useAuthUser();
-	const logout = useLogout();
 	const openSettingsDialog = useOpenSettings();
 	const openSettings = () => openSettingsDialog();
-	const [ promptOpen, setPromptOpen ] = useState( false );
+	const { promptRef, ...account } = useWordPressAccountAction< HTMLDivElement >( {
+		source: 'settings',
+		analytics: { placement: 'account_menu', intent: 'account' },
+		trackExposure: user === null,
+	} );
+	const [ logoutOpen, setLogoutOpen ] = useState( false );
 	const [ inviteOpen, setInviteOpen ] = useState( false );
 	const getStudioReferral = useConnector().getStudioReferral;
 	const canInvite = !! user && !! getStudioReferral;
-	if ( user && promptOpen ) {
-		setPromptOpen( false );
-	}
 	const trigger = useRef< HTMLButtonElement >( null );
 	const settingsSections = getSections( 'studio', { signedIn: !! user } );
 	const sections = MENU_SECTIONS.flatMap( ( id ) =>
@@ -158,23 +158,18 @@ export function UserMenu() {
 						</Menu.Item>
 						<Menu.Separator />
 						{ user ? (
-							<Menu.Item
-								onClick={ () =>
-									logout.mutate( undefined, {
-										onError: ( logoutError ) =>
-											toast.error( __( 'Could not log out' ), {
-												description: logoutError.message,
-											} ),
-									} )
-								}
-							>
+							<Menu.Item onClick={ () => setLogoutOpen( true ) }>
 								<LogoutIcon />
 								{ __( 'Log out' ) }
 							</Menu.Item>
 						) : (
-							<Menu.Item onClick={ () => setPromptOpen( true ) }>
+							<Menu.Item
+								ref={ promptRef }
+								disabled={ !! account.offlineMessage }
+								onClick={ () => account.mutate( undefined, { onError: account.showError } ) }
+							>
 								<LoginIcon />
-								{ __( 'Log in or create account' ) }
+								<span className={ styles.itemLabel }>{ account.label }</span>
 							</Menu.Item>
 						) }
 					</Menu.Popup>
@@ -189,17 +184,7 @@ export function UserMenu() {
 					onClick={ openSettings }
 				/>
 			</div>
-			<AccountPromptDialog
-				open={ promptOpen }
-				onOpenChange={ setPromptOpen }
-				finalFocus={ trigger }
-				title={ __( 'Do more with WordPress' ) }
-				description={ __(
-					'Create a free WordPress.com account to build with the agent, share previews, and publish.'
-				) }
-				source="settings"
-				analytics={ { placement: 'account_menu', intent: 'account' } }
-			/>
+			<LogoutDialog open={ logoutOpen } onOpenChange={ setLogoutOpen } finalFocus={ trigger } />
 			<InviteDialog open={ inviteOpen } onOpenChange={ setInviteOpen } finalFocus={ trigger } />
 		</div>
 	);

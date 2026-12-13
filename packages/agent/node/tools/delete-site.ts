@@ -5,7 +5,7 @@ import { textResult } from './utils';
 
 export const deleteSiteTool = defineTool(
 	'site_delete',
-	'Deletes a WordPress site by name or path. Removes the site from Studio and optionally moves site files to trash.',
+	'Deletes a WordPress site by name or path. Removes the site and its chats from Studio, this chat too when it belongs to the site, and optionally moves site files to trash.',
 	{
 		nameOrPath: Type.String( { description: 'The site name or file system path to the site' } ),
 		deleteFiles: Type.Optional(
@@ -30,7 +30,7 @@ export const deleteSiteTool = defineTool(
 		}
 	},
 	{
-		promptSnippet: 'Delete a site from Studio and optionally move its files to trash',
+		promptSnippet: 'Delete a site and its chats from Studio and optionally move its files to trash',
 		title: () => __( 'Delete a site' ),
 		annotations: LOCAL_OVERWRITE,
 		confirmation: async ( args, host ) => {
@@ -38,9 +38,11 @@ export const deleteSiteTool = defineTool(
 			return sprintf(
 				args.deleteFiles ?? true
 					? // translators: %s is the name of a site.
-					  __( 'Delete the site "%s" and move its files to the trash?' )
+					  __( 'Delete the site "%s" and its chats, and move its files to the trash?' )
 					: // translators: %s is the name of a site.
-					  __( 'Remove the site "%s" from WordPress Studio? Its files stay on your computer.' ),
+					  __(
+							'Remove the site "%s" and its chats from WordPress Studio? Its files stay on your computer.'
+					  ),
 				site.name
 			);
 		},

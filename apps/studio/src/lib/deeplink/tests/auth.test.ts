@@ -7,6 +7,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import * as store from '@studio/common/lib/config/store';
+import {
+	startProviderConnect,
+	receiveRedirect,
+	cancelProviderConnect,
+} from '@studio/common/lib/provider-connect';
+import { getProviderServices } from '@studio/providers/services';
 import { vi } from 'vitest';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { __resetPendingAuthContext, setPendingAuthContext } from 'src/lib/auth-tracks-context';
@@ -45,6 +51,30 @@ describe( 'handleAuthDeeplink', () => {
 		vi.restoreAllMocks();
 		rmSync( process.env.DEV_CONFIG_DIR!, { recursive: true, force: true } );
 		delete process.env.DEV_CONFIG_DIR;
+	} );
+
+	it( 'returns a Spacefast approval to its own attempt without consuming a WordPress.com sign-in', async () => {
+		const wpcomState = startSignIn();
+		const uri = 'wp-studio://auth/spacefast';
+		const { url, handoff } = await startProviderConnect(
+			getProviderServices( 'spacefast' ),
+			'sign-in',
+			uri
+		);
+		const state = new URL( url ).searchParams.get( 'state' );
+		await handleAuthDeeplink( new URL( `${ uri }?code=wrong&state=${ wpcomState }` ) );
+		await handleAuthDeeplink( new URL( `${ uri }?code=approved&state=${ state }` ) );
+		await expect( receiveRedirect( 'spacefast', handoff ) ).resolves.toMatchObject( {
+			code: 'approved',
+			redirectUri: uri,
+		} );
+		cancelProviderConnect( 'spacefast' );
+		await expect( readAuthToken() ).resolves.toBeNull();
+		mockMe( { ID: 123, email: 'user@example.com', display_name: 'Test User' } );
+		await handleAuthDeeplink(
+			new URL( `wp-studio://auth#access_token=mock-token&expires_in=3600&state=${ wpcomState }` )
+		);
+		await expect( readAuthToken() ).resolves.toMatchObject( { id: 123 } );
 	} );
 
 	it( 'should handle successful authentication', async () => {

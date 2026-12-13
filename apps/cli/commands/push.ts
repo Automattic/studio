@@ -4,7 +4,7 @@ import path from 'path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { createDeployIgnoreFilter } from '@studio/common/lib/deploy-ignore';
 import { formatProgressLabel } from '@studio/common/lib/progress-label';
-import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
+import { forgetRejectedConfig, readFreshProviderConfig } from '@studio/common/lib/provider-config';
 import { getRemoteSites, recordRemoteSitePublish } from '@studio/common/lib/remote-sites';
 import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { getLatestLinkedPreview, getPreviewPublishWarning } from '@studio/common/lib/snapshots';
@@ -214,7 +214,8 @@ async function runPush(
 ): Promise< void > {
 	const { provider } = pushed;
 	const sites = getProviderSites( provider );
-	const service = getProviderServices( provider ).sites!;
+	const services = getProviderServices( provider );
+	const service = services.sites!;
 	const config = await requireConfig( provider );
 
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
@@ -347,6 +348,10 @@ async function runPush(
 				logger
 			);
 		}
+		// The static export may have outlasted the access token we used to select the site.
+		const uploadConfig = services.account?.refresh
+			? await readFreshProviderConfig( services )
+			: config;
 		const uploadLabel =
 			content.kind === 'archive' ? __( 'Uploading archive…' ) : __( 'Uploading files…' );
 
@@ -385,7 +390,7 @@ async function runPush(
 		try {
 			const result = await forgetRejectedConfig( provider, () =>
 				service.push(
-					config,
+					uploadConfig,
 					remoteSite,
 					content,
 					{ optionsToSync, specificSelectionPaths, launchAfterPush },
@@ -481,7 +486,7 @@ async function requireConfig( provider: SitesProviderId ): Promise< Config > {
 		return { token: ( await requireAuthToken( 'auth' ) ).accessToken } as Config;
 	}
 	const { label, account } = getProvider( provider );
-	const config = await readProviderConfig( provider );
+	const config = await readFreshProviderConfig( getProviderServices( provider ) );
 	if ( config || ! account ) {
 		return config as Config;
 	}
@@ -496,7 +501,7 @@ async function requireConfig( provider: SitesProviderId ): Promise< Config > {
 		);
 	}
 	await connectInTerminal( provider );
-	return ( await readProviderConfig( provider ) )!;
+	return ( await readFreshProviderConfig( getProviderServices( provider ) ) )!;
 }
 
 async function resolveWpcomSite(

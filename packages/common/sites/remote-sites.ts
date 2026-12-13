@@ -1,6 +1,6 @@
 import { getProvider } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
+import { forgetRejectedConfig, readFreshProviderConfig } from '@studio/common/lib/provider-config';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 import {
 	getRemoteSites,
@@ -26,7 +26,7 @@ import type {
 type Site = ProviderSites[ SitesProviderId ];
 type SitesProvider = ProviderServices< ProviderConfigs[ SitesProviderId ], Site >;
 
-const config = ( provider: SitesProvider ) => readProviderConfig( provider.id as SitesProviderId );
+const config = ( provider: SitesProvider ) => readFreshProviderConfig( provider );
 
 function sites( provider: SitesProvider ) {
 	if ( ! provider.sites ) {
@@ -40,7 +40,7 @@ function sites( provider: SitesProvider ) {
 export async function listAccountSites( provider: SitesProvider ): Promise< Site[] > {
 	const id = provider.id as SitesProviderId;
 	const listed = await forgetRejectedConfig( id, async () =>
-		sites( provider ).list( await readProviderConfig( id ), {
+		sites( provider ).list( await config( provider ), {
 			planRequired: ! isReprintPullEnabled(),
 		} )
 	);
@@ -101,9 +101,7 @@ export async function openLiveSite(
 		);
 	}
 	const providerId = provider.id as SitesProviderId;
-	return forgetRejectedConfig( providerId, async () =>
-		openLive( await readProviderConfig( providerId ), site )
-	);
+	return forgetRejectedConfig( providerId, async () => openLive( await config( provider ), site ) );
 }
 
 export async function getSiteCreationVisibility(
@@ -116,7 +114,7 @@ export async function getSiteCreationVisibility(
 		return null;
 	}
 	return forgetRejectedConfig( id, async () =>
-		creationVisibility( await readProviderConfig( id ), input )
+		creationVisibility( await config( provider ), input )
 	);
 }
 
@@ -136,7 +134,7 @@ export async function createRemoteSite(
 		throw new Error( `Studio can't create ${ getProvider( provider.id ).label } sites.` );
 	}
 	const site = await forgetRejectedConfig( id, async () =>
-		create( await readProviderConfig( id ), { name, visibility, input } )
+		create( await config( provider ), { name, visibility, input } )
 	);
 	if ( connect ) await rememberRemoteSite( id, localSiteId, site );
 	return site;

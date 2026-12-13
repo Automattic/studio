@@ -4,7 +4,7 @@ import os from 'os';
 import path from 'path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
-import { readProviderConfig } from '@studio/common/lib/provider-config';
+import { readFreshProviderConfig } from '@studio/common/lib/provider-config';
 import { getRemoteSites, recordRemoteSitePublish } from '@studio/common/lib/remote-sites';
 import { RemoteSiteError, type PushContent, type PushStatus } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
@@ -41,7 +41,7 @@ vi.mock( '@studio/common/lib/config/store', () => {
 vi.mock( '@studio/common/lib/remote-sites' );
 vi.mock( '@studio/common/lib/provider-config', async ( importActual ) => ( {
 	...( await importActual< typeof import('@studio/common/lib/provider-config') >() ),
-	readProviderConfig: vi.fn(),
+	readFreshProviderConfig: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/static-content' );
 vi.mock( '@studio/common/lib/deploy-ignore' );
@@ -432,7 +432,7 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 		vi.mocked( getSiteVersion ).mockResolvedValue( 'before-upload' );
 		vi.mocked( onCancel ).mockReturnValue( () => true );
 		vi.mocked( getSiteByFolder ).mockResolvedValue( { ...site, name: 'My Site' } );
-		vi.mocked( readProviderConfig ).mockResolvedValue( { apiKey: 'sfa_key' } as never );
+		vi.mocked( readFreshProviderConfig ).mockResolvedValue( { apiKey: 'sfa_key' } );
 		vi.mocked( exportStaticContent ).mockImplementation(
 			async ( _path, _url, _output, beforeExport, onStep ) => {
 				expect( getSiteVersion ).not.toHaveBeenCalled();
@@ -447,6 +447,7 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 	} );
 
 	it( 'publishes the export to the only connected site, and reports and records it as that provider’s', async () => {
+		vi.mocked( readFreshProviderConfig ).mockResolvedValueOnce( { apiKey: 'before-export' } );
 		vi.mocked( getRemoteSites ).mockResolvedValue( [
 			{
 				...space,

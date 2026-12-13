@@ -118,6 +118,8 @@ export interface ToolOptions< TProps extends TProperties = TProperties > extends
 	// A client rejects a result that does not match it, so require only what is always there.
 	outputSchema?: TObject;
 	annotations: ToolAnnotations;
+	// Whether this call only reads, for a tool whose calls don't all change something.
+	readsOnly?( args: Static< TObject< TProps > > ): boolean;
 	// The question to ask the user before the tool runs, in their language, for a runtime that
 	// asks it itself: `studio mcp`, with a client that shows forms. Studio Code asks with
 	// confirm_action instead.
@@ -170,6 +172,7 @@ export interface AnyStudioAgentTool {
 	title?: () => string;
 	outputSchema?: unknown;
 	annotations: ToolAnnotations;
+	readsOnly?: ( args: never ) => boolean;
 	confirmation?: ( args: never, host: StudioAgentHost ) => Promise< string >;
 }
 
@@ -190,6 +193,7 @@ export function defineTool< TProps extends TProperties >(
 		...( options.title ? { title: options.title } : {} ),
 		...( options.outputSchema ? { outputSchema: options.outputSchema } : {} ),
 		annotations: options.annotations,
+		...( options.readsOnly ? { readsOnly: options.readsOnly } : {} ),
 		...( options.confirmation ? { confirmation: options.confirmation } : {} ),
 		handler,
 	};

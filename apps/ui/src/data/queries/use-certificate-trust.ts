@@ -20,7 +20,7 @@ export function useCertificateTrust( { enabled = true }: { enabled?: boolean } =
 }
 
 // macOS can't trust the certificate for the user, so the action reveals it.
-export const isMacOS = /mac/i.test( navigator.platform );
+const isMacOS = /mac/i.test( navigator.platform );
 
 export function getCertificateTrustHelp(): string {
 	return isMacOS

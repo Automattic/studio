@@ -51,11 +51,12 @@ function generateKey( seed: Buffer ): { privateKey: string; publicKey: string } 
 		sshString( blob ),
 		sshString( Buffer.concat( secret ) ),
 	] );
+	const encodedBody = body
+		.toString( 'base64' )
+		.match( /.{1,70}/g )!
+		.join( '\n' );
 	return {
-		privateKey: `-----BEGIN OPENSSH PRIVATE KEY-----\n${ body
-			.toString( 'base64' )
-			.match( /.{1,70}/g )!
-			.join( '\n' ) }\n-----END OPENSSH PRIVATE KEY-----\n`,
+		privateKey: `-----BEGIN OPENSSH PRIVATE KEY-----\n${ encodedBody }\n-----END OPENSSH PRIVATE KEY-----\n`,
 		publicKey: `ssh-ed25519 ${ blob.toString( 'base64' ) }`,
 	};
 }

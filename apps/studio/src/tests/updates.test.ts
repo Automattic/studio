@@ -40,6 +40,10 @@ vi.mock( 'src/main-window', () => ( {
 	} ),
 } ) );
 
+vi.mock( 'src/lib/data-saving-network', () => ( {
+	isDataSavingNetwork: vi.fn().mockResolvedValue( false ),
+} ) );
+
 vi.mock( 'src/ipc-utils', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('src/ipc-utils') >() ),
 	sendIpcEventToRenderer: vi.fn().mockResolvedValue( undefined ),

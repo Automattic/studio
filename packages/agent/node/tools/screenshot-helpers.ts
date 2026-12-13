@@ -114,6 +114,79 @@ async function scaleForModel(
 }
 
 /**
+ * Waits for a loaded page to settle as a visitor sees it: its fonts, and its
+ * images (every one for a full page, which it scrolls through so lazy images
+ * start loading; those in the first viewport otherwise). Then hides the
+ * WordPress admin bar and scrollbars.
+ */
+export async function settlePage( page: Page, fullPage: boolean ): Promise< void > {
+	// For full-page captures, scroll through the entire document so
+	// lazy-loaded images can begin loading. For viewport captures we keep
+	// the page where it is and only wait on images that intersect the
+	// first viewport, so above-the-fold shots stay quick on long pages.
+	await page.evaluate(
+		async ( { fullPage, imageSettleTimeoutMs } ) => {
+			const delay = ( ms: number ) =>
+				new Promise< void >( ( resolve ) => setTimeout( resolve, ms ) );
+			const waitForPaint = () =>
+				new Promise< void >( ( resolve ) => {
+					requestAnimationFrame( () => requestAnimationFrame( () => resolve() ) );
+				} );
+
+			await Promise.race( [ document.fonts?.ready ?? Promise.resolve(), delay( 1000 ) ] );
+
+			if ( fullPage ) {
+				const scrollHeight = Math.max(
+					document.body.scrollHeight,
+					document.documentElement.scrollHeight
+				);
+				const viewportHeight = window.innerHeight;
+				for ( let y = 0; y < scrollHeight; y += viewportHeight ) {
+					window.scrollTo( 0, y );
+					await waitForPaint();
+				}
+				window.scrollTo( 0, 0 );
+			}
+
+			const pendingImages = Array.from( document.images ).filter( ( img ) => {
+				if ( img.complete ) {
+					return false;
+				}
+				if ( fullPage ) {
+					return true;
+				}
+				const rect = img.getBoundingClientRect();
+				return rect.bottom > 0 && rect.top < window.innerHeight;
+			} );
+			const timeout = delay( imageSettleTimeoutMs );
+			const allImages = Promise.all(
+				pendingImages.map(
+					( img ) =>
+						new Promise< void >( ( resolve ) => {
+							img.addEventListener( 'load', () => resolve(), { once: true } );
+							img.addEventListener( 'error', () => resolve(), { once: true } );
+						} )
+				)
+			);
+			await Promise.race( [ allImages, timeout ] );
+		},
+		{ fullPage, imageSettleTimeoutMs: IMAGE_SETTLE_TIMEOUT_MS }
+	);
+
+	// Hide the WordPress admin bar and scrollbars for cleaner shots.
+	await page.evaluate( () => {
+		const style = document.createElement( 'style' );
+		style.textContent = `
+			#wpadminbar { display: none !important; }
+			html { margin-top: 0 !important; }
+			::-webkit-scrollbar { display: none !important; }
+			html, body { scrollbar-width: none !important; }
+		`;
+		document.head.appendChild( style );
+	} );
+}
+
+/**
  * Capture a screenshot of `url` at the given viewport. Callers decide whether
  * to expose the image as base64 or a temp local file. Use
  * `jpeg` for vision-model input — full-page PNGs balloon to multi-MB and
@@ -149,70 +222,7 @@ export async function captureScreenshotBuffer(
 
 	const pageResult = { status: pageStatus( page ), browserCheck: pageBrowserCheck( page ) };
 	try {
-		// For full-page captures, scroll through the entire document so
-		// lazy-loaded images can begin loading. For viewport captures we keep
-		// the page where it is and only wait on images that intersect the
-		// first viewport, so above-the-fold shots stay quick on long pages.
-		await page.evaluate(
-			async ( { fullPage, imageSettleTimeoutMs } ) => {
-				const delay = ( ms: number ) =>
-					new Promise< void >( ( resolve ) => setTimeout( resolve, ms ) );
-				const waitForPaint = () =>
-					new Promise< void >( ( resolve ) => {
-						requestAnimationFrame( () => requestAnimationFrame( () => resolve() ) );
-					} );
-
-				await Promise.race( [ document.fonts?.ready ?? Promise.resolve(), delay( 1000 ) ] );
-
-				if ( fullPage ) {
-					const scrollHeight = Math.max(
-						document.body.scrollHeight,
-						document.documentElement.scrollHeight
-					);
-					const viewportHeight = window.innerHeight;
-					for ( let y = 0; y < scrollHeight; y += viewportHeight ) {
-						window.scrollTo( 0, y );
-						await waitForPaint();
-					}
-					window.scrollTo( 0, 0 );
-				}
-
-				const pendingImages = Array.from( document.images ).filter( ( img ) => {
-					if ( img.complete ) {
-						return false;
-					}
-					if ( fullPage ) {
-						return true;
-					}
-					const rect = img.getBoundingClientRect();
-					return rect.bottom > 0 && rect.top < window.innerHeight;
-				} );
-				const timeout = delay( imageSettleTimeoutMs );
-				const allImages = Promise.all(
-					pendingImages.map(
-						( img ) =>
-							new Promise< void >( ( resolve ) => {
-								img.addEventListener( 'load', () => resolve(), { once: true } );
-								img.addEventListener( 'error', () => resolve(), { once: true } );
-							} )
-					)
-				);
-				await Promise.race( [ allImages, timeout ] );
-			},
-			{ fullPage: options.fullPage, imageSettleTimeoutMs: IMAGE_SETTLE_TIMEOUT_MS }
-		);
-
-		// Hide the WordPress admin bar and scrollbars for cleaner shots.
-		await page.evaluate( () => {
-			const style = document.createElement( 'style' );
-			style.textContent = `
-				#wpadminbar { display: none !important; }
-				html { margin-top: 0 !important; }
-				::-webkit-scrollbar { display: none !important; }
-				html, body { scrollbar-width: none !important; }
-			`;
-			document.head.appendChild( style );
-		} );
+		await settlePage( page, options.fullPage );
 
 		const dpr = options.deviceScaleFactor ?? 1;
 		const maxCssHeight = Math.floor( MAX_IMAGE_DIMENSION_PX / dpr );

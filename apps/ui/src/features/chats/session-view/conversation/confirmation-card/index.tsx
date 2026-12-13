@@ -188,6 +188,7 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 								{ [ decline, approve ].map( ( option ) => (
 									<Button
 										key={ option.label }
+										layout="row"
 										variant={ option === approve ? 'neutral' : 'outline' }
 										disabled={ sending }
 										loading={ sending && submitted === option.label }
@@ -198,7 +199,7 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 										onClick={ () => submit( option ) }
 									>
 										{ option === approve ? approveLabel : decline.label }
-										<Kbd aria-hidden="true">
+										<Kbd variant="inset" aria-hidden="true">
 											{ option === approve ? displayShortcut.primary( '↵' ) : __( 'Esc' ) }
 										</Kbd>
 									</Button>

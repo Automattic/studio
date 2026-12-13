@@ -4,6 +4,7 @@ import {
 	getAiCreditStatus,
 	getStudioCodeAiAccessState,
 } from '@studio/common/lib/studio-assistant-quota';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { IconButton, Menu } from '@studio/ds';
 import {
 	ChangelogIcon,
@@ -136,7 +137,14 @@ export function UserMenu() {
 							</Menu.Item>
 						) ) }
 						{ canInvite && (
-							<Menu.Item onClick={ () => setInviteOpen( true ) }>
+							<Menu.Item
+								onClick={ () => {
+									void connector
+										.trackEvent( TRACKS_EVENTS.INVITE_DIALOG_OPENED )
+										.catch( () => undefined );
+									setInviteOpen( true );
+								} }
+							>
 								<GiftIcon />
 								{ __( 'Invite a friend' ) }
 							</Menu.Item>

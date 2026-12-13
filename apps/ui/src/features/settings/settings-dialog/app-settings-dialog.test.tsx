@@ -117,7 +117,7 @@ it( 'describes both site confirmation choices and saves the default', async () =
 const row = ( id: string ) =>
 	document.querySelector< HTMLElement >( `[data-setting-id="${ id }"]` )!;
 const accountButton = () => screen.findByRole( 'button', { name: 'Log in or create account' } );
-const searchBox = () => screen.getByRole( 'textbox', { name: 'Search settings' } );
+const searchBox = () => screen.getByRole( 'combobox', { name: 'Search settings' } );
 
 describe( 'WordPress Studio settings', () => {
 	it.each( [ undefined, true, false ] )(
@@ -521,7 +521,7 @@ describe( 'WordPress Studio settings', () => {
 			section: 'appearance',
 			preferences: { colorScheme: 'dark' },
 		} );
-		const reset = await screen.findByRole( 'button', { name: 'Reset' } );
+		const reset = await screen.findByRole( 'button', { name: 'Reset appearance' } );
 		expect( reset ).toBeEnabled();
 		fireEvent.click( reset );
 		await waitFor( () =>
@@ -536,7 +536,7 @@ describe( 'WordPress Studio settings', () => {
 		'enables reset for a changed appearance preference: %j',
 		async ( preferences ) => {
 			await setup( { section: 'appearance', preferences } );
-			expect( await screen.findByRole( 'button', { name: 'Reset' } ) ).toBeEnabled();
+			expect( await screen.findByRole( 'button', { name: 'Reset appearance' } ) ).toBeEnabled();
 		}
 	);
 
@@ -546,7 +546,7 @@ describe( 'WordPress Studio settings', () => {
 			preferences: { colorScheme: 'dark', tintIntensity: 40 },
 		} );
 		expect( screen.queryByRole( 'button', { name: 'Done' } ) ).not.toBeInTheDocument();
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Reset' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Reset appearance' } ) );
 		await waitFor( () =>
 			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
 				{ ...DEFAULT_COLOR_TINT, colorScheme: 'system' },
@@ -614,7 +614,7 @@ describe( 'WordPress Studio settings', () => {
 		const { connector } = await setup( { section: 'keyboard' } );
 		fireEvent.change( searchBox(), { target: { value: 'theme' } } );
 		expect( screen.queryByRole( 'combobox', { name: 'Interface theme' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Interface theme' } ) );
+		fireEvent.click( screen.getByRole( 'option', { name: 'Interface theme' } ) );
 		const control = await screen.findByRole( 'combobox', { name: 'Interface theme' } );
 		await waitFor( () => expect( row( 'theme' ) ).toHaveAttribute( 'data-settings-match' ) );
 		expect( row( 'theme' ) ).toContainElement( control );
@@ -626,7 +626,7 @@ describe( 'WordPress Studio settings', () => {
 			)
 		);
 		expect( searchBox() ).toHaveValue( 'theme' );
-		expect( screen.getByRole( 'tab', { name: 'Interface theme' } ) ).toBeVisible();
+		expect( screen.getByRole( 'option', { name: 'Interface theme' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Clear search' } ) );
 		expect( screen.getByRole( 'heading', { name: 'Appearance' } ) ).toBeVisible();
 	} );
@@ -761,6 +761,26 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		const models = await findProviderRow( 'wpcom-models' );
 		expect( within( models ).getByText( 'Fast' ) ).toBeVisible();
 		expect( within( models ).queryByRole( 'button', { name: /pin/i } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'reorders a pinned model through its move menu', async () => {
+		const { connector } = await setup( {
+			section: 'providers',
+			preferences: { pinnedModels: [ 'wpcom:fast', 'wpcom:balanced', 'wpcom:strong' ] },
+		} );
+		const pinned = within( await screen.findByRole( 'group', { name: 'Pinned' } ) );
+		fireEvent.click( pinned.getByRole( 'button', { name: 'Move Fast' } ) );
+		expect( await screen.findByRole( 'menuitem', { name: 'Move up' } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Move down' } ) );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+				{ pinnedModelChange: { order: [ 'wpcom:balanced', 'wpcom:fast', 'wpcom:strong' ] } },
+				undefined
+			)
+		);
 	} );
 
 	it( 'picks the models a provider with a catalog offers', async () => {
@@ -1598,7 +1618,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( row( 'spacefast-provider' ) ).toBeNull();
 		expect( row( 'ssh-provider' ) ).toBeNull();
 		fireEvent.change( searchBox(), { target: { value: 'Local LLM' } } );
-		expect( screen.queryByRole( 'tab', { name: 'Local LLM' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'option', { name: 'Local LLM' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Clear search' } ) );
 		expect( screen.queryByRole( 'tab', { name: 'Agents' } ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Use WordPress Studio with your agents' ) ).not.toBeInTheDocument();
@@ -1683,7 +1703,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			},
 		} );
 		fireEvent.change( searchBox(), { target: { value: 'Local LLM' } } );
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'Local LLM' } ) );
+		fireEvent.click( await screen.findByRole( 'option', { name: 'Local LLM' } ) );
 		fireEvent.click(
 			await within( await findProviderRow( 'local-llm-provider' ) ).findByRole( 'button', {
 				name: 'Connect',

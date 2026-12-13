@@ -8,6 +8,7 @@ import {
 	NO_OUTPUT_UPDATE_RETRY_MS,
 } from 'src/constants';
 import { sendIpcEventToRenderer, type AppUpdateStatus } from 'src/ipc-utils';
+import { isDataSavingNetwork } from 'src/lib/data-saving-network';
 import { removeStaleShipItTempDirs } from 'src/lib/macos-update-install';
 import { shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
 import { getExistingMainWindow } from 'src/main-window';
@@ -27,6 +28,8 @@ let downloadedVersion: string | null = null;
 // Target version for an in-flight download. Electron's autoUpdater doesn't name it until
 // `update-downloaded`, so it's fetched from the feed separately and may stay null.
 let availableVersion: string | null = null;
+// An update the feed offers but that waits for the user's click, because the network saves data.
+let updateAwaitsDownload = false;
 let lastError: { reason: 'read-only-volume' | 'generic'; detail?: string } | null = null;
 // Which feed the updater is pointed at, so follow-up lookups query the same channel.
 let activeChannel: 'nightly' | undefined;
@@ -145,6 +148,7 @@ export function setupUpdates( { onUpdateReady }: { onUpdateReady?: () => void } 
 		updaterState = 'downloading';
 		lastError = null;
 		availableVersion = null;
+		updateAwaitsDownload = false;
 		emitAppUpdateStatus();
 
 		if ( isDevRelease( app.getVersion() ) ) {
@@ -167,6 +171,7 @@ export function setupUpdates( { onUpdateReady }: { onUpdateReady?: () => void } 
 		}
 
 		availableVersion = null;
+		updateAwaitsDownload = false;
 		lastError = null;
 		retriedSoonAfterNoOutput = false;
 
@@ -257,18 +262,18 @@ export function setupUpdates( { onUpdateReady }: { onUpdateReady?: () => void } 
 				updaterState = 'polling';
 				timeout = setTimeout( () => {
 					console.log( `Automatically checking for nightly update: ${ autoUpdater.getFeedURL() }` );
-					autoUpdater.checkForUpdates();
+					void checkForUpdatesAutomatically();
 				}, remaining );
 				return;
 			}
 			console.log( `Checking for nightly update on app launch: ${ autoUpdater.getFeedURL() }` );
-			autoUpdater.checkForUpdates();
+			void checkForUpdatesAutomatically();
 		} )();
 		return;
 	}
 
 	console.log( `Checking for update on app launch: ${ autoUpdater.getFeedURL() }` );
-	autoUpdater.checkForUpdates();
+	void checkForUpdatesAutomatically();
 }
 
 export async function manualCheckForUpdates() {
@@ -319,11 +324,37 @@ export function isUpdateReadyToInstall() {
 	return updaterState === 'waiting-for-restart';
 }
 
+/**
+ * `autoUpdater.checkForUpdates()` downloads whatever it finds, so on a network that saves data
+ * this only asks the feed, and leaves the download to the user's click.
+ */
+async function checkForUpdatesAutomatically() {
+	const stateAtStart = updaterState;
+	if ( ! ( await isDataSavingNetwork() ) ) {
+		if ( updaterState === stateAtStart ) {
+			autoUpdater.checkForUpdates();
+		}
+		return;
+	}
+
+	console.log( 'The network saves data: checking for an update without downloading it' );
+	const update = await fetchFeedUpdate( { channel: activeChannel } );
+	// A check the user started in the meantime takes over.
+	if ( updaterState !== stateAtStart ) {
+		return;
+	}
+	updateAwaitsDownload = update.available;
+	availableVersion = update.version;
+	lastError = null;
+	queueUpdateCheck();
+	emitAppUpdateStatus();
+}
+
 function queueUpdateCheck( delayMs = AUTO_UPDATE_INTERVAL_MS ) {
 	updaterState = 'polling';
 	timeout = setTimeout( () => {
 		console.log( `Automatically checking for update: ${ autoUpdater.getFeedURL() }` );
-		autoUpdater.checkForUpdates();
+		void checkForUpdatesAutomatically();
 	}, delayMs );
 }
 
@@ -515,7 +546,9 @@ function buildAppUpdateStatus(): AppUpdateStatus {
 		case 'waiting-for-restart':
 			return { state: 'ready', currentVersion, newVersion: downloadedVersion ?? availableVersion };
 		default:
-			return { state: 'idle', currentVersion };
+			return updateAwaitsDownload
+				? { state: 'available', currentVersion, newVersion: availableVersion }
+				: { state: 'idle', currentVersion };
 	}
 }
 
@@ -535,17 +568,25 @@ function emitAppUpdateStatus( { requested }: { requested?: boolean } = {} ): voi
 async function fetchAvailableVersion( { channel }: { channel?: 'nightly' } = {} ): Promise<
 	string | null
 > {
+	return ( await fetchFeedUpdate( { channel } ) ).version;
+}
+
+/** Asks the feed whether it offers an update, which it answers with 204 when it doesn't. */
+async function fetchFeedUpdate( { channel }: { channel?: 'nightly' } = {} ): Promise< {
+	available: boolean;
+	version: string | null;
+} > {
 	try {
 		const response = await fetch( buildUpdateFeedUrl( { channel } ) );
-		if ( ! response.ok ) {
-			return null;
+		if ( response.status !== 200 ) {
+			return { available: false, version: null };
 		}
 		// Shapes differ by platform: Linux gets `{ version, downloadUrl }`, while macOS and
 		// Windows get Squirrel's `{ url }`, whose path carries the version as a `v1.2.3` segment.
 		const data = ( await response.json() ) as { version?: string; url?: string };
-		return data?.version ?? versionFromUpdateUrl( data?.url ) ?? null;
+		return { available: true, version: data?.version ?? versionFromUpdateUrl( data?.url ) ?? null };
 	} catch {
-		return null;
+		return { available: false, version: null };
 	}
 }
 

@@ -260,9 +260,9 @@ export function SiteSettingsForm( {
 	const canSubmit = isValid && ! isUnchanged && ! disabled && ( ! portRecovery || portChanged );
 
 	const dirty = ! isUnchanged || updateSite.isPending;
-	const { setDirty } = dialog;
-	useEffect( () => setDirty( dirty ), [ dirty, setDirty ] );
-	useEffect( () => () => setDirty( false ), [ setDirty ] );
+	const { setSiteDirty } = dialog;
+	useEffect( () => setSiteDirty( dirty ), [ dirty, setSiteDirty ] );
+	useEffect( () => () => setSiteDirty( false ), [ setSiteDirty ] );
 
 	const handleSubmit = ( event: FormEvent ) => {
 		event.preventDefault();

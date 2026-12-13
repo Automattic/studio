@@ -794,6 +794,17 @@ cleanly: `profile_fetch_failed` is always the `/me` lookup (the request or its s
 always a failure neither emitter anticipated — in practice the config write. Only the availability of a
 reason differs, per above.
 
+#### Invite events
+
+The "Invite a friend" dialog of the account menu, where a signed-in person gets their invite link.
+These cover the sharing side only: what a friend does with the link is recorded by WordPress.com.
+Neither event carries the invite link or its code.
+
+| Event                         | Emitted from             | Event-specific props                                                                                                                                       |
+| ----------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `studio_invite_dialog_opened` | Renderer (account menu)  | None. One per "Invite a friend" click.                                                                                                                     |
+| `studio_invite_link_shared`   | Renderer (invite dialog) | `method` (`copy` for either copy button, `x` for the X share). One per click, sent before the copy or the handoff to the browser, whether or not it works. |
+
 ### How to add a new event
 
 1. Add the event name to `TRACKS_EVENTS` in `packages/common/lib/record-tracks-event.ts`.

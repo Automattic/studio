@@ -61,6 +61,7 @@ import {
 } from '@studio/agent/protocol/session-events';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { AnyStudioAgentTool } from '@studio/agent/node/tools/define-tool';
 import type { AskUserHandler, SiteInfo } from '@studio/agent/node/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
@@ -290,10 +291,11 @@ async function runAgentSessionTurn(
 	let session: AgentSession | undefined;
 	let unsubscribe: ( () => void ) | undefined;
 	let live: LiveSiteAccess | undefined;
+	const preview: PreviewState = { stale: false };
 	try {
 		const remoteSite = config.activeSite?.remoteSite;
 		live = remoteSite ? await config.host.openLiveSite?.( remoteSite ) : undefined;
-		session = await createStudioAgentSession( config, live );
+		session = await createStudioAgentSession( config, live, preview );
 		setActiveSession( session );
 		let emptyStopContinues = 0;
 		let continueAfterEmptyStop = false;
@@ -355,6 +357,7 @@ async function runAgentSessionTurn(
 		const message = aborted ? '' : error instanceof Error ? error.message : String( error );
 		config.onEvent( syntheticErrorAgentEnd( aborted ? 'aborted' : 'error', message ) );
 	} finally {
+		if ( preview.stale ) config.host.ui?.reloadPreview();
 		unsubscribe?.();
 		session?.dispose();
 		setActiveSession( undefined );
@@ -364,7 +367,8 @@ async function runAgentSessionTurn(
 
 async function createStudioAgentSession(
 	config: ResolvedStudioAgentTurnConfig,
-	live: LiveSiteAccess | undefined
+	live: LiveSiteAccess | undefined,
+	preview: PreviewState
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
@@ -412,7 +416,7 @@ async function createStudioAgentSession(
 	const resultNotes =
 		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
 	const toolDefinitions = tools.map( ( tool ) =>
-		toToolDefinition( config.host, tool, pendingWork, resultNotes )
+		toToolDefinition( config.host, tool, pendingWork, preview, resultNotes )
 	);
 	const modelRuntime = await createModelRuntime( config.ai );
 	const settingsManager = createSettingsManager(
@@ -600,10 +604,24 @@ function resolveToolPath( { sitesRoot }: StudioAgentHost, file: string ): string
 	return path.resolve( sitesRoot, expanded );
 }
 
+// Whether the site preview shows a page from before a change the turn made. A stale preview
+// reloads when the turn ends.
+interface PreviewState {
+	stale: boolean;
+}
+
+function onlyReads( tool: AgentToolAny, params: unknown ): boolean {
+	const { annotations, readsOnly } = tool as Partial<
+		Pick< AnyStudioAgentTool, 'annotations' | 'readsOnly' >
+	>;
+	return !! annotations?.readOnlyHint || !! readsOnly?.( params as never );
+}
+
 function toToolDefinition(
 	host: StudioAgentHost,
 	tool: AgentToolAny,
 	pendingWork: PendingWork,
+	preview: PreviewState,
 	resultNotes?: ( text: string ) => Promise< string >
 ): ToolDefinition {
 	return {
@@ -618,7 +636,7 @@ function toToolDefinition(
 			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
 				resolveToolPath( host, file )
 			);
-			return runWithPendingWork(
+			const result = await runWithPendingWork(
 				{
 					settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,
 					pendingWork,
@@ -626,6 +644,12 @@ function toToolDefinition(
 				},
 				() => tool.execute( toolCallId, params, signal, onUpdate )
 			);
+			if ( tool.name === 'refresh_browser' ) {
+				preview.stale = false;
+			} else if ( ! onlyReads( tool, params ) ) {
+				preview.stale = true;
+			}
+			return result;
 		},
 	};
 }

@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/electron/main';
 import { connectProvider } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { getAuthFailureReason, getAuthTracksProps } from '@studio/common/lib/auth-tracks';
+import { deliverProviderDeeplink } from '@studio/common/lib/provider-connect';
 import { getProviderServices } from '@studio/providers/services';
 import { __ } from '@wordpress/i18n';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
@@ -17,6 +18,10 @@ import { getMainWindow } from 'src/main-window';
  * and is redirected back to the app via wp-studio://auth
  */
 export async function handleAuthDeeplink( urlObject: URL ): Promise< void > {
+	if ( urlObject.pathname === '/spacefast' ) {
+		deliverProviderDeeplink( 'spacefast', urlObject );
+		return;
+	}
 	const { hash } = urlObject;
 	// Taken once, up front, so both branches see it and it is consumed exactly once.
 	const context = takePendingAuthContext(

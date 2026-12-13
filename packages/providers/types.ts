@@ -97,7 +97,7 @@ export type ConnectMethod = {
 	| { kind: 'redirect' }
 	// Signing in on the provider's site, which redirects back to an address on
 	// this computer where Studio listens.
-	| { kind: 'loopback' }
+	| { kind: 'loopback'; callbackPath?: string }
 	// Approving a code on the provider's site while Studio waits.
 	| { kind: 'device' }
 );

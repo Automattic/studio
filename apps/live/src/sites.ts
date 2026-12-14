@@ -73,7 +73,7 @@ export async function listSites( token: string ): Promise< LiveSite[] > {
 
 export type CreateSiteStatus = 'uploading' | 'creating' | 'finishing';
 
-const LIST_ATTEMPTS = 10;
+const LIST_ATTEMPTS = 30;
 
 /**
  * Makes a site: a preview WordPress.com builds from the starter archive the app ships. The archive

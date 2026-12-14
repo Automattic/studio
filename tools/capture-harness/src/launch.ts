@@ -9,8 +9,9 @@ export type { Studio } from './drivers/types.ts';
 /**
  * The preferences for a launch. `firstRun` starts on the Welcome dialog,
  * without the tour that would cover the screens it leads to; otherwise
- * onboarding is complete. The appearance comes from the look, so captures
- * don't follow the OS.
+ * onboarding is complete and every What's New edition counts as seen, so its
+ * dialog doesn't cover the window. The appearance comes from the look, so
+ * captures don't follow the OS.
  */
 function buildPreferences( firstRun: boolean, appearance: Look[ 'appearance' ] ) {
 	return {
@@ -21,7 +22,10 @@ function buildPreferences( firstRun: boolean, appearance: Look[ 'appearance' ] )
 			: {
 					onboardingCompleted: true,
 					usageNoticeSeen: true,
-					onboardingHints: { annotateHintDismissed: true },
+					onboardingHints: {
+						annotateHintDismissed: true,
+						whatsNewSeenVersion: Number.MAX_SAFE_INTEGER,
+					},
 			  } ),
 	};
 }

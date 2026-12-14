@@ -1,6 +1,6 @@
 # Studio screenshots
 
-Captured from Studio 2.5.0 by `npm run screenshots`, signed out except the signed-in suites (`signedIn` in their JSON), which sign in as a made-up demo person.
+Captured from Studio 2.6.0 by `npm run screenshots`, signed out except the signed-in suites (`signedIn` in their JSON), which sign in as a made-up demo person.
 Upload to WordPress.com; a file named `<name>.webp` becomes `https://developer.wordpress.com/wp-content/uploads/YYYY/MM/<name>.webp`.
 Shots with annotations also have a `<name>-annotated.webp`.
 
@@ -75,7 +75,7 @@ No docs page shows these, so their images are not kept here. Capture them into `
 | `main-window-signed-out` | workspace | Main window, signed out: sidebar, Studio Code chat, and the site preview |
 | `site-menu-export` | site-menu | Site menu → Export (Export site / Export database) |
 | `import-overwrite-dialog` | site-menu | Import a backup into an existing site: the overwrite confirmation |
-| `site-settings-domain` | site-settings | Site settings → Local domain with Use custom domain and Enable HTTPS (not saved) |
+| `site-settings-domain` | site-settings | Site settings → Local address with Use custom domain and Enable HTTPS (not saved) |
 | `site-settings-debug` | site-settings | Site settings → Development with Xdebug turned on (not saved) |
 | `settings-general` | studio-settings | Settings dialog, App scope → General (language, default code editor, browser and terminal, …) |
 | `settings-ai-providers` | studio-settings | Settings → Models (WordPress.com and Anthropic) |

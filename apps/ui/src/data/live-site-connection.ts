@@ -24,10 +24,7 @@ function notify() {
 function begin( counts: Map< string, number >, remoteSite: string ): () => void {
 	counts.set( remoteSite, ( counts.get( remoteSite ) ?? 0 ) + 1 );
 	notify();
-	let ended = false;
 	return () => {
-		if ( ended ) return;
-		ended = true;
 		const count = ( counts.get( remoteSite ) ?? 1 ) - 1;
 		if ( count > 0 ) counts.set( remoteSite, count );
 		else counts.delete( remoteSite );

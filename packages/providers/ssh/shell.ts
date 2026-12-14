@@ -455,7 +455,6 @@ async function openKept(
 		onConnecting?.();
 		onConnecting = undefined;
 	};
-	const deadline = Date.now() + KEPT_LOCK_MS;
 	for (;;) {
 		if ( existsSync( control ) && ( await controlCommand( target, control, 'check' ) ) ) {
 			return control;
@@ -472,7 +471,7 @@ async function openKept(
 		if ( ! locked ) {
 			continue;
 		}
-		if ( Date.now() - locked.mtimeMs > KEPT_LOCK_MS || Date.now() > deadline ) {
+		if ( Date.now() - locked.mtimeMs > KEPT_LOCK_MS ) {
 			await rm( lock, { recursive: true, force: true } );
 			continue;
 		}
@@ -614,20 +613,21 @@ export async function prepareWpCli(
 	const phar = `"$base/.studio-sync/${ name }"`;
 	const lines = (
 		await ssh.run( `${ studioBase( site.path ) }
+${
+	withDrafts
+		? `mkdir -p "$base/.studio-sync/drafts"
+printf '%s\\n' "$base/.studio-sync/drafts"`
+		: ''
+}
 if ! command -v ${ site.php.split( ' ' )[ 0 ] } >/dev/null 2>&1; then echo php
 elif [ -s ${ phar } ]; then echo ready
-fi${
-			withDrafts
-				? `
-mkdir -p "$base/.studio-sync/drafts"
-printf 'drafts:%s\\n' "$base/.studio-sync/drafts"`
-				: ''
-		}` )
+else echo upload
+fi` )
 	)
 		.trim()
 		.split( '\n' );
-	const drafts = lines.find( ( line ) => line.startsWith( 'drafts:' ) )?.slice( 7 ) ?? '';
-	const state = lines.filter( ( line ) => ! line.startsWith( 'drafts:' ) ).pop();
+	const state = lines.pop();
+	const drafts = ( withDrafts && lines.pop() ) || '';
 	if ( state === 'php' ) {
 		throw new RemoteSiteError(
 			sprintf(

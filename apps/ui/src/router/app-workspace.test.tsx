@@ -906,13 +906,25 @@ describe( 'Studio workspace', () => {
 		expect( live ).toHaveTextContent( 'Live' );
 	} );
 
-	it( 'shows nothing when the live site’s connection is still open', async () => {
-		const { connector } = setup( {
-			...withRemoteSite( [ liveChat ] ),
+	it( 'keeps the Live button connecting until it first reaches the site, without a chat line when the connection is still open', async () => {
+		let reached!: ( connected: boolean ) => void;
+		const liveSite = withRemoteSite( [ liveChat ] );
+		setup( {
+			...liveSite,
 			path: '/sessions/live-chat',
+			overrides: {
+				...liveSite.overrides,
+				connectLiveSite: () =>
+					new Promise< boolean >( ( resolve ) => {
+						reached = resolve;
+					} ),
+			},
 		} );
-		await waitFor( () => expect( connector.connectLiveSite ).toHaveBeenCalled() );
-		expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
+		const live = await screen.findByRole( 'button', { name: 'Live site status' } );
+		expect( live ).toHaveTextContent( 'Connecting' );
+		expect( screen.getAllByText( 'Connecting' ) ).toHaveLength( 1 );
+		await act( async () => reached( true ) );
+		expect( live ).toHaveTextContent( 'Live' );
 	} );
 
 	it( 'doesn’t connect to a live site its chat can’t work on over SSH', async () => {

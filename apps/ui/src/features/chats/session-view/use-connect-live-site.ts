@@ -1,6 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
-import { beginLiveSiteConnecting } from '@/data/live-site-connection';
+import {
+	beginLiveSiteConnecting,
+	hasLiveSiteConnected,
+	markLiveSiteConnected,
+} from '@/data/live-site-connection';
 
 // A connection the host opened stays open for 10 minutes without use: one request a minute keeps
 // it ready without forking the CLI on every focus.
@@ -30,19 +34,29 @@ export function useConnectLiveSite( remoteSite: string | undefined, hasActiveRun
 			return;
 		}
 		lastConnect.current.set( remoteSite, now );
+		// Until it has reached the site once, the Live button says connecting from the start rather
+		// than turning from Live to Connecting and back.
+		const checking = hasLiveSiteConnected( remoteSite )
+			? undefined
+			: beginLiveSiteConnecting( remoteSite );
 		let end: ( () => void ) | undefined;
 		void connectLiveSite( remoteSite, () => {
 			end ??= beginLiveSiteConnecting( remoteSite );
 			setConnecting( remoteSite );
 		} )
-			.catch( () => false )
+			.then( ( reached ) => {
+				if ( reached ) markLiveSiteConnected( remoteSite );
+			} )
+			.catch( () => undefined )
 			.finally( () => {
+				checking?.();
 				end?.();
 				setConnecting( ( current ) => ( current === remoteSite ? undefined : current ) );
 			} );
 	} );
 
-	useEffect( () => {
+	// Before paint, so the Live button never shows Live first.
+	useLayoutEffect( () => {
 		if ( ! remoteSite ) {
 			return;
 		}

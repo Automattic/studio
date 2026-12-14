@@ -2,7 +2,7 @@ import { Button, NotificationDot, Popover } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { getProviderSites, parseRemoteSite } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLiveSiteConnecting } from '@/data/live-site-connection';
 import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
@@ -39,14 +39,16 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 				tooltip={ triggerLabel }
 				button={
 					<Button variant="outline" aria-label={ triggerLabel }>
-						<span className={ styles.liveDot }>
+						<span className={ styles.liveDot } data-connecting={ connecting || undefined }>
 							<NotificationDot position="inline" tone="current" size="md" />
 						</span>
-						{ connecting ? (
-							<span className="studio-shimmer">{ __( 'Connecting' ) }</span>
-						) : (
-							__( 'Live' )
-						) }
+						<FitWidth className={ styles.liveLabel }>
+							{ connecting ? (
+								<span className="studio-shimmer">{ __( 'Connecting' ) }</span>
+							) : (
+								__( 'Live' )
+							) }
+						</FitWidth>
 					</Button>
 				}
 			/>
@@ -81,5 +83,21 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 				</SiteDeliveryStep>
 			</SiteDeliveryPanel>
 		</Popover.Root>
+	);
+}
+
+// Eases its width to fit what it shows, so the button grows and shrinks as its label changes.
+function FitWidth( { className, children }: { className: string; children: ReactNode } ) {
+	const outer = useRef< HTMLSpanElement >( null );
+	const inner = useRef< HTMLSpanElement >( null );
+	useLayoutEffect( () => {
+		if ( outer.current && inner.current ) {
+			outer.current.style.width = `${ inner.current.offsetWidth }px`;
+		}
+	} );
+	return (
+		<span ref={ outer } className={ className }>
+			<span ref={ inner }>{ children }</span>
+		</span>
 	);
 }

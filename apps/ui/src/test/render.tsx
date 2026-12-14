@@ -11,6 +11,7 @@ import { afterEach } from 'vitest';
 import { App } from '@/app';
 import { AppProviders } from '@/app/app-providers';
 import { resetAppMessagesForTests } from '@/data/app-messages';
+import { resetLiveSiteConnectionsForTests } from '@/data/live-site-connection';
 import { createFakeConnector, type FakeConnector } from './fake-connector';
 import type { ReactNode } from 'react';
 
@@ -25,6 +26,7 @@ export function createTestQueryClient() {
 
 afterEach( () => {
 	resetAppMessagesForTests();
+	resetLiveSiteConnectionsForTests();
 } );
 
 interface RenderOptions {

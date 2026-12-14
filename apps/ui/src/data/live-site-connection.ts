@@ -4,8 +4,9 @@ import { useSyncExternalStore } from 'react';
 export const CONNECTING_ENTRY_ID = 'site-connecting';
 
 // Live sites WordPress Studio is signing in to, by `<provider>:<id>`, with how many chats or turns
-// are doing it.
+// are doing it, and the ones it has reached since the app opened.
 const connecting = new Map< string, number >();
+const connected = new Set< string >();
 const listeners = new Set< () => void >();
 
 function notify() {
@@ -27,6 +28,15 @@ export function beginLiveSiteConnecting( remoteSite: string ): () => void {
 	};
 }
 
+export function markLiveSiteConnected( remoteSite: string ) {
+	connected.add( remoteSite );
+}
+
+/** Whether WordPress Studio has reached the live site since the app opened. */
+export function hasLiveSiteConnected( remoteSite: string ): boolean {
+	return connected.has( remoteSite );
+}
+
 export function useLiveSiteConnecting( remoteSite: string ): boolean {
 	return useSyncExternalStore(
 		( listener ) => {
@@ -35,4 +45,10 @@ export function useLiveSiteConnecting( remoteSite: string ): boolean {
 		},
 		() => connecting.has( remoteSite )
 	);
+}
+
+export function resetLiveSiteConnectionsForTests(): void {
+	connecting.clear();
+	connected.clear();
+	notify();
 }

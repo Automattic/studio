@@ -109,7 +109,15 @@ export async function openLiveSite(
 			)
 		);
 	}
-	return site === saved ? undefined : open( site );
+	if ( site === saved ) {
+		return undefined;
+	}
+	// A record saved before the provider described what opening needs, such as a WordPress.com
+	// site's `hostingFeatures`, gets the fresh one, so the next turn finds it without the list.
+	if ( saved?.localSiteId ) {
+		await rememberRemoteSite( providerId, saved.localSiteId, site ).catch( () => undefined );
+	}
+	return open( site );
 }
 
 export async function getSiteCreationVisibility(

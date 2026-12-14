@@ -291,4 +291,7 @@ it( 'falls back to the account’s site list when a connected site can’t be op
 	expect( await openLiveSite( provider, server.id ) ).toBeDefined();
 	expect( list ).toHaveBeenCalledTimes( 1 );
 	expect( openLive ).toHaveBeenLastCalledWith( undefined, expect.objectContaining( fresh ) );
+	// The connection keeps the fresh record, which the next turn opens without the list.
+	await openLiveSite( provider, server.id );
+	expect( list ).toHaveBeenCalledTimes( 1 );
 } );

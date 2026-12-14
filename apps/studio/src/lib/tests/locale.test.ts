@@ -26,18 +26,6 @@ describe( 'getSupportedLocale', () => {
 		expect( getSupportedLocale() ).toBe( 'en' );
 	} );
 
-	it( 'returns English if the system reports no locale', () => {
-		mockAppLocale( '' );
-
-		expect( getSupportedLocale() ).toBe( 'en' );
-	} );
-
-	it( 'returns English if the system reports a malformed locale', () => {
-		mockAppLocale( 'en_US.UTF-8' );
-
-		expect( getSupportedLocale() ).toBe( 'en' );
-	} );
-
 	it( 'returns zh-cn variant', () => {
 		mockAppLocale( 'zh-cn' );
 

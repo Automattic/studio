@@ -205,7 +205,6 @@ export function SiteMenuItems( {
 		} ).map( ( action ) => [ action.id, action ] )
 	) as Record< SiteManagementActionId, SiteManagementAction >;
 	const deleteBlocked = useDeleteBlockedReason( [ site ], busy );
-	const stopIconClassName = inSidebar ? styles.sidebarStopIcon : undefined;
 	const lifecycleShortcut = current ? (
 		<Menu.Shortcut>{ displayShortcut.primaryAlt( 's' ) }</Menu.Shortcut>
 	) : null;
@@ -235,7 +234,7 @@ export function SiteMenuItems( {
 				</Menu.Item>
 			) : running.length <= 1 ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
-					<SquareIcon className={ stopIconClassName } fill="currentColor" />
+					<SquareIcon fill="currentColor" />
 					{ __( 'Stop' ) }
 					{ lifecycleShortcut }
 				</Menu.Item>
@@ -251,23 +250,23 @@ export function SiteMenuItems( {
 							}
 						} }
 					>
-						<SquareIcon className={ stopIconClassName } fill="currentColor" />
+						<SquareIcon fill="currentColor" />
 						<span ref={ stopLabel } className={ styles.stopLabel }>
 							{ __( 'Stop' ) }
 						</span>
 					</Menu.SubmenuTrigger>
 					<Menu.SubmenuPopup { ...actions.shortcuts }>
 						<Menu.Item onClick={ actions.toggleRunning }>
-							<SquareIcon className={ stopIconClassName } fill="currentColor" />
+							<SquareIcon fill="currentColor" />
 							{ __( 'Stop site' ) }
 							{ lifecycleShortcut }
 						</Menu.Item>
 						<Menu.Item onClick={ () => actions.stop( othersRunning ) }>
-							<CircleStopIcon className={ stopIconClassName } />
+							<CircleStopIcon />
 							{ __( 'Stop other sites' ) }
 						</Menu.Item>
 						<Menu.Item onClick={ () => actions.stop( running ) }>
-							<CircleStopIcon className={ stopIconClassName } />
+							<CircleStopIcon />
 							{ __( 'Stop all sites' ) }
 						</Menu.Item>
 					</Menu.SubmenuPopup>

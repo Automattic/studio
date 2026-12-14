@@ -225,3 +225,18 @@
 	margin-block-start: var( --space-6 );
 	padding-inline-start: calc( var( --space-control-inline ) - var( --control-icon-padding ) );
 }
+
+.staticUrlForm {
+	padding-top: var( --space-4 );
+}
+
+.staticUrlRow {
+	display: flex;
+	gap: var( --space-2 );
+	align-items: center;
+}
+
+.staticUrlRow > :first-child {
+	flex: 1;
+	min-width: 0;
+}

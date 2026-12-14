@@ -53,6 +53,7 @@ export function createFakeHost( sitesRoot = '/sites' ): StudioAgentHost {
 				adminUsername: 'admin',
 			} ) ),
 			create: vi.fn( async () => {} ),
+			set: vi.fn( async () => {} ),
 			start: vi.fn( async () => {} ),
 			stop: vi.fn( async () => {} ),
 			delete: vi.fn( async () => ( { warnings: [] } ) ),

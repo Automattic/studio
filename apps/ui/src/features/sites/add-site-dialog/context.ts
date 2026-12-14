@@ -25,6 +25,8 @@ export type SetupSource =
 	| { type: 'blueprint'; blueprint?: SelectedBlueprint }
 	| { type: 'import'; backup?: SiteBackup }
 	| { type: 'folder'; folder: SelectedSiteFolder }
+	// A static HTML folder or a website URL, imported with `studio site create --from`.
+	| { type: 'static'; source: string; name: string }
 	| { type: 'connect'; provider: SitesProviderId; remote: ProviderSites[ SitesProviderId ] };
 
 interface AddSiteContextValue {

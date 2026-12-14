@@ -157,6 +157,7 @@ export function createIpcConnector(): Connector {
 			skillEditing: true,
 			checkpoints: true,
 			remoteChats: true,
+			staticSiteImport: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -227,6 +228,7 @@ export function createIpcConnector(): Connector {
 				adminEmail,
 				skipStart,
 				blueprint,
+				staticImportSource,
 				flowType,
 			} = params;
 			const libraryEntry =
@@ -247,6 +249,7 @@ export function createIpcConnector(): Connector {
 				noStart: skipStart,
 				blueprint: source instanceof File ? getBlueprintFilePath( source ) : source,
 				blueprintSlug: libraryEntry?.librarySlug,
+				staticImportSource,
 				flowType,
 			} );
 			return ( await unwrapIpcError( created ) ) as SiteDetails;

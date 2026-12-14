@@ -53,6 +53,9 @@ describe( 'publishSelectionSummary', () => {
 		expect( publishSelectionSummary( { scope: 'custom', nodes: partial, content: false } ) ).toBe(
 			'Custom selection'
 		);
+		expect( publishSelectionSummary( { scope: 'custom', nodes: partial, content: true } ) ).toBe(
+			'Database and selected files'
+		);
 	} );
 
 	it.each( [

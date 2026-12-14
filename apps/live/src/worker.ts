@@ -1,3 +1,4 @@
+import './worker-scope';
 import { createLiveBackend, type LiveBackend, type LiveBackendOptions } from './backend';
 import { serve, type Api } from './rpc';
 
@@ -9,10 +10,21 @@ interface SharedWorkerScope {
 
 const ports = new Set< MessagePort >();
 let backend: LiveBackend | undefined;
+// Some browsers keep a shared worker from servers on this computer, where the app runs in
+// development: the page then runs the backend itself.
+let reachable: Promise< boolean > | undefined;
 
 ( self as unknown as SharedWorkerScope ).onconnect = ( { ports: [ port ] } ) => {
-	ports.add( port );
-	port.onmessage = ( { data } ) => {
+	port.onmessage = async ( { data } ) => {
+		reachable ??= fetch( '/api/settings', { method: 'HEAD' } ).then(
+			() => true,
+			() => false
+		);
+		if ( ! ( await reachable ) ) {
+			port.postMessage( { ready: false } );
+			return;
+		}
+		ports.add( port );
 		backend ??= createLiveBackend( ( data as { options: LiveBackendOptions } ).options, ( event ) =>
 			ports.forEach( ( open ) => open.postMessage( { event } ) )
 		);

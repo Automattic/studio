@@ -21,14 +21,18 @@ export function connectLiveBackend(
 		type: 'module',
 		name: 'studio-live',
 	} );
-	return new Promise( ( resolve, reject ) => {
-		worker.onerror = () => reject( new Error( 'The app’s background worker failed to start.' ) );
-		worker.port.onmessage = () =>
-			resolve(
-				connect< LiveBackend & Api >( worker.port, ( event ) =>
-					onEvent( event as LiveBackendEvent )
-				)
-			);
+	return new Promise( ( resolve ) => {
+		// A worker that can't load or reach the app's server leaves the backend to this page.
+		const here = () => resolve( createLiveBackend( options, onEvent ) );
+		worker.onerror = here;
+		worker.port.onmessage = ( { data } ) =>
+			( data as { ready: boolean } ).ready
+				? resolve(
+						connect< LiveBackend & Api >( worker.port, ( event ) =>
+							onEvent( event as LiveBackendEvent )
+						)
+				  )
+				: here();
 		worker.port.start();
 		worker.port.postMessage( { options } );
 	} );

@@ -9,6 +9,7 @@ import { glob } from 'glob';
 import { readActiveThemes } from 'cli/lib/active-themes';
 import { isAlreadyCompressedFile } from 'cli/lib/already-compressed-file';
 import { isHostManagedPullFile } from 'cli/lib/pull/pull-session';
+import { STUDIO_PLUGIN_ARCHIVE_FOLDER } from 'cli/lib/studio-plugin';
 import { LoggerError } from 'cli/logger';
 
 const ZIP_COMPRESSION_LEVEL = 9;
@@ -41,6 +42,8 @@ export type PreviewArchiveOptions = {
 	// Whether the archive goes to a WordPress.com preview, which already has WordPress.com's
 	// managed plugins and themes. Without it, every file the site runs is listed.
 	onWpcom: boolean;
+	// Files written into the archive in place of the site's, such as WordPress Studio's plugin.
+	extraFiles?: ArchiveEntry[];
 };
 
 /**
@@ -51,8 +54,12 @@ export type PreviewArchiveOptions = {
  */
 export async function listArchiveEntries(
 	siteFolder: string,
-	{ onWpcom }: PreviewArchiveOptions
+	{ onWpcom, extraFiles = [] }: PreviewArchiveOptions
 ): Promise< ArchiveEntry[] > {
+	// A replaced SQLite database takes its journal files with it.
+	const replaced = new Set(
+		extraFiles.flatMap( ( { name } ) => [ name, `${ name }-wal`, `${ name }-shm` ] )
+	);
 	const deployIgnore = await createDeployIgnoreFilter( siteFolder );
 	const activeThemes = await readActiveThemes( siteFolder );
 	// Files inside a theme folder (not `themes/index.php`) that belong to no active theme.
@@ -84,6 +91,8 @@ export async function listArchiveEntries(
 		const name = `wp-content/${ relativePath }`;
 		if (
 			name === STUDIO_LOADER_ARCHIVE_PATH ||
+			name.startsWith( STUDIO_PLUGIN_ARCHIVE_FOLDER ) ||
+			replaced.has( name ) ||
 			deployIgnore.ignores( name ) ||
 			isInactiveTheme( relativePath ) ||
 			( onWpcom && isWordPressComProvidedPlugin( relativePath ) )
@@ -110,6 +119,7 @@ export async function listArchiveEntries(
 	if ( fs.existsSync( wpConfigPath ) ) {
 		entries.push( { name: 'wp-config.php', sourcePath: wpConfigPath } );
 	}
+	entries.push( ...extraFiles );
 	return entries;
 }
 

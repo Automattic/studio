@@ -21,9 +21,17 @@ export async function publishPreviewSite(
 	siteFolder: string,
 	hostname?: string,
 	name?: string,
-	liveSite?: string
+	liveSite?: string,
+	allowCopy?: boolean
 ): Promise< { url: string } > {
-	return publishPreviewSiteViaCli( executeCliCommand, siteFolder, hostname, name, liveSite );
+	return publishPreviewSiteViaCli(
+		executeCliCommand,
+		siteFolder,
+		hostname,
+		name,
+		liveSite,
+		allowCopy
+	);
 }
 
 export async function deletePreviewSite( _event: IpcMainInvokeEvent, hostname: string ) {

@@ -1,3 +1,4 @@
+import { writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { DEMO_SITE_EXPIRATION_DAYS } from '@studio/common/constants';
@@ -6,8 +7,10 @@ import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { Archiver } from 'archiver';
 import { vi } from 'vitest';
 import { archiveSiteContent, cleanup } from 'cli/lib/archive';
+import { prepareStudioPlugin } from 'cli/lib/studio-plugin';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { buildPreviewSite } from 'cli/lib/preview-sites';
+import { exportBlueprint } from 'cli/lib/blueprint-export';
 import {
 	deleteSnapshotFromConfig,
 	getSnapshotsFromConfig,
@@ -19,6 +22,10 @@ import { LoggerError } from 'cli/logger';
 import { mockReportSuccess, mockReportError } from 'cli/tests/test-utils';
 import { runCommand } from '../update';
 
+const pluginFile = vi.hoisted( () => ( {
+	name: 'wp-content/plugins/wp-studio/wp-studio.php',
+	sourcePath: '/studio/php/wp-studio/wp-studio.php',
+} ) );
 vi.mock( '@studio/common/lib/auth-token', () => ( { readAuthToken: vi.fn() } ) );
 vi.mock( 'cli/lib/cli-config/sites', async () => {
 	const actual = await vi.importActual( 'cli/lib/cli-config/sites' );
@@ -28,6 +35,19 @@ vi.mock( 'cli/lib/cli-config/sites', async () => {
 	};
 } );
 vi.mock( 'cli/lib/archive' );
+vi.mock( 'cli/lib/studio-plugin', async ( importActual ) => ( {
+	...( await importActual< typeof import('cli/lib/studio-plugin') >() ),
+	prepareStudioPlugin: vi.fn( async () => ( {
+		files: [ pluginFile ],
+		[ Symbol.asyncDispose ]: async () => undefined,
+	} ) ),
+} ) );
+vi.mock( 'cli/lib/blueprint-export' );
+vi.mock( '@studio/common/lib/studio-referral', () => ( {
+	requestStudioReferral: vi.fn( async () => {
+		throw new Error( 'offline' );
+	} ),
+} ) );
 vi.mock( '@studio/common/lib/site-tracks' );
 vi.mock( 'cli/lib/preview-sites' );
 vi.mock( 'cli/lib/snapshots' );
@@ -88,6 +108,7 @@ describe( 'Preview Update Command', () => {
 		name: 'Test Snapshot',
 		userId: 123,
 		shareUrl: mockShareUrl,
+		allowCopy: true,
 	};
 	const mockArchiver: Partial< Archiver > = {
 		on: vi.fn(),
@@ -99,6 +120,9 @@ describe( 'Preview Update Command', () => {
 
 	beforeEach( () => {
 		vi.clearAllMocks();
+		vi.mocked( exportBlueprint ).mockImplementation( async ( _site, bundlePath ) =>
+			writeFileSync( bundlePath, 'zip' )
+		);
 		vi.mocked( getSiteTracksProps ).mockImplementation( async ( _folder, preview ) => ( {
 			site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
 			...( preview ? { preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a' } : {} ),
@@ -127,8 +151,19 @@ describe( 'Preview Update Command', () => {
 	it( 'updates a WordPress.com preview with a push to it', async () => {
 		await runCommand( mockFolder, mockSiteUrl, false );
 
+		expect( prepareStudioPlugin ).toHaveBeenCalledWith(
+			mockFolder,
+			{
+				href: expect.stringContaining( 'https://wordpress.studio/' ),
+				remixHref: expect.stringContaining(
+					'https://wordpress.studio/remix/site/?utm_source=preview-badge'
+				),
+			},
+			expect.stringContaining( 'studio-preview-copy-' )
+		);
 		expect( archiveSiteContent ).toHaveBeenCalledWith( mockFolder, mockArchivePath, {
 			onWpcom: true,
+			extraFiles: [ pluginFile ],
 		} );
 		expect( buildPreviewSite ).toHaveBeenCalledWith(
 			mockAuthToken.accessToken,
@@ -137,10 +172,40 @@ describe( 'Preview Update Command', () => {
 			{ originId: mockSnapshot.localSiteId, liveSiteId: undefined },
 			expect.any( Function )
 		);
-		expect( updateSnapshotInConfig ).toHaveBeenCalledWith( mockFolder, mockPreview, 'version-1' );
+		expect( updateSnapshotInConfig ).toHaveBeenCalledWith(
+			mockFolder,
+			mockPreview,
+			'version-1',
+			true
+		);
 		expect( mockReportSuccess ).toHaveBeenCalledWith(
 			`Preview site available at: ${ mockShareUrl }`
 		);
+	} );
+
+	it( 'stops carrying a copy of the site when the update turns it off', async () => {
+		await runCommand( mockFolder, mockSiteUrl, false, undefined, undefined, false );
+
+		expect( exportBlueprint ).not.toHaveBeenCalled();
+		expect( prepareStudioPlugin ).toHaveBeenCalledWith( mockFolder, expect.anything(), undefined );
+		expect( updateSnapshotInConfig ).toHaveBeenCalledWith(
+			mockFolder,
+			mockPreview,
+			'version-1',
+			false
+		);
+	} );
+
+	it( 'links the badge to WordPress Studio when the copy of the site cannot be built', async () => {
+		vi.mocked( exportBlueprint ).mockRejectedValue( new Error( 'no theme' ) );
+
+		await runCommand( mockFolder, mockSiteUrl, false );
+
+		expect( prepareStudioPlugin ).toHaveBeenCalledWith( mockFolder, expect.anything(), undefined );
+		expect( archiveSiteContent ).toHaveBeenCalledWith( mockFolder, mockArchivePath, {
+			onWpcom: true,
+			extraFiles: [ pluginFile ],
+		} );
 	} );
 
 	it( 'moves a Jurassic Ninja preview to WordPress.com and leaves the old site to expire', async () => {
@@ -161,8 +226,19 @@ describe( 'Preview Update Command', () => {
 
 		const result = await runCommand( mockFolder, jurassicNinjaHost, false );
 
+		expect( prepareStudioPlugin ).toHaveBeenCalledWith(
+			mockFolder,
+			{
+				href: expect.stringContaining( 'https://wordpress.studio/' ),
+				remixHref: expect.stringContaining(
+					'https://wordpress.studio/remix/site/?utm_source=preview-badge'
+				),
+			},
+			expect.stringContaining( 'studio-preview-copy-' )
+		);
 		expect( archiveSiteContent ).toHaveBeenCalledWith( mockFolder, mockArchivePath, {
 			onWpcom: true,
+			extraFiles: [ pluginFile ],
 		} );
 		expect( buildPreviewSite ).toHaveBeenCalledWith(
 			mockAuthToken.accessToken,
@@ -177,7 +253,8 @@ describe( 'Preview Update Command', () => {
 			built,
 			mockAuthToken.id,
 			mockSnapshot.name,
-			'version-1'
+			'version-1',
+			true
 		);
 		expect( deleteSnapshotFromConfig ).toHaveBeenCalledWith( jurassicNinjaHost );
 		expect( mockReportSuccess ).toHaveBeenCalledWith( expect.stringContaining( 'link changed' ) );

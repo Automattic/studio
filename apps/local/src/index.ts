@@ -687,6 +687,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				siteActivation: true,
 				staticSiteImport: true,
 				studioReferral: true,
+				previewCopies: true,
 			},
 		} );
 	} );
@@ -2441,10 +2442,11 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sites/:id/preview',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { hostname, name, liveSite } = req.body as {
+			const { hostname, name, liveSite, allowCopy } = req.body as {
 				hostname?: string;
 				name?: string;
 				liveSite?: string;
+				allowCopy?: boolean;
 			};
 			const site = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
 			if ( ! site ) {
@@ -2452,7 +2454,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			// A hostname means "refresh this existing preview"; otherwise create one.
-			res.json( await publishPreviewSite( execute, site.path, hostname, name, liveSite ) );
+			res.json(
+				await publishPreviewSite( execute, site.path, hostname, name, liveSite, allowCopy )
+			);
 		} )
 	);
 

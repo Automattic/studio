@@ -736,6 +736,7 @@ export function createInMemoryConnector(
 			checkpoints: true,
 			remoteChats: true,
 			staticSiteImport: true,
+			previewCopies: true,
 			...overrides.capabilities,
 		},
 		state,

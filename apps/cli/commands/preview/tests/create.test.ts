@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { confirm, input } from '@inquirer/prompts';
@@ -7,9 +7,11 @@ import { getRemoteSites } from '@studio/common/lib/remote-sites';
 import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { vi } from 'vitest';
 import { archiveSiteContent, cleanup } from 'cli/lib/archive';
+import { prepareStudioPlugin } from 'cli/lib/studio-plugin';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { findEditedDefaultThemes } from 'cli/lib/edited-default-themes';
 import { buildPreviewSite, getLivePreviewSite } from 'cli/lib/preview-sites';
+import { exportBlueprint } from 'cli/lib/blueprint-export';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { getSnapshotsFromConfig, saveSnapshotToConfig } from 'cli/lib/snapshots';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
@@ -20,6 +22,10 @@ import { runCommand } from '../create';
 const mockReportSuccess = vi.fn();
 const mockReportError = vi.fn();
 
+const pluginFile = vi.hoisted( () => ( {
+	name: 'wp-content/plugins/wp-studio/wp-studio.php',
+	sourcePath: '/studio/php/wp-studio/wp-studio.php',
+} ) );
 vi.mock( '@studio/common/lib/auth-token', { spy: true } );
 vi.mock( '@studio/common/lib/remote-sites' );
 vi.mock( '@inquirer/prompts' );
@@ -36,6 +42,19 @@ vi.mock( 'cli/lib/validation', () => ( {
 	validateSiteSize: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/archive' );
+vi.mock( 'cli/lib/blueprint-export' );
+vi.mock( 'cli/lib/studio-plugin', async ( importActual ) => ( {
+	...( await importActual< typeof import('cli/lib/studio-plugin') >() ),
+	prepareStudioPlugin: vi.fn( async () => ( {
+		files: [ pluginFile ],
+		[ Symbol.asyncDispose ]: async () => undefined,
+	} ) ),
+} ) );
+vi.mock( '@studio/common/lib/studio-referral', () => ( {
+	requestStudioReferral: vi.fn( async () => ( {
+		inviteUrl: 'https://wordpress.studio/invite/abc',
+	} ) ),
+} ) );
 vi.mock( 'cli/lib/sync-activity' );
 vi.mock( 'cli/lib/edited-default-themes', () => ( {
 	findEditedDefaultThemes: vi.fn().mockResolvedValue( [] ),
@@ -106,6 +125,9 @@ describe( 'Preview Create Command', () => {
 
 	beforeEach( () => {
 		vi.clearAllMocks();
+		vi.mocked( exportBlueprint ).mockImplementation( async ( _site, bundlePath ) =>
+			writeFileSync( bundlePath, 'zip' )
+		);
 		vi.mocked( getSiteTracksProps ).mockImplementation( async ( _folder, preview ) => ( {
 			site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
 			...( preview ? { preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a' } : {} ),
@@ -211,13 +233,28 @@ describe( 'Preview Create Command', () => {
 	it( 'creates the preview on WordPress.com for any account', async () => {
 		await runCommand( mockFolder );
 
+		expect( exportBlueprint ).not.toHaveBeenCalled();
+
 		expect( withSiteOperation ).toHaveBeenCalledWith(
 			mockFolder,
 			'export',
 			expect.any( Function )
 		);
+		expect( prepareStudioPlugin ).toHaveBeenCalledWith(
+			mockFolder,
+			{
+				href: expect.stringContaining(
+					'https://wordpress.studio/invite/abc?utm_source=preview-badge'
+				),
+				remixHref: expect.stringMatching(
+					/^https:\/\/wordpress\.studio\/remix\/site\/\?utm_source=preview-badge&.*invite=abc/
+				),
+			},
+			undefined
+		);
 		expect( archiveSiteContent ).toHaveBeenCalledWith( mockFolder, mockArchivePath, {
 			onWpcom: true,
+			extraFiles: [ pluginFile ],
 		} );
 		expect( buildPreviewSite ).toHaveBeenCalledWith(
 			mockAuthToken.accessToken,
@@ -231,13 +268,32 @@ describe( 'Preview Create Command', () => {
 			mockPreview,
 			mockAuthToken.id,
 			'Test Site Preview 1',
-			'version-1'
+			'version-1',
+			false
 		);
 		expect( mockReportSuccess ).toHaveBeenCalledWith(
 			`Preview site available at: ${ mockShareUrl }`
 		);
 		expect( mockReportError ).not.toHaveBeenCalled();
 		expect( cleanup ).toHaveBeenCalledWith( mockArchivePath );
+	} );
+
+	it( 'carries a copy of the site when the user lets visitors copy it', async () => {
+		await runCommand( mockFolder, undefined, undefined, undefined, true );
+
+		expect( prepareStudioPlugin ).toHaveBeenCalledWith(
+			mockFolder,
+			expect.anything(),
+			expect.stringContaining( 'studio-preview-copy-' )
+		);
+		expect( saveSnapshotToConfig ).toHaveBeenCalledWith(
+			mockFolder,
+			mockPreview,
+			mockAuthToken.id,
+			'Test Site Preview 1',
+			'version-1',
+			true
+		);
 	} );
 
 	it( "records a successful preview_site_create Tracks event with the site's preview count", async () => {

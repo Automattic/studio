@@ -254,6 +254,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		siteActivation?: boolean;
 		staticSiteImport?: boolean;
 		studioReferral?: boolean;
+		previewCopies?: boolean;
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
 	let canPrefetchBlueprintPackages = true;
@@ -323,6 +324,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			capabilities.sidebarSiteOrder = serverCapabilities.sidebarSiteOrder === true;
 			capabilities.siteActivation = serverCapabilities.siteActivation === true;
 			capabilities.staticSiteImport = serverCapabilities.staticSiteImport === true;
+			capabilities.previewCopies = serverCapabilities.previewCopies === true;
 			capabilities.checkpoints = serverCapabilities.checkpoints === true;
 			capabilities.sessionConfirmations = serverCapabilities.sessionConfirmations === true;
 			if ( remote ) {
@@ -800,12 +802,13 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			siteId,
 			existingHostname,
 			name,
-			liveSite
+			liveSite,
+			allowCopy
 		): Promise< { url: string } > {
 			// A hostname means "refresh this preview"; otherwise create a new one.
 			return api< { url: string } >( `/sites/${ encodeURIComponent( siteId ) }/preview`, {
 				method: 'POST',
-				body: JSON.stringify( { hostname: existingHostname, name, liveSite } ),
+				body: JSON.stringify( { hostname: existingHostname, name, liveSite, allowCopy } ),
 			} );
 		},
 		async deleteSnapshot( hostname ) {

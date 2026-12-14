@@ -1,0 +1,145 @@
+/* The preview bar, inside its shadow root, so the theme's styles never reach it. */
+:host {
+	all: initial;
+	display: block;
+}
+[hidden] {
+	display: none !important;
+}
+.bar {
+	position: fixed;
+	z-index: 2147483647;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 64px;
+	padding: 14px 16px 14px 28px;
+	box-sizing: border-box;
+	background: #161616;
+	color: #f2f2f2;
+	border-top: 1px solid rgba(255,255,255,.12);
+	box-shadow: 0 -6px 20px rgba(0,0,0,.2);
+	font: 400 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+}
+.notice,.actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+.notice {
+	margin-right: auto;
+}
+.tag {
+	flex: none;
+	padding: 3px 8px;
+	border-radius: 999px;
+	background: rgba(255,255,255,.1);
+	color: #9d9d9d;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+}
+a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	min-height: 38px;
+	padding: 8px 18px;
+	box-sizing: border-box;
+	border-radius: 6px;
+	font-weight: 600;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.build {
+	border: 1px solid rgba(255,255,255,.12);
+	color: inherit;
+}
+.launch {
+	background: #3858e9;
+	color: #fff;
+}
+.launch:hover {
+	background: #2145e6;
+}
+svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+button {
+	display: grid;
+	place-items: center;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.close {
+	flex: none;
+	width: 28px;
+	height: 28px;
+	border-radius: 999px;
+	background: none;
+	font-size: 17px;
+	line-height: 1;
+	opacity: .6;
+}
+.close:hover {
+	opacity: 1;
+	background: rgba(255,255,255,.1);
+}
+.open {
+	position: fixed;
+	z-index: 2147483647;
+	right: 16px;
+	bottom: 16px;
+	width: 44px;
+	height: 44px;
+	border-radius: 999px;
+	background: #161616;
+	color: #f2f2f2;
+	border: 1px solid rgba(255,255,255,.12);
+	box-shadow: 0 1px 2px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.18);
+}
+.open svg {
+	width: 22px;
+	height: 22px;
+}
+a:focus-visible,button:focus-visible {
+	outline: 2px solid #3858e9;
+	outline-offset: 2px;
+}
+@media (max-width: 800px) {
+	.bar {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 12px;
+		padding: 18px 18px 20px;
+	}
+	.notice {
+		flex-wrap: wrap;
+		gap: 8px;
+		padding-right: 28px;
+	}
+	.actions {
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.actions a {
+		flex: 1 1 100%;
+	}
+	.close {
+		position: absolute;
+		top: 10px;
+		right: 10px;
+	}
+}

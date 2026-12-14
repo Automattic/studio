@@ -93,7 +93,8 @@ export async function saveSnapshotToConfig(
 	preview: PreviewSite,
 	userId: number,
 	name: string,
-	versionId?: string
+	versionId?: string,
+	allowCopy?: boolean
 ): Promise< Snapshot > {
 	const site = await getSiteByFolder( siteFolder );
 	const fields = previewFields( preview );
@@ -109,6 +110,7 @@ export async function saveSnapshotToConfig(
 			name,
 			sequence: nextSequenceNumber,
 			userId,
+			...( allowCopy ? { allowCopy } : {} ),
 		};
 
 		// A sync while the preview was being created may already have listed it.
@@ -162,7 +164,8 @@ export async function linkPulledPreview(
 export async function updateSnapshotInConfig(
 	siteFolder: string,
 	preview: PreviewSite,
-	versionId?: string
+	versionId?: string,
+	allowCopy?: boolean
 ): Promise< Snapshot > {
 	const site = await getSiteByFolder( siteFolder );
 	const { atomicSiteId, shareUrl, liveSiteId } = previewFields( preview );
@@ -180,6 +183,8 @@ export async function updateSnapshotInConfig(
 		const local = config.sites.find( ( item ) => item.id === site.id );
 		if ( local ) recordPreviewTransfer( local, snapshot, 'push', versionId, snapshot.date );
 		snapshot.liveSiteId = liveSiteId;
+		if ( allowCopy ) snapshot.allowCopy = true;
+		else delete snapshot.allowCopy;
 		// The update restarted the server's window; the next sync reports where it now ends.
 		delete snapshot.expiresAt;
 		if ( shareUrl ) {

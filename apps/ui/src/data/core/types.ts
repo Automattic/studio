@@ -272,6 +272,9 @@ interface ConnectorCapabilities {
 	// The host creates a site from a static HTML folder or website URL (`createSite`'s
 	// `staticImportSource`). A Studio Cloud machine on an older Studio doesn't.
 	staticSiteImport?: boolean;
+	// The host lets a preview carry a copy of the site (`publishPreviewSite`'s `allowCopy`). A Studio
+	// Cloud machine on an older Studio doesn't.
+	previewCopies?: boolean;
 }
 
 export interface Connector {
@@ -440,7 +443,8 @@ export interface Connector {
 		siteId: string,
 		existingHostname?: string,
 		name?: string,
-		liveSite?: string
+		liveSite?: string,
+		allowCopy?: boolean
 	): Promise< { url: string } >;
 	// Deletes one preview site, both on WordPress.com and from the local list.
 	deleteSnapshot( hostname: string ): Promise< void >;

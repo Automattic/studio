@@ -11,6 +11,7 @@ import { __ } from '@wordpress/i18n';
 import { useConnector, type Snapshot } from '@/data/core';
 import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { CopyLinkMenuItem } from '@/features/clipboard';
+import { getPreviewCopyLabel } from './preview-copy-option';
 import type { PublishTarget } from './use-publish-targets';
 import type { RemoteSite, SitesProviderId } from '@studio/providers';
 import type { ComponentProps, ReactNode, Ref } from 'react';
@@ -106,6 +107,7 @@ export function DestinationActionsMenu( {
 	onPullPreview,
 	onDeletePreview,
 	onDisconnect,
+	onAllowCopyChange,
 }: {
 	selected: PublishTarget;
 	url: string;
@@ -116,6 +118,7 @@ export function DestinationActionsMenu( {
 	onPullPreview?: () => void;
 	onDeletePreview: ( snapshot: Snapshot ) => void;
 	onDisconnect: () => void;
+	onAllowCopyChange?: ( allowCopy: boolean ) => void;
 } ) {
 	const connector = useConnector();
 	const remote = selected.remote;
@@ -157,6 +160,16 @@ export function DestinationActionsMenu( {
 							disabled={ disabled }
 							onClick={ onPullPreview }
 						/>
+					) }
+					{ onAllowCopyChange && (
+						<Menu.CheckboxItem
+							checked={ !! selected.snapshot?.allowCopy }
+							disabled={ disabled }
+							closeOnClick
+							onCheckedChange={ onAllowCopyChange }
+						>
+							{ getPreviewCopyLabel() }
+						</Menu.CheckboxItem>
 					) }
 					<Menu.Separator />
 					<PublishMenuItem

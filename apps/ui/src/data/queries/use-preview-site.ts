@@ -9,6 +9,7 @@ type PublishPreviewVariables = {
 	existingHostname?: string;
 	name?: string;
 	liveSite?: string;
+	allowCopy?: boolean;
 };
 
 export function usePublishPreviewSite() {
@@ -16,12 +17,19 @@ export function usePublishPreviewSite() {
 	const settleFromMutation = useSettleFromMutation();
 	const recordActivity = useSettleSync();
 	return useMutation( {
-		mutationFn: ( { siteId, existingHostname, name, liveSite }: PublishPreviewVariables ) =>
+		mutationFn: ( {
+			siteId,
+			existingHostname,
+			name,
+			liveSite,
+			allowCopy,
+		}: PublishPreviewVariables ) =>
 			connector.publishPreviewSite(
 				siteId,
 				existingHostname,
 				name,
-				...( liveSite !== undefined ? [ liveSite ] : [] )
+				...( liveSite !== undefined || allowCopy !== undefined ? [ liveSite ] : [] ),
+				...( allowCopy !== undefined ? [ allowCopy ] : [] )
 			),
 		onMutate: ( { siteId, existingHostname } ) => {
 			recordActivity( siteId, {

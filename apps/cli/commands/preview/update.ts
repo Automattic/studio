@@ -62,7 +62,8 @@ export async function runCommand(
 	host: string,
 	overwrite: boolean,
 	logger: Logger< LoggerAction > = new Logger< LoggerAction >(),
-	liveSiteSelection?: string
+	liveSiteSelection?: string,
+	allowCopySelection?: boolean
 ): Promise< Snapshot > {
 	const archivePath = path.join(
 		os.tmpdir(),
@@ -104,6 +105,7 @@ export async function runCommand(
 		// is left to expire.
 		const moving = ! isWpcomPreview( snapshotToUpdate );
 		const name = snapshotToUpdate.name ?? site.name;
+		const allowCopy = allowCopySelection ?? snapshotToUpdate.allowCopy ?? false;
 		const {
 			preview: built,
 			versionId,
@@ -112,6 +114,7 @@ export async function runCommand(
 			siteId: site.id,
 			existingPreview: isWpcomPreview( snapshotToUpdate ) ? snapshotToUpdate : undefined,
 			liveSiteSelection,
+			allowCopy,
 			siteFolder,
 			archivePath,
 			target: moving ? { name } : { siteId: snapshotToUpdate.atomicSiteId },
@@ -125,7 +128,14 @@ export async function runCommand(
 		reportStep( LoggerAction.APPDATA, __( 'Saving preview site to Studio…' ), 95 );
 		let snapshot: Snapshot;
 		if ( moving ) {
-			snapshot = await saveSnapshotToConfig( siteFolder, built, token.id, name, versionId );
+			snapshot = await saveSnapshotToConfig(
+				siteFolder,
+				built,
+				token.id,
+				name,
+				versionId,
+				allowCopy
+			);
 			await deleteSnapshotFromConfig( snapshotToUpdate.url );
 			await emitCliEvent( {
 				event: SNAPSHOT_EVENTS.DELETED,
@@ -139,7 +149,7 @@ export async function runCommand(
 				)
 			);
 		} else {
-			snapshot = await updateSnapshotInConfig( siteFolder, built, versionId );
+			snapshot = await updateSnapshotInConfig( siteFolder, built, versionId, allowCopy );
 			logger.reportSuccess(
 				sprintf( __( 'Preview site available at: %s' ), getSnapshotLink( snapshot ) )
 			);
@@ -224,13 +234,26 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					type: 'boolean',
 					default: false,
 					description: __( 'Allow updating a preview site from a different directory' ),
+				} )
+				.option( 'allow-copy', {
+					type: 'boolean',
+					description: __(
+						'Let anyone with the link download a copy of the whole site, users and their emails included. Keeps the current choice when left out'
+					),
 				} );
 		},
 		handler: async ( argv ) => {
 			const normalizedHost = normalizeHostname( argv.host );
 			const logger = new Logger< LoggerAction >();
 			try {
-				await runCommand( argv.path, normalizedHost, argv.overwrite, logger, argv.liveSite );
+				await runCommand(
+					argv.path,
+					normalizedHost,
+					argv.overwrite,
+					logger,
+					argv.liveSite,
+					argv.allowCopy
+				);
 			} catch ( error ) {
 				logger.reportError( error as LoggerError );
 			}

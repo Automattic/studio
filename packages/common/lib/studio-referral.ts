@@ -28,9 +28,13 @@ export type StudioReferral = z.infer< typeof studioReferralSchema >;
  * Fetch the account's invite link. Rejects when WordPress.com can't be reached or answers with
  * an error, so the invite dialog can offer a retry.
  */
-export async function requestStudioReferral( accessToken: string ): Promise< StudioReferral > {
+export async function requestStudioReferral(
+	accessToken: string,
+	signal?: AbortSignal
+): Promise< StudioReferral > {
 	const response = await fetch( STUDIO_REFERRAL_URL, {
 		headers: { Authorization: `Bearer ${ accessToken }` },
+		signal,
 	} );
 	if ( ! response.ok ) {
 		throw new Error( `Failed to fetch the Studio invite link: ${ response.status }` );

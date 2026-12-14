@@ -1,84 +1,15 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/core/page-urls';
-import { openPage, pageBrowserCheck } from '@studio/agent/node/pages';
+import { pageJobs } from '@studio/agent/core/page-jobs';
 import { defineTool, REMOTE_READ } from './define-tool';
 import {
 	browserCheckWarning,
-	screenshotPageOptions,
 	SCREENSHOT_COLOR_SCHEME_DESCRIPTION,
 	SCREENSHOT_COLOR_SCHEME_VALUES,
 } from './screenshot-helpers';
 import { textResult } from './utils';
-import type { Page } from 'playwright';
-
-/**
- * Viewports mirror `take_screenshot` so the DOM the agent inspects matches the
- * pixels it sees. Layout-dependent issues (constrained width, column stacking)
- * differ between desktop and mobile, so the agent picks the one it is
- * diagnosing.
- */
-const INSPECT_VIEWPORTS = {
-	desktop: { width: 1040, height: 1248 },
-	mobile: { width: 390, height: 844 },
-} as const;
-
-type InspectViewport = keyof typeof INSPECT_VIEWPORTS;
-
-/**
- * Curated, design-relevant computed-style properties. The full computed style
- * is hundreds of properties; this set covers the layout, box, background,
- * typography, flex/grid, and interaction concerns the polish loop reasons
- * about, while keeping the tool output small.
- */
-const COMPUTED_PROPERTIES = [
-	'display',
-	'position',
-	'width',
-	'height',
-	'max-width',
-	'min-height',
-	'box-sizing',
-	'margin-top',
-	'margin-right',
-	'margin-bottom',
-	'margin-left',
-	'padding-top',
-	'padding-right',
-	'padding-bottom',
-	'padding-left',
-	'background-color',
-	'background-image',
-	'color',
-	'border-top-width',
-	'border-style',
-	'border-color',
-	'border-radius',
-	'box-shadow',
-	'opacity',
-	'font-family',
-	'font-size',
-	'font-weight',
-	'line-height',
-	'letter-spacing',
-	'text-align',
-	'text-decoration-line',
-	'flex-direction',
-	'flex-wrap',
-	'justify-content',
-	'align-items',
-	'gap',
-	'column-gap',
-	'row-gap',
-	'grid-template-columns',
-	'transform',
-	'transition',
-	'cursor',
-] as const;
-
-const MAX_MATCHES_PER_SELECTOR = 5;
-const HTML_PREVIEW_LENGTH = 400;
-const ANCESTOR_DEPTH = 6;
+import type { InspectViewport } from '@studio/agent/core/design-inspection';
 
 // The tool is the same for text-only models; only how the prompt introduces it
 // changes, since they cannot pair it with a capture.
@@ -126,141 +57,23 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 				})…`
 			);
 
-			let page: Page | undefined;
 			try {
-				const allowUrl = await checkPageUrl( args.url, context.host, context.liveSite?.url );
-				page = await openPage(
-					{ url: args.url },
-					{
-						viewport: INSPECT_VIEWPORTS[ viewport ],
-						...screenshotPageOptions( args.colorScheme ),
-						allowUrl,
-						siteCertificate: await isStudioSiteUrl( args.url, context.host ),
-					}
-				);
-				const browserCheck = pageBrowserCheck( page );
-				await page.evaluate(
-					() => new Promise< void >( ( resolve ) => requestAnimationFrame( () => resolve() ) )
-				);
-
-				const report = await page.evaluate(
-					( { selectors, properties, maxMatches, htmlPreviewLength, ancestorDepth } ) => {
-						const describeNode = ( el: Element ) => {
-							const classList = Array.from( el.classList );
-							const style = getComputedStyle( el );
-							const computed: Record< string, string > = {};
-							for ( const prop of properties ) {
-								computed[ prop ] = style.getPropertyValue( prop ).trim();
-							}
-							const rect = el.getBoundingClientRect();
-							const html = el.outerHTML;
-							return {
-								tag: el.tagName.toLowerCase(),
-								id: el.id || undefined,
-								classes: classList,
-								boundingBox: {
-									x: Math.round( rect.x ),
-									y: Math.round( rect.y ),
-									width: Math.round( rect.width ),
-									height: Math.round( rect.height ),
-								},
-								computedStyle: computed,
-								outerHTMLPreview:
-									html.length > htmlPreviewLength ? html.slice( 0, htmlPreviewLength ) + '…' : html,
-							};
-						};
-
-						const ancestorChain = ( el: Element ): string[] => {
-							const chain: string[] = [];
-							let current = el.parentElement;
-							let depth = 0;
-							while ( current && current.tagName !== 'HTML' && depth < ancestorDepth ) {
-								const classes = Array.from( current.classList );
-								chain.push(
-									`${ current.tagName.toLowerCase() }${
-										classes.length ? '.' + classes.join( '.' ) : ''
-									}`
-								);
-								current = current.parentElement;
-								depth++;
-							}
-							return chain;
-						};
-
-						return selectors.map( ( selector ) => {
-							let elements: Element[];
-							try {
-								elements = Array.from( document.querySelectorAll( selector ) );
-							} catch ( error ) {
-								return {
-									selector,
-									error: `Invalid selector: ${
-										error instanceof Error ? error.message : String( error )
-									}`,
-								};
-							}
-							return {
-								selector,
-								matchCount: elements.length,
-								matches: elements.slice( 0, maxMatches ).map( ( el, index ) => ( {
-									...describeNode( el ),
-									ancestors: index === 0 ? ancestorChain( el ) : undefined,
-								} ) ),
-							};
-						} );
-					},
-					{
-						selectors: args.selectors,
-						properties: COMPUTED_PROPERTIES as readonly string[] as string[],
-						maxMatches: MAX_MATCHES_PER_SELECTOR,
-						htmlPreviewLength: HTML_PREVIEW_LENGTH,
-						ancestorDepth: ANCESTOR_DEPTH,
-					}
-				);
-
-				let hover:
-					| Array< { selector: string; computedStyle?: Record< string, string >; error?: string } >
-					| undefined;
-				if ( args.includeHover ) {
-					hover = [];
-					for ( const selector of args.selectors ) {
-						try {
-							await page.hover( selector, { timeout: 2000 } );
-							const computedStyle = await page.evaluate(
-								( { sel, properties } ) => {
-									const el = document.querySelector( sel );
-									if ( ! el ) {
-										return undefined;
-									}
-									const style = getComputedStyle( el );
-									const computed: Record< string, string > = {};
-									for ( const prop of properties ) {
-										computed[ prop ] = style.getPropertyValue( prop ).trim();
-									}
-									return computed;
-								},
-								{ sel: selector, properties: COMPUTED_PROPERTIES as readonly string[] as string[] }
-							);
-							hover.push( { selector, computedStyle } );
-							await page.mouse.move( 0, 0 );
-						} catch ( error ) {
-							hover.push( {
-								selector,
-								error: `Could not hover: ${
-									error instanceof Error ? error.message : String( error )
-								}`,
-							} );
-						}
-					}
-				}
-
+				const inspection = await pageJobs.inspectDesign( args.url, {
+					selectors: args.selectors,
+					viewport,
+					colorScheme: args.colorScheme,
+					includeHover: args.includeHover,
+					allowUrl: await checkPageUrl( args.url, context.host, context.liveSite?.url ),
+					siteCertificate: await isStudioSiteUrl( args.url, context.host ),
+				} );
+				const { browserCheck, selectors: report, hover } = inspection;
 				context.onProgress( `Inspected ${ args.selectors.length } selector(s) on ${ args.url }` );
 				return textResult(
 					JSON.stringify(
 						{
 							url: args.url,
 							viewport,
-							viewportWidth: INSPECT_VIEWPORTS[ viewport ].width,
+							viewportWidth: inspection.viewportWidth,
 							...( args.colorScheme ? { colorScheme: args.colorScheme } : {} ),
 							...( browserCheck ? { warning: browserCheckWarning( browserCheck ) } : {} ),
 							selectors: report,
@@ -274,8 +87,6 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 				throw new Error(
 					`Design inspection failed: ${ error instanceof Error ? error.message : String( error ) }`
 				);
-			} finally {
-				await page?.close();
 			}
 		},
 		{

@@ -1,31 +1,5 @@
-import { BlockList, isIP } from 'node:net';
+import { platform } from '@studio/agent/core/platform';
 import type { StudioAgentHost } from '@studio/agent/core/host';
-
-// Loopback, private, link-local and shared address ranges: other software on
-// this machine or its network, which the browser tools only reach for a Studio site.
-const LOCAL_NETWORK = new BlockList();
-for ( const [ address, prefix ] of [
-	[ '0.0.0.0', 8 ],
-	[ '10.0.0.0', 8 ],
-	[ '100.64.0.0', 10 ],
-	[ '127.0.0.0', 8 ],
-	[ '169.254.0.0', 16 ],
-	[ '172.16.0.0', 12 ],
-	[ '192.168.0.0', 16 ],
-] as const ) {
-	LOCAL_NETWORK.addSubnet( address, prefix, 'ipv4' );
-}
-for ( const [ address, prefix ] of [
-	[ '::', 128 ],
-	[ '::1', 128 ],
-	[ 'fc00::', 7 ],
-	[ 'fe80::', 10 ],
-] as const ) {
-	LOCAL_NETWORK.addSubnet( address, prefix, 'ipv6' );
-}
-const LOOPBACK = new BlockList();
-LOOPBACK.addSubnet( '127.0.0.0', 8, 'ipv4' );
-LOOPBACK.addAddress( '::1', 'ipv6' );
 
 function hostAddress( hostname: string ): string {
 	return hostname
@@ -38,20 +12,15 @@ function isLoopbackName( host: string ): boolean {
 	return host === 'localhost' || host.endsWith( '.localhost' );
 }
 
-function inRange( range: BlockList, host: string ): boolean {
-	const version = isIP( host );
-	return version !== 0 && range.check( host, version === 4 ? 'ipv4' : 'ipv6' );
-}
-
 function isLocalNetworkHost( hostname: string ): boolean {
 	const host = hostAddress( hostname );
-	return isLoopbackName( host ) || inRange( LOCAL_NETWORK, host );
+	return isLoopbackName( host ) || platform().network.isLocal( host );
 }
 
 // `localhost`, `127.0.0.1` and `[::1]` reach the same server.
 function originKey( url: URL ): string {
 	const host = hostAddress( url.hostname );
-	const loopback = isLoopbackName( host ) || inRange( LOOPBACK, host );
+	const loopback = isLoopbackName( host ) || platform().network.isLoopback( host );
 	const port = url.port || ( url.protocol === 'https:' ? '443' : '80' );
 	return `${ url.protocol }//${ loopback ? 'localhost' : host }:${ port }`;
 }

@@ -1,3 +1,4 @@
+import '@studio/agent/node/platform';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -33,7 +34,7 @@ import { type UserSkill } from '@studio/common/lib/user-skills';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { type TSchema } from 'typebox';
-import { withDesignSystemPreview } from '@studio/agent/core/chat-artifacts';
+import { withDesignSystemPreview } from '@studio/agent/node/design-system-preview';
 import { getFileToolPrompt } from '@studio/agent/core/file-tool-prompts';
 import { readGlobalInstructions } from '@studio/agent/node/global-instructions';
 import { createConnectionStream } from '@studio/agent/core/models';
@@ -42,16 +43,15 @@ import {
 	runWithPendingWork,
 	type PendingWork,
 } from '@studio/agent/core/pending-work';
-import { createResultNotes } from '@studio/agent/core/result-notes';
+import { createResultNotes } from '@studio/agent/node/result-notes';
 import { createLiveFileTools } from '@studio/agent/node/runtime/live-file-tools';
-import { findActiveSiteDesign } from '@studio/agent/core/site-selection';
-import { readSiteFacts } from '@studio/agent/node/site-facts';
+import { findActiveSiteDesign, readSiteFacts } from '@studio/agent/node/site-facts';
 import {
 	buildSystemPrompt,
 	buildTurnContext,
 	type ToolPromptContribution,
 } from '@studio/agent/core/system-prompt';
-import { assertToolCallAllowed } from '@studio/agent/core/tool-safety';
+import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import {
 	findLastAssistant,

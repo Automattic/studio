@@ -1,7 +1,7 @@
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import { resolve } from '@studio/agent/core/posix-path';
+import { platform } from '@studio/agent/core/platform';
 import type { HostSite, StudioAgentHost, WpCliOutput } from '@studio/agent/core/host';
-import type { PageSignIn } from '@studio/agent/node/pages';
+import type { PageSignIn } from '@studio/agent/core/pages';
 import type { LiveSiteAccess } from '@studio/providers';
 
 /**
@@ -14,7 +14,7 @@ export interface SiteAccess {
 	path: string;
 	url: string;
 	files: {
-		read( file: string ): Promise< Buffer >;
+		read( file: string ): Promise< Uint8Array >;
 		write( file: string, content: string | Uint8Array ): Promise< void >;
 		mkdir( folder: string ): Promise< void >;
 		// Undefined when nothing is there.
@@ -38,29 +38,13 @@ export interface SiteAccessContext {
 	liveSite?: LiveSiteAccess;
 }
 
+// A Studio site on this computer, which only a runtime on a computer reaches.
 function localSite( host: StudioAgentHost, site: HostSite ): SiteAccess {
-	const resolve = ( file: string ) => path.resolve( site.path, file );
-	return {
-		path: site.path,
-		url: site.url,
-		files: {
-			read: ( file ) => readFile( resolve( file ) ),
-			write: async ( file, content ) => {
-				await mkdir( path.dirname( resolve( file ) ), { recursive: true } );
-				await writeFile( resolve( file ), content );
-			},
-			mkdir: async ( folder ) => void ( await mkdir( resolve( folder ), { recursive: true } ) ),
-			type: async ( file ) => {
-				const stats = await stat( resolve( file ) ).catch( () => undefined );
-				return stats && ( stats.isDirectory() ? 'directory' : 'file' );
-			},
-		},
-		resolve,
-		wpCli: ( args, signal ) => host.sites.wpCli( site, args, signal ),
-		isRunning: () => host.sites.isRunning( site ),
-		signIn: true,
-		siteCertificate: true,
-	};
+	const open = platform().localSite;
+	if ( ! open ) {
+		throw new Error( `${ site.name } is on a computer, which this chat can't reach.` );
+	}
+	return open( host, site );
 }
 
 // Signs in as the site's first administrator, with a session that ends in 15 minutes.
@@ -82,7 +66,7 @@ function liveSite( live: LiveSiteAccess ): SiteAccess {
 		path: live.path,
 		url: live.url,
 		files: live.files,
-		resolve: ( file ) => path.posix.resolve( live.path, file.replace( /\\/g, '/' ) ),
+		resolve: ( file ) => resolve( live.path, file.replace( /\\/g, '/' ) ),
 		wpCli: ( args ) => live.wpCli( args ),
 		isRunning: async () => true,
 		signIn: async () => {
@@ -114,6 +98,7 @@ export async function openSiteOf(
 	if ( live ) {
 		return liveSite( live );
 	}
+	const { path } = platform();
 	const site = ( await host.sites.all() ).find( ( candidate ) =>
 		files.every( ( file ) =>
 			path.resolve( file ).startsWith( path.resolve( candidate.path ) + path.sep )

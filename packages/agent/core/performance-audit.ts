@@ -6,7 +6,7 @@
  */
 
 import { sitePageUrl } from '@studio/agent/core/page-urls';
-import { openPage, type PageSignIn } from '@studio/agent/node/pages';
+import { pageBrowser, type PageSignIn } from '@studio/agent/core/pages';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -218,7 +218,7 @@ export async function auditPerformance(
 	try {
 		// The observers go in before the page's own scripts so FCP/LCP/CLS are
 		// captured from the start; admin pages open signed in.
-		const page = await openPage(
+		const page = await pageBrowser().open(
 			{ url: targetUrl, signIn: urlPath.startsWith( '/wp-admin' ) && signIn },
 			{
 				viewport: AUDIT_VIEWPORT,

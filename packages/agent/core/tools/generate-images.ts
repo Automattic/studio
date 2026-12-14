@@ -1,11 +1,12 @@
 import { __ } from '@wordpress/i18n';
-import path from 'node:path';
 import { Type } from 'typebox';
+import { toBase64 } from '@studio/agent/core/bytes';
 import {
 	composeImagePrompt,
 	IMAGE_ASPECT_RATIOS,
 	IMAGE_STYLES,
 } from '@studio/agent/core/image-generation';
+import { platform } from '@studio/agent/core/platform';
 import { openSiteOf, runSiteWpCli, type SiteAccess } from '@studio/agent/core/site-access';
 import { defineTool, REMOTE_CHANGE } from './define-tool';
 import { textResult } from './utils';
@@ -16,6 +17,7 @@ const MAX_IMAGES_PER_CALL = 20;
 // Exported for tests. Generated files are jailed to the sites root like the
 // pi Write tool, and must be WebPs — the only format the pipeline delivers.
 export function resolveImageFilePath( sitesRoot: string, filePath: string ): string {
+	const { path } = platform();
 	const resolved = path.resolve( filePath );
 	if ( resolved !== sitesRoot && ! resolved.startsWith( sitesRoot + path.sep ) ) {
 		throw new Error(
@@ -36,7 +38,7 @@ interface Attachment {
 
 // Runs `php` through WP-CLI with `data` decoded into `$data`.
 function evalWithData( site: SiteAccess, php: string, data: unknown ): Promise< string > {
-	const encoded = Buffer.from( JSON.stringify( data ) ).toString( 'base64' );
+	const encoded = toBase64( new TextEncoder().encode( JSON.stringify( data ) ) );
 	return runSiteWpCli( site, [
 		'eval',
 		`$data = json_decode( base64_decode( '${ encoded }' ), true );\n${ php }`,
@@ -151,7 +153,7 @@ export const createGenerateImagesTool = ( live?: boolean ) =>
 				const output = await evalWithData(
 					site,
 					RESERVE_ATTACHMENTS,
-					libraryTargets.map( ( target ) => path.basename( target.resolvedPath ) )
+					libraryTargets.map( ( target ) => platform().path.basename( target.resolvedPath ) )
 				);
 				const reserved: Attachment[] = JSON.parse( output.trim().split( '\n' ).pop() ?? '[]' );
 				libraryTargets.forEach( ( target, index ) =>

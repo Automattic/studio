@@ -1,9 +1,10 @@
-import { readUserSkillInstructions, type UserSkill } from '@studio/common/lib/user-skills';
 import { Type } from 'typebox';
 import { renderDesignCatalogIndex } from '@studio/agent/core/design-catalog';
+import { platform } from '@studio/agent/core/platform';
 import { findSkill, loadSkills } from '@studio/agent/core/skills';
 import { defineTool, READ_ONLY, type StudioToolDefinition } from './define-tool';
 import type { ToolResultSkill } from '@studio/agent/protocol/tools';
+import type { UserSkill } from '@studio/common/lib/user-skills';
 
 export function renderSkill( name: string ): string {
 	const skill = findSkill( name );
@@ -22,7 +23,7 @@ export function renderHostSkill( name: string ): string {
 }
 
 export async function renderUserSkill( skill: UserSkill ): Promise< string > {
-	const instructions = await readUserSkillInstructions( skill );
+	const instructions = await platform().readUserSkill( skill );
 	return `This skill is the user's own, in ${ skill.directory }. The files its instructions name are in that folder.\n\n${ instructions }`;
 }
 

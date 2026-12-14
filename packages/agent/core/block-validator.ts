@@ -1,5 +1,5 @@
 import { sitePageUrl } from '@studio/agent/core/page-urls';
-import { openPage, type PageSignIn } from '@studio/agent/node/pages';
+import { pageBrowser, type PageSignIn } from '@studio/agent/core/pages';
 import { withTimeout } from '@studio/agent/core/tools/utils';
 import type { Page } from 'playwright';
 
@@ -39,7 +39,10 @@ const editorPages = new Map< string, Promise< Page > >();
 // An open block editor holds a few hundred megabytes of browser memory, so its
 // page closes once the site has had no validation for this long.
 const EDITOR_IDLE_CLOSE_MS = 2 * 60_000;
-const editorUses = new Map< string, { active: number; idleTimer?: NodeJS.Timeout } >();
+const editorUses = new Map<
+	string,
+	{ active: number; idleTimer?: ReturnType< typeof setTimeout > }
+>();
 
 function blocksRegistered(): boolean {
 	try {
@@ -93,7 +96,7 @@ async function loadEditorPage(
 	siteUrl: string,
 	{ signIn = true, siteCertificate = true }: EditorSite
 ): Promise< Page > {
-	const page = await openPage(
+	const page = await pageBrowser().open(
 		{ url: sitePageUrl( siteUrl, 'wp-admin/post-new.php' ), signIn },
 		{ siteCertificate }
 	);
@@ -158,7 +161,7 @@ function holdEditorPage( siteUrl: string ): () => void {
 			void discardEditorPage( siteUrl );
 		}, EDITOR_IDLE_CLOSE_MS );
 		// The timer must not keep a finished CLI command alive.
-		use.idleTimer.unref();
+		( use.idleTimer as { unref?(): void } ).unref?.();
 	};
 }
 

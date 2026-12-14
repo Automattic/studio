@@ -1,22 +1,18 @@
 import { __ } from '@wordpress/i18n';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { Type } from 'typebox';
+import { toBase64 } from '@studio/agent/core/bytes';
 import { renderDesignBoard } from '@studio/agent/core/design-board';
 import { DESIGN_OPTIONS } from '@studio/agent/core/design-catalog';
+import { pageJobs } from '@studio/agent/core/page-jobs';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/core/page-urls';
+import { platform } from '@studio/agent/core/platform';
 import {
 	recordDesignTracksEvent,
 	type DesignTracksContext,
 } from '@studio/agent/core/design-tracks';
 import { defineTool, LOCAL_CHANGE, type ToolResult } from './define-tool';
-import {
-	captureScreenshotBuffer,
-	saveScreenshotFile,
-	type ScreenshotFormat,
-} from './screenshot-helpers';
+import { saveScreenshotFile, type ScreenshotFormat } from './screenshot-helpers';
 import { textResult } from './utils';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { AskUserQuestion } from '@studio/agent/core/types';
@@ -52,19 +48,15 @@ async function inlineLocalImages(
 		}
 		let bytes: Uint8Array;
 		try {
-			bytes = await readImage(
-				path.resolve( reference.startsWith( 'file://' ) ? fileURLToPath( reference ) : reference )
-			);
+			bytes = await readImage( reference );
 		} catch {
 			throw new Error(
 				`Preview image not found: ${ reference }. Generate it first, or use a solid color shape instead.`
 			);
 		}
-		const mimeType = INLINE_IMAGE_MIME_TYPES[ path.extname( reference ).toLowerCase() ];
-		dataUrls.set(
-			reference,
-			`data:${ mimeType };base64,${ Buffer.from( bytes ).toString( 'base64' ) }`
-		);
+		const mimeType =
+			INLINE_IMAGE_MIME_TYPES[ reference.slice( reference.lastIndexOf( '.' ) ).toLowerCase() ];
+		dataUrls.set( reference, `data:${ mimeType };base64,${ toBase64( bytes ) }` );
 	}
 	return html.replace(
 		LOCAL_IMAGE_REFERENCE,
@@ -108,7 +100,7 @@ async function handOverOptions(
 				) }</span></figcaption></figure>`
 		)
 		.join( '' );
-	const grid = await captureScreenshotBuffer(
+	const grid = await pageJobs.screenshot(
 		{
 			html: `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:24px;width:${ GRID_WIDTH }px;box-sizing:border-box;font:18px/1.4 system-ui,sans-serif;background:#f0f0f0;color:#1e1e1e}main{display:grid;grid-template-columns:1fr 1fr;gap:24px}figure{margin:0;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.15)}img{display:block;width:100%;height:auto}figcaption{display:flex;gap:14px;align-items:center;padding:14px 18px}b{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#1e1e1e;color:#fff;font-size:20px}</style></head><body><main>${ figures }</main></body></html>`,
 		},
@@ -122,7 +114,7 @@ async function handOverOptions(
 	const nextStep = `Continue with what they pick. If they pick "${ OTHER_OPTIONS }", ${ redraw }; if they describe their own, follow it.`;
 	const gridImage = {
 		type: 'image' as const,
-		data: Buffer.from( grid.buffer ).toString( 'base64' ),
+		data: toBase64( grid.buffer ),
 		mimeType: 'image/jpeg',
 	};
 	if ( picker ) {
@@ -148,7 +140,7 @@ async function handOverOptions(
 				options: options.map( ( { label, description, buffer } ) => ( {
 					label,
 					description,
-					image: `data:image/jpeg;base64,${ Buffer.from( buffer ).toString( 'base64' ) }`,
+					image: `data:image/jpeg;base64,${ toBase64( buffer ) }`,
 				} ) ),
 			},
 		};
@@ -277,6 +269,16 @@ export function createPresentDesignOptionsTool( {
 						siteCertificate: await isStudioSiteUrl( args.page, context.host ),
 				  }
 				: undefined;
+			const { liveSite } = context;
+			// A live site's images are on its server, where a `file:` reference names a path.
+			const readImage = liveSite
+				? ( reference: string ) =>
+						liveSite.files.read(
+							reference.startsWith( 'file://' )
+								? decodeURIComponent( new URL( reference ).pathname )
+								: reference
+						)
+				: platform().readFile;
 			context.onProgress( `Rendering ${ args.options.length } previews…` );
 			const options = await Promise.all(
 				args.options.map( async ( option, index ) => {
@@ -289,20 +291,20 @@ export function createPresentDesignOptionsTool( {
 							deviceScaleFactor: picker ? 0.5 : undefined,
 						};
 						capture = page
-							? await captureScreenshotBuffer( { url: page.url }, PREVIEW_VIEWPORT, {
+							? await pageJobs.screenshot( { url: page.url }, PREVIEW_VIEWPORT, {
 									...captureOptions,
 									allowUrl: page.allowUrl,
 									siteCertificate: page.siteCertificate,
 									css: option.preview,
 									scrollTo: args.section,
 							  } )
-							: await captureScreenshotBuffer(
+							: await pageJobs.screenshot(
 									{
 										html: await inlineLocalImages(
 											isDocument
 												? option.preview
 												: renderDesignBoard( option.preview, option.image ),
-											context.liveSite?.files.read ?? readFile
+											readImage
 										),
 									},
 									PREVIEW_VIEWPORT,

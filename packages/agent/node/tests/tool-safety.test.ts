@@ -4,9 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	getPayloadLimitViolation,
-	getSettingsAccessRefusal,
 	STUDIO_FILE_TOOL_MAX_BYTES,
 } from '@studio/agent/core/tool-safety';
+import { getSettingsAccessRefusal } from '@studio/agent/node/tool-safety';
 
 const big = 'x'.repeat( STUDIO_FILE_TOOL_MAX_BYTES + 1 );
 const half = 'x'.repeat( Math.ceil( STUDIO_FILE_TOOL_MAX_BYTES / 2 ) );

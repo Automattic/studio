@@ -1,8 +1,11 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { openPage, pageBrowserCheck, pageStatus, type PageSignIn } from '@studio/agent/node/pages';
+import { fromBase64, toBase64 } from '@studio/agent/core/bytes';
+import {
+	pageBrowser,
+	pageBrowserCheck,
+	pageStatus,
+	type PageTarget,
+} from '@studio/agent/core/pages';
+import { platform } from '@studio/agent/core/platform';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { Page } from 'playwright';
 
@@ -105,12 +108,12 @@ async function scaleForModel(
 			return btoa( binary );
 		},
 		{
-			source: Buffer.from( capture ).toString( 'base64' ),
+			source: toBase64( capture ),
 			...size,
 			quality: MODEL_JPEG_QUALITY / 100,
 		}
 	);
-	return { buffer: Buffer.from( base64, 'base64' ), ...size };
+	return { buffer: fromBase64( base64 ), ...size };
 }
 
 /**
@@ -125,7 +128,7 @@ async function scaleForModel(
  * whether the page was clipped and how much remains.
  */
 export async function captureScreenshotBuffer(
-	target: { url: string; signIn?: PageSignIn } | { html: string },
+	target: PageTarget,
 	viewport: { width: number; height: number },
 	options: {
 		fullPage: boolean;
@@ -143,7 +146,7 @@ export async function captureScreenshotBuffer(
 	}
 ): Promise< ScreenshotCapture > {
 	const format = options.format ?? 'png';
-	const page = await openPage( target, {
+	const page = await pageBrowser().open( target, {
 		viewport,
 		deviceScaleFactor: options.deviceScaleFactor,
 		...screenshotPageOptions( options.colorScheme ),
@@ -304,22 +307,6 @@ export async function captureScreenshotBuffer(
 	}
 }
 
-// The host's folder for images, or a temporary one when it has none or it fails.
-async function imagesDirectory( host: StudioAgentHost ): Promise< string > {
-	try {
-		const directory = await host.imagesDirectory?.();
-		if ( directory ) {
-			await mkdir( directory, { recursive: true } );
-			return directory;
-		}
-	} catch ( error ) {
-		// Files in the temporary folder are purged by the OS, so persisted artifacts
-		// eventually show as unavailable and this line is the only clue why.
-		console.warn( '[screenshots] falling back to a temporary directory:', error );
-	}
-	return mkdtemp( path.join( os.tmpdir(), 'studio-screenshot-' ) );
-}
-
 export async function saveScreenshotFile(
 	host: StudioAgentHost,
 	buffer: Uint8Array,
@@ -339,7 +326,5 @@ export async function saveScreenshotFile(
 	const name = `screenshot-${ options.viewportType }${ colorSchemeSuffix }-${ crypto
 		.randomUUID()
 		.slice( 0, 8 ) }.${ extension }`;
-	const file = path.join( await imagesDirectory( host ), name );
-	await writeFile( file, buffer );
-	return { path: file, fileUrl: pathToFileURL( file ).href, name, mimeType };
+	return { ...( await platform().saveImage( host, name, buffer ) ), name, mimeType };
 }

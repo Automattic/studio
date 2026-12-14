@@ -1,8 +1,9 @@
 import { __ } from '@wordpress/i18n';
-import path from 'node:path';
 import { downloadThemeFonts } from '@studio/common/lib/theme-fonts';
 import { parseDesignMd, ThemeJson, themeJsonFromDesign } from '@studio/design-md';
+import { join } from '@studio/agent/core/posix-path';
 import { Type } from 'typebox';
+import { toText } from '@studio/agent/core/bytes';
 import { openSite, runSiteWpCli, type SiteAccess } from '@studio/agent/core/site-access';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { textResult } from './utils';
@@ -440,7 +441,7 @@ export const scaffoldThemeTool = defineTool(
 				);
 			}
 
-			const themesDir = path.posix.join( 'wp-content', 'themes' );
+			const themesDir = join( 'wp-content', 'themes' );
 			if ( ! ( await site.files.type( themesDir ) ) ) {
 				throw new Error(
 					`wp-content/themes directory not found in site: ${ site.resolve( themesDir ) }`
@@ -462,15 +463,15 @@ export const scaffoldThemeTool = defineTool(
 						'parentTheme must be different from the child theme slug. Pick a distinct slug for the child theme.'
 					);
 				}
-				const parentStyleCssPath = path.posix.join( themesDir, parentSlug, 'style.css' );
+				const parentStyleCssPath = join( themesDir, parentSlug, 'style.css' );
 				if ( ! ( await site.files.type( parentStyleCssPath ) ) ) {
 					throw new Error(
 						`Parent theme '${ parentSlug }' is not installed at wp-content/themes/${ parentSlug }/.`
 					);
 				}
-				const grandparentMatch = ( await site.files.read( parentStyleCssPath ) )
-					.toString( 'utf8' )
-					.match( /^[ \t/*#@]*Template:[ \t]*(\S+)/im );
+				const grandparentMatch = toText( await site.files.read( parentStyleCssPath ) ).match(
+					/^[ \t/*#@]*Template:[ \t]*(\S+)/im
+				);
 				if ( grandparentMatch ) {
 					throw new Error(
 						`'${ parentSlug }' is itself a child theme of '${ grandparentMatch[ 1 ] }' — WordPress does not support grandchild themes. Use parentTheme: '${ grandparentMatch[ 1 ] }' instead.`
@@ -478,7 +479,7 @@ export const scaffoldThemeTool = defineTool(
 				}
 			}
 
-			const themeDir = path.posix.join( themesDir, slug );
+			const themeDir = join( themesDir, slug );
 			if ( await site.files.type( themeDir ) ) {
 				throw new Error(
 					`A theme already exists at wp-content/themes/${ slug }. Choose a different slug or remove the existing directory first.`
@@ -488,7 +489,7 @@ export const scaffoldThemeTool = defineTool(
 			const baseJson = parentSlug !== undefined ? childThemeJson() : baseThemeJson();
 			const tokens =
 				( await site.files.type( 'DESIGN.md' ) ) === 'file'
-					? parseDesignMd( ( await site.files.read( 'DESIGN.md' ) ).toString( 'utf8' ) )
+					? parseDesignMd( toText( await site.files.read( 'DESIGN.md' ) ) )
 					: undefined;
 			let design = tokens && themeJsonFromDesign( tokens, baseJson );
 			let fontsError: string | undefined;
@@ -517,7 +518,7 @@ export const scaffoldThemeTool = defineTool(
 				];
 			} else {
 				for ( const folder of [ 'patterns', 'assets/fonts' ] ) {
-					await site.files.mkdir( path.posix.join( themeDir, folder ) );
+					await site.files.mkdir( join( themeDir, folder ) );
 				}
 
 				themeFiles = [
@@ -536,7 +537,7 @@ export const scaffoldThemeTool = defineTool(
 			}
 
 			for ( const [ relPath, content ] of themeFiles ) {
-				await site.files.write( path.posix.join( themeDir, relPath ), content );
+				await site.files.write( join( themeDir, relPath ), content );
 			}
 
 			const shouldActivate = args.activate ?? true;

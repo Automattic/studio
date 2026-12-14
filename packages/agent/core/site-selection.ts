@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { getProvider, parseRemoteSite } from '@studio/providers';
 import type { SiteInfo } from './types';
 
@@ -21,15 +19,4 @@ export function formatActiveSite(
 	return `"${ site.name }" at ${ site.path }${
 		site.running ? ' (running)' : ' (stopped)'
 	}${ design }${ email }`;
-}
-
-// The active local site's DESIGN.md, when it has one.
-export async function findActiveSiteDesign(
-	site: SiteInfo | null | undefined
-): Promise< string | undefined > {
-	if ( ! site || site.remoteSite ) {
-		return undefined;
-	}
-	const designPath = path.join( site.path, 'DESIGN.md' );
-	return existsSync( designPath ) ? designPath : undefined;
 }

@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { Type, type Static, type TObjectOptions, type TSchema } from 'typebox';
+import { toText } from '@studio/agent/core/bytes';
+import { platform } from '@studio/agent/core/platform';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
 import type { StudioAgentHost } from '@studio/agent/core/host';
@@ -79,6 +79,7 @@ function validateBodyFileFieldName( host: StudioAgentHost, key: string ): void {
 }
 
 function resolveBodyFilePath( host: StudioAgentHost, filePath: string ): string {
+	const { path } = platform();
 	const root = host.wpcom.payloadsDirectory;
 	const resolvedPath = path.resolve( root, filePath );
 	const relativePath = path.relative( root, resolvedPath );
@@ -106,7 +107,7 @@ async function readBodyFile(
 	host: StudioAgentHost,
 	bodyFile: string
 ): Promise< Record< string, unknown > > {
-	const fileContents = await readFile( resolveBodyFilePath( host, bodyFile ), 'utf8' );
+	const fileContents = toText( await platform().readFile( resolveBodyFilePath( host, bodyFile ) ) );
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse( fileContents );
@@ -138,7 +139,9 @@ async function mergeBodyFiles(
 			);
 		}
 
-		mergedBody[ key ] = await readFile( resolveBodyFilePath( host, filePath ), 'utf8' );
+		mergedBody[ key ] = toText(
+			await platform().readFile( resolveBodyFilePath( host, filePath ) )
+		);
 	}
 
 	return mergedBody;

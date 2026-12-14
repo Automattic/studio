@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { auditSeo } from '@studio/agent/core/seo-audit';
+import { pageJobs } from '@studio/agent/core/page-jobs';
 import { openSite } from '@studio/agent/core/site-access';
 import { defineTool, READ_ONLY } from './define-tool';
 import { textResult } from './utils';
@@ -32,7 +32,7 @@ export const auditSeoTool = defineTool(
 
 			context.onProgress( `Auditing SEO of ${ siteUrl }${ urlPath }…` );
 
-			const result = await auditSeo( siteUrl, urlPath, site.siteCertificate );
+			const result = await pageJobs.auditSeo( siteUrl, urlPath, site.siteCertificate );
 
 			if ( result.error ) {
 				context.onProgress( `Audit failed: ${ result.error.slice( 0, 80 ) }` );

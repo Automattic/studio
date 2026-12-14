@@ -1,6 +1,8 @@
 import { Type } from 'typebox';
 import { validateHtmlBlockPolicy } from '@studio/agent/core/block-content-policy';
-import { validateBlocks, type ValidationReportBase } from '@studio/agent/core/block-validator';
+import { toText } from '@studio/agent/core/bytes';
+import { pageJobs } from '@studio/agent/core/page-jobs';
+import type { ValidationReportBase } from '@studio/agent/core/block-validator';
 import { openSite } from '@studio/agent/core/site-access';
 import { generateUnifiedPatch } from '@studio/agent/core/unified-patch';
 import { defineTool, LOCAL_OVERWRITE } from './define-tool';
@@ -65,7 +67,7 @@ export const validateBlocksTool = defineTool(
 
 			if ( args.filePath ) {
 				filePath = site.resolve( args.filePath );
-				blockContent = ( await site.files.read( filePath ) ).toString( 'utf8' );
+				blockContent = toText( await site.files.read( filePath ) );
 				fileName = filePath.split( /[/\\]/ ).slice( -2 ).join( '/' );
 			} else if ( args.content !== undefined ) {
 				blockContent = args.content;
@@ -106,7 +108,10 @@ export const validateBlocksTool = defineTool(
 			// Stage 2: validate (and fix) in the site's real block editor.
 			context.onProgress( `Validating and fixing blocks in ${ fileName }…` );
 
-			const report = await validateBlocks( blockContent, site.url, site );
+			const report = await pageJobs.validateBlocks( blockContent, site.url, {
+				signIn: site.signIn,
+				siteCertificate: site.siteCertificate,
+			} );
 
 			if ( report.error ) {
 				context.onProgress(

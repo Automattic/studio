@@ -5,7 +5,7 @@ import { readSkillsForAgent } from '@studio/common/lib/global-skills';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSkills } from '@studio/agent/core/skills';
 import { resolveConversationTools, resolveExternalTools } from '@studio/agent/node/tools';
-import { saveSkillTool } from '@studio/agent/core/tools/save-skill';
+import { saveSkillTool } from '@studio/agent/node/tools/save-skill';
 import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
 import { getAiSkillCommands } from '@studio/agent/protocol/slash-commands';
 import { createFakeHost, fakeSite } from './fake-host';

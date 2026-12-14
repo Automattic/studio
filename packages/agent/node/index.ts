@@ -1,6 +1,8 @@
 // The Studio Code agent: `createAgent( { host } )` and what its hosts need
 // around it. The session store, settings and run-manager that only show the
 // agent stay importable on their own, so those apps never load the runtime.
+import '@studio/agent/node/platform';
+
 export { createAgent, type StudioAgent } from './agent';
 export type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/core/host';
 export type { AskUserHandler, AskUserQuestion, SiteInfo } from '@studio/agent/core/types';

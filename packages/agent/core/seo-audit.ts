@@ -10,7 +10,7 @@
  */
 
 import { sitePageUrl } from '@studio/agent/core/page-urls';
-import { fetchText, openPage, pageStatus } from '@studio/agent/node/pages';
+import { pageBrowser, pageStatus } from '@studio/agent/core/pages';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -297,7 +297,7 @@ async function checkResource(
 	siteCertificate: boolean
 ): Promise< { ok: boolean; body: string } > {
 	try {
-		const { status, body } = await fetchText( url, { siteCertificate } );
+		const { status, body } = await pageBrowser().fetchText( url, { siteCertificate } );
 		const ok = status >= 200 && status < 400;
 		return { ok, body: ok ? body : '' };
 	} catch {
@@ -341,7 +341,7 @@ export async function auditSeo(
 	const targetUrl = sitePageUrl( siteUrl, urlPath );
 
 	try {
-		const page = await openPage(
+		const page = await pageBrowser().open(
 			{ url: targetUrl },
 			{ viewport: AUDIT_VIEWPORT, waitUntil: 'networkidle', siteCertificate }
 		);

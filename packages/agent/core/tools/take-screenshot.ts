@@ -1,12 +1,13 @@
 import { __ } from '@wordpress/i18n';
-import path from 'node:path';
 import { Type } from 'typebox';
+import { toBase64 } from '@studio/agent/core/bytes';
+import { pageJobs } from '@studio/agent/core/page-jobs';
 import { checkPageUrl, isStudioSiteUrl, sitePageUrl } from '@studio/agent/core/page-urls';
+import { platform } from '@studio/agent/core/platform';
 import { openSite, openSiteOf, type SiteAccess } from '@studio/agent/core/site-access';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import {
 	browserCheckWarning,
-	captureScreenshotBuffer,
 	saveScreenshotFile,
 	SCREENSHOT_COLOR_SCHEME_VALUES,
 	VIEWPORTS,
@@ -145,7 +146,9 @@ export function createTakeScreenshotTool( {
 					site && /^\/*wp-admin(\/|$)/.test( args.path?.trim() ?? '' ) ? site.signIn : undefined;
 				const themeDirectory =
 					args.themeScreenshot &&
-					( context.liveSite ? args.themeScreenshot : path.resolve( args.themeScreenshot ) );
+					( context.liveSite
+						? args.themeScreenshot
+						: platform().path.resolve( args.themeScreenshot ) );
 				const themeSite =
 					themeDirectory &&
 					( await openSiteOf( context, [ themeDirectory ] ).catch( () => {
@@ -165,19 +168,15 @@ export function createTakeScreenshotTool( {
 				context.onProgress( `Taking ${ captureLabel } screenshot of ${ url }…` );
 				const captures = await Promise.all(
 					captureTargets.map( async ( { viewportType, colorScheme } ) => {
-						const capture = await captureScreenshotBuffer(
-							{ url, signIn },
-							VIEWPORTS[ viewportType ],
-							{
-								fullPage: true,
-								format: 'jpeg',
-								offset: args.offset,
-								colorScheme,
-								forModel: visionEnabled,
-								allowUrl,
-								siteCertificate,
-							}
-						);
+						const capture = await pageJobs.screenshot( { url, signIn }, VIEWPORTS[ viewportType ], {
+							fullPage: true,
+							format: 'jpeg',
+							offset: args.offset,
+							colorScheme,
+							forModel: visionEnabled,
+							allowUrl,
+							siteCertificate,
+						} );
 						const screenshotFile = await saveScreenshotFile( context.host, capture.buffer, {
 							viewportType,
 							format: 'jpeg',
@@ -256,7 +255,7 @@ export function createTakeScreenshotTool( {
 				const desktop = captures.find( ( capture ) => capture.viewportType === 'desktop' );
 				if ( themeSite && desktop ) {
 					const themeScreenshot = themeSite.resolve(
-						path.join( themeDirectory, 'screenshot.jpg' )
+						platform().path.join( themeDirectory, 'screenshot.jpg' )
 					);
 					await themeSite.files.write( themeScreenshot, desktop.buffer );
 					textLines.push(
@@ -290,9 +289,7 @@ export function createTakeScreenshotTool( {
 						...( visionEnabled
 							? captures.map( ( capture ) => ( {
 									type: 'image' as const,
-									data: Buffer.from( capture.modelImage?.buffer ?? capture.buffer ).toString(
-										'base64'
-									),
+									data: toBase64( capture.modelImage?.buffer ?? capture.buffer ),
 									mimeType: capture.mimeType,
 							  } ) )
 							: [] ),

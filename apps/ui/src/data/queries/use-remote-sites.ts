@@ -15,6 +15,7 @@ import {
 	REMOTE_SITES_QUERY_KEY,
 } from '@/data/queries/user-scoped-query-keys';
 import type { Connector, RemoteSiteConnection } from '@/data/core';
+import type { AccountSite } from '@studio/common/lib/remote-sites';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 
 export const remoteSitesQueryKey = ( provider: SitesProviderId, localSiteId?: string ) =>
@@ -34,7 +35,7 @@ export function accountSitesQuery< Id extends SitesProviderId >(
 ) {
 	return {
 		queryKey: accountSitesQueryKey( provider ),
-		queryFn: async () => ( await connector.listAccountSites( provider ) ) as ProviderSites[ Id ][],
+		queryFn: async () => ( await connector.listAccountSites( provider ) ) as AccountSite< Id >[],
 		staleTime: 5 * 60 * 1000,
 	};
 }

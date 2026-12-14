@@ -50,7 +50,7 @@ To publish from WordPress Studio, connect an account in **Settings → Hosting**
 
 WordPress Studio saves the connection and opens the new local site. The **Pulling changes…** notification shows the progress of the background transfer.
 
-To work directly on the server, choose **Work on live site**, **Work on staging site**, or **Work on development site** when available. Check the site address before choosing where to work. The local copy and hosted site have separate chats.
+To work directly on the server, choose **Work on live site**, **Work on staging site**, or **Work on development site** when available. Check the site address before choosing where to work. Signing in makes your sites available under **Existing site**. A hosted site appears in the sidebar only when you choose to work on it directly. If you also choose **Work locally**, the two entries have separate chats. **Remove from sidebar** keeps the hosted site, its chats, and your publishing connection.
 
 The picker lists sites you can connect. Pressable sites have a **Pressable** badge, and staging and development sites show their environment. Click **Refresh** to load the list again.
 

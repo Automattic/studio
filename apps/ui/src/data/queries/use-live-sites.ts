@@ -4,7 +4,6 @@ import {
 	getProviderSites,
 	parseRemoteSite,
 	SITES_PROVIDER_IDS,
-	type ProviderSites,
 	type SitesProviderId,
 } from '@studio/providers';
 import { wpcomSiteDashboard } from '@studio/providers/wpcom';
@@ -20,6 +19,7 @@ import {
 	useConnectedHostingProviders,
 } from '@/data/queries/use-remote-sites';
 import { useSites } from '@/data/queries/use-sites';
+import type { AccountSite } from '@studio/common/lib/remote-sites';
 import type { Connector, SiteDetails } from '@/data/core';
 
 export function getLiveSiteDomain( site: Pick< SiteDetails, 'url' > ) {
@@ -37,13 +37,10 @@ export function isLiveSiteId( id: string | undefined ): boolean {
 	return !! id?.includes( ':' );
 }
 
-function toLiveSites< Id extends SitesProviderId >(
-	provider: Id,
-	sites: ProviderSites[ Id ][] | undefined
-): SiteDetails[] {
+function toLiveSites( provider: SitesProviderId, sites: AccountSite[] | undefined ): SiteDetails[] {
 	const { live, liveIssue } = getProviderSites( provider );
 	return ( sites ?? [] )
-		.filter( ( site ) => live?.( site ) )
+		.filter( ( site ) => site.inSidebar !== false && live?.( site ) )
 		.map( ( site ) => ( {
 			id: formatRemoteSite( provider, site.id ),
 			name: site.name,
@@ -70,7 +67,7 @@ function toLiveSites< Id extends SitesProviderId >(
 
 const liveProviders = LIVE_PROVIDER_IDS.map( ( provider ) => ( {
 	provider,
-	select: ( data: ProviderSites[ SitesProviderId ][] ) => toLiveSites( provider, data ),
+	select: ( data: AccountSite[] ) => toLiveSites( provider, data ),
 } ) );
 
 function combineLiveSites( results: UseQueryResult< SiteDetails[] >[] ) {
@@ -133,10 +130,23 @@ export async function fetchWorkspaceLiveSites( queryClient: QueryClient, connect
 	return lists.flat();
 }
 
-// After the user added a site of a provider without an account to live mode, or removed one.
-export async function invalidateAddedSites( queryClient: QueryClient, provider: SitesProviderId ) {
-	if ( getProvider( provider ).account ) return;
-	await queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } );
+// The account list still contains the site after removal. SSH lists only saved sites.
+export async function updateSidebarSite(
+	queryClient: QueryClient,
+	provider: SitesProviderId,
+	id: string | number,
+	inSidebar: boolean
+) {
+	const queryKey = accountSitesQueryKey( provider );
+	if ( ! getProvider( provider ).account ) {
+		await queryClient.invalidateQueries( { queryKey } );
+		return;
+	}
+	await queryClient.cancelQueries( { queryKey } );
+	queryClient.setQueryData< AccountSite[] >(
+		queryKey,
+		( sites ) => sites?.map( ( site ) => ( site.id === id ? { ...site, inSidebar } : site ) )
+	);
 }
 
 // The live site with that id, read through the account's cached sites.

@@ -244,6 +244,37 @@ const ssh = { id: 'ssh', sites: { list: async () => [] } } as unknown as Paramet
 	typeof listAccountSites
 >[ 0 ];
 
+it( 'keeps the full account picker and scopes sidebar choices to each signed-in user', async () => {
+	const wpcom = {
+		id: 'wpcom',
+		sites: { list: async () => [ listedSite, { ...listedSite, id: 2 } ] },
+	} as unknown as typeof ssh;
+	const sidebar = async () => ( await listAccountSites( wpcom ) ).map( ( site ) => site.inSidebar );
+
+	await connectPublishingSite( 'wpcom', 'local-a', listedSite );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+	await saveRemoteSite( 'wpcom', listedSite );
+	await saveRemoteSite( 'wpcom', listedSite );
+	expect( ( await readConfig() ).remoteSites ).toHaveLength( 1 );
+	expect( await sidebar() ).toEqual( [ true, false ] );
+
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = signIn( 8 );
+	} );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+	await saveRemoteSite( 'wpcom', listedSite );
+	await removeRemoteSite( 'wpcom', listedSite.id );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = signIn( 7 );
+	} );
+	expect( await sidebar() ).toEqual( [ true, false ] );
+	await removeRemoteSite( 'wpcom', listedSite.id );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+	expect( await getRemoteSites( 'wpcom', 'local-a' ) ).toHaveLength( 1 );
+} );
+
 it( 'lists only the servers kept in live mode, and leaves connections when one is removed', async () => {
 	await connectPublishingSite( 'ssh', 'local-a', server );
 	expect( await listAccountSites( ssh ) ).toEqual( [] );

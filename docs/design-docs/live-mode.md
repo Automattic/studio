@@ -2,13 +2,13 @@
 
 ## About this doc
 
-How WordPress Studio lets the user work on their remote sites directly: the sidebar lists the sites of their hosting accounts, a chat works on one of them, and the preview shows it. It replaces the per-chat Local/Live switch, which pointed one chat at a local site's connected WordPress.com site.
+How WordPress Studio lets the user work on their remote sites directly: the sidebar lists the hosted sites they choose, a chat works on one of them, and the preview shows it. It replaces the per-chat Local/Live switch, which pointed one chat at a local site's connected WordPress.com site.
 
 ## Decisions
 
 - **Providers**: SSH sites and WordPress.com sites with hosting features, which the agent changes with WP-CLI and their files on the server, and the other WordPress.com sites, Pressable's among them, which it changes through `wpcom_request`. The plumbing names no provider.
 - **Entry.** In **Add site → Existing site**, choose an account site, a saved SSH site or **Use SSH…**. Each site offers the actions it supports. Users can create or open a local copy, or work directly on the hosted site.
-- **Which sites.** The sidebar includes the account’s managed sites that support live chats and SSH sites the user has opened directly.
+- **Which sites.** Signing in makes sites available in **Existing site**. Only sites the user chooses to work on directly appear as hosted sites in the sidebar.
 - **Old Live chats.** Each chat from the old switch appears under its remote site.
 
 ## The experience
@@ -26,8 +26,8 @@ A live site is named `formatRemoteSite( provider, id )`, as in `wpcom:123`, wher
 ### Listing live sites
 
 - `ProviderSitesInfo.live( site )` (`packages/providers/types.ts`) says whether the agent works on one of the provider's sites directly. WordPress.com's leaves out deleted sites, those the user can't manage, and Jetpack sites WordPress.com doesn't host.
-- `useLiveSites` in `apps/ui/src/data/queries/use-live-sites.ts` shares the publish panel’s `listAccountSites` query and filters the result with the provider’s `live` predicate.
-- WordPress Studio saves an SSH site in `remoteSites` when the user chooses **Work on live site** in **Add site → Existing site**. Creating a local copy saves its publishing connection separately. **Remove from sidebar** keeps that connection.
+- `useLiveSites` in `apps/ui/src/data/queries/use-live-sites.ts` shares the publish panel’s `listAccountSites` query and keeps sites that pass the provider’s `live` predicate and belong in the sidebar. For account sites, `listAccountSites` sets `inSidebar` by matching the provider, account and site ID. Older servers omit this flag and keep their previous behavior.
+- WordPress Studio saves a hosted site in `remoteSites` when the user chooses **Work on live site** in **Add site → Existing site**. Creating a local copy saves its publishing connection separately. **Remove from sidebar** keeps that connection.
 
 ### Who a chat belongs to
 

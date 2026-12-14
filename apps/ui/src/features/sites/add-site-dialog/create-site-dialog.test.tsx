@@ -81,7 +81,8 @@ function setup( {
 				connector.state.sites = [ ...connector.state.sites, site ];
 				return site;
 			},
-			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ remote ] : [] ),
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom' ? [ { ...remote, inSidebar: false } ] : [],
 			getFilePath: async () => '/tmp/upload/backup.zip',
 		}
 	);
@@ -481,7 +482,19 @@ describe( 'Add site flow', () => {
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
-	it( 'offers one existing site tab and opens an account site without saving an SSH site', async () => {
+	it( 'keeps the hosted site out of the sidebar when creating a local copy', async () => {
+		const { connector } = setup( { path: '/?addSite=connect', remoteChats: true } );
+		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site remote.example/ } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
+		await submit();
+		await waitFor( () => expect( connector.pullSite ).toHaveBeenCalled() );
+		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+		expect( await sidebar.findByRole( 'button', { name: 'New site' } ) ).toBeVisible();
+		expect( sidebar.queryByRole( 'button', { name: 'Remote site' } ) ).not.toBeInTheDocument();
+		expect( connector.addRemoteSite ).not.toHaveBeenCalled();
+	} );
+
+	it( 'adds an account site to the sidebar only when the user opens it live', async () => {
 		const { connector, history } = setup( { path: '/?addSite=connect', remoteChats: true } );
 		const nav = within( await screen.findByRole( 'tablist', { name: 'Ways to add a site' } ) );
 		expect( nav.queryByRole( 'tab', { name: /^(Connect|Live|SSH)$/ } ) ).not.toBeInTheDocument();
@@ -494,8 +507,22 @@ describe( 'Add site flow', () => {
 		await waitFor( () =>
 			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:42/new' )
 		);
-		expect( connector.addRemoteSite ).not.toHaveBeenCalled();
+		expect( connector.addRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+			'wpcom',
+			expect.objectContaining( { id: 42 } )
+		);
 		expect( connector.createSite ).not.toHaveBeenCalled();
+		expect( connector.pullSite ).not.toHaveBeenCalled();
+		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+		expect( await sidebar.findByRole( 'button', { name: 'Remote site' } ) ).toBeVisible();
+		fireEvent.click( sidebar.getByRole( 'button', { name: 'Actions for Remote site' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove from sidebar' } ) );
+		const dialog = within( await screen.findByRole( 'alertdialog' ) );
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Remove' } ) );
+		await waitFor( () => expect( connector.removeRemoteSite ).toHaveBeenCalledWith( 'wpcom', 42 ) );
+		await waitFor( () =>
+			expect( sidebar.queryByRole( 'button', { name: 'Remote site' } ) ).not.toBeInTheDocument()
+		);
 	} );
 
 	it( 'returns from setup to the resolved SSH site without re-entering its address', async () => {

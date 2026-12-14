@@ -74,6 +74,7 @@ function withRemoteSite(
 					? [
 							{
 								id: 123,
+								inSidebar: true,
 								url: 'https://example.test',
 								name,
 								syncSupport: 'syncable',
@@ -935,6 +936,7 @@ describe( 'Studio workspace', () => {
 			'Copy link',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
+			'Remove from sidebar',
 		];
 
 		await user.click( headerTrigger );
@@ -1186,7 +1188,7 @@ describe( 'Studio workspace', () => {
 		expect( menu.queryByRole( 'menuitem', { name: /Delete/ } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'removes a server the user added from live mode, and only such a site', async () => {
+	it( 'keeps SSH removal available on older servers without account site removal', async () => {
 		const server = {
 			id: 'deploy@acme.test:/srv/www',
 			name: 'Acme',

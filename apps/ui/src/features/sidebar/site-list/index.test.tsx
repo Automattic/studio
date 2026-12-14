@@ -192,18 +192,6 @@ describe( 'sidebar site list', () => {
 		const group = await screen.findByRole( 'group', { name: 'Pinned' } );
 		expect( group.closest( '[data-reorder-id]' )?.previousElementSibling ).toBeNull();
 	} );
-	it( 'shows the local address and status even without a thumbnail', async () => {
-		const { user, connector } = await setup( {
-			sites: [ makeSite( { ...mySite, customDomain: 'my-site.local' } ), runningSite ],
-		} );
-		connector.getSiteThumbnail.mockResolvedValue( null );
-		await user.hover( await siteButton( 'My site' ) );
-		expect( await screen.findByText( 'Local · Stopped' ) ).toBeVisible();
-		expect( screen.getByText( 'my-site.local' ) ).toBeVisible();
-		await user.hover( await siteButton( 'Running site' ) );
-		expect( await screen.findByText( 'Local · Running' ) ).toBeVisible();
-	} );
-
 	it( 'loads a site preview on hover and dismisses it when its menu opens', async () => {
 		const queryClient = new QueryClient( {
 			defaultOptions: { queries: { retry: false, gcTime: 50, networkMode: 'always' } },
@@ -215,6 +203,7 @@ describe( 'sidebar site list', () => {
 		await user.hover( row );
 		const preview = await screen.findByRole( 'img', { name: 'Saved site preview' } );
 		expect( preview ).toBeVisible();
+		expect( screen.queryByText( 'Local · Stopped' ) ).not.toBeInTheDocument();
 		expect( connector.getSiteThumbnail ).toHaveBeenCalledWith( 'one' );
 		fireEvent.contextMenu( row );
 		await screen.findByRole( 'menu' );

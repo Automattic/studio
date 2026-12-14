@@ -25,7 +25,6 @@ import { CopyLinkMenuItem } from '@/features/clipboard';
 import { useItemShortcuts } from '@/features/sites/use-item-shortcuts';
 import { SiteChatMenuItems, SitePinMenuItem } from '../site-menu/shared-items';
 import styles from '../site-menu/style.module.css';
-import { LocalCopyMenuItems } from '../site-copy-menu';
 import { useSiteSectionMenu } from '../site-section-menu';
 import type { SiteDetails } from '@/data/core';
 
@@ -45,7 +44,6 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	const shortcuts = useItemShortcuts( { pin: togglePinned } );
 	return {
 		siteId: site.id,
-		liveRemote: site.liveRemote,
 		url,
 		shortcuts,
 		pinned: isPinned( sitePinKey( site.id ) ),
@@ -131,7 +129,6 @@ export function LiveSiteMenuItems( {
 				siteId={ actions.siteId }
 				newChat={ showChatActions ? actions.newChat : undefined }
 			/>
-			{ actions.liveRemote && <LocalCopyMenuItems remote={ actions.liveRemote } /> }
 			<Menu.Item onClick={ actions.openSite }>
 				<ExternalLinkIcon />
 				{ __( 'Open in Browser' ) }

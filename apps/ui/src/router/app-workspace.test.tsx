@@ -25,7 +25,6 @@ import {
 	type FakeConnectorInitialState,
 	type FakeConnectorState,
 } from '@/test/fake-connector';
-import { deferred } from '@/test/deferred';
 import { renderApp } from '@/test/render';
 import type { AiSessionSummary, Connector, SessionEntry, SiteDetails } from '@/data/core';
 
@@ -907,7 +906,7 @@ describe( 'Studio workspace', () => {
 		expect( section.getByRole( 'button', { name: 'Live site' } ) ).toBeVisible();
 	} );
 
-	it( 'shows hosted details without loading a local thumbnail and opens the copy setup from the menu', async () => {
+	it( 'shows hosted details without loading a local thumbnail', async () => {
 		const { connector, user } = setup( withRemoteSite() );
 		const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		const row = await group.findByRole( 'button', { name: 'Live site' } );
@@ -915,140 +914,7 @@ describe( 'Studio workspace', () => {
 		expect( await screen.findByText( 'Live · WordPress.com' ) ).toBeVisible();
 		expect( screen.getByText( 'example.test' ) ).toBeVisible();
 		expect( connector.getSiteThumbnail ).not.toHaveBeenCalledWith( 'wpcom:123' );
-		fireEvent.contextMenu( row );
-		await user.click( await screen.findByRole( 'menuitem', { name: 'Set up local site…' } ) );
-		expect( await screen.findByRole( 'heading', { name: 'Set up local site' } ) ).toBeVisible();
-		expect( screen.getByText( 'https://example.test' ) ).toBeVisible();
-		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
-
-	it( 'opens the connected local site and returns to its live workspace without pulling again', async () => {
-		const live = withRemoteSite();
-		const { connector, history, user } = setup( {
-			...live,
-			overrides: {
-				...live.overrides,
-				getRemoteSites: async ( provider ) =>
-					provider === 'wpcom'
-						? ( [
-								{ id: 123, localSiteId: 'one', name: 'Live site', url: 'https://example.test' },
-						  ] as never )
-						: [],
-			},
-		} );
-		const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
-		fireEvent.contextMenu( await group.findByRole( 'button', { name: 'Live site' } ) );
-		await user.click( await screen.findByRole( 'menuitem', { name: 'Open local site' } ) );
-		await waitFor( () => expect( history.location.pathname ).toContain( '/sites/one' ) );
-		fireEvent.contextMenu( group.getByRole( 'button', { name: 'My site' } ) );
-		await user.click( await screen.findByRole( 'menuitem', { name: 'Open live site' } ) );
-		await waitFor( () =>
-			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:123/new' )
-		);
-		expect( connector.pullSite ).not.toHaveBeenCalled();
-		expect( connector.createSite ).not.toHaveBeenCalled();
-	} );
-
-	it( 'groups hosted sites beside Open Admin and shows their current addresses', async () => {
-		const live = {
-			id: 123,
-			name: 'Live site',
-			url: 'https://current.test',
-			isStaging: false,
-			isPressable: false,
-			syncSupport: 'syncable' as const,
-			localSiteId: 'one',
-			lastPullTimestamp: null,
-			lastPushTimestamp: null,
-		};
-		const staging = { ...live, id: 456, isStaging: true, url: 'https://staging.test' };
-		const { user, history } = setup( {
-			signedIn: true,
-			overrides: {
-				listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ live, staging ] : [] ),
-				getRemoteSites: async ( provider ) =>
-					provider === 'wpcom' ? [ live, { ...staging, url: 'https://old.test' } ] : [],
-			},
-		} );
-		const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
-		fireEvent.contextMenu( await group.findByRole( 'button', { name: 'My site' } ) );
-		const trigger = await screen.findByRole( 'menuitem', { name: 'Open hosted site' } );
-		expect( screen.getByRole( 'menuitem', { name: 'Open Admin' } ).nextElementSibling ).toBe(
-			trigger
-		);
-		await user.click( trigger );
-		expect(
-			await screen.findByRole( 'menuitem', { name: 'Open live site (https://current.test)' } )
-		).toBeVisible();
-		fireEvent.click(
-			screen.getByRole( 'menuitem', { name: 'Open staging site (https://staging.test)' } )
-		);
-		await waitFor( () =>
-			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:456/new' )
-		);
-	} );
-
-	it.each( [ 'saved', 'missing', 'failed' ] )(
-		'checks the SSH record before opening a connected site (%s)',
-		async ( status ) => {
-			const remote = {
-				id: 'deploy@acme.test:/srv/www',
-				name: 'Acme',
-				url: 'https://acme.test',
-				contentDir: '/srv/www/wp-content',
-			};
-			const lookup = deferred< ( typeof remote )[] >();
-			const { connector, history, user } = setup( {
-				path: '/sites/one/new',
-				signedIn: true,
-				overrides: {
-					getRemoteSites: async ( provider ) =>
-						provider === 'ssh'
-							? [
-									{
-										...remote,
-										localSiteId: 'one',
-										lastPullTimestamp: null,
-										lastPushTimestamp: null,
-									},
-							  ]
-							: [],
-					listAccountSites: async ( provider ) => {
-						if ( provider === 'wpcom' ) throw new Error( 'Unavailable' );
-						return lookup.promise;
-					},
-				},
-			} );
-			connector.addRemoteSite.mockImplementation( async () => {
-				connector.listAccountSites.mockImplementation( async ( provider ) =>
-					provider === 'ssh' ? [ remote ] : []
-				);
-			} );
-			const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
-			fireEvent.contextMenu( await group.findByRole( 'button', { name: 'My site' } ) );
-			await user.click( await screen.findByRole( 'menuitem', { name: 'Open live site' } ) );
-			expect( connector.addRemoteSite ).not.toHaveBeenCalled();
-			if ( status === 'failed' ) {
-				await act( async () => lookup.reject( new Error( 'Unavailable' ) ) );
-				await waitFor( () =>
-					expect(
-						getVisibleToasts().some( ( toast ) => toast.title === 'Couldn’t open site' )
-					).toBe( true )
-				);
-				expect( history.location.pathname ).toBe( '/sites/one/new' );
-			} else {
-				const saved = { ...remote, php: '/opt/php', wpUser: 'editor' };
-				await act( async () => lookup.resolve( status === 'saved' ? [ saved ] : [] ) );
-				await waitFor( () =>
-					expect( decodeURIComponent( history.location.pathname ) ).toBe(
-						'/sites/ssh:' + remote.id + '/new'
-					)
-				);
-				expect( await group.findByRole( 'button', { name: 'Acme' } ) ).toBeVisible();
-			}
-			expect( connector.addRemoteSite ).toHaveBeenCalledTimes( status === 'missing' ? 1 : 0 );
-		}
-	);
 
 	it( 'shares live site actions across the header, context, and sidebar menus', async () => {
 		const name = 'Live site';
@@ -1061,13 +927,9 @@ describe( 'Studio workspace', () => {
 		const sidebar = within( screen.getByRole( 'group', { name: 'Sites' } ) );
 		const sidebarTrigger = sidebar.getByRole( 'button', { name: `Actions for ${ name }` } );
 		const menu = async () => within( await screen.findByRole( 'menu', { name } ) );
-		const labels = async () => {
-			const current = await menu();
-			await current.findByRole( 'menuitem', { name: 'Set up local site…' } );
-			return current.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent );
-		};
+		const labels = async () =>
+			( await menu() ).getAllByRole( 'menuitem' ).map( ( item ) => item.textContent );
 		const shared = [
-			'Set up local site…',
 			'Open in Browser',
 			'Manage on WordPress.com',
 			'Copy link',

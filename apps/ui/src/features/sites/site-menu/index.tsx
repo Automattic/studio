@@ -52,7 +52,6 @@ import {
 } from '@/features/sites/use-site-management-actions';
 import { SitePublishMenu } from '@/features/sync';
 import { SiteAdminMenuItem, SiteChatMenuItems, SitePinMenuItem } from './shared-items';
-import { HostedSiteMenuItems } from '../site-copy-menu';
 import { useSiteSectionMenu } from '../site-section-menu';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
@@ -321,7 +320,6 @@ export function SiteMenuItems( {
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
 			<SiteAdminMenuItem open={ admin.open } disabled={ admin.disabled } />
-			{ capabilities.remoteChats && <HostedSiteMenuItems siteId={ site.id } /> }
 			<Menu.Separator />
 			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
 			{ sectionMenu }

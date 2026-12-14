@@ -1164,10 +1164,20 @@ describe( 'Add site flow', () => {
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
-	it( 'keeps Blank site when the Blueprints cannot load', async () => {
+	it( 'keeps Blank site available and clears the error when Blueprints load on retry', async () => {
 		setup( { blueprint: null } );
-		expect( await screen.findByText( /Sites could not be loaded/ ) ).toBeVisible();
+		const error = () =>
+			getVisibleToasts().find( ( notice ) => notice.title === 'Couldn’t load Blueprints' );
+		await waitFor( () => expect( error()?.action?.label ).toBe( 'Try again' ) );
 		expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toBeVisible();
+		vi.mocked( fetch ).mockImplementation( async ( url ) =>
+			blueprintLibraryResponse( url, [ portfolio ] )
+		);
+		await act( async () => {
+			await error()!.action!.onClick();
+		} );
+		expect( await screen.findByRole( 'button', { name: 'View Portfolio' } ) ).toBeVisible();
+		await waitFor( () => expect( error() ).toBeUndefined() );
 	} );
 
 	it( 'waits for Settings to close before opening', async () => {

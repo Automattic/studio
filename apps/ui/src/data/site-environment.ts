@@ -35,17 +35,6 @@ export function getRemoteEditNotice( site?: Remote ) {
 	}
 }
 
-export function getOpenRemoteLabel( site: Remote ) {
-	switch ( environment( site ) ) {
-		case 'staging':
-			return __( 'Open staging site' );
-		case 'development':
-			return __( 'Open development site' );
-		default:
-			return __( 'Open live site' );
-	}
-}
-
 export function getWorkRemoteLabel( site: Remote ) {
 	switch ( environment( site ) ) {
 		case 'staging':

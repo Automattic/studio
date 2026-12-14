@@ -14,8 +14,7 @@ How WordPress Studio lets the user work on their remote sites directly: the side
 ## The experience
 
 - **Sidebar.** A globe marks a local site and a cloud marks a hosted site. Staging and development sites also show their environment. Hovering shows the address and environment, with the local server status or hosting provider and a saved preview when available.
-- **Site menu.** A local site’s menu can open its hosted destinations. A hosted site’s menu can open its local copies or start setup if none exists and the site supports pulling.
-- **Chat.** Local and hosted sites keep separate chats. On a hosted site the composer names the environment and the address where edits apply. It hides start, stop, auto-start and local skills.
+- **Chat.** Local and hosted sites keep separate chats. In an empty hosted chat, the composer shows where edits apply. It hides start, stop, auto-start and local skills.
 - **Preview.** It shows the remote address. Reload, navigation, tabs, responsive sizes and Open in browser work as for a local site. It offers only the Browser tool: it isn't signed in to the host, so Admin would land on a login page, and the dashboard opens from the site menu instead. There is no start, stop or restart, and Annotate is off, since the inspector runs in a local site's pages.
 
 ## Architecture
@@ -28,7 +27,7 @@ A live site is named `formatRemoteSite( provider, id )`, as in `wpcom:123`, wher
 
 - `ProviderSitesInfo.live( site )` (`packages/providers/types.ts`) says whether the agent works on one of the provider's sites directly. WordPress.com's leaves out deleted sites, those the user can't manage, and Jetpack sites WordPress.com doesn't host.
 - `useLiveSites` in `apps/ui/src/data/queries/use-live-sites.ts` shares the publish panel’s `listAccountSites` query and filters the result with the provider’s `live` predicate.
-- WordPress Studio saves an SSH site in `remoteSites` when the user chooses **Work on live site** in **Add site → Existing site** or **Open live site** from a connected local site’s menu. Creating a local copy saves its publishing connection separately. **Remove from sidebar** keeps that connection.
+- WordPress Studio saves an SSH site in `remoteSites` when the user chooses **Work on live site** in **Add site → Existing site**. Creating a local copy saves its publishing connection separately. **Remove from sidebar** keeps that connection.
 
 ### Who a chat belongs to
 

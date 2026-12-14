@@ -5,7 +5,7 @@ import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { fetchLiveSite, invalidateAddedSites } from '@/data/queries/use-live-sites';
-import { accountSitesQuery, allRemoteConnectionsQuery } from '@/data/queries/use-remote-sites';
+import { allRemoteConnectionsQuery } from '@/data/queries/use-remote-sites';
 import { useSites } from '@/data/queries/use-sites';
 import { useOpenSite } from '@/data/use-open-site';
 
@@ -40,7 +40,7 @@ export function useOpenHostedSite() {
 		provider: SitesProviderId,
 		remote: ProviderSites[ SitesProviderId ],
 		options?: {
-			save?: boolean | 'if-missing';
+			save?: boolean;
 			place?: ( id: string ) => void;
 			isOpen?: () => boolean;
 		}
@@ -48,15 +48,7 @@ export function useOpenHostedSite() {
 		const id = formatRemoteSite( provider, remote.id );
 
 		try {
-			let save = options?.save;
-			if ( save === 'if-missing' ) {
-				const saved = await queryClient.fetchQuery( {
-					...accountSitesQuery( connector, provider ),
-					staleTime: 0,
-				} );
-				save = ! saved.some( ( site ) => site.id === remote.id );
-			}
-			if ( save ) {
+			if ( options?.save ) {
 				await connector.addRemoteSite( provider, remote );
 				await options?.place?.( id );
 				await invalidateAddedSites( queryClient, provider );

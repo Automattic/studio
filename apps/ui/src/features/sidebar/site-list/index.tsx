@@ -97,35 +97,32 @@ const NO_CHATS: AiSessionSummary[] = [];
 function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
 	const remote = site.liveRemote;
 	const { data: thumbnail, isPending } = useSiteThumbnail( site.id, { enabled: ! remote } );
-	const address = siteAddress( getSiteUrl( site ) );
+	if ( ! remote ) {
+		return isPending ? (
+			<PreviewFrame className={ styles.siteThumbnailLoading }>
+				<Spinner aria-label={ __( 'Loading site preview' ) } />
+			</PreviewFrame>
+		) : (
+			<ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />
+		);
+	}
+
 	const provider =
-		remote &&
-		( 'isPressable' in remote.site && remote.site.isPressable
+		'isPressable' in remote.site && remote.site.isPressable
 			? _x( 'Pressable', 'hosting provider name' )
-			: getProvider( remote.provider ).label );
-	const environment = remote ? getEnvironmentLabel( remote.site ) ?? __( 'Live' ) : __( 'Local' );
-	const detail = provider ?? ( site.running ? __( 'Running' ) : __( 'Stopped' ) );
+			: getProvider( remote.provider ).label;
 	return (
-		<>
-			{ ! remote && isPending ? (
-				<PreviewFrame className={ styles.siteThumbnailLoading }>
-					<Spinner aria-label={ __( 'Loading site preview' ) } />
-				</PreviewFrame>
-			) : (
-				<ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />
-			) }
-			<div className={ styles.previewDetails }>
-				<div>{ address }</div>
-				<div className={ styles.previewMeta }>
-					{ sprintf(
-						/* translators: 1: site environment, 2: provider or local status. */
-						__( '%1$s · %2$s' ),
-						environment,
-						detail
-					) }
-				</div>
+		<div className={ styles.previewDetails }>
+			<div>{ siteAddress( getSiteUrl( site ) ) }</div>
+			<div className={ styles.previewMeta }>
+				{ sprintf(
+					/* translators: 1: site environment, 2: hosting provider. */
+					__( '%1$s · %2$s' ),
+					getEnvironmentLabel( remote.site ) ?? __( 'Live' ),
+					provider
+				) }
 			</div>
-		</>
+		</div>
 	);
 }
 

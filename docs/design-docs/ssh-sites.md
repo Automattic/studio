@@ -137,7 +137,7 @@ The form's values go to `Connector.resolveRemoteSite`, which reaches the server 
 
 ## Live mode
 
-**Work on live site** saves the SSH site in the sidebar and opens a chat on the server. Creating a local copy leaves this choice available from the local site’s menu. The agent uses WP-CLI with the site’s plugins and theme loaded and accesses files over the same connection (`packages/providers/ssh/live.ts`). See [Live mode](live-mode.md#working-on-the-server).
+**Work on live site** saves the SSH site in the sidebar and opens a chat on the server. The agent uses WP-CLI with the site’s plugins and theme loaded and accesses files over the same connection (`packages/providers/ssh/live.ts`). See [Live mode](live-mode.md#working-on-the-server).
 
 A WordPress.com site with hosting features opens the same way (`packages/providers/wpcom/sites/live.ts`), with the key a push uses ([WordPress.com sites](#wordpresscom-sites)): every turn sends it again, which is quick while the site still has it. After a turn that ran WP-CLI or wrote a file, `wp edge-cache purge --domain --yes` clears WordPress.com's edge cache. A site whose plan has no SSH stays with `wpcom_request`.
 

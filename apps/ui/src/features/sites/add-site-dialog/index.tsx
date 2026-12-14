@@ -53,7 +53,6 @@ import { createSelectedBlueprint } from '@/features/sites/blueprint-selection';
 import { SiteFileUpload } from '@/features/sites/blueprint-upload';
 import { isBlueprintFile } from '@/features/sites/blueprint-upload/load-blueprint-file';
 import { useBlueprintUpload } from '@/features/sites/blueprint-upload/use-blueprint-upload';
-import { pendingLocalCopySlot } from '@/features/sites/pending-remote-site';
 import { pendingBackupSlot } from '@/features/sites/pending-backup';
 import { pendingBlueprintSlot } from '@/features/sites/pending-blueprint';
 import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
@@ -290,19 +289,6 @@ export function AddSiteDialog() {
 		},
 		[ selectSetupSource ]
 	);
-	const pendingCopy = useSyncExternalStore(
-		pendingLocalCopySlot.subscribe,
-		pendingLocalCopySlot.getSnapshot
-	);
-	useEffect( () => {
-		if ( addSite !== 'connect' || ! pendingCopy ) return;
-		pendingLocalCopySlot.clear( pendingCopy );
-		selectSetupSource( {
-			type: 'connect',
-			provider: pendingCopy.provider,
-			remote: pendingCopy.site,
-		} );
-	}, [ addSite, pendingCopy, selectSetupSource ] );
 	const pendingBackup = useSyncExternalStore(
 		pendingBackupSlot.subscribe,
 		pendingBackupSlot.getSnapshot

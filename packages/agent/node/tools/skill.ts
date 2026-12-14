@@ -31,6 +31,32 @@ export async function renderUserSkill( skill: UserSkill ): Promise< string > {
 export const selectUserSkills = ( userSkills: UserSkill[] ): UserSkill[] =>
 	userSkills.filter( ( skill ) => skill.description && ! findSkill( skill.name ) );
 
+// Whether a conversation still holds a skill's text: a `Skill` result for it that compaction
+// has not dropped. `messages` are the conversation as the model sees it.
+export function isSkillLoaded( messages: readonly unknown[], name: string ): boolean {
+	return messages.some( ( message ) => {
+		const { role, toolName, isError, details } = message as {
+			role?: string;
+			toolName?: string;
+			isError?: boolean;
+			details?: { skill?: { name?: string } };
+		};
+		return (
+			role === 'toolResult' && toolName === 'Skill' && ! isError && details?.skill?.name === name
+		);
+	} );
+}
+
+export const skillAlreadyLoadedResult = ( name: string ) => ( {
+	content: [
+		{
+			type: 'text' as const,
+			text: `The \`${ name }\` skill is already loaded in this chat. Its instructions are above: follow them.`,
+		},
+	],
+	details: {},
+} );
+
 const renderIndex = ( skills: { name: string; description: string }[] ) =>
 	skills.map( ( skill ) => `- ${ skill.name }: ${ skill.description }` ).join( '\n' );
 
@@ -56,7 +82,7 @@ export function createSkillTool(
 		'Skill',
 		`Load the full runbook for a workflow skill. Each skill bundles step-by-step instructions you must follow at a specific point during a build; this tool returns that runbook as a tool result so you can read and apply it.\n\nAvailable skills:\n${ renderIndex(
 			skills
-		) }\n\n${ ownIndex }Call this BEFORE you start the workflow the skill covers — not after. Once loaded, treat the returned instructions as part of your system prompt for the duration of that workflow.`,
+		) }\n\n${ ownIndex }Call this BEFORE you start the workflow the skill covers — not after. Once loaded, treat the returned instructions as part of your system prompt for the chat: a skill already loaded in this chat stays in force, so do not load it again.`,
 		{
 			name: Type.Enum( names, { description: 'The name of the skill to load.' } ),
 		},

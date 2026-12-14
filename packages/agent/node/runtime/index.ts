@@ -53,6 +53,7 @@ import {
 } from '@studio/agent/node/system-prompt';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
+import { isSkillLoaded, skillAlreadyLoadedResult } from '@studio/agent/node/tools/skill';
 import {
 	findLastAssistant,
 	getEmptyStopContinuation,
@@ -418,7 +419,7 @@ async function createStudioAgentSession(
 	const resultNotes =
 		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
 	const toolDefinitions = tools.map( ( tool ) =>
-		toToolDefinition( config.host, tool, pendingWork, preview, resultNotes )
+		toToolDefinition( config.host, tool, pendingWork, preview, resultNotes, config.session )
 	);
 	const modelRuntime = await createModelRuntime( config.ai );
 	const settingsManager = createSettingsManager(
@@ -624,7 +625,8 @@ function toToolDefinition(
 	tool: AgentToolAny,
 	pendingWork: PendingWork,
 	preview: PreviewState,
-	resultNotes?: ( text: string ) => Promise< string >
+	resultNotes?: ( text: string ) => Promise< string >,
+	session?: SessionManager
 ): ToolDefinition {
 	return {
 		name: tool.name,
@@ -635,6 +637,14 @@ function toToolDefinition(
 		executionMode: tool.executionMode,
 		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
 		execute: async ( toolCallId, params, signal, onUpdate ) => {
+			// A skill whose text is still in the chat is not sent again; after compaction it is.
+			if (
+				tool.name === 'Skill' &&
+				session &&
+				isSkillLoaded( session.buildSessionContext().messages, ( params as { name: string } ).name )
+			) {
+				return skillAlreadyLoadedResult( ( params as { name: string } ).name );
+			}
 			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
 				resolveToolPath( host, file )
 			);

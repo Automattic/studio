@@ -685,6 +685,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				sidebarSectionSort: true,
 				sidebarSiteOrder: true,
 				siteActivation: true,
+				staticSiteImport: true,
 				studioReferral: true,
 			},
 		} );
@@ -1518,9 +1519,22 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				flowType?: TracksSiteCreateFlowType;
 				// A Library slug, an uploaded file or a picked path, or a Blueprint itself.
 				blueprint?: SiteCreateOptions[ 'blueprint' ];
+				// A static site folder or an http(s) URL for `studio create --from`.
+				staticImportSource?: string;
 			};
 			if ( ! body.name || ! body.path ) {
 				res.status( 400 ).json( { error: 'name and path are required' } );
+				return;
+			}
+			const { staticImportSource } = body;
+			if (
+				staticImportSource !== undefined &&
+				( typeof staticImportSource !== 'string' ||
+					! (
+						/^https?:\/\//i.test( staticImportSource ) || path.isAbsolute( staticImportSource )
+					) )
+			) {
+				res.status( 400 ).json( { error: 'Unsupported static site source' } );
 				return;
 			}
 			const siteId = crypto.randomUUID();
@@ -1552,7 +1566,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					adminEmail: body.adminEmail,
 					noStart: body.skipStart,
 					flowType: body.flowType,
-					blueprint: body.blueprint,
+					blueprint: staticImportSource ? undefined : body.blueprint,
+					staticImportSource,
 				} );
 				cleanupCreateArgs = cleanup;
 				created = await runCliCommand( execute, args, siteListItemSchema );

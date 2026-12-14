@@ -506,7 +506,7 @@ describe( 'Add site flow', () => {
 		expect( screen.getByRole( 'button', { name: 'Back' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'button', { name: /^Back$/ } ) );
 		expect(
-			await screen.findByRole( 'heading', { name: 'Import a blueprint or backup' } )
+			await screen.findByRole( 'heading', { name: 'Import a blueprint, backup, or static site' } )
 		).toBeVisible();
 	} );
 
@@ -610,7 +610,7 @@ describe( 'Add site flow', () => {
 	it( 'opens legacy Upload links in Import and accepts a dropped Blueprint', async () => {
 		setup( { path: '/?addSite=upload' } );
 		expect(
-			await screen.findByRole( 'heading', { name: 'Import a blueprint or backup' } )
+			await screen.findByRole( 'heading', { name: 'Import a blueprint, backup, or static site' } )
 		).toBeVisible();
 		expect( screen.getByRole( 'tab', { name: 'Import' } ) ).toHaveAttribute(
 			'aria-selected',

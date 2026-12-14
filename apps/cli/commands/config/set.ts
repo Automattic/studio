@@ -61,7 +61,7 @@ import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-const logger = new Logger< LoggerAction >();
+const defaultLogger = new Logger< LoggerAction >();
 
 export interface SetCommandOptions {
 	name?: string;
@@ -124,9 +124,15 @@ async function setWordPressVersion( site: ConfigSite, wp: string ): Promise< voi
 	throw new LoggerError( message, new Error( summarizeWpCliStderr( output ) ) );
 }
 
-export async function runCommand( sitePath: string, options: SetCommandOptions ): Promise< void > {
+export async function runCommand(
+	sitePath: string,
+	options: SetCommandOptions,
+	logger: Logger< LoggerAction > = defaultLogger
+): Promise< void > {
 	const validated = validateSetOptions( options );
-	return withSiteOperation( sitePath, 'settings', () => setSiteConfig( sitePath, validated ) );
+	return withSiteOperation( sitePath, 'settings', () =>
+		setSiteConfig( sitePath, validated, logger )
+	);
 }
 
 // Runs before the operation is recorded, so an invalid edit fails without
@@ -219,7 +225,11 @@ function validateSetOptions( options: SetCommandOptions ): SetCommandOptions {
 	return { ...options, adminEmail };
 }
 
-async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Promise< void > {
+async function setSiteConfig(
+	sitePath: string,
+	options: SetCommandOptions,
+	logger: Logger< LoggerAction >
+): Promise< void > {
 	const {
 		name,
 		port,
@@ -247,7 +257,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 		if ( site.pendingPortChange ) {
 			await connectToDaemon();
 			await recoverSitePortChange( site );
-			if ( site.pendingPortChange.wasRunning ) await restartSiteOnPort( site );
+			if ( site.pendingPortChange.wasRunning ) await restartSiteOnPort( site, logger );
 			site = await getSiteByFolder( sitePath );
 		}
 
@@ -394,7 +404,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 			const updated = { ...site, port: newPort };
 			applyChanges( updated );
 			await connectToDaemon();
-			await changeSitePort( site, updated, applyChanges, wp );
+			await changeSitePort( site, updated, applyChanges, logger, wp );
 			logger.reportSuccess( __( 'Site configuration updated' ) );
 			await emitCliEvent( { event: SITE_EVENTS.UPDATED, data: { siteId: site.id } } );
 			return;
@@ -503,7 +513,7 @@ async function assertPortAvailable( port: number ) {
 	}
 }
 
-async function restartSiteOnPort( site: ConfigSite ) {
+async function restartSiteOnPort( site: ConfigSite, logger: Logger< LoggerAction > ) {
 	await setupCustomDomain( site, logger, { skipHostsUpdate: true } );
 	logger.reportStart( LoggerAction.START_SITE, __( 'Starting WordPress server…' ) );
 	await startWordPressServer( site, logger, 'config' );
@@ -514,6 +524,7 @@ async function changeSitePort(
 	site: ConfigSite,
 	updated: ConfigSite,
 	applyChanges: ( site: ConfigSite ) => void,
+	logger: Logger< LoggerAction >,
 	wp?: string
 ) {
 	const previousUrl = getSiteUrl( site );
@@ -569,7 +580,7 @@ async function changeSitePort(
 		}
 		if ( wasRunning ) {
 			await assertPortAvailable( updated.port );
-			await restartSiteOnPort( updated );
+			await restartSiteOnPort( updated, logger );
 		}
 		await updateConfig( async ( config ) => {
 			assertPortUnassigned( config.sites, site.id, updated.port );
@@ -586,7 +597,7 @@ async function changeSitePort(
 	} catch ( error ) {
 		try {
 			await recoverSitePortChange( { ...site, pendingPortChange: change } );
-			if ( wasRunning ) await restartSiteOnPort( site );
+			if ( wasRunning ) await restartSiteOnPort( site, logger );
 		} catch ( recoveryError ) {
 			console.error( 'Port change failed:', error );
 			throw recoveryError;
@@ -714,10 +725,10 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 				} );
 			} catch ( error ) {
 				if ( error instanceof LoggerError ) {
-					logger.reportError( error );
+					defaultLogger.reportError( error );
 				} else {
 					const loggerError = new LoggerError( __( 'Failed to configure site' ), error );
-					logger.reportError( loggerError );
+					defaultLogger.reportError( loggerError );
 				}
 			}
 		},

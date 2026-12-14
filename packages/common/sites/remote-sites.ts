@@ -96,12 +96,12 @@ export async function openLiveSite(
 	// whole site list. A saved record the provider can't open (it may be stale) falls through to
 	// the list.
 	const saved = ( await getRemoteSites( providerId ) ).find( matches );
-	if ( saved ) {
-		const access = await open( saved );
-		if ( access ) return access;
+	const access = saved && ( await open( saved ) );
+	if ( access ) {
+		return access;
 	}
-	const site = ( await listAccountSites( provider ) ).find( matches ) ?? saved;
-	if ( ! site ) {
+	const fresh = ( await listAccountSites( provider ) ).find( matches );
+	if ( ! fresh && ! saved ) {
 		throw new Error(
 			sprintf(
 				// translators: 1: a hosting provider, such as SSH, 2: a site's ID or URL
@@ -111,15 +111,18 @@ export async function openLiveSite(
 			)
 		);
 	}
-	if ( site === saved ) {
+	if ( ! fresh ) {
 		return undefined;
 	}
 	// A record saved before the provider described what opening needs, such as a WordPress.com
 	// site's `hostingFeatures`, gets the fresh one, so the next turn finds it without the list.
-	if ( saved?.localSiteId ) {
-		await rememberRemoteSite( providerId, saved.localSiteId, site ).catch( () => undefined );
-	}
-	return open( site );
+	const [ live ] = await Promise.all( [
+		open( fresh ),
+		saved?.localSiteId
+			? rememberRemoteSite( providerId, saved.localSiteId, fresh ).catch( () => undefined )
+			: undefined,
+	] );
+	return live;
 }
 
 export async function getSiteCreationVisibility(

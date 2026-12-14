@@ -8,7 +8,8 @@ import type { LiveSiteAccess, LiveSiteFiles, LiveSiteOpenOptions } from '../type
 
 /*
  * The agent changes an SSH site live with Studio's WP-CLI and the site's files, over one connection
- * that stays open after the turn for the next one. WordPress itself is read-only, since updates replace it, and wp-config.php with it.
+ * that stays open after the turn for the next one. WordPress itself is read-only, since updates
+ * replace it, and wp-config.php with it.
  */
 
 const posix = path.posix;

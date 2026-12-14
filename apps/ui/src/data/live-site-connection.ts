@@ -62,11 +62,13 @@ export function claimLiveSiteConnect( remoteSite: string, everyMs: number ): boo
 	return true;
 }
 
+function subscribe( listener: () => void ): () => void {
+	listeners.add( listener );
+	return () => listeners.delete( listener );
+}
+
 function useStoreValue< T >( read: () => T ): T {
-	return useSyncExternalStore( ( listener ) => {
-		listeners.add( listener );
-		return () => listeners.delete( listener );
-	}, read );
+	return useSyncExternalStore( subscribe, read );
 }
 
 /** Whether WordPress Studio is signing in to the live site's server. */

@@ -4,6 +4,7 @@ import { createReadStream, existsSync } from 'node:fs';
 import { lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
 import type { SshTarget } from './address';
@@ -413,11 +414,11 @@ function controlCommand(
 // The folder that holds the connections kept between processes: this user's alone, since a
 // connection in it runs commands on the server without signing in.
 async function keptConnectionsFolder(): Promise< string | undefined > {
-	const folder = path.join( os.tmpdir(), `studio-ssh-${ os.userInfo().uid }` );
+	const { uid } = os.userInfo();
+	const folder = path.join( os.tmpdir(), `studio-ssh-${ uid }` );
 	await mkdir( folder, { mode: 0o700 } ).catch( () => undefined );
 	const stats = await lstat( folder ).catch( () => undefined );
-	const own =
-		stats?.isDirectory() && stats.uid === os.userInfo().uid && ( stats.mode & 0o077 ) === 0;
+	const own = stats?.isDirectory() && stats.uid === uid && ( stats.mode & 0o077 ) === 0;
 	return own ? folder : undefined;
 }
 
@@ -450,10 +451,9 @@ async function openKept(
 		.slice( 0, 16 );
 	const control = path.join( folder, name );
 	const lock = `${ control }.lock`;
-	let announced = false;
 	const announce = () => {
-		if ( ! announced ) onConnecting?.();
-		announced = true;
+		onConnecting?.();
+		onConnecting = undefined;
 	};
 	const deadline = Date.now() + KEPT_LOCK_MS;
 	for (;;) {
@@ -477,7 +477,7 @@ async function openKept(
 			continue;
 		}
 		announce();
-		await new Promise( ( resolve ) => setTimeout( resolve, KEPT_LOCK_POLL_MS ) );
+		await sleep( KEPT_LOCK_POLL_MS );
 	}
 	try {
 		// A master that ended without removing its socket, which would keep a new one from listening.

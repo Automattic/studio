@@ -343,9 +343,7 @@ function SessionViewContent( {
 	// Any chat on the site may be signing in to it: they share the connection.
 	const connectingAhead = useLiveSiteSigningIn( liveRemoteSite );
 	const turnConnecting =
-		hasActiveRun && data?.entries.at( -1 )?.id === CONNECTING_ENTRY_ID && ownerSite
-			? ownerSite.id
-			: undefined;
+		hasActiveRun && data?.entries.at( -1 )?.id === CONNECTING_ENTRY_ID ? ownerSite?.id : undefined;
 	useEffect(
 		() => ( turnConnecting ? beginLiveSiteConnecting( turnConnecting ) : undefined ),
 		[ turnConnecting ]

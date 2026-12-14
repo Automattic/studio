@@ -301,18 +301,14 @@ async function runAgentSessionTurn(
 		const remoteSite = config.activeSite?.remoteSite;
 		if ( remoteSite && config.host.openLiveSite ) {
 			let connecting = false;
-			try {
-				live = await config.host.openLiveSite( remoteSite, {
+			live = await config.host
+				.openLiveSite( remoteSite, {
 					onConnecting: () => {
 						connecting = true;
 						config.onConnecting?.( true );
 					},
-				} );
-			} finally {
-				if ( connecting ) {
-					config.onConnecting?.( false );
-				}
-			}
+				} )
+				.finally( () => connecting && config.onConnecting?.( false ) );
 		}
 		session = await createStudioAgentSession( config, live, preview );
 		setActiveSession( session );

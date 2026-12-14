@@ -73,7 +73,9 @@ it( 'runs a turn on the site’s server and records it in the entries the Node r
 	expect( await readFile( path.join( root, 'wp-content/note.txt' ), 'utf8' ) ).toBe( 'hello' );
 	expect(
 		entries.map( ( entry ) =>
-			entry.type === 'message' ? entry.message.role : `${ entry.type }:${ entry.customType }`
+			entry.type === 'message'
+				? entry.message.role
+				: `${ entry.type }:${ ( entry as { customType?: string } ).customType }`
 		)
 	).toEqual( [
 		'custom_message:studio.turn_context',

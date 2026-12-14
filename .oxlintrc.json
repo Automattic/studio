@@ -1,6 +1,11 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
-	"plugins": [ "eslint", "typescript", "import", "react" ],
+	"plugins": [
+		"eslint",
+		"typescript",
+		"import",
+		"react"
+	],
 	"categories": {
 		"correctness": "off"
 	},
@@ -12,7 +17,14 @@
 	"options": {
 		"typeAware": true
 	},
-	"ignorePatterns": [ "**/__mocks__", "apps/cli/dist/", "dist/", "out/", "vendor/", "wp-files/" ],
+	"ignorePatterns": [
+		"**/__mocks__",
+		"apps/cli/dist/",
+		"dist/",
+		"out/",
+		"vendor/",
+		"wp-files/"
+	],
 	"rules": {
 		"constructor-super": "error",
 		"for-direction": "error",
@@ -141,7 +153,9 @@
 	},
 	"overrides": [
 		{
-			"files": [ "**/*.{ts,tsx,mts,cts}" ],
+			"files": [
+				"**/*.{ts,tsx,mts,cts}"
+			],
 			"rules": {
 				"constructor-super": "off",
 				"getter-return": "off",
@@ -166,14 +180,24 @@
 			}
 		},
 		{
-			"files": [ "**/*.ts", "src/tests/**/*.{ts,tsx}", "scripts/**/*.js", "scripts/**/*.cjs" ],
+			"files": [
+				"**/*.ts",
+				"src/tests/**/*.{ts,tsx}",
+				"scripts/**/*.js",
+				"scripts/**/*.cjs"
+			],
 			"rules": {
 				"typescript/no-require-imports": "off"
 			}
 		},
 		{
-			"files": [ "apps/cli/**/*.{ts,tsx}" ],
-			"excludeFiles": [ "apps/cli/vite.config*.ts", "apps/cli/vitest.config.ts" ],
+			"files": [
+				"apps/cli/**/*.{ts,tsx}"
+			],
+			"excludeFiles": [
+				"apps/cli/vite.config*.ts",
+				"apps/cli/vitest.config.ts"
+			],
 			"rules": {
 				"no-restricted-globals": [
 					"error",
@@ -189,7 +213,9 @@
 			}
 		},
 		{
-			"files": [ "scripts/**/*.mjs" ],
+			"files": [
+				"scripts/**/*.mjs"
+			],
 			"rules": {
 				"no-restricted-globals": [
 					"error",
@@ -205,14 +231,21 @@
 			}
 		},
 		{
-			"files": [ "apps/cli/**" ],
+			"files": [
+				"apps/cli/**"
+			],
 			"rules": {
 				"studio/no-module-level-translations": "off"
 			}
 		},
 		{
-			"files": [ "apps/**/*.{ts,tsx}" ],
-			"excludeFiles": [ "apps/**/tests/**", "apps/**/*.test.{ts,tsx}" ],
+			"files": [
+				"apps/**/*.{ts,tsx}"
+			],
+			"excludeFiles": [
+				"apps/**/tests/**",
+				"apps/**/*.test.{ts,tsx}"
+			],
 			"rules": {
 				"no-restricted-imports": [
 					"error",
@@ -249,7 +282,9 @@
 			}
 		},
 		{
-			"files": [ "apps/ui/src/**/*.{ts,tsx}" ],
+			"files": [
+				"apps/ui/src/**/*.{ts,tsx}"
+			],
 			"rules": {
 				"no-restricted-imports": [
 					"error",
@@ -269,7 +304,10 @@
 								"message": "Use the primitives in @studio/ds and the tokens in @studio/ds/theme."
 							},
 							{
-								"group": [ "@studio/agent/node", "@studio/agent/node/**" ],
+								"group": [
+									"@studio/agent/node",
+									"@studio/agent/node/**"
+								],
 								"message": "Apps that show the agent import its contract, @studio/agent/protocol, not the agent."
 							},
 							{
@@ -282,7 +320,10 @@
 								"message": "Surfaces read @studio/providers; its services run in the backends and the agent."
 							},
 							{
-								"group": [ "@base-ui/react", "@base-ui/react/**" ],
+								"group": [
+									"@base-ui/react",
+									"@base-ui/react/**"
+								],
 								"message": "Use the primitives in @studio/ds, and add one there when none fits."
 							}
 						]
@@ -297,19 +338,31 @@
 						},
 						"entries": [
 							{
-								"folders": [ "apps/ui/src/lib/*" ],
-								"importers": [ "apps/ui/src/*" ],
+								"folders": [
+									"apps/ui/src/lib/*"
+								],
+								"importers": [
+									"apps/ui/src/*"
+								],
 								"message": "Import from @/{folder}, its public entry."
 							},
 							{
-								"folders": [ "apps/ui/src/features/*" ],
-								"importers": [ "apps/ui/src/router", "apps/ui/src/app", "apps/ui/src/features/*" ],
+								"folders": [
+									"apps/ui/src/features/*"
+								],
+								"importers": [
+									"apps/ui/src/router",
+									"apps/ui/src/app",
+									"apps/ui/src/features/*"
+								],
 								"message": "Import from @/{folder}, its public entry."
 							}
 						],
 						"zones": [
 							{
-								"target": [ "apps/ui/src/lib" ],
+								"target": [
+									"apps/ui/src/lib"
+								],
 								"from": [
 									"apps/ui/src/features",
 									"apps/ui/src/data",
@@ -325,7 +378,9 @@
 									"apps/ui/src/main.tsx",
 									"apps/ui/src/main.local.tsx"
 								],
-								"from": [ "apps/ui/src/features" ],
+								"from": [
+									"apps/ui/src/features"
+								],
 								"message": "Only router/, app/ and other features import features."
 							}
 						]
@@ -334,7 +389,9 @@
 			}
 		},
 		{
-			"files": [ "apps/ui/src/lib/**/*.{ts,tsx}" ],
+			"files": [
+				"apps/ui/src/lib/**/*.{ts,tsx}"
+			],
 			"rules": {
 				"no-restricted-imports": [
 					"error",
@@ -354,7 +411,10 @@
 								"message": "Use the primitives in @studio/ds and the tokens in @studio/ds/theme."
 							},
 							{
-								"group": [ "@studio/agent/node", "@studio/agent/node/**" ],
+								"group": [
+									"@studio/agent/node",
+									"@studio/agent/node/**"
+								],
 								"message": "Apps that show the agent import its contract, @studio/agent/protocol, not the agent."
 							},
 							{
@@ -367,7 +427,9 @@
 								"message": "Surfaces read @studio/providers; its services run in the backends and the agent."
 							},
 							{
-								"group": [ "@tanstack/**" ],
+								"group": [
+									"@tanstack/**"
+								],
 								"message": "lib/ packages stay independent of app code."
 							}
 						]
@@ -376,7 +438,9 @@
 			}
 		},
 		{
-			"files": [ "packages/ds/**/*.{ts,tsx}" ],
+			"files": [
+				"packages/ds/**/*.{ts,tsx}"
+			],
 			"rules": {
 				"no-restricted-imports": [
 					"error",
@@ -396,11 +460,15 @@
 								"message": "Use the primitives in @studio/ds and the tokens in @studio/ds/theme."
 							},
 							{
-								"group": [ "@tanstack/**" ],
+								"group": [
+									"@tanstack/**"
+								],
 								"message": "@studio/ds stays independent of app code."
 							},
 							{
-								"group": [ "@studio/**" ],
+								"group": [
+									"@studio/**"
+								],
 								"message": "@studio/ds builds on no other workspace package."
 							}
 						]
@@ -412,7 +480,9 @@
 					{
 						"entries": [
 							{
-								"folders": [ "packages/ds/{primitives,theme,icons,hooks}" ],
+								"folders": [
+									"packages/ds/{primitives,theme,icons,hooks}"
+								],
 								"importers": [
 									"packages/ds/primitives",
 									"packages/ds/theme",
@@ -424,8 +494,12 @@
 						],
 						"zones": [
 							{
-								"target": [ "packages/ds" ],
-								"from": [ "apps" ],
+								"target": [
+									"packages/ds"
+								],
+								"from": [
+									"apps"
+								],
 								"message": "@studio/ds knows nothing about the apps."
 							}
 						]
@@ -434,14 +508,18 @@
 			}
 		},
 		{
-			"files": [ "packages/common/**/*.ts" ],
+			"files": [
+				"packages/common/**/*.ts"
+			],
 			"rules": {
 				"no-restricted-imports": [
 					"error",
 					{
 						"patterns": [
 							{
-								"group": [ "@studio/agent/**" ],
+								"group": [
+									"@studio/agent/**"
+								],
 								"message": "@studio/agent builds on common, not the reverse."
 							}
 						]
@@ -450,15 +528,21 @@
 			}
 		},
 		{
-			"files": [ "packages/common/**/*.ts" ],
-			"excludeFiles": [ "packages/common/**/tests/**" ],
+			"files": [
+				"packages/common/**/*.ts"
+			],
+			"excludeFiles": [
+				"packages/common/**/tests/**"
+			],
 			"rules": {
 				"no-restricted-imports": [
 					"error",
 					{
 						"patterns": [
 							{
-								"group": [ "@studio/agent/**" ],
+								"group": [
+									"@studio/agent/**"
+								],
 								"message": "@studio/agent builds on common, not the reverse."
 							},
 							{
@@ -476,15 +560,23 @@
 			}
 		},
 		{
-			"files": [ "packages/providers/**/*.ts" ],
-			"excludeFiles": [ "packages/providers/**/tests/**" ],
+			"files": [
+				"packages/providers/**/*.ts"
+			],
+			"excludeFiles": [
+				"packages/providers/**/tests/**"
+			],
 			"rules": {
 				"no-restricted-imports": [
 					"error",
 					{
 						"patterns": [
 							{
-								"group": [ "@studio/**", "cli/**", "src/**" ],
+								"group": [
+									"@studio/**",
+									"cli/**",
+									"src/**"
+								],
 								"message": "@studio/providers imports no other workspace package."
 							}
 						]
@@ -493,7 +585,9 @@
 			}
 		},
 		{
-			"files": [ "packages/providers/**/*.tsx" ],
+			"files": [
+				"packages/providers/**/*.tsx"
+			],
 			"rules": {
 				"no-restricted-imports": [
 					"error",
@@ -513,11 +607,20 @@
 								"message": "Use the primitives in @studio/ds and the tokens in @studio/ds/theme."
 							},
 							{
-								"group": [ "@base-ui/react", "@base-ui/react/**" ],
+								"group": [
+									"@base-ui/react",
+									"@base-ui/react/**"
+								],
 								"message": "Use the primitives in @studio/ds, and add one there when none fits."
 							},
 							{
-								"group": [ "@studio/**", "!@studio/ds", "!@studio/ds/**", "cli/**", "src/**" ],
+								"group": [
+									"@studio/**",
+									"!@studio/ds",
+									"!@studio/ds/**",
+									"cli/**",
+									"src/**"
+								],
 								"message": "Provider forms build on @studio/ds and no other workspace package."
 							}
 						]
@@ -564,7 +667,9 @@
 									"packages/providers/wpcom/sites/site.ts",
 									"packages/providers/ssh/address.ts"
 								],
-								"from": [ "packages/providers" ],
+								"from": [
+									"packages/providers"
+								],
 								"except": [
 									"packages/providers/index.ts",
 									"packages/providers/wpcom.ts",
@@ -591,11 +696,23 @@
 					{
 						"patterns": [
 							{
-								"group": [ "node:*", "fs", "fs/**", "path", "os", "child_process", "crypto" ],
+								"group": [
+									"node:*",
+									"fs",
+									"fs/**",
+									"path",
+									"os",
+									"child_process",
+									"crypto"
+								],
 								"message": "The @studio/providers entry is loaded in the browser; keep Node APIs out."
 							},
 							{
-								"group": [ "@studio/**", "cli/**", "src/**" ],
+								"group": [
+									"@studio/**",
+									"cli/**",
+									"src/**"
+								],
 								"message": "@studio/providers imports no other workspace package."
 							}
 						]
@@ -604,14 +721,19 @@
 			}
 		},
 		{
-			"files": [ "packages/agent/**/*.ts" ],
+			"files": [
+				"packages/agent/**/*.ts"
+			],
 			"rules": {
 				"no-restricted-imports": [
 					"error",
 					{
 						"patterns": [
 							{
-								"group": [ "cli/**", "src/**" ],
+								"group": [
+									"cli/**",
+									"src/**"
+								],
 								"message": "The agent never imports an app. Reach site operations through the host (node/host.ts)."
 							}
 						]
@@ -620,19 +742,35 @@
 			}
 		},
 		{
-			"files": [ "packages/agent/protocol/**/*.ts" ],
-			"excludeFiles": [ "packages/agent/protocol/**/*.test.ts" ],
+			"files": [
+				"packages/agent/protocol/**/*.ts"
+			],
+			"excludeFiles": [
+				"packages/agent/protocol/**/*.test.ts"
+			],
 			"rules": {
 				"no-restricted-imports": [
 					"error",
 					{
 						"patterns": [
 							{
-								"group": [ "node:*", "fs", "fs/**", "path", "os", "child_process", "crypto" ],
+								"group": [
+									"node:*",
+									"fs",
+									"fs/**",
+									"path",
+									"os",
+									"child_process",
+									"crypto"
+								],
 								"message": "protocol/ runs in the browser too; keep Node APIs in node/."
 							},
 							{
-								"group": [ "@studio/agent/node/**", "cli/**", "src/**" ],
+								"group": [
+									"@studio/agent/node/**",
+									"cli/**",
+									"src/**"
+								],
 								"message": "protocol/ depends on nothing but common, @studio/providers and @studio/ds."
 							},
 							{
@@ -650,8 +788,13 @@
 			}
 		},
 		{
-			"files": [ "packages/agent/core/**/*.ts", "packages/agent/browser/**/*.ts" ],
-			"excludeFiles": [ "packages/agent/**/*.test.ts" ],
+			"files": [
+				"packages/agent/core/**/*.ts",
+				"packages/agent/browser/**/*.ts"
+			],
+			"excludeFiles": [
+				"packages/agent/**/tests/**"
+			],
 			"rules": {
 				"no-restricted-imports": [
 					"error",
@@ -671,7 +814,10 @@
 								"message": "core/ and browser/ run in a browser; reach Node through the platform (core/platform.ts)."
 							},
 							{
-								"group": [ "@studio/agent/node", "@studio/agent/node/**" ],
+								"group": [
+									"@studio/agent/node",
+									"@studio/agent/node/**"
+								],
 								"message": "core/ and browser/ run in a browser; the Node runtime stays in node/."
 							},
 							{
@@ -689,7 +835,10 @@
 			}
 		},
 		{
-			"files": [ "apps/ui/**/*.test.{ts,tsx}", "packages/ds/**/*.test.{ts,tsx}" ],
+			"files": [
+				"apps/ui/**/*.test.{ts,tsx}",
+				"packages/ds/**/*.test.{ts,tsx}"
+			],
 			"rules": {
 				"jest-dom/prefer-to-have-value": "off"
 			}

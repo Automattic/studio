@@ -24,6 +24,17 @@ export function getEnvironmentLabel( site?: Remote ) {
 	}
 }
 
+export function getRemoteEditNotice( site?: Remote ) {
+	switch ( environment( site ) ) {
+		case 'staging':
+			return __( 'Edits apply directly to the staging site.' );
+		case 'development':
+			return __( 'Edits apply directly to the development site.' );
+		default:
+			return __( 'Edits here go live immediately.' );
+	}
+}
+
 export function getOpenRemoteLabel( site: Remote ) {
 	switch ( environment( site ) ) {
 		case 'staging':

@@ -10,8 +10,8 @@ import {
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import { Button, IconButton, Spinner, VisuallyHidden } from '@studio/ds';
-import { getEnvironmentLabel, siteAddress } from '@/data/site-environment';
-import { ArrowDownIcon, CloudIcon } from '@studio/ds/icons';
+import { getRemoteEditNotice } from '@/data/site-environment';
+import { ArrowDownIcon } from '@studio/ds/icons';
 import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
@@ -662,20 +662,12 @@ function SessionViewContent( {
 						dropTarget={ frameNode }
 						annotationSiteId={ annotationSiteId }
 						notice={ notice }
+						fallbackNotice={
+							showEmpty && effectiveEnvironment === 'live'
+								? { message: getRemoteEditNotice( ownerSite?.liveRemote?.site ) }
+								: undefined
+						}
 					/>
-					{ effectiveEnvironment === 'live' && ownerSite?.url && (
-						<div className={ styles.liveTarget }>
-							<CloudIcon aria-hidden="true" />
-							<span>
-								{ sprintf(
-									/* translators: 1: site environment, 2: site address. */
-									__( '%1$s · Edits apply directly to %2$s.' ),
-									getEnvironmentLabel( ownerSite.liveRemote?.site ) ?? __( 'Live' ),
-									siteAddress( ownerSite.url )
-								) }
-							</span>
-						</div>
-					) }
 				</div>
 			}
 			background={

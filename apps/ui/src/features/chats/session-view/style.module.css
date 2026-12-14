@@ -206,20 +206,3 @@
 	opacity: 0;
 	pointer-events: none;
 }
-
-.liveTarget {
-	display: flex;
-	gap: var( --space-1_5 );
-	align-items: center;
-	justify-content: center;
-	margin-block-start: var( --space-2 );
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
-	overflow-wrap: anywhere;
-}
-
-.liveTarget > svg {
-	flex: none;
-	width: var( --space-3_5 );
-	height: var( --space-3_5 );
-}

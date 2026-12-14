@@ -792,6 +792,15 @@ describe( 'Studio workspace', () => {
 		expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'hides the live site notice once the chat has messages', async () => {
+		setup( {
+			...withRemoteSite( [ { ...liveChat, entries: [ prompt( 'Existing prompt' ) ] } ] ),
+			path: '/sessions/live-chat',
+		} );
+		expect( await screen.findByText( 'Existing prompt' ) ).toBeVisible();
+		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'previews a live site’s chat at the site’s own address', async () => {
 		const { connector, history } = setup( withRemoteSite( [ liveChat ] ) );
 		await findComposer();
@@ -805,7 +814,7 @@ describe( 'Studio workspace', () => {
 			expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' )
 		);
 		expect( composer() ).toBeVisible();
-		expect( screen.getByText( 'Live · Edits apply directly to example.test.' ) ).toBeVisible();
+		expect( screen.getByText( 'Edits here go live immediately.' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Start site' } ) ).not.toBeInTheDocument();
 		expect( connector.startSite ).not.toHaveBeenCalled();

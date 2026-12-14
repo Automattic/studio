@@ -110,9 +110,7 @@ function SiteChoices( {
 						} }
 					/>
 				</div>
-			) : loading ? (
-				<Spinner aria-label={ __( 'Checking for local sites…' ) } />
-			) : multisite && ! copies.length ? (
+			) : ! loading && multisite && ! copies.length ? (
 				<p className={ styles.detail }>
 					{ __( 'WordPress Studio can’t pull a multisite network over SSH.' ) }
 				</p>

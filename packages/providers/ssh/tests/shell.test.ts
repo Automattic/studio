@@ -84,7 +84,9 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			const onConnecting = vi.fn();
 			const open = async () => ( await openSsh( site(), { keep: true, onConnecting } ) ).close();
 			await Promise.all( [ open(), open(), open() ] );
-			expect( calls().filter( ( call ) => call === 'ControlMaster=yes' ) ).toHaveLength( 1 );
+			// Counted in the whole log: calls made at once can share a line of it.
+			const log = readFileSync( path.join( server.dir, 'args.log' ), 'utf8' );
+			expect( log.match( /ControlMaster=yes/g ) ).toHaveLength( 1 );
 			// Each one waited for the sign-in.
 			expect( onConnecting ).toHaveBeenCalledTimes( 3 );
 			expect(

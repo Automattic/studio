@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { auditSeo } from '@studio/agent/node/seo-audit';
-import { openSite } from '@studio/agent/node/site-access';
+import { auditSeo } from '@studio/agent/core/seo-audit';
+import { openSite } from '@studio/agent/core/site-access';
 import { defineTool, READ_ONLY } from './define-tool';
 import { textResult } from './utils';
 

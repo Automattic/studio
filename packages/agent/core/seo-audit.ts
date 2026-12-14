@@ -9,7 +9,7 @@
  * data or rank tracking. Focus on structural fixes the user can apply.
  */
 
-import { sitePageUrl } from '@studio/agent/node/page-urls';
+import { sitePageUrl } from '@studio/agent/core/page-urls';
 import { fetchText, openPage, pageStatus } from '@studio/agent/node/pages';
 
 // ---------------------------------------------------------------------------

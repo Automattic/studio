@@ -7,11 +7,11 @@ import {
 	findDesignEntry,
 	loadDesignCatalog,
 	MAX_CHOSEN_LAYOUTS,
-} from '@studio/agent/node/design-catalog';
+} from '@studio/agent/core/design-catalog';
 import {
 	recordDesignTracksEvent,
 	type DesignTracksContext,
-} from '@studio/agent/node/design-tracks';
+} from '@studio/agent/core/design-tracks';
 import { defineTool, READ_ONLY } from './define-tool';
 import { textResult } from './utils';
 

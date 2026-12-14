@@ -1,4 +1,4 @@
-import { READ_ONLY, type ToolAnnotations } from '@studio/agent/node/tools/define-tool';
+import { READ_ONLY, type ToolAnnotations } from '@studio/agent/core/tools/define-tool';
 
 export interface FileToolPrompt {
 	promptSnippet: string;

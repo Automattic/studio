@@ -1,10 +1,10 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { annotateInBrowser } from '@studio/agent/node/inspector/inspector-inject';
-import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
+import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/core/page-urls';
 import { formatVisualAnnotationsPrompt } from '@studio/agent/protocol/visual-annotations';
-import { defineTool, LOCAL_CHANGE } from './define-tool';
-import { textResult } from './utils';
+import { defineTool, LOCAL_CHANGE } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
 
 export const openAnnotationBrowserTool = defineTool(
 	'open_annotation_browser',

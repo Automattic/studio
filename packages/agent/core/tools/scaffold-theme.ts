@@ -3,7 +3,7 @@ import path from 'node:path';
 import { downloadThemeFonts } from '@studio/common/lib/theme-fonts';
 import { parseDesignMd, ThemeJson, themeJsonFromDesign } from '@studio/design-md';
 import { Type } from 'typebox';
-import { openSite, runSiteWpCli, type SiteAccess } from '@studio/agent/node/site-access';
+import { openSite, runSiteWpCli, type SiteAccess } from '@studio/agent/core/site-access';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { textResult } from './utils';
 

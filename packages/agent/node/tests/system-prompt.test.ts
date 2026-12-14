@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { loadSkills } from '@studio/agent/node/skills';
-import { buildSystemPrompt } from '@studio/agent/node/system-prompt';
+import { loadSkills } from '@studio/agent/core/skills';
+import { buildSystemPrompt } from '@studio/agent/core/system-prompt';
 import { resolveStudioTools, type StudioToolsOptions } from '@studio/agent/node/tools';
 import { createFakeHost } from './fake-host';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 
 function extractReferencedSkillNames( prompt: string ): string[] {
 	return [

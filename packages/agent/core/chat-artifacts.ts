@@ -7,7 +7,7 @@ import {
 	type StudioChatArtifactWidgetDraft,
 } from '@studio/agent/protocol/chat-artifacts';
 import type { AgentToolResult } from '@earendil-works/pi-agent-core';
-import type { StudioAgentHost, StudioAgentUi } from '@studio/agent/node/host';
+import type { StudioAgentHost, StudioAgentUi } from '@studio/agent/core/host';
 
 export async function emitChatArtifactWidgets(
 	ui: StudioAgentUi,

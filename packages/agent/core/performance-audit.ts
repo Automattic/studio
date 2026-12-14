@@ -5,7 +5,7 @@
  * composition metrics via the native Performance API and PerformanceObserver.
  */
 
-import { sitePageUrl } from '@studio/agent/node/page-urls';
+import { sitePageUrl } from '@studio/agent/core/page-urls';
 import { openPage, type PageSignIn } from '@studio/agent/node/pages';
 
 // ---------------------------------------------------------------------------

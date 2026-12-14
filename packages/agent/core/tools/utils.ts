@@ -1,5 +1,5 @@
 import { formatRemoteSite } from '@studio/providers';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 // A remote site as a person knows it: its name and address when the local site is connected
 // to it, else what the caller named.

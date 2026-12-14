@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
-import { parseWebUrl } from '@studio/agent/node/page-urls';
+import { parseWebUrl } from '@studio/agent/core/page-urls';
 import type { Page, Response } from 'playwright';
 
 export interface PageOptions {

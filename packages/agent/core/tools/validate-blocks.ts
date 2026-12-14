@@ -1,8 +1,8 @@
 import { Type } from 'typebox';
-import { validateHtmlBlockPolicy } from '@studio/agent/node/block-content-policy';
-import { validateBlocks, type ValidationReportBase } from '@studio/agent/node/block-validator';
-import { openSite } from '@studio/agent/node/site-access';
-import { generateUnifiedPatch } from '@studio/agent/node/unified-patch';
+import { validateHtmlBlockPolicy } from '@studio/agent/core/block-content-policy';
+import { validateBlocks, type ValidationReportBase } from '@studio/agent/core/block-validator';
+import { openSite } from '@studio/agent/core/site-access';
+import { generateUnifiedPatch } from '@studio/agent/core/unified-patch';
 import { defineTool, LOCAL_OVERWRITE } from './define-tool';
 import { textResult } from './utils';
 

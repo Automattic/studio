@@ -1,8 +1,8 @@
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { bindTool, type ToolResult } from '@studio/agent/node/tools/define-tool';
-import { createPresentDesignOptionsTool } from '@studio/agent/node/tools/present-design-options';
+import { bindTool, type ToolResult } from '@studio/agent/core/tools/define-tool';
+import { createPresentDesignOptionsTool } from '@studio/agent/core/tools/present-design-options';
 import { createFakeHost } from './fake-host';
 import type { LiveSiteAccess } from '@studio/providers';
 
@@ -17,7 +17,7 @@ const { captureScreenshotBuffer } = vi.hoisted( () => ( {
 		} )
 	),
 } ) );
-vi.mock( '@studio/agent/node/tools/screenshot-helpers', () => ( {
+vi.mock( '@studio/agent/core/tools/screenshot-helpers', () => ( {
 	captureScreenshotBuffer,
 	saveScreenshotFile: async () => ( { path: '/tmp/design-options.jpg' } ),
 } ) );

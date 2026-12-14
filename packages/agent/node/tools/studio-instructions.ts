@@ -1,10 +1,10 @@
 import { readSkillsForAgent } from '@studio/common/lib/global-skills';
 import { Type } from 'typebox';
-import { loadSkills } from '@studio/agent/node/skills';
-import { buildSystemPrompt } from '@studio/agent/node/system-prompt';
-import { defineTool, READ_ONLY, type AnyStudioAgentTool } from './define-tool';
-import { renderSkill, renderUserSkill, selectUserSkills } from './skill';
-import { textResult } from './utils';
+import { loadSkills } from '@studio/agent/core/skills';
+import { buildSystemPrompt } from '@studio/agent/core/system-prompt';
+import { defineTool, READ_ONLY, type AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
+import { renderSkill, renderUserSkill, selectUserSkills } from '@studio/agent/core/tools/skill';
+import { textResult } from '@studio/agent/core/tools/utils';
 
 // The skills the agent's app offers and loads itself, such as the ones an MCP server serves to
 // an app with the Skills extension: studio_instructions leaves them to the app.

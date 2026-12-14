@@ -1,6 +1,6 @@
 import { Type } from 'typebox';
 import { defineTool, READ_ONLY, type StudioToolDefinition } from './define-tool';
-import type { AskUserQuestion } from '@studio/agent/node/types';
+import type { AskUserQuestion } from '@studio/agent/core/types';
 
 // Factory because the tool closes over `onAskUser` (the active AiChatUI
 // instance), same pattern as `wpcom-request.ts` closing over token + siteId.

@@ -1,8 +1,8 @@
 import { __ } from '@wordpress/i18n';
 import path from 'node:path';
 import { Type } from 'typebox';
-import { checkPageUrl, isStudioSiteUrl, sitePageUrl } from '@studio/agent/node/page-urls';
-import { openSite, openSiteOf, type SiteAccess } from '@studio/agent/node/site-access';
+import { checkPageUrl, isStudioSiteUrl, sitePageUrl } from '@studio/agent/core/page-urls';
+import { openSite, openSiteOf, type SiteAccess } from '@studio/agent/core/site-access';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import {
 	browserCheckWarning,

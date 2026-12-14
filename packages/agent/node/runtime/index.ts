@@ -33,25 +33,25 @@ import { type UserSkill } from '@studio/common/lib/user-skills';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { type TSchema } from 'typebox';
-import { withDesignSystemPreview } from '@studio/agent/node/chat-artifacts';
-import { getFileToolPrompt } from '@studio/agent/node/file-tool-prompts';
+import { withDesignSystemPreview } from '@studio/agent/core/chat-artifacts';
+import { getFileToolPrompt } from '@studio/agent/core/file-tool-prompts';
 import { readGlobalInstructions } from '@studio/agent/node/global-instructions';
-import { createConnectionStream } from '@studio/agent/node/models';
+import { createConnectionStream } from '@studio/agent/core/models';
 import {
 	getPendingWork,
 	runWithPendingWork,
 	type PendingWork,
-} from '@studio/agent/node/pending-work';
-import { createResultNotes } from '@studio/agent/node/result-notes';
+} from '@studio/agent/core/pending-work';
+import { createResultNotes } from '@studio/agent/core/result-notes';
 import { createLiveFileTools } from '@studio/agent/node/runtime/live-file-tools';
-import { findActiveSiteDesign } from '@studio/agent/node/site-selection';
+import { findActiveSiteDesign } from '@studio/agent/core/site-selection';
 import { readSiteFacts } from '@studio/agent/node/site-facts';
 import {
 	buildSystemPrompt,
 	buildTurnContext,
 	type ToolPromptContribution,
-} from '@studio/agent/node/system-prompt';
-import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
+} from '@studio/agent/core/system-prompt';
+import { assertToolCallAllowed } from '@studio/agent/core/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import {
 	findLastAssistant,
@@ -60,9 +60,9 @@ import {
 	MAX_EMPTY_STOP_CONTINUES,
 } from '@studio/agent/protocol/session-events';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
-import type { StudioAgentHost } from '@studio/agent/node/host';
-import type { AnyStudioAgentTool } from '@studio/agent/node/tools/define-tool';
-import type { AskUserHandler, SiteInfo } from '@studio/agent/node/types';
+import type { StudioAgentHost } from '@studio/agent/core/host';
+import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
+import type { AskUserHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 

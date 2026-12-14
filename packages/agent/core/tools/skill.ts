@@ -1,7 +1,7 @@
 import { readUserSkillInstructions, type UserSkill } from '@studio/common/lib/user-skills';
 import { Type } from 'typebox';
-import { renderDesignCatalogIndex } from '@studio/agent/node/design-catalog';
-import { findSkill, loadSkills } from '@studio/agent/node/skills';
+import { renderDesignCatalogIndex } from '@studio/agent/core/design-catalog';
+import { findSkill, loadSkills } from '@studio/agent/core/skills';
 import { defineTool, READ_ONLY, type StudioToolDefinition } from './define-tool';
 import type { ToolResultSkill } from '@studio/agent/protocol/tools';
 

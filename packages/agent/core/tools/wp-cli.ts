@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
-import { openSite } from '@studio/agent/node/site-access';
+import { openSite } from '@studio/agent/core/site-access';
 import { getUnsupportedWpCliPostContentMessage } from './wp-cli-post-content';
 import type { LiveSiteAccess } from '@studio/providers';
 

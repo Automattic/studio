@@ -1,5 +1,5 @@
 import type { SiteInfo } from './types';
-import type { ImageGenerator } from '@studio/agent/node/image-generation';
+import type { ImageGenerator } from '@studio/agent/core/image-generation';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { SiteListItem } from '@studio/common/lib/cli-events';
 import type { StudioFeedback } from '@studio/common/lib/feedback';

@@ -1,6 +1,6 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { HostSite, StudioAgentHost, WpCliOutput } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost, WpCliOutput } from '@studio/agent/core/host';
 import type { PageSignIn } from '@studio/agent/node/pages';
 import type { LiveSiteAccess } from '@studio/providers';
 

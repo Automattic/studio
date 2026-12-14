@@ -4,13 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { Type } from 'typebox';
-import { renderDesignBoard } from '@studio/agent/node/design-board';
-import { DESIGN_OPTIONS } from '@studio/agent/node/design-catalog';
-import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
+import { renderDesignBoard } from '@studio/agent/core/design-board';
+import { DESIGN_OPTIONS } from '@studio/agent/core/design-catalog';
+import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/core/page-urls';
 import {
 	recordDesignTracksEvent,
 	type DesignTracksContext,
-} from '@studio/agent/node/design-tracks';
+} from '@studio/agent/core/design-tracks';
 import { defineTool, LOCAL_CHANGE, type ToolResult } from './define-tool';
 import {
 	captureScreenshotBuffer,
@@ -18,8 +18,8 @@ import {
 	type ScreenshotFormat,
 } from './screenshot-helpers';
 import { textResult } from './utils';
-import type { StudioAgentHost } from '@studio/agent/node/host';
-import type { AskUserQuestion } from '@studio/agent/node/types';
+import type { StudioAgentHost } from '@studio/agent/core/host';
+import type { AskUserQuestion } from '@studio/agent/core/types';
 
 const PREVIEW_VIEWPORT = { width: 1200, height: 900 } as const;
 

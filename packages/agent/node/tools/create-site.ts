@@ -7,9 +7,9 @@ import { __ } from '@wordpress/i18n';
 import os from 'node:os';
 import path from 'node:path';
 import { Type } from 'typebox';
-import { defineTool, LOCAL_CHANGE } from './define-tool';
+import { defineTool, LOCAL_CHANGE } from '@studio/agent/core/tools/define-tool';
 import { readSiteFacts } from '../site-facts';
-import { textResult } from './utils';
+import { textResult } from '@studio/agent/core/tools/utils';
 
 function defaultFolder( sitesRoot: string, name: string ): string {
 	const slug = name

@@ -1,4 +1,4 @@
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 import type {
 	TracksAiIdentity,
 	TracksEventName,

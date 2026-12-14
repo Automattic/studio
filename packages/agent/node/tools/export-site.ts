@@ -1,8 +1,8 @@
 import { __ } from '@wordpress/i18n';
 import path from 'node:path';
 import { Type } from 'typebox';
-import { defineTool, LOCAL_OVERWRITE } from './define-tool';
-import { textResult } from './utils';
+import { defineTool, LOCAL_OVERWRITE } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
 
 export const exportSiteTool = defineTool(
 	'site_export',

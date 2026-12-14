@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
+import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/core/page-urls';
 import { openPage, pageBrowserCheck } from '@studio/agent/node/pages';
 import { defineTool, REMOTE_READ } from './define-tool';
 import {

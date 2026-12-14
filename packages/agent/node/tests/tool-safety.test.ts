@@ -6,7 +6,7 @@ import {
 	getPayloadLimitViolation,
 	getSettingsAccessRefusal,
 	STUDIO_FILE_TOOL_MAX_BYTES,
-} from '@studio/agent/node/tool-safety';
+} from '@studio/agent/core/tool-safety';
 
 const big = 'x'.repeat( STUDIO_FILE_TOOL_MAX_BYTES + 1 );
 const half = 'x'.repeat( Math.ceil( STUDIO_FILE_TOOL_MAX_BYTES / 2 ) );

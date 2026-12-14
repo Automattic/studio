@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openPage, pageBrowserCheck, pageStatus, type PageSignIn } from '@studio/agent/node/pages';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { Page } from 'playwright';
 
 /**

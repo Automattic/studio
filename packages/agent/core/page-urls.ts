@@ -1,5 +1,5 @@
 import { BlockList, isIP } from 'node:net';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 
 // Loopback, private, link-local and shared address ranges: other software on
 // this machine or its network, which the browser tools only reach for a Studio site.

@@ -5,8 +5,8 @@ import {
 	composeImagePrompt,
 	IMAGE_ASPECT_RATIOS,
 	IMAGE_STYLES,
-} from '@studio/agent/node/image-generation';
-import { openSiteOf, runSiteWpCli, type SiteAccess } from '@studio/agent/node/site-access';
+} from '@studio/agent/core/image-generation';
+import { openSiteOf, runSiteWpCli, type SiteAccess } from '@studio/agent/core/site-access';
 import { defineTool, REMOTE_CHANGE } from './define-tool';
 import { textResult } from './utils';
 import type { GenerateImageResult } from '@studio/providers';

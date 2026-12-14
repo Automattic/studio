@@ -1,6 +1,6 @@
-import { sitePageUrl } from '@studio/agent/node/page-urls';
+import { sitePageUrl } from '@studio/agent/core/page-urls';
 import { openPage, type PageSignIn } from '@studio/agent/node/pages';
-import { withTimeout } from '@studio/agent/node/tools/utils';
+import { withTimeout } from '@studio/agent/core/tools/utils';
 import type { Page } from 'playwright';
 
 const BLOCK_EVALUATION_TIMEOUT_MS = 60_000;

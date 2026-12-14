@@ -5,6 +5,7 @@ import { createRoute, Outlet, useNavigate, useRouterState } from '@tanstack/reac
 import { __, isRTL } from '@wordpress/i18n';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
+import { useSyncActivityEvents } from '@/data/queries/use-sync-site';
 import {
 	useInlineEndControlsInset,
 	WindowControlsCornerContext,
@@ -596,6 +597,7 @@ function DashboardLayout() {
 	}, [] );
 	return (
 		<PanelCommandContext.Provider value={ panelCommand }>
+			<SyncActivityEvents />
 			<CloseSitePanelContext.Provider value={ closeSitePanel }>
 				<WorkspaceLayoutTracksContext.Provider value={ runLayoutTransition }>
 					{ content }
@@ -603,6 +605,11 @@ function DashboardLayout() {
 			</CloseSitePanelContext.Provider>
 		</PanelCommandContext.Provider>
 	);
+}
+
+function SyncActivityEvents() {
+	useSyncActivityEvents();
+	return null;
 }
 
 export const dashboardLayoutRoute = createRoute( {

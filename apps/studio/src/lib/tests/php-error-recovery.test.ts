@@ -230,31 +230,41 @@ describe( 'error recovery re-bind', () => {
 			const dir = fs.mkdtempSync( nodePath.join( os.tmpdir(), 'php-recovery-rebind-' ) );
 			const file = nodePath.join( dir, 'test.php' );
 			fs.writeFileSync( file, '<?php // broken' );
-			const blocker = net.createServer();
+			const port = 0;
+			const listen = vi.spyOn( http.Server.prototype, 'listen' );
 			const unhandledRejection = vi.fn();
 			process.on( 'unhandledRejection', unhandledRejection );
 			const logError = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 			const logInfo = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
 			const onRecoveryStateChange = vi.fn();
-			const startSite = vi.fn( async () => {} );
+			const startSite = vi
+				.fn( async () => {} )
+				.mockRejectedValueOnce( new Error( 'PHP failed to start' ) );
 
 			try {
-				const port = await startRecoveryOnFreePort( ( port ) =>
-					startErrorRecovery(
-						{ id, port, path: dir },
-						'Fatal error: boom',
-						() => ( { stderr: [ 'PHP Fatal error: still broken' ] } ),
-						() => startSite(),
-						onRecoveryStateChange
-					)
+				await startErrorRecovery(
+					{ id, port, path: dir },
+					'Fatal error: boom',
+					() => ( { stderr: [ 'PHP Fatal error: still broken' ] } ),
+					startSite,
+					onRecoveryStateChange
 				);
-				startSite.mockImplementationOnce( async () => {
-					await new Promise< void >( ( resolve, reject ) => {
-						blocker.once( 'error', reject );
-						blocker.listen( port, resolve );
-					} );
-					throw new Error( 'PHP failed to start' );
-				} );
+
+				// Another worker can claim a released port before a real blocker does.
+				// Simulate only the busy binds and let the OS pick a port for successful ones.
+				listen.mockClear();
+				const recoveryDuringBusyBinds: boolean[] = [];
+				function failBind( this: http.Server ) {
+					recoveryDuringBusyBinds.push( isInErrorRecovery( id ) );
+					const error = Object.assign( new Error( 'Address in use' ), { code: 'EADDRINUSE' } );
+					process.nextTick( () => this.emit( 'error', error ) );
+					return this;
+				}
+				if ( releasePort ) {
+					listen.mockImplementationOnce( failBind );
+				} else {
+					listen.mockImplementation( failBind );
+				}
 
 				// Wait for polling handles for both the directory and its PHP file.
 				const waitForFileWatcher = () =>
@@ -269,24 +279,22 @@ describe( 'error recovery re-bind', () => {
 				fs.writeFileSync( file, '<?php // still broken' );
 				const bindRetryMessage = `[PHP Recovery - ${ id }] Port ${ port } still in use; retrying recovery bind`;
 				await vi.waitFor(
-					() => {
-						if ( ! unhandledRejection.mock.calls.length ) {
-							expect( logInfo ).toHaveBeenCalledWith( bindRetryMessage );
-						}
-					},
-					{ timeout: 6000 }
+					() => expect( onRecoveryStateChange ).toHaveBeenCalledWith( releasePort ),
+					{ timeout: 8000 }
 				);
-				expect( unhandledRejection ).not.toHaveBeenCalled();
-				expect( blocker.listening ).toBe( true );
-				expect( isInErrorRecovery( id ) ).toBe( false );
-
+				expect( onRecoveryStateChange ).toHaveBeenCalledTimes( 1 );
+				expect( recoveryDuringBusyBinds ).not.toContain( true );
+				expect( listen ).toHaveBeenCalledTimes( releasePort ? 2 : 5 );
 				if ( releasePort ) {
-					await new Promise< void >( ( resolve ) => blocker.close( () => resolve() ) );
-					await vi.waitFor( () => expect( onRecoveryStateChange ).toHaveBeenCalledWith( true ) );
 					expect( isInErrorRecovery( id ) ).toBe( true );
+					expect( logInfo ).toHaveBeenCalledWith( bindRetryMessage );
+					const server = listen.mock.contexts[ 1 ] as http.Server;
+					const address = server.address() as AddressInfo;
 					nock.enableNetConnect( '127.0.0.1' );
 					try {
-						expect( ( await httpGet( port ) ).body ).toContain( 'PHP Fatal error: still broken' );
+						expect( ( await httpGet( address.port ) ).body ).toContain(
+							'PHP Fatal error: still broken'
+						);
 					} finally {
 						nock.disableNetConnect();
 						nock.enableNetConnect( 'raw.githubusercontent.com' );
@@ -299,9 +307,6 @@ describe( 'error recovery re-bind', () => {
 						timeout: 6000,
 					} );
 				} else {
-					await vi.waitFor( () => expect( onRecoveryStateChange ).toHaveBeenCalledWith( false ), {
-						timeout: 3000,
-					} );
 					expect( logError ).toHaveBeenCalledExactlyOnceWith(
 						`[PHP Recovery - ${ id }] Failed to restart recovery on port ${ port }:`,
 						expect.objectContaining( { code: 'EADDRINUSE' } )
@@ -309,16 +314,13 @@ describe( 'error recovery re-bind', () => {
 					expect(
 						logInfo.mock.calls.filter( ( [ message ] ) => message === bindRetryMessage )
 					).toHaveLength( 4 );
-					expect( onRecoveryStateChange ).toHaveBeenCalledTimes( 1 );
 					expect( isInErrorRecovery( id ) ).toBe( false );
 					expect( activeHandleNames() ).not.toContain( 'StatWatcher' );
 				}
 				expect( unhandledRejection ).not.toHaveBeenCalled();
 			} finally {
 				await stopErrorRecovery( id );
-				if ( blocker.listening ) {
-					await new Promise< void >( ( resolve ) => blocker.close( () => resolve() ) );
-				}
+				listen.mockRestore();
 				fs.rmSync( dir, { recursive: true, force: true } );
 				process.off( 'unhandledRejection', unhandledRejection );
 				logError.mockRestore();

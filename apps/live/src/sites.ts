@@ -3,6 +3,7 @@ import {
 	deletePreview,
 	fetchSyncableSites,
 	listPreviews,
+	wpcomClient,
 	type SyncSite,
 } from '@studio/providers/wpcom/browser';
 import { edgeTicket } from './service';
@@ -72,6 +73,8 @@ export async function listSites( token: string ): Promise< LiveSite[] > {
 
 export type CreateSiteStatus = 'uploading' | 'creating' | 'finishing';
 
+const LIST_ATTEMPTS = 10;
+
 /**
  * Makes a site: a preview WordPress.com builds from the starter archive the app ships. The archive
  * goes up through the edge Worker, since WordPress.com takes browser uploads from Studio's own
@@ -113,13 +116,24 @@ export async function createSite(
 		{ name, originId: `${ ORIGIN_PREFIX }${ crypto.randomUUID() }` },
 		( { phase } ) => onStatus( phase === 'finishing' ? 'finishing' : 'creating' )
 	);
-	const site = ( await listSites( token ) ).find( ( item ) => item.id === preview.id );
-	if ( ! site ) {
-		throw new Error(
-			'The site was made, but WordPress.com doesn’t list it yet. Reload in a moment.'
-		);
+	// The site's title is the starter's until it gets its own.
+	await wpcomClient( token )
+		.req.post( { path: `/sites/${ preview.id }/settings`, apiVersion: '1.4' }, { blogname: name } )
+		.catch( () => undefined );
+	// WordPress.com lists a new site a moment before it says the account manages it.
+	for ( let attempt = 0; ; attempt++ ) {
+		const site = ( await listSites( token ) ).find( ( item ) => item.id === preview.id );
+		const last = attempt >= LIST_ATTEMPTS;
+		if ( site && ( site.syncSupport !== 'missing-permissions' || last ) ) {
+			return site;
+		}
+		if ( last ) {
+			throw new Error(
+				'The site was made, but WordPress.com doesn’t list it yet. Reload in a moment.'
+			);
+		}
+		await new Promise( ( resolve ) => setTimeout( resolve, 2000 ) );
 	}
-	return site;
 }
 
 // Discards a preview made here: WordPress.com deletes the site.

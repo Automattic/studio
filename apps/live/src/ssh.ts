@@ -86,7 +86,17 @@ export async function openSite(
 	const publicKey = new Uint8Array( await crypto.subtle.exportKey( 'raw', key.publicKey ) );
 	// One of the account's keys by its label, so each browser has its own.
 	const label = `WordPress Studio (${ sshPublicKey( publicKey ).slice( -8 ) })`;
-	const address = await attachSiteSshKey( token, site.id, sshPublicKey( publicKey ), label );
+	const address = await attachSiteSshKey( token, site.id, sshPublicKey( publicKey ), label ).catch(
+		( error ) => {
+			// A site that isn't launched has no server access on WordPress.com yet.
+			if ( error?.code === 'rest_cannot_view' || error?.error === 'rest_cannot_view' ) {
+				throw new Error(
+					'Studio Code can’t reach this site’s server yet: for now WordPress.com gives that access to launched sites only.'
+				);
+			}
+			throw error;
+		}
+	);
 	if ( ! address ) {
 		return undefined;
 	}

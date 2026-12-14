@@ -53,6 +53,15 @@ const WAPUU_SCORE_STORAGE_KEY = 'studio-live-wapuu-score';
 const TOUR = 'tour';
 // A chat another browser is running, as a run of this app that it can't stop or steer.
 const ELSEWHERE = 'elsewhere:';
+const REMOVED_SITES = 'studio-live:removed-sites';
+
+function removedSites(): number[] {
+	try {
+		return JSON.parse( localStorage.getItem( REMOVED_SITES ) ?? '[]' );
+	} catch {
+		return [];
+	}
+}
 
 interface LiveConnectorOptions {
 	// What the page serves besides its code: Studio's WP-CLI, and the archive new sites start from.
@@ -233,6 +242,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			const site = findSite( siteId );
 			if ( site ) {
 				await removeSite( token(), site );
+				localStorage.setItem( REMOVED_SITES, JSON.stringify( [ ...removedSites(), site.id ] ) );
 			}
 		},
 		async signInLivePreview( siteId ) {
@@ -315,7 +325,14 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			if ( provider !== 'wpcom' || ! readSignIn() ) {
 				return [];
 			}
-			sites = await listSites( token() );
+			// WordPress.com lists a removed site for a while after it is discarded.
+			const removed = removedSites();
+			const listed = await listSites( token() );
+			localStorage.setItem(
+				REMOVED_SITES,
+				JSON.stringify( removed.filter( ( id ) => listed.some( ( site ) => site.id === id ) ) )
+			);
+			sites = listed.filter( ( site ) => ! removed.includes( site.id ) );
 			return sites;
 		},
 		connectRemoteSite: local( 'connectRemoteSite' ),

@@ -76,7 +76,7 @@ describe( 'removeUnusedPhpBuilds', () => {
 		vi.unstubAllEnvs();
 	} );
 
-	it( 'removes builds that are neither current nor used in the last 30 days', async () => {
+	it( 'removes builds that are neither current nor used in the last 30 days, and leftovers', async () => {
 		const configDir = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-php-bin-' ) );
 		vi.stubEnv( 'DEV_CONFIG_DIR', configDir );
 		const root = path.join( configDir, 'php-bin' );
@@ -93,6 +93,8 @@ describe( 'removeUnusedPhpBuilds', () => {
 		fs.utimesSync( path.join( root, 'php' ), old, old );
 		// Another Studio version still uses this one.
 		fs.utimesSync( path.join( root, '8.4.2-studio-1' ), new Date(), new Date() );
+		// Left by an earlier removal that Windows interrupted.
+		fs.mkdirSync( path.join( root, '8.4.0-studio-1.removing-123' ) );
 
 		expect( await removeUnusedPhpBuilds.needsToRun() ).toBe( true );
 		await removeUnusedPhpBuilds.run();

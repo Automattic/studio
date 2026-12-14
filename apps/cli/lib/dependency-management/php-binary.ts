@@ -37,6 +37,7 @@ export async function ensurePhpBinaryAvailable(
 }
 
 const UNUSED_PHP_BUILD_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const REMOVING_SUFFIX = '.removing-';
 
 // Every PHP update installs a new build next to the old ones. Anything in php-bin that isn't
 // one of this version's builds and hasn't been used for 30 days goes: older builds, earlier
@@ -60,6 +61,9 @@ function getUnusedPhpBuilds(): string[] {
 		.filter( ( entry ) => ! current.has( entry ) )
 		.map( ( entry ) => path.join( root, entry ) )
 		.filter( ( entryPath ) => {
+			if ( entryPath.includes( REMOVING_SUFFIX ) ) {
+				return true;
+			}
 			try {
 				return now - fs.lstatSync( entryPath ).mtimeMs > UNUSED_PHP_BUILD_AGE_MS;
 			} catch {
@@ -72,12 +76,15 @@ export const removeUnusedPhpBuilds: StartupTask = {
 	needsToRun: async () => getUnusedPhpBuilds().length > 0,
 	run: async () => {
 		for ( const build of getUnusedPhpBuilds() ) {
-			// Renaming first leaves a build a running PHP still holds untouched: Windows refuses
-			// to rename a folder with an open file. A renamed build is removed on a later start
-			// if this removal fails.
-			const removing = `${ build }.removing-${ process.pid }`;
+			// Renamed first, so a half-removed build never looks installed. Windows keeps the
+			// files a running PHP holds, and the next start removes what is left.
+			const removing = build.includes( REMOVING_SUFFIX )
+				? build
+				: `${ build }${ REMOVING_SUFFIX }${ process.pid }`;
 			try {
-				fs.renameSync( build, removing );
+				if ( removing !== build ) {
+					fs.renameSync( build, removing );
+				}
 				await fs.promises.rm( removing, { recursive: true, force: true } );
 			} catch {
 				// In use, or another process got to it first.

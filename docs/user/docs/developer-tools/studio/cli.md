@@ -481,7 +481,7 @@ studio export /path/to/backup.zip
 studio export /path/to/database.sql --mode db
 ```
 
-Exports can be `.zip` or `.tar.gz`. Database-only exports can also be `.sql`. Use `--mode content` to export only the site content.
+Exports can be `.zip` or `.tar.gz`. Database-only exports can also be `.sql`. Use `--mode content` to export only the site content. Use `--mode blueprint` to export a `.zip` Blueprint anyone can start a site from in WordPress Studio: the published content, the active theme and the media, without users, comments or settings.
 
 Before `studio import` or `studio pull` changes the site, it saves a **Before import** or **Before pull** [checkpoint](#save-and-restore-checkpoints) of it, unless automatic checkpoints are turned off or the site hasn’t changed since its latest checkpoint. If the checkpoint can’t be saved, the command stops without changing the site.
 

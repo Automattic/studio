@@ -93,7 +93,11 @@ const parities: Parity[] = [
 	{ tool: listSitesTool, register: registerSiteList, leftOut: { format: TERMINAL_OUTPUT } },
 	{ tool: getSiteInfoTool, register: registerSiteStatus, leftOut: { format: TERMINAL_OUTPUT } },
 	{ tool: importSiteTool, register: registerImport },
-	{ tool: exportSiteTool, register: registerExport, leftOut: { 'mode=content': NOT_YET } },
+	{
+		tool: exportSiteTool,
+		register: registerExport,
+		leftOut: { 'mode=content': NOT_YET, 'mode=blueprint': NOT_YET },
+	},
 	{
 		tool: pushSiteTool,
 		register: registerPush,

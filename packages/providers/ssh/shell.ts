@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { __, sprintf } from '@wordpress/i18n';
@@ -352,12 +352,12 @@ export async function runSsh(
  */
 async function openShared(
 	target: SshHost,
-	acceptNewHostKey: boolean
+	acceptNewHostKey: boolean,
+	control = path.join( os.tmpdir(), `studio-ssh-${ randomBytes( 6 ).toString( 'hex' ) }` )
 ): Promise< string | undefined > {
 	if ( process.platform === 'win32' ) {
 		return undefined;
 	}
-	const control = path.join( os.tmpdir(), `studio-ssh-${ randomBytes( 6 ).toString( 'hex' ) }` );
 	await new Promise< void >( ( resolve, reject ) => {
 		const child = spawn(
 			sshExecutable(),
@@ -388,14 +388,59 @@ async function openShared(
 	return control;
 }
 
-function closeShared( { destination }: SshHost, control: string ): Promise< void > {
+function controlCommand(
+	{ destination }: SshHost,
+	control: string,
+	command: 'exit' | 'check'
+): Promise< boolean > {
 	return new Promise( ( resolve ) => {
-		spawn( sshExecutable(), [ '-O', 'exit', '-o', `ControlPath=${ control }`, '--', destination ], {
-			stdio: 'ignore',
-		} )
-			.on( 'error', () => resolve() )
-			.on( 'close', () => resolve() );
+		spawn(
+			sshExecutable(),
+			[ '-O', command, '-o', `ControlPath=${ control }`, '--', destination ],
+			{
+				stdio: 'ignore',
+			}
+		)
+			.on( 'error', () => resolve( false ) )
+			.on( 'close', ( exitCode ) => resolve( exitCode === 0 ) );
 	} );
+}
+
+// The folder that holds the connections kept between processes: this user's alone, since a
+// connection in it runs commands on the server without signing in.
+async function keptConnectionsFolder(): Promise< string | undefined > {
+	const folder = path.join( os.tmpdir(), `studio-ssh-${ os.userInfo().uid }` );
+	await mkdir( folder, { mode: 0o700 } ).catch( () => undefined );
+	const stats = await lstat( folder ).catch( () => undefined );
+	const own =
+		stats?.isDirectory() && stats.uid === os.userInfo().uid && ( stats.mode & 0o077 ) === 0;
+	return own ? folder : undefined;
+}
+
+/**
+ * A master connection to the server that outlives the process, so the next process to reach the
+ * same server, such as the next turn of a chat, skips signing in. It closes once idle for 5 minutes
+ * (`ControlPersist`). Two processes that open it at once each sign in, and the later one is kept.
+ */
+async function openKept(
+	target: SshHost,
+	acceptNewHostKey: boolean
+): Promise< string | undefined > {
+	const folder = await keptConnectionsFolder();
+	if ( ! folder ) {
+		return undefined;
+	}
+	const name = createHash( 'sha256' )
+		.update( JSON.stringify( [ target.destination, target.port ?? null ] ) )
+		.digest( 'hex' )
+		.slice( 0, 16 );
+	const control = path.join( folder, name );
+	if ( existsSync( control ) && ( await controlCommand( target, control, 'check' ) ) ) {
+		return control;
+	}
+	// A master that ended without removing its socket, which would keep a new one from listening.
+	await rm( control, { force: true } );
+	return openShared( target, acceptNewHostKey, control );
 }
 
 export interface Ssh {
@@ -409,12 +454,17 @@ export interface Ssh {
 	transfer( command: string, options?: RunOptions ): Promise< string >;
 }
 
-// Signs in to the server once, for commands to share until `close`.
+/**
+ * Signs in to the server once, for commands to share until `close`. With `keep`, `close` leaves the
+ * connection open for the next process, and opening reuses one a process left.
+ */
 export async function openSsh(
 	target: SshHost,
-	{ acceptNewHostKey = false }: { acceptNewHostKey?: boolean } = {}
+	{ acceptNewHostKey = false, keep = false }: { acceptNewHostKey?: boolean; keep?: boolean } = {}
 ): Promise< Ssh & { close(): Promise< void > } > {
-	const control = await openShared( target, acceptNewHostKey );
+	const kept =
+		keep && process.platform !== 'win32' ? await openKept( target, acceptNewHostKey ) : undefined;
+	const control = kept ?? ( await openShared( target, acceptNewHostKey ) );
 	return {
 		run: ( command, options ) =>
 			runSsh( target, command, { ...options, acceptNewHostKey, control } ),
@@ -427,8 +477,8 @@ export async function openSsh(
 		},
 		transfer: ( command, options ) => runSsh( target, command, { ...options, acceptNewHostKey } ),
 		close: async () => {
-			if ( control ) {
-				await closeShared( target, control );
+			if ( control && ! kept ) {
+				await controlCommand( target, control, 'exit' );
 			}
 		},
 	};

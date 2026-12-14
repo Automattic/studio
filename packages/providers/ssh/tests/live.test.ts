@@ -46,20 +46,19 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			}
 		}
 
-		it( 'opens with one SSH command once WP-CLI is on the server', async () => {
-			const commands = () =>
-				existsSync( path.join( server.dir, 'args.log' ) )
-					? readFileSync( path.join( server.dir, 'args.log' ), 'utf8' )
-							.trim()
-							.split( '\n' )
-							.filter( ( line ) => ! line.startsWith( '-O exit' ) ).length
-					: 0;
+		it( 'keeps its connection for the next turn, which opens with one SSH command', async () => {
+			const calls = () =>
+				readFileSync( path.join( server.dir, 'args.log' ), 'utf8' )
+					.trim()
+					.split( '\n' )
+					.map( ( call ) => /ControlMaster=yes|-O \w+/.exec( call )?.[ 0 ] ?? 'command' );
 			await withLive( async () => {} );
-			const afterFirst = commands();
+			const first = calls();
+			expect( first ).toContain( 'ControlMaster=yes' );
+			expect( first ).not.toContain( '-O exit' );
 			await withLive( async ( live ) => {
-				// The connection itself, then one command for the WP-CLI check and the drafts folder.
-				expect( commands() - afterFirst ).toBe( 2 );
-				expect( live.drafts ).toBe( path.join( home(), '.studio-sync/drafts' ) );
+				// A check of the kept connection, then the WP-CLI check and the drafts folder in one command.
+				expect( calls().slice( first.length ) ).toEqual( [ '-O check', 'command' ] );
 				expect( existsSync( live.drafts ) ).toBe( true );
 			} );
 		} );

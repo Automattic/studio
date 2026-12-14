@@ -8,7 +8,7 @@ import type { LiveSiteAccess, LiveSiteFiles } from '../types';
 
 /*
  * The agent changes an SSH site live with Studio's WP-CLI and the site's files, over one connection
- * for the turn. WordPress itself is read-only, since updates replace it, and wp-config.php with it.
+ * that stays open after the turn for the next one. WordPress itself is read-only, since updates replace it, and wp-config.php with it.
  */
 
 const posix = path.posix;
@@ -40,7 +40,7 @@ const GLOB_LIMIT = 50000;
 const SKIPPED_FOLDERS = [ '.git', 'node_modules', '.studio-sync' ];
 
 export async function openLiveSite( site: SshConnection, url: string ): Promise< LiveSiteAccess > {
-	const ssh = await openSsh( site );
+	const ssh = await openSsh( site, { keep: true } );
 	try {
 		const { name, drafts } = await prepareWpCli( ssh, site );
 		return createLiveSite( site, url, ssh, name, drafts );

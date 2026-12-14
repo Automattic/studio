@@ -102,7 +102,7 @@ interface HostSites {
 	export(
 		site: HostSite,
 		file: string,
-		mode: 'full' | 'db',
+		mode: 'full' | 'db' | 'blueprint',
 		onProgress: ProgressCallback
 	): Promise< void >;
 	// `signal` stops the command while it runs.

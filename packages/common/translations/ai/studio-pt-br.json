@@ -27,9 +27,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"%1$s está usando a porta %2$d, que este site precisa. Encerre-o e tente novamente"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s movido para a posição %2$d de %3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"%1$s do limite mensal restante (zerado em %2$s)"
 	],
@@ -57,9 +54,6 @@
 	],
 	"%s KB": [
 		"%s KB"
-	],
-	"%s actions": [
-		"Ações de %s"
 	],
 	"%s credit": [
 		"%s crédito",
@@ -310,9 +304,6 @@
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"O modo Auto está ativado: o Studio Code age sem perguntar, a menos que uma ação possa expor segredos ou danificar seu computador. Execute /auto novamente para voltar ao modo Perguntar."
 	],
-	"Available": [
-		"Disponíveis"
-	],
 	"Available model providers": [
 		"Provedores de modelos disponíveis"
 	],
@@ -396,9 +387,6 @@
 	],
 	"Change this for individual local sites in Browser options.": [
 		"Altere isso para sites locais individuais nas opções do navegador."
-	],
-	"Changelog": [
-		"Registro de alterações"
 	],
 	"Changes batched": [
 		"Alterações agrupadas"
@@ -556,9 +544,6 @@
 	"Connect to your own model server.": [
 		"Conecte-se ao seu próprio servidor de modelos."
 	],
-	"Connect with WordPress.com": [
-		"Conectar com o WordPress.com"
-	],
 	"Connect your WordPress": [
 		"Conecte seu WordPress"
 	],
@@ -597,9 +582,6 @@
 	],
 	"Continue with GitHub": [
 		"Continuar com o GitHub"
-	],
-	"Continue?": [
-		"Continuar?"
 	],
 	"Copy links": [
 		"Copiar links"
@@ -826,9 +808,6 @@
 	"Default terminal app": [
 		"Aplicativo de terminal padrão"
 	],
-	"Defaults": [
-		"Padrões"
-	],
 	"Delete %s": [
 		"Excluir %s"
 	],
@@ -879,9 +858,6 @@
 	],
 	"Discard this annotation?": [
 		"Descartar esta anotação?"
-	],
-	"Disconnect %s?": [
-		"Desconectar %s?"
 	],
 	"Disconnect a provider": [
 		"Desconectar um provedor"
@@ -1021,9 +997,6 @@
 	"File…": [
 		"Arquivo…"
 	],
-	"Find a domain": [
-		"Encontrar um domínio"
-	],
 	"Find on-page SEO issues.": [
 		"Encontre problemas de SEO na página."
 	],
@@ -1056,9 +1029,6 @@
 	],
 	"Get site info": [
 		"Obter informações do site"
-	],
-	"Getting started": [
-		"Primeiros passos"
 	],
 	"Getting your sign-in code…": [
 		"Obtendo seu código de login…"
@@ -1528,9 +1498,6 @@
 	"Other models": [
 		"Outros modelos"
 	],
-	"Out of credits": [
-		"Sem créditos"
-	],
 	"Overwrite": [
 		"Sobrescrever"
 	],
@@ -1636,9 +1603,6 @@
 	"Publish to %s to apply these changes.": [
 		"Publique em %s para aplicar essas alterações."
 	],
-	"Publish to %s?": [
-		"Publicar em %s?"
-	],
 	"Publish to Spacefast": [
 		"Publicar no Spacefast"
 	],
@@ -1690,9 +1654,6 @@
 	"Push site": [
 		"Fazer push do site"
 	],
-	"Queue": [
-		"Colocar na fila"
-	],
 	"Queue a message or manage queued work": [
 		"Colocar uma mensagem na fila ou gerenciar o trabalho na fila"
 	],
@@ -1732,14 +1693,8 @@
 	"Remote environment: %s": [
 		"Ambiente remoto: %s"
 	],
-	"Remove %s?": [
-		"Remover %s?"
-	],
 	"Remove Blueprint": [
 		"Remover blueprint"
-	],
-	"Remove expired preview?": [
-		"Remover visualização expirada?"
 	],
 	"Remove reply": [
 		"Remover resposta"
@@ -1809,9 +1764,6 @@
 	],
 	"Responsive preview": [
 		"Visualização responsiva"
-	],
-	"Restart to finish updating": [
-		"Reinicie para concluir a atualização"
 	],
 	"Restart to update": [
 		"Reiniciar para atualizar"
@@ -2068,9 +2020,6 @@
 	],
 	"Skip tour": [
 		"Pular tour"
-	],
-	"Skipped": [
-		"Pulada"
 	],
 	"Slash": [
 		"Barra"
@@ -2528,17 +2477,11 @@
 	"View backups": [
 		"Ver backups"
 	],
-	"View site": [
-		"Ver site"
-	],
 	"View versions": [
 		"Ver versões"
 	],
 	"Visibility could not be confirmed. Check access on Spacefast.": [
 		"Não foi possível confirmar a visibilidade. Verifique o acesso no Spacefast."
-	],
-	"Visitors see a coming soon page.": [
-		"Os visitantes veem uma página “Em breve”."
 	],
 	"Visual Annotations": [
 		"Anotações visuais"
@@ -2685,9 +2628,6 @@
 	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
 		"Seu login no Spacefast não funciona mais. Conecte o Spacefast novamente."
 	],
-	"Your WordPress is public.": [
-		"Seu WordPress é público."
-	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"Seu provedor atual não está disponível aqui. Conecte outro para continuar editando pelo chat."
 	],
@@ -2746,9 +2686,6 @@
 	"You’re now sharing usage data": [
 		"Agora você está compartilhando dados de uso"
 	],
-	"You’re offline": [
-		"Você está offline"
-	],
 	"You’re out of WordPress.com AI credits.": [
 		"Seus créditos de IA do WordPress.com acabaram."
 	],
@@ -2766,9 +2703,6 @@
 	],
 	"enter save · esc cancel": [
 		"enter salvar · esc cancelar"
-	],
-	"files": [
-		"arquivos"
 	],
 	"files and database": [
 		"arquivos e banco de dados"

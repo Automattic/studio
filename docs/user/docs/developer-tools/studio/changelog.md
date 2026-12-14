@@ -4,6 +4,69 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 
 While you can always [view technical release notes on GitHub](https://github.com/Automattic/studio/releases), this page gives you the bigger picture: how each update helps you build faster, safer, and smarter with WordPress.
 
+## [2.6.0](#0-2-6-0)
+
+-   Workspace
+    -   Group sites into sidebar sections of your own: create one with **New section**, move sites with the site menu’s **Section** submenu or by dragging, and drag section headings to reorder them
+    -   Customize the preview toolbar by pinning **Annotate**, **Admin bar**, **Device toolbar**, **Screenshot**, and **Developer tools** as buttons, and drag them into the order you like
+    -   Take an interactive tour after you create your first site, and replay it any time with **Take a tour** in the command palette
+    -   Start a chat for the site you’re viewing from the button next to **Recent**, and sort sites and chats from **Options for Sites**
+    -   Open sites in the cmux and Herdr terminals on macOS
+    -   A refreshed look: new accent highlights, consistent control sizes and keyboard focus rings, redesigned dialogs and notifications, and a preview toolbar that no longer takes the site’s colors
+-   WordPress Studio Code
+    -   Queue messages while the agent is working, then edit, reorder, or delete them, or use **Steer** to send one into the reply in progress. In the terminal, manage the queue with `/queue`
+    -   WordPress Studio Code asks for confirmation before destructive actions you didn’t ask for. Turn on **Auto** to skip the confirmations
+    -   Links to your site in a chat open in the preview, and you can save images from a chat with **Save image**
+    -   Commands and skills share one list in the composer’s **+** menu, and the model menu lets you pin and unpin models, shared with **Settings → Models**
+    -   Type in the composer to answer the question on screen, and questions that can no longer be answered close on their own
+    -   The agent’s browser opens only web pages and WordPress Studio sites, signs in to your site when a page needs it, and waits out browser-check pages
+    -   A simpler annotation note: describe the change, then add it to the batch or send it on its own
+-   AI credits and providers
+    -   **Settings → Usage** shows your **Free allowance** and **Purchased credits** separately, and you can buy WordPress.com AI credits there
+    -   See your remaining credits from the composer’s model button and the account menu, with a notice when you’re running low
+    -   Balanced and Strong are marked **Needs credits** in the model menu until your first purchase
+    -   Pasted Claude subscription tokens are cleaned of stray spaces and line breaks, and the Claude subscription is listed before the API key
+-   Publishing, pulling, and previews
+    -   A preview that couldn’t be published says why, with a link to the logs, and a preview whose first build failed no longer counts toward your limit
+    -   The publish confirmation names the site you’re publishing to and notes that users aren’t published: posts by authors who aren’t users of the live site are credited to you
+    -   Publishing stops early with a clear message when the live site has no Jetpack Backup, and leaves `wp-config.php` out so the host keeps its own
+    -   Publishing over SSH replaces local addresses with the server’s in the database and in theme and plugin files, and works with hosts such as WP Engine and with zsh login shells
+    -   A paid WordPress.com site shows its **Plan** in the Publish panel
+    -   Sideways photos come out upright when missing image sizes are generated after a pull
+    -   Imports handle `_binary` and `BIT` values from mysqldump files, and a failed import reports the database error
+    -   Importing or pulling a site made with an older WordPress upgrades its database, so wp-admin no longer opens on **Database Update Required**
+-   Sites
+    -   The Add site gallery shows the Blueprint Library’s categories and screenshots
+    -   Sites are created from Blueprints faster, with a local cache of plugins and themes
+    -   Adding an existing WordPress folder keeps its core files and WordPress version
+    -   When another app holds a port a site needs, WordPress Studio names the app and offers **Close and retry**
+    -   Sites that aren’t in use hold less memory: idle PHP workers are released after a minute
+    -   Site settings are regrouped into **General** and **Development**, and **Settings → General** has clearer groups and labels
+    -   Local sites answer only on `localhost` or their own domain, so a tunnel such as ngrok needs to rewrite the Host header
+    -   WP-CLI 3.0.1, running without a memory limit
+-   CLI
+    -   `studio push` and `studio pull` show a summary and ask before overwriting a site, and `--dry-run` shows what would happen without doing it
+    -   `studio push --include-only` stops when a path isn’t in `wp-content`
+    -   `studio create --from` builds on the Data Liberation and Static Site Importer tools
+    -   On Linux, the standalone CLI asks for permission to use ports 80 and 443 for custom domains
+    -   An older `studio` installed with npm points you to the newer one that comes with the app, and no longer downgrades a site’s database driver
+    -   `studio auth login` shows its token prompt again, and `studio mcp` and analytics diagnostics no longer write to standard output, so scripts and CI can parse it
+    -   Commands finish and exit faster
+-   Usage data
+    -   When you’re logged in to WordPress.com, usage statistics from the app are linked to your account going forward, after a one-time notice. The CLI and MCP server stay anonymous, and you can turn usage statistics off in **Settings → General**
+-   Other Fixes
+    -   Syncs stop cleanly on Windows when you cancel them
+    -   Images dropped on **Instructions** in Add site stay there, and the advanced settings no longer show nested scrollbars
+    -   WordPress Studio Code no longer shows an error after deleting the site its chat belongs to
+    -   `studio mcp` starts without image generation when the image provider’s credential can’t be renewed
+    -   The macOS window buttons show in the fullscreen title bar
+-   Updated multiple dependencies
+-   Misc and maintenance improvements
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v2.6.0)
+
+*December 9, 2026*
+
 ## [2.5.0](#0-2-5-0)
 
 -   Publishing and SSH

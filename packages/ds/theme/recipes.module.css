@@ -29,6 +29,15 @@
 		box-shadow: inset 0 -1px 0 var( --border );
 	}
 
+	.resizeHighlight {
+		--resize-highlight: linear-gradient(
+			to bottom,
+			transparent,
+			var( --muted-foreground ) 42% 58%,
+			transparent
+		);
+	}
+
 	.headerFade {
 		mask-image: linear-gradient(
 			to bottom,
@@ -104,6 +113,20 @@
 		border-radius: var( --radius-attachment-thumbnail );
 		background-color: var( --muted );
 		color: var( --foreground );
+	}
+
+	@container ( max-width: 400px ) {
+		.attachmentThumbnail {
+			--attachment-remove-inset: 0px;
+
+			width: 48px;
+			height: 48px;
+		}
+
+		.attachmentThumbnail > [data-slot='spinner'] {
+			width: var( --space-3 );
+			height: var( --space-3 );
+		}
 	}
 
 	.attachmentThumbnailImage {

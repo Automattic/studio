@@ -6,6 +6,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { getSiteByFolder, updateSiteLatestCliPid } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { getAiInstructionsPath } from 'cli/lib/dependency-management/paths';
+import { recoverSitePortChange } from 'cli/lib/site-port-recovery';
 import { getSiteDetails } from 'cli/lib/site-details';
 import { SiteStartCancelled, withSiteStart } from 'cli/lib/site-operations';
 import { logSiteDetails, openSiteInBrowser, setupCustomDomain } from 'cli/lib/site-utils';
@@ -72,6 +73,7 @@ async function startSite(
 			);
 		}
 
+		await recoverSitePortChange( site );
 		const runningProcess = await isServerRunning( site.id );
 		signal.throwIfAborted();
 		if ( runningProcess ) {

@@ -20,9 +20,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"이 사이트에 필요한 포트 %2$d을(를) %1$s이(가) 사용 중입니다. 종료한 후 다시 시도하세요"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s이(가) %3$d개 중 %2$d번째 위치로 이동되었습니다."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"월간 한도 중 %1$s 남음(%2$s에 초기화)"
 	],
@@ -38,14 +35,8 @@
 	"%d queued message": [
 		"대기 중인 메시지 %d개"
 	],
-	"%s (optional)": [
-		"%s(선택 사항)"
-	],
 	"%s (optional):": [
 		"%s(선택 사항):"
-	],
-	"%s actions": [
-		"%s 작업"
 	],
 	"%s credit": [
 		"%s 크레딧"
@@ -166,9 +157,6 @@
 	],
 	"Add to queue": [
 		"대기열에 추가"
-	],
-	"Admin bar": [
-		"관리자 표시줄"
 	],
 	"Agent apps": [
 		"에이전트 앱"
@@ -317,9 +305,6 @@
 	"Change this for individual local sites in Browser options.": [
 		"개별 로컬 사이트에 대해서는 브라우저 옵션에서 변경하세요."
 	],
-	"Changelog": [
-		"변경 내역"
-	],
 	"Changes batched": [
 		"변경 사항을 일괄로 보냄"
 	],
@@ -464,9 +449,6 @@
 	"Connect to your own model server.": [
 		"자체 모델 서버에 연결합니다."
 	],
-	"Connect with WordPress.com": [
-		"워드프레스닷컴으로 연결"
-	],
 	"Connect your WordPress": [
 		"워드프레스 연결"
 	],
@@ -499,9 +481,6 @@
 	],
 	"Continue to Grok Build": [
 		"Grok Build로 계속하기"
-	],
-	"Continue?": [
-		"계속할까요?"
 	],
 	"Copy links": [
 		"링크 복사"
@@ -749,9 +728,6 @@
 	"Discard this annotation?": [
 		"이 주석을 버릴까요?"
 	],
-	"Disconnect %s?": [
-		"%s 연결을 해제할까요?"
-	],
 	"Disconnect site": [
 		"사이트 연결 해제"
 	],
@@ -922,9 +898,6 @@
 	],
 	"Google rejected this API key. Check the key and try again.": [
 		"Google에서 이 API 키를 거부했습니다. 키를 확인하고 다시 시도하세요."
-	],
-	"Got it": [
-		"확인"
 	],
 	"Green Dolphin Street": [
 		"그린 돌핀 스트리트"
@@ -1310,9 +1283,6 @@
 	"Other models": [
 		"기타 모델"
 	],
-	"Out of credits": [
-		"크레딧 소진"
-	],
 	"Overwrite": [
 		"덮어쓰기"
 	],
@@ -1415,9 +1385,6 @@
 	"Publish to %s again?": [
 		"%s에 다시 공개할까요?"
 	],
-	"Publish to %s?": [
-		"%s에 공개할까요?"
-	],
 	"Publish to Spacefast": [
 		"Spacefast에 발행"
 	],
@@ -1456,9 +1423,6 @@
 	],
 	"Push site": [
 		"사이트 푸시"
-	],
-	"Queue": [
-		"대기열에 추가"
 	],
 	"Queue a message or manage queued work": [
 		"메시지를 대기열에 추가하거나 대기 중인 작업 관리"
@@ -1501,12 +1465,6 @@
 	],
 	"Remote environment: %s": [
 		"원격 환경: %s"
-	],
-	"Remove %s?": [
-		"%s을(를) 제거할까요?"
-	],
-	"Remove expired preview?": [
-		"만료된 미리보기를 제거할까요?"
 	],
 	"Remove reply": [
 		"답글 제거"
@@ -1588,9 +1546,6 @@
 	],
 	"Responsive preview": [
 		"반응형 미리보기"
-	],
-	"Restart to finish updating": [
-		"재시작하여 업데이트 완료"
 	],
 	"Restart to update": [
 		"재시작하여 업데이트"
@@ -1684,9 +1639,6 @@
 	],
 	"Sending message": [
 		"메시지 보내는 중"
-	],
-	"Sending…": [
-		"보내는 중…"
 	],
 	"Server": [
 		"서버"
@@ -1784,9 +1736,6 @@
 	"Signing in was started again.": [
 		"로그인이 다시 시작되었습니다."
 	],
-	"Site details": [
-		"사이트 상세 정보"
-	],
 	"Site folder": [
 		"사이트 폴더"
 	],
@@ -1814,9 +1763,6 @@
 	"Skip tour": [
 		"둘러보기 건너뛰기"
 	],
-	"Skipped": [
-		"건너뜀"
-	],
 	"Slash": [
 		"슬래시"
 	],
@@ -1828,9 +1774,6 @@
 	],
 	"Start a new chat with %s?": [
 		"%s(으)로 새 채팅을 시작할까요?"
-	],
-	"Start from scratch": [
-		"처음부터 시작"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"처음부터 시작하거나, 디자인을 사용해 보거나, 기존 사이트를 워드프레스 스튜디오로 가져오세요. 다른 사이트를 만들지 않고도 둘러볼 수 있습니다."
@@ -2204,9 +2147,6 @@
 	"Visit previews": [
 		"미리보기 방문"
 	],
-	"Visitors see a coming soon page.": [
-		"방문자에게 공개 예정 페이지가 표시됩니다."
-	],
 	"Visual Annotations": [
 		"시각적 주석"
 	],
@@ -2306,9 +2246,6 @@
 	"Your Grok or X plan can’t be used in WordPress Studio.": [
 		"Grok 또는 X 요금제는 워드프레스 스튜디오에서 사용할 수 없습니다."
 	],
-	"Your WordPress is public.": [
-		"워드프레스가 공개 상태입니다."
-	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"현재 제공업체는 여기에서 사용할 수 없습니다. 채팅으로 계속 편집하려면 다른 제공업체를 연결하세요."
 	],
@@ -2347,9 +2284,6 @@
 	],
 	"You’re now sharing usage data": [
 		"이제 사용 데이터를 공유합니다"
-	],
-	"You’re offline": [
-		"오프라인 상태입니다"
 	],
 	"You’re out of WordPress.com AI credits.": [
 		"워드프레스닷컴 AI 크레딧을 모두 사용했습니다."

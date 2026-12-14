@@ -45,6 +45,8 @@ What happens depends on the file:
 | `.sql` | Imports the database dump on top of the existing site |
 | `.xml` (WordPress export) | Adds its posts, pages, terms, authors, and media to the existing site |
 
+Before the import changes the site, WordPress Studio saves a **Before import** checkpoint of it, so you can restore the site as it was. See [Checkpoints](https://wordpress.studio/docs/sites/#checkpoints).
+
 ## Export a site
 
 <span id="how-to-export-a-site-from-wordpress-studio"></span>You can export the whole site as a `.zip` file that works with Jetpack Backup, or only the database as a `.sql` file that works with MySQL.
@@ -123,7 +125,7 @@ Exports from WordPress Studio also have a `meta.json` file, which records the si
 
 ### What do I do when an import fails?
 
-WordPress Studio explains what went wrong and lets you try again. To see more detail, [open the logs](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-access-wordpress-studio-logs).
+An **Import didn’t complete** notification asks you to check that the backup is complete and in a supported format, then try again. To see more detail, click **Open logs**, or [open the logs](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-access-wordpress-studio-logs).
 
 ### Why can’t I add the site to this folder?
 

@@ -7,16 +7,17 @@ import type { Look } from './schema.ts';
 export type { Studio } from './drivers/types.ts';
 
 /**
- * The preferences for a launch. `firstRun` starts on the Welcome dialog;
- * otherwise onboarding is complete. The appearance comes
- * from the look, so captures don't follow the OS.
+ * The preferences for a launch. `firstRun` starts on the Welcome dialog,
+ * without the tour that would cover the screens it leads to; otherwise
+ * onboarding is complete. The appearance comes from the look, so captures
+ * don't follow the OS.
  */
 function buildPreferences( firstRun: boolean, appearance: Look[ 'appearance' ] ) {
 	return {
 		locale: 'en',
 		...appearance,
 		...( firstRun
-			? {}
+			? { onboardingHints: { walkthroughStep: 'ineligible' } }
 			: {
 					onboardingCompleted: true,
 					usageNoticeSeen: true,

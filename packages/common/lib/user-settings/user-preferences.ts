@@ -33,11 +33,14 @@ import {
 import { DEFAULT_TERMINAL, SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
 import {
+	applySidebarChatOrder,
 	applySidebarSectionChange,
 	applySidebarSiteOrder,
+	applyWorkspaceSiteOrder,
 	sidebarSectionChangeSchema,
 	sidebarSectionEditSchema,
 	sidebarSectionsSchema,
+	withSidebarSectionSorts,
 	type SidebarSection,
 } from './sidebar-sections';
 import type { TracksEventName, TracksProps } from '@studio/common/lib/record-tracks-event';
@@ -84,6 +87,7 @@ export interface UserPreferences extends ColorTint {
 	sidebarGroupOrder: string[];
 	sidebarPinnedSort: SidebarPinnedSort;
 	sidebarSiteSort: SidebarSiteSort;
+	sidebarSiteOrder?: string[];
 	sidebarChatSort: SidebarChatSort;
 	sidebarMode: SidebarMode;
 	// Each site's chats in the order the user dragged them into, by site id.
@@ -91,6 +95,7 @@ export interface UserPreferences extends ColorTint {
 	// The pinned browser shortcuts, in toolbar order.
 	previewToolbar: PreviewToolbarAction[];
 	showRecentChats: boolean;
+	confirmChatArchive: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites: boolean;
 	// Start a stopped local site when a chat message is sent to it.
@@ -104,6 +109,8 @@ export interface UserPreferences extends ColorTint {
 	// Studio Code acts without asking for confirmation, unless an action could do
 	// grave harm beyond a site. Off is Ask, the default.
 	agentAutoMode: boolean;
+	// Checkpoints saved before each prompt, pull and import.
+	checkpointsEnabled: boolean;
 }
 
 // Passed in, so this stays a pure reader over the config files.
@@ -129,6 +136,7 @@ const previewToolbarSchema = z
 	.transform( ( actions ) => [ ...new Set( actions ) ] );
 const sidebarPinsSchema = z.array( z.string() );
 const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
+const sidebarSiteSortSchema = z.enum( SIDEBAR_SITE_SORTS ).catch( 'manual' );
 
 // `null` clears a preference back to its default; JSON drops `undefined` keys,
 // so a clear can't travel as one.
@@ -164,6 +172,7 @@ export const userPreferencesPatchSchema = z.object( {
 	sidebarMode: z.enum( SIDEBAR_MODES ).nullish(),
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
+	confirmChatArchive: z.boolean().nullish(),
 	autoCollapseSites: z.boolean().nullish(),
 	autoStartSiteOnChat: z.boolean().nullish(),
 	openChatOnSiteStart: z.boolean().nullish(),
@@ -171,6 +180,7 @@ export const userPreferencesPatchSchema = z.object( {
 	batchAnnotations: z.boolean().nullish(),
 	reprintPull: z.boolean().nullish(),
 	agentAutoMode: z.boolean().nullish(),
+	checkpointsEnabled: z.boolean().nullish(),
 	accentColor: z
 		.string()
 		.regex( /^#[0-9a-f]{6}$/i )
@@ -183,6 +193,8 @@ export const userPreferencesPatchSchema = z.object( {
 } );
 
 export type UserPreferencesPatch = z.infer< typeof userPreferencesPatchSchema >;
+
+const sidebarSiteOrderSchema = z.array( z.string() ).optional().catch( undefined );
 
 // Patch key -> stored field.
 const STORED_KEYS = [
@@ -205,6 +217,7 @@ const STORED_KEYS = [
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
 	[ 'sidebarMode', 'sidebarMode' ],
 	[ 'showRecentChats', 'showRecentChats' ],
+	[ 'confirmChatArchive', 'confirmChatArchive' ],
 	[ 'autoCollapseSites', 'autoCollapseSites' ],
 	[ 'autoStartSiteOnChat', 'autoStartSiteOnChat' ],
 	[ 'openChatOnSiteStart', 'openChatOnSiteStart' ],
@@ -212,6 +225,7 @@ const STORED_KEYS = [
 	[ 'batchAnnotations', 'batchAnnotations' ],
 	[ 'reprintPull', 'reprintPull' ],
 	[ 'agentAutoMode', 'agentAutoMode' ],
+	[ 'checkpointsEnabled', 'checkpointsEnabled' ],
 	[ 'accentColor', 'accentColor' ],
 	[ 'tintIntensity', 'tintIntensity' ],
 	[ 'contrast', 'contrast' ],
@@ -250,6 +264,11 @@ export async function readUserPreferences( {
 	} = INTERFACE_PREFERENCE_DEFAULTS;
 
 	const sidebarChatOrder = sidebarChatOrderSchema.catch( {} ).parse( config.sidebarChatOrder );
+	const sidebarSiteSort = sidebarSiteSortSchema.parse( config.sidebarSiteSort );
+	const sidebarChatSort = z
+		.enum( SIDEBAR_CHAT_SORTS )
+		.catch( getDefaultSidebarChatSort( sidebarChatOrder ) )
+		.parse( config.sidebarChatSort );
 	return {
 		editor: optionalEditor.parse( config.preferredEditor ?? null ),
 		browser: z
@@ -283,19 +302,22 @@ export async function readUserPreferences( {
 			.parse( config.sidebarLiveSiteSort ),
 		sidebarLiveSiteOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarLiveSiteOrder ),
 		sidebarLiveSections: sidebarSectionsSchema.catch( [] ).parse( config.sidebarLiveSections ),
-		sidebarSections: sidebarSectionsSchema.catch( [] ).parse( config.sidebarSections ),
+		sidebarSections: withSidebarSectionSorts(
+			sidebarSectionsSchema.catch( [] ).parse( config.sidebarSections ),
+			sidebarSiteSort,
+			sidebarChatSort
+		),
 		sidebarChatOrder,
 		sidebarPinnedSort: z
 			.enum( SIDEBAR_PINNED_SORTS )
 			.catch( 'type' )
 			.parse( config.sidebarPinnedSort ),
-		sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).catch( 'manual' ).parse( config.sidebarSiteSort ),
-		sidebarChatSort: z
-			.enum( SIDEBAR_CHAT_SORTS )
-			.catch( getDefaultSidebarChatSort( sidebarChatOrder ) )
-			.parse( config.sidebarChatSort ),
+		sidebarSiteSort,
+		sidebarSiteOrder: sidebarSiteOrderSchema.parse( config.sidebarSiteOrder ),
+		sidebarChatSort,
 		sidebarMode: z.enum( SIDEBAR_MODES ).catch( 'local' ).parse( config.sidebarMode ),
 		showRecentChats: z.boolean().catch( showRecentChats ).parse( config.showRecentChats ),
+		confirmChatArchive: config.confirmChatArchive !== false,
 		autoCollapseSites: z.boolean().catch( autoCollapseSites ).parse( config.autoCollapseSites ),
 		autoStartSiteOnChat: z
 			.boolean()
@@ -312,6 +334,7 @@ export async function readUserPreferences( {
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
 			.parse( config.hideFrontendAdminBar ),
+		checkpointsEnabled: config.checkpointsEnabled !== false,
 		...getColorTint( config ),
 	};
 }
@@ -350,9 +373,12 @@ export async function writeQuitSitesBehavior( behavior: QuitSitesBehavior ): Pro
 	} );
 }
 
-// Whether Studio Code runs in Auto rather than Ask.
-export async function readAgentAutoMode(): Promise< boolean > {
-	return ( await readConfig() ).preferences.agentAutoMode === true;
+export async function readAgentAutoMode( sessionId?: string ): Promise< boolean > {
+	const { preferences, sessions } = await readConfig();
+	return (
+		( sessionId ? sessions[ sessionId ]?.skipConfirmations : undefined ) ??
+		preferences.agentAutoMode === true
+	);
 }
 
 async function ensureWritableDirectory( directory: string ): Promise< void > {
@@ -431,6 +457,25 @@ export async function writeUserPreferences(
 	const update = 'hideFrontendAdminBar' in patch ? updateConfigAndMuPluginSettings : updateConfig;
 	await update( ( { preferences, sites } ) => {
 		const stored: Preferences = preferences;
+		const change = patch.sidebarLiveSectionChange ?? patch.sidebarSectionChange;
+		if (
+			Array.isArray( stored.sidebarSections ) &&
+			( 'sidebarSiteSort' in patch ||
+				'sidebarChatSort' in patch ||
+				change?.type === 'reorderSite' ||
+				change?.type === 'reorderChats' )
+		) {
+			// Capture inherited sorts before the Sites defaults can change.
+			const chatOrder = sidebarChatOrderSchema.catch( {} ).parse( stored.sidebarChatOrder );
+			stored.sidebarSections = withSidebarSectionSorts(
+				sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections ),
+				sidebarSiteSortSchema.parse( stored.sidebarSiteSort ),
+				z
+					.enum( SIDEBAR_CHAT_SORTS )
+					.catch( getDefaultSidebarChatSort( chatOrder ) )
+					.parse( stored.sidebarChatSort )
+			);
+		}
 		for ( const [ patchKey, storedKey ] of entries ) {
 			const value = patch[ patchKey ];
 			if ( value === null || value === undefined ) {
@@ -458,20 +503,34 @@ export async function writeUserPreferences(
 			if ( ! pins.includes( patch.sidebarPinToAdd ) )
 				stored.sidebarPins = [ ...pins, patch.sidebarPinToAdd ];
 		}
-		const change = patch.sidebarLiveSectionChange ?? patch.sidebarSectionChange;
 		if ( change ) {
 			const key = patch.sidebarLiveSectionChange ? 'sidebarLiveSections' : 'sidebarSections';
 			const sections = sidebarSectionsSchema.catch( [] ).parse( stored[ key ] );
 			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
 			if ( change.type === 'reorderSite' ) {
+				const sort = sections.find( ( section ) => section.id === change.sectionId )?.siteSort;
+				const manual =
+					( sort ?? sidebarSiteSortSchema.parse( stored.sidebarSiteSort ) ) === 'manual';
 				Object.assign(
 					stored,
-					applySidebarSiteOrder(
-						sites,
+					change.workspaceOrder
+						? applyWorkspaceSiteOrder(
+								sections,
+								pins,
+								sidebarSiteOrderSchema.parse( stored.sidebarSiteOrder ),
+								change,
+								manual
+						  )
+						: applySidebarSiteOrder( sites, sections, pins, change, manual )
+				);
+			} else if ( change.type === 'reorderChats' ) {
+				Object.assign(
+					stored,
+					applySidebarChatOrder(
 						sections,
 						pins,
-						change,
-						stored.sidebarSiteSort !== 'status'
+						sidebarChatOrderSchema.catch( {} ).parse( stored.sidebarChatOrder ),
+						change
 					)
 				);
 			} else {

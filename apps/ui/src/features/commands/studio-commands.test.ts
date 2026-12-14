@@ -55,6 +55,7 @@ const siteCommands = (
 		settingCommands: [],
 		openSettings: vi.fn(),
 		openHeaderPanel: vi.fn(),
+		publishNeedsInput: true,
 		newChat: vi.fn(),
 		reloadPreview: vi.fn(),
 		annotate: vi.fn(),
@@ -109,7 +110,7 @@ it( 'derives labels and availability from active context', () => {
 	const forSite = siteCommands( current, sites, {}, { pinned: true } );
 	const chatCommands = getChatCommands( makeSession( { id: 'chat', title: 'Current chat' } ), {
 		pinned: true,
-		working: true,
+		archiveBlocked: true,
 	} as unknown as Parameters< typeof getChatCommands >[ 1 ] );
 	const byId = ( id: string ) =>
 		[ ...app, ...forSite, ...chatCommands ].find( ( command ) => command.id === id );
@@ -195,7 +196,7 @@ describe( 'getSettingCommands', () => {
 		const byLabel = ( label: string ) => commands.find( ( command ) => command.label === label )!;
 
 		expect( byLabel( 'Turn off “Show recent chats”' ).run ).toBe( toggle.run );
-		byLabel( 'Default terminal app' ).run();
+		byLabel( 'Terminal' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'general', undefined, 'terminal' );
 		byLabel( 'Enable the CLI in your terminal' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'general', undefined, 'studio-cli' );

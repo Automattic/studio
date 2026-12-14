@@ -51,7 +51,7 @@ const connector = createInMemoryConnector(
 				purchasedAtTopUp: undefined,
 				costUsage: gate === 'access-returning' ? 1 : 0,
 				costCap: 100,
-				emailVerified: true,
+				emailVerified: gate !== 'email',
 				hasPaymentMethod: gate !== 'payment',
 				allowanceRemaining: emptyCredits ? 0 : 100,
 				purchasedRemaining: 0,

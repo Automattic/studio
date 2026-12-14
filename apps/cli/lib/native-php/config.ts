@@ -135,10 +135,16 @@ const CA_BUNDLE_FILENAME = 'ca-bundle.crt';
 // short name is ASCII.
 function getPhpBinaryDir( phpVersion: SupportedPHPVersion ): string {
 	const binaryDir = resolveSymlinks( path.dirname( getPhpBinaryPath( phpVersion ) ) );
-	if ( process.platform !== 'win32' || isAscii( binaryDir ) ) {
-		return binaryDir;
+	return getPhpReadablePath( binaryDir ) ?? binaryDir;
+}
+
+// A form of `dir` that Windows PHP can open, if there is one.
+export function getPhpReadablePath( dir: string ): string | undefined {
+	if ( process.platform !== 'win32' || isAscii( dir ) ) {
+		return dir;
 	}
-	return getWindowsShortPath( binaryDir );
+	const shortPath = getWindowsShortPath( dir );
+	return isAscii( shortPath ) ? shortPath : undefined;
 }
 
 // php.ini holds absolute paths, so it must name the real directory: a php-bin reached
@@ -183,7 +189,7 @@ function getWindowsShortPath( longPath: string ): string {
 // and double-quotes are backslash-escaped. Using one replace() call avoids any
 // ordering ambiguity — there is no intermediate state where a newly introduced
 // backslash could interact with a not-yet-processed double-quote.
-function toPhpIniPath( filePath: string ): string {
+export function toPhpIniPath( filePath: string ): string {
 	return filePath.replace( /[\\"]/g, ( char ) => ( char === '\\' ? '/' : '\\"' ) );
 }
 
@@ -208,6 +214,10 @@ export function getNativePhpIniContents( phpVersion: SupportedPHPVersion ): stri
 		'max_input_vars=10000',
 		'display_errors=1',
 		'display_startup_errors=1',
+		// Imagick sleeps 1 ms ten times as each PHP process exits, to let OpenMP threads
+		// finish. Our ImageMagick builds have no OpenMP, so the sleep only delays the
+		// exit: about 60 ms per process on macOS.
+		'imagick.shutdown_sleep_count=0',
 		`opcache.cache_id="studio-php${ phpVersion }"`,
 		`openssl.cafile="${ caBundlePath }"`,
 		`curl.cainfo="${ caBundlePath }"`,
@@ -255,8 +265,10 @@ function getXdebugFilename(): string {
 // absorb those failures (#3343) is no longer needed. That cache wrote ~550 files
 // into a fresh temp directory on every site start, and Defender scanned each one.
 // The counter keeps a respawned worker off a segment its predecessor may still hold.
-// One-shot PHP runs with opcache.enable_cli=0, so it needs neither. Other platforms
-// have no shared segment between processes, so they keep the php.ini cache_id.
+// One-shot PHP runs with opcache.enable_cli=0, and one-shot WP-CLI with
+// opcache.file_cache_only=1 (see wp-cli-php-ini.ts), so neither attaches a
+// segment. Other platforms have no shared segment between processes, so they
+// keep the php.ini cache_id.
 let opcacheSegmentCount = 0;
 
 function getOpcacheArgs( workerIndex: number | undefined ): string[] {

@@ -13,7 +13,7 @@ To open a site’s **Development** page:
 1.  Choose **Settings** from the site menu. To open the site menu, click the **Site menu** button with the site’s name at the top left of the site’s header, or right-click the site in the sidebar.
 2.  Select **Development**, then find **Debugging**.
 
-Change any setting, then click **Save** at the top of the dialog. You can’t change these settings while a publish, pull, import, or export is running on the site.
+Change any setting, then click **Save** at the top of the dialog. You can’t change these settings while a publish, pull, import, export, or checkpoint restore is running on the site.
 
 The **Development** page has these settings:
 

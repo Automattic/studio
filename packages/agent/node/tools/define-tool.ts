@@ -4,6 +4,7 @@ import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { TracksAiIdentity } from '@studio/common/lib/record-tracks-event';
 import type { StudioChatArtifactWidgetDraft } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioToolProgressUpdate } from '@studio/agent/protocol/tool-progress';
+import type { LiveSiteAccess } from '@studio/providers';
 
 /**
  * Tool authors throw on failure; pi's loop catches and produces a tool-result
@@ -55,6 +56,8 @@ interface ToolContext {
 	// The agent session calling the tool, for the Tracks events its change records; absent until
 	// an MCP client is known.
 	tracks?: TracksAiIdentity;
+	// The live site the chat works on, which the tools that change a site reach through `openSite`.
+	liveSite?: LiveSiteAccess;
 }
 
 // What a caller of a bound tool passes; the host is already bound.
@@ -115,6 +118,8 @@ export interface ToolOptions< TProps extends TProperties = TProperties > extends
 	// A client rejects a result that does not match it, so require only what is always there.
 	outputSchema?: TObject;
 	annotations: ToolAnnotations;
+	// Whether this call only reads, for a tool whose calls don't all change something.
+	readsOnly?( args: Static< TObject< TProps > > ): boolean;
 	// The question to ask the user before the tool runs, in their language, for a runtime that
 	// asks it itself: `studio mcp`, with a client that shows forms. Studio Code asks with
 	// confirm_action instead.
@@ -167,6 +172,7 @@ export interface AnyStudioAgentTool {
 	title?: () => string;
 	outputSchema?: unknown;
 	annotations: ToolAnnotations;
+	readsOnly?: ( args: never ) => boolean;
 	confirmation?: ( args: never, host: StudioAgentHost ) => Promise< string >;
 }
 
@@ -187,6 +193,7 @@ export function defineTool< TProps extends TProperties >(
 		...( options.title ? { title: options.title } : {} ),
 		...( options.outputSchema ? { outputSchema: options.outputSchema } : {} ),
 		annotations: options.annotations,
+		...( options.readsOnly ? { readsOnly: options.readsOnly } : {} ),
 		...( options.confirmation ? { confirmation: options.confirmation } : {} ),
 		handler,
 	};
@@ -195,7 +202,8 @@ export function defineTool< TProps extends TProperties >(
 export function bindTool< TProps extends TProperties >(
 	{ handler, ...tool }: StudioToolDefinition< TProps >,
 	host: StudioAgentHost,
-	tracks?: TracksAiIdentity
+	tracks?: TracksAiIdentity,
+	liveSite?: LiveSiteAccess
 ): StudioAgentTool< TProps > {
 	return {
 		...tool,
@@ -203,6 +211,7 @@ export function bindTool< TProps extends TProperties >(
 			handler( args, {
 				host,
 				tracks,
+				liveSite,
 				onProgress: context?.onProgress ?? ( () => {} ),
 				signal: context?.signal,
 			} ),
@@ -210,6 +219,7 @@ export function bindTool< TProps extends TProperties >(
 			const context: ToolContext = {
 				host,
 				tracks,
+				liveSite,
 				signal,
 				onProgress: ( message, update ) => {
 					const details: StudioToolProgressUpdate = { studioProgress: { message, update } };

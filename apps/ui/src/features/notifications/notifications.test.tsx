@@ -267,7 +267,6 @@ describe( 'sidebar cards', () => {
 		expect(
 			getVisibleToasts().find( ( notice ) => notice.id === 'app-update' )?.processing
 		).not.toBe( true );
-		expect( screen.queryByRole( 'button', { name: 'Restart' } ) ).not.toBeInTheDocument();
 		await waitFor( () => expect( connector.installAppUpdate ).toHaveBeenCalledOnce() );
 
 		act( () => {
@@ -284,6 +283,26 @@ describe( 'sidebar cards', () => {
 		const retryButtons = await screen.findAllByRole( 'button', { name: 'Try again' } );
 		fireEvent.click( retryButtons[ 0 ] );
 		await waitFor( () => expect( connector.checkForAppUpdates ).toHaveBeenCalledOnce() );
+	} );
+
+	it( 'restarts to install a downloaded update from its notice', async () => {
+		const connector = createFakeConnector();
+		connector.getAppUpdateStatus.mockResolvedValue( {
+			state: 'downloading',
+			currentVersion: '1.0.0',
+			newVersion: '1.1.0',
+		} );
+		renderWithProviders( <AppToasts />, { connector } );
+		await screen.findByText( 'Downloading version 1.1.0' );
+		act( () =>
+			connector.emit( 'onAppUpdateStatusChanged', {
+				state: 'ready',
+				currentVersion: '1.0.0',
+				newVersion: '1.1.0',
+			} )
+		);
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Restart' } ) );
+		await waitFor( () => expect( connector.installAppUpdate ).toHaveBeenCalledOnce() );
 	} );
 
 	it( 'keeps the update button available after progress is dismissed and restores the failure action', async () => {

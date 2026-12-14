@@ -12,9 +12,9 @@ WordPress.com is both. When you sign in with WordPress.com, you get a one-time f
 
 In the desktop app, open **Settings** from the account menu at the bottom of the sidebar. You can also press ⌘, (Ctrl+, on Windows and Linux).
 
-To open Models, choose **Manage models** from the account menu or the composer’s model picker. To connect from the composer, open the model picker and choose **Other models → Connect providers**. Once you finish, the provider’s models appear in the picker.
+To open Models, choose **Manage models** from the account menu, or **Other models → Manage models…** from the composer’s model picker. To connect from the composer, open the model picker and choose **Other models → Connect providers**. Once you finish, the provider’s models appear in the picker.
 
-Under **Defaults**, choose providers for **Chat provider** and **Image generation provider** in **Models**. In **Hosting**, choose a provider for **Default hosting provider**. Each tab lists the providers you’ve set up under **Connected** and the other supported options under **Available**. The connected list puts the default provider first when possible. Local LLM appears last.
+Under **Defaults**, choose providers for **Chat provider** and **Image generation provider** in **Models**. In **Hosting**, choose a provider for **Default hosting provider**. Each tab lists the providers you’ve set up under **Connected** and the other supported options under **Available model providers** in **Models**, or **Available** in **Hosting**. The connected list puts the default provider first when possible. Local LLM appears last.
 
 ![Models in WordPress Studio settings, showing the chat and image generation defaults, pinned models, and the connected WordPress.com account.](../../../screenshots/images/settings-ai-providers-signed-in.webp)
 
@@ -24,19 +24,19 @@ WordPress Studio UI, which you start with `studio ui`, has the same page. In the
 
 The agent needs one AI provider before it can build. Use a plan or key you already have, or start with the free allowance from WordPress.com.
 
-| Provider | What you need | Who bills you | Models | Makes images |
-| --- | --- | --- | --- | --- |
-| **WordPress.com** | A WordPress.com account | Nothing at first. You get a one-time free allowance, then you can buy [AI credits](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/) | Fast, Balanced, Strong | Yes |
-| **ChatGPT** | A ChatGPT plan | Your ChatGPT plan | GPT-6.1 Terra, GPT-6.2 Sol, or others your plan includes | No |
-| **OpenAI API** | An OpenAI API key | Your OpenAI account | GPT-6.1 Terra, GPT-6.2 Sol, or others your account runs | Yes |
-| **Anthropic** | A Claude subscription, or an Anthropic API key | Your Claude plan, or your Anthropic account | Sonnet 5.5, Opus 5.5, Fable 5.2, Haiku 5.5, or others your account runs | No |
-| **Google Gemini** | A Gemini API key | Your Google AI Studio project | Gemini 3.8 Flash, Gemini 4 Argon, or others your account runs | Yes |
-| **GitHub Copilot** | A GitHub account with a Copilot plan | Your Copilot plan | The ones your plan includes, from Sonnet 5.5, GPT-6.1 Terra, Gemini 4 Argon, and others | No |
-| **Meta** | A Meta API key | Your Meta Model API account | Muse Spark 1.3, Muse Wonder, or others your account runs | Yes |
-| **Grok Build** | A supported Grok Build subscription | Your Grok plan | Grok models your plan includes | Yes |
-| **xAI API** | An xAI API key | Your xAI account | Grok 4.7, Grok 4.3, or others your account runs | Yes |
-| **OpenRouter** | An OpenRouter account, or an OpenRouter API key | Your OpenRouter credits | Sonnet 5.5, Opus 5.5, GPT-6.1 Terra, Gemini 4 Argon, Grok 4.7, DeepSeek V4.1 Flash, and Kimi K3, or others you pick | No |
-| **Local LLM** | A model server you run, such as Ollama or LM Studio | Nobody | The ones your server serves | No |
+| Provider           | What you need                                       | Who bills you                                                                                                                                        | Models                                                                                                              | Makes images |
+| ------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------ |
+| **WordPress.com**  | A WordPress.com account                             | Nothing at first. You get a one-time free allowance, then you can buy [AI credits](https://wordpress.studio/docs/studio-code/ai-credits-guidelines/) | Fast, Balanced, Strong                                                                                              | Yes          |
+| **ChatGPT**        | A ChatGPT plan                                      | Your ChatGPT plan                                                                                                                                    | GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3 Astra, or others your plan includes                                             | No           |
+| **OpenAI API**     | An OpenAI API key                                   | Your OpenAI account                                                                                                                                  | GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3 Astra, or others your account runs                                              | Yes          |
+| **Anthropic**      | A Claude subscription, or an Anthropic API key      | Your Claude plan, or your Anthropic account                                                                                                          | Sonnet 5.5, Opus 5.5, Fable 5.2, Haiku 5.5, or others your account runs                                             | No           |
+| **Google Gemini**  | A Gemini API key                                    | Your Google AI Studio project                                                                                                                        | Gemini 3.8 Flash, Gemini 4 Argon, or others your account runs                                                       | Yes          |
+| **GitHub Copilot** | A GitHub account with a Copilot plan                | Your Copilot plan                                                                                                                                    | The ones your plan includes, from Sonnet 5.5, GPT-6.1 Terra, Gemini 4 Argon, and others                             | No           |
+| **Meta**           | A Meta API key                                      | Your Meta Model API account                                                                                                                          | Muse Spark 1.3, Muse Wonder, or others your account runs                                                            | Yes          |
+| **Grok Build**     | A supported Grok Build subscription                 | Your Grok plan                                                                                                                                       | Grok models your plan includes                                                                                      | Yes          |
+| **xAI API**        | An xAI API key                                      | Your xAI account                                                                                                                                     | Grok 4.7, Grok 4.3, or others your account runs                                                                     | Yes          |
+| **OpenRouter**     | An OpenRouter account, or an OpenRouter API key     | Your OpenRouter credits                                                                                                                              | Sonnet 5.5, Opus 5.5, GPT-6.1 Terra, Gemini 4 Argon, Grok 4.7, DeepSeek V4.1 Flash, and Kimi K3, or others you pick | No           |
+| **Local LLM**      | A model server you run, such as Ollama or LM Studio | Nobody                                                                                                                                               | The ones your server serves                                                                                         | No           |
 
 An API key is a long code that lets an app use your account with an AI company. You create one on that company’s site and paste it into WordPress Studio.
 
@@ -80,9 +80,9 @@ To use a Claude subscription, such as Pro or Max:
 1.  Install [Claude Code](https://code.claude.com/docs/en/setup) if you don’t have it yet.
 2.  Run `claude setup-token` in a terminal and sign in with your Claude account. It prints a token that starts with `sk-ant-oat01-`.
 3.  In WordPress Studio, click **Connect** next to **Anthropic** and choose **Use a Claude subscription**.
-4.  Paste the token in **Claude subscription token** and click **Connect**.
+4.  Paste the token in **Claude subscription token** and click **Connect**. If the token wrapped onto two lines in your terminal, paste it as it is: WordPress Studio removes the spaces and line breaks.
 
-Your use counts against your Claude plan.
+Your use counts against your Claude plan. The token is valid for one year.
 
 To use an API key:
 
@@ -177,7 +177,7 @@ Open the model menu in the composer to choose a model for this chat. Pinned mode
 
 For models that support it, **Effort** controls how long the model thinks before answering. Choose **Off**, **Low**, **Medium**, or **High**. WordPress Studio defaults to **Medium** for hosted models and uses the server’s setting for local models. The composer shows the effort beside the model name when a saved pin or a choice in this chat overrides that default.
 
-![The composer model menu showing the selected model, pinned models and provider actions.](../../../screenshots/images/model-menu.webp)
+![The composer model menu showing the selected model, the other pinned models, and Other models.](../../../screenshots/images/model-menu.webp)
 
 When you choose a different model from another provider in a chat that already has messages, WordPress Studio asks whether to start a new chat. Your earlier chat stays in the sidebar.
 
@@ -187,11 +187,11 @@ The agent can make images for your site with WordPress.com, OpenAI with an API k
 
 A hosting provider is where **Publish** sends your site.
 
-| Provider | What you can do | What you need |
-| --- | --- | --- |
-| **WordPress.com** | Publish to a new site, or update one you already have on WordPress.com or Pressable. You can also pull a site into WordPress Studio and share a [preview](https://wordpress.studio/docs/preview-sites/) | A WordPress.com account |
-| **Spacefast** | Publish a static copy of WordPress. Forms, comments, and other features that need WordPress running won’t work in the copy | A Spacefast account |
-| **SSH** *(Beta)* | Push to and pull from a WordPress site on any server you reach over SSH with a key and PHP, including WordPress.com and Pressable SSH hosts | An OpenSSH client, key-based SSH access, and PHP on the server |
+| Provider          | What you can do                                                                                                                                                                                         | What you need                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **WordPress.com** | Publish to a new site, or update one you already have on WordPress.com or Pressable. You can also pull a site into WordPress Studio and share a [preview](https://wordpress.studio/docs/preview-sites/) | A WordPress.com account                                        |
+| **Spacefast**     | Publish a static copy of WordPress. Forms, comments, and other features that need WordPress running won’t work in the copy                                                                              | A Spacefast account                                            |
+| **SSH** _(Beta)_  | Push to and pull from a WordPress site on any server you reach over SSH with a key and PHP, including WordPress.com and Pressable SSH hosts                                                             | An OpenSSH client, key-based SSH access, and PHP on the server |
 
 ### WordPress.com and Pressable
 
@@ -253,7 +253,7 @@ You install agent plugins on the **Agents** page of Settings, or from the termin
 
 ### Why can’t I choose Fast, Balanced, or Strong?
 
-These models come from WordPress.com. Log in with WordPress.com, or click **Connect** next to **WordPress.com**. Balanced and Strong also need your first AI credit purchase. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
+These models come from WordPress.com. Log in with WordPress.com, or click **Connect** next to **WordPress.com**. Balanced and Strong also need your first AI credit purchase. Until then, the model menu marks them **Needs credits**, and choosing one opens **Settings → Usage**. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
 
 ### Why doesn’t the agent make images?
 

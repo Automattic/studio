@@ -1,6 +1,5 @@
 import type { StudioChatAttachmentSummary } from '@studio/agent/protocol/sessions/entry-types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
-import { getSender } from '@/features/chats/session-view/conversation/transcript-items';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
 export interface Joined {
@@ -28,15 +27,17 @@ export function canJoinBubbles(
 	above: TranscriptItem | undefined,
 	below: TranscriptItem | undefined
 ) {
-	const isBubble = ( row: TranscriptItem | undefined ) =>
-		row?.kind === 'user-text' ||
-		row?.kind === 'assistant-text' ||
-		row?.kind === 'agent-question-batch';
 	if ( above?.kind === 'user-text' && below?.kind === 'user-text' ) {
 		if ( ! above.text && isThumbnail( above.attachments?.at( -1 ) ) ) return false;
 		const startsWithAttachments =
 			below.text || ( ! below.reply && ! hasElementReference( below.annotation ) );
 		return ! ( startsWithAttachments && isThumbnail( below.attachments?.[ 0 ] ) );
 	}
-	return isBubble( above ) && isBubble( below ) && getSender( above ) === getSender( below );
+	return (
+		( above?.kind === 'assistant-text' && below?.kind === 'assistant-text' ) ||
+		( above?.kind === 'agent-question-batch' &&
+			below?.kind === 'agent-question-batch' &&
+			! above.questions[ 0 ].confirmation &&
+			! below.questions[ 0 ].confirmation )
+	);
 }

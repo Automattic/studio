@@ -93,8 +93,14 @@ async function getSiteOrigins( host: StudioAgentHost ): Promise< Set< string > >
 	);
 }
 
-async function getPageUrlPolicy( host: StudioAgentHost ): Promise< ( url: string ) => boolean > {
+async function getPageUrlPolicy(
+	host: StudioAgentHost,
+	siteUrl?: string
+): Promise< ( url: string ) => boolean > {
 	const siteOrigins = await getSiteOrigins( host );
+	if ( siteUrl ) {
+		siteOrigins.add( originKey( new URL( siteUrl ) ) );
+	}
 	return ( url ) => {
 		let parsed: URL;
 		try {
@@ -119,10 +125,13 @@ async function getPageUrlPolicy( host: StudioAgentHost ): Promise< ( url: string
  */
 export async function checkPageUrl(
 	url: string,
-	host: StudioAgentHost
+	host: StudioAgentHost,
+	// The site the page is on, such as the live site a chat works on: its address opens even on
+	// this machine or its network.
+	siteUrl?: string
 ): Promise< ( url: string ) => boolean > {
 	const parsed = parseWebUrl( url );
-	const allowUrl = await getPageUrlPolicy( host );
+	const allowUrl = await getPageUrlPolicy( host, siteUrl );
 	if ( ! allowUrl( parsed.href ) ) {
 		throw new Error(
 			`${ parsed.origin } is not a Studio site. The browser tools open Studio sites and public web pages, not other addresses on this machine or its network.`

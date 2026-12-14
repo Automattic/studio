@@ -20,13 +20,15 @@ import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useIsSiteStarting, useIsSiteStopping, useSiteOperation } from '@/data/queries/use-sites';
 import { useOpenSite } from '@/data/use-open-site';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { getStagedAnnotations } from '@/features/annotations';
-import { getComposerDraft } from '@/features/composer';
+import { hasComposerDraft } from '@/features/composer';
 import { XdebugIcon } from '@/features/sidebar/xdebug-icon';
 import { useSiteActions } from '@/features/sites';
 import { useRowPressed, useSelectableRow } from './selection';
+import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats } from './site-chats';
 import { SiteRowMenu } from './site-row-menu';
 import { getSiteStatus } from './site-status';
@@ -36,7 +38,7 @@ import type { SiteRow } from './sidebar-collections';
 import type { AiSessionSummary } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
-export function SiteSection( {
+export const SiteSection = memoRow( function SiteSection( {
 	row,
 	thumbnailPreview,
 	chats,
@@ -63,13 +65,14 @@ export function SiteSection( {
 	loadError: boolean;
 	reorderable: boolean;
 	// Folds or unfolds the chats, then schedules opening another site's workspace.
-	onOpen?: ( openSite?: () => void ) => void;
-	onReorderChats: ( ids: string[] ) => void | Promise< unknown >;
+	onOpen?: ( siteId: string, openSite?: () => void ) => void;
+	onReorderChats: ( row: SiteRow, ids: string[] ) => void | Promise< unknown >;
 	onSiteOpen?: () => void;
 	// Drag handling, when the row is in a reorderable list.
 	itemProps?: ReorderableItemProps;
 } ) {
 	const { site } = row;
+	const siteName = getSiteDisplayName( site.name );
 	const [ openMenu, setOpenMenu ] = useState< 'context' | 'actions' | null >( null );
 	const handleMenuChange = ( menu: 'context' | 'actions', open: boolean ) => {
 		if ( open ) thumbnailPreview.close();
@@ -103,11 +106,11 @@ export function SiteSection( {
 	const operation = useSiteOperation( site );
 	const status = getSiteStatus( site, isStarting, isStopping, operation );
 	const openSite = useOpenSite( { animateSelection: ! ( onOpen && isActive && expanded ) } );
-	const preview = useOptionalSessionPreviewUI();
+	const preview = useSessionPreviewActions();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const handleOpenSite = () => {
 		if ( onOpen ) {
-			onOpen( isChatActive ? undefined : () => openSite( site ) );
+			onOpen( site.id, isChatActive ? undefined : () => openSite( site ) );
 			return;
 		}
 		onSiteOpen?.();
@@ -141,19 +144,26 @@ export function SiteSection( {
 							aria-label={ site.enableXdebug ? __( 'Xdebug enabled' ) : undefined }
 						>
 							{ site.enableXdebug ? <XdebugIcon /> : <GlobeIcon /> }
-							{ status === 'running' ? <NotificationDot position="icon" /> : null }
+							{ status === 'running' && (
+								<NotificationDot
+									position="icon"
+									tone="current"
+									className={ styles.runningSiteDot }
+								/>
+							) }
 						</span>
 						<div className={ styles.siteText }>
 							<SidebarMenuLabel
 								render={ <button type="button" /> }
 								className={ status === 'transitioning' ? 'studio-shimmer' : undefined }
+								aria-description={ __( 'Local site' ) }
 								aria-current={ isChatActive ? 'page' : undefined }
 								aria-pressed={ pressed }
 								aria-expanded={
 									onOpen && ( chats.length > 0 || pendingChat ) ? showChats : undefined
 								}
 							>
-								{ site.name }
+								{ siteName }
 							</SidebarMenuLabel>
 						</div>
 					</SidebarMenuButton>
@@ -179,19 +189,18 @@ export function SiteSection( {
 					<SidebarIconButton
 						size="compact"
 						icon={ <SquarePenIcon /> }
-						label={ sprintf( __( 'New chat for %s' ), site.name ) }
+						label={ sprintf( __( 'New chat for %s' ), siteName ) }
 						onClick={ () => {
 							onSiteOpen?.();
-							const draft = getComposerDraft( `site:${ site.id }` );
+							const shown = preview?.current();
 							const hideChat =
 								isChatActive &&
 								! activeSessionId &&
 								!! site.running &&
-								preview?.siteId === site.id &&
-								preview.open &&
-								! preview.chatHidden &&
-								! draft.text &&
-								draft.attachments.length === 0 &&
+								shown?.siteId === site.id &&
+								shown.open &&
+								! shown.chatHiddenBySiteId[ site.id ] &&
+								! hasComposerDraft( `site:${ site.id }` ) &&
 								getStagedAnnotations( site.id ).length === 0;
 							runLayoutTransition( () => {
 								preview?.setChatHidden( hideChat, site.id );
@@ -253,9 +262,9 @@ export function SiteSection( {
 						return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
 					} );
 				} }
-				onReorderChats={ onReorderChats }
+				onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
 				onSiteOpen={ onSiteOpen }
 			/>
 		</SidebarMenuItem>
 	);
-}
+} );

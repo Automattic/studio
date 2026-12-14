@@ -6,14 +6,14 @@ This document describes how the Studio CLI and the apps built on it (the desktop
 
 ## Context
 
-The CLI runs every site operation: creating, starting and stopping sites, importing and exporting, pushing and pulling, and publishing previews. Several things can start those operations at the same time: a button in the desktop app or the browser UI, the agent, or a user typing a command in a terminal. Every app has to show the same site state whoever started the work, and operations must not trip over each other on the same site.
+The CLI runs every site operation: creating, starting and stopping sites, importing and exporting, pushing and pulling, publishing previews, and saving and restoring checkpoints. Several things can start those operations at the same time: a button in the desktop app or the browser UI, the agent, or a user typing a command in a terminal. Every app has to show the same site state whoever started the work, and operations must not trip over each other on the same site.
 
 ## Principles
 
 1. **One implementation per operation, in the CLI.** Every surface runs the CLI command rather than rebuilding the operation from shared pieces. When an app needs something a command doesn't offer (structured progress, a non-interactive option, cancellation), the command is extended. Parallel implementations drift: each fix has to land twice, and only one of them ends up driving the UI.
 2. **Operations publish what they do.** A command reports the state it changes (sites, preview sites, login) and the activity it performs (a sync or an import starting, progressing and finishing) as events. It doesn't matter who started it.
 3. **The UI renders shared state, not responses to its own calls.** Busy states, progress, toasts and data refreshes come from the published events. A call made by the UI only starts the work and returns its result. The UI falls back on that result only when the command never got far enough to report anything itself.
-4. **Operations hold the site while they touch it.** While a command is writing to a site's files or database, or reading them into an archive, it holds the site. Other operations on that site are refused with a clear reason instead of racing it. Waits on the network don't hold the site.
+4. **Operations hold the site while they touch it.** While a command is writing to a site's files or database, or reading them into an archive, it holds the site. Other operations on that site are refused with a clear reason instead of racing it. Waits on the network don't hold the site. An operation that stops the site's server and starts it again when done (an import, a pull, a checkpoint restore, a settings change) says so with `markSiteRestarting` before it stops the server, so every app treats the stop as a restart: the site's preview stays open and reloads when the site is back.
 5. **Site changes go through the CLI.** Site configuration is only changed by CLI commands, which keeps locking and invariants in one place.
 
 ## Results

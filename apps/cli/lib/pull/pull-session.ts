@@ -1,3 +1,4 @@
+import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { updateConfig } from '@studio/common/lib/config/store';
@@ -12,20 +13,23 @@ export interface PullSession {
 	sitePath: string;
 	localUrl: string;
 	technicalSiteDirectory: string;
-	rawDirectory: string;
 	stateDirectory: string;
-	runtimeDirectory: string;
-	runtimeBlueprintPath: string;
 }
 
 /**
  * Whether a file belongs to the tree a pulled site's host manages outside the docroot (on
- * WordPress.com, `/wordpress`: core and the managed plugins and themes). The pulled site links
- * to these files; the host already has them.
+ * WordPress.com, `/wordpress`: core and the managed plugins and themes). A pull places that tree
+ * at `<site>/wordpress`, and the site's wp-content links into it; the host already has these files.
  */
-export function isHostManagedPullFile( realPath: string ): boolean {
-	const relative = path.relative( PULLS_ROOT, realPath ).split( path.sep );
-	return relative.length > 3 && relative[ 1 ] === 'raw' && relative[ 2 ] === 'wordpress';
+export function isHostManagedPullFile( siteFolder: string, realPath: string ): boolean {
+	let realSiteFolder = siteFolder;
+	try {
+		realSiteFolder = fs.realpathSync( siteFolder );
+	} catch {
+		// Compare against the path as given.
+	}
+	const relative = path.relative( realSiteFolder, realPath ).split( path.sep );
+	return relative.length > 1 && relative[ 0 ] === 'wordpress';
 }
 
 // Keyed by site rather than remote, so the files follow the local site.
@@ -39,10 +43,7 @@ export function getPullSession( site: ConfigSite ): PullSession {
 		sitePath: site.path,
 		localUrl: getSiteUrl( site ),
 		technicalSiteDirectory,
-		rawDirectory: path.join( technicalSiteDirectory, 'raw' ),
 		stateDirectory: path.join( technicalSiteDirectory, 'state' ),
-		runtimeDirectory: path.join( technicalSiteDirectory, 'runtime' ),
-		runtimeBlueprintPath: path.join( technicalSiteDirectory, 'runtime', 'blueprint.json' ),
 	};
 }
 

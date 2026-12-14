@@ -22,6 +22,7 @@ import herdr from './assets/herdr.png';
 import librewolf from './assets/librewolf.png';
 import opera from './assets/opera.png';
 import phpmyadmin from './assets/phpmyadmin.png';
+import rex from './assets/rex.png';
 import safari from './assets/safari.png';
 import spacefast from './assets/spacefast.png';
 import terminal from './assets/terminal.png';
@@ -59,6 +60,7 @@ const icons: Record< string, string > = {
 	openai: chatgpt,
 	opera,
 	phpmyadmin,
+	rex,
 	safari,
 	spacefast,
 	ssh: terminal,

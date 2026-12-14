@@ -12,6 +12,7 @@ import type { NavigationShortcut } from '@/features/sites/site-preview/browser-s
 
 export function BrowserHistoryButton( {
 	direction,
+	showFullUrl = false,
 	browserState,
 	shortcut,
 	disabled: disabledByHost,
@@ -19,6 +20,7 @@ export function BrowserHistoryButton( {
 	onJump,
 }: {
 	direction: 'back' | 'forward';
+	showFullUrl?: boolean;
 	browserState: BrowserNavigationState;
 	disabled: boolean;
 	shortcut: NavigationShortcut;
@@ -75,7 +77,9 @@ export function BrowserHistoryButton( {
 								<span className={ styles.historyTitle }>
 									{ entry.title || getHistoryEntryPath( entry.url ) }
 								</span>
-								<span className={ styles.historyPath }>{ getHistoryEntryPath( entry.url ) }</span>
+								<span className={ styles.historyPath }>
+									{ showFullUrl ? entry.url : getHistoryEntryPath( entry.url ) }
+								</span>
 							</span>
 						</Menu.Item>
 					) )

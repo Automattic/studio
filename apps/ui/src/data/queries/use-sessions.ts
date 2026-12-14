@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
-import { useContext, useEffect } from 'react';
+import { useContext } from 'react';
 import { AgentRunContext } from '@/data/agent-runs/context';
 import { toast } from '@/data/app-messages';
 import { SESSIONS_QUERY_KEY, useConnector } from '@/data/core';
@@ -170,7 +170,7 @@ function mergeSessionMetadata(
 	return { ...summary, ...patch };
 }
 
-export function useUpdateSessionMetadata( sessionId?: string ) {
+export function useUpdateSessionMetadata( sessionId?: string, mutationKey?: readonly unknown[] ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation<
@@ -185,6 +185,7 @@ export function useUpdateSessionMetadata( sessionId?: string ) {
 			previousSession: LoadedAiSession | undefined;
 		}
 	>( {
+		mutationKey,
 		scope: sessionId ? { id: `session-metadata-${ sessionId }` } : undefined,
 		mutationFn: ( { sessionId, patch } ) => connector.updateSessionMetadata( sessionId, patch ),
 		onMutate: async ( { sessionId, patch } ) => {
@@ -235,6 +236,7 @@ export function useUpdateSessionMetadata( sessionId?: string ) {
 								summary: {
 									...current.summary,
 									archived: summary.archived,
+									skipConfirmations: summary.skipConfirmations,
 									title: summary.title,
 									unread: summary.unread,
 								},
@@ -247,17 +249,4 @@ export function useUpdateSessionMetadata( sessionId?: string ) {
 			void queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
 		},
 	} );
-}
-
-export function useSyncSessionsWithEvents(): void {
-	const connector = useConnector();
-	const queryClient = useQueryClient();
-	useEffect( () => {
-		return connector.onSessionPlacementUpdated( ( event ) => {
-			void queryClient.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY } );
-			void queryClient.invalidateQueries( {
-				queryKey: [ ...SESSIONS_QUERY_KEY, event.sessionId ],
-			} );
-		} );
-	}, [ connector, queryClient ] );
 }

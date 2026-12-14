@@ -95,13 +95,14 @@ export function useSyncAppUpdateStatus(): void {
 				processing.current = false;
 				toast.success( __( 'Restart to finish updating' ), {
 					id: APP_UPDATE_NOTICE_ID,
+					action: { label: __( 'Restart' ), onClick: () => connector.installAppUpdate() },
 				} );
 			} else {
 				clearToast( APP_UPDATE_NOTICE_ID );
 			}
 			return;
 		}
-		if ( status.state === 'idle' ) {
+		if ( status.state === 'idle' || status.state === 'available' ) {
 			if ( processing.current ) {
 				processing.current = false;
 				clearToast( APP_UPDATE_NOTICE_ID );
@@ -115,7 +116,7 @@ export function useSyncAppUpdateStatus(): void {
 			description: status.detail ?? undefined,
 			action: { label: __( 'Try again' ), onClick: () => retry(), dismissOnSuccess: false },
 		} );
-	}, [ status, retry, manualCheckCount ] );
+	}, [ connector, status, retry, manualCheckCount ] );
 
 	// A toast rather than a card: there's nothing to act on, so it shouldn't linger.
 	useEffect( () => {

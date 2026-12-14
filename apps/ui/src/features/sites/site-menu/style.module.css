@@ -13,12 +13,12 @@
 	line-height: var( --text-xs--line-height );
 }
 
-.items {
-	min-width: 180px;
+.liveSiteName {
+	composes: siteName;
 }
 
-.externalIndicator {
-	margin-inline-start: auto;
+.items {
+	min-width: 180px;
 }
 
 .stopLabel::before {
@@ -36,7 +36,11 @@
 }
 
 @container site-header ( max-width: 240px ) {
-	.siteName {
+	.siteName:not( .liveSiteName ) {
 		display: none;
 	}
+}
+
+.sectionForm {
+	display: contents;
 }

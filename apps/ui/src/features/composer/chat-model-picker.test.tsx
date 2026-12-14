@@ -64,7 +64,9 @@ async function renderPicker( model: AiModelId, connector: FakeConnector, onModel
 		{ connector }
 	);
 	const trigger = await screen.findByRole( 'button', { name: 'Model' } );
-	await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalled() );
+	if ( connector.state.user ) {
+		await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalled() );
+	}
 	return { ...view, trigger, onModelChange };
 }
 
@@ -77,6 +79,34 @@ describe( 'Chat model picker', () => {
 		fireEvent.click( trigger );
 		const current = await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
 		expect( current ).toBeChecked();
+	} );
+
+	it( 'opens the WordPress.com account page directly from the provider menu', async () => {
+		const connector = createFakeConnector(
+			{ user: null },
+			{
+				getAiSettings: async () => aiSettings( 'anthropic', [ 'anthropic' ] ),
+				getStudioAssistantQuota: async () => paidQuota,
+			}
+		);
+		const { trigger, user } = await renderPicker( 'claude-opus-5-5', connector );
+		await user.click( trigger );
+		( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		( await screen.findByRole( 'menuitem', { name: 'Connect providers' } ) ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		const providers = within( await screen.findByRole( 'menu', { name: 'Connect providers' } ) );
+		await user.click( providers.getByRole( 'menuitem', { name: 'WordPress.com' } ) );
+		await waitFor( () =>
+			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
+				true,
+				'assistant_tab',
+				expect.objectContaining( { account_choice: 'browser' } )
+			)
+		);
+		expect(
+			screen.queryByRole( 'dialog', { name: 'Do more with WordPress' } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'shows an unpinned model after the saved pins only while it is active', async () => {
@@ -190,9 +220,13 @@ describe( 'Chat model picker', () => {
 		const { trigger, onModelChange } = await renderPicker( id, connector );
 		fireEvent.click( trigger );
 		const copilot = await screen.findByRole( 'menuitemradio', {
-			name: /Sonnet 5.5 GitHub Copilot/,
+			name: 'Sonnet 5.5',
+			checked: false,
 		} );
-		expect( screen.getByRole( 'menuitemradio', { name: /Sonnet 5.5 Anthropic/ } ) ).toBeChecked();
+		expect( copilot ).toHaveAttribute( 'aria-description', 'GitHub Copilot' );
+		expect(
+			screen.getByRole( 'menuitemradio', { name: 'Sonnet 5.5', checked: true } )
+		).toHaveAttribute( 'aria-description', 'Anthropic' );
 		fireEvent.click( copilot );
 		expect( onModelChange ).toHaveBeenCalledWith( id, 'github-copilot' );
 	} );
@@ -277,8 +311,8 @@ describe( 'Chat model picker', () => {
 		expect( await screen.findByRole( 'menuitemradio', { name: /^Balanced/ } ) ).toBeChecked();
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
 		const other = within( await screen.findByRole( 'menu', { name: 'Other models' } ) );
-		expect( other.getByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBeVisible();
-		expect( other.getByRole( 'menuitemradio', { name: /^Strong/ } ) ).toBeVisible();
+		expect( other.getByRole( 'menuitemradio', { name: 'Fast' } ) ).toBeVisible();
+		expect( other.getByRole( 'menuitemradio', { name: 'Strong' } ) ).toBeVisible();
 		expect( other.queryByRole( 'menuitemradio', { name: /^Balanced/ } ) ).not.toBeInTheDocument();
 		expect( other.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
 		fireEvent.click( other.getByRole( 'menuitemradio', { name: /^Fast/ } ) );
@@ -286,7 +320,7 @@ describe( 'Chat model picker', () => {
 		await waitFor( () => expect( screen.queryByRole( 'menuitemradio' ) ).not.toBeInTheDocument() );
 	} );
 
-	it( 'offers search above five models and clears the filter when a pin makes the list shorter', async () => {
+	it( 'keeps search available when pinning leaves five models in Other models', async () => {
 		const settings = aiSettings( 'wpcom', [ 'wpcom', 'anthropic' ] );
 		settings.accounts.anthropic = {
 			connected: true,
@@ -314,7 +348,11 @@ describe( 'Chat model picker', () => {
 		await user.type( other.getByRole( 'searchbox', { name: 'Search models' } ), 'wpcom:fast' );
 		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 1 );
 		await user.click( other.getByRole( 'menuitemcheckbox', { name: 'Pin Fast' } ) );
-		await waitFor( () => expect( other.queryByRole( 'searchbox' ) ).not.toBeInTheDocument() );
+		await waitFor( () => expect( other.queryAllByRole( 'menuitemradio' ) ).toHaveLength( 0 ) );
+		const search = other.getByRole( 'searchbox', { name: 'Search models' } );
+		expect( search ).toHaveValue( 'wpcom:fast' );
+		await user.click( other.getByRole( 'button', { name: 'Clear search' } ) );
+		expect( search ).toHaveValue( '' );
 		expect( other.getAllByRole( 'menuitemradio' ) ).toHaveLength( 5 );
 	} );
 

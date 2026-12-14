@@ -1,7 +1,10 @@
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
+import { encodePassword } from '@studio/common/lib/passwords';
+import { fetchWordPressVersions } from '@studio/common/lib/wordpress-versions';
 import { vi } from 'vitest';
 import { cliAgentHost } from 'cli/ai/host';
+import { runCommand as runSetSiteCommand } from 'cli/commands/config/set';
 import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/create';
 import {
 	Mode as PreviewDeleteMode,
@@ -9,6 +12,7 @@ import {
 } from 'cli/commands/preview/delete';
 import { runCommand as runUpdatePreviewCommand } from 'cli/commands/preview/update';
 import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
+import { openBlueprintSource } from 'cli/lib/blueprint-library';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
@@ -18,6 +22,7 @@ import { Logger } from 'cli/logger';
 
 vi.mock( '@studio/common/lib/auth-token', () => ( { readAuthToken: vi.fn() } ) );
 vi.mock( '@studio/common/lib/config/store', () => ( { readConfig: vi.fn() } ) );
+vi.mock( '@studio/common/lib/wordpress-versions', () => ( { fetchWordPressVersions: vi.fn() } ) );
 vi.mock( 'cli/lib/snapshots', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('cli/lib/snapshots') >() ),
 	getSnapshotsFromConfig: vi.fn(),
@@ -29,6 +34,8 @@ vi.mock( import( 'cli/commands/preview/delete' ), async ( importActual ) => ( {
 } ) );
 vi.mock( 'cli/commands/preview/update', () => ( { runCommand: vi.fn() } ) );
 vi.mock( 'cli/commands/site/create', () => ( { runCommand: vi.fn() } ) );
+vi.mock( 'cli/commands/config/set', () => ( { runCommand: vi.fn() } ) );
+vi.mock( 'cli/lib/blueprint-library', () => ( { openBlueprintSource: vi.fn() } ) );
 vi.mock( 'cli/lib/cli-config/sites', async () => ( {
 	...( await vi.importActual( 'cli/lib/cli-config/sites' ) ),
 	getSiteByFolder: vi.fn(),
@@ -49,7 +56,7 @@ const site = {
 	id: 'site-123',
 	name: 'My Site',
 	path: '/sites/my-site',
-	adminPassword: 'password',
+	adminPassword: encodePassword( 'password' ),
 	port: 8888,
 	phpVersion: '8.4',
 };
@@ -110,8 +117,85 @@ describe( 'cliAgentHost', () => {
 			expect.objectContaining( {
 				name: 'My Site',
 				wpVersion: 'latest',
+				fileAccess: 'all-files',
+				blueprint: undefined,
 				noStart: false,
 				skipBrowser: true,
+			} ),
+			expect.any( Logger )
+		);
+		expect( openBlueprintSource ).not.toHaveBeenCalled();
+	} );
+
+	it( 'creates a site on the released WordPress version and the PHP version it is given', async () => {
+		vi.mocked( fetchWordPressVersions ).mockResolvedValue( [
+			{ label: '6.7.2', value: '6.7.2', isBeta: false, isDevelopment: false },
+		] );
+
+		await cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn(), {
+			wpVersion: '6.7',
+			phpVersion: '8.3',
+		} );
+		expect( runCreateSiteCommand ).toHaveBeenLastCalledWith(
+			'/sites/my-site',
+			expect.objectContaining( { wpVersion: '6.7.2', phpVersion: '8.3' } ),
+			expect.any( Logger )
+		);
+
+		await expect(
+			cliAgentHost.sites.create( 'My Site', '/sites/my-site', vi.fn(), { wpVersion: '6.9' } )
+		).rejects.toThrow( 'WordPress version "6.9" is not available' );
+	} );
+
+	it( 'creates a site from a Blueprint with the options it is given, then closes the Blueprint', async () => {
+		const dispose = vi.fn();
+		vi.mocked( openBlueprintSource ).mockResolvedValue( {
+			blueprint: { steps: [] },
+			path: '/tmp/bundle/blueprint.json',
+			[ Symbol.asyncDispose ]: dispose,
+		} as never );
+
+		await cliAgentHost.sites.create( 'Ipsum', '/sites/ipsum', vi.fn(), {
+			blueprint: 'https://example.com/ipsum.zip',
+			fileAccess: 'site-directory',
+			customDomain: 'ipsum.local',
+			enableHttps: true,
+			adminUsername: 'editor',
+			adminEmail: 'editor@example.com',
+		} );
+
+		expect( openBlueprintSource ).toHaveBeenCalledWith( 'https://example.com/ipsum.zip' );
+		expect( runCreateSiteCommand ).toHaveBeenCalledWith(
+			'/sites/ipsum',
+			expect.objectContaining( {
+				name: 'Ipsum',
+				blueprint: { contents: { steps: [] }, uri: '/tmp/bundle/blueprint.json' },
+				fileAccess: 'site-directory',
+				customDomain: 'ipsum.local',
+				enableHttps: true,
+				adminUsername: 'editor',
+				adminEmail: 'editor@example.com',
+			} ),
+			expect.any( Logger )
+		);
+		expect( dispose ).toHaveBeenCalled();
+	} );
+
+	it( 'changes the settings of the site folder with `studio site set`', async () => {
+		await cliAgentHost.sites.set(
+			hostSite,
+			{ wpVersion: 'auto-update', customDomain: 'site.local', enableHttps: true, debugLog: true },
+			vi.fn()
+		);
+
+		expect( runSetSiteCommand ).toHaveBeenCalledWith(
+			'/sites/my-site',
+			expect.objectContaining( {
+				wp: 'latest',
+				domain: 'site.local',
+				https: true,
+				debugLog: true,
+				php: undefined,
 			} ),
 			expect.any( Logger )
 		);

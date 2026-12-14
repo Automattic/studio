@@ -5,34 +5,12 @@
 	"%1$s credits for %2$s": [
 		"%1$s یەکە بە %2$s"
 	],
-	"%1$s is now using port %2$d. Try again.": [
-		"%1$s ئێستا دەرچەی %2$d بەکاردەهێنێت. دووبارە هەوڵ بدەرەوە."
-	],
-	"%1$s is using port %2$d": [
-		"%1$s دەرچەی %2$d بەکاردەهێنێت"
-	],
-	"%1$s is using port %2$d, which Studio needs for custom domains. Quit it and try again, or turn off the custom domain to use localhost": [
-		"%1$s دەرچەی %2$d بەکاردەهێنێت، کە ستۆدیۆ بۆ پاوانە دەستکردەکان پێویستی پێیەتی. دایبخە و دووبارە هەوڵ بدەرەوە، یان پاوانی دەستکرد بکوژێنەوە بۆ بەکارهێنانی localhost"
-	],
-	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
-		"%1$s دەرچەی %2$d بەکاردەهێنێت، کە ئەم ماڵپەڕە پێویستی پێیەتی. دایبخە و دووبارە هەوڵ بدەرەوە"
-	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s گواسترایەوە بۆ پێگەی %2$d لە %3$d."
-	],
-	"%1$s of monthly limit left (resets on %2$s)": [
-		"%1$s لە سنووری مانگانە ماوە (لە %2$s ڕێکدەخرێتەوە)"
-	],
 	"%1$s, %2$s, and %3$s": [
 		"%1$s، %2$s و %3$s"
 	],
 	"%d image": [
 		"%d وێنە",
 		"%d وێنە"
-	],
-	"%d queued message": [
-		"%d پەیام لە ڕیزدایە",
-		"%d پەیام لە ڕیزدان"
 	],
 	"%s (optional)": [
 		"%s (ئارەزوومەندانە)"
@@ -50,36 +28,15 @@
 		"%s یەکە",
 		"%s یەکە"
 	],
-	"%s credit left": [
-		"%s یەکە ماوە",
-		"%s یەکە ماوە"
-	],
-	"%s credit remaining": [
-		"%s یەکە ماوە",
-		"%s یەکە ماوە"
-	],
 	"%s free credit left": [
 		"%s یەکەی خۆڕایی ماوە",
 		"%s یەکەی خۆڕایی ماوە"
 	],
-	"%s free left": [
-		"%s لە بڕی خۆڕایی ماوە"
-	],
-	"%s left": [
-		"%s ماوە"
-	],
 	"%s models": [
 		"مۆدێلەکانی %s"
 	],
-	"%s needs Jetpack Backup to receive a push. Add a Jetpack plan that includes Backup (VaultPress Backup, Jetpack Security or Jetpack Complete) to the site, then try again.": [
-		"%s بۆ وەرگرتنی پەستاوتن پێویستی بە (Jetpack Backup) هەیە. پلانێکی (Jetpack) کە (Backup)ـی تێدابێت (VaultPress Backup، Jetpack Security یان Jetpack Complete) بۆ ماڵپەڕەکە زیاد بکە، پاشان دووبارە هەوڵ بدەرەوە."
-	],
 	"%s of monthly limit left": [
 		"%s لە سنووری مانگانە ماوە"
-	],
-	"%s purchased credit left": [
-		"%s یەکەی کڕدراو ماوە",
-		"%s یەکەی کڕدراو ماوە"
 	],
 	"%s sites can’t be pulled.": [
 		"ماڵپەڕەکانی %s ناتوانرێت ڕابکێشرێن."
@@ -90,23 +47,11 @@
 	"%s.": [
 		"%s."
 	],
-	"/queue manage": [
-		"/queue بۆ بەڕێوەبردن"
-	],
 	"A WordPress site on your own server.": [
 		"ماڵپەڕێکی وۆردپرێس لەسەر ڕاژەکاری خۆت."
 	],
-	"A blank WordPress site, ready to become whatever you have in mind. Already have a site? Connect it or import a backup.": [
-		"ماڵپەڕێکی بەتاڵی وۆردپرێس، ئامادەیە ببێتە هەر شتێک کە لە مێشکتدایە. پێشتر ماڵپەڕت هەیە؟ پەیوەستی بکە یان پاڵپشتێک هاوردە بکە."
-	],
-	"A section with this name already exists.": [
-		"بەشێک بەم ناوە پێشتر هەیە."
-	],
 	"A skill named “%s” already exists.": [
 		"شارەزاییەک بە ناوی «%s» پێشتر بوونی هەیە."
-	],
-	"AI is unavailable right now": [
-		"ژیریی دەستکرد ئێستا بەردەست نییە"
 	],
 	"API key": [
 		"کلیلی (API)"
@@ -120,12 +65,6 @@
 	"Accent color": [
 		"ڕەنگی جیاکەرەوە"
 	],
-	"Across all sites": [
-		"لە هەموو ماڵپەڕەکاندا"
-	],
-	"Act without asking, unless it could expose secrets or harm your computer.": [
-		"بەبێ پرسین کار بکە، مەگەر نهێنییەکان ئاشکرا بکات یان زیان بە کۆمپیوتەرەکەت بگەیەنێت."
-	],
 	"Activate all plugins": [
 		"چالاککردنی هەموو پێوەکراوەکان"
 	],
@@ -135,12 +74,6 @@
 	"Activate theme": [
 		"چالاککردنی ڕووکار"
 	],
-	"Add AI credits to keep the conversation going.": [
-		"یەکەی ژیریی دەستکرد زیاد بکە بۆ بەردەوامبوونی گفتوگۆکە."
-	],
-	"Add AI credits, or turn on another model in Settings.": [
-		"یەکەی ژیریی دەستکرد زیاد بکە، یان لە ڕێکخستنەکاندا مۆدێلێکی تر چالاک بکە."
-	],
 	"Add SSH host": [
 		"زیادکردنی خانەخوێی (SSH)"
 	],
@@ -149,18 +82,6 @@
 	],
 	"Add a new site": [
 		"ماڵپەڕێکی نوێ زیاد بکە"
-	],
-	"Add a payment method": [
-		"زیادکردنی ڕێگەیەکی پارەدان"
-	],
-	"Add a skill here or place its folder in ~/.studio/skills.": [
-		"لێرە شارەزاییەک زیاد بکە یان بوخچەکەی لە ~/.studio/skills دابنێ."
-	],
-	"Add anything else you’d like to change, then send your message.": [
-		"هەر شتێکی تر کە دەتەوێت بیگۆڕیت زیادی بکە، پاشان پەیامەکەت بنێرە."
-	],
-	"Add site to %s": [
-		"زیادکردنی ماڵپەڕ بۆ %s"
 	],
 	"Add skill": [
 		"زیادکردنی شارەزایی"
@@ -174,38 +95,14 @@
 	"Address is required": [
 		"ناونیشان پێویستە"
 	],
-	"Admin bar": [
-		"تووڵی بەڕێوەبەر"
-	],
 	"Agents use these skills in any site’s chat.": [
 		"بریکارەکان ئەم شارەزاییانە لە چاتی هەر ماڵپەڕێکدا بەکاردەهێنن."
-	],
-	"All available model providers are connected.": [
-		"هەموو دابینکەرانی مۆدێلی بەردەست پەیوەست کراون."
 	],
 	"All sites": [
 		"هەموو ماڵپەڕەکان"
 	],
-	"Annotate changes": [
-		"یاداشت لەسەر گۆڕانکارییەکان بنووسە"
-	],
-	"Annotations stay in the composer until you send them.": [
-		"یاداشتەکان لە دانەردا دەمێننەوە تا دەیاننێریت."
-	],
-	"Another WordPress Studio site": [
-		"ماڵپەڕێکی تری وۆردپرێس ستۆدیۆ"
-	],
-	"Another WordPress Studio site already uses this folder. Choose a different local folder.": [
-		"ماڵپەڕێکی تری وۆردپرێس ستۆدیۆ پێشتر ئەم بوخچەیە بەکاردەهێنێت. بوخچەیەکی خۆماڵیی تر هەڵبژێرە."
-	],
-	"Another WordPress Studio site already uses this folder. Choose a different site name or local folder.": [
-		"ماڵپەڕێکی تری وۆردپرێس ستۆدیۆ پێشتر ئەم بوخچەیە بەکاردەهێنێت. ناوێکی تری ماڵپەڕ یان بوخچەیەکی خۆماڵیی تر هەڵبژێرە."
-	],
 	"Another app": [
 		"بەرنامەیەکی بەکاربەریی تر"
-	],
-	"Another site is blocking startup": [
-		"ماڵپەڕێکی تر ڕێگری لە دەستپێکردن دەکات"
 	],
 	"Anyone can view your site": [
 		"هەر کەسێک دەتوانێت ماڵپەڕەکەت ببینێت"
@@ -213,27 +110,8 @@
 	"Anyone with the link": [
 		"هەر کەسێک بەستەرەکەی هەبێت"
 	],
-	"Apply your guidance to new chats across all sites.": [
-		"ڕێنماییەکانت بەسەر چاتە نوێیەکاندا لە هەموو ماڵپەڕەکاندا جێبەجێ بکە."
-	],
-	"Approve": [
-		"پەسەندکردن"
-	],
-	"Archived chat": [
-		"چاتی ئەرشیفکراو",
-		"چاتە ئەرشیفکراوەکان"
-	],
-	"Ask before deleting or replacing work you didn’t ask for.": [
-		"پێش سڕینەوە یان لەجێدانانی کارێک کە داوات نەکردووە، بپرسە."
-	],
 	"Ask for approval": [
 		"داوای پەسەندکردن بکە"
-	],
-	"Ask is on: Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
-		"«پرسین» چالاکە: ستۆدیۆ کۆد پێش ئەوەی کارێک بسڕێتەوە یان لەجێی دابنێت کە داوات لێ نەکردووە، پرسیارت لێ دەکات."
-	],
-	"Asking for permission to use ports 80 and 443 for custom domains…": [
-		"داواکردنی مۆڵەت بۆ بەکارهێنانی دەرچەکانی 80 و 443 بۆ پاوانە دەستکردەکان…"
 	],
 	"Authenticated": [
 		"ڕەسەنایەتی سەلمێندرا"
@@ -241,41 +119,14 @@
 	"Auto": [
 		"خۆکار"
 	],
-	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
-		"«خۆکار» چالاکە: ستۆدیۆ کۆد بەبێ پرسین کار دەکات، مەگەر کردارێک نهێنییەکان ئاشکرا بکات یان زیان بە کۆمپیوتەرەکەت بگەیەنێت. دووبارە /auto جێبەجێ بکە بۆ گەڕانەوە بۆ «پرسین»."
-	],
-	"Available": [
-		"بەردەست"
-	],
-	"Available model providers": [
-		"دابینکەرانی مۆدێلی بەردەست"
-	],
 	"Back to skills": [
 		"گەڕانەوە بۆ شارەزاییەکان"
 	],
 	"Balanced": [
 		"هاوسەنگ"
 	],
-	"Batch changes": [
-		"گۆڕانکارییەکان بەکۆمەڵ بنێرە"
-	],
-	"Before your first prompt": [
-		"پێش یەکەم داواکاریت"
-	],
 	"Billing period": [
 		"ماوەی پارەدان"
-	],
-	"Blueprint contains invalid JSON": [
-		"نەخشەکە (JSON)ـی نادروستی تێدایە"
-	],
-	"Blueprint took too long to load": [
-		"بارکردنی نەخشە زۆری خایاند"
-	],
-	"Browse designs": [
-		"گەڕان لە دیزاینەکاندا"
-	],
-	"By choosing either option below, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
-		"بە هەڵبژاردنی هەر یەکێک لەم دوو هەڵبژاردنەی خوارەوە، ڕەزامەند دەبیت بە <tos_link>مەرجەکانی ڕاژە</tos_link>ـمان و <privacy_link>سیاسەتی تایبەتێتی</privacy_link>ـمانت خوێندووەتەوە."
 	],
 	"Can’t import %s files as backups": [
 		"ناتوانرێت پەڕگەکانی %s وەک پاڵپشت هاوردە بکرێن"
@@ -283,29 +134,11 @@
 	"Change defaults…": [
 		"گۆڕینی بنەڕەتەکان…"
 	],
-	"Change this for individual local sites in Browser options.": [
-		"ئەمە بۆ هەر ماڵپەڕێکی خۆماڵی بە جیا لە هەڵبژاردنەکانی وێبگەڕدا بگۆڕە."
-	],
-	"Changelog": [
-		"تۆماری گۆڕانکارییەکان"
-	],
-	"Changes batched": [
-		"گۆڕانکارییەکان بەکۆمەڵ دەنێردرێن"
-	],
 	"Changes pulled": [
 		"گۆڕانکارییەکان ڕاکێشران"
 	],
-	"Changes sent one at a time": [
-		"گۆڕانکارییەکان یەک بە یەک دەنێردرێن"
-	],
-	"Chat encountered an error": [
-		"چات تووشی هەڵەیەک بوو"
-	],
 	"Chat provider": [
 		"دابینکەری چات"
-	],
-	"ChatGPT": [
-		"ChatGPT"
 	],
 	"ChatGPT plan": [
 		"پلانی (ChatGPT)"
@@ -313,41 +146,17 @@
 	"ChatGPT plan usage is unavailable right now. Try again shortly.": [
 		"بەکارهێنانی پلانی (ChatGPT) لە ئێستادا بەردەست نییە. کەمێکی تر دووبارە هەوڵ بدەرەوە."
 	],
-	"Check that the backup is complete and in a supported format, then try again.": [
-		"دڵنیا ببەوە کە پاڵپشتەکە تەواوە و بە شێوازێکی پشتگیریکراوە، پاشان دووبارە هەوڵ بدەرەوە."
-	],
-	"Check that you have write permission for WordPress Studio in the Applications folder.": [
-		"دڵنیا ببەوە کە مۆڵەتی نووسینت بۆ وۆردپرێس ستۆدیۆ لە بوخچەی (Applications) هەیە."
-	],
 	"Check your internet connection.": [
 		"پەیوەندیی ئینتەرنێتەکەت بپشکنە."
 	],
 	"Checking the host": [
 		"پشکنینی خانەخوێ"
 	],
-	"Choose a Blueprint, WordPress backup, or XML export": [
-		"نەخشەیەک، پاڵپشتێکی وۆردپرێس یان هەناردنێکی (XML) هەڵبژێرە"
-	],
 	"Choose a host": [
 		"خانەخوێیەک هەڵبژێرە"
 	],
 	"Choose a site": [
 		"ماڵپەڕێک هەڵبژێرە"
-	],
-	"Choose a supported backup file": [
-		"پەڕگەیەکی پاڵپشتی پشتگیریکراو هەڵبژێرە"
-	],
-	"Choose folder…": [
-		"بوخچە هەڵبژێرە…"
-	],
-	"Choose the files agents use on this site. Turning a file off keeps your edits.": [
-		"ئەو پەڕگانە هەڵبژێرە کە بریکارەکان لەم ماڵپەڕەدا بەکاریان دەهێنن. کوژاندنەوەی پەڕگەیەک دەستکارییەکانت دەهێڵێتەوە."
-	],
-	"Choose what powers AI features.": [
-		"هەڵبژێرە چی تایبەتمەندییەکانی ژیریی دەستکرد بەکاربخات."
-	],
-	"Choose where to publish or share previews.": [
-		"هەڵبژێرە لە کوێ پێشبینینەکان بڵاوبکرێنەوە یان هاوبەش بکرێن."
 	],
 	"Choose your plan.": [
 		"پلانەکەت هەڵبژێرە."
@@ -358,23 +167,11 @@
 	"Claude subscription token": [
 		"تۆکنی بەشداریکردنی (Claude)"
 	],
-	"Click anywhere, select an area, or draw right on the page. Add a note about what you’d like to change.": [
-		"لە هەر شوێنێک کرتە بکە، ناوچەیەک دیاری بکە، یان ڕاستەوخۆ لەسەر پەڕەکە وێنە بکێشە. تێبینییەک زیاد بکە دەربارەی ئەوەی دەتەوێت بیگۆڕیت."
-	],
-	"Close and retry": [
-		"داخستن و هەوڵدانەوە"
-	],
 	"Command:": [
 		"فەرمان:"
 	],
 	"Connect Spacefast to publish sites.": [
 		"(Spacefast) پەیوەست بکە بۆ بڵاوکردنەوەی ماڵپەڕەکان."
-	],
-	"Connect a provider to use its models in chat.": [
-		"دابینکەرێک پەیوەست بکە بۆ بەکارهێنانی مۆدێلەکانی لە چاتدا."
-	],
-	"Connect another MCP app to your local sites.": [
-		"بەرنامەیەکی بەکاربەریی (MCP)ـی تر بە ماڵپەڕە خۆماڵییەکانتەوە پەیوەست بکە."
 	],
 	"Connect more providers": [
 		"دابینکەری زیاتر پەیوەست بکە"
@@ -382,47 +179,17 @@
 	"Connect providers": [
 		"پەیوەستکردنی دابینکەران"
 	],
-	"Connect to Local LLM": [
-		"پەیوەستبوون بە (LLM)ـی خۆماڵی"
-	],
-	"Connect to your own model server.": [
-		"بە ڕاژەکاری مۆدێلی خۆتەوە پەیوەست ببە."
-	],
-	"Connect with WordPress.com": [
-		"پەیوەستبوون بە (WordPress.com)"
-	],
-	"Connect your account to use its AI models in chat.": [
-		"هەژمارەکەت پەیوەست بکە بۆ بەکارهێنانی مۆدێلەکانی ژیریی دەستکردی لە چاتدا."
-	],
-	"Connected to %s": [
-		"پەیوەست کرا بە %s"
-	],
-	"Connecting replaces the connected ChatGPT account.": [
-		"پەیوەستکردن هەژماری پەیوەستکراوی (ChatGPT) لەجێ دادەنێت."
-	],
-	"Connecting replaces the connected Grok Build account.": [
-		"پەیوەستکردن هەژماری پەیوەستکراوی (Grok Build) لەجێ دادەنێت."
-	],
 	"Connecting to the %s site…": [
 		"پەیوەستبوون بە ماڵپەڕی %s…"
 	],
 	"Continue on %s": [
 		"بەردەوامبوون لەسەر %s"
 	],
-	"Continue on GitHub": [
-		"بەردەوامبوون لە (GitHub)"
-	],
-	"Continue on Spacefast": [
-		"بەردەوامبوون لە (Spacefast)"
-	],
 	"Continue to Grok Build": [
 		"بەردەوامبوون بۆ (Grok Build)"
 	],
 	"Continue to checkout": [
 		"بەردەوامبوون بۆ پارەدان"
-	],
-	"Continue?": [
-		"بەردەوام دەبیت؟"
 	],
 	"Could not continue the tour. Please try again.": [
 		"نەتوانرا گەشتەکە بەردەوام بێت. تکایە دووبارە هەوڵ بدەرەوە."
@@ -439,17 +206,11 @@
 	"Could not publish. Please try again.": [
 		"نەتوانرا بڵاو بکرێتەوە. تکایە دووبارە هەوڵ بدەرەوە."
 	],
-	"Could not start the tour. Please try again.": [
-		"نەتوانرا گەشتەکە دەستپێبکرێت. تکایە دووبارە هەوڵ بدەرەوە."
-	],
 	"Could not update your local site from this preview. Please try again.": [
 		"نەتوانرا ماڵپەڕە خۆماڵییەکەت لەم پێشبینینەوە بەڕۆژ بکرێتەوە. تکایە دووبارە هەوڵ بدەرەوە."
 	],
 	"Couldn’t add the Blueprint": [
 		"نەتوانرا نەخشەکە زیاد بکرێت"
-	],
-	"Couldn’t branch the chat": [
-		"نەتوانرا چاتەکە لق بکرێت"
 	],
 	"Couldn’t capture the selected area": [
 		"نەتوانرا ناوچە دیاریکراوەکە بگیرێت"
@@ -460,23 +221,8 @@
 	"Couldn’t check whether you can pull from this preview.": [
 		"نەتوانرا بپشکنرێت ئایا دەتوانیت لەم پێشبینینەوە ڕابکێشیت."
 	],
-	"Couldn’t connect %s": [
-		"نەتوانرا %s پەیوەست بکرێت"
-	],
-	"Couldn’t connect to %s": [
-		"نەتوانرا پەیوەست ببێت بە %s"
-	],
-	"Couldn’t delete the skill": [
-		"نەتوانرا شارەزاییەکە بسڕدرێتەوە"
-	],
-	"Couldn’t disconnect the site": [
-		"نەتوانرا ماڵپەڕەکە بپچڕێنرێت"
-	],
 	"Couldn’t load publishing accounts": [
 		"نەتوانرا هەژمارەکانی بڵاوکردنەوە بار بکرێن"
-	],
-	"Couldn’t load the Blueprint": [
-		"نەتوانرا نەخشەکە بار بکرێت"
 	],
 	"Couldn’t load your previews.": [
 		"نەتوانرا پێشبینینەکانت بار بکرێن."
@@ -493,38 +239,11 @@
 	"Couldn’t open the skill": [
 		"نەتوانرا شارەزاییەکە بکرێتەوە"
 	],
-	"Couldn’t open the skill on GitHub": [
-		"نەتوانرا شارەزاییەکە لە (GitHub) بکرێتەوە"
-	],
 	"Couldn’t open the source": [
 		"نەتوانرا سەرچاوەکە بکرێتەوە"
 	],
 	"Couldn’t publish the preview": [
 		"نەتوانرا پێشبینینەکە بڵاوبکرێتەوە"
-	],
-	"Couldn’t reach your provider": [
-		"نەتوانرا بگەینە دابینکەرەکەت"
-	],
-	"Couldn’t read the Blueprint ZIP": [
-		"نەتوانرا پەڕگەی (ZIP)ـی نەخشە بخوێنرێتەوە"
-	],
-	"Couldn’t read the Blueprint file": [
-		"نەتوانرا پەڕگەی نەخشە بخوێنرێتەوە"
-	],
-	"Couldn’t rename the preview": [
-		"نەتوانرا ناوی پێشبینینەکە بگۆڕدرێت"
-	],
-	"Couldn’t reset appearance": [
-		"نەتوانرا دەرکەوتن ڕێکبخرێتەوە"
-	],
-	"Couldn’t reset interface": [
-		"نەتوانرا نێوانەڕوو ڕێکبخرێتەوە"
-	],
-	"Couldn’t resume the message queue": [
-		"نەتوانرا ڕیزی پەیامەکان بەردەوام بکرێتەوە"
-	],
-	"Couldn’t save your settings": [
-		"نەتوانرا ڕێکخستنەکانت پاشەکەوت بکرێن"
 	],
 	"Couldn’t send feedback": [
 		"نەتوانرا پێڕاگەیاندنەوە بنێردرێت"
@@ -532,23 +251,8 @@
 	"Couldn’t send the annotations": [
 		"نەتوانرا یاداشتەکان بنێردرێن"
 	],
-	"Couldn’t send the answers": [
-		"نەتوانرا وەڵامەکان بنێردرێن"
-	],
 	"Couldn’t send the message": [
 		"نەتوانرا پەیامەکە بنێردرێت"
-	],
-	"Couldn’t send the queued message": [
-		"نەتوانرا پەیامە ڕیزکراوەکە بنێردرێت"
-	],
-	"Couldn’t start a new chat": [
-		"نەتوانرا چاتێکی نوێ دەستپێبکرێت"
-	],
-	"Couldn’t start the chat": [
-		"نەتوانرا چاتەکە دەستپێبکرێت"
-	],
-	"Couldn’t stop the response": [
-		"نەتوانرا وەڵامەکە بوەستێنرێت"
 	],
 	"Couldn’t update WordPress Studio": [
 		"نەتوانرا وۆردپرێس ستۆدیۆ بەڕۆژبکرێتەوە"
@@ -583,17 +287,8 @@
 	"Creating preview link…": [
 		"دروستکردنی بەستەری پێشبینین…"
 	],
-	"Credit balance unavailable.": [
-		"باڵانسی یەکەکان بەردەست نییە."
-	],
 	"Current skill": [
 		"شارەزایی ئێستا"
-	],
-	"Currently using WordPress %s.": [
-		"ئێستا وۆردپرێس %s بەکاردەهێنرێت."
-	],
-	"Customize toolbar": [
-		"دەستکاریکردنی تووڵامراز"
 	],
 	"Database only": [
 		"تەنیا بنکەدراوە"
@@ -607,20 +302,8 @@
 	"Decline": [
 		"ڕەتکردنەوە"
 	],
-	"Default apps": [
-		"بەرنامە بەکاربەرییە بنەڕەتییەکان"
-	],
-	"Default chat provider": [
-		"دابینکەری بنەڕەتی چات"
-	],
-	"Default image generation provider": [
-		"دابینکەری بنەڕەتی بەدیهێنانی وێنە"
-	],
 	"Default image provider option, short for automatic: try the current chat provider first\u0004Auto": [
 		"خۆکار"
-	],
-	"Default site folder": [
-		"بوخچەی بنەڕەتی ماڵپەڕ"
 	],
 	"Defaults": [
 		"بنەڕەتەکان"
@@ -628,23 +311,14 @@
 	"Delete %s": [
 		"سڕینەوەی %s"
 	],
-	"Delete a preview in Previews settings to create another.": [
-		"لە ڕێکخستنەکانی پێشبینینەکاندا پێشبینینێک بسڕەوە بۆ دروستکردنی یەکێکی تر."
-	],
 	"Delete annotation %1$d: %2$s": [
 		"سڕینەوەی یاداشتی %1$d: %2$s"
 	],
 	"Delete plugin": [
 		"سڕینەوەی پێوەکراو"
 	],
-	"Delete queued message": [
-		"سڕینەوەی پەیامی ڕیزکراو"
-	],
 	"Delete section": [
 		"سڕینەوەی بەش"
-	],
-	"Delete section?": [
-		"بەشەکە بسڕدرێتەوە؟"
 	],
 	"Delete theme": [
 		"سڕینەوەی ڕووکار"
@@ -661,20 +335,8 @@
 	"Device toolbar": [
 		"تووڵامرازی ئامێر"
 	],
-	"Discard this annotation?": [
-		"واز لەم یاداشتە دەهێنیت؟"
-	],
-	"Disconnect %s?": [
-		"%s بپچڕێنرێت؟"
-	],
 	"Disconnect site": [
 		"پچڕاندنی ماڵپەڕ"
-	],
-	"Dismiss credit notice": [
-		"لابردنی ئاگاداریی یەکەکان"
-	],
-	"Docs": [
-		"بەڵگەنامەکان"
 	],
 	"Download WordPress Studio": [
 		"داگرتنی وۆردپرێس ستۆدیۆ"
@@ -682,35 +344,14 @@
 	"Downloading site…": [
 		"داگرتنی ماڵپەڕ…"
 	],
-	"Downloading version %s": [
-		"داگرتنی وەشانی %s"
-	],
-	"Drag to reorder, or use the Up and Down arrow keys.": [
-		"ڕایبکێشە بۆ ڕیزکردنەوە، یان کلیلەکانی تیری سەرەوە و خوارەوە بەکاربهێنە."
-	],
-	"Earlier messages stay in this chat. You can come back to it anytime.": [
-		"پەیامەکانی پێشوو لەم چاتەدا دەمێننەوە. هەر کاتێک بتەوێت دەتوانیت بگەڕێیتەوە بۆی."
-	],
 	"Edit annotation %1$d: %2$s": [
 		"دەستکاریکردنی یاداشتی %1$d: %2$s"
-	],
-	"Edit connection…": [
-		"دەستکاریکردنی پەیوەندی…"
-	],
-	"Edit local connection": [
-		"دەستکاریکردنی پەیوەندیی خۆماڵی"
 	],
 	"Edit message": [
 		"دەستکاریکردنی پەیام"
 	],
 	"Effort": [
 		"هەوڵ"
-	],
-	"Effort for %s": [
-		"هەوڵ بۆ %s"
-	],
-	"Enable the CLI in your terminal": [
-		"چالاککردنی (CLI) لە تێرمیناڵەکەتدا"
 	],
 	"Ends on %s": [
 		"لە %s کۆتایی دێت"
@@ -748,29 +389,8 @@
 	"Files could not be loaded.": [
 		"نەتوانرا پەڕگەکان بار بکرێن."
 	],
-	"Find a domain": [
-		"دۆزینەوەی پاوانێک"
-	],
-	"Find on-page SEO issues.": [
-		"کێشەکانی (SEO)ـی سەر پەڕە بدۆزەوە."
-	],
-	"Find what slows a page down.": [
-		"بدۆزەوە چی پەڕەیەک خاو دەکاتەوە."
-	],
 	"Flush cache": [
 		"پاککردنەوەی کاش"
-	],
-	"For this chat.": [
-		"بۆ ئەم چاتە."
-	],
-	"Free allowance": [
-		"بڕی خۆڕایی"
-	],
-	"Free up disk space to export this database": [
-		"بۆشایی دیسک ئازاد بکە بۆ هەناردنی ئەم بنکەدراوەیە"
-	],
-	"Free up disk space to export this site": [
-		"بۆشایی دیسک ئازاد بکە بۆ هەناردنی ئەم ماڵپەڕە"
 	],
 	"Gemini API key": [
 		"کلیلی (API)ـی (Gemini)"
@@ -778,32 +398,11 @@
 	"Generate images": [
 		"بەدیهێنانی وێنەکان"
 	],
-	"Get ready to chat": [
-		"خۆت بۆ چات ئامادە بکە"
-	],
 	"Getting started": [
 		"دەستپێکردن"
 	],
-	"Give it a moment, then try again.": [
-		"ساتێک چاوەڕێ بکە، پاشان دووبارە هەوڵ بدەرەوە."
-	],
-	"Google Gemini API key": [
-		"کلیلی (API)ـی (Google Gemini)"
-	],
-	"Got it": [
-		"تێگەیشتم"
-	],
-	"Grok Build": [
-		"Grok Build"
-	],
 	"Group related sites in your sidebar.": [
 		"ماڵپەڕە پەیوەندیدارەکان لە لاتەنیشتەکەتدا کۆبکەرەوە."
-	],
-	"Group sites by client or project.": [
-		"ماڵپەڕەکان بەپێی کڕیار یان پڕۆژە کۆبکەرەوە."
-	],
-	"Help improve WordPress Studio": [
-		"یارمەتیی باشترکردنی وۆردپرێس ستۆدیۆ بدە"
 	],
 	"Herdr": [
 		"Herdr"
@@ -832,12 +431,6 @@
 	"Image generation provider": [
 		"دابینکەری بەدیهێنانی وێنە"
 	],
-	"Import a database into %s?": [
-		"بنکەدراوەیەک بۆ %s هاوردە بکرێت؟"
-	],
-	"Import content into %s?": [
-		"ناوەڕۆک بۆ %s هاوردە بکرێت؟"
-	],
 	"Import database": [
 		"هاوردنی بنکەدراوە"
 	],
@@ -846,9 +439,6 @@
 	],
 	"Import site": [
 		"هاوردنی ماڵپەڕ"
-	],
-	"Insert a new line": [
-		"دێڕێکی نوێ دابنێ"
 	],
 	"Inspect design": [
 		"پشکنینی دیزاین"
@@ -862,17 +452,8 @@
 	"Instruction files": [
 		"پەڕگەکانی ڕێنمایی"
 	],
-	"Instructions for new chats": [
-		"ڕێنماییەکان بۆ چاتە نوێیەکان"
-	],
 	"Invited people": [
 		"کەسانی بانگهێشتکراو"
-	],
-	"Keep creating": [
-		"بەردەوام بە لە داهێنان"
-	],
-	"Keep one site expanded at a time": [
-		"هەر جارێک تەنیا یەک ماڵپەڕ بە کراوەیی بهێڵەوە"
 	],
 	"Last updated %s": [
 		"دوایین بەڕۆژکردنەوە %s"
@@ -882,9 +463,6 @@
 	],
 	"Latest (automatic)": [
 		"نوێترین (خۆکار)"
-	],
-	"Learn more about SSH": [
-		"زانیاریی زیاتر دەربارەی (SSH)"
 	],
 	"Less than %s": [
 		"کەمتر لە %s"
@@ -918,9 +496,6 @@
 	],
 	"List users": [
 		"لیستکردنی بەکارهێنەران"
-	],
-	"Loading AI credit balance…": [
-		"بارکردنی باڵانسی یەکەکانی ژیریی دەستکرد…"
 	],
 	"Loading destinations": [
 		"بارکردنی مەبەستەکان"
@@ -964,9 +539,6 @@
 	"Manage sites": [
 		"بەڕێوەبردنی ماڵپەڕەکان"
 	],
-	"Manage sites and run WP-CLI from your terminal.": [
-		"لە تێرمیناڵەکەتەوە ماڵپەڕەکان بەڕێوەببە و (WP-CLI) جێبەجێ بکە."
-	],
 	"Manage terms": [
 		"بەڕێوەبردنی زاراوەکان"
 	],
@@ -979,12 +551,6 @@
 	"Manage users": [
 		"بەڕێوەبردنی بەکارهێنەران"
 	],
-	"Manage your provider connections and choose which models to pin.": [
-		"پەیوەندییەکانت لەگەڵ دابینکەران بەڕێوەببە و هەڵبژێرە کام مۆدێل جێگیر بکرێت."
-	],
-	"Mark up a page in your browser.": [
-		"لە وێبگەڕەکەتدا یاداشت لەسەر پەڕەیەک بنووسە."
-	],
 	"Message actions": [
 		"کردارەکانی پەیام"
 	],
@@ -993,21 +559,6 @@
 	],
 	"Meta is limiting requests on your API key. Try again shortly, or check your limits at dev.meta.ai.": [
 		"(Meta) داواکارییەکانی سەر کلیلی (API)ـەکەت سنووردار دەکات. کەمێکی تر دووبارە هەوڵ بدەرەوە، یان سنوورەکانت لە dev.meta.ai بپشکنە."
-	],
-	"Migrate a site to WordPress.": [
-		"ماڵپەڕێک بگوازەوە بۆ وۆردپرێس."
-	],
-	"Model providers": [
-		"دابینکەرانی مۆدێل"
-	],
-	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
-		"وۆردپرێس ستۆدیۆ بگوازەوە بۆ بوخچەی (Applications) بۆ چالاککردنی بەڕۆژکردنەوەی خۆکار."
-	],
-	"Move down": [
-		"بردنە خوارەوە"
-	],
-	"Move up": [
-		"بردنە سەرەوە"
 	],
 	"Needs credits": [
 		"پێویستی بە یەکەیە"
@@ -1036,9 +587,6 @@
 	"No models found.": [
 		"هیچ مۆدێلێک نەدۆزرایەوە."
 	],
-	"No queued messages. Use /queue followed by a message.": [
-		"هیچ پەیامێک لە ڕیزدا نییە. /queue بەکاربهێنە و پەیامێک لە دوایەوە بنووسە."
-	],
 	"No skills for all sites yet": [
 		"هێشتا هیچ شارەزاییەک بۆ هەموو ماڵپەڕەکان نییە"
 	],
@@ -1051,17 +599,11 @@
 	"Not answered": [
 		"وەڵام نەدراوەتەوە"
 	],
-	"Nothing to push at these --include-only paths: %s. Paths are relative to wp-content, such as themes/my-theme.": [
-		"هیچ شتێک نییە بۆ پەستاوتن لەم ڕێچکانەی --include-only: %s. ڕێچکەکان بەپێی wp-content ـن، وەک themes/my-theme."
-	],
 	"Off": [
 		"کوژاوە"
 	],
 	"Only if your server asks for one.": [
 		"تەنیا ئەگەر ڕاژەکارەکەت داوای بکات."
-	],
-	"Only push these paths from the selection made with --options, relative to wp-content, such as themes/my-theme": [
-		"تەنیا ئەم ڕێچکانە بپەستێوە لەو دیاریکردنەی بە --options کراوە، بەپێی wp-content، وەک themes/my-theme"
 	],
 	"Only you": [
 		"تەنیا تۆ"
@@ -1069,26 +611,14 @@
 	"Open Settings": [
 		"کردنەوەی ڕێکخستنەکان"
 	],
-	"Open chat": [
-		"کردنەوەی چات"
-	],
 	"Open folder": [
 		"کردنەوەی بوخچە"
-	],
-	"Open keyboard shortcuts": [
-		"کردنەوەی کورتکراوەکانی تەختەکلیل"
 	],
 	"Open link in browser": [
 		"کردنەوەی بەستەر لە وێبگەڕدا"
 	],
 	"Open preview: %s": [
 		"کردنەوەی پێشبینین: %s"
-	],
-	"Open the Publish panel to try the pull again.": [
-		"پانێڵی «بڵاوکردنەوە» بکەرەوە بۆ هەوڵدانەوەی ڕاکێشانەکە."
-	],
-	"Open the sidebar": [
-		"لاتەنیشت بکەرەوە"
 	],
 	"Open the sidebar to find your sites and start your next idea.": [
 		"لاتەنیشت بکەرەوە بۆ دۆزینەوەی ماڵپەڕەکانت و دەستپێکردنی بیرۆکەی داهاتووت."
@@ -1120,9 +650,6 @@
 	"Other models": [
 		"مۆدێلەکانی تر"
 	],
-	"Out of credits": [
-		"یەکەکان تەواو بوون"
-	],
 	"Overwrite": [
 		"لەسەرنووسین"
 	],
@@ -1134,9 +661,6 @@
 	],
 	"Paste OAuth token": [
 		"تۆکنی (OAuth) بلکێنە"
-	],
-	"Pause queue": [
-		"ڕاگرتنی ڕیز"
 	],
 	"Pick at least one model OpenRouter offers.": [
 		"بەلایەنی کەمەوە یەک مۆدێل هەڵبژێرە کە (OpenRouter) پێشکەشی دەکات."
@@ -1162,12 +686,6 @@
 	"Plan ended": [
 		"پلان کۆتایی هات"
 	],
-	"Point out a change on the preview.": [
-		"ئاماژە بە گۆڕانکارییەک لەسەر پێشبینینەکە بکە."
-	],
-	"Point, select, or draw": [
-		"ئاماژە بکە، دیاری بکە، یان وێنە بکێشە"
-	],
 	"Powerful": [
 		"بەهێز"
 	],
@@ -1183,26 +701,14 @@
 	"Preview link is not available yet. Please try again.": [
 		"بەستەری پێشبینین هێشتا بەردەست نییە. تکایە دووبارە هەوڵ بدەرەوە."
 	],
-	"Preview links": [
-		"بەستەرەکانی پێشبینین"
-	],
-	"Preview links expire after about a week without an update.": [
-		"بەستەرەکانی پێشبینین دوای نزیکەی هەفتەیەک بەبێ بەڕۆژکردنەوە بەسەردەچن."
-	],
 	"Preview of %s": [
 		"پێشبینینی %s"
 	],
 	"Preview ready": [
 		"پێشبینین ئامادەیە"
 	],
-	"Preview updated": [
-		"پێشبینین بەڕۆژکرایەوە"
-	],
 	"Previews": [
 		"پێشبینینەکان"
-	],
-	"Publish a static copy of your WordPress site.": [
-		"ڕوونووسێکی وەستاوی ماڵپەڕە وۆردپرێسەکەت بڵاوبکەرەوە."
 	],
 	"Publish options could not be loaded.": [
 		"نەتوانرا هەڵبژاردنەکانی بڵاوکردنەوە بار بکرێن."
@@ -1210,20 +716,8 @@
 	"Publish to %s again?": [
 		"دووبارە لە %s بڵاوبکرێتەوە؟"
 	],
-	"Publish to %s?": [
-		"لە %s بڵاوبکرێتەوە؟"
-	],
-	"Publish to WordPress.com or Pressable.": [
-		"لە (WordPress.com) یان (Pressable) بڵاوی بکەرەوە."
-	],
 	"Published site actions": [
 		"کردارەکانی ماڵپەڕی بڵاوکراوە"
-	],
-	"Pull %1$s into \"%2$s\"": [
-		"ڕاکێشانی %1$s بۆ «%2$s»"
-	],
-	"Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.": [
-		"ماڵپەڕەکانی (WordPress.com) بە (Reprint) ڕابکێشە. ئەمە بکوژێنەوە بۆ ئەوەی لەجیاتی ئەوە لە (Jetpack Backup)ـەوە ڕابکێشیت."
 	],
 	"Pull from preview…": [
 		"ڕاکێشان لە پێشبینینەوە…"
@@ -1237,29 +731,11 @@
 	"Pulling from this preview is unavailable for this account.": [
 		"ڕاکێشان لەم پێشبینینەوە بۆ ئەم هەژمارە بەردەست نییە."
 	],
-	"Purchased WordPress.com AI credits never expire.": [
-		"یەکە کڕدراوەکانی ژیریی دەستکردی (WordPress.com) هەرگیز بەسەرناچن."
-	],
 	"Purchased credits": [
 		"یەکە کڕدراوەکان"
 	],
-	"Push \"%1$s\" to %2$s": [
-		"پەستاوتنی «%1$s» بۆ %2$s"
-	],
-	"Push and pull changes using your SSH key. The server must run PHP.": [
-		"بە کلیلی (SSH)ـەکەت گۆڕانکارییەکان بپەستێوە و ڕابکێشە. ڕاژەکارەکە دەبێت (PHP) کارپێبکات."
-	],
 	"Push site": [
 		"پەستاوتنی ماڵپەڕ"
-	],
-	"Queue": [
-		"خستنە ڕیزەوە"
-	],
-	"Queue a message or manage queued work": [
-		"پەیامێک بخەرە ڕیزەوە یان کارە ڕیزکراوەکان بەڕێوەببە"
-	],
-	"Queue paused · /queue to manage": [
-		"ڕیز ڕاگیراوە · /queue بۆ بەڕێوەبردن"
 	],
 	"Queued message %d": [
 		"پەیامی ڕیزکراوی %d"
@@ -1273,29 +749,14 @@
 	"Read site title": [
 		"خوێندنەوەی ناونیشانی ماڵپەڕ"
 	],
-	"Reconnect to send your first prompt.": [
-		"دووبارە پەیوەست ببەوە بۆ ناردنی یەکەم داواکاریت."
-	],
 	"Refresh preview": [
 		"نوێکردنەوەی پێشبینین"
 	],
 	"Remote backup failed": [
 		"پاڵپشتی دوور شکستی هێنا"
 	],
-	"Remove %s?": [
-		"%s لاببرێت؟"
-	],
-	"Remove expired preview?": [
-		"پێشبینینە بەسەرچووەکە لاببرێت؟"
-	],
 	"Remove reply": [
 		"لابردنی وەڵام"
-	],
-	"Removing these sites deletes their chats and shared previews.": [
-		"لابردنی ئەم ماڵپەڕانە چاتەکانیان و پێشبینینە هاوبەشکراوەکانیان دەسڕێتەوە."
-	],
-	"Removing this site deletes its chats and shared previews.": [
-		"لابردنی ئەم ماڵپەڕە چاتەکانی و پێشبینینە هاوبەشکراوەکانی دەسڕێتەوە."
 	],
 	"Rename section": [
 		"ناونانەوەی بەش"
@@ -1303,32 +764,8 @@
 	"Renew": [
 		"نوێکردنەوە"
 	],
-	"Reorder %s": [
-		"ڕیزکردنەوەی %s"
-	],
-	"Reorder queued message %d": [
-		"ڕیزکردنەوەی پەیامی ڕیزکراوی %d"
-	],
-	"Reorder the models you want quick access to in the composer.": [
-		"ئەو مۆدێلانە ڕیز بکەرەوە کە دەتەوێت لە دانەردا بە خێرایی دەستت پێیان بگات."
-	],
-	"Replace %s?": [
-		"%s لەجێ دابنرێت؟"
-	],
 	"Replace API key…": [
 		"لەجێدانانی کلیلی (API)…"
-	],
-	"Replace content on %s?": [
-		"ناوەڕۆکی %s لەجێ دابنرێت؟"
-	],
-	"Replace token…": [
-		"لەجێدانانی تۆکن…"
-	],
-	"Replaces in the local site: %s": [
-		"لە ماڵپەڕە خۆماڵییەکەدا لەجێ دادەنێت: %s"
-	],
-	"Replaces on the remote site: %s": [
-		"لە ماڵپەڕە دوورەکەدا لەجێ دادەنێت: %s"
 	],
 	"Reply to a message": [
 		"وەڵامدانەوەی پەیامێک"
@@ -1339,23 +776,11 @@
 	"Replying to: %s": [
 		"وەڵامدانەوە بۆ: %s"
 	],
-	"Reset the theme, accent color, intensity, and contrast.": [
-		"ڕووکار، ڕەنگی جیاکەرەوە، چڕی و کۆنتراست ڕێکبخەرەوە."
-	],
-	"Restart to finish updating": [
-		"دەستپێبکەرەوە بۆ تەواوکردنی بەڕۆژکردنەوە"
-	],
 	"Restart to update": [
 		"دەستپێبکەرەوە بۆ بەڕۆژکردنەوە"
 	],
 	"Resume queue": [
 		"بەردەوامبوونەوەی ڕیز"
-	],
-	"Retry queue": [
-		"هەوڵدانەوەی ڕیز"
-	],
-	"Run %s to use it, so it updates with the app": [
-		"%s جێبەجێ بکە بۆ بەکارهێنانی، تا لەگەڵ بەرنامە بەکاربەرییەکەدا بەڕۆژ ببێتەوە"
 	],
 	"Run WordPress code": [
 		"جێبەجێکردنی کۆدی وۆردپرێس"
@@ -1363,23 +788,8 @@
 	"Run WordPress command": [
 		"جێبەجێکردنی فەرمانی وۆردپرێس"
 	],
-	"Runtime": [
-		"ژینگەی کارپێکردن"
-	],
 	"SSH key": [
 		"کلیلی (SSH)"
-	],
-	"Save Image As…": [
-		"پاشەکەوتکردنی وێنە وەک…"
-	],
-	"Save image": [
-		"پاشەکەوتکردنی وێنە"
-	],
-	"Save steps for a recurring task.": [
-		"هەنگاوەکانی ئەرکێکی دووبارەبووەوە پاشەکەوت بکە."
-	],
-	"Screenshot": [
-		"وێنەی پەردە"
 	],
 	"Search skills": [
 		"گەڕان لە شارەزاییەکاندا"
@@ -1390,20 +800,11 @@
 	"Section name": [
 		"ناوی بەش"
 	],
-	"Select a connected site": [
-		"ماڵپەڕێکی پەیوەستکراو هەڵبژێرە"
-	],
 	"Select the files and folders to publish.": [
 		"ئەو پەڕگە و بوخچانە هەڵبژێرە کە بڵاو دەکرێنەوە."
 	],
 	"Send annotations together": [
 		"یاداشتەکان پێکەوە بنێرە"
-	],
-	"Send changes one at a time": [
-		"گۆڕانکارییەکان یەک بە یەک بنێرە"
-	],
-	"Send or remove an annotation to add another": [
-		"یاداشتێک بنێرە یان لایببە بۆ زیادکردنی یەکێکی تر"
 	],
 	"Send your note": [
 		"تێبینییەکەت بنێرە"
@@ -1411,86 +812,17 @@
 	"Sending message": [
 		"ناردنی پەیام"
 	],
-	"Sending…": [
-		"ناردن…"
-	],
-	"Setting up the pulled site…": [
-		"ئامادەکردنی ماڵپەڕە ڕاکێشراوەکە…"
-	],
 	"Share a preview or publish your site": [
 		"پێشبینینێک هاوبەش بکە یان ماڵپەڕەکەت بڵاو بکەرەوە"
-	],
-	"Share a preview to get feedback, or publish your site so anyone can discover it.": [
-		"پێشبینینێک هاوبەش بکە بۆ وەرگرتنی پێڕاگەیاندنەوە، یان ماڵپەڕەکەت بڵاوبکەرەوە تا هەموو کەس بتوانێت بیدۆزێتەوە."
-	],
-	"Share ideas and report problems with the WordPress Studio team.": [
-		"بیرۆکەکان هاوبەش بکە و کێشەکان بە تیمی وۆردپرێس ستۆدیۆ ڕابگەیەنە."
-	],
-	"Share ideas or report bugs.": [
-		"بیرۆکەکان هاوبەش بکە یان کەلێنەکان ڕابگەیەنە."
-	],
-	"Share usage data": [
-		"هاوبەشکردنی دراوەکانی بەکارهێنان"
-	],
-	"Share usage statistics": [
-		"هاوبەشکردنی ئامارەکانی بەکارهێنان"
-	],
-	"Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.": [
-		"ئامارەکانی بەکارهێنان دەربارەی ئەو تایبەتمەندییانەی بەکاریان دەهێنیت هاوبەش بکە. کاتێک لە (WordPress.com) چوویتەتە ژوورەوە، ئەم ئامارانە بە هەژمارەکەتەوە دەبەسترێنەوە."
-	],
-	"Share usage statistics. When you're logged in to WordPress.com, stats are linked to your account.": [
-		"ئامارەکانی بەکارهێنان هاوبەش بکە. کاتێک لە (WordPress.com) چوویتەتە ژوورەوە، ئامارەکان بە هەژمارەکەتەوە دەبەسترێنەوە."
-	],
-	"Show WordPress admin bar by default": [
-		"تووڵی بەڕێوەبەری وۆردپرێس بە بنەڕەت پیشان بدە"
-	],
-	"Show chat when a site starts": [
-		"پیشاندانی چات کاتێک ماڵپەڕێک دەستپێدەکات"
 	],
 	"Show fewer": [
 		"کەمتر پیشان بدە"
 	],
-	"Show or hide the side panel.": [
-		"پانێڵی تەنیشت پیشان بدە یان بیشارەوە."
-	],
-	"Show which site would be overwritten and with what, without pushing": [
-		"پیشانی بدە کام ماڵپەڕ لەسەری دەنووسرێتەوە و بە چی، بەبێ پەستاوتن"
-	],
-	"Show which site would be pulled and what it would replace, without pulling": [
-		"پیشانی بدە کام ماڵپەڕ ڕادەکێشرێت و چی لەجێ دادەنێت، بەبێ ڕاکێشان"
-	],
-	"Sign in for free starter AI credits.": [
-		"بچۆ ژوورەوە بۆ وەرگرتنی یەکەی خۆڕایی سەرەتایی ژیریی دەستکرد."
-	],
-	"Sign in or create a free account to start making changes to your site through chat.": [
-		"بچۆ ژوورەوە یان هەژمارێکی خۆڕایی دروست بکە بۆ دەستپێکردنی گۆڕانکاری لە ماڵپەڕەکەتدا لە ڕێگەی چاتەوە."
-	],
-	"Sign in to ChatGPT in your browser, then return to WordPress Studio.": [
-		"لە وێبگەڕەکەتدا بچۆ ژوورەوەی (ChatGPT)، پاشان بگەڕێوە بۆ وۆردپرێس ستۆدیۆ."
-	],
-	"Sign in with ChatGPT": [
-		"چوونەژوورەوە بە (ChatGPT)"
-	],
-	"Sign in with Grok Build": [
-		"چوونەژوورەوە بە (Grok Build)"
-	],
 	"Sign in with OpenRouter": [
 		"چوونەژوورەوە بە (OpenRouter)"
 	],
-	"Sign in with OpenRouter…": [
-		"چوونەژوورەوە بە (OpenRouter)…"
-	],
 	"Sign in with WordPress.com": [
 		"چوونەژوورەوە بە (WordPress.com)"
-	],
-	"Sign in with your AI subscription or start with WordPress.com. Chat to make changes.": [
-		"بە بەشداریکردنی ژیریی دەستکردەکەت بچۆ ژوورەوە یان لەگەڵ (WordPress.com) دەستپێبکە. بۆ ئەنجامدانی گۆڕانکاری چات بکە."
-	],
-	"Signing in replaces the connected OpenAI API key.": [
-		"چوونەژوورەوە کلیلی (API)ـی پەیوەستکراوی (OpenAI) لەجێ دادەنێت."
-	],
-	"Signing in replaces the connected xAI API key.": [
-		"چوونەژوورەوە کلیلی (API)ـی پەیوەستکراوی (xAI) لەجێ دادەنێت."
 	],
 	"Site details": [
 		"وردەکارییەکانی ماڵپەڕ"
@@ -1498,80 +830,17 @@
 	"Site imported, but the WordPress server failed to start: %s": [
 		"ماڵپەڕەکە هاوردە کرا، بەڵام دەستپێکردنی ڕاژەکاری وۆردپرێس شکستی هێنا: %s"
 	],
-	"Site link copied": [
-		"بەستەری ماڵپەڕ ڕوونووسکرا"
-	],
-	"Site setup didn’t finish": [
-		"ئامادەکردنی ماڵپەڕ تەواو نەبوو"
-	],
 	"Skill": [
 		"شارەزایی"
 	],
 	"Skill details": [
 		"وردەکارییەکانی شارەزایی"
 	],
-	"Skill library": [
-		"کتێبخانەی شارەزاییەکان"
-	],
 	"Skills for all sites": [
 		"شارەزاییەکان بۆ هەموو ماڵپەڕەکان"
 	],
 	"Skills for this site": [
 		"شارەزاییەکان بۆ ئەم ماڵپەڕە"
-	],
-	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to WordPress Studio.": [
-		"شارەزاییەکانی ناو ~/.agents/skills، ئەو بوخچەیەی بریکارەکانی ترت بەکاری دەهێنن. یەکێکیان چالاک بکە بۆ زیادکردنی بۆ وۆردپرێس ستۆدیۆ."
-	],
-	"Skills list": [
-		"لیستی شارەزاییەکان"
-	],
-	"Skip tour": [
-		"تێپەڕاندنی گەشت"
-	],
-	"Skipped": [
-		"تێپەڕێندرا"
-	],
-	"Slash": [
-		"هێڵی لار"
-	],
-	"Start a new chat with %s?": [
-		"چاتێکی نوێ لەگەڵ %s دەستپێبکرێت؟"
-	],
-	"Start from scratch": [
-		"لە سفرەوە دەستپێبکە"
-	],
-	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
-		"لە سفرەوە دەستپێبکە، دیزاینێک تاقی بکەرەوە، یان ماڵپەڕێکی هەبوو بهێنە ناو وۆردپرێس ستۆدیۆ. دەتوانیت بەبێ دروستکردنی ماڵپەڕێکی تر بگەڕێیت."
-	],
-	"Start new chat": [
-		"دەستپێکردنی چاتی نوێ"
-	],
-	"Start sites when you send a message.": [
-		"ماڵپەڕەکان دەستپێبکە کاتێک پەیامێک دەنێریت."
-	],
-	"Start the site when you send a message": [
-		"دەستپێکردنی ماڵپەڕ کاتێک پەیامێک دەنێریت"
-	],
-	"Start with a blueprint": [
-		"بە نەخشەیەک دەستپێبکە"
-	],
-	"Start with this design, then tell WordPress Studio what you’d like to change.": [
-		"بەم دیزاینە دەستپێبکە، پاشان بە وۆردپرێس ستۆدیۆ بڵێ چی دەتەوێت بگۆڕیت."
-	],
-	"Start with this site": [
-		"بەم ماڵپەڕە دەستپێبکە"
-	],
-	"Start your model server with at least one model, then enter its address.": [
-		"ڕاژەکاری مۆدێلەکەت بە لانیکەم یەک مۆدێلەوە دەستپێبکە، پاشان ناونیشانەکەی بنووسە."
-	],
-	"Starting and stopping sites": [
-		"دەستپێکردن و وەستاندنی ماڵپەڕەکان"
-	],
-	"Static Site Importer cleanup failed. The imported site and staged import were preserved.": [
-		"پاککردنەوەی (Static Site Importer) شکستی هێنا. ماڵپەڕە هاوردەکراوەکە و هاوردنە قۆناغکراوەکە پارێزران."
-	],
-	"Steer": [
-		"ئاڕاستەکردن"
 	],
 	"Studio doesn’t know how to reach this site. Connect it again.": [
 		"ستۆدیۆ نازانێت چۆن بگاتە ئەم ماڵپەڕە. دووبارە پەیوەستی بکەرەوە."
@@ -1591,29 +860,17 @@
 	"Switch OpenRouter account…": [
 		"گۆڕینی هەژماری (OpenRouter)…"
 	],
-	"Switch between Ask and Auto for actions that delete or replace your work": [
-		"گۆڕین لەنێوان «پرسین» و «خۆکار» بۆ ئەو کردارانەی کارەکەت دەسڕنەوە یان لەجێی دادەنێن"
-	],
-	"Switch providers": [
-		"گۆڕینی دابینکەر"
-	],
 	"Switch to API key…": [
 		"گۆڕین بۆ کلیلی (API)…"
 	],
 	"Switch to ChatGPT…": [
 		"گۆڕین بۆ (ChatGPT)…"
 	],
-	"Switch to Claude subscription…": [
-		"گۆڕین بۆ بەشداریکردنی (Claude)…"
-	],
 	"Switch to Grok Build…": [
 		"گۆڕین بۆ (Grok Build)…"
 	],
 	"Switch to your local copy.": [
 		"بگۆڕە بۆ ڕوونووسە خۆماڵییەکەت."
-	],
-	"Sync your site with your own server.": [
-		"ماڵپەڕەکەت لەگەڵ ڕاژەکاری خۆت هاوکات بکە."
 	],
 	"Take a tour": [
 		"گەشتێک بکە"
@@ -1624,38 +881,14 @@
 	"Team": [
 		"تیم"
 	],
-	"Tell WordPress Studio what you have in mind and see it take shape. Add pages, refresh your design, or update words and images.": [
-		"بە وۆردپرێس ستۆدیۆ بڵێ چی لە مێشکتدایە و ببینە چۆن شێوە دەگرێت. پەڕە زیاد بکە، دیزاینەکەت نوێ بکەرەوە، یان وشە و وێنەکان بەڕۆژبکەرەوە."
-	],
-	"Tell us what happened or what you’d like to improve.": [
-		"پێمان بڵێ چی ڕوویدا یان دەتەوێت چی باشتر بکرێت."
-	],
-	"The OAuth token is valid for one year. Usage counts toward your Claude subscription.": [
-		"تۆکنی (OAuth) بۆ ماوەی یەک ساڵ کارایە. بەکارهێنان لە بەشداریکردنی (Claude)ـەکەت دەژمێردرێت."
-	],
-	"The SSH connection to %s closed unexpectedly.": [
-		"پەیوەندیی (SSH) بە %s بە شێوەیەکی چاوەڕواننەکراو داخرا."
-	],
 	"The SSH user and server.": [
 		"بەکارهێنەر و ڕاژەکاری (SSH)."
-	],
-	"The affected chats are still selected. Try updating them again.": [
-		"چاتە کاریگەربووەکان هێشتا دیاریکراون. دووبارە هەوڵی بەڕۆژکردنەوەیان بدە."
 	],
 	"The command on the server failed.": [
 		"فەرمانەکە لەسەر ڕاژەکارەکە شکستی هێنا."
 	],
-	"The files and database from %s will overwrite your local site. Any local changes will be lost.": [
-		"پەڕگەکان و بنکەدراوەی %s لەسەر ماڵپەڕە خۆماڵییەکەت دەنووسرێنەوە. هەموو گۆڕانکارییە خۆماڵییەکان لەدەست دەچن."
-	],
-	"The importer did not write a receipt.": [
-		"هاوردەکەرەکە هیچ پسووڵەیەکی نەنووسی."
-	],
 	"The instructions are too long.": [
 		"ڕێنماییەکان زۆر درێژن."
-	],
-	"The models you turned on need credits.": [
-		"ئەو مۆدێلانەی چالاکت کردوون پێویستیان بە یەکەیە."
 	],
 	"The name is too long.": [
 		"ناوەکە زۆر درێژە."
@@ -1663,32 +896,17 @@
 	"The preview link is invalid.": [
 		"بەستەری پێشبینینەکە نادروستە."
 	],
-	"The preview site could not be built from the archive: %s": [
-		"نەتوانرا ماڵپەڕی پێشبینین لە ئەرشیفەکەوە دروست بکرێت: %s"
-	],
 	"The requested site is unavailable.": [
 		"ماڵپەڕی داواکراو بەردەست نییە."
 	],
-	"The selected changes will be visible on the live site.": [
-		"گۆڕانکارییە دیاریکراوەکان لە ماڵپەڕە ڕاستەوخۆکەدا دەبینرێن."
-	],
 	"The site couldn’t restart.": [
 		"ماڵپەڕەکە نەیتوانی دەستپێبکاتەوە."
-	],
-	"The site was created, but its chat couldn’t start.": [
-		"ماڵپەڕەکە دروست کرا، بەڵام چاتەکەی نەیتوانی دەستپێبکات."
-	],
-	"The site was removed from WordPress Studio. To finish, delete %s.": [
-		"ماڵپەڕەکە لە وۆردپرێس ستۆدیۆ لابرا. بۆ تەواوکردن، %s بسڕەوە."
 	],
 	"The transfer could not be completed. Please try again.": [
 		"نەتوانرا گواستنەوەکە تەواو بکرێت. تکایە دووبارە هەوڵ بدەرەوە."
 	],
 	"Themes": [
 		"ڕووکارەکان"
-	],
-	"Themes and plugins can use the environment to adjust caching and debugging.": [
-		"ڕووکار و پێوەکراوەکان دەتوانن ژینگە بەکاربهێنن بۆ گونجاندنی کاش و هەڵەدۆزی."
 	],
 	"There’s no SSH key at %s.": [
 		"هیچ کلیلێکی (SSH) لە %s نییە."
@@ -1705,21 +923,6 @@
 	"Thinks briefly": [
 		"بە کورتی بیر دەکاتەوە"
 	],
-	"This SQL file can overwrite data in the site’s database.": [
-		"ئەم پەڕگەی (SQL)ـە دەتوانێت لەسەر دراوەکانی بنکەدراوەی ماڵپەڕەکە بنووسێتەوە."
-	],
-	"This WordPress export adds its posts, pages, terms, authors, and media to your site.": [
-		"ئەم هەناردنەی وۆردپرێس بابەت، پەڕە، دەستەواژە، نووسەر و ڕەنگاڵەکانی بۆ ماڵپەڕەکەت زیاد دەکات."
-	],
-	"This also removes the linked folder from ~/.agents/skills, where your other agents use it. You can’t undo this.": [
-		"ئەمە هەروەها بوخچە بەستراوەکە لە ~/.agents/skills لادەبات، کە بریکارەکانی ترت لەوێ بەکاری دەهێنن. ناتوانیت ئەمە پووچەڵ بکەیتەوە."
-	],
-	"This backup will replace the site’s files and database.": [
-		"ئەم پاڵپشتە پەڕگەکان و بنکەدراوەی ماڵپەڕەکە لەجێ دادەنێت."
-	],
-	"This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.": [
-		"ئەم پێشبینینە پەڕگە ڕەسەنەکانی ڕووکاری %s بەکاردەهێنێت. بۆ پێشبینینی دەستکارییەکانت، دەستکاریکەری ماڵپەڕ یان ڕووکارێکی منداڵ بەکاربهێنە."
-	],
 	"This provider doesn’t make previews.": [
 		"ئەم دابینکەرە پێشبینین دروست ناکات."
 	],
@@ -1729,62 +932,20 @@
 	"This sign-in is no longer active.": [
 		"ئەم چوونەژوورەوەیە چیتر چالاک نییە."
 	],
-	"This site is connected to several sites. Choose one with `--remote-site`: %s": [
-		"ئەم ماڵپەڕە بە چەند ماڵپەڕێکەوە پەیوەستە. یەکێکیان بە `--remote-site` هەڵبژێرە: %s"
-	],
-	"This site is over %d GB. Select fewer files when publishing it back to WordPress.com.": [
-		"ئەم ماڵپەڕە لە %d GB گەورەترە. کاتێک دووبارە بۆ (WordPress.com) بڵاوی دەکەیتەوە، پەڕگەی کەمتر دیاری بکە."
-	],
-	"This site will use PHP %s.": [
-		"ئەم ماڵپەڕە (PHP) %s بەکاردەهێنێت."
-	],
 	"This website has been deleted. Choose another website.": [
 		"ئەم ماڵپەڕە سڕاوەتەوە. ماڵپەڕێکی تر هەڵبژێرە."
-	],
-	"Tidy up post categories.": [
-		"هاوپۆلەکانی بابەتەکان ڕێکبخە."
-	],
-	"Tint intensity": [
-		"چڕیی ڕەنگ"
 	],
 	"Token is required": [
 		"تۆکن پێویستە"
 	],
-	"Top up your credits": [
-		"یەکەکانت پڕ بکەرەوە"
-	],
 	"Tour guide": [
 		"ڕێبەری گەشت"
-	],
-	"Tour paused": [
-		"گەشت ڕاگیراوە"
-	],
-	"Try again. If it keeps failing, check your provider settings.": [
-		"دووبارە هەوڵ بدەرەوە. ئەگەر بەردەوام شکستی هێنا، ڕێکخستنەکانی دابینکەرەکەت بپشکنە."
-	],
-	"Try starting the site again when this finishes.": [
-		"کاتێک ئەمە تەواو بوو، دووبارە هەوڵی دەستپێکردنی ماڵپەڕەکە بدە."
-	],
-	"Try stopping the site again when this finishes.": [
-		"کاتێک ئەمە تەواو بوو، دووبارە هەوڵی وەستاندنی ماڵپەڕەکە بدە."
-	],
-	"Turn off Auto (ask for confirmations)": [
-		"کوژاندنەوەی «خۆکار» (داوای پشتڕاستکردنەوە بکە)"
-	],
-	"Turn on Auto (skip confirmations)": [
-		"چالاککردنی «خۆکار» (پشتڕاستکردنەوەکان تێپەڕێنە)"
 	],
 	"Unexpected response from server while checking backup status": [
 		"وەڵامێکی چاوەڕواننەکراو لە ڕاژەکارەوە لە کاتی پشکنینی دۆخی پاڵپشت"
 	],
 	"Unknown level %1$s. Choose one of: %2$s.": [
 		"ئاستی نەناسراو %1$s. یەکێک لەمانە هەڵبژێرە: %2$s."
-	],
-	"Unpin %s": [
-		"لابردنی جێگیرکردنی %s"
-	],
-	"Unpin %s from toolbar": [
-		"لابردنی جێگیرکردنی %s لە تووڵامراز"
 	],
 	"Up next · /queue to manage": [
 		"دواتر · /queue بۆ بەڕێوەبردن"
@@ -1813,17 +974,8 @@
 	"Updating your workspace…": [
 		"بەڕۆژکردنەوەی شوێنی کارەکەت…"
 	],
-	"Usage data and your account": [
-		"دراوەکانی بەکارهێنان و هەژمارەکەت"
-	],
 	"Usage is paid with your OpenRouter credits.": [
 		"پارەی بەکارهێنان بە یەکەکانی (OpenRouter)ـەکەت دەدرێت."
-	],
-	"Use %s models in chat.": [
-		"مۆدێلەکانی %s لە چاتدا بەکاربهێنە."
-	],
-	"Use Alt and the up or down arrow key to move this shortcut.": [
-		"(Alt) و کلیلی تیری سەرەوە یان خوارەوە بەکاربهێنە بۆ جووڵاندنی ئەم کورتکراوەیە."
 	],
 	"Use ChatGPT": [
 		"(ChatGPT) بەکاربهێنە"
@@ -1831,95 +983,32 @@
 	"Use ChatGPT or an OpenAI API key.": [
 		"(ChatGPT) یان کلیلێکی (API)ـی (OpenAI) بەکاربهێنە."
 	],
-	"Use Claude with your subscription or an API key.": [
-		"(Claude) بە بەشداریکردنەکەت یان بە کلیلێکی (API) بەکاربهێنە."
-	],
 	"Use Grok Build or an xAI API key.": [
 		"(Grok Build) یان کلیلێکی (API)ـی (xAI) بەکاربهێنە."
-	],
-	"Use Grok models in chat with your Grok Build subscription.": [
-		"بە بەشداریکردنی (Grok Build)ـەکەت مۆدێلەکانی (Grok) لە چاتدا بەکاربهێنە."
-	],
-	"Use Select to click an element or drag across an area. Switch to Draw to circle or sketch what you’d like to change.": [
-		"«دیاریکردن» بەکاربهێنە بۆ کرتەکردن لە توخمێک یان ڕاکێشان بەسەر ناوچەیەکدا. بگۆڕە بۆ «وێنەکێشان» بۆ بازنەکێشان بە دەوری ئەوەی دەتەوێت بیگۆڕیت یان هێڵکاریکردنی."
-	],
-	"Use a Claude subscription": [
-		"بەشداریکردنێکی (Claude) بەکاربهێنە"
 	],
 	"Use a Claude token or an API key.": [
 		"تۆکنێکی (Claude) یان کلیلێکی (API) بەکاربهێنە."
 	],
-	"Use a GitHub account with Copilot access.": [
-		"هەژمارێکی (GitHub) بەکاربهێنە کە دەستی بە (Copilot) دەگات."
-	],
-	"Use a subscription or API key.": [
-		"بەشداریکردنێک یان کلیلێکی (API) بەکاربهێنە."
-	],
-	"Use an API key": [
-		"کلیلێکی (API) بەکاربهێنە"
-	],
-	"Use an OpenAI API key.": [
-		"کلیلێکی (API)ـی (OpenAI) بەکاربهێنە."
-	],
-	"Use an xAI API key.": [
-		"کلیلێکی (API)ـی (xAI) بەکاربهێنە."
-	],
 	"Use custom instructions": [
 		"ڕێنماییە دەستکردەکان بەکاربهێنە"
-	],
-	"Use models from your local server in chat.": [
-		"مۆدێلەکانی ڕاژەکارە خۆماڵییەکەت لە چاتدا بەکاربهێنە."
-	],
-	"Use preview version": [
-		"وەشانی پێشبینین بەکاربهێنە"
-	],
-	"Use them to build and edit sites in WordPress Studio.": [
-		"بەکاریان بهێنە بۆ دروستکردن و دەستکاریکردنی ماڵپەڕەکان لە وۆردپرێس ستۆدیۆدا."
-	],
-	"Use your ChatGPT plan.": [
-		"پلانی (ChatGPT)ـەکەت بەکاربهێنە."
 	],
 	"Use your Gemini API key.": [
 		"کلیلی (API)ـی (Gemini)ـەکەت بەکاربهێنە."
 	],
-	"Use your Grok Build subscription.": [
-		"بەشداریکردنی (Grok Build)ـەکەت بەکاربهێنە."
-	],
 	"Use your OpenRouter credits.": [
 		"یەکەکانی (OpenRouter)ـەکەت بەکاربهێنە."
-	],
-	"Users aren’t published: posts by authors who aren’t users of the live site are credited to you.": [
-		"بەکارهێنەران بڵاوناکرێنەوە: بابەتی ئەو نووسەرانەی بەکارهێنەری ماڵپەڕە ڕاستەوخۆکە نین بە ناوی تۆوە تۆمار دەکرێن."
 	],
 	"Using Grok Build": [
 		"بەکارهێنانی (Grok Build)"
 	],
-	"Using the preview will replace any edits on your local site.": [
-		"بەکارهێنانی پێشبینینەکە هەموو دەستکارییەکانی سەر ماڵپەڕە خۆماڵییەکەت لەجێ دادەنێت."
-	],
 	"View backups": [
 		"بینینی پاڵپشتەکان"
-	],
-	"View site": [
-		"بینینی ماڵپەڕ"
 	],
 	"View versions": [
 		"بینینی وەشانەکان"
 	],
-	"Visitors see a coming soon page.": [
-		"سەردانکەران پەڕەی «بەم زووانە» دەبینن."
-	],
 	"Visual Annotations": [
 		"یاداشتە بینراوەکان"
-	],
-	"Wait for the current run to stop before resuming the queue.": [
-		"چاوەڕێ بکە تا جێبەجێکردنی ئێستا دەوەستێت، پێش بەردەوامبوونەوەی ڕیزەکە."
-	],
-	"Waiting after an error": [
-		"چاوەڕوانی دوای هەڵەیەک"
-	],
-	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
-		"کاتێک لە (WordPress.com) چوویتەتە ژوورەوە، وۆردپرێس ستۆدیۆ دراوە نوێیەکانی بەکارهێنان بە هەژمارەکەتەوە دەبەستێتەوە. هەر کاتێک بتەوێت دەتوانیت لە ڕێکخستنەکان ← گشتی هاوبەشکردن بکوژێنیتەوە."
 	],
 	"Where skills are kept": [
 		"شوێنی هەڵگرتنی شارەزاییەکان"
@@ -1930,32 +1019,11 @@
 	"WordPress Studio can’t close %s. Quit it yourself and try again.": [
 		"وۆردپرێس ستۆدیۆ ناتوانێت %s دابخات. خۆت دایبخە و دووبارە هەوڵ بدەرەوە."
 	],
-	"WordPress Studio couldn’t check for changes on this preview. Replacing it will overwrite its files and database with your local copy.": [
-		"وۆردپرێس ستۆدیۆ نەیتوانی گۆڕانکارییەکانی سەر ئەم پێشبینینە بپشکنێت. لەجێدانانی، پەڕگەکان و بنکەدراوەکەی بە ڕوونووسە خۆماڵییەکەت لەسەر دەنووسێتەوە."
-	],
-	"WordPress Studio has a newer studio command: %1$s → %2$s": [
-		"وۆردپرێس ستۆدیۆ فەرمانێکی studio ـی نوێتری هەیە: %1$s ← %2$s"
-	],
 	"WordPress Studio opens sites in this browser.": [
 		"وۆردپرێس ستۆدیۆ ماڵپەڕەکان لەم وێبگەڕەدا دەکاتەوە."
 	],
-	"WordPress admin bar hidden by default.": [
-		"تووڵی بەڕێوەبەری وۆردپرێس بە بنەڕەت شاردراوەتەوە."
-	],
-	"WordPress admin bar shown by default.": [
-		"تووڵی بەڕێوەبەری وۆردپرێس بە بنەڕەت پیشان دەدرێت."
-	],
 	"WordPress folder": [
 		"بوخچەی وۆردپرێس"
-	],
-	"WordPress.com AI access": [
-		"دەستپێگەیشتن بە ژیریی دەستکردی (WordPress.com)"
-	],
-	"WordPress.com AI credits": [
-		"یەکەکانی ژیریی دەستکردی (WordPress.com)"
-	],
-	"WordPress.com AI needs a payment method on file before you can send a message.": [
-		"ژیریی دەستکردی (WordPress.com) پێش ئەوەی بتوانیت پەیامێک بنێریت، پێویستی بە ڕێگەیەکی پارەدانی تۆمارکراوە."
 	],
 	"WordPress.com account": [
 		"هەژماری (WordPress.com)"
@@ -1975,57 +1043,17 @@
 	"You": [
 		"تۆ"
 	],
-	"You can also start with one of these designs. Change anything you like, from the words and photos to the layout.": [
-		"هەروەها دەتوانیت بە یەکێک لەم دیزاینانە دەستپێبکەیت. هەر شتێک دەتەوێت بیگۆڕە، لە وشە و وێنەکانەوە تا گەڵاڵەبەندی."
-	],
-	"You can attach up to %d images per message": [
-		"دەتوانیت بۆ هەر پەیامێک تا %d وێنە هاوپێچ بکەیت"
-	],
-	"You can reconnect this site later. Its local and published content will stay as it is.": [
-		"دەتوانیت دواتر ئەم ماڵپەڕە پەیوەست بکەیتەوە. ناوەڕۆکە خۆماڵی و بڵاوکراوەکەی وەک خۆی دەمێنێتەوە."
-	],
-	"You got %s free AI credit": [
-		"%s یەکەی خۆڕایی ژیریی دەستکردت وەرگرت",
-		"%s یەکەی خۆڕایی ژیریی دەستکردت وەرگرت"
-	],
 	"Your ChatGPT plan can’t be used in WordPress Studio.": [
 		"پلانی (ChatGPT)ـەکەت ناتوانرێت لە وۆردپرێس ستۆدیۆدا بەکاربهێنرێت."
 	],
 	"Your Studio, in the cloud.": [
 		"ستۆدیۆکەت، لە هەوردا."
 	],
-	"Your WordPress is public.": [
-		"وۆردپرێسەکەت گشتییە."
-	],
-	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
-		"دابینکەری ئێستات لێرە بەردەست نییە. دابینکەرێکی تر پەیوەست بکە بۆ بەردەوامبوون لە دەستکاریکردن لە ڕێگەی چاتەوە."
-	],
-	"Your local files and database will replace the changes made on this preview.": [
-		"پەڕگە خۆماڵییەکان و بنکەدراوەکەت ئەو گۆڕانکارییانە لەجێ دادەنێن کە لەسەر ئەم پێشبینینە کراون."
-	],
 	"Your local server refused the request: %s.": [
 		"ڕاژەکارە خۆماڵییەکەت داواکارییەکەی ڕەت کردەوە: %s."
 	],
-	"Your local site and its %s connection were kept.": [
-		"ماڵپەڕە خۆماڵییەکەت و پەیوەندییەکەی لەگەڵ %s هێڵرانەوە."
-	],
-	"Your local site has unpublished changes": [
-		"ماڵپەڕە خۆماڵییەکەت گۆڕانکاریی بڵاونەکراوەی تێدایە"
-	],
-	"Your models need credits": [
-		"مۆدێلەکانت پێویستیان بە یەکەیە"
-	],
-	"Your next idea starts here. Add another WordPress site from scratch, choose a blueprint, or bring in a site you already have.": [
-		"بیرۆکەی داهاتووت لێرەوە دەستپێدەکات. ماڵپەڕێکی تری وۆردپرێس لە سفرەوە زیاد بکە، نەخشەیەک هەڵبژێرە، یان ماڵپەڕێک بهێنە کە پێشتر هەتە."
-	],
-	"Your one-time free allowance is used before any credits you buy.": [
-		"بڕە خۆڕاییە یەکجارییەکەت پێش هەر یەکەیەک کە دەیکڕیت بەکاردەهێنرێت."
-	],
 	"Your plan has ended.": [
 		"پلانەکەت کۆتایی هاتووە."
-	],
-	"Your preview has changes": [
-		"پێشبینینەکەت گۆڕانکاریی تێدایە"
 	],
 	"Your server’s setting": [
 		"ڕێکخستنی ڕاژەکارەکەت"
@@ -2036,38 +1064,14 @@
 	"Your site was created": [
 		"ماڵپەڕەکەت دروست کرا"
 	],
-	"Your sites live here. Open the sidebar to explore ways to add a new site.": [
-		"ماڵپەڕەکانت لێرەن. لاتەنیشت بکەرەوە بۆ دۆزینەوەی ڕێگاکانی زیادکردنی ماڵپەڕێکی نوێ."
-	],
-	"You’ll complete your purchase on WordPress.com.": [
-		"کڕینەکەت لە (WordPress.com) تەواو دەکەیت."
-	],
-	"You’re now sharing usage data": [
-		"ئێستا دراوەکانی بەکارهێنان هاوبەش دەکەیت"
-	],
 	"You’re offline": [
 		"تۆ دەرهێڵیت"
-	],
-	"You’re out of WordPress.com AI credits.": [
-		"یەکەکانی ژیریی دەستکردی (WordPress.com)ت تەواو بوون."
-	],
-	"[Learn more](https://wordpress.studio/docs/providers/#anthropic)": [
-		"[زانیاریی زیاتر](https://wordpress.studio/docs/providers/#anthropic)"
 	],
 	"cmux": [
 		"cmux"
 	],
-	"ctrl+enter steer": [
-		"ctrl+enter بۆ ئاڕاستەکردن"
-	],
 	"database": [
 		"بنکەدراوە"
-	],
-	"enter queue": [
-		"enter بۆ خستنە ڕیزەوە"
-	],
-	"enter save · esc cancel": [
-		"enter بۆ پاشەکەوتکردن · esc بۆ هەڵوەشاندنەوە"
 	],
 	"files": [
 		"پەڕگەکان"
@@ -2105,13 +1109,7 @@
 	"uploads": [
 		"بارکراوەکان"
 	],
-	"wp-content files": [
-		"پەڕگەکانی wp-content"
-	],
 	"xAI API": [
 		"xAI API"
-	],
-	"“%s” will be removed. The sites in this section are kept.": [
-		"«%s» لادەبرێت. ماڵپەڕەکانی ناو ئەم بەشە دەهێڵرێنەوە."
 	]
 }

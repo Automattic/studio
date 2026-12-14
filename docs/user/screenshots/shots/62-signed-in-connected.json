@@ -59,7 +59,7 @@
 		},
 		{
 			"name": "publish-changes",
-			"description": "Update… → Publish changes? with What to publish open: Everything, Database, Plugins, Themes, Uploads and Choose specific files",
+			"description": "Update… → Publish to <site>? with What to publish open: Everything, Database, Plugins, Themes, Uploads and Choose specific files",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{ "click": { "role": "button", "pattern": "^Update" } },
@@ -74,7 +74,7 @@
 		},
 		{
 			"name": "publish-choose-files",
-			"description": "Publish changes? → Choose specific files: the Choose files dialog with a few items selected",
+			"description": "Publish to <site>? → Choose specific files: the Choose files dialog with a few items selected",
 			"meta": { "pages": [ "sync.md" ], "replaces": [ "2025/01/studio-selective-push.png" ] },
 			"steps": [
 				{ "click": { "role": "button", "name": "Choose specific files" } },

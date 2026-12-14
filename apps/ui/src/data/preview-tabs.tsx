@@ -24,14 +24,18 @@ export interface PreviewTabWorkspace {
 	focusRequest: number;
 }
 type Workspaces = Record< string, PreviewTabWorkspace >;
-const Context = createContext< {
-	workspaces: Workspaces;
-	update: (
-		key: string,
-		initial: PreviewTabWorkspace,
-		change: ( workspace: PreviewTabWorkspace ) => PreviewTabWorkspace
-	) => void;
-} | null >( null );
+type Update = (
+	key: string,
+	initial: PreviewTabWorkspace,
+	change: ( workspace: PreviewTabWorkspace ) => PreviewTabWorkspace
+) => void;
+const Context = createContext< { workspaces: Workspaces; update: Update } | null >( null );
+const UpdateContext = createContext< Update | null >( null );
+const initialWorkspace = ( key: string, path = '/' ): PreviewTabWorkspace => ( {
+	tabs: [ { id: `${ key }:initial`, path, title: null } ],
+	selectedId: `${ key }:initial`,
+	focusRequest: 0,
+} );
 export const previewTabsKey = ( siteId: string, liveUrl?: string ) =>
 	`${ siteId }:${ liveUrl ?? 'local' }`;
 export function PreviewTabsProvider( { children }: { children: ReactNode } ) {
@@ -87,19 +91,38 @@ export function PreviewTabsProvider( { children }: { children: ReactNode } ) {
 		[]
 	);
 	const value = useMemo( () => ( { workspaces, update } ), [ workspaces, update ] );
-	return <Context.Provider value={ value }>{ children }</Context.Provider>;
+	return (
+		<UpdateContext.Provider value={ update }>
+			<Context.Provider value={ value }>{ children }</Context.Provider>
+		</UpdateContext.Provider>
+	);
+}
+
+/**
+ * Opens a path in a new tab, or in the only tab when `reuse` is set. Unlike `usePreviewTabs`,
+ * it doesn't render its caller again when tabs change.
+ */
+export function useOpenPreviewTab( key: string ) {
+	const update = useContext( UpdateContext );
+	if ( ! update ) throw new Error( 'PreviewTabsProvider is required' );
+	return ( path: string, { reuse = false } = {} ) => {
+		const id = crypto.randomUUID();
+		update( key, initialWorkspace( key ), ( current ) =>
+			reuse && current.tabs.length === 1
+				? { ...current, tabs: [ { ...current.tabs[ 0 ], path, title: null } ] }
+				: {
+						...current,
+						tabs: [ ...current.tabs, { id, path, title: null } ],
+						selectedId: id,
+						focusRequest: current.focusRequest + 1,
+				  }
+		);
+	};
 }
 export function usePreviewTabs( key: string, initialPath = '/' ) {
 	const context = useContext( Context );
 	if ( ! context ) throw new Error( 'PreviewTabsProvider is required' );
-	const initial = useMemo< PreviewTabWorkspace >(
-		() => ( {
-			tabs: [ { id: `${ key }:initial`, path: initialPath, title: null } ],
-			selectedId: `${ key }:initial`,
-			focusRequest: 0,
-		} ),
-		[ key, initialPath ]
-	);
+	const initial = useMemo( () => initialWorkspace( key, initialPath ), [ key, initialPath ] );
 	const workspace = context.workspaces[ key ] ?? initial;
 	const updateWorkspace = context.update;
 	const update = useCallback(

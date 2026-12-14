@@ -93,7 +93,7 @@ it.each( [ 'slash', 'palette' ] )(
 			}
 			fireEvent.click(
 				await screen.findByRole( 'option', {
-					name: source === 'palette' ? 'Toggle panel' : 'Toggle panel Show or hide the side panel.',
+					name: 'Toggle panel',
 				} )
 			);
 			expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();
@@ -159,12 +159,12 @@ it.each( [ true, false ] )(
 	}
 );
 
-it( 'keeps annotation-forced split view quiet', async () => {
+it( 'preserves the expanded preview when annotation starts', async () => {
 	const { connector } = await setup();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
 	connector.trackEvent.mockClear();
 	act( () => setAnnotating( 'one', true ) );
-	await waitFor( () => expect( toggle() ).toHaveAttribute( 'data-workspace-layout', 'split' ) );
+	expect( toggle() ).toHaveAttribute( 'data-workspace-layout', 'panel' );
 	act( () => setAnnotating( 'one', false ) );
 	expect( layoutEvents( connector ) ).toEqual( [] );
 } );

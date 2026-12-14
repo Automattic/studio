@@ -11,6 +11,10 @@ export const PanelCommandContext = createContext< {
 	toggleChat?: () => void;
 } | null >( null );
 
+// Closes the panel when it shows that local site. It never changes, so a caller doesn't render
+// again each time the panel does.
+export const CloseSitePanelContext = createContext< ( ( siteId: string ) => void ) | null >( null );
+
 export function usePanelCommand( siteId?: string ) {
 	const panel = useContext( PanelCommandContext );
 	if ( ! panel || ! siteId || panel.siteId !== siteId ) return undefined;

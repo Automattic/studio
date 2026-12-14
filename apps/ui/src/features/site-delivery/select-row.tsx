@@ -81,7 +81,7 @@ export function PickerRow< Value extends string >( {
 					<span className={ styles.previewHostname }>{ shown }</span>
 				</SelectValue>
 			</SelectTrigger>
-			<SelectContent alignItemWithTrigger={ false }>
+			<SelectContent className={ styles.pickerContent } alignItemWithTrigger={ false }>
 				{ options.map( ( option ) => (
 					<SelectItem
 						key={ option.value }

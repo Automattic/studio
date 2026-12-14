@@ -179,14 +179,9 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				onSubmit={ handleSubmit }
 				isSubmitting={ isWorking }
 				submitError={ submitError ?? undefined }
+				isPreparingSubmit={ prompt.isAttachingFile }
+				hasPreparationError={ prompt.hasAttachmentError }
 				isSubmitDisabled={ ! isBlueprintValid }
-				folderDescription={
-					selectedFile.name.toLowerCase().endsWith( '.xml' )
-						? __(
-								'WordPress Studio will create a site in an empty folder and import this WordPress export.'
-						  )
-						: __( 'WordPress Studio will restore this backup into an empty folder.' )
-				}
 				requiresEmptyPath
 				draft={ restoredDraft }
 				onDraftChange={ setSetupDraft }

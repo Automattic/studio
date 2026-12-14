@@ -32,3 +32,16 @@ export function resolveActiveSiteFromEntries(
 
 	return state;
 }
+
+export function getSessionSiteAgent( entries: SessionEntry[], remoteSite: string ) {
+	for ( const entry of entries ) {
+		if (
+			isStudioCustomEntryOfType( entry, 'studio.site_agent' ) &&
+			entry.data?.siteId === remoteSite
+		) {
+			if ( entry.data.agentId ) return entry.data;
+			// Early WordPress.com chats recorded the site but not its only agent's id.
+			if ( remoteSite.startsWith( 'wpcom:' ) ) return { ...entry.data, agentId: 'site-agent' };
+		}
+	}
+}

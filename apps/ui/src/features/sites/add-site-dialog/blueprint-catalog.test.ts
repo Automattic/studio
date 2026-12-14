@@ -16,14 +16,29 @@ describe( 'Blueprint categories', () => {
 
 it( 'features the curated Blueprints first and keeps the rest in library order', () => {
 	const blueprints = [
+		'quennell',
 		'store',
 		'brute',
+		'lather',
 		'wedding-rsvp',
 		'portfolio',
 		'open-channel',
+		'gaming-news-2',
 		'substrata',
+		'ipsum',
 	].map( ( slug ) => ( { slug } ) );
 	expect( blueprints.sort( compareBlueprintOrder ).map( ( blueprint ) => blueprint.slug ) ).toEqual(
-		[ 'open-channel', 'substrata', 'brute', 'wedding-rsvp', 'store', 'portfolio' ]
+		[
+			'ipsum',
+			'lather',
+			'brute',
+			'quennell',
+			'substrata',
+			'open-channel',
+			'wedding-rsvp',
+			'gaming-news-2',
+			'store',
+			'portfolio',
+		]
 	);
 } );

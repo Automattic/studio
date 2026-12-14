@@ -4,7 +4,7 @@ Install the WordPress Studio plugin in Grok Build, and Grok Build can create, ru
 
 The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Grok Build. Installed from the terminal, the plugin downloads its WordPress Studio CLI from the WordPress Studio release on GitHub the first time it starts, and checks the download against a SHA-256 checksum.
 
-**Applies to:** Grok Build on macOS, Windows, or Linux. The steps match WordPress Studio 2.5.0, and the WordPress Studio app is optional. Grok Bot doesn’t offer the plugin, because Grok Bot runs in the cloud and WordPress Studio works with sites on your computer. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
+**Applies to:** Grok Build on macOS, Windows, or Linux. The steps match WordPress Studio 2.6.0, and the WordPress Studio app is optional. Grok Bot doesn’t offer the plugin, because Grok Bot runs in the cloud and WordPress Studio works with sites on your computer. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 
@@ -15,7 +15,7 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 
 1.  In WordPress Studio, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
 2.  Select **Agents**.
-3.  Next to **Grok Build**, click **Install**. The row shows **Installed** when the plugin is in place.
+3.  Next to **Grok Build**, click **Add to Grok Build**. The row shows **Installed** when the plugin is in place.
 4.  Start a new Grok Build session.
 
 A plugin installed this way updates itself when WordPress Studio updates.

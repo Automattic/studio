@@ -20,9 +20,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"%1$s משתמש בפורט %2$d, שהאתר הזה זקוק לו. יש לצאת ממנו ולנסות שוב"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s הועבר למיקום %2$d מתוך %3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"נותרו %1$s מהמכסה החודשית (מתאפסת בתאריך %2$s)"
 	],
@@ -35,9 +32,6 @@
 	],
 	"%s (optional):": [
 		"%s (אופציונלי):"
-	],
-	"%s actions": [
-		"פעולות עבור %s"
 	],
 	"%s credit": [
 		"קרדיט אחד",
@@ -155,9 +149,6 @@
 	"Add to queue": [
 		"הוספה לתור"
 	],
-	"Admin bar": [
-		"סרגל הניהול"
-	],
 	"Agents": [
 		"סוכנים"
 	],
@@ -206,9 +197,6 @@
 	"Apply your guidance to new chats across all sites.": [
 		"החלת ההנחיות שלך על צ'אטים חדשים בכל האתרים."
 	],
-	"Approve": [
-		"אישור"
-	],
 	"Archived chat": [
 		"צ'אט בארכיון",
 		"צ'אטים בארכיון"
@@ -228,17 +216,11 @@
 	"Attachment": [
 		"קובץ מצורף"
 	],
-	"Authenticated": [
-		"מאומת"
-	],
 	"Auto": [
 		"אוטומטי"
 	],
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"המצב 'אוטומטי' פועל: Studio Code פועל בלי לשאול, אלא אם פעולה עלולה לחשוף סודות או להזיק למחשב שלך. אפשר להריץ שוב את /auto כדי לחזור למצב 'שאלה'."
-	],
-	"Available": [
-		"זמינים"
 	],
 	"Available model providers": [
 		"ספקי מודלים זמינים"
@@ -296,9 +278,6 @@
 	],
 	"Change this for individual local sites in Browser options.": [
 		"ניתן לשנות זאת לאתרים מקומיים בודדים באפשרויות הדפדפן."
-	],
-	"Changelog": [
-		"יומן שינויים"
 	],
 	"Changes batched": [
 		"השינויים מקובצים"
@@ -429,9 +408,6 @@
 	"Connect to your own model server.": [
 		"חיבור לשרת המודלים שלך."
 	],
-	"Connect with WordPress.com": [
-		"חיבור באמצעות WordPress.com"
-	],
 	"Connect your account to use its AI models in chat.": [
 		"יש לחבר את החשבון שלך כדי להשתמש במודלי הבינה המלאכותית שלו בצ'אט."
 	],
@@ -470,9 +446,6 @@
 	],
 	"Continue with GitHub": [
 		"המשך עם GitHub"
-	],
-	"Continue?": [
-		"להמשיך?"
 	],
 	"Copy links": [
 		"העתקת קישורים"
@@ -648,9 +621,6 @@
 	"Database only": [
 		"מסד נתונים בלבד"
 	],
-	"Decline": [
-		"דחייה"
-	],
 	"Default": [
 		"ברירת מחדל"
 	],
@@ -723,9 +693,6 @@
 	"Discard this annotation?": [
 		"לבטל את הביאור הזה?"
 	],
-	"Disconnect %s?": [
-		"לנתק את %s?"
-	],
 	"Disconnect a provider": [
 		"ניתוק ספק"
 	],
@@ -740,9 +707,6 @@
 	],
 	"Do more with WordPress": [
 		"לעשות יותר עם WordPress"
-	],
-	"Docs": [
-		"מסמכי עזרה"
 	],
 	"Download WordPress Studio": [
 		"הורדת WordPress Studio"
@@ -846,9 +810,6 @@
 	"File…": [
 		"קובץ…"
 	],
-	"Find a domain": [
-		"חיפוש דומיין"
-	],
 	"Find on-page SEO issues.": [
 		"איתור בעיות SEO בעמוד."
 	],
@@ -878,9 +839,6 @@
 	],
 	"Get ready to chat": [
 		"מתכוננים לצ'אט"
-	],
-	"Getting started": [
-		"תחילת העבודה"
 	],
 	"Give it a moment, then try again.": [
 		"יש להמתין רגע ולנסות שוב."
@@ -926,9 +884,6 @@
 	],
 	"Host": [
 		"מארח"
-	],
-	"Hosting": [
-		"אחסון"
 	],
 	"Hostname of the preview site": [
 		"שם המארח של אתר התצוגה המקדימה"
@@ -1110,12 +1065,6 @@
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"יש להעביר את WordPress Studio לתיקיית 'אפליקציות' כדי לאפשר עדכונים אוטומטיים."
 	],
-	"Move down": [
-		"העברה למטה"
-	],
-	"Move up": [
-		"העברה למעלה"
-	],
 	"Needs credits": [
 		"נדרשים קרדיטים"
 	],
@@ -1182,9 +1131,6 @@
 	"Open Folder…": [
 		"פתיחת תיקייה…"
 	],
-	"Open Settings": [
-		"פתיחת ההגדרות"
-	],
 	"Open a site or Blueprint": [
 		"פתיחת אתר או מודל"
 	],
@@ -1241,9 +1187,6 @@
 	],
 	"Other models": [
 		"מודלים אחרים"
-	],
-	"Out of credits": [
-		"הקרדיטים אזלו"
 	],
 	"Overwrite": [
 		"דריסה"
@@ -1341,9 +1284,6 @@
 	"Publish to %s again?": [
 		"לפרסם שוב ב-%s?"
 	],
-	"Publish to %s?": [
-		"לפרסם ב-%s?"
-	],
 	"Publish to Spacefast": [
 		"פרסום ב-Spacefast"
 	],
@@ -1383,9 +1323,6 @@
 	"Push and pull changes using your SSH key. The server must run PHP.": [
 		"דחיפה ומשיכה של שינויים באמצעות מפתח ה-SSH שלך. השרת חייב להריץ PHP."
 	],
-	"Queue": [
-		"העברה לתור"
-	],
 	"Queue a message or manage queued work": [
 		"העברת הודעה לתור או ניהול העבודה שבתור"
 	],
@@ -1418,12 +1355,6 @@
 	],
 	"Remote environment: %s": [
 		"סביבה מרוחקת: %s"
-	],
-	"Remove %s?": [
-		"להסיר את %s?"
-	],
-	"Remove expired preview?": [
-		"להסיר את התצוגה המקדימה שפג תוקפה?"
 	],
 	"Removing these sites deletes their chats and shared previews.": [
 		"הסרת האתרים האלה מוחקת את הצ'אטים שלהם ואת התצוגות המקדימות המשותפות שלהם."
@@ -1485,9 +1416,6 @@
 	"Resize viewport: %s": [
 		"שינוי גודל אזור התצוגה: %s"
 	],
-	"Restart to finish updating": [
-		"יש להפעיל מחדש כדי לסיים את העדכון"
-	],
 	"Restart to update": [
 		"יש להפעיל מחדש כדי לעדכן"
 	],
@@ -1536,9 +1464,6 @@
 	"Search skills": [
 		"חיפוש מיומנויות"
 	],
-	"Section": [
-		"מקטע"
-	],
 	"Section name": [
 		"שם המקטע"
 	],
@@ -1568,9 +1493,6 @@
 	],
 	"Sending message": [
 		"שולח הודעה"
-	],
-	"Sending…": [
-		"שולח…"
 	],
 	"Server": [
 		"שרת"
@@ -1700,9 +1622,6 @@
 	],
 	"Skip tour": [
 		"דילוג על הסיור"
-	],
-	"Skipped": [
-		"בוצע דילוג"
 	],
 	"Slash": [
 		"לוכסן"
@@ -2088,14 +2007,8 @@
 	"Validate blocks": [
 		"אימות בלוקים"
 	],
-	"View site": [
-		"הצגת האתר"
-	],
 	"View versions": [
 		"הצגת גרסאות"
-	],
-	"Visitors see a coming soon page.": [
-		"המבקרים רואים עמוד 'בקרוב'."
 	],
 	"Visual Annotations": [
 		"ביאורים חזותיים"
@@ -2197,9 +2110,6 @@
 	"You need administrator access to publish or pull changes.": [
 		"נדרשת גישת מנהל מערכת כדי לפרסם שינויים או למשוך אותם."
 	],
-	"Your WordPress is public.": [
-		"ה-WordPress שלך ציבורי."
-	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"הספק הנוכחי שלך לא זמין כאן. יש לחבר ספק אחר כדי להמשיך לערוך באמצעות הצ'אט."
 	],
@@ -2244,9 +2154,6 @@
 	],
 	"You’re now sharing usage data": [
 		"נתוני השימוש שלך משותפים מעכשיו"
-	],
-	"You’re offline": [
-		"אין חיבור לאינטרנט"
 	],
 	"You’re out of WordPress.com AI credits.": [
 		"הקרדיטים שלך לבינה מלאכותית ב-WordPress.com אזלו."

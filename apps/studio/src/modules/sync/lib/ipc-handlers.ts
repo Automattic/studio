@@ -4,11 +4,14 @@ import {
 	forgetRemoteSite,
 	getRemoteSites as readRemoteSites,
 	connectPublishingSite,
+	removeRemoteSite as forgetSavedRemoteSite,
+	saveRemoteSite,
 	type RemoteSiteConnection,
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import { getSitePublishStatus as getPublishStatus } from '@studio/common/sites/publish-status';
 import {
+	activateRemoteSite as activateProviderSite,
 	getSiteCreationVisibility as readCreationVisibility,
 	getSiteVisibility as readVisibility,
 	setSiteVisibility as writeVisibility,
@@ -66,6 +69,15 @@ export async function listAccountSites(
 	return listProviderAccountSites( getProviderServices( parseProvider( provider ) ) );
 }
 
+export async function activateRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number,
+	step: unknown
+) {
+	return activateProviderSite( getProviderServices( parseProvider( provider ) ), id, step );
+}
+
 export async function connectRemoteSite(
 	_event: IpcMainInvokeEvent,
 	provider: string,
@@ -73,6 +85,22 @@ export async function connectRemoteSite(
 	site: ProviderSites[ SitesProviderId ]
 ): Promise< void > {
 	await connectPublishingSite( parseProvider( provider ), localSiteId, site );
+}
+
+export async function addRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	site: ProviderSites[ SitesProviderId ]
+): Promise< void > {
+	await saveRemoteSite( parseProvider( provider ), site );
+}
+
+export async function removeRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	remoteSiteId: string | number
+): Promise< void > {
+	await forgetSavedRemoteSite( parseProvider( provider ), remoteSiteId );
 }
 
 export async function resolveRemoteSite(

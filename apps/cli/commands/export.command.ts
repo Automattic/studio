@@ -21,7 +21,7 @@ export const builder = ( yargs: StudioArgv ) => {
 			choices: [ 'full', 'content', 'db', 'blueprint' ] as const,
 			default: 'full' as const,
 			description: __(
-				'Export the full site, just the content, just the database, or a Blueprint others can start a site from (published content, theme and media, without users or settings). Default exports full site.'
+				'Export the full site, just the content, just the database, or a Blueprint of the full site, users included, that opens in WordPress Studio as a copy of it. Default exports full site.'
 			),
 		} )
 		.option( 'split-db-dump-by-table', {

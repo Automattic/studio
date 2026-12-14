@@ -7,8 +7,8 @@ import { textResult } from './utils';
 export const exportSiteTool = defineTool(
 	'site_export',
 	'Exports a local WordPress site to a backup file: the full site (.zip or .tar.gz) or the database only (.sql). ' +
-		'Or exports it as a Blueprint (.zip) anyone can start a site like it from in WordPress Studio: the published content, ' +
-		'the active theme and the media, without users, comments, plugins or settings, so it is safe to share. ' +
+		'Or exports it as a Blueprint (.zip) that opens in WordPress Studio as a new copy of the site: everything a full export has, ' +
+		'users and their email addresses included, so only share it with people who may see all of that. ' +
 		'If no export file path is provided, creates a timestamped file in the current directory.',
 	{
 		nameOrPath: Type.String( { description: 'The local site name or file system path' } ),
@@ -22,7 +22,7 @@ export const exportSiteTool = defineTool(
 		mode: Type.Optional(
 			Type.Enum( [ 'full', 'db', 'blueprint' ], {
 				description:
-					'Export mode: "full" for entire site, "db" for database only, "blueprint" for a shareable Blueprint. Defaults to "full".',
+					'Export mode: "full" for entire site, "db" for database only, "blueprint" for a Blueprint of the whole site. Defaults to "full".',
 			} )
 		),
 	},
@@ -51,7 +51,7 @@ export const exportSiteTool = defineTool(
 	},
 	{
 		promptSnippet:
-			'Export a local site to a backup file (full site or database only), or as a shareable Blueprint others can start a site like it from.',
+			'Export a local site to a backup file (full site or database only), or as a Blueprint that opens in WordPress Studio as a copy of it.',
 		title: () => __( 'Export a site' ),
 		annotations: LOCAL_OVERWRITE,
 	}

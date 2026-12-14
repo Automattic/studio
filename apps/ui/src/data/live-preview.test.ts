@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describePreviewExpiry } from './live-preview';
+import { describePreviewExpiry, withShareCode } from './live-preview';
 
 describe( 'describePreviewExpiry', () => {
 	const now = Date.UTC( 2026, 0, 1 );
@@ -20,6 +20,18 @@ describe( 'describePreviewExpiry', () => {
 	it( 'says when the site expired', () => {
 		expect( describePreviewExpiry( { expired: true, expiresAt: now - day }, now ) ).toBe(
 			'Expired'
+		);
+	} );
+} );
+
+describe( 'withShareCode', () => {
+	it( 'opens a page of a site that isn’t launched with its share code', () => {
+		const share = 'https://example.wpcomstaging.com/?share=abc';
+		expect( withShareCode( 'https://example.wpcomstaging.com/about/?page=2', share ) ).toBe(
+			'https://example.wpcomstaging.com/about/?page=2&share=abc'
+		);
+		expect( withShareCode( 'https://example.com/about/', undefined ) ).toBe(
+			'https://example.com/about/'
 		);
 	} );
 } );

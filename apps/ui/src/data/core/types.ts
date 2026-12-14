@@ -167,7 +167,7 @@ export interface SiteDetails {
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	agents?: SiteAgent[];
 	// A live site made here that isn't launched yet: WordPress.com keeps it until `expiresAt`.
-	livePreview?: { expiresAt?: number; expired: boolean; launchUrl?: string };
+	livePreview?: { expiresAt?: number; expired: boolean; launchUrl?: string; shareUrl?: string };
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
 	wpcomDashboardUrl?: string;

@@ -4,6 +4,7 @@ import { VisuallyHidden } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
+import { withShareCode } from '@/data/live-preview';
 import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
 import { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
 import { useSiteDesign } from '@/data/queries/use-site-design';
@@ -655,7 +656,7 @@ function SitePreviewContent( {
 													! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
 												}
 												key={ frameKey }
-												src={ frameSrc }
+												src={ withShareCode( frameSrc, site.livePreview?.shareUrl ) }
 												title={ getSiteDisplayName( site.name ) }
 												browserCommand={ surface.browserCommand }
 												onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }

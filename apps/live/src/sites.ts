@@ -19,6 +19,8 @@ export interface LivePreview {
 	expired: boolean;
 	// Where the owner buys a plan for it.
 	launchUrl?: string;
+	// Its address with the code that shows it to a visitor, who otherwise sees it isn't launched.
+	shareUrl?: string;
 }
 
 export type LiveSite = SyncSite & { preview?: LivePreview };
@@ -32,6 +34,7 @@ export function mergeSites( sites: SyncSite[], previews: PreviewSite[], now: num
 		expiresAt: preview.expiresAt,
 		expired: preview.expiresAt !== undefined && preview.expiresAt <= now,
 		launchUrl: preview.launchUrl,
+		shareUrl: preview.shareUrl,
 	} );
 	const listed = sites.flatMap( ( site ): LiveSite[] => {
 		const preview = previewOf.get( site.id );

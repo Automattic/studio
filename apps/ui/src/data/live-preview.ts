@@ -23,3 +23,14 @@ export function describePreviewExpiry(
 				days
 		  );
 }
+
+// A site that isn't launched shows its pages to a visitor who comes with its share code only.
+export function withShareCode( url: string, shareUrl: string | undefined ): string {
+	const code = shareUrl && new URL( shareUrl ).searchParams.get( 'share' );
+	if ( ! code ) {
+		return url;
+	}
+	const shared = new URL( url );
+	shared.searchParams.set( 'share', code );
+	return shared.href;
+}

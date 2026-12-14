@@ -16,7 +16,7 @@ import {
 import { ArrowUpIcon, CheckIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useComposerAttachments, useFileDrop } from '@/data/use-composer-attachments';
 import { isImeComposing, isShortcut } from '@/lib/keyboard';
@@ -53,6 +53,7 @@ export interface AnnotationAnchor {
 }
 
 interface AnnotationOverlayProps {
+	toolsRef?: RefObject< HTMLDivElement | null >;
 	siteId: string;
 	// Where the open note's editor hangs, in the overlay's coordinates.
 	anchor: AnnotationAnchor | null;
@@ -64,7 +65,13 @@ interface AnnotationOverlayProps {
 const EDGE = 8;
 const CORNER_OFFSET = 8;
 /** The note editor drawn over an annotated preview. */
-export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: AnnotationOverlayProps ) {
+export function AnnotationOverlay( {
+	siteId,
+	anchor,
+	toolsRef,
+	onSend,
+	onEscape,
+}: AnnotationOverlayProps ) {
 	const annotations = useSiteAnnotations( siteId );
 	const { active, notes, editingId, confirmingDiscard } = annotations;
 	const busy = isAnnotationsBusy( annotations );
@@ -95,6 +102,7 @@ export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: Annotat
 			{ active && note && anchor ? (
 				<NoteEditor
 					key={ note.id }
+					toolsRef={ toolsRef }
 					siteId={ siteId }
 					note={ note }
 					anchor={ anchor }
@@ -108,6 +116,7 @@ export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: Annotat
 }
 
 function NoteEditor( {
+	toolsRef,
 	siteId,
 	note,
 	anchor,
@@ -116,6 +125,7 @@ function NoteEditor( {
 	onSend,
 }: {
 	siteId: string;
+	toolsRef?: AnnotationOverlayProps[ 'toolsRef' ];
 	note: PreviewAnnotation;
 	anchor: AnnotationAnchor;
 	busy: boolean;
@@ -229,10 +239,12 @@ function NoteEditor( {
 		} );
 	};
 
+	const needsFullEditor = Boolean( attachmentError || confirmingDiscard );
 	useLayoutEffect( () => {
 		const editor = editorNode;
 		const container = editor?.parentElement;
 		if ( ! editor || ! container ) return;
+		const tools = isRegion ? toolsRef?.current : null;
 		const regions = isRegion
 			? getRegionBounds( anchor.origin, note.documentRect, note.regions )
 			: [];
@@ -257,7 +269,9 @@ function NoteEditor( {
 			return { left, top, maxHeight };
 		};
 		const measure = () => {
-			const layout = regionEditorPosition( anchor, regions, editor, container ) ?? markerPosition();
+			const layout =
+				regionEditorPosition( anchor, regions, editor, container, tools, needsFullEditor ) ??
+				markerPosition();
 			if ( isRegion ) {
 				setRegionMarker(
 					siteId,
@@ -276,8 +290,25 @@ function NoteEditor( {
 		const observer = new ResizeObserver( measure );
 		observer.observe( container );
 		observer.observe( editor );
-		return () => observer.disconnect();
-	}, [ anchor, editorNode, isRegion, note.id, note.documentRect, note.regions, siteId ] );
+		if ( tools ) {
+			observer.observe( tools );
+			tools.addEventListener( 'transitionend', measure );
+		}
+		return () => {
+			observer.disconnect();
+			tools?.removeEventListener( 'transitionend', measure );
+		};
+	}, [
+		anchor,
+		editorNode,
+		isRegion,
+		note.id,
+		note.documentRect,
+		note.regions,
+		siteId,
+		toolsRef,
+		needsFullEditor,
+	] );
 
 	const hasContent = hasAnnotationContent( note );
 	const { data: preferences } = useUserPreferences();
@@ -295,6 +326,7 @@ function NoteEditor( {
 			data-annotation-editor
 			data-compact={
 				( isRegion &&
+					! needsFullEditor &&
 					position.maxHeight !== undefined &&
 					position.maxHeight < REGION_EDITOR_HEIGHT ) ||
 				undefined

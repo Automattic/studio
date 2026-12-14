@@ -460,10 +460,14 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			if (number.textContent !== String(note.number)) number.textContent = String(note.number);
 			marker.setAttribute('aria-label', note.pending ? state.pendingAnnotationLabel : state.annotationLabel + ' ' + note.number);
 			// Keep the layout anchor stable when the editor moves the visible marker.
-			const position = note.regionMarker && markerAnchor({
+			const corner = note.regionMarker && {
 				left: note.regionMarker.left - scrollX,
 				top: note.regionMarker.top - scrollY,
-			}, 0) || p;
+			};
+			// Inset only the painted marker when no corner fits the full 32px circle.
+			const position = note.kind === 'region'
+				? markerAnchor(corner || p, 16) || markerAnchor(p, 16)
+				: p;
 			marker.style.left = position.left + 'px';
 			marker.style.top = position.top + 'px';
 			marker.onclick = (e) => {

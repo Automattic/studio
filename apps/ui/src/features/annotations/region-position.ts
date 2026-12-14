@@ -66,36 +66,72 @@ export function closestRegionCorner(
 	};
 }
 
+type Bounds = ReturnType< typeof getRegionBounds >[ number ];
+
+function expand( area: Bounds, gap: number ): Bounds {
+	return {
+		left: area.left - gap,
+		right: area.right + gap,
+		top: area.top - gap,
+		bottom: area.bottom + gap,
+	};
+}
+
 export function regionEditorPosition(
 	anchor: AnnotationAnchor,
-	regions: ReturnType< typeof getRegionBounds >,
+	regions: Bounds[],
 	editor: HTMLElement,
-	container: HTMLElement
+	container: HTMLElement,
+	tools: HTMLElement | null | undefined,
+	needsFullEditor: boolean
 ) {
 	if ( ! regions.length ) return;
+	const reserved: Bounds[] = [];
+	if ( tools && ! tools.inert ) {
+		const viewport = container.getBoundingClientRect();
+		const toolbar = tools.getBoundingClientRect();
+		const top = toolbar.top - viewport.top;
+		// In the shortest previews, reduce the gap before covering a control.
+		const clearance = Math.max( 0, Math.min( GAP, top - GAP - SINGLE_LINE_HEIGHT ) );
+		reserved.push( {
+			left: toolbar.left - viewport.left - GAP,
+			right: toolbar.right - viewport.left + GAP,
+			top: top - clearance,
+			bottom: toolbar.bottom - viewport.top + GAP,
+		} );
+	}
+
+	const height = Math.max( editor.offsetHeight, editor.scrollHeight );
+	const minimum = needsFullEditor ? height : SINGLE_LINE_HEIGHT;
+	const place = ( obstacles: Bounds[], minHeight = minimum ) =>
+		findEditorGap(
+			anchor,
+			[ ...reserved, ...obstacles ],
+			editor.offsetWidth,
+			height,
+			container,
+			minHeight
+		);
+	// If the selection fills the preview, keep the controls and marker reachable.
+	const marker = expand( { ...anchor, right: anchor.left, bottom: anchor.top }, MARKER_CLEARANCE );
 	return (
-		findEditorGap( anchor, regions, editor, container, MARKER_CLEARANCE ) ??
-		findEditorGap( anchor, regions, editor, container, GAP )
+		place( regions.map( ( area ) => expand( area, MARKER_CLEARANCE ) ) ) ??
+		place( regions.map( ( area ) => expand( area, GAP ) ) ) ??
+		place( [ marker ] ) ??
+		place( [], SINGLE_LINE_HEIGHT )
 	);
 }
 
 function findEditorGap(
 	anchor: AnnotationAnchor,
-	regions: ReturnType< typeof getRegionBounds >,
-	editor: HTMLElement,
+	obstacles: Bounds[],
+	width: number,
+	height: number,
 	container: HTMLElement,
-	clearance: number
+	minHeight: number
 ) {
-	const width = editor.offsetWidth;
-	const height = Math.max( editor.offsetHeight, editor.scrollHeight );
 	const right = container.clientWidth - GAP;
 	const bottom = container.clientHeight - GAP;
-	const obstacles = regions.map( ( area ) => ( {
-		left: area.left - clearance,
-		right: area.right + clearance,
-		top: area.top - clearance,
-		bottom: area.bottom + clearance,
-	} ) );
 	obstacles.sort( ( a, b ) => a.top - b.top );
 
 	// At each possible horizontal position, look for the closest vertical gap
@@ -114,7 +150,7 @@ function findEditorGap(
 			const maxHeight = end - start;
 			// Keep the same gap preference when thumbnails move inline.
 			const visible = Math.min( Math.max( REGION_EDITOR_HEIGHT, height ), maxHeight );
-			if ( visible < SINGLE_LINE_HEIGHT ) return;
+			if ( maxHeight < minHeight ) return;
 			const top = Math.max( start, Math.min( anchor.top, end - Math.min( height, maxHeight ) ) );
 			const distance = Math.hypot(
 				Math.max( left - anchor.left, anchor.left - left - width, 0 ),

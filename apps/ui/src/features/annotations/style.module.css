@@ -47,7 +47,6 @@
 	flex: none;
 	width: var( --control-size );
 	height: var( --control-size );
-	border-radius: var( --radius-md );
 }
 
 .editor[data-compact] .composer {

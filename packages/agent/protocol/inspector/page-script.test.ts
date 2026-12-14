@@ -539,6 +539,30 @@ describe( 'annotation inspector', () => {
 		} );
 	} );
 
+	it( 'insets pending and staged region markers without moving the layout anchor', () => {
+		const events = mount();
+		const note = {
+			id: 'area',
+			kind: 'region',
+			url: location.href,
+			documentRect: { left: 0, top: 0, width: innerWidth, height: 150 },
+			pending: true,
+		};
+		publish( { active: true, editingId: note.id, notes: [ note ] } );
+		const root = document.getElementById( '__studio-inspector-host' )!.shadowRoot!;
+		const marker = root.querySelector( 'button' )!;
+		expect( marker ).toHaveStyle( { left: `${ innerWidth - 16 }px`, top: '16px' } );
+		expect( events().at( -1 ) ).toMatchObject( {
+			type: 'anchor',
+			anchor: { left: innerWidth, top: 0 },
+		} );
+		publish( {
+			active: true,
+			notes: [ { ...note, pending: false, regionMarker: { left: 0, top: 150 } } ],
+		} );
+		expect( marker ).toHaveStyle( { left: '16px', top: '150px' } );
+	} );
+
 	it( 'keeps the editor anchored until the entire selected region scrolls away', () => {
 		const events = mount();
 		const note = {

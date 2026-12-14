@@ -24,9 +24,17 @@ afterEach( () => {
 	setAnnotating( SITE, false );
 } );
 
-async function setup( anchor: AnnotationAnchor | null = { left: 20, top: 20 } ) {
+async function setup(
+	anchor: AnnotationAnchor | null = { left: 20, top: 20 },
+	tools?: HTMLDivElement
+) {
 	const { connector } = renderWithProviders(
-		<AnnotationOverlay siteId={ SITE } anchor={ anchor } onSend={ vi.fn() } />
+		<AnnotationOverlay
+			siteId={ SITE }
+			anchor={ anchor }
+			toolsRef={ { current: tools ?? null } }
+			onSend={ vi.fn() }
+		/>
 	);
 	await waitFor( () =>
 		expect( document.querySelector( '[data-annotation-overlay]' ) ).not.toBeNull()
@@ -248,6 +256,55 @@ describe( 'AnnotationOverlay', () => {
 			}
 		}
 	);
+
+	it( 'keeps the tools reachable and expands for an attachment error and discard actions', async () => {
+		const toolbar = document.createElement( 'div' );
+		const bounds = new DOMRect( 190, 517, 120, 48 );
+		vi.spyOn( toolbar, 'getBoundingClientRect' ).mockReturnValue( bounds );
+		let height = 104;
+		const dimensions = [
+			vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 500 ),
+			vi.spyOn( HTMLElement.prototype, 'clientHeight', 'get' ).mockReturnValue( 581 ),
+			vi.spyOn( HTMLElement.prototype, 'offsetWidth', 'get' ).mockReturnValue( 340 ),
+			vi.spyOn( HTMLElement.prototype, 'offsetHeight', 'get' ).mockImplementation( () => height ),
+		];
+		try {
+			await setup( { left: 417, top: 38, origin: { left: 0, top: 0 } }, toolbar );
+			annotate();
+			act( () => {
+				pickAnnotation(
+					SITE,
+					{
+						kind: 'region',
+						documentRect: { left: 65, top: 38, width: 352, height: 400 },
+					},
+					{ images: [ image( 'capture' ) ] }
+				);
+			} );
+			const editor = screen.getByRole( 'group', { name: 'Annotation' } );
+			const input = within( editor ).getByRole( 'textbox' );
+			const bottom = () => parseFloat( editor.style.top ) + parseFloat( editor.style.maxHeight );
+			expect( editor ).toHaveAttribute( 'data-compact' );
+			expect( parseFloat( editor.style.top ) ).toBeGreaterThan( 438 );
+			expect( bottom() ).toBeLessThan( bounds.top );
+			fireEvent.change( input, { target: { value: 'Preserve this draft' } } );
+			height = 158;
+			fireEvent.paste( input, {
+				clipboardData: { files: [ new File( [ 'text' ], 'test.txt', { type: 'text/plain' } ) ] },
+			} );
+			expect( within( editor ).getByRole( 'alert' ) ).toHaveTextContent( 'Only PNG' );
+			expect( editor ).not.toHaveAttribute( 'data-compact' );
+			expect( parseFloat( editor.style.maxHeight ) ).toBeGreaterThanOrEqual( height );
+			expect( bottom() ).toBeLessThan( bounds.top );
+			fireEvent.keyDown( input, { key: 'Escape' } );
+			expect( within( editor ).getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
+			fireEvent.click( within( editor ).getByRole( 'button', { name: 'Cancel' } ) );
+			expect( input ).toHaveValue( 'Preserve this draft' );
+			expect( input ).toHaveFocus();
+		} finally {
+			dimensions.forEach( ( dimension ) => dimension.mockRestore() );
+		}
+	} );
 
 	it( 'leaves annotation mode with Escape while a notification is visible', async () => {
 		await setup();

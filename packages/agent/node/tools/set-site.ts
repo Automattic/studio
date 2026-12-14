@@ -9,6 +9,7 @@ import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from '@studio/agent/core/tools/define-tool';
 import { textResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 export const setSiteTool = defineTool(
 	'site_set',
@@ -107,10 +108,11 @@ export const setSiteTool = defineTool(
 			const status = await context.host.sites.status( updated );
 			return textResult( JSON.stringify( { name: updated.name, ...status }, null, 2 ) );
 		} catch ( error ) {
-			throw new Error(
+			throw new ToolError(
 				`Failed to change site settings: ${
 					error instanceof Error ? error.message : String( error )
-				}`
+				}`,
+				error
 			);
 		}
 	},

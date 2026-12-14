@@ -8,6 +8,7 @@ import {
 	SCREENSHOT_COLOR_SCHEME_DESCRIPTION,
 	SCREENSHOT_COLOR_SCHEME_VALUES,
 } from './screenshot-helpers';
+import { ToolError } from './tool-error';
 import { textResult } from './utils';
 import type { InspectViewport } from '@studio/agent/core/design-inspection';
 
@@ -84,8 +85,9 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 					)
 				);
 			} catch ( error ) {
-				throw new Error(
-					`Design inspection failed: ${ error instanceof Error ? error.message : String( error ) }`
+				throw new ToolError(
+					`Design inspection failed: ${ error instanceof Error ? error.message : String( error ) }`,
+					error
 				);
 			}
 		},

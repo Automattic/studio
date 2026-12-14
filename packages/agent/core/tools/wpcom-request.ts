@@ -3,6 +3,7 @@ import { Type, type Static, type TObjectOptions, type TSchema } from 'typebox';
 import { toText } from '@studio/agent/core/bytes';
 import { platform } from '@studio/agent/core/platform';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
+import { ToolError } from './tool-error';
 import { textResult } from './utils';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 
@@ -253,10 +254,11 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 				const compacted = stripOversizedFields( result );
 				return textResult( JSON.stringify( compacted ) );
 			} catch ( error ) {
-				throw new Error(
+				throw new ToolError(
 					`WP.com API request failed (${ args.method } ${ args.path }): ${ getErrorMessage(
 						error
-					) }`
+					) }`,
+					error
 				);
 			}
 		},

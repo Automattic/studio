@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_OVERWRITE } from '@studio/agent/core/tools/define-tool';
 import { textResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 export const exportSiteTool = defineTool(
 	'site_export',
@@ -44,8 +45,9 @@ export const exportSiteTool = defineTool(
 			await context.host.sites.export( site, exportFile, mode, context.onProgress );
 			return textResult( `Exported "${ site.name }" to ${ exportFile }.` );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to export site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to export site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

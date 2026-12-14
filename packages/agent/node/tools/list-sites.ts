@@ -3,6 +3,7 @@ import { Type } from 'typebox';
 import { defineTool, REMOTE_READ } from '@studio/agent/core/tools/define-tool';
 import { dataResult } from '@studio/agent/core/tools/utils';
 import type { StudioAgentHost } from '@studio/agent/core/host';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 // The WordPress.com sites the stored login can reach. A failure here leaves the
 // local listing intact.
@@ -33,8 +34,9 @@ export const listSitesTool = defineTool(
 			] );
 			return dataResult( { local, wordpressCom } );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to list sites: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to list sites: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

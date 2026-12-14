@@ -13,6 +13,7 @@ import {
 	VIEWPORTS,
 	type ScreenshotColorScheme,
 } from './screenshot-helpers';
+import { ToolError } from './tool-error';
 
 const screenshotViewportSchema = Type.Enum( [ 'desktop', 'mobile', 'all' ], {
 	description:
@@ -299,8 +300,9 @@ export function createTakeScreenshotTool( {
 						: { studioArtifacts: captures.map( ( capture ) => capture.mediaWidgetPayload ) } ),
 				};
 			} catch ( error ) {
-				throw new Error(
-					`Screenshot failed: ${ error instanceof Error ? error.message : String( error ) }`
+				throw new ToolError(
+					`Screenshot failed: ${ error instanceof Error ? error.message : String( error ) }`,
+					error
 				);
 			}
 		},

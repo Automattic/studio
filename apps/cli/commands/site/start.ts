@@ -6,6 +6,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { getSiteByFolder, updateSiteLatestCliPid } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { getAiInstructionsPath } from 'cli/lib/dependency-management/paths';
+import { getExternalDatabaseError } from 'cli/lib/external-database';
 import { recoverSitePortChange } from 'cli/lib/site-port-recovery';
 import { getSiteDetails } from 'cli/lib/site-details';
 import { SiteStartCancelled, withSiteStart } from 'cli/lib/site-operations';
@@ -134,6 +135,10 @@ async function startSite(
 			}
 		} catch ( error ) {
 			signal.throwIfAborted();
+			const externalDatabaseError = getExternalDatabaseError( sitePath, error );
+			if ( externalDatabaseError ) {
+				throw externalDatabaseError;
+			}
 			const conflict = await findPortConflict( String( error ) );
 			throw new LoggerError(
 				conflict ? getPortConflictMessage( conflict ) : __( 'Failed to start WordPress server' ),

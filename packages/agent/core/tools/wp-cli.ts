@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
 import { openSite } from '@studio/agent/core/site-access';
+import { ToolError } from './tool-error';
 import { getUnsupportedWpCliPostContentMessage } from './wp-cli-post-content';
 import type { LiveSiteAccess } from '@studio/providers';
 
@@ -179,8 +180,9 @@ async function runCommand(
 		}
 		return output || 'Command completed with no output.';
 	} catch ( error ) {
-		throw new Error(
-			`Failed to run WP-CLI command: ${ error instanceof Error ? error.message : String( error ) }`
+		throw new ToolError(
+			`Failed to run WP-CLI command: ${ error instanceof Error ? error.message : String( error ) }`,
+			error
 		);
 	}
 }

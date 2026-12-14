@@ -4,6 +4,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from '@studio/agent/core/tools/define-tool';
 import { describeRemoteSite, textResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 export const pullSiteTool = defineTool(
 	'site_pull',
@@ -49,8 +50,9 @@ export const pullSiteTool = defineTool(
 					: 'Pull cancelled.'
 			);
 		} catch ( error ) {
-			throw new Error(
-				`Failed to pull site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to pull site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

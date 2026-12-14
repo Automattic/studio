@@ -28,7 +28,6 @@ Select a site and use the **New chat** composer. Replies stream over A2A and ren
 
 ## Open questions
 
-- Can mobile share the `wp-studio://` scheme and OAuth client with desktop WordPress Studio, or does it need its own client and redirect?
 - Can WordPress.com provide a server-side listing for site-agent chats so the list follows users across devices?
 - How should push notifications for agent replies work?
 - How should Spacefast sites appear and connect?

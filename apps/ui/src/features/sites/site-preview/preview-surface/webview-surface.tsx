@@ -15,6 +15,7 @@ import {
 	type BrowserNavigationState,
 } from '@/features/sites/site-preview/browser-state';
 import { getEmbeddedFontData } from '@studio/ds/theme';
+import { toSurfaceAnchor } from '../use-preview-annotations';
 import { buildClearSelectionScript, buildInspectorCommandScript } from './inspector-command';
 import styles from './style.module.css';
 import {
@@ -260,10 +261,7 @@ export function WebviewSurface( {
 				const box = webview.getBoundingClientRect();
 				const scaleX = webview.clientWidth ? box.width / webview.clientWidth : 1;
 				const scaleY = webview.clientHeight ? box.height / webview.clientHeight : 1;
-				parsed.anchor = {
-					left: box.left + parsed.anchor.left * scaleX,
-					top: box.top + parsed.anchor.top * scaleY,
-				};
+				parsed.anchor = toSurfaceAnchor( parsed.anchor, box, scaleX, scaleY );
 			}
 			onInspectorEventRef.current?.( parsed );
 		};

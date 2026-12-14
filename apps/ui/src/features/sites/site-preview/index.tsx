@@ -207,6 +207,7 @@ function SitePreviewContent( {
 	const canAnnotate =
 		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
 	const viewportRef = useRef< HTMLDivElement | null >( null );
+	const annotationToolsRef = useRef< HTMLDivElement | null >( null );
 	useTabThumbnail(
 		viewportRef,
 		safePath,
@@ -712,6 +713,7 @@ function SitePreviewContent( {
 						</div>
 					</SiteContextMenu>
 					<AnnotationTools
+						ref={ annotationToolsRef }
 						{ ...annotationTools.controls }
 						visible={
 							! inactive && ! collapsed && annotations.active && canAnnotate && !! annotate
@@ -722,6 +724,7 @@ function SitePreviewContent( {
 					/>
 					{ ! inactive && ! blank && canAnnotateSurface ? (
 						<AnnotationOverlay
+							toolsRef={ annotationToolsRef }
 							siteId={ site.id }
 							anchor={ annotationAnchor }
 							onSend={ sendAnnotations }

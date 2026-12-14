@@ -6,21 +6,23 @@ import { textResult } from './utils';
 
 export const exportSiteTool = defineTool(
 	'site_export',
-	'Exports a local WordPress site to a backup file. Supports full-site export (.zip or .tar.gz) ' +
-		'or database-only export (.sql). If no export file path is provided, creates a timestamped file in the current directory.',
+	'Exports a local WordPress site to a backup file: the full site (.zip or .tar.gz) or the database only (.sql). ' +
+		'Or exports it as a Blueprint (.zip) anyone can start a site like it from in WordPress Studio: the published content, ' +
+		'the active theme and the media, without users, comments, plugins or settings, so it is safe to share. ' +
+		'If no export file path is provided, creates a timestamped file in the current directory.',
 	{
 		nameOrPath: Type.String( { description: 'The local site name or file system path' } ),
 		exportFile: Type.Optional(
 			Type.String( {
 				description:
-					'Path for the export file. Use .zip or .tar.gz for full export, .sql for database only. ' +
+					'Path for the export file. Use .zip or .tar.gz for full export, .sql for database only, .zip for a Blueprint. ' +
 					'If omitted, a timestamped file is created in the current directory.',
 			} )
 		),
 		mode: Type.Optional(
-			Type.Enum( [ 'full', 'db' ], {
+			Type.Enum( [ 'full', 'db', 'blueprint' ], {
 				description:
-					'Export mode: "full" for entire site, "db" for database only. Defaults to "full".',
+					'Export mode: "full" for entire site, "db" for database only, "blueprint" for a shareable Blueprint. Defaults to "full".',
 			} )
 		),
 	},
@@ -33,7 +35,10 @@ export const exportSiteTool = defineTool(
 			if ( ! exportFile ) {
 				const timestamp = new Date().toISOString().replace( /[:.]/g, '-' ).slice( 0, 19 );
 				const ext = mode === 'db' ? '.sql' : '.zip';
-				exportFile = path.resolve( `studio-backup-${ timestamp }${ ext }` );
+				const name = mode === 'blueprint' ? 'studio-blueprint' : 'studio-backup';
+				exportFile = path.resolve( `${ name }-${ timestamp }${ ext }` );
+			} else if ( mode === 'blueprint' && ! exportFile.endsWith( '.zip' ) ) {
+				throw new Error( 'A Blueprint must be a .zip file.' );
 			}
 
 			await context.host.sites.export( site, exportFile, mode, context.onProgress );
@@ -46,7 +51,7 @@ export const exportSiteTool = defineTool(
 	},
 	{
 		promptSnippet:
-			'Export a local site to a backup file. Supports full-site (.zip, .tar.gz) or database-only (.sql) exports.',
+			'Export a local site to a backup file (full site or database only), or as a shareable Blueprint others can start a site like it from.',
 		title: () => __( 'Export a site' ),
 		annotations: LOCAL_OVERWRITE,
 	}

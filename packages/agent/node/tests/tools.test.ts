@@ -979,6 +979,34 @@ describe( 'Studio AI MCP tools', () => {
 		);
 	} );
 
+	describe( 'site_export', () => {
+		it( 'exports a Blueprint to a timestamped zip by default', async () => {
+			const result = await getTool( 'site_export' ).rawHandler( {
+				nameOrPath: 'My Site',
+				mode: 'blueprint',
+			} as never );
+
+			expect( host.sites.export ).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.stringMatching( /studio-blueprint-[\d-T]+\.zip$/ ),
+				'blueprint',
+				expect.any( Function )
+			);
+			expect( getTextContent( result ) ).toContain( 'studio-blueprint-' );
+		} );
+
+		it( 'refuses a Blueprint that is not a zip', async () => {
+			await expect(
+				getTool( 'site_export' ).rawHandler( {
+					nameOrPath: 'My Site',
+					mode: 'blueprint',
+					exportFile: '/tmp/site.tar.gz',
+				} as never )
+			).rejects.toThrow( 'A Blueprint must be a .zip file.' );
+			expect( host.sites.export ).not.toHaveBeenCalled();
+		} );
+	} );
+
 	describe( 'site_list', () => {
 		beforeEach( () => {
 			vi.mocked( host.sites.list ).mockResolvedValue( [

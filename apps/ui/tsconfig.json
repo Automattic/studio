@@ -12,9 +12,10 @@
 		"isolatedModules": true,
 		"noEmit": true,
 		"paths": {
-			"@/*": ["./src/*"]
+			"@/*": [ "./src/*" ],
+			"@studio/agent/*": [ "../../packages/agent/*" ]
 		}
 	},
-	"include": ["src/**/*"],
-	"exclude": ["node_modules", "dist"]
+	"include": [ "src/**/*" ],
+	"exclude": [ "node_modules", "dist" ]
 }

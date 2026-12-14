@@ -1,4 +1,5 @@
 import { designInspectorPlugin } from './design-inspector-plugin';
+import { liveAssetsPlugin } from './live-assets-plugin';
 import { skillDescriptionsPlugin } from './skill-descriptions-plugin';
 import { createRequire } from 'module';
 import { resolve } from 'path';
@@ -55,6 +56,9 @@ const studioUiServer = process.env.STUDIO_UI_SERVER ?? 'http://localhost:8081';
 // Studio Cloud's control plane, a separate service, which serves `/cloud/*` next to the page.
 const studioCloudControl = process.env.STUDIO_CLOUD_CONTROL ?? 'http://localhost:3460';
 
+// The service Studio Cloud's browser app is served with (`npm run dev:live` in studio-cloud).
+const studioLiveService = process.env.STUDIO_LIVE_SERVICE ?? 'http://localhost:3461';
+
 // The browser targets build the app on their own entry, output and port, so the
 // default Electron-renderer build (`dist/`, port 5200) stays byte-for-byte
 // unchanged. Both are wired to the HTTP/SSE `local` connector: `local` is served
@@ -89,6 +93,16 @@ const TARGETS: Partial<
 			'/auth/callback': { target: studioCloudControl, changeOrigin: true },
 		},
 	},
+	// Studio Cloud in the browser alone: the page, with its service (sign-in, chats, the SSH client)
+	// on the same origin.
+	live: {
+		entry: 'index.live.html',
+		outDir: 'dist-live',
+		port: 3456,
+		proxy: Object.fromEntries(
+			[ '/api', '/auth', '/ssh' ].map( ( prefix ) => [ prefix, { target: studioLiveService } ] )
+		),
+	},
 };
 const target = TARGETS[ process.env.STUDIO_TARGET ?? '' ];
 
@@ -111,6 +125,7 @@ export default defineConfig( {
 		skillDescriptionsPlugin(),
 		react(),
 		...( devEntry ? [ browserDevEntryPlugin ] : [] ),
+		...( process.env.STUDIO_TARGET === 'live' ? [ liveAssetsPlugin() ] : [] ),
 		// Sentry must be the last plugin
 		uploadSourceMaps &&
 			sentryVitePlugin( {
@@ -133,6 +148,9 @@ export default defineConfig( {
 	resolve: {
 		alias: {
 			'@': resolve( __dirname, 'src' ),
+			// The agent's browser runtime and the core it shares with Node aren't in the package's
+			// `exports`, which names what an app may import.
+			'@studio/agent': resolve( __dirname, '../../packages/agent' ),
 			// `@wp-playground/blueprints` ships the schema validator as a sibling
 			// module that isn't listed in the package's `exports` map. Shared
 			// helpers in @studio/blueprints (validate.ts) import it via

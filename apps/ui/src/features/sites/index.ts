@@ -1,4 +1,4 @@
-export { AddSiteDialog } from './add-site-dialog';
+export { AddSiteDialog } from './add-site';
 export { AppIcon } from './app-icon';
 export { createSelectedBlueprint } from './blueprint-selection';
 export { DeleteSiteDialog } from './delete-site-dialog';

@@ -165,6 +165,7 @@ export function SiteList( {
 		sidebarSiteOrder: canSaveWorkspaceOrder,
 		sidebarSectionSort,
 		remoteChats,
+		localSites,
 	} = useConnector().capabilities;
 	const queryClient = useQueryClient();
 	const {
@@ -340,7 +341,7 @@ export function SiteList( {
 
 	const getRowLabel = ( { site }: SiteRow ) => getSiteRowName( site );
 	const getFilter = ( sectionId?: string ) =>
-		remoteChats ? filters[ sectionId ?? mainGroupId ] ?? 'all' : 'all';
+		remoteChats && localSites ? filters[ sectionId ?? mainGroupId ] ?? 'all' : 'all';
 	const setFilter = ( filter: SiteFilter, sectionId?: string ) => {
 		const id = sectionId ?? mainGroupId;
 		setFilters( ( current ) => {
@@ -733,7 +734,7 @@ export function SiteList( {
 					name={ name }
 					sorts={ sorts }
 					filter={ filter }
-					onFilter={ remoteChats ? updateFilter : undefined }
+					onFilter={ remoteChats && localSites ? updateFilter : undefined }
 					onCreate={
 						customSections
 							? () =>

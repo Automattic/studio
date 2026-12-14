@@ -306,6 +306,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		skillEditing: ! remote,
 		// The server says in `init()`.
 		checkpoints: false,
+		localSites: true,
 		remoteChats: ! remote,
 	};
 

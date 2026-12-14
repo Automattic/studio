@@ -17,6 +17,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
+import { describePreviewExpiry } from '@/data/live-preview';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
@@ -88,6 +89,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	};
 	const actions = useLiveSiteActions( site, { onOpen: onSiteOpen } );
 	const siteName = getRemoteSiteName( site );
+	const expiry = site.livePreview && describePreviewExpiry( site.livePreview );
 	const sectionMenu = <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } />;
 
 	return (
@@ -121,6 +123,14 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 								>
 									{ rowLabel }
 								</SidebarMenuLabel>
+								{ expiry && (
+									<span
+										className={ styles.siteExpiry }
+										data-expired={ site.livePreview?.expired || undefined }
+									>
+										{ expiry }
+									</span>
+								) }
 							</div>
 						</SidebarMenuButton>
 					}

@@ -166,6 +166,8 @@ export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	agents?: SiteAgent[];
+	// A live site made here that isn't launched yet: WordPress.com keeps it until `expiresAt`.
+	livePreview?: { expiresAt?: number; expired: boolean; launchUrl?: string };
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
 	wpcomDashboardUrl?: string;
@@ -266,6 +268,9 @@ interface ConnectorCapabilities {
 	// The host saves, lists and restores sites' checkpoints. A Studio Cloud machine on a Studio
 	// older than checkpoints doesn't.
 	checkpoints?: boolean;
+	// The host has sites on a computer: created, started and kept there. Studio Cloud in a browser
+	// has none: its sites are the account's own, made as previews (`createLiveSite`).
+	localSites: boolean;
 	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
 	// live mode needs. A Studio Cloud machine on an older Studio doesn't.
 	remoteChats: boolean;
@@ -309,6 +314,13 @@ export interface Connector {
 	// Sites
 	getSites(): Promise< SiteDetails[] >;
 	createSite( params: CreateSiteParams ): Promise< SiteDetails >;
+	// Makes a site on the user's account, where the host has no local sites, and resolves its id.
+	createLiveSite?(
+		name: string,
+		onStatus: ( status: 'uploading' | 'creating' | 'finishing' ) => void
+	): Promise< string >;
+	// Deletes a site `createLiveSite` made that isn't launched yet.
+	removeLiveSite?( siteId: string ): Promise< void >;
 	// Deletes a site from Studio. When `deleteFiles` is true the site folder is
 	// also removed from disk; otherwise the files stay and only the Studio entry
 	// is dropped. `warnings` names what the delete left behind, such as files it

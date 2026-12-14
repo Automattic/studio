@@ -13,10 +13,13 @@ import { ChevronDownIcon, CloudIcon, ExternalLinkIcon, TrashIcon } from '@studio
 import { getProvider, parseRemoteSite } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { RocketIcon } from 'lucide-react';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
 import { invalidateAddedSites } from '@/data/queries/use-live-sites';
+import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
+import { LIVE_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
@@ -40,6 +43,10 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	const { wpcomDashboardUrl } = site;
 	// A provider without an account lists the sites the user keeps in live mode, which they can remove.
 	const removable = ! getProvider( parseRemoteSite( site.id ).provider ).account;
+	// A site made here that isn't launched yet is the user's to launch or delete.
+	const { livePreview } = site;
+	const launchUrl = livePreview && ! livePreview.expired ? livePreview.launchUrl : undefined;
+	const deletable = !! livePreview && !! connector.removeLiveSite;
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const shortcuts = useItemShortcuts( { pin: togglePinned } );
 	return {
@@ -59,7 +66,9 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 			? () => void connector.openExternalUrl( wpcomDashboardUrl )
 			: undefined,
 		togglePin: togglePinned,
+		launch: launchUrl ? () => void connector.openExternalUrl( launchUrl ) : undefined,
 		remove: removable ? () => setRemoving( true ) : undefined,
+		delete: deletable ? () => setRemoving( true ) : undefined,
 		// Rendered apart from the menu, which closes when the dialog opens.
 		removeDialog: removing && (
 			<RemoveLiveSiteDialog site={ site } onClose={ () => setRemoving( false ) } />
@@ -72,10 +81,24 @@ function RemoveLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 	const queryClient = useQueryClient();
 	const cancel = useRef< HTMLButtonElement >( null );
 	const { provider, identifier } = parseRemoteSite( site.id );
+	const deletes = !! site.livePreview && !! connector.removeLiveSite;
 	const remove = useMutation( {
-		mutationFn: () => connector.removeRemoteSite( provider, identifier ?? '' ),
+		mutationFn: async () => {
+			if ( deletes ) {
+				await connector.removeLiveSite!( site.id );
+			} else {
+				await connector.removeRemoteSite( provider, identifier ?? '' );
+			}
+		},
 		onSuccess: async () => {
-			await invalidateAddedSites( queryClient, provider );
+			if ( deletes ) {
+				await Promise.all( [
+					queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } ),
+					queryClient.invalidateQueries( { queryKey: LIVE_SITES_QUERY_KEY } ),
+				] );
+			} else {
+				await invalidateAddedSites( queryClient, provider );
+			}
 			onClose();
 		},
 	} );
@@ -85,14 +108,20 @@ function RemoveLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(
-							/* translators: %s: site name. */ __( 'Remove %s from the sidebar?' ),
+							deletes
+								? /* translators: %s: site name. */ __( 'Delete %s?' )
+								: /* translators: %s: site name. */ __( 'Remove %s from the sidebar?' ),
 							site.name
 						) }
 					</DialogTitle>
 					<DialogDescription>
-						{ __(
-							'You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.'
-						) }
+						{ deletes
+							? __(
+									'WordPress.com deletes this site and everything on it. This can’t be undone. Its chats stay readable.'
+							  )
+							: __(
+									'You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.'
+							  ) }
 					</DialogDescription>
 				</DialogHeader>
 				{ remove.error && <p role="alert">{ remove.error.message }</p> }
@@ -101,12 +130,12 @@ function RemoveLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button
-						variant="neutral"
+						variant={ deletes ? 'destructive' : 'neutral' }
 						loadingMode="replace"
 						loading={ remove.isPending }
 						onClick={ () => remove.mutate() }
 					>
-						{ __( 'Remove' ) }
+						{ deletes ? __( 'Delete site' ) : __( 'Remove' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -129,6 +158,12 @@ export function LiveSiteMenuItems( {
 				siteId={ actions.siteId }
 				newChat={ showChatActions ? actions.newChat : undefined }
 			/>
+			{ actions.launch && (
+				<Menu.Item onClick={ actions.launch }>
+					<RocketIcon />
+					{ __( 'Launch site' ) }
+				</Menu.Item>
+			) }
 			<Menu.Item onClick={ actions.openSite }>
 				<ExternalLinkIcon />
 				{ __( 'Open in Browser' ) }
@@ -143,12 +178,12 @@ export function LiveSiteMenuItems( {
 			<Menu.Separator />
 			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
 			{ sectionMenu }
-			{ actions.remove && (
+			{ ( actions.remove || actions.delete ) && (
 				<>
 					<Menu.Separator />
-					<Menu.Item onClick={ actions.remove }>
+					<Menu.Item onClick={ actions.remove ?? actions.delete }>
 						<TrashIcon />
-						{ __( 'Remove from sidebar' ) }
+						{ actions.remove ? __( 'Remove from sidebar' ) : __( 'Delete site' ) }
 					</Menu.Item>
 				</>
 			) }

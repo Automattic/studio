@@ -3,6 +3,8 @@ import { useOffline } from '@studio/ds/hooks';
 import { getProviderSites, parseRemoteSite } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useState } from 'react';
+import { useConnector } from '@/data/core';
+import { describePreviewExpiry } from '@/data/live-preview';
 import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useAccountSites } from '@/data/queries/use-remote-sites';
@@ -17,8 +19,13 @@ import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
 export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
+	const connector = useConnector();
 	const [ open, setOpen ] = useState( false );
 	const { provider, identifier } = parseRemoteSite( site.id );
+	// A site made here that isn't launched yet.
+	const { livePreview } = site;
+	const launchUrl = livePreview && ! livePreview.expired ? livePreview.launchUrl : undefined;
+	const expiry = livePreview && describePreviewExpiry( livePreview );
 	const account = useAccountSites( provider, { enabled: open } );
 	const remote = account.data?.find( ( item ) => String( item.id ) === identifier );
 	const managesVisibility = !! (
@@ -30,7 +37,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 	if ( ! url ) return null;
 	const hostedSite = remote && { ...remote, url };
 	const triggerLabel = __( 'Live site status' );
-	const title = __( 'Live site' );
+	const title = livePreview ? __( 'Not launched yet' ) : __( 'Live site' );
 	return (
 		<Popover.Root open={ open } onOpenChange={ setOpen }>
 			<SiteDeliveryTrigger
@@ -40,7 +47,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 						<span className={ styles.liveDot }>
 							<NotificationDot position="inline" tone="current" size="md" />
 						</span>
-						{ __( 'Live' ) }
+						{ livePreview ? expiry ?? __( 'Not launched' ) : __( 'Live' ) }
 					</Button>
 				}
 			/>
@@ -71,7 +78,20 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 							<HostedSiteRows provider={ provider } site={ hostedSite } disabled={ offline } />
 						) }
 					</div>
-					<p className={ styles.footerNote }>{ __( 'Changes go to the live site right away.' ) }</p>
+					{ launchUrl && (
+						<Button variant="accent" onClick={ () => void connector.openExternalUrl( launchUrl ) }>
+							{ __( 'Launch site' ) }
+						</Button>
+					) }
+					<p className={ styles.footerNote }>
+						{ livePreview
+							? livePreview.expired
+								? __( 'WordPress.com no longer keeps this site. Its chats stay readable.' )
+								: __(
+										'The site is private, and WordPress.com keeps it for a limited time. Launch it to keep it and choose its address.'
+								  )
+							: __( 'Changes go to the live site right away.' ) }
+					</p>
 				</SiteDeliveryStep>
 			</SiteDeliveryPanel>
 		</Popover.Root>

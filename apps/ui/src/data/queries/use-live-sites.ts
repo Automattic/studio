@@ -50,6 +50,7 @@ function toLiveSites< Id extends SitesProviderId >(
 			name: site.name,
 			liveIssue: liveIssue?.( site ),
 			liveRemote: { provider, site },
+			livePreview: 'preview' in site ? ( site.preview as SiteDetails[ 'livePreview' ] ) : undefined,
 			liveCreatedAt: 'createdAt' in site ? site.createdAt : undefined,
 			wpcomDashboardUrl:
 				provider === 'wpcom' && 'isPressable' in site ? wpcomSiteDashboard( site )?.url : undefined,

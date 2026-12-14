@@ -1,0 +1,128 @@
+import {
+	attachSiteSshKey,
+	openLiveSite,
+	purgeEdgeCacheOnClose,
+	siteSshConnection,
+	SSH_HOST_KEY,
+	sshPublicKey,
+	type LiveShell,
+	type RunOptions,
+} from '@studio/providers/wpcom/browser';
+import { edgeTicket } from './service';
+import { loadSshClient, type SshModule } from './ssh-client';
+import { kvGet, kvSet } from './store';
+import type { LiveSiteAccess } from '@studio/providers';
+
+const DEVICE_KEY = 'ssh-device-key';
+
+// Studio's WP-CLI, which the app serves: its name on the server and where its bytes are.
+export interface WpCliAsset {
+	name: string;
+	url: string;
+}
+
+let sshModule: Promise< SshModule > | undefined;
+
+// This browser's SSH key. The browser keeps the private half where no script can read it out,
+// this app's included: it only signs.
+async function deviceKey(): Promise< CryptoKeyPair > {
+	const stored = await kvGet< CryptoKeyPair >( DEVICE_KEY );
+	if ( stored ) {
+		return stored;
+	}
+	const pair = ( await crypto.subtle.generateKey( 'Ed25519', false, [
+		'sign',
+		'verify',
+	] ) ) as CryptoKeyPair;
+	await kvSet( DEVICE_KEY, pair );
+	return pair;
+}
+
+async function readAll( input: Uint8Array | ReadableStream< Uint8Array > ): Promise< Uint8Array > {
+	return input instanceof Uint8Array
+		? input
+		: new Uint8Array( await new Response( input ).arrayBuffer() );
+}
+
+const text = ( bytes: Uint8Array ) => new TextDecoder().decode( bytes );
+
+/**
+ * Opens a WordPress.com site on its server, as the Node agent does over the system's `ssh`: here
+ * the SSH client runs in this browser, through the relay that reaches ssh.wp.com. Resolves to
+ * undefined when the site's plan has no SSH.
+ */
+export async function openSite(
+	token: string,
+	site: { id: number; url: string },
+	wpCli: WpCliAsset
+): Promise< LiveSiteAccess | undefined > {
+	const key = await deviceKey();
+	const publicKey = new Uint8Array( await crypto.subtle.exportKey( 'raw', key.publicKey ) );
+	// One of the account's keys by its label, so each browser has its own.
+	const label = `WordPress Studio (${ sshPublicKey( publicKey ).slice( -8 ) })`;
+	const address = await attachSiteSshKey( token, site.id, sshPublicKey( publicKey ), label );
+	if ( ! address ) {
+		return undefined;
+	}
+	const { ticket, edgeUrl } = await edgeTicket();
+	sshModule ??= loadSshClient();
+	sshModule.catch( () => ( sshModule = undefined ) );
+	const relay = new URL( '/relay', edgeUrl.replace( /^http/, 'ws' ) );
+	relay.searchParams.set( 'ticket', ticket );
+	const connect = async () =>
+		( await sshModule! ).connect( {
+			url: relay.href,
+			user: address.user,
+			hostKey: SSH_HOST_KEY,
+			publicKey,
+			sign: async ( data ) =>
+				new Uint8Array(
+					await crypto.subtle.sign( 'Ed25519', key.privateKey, data as BufferSource )
+				),
+		} );
+	// WordPress.com now and then drops a connection as it opens: the second one holds.
+	const client = await connect().catch( ( error ) => {
+		if ( String( error?.message ).startsWith( 'connection:' ) ) {
+			return connect();
+		}
+		throw error;
+	} );
+
+	const exec = async ( command: string, options: RunOptions = {} ) => {
+		const writer = options.stdout?.getWriter();
+		try {
+			const result = await client.exec( command, {
+				stdin: options.stdin && ( await readAll( options.stdin ) ),
+				onStdout: writer && ( ( chunk ) => void writer.write( chunk ) ),
+				signal: options.signal,
+			} );
+			return {
+				exitCode: result.exitCode,
+				stdout: text( result.stdout ),
+				stderr: text( result.stderr ),
+			};
+		} finally {
+			await writer?.close().catch( () => undefined );
+		}
+	};
+	const shell: LiveShell = {
+		ssh: {
+			exec,
+			run: async ( command, options ) => {
+				const result = await exec( command, options );
+				if ( result.exitCode !== 0 ) {
+					throw new Error( result.stderr.trim() || `The command ended with ${ result.exitCode }.` );
+				}
+				return result.stdout;
+			},
+			close: async () => client.close(),
+		},
+		wpCli: {
+			name: wpCli.name,
+			content: async () => new Uint8Array( await ( await fetch( wpCli.url ) ).arrayBuffer() ),
+		},
+	};
+	return purgeEdgeCacheOnClose(
+		await openLiveSite( siteSshConnection( address ), site.url, shell )
+	);
+}

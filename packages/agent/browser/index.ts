@@ -385,6 +385,11 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 export { setPlatform, type AgentPlatform } from '@studio/agent/core/platform';
 export { posixPath } from '@studio/agent/core/posix-path';
 export { createPageBrowser, type PageBrowser } from '@studio/agent/core/pages';
-export { runPageJob, type PageJobs } from '@studio/agent/core/page-jobs';
+export {
+	decodePageJobData,
+	encodePageJobData,
+	runPageJob,
+	type PageJobs,
+} from '@studio/agent/core/page-jobs';
 export type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
-export type { AskUserQuestion, SiteInfo } from '@studio/agent/core/types';
+export type { AskUserHandler, AskUserQuestion, SiteInfo } from '@studio/agent/core/types';

@@ -46,13 +46,15 @@ export function connect< T extends Api >( port: Port, onEvent: ( event: unknown 
 		}
 	};
 	return new Proxy( {} as T, {
-		get:
-			( _, method: string ) =>
-			( ...args: unknown[] ) =>
-				new Promise( ( resolve, reject ) => {
-					const id = ++lastId;
-					pending.set( id, { resolve, reject } );
-					port.postMessage( { id, method, args } satisfies Request );
-				} ),
+		get: ( _, method ) =>
+			// Not a promise: a promise that resolves to it would otherwise call its `then`.
+			typeof method !== 'string' || method === 'then'
+				? undefined
+				: ( ...args: unknown[] ) =>
+						new Promise( ( resolve, reject ) => {
+							const id = ++lastId;
+							pending.set( id, { resolve, reject } );
+							port.postMessage( { id, method, args } satisfies Request );
+						} ),
 	} );
 }

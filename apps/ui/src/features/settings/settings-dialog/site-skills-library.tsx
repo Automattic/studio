@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useSiteAgentFiles, useUpdateSiteAgentFiles } from '@/data/queries/use-site-agent-files';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { SettingsHelpLink } from '../settings-help-link';
 import { SettingsLoadState, SettingsSectionLink } from '@/features/settings/settings-view/rows';
 import {
@@ -99,7 +100,7 @@ export function SiteSkillsLibrary( {
 				/* translators: 1: the skill's name, 2: the site's name. */
 				__( 'Delete “%1$s” from %2$s?' ),
 				deleting?.displayName ?? '',
-				site.name
+				getSiteDisplayName( site.name )
 			) }
 			pending={ update.isPending }
 			error={ update.error?.message }
@@ -122,7 +123,7 @@ export function SiteSkillsLibrary( {
 				<SkillEditor
 					key={ editing.id ?? '' }
 					siteId={ site.id }
-					scopeLabel={ site.name }
+					scopeLabel={ getSiteDisplayName( site.name ) }
 					skillId={ editing.id }
 					actions={ edited ? actionsFor( edited, false ) : undefined }
 					onBack={ () => setEditing( null ) }

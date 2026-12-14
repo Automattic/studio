@@ -47,10 +47,11 @@ export async function recordTracksEvent(
 		return;
 	}
 
-	const identified = await identifyTracksEvent(
-		// `is_test` goes last so no caller, the renderer included, can override it.
-		{ ...( await commonProps() ), ...props, is_test: isTestEnvironment() },
-		{ linkAccount: true }
-	);
+	// `is_test` goes last so no caller, the renderer included, can override it.
+	const identified = await identifyTracksEvent( {
+		...( await commonProps() ),
+		...props,
+		is_test: isTestEnvironment(),
+	} );
 	__recordTracksEvent( event, identified.identity, identified.props );
 }

@@ -79,7 +79,7 @@ Rather than a written stage cursor, "where do I continue from?" is computed from
 
 ### Studio calling the CLI
 
-Studio instantiates CLI child processes to execute site operations: creating, starting and stopping sites, import and export, push and pull, and preview sites, as well as running the agent. The CLI communicates with Studio through node IPC calls (using the `process.send` API).
+Studio instantiates CLI child processes to execute site operations: creating, starting and stopping sites, import and export, push and pull, preview sites, and checkpoints, as well as running the agent. The CLI communicates with Studio through node IPC calls (using the `process.send` API).
 
 This approach of forking CLI processes to run business logic has both pros and cons.
 

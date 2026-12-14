@@ -51,6 +51,7 @@
 
 	.content {
 		--dialog-inset: var( --space-dialog-inset );
+		--dialog-header-offset: var( --space-2_5 );
 		--radius-dialog: calc( var( --radius-control ) + var( --dialog-inset ) );
 
 		position: fixed;
@@ -115,20 +116,64 @@
 	}
 
 	.content[data-layout='compact'] {
-		row-gap: var( --dialog-inset );
-	}
+		--dialog-content-inset: calc( var( --dialog-inset ) + var( --dialog-header-offset ) );
 
-	:is( .content[data-layout='compact'], .content[data-layout='compact'] > form )
-		> .header:has( > .description ):has( + :not( .footer, [hidden] ) ) {
-		margin-block-end: var( --space-2 );
-	}
-
-	.content[data-layout='confirmation'] .footer {
-		margin-block-start: var( --space-2 );
-	}
-
-	.content[data-layout='confirmation'] {
 		max-width: 420px;
+		padding-inline: var( --dialog-content-inset );
+		padding-block-end: var( --dialog-content-inset );
+	}
+
+	/* Keep the header and close button on their original grid. */
+	:is( .content[data-layout='compact'], .content[data-layout='compact'] > form ) > .header {
+		margin-inline: calc( -1 * var( --dialog-header-offset ) );
+	}
+
+	.content[data-layout='compact'] .footer {
+		flex-wrap: wrap;
+	}
+
+	.content[data-layout='illustrated'] {
+		row-gap: var( --space-6 );
+		padding-block-end: var( --space-6 );
+		text-align: center;
+	}
+
+	.content[data-layout='illustrated'] .header {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 0;
+		width: 100%;
+		padding: var( --control-size ) 0 0;
+	}
+
+	.content[data-layout='illustrated'] .headerClose {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-end: 0;
+	}
+
+	.illustration {
+		width: 100%;
+	}
+
+	.content[data-layout='illustrated'] .title {
+		font-size: var( --text-xl );
+		font-weight: 550;
+		line-height: 1.4;
+		letter-spacing: -0.02em;
+	}
+
+	.content[data-layout='illustrated'] .header > .description {
+		max-width: 320px;
+		margin-block-start: var( --space-1 );
+		padding-inline-end: 0;
+		line-height: var( --leading-relaxed );
+	}
+
+	.content[data-layout='illustrated'] > .footer {
+		flex-direction: column;
+		gap: var( --space-4 );
 	}
 
 	.content:is( [data-layout='settings'], [data-layout='creation'] ) {
@@ -173,7 +218,7 @@
 
 	.header > [data-slot='dialog-description'] {
 		grid-column: span 2;
-		padding-inline-end: var( --space-2_5 );
+		padding-inline-end: var( --dialog-header-offset, var( --space-2_5 ) );
 	}
 
 	.headerClose {
@@ -196,10 +241,6 @@
 	.description {
 		color: var( --muted-foreground );
 		font-size: var( --text-sm );
-	}
-
-	:is( .title, .description ):lang( en ) {
-		text-wrap-style: balance;
 	}
 
 	.description p + p {
@@ -255,6 +296,74 @@
 		margin-inline-start: auto;
 	}
 
+	.panelHeader[data-title-align='center'] {
+		display: grid;
+		grid-template-columns: var( --control-size ) minmax( 0, 1fr ) var( --control-size );
+		row-gap: var( --space-2 );
+		text-align: center;
+	}
+
+	.panelHeader[data-title-align='center'] .panelTitle {
+		display: contents;
+	}
+
+	.panelHeader[data-title-align='center'] .panelTitle h1 {
+		grid-area: 1 / 2;
+		overflow-wrap: anywhere;
+	}
+
+	.panelHeader[data-title-align='center'] .panelClose {
+		grid-area: 1 / 3;
+	}
+
+	.panelHeader[data-title-align='center'] .panelActions {
+		grid-area: 2 / 2;
+		justify-content: center;
+		margin-inline-start: 0;
+	}
+
+	.panelHeader[data-title-align='center']
+		.panelActions:is( :empty, :has( > div:only-child:empty ) ) {
+		display: none;
+	}
+
+	.panelHeader[data-title-align='center'][data-actions-placement='inline'] {
+		grid-template-columns: var( --control-size ) 1fr minmax( 0, max-content ) 1fr var(
+				--control-size
+			);
+	}
+
+	.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelTitle h1 {
+		grid-column: 3;
+	}
+
+	.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelActions {
+		grid-area: 1 / 4;
+		justify-content: flex-end;
+	}
+
+	.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelClose {
+		grid-column: 5;
+	}
+
+	@container ( width < 480px ) {
+		.panelHeader[data-title-align='center'][data-actions-placement='inline'] {
+			grid-template-columns: var( --control-size ) minmax( 0, 1fr ) var( --control-size );
+		}
+
+		.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelTitle h1 {
+			grid-column: 2;
+		}
+
+		.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelActions {
+			grid-area: 2 / 1 / 3 / -1;
+		}
+
+		.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelClose {
+			grid-column: 3;
+		}
+	}
+
 	.panel {
 		--surface: inherit;
 		position: relative;
@@ -263,6 +372,7 @@
 		flex-direction: column;
 		min-width: 0;
 		min-height: 0;
+		container-type: inline-size;
 		background-color: var( --surface );
 	}
 
@@ -285,16 +395,20 @@
 
 	.header,
 	.panelTitle {
-		padding-inline-start: var( --space-2_5 );
+		padding-inline-start: var( --dialog-header-offset, var( --space-2_5 ) );
 	}
 
 	.content[data-layout='settings'] .panelTitle {
 		padding-inline-start: var( --space-fieldset-inset );
 	}
 
+	.panelHeader .panelTitle:has( .panelBack ) {
+		padding-inline-start: 0;
+	}
+
 	.content[data-layout='settings'] .panelBody {
-		padding-inline: var( --dialog-inset );
-		padding-block-end: var( --dialog-inset );
+		padding-inline: var( --space-5 );
+		padding-block-end: var( --space-4 );
 	}
 
 	.panelBody:has( > [data-slot='empty'] ),

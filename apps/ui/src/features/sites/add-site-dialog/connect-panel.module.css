@@ -1,15 +1,24 @@
-.page {
+.page,
+.sshPage {
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-6 );
+	gap: var( --space-4 );
 	width: 100%;
-	max-width: 448px;
-	margin-inline: auto;
 	padding-block: var( --space-4 );
 }
 
-.intro {
-	color: var( --muted-foreground );
+.page {
+	padding-block-start: 0;
+	padding-inline: calc( var( --space-5 ) - var( --space-dialog-inset ) );
+}
+
+.sshPage {
+	max-width: 448px;
+	margin-inline: auto;
+}
+
+.accountSpinner {
+	align-self: center;
 }
 
 .state {
@@ -27,14 +36,4 @@
 .state p {
 	margin: 0;
 	color: var( --muted-foreground );
-}
-
-.siteStatus {
-	padding-inline: var( --space-0_5 );
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
-}
-
-.siteAction {
-	padding-inline: var( --space-0_5 );
 }

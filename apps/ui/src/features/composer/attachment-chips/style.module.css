@@ -14,11 +14,12 @@
 	user-select: none;
 }
 
-@container ( max-width: 400px ) {
-	.attachment {
-		width: 48px;
-		height: 48px;
-	}
+.attachment[data-pending] {
+	--image-outline-width: 0px;
+
+	align-items: center;
+	justify-content: center;
+	color: var( --muted-foreground );
 }
 
 .imageTrigger {

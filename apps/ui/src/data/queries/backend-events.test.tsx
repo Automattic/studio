@@ -72,10 +72,8 @@ describe( 'account and session events', () => {
 		const { connector, settle, unmount } = setup();
 		await settle();
 		expect( connector.listenerCount( 'onAuthStateChanged' ) ).toBe( 1 );
-		expect( connector.listenerCount( 'onSessionPlacementUpdated' ) ).toBe( 1 );
 		unmount();
 		expect( connector.listenerCount( 'onAuthStateChanged' ) ).toBe( 0 );
-		expect( connector.listenerCount( 'onSessionPlacementUpdated' ) ).toBe( 0 );
 	} );
 
 	it( 'cleans up Strict Mode remounts before subscribing again', () => {
@@ -93,9 +91,7 @@ describe( 'account and session events', () => {
 		plain.unmount();
 		const view = render( app( true ) );
 		expect( connector.listenerCount( 'onAuthStateChanged' ) ).toBe( subscriptions );
-		expect( connector.listenerCount( 'onSessionPlacementUpdated' ) ).toBe( 1 );
 		view.unmount();
 		expect( connector.listenerCount( 'onAuthStateChanged' ) ).toBe( 0 );
-		expect( connector.listenerCount( 'onSessionPlacementUpdated' ) ).toBe( 0 );
 	} );
 } );

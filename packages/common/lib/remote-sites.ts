@@ -1,6 +1,6 @@
 import { getProvider } from '@studio/providers';
 import { readConfig, updateConfig } from './config/store';
-import { providerConfigFrom } from './provider-config';
+import { providerAccountFrom } from './provider-config';
 import { destinationConnection, recordTransfer } from './site-connections';
 import type { Config, ConfigSite, SiteConnection } from './config/schema';
 import type { ProviderSites, SitesProviderId } from '@studio/providers';
@@ -28,7 +28,7 @@ function getAccount( config: Config, provider: SitesProviderId ): string | undef
 	if ( ! owner ) {
 		return undefined;
 	}
-	const providerConfig = providerConfigFrom( config, provider );
+	const providerConfig = providerAccountFrom( config, provider );
 	return ( providerConfig && owner( providerConfig ) ) || null;
 }
 
@@ -123,6 +123,51 @@ export async function rememberRemoteSite< Id extends SitesProviderId >(
 		const connection = destinationConnection( local, provider, account, site.id );
 		setRemoteSiteDetails( connection, provider, site );
 		if ( synced ) recordTransfer( connection, synced, localVersionId ?? null );
+	} );
+}
+
+// The sites of a provider without an account that the user keeps in live mode.
+export async function getSavedRemoteSites< Id extends SitesProviderId >(
+	provider: Id
+): Promise< ProviderSites[ Id ][] > {
+	const { remoteSites } = await readConfig();
+	return remoteSites
+		.filter( ( entry ) => entry.provider === provider )
+		.map( ( entry ) => entry.site as ProviderSites[ Id ] );
+}
+
+export async function saveRemoteSite< Id extends SitesProviderId >(
+	provider: Id,
+	site: ProviderSites[ Id ]
+): Promise< void > {
+	const {
+		localSiteId: _local,
+		localVersionId: _version,
+		lastPushTimestamp: _push,
+		lastPullTimestamp: _pull,
+		...details
+	} = withoutUndefined( site );
+	await updateConfig( ( config ) => {
+		const saved = config.remoteSites.find(
+			( entry ) => entry.provider === provider && entry.site.id === details.id
+		);
+		if ( saved ) {
+			saved.site = details;
+		} else {
+			config.remoteSites.push( { provider, site: details } );
+		}
+	} );
+}
+
+// Takes a site out of live mode. Local sites connected to it stay connected.
+export async function removeRemoteSite< Id extends SitesProviderId >(
+	provider: Id,
+	siteId: ProviderSites[ Id ][ 'id' ]
+): Promise< void > {
+	await updateConfig( ( config ) => {
+		config.remoteSites = config.remoteSites.filter(
+			( entry ) => entry.provider !== provider || entry.site.id !== siteId
+		);
 	} );
 }
 

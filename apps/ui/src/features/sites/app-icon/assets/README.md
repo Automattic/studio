@@ -53,3 +53,6 @@ downloaded on December 1, 2026, and resized to 64 pixels with `sips`.
 
 Herdr was exported from its macOS application bundle icon on December 1, 2026,
 using `sips` at 64 pixels.
+
+Rex was exported from its [official macOS application bundle](https://www.superlogical.com/rex/download)
+using `sips` at 64 pixels.

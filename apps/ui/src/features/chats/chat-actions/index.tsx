@@ -4,10 +4,11 @@ import {
 } from '@studio/agent/protocol/sessions/owner-site';
 import { Menu } from '@studio/ds';
 import { ArchiveIcon, PinIcon, EyeIcon, PencilIcon, UnpinIcon, EyeOffIcon } from '@studio/ds/icons';
-import { useNavigate, useRouterState } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useState, type ReactNode } from 'react';
+import { useArchiveConfirmation } from './archive-confirmation';
 import {
 	useSessionsBusy,
 	useSessionsNeedingInput,
@@ -35,12 +36,21 @@ declare module '@tanstack/react-router' {
 
 export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 	const navigate = useNavigate();
-	const navigation = useRouterState( { select: ( state ) => state.location.state.chatNavigation } );
+	const router = useRouter();
 	const sites = useWorkspaceSites();
 	const { data: sessions } = useSessions();
 	const needingInput = useSessionsNeedingInput();
 	const { pins, chatOrder, showRecentChats } = useSidebarPreferences();
-	return ( viewing: AiSessionSummary, archivedIds: string[] ) => {
+	return ( archivedChats: AiSessionSummary[] ) => {
+		const match = router.matchRoute(
+			{ to: '/sessions/$sessionId' },
+			{ includeSearch: false, pending: router.state.status === 'pending' }
+		);
+		if ( ! match ) return;
+		const viewing = archivedChats.find( ( session ) => session.id === match.sessionId );
+		if ( ! viewing ) return;
+		const archivedIds = new Set( archivedChats.map( ( session ) => session.id ) );
+		const navigation = router.state.location.state.chatNavigation;
 		if ( ( group ?? navigation ) === 'recent' && showRecentChats ) {
 			const recent = ( sessions ?? [] )
 				.filter(
@@ -57,7 +67,7 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 				const next = recent
 					.slice( index + 1 )
 					.concat( recent.slice( 0, index ) )
-					.find( ( session ) => ! archivedIds.includes( session.id ) );
+					.find( ( session ) => ! archivedIds.has( session.id ) );
 				if ( next ) {
 					void navigate( {
 						to: '/sessions/$sessionId',
@@ -90,7 +100,7 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 		const next = chats
 			.slice( index + 1 )
 			.concat( chats.slice( 0, index ) )
-			.find( ( session ) => ! archivedIds.includes( session.id ) );
+			.find( ( session ) => ! archivedIds.has( session.id ) );
 		void navigate(
 			next
 				? { to: '/sessions/$sessionId', params: { sessionId: next.id } }
@@ -99,13 +109,11 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 	};
 }
 
-export function useChatActions(
-	session: AiSessionSummary,
-	active: boolean,
-	group?: 'recent' | 'pinned' | 'site'
-) {
+export function useChatActions( session: AiSessionSummary, group?: 'recent' | 'pinned' | 'site' ) {
 	const working = useSiteAgentActivity( [ session.id ] ) === 'working';
-	const archiveBlocked = useSessionsBusy( [ session.id ] );
+	const busy = useSessionsBusy( [ session.id ] );
+	const archiveBlocked = !! session.archived || busy;
+	const requestArchive = useArchiveConfirmation();
 	const { mutateAsync } = useUpdateSessionMetadata();
 	const leaveArchivedChat = useLeaveArchivedChat( group );
 	const [ renaming, setRenaming ] = useState( false );
@@ -120,11 +128,8 @@ export function useChatActions(
 			}
 		);
 
-	const archive = async () => {
-		if (
-			archiveBlocked ||
-			! ( await update( { archived: true }, __( 'Couldn’t archive the chat' ) ) )
-		) {
+	const archiveChat = async () => {
+		if ( ! ( await update( { archived: true }, __( 'Couldn’t archive the chat' ) ) ) ) {
 			return;
 		}
 		toast.success( __( 'Archived chat' ), {
@@ -135,17 +140,20 @@ export function useChatActions(
 				onClick: () => mutateAsync( { sessionId: session.id, patch: { archived: false } } ),
 			},
 		} );
-		if ( active ) {
-			leaveArchivedChat( session, [ session.id ] );
-		}
+		leaveArchivedChat( [ session ] );
 	};
 
+	const archive = () => {
+		if ( ! archiveBlocked ) {
+			requestArchive( { sessionIds: [ session.id ], archive: archiveChat } );
+		}
+	};
 	const togglePinned = () => togglePin( chatPinKey( session.id ) );
 	const rename = () => setRenaming( true );
 	const shortcuts = useItemShortcuts( {
 		rename,
 		pin: togglePinned,
-		archive: archiveBlocked ? undefined : () => void archive(),
+		archive: archiveBlocked ? undefined : archive,
 	} );
 
 	return {
@@ -200,11 +208,7 @@ export function ChatActionsMenuItems( {
 				</>
 			) : null }
 			<Menu.Separator />
-			<Menu.Item
-				destructive
-				disabled={ actions.archiveBlocked }
-				onClick={ () => void actions.archive() }
-			>
+			<Menu.Item destructive disabled={ actions.archiveBlocked } onClick={ actions.archive }>
 				<ArchiveIcon />
 				{ __( 'Archive' ) }
 				<Menu.Shortcut>{ displayShortcut.primaryShift( 'a' ) }</Menu.Shortcut>
@@ -214,7 +218,7 @@ export function ChatActionsMenuItems( {
 }
 
 export function ActiveChatShortcuts( { session }: { session: AiSessionSummary } ) {
-	const actions = useChatActions( session, true );
+	const actions = useChatActions( session );
 	return (
 		<>
 			<span hidden { ...actions.shortcuts } data-item-shortcuts-active="chat" />

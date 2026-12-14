@@ -42,21 +42,41 @@ beforeEach( () => {
 afterEach( () => vi.restoreAllMocks() );
 
 describe( 'sidebar site menu', () => {
-	it( 'keeps chat and publishing actions in the site title menu', async () => {
-		setup();
+	it( 'keeps the shared actions in order across the title, context, and ellipsis menus', async () => {
+		const { user } = setup( [ site( { running: true } ) ] );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
 		const titleItems = await menuItems();
 		expect( titleItems ).toContain( 'Publish' );
-		fireEvent.keyDown( screen.getByRole( 'menu' ), { key: 'Escape' } );
+		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 		fireEvent.contextMenu( screen.getByRole( 'button', { name: 'My site' } ) );
 		const sidebarItems = await menuItems();
-		expect( sidebarItems[ sidebarItems.indexOf( 'Settings' ) + 1 ] ).toBe( 'Section' );
-		expect( sidebarItems.filter( ( item ) => item !== 'Section' ) ).toEqual(
+		expect( sidebarItems.slice( 0, 11 ) ).toEqual( [
+			'Stop',
+			'Tools',
+			'Open in',
+			'Open Admin',
+			'Pin',
+			'Move to',
+			'Rename',
+			'Duplicate',
+			'Settings',
+			'Checkpoints',
+			'Share',
+		] );
+		const popup = within( screen.getByRole( 'menu', { name: 'My site' } ) );
+		expect( popup.getByRole( 'menuitem', { name: /^Pin/ } ).nextElementSibling ).toBe(
+			popup.getByRole( 'menuitem', { name: 'Move to' } )
+		);
+		expect( sidebarItems ).toEqual(
 			titleItems.filter(
-				( item ) => ! [ 'New chat', 'Show chat', 'Hide chat', 'Publish' ].includes( item ?? '' )
+				( item ) => ! [ 'New chat', 'Show chat', 'Hide chat' ].includes( item ?? '' )
 			)
 		);
+		await user.keyboard( '{Escape}' );
+		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Actions for My site' } ) );
+		expect( await menuItems() ).toEqual( sidebarItems );
 	} );
 
 	it( 'uses the same submenus and delete confirmation for a sidebar site', async () => {
@@ -110,7 +130,7 @@ describe( 'site title actions', () => {
 
 	it.each( [
 		[ 'Browser', '/', { autoLogin: false } ],
-		[ 'Admin', '/wp-admin/', undefined ],
+		[ 'Open Admin', '/wp-admin/', undefined ],
 		[ 'phpMyAdmin', '/phpmyadmin/index.php?route=/database/structure&db=wordpress', undefined ],
 	] )( 'starts a stopped site before opening %s', async ( label, path, options ) => {
 		let finishStart!: () => void;
@@ -121,7 +141,7 @@ describe( 'site title actions', () => {
 				} ),
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
-		if ( label !== 'Admin' ) {
+		if ( label !== 'Open Admin' ) {
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Open in' } ) );
 		}
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: label } ) );
@@ -137,13 +157,13 @@ describe( 'site title actions', () => {
 		);
 	} );
 
-	it.each( [ 'Browser', 'Admin', 'phpMyAdmin' ] )(
+	it.each( [ 'Browser', 'Open Admin', 'phpMyAdmin' ] )(
 		'does not open %s when starting fails',
 		async ( label ) => {
 			const { connector } = setup();
 			connector.startSite.mockRejectedValueOnce( new Error( 'Failed to start site' ) );
 			fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
-			if ( label !== 'Admin' ) {
+			if ( label !== 'Open Admin' ) {
 				fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Open in' } ) );
 			}
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: label } ) );
@@ -157,7 +177,7 @@ describe( 'site title actions', () => {
 		[ null, 'Safari' ],
 		[ 'chrome', 'Google Chrome' ],
 	] as const )(
-		'shows the system browser unless a Studio browser is selected (%s)',
+		'shows the system browser in Open in unless a WordPress Studio browser is selected (%s)',
 		async ( browser, label ) => {
 			const initial = createFakeConnector();
 			const installed = await initial.getInstalledApps();

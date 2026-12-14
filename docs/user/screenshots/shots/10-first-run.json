@@ -81,7 +81,7 @@
 		},
 		{
 			"name": "blueprints-library",
-			"description": "Add site → Blueprints → Business category",
+			"description": "Add site → Blueprints → Store category",
 			"meta": {
 				"pages": [ "blueprints/index.md" ],
 				"replaces": [ "2025/10/blueprints-library.png" ]
@@ -94,7 +94,7 @@
 							"name": "Ways to add a site"
 						},
 						"role": "tab",
-						"name": "Business",
+						"name": "Store",
 						"exact": true
 					}
 				},
@@ -119,7 +119,7 @@
 		},
 		{
 			"name": "blueprint-details",
-			"description": "A Blueprint’s details, with Preview in browser and Use Blueprint",
+			"description": "A Blueprint’s details, with its screenshot, Preview in browser and Add site",
 			"meta": {
 				"pages": [ "blueprints/index.md" ],
 				"replaces": [ "2025/10/create-site-from-blueprint.png" ]
@@ -168,7 +168,7 @@
 							"name": "Ways to add a site"
 						},
 						"role": "tab",
-						"name": "Business",
+						"name": "Store",
 						"exact": true
 					}
 				}
@@ -185,7 +185,7 @@
 		},
 		{
 			"name": "add-site-connect",
-			"description": "Add site → Connect, signed out: Connect to an existing WordPress",
+			"description": "Add site → Connect, signed out: Connect an existing WordPress",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{
@@ -202,7 +202,7 @@
 				{
 					"waitFor": {
 						"role": "heading",
-						"name": "Connect to an existing WordPress"
+						"name": "Connect an existing WordPress"
 					}
 				}
 			]

@@ -1,14 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import { getConfiguredPhpBinaryPackageId } from '@studio/common/lib/php-binary-metadata';
-import { getConfigDirectory, getServerFilesPath } from '@studio/common/lib/well-known-paths';
+import { getPhpBinaryRoot, getServerFilesPath } from '@studio/common/lib/well-known-paths';
 import { isSupportedPHPVersion, type SupportedPHPVersion } from '@studio/common/types/php-versions';
 
 const PHP_BINARY_FILENAME = process.platform === 'win32' ? 'php.exe' : 'php';
-
-function getPhpBinaryRoot(): string {
-	return path.join( getConfigDirectory(), 'php-bin' );
-}
 
 function getExactPhpBinaryPath( version: string ): string {
 	return path.join( getPhpBinaryRoot(), version, PHP_BINARY_FILENAME );

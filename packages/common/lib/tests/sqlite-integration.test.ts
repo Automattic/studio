@@ -129,6 +129,14 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 			);
 		} );
 
+		it( 'should end db.php with a check that reports a failed database connection', async () => {
+			await provider.installSqliteIntegration( MOCK_SITE_PATH );
+
+			const dbPhp = vi.mocked( fs.promises.writeFile ).mock.calls[ 0 ][ 1 ] as string;
+			expect( dbPhp ).toMatch( /^SQLIntegration path: .*\nif \( isset\( \$GLOBALS\['wpdb'\] \)/ );
+			expect( dbPhp ).toContain( 'WP_CLI::error( $sqlite_connection_error );' );
+		} );
+
 		it( 'should remove a db-path.php so the pin is the only database path', async () => {
 			await provider.installSqliteIntegration( MOCK_SITE_PATH );
 
@@ -262,7 +270,9 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 
 			expect( vi.mocked( fs.promises.writeFile ) ).toHaveBeenCalledWith(
 				normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ),
-				`SQLIntegration path: realpath( __DIR__ . '/mu-plugins/${ SQLITE_DIRNAME }' )`
+				expect.stringContaining(
+					`SQLIntegration path: realpath( __DIR__ . '/mu-plugins/${ SQLITE_DIRNAME }' )`
+				)
 			);
 			expect( vi.mocked( fs.promises.cp ) ).toHaveBeenCalledWith(
 				normalize( `wp-files/${ SQLITE_DIRNAME }` ),

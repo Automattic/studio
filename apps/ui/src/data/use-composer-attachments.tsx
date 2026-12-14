@@ -1,5 +1,8 @@
 import { STUDIO_CHAT_MAX_FILES } from '@studio/agent/protocol/chat-files';
-import { STUDIO_CHAT_MAX_IMAGES } from '@studio/agent/protocol/chat-images';
+import {
+	STUDIO_CHAT_MAX_IMAGES,
+	isStudioChatImageMimeType,
+} from '@studio/agent/protocol/chat-images';
 import {
 	getComposerClipboardFiles,
 	mergeComposerAttachments,
@@ -11,15 +14,31 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
+import {
+	getDroppedImageName,
+	getDroppedImageSource,
+	readDroppedDataImage,
+} from './browser-image-drop';
 
 export { toComposerSendAttachments };
 export type { ComposerAttachment, ComposerSendAttachments };
+
+export type PendingAttachment = {
+	id: number;
+	kind: 'file' | 'image';
+	label?: string;
+	cancel: () => void;
+};
 
 export function useComposerAttachments(
 	initialAttachments: ComposerAttachment[] = [],
 	onError?: () => void
 ) {
 	const connector = useConnector();
+	const [ pendingAttachments, setPendingAttachments ] = useState< PendingAttachment[] >( [] );
+	const [ completion, setCompletion ] = useState< 'ready' | 'cancelled' | null >( null );
+	const nextAttachmentId = useRef( 0 );
+
 	const [ error, setErrorMessage ] = useState< string | null >( null );
 	const setError = useCallback(
 		( message: string | null ) => {
@@ -36,23 +55,12 @@ export function useComposerAttachments(
 		setAttachments( next );
 	}, [] );
 
-	const removeAttachment = useCallback(
-		( id: string ) => {
-			setError( null );
-			setAttachments( ( current ) => {
-				const next = current.filter( ( item ) => item.id !== id );
-				attachmentsRef.current = next;
-				return next;
-			} );
-		},
-		[ setError ]
-	);
-
 	const restore = useCallback(
 		(
 			items: ComposerAttachment[] | ( ( current: ComposerAttachment[] ) => ComposerAttachment[] )
 		) => {
 			setError( null );
+			setCompletion( null );
 			setTrackedAttachments(
 				typeof items === 'function' ? items( attachmentsRef.current ) : items
 			);
@@ -60,14 +68,15 @@ export function useComposerAttachments(
 		[ setError, setTrackedAttachments ]
 	);
 
+	const removeAttachment = useCallback(
+		( id: string ) => restore( ( current ) => current.filter( ( item ) => item.id !== id ) ),
+		[ restore ]
+	);
+
 	// `reserved` attachments travel in the same message from elsewhere, so they
 	// count against the limits without joining this list.
-	const addFiles = useCallback(
-		async ( incoming: FileList | File[], reserved: ComposerAttachment[] = [] ) => {
-			const list = Array.from( incoming );
-			if ( list.length === 0 ) {
-				return;
-			}
+	const attachFile = useCallback(
+		async ( source: File | string, signal: AbortSignal, reserved: ComposerAttachment[] ) => {
 			const messages = {
 				imageTooLarge: __( 'Images must be 5 MB or smaller' ),
 				imageReadFailed: __( 'Failed to read the attached image' ),
@@ -85,26 +94,101 @@ export function useComposerAttachments(
 				),
 			};
 
-			const prepared = await prepareComposerAttachments( list, {
-				resolveFilePath: ( file ) => connector.getFilePath( file ),
+			let file: File;
+			if ( typeof source === 'string' ) {
+				try {
+					const image = /^data:/i.test( source )
+						? readDroppedDataImage( source )
+						: /^https?:\/\//i.test( source )
+						? await connector.downloadChatImage?.( source, signal )
+						: null;
+					if ( signal.aborted ) return null;
+					if ( image === 'too-large' ) return messages.imageTooLarge;
+					if ( ! image?.size || ! isStudioChatImageMimeType( image.type ) )
+						return messages.imageReadFailed;
+					file = new File( [ image ], getDroppedImageName( source, image.type ), {
+						type: image.type,
+					} );
+				} catch {
+					return messages.imageReadFailed;
+				}
+			} else {
+				file = source;
+			}
+
+			const prepared = await prepareComposerAttachments( [ file ], {
+				resolveFilePath: ( item ) => connector.getFilePath( item, signal ),
+				signal,
 				messages,
 				existingAttachments: [ ...reserved, ...attachmentsRef.current ],
 			} );
-			if ( prepared.attachments.length === 0 ) {
-				if ( prepared.error ) setError( prepared.error );
-				return;
-			}
+			if ( signal.aborted || ! prepared.attachments.length ) return prepared.error;
 
-			const merged = mergeComposerAttachments(
-				[ ...reserved, ...attachmentsRef.current ],
-				prepared.attachments,
-				messages
-			);
-			setError( merged.error ?? prepared.error ?? null );
+			const existing = [ ...reserved, ...attachmentsRef.current ];
+			const merged = mergeComposerAttachments( existing, prepared.attachments, messages );
 			setTrackedAttachments( merged.attachments.slice( reserved.length ) );
+			return merged.error;
 		},
-		[ connector, setError, setTrackedAttachments ]
+		[ connector, setTrackedAttachments ]
 	);
+
+	const attach = useCallback(
+		async ( sources: ( File | string )[], reserved: ComposerAttachment[] = [] ) => {
+			if ( ! sources.length ) return;
+			const queue = sources.map( ( source ) => {
+				const id = nextAttachmentId.current++;
+				const controller = new AbortController();
+				const finish = () =>
+					setPendingAttachments( ( pending ) => pending.filter( ( item ) => item.id !== id ) );
+				const item: PendingAttachment = {
+					id,
+					kind:
+						typeof source === 'string' || isStudioChatImageMimeType( source.type )
+							? 'image'
+							: 'file',
+					label: typeof source === 'string' ? undefined : source.name,
+					cancel: () => {
+						controller.abort();
+						finish();
+						setCompletion( 'cancelled' );
+					},
+				};
+				return { item, source, signal: controller.signal, finish };
+			} );
+			setError( null );
+			setCompletion( null );
+			setPendingAttachments( ( pending ) => [
+				...pending,
+				...queue.map( ( entry ) => entry.item ),
+			] );
+
+			// Show the whole selection immediately, but apply attachment limits in selection order.
+			const errors = new Set< string >();
+			for ( const { source, signal, finish } of queue ) {
+				if ( signal.aborted ) continue;
+				try {
+					const failure = await attachFile( source, signal, reserved );
+					if ( signal.aborted ) continue;
+					if ( failure ) {
+						errors.add( failure );
+						setError( [ ...errors ].join( ' ' ) );
+					} else {
+						setCompletion( 'ready' );
+					}
+				} finally {
+					if ( ! signal.aborted ) finish();
+				}
+			}
+		},
+		[ attachFile, setError ]
+	);
+
+	const addFiles = useCallback(
+		( incoming: FileList | File[], reserved?: ComposerAttachment[] ) =>
+			attach( Array.from( incoming ), reserved ),
+		[ attach ]
+	);
+	const addDroppedImage = useCallback( ( source: string ) => attach( [ source ] ), [ attach ] );
 
 	const onPaste = useCallback(
 		( event: React.ClipboardEvent ) => {
@@ -118,23 +202,79 @@ export function useComposerAttachments(
 		[ addFiles ]
 	);
 
+	const getAttachmentStatus = () => {
+		if ( pendingAttachments.length > 1 ) return __( 'Attaching files…' );
+		if ( pendingAttachments.length ) return __( 'Attaching file…' );
+		if ( error ) return '';
+		if ( completion === 'ready' ) return __( 'Attachments ready' );
+		if ( completion === 'cancelled' ) return __( 'Attachment canceled' );
+		return '';
+	};
+
 	return {
 		error,
 		setError,
 		attachments,
 		addFiles,
+		pendingAttachments,
+		attachmentStatus: getAttachmentStatus(),
+		addDroppedImage: connector.downloadChatImage ? addDroppedImage : undefined,
 		removeAttachment,
 		restore,
 		pasteHandlers: { onPaste },
 	};
 }
 
-// Files dragged anywhere over `target`. The depth count keeps the state steady
-// while the pointer crosses child elements; a drop or cancel anywhere resets it.
 export function useFileDrop(
 	target: HTMLElement | null,
 	onFiles: ( files: FileList, transfer: DataTransfer ) => void,
 	canDrop?: ( transfer: DataTransfer ) => boolean
+) {
+	return useAttachmentDrop( target, { onFiles, canDrop } );
+}
+
+export function useComposerDrop(
+	target: HTMLElement | null,
+	{
+		addFiles,
+		addDroppedImage,
+		onDrop,
+	}: Pick< ReturnType< typeof useComposerAttachments >, 'addFiles' | 'addDroppedImage' > & {
+		onDrop?: () => void;
+	}
+) {
+	const onFiles = useCallback(
+		( files: FileList ) => {
+			void addFiles( files );
+			onDrop?.();
+		},
+		[ addFiles, onDrop ]
+	);
+	const onBrowserImage = useCallback(
+		( source: string ) => {
+			void addDroppedImage?.( source );
+			onDrop?.();
+		},
+		[ addDroppedImage, onDrop ]
+	);
+	return useAttachmentDrop( target, {
+		onFiles,
+		onBrowserImage: addDroppedImage ? onBrowserImage : undefined,
+	} );
+}
+
+// The depth count keeps feedback steady while the pointer crosses child elements.
+function useAttachmentDrop(
+	target: HTMLElement | null,
+	{
+		onFiles,
+		canDrop,
+		onBrowserImage,
+	}: {
+		onFiles: ( files: FileList, transfer: DataTransfer ) => void;
+		canDrop?: ( transfer: DataTransfer ) => boolean;
+		onBrowserImage?: ( source: string ) => void;
+	}
 ) {
 	const [ isDragging, setIsDragging ] = useState( false );
 
@@ -156,8 +296,15 @@ export function useFileDrop(
 		};
 		const hasFiles = ( event: DragEvent ) =>
 			Array.from( event.dataTransfer?.types ?? [] ).includes( 'Files' );
+		const hasBrowserImageTypes = ( event: DragEvent ) =>
+			onBrowserImage &&
+			Array.from( event.dataTransfer?.types ?? [] ).some(
+				( type ) => type === 'text/html' || type === 'text/uri-list'
+			);
+		const isAttachmentDrag = ( event: DragEvent ) =>
+			hasFiles( event ) || hasBrowserImageTypes( event );
 		const onDragEnter = ( event: DragEvent ) => {
-			if ( hasFiles( event ) ) {
+			if ( isAttachmentDrag( event ) ) {
 				event.stopPropagation();
 				if ( depth === 0 && event.dataTransfer ) {
 					isAllowed = canDrop?.( event.dataTransfer ) ?? true;
@@ -167,28 +314,43 @@ export function useFileDrop(
 			}
 		};
 		const onDragOver = ( event: DragEvent ) => {
-			if ( hasFiles( event ) ) {
+			if ( isAttachmentDrag( event ) ) {
 				event.stopPropagation();
 				event.preventDefault();
 				if ( ! isAllowed && event.dataTransfer ) event.dataTransfer.dropEffect = 'none';
 			}
 		};
 		const onDragLeave = ( event: DragEvent ) => {
-			if ( hasFiles( event ) ) {
+			if ( isAttachmentDrag( event ) ) {
 				event.stopPropagation();
 				depth = Math.max( 0, depth - 1 );
 				setIsDragging( isAllowed && depth > 0 );
 			}
 		};
-		const onDrop = ( event: DragEvent ) => {
-			if ( ! hasFiles( event ) ) {
+		const onImageDrop = ( event: DragEvent ) => {
+			const transfer = event.dataTransfer;
+			if (
+				! onBrowserImage ||
+				! transfer ||
+				transfer.files?.length ||
+				! hasBrowserImageTypes( event )
+			) {
 				return;
 			}
+			reset();
+			const image = getDroppedImageSource( transfer );
+			if ( ! image ) return;
+			event.preventDefault();
+			event.stopPropagation();
+			onBrowserImage( image );
+		};
+		const onDrop = ( event: DragEvent ) => {
+			if ( ! hasFiles( event ) ) return;
 			event.preventDefault();
 			event.stopPropagation();
 			reset();
 			const transfer = event.dataTransfer;
-			if ( transfer?.files.length && ( canDrop?.( transfer ) ?? true ) ) {
+			if ( transfer?.files?.length && ( canDrop?.( transfer ) ?? true ) ) {
 				onFiles( transfer.files, transfer );
 			}
 		};
@@ -202,10 +364,13 @@ export function useFileDrop(
 		for ( const [ type, listener ] of Object.entries( listeners ) ) {
 			target.addEventListener( type, listener as EventListener );
 		}
+		// Catch browser images before an editor inserts the dragged URL as text.
+		target.addEventListener( 'drop', onImageDrop, true );
 		for ( const [ type, listener ] of Object.entries( windowListeners ) ) {
 			window.addEventListener( type, listener as EventListener );
 		}
 		return () => {
+			target.removeEventListener( 'drop', onImageDrop, true );
 			for ( const [ type, listener ] of Object.entries( listeners ) ) {
 				target.removeEventListener( type, listener as EventListener );
 			}
@@ -213,7 +378,7 @@ export function useFileDrop(
 				window.removeEventListener( type, listener as EventListener );
 			}
 		};
-	}, [ target, onFiles, canDrop ] );
+	}, [ target, onFiles, canDrop, onBrowserImage ] );
 
 	return isDragging;
 }

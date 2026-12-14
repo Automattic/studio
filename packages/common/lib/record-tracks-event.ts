@@ -33,6 +33,9 @@ export const TRACKS_EVENTS = {
 	SITE_OPEN_FOLDER: 'studio_site_open_folder',
 	SITE_IMPORT: 'studio_site_imported',
 	SITE_EXPORT: 'studio_site_exported',
+	CHECKPOINT_CREATE: 'studio_checkpoint_created',
+	CHECKPOINT_RESTORE: 'studio_checkpoint_restored',
+	CHECKPOINT_DELETE: 'studio_checkpoint_deleted',
 	PREVIEW_SITE_CREATE: 'studio_preview_site_create',
 	PREVIEW_SITE_UPDATE: 'studio_preview_site_update',
 	PREVIEW_SITE_DELETE: 'studio_preview_site_delete',
@@ -69,12 +72,22 @@ export const TRACKS_EVENTS = {
 	WPCOM_AUTH_LAUNCH_FAILED: 'studio_wpcom_auth_launch_failed',
 	ONBOARDING_VIEWED: 'studio_onboarding_viewed',
 	ACCOUNT_JOURNEY_COMPLETED: 'studio_account_journey_completed',
+	INVITE_DIALOG_OPENED: 'studio_invite_dialog_opened',
+	// Copying the invite link or opening a share target, which the `method` prop tells apart.
+	INVITE_LINK_SHARED: 'studio_invite_link_shared',
 	SYNC_PULL: 'studio_sync_pull',
 	SYNC_PUSH: 'studio_sync_push',
 	SYNC_CONNECT: 'studio_sync_connect',
+	SYNC_HOSTING_CONFIRM_SHOWN: 'studio_sync_hosting_confirm_shown',
+	SYNC_HOSTING_STARTED: 'studio_sync_hosting_started',
+	SYNC_HOSTING_COMPLETED: 'studio_sync_hosting_completed',
+	SYNC_HOSTING_FAILED: 'studio_sync_hosting_failed',
 	SYNC_DISCONNECT: 'studio_sync_disconnect',
 	SYNC_CREATE_SITE: 'studio_sync_create_site',
 	SYNC_PUBLISH_SITE: 'studio_sync_publish_site',
+	DOMAIN_SEARCH: 'studio_domain_search',
+	DOMAIN_CHECKOUT: 'studio_domain_checkout',
+	DOMAIN_CHANGE: 'studio_domain_change',
 } as const;
 
 export type TracksEventName = ( typeof TRACKS_EVENTS )[ keyof typeof TRACKS_EVENTS ];

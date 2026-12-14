@@ -24,9 +24,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"%1$s verwendet Port %2$d, den diese Website benötigt. Beende diese Anwendung und versuche es erneut"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s an Position %2$d von %3$d verschoben."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"%1$s des monatlichen Limits übrig (wird am %2$s zurückgesetzt)"
 	],
@@ -45,9 +42,6 @@
 	],
 	"%s (optional):": [
 		"%s (optional):"
-	],
-	"%s actions": [
-		"Aktionen für %s"
 	],
 	"%s credit": [
 		"%s Guthaben",
@@ -243,9 +237,6 @@
 	"Apply your guidance to new chats across all sites.": [
 		"Wende deine Vorgaben auf neue Chats auf allen Websites an."
 	],
-	"Approve": [
-		"Genehmigen"
-	],
 	"Archived": [
 		"Archiviert"
 	],
@@ -282,9 +273,6 @@
 	],
 	"Authenticated": [
 		"Authentifiziert"
-	],
-	"Auto": [
-		"Auto"
 	],
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"„Auto“ ist aktiv: Studio Code handelt ohne Rückfrage, außer wenn eine Aktion Geheimnisse offenlegen oder deinem Computer schaden könnte. Führe /auto erneut aus, um zu „Fragen“ zurückzuwechseln."
@@ -485,9 +473,6 @@
 	"Connect to your own model server.": [
 		"Verbinde dich mit deinem eigenen Modellserver."
 	],
-	"Connect with WordPress.com": [
-		"Mit WordPress.com verbinden"
-	],
 	"Connect your account to use its AI models in chat.": [
 		"Verbinde dein Konto, um dessen KI-Modelle im Chat zu verwenden."
 	],
@@ -517,9 +502,6 @@
 	],
 	"Continue with GitHub": [
 		"Weiter mit GitHub"
-	],
-	"Continue?": [
-		"Fortfahren?"
 	],
 	"Copy links": [
 		"Links kopieren"
@@ -740,9 +722,6 @@
 	"Default terminal app": [
 		"Standard-Terminal-App"
 	],
-	"Defaults": [
-		"Standardeinstellungen"
-	],
 	"Delete %s": [
 		"%s löschen"
 	],
@@ -796,9 +775,6 @@
 	],
 	"Discard this annotation?": [
 		"Diese Anmerkung verwerfen?"
-	],
-	"Disconnect %s?": [
-		"%s trennen?"
 	],
 	"Dismiss credit notice": [
 		"Guthabenhinweis schließen"
@@ -1238,12 +1214,6 @@
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"Verschiebe WordPress Studio in den Anwendungsordner („Programme“), um automatische Aktualisierungen zu aktivieren."
 	],
-	"Move down": [
-		"Nach unten verschieben"
-	],
-	"Move up": [
-		"Nach oben verschieben"
-	],
 	"Needs credits": [
 		"Guthaben erforderlich"
 	],
@@ -1400,9 +1370,6 @@
 	"Other models": [
 		"Weitere Modelle"
 	],
-	"Out of credits": [
-		"Guthaben aufgebraucht"
-	],
 	"Overwrite": [
 		"Überschreiben"
 	],
@@ -1469,9 +1436,6 @@
 	"Preview link is not available yet. Please try again.": [
 		"Der Vorschaulink ist noch nicht verfügbar. Bitte versuche es erneut."
 	],
-	"Preview links": [
-		"Vorschaulinks"
-	],
 	"Preview links expire after about a week without an update.": [
 		"Vorschaulinks laufen nach etwa einer Woche ohne Aktualisierung ab."
 	],
@@ -1507,9 +1471,6 @@
 	],
 	"Publish to %s again?": [
 		"Erneut auf %s veröffentlichen?"
-	],
-	"Publish to %s?": [
-		"Auf %s veröffentlichen?"
 	],
 	"Publish to Spacefast": [
 		"Auf Spacefast veröffentlichen"
@@ -1550,9 +1511,6 @@
 	"Push site": [
 		"Website pushen"
 	],
-	"Queue": [
-		"In Warteschlange stellen"
-	],
 	"Queue a message or manage queued work": [
 		"Nachricht in die Warteschlange stellen oder Warteschlange verwalten"
 	],
@@ -1586,14 +1544,8 @@
 	"Remote environment: %s": [
 		"Remote-Umgebung: %s"
 	],
-	"Remove %s?": [
-		"%s entfernen?"
-	],
 	"Remove Blueprint": [
 		"Blueprint entfernen"
-	],
-	"Remove expired preview?": [
-		"Abgelaufene Vorschau entfernen?"
 	],
 	"Remove reply": [
 		"Antwort entfernen"
@@ -1666,9 +1618,6 @@
 	],
 	"Responsive preview": [
 		"Responsive Vorschau"
-	],
-	"Restart to finish updating": [
-		"Neu starten, um die Aktualisierung abzuschließen"
 	],
 	"Restart to update": [
 		"Zum Aktualisieren neu starten"
@@ -1745,9 +1694,6 @@
 	"Search skills": [
 		"Fähigkeiten suchen"
 	],
-	"Section": [
-		"Abschnitt"
-	],
 	"Section name": [
 		"Abschnittsname"
 	],
@@ -1780,9 +1726,6 @@
 	],
 	"Sending message": [
 		"Nachricht wird gesendet"
-	],
-	"Sending…": [
-		"Wird gesendet …"
 	],
 	"Server": [
 		"Server"
@@ -1892,9 +1835,6 @@
 	"Signing in was started again.": [
 		"Die Anmeldung wurde erneut gestartet."
 	],
-	"Site details": [
-		"Website-Details"
-	],
 	"Site exported": [
 		"Website exportiert"
 	],
@@ -1943,9 +1883,6 @@
 	"Skip tour": [
 		"Tour überspringen"
 	],
-	"Skipped": [
-		"Übersprungen"
-	],
 	"Slash": [
 		"Schrägstrich"
 	],
@@ -1960,9 +1897,6 @@
 	],
 	"Start a new chat with %s?": [
 		"Neuen Chat mit %s starten?"
-	],
-	"Start from scratch": [
-		"Von Grund auf beginnen"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"Beginne von Grund auf, probiere ein Design aus oder hole eine bestehende Website in WordPress Studio. Du kannst dich umsehen, ohne eine weitere Website zu erstellen."
@@ -2414,9 +2348,6 @@
 	"Visibility settings are only available for WordPress.com sites.": [
 		"Sichtbarkeitseinstellungen sind nur für WordPress.com-Websites verfügbar."
 	],
-	"Visitors see a coming soon page.": [
-		"Besuchern wird eine „Bald verfügbar“-Seite angezeigt."
-	],
 	"Visual Annotations": [
 		"Visuelle Anmerkungen"
 	],
@@ -2546,9 +2477,6 @@
 	],
 	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
 		"Deine Spacefast-Anmeldung funktioniert nicht mehr. Verbinde Spacefast erneut."
-	],
-	"Your WordPress is public.": [
-		"Dein WordPress ist öffentlich."
 	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"Dein aktueller Anbieter ist hier nicht verfügbar. Verbinde einen anderen, um weiter per Chat zu bearbeiten."

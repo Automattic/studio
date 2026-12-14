@@ -7,6 +7,7 @@ import type { MessageSearchResult } from '@studio/agent/protocol/sessions/messag
 import type {
 	AiSessionMetadata,
 	AiSessionSummary,
+	ChatQueue,
 	LoadedAiSession,
 	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
@@ -35,6 +36,7 @@ import type { SkillDetails, SkillDraft } from '@studio/common/lib/skill-draft';
 import type { SnapshotUsage } from '@studio/common/lib/snapshots';
 import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import type { StudioReferral } from '@studio/common/lib/studio-referral';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { SupportedBrowser, SystemBrowser } from '@studio/common/lib/user-settings/browser';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
@@ -52,10 +54,12 @@ import type {
 import type {
 	SidebarSection,
 	SidebarSectionChange,
+	SidebarSectionEdit,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
+import type { Checkpoint } from '@studio/common/sites/checkpoints';
 import type { SiteDesign } from '@studio/common/sites/site-design';
 import type { SiteEmail, SiteEmailSummary } from '@studio/common/sites/site-email';
 import type { PreviewStatus } from '@studio/common/sites/snapshots';
@@ -68,6 +72,8 @@ import type { DesignFix } from '@studio/design-md';
 import type {
 	NewSite,
 	SiteCreationVisibility,
+	SiteActivationStep,
+	SiteActivationResult,
 	SiteVisibilityDetails,
 	SiteVisibility,
 	AiModelId,
@@ -76,6 +82,8 @@ import type {
 	PendingConnect,
 	ProviderId,
 	ProviderSites,
+	SiteAgent,
+	SiteLink,
 	SitesProviderId,
 } from '@studio/providers';
 
@@ -85,6 +93,7 @@ export type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 export type {
 	AiSessionMetadata,
 	AiSessionSummary,
+	ChatQueue,
 	LoadedAiSession,
 } from '@studio/agent/protocol/sessions/types';
 export type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -93,6 +102,7 @@ export type { StudioCustomEntry } from '@studio/agent/protocol/sessions/entry-ty
 export type { AiModelId } from '@studio/providers';
 export type { Snapshot } from '@studio/common/types/snapshot';
 export type { SnapshotUsage } from '@studio/common/lib/snapshots';
+export type { Checkpoint } from '@studio/common/sites/checkpoints';
 export type { PreviewStatus } from '@studio/common/sites/snapshots';
 export type { PullSyncOptions, PushSyncOptions, SyncSite } from '@studio/common/types/sync';
 export type { RemoteSiteConnection } from '@studio/common/lib/remote-sites';
@@ -102,6 +112,7 @@ export type { SupportedTerminal } from '@studio/common/lib/user-settings/termina
 export type { SupportedLocale } from '@studio/common/lib/locale';
 export type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 export type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+export type { StudioReferral } from '@studio/common/lib/studio-referral';
 export type { SiteDesign } from '@studio/common/sites/site-design';
 export type {
 	SiteEmail,
@@ -114,15 +125,6 @@ export type InstalledApps = Record<
 	SupportedEditor | SupportedTerminal | SupportedBrowser,
 	boolean
 > & { defaultBrowser?: SystemBrowser | null };
-
-type AiSessionSitePlacement =
-	| { kind: 'site'; siteId: string; sitePath: string; siteName: string }
-	| { kind: 'remote'; siteId: string; siteName: string; url: string };
-
-export interface AiSessionPlacementUpdatedEvent {
-	sessionId: string;
-	placement: AiSessionSitePlacement;
-}
 
 export interface SiteLimit {
 	used: number;
@@ -163,6 +165,12 @@ export interface Billing {
 export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
+	agents?: SiteAgent[];
+	// What the user does on the provider before the agent can work on this live site.
+	liveIssue?: { message: string; link: SiteLink };
+	wpcomDashboardUrl?: string;
+	// The provider's record of this live site, for actions taken on the provider from Studio.
+	liveRemote?: { provider: SitesProviderId; site: ProviderSites[ SitesProviderId ] };
 	id: string;
 	name: string;
 	path: string;
@@ -192,6 +200,9 @@ export interface SiteDetails {
 	// The Studio operation currently holding the site, from the CLI. Present
 	// regardless of who started it — the user, the desktop app, or the agent.
 	operation?: SiteOperation;
+	// From the CLI: `pulling` or `pull-failed` while a pull has left the site partly written. Such a
+	// site can't start until a pull finishes it.
+	status?: 'ready' | 'pulling' | 'pull-failed';
 	// The folder the email the site sends is saved in, from the CLI.
 	emailPath?: string;
 	phpMyAdminSupported?: boolean;
@@ -214,10 +225,14 @@ export interface AuthUser {
 // "am I in Electron"). The desktop app has them all; `studio ui` and Studio Cloud
 // have fewer.
 interface ConnectorCapabilities {
+	siteActivation?: boolean;
 	messageReplies?: boolean;
+	sessionConfirmations?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
 	sidebarSiteInsert?: boolean;
+	sidebarSectionSort?: boolean;
+	sidebarSiteOrder?: boolean;
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
@@ -248,9 +263,15 @@ interface ConnectorCapabilities {
 	// The host makes and changes the user's skills (`createSkill`, `getSkill`, `updateSkill`).
 	// A Studio Cloud machine on an older Studio only lists them.
 	skillEditing: boolean;
+	// The host saves, lists and restores sites' checkpoints. A Studio Cloud machine on a Studio
+	// older than checkpoints doesn't.
+	checkpoints?: boolean;
 	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
 	// live mode needs. A Studio Cloud machine on an older Studio doesn't.
 	remoteChats: boolean;
+	// The host creates a site from a static HTML folder or website URL (`createSite`'s
+	// `staticImportSource`). A Studio Cloud machine on an older Studio doesn't.
+	staticSiteImport?: boolean;
 }
 
 export interface Connector {
@@ -307,10 +328,23 @@ export interface Connector {
 	// Persists edits from the site-settings screen via the CLI-backed main
 	// process handler. `wpVersion` is only forwarded when the user explicitly
 	// picked a pinned version — undefined means "keep auto-updating".
-	updateSite( site: SiteDetails, wpVersion?: string ): Promise< void >;
+	updateSite( site: SiteDetails, wpVersion?: string, port?: number ): Promise< void >;
 	// Persists the sidebar's manual site order (each site's `sortOrder`).
 	updateSitesSortOrder( updates: { siteId: string; sortOrder: number }[] ): Promise< void >;
 	setSiteFrontendAdminBar( siteId: string, hidden: boolean | null ): Promise< void >;
+
+	// Checkpoints: save points of a site's files and database. Gated by `capabilities.checkpoints`.
+	// The site's checkpoints, newest first.
+	getCheckpoints( siteId: string ): Promise< Checkpoint[] >;
+	// Saves a manual checkpoint now, named `name` when given.
+	createCheckpoint( siteId: string, name?: string ): Promise< Checkpoint >;
+	// Saves the site's current state as a "Before restore" checkpoint, unless its latest checkpoint
+	// already holds it, then restores this one.
+	restoreCheckpoint( siteId: string, checkpointId: string ): Promise< void >;
+	deleteCheckpoint( siteId: string, checkpointId: string ): Promise< void >;
+	deleteAllCheckpoints( siteId: string ): Promise< void >;
+	// The bytes the site's checkpoints use.
+	getCheckpointStorage( siteId: string ): Promise< number >;
 	// The last page of the site captured in a preview, shown while it's stopped.
 	// Null when the site has not been captured yet.
 	getSiteThumbnail( siteId: string ): Promise< string | null >;
@@ -359,7 +393,8 @@ export interface Connector {
 	// Resolves the absolute filesystem path of a File handle picked or dropped
 	// in the renderer. Returns an empty string when the underlying file lacks
 	// a real path (synthetic blobs, non-Electron environments).
-	getFilePath( file: File ): Promise< string >;
+	getFilePath( file: File, signal?: AbortSignal ): Promise< string >;
+	downloadChatImage?( url: string, signal?: AbortSignal ): Promise< Blob | 'too-large' | null >;
 	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
 
 	// Reads a picked Blueprint file (JSON or zip bundle) or path for the add-site preview,
@@ -390,6 +425,9 @@ export interface Connector {
 	// pricing source) so callers can fall back to the single fixed top-up.
 	// Prices are formatted for `locale`.
 	getStudioAssistantTopUpPricing( locale?: string ): Promise< StudioAssistantTopUpPricing | null >;
+	// The signed-in account's invite link and what it has earned. `null` when signed out. Absent
+	// on a Studio Cloud machine whose Studio predates invites.
+	getStudioReferral?(): Promise< StudioReferral | null >;
 	deleteAllSnapshots(): Promise< void >;
 	// Asks the user to confirm deleting every preview site on their account.
 	// Resolves `true` only when they explicitly confirm.
@@ -415,6 +453,11 @@ export interface Connector {
 	): Promise< { localChanged: boolean | null } >;
 	getPreviewStatus( hostname: string ): Promise< PreviewStatus >;
 
+	activateRemoteSite(
+		provider: SitesProviderId,
+		id: string | number,
+		step: SiteActivationStep
+	): Promise< SiteActivationResult >;
 	getSiteVisibility(
 		provider: SitesProviderId,
 		id: string | number
@@ -441,6 +484,14 @@ export interface Connector {
 		localSiteId: string,
 		site: ProviderSites[ SitesProviderId ]
 	): Promise< void >;
+	// Keeps a site of a provider without an account, such as SSH, in live mode, which lists only
+	// the ones the user keeps.
+	addRemoteSite(
+		provider: SitesProviderId,
+		site: ProviderSites[ SitesProviderId ]
+	): Promise< void >;
+	// Takes a site out of live mode. Local sites connected to it stay connected.
+	removeRemoteSite( provider: SitesProviderId, remoteSiteId: string | number ): Promise< void >;
 	// The site the values of the provider's `sites.connect` form describe, once the provider reached it.
 	resolveRemoteSite(
 		provider: SitesProviderId,
@@ -544,6 +595,9 @@ export interface Connector {
 	// `remoteSite` directly.
 	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
+	// Absent where the backend can't keep queues: they then live only in memory.
+	getChatQueues?(): Promise< ChatQueue[] >;
+	saveChatQueue?( sessionId: string, queue: Omit< ChatQueue, 'sessionId' > ): Promise< void >;
 
 	// Continue an existing session by sending a new prompt. Returns a `runId`
 	// that identifies the in-flight agent run; live events for that run stream
@@ -590,9 +644,6 @@ export interface Connector {
 	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
 	// Fires when a dropped event stream reconnects, so listeners can re-read what they missed.
 	onConnectionRestored?( listener: () => void ): () => void;
-	onSessionPlacementUpdated(
-		listener: ( event: AiSessionPlacementUpdatedEvent ) => void
-	): () => void;
 
 	// User preferences — editor, terminal, color scheme, locale. Fanned out to
 	// the granular main-process handlers inside the connector so the UI has a
@@ -881,6 +932,8 @@ export interface Connector {
 // Mirrors `AppUpdateStatus` in apps/studio/src/ipc-utils.ts.
 export type AppUpdateStatus = (
 	| { state: 'idle' | 'checking'; currentVersion: string | null }
+	// Found, but the download waits for a click because the network saves data.
+	| { state: 'available'; currentVersion: string | null; newVersion: string | null }
 	| { state: 'downloading'; currentVersion: string | null; newVersion: string | null }
 	| { state: 'ready'; currentVersion: string | null; newVersion: string | null }
 	| {
@@ -939,6 +992,7 @@ export interface UserPreferences {
 	sidebarLiveSiteOrder?: string[];
 	sidebarGroupOrder?: string[];
 	sidebarPinnedSort?: SidebarPinnedSort;
+	sidebarSiteOrder?: string[];
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
 	// Which sites the sidebar lists: the local ones, or the account's remote ones.
@@ -948,6 +1002,8 @@ export interface UserPreferences {
 	// The pinned browser shortcuts, in toolbar order.
 	previewToolbar?: PreviewToolbarAction[];
 	showRecentChats?: boolean;
+	// Absent when the host predates the archive confirmation preference.
+	confirmChatArchive?: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites?: boolean;
 	// Start a stopped local site when a chat message is sent to it.
@@ -961,6 +1017,8 @@ export interface UserPreferences {
 	// Studio Code acts without asking, unless an action could do grave harm
 	// beyond a site. Absent when the server predates Auto.
 	agentAutoMode?: boolean;
+	// Checkpoints saved before each prompt, pull and import. Absent when the server predates them.
+	checkpointsEnabled?: boolean;
 	// The appearance tint: a `#rrggbb` accent color, and percentages.
 	accentColor?: string;
 	tintIntensity?: number;
@@ -992,7 +1050,7 @@ export type WritableUserPreferences = Omit<
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
 	sidebarPinToAdd: string;
 	sidebarSectionChange: SidebarSectionChange;
-	sidebarLiveSectionChange: Exclude< SidebarSectionChange, { type: 'reorderSite' } >;
+	sidebarLiveSectionChange: SidebarSectionEdit;
 };
 
 // Attributes a preference write to an in-app surface for settings-change Tracks
@@ -1018,6 +1076,9 @@ export interface CreateSiteParams {
 	// The selected Library Blueprint, a path or URL, a picked file, or the Blueprint
 	// itself. The site's name, domain and versions win over it.
 	blueprint?: BlueprintSource;
+	// A static HTML site folder or an http(s) URL, imported by `studio site create --from`.
+	// It can't be combined with `blueprint`.
+	staticImportSource?: string;
 	// Telemetry hint for the `studio_site_created` Tracks event. `import`/`sync` are set by the
 	// onboarding flows that create a blank site before populating it.
 	flowType?: TracksSiteCreateFlowType;
@@ -1043,4 +1104,6 @@ export interface SelectedSiteFolder {
 	name: string;
 	isEmpty: boolean;
 	isWordPress: boolean;
+	// A folder of static HTML with no WordPress install, which can be imported as a new site.
+	isStaticSite?: boolean;
 }

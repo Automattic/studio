@@ -62,4 +62,19 @@ describe( 'readSiteSource', () => {
 		await fs.writeFile( other, 'text' );
 		await expect( readSiteSource( other ) ).rejects.toThrow( 'Choose a blueprint' );
 	} );
+	it( 'recognizes a folder of static HTML as a static site', async () => {
+		await fs.writeFile( path.join( folder, 'index.HTML' ), '<h1>Bakery</h1>' );
+		expect( await readSiteSource( folder ) ).toMatchObject( {
+			path: folder,
+			isEmpty: false,
+			isWordPress: false,
+			isStaticSite: true,
+		} );
+	} );
+	it( 'does not treat a folder without HTML as a static site', async () => {
+		await fs.writeFile( path.join( folder, 'notes.txt' ), 'text' );
+		const source = await readSiteSource( folder );
+		expect( source ).toMatchObject( { isEmpty: false, isWordPress: false } );
+		expect( source ).not.toHaveProperty( 'isStaticSite' );
+	} );
 } );

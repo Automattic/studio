@@ -23,4 +23,6 @@ export const SYNC_IGNORE_DEFAULTS = [
 	'studio-error.log',
 	'sqlite-database-integration',
 	'/wp-content/cache',
+	// Jetpack's firewall, written for the site's own server.
+	'/wp-content/jetpack-waf',
 ];

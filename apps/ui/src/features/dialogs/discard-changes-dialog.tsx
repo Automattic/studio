@@ -22,7 +22,7 @@ export function DiscardChangesDialog( {
 	const cancel = useRef< HTMLButtonElement >( null );
 	return (
 		<AlertDialog open={ open } onOpenChange={ onOpenChange }>
-			<DialogContent layout="confirmation" initialFocus={ cancel }>
+			<DialogContent layout="compact" initialFocus={ cancel }>
 				<DialogHeader>
 					<DialogTitle>{ __( 'Discard changes?' ) }</DialogTitle>
 					<DialogDescription>{ __( 'Your unsaved changes will be lost.' ) }</DialogDescription>

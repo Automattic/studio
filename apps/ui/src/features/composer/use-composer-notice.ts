@@ -8,22 +8,31 @@ import { __ } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
 import { useChatAvailability } from '@/data/queries/use-chat-availability';
 import { useOpenSettings } from '@/data/use-open-settings';
+import { useHostingActivation } from '@/features/remote-site-picker';
 import type { ComposerNotice } from './notice-tab';
+import type { SiteDetails } from '@/data/core';
 
 /**
  * Why this chat can't send right now, shown above the composer while the
  * transcript stays readable. WordPress.com requirements only apply to chats
  * on WordPress.com; the proxy stays the enforcement point, so an unknown
- * quota fails open. A chat on a local model sends offline.
+ * quota fails open. A chat on a local model sends offline. A live site can need something done on
+ * its provider first.
  */
 export function useComposerNotice(
 	provider: ProviderId,
-	siteId?: string
+	site?: SiteDetails
 ): ComposerNotice | undefined {
 	const connector = useConnector();
 	const openSettings = useOpenSettings();
 	const { reason, quota, refresh: refetch } = useChatAvailability( provider );
 	const refresh = { label: __( 'Refresh' ), onClick: refetch };
+	const hosting = useHostingActivation( {
+		provider: site?.liveRemote?.provider ?? 'wpcom',
+		site: site?.liveIssue ? site.liveRemote?.site : undefined,
+		action: site?.liveIssue?.link,
+		localSiteId: site?.id,
+	} );
 	if ( reason === 'offline' || reason === 'quota-offline' ) {
 		return {
 			message: __( 'You are offline. Reconnect to send a message.' ),
@@ -31,6 +40,36 @@ export function useComposerNotice(
 			tourTitle: __( 'You’re offline' ),
 			tourDescription: __( 'Reconnect to send your first prompt.' ),
 			action: reason === 'quota-offline' ? refresh : undefined,
+		};
+	}
+	if ( hosting.progress ) {
+		return { message: hosting.progress, dialog: hosting.dialog };
+	}
+	if ( site?.liveIssue ) {
+		const { link } = hosting;
+		if ( hosting.failure ) {
+			return {
+				message: hosting.failure.join( ' ' ),
+				action: link && {
+					label: link.title,
+					onClick: () => void connector.openExternalUrl( link.url ),
+				},
+			};
+		}
+		if ( hosting.canActivate || hosting.checking || hosting.confirming ) {
+			return {
+				message: site.liveIssue.message,
+				action: { label: __( 'Activate' ), onClick: () => void hosting.start() },
+				dialog: hosting.dialog,
+			};
+		}
+		const issueLink = site.liveIssue.link;
+		return {
+			message: site.liveIssue.message,
+			action: {
+				label: issueLink.title,
+				onClick: () => void connector.openExternalUrl( issueLink.url ),
+			},
 		};
 	}
 	if ( reason === 'settings-error' ) {
@@ -45,7 +84,7 @@ export function useComposerNotice(
 	const connect = {
 		label: __( 'Connect' ),
 		onClick: () =>
-			openSettings( 'providers', undefined, 'ai-providers', { intent: 'build', scope: siteId } ),
+			openSettings( 'providers', undefined, 'ai-providers', { intent: 'build', scope: site?.id } ),
 	};
 	if ( reason === 'signed-out' ) {
 		return {
@@ -90,6 +129,17 @@ export function useComposerNotice(
 				label: __( 'Learn more' ),
 				onClick: () => void connector.openExternalUrl( STUDIO_CODE_DOCS_URL ),
 			},
+		};
+	}
+	if ( reason === 'email-unverified' ) {
+		return {
+			message: __( 'Verify your email to use WordPress.com AI.' ),
+			tourReason: 'verify_email',
+			tourTitle: __( 'Verify your email' ),
+			tourDescription: __(
+				'Open the verification email from WordPress.com and follow its link, then come back.'
+			),
+			action: refresh,
 		};
 	}
 	if ( reason === 'payment-required' ) {

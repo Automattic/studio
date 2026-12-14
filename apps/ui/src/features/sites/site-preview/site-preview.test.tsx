@@ -295,6 +295,39 @@ describe( 'site preview', () => {
 		}
 	);
 
+	it( 'reuses a recent homepage capture for navigation and refreshes it on reload', async () => {
+		const connector = createFakeConnector(
+			{},
+			{ captureSitePreview: async () => 'data:image/png;base64,home' }
+		);
+		const { update } = await renderPreview( 'browser', {}, connector );
+		vi.useFakeTimers();
+		const viewport = page()!.closest( 'div[class*="previewViewport"]' )!;
+		Object.defineProperties( viewport, {
+			clientWidth: { value: 800 },
+			clientHeight: { value: 600 },
+		} );
+		const finishCapture = async () => {
+			await act( async () => finishLoading( 'browser' ) );
+			await act( async () => vi.advanceTimersByTimeAsync( 1000 ) );
+		};
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 1 );
+
+		update( { path: '/about' } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 1 );
+
+		update( { reloadNonce: 1 } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 2 );
+
+		await act( async () => vi.advanceTimersByTimeAsync( 15_000 ) );
+		update( { path: '/contact' } );
+		await finishCapture();
+		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 3 );
+	} );
+
 	it.each( [ 'browser', 'desktop' ] as const )(
 		'keeps the %s page visible during loading, navigation, and reloads',
 		async ( runtime ) => {
@@ -626,6 +659,67 @@ describe( 'site preview controls', () => {
 			screen.getByRole( 'option', { name: /Contact us.*localhost:9010\/contact\// } )
 		).toBeVisible();
 		expect( screen.queryByRole( 'option', { name: 'WordPress Admin' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'uses the committed live URL in the address and Recent pages after a redirect', async () => {
+		const liveUrl = 'http://example.wordpress.com';
+		const redirectedUrl = 'https://example.test/about/?from=home#team';
+		const site = makeSite( { id: 'wpcom:123', name: 'Live site', running: true } );
+		const connector = createFakeConnector();
+		const localHistoryKey = 'studio-preview-recent-locations:one';
+		const localHistory = localStorage.getItem( localHistoryKey );
+		await renderPreview( 'desktop', { liveUrl, site, path: '/old/' }, connector );
+		let documentTitle = 'About the team';
+		const webview = guest( { executeJavaScript: vi.fn( async () => documentTitle ) } );
+		fireEvent( webview, new Event( 'dom-ready' ) );
+		fireEvent( webview, Object.assign( new Event( 'did-navigate' ), { url: redirectedUrl } ) );
+		fireEvent(
+			webview,
+			Object.assign( new Event( 'page-title-updated' ), { title: 'About the team' } )
+		);
+		expect( address() ).toHaveValue( redirectedUrl );
+		expect( webview.loadURL ).not.toHaveBeenCalled();
+		fireEvent.click( address() );
+		expect( screen.queryByRole( 'dialog', { name: 'Recent pages' } ) ).not.toBeInTheDocument();
+		finishLoading( 'desktop' );
+		const recent = await screen.findByRole( 'option', { name: /About the team/ } );
+		expect( within( recent ).getByText( '— example.test/about/?from=home#team' ) ).toBeVisible();
+		fireEvent.keyDown( address(), { key: 'Escape' } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( redirectedUrl );
+
+		fireEvent.change( address(), { target: { value: '/contact/' } } );
+		fireEvent.submit( address().closest( 'form' )! );
+		const contactUrl = 'https://example.test/contact/';
+		await waitFor( () => expect( webview.loadURL ).toHaveBeenLastCalledWith( contactUrl ) );
+		documentTitle = '';
+		fireEvent( webview, Object.assign( new Event( 'did-navigate' ), { url: contactUrl } ) );
+		finishLoading( 'desktop' );
+		fireEvent.click( address() );
+		fireEvent.click( screen.getByRole( 'option', { name: /About the team/ } ) );
+		await waitFor( () => expect( webview.loadURL ).toHaveBeenLastCalledWith( redirectedUrl ) );
+		expect( webview.loadURL ).toHaveBeenCalledTimes( 2 );
+		expect( localStorage.getItem( 'studio-preview-recent-locations:wpcom:123' ) ).not.toContain(
+			`${ liveUrl }/old/`
+		);
+		expect( localStorage.getItem( localHistoryKey ) ).toBe( localHistory );
+	} );
+
+	it( 'keeps the requested live iframe address without adding it to Recent pages', async () => {
+		const liveUrl = 'https://example.wordpress.com';
+		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );
+		const onPathChange = vi.fn();
+		await renderPreview( 'browser', { liveUrl, site, path: '/redirect/', onPathChange } );
+		const frame = screen.getByTitle( site.name ) as HTMLIFrameElement;
+		vi.spyOn( frame, 'contentDocument', 'get' ).mockReturnValue( null );
+		finishLoading( 'browser' );
+
+		await waitFor( () => expect( address() ).toHaveValue( `${ liveUrl }/redirect/` ) );
+		expect( screen.queryByText( 'Loading site preview' ) ).not.toBeInTheDocument();
+		expect( onPathChange ).not.toHaveBeenCalled();
+		fireEvent.click( address() );
+		expect( screen.queryByRole( 'dialog', { name: 'Recent pages' } ) ).not.toBeInTheDocument();
+		expect( localStorage.getItem( 'studio-preview-recent-locations:wpcom:456' ) ).toBeNull();
 	} );
 
 	it( 'opens settings for the local site from its preview address bar', async () => {

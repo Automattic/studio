@@ -4,11 +4,9 @@ import path from 'node:path';
 import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-	getCreatedSiteFromArtifact,
 	hydrateAiSessionSummaryWithPlacement,
 	setAiSessionSitePlacement,
 } from '@studio/agent/node/sessions/placement';
-import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { AiSessionSummary } from '@studio/agent/protocol/sessions/types';
 
 const SUMMARY = {
@@ -101,22 +99,5 @@ describe( 'ai session placement (shared)', () => {
 				siteName: 'Site One',
 			} )
 		).toMatchObject( { ownerSiteId: 'wpcom:42', ownerSitePath: undefined, ownerSiteName: 'Live' } );
-	} );
-
-	it( 'extracts a created site from a site-preview artifact', () => {
-		const artifact = {
-			widgets: [
-				{ type: 'site-preview', widgetProps: { siteId: 's', sitePath: '/p', siteName: 'N' } },
-			],
-		} as unknown as StudioChatArtifactData;
-
-		expect( getCreatedSiteFromArtifact( artifact ) ).toEqual( {
-			siteId: 's',
-			sitePath: '/p',
-			siteName: 'N',
-		} );
-		expect(
-			getCreatedSiteFromArtifact( { widgets: [] } as unknown as StudioChatArtifactData )
-		).toBeUndefined();
 	} );
 } );

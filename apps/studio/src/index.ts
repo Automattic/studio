@@ -1,6 +1,7 @@
 import {
 	app,
 	BrowserWindow,
+	clipboard,
 	ipcMain,
 	session,
 	type IpcMainInvokeEvent,
@@ -78,6 +79,7 @@ import { autoInstallLinuxCliIfNeeded } from 'src/modules/cli/lib/linux-installat
 import { autoInstallMacOSCliIfNeeded } from 'src/modules/cli/lib/macos-installation-manager';
 import { autoInstallWindowsCliIfNeeded } from 'src/modules/cli/lib/windows-installation-manager';
 import { getBundledNodeBinaryPath, getCliPath, getWpCliPharPath } from 'src/storage/paths';
+import { setupMenu } from 'src/menu';
 import { getAutoUpdaterState, setupUpdates } from 'src/updates';
 import type { QuitSitesBehavior } from '@studio/common/lib/user-settings/preferences';
 // eslint-disable-next-line import-x/order
@@ -118,16 +120,16 @@ function handleSitePreviewPopups( contents: WebContents ) {
 	contents.on( 'context-menu', ( _event, { linkURL } ) => {
 		const url = parseWebUrl( linkURL );
 		if ( ! url ) return;
-		Menu.buildFromTemplate(
+		Menu.buildFromTemplate( [
 			isOtherSiteThanPreview( contents, url )
-				? [
-						{
-							label: __( 'Open link in browser' ),
-							click: () => void shell.openExternal( url ).catch( () => undefined ),
-						},
-				  ]
-				: [ { label: __( 'Open link in new tab' ), click: () => openLinkInTab( url ) } ]
-		).popup();
+				? {
+						label: __( 'Open link in browser' ),
+						click: () => void shell.openExternal( url ).catch( () => undefined ),
+				  }
+				: { label: __( 'Open link in new tab' ), click: () => openLinkInTab( url ) },
+			{ type: 'separator' },
+			{ label: __( 'Copy link' ), click: () => clipboard.writeText( url ) },
+		] ).popup();
 	} );
 	contents.setWindowOpenHandler( ( details ) => {
 		const url = parseWebUrl( details.url );
@@ -264,7 +266,7 @@ async function appBoot() {
 
 	setupLogging();
 
-	setupUpdates();
+	setupUpdates( { onUpdateReady: () => void setupMenu() } );
 
 	// The WP-CLI the SSH sites provider runs on the servers it reaches, when it connects a site here.
 	process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();

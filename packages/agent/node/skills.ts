@@ -7,8 +7,9 @@ export interface Skill {
 	// A top-level skill: something users ask for directly (`user-invokable: true`),
 	// as opposed to a runbook other skills load. Plugins expose these as their own skills.
 	userInvokable: boolean;
-	// The provider whose live sites this skill is the runbook for (`live: wpcom`). The
-	// system prompt carries it when the active site is one of that provider's.
+	// The live sites this skill is the runbook for: a provider's (`live: wpcom`), or those whose
+	// server the host opened, whatever their provider (`live: server`). The system prompt carries it
+	// when the active site is one of them.
 	live?: string;
 }
 
@@ -61,6 +62,6 @@ export function findSkill( name: string ): Skill | undefined {
 	return loadSkills().find( ( skill ) => skill.name === name );
 }
 
-export function findLiveSkill( provider: string ): Skill | undefined {
-	return loadSkills().find( ( skill ) => skill.live === provider );
+export function findLiveSkill( sites: string ): Skill | undefined {
+	return loadSkills().find( ( skill ) => skill.live === sites );
 }

@@ -1,5 +1,4 @@
 import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
-import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { AiSessionSummary } from '@studio/agent/protocol/sessions/types';
 import type { SessionPlacement } from '@studio/common/lib/config/schema';
 
@@ -10,11 +9,6 @@ import type { SessionPlacement } from '@studio/common/lib/config/schema';
 
 export type AiSessionSitePlacement = SessionPlacement;
 type LocalPlacement = Extract< SessionPlacement, { kind: 'site' } >;
-
-export interface AiSessionPlacementUpdatedEvent {
-	sessionId: string;
-	placement: AiSessionSitePlacement;
-}
 
 export async function setAiSessionSitePlacement(
 	sessionId: string,
@@ -46,25 +40,4 @@ export function hydrateAiSessionSummaryWithPlacement(
 		ownerSitePath: placement?.kind === 'site' ? placement.sitePath : undefined,
 		ownerSiteName: placement?.siteName,
 	};
-}
-
-// Extracts a created-site placement from a `chat.artifact` event, if the agent
-// emitted a site-preview widget for a site it just created.
-export function getCreatedSiteFromArtifact(
-	artifact: StudioChatArtifactData
-): Omit< LocalPlacement, 'kind' > | undefined {
-	for ( const widget of artifact.widgets ) {
-		if ( widget.type !== 'site-preview' ) {
-			continue;
-		}
-		const { siteId, sitePath, siteName } = widget.widgetProps;
-		if (
-			typeof siteId === 'string' &&
-			typeof sitePath === 'string' &&
-			typeof siteName === 'string'
-		) {
-			return { siteId, sitePath, siteName };
-		}
-	}
-	return undefined;
 }

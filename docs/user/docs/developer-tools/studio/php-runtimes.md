@@ -29,7 +29,7 @@ studio wp eval 'print_r( get_loaded_extensions() );'
 
 ## PHP workers
 
-Each site runs several PHP workers, and each worker serves one request at a time. By default, a site has 4 workers, so it can serve up to 4 requests at once. Give a site more workers if it serves many requests in parallel, for example from REST API clients, AI agents, or background tasks.
+Each site can run several PHP workers, and each worker serves one request at a time. By default, a site has up to 4 workers, so it can serve up to 4 requests at once. A site starts with one worker and starts the others when requests arrive at the same time. After 60 seconds without requests, the extra workers stop and one stays ready, so a running site you aren’t using holds little memory. Give a site more workers if it serves many requests in parallel, for example from REST API clients, AI agents, or background tasks.
 
 To change the number of workers, run this from the site’s directory with the [WordPress Studio CLI](https://wordpress.studio/docs/cli/):
 
@@ -39,7 +39,7 @@ studio config set --php-workers 8
 
 The number can be from 1 to 64. If the site is running, WordPress Studio restarts it. To see the current number, run `studio config get php-workers`.
 
-More workers don’t make a single request faster, and each one is another PHP process that uses more memory.
+More workers don’t make a single request faster, and each one is another PHP process that uses more memory while it runs.
 
 ## File access
 
@@ -73,8 +73,6 @@ studio config set --file-access site-directory
 
 Use `--file-access all-files` to go back to the default. You can also pass `--file-access` to `studio create`.
 
-On Windows, **Site directory** makes pages load a little slower, because PHP checks each file the site opens against the allowed folders.
-
 ### Child processes
 
 PHP can run external commands and start child processes, like a typical local PHP installation. Plugins and tools that run other programs keep working, such as image processing, backups, and Git.
@@ -100,7 +98,7 @@ The WordPress Studio CLI no longer accepts the `--runtime` option for `studio cr
 
 ### Why are pages slow on Windows?
 
-If the site’s **File access** is **Site directory**, PHP turns off its file path cache. Set **File access** back to **All files** on the site’s **Development** page if you don’t need the restriction.
+Before WordPress Studio 2.6.0, a site with **File access** set to **Site directory** ran without PHP’s file path cache, which made pages slow on Windows. Update WordPress Studio: both settings now load pages at the same speed. If pages are still slow, see [How can I make WordPress Studio faster on Windows?](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-make-wordpress-studio-faster-on-windows)
 
 ### Why does a plugin fail to read a file outside the site?
 
@@ -108,7 +106,7 @@ The site’s **File access** is **Site directory**, so PHP can’t open files ou
 
 ### Why is the site slow when many requests arrive at once?
 
-Each PHP worker serves one request at a time, and a site has 4 by default. [Give the site more workers](https://wordpress.studio/docs/php-runtimes/#php-workers).
+Each PHP worker serves one request at a time, and a site has up to 4 by default. [Give the site more workers](https://wordpress.studio/docs/php-runtimes/#php-workers).
 
 ## Related
 

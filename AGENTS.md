@@ -4,6 +4,10 @@ WordPress Studio - Electron desktop app for managing local WordPress sites. Buil
 
 Use **WordPress Studio** in full every time you name the app in user-facing copy, documentation, PR descriptions, and replies to the user (including progress updates). This applies after the first mention and when the user calls it “Studio.” Preserve literal commands, package names, and identifiers such as `studio ui` and `@studio/ds`. Call the message entry area the **composer** in UI copy and documentation. Use **chat** for the conversation.
 
+## Code reviews
+
+For every code review, follow the repository's [Rich Review skill](.agents/skills/rich-review/SKILL.md) (`$rich-review`). If skill discovery is unavailable, read the linked file directly.
+
 ## Essential Commands
 
 **Dev/Build**: `npm start` | `npm run cli:build` | `node apps/cli/dist/cli/main.mjs` | `npm -w @studio/ui run playground` (real `apps/ui` components with sample data and no backend, light and dark: chat transcript, preview animation; see `apps/ui/src/dev/README.md`)
@@ -156,6 +160,8 @@ If you've built a substantial new feature — especially one generated with AI a
 **IMPORTANT - Avoid Mirroring State in Host Processes**: Sites and Studio's settings live in the config file. Avoid keeping copies in the Desktop main process or `apps/local`; read what you need when you need it, and leave caching to the UI's TanStack Query cache. Prefer reading cheap derived data on demand over persisting it. Mirrors drift: main once kept the site list in memory and needed reconciliation passes to undo it.
 
 **IMPORTANT - Gate App-Specific Agent Tools**: The Studio Code agent tools (`packages/agent/node/tools/`) run in several contexts: forked by the Desktop app or the `studio ui` server (a Studio UI is attached), standalone terminal `studio code` sessions, and the MCP server. A tool or prompt instruction that only makes sense in one of them (e.g. a tool that opens the in-app preview, which needs a UI attached) **leaks into the other contexts unless explicitly gated** — the model gets told to call a tool that does nothing there. When adding an app- or context-specific tool or behavior, gate BOTH sides on what the host provides in `resolveStudioTools` (`packages/agent/node/tools/index.ts`) — `host.ui` = a Studio UI is attached (the CLI sets it when forked by an app) — AND its mentions in the system prompt (`buildSystemPrompt` in `packages/agent/node/system-prompt.ts`). The prompt's tool list itself is generated from the registered tools (each tool's `promptSnippet`, see `define-tool.ts`), so it never needs gating; only behavioral mentions elsewhere in the prompt do. Add tests for both branches (present with the capability, absent without); the MCP server's host has no `ui`, so correct gating covers it automatically.
+
+**IMPORTANT - Agent Tools Reach a Site Through `SiteAccess`**: A Studio Code tool that reads or writes a site's files, runs WP-CLI on it or opens its pages gets the site from `openSite` or `openSiteOf` (`packages/agent/node/site-access.ts`) and works through the `SiteAccess` it returns, never through `node:fs`, `host.sites.resolve` or `host.sites.wpCli` directly. In a live chat that access is the site on its own server (an SSH site), so a tool that goes around it works on local sites and quietly breaks there, with no test failing. See "Working on the server" in `docs/design-docs/live-mode.md`.
 
 **IMPORTANT - Where Agent Guidance Goes**: The system prompt (`packages/agent/node/system-prompt.ts`) holds only what is always true, plus skill routing. Procedures go in skills (`packages/agent/node/skills/`), and facts about a single tool go in that tool's description. Studio Code and `studio mcp` share this split, so guidance reaches every agent.
 

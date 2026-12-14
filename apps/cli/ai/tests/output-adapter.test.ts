@@ -115,7 +115,7 @@ describe( 'JsonAdapter IPC messaging', () => {
 	} );
 } );
 
-describe( 'JsonAdapter showTosNotice', () => {
+describe( 'JsonAdapter notices', () => {
 	let stderrWriteSpy: MockInstance;
 	let stdoutWriteSpy: MockInstance;
 
@@ -136,6 +136,14 @@ describe( 'JsonAdapter showTosNotice', () => {
 		const output = String( stderrWriteSpy.mock.calls[ 0 ][ 0 ] );
 		expect( output ).toContain( TOS_URL );
 		expect( output ).toContain( PRIVACY_POLICY_URL );
+		expect( stdoutWriteSpy ).not.toHaveBeenCalled();
+	} );
+
+	it( 'writes the usage notice to stderr, keeping stdout clean', () => {
+		new JsonAdapter().showUsageNotice();
+
+		expect( stderrWriteSpy ).toHaveBeenCalledTimes( 1 );
+		expect( String( stderrWriteSpy.mock.calls[ 0 ][ 0 ] ) ).toContain( 'studio telemetry off' );
 		expect( stdoutWriteSpy ).not.toHaveBeenCalled();
 	} );
 } );

@@ -23,9 +23,6 @@
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"%1$s sta usando la porta %2$d, necessaria a questo sito. Esegui la chiusura e riprova"
 	],
-	"%1$s moved to position %2$d of %3$d.": [
-		"%1$s: nuova posizione %2$d di %3$d."
-	],
 	"%1$s of monthly limit left (resets on %2$s)": [
 		"%1$s del limite mensile rimanente (si azzera il %2$s)"
 	],
@@ -52,9 +49,6 @@
 	],
 	"%s KB": [
 		"%s KB"
-	],
-	"%s actions": [
-		"Azioni per %s"
 	],
 	"%s credit": [
 		"%s credito",
@@ -130,9 +124,6 @@
 	"API key ending in %s": [
 		"Chiave API che termina con %s"
 	],
-	"Accent color": [
-		"Colore di accento"
-	],
 	"Access unknown": [
 		"Accesso sconosciuto"
 	],
@@ -186,9 +177,6 @@
 	],
 	"Add to queue": [
 		"Aggiungi alla coda"
-	],
-	"Admin bar": [
-		"Barra di amministrazione"
 	],
 	"Agent apps": [
 		"App per agenti"
@@ -287,9 +275,6 @@
 	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
 		"Auto è attivo: Studio Code agisce senza chiedere, a meno che un'azione non possa esporre dati segreti o danneggiare il tuo computer. Esegui di nuovo /auto per tornare a Chiedi."
 	],
-	"Available": [
-		"Disponibili"
-	],
 	"Available model providers": [
 		"Fornitori di modelli disponibili"
 	],
@@ -349,9 +334,6 @@
 	],
 	"Change this for individual local sites in Browser options.": [
 		"Modifica questa impostazione per i singoli siti locali nelle opzioni del browser."
-	],
-	"Changelog": [
-		"Registro delle modifiche"
 	],
 	"Changes batched": [
 		"Modifiche raggruppate"
@@ -495,9 +477,6 @@
 	"Connect to your own model server.": [
 		"Connettiti al tuo server di modelli."
 	],
-	"Connect with WordPress.com": [
-		"Connetti con WordPress.com"
-	],
 	"Connect your WordPress": [
 		"Connetti il tuo WordPress"
 	],
@@ -536,9 +515,6 @@
 	],
 	"Continue with GitHub": [
 		"Continua con GitHub"
-	],
-	"Continue?": [
-		"Continuare?"
 	],
 	"Cotton Tail": [
 		"Cotton Tail"
@@ -780,9 +756,6 @@
 	"Default terminal app": [
 		"App terminale predefinita"
 	],
-	"Defaults": [
-		"Impostazioni predefinite"
-	],
 	"Delete %s": [
 		"Elimina %s"
 	],
@@ -839,9 +812,6 @@
 	],
 	"Discard this annotation?": [
 		"Scartare questa annotazione?"
-	],
-	"Disconnect %s?": [
-		"Disconnettere %s?"
 	],
 	"Disconnect site": [
 		"Disconnetti sito"
@@ -1005,9 +975,6 @@
 	"Get site info": [
 		"Ottieni informazioni sul sito"
 	],
-	"Getting started": [
-		"Primi passi"
-	],
 	"Getting your sign-in code…": [
 		"Recupero del codice di accesso…"
 	],
@@ -1022,9 +989,6 @@
 	],
 	"Google Gemini API key": [
 		"Chiave API di Google Gemini"
-	],
-	"Got it": [
-		"Ho capito"
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
@@ -1242,9 +1206,6 @@
 	"Manage site options": [
 		"Gestisci le opzioni del sito"
 	],
-	"Manage sites": [
-		"Gestisci siti"
-	],
 	"Manage sites and run WP-CLI from your terminal.": [
 		"Gestisci i siti ed esegui WP-CLI dal tuo terminale."
 	],
@@ -1292,12 +1253,6 @@
 	],
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"Sposta WordPress Studio nella cartella Applicazioni per abilitare gli aggiornamenti automatici."
-	],
-	"Move down": [
-		"Sposta giù"
-	],
-	"Move up": [
-		"Sposta su"
 	],
 	"Needs credits": [
 		"Richiede crediti"
@@ -1545,9 +1500,6 @@
 	"Publish to %s to apply these changes.": [
 		"Pubblica su %s per applicare queste modifiche."
 	],
-	"Publish to %s?": [
-		"Pubblicare su %s?"
-	],
 	"Publish to Spacefast": [
 		"Pubblica su Spacefast"
 	],
@@ -1587,9 +1539,6 @@
 	"Push and pull changes using your SSH key. The server must run PHP.": [
 		"Esegui il push e il pull delle modifiche usando la tua chiave SSH. Sul server deve essere in esecuzione PHP."
 	],
-	"Queue": [
-		"Metti in coda"
-	],
 	"Queue a message or manage queued work": [
 		"Metti in coda un messaggio o gestisci il lavoro in coda"
 	],
@@ -1628,12 +1577,6 @@
 	],
 	"Remote environment: %s": [
 		"Ambiente remoto: %s"
-	],
-	"Remove %s?": [
-		"Rimuovere %s?"
-	],
-	"Remove expired preview?": [
-		"Rimuovere l'anteprima scaduta?"
 	],
 	"Remove reply": [
 		"Rimuovi risposta"
@@ -1706,9 +1649,6 @@
 	],
 	"Reset the theme, accent color, intensity, and contrast.": [
 		"Ripristina il tema, il colore di accento, l'intensità e il contrasto."
-	],
-	"Restart to finish updating": [
-		"Riavvia per completare l'aggiornamento"
 	],
 	"Restart to update": [
 		"Riavvia per aggiornare"
@@ -1815,9 +1755,6 @@
 	],
 	"Sending message": [
 		"Invio del messaggio in corso"
-	],
-	"Sending…": [
-		"Invio in corso…"
 	],
 	"Server": [
 		"Server"
@@ -1927,9 +1864,6 @@
 	"Signing in was started again.": [
 		"L'accesso è stato riavviato."
 	],
-	"Site details": [
-		"Dettagli del sito"
-	],
 	"Site exported": [
 		"Sito esportato"
 	],
@@ -1978,9 +1912,6 @@
 	"Skip tour": [
 		"Salta il tour"
 	],
-	"Skipped": [
-		"Saltata"
-	],
 	"Slash": [
 		"Barra"
 	],
@@ -1998,9 +1929,6 @@
 	],
 	"Start building with free AI credits.": [
 		"Inizia a creare con crediti IA gratuiti."
-	],
-	"Start from scratch": [
-		"Inizia da zero"
 	],
 	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
 		"Inizia da zero, prova un design o porta un sito esistente in WordPress Studio. Puoi esplorare senza creare un altro sito."
@@ -2416,9 +2344,6 @@
 	"Versatile": [
 		"Versatile"
 	],
-	"View site": [
-		"Visualizza sito"
-	],
 	"View versions": [
 		"Visualizza versioni"
 	],
@@ -2427,9 +2352,6 @@
 	],
 	"Visit previews": [
 		"Visita le anteprime"
-	],
-	"Visitors see a coming soon page.": [
-		"I visitatori vedono una pagina “Presto disponibile”."
 	],
 	"Visual Annotations": [
 		"Annotazioni visive"
@@ -2576,9 +2498,6 @@
 	"Your WordPress exceeds the %s GB publishing limit.": [
 		"Il tuo WordPress supera il limite di pubblicazione di %s GB."
 	],
-	"Your WordPress is public.": [
-		"Il tuo WordPress è pubblico."
-	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"Il tuo fornitore attuale non è disponibile qui. Connettine un altro per continuare a modificare tramite chat."
 	],
@@ -2657,9 +2576,6 @@
 	],
 	"enter save · esc cancel": [
 		"invio salva · esc annulla"
-	],
-	"files": [
-		"file"
 	],
 	"files and database": [
 		"file e database"

@@ -8,10 +8,24 @@ import type {
 	TracksEventName,
 	TracksProps,
 } from '@studio/common/lib/record-tracks-event';
+import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
+import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
+import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 import type { SiteStatus } from '@studio/common/types/site-status';
 import type { Snapshot } from '@studio/common/types/snapshot';
 import type { SyncSite } from '@studio/common/types/sync';
-import type { ProviderSites, SitesProviderId } from '@studio/providers';
+import type {
+	DnsChanges,
+	DnsRecord,
+	DomainAvailability,
+	DomainKind,
+	DomainNameservers,
+	DomainOrder,
+	LiveSiteAccess,
+	ProviderSites,
+	SitesProviderId,
+	SiteDomain,
+} from '@studio/providers';
 
 type ProgressCallback = ( message: string, update?: boolean ) => void;
 
@@ -22,13 +36,39 @@ export interface HostSite {
 	path: string;
 	url: string;
 	phpVersion: string;
+	adminUsername?: string;
 	adminPassword?: string;
 }
 
-interface WpCliOutput {
+export interface WpCliOutput {
 	exitCode: number;
 	stdout: string;
 	stderr: string;
+}
+
+// What `studio create` takes besides the site's name and folder. `blueprint` is what
+// `--blueprint` accepts: a URL, a file, folder or zip on this computer, or a Library slug.
+interface HostSiteCreateOptions {
+	wpVersion?: string;
+	phpVersion?: SupportedPHPVersion;
+	blueprint?: string;
+	fileAccess?: SiteFileAccess;
+	customDomain?: string;
+	enableHttps?: boolean;
+	adminUsername?: string;
+	adminEmail?: string;
+}
+
+// What `studio site set` changes. An empty `customDomain` removes the site's domain.
+interface HostSiteSetOptions extends Omit< HostSiteCreateOptions, 'blueprint' > {
+	name?: string;
+	port?: number;
+	xdebug?: boolean;
+	phpWorkers?: number;
+	debugLog?: boolean;
+	debugDisplay?: boolean;
+	scriptDebug?: boolean;
+	environmentType?: WpEnvironmentType;
 }
 
 // The site operations the tools run. Site operations belong to the app: the
@@ -39,7 +79,15 @@ interface HostSites {
 	all(): Promise< HostSite[] >;
 	list(): Promise< Omit< SiteListItem, 'adminPassword' >[] >;
 	status( site: HostSite ): Promise< SiteStatus >;
-	create( name: string, sitePath: string, onProgress: ProgressCallback ): Promise< void >;
+	// Without a version, the site gets the recommended PHP and an auto-updating WordPress.
+	create(
+		name: string,
+		sitePath: string,
+		onProgress: ProgressCallback,
+		options?: HostSiteCreateOptions
+	): Promise< void >;
+	// A running site restarts when a setting needs it.
+	set( site: HostSite, options: HostSiteSetOptions, onProgress: ProgressCallback ): Promise< void >;
 	// `signal` stops a start that is still in progress.
 	start( site: HostSite, onProgress: ProgressCallback, signal?: AbortSignal ): Promise< void >;
 	stop( site: HostSite, onProgress: ProgressCallback ): Promise< void >;
@@ -54,7 +102,7 @@ interface HostSites {
 	export(
 		site: HostSite,
 		file: string,
-		mode: 'full' | 'db',
+		mode: 'full' | 'db' | 'blueprint',
 		onProgress: ProgressCallback
 	): Promise< void >;
 	// `signal` stops the command while it runs.
@@ -143,6 +191,33 @@ interface HostWpcom {
 	payloadsDirectory: string;
 }
 
+// Domains on WordPress.com, as the signed-in user. `remoteSite` names a WordPress.com site by
+// its ID or address. Buying ends at a checkout the user opens: nothing here pays.
+interface HostDomains {
+	search(
+		query: string,
+		options: { count?: number; tlds?: string[]; remoteSite?: string }
+	): Promise< DomainAvailability[] >;
+	check( domains: string[], remoteSite?: string ): Promise< DomainAvailability[] >;
+	// The site's domains, or every domain of the account.
+	list( remoteSite?: string ): Promise< SiteDomain[] >;
+	add(
+		domain: string,
+		options: { kind?: DomainKind; authCode?: string; remoteSite?: string },
+		onProgress: ProgressCallback,
+		tracks?: TracksAiIdentity
+	): Promise< DomainOrder >;
+	setPrimary( domain: string, remoteSite: string ): Promise< void >;
+	dns( domain: string ): Promise< DnsRecord[] >;
+	// `nameservers` comes back when they aren't WordPress.com's, which its records need.
+	updateDns(
+		domain: string,
+		changes: DnsChanges
+	): Promise< { records: DnsRecord[]; nameservers?: DomainNameservers } >;
+	// Sets them first when given: a host's, or `wpcom` for WordPress.com's.
+	nameservers( domain: string, set?: string[] | 'wpcom' ): Promise< DomainNameservers >;
+}
+
 interface HostTracks {
 	record( event: TracksEventName, props: TracksProps ): Promise< void >;
 }
@@ -166,6 +241,7 @@ export interface StudioAgentHost {
 	previews: HostPreviews;
 	sync: HostSync;
 	wpcom: HostWpcom;
+	domains: HostDomains;
 	tracks: HostTracks;
 
 	// Optional: each one a host provides turns on the tools, and the prompt text,
@@ -182,6 +258,9 @@ export interface StudioAgentHost {
 	// Image generation through a connected provider that offers it, or nothing
 	// when none does: generate_images and the imagery prompt sections.
 	imageGenerator?(): Promise< ImageGenerator | undefined >;
+	// Opens a live site, as `<provider>:<id>`, whose provider lets the agent change it with WP-CLI
+	// and its files; nothing for another provider's. The file tools and the tools that change a site then work there.
+	openLiveSite?( remoteSite: string ): Promise< LiveSiteAccess | undefined >;
 	// Sends a feedback report to the WordPress Studio team as the signed-in user,
 	// returning the ID the service assigned it: send_feedback and the feedback skill.
 	sendFeedback?( feedback: StudioFeedback ): Promise< { feedbackId: number } >;

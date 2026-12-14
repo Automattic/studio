@@ -76,6 +76,7 @@ const installationPaths: Record< string, PlatformPaths > = {
 		ghostty: [ 'Ghostty.app' ],
 		cmux: [ 'cmux.app' ],
 		herdr: [ 'Herdr.app' ],
+		rex: [ 'Rex.app' ],
 	},
 	linux: {
 		antigravity: [],
@@ -92,6 +93,7 @@ const installationPaths: Record< string, PlatformPaths > = {
 		ghostty: [],
 		cmux: [],
 		herdr: [],
+		rex: [],
 	},
 	win32: {
 		antigravity: [
@@ -133,6 +135,7 @@ const installationPaths: Record< string, PlatformPaths > = {
 		ghostty: [],
 		cmux: [],
 		herdr: [],
+		rex: [],
 	},
 };
 

@@ -14,7 +14,7 @@
 	"shots": [
 		{
 			"name": "site-settings",
-			"description": "Settings dialog, Site scope → General (site name, WordPress version, local domain, credentials)",
+			"description": "Settings dialog, Site scope → General (site name, site folder, WordPress version, local domain, credentials)",
 			"meta": { "pages": [ "sites.md" ], "replaces": [ "2025/01/site-settings.png" ] },
 			"steps": [
 				{
@@ -124,7 +124,7 @@
 		},
 		{
 			"name": "site-settings-php",
-			"description": "Site settings → Development (PHP version, File access)",
+			"description": "Site settings → Development (Runtime: Environment, PHP version, File access; Debugging)",
 			"meta": { "pages": [ "php-runtimes.md", "sites.md" ], "replaces": [ "2025/01/site-settings-php.png" ] },
 			"steps": [
 				{

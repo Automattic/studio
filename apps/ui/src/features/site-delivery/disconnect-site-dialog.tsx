@@ -40,7 +40,7 @@ export function DisconnectSiteDialog( {
 	const cancel = useRef< HTMLButtonElement >( null );
 	return (
 		<AlertDialog open onOpenChange={ ( next ) => ! next && onClose() }>
-			<DialogContent layout="confirmation" initialFocus={ cancel } finalFocus={ returnFocus }>
+			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ returnFocus }>
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(
@@ -50,7 +50,7 @@ export function DisconnectSiteDialog( {
 					</DialogTitle>
 					<DialogDescription>
 						{ __(
-							'You can reconnect this site later. Its local and published content will stay as it is.'
+							'This removes the connection to your local site. To publish to this destination again, reconnect it.'
 						) }
 					</DialogDescription>
 				</DialogHeader>
@@ -60,7 +60,7 @@ export function DisconnectSiteDialog( {
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button
-						variant="accent"
+						variant="destructive"
 						loadingMode="replace"
 						loading={ disconnect.isPending }
 						onClick={ () => {
@@ -78,7 +78,7 @@ export function DisconnectSiteDialog( {
 							);
 						} }
 					>
-						{ __( 'Disconnect site' ) }
+						{ __( 'Disconnect' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>

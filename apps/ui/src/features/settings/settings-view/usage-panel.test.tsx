@@ -220,7 +220,7 @@ describe( 'Usage settings', () => {
 			expect(
 				screen.queryByRole( 'button', { name: 'Preview site actions' } )
 			).not.toBeInTheDocument();
-			expect( screen.queryByLabelText( 'Sign in to WordPress Studio' ) ).not.toBeInTheDocument();
+			expect( screen.queryByLabelText( 'WordPress.com account' ) ).not.toBeInTheDocument();
 		} finally {
 			online.mockRestore();
 		}
@@ -228,12 +228,18 @@ describe( 'Usage settings', () => {
 
 	it( 'asks a signed-out user to log in instead of showing figures', async () => {
 		const { connector } = setup( { signedIn: false } );
-		expect( await screen.findByLabelText( 'Sign in to WordPress Studio' ) ).toBeVisible();
+		expect( await screen.findByLabelText( 'WordPress.com account' ) ).toBeVisible();
 		expect( screen.getByRole( 'img', { name: 'Unavailable' } ) ).toBeVisible();
 		expect( screen.queryByText( NO_BALANCE ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( /active preview site/ ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Log in with WordPress.com' } ) );
-		await waitFor( () => expect( connector.authenticate ).toHaveBeenCalled() );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
+		await waitFor( () =>
+			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
+				true,
+				'settings',
+				expect.objectContaining( { placement: 'settings_usage', account_choice: 'browser' } )
+			)
+		);
 	} );
 
 	it( 'shows the plan’s site limits where the connector has them', async () => {

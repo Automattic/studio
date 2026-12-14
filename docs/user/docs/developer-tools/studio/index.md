@@ -82,7 +82,7 @@ If you already have sites, choose **Take a tour** from the command palette or th
 
 The WordPress Studio window has three areas:
 
--   **Sidebar** (left): your sites, each with its WordPress Studio Code chats. Pinned sites and chats appear in a **Pinned** section at the top, and your latest chats appear under **Recent**. Click the **+** next to **Sites** to add a site. Once you’ve moved between sites and chats, **Back** and **Forward** buttons at the top of the sidebar take you to the ones you visited before. At the bottom of the sidebar are the account menu, with **Models**, **Support**, **Settings**, and **Log in or create account** (or your name, **Usage**, and **Log out** once you’re logged in), and a **Settings** button.
+-   **Sidebar** (left): your sites, each with its WordPress Studio Code chats. Pinned sites and chats appear in a **Pinned** section at the top, your latest chats appear under **Recent**, and you can group related sites into [sections of your own](https://wordpress.studio/docs/sites/#organize-the-sidebar). Click the **+** next to **Sites** to add a site. Once you’ve moved between sites and chats, **Back** and **Forward** buttons at the top of the sidebar take you to the ones you visited before. At the bottom of the sidebar are the account menu, with **Manage models**, **Support**, **Changelog**, **Settings**, and **Log in or create account** (or your name, **Usage**, and **Log out** once you’re logged in), and a **Settings** button.
 -   **Chat** (middle): WordPress Studio Code for the selected site.
 -   **Panel** (right): the selected site’s preview, in tabs.
 
@@ -90,7 +90,7 @@ When WordPress Studio Code asks a question, a triangle with an exclamation mark 
 
 ![The WordPress Studio window with the Sites sidebar on the left, the WordPress Studio Code chat in the middle under the Site menu button, and the panel on the right with a preview tab, New tab, Publish, Expand panel and Hide panel, and below them Back, Forward, Reload, the address bar, Annotate, and Browser options](../../../screenshots/images/main-window-signed-in.webp)
 
-The header above the chat has the **Site menu** button, which shows the site’s name and opens the site’s actions menu. Above the panel are the preview’s tabs and **New tab** (**+**), followed by **Publish**, **Start/Stop site**, **Expand panel**, and **Hide panel**. Each tab has its own **Back**, **Forward**, and **Reload** buttons and address bar, with **Site settings**, **Open this page in your browser**, **Annotate**, and **Browser options** (**⋮**) at the end.
+The header above the chat has the **Site menu** button, which shows the site’s name and opens the site’s actions menu. Above the panel are the preview’s tabs and **New tab** (**+**), followed by **Publish**, **Start/Stop site**, **Expand panel**, and **Hide panel**. Each tab has its own **Back**, **Forward**, and **Reload** buttons and address bar, with **Site settings** and **Open this page in your browser** inside the address bar, and **Annotate** and **Browser options** (**⋮**) at the end. You can [pin more actions](https://wordpress.studio/docs/sites/#browser-options) next to **Annotate**.
 
 Press ⌘K (Ctrl+K on Windows and Linux) to open the command palette, where you can jump to any site or find chats by title or message content (including archived chats), run a site action, or change a setting. Press ⌘, (Ctrl+, on Windows and Linux), or click **Settings** at the bottom of the sidebar, to open **Settings**, and ⌘B (Ctrl+B) to show or hide the sidebar (or move your pointer to the window edge to peek at a hidden sidebar). The full list of shortcuts is in **Settings → Keyboard**.
 
@@ -102,6 +102,7 @@ The shortcuts, as listed in **Settings → Keyboard**:
 | --- | --- | --- |
 | Open command palette | ⌘K | Ctrl+K |
 | Open settings | ⌘, | Ctrl+, |
+| Open keyboard shortcuts | ⌘/ | Ctrl+/ |
 | Add site | ⌘N | Ctrl+N |
 | Toggle sidebar | ⌘B | Ctrl+B |
 | Close dialog or menu | Esc | Esc |
@@ -116,7 +117,7 @@ The shortcuts, as listed in **Settings → Keyboard**:
 | Rename the focused site or chat | F2 | F2 |
 | Answer with an option | 1–9 | 1–9 |
 | Send message | ↩ | Enter |
-| Insert newline | ⇧↩ | Shift+Enter |
+| Insert a new line | ⇧↩ | Shift+Enter |
 | Stop response | Esc | Esc |
 | Toggle panel | ⇧⌘B | Shift+Ctrl+B |
 | Reload | ⌘R | Ctrl+R |
@@ -148,7 +149,7 @@ If you installed WordPress Studio from the Microsoft Store, the Store updates it
 <span id="app-appearance"></span>To change how the WordPress Studio window looks, open **Settings → Appearance**.
 
 -   **Interface theme** switches the app between **Light**, **Dark**, and **System**.
--   **Accent** sets the accent color. **Intensity** adjusts the strength of the tint, and **Contrast** adjusts how clearly app surfaces stand apart.
+-   **Accent color** sets the accent color. **Tint intensity** adjusts the strength of the tint, and **Contrast** adjusts how clearly app surfaces stand apart.
 -   **Reset** under **Reset appearance** restores the default theme, accent, intensity, and contrast.
 
 To change the color scheme of the site in the browser preview, open **Browser options → Appearance** in the preview toolbar. See [Browser options](https://wordpress.studio/docs/sites/#browser-options).
@@ -173,7 +174,7 @@ You can also log in from other places in WordPress Studio:
 -   **Connect** under **Do more with WordPress** in **Settings → General**
 -   **Connect to publish** or **Connect to share previews** in the **Publish** panel
 
-![The account menu open at the bottom of the WordPress Studio sidebar, showing the account name and email with Models, Usage, Support, Settings, and Log out](../../../screenshots/images/account-menu.webp)
+![The account menu open at the bottom of the WordPress Studio sidebar, showing the account name and email with Usage and the free credits left, Manage models, Support, Changelog, Settings, and Log out](../../../screenshots/images/account-menu.webp)
 
 ## Troubleshooting
 

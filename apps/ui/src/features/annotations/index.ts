@@ -11,6 +11,7 @@ export {
 	getSiteAnnotations,
 	getStagedAnnotations,
 	hasAnnotationContent,
+	isAnnotationCapture,
 	isAnnotationsBusy,
 	isStagedAnnotation,
 	isBatchedAnnotation,

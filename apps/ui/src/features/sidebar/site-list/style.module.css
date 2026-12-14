@@ -91,6 +91,10 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	align-items: center;
 }
 
+.runningSiteDot {
+	color: var( --sidebar-site-running );
+}
+
 .needsInputBadge {
 	background-color: transparent;
 	color: var( --accent );
@@ -183,7 +187,6 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	border-radius: var( --radius-control );
 }
 
-.sectionChoice[data-highlighted],
 .sectionList > [data-reorder-target] > .group::after {
 	background-color: var( --accent-highlight );
 }
@@ -217,6 +220,17 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	pointer-events: auto;
 }
 
+.activeGroupFilter {
+	color: var( --foreground );
+}
+
+.filterValue {
+	flex: 1;
+	margin-inline-start: var( --space-2 );
+	color: var( --item-detail-foreground, var( --muted-foreground ) );
+	text-align: end;
+}
+
 .groupHeader[data-clipped] > :not( :first-child ) {
 	visibility: hidden;
 }
@@ -240,16 +254,17 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	padding-block-start: var( --space-3 );
 }
 
+.stopSiteIcon,
+.cancelStartIcon {
+	color: var( --sidebar-site-stop );
+}
+
 .cancelStartIcon,
 .statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .startSpinner {
 	display: none;
 }
 .statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
 	display: block;
-}
-
-.sectionForm {
-	display: contents;
 }
 
 .chatActions > button {

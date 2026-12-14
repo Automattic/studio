@@ -1,13 +1,31 @@
 .sidebarHeader {
-	justify-content: space-between;
 	display: flex;
 	align-items: center;
 	padding: var( --dialog-inset ) var( --dialog-inset ) 0;
 }
 
+.narrowSidebar {
+	width: 100%;
+	box-shadow: none;
+}
+
+.focusTitle:focus {
+	outline: none;
+}
+
 .search {
 	width: auto;
 	margin: var( --dialog-inset ) var( --dialog-inset ) 0;
+}
+
+.sectionList {
+	min-block-size: 0;
+	overflow-y: auto;
+}
+
+.searchResults {
+	max-block-size: none;
+	margin: var( --dialog-inset );
 }
 
 .empty {
@@ -19,8 +37,10 @@
 
 .actions {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: var( --space-2 );
+	justify-content: flex-end;
+	gap: var( --space-1_5 );
 }
 
 .hidden {
@@ -46,6 +66,11 @@
 	outline: var( --focus-width ) solid var( --ring );
 	outline-offset: var( --space-1 );
 	border-radius: var( --radius-control );
+}
+
+.checkpointActions {
+	display: flex;
+	gap: var( --space-2 );
 }
 
 .content :global( [data-variant='settings'] > [data-settings-match] ) {

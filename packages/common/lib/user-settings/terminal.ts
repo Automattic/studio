@@ -7,6 +7,7 @@ export const SUPPORTED_TERMINALS = [
 	'ghostty',
 	'cmux',
 	'herdr',
+	'rex',
 ] as const;
 export type SupportedTerminal = ( typeof SUPPORTED_TERMINALS )[ number ];
 
@@ -85,6 +86,12 @@ export const terminalConfig: Record< SupportedTerminal, TerminalConfig > = {
 	herdr: {
 		// translators: "Herdr" is the brand name for a terminal app and does not need to be translated
 		name: () => __( 'Herdr' ),
+		platforms: [ 'darwin' ],
+		linuxCommands: [],
+	},
+	rex: {
+		// translators: "Rex" is the brand name for a terminal app and does not need to be translated
+		name: () => __( 'Rex' ),
 		platforms: [ 'darwin' ],
 		linuxCommands: [],
 	},

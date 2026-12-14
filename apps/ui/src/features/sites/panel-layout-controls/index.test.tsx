@@ -156,6 +156,10 @@ it( 'returns to chat using the panel controls and site menu while preserving the
 	);
 	expect( screen.queryByRole( 'button', { name: 'Show chat' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'tab', { name: 'First' } ) ).not.toBeInTheDocument();
+	await user.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
+	expect( await screen.findByRole( 'menuitem', { name: 'New chat' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'menuitem', { name: 'Hide chat' } ) ).not.toBeInTheDocument();
+	await user.keyboard( '{Escape}' );
 	await user.click( screen.getByRole( 'button', { name: 'Show panel' } ) );
 	await user.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
 	expect( screen.getByRole( 'button', { name: 'Show chat' } ) ).toBeVisible();

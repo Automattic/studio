@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Rich Review'
+  short_description: 'Review code and UI against your project standards'
+  default_prompt: 'Use $rich-review to review my current changes and report any fixes they need.'

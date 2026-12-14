@@ -5,9 +5,11 @@ function unavailable( what: string ): never {
 	throw new Error( `${ what } aren’t available here: this chat works on its site directly.` );
 }
 
-// A host member whose every call says why it can't answer.
-function none< T extends object >( what: string ): T {
-	return new Proxy( {} as T, { get: () => () => unavailable( what ) } );
+// A host member whose calls say why they can't answer, but for the ones in `known`.
+function none< T extends object >( what: string, known: Partial< T > = {} ): T {
+	return new Proxy( known as T, {
+		get: ( target, name ) => Reflect.get( target, name ) ?? ( () => unavailable( what ) ),
+	} );
 }
 
 interface WpcomConfig {
@@ -24,7 +26,7 @@ export function createLiveAgentHost(
 ): StudioAgentHost {
 	return {
 		sitesRoot: '/',
-		sites: none( 'Sites on this computer' ),
+		sites: none< StudioAgentHost[ 'sites' ] >( 'Sites on this computer', { all: async () => [] } ),
 		previews: none( 'Preview sites of a local site' ),
 		sync: none( 'Push and pull' ),
 		domains: none( 'Domains' ),

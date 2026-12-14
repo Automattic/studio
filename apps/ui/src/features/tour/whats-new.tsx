@@ -115,7 +115,9 @@ function getHighlights( Chat: ChatPreview ) {
 		{
 			title: __( 'Edit your live site in chat' ),
 			artwork: <LiveSiteIllustration />,
-			description: __( 'Update pages and change your site’s design without making a local copy.' ),
+			description: __(
+				'Connect to your WordPress site and make changes directly on the live site.'
+			),
 		},
 		{
 			title: __( 'Restore with checkpoints' ),

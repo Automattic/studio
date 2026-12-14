@@ -36,3 +36,10 @@ export class LoggerError extends Error {
 		return this.errorMessage;
 	}
 }
+
+// A failure the user's own setup causes and the message explains, so it is never reported.
+export class ExpectedLoggerError extends LoggerError {
+	get expected(): boolean {
+		return true;
+	}
+}

@@ -54,3 +54,4 @@ export { PanelLayoutControls } from './panel-layout-controls';
 
 export { PreviewTabs } from './preview-tabs';
 export { LiveSiteMenu, LiveSiteMenuItems, useLiveSiteActions } from './live-site-menu';
+export { useFileAccessNotice } from './file-access-notice/use-file-access-notice';

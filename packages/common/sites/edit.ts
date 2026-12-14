@@ -3,12 +3,12 @@ import {
 	DEFAULT_ADMIN_USERNAME,
 	decodeAdminPassword,
 } from '@studio/common/lib/passwords';
-import { getSiteFileAccess, type SiteFileAccess } from '@studio/common/lib/site-file-access';
 import { isWordPressDevVersion } from '@studio/common/lib/wordpress-version-utils';
 import {
 	getWpEnvironmentType,
 	type WpEnvironmentType,
 } from '@studio/common/lib/wp-environment-type';
+import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 
 /** Options accepted by the CLI `site set` command. */
 export interface EditSiteOptions {
@@ -51,8 +51,8 @@ interface EditableSite {
 }
 
 /**
- * Diff a site settings form against the stored site. Unset fields compare as
- * the value the CLI applies for them, so saving an untouched form changes nothing.
+ * Diff site settings against the stored site. An explicit file access choice
+ * is saved even when it matches the runtime default.
  */
 export function getSiteEditOptions(
 	current: EditableSite,
@@ -79,8 +79,8 @@ export function getSiteEditOptions(
 	if ( wpVersion ) {
 		options.wp = isWordPressDevVersion( wpVersion ) ? 'nightly' : wpVersion;
 	}
-	if ( getSiteFileAccess( updated ) !== getSiteFileAccess( current ) ) {
-		options.fileAccess = getSiteFileAccess( updated );
+	if ( updated.fileAccess !== undefined && updated.fileAccess !== current.fileAccess ) {
+		options.fileAccess = updated.fileAccess;
 	}
 	if ( ( updated.enableXdebug ?? false ) !== ( current.enableXdebug ?? false ) ) {
 		options.xdebug = updated.enableXdebug ?? false;

@@ -1,8 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { rootCertificates } from 'node:tls';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDefaultPhpArgs, getNativePhpIniContents } from 'cli/lib/native-php/config';
+import {
+	ensureNativePhpIniFiles,
+	getDefaultPhpArgs,
+	getNativePhpIniContents,
+} from 'cli/lib/native-php/config';
 
 const ASCII_PHP_BINARY_PATH = '/Users/studio/.studio/php-bin/8.4/php';
 const spawnSyncMock = vi.hoisted( () => vi.fn() );
@@ -100,6 +105,52 @@ describe( 'getNativePhpIniContents', () => {
 		expect( contents ).toContain( 'extension_dir="/Users/studio/.studio/php-bin/8.4/ext"' );
 		expect( spawnSyncMock ).not.toHaveBeenCalled();
 	} );
+} );
+
+describe( 'ensureNativePhpIniFiles', () => {
+	let binDir: string;
+
+	beforeEach( () => {
+		binDir = fs.realpathSync( fs.mkdtempSync( path.join( os.tmpdir(), 'studio-php-ini-' ) ) );
+		phpBinary.path = path.join( binDir, 'php' );
+	} );
+
+	afterEach( () => {
+		fs.chmodSync( binDir, 0o755 );
+		fs.rmSync( binDir, { recursive: true, force: true } );
+	} );
+
+	it( 'writes php.ini and the CA bundle next to the PHP binary', async () => {
+		await ensureNativePhpIniFiles( '8.4' );
+
+		expect( fs.readFileSync( path.join( binDir, 'php.ini' ), 'utf8' ) ).toBe(
+			getNativePhpIniContents( '8.4' )
+		);
+		expect( fs.readFileSync( path.join( binDir, 'ca-bundle.crt' ), 'utf8' ) ).toBe(
+			rootCertificates.join( os.EOL )
+		);
+	} );
+
+	it( 'replaces a file whose contents are out of date', async () => {
+		fs.writeFileSync( path.join( binDir, 'php.ini' ), 'memory_limit=1M' );
+
+		await ensureNativePhpIniFiles( '8.4' );
+
+		expect( fs.readFileSync( path.join( binDir, 'php.ini' ), 'utf8' ) ).toBe(
+			getNativePhpIniContents( '8.4' )
+		);
+	} );
+
+	it.skipIf( process.platform === 'win32' || process.getuid?.() === 0 )(
+		'succeeds in a directory it cannot write to when both files are already up to date',
+		async () => {
+			await ensureNativePhpIniFiles( '8.4' );
+			fs.chmodSync( binDir, 0o555 );
+
+			await expect( ensureNativePhpIniFiles( '8.4' ) ).resolves.toBeUndefined();
+		},
+		20_000
+	);
 } );
 
 describe( 'getDefaultPhpArgs', () => {

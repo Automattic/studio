@@ -119,15 +119,19 @@ export function NoticeCard( {
 	className,
 	notice,
 	onDismiss,
+	variant = 'floating',
 }: {
 	className?: string;
+	variant?: 'floating' | 'inline';
 	notice: Notice;
 	onDismiss?: () => void;
 } ) {
 	return (
 		<div
-			className={ clsx( styles.card, className ) }
-			role="presentation"
+			className={ clsx( styles.card, variant === 'inline' && styles.inline, className ) }
+			role={
+				variant === 'inline' ? ( notice.intent === 'error' ? 'alert' : 'status' ) : 'presentation'
+			}
 			data-control-size="compact"
 			data-intent={ notice.intent }
 			onClick={ ( event ) => {
@@ -171,6 +175,8 @@ export function NoticeCard( {
 					<Button
 						variant="neutral"
 						disabled={ notice.actionPending }
+						loading={ variant === 'inline' && notice.actionPending }
+						loadingMode={ variant === 'inline' ? 'replace' : 'leading' }
 						aria-busy={ notice.actionPending || undefined }
 						onClick={ notice.action.onClick }
 					>

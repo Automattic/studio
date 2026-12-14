@@ -203,6 +203,7 @@ describe( 'sidebar site list', () => {
 		await user.hover( row );
 		const preview = await screen.findByRole( 'img', { name: 'Saved site preview' } );
 		expect( preview ).toBeVisible();
+		expect( screen.queryByText( 'Local · Stopped' ) ).not.toBeInTheDocument();
 		expect( connector.getSiteThumbnail ).toHaveBeenCalledWith( 'one' );
 		fireEvent.contextMenu( row );
 		await screen.findByRole( 'menu' );

@@ -83,13 +83,22 @@ export async function openLiveSite(
 		return undefined;
 	}
 	const hostname = normalizeHostname( identifier );
-	const site = [
-		...( await listAccountSites( provider ) ),
-		...( await getRemoteSites( provider.id as SitesProviderId ) ),
-	].find(
-		( candidate ) =>
-			String( candidate.id ) === identifier || normalizeHostname( candidate.url ) === hostname
-	);
+	const matches = ( candidate: Site ) =>
+		String( candidate.id ) === identifier || normalizeHostname( candidate.url ) === hostname;
+	const providerId = provider.id as SitesProviderId;
+	const open = ( site: Site ) =>
+		forgetRejectedConfig( providerId, async () =>
+			openLive( await readProviderConfig( providerId ), site )
+		);
+	// A site a local site is connected to is on disk, so it opens without fetching the account's
+	// whole site list. A saved record the provider can't open (it may be stale) falls through to
+	// the list.
+	const saved = ( await getRemoteSites( providerId ) ).find( matches );
+	if ( saved ) {
+		const access = await open( saved );
+		if ( access ) return access;
+	}
+	const site = ( await listAccountSites( provider ) ).find( matches ) ?? saved;
 	if ( ! site ) {
 		throw new Error(
 			sprintf(
@@ -100,10 +109,7 @@ export async function openLiveSite(
 			)
 		);
 	}
-	const providerId = provider.id as SitesProviderId;
-	return forgetRejectedConfig( providerId, async () =>
-		openLive( await readProviderConfig( providerId ), site )
-	);
+	return site === saved ? undefined : open( site );
 }
 
 export async function getSiteCreationVisibility(

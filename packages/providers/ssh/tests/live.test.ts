@@ -46,6 +46,24 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			}
 		}
 
+		it( 'opens with one SSH command once WP-CLI is on the server', async () => {
+			const commands = () =>
+				existsSync( path.join( server.dir, 'args.log' ) )
+					? readFileSync( path.join( server.dir, 'args.log' ), 'utf8' )
+							.trim()
+							.split( '\n' )
+							.filter( ( line ) => ! line.startsWith( '-O exit' ) ).length
+					: 0;
+			await withLive( async () => {} );
+			const afterFirst = commands();
+			await withLive( async ( live ) => {
+				// The connection itself, then one command for the WP-CLI check and the drafts folder.
+				expect( commands() - afterFirst ).toBe( 2 );
+				expect( live.drafts ).toBe( path.join( home(), '.studio-sync/drafts' ) );
+				expect( existsSync( live.drafts ) ).toBe( true );
+			} );
+		} );
+
 		it( 'writes files byte for byte', async () => {
 			const css = `body { content: "it's \\"quoted\\" $HOME \`x\` %s"; }\n\n/* é 日本 🙂 */\n`;
 			await withLive( async ( live ) => {

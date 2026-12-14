@@ -484,6 +484,19 @@ export async function uploadWpCli(
 	ssh: Ssh,
 	site: Pick< SshConnection, 'destination' | 'path' | 'php' >
 ): Promise< string > {
+	return ( await prepareWpCli( ssh, site, false ) ).name;
+}
+
+/**
+ * `uploadWpCli`, which also makes the drafts folder (unless `withDrafts` is false) in the same SSH command as the check for
+ * WP-CLI, so a server that has WP-CLI already costs one round trip. Resolves with the phar's name
+ * and the drafts folder.
+ */
+export async function prepareWpCli(
+	ssh: Ssh,
+	site: Pick< SshConnection, 'destination' | 'path' | 'php' >,
+	withDrafts = true
+): Promise< { name: string; drafts: string } > {
 	const file = process.env.STUDIO_WP_CLI_PHAR;
 	if ( ! file || ! existsSync( file ) ) {
 		throw new RemoteSiteError(
@@ -493,15 +506,22 @@ export async function uploadWpCli(
 	}
 	const name = await studioWpCliName( file );
 	const phar = `"$base/.studio-sync/${ name }"`;
-	const state = (
+	const lines = (
 		await ssh.run( `${ studioBase( site.path ) }
 if ! command -v ${ site.php.split( ' ' )[ 0 ] } >/dev/null 2>&1; then echo php
 elif [ -s ${ phar } ]; then echo ready
-fi` )
+fi${
+			withDrafts
+				? `
+mkdir -p "$base/.studio-sync/drafts"
+printf 'drafts:%s\\n' "$base/.studio-sync/drafts"`
+				: ''
+		}` )
 	)
 		.trim()
-		.split( '\n' )
-		.pop();
+		.split( '\n' );
+	const drafts = lines.find( ( line ) => line.startsWith( 'drafts:' ) )?.slice( 7 ) ?? '';
+	const state = lines.filter( ( line ) => ! line.startsWith( 'drafts:' ) ).pop();
 	if ( state === 'php' ) {
 		throw new RemoteSiteError(
 			sprintf(
@@ -527,5 +547,5 @@ for old in "$base"/.studio-sync/wp-cli-*.phar; do [ "$old" = ${ phar } ] || rm -
 			{ stdin: createReadStream( file ) }
 		);
 	}
-	return name;
+	return { name, drafts };
 }

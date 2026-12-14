@@ -269,3 +269,26 @@ it( 'opens a site a local site is connected to, by its ID or its URL', async () 
 		'Studio has no SSH site other.example.com.'
 	);
 } );
+
+it( 'opens a connected site without fetching the account’s site list', async () => {
+	const list = vi.fn( async () => [] );
+	const openLive = vi.fn( async () => ( { close: async () => {} } ) as never );
+	const provider = { id: 'ssh', sites: { list, openLive } } as unknown as typeof ssh;
+	await connectPublishingSite( 'ssh', 'local-a', server );
+	await openLiveSite( provider, server.id );
+	expect( list ).not.toHaveBeenCalled();
+	expect( openLive ).toHaveBeenCalledTimes( 1 );
+} );
+
+it( 'falls back to the account’s site list when a connected site can’t be opened', async () => {
+	const fresh = { ...server, name: 'Fresh' };
+	const list = vi.fn( async () => [ fresh ] );
+	const openLive = vi.fn( async ( _config: unknown, site: { name: string } ) =>
+		site.name === 'Fresh' ? ( { close: async () => {} } as never ) : undefined
+	);
+	const provider = { id: 'ssh', sites: { list, openLive } } as unknown as typeof ssh;
+	await connectPublishingSite( 'ssh', 'local-a', server );
+	expect( await openLiveSite( provider, server.id ) ).toBeDefined();
+	expect( list ).toHaveBeenCalledTimes( 1 );
+	expect( openLive ).toHaveBeenLastCalledWith( undefined, expect.objectContaining( fresh ) );
+} );

@@ -52,7 +52,7 @@ $reserved = array();
 foreach ( $data as $name ) {
 	$filename = wp_unique_filename( $upload['path'], $name );
 	$id = wp_insert_attachment( array( 'guid' => $upload['url'] . '/' . $filename, 'post_mime_type' => 'image/webp', 'post_title' => pathinfo( $filename, PATHINFO_FILENAME ), 'post_content' => '', 'post_status' => 'inherit' ), $upload['path'] . '/' . $filename );
-	$reserved[] = array( 'id' => $id, 'file' => substr( $upload['path'], strlen( ABSPATH ) ) . '/' . $filename, 'url' => wp_get_attachment_url( $id ) );
+	$reserved[] = array( 'id' => $id, 'file' => $upload['path'] . '/' . $filename, 'url' => wp_get_attachment_url( $id ) );
 }
 echo wp_json_encode( $reserved );`;
 

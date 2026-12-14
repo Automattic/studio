@@ -119,16 +119,21 @@ export async function createSite(
 		{ name, originId: `${ ORIGIN_PREFIX }${ crypto.randomUUID() }` },
 		( { phase } ) => onStatus( phase === 'finishing' ? 'finishing' : 'creating' )
 	);
-	// The site's title is the starter's until it gets its own.
-	await wpcomClient( token )
-		.req.post( { path: `/sites/${ preview.id }/settings`, apiVersion: '1.4' }, { blogname: name } )
-		.catch( () => undefined );
 	// WordPress.com lists a new site a moment before it says the account manages it.
 	for ( let attempt = 0; ; attempt++ ) {
 		const site = ( await listSites( token ) ).find( ( item ) => item.id === preview.id );
 		const last = attempt >= LIST_ATTEMPTS;
 		if ( site && ( site.syncSupport !== 'missing-permissions' || last ) ) {
-			return site;
+			// The site's title is the starter's until the account that manages it gives it its own.
+			return wpcomClient( token )
+				.req.post(
+					{ path: `/sites/${ preview.id }/settings`, apiVersion: '1.4' },
+					{ blogname: name }
+				)
+				.then(
+					() => ( { ...site, name } ),
+					() => site
+				);
 		}
 		if ( last ) {
 			throw new Error(

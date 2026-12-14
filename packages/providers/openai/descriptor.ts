@@ -66,7 +66,12 @@ export const openaiProvider: Provider< OpenaiConfig > = {
 				  };
 		},
 		remember: ( config ) =>
-			config.method === 'chatgpt' ? { clientId: config.clientId } : undefined,
+			config.method === 'chatgpt'
+				? {
+						clientId: config.clientId,
+						...( config.redirectPath ? { redirectPath: config.redirectPath } : {} ),
+				  }
+				: undefined,
 	},
 	ai: {
 		models: OPENAI_AI_MODELS,

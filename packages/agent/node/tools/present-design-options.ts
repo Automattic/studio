@@ -20,6 +20,7 @@ import {
 import { textResult } from './utils';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { AskUserQuestion } from '@studio/agent/node/types';
+import { ToolError } from './tool-error';
 
 const PREVIEW_VIEWPORT = { width: 1200, height: 900 } as const;
 
@@ -314,10 +315,11 @@ export function createPresentDesignOptionsTool( {
 							);
 						}
 					} catch ( error ) {
-						throw new Error(
+						throw new ToolError(
 							`Option ${ index + 1 } ("${ option.label }"): ${
 								error instanceof Error ? error.message : String( error )
-							}`
+							}`,
+							error
 						);
 					}
 					const file = await saveScreenshotFile( context.host, capture.buffer, {

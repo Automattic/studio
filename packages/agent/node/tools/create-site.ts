@@ -10,6 +10,7 @@ import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { readSiteFacts } from '../site-facts';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 function defaultFolder( sitesRoot: string, name: string ): string {
 	const slug = name
@@ -148,8 +149,9 @@ export const createSiteTool = defineTool(
 				],
 			};
 		} catch ( error ) {
-			throw new Error(
-				`Failed to create site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to create site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

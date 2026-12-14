@@ -23,19 +23,45 @@ export interface WpCliAsset {
 
 let sshModule: Promise< SshModule > | undefined;
 
+// A key as its bytes, for a browser that can't store the key itself.
+interface KeyBytes {
+	pkcs8: Uint8Array;
+	raw: Uint8Array;
+}
+
+const KEY = 'Ed25519';
+
+async function importKey( { pkcs8, raw }: KeyBytes ): Promise< CryptoKeyPair > {
+	const [ privateKey, publicKey ] = await Promise.all( [
+		crypto.subtle.importKey( 'pkcs8', pkcs8 as BufferSource, KEY, false, [ 'sign' ] ),
+		crypto.subtle.importKey( 'raw', raw as BufferSource, KEY, true, [ 'verify' ] ),
+	] );
+	return { privateKey, publicKey };
+}
+
 // This browser's SSH key. The browser keeps the private half where no script can read it out,
-// this app's included: it only signs.
+// this app's included: it only signs. A browser that can't store a key from a shared worker
+// keeps its bytes.
 async function deviceKey(): Promise< CryptoKeyPair > {
-	const stored = await kvGet< CryptoKeyPair >( DEVICE_KEY );
+	const stored = await kvGet< CryptoKeyPair | KeyBytes >( DEVICE_KEY );
 	if ( stored ) {
-		return stored;
+		return 'pkcs8' in stored ? importKey( stored ) : stored;
 	}
-	const pair = ( await crypto.subtle.generateKey( 'Ed25519', false, [
-		'sign',
-		'verify',
-	] ) ) as CryptoKeyPair;
-	await kvSet( DEVICE_KEY, pair );
-	return pair;
+	const generate = ( extractable: boolean ) =>
+		crypto.subtle.generateKey( KEY, extractable, [ 'sign', 'verify' ] ) as Promise< CryptoKeyPair >;
+	const pair = await generate( false );
+	try {
+		await kvSet( DEVICE_KEY, pair );
+		return pair;
+	} catch {
+		const open = await generate( true );
+		const bytes: KeyBytes = {
+			pkcs8: new Uint8Array( await crypto.subtle.exportKey( 'pkcs8', open.privateKey ) ),
+			raw: new Uint8Array( await crypto.subtle.exportKey( 'raw', open.publicKey ) ),
+		};
+		await kvSet( DEVICE_KEY, bytes );
+		return importKey( bytes );
+	}
 }
 
 async function readAll( input: Uint8Array | ReadableStream< Uint8Array > ): Promise< Uint8Array > {
@@ -76,9 +102,7 @@ export async function openSite(
 			hostKey: SSH_HOST_KEY,
 			publicKey,
 			sign: async ( data ) =>
-				new Uint8Array(
-					await crypto.subtle.sign( 'Ed25519', key.privateKey, data as BufferSource )
-				),
+				new Uint8Array( await crypto.subtle.sign( KEY, key.privateKey, data as BufferSource ) ),
 		} );
 	// WordPress.com now and then drops a connection as it opens: the second one holds.
 	const client = await connect().catch( ( error ) => {

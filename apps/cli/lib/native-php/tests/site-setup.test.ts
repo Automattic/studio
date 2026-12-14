@@ -101,10 +101,12 @@ describe( 'writeSiteUrlPrependFile', () => {
 
 	// A pulled site's runtime.php is site-provided code, so it must run jailed.
 	it( 'sets open_basedir before chaining to the original prepend', () => {
-		const contents = readPrepend( 'site-setup-test', 'http://localhost:8881', "/pulls/it's/runtime.php", [
-			'/sites/my-site',
-			"/pulls/it's",
-		] );
+		const contents = readPrepend(
+			'site-setup-test',
+			'http://localhost:8881',
+			"/pulls/it's/runtime.php",
+			[ '/sites/my-site', "/pulls/it's" ]
+		);
 
 		const jail = contents.indexOf( "ini_set( 'open_basedir', $open_basedir )" );
 		expect( jail ).toBeGreaterThan( -1 );
@@ -115,7 +117,9 @@ describe( 'writeSiteUrlPrependFile', () => {
 	} );
 
 	it( 'leaves open_basedir alone for All files sites', () => {
-		expect( readPrepend( 'site-setup-test', 'http://localhost:8881' ) ).not.toContain( 'open_basedir' );
+		expect( readPrepend( 'site-setup-test', 'http://localhost:8881' ) ).not.toContain(
+			'open_basedir'
+		);
 	} );
 
 	// A new folder per start was never removed: one per start piled up in the temp directory.

@@ -8,6 +8,8 @@ import type {
 	TracksEventName,
 	TracksProps,
 } from '@studio/common/lib/record-tracks-event';
+import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
+import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 import type { SiteStatus } from '@studio/common/types/site-status';
 import type { Snapshot } from '@studio/common/types/snapshot';
@@ -34,6 +36,7 @@ export interface HostSite {
 	path: string;
 	url: string;
 	phpVersion: string;
+	adminUsername?: string;
 	adminPassword?: string;
 }
 
@@ -41,6 +44,31 @@ export interface WpCliOutput {
 	exitCode: number;
 	stdout: string;
 	stderr: string;
+}
+
+// What `studio create` takes besides the site's name and folder. `blueprint` is what
+// `--blueprint` accepts: a URL, a file, folder or zip on this computer, or a Library slug.
+interface HostSiteCreateOptions {
+	wpVersion?: string;
+	phpVersion?: SupportedPHPVersion;
+	blueprint?: string;
+	fileAccess?: SiteFileAccess;
+	customDomain?: string;
+	enableHttps?: boolean;
+	adminUsername?: string;
+	adminEmail?: string;
+}
+
+// What `studio site set` changes. An empty `customDomain` removes the site's domain.
+interface HostSiteSetOptions extends Omit< HostSiteCreateOptions, 'blueprint' > {
+	name?: string;
+	port?: number;
+	xdebug?: boolean;
+	phpWorkers?: number;
+	debugLog?: boolean;
+	debugDisplay?: boolean;
+	scriptDebug?: boolean;
+	environmentType?: WpEnvironmentType;
 }
 
 // The site operations the tools run. Site operations belong to the app: the
@@ -56,8 +84,10 @@ interface HostSites {
 		name: string,
 		sitePath: string,
 		onProgress: ProgressCallback,
-		options?: { wpVersion?: string; phpVersion?: SupportedPHPVersion }
+		options?: HostSiteCreateOptions
 	): Promise< void >;
+	// A running site restarts when a setting needs it.
+	set( site: HostSite, options: HostSiteSetOptions, onProgress: ProgressCallback ): Promise< void >;
 	// `signal` stops a start that is still in progress.
 	start( site: HostSite, onProgress: ProgressCallback, signal?: AbortSignal ): Promise< void >;
 	stop( site: HostSite, onProgress: ProgressCallback ): Promise< void >;

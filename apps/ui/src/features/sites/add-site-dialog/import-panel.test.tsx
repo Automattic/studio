@@ -75,6 +75,31 @@ describe( 'Add site › Import', () => {
 		}
 	);
 
+	it( 'drops a queued import when a file fails before the folder check finishes', async () => {
+		const { connector, dialog, submit } = await setup();
+		const folder = deferred< { path: string; isEmpty: boolean; isWordPress: boolean } >();
+		connector.generateProposedSitePath.mockReturnValueOnce( folder.promise );
+		fireEvent.change( screen.getByLabelText( 'Site name' ), { target: { value: 'My bakery' } } );
+		await waitFor( () =>
+			expect( connector.generateProposedSitePath ).toHaveBeenCalledWith( 'My bakery' )
+		);
+		await submit();
+		connector.getFilePath.mockRejectedValueOnce( new Error( 'Upload failed' ) );
+		fireEvent.change( within( dialog ).getByLabelText( 'Upload attachments' ), {
+			target: { files: [ new File( [ 'Notes' ], 'notes.txt', { type: 'text/plain' } ) ] },
+		} );
+		expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent(
+			'This file could not be attached'
+		);
+		await act( async () =>
+			folder.resolve( { path: '/sites/my-bakery', isEmpty: true, isWordPress: false } )
+		);
+		expect( connector.createSite ).not.toHaveBeenCalled();
+		expect( connector.importSiteFromBackup ).not.toHaveBeenCalled();
+		await submit();
+		await waitFor( () => expect( connector.importSiteFromBackup ).toHaveBeenCalledOnce() );
+	} );
+
 	it( 'keeps the backup selected and refuses an occupied destination folder', async () => {
 		const { connector, dialog } = await setup();
 		connector.selectSiteFolder.mockResolvedValueOnce( {

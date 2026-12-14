@@ -182,11 +182,12 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	// Upload a File's bytes and get back a server-side temp path — the browser
 	// substitute for an Electron filesystem path. Path-based operations (import a
 	// backup, attach a file for the agent) then work just as on the desktop.
-	async function uploadFile( file: File ): Promise< string > {
+	async function uploadFile( file: File, signal?: AbortSignal ): Promise< string > {
 		const response = await request( `/uploads?name=${ encodeURIComponent( file.name ) }`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/octet-stream' },
 			body: file,
+			signal,
 		} );
 		if ( ! response.ok ) {
 			const text = await response.text().catch( () => '' );
@@ -267,11 +268,15 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			method: 'PUT',
 			body: JSON.stringify( queue ),
 		} );
-	const downloadChatImage: NonNullable< Connector[ 'downloadChatImage' ] > = async ( url ) => {
+	const downloadChatImage: NonNullable< Connector[ 'downloadChatImage' ] > = async (
+		url,
+		signal
+	) => {
 		const response = await request( '/media/attach-image', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify( { url } ),
+			signal,
 		} );
 		if ( response.status === 413 ) return 'too-large';
 		return response.ok ? response.blob() : null;
@@ -727,10 +732,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			return wpVersion;
 		},
 
-		async getFilePath( file ) {
+		async getFilePath( file, signal ) {
 			// No real filesystem path in a browser, so upload the bytes and hand
 			// back the server-side temp path the path-based operations expect.
-			return uploadFile( file );
+			return uploadFile( file, signal );
 		},
 		downloadChatImage: remote ? undefined : downloadChatImage,
 		async readLocalMediaFile( filePath ): Promise< LocalMediaFile > {

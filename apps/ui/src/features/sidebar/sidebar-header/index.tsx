@@ -28,8 +28,10 @@ export function SidebarHeader( { action }: { action?: ReactNode } ) {
 					onClick={ handleOpenAppMenu }
 				/>
 			) }
-			<WorkspaceNavigation hidden={ collapsed } />
-			<div className={ styles.action }>{ action }</div>
+			<div className={ styles.action }>
+				<WorkspaceNavigation hidden={ collapsed } />
+				{ action }
+			</div>
 		</div>
 	);
 }

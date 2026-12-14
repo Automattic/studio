@@ -591,7 +591,7 @@ export interface LiveSiteGrep {
 
 // The files of a live site, as the agent's file tools reach them. Paths are absolute, on the server.
 export interface LiveSiteFiles {
-	read( file: string ): Promise< Buffer >;
+	read( file: string ): Promise< Uint8Array >;
 	write( file: string, content: string | Uint8Array ): Promise< void >;
 	// Throws when the file can't be read, or with `write`, changed.
 	check( file: string, write?: boolean ): Promise< void >;

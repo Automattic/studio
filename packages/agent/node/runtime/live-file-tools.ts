@@ -32,11 +32,12 @@ const GREP_MAX_CHARACTERS = 50 * 1024;
 export function createLiveFileTools( live: LiveSiteAccess ): Record< string, AgentToolAny > {
 	const { files } = live;
 	const cwd = live.path;
+	const readFile = async ( file: string ) => Buffer.from( await files.read( file ) );
 	const grep = createGrepTool( cwd );
 	return {
 		Read: createReadTool( cwd, {
 			operations: {
-				readFile: ( file ) => files.read( file ),
+				readFile,
 				access: ( file ) => files.check( file ),
 				detectImageMimeType: async ( file ) => IMAGE_TYPES[ path.extname( file ).toLowerCase() ],
 			},
@@ -49,7 +50,7 @@ export function createLiveFileTools( live: LiveSiteAccess ): Record< string, Age
 		} ),
 		Edit: createEditTool( cwd, {
 			operations: {
-				readFile: ( file ) => files.read( file ),
+				readFile,
 				writeFile: ( file, content ) => files.write( file, content ),
 				access: ( file ) => files.check( file, true ),
 			},

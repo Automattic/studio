@@ -1,12 +1,13 @@
 import { RemoteSiteError } from '../../errors';
 import { openLiveSite } from '../../ssh/live';
 import { openSiteSsh } from '../ssh-key';
+import { purgeEdgeCacheOnClose } from './edge-cache';
 import type { LiveSiteAccess } from '../../types';
 
 /**
  * Opens a WordPress.com site on its server for one turn of a chat, as an SSH site opens, with the key
  * its turns share. Resolves to undefined when the site's plan has no SSH. Closing purges the edge
- * cache after a turn that ran WP-CLI or wrote a file, so visitors see the change.
+ * cache after a turn that changed the site.
  */
 export async function openWpcomLiveSite(
 	token: string,
@@ -29,27 +30,13 @@ export async function openWpcomLiveSite(
 		await connection[ Symbol.asyncDispose ]();
 		throw error;
 	}
-	let changed = false;
+	const purging = purgeEdgeCacheOnClose( live );
 	return {
-		...live,
-		wpCli: ( args, io ) => {
-			changed = true;
-			return live.wpCli( args, io );
-		},
-		files: {
-			...live.files,
-			write: ( file, content ) => {
-				changed = true;
-				return live.files.write( file, content );
-			},
-		},
+		...purging,
 		close: async () => {
 			try {
-				if ( changed ) {
-					await live.wpCli( [ 'edge-cache', 'purge', '--domain', '--yes' ] );
-				}
+				await purging.close();
 			} finally {
-				await live.close();
 				await connection[ Symbol.asyncDispose ]();
 			}
 		},

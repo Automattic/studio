@@ -7,6 +7,9 @@ index.ts         @studio/providers: what surfaces read, getProvider( id )
 services.ts      @studio/providers/services: what hosts run, getProviderServices( id )
 ui.tsx           @studio/providers/ui: what the apps render, getProviderUi( id )
 wpcom.ts         @studio/providers/wpcom: the Studio sign-in URL, and WordPress.com sync's sites and options
+wpcom/browser.ts @studio/providers/wpcom/browser: what a Studio in a browser tab uses of WordPress.com,
+                 with nothing of Node's: the REST client, its AI, previews, and a site opened live over
+                 an SSH connection the app provides
 registry.ts      the provider ids, getProvider( id ), the stored ids, remote-site names
 models.ts        findAiModel( id ), servesAiModel( provider, id ), getAiModels( provider, account ),
                  getDefaultAiModel( provider, options )

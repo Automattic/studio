@@ -196,11 +196,23 @@ export async function listPreviews( token: string ): Promise< PreviewSite[] > {
 export async function createPreview(
 	token: string,
 	content: PushContent,
-	{ name, ...options }: PreviewOptions & { name: string },
+	options: PreviewOptions & { name: string },
 	onStatus: ( status: PushStatus ) => void,
 	signal?: AbortSignal
 ): Promise< PreviewSite > {
 	const attachmentId = await uploadArchive( token, 0, content, onStatus, signal );
+	return createPreviewFromAttachment( token, attachmentId, options, onStatus, signal );
+}
+
+// Builds a preview from an archive uploaded ahead of it, with site ID 0.
+export async function createPreviewFromAttachment(
+	token: string,
+	attachmentId: string,
+	{ name, ...options }: PreviewOptions & { name: string },
+	onStatus: ( status: PushStatus ) => void,
+	signal?: AbortSignal
+): Promise< PreviewSite > {
+	signal?.throwIfAborted();
 	onStatus( { phase: 'applyingChanges' } );
 	const siteId = await step( __( 'Failed to create preview site' ), undefined, async () => {
 		const response = newSiteResponseSchema.parse(

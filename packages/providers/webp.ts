@@ -1,17 +1,21 @@
-import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-
 export const WEBP_QUALITY = 82;
 
-const require = createRequire( import.meta.url );
-
-async function compileWasm( specifier: string ): Promise< WebAssembly.Module > {
-	return WebAssembly.compile( await readFile( require.resolve( specifier ) ) );
+// The codecs fetch their wasm by URL, which a browser does and Node can't for a file: there they
+// get modules compiled from their package folders, which the CLI keeps external for that. Node
+// always has wasm SIMD, which is the encoder build `init` picks. The Node modules are read at run
+// time, so that a browser bundle has nothing of Node's to resolve.
+async function compileWasm( specifier: string ): Promise< WebAssembly.Module | undefined > {
+	const node = globalThis.process;
+	if ( ! node?.getBuiltinModule ) {
+		return undefined;
+	}
+	const { readFile } = node.getBuiltinModule( 'node:fs/promises' );
+	const { createRequire } = node.getBuiltinModule( 'node:module' );
+	return WebAssembly.compile(
+		await readFile( createRequire( import.meta.url ).resolve( specifier ) )
+	);
 }
 
-// The codecs fetch their wasm by URL, which Node can't do for a file, so they
-// get modules compiled from their package folders; the CLI keeps them external
-// for that. Node always has wasm SIMD, which is the encoder build `init` picks.
 let codecs: ReturnType< typeof loadCodecs > | undefined;
 
 async function loadCodecs() {

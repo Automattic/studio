@@ -132,7 +132,7 @@ export function SettingsRow( {
 		</FieldTitle>
 	);
 	const fieldContent = (
-		<FieldContent>
+		<FieldContent className={ styles.rowContent }>
 			{ linkId || badge || titleAction ? (
 				<div className={ styles.rowTitle } data-wrap={ wrapBadge || undefined }>
 					{ fieldTitle }
@@ -162,7 +162,6 @@ export function SettingsRow( {
 			className={ styles.settingsRow }
 			aria-labelledby={ `${ rowId }-title` }
 			data-settings-row
-			data-single-line={ ( ! stacked && !! content && ! hasDescription && ! icon ) || undefined }
 			data-setting-id={ id }
 		>
 			{ icon ? (

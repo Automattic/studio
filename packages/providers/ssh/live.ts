@@ -25,6 +25,39 @@ function isInside( folder: string, file: string ): boolean {
 }
 
 // WordPress's own files, which its updates replace, and its config.
+/** `a.{b,c{d,e}}` as `a.b`, `a.cd`, `a.ce`. */
+export function expandBraces( glob: string ): string[] {
+	const open = glob.indexOf( '{' );
+	if ( open < 0 ) {
+		return [ glob ];
+	}
+	let depth = 0;
+	let close = -1;
+	const cuts = [ open ];
+	for ( let index = open; index < glob.length && close < 0; index++ ) {
+		if ( glob[ index ] === '{' ) {
+			depth++;
+		} else if ( glob[ index ] === '}' && --depth === 0 ) {
+			close = index;
+		} else if ( glob[ index ] === ',' && depth === 1 ) {
+			cuts.push( index );
+		}
+	}
+	if ( close < 0 ) {
+		return [ glob ];
+	}
+	cuts.push( close );
+	const head = glob.slice( 0, open );
+	const tails = expandBraces( glob.slice( close + 1 ) );
+	return cuts
+		.slice( 1 )
+		.flatMap( ( end, index ) =>
+			expandBraces( glob.slice( cuts[ index ] + 1, end ) ).flatMap( ( middle ) =>
+				tails.map( ( tail ) => head + middle + tail )
+			)
+		);
+}
+
 export function isCoreFile( root: string, file: string ): boolean {
 	const relative = posix.relative( root, file );
 	return (
@@ -181,12 +214,17 @@ done` );
 		},
 		grep: async ( { pattern, path: file, glob, ignoreCase, literal, context, limit } ) => {
 			const target = posix.relative( root, resolve( file ?? root ) ) || '.';
+			// `grep --include` has no braces and sees only a file's name, so expand braces here and
+			// pass the last segment of each; a glob with a folder in it is then checked on the output.
+			const globs = glob ? expandBraces( glob ) : [];
+			const includes = [ ...new Set( globs.map( ( item ) => posix.basename( item ) ) ) ];
+			const byPath = globs.some( ( item ) => item.includes( '/' ) );
 			const flags = [
 				'-rnI',
 				ignoreCase ? '-i' : '',
 				literal ? '-F' : '-E',
 				context ? `-C ${ Math.max( 0, Math.floor( context ) ) }` : '',
-				glob ? `--include=${ shellQuote( glob ) }` : '',
+				...includes.map( ( include ) => `--include=${ shellQuote( include ) }` ),
 			].filter( Boolean );
 			// The pipeline exits as `head` does: an error shows as output on stderr alone.
 			const { stdout, stderr } = await ssh.exec(
@@ -199,7 +237,17 @@ done` );
 			if ( ! stdout && stderr.trim() ) {
 				throw new Error( stderr.trim() );
 			}
-			return stdout.replace( /^\.\//gm, '' );
+			const result = stdout.replace( /^\.\//gm, '' );
+			if ( ! byPath ) {
+				return result;
+			}
+			return result
+				.split( '\n' )
+				.filter( ( line ) => {
+					const name = /^(.*?)[:-]\d+[:-]/.exec( line )?.[ 1 ];
+					return ! name || globs.some( ( item ) => posix.matchesGlob( name, item ) );
+				} )
+				.join( '\n' );
 		},
 	};
 

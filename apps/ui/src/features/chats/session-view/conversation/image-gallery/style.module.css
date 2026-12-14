@@ -9,12 +9,17 @@
 	padding: var( --space-4 ) var( --space-3 ) var( --space-2 );
 }
 .stack {
+	cursor: zoom-in;
+	white-space: normal;
 	position: relative;
 	display: grid;
 	width: 100%;
 	height: clamp( 144px, 48cqw, 300px );
 	isolation: isolate;
 	border-radius: var( --radius-lg );
+}
+.stack:focus-visible {
+	outline-offset: var( --focus-gap );
 }
 .gallery[data-compact] .stack {
 	height: 112px;
@@ -112,4 +117,79 @@
 .gallery .card[data-highlighted] {
 	z-index: 1;
 	transform: none;
+}
+
+.count {
+	position: absolute;
+	inset-inline-end: var( --space-2 );
+	bottom: var( --space-2 );
+	pointer-events: none;
+}
+
+.viewerPopup {
+	min-width: min( 18rem, calc( 100vw - 2rem ) );
+	min-height: min( 10rem, calc( 100dvh - 2rem ) );
+	place-items: center;
+	width: fit-content;
+	max-width: none;
+	padding: 0;
+	overflow: hidden;
+	border-radius: var( --radius-lg );
+}
+
+.viewerArtwork {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	display: block;
+	border-radius: inherit;
+}
+
+.viewerImage {
+	display: block;
+	max-width: calc( 100vw - 2 * var( --space-6 ) );
+	max-height: calc( 100dvh - 2 * var( --space-6 ) );
+	border-radius: inherit;
+}
+
+.viewerTools > *,
+.viewerStep {
+	--button-background: var( --chat );
+	box-shadow: var( --shadow-raised );
+}
+
+.viewerTools {
+	position: absolute;
+	top: var( --space-2 );
+	inset-inline-end: var( --space-2 );
+	display: flex;
+	gap: var( --space-1 );
+}
+
+.viewerStep {
+	position: absolute;
+	top: 50%;
+	translate: 0 -50%;
+}
+
+.viewerPrevious {
+	inset-inline-start: var( --space-2 );
+}
+
+.viewerNext {
+	inset-inline-end: var( --space-2 );
+}
+
+.viewerChoose {
+	position: absolute;
+	inset-inline: 0;
+	bottom: var( --space-3 );
+	width: fit-content;
+	margin-inline: auto;
+	box-shadow: var( --shadow-raised );
+}
+
+.viewerStatus {
+	padding: var( --space-12 );
+	color: var( --muted-foreground );
+	text-align: center;
 }

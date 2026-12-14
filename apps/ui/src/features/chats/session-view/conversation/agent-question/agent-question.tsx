@@ -19,7 +19,7 @@ import { clsx } from 'clsx';
 import { useState, type ReactNode, type Ref } from 'react';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import { getImageFilename, SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
-import { QuestionOptionViewer } from './option-viewer';
+import { ImageViewer } from '../image-gallery/viewer';
 import bubbleStyles from '@/features/chats/session-view/conversation/bubble.module.css';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
 import styles from './style.module.css';
@@ -169,7 +169,8 @@ export function AgentQuestion( {
 							} ) }
 						</QuestionnaireChoices>
 						{ isInteractive && hasImages ? (
-							<QuestionOptionViewer
+							<ImageViewer
+								kind="option"
 								options={ viewable }
 								index={ viewing }
 								onIndexChange={ setViewing }

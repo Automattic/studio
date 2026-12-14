@@ -31,6 +31,7 @@ interface QueuedPromptsProps {
 	pauseReason: QueuePauseReason | null;
 	busy: boolean;
 	steeringAvailable: boolean;
+	hasPendingDelivery: boolean;
 	editingId?: string;
 	locked?: boolean;
 	onEdit: ( prompt: QueuedPrompt ) => void;
@@ -65,6 +66,7 @@ export function QueuedPrompts( {
 	pauseReason,
 	busy,
 	steeringAvailable,
+	hasPendingDelivery,
 	editingId,
 	locked = false,
 	onEdit,
@@ -73,7 +75,6 @@ export function QueuedPrompts( {
 	onResume,
 }: QueuedPromptsProps ) {
 	if ( ! prompts.length ) return null;
-	const hasPendingDelivery = prompts.some( ( item ) => item.pendingDelivery );
 	const reorderable = ! locked && prompts.length > 1 && ! hasPendingDelivery;
 	return (
 		<section className={ styles.root } aria-label={ __( 'Queued messages' ) }>
@@ -174,7 +175,7 @@ export function QueuedPrompts( {
 										( ! busy || steeringAvailable ) ? (
 											<Button variant="muted-ghost" onClick={ () => onSend( item ) }>
 												<ReplyIcon data-icon="inline-start" className={ styles.steerIcon } />
-												{ __( 'Steer' ) }
+												{ busy ? __( 'Steer' ) : __( 'Send now' ) }
 											</Button>
 										) : null }
 										<IconButton
@@ -218,7 +219,10 @@ export function QueuedPrompts( {
 				<NoticeTabRow
 					role="status"
 					message={ __( 'Queue paused' ) }
-					action={ { label: __( 'Resume' ), onClick: onResume } }
+					action={ {
+						label: pauseReason === 'error' ? __( 'Retry' ) : __( 'Resume' ),
+						onClick: onResume,
+					} }
 				/>
 			) }
 		</section>

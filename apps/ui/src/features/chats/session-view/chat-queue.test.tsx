@@ -508,37 +508,49 @@ it( 'uses the Stop button to resume a held queue after adding a draft', async ()
 	expect( within( queue ).getByText( 'Check mobile spacing too' ) ).toBeVisible();
 } );
 
-it( 'explains a failed delivery and retries from the composer', async () => {
-	const { connector, input } = await setupQueue();
-	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
-	for ( const message of [ 'Next change', 'Check mobile spacing too' ] ) {
-		setComposerText( input, message );
-		await act( async () => fireEvent.keyDown( input, { key: 'Enter' } ) );
+it.each( [ '', 'Separate draft' ] )(
+	'retries a failed delivery with composer text “%s”',
+	async ( draft ) => {
+		const { connector, input } = await setupQueue();
+		emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+		for ( const message of [ 'Next change', 'Check mobile spacing too' ] ) {
+			setComposerText( input, message );
+			await act( async () => fireEvent.keyDown( input, { key: 'Enter' } ) );
+		}
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).queryByText( 'Queued' ) ).not.toBeInTheDocument();
+		connector.continueSession.mockRejectedValueOnce( new Error( 'Disconnected' ) );
+		emitRun( connector, {
+			type: 'run.exited',
+			timestamp: new Date().toISOString(),
+			status: 'success',
+			code: 0,
+		} );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toContainEqual(
+				expect.objectContaining( {
+					title: 'Couldn’t send the message',
+					description: 'Disconnected',
+				} )
+			)
+		);
+		expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
+		expect( within( queue ).queryByText( /Couldn’t send/ ) ).not.toBeInTheDocument();
+		if ( draft ) {
+			setComposerText( input, draft );
+			fireEvent.click( within( queue ).getByRole( 'button', { name: 'Retry' } ) );
+		} else {
+			fireEvent.click( screen.getByRole( 'button', { name: 'Retry queue' } ) );
+		}
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
+		expect( composerText( input ) ).toBe( draft );
+		expect( connector.continueSession ).toHaveBeenLastCalledWith(
+			'queue-chat',
+			'Next change',
+			expect.anything()
+		);
 	}
-	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	expect( within( queue ).queryByText( 'Queued' ) ).not.toBeInTheDocument();
-	connector.continueSession.mockRejectedValueOnce( new Error( 'Disconnected' ) );
-	emitRun( connector, {
-		type: 'run.exited',
-		timestamp: new Date().toISOString(),
-		status: 'success',
-		code: 0,
-	} );
-	await waitFor( () =>
-		expect( getVisibleToasts() ).toContainEqual(
-			expect.objectContaining( { title: 'Couldn’t send the message', description: 'Disconnected' } )
-		)
-	);
-	expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
-	expect( within( queue ).queryByText( /Couldn’t send/ ) ).not.toBeInTheDocument();
-	fireEvent.click( screen.getByRole( 'button', { name: 'Retry queue' } ) );
-	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
-	expect( connector.continueSession ).toHaveBeenLastCalledWith(
-		'queue-chat',
-		'Next change',
-		expect.anything()
-	);
-} );
+);
 
 it( 'does not carry an empty queue’s Stop state into later messages', async () => {
 	const { connector, input } = await setupQueue();
@@ -574,8 +586,11 @@ it( 'moves a steer into chat immediately and returns it to the queue if declined
 	setComposerText( input, 'Make the heading shorter' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	setComposerText( input, 'Check mobile afterwards' );
-	fireEvent.keyDown( input, { key: 'Enter' } );
+	for ( const message of [ 'Check mobile afterwards', 'Then check desktop' ] ) {
+		await waitFor( () => expect( composerText( input ) ).toBe( '' ) );
+		setComposerText( input, message );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+	}
 	fireEvent.click(
 		within( within( queue ).getAllByRole( 'listitem' )[ 0 ] ).getByRole( 'button', {
 			name: 'Steer',
@@ -584,10 +599,16 @@ it( 'moves a steer into chat immediately and returns it to the queue if declined
 	expect(
 		( await screen.findByText( 'Make the heading shorter' ) ).closest( '[data-chat-transcript]' )
 	).toBeVisible();
-	expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 1 );
+	expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 2 );
+	const handle = () => within( queue ).getByRole( 'button', { name: 'Reorder queued message 1' } );
+	expect( handle() ).toHaveAttribute( 'aria-disabled', 'true' );
+	fireEvent.keyDown( handle(), { key: 'ArrowDown' } );
 	expect( within( queue ).getByText( 'Check mobile afterwards' ) ).toBeVisible();
 	await act( async () => delivery.resolve( false ) );
-	expect( await within( queue ).findByText( 'Make the heading shorter' ) ).toBeVisible();
+	expect( within( queue ).getAllByRole( 'listitem' )[ 0 ] ).toHaveTextContent(
+		'Make the heading shorter'
+	);
+	expect( handle() ).not.toHaveAttribute( 'aria-disabled', 'true' );
 	expect( screen.getAllByText( 'Make the heading shorter' ) ).toHaveLength( 1 );
 } );
 

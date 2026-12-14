@@ -87,6 +87,18 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			expect( onConnecting ).toHaveBeenCalledTimes( 2 );
 		} );
 
+		it( 'shares one sign-in between processes that reach the same server at once', async () => {
+			const onConnecting = vi.fn();
+			const open = async () => ( await openSsh( site(), { keep: true, onConnecting } ) ).close();
+			await Promise.all( [ open(), open(), open() ] );
+			expect( calls().filter( ( call ) => call === 'ControlMaster=yes' ) ).toHaveLength( 1 );
+			// Each one waited for the sign-in.
+			expect( onConnecting ).toHaveBeenCalledTimes( 3 );
+			expect(
+				readdirSync( path.join( server.dir, `studio-ssh-${ os.userInfo().uid }` ) )
+			).toHaveLength( 1 );
+		} );
+
 		it( 'doesn’t keep a connection in a folder other users can open', async () => {
 			const folder = path.join( server.dir, `studio-ssh-${ os.userInfo().uid }` );
 			mkdirSync( folder, { mode: 0o755 } );

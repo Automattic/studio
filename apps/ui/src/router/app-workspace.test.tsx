@@ -927,6 +927,25 @@ describe( 'Studio workspace', () => {
 		expect( live ).toHaveTextContent( 'Live' );
 	} );
 
+	it( 'shares a live site’s connection between its chats', async () => {
+		const otherChat = chat( {
+			id: 'other-live-chat',
+			title: 'Other live conversation',
+			ownerSiteId: 'wpcom:123',
+			ownerSitePath: undefined,
+			ownerSiteName: 'Live site',
+		} );
+		const { connector, history } = setup( {
+			...withRemoteSite( [ liveChat, otherChat ] ),
+			path: '/sessions/live-chat',
+		} );
+		await waitFor( () => expect( connector.connectLiveSite ).toHaveBeenCalledOnce() );
+		act( () => history.push( '/sessions/other-live-chat' ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/other-live-chat' ) );
+		await findComposer();
+		expect( connector.connectLiveSite ).toHaveBeenCalledOnce();
+	} );
+
 	it( 'doesn’t connect to a live site its chat can’t work on over SSH', async () => {
 		const { connector } = setup( {
 			...withRemoteSite( [ liveChat ], 'Live site', undefined, false, false ),

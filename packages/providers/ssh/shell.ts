@@ -424,10 +424,16 @@ async function keptConnectionsFolder(): Promise< string | undefined > {
 // How long a kept connection waits for the next turn.
 const KEPT_IDLE_SECONDS = 600;
 
+// How long a process waits for another to sign in to the same server, and after which a lock
+// left by a process that died no longer counts.
+const KEPT_LOCK_MS = 60_000;
+const KEPT_LOCK_POLL_MS = 200;
+
 /**
  * A master connection to the server that outlives the process, so the next process to reach the
- * same server, such as the next turn of a chat, skips signing in. It closes once idle for 10 minutes
- * (`ControlPersist`). Two processes that open it at once each sign in, and the later one is kept.
+ * same server, such as the next turn of a chat or another chat on the site, skips signing in. It
+ * closes once idle for 10 minutes (`ControlPersist`). While one process signs in, the others reaching
+ * the same server wait for it and share its connection.
  */
 async function openKept(
 	target: SshHost,
@@ -443,13 +449,44 @@ async function openKept(
 		.digest( 'hex' )
 		.slice( 0, 16 );
 	const control = path.join( folder, name );
-	if ( existsSync( control ) && ( await controlCommand( target, control, 'check' ) ) ) {
-		return control;
+	const lock = `${ control }.lock`;
+	let announced = false;
+	const announce = () => {
+		if ( ! announced ) onConnecting?.();
+		announced = true;
+	};
+	const deadline = Date.now() + KEPT_LOCK_MS;
+	for (;;) {
+		if ( existsSync( control ) && ( await controlCommand( target, control, 'check' ) ) ) {
+			return control;
+		}
+		if (
+			await mkdir( lock ).then(
+				() => true,
+				() => false
+			)
+		) {
+			break;
+		}
+		const locked = await lstat( lock ).catch( () => undefined );
+		if ( ! locked ) {
+			continue;
+		}
+		if ( Date.now() - locked.mtimeMs > KEPT_LOCK_MS || Date.now() > deadline ) {
+			await rm( lock, { recursive: true, force: true } );
+			continue;
+		}
+		announce();
+		await new Promise( ( resolve ) => setTimeout( resolve, KEPT_LOCK_POLL_MS ) );
 	}
-	// A master that ended without removing its socket, which would keep a new one from listening.
-	await rm( control, { force: true } );
-	onConnecting?.();
-	return openShared( target, acceptNewHostKey, control, KEPT_IDLE_SECONDS );
+	try {
+		// A master that ended without removing its socket, which would keep a new one from listening.
+		await rm( control, { force: true } );
+		announce();
+		return await openShared( target, acceptNewHostKey, control, KEPT_IDLE_SECONDS );
+	} finally {
+		await rm( lock, { recursive: true, force: true } );
+	}
 }
 
 export interface Ssh {

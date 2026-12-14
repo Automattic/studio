@@ -1,57 +1,51 @@
-import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect } from 'react';
 import { useConnector } from '@/data/core';
 import {
+	beginLiveSiteCheck,
 	beginLiveSiteConnecting,
+	claimLiveSiteConnect,
 	hasLiveSiteConnected,
 	markLiveSiteConnected,
 } from '@/data/live-site-connection';
 
-// A connection the host opened stays open for 10 minutes without use: one request a minute keeps
-// it ready without forking the CLI on every focus.
+// A connection the host opened stays open for 10 minutes without use: one request a minute per
+// site, from whichever of its chats asks, keeps it ready without forking the CLI on every focus.
 const CONNECT_EVERY_MS = 60_000;
 
 /**
  * Opens the connection to the live site a chat works on when the chat opens and when its window
- * comes back, so the next turn starts without signing in to the site's server. Returns whether it
- * is signing in now.
+ * comes back, so the next turn starts without signing in to the site's server. Every chat on the
+ * site shares the connection.
  */
 export function useConnectLiveSite( remoteSite: string | undefined, hasActiveRun: boolean ) {
 	const connector = useConnector();
-	const lastConnect = useRef( new Map< string, number >() );
-	const [ connecting, setConnecting ] = useState< string >();
 	const connect = useEffectEvent( () => {
 		const connectLiveSite = connector.connectLiveSite;
 		if (
 			! remoteSite ||
 			! connectLiveSite ||
 			hasActiveRun ||
-			document.visibilityState !== 'visible'
+			document.visibilityState !== 'visible' ||
+			! claimLiveSiteConnect( remoteSite, CONNECT_EVERY_MS )
 		) {
 			return;
 		}
-		const now = Date.now();
-		if ( now - ( lastConnect.current.get( remoteSite ) ?? -Infinity ) < CONNECT_EVERY_MS ) {
-			return;
-		}
-		lastConnect.current.set( remoteSite, now );
 		// Until it has reached the site once, the Live button says connecting from the start rather
 		// than turning from Live to Connecting and back.
-		const checking = hasLiveSiteConnected( remoteSite )
+		const endCheck = hasLiveSiteConnected( remoteSite )
 			? undefined
-			: beginLiveSiteConnecting( remoteSite );
-		let end: ( () => void ) | undefined;
+			: beginLiveSiteCheck( remoteSite );
+		let endSignIn: ( () => void ) | undefined;
 		void connectLiveSite( remoteSite, () => {
-			end ??= beginLiveSiteConnecting( remoteSite );
-			setConnecting( remoteSite );
+			endSignIn ??= beginLiveSiteConnecting( remoteSite );
 		} )
 			.then( ( reached ) => {
 				if ( reached ) markLiveSiteConnected( remoteSite );
 			} )
 			.catch( () => undefined )
 			.finally( () => {
-				checking?.();
-				end?.();
-				setConnecting( ( current ) => ( current === remoteSite ? undefined : current ) );
+				endCheck?.();
+				endSignIn?.();
 			} );
 	} );
 
@@ -69,6 +63,4 @@ export function useConnectLiveSite( remoteSite: string | undefined, hasActiveRun
 			document.removeEventListener( 'visibilitychange', onView );
 		};
 	}, [ remoteSite ] );
-
-	return !! remoteSite && connecting === remoteSite;
 }

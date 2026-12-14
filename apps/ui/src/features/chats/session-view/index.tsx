@@ -16,7 +16,11 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { beginLiveSiteConnecting, CONNECTING_ENTRY_ID } from '@/data/live-site-connection';
+import {
+	beginLiveSiteConnecting,
+	CONNECTING_ENTRY_ID,
+	useLiveSiteSigningIn,
+} from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -331,12 +335,13 @@ function SessionViewContent( {
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	useMarkChatRead( sessionId, data?.summary, hasActiveRun );
 	// Studio Code works on the site's server; a site's own agent needs no connection from here.
-	const connectingAhead = useConnectLiveSite(
+	const liveRemoteSite =
 		effectiveEnvironment === 'live' && ! siteAgent && ! ownerSite?.liveIssue
 			? ownerSite?.id
-			: undefined,
-		hasActiveRun
-	);
+			: undefined;
+	useConnectLiveSite( liveRemoteSite, hasActiveRun );
+	// Any chat on the site may be signing in to it: they share the connection.
+	const connectingAhead = useLiveSiteSigningIn( liveRemoteSite );
 	const turnConnecting =
 		hasActiveRun && data?.entries.at( -1 )?.id === CONNECTING_ENTRY_ID && ownerSite
 			? ownerSite.id

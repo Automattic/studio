@@ -9,7 +9,7 @@ const DATABASE_CONNECTION_ERROR = 'Error establishing a database connection';
  *
  * Studio leaves a folder alone when its wp-config.php comes with no SQLite files (see
  * `needsSqliteSetup`), so WordPress connects to the server that file names, and a
- * server that isn't running is not a Studio failure.
+ * server that isn't running or refuses the login is not a Studio failure.
  */
 export function getExternalDatabaseError(
 	sitePath: string,
@@ -20,7 +20,7 @@ export function getExternalDatabaseError(
 	}
 	return new ExpectedLoggerError(
 		__(
-			'WordPress could not connect to the database that the wp-config.php file in this folder points to. Start that database server and try again, or import a backup of the site into a new site.'
+			'WordPress could not connect to the database that the wp-config.php file in this folder points to. Check that the database server is running and that the settings in wp-config.php are correct, then try again, or import a backup of the site into a new site.'
 		)
 	);
 }

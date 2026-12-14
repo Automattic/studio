@@ -108,8 +108,8 @@
  * agent's home, where no other server's start rewrites it.
  *
  * Electron e2e tests run in Docker, CI's Linux recipe in `e2e/`, never on the host: an image built
- * once for those files (`rp-studio-e2e:<hash>`, starting Docker Desktop when it is down), a work
- * volume per worktree (`rp-studio-e2e-work-<key>`) with its Linux dependencies and packaged app, a
+ * once for those files (`rp-studio-e2e:<hash>`), a work volume per worktree
+ * (`rp-studio-e2e-work-<key>`) with its Linux dependencies and packaged app, a
  * volume per worktree for the previous release the `upgrade` spec downloads, and a cache volume
  * every worktree shares (`rp-studio-e2e-cache`). Each run copies the worktree's changes in, installs
  * again when a `package.json` or the lockfile changed, and packages the app again when anything but
@@ -1876,23 +1876,6 @@ function dockerUp() {
 	return capture( 'docker', [ 'info', '--format', '{{.ServerVersion}}' ] ) !== null;
 }
 
-async function ensureDocker() {
-	if ( dockerUp() ) {
-		return;
-	}
-	if ( process.platform === 'darwin' && fs.existsSync( '/Applications/Docker.app' ) ) {
-		log( 'Docker is not running; starting Docker Desktop.' );
-		run( 'open', [ '-a', 'Docker' ] );
-		for ( let waited = 0; waited < 120; waited += 3 ) {
-			await sleep( 3000 );
-			if ( dockerUp() ) {
-				return;
-			}
-		}
-	}
-	fail( 'Docker is not available. Start Docker and try again.' );
-}
-
 // Runs `fn` holding a lock folder that records its holder: one whose holder ended is taken over.
 async function withPidLock( lock, what, fn ) {
 	fs.mkdirSync( path.dirname( lock ), { recursive: true } );
@@ -2179,7 +2162,9 @@ async function e2eTurn() {
 
 async function testE2e( agent, specs ) {
 	await e2eTurn();
-	await ensureDocker();
+	if ( ! dockerUp() ) {
+		fail( 'Docker is unavailable. Check that `docker info` works and retry.' );
+	}
 	const image = await ensureImage();
 	ensureVolumes();
 	fs.rmSync( E2E_RESULTS, { recursive: true, force: true } );

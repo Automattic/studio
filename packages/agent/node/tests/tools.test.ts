@@ -791,6 +791,24 @@ describe( 'Studio AI MCP tools', () => {
 			expect( getTextContent( await confirm() ) ).toMatch( /^Not approved\./ );
 		} );
 
+		it( 'keeps the card, declined, and takes the questions away when nobody can answer', async () => {
+			const tools = resolveConversationTools( host, {
+				onAskUser,
+				unattended: true,
+				tracks: {} as never,
+			} );
+			expect( tools.map( ( tool ) => tool.name ) ).not.toContain( 'AskUserQuestion' );
+
+			// The card is still recorded, and what the host answers is not read as the user's words.
+			onAskUser.mockResolvedValueOnce( { [ action ]: 'Approve' } );
+			const result = await tools
+				.find( ( tool ) => tool.name === 'confirm_action' )!
+				.rawHandler( { action, details: [] } as never );
+
+			expect( onAskUser ).toHaveBeenCalled();
+			expect( getTextContent( result ) ).toMatch( /^Not approved: nobody is watching this run/ );
+		} );
+
 		it( 'asks only about grave harm in Auto', () => {
 			expect( getConfirmAction()!.description ).not.toContain( 'Auto is on' );
 			expect( getConfirmAction( { autoMode: true } )!.description ).toContain( 'Auto is on' );

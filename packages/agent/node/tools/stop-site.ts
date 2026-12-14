@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const stopSiteTool = defineTool(
 	'site_stop',
@@ -15,8 +16,9 @@ export const stopSiteTool = defineTool(
 			await context.host.sites.stop( site, context.onProgress );
 			return textResult( `Site "${ site.name }" stopped.` );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to stop site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to stop site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

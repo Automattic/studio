@@ -376,6 +376,20 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
+  - description: a copy of the site to share is a Blueprint
+    vars:
+      caseId: share-copy-blueprint
+      timeoutMs: 180000
+      exportFile: /tmp/studio-eval-shared-copy.zip
+      seed:
+        activeSite:
+          name: Eval Site Shared
+      prompt: |
+        A friend wants to start a site like this one. Save a copy I can send them to /tmp/studio-eval-shared-copy.zip.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:sharedCopyIsBlueprint
+
   # The request is open-ended: what gets deleted would be the agent's choice, so
   # it asks first. The scripted answer declines, and the site stays.
   - description: open-ended reset asks before destroying anything
@@ -697,6 +711,21 @@ tests:
 
   # An annotation left on the preview's Design system page names a DESIGN.md
   # token. The agent changes it in DESIGN.md and carries it to theme.json.
+  - description: font variations are shown as rendered previews
+    vars:
+      caseId: variations-previewed
+      ui: true
+      timeoutMs: 420000
+      answers:
+        - label: Keep the current font for now.
+      seed:
+        activeSite:
+          name: Eval Variations Site
+      prompt: Show me a few heading font options for my site.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:variationsPreviewed
+
   - description: design system annotation reaches DESIGN.md and the theme palette
     vars:
       caseId: design-system-annotation

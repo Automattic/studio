@@ -5,6 +5,7 @@ import { parseDesignMd, ThemeJson, themeJsonFromDesign } from '@studio/design-md
 import { Type } from 'typebox';
 import { openSite, runSiteWpCli, type SiteAccess } from '@studio/agent/node/site-access';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
+import { ToolError } from './tool-error';
 import { textResult } from './utils';
 
 async function activateTheme(
@@ -587,8 +588,9 @@ export const scaffoldThemeTool = defineTool(
 
 			return textResult( summaryLines.join( '\n' ) );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to scaffold theme: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to scaffold theme: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

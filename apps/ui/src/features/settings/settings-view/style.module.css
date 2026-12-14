@@ -129,7 +129,17 @@
 }
 
 @media ( width >= 640px ) {
-	.settingsRow[data-single-line] > .settingsControl {
+	.settingsRow[data-orientation='horizontal'],
+	.settingsRow[data-orientation='horizontal'] > .rowLead {
+		align-items: flex-start;
+	}
+
+	.settingsRow[data-orientation='horizontal'] .rowContent {
+		font-size: var( --text-xs );
+		padding-block-start: calc( ( var( --control-size ) - 1lh ) / 2 );
+	}
+
+	.settingsRow[data-orientation='horizontal'] > .settingsControl {
 		min-block-size: var( --control-size );
 	}
 }

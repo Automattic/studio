@@ -701,6 +701,8 @@ export async function createSite(
 		// What `studio create --blueprint` accepts, or a Blueprint itself.
 		blueprint?: string | Blueprint;
 		blueprintSlug?: string;
+		// A static site folder or URL for `studio create --from`.
+		staticImportSource?: string;
 		adminUsername?: string;
 		adminPassword?: string;
 		adminEmail?: string;
@@ -715,6 +717,7 @@ export async function createSite(
 		enableHttps,
 		siteId: providedSiteId,
 		blueprint,
+		staticImportSource,
 		phpVersion,
 		fileAccess,
 		adminUsername,
@@ -746,7 +749,8 @@ export async function createSite(
 			customDomain,
 			enableHttps,
 			siteId,
-			blueprint,
+			blueprint: staticImportSource ? undefined : blueprint,
+			staticImportSource,
 			adminUsername,
 			adminPassword,
 			adminEmail,
@@ -759,6 +763,7 @@ export async function createSite(
 		const contexts: Record< string, Record< string, unknown > > = {
 			site: {
 				hasBlueprint: !! blueprint,
+				hasStaticImportSource: !! staticImportSource,
 				wpVersion,
 				phpVersion,
 				hasCustomDomain: !! customDomain,
@@ -785,6 +790,11 @@ export async function createSite(
 			},
 			contexts,
 		} );
+
+		// An expected failure's message already says what to do, and the logs only have the raw error.
+		if ( error instanceof CliCommandError && error.expected && error.lastErrorMessage ) {
+			throw new Error( error.lastErrorMessage );
+		}
 
 		// If the error message is generic, try to surface a more useful message from
 		// the process manager logs. The detailed error is often captured in stdout
@@ -957,6 +967,7 @@ export interface FolderDialogResponse {
 	name: string;
 	isEmpty: boolean;
 	isWordPress: boolean;
+	isStaticSite?: boolean;
 	isNameTooLong?: boolean;
 }
 

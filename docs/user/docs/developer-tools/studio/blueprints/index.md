@@ -50,7 +50,7 @@ Sometimes the **Add site** form opens instead, with the Blueprint under **Start 
 To use a Blueprint file you have:
 
 1.  Click **Add site** (**+**) next to **Sites** at the top of the sidebar.
-2.  Choose **Import**. The **Import a blueprint or backup** screen opens.
+2.  Choose **Import**. The **Import a blueprint, backup, or static site** screen opens.
 3.  Drop the Blueprint file, a `.json` file or a `.zip` bundle, on **Drop your file here**, or click **Choose file** and select it. You can also drop the file anywhere on the **Add site** dialog. The **Add site** form opens with the Blueprint under **Start from**.
 4.  Enter a **Site name**.
 5.  Click **Add site**.

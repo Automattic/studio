@@ -11,6 +11,7 @@ import {
 } from './screenshot-helpers';
 import { textResult } from './utils';
 import type { Page } from 'playwright';
+import { ToolError } from './tool-error';
 
 /**
  * Viewports mirror `take_screenshot` so the DOM the agent inspects matches the
@@ -271,8 +272,9 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 					)
 				);
 			} catch ( error ) {
-				throw new Error(
-					`Design inspection failed: ${ error instanceof Error ? error.message : String( error ) }`
+				throw new ToolError(
+					`Design inspection failed: ${ error instanceof Error ? error.message : String( error ) }`,
+					error
 				);
 			} finally {
 				await page?.close();

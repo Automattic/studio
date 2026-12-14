@@ -11,7 +11,7 @@ import {
 } from '@studio/ds';
 import { FileArchiveIcon, FolderIcon, XIcon, ShuffleIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { FileIcon, LayoutTemplateIcon } from 'lucide-react';
+import { FileIcon, GlobeIcon, LayoutTemplateIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -19,6 +19,7 @@ import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getRemoteSiteScreenshot, SiteIdentity } from '@/features/site-card';
 import { SITE_FILE_UPLOAD_TYPES } from '@/features/sites/blueprint-upload';
 import { useAddSite } from './context';
+import { isStaticSiteUrl } from './static-site-source';
 import styles from './style.module.css';
 
 export function SetupSourceField( { disabled = false }: { disabled?: boolean } ) {
@@ -33,13 +34,16 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 	const backup = source.type === 'import' ? source.backup : undefined;
 	const remote = source.type === 'connect' ? source.remote : undefined;
 	const folder = source.type === 'folder' ? source.folder : undefined;
+	const staticSite = source.type === 'static' ? source : undefined;
+	const staticUrl =
+		staticSite && isStaticSiteUrl( staticSite.source ) ? staticSite.source : undefined;
 	const selected = blueprint
 		? blueprint.slug
 			? blueprint.title
 			: blueprint.file.name
 		: remote
 		? getRemoteSiteName( remote )
-		: backup?.name ?? folder?.name;
+		: backup?.name ?? folder?.name ?? staticSite?.name;
 	const image = blueprint?.image;
 	const description = blueprint
 		? __( 'Blueprint' )
@@ -49,6 +53,10 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 			: __( 'Site backup' )
 		: folder
 		? __( 'Existing WordPress site' )
+		: staticUrl
+		? staticUrl
+		: staticSite
+		? __( 'Static site' )
 		: '';
 	const chooseFile = async () => {
 		if ( ! connector.capabilities.nativeFolderPicker ) {
@@ -124,7 +132,9 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 									<div className={ styles.sourceIcon } aria-hidden="true">
 										{ blueprint ? (
 											<LayoutTemplateIcon />
-										) : folder ? (
+										) : staticUrl ? (
+											<GlobeIcon />
+										) : folder || staticSite ? (
 											<FolderIcon />
 										) : backup ? (
 											<FileArchiveIcon />

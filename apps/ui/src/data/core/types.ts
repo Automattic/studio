@@ -269,6 +269,9 @@ interface ConnectorCapabilities {
 	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
 	// live mode needs. A Studio Cloud machine on an older Studio doesn't.
 	remoteChats: boolean;
+	// The host creates a site from a static HTML folder or website URL (`createSite`'s
+	// `staticImportSource`). A Studio Cloud machine on an older Studio doesn't.
+	staticSiteImport?: boolean;
 }
 
 export interface Connector {
@@ -929,6 +932,8 @@ export interface Connector {
 // Mirrors `AppUpdateStatus` in apps/studio/src/ipc-utils.ts.
 export type AppUpdateStatus = (
 	| { state: 'idle' | 'checking'; currentVersion: string | null }
+	// Found, but the download waits for a click because the network saves data.
+	| { state: 'available'; currentVersion: string | null; newVersion: string | null }
 	| { state: 'downloading'; currentVersion: string | null; newVersion: string | null }
 	| { state: 'ready'; currentVersion: string | null; newVersion: string | null }
 	| {
@@ -1071,6 +1076,9 @@ export interface CreateSiteParams {
 	// The selected Library Blueprint, a path or URL, a picked file, or the Blueprint
 	// itself. The site's name, domain and versions win over it.
 	blueprint?: BlueprintSource;
+	// A static HTML site folder or an http(s) URL, imported by `studio site create --from`.
+	// It can't be combined with `blueprint`.
+	staticImportSource?: string;
 	// Telemetry hint for the `studio_site_created` Tracks event. `import`/`sync` are set by the
 	// onboarding flows that create a blank site before populating it.
 	flowType?: TracksSiteCreateFlowType;
@@ -1096,4 +1104,6 @@ export interface SelectedSiteFolder {
 	name: string;
 	isEmpty: boolean;
 	isWordPress: boolean;
+	// A folder of static HTML with no WordPress install, which can be imported as a new site.
+	isStaticSite?: boolean;
 }

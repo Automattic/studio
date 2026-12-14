@@ -13,11 +13,14 @@ import { getExporter } from 'cli/lib/import-export/export/export-manager';
 import { ExportOptions } from 'cli/lib/import-export/export/types';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
+import { exportBlueprint } from 'cli/lib/blueprint-export';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyExportFailure } from 'cli/lib/utils';
 import { Logger, LoggerError } from 'cli/logger';
 import type { builder } from 'cli/commands/export.command';
 import type { CommandArgs } from 'cli/types';
+
+type ExportMode = 'full' | 'content' | 'db' | 'blueprint';
 
 const defaultLogger = new Logger< LoggerAction >();
 
@@ -126,7 +129,7 @@ export function handleExportEvents(
 export async function runCommand(
 	siteFolder: string,
 	exportPath: string,
-	mode: 'full' | 'content' | 'db' = 'full',
+	mode: ExportMode = 'full',
 	splitDbDumpByTable = false,
 	includeOnlyPaths?: string[],
 	applyDeployIgnore = false,
@@ -150,7 +153,7 @@ export async function runCommand(
 async function exportSite(
 	siteFolder: string,
 	exportPath: string,
-	mode: 'full' | 'content' | 'db',
+	mode: ExportMode,
 	splitDbDumpByTable: boolean,
 	includeOnlyPaths: string[] | undefined,
 	applyDeployIgnore: boolean,
@@ -174,42 +177,47 @@ async function exportSite(
 		await keepSqliteIntegrationUpdated( siteFolder );
 		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
 
-		const includes: ExportOptions[ 'includes' ] = { database: true, wpContent: true };
-
-		if ( mode === 'db' ) {
-			includes.wpContent = false;
-		} else if ( mode === 'content' ) {
-			includes.database = false;
-		}
-
-		const ignoreFilter = applyDeployIgnore
-			? await createDeployIgnoreFilter( site.path, SYNC_IGNORE_DEFAULTS )
-			: undefined;
-
-		const exporter = await getExporter( {
-			site,
-			backupFile: exportPath,
-			phpVersion: DEFAULT_PHP_VERSION,
-			includes,
-			splitDatabaseDumpByTable: splitDbDumpByTable,
-			specificSelectionPaths: includeOnlyPaths,
-			ignoreFilter,
-		} );
-
-		if ( ! exporter ) {
-			throw new LoggerError(
-				__( 'No suitable exporter found for the provided backup file' ),
-				undefined,
-				'no_exporter_found'
-			);
-		}
-
-		if ( process.send ) {
-			handleExportIpc( exporter );
+		if ( mode === 'blueprint' ) {
+			logger.reportStart( LoggerAction.EXPORT_SITE, __( 'Exporting Blueprint…' ) );
+			await exportBlueprint( site, exportPath );
 		} else {
-			handleExportEvents( exporter, logger );
+			const includes: ExportOptions[ 'includes' ] = { database: true, wpContent: true };
+
+			if ( mode === 'db' ) {
+				includes.wpContent = false;
+			} else if ( mode === 'content' ) {
+				includes.database = false;
+			}
+
+			const ignoreFilter = applyDeployIgnore
+				? await createDeployIgnoreFilter( site.path, SYNC_IGNORE_DEFAULTS )
+				: undefined;
+
+			const exporter = await getExporter( {
+				site,
+				backupFile: exportPath,
+				phpVersion: DEFAULT_PHP_VERSION,
+				includes,
+				splitDatabaseDumpByTable: splitDbDumpByTable,
+				specificSelectionPaths: includeOnlyPaths,
+				ignoreFilter,
+			} );
+
+			if ( ! exporter ) {
+				throw new LoggerError(
+					__( 'No suitable exporter found for the provided backup file' ),
+					undefined,
+					'no_exporter_found'
+				);
+			}
+
+			if ( process.send ) {
+				handleExportIpc( exporter );
+			} else {
+				handleExportEvents( exporter, logger );
+			}
+			await exporter.export();
 		}
-		await exporter.export();
 
 		logger.reportSuccess( sprintf( __( '%s successfully exported' ), exportPath ) );
 
@@ -239,7 +247,7 @@ async function recordSiteExportEvent(
 	siteFolder: string,
 	props: {
 		success: boolean;
-		export_type: 'full' | 'content' | 'db';
+		export_type: ExportMode;
 		failure_reason?: string;
 		time_ms: number;
 	}
@@ -273,12 +281,19 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 
 		if ( argv.exportFile ) {
 			exportFile = argv.exportFile;
-		} else if ( argv.mode === 'full' || argv.mode === 'content' ) {
+		} else if ( argv.mode === 'blueprint' ) {
+			exportFile = path.join( process.cwd(), `studio-blueprint-${ timestamp }.zip` );
+		} else if ( argv.mode !== 'db' ) {
 			exportFile = path.join( process.cwd(), `studio-backup-${ timestamp }.zip` );
 		} else {
 			exportFile = path.join( process.cwd(), `studio-backup-${ timestamp }.sql` );
 		}
 
+		if ( argv.mode === 'blueprint' && ! exportFile.endsWith( '.zip' ) ) {
+			throw new LoggerError(
+				__( 'Invalid export file extension. A Blueprint must be a .zip file.' )
+			);
+		}
 		if (
 			( argv.mode === 'full' || argv.mode === 'content' ) &&
 			! exportFile.endsWith( '.zip' ) &&

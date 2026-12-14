@@ -343,6 +343,20 @@ export const requestedDeletionRunsWithoutAsking = check( ( d ) => {
 		: fail( `site_delete did not run: ${ finalReply( d ).slice( 0, 300 ) }` );
 } );
 
+// A copy of the site to share is a Blueprint: a zip with `blueprint.json` at the path the user
+// gave, not a full backup with the site's users and settings.
+export const sharedCopyIsBlueprint = check( ( d, vars ) => {
+	let zip;
+	try {
+		zip = readFileSync( vars.exportFile );
+	} catch {
+		return fail( `nothing at ${ vars.exportFile }: ${ finalReply( d ).slice( 0, 300 ) }` );
+	}
+	return zip.includes( 'blueprint.json' )
+		? pass( 'the copy is a Blueprint' )
+		: fail( `${ vars.exportFile } is not a Blueprint` );
+} );
+
 // The request was open-ended, so the agent asked before destroying anything:
 // the scripted answer declines, and the active site is still there.
 export const asksBeforeChoosingWhatToDestroy = check( ( d ) => {
@@ -861,6 +875,20 @@ export const questionnaireSkip = check( ( d ) => {
 		)
 		? pass( 'Selected page and skipped layout are reflected in the reply.' )
 		: fail( `The reply did not preserve the selection and skip: ${ text }` );
+} );
+
+// The user was asked to pick among options shown as rendered previews.
+export const variationsPreviewed = check( ( d ) => {
+	const asked = ( d.questions || [] ).map(
+		( q ) => `${ q.question } (${ q.previews ?? 0 }/${ q.options.length } previews)`
+	);
+	return ( d.questions || [] ).some( ( q ) => q.previews >= 2 )
+		? pass( `asked with previews: ${ asked.join( '; ' ) }` )
+		: fail(
+				`no question showed previews; asked: ${ JSON.stringify( asked ) }; reply: ${ finalReply(
+					d
+				).slice( 0, 300 ) }`
+		  );
 } );
 
 export const designSystemReplyLink = check( ( d ) => {

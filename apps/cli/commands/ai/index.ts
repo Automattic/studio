@@ -82,7 +82,6 @@ import {
 import { cliAgentHost } from 'cli/ai/host';
 import { emitEvent } from 'cli/ai/json-events';
 import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
-import { createPreviewReloadTracker } from 'cli/ai/preview-reload';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
@@ -367,12 +366,6 @@ export async function runCommand( options: {
 		fn( sm );
 	};
 
-	if ( ui instanceof JsonAdapter ) {
-		ui.onBeforeExit = async () => {
-			ui.stop();
-		};
-	}
-
 	// Omits `provider` on purpose: an entry carrying one is a user pin
 	// (persistProviderPin), and a per-turn write would overwrite it with the
 	// effective provider.
@@ -618,8 +611,10 @@ export async function runCommand( options: {
 			);
 		}
 
+		// A declined question is not something the user said.
+		const unattended = ui instanceof JsonAdapter && ui.unattended;
 		const answers = await ui.askUser( questions );
-		for ( const question of questions ) {
+		for ( const question of unattended ? [] : questions ) {
 			const answer = answers[ question.question ];
 			if ( typeof answer !== 'string' || ! answer.trim() ) {
 				continue;
@@ -740,36 +735,13 @@ export async function runCommand( options: {
 		let edits: number | undefined;
 		let statsComplete = true;
 
-		const previewUi = host.ui;
-		const previewReload =
-			previewUi && siteData
-				? createPreviewReloadTracker( host.sitesRoot, siteData, () => previewUi.reloadPreview() )
-				: undefined;
-		const turnAgent =
-			previewUi && previewReload
-				? createAgent( {
-						host: {
-							...host,
-							sites: {
-								...host.sites,
-								async wpCli( target, args, signal ) {
-									const result = await host.sites.wpCli( target, args, signal );
-									previewReload.afterWpCli( target.id, args, result.exitCode );
-									return result;
-								},
-							},
-							ui: { ...previewUi, reloadPreview: previewReload.reload },
-						},
-				  } )
-				: agent;
-
 		let initialPromptStarted = false;
 		const steering = new Map<
 			string,
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
 		>();
 		const releaseSession = holdAiSession( sessionId );
-		const agentQuery = turnAgent.runTurn( {
+		const agentQuery = agent.runTurn( {
 			prompt: enrichedPrompt,
 			images,
 			ai,
@@ -777,8 +749,8 @@ export async function runCommand( options: {
 			session: sm,
 			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
+			unattended: ui instanceof JsonAdapter && ui.unattended,
 			onEvent: ( event ) => {
-				previewReload?.onEvent( event );
 				if ( event.type === 'message_start' && event.message.role === 'user' ) {
 					// Pi delivers the initial user message, then steers in submission order.
 					// It can rewrite their text when it resizes an attached image.
@@ -880,7 +852,6 @@ export async function runCommand( options: {
 		try {
 			await consumeAgentTurnResult;
 		} finally {
-			previewReload?.flush();
 			ui.onSteer = null;
 			for ( const item of steering.values() ) item.resolve( false );
 			steering.clear();
@@ -1201,7 +1172,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 				.option( 'permission-response', {
 					type: 'string',
 					hidden: true,
-					description: __( 'JSON-encoded permission response for a paused session' ),
+					description: __( 'JSON-encoded answers to what the agent asks in this run, by question' ),
 				} );
 
 			return chain.check( ( argv ) => {

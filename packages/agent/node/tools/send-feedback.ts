@@ -3,6 +3,7 @@ import { REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_CHANGE } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const sendFeedbackTool = defineTool(
 	'send_feedback',
@@ -33,8 +34,9 @@ export const sendFeedbackTool = defineTool(
 			const { feedbackId } = await host.sendFeedback( { type: args.type, message: args.message } );
 			return textResult( `Feedback sent. Feedback ID: ${ feedbackId }.` );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to send feedback: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to send feedback: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

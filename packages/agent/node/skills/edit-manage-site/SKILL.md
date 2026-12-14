@@ -18,6 +18,7 @@ For any change to content, templates, or the theme, load the `visual-design` ski
 
 - Before editing an existing theme's templates, parts, or `theme.json` styles, check for copies saved in the Site Editor: `post list --post_type=wp_template,wp_template_part` for templates and parts, and `eval 'echo wp_json_encode( WP_Theme_JSON_Resolver::get_user_data_from_wp_global_styles( wp_get_theme() ) );'` for styles. WordPress renders those copies instead of the theme's files, so if one exists, make the change in it too (`post update <id> <file>`), keep the user's other edits, and tell the user. WordPress reads only the copies tied to the active theme, so change the existing one rather than creating another.
 - Change an installed third-party theme only through a child theme, following the `block-content` skill's theme-file rules.
+- When the user asks for options or variations of something visual, show them as previews before changing anything: see "Variations" in the `visual-design` skill.
 - Validate every template, part, and piece of content you write with validate_blocks before it reaches the site.
 
 ## 3. Check and report

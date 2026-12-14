@@ -30,6 +30,7 @@ import { scaffoldThemeTool } from './scaffold-theme';
 import { sendFeedbackTool } from './send-feedback';
 import { getSiteInfoTool } from './site-info';
 import { createSkillTool } from './skill';
+import { setSiteTool } from './set-site';
 import { startSiteTool } from './start-site';
 import { stopSiteTool } from './stop-site';
 import { createStudioInstructionsTool, type HostSkills } from './studio-instructions';
@@ -55,6 +56,7 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		createSiteTool,
 		listSitesTool,
 		getSiteInfoTool,
+		setSiteTool,
 		startSiteTool,
 		stopSiteTool,
 		deleteSiteTool,
@@ -166,12 +168,16 @@ export function resolveConversationTools(
 	host: StudioAgentHost,
 	{
 		onAskUser,
+		unattended = false,
 		autoMode = false,
 		tracks,
 		userSkills,
 		...options
 	}: Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' | 'liveSite' > & {
 		onAskUser?: AskUserHandler;
+		// Nobody is there to answer in this run: the agent gets no way to ask a question, and
+		// confirm_action stays, declined, so it still stops before what needs approval.
+		unattended?: boolean;
 		// The user's Auto setting, which narrows what confirm_action asks about.
 		autoMode?: boolean;
 		tracks: DesignTracksContext;
@@ -181,15 +187,16 @@ export function resolveConversationTools(
 ): AnyStudioAgentTool[] {
 	// The feedback skill only works through send_feedback.
 	const skillTool = createSkillTool( host.sendFeedback ? [] : [ 'feedback' ], userSkills );
+	const canAskUser = Boolean( onAskUser ) && ! unattended;
 	return [
-		...resolveStudioTools( host, { ...options, canAskUser: Boolean( onAskUser ), tracks } ),
-		...( onAskUser
-			? [
-					bindTool( createAskUserQuestionTool( onAskUser ), host ),
-					bindTool( createConfirmActionTool( onAskUser, { autoMode } ), host ),
-			  ]
+		...resolveStudioTools( host, { ...options, canAskUser, tracks } ),
+		...( onAskUser && canAskUser
+			? [ bindTool( createAskUserQuestionTool( onAskUser ), host ) ]
 			: [] ),
-		...( onAskUser && host.ui
+		...( onAskUser
+			? [ bindTool( createConfirmActionTool( onAskUser, { autoMode, unattended } ), host ) ]
+			: [] ),
+		...( onAskUser && canAskUser && host.ui
 			? [
 					bindTool(
 						createPresentDesignOptionsTool( { onAskUser, tracks } ),

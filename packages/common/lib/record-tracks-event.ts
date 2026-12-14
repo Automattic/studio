@@ -12,6 +12,8 @@ const TRACKS_PIXEL_URL = 'https://pixel.wp.com/t.gif';
 // validly named events can be collected and queried before registration. See the design doc.
 export const TRACKS_EVENTS = {
 	APP_LAUNCH: 'studio_app_launch',
+	// A `wp-studio://` link that adds or opens a site, with the `ref` it was shared with.
+	DEEPLINK_OPENED: 'studio_deeplink_opened',
 	SITE_START: 'studio_site_start',
 	SITE_CREATE: 'studio_site_created',
 	SITE_CREATE_FAILED: 'studio_site_create_failed',

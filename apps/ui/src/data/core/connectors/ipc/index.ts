@@ -230,6 +230,7 @@ export function createIpcConnector(): Connector {
 				blueprint,
 				staticImportSource,
 				flowType,
+				ref,
 			} = params;
 			const libraryEntry =
 				blueprint && typeof blueprint === 'object' && 'librarySlug' in blueprint
@@ -251,6 +252,7 @@ export function createIpcConnector(): Connector {
 				blueprintSlug: libraryEntry?.librarySlug,
 				staticImportSource,
 				flowType,
+				ref,
 			} );
 			return ( await unwrapIpcError( created ) ) as SiteDetails;
 		},
@@ -1084,7 +1086,7 @@ export function createIpcConnector(): Connector {
 			const ipcListener = ( window as any ).ipcListener;
 			return ipcListener.subscribe(
 				'add-site',
-				( _event: unknown, payload?: { backup?: { path: string; name: string } } ) =>
+				( _event: unknown, payload?: { backup?: { path: string; name: string }; ref?: string } ) =>
 					listener( payload )
 			);
 		},
@@ -1092,7 +1094,7 @@ export function createIpcConnector(): Connector {
 		onAddSiteWithBlueprint( listener ) {
 			return ipcListener.subscribe(
 				'add-site-with-blueprint',
-				( _event: unknown, payload: { blueprint: Blueprint; source?: string } ) =>
+				( _event: unknown, payload: { blueprint: Blueprint; source?: string; ref?: string } ) =>
 					listener( payload )
 			);
 		},

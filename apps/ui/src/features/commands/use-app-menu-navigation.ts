@@ -20,6 +20,7 @@ import {
 	createSelectedBlueprint,
 	pendingBlueprintSlot,
 	pendingBackupSlot,
+	pendingSiteRefSlot,
 	pendingRemoteSiteSlot,
 	pendingSiteFolderSlot,
 } from '@/features/sites';
@@ -109,6 +110,7 @@ export function useAppMenuNavigation() {
 		() =>
 			connector.onAddSite( ( payload ) => {
 				if ( payload?.backup ) pendingBackupSlot.set( payload.backup );
+				if ( payload?.ref ) pendingSiteRefSlot.set( payload.ref );
 				openAddSite();
 			} ),
 		[ connector, openAddSite ]
@@ -211,12 +213,13 @@ export function useAppMenuNavigation() {
 	);
 	useEffect(
 		() =>
-			connector.onAddSiteWithBlueprint( ( { blueprint, source } ) => {
+			connector.onAddSiteWithBlueprint( ( { blueprint, source, ref } ) => {
 				const name =
 					( source && new URL( source ).pathname.split( '/' ).pop() ) || 'blueprint.json';
 				pendingBlueprintSlot.set(
 					createSelectedBlueprint( blueprint, { name, size: 0 }, source ?? blueprint )
 				);
+				if ( ref ) pendingSiteRefSlot.set( ref );
 				openAddSite();
 			} ),
 		[ connector, openAddSite ]

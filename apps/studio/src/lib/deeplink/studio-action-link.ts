@@ -1,11 +1,16 @@
 import { PROTOCOL_PREFIX } from '@studio/common/constants';
 
-export type StudioAction =
-	| { action: 'import-site'; url: string; name?: string }
-	| { action: 'new-site' }
-	| { action: 'open-site'; siteId: string }
-	// Pulls a WordPress.com or Pressable site into the local site connected to it, or a new one.
-	| { action: 'pull-site'; remoteSiteId: number };
+// Where a link was shared, such as `preview-badge` or `remix`, for the deep link's Tracks events.
+type Ref = { ref?: string };
+
+export type StudioAction = Ref &
+	(
+		| { action: 'import-site'; url: string; name?: string }
+		| { action: 'new-site' }
+		| { action: 'open-site'; siteId: string }
+		// Pulls a WordPress.com or Pressable site into the local site connected to it, or a new one.
+		| { action: 'pull-site'; remoteSiteId: number }
+	);
 
 export function isAllowedBackupUrl( value: string ): boolean {
 	try {
@@ -23,67 +28,90 @@ export function isAllowedBackupUrl( value: string ): boolean {
 	}
 }
 
+/** The link's `ref`, when it is a short slug. Any other value is dropped rather than failing the link. */
+export function parseDeeplinkRef( url: URL ): string | undefined {
+	const ref = url.searchParams.get( 'ref' );
+	return ref && /^[a-z0-9][a-z0-9_-]{0,31}$/.test( ref ) ? ref : undefined;
+}
+
 export function buildStudioActionLink( target: StudioAction ): string {
 	const url = new URL( `${ PROTOCOL_PREFIX }://app/v1/${ target.action }` );
 	if ( target.action === 'open-site' ) {
 		url.searchParams.set( 'id', target.siteId );
 	} else if ( target.action === 'pull-site' ) {
 		url.searchParams.set( 'remoteSiteId', String( target.remoteSiteId ) );
-	}
-	if ( target.action === 'import-site' ) {
+	} else if ( target.action === 'import-site' ) {
 		url.searchParams.set( 'url', target.url );
 		if ( target.name ) url.searchParams.set( 'name', target.name );
 	}
+	if ( target.ref ) url.searchParams.set( 'ref', target.ref );
 	return url.href;
+}
+
+const ACTION_KEYS: Record< StudioAction[ 'action' ], string[] > = {
+	'import-site': [ 'url', 'name' ],
+	'new-site': [],
+	'open-site': [ 'id' ],
+	'pull-site': [ 'remoteSiteId' ],
+};
+
+function isActionName( value: string ): value is StudioAction[ 'action' ] {
+	return Object.keys( ACTION_KEYS ).includes( value );
+}
+
+function parseAction( action: StudioAction[ 'action' ], params: URLSearchParams ) {
+	const name = params.get( 'name' );
+	const url = params.get( 'url' );
+	const id = params.get( 'id' );
+	const remoteSiteId = params.get( 'remoteSiteId' );
+	switch ( action ) {
+		case 'new-site':
+			return { action } as const;
+		case 'import-site':
+			if (
+				! url ||
+				! isAllowedBackupUrl( url ) ||
+				( name !== null && ( ! name.trim() || name.length > 255 ) )
+			)
+				return null;
+			return { action, url, ...( name !== null ? { name } : {} ) } as const;
+		case 'pull-site':
+			return remoteSiteId && /^[1-9][0-9]*$/.test( remoteSiteId )
+				? ( { action, remoteSiteId: Number( remoteSiteId ) } as const )
+				: null;
+		case 'open-site':
+			return id?.trim() ? ( { action, siteId: id } as const ) : null;
+	}
 }
 
 export function parseStudioActionLink( value: string ): StudioAction | null {
 	try {
 		const url = new URL( value );
+		const action = url.pathname.replace( /^\/v1\//, '' );
 		if (
 			url.protocol !== `${ PROTOCOL_PREFIX }:` ||
 			url.host !== 'app' ||
 			url.username ||
 			url.password ||
-			url.hash
+			url.hash ||
+			! url.pathname.startsWith( '/v1/' ) ||
+			! isActionName( action )
 		) {
 			return null;
 		}
-		if ( url.pathname === '/v1/new-site' && ! url.search ) {
-			return { action: 'new-site' };
-		}
-		if ( url.pathname === '/v1/import-site' ) {
-			const urls = url.searchParams.getAll( 'url' );
-			const names = url.searchParams.getAll( 'name' );
-			if (
-				urls.length !== 1 ||
-				names.length > 1 ||
-				[ ...url.searchParams.keys() ].some( ( key ) => key !== 'url' && key !== 'name' ) ||
-				! isAllowedBackupUrl( urls[ 0 ] ) ||
-				( names.length === 1 && ( ! names[ 0 ].trim() || names[ 0 ].length > 255 ) )
-			)
-				return null;
-			return {
-				action: 'import-site',
-				url: urls[ 0 ],
-				...( names.length ? { name: names[ 0 ] } : {} ),
-			};
-		}
-		const remoteSiteIds = url.searchParams.getAll( 'remoteSiteId' );
+		const allowed = [ ...ACTION_KEYS[ action ], 'ref' ];
+		const keys = [ ...url.searchParams.keys() ];
 		if (
-			url.pathname === '/v1/pull-site' &&
-			[ ...url.searchParams.keys() ].length === 1 &&
-			remoteSiteIds.length === 1 &&
-			/^[1-9][0-9]*$/.test( remoteSiteIds[ 0 ] )
+			keys.some( ( key ) => ! allowed.includes( key ) ) ||
+			new Set( keys ).size !== keys.length
 		) {
-			return { action: 'pull-site', remoteSiteId: Number( remoteSiteIds[ 0 ] ) };
+			return null;
 		}
-		const ids = url.searchParams.getAll( 'id' );
-		if ( url.pathname === '/v1/open-site' && ids.length === 1 && ids[ 0 ].trim() ) {
-			return { action: 'open-site', siteId: ids[ 0 ] };
-		}
+		const target = parseAction( action, url.searchParams );
+		if ( ! target ) return null;
+		const ref = parseDeeplinkRef( url );
+		return ref ? { ...target, ref } : target;
 	} catch {
 		return null;
 	}
-	return null;
 }

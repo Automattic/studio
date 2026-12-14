@@ -59,6 +59,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 		isBlueprintValid,
 		setupDraft,
 		setSetupDraft,
+		linkRef,
 	} = useAddSite();
 	const [ restoredDraft ] = useState( setupDraft );
 	const selectedFolder = usePendingSiteFolder();
@@ -113,6 +114,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				// site once it's done. A WXR import needs the site's database to exist first.
 				skipStart: ! backupPath.toLowerCase().endsWith( '.xml' ),
 				flowType: 'import',
+				ref: linkRef,
 			} );
 			createdSiteId = site.id;
 			placeNewSite( site.id );

@@ -885,8 +885,9 @@ export interface Connector {
 
 	// Fires when the user activates "File > Add Site…" (or its keyboard
 	// shortcut) in the application menu.
+	// A deep link adds `ref`, where it was shared.
 	onAddSite(
-		listener: ( payload?: { backup?: { path: string; name: string } } | void ) => void
+		listener: ( payload?: { backup?: { path: string; name: string }; ref?: string } | void ) => void
 	): () => void;
 	onNewChat( listener: () => void ): () => void;
 	onOpenFolder( listener: () => void ): () => void;
@@ -896,7 +897,7 @@ export interface Connector {
 	onPullSite( listener: ( payload: { remoteSiteId: number } ) => void ): () => void;
 	// `source` is what the site is created from, when it isn't the Blueprint itself.
 	onAddSiteWithBlueprint(
-		listener: ( payload: { blueprint: Blueprint; source?: string } ) => void
+		listener: ( payload: { blueprint: Blueprint; source?: string; ref?: string } ) => void
 	): () => void;
 	// Tells the host the app now listens for the events links send (Settings, Add
 	// site, sync and checkout returns), so a link that arrived earlier opens.
@@ -1082,6 +1083,8 @@ export interface CreateSiteParams {
 	// Telemetry hint for the `studio_site_created` Tracks event. `import`/`sync` are set by the
 	// onboarding flows that create a blank site before populating it.
 	flowType?: TracksSiteCreateFlowType;
+	// Where the deep link that opened Add site was shared, for the same event.
+	ref?: string;
 }
 
 export type BlueprintSource =

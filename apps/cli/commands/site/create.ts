@@ -123,6 +123,7 @@ export type CreateCommandOptions = {
 	skipLogDetails: boolean;
 	flowType?: TracksSiteCreateFlowType;
 	source?: TracksSiteCreateSource;
+	ref?: string;
 };
 
 const SITE_CREATE_FLOW_TYPES: readonly TracksSiteCreateFlowType[] = [
@@ -531,6 +532,7 @@ export async function runCommand(
 				flow_type: options.flowType ?? ( blueprint ? 'blueprint' : 'new' ),
 				// Only a static site import carries `source`; every other create omits it.
 				source: options.flowType === 'static_site_import' ? options.source : undefined,
+				ref: options.ref,
 				php_version: siteDetails.phpVersion,
 				wp_version: getWordPressVersion( sitePath ),
 				custom_domain: !! options.customDomain,
@@ -738,6 +740,7 @@ export async function commandHandler(
 		skipBrowser: !! argv.skipBrowser,
 		skipLogDetails: !! argv.skipLogDetails,
 		flowType: parseFlowType( argv.flowType ),
+		ref: argv.ref && /^[a-z0-9][a-z0-9_-]{0,31}$/.test( argv.ref ) ? argv.ref : undefined,
 	};
 
 	if ( argv.from ) {

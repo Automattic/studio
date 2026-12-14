@@ -160,6 +160,11 @@ export const builder = ( yargs: StudioArgv ) => {
 			type: 'string',
 			hidden: true,
 		} )
+		.option( 'ref', {
+			// Where the deep link that led to this site was shared, for the same event. Hidden.
+			type: 'string',
+			hidden: true,
+		} )
 		.check( ( argv ) => {
 			if ( argv.keepSource && ( ! argv.from || ! isUrl( argv.from ) ) ) {
 				throw new Error( __( '--keep-source requires --from with an HTTP(S) URL' ) );

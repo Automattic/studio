@@ -44,6 +44,8 @@ interface AddSiteContextValue {
 	// What was typed in the setup form, kept while Back shows the starting points.
 	setupDraft?: CreateSiteFormDraft;
 	setSetupDraft: ( draft: CreateSiteFormDraft ) => void;
+	// Where the deep link that opened the dialog was shared, sent with the created site's Tracks event.
+	linkRef?: string;
 	source: SetupSource;
 	// Makes a chosen WordPress folder the source unless another source was picked.
 	adoptFolder: ( folder: SelectedSiteFolder ) => void;

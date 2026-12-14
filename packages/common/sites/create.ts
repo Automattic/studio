@@ -29,6 +29,8 @@ export interface SiteCreateOptions {
 	// Telemetry hint for the `studio_site_created` Tracks event. Not a functional site option — the
 	// CLI infers `blueprint` on its own, so only import/sync/duplicate are threaded through here.
 	flowType?: TracksSiteCreateFlowType;
+	// Where the deep link that led to this site was shared, for the same event.
+	ref?: string;
 }
 
 /**
@@ -79,6 +81,9 @@ export function buildSiteCreateArgs( options: SiteCreateOptions ): {
 	}
 	if ( options.flowType ) {
 		args.push( '--flow-type', options.flowType );
+	}
+	if ( options.ref ) {
+		args.push( '--ref', options.ref );
 	}
 
 	let blueprintTempPath: string | undefined;

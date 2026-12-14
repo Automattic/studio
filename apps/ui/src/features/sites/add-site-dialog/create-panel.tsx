@@ -52,6 +52,7 @@ export function CreatePanel() {
 		placeNewSite,
 		setupDraft,
 		setSetupDraft,
+		linkRef,
 		formActions,
 		isBlueprintValid,
 		source,
@@ -116,6 +117,7 @@ export function CreatePanel() {
 			const site = await createSite.mutateAsync( {
 				...params,
 				...( hasPrompt ? { flowType: 'ai' as const } : {} ),
+				ref: linkRef,
 				...( blueprint ? { blueprint: blueprint.source } : {} ),
 			} );
 			placeNewSite( site.id );

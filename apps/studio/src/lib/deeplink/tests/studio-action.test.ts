@@ -19,12 +19,12 @@ beforeEach( () => {
 	vi.mocked( getMainWindow ).mockResolvedValue( window as never );
 } );
 
-it( 'restores Studio and opens the site creation dialog', async () => {
-	await handleDeeplink( buildStudioActionLink( { action: 'new-site' } ) );
+it( 'restores Studio and opens the site creation dialog with the link ref', async () => {
+	await handleDeeplink( buildStudioActionLink( { action: 'new-site', ref: 'build-card' } ) );
 	expect( window.restore ).toHaveBeenCalled();
 	expect( window.show ).toHaveBeenCalled();
 	expect( window.focus ).toHaveBeenCalled();
-	expect( sendIpcEventToRenderer ).toHaveBeenCalledWith( 'add-site' );
+	expect( sendIpcEventToRenderer ).toHaveBeenCalledWith( 'add-site', { ref: 'build-card' } );
 } );
 
 it( 'passes the selected site identifier to the renderer', async () => {

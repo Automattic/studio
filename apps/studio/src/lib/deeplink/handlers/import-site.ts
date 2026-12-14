@@ -84,7 +84,10 @@ export async function handleImportSite(
 		const name = `${ stem }${ extension }`;
 		const backupPath = path.join( DOWNLOAD_DIR, name );
 		await fs.rename( downloadPath, backupPath );
-		await sendIpcEventToRenderer( 'add-site', { backup: { path: backupPath, name } } );
+		await sendIpcEventToRenderer( 'add-site', {
+			backup: { path: backupPath, name },
+			ref: target.ref,
+		} );
 	} catch ( error ) {
 		console.error( 'Failed to import backup link:', error );
 		await fs.remove( DOWNLOAD_DIR );

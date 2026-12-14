@@ -8,14 +8,15 @@ import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
 
 export interface IpcEvents {
-	'add-site': [ { backup?: { path: string; name: string } } | void ];
+	// `ref` is where the deep link that opened it was shared.
+	'add-site': [ { backup?: { path: string; name: string }; ref?: string } | void ];
 	'new-chat': [ void ];
 	'open-folder': [ void ];
 	'open-site': [ { siteId: string } ];
 	'preview-open-link': [ { guestId: number; url: string } ];
 	'pull-site': [ { remoteSiteId: number } ];
 	// `source` is what the site is created from, when it isn't the Blueprint itself.
-	'add-site-with-blueprint': [ { blueprint: Blueprint; source?: string } ];
+	'add-site-with-blueprint': [ { blueprint: Blueprint; source?: string; ref?: string } ];
 	'ai-credits-purchased': [ void ];
 	'auth-updated': [ { token: StoredAuthToken } | { token: null } ];
 	'site-event': [ SiteEvent ];

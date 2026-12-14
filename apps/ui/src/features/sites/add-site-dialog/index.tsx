@@ -64,6 +64,7 @@ import { isBlueprintFile } from '@/features/sites/blueprint-upload/load-blueprin
 import { useBlueprintUpload } from '@/features/sites/blueprint-upload/use-blueprint-upload';
 import { pendingBackupSlot } from '@/features/sites/pending-backup';
 import { pendingBlueprintSlot } from '@/features/sites/pending-blueprint';
+import { pendingSiteRefSlot } from '@/features/sites/pending-site-ref';
 import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
 import { getUseCases } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
@@ -192,6 +193,7 @@ export function AddSiteDialog() {
 	const [ isBlueprintValid, setIsBlueprintValid ] = useState( true );
 	const [ lastViewed, setLastViewed ] = useState< string >();
 	const [ setupDraft, setSetupDraft ] = useState< CreateSiteFormDraft >();
+	const [ linkRef, setLinkRef ] = useState< string >();
 	const [ connectQuery, setConnectQuery ] = useState( '' );
 	const { source, setSource, adoptFolder, folderResetKey, removeFolder } = useSetupSource();
 	const briefDraftKey = useId();
@@ -222,6 +224,7 @@ export function AddSiteDialog() {
 			setFollowedSite( undefined );
 			setLastViewed( undefined );
 			setSetupDraft( undefined );
+			setLinkRef( undefined );
 			setConnectQuery( '' );
 			setIsBlueprintValid( true );
 		}
@@ -278,6 +281,15 @@ export function AddSiteDialog() {
 		},
 		[ setSource, showSetup, source.type, view.name ]
 	);
+	const pendingRef = useSyncExternalStore(
+		pendingSiteRefSlot.subscribe,
+		pendingSiteRefSlot.getSnapshot
+	);
+	useEffect( () => {
+		if ( ! addSite || ! pendingRef ) return;
+		pendingSiteRefSlot.clear( pendingRef );
+		setLinkRef( pendingRef );
+	}, [ addSite, pendingRef ] );
 	useEffect( () => {
 		if ( ! addSite || ! pendingBlueprint ) return;
 		pendingBlueprintSlot.clear( pendingBlueprint );
@@ -511,6 +523,7 @@ export function AddSiteDialog() {
 		placeNewSite,
 		setupDraft,
 		setSetupDraft,
+		linkRef,
 		source,
 		adoptFolder,
 		folderResetKey,

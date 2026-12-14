@@ -4,6 +4,7 @@ import { openBlueprint } from '@studio/blueprints/node';
 import { isNetworkError } from '@studio/common/lib/network-utils';
 import { __ } from '@wordpress/i18n';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
+import { parseDeeplinkRef } from 'src/lib/deeplink/studio-action-link';
 import { getLogsFilePath } from 'src/logging';
 import { getMainWindow } from 'src/main-window';
 
@@ -30,6 +31,7 @@ export async function handleAddSiteWithBlueprint( urlObject: URL ): Promise< voi
 	const { searchParams } = urlObject;
 	const blueprintUrl = searchParams.get( 'blueprint_url' );
 	const blueprintBase64 = searchParams.get( 'blueprint' );
+	const ref = parseDeeplinkRef( urlObject );
 
 	const mainWindow = await getMainWindow();
 	if ( mainWindow.isMinimized() ) {
@@ -49,12 +51,13 @@ export async function handleAddSiteWithBlueprint( urlObject: URL ): Promise< voi
 			await sendIpcEventToRenderer( 'add-site-with-blueprint', {
 				blueprint: opened.blueprint,
 				source,
+				ref,
 			} );
 		} else {
 			const blueprint = validateBlueprint(
 				JSON.parse( Buffer.from( blueprintBase64 ?? '', 'base64' ).toString( 'utf-8' ) )
 			);
-			await sendIpcEventToRenderer( 'add-site-with-blueprint', { blueprint } );
+			await sendIpcEventToRenderer( 'add-site-with-blueprint', { blueprint, ref } );
 		}
 	} catch ( error ) {
 		console.error( 'Failed to process Blueprint from deeplink:', error );

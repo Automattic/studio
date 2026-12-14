@@ -708,6 +708,7 @@ export async function createSite(
 		adminEmail?: string;
 		noStart?: boolean;
 		flowType?: TracksSiteCreateFlowType;
+		ref?: string;
 	} = {}
 ): Promise< SiteDetails > {
 	const {
@@ -725,6 +726,7 @@ export async function createSite(
 		adminEmail,
 		noStart = false,
 		flowType,
+		ref,
 	} = config;
 
 	const siteId = providedSiteId || crypto.randomUUID();
@@ -756,6 +758,7 @@ export async function createSite(
 			adminEmail,
 			noStart,
 			flowType,
+			ref,
 		} );
 
 		return site;

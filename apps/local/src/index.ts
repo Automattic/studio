@@ -1517,6 +1517,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				adminEmail?: string;
 				skipStart?: boolean;
 				flowType?: TracksSiteCreateFlowType;
+				ref?: string;
 				// A Library slug, an uploaded file or a picked path, or a Blueprint itself.
 				blueprint?: SiteCreateOptions[ 'blueprint' ];
 				// A static site folder or an http(s) URL for `studio create --from`.
@@ -1566,6 +1567,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					adminEmail: body.adminEmail,
 					noStart: body.skipStart,
 					flowType: body.flowType,
+					ref: body.ref,
 					blueprint: staticImportSource ? undefined : body.blueprint,
 					staticImportSource,
 				} );

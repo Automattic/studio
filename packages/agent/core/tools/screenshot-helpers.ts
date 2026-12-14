@@ -53,7 +53,7 @@ export const SCREENSHOT_COLOR_SCHEME_DESCRIPTION =
  * `inspect_design` reports styles under the same prefers-color-scheme mode
  * `take_screenshot` renders.
  */
-export function screenshotPageOptions( colorScheme?: ScreenshotColorScheme ) {
+function screenshotPageOptions( colorScheme?: ScreenshotColorScheme ) {
 	return { reducedMotion: true, ...( colorScheme ? { colorScheme } : {} ) };
 }
 

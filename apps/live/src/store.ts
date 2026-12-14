@@ -36,10 +36,6 @@ export async function kvSet< T >( key: string, value: T ): Promise< void > {
 	await run( 'readwrite', ( store ) => store.put( value, key ) );
 }
 
-export async function kvDelete( key: string ): Promise< void > {
-	await run( 'readwrite', ( store ) => store.delete( key ) );
-}
-
 function range( prefix: string ) {
 	return IDBKeyRange.bound( prefix, `${ prefix }￿` );
 }
@@ -47,10 +43,6 @@ function range( prefix: string ) {
 // Every value whose key starts with `prefix`, in key order.
 export function kvRange< T >( prefix: string ): Promise< T[] > {
 	return run< T[] >( 'readonly', ( store ) => store.getAll( range( prefix ) ) );
-}
-
-export async function kvDeleteRange( prefix: string ): Promise< void > {
-	await run( 'readwrite', ( store ) => store.delete( range( prefix ) ) );
 }
 
 // Read-modify-write for one key. Updates to the same key run one after the other, so callers in

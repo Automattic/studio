@@ -1,8 +1,7 @@
-import { fromBase64, toBase64 } from '@studio/agent/core/bytes';
+import { fromBase64, toBase64 } from '@studio/agent/browser';
 import { summarizeAiSessionEntries } from '@studio/agent/protocol/sessions/summarize-entries';
 import { service, ServiceError } from './service';
 import { kvGet, kvRange, kvSet, kvUpdate } from './store';
-import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
@@ -78,6 +77,7 @@ interface Part {
 	data: string;
 }
 
+type SessionEntry = LoadedAiSession[ 'entries' ][ number ];
 type NewEntry = Omit< SessionEntry, 'id' | 'parentId' | 'timestamp' >;
 
 const chatKey = ( id: string ) => `${ CHAT_PREFIX }${ id }`;

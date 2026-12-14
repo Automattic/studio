@@ -1,14 +1,14 @@
 import { PREVIEW_SHORTCUTS_SCRIPT } from '@studio/common/lib/preview-shortcuts-script';
 import type { LiveSiteAccess } from '@studio/providers';
 
-export const PREVIEW_PLUGIN = 'studio-live-preview/studio-live-preview.php';
+const PREVIEW_PLUGIN = 'studio-live-preview/studio-live-preview.php';
 
 /**
  * The plugin that lets the app show a site beside its chat, signed in: it swaps a one-time token,
  * which only WP-CLI on the server can make, for a session whose cookies the browser keeps for
  * the app alone, and lets the app that asked, and no other page, frame the site.
  */
-export const PREVIEW_PLUGIN_SOURCE = `<?php
+const PREVIEW_PLUGIN_SOURCE = `<?php
 /**
  * Plugin Name: WordPress Studio preview
  * Description: Shows this site in WordPress Studio, beside its chats.

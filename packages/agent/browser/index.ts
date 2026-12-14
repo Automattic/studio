@@ -383,6 +383,7 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 }
 
 export { setPlatform, type AgentPlatform } from '@studio/agent/core/platform';
+export { fromBase64, toBase64 } from '@studio/agent/core/bytes';
 export { posixPath } from '@studio/agent/core/posix-path';
 export { createPageBrowser, type PageBrowser } from '@studio/agent/core/pages';
 export {

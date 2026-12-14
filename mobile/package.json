@@ -33,7 +33,8 @@
 	"scripts": {
 		"start": "expo start",
 		"android": "expo start --android",
-		"ios": "expo start --ios"
+		"ios": "expo start --ios",
+		"test": "vitest run"
 	},
 	"private": true,
 	"overrides": {

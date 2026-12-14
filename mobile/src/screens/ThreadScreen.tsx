@@ -18,21 +18,20 @@ import type { Routes } from '../../App';
 import { sendTurn } from '../lib/a2a';
 import { getCard } from '../lib/agent-card';
 import { basicAuth } from '../lib/auth';
-import { chatIndexFor } from '../lib/chat-index';
-import { getMessages, type Message } from '../lib/conversations';
+import { conversationAccess, getMessages, type Message } from '../lib/conversations';
 import { getCredentials } from '../lib/storage';
 import { SignInAgainError, throwOnWpcomAuthError, wpcomAuthorization } from '../lib/wpcom-account';
 import { space, type } from '../theme';
 import { Action, errorText, Field, Issue, Label, sourceLabel, styles } from '../ui';
 
-const pageSize = 50;
 const markdownRules = { image: () => null }; // Don’t automatically load remote images from a chat.
 
 export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Routes, 'Thread' > ) {
 	const { site, session, firstPrompt } = route.params;
-	const platform = session?.metadata?.platform;
+	const wpcom = 'provider' in site;
+	const pageSize = wpcom ? 100 : 50;
+	const platform = wpcom ? undefined : session?.metadata?.platform;
 	const sessionId = session?.session_id;
-	const origin = 'provider' in site ? undefined : site.origin;
 	const { colors } = useTheme();
 	const headerHeight = useHeaderHeight();
 	const contextId = useRef( route.params.contextId ?? sessionId );
@@ -61,15 +60,15 @@ export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Rou
 
 	const loadPage = useCallback(
 		async ( offset: number, limit: number ) => {
-			if ( ! origin || ! sessionId || request.current ) return;
+			if ( ! sessionId || request.current ) return;
 			const controller = new AbortController();
 			const { signal } = controller;
 			request.current = controller;
 			setLoading( true );
 			setError( undefined );
 			try {
-				const credentials = await getCredentials( origin );
-				const page = await getMessages( { origin, credentials, signal }, sessionId, offset, limit );
+				const access = await conversationAccess( site, signal );
+				const page = await getMessages( access, sessionId, offset, limit );
 				if ( signal.aborted ) return;
 				const newestFirst = page.reverse();
 				setMessages( ( existing ) => {
@@ -87,7 +86,7 @@ export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Rou
 				}
 			}
 		},
-		[ origin, sessionId ]
+		[ site, sessionId ]
 	);
 
 	useEffect( () => {
@@ -97,7 +96,7 @@ export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Rou
 			request.current?.abort();
 			request.current = null;
 		};
-	}, [ loadPage, sessionId, session?.message_count ] );
+	}, [ loadPage, pageSize, sessionId, session?.message_count ] );
 
 	function loadOlder() {
 		if ( ! ready || loading || sending || cursor === 0 ) return;
@@ -114,19 +113,6 @@ export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Rou
 			setSending( true );
 			setError( undefined );
 			const assistantId = randomUUID();
-			const wpcom = 'provider' in site;
-			const index = chatIndexFor( site );
-			let recordedId: string | undefined;
-			let indexWrite: Promise< void > | undefined;
-			let indexFailed = false;
-			function record( id: string ) {
-				if ( signal.aborted || id === recordedId ) return;
-				contextId.current = id;
-				recordedId = id;
-				indexWrite = index.recordActivity?.( id, firstPrompt ?? text ).catch( () => {
-					indexFailed = true;
-				} );
-			}
 			try {
 				let endpoint: string;
 				let getAuthorization: () => string | Promise< string >;
@@ -166,7 +152,9 @@ export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Rou
 					contextId: contextId.current,
 					signal,
 					onHttpError: wpcom ? throwOnWpcomAuthError : undefined,
-					onContext: record,
+					onContext: ( id ) => {
+						if ( ! signal.aborted ) contextId.current = id;
+					},
 					onReply: ( content ) => {
 						if ( signal.aborted || ! content ) return;
 						setMessages( ( existing ) => [
@@ -175,9 +163,6 @@ export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Rou
 						] );
 					},
 				} );
-				if ( contextId.current ) record( contextId.current );
-				await indexWrite;
-				if ( indexFailed ) throw new Error( 'Could not save this chat to the device’s chat list.' );
 			} catch ( err ) {
 				if ( ! signal.aborted ) setError( err );
 			} finally {
@@ -187,7 +172,7 @@ export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Rou
 				}
 			}
 		},
-		[ firstPrompt, platform, ready, site ]
+		[ platform, ready, site, wpcom ]
 	);
 
 	useEffect( () => {
@@ -200,7 +185,6 @@ export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Rou
 		return () => clearTimeout( timer );
 	}, [ send ] );
 
-	const wpcom = 'provider' in site;
 	const needsSignIn = error instanceof SignInAgainError;
 
 	return (
@@ -228,7 +212,7 @@ export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Rou
 						onEndReachedThreshold={ 0.25 }
 						keyboardShouldPersistTaps="handled"
 						ListFooterComponent={
-							wpcom ? undefined : loading ? (
+							loading ? (
 								<ActivityIndicator />
 							) : cursor > 0 ? (
 								<Button title="Load older messages" onPress={ loadOlder } disabled={ sending } />
@@ -266,9 +250,6 @@ export function ThreadScreen( { route, navigation }: NativeStackScreenProps< Rou
 					/>
 				) }
 				<View style={ [ styles.padded, { backgroundColor: colors.card } ] }>
-					{ wpcom && route.params.contextId && (
-						<Label>Earlier messages stay with the site's agent</Label>
-					) }
 					{ !! error && <Issue text={ errorText( error ) } /> }
 					{ sending && <ActivityIndicator accessibilityLabel="Agent is replying" /> }
 					{ needsSignIn ? (

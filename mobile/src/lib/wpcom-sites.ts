@@ -23,6 +23,10 @@ export type WpcomSite = {
 	agent?: { endpoint: string; name: string; iconUrl?: string };
 };
 
+export function wpcomSiteAgentEndpoint( siteId: number ) {
+	return `${ wpcomApi }/wpcom/v2/sites/${ siteId }/ai/agent/site-agent`;
+}
+
 function webUrl( input?: string | null ) {
 	try {
 		const url = new URL( input ?? '' );
@@ -50,7 +54,7 @@ export function parseWpcomSites( value: unknown, accountId: number ): WpcomSite[
 				iconUrl: ( webUrl( site.icon?.img ) ?? webUrl( site.icon?.ico ) )?.href,
 				agent: site.site_agent
 					? {
-							endpoint: `${ wpcomApi }/wpcom/v2/sites/${ site.ID }/ai/agent/site-agent`,
+							endpoint: wpcomSiteAgentEndpoint( site.ID ),
 							name: site.site_agent_name?.trim() || 'Site agent',
 							iconUrl: webUrl( site.site_agent_icon )?.href,
 					  }

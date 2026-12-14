@@ -7,7 +7,7 @@ import type { Routes } from '../../App';
 import { getCard, type AgentCard } from '../lib/agent-card';
 import { chatIndexFor, chatTitle, type ChatRow } from '../lib/chat-index';
 import { removeSite } from '../lib/storage';
-import { SignInAgainError, wpcomAuthorization } from '../lib/wpcom-account';
+import { SignInAgainError } from '../lib/wpcom-account';
 import { Action, AgentIcon, errorText, Field, Issue, Label, sourceLabel, styles } from '../ui';
 
 function relativeTime( value: string ) {
@@ -43,7 +43,6 @@ export function SiteScreen( { route, navigation }: NativeStackScreenProps< Route
 		try {
 			if ( 'provider' in site ) {
 				if ( ! site.agent ) return;
-				await wpcomAuthorization( site.accountId );
 			} else {
 				const result = await getCard( site, signal );
 				if ( signal.aborted ) return;
@@ -102,7 +101,7 @@ export function SiteScreen( { route, navigation }: NativeStackScreenProps< Route
 		<SafeAreaView edges={ [ 'bottom', 'left', 'right' ] } style={ styles.page }>
 			<FlatList
 				data={ chats }
-				keyExtractor={ ( { contextId } ) => contextId }
+				keyExtractor={ ( { session } ) => session.session_id }
 				refreshing={ loading }
 				onRefresh={ refresh }
 				keyboardShouldPersistTaps="handled"
@@ -191,10 +190,7 @@ export function SiteScreen( { route, navigation }: NativeStackScreenProps< Route
 								{ title || 'Chat' }
 							</Label>
 							<Label>
-								{ [
-									session && sourceLabel( session.metadata?.platform ),
-									relativeTime( lastActivity ),
-								]
+								{ [ sourceLabel( session.metadata?.platform ), relativeTime( lastActivity ) ]
 									.filter( Boolean )
 									.join( ' · ' ) }
 							</Label>

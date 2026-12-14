@@ -23,12 +23,10 @@ Self-hosted agent cards and endpoints must be on the same origin. Explicit `http
 
 Select a site and use the **New chat** composer. Replies stream over A2A and render as Markdown. Sites without an agent are listed, but have no composer.
 
-- **WordPress.com:** The agent retains history under the A2A context ID. The device keeps only a per-account, per-site chat index in AsyncStorage: context IDs, titles made from the first prompt, and last-activity timestamps. Reopening a chat starts with an empty view and continues the original context. The app doesn’t store transcripts.
-- **Self-hosted:** Chats and messages are listed from the site’s Agents API. You can continue app chats, while chats recorded from other platforms are read-only here.
+For both WordPress.com and self-hosted sites, the app reads the chat list and message history from the site. Saved chats appear on refresh, and reopening one loads its history. The app doesn’t store transcripts or a chat index on the device. On self-hosted sites, chats recorded from other platforms are read-only here.
 
 ## Open questions
 
-- Can WordPress.com provide a server-side listing for site-agent chats so the list follows users across devices?
 - How should push notifications for agent replies work?
 - How should Spacefast sites appear and connect?
 - How should shared channels and threads work? See [Automattic/agents-api#626](https://github.com/Automattic/agents-api/issues/626).

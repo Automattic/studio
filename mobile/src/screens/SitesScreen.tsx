@@ -6,7 +6,7 @@ import { Pressable, SectionList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Routes } from '../../App';
 import type { SelfHostedSite } from '../lib/agent-card';
-import type { Site } from '../lib/chat-index';
+import type { Site } from '../lib/conversations';
 import { loadSites } from '../lib/storage';
 import {
 	fetchWpcomSites,

@@ -44,6 +44,9 @@ function nowIso(): string {
 	return new Date().toISOString();
 }
 
+// The progress entry a turn shows while it connects to its live site.
+const CONNECTING_ENTRY_ID = 'site-connecting';
+
 // Optimistic entry id; the next refetch replaces it with the disk-backed one.
 function shortEntryId(): string {
 	return Math.random().toString( 36 ).slice( 2, 10 );
@@ -445,6 +448,26 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 										data: { ...event.prompt, inputId: event.id },
 								  } as SessionEntry )
 						);
+					return;
+				case 'site.connecting':
+					// Until the turn has reached its live site, the turn says it is connecting rather
+					// than working: the progress a turn shows until something replaces it.
+					updateCache( payload.sessionId, ( entries ) => {
+						const others = entries.filter( ( entry ) => entry.id !== CONNECTING_ENTRY_ID );
+						return event.connecting
+							? [
+									...others,
+									{
+										type: 'custom',
+										id: CONNECTING_ENTRY_ID,
+										parentId: null,
+										timestamp: event.timestamp,
+										customType: 'studio.tool_progress',
+										data: { message: __( 'Connecting' ) },
+									} as SessionEntry,
+							  ]
+							: others;
+					} );
 					return;
 				case 'chat.artifact':
 					updateCache( payload.sessionId, ( entries ) => [

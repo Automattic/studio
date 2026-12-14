@@ -12,6 +12,7 @@ import { readWapuuScore, writeWapuuScore } from '../wapuu-score-storage';
 import {
 	isSupportedServerVersion,
 	supportsBlueprintPrefetch,
+	supportsLiveSiteConnect,
 	supportsMessageReplies,
 	supportsProviderConnectCancellation,
 	supportsUserSkills,
@@ -257,6 +258,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
 	let canPrefetchBlueprintPackages = true;
+	let canConnectLiveSites = true;
 	const branchSession: NonNullable< Connector[ 'branchSession' ] > = ( sessionId, entryId ) =>
 		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
 			method: 'POST',
@@ -336,6 +338,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				capabilities.skillEditing = supportsUserSkills( version );
 				capabilities.messageReplies = supportsMessageReplies( version );
 				canPrefetchBlueprintPackages = supportsBlueprintPrefetch( version );
+				canConnectLiveSites = supportsLiveSiteConnect( version );
 				capabilities.providerConnectCancellation = supportsProviderConnectCancellation( version );
 				capabilities.interactiveTour = server.features?.walkthroughEnrollment === true;
 				// A remote server may sleep once nobody uses it, and an open stream would reconnect, and
@@ -1244,6 +1247,16 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 		async openSiteDebugLog( siteId ) {
 			await api( `/sites/${ encodeURIComponent( siteId ) }/debug-log/open`, { method: 'POST' } );
+		},
+
+		connectLiveSite( remoteSite ) {
+			if ( ! canConnectLiveSites ) {
+				return;
+			}
+			void api< void >( '/live-sites/connect', {
+				method: 'POST',
+				body: JSON.stringify( { remoteSite } ),
+			} ).catch( () => undefined );
 		},
 
 		prefetchBlueprintPackages( blueprint ) {

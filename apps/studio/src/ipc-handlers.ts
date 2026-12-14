@@ -244,6 +244,7 @@ export {
 export {
 	getSitePublishStatus,
 	cancelSyncOperation,
+	connectLiveSite,
 	getSiteCreationVisibility,
 	getSiteVisibility,
 	setSiteVisibility,

@@ -857,6 +857,56 @@ describe( 'Studio workspace', () => {
 		await waitFor( () => expect( access ).toHaveTextContent( 'Everyone' ) );
 	} );
 
+	it( 'connects to a live site when its chat opens, and again when the window comes back later', async () => {
+		const { connector } = setup( {
+			...withRemoteSite( [ liveChat ] ),
+			path: '/sessions/live-chat',
+		} );
+		await waitFor( () =>
+			expect( connector.connectLiveSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom:123' )
+		);
+		act( () => void window.dispatchEvent( new Event( 'focus' ) ) );
+		expect( connector.connectLiveSite ).toHaveBeenCalledOnce();
+		const later = Date.now() + 61_000;
+		const now = vi.spyOn( Date, 'now' ).mockReturnValue( later );
+		try {
+			act( () => void window.dispatchEvent( new Event( 'focus' ) ) );
+		} finally {
+			now.mockRestore();
+		}
+		expect( connector.connectLiveSite ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it( 'doesn’t connect to a live site its chat can’t work on over SSH', async () => {
+		const { connector } = setup( {
+			...withRemoteSite( [ liveChat ], 'Live site', undefined, false, false ),
+			path: '/sessions/live-chat',
+		} );
+		await findComposer();
+		expect( connector.connectLiveSite ).not.toHaveBeenCalled();
+	} );
+
+	it( 'says a turn is connecting until it reaches the live site, then working', async () => {
+		const chatWithPrompt = chat( liveChat.summary, [ prompt( 'Change the title' ) ] );
+		const { connector } = setup( {
+			...withRemoteSite( [ chatWithPrompt ] ),
+			path: '/sessions/live-chat',
+		} );
+		await findComposer();
+		const timestamp = new Date().toISOString();
+		const emit = ( event: Parameters< typeof connector.emit< 'onAgentEvent' > >[ 1 ][ 'event' ] ) =>
+			connector.emit( 'onAgentEvent', { sessionId: 'live-chat', runId: 'run', event } );
+		act( () => {
+			emit( { type: 'run.started', timestamp } );
+			emit( { type: 'site.connecting', timestamp, connecting: true } );
+		} );
+		expect( await screen.findByText( 'Connecting' ) ).toHaveClass( 'studio-shimmer' );
+		expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument();
+		act( () => emit( { type: 'site.connecting', timestamp, connecting: false } ) );
+		expect( await screen.findByText( 'Working' ) ).toBeVisible();
+		expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'omits visibility controls for a Pressable site', async () => {
 		const liveSite = withRemoteSite( [ liveChat ], 'Pressable site', undefined, true );
 		const { connector, user } = setup( { ...liveSite, path: '/sessions/live-chat' } );

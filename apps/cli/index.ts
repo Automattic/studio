@@ -155,11 +155,13 @@ export async function main() {
 	const studioCodeCommandBuilder = async ( aiYargs: StudioArgv ) => {
 		const [
 			{ registerCommand: registerAiCommand },
+			{ registerCommand: registerAiConnectCommand },
 			{ setSshAgentHost },
 			{ getSavedRemoteSites },
 			{ getKeychain },
 		] = await Promise.all( [
 			import( 'cli/commands/ai' ),
+			import( 'cli/commands/ai/connect' ),
 			import( '@studio/providers/services' ),
 			import( '@studio/common/lib/remote-sites' ),
 			import( '@studio/common/lib/keychain' ),
@@ -170,6 +172,7 @@ export async function main() {
 			getKeychain,
 		} );
 		registerAiCommand( aiYargs );
+		registerAiConnectCommand( aiYargs );
 		aiYargs.command(
 			'sessions',
 			__( 'List, resume, and delete code sessions' ),

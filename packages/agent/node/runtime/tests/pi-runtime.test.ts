@@ -371,13 +371,18 @@ describe( 'pi runtime', () => {
 			files: {} as LiveSiteAccess[ 'files' ],
 			close: vi.fn( async () => undefined ),
 		};
-		const openLiveSite = vi.fn( async () => live );
+		const steps: string[] = [];
+		const openLiveSite = vi.fn( async () => {
+			steps.push( 'open' );
+			return live;
+		} );
 		host.openLiveSite = openLiveSite;
 		try {
 			await runRuntime( {
 				prompt: 'hello',
 				model: 'fast',
 				session: newSession(),
+				onConnecting: ( connecting ) => steps.push( connecting ? 'connecting' : 'connected' ),
 				activeSite: {
 					id: 'ssh:deploy@example.com:/var/www',
 					name: 'Blog',
@@ -395,6 +400,8 @@ describe( 'pi runtime', () => {
 			( mocks.createdSessions[ 0 ].options.customTools ?? [] ) as { name: string }[]
 		 ).map( ( tool ) => tool.name );
 		expect( openLiveSite ).toHaveBeenCalledWith( 'ssh:deploy@example.com:/var/www' );
+		// The turn says it is connecting only while it opens the site, before the agent starts.
+		expect( steps ).toEqual( [ 'connecting', 'open', 'connected' ] );
 		expect( toolNames ).toEqual( expect.arrayContaining( [ 'Read', 'Write', 'Edit', 'Grep' ] ) );
 		expect( toolNames ).not.toContain( 'Bash' );
 		expect( live.close ).toHaveBeenCalled();

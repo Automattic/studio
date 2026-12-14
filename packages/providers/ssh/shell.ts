@@ -38,7 +38,7 @@ export function requireSingleSite( site: SshConnection ): void {
  * unless the site's folder holds it, where the web server might serve them. WP Engine deletes what a
  * session writes outside the site's folder, and keeps `_wpeprivate` in it off the web.
  */
-export function studioBase( sitePath: string ): string {
+function studioBase( sitePath: string ): string {
 	return `root=$(cd ${ shellQuote( sitePath ) } && pwd -P)
 home=$(cd ~ && pwd -P)
 if [ -d "$root/_wpeprivate" ] && [ -w "$root/_wpeprivate" ]; then base=$root/_wpeprivate
@@ -102,7 +102,8 @@ function sshArgs(
 		compress = false,
 		control,
 		master = false,
-	}: ConnectOptions & { compress?: boolean }
+		persist = 300,
+	}: ConnectOptions & { compress?: boolean; persist?: number }
 ): string[] {
 	// Without a terminal or prompts, a key ssh can't use fails instead of waiting.
 	const options = [
@@ -125,8 +126,9 @@ function sshArgs(
 		...( control
 			? [ `ControlPath=${ control }`, `ControlMaster=${ master ? 'yes' : 'no' }` ]
 			: [] ),
-		// A master left behind, by a crash, closes once it has been idle for 5 minutes.
-		...( master ? [ 'ControlPersist=300' ] : [] ),
+		// A master closes once it has been idle for `persist` seconds: one a crash left behind, or
+		// one kept for the next turn of a chat.
+		...( master ? [ `ControlPersist=${ persist }` ] : [] ),
 	];
 	return [
 		'-T',
@@ -353,7 +355,8 @@ export async function runSsh(
 async function openShared(
 	target: SshHost,
 	acceptNewHostKey: boolean,
-	control = path.join( os.tmpdir(), `studio-ssh-${ randomBytes( 6 ).toString( 'hex' ) }` )
+	control = path.join( os.tmpdir(), `studio-ssh-${ randomBytes( 6 ).toString( 'hex' ) }` ),
+	persist?: number
 ): Promise< string | undefined > {
 	if ( process.platform === 'win32' ) {
 		return undefined;
@@ -365,6 +368,7 @@ async function openShared(
 				acceptNewHostKey,
 				control,
 				master: true,
+				persist,
 			} ),
 			{ stdio: [ 'ignore', 'ignore', 'pipe' ] }
 		);
@@ -417,9 +421,12 @@ async function keptConnectionsFolder(): Promise< string | undefined > {
 	return own ? folder : undefined;
 }
 
+// How long a kept connection waits for the next turn.
+const KEPT_IDLE_SECONDS = 600;
+
 /**
  * A master connection to the server that outlives the process, so the next process to reach the
- * same server, such as the next turn of a chat, skips signing in. It closes once idle for 5 minutes
+ * same server, such as the next turn of a chat, skips signing in. It closes once idle for 10 minutes
  * (`ControlPersist`). Two processes that open it at once each sign in, and the later one is kept.
  */
 async function openKept(
@@ -440,7 +447,7 @@ async function openKept(
 	}
 	// A master that ended without removing its socket, which would keep a new one from listening.
 	await rm( control, { force: true } );
-	return openShared( target, acceptNewHostKey, control );
+	return openShared( target, acceptNewHostKey, control, KEPT_IDLE_SECONDS );
 }
 
 export interface Ssh {

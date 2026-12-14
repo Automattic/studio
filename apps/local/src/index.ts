@@ -177,6 +177,7 @@ import {
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefetch';
+import { connectLiveSite } from '@studio/common/sites/live-connection';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
@@ -1760,6 +1761,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			res.json( { path: dest } );
 		} )
 	);
+
+	// Opens a live site's connection ahead of a chat turn; answers before it is open.
+	api.post( '/live-sites/connect', ( req: Request, res: Response ) => {
+		const remoteSite: unknown = req.body?.remoteSite;
+		if ( typeof remoteSite !== 'string' || ! remoteSite.includes( ':' ) ) {
+			res.status( 400 ).json( { error: 'A remote site is required' } );
+			return;
+		}
+		void connectLiveSite( execute, remoteSite ).catch( () => undefined );
+		res.status( 204 ).end();
+	} );
 
 	// Starts downloading the plugins and themes a Blueprint installs; answers before they are in.
 	api.post( '/blueprints/prefetch', ( req: Request, res: Response ) => {

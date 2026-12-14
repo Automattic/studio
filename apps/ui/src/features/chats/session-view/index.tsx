@@ -69,6 +69,7 @@ import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
+import { useConnectLiveSite } from './use-connect-live-site';
 import { useMarkChatRead } from './use-mark-chat-read';
 import { useSendSiteDraft } from './use-send-site-draft';
 import { useStartSiteChat } from './use-start-site-chat';
@@ -327,6 +328,13 @@ function SessionViewContent( {
 
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	useMarkChatRead( sessionId, data?.summary, hasActiveRun );
+	// Studio Code works on the site's server; a site's own agent needs no connection from here.
+	useConnectLiveSite(
+		effectiveEnvironment === 'live' && ! siteAgent && ! ownerSite?.liveIssue
+			? ownerSite?.id
+			: undefined,
+		hasActiveRun
+	);
 
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
 	const { mutate: startSite } = useStartSite();

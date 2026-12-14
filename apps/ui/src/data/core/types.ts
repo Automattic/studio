@@ -751,6 +751,11 @@ export interface Connector {
 	// downloads them during the site creation, as before.
 	prefetchBlueprintPackages?( blueprint: Blueprint ): void;
 
+	// Opens a live site's connection (`remoteSite` as `<provider>:<id>`) when its chat opens or
+	// regains focus, so the next turn starts without signing in. Fire and forget; a host without it
+	// connects when the turn starts, as before.
+	connectLiveSite?( remoteSite: string ): void;
+
 	// Analytics — record a Tracks event. The desktop wrapper attaches the surface
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.
 	trackEvent( eventName: TracksEventName, props?: TracksProps, siteId?: string ): Promise< void >;

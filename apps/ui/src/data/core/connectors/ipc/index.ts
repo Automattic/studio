@@ -909,6 +909,9 @@ export function createIpcConnector(): Connector {
 			ipcApi.openLocalPath( logPath );
 		},
 
+		connectLiveSite( remoteSite ) {
+			void ipcApi.connectLiveSite( remoteSite ).catch( () => undefined );
+		},
 		prefetchBlueprintPackages( blueprint ) {
 			ipcApi.prefetchBlueprintPackages( blueprint );
 		},

@@ -150,15 +150,16 @@ ${ chained }
  * the request to `openBasedir` when that is non-empty, and forces WordPress to
  * serve from the local URL. Returns the path to use as auto_prepend_file. For
  * imported sites it chains to reprint's own runtime.php, which runs jailed.
+ * Each site has one, rewritten on every start, once the previous workers have stopped.
  */
 export function writeSiteUrlPrependFile(
+	siteId: string,
 	siteUrl: string,
 	originalAutoPrependFile?: string,
 	openBasedir: string[] = []
 ): string {
-	const dir = fs.mkdtempSync(
-		path.join( getFullyResolvedTmpDirPath(), 'studio-siteurl-prepend-' )
-	);
+	const dir = path.join( getFullyResolvedTmpDirPath(), `studio-siteurl-prepend-${ siteId }` );
+	fs.mkdirSync( dir, { recursive: true } );
 	const prependPath = path.join( dir, 'prepend.php' );
 	fs.writeFileSync(
 		prependPath,

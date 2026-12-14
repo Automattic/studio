@@ -108,7 +108,7 @@ describe( 'Site directory open_basedir jail', { tags: [ 'e2e' ] }, () => {
 
 	it( 'jails every request while keeping the realpath cache on', async () => {
 		const baseUrl = await startWorker( {
-			autoPrependFile: writeSiteUrlPrependFile( 'http://localhost', undefined, allowlist ),
+			autoPrependFile: writeSiteUrlPrependFile( 'open-basedir-e2e', 'http://localhost', undefined, allowlist ),
 		} );
 
 		for ( let attempt = 0; attempt < 2; attempt++ ) {
@@ -132,7 +132,7 @@ describe( 'Site directory open_basedir jail', { tags: [ 'e2e' ] }, () => {
 	it( 'refuses to serve when ini_set cannot set the jail', async () => {
 		// A startup open_basedir that leaves out the site makes the prepend's ini_set fail,
 		// since a running request may only narrow it.
-		const autoPrependFile = writeSiteUrlPrependFile( 'http://localhost', undefined, allowlist );
+		const autoPrependFile = writeSiteUrlPrependFile( 'open-basedir-e2e', 'http://localhost', undefined, allowlist );
 		const startupOpenBasedir = [ path.dirname( autoPrependFile ), path.dirname( routerPath ) ];
 		const baseUrl = await startWorker( {
 			autoPrependFile,

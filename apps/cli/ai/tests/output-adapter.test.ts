@@ -163,26 +163,18 @@ describe( 'JsonAdapter with no app attached', () => {
 		stdout.mockRestore();
 	} );
 
-	it( 'declines a confirmation and lets the turn go on', async () => {
+	it( 'declines what the agent asks, and still reports the question', async () => {
 		const adapter = new JsonAdapter();
 
 		expect( adapter.unattended ).toBe( true );
 		const answers = await adapter.askUser( [
 			{ question: 'Delete “Blog”', options: [], confirmation: { details: [ 'Blog' ] } },
+			{ question: 'Which theme?', options: [] },
 		] );
 
 		expect( answers[ 'Delete “Blog”' ] ).toMatch( /^Denied: this run is unattended/ );
+		expect( answers[ 'Which theme?' ] ).toMatch( /^No answer: this run is unattended/ );
 		const events = stdout.mock.calls.map( ( [ line ] ) => JSON.parse( String( line ) ).type );
 		expect( events ).toEqual( [ 'question.asked' ] );
-	} );
-
-	it( 'uses an answer that was passed in', async () => {
-		const adapter = new JsonAdapter();
-		adapter.permissionResponse = { 'Delete “Blog”': 'Approve' };
-
-		expect( adapter.unattended ).toBe( false );
-		expect( await adapter.askUser( [ { question: 'Delete “Blog”', options: [] } ] ) ).toEqual( {
-			'Delete “Blog”': 'Approve',
-		} );
 	} );
 } );

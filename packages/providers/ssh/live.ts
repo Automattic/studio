@@ -24,37 +24,19 @@ function isInside( folder: string, file: string ): boolean {
 	return ! relative.startsWith( '..' ) && ! posix.isAbsolute( relative );
 }
 
-/** `a.{b,c{d,e}}` as `a.b`, `a.cd`, `a.ce`. */
+/** `a.{b,c{d,e}}` as `a.b`, `a.cd`, `a.ce`, expanding the innermost group first. */
 export function expandBraces( glob: string ): string[] {
-	const open = glob.indexOf( '{' );
-	if ( open < 0 ) {
+	const group = /\{([^{}]*,[^{}]*)\}/.exec( glob );
+	if ( ! group ) {
 		return [ glob ];
 	}
-	let depth = 0;
-	let close = -1;
-	const cuts = [ open ];
-	for ( let index = open; index < glob.length && close < 0; index++ ) {
-		if ( glob[ index ] === '{' ) {
-			depth++;
-		} else if ( glob[ index ] === '}' && --depth === 0 ) {
-			close = index;
-		} else if ( glob[ index ] === ',' && depth === 1 ) {
-			cuts.push( index );
-		}
-	}
-	if ( close < 0 ) {
-		return [ glob ];
-	}
-	cuts.push( close );
-	const head = glob.slice( 0, open );
-	const tails = expandBraces( glob.slice( close + 1 ) );
-	return cuts
-		.slice( 1 )
-		.flatMap( ( end, index ) =>
-			expandBraces( glob.slice( cuts[ index ] + 1, end ) ).flatMap( ( middle ) =>
-				tails.map( ( tail ) => head + middle + tail )
-			)
-		);
+	const [ head, tail ] = [
+		glob.slice( 0, group.index ),
+		glob.slice( group.index + group[ 0 ].length ),
+	];
+	return [
+		...new Set( group[ 1 ].split( ',' ).flatMap( ( part ) => expandBraces( head + part + tail ) ) ),
+	];
 }
 
 // WordPress's own files, which its updates replace, and its config.

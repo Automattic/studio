@@ -913,6 +913,8 @@ export interface Connector {
 	getTourProgress(): Promise< TourProgress >;
 	updateTourProgress( patch: TourProgress ): Promise< void >;
 
+	onShowWhatsNew( listener: () => void ): () => void;
+
 	// Fires when the user picks Help ▸ Take a tour in the application menu
 	// (desktop only). No-ops where there's no OS menu.
 	onReplayTour( listener: () => void ): () => void;
@@ -947,6 +949,7 @@ export type AppUpdateStatus = (
 };
 
 export interface TourProgress {
+	whatsNewSeenVersion?: number;
 	step?: OnboardingHints[ 'walkthroughStep' ];
 	pause?: OnboardingHints[ 'walkthroughPause' ];
 	gallery?: OnboardingHints[ 'walkthroughGallery' ];

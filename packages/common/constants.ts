@@ -74,3 +74,6 @@ export const ARCHIVER_OPTIONS = {
 
 // Shared so the desktop and the local server can't drift on the path.
 export const DEBUG_LOG_RELATIVE_PATH = 'wp-content/debug.log';
+
+// Increase only when publishing a new set of highlights in whats-new.tsx.
+export const WHATS_NEW_VERSION = 20601;

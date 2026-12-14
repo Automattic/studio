@@ -12,6 +12,7 @@ export function fromBase64( text: string ): Uint8Array {
 	return Uint8Array.from( atob( text ), ( char ) => char.charCodeAt( 0 ) );
 }
 
+// As UTF-8, keeping a byte order mark, as a Node Buffer's `toString` does.
 export function toText( bytes: Uint8Array ): string {
-	return new TextDecoder().decode( bytes );
+	return new TextDecoder( 'utf-8', { ignoreBOM: true } ).decode( bytes );
 }

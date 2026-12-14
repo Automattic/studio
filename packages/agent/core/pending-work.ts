@@ -1,6 +1,5 @@
 import type { StudioToolResultDetails } from './tools/define-tool';
 import type { AgentToolResult } from '@earendil-works/pi-agent-core';
-import type { SessionManager } from '@earendil-works/pi-coding-agent';
 
 // Work tools leave running after they return (see ToolResult.pending), so
 // that what it reports reaches the agent with the next tool result.
@@ -79,9 +78,9 @@ export async function runWithPendingWork<
 
 // Kept per chat session, so what background work reports reaches the agent in
 // this turn or a later one.
-const pendingWorkBySession = new WeakMap< SessionManager, PendingWork >();
+const pendingWorkBySession = new WeakMap< object, PendingWork >();
 
-export function getPendingWork( session: SessionManager ): PendingWork {
+export function getPendingWork( session: object ): PendingWork {
 	let pendingWork = pendingWorkBySession.get( session );
 	if ( ! pendingWork ) {
 		pendingWork = new PendingWork();

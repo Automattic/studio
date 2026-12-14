@@ -5,38 +5,17 @@
 	"%1$dh %2$dm": [
 		"%1$d시간 %2$d분"
 	],
-	"%1$s (did you mean %2$s?)": [
-		"%1$s(%2$s을(를) 의미하셨나요?)"
-	],
 	"%1$s can’t be added this way: %2$s.": [
 		"%1$s은(는) 이 방법으로 추가할 수 없습니다. %2$s."
-	],
-	"%1$s credits for %2$s": [
-		"%2$s에 크레딧 %1$s개"
 	],
 	"%1$s is now the primary domain of %2$s.": [
 		"이제 %1$s이(가) %2$s의 기본 도메인입니다."
 	],
-	"%1$s is now using port %2$d. Try again.": [
-		"이제 %1$s이(가) 포트 %2$d을(를) 사용 중입니다. 다시 시도하세요."
-	],
 	"%1$s is outside the site’s folder (%2$s) and the drafts folder (%3$s).": [
 		"%1$s은(는) 사이트 폴더(%2$s)와 임시글 폴더(%3$s) 밖에 있습니다."
 	],
-	"%1$s is using port %2$d": [
-		"%1$s이(가) 포트 %2$d 사용 중"
-	],
-	"%1$s is using port %2$d, which Studio needs for custom domains. Quit it and try again, or turn off the custom domain to use localhost": [
-		"스튜디오에서 사용자 정의 도메인에 필요한 포트 %2$d을(를) %1$s이(가) 사용 중입니다. 종료한 후 다시 시도하거나 사용자 정의 도메인을 끄고 localhost를 사용하세요"
-	],
-	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
-		"이 사이트에 필요한 포트 %2$d을(를) %1$s이(가) 사용 중입니다. 종료한 후 다시 시도하세요"
-	],
 	"%1$s isn’t available (%2$s).": [
 		"%1$s은(는) 사용할 수 없습니다(%2$s)."
-	],
-	"%1$s of monthly limit left (resets on %2$s)": [
-		"월간 한도 중 %1$s 남음(%2$s에 초기화)"
 	],
 	"%1$s screenshot %2$d": [
 		"%1$s 스크린샷 %2$d"
@@ -59,9 +38,6 @@
 	"%d image": [
 		"이미지 %d개"
 	],
-	"%d queued message": [
-		"대기 중인 메시지 %d개"
-	],
 	"%s (optional):": [
 		"%s(선택 사항):"
 	],
@@ -76,18 +52,6 @@
 	],
 	"%s credit": [
 		"%s 크레딧"
-	],
-	"%s credit left": [
-		"크레딧 %s개 남음"
-	],
-	"%s credit remaining": [
-		"남은 크레딧 %s개"
-	],
-	"%s free credit left": [
-		"무료 크레딧 %s개 남음"
-	],
-	"%s free left": [
-		"무료 제공량 %s 남음"
 	],
 	"%s is already registered. How do you want to add it?": [
 		"%s은(는) 이미 등록되어 있습니다. 어떻게 추가할까요?"
@@ -113,17 +77,11 @@
 	"%s models": [
 		"%s 모델"
 	],
-	"%s needs Jetpack Backup to receive a push. Add a Jetpack plan that includes Backup (VaultPress Backup, Jetpack Security or Jetpack Complete) to the site, then try again.": [
-		"푸시를 받으려면 %s에 Jetpack Backup이 필요합니다. Backup이 포함된 젯팩 요금제(VaultPress Backup, Jetpack Security 또는 Jetpack Complete)를 사이트에 추가한 후 다시 시도하세요."
-	],
 	"%s of monthly limit left": [
 		"월간 한도 중 %s 남음"
 	],
 	"%s on disk": [
 		"디스크 사용량 %s"
-	],
-	"%s purchased credit left": [
-		"구매한 크레딧 %s개 남음"
 	],
 	"%s restored": [
 		"%s 복원됨"
@@ -149,17 +107,11 @@
 	"/queue manage": [
 		"/queue 관리"
 	],
-	"A blank WordPress site, ready to become whatever you have in mind. Already have a site? Connect it or import a backup.": [
-		"무엇이든 될 수 있는 빈 워드프레스 사이트입니다. 이미 사이트가 있나요? 사이트를 연결하거나 백업을 가져오세요."
-	],
 	"A checkpoint saves the site’s files and database, so you can restore them later.": [
 		"체크포인트는 나중에 복원할 수 있도록 사이트의 파일과 데이터베이스를 저장합니다."
 	],
 	"A domain needs at least two nameservers.": [
 		"도메인에는 네임서버가 두 개 이상 필요합니다."
-	],
-	"A section with this name already exists.": [
-		"이 이름의 섹션이 이미 있습니다."
 	],
 	"A supported WordPress.com plan is required.": [
 		"지원되는 워드프레스닷컴 요금제가 필요합니다."
@@ -176,9 +128,6 @@
 	"AI credits earned": [
 		"획득한 AI 크레딧"
 	],
-	"AI is unavailable right now": [
-		"지금은 AI를 사용할 수 없음"
-	],
 	"API key": [
 		"API 키"
 	],
@@ -187,9 +136,6 @@
 	],
 	"Accent color": [
 		"강조 색상"
-	],
-	"Across all sites": [
-		"모든 사이트"
 	],
 	"Activate": [
 		"활성화"
@@ -239,9 +185,6 @@
 	"Add a payment method": [
 		"결제 수단 추가"
 	],
-	"Add a skill here or place its folder in ~/.studio/skills.": [
-		"여기에서 스킬을 추가하거나 스킬 폴더를 ~/.studio/skills에 넣으세요."
-	],
 	"Add anything else you’d like to change, then send your message.": [
 		"변경하고 싶은 다른 내용을 추가한 다음 메시지를 보내세요."
 	],
@@ -275,9 +218,6 @@
 	"Agents": [
 		"에이전트"
 	],
-	"Agents use these skills in any site’s chat.": [
-		"에이전트는 모든 사이트의 채팅에서 이 스킬을 사용합니다."
-	],
 	"All available model providers are connected.": [
 		"사용 가능한 모든 모델 제공업체가 연결되었습니다."
 	],
@@ -287,14 +227,8 @@
 	"Allow multiple sites to stay expanded": [
 		"여러 사이트를 펼친 상태로 유지 허용"
 	],
-	"Annotate changes": [
-		"변경 사항에 주석 달기"
-	],
 	"Annotation tools": [
 		"주석 도구"
-	],
-	"Annotations stay in the composer until you send them.": [
-		"주석은 보낼 때까지 작성기에 남아 있습니다."
 	],
 	"Annotations will be sent one at a time.": [
 		"주석이 한 번에 하나씩 전송됩니다."
@@ -305,20 +239,11 @@
 	"Another WordPress Studio site": [
 		"다른 워드프레스 스튜디오 사이트"
 	],
-	"Another WordPress Studio site already uses this folder. Choose a different local folder.": [
-		"다른 워드프레스 스튜디오 사이트가 이미 이 폴더를 사용하고 있습니다. 다른 로컬 폴더를 선택하세요."
-	],
-	"Another WordPress Studio site already uses this folder. Choose a different site name or local folder.": [
-		"다른 워드프레스 스튜디오 사이트가 이미 이 폴더를 사용하고 있습니다. 다른 사이트 이름이나 로컬 폴더를 선택하세요."
-	],
 	"Another app": [
 		"다른 앱"
 	],
 	"Another operation is in progress.": [
 		"다른 작업이 진행 중입니다."
-	],
-	"Another site is blocking startup": [
-		"다른 사이트가 시작을 막고 있음"
 	],
 	"Anthropic API key": [
 		"Anthropic API 키"
@@ -328,9 +253,6 @@
 	],
 	"Anthropic rejected this token. Run claude setup-token again.": [
 		"Anthropic에서 이 토큰을 거부했습니다. claude setup-token을 다시 실행하세요."
-	],
-	"Apply your guidance to new chats across all sites.": [
-		"모든 사이트의 새 채팅에 가이드를 적용합니다."
 	],
 	"Approve": [
 		"승인"
@@ -344,9 +266,6 @@
 	"Archive chat?": [
 		"채팅을 아카이빙할까요?"
 	],
-	"Archived chat": [
-		"보관된 채팅"
-	],
 	"Ask for approval": [
 		"승인 요청"
 	],
@@ -355,9 +274,6 @@
 	],
 	"Ask is on for this chat. Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
 		"이 채팅에 승인 요청 모드가 켜졌습니다. 스튜디오 코드는 요청하지 않은 작업물을 삭제하거나 교체하기 전에 확인을 요청합니다."
-	],
-	"Asking for permission to use ports 80 and 443 for custom domains…": [
-		"사용자 정의 도메인에 포트 80 및 443을 사용할 권한 요청 중…"
 	],
 	"Asks before deleting or replacing work you didn’t specify or making major changes to a live site.": [
 		"지정하지 않은 작업물을 삭제 또는 교체하거나 라이브 사이트를 크게 변경하기 전에 확인을 요청합니다."
@@ -434,9 +350,6 @@
 	"Before switching themes": [
 		"테마 전환 전"
 	],
-	"Before your first prompt": [
-		"첫 프롬프트를 보내기 전에"
-	],
 	"Beta": [
 		"베타"
 	],
@@ -446,14 +359,8 @@
 	"Blue Train": [
 		"블루 트레인"
 	],
-	"Blueprint contains invalid JSON": [
-		"설계도에 유효하지 않은 JSON이 포함됨"
-	],
 	"Blueprint file…": [
 		"청사진 파일..."
-	],
-	"Blueprint took too long to load": [
-		"설계도 로드 시간이 너무 오래 걸림"
 	],
 	"Blueprints, backups, WordPress exports, and existing WordPress sites": [
 		"청사진, 백업, 워드프레스 내보내기 파일 및 기존 워드프레스 사이트"
@@ -494,9 +401,6 @@
 	"Cancel attachment": [
 		"첨부 취소"
 	],
-	"Can’t import %s files as backups": [
-		"%s 파일은 백업으로 가져올 수 없음"
-	],
 	"Capturing and importing the website… This can take a few minutes.": [
 		"웹사이트를 캡처하고 가져오는 중... 몇 분 정도 걸릴 수 있습니다."
 	],
@@ -515,23 +419,14 @@
 	"Change site settings": [
 		"사이트 설정 변경"
 	],
-	"Change this for individual local sites in Browser options.": [
-		"개별 로컬 사이트에 대해서는 브라우저 옵션에서 변경하세요."
-	],
 	"Changes go to the live site right away.": [
 		"변경 사항이 라이브 사이트에 바로 반영됩니다."
 	],
 	"Changes go to this site right away.": [
 		"변경 사항이 이 사이트에 바로 반영됩니다."
 	],
-	"Changes pulled": [
-		"변경 사항을 끌어옴"
-	],
 	"Changes: %s": [
 		"변경 사항: %s"
-	],
-	"Chat encountered an error": [
-		"채팅에서 오류 발생"
 	],
 	"Chat provider": [
 		"채팅 제공업체"
@@ -550,12 +445,6 @@
 	],
 	"Check or change whether usage data is shared": [
 		"사용 데이터 공유 여부 확인 또는 변경"
-	],
-	"Check that the backup is complete and in a supported format, then try again.": [
-		"백업이 완전하고 지원되는 형식인지 확인한 후 다시 시도하세요."
-	],
-	"Check that you have write permission for WordPress Studio in the Applications folder.": [
-		"응용프로그램 폴더의 워드프레스 스튜디오에 대한 쓰기 권한이 있는지 확인하세요."
 	],
 	"Check your internet connection.": [
 		"인터넷 연결을 확인하세요."
@@ -593,9 +482,6 @@
 	"Checkpoints you saved yourself are deleted too. You won’t be able to restore the site to any of them.": [
 		"직접 저장한 체크포인트도 삭제됩니다. 어느 체크포인트로도 사이트를 복원할 수 없게 됩니다."
 	],
-	"Choose a Blueprint, WordPress backup, or XML export": [
-		"설계도, 워드프레스 백업 또는 XML 내보내기 파일을 선택하세요"
-	],
 	"Choose a WordPress.com site with `--remote-site <ID or address>`, or run this in a Studio site connected to one.": [
 		"`--remote-site <ID or address>`로 워드프레스닷컴 사이트를 선택하거나 워드프레스닷컴 사이트에 연결된 스튜디오 사이트에서 이 명령을 실행하세요."
 	],
@@ -610,9 +496,6 @@
 	],
 	"Choose a site source": [
 		"사이트 소스 선택"
-	],
-	"Choose a supported backup file": [
-		"지원되는 백업 파일을 선택하세요"
 	],
 	"Choose a topic": [
 		"주제 선택"
@@ -635,14 +518,8 @@
 	"Choose specific files": [
 		"특정 파일 선택"
 	],
-	"Choose the files agents use on this site. Turning a file off keeps your edits.": [
-		"이 사이트에서 에이전트가 사용할 파일을 선택하세요. 파일을 꺼도 편집 내용은 유지됩니다."
-	],
 	"Choose when WordPress Studio asks for approval in chats.": [
 		"워드프레스 스튜디오가 채팅에서 승인을 요청하는 시점을 선택하세요."
-	],
-	"Choose where to publish or share previews.": [
-		"공개하거나 미리보기를 공유할 위치를 선택하세요."
 	],
 	"Choose your plan.": [
 		"요금제를 선택하세요."
@@ -661,9 +538,6 @@
 	],
 	"Clear site filter": [
 		"사이트 필터 지우기"
-	],
-	"Click anywhere, select an area, or draw right on the page. Add a note about what you’d like to change.": [
-		"아무 곳이나 클릭하거나, 영역을 선택하거나, 페이지에 바로 그리세요. 변경하고 싶은 내용을 메모로 추가하세요."
 	],
 	"Close %s": [
 		"%s 닫기"
@@ -695,9 +569,6 @@
 	"Confirming site changes": [
 		"사이트 변경 확인 confirming site changes"
 	],
-	"Connect a provider to use its models in chat.": [
-		"제공업체를 연결하여 해당 모델을 채팅에서 사용하세요."
-	],
 	"Connect a site": [
 		"사이트 연결"
 	],
@@ -728,12 +599,6 @@
 	"Connect to your WordPress site and make changes directly on the live site.": [
 		"워드프레스 사이트에 연결하여 라이브 사이트를 직접 변경하세요."
 	],
-	"Connect to your own model server.": [
-		"자체 모델 서버에 연결합니다."
-	],
-	"Connect your account to use its AI models in chat.": [
-		"계정을 연결하여 해당 AI 모델을 채팅에서 사용하세요."
-	],
 	"Connected live site ID, or none": [
 		"연결된 라이브 사이트 ID 또는 없음"
 	],
@@ -749,12 +614,6 @@
 	"Connecting points a domain at a site hosted by WordPress.com. For a site hosted elsewhere, set the domain’s DNS at its registrar.": [
 		"연결하면 도메인이 워드프레스닷컴에서 호스팅되는 사이트를 가리킵니다. 다른 곳에서 호스팅되는 사이트의 경우 등록기관에서 도메인의 DNS를 설정하세요."
 	],
-	"Connecting replaces the connected ChatGPT account.": [
-		"연결하면 연결된 ChatGPT 계정이 교체됩니다."
-	],
-	"Connecting replaces the connected Grok Build account.": [
-		"연결하면 연결된 Grok Build 계정이 교체됩니다."
-	],
 	"Connecting to the %s site…": [
 		"%s 사이트에 연결 중…"
 	],
@@ -766,9 +625,6 @@
 	],
 	"Continue on “%s” in a new chat": [
 		"새 채팅에서 \"%s\" 작업 계속하기"
-	],
-	"Continue to Grok Build": [
-		"Grok Build로 계속하기"
 	],
 	"Continue tour": [
 		"둘러보기 계속"
@@ -854,9 +710,6 @@
 	"Couldn't load providers.": [
 		"제공업체를 로드할 수 없습니다."
 	],
-	"Couldn’t add the Blueprint": [
-		"설계도를 추가할 수 없음"
-	],
 	"Couldn’t branch the chat": [
 		"채팅을 분기할 수 없음"
 	],
@@ -865,9 +718,6 @@
 	],
 	"Couldn’t check for local sites": [
 		"로컬 사이트를 확인할 수 없음"
-	],
-	"Couldn’t connect %s": [
-		"%s을(를) 연결할 수 없음"
 	],
 	"Couldn’t connect to %s": [
 		"%s에 연결할 수 없음"
@@ -889,9 +739,6 @@
 	],
 	"Couldn’t load saved SSH sites": [
 		"저장된 SSH 사이트를 로드할 수 없음"
-	],
-	"Couldn’t load the Blueprint": [
-		"설계도를 로드할 수 없음"
 	],
 	"Couldn’t load your account.": [
 		"계정을 로드할 수 없습니다."
@@ -926,29 +773,11 @@
 	"Couldn’t pull changes into %s": [
 		"%s(으)로 변경 사항을 끌어올 수 없음"
 	],
-	"Couldn’t reach your provider": [
-		"제공업체에 연결할 수 없음"
-	],
-	"Couldn’t read the Blueprint ZIP": [
-		"설계도 ZIP을 읽을 수 없음"
-	],
-	"Couldn’t read the Blueprint file": [
-		"설계도 파일을 읽을 수 없음"
-	],
 	"Couldn’t rename the preview": [
 		"미리보기 이름을 바꿀 수 없음"
 	],
-	"Couldn’t reset appearance": [
-		"디자인을 초기화할 수 없음"
-	],
-	"Couldn’t reset interface": [
-		"인터페이스를 초기화할 수 없음"
-	],
 	"Couldn’t restore the checkpoint": [
 		"체크포인트를 복원할 수 없음"
-	],
-	"Couldn’t resume the message queue": [
-		"메시지 대기열을 재개할 수 없음"
 	],
 	"Couldn’t save a checkpoint of the site, so it was left unchanged": [
 		"사이트의 체크포인트를 저장할 수 없어 사이트를 변경하지 않았습니다"
@@ -977,9 +806,6 @@
 	"Couldn’t send the message": [
 		"메시지를 보낼 수 없음"
 	],
-	"Couldn’t send the queued message": [
-		"대기 중인 메시지를 보낼 수 없음"
-	],
 	"Couldn’t start a new chat": [
 		"새 채팅을 시작할 수 없음"
 	],
@@ -995,9 +821,6 @@
 	"Couldn’t update site confirmations": [
 		"사이트 확인 설정을 업데이트할 수 없음"
 	],
-	"Couldn’t watch for your new site": [
-		"새 사이트가 생성되었는지 확인할 수 없음"
-	],
 	"Create %s": [
 		"%s 생성"
 	],
@@ -1006,9 +829,6 @@
 	],
 	"Create local site": [
 		"로컬 사이트 생성"
-	],
-	"Create section": [
-		"섹션 만들기"
 	],
 	"Create skill": [
 		"스킬 생성"
@@ -1094,9 +914,6 @@
 	"Delete a checkpoint, or all of them": [
 		"체크포인트 하나 또는 전체 삭제"
 	],
-	"Delete a preview in Previews settings to create another.": [
-		"다른 미리보기를 만들려면 미리보기 설정에서 미리보기를 삭제하세요."
-	],
 	"Delete a preview site": [
 		"미리보기 사이트 삭제"
 	],
@@ -1130,14 +947,8 @@
 	"Delete plugin": [
 		"플러그인 삭제"
 	],
-	"Delete queued message": [
-		"대기 중인 메시지 삭제"
-	],
 	"Delete section": [
 		"섹션 삭제"
-	],
-	"Delete section?": [
-		"섹션을 삭제할까요?"
 	],
 	"Delete the site \"%s\" and its chats, and move its files to the trash?": [
 		"\"%s\" 사이트와 해당 채팅을 삭제하고 파일을 휴지통으로 이동할까요?"
@@ -1157,23 +968,14 @@
 	"Deleting checkpoint…": [
 		"체크포인트 삭제 중..."
 	],
-	"Delivery not confirmed": [
-		"전달이 확인되지 않음"
-	],
 	"Design system could not load.": [
 		"디자인 시스템을 로드할 수 없습니다."
 	],
 	"Device toolbar": [
 		"기기 도구 모음"
 	],
-	"Discard this annotation?": [
-		"이 주석을 버릴까요?"
-	],
 	"Disconnect site…": [
 		"사이트 연결 해제…"
-	],
-	"Dismiss credit notice": [
-		"크레딧 알림 닫기"
 	],
 	"Dismiss tip": [
 		"팁 닫기"
@@ -1208,23 +1010,14 @@
 	"Downloading version %s": [
 		"버전 %s 다운로드 중"
 	],
-	"Drag to reorder, or use the Up and Down arrow keys.": [
-		"드래그하여 순서를 변경하거나 위쪽 및 아래쪽 화살표 키를 사용하세요."
-	],
 	"Drop your file or folder here": [
 		"파일 또는 폴더를 여기에 끌어놓으세요"
-	],
-	"Earlier messages stay in this chat. You can come back to it anytime.": [
-		"이전 메시지는 이 채팅에 그대로 남습니다. 언제든지 다시 돌아올 수 있습니다."
 	],
 	"Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.": [
 		"친구가 내 링크로 가입하고 워드프레스닷컴에서 처음 구매하면 AI 크레딧 %s개를 받습니다."
 	],
 	"Edit annotation %1$d: %2$s": [
 		"주석 %1$d 편집: %2$s"
-	],
-	"Edit connection…": [
-		"연결 편집…"
 	],
 	"Edit local connection": [
 		"로컬 연결 편집"
@@ -1249,12 +1042,6 @@
 	],
 	"Edits here go live immediately.": [
 		"여기서 편집한 내용은 라이브 사이트에 즉시 반영됩니다."
-	],
-	"Effort": [
-		"추론 수준"
-	],
-	"Effort for %s": [
-		"%s의 추론 수준"
 	],
 	"Email log": [
 		"이메일 로그"
@@ -1445,17 +1232,11 @@
 	"Find a site via SSH": [
 		"SSH로 사이트 찾기"
 	],
-	"Find on-page SEO issues.": [
-		"온페이지 SEO 문제를 찾습니다."
-	],
 	"Find site": [
 		"사이트 찾기"
 	],
 	"Find the WordPress site on your server, then choose where to work.": [
 		"서버에서 워드프레스 사이트를 찾은 다음 작업할 위치를 선택하세요."
-	],
-	"Find what slows a page down.": [
-		"페이지를 느리게 하는 원인을 찾습니다."
 	],
 	"Find your sites": [
 		"내 사이트 찾기"
@@ -1472,17 +1253,8 @@
 	"Free": [
 		"무료"
 	],
-	"Free allowance": [
-		"무료 제공량"
-	],
 	"Free for the first year with the site’s plan": [
 		"사이트 요금제로 첫해 무료"
-	],
-	"Free up disk space to export this database": [
-		"이 데이터베이스를 내보내려면 디스크 공간을 확보하세요"
-	],
-	"Free up disk space to export this site": [
-		"이 사이트를 내보내려면 디스크 공간을 확보하세요"
 	],
 	"Friends joined": [
 		"가입한 친구"
@@ -1501,9 +1273,6 @@
 	],
 	"Get free starter AI credits.": [
 		"무료 스타터 AI 크레딧을 받으세요."
-	],
-	"Get ready to chat": [
-		"채팅 준비하기"
 	],
 	"Get site details": [
 		"사이트 세부 정보 가져오기"
@@ -1553,20 +1322,11 @@
 	"Group related sites in your sidebar.": [
 		"사이드바에서 관련 사이트를 그룹화하세요."
 	],
-	"Group sites by client or project.": [
-		"고객 또는 프로젝트별로 사이트를 그룹화하세요."
-	],
 	"HTTPS certificate isn’t trusted": [
 		"HTTPS 인증서를 신뢰할 수 없음"
 	],
-	"Help improve WordPress Studio": [
-		"워드프레스 스튜디오 개선에 참여"
-	],
 	"Herdr": [
 		"Herdr"
-	],
-	"Hide WordPress admin bar by default": [
-		"워드프레스 관리자 표시줄 기본적으로 숨기기"
 	],
 	"Hide chat": [
 		"채팅 숨기기"
@@ -1628,14 +1388,8 @@
 	"Import a blueprint, backup, or static site": [
 		"청사진, 백업 또는 정적 사이트 가져오기"
 	],
-	"Import a database into %s?": [
-		"%s(으)로 데이터베이스를 가져올까요?"
-	],
 	"Import a site": [
 		"사이트 가져오기"
-	],
-	"Import content into %s?": [
-		"%s(으)로 콘텐츠를 가져올까요?"
 	],
 	"Import database": [
 		"데이터베이스 가져오기"
@@ -1673,9 +1427,6 @@
 	"Instruction files": [
 		"지침 파일"
 	],
-	"Instructions for new chats": [
-		"새 채팅용 지침"
-	],
 	"Interface theme": [
 		"인터페이스 테마"
 	],
@@ -1694,9 +1445,6 @@
 	"Keep creating": [
 		"계속 만들기"
 	],
-	"Keep one site expanded at a time": [
-		"한 번에 하나의 사이트만 펼치기"
-	],
 	"Last pull failed. Pull again to start this site": [
 		"마지막 끌어오기에 실패했습니다. 이 사이트를 시작하려면 다시 끌어오세요"
 	],
@@ -1705,9 +1453,6 @@
 	],
 	"Latest (automatic)": [
 		"최신(자동)"
-	],
-	"Learn more about SSH": [
-		"SSH에 대해 자세히 알아보기"
 	],
 	"Less than %s": [
 		"%s 미만"
@@ -1741,9 +1486,6 @@
 	],
 	"Load skill": [
 		"스킬 로드"
-	],
-	"Loading AI credit balance…": [
-		"AI 크레딧 잔액 로드 중…"
 	],
 	"Loading file…": [
 		"파일 로드 중..."
@@ -1784,9 +1526,6 @@
 	"Low": [
 		"낮음"
 	],
-	"Make a change": [
-		"변경해 보기"
-	],
 	"Make a domain the address a WordPress.com site shows under": [
 		"도메인을 워드프레스닷컴 사이트가 표시되는 주소로 설정"
 	],
@@ -1813,9 +1552,6 @@
 	],
 	"Manage models": [
 		"모델 관리"
-	],
-	"Manage models…": [
-		"모델 관리…"
 	],
 	"Manage on Spacefast": [
 		"Spacefast에서 관리"
@@ -1853,9 +1589,6 @@
 	"Manual checkpoint": [
 		"수동 체크포인트"
 	],
-	"Mark up a page in your browser.": [
-		"브라우저에서 페이지에 표시를 남깁니다."
-	],
 	"Measure page performance": [
 		"페이지 성능 측정"
 	],
@@ -1885,9 +1618,6 @@
 	],
 	"Move %s": [
 		"%s 이동"
-	],
-	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
-		"자동 업데이트를 활성화하려면 워드프레스 스튜디오를 응용프로그램 폴더로 이동하세요."
 	],
 	"Move a domain you own from its current registrar": [
 		"소유한 도메인을 현재 등록기관에서 이전"
@@ -1921,9 +1651,6 @@
 	],
 	"New chat in %s": [
 		"%s의 새 채팅"
-	],
-	"New chat ready": [
-		"새 채팅 준비됨"
 	],
 	"New chats": [
 		"새 채팅"
@@ -1985,17 +1712,11 @@
 	"No providers": [
 		"제공업체 없음"
 	],
-	"No queued messages. Use /queue followed by a message.": [
-		"대기 중인 메시지가 없습니다. /queue 뒤에 메시지를 입력하세요."
-	],
 	"No sites available to connect": [
 		"연결할 수 있는 사이트 없음"
 	],
 	"No skills found": [
 		"스킬을 찾을 수 없음"
-	],
-	"Not answered": [
-		"답변하지 않음"
 	],
 	"Not available": [
 		"사용 불가"
@@ -2005,9 +1726,6 @@
 	],
 	"Nothing found.": [
 		"찾은 항목이 없습니다."
-	],
-	"Nothing to push at these --include-only paths: %s. Paths are relative to wp-content, such as themes/my-theme.": [
-		"다음 --include-only 경로에 푸시할 항목이 없습니다. %s. 경로는 wp-content 기준입니다(예: themes/my-theme)."
 	],
 	"Offer a new chat": [
 		"새 채팅 제안"
@@ -2023,9 +1741,6 @@
 	],
 	"Only one site will stay expanded at a time.": [
 		"한 번에 하나의 사이트만 펼친 상태로 유지됩니다."
-	],
-	"Only push these paths from the selection made with --options, relative to wp-content, such as themes/my-theme": [
-		"--options로 선택한 항목 중 이 경로만 푸시합니다. 경로는 wp-content 기준입니다(예: themes/my-theme)"
 	],
 	"Only these endings, comma-separated, such as com,io": [
 		"쉼표로 구분한 이 확장자만(예: com,io)"
@@ -2120,9 +1835,6 @@
 	"Origin": [
 		"출처"
 	],
-	"Other agents": [
-		"다른 에이전트"
-	],
 	"Other files": [
 		"기타 파일"
 	],
@@ -2183,12 +1895,6 @@
 	"Point a domain you own at the site, keeping it at its registrar": [
 		"소유한 도메인을 등록기관에 그대로 두고 사이트를 가리키도록 설정"
 	],
-	"Point out a change on the preview.": [
-		"미리보기에서 변경할 부분을 가리킵니다."
-	],
-	"Point, select, or draw": [
-		"가리키거나, 선택하거나, 그리기"
-	],
 	"Points to site": [
 		"사이트 연결 여부"
 	],
@@ -2228,9 +1934,6 @@
 	"Preview links": [
 		"미리보기 링크"
 	],
-	"Preview links expire after about a week without an update.": [
-		"미리보기 링크는 업데이트 없이 약 일주일이 지나면 만료됩니다."
-	],
 	"Preview of %s": [
 		"%s 미리보기"
 	],
@@ -2258,23 +1961,14 @@
 	"Project tools": [
 		"프로젝트 도구"
 	],
-	"Publish a static copy of your WordPress site.": [
-		"워드프레스 사이트의 정적 사본을 공개합니다."
-	],
 	"Publish destinations": [
 		"공개 대상"
-	],
-	"Publish to %s again?": [
-		"%s에 다시 공개할까요?"
 	],
 	"Publish to %s? This replaces the content of that site.": [
 		"%s에 공개할까요? 해당 사이트의 콘텐츠가 교체됩니다."
 	],
 	"Publish to Spacefast": [
 		"Spacefast에 발행"
-	],
-	"Publish to WordPress.com or Pressable.": [
-		"워드프레스닷컴 또는 프레서블에 공개합니다."
 	],
 	"Publishing and pulling require a supported WordPress.com or Pressable website.": [
 		"발행하고 끌어오려면 지원되는 워드프레스닷컴 또는 Pressable 웹사이트가 필요합니다."
@@ -2290,9 +1984,6 @@
 	],
 	"Pull %2$s into \"%1$s\"? This replaces what is in the local site.": [
 		"%2$s을(를) \"%1$s\"(으)로 끌어올까요? 로컬 사이트의 내용이 교체됩니다."
-	],
-	"Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.": [
-		"Reprint로 워드프레스닷컴 사이트를 끌어옵니다. 대신 Jetpack Backup에서 끌어오려면 이 옵션을 끄세요."
 	],
 	"Pull a site": [
 		"사이트 끌어오기"
@@ -2318,32 +2009,20 @@
 	"Purchased credits": [
 		"구매한 크레딧"
 	],
-	"Push \"%1$s\" to %2$s": [
-		"\"%1$s\"을(를) %2$s에 푸시"
-	],
 	"Push \"%1$s\" to %2$s? This replaces what is on the remote site.": [
 		"\"%1$s\"을(를) %2$s에 푸시할까요? 원격 사이트의 내용이 교체됩니다."
 	],
 	"Push a site": [
 		"사이트 푸시"
 	],
-	"Push and pull changes using your SSH key. The server must run PHP.": [
-		"SSH 키를 사용하여 변경 사항을 푸시하고 끌어옵니다. 서버에서 PHP가 실행되어야 합니다."
-	],
 	"Push site": [
 		"사이트 푸시"
-	],
-	"Queue a message or manage queued work": [
-		"메시지를 대기열에 추가하거나 대기 중인 작업 관리"
 	],
 	"Queue paused · /queue to manage": [
 		"대기열 일시 중지됨 · /queue로 관리"
 	],
 	"Queued": [
 		"대기 중"
-	],
-	"Queued message %d": [
-		"대기 중인 메시지 %d"
 	],
 	"Read": [
 		"읽기"
@@ -2362,9 +2041,6 @@
 	],
 	"Recent pages": [
 		"최근 페이지"
-	],
-	"Reconnect to send your first prompt.": [
-		"첫 프롬프트를 보내려면 다시 연결하세요."
 	],
 	"Reconnect to the internet to load Blueprints.": [
 		"청사진을 로드하려면 인터넷에 다시 연결하세요."
@@ -2405,38 +2081,11 @@
 	"Remove the site \"%s\" and its chats from WordPress Studio? Its files stay on your computer.": [
 		"워드프레스 스튜디오에서 \"%s\" 사이트와 해당 채팅을 제거할까요? 파일은 컴퓨터에 그대로 남습니다."
 	],
-	"Removing these sites deletes their chats and shared previews.": [
-		"이 사이트들을 제거하면 해당 채팅과 공유된 미리보기가 삭제됩니다."
-	],
-	"Removing this site deletes its chats and shared previews.": [
-		"이 사이트를 제거하면 해당 채팅과 공유된 미리보기가 삭제됩니다."
-	],
-	"Rename section": [
-		"섹션 이름 바꾸기"
-	],
 	"Renew": [
 		"갱신"
 	],
 	"Renew your plan": [
 		"요금제 갱신"
-	],
-	"Reorder %s": [
-		"%s 순서 변경"
-	],
-	"Reorder queued message %d": [
-		"대기 중인 메시지 %d 순서 변경"
-	],
-	"Reorder the models you want quick access to in the composer.": [
-		"작성기에서 빠르게 사용할 모델의 순서를 변경하세요."
-	],
-	"Replace %s?": [
-		"%s을(를) 교체할까요?"
-	],
-	"Replace API key…": [
-		"API 키 교체…"
-	],
-	"Replace content on %s?": [
-		"%s의 콘텐츠를 교체할까요?"
 	],
 	"Replace local site": [
 		"로컬 사이트 교체"
@@ -2446,15 +2095,6 @@
 	],
 	"Replace selected content": [
 		"선택한 콘텐츠 교체"
-	],
-	"Replace token…": [
-		"토큰 교체…"
-	],
-	"Replaces in the local site: %s": [
-		"로컬 사이트에서 교체되는 항목: %s"
-	],
-	"Replaces on the remote site: %s": [
-		"원격 사이트에서 교체되는 항목: %s"
 	],
 	"Reply": [
 		"답글"
@@ -2474,9 +2114,6 @@
 	"Reset filter": [
 		"필터 재설정"
 	],
-	"Reset the theme, accent color, intensity, and contrast.": [
-		"테마, 강조 색상, 강도, 대비를 초기화합니다."
-	],
 	"Resize panel": [
 		"패널 크기 조정"
 	],
@@ -2488,9 +2125,6 @@
 	],
 	"Restart": [
 		"재시작"
-	],
-	"Restart to update": [
-		"재시작하여 업데이트"
 	],
 	"Restore": [
 		"복원"
@@ -2525,9 +2159,6 @@
 	"Restricted": [
 		"제한됨"
 	],
-	"Resume queue": [
-		"대기열 재개"
-	],
 	"Retry queue": [
 		"대기열 다시 시도"
 	],
@@ -2552,9 +2183,6 @@
 	"Run": [
 		"실행"
 	],
-	"Run %s to use it, so it updates with the app": [
-		"%s을(를) 실행하면 해당 명령을 사용하게 되어 앱과 함께 업데이트됩니다"
-	],
 	"Run WordPress code": [
 		"워드프레스 코드 실행"
 	],
@@ -2567,17 +2195,11 @@
 	"Run task": [
 		"작업 실행"
 	],
-	"Runtime": [
-		"런타임"
-	],
 	"SEO audit": [
 		"SEO 감사"
 	],
 	"SSH key": [
 		"SSH 키"
-	],
-	"Save Image As…": [
-		"이미지를 다른 이름으로 저장…"
 	],
 	"Save a checkpoint now": [
 		"지금 체크포인트 저장"
@@ -2690,9 +2312,6 @@
 	"Send now": [
 		"지금 보내기"
 	],
-	"Send or remove an annotation to add another": [
-		"다른 주석을 추가하려면 기존 주석을 보내거나 제거하세요"
-	],
 	"Send your note": [
 		"메모 보내기"
 	],
@@ -2714,15 +2333,6 @@
 	"Setting up WordPress…": [
 		"워드프레스 설정 중..."
 	],
-	"Share a preview to get feedback, or publish your site so anyone can discover it.": [
-		"미리보기를 공유하여 피드백을 받거나, 누구나 찾을 수 있도록 사이트를 공개하세요."
-	],
-	"Share ideas and report problems with the WordPress Studio team.": [
-		"아이디어를 공유하고 문제를 워드프레스 스튜디오 팀에 보고하세요."
-	],
-	"Share ideas or report bugs.": [
-		"아이디어를 공유하거나 버그를 신고합니다."
-	],
 	"Share on X": [
 		"X에 공유"
 	],
@@ -2732,26 +2342,11 @@
 	"Share usage statistics": [
 		"사용 통계 공유"
 	],
-	"Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.": [
-		"사용하는 기능에 대한 사용 통계를 공유합니다. 워드프레스닷컴에 로그인한 경우 이 통계는 계정에 연결됩니다."
-	],
-	"Share usage statistics. When you're logged in to WordPress.com, stats are linked to your account.": [
-		"사용 통계를 공유합니다. 워드프레스닷컴에 로그인한 경우 통계는 계정에 연결됩니다."
-	],
-	"Show WordPress admin bar by default": [
-		"워드프레스 관리자 표시줄 기본적으로 표시"
-	],
 	"Show and change the DNS records of a domain on WordPress.com": [
 		"워드프레스닷컴에 있는 도메인의 DNS 레코드 표시 및 변경"
 	],
-	"Show chat when a site starts": [
-		"사이트가 시작되면 채팅 표시"
-	],
 	"Show device toolbar": [
 		"기기 도구 모음 표시"
-	],
-	"Show fewer": [
-		"간략히 보기"
 	],
 	"Show or hide the side panel.": [
 		"사이드 패널을 표시하거나 숨깁니다."
@@ -2771,23 +2366,11 @@
 	"Show whether domains can be registered, transferred or connected, and their price": [
 		"도메인의 등록, 이전 또는 연결 가능 여부와 가격 표시"
 	],
-	"Show which site would be overwritten and with what, without pushing": [
-		"푸시하지 않고, 어떤 사이트를 무엇으로 덮어쓰게 되는지 표시"
-	],
-	"Show which site would be pulled and what it would replace, without pulling": [
-		"끌어오지 않고, 어떤 사이트를 끌어오며 무엇을 교체하게 되는지 표시"
-	],
 	"Showing %1$s in %2$s.": [
 		"%2$s의 %1$s을(를) 표시하는 중입니다."
 	],
 	"Showing %s settings.": [
 		"%s 설정을 표시하는 중입니다."
-	],
-	"Sign in or create a free account to start making changes to your site through chat.": [
-		"로그인하거나 무료 계정을 만들어 채팅으로 사이트를 변경해 보세요."
-	],
-	"Sign in to ChatGPT in your browser, then return to WordPress Studio.": [
-		"브라우저에서 ChatGPT에 로그인한 후 워드프레스 스튜디오로 돌아오세요."
 	],
 	"Sign in with ChatGPT": [
 		"ChatGPT로 로그인"
@@ -2798,20 +2381,8 @@
 	"Sign in with OpenRouter": [
 		"OpenRouter로 로그인"
 	],
-	"Sign in with OpenRouter…": [
-		"OpenRouter로 로그인…"
-	],
-	"Sign in with your AI subscription or start with WordPress.com. Chat to make changes.": [
-		"AI 구독으로 로그인하거나 워드프레스닷컴으로 시작하세요. 채팅으로 변경 사항을 적용할 수 있습니다."
-	],
 	"Sign out": [
 		"로그아웃"
-	],
-	"Signing in replaces the connected OpenAI API key.": [
-		"로그인하면 연결된 OpenAI API 키가 교체됩니다."
-	],
-	"Signing in replaces the connected xAI API key.": [
-		"로그인하면 연결된 xAI API 키가 교체됩니다."
 	],
 	"Signing in was declined.": [
 		"로그인이 거부되었습니다."
@@ -2858,9 +2429,6 @@
 	"Skill library": [
 		"스킬 라이브러리"
 	],
-	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to WordPress Studio.": [
-		"다른 에이전트가 사용하는 폴더인 ~/.agents/skills에 있는 스킬입니다. 스킬을 켜면 워드프레스 스튜디오에 추가됩니다."
-	],
 	"Skills list": [
 		"스킬 목록"
 	],
@@ -2881,9 +2449,6 @@
 	],
 	"Split view": [
 		"분할 보기"
-	],
-	"Start a new chat with %s?": [
-		"%s(으)로 새 채팅을 시작할까요?"
 	],
 	"Start a site": [
 		"사이트 시작"
@@ -2906,32 +2471,17 @@
 	"Start the site when you send a message": [
 		"메시지를 보낼 때 사이트 시작"
 	],
-	"Start with a blueprint": [
-		"설계도로 시작"
-	],
-	"Start with this design, then tell WordPress Studio what you’d like to change.": [
-		"이 디자인으로 시작한 다음 변경하고 싶은 내용을 워드프레스 스튜디오에 알려주세요."
-	],
 	"Start with this site": [
 		"이 사이트로 시작"
 	],
-	"Start your model server with at least one model, then enter its address.": [
-		"하나 이상의 모델로 모델 서버를 시작한 후 서버 주소를 입력하세요."
-	],
 	"Starting and stopping sites": [
 		"사이트 시작 및 중지"
-	],
-	"Static Site Importer cleanup failed. The imported site and staged import were preserved.": [
-		"Static Site Importer 정리에 실패했습니다. 가져온 사이트와 스테이징된 가져오기가 유지되었습니다."
 	],
 	"Static export failed: %s": [
 		"정적 내보내기 실패: %s"
 	],
 	"Static site": [
 		"정적 사이트"
-	],
-	"Steer": [
-		"방향 조정"
 	],
 	"Stop a site": [
 		"사이트 중지"
@@ -2957,38 +2507,8 @@
 	"Swing Time": [
 		"스윙 타임"
 	],
-	"Switch ChatGPT account…": [
-		"ChatGPT 계정 전환…"
-	],
-	"Switch GitHub account…": [
-		"GitHub 계정 전환…"
-	],
-	"Switch Grok Build account…": [
-		"Grok Build 계정 전환…"
-	],
-	"Switch OpenRouter account…": [
-		"OpenRouter 계정 전환…"
-	],
-	"Switch between Ask and Auto for actions that delete or replace your work": [
-		"작업물을 삭제하거나 교체하는 작업에 대해 묻기 모드와 자동 모드 간 전환"
-	],
 	"Switch providers": [
 		"제공업체 전환"
-	],
-	"Switch to API key…": [
-		"API 키로 전환…"
-	],
-	"Switch to ChatGPT…": [
-		"ChatGPT로 전환…"
-	],
-	"Switch to Claude subscription…": [
-		"Claude 구독으로 전환…"
-	],
-	"Switch to Grok Build…": [
-		"Grok Build로 전환…"
-	],
-	"Sync your site with your own server.": [
-		"사이트를 자체 서버와 동기화합니다."
 	],
 	"System default": [
 		"시스템 기본값"
@@ -3008,12 +2528,6 @@
 	"Team": [
 		"팀"
 	],
-	"Tell WordPress Studio what you have in mind and see it take shape. Add pages, refresh your design, or update words and images.": [
-		"생각하고 있는 것을 워드프레스 스튜디오에 알려주고 구체화되는 모습을 확인하세요. 페이지를 추가하거나, 디자인을 새롭게 바꾸거나, 문구와 이미지를 업데이트할 수 있습니다."
-	],
-	"Tell us what happened or what you’d like to improve.": [
-		"어떤 일이 있었는지 또는 무엇을 개선하고 싶은지 알려주세요."
-	],
 	"The DNS records of %s are set where these nameservers are. WordPress.com’s DNS records take effect only with its own nameservers.": [
 		"%s의 DNS 레코드는 이 네임서버가 있는 곳에서 설정됩니다. 워드프레스닷컴의 DNS 레코드는 워드프레스닷컴의 네임서버를 사용할 때만 적용됩니다."
 	],
@@ -3022,9 +2536,6 @@
 	],
 	"The Grok sign-in expired. Try again.": [
 		"Grok 로그인이 만료되었습니다. 다시 시도하세요."
-	],
-	"The OAuth token is valid for one year. Usage counts toward your Claude subscription.": [
-		"OAuth 토큰은 1년간 유효합니다. 사용량은 Claude 구독에 포함되어 계산됩니다."
 	],
 	"The SSH connection to %s closed unexpectedly.": [
 		"%s에 대한 SSH 연결이 예기치 않게 종료되었습니다."
@@ -3053,20 +2564,11 @@
 	"The domain, such as example.com": [
 		"도메인(예: example.com)"
 	],
-	"The files and database from %s will overwrite your local site. Any local changes will be lost.": [
-		"%s의 파일과 데이터베이스가 로컬 사이트를 덮어씁니다. 로컬 변경 사항은 모두 사라집니다."
-	],
-	"The importer did not write a receipt.": [
-		"가져오기 도구가 영수증을 작성하지 않았습니다."
-	],
 	"The instructions are too long.": [
 		"지침이 너무 깁니다."
 	],
 	"The local port assigned to this site.": [
 		"이 사이트에 할당된 로컬 포트입니다."
-	],
-	"The models you turned on need credits.": [
-		"켜 놓은 모델에는 크레딧이 필요합니다."
 	],
 	"The name is too long.": [
 		"이름이 너무 깁니다."
@@ -3085,9 +2587,6 @@
 	],
 	"The preview link is invalid.": [
 		"미리보기 링크가 유효하지 않습니다."
-	],
-	"The preview site could not be built from the archive: %s": [
-		"아카이브에서 미리보기 사이트를 만들 수 없습니다. %s"
 	],
 	"The preview site has no preview link.": [
 		"미리보기 사이트에 미리보기 링크가 없습니다."
@@ -3109,12 +2608,6 @@
 	],
 	"The selected changes will be visible on the live site.": [
 		"선택한 변경 사항이 라이브 사이트에 표시됩니다."
-	],
-	"The site was created, but its chat couldn’t start.": [
-		"사이트가 생성되었지만 해당 채팅을 시작할 수 없습니다."
-	],
-	"The site was removed from WordPress Studio. To finish, delete %s.": [
-		"사이트가 워드프레스 스튜디오에서 제거되었습니다. 마무리하려면 %s을(를) 삭제하세요."
 	],
 	"The site’s agent ended the turn without a task ID.": [
 		"사이트의 에이전트가 작업 ID 없이 턴을 종료했습니다."
@@ -3140,9 +2633,6 @@
 	"Themes": [
 		"테마"
 	],
-	"Themes and plugins can use the environment to adjust caching and debugging.": [
-		"테마와 플러그인은 환경에 따라 캐싱과 디버깅을 조정할 수 있습니다."
-	],
 	"These are WordPress.com’s: it serves the domain’s DNS records.": [
 		"워드프레스닷컴의 네임서버입니다. 워드프레스닷컴에서 도메인의 DNS 레코드를 제공합니다."
 	],
@@ -3155,18 +2645,6 @@
 	"These skills are available only on this site.": [
 		"이 스킬은 이 사이트에서만 사용할 수 있습니다."
 	],
-	"This SQL file can overwrite data in the site’s database.": [
-		"이 SQL 파일은 사이트 데이터베이스의 데이터를 덮어쓸 수 있습니다."
-	],
-	"This WordPress export adds its posts, pages, terms, authors, and media to your site.": [
-		"이 워드프레스 내보내기 파일의 글, 페이지, 용어, 글쓴이, 미디어가 사이트에 추가됩니다."
-	],
-	"This also removes the linked folder from ~/.agents/skills, where your other agents use it. You can’t undo this.": [
-		"다른 에이전트가 사용하는 ~/.agents/skills에서 연결된 폴더도 함께 제거됩니다. 이 작업은 실행 취소할 수 없습니다."
-	],
-	"This backup will replace the site’s files and database.": [
-		"이 백업이 사이트의 파일과 데이터베이스를 교체합니다."
-	],
 	"This can take a few minutes.": [
 		"몇 분 정도 걸릴 수 있습니다."
 	],
@@ -3176,17 +2654,8 @@
 	"This hides the chat from the sidebar. You can still find it in the command palette.": [
 		"채팅이 사이드바에서 숨겨집니다. 명령 팔레트에서는 계속 찾을 수 있습니다."
 	],
-	"This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.": [
-		"이 미리보기는 %s의 원본 테마 파일을 사용합니다. 편집 내용을 미리 보려면 사이트 편집기나 하위 테마를 사용하세요."
-	],
 	"This removes the connection to your local site. To publish to this destination again, reconnect it.": [
 		"로컬 사이트와의 연결이 제거됩니다. 이 대상에 다시 공개하려면 다시 연결하세요."
-	],
-	"This removes the expired preview from your list.": [
-		"만료된 미리보기가 목록에서 제거됩니다."
-	],
-	"This site is connected to several sites. Choose one with `--remote-site`: %s": [
-		"이 사이트는 여러 사이트에 연결되어 있습니다. `--remote-site`로 하나를 선택하세요. %s"
 	],
 	"This site is no longer available": [
 		"이 사이트를 더 이상 사용할 수 없음"
@@ -3196,9 +2665,6 @@
 	],
 	"This site is not eligible for hosting features.": [
 		"이 사이트는 호스팅 기능을 사용할 수 없습니다."
-	],
-	"This site is over %d GB. Select fewer files when publishing it back to WordPress.com.": [
-		"이 사이트는 %dGB를 초과합니다. 워드프레스닷컴에 다시 공개할 때 파일을 더 적게 선택하세요."
 	],
 	"This site is taking longer than expected to become ready. Check its status on WordPress.com.": [
 		"이 사이트를 준비하는 데 예상보다 오래 걸리고 있습니다. 워드프레스닷컴에서 상태를 확인하세요."
@@ -3218,12 +2684,6 @@
 	"This website needs a hosting plan that supports pulling into WordPress Studio.": [
 		"이 웹사이트에는 워드프레스 스튜디오로 끌어오기를 지원하는 호스팅 요금제가 필요합니다."
 	],
-	"Tidy up post categories.": [
-		"글 카테고리를 정리합니다."
-	],
-	"Tint intensity": [
-		"색조 강도"
-	],
 	"To buy one, run `%s`: it adds the domain to your cart and gives you the checkout link.": [
 		"구매하려면 `%s`을(를) 실행하세요. 도메인이 장바구니에 추가되고 결제 링크가 제공됩니다."
 	],
@@ -3232,9 +2692,6 @@
 	],
 	"Top up your credits": [
 		"크레딧 충전"
-	],
-	"Tour guide": [
-		"둘러보기 가이드 tour guide"
 	],
 	"Tour paused": [
 		"둘러보기 일시 중지됨"
@@ -3263,12 +2720,6 @@
 	"Try starting the chat again, or open your site.": [
 		"채팅을 다시 시작하거나 사이트를 여세요."
 	],
-	"Try starting the site again when this finishes.": [
-		"이 작업이 끝나면 사이트를 다시 시작해 보세요."
-	],
-	"Try stopping the site again when this finishes.": [
-		"이 작업이 끝나면 사이트를 다시 중지해 보세요."
-	],
 	"Turn it off at any time with `studio telemetry off`.": [
 		"`studio telemetry off`로 언제든지 끌 수 있습니다."
 	],
@@ -3280,9 +2731,6 @@
 	],
 	"Unpin %s": [
 		"%s 고정 해제"
-	],
-	"Unpin %s from toolbar": [
-		"도구 모음에서 %s 고정 해제"
 	],
 	"Up next · /queue to manage": [
 		"다음 차례 · /queue로 관리"
@@ -3332,29 +2780,11 @@
 	"Use %s models in chat.": [
 		"채팅에서 %s 모델을 사용합니다."
 	],
-	"Use Alt and the up or down arrow key to move this shortcut.": [
-		"Alt 키와 위쪽 또는 아래쪽 화살표 키를 사용하여 이 바로가기를 이동하세요."
-	],
 	"Use ChatGPT": [
 		"ChatGPT 사용"
 	],
-	"Use ChatGPT or an OpenAI API key.": [
-		"ChatGPT 또는 OpenAI API 키를 사용합니다."
-	],
-	"Use Claude with your subscription or an API key.": [
-		"구독 또는 API 키로 Claude를 사용합니다."
-	],
-	"Use Grok Build or an xAI API key.": [
-		"Grok Build 또는 xAI API 키를 사용합니다."
-	],
-	"Use Grok models in chat with your Grok Build subscription.": [
-		"Grok Build 구독으로 채팅에서 Grok 모델을 사용하세요."
-	],
 	"Use SSH…": [
 		"SSH 사용..."
-	],
-	"Use Select to click an element or drag across an area. Switch to Draw to circle or sketch what you’d like to change.": [
-		"선택을 사용하여 요소를 클릭하거나 영역을 드래그하세요. 그리기로 전환하면 변경하고 싶은 부분에 동그라미를 치거나 스케치할 수 있습니다."
 	],
 	"Use WordPress.com to share previews and keep your sites in sync.": [
 		"워드프레스닷컴을 사용하여 미리보기를 공유하고 사이트를 동기화된 상태로 유지하세요."
@@ -3365,53 +2795,20 @@
 	"Use a Claude subscription": [
 		"Claude 구독 사용"
 	],
-	"Use a Claude token or an API key.": [
-		"Claude 토큰 또는 API 키를 사용합니다."
-	],
-	"Use a GitHub account with Copilot access.": [
-		"Copilot 접근 권한이 있는 GitHub 계정을 사용합니다."
-	],
 	"Use a subscription or API key.": [
 		"구독 또는 API 키를 사용합니다."
 	],
 	"Use an API key": [
 		"API 키 사용"
 	],
-	"Use an OpenAI API key.": [
-		"OpenAI API 키를 사용합니다."
-	],
-	"Use an xAI API key.": [
-		"xAI API 키를 사용합니다."
-	],
 	"Use custom instructions": [
 		"사용자 정의 지침 사용"
-	],
-	"Use models from your local server in chat.": [
-		"로컬 서버의 모델을 채팅에서 사용합니다."
 	],
 	"Use preview version": [
 		"미리보기 버전 사용"
 	],
-	"Use your ChatGPT plan.": [
-		"ChatGPT 요금제를 사용합니다."
-	],
-	"Use your Gemini API key.": [
-		"Gemini API 키를 사용합니다."
-	],
-	"Use your Grok Build subscription.": [
-		"Grok Build 구독을 사용합니다."
-	],
-	"Use your OpenRouter credits.": [
-		"OpenRouter 크레딧을 사용합니다."
-	],
 	"Users aren’t published: posts by authors who aren’t users of the live site are credited to an administrator of the live site.": [
 		"사용자는 공개되지 않습니다. 라이브 사이트의 사용자가 아닌 글쓴이의 글은 라이브 사이트 관리자의 글로 표시됩니다."
-	],
-	"Using Grok Build": [
-		"Grok Build 사용"
-	],
-	"Using the preview will replace any edits on your local site.": [
-		"미리보기를 사용하면 로컬 사이트의 모든 편집 내용이 교체됩니다."
 	],
 	"Validate blocks": [
 		"블록 유효성 검사"
@@ -3446,9 +2843,6 @@
 	"Wait for active chats to finish before archiving.": [
 		"진행 중인 채팅이 끝난 후에 아카이빙하세요."
 	],
-	"Wait for the current run to stop before resuming the queue.": [
-		"대기열을 재개하기 전에 현재 실행이 중지될 때까지 기다리세요."
-	],
 	"Waiting for %s": [
 		"%s 동안 대기 중"
 	],
@@ -3464,9 +2858,6 @@
 	"When should agents use it?": [
 		"에이전트가 언제 사용해야 하나요?"
 	],
-	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
-		"워드프레스닷컴에 로그인한 경우 워드프레스 스튜디오가 새 사용 데이터를 계정에 연결합니다. 설정 → 일반에서 언제든지 공유를 끌 수 있습니다."
-	],
 	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
 		"워드프레스닷컴에 로그인하면 새 사용 데이터가 계정에 연결됩니다."
 	],
@@ -3475,9 +2866,6 @@
 	],
 	"With a WordPress.com account, you can build with the agent, share previews, and publish.": [
 		"워드프레스닷컴 계정이 있으면 에이전트와 함께 사이트를 만들고, 미리보기를 공유하고, 공개할 수 있습니다."
-	],
-	"WordPress Studio can’t close %s. Quit it yourself and try again.": [
-		"워드프레스 스튜디오가 %s을(를) 닫을 수 없습니다. 직접 종료한 후 다시 시도하세요."
 	],
 	"WordPress Studio can’t pull a multisite network over SSH.": [
 		"워드프레스 스튜디오에서는 SSH를 통해 멀티사이트 네트워크를 끌어올 수 없습니다."
@@ -3491,26 +2879,14 @@
 	"WordPress Studio could not open the site.": [
 		"워드프레스 스튜디오에서 사이트를 열 수 없습니다."
 	],
-	"WordPress Studio couldn’t check for changes on this preview. Replacing it will overwrite its files and database with your local copy.": [
-		"워드프레스 스튜디오가 이 미리보기의 변경 사항을 확인할 수 없습니다. 교체하면 미리보기의 파일과 데이터베이스를 로컬 복사본으로 덮어씁니다."
-	],
 	"WordPress Studio couldn’t set up SSH access to %s.": [
 		"워드프레스 스튜디오에서 %s에 대한 SSH 접근을 설정할 수 없습니다."
-	],
-	"WordPress Studio has a newer studio command: %1$s → %2$s": [
-		"워드프레스 스튜디오에 더 최신 studio 명령이 있습니다. %1$s → %2$s"
 	],
 	"WordPress Studio needs a system keychain to store this site’s agent-scoped application password.": [
 		"워드프레스 스튜디오에서 이 사이트의 에이전트 범위 애플리케이션 비밀번호를 저장하려면 시스템 키체인이 필요합니다."
 	],
 	"WordPress Studio opens sites in this browser.": [
 		"워드프레스 스튜디오는 이 브라우저에서 사이트를 엽니다."
-	],
-	"WordPress admin bar hidden by default.": [
-		"워드프레스 관리자 표시줄이 기본적으로 숨겨집니다."
-	],
-	"WordPress admin bar shown by default.": [
-		"워드프레스 관리자 표시줄이 기본적으로 표시됩니다."
 	],
 	"WordPress could not connect to the database that the wp-config.php file in this folder points to. Check that the database server is running and that the settings in wp-config.php are correct, then try again, or import a backup of the site into a new site.": [
 		"워드프레스에서 이 폴더의 wp-config.php 파일이 가리키는 데이터베이스에 연결할 수 없습니다. 데이터베이스 서버가 실행 중이고 wp-config.php의 설정이 올바른지 확인한 후 다시 시도하거나 사이트의 백업을 새 사이트로 가져오세요."
@@ -3524,14 +2900,8 @@
 	"WordPress user": [
 		"워드프레스 사용자"
 	],
-	"WordPress.com AI access": [
-		"워드프레스닷컴 AI 이용 권한"
-	],
 	"WordPress.com AI credits": [
 		"워드프레스닷컴 AI 크레딧"
-	],
-	"WordPress.com AI needs a payment method on file before you can send a message.": [
-		"메시지를 보내려면 워드프레스닷컴 AI에 결제 수단이 등록되어 있어야 합니다."
 	],
 	"WordPress.com API": [
 		"워드프레스닷컴 API"
@@ -3569,9 +2939,6 @@
 	"Work on staging site": [
 		"스테이징 사이트에서 작업"
 	],
-	"Work with your WordPress": [
-		"내 워드프레스로 작업하기"
-	],
 	"Works on every site.": [
 		"모든 사이트에서 작동합니다."
 	],
@@ -3586,12 +2953,6 @@
 	],
 	"You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.": [
 		"이 사이트를 다시 추가하여 채팅을 이어갈 수 있습니다. 사이트는 서버에 그대로 유지되며 공개 연결도 계속 작동합니다."
-	],
-	"You can also start with one of these designs. Change anything you like, from the words and photos to the layout.": [
-		"이 디자인 중 하나로 시작할 수도 있습니다. 문구와 사진부터 레이아웃까지 원하는 대로 변경하세요."
-	],
-	"You can attach up to %d images per message": [
-		"메시지당 이미지를 최대 %d개까지 첨부할 수 있습니다"
 	],
 	"You don’t have permission to manage this site.": [
 		"이 사이트를 관리할 권한이 없습니다."
@@ -3614,29 +2975,17 @@
 	"Your changes were pulled successfully.": [
 		"변경 사항을 끌어왔습니다."
 	],
-	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
-		"현재 제공업체는 여기에서 사용할 수 없습니다. 채팅으로 계속 편집하려면 다른 제공업체를 연결하세요."
-	],
 	"Your invite link": [
 		"내 초대 링크"
 	],
 	"Your invite link couldn’t be loaded.": [
 		"초대 링크를 로드할 수 없습니다."
 	],
-	"Your local files and database will replace the changes made on this preview.": [
-		"로컬 파일과 데이터베이스가 이 미리보기에서 변경한 내용을 대체합니다."
-	],
-	"Your local site and its %s connection were kept.": [
-		"로컬 사이트와 해당 %s 연결이 유지되었습니다."
-	],
 	"Your local site has unpublished changes": [
 		"로컬 사이트에 공개되지 않은 변경 사항이 있음"
 	],
 	"Your models need credits": [
 		"모델에 크레딧이 필요함"
-	],
-	"Your one-time free allowance is used before any credits you buy.": [
-		"일회성 무료 제공량이 구매한 크레딧보다 먼저 사용됩니다."
 	],
 	"Your preview has changes": [
 		"미리보기에 변경 사항이 있음"
@@ -3653,17 +3002,8 @@
 	"Your sites and Studio Code on a machine of your own, from any browser. Log in with your WordPress.com account to open your workspace.": [
 		"어떤 브라우저에서든 회원님 전용 시스템에서 사이트와 스튜디오 코드를 사용하세요. 워드프레스닷컴 계정으로 로그인하여 작업 공간을 여세요."
 	],
-	"Your sites live here. Open the sidebar to explore ways to add a new site.": [
-		"사이트는 여기에 있습니다. 사이드바를 열어 새 사이트를 추가하는 방법을 살펴보세요."
-	],
-	"You’ll complete your purchase on WordPress.com.": [
-		"구매는 워드프레스닷컴에서 완료합니다."
-	],
 	"You’ll need to log in again to use WordPress.com features in WordPress Studio.": [
 		"워드프레스 스튜디오에서 워드프레스닷컴 기능을 사용하려면 다시 로그인해야 합니다."
-	],
-	"You’re now sharing usage data": [
-		"이제 사용 데이터를 공유합니다"
 	],
 	"You’re out of WordPress.com AI credits.": [
 		"워드프레스닷컴 AI 크레딧을 모두 사용했습니다."
@@ -3677,14 +3017,8 @@
 	"cmux": [
 		"cmux"
 	],
-	"ctrl+enter steer": [
-		"ctrl+enter 방향 조정"
-	],
 	"database": [
 		"데이터베이스"
-	],
-	"enter queue": [
-		"enter 대기열에 추가"
 	],
 	"enter save · esc cancel": [
 		"enter 저장 · esc 취소"

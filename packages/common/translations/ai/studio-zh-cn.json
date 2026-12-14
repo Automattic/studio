@@ -5,9 +5,6 @@
 	"%1$dh %2$dm": [
 		"%1$d 小时 %2$d 分钟"
 	],
-	"%1$s (did you mean %2$s?)": [
-		"%1$s（您是指 %2$s 吗？）"
-	],
 	"%1$s +%2$d": [
 		"%1$s +%2$d"
 	],
@@ -20,14 +17,8 @@
 	"%1$s couldn’t update the WordPress Studio plugin: %2$s": [
 		"%1$s 无法更新 WordPress Studio 插件：%2$s"
 	],
-	"%1$s credits for %2$s": [
-		"%1$s 积分，价格 %2$s"
-	],
 	"%1$s is now the primary domain of %2$s.": [
 		"%1$s 现在是 %2$s 的主域名。"
-	],
-	"%1$s is now using port %2$d. Try again.": [
-		"%1$s 现在正在使用端口 %2$d。请重试。"
 	],
 	"%1$s is outside the site’s folder (%2$s) and the drafts folder (%3$s).": [
 		"%1$s 位于站点文件夹 (%2$s) 和草稿文件夹 (%3$s) 之外。"
@@ -35,17 +26,8 @@
 	"%1$s is using port %2$d": [
 		"%1$s 正在使用端口 %2$d"
 	],
-	"%1$s is using port %2$d, which Studio needs for custom domains. Quit it and try again, or turn off the custom domain to use localhost": [
-		"%1$s 正在使用 Studio 的自定义域名所需的端口 %2$d。请将其退出后重试，或关闭自定义域名以使用 localhost"
-	],
-	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
-		"%1$s 正在使用此站点所需的端口 %2$d。请将其退出，然后重试"
-	],
 	"%1$s isn’t available (%2$s).": [
 		"%1$s 不可用（%2$s）。"
-	],
-	"%1$s of monthly limit left (resets on %2$s)": [
-		"每月限额剩余 %1$s（将在 %2$s 重置）"
 	],
 	"%1$s screenshot %2$d": [
 		"%1$s 屏幕截图 %2$d"
@@ -71,9 +53,6 @@
 	"%d image": [
 		"%d 张图片"
 	],
-	"%d queued message": [
-		"队列中有 %d 条消息"
-	],
 	"%s (optional):": [
 		"%s（可选）："
 	],
@@ -92,17 +71,8 @@
 	"%s credit": [
 		"%s 积分"
 	],
-	"%s credit left": [
-		"剩余 %s 积分"
-	],
 	"%s credit remaining": [
 		"剩余 %s 积分"
-	],
-	"%s free credit left": [
-		"剩余 %s 个免费积分"
-	],
-	"%s free left": [
-		"免费额度剩余 %s"
 	],
 	"%s is already registered. How do you want to add it?": [
 		"%s 已被注册。您希望如何添加它？"
@@ -125,17 +95,8 @@
 	"%s left": [
 		"剩余 %s"
 	],
-	"%s needs Jetpack Backup to receive a push. Add a Jetpack plan that includes Backup (VaultPress Backup, Jetpack Security or Jetpack Complete) to the site, then try again.": [
-		"%s 需要 Jetpack Backup 才能接收推送。请为该站点添加包含备份功能的 Jetpack 套餐（VaultPress Backup、Jetpack Security 或 Jetpack Complete），然后重试。"
-	],
-	"%s of monthly limit left": [
-		"每月限额剩余 %s"
-	],
 	"%s on disk": [
 		"占用磁盘空间 %s"
-	],
-	"%s purchased credit left": [
-		"剩余 %s 个已购买积分"
 	],
 	"%s restored": [
 		"%s 已恢复"
@@ -155,17 +116,11 @@
 	"(set by WordPress.com)": [
 		"（由 WordPress.com 设置）"
 	],
-	"/queue manage": [
-		"/queue：管理"
-	],
 	"30 GB of storage": [
 		"30 GB 存储空间"
 	],
 	"6 GB of storage": [
 		"6 GB 存储空间"
-	],
-	"A blank WordPress site, ready to become whatever you have in mind. Already have a site? Connect it or import a backup.": [
-		"一个空白的 WordPress 站点，可以变成您想要的任何样子。已经有站点了？请连接它或导入备份。"
 	],
 	"A checkpoint saves the site’s files and database, so you can restore them later.": [
 		"检查点会保存站点的文件和数据库，以便您日后恢复。"
@@ -175,9 +130,6 @@
 	],
 	"A domain needs at least two nameservers.": [
 		"域名至少需要两个域名服务器。"
-	],
-	"A section with this name already exists.": [
-		"已存在同名分区。"
 	],
 	"A skill named “%s” already exists.": [
 		"名为“%s”的技能已存在。"
@@ -197,9 +149,6 @@
 	"AI credits earned": [
 		"已获得的 AI 积分"
 	],
-	"AI is unavailable right now": [
-		"AI 目前不可用"
-	],
 	"API key": [
 		"API 密钥"
 	],
@@ -214,9 +163,6 @@
 	],
 	"Access unknown": [
 		"访问权限未知"
-	],
-	"Across all sites": [
-		"适用于所有站点"
 	],
 	"Activate": [
 		"激活"
@@ -235,12 +181,6 @@
 	],
 	"Activating hosting features…": [
 		"正在激活托管功能…"
-	],
-	"Add AI credits to keep the conversation going.": [
-		"请添加 AI 积分以继续对话。"
-	],
-	"Add AI credits, or turn on another model in Settings.": [
-		"请添加 AI 积分，或在“设置”中启用其他模型。"
 	],
 	"Add SSH host": [
 		"添加 SSH 主机"
@@ -263,12 +203,6 @@
 	"Add a payment method": [
 		"添加付款方式"
 	],
-	"Add a skill here or place its folder in ~/.studio/skills.": [
-		"在此处添加技能，或将其文件夹放入 ~/.studio/skills。"
-	],
-	"Add anything else you’d like to change, then send your message.": [
-		"添加您想更改的其他内容，然后发送消息。"
-	],
 	"Add models…": [
 		"添加模型…"
 	],
@@ -277,12 +211,6 @@
 	],
 	"Add skill": [
 		"添加技能"
-	],
-	"Add to %s": [
-		"添加到 %s"
-	],
-	"Add to queue": [
-		"加入队列"
 	],
 	"Added %1$s to the cart of %2$s.": [
 		"已将 %1$s 添加到 %2$s 的购物车。"
@@ -305,12 +233,6 @@
 	"Agents": [
 		"智能体"
 	],
-	"Agents use these skills in any site’s chat.": [
-		"智能体可在任何站点的聊天中使用这些技能。"
-	],
-	"All available model providers are connected.": [
-		"所有可用的模型提供程序均已连接。"
-	],
 	"All sites": [
 		"所有站点"
 	],
@@ -323,9 +245,6 @@
 	"Annotation tools": [
 		"批注工具"
 	],
-	"Annotations stay in the composer until you send them.": [
-		"批注会保留在 Composer 中，直到您发送为止。"
-	],
 	"Annotations will be sent one at a time.": [
 		"批注将逐条发送。"
 	],
@@ -334,12 +253,6 @@
 	],
 	"Another WordPress Studio site": [
 		"另一个 WordPress Studio 站点"
-	],
-	"Another WordPress Studio site already uses this folder. Choose a different local folder.": [
-		"另一个 WordPress Studio 站点已在使用此文件夹。请选择其他本地文件夹。"
-	],
-	"Another WordPress Studio site already uses this folder. Choose a different site name or local folder.": [
-		"另一个 WordPress Studio 站点已在使用此文件夹。请选择其他站点名称或本地文件夹。"
 	],
 	"Another app": [
 		"另一个应用程序"
@@ -362,9 +275,6 @@
 	"Appearance reset.": [
 		"外观已重置。"
 	],
-	"Apply your guidance to new chats across all sites.": [
-		"将您的指导应用于所有站点的新聊天。"
-	],
 	"Approve": [
 		"批准"
 	],
@@ -380,9 +290,6 @@
 	"Archive chat?": [
 		"要存档聊天吗？"
 	],
-	"Archived chat": [
-		"聊天已存档"
-	],
 	"Ask for approval": [
 		"请求批准"
 	],
@@ -394,9 +301,6 @@
 	],
 	"Ask user": [
 		"询问用户"
-	],
-	"Asking for permission to use ports 80 and 443 for custom domains…": [
-		"正在请求将端口 80 和 443 用于自定义域名的权限…"
 	],
 	"Asks before deleting or replacing work you didn’t specify or making major changes to a live site.": [
 		"在删除或替换您未指定的内容，或对实时站点进行重大更改之前先询问。"
@@ -452,9 +356,6 @@
 	"Available": [
 		"可用"
 	],
-	"Available model providers": [
-		"可用的模型提供程序"
-	],
 	"Back to email list": [
 		"返回电子邮件列表"
 	],
@@ -479,17 +380,11 @@
 	"Before switching themes": [
 		"切换主题之前"
 	],
-	"Before your first prompt": [
-		"在发送第一条提示之前"
-	],
 	"Billed monthly": [
 		"按月计费"
 	],
 	"Billing period": [
 		"计费周期"
-	],
-	"Blueprint contains invalid JSON": [
-		"蓝图包含无效的 JSON"
 	],
 	"Blueprint file…": [
 		"蓝图文件…"
@@ -551,9 +446,6 @@
 	"Cancel attachment": [
 		"取消添加附件"
 	],
-	"Can’t import %s files as backups": [
-		"无法将 %s 文件作为备份导入"
-	],
 	"Can’t see screenshots": [
 		"无法查看屏幕截图"
 	],
@@ -575,9 +467,6 @@
 	"Change site settings": [
 		"更改站点设置"
 	],
-	"Change this for individual local sites in Browser options.": [
-		"可在“浏览器选项”中针对各个本地站点更改此设置。"
-	],
 	"Changes go to the live site right away.": [
 		"更改会立即应用到实时站点。"
 	],
@@ -593,12 +482,6 @@
 	"Changes: %s": [
 		"更改：%s"
 	],
-	"Chat encountered an error": [
-		"聊天遇到错误"
-	],
-	"Chat provider": [
-		"聊天提供程序"
-	],
 	"ChatGPT": [
 		"ChatGPT"
 	],
@@ -613,12 +496,6 @@
 	],
 	"Check that the backup is complete and in a supported format, then try again.": [
 		"请确认备份完整且格式受支持，然后重试。"
-	],
-	"Check that you have write permission for WordPress Studio in the Applications folder.": [
-		"请确认您对“应用程序”文件夹中的 WordPress Studio 拥有写入权限。"
-	],
-	"Check your internet connection.": [
-		"请检查您的互联网连接。"
 	],
 	"Checking %s…": [
 		"正在检查 %s…"
@@ -662,9 +539,6 @@
 	"Checkpoints you saved yourself are deleted too. You won’t be able to restore the site to any of them.": [
 		"您自己保存的检查点也会被删除。您将无法再将站点恢复到其中任何一个检查点。"
 	],
-	"Choose a Blueprint, WordPress backup, or XML export": [
-		"请选择蓝图、WordPress 备份或 XML 导出文件"
-	],
 	"Choose a WordPress.com site with `--remote-site <ID or address>`, or run this in a Studio site connected to one.": [
 		"请使用 `--remote-site <ID or address>` 选择 WordPress.com 站点，或在已连接到 WordPress.com 站点的 Studio 站点中运行此命令。"
 	],
@@ -683,9 +557,6 @@
 	"Choose a site source": [
 		"选择站点来源"
 	],
-	"Choose a supported backup file": [
-		"请选择受支持的备份文件"
-	],
 	"Choose an agent": [
 		"选择智能体"
 	],
@@ -700,9 +571,6 @@
 	],
 	"Choose specific files": [
 		"选择特定文件"
-	],
-	"Choose the files agents use on this site. Turning a file off keeps your edits.": [
-		"选择智能体在此站点上使用的文件。关闭某个文件不会丢失您的编辑内容。"
 	],
 	"Choose when WordPress Studio asks for approval in chats.": [
 		"选择 WordPress Studio 在聊天中何时请求批准。"
@@ -727,9 +595,6 @@
 	],
 	"Clear site filter": [
 		"清除站点筛选器"
-	],
-	"Click anywhere, select an area, or draw right on the page. Add a note about what you’d like to change.": [
-		"点击任意位置、选择一个区域，或直接在页面上绘制。然后添加备注，说明您想更改的内容。"
 	],
 	"Close %s": [
 		"关闭 %s"
@@ -770,20 +635,11 @@
 	"Connect a provider": [
 		"连接提供程序"
 	],
-	"Connect a provider to use its models in chat.": [
-		"连接提供程序，即可在聊天中使用其模型。"
-	],
 	"Connect a site": [
 		"连接站点"
 	],
-	"Connect another MCP app to your local sites.": [
-		"将其他 MCP 应用程序连接到您的本地站点。"
-	],
 	"Connect it: keep it at its registrar and point it at the site": [
 		"连接该域名：域名仍保留在原注册商处，并将其指向此站点"
-	],
-	"Connect providers": [
-		"连接提供程序"
 	],
 	"Connect to Local LLM": [
 		"连接到本地 LLM"
@@ -797,12 +653,6 @@
 	"Connect to your WordPress site and make changes directly on the live site.": [
 		"连接到您的 WordPress 站点，直接在实时站点上进行更改。"
 	],
-	"Connect to your own model server.": [
-		"连接到您自己的模型服务器。"
-	],
-	"Connect your account to use its AI models in chat.": [
-		"连接您的账户，即可在聊天中使用其 AI 模型。"
-	],
 	"Connected %s.": [
 		"已连接 %s。"
 	],
@@ -815,12 +665,6 @@
 	"Connecting points a domain at a site hosted by WordPress.com. For a site hosted elsewhere, set the domain’s DNS at its registrar.": [
 		"连接操作会将域名指向由 WordPress.com 托管的站点。对于托管在其他位置的站点，请在域名注册商处设置域名的 DNS。"
 	],
-	"Connecting replaces the connected ChatGPT account.": [
-		"连接后将替换已连接的 ChatGPT 账户。"
-	],
-	"Connecting replaces the connected Grok Build account.": [
-		"连接后将替换已连接的 Grok Build 账户。"
-	],
 	"Connecting to the %s site…": [
 		"正在连接到 %s 站点…"
 	],
@@ -832,9 +676,6 @@
 	],
 	"Continue on “%s” in a new chat": [
 		"在新聊天中继续处理“%s”"
-	],
-	"Continue to Grok Build": [
-		"继续前往 Grok Build"
 	],
 	"Continue to checkout": [
 		"继续结账"
@@ -871,9 +712,6 @@
 	],
 	"Could not connect to the %s site": [
 		"无法连接到 %s 站点"
-	],
-	"Could not continue the tour. Please try again.": [
-		"无法继续导览。请重试。"
 	],
 	"Could not create an agent-scoped application password. Check that application passwords are enabled for the WordPress user.": [
 		"无法创建智能体专用的应用程序密码。请确认已为该 WordPress 用户启用应用程序密码。"
@@ -926,9 +764,6 @@
 	"Could not set $table_prefix to \"%s\" in wp-config.php.": [
 		"无法在 wp-config.php 中将 $table_prefix 设置为“%s”。"
 	],
-	"Could not start the tour. Please try again.": [
-		"无法开始导览。请重试。"
-	],
 	"Could not take screenshot": [
 		"无法截取屏幕截图"
 	],
@@ -937,15 +772,6 @@
 	],
 	"Couldn't load providers.": [
 		"无法加载提供程序。"
-	],
-	"Couldn’t add the Blueprint": [
-		"无法添加蓝图"
-	],
-	"Couldn’t branch the chat": [
-		"无法为聊天创建分支"
-	],
-	"Couldn’t capture the selected area": [
-		"无法截取选定区域"
 	],
 	"Couldn’t change how much the model thinks": [
 		"无法更改模型的思考程度"
@@ -959,12 +785,6 @@
 	"Couldn’t connect to %s": [
 		"无法连接到 %s"
 	],
-	"Couldn’t delete the skill": [
-		"无法删除技能"
-	],
-	"Couldn’t disconnect the site": [
-		"无法断开站点连接"
-	],
 	"Couldn’t load Blueprints": [
 		"无法加载蓝图"
 	],
@@ -976,9 +796,6 @@
 	],
 	"Couldn’t load saved SSH sites": [
 		"无法加载已保存的 SSH 站点"
-	],
-	"Couldn’t load the Blueprint": [
-		"无法加载蓝图"
 	],
 	"Couldn’t load your %s sites": [
 		"无法加载您的 %s 站点"
@@ -995,44 +812,17 @@
 	"Couldn’t open site": [
 		"无法打开站点"
 	],
-	"Couldn’t open the folder": [
-		"无法打开文件夹"
-	],
-	"Couldn’t open the instructions file": [
-		"无法打开说明文件"
-	],
 	"Couldn’t open the new preview": [
 		"无法打开新预览"
 	],
-	"Couldn’t open the skill": [
-		"无法打开技能"
-	],
 	"Couldn’t open the skill on GitHub": [
 		"无法在 GitHub 上打开该技能"
-	],
-	"Couldn’t open the source": [
-		"无法打开来源"
-	],
-	"Couldn’t publish the preview": [
-		"无法发布预览"
 	],
 	"Couldn’t pull changes": [
 		"无法拉取更改"
 	],
 	"Couldn’t pull changes into %s": [
 		"无法将更改拉取到 %s"
-	],
-	"Couldn’t reach your provider": [
-		"无法连接到您的提供程序"
-	],
-	"Couldn’t read the Blueprint ZIP": [
-		"无法读取蓝图 ZIP"
-	],
-	"Couldn’t read the Blueprint file": [
-		"无法读取蓝图文件"
-	],
-	"Couldn’t rename the preview": [
-		"无法重命名预览"
 	],
 	"Couldn’t reset appearance": [
 		"无法重置外观"
@@ -1064,35 +854,11 @@
 	"Couldn’t send feedback": [
 		"无法发送反馈"
 	],
-	"Couldn’t send the annotations": [
-		"无法发送批注"
-	],
-	"Couldn’t send the answers": [
-		"无法发送回答"
-	],
-	"Couldn’t send the message": [
-		"无法发送消息"
-	],
-	"Couldn’t send the queued message": [
-		"无法发送队列中的消息"
-	],
-	"Couldn’t start a new chat": [
-		"无法开始新聊天"
-	],
-	"Couldn’t start the chat": [
-		"无法开始聊天"
-	],
-	"Couldn’t stop the response": [
-		"无法停止回复"
-	],
 	"Couldn’t update WordPress Studio": [
 		"无法更新 WordPress Studio"
 	],
 	"Couldn’t update site confirmations": [
 		"无法更新站点确认设置"
-	],
-	"Couldn’t watch for your new site": [
-		"无法监测您的新站点"
 	],
 	"Create a site": [
 		"创建站点"
@@ -1102,9 +868,6 @@
 	],
 	"Create local site": [
 		"创建本地站点"
-	],
-	"Create section": [
-		"创建分区"
 	],
 	"Create skill": [
 		"创建技能"
@@ -1133,9 +896,6 @@
 	"Current skill": [
 		"当前技能"
 	],
-	"Currently using WordPress %s.": [
-		"当前使用 WordPress %s。"
-	],
 	"Custom selection": [
 		"自定义选择"
 	],
@@ -1163,14 +923,8 @@
 	"Default browser": [
 		"默认浏览器"
 	],
-	"Default chat provider": [
-		"默认聊天提供程序"
-	],
 	"Default code editor": [
 		"默认代码编辑器"
-	],
-	"Default image generation provider": [
-		"默认图片生成提供程序"
 	],
 	"Default image provider": [
 		"默认图片提供程序"
@@ -1223,12 +977,6 @@
 	"Delete queued message": [
 		"删除队列中的消息"
 	],
-	"Delete section": [
-		"删除分区"
-	],
-	"Delete section?": [
-		"删除分区？"
-	],
 	"Delete the site \"%s\" and its chats, and move its files to the trash?": [
 		"要删除站点“%s”及其聊天，并将其文件移至回收站吗？"
 	],
@@ -1267,9 +1015,6 @@
 	],
 	"Disconnect site…": [
 		"断开站点连接…"
-	],
-	"Dismiss credit notice": [
-		"关闭积分通知"
 	],
 	"Docs": [
 		"文档"
@@ -1310,9 +1055,6 @@
 	"Drop your file or folder here": [
 		"将文件或文件夹拖放到此处"
 	],
-	"Earlier messages stay in this chat. You can come back to it anytime.": [
-		"之前的消息会保留在此聊天中。您可以随时返回。"
-	],
 	"Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.": [
 		"好友通过您的链接加入并在 WordPress.com 首次购买后，您可获得 %s AI 积分。"
 	],
@@ -1346,20 +1088,11 @@
 	"Edits here go live immediately.": [
 		"此处的编辑内容将立即上线。"
 	],
-	"Effort": [
-		"思考强度"
-	],
-	"Effort for %s": [
-		"%s 的思考强度"
-	],
 	"Email log": [
 		"电子邮件日志"
 	],
 	"Email log could not load.": [
 		"无法加载电子邮件日志。"
-	],
-	"Enable the CLI in your terminal": [
-		"在终端中启用 CLI"
 	],
 	"Enter a port number.": [
 		"请输入端口号。"
@@ -1550,17 +1283,11 @@
 	"Find a site via SSH": [
 		"通过 SSH 查找站点"
 	],
-	"Find on-page SEO issues.": [
-		"查找页面 SEO 问题。"
-	],
 	"Find site": [
 		"查找站点"
 	],
 	"Find the WordPress site on your server, then choose where to work.": [
 		"在您的服务器上找到 WordPress 站点，然后选择在何处操作。"
-	],
-	"Find what slows a page down.": [
-		"找出拖慢页面速度的原因。"
 	],
 	"Find your sites": [
 		"查找您的站点"
@@ -1580,12 +1307,6 @@
 	"Free for the first year with the site’s plan": [
 		"站点套餐包含首年免费"
 	],
-	"Free up disk space to export this database": [
-		"请释放磁盘空间以导出此数据库"
-	],
-	"Free up disk space to export this site": [
-		"请释放磁盘空间以导出此站点"
-	],
 	"Friends joined": [
 		"已加入的好友"
 	],
@@ -1604,9 +1325,6 @@
 	"Get free starter AI credits.": [
 		"获取免费的入门 AI 积分。"
 	],
-	"Get ready to chat": [
-		"准备开始聊天"
-	],
 	"Get site details": [
 		"获取站点详情"
 	],
@@ -1618,9 +1336,6 @@
 	],
 	"GitHub sign-in was declined.": [
 		"GitHub 登录被拒绝。"
-	],
-	"Give it a moment, then try again.": [
-		"请稍候片刻，然后重试。"
 	],
 	"Give the ID of a checkpoint, or --all": [
 		"请提供检查点的 ID，或使用 --all"
@@ -1642,12 +1357,6 @@
 	],
 	"Grok sign-in was declined.": [
 		"Grok 登录被拒绝。"
-	],
-	"Group related sites in your sidebar.": [
-		"在边栏中对相关站点分组。"
-	],
-	"Group sites by client or project.": [
-		"按客户或项目对站点分组。"
 	],
 	"HTTPS certificate isn’t trusted": [
 		"HTTPS 证书不受信任"
@@ -1700,26 +1409,17 @@
 	"Image generation": [
 		"图片生成"
 	],
-	"Image generation provider": [
-		"图片生成提供程序"
-	],
 	"Import a blueprint or backup": [
 		"导入蓝图或备份"
 	],
 	"Import a blueprint, backup, or static site": [
 		"导入蓝图、备份或静态站点"
 	],
-	"Import a database into %s?": [
-		"将数据库导入 %s？"
-	],
 	"Import a site": [
 		"导入站点"
 	],
 	"Import cancelled": [
 		"导入已取消"
-	],
-	"Import content into %s?": [
-		"将内容导入 %s？"
 	],
 	"Import database": [
 		"导入数据库"
@@ -1757,9 +1457,6 @@
 	"Instruction files": [
 		"说明文件"
 	],
-	"Instructions for new chats": [
-		"新聊天的说明"
-	],
 	"Interface reset.": [
 		"界面已重置。"
 	],
@@ -1777,12 +1474,6 @@
 	],
 	"JSON-encoded answers to what the agent asks in this run, by question": [
 		"对智能体在本次运行中所提问题的回答（JSON 编码，按问题列出）"
-	],
-	"Keep creating": [
-		"继续创作"
-	],
-	"Keep one site expanded at a time": [
-		"一次仅展开一个站点"
 	],
 	"Last pull failed. Pull again to start this site": [
 		"上次拉取失败。请重新拉取后再启动此站点"
@@ -1937,9 +1628,6 @@
 	"Manage sites": [
 		"管理站点"
 	],
-	"Manage sites and run WP-CLI from your terminal.": [
-		"在终端中管理站点并运行 WP-CLI。"
-	],
 	"Manage themes": [
 		"管理主题"
 	],
@@ -1952,14 +1640,8 @@
 	"Manage visibility on Spacefast.": [
 		"请在 Spacefast 上管理可见性。"
 	],
-	"Manage your provider connections and choose which models to pin.": [
-		"管理您的提供程序连接，并选择要固定的模型。"
-	],
 	"Manual checkpoint": [
 		"手动检查点"
-	],
-	"Mark up a page in your browser.": [
-		"在浏览器中批注页面。"
 	],
 	"Measure page performance": [
 		"测量页面性能"
@@ -1976,17 +1658,11 @@
 	"Migrate a site to WordPress.": [
 		"将站点迁移到 WordPress。"
 	],
-	"Model providers": [
-		"模型提供程序"
-	],
 	"More chat actions": [
 		"更多聊天操作"
 	],
 	"Move %s": [
 		"移动 %s"
-	],
-	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
-		"请将 WordPress Studio 移至“应用程序”文件夹，以启用自动更新。"
 	],
 	"Move a domain you own from its current registrar": [
 		"将您拥有的域名从当前注册商转移过来"
@@ -2015,17 +1691,8 @@
 	"Needs credits": [
 		"需要积分"
 	],
-	"New chat in %s": [
-		"在 %s 中新建聊天"
-	],
-	"New chat ready": [
-		"新聊天已就绪"
-	],
 	"New chats": [
 		"新聊天"
-	],
-	"New section": [
-		"新建分区"
 	],
 	"New site \"%s\"": [
 		"新站点“%s”"
@@ -2044,9 +1711,6 @@
 	],
 	"No": [
 		"否"
-	],
-	"No WordPress.com AI credits left": [
-		"无剩余 WordPress.com AI 积分"
 	],
 	"No WordPress.com site found matching \"%s\"": [
 		"找不到与“%s”匹配的 WordPress.com 站点"
@@ -2072,9 +1736,6 @@
 	"No providers": [
 		"无提供程序"
 	],
-	"No queued messages. Use /queue followed by a message.": [
-		"队列中没有消息。请在 /queue 后输入消息。"
-	],
 	"No recipient": [
 		"无收件人"
 	],
@@ -2096,9 +1757,6 @@
 	"Nothing found.": [
 		"未找到任何内容。"
 	],
-	"Nothing to push at these --include-only paths: %s. Paths are relative to wp-content, such as themes/my-theme.": [
-		"这些 --include-only 路径下没有可推送的内容：%s。路径相对于 wp-content，例如 themes/my-theme。"
-	],
 	"Offer a new chat": [
 		"建议开启新聊天"
 	],
@@ -2113,9 +1771,6 @@
 	],
 	"Only one site will stay expanded at a time.": [
 		"一次仅有一个站点保持展开。"
-	],
-	"Only push these paths from the selection made with --options, relative to wp-content, such as themes/my-theme": [
-		"仅推送通过 --options 所选内容中的这些路径，路径相对于 wp-content，例如 themes/my-theme"
 	],
 	"Only these endings, comma-separated, such as com,io": [
 		"仅限这些后缀（以英文逗号分隔），例如 com,io"
@@ -2170,9 +1825,6 @@
 	],
 	"Open the sidebar": [
 		"打开边栏"
-	],
-	"Open the sidebar to find your sites and start your next idea.": [
-		"打开边栏，查找您的站点并开始实现下一个创意。"
 	],
 	"Open the verification email from WordPress.com and follow its link, then come back.": [
 		"请打开 WordPress.com 发送的验证电子邮件并点击其中的链接，然后返回此处。"
@@ -2276,9 +1928,6 @@
 	"Point a domain you own at the site, keeping it at its registrar": [
 		"将您拥有的域名指向站点，并保留在原注册商处"
 	],
-	"Point out a change on the preview.": [
-		"在预览中指出要更改之处。"
-	],
 	"Point, select, or draw": [
 		"指向、选择或绘制"
 	],
@@ -2324,9 +1973,6 @@
 	"Preview links": [
 		"预览链接"
 	],
-	"Preview links expire after about a week without an update.": [
-		"预览链接若约一周未更新，将会过期。"
-	],
 	"Preview ready": [
 		"预览已就绪"
 	],
@@ -2350,9 +1996,6 @@
 	],
 	"Project tools": [
 		"项目工具"
-	],
-	"Publish a static copy of your WordPress site.": [
-		"发布您 WordPress 站点的静态副本。"
 	],
 	"Publish destinations": [
 		"发布目标"
@@ -2390,14 +2033,8 @@
 	"Publishing needs hosting features.": [
 		"发布需要托管功能。"
 	],
-	"Pull %1$s into \"%2$s\"": [
-		"将 %1$s 拉取到“%2$s”"
-	],
 	"Pull %2$s into \"%1$s\"? This replaces what is in the local site.": [
 		"要将 %2$s 拉取到“%1$s”吗？这将替换本地站点中的内容。"
-	],
-	"Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.": [
-		"使用 Reprint 拉取 WordPress.com 站点。关闭此选项则改为从 Jetpack Backup 拉取。"
 	],
 	"Pull a WordPress.com or Pressable site to your local site": [
 		"将 WordPress.com 或 Pressable 站点拉取到您的本地站点"
@@ -2426,35 +2063,17 @@
 	"Pulling needs hosting features.": [
 		"拉取需要托管功能。"
 	],
-	"Purchased WordPress.com AI credits never expire.": [
-		"购买的 WordPress.com AI 积分永不过期。"
-	],
-	"Purchased credits": [
-		"已购买积分"
-	],
-	"Push \"%1$s\" to %2$s": [
-		"将“%1$s”推送到 %2$s"
-	],
 	"Push \"%1$s\" to %2$s? This replaces what is on the remote site.": [
 		"要将“%1$s”推送到 %2$s 吗？这将替换远程站点上的内容。"
 	],
 	"Push a site": [
 		"推送站点"
 	],
-	"Push and pull changes using your SSH key. The server must run PHP.": [
-		"使用您的 SSH 密钥推送和拉取更改。服务器必须运行 PHP。"
-	],
 	"Push site": [
 		"推送站点"
 	],
 	"Push your local site to a WordPress.com site, or publish it to Spacefast": [
 		"将您的本地站点推送到 WordPress.com 站点，或将其发布到 Spacefast"
-	],
-	"Queue a message or manage queued work": [
-		"将消息加入队列，或管理队列中的工作"
-	],
-	"Queue paused · /queue to manage": [
-		"队列已暂停 · 使用 /queue 管理"
 	],
 	"Queued": [
 		"已排队"
@@ -2513,15 +2132,6 @@
 	"Remove the site \"%s\" and its chats from WordPress Studio? Its files stay on your computer.": [
 		"要从 WordPress Studio 中移除站点“%s”及其聊天吗？其文件仍会保留在您的电脑上。"
 	],
-	"Removing these sites deletes their chats and shared previews.": [
-		"移除这些站点会删除其聊天和已共享的预览。"
-	],
-	"Removing this site deletes its chats and shared previews.": [
-		"移除此站点会删除其聊天和已共享的预览。"
-	],
-	"Rename section": [
-		"重命名分区"
-	],
 	"Renew": [
 		"续订"
 	],
@@ -2530,12 +2140,6 @@
 	],
 	"Reorder %s": [
 		"重新排序 %s"
-	],
-	"Reorder queued message %d": [
-		"调整队列中消息 %d 的顺序"
-	],
-	"Reorder the models you want quick access to in the composer.": [
-		"对希望在 Composer 中快速访问的模型重新排序。"
 	],
 	"Replace %s?": [
 		"替换 %s？"
@@ -2561,12 +2165,6 @@
 	"Replace token…": [
 		"替换令牌…"
 	],
-	"Replaces in the local site: %s": [
-		"将替换本地站点中的：%s"
-	],
-	"Replaces on the remote site: %s": [
-		"将替换远程站点上的：%s"
-	],
 	"Reply": [
 		"回复"
 	],
@@ -2575,9 +2173,6 @@
 	],
 	"Reset filter": [
 		"重置筛选器"
-	],
-	"Reset the theme, accent color, intensity, and contrast.": [
-		"重置主题、强调色、强度和对比度。"
 	],
 	"Reset to recommended": [
 		"重置为推荐设置"
@@ -2654,9 +2249,6 @@
 	"Run": [
 		"运行"
 	],
-	"Run %s to use it, so it updates with the app": [
-		"运行 %s 即可使用该命令，它会随应用程序一起更新"
-	],
 	"Run WordPress code": [
 		"运行 WordPress 代码"
 	],
@@ -2680,9 +2272,6 @@
 	],
 	"Saturation and brightness": [
 		"饱和度和亮度"
-	],
-	"Save Image As…": [
-		"图片另存为…"
 	],
 	"Save a checkpoint now": [
 		"立即保存检查点"
@@ -2714,9 +2303,6 @@
 	"Save image": [
 		"保存图片"
 	],
-	"Save steps for a recurring task.": [
-		"保存重复性任务的步骤。"
-	],
 	"Saved by %s": [
 		"由 %s 保存"
 	],
@@ -2747,9 +2333,6 @@
 	"Scaffold a theme": [
 		"创建主题基础结构"
 	],
-	"Screenshot": [
-		"截图"
-	],
 	"Search models": [
 		"搜索模型"
 	],
@@ -2765,14 +2348,8 @@
 	"Seconds resolvers keep the record, from 300 to 86400": [
 		"解析器保留该记录的秒数，范围为 300 到 86400"
 	],
-	"Section name": [
-		"分区名称"
-	],
 	"See your WordPress.com AI credits and preview usage.": [
 		"查看您的 WordPress.com AI 积分和预览使用情况。"
-	],
-	"Select a connected site": [
-		"选择已连接的站点"
 	],
 	"Select the files and folders to publish.": [
 		"选择要发布的文件和文件夹。"
@@ -2792,17 +2369,11 @@
 	"Send annotations one at a time": [
 		"逐条发送批注"
 	],
-	"Send annotations together": [
-		"一起发送批注"
-	],
 	"Send feedback…": [
 		"发送反馈…"
 	],
 	"Send now": [
 		"立即发送"
-	],
-	"Send or remove an annotation to add another": [
-		"请先发送或移除一条批注，然后再添加其他批注"
 	],
 	"Send your note": [
 		"发送您的备注"
@@ -2831,17 +2402,11 @@
 	"Share a preview or publish your site": [
 		"共享预览或发布您的站点"
 	],
-	"Share a preview to get feedback, or publish your site so anyone can discover it.": [
-		"共享预览以获取反馈，或发布您的站点，让所有人都能发现它。"
-	],
 	"Share a temporary preview link.": [
 		"共享临时预览链接。"
 	],
 	"Share ideas and report problems with the WordPress Studio team.": [
 		"向 WordPress Studio 团队分享想法并报告问题。"
-	],
-	"Share ideas or report bugs.": [
-		"分享想法或报告错误。"
 	],
 	"Share on X": [
 		"在 X 上分享"
@@ -2852,32 +2417,17 @@
 	"Share usage statistics": [
 		"共享使用统计数据"
 	],
-	"Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.": [
-		"共享有关您所用功能的使用统计数据。登录 WordPress.com 后，这些统计数据会与您的账户关联。"
-	],
-	"Share usage statistics. When you're logged in to WordPress.com, stats are linked to your account.": [
-		"共享使用统计数据。登录 WordPress.com 后，统计数据会与您的账户关联。"
-	],
 	"Show WordPress admin bar by default": [
 		"默认显示 WordPress 管理员栏"
 	],
 	"Show and change the DNS records of a domain on WordPress.com": [
 		"显示和更改 WordPress.com 上某个域名的 DNS 记录"
 	],
-	"Show chat when a site starts": [
-		"站点启动时显示聊天"
-	],
 	"Show device toolbar": [
 		"显示设备工具栏"
 	],
-	"Show fewer": [
-		"显示较少"
-	],
 	"Show in site": [
 		"在站点中显示"
-	],
-	"Show or hide the side panel.": [
-		"显示或隐藏侧面板。"
 	],
 	"Show panel": [
 		"显示面板"
@@ -2894,12 +2444,6 @@
 	"Show whether domains can be registered, transferred or connected, and their price": [
 		"显示域名能否注册、转移或连接，以及价格"
 	],
-	"Show which site would be overwritten and with what, without pushing": [
-		"显示将覆盖哪个站点以及用什么内容覆盖，但不执行推送"
-	],
-	"Show which site would be pulled and what it would replace, without pulling": [
-		"显示将拉取哪个站点及其将替换的内容，但不执行拉取"
-	],
 	"Showing %1$s in %2$s.": [
 		"正在显示“%2$s”中的“%1$s”。"
 	],
@@ -2908,12 +2452,6 @@
 	],
 	"Sign in at %s": [
 		"请在 %s 登录"
-	],
-	"Sign in or create a free account to start making changes to your site through chat.": [
-		"登录或创建免费账户，即可开始通过聊天更改您的站点。"
-	],
-	"Sign in to ChatGPT in your browser, then return to WordPress Studio.": [
-		"请在浏览器中登录 ChatGPT，然后返回 WordPress Studio。"
 	],
 	"Sign in with ChatGPT": [
 		"使用 ChatGPT 登录"
@@ -2926,15 +2464,6 @@
 	],
 	"Sign in with OpenRouter…": [
 		"使用 OpenRouter 登录…"
-	],
-	"Sign in with your AI subscription or start with WordPress.com. Chat to make changes.": [
-		"使用您的 AI 订阅登录，或从 WordPress.com 开始。通过聊天进行更改。"
-	],
-	"Signing in replaces the connected OpenAI API key.": [
-		"登录后将替换已连接的 OpenAI API 密钥。"
-	],
-	"Signing in replaces the connected xAI API key.": [
-		"登录后将替换已连接的 xAI API 密钥。"
 	],
 	"Site %1$s requires a plan with hosting features to sync. Please upgrade at https://my.wordpress.com/sites/%2$s?activate-hosting=true, then try again.": [
 		"站点 %1$s 需要使用包含托管功能的套餐才能同步。 请访问 https://my.wordpress.com/sites/%2$s?activate-hosting=true 进行升级，然后重试。"
@@ -2987,9 +2516,6 @@
 	"Skills for all sites": [
 		"适用于所有站点的技能"
 	],
-	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to WordPress Studio.": [
-		"~/.agents/skills（您的其他智能体使用的文件夹）中的技能。开启某项技能即可将其添加到 WordPress Studio。"
-	],
 	"Skills list": [
 		"技能列表"
 	],
@@ -3011,9 +2537,6 @@
 	"Spacefast sign-in was declined.": [
 		"Spacefast 登录被拒绝。"
 	],
-	"Start a new chat with %s?": [
-		"要使用 %s 开始新聊天吗？"
-	],
 	"Start a site": [
 		"启动站点"
 	],
@@ -3028,12 +2551,6 @@
 	],
 	"Start from scratch": [
 		"从头开始"
-	],
-	"Start from scratch, try a design, or bring an existing site into WordPress Studio. You can explore without creating another site.": [
-		"您可以从头开始、试用某个设计，或将现有站点导入 WordPress Studio。无需再创建站点也可以随意浏览。"
-	],
-	"Start new chat": [
-		"开始新聊天"
 	],
 	"Start signing in again.": [
 		"请重新开始登录。"
@@ -3053,14 +2570,8 @@
 	"Start signing in with OpenRouter again.": [
 		"请重新开始使用 OpenRouter 登录。"
 	],
-	"Start the site when you send a message": [
-		"发送消息时启动站点"
-	],
 	"Start with a blueprint": [
 		"从蓝图开始"
-	],
-	"Start with this design, then tell WordPress Studio what you’d like to change.": [
-		"从此设计开始，然后告诉 WordPress Studio 您想更改的内容。"
 	],
 	"Start with this site": [
 		"从此站点开始"
@@ -3074,17 +2585,11 @@
 	"Starting chat…": [
 		"正在开始聊天…"
 	],
-	"Static Site Importer cleanup failed. The imported site and staged import were preserved.": [
-		"Static Site Importer 清理失败。已导入的站点和暂存的导入内容均已保留。"
-	],
 	"Static export failed: %s": [
 		"静态导出失败：%s"
 	],
 	"Static site": [
 		"静态站点"
-	],
-	"Steer": [
-		"引导"
 	],
 	"Stop a site": [
 		"停止站点"
@@ -3122,12 +2627,6 @@
 	"Switch OpenRouter account…": [
 		"切换 OpenRouter 账户…"
 	],
-	"Switch between Ask and Auto for actions that delete or replace your work": [
-		"针对会删除或替换您工作成果的操作，在“询问”和“自动”之间切换"
-	],
-	"Switch providers": [
-		"切换提供程序"
-	],
 	"Switch to API key…": [
 		"切换到 API 密钥…"
 	],
@@ -3143,9 +2642,6 @@
 	"Sync is finishing": [
 		"同步即将完成"
 	],
-	"Sync your site with your own server.": [
-		"将您的站点与您自己的服务器同步。"
-	],
 	"System default": [
 		"系统默认"
 	],
@@ -3158,35 +2654,17 @@
 	"Take a screenshot": [
 		"截取屏幕截图"
 	],
-	"Take a tour": [
-		"开始导览"
-	],
 	"Taking screenshot…": [
 		"正在截取屏幕截图…"
 	],
 	"Team": [
 		"团队"
 	],
-	"Tell WordPress Studio what you have in mind and see it take shape. Add pages, refresh your design, or update words and images.": [
-		"告诉 WordPress Studio 您的想法，然后看着它逐步成形。您可以添加页面、更新设计，或修改文字和图片。"
-	],
-	"Tell us what happened or what you’d like to improve.": [
-		"请告诉我们发生了什么，或您希望改进的地方。"
-	],
 	"The DNS records of %s are set where these nameservers are. WordPress.com’s DNS records take effect only with its own nameservers.": [
 		"%s 的 DNS 记录需在这些域名服务器所属的服务商处设置。WordPress.com 的 DNS 记录仅在使用其自有域名服务器时才会生效。"
 	],
-	"The OAuth token is valid for one year. Usage counts toward your Claude subscription.": [
-		"OAuth 令牌有效期为一年。使用量会计入您的 Claude 订阅。"
-	],
-	"The SSH connection to %s closed unexpectedly.": [
-		"与 %s 的 SSH 连接意外关闭。"
-	],
 	"The WordPress.com site, by its ID or address. Defaults to the site this local site is connected to": [
 		"WordPress.com 站点（以 ID 或地址指定）。默认为此本地站点所连接的站点"
-	],
-	"The affected chats are still selected. Try updating them again.": [
-		"受影响的聊天仍处于选中状态。请再次尝试更新。"
 	],
 	"The authorization code for %s is not valid.": [
 		"%s 的授权码无效。"
@@ -3199,12 +2677,6 @@
 	],
 	"The domain, such as example.com": [
 		"域名，例如 example.com"
-	],
-	"The files and database from %s will overwrite your local site. Any local changes will be lost.": [
-		"来自 %s 的文件和数据库将覆盖您的本地站点。所有本地更改都将丢失。"
-	],
-	"The importer did not write a receipt.": [
-		"导入程序未写入回执。"
 	],
 	"The local port assigned to this site.": [
 		"分配给此站点的本地端口。"
@@ -3227,12 +2699,6 @@
 	"The port used behind this site’s custom domain.": [
 		"此站点的自定义域名背后使用的端口。"
 	],
-	"The preview link is invalid.": [
-		"预览链接无效。"
-	],
-	"The preview site could not be built from the archive: %s": [
-		"无法根据归档文件构建预览站点：%s"
-	],
 	"The preview site has no preview link.": [
 		"该预览站点没有预览链接。"
 	],
@@ -3247,15 +2713,6 @@
 	],
 	"The record type": [
 		"记录类型"
-	],
-	"The selected changes will be visible on the live site.": [
-		"所选更改将在实时站点上可见。"
-	],
-	"The site was created, but its chat couldn’t start.": [
-		"站点已创建，但无法开始其聊天。"
-	],
-	"The site was removed from WordPress Studio. To finish, delete %s.": [
-		"该站点已从 WordPress Studio 中移除。要完成操作，请删除 %s。"
 	],
 	"The site’s agent ended the turn without a task ID.": [
 		"站点的智能体在未提供任务 ID 的情况下结束了本轮对话。"
@@ -3281,9 +2738,6 @@
 	"Themes": [
 		"主题"
 	],
-	"Themes and plugins can use the environment to adjust caching and debugging.": [
-		"主题和插件可根据环境调整缓存和调试。"
-	],
 	"These are WordPress.com’s: it serves the domain’s DNS records.": [
 		"这些是 WordPress.com 的域名服务器：该域名的 DNS 记录由 WordPress.com 提供。"
 	],
@@ -3295,18 +2749,6 @@
 	],
 	"These skills are available only on this site.": [
 		"这些技能仅在此站点上可用。"
-	],
-	"This SQL file can overwrite data in the site’s database.": [
-		"此 SQL 文件可能会覆盖站点数据库中的数据。"
-	],
-	"This WordPress export adds its posts, pages, terms, authors, and media to your site.": [
-		"此 WordPress 导出文件会将其文章、页面、分类项目、作者和媒体添加到您的站点。"
-	],
-	"This also removes the linked folder from ~/.agents/skills, where your other agents use it. You can’t undo this.": [
-		"这还会从 ~/.agents/skills 中移除关联的文件夹，您的其他智能体正在使用该文件夹。此操作无法撤消。"
-	],
-	"This backup will replace the site’s files and database.": [
-		"此备份将替换站点的文件和数据库。"
 	],
 	"This can take a few minutes.": [
 		"这可能需要几分钟时间。"
@@ -3320,20 +2762,11 @@
 	"This preview site can’t be made live: it was bought, ended or deleted, or it shows changes to a live site.": [
 		"此预览站点无法上线：它已被购买、已结束或已删除，或者它显示的是对实时站点的更改。"
 	],
-	"This preview uses the original theme files for %s. To preview your edits, use the Site Editor or a child theme.": [
-		"此预览使用 %s 的原始主题文件。要预览您的编辑内容，请使用站点编辑器或子主题。"
-	],
 	"This removes the connection to your local site. To publish to this destination again, reconnect it.": [
 		"这将移除与您本地站点的连接。如需再次发布到此目标，请重新连接。"
 	],
-	"This removes the expired preview from your list.": [
-		"这会从您的列表中移除已过期的预览。"
-	],
 	"This sign-in is no longer active.": [
 		"此登录已失效。"
-	],
-	"This site is connected to several sites. Choose one with `--remote-site`: %s": [
-		"此站点已连接到多个站点。请使用 `--remote-site` 选择其中一个：%s"
 	],
 	"This site is no longer available": [
 		"此站点已不可用"
@@ -3346,9 +2779,6 @@
 	],
 	"This site is not eligible for hosting features.": [
 		"此站点不符合使用托管功能的条件。"
-	],
-	"This site is over %d GB. Select fewer files when publishing it back to WordPress.com.": [
-		"此站点超过 %d GB。将其发布回 WordPress.com 时，请选择较少的文件。"
 	],
 	"This site is taking longer than expected to become ready. Check its status on WordPress.com.": [
 		"此站点准备就绪所需的时间比预期长。请在 WordPress.com 上查看其状态。"
@@ -3365,9 +2795,6 @@
 	"Tidy up post categories.": [
 		"整理文章分类。"
 	],
-	"Tint intensity": [
-		"色调强度"
-	],
 	"To %s": [
 		"收件人：%s"
 	],
@@ -3376,12 +2803,6 @@
 	],
 	"Token is required": [
 		"需要令牌"
-	],
-	"Top up your credits": [
-		"充值积分"
-	],
-	"Tour guide": [
-		"导览指南 Tour guide"
 	],
 	"Tour paused": [
 		"导览已暂停"
@@ -3404,17 +2825,8 @@
 	"Try again to see where this WordPress is already connected.": [
 		"请重试，以查看此 WordPress 已连接到何处。"
 	],
-	"Try again. If it keeps failing, check your provider settings.": [
-		"请重试。如果仍然失败，请检查您的提供程序设置。"
-	],
 	"Try it": [
 		"试一试"
-	],
-	"Try starting the site again when this finishes.": [
-		"请在此操作完成后再次尝试启动站点。"
-	],
-	"Try stopping the site again when this finishes.": [
-		"请在此操作完成后再次尝试停止站点。"
 	],
 	"Turn it off at any time with `studio telemetry off`.": [
 		"您可以随时使用 `studio telemetry off` 将其关闭。"
@@ -3427,12 +2839,6 @@
 	],
 	"Unpin %s": [
 		"取消固定 %s"
-	],
-	"Unpin %s from toolbar": [
-		"从工具栏取消固定 %s"
-	],
-	"Up next · /queue to manage": [
-		"即将发送 · 使用 /queue 管理"
 	],
 	"Update WordPress Studio": [
 		"更新 WordPress Studio"
@@ -3467,9 +2873,6 @@
 	"Uploads": [
 		"上传内容"
 	],
-	"Usage data and your account": [
-		"使用数据与您的账户"
-	],
 	"Usage data sharing is off.": [
 		"使用数据共享已关闭。"
 	],
@@ -3479,32 +2882,17 @@
 	"Use %s models in chat.": [
 		"在聊天中使用 %s 模型。"
 	],
-	"Use Alt and the up or down arrow key to move this shortcut.": [
-		"使用 Alt 键加向上或向下箭头键可移动此快捷方式。"
-	],
 	"Use Blueprint": [
 		"使用蓝图"
 	],
 	"Use ChatGPT": [
 		"使用 ChatGPT"
 	],
-	"Use ChatGPT or an OpenAI API key.": [
-		"使用 ChatGPT 或 OpenAI API 密钥。"
-	],
-	"Use Claude with your subscription or an API key.": [
-		"通过您的订阅或 API 密钥使用 Claude。"
-	],
-	"Use Grok Build or an xAI API key.": [
-		"使用 Grok Build 或 xAI API 密钥。"
-	],
 	"Use Grok models in chat with your Grok Build subscription.": [
 		"通过您的 Grok Build 订阅在聊天中使用 Grok 模型。"
 	],
 	"Use SSH…": [
 		"使用 SSH…"
-	],
-	"Use Select to click an element or drag across an area. Switch to Draw to circle or sketch what you’d like to change.": [
-		"使用“选择”可点击某个元素或拖动选取一个区域。切换到“绘制”可圈出或勾画您想更改的内容。"
 	],
 	"Use WordPress.com to share previews and keep your sites in sync.": [
 		"使用 WordPress.com 分享预览并让您的站点保持同步。"
@@ -3514,12 +2902,6 @@
 	],
 	"Use a Claude subscription": [
 		"使用 Claude 订阅"
-	],
-	"Use a Claude token or an API key.": [
-		"使用 Claude 令牌或 API 密钥。"
-	],
-	"Use a GitHub account with Copilot access.": [
-		"使用拥有 Copilot 访问权限的 GitHub 账户。"
 	],
 	"Use a subscription or API key.": [
 		"使用订阅或 API 密钥。"
@@ -3545,14 +2927,8 @@
 	"Use your ChatGPT plan.": [
 		"使用您的 ChatGPT 套餐。"
 	],
-	"Use your Gemini API key.": [
-		"使用您的 Gemini API 密钥。"
-	],
 	"Use your Grok Build subscription.": [
 		"使用您的 Grok Build 订阅。"
-	],
-	"Use your OpenRouter credits.": [
-		"使用您的 OpenRouter 积分。"
 	],
 	"Users aren’t published: posts by authors who aren’t users of the live site are credited to an administrator of the live site.": [
 		"用户不会被发布：如果文章作者不是实时站点的用户，其文章将归到实时站点的某位管理员名下。"
@@ -3565,12 +2941,6 @@
 	],
 	"Using Copilot plan": [
 		"正在使用 Copilot 套餐"
-	],
-	"Using Grok Build": [
-		"正在使用 Grok Build"
-	],
-	"Using the preview will replace any edits on your local site.": [
-		"使用预览将替换您本地站点上的所有编辑内容。"
 	],
 	"Validate blocks": [
 		"验证区块"
@@ -3608,9 +2978,6 @@
 	"Wait for active chats to finish before archiving.": [
 		"请等待进行中的聊天完成后再存档。"
 	],
-	"Wait for the current run to stop before resuming the queue.": [
-		"请等待当前运行停止后再恢复队列。"
-	],
 	"Waiting for approval…": [
 		"正在等待批准…"
 	],
@@ -3626,9 +2993,6 @@
 	"What’s New": [
 		"新功能"
 	],
-	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
-		"登录 WordPress.com 后，WordPress Studio 会将新的使用数据与您的账户关联。您可以随时在“设置 → 常规”中关闭共享。"
-	],
 	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
 		"当您登录 WordPress.com 后，新的使用数据会与您的账户关联。"
 	],
@@ -3640,9 +3004,6 @@
 	],
 	"With a WordPress.com account, you can build with the agent, share previews, and publish.": [
 		"有了 WordPress.com 账户，您可以借助智能体构建站点、分享预览并发布。"
-	],
-	"WordPress Studio can’t close %s. Quit it yourself and try again.": [
-		"WordPress Studio 无法关闭 %s。请自行将其退出，然后重试。"
 	],
 	"WordPress Studio can’t pull a multisite network over SSH.": [
 		"WordPress Studio 无法通过 SSH 拉取多站点网络。"
@@ -3656,14 +3017,8 @@
 	"WordPress Studio could not open the site.": [
 		"WordPress Studio 无法打开该站点。"
 	],
-	"WordPress Studio couldn’t check for changes on this preview. Replacing it will overwrite its files and database with your local copy.": [
-		"WordPress Studio 无法检查此预览上的更改。替换预览将用您的本地副本覆盖其文件和数据库。"
-	],
 	"WordPress Studio couldn’t set up SSH access to %s.": [
 		"WordPress Studio 无法设置对 %s 的 SSH 访问。"
-	],
-	"WordPress Studio has a newer studio command: %1$s → %2$s": [
-		"WordPress Studio 提供了更新的 studio 命令：%1$s → %2$s"
 	],
 	"WordPress Studio is missing some of its files": [
 		"WordPress Studio 缺少部分文件"
@@ -3701,9 +3056,6 @@
 	"WordPress.com AI credits": [
 		"WordPress.com AI 积分"
 	],
-	"WordPress.com AI needs a payment method on file before you can send a message.": [
-		"WordPress.com AI 需要您先登记付款方式，然后才能发送消息。"
-	],
 	"WordPress.com API": [
 		"WordPress.com API"
 	],
@@ -3712,9 +3064,6 @@
 	],
 	"WordPress.com account actions": [
 		"WordPress.com 账户操作"
-	],
-	"WordPress.com hosting actions": [
-		"WordPress.com 主机服务操作"
 	],
 	"WordPress.com hosting features are required.": [
 		"需要 WordPress.com 托管功能。"
@@ -3737,9 +3086,6 @@
 	"Work on staging site": [
 		"在暂存站点上进行操作"
 	],
-	"Work with your WordPress": [
-		"打造您的 WordPress"
-	],
 	"Yes": [
 		"是"
 	],
@@ -3748,12 +3094,6 @@
 	],
 	"You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.": [
 		"您可以重新添加此站点并继续之前的聊天。站点仍保留在其服务器上，发布连接也会继续有效。"
-	],
-	"You can also start with one of these designs. Change anything you like, from the words and photos to the layout.": [
-		"您也可以从这些设计之一开始。从文字、照片到布局，一切都可以随意更改。"
-	],
-	"You can attach up to %d images per message": [
-		"每条消息最多可附加 %d 张图片"
 	],
 	"You don’t have permission to manage this site.": [
 		"您无权管理此站点。"
@@ -3782,23 +3122,14 @@
 	"Your changes were pulled successfully.": [
 		"您的更改已成功拉取。"
 	],
-	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
-		"您当前的提供程序在此处不可用。请连接其他提供程序，以继续通过聊天进行编辑。"
-	],
 	"Your invite link": [
 		"您的邀请链接"
 	],
 	"Your invite link couldn’t be loaded.": [
 		"无法加载您的邀请链接。"
 	],
-	"Your local files and database will replace the changes made on this preview.": [
-		"您的本地文件和数据库将替换在此预览上所做的更改。"
-	],
 	"Your local server refused the request: %s.": [
 		"您的本地服务器拒绝了该请求：%s。"
-	],
-	"Your local site and its %s connection were kept.": [
-		"您的本地站点及其 %s 连接均已保留。"
 	],
 	"Your local site has unpublished changes": [
 		"您的本地站点有未发布的更改"
@@ -3806,14 +3137,8 @@
 	"Your models need credits": [
 		"您的模型需要积分"
 	],
-	"Your one-time free allowance is used before any credits you buy.": [
-		"系统会先使用您的一次性免费额度，然后再使用您购买的积分。"
-	],
 	"Your plan has ended.": [
 		"您的套餐已结束。"
-	],
-	"Your preview has changes": [
-		"您的预览有更改"
 	],
 	"Your server’s setting": [
 		"您服务器的设置"
@@ -3829,9 +3154,6 @@
 	],
 	"Your sites and Studio Code on a machine of your own, from any browser. Log in with your WordPress.com account to open your workspace.": [
 		"在您专属的机器上运行您的站点和 Studio Code，并可通过任意浏览器访问。使用您的 WordPress.com 账户登录即可打开您的工作空间。"
-	],
-	"Your sites live here. Open the sidebar to explore ways to add a new site.": [
-		"您的站点都在这里。打开边栏，了解添加新站点的各种方式。"
 	],
 	"Your unsaved changes will be lost.": [
 		"您未保存的更改将会丢失。"
@@ -3860,17 +3182,8 @@
 	"cmux": [
 		"cmux"
 	],
-	"ctrl+enter steer": [
-		"ctrl+enter：引导"
-	],
 	"database": [
 		"数据库"
-	],
-	"enter queue": [
-		"enter：加入队列"
-	],
-	"enter save · esc cancel": [
-		"enter：保存 · esc：取消"
 	],
 	"files": [
 		"文件"

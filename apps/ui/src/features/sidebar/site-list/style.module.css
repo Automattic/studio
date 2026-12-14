@@ -121,8 +121,13 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .empty {
+	display: flex;
+	align-items: center;
+	min-height: var( --control-size );
 	padding: var( --space-1 ) var( --space-2 );
-	color: var( --muted-foreground );
+	color: var( --placeholder-foreground );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
 }
 
 /* Wraps the sidebar's groups without adding a box of its own. */

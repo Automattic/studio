@@ -11,11 +11,11 @@
 	"  …and %d more.": [
 		"  …і ще %d."
 	],
+	" Selected site: %1$s (%2$s)": [
+		" Вибраний сайт: %1$s (%2$s)"
+	],
 	" Selected site: %s": [
 		" Вибраний сайт: %s"
-	],
-	" Selected site: %s (WordPress.com)": [
-		" Вибраний сайт: %s (WordPress.com)"
 	],
 	"\"%s\" is not a Blueprint file, URL or Library slug.": [
 		"\"%s\" не є файлом Blueprint, URL-адресою або slug з бібліотеки."
@@ -76,6 +76,9 @@
 	"%1$s Use /connect %2$s to connect it.": [
 		"%1$s Скористайтеся /connect %2$s, щоб підключити його."
 	],
+	"%1$s can’t be added this way: %2$s.": [
+		"%1$s не можна додати в цей спосіб: %2$s."
+	],
 	"%1$s couldn’t install the WordPress Studio plugin: %2$s": [
 		"%1$s не вдалося встановити плагін WordPress Studio: %2$s"
 	],
@@ -88,8 +91,14 @@
 	"%1$s in %2$s": [
 		"%1$s — %2$s"
 	],
+	"%1$s is now the primary domain of %2$s.": [
+		"%1$s тепер основний домен сайту %2$s."
+	],
 	"%1$s is now using port %2$d. Try again.": [
 		"Порт %2$d тепер зайнятий: %1$s. Спробуйте ще раз."
+	],
+	"%1$s is outside the site’s folder (%2$s) and the drafts folder (%3$s).": [
+		"%1$s розташовано поза папкою сайту (%2$s) і папкою чернеток (%3$s)."
 	],
 	"%1$s is using port %2$d": [
 		"Порт %2$d зайнятий: %1$s"
@@ -99,6 +108,9 @@
 	],
 	"%1$s is using port %2$d, which this site needs. Quit it and try again": [
 		"Порт %2$d, потрібний цьому сайту, зайнятий: %1$s. Звільніть порт і спробуйте ще раз"
+	],
+	"%1$s isn’t available (%2$s).": [
+		"Домен %1$s недоступний (%2$s)."
 	],
 	"%1$s isn’t connected. Use /connect %2$s to connect it.": [
 		"%1$s не підключено. Скористайтеся /connect %2$s, щоб підключити його."
@@ -114,6 +126,15 @@
 	],
 	"%1$s screenshot %2$d": [
 		"%1$s, знімок екрана %2$d"
+	],
+	"%1$s the first year, then %2$s a year": [
+		"%1$s за перший рік, далі %2$s на рік"
+	],
+	"%1$s uses the nameservers %2$s, so these records take effect only once it uses WordPress.com’s: `studio domain nameservers %1$s --wpcom`.": [
+		"Домен %1$s використовує сервери імен %2$s, тому ці записи почнуть діяти, лише коли він перейде на сервери імен WordPress.com: `studio domain nameservers %1$s --wpcom`."
+	],
+	"%1$s · %2$s": [
+		"%1$s · %2$s"
 	],
 	"%1$s · %2$s context": [
 		"%1$s · контекст %2$s"
@@ -132,6 +153,9 @@
 	],
 	"%1$s: returned response": [
 		"%1$s: отримано відповідь"
+	],
+	"%3$s has no %1$s record named %2$s.": [
+		"Домен %3$s не має запису %1$s з іменем %2$s."
 	],
 	"%d B": [
 		"%d Б"
@@ -202,8 +226,17 @@
 	"%s KB": [
 		"%s КБ"
 	],
+	"%s a year": [
+		"%s на рік"
+	],
 	"%s billed yearly": [
 		"%s за оплати щороку"
+	],
+	"%s can’t be registered.": [
+		"Домен %s не можна зареєструвати."
+	],
+	"%s can’t be transferred.": [
+		"Домен %s не можна перенести."
 	],
 	"%s chats": [
 		"Чати %s"
@@ -240,11 +273,29 @@
 	"%s free left": [
 		"Залишилося %s безкоштовного ліміту"
 	],
+	"%s is already registered. How do you want to add it?": [
+		"Домен %s уже зареєстровано. Як ви хочете його додати?"
+	],
+	"%s is already registered. Transfer it to WordPress.com (--transfer), or connect it to the site and keep it at its registrar (--connect).": [
+		"Домен %s уже зареєстровано. Перенесіть його на WordPress.com (--transfer) або підключіть до сайту, залишивши в реєстратора (--connect)."
+	],
 	"%s is no longer installed. Choose another browser in Settings.": [
 		"%s більше не встановлено. Виберіть інший браузер у налаштуваннях."
 	],
+	"%s is part of WordPress itself or its config, which Studio doesn’t change on a live site: WordPress updates replace these files.": [
+		"%s — частина самого WordPress або його конфігурації, яких Studio не змінює на робочому сайті: оновлення WordPress замінюють ці файли."
+	],
+	"%s is registered elsewhere and can’t be transferred to WordPress.com. Set its DNS at its registrar.": [
+		"Домен %s зареєстровано в іншому місці, і його не можна перенести на WordPress.com. Налаштуйте його DNS у реєстратора."
+	],
 	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
 		"Оновлення %s триває довше, ніж очікувалося, але все ще може виконуватися. Перевірте робочий сайт, перш ніж надсилати знову."
+	],
+	"%s isn’t hosted by WordPress.com. Once you own the domain, point it at the site’s host with `studio domain dns` or `studio domain nameservers`.": [
+		"Сайт %s розміщено не на WordPress.com. Коли домен стане вашим, спрямуйте його на хостинг сайту за допомогою `studio domain dns` або `studio domain nameservers`."
+	],
+	"%s isn’t hosted by WordPress.com: its host sets its primary domain. Point the domain at it with `studio domain dns` or `studio domain nameservers`.": [
+		"Сайт %s розміщено не на WordPress.com: його основний домен задає хостинг. Спрямуйте домен на сайт за допомогою `studio domain dns` або `studio domain nameservers`."
 	],
 	"%s isn’t installed on this computer.": [
 		"%s не встановлено на цьому комп’ютері."
@@ -264,10 +315,16 @@
 	"%s of monthly limit used": [
 		"Використано %s місячного ліміту"
 	],
+	"%s on disk": [
+		"%s на диску"
+	],
 	"%s purchased credit left": [
 		"Залишився %s придбаний кредит",
 		"Залишилося %s придбані кредити",
 		"Залишилося %s придбаних кредитів"
+	],
+	"%s restored": [
+		"Сайт %s відновлено"
 	],
 	"%s screenshot": [
 		"Знімок екрана %s"
@@ -283,6 +340,9 @@
 	],
 	"%s.": [
 		"%s."
+	],
+	"(set by WordPress.com)": [
+		"(задано WordPress.com)"
 	],
 	"--json requires a message argument": [
 		"--json потребує аргументу з повідомленням"
@@ -335,11 +395,17 @@
 	"A blueprint slug is required in non-interactive mode. Run \"studio blueprint list\" to see available slugs.": [
 		"У неінтерактивному режимі потрібно вказати slug Blueprint. Виконайте \"studio blueprint list\", щоб переглянути доступні slug."
 	],
+	"A checkpoint saves the site’s files and database, so you can restore them later.": [
+		"Контрольна точка зберігає файли й базу даних сайту, щоб згодом їх можна було відновити."
+	],
 	"A code editor with a built-in AI agent.": [
 		"Редактор коду з вбудованим агентом ШІ."
 	],
 	"A coding agent that runs in your terminal.": [
 		"Агент для програмування, що працює у вашому терміналі."
+	],
+	"A domain needs at least two nameservers.": [
+		"Домену потрібно щонайменше два сервери імен."
 	],
 	"A host from your SSH config.": [
 		"Хост із вашої конфігурації SSH."
@@ -362,11 +428,23 @@
 	"A static copy of your pages.": [
 		"Статична копія ваших сторінок."
 	],
+	"A supported WordPress.com plan is required.": [
+		"Потрібен підтримуваний тарифний план WordPress.com."
+	],
 	"AI agent for building and managing WordPress sites": [
 		"Агент ШІ для створення сайтів WordPress і керування ними"
 	],
 	"AI apps": [
 		"Додатки ШІ"
+	],
+	"AI credits": [
+		"Кредити ШІ"
+	],
+	"AI credits added": [
+		"Кредити ШІ додано"
+	],
+	"AI credits earned": [
+		"Отримано кредитів ШІ"
 	],
 	"AI is unavailable right now": [
 		"ШІ зараз недоступний"
@@ -398,20 +476,32 @@
 	"Across all sites": [
 		"На всіх сайтах"
 	],
-	"Act without asking, unless it could expose secrets or harm your computer.": [
-		"Діяти без запитів, якщо тільки це не може розкрити секретні дані або зашкодити комп’ютеру."
-	],
 	"Actions for %s": [
 		"Дії для %s"
 	],
+	"Activate": [
+		"Активувати"
+	],
 	"Activate all plugins": [
 		"Активувати всі плагіни"
+	],
+	"Activate hosting features": [
+		"Активувати функції хостингу"
+	],
+	"Activate hosting features for %s?": [
+		"Активувати функції хостингу для %s?"
+	],
+	"Activate on WordPress.com": [
+		"Активувати на WordPress.com"
 	],
 	"Activate plugin": [
 		"Активувати плагін"
 	],
 	"Activate theme": [
 		"Активувати тему"
+	],
+	"Activating hosting features…": [
+		"Активація функцій хостингу…"
 	],
 	"Add AI credits": [
 		"Додати кредити ШІ"
@@ -427,6 +517,12 @@
 	],
 	"Add SSH host…": [
 		"Додати хост SSH…"
+	],
+	"Add a DNS record, such as one a host asks for": [
+		"Додати запис DNS, наприклад той, якого вимагає хостинг"
+	],
+	"Add a WordPress": [
+		"Додати сайт WordPress"
 	],
 	"Add a description so agents know when to use it.": [
 		"Додайте опис, щоб агенти знали, коли її використовувати."
@@ -461,6 +557,9 @@
 	"Add files": [
 		"Додати файли"
 	],
+	"Add models…": [
+		"Додати моделі…"
+	],
 	"Add pinned site": [
 		"Додати закріплений сайт"
 	],
@@ -478,6 +577,15 @@
 	],
 	"Add your own guidance for WordPress Studio.": [
 		"Додайте власні настанови для WordPress Studio."
+	],
+	"Added %1$s to the cart of %2$s.": [
+		"Домен %1$s додано до кошика сайту %2$s."
+	],
+	"Added %s to your WordPress.com cart, as a domain on its own.": [
+		"Домен %s додано до вашого кошика WordPress.com як окремий домен."
+	],
+	"Adding %s to the cart…": [
+		"Додавання %s до кошика…"
 	],
 	"Adding site": [
 		"Додавання сайту"
@@ -530,8 +638,8 @@
 	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
 		"Під час входу дозвольте WordPress Studio використовувати ваш тарифний план ChatGPT."
 	],
-	"Already have an account?": [
-		"Уже маєте обліковий запис?"
+	"Allow multiple sites to stay expanded": [
+		"Дозволити тримати розгорнутими кілька сайтів"
 	],
 	"Also delete your Studio config (~/.studio)": [
 		"Також видалити конфігурацію Studio (~/.studio)"
@@ -565,6 +673,12 @@
 	],
 	"Annotations stay in the composer until you send them.": [
 		"Примітки залишаються в полі повідомлення, доки ви їх не надішлете."
+	],
+	"Annotations will be sent one at a time.": [
+		"Примітки надсилатимуться по одній."
+	],
+	"Annotations will be sent together.": [
+		"Примітки надсилатимуться разом."
 	],
 	"Another WordPress Studio site": [
 		"Інший сайт WordPress Studio"
@@ -635,6 +749,9 @@
 	"Approve": [
 		"Схвалити"
 	],
+	"Approve for me": [
+		"Схвалювати за мене"
+	],
 	"Approve the code %1$s at %2$s": [
 		"Підтвердьте код %1$s на %2$s"
 	],
@@ -646,8 +763,16 @@
 		"Архівувати %d чати",
 		"Архівувати %d чатів"
 	],
+	"Archive %d chat?": [
+		"Архівувати %d чат?",
+		"Архівувати %d чати?",
+		"Архівувати %d чатів?"
+	],
 	"Archive chat": [
 		"Архівувати чат"
+	],
+	"Archive chat?": [
+		"Архівувати чат?"
 	],
 	"Archived chat": [
 		"Чат заархівовано",
@@ -663,17 +788,17 @@
 	"As an Automattician, you can run the latest trunk build of WordPress Studio and get updates daily.": [
 		"Як працівник Automattic ви можете користуватися найновішою збіркою WordPress Studio з trunk і отримувати оновлення щодня."
 	],
-	"Ask before deleting or replacing work you didn’t ask for.": [
-		"Запитувати перед видаленням або заміною роботи, якщо ви про це не просили."
-	],
 	"Ask every time": [
 		"Питати щоразу"
 	],
 	"Ask for approval": [
 		"Запитати схвалення"
 	],
-	"Ask is on: Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
-		"Режим «Запитувати» увімкнено: Studio Code запитує, перш ніж видалити або замінити роботу, якщо ви про це не просили."
+	"Ask for available names, then purchase on WordPress.com.": [
+		"Запитайте про доступні імена, а потім купіть домен на WordPress.com."
+	],
+	"Ask is on for this chat. Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
+		"Для цього чату ввімкнено режим «Запит». Studio Code запитує дозвіл, перш ніж видалити або замінити те, про що ви не просили."
 	],
 	"Ask user": [
 		"Запитати користувача"
@@ -681,8 +806,11 @@
 	"Asking for permission to use ports 80 and 443 for custom domains…": [
 		"Запит дозволу на використання портів 80 і 443 для власних доменів…"
 	],
-	"At least one option (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
-		"Потрібно вказати принаймні один параметр (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type)."
+	"Asks before deleting or replacing work you didn’t specify or making major changes to a live site.": [
+		"Запитує перед видаленням або заміною того, чого ви не вказували, і перед значними змінами на робочому сайті."
+	],
+	"At least one option (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
+		"Потрібно вказати принаймні один параметр (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type)."
 	],
 	"Attach files": [
 		"Вкласти файли"
@@ -693,20 +821,47 @@
 	"Attached images are too large to send together": [
 		"Вкладені зображення завеликі, щоб надіслати їх разом"
 	],
+	"Attaching files…": [
+		"Вкладання файлів…"
+	],
+	"Attaching file…": [
+		"Вкладання файлу…"
+	],
 	"Attachment": [
 		"Вкладення"
+	],
+	"Attachment canceled": [
+		"Вкладання скасовано"
+	],
+	"Attachments ready": [
+		"Вкладення готові"
 	],
 	"Audit SEO": [
 		"Перевірити SEO"
 	],
+	"Audit page SEO": [
+		"Перевірити SEO сторінки"
+	],
 	"Audit performance": [
 		"Перевірити продуктивність"
+	],
+	"Authentication required. Run `studio auth login` in your own terminal to sign in to WordPress.com.": [
+		"Потрібна автентифікація. Виконайте `studio auth login` у власному терміналі, щоб увійти до WordPress.com."
+	],
+	"Authorization code for %s from its current registrar:": [
+		"Код авторизації для %s від поточного реєстратора:"
 	],
 	"Auto": [
 		"Авто"
 	],
-	"Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.": [
-		"Режим «Авто» увімкнено: Studio Code діє без запитів, якщо тільки дія не може розкрити секретні дані або зашкодити комп’ютеру. Виконайте /auto ще раз, щоб повернутися до режиму «Запитувати»."
+	"Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.": [
+		"Для цього чату ввімкнено режим «Авто». Studio Code, як і раніше, запитує дозвіл перед розкриттям секретних даних і діями, що можуть завдати серйозної шкоди. Щоб повернутися до режиму «Запит», виконайте /auto ще раз."
+	],
+	"Auto-detect": [
+		"Визначати автоматично"
+	],
+	"Auto-renew": [
+		"Автопродовження"
 	],
 	"Auto-start": [
 		"Автозапуск"
@@ -717,17 +872,8 @@
 	"Auto-update (recommended)": [
 		"Автооновлення (рекомендовано)"
 	],
-	"Automatic sidebar collapsing disabled.": [
-		"Автоматичне згортання бічної панелі вимкнено."
-	],
-	"Automatic sidebar collapsing enabled.": [
-		"Автоматичне згортання бічної панелі увімкнено."
-	],
-	"Automatic site start on prompt disabled.": [
-		"Автоматичний запуск сайту під час надсилання запиту вимкнено."
-	],
-	"Automatic site start on prompt enabled.": [
-		"Автоматичний запуск сайту під час надсилання запиту увімкнено."
+	"Automatic downloads are paused on this connection to save data.": [
+		"Автоматичне завантаження призупинено для цього з’єднання, щоб заощадити трафік."
 	],
 	"Automatic updates": [
 		"Автоматичні оновлення"
@@ -737,9 +883,6 @@
 	],
 	"Available model providers": [
 		"Доступні постачальники моделей"
-	],
-	"Available to connect": [
-		"Доступні для підключення"
 	],
 	"Back in settings": [
 		"Назад у налаштуваннях"
@@ -753,6 +896,9 @@
 	"Back to email list": [
 		"Назад до списку листів"
 	],
+	"Back to settings sections": [
+		"Назад до розділів налаштувань"
+	],
 	"Back to skills": [
 		"Назад до навичок"
 	],
@@ -765,11 +911,23 @@
 	"Balanced": [
 		"Збалансована"
 	],
-	"Batch changes": [
-		"Надсилати зміни разом"
-	],
 	"Batch notes": [
 		"Групувати нотатки"
+	],
+	"Before a chat message": [
+		"Перед повідомленням у чаті"
+	],
+	"Before import": [
+		"Перед імпортом"
+	],
+	"Before pull": [
+		"Перед отриманням"
+	],
+	"Before restore": [
+		"Перед відновленням"
+	],
+	"Before switching themes": [
+		"Перед зміною теми"
 	],
 	"Before your first prompt": [
 		"Перед першим запитом"
@@ -828,6 +986,12 @@
 	"Blueprints": [
 		"Blueprint"
 	],
+	"Blueprints, backups, WordPress exports, and existing WordPress sites": [
+		"Blueprint, резервні копії, експорти WordPress і наявні сайти WordPress"
+	],
+	"Blueprints, backups, WordPress exports, existing WordPress sites, and static HTML sites": [
+		"Blueprint, резервні копії, експорти WordPress, наявні сайти WordPress і статичні HTML-сайти"
+	],
 	"Blueprints, backups, and WordPress exports": [
 		"Blueprint, резервні копії та експорти WordPress"
 	],
@@ -867,6 +1031,9 @@
 	"Browser options": [
 		"Параметри браузера"
 	],
+	"Browsers block this port. Choose a different port.": [
+		"Браузери блокують цей порт. Виберіть інший порт."
+	],
 	"Browsers will warn about HTTPS sites until you add WordPress Studio's certificate to Keychain Access and trust it.": [
 		"Браузери показуватимуть попередження для сайтів HTTPS, доки ви не додасте сертифікат WordPress Studio до Keychain Access і не довірите йому."
 	],
@@ -879,8 +1046,14 @@
 	"Bug report": [
 		"Звіт про помилку"
 	],
+	"Build WordPress sites locally with WordPress Studio.": [
+		"Створюйте сайти WordPress локально за допомогою WordPress Studio."
+	],
 	"Build this site using the attached files as references.": [
 		"Створи цей сайт, використовуючи вкладені файли як зразки."
+	],
+	"Build with AI, share previews, and publish.": [
+		"Створюйте за допомогою ШІ, діліться попередніми переглядами й публікуйте."
 	],
 	"Button font": [
 		"Шрифт кнопок"
@@ -888,11 +1061,17 @@
 	"Buy credits": [
 		"Купити кредити"
 	],
-	"By choosing either option below, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
-		"Вибираючи будь-який із варіантів нижче, ви приймаєте наші <tos_link>Умови надання послуг</tos_link> і підтверджуєте, що прочитали нашу <privacy_link>Політику конфіденційності</privacy_link>."
+	"By continuing with WordPress.com, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
+		"Продовжуючи з WordPress.com, ви приймаєте наші <tos_link>Умови надання послуг</tos_link> і підтверджуєте, що прочитали нашу <privacy_link>Політику конфіденційності</privacy_link>."
 	],
 	"By continuing, you agree to our Terms of Service and have read our Privacy Policy.": [
 		"Продовжуючи, ви погоджуєтеся з нашими Умовами надання послуг і підтверджуєте, що ознайомилися з нашою Політикою конфіденційності."
+	],
+	"Cancel attaching %s": [
+		"Скасувати вкладання %s"
+	],
+	"Cancel attachment": [
+		"Скасувати вкладання"
 	],
 	"Canceled.": [
 		"Скасовано."
@@ -909,6 +1088,9 @@
 	"Can’t see screenshots": [
 		"Не бачить знімків екрана"
 	],
+	"Capturing and importing the website… This can take a few minutes.": [
+		"Захоплення та імпорт вебсайту… Це може зайняти кілька хвилин."
+	],
 	"Card": [
 		"Картка"
 	],
@@ -924,6 +1106,15 @@
 	"Change defaults…": [
 		"Змінити типові значення…"
 	],
+	"Change domain": [
+		"Змінити домен"
+	],
+	"Change port…": [
+		"Змінити порт…"
+	],
+	"Change site settings": [
+		"Змінити налаштування сайту"
+	],
 	"Change this for individual local sites in Browser options.": [
 		"Для окремих локальних сайтів це можна змінити в параметрах браузера."
 	],
@@ -933,8 +1124,11 @@
 	"Changelog: %s": [
 		"Список змін: %s"
 	],
-	"Changes batched": [
-		"Зміни надсилаються разом"
+	"Changes go to the live site right away.": [
+		"Зміни одразу потрапляють на робочий сайт."
+	],
+	"Changes go to this site right away.": [
+		"Зміни одразу потрапляють на цей сайт."
 	],
 	"Changes published": [
 		"Зміни опубліковано"
@@ -954,11 +1148,11 @@
 	"Changes pushed, but the site could not be launched. Verify your email, then publish again to retry launching.": [
 		"Зміни надіслано, але не вдалося запустити сайт. Підтвердьте свою електронну адресу, а потім опублікуйте знову, щоб повторити запуск."
 	],
-	"Changes sent one at a time": [
-		"Зміни надсилаються по одній"
-	],
 	"Changes you made may not be saved.": [
 		"Внесені зміни може бути не збережено."
+	],
+	"Changes: %s": [
+		"Зміни: %s"
 	],
 	"Chat encountered an error": [
 		"У чаті сталася помилка"
@@ -968,9 +1162,6 @@
 	],
 	"Chat title": [
 		"Назва чату"
-	],
-	"Chat with an AI WordPress expert that helps build and edit your site alongside you": [
-		"Спілкуйтеся з ШІ-експертом з WordPress, який допомагає вам створювати й редагувати сайт"
 	],
 	"ChatGPT": [
 		"ChatGPT"
@@ -996,6 +1187,9 @@
 	"Check again": [
 		"Перевірити знову"
 	],
+	"Check or change whether usage data is shared": [
+		"Перевірити або змінити, чи передаються дані про використання"
+	],
 	"Check that the backup is complete and in a supported format, then try again.": [
 		"Переконайтеся, що резервна копія повна й має підтримуваний формат, а потім спробуйте ще раз."
 	],
@@ -1005,11 +1199,11 @@
 	"Check that you have write permission for WordPress Studio in the Applications folder.": [
 		"Переконайтеся, що у вас є права на запис для WordPress Studio в папці «Програми»."
 	],
-	"Check your connection and try again.": [
-		"Перевірте підключення та спробуйте ще раз."
-	],
 	"Check your internet connection.": [
 		"Перевірте підключення до інтернету."
+	],
+	"Checking %s…": [
+		"Перевірка %s…"
 	],
 	"Checking WordPress version…": [
 		"Перевірка версії WordPress…"
@@ -1032,6 +1226,33 @@
 	"Checking…": [
 		"Перевірка…"
 	],
+	"Checkpoint %s deleted": [
+		"Контрольну точку %s видалено"
+	],
+	"Checkpoint %s restored": [
+		"Контрольну точку %s відновлено"
+	],
+	"Checkpoint %s saved": [
+		"Контрольну точку %s збережено"
+	],
+	"Checkpoint not found.": [
+		"Контрольну точку не знайдено."
+	],
+	"Checkpoint saved": [
+		"Контрольну точку збережено"
+	],
+	"Checkpoints": [
+		"Контрольні точки"
+	],
+	"Checkpoints aren’t supported for MySQL sites yet.": [
+		"Контрольні точки поки не підтримуються для сайтів із MySQL."
+	],
+	"Checkpoints deleted": [
+		"Контрольні точки видалено"
+	],
+	"Checkpoints you saved yourself are deleted too. You won’t be able to restore the site to any of them.": [
+		"Контрольні точки, які ви зберегли самі, теж буде видалено. Ви не зможете відновити сайт із жодної з них."
+	],
 	"Choose a Blueprint or backup": [
 		"Виберіть Blueprint або резервну копію"
 	],
@@ -1041,11 +1262,17 @@
 	"Choose a WordPress site folder, a Blueprint JSON file or a ZIP bundle.": [
 		"Виберіть папку сайту WordPress, файл JSON Blueprint або ZIP-архів."
 	],
+	"Choose a WordPress.com site with `--remote-site <ID or address>`, or run this in a Studio site connected to one.": [
+		"Виберіть сайт WordPress.com за допомогою `--remote-site <ID or address>` або виконайте команду в сайті Studio, підключеному до такого сайту."
+	],
 	"Choose a blueprint, backup, export, or existing WordPress folder.": [
 		"Виберіть Blueprint, резервну копію, експорт або наявну папку WordPress."
 	],
 	"Choose a different provider": [
 		"Вибрати іншого постачальника"
+	],
+	"Choose a folder containing an existing WordPress site or a static HTML site.": [
+		"Виберіть папку з наявним сайтом WordPress або статичним HTML-сайтом."
 	],
 	"Choose a folder containing an existing WordPress site.": [
 		"Виберіть папку з наявним сайтом WordPress."
@@ -1083,6 +1310,9 @@
 	"Choose a topic": [
 		"Виберіть тему"
 	],
+	"Choose an agent": [
+		"Виберіть агента"
+	],
 	"Choose an empty folder for your site.": [
 		"Виберіть порожню папку для свого сайту."
 	],
@@ -1100,6 +1330,9 @@
 	],
 	"Choose color": [
 		"Вибрати колір"
+	],
+	"Choose file or folder": [
+		"Вибрати файл або папку"
 	],
 	"Choose files…": [
 		"Вибрати файли…"
@@ -1119,8 +1352,8 @@
 	"Choose what happens to running sites when you quit WordPress Studio.": [
 		"Виберіть, що відбувається із запущеними сайтами, коли ви виходите з WordPress Studio."
 	],
-	"Choose what powers AI features.": [
-		"Виберіть, на чому працюють функції ШІ."
+	"Choose when WordPress Studio asks for approval in chats.": [
+		"Виберіть, коли WordPress Studio запитує схвалення в чатах."
 	],
 	"Choose where to publish or share previews.": [
 		"Виберіть, де публікувати сайти й ділитися попередніми переглядами."
@@ -1152,6 +1385,9 @@
 	"Clear reply": [
 		"Скинути відповідь"
 	],
+	"Clear site filter": [
+		"Скинути фільтр сайтів"
+	],
 	"Clear the conversation and start a fresh session": [
 		"Очистити розмову та почати нову сесію"
 	],
@@ -1164,8 +1400,8 @@
 	"Close %s": [
 		"Закрити %s"
 	],
-	"Close Add site": [
-		"Закрити додавання сайту"
+	"Close Add a WordPress": [
+		"Закрити вікно «Додати сайт WordPress»"
 	],
 	"Close all tabs": [
 		"Закрити всі вкладки"
@@ -1220,11 +1456,23 @@
 	"Compare the new site with the original, page by page:\n  %s": [
 		"Порівняйте новий сайт з оригіналом сторінка за сторінкою:\n  %s"
 	],
+	"Complete the purchase at WordPress.com checkout:": [
+		"Завершіть покупку на сторінці оформлення замовлення WordPress.com:"
+	],
 	"Components": [
 		"Компоненти"
 	],
 	"Composer": [
 		"Поле повідомлення"
+	],
+	"Confirm before archiving chats": [
+		"Підтверджувати архівування чатів"
+	],
+	"Confirming changes": [
+		"Підтвердження змін"
+	],
+	"Confirming site changes": [
+		"Підтвердження змін сайту confirming site changes"
 	],
 	"Connect %s first.": [
 		"Спершу підключіть %s."
@@ -1265,8 +1513,8 @@
 	"Connect another MCP app to your local sites.": [
 		"Підключіть інший MCP-додаток до локальних сайтів."
 	],
-	"Connect more providers": [
-		"Підключити інших постачальників"
+	"Connect it: keep it at its registrar and point it at the site": [
+		"Підключити: залишити в реєстратора й спрямувати на сайт"
 	],
 	"Connect provider": [
 		"Підключити постачальника"
@@ -1277,9 +1525,6 @@
 	"Connect to Local LLM": [
 		"Підключитися до локальної LLM"
 	],
-	"Connect to an existing WordPress": [
-		"Підключитися до наявного WordPress"
-	],
 	"Connect to an existing site": [
 		"Підключитися до наявного сайту"
 	],
@@ -1289,17 +1534,17 @@
 	"Connect to share previews": [
 		"Підключіться, щоб ділитися попередніми переглядами"
 	],
-	"Connect to the internet to create an account or log in.": [
-		"Підключіться до Інтернету, щоб створити обліковий запис або ввійти."
+	"Connect to the internet to log in or create an account.": [
+		"Підключіться до інтернету, щоб увійти або створити обліковий запис."
+	],
+	"Connect to your WordPress site and make changes directly on the live site.": [
+		"Підключіться до свого сайту WordPress і вносьте зміни безпосередньо на робочому сайті."
 	],
 	"Connect to your own model server.": [
 		"Підключіться до власного сервера моделей."
 	],
 	"Connect with WordPress.com": [
 		"Підключитися через WordPress.com"
-	],
-	"Connect your WordPress": [
-		"Підключіть свій WordPress"
 	],
 	"Connect your account to use its AI models in chat.": [
 		"Підключіть свій обліковий запис, щоб використовувати його моделі ШІ в чаті."
@@ -1310,17 +1555,20 @@
 	"Connected live site ID, or none": [
 		"ID підключеного робочого сайту або none"
 	],
+	"Connecting %s needs a site hosted by WordPress.com.": [
+		"Для підключення %s потрібен сайт, розміщений на WordPress.com."
+	],
 	"Connecting an existing site will disconnect your current destination from WordPress Studio. Its content won’t change.": [
 		"Після підключення наявного сайту поточне місце публікації буде відключено від WordPress Studio. Його вміст не зміниться."
+	],
+	"Connecting points a domain at a site hosted by WordPress.com. For a site hosted elsewhere, set the domain’s DNS at its registrar.": [
+		"Підключення спрямовує домен на сайт, розміщений на WordPress.com. Для сайту на іншому хостингу налаштуйте DNS домену в його реєстратора."
 	],
 	"Connecting replaces the connected ChatGPT account.": [
 		"Після підключення поточний обліковий запис ChatGPT буде замінено."
 	],
 	"Connecting replaces the connected Grok Build account.": [
 		"Після підключення поточний обліковий запис Grok Build буде замінено."
-	],
-	"Connecting to WordPress.com": [
-		"Підключення до WordPress.com"
 	],
 	"Connecting to the %s site…": [
 		"Підключення до сайту %s…"
@@ -1340,6 +1588,9 @@
 	"Continue on Spacefast": [
 		"Продовжити на Spacefast"
 	],
+	"Continue on “%s” in a new chat": [
+		"Продовжити роботу над «%s» у новому чаті"
+	],
 	"Continue to %s": [
 		"Перейти до %s"
 	],
@@ -1349,14 +1600,17 @@
 	"Continue to checkout": [
 		"Перейти до оформлення замовлення"
 	],
+	"Continue tour": [
+		"Продовжити тур"
+	],
 	"Continue with GitHub": [
 		"Продовжити з GitHub"
 	],
-	"Continue with WordPress.com": [
-		"Продовжити з WordPress.com"
-	],
 	"Control": [
 		"Control"
+	],
+	"Controls when WordPress Studio asks for approval.": [
+		"Визначає, коли WordPress Studio запитує схвалення."
 	],
 	"Conversation cleared": [
 		"Розмову очищено"
@@ -1382,8 +1636,14 @@
 	"Copy code": [
 		"Копіювати код"
 	],
+	"Copy from": [
+		"Копіювати з"
+	],
 	"Copy install command": [
 		"Копіювати команду встановлення"
+	],
+	"Copy invite link": [
+		"Копіювати посилання-запрошення"
 	],
 	"Copy link to %s": [
 		"Копіювати посилання на %s"
@@ -1403,8 +1663,14 @@
 	"Cotton Tail": [
 		"Cotton Tail"
 	],
+	"Could not back up the site database.": [
+		"Не вдалося створити резервну копію бази даних сайту."
+	],
 	"Could not check Spacefast team access": [
 		"Не вдалося перевірити доступ команди Spacefast"
+	],
+	"Could not check hosting eligibility.": [
+		"Не вдалося перевірити, чи доступні функції хостингу."
 	],
 	"Could not clear browsing data": [
 		"Не вдалося очистити дані перегляду"
@@ -1427,14 +1693,17 @@
 	"Could not copy": [
 		"Не вдалося скопіювати"
 	],
-	"Could not determine the remote wp-content path from preflight state, so --only cannot be used for this site. Run a full pull, or try again.": [
-		"Не вдалося визначити віддалений шлях wp-content за результатами попередньої перевірки, тому --only не можна використати для цього сайту. Виконайте повне отримання або спробуйте ще раз."
+	"Could not create an agent-scoped application password. Check that application passwords are enabled for the WordPress user.": [
+		"Не вдалося створити пароль додатка, обмежений агентом. Переконайтеся, що для користувача WordPress увімкнено паролі додатків."
 	],
-	"Could not get information about plugins: %s": [
-		"Не вдалося отримати відомості про плагіни: %s"
+	"Could not determine the remote site's wp-content directory, so --only cannot be used for this site. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"Не вдалося визначити каталог wp-content віддаленого сайту, тому для цього сайту не можна використовувати --only. На віддаленому сайті не вдалося завантажити WordPress або його базу даних. Переконайтеся, що віддалений сайт працює, і спробуйте ще раз."
 	],
-	"Could not get information about themes: %s": [
-		"Не вдалося отримати відомості про теми: %s"
+	"Could not determine the remote site's wp-content directory, so its files cannot be pulled. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"Не вдалося визначити каталог wp-content віддаленого сайту, тому його файли неможливо отримати. На віддаленому сайті не вдалося завантажити WordPress або його базу даних. Переконайтеся, що віддалений сайт працює, і спробуйте ще раз."
+	],
+	"Could not finish activating hosting features. Check the site on WordPress.com.": [
+		"Не вдалося завершити активацію функцій хостингу. Перевірте сайт на WordPress.com."
 	],
 	"Could not get list of database tables to export.": [
 		"Не вдалося отримати список таблиць бази даних для експорту."
@@ -1448,29 +1717,26 @@
 	"Could not log out": [
 		"Не вдалося вийти"
 	],
+	"Could not move %s. Another program may have a file in it open: close any editor, terminal or file browser using the site folder, then run the pull again.": [
+		"Не вдалося перемістити %s. Можливо, файл із цієї папки відкрито в іншій програмі: закрийте редактори, термінали й файлові менеджери, які використовують папку сайту, і запустіть отримання ще раз."
+	],
 	"Could not open %s": [
 		"Не вдалося відкрити %s"
 	],
 	"Could not open DevTools": [
 		"Не вдалося відкрити DevTools"
 	],
-	"Could not open WordPress.com sign-in": [
-		"Не вдалося відкрити сторінку входу WordPress.com"
+	"Could not open WordPress.com": [
+		"Не вдалося відкрити WordPress.com"
 	],
 	"Could not open the setup page. Please try again.": [
 		"Не вдалося відкрити сторінку налаштування. Спробуйте ще раз."
 	],
-	"Could not parse information about installed plugins to create meta.json file.": [
-		"Не вдалося розібрати відомості про встановлені плагіни для створення файлу meta.json."
+	"Could not parse information about installed plugins and themes to create meta.json file.": [
+		"Не вдалося розібрати відомості про встановлені плагіни й теми, щоб створити файл meta.json."
 	],
-	"Could not parse information about installed themes to create meta.json file.": [
-		"Не вдалося розібрати відомості про встановлені теми для створення файлу meta.json."
-	],
-	"Could not parse plugins list. The WP CLI output: %s": [
-		"Не вдалося розібрати список плагінів. Вивід WP CLI: %s"
-	],
-	"Could not parse themes list. The WP CLI output: %s": [
-		"Не вдалося розібрати список тем. Вивід WP CLI: %s"
+	"Could not parse the plugins and themes list. The WP CLI output: %s": [
+		"Не вдалося розібрати список плагінів і тем. Вивід WP CLI: %s"
 	],
 	"Could not publish. Please try again.": [
 		"Не вдалося опублікувати. Спробуйте ще раз."
@@ -1481,14 +1747,23 @@
 	"Could not read the WordPress site in %s.": [
 		"Не вдалося прочитати сайт WordPress у %s."
 	],
+	"Could not read the site: %s": [
+		"Не вдалося прочитати сайт: %s"
+	],
 	"Could not read the table prefix from wp-config.php": [
 		"Не вдалося прочитати префікс таблиць із wp-config.php"
 	],
 	"Could not read your settings": [
 		"Не вдалося прочитати налаштування"
 	],
-	"Could not search chats.": [
-		"Не вдалося виконати пошук у чатах."
+	"Could not recover the previous site address.": [
+		"Не вдалося повернути попередню адресу сайту."
+	],
+	"Could not recover the previous site address. Database backup: %s": [
+		"Не вдалося повернути попередню адресу сайту. Резервна копія бази даних: %s"
+	],
+	"Could not restore the site database.": [
+		"Не вдалося відновити базу даних сайту."
 	],
 	"Could not set $table_prefix to \"%s\" in wp-config.php.": [
 		"Не вдалося встановити $table_prefix у значення \"%s\" у wp-config.php."
@@ -1498,6 +1773,9 @@
 	],
 	"Could not take screenshot": [
 		"Не вдалося створити знімок екрана"
+	],
+	"Could not update links to %s.": [
+		"Не вдалося оновити посилання на %s."
 	],
 	"Could not update your local site from this preview. Please try again.": [
 		"Не вдалося оновити локальний сайт із цього попереднього перегляду. Спробуйте ще раз."
@@ -1541,6 +1819,9 @@
 	"Couldn’t change how much the model thinks": [
 		"Не вдалося змінити рівень міркувань моделі"
 	],
+	"Couldn’t check for local sites": [
+		"Не вдалося перевірити наявність локальних сайтів"
+	],
 	"Couldn’t check for preview edits": [
 		"Не вдалося перевірити редагування в попередньому перегляді"
 	],
@@ -1568,11 +1849,20 @@
 	"Couldn’t disconnect the site": [
 		"Не вдалося від’єднати сайт"
 	],
+	"Couldn’t load Blueprints": [
+		"Не вдалося завантажити Blueprint"
+	],
+	"Couldn’t load WordPress.com and Pressable sites": [
+		"Не вдалося завантажити сайти WordPress.com і Pressable"
+	],
 	"Couldn’t load apps.": [
 		"Не вдалося завантажити додатки."
 	],
 	"Couldn’t load publishing accounts": [
 		"Не вдалося завантажити облікові записи для публікації"
+	],
+	"Couldn’t load saved SSH sites": [
+		"Не вдалося завантажити збережені сайти SSH"
 	],
 	"Couldn’t load the Blueprint": [
 		"Не вдалося завантажити Blueprint"
@@ -1586,11 +1876,17 @@
 	"Couldn’t load your AI provider.": [
 		"Не вдалося завантажити вашого постачальника ШІ."
 	],
+	"Couldn’t load your account.": [
+		"Не вдалося завантажити ваш обліковий запис."
+	],
 	"Couldn’t load your previews.": [
 		"Не вдалося завантажити ваші попередні перегляди."
 	],
 	"Couldn’t open %s": [
 		"Не вдалося відкрити %s"
+	],
+	"Couldn’t open site": [
+		"Не вдалося відкрити сайт"
 	],
 	"Couldn’t open the folder": [
 		"Не вдалося відкрити папку"
@@ -1615,6 +1911,12 @@
 	],
 	"Couldn’t publish the preview": [
 		"Не вдалося опублікувати попередній перегляд"
+	],
+	"Couldn’t pull changes": [
+		"Не вдалося отримати зміни"
+	],
+	"Couldn’t pull changes into %s": [
+		"Не вдалося отримати зміни в %s"
 	],
 	"Couldn’t reach your provider": [
 		"Не вдалося зв’язатися з постачальником"
@@ -1643,8 +1945,17 @@
 	"Couldn’t restart the site. Your changes have already been pulled.": [
 		"Не вдалося перезапустити сайт. Ваші зміни вже отримано."
 	],
+	"Couldn’t restore the checkpoint": [
+		"Не вдалося відновити контрольну точку"
+	],
 	"Couldn’t resume the message queue": [
 		"Не вдалося відновити чергу повідомлень"
+	],
+	"Couldn’t save a checkpoint of the site, so it was left unchanged": [
+		"Не вдалося зберегти контрольну точку сайту, тому сайт залишено без змін"
+	],
+	"Couldn’t save the archive confirmation preference": [
+		"Не вдалося зберегти налаштування підтвердження архівування"
 	],
 	"Couldn’t save the chat order": [
 		"Не вдалося зберегти порядок чатів"
@@ -1657,6 +1968,12 @@
 	],
 	"Couldn’t save your settings": [
 		"Не вдалося зберегти налаштування"
+	],
+	"Couldn’t save. Try again.": [
+		"Не вдалося зберегти. Спробуйте ще раз."
+	],
+	"Couldn’t send": [
+		"Не вдалося надіслати"
 	],
 	"Couldn’t send feedback": [
 		"Не вдалося надіслати відгук"
@@ -1682,14 +1999,14 @@
 	"Couldn’t stop the response": [
 		"Не вдалося зупинити відповідь"
 	],
-	"Couldn’t switch the site this chat works on": [
-		"Не вдалося змінити сайт, з яким працює цей чат"
-	],
 	"Couldn’t trust certificate": [
 		"Не вдалося довірити сертифікат"
 	],
 	"Couldn’t update WordPress Studio": [
 		"Не вдалося оновити WordPress Studio"
+	],
+	"Couldn’t update site confirmations": [
+		"Не вдалося оновити підтвердження для сайту"
 	],
 	"Couldn’t update the chat": [
 		"Не вдалося оновити чат"
@@ -1702,9 +2019,6 @@
 	],
 	"Create a WordPress.com site": [
 		"Створити сайт WordPress.com"
-	],
-	"Create a free WordPress.com account to build with the agent, share previews, and publish.": [
-		"Створіть безкоштовний обліковий запис WordPress.com, щоб працювати з агентом, ділитися попередніми переглядами та публікувати."
 	],
 	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
 		"Створіть ключ у [Google AI Studio](https://aistudio.google.com/apikey), а потім вставте його нижче."
@@ -1727,20 +2041,20 @@
 	"Create a new WordPress": [
 		"Створити новий WordPress"
 	],
+	"Create a site": [
+		"Створити сайт"
+	],
 	"Create a site from a blueprint": [
 		"Створити сайт із Blueprint"
-	],
-	"Create an account or log in to connect your WordPress.com or Pressable sites.": [
-		"Створіть обліковий запис або увійдіть, щоб підключити свої сайти WordPress.com або Pressable."
-	],
-	"Create an account or log in to share previews and keep your sites in sync.": [
-		"Створіть обліковий запис або увійдіть, щоб ділитися попередніми переглядами та синхронізувати свої сайти."
 	],
 	"Create chat": [
 		"Створити чат"
 	],
 	"Create in chat instead": [
 		"Створити в чаті"
+	],
+	"Create local site": [
+		"Створити локальний сайт"
 	],
 	"Create section": [
 		"Створити розділ"
@@ -1757,6 +2071,9 @@
 	"Created site": [
 		"Сайт створено"
 	],
+	"Creating local site": [
+		"Створення локального сайту"
+	],
 	"Creating preview": [
 		"Створення попереднього перегляду"
 	],
@@ -1769,6 +2086,9 @@
 	"Creating remote backup…": [
 		"Створення віддаленої резервної копії…"
 	],
+	"Creating site": [
+		"Створення сайту"
+	],
 	"Creating site…": [
 		"Створення сайту…"
 	],
@@ -1780,6 +2100,9 @@
 	],
 	"Credit balance unavailable.": [
 		"Баланс кредитів недоступний."
+	],
+	"Credits arrive after the refund period.": [
+		"Кредити нараховуються після завершення періоду повернення коштів."
 	],
 	"Current skill": [
 		"Поточна навичка"
@@ -1807,6 +2130,9 @@
 	],
 	"Data Liberation could not capture the source website": [
 		"Data Liberation не вдалося захопити сайт-джерело"
+	],
+	"Database and selected files": [
+		"База даних і вибрані файли"
 	],
 	"Database export failed": [
 		"Не вдалося експортувати базу даних"
@@ -1879,17 +2205,47 @@
 	"Delete %s": [
 		"Видалити %s"
 	],
+	"Delete a checkpoint, or all of them": [
+		"Видалити одну контрольну точку або всі"
+	],
 	"Delete a preview in Previews settings to create another.": [
 		"Щоб створити новий попередній перегляд, видаліть один з наявних у налаштуваннях «Попередні перегляди»."
 	],
+	"Delete a preview site": [
+		"Видалити сайт для попереднього перегляду"
+	],
+	"Delete a site": [
+		"Видалити сайт"
+	],
+	"Delete a site and its chats": [
+		"Видалити сайт і його чати"
+	],
 	"Delete a site to create a new one.": [
 		"Видаліть сайт, щоб створити новий."
+	],
+	"Delete all checkpoints": [
+		"Видалити всі контрольні точки"
+	],
+	"Delete all checkpoints of %s?": [
+		"Видалити всі контрольні точки сайту %s?"
+	],
+	"Delete all of the site’s checkpoints, the ones you saved too": [
+		"Видалити всі контрольні точки сайту, зокрема збережені вами"
+	],
+	"Delete all of the site’s checkpoints?": [
+		"Видалити всі контрольні точки сайту?"
 	],
 	"Delete annotation": [
 		"Видалити примітку"
 	],
 	"Delete annotation %1$d: %2$s": [
 		"Видалити примітку %1$d: %2$s"
+	],
+	"Delete checkpoint": [
+		"Видалити контрольну точку"
+	],
+	"Delete checkpoint?": [
+		"Видалити контрольну точку?"
 	],
 	"Delete plugin": [
 		"Видалити плагін"
@@ -1906,8 +2262,14 @@
 	"Delete sites you no longer need to free up space.": [
 		"Видаліть непотрібні сайти, щоб звільнити місце."
 	],
+	"Delete the site \"%s\" and its chats, and move its files to the trash?": [
+		"Видалити сайт «%s» і його чати та перемістити його файли до кошика?"
+	],
 	"Delete theme": [
 		"Видалити тему"
+	],
+	"Delete this checkpoint?": [
+		"Видалити цю контрольну точку?"
 	],
 	"Delete user": [
 		"Видалити користувача"
@@ -1925,6 +2287,12 @@
 		"Видалено %d сайт",
 		"Видалено %d сайти",
 		"Видалено %d сайтів"
+	],
+	"Deleting checkpoints…": [
+		"Видалення контрольних точок…"
+	],
+	"Deleting checkpoint…": [
+		"Видалення контрольної точки…"
 	],
 	"Delivery not confirmed": [
 		"Доставку не підтверджено"
@@ -1962,12 +2330,6 @@
 	"Directory to write the static site to": [
 		"Каталог для запису статичного сайту"
 	],
-	"Disable automatic sidebar collapsing": [
-		"Вимкнути автоматичне згортання бічної панелі"
-	],
-	"Disable automatic site start on prompt": [
-		"Вимкнути автоматичний запуск сайту під час надсилання запиту"
-	],
 	"Discard annotations": [
 		"Відхилити примітки"
 	],
@@ -1998,14 +2360,20 @@
 	"Display PHP errors, warnings, and notices.": [
 		"Показувати помилки, попередження та повідомлення PHP."
 	],
-	"Do more with WordPress": [
-		"Робіть більше з WordPress"
-	],
 	"Do not pull the database (keeps the local one)": [
 		"Не отримувати базу даних (зберігається локальна)"
 	],
 	"Docs": [
 		"Документація"
+	],
+	"Domains to check, such as example.com": [
+		"Домени для перевірки, наприклад example.com"
+	],
+	"Done, thanks!": [
+		"Готово, дякую!"
+	],
+	"Don’t ask again": [
+		"Більше не запитувати"
 	],
 	"Download & copy command": [
 		"Завантажити й скопіювати команду"
@@ -2013,8 +2381,17 @@
 	"Download WordPress Studio": [
 		"Завантажити WordPress Studio"
 	],
+	"Download WordPress Studio %s?": [
+		"Завантажити WordPress Studio %s?"
+	],
+	"Download the WordPress Studio update?": [
+		"Завантажити оновлення WordPress Studio?"
+	],
 	"Download update": [
 		"Завантажити оновлення"
+	],
+	"Download version %s": [
+		"Завантажити версію %s"
 	],
 	"Downloading WordPress %s…": [
 		"Завантаження WordPress %s…"
@@ -2055,6 +2432,9 @@
 	"Drop your file here": [
 		"Перетягніть файл сюди"
 	],
+	"Drop your file or folder here": [
+		"Перетягніть сюди файл або папку"
+	],
 	"Duplicate site": [
 		"Дублювати сайт"
 	],
@@ -2070,6 +2450,9 @@
 	"Earlier messages stay in this chat. You can come back to it anytime.": [
 		"Попередні повідомлення залишаться в цьому чаті. Ви можете повернутися до нього будь-коли."
 	],
+	"Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.": [
+		"Отримайте кредити ШІ (%s), коли друг приєднається за вашим посиланням і зробить першу покупку на WordPress.com."
+	],
 	"Edit annotation %1$d: %2$s": [
 		"Редагувати примітку %1$d: %2$s"
 	],
@@ -2082,8 +2465,26 @@
 	"Edit message": [
 		"Редагувати повідомлення"
 	],
+	"Edit on your computer. Publish when you’re ready.": [
+		"Редагуйте на своєму комп’ютері. Публікуйте, коли будете готові."
+	],
 	"Edit queued message": [
 		"Редагувати повідомлення в черзі"
+	],
+	"Edit your live site in chat": [
+		"Редагуйте робочий сайт у чаті"
+	],
+	"Edits apply directly to %s.": [
+		"Зміни застосовуються безпосередньо до %s."
+	],
+	"Edits apply directly to the development site.": [
+		"Зміни застосовуються безпосередньо до сайту для розробки."
+	],
+	"Edits apply directly to the staging site.": [
+		"Зміни застосовуються безпосередньо до тестового сайту."
+	],
+	"Edits here go live immediately.": [
+		"Зміни тут одразу потрапляють на робочий сайт."
 	],
 	"Effort": [
 		"Рівень міркувань"
@@ -2109,15 +2510,6 @@
 	"Enable WP_DEBUG_LOG": [
 		"Увімкнути WP_DEBUG_LOG"
 	],
-	"Enable automatic sidebar collapsing": [
-		"Увімкнути автоматичне згортання бічної панелі"
-	],
-	"Enable automatic site start on prompt": [
-		"Увімкнути автоматичний запуск сайту під час надсилання запиту"
-	],
-	"Enable hosting features on WordPress.com before connecting this site.": [
-		"Перш ніж підключати цей сайт, увімкніть функції хостингу на WordPress.com."
-	],
 	"Enable the CLI in your terminal": [
 		"Увімкнути CLI в терміналі"
 	],
@@ -2138,6 +2530,15 @@
 	],
 	"Enter a token from claude setup-token, not an API key.": [
 		"Введіть токен із claude setup-token, а не ключ API."
+	],
+	"Enter a website URL that starts with http:// or https://.": [
+		"Введіть URL-адресу вебсайту, що починається з http:// або https://."
+	],
+	"Enter a whole number from 1024 to 65535.": [
+		"Введіть ціле число від 1024 до 65535."
+	],
+	"Enter an existing WordPress user in the site’s connection settings.": [
+		"Укажіть наявного користувача WordPress у налаштуваннях підключення сайту."
 	],
 	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
 		"Введіть команду для запуску PHP, наприклад php або /opt/plesk/php/8.3/bin/php."
@@ -2178,6 +2579,12 @@
 	"Everything": [
 		"Усе"
 	],
+	"Everything changed in the site since then is undone, including changes made outside the chat, such as in the Site Editor or wp-admin. The site’s current state is saved as a checkpoint first.": [
+		"Усі зміни на сайті, зроблені відтоді, буде скасовано, зокрема зроблені поза чатом, наприклад у редакторі сайту або wp-admin. Спочатку поточний стан сайту буде збережено як контрольну точку."
+	],
+	"Everything changed in the site since this checkpoint will be undone. Its current state is saved as a checkpoint first. Restore it?": [
+		"Усі зміни на сайті, зроблені після цієї контрольної точки, буде скасовано. Спочатку поточний стан сайту буде збережено як контрольну точку. Відновити?"
+	],
 	"Everything you need to build WordPress sites with Studio Code.": [
 		"Усе необхідне для створення сайтів WordPress за допомогою Studio Code."
 	],
@@ -2186,6 +2593,9 @@
 	],
 	"Existing WordPress site": [
 		"Наявний сайт WordPress"
+	],
+	"Existing site": [
+		"Наявний сайт"
 	],
 	"Exit annotations": [
 		"Вийти з режиму приміток"
@@ -2202,17 +2612,23 @@
 	"Expires %s": [
 		"Закінчується %s"
 	],
+	"Export a site": [
+		"Експортувати сайт"
+	],
 	"Export site": [
 		"Експортувати сайт"
 	],
 	"Export site as static HTML files": [
 		"Експортувати сайт як статичні HTML-файли"
 	],
-	"Export the full site, just the content, or just the database. Default exports full site.": [
-		"Експортувати весь сайт, лише вміст або лише базу даних. Типово експортується весь сайт."
+	"Export the full site, just the content, just the database, or a Blueprint of the full site, users included, that opens in WordPress Studio as a copy of it. Default exports full site.": [
+		"Експортувати весь сайт, лише вміст, лише базу даних або Blueprint усього сайту разом із користувачами, який відкривається у WordPress Studio як його копія. Типово експортується весь сайт."
 	],
 	"Exporting": [
 		"Експорт"
+	],
+	"Exporting Blueprint…": [
+		"Експорт Blueprint…"
 	],
 	"Exporting site…": [
 		"Експорт сайту…"
@@ -2226,11 +2642,38 @@
 	"Failed after %s": [
 		"Помилка через %s"
 	],
+	"Failed to add %s to the cart": [
+		"Не вдалося додати %s до кошика"
+	],
+	"Failed to add the domain": [
+		"Не вдалося додати домен"
+	],
+	"Failed to add the domain to the cart": [
+		"Не вдалося додати домен до кошика"
+	],
 	"Failed to back up the remote site": [
 		"Не вдалося створити резервну копію віддаленого сайту"
 	],
+	"Failed to change the nameservers": [
+		"Не вдалося змінити сервери імен"
+	],
+	"Failed to change the nameservers of %s": [
+		"Не вдалося змінити сервери імен домену %s"
+	],
+	"Failed to change the primary domain": [
+		"Не вдалося змінити основний домен"
+	],
+	"Failed to check %s": [
+		"Не вдалося перевірити %s"
+	],
 	"Failed to check backup size": [
 		"Не вдалося перевірити розмір резервної копії"
+	],
+	"Failed to check the authorization code": [
+		"Не вдалося перевірити код авторизації"
+	],
+	"Failed to check the domain": [
+		"Не вдалося перевірити домен"
 	],
 	"Failed to check the preview site": [
 		"Не вдалося перевірити сайт попереднього перегляду"
@@ -2247,8 +2690,14 @@
 	"Failed to delete chat sessions. Proceeding anyway…": [
 		"Не вдалося видалити сесії чату. Продовжуємо все одно…"
 	],
+	"Failed to delete the checkpoint": [
+		"Не вдалося видалити контрольну точку"
+	],
 	"Failed to delete the email files. Proceeding anyway…": [
 		"Не вдалося видалити файли листів. Продовжуємо все одно…"
+	],
+	"Failed to delete the site’s checkpoints. Proceeding anyway…": [
+		"Не вдалося видалити контрольні точки сайту. Операція триває…"
 	],
 	"Failed to download the site": [
 		"Не вдалося завантажити сайт"
@@ -2271,14 +2720,14 @@
 	"Failed to find existing preview site in config": [
 		"Не вдалося знайти наявний сайт попереднього перегляду в конфігурації"
 	],
+	"Failed to find the WordPress.com site": [
+		"Не вдалося знайти сайт WordPress.com"
+	],
 	"Failed to find the preview site’s launch link": [
 		"Не вдалося знайти посилання для запуску сайту попереднього перегляду"
 	],
-	"Failed to get site plugins: %s": [
-		"Не вдалося отримати плагіни сайту: %s"
-	],
-	"Failed to get site themes: %s": [
-		"Не вдалося отримати теми сайту: %s"
+	"Failed to get site plugins and themes: %s": [
+		"Не вдалося отримати плагіни й теми сайту: %s"
 	],
 	"Failed to import site. Please try again.": [
 		"Не вдалося імпортувати сайт. Спробуйте ще раз."
@@ -2298,8 +2747,29 @@
 	"Failed to list blueprints": [
 		"Не вдалося отримати список Blueprint"
 	],
+	"Failed to list checkpoints": [
+		"Не вдалося отримати список контрольних точок"
+	],
+	"Failed to load DNS records": [
+		"Не вдалося завантажити записи DNS"
+	],
 	"Failed to load WordPress.com sites": [
 		"Не вдалося завантажити сайти WordPress.com"
+	],
+	"Failed to load domains": [
+		"Не вдалося завантажити домени"
+	],
+	"Failed to load the DNS records of %s": [
+		"Не вдалося завантажити записи DNS домену %s"
+	],
+	"Failed to load the nameservers": [
+		"Не вдалося завантажити сервери імен"
+	],
+	"Failed to load the nameservers of %s": [
+		"Не вдалося завантажити сервери імен домену %s"
+	],
+	"Failed to load the site’s domains": [
+		"Не вдалося завантажити домени сайту"
 	],
 	"Failed to load your %s sites": [
 		"Не вдалося завантажити ваші сайти %s"
@@ -2309,6 +2779,12 @@
 	],
 	"Failed to load your Spacefast teams": [
 		"Не вдалося завантажити ваші команди Spacefast"
+	],
+	"Failed to load your domains": [
+		"Не вдалося завантажити ваші домени"
+	],
+	"Failed to make %s the primary domain": [
+		"Не вдалося зробити %s основним доменом"
 	],
 	"Failed to open WordPress.com checkout.": [
 		"Не вдалося відкрити оформлення замовлення на WordPress.com."
@@ -2331,8 +2807,20 @@
 	"Failed to read the attached image": [
 		"Не вдалося прочитати вкладене зображення"
 	],
+	"Failed to read the cart": [
+		"Не вдалося прочитати кошик"
+	],
+	"Failed to restore the checkpoint": [
+		"Не вдалося відновити контрольну точку"
+	],
 	"Failed to save connected site": [
 		"Не вдалося зберегти підключений сайт"
+	],
+	"Failed to save the checkpoint": [
+		"Не вдалося зберегти контрольну точку"
+	],
+	"Failed to search for domains": [
+		"Не вдалося виконати пошук доменів"
 	],
 	"Failed to set up WordPress": [
 		"Не вдалося налаштувати WordPress"
@@ -2342,6 +2830,12 @@
 	],
 	"Failed to start the WordPress server for the pulled site.": [
 		"Не вдалося запустити сервер WordPress для отриманого сайту."
+	],
+	"Failed to update DNS records": [
+		"Не вдалося оновити записи DNS"
+	],
+	"Failed to update the DNS records of %s": [
+		"Не вдалося оновити записи DNS домену %s"
 	],
 	"Failed to update the admin credentials. The previous credentials were restored.": [
 		"Не вдалося оновити облікові дані адміністратора. Попередні облікові дані відновлено."
@@ -2397,23 +2891,47 @@
 	"File…": [
 		"Файл…"
 	],
+	"Filter by": [
+		"Фільтрувати за"
+	],
+	"Filter sites": [
+		"Фільтрувати сайти"
+	],
+	"Filter sites in %s": [
+		"Фільтрувати сайти в розділі «%s»"
+	],
 	"Finalization… %d sec elapsed": [
 		"Завершення… минуло %d с"
 	],
 	"Find a domain": [
 		"Знайти домен"
 	],
+	"Find a domain for Midnight Trio": [
+		"Знайди домен для Midnight Trio"
+	],
+	"Find a domain in chat": [
+		"Знайдіть домен у чаті"
+	],
+	"Find a site via SSH": [
+		"Знайти сайт через SSH"
+	],
 	"Find on-page SEO issues.": [
 		"Знайдіть проблеми SEO на сторінці."
+	],
+	"Find site": [
+		"Знайти сайт"
+	],
+	"Find the WordPress site on your server, then choose where to work.": [
+		"Знайдіть сайт WordPress на своєму сервері, а потім виберіть, де працювати."
 	],
 	"Find what slows a page down.": [
 		"Знайдіть, що сповільнює сторінку."
 	],
-	"Finish activating hosting on WordPress.com before publishing.": [
-		"Перед публікацією завершіть активацію хостингу на WordPress.com."
+	"Find your sites": [
+		"Знайдіть свої сайти"
 	],
-	"Finish activating hosting on WordPress.com before pulling.": [
-		"Завершіть активацію хостингу на WordPress.com, перш ніж отримувати дані."
+	"Find, buy and manage domains on WordPress.com": [
+		"Пошук, купівля доменів і керування ними на WordPress.com"
 	],
 	"Finish checkout in the WordPress.com tab, then come back here. Your workspace sets itself up as soon as your plan is active.": [
 		"Завершіть оформлення замовлення на вкладці WordPress.com, а потім поверніться сюди. Робочий простір налаштується сам, щойно тарифний план стане активним."
@@ -2421,8 +2939,8 @@
 	"Finish queued messages before branching.": [
 		"Завершіть повідомлення в черзі перед відгалуженням."
 	],
-	"Flattening layout": [
-		"Спрощення структури"
+	"Finishing setup on WordPress.com…": [
+		"Завершення налаштування на WordPress.com…"
 	],
 	"Flush cache": [
 		"Очистити кеш"
@@ -2459,11 +2977,17 @@
 	"Free credits remaining: %s": [
 		"Залишок безкоштовних кредитів: %s"
 	],
+	"Free for the first year with the site’s plan": [
+		"Безкоштовно на перший рік із тарифним планом сайту"
+	],
 	"Free up disk space to export this database": [
 		"Звільніть місце на диску, щоб експортувати цю базу даних"
 	],
 	"Free up disk space to export this site": [
 		"Звільніть місце на диску, щоб експортувати цей сайт"
+	],
+	"Friends joined": [
+		"Приєдналося друзів"
 	],
 	"From many, one tool.\nFind strength in community\nfor a better web.": [
 		"Із багатьох — один інструмент.\nСила — у спільноті,\nщоб веб став кращим."
@@ -2495,6 +3019,12 @@
 	"Generating static site…": [
 		"Створення статичного сайту…"
 	],
+	"Get a domain on WordPress.com, for a WordPress.com site or on its own: adds it to the cart and opens checkout": [
+		"Отримати домен на WordPress.com для сайту WordPress.com або окремо: домен додається до кошика й відкривається оформлення замовлення"
+	],
+	"Get free starter AI credits.": [
+		"Отримайте безкоштовні стартові кредити ШІ."
+	],
 	"Get more WordPress.com AI credits to keep building.": [
 		"Отримайте більше кредитів ШІ WordPress.com, щоб продовжити роботу."
 	],
@@ -2503,6 +3033,9 @@
 	],
 	"Get site configuration": [
 		"Отримати конфігурацію сайту"
+	],
+	"Get site details": [
+		"Отримати відомості про сайт"
 	],
 	"Get site info": [
 		"Отримати інформацію про сайт"
@@ -2525,6 +3058,9 @@
 	"Give it a moment, then try again.": [
 		"Зачекайте трохи й спробуйте ще раз."
 	],
+	"Give the ID of a checkpoint, or --all": [
+		"Укажіть ID контрольної точки або --all"
+	],
 	"Give the skill a name with letters or numbers.": [
 		"Укажіть у назві навички літери або цифри."
 	],
@@ -2533,6 +3069,9 @@
 	],
 	"Go forward in preview": [
 		"Вперед у попередньому перегляді"
+	],
+	"Go to": [
+		"Перейти"
 	],
 	"Google Gemini API key": [
 		"Ключ API Google Gemini"
@@ -2573,6 +3112,9 @@
 	"Guides for building and managing sites with WordPress Studio.": [
 		"Посібники зі створення сайтів і керування ними у WordPress Studio."
 	],
+	"HTTPS certificate isn’t trusted": [
+		"Сертифікат HTTPS не є довіреним"
+	],
 	"Heading font": [
 		"Шрифт заголовків"
 	],
@@ -2591,8 +3133,8 @@
 	"Hide chat": [
 		"Приховати чат"
 	],
-	"Hide chat when starting sites": [
-		"Приховувати чат під час запуску сайтів"
+	"Hide chat when a site starts": [
+		"Приховувати чат під час запуску сайту"
 	],
 	"Hide device toolbar": [
 		"Сховати панель пристроїв"
@@ -2618,6 +3160,9 @@
 	"Hosting": [
 		"Хостинг"
 	],
+	"Hosting features are active. WordPress.com is still finishing setup, which can take a few more minutes.": [
+		"Функції хостингу активні. WordPress.com ще завершує налаштування, це може зайняти ще кілька хвилин."
+	],
 	"Hosting providers": [
 		"Хостинг-провайдери"
 	],
@@ -2627,8 +3172,14 @@
 	"Hosts": [
 		"Хости"
 	],
+	"How do I save a checkpoint?": [
+		"Як зберегти контрольну точку?"
+	],
 	"How do you want to connect %s?": [
 		"Як ви хочете підключити %s?"
+	],
+	"How many domains to suggest": [
+		"Скільки доменів запропонувати"
 	],
 	"How much should the model think?": [
 		"Наскільки глибоко має міркувати модель?"
@@ -2638,6 +3189,12 @@
 	],
 	"Hue": [
 		"Відтінок"
+	],
+	"ID": [
+		"ID"
+	],
+	"ID of the checkpoint, as `studio checkpoint list` shows it": [
+		"ID контрольної точки, як його показує `studio checkpoint list`"
 	],
 	"IDE": [
 		"IDE"
@@ -2660,8 +3217,14 @@
 	"Import a blueprint or backup": [
 		"Імпортувати Blueprint або резервну копію"
 	],
+	"Import a blueprint, backup, or static site": [
+		"Імпортувати Blueprint, резервну копію або статичний сайт"
+	],
 	"Import a database into %s?": [
 		"Імпортувати базу даних у %s?"
+	],
+	"Import a site": [
+		"Імпортувати сайт"
 	],
 	"Import backup…": [
 		"Імпортувати резервну копію…"
@@ -2684,6 +3247,9 @@
 	"Import finished": [
 		"Імпорт завершено"
 	],
+	"Import from a website URL": [
+		"Імпорт за URL-адресою вебсайту"
+	],
 	"Import media": [
 		"Імпортувати медіафайли"
 	],
@@ -2701,6 +3267,9 @@
 	],
 	"Importing content…": [
 		"Імпорт вмісту…"
+	],
+	"Importing static site…": [
+		"Імпорт статичного сайту…"
 	],
 	"Improve WordPress Studio for everyone": [
 		"Допоможіть покращити WordPress Studio для всіх"
@@ -2728,6 +3297,9 @@
 	],
 	"Insert a new line": [
 		"Вставити новий рядок"
+	],
+	"Inspect a page design": [
+		"Перевірити дизайн сторінки"
 	],
 	"Inspect design": [
 		"Перевірити дизайн"
@@ -2771,6 +3343,12 @@
 	"Invalid AI session input payload.": [
 		"Недійсні вхідні дані сесії ШІ."
 	],
+	"Invalid export file extension. A Blueprint must be a .zip file.": [
+		"Неприпустиме розширення файлу експорту. Blueprint має бути файлом .zip."
+	],
+	"Invite a friend": [
+		"Запросити друга"
+	],
 	"Invited people": [
 		"Запрошені користувачі"
 	],
@@ -2783,8 +3361,8 @@
 	"I’ve paid, continue": [
 		"Оплату здійснено, продовжити"
 	],
-	"JSON-encoded permission response for a paused session": [
-		"Відповідь на запит дозволу у форматі JSON для призупиненої сесії"
+	"JSON-encoded answers to what the agent asks in this run, by question": [
+		"Відповіді у форматі JSON на запитання агента в цьому запуску, за запитаннями"
 	],
 	"Jump to latest": [
 		"Перейти до останніх"
@@ -2819,6 +3397,9 @@
 	],
 	"Kind of Blue": [
 		"Kind of Blue"
+	],
+	"Last pull failed. Pull again to start this site": [
+		"Останнє отримання не вдалося. Повторіть його, щоб запустити цей сайт"
 	],
 	"Last updated %s": [
 		"Останнє оновлення: %s"
@@ -2904,6 +3485,9 @@
 	"List connected remote sites": [
 		"Показати підключені віддалені сайти"
 	],
+	"List every domain of your WordPress.com account": [
+		"Показати всі домени вашого облікового запису WordPress.com"
+	],
 	"List menus": [
 		"Показати меню"
 	],
@@ -2925,6 +3509,12 @@
 	"List terms": [
 		"Показати терміни"
 	],
+	"List the domains of a WordPress.com site, or of your whole account": [
+		"Показати домени сайту WordPress.com або всього вашого облікового запису"
+	],
+	"List the site’s checkpoints": [
+		"Показати контрольні точки сайту"
+	],
 	"List themes": [
 		"Показати теми"
 	],
@@ -2939,6 +3529,12 @@
 	],
 	"Live site": [
 		"Робочий сайт"
+	],
+	"Live site status": [
+		"Стан робочого сайту"
+	],
+	"Live site. Use Alt+Shift+Left or Right Arrow to move this tab.": [
+		"Робочий сайт. Щоб перемістити цю вкладку, використовуйте Alt+Shift+стрілка вліво або вправо."
 	],
 	"Load skill": [
 		"Завантажити навичку"
@@ -2976,11 +3572,17 @@
 	"Loading websites…": [
 		"Завантаження вебсайтів…"
 	],
+	"Loading your invite link": [
+		"Завантаження посилання-запрошення"
+	],
 	"Loading your sites…": [
 		"Завантаження ваших сайтів…"
 	],
 	"Local Static Site Importer plugin zip for --from imports, including a paired build from the importer’s build:dev-package": [
 		"Локальний zip-архів плагіна Static Site Importer для імпорту через --from, зокрема парна збірка з build:dev-package імпортера"
+	],
+	"Local address": [
+		"Локальна адреса"
 	],
 	"Local and preview changes": [
 		"Зміни локально й у попередньому перегляді"
@@ -2988,8 +3590,11 @@
 	"Local changes": [
 		"Локальні зміни"
 	],
-	"Local domain": [
-		"Локальний домен"
+	"Local port for this site": [
+		"Локальний порт для цього сайту"
+	],
+	"Local site": [
+		"Локальний сайт"
 	],
 	"Log in or create account": [
 		"Увійти або створити обліковий запис"
@@ -2997,14 +3602,29 @@
 	"Log in to WordPress.com to sync sites.": [
 		"Увійдіть до WordPress.com, щоб синхронізувати сайти."
 	],
+	"Log in to see your WordPress.com and Pressable sites.": [
+		"Увійдіть, щоб побачити свої сайти WordPress.com і Pressable."
+	],
 	"Log in with WordPress.com": [
 		"Увійти через WordPress.com"
+	],
+	"Log out of WordPress.com?": [
+		"Вийти з WordPress.com?"
 	],
 	"Logged in to WordPress.com": [
 		"Ви ввійшли до WordPress.com"
 	],
+	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
+		"Логін або електронна адреса для чату з агентом сайту. Залиште порожнім, щоб використати єдиного адміністратора сайту."
+	],
+	"Login requires an interactive terminal. Run `studio auth login` in your own terminal.": [
+		"Для входу потрібен інтерактивний термінал. Виконайте `studio auth login` у власному терміналі."
+	],
 	"Look Up “%s”": [
 		"Шукати «%s»"
+	],
+	"Look up domains": [
+		"Знайти домени"
 	],
 	"Lookbook post": [
 		"Lookbook post"
@@ -3021,6 +3641,9 @@
 	"Make a change": [
 		"Внести зміну"
 	],
+	"Make a domain the address a WordPress.com site shows under": [
+		"Зробити домен адресою, за якою відкривається сайт WordPress.com"
+	],
 	"Make a preview site your live site": [
 		"Зробити сайт попереднього перегляду робочим сайтом"
 	],
@@ -3032,6 +3655,9 @@
 	],
 	"Make sure the codes match in your browser, then approve the connection.": [
 		"Переконайтеся, що коди у браузері збігаються, а потім підтвердьте підключення."
+	],
+	"Manage account": [
+		"Керувати обліковим записом"
 	],
 	"Manage cache": [
 		"Керувати кешем"
@@ -3111,6 +3737,9 @@
 	"Manual MCP setup": [
 		"Ручне налаштування MCP"
 	],
+	"Manual checkpoint": [
+		"Ручна контрольна точка"
+	],
 	"Manual order": [
 		"Власний порядок"
 	],
@@ -3125,6 +3754,9 @@
 	],
 	"Matching settings": [
 		"Відповідні налаштування"
+	],
+	"Measure page performance": [
+		"Виміряти продуктивність сторінки"
 	],
 	"Media uploads…": [
 		"Медіафайли…"
@@ -3156,8 +3788,8 @@
 	"Meta rejected this API key. Check the key and try again.": [
 		"Meta відхилила цей ключ API. Перевірте ключ і спробуйте ще раз."
 	],
-	"Microsoft Defender's Real-time protection may slow site creation.\n\nTo create sites quickly, we recommend disabling Real-time protection for WordPress Studio.": [
-		"Захист у реальному часі Microsoft Defender може сповільнювати створення сайтів.\n\nЩоб швидко створювати сайти, радимо вимкнути захист у реальному часі для WordPress Studio."
+	"Microsoft Defender's real-time scanning may slow site creation. To speed it up, we recommend excluding files opened by WordPress Studio and its bundled PHP processes from real-time scanning.": [
+		"Сканування Microsoft Defender у реальному часі може сповільнювати створення сайтів. Щоб пришвидшити його, радимо виключити зі сканування в реальному часі файли, які відкривають WordPress Studio та вбудовані в нього процеси PHP."
 	],
 	"Migrate a site to WordPress.": [
 		"Перенесіть сайт на WordPress."
@@ -3180,14 +3812,17 @@
 	"More chat actions": [
 		"Більше дій із чатом"
 	],
-	"More matches found. Refine your search to see them.": [
-		"Знайдено більше збігів. Уточніть пошуковий запит, щоб побачити їх."
-	],
 	"More room and more AI, for building every day.": [
 		"Більше місця й більше ШІ для щоденної роботи над сайтами."
 	],
+	"Move %s": [
+		"Перемістити %s"
+	],
 	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
 		"Перемістіть WordPress Studio до папки «Програми», щоб увімкнути автоматичні оновлення."
+	],
+	"Move a domain you own from its current registrar": [
+		"Перенести власний домен від поточного реєстратора"
 	],
 	"Move down": [
 		"Перемістити вниз"
@@ -3195,11 +3830,17 @@
 	"Move site files to trash (use --no-files to keep files)": [
 		"Перемістити файли сайту в кошик (використайте --no-files, щоб зберегти файли)"
 	],
+	"Move to": [
+		"Перемістити до"
+	],
 	"Move up": [
 		"Перемістити вгору"
 	],
 	"Multiple WordPress.com sites are available. Re-run with `--remote-site <site-url-or-id>`.": [
 		"Доступно кілька сайтів WordPress.com. Виконайте команду знову з `--remote-site <site-url-or-id>`."
+	],
+	"Multiple sites can now stay expanded.": [
+		"Тепер розгорнутими можуть залишатися кілька сайтів."
 	],
 	"Multiple sites match \"%1$s\". Use the site ID instead: %2$s": [
 		"Кілька сайтів відповідають \"%1$s\". Натомість використайте ID сайту: %2$s"
@@ -3213,11 +3854,20 @@
 	"Must be: \"%s\", \"nightly\", or a valid version number (e.g., \"6.4\", \"6.4.1\", \"6.4-beta1\")": [
 		"Має бути: \"%s\", \"nightly\" або дійсний номер версії (наприклад, \"6.4\", \"6.4.1\", \"6.4-beta1\")"
 	],
+	"Name (optional)": [
+		"Назва (необов’язково)"
+	],
 	"Name of the active WordPress site": [
 		"Назва активного сайту WordPress"
 	],
+	"Name of the checkpoint": [
+		"Назва контрольної точки"
+	],
 	"Name shown in WordPress Studio.": [
 		"Назва, що відображається у WordPress Studio."
+	],
+	"Name the site with `--remote-site %s:<site>`, its ID or URL.": [
+		"Укажіть сайт за допомогою `--remote-site %s:<site>`: його ID або URL-адресу."
 	],
 	"Needs credits": [
 		"Потрібні кредити"
@@ -3249,17 +3899,32 @@
 	"New site \"%s\"": [
 		"Новий сайт \"%s\""
 	],
+	"New site address: %s": [
+		"Нова адреса сайту: %s"
+	],
+	"New site…": [
+		"Новий сайт…"
+	],
 	"New skill": [
 		"Нова навичка"
 	],
 	"New tab": [
 		"Нова вкладка"
 	],
+	"New tour dates": [
+		"Нові дати туру"
+	],
+	"Newest created": [
+		"Спочатку новіші"
+	],
 	"Next option": [
 		"Наступний варіант"
 	],
 	"Nightly builds let you catch issues earlier and try new features before they ship. You can always reinstall the stable version if needed.": [
 		"Нічні збірки дають змогу раніше виявляти проблеми й пробувати нові функції до їхнього випуску. За потреби ви завжди можете повторно встановити стабільну версію."
+	],
+	"No": [
+		"Ні"
 	],
 	"No AI session found for resume ID: %s": [
 		"Не знайдено сесію ШІ з ідентифікатором для відновлення: %s"
@@ -3270,6 +3935,9 @@
 	"No WordPress.com AI credits left": [
 		"Кредити ШІ WordPress.com закінчилися"
 	],
+	"No WordPress.com site found matching \"%s\"": [
+		"Не знайдено сайту WordPress.com, що відповідає «%s»"
+	],
 	"No WordPress.com sites found. Opening WordPress.com to create one — once your site is ready, run /publish again.": [
 		"Сайтів WordPress.com не знайдено. Відкриваємо WordPress.com, щоб створити сайт — коли він буде готовий, знову виконайте /publish."
 	],
@@ -3279,8 +3947,14 @@
 	"No blueprints available": [
 		"Немає доступних Blueprint"
 	],
-	"No commands found.": [
-		"Команд не знайдено."
+	"No checkpoint was saved for this message.": [
+		"Контрольну точку для цього повідомлення не збережено."
+	],
+	"No checkpoint was saved for this prompt: %s": [
+		"Контрольну точку для цього запиту не збережено: %s"
+	],
+	"No checkpoints": [
+		"Немає контрольних точок"
 	],
 	"No completed turns to branch from yet.": [
 		"Ще немає завершених кроків для відгалуження."
@@ -3288,17 +3962,20 @@
 	"No design system is available for this theme.": [
 		"Для цієї теми немає дизайн-системи."
 	],
+	"No domains found.": [
+		"Доменів не знайдено."
+	],
 	"No existing sites.": [
 		"Немає наявних сайтів."
-	],
-	"No files are available to choose.": [
-		"Немає файлів для вибору."
 	],
 	"No forward history": [
 		"Немає наступних сторінок"
 	],
 	"No local server answered at %s. Check the address, and that your server is running.": [
 		"Локальний сервер за адресою %s не відповів. Перевірте адресу й переконайтеся, що сервер запущено."
+	],
+	"No matching sites": [
+		"Немає відповідних сайтів"
 	],
 	"No matching sites.": [
 		"Немає відповідних сайтів."
@@ -3327,6 +4004,9 @@
 	"No site selected.": [
 		"Сайт не вибрано."
 	],
+	"No sites available to connect": [
+		"Немає сайтів, доступних для підключення"
+	],
 	"No sites match “%s”.": [
 		"Немає сайтів, що відповідають «%s»."
 	],
@@ -3351,6 +4031,9 @@
 	"Not answered": [
 		"Без відповіді"
 	],
+	"Not available": [
+		"Недоступний"
+	],
 	"Not available for Database": [
 		"Недоступно для бази даних"
 	],
@@ -3360,11 +4043,20 @@
 	"Not syncable": [
 		"Не синхронізується"
 	],
+	"Note": [
+		"Примітка"
+	],
+	"Nothing found.": [
+		"Нічого не знайдено."
+	],
 	"Nothing to push at these --include-only paths: %s. Paths are relative to wp-content, such as themes/my-theme.": [
 		"За цими шляхами --include-only немає чого надсилати: %s. Шляхи вказуються відносно wp-content, наприклад themes/my-theme."
 	],
 	"Number of PHP workers, which caps how many requests the site serves at once (default %d)": [
 		"Кількість PHP-воркерів, що обмежує, скільки запитів сайт обслуговує одночасно (типово %d)"
+	],
+	"Offer a new chat": [
+		"Запропонувати новий чат"
 	],
 	"Once the download finishes, quit WordPress Studio, open a terminal, and paste the command to install:": [
 		"Після завершення завантаження закрийте WordPress Studio, відкрийте термінал і вставте команду для встановлення:"
@@ -3372,14 +4064,29 @@
 	"One more step": [
 		"Ще один крок"
 	],
+	"One of the site’s domains, such as example.com": [
+		"Один із доменів сайту, наприклад example.com"
+	],
 	"Only PNG, JPEG, GIF, and WebP images can be attached": [
 		"Можна вкладати лише зображення PNG, JPEG, GIF і WebP"
+	],
+	"Only a site with a SQLite database can be exported as a Blueprint.": [
+		"Експортувати як Blueprint можна лише сайт із базою даних SQLite."
+	],
+	"Only ask for actions detected as potentially unsafe.": [
+		"Запитувати лише про дії, розпізнані як потенційно небезпечні."
 	],
 	"Only if your server asks for one.": [
 		"Лише якщо сервер його вимагає."
 	],
+	"Only one site will stay expanded at a time.": [
+		"Розгорнутим залишатиметься лише один сайт."
+	],
 	"Only push these paths from the selection made with --options, relative to wp-content, such as themes/my-theme": [
 		"Надіслати лише ці шляхи з вибраного за допомогою --options; шляхи вказуються відносно wp-content, наприклад themes/my-theme"
+	],
+	"Only these endings, comma-separated, such as com,io": [
+		"Лише ці доменні зони, через кому, наприклад com,io"
 	],
 	"Only you": [
 		"Лише ви"
@@ -3390,8 +4097,8 @@
 	"Open %s": [
 		"Відкрити %s"
 	],
-	"Open %s settings": [
-		"Відкрити налаштування: %s"
+	"Open Admin": [
+		"Відкрити адмінпанель"
 	],
 	"Open Config File (dev only)": [
 		"Відкрити файл конфігурації (лише для розробки)"
@@ -3401,6 +4108,9 @@
 	],
 	"Open Folder…": [
 		"Відкрити папку…"
+	],
+	"Open Publish": [
+		"Відкрити «Публікацію»"
 	],
 	"Open Settings": [
 		"Відкрити налаштування"
@@ -3423,6 +4133,9 @@
 	"Open chat": [
 		"Відкрити чат"
 	],
+	"Open checkout in the browser. Use --no-open to print its link only": [
+		"Відкрити оформлення замовлення в браузері. Використайте --no-open, щоб лише вивести посилання"
+	],
 	"Open database": [
 		"Відкрити базу даних"
 	],
@@ -3434,6 +4147,9 @@
 	],
 	"Open folder": [
 		"Відкрити папку"
+	],
+	"Open in Browser": [
+		"Відкрити в браузері"
 	],
 	"Open keyboard shortcuts": [
 		"Відкрити гарячі клавіші"
@@ -3453,14 +4169,14 @@
 	"Open preview: %s": [
 		"Відкрити попередній перегляд: %s"
 	],
-	"Open the Publish panel to try the pull again.": [
-		"Відкрийте панель публікації, щоб повторити отримання."
-	],
 	"Open the UI in your default browser": [
 		"Відкрити інтерфейс у типовому браузері"
 	],
 	"Open the WordPress Studio app to add an existing WordPress folder.": [
 		"Відкрийте додаток WordPress Studio, щоб додати наявну папку WordPress."
+	],
+	"Open the annotation browser": [
+		"Відкрити браузер приміток"
 	],
 	"Open the sidebar": [
 		"Відкрийте бічну панель"
@@ -3470,6 +4186,9 @@
 	],
 	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
 		"Відкрийте сторінку входу в браузері. Переконайтеся, що коди збігаються, і підтвердьте підключення."
+	],
+	"Open the verification email from WordPress.com and follow its link, then come back.": [
+		"Відкрийте лист із підтвердженням від WordPress.com, перейдіть за посиланням у ньому й поверніться сюди."
 	],
 	"Open this page in your browser": [
 		"Відкрити цю сторінку в браузері"
@@ -3519,11 +4238,20 @@
 	"Opening the local site…": [
 		"Відкриття локального сайту…"
 	],
+	"Opens at %s.": [
+		"Відкривається за адресою %s."
+	],
+	"Options": [
+		"Варіанти"
+	],
 	"Options for %s": [
 		"Параметри: %s"
 	],
-	"Options for Sites": [
-		"Параметри розділу «Сайти»"
+	"Options for Pinned": [
+		"Параметри розділу «Закріплені»"
+	],
+	"Origin": [
+		"Походження"
 	],
 	"Original chat": [
 		"Початковий чат"
@@ -3597,6 +4325,9 @@
 	"Pending annotation": [
 		"Незавершена примітка"
 	],
+	"Pending rewards": [
+		"Очікувані винагороди"
+	],
 	"Performance audit": [
 		"Аудит продуктивності"
 	],
@@ -3645,6 +4376,9 @@
 	"Plugins…": [
 		"Плагіни…"
 	],
+	"Point a domain you own at the site, keeping it at its registrar": [
+		"Спрямувати власний домен на сайт, залишивши його в реєстратора"
+	],
 	"Point or draw to suggest a change.": [
 		"Вкажіть або намалюйте, щоб запропонувати зміну."
 	],
@@ -3660,8 +4394,20 @@
 	"Points Claude Code to AGENTS.md.": [
 		"Спрямовує Claude Code до AGENTS.md."
 	],
+	"Points to site": [
+		"Вказує на сайт"
+	],
 	"Port": [
 		"Порт"
+	],
+	"Port %1$d is already assigned to “%2$s”.": [
+		"Порт %1$d уже призначено сайту «%2$s»."
+	],
+	"Port %d is in use": [
+		"Порт %d зайнято"
+	],
+	"Port %d is unavailable.": [
+		"Порт %d недоступний."
 	],
 	"Port to listen on": [
 		"Порт для прослуховування"
@@ -3674,9 +4420,6 @@
 	],
 	"Preparing backup…": [
 		"Підготовка резервної копії…"
-	],
-	"Preparing runtime": [
-		"Підготовка середовища виконання"
 	],
 	"Preparing sign-in…": [
 		"Підготовка до входу…"
@@ -3714,8 +4457,14 @@
 	"Preview in browser": [
 		"Переглянути в браузері"
 	],
+	"Preview is missing your theme edits": [
+		"У попередньому перегляді немає ваших змін теми"
+	],
 	"Preview limit reached": [
 		"Досягнуто ліміту попередніх переглядів"
+	],
+	"Preview link": [
+		"Посилання для попереднього перегляду"
 	],
 	"Preview link is not available yet. Please try again.": [
 		"Посилання на попередній перегляд ще недоступне. Спробуйте ще раз."
@@ -3753,8 +4502,17 @@
 	"Previous option": [
 		"Попередній варіант"
 	],
+	"Price": [
+		"Ціна"
+	],
+	"Price: %s.": [
+		"Ціна: %s."
+	],
 	"Pricing unavailable — opens WordPress.com checkout": [
 		"Ціни недоступні — відкриється оформлення замовлення на WordPress.com"
+	],
+	"Primary": [
+		"Основний"
 	],
 	"Primary button": [
 		"Основна кнопка"
@@ -3783,6 +4541,9 @@
 	"Publish changes": [
 		"Опублікувати зміни"
 	],
+	"Publish destinations": [
+		"Місця публікації"
+	],
 	"Publish new sites or update existing ones on WordPress.com or Pressable.": [
 		"Публікуйте нові сайти або оновлюйте наявні на WordPress.com чи Pressable."
 	],
@@ -3807,6 +4568,9 @@
 	"Publish to %s?": [
 		"Опублікувати на %s?"
 	],
+	"Publish to %s? This replaces the content of that site.": [
+		"Опублікувати на %s? Вміст цього сайту буде замінено."
+	],
 	"Publish to Spacefast": [
 		"Опублікувати на Spacefast"
 	],
@@ -3815,9 +4579,6 @@
 	],
 	"Publish to a new site and choose a domain, or use an existing site on WordPress.com or Pressable.": [
 		"Опублікуйте на новому сайті й виберіть домен або використайте наявний сайт на WordPress.com чи Pressable."
-	],
-	"Publish to a real WordPress.com site when you're ready": [
-		"Публікуйте на справжньому сайті WordPress.com, коли будете готові"
 	],
 	"Publish to a site you already have.": [
 		"Публікуйте на сайт, який у вас уже є."
@@ -3843,6 +4604,9 @@
 	"Publishing didn’t finish": [
 		"Публікацію не завершено"
 	],
+	"Publishing needs hosting features.": [
+		"Для публікації потрібні функції хостингу."
+	],
 	"Publishing requires a supported plan.": [
 		"Для публікації потрібен підтримуваний тарифний план."
 	],
@@ -3858,17 +4622,29 @@
 	"Pull %1$s into \"%2$s\"": [
 		"Отримати %1$s у «%2$s»"
 	],
+	"Pull %2$s into \"%1$s\"? This replaces what is in the local site.": [
+		"Отримати %2$s у «%1$s»? Вміст локального сайту буде замінено."
+	],
 	"Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.": [
 		"Отримувати сайти WordPress.com за допомогою Reprint. Вимкніть, щоб отримувати їх із резервної копії Jetpack Backup."
 	],
 	"Pull a WordPress.com or Pressable site to your local site": [
 		"Отримати сайт WordPress.com або Pressable на ваш локальний сайт"
 	],
+	"Pull a site": [
+		"Отримати сайт"
+	],
+	"Pull failed for %s": [
+		"Не вдалося отримати: %s"
+	],
 	"Pull from live site…": [
 		"Отримати з робочого сайту…"
 	],
 	"Pull from preview…": [
 		"Отримати з попереднього перегляду…"
+	],
+	"Pull in progress. Finish the pull to start this site": [
+		"Триває отримання. Дочекайтеся його завершення, щоб запустити цей сайт"
 	],
 	"Pull only the database (keeps the local files)": [
 		"Отримати лише базу даних (зберігаються локальні файли)"
@@ -3888,14 +4664,14 @@
 	"Pulling database": [
 		"Отримання бази даних"
 	],
-	"Pulling didn’t finish": [
-		"Отримання змін не завершено"
-	],
 	"Pulling files": [
 		"Отримання файлів"
 	],
 	"Pulling from this preview is unavailable for this account.": [
 		"Отримання даних із цього попереднього перегляду недоступне для цього облікового запису."
+	],
+	"Pulling needs hosting features.": [
+		"Для отримання потрібні функції хостингу."
 	],
 	"Pulling site…": [
 		"Отримання сайту…"
@@ -3915,6 +4691,12 @@
 	"Push \"%1$s\" to %2$s": [
 		"Надіслати «%1$s» на %2$s"
 	],
+	"Push \"%1$s\" to %2$s? This replaces what is on the remote site.": [
+		"Надіслати «%1$s» на %2$s? Вміст віддаленого сайту буде замінено."
+	],
+	"Push a site": [
+		"Надіслати сайт"
+	],
 	"Push and pull changes using your SSH key. The server must run PHP.": [
 		"Надсилайте й отримуйте зміни за допомогою свого ключа SSH. На сервері має працювати PHP."
 	],
@@ -3927,9 +4709,6 @@
 	"Put your feedback to work": [
 		"Перетворіть свої відгуки на зміни"
 	],
-	"Question %1$d of %2$d": [
-		"Питання %1$d з %2$d"
-	],
 	"Queue": [
 		"До черги"
 	],
@@ -3941,6 +4720,9 @@
 	],
 	"Queue paused · /queue to manage": [
 		"Чергу призупинено · /queue — керування"
+	],
+	"Queued": [
+		"У черзі"
 	],
 	"Queued message %d": [
 		"Повідомлення %d у черзі"
@@ -3966,9 +4748,6 @@
 	"Receipts": [
 		"Квитанції"
 	],
-	"Recent chats": [
-		"Недавні чати"
-	],
 	"Recent chats hidden.": [
 		"Недавні чати приховано."
 	],
@@ -3984,6 +4763,9 @@
 	"Reconnect to send your first prompt.": [
 		"Відновіть підключення, щоб надіслати перший запит."
 	],
+	"Reconnect to the internet to load Blueprints.": [
+		"Відновіть підключення до інтернету, щоб завантажити Blueprint."
+	],
 	"Refresh list": [
 		"Оновити список"
 	],
@@ -3992,6 +4774,15 @@
 	],
 	"Refreshing the database on its own is not supported yet. Select at least one path to refresh.": [
 		"Оновлення лише бази даних поки що не підтримується. Виберіть принаймні один шлях для оновлення."
+	],
+	"Register": [
+		"Зареєструвати"
+	],
+	"Register it": [
+		"Зареєструвати"
+	],
+	"Registered": [
+		"Зареєстровано"
 	],
 	"Reload App": [
 		"Перезавантажити додаток"
@@ -4013,8 +4804,14 @@
 		"Вилучити %d сайти з WordPress Studio?",
 		"Вилучити %d сайтів з WordPress Studio?"
 	],
+	"Remove %s from the sidebar?": [
+		"Прибрати %s із бічної панелі?"
+	],
 	"Remove Blueprint": [
 		"Вилучити Blueprint"
+	],
+	"Remove DNS records: the one with this value, or every record of this type and name": [
+		"Видалити записи DNS: запис із цим значенням або всі записи цього типу й імені"
 	],
 	"Remove attachment": [
 		"Вилучити вкладення"
@@ -4025,13 +4822,22 @@
 	"Remove expired preview?": [
 		"Вилучити прострочений попередній перегляд?"
 	],
+	"Remove from sidebar": [
+		"Прибрати з бічної панелі"
+	],
 	"Remove reply": [
 		"Прибрати відповідь"
+	],
+	"Remove selected area": [
+		"Видалити вибрану область"
 	],
 	"Remove site": [
 		"Вилучити сайт",
 		"Вилучити сайти",
 		"Вилучити сайти"
+	],
+	"Remove the site \"%s\" and its chats from WordPress Studio? Its files stay on your computer.": [
+		"Вилучити сайт «%s» і його чати з WordPress Studio? Його файли залишаться на вашому комп’ютері."
 	],
 	"Removing incomplete site…": [
 		"Вилучення неповного сайту…"
@@ -4141,6 +4947,9 @@
 	"Reset appearance tint": [
 		"Скинути відтінок оформлення"
 	],
+	"Reset filter": [
+		"Скинути фільтр"
+	],
 	"Reset folder name to match site name": [
 		"Скинути назву папки відповідно до назви сайту"
 	],
@@ -4173,6 +4982,9 @@
 	"Responsive preview": [
 		"Адаптивний попередній перегляд"
 	],
+	"Restart": [
+		"Перезапустити"
+	],
 	"Restart site": [
 		"Перезапустити сайт"
 	],
@@ -4182,8 +4994,38 @@
 	"Restart to update": [
 		"Перезапустити для оновлення"
 	],
+	"Restore": [
+		"Відновити"
+	],
+	"Restore %s to before this message?": [
+		"Відновити %s до стану перед цим повідомленням?"
+	],
+	"Restore %s to this checkpoint?": [
+		"Відновити %s із цієї контрольної точки?"
+	],
 	"Restore default panel widths, theme, colors, and interface settings.": [
 		"Відновити типову ширину панелей, тему, кольори та налаштування інтерфейсу."
+	],
+	"Restore the site’s files and database to a checkpoint": [
+		"Відновити файли й базу даних сайту з контрольної точки"
+	],
+	"Restore to before this": [
+		"Відновити стан до цього повідомлення"
+	],
+	"Restore with checkpoints": [
+		"Відновлюйте з контрольних точок"
+	],
+	"Restoring": [
+		"Відновлення"
+	],
+	"Restoring %s…": [
+		"Відновлення %s…"
+	],
+	"Restoring checkpoint…": [
+		"Відновлення контрольної точки…"
+	],
+	"Restoring rolls back changes since the checkpoint. WordPress Studio saves your current site first.": [
+		"Відновлення відкочує зміни, зроблені після контрольної точки. Спочатку WordPress Studio зберігає поточний стан сайту."
 	],
 	"Restrict the pull to specific wp-content files or folders (e.g. plugins/akismet, themes, uploads/index.php); repeatable.": [
 		"Обмежити отримання певними файлами чи папками wp-content (наприклад, plugins/akismet, themes, uploads/index.php); можна вказати кілька разів."
@@ -4229,6 +5071,9 @@
 	"Review the advanced settings to finish creating your site.": [
 		"Перегляньте додаткові налаштування, щоб завершити створення сайту."
 	],
+	"Rex": [
+		"Rex"
+	],
 	"Right Arrow": [
 		"Стрілка праворуч"
 	],
@@ -4237,6 +5082,12 @@
 	],
 	"Right bracket": [
 		"Права квадратна дужка"
+	],
+	"Roll back your local WordPress and database to a saved checkpoint.": [
+		"Відкотіть локальний WordPress і базу даних до збереженої контрольної точки."
+	],
+	"Rollback": [
+		"Відкат rollback"
 	],
 	"Rotate to landscape": [
 		"Повернути в альбомну орієнтацію"
@@ -4268,6 +5119,9 @@
 	"Run WordPress command": [
 		"Виконати команду WordPress"
 	],
+	"Run a WP-CLI command": [
+		"Виконати команду WP-CLI"
+	],
 	"Run a single headless turn, printing NDJSON events": [
 		"Виконати один крок без інтерфейсу з виводом подій NDJSON"
 	],
@@ -4298,11 +5152,38 @@
 	"Save Image As…": [
 		"Зберегти зображення як…"
 	],
+	"Save a checkpoint now": [
+		"Зберегти контрольну точку зараз"
+	],
+	"Save a checkpoint of %s": [
+		"Зберегти контрольну точку сайту %s"
+	],
+	"Save a checkpoint of the site’s files and database": [
+		"Зберегти контрольну точку файлів і бази даних сайту"
+	],
+	"Save and restore checkpoints of a site’s files and database": [
+		"Зберігати й відновлювати контрольні точки файлів і бази даних сайту"
+	],
 	"Save annotation (Enter)": [
 		"Зберегти примітку (Enter)"
 	],
 	"Save changes": [
 		"Зберегти зміни"
+	],
+	"Save checkpoint": [
+		"Зберегти контрольну точку"
+	],
+	"Save checkpoints": [
+		"Збереження контрольних точок"
+	],
+	"Save checkpoints automatically": [
+		"Автоматично зберігати контрольні точки"
+	],
+	"Save checkpoint…": [
+		"Зберегти контрольну точку…"
+	],
+	"Save each site before a chat message, a pull or an import, so you can go back.": [
+		"Зберігати кожен сайт перед повідомленням у чаті, отриманням або імпортом, щоб можна було повернутися назад."
 	],
 	"Save image": [
 		"Зберегти зображення"
@@ -4310,11 +5191,32 @@
 	"Save steps for a recurring task.": [
 		"Збережіть кроки для повторюваного завдання."
 	],
+	"Saved by %s": [
+		"Хто зберіг: %s"
+	],
+	"Saved checkpoints": [
+		"Збережені контрольні точки"
+	],
 	"Saved in the folder of %s. It works on this site only.": [
 		"Збережено в папці сайту %s. Працює лише на цьому сайті."
 	],
 	"Saved site preview": [
 		"Збережений попередній перегляд сайту"
+	],
+	"Saves a checkpoint before chat messages, pulls, and imports. Applies to all sites.": [
+		"Зберігає контрольну точку перед повідомленнями в чаті, отриманням та імпортом. Діє для всіх сайтів."
+	],
+	"Saves the site’s files and database now, so you can restore it later. It’s kept until you delete it.": [
+		"Файли й базу даних сайту буде збережено зараз, щоб згодом його можна було відновити. Контрольна точка зберігається, доки ви її не видалите."
+	],
+	"Saving a checkpoint of the site…": [
+		"Збереження контрольної точки сайту…"
+	],
+	"Saving checkpoint…": [
+		"Збереження контрольної точки…"
+	],
+	"Saving restarts the site.": [
+		"Під час збереження сайт перезапускається."
 	],
 	"Saving settings": [
 		"Збереження налаштувань"
@@ -4325,8 +5227,14 @@
 	"Saving the instructions failed. Please try again.": [
 		"Не вдалося зберегти інструкції. Спробуйте ще раз."
 	],
+	"Saving tries to start the site again.": [
+		"Під час збереження буде зроблено спробу знову запустити сайт."
+	],
 	"Say when agents should use the skill.": [
 		"Укажіть, коли агентам слід використовувати навичку."
+	],
+	"Scaffold a theme": [
+		"Створити каркас теми"
 	],
 	"Scaffold theme": [
 		"Створити каркас теми"
@@ -4349,6 +5257,9 @@
 	"Search settings": [
 		"Пошук налаштувань"
 	],
+	"Search sites in %s": [
+		"Шукати сайти в розділі «%s»"
+	],
 	"Search skills": [
 		"Пошук навичок"
 	],
@@ -4358,8 +5269,8 @@
 	"Secondary button": [
 		"Додаткова кнопка"
 	],
-	"Section": [
-		"Розділ"
+	"Seconds resolvers keep the record, from 300 to 86400": [
+		"Скільки секунд резолвери зберігають запис, від 300 до 86400"
 	],
 	"Section name": [
 		"Назва розділу"
@@ -4367,8 +5278,8 @@
 	"Sections: %s": [
 		"Розділи: %s"
 	],
-	"Select a WordPress.com or Pressable site to bring into your WordPress Studio.": [
-		"Виберіть сайт WordPress.com або Pressable, який потрібно перенести у WordPress Studio."
+	"See your WordPress.com AI credits and preview usage.": [
+		"Переглядайте свої кредити ШІ WordPress.com і використання попередніх переглядів."
 	],
 	"Select a WordPress.com site to publish to": [
 		"Виберіть сайт WordPress.com для публікації"
@@ -4378,9 +5289,6 @@
 	],
 	"Select a connected site": [
 		"Виберіть підключений сайт"
-	],
-	"Select a site to create its local copy.": [
-		"Виберіть сайт, щоб створити його локальну копію."
 	],
 	"Select a top-up to buy": [
 		"Виберіть поповнення для придбання"
@@ -4393,9 +5301,6 @@
 	],
 	"Select an email to read it.": [
 		"Виберіть лист, щоб прочитати його."
-	],
-	"Select at least one file or folder.": [
-		"Виберіть принаймні один файл або папку."
 	],
 	"Select default site directory": [
 		"Виберіть типовий каталог для сайтів"
@@ -4412,13 +5317,25 @@
 	"Selected area": [
 		"Вибрана область"
 	],
+	"Selected area %d": [
+		"Вибрана область %d"
+	],
+	"Selected areas": [
+		"Вибрані області"
+	],
 	"Send %d annotation": [
 		"Надіслати %d примітку",
 		"Надіслати %d примітки",
 		"Надіслати %d приміток"
 	],
+	"Send a WordPress.com request": [
+		"Надіслати запит до WordPress.com"
+	],
 	"Send annotation": [
 		"Надіслати примітку"
+	],
+	"Send annotations one at a time": [
+		"Надсилати примітки по одній"
 	],
 	"Send annotations together": [
 		"Надсилати примітки разом"
@@ -4426,11 +5343,14 @@
 	"Send answer": [
 		"Надіслати відповідь"
 	],
-	"Send changes one at a time": [
-		"Надсилати зміни по одній"
+	"Send feedback…": [
+		"Надіслати відгук…"
 	],
 	"Send message": [
 		"Надіслати повідомлення"
+	],
+	"Send now": [
+		"Надіслати зараз"
 	],
 	"Send or remove an annotation to add another": [
 		"Надішліть або видаліть примітку, щоб додати ще одну"
@@ -4459,14 +5379,17 @@
 	"Set how much the model thinks in this chat": [
 		"Налаштувати рівень міркувань моделі в цьому чаті"
 	],
+	"Set up local site": [
+		"Налаштування локального сайту"
+	],
+	"Set up your WordPress": [
+		"Налаштування сайту WordPress"
+	],
 	"Sets the value returned by wp_get_environment_type().": [
 		"Задає значення, яке повертає wp_get_environment_type()."
 	],
 	"Setting up WordPress…": [
 		"Налаштування WordPress…"
-	],
-	"Setting up the pulled site…": [
-		"Налаштування отриманого сайту…"
 	],
 	"Setting up your workspace…": [
 		"Налаштування робочого простору…"
@@ -4501,6 +5424,9 @@
 	"Share ideas or report bugs.": [
 		"Діліться ідеями або повідомляйте про помилки."
 	],
+	"Share on X": [
+		"Поділитися в X"
+	],
 	"Share usage data": [
 		"Ділитися даними про використання"
 	],
@@ -4516,9 +5442,6 @@
 	"Share your WordPress": [
 		"Поділіться своїм WordPress"
 	],
-	"Share your work instantly with preview links": [
-		"Миттєво діліться своєю роботою за допомогою посилань на попередній перегляд"
-	],
 	"Sharing previews on WordPress.com": [
 		"Поширення попередніх переглядів на WordPress.com"
 	],
@@ -4531,6 +5454,9 @@
 	"Show admin bar": [
 		"Показати панель адміністратора"
 	],
+	"Show and change the DNS records of a domain on WordPress.com": [
+		"Показати та змінити записи DNS домену на WordPress.com"
+	],
 	"Show certificate": [
 		"Показати сертифікат"
 	],
@@ -4539,9 +5465,6 @@
 	],
 	"Show chat when a site starts": [
 		"Показувати чат під час запуску сайту"
-	],
-	"Show chat when starting sites": [
-		"Показувати чат під час запуску сайтів"
 	],
 	"Show detailed error information and executed commands": [
 		"Показувати докладні відомості про помилки та виконані команди"
@@ -4573,8 +5496,20 @@
 	"Show sidebar": [
 		"Показати бічну панель"
 	],
+	"Show the DNS records of a domain": [
+		"Показати записи DNS домену"
+	],
+	"Show the nameservers of a domain registered with WordPress.com, or point it at a host’s": [
+		"Показати сервери імен домену, зареєстрованого на WordPress.com, або спрямувати його на сервери імен хостингу"
+	],
+	"Show the setting, or turn sharing on or off": [
+		"Показати налаштування або ввімкнути чи вимкнути передавання даних"
+	],
 	"Show whether a preview site or its local site changed since they were synced": [
 		"Показати, чи змінився сайт попереднього перегляду або його локальний сайт після останньої синхронізації"
+	],
+	"Show whether domains can be registered, transferred or connected, and their price": [
+		"Показати, чи можна зареєструвати, перенести або підключити домени, та їхню ціну"
 	],
 	"Show which site would be overwritten and with what, without pushing": [
 		"Показати, який сайт буде перезаписано і чим, без надсилання"
@@ -4588,11 +5523,14 @@
 	"Show your AI credit balance and buy more": [
 		"Показати баланс кредитів ШІ та докупити ще"
 	],
+	"Showing %1$s in %2$s.": [
+		"Показано налаштування «%1$s» у розділі «%2$s»."
+	],
+	"Showing %s settings.": [
+		"Показано налаштування розділу «%s»."
+	],
 	"Sign in at %s": [
 		"Увійдіть на %s"
-	],
-	"Sign in for free starter AI credits.": [
-		"Увійдіть, щоб отримати безкоштовні стартові кредити ШІ."
 	],
 	"Sign in or create a free account to start making changes to your site through chat.": [
 		"Увійдіть або створіть безкоштовний обліковий запис, щоб вносити зміни на сайт через чат."
@@ -4600,14 +5538,8 @@
 	"Sign in to ChatGPT in your browser, then return to WordPress Studio.": [
 		"Увійдіть до ChatGPT у браузері, а потім поверніться до WordPress Studio."
 	],
-	"Sign in to WordPress Studio": [
-		"Увійдіть до WordPress Studio"
-	],
 	"Sign in to create a preview link.": [
 		"Увійдіть, щоб створити посилання на попередній перегляд."
-	],
-	"Sign in to do more with WordPress Studio": [
-		"Увійдіть, щоб робити більше з WordPress Studio"
 	],
 	"Sign in with ChatGPT": [
 		"Увійти через ChatGPT"
@@ -4620,9 +5552,6 @@
 	],
 	"Sign in with OpenRouter…": [
 		"Увійти через OpenRouter…"
-	],
-	"Sign in with WordPress.com": [
-		"Увійти через WordPress.com"
 	],
 	"Sign in with your AI subscription or start with WordPress.com. Chat to make changes.": [
 		"Увійдіть за допомогою своєї підписки на ШІ або почніть із WordPress.com. Вносьте зміни через чат."
@@ -4648,11 +5577,11 @@
 	"Signing in was started again.": [
 		"Вхід розпочато знову."
 	],
-	"Site %1$s requires a plan with hosting features to sync. Please upgrade at https://wordpress.com/plans/%2$d, then try again.": [
-		"Для синхронізації сайту %1$s потрібен тарифний план із функціями хостингу. Оновіть план на https://wordpress.com/plans/%2$d, а потім спробуйте ще раз."
+	"Site %1$s requires a plan with hosting features to sync. Please upgrade at https://my.wordpress.com/sites/%2$s?activate-hosting=true, then try again.": [
+		"Для синхронізації сайту %1$s потрібен тарифний план із функціями хостингу. Змініть тарифний план на https://my.wordpress.com/sites/%2$s?activate-hosting=true, а потім спробуйте ще раз."
 	],
-	"Site %1$s requires hosting features to be enabled. Please visit https://wordpress.com/hosting-features/%2$d to activate them, then try again.": [
-		"Для сайту %1$s потрібно увімкнути функції хостингу. Перейдіть на https://wordpress.com/hosting-features/%2$d, щоб активувати їх, а потім спробуйте ще раз."
+	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
+		"Для сайту %1$s потрібно ввімкнути функції хостингу. Перейдіть на https://my.wordpress.com/sites/%2$s?activate-hosting=true, щоб активувати їх, а потім спробуйте ще раз."
 	],
 	"Site %s cannot be synced.": [
 		"Сайт %s не можна синхронізувати."
@@ -4669,11 +5598,23 @@
 	"Site actions": [
 		"Дії із сайтом"
 	],
+	"Site address": [
+		"Адреса сайту"
+	],
+	"Site agent": [
+		"Агент сайту"
+	],
 	"Site annotation is not available in the browser yet": [
 		"Примітки до сайту поки що недоступні в браузері"
 	],
 	"Site backup": [
 		"Резервна копія сайту"
+	],
+	"Site confirmations": [
+		"Підтвердження для сайту"
+	],
+	"Site couldn’t restart": [
+		"Не вдалося перезапустити сайт"
 	],
 	"Site created: %s": [
 		"Сайт створено: %s"
@@ -4705,6 +5646,9 @@
 	"Site menu": [
 		"Меню сайту"
 	],
+	"Site menu for %s": [
+		"Меню сайту %s"
+	],
 	"Site name is required.": [
 		"Потрібно вказати назву сайту."
 	],
@@ -4726,8 +5670,8 @@
 	"Site start cancelled": [
 		"Запуск сайту скасовано"
 	],
-	"Sites could not be loaded. Check your internet connection and try again.": [
-		"Не вдалося завантажити сайти. Перевірте підключення до Інтернету та спробуйте ще раз."
+	"Sites in “%s” will move to Sites.": [
+		"Сайти з розділу «%s» буде переміщено до розділу «Сайти»."
 	],
 	"Sites will start with chat.": [
 		"Сайти запускатимуться з чатом."
@@ -4762,6 +5706,9 @@
 	"Skills your other agents save in ~/.agents/skills show here.": [
 		"Тут відображаються навички, які інші ваші агенти зберігають у ~/.agents/skills."
 	],
+	"Skip confirmations": [
+		"Пропускати підтвердження skip confirmations"
+	],
 	"Skip tour": [
 		"Пропустити тур"
 	],
@@ -4792,8 +5739,8 @@
 	"Sort chats by": [
 		"Сортувати чати за"
 	],
-	"Sort pinned items by": [
-		"Сортувати закріплені елементи за"
+	"Sort pinned by": [
+		"Сортувати закріплені за"
 	],
 	"Sort sites by": [
 		"Сортувати сайти за"
@@ -4834,14 +5781,23 @@
 	"Start a new chat?": [
 		"Почати новий чат?"
 	],
+	"Start a site": [
+		"Запустити сайт"
+	],
 	"Start an interactive AI chat to build WordPress sites": [
 		"Почати інтерактивний чат зі ШІ для створення сайтів WordPress"
 	],
 	"Start an interactive chat with the AI agent": [
 		"Почати інтерактивний чат з агентом ШІ"
 	],
+	"Start building": [
+		"Почати роботу"
+	],
 	"Start building with free AI credits.": [
 		"Почніть створювати з безкоштовними кредитами ШІ."
+	],
+	"Start chat": [
+		"Почати чат"
 	],
 	"Start from": [
 		"Почати з"
@@ -4881,9 +5837,6 @@
 	],
 	"Start site when sending a prompt": [
 		"Запускати сайт під час надсилання запиту"
-	],
-	"Start sites when you send a message.": [
-		"Запускати сайти під час надсилання повідомлення."
 	],
 	"Start sites with chat": [
 		"Запускати сайти з чатом"
@@ -4939,6 +5892,9 @@
 	"Static export failed: %s": [
 		"Не вдалося виконати статичний експорт: %s"
 	],
+	"Static site": [
+		"Статичний сайт"
+	],
 	"Static site exported to %s": [
 		"Статичний сайт експортовано в %s"
 	],
@@ -4963,6 +5919,9 @@
 	"Stop %s": [
 		"Зупинити %s"
 	],
+	"Stop a site": [
+		"Зупинити сайт"
+	],
 	"Stop a site to start another.": [
 		"Зупиніть сайт, щоб запустити інший."
 	],
@@ -4986,6 +5945,12 @@
 	],
 	"Stopping site…": [
 		"Зупинка сайту…"
+	],
+	"Storage": [
+		"Сховище"
+	],
+	"Studio": [
+		"Studio"
 	],
 	"Studio CLI requires Node.js %s or newer. You are running %s.\nUpgrade Node.js and run this command again.\nDownload: https://nodejs.org/en/download": [
 		"Studio CLI потребує Node.js %s або новішої версії. У вас встановлено %s.\nОновіть Node.js і виконайте цю команду ще раз.\nЗавантажити: https://nodejs.org/en/download"
@@ -5020,6 +5985,9 @@
 	"Studio can’t push to or pull from a multisite network yet.": [
 		"Studio поки не вміє надсилати або отримувати мережу мультисайту."
 	],
+	"Studio can’t reach %s over SSH. A WordPress.com site needs a plan with hosting features, activated in its settings.": [
+		"Studio не може підключитися до %s через SSH. Сайту WordPress.com потрібен тарифний план із функціями хостингу, активованими в налаштуваннях сайту."
+	],
 	"Studio can’t run your sites because one of its files was removed, often by antivirus software. Reinstall WordPress Studio to restore it. If it happens again, allow WordPress Studio in your antivirus settings.": [
 		"Studio не може запустити ваші сайти, оскільки один із файлів програми було видалено — часто це робить антивірус. Перевстановіть WordPress Studio, щоб відновити його. Якщо це повториться, додайте WordPress Studio до дозволених програм у налаштуваннях антивіруса."
 	],
@@ -5031,6 +5999,9 @@
 	],
 	"Studio has its own skill named “%s”. Use another name.": [
 		"У Studio є власна навичка з назвою «%s». Використайте іншу назву."
+	],
+	"Studio has no %1$s site %2$s. Connect it first.": [
+		"У Studio немає сайту %1$s %2$s. Спочатку підключіть його."
 	],
 	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
 		"Studio втратив відстеження оновлення %s, але воно все ще може тривати. Перевірте робочий сайт, перш ніж надсилати знову."
@@ -5059,11 +6030,11 @@
 	"Successfully pushed to %1$s (%2$s)": [
 		"Успішно надіслано на %1$s (%2$s)"
 	],
+	"Suggest available domains, with their prices": [
+		"Запропонувати доступні домени з цінами"
+	],
 	"Supported files: %s.": [
 		"Підтримувані файли: %s."
-	],
-	"Supported sites": [
-		"Підтримувані сайти"
 	],
 	"Swing Time": [
 		"Swing Time"
@@ -5101,9 +6072,6 @@
 	"Switch to nightly builds": [
 		"Перейти на нічні збірки"
 	],
-	"Switch to your local copy.": [
-		"Перейти до локальної копії."
-	],
 	"Switching across model families starts a fresh conversation — the prior turns aren't carried over.": [
 		"Перемикання на модель іншого сімейства починає нову розмову — попередні повідомлення не переносяться."
 	],
@@ -5119,8 +6087,20 @@
 	"Syncing live site": [
 		"Синхронізація робочого сайту"
 	],
+	"System default": [
+		"Як у системі"
+	],
+	"System terminal": [
+		"Системний термінал"
+	],
+	"TTL": [
+		"TTL"
+	],
 	"Take Five": [
 		"Take Five"
+	],
+	"Take a screenshot": [
+		"Зробити знімок екрана"
 	],
 	"Take a tour": [
 		"Пройти ознайомчий тур"
@@ -5158,6 +6138,9 @@
 	"That sign-in was for another attempt. Try again.": [
 		"Цей вхід належав до іншої спроби. Спробуйте ще раз."
 	],
+	"The DNS records of %s are set where these nameservers are. WordPress.com’s DNS records take effect only with its own nameservers.": [
+		"Записи DNS домену %s задаються там, де розташовані ці сервери імен. Записи DNS на WordPress.com діють лише з його власними серверами імен."
+	],
 	"The GitHub sign-in expired. Try again.": [
 		"Термін дії входу через GitHub минув. Спробуйте ще раз."
 	],
@@ -5185,8 +6168,17 @@
 	"The WordPress.com site did not accept the migration key. Please try again.": [
 		"Сайт WordPress.com не прийняв ключ міграції. Спробуйте ще раз."
 	],
+	"The WordPress.com site, by its ID or address. Defaults to the site this local site is connected to": [
+		"Сайт WordPress.com, за ID або адресою. Типово — сайт, до якого підключено цей локальний сайт"
+	],
 	"The affected chats are still selected. Try updating them again.": [
 		"Відповідні чати досі вибрано. Спробуйте оновити їх ще раз."
+	],
+	"The authorization code for %s is not valid.": [
+		"Код авторизації для %s недійсний."
+	],
+	"The authorization code the current registrar gives for a transfer": [
+		"Код авторизації, який поточний реєстратор надає для перенесення"
 	],
 	"The backup archive is corrupted: invalid size for \"%s\".": [
 		"Архів резервної копії пошкоджено: неправильний розмір для \"%s\"."
@@ -5223,6 +6215,9 @@
 	],
 	"The description is too long.": [
 		"Опис занадто довгий."
+	],
+	"The domain, such as example.com": [
+		"Домен, наприклад example.com"
 	],
 	"The email address used to log in to WordPress Admin.": [
 		"Адреса електронної пошти для входу в адмінпанель WordPress."
@@ -5263,6 +6258,9 @@
 	"The live site timed out while importing, likely because the site is too large. Try reducing its content or files.": [
 		"Час очікування імпорту на робочому сайті минув, імовірно, через завеликий розмір сайту. Спробуйте зменшити його вміст або файли."
 	],
+	"The local port assigned to this site.": [
+		"Локальний порт, призначений цьому сайту."
+	],
 	"The local server at %s isn’t answering. Start it, then send your message again.": [
 		"Локальний сервер за адресою %s не відповідає. Запустіть його, а потім надішліть повідомлення ще раз."
 	],
@@ -5287,6 +6285,12 @@
 	"The name, the description and the instructions.": [
 		"Назва, опис та інструкції."
 	],
+	"The name: @ for the domain itself, or a subdomain such as www": [
+		"Ім’я: @ для самого домену або піддомен, наприклад www"
+	],
+	"The nameservers to use, such as the ones a host gives": [
+		"Сервери імен, які слід використовувати, наприклад надані хостингом"
+	],
 	"The output directory %s is not empty.": [
 		"Вихідний каталог %s не порожній."
 	],
@@ -5295,6 +6299,9 @@
 	],
 	"The password used to log in to WordPress Admin.": [
 		"Пароль для входу в адмінпанель WordPress."
+	],
+	"The port used behind this site’s custom domain.": [
+		"Порт, який використовується за власним доменом цього сайту."
 	],
 	"The preview link is invalid.": [
 		"Посилання на попередній перегляд недійсне."
@@ -5311,6 +6318,18 @@
 	"The preview site has no preview link.": [
 		"Сайт попереднього перегляду не має посилання для перегляду."
 	],
+	"The priority of an MX record": [
+		"Пріоритет запису MX"
+	],
+	"The pull failed. Pull again before starting the site.": [
+		"Отримання не вдалося. Повторіть його, перш ніж запускати сайт."
+	],
+	"The pulled WordPress core is incomplete.": [
+		"Отримане ядро WordPress неповне."
+	],
+	"The record type": [
+		"Тип запису"
+	],
 	"The remote site did not respond with a recognized format.": [
 		"Віддалений сайт повернув відповідь у нерозпізнаному форматі."
 	],
@@ -5326,9 +6345,6 @@
 	"The selected changes will be visible on the live site.": [
 		"Вибрані зміни стануть видимими на робочому сайті."
 	],
-	"The site couldn’t restart.": [
-		"Не вдалося перезапустити сайт."
-	],
 	"The site is running and can be inspected.": [
 		"Сайт працює, і його можна перевірити."
 	],
@@ -5341,6 +6357,21 @@
 	"The site was removed from WordPress Studio. To finish, delete %s.": [
 		"Сайт вилучено з WordPress Studio. Щоб завершити, видаліть: %s."
 	],
+	"The site’s agent ended the turn without a task ID.": [
+		"Агент сайту завершив хід, не повернувши ID завдання."
+	],
+	"The site’s agent must accept credentials over HTTPS on the same origin as its Agent Card.": [
+		"Агент сайту має приймати облікові дані через HTTPS із того самого джерела (origin), що і його Agent Card."
+	],
+	"The site’s agent takes images of 5 MB or smaller.": [
+		"Агент сайту приймає зображення розміром до 5 МБ."
+	],
+	"The site’s agent takes up to 4 images per message.": [
+		"Агент сайту приймає не більше 4 зображень в одному повідомленні."
+	],
+	"The site’s plan pays for its first year.": [
+		"Перший рік оплачується тарифним планом сайту."
+	],
 	"The specified directory is not added to Studio. Use `studio create` to add it.": [
 		"Вказаний каталог не додано до Studio. Скористайтеся `studio create`, щоб додати його."
 	],
@@ -5352,6 +6383,12 @@
 	],
 	"The username used to log in to WordPress Admin.": [
 		"Ім’я користувача для входу в адмінпанель WordPress."
+	],
+	"The value of the record to remove": [
+		"Значення запису, який потрібно видалити"
+	],
+	"The value: an address, a hostname or text": [
+		"Значення: адреса, ім’я хоста або текст"
 	],
 	"The visibility change could not be applied. Check access on Spacefast.": [
 		"Не вдалося застосувати зміну видимості. Перевірте доступ у Spacefast."
@@ -5370,6 +6407,15 @@
 	],
 	"There’s no SSH key at %s.": [
 		"За шляхом %s немає SSH-ключа."
+	],
+	"These are WordPress.com’s: it serves the domain’s DNS records.": [
+		"Це сервери імен WordPress.com: записи DNS домену обслуговує WordPress.com."
+	],
+	"These are domains on WordPress.com. For a local site’s address, such as mysite.local, use `studio config set --domain`.": [
+		"Це домени на WordPress.com. Для адреси локального сайту, наприклад mysite.local, використовуйте `studio config set --domain`."
+	],
+	"These messages won’t send by themselves.": [
+		"Ці повідомлення не надішлються самі."
 	],
 	"These sites cannot currently be connected to WordPress Studio.": [
 		"Ці сайти зараз не можна підключити до WordPress Studio."
@@ -5437,11 +6483,17 @@
 	"This backup will replace the site’s files and database.": [
 		"Ця резервна копія замінить файли й базу даних сайту."
 	],
+	"This can take a few minutes.": [
+		"Це може зайняти кілька хвилин."
+	],
 	"This can take a few minutes. WordPress Studio will open again on its own when the update is installed.": [
 		"Це може зайняти кілька хвилин. WordPress Studio відкриється знову автоматично, коли оновлення буде встановлено."
 	],
 	"This chat could not load.": [
 		"Не вдалося завантажити цей чат."
+	],
+	"This chat now uses “%s”": [
+		"У цьому чаті тепер використовується режим «%s»"
 	],
 	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
 		"Цьому комп’ютеру ще невідомий ключ SSH-хоста %s. Підключіть сайт знову."
@@ -5454,6 +6506,11 @@
 	],
 	"This file could not be attached": [
 		"Не вдалося вкласти цей файл"
+	],
+	"This hides the chat from the sidebar. You can still find it in the command palette.": [
+		"Чат буде приховано з бічної панелі. Його, як і раніше, можна знайти в палітрі команд.",
+		"Чати буде приховано з бічної панелі. Їх, як і раніше, можна знайти в палітрі команд.",
+		"Чати буде приховано з бічної панелі. Їх, як і раніше, можна знайти в палітрі команд."
 	],
 	"This is an Anthropic key. Add it to Anthropic instead.": [
 		"Це ключ Anthropic. Додайте його до Anthropic."
@@ -5469,6 +6526,9 @@
 	],
 	"This provider doesn’t make previews.": [
 		"Цей постачальник не створює попередніх переглядів."
+	],
+	"This removes the connection to your local site. To publish to this destination again, reconnect it.": [
+		"Підключення до локального сайту буде вилучено. Щоб знову публікувати в це місце, підключіть його ще раз."
 	],
 	"This removes the expired preview from your list.": [
 		"Прострочений попередній перегляд буде вилучено з вашого списку."
@@ -5503,8 +6563,17 @@
 	"This site is in maintenance mode. WordPress is currently performing an update. The maintenance lock should expire automatically within 10 minutes. Please wait and try again.": [
 		"Цей сайт у режимі обслуговування. WordPress зараз виконує оновлення. Блокування обслуговування має зникнути автоматично протягом 10 хвилин. Зачекайте та спробуйте ще раз."
 	],
+	"This site is no longer available": [
+		"Цей сайт більше недоступний"
+	],
 	"This site is no longer available in WordPress Studio.": [
 		"Цей сайт більше не доступний у WordPress Studio."
+	],
+	"This site is no longer available.": [
+		"Цей сайт більше недоступний."
+	],
+	"This site is not eligible for hosting features.": [
+		"Цьому сайту недоступні функції хостингу."
 	],
 	"This site is not ready to start. %s Re-run `studio pull` to finish the pull, or `studio delete` to remove the site.": [
 		"Цей сайт не готовий до запуску. %s Знову виконайте `studio pull`, щоб завершити отримання змін, або `studio delete`, щоб видалити сайт."
@@ -5512,11 +6581,20 @@
 	"This site is over %d GB. Select fewer files when publishing it back to WordPress.com.": [
 		"Розмір цього сайту перевищує %d ГБ. Під час публікації назад на WordPress.com виберіть менше файлів."
 	],
+	"This site is taking longer than expected to become ready. Check its status on WordPress.com.": [
+		"Підготовка сайту триває довше, ніж очікувалося. Перевірте його стан на WordPress.com."
+	],
 	"This site isn't one of your WordPress.com or Pressable sites.": [
 		"Цей сайт не належить до ваших сайтів WordPress.com або Pressable."
 	],
+	"This site needs hosting features.": [
+		"Цьому сайту потрібні функції хостингу."
+	],
 	"This site will use PHP %s.": [
 		"Цей сайт використовуватиме PHP %s."
+	],
+	"This site’s agent is unavailable. Connect the site again.": [
+		"Агент цього сайту недоступний. Підключіть сайт ще раз."
 	],
 	"This studio command was installed with the standalone CLI installer, so WordPress Studio can’t manage it. Run studio uninstall in a terminal to remove it.": [
 		"Цю команду studio встановлено окремим інсталятором CLI, тому WordPress Studio не може нею керувати. Щоб видалити її, виконайте studio uninstall у терміналі."
@@ -5545,6 +6623,9 @@
 	"To authenticate, open this URL in a browser on any device:": [
 		"Щоб пройти автентифікацію, відкрийте цю URL-адресу в браузері на будь-якому пристрої:"
 	],
+	"To buy one, run `%s`: it adds the domain to your cart and gives you the checkout link.": [
+		"Щоб купити домен, виконайте `%s`: команда додасть його до кошика й надасть посилання на оформлення замовлення."
+	],
 	"Toggle Panel": [
 		"Показати/сховати панель"
 	],
@@ -5569,6 +6650,21 @@
 	"Track your preview site usage.": [
 		"Відстежуйте використання сайтів попереднього перегляду."
 	],
+	"Transfer": [
+		"Перенести"
+	],
+	"Transfer it to WordPress.com from its current registrar": [
+		"Перенести на WordPress.com від поточного реєстратора"
+	],
+	"Transferring": [
+		"Переноситься"
+	],
+	"Transferring %s needs the authorization code from its current registrar (--auth-code).": [
+		"Для перенесення %s потрібен код авторизації від поточного реєстратора (--auth-code)."
+	],
+	"Transferring %s needs the authorization code from its registrar.": [
+		"Для перенесення %s потрібен код авторизації від його реєстратора."
+	],
 	"Treat yourself to some WordPress swag": [
 		"Потіште себе фірмовим мерчем WordPress"
 	],
@@ -5580,6 +6676,9 @@
 	],
 	"Try another search.": [
 		"Спробуйте інший запит."
+	],
+	"Try it": [
+		"Спробувати"
 	],
 	"Try loading your sites again.": [
 		"Спробуйте завантажити свої сайти ще раз."
@@ -5596,17 +6695,11 @@
 	"Try stopping the site again when this finishes.": [
 		"Спробуйте зупинити сайт ще раз, коли це завершиться."
 	],
-	"Turn off Auto (ask for confirmations)": [
-		"Вимкнути режим «Авто» (запитувати підтвердження)"
+	"Turn it off at any time with `studio telemetry off`.": [
+		"Вимкнути передавання можна будь-коли командою `studio telemetry off`."
 	],
 	"Turn off “%s”": [
 		"Вимкнути «%s»"
-	],
-	"Turn on Auto (skip confirmations)": [
-		"Увімкнути режим «Авто» (без підтверджень)"
-	],
-	"Turn on “%s”": [
-		"Увімкнути «%s»"
 	],
 	"Twice the CPU for faster builds": [
 		"Удвічі більше потужності ЦП для швидшого створення сайтів"
@@ -5637,6 +6730,9 @@
 	],
 	"Unable to suggest a folder for this site name.": [
 		"Не вдалося запропонувати папку для цієї назви сайту."
+	],
+	"Undo changes": [
+		"Скасувати зміни undo changes"
 	],
 	"Unexpected response from server while checking backup status": [
 		"Неочікувана відповідь сервера під час перевірки стану резервної копії"
@@ -5695,6 +6791,9 @@
 	"Update WordPress Studio.": [
 		"Оновіть WordPress Studio."
 	],
+	"Update a preview site": [
+		"Оновити сайт для попереднього перегляду"
+	],
 	"Update all plugins": [
 		"Оновити всі плагіни"
 	],
@@ -5712,6 +6811,9 @@
 	],
 	"Update the Studio CLI with `%s`.": [
 		"Оновіть Studio CLI командою `%s`."
+	],
+	"Update the site’s Agents API to use agent-scoped application passwords.": [
+		"Оновіть Agents API сайту, щоб використовувати паролі додатків, обмежені агентом."
 	],
 	"Update user": [
 		"Оновити користувача"
@@ -5731,9 +6833,6 @@
 	"Updating your workspace…": [
 		"Оновлення робочого простору…"
 	],
-	"Upgrade this site to a supported plan before connecting it.": [
-		"Перш ніж підключати цей сайт, перейдіть на підтримуваний тарифний план."
-	],
 	"Upload attachments": [
 		"Вивантажити вкладення"
 	],
@@ -5742,6 +6841,12 @@
 	],
 	"Usage data and your account": [
 		"Дані про використання та ваш обліковий запис"
+	],
+	"Usage data sharing is off.": [
+		"Передавання даних про використання вимкнено."
+	],
+	"Usage data sharing is on. When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"Передавання даних про використання ввімкнено. Коли ви ввійшли до WordPress.com, нові дані про використання пов’язуються з вашим обліковим записом."
 	],
 	"Usage is billed through your Anthropic account.": [
 		"Використання оплачується через ваш обліковий запис Anthropic."
@@ -5803,11 +6908,20 @@
 	"Use Muse models with your Meta API key.": [
 		"Використовуйте моделі Muse зі своїм ключем API Meta."
 	],
+	"Use SSH…": [
+		"Використати SSH…"
+	],
 	"Use Select to click an element or drag across an area. Switch to Draw to circle or sketch what you’d like to change.": [
 		"Використовуйте інструмент «Вибрати», щоб клацнути елемент або виділити область перетягуванням. Перейдіть до «Малювати», щоб обвести або накреслити те, що ви хочете змінити."
 	],
 	"Use WordPress Studio with your agents": [
 		"Використовуйте WordPress Studio зі своїми агентами"
+	],
+	"Use WordPress.com to share previews and keep your sites in sync.": [
+		"Використовуйте WordPress.com, щоб ділитися попередніми переглядами й синхронізувати сайти."
+	],
+	"Use WordPress.com’s nameservers again": [
+		"Знову використовувати сервери імен WordPress.com"
 	],
 	"Use a Claude subscription": [
 		"Використати підписку Claude"
@@ -5857,9 +6971,6 @@
 	"Use preview version": [
 		"Використати версію з попереднього перегляду"
 	],
-	"Use them to build and edit sites in WordPress Studio.": [
-		"Використовуйте їх, щоб створювати й редагувати сайти у WordPress Studio."
-	],
 	"Use your ChatGPT plan.": [
 		"Використовуйте свій тарифний план ChatGPT."
 	],
@@ -5875,8 +6986,8 @@
 	"Use your preferred AI agent to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.": [
 		"Використовуйте улюбленого агента ШІ, щоб створювати сайти, вносити зміни й перевіряти роботу. Встановіть плагін WordPress Studio, щоб надати йому доступ до ваших локальних сайтів."
 	],
-	"Users aren’t published: posts by authors who aren’t users of the live site are credited to you.": [
-		"Користувачі не публікуються: записи авторів, які не є користувачами робочого сайту, буде приписано вам."
+	"Users aren’t published: posts by authors who aren’t users of the live site are credited to an administrator of the live site.": [
+		"Користувачі не публікуються: записи авторів, які не є користувачами робочого сайту, приписуються адміністратору робочого сайту."
 	],
 	"Using ChatGPT plan": [
 		"Використовується тарифний план ChatGPT"
@@ -5899,6 +7010,15 @@
 	"Validate blocks": [
 		"Перевірити блоки"
 	],
+	"Value": [
+		"Значення"
+	],
+	"Verify your email": [
+		"Підтвердьте електронну адресу"
+	],
+	"Verify your email to use WordPress.com AI.": [
+		"Підтвердьте свою електронну адресу, щоб користуватися ШІ WordPress.com."
+	],
 	"View %s larger": [
 		"Збільшити %s"
 	],
@@ -5907,6 +7027,9 @@
 	],
 	"View backups": [
 		"Переглянути резервні копії"
+	],
+	"View checkpoints": [
+		"Переглянути контрольні точки"
 	],
 	"View notification: %s": [
 		"Переглянути сповіщення: %s"
@@ -5950,6 +7073,9 @@
 	"Wait for active chats and queued prompts to finish.": [
 		"Дочекайтеся завершення активних чатів і запитів у черзі."
 	],
+	"Wait for active chats to finish before archiving.": [
+		"Дочекайтеся завершення активних чатів, перш ніж архівувати."
+	],
 	"Wait for site operations to finish.": [
 		"Дочекайтеся завершення операцій із сайтом."
 	],
@@ -5958,9 +7084,6 @@
 	],
 	"Wait for the current site operation to finish before changing settings.": [
 		"Дочекайтеся завершення поточної операції із сайтом, перш ніж змінювати налаштування."
-	],
-	"Waiting after an error": [
-		"Очікування після помилки"
 	],
 	"Waiting for %s": [
 		"Очікування: %s"
@@ -5983,6 +7106,11 @@
 	"Ways to add a site": [
 		"Способи додати сайт"
 	],
+	"We added %s free AI credit to your account.": [
+		"Ми додали до вашого облікового запису %s безкоштовний кредит ШІ.",
+		"Ми додали до вашого облікового запису %s безкоштовні кредити ШІ.",
+		"Ми додали до вашого облікового запису %s безкоштовних кредитів ШІ."
+	],
 	"We couldn't load your sites": [
 		"Не вдалося завантажити ваші сайти"
 	],
@@ -5995,6 +7123,9 @@
 	"What would you like to open?": [
 		"Що ви хочете відкрити?"
 	],
+	"What’s New": [
+		"Що нового"
+	],
 	"When WordPress Studio quits": [
 		"Під час виходу з WordPress Studio"
 	],
@@ -6004,11 +7135,14 @@
 	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
 		"Коли ви ввійшли до WordPress.com, WordPress Studio пов’язує нові дані про використання з вашим обліковим записом. Вимкнути передавання даних можна будь-коли в розділі «Налаштування → Загальне»."
 	],
+	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"Коли ви ввійшли до WordPress.com, нові дані про використання пов’язуються з вашим обліковим записом."
+	],
+	"Where do you want to work?": [
+		"Де ви хочете працювати?"
+	],
 	"Where skills are kept": [
 		"Де зберігаються навички"
-	],
-	"Where the site is hosted": [
-		"Де розміщено сайт"
 	],
 	"Where your server listens, as it prints it when it starts.": [
 		"Адреса, на якій працює ваш сервер, — у тому вигляді, у якому сервер виводить її під час запуску."
@@ -6018,6 +7152,9 @@
 	],
 	"Who can view": [
 		"Хто може переглядати"
+	],
+	"With a WordPress.com account, you can build with the agent, share previews, and publish.": [
+		"З обліковим записом WordPress.com можна створювати сайти з агентом, ділитися попередніми переглядами й публікувати."
 	],
 	"WordPress Studio %s is available": [
 		"Доступна версія WordPress Studio %s"
@@ -6030,6 +7167,9 @@
 	],
 	"WordPress Studio can’t close %s. Quit it yourself and try again.": [
 		"WordPress Studio не може закрити цей додаток: %s. Закрийте його самостійно й спробуйте ще раз."
+	],
+	"WordPress Studio can’t pull a multisite network over SSH.": [
+		"WordPress Studio не може отримати мережу мультисайту через SSH."
 	],
 	"WordPress Studio could not access this backup.": [
 		"WordPress Studio не вдалося отримати доступ до цієї резервної копії."
@@ -6054,6 +7194,9 @@
 	],
 	"WordPress Studio couldn’t check for changes on this preview. Replacing it will overwrite its files and database with your local copy.": [
 		"WordPress Studio не вдалося перевірити наявність змін у цьому попередньому перегляді. Під час заміни його файли й базу даних буде перезаписано вашою локальною копією."
+	],
+	"WordPress Studio couldn’t set up SSH access to %s.": [
+		"WordPress Studio не вдалося налаштувати доступ через SSH до %s."
 	],
 	"WordPress Studio has a newer studio command: %1$s → %2$s": [
 		"У WordPress Studio є новіша версія команди studio: %1$s → %2$s"
@@ -6082,6 +7225,9 @@
 	"WordPress Studio is unable to open your default browser. Please ensure it is functioning correctly.": [
 		"WordPress Studio не може відкрити ваш типовий браузер. Переконайтеся, що він працює правильно."
 	],
+	"WordPress Studio needs a system keychain to store this site’s agent-scoped application password.": [
+		"WordPress Studio потрібна системна в’язка ключів, щоб зберігати пароль додатка цього сайту, обмежений агентом."
+	],
 	"WordPress Studio needs an answer.": [
 		"WordPress Studio чекає на відповідь."
 	],
@@ -6091,26 +7237,8 @@
 	"WordPress Studio settings": [
 		"Налаштування WordPress Studio"
 	],
-	"WordPress Studio team": [
-		"Команда WordPress Studio"
-	],
 	"WordPress Studio was unable to trust the certificate automatically. You may need to trust it manually using certificate manager.": [
 		"WordPress Studio не вдалося автоматично довірити сертифікат. Можливо, вам доведеться довірити його вручну за допомогою менеджера сертифікатів."
-	],
-	"WordPress Studio will create a local copy of this site in an empty folder.": [
-		"WordPress Studio створить локальну копію цього сайту в порожній папці."
-	],
-	"WordPress Studio will create a site from this blueprint in an empty folder.": [
-		"WordPress Studio створить сайт із цього Blueprint у порожній папці."
-	],
-	"WordPress Studio will create a site in an empty folder and import this WordPress export.": [
-		"WordPress Studio створить сайт у порожній папці та імпортує цей експорт WordPress."
-	],
-	"WordPress Studio will restore this backup into an empty folder.": [
-		"WordPress Studio відновить цю резервну копію в порожню папку."
-	],
-	"WordPress Studio will use this WordPress site in place. No files will be moved.": [
-		"WordPress Studio використовуватиме цей сайт WordPress на його поточному місці. Жодні файли не буде переміщено."
 	],
 	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
 		"Відсутня копія WP-CLI, що входить до WordPress Studio. Перевстановіть WordPress Studio."
@@ -6120,6 +7248,9 @@
 	],
 	"WordPress admin bar shown by default.": [
 		"Панель адміністратора WordPress показується за замовчуванням."
+	],
+	"WordPress could not connect to the database that the wp-config.php file in this folder points to. Check that the database server is running and that the settings in wp-config.php are correct, then try again, or import a backup of the site into a new site.": [
+		"WordPress не вдалося підключитися до бази даних, на яку вказує файл wp-config.php у цій папці. Переконайтеся, що сервер бази даних запущено, а налаштування у wp-config.php правильні, потім спробуйте ще раз або імпортуйте резервну копію сайту в новий сайт."
 	],
 	"WordPress credentials": [
 		"Облікові дані WordPress"
@@ -6145,6 +7276,9 @@
 	"WordPress installs updates on its own schedule. Will install version %s.": [
 		"WordPress встановлює оновлення за власним розкладом. Буде встановлено версію %s."
 	],
+	"WordPress multisite": [
+		"Мультисайт WordPress"
+	],
 	"WordPress server already running": [
 		"Сервер WordPress уже працює"
 	],
@@ -6156,6 +7290,9 @@
 	],
 	"WordPress site": [
 		"Сайт WordPress"
+	],
+	"WordPress user": [
+		"Користувач WordPress"
 	],
 	"WordPress version \"%1$s\" is not available. Available versions: %2$s": [
 		"Версія WordPress \"%1$s\" недоступна. Доступні версії: %2$s"
@@ -6187,6 +7324,9 @@
 	"WordPress.com account": [
 		"Обліковий запис WordPress.com"
 	],
+	"WordPress.com account actions": [
+		"Дії з обліковим записом WordPress.com"
+	],
 	"WordPress.com does not support multisite. Publishing this network may cause problems.": [
 		"WordPress.com не підтримує мультисайт. Публікація цієї мережі може спричинити проблеми."
 	],
@@ -6199,8 +7339,26 @@
 	"WordPress.com hosting actions": [
 		"Дії для хостингу WordPress.com"
 	],
-	"Work on local site": [
-		"Працювати з локальним сайтом"
+	"WordPress.com hosting features are required.": [
+		"Потрібні функції хостингу WordPress.com."
+	],
+	"Words to base the domains on, such as the site’s name": [
+		"Слова, за якими добираються домени, наприклад назва сайту"
+	],
+	"Work locally": [
+		"Працювати локально"
+	],
+	"Work locally on %s": [
+		"Працювати локально на сайті %s"
+	],
+	"Work on development site": [
+		"Працювати на сайті для розробки"
+	],
+	"Work on live site": [
+		"Працювати на робочому сайті"
+	],
+	"Work on staging site": [
+		"Працювати на тестовому сайті"
 	],
 	"Work with %s": [
 		"Працювати з %s"
@@ -6250,11 +7408,20 @@
 	"Yearly, save 20%": [
 		"Щороку, економія 20%"
 	],
+	"Yes": [
+		"Так"
+	],
 	"You": [
 		"Ви"
 	],
 	"You are offline. Reconnect to send a message.": [
 		"Ви офлайн. Відновіть підключення, щоб надіслати повідомлення."
+	],
+	"You can add another site here anytime.": [
+		"Тут можна будь-коли додати ще один сайт."
+	],
+	"You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.": [
+		"Ви зможете знову додати цей сайт і продовжити свої чати. Сайт залишається на своєму сервері, а підключення для публікації працюють далі."
 	],
 	"You can also start with one of these designs. Change anything you like, from the words and photos to the layout.": [
 		"Можна також почати з одного із цих дизайнів. Змінюйте все, що забажаєте: від тексту й фотографій до макета."
@@ -6268,25 +7435,29 @@
 	"You can close this tab and return to WordPress Studio.": [
 		"Можете закрити цю вкладку й повернутися до WordPress Studio."
 	],
-	"You can reconnect this site later. Its local and published content will stay as it is.": [
-		"Цей сайт можна буде підключити знову пізніше. Його локальний та опублікований вміст залишиться без змін."
-	],
 	"You can send up to %d annotations at once. Send fewer annotations or send your message separately.": [
 		"За один раз можна надіслати не більше %d приміток. Надішліть менше приміток або надішліть повідомлення окремо."
 	],
 	"You do not have permission to sync site %s. Please ask a site administrator for access, then try again.": [
 		"У вас немає дозволу на синхронізацію сайту %s. Попросіть доступ в адміністратора сайту, а потім спробуйте ще раз."
 	],
-	"You got %s free AI credit": [
-		"Ви отримали %s безкоштовний кредит ШІ",
-		"Ви отримали %s безкоштовні кредити ШІ",
-		"Ви отримали %s безкоштовних кредитів ШІ"
+	"You don’t have permission to manage this site.": [
+		"У вас немає дозволу керувати цим сайтом."
 	],
 	"You must provide a valid blueprint command": [
 		"Потрібно вказати дійсну команду blueprint"
 	],
+	"You must provide a valid checkpoint command": [
+		"Потрібно вказати дійсну команду checkpoint"
+	],
 	"You must provide a valid config command": [
 		"Потрібно вказати дійсну команду config"
+	],
+	"You must provide a valid dns command": [
+		"Потрібно вказати дійсну команду dns"
+	],
+	"You must provide a valid domain command": [
+		"Потрібно вказати дійсну команду domain"
 	],
 	"You need administrator access to publish or pull changes.": [
 		"Щоб публікувати або отримувати зміни, потрібен доступ адміністратора."
@@ -6305,6 +7476,9 @@
 	],
 	"You stopped after %s": [
 		"Ви зупинили через %s"
+	],
+	"You won’t be able to restore the site to it.": [
+		"Ви не зможете відновити сайт із неї."
 	],
 	"You're not logged in to WordPress.com. Log in now?": [
 		"Ви не ввійшли до WordPress.com. Увійти зараз?"
@@ -6348,14 +7522,20 @@
 	"Your WordPress is public.": [
 		"Ваш WordPress загальнодоступний."
 	],
-	"Your account doesn't have permission to manage this site.": [
-		"Ваш обліковий запис не має дозволу на керування цим сайтом."
-	],
 	"Your answer": [
 		"Ваша відповідь"
 	],
+	"Your changes were pulled successfully.": [
+		"Зміни успішно отримано."
+	],
 	"Your current provider isn’t available here. Connect another to keep editing through chat.": [
 		"Ваш поточний постачальник тут недоступний. Підключіть іншого, щоб і далі редагувати через чат."
+	],
+	"Your invite link": [
+		"Ваше посилання-запрошення"
+	],
+	"Your invite link couldn’t be loaded.": [
+		"Не вдалося завантажити посилання-запрошення."
 	],
 	"Your local files and database will replace the changes made on this preview.": [
 		"Ваші локальні файли й база даних замінять зміни, внесені в цьому попередньому перегляді."
@@ -6374,9 +7554,6 @@
 	],
 	"Your new website isn’t available yet. Refresh the website list to try again.": [
 		"Ваш новий вебсайт ще недоступний. Оновіть список вебсайтів, щоб спробувати ще раз."
-	],
-	"Your next idea starts here. Add another WordPress site from scratch, choose a blueprint, or bring in a site you already have.": [
-		"Ваша наступна ідея починається тут. Додайте ще один сайт WordPress з нуля, виберіть Blueprint або перенесіть сайт, який у вас уже є."
 	],
 	"Your one-time free allowance is used before any credits you buy.": [
 		"Одноразовий безкоштовний ліміт витрачається раніше за придбані кредити."
@@ -6418,6 +7595,9 @@
 	"Your site is ready to publish": [
 		"Ваш сайт готовий до публікації"
 	],
+	"Your site stays on WordPress.com. Your plan includes hosting features like SSH and SFTP, and activating them lets WordPress Studio connect to it.": [
+		"Ваш сайт залишається на WordPress.com. Ваш тарифний план містить функції хостингу, як-от SSH і SFTP; після їх активації WordPress Studio зможе підключитися до сайту."
+	],
 	"Your site was created": [
 		"Сайт створено"
 	],
@@ -6427,8 +7607,8 @@
 	"Your site's backup exceeds %d GB. Pulling it will prevent you from pushing the site back.": [
 		"Резервна копія вашого сайту перевищує %d ГБ. Якщо отримати її, ви не зможете надіслати сайт назад."
 	],
-	"Your sites and Studio Code on a machine of your own, from any browser. Sign in with your WordPress.com account to open your workspace.": [
-		"Ваші сайти та Studio Code на вашій власній машині, доступній з будь-якого браузера. Увійдіть за допомогою облікового запису WordPress.com, щоб відкрити робочий простір."
+	"Your sites and Studio Code on a machine of your own, from any browser. Log in with your WordPress.com account to open your workspace.": [
+		"Ваші сайти й Studio Code на власній машині, з будь-якого браузера. Увійдіть за допомогою облікового запису WordPress.com, щоб відкрити робочий простір."
 	],
 	"Your sites are kept until %s. Renew to pick up where you left off, or choose a plan below.": [
 		"Ваші сайти зберігатимуться до %s. Поновіть тарифний план, щоб продовжити з того місця, де ви зупинилися, або виберіть тарифний план нижче."
@@ -6451,6 +7631,9 @@
 	"You’ll complete your purchase on WordPress.com.": [
 		"Покупку буде завершено на WordPress.com."
 	],
+	"You’ll need to log in again to use WordPress.com features in WordPress Studio.": [
+		"Щоб користуватися функціями WordPress.com у WordPress Studio, потрібно буде ввійти знову."
+	],
 	"You’re now sharing usage data": [
 		"Тепер ви ділитеся даними про використання"
 	],
@@ -6471,6 +7654,9 @@
 	],
 	"[Learn more](https://wordpress.studio/docs/providers/#anthropic)": [
 		"[Докладніше](https://wordpress.studio/docs/providers/#anthropic)"
+	],
+	"a checkpoint restore": [
+		"відновлення контрольної точки"
 	],
 	"a duplication": [
 		"дублювання"
@@ -6514,9 +7700,6 @@
 	"hosting provider name\u0004Pressable": [
 		"Pressable"
 	],
-	"hosting provider name\u0004WP.com": [
-		"WP.com"
-	],
 	"include-only must be an array": [
 		"include-only має бути масивом"
 	],
@@ -6544,14 +7727,8 @@
 	"posts": [
 		"записи"
 	],
-	"preview link": [
-		"посилання попередній перегляд preview link"
-	],
 	"products": [
 		"товари"
-	],
-	"publish site sync push pull upload download": [
-		"публікація сайт синхронізація надіслати отримати вивантажити завантажити publish site sync push pull upload download"
 	],
 	"space to toggle · enter to confirm": [
 		"space — перемкнути · enter — підтвердити"
@@ -6564,6 +7741,9 @@
 	],
 	"theme.json matches DESIGN.md": [
 		"theme.json відповідає DESIGN.md"
+	],
+	"unknown reason": [
+		"невідома причина"
 	],
 	"uploads": [
 		"завантажені файли"
@@ -6588,8 +7768,5 @@
 	],
 	"· %d%%": [
 		"· %d%%"
-	],
-	"“%s” will be removed. The sites in this section are kept.": [
-		"Розділ «%s» буде видалено. Сайти з цього розділу збережуться."
 	]
 }

@@ -25,6 +25,21 @@ function isInside( folder: string, file: string ): boolean {
 	return ! relative.startsWith( '..' ) && ! posix.isAbsolute( relative );
 }
 
+/** `a.{b,c{d,e}}` as `a.b`, `a.cd`, `a.ce`, expanding the innermost group first. */
+export function expandBraces( glob: string ): string[] {
+	const group = /\{([^{}]*,[^{}]*)\}/.exec( glob );
+	if ( ! group ) {
+		return [ glob ];
+	}
+	const [ head, tail ] = [
+		glob.slice( 0, group.index ),
+		glob.slice( group.index + group[ 0 ].length ),
+	];
+	return [
+		...new Set( group[ 1 ].split( ',' ).flatMap( ( part ) => expandBraces( head + part + tail ) ) ),
+	];
+}
+
 // WordPress's own files, which its updates replace, and its config.
 export function isCoreFile( root: string, file: string ): boolean {
 	const relative = posix.relative( root, file );
@@ -181,12 +196,17 @@ done` );
 		},
 		grep: async ( { pattern, path: file, glob, ignoreCase, literal, context, limit } ) => {
 			const target = posix.relative( root, resolve( file ?? root ) ) || '.';
+			// `grep --include` has no braces and sees only a file's name, so expand braces here and
+			// pass the last segment of each; a glob with a folder in it is then checked on the output.
+			const globs = glob ? expandBraces( glob ) : [];
+			const includes = [ ...new Set( globs.map( ( item ) => posix.basename( item ) ) ) ];
+			const byPath = globs.some( ( item ) => item.includes( '/' ) );
 			const flags = [
 				'-rnI',
 				ignoreCase ? '-i' : '',
 				literal ? '-F' : '-E',
 				context ? `-C ${ Math.max( 0, Math.floor( context ) ) }` : '',
-				glob ? `--include=${ shellQuote( glob ) }` : '',
+				...includes.map( ( include ) => `--include=${ shellQuote( include ) }` ),
 			].filter( Boolean );
 			// The pipeline exits as `head` does: an error shows as output on stderr alone.
 			const { stdout, stderr } = await ssh.exec(
@@ -199,7 +219,17 @@ done` );
 			if ( ! stdout && stderr.trim() ) {
 				throw new Error( stderr.trim() );
 			}
-			return stdout.replace( /^\.\//gm, '' );
+			const result = stdout.replace( /^\.\//gm, '' );
+			if ( ! byPath ) {
+				return result;
+			}
+			return result
+				.split( '\n' )
+				.filter( ( line ) => {
+					const name = /^(.*?)[:-]\d+[:-]/.exec( line )?.[ 1 ];
+					return ! name || globs.some( ( item ) => posix.matchesGlob( name, item ) );
+				} )
+				.join( '\n' );
 		},
 	};
 

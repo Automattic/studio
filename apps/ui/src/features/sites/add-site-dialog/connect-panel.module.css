@@ -12,6 +12,10 @@
 	padding-inline: calc( var( --space-5 ) - var( --space-dialog-inset ) );
 }
 
+.page > button {
+	align-self: flex-start;
+}
+
 .sshPage {
 	max-width: 448px;
 	margin-inline: auto;
@@ -36,4 +40,48 @@
 .state p {
 	margin: 0;
 	color: var( --muted-foreground );
+}
+
+.identity {
+	overflow-wrap: anywhere;
+}
+
+.choices {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr );
+	gap: var( --space-2 );
+	width: 100%;
+}
+
+.page .choices {
+	padding-inline-start: var( --site-text-inset );
+	margin-block-end: var( --space-2 );
+}
+
+@container ( width < 240px ) {
+	.page {
+		padding-inline: 0;
+	}
+}
+
+.sshPage .choices {
+	border-block-start: var( --hairline-width ) solid var( --border );
+	padding-block-start: var( --space-3 );
+}
+
+.choices p {
+	margin: 0;
+}
+
+.detail {
+	display: block;
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	font-weight: var( --font-weight-normal );
+	overflow-wrap: anywhere;
+}
+
+.sshPage h2 {
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-semibold );
 }

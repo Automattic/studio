@@ -21,7 +21,7 @@ Each top-level key is a section with its own schema (`schema.ts`), parsed on its
 | `preferences`    | The user's settings, onboarding state, selected skills                                                                                                                     |
 | `sites`          | Each local site, with Studio's settings for it and the remote sites it syncs with (`connections`)                                                                          |
 | `snapshots`      | Preview metadata and local site associations. Transfer versions and times live on the corresponding site connection.                                                       |
-| `remoteSites`    | Sites of providers without an account (SSH) the user keeps in live mode, whether or not a local site is connected to them                                                  |
+| `remoteSites`    | Hosted sites the user added to the sidebar, scoped to the provider account when it has an owner                                                                            |
 | `sessions`       | Studio Code sessions' titles, archived and unread state, and site                                                                                                          |
 | `stats`          | When each aggregated stat was last bumped                                                                                                                                  |
 | `desktop`, `cli` | State only that app reads                                                                                                                                                  |

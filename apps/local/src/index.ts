@@ -2323,7 +2323,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// The sites of providers without an account that the user keeps in live mode.
+	// Hosted sites the user explicitly added to the sidebar.
 	api.post(
 		'/remote-sites/:provider',
 		asyncHandler( async ( req: Request, res: Response ) => {

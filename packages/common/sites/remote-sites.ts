@@ -3,6 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 import {
+	type AccountSite,
 	getRemoteSites,
 	getSavedRemoteSites,
 	rememberRemoteSite,
@@ -38,7 +39,7 @@ function sites( provider: SitesProvider ) {
 
 // The sites the account can connect a local site to. A provider without an account, such as SSH,
 // has the sites the user keeps in live mode.
-export async function listAccountSites( provider: SitesProvider ): Promise< Site[] > {
+export async function listAccountSites( provider: SitesProvider ): Promise< AccountSite[] > {
 	const id = provider.id as SitesProviderId;
 	const listed = await forgetRejectedConfig( id, async () =>
 		sites( provider ).list( await readProviderConfig( id ), {
@@ -46,7 +47,9 @@ export async function listAccountSites( provider: SitesProvider ): Promise< Site
 		} )
 	);
 	if ( getProvider( id ).account ) {
-		return listed;
+		if ( ! getProvider( id ).sites?.live ) return listed;
+		const saved = new Set( ( await getSavedRemoteSites( id ) ).map( ( site ) => site.id ) );
+		return listed.map( ( site ) => ( { ...site, inSidebar: saved.has( site.id ) } ) );
 	}
 	const ids = new Set( listed.map( ( site ) => site.id ) );
 	return [

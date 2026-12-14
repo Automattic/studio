@@ -28,7 +28,7 @@ import type {
 	TracksProps,
 	TracksSiteCreateFlowType,
 } from '@studio/common/lib/record-tracks-event';
-import type { RemoteSiteConnection } from '@studio/common/lib/remote-sites';
+import type { AccountSite, RemoteSiteConnection } from '@studio/common/lib/remote-sites';
 import type { SiteAgentFileOpenTarget } from '@studio/common/lib/site-agent-file-paths';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { SiteOperation } from '@studio/common/lib/site-operation';
@@ -170,7 +170,7 @@ export interface SiteDetails {
 	liveIssue?: { message: string; link: SiteLink };
 	wpcomDashboardUrl?: string;
 	// The provider's record of this live site, for actions taken on the provider from Studio.
-	liveRemote?: { provider: SitesProviderId; site: ProviderSites[ SitesProviderId ] };
+	liveRemote?: { provider: SitesProviderId; site: AccountSite };
 	id: string;
 	name: string;
 	path: string;
@@ -476,7 +476,7 @@ export interface Connector {
 		localSiteId?: string
 	): Promise< RemoteSiteConnection< SitesProviderId >[] >;
 	// Every site the provider's account can connect a local site to.
-	listAccountSites( provider: SitesProviderId ): Promise< ProviderSites[ SitesProviderId ][] >;
+	listAccountSites( provider: SitesProviderId ): Promise< AccountSite[] >;
 	// Connects the local site to a remote one, or updates the connection. The remote site is
 	// unchanged; disconnecting only forgets the connection.
 	connectRemoteSite(
@@ -484,8 +484,7 @@ export interface Connector {
 		localSiteId: string,
 		site: ProviderSites[ SitesProviderId ]
 	): Promise< void >;
-	// Keeps a site of a provider without an account, such as SSH, in live mode, which lists only
-	// the ones the user keeps.
+	// Adds a hosted site to the sidebar independently of its publishing connections.
 	addRemoteSite(
 		provider: SitesProviderId,
 		site: ProviderSites[ SitesProviderId ]
@@ -921,6 +920,8 @@ export interface Connector {
 	getTourProgress(): Promise< TourProgress >;
 	updateTourProgress( patch: TourProgress ): Promise< void >;
 
+	onShowWhatsNew( listener: () => void ): () => void;
+
 	// Fires when the user picks Help ▸ Take a tour in the application menu
 	// (desktop only). No-ops where there's no OS menu.
 	onReplayTour( listener: () => void ): () => void;
@@ -955,6 +956,7 @@ export type AppUpdateStatus = (
 };
 
 export interface TourProgress {
+	whatsNewSeenVersion?: number;
 	step?: OnboardingHints[ 'walkthroughStep' ];
 	pause?: OnboardingHints[ 'walkthroughPause' ];
 	gallery?: OnboardingHints[ 'walkthroughGallery' ];

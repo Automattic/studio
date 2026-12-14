@@ -142,6 +142,15 @@
 	.settingsRow[data-orientation='horizontal'] > .settingsControl {
 		min-block-size: var( --control-size );
 	}
+
+	.settingsRow:has( .accountAvatar ),
+	.settingsRow:has( .accountAvatar ) > .rowLead {
+		align-items: center;
+	}
+
+	.settingsRow:has( .accountAvatar ) .rowContent {
+		padding-block-start: 0;
+	}
 }
 
 .compactActions {

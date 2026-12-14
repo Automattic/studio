@@ -463,7 +463,7 @@ describe( 'interactive tour', () => {
 		);
 	} );
 
-	it.each( [ 'Connect', 'Import' ] )(
+	it.each( [ 'Existing site', 'Import' ] )(
 		'keeps %s available without touring the tab',
 		async ( tab ) => {
 			const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
@@ -485,7 +485,7 @@ describe( 'interactive tour', () => {
 			await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
 			expect(
 				await screen.findByRole( 'dialog', {
-					name: tab === 'Connect' ? 'Start from scratch' : 'Start with a blueprint',
+					name: tab === 'Existing site' ? 'Start from scratch' : 'Start with a blueprint',
 				} )
 			).toBeVisible();
 		}

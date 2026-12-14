@@ -1138,6 +1138,10 @@ export function createIpcConnector(): Connector {
 			await ipcApi.saveOnboardingHints( tourProgressPatch( patch ) );
 		},
 
+		onShowWhatsNew( listener ) {
+			return ipcListener.subscribe( 'show-whats-new', () => listener() );
+		},
+
 		onReplayTour( listener ) {
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			const ipcListener = ( window as any ).ipcListener;

@@ -563,7 +563,7 @@
 		},
 		{
 			"name": "add-site-connect-signed-in",
-			"description": "Add site → Connect, signed in, with a searchable list of WordPress.com and Pressable sites",
+			"description": "Add site → Existing site, signed in, with site search and Use SSH",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{ "helper": "openAddSite" },
@@ -574,7 +574,7 @@
 							"name": "Ways to add a site"
 						},
 						"role": "tab",
-						"name": "Connect"
+						"name": "Existing site"
 					}
 				},
 				{

@@ -3024,6 +3024,36 @@ it( 'keeps preview controls consistent while updating a preview', async () => {
 	} );
 } );
 
+it( 'requests only public site previews and keeps the destination usable if a preview fails', async () => {
+	const sites = [
+		{ ...live, visibility: 'public' as const },
+		{
+			...live,
+			id: 43,
+			name: 'Private',
+			url: 'https://private.example',
+			visibility: 'private' as const,
+		},
+	];
+	const { user } = setup( {
+		getRemoteSites: async () => [],
+		getSnapshots: async () => [],
+		listAccountSites: async ( provider ) => ( provider === 'wpcom' ? sites : [] ),
+	} );
+	await openFirstDestination();
+	const picker = within( await openExistingSitePicker( user ) );
+	const row = await picker.findByRole( 'button', { name: /^Live lente\.blog/ } );
+	const preview = row.querySelector( 'img' )!;
+	expect( preview.src ).toContain( encodeURIComponent( live.url ) );
+	expect(
+		picker.getByRole( 'button', { name: /^Private private\.example/ } ).querySelector( 'img' )
+	).toBeNull();
+	fireEvent.error( preview );
+	expect( row.querySelector( 'img' ) ).toBeNull();
+	expect( row ).toContainHTML( getProvider( 'wpcom' ).logo! );
+	expect( row ).toBeEnabled();
+} );
+
 it( 'searches existing sites and explains unavailable destinations in the shared picker', async () => {
 	const unavailable = {
 		...live,

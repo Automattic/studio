@@ -65,6 +65,8 @@ export const syncActivitySchema = z.discriminatedUnion( 'kind', [
 		message: z.string(),
 		// The pull reached the local site, and only restarting the site failed.
 		localChangesApplied: z.boolean().optional(),
+		// The pull stopped after it started writing to the local site.
+		localSiteIncomplete: z.boolean().optional(),
 	} ),
 ] );
 

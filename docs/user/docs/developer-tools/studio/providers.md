@@ -208,7 +208,7 @@ When your Spacefast account belongs to more than one team, the **Publish** panel
 
 ### SSH (Beta)
 
-SSH doesn’t connect a single account in **Hosting**. Instead, you connect each site from **Publish** or **Add site → Connect**, using a host from your SSH config or by clicking **Add SSH host…**. WordPress Studio uses your local OpenSSH client and never stores a password.
+SSH doesn’t connect a single account in **Hosting**. Instead, you connect each site from **Publish** or **Add site → Existing site → Use SSH…**, using a host from your SSH config or by clicking **Add SSH host…**. WordPress Studio uses your local OpenSSH client and never stores a password.
 
 SSH is available in the desktop app, in `studio ui` on the same computer, and in the CLI. See [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh) for requirements and steps.
 

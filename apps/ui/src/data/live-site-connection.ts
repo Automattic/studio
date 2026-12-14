@@ -1,4 +1,9 @@
-import { useSyncExternalStore } from 'react';
+import { useEffectEvent, useLayoutEffect, useSyncExternalStore } from 'react';
+import { useConnector } from '@/data/core';
+
+// A connection the host opened stays open for 10 minutes without use: one request a minute per
+// site, from whichever of its chats asks, keeps it ready without forking the CLI on every focus.
+const CONNECT_EVERY_MS = 60_000;
 
 // The progress entry a turn shows while it signs in to its live site.
 export const CONNECTING_ENTRY_ID = 'site-connecting';
@@ -35,31 +40,55 @@ export function beginLiveSiteConnecting( remoteSite: string ): () => void {
 	return begin( signingIn, remoteSite );
 }
 
-/** Marks a live site as being checked, before it was first reached, until the function runs. */
-export function beginLiveSiteCheck( remoteSite: string ): () => void {
-	return begin( checking, remoteSite );
-}
-
-export function markLiveSiteConnected( remoteSite: string ) {
-	connected.add( remoteSite );
-}
-
-/** Whether WordPress Studio has reached the live site since the app opened. */
-export function hasLiveSiteConnected( remoteSite: string ): boolean {
-	return connected.has( remoteSite );
-}
-
 /**
- * Claims the site's next connection check, for whichever chat on it asks first: none more often
- * than every `everyMs`.
+ * Opens the connection to the live site a chat works on when the chat opens and when its window
+ * comes back, so the next turn starts without signing in to the site's server. Every chat on the
+ * site shares the connection.
  */
-export function claimLiveSiteConnect( remoteSite: string, everyMs: number ): boolean {
-	const now = Date.now();
-	if ( now - ( lastConnect.get( remoteSite ) ?? -Infinity ) < everyMs ) {
-		return false;
-	}
-	lastConnect.set( remoteSite, now );
-	return true;
+export function useConnectLiveSite( remoteSite: string | undefined, hasActiveRun: boolean ) {
+	const connector = useConnector();
+	const connect = useEffectEvent( () => {
+		const connectLiveSite = connector.connectLiveSite;
+		const now = Date.now();
+		if (
+			! remoteSite ||
+			! connectLiveSite ||
+			hasActiveRun ||
+			document.visibilityState !== 'visible' ||
+			now - ( lastConnect.get( remoteSite ) ?? -Infinity ) < CONNECT_EVERY_MS
+		) {
+			return;
+		}
+		lastConnect.set( remoteSite, now );
+		// Until it has reached the site once, the Live button says connecting from the start rather
+		// than turning from Live to Connecting and back.
+		const endCheck = connected.has( remoteSite ) ? undefined : begin( checking, remoteSite );
+		let endSignIn: ( () => void ) | undefined;
+		void connectLiveSite( remoteSite, () => {
+			endSignIn ??= begin( signingIn, remoteSite );
+		} )
+			.then( ( reached ) => reached && connected.add( remoteSite ) )
+			.catch( () => undefined )
+			.finally( () => {
+				endCheck?.();
+				endSignIn?.();
+			} );
+	} );
+
+	// Before paint, so the Live button never shows Live first.
+	useLayoutEffect( () => {
+		if ( ! remoteSite ) {
+			return;
+		}
+		const onView = () => connect();
+		onView();
+		window.addEventListener( 'focus', onView );
+		document.addEventListener( 'visibilitychange', onView );
+		return () => {
+			window.removeEventListener( 'focus', onView );
+			document.removeEventListener( 'visibilitychange', onView );
+		};
+	}, [ remoteSite ] );
 }
 
 function subscribe( listener: () => void ): () => void {

@@ -3,7 +3,6 @@ import { openLiveSite } from '@studio/common/sites/remote-sites';
 import { parseRemoteSite } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { __ } from '@wordpress/i18n';
-import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 
@@ -20,9 +19,6 @@ export async function runCommand(
 	const { provider, identifier } = parseRemoteSite( remoteSite );
 	if ( ! identifier ) {
 		return false;
-	}
-	if ( provider === 'wpcom' ) {
-		await requireAuthToken();
 	}
 	const live = await openLiveSite( getProviderServices( provider ), identifier, { onConnecting } );
 	await live?.close();

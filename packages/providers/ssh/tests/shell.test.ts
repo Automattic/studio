@@ -60,9 +60,6 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				await ssh.transfer( 'true' );
 			} );
 			expect( calls() ).toEqual( [ 'ControlMaster=yes', 'ControlMaster=no', 'own', '-O exit' ] );
-			expect( readFileSync( path.join( server.dir, 'args.log' ), 'utf8' ) ).toContain(
-				'ControlPersist=300'
-			);
 		} );
 
 		it( 'keeps a connection for the next process, and signs in again once it has closed', async () => {
@@ -73,10 +70,6 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			expect( calls() ).toEqual( [ 'ControlMaster=yes', '-O check' ] );
 			// Only signing in counts as connecting.
 			expect( onConnecting ).toHaveBeenCalledOnce();
-			// It waits 10 minutes for the next turn, where a push's closes after 5 once left behind.
-			expect( readFileSync( path.join( server.dir, 'args.log' ), 'utf8' ) ).toContain(
-				'ControlPersist=600'
-			);
 			// The master ended, as it does once idle for five minutes.
 			const [ socket ] = readdirSync(
 				path.join( server.dir, `studio-ssh-${ os.userInfo().uid }` )

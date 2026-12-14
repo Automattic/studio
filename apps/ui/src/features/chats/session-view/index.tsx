@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
 	beginLiveSiteConnecting,
 	CONNECTING_ENTRY_ID,
+	useConnectLiveSite,
 	useLiveSiteSigningIn,
 } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
@@ -75,7 +76,6 @@ import { SessionHeader } from './session-header';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
 import { ConnectingActivity } from './conversation/trace';
-import { useConnectLiveSite } from './use-connect-live-site';
 import { useMarkChatRead } from './use-mark-chat-read';
 import { useSendSiteDraft } from './use-send-site-draft';
 import { useStartSiteChat } from './use-start-site-chat';

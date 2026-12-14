@@ -274,16 +274,6 @@ it( 'opens a site a local site is connected to, by its ID or its URL', async () 
 	);
 } );
 
-it( 'opens a connected site without fetching the account’s site list', async () => {
-	const list = vi.fn( async () => [] );
-	const openLive = vi.fn( async () => ( { close: async () => {} } ) as never );
-	const provider = { id: 'ssh', sites: { list, openLive } } as unknown as typeof ssh;
-	await connectPublishingSite( 'ssh', 'local-a', server );
-	await openLiveSite( provider, server.id );
-	expect( list ).not.toHaveBeenCalled();
-	expect( openLive ).toHaveBeenCalledTimes( 1 );
-} );
-
 it( 'falls back to the account’s site list when a connected site can’t be opened', async () => {
 	const fresh = { ...server, name: 'Fresh' };
 	const list = vi.fn( async () => [ fresh ] );

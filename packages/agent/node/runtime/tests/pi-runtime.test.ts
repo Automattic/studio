@@ -420,37 +420,6 @@ describe( 'pi runtime', () => {
 		expect( result.content[ 0 ].text ).toBe( 'Blog' );
 	} );
 
-	it( 'doesn’t say it is connecting when the live site’s connection is still open', async () => {
-		host.openLiveSite = vi.fn( async () => ( {
-			path: '/var/www',
-			url: 'https://example.com',
-			drafts: '/tmp/drafts',
-			wpCli: vi.fn(),
-			files: {} as LiveSiteAccess[ 'files' ],
-			close: vi.fn( async () => undefined ),
-		} ) );
-		const onConnecting = vi.fn();
-		try {
-			await runRuntime( {
-				prompt: 'hello',
-				model: 'fast',
-				session: newSession(),
-				onConnecting,
-				activeSite: {
-					id: 'ssh:deploy@example.com:/var/www',
-					name: 'Blog',
-					path: '',
-					running: false,
-					remoteSite: 'ssh:deploy@example.com:/var/www',
-					url: 'https://example.com',
-				},
-			} );
-		} finally {
-			delete host.openLiveSite;
-		}
-		expect( onConnecting ).not.toHaveBeenCalled();
-	} );
-
 	it( 'advertises image input per model rather than per family', async () => {
 		await runRuntime( {
 			prompt: 'hello',

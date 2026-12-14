@@ -16,6 +16,8 @@ defined( 'ABSPATH' ) || exit;
 // WordPress Remix's page for the copy, or '' when the preview carries none.
 const OPTION = 'wp_studio_preview';
 const COPY   = __DIR__ . '/remix.zip';
+// The bar's design name in WordPress.com's preview badge stats.
+const BADGE  = 'studio_bar';
 
 /**
  * Whether the site is a WordPress.com preview, which has wpcomsh's private site functions.
@@ -43,22 +45,45 @@ function links() {
 }
 
 /**
- * WordPress.com's card, printed into a buffer: who sees a launch link and where it leads stay its
- * decision.
+ * The launch link WordPress.com's badge would show, so who sees one and where it leads stay its
+ * decision. A WordPress.com with the `wpcom_preview_site_badge` filter lets the bar take the badge's
+ * place and counts its views and clicks under BADGE. An older one prints its card, read from a buffer.
  *
- * @return string The card's launch link, or '' when WordPress.com shows none.
+ * @return array{url: string, new_tab: bool, counted: bool}|null The link, or null when WordPress.com
+ *                                                                 shows none.
  */
-function launch_url() {
+function launch() {
 	if ( ! function_exists( 'wpcom_preview_site_badge' ) || ! remove_action( 'wp_footer', 'wpcom_preview_site_badge' ) ) {
-		return '';
+		return null;
 	}
+	$badge = null;
+	$take  = function ( $replacement, $offered ) use ( &$badge ) {
+		if ( null !== $replacement ) {
+			return $replacement;
+		}
+		$badge = $offered;
+		return BADGE;
+	};
+	add_filter( 'wpcom_preview_site_badge', $take, 10, 2 );
 	ob_start();
 	wpcom_preview_site_badge();
-	$card = ob_get_clean();
-	if ( preg_match( '/<a\b[^>]*\bid="wpcom-preview-site-badge"[^>]*\bhref="([^"]*)"/', $card, $match ) ) {
-		return html_entity_decode( $match[1] );
+	$card = (string) ob_get_clean();
+	remove_filter( 'wpcom_preview_site_badge', $take, 10 );
+	if ( $badge ) {
+		return array(
+			'url'     => $badge['url'],
+			'new_tab' => ! empty( $badge['new_tab'] ),
+			'counted' => true,
+		);
 	}
-	return '';
+	if ( preg_match( '/<a\b[^>]*\bid="wpcom-preview-site-badge"[^>]*>/', $card, $link ) && preg_match( '/\bhref="([^"]*)"/', $link[0], $href ) ) {
+		return array(
+			'url'     => html_entity_decode( $href[1] ),
+			'new_tab' => str_contains( $link[0], 'target="_blank"' ),
+			'counted' => false,
+		);
+	}
+	return null;
 }
 
 /**
@@ -104,7 +129,7 @@ function print_bar() {
 	if ( '' === $href ) {
 		$href = links()['href'];
 	}
-	$launch = launch_url();
+	$launch = launch();
 	wp_enqueue_script( 'wp-studio-preview-bar', plugins_url( 'bar.js', __FILE__ ), array(), \WP_Studio\VERSION, true );
 	require __DIR__ . '/bar.php';
 }

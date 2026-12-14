@@ -35,8 +35,9 @@
 		show( false );
 	} );
 	var launch = root.querySelector( '.launch' );
-	if ( launch && navigator.sendBeacon ) {
-		// Reports the click as WordPress.com's own badge does, since the bar stands in for it.
+	if ( launch && ! launch.hasAttribute( 'data-wpcom-preview-cta' ) && navigator.sendBeacon ) {
+		// Reports the click as WordPress.com's own badge does, for a WordPress.com whose script
+		// doesn't look inside the bar.
 		launch.addEventListener( 'click', function () {
 			var data = new FormData();
 			data.append( 'action', 'wpcom_preview_site_cta_clicked' );

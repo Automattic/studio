@@ -5,8 +5,9 @@
  *
  * @package WP_Studio
  *
- * @var string $href   Where "Build one like this" leads.
- * @var string $launch Where "Pick a plan & launch" leads, or '' for no such button.
+ * @var string $href Where "Build one like this" leads.
+ * @var array{url: string, new_tab: bool, counted: bool}|null $launch Where "Pick a plan & launch"
+ *      leads, or null for no such button. WordPress.com's own script counts its clicks when `counted`.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -23,7 +24,7 @@ $logo = '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" f
 		<div class="actions">
 			<a class="build" href="<?php echo esc_url( $href ); ?>" target="_blank" rel="noopener"><?php echo $logo; ?>Build one like this</a>
 			<?php if ( $launch ) : ?>
-				<a class="launch" href="<?php echo esc_url( $launch ); ?>">Pick a plan &amp; launch</a>
+				<a class="launch" href="<?php echo esc_url( $launch['url'] ); ?>"<?php echo $launch['new_tab'] ? ' target="_blank" rel="noopener"' : ''; ?><?php echo $launch['counted'] ? ' data-wpcom-preview-cta="badge" data-wpcom-preview-badge="' . esc_attr( WP_Studio\Preview\BADGE ) . '"' : ''; ?>>Pick a plan &amp; launch</a>
 			<?php endif; ?>
 		</div>
 		<button type="button" class="close" aria-label="Close">×</button>

@@ -20,6 +20,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useComposerAttachments, useFileDrop } from '@/data/use-composer-attachments';
 import { isImeComposing, isShortcut } from '@/lib/keyboard';
+import { closestRegionCorner, getRegionBounds, regionEditorPosition } from './region-position';
 import {
 	cancelAnnotationDiscard,
 	changeAnnotation,
@@ -31,6 +32,7 @@ import {
 	isAnnotationsBusy,
 	removeAnnotations,
 	setAnnotationsPreparing,
+	setRegionMarker,
 	stageAnnotations,
 	useSiteAnnotations,
 	type PreviewAnnotation,
@@ -42,6 +44,7 @@ import type { ComposerImageAttachment } from '@studio/agent/protocol/composer-at
 export interface AnnotationAnchor {
 	left: number;
 	top: number;
+	origin?: { left: number; top: number; scaleX?: number; scaleY?: number };
 }
 
 interface AnnotationOverlayProps {
@@ -225,7 +228,10 @@ function NoteEditor( {
 		const editor = editorNode;
 		const container = editor?.parentElement;
 		if ( ! editor || ! container ) return;
-		const measure = () => {
+		const regions = isRegion
+			? getRegionBounds( anchor.origin, note.documentRect, note.regions )
+			: [];
+		const markerPosition = () => {
 			const desiredLeft =
 				anchor.left + CORNER_OFFSET + editor.offsetWidth <= container.clientWidth - EDGE
 					? anchor.left + CORNER_OFFSET
@@ -243,6 +249,18 @@ function NoteEditor( {
 			const top = placeBelow
 				? anchor.top + markerOffset
 				: anchor.top - markerOffset - Math.min( height, maxHeight );
+			return { left, top, maxHeight };
+		};
+		const measure = () => {
+			const layout = regionEditorPosition( anchor, regions, editor, container ) ?? markerPosition();
+			if ( isRegion ) {
+				setRegionMarker(
+					siteId,
+					note.id,
+					closestRegionCorner( anchor.origin, regions, layout, editor, container )
+				);
+			}
+			const { left, top, maxHeight } = layout;
 			setPosition( ( old ) =>
 				old.left === left && old.top === top && old.maxHeight === maxHeight
 					? old
@@ -254,7 +272,7 @@ function NoteEditor( {
 		observer.observe( container );
 		observer.observe( editor );
 		return () => observer.disconnect();
-	}, [ anchor, editorNode ] );
+	}, [ anchor, editorNode, isRegion, note.id, note.documentRect, note.regions, siteId ] );
 
 	const hasContent = hasAnnotationContent( note );
 	const { data: preferences } = useUserPreferences();

@@ -519,6 +519,26 @@ describe( 'annotation inspector', () => {
 		}
 	);
 
+	it( 'keeps the region anchor stable when the marker moves to the corner nearest the editor', () => {
+		const events = mount();
+		vi.stubGlobal( 'scrollY', 80 );
+		const note = {
+			id: 'area',
+			kind: 'region',
+			url: location.href,
+			documentRect: { left: innerWidth - 100, top: 90, width: 100, height: 50 },
+			regionMarker: { left: innerWidth - 100, top: 140 },
+		};
+		publish( { active: true, editingId: note.id, notes: [ note ] } );
+		const root = document.getElementById( '__studio-inspector-host' )!.shadowRoot!;
+		const marker = root.querySelector( 'button' )!;
+		expect( marker ).toHaveStyle( { left: `${ innerWidth - 100 }px`, top: '60px' } );
+		expect( events().at( -1 ) ).toMatchObject( {
+			type: 'anchor',
+			anchor: { left: innerWidth, top: 10, origin: { top: -80 } },
+		} );
+	} );
+
 	it( 'keeps clicks as element picks despite small pointer movement', () => {
 		document.body.innerHTML = '<h1>Welcome</h1>';
 		const events = mount();

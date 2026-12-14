@@ -28,7 +28,7 @@ import {
 import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
 import { captureDesignSelection } from '../design-system-view/capture';
 import { getWebviewContentsId, type WebviewTag } from './preview-surface/webview';
-import type { usePreviewAnnotations } from './use-preview-annotations';
+import { toSurfaceAnchor, type usePreviewAnnotations } from './use-preview-annotations';
 import type { InspectorEvent } from '@studio/agent/protocol/inspector/page-script';
 
 export function useAnnotationTools( {
@@ -198,10 +198,16 @@ export function useAnnotationTools( {
 					const scaleY = box.height / selection.target.viewport.height;
 					id = onPick(
 						selection.target,
-						{
-							left: box.left + ( selection.rect.left + selection.rect.width ) * scaleX,
-							top: box.top + selection.rect.top * scaleY,
-						},
+						toSurfaceAnchor(
+							{
+								left: selection.rect.left + selection.rect.width,
+								top: selection.rect.top,
+								origin: { left: -selection.scroll.left, top: -selection.scroll.top },
+							},
+							box,
+							scaleX,
+							scaleY
+						),
 						{
 							images: [ { ...image, kind: 'image' } ],
 							...( selection.drawing ? { drawing: selection.drawing } : {} ),

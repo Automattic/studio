@@ -322,7 +322,15 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 		if (!el && !note.documentRect) return null;
 		if (note.kind === 'region') {
 			for (const { documentRect: rect } of note.regions ?? [note]) {
-				const point = markerAnchor({ left: rect.left + rect.width - scrollX, top: rect.top - scrollY }, 0);
+				const left = rect.left - scrollX;
+				const top = rect.top - scrollY;
+				if (left >= innerWidth || top >= innerHeight || left + rect.width <= 0 || top + rect.height <= 0) continue;
+				// The original corner can scroll out of view while the selection is still visible.
+				const right = left + rect.width;
+				const point = markerAnchor({ left: right, top }, 0)
+					|| markerAnchor({ left: right, top: top + rect.height }, 0)
+					|| markerAnchor({ left, top }, 0)
+					|| markerAnchor({ left, top: top + rect.height }, 0);
 				if (point) return { ...point, origin: { left: -scrollX, top: -scrollY } };
 			}
 			return null;

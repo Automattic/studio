@@ -160,8 +160,8 @@ describe( 'AnnotationOverlay', () => {
 	);
 
 	it.each( [
-		{ name: 'above a right-edge selection', width: 400, top: 100, height: 180, side: 'top' },
-		{ name: 'below a top-edge selection', width: 400, top: 5, height: 180, side: 'bottom' },
+		{ name: 'above a right-edge selection', width: 400, top: 140, height: 130, side: 'top' },
+		{ name: 'below a top-edge selection', width: 400, top: 5, height: 140, side: 'bottom' },
 		{ name: 'beside a full-height selection', width: 800, top: 0, height: 300, side: 'left' },
 		{
 			name: 'to the right of a full-height selection',
@@ -169,6 +169,14 @@ describe( 'AnnotationOverlay', () => {
 			top: 0,
 			height: 300,
 			side: 'right',
+		},
+		{
+			name: 'above a tall selection with inline thumbnails',
+			width: 400,
+			top: 90,
+			height: 185,
+			editorHeight: 104,
+			side: 'top',
 		},
 		{
 			name: 'above the selection as a long note grows',
@@ -180,7 +188,7 @@ describe( 'AnnotationOverlay', () => {
 		},
 	] )(
 		'places the editor $name in a scrolled, scaled preview',
-		async ( { width, top, height, side, editorHeight = 48 } ) => {
+		async ( { width, top, height, side, editorHeight = 104 } ) => {
 			const left = side === 'right' ? 0 : width - 230;
 			const dimensions = [
 				vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( width ),
@@ -215,6 +223,9 @@ describe( 'AnnotationOverlay', () => {
 				const y = parseFloat( editor.style.top );
 				const visibleHeight = Math.min( editorHeight, parseFloat( editor.style.maxHeight ) );
 				expect( visibleHeight ).toBeGreaterThanOrEqual( 48 );
+				if ( visibleHeight < 104 ) expect( editor ).toHaveAttribute( 'data-compact' );
+				else expect( editor ).not.toHaveAttribute( 'data-compact' );
+				expect( within( editor ).getByRole( 'textbox' ) ).toHaveFocus();
 				expect( x ).toBeGreaterThanOrEqual( 0 );
 				expect( x + 340 ).toBeLessThanOrEqual( width );
 				expect( y ).toBeGreaterThanOrEqual( 0 );

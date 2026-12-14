@@ -20,7 +20,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useComposerAttachments, useFileDrop } from '@/data/use-composer-attachments';
 import { isImeComposing, isShortcut } from '@/lib/keyboard';
-import { closestRegionCorner, getRegionBounds, regionEditorPosition } from './region-position';
+import {
+	closestRegionCorner,
+	getRegionBounds,
+	regionEditorPosition,
+	REGION_EDITOR_HEIGHT,
+} from './region-position';
 import {
 	cancelAnnotationDiscard,
 	changeAnnotation,
@@ -135,7 +140,7 @@ function NoteEditor( {
 	}, [ confirmingDiscard, shake ] );
 	const isConfirmingDiscard = Boolean( confirmingDiscard );
 	useLayoutEffect( () => {
-		textareaRef.current?.focus();
+		textareaRef.current?.focus( { preventScroll: true } );
 	}, [ isConfirmingDiscard, areaCount ] );
 	useLayoutEffect( () => {
 		const textarea = textareaRef.current;
@@ -288,6 +293,12 @@ function NoteEditor( {
 		<div
 			ref={ setEditorNode }
 			data-annotation-editor
+			data-compact={
+				( isRegion &&
+					position.maxHeight !== undefined &&
+					position.maxHeight < REGION_EDITOR_HEIGHT ) ||
+				undefined
+			}
 			role="group"
 			aria-label={ __( 'Annotation' ) }
 			className={ styles.editor }

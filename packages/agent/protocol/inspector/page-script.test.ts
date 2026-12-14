@@ -539,6 +539,26 @@ describe( 'annotation inspector', () => {
 		} );
 	} );
 
+	it( 'keeps the editor anchored until the entire selected region scrolls away', () => {
+		const events = mount();
+		const note = {
+			id: 'area',
+			kind: 'region',
+			url: location.href,
+			documentRect: { left: 35, top: 60, width: 210, height: 250 },
+		};
+		const update = () => publish( { active: true, editingId: note.id, notes: [ note ] } );
+		vi.stubGlobal( 'scrollY', 95 );
+		update();
+		expect( events().at( -1 ) ).toMatchObject( {
+			type: 'anchor',
+			anchor: { left: 245, top: 215, origin: { top: -95 } },
+		} );
+		vi.stubGlobal( 'scrollY', 310 );
+		update();
+		expect( events().at( -1 ) ).toMatchObject( { type: 'anchor', anchor: null } );
+	} );
+
 	it( 'keeps clicks as element picks despite small pointer movement', () => {
 		document.body.innerHTML = '<h1>Welcome</h1>';
 		const events = mount();

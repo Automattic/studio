@@ -21,6 +21,8 @@ const GAP = 8;
 const MARKER_RADIUS = 16;
 const MARKER_CLEARANCE = 22;
 const SINGLE_LINE_HEIGHT = 48;
+// One row of 48px thumbnails plus its top inset and the composer.
+export const REGION_EDITOR_HEIGHT = 56 + SINGLE_LINE_HEIGHT;
 
 export function closestRegionCorner(
 	origin: AnnotationAnchor[ 'origin' ],
@@ -110,9 +112,10 @@ function findEditorGap(
 		let start = GAP;
 		const considerGap = ( end: number ) => {
 			const maxHeight = end - start;
-			const visible = Math.min( height, maxHeight );
+			// Keep the same gap preference when thumbnails move inline.
+			const visible = Math.min( Math.max( REGION_EDITOR_HEIGHT, height ), maxHeight );
 			if ( visible < SINGLE_LINE_HEIGHT ) return;
-			const top = Math.max( start, Math.min( anchor.top, end - visible ) );
+			const top = Math.max( start, Math.min( anchor.top, end - Math.min( height, maxHeight ) ) );
 			const distance = Math.hypot(
 				Math.max( left - anchor.left, anchor.left - left - width, 0 ),
 				Math.max( top - anchor.top, anchor.top - top - visible, 0 )

@@ -909,19 +909,12 @@ export function createIpcConnector(): Connector {
 			ipcApi.openLocalPath( logPath );
 		},
 
-		async connectLiveSite( remoteSite, onConnecting ) {
-			const unsubscribe = ipcListener.subscribe(
+		connectLiveSite: ( remoteSite ) => ipcApi.connectLiveSite( remoteSite ),
+		onLiveSiteConnecting: ( listener ) =>
+			ipcListener.subscribe(
 				'live-site-connecting',
-				( _event: unknown, payload: { remoteSite: string } ) => {
-					if ( payload.remoteSite === remoteSite ) onConnecting();
-				}
-			);
-			try {
-				return Boolean( await ipcApi.connectLiveSite( remoteSite ) );
-			} finally {
-				unsubscribe();
-			}
-		},
+				( _event: unknown, payload: { remoteSite: string } ) => listener( payload.remoteSite )
+			),
 		prefetchBlueprintPackages( blueprint ) {
 			ipcApi.prefetchBlueprintPackages( blueprint );
 		},

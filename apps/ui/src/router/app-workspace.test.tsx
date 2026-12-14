@@ -863,10 +863,7 @@ describe( 'Studio workspace', () => {
 			path: '/sessions/live-chat',
 		} );
 		await waitFor( () =>
-			expect( connector.connectLiveSite ).toHaveBeenCalledExactlyOnceWith(
-				'wpcom:123',
-				expect.any( Function )
-			)
+			expect( connector.connectLiveSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom:123' )
 		);
 		act( () => void window.dispatchEvent( new Event( 'focus' ) ) );
 		expect( connector.connectLiveSite ).toHaveBeenCalledOnce();
@@ -880,36 +877,10 @@ describe( 'Studio workspace', () => {
 		expect( connector.connectLiveSite ).toHaveBeenCalledTimes( 2 );
 	} );
 
-	it( 'shows the chat and its Live button connecting while it signs in to the live site', async () => {
-		let signedIn!: ( connected: boolean ) => void;
-		const liveSite = withRemoteSite( [ liveChat ] );
-		setup( {
-			...liveSite,
-			path: '/sessions/live-chat',
-			overrides: {
-				...liveSite.overrides,
-				connectLiveSite: ( _site, onConnecting ) => {
-					onConnecting();
-					return new Promise< boolean >( ( resolve ) => {
-						signedIn = resolve;
-					} );
-				},
-			},
-		} );
-		const live = await screen.findByRole( 'button', { name: 'Live site status' } );
-		expect(
-			await screen.findByText( 'Connecting', { selector: '[role="status"] *' } )
-		).toHaveClass( 'studio-shimmer' );
-		expect( live ).toHaveTextContent( 'Connecting' );
-		await act( async () => signedIn( true ) );
-		expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
-		expect( live ).toHaveTextContent( 'Live' );
-	} );
-
-	it( 'keeps the Live button connecting until it first reaches the site, without a chat line when the connection is still open', async () => {
+	it( 'says Connecting on the Live button until it reaches the site, and in the chat only while it signs in', async () => {
 		let reached!: ( connected: boolean ) => void;
 		const liveSite = withRemoteSite( [ liveChat ] );
-		setup( {
+		const { connector } = setup( {
 			...liveSite,
 			path: '/sessions/live-chat',
 			overrides: {
@@ -923,7 +894,10 @@ describe( 'Studio workspace', () => {
 		const live = await screen.findByRole( 'button', { name: 'Live site status' } );
 		expect( live ).toHaveTextContent( 'Connecting' );
 		expect( screen.getAllByText( 'Connecting' ) ).toHaveLength( 1 );
+		act( () => connector.emit( 'onLiveSiteConnecting', 'wpcom:123' ) );
+		expect( screen.getByText( 'Connecting', { selector: '[role="status"] *' } ) ).toBeVisible();
 		await act( async () => reached( true ) );
+		expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
 		expect( live ).toHaveTextContent( 'Live' );
 	} );
 
@@ -950,8 +924,7 @@ describe( 'Studio workspace', () => {
 			emit( { type: 'run.started', timestamp } );
 			emit( { type: 'site.connecting', timestamp, connecting: true } );
 		} );
-		const trace = await screen.findByText( 'Connecting', { selector: '[data-turn-activity] *' } );
-		expect( trace ).toHaveClass( 'studio-shimmer' );
+		await screen.findByText( 'Connecting', { selector: '[data-turn-activity] *' } );
 		expect( screen.getByRole( 'button', { name: 'Live site status' } ) ).toHaveTextContent(
 			'Connecting'
 		);

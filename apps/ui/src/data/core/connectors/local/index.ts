@@ -1255,23 +1255,19 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			await api( `/sites/${ encodeURIComponent( siteId ) }/debug-log/open`, { method: 'POST' } );
 		},
 
-		async connectLiveSite( remoteSite, onConnecting ) {
+		async connectLiveSite( remoteSite ) {
 			if ( ! canConnectLiveSites ) {
 				return false;
 			}
-			const listener = ( site: string ) => {
-				if ( site === remoteSite ) onConnecting();
-			};
+			const { connected } = await api< { connected: boolean } >( '/live-sites/connect', {
+				method: 'POST',
+				body: JSON.stringify( { remoteSite } ),
+			} );
+			return connected;
+		},
+		onLiveSiteConnecting( listener ) {
 			liveSiteConnectingListeners.add( listener );
-			try {
-				const { connected } = await api< { connected: boolean } >( '/live-sites/connect', {
-					method: 'POST',
-					body: JSON.stringify( { remoteSite } ),
-				} );
-				return connected;
-			} finally {
-				liveSiteConnectingListeners.delete( listener );
-			}
+			return () => liveSiteConnectingListeners.delete( listener );
 		},
 
 		prefetchBlueprintPackages( blueprint ) {

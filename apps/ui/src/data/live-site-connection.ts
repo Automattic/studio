@@ -64,12 +64,14 @@ export function useConnectLiveSite( remoteSite: string | undefined, hasActiveRun
 		// than turning from Live to Connecting and back.
 		const endCheck = connected.has( remoteSite ) ? undefined : begin( checking, remoteSite );
 		let endSignIn: ( () => void ) | undefined;
-		void connectLiveSite( remoteSite, () => {
-			endSignIn ??= begin( signingIn, remoteSite );
-		} )
+		const stopListening = connector.onLiveSiteConnecting?.( ( site ) => {
+			if ( site === remoteSite ) endSignIn ??= begin( signingIn, remoteSite );
+		} );
+		void connectLiveSite( remoteSite )
 			.then( ( reached ) => reached && connected.add( remoteSite ) )
 			.catch( () => undefined )
 			.finally( () => {
+				stopListening?.();
 				endCheck?.();
 				endSignIn?.();
 			} );

@@ -1,11 +1,13 @@
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { LiveAgentRuns } from './agent/runs';
 import { readSavedImage } from './agent/platform';
 import { LiveChats, type ChatSite } from './chats';
+import { previewSignInUrl } from './preview';
+import { openSite, type WpCliAsset } from './ssh';
 import type { LiveSignIn } from './auth';
-import type { WpCliAsset } from './ssh';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
-import type { AiSessionMetadata } from '@studio/agent/protocol/sessions/types';
+import type { AiSessionMetadata, LoadedAiSession } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { AiModelId, ProviderId } from '@studio/providers';
 
@@ -17,6 +19,13 @@ export type LiveBackendEvent =
 
 export interface LiveBackendOptions {
 	wpCli: WpCliAsset;
+}
+
+// A turn is open from its prompt until the entry that closes it.
+function turnLeftOpen( entries: LoadedAiSession[ 'entries' ] ) {
+	const last = ( type: 'studio.turn_closed' | 'studio.user_prompt' ) =>
+		entries.map( ( entry ) => isStudioCustomEntryOfType( entry, type ) ).lastIndexOf( true );
+	return last( 'studio.user_prompt' ) > last( 'studio.turn_closed' );
 }
 
 const REFRESH_MS = 10_000;
@@ -37,6 +46,7 @@ export function createLiveBackend(
 		emit( { type: 'agent', event } )
 	);
 	let signedIn = false;
+	let token: string | undefined;
 	let timer: ReturnType< typeof setTimeout > | undefined;
 
 	const refresh = async () => {
@@ -53,10 +63,39 @@ export function createLiveBackend(
 		async setSignIn( signIn: LiveSignIn | null ) {
 			runs.setSignIn( signIn );
 			signedIn = !! signIn;
+			token = signIn?.token;
 			await refresh();
 		},
+		// The address that signs the app's preview in to a site, or null when its plan has no SSH.
+		async signInPreview( site: { id: number; url: string }, origin: string ) {
+			if ( ! token ) {
+				throw new Error( 'Log in to WordPress.com first.' );
+			}
+			const access = await openSite( token, site, options.wpCli );
+			if ( ! access ) {
+				return null;
+			}
+			try {
+				return await previewSignInUrl( access, origin );
+			} finally {
+				await access.close();
+			}
+		},
 		getSessions: () => chats.list(),
-		getSession: ( sessionId: string ) => chats.load( sessionId ),
+		async getSession( sessionId: string ) {
+			const loaded = await chats.load( sessionId );
+			const running = ( await runs.getActiveRuns() ).some( ( run ) => run.sessionId === sessionId );
+			if (
+				running ||
+				! turnLeftOpen( loaded.entries ) ||
+				( await chats.runningElsewhere( sessionId ) )
+			) {
+				return loaded;
+			}
+			// Its runner is gone, with the browser that had it: the turn shows as stopped.
+			await chats.appendCustom( sessionId, 'studio.turn_closed', { status: 'interrupted' } );
+			return chats.load( sessionId );
+		},
 		createSession: ( site?: ChatSite ) => runs.createSession( site ),
 		updateSessionMetadata: ( sessionId: string, patch: AiSessionMetadata ) =>
 			chats.updateMetadata( sessionId, patch ),

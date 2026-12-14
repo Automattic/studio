@@ -15,12 +15,14 @@
 		".": "./src/index.ts"
 	},
 	"scripts": {
+		"build:starter": "esbuild scripts/build-starter.ts --bundle --platform=node --format=esm --outfile=dist/build-starter.mjs --tsconfig=../cli/tsconfig.json --external:fsevents --external:@napi-rs/* --log-level=error --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire( import.meta.url );\" && node dist/build-starter.mjs",
 		"test": "vitest run",
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"devDependencies": {
 		"@studio/agent": "file:../../packages/agent",
 		"@studio/common": "file:../../packages/common",
-		"@studio/providers": "file:../../packages/providers"
+		"@studio/providers": "file:../../packages/providers",
+		"esbuild": "^0.28.0"
 	}
 }

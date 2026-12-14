@@ -74,6 +74,7 @@ import { usePreviewCapture } from './use-preview-capture';
 import { usePreviewOpenTracks } from './use-preview-open-tracks';
 import { usePreviewScreenshot } from './use-preview-screenshot';
 import { useTabThumbnail } from './use-tab-thumbnail';
+import { LivePreviewGate } from './live-preview-gate';
 import { usePreviewSurfaces } from './use-preview-surfaces';
 import type { SiteDetails } from '@/data/core';
 import type { InspectorEvent } from '@studio/agent/protocol/inspector/page-script';
@@ -648,39 +649,41 @@ function SitePreviewContent( {
 											onLoad={ ( url, guestId ) => handleSurfaceLoad( key, url, guestId ) }
 										/>
 									) : (
-										<FrameSurface
-											onOpenLinkInTab={
-												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
-											}
-											key={ frameKey }
-											src={ frameSrc }
-											title={ getSiteDisplayName( site.name ) }
-											browserCommand={ surface.browserCommand }
-											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
-											onAdminBarVisibilityChange={
-												key === 'site' && ! live
-													? ( adminBarVisible ) => patchSurface( key, { adminBarVisible } )
-													: undefined
-											}
-											onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
-											onLoadingChange={ ( loading ) => {
-												patchSurface( key, { browser: { ...surface.browser, loading } } );
-											} }
-											onLoad={ () => {
-												setLoadedFrames( ( frames ) => ( { ...frames, [ key ]: frameKey } ) );
-											} }
-											onSettle={ ( url, title, failed ) => {
-												if ( ! failed ) {
-													handleSurfaceLoad( key, url ?? frameSrc );
+										<LivePreviewGate siteId={ site.id } live={ live }>
+											<FrameSurface
+												onOpenLinkInTab={
+													! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
 												}
-												handleSurfaceBrowserState( key, {
-													...EMPTY_BROWSER_STATE,
-													url: live && ! failed ? url : null,
-													title,
-													failed,
-												} );
-											} }
-										/>
+												key={ frameKey }
+												src={ frameSrc }
+												title={ getSiteDisplayName( site.name ) }
+												browserCommand={ surface.browserCommand }
+												onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
+												onAdminBarVisibilityChange={
+													key === 'site' && ! live
+														? ( adminBarVisible ) => patchSurface( key, { adminBarVisible } )
+														: undefined
+												}
+												onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
+												onLoadingChange={ ( loading ) => {
+													patchSurface( key, { browser: { ...surface.browser, loading } } );
+												} }
+												onLoad={ () => {
+													setLoadedFrames( ( frames ) => ( { ...frames, [ key ]: frameKey } ) );
+												} }
+												onSettle={ ( url, title, failed ) => {
+													if ( ! failed ) {
+														handleSurfaceLoad( key, url ?? frameSrc );
+													}
+													handleSurfaceBrowserState( key, {
+														...EMPTY_BROWSER_STATE,
+														url: live && ! failed ? url : null,
+														title,
+														failed,
+													} );
+												} }
+											/>
+										</LivePreviewGate>
 									) }
 									{ surface.browser.failed ? (
 										<PreviewLoadFailed onRetry={ () => sendSurfaceCommand( key, 'reload' ) } />

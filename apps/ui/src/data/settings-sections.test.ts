@@ -20,6 +20,21 @@ describe( 'getSections', () => {
 		).toContain( 'site-skills' );
 	} );
 
+	it( 'leaves out hosting, previews and other providers where the host has no local sites', () => {
+		const sections = ( localSites: boolean ) => getSections( 'studio', { localSites } );
+		const ids = ( localSites: boolean ) => sections( localSites ).map( ( section ) => section.id );
+		const models = ( localSites: boolean ) =>
+			sections( localSites )
+				.find( ( section ) => section.id === 'providers' )!
+				.settings.map( ( entry ) => entry.id );
+		expect( ids( true ) ).toEqual( expect.arrayContaining( [ 'hosting', 'sharing' ] ) );
+		expect( ids( false ) ).not.toEqual( expect.arrayContaining( [ 'hosting' ] ) );
+		expect( ids( false ) ).not.toContain( 'sharing' );
+		expect( ids( false ) ).toEqual( expect.arrayContaining( [ 'providers', 'usage', 'skills' ] ) );
+		expect( models( true ) ).toContain( 'anthropic-provider' );
+		expect( models( false ).filter( ( id ) => id?.endsWith( '-provider' ) ) ).toEqual( [] );
+	} );
+
 	it( 'leaves out the local app settings away from the computer the sites run on', () => {
 		const localApps = [ 'code-editor', 'browser', 'terminal', 'default-directory' ];
 		const settingIds = ( localMachine: boolean ) =>

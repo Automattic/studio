@@ -261,6 +261,7 @@ export function getSettingCommands( {
 	sessionConfirmations,
 	chatArchivePreference,
 	localMachine,
+	localSites,
 	loopbackSignIn,
 	globalSkills,
 	checkpoints,
@@ -275,6 +276,7 @@ export function getSettingCommands( {
 	sessionConfirmations?: boolean;
 	chatArchivePreference?: boolean;
 	localMachine?: boolean;
+	localSites?: boolean;
 	loopbackSignIn?: boolean;
 	globalSkills?: boolean;
 	checkpoints?: boolean;
@@ -292,6 +294,7 @@ export function getSettingCommands( {
 		sessionConfirmations,
 		chatArchivePreference,
 		localMachine,
+		localSites,
 		loopbackSignIn,
 		globalSkills,
 		checkpoints,

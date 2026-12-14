@@ -16,6 +16,7 @@ import {
 	AGENT_INSTRUCTIONS,
 	AGENT_INSTRUCTIONS_ENABLED,
 	connectLiveBackend,
+	warnBeforeLastTabCloses,
 	createSite,
 	listSites,
 	onSignInChanged,
@@ -33,7 +34,13 @@ import {
 	type StoredSkill,
 	type WpCliAsset,
 } from '@studio/live';
-import { formatRemoteSite, getProvider, parseRemoteSite, PROVIDER_IDS } from '@studio/providers';
+import {
+	formatRemoteSite,
+	getProvider,
+	getProviderSites,
+	parseRemoteSite,
+	PROVIDER_IDS,
+} from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { menuShortcuts } from '../browser-tab';
 import { UnsupportedError } from '../unsupported-error';
@@ -79,6 +86,8 @@ const none = () => () => {};
  */
 export function createLiveConnector( { assets }: LiveConnectorOptions ): Connector {
 	const agentListeners = new Set< ( event: AgentRunEvent ) => void >();
+	// The runs of this browser's agent, which ends with the app's last tab.
+	const running = new Set< string >();
 	const changeListeners = new Set< () => void >();
 	const authListeners = new Set< () => void >();
 	let backend: LiveBackend;
@@ -151,12 +160,22 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		async init() {
 			backend = await connectLiveBackend( { wpCli: assets.wpCli }, ( event ) => {
 				if ( event.type === 'agent' ) {
+					const { type } = event.event.event;
+					if ( type === 'run.started' ) {
+						running.add( event.event.runId );
+					} else if ( type === 'run.exited' || type === 'run.interrupted' ) {
+						running.delete( event.event.runId );
+					}
 					agentListeners.forEach( ( listener ) => listener( event.event ) );
 				} else {
 					changeListeners.forEach( ( listener ) => listener() );
 				}
 			} );
 			await backend.setSignIn( readSignIn() );
+			for ( const run of await backend.getActiveRuns() ) {
+				running.add( run.runId );
+			}
+			warnBeforeLastTabCloses( () => running.size > 0 );
 			onSignInChanged( () => {
 				void backend.setSignIn( readSignIn() );
 				authListeners.forEach( ( listener ) => listener() );
@@ -215,6 +234,14 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			if ( site ) {
 				await removeSite( token(), site );
 			}
+		},
+		async signInLivePreview( siteId ) {
+			const site = findSite( siteId );
+			// Only a site with hosting features has the server access that signs the preview in.
+			if ( ! site || site.preview?.expired || getProviderSites( 'wpcom' ).liveIssue?.( site ) ) {
+				return null;
+			}
+			return backend.signInPreview( { id: site.id, url: site.url }, location.origin );
 		},
 		deleteSite: local( 'deleteSite' ),
 		copySite: local( 'copySite' ),

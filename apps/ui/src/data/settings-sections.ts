@@ -762,10 +762,24 @@ const LOCAL_MACHINE_IDS = new Set( [
 
 const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
 
+// Sections and settings for sites on a computer and the accounts Studio keeps for them, which a
+// host with no local sites doesn't have: its sites are WordPress.com's, and so is its AI.
+const LOCAL_SITES_IDS = new Set( [
+	'hosting',
+	'sharing',
+	'default-provider',
+	'default-image-provider',
+	AVAILABLE_MODEL_PROVIDERS,
+	'chatgpt-provider',
+	'grok-provider',
+	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
+] );
+
 export interface SectionCapabilities {
 	signedIn?: boolean;
 	hasAiModels?: boolean;
 	localMachine?: boolean;
+	localSites?: boolean;
 	loopbackSignIn?: boolean;
 	// The host keeps the user's skills for all sites.
 	globalSkills?: boolean;
@@ -781,6 +795,7 @@ export function getSections(
 		signedIn = true,
 		hasAiModels = true,
 		localMachine = true,
+		localSites = true,
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
@@ -792,6 +807,7 @@ export function getSections(
 	if (
 		hasAiModels &&
 		localMachine &&
+		localSites &&
 		loopbackSignIn &&
 		globalSkills &&
 		checkpoints &&
@@ -802,6 +818,7 @@ export function getSections(
 	}
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
+		( localSites || ! LOCAL_SITES_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
 		( sessionConfirmations || id !== 'site-confirmations' ) &&

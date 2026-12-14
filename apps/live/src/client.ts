@@ -33,3 +33,27 @@ export function connectLiveBackend(
 		worker.port.postMessage( { options } );
 	} );
 }
+
+const TAB_LOCK = 'studio-live:tab';
+
+/**
+ * Asks before the last of the app's tabs closes while `running()`: the agent runs in the worker
+ * those tabs share, which ends with them, and its turn would stop. Each tab holds a shared lock,
+ * so their count is the lock's holders.
+ */
+export function warnBeforeLastTabCloses( running: () => boolean ) {
+	let tabs = 1;
+	if ( navigator.locks ) {
+		void navigator.locks.request( TAB_LOCK, { mode: 'shared' }, () => new Promise( () => {} ) );
+		const count = async () => {
+			const { held = [] } = await navigator.locks.query();
+			tabs = held.filter( ( lock ) => lock.name === TAB_LOCK ).length;
+		};
+		setInterval( () => void count(), 2000 );
+	}
+	window.addEventListener( 'beforeunload', ( event ) => {
+		if ( tabs <= 1 && running() ) {
+			event.preventDefault();
+		}
+	} );
+}

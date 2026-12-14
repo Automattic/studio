@@ -6,12 +6,19 @@ import { getAvailablePorts } from './worker-ports';
 import type { ChildProcess } from 'node:child_process';
 
 const STOP_TIMEOUT_MS = 5000;
+const STOPPED_MESSAGE = 'The PHP worker pool stopped';
 
 type Worker = {
-	requests: number;
+	busy: boolean;
 	port?: number;
 	child?: ChildProcess;
 	ready?: Promise< number >;
+};
+
+type Waiter = {
+	primary: boolean;
+	assign: ( worker: Worker ) => void;
+	reject: ( error: Error ) => void;
 };
 
 export class PhpWorkerPool {
@@ -23,6 +30,8 @@ export class PhpWorkerPool {
 	private retiring?: Promise< void >;
 	private readonly reservedPorts = new Set< number >();
 	private idleEnabled = false;
+	// A PHP worker answers one request at a time, so requests wait here, not on a busy worker.
+	private readonly waiting: Waiter[] = [];
 
 	constructor(
 		count: number,
@@ -31,7 +40,7 @@ export class PhpWorkerPool {
 		private readonly logError: typeof console.error,
 		private readonly onCrash: ( index: number, code: number | null, signal: string | null ) => void
 	) {
-		this.workers = Array.from( { length: count }, () => ( { requests: 0 } ) );
+		this.workers = Array.from( { length: count }, () => ( { busy: false } ) );
 		this.surplusWorkers = this.workers.slice( 1 );
 	}
 
@@ -74,27 +83,55 @@ export class PhpWorkerPool {
 	}
 
 	acquire( primary: boolean ): { ready: Promise< number >; release: () => void } {
-		const worker = primary
-			? this.workers[ 0 ]
-			: this.workers.reduce( ( best, next ) =>
-					next.requests < best.requests ||
-					( next.requests === best.requests && next.ready && ! best.ready )
-						? next
-						: best
-			  );
-		worker.requests++;
 		clearTimeout( this.idleTimer );
-		let released = false;
+		let held: Worker | undefined;
+		let waiter: Waiter | undefined;
+		const claim = ( worker: Worker ) => {
+			worker.busy = true;
+			held = worker;
+			return worker;
+		};
+		const candidates = primary ? this.workers.slice( 0, 1 ) : this.workers;
+		const idle =
+			candidates.find( ( worker ) => ! worker.busy && worker.ready ) ??
+			candidates.find( ( worker ) => ! worker.busy );
+		let assigned: Promise< Worker >;
+		if ( this.controller.signal.aborted ) {
+			assigned = Promise.reject( new Error( STOPPED_MESSAGE ) );
+		} else if ( idle ) {
+			assigned = Promise.resolve( claim( idle ) );
+		} else {
+			assigned = new Promise( ( resolve, reject ) => {
+				waiter = { primary, assign: ( worker ) => resolve( claim( worker ) ), reject };
+				this.waiting.push( waiter );
+			} );
+		}
 		return {
-			ready: this.startWorker( worker ),
+			ready: assigned.then( ( worker ) => this.startWorker( worker ) ),
 			release: () => {
-				if ( ! released ) {
-					released = true;
-					worker.requests--;
-					this.noteActivity();
+				const worker = held;
+				held = undefined;
+				if ( worker ) {
+					this.free( worker );
+				} else if ( waiter ) {
+					const index = this.waiting.indexOf( waiter );
+					if ( index !== -1 ) {
+						this.waiting.splice( index, 1 );
+					}
 				}
+				this.noteActivity();
 			},
 		};
+	}
+
+	private free( worker: Worker ): void {
+		worker.busy = false;
+		const index = this.waiting.findIndex(
+			( waiter ) => ! waiter.primary || worker === this.workers[ 0 ]
+		);
+		if ( index !== -1 ) {
+			this.waiting.splice( index, 1 )[ 0 ].assign( worker );
+		}
 	}
 
 	enableIdleTimeout(): void {
@@ -107,7 +144,7 @@ export class PhpWorkerPool {
 		if (
 			! this.idleEnabled ||
 			this.controller.signal.aborted ||
-			this.workers.some( ( worker ) => worker.requests > 0 ) ||
+			this.workers.some( ( worker ) => worker.busy ) ||
 			! this.surplusWorkers.some( ( worker ) => worker.child )
 		) {
 			return;
@@ -147,6 +184,9 @@ export class PhpWorkerPool {
 	async stop(): Promise< void > {
 		clearTimeout( this.idleTimer );
 		this.controller.abort();
+		for ( const waiter of this.waiting.splice( 0 ) ) {
+			waiter.reject( new Error( STOPPED_MESSAGE ) );
+		}
 		this.retireWorkers( this.workers );
 		await this.retiring;
 	}

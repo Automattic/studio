@@ -1406,6 +1406,9 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				body: JSON.stringify( tourProgressPatch( patch ) ),
 			} );
 		},
+		onShowWhatsNew() {
+			return () => {};
+		},
 		onReplayTour() {
 			// No application menu in a browser tab.
 			return () => {};

@@ -365,6 +365,12 @@ async function getAppMenu( mainWindow: BrowserWindow | null ) {
 					},
 				},
 				{
+					label: __( 'What’s New' ),
+					click: () => {
+						void sendIpcEventToRenderer( 'show-whats-new' );
+					},
+				},
+				{
 					label: __( 'Take a tour' ),
 					click: async () => {
 						void sendIpcEventToRenderer( 'replay-tour' );

@@ -14,3 +14,4 @@ export { SessionHeader } from './session-view/session-header';
 export { getSessionTitle } from './session-view/session-chat-actions';
 export { SiteWorkspace } from './site-workspace';
 export { useTextContextMenu } from './use-text-context-menu';
+export { ChatPreview } from './chat-preview';

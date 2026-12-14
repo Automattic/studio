@@ -13,7 +13,9 @@ function findBug( error: unknown ): Error | undefined {
 	) {
 		const isBug =
 			error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError;
-		if ( isBug && ! isNetworkError( error ) ) {
+		// `fetch()` also throws a `TypeError` when the connection is lost while it reads the response.
+		const isLostConnection = isNetworkError( error ) || error.message === 'terminated';
+		if ( isBug && ! isLostConnection ) {
 			return error;
 		}
 	}

@@ -27,6 +27,8 @@ async function initSentry() {
 			tags: { surface: 'cli', distribution: __IS_PACKAGED_FOR_NPM__ ? 'npm' : 'app' },
 			user: sentryUserId ? { id: sentryUserId } : undefined,
 		},
+		// A command that keeps running would add what it logs and the URLs it requests to its later reports.
+		maxBreadcrumbs: 0,
 		// Its module-load hooks only serve tracing, which the CLI doesn't use.
 		enableRuntimeChannelInjection: false,
 		// Bootstrap handles crashes. A session per process would count every command as a session.
@@ -50,9 +52,13 @@ interface ErrorOrigin {
 }
 
 // A W3C `traceparent` as Sentry's `sentry-trace`: the trace, the parent span, and whether it
-// is sampled. `sentryTraceFromTraceparent` does this from @sentry/core 11.23.
+// is sampled. `sentryTraceFromTraceparent` does this from @sentry/core 11.23. The format has no
+// version `ff`, and no trace or span whose id is all zeros.
 function toSentryTrace( traceparent?: string ): string | undefined {
-	const match = /^[\da-f]{2}-([\da-f]{32})-([\da-f]{16})-([\da-f]{2})$/.exec( traceparent ?? '' );
+	const match =
+		/^(?!ff)[\da-f]{2}-(?!0{32})([\da-f]{32})-(?!0{16})([\da-f]{16})-([\da-f]{2})$/.exec(
+			traceparent ?? ''
+		);
 	return match ? `${ match[ 1 ] }-${ match[ 2 ] }-${ parseInt( match[ 3 ], 16 ) & 1 }` : undefined;
 }
 

@@ -5,7 +5,7 @@ import { getPhpBinaryPath, markPhpBinaryUsed } from 'cli/lib/dependency-manageme
 import { getDefaultPhpArgs } from 'cli/lib/native-php/config';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
-type ErrorLogger = (...args: Parameters<typeof console.error>) => void;
+type ErrorLogger = ( ...args: Parameters< typeof console.error > ) => void;
 
 // The tail, because PHP reports the fatal last, and capped so a chatty process (the Blueprint
 // runner emits a progress line per step) can't grow the buffer without bound.
@@ -19,15 +19,15 @@ export class PhpCommandError extends Error {
 		readonly stdout: string,
 		readonly stderr: string
 	) {
-		super(message);
+		super( message );
 		this.name = 'PhpCommandError';
 	}
 }
 
-function appendBounded(buffer: string, chunk: string): string {
+function appendBounded( buffer: string, chunk: string ): string {
 	const combined = buffer + chunk;
 	return combined.length > MAX_CAPTURED_OUTPUT_CHARS
-		? combined.slice(combined.length - MAX_CAPTURED_OUTPUT_CHARS)
+		? combined.slice( combined.length - MAX_CAPTURED_OUTPUT_CHARS )
 		: combined;
 }
 
@@ -37,7 +37,7 @@ export const DETACH_FOR_GROUP_KILL = process.platform !== 'win32';
 
 // Every PHP process spawned through `spawnPhpProcess` that hasn't exited, so shutdown can reap
 // in-flight children (mid-startup workers, install/blueprint subprocesses) callers don't track.
-const livePhpProcesses = new Set<ChildProcess>();
+const livePhpProcesses = new Set< ChildProcess >();
 
 type BasePhpOptions = {
 	autoPrependFile?: string;
@@ -58,24 +58,24 @@ type RunPhpCommandOptions = BasePhpOptions & {
 	mode?: 'pipe' | 'no-pipe' | 'capture';
 };
 
-function formatCommandOutputTail(label: string, output: string): string | undefined {
+function formatCommandOutputTail( label: string, output: string ): string | undefined {
 	const trimmedOutput = output.trim();
-	if (!trimmedOutput) {
+	if ( ! trimmedOutput ) {
 		return undefined;
 	}
 
 	const maxLength = 4_000;
 	const tail =
 		trimmedOutput.length > maxLength
-			? trimmedOutput.slice(trimmedOutput.length - maxLength)
+			? trimmedOutput.slice( trimmedOutput.length - maxLength )
 			: trimmedOutput;
-	return `${label}:\n${tail}`;
+	return `${ label }:\n${ tail }`;
 }
 
 // Studio runs WP-CLI on sites it manages, so it skips WP-CLI's root check like the Playground
 // runtime did; otherwise every WP-CLI call fails when Studio runs as root (Docker, Linux CI).
-export function getPhpChildEnv(env?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-	return withoutOversizedEnvValues({ ...process.env, WP_CLI_ALLOW_ROOT: '1', ...env });
+export function getPhpChildEnv( env?: NodeJS.ProcessEnv ): NodeJS.ProcessEnv {
+	return withoutOversizedEnvValues( { ...process.env, WP_CLI_ALLOW_ROOT: '1', ...env } );
 }
 
 export function spawnPhpProcess(
@@ -94,32 +94,32 @@ export function spawnPhpProcess(
 		emailDirectory,
 	}: SpawnPhpProcessOptions
 ): ChildProcess {
-	const defaultArgs = getDefaultPhpArgs(phpVersion, {
+	const defaultArgs = getDefaultPhpArgs( phpVersion, {
 		disallowRiskyFunctions,
 		enableXdebug,
 		autoPrependFile,
 		workerIndex,
 		emailDirectory,
-	});
-	const phpArgs = [...defaultArgs, ...args];
+	} );
+	const phpArgs = [ ...defaultArgs, ...args ];
 	// Server workers respawn long after the site started, so this keeps their build too.
-	markPhpBinaryUsed(phpVersion);
-	const phpScriptProcess = spawn(getPhpBinaryPath(phpVersion), phpArgs, {
+	markPhpBinaryUsed( phpVersion );
+	const phpScriptProcess = spawn( getPhpBinaryPath( phpVersion ), phpArgs, {
 		cwd: siteFolder,
-		env: getPhpChildEnv(env),
-		stdio: ['ignore', 'pipe', 'pipe'],
+		env: getPhpChildEnv( env ),
+		stdio: [ 'ignore', 'pipe', 'pipe' ],
 		signal,
 		detached,
-	});
+	} );
 
 	// Track from the instant of spawn so shutdown can reap this child even before callers
 	// store it in their own state. Deregister on exit to keep the set live.
-	livePhpProcesses.add(phpScriptProcess);
-	phpScriptProcess.once('exit', () => livePhpProcesses.delete(phpScriptProcess));
+	livePhpProcesses.add( phpScriptProcess );
+	phpScriptProcess.once( 'exit', () => livePhpProcesses.delete( phpScriptProcess ) );
 
-	if (mode === 'pipe') {
-		phpScriptProcess.stdout?.pipe(process.stdout, { end: false });
-		phpScriptProcess.stderr?.pipe(process.stderr, { end: false });
+	if ( mode === 'pipe' ) {
+		phpScriptProcess.stdout?.pipe( process.stdout, { end: false } );
+		phpScriptProcess.stderr?.pipe( process.stderr, { end: false } );
 	}
 
 	return phpScriptProcess;
@@ -128,12 +128,12 @@ export function spawnPhpProcess(
 // Force-kill every tracked PHP process so none outlives the wrapper. Tree-kills because on Windows
 // TerminateProcess doesn't cascade — a worker's subprocess would survive and keep DLLs locked.
 export function killAllLivePhpProcesses(): void {
-	for (const child of livePhpProcesses) {
+	for ( const child of livePhpProcesses ) {
 		try {
 			// Detach the unexpected-exit listener so the imminent kill is not logged as a crash.
-			child.removeAllListeners('exit');
-			if (child.exitCode === null && child.signalCode === null) {
-				killPhpProcessTree(child, 'SIGKILL');
+			child.removeAllListeners( 'exit' );
+			if ( child.exitCode === null && child.signalCode === null ) {
+				killPhpProcessTree( child, 'SIGKILL' );
 			}
 		} catch {
 			// Best effort - nothing useful to do if this fails.
@@ -145,34 +145,37 @@ export function killAllLivePhpProcesses(): void {
 // Terminate a PHP child and its descendants: `taskkill /T` on Windows (TerminateProcess doesn't
 // cascade), or the process group on POSIX (requires `DETACH_FOR_GROUP_KILL`), falling back to the
 // lone child.
-export function killPhpProcessTree(child: ChildProcess, signal: NodeJS.Signals = 'SIGKILL'): void {
+export function killPhpProcessTree(
+	child: ChildProcess,
+	signal: NodeJS.Signals = 'SIGKILL'
+): void {
 	const pid = child.pid;
-	if (!pid) {
+	if ( ! pid ) {
 		return;
 	}
 
-	if (process.platform === 'win32') {
+	if ( process.platform === 'win32' ) {
 		// Bounded so a hung taskkill can't stall the caller's event loop indefinitely (which would
 		// hang shutdown). `signal`/`error` on the result means it was cut off before finishing —
 		// log it, since that's the smoking gun for a process tree that won't die.
-		const result = spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)], {
+		const result = spawnSync( 'taskkill', [ '/F', '/T', '/PID', String( pid ) ], {
 			windowsHide: true,
 			stdio: 'ignore',
 			timeout: 2_000,
-		});
-		if (result.error || result.signal) {
+		} );
+		if ( result.error || result.signal ) {
 			console.error(
-				`[PHP] taskkill for pid ${pid} did not complete (signal: ${result.signal}, error: ${result.error?.message})`
+				`[PHP] taskkill for pid ${ pid } did not complete (signal: ${ result.signal }, error: ${ result.error?.message })`
 			);
 		}
 		return;
 	}
 
 	try {
-		process.kill(-pid, signal);
+		process.kill( -pid, signal );
 	} catch {
 		try {
-			child.kill(signal);
+			child.kill( signal );
 		} catch {
 			// Already gone.
 		}
@@ -182,110 +185,110 @@ export function killPhpProcessTree(child: ChildProcess, signal: NodeJS.Signals =
 // On SIGINT/SIGTERM, tears down the PHP child's tree and exits 128+signal so php.exe and its
 // grandchildren don't outlive the command. Returns a disposer to remove the handlers once the
 // command settles. (SIGKILL can't be caught — Studio's quit handler tree-kills for that.)
-export function reapPhpTreeOnInterrupt(child: ChildProcess): () => void {
-	const handleInterrupt = (signal: NodeJS.Signals) => {
+export function reapPhpTreeOnInterrupt( child: ChildProcess ): () => void {
+	const handleInterrupt = ( signal: NodeJS.Signals ) => {
 		// Forward the signal to the group so php shuts down like it would on a terminal Ctrl+C,
 		// rather than being hard-killed. (Moot on Windows — `taskkill /F` is the only option.)
-		killPhpProcessTree(child, signal);
-		process.exit(128 + (os.constants.signals[signal] ?? 0));
+		killPhpProcessTree( child, signal );
+		process.exit( 128 + ( os.constants.signals[ signal ] ?? 0 ) );
 	};
-	const onSigint = () => handleInterrupt('SIGINT');
-	const onSigterm = () => handleInterrupt('SIGTERM');
+	const onSigint = () => handleInterrupt( 'SIGINT' );
+	const onSigterm = () => handleInterrupt( 'SIGTERM' );
 
-	process.on('SIGINT', onSigint);
-	process.on('SIGTERM', onSigterm);
+	process.on( 'SIGINT', onSigint );
+	process.on( 'SIGTERM', onSigterm );
 
 	return () => {
-		process.off('SIGINT', onSigint);
-		process.off('SIGTERM', onSigterm);
+		process.off( 'SIGINT', onSigint );
+		process.off( 'SIGTERM', onSigterm );
 	};
 }
 
 export async function runPhpCommand(
 	args: string[],
 	options: RunPhpCommandOptions
-): Promise<{ stdout: string; stderr: string }> {
-	return await new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
-		const phpScriptProcess = spawnPhpProcess(args, {
+): Promise< { stdout: string; stderr: string } > {
+	return await new Promise< { stdout: string; stderr: string } >( ( resolve, reject ) => {
+		const phpScriptProcess = spawnPhpProcess( args, {
 			...options,
 			mode: options.mode === 'capture' ? 'no-pipe' : options.mode,
-		});
-		const reportActivity = () => process.send?.({ topic: 'activity' });
+		} );
+		const reportActivity = () => process.send?.( { topic: 'activity' } );
 
 		// `capture` callers parse the whole stdout; other modes keep a tail only to explain a failure.
 		const capturing = options.mode === 'capture';
 		let stdout = '';
-		phpScriptProcess.stdout?.on('data', (chunk) => {
+		phpScriptProcess.stdout?.on( 'data', ( chunk ) => {
 			reportActivity();
-			stdout = capturing ? stdout + chunk.toString() : appendBounded(stdout, chunk.toString());
-		});
+			stdout = capturing ? stdout + chunk.toString() : appendBounded( stdout, chunk.toString() );
+		} );
 
 		let stderr = '';
-		phpScriptProcess.stderr?.on('data', (chunk) => {
+		phpScriptProcess.stderr?.on( 'data', ( chunk ) => {
 			reportActivity();
-			stderr = capturing ? stderr + chunk.toString() : appendBounded(stderr, chunk.toString());
-		});
+			stderr = capturing ? stderr + chunk.toString() : appendBounded( stderr, chunk.toString() );
+		} );
 
-		phpScriptProcess.once('error', (error: Error) => {
-			reject(error);
-		});
-		phpScriptProcess.once('close', (code) => {
-			if (code === 0) {
-				resolve({ stdout, stderr });
+		phpScriptProcess.once( 'error', ( error: Error ) => {
+			reject( error );
+		} );
+		phpScriptProcess.once( 'close', ( code ) => {
+			if ( code === 0 ) {
+				resolve( { stdout, stderr } );
 				return;
 			}
 
 			const outputDetails = [
-				formatCommandOutputTail('PHP stdout', stdout),
-				formatCommandOutputTail('PHP stderr', stderr),
+				formatCommandOutputTail( 'PHP stdout', stdout ),
+				formatCommandOutputTail( 'PHP stderr', stderr ),
 			]
-				.filter(Boolean)
-				.join('\n\n');
+				.filter( Boolean )
+				.join( '\n\n' );
 			const message = outputDetails
-				? `PHP command failed (code: ${code})\n\n${outputDetails}`
-				: `PHP command failed (code: ${code})`;
-			reject(new PhpCommandError(message, code, stdout, stderr));
-		});
-	});
+				? `PHP command failed (code: ${ code })\n\n${ outputDetails }`
+				: `PHP command failed (code: ${ code })`;
+			reject( new PhpCommandError( message, code, stdout, stderr ) );
+		} );
+	} );
 }
 
 export async function stopPhpChild(
 	child: ChildProcess,
 	timeoutMs: number,
 	errorToConsole: ErrorLogger
-): Promise<void> {
-	if (child.exitCode !== null || child.signalCode !== null) {
+): Promise< void > {
+	if ( child.exitCode !== null || child.signalCode !== null ) {
 		return;
 	}
 
-	await new Promise<void>((resolve) => {
+	await new Promise< void >( ( resolve ) => {
 		let settled = false;
 		const finish = () => {
-			if (settled) {
+			if ( settled ) {
 				return;
 			}
 			settled = true;
-			clearTimeout(timeout);
-			child.off('exit', finish);
+			clearTimeout( timeout );
+			child.off( 'exit', finish );
 			resolve();
 		};
 
 		// Resolve on 'exit', not 'close': a descendant that inherited the stdio pipes can hold them
 		// open after the child dies, so 'close' may never fire and would hang the stop indefinitely.
-		child.once('exit', finish);
+		child.once( 'exit', finish );
 
 		// Tree-kill so the child's subprocesses die too (Windows TerminateProcess doesn't cascade);
 		// otherwise they keep DLLs locked and hold the stdio pipes open.
-		killPhpProcessTree(child, 'SIGTERM');
+		killPhpProcessTree( child, 'SIGTERM' );
 
-		const timeout = setTimeout(() => {
-			if (settled) {
+		const timeout = setTimeout( () => {
+			if ( settled ) {
 				return;
 			}
-			errorToConsole('PHP child did not exit in time; force-killing its process tree');
-			killPhpProcessTree(child, 'SIGKILL');
+			errorToConsole( 'PHP child did not exit in time; force-killing its process tree' );
+			killPhpProcessTree( child, 'SIGKILL' );
 			// Backstop: resolve even if 'exit' is somehow delayed, so the stop can never hang.
-			setTimeout(finish, 1000);
-		}, timeoutMs);
-	});
+			setTimeout( finish, 1000 );
+		}, timeoutMs );
+	} );
 }

@@ -791,6 +791,32 @@ describe( 'Studio AI MCP tools', () => {
 			expect( getTextContent( await confirm() ) ).toMatch( /^Not approved\./ );
 		} );
 
+		it( 'keeps the card, declined, and takes the questions away when nobody can answer', async () => {
+			const tools = resolveConversationTools( host, {
+				onAskUser,
+				unattended: true,
+				tracks: {} as never,
+			} );
+			const names = tools.map( ( tool ) => tool.name );
+			expect( names ).toContain( 'confirm_action' );
+			expect( names ).not.toContain( 'AskUserQuestion' );
+			expect( tools.find( ( tool ) => tool.name === 'pick_design' )!.description ).toContain(
+				'The user cannot be asked in this session'
+			);
+
+			// Whatever the host answers for the absent user is not read as their words.
+			onAskUser.mockResolvedValueOnce( { [ action ]: 'Approve' } );
+			const result = await tools
+				.find( ( tool ) => tool.name === 'confirm_action' )!
+				.rawHandler( { action, details: [ 'Replaces the remote site’s database.' ] } as never );
+
+			expect( onAskUser ).toHaveBeenLastCalledWith( [
+				expect.objectContaining( { question: action } ),
+			] );
+			expect( getTextContent( result ) ).toMatch( /^Not approved: nobody is watching this run/ );
+			expect( getTextContent( result ) ).not.toContain( 'The user answered' );
+		} );
+
 		it( 'asks only about grave harm in Auto', () => {
 			expect( getConfirmAction()!.description ).not.toContain( 'Auto is on' );
 			expect( getConfirmAction( { autoMode: true } )!.description ).toContain( 'Auto is on' );

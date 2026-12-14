@@ -749,6 +749,7 @@ export async function runCommand( options: {
 			session: sm,
 			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
+			unattended: ui instanceof JsonAdapter && ui.unattended,
 			onEvent: ( event ) => {
 				if ( event.type === 'message_start' && event.message.role === 'user' ) {
 					// Pi delivers the initial user message, then steers in submission order.
@@ -1171,7 +1172,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 				.option( 'permission-response', {
 					type: 'string',
 					hidden: true,
-					description: __( 'JSON-encoded permission response for a paused session' ),
+					description: __( 'JSON-encoded answers to what the agent asks in this run, by question' ),
 				} );
 
 			return chain.check( ( argv ) => {

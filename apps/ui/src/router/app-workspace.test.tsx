@@ -469,7 +469,7 @@ describe( 'Studio workspace', () => {
 		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
 		expect( within( queue ).getByText( 'Keep my failed message' ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'New chat' } ) ).not.toBeInTheDocument();
-		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Send now' } ) );
+		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );
 	} );
@@ -1950,7 +1950,7 @@ describe( 'Studio workspace', () => {
 		);
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( first.connector.continueSession ).toHaveBeenCalledOnce() );
-		await screen.findByRole( 'button', { name: 'Send now' } );
+		await screen.findByRole( 'button', { name: 'Steer' } );
 		setComposerText( input, 'Second request' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await screen.findByText( 'Second request' );
@@ -1968,12 +1968,12 @@ describe( 'Studio workspace', () => {
 			within( queue ).getAllByRole( 'button', { name: 'Edit queued message' } )[ 0 ]
 		);
 		expect( await screen.findByRole( 'listitem', { name: /^saved\.png,/ } ) ).toBeVisible();
-		expect( within( queue ).queryByRole( 'button', { name: 'Send now' } ) ).not.toBeInTheDocument();
+		expect( within( queue ).queryByRole( 'button', { name: 'Steer' } ) ).not.toBeInTheDocument();
 		setComposerText( composer(), 'Revised first request' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 		await within( queue ).findByText( 'Revised first request' );
 		connector.continueSession.mockResolvedValueOnce( { runId: 'second-run' } );
-		fireEvent.click( within( queue ).getAllByRole( 'button', { name: 'Send now' } )[ 1 ] );
+		fireEvent.click( within( queue ).getAllByRole( 'button', { name: 'Steer' } )[ 1 ] );
 		await waitFor( () =>
 			expect( connector.continueSession ).toHaveBeenCalledWith(
 				sessionId,
@@ -2012,7 +2012,7 @@ describe( 'Studio workspace', () => {
 		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
 		expect( within( queue ).getByText( 'Help me plan this site' ) ).toBeVisible();
 		setComposerText( input, 'Newer draft' );
-		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Retry' } ) );
+		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
 		expect( connector.continueSession.mock.calls[ 1 ][ 2 ]?.turnId ).toBe(
 			connector.continueSession.mock.calls[ 0 ][ 2 ]?.turnId
@@ -2381,7 +2381,7 @@ describe( 'Studio workspace', () => {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 			const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
 			expect( within( queue ).getByText( 'Keep my draft' ) ).toBeVisible();
-			expect( within( queue ).getByRole( 'button', { name: 'Send now' } ) ).toBeEnabled();
+			expect( within( queue ).getByRole( 'button', { name: 'Steer' } ) ).toBeEnabled();
 			expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' );
 		} );
 

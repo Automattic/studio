@@ -617,7 +617,7 @@ function SessionViewContent( {
 											: removeQueuedPrompt
 									}
 									pauseReason={ failed?.length ? 'error' : queuePauseReason }
-									onResume={ resumeQueueAction?.onClick }
+									onResume={ retrying ? undefined : resumeQueueAction?.onClick }
 									hasPendingDelivery={ queuedPrompts.some( ( item ) => item.pendingDelivery ) }
 									busy={ hasActiveRun || !! firstSend }
 									steeringAvailable={ steeringAvailable }

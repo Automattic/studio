@@ -164,7 +164,7 @@ describe( 'First message in the sidebar', () => {
 			expect( composerText( await composer() ) ).toBe( 'My next draft' );
 
 			connector.continueSession.mockResolvedValueOnce( { runId: 'retry-run' } );
-			fireEvent.click( queue.getByRole( 'button', { name: 'Retry' } ) );
+			fireEvent.click( queue.getByRole( 'button', { name: 'Steer' } ) );
 			await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
 			expect( connector.continueSession.mock.calls.at( -1 )?.[ 1 ] ).toBe( 'Keep my message' );
 			expect( composerText( await composer() ) ).toBe( 'My next draft' );

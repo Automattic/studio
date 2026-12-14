@@ -1,7 +1,6 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
 	loadedSession,
 	renderConversation,
@@ -596,64 +595,27 @@ it.each( [
 	}
 );
 
-it( 'keeps thumbnails inline and lets the keyboard reach and save the last image', async () => {
-	const user = userEvent.setup();
-	const click = vi.spyOn( HTMLAnchorElement.prototype, 'click' ).mockImplementation( () => {} );
-	onTestFinished( () => click.mockRestore() );
-	const entry = promptEntry( 'Four views' );
-	const attachments = [ 'desktop.png', 'mobile.png', 'desktop-dark.png', 'mobile-dark.png' ].map(
-		( name ) => ( {
-			kind: 'image',
-			name,
-			previewDataUrl: 'data:image/png;base64,eA==',
-		} )
-	);
+it( 'shows image attachments as static thumbnails', () => {
+	const entry = promptEntry( 'Two views' );
+	const attachments = [ 'desktop.png', 'mobile.png' ].map( ( name ) => ( {
+		kind: 'image',
+		name,
+		previewDataUrl: 'data:image/png;base64,eA==',
+	} ) );
 	renderConversation(
 		loadedSession( [
 			{
 				...entry,
-				data: { source: 'prompt', text: 'Four views', attachments },
+				data: { source: 'prompt', text: 'Two views', attachments },
 			} as unknown as SessionEntry,
 		] )
 	);
 	for ( const { name } of attachments ) {
 		const thumbnail = screen.getByRole( 'img', { name } );
 		expect( thumbnail ).toBeVisible();
-		expect( thumbnail ).toHaveAttribute( 'data-save-image', name );
+		expect( thumbnail.closest( 'button' ) ).toBeNull();
+		expect( thumbnail.tabIndex ).toBe( 0 );
+		fireEvent.click( thumbnail );
+		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 	}
-
-	const trigger = screen.getByRole( 'button', { name: 'View 4 images' } );
-	trigger.focus();
-	await user.keyboard( '{Enter}' );
-	const dialog = await screen.findByRole( 'dialog', { name: 'desktop.png' } );
-	await waitFor( () =>
-		expect( within( dialog ).getByRole( 'button', { name: 'Close' } ) ).toHaveFocus()
-	);
-	await user.keyboard( '{ArrowLeft}' );
-	expect( within( dialog ).getByRole( 'img', { name: 'mobile-dark.png' } ) ).toBeVisible();
-	await user.click( within( dialog ).getByRole( 'button', { name: 'Save image' } ) );
-	expect( click ).toHaveBeenCalledOnce();
-	expect( ( click.mock.contexts[ 0 ] as HTMLAnchorElement ).download ).toBe( 'mobile-dark.png' );
-	await user.keyboard( '{Escape}' );
-	await waitFor( () => expect( trigger ).toHaveFocus() );
-} );
-
-it( 'keeps a missing design preview dismissible and skips navigation for a single image', async () => {
-	const connector = createFakeConnector();
-	connector.readLocalMediaFile.mockRejectedValue( new Error( 'Missing file' ) );
-	const question = 'Which layout?';
-	const grid = { label: 'Grid', description: '', image: '/grid.png' };
-	renderConversation( loadedSession( [ agentQuestionEntry( question, [ grid, 'List' ] ) ] ), {
-		connector,
-		isRunning: true,
-		pendingQuestions: new Set( [ question ] ),
-	} );
-	fireEvent.click( screen.getByRole( 'button', { name: 'View Grid larger' } ) );
-	const dialog = await screen.findByRole( 'dialog', { name: 'Grid' } );
-	expect( await within( dialog ).findByText( 'Image could not load' ) ).toBeVisible();
-	expect(
-		within( dialog ).queryByRole( 'button', { name: /Previous|Next|Save image|Choose/ } )
-	).not.toBeInTheDocument();
-	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
-	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 } );

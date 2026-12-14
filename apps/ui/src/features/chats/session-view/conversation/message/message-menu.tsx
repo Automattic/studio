@@ -41,7 +41,6 @@ export function MessageMenu( { onBranch, checkpoint }: MessageMenuProps ) {
 							{ __( 'Branch in new chat' ) }
 						</Menu.Item>
 					) }
-					{ site && onBranch && <Menu.Separator /> }
 					{ site && (
 						<Menu.Item destructive onClick={ () => setOpen( true ) }>
 							<RotateCcwIcon />

@@ -175,7 +175,7 @@ export function QueuedPrompts( {
 										( ! busy || steeringAvailable ) ? (
 											<Button variant="muted-ghost" onClick={ () => onSend( item ) }>
 												<ReplyIcon data-icon="inline-start" className={ styles.steerIcon } />
-												{ busy ? __( 'Steer' ) : __( 'Send now' ) }
+												{ __( 'Steer' ) }
 											</Button>
 										) : null }
 										<IconButton
@@ -220,7 +220,7 @@ export function QueuedPrompts( {
 					role="status"
 					message={ __( 'Queue paused' ) }
 					action={ {
-						label: pauseReason === 'error' ? __( 'Retry' ) : __( 'Resume' ),
+						label: __( 'Resume' ),
 						onClick: onResume,
 					} }
 				/>

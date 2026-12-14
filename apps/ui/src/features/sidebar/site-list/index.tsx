@@ -450,15 +450,32 @@ export function SiteList( {
 		window.addEventListener( PANEL_WIDTHS_RESET_EVENT, reset );
 		return () => window.removeEventListener( PANEL_WIDTHS_RESET_EVENT, reset );
 	}, [] );
+	const sectionsWithLiveSites = new Set(
+		siteRows
+			.filter( ( { site } ) => isLiveSiteId( site.id ) )
+			.map( ( { site } ) => sectionBySite.get( site.id ) )
+	);
+	const canDragSites = ( sectionId?: string ) =>
+		reorderable &&
+		( ! sessionSort || ( sidebarSectionSort && !! sectionId ) ) &&
+		( useWorkspaceOrder || ! sectionsWithLiveSites.has( sectionId ) );
 	const renderList = ( groupRows: SiteRow[], sectionId?: string, footer?: ReactNode ) => {
-		const hasLiveMembers = siteRows.some(
-			( row ) => sectionBySite.get( row.site.id ) === sectionId && isLiveSiteId( row.site.id )
-		);
-		if (
-			! reorderable ||
-			( sessionSort && ( ! sidebarSectionSort || ! sectionId ) ) ||
-			( ! useWorkspaceOrder && hasLiveMembers )
-		) {
+		if ( ! groupRows.length ) {
+			if ( sitesLoading ) return null;
+			const canDrop =
+				sections &&
+				customSections?.length &&
+				siteRows.some( ( { site } ) => {
+					const source = sectionBySite.get( site.id );
+					return matchesFilter( site.id, source ) && canDragSites( source );
+				} );
+			return (
+				<p className={ clsx( styles.empty, styles.siteDropList ) }>
+					{ canDrop ? __( 'Drop sites here' ) : __( 'No sites yet' ) }
+				</p>
+			);
+		}
+		if ( ! canDragSites( sectionId ) ) {
 			return (
 				<SidebarMenu>
 					{ groupRows.map( ( row ) => renderSiteRow( row ) ) }
@@ -501,7 +518,8 @@ export function SiteList( {
 											rows.at( -1 ) ??
 											null;
 									}
-									if ( ! row || row.parentElement !== list ) return;
+									if ( ! row ) return { element: section };
+									if ( row.parentElement !== list ) return;
 									const { top, height } = row.getBoundingClientRect();
 									return { element: row, position: y < top + height / 2 ? 'before' : 'after' };
 								},
@@ -648,8 +666,6 @@ export function SiteList( {
 		);
 	} else if ( getFilter() !== 'all' && ! matching.length ) {
 		listContent = clearFilter();
-	} else if ( ! matching.length && ! sections ) {
-		listContent = <p className={ styles.empty }>{ __( 'No sites yet' ) }</p>;
 	} else {
 		listContent = renderList(
 			visibleSites,

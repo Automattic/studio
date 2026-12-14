@@ -1,9 +1,9 @@
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger, IconButton } from '@studio/ds';
-import { AttachmentIcon, ReplyIcon, CodeIcon, BranchIcon } from '@studio/ds/icons';
+import { AttachmentIcon, ReplyIcon, CodeIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo, type ReactNode } from 'react';
-import { RestoreToBeforeThis } from '@/features/checkpoints';
+import { MessageMenu, type MessageMenuProps } from './message-menu';
 import { CopyButton } from '@/features/chats/copy-button';
 import { Markdown } from '@/features/chats/markdown';
 import { ImageGallery } from '../image-gallery';
@@ -25,18 +25,16 @@ import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visua
 function MessageActions( {
 	text,
 	onReply,
-	onBranch,
 	children,
 }: {
 	text?: string;
 	onReply?: () => void;
-	onBranch?: () => void;
+
 	children?: ReactNode;
 } ) {
-	if ( ! text && ! onReply && ! onBranch && ! children ) return null;
+	if ( ! text && ! onReply && ! children ) return null;
 	return (
 		<div className={ styles.messageActions }>
-			{ children }
 			{ text ? (
 				<CopyButton
 					size="sm"
@@ -54,15 +52,7 @@ function MessageActions( {
 					onClick={ onReply }
 				/>
 			) : null }
-			{ onBranch ? (
-				<IconButton
-					size="sm"
-					variant="muted-ghost"
-					icon={ <BranchIcon /> }
-					label={ __( 'Branch in new chat' ) }
-					onClick={ onBranch }
-				/>
-			) : null }
+			{ children }
 		</div>
 	);
 }
@@ -77,21 +67,18 @@ export const UserTurn = memo( function UserTurn( {
 	text,
 	attachments,
 	annotation,
-	checkpoint,
 	checkpointError,
 	...joined
 }: {
 	entryId?: string;
 	showActions: boolean;
 	reply?: ReplyReference;
-	onReply?: ( entryId: string, text: string, file?: File ) => void;
+	onReply?: ( entryId: string, text: string ) => void;
 
 	onOpenReply?: ( reply: ReplyReference, origin?: string ) => void;
 	text: string;
 	attachments?: StudioChatAttachmentSummary[];
 	annotation?: StudioVisualAnnotationSummary;
-	// Offered as "Restore to before this" on any message, not only the last one.
-	checkpoint?: { siteId: string; id: string };
 	checkpointError?: string;
 } & Joined ) {
 	const attachmentList = attachments?.length ? (
@@ -107,17 +94,7 @@ export const UserTurn = memo( function UserTurn( {
 					const sourceId = entryId && images.length > 1 ? entryId + ':images:' + index : undefined;
 					return (
 						<li className={ styles.userImageAttachment } key={ index }>
-							<ImageGallery
-								compact
-								sourceId={ sourceId }
-								images={ images }
-								onReply={
-									entryId && onReply
-										? ( position, label, file ) =>
-												onReply( sourceId ? sourceId + '-' + position : entryId, label, file )
-										: undefined
-								}
-							/>
+							<ImageGallery compact sourceId={ sourceId } images={ images } />
 						</li>
 					);
 				}
@@ -135,6 +112,8 @@ export const UserTurn = memo( function UserTurn( {
 			} ) }
 		</ul>
 	) : null;
+	const galleryOnly =
+		! text && attachments && attachments.length > 1 && attachments.every( isThumbnail );
 	const thumbnailAboveText = isThumbnail( attachments?.at( -1 ) );
 	const referenceJoinedAbove = text && attachmentList ? ! thumbnailAboveText : joined.joinedAbove;
 	const referenceJoinedBelow =
@@ -228,11 +207,11 @@ export const UserTurn = memo( function UserTurn( {
 				) : (
 					attachmentList ?? annotationChip
 				) }
-				{ ( showActions || checkpoint ) && (
+				{ showActions && ! galleryOnly && (
 					<MessageActions
-						text={ showActions ? text : undefined }
+						text={ text }
 						onReply={
-							showActions && entryId && onReply
+							entryId && onReply
 								? () =>
 										onReply(
 											entryId,
@@ -243,9 +222,7 @@ export const UserTurn = memo( function UserTurn( {
 										)
 								: undefined
 						}
-					>
-						{ checkpoint ? <RestoreToBeforeThis checkpoint={ checkpoint } /> : null }
-					</MessageActions>
+					/>
 				) }
 			</div>
 			{ checkpointError ? (
@@ -262,6 +239,7 @@ export const AssistantText = memo( function AssistantText( {
 	actionsVisible = false,
 	entryId,
 	onBranch,
+	checkpoint,
 	onReply,
 	text,
 	messageText,
@@ -272,13 +250,14 @@ export const AssistantText = memo( function AssistantText( {
 	showActions?: boolean;
 	actionsVisible?: boolean;
 	entryId?: string;
-	onReply?: ( entryId: string, text: string, file?: File ) => void;
+	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
 	messageText: string;
-	onBranch?: () => void;
+
 	copyText?: string;
 	streaming?: boolean;
-} & Joined ) {
+} & MessageMenuProps &
+	Joined ) {
 	return (
 		<div
 			className={ styles.assistantTurn }
@@ -301,8 +280,11 @@ export const AssistantText = memo( function AssistantText( {
 							? () => onReply( entryId, messageText )
 							: undefined
 					}
-					onBranch={ onBranch }
-				/>
+				>
+					{ onBranch || checkpoint ? (
+						<MessageMenu onBranch={ onBranch } checkpoint={ checkpoint } />
+					) : null }
+				</MessageActions>
 			) }
 		</div>
 	);

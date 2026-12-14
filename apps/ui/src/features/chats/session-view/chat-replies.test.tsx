@@ -84,34 +84,6 @@ it.each( [
 		);
 	}
 );
-it( 'returns to the selected upload from an image reply', async () => {
-	const entry = promptEntry( 'Two views' );
-	const attachments = [ 'desktop.png', 'mobile.png' ].map( ( name ) => ( {
-		kind: 'image',
-		name,
-		previewDataUrl: 'data:image/png;base64,eA==',
-	} ) );
-	await setup( {
-		...entry,
-		data: { source: 'prompt', text: 'Two views', attachments },
-	} as SessionEntry );
-	const stack = () => screen.getByRole( 'button', { name: 'View 2 images' } );
-	fireEvent.click( stack() );
-	const dialog = await screen.findByRole( 'dialog', { name: 'desktop.png' } );
-	fireEvent.keyDown( dialog, { key: 'ArrowRight' } );
-	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Reply with image' } ) );
-	await screen.findByRole( 'button', { name: 'Preview mobile.png' } );
-	fireEvent.click( screen.getByRole( 'link', { name: 'mobile.png' } ) );
-	await waitFor( () =>
-		expect( document.querySelector( '[data-highlighted]' ) ).toHaveAttribute(
-			'data-message-id',
-			entry.id + ':images:0-1'
-		)
-	);
-	fireEvent.click( stack() );
-	expect( await screen.findByRole( 'dialog', { name: 'mobile.png' } ) ).toBeVisible();
-} );
-
 it( 'opens the source from the composer reply chip while preserving the draft', async () => {
 	const { input, entries } = await setup();
 	setComposerText( input, 'Keep this draft' );
@@ -251,6 +223,24 @@ it( 'drafts selections from an older question in the composer and sends them as 
 			} )
 		)
 	);
+} );
+
+it( 'keeps reply actions off image galleries', async () => {
+	await setup( {
+		...promptEntry( '' ),
+		data: {
+			source: 'prompt',
+			text: '',
+			attachments: [ 'header.png', 'footer.png' ].map( ( name ) => ( {
+				kind: 'image',
+				name,
+				previewDataUrl: 'data:image/png;base64,eA==',
+			} ) ),
+		},
+	} as SessionEntry );
+	expect( screen.getByRole( 'img', { name: 'footer.png' } ) ).toBeVisible();
+	// Only the assistant response has a reply action.
+	expect( screen.getAllByRole( 'button', { name: 'Reply' } ) ).toHaveLength( 1 );
 } );
 
 it( 'replies to an image-only message with its filename as context', async () => {

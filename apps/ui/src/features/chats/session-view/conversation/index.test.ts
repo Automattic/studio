@@ -1,6 +1,6 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
 	loadedSession,
 	renderConversation,
@@ -595,8 +595,7 @@ it.each( [
 	}
 );
 
-it( 'navigates an image stack by keyboard and replies with only the chosen image', async () => {
-	const onReply = vi.fn();
+it( 'shows image attachments as static thumbnails', () => {
 	const entry = promptEntry( 'Two views' );
 	const attachments = [ 'desktop.png', 'mobile.png' ].map( ( name ) => ( {
 		kind: 'image',
@@ -609,25 +608,14 @@ it( 'navigates an image stack by keyboard and replies with only the chosen image
 				...entry,
 				data: { source: 'prompt', text: 'Two views', attachments },
 			} as unknown as SessionEntry,
-		] ),
-		{ onReply }
+		] )
 	);
-	const stack = screen.getByRole( 'button', { name: 'View 2 images' } );
-	expect( stack ).not.toHaveTextContent( '2' );
-	fireEvent.click( stack );
-	const dialog = await screen.findByRole( 'dialog', { name: 'desktop.png' } );
-	expect( within( dialog ).queryByText( 'desktop.png' ) ).not.toBeInTheDocument();
-	expect( within( dialog ).getByRole( 'button', { name: 'Save image' } ) ).toBeVisible();
-	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Zoom in' } ) );
-	expect( within( dialog ).getByRole( 'button', { name: 'Zoom out' } ) ).toBeVisible();
-	fireEvent.keyDown( dialog, { key: 'ArrowRight' } );
-	expect( within( dialog ).getByRole( 'img', { name: 'mobile.png' } ) ).toBeVisible();
-	expect( dialog ).toHaveTextContent( '2 / 2' );
-	expect( within( dialog ).getByRole( 'button', { name: 'Zoom in' } ) ).toBeVisible();
-	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Reply with image' } ) );
-	expect( onReply ).toHaveBeenCalledExactlyOnceWith(
-		entry.id + ':images:0-1',
-		'mobile.png',
-		expect.objectContaining( { name: 'mobile.png', type: 'image/png' } )
-	);
+	for ( const { name } of attachments ) {
+		const thumbnail = screen.getByRole( 'img', { name } );
+		expect( thumbnail ).toBeVisible();
+		expect( thumbnail.closest( 'button' ) ).toBeNull();
+		expect( thumbnail.tabIndex ).toBe( 0 );
+		fireEvent.click( thumbnail );
+		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+	}
 } );

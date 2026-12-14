@@ -4,6 +4,7 @@ import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-a
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { getVisibleToasts } from '@/data/app-messages';
 import { changeAnnotation, pickAnnotation, stageAnnotations } from '@/features/annotations';
 import { clearComposerDrafts } from '@/features/composer';
 import { deferred } from '@/test/deferred';
@@ -177,7 +178,7 @@ it( 'brings back a saved queue paused, without the messages already sent', async
 		],
 	} );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	expect( within( queue ).getByText( 'Paused' ) ).toBeVisible();
+	expect( within( queue ).getByText( 'Queue paused' ) ).toBeVisible();
 	expect( connector.continueSession ).not.toHaveBeenCalled();
 
 	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Resume' } ) );
@@ -482,7 +483,7 @@ it( 'uses the Stop button to resume a held queue after adding a draft', async ()
 		code: 0,
 	} );
 	const resume = screen.getByRole( 'button', { name: 'Resume queue' } );
-	expect( within( queue ).getByText( 'Paused' ).closest( '[role="status"]' ) ).toBeVisible();
+	expect( within( queue ).getByText( 'Queue paused' ).closest( '[role="status"]' ) ).toBeVisible();
 	expect( resume ).toBe( stop );
 	expect( resume ).toHaveFocus();
 	expect( connector.continueSession ).not.toHaveBeenCalled();
@@ -507,36 +508,50 @@ it( 'uses the Stop button to resume a held queue after adding a draft', async ()
 	expect( within( queue ).getByText( 'Check mobile spacing too' ) ).toBeVisible();
 } );
 
-it( 'explains a failed delivery and retries from the composer', async () => {
-	const { connector, input } = await setupQueue();
-	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
-	for ( const message of [ 'Next change', 'Check mobile spacing too' ] ) {
-		setComposerText( input, message );
-		await act( async () => fireEvent.keyDown( input, { key: 'Enter' } ) );
+it.each( [ '', 'Separate draft' ] )(
+	'retries a failed delivery with composer text “%s”',
+	async ( draft ) => {
+		const { connector, input } = await setupQueue();
+		emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+		for ( const message of [ 'Next change', 'Check mobile spacing too' ] ) {
+			setComposerText( input, message );
+			await act( async () => fireEvent.keyDown( input, { key: 'Enter' } ) );
+		}
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).queryByText( 'Queued' ) ).not.toBeInTheDocument();
+		connector.continueSession.mockRejectedValueOnce( new Error( 'Disconnected' ) );
+		emitRun( connector, {
+			type: 'run.exited',
+			timestamp: new Date().toISOString(),
+			status: 'success',
+			code: 0,
+		} );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toContainEqual(
+				expect.objectContaining( {
+					title: 'Couldn’t send the message',
+					description: 'Disconnected',
+				} )
+			)
+		);
+		expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
+		expect( within( queue ).queryByText( /Couldn’t send/ ) ).not.toBeInTheDocument();
+		expect( within( queue ).queryByText( 'Queue paused' ) ).not.toBeInTheDocument();
+		if ( draft ) {
+			setComposerText( input, draft );
+			fireEvent.click( within( queue ).getAllByRole( 'button', { name: 'Steer' } )[ 0 ] );
+		} else {
+			fireEvent.click( screen.getByRole( 'button', { name: 'Retry queue' } ) );
+		}
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
+		expect( composerText( input ) ).toBe( draft );
+		expect( connector.continueSession ).toHaveBeenLastCalledWith(
+			'queue-chat',
+			'Next change',
+			expect.anything()
+		);
 	}
-	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	expect( within( queue ).queryByText( 'Queued' ) ).not.toBeInTheDocument();
-	connector.continueSession.mockRejectedValueOnce( new Error( 'Disconnected' ) );
-	emitRun( connector, {
-		type: 'run.exited',
-		timestamp: new Date().toISOString(),
-		status: 'success',
-		code: 0,
-	} );
-	const failed = await within( queue ).findByText( 'Couldn’t send' );
-	expect( failed.closest( '[role="status"]' ) ).toBeVisible();
-	expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
-	expect(
-		within( queue ).queryByRole( 'button', { name: 'Retry queue' } )
-	).not.toBeInTheDocument();
-	fireEvent.click( screen.getByRole( 'button', { name: 'Retry queue' } ) );
-	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
-	expect( connector.continueSession ).toHaveBeenLastCalledWith(
-		'queue-chat',
-		'Next change',
-		expect.anything()
-	);
-} );
+);
 
 it( 'does not carry an empty queue’s Stop state into later messages', async () => {
 	const { connector, input } = await setupQueue();
@@ -564,25 +579,38 @@ it( 'does not carry an empty queue’s Stop state into later messages', async ()
 	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 } );
 
-it( 'keeps the message readable and in place while an explicitly chosen Steer is being sent', async () => {
+it( 'moves a steer into chat immediately and returns it to the queue if declined', async () => {
 	const { connector, input } = await setupQueue();
-	connector.steerAgentRun.mockReturnValue( new Promise( () => {} ) );
+	const delivery = deferred< boolean >();
+	connector.steerAgentRun.mockReturnValue( delivery.promise );
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
 	setComposerText( input, 'Make the heading shorter' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	setComposerText( input, 'Check mobile afterwards' );
-	fireEvent.keyDown( input, { key: 'Enter' } );
+	for ( const message of [ 'Check mobile afterwards', 'Then check desktop' ] ) {
+		await waitFor( () => expect( composerText( input ) ).toBe( '' ) );
+		setComposerText( input, message );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+	}
 	fireEvent.click(
 		within( within( queue ).getAllByRole( 'listitem' )[ 0 ] ).getByRole( 'button', {
 			name: 'Steer',
 		} )
 	);
-	expect( await within( queue ).findByRole( 'status', { name: 'Sending message' } ) ).toBeVisible();
+	expect(
+		( await screen.findByText( 'Make the heading shorter' ) ).closest( '[data-chat-transcript]' )
+	).toBeVisible();
+	expect( within( queue ).getAllByRole( 'listitem' ) ).toHaveLength( 2 );
+	const handle = () => within( queue ).getByRole( 'button', { name: 'Reorder queued message 1' } );
+	expect( handle() ).toHaveAttribute( 'aria-disabled', 'true' );
+	fireEvent.keyDown( handle(), { key: 'ArrowDown' } );
+	expect( within( queue ).getByText( 'Check mobile afterwards' ) ).toBeVisible();
+	await act( async () => delivery.resolve( false ) );
 	expect( within( queue ).getAllByRole( 'listitem' )[ 0 ] ).toHaveTextContent(
 		'Make the heading shorter'
 	);
-	expect( within( queue ).getByText( 'Check mobile afterwards' ) ).toBeVisible();
+	expect( handle() ).not.toHaveAttribute( 'aria-disabled', 'true' );
+	expect( screen.getAllByText( 'Make the heading shorter' ) ).toHaveLength( 1 );
 } );
 
 it( 'keeps failed and pending attachments with the original draft during a queue edit', async () => {
@@ -828,7 +856,7 @@ it( 'keeps permissions unchanged after a failed approval followed by a decline',
 	} );
 } );
 
-it( 'holds the steer in the queue until its transcript event and renders it just once', async () => {
+it( 'shows a steer in chat before confirmation and renders it just once', async () => {
 	vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
 	const { connector, input } = await setupQueue();
 	const timestamp = new Date().toISOString();
@@ -837,8 +865,10 @@ it( 'holds the steer in the queue until its transcript event and renders it just
 	setComposerText( input, 'Keep the hero' );
 	expect( screen.queryByRole( 'button', { name: 'Steer' } ) ).not.toBeInTheDocument();
 	fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
-	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	expect( await within( queue ).findByText( 'Steering…' ) ).toBeVisible();
+	expect(
+		( await screen.findByText( 'Keep the hero' ) ).closest( '[data-chat-transcript]' )
+	).toBeVisible();
+	expect( screen.queryByRole( 'region', { name: 'Queued messages' } ) ).not.toBeInTheDocument();
 	const id = connector.steerAgentRun.mock.calls[ 0 ][ 1 ];
 	const event = {
 		type: 'steer.result' as const,
@@ -852,5 +882,6 @@ it( 'holds the steer in the queue until its transcript event and renders it just
 	await waitFor( () =>
 		expect( screen.queryByRole( 'region', { name: 'Queued messages' } ) ).not.toBeInTheDocument()
 	);
+	await waitFor( () => expect( screen.queryByText( 'Sending…' ) ).not.toBeInTheDocument() );
 	expect( await screen.findAllByText( 'Keep the hero' ) ).toHaveLength( 1 );
 } );

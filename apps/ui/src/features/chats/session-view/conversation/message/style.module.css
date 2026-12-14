@@ -51,6 +51,7 @@
 }
 
 .assistantTurn[data-actions-visible] > .messageActions,
+.assistantTurn > .messageActions:has( [aria-haspopup='menu'][aria-expanded='true'] ),
 .userTurn:is( :hover, :focus-within ) .messageActions,
 .assistantTurn:is( :hover, :focus-within ) > .messageActions {
 	opacity: 1;
@@ -110,6 +111,9 @@
 .userImageAttachment {
 	max-width: 100%;
 	width: 144px;
+}
+.userImageAttachment:has( > [data-multiple] ) {
+	width: 240px;
 }
 .userAttachment {
 	max-width: min( 100%, 80cqw, 240px );

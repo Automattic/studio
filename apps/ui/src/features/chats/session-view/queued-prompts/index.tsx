@@ -19,6 +19,7 @@ import {
 } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
+import { NoticeTabRow } from '@/features/composer';
 import { AnnotationInlineThumbnails } from '@/features/annotations';
 
 import styles from './style.module.css';
@@ -28,9 +29,9 @@ interface QueuedPromptsProps {
 	prompts: QueuedPrompt[];
 	onRemove: ( id: string ) => void;
 	pauseReason: QueuePauseReason | null;
-	waitingForAnswer: boolean;
 	busy: boolean;
 	steeringAvailable: boolean;
+	hasPendingDelivery: boolean;
 	editingId?: string;
 	locked?: boolean;
 	onEdit: ( prompt: QueuedPrompt ) => void;
@@ -63,9 +64,9 @@ export function QueuedPrompts( {
 	prompts,
 	onRemove,
 	pauseReason,
-	waitingForAnswer,
 	busy,
 	steeringAvailable,
+	hasPendingDelivery,
 	editingId,
 	locked = false,
 	onEdit,
@@ -74,9 +75,7 @@ export function QueuedPrompts( {
 	onResume,
 }: QueuedPromptsProps ) {
 	if ( ! prompts.length ) return null;
-	const hasPendingDelivery = prompts.some( ( item ) => item.pendingDelivery );
 	const reorderable = ! locked && prompts.length > 1 && ! hasPendingDelivery;
-	const error = ! waitingForAnswer && pauseReason === 'error';
 	return (
 		<section className={ styles.root } aria-label={ __( 'Queued messages' ) }>
 			<VisuallyHidden role="status">
@@ -154,6 +153,15 @@ export function QueuedPrompts( {
 										>
 											{ label }
 										</span>
+										{ item.reply ? (
+											<span
+												className={ styles.reference }
+												title={ getMessagePreview( item.reply.excerpt ) }
+											>
+												<ReplyIcon />
+												{ getMessagePreview( item.reply.excerpt ) }
+											</span>
+										) : null }
 									</div>
 									<div className={ styles.actions }>
 										{ item.pendingDelivery && (
@@ -167,7 +175,7 @@ export function QueuedPrompts( {
 										( ! busy || steeringAvailable ) ? (
 											<Button variant="muted-ghost" onClick={ () => onSend( item ) }>
 												<ReplyIcon data-icon="inline-start" className={ styles.steerIcon } />
-												{ busy ? __( 'Steer' ) : __( 'Send now' ) }
+												{ __( 'Steer' ) }
 											</Button>
 										) : null }
 										<IconButton
@@ -190,12 +198,6 @@ export function QueuedPrompts( {
 									</div>
 								</div>
 								<div className={ styles.details }>
-									{ item.reply ? (
-										<div className={ styles.reference }>
-											<ReplyIcon />
-											{ getMessagePreview( item.reply.excerpt ) }
-										</div>
-									) : null }
 									{ item.files?.length ? (
 										<div className={ styles.attachments }>
 											{ item.files?.map( ( file ) => (
@@ -214,18 +216,14 @@ export function QueuedPrompts( {
 				/>
 			</div>
 			{ onResume && (
-				<div className={ styles.recovery }>
-					<span role="status">
-						{ error
-							? hasPendingDelivery
-								? __( 'Delivery not confirmed' )
-								: __( 'Couldn’t send' )
-							: __( 'Paused' ) }
-					</span>
-					<Button variant="ghost" onClick={ onResume }>
-						{ error ? __( 'Retry' ) : __( 'Resume' ) }
-					</Button>
-				</div>
+				<NoticeTabRow
+					role="status"
+					message={ __( 'Queue paused' ) }
+					action={ {
+						label: __( 'Resume' ),
+						onClick: onResume,
+					} }
+				/>
 			) }
 		</section>
 	);

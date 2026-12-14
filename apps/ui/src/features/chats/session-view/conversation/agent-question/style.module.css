@@ -25,6 +25,10 @@
 	gap: var( --space-1 );
 }
 
+.skip {
+	margin-inline-start: auto;
+}
+
 .questionOptionImage,
 .questionOptionImageLoading,
 .questionOptionImageUnavailable {
@@ -69,7 +73,73 @@
 	top: var( --space-4 );
 	inset-inline-end: var( --space-4 );
 	box-shadow: var( --shadow-raised );
+}
+
+.questionOptionZoomPopup {
+	width: fit-content;
+	max-width: none;
+	padding: 0;
+	overflow: hidden;
+	border-radius: var( --radius-lg );
+}
+
+.questionOptionZoomArtwork {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	display: block;
+	border-radius: inherit;
+}
+
+.questionOptionZoomImage {
+	display: block;
+	max-width: calc( 100vw - 2 * 24px );
+	max-height: calc( 100dvh - 2 * 24px );
+	border-radius: inherit;
+}
+
+.questionOptionZoomTools > *,
+.questionOptionZoomStep {
+	box-shadow: var( --shadow-raised );
+}
+
+.questionOptionZoomStep {
+	position: absolute;
+}
+
+.questionOptionZoom,
+.questionOptionZoomTools > *,
+.questionOptionZoomStep {
 	--button-background: var( --chat );
+}
+
+.questionOptionZoomTools {
+	position: absolute;
+	top: var( --space-2 );
+	inset-inline-end: var( --space-2 );
+	display: flex;
+	gap: var( --space-1 );
+}
+
+.questionOptionZoomStep {
+	top: 50%;
+	translate: 0 -50%;
+}
+
+.questionOptionZoomPrevious {
+	inset-inline-start: var( --space-2 );
+}
+
+.questionOptionZoomNext {
+	inset-inline-end: var( --space-2 );
+}
+
+.questionOptionZoomChoose {
+	position: absolute;
+	inset-inline: 0;
+	bottom: var( --space-3 );
+	width: fit-content;
+	margin-inline: auto;
+	box-shadow: var( --shadow-raised );
 }
 
 @keyframes questionOptionImageLoading {

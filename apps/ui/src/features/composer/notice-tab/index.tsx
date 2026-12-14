@@ -27,7 +27,7 @@ export interface ComposerNotice {
 	dialog?: ReactNode;
 }
 
-function NoticeTabRow( {
+export function NoticeTabRow( {
 	message,
 	creditIndicator,
 	action,

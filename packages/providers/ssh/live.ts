@@ -24,7 +24,6 @@ function isInside( folder: string, file: string ): boolean {
 	return ! relative.startsWith( '..' ) && ! posix.isAbsolute( relative );
 }
 
-// WordPress's own files, which its updates replace, and its config.
 /** `a.{b,c{d,e}}` as `a.b`, `a.cd`, `a.ce`. */
 export function expandBraces( glob: string ): string[] {
 	const open = glob.indexOf( '{' );
@@ -58,6 +57,7 @@ export function expandBraces( glob: string ): string[] {
 		);
 }
 
+// WordPress's own files, which its updates replace, and its config.
 export function isCoreFile( root: string, file: string ): boolean {
 	const relative = posix.relative( root, file );
 	return (

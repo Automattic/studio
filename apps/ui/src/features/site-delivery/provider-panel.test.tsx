@@ -2671,7 +2671,7 @@ it( 'chooses a live site before creating a preview when several sites qualify', 
 	);
 } );
 
-it( 'chooses files in a modal, preserves Database, and discards unfinished edits', async () => {
+it( 'chooses files in a modal, shows Database, and discards unfinished edits', async () => {
 	let readDelay = 0;
 	const { connector, user } = setup( {
 		getSitePublishStatus: async () => ( { localChanged: true } ),
@@ -2715,9 +2715,7 @@ it( 'chooses files in a modal, preserves Database, and discards unfinished edits
 		expect(
 			screen.queryByRole( 'alertdialog', { name: /^Publish to .+\?$/ } )
 		).not.toBeInTheDocument();
-		expect(
-			within( view ).queryByRole( 'checkbox', { name: 'Content and settings' } )
-		).not.toBeInTheDocument();
+		expect( within( view ).getByRole( 'checkbox', { name: 'Database' } ) ).not.toBeChecked();
 		await user.click( within( view ).getByRole( 'button', { name: 'Expand themes' } ) );
 		return view;
 	};

@@ -252,6 +252,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		sidebarSectionSort?: boolean;
 		sidebarSiteOrder?: boolean;
 		siteActivation?: boolean;
+		staticSiteImport?: boolean;
 		studioReferral?: boolean;
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
@@ -321,6 +322,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			capabilities.sidebarSectionSort = serverCapabilities.sidebarSectionSort === true;
 			capabilities.sidebarSiteOrder = serverCapabilities.sidebarSiteOrder === true;
 			capabilities.siteActivation = serverCapabilities.siteActivation === true;
+			capabilities.staticSiteImport = serverCapabilities.staticSiteImport === true;
 			capabilities.checkpoints = serverCapabilities.checkpoints === true;
 			capabilities.sessionConfirmations = serverCapabilities.sessionConfirmations === true;
 			if ( remote ) {
@@ -596,6 +598,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 					adminEmail: params.adminEmail,
 					skipStart: params.skipStart,
 					flowType: params.flowType,
+					staticImportSource: params.staticImportSource,
 					blueprint: blueprint instanceof File ? await uploadFile( blueprint ) : blueprint,
 				} ),
 			} );

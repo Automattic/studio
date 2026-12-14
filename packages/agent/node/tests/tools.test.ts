@@ -670,6 +670,71 @@ describe( 'Studio AI MCP tools', () => {
 		} );
 	} );
 
+	it( 'creates a site from a Blueprint in the folder and with the admin it is given', async () => {
+		vi.mocked( host.sites.resolve ).mockResolvedValue( { ...mockSite, adminUsername: 'editor' } );
+
+		const result = await getTool( 'site_create' ).rawHandler( {
+			name: 'Ipsum',
+			blueprint: 'https://example.com/ipsum.zip',
+			path: '~/Sites/ipsum',
+			fileAccess: 'site-directory',
+			domain: 'ipsum.local',
+			https: true,
+			adminUsername: 'editor',
+			adminEmail: 'editor@example.com',
+		} as never );
+
+		const sitePath = path.join( os.homedir(), 'Sites', 'ipsum' );
+		expect( host.sites.create ).toHaveBeenCalledWith( 'Ipsum', sitePath, expect.any( Function ), {
+			blueprint: 'https://example.com/ipsum.zip',
+			fileAccess: 'site-directory',
+			customDomain: 'ipsum.local',
+			enableHttps: true,
+			adminUsername: 'editor',
+			adminEmail: 'editor@example.com',
+		} );
+		expect( host.sites.resolve ).toHaveBeenCalledWith( sitePath );
+		expect( getTextContent( result ) ).toContain( '"username": "editor"' );
+	} );
+
+	it.each( [
+		[ { name: 'Ipsum', https: true }, 'HTTPS needs a custom domain' ],
+		[ { name: 'Ipsum', path: 'Sites/ipsum' }, 'must be an absolute path' ],
+	] )( 'creates no site from %o', async ( args, error ) => {
+		await expect( getTool( 'site_create' ).rawHandler( args as never ) ).rejects.toThrow( error );
+		expect( host.sites.create ).not.toHaveBeenCalled();
+	} );
+
+	it( 'changes the settings it is given and reports the site after the change', async () => {
+		vi.mocked( host.sites.resolve )
+			.mockResolvedValueOnce( mockSite )
+			.mockResolvedValueOnce( { ...mockSite, name: 'Renamed' } );
+
+		const result = await getTool( 'site_set' ).rawHandler( {
+			nameOrPath: 'My Site',
+			name: 'Renamed',
+			phpVersion: '8.3',
+			domain: '',
+			https: false,
+			debugLog: true,
+		} as never );
+
+		expect( host.sites.set ).toHaveBeenCalledWith(
+			mockSite,
+			{
+				name: 'Renamed',
+				phpVersion: '8.3',
+				customDomain: '',
+				enableHttps: false,
+				debugLog: true,
+			},
+			expect.any( Function )
+		);
+		expect( host.sites.resolve ).toHaveBeenLastCalledWith( mockSite.path );
+		expect( getTextContent( result ) ).toContain( '"name": "Renamed"' );
+		expect( getTextContent( result ) ).toContain( '"adminUsername": "admin"' );
+	} );
+
 	it( 'tells the agent when a deleted site left its files on disk', async () => {
 		vi.mocked( host.sites.delete ).mockResolvedValueOnce( {
 			warnings: [ 'The site files could not be moved to trash.' ],
@@ -912,6 +977,34 @@ describe( 'Studio AI MCP tools', () => {
 		expect( [ ...Value.Errors( tool.outputSchema as TSchema, result.structuredContent ) ] ).toEqual(
 			[]
 		);
+	} );
+
+	describe( 'site_export', () => {
+		it( 'exports a Blueprint to a timestamped zip by default', async () => {
+			const result = await getTool( 'site_export' ).rawHandler( {
+				nameOrPath: 'My Site',
+				mode: 'blueprint',
+			} as never );
+
+			expect( host.sites.export ).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.stringMatching( /studio-blueprint-[\d-T]+\.zip$/ ),
+				'blueprint',
+				expect.any( Function )
+			);
+			expect( getTextContent( result ) ).toContain( 'studio-blueprint-' );
+		} );
+
+		it( 'refuses a Blueprint that is not a zip', async () => {
+			await expect(
+				getTool( 'site_export' ).rawHandler( {
+					nameOrPath: 'My Site',
+					mode: 'blueprint',
+					exportFile: '/tmp/site.tar.gz',
+				} as never )
+			).rejects.toThrow( 'A Blueprint must be a .zip file.' );
+			expect( host.sites.export ).not.toHaveBeenCalled();
+		} );
 	} );
 
 	describe( 'site_list', () => {

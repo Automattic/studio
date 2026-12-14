@@ -31,6 +31,10 @@ afterwards, or run `/reload-plugins`. To update, run `claude plugin update wp-st
 
 ## Install in Cursor
 
+In a chat with Cursor's agent, type `/add-plugin wp-studio`, or add it from
+[Cursor's marketplace](https://cursor.com/marketplace/wordpress/wp-studio). To install it by hand
+instead:
+
 ```bash
 git clone --depth 1 https://github.com/Automattic/studio-plugins
 mkdir -p ~/.cursor/plugins/local

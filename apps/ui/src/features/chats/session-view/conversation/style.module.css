@@ -1,7 +1,7 @@
 .root {
-	--chat-turn-gap: var( --space-8 );
+	--chat-turn-gap: var( --space-5 );
 	--chat-section-gap: var( --space-2 );
-	--chat-item-gap: var( --space-1 );
+	--chat-item-gap: var( --space-1_5 );
 
 	display: flex;
 	flex-direction: column;
@@ -32,7 +32,7 @@
 /* Only speaker groups skip layout and paint: collapsible contents need their real
    height for animation measurements. The clip margin preserves focus rings. */
 @supports ( overflow-clip-margin: 4px ) {
-	.root > * {
+	.root > .speakerGroup {
 		content-visibility: auto;
 		contain-intrinsic-size: auto 80px;
 		overflow-clip-margin: var( --space-10 );
@@ -53,7 +53,24 @@
 	overflow-wrap: anywhere;
 }
 
+.speakerGroup[data-speaker='assistant'] + .speakerGroup[data-speaker='user'] {
+	margin-block-start: var( --space-2 );
+}
+
+.divider {
+	margin-block: var( --space-1 );
+	text-align: center;
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
+}
+
+.divider:first-child {
+	margin-block-start: 0;
+}
+
 .sendingStatus {
+	padding-inline-end: var( --space-message-inline );
 	text-align: end;
 	color: var( --muted-foreground );
 	font-size: var( --text-xxs );

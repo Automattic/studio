@@ -1,7 +1,7 @@
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger, IconButton } from '@studio/ds';
 import { AttachmentIcon, ReplyIcon, CodeIcon, BranchIcon } from '@studio/ds/icons';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { memo, type ReactNode } from 'react';
 import { RestoreToBeforeThis } from '@/features/checkpoints';
 import { CopyButton } from '@/features/chats/copy-button';
@@ -70,6 +70,8 @@ function MessageActions( {
 export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
+	readAt,
+	locale,
 	reply,
 	onReply,
 	onOpenReply,
@@ -83,6 +85,8 @@ export const UserTurn = memo( function UserTurn( {
 }: {
 	entryId?: string;
 	showActions: boolean;
+	readAt?: number;
+	locale?: string;
 	reply?: ReplyReference;
 	onReply?: ( entryId: string, text: string, file?: File ) => void;
 
@@ -204,6 +208,7 @@ export const UserTurn = memo( function UserTurn( {
 						} }
 						title={ getMessagePreview( reply.excerpt ) }
 					>
+						<ReplyIcon className={ styles.replyIcon } />
 						<span className={ styles.replyExcerptText }>
 							{ getMessagePreview( reply.excerpt ) }
 						</span>
@@ -248,6 +253,15 @@ export const UserTurn = memo( function UserTurn( {
 					</MessageActions>
 				) }
 			</div>
+			{ readAt !== undefined && (
+				<time className={ styles.receipt } dateTime={ new Date( readAt ).toISOString() }>
+					{ /* translators: %s: local time when the agent first responded. */ }
+					{ sprintf(
+						__( 'Read %s' ),
+						new Date( readAt ).toLocaleTimeString( locale, { timeStyle: 'short' } )
+					) }
+				</time>
+			) }
 			{ checkpointError ? (
 				<p className={ styles.checkpointNote }>
 					{ __( 'No checkpoint was saved for this message.' ) }
@@ -290,7 +304,7 @@ export const AssistantText = memo( function AssistantText( {
 				[ QUOTABLE_TEXT_ATTRIBUTE ]: true,
 			} }
 		>
-			<div className={ styles.assistantText }>
+			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (

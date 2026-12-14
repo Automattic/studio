@@ -92,27 +92,12 @@ export function useAnchoredScroll( {
 				lastTop: 0,
 			};
 		}
-		const transcript = scrollNode.querySelector< HTMLElement >( '[data-chat-transcript]' );
 		const deliberate =
 			!! outgoing.current &&
 			outgoing.current.id === last?.dataset.messageId &&
 			!! last.getClientRects().length;
-		if ( transcript && ( deliberate || ! last || count !== state.anchors ) ) {
-			transcript.style.minHeight = '';
-			if ( deliberate && last ) {
-				const style = getComputedStyle( scrollNode );
-				const offset = last.getBoundingClientRect().top - transcript.getBoundingClientRect().top;
-				transcript.style.minHeight =
-					Math.max(
-						0,
-						offset +
-							scrollNode.clientHeight -
-							parseFloat( style.paddingTop ) -
-							parseFloat( style.paddingBottom ) -
-							ANCHOR_PEEK_PX
-					) + 'px';
-			}
-		}
+		// Let the viewport clamp to the bottom for short exchanges. As a reply
+		// grows, the anchor keeps its opening in view once it fills the chat.
 		const firstPrompt = state.anchors === 0 && count === 1;
 		state.holding = deliberate || ( state.holding && count === state.anchors );
 		state.anchors = count;

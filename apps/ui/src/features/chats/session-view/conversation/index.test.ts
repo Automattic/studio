@@ -13,6 +13,7 @@ import {
 	promptEntry,
 	toolResultEntry,
 	turnClosedEntry,
+	visualAnnotationsEntry,
 } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
 
@@ -630,4 +631,120 @@ it( 'navigates an image stack by keyboard and replies with only the chosen image
 		'mobile.png',
 		expect.objectContaining( { name: 'mobile.png', type: 'image/png' } )
 	);
+} );
+
+describe( 'chat timestamps', () => {
+	const at = ( entry: SessionEntry, date: Date ): SessionEntry => ( {
+		...entry,
+		timestamp: date.toISOString(),
+	} );
+
+	it( 'places timestamps and branch markers between speaker groups', () => {
+		const start = new Date( 2026, 4, 6, 10 );
+		const response = at( assistantTextEntry( 'Here is the first draft.' ), start );
+		const view = renderConversation(
+			loadedSession( [
+				at( promptEntry( 'Start a draft' ), start ),
+				response,
+				at( turnClosedEntry( 'success' ), start ),
+				{
+					type: 'custom',
+					customType: 'studio.branch_origin',
+					id: 'origin',
+					parentId: null,
+					timestamp: start.toISOString(),
+					data: { sessionId: 'parent', entryId: response.id },
+				} as SessionEntry,
+				at( promptEntry( 'Try a different opening' ), start ),
+				at( promptEntry( 'Keep the ending' ), new Date( 2026, 4, 6, 11 ) ),
+			] )
+		);
+		const transcript = view.container.querySelector( '[data-session-id]' )!;
+		expect(
+			Array.from(
+				transcript.children,
+				( row ) => row.getAttribute( 'data-speaker' ) ?? row.tagName
+			)
+		).toEqual( [ 'TIME', 'user', 'assistant', 'marker', 'user', 'TIME', 'user' ] );
+	} );
+
+	it( 'counts quiet time from the end of work and splits consecutive prompts at 15 minutes', () => {
+		const start = new Date( 2026, 4, 6, 10 );
+		const end = new Date( 2026, 4, 6, 11 );
+		const followUp = new Date( 2026, 4, 6, 11, 14, 59 );
+		const later = new Date( 2026, 4, 6, 11, 29, 59 );
+		const view = renderConversation(
+			loadedSession( [
+				at( promptEntry( 'First' ), start ),
+				at( turnClosedEntry( 'success' ), end ),
+				at( promptEntry( 'Follow-up' ), followUp ),
+				at( promptEntry( 'Later' ), later ),
+			] )
+		);
+		expect(
+			Array.from( view.container.querySelectorAll( 'time' ), ( time ) => time.dateTime )
+		).toEqual( [ start.toISOString(), later.toISOString() ] );
+		expect( screen.getByText( 'Later' ).closest( '[data-side]' ) ).not.toHaveAttribute(
+			'data-joined-above'
+		);
+	} );
+
+	it( 'labels a new local day even across a short pause and skips invalid dates', () => {
+		const today = new Date();
+		today.setHours( 0, 1, 0, 0 );
+		const yesterday = new Date( today.getTime() - 120_000 );
+		const view = renderConversation(
+			loadedSession( [
+				{ ...promptEntry( 'Legacy' ), timestamp: 'invalid' },
+				at( promptEntry( 'Late' ), yesterday ),
+				at( promptEntry( 'Early' ), today ),
+			] )
+		);
+		expect( view.container.querySelectorAll( 'time' ) ).toHaveLength( 2 );
+		expect( screen.getByText( /^Yesterday / ) ).toAppearBefore( screen.getByText( 'Late' ) );
+		expect( screen.getByText( /^Today / ) ).toAppearBefore( screen.getByText( 'Early' ) );
+	} );
+
+	it( 'marks only the last note read at the first response, never just because a run started', () => {
+		const prompt = visualAnnotationsEntry( [
+			{ comment: 'First note' },
+			{ comment: 'Last note' },
+		] );
+		const view = renderConversation( loadedSession( [ prompt ] ), { isRunning: true } );
+		expect( screen.queryByText( /^Read / ) ).not.toBeInTheDocument();
+		const response = at(
+			assistantTextEntry( 'Checking.' ),
+			new Date( '2026-06-05T12:00:05.000Z' )
+		);
+		const entries = [
+			prompt,
+			response,
+			{ ...assistantTextEntry( 'Done.' ), timestamp: '2026-06-05T12:00:09.000Z' },
+		];
+		view.rerenderSession( loadedSession( entries ) );
+		const receipt = screen.getByText( /^Read / );
+		expect( receipt ).toHaveAttribute( 'datetime', response.timestamp );
+		expect( screen.getByText( 'Last note' ).closest( '[data-message-id]' ) ).toContainElement(
+			receipt
+		);
+		expect( view.container.querySelectorAll( 'time' ) ).toHaveLength( 2 );
+		view.rerenderSession(
+			loadedSession( [ ...entries, promptEntry( 'Next' ), turnClosedEntry( 'error' ) ] )
+		);
+		expect( screen.queryByText( /^Read / ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'waits for fresh output after a correction inside an active turn', () => {
+		const steer = {
+			...promptEntry( 'Use blue' ),
+			data: { source: 'steer', text: 'Use blue' },
+		} as SessionEntry;
+		const entries = [ promptEntry( 'Change the header' ), assistantTextEntry( 'Sure.' ), steer ];
+		const view = renderConversation( loadedSession( entries ), { isRunning: true } );
+		expect( screen.queryByText( /^Read / ) ).not.toBeInTheDocument();
+		view.rerenderSession( loadedSession( [ ...entries, assistantTextEntry( 'Blue it is.' ) ] ) );
+		expect( screen.getByText( 'Use blue' ).closest( '[data-message-id]' ) ).toContainElement(
+			screen.getByText( /^Read / )
+		);
+	} );
 } );

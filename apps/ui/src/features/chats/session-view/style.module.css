@@ -73,6 +73,8 @@
 		currentColor var( --chat-fade-height );
 	position: absolute;
 	inset: 0;
+	display: flex;
+	flex-direction: column;
 	overflow-x: hidden;
 	overflow-y: auto;
 	scrollbar-gutter: stable both-edges;
@@ -80,6 +82,11 @@
 	overscroll-behavior-y: contain;
 	padding-block: var( --chat-top-inset ) var( --chat-bottom-inset );
 	z-index: 0;
+}
+
+.scroll > :has( > .conversationSpacing ) {
+	flex: none;
+	margin-block-start: auto;
 }
 
 @media ( forced-colors: none ) {
@@ -137,7 +144,7 @@
 }
 
 .conversationSpacing {
-	padding-block: var( --space-4 ) var( --space-8 );
+	padding-block: var( --space-4 ) var( --space-5 );
 }
 
 /* Anchors the scroll-to-latest button to the composer column, floating it

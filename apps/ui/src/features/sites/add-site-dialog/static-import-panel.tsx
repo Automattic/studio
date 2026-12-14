@@ -83,7 +83,9 @@ export function StaticImportPanel( { source, name }: { source: string; name: str
 				existingDomainNames={ existingDomainNames }
 				onSubmit={ handleSubmit }
 				isSubmitting={ isWorking }
-				isSubmitDisabled={ prompt.isAttachingImage || ! isBlueprintValid }
+				isPreparingSubmit={ prompt.isAttachingFile }
+				hasPreparationError={ prompt.hasAttachmentError }
+				isSubmitDisabled={ ! isBlueprintValid }
 				requiresEmptyPath
 				draft={ restoredDraft }
 				onDraftChange={ setSetupDraft }

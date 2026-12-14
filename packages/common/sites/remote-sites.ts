@@ -10,6 +10,7 @@ import {
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import type {
 	LiveSiteAccess,
+	LiveSiteOpenOptions,
 	NewSite,
 	ProviderConfigs,
 	ProviderServices,
@@ -76,7 +77,8 @@ export async function activateRemoteSite(
 // that way.
 export async function openLiveSite(
 	provider: SitesProvider,
-	identifier: string
+	identifier: string,
+	options?: LiveSiteOpenOptions
 ): Promise< LiveSiteAccess | undefined > {
 	const openLive = sites( provider ).openLive;
 	if ( ! openLive ) {
@@ -88,7 +90,7 @@ export async function openLiveSite(
 	const providerId = provider.id as SitesProviderId;
 	const open = ( site: Site ) =>
 		forgetRejectedConfig( providerId, async () =>
-			openLive( await readProviderConfig( providerId ), site )
+			openLive( await readProviderConfig( providerId ), site, options )
 		);
 	// A site a local site is connected to is on disk, so it opens without fetching the account's
 	// whole site list. A saved record the provider can't open (it may be stale) falls through to

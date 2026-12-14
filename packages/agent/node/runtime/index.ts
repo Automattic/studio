@@ -191,7 +191,8 @@ export interface StudioAgentTurnConfig {
 	// Nobody is there to answer `onAskUser` in this turn, which then only records what is asked.
 	unattended?: boolean;
 	onEvent: ( event: AgentSessionEvent ) => void;
-	// The turn starts and stops connecting to the live site it works on, before the agent starts.
+	// The turn starts and stops signing in to the live site it works on, before the agent starts. A
+	// turn that reuses a connection an earlier one left open doesn't.
 	onConnecting?: ( connecting: boolean ) => void;
 }
 
@@ -299,11 +300,18 @@ async function runAgentSessionTurn(
 	try {
 		const remoteSite = config.activeSite?.remoteSite;
 		if ( remoteSite && config.host.openLiveSite ) {
-			config.onConnecting?.( true );
+			let connecting = false;
 			try {
-				live = await config.host.openLiveSite( remoteSite );
+				live = await config.host.openLiveSite( remoteSite, {
+					onConnecting: () => {
+						connecting = true;
+						config.onConnecting?.( true );
+					},
+				} );
 			} finally {
-				config.onConnecting?.( false );
+				if ( connecting ) {
+					config.onConnecting?.( false );
+				}
 			}
 		}
 		session = await createStudioAgentSession( config, live, preview );

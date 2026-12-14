@@ -14,7 +14,9 @@ it( 'opens the site and closes it, leaving its connection for the next turn', as
 	vi.mocked( openLiveSite ).mockResolvedValue( live );
 	expect( await runCommand( 'wpcom:123' ) ).toBe( true );
 	expect( requireAuthToken ).toHaveBeenCalled();
-	expect( openLiveSite ).toHaveBeenCalledWith( { id: 'wpcom' }, '123' );
+	expect( openLiveSite ).toHaveBeenCalledWith( { id: 'wpcom' }, '123', {
+		onConnecting: undefined,
+	} );
 	expect( live.close ).toHaveBeenCalled();
 } );
 

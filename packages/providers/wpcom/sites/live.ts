@@ -1,7 +1,7 @@
 import { RemoteSiteError } from '../../errors';
 import { openLiveSite } from '../../ssh/live';
 import { openSiteSsh } from '../ssh-key';
-import type { LiveSiteAccess } from '../../types';
+import type { LiveSiteAccess, LiveSiteOpenOptions } from '../../types';
 
 /**
  * Opens a WordPress.com site on its server for one turn of a chat, as an SSH site opens, with the key
@@ -10,7 +10,8 @@ import type { LiveSiteAccess } from '../../types';
  */
 export async function openWpcomLiveSite(
 	token: string,
-	site: { id: number; url: string }
+	site: { id: number; url: string },
+	options?: LiveSiteOpenOptions
 ): Promise< LiveSiteAccess | undefined > {
 	const connection = await openSiteSsh( token, site.id );
 	if ( ! connection ) {
@@ -19,9 +20,9 @@ export async function openWpcomLiveSite(
 	let live: LiveSiteAccess;
 	try {
 		// WordPress.com now and then drops a connection as it opens: the second one holds.
-		live = await openLiveSite( connection, site.url ).catch( ( error ) => {
+		live = await openLiveSite( connection, site.url, options ).catch( ( error ) => {
 			if ( error instanceof RemoteSiteError && error.code === 'ssh_connect' ) {
-				return openLiveSite( connection, site.url );
+				return openLiveSite( connection, site.url, options );
 			}
 			throw error;
 		} );

@@ -372,10 +372,13 @@ describe( 'pi runtime', () => {
 			close: vi.fn( async () => undefined ),
 		};
 		const steps: string[] = [];
-		const openLiveSite = vi.fn( async () => {
-			steps.push( 'open' );
-			return live;
-		} );
+		const openLiveSite = vi.fn(
+			async ( _remoteSite: string, options?: { onConnecting?: () => void } ) => {
+				options?.onConnecting?.();
+				steps.push( 'signed in' );
+				return live;
+			}
+		);
 		host.openLiveSite = openLiveSite;
 		try {
 			await runRuntime( {
@@ -399,9 +402,12 @@ describe( 'pi runtime', () => {
 		const toolNames = (
 			( mocks.createdSessions[ 0 ].options.customTools ?? [] ) as { name: string }[]
 		 ).map( ( tool ) => tool.name );
-		expect( openLiveSite ).toHaveBeenCalledWith( 'ssh:deploy@example.com:/var/www' );
-		// The turn says it is connecting only while it opens the site, before the agent starts.
-		expect( steps ).toEqual( [ 'connecting', 'open', 'connected' ] );
+		expect( openLiveSite ).toHaveBeenCalledWith(
+			'ssh:deploy@example.com:/var/www',
+			expect.anything()
+		);
+		// The turn says it is connecting only while it signs in, before the agent starts.
+		expect( steps ).toEqual( [ 'connecting', 'signed in', 'connected' ] );
 		expect( toolNames ).toEqual( expect.arrayContaining( [ 'Read', 'Write', 'Edit', 'Grep' ] ) );
 		expect( toolNames ).not.toContain( 'Bash' );
 		expect( live.close ).toHaveBeenCalled();
@@ -412,6 +418,37 @@ describe( 'pi runtime', () => {
 		} );
 		expect( live.wpCli ).toHaveBeenCalledWith( [ 'option', 'get', 'blogname' ] );
 		expect( result.content[ 0 ].text ).toBe( 'Blog' );
+	} );
+
+	it( 'doesn’t say it is connecting when the live site’s connection is still open', async () => {
+		host.openLiveSite = vi.fn( async () => ( {
+			path: '/var/www',
+			url: 'https://example.com',
+			drafts: '/tmp/drafts',
+			wpCli: vi.fn(),
+			files: {} as LiveSiteAccess[ 'files' ],
+			close: vi.fn( async () => undefined ),
+		} ) );
+		const onConnecting = vi.fn();
+		try {
+			await runRuntime( {
+				prompt: 'hello',
+				model: 'fast',
+				session: newSession(),
+				onConnecting,
+				activeSite: {
+					id: 'ssh:deploy@example.com:/var/www',
+					name: 'Blog',
+					path: '',
+					running: false,
+					remoteSite: 'ssh:deploy@example.com:/var/www',
+					url: 'https://example.com',
+				},
+			} );
+		} finally {
+			delete host.openLiveSite;
+		}
+		expect( onConnecting ).not.toHaveBeenCalled();
 	} );
 
 	it( 'advertises image input per model rather than per family', async () => {

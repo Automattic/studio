@@ -608,6 +608,12 @@ export interface LiveSiteFiles {
 	grep( search: LiveSiteGrep ): Promise< string >;
 }
 
+export interface LiveSiteOpenOptions {
+	// Opening the site signs in to its server, rather than reusing a connection an earlier process
+	// left open.
+	onConnecting?: () => void;
+}
+
 // The agent's way into one of the provider's sites, to change it live: WP-CLI and its files.
 export interface LiveSiteAccess {
 	// The site's folder on the server.
@@ -756,7 +762,11 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	): Promise< void >;
 	// Opens one of the sites `ProviderSitesInfo.live` lists, for the agent to change it there, or
 	// resolves undefined when the agent changes that site another way, such as the provider's API.
-	openLive?( config: Config | undefined, site: Site ): Promise< LiveSiteAccess | undefined >;
+	openLive?(
+		config: Config | undefined,
+		site: Site,
+		options?: LiveSiteOpenOptions
+	): Promise< LiveSiteAccess | undefined >;
 	pull?: {
 		// Backs the site up remotely and resolves with where to download the
 		// archive. `onProgress` gets the backup's percentage.

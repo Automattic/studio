@@ -16,6 +16,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { beginLiveSiteConnecting, CONNECTING_ENTRY_ID } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -69,6 +70,7 @@ import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
+import { ConnectingActivity } from './conversation/trace';
 import { useConnectLiveSite } from './use-connect-live-site';
 import { useMarkChatRead } from './use-mark-chat-read';
 import { useSendSiteDraft } from './use-send-site-draft';
@@ -329,11 +331,19 @@ function SessionViewContent( {
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	useMarkChatRead( sessionId, data?.summary, hasActiveRun );
 	// Studio Code works on the site's server; a site's own agent needs no connection from here.
-	useConnectLiveSite(
+	const connectingAhead = useConnectLiveSite(
 		effectiveEnvironment === 'live' && ! siteAgent && ! ownerSite?.liveIssue
 			? ownerSite?.id
 			: undefined,
 		hasActiveRun
+	);
+	const turnConnecting =
+		hasActiveRun && data?.entries.at( -1 )?.id === CONNECTING_ENTRY_ID && ownerSite
+			? ownerSite.id
+			: undefined;
+	useEffect(
+		() => ( turnConnecting ? beginLiveSiteConnecting( turnConnecting ) : undefined ),
+		[ turnConnecting ]
 	);
 
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
@@ -761,6 +771,7 @@ function SessionViewContent( {
 						}
 					/>
 				) : null }
+				{ connectingAhead && ! hasActiveRun ? <ConnectingActivity /> : null }
 			</div>
 		</SessionFrame>
 	);

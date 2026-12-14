@@ -1762,16 +1762,22 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// Opens a live site's connection ahead of a chat turn; answers before it is open.
-	api.post( '/live-sites/connect', ( req: Request, res: Response ) => {
-		const remoteSite: unknown = req.body?.remoteSite;
-		if ( typeof remoteSite !== 'string' || ! remoteSite.includes( ':' ) ) {
-			res.status( 400 ).json( { error: 'A remote site is required' } );
-			return;
-		}
-		void connectLiveSite( execute, remoteSite ).catch( () => undefined );
-		res.status( 204 ).end();
-	} );
+	// Opens a live site's connection ahead of a chat turn, and says on `live-site-connecting` when
+	// it signs in to the site's server.
+	api.post(
+		'/live-sites/connect',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const remoteSite: unknown = req.body?.remoteSite;
+			if ( typeof remoteSite !== 'string' || ! remoteSite.includes( ':' ) ) {
+				res.status( 400 ).json( { error: 'A remote site is required' } );
+				return;
+			}
+			const connected = await connectLiveSite( execute, remoteSite, () =>
+				sseSend( { channel: 'live-site-connecting', payload: { remoteSite } } )
+			);
+			res.json( { connected } );
+		} )
+	);
 
 	// Starts downloading the plugins and themes a Blueprint installs; answers before they are in.
 	api.post( '/blueprints/prefetch', ( req: Request, res: Response ) => {

@@ -66,10 +66,13 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 		} );
 
 		it( 'keeps a connection for the next process, and signs in again once it has closed', async () => {
-			const open = async () => ( await openSsh( site(), { keep: true } ) ).close();
+			const onConnecting = vi.fn();
+			const open = async () => ( await openSsh( site(), { keep: true, onConnecting } ) ).close();
 			await open();
 			await open();
 			expect( calls() ).toEqual( [ 'ControlMaster=yes', '-O check' ] );
+			// Only signing in counts as connecting.
+			expect( onConnecting ).toHaveBeenCalledOnce();
 			// It waits 10 minutes for the next turn, where a push's closes after 5 once left behind.
 			expect( readFileSync( path.join( server.dir, 'args.log' ), 'utf8' ) ).toContain(
 				'ControlPersist=600'
@@ -81,6 +84,7 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			rmSync( path.join( server.dir, `studio-ssh-${ os.userInfo().uid }`, socket ) );
 			await open();
 			expect( calls() ).toEqual( [ 'ControlMaster=yes', '-O check', 'ControlMaster=yes' ] );
+			expect( onConnecting ).toHaveBeenCalledTimes( 2 );
 		} );
 
 		it( 'doesn’t keep a connection in a folder other users can open', async () => {

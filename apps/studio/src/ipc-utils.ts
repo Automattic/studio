@@ -29,6 +29,8 @@ export interface IpcEvents {
 			autoOpenPush?: boolean;
 		},
 	];
+	// `studio code connect` started signing in to the live site's server.
+	'live-site-connecting': [ { remoteSite: string } ];
 	'toggle-sidebar': [ void ];
 	'toggle-panel': [ void ];
 	'set-workspace-layout': [ WorkspaceLayout ];

@@ -35,6 +35,7 @@ import {
 	SiteVisibility,
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
+import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
 const syncRunner = createSyncRunner( executeCliCommand );
@@ -263,7 +264,9 @@ export function getSitePublishStatus(
 
 // Opens a live site's connection before a chat's next turn, which then starts without signing in.
 export function connectLiveSite( _event: IpcMainInvokeEvent, remoteSite: string ) {
-	return openLiveConnection( executeCliCommand, remoteSite );
+	return openLiveConnection( executeCliCommand, remoteSite, () =>
+		sendIpcEventToRenderer( 'live-site-connecting', { remoteSite } )
+	);
 }
 
 export function getSiteVisibility(

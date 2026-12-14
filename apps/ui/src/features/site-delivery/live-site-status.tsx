@@ -3,6 +3,7 @@ import { useOffline } from '@studio/ds/hooks';
 import { getProviderSites, parseRemoteSite } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useState } from 'react';
+import { useLiveSiteConnecting } from '@/data/live-site-connection';
 import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useAccountSites } from '@/data/queries/use-remote-sites';
@@ -26,6 +27,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 	);
 	const visibility = useSiteVisibility( provider, remote?.id, open && managesVisibility );
 	const offline = useOffline();
+	const connecting = useLiveSiteConnecting( site.id );
 	const url = visibility.query.data?.url ?? remote?.url ?? site.url;
 	if ( ! url ) return null;
 	const hostedSite = remote && { ...remote, url };
@@ -40,7 +42,11 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 						<span className={ styles.liveDot }>
 							<NotificationDot position="inline" tone="current" size="md" />
 						</span>
-						{ __( 'Live' ) }
+						{ connecting ? (
+							<span className="studio-shimmer">{ __( 'Connecting' ) }</span>
+						) : (
+							__( 'Live' )
+						) }
 					</Button>
 				}
 			/>

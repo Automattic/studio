@@ -752,9 +752,10 @@ export interface Connector {
 	prefetchBlueprintPackages?( blueprint: Blueprint ): void;
 
 	// Opens a live site's connection (`remoteSite` as `<provider>:<id>`) when its chat opens or
-	// regains focus, so the next turn starts without signing in. Fire and forget; a host without it
-	// connects when the turn starts, as before.
-	connectLiveSite?( remoteSite: string ): void;
+	// regains focus, so the next turn starts without signing in. `onConnecting` runs when it signs
+	// in, rather than finding the connection still open. Resolves with whether the site can be
+	// reached that way. A host without it connects when the turn starts.
+	connectLiveSite?( remoteSite: string, onConnecting: () => void ): Promise< boolean >;
 
 	// Analytics — record a Tracks event. The desktop wrapper attaches the surface
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.

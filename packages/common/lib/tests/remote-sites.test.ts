@@ -264,7 +264,11 @@ it( 'opens a site a local site is connected to, by its ID or its URL', async () 
 	await openLiveSite( provider, server.id );
 	await openLiveSite( provider, 'HTTPS://server.example.com/' );
 	expect( openLive ).toHaveBeenCalledTimes( 2 );
-	expect( openLive ).toHaveBeenLastCalledWith( undefined, expect.objectContaining( server ) );
+	expect( openLive ).toHaveBeenLastCalledWith(
+		undefined,
+		expect.objectContaining( server ),
+		undefined
+	);
 	await expect( openLiveSite( provider, 'other.example.com' ) ).rejects.toThrow(
 		'Studio has no SSH site other.example.com.'
 	);
@@ -290,7 +294,11 @@ it( 'falls back to the account’s site list when a connected site can’t be op
 	await connectPublishingSite( 'ssh', 'local-a', server );
 	expect( await openLiveSite( provider, server.id ) ).toBeDefined();
 	expect( list ).toHaveBeenCalledTimes( 1 );
-	expect( openLive ).toHaveBeenLastCalledWith( undefined, expect.objectContaining( fresh ) );
+	expect( openLive ).toHaveBeenLastCalledWith(
+		undefined,
+		expect.objectContaining( fresh ),
+		undefined
+	);
 	// The connection keeps the fresh record, which the next turn opens without the list.
 	await openLiveSite( provider, server.id );
 	expect( list ).toHaveBeenCalledTimes( 1 );

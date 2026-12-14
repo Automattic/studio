@@ -4,7 +4,7 @@ import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
 import { inSite, openSsh, prepareWpCli, shellQuote, type SshConnection } from './shell';
-import type { LiveSiteAccess, LiveSiteFiles } from '../types';
+import type { LiveSiteAccess, LiveSiteFiles, LiveSiteOpenOptions } from '../types';
 
 /*
  * The agent changes an SSH site live with Studio's WP-CLI and the site's files, over one connection
@@ -39,8 +39,12 @@ const GLOB_LIMIT = 50000;
 // some hosts, such as WP Engine, keep in the site's folder.
 const SKIPPED_FOLDERS = [ '.git', 'node_modules', '.studio-sync' ];
 
-export async function openLiveSite( site: SshConnection, url: string ): Promise< LiveSiteAccess > {
-	const ssh = await openSsh( site, { keep: true } );
+export async function openLiveSite(
+	site: SshConnection,
+	url: string,
+	{ onConnecting }: LiveSiteOpenOptions = {}
+): Promise< LiveSiteAccess > {
+	const ssh = await openSsh( site, { keep: true, onConnecting } );
 	try {
 		const { name, drafts } = await prepareWpCli( ssh, site );
 		return createLiveSite( site, url, ssh, name, drafts );

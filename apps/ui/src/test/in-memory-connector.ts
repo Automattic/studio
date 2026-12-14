@@ -654,7 +654,7 @@ export function createInMemoryConnector(
 		openSiteDebugLog: async () => {},
 		openStudioLogs: async () => {},
 		prefetchBlueprintPackages: () => {},
-		connectLiveSite: () => {},
+		connectLiveSite: async () => true,
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),

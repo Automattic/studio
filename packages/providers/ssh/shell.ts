@@ -431,7 +431,8 @@ const KEPT_IDLE_SECONDS = 600;
  */
 async function openKept(
 	target: SshHost,
-	acceptNewHostKey: boolean
+	acceptNewHostKey: boolean,
+	onConnecting?: () => void
 ): Promise< string | undefined > {
 	const folder = await keptConnectionsFolder();
 	if ( ! folder ) {
@@ -447,6 +448,7 @@ async function openKept(
 	}
 	// A master that ended without removing its socket, which would keep a new one from listening.
 	await rm( control, { force: true } );
+	onConnecting?.();
 	return openShared( target, acceptNewHostKey, control, KEPT_IDLE_SECONDS );
 }
 
@@ -463,14 +465,24 @@ export interface Ssh {
 
 /**
  * Signs in to the server once, for commands to share until `close`. With `keep`, `close` leaves the
- * connection open for the next process, and opening reuses one a process left.
+ * connection open for the next process, and opening reuses one a process left. `onConnecting` runs
+ * when opening signs in.
  */
 export async function openSsh(
 	target: SshHost,
-	{ acceptNewHostKey = false, keep = false }: { acceptNewHostKey?: boolean; keep?: boolean } = {}
+	{
+		acceptNewHostKey = false,
+		keep = false,
+		onConnecting,
+	}: { acceptNewHostKey?: boolean; keep?: boolean; onConnecting?: () => void } = {}
 ): Promise< Ssh & { close(): Promise< void > } > {
 	const kept =
-		keep && process.platform !== 'win32' ? await openKept( target, acceptNewHostKey ) : undefined;
+		keep && process.platform !== 'win32'
+			? await openKept( target, acceptNewHostKey, onConnecting )
+			: undefined;
+	if ( ! kept ) {
+		onConnecting?.();
+	}
 	const control = kept ?? ( await openShared( target, acceptNewHostKey ) );
 	return {
 		run: ( command, options ) =>

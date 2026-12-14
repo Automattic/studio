@@ -90,7 +90,8 @@ type ServerEvent =
 	  }
 	| { channel: 'site-event'; payload: SiteEvent }
 	| { channel: 'snapshot-event'; payload: SnapshotEvent }
-	| { channel: 'auth-event'; payload: unknown };
+	| { channel: 'auth-event'; payload: unknown }
+	| { channel: 'live-site-connecting'; payload: { remoteSite: string } };
 
 /**
  * The `studio ui` data source: the browser analog of the Electron IPC
@@ -109,6 +110,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 
 	const agentListeners = new Set< ( event: AgentRunEvent ) => void >();
 	const syncActivityListeners = new Set< ( event: SyncEvent ) => void >();
+	const liveSiteConnectingListeners = new Set< ( remoteSite: string ) => void >();
 	const syncConnectListeners = new Set<
 		( event: { remoteSiteId: number; studioSiteId: string } ) => void
 	>();
@@ -228,6 +230,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				snapshotEventListeners.forEach( ( listener ) => listener( parsed.payload ) );
 			} else if ( parsed.channel === 'auth-event' ) {
 				authListeners.forEach( ( listener ) => listener() );
+			} else if ( parsed.channel === 'live-site-connecting' ) {
+				liveSiteConnectingListeners.forEach( ( listener ) =>
+					listener( parsed.payload.remoteSite )
+				);
 			}
 		};
 	}
@@ -1249,14 +1255,23 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			await api( `/sites/${ encodeURIComponent( siteId ) }/debug-log/open`, { method: 'POST' } );
 		},
 
-		connectLiveSite( remoteSite ) {
+		async connectLiveSite( remoteSite, onConnecting ) {
 			if ( ! canConnectLiveSites ) {
-				return;
+				return false;
 			}
-			void api< void >( '/live-sites/connect', {
-				method: 'POST',
-				body: JSON.stringify( { remoteSite } ),
-			} ).catch( () => undefined );
+			const listener = ( site: string ) => {
+				if ( site === remoteSite ) onConnecting();
+			};
+			liveSiteConnectingListeners.add( listener );
+			try {
+				const { connected } = await api< { connected: boolean } >( '/live-sites/connect', {
+					method: 'POST',
+					body: JSON.stringify( { remoteSite } ),
+				} );
+				return connected;
+			} finally {
+				liveSiteConnectingListeners.delete( listener );
+			}
 		},
 
 		prefetchBlueprintPackages( blueprint ) {

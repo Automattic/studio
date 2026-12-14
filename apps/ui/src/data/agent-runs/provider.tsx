@@ -7,6 +7,7 @@ import { getStudioToolProgress } from '@studio/agent/protocol/tool-progress';
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { CONNECTING_ENTRY_ID } from '@/data/live-site-connection';
 import { getAccountJourney, completeAccountJourney } from '@/data/account-analytics';
 import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -43,9 +44,6 @@ import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
 function nowIso(): string {
 	return new Date().toISOString();
 }
-
-// The progress entry a turn shows while it connects to its live site.
-const CONNECTING_ENTRY_ID = 'site-connecting';
 
 // Optimistic entry id; the next refetch replaces it with the disk-backed one.
 function shortEntryId(): string {

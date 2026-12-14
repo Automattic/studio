@@ -212,8 +212,17 @@ function SessionViewContent( {
 	const composerBusy = hasActiveRun || waitingForAnswer;
 	const firstSend = ! sessionId ? draft.firstSend : undefined;
 	const failed = ! sessionId ? draft.failedPrompts : undefined;
+	const pendingSteers = useMemo(
+		() =>
+			hasActiveRun && queuePauseReason !== 'error'
+				? queuedPrompts.filter( ( item ) => item.pendingDelivery )
+				: [],
+		[ hasActiveRun, queuePauseReason, queuedPrompts ]
+	);
 	const visibleQueuedPrompts = failed?.length
 		? failed.filter( ( item ) => item.id !== firstSend?.id )
+		: pendingSteers.length
+		? queuedPrompts.filter( ( item ) => ! item.pendingDelivery )
 		: queuedPrompts;
 	const [ editingFirstId, setEditingFirstId ] = useState< string >();
 	const retryFirst = ( item: QueuedPrompt, resume = false ) => {
@@ -227,12 +236,12 @@ function SessionViewContent( {
 				resume
 			);
 	};
+	const retrying = !! failed?.length || queuePauseReason === 'error';
 	const resumeQueueAction =
-		! composerBusy && queuedPrompts.length && queuePauseReason
-			? {
-					label: queuePauseReason === 'error' ? __( 'Retry queue' ) : __( 'Resume queue' ),
-					onClick: resumeQueue,
-			  }
+		failed?.length && ! firstSend && ! editingFirstId
+			? { label: __( 'Retry queue' ), onClick: () => retryFirst( failed[ 0 ], true ) }
+			: ! composerBusy && queuedPrompts.length && queuePauseReason
+			? { label: retrying ? __( 'Retry queue' ) : __( 'Resume queue' ), onClick: resumeQueue }
 			: undefined;
 	// Which question the user chose to answer in their own words. Derived, so a
 	// stale prompt can't outlive the batch it belongs to.
@@ -419,21 +428,16 @@ function SessionViewContent( {
 		! isOutOfCredits;
 	const sendingQuestionReplies = useRef( new Set< string >() );
 	const replyToMessage = useCallback(
-		( entryId: string, text: string, file?: File ) => {
+		( entryId: string, text: string ) => {
 			if ( ! sessionId ) return;
 			const selected = window.getSelection();
 			const host =
 				selected?.anchorNode?.parentElement?.closest< HTMLElement >( '[data-message-id]' );
 			const excerpt =
-				! file &&
-				host?.dataset.messageId === entryId &&
-				host.contains( selected?.focusNode ?? null )
+				host?.dataset.messageId === entryId && host.contains( selected?.focusNode ?? null )
 					? selected?.toString().trim() || text
 					: text;
-			composerRef.current?.setReply(
-				{ sessionId, entryId, excerpt: excerpt.slice( 0, 4000 ) },
-				file
-			);
+			composerRef.current?.setReply( { sessionId, entryId, excerpt: excerpt.slice( 0, 4000 ) } );
 		},
 		[ sessionId ]
 	);
@@ -613,12 +617,7 @@ function SessionViewContent( {
 											: removeQueuedPrompt
 									}
 									pauseReason={ failed?.length ? 'error' : queuePauseReason }
-									onResume={
-										failed?.length && ! firstSend && ! editingFirstId
-											? () => retryFirst( failed[ 0 ], true )
-											: resumeQueueAction?.onClick
-									}
-									waitingForAnswer={ waitingForAnswer }
+									onResume={ retrying ? undefined : resumeQueueAction?.onClick }
 									busy={ hasActiveRun || !! firstSend }
 									steeringAvailable={ steeringAvailable }
 									editingId={ editingFirstId ?? editingQueuedPromptId }
@@ -768,6 +767,7 @@ function SessionViewContent( {
 						onAnswerQuestion={ answerQuestion }
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						queuedPrompts={ queuedPrompts }
+						pendingSteers={ pendingSteers }
 						sendingPrompt={ sendingPrompt }
 						onQuestionReply={
 							connector.capabilities.messageReplies && isChatReady ? replyToQuestion : undefined

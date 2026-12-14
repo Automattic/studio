@@ -1573,6 +1573,29 @@ describe( 'Composer drafts and attachments', () => {
 		}
 	);
 
+	it( 'keeps accepted images sendable and reports excess images once outside the composer', async () => {
+		const { input } = await setup();
+		setComposerText( input, 'Review these' );
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+			target: {
+				files: Array.from(
+					{ length: 6 },
+					( _, i ) => new File( [ 'image' ], i + '.png', { type: 'image/png' } )
+				),
+			},
+		} );
+		await waitFor( () =>
+			expect( errorToasts() ).toEqual( [ 'You can attach up to 4 images per message' ] )
+		);
+		expect( screen.getAllByRole( 'button', { name: /^Preview .*png/ } ) ).toHaveLength( 4 );
+		expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Send message' } ) ).not.toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+	} );
+
 	it( 'waits for a failed file to finish retrying and keeps its original position', async () => {
 		const connector = createFakeConnector();
 		const retry = deferred< string >();

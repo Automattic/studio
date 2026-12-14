@@ -46,16 +46,14 @@ import type { TranscriptItem } from '@/features/chats/session-view/conversation/
 const noQuestions = new Set< string >();
 const noAnswers = {};
 
-type MessageReply = ( entryId: string, text: string, file?: File ) => void;
+type MessageReply = ( entryId: string, text: string ) => void;
 const ChatArtifact = memo( function ChatArtifact( {
 	widgets,
 	artifactId,
-	onReply,
 	onStartChat,
 }: {
 	widgets: StudioChatArtifactWidgetDraft[];
 	artifactId: string;
-	onReply?: MessageReply;
 	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
 	const rows: ReactNode[] = [];
@@ -63,18 +61,7 @@ const ChatArtifact = memo( function ChatArtifact( {
 	function flush( index: number ) {
 		if ( ! images.length ) return;
 		const sourceId = artifactId + '-' + ( index - images.length );
-		rows.push(
-			<ImageGallery
-				key={ sourceId }
-				sourceId={ sourceId }
-				images={ images }
-				onReply={
-					onReply
-						? ( position, label, file ) => onReply( sourceId + '-' + position, label, file )
-						: undefined
-				}
-			/>
-		);
+		rows.push( <ImageGallery key={ sourceId } sourceId={ sourceId } images={ images } /> );
 		images = [];
 	}
 	widgets.forEach( ( widget, index ) => {
@@ -191,6 +178,7 @@ export const Conversation = memo( function Conversation( {
 	onReply,
 	onOpenReply,
 	queuedPrompts,
+	pendingSteers,
 	sendingPrompt,
 	onQuestionReply,
 	onStartChat,
@@ -221,6 +209,7 @@ export const Conversation = memo( function Conversation( {
 		origin?: string
 	) => void;
 	queuedPrompts?: readonly QueuedPrompt[];
+	pendingSteers?: readonly QueuedPrompt[];
 	sendingPrompt?: QueuedPrompt;
 	onQuestionReply?: (
 		entryId: string,
@@ -232,8 +221,8 @@ export const Conversation = memo( function Conversation( {
 } ) {
 	const entries = data.entries;
 	const { items, baseEntries } = useTranscriptItems( entries, isRunning, startedAt );
-	const showSendingPrompt =
-		sendingPrompt && ! getSubmittedInputIds( entries ).has( sendingPrompt.id );
+	const submitted =
+		sendingPrompt || pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
 	const questionReplies = useMemo( () => {
 		const answers = new Map< string, string >();
 		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
@@ -320,8 +309,6 @@ export const Conversation = memo( function Conversation( {
 								text={ item.text }
 								attachments={ item.attachments }
 								annotation={ item.annotation }
-								// A restore while the agent works would be followed by more of its edits.
-								checkpoint={ isRunning ? undefined : item.checkpoint }
 								checkpointError={ item.checkpointError }
 								{ ...joined }
 							/>
@@ -330,6 +317,7 @@ export const Conversation = memo( function Conversation( {
 						return (
 							<AssistantText
 								actionsVisible={ item.key === visibleActionsKey }
+								checkpoint={ isRunning ? undefined : item.checkpoint }
 								showActions={ true }
 								entryId={ item.entryId }
 								onBranch={
@@ -407,7 +395,6 @@ export const Conversation = memo( function Conversation( {
 						return (
 							<ChatArtifact
 								artifactId={ item.artifactId }
-								onReply={ onReply }
 								key={ item.key }
 								widgets={ item.widgets }
 								onStartChat={ onStartChat }
@@ -478,9 +465,14 @@ export const Conversation = memo( function Conversation( {
 					{ renderItems( group.items, getLastMessageKey( group.items ) ) }
 				</div>
 			) ) }
-			{ showSendingPrompt ? (
+			{ sendingPrompt && ! submitted?.has( sendingPrompt.id ) ? (
 				<SendingPrompt sendingPrompt={ sendingPrompt } onOpenReply={ onOpenReply } />
 			) : null }
+			{ pendingSteers?.map( ( item ) =>
+				submitted?.has( item.id ) ? null : (
+					<SendingPrompt key={ item.id } sendingPrompt={ item } onOpenReply={ onOpenReply } />
+				)
+			) }
 		</div>
 	);
 } );

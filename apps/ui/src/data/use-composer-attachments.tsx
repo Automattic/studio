@@ -13,6 +13,7 @@ import {
 } from '@studio/agent/protocol/composer-attachments';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import {
 	getDroppedImageName,
@@ -29,6 +30,25 @@ export type PendingAttachment = {
 	label?: string;
 	cancel: () => void;
 };
+
+function getAttachmentMessages() {
+	return {
+		imageTooLarge: __( 'Images must be 5 MB or smaller' ),
+		imageReadFailed: __( 'Failed to read the attached image' ),
+		fileAttachFailed: __( 'This file could not be attached' ),
+		maxImages: sprintf(
+			/* translators: %d: maximum number of images. */
+			__( 'You can attach up to %d images per message' ),
+			STUDIO_CHAT_MAX_IMAGES
+		),
+		totalImagesTooLarge: __( 'Attached images are too large to send together' ),
+		maxFiles: sprintf(
+			/* translators: %d: maximum number of files. */
+			__( 'You can attach up to %d files' ),
+			STUDIO_CHAT_MAX_FILES
+		),
+	};
+}
 
 export function useComposerAttachments(
 	initialAttachments: ComposerAttachment[] = [],
@@ -88,25 +108,9 @@ export function useComposerAttachments(
 			source: File | string,
 			signal: AbortSignal,
 			reserved: ComposerAttachment[],
-			id: number
+			id: number,
+			messages: ReturnType< typeof getAttachmentMessages >
 		) => {
-			const messages = {
-				imageTooLarge: __( 'Images must be 5 MB or smaller' ),
-				imageReadFailed: __( 'Failed to read the attached image' ),
-				fileAttachFailed: __( 'This file could not be attached' ),
-				maxImages: sprintf(
-					/* translators: %d: maximum number of images. */
-					__( 'You can attach up to %d images per message' ),
-					STUDIO_CHAT_MAX_IMAGES
-				),
-				totalImagesTooLarge: __( 'Attached images are too large to send together' ),
-				maxFiles: sprintf(
-					/* translators: %d: maximum number of files. */
-					__( 'You can attach up to %d files' ),
-					STUDIO_CHAT_MAX_FILES
-				),
-			};
-
 			let file: File;
 			if ( typeof source === 'string' ) {
 				try {
@@ -187,15 +191,25 @@ export function useComposerAttachments(
 			] );
 
 			// Show the whole selection immediately, but apply attachment limits in selection order.
+			const messages = getAttachmentMessages();
 			const errors = new Set< string >();
 			for ( const { item, source, signal, finish } of queue ) {
 				if ( signal.aborted ) continue;
 				try {
-					const failure = await attachFile( source, signal, reserved, item.id ).catch( () =>
-						__( 'This file could not be attached' )
+					const failure = await attachFile( source, signal, reserved, item.id, messages ).catch(
+						() => __( 'This file could not be attached' )
 					);
 					if ( signal.aborted ) continue;
 					if ( failure ) {
+						if (
+							retainFailures &&
+							( failure === messages.maxImages ||
+								failure === messages.maxFiles ||
+								failure === messages.totalImagesTooLarge )
+						) {
+							toast.error( failure, { id: 'composer-attachment-limit' } );
+							continue;
+						}
 						if ( retainFailures ) {
 							setFailures( ( current ) => [
 								...current,

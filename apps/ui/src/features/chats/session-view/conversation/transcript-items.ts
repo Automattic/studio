@@ -43,12 +43,11 @@ type RenderItem =
 			text: string;
 			attachments?: StudioChatAttachmentSummary[];
 			annotation?: StudioVisualAnnotationSummary;
-			// The checkpoint saved as the prompt started, or why none could be.
-			checkpoint?: { siteId: string; id: string };
 			checkpointError?: string;
 	  }
 	| {
 			kind: 'assistant-text';
+			checkpoint?: { siteId: string; id: string };
 			entryId?: string;
 			key: string;
 			text: string;
@@ -118,7 +117,7 @@ const HIDDEN_TOOL_ROWS = new Set( [
 ] );
 const ANSI_STYLE_SEQUENCE = new RegExp( `${ String.fromCharCode( 27 ) }\\[[\\d;]*m`, 'g' );
 
-function isPromptEntry( entry: SessionEntry ): boolean {
+function isPromptEntry( entry: SessionEntry ): entry is StudioCustomEntry< 'studio.user_prompt' > {
 	return (
 		isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
 		( entry as StudioCustomEntry< 'studio.user_prompt' > ).data?.source === 'prompt'
@@ -281,9 +280,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 								: annotationIndex === 0
 						),
 						annotation,
-						...( annotationIndex === 0
-							? { checkpoint: data.checkpoint, checkpointError: data.checkpointError }
-							: {} ),
+						...( annotationIndex === 0 ? { checkpointError: data.checkpointError } : {} ),
 					} );
 				} );
 				continue;
@@ -295,7 +292,6 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				key: `${ entryIndex }:user`,
 				text: data.text,
 				attachments: data.attachments,
-				checkpoint: data.checkpoint,
 				checkpointError: data.checkpointError,
 			} );
 			continue;
@@ -467,6 +463,15 @@ export function entriesToTranscriptItems(
 				item.kind === 'assistant-text' ||
 				item.kind === 'chat-artifact'
 		);
+		const last = activityItems.at( -1 );
+		if (
+			last?.kind === 'assistant-text' &&
+			prompt?.data?.checkpoint &&
+			! running &&
+			! last.streaming
+		) {
+			last.checkpoint = prompt.data.checkpoint;
+		}
 		const activityKeys = new Set( activityItems.map( ( item ) => item.key ) );
 		const outside = visible.filter( ( item ) => ! activityKeys.has( item.key ) );
 		const activity: TurnActivity = {

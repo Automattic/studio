@@ -229,7 +229,10 @@ export function useAnchoredScroll( {
 		);
 		if ( ! row ) return;
 		outgoing.current = null;
-		if ( row.dataset.queueId ) row.scrollIntoView?.( { block: 'nearest' } );
+		if ( row.dataset.queueId ) {
+			row.scrollIntoView?.( { block: 'nearest' } );
+			return;
+		}
 		const duration = getMotionDuration( 'layout' );
 		if (
 			! duration ||

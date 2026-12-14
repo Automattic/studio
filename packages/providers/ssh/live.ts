@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
-import { inSite, openSsh, shellQuote, prepareWpCli, type SshConnection } from './shell';
+import { inSite, openSsh, prepareWpCli, shellQuote, type SshConnection } from './shell';
 import type { LiveSiteAccess, LiveSiteFiles } from '../types';
 
 /*

@@ -488,9 +488,9 @@ export async function uploadWpCli(
 }
 
 /**
- * `uploadWpCli`, which also makes the drafts folder (unless `withDrafts` is false) in the same SSH command as the check for
- * WP-CLI, so a server that has WP-CLI already costs one round trip. Resolves with the phar's name
- * and the drafts folder.
+ * `uploadWpCli`, which also makes the drafts folder (unless `withDrafts` is false) in the same SSH
+ * command as the check for WP-CLI, so a server that has WP-CLI already costs one round trip.
+ * Resolves with the phar's name and the drafts folder.
  */
 export async function prepareWpCli(
 	ssh: Ssh,

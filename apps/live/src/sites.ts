@@ -94,10 +94,14 @@ export function creationError( error: unknown ): unknown {
 	return refusal ? new Error( refusal ) : error;
 }
 
-export async function createSite( token: string, name: string ): Promise< LiveSite > {
+export async function createSite(
+	token: string,
+	name: string
+): Promise< LiveSite & { originId: string } > {
+	const originId = `${ ORIGIN_PREFIX }${ crypto.randomUUID() }`;
 	const id = await createBlankPreview( token, {
 		name,
-		originId: `${ ORIGIN_PREFIX }${ crypto.randomUUID() }`,
+		originId,
 		temporarySsh: true,
 	} ).catch( ( error ) => {
 		throw creationError( error );
@@ -108,7 +112,7 @@ export async function createSite( token: string, name: string ): Promise< LiveSi
 		const last = attempt >= LIST_ATTEMPTS;
 		const ready = site?.preview?.shareUrl && site.syncSupport !== 'missing-permissions';
 		if ( site && ( ready || last ) ) {
-			return site;
+			return { ...site, originId };
 		}
 		if ( last ) {
 			throw new Error(

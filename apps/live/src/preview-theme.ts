@@ -5,14 +5,31 @@ export async function activatePreviewTheme( token: string, siteId: number, slug:
 	const api = wpcomClient( token ).req;
 	const path = `/sites/${ siteId }/themes`;
 	const active = { apiNamespace: 'rest/v1.1', path: path + '/mine' };
-	try {
-		// Like the theme sheet, still try activation if the theme is already installed.
-		await api
+	const install = ( id: string ) =>
+		api
 			.post( {
 				apiNamespace: 'rest/v1.1',
-				path: path + '/' + encodeURIComponent( slug ) + '/install',
+				path: path + '/' + encodeURIComponent( id ) + '/install',
 			} )
-			.catch( () => undefined );
+			.catch( ( error ) => {
+				if (
+					error?.code !== 'theme_already_installed' &&
+					error?.error !== 'theme_already_installed'
+				)
+					throw error;
+			} );
+	try {
+		// WordPress.com-only themes install with the -wpcom suffix. Atomic activates the plain slug.
+		await install( slug ).catch( () => install( slug + '-wpcom' ) );
+	} catch {
+		throw new Error(
+			sprintf(
+				__( 'Your preview was created, but WordPress.com could not install the %s theme.' ),
+				slug
+			)
+		);
+	}
+	try {
 		await api.post( { ...active, body: { theme: slug } } );
 		const theme = ( await api.get( active ) ) as { id?: string; stylesheet?: string };
 		if ( theme.id === slug || theme.stylesheet === slug || theme.stylesheet === 'pub/' + slug )

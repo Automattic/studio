@@ -177,6 +177,7 @@ import {
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefetch';
+import { connectLiveSite } from '@studio/common/sites/live-connection';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
@@ -1758,6 +1759,23 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			}
 			uploads.set( dest, { path: dest, directory: dir } );
 			res.json( { path: dest } );
+		} )
+	);
+
+	// Opens a live site's connection ahead of a chat turn, and says on `live-site-connecting` when
+	// it signs in to the site's server.
+	api.post(
+		'/live-sites/connect',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const remoteSite: unknown = req.body?.remoteSite;
+			if ( typeof remoteSite !== 'string' || ! remoteSite.includes( ':' ) ) {
+				res.status( 400 ).json( { error: 'A remote site is required' } );
+				return;
+			}
+			const connected = await connectLiveSite( execute, remoteSite, () =>
+				sseSend( { channel: 'live-site-connecting', payload: { remoteSite } } )
+			);
+			res.json( { connected } );
 		} )
 	);
 

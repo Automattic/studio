@@ -55,6 +55,8 @@ const TOUR = 'tour';
 // A chat another browser is running, as a run of this app that it can't stop or steer.
 const ELSEWHERE = 'elsewhere:';
 const REMOVED_SITES = 'studio-live:removed-sites';
+// The ids of the account's sites the user keeps in the sidebar, a setting all their browsers share.
+const SIDEBAR_SITES = 'sidebar-sites';
 
 function removedSites(): number[] {
 	try {
@@ -65,8 +67,8 @@ function removedSites(): number[] {
 }
 
 interface LiveConnectorOptions {
-	// What the page serves besides its code: Studio's WP-CLI, and the archive new sites start from.
-	assets: { wpCli: WpCliAsset };
+	// What the page serves besides its code: Studio's WP-CLI and its Blueprint runner.
+	assets: { wpCli: WpCliAsset; blueprints: WpCliAsset };
 }
 
 const defaultPreferences = (): UserPreferences => ( {
@@ -101,7 +103,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 	const changeListeners = new Set< () => void >();
 	const authListeners = new Set< () => void >();
 	let backend: LiveBackend;
-	let sites: LiveSite[] = [];
+	let sites: Promise< LiveSite[] > | undefined;
 
 	const token = () => {
 		const signIn = readSignIn();
@@ -113,9 +115,35 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 	const local = ( operation: string ) => async (): Promise< never > => {
 		throw new UnsupportedError( operation );
 	};
-	const findSite = ( siteId: string ) => {
+	const sidebarSites = async ( fresh = false ) =>
+		( ( await readSettings( { fresh } ) )[ SIDEBAR_SITES ] as number[] | undefined ) ?? [];
+	const keepInSidebar = async ( id: number, keep: boolean ) => {
+		const kept = ( await sidebarSites() ).filter( ( site ) => site !== id );
+		await writeSettings( { [ SIDEBAR_SITES ]: keep ? [ ...kept, id ] : kept } );
+	};
+	const loadSites = () => {
+		const loading = ( async () => {
+			// WordPress.com lists a removed site for a while after it is discarded.
+			const removed = removedSites();
+			const [ listed, kept ] = await Promise.all( [ listSites( token() ), sidebarSites( true ) ] );
+			localStorage.setItem(
+				REMOVED_SITES,
+				JSON.stringify( removed.filter( ( id ) => listed.some( ( site ) => site.id === id ) ) )
+			);
+			return listed
+				.filter( ( site ) => ! removed.includes( site.id ) )
+				.map( ( site ) => ( { ...site, inSidebar: kept.includes( site.id ) } ) );
+		} )();
+		sites = loading;
+		loading.catch( () => {
+			if ( sites === loading ) sites = undefined;
+		} );
+		return loading;
+	};
+	// A reload starts from the sites this browser kept, before it lists them again.
+	const findSite = async ( siteId: string ) => {
 		const { identifier } = parseRemoteSite( siteId );
-		return sites.find( ( site ) => String( site.id ) === identifier );
+		return ( await ( sites ?? loadSites() ) ).find( ( site ) => String( site.id ) === identifier );
 	};
 	const readPreferences = async (): Promise< UserPreferences > => ( {
 		...defaultPreferences(),
@@ -168,7 +196,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 
 	return {
 		async init() {
-			backend = await connectLiveBackend( { wpCli: assets.wpCli }, ( event ) => {
+			backend = await connectLiveBackend( assets, ( event ) => {
 				if ( event.type === 'agent' ) {
 					const { type } = event.event.event;
 					if ( type === 'run.started' ) {
@@ -232,19 +260,24 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 
 		getSites: async () => [],
 		createSite: local( 'createSite' ),
-		async createLiveSite( name ) {
+		async createLiveSite( name, blueprint ) {
 			const site = await createSite( token(), name );
+			await keepInSidebar( site.id, true );
+			if ( blueprint ) {
+				await backend.applyBlueprint( { id: site.id, url: site.url }, name, blueprint );
+			}
 			return formatRemoteSite( 'wpcom', site.id );
 		},
 		async removeLiveSite( siteId ) {
-			const site = findSite( siteId );
+			const site = await findSite( siteId );
 			if ( site ) {
 				await removeSite( token(), site );
 				localStorage.setItem( REMOVED_SITES, JSON.stringify( [ ...removedSites(), site.id ] ) );
+				await keepInSidebar( site.id, false );
 			}
 		},
 		async signInLivePreview( siteId ) {
-			const site = findSite( siteId );
+			const site = await findSite( siteId );
 			// Only a site with hosting features has the server access that signs the preview in.
 			if ( ! site || site.preview?.expired || getProviderSites( 'wpcom' ).liveIssue?.( site ) ) {
 				return null;
@@ -323,19 +356,11 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			if ( provider !== 'wpcom' || ! readSignIn() ) {
 				return [];
 			}
-			// WordPress.com lists a removed site for a while after it is discarded.
-			const removed = removedSites();
-			const listed = await listSites( token() );
-			localStorage.setItem(
-				REMOVED_SITES,
-				JSON.stringify( removed.filter( ( id ) => listed.some( ( site ) => site.id === id ) ) )
-			);
-			sites = listed.filter( ( site ) => ! removed.includes( site.id ) );
-			return sites;
+			return loadSites();
 		},
 		connectRemoteSite: local( 'connectRemoteSite' ),
-		addRemoteSite: local( 'addRemoteSite' ),
-		removeRemoteSite: local( 'removeRemoteSite' ),
+		addRemoteSite: ( _provider, site ) => keepInSidebar( Number( site.id ), true ),
+		removeRemoteSite: ( _provider, id ) => keepInSidebar( Number( id ), false ),
 		resolveRemoteSite: local( 'resolveRemoteSite' ),
 		runSitesAction: local( 'runSitesAction' ),
 		disconnectRemoteSite: local( 'disconnectRemoteSite' ),
@@ -575,7 +600,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			await navigator.clipboard.writeText( text );
 		},
 		async openSiteUrl( siteId, relativeUrl = '' ) {
-			const site = findSite( siteId );
+			const site = await findSite( siteId );
 			if ( site ) {
 				window.open( new URL( relativeUrl, site.url ), '_blank', 'noopener,noreferrer' );
 			}

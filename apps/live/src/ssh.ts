@@ -15,7 +15,8 @@ import type { LiveSiteAccess } from '@studio/providers';
 
 const DEVICE_KEY = 'ssh-device-key';
 
-// Studio's WP-CLI, which the app serves: its name on the server and where its bytes are.
+// A file the app serves for sites' servers, such as Studio's WP-CLI: its name, which carries the
+// start of its hash, and where its bytes are.
 export interface WpCliAsset {
 	name: string;
 	url: string;
@@ -72,6 +73,19 @@ async function readAll( input: Uint8Array | ReadableStream< Uint8Array > ): Prom
 
 const text = ( bytes: Uint8Array ) => new TextDecoder().decode( bytes );
 const hex = ( byte: number ) => byte.toString( 16 ).padStart( 2, '0' );
+
+// The bytes of a file the app serves for sites' servers.
+export async function readAsset( asset: WpCliAsset ): Promise< Uint8Array > {
+	const response = await fetch( asset.url );
+	const bytes = new Uint8Array( await response.arrayBuffer() );
+	const digest = new Uint8Array( await crypto.subtle.digest( 'SHA-256', bytes ) );
+	const hash = Array.from( digest, hex ).join( '' );
+	// The name carries the start of the file's hash: an error page doesn't match it.
+	if ( ! response.ok || ! asset.name.includes( hash.slice( 0, 12 ) ) ) {
+		throw new Error( 'WordPress Studio couldn’t load one of its own files. Reload and try again.' );
+	}
+	return bytes;
+}
 
 /**
  * Opens a WordPress.com site on its server, as the Node agent does over the system's `ssh`: here
@@ -142,22 +156,7 @@ export async function openSite(
 			},
 			close: async () => client.close(),
 		},
-		wpCli: {
-			name: wpCli.name,
-			content: async () => {
-				const response = await fetch( wpCli.url );
-				const bytes = new Uint8Array( await response.arrayBuffer() );
-				const digest = new Uint8Array( await crypto.subtle.digest( 'SHA-256', bytes ) );
-				const hash = Array.from( digest, hex ).join( '' );
-				// The name carries the start of the file's hash: an error page doesn't match it.
-				if ( ! response.ok || ! wpCli.name.includes( hash.slice( 0, 12 ) ) ) {
-					throw new Error(
-						'WordPress Studio couldn’t load its copy of WP-CLI. Reload and try again.'
-					);
-				}
-				return bytes;
-			},
-		},
+		wpCli: { name: wpCli.name, content: () => readAsset( wpCli ) },
 	};
 	return purgeEdgeCacheOnClose(
 		await openLiveSite( siteSshConnection( address ), site.url, shell )

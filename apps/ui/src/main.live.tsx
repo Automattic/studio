@@ -12,6 +12,7 @@ import { loadStartupRouter } from '@/app/load-startup-router';
 import { StartupScreen } from '@/app/startup-screen';
 import { persistPromise, queryClient } from '@/data/core';
 import { createLiveConnector, hasLiveSession } from '@/data/core/connectors/live';
+import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { CloudSignIn } from '@/features/cloud';
 import { readSignIn, startSignIn } from '@studio/live';
 
@@ -45,6 +46,8 @@ async function bootstrap() {
 	await connector.init?.();
 	await Promise.all( [ applyUserPreferences( connector ), persistPromise ] );
 	const router = await loadStartupRouter( connector, queryClient );
+	// The app opens on the sites this browser kept, and lists them again.
+	void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
 
 	root.render(
 		<StrictMode>

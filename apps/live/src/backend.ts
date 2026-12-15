@@ -1,9 +1,10 @@
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { LiveAgentRuns } from './agent/runs';
 import { readSavedImage } from './agent/platform';
+import { applyBlueprint, type LiveBlueprint } from './blueprint';
 import { LiveChats, type ChatSite } from './chats';
 import { previewSignInUrl } from './preview';
-import { openSite, type WpCliAsset } from './ssh';
+import { openSite, readAsset, type WpCliAsset } from './ssh';
 import type { LiveSignIn } from './auth';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
@@ -19,6 +20,8 @@ export type LiveBackendEvent =
 
 export interface LiveBackendOptions {
 	wpCli: WpCliAsset;
+	// Studio's Blueprint runner.
+	blueprints: WpCliAsset;
 }
 
 // A turn is open from its prompt until the entry that closes it.
@@ -77,6 +80,25 @@ export function createLiveBackend(
 			}
 			try {
 				return await previewSignInUrl( access, origin );
+			} finally {
+				await access.close();
+			}
+		},
+		// Applies a Blueprint to a site that was just made, which keeps `name`.
+		async applyBlueprint(
+			site: { id: number; url: string },
+			name: string,
+			blueprint: LiveBlueprint
+		) {
+			if ( ! token ) {
+				throw new Error( 'Log in to WordPress.com first.' );
+			}
+			const access = await openSite( token, site, options.wpCli );
+			if ( ! access ) {
+				throw new Error( 'WordPress.com hasn’t opened this site’s server yet.' );
+			}
+			try {
+				await applyBlueprint( access, blueprint, name, () => readAsset( options.blueprints ) );
 			} finally {
 				await access.close();
 			}

@@ -80,7 +80,8 @@ function SiteChoices( {
 		capabilities.remoteChats && descriptor.live?.( site ) && ! descriptor.liveIssue?.( site );
 	const multisite = 'multisite' in site && site.multisite;
 	const localSitesReady = ! loading && ! error;
-	const setupLocal = localSitesReady && ! copies.length && canCreateLocalCopy( site );
+	const setupLocal =
+		capabilities.localSites && localSitesReady && ! copies.length && canCreateLocalCopy( site );
 	const existing = localSitesReady ? copies : [];
 
 	async function workOnServer() {
@@ -110,7 +111,7 @@ function SiteChoices( {
 						} }
 					/>
 				</div>
-			) : ! loading && multisite && ! copies.length ? (
+			) : capabilities.localSites && ! loading && multisite && ! copies.length ? (
 				<p className={ styles.detail }>
 					{ __( 'WordPress Studio can’t pull a multisite network over SSH.' ) }
 				</p>

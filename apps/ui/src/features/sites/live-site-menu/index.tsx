@@ -37,7 +37,7 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	const preview = useSessionPreviewActions();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const { isPinned, togglePin } = useSidebarPins();
-	const [ removing, setRemoving ] = useState( false );
+	const [ removing, setRemoving ] = useState< 'remove' | 'delete' >();
 	const url = site.url ?? '';
 	const { wpcomDashboardUrl } = site;
 	const remote = site.liveRemote;
@@ -66,14 +66,14 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 			: undefined,
 		togglePin: togglePinned,
 		launch: launchUrl ? () => void connector.openExternalUrl( launchUrl ) : undefined,
-		remove: removable ? () => setRemoving( true ) : undefined,
-		delete: deletable ? () => setRemoving( true ) : undefined,
+		remove: removable ? () => setRemoving( 'remove' ) : undefined,
+		delete: deletable ? () => setRemoving( 'delete' ) : undefined,
 		// Rendered apart from the menu, which closes when the dialog opens.
 		removeDialog: removing && remote && (
 			<RemoveLiveSiteDialog
 				remote={ remote }
-				deletes={ deletable ? site.id : undefined }
-				onClose={ () => setRemoving( false ) }
+				deletes={ removing === 'delete' ? site.id : undefined }
+				onClose={ () => setRemoving( undefined ) }
 			/>
 		),
 	};
@@ -186,14 +186,18 @@ export function LiveSiteMenuItems( {
 			<Menu.Separator />
 			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
 			{ sectionMenu }
-			{ ( actions.remove || actions.delete ) && (
-				<>
-					<Menu.Separator />
-					<Menu.Item onClick={ actions.remove ?? actions.delete }>
-						<TrashIcon />
-						{ actions.remove ? __( 'Remove from sidebar' ) : __( 'Delete site' ) }
-					</Menu.Item>
-				</>
+			{ ( actions.remove || actions.delete ) && <Menu.Separator /> }
+			{ actions.remove && (
+				<Menu.Item onClick={ actions.remove }>
+					<TrashIcon />
+					{ __( 'Remove from sidebar' ) }
+				</Menu.Item>
+			) }
+			{ actions.delete && (
+				<Menu.Item onClick={ actions.delete }>
+					<TrashIcon />
+					{ __( 'Delete site' ) }
+				</Menu.Item>
 			) }
 		</div>
 	);

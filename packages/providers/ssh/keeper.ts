@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import net from 'node:net';
 
@@ -248,11 +248,17 @@ function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
 					id,
 					script,
 					input: data,
+					close,
 				} = JSON.parse( line ) as {
 					id: number;
 					script: string;
 					input: string;
+					close?: true;
 				};
+				if ( close ) {
+					shutdown();
+					return;
+				}
 				if ( closing ) {
 					send( client, { id, exitCode: 255, stdout: '', stderr: sshError } );
 					continue;
@@ -290,7 +296,13 @@ export function startKeeper( options: KeeperOptions ): Promise< KeeperStart > {
 		const child = spawn(
 			process.execPath,
 			[ '-e', `(${ keeperMain.toString() })(${ JSON.stringify( options ) }, require)` ],
-			{ detached: true, stdio: [ 'ignore', 'pipe', 'ignore' ], windowsHide: true }
+			{
+				detached: true,
+				stdio: [ 'ignore', 'pipe', 'ignore' ],
+				windowsHide: true,
+				// Electron, when the owner is WordPress Studio, runs it as Node.
+				env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+			}
 		);
 		let output = '';
 		child.on( 'error', reject );
@@ -383,4 +395,60 @@ export async function connectKeeper( info: string ): Promise< Keeper | undefined
 			} ),
 		close: () => socket.end(),
 	};
+}
+
+// Asks each keeper that `infos` names to close, from a process of its own, which uses nothing from
+// outside its body. A keeper that no longer runs leaves a file behind, which it removes.
+function closeKeepers( infos: string[], load: NodeJS.Require ): void {
+	const fs = load( 'node:fs' ) as typeof import('node:fs');
+	const { connect } = load( 'node:net' ) as typeof import('node:net');
+	let left = infos.length;
+	setTimeout( () => process.exit( 0 ), 4000 ).unref();
+	for ( const info of infos ) {
+		let closed = false;
+		const done = () => {
+			if ( ! closed ) {
+				closed = true;
+				left -= 1;
+			}
+			if ( left === 0 ) {
+				process.exit( 0 );
+			}
+		};
+		let endpoint: string;
+		let token: string;
+		try {
+			( { endpoint, token } = JSON.parse( fs.readFileSync( info, 'utf8' ) ) as {
+				endpoint: string;
+				token: string;
+			} );
+		} catch {
+			done();
+			continue;
+		}
+		const socket = connect( endpoint );
+		socket.on( 'connect', () => socket.write( `${ token }\n{"close":true}\n` ) );
+		socket.on( 'error', () => {
+			fs.rmSync( info, { force: true } );
+			done();
+		} );
+		socket.on( 'close', done );
+	}
+}
+
+/** Closes the keepers that `infos` names, and waits for them to close. Synchronous, for `exit`. */
+export function closeKeepersSync( infos: string[] ): void {
+	if ( infos.length === 0 ) {
+		return;
+	}
+	spawnSync(
+		process.execPath,
+		[ '-e', `(${ closeKeepers.toString() })(${ JSON.stringify( infos ) }, require)` ],
+		{
+			stdio: 'ignore',
+			timeout: 5_000,
+			windowsHide: true,
+			env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+		}
+	);
 }

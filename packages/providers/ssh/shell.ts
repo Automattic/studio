@@ -7,6 +7,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
+import { keptConnectionOwner, keptConnectionsFolderPath } from './kept-owner';
 import type { SshTarget } from './address';
 import { connectKeeper, keeperServer, startKeeper, type Keeper } from './keeper';
 import type { Readable } from 'node:stream';
@@ -417,12 +418,12 @@ function controlCommand(
 // temporary folder of their own.
 async function keptConnectionsFolder(): Promise< string | undefined > {
 	if ( process.platform === 'win32' ) {
-		const folder = path.join( os.tmpdir(), 'studio-ssh' );
+		const folder = keptConnectionsFolderPath();
 		await mkdir( folder ).catch( () => undefined );
 		return ( await lstat( folder ).catch( () => undefined ) )?.isDirectory() ? folder : undefined;
 	}
 	const { uid } = os.userInfo();
-	const folder = path.join( os.tmpdir(), `studio-ssh-${ uid }` );
+	const folder = keptConnectionsFolderPath();
 	await mkdir( folder, { mode: 0o700 } ).catch( () => undefined );
 	const stats = await lstat( folder ).catch( () => undefined );
 	const own = stats?.isDirectory() && stats.uid === uid && ( stats.mode & 0o077 ) === 0;
@@ -441,8 +442,9 @@ const KEPT_LOCK_POLL_MS = 200;
  * A connection to the server that outlives the process, so the next process to reach the same
  * server, such as the next turn of a chat or another chat on the site, skips signing in. `reuse`
  * resolves with the one a process left, if it's still open, and `open` signs in for a new one, at
- * `base`. While one process signs in, the others reaching the same server wait for it and share its
- * connection.
+ * `base`. Each owner (`ownKeptSshConnections`) has connections of its own, which close when it
+ * exits, or once idle for 10 minutes. While one process signs in, the others reaching the same
+ * server for the same owner wait for it and share its connection.
  */
 async function openKept< T >(
 	target: SshHost,
@@ -454,11 +456,12 @@ async function openKept< T >(
 	if ( ! folder ) {
 		return undefined;
 	}
-	const name = createHash( 'sha256' )
+	// Short: a socket's path can't be much longer than 100 bytes.
+	const hash = createHash( 'sha256' )
 		.update( JSON.stringify( [ target.destination, target.port ?? null ] ) )
 		.digest( 'hex' )
-		.slice( 0, 16 );
-	const base = path.join( folder, name );
+		.slice( 0, 12 );
+	const base = path.join( folder, `${ keptConnectionOwner() }-${ hash }` );
 	const lock = `${ base }.lock`;
 	const announce = () => {
 		onConnecting?.();

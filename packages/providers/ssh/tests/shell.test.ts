@@ -13,6 +13,7 @@ import { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startKeeper } from '../keeper';
+import { closeKeptSshConnections } from '../kept-owner';
 import { openSsh, uploadWpCli, withSsh } from '../shell';
 import { HOST_PROFILES, useFakeServer } from './fake-ssh';
 
@@ -107,6 +108,27 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			expect(
 				readdirSync( path.join( server.dir, `studio-ssh-${ os.userInfo().uid }` ) )
 			).toHaveLength( 1 );
+		} );
+
+		it( 'keeps connections apart for each owner, and closes only its own', async () => {
+			const folder = path.join( server.dir, `studio-ssh-${ os.userInfo().uid }` );
+			const open = async ( owner: string ) => {
+				vi.stubEnv( 'STUDIO_SSH_OWNER', owner );
+				await ( await openSsh( site(), { keep: true } ) ).close();
+			};
+			await open( 'app' );
+			await open( 'cli' );
+			expect( calls() ).toEqual( [ 'ControlMaster=yes', 'ControlMaster=yes' ] );
+			vi.stubEnv( 'STUDIO_SSH_OWNER', 'app' );
+			closeKeptSshConnections();
+			expect( readdirSync( folder ) ).toEqual( [ expect.stringMatching( /^cli-/ ) ] );
+			await open( 'cli' );
+			expect( calls() ).toEqual( [
+				'ControlMaster=yes',
+				'ControlMaster=yes',
+				'-O exit',
+				'-O check',
+			] );
 		} );
 
 		it( 'doesn’t keep a connection in a folder other users can open', async () => {
@@ -301,6 +323,41 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				code: 'ssh_auth',
 			} );
 			expect( keepers() ).toEqual( [] );
+		} );
+
+		it( 'keeps a keeper for each owner, and closes only its own', async () => {
+			const open = async ( owner: string ) => {
+				vi.stubEnv( 'STUDIO_SSH_OWNER', owner );
+				const ssh = await openSsh( site(), { keep: true } );
+				const output = await ssh.run( 'printf ok' );
+				await ssh.close();
+				return output;
+			};
+			await open( 'app' );
+			await open( 'cli' );
+			expect( signIns() ).toBe( 2 );
+			expect( keepers() ).toEqual( [
+				expect.stringMatching( /^app-/ ),
+				expect.stringMatching( /^cli-/ ),
+			] );
+			const [ app ] = keepers().map(
+				( file ) => JSON.parse( readFileSync( path.join( kept(), file ), 'utf8' ) ).pid
+			);
+			vi.stubEnv( 'STUDIO_SSH_OWNER', 'app' );
+			closeKeptSshConnections();
+			expect( keepers() ).toEqual( [ expect.stringMatching( /^cli-/ ) ] );
+			const running = () => {
+				try {
+					return process.kill( app, 0 );
+				} catch {
+					return false;
+				}
+			};
+			await until( () => ! running() );
+			expect( running() ).toBe( false );
+			// The other owner's keeper still runs, without signing in again.
+			expect( await open( 'cli' ) ).toBe( 'ok' );
+			expect( signIns() ).toBe( 2 );
 		} );
 
 		it( 'reports a connection that closed during a turn', async () => {

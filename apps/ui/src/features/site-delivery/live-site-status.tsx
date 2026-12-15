@@ -2,8 +2,7 @@ import { Button, NotificationDot, Popover } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { getProviderSites, parseRemoteSite } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { useLiveSiteConnecting } from '@/data/live-site-connection';
+import { useState } from 'react';
 import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
 import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
@@ -28,7 +27,6 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 	);
 	const visibility = useSiteVisibility( provider, remote?.id, open && managesVisibility );
 	const offline = useOffline();
-	const connecting = useLiveSiteConnecting( site.id );
 	const url = visibility.query.data?.url ?? remote?.url ?? site.url;
 	if ( ! url ) return null;
 	const hostedSite = remote && { ...remote, url };
@@ -41,16 +39,10 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 				tooltip={ triggerLabel }
 				button={
 					<Button variant="outline" aria-label={ triggerLabel }>
-						<span className={ styles.liveDot } data-connecting={ connecting || undefined }>
+						<span className={ styles.liveDot }>
 							<NotificationDot position="inline" tone="current" size="md" />
 						</span>
-						<FitWidth className={ styles.liveLabel }>
-							{ connecting ? (
-								<span className="studio-shimmer">{ __( 'Connecting' ) }</span>
-							) : (
-								environment ?? __( 'Live' )
-							) }
-						</FitWidth>
+						{ environment ?? __( 'Live' ) }
 					</Button>
 				}
 			/>
@@ -89,21 +81,5 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 				</SiteDeliveryStep>
 			</SiteDeliveryPanel>
 		</Popover.Root>
-	);
-}
-
-// Eases its width to fit what it shows, so the button grows and shrinks as its label changes.
-function FitWidth( { className, children }: { className: string; children: ReactNode } ) {
-	const outer = useRef< HTMLSpanElement >( null );
-	const inner = useRef< HTMLSpanElement >( null );
-	useLayoutEffect( () => {
-		if ( outer.current && inner.current ) {
-			outer.current.style.width = `${ inner.current.offsetWidth }px`;
-		}
-	} );
-	return (
-		<span ref={ outer } className={ className }>
-			<span ref={ inner }>{ children }</span>
-		</span>
 	);
 }

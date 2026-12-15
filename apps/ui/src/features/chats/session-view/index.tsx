@@ -17,12 +17,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-	beginLiveSiteConnecting,
-	CONNECTING_ENTRY_ID,
-	useConnectLiveSite,
-	useLiveSiteSigningIn,
-} from '@/data/live-site-connection';
+import { useConnectLiveSite, useLiveSiteSigningIn } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -343,12 +338,6 @@ function SessionViewContent( {
 	useConnectLiveSite( liveRemoteSite, hasActiveRun );
 	// Any chat on the site may be signing in to it: they share the connection.
 	const connectingAhead = useLiveSiteSigningIn( liveRemoteSite );
-	const turnConnecting =
-		hasActiveRun && data?.entries.at( -1 )?.id === CONNECTING_ENTRY_ID ? ownerSite?.id : undefined;
-	useEffect(
-		() => ( turnConnecting ? beginLiveSiteConnecting( turnConnecting ) : undefined ),
-		[ turnConnecting ]
-	);
 
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
 	const { mutate: startSite } = useStartSite();
@@ -783,7 +772,7 @@ function SessionViewContent( {
 						}
 					/>
 				) : null }
-				{ connectingAhead && ! hasActiveRun ? <ConnectingActivity /> : null }
+				{ connectingAhead && ! hasActiveRun && ! showEmpty ? <ConnectingActivity /> : null }
 			</div>
 		</SessionFrame>
 	);

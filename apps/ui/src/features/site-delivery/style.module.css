@@ -231,16 +231,6 @@
 .liveDot {
 	display: flex;
 	color: var( --success );
-	transition: color var( --motion-duration-quick ) var( --motion-ease-layout );
-}
-.liveDot[data-connecting] {
-	color: var( --warning );
-}
-.liveLabel {
-	display: inline-block;
-	overflow: hidden;
-	white-space: nowrap;
-	transition: width var( --motion-duration-layout ) var( --motion-ease-layout );
 }
 .changeDot {
 	display: flex;

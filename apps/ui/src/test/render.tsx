@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
 import { App } from '@/app';
 import { AppProviders } from '@/app/app-providers';
 import { useSyncActivityEvents } from '@/data/queries/use-sync-site';
@@ -27,8 +27,10 @@ export function createTestQueryClient() {
 
 afterEach( () => {
 	resetAppMessagesForTests();
-	resetLiveSiteConnectionsForTests();
 } );
+
+// Before each test: tearing a test down fires `focus`, which a chat still mounted answers.
+beforeEach( resetLiveSiteConnectionsForTests );
 
 interface RenderOptions {
 	connector?: FakeConnector;

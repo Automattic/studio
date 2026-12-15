@@ -3,6 +3,7 @@ import { Type } from 'typebox';
 import { defineTool, READ_ONLY } from './define-tool';
 import { readSiteFacts } from '../site-facts';
 import { dataResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const getSiteInfoTool = defineTool(
 	'site_info',
@@ -17,8 +18,9 @@ export const getSiteInfoTool = defineTool(
 			const facts = site.path ? await readSiteFacts( site.path ) : [];
 			return dataResult( { ...( await context.host.sites.status( site ) ), facts }, 2 );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to get site info: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to get site info: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

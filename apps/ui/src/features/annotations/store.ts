@@ -14,6 +14,7 @@ export interface PreviewAnnotation extends VisualAnnotation {
 	drawing?: AnnotationDrawing;
 	images: ComposerImageAttachment[];
 	capturedImageId?: string;
+	regionMarker?: { left: number; top: number };
 	// Saved to the chat draft, so the composer sends it with the next message.
 	staged?: boolean;
 	batched?: boolean;
@@ -214,6 +215,24 @@ export function editAnnotation( siteId: string, id: string ) {
 		confirmingDiscard: current.editingId === id ? current.confirmingDiscard : undefined,
 	} ) );
 	return true;
+}
+
+// Moving the marker is a layout update, so a batched note stays staged.
+export function setRegionMarker(
+	siteId: string,
+	id: string,
+	regionMarker: PreviewAnnotation[ 'regionMarker' ]
+) {
+	update( siteId, ( current ) => {
+		if ( current.editingId !== id ) return current;
+		const previous = current.notes.find( ( note ) => note.id === id )?.regionMarker;
+		if ( previous?.left === regionMarker?.left && previous?.top === regionMarker?.top )
+			return current;
+		return {
+			...current,
+			notes: current.notes.map( ( note ) => ( note.id === id ? { ...note, regionMarker } : note ) ),
+		};
+	} );
 }
 
 export function changeAnnotation(

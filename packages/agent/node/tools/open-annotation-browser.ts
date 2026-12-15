@@ -5,6 +5,7 @@ import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
 import { formatVisualAnnotationsPrompt } from '@studio/agent/protocol/visual-annotations';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const openAnnotationBrowserTool = defineTool(
 	'open_annotation_browser',
@@ -45,8 +46,9 @@ export const openAnnotationBrowserTool = defineTool(
 				],
 			};
 		} catch ( error ) {
-			throw new Error(
-				`Annotation browser: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Annotation browser: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

@@ -74,6 +74,7 @@ function withRemoteSite(
 					? [
 							{
 								id: 123,
+								inSidebar: true,
 								url: 'https://example.test',
 								name,
 								syncSupport: 'syncable',
@@ -791,6 +792,15 @@ describe( 'Studio workspace', () => {
 		expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'hides the live site notice once the chat has messages', async () => {
+		setup( {
+			...withRemoteSite( [ { ...liveChat, entries: [ prompt( 'Existing prompt' ) ] } ] ),
+			path: '/sessions/live-chat',
+		} );
+		expect( await screen.findByText( 'Existing prompt' ) ).toBeVisible();
+		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'previews a live site’s chat at the site’s own address', async () => {
 		const { connector, history } = setup( withRemoteSite( [ liveChat ] ) );
 		await findComposer();
@@ -804,6 +814,7 @@ describe( 'Studio workspace', () => {
 			expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' )
 		);
 		expect( composer() ).toBeVisible();
+		expect( screen.getByText( 'Edits here go live immediately.' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Start site' } ) ).not.toBeInTheDocument();
 		expect( connector.startSite ).not.toHaveBeenCalled();
@@ -896,6 +907,16 @@ describe( 'Studio workspace', () => {
 		expect( section.getByRole( 'button', { name: 'Live site' } ) ).toBeVisible();
 	} );
 
+	it( 'shows hosted details without loading a local thumbnail', async () => {
+		const { connector, user } = setup( withRemoteSite() );
+		const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+		const row = await group.findByRole( 'button', { name: 'Live site' } );
+		await user.hover( row );
+		expect( await screen.findByText( 'Live · WordPress.com' ) ).toBeVisible();
+		expect( screen.getByText( 'example.test' ) ).toBeVisible();
+		expect( connector.getSiteThumbnail ).not.toHaveBeenCalledWith( 'wpcom:123' );
+	} );
+
 	it( 'shares live site actions across the header, context, and sidebar menus', async () => {
 		const name = 'Live site';
 		const { connector, user } = setup( {
@@ -915,6 +936,7 @@ describe( 'Studio workspace', () => {
 			'Copy link',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
+			'Remove from sidebar',
 		];
 
 		await user.click( headerTrigger );
@@ -1166,7 +1188,7 @@ describe( 'Studio workspace', () => {
 		expect( menu.queryByRole( 'menuitem', { name: /Delete/ } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'removes a server the user added from live mode, and only such a site', async () => {
+	it( 'keeps SSH removal available on older servers without account site removal', async () => {
 		const server = {
 			id: 'deploy@acme.test:/srv/www',
 			name: 'Acme',
@@ -1205,7 +1227,7 @@ describe( 'Studio workspace', () => {
 	} );
 
 	it.each( [ undefined, 'clients' ] )(
-		'adds a live server from the Live tab to %s',
+		'adds a live server from Existing site to %s',
 		async ( sectionId ) => {
 			const server = {
 				id: 'deploy@acme.test:/srv/www',
@@ -1235,7 +1257,8 @@ describe( 'Studio workspace', () => {
 				} )
 			);
 			const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
-			fireEvent.click( within( dialog ).getByRole( 'tab', { name: 'Live' } ) );
+			fireEvent.click( within( dialog ).getByRole( 'tab', { name: 'Existing site' } ) );
+			fireEvent.click( await within( dialog ).findByRole( 'button', { name: 'Use SSH…' } ) );
 			fireEvent.click( within( dialog ).getByRole( 'combobox', { name: 'Host' } ) );
 			const host = await screen.findByRole( 'option', { name: 'acme' } );
 			fireEvent.pointerDown( host, { pointerType: 'mouse' } );
@@ -1243,7 +1266,10 @@ describe( 'Studio workspace', () => {
 			fireEvent.change( within( dialog ).getByRole( 'textbox', { name: 'WordPress folder' } ), {
 				target: { value: '/srv/www' },
 			} );
-			fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Connect' } ) );
+			fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Find site' } ) );
+			fireEvent.click(
+				await within( dialog ).findByRole( 'button', { name: 'Work on live site' } )
+			);
 			await waitFor( () =>
 				expect( decodeURIComponent( history.location.pathname ) ).toBe(
 					`/sites/ssh:${ server.id }/new`

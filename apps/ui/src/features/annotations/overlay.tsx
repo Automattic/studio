@@ -16,10 +16,16 @@ import {
 import { ArrowUpIcon, CheckIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useComposerAttachments, useFileDrop } from '@/data/use-composer-attachments';
 import { isImeComposing, isShortcut } from '@/lib/keyboard';
+import {
+	closestRegionCorner,
+	getRegionBounds,
+	regionEditorPosition,
+	REGION_EDITOR_HEIGHT,
+} from './region-position';
 import {
 	cancelAnnotationDiscard,
 	changeAnnotation,
@@ -31,6 +37,7 @@ import {
 	isAnnotationsBusy,
 	removeAnnotations,
 	setAnnotationsPreparing,
+	setRegionMarker,
 	stageAnnotations,
 	useSiteAnnotations,
 	type PreviewAnnotation,
@@ -42,9 +49,11 @@ import type { ComposerImageAttachment } from '@studio/agent/protocol/composer-at
 export interface AnnotationAnchor {
 	left: number;
 	top: number;
+	origin?: { left: number; top: number; scaleX?: number; scaleY?: number };
 }
 
 interface AnnotationOverlayProps {
+	toolsRef?: RefObject< HTMLDivElement | null >;
 	siteId: string;
 	// Where the open note's editor hangs, in the overlay's coordinates.
 	anchor: AnnotationAnchor | null;
@@ -56,7 +65,13 @@ interface AnnotationOverlayProps {
 const EDGE = 8;
 const CORNER_OFFSET = 8;
 /** The note editor drawn over an annotated preview. */
-export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: AnnotationOverlayProps ) {
+export function AnnotationOverlay( {
+	siteId,
+	anchor,
+	toolsRef,
+	onSend,
+	onEscape,
+}: AnnotationOverlayProps ) {
 	const annotations = useSiteAnnotations( siteId );
 	const { active, notes, editingId, confirmingDiscard } = annotations;
 	const busy = isAnnotationsBusy( annotations );
@@ -87,6 +102,7 @@ export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: Annotat
 			{ active && note && anchor ? (
 				<NoteEditor
 					key={ note.id }
+					toolsRef={ toolsRef }
 					siteId={ siteId }
 					note={ note }
 					anchor={ anchor }
@@ -100,6 +116,7 @@ export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: Annotat
 }
 
 function NoteEditor( {
+	toolsRef,
 	siteId,
 	note,
 	anchor,
@@ -108,6 +125,7 @@ function NoteEditor( {
 	onSend,
 }: {
 	siteId: string;
+	toolsRef?: AnnotationOverlayProps[ 'toolsRef' ];
 	note: PreviewAnnotation;
 	anchor: AnnotationAnchor;
 	busy: boolean;
@@ -132,7 +150,7 @@ function NoteEditor( {
 	}, [ confirmingDiscard, shake ] );
 	const isConfirmingDiscard = Boolean( confirmingDiscard );
 	useLayoutEffect( () => {
-		textareaRef.current?.focus();
+		textareaRef.current?.focus( { preventScroll: true } );
 	}, [ isConfirmingDiscard, areaCount ] );
 	useLayoutEffect( () => {
 		const textarea = textareaRef.current;
@@ -221,11 +239,16 @@ function NoteEditor( {
 		} );
 	};
 
+	const needsFullEditor = Boolean( attachmentError || confirmingDiscard );
 	useLayoutEffect( () => {
 		const editor = editorNode;
 		const container = editor?.parentElement;
 		if ( ! editor || ! container ) return;
-		const measure = () => {
+		const tools = isRegion ? toolsRef?.current : null;
+		const regions = isRegion
+			? getRegionBounds( anchor.origin, note.documentRect, note.regions )
+			: [];
+		const markerPosition = () => {
 			const desiredLeft =
 				anchor.left + CORNER_OFFSET + editor.offsetWidth <= container.clientWidth - EDGE
 					? anchor.left + CORNER_OFFSET
@@ -243,6 +266,20 @@ function NoteEditor( {
 			const top = placeBelow
 				? anchor.top + markerOffset
 				: anchor.top - markerOffset - Math.min( height, maxHeight );
+			return { left, top, maxHeight };
+		};
+		const measure = () => {
+			const layout =
+				regionEditorPosition( anchor, regions, editor, container, tools, needsFullEditor ) ??
+				markerPosition();
+			if ( isRegion ) {
+				setRegionMarker(
+					siteId,
+					note.id,
+					closestRegionCorner( anchor.origin, regions, layout, editor, container )
+				);
+			}
+			const { left, top, maxHeight } = layout;
 			setPosition( ( old ) =>
 				old.left === left && old.top === top && old.maxHeight === maxHeight
 					? old
@@ -253,8 +290,25 @@ function NoteEditor( {
 		const observer = new ResizeObserver( measure );
 		observer.observe( container );
 		observer.observe( editor );
-		return () => observer.disconnect();
-	}, [ anchor, editorNode ] );
+		if ( tools ) {
+			observer.observe( tools );
+			tools.addEventListener( 'transitionend', measure );
+		}
+		return () => {
+			observer.disconnect();
+			tools?.removeEventListener( 'transitionend', measure );
+		};
+	}, [
+		anchor,
+		editorNode,
+		isRegion,
+		note.id,
+		note.documentRect,
+		note.regions,
+		siteId,
+		toolsRef,
+		needsFullEditor,
+	] );
 
 	const hasContent = hasAnnotationContent( note );
 	const { data: preferences } = useUserPreferences();
@@ -270,6 +324,13 @@ function NoteEditor( {
 		<div
 			ref={ setEditorNode }
 			data-annotation-editor
+			data-compact={
+				( isRegion &&
+					! needsFullEditor &&
+					position.maxHeight !== undefined &&
+					position.maxHeight < REGION_EDITOR_HEIGHT ) ||
+				undefined
+			}
 			role="group"
 			aria-label={ __( 'Annotation' ) }
 			className={ styles.editor }

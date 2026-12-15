@@ -4,6 +4,7 @@ import { getProviderSites, parseRemoteSite } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useState } from 'react';
 import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
+import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useAccountSites } from '@/data/queries/use-remote-sites';
 import { useSiteVisibility } from '@/data/queries/use-site-visibility';
@@ -29,8 +30,9 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 	const url = visibility.query.data?.url ?? remote?.url ?? site.url;
 	if ( ! url ) return null;
 	const hostedSite = remote && { ...remote, url };
-	const triggerLabel = __( 'Live site status' );
-	const title = __( 'Live site' );
+	const environment = getEnvironmentLabel( site.liveRemote?.site );
+	const triggerLabel = environment ?? __( 'Live site status' );
+	const title = environment ?? __( 'Live site' );
 	return (
 		<Popover.Root open={ open } onOpenChange={ setOpen }>
 			<SiteDeliveryTrigger
@@ -40,7 +42,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 						<span className={ styles.liveDot }>
 							<NotificationDot position="inline" tone="current" size="md" />
 						</span>
-						{ __( 'Live' ) }
+						{ environment ?? __( 'Live' ) }
 					</Button>
 				}
 			/>
@@ -71,7 +73,11 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 							<HostedSiteRows provider={ provider } site={ hostedSite } disabled={ offline } />
 						) }
 					</div>
-					<p className={ styles.footerNote }>{ __( 'Changes go to the live site right away.' ) }</p>
+					<p className={ styles.footerNote }>
+						{ environment
+							? __( 'Changes go to this site right away.' )
+							: __( 'Changes go to the live site right away.' ) }
+					</p>
 				</SiteDeliveryStep>
 			</SiteDeliveryPanel>
 		</Popover.Root>

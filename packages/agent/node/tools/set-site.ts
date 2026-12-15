@@ -8,6 +8,7 @@ import { SupportedPHPVersions } from '@studio/common/types/php-versions';
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
+import { ToolError } from './tool-error';
 import { textResult } from './utils';
 
 export const setSiteTool = defineTool(
@@ -107,10 +108,11 @@ export const setSiteTool = defineTool(
 			const status = await context.host.sites.status( updated );
 			return textResult( JSON.stringify( { name: updated.name, ...status }, null, 2 ) );
 		} catch ( error ) {
-			throw new Error(
+			throw new ToolError(
 				`Failed to change site settings: ${
 					error instanceof Error ? error.message : String( error )
-				}`
+				}`,
+				error
 			);
 		}
 	},

@@ -203,6 +203,7 @@ describe( 'sidebar site list', () => {
 		await user.hover( row );
 		const preview = await screen.findByRole( 'img', { name: 'Saved site preview' } );
 		expect( preview ).toBeVisible();
+		expect( screen.queryByText( 'Local · Stopped' ) ).not.toBeInTheDocument();
 		expect( connector.getSiteThumbnail ).toHaveBeenCalledWith( 'one' );
 		fireEvent.contextMenu( row );
 		await screen.findByRole( 'menu' );
@@ -633,6 +634,39 @@ it( 'retains pinned, archived, and paginated chats when dragging nested chats', 
 	] );
 	fireEvent.click( chats.getByRole( 'button', { name: 'Show more' } ) );
 	expect( await chats.findByRole( 'button', { name: 'Prompt of six' } ) ).toBeVisible();
+} );
+
+it( 'accepts drops on the empty hint in both custom sections and Sites', async () => {
+	await setup( {
+		sites: [ runningSite ],
+		preferences: { sidebarSections: [ { id: 'clients', name: 'Clients', siteIds: [] } ] },
+	} );
+	const sites = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+	const clients = within( screen.getByRole( 'group', { name: 'Clients' } ) );
+	for ( const [ from, to ] of [
+		[ sites, clients ],
+		[ clients, sites ],
+	] ) {
+		const [ row ] = stackRows( [ await from.findByRole( 'button', { name: 'Running site' } ) ] );
+		const hint = to.getByText( 'Drop sites here' );
+		const restore = pointAt( hint );
+		try {
+			drag( row, 60 );
+			expect( hint.closest( '[data-site-section]' ) ).toHaveAttribute( 'data-reorder-target' );
+			fireEvent( window, pointer( 'pointerup', 60 ) );
+			expect( await to.findByRole( 'button', { name: 'Running site' } ) ).toBeVisible();
+			expect( hint ).not.toBeInTheDocument();
+			expect( from.getByText( 'Drop sites here' ) ).toBeVisible();
+		} finally {
+			restore();
+		}
+	}
+} );
+
+it( 'omits the drop instruction when the only site is pinned', async () => {
+	await setup( { sites: [ runningSite ], preferences: { sidebarPins: [ 'site:two' ] } } );
+	const sites = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+	expect( await sites.findByText( 'No sites yet' ) ).toBeVisible();
 } );
 
 it( 'moves a site onto an empty or populated section header without changing the sort', async () => {

@@ -822,6 +822,18 @@ describe( 'routing checks', () => {
 		expect( run( checks.skillsLoadedFirst, { toolCalls: calls }, vars ).pass ).toBe( true );
 	} );
 
+	test( 'skillsNotReloaded', () => {
+		const once = [
+			skill( 'edit-manage-site' ),
+			{ name: 'Write', input: {} },
+			skill( 'block-content' ),
+		];
+		expect( run( checks.skillsNotReloaded, { toolCalls: once } ).pass ).toBe( true );
+		expect(
+			run( checks.skillsNotReloaded, { toolCalls: [ ...once, skill( 'edit-manage-site' ) ] } ).pass
+		).toBe( false );
+	} );
+
 	test( 'skillSaved', () => {
 		const save = ( scope ) => ( {
 			name: 'save_skill',

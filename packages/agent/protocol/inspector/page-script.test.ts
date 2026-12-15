@@ -519,6 +519,70 @@ describe( 'annotation inspector', () => {
 		}
 	);
 
+	it( 'keeps the region anchor stable when the marker moves to the corner nearest the editor', () => {
+		const events = mount();
+		vi.stubGlobal( 'scrollY', 80 );
+		const note = {
+			id: 'area',
+			kind: 'region',
+			url: location.href,
+			documentRect: { left: innerWidth - 100, top: 90, width: 100, height: 50 },
+			regionMarker: { left: innerWidth - 100, top: 140 },
+		};
+		publish( { active: true, editingId: note.id, notes: [ note ] } );
+		const root = document.getElementById( '__studio-inspector-host' )!.shadowRoot!;
+		const marker = root.querySelector( 'button' )!;
+		expect( marker ).toHaveStyle( { left: `${ innerWidth - 100 }px`, top: '60px' } );
+		expect( events().at( -1 ) ).toMatchObject( {
+			type: 'anchor',
+			anchor: { left: innerWidth, top: 10, origin: { top: -80 } },
+		} );
+	} );
+
+	it( 'insets pending and staged region markers without moving the layout anchor', () => {
+		const events = mount();
+		const note = {
+			id: 'area',
+			kind: 'region',
+			url: location.href,
+			documentRect: { left: 0, top: 0, width: innerWidth, height: 150 },
+			pending: true,
+		};
+		publish( { active: true, editingId: note.id, notes: [ note ] } );
+		const root = document.getElementById( '__studio-inspector-host' )!.shadowRoot!;
+		const marker = root.querySelector( 'button' )!;
+		expect( marker ).toHaveStyle( { left: `${ innerWidth - 16 }px`, top: '16px' } );
+		expect( events().at( -1 ) ).toMatchObject( {
+			type: 'anchor',
+			anchor: { left: innerWidth, top: 0 },
+		} );
+		publish( {
+			active: true,
+			notes: [ { ...note, pending: false, regionMarker: { left: 0, top: 150 } } ],
+		} );
+		expect( marker ).toHaveStyle( { left: '16px', top: '150px' } );
+	} );
+
+	it( 'keeps the editor anchored until the entire selected region scrolls away', () => {
+		const events = mount();
+		const note = {
+			id: 'area',
+			kind: 'region',
+			url: location.href,
+			documentRect: { left: 35, top: 60, width: 210, height: 250 },
+		};
+		const update = () => publish( { active: true, editingId: note.id, notes: [ note ] } );
+		vi.stubGlobal( 'scrollY', 95 );
+		update();
+		expect( events().at( -1 ) ).toMatchObject( {
+			type: 'anchor',
+			anchor: { left: 245, top: 215, origin: { top: -95 } },
+		} );
+		vi.stubGlobal( 'scrollY', 310 );
+		update();
+		expect( events().at( -1 ) ).toMatchObject( { type: 'anchor', anchor: null } );
+	} );
+
 	it( 'keeps clicks as element picks despite small pointer movement', () => {
 		document.body.innerHTML = '<h1>Welcome</h1>';
 		const events = mount();

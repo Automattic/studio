@@ -56,7 +56,7 @@ export function createSkillTool(
 		'Skill',
 		`Load the full runbook for a workflow skill. Each skill bundles step-by-step instructions you must follow at a specific point during a build; this tool returns that runbook as a tool result so you can read and apply it.\n\nAvailable skills:\n${ renderIndex(
 			skills
-		) }\n\n${ ownIndex }Call this BEFORE you start the workflow the skill covers — not after. Once loaded, treat the returned instructions as part of your system prompt for the duration of that workflow.`,
+		) }\n\n${ ownIndex }Call this BEFORE you start the workflow the skill covers — not after. Once loaded, treat the returned instructions as part of your system prompt for the chat: a skill already loaded in this chat stays in force, so do not load it again.`,
 		{
 			name: Type.Enum( names, { description: 'The name of the skill to load.' } ),
 		},

@@ -791,6 +791,11 @@ export async function createSite(
 			contexts,
 		} );
 
+		// An expected failure's message already says what to do, and the logs only have the raw error.
+		if ( error instanceof CliCommandError && error.expected && error.lastErrorMessage ) {
+			throw new Error( error.lastErrorMessage );
+		}
+
 		// If the error message is generic, try to surface a more useful message from
 		// the process manager logs. The detailed error is often captured in stdout
 		// (e.g. Blueprint execution errors).

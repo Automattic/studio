@@ -87,20 +87,20 @@ async function start( env = {} ) {
 	} );
 	let stderr = '';
 	server.stderr.on( 'data', ( chunk ) => ( stderr += chunk ) );
-	try {
-		return await new Promise( ( resolve, reject ) => {
-			server.on( 'exit', ( code ) =>
-				reject( new Error( `The launcher exited with code ${ code }: ${ stderr }` ) )
-			);
-			readline.createInterface( { input: server.stdout } ).on( 'line', ( line ) => {
-				const message = JSON.parse( line );
-				if ( message.method === 'started' ) resolve( message.params.main );
-			} );
-		} );
-	} finally {
-		server.removeAllListeners( 'exit' );
-		server.kill();
+	let main;
+	readline.createInterface( { input: server.stdout } ).on( 'line', ( line ) => {
+		const message = JSON.parse( line );
+		if ( message.method === 'started' ) {
+			main = message.params.main;
+			// The CLI can announce startup before the launcher finishes removing old versions.
+			server.stdin.end();
+		}
+	} );
+	const [ code ] = await once( server, 'close' );
+	if ( code !== 0 || ! main ) {
+		throw new Error( `The launcher exited with code ${ code }: ${ stderr }` );
 	}
+	return main;
 }
 
 describe( 'the plugin launcher', () => {

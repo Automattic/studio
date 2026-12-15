@@ -39,10 +39,12 @@ describe( 'annotationSubmission', () => {
 					tag: undefined,
 					viewport: { width: 800, height: 600 },
 					documentRect: area,
+					regionMarker: { left: 160, top: 320 },
 					images: [ image( 'region' ) ],
 				} ),
 			]
 		);
+		expect( options.annotationDraft.notes[ 0 ] ).not.toHaveProperty( 'regionMarker' );
 		expect( prompt ).toContain( '### 1. selected area' );
 		expect( prompt ).toContain( '"kind": "region"' );
 		expect( prompt ).toContain( '"top": 120' );

@@ -10,14 +10,14 @@ import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { isSettingsSection } from '@/data/settings-sections';
 import { OpenSettingsContext, useOpenSettings } from '@/data/use-open-settings';
 import { SessionUIProvider } from '@/data/use-session-ui';
-import { ArchiveConfirmationProvider } from '@/features/chats';
+import { ArchiveConfirmationProvider, ChatPreview } from '@/features/chats';
 import { useAppMenuNavigation } from '@/features/commands';
 import { useAiCreditsPurchaseResult } from '@/features/credits';
 import { FeedbackDialog } from '@/features/feedback';
 import { UsageNotice, WelcomeDialog } from '@/features/onboarding';
-import { Tour } from '@/features/tour';
+import { Tour, WhatsNew } from '@/features/tour';
 import { WapuuWorldMount, SettingsDialog, StandaloneProviderConnection } from '@/features/settings';
-import { AddSiteDialog, isAddSiteSection } from '@/features/sites';
+import { AddSiteDialog, isAddSiteSection, PreviewParticles } from '@/features/sites';
 import type { AiSessionSummary, Connector, SiteDetails } from '@/data/core';
 import type { SettingsSectionId } from '@/data/settings-sections';
 import type { AddSiteSection } from '@/features/sites';
@@ -160,6 +160,10 @@ function RootLayout() {
 				<UsageNotice />
 				<FeedbackDialog />
 				<Tour />
+				<WhatsNew
+					Chat={ ChatPreview }
+					illustration={ <PreviewParticles active speed={ 0.75 } /> }
+				/>
 			</SessionUIProvider>
 		</OpenSettingsContext.Provider>
 	);

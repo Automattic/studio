@@ -153,6 +153,7 @@ interface ComposerProps {
 	onThinkingChange?: ( thinking: ThinkingSetting ) => void;
 	// Why the chat can't send right now; a send attempt shakes it.
 	notice?: ComposerNotice;
+	fallbackNotice?: ComposerNotice;
 	queue?: ReactNode;
 	resumeQueueAction?: ResumeQueueAction;
 	confirmationCommand?: ChatConfirmationCommand;
@@ -207,6 +208,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		thinking,
 		onThinkingChange,
 		notice: blockingNotice,
+		fallbackNotice,
 		queue,
 		resumeQueueAction,
 		confirmationCommand,
@@ -433,7 +435,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		( attachmentError || currentValidationError
 			? { message: attachmentError || currentValidationError! }
 			: undefined );
-	const notice = alertNotice ?? lowCreditNotice;
+	const notice = alertNotice ?? lowCreditNotice ?? fallbackNotice;
 
 	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
 	// New chat reads it, and a click can land before React runs plain effects.

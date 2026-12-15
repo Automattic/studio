@@ -10,8 +10,12 @@ import {
 import { AUTH_EVENTS } from '@studio/common/lib/cli-events';
 import { getProviderServices } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
-import { __ } from '@wordpress/i18n';
-import { startAuthCallbackServer, type AuthCallbackServer } from 'cli/lib/auth-callback-server';
+import { __, sprintf } from '@wordpress/i18n';
+import {
+	AUTH_CALLBACK_PORT,
+	startAuthCallbackServer,
+	type AuthCallbackServer,
+} from 'cli/lib/auth-callback-server';
 import { openBrowser } from 'cli/lib/browser';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import { getAppLocale } from 'cli/lib/i18n';
@@ -101,7 +105,16 @@ export async function signInInteractively(
 			storeAuthToken( token, attempt )
 		);
 	} catch {
-		// No local port: the copy-token page below still works.
+		console.log( '' );
+		console.log(
+			sprintf(
+				/* translators: %d: port number */
+				__(
+					'Port %d is in use, for example by `studio ui`, so the login falls back to pasting a token.'
+				),
+				AUTH_CALLBACK_PORT
+			)
+		);
 	}
 	const interactive = !! ( process.stdin.isTTY && process.stdout.isTTY );
 	if ( ! callback && ! interactive ) {

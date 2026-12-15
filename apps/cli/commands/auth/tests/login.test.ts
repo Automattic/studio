@@ -197,9 +197,7 @@ describe( 'Auth Login Command', () => {
 		await runCommand();
 
 		const url = new URL( authUrl() );
-		expect( url.searchParams.get( 'redirect_uri' ) ).toMatch(
-			/^http:\/\/localhost:\d+\/auth\/callback$/
-		);
+		expect( url.searchParams.get( 'redirect_uri' ) ).toBe( 'http://localhost:8081/auth/callback' );
 		expect( url.searchParams.get( 'state' ) ).toEqual( expect.any( String ) );
 		expect( await status ).toBe( 204 );
 		expect( mockReportSuccess ).toHaveBeenCalled();
@@ -237,6 +235,26 @@ describe( 'Auth Login Command', () => {
 			expect.objectContaining( { message: 'Access was not approved in the browser.' } )
 		);
 		expect( await readAuthToken() ).toBeNull();
+	} );
+
+	it( 'falls back to pasting a token when the port is in use', async () => {
+		const busy = http.createServer();
+		await new Promise< void >( ( resolve ) => busy.listen( 8081, '127.0.0.1', resolve ) );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		try {
+			await runCommand();
+		} finally {
+			busy.close();
+		}
+
+		expect( new URL( authUrl() ).searchParams.get( 'redirect_uri' ) ).toBe(
+			'https://developer.wordpress.com/copy-oauth-token'
+		);
+		expect( input ).toHaveBeenCalledWith(
+			{ message: 'Authentication token:' },
+			{ signal: expect.any( AbortSignal ) }
+		);
+		expect( ( await readAuthToken() )?.accessToken ).toBe( mockAccessToken );
 	} );
 
 	it( 'accepts the address the browser landed on, pasted from another device', async () => {

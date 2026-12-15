@@ -4,6 +4,8 @@ import { LoggerError } from 'cli/logger';
 
 const AUTH_CALLBACK_PATH = '/auth/callback';
 const TOKEN_PATH = '/auth/token';
+// The same address as `studio ui`, which WordPress.com already accepts for Studio's app.
+export const AUTH_CALLBACK_PORT = 8081;
 const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 
 export interface AuthCallbackServer< T > {
@@ -57,13 +59,14 @@ function readBody( request: http.IncomingMessage ): Promise< string > {
 }
 
 /**
- * Listens on a free port of this computer for WordPress.com to send the browser back after the
+ * Listens on a port of this computer for WordPress.com to send the browser back after the
  * user approves access, so the login finishes without pasting a token. `receive` checks and
  * stores the token; the page in the browser says whether it worked.
  */
 export async function startAuthCallbackServer< T >(
 	state: string,
-	receive: ( accessToken: string ) => Promise< T >
+	receive: ( accessToken: string ) => Promise< T >,
+	listenPort = AUTH_CALLBACK_PORT
 ): Promise< AuthCallbackServer< T > > {
 	let resolve!: ( value: T ) => void;
 	let reject!: ( error: Error ) => void;
@@ -153,7 +156,7 @@ export async function startAuthCallbackServer< T >(
 			} );
 		} );
 
-	const primary = await listen( '127.0.0.1', 0 );
+	const primary = await listen( '127.0.0.1', listenPort );
 	servers.push( primary );
 	port = ( primary.address() as { port: number } ).port;
 	// Browsers may try `localhost` over IPv6 first.

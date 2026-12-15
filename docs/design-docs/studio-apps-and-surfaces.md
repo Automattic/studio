@@ -144,7 +144,7 @@ One deliberate exception (matching the desktop's existing behavior): **session-s
 All surfaces read the same WordPress.com sign-in from `~/.studio/config.json`, so "who am I logged in as" is shared. **Logging in** differs because the OAuth redirect target differs per runtime:
 
 - **Desktop** — implicit grant to the `wp-studio://auth` custom protocol, which the app registers as an OS handler (OAuth client `95109`).
-- **CLI** — implicit grant to a page the CLI serves on a free `localhost` port while it waits (`apps/cli/lib/auth-callback-server.ts`). The page reads the token from the URL fragment and posts it back to the CLI. When the browser runs on another device, the user pastes the address it landed on instead (`studio auth login`).
+- **CLI** — implicit grant to a page the CLI serves at `http://localhost:8081/auth/callback` while it waits, the same address as `studio ui` (it falls back to the copy-token page when the port is in use) (`apps/cli/lib/auth-callback-server.ts`). The page reads the token from the URL fragment and posts it back to the CLI. When the browser runs on another device, the user pastes the address it landed on instead (`studio auth login`).
 - **Local web** — implicit grant to a server-served `/auth/callback` page (a separate public OAuth client that allows `http://localhost:<port>` and `https://studio.local` redirects). The page reads the token from the URL fragment, posts it to the server to validate + store, and `postMessage`s the opener. Falls back to the CLI paste flow when no client is configured.
 
 ## Build & distribution

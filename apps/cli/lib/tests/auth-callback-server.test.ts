@@ -22,7 +22,7 @@ describe( 'startAuthCallbackServer', () => {
 	beforeAll( () => nock.enableNetConnect( /^127\.0\.0\.1:/ ) );
 
 	it( 'serves the page that hands the token back', async () => {
-		const server = await startAuthCallbackServer( 'state', async ( token ) => token );
+		const server = await startAuthCallbackServer( 'state', async ( token ) => token, 0 );
 		try {
 			const { port } = new URL( server.redirectUri );
 			const page = await request( port, '/auth/callback', 'GET', `localhost:${ port }` );
@@ -34,7 +34,7 @@ describe( 'startAuthCallbackServer', () => {
 	} );
 
 	it( 'refuses requests for another host name', async () => {
-		const server = await startAuthCallbackServer( 'state', async ( token ) => token );
+		const server = await startAuthCallbackServer( 'state', async ( token ) => token, 0 );
 		try {
 			const { port } = new URL( server.redirectUri );
 			const page = await request( port, '/auth/callback', 'GET', `evil.example:${ port }` );
@@ -53,7 +53,7 @@ describe( 'startAuthCallbackServer', () => {
 	} );
 
 	it( 'takes the first token for its state only', async () => {
-		const server = await startAuthCallbackServer( 'state', async ( token ) => token );
+		const server = await startAuthCallbackServer( 'state', async ( token ) => token, 0 );
 		try {
 			const { port } = new URL( server.redirectUri );
 			const post = ( fields: object ) =>

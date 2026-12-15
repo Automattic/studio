@@ -9,6 +9,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
 import { keptConnectionOwner, keptConnectionsFolderPath } from './kept-owner';
 import type { SshTarget } from './address';
+import { connectKeeper, keeperServer, startKeeper, type Keeper } from './keeper';
 import type { Readable } from 'node:stream';
 
 type SshHost = Omit< SshTarget, 'path' >;
@@ -413,8 +414,14 @@ function controlCommand(
 }
 
 // The folder that holds the connections kept between processes: this user's alone, since a
-// connection in it runs commands on the server without signing in.
+// connection in it runs commands on the server without signing in. Windows gives each user a
+// temporary folder of their own.
 async function keptConnectionsFolder(): Promise< string | undefined > {
+	if ( process.platform === 'win32' ) {
+		const folder = keptConnectionsFolderPath();
+		await mkdir( folder ).catch( () => undefined );
+		return ( await lstat( folder ).catch( () => undefined ) )?.isDirectory() ? folder : undefined;
+	}
 	const { uid } = os.userInfo();
 	const folder = keptConnectionsFolderPath();
 	await mkdir( folder, { mode: 0o700 } ).catch( () => undefined );
@@ -432,17 +439,19 @@ const KEPT_LOCK_MS = 60_000;
 const KEPT_LOCK_POLL_MS = 200;
 
 /**
- * A master connection to the server that outlives the process, so the next process to reach the
- * same server, such as the next turn of a chat or another chat on the site, skips signing in. Each
- * owner (`ownKeptSshConnections`) has connections of its own, which close when it exits, or once
- * idle for 10 minutes (`ControlPersist`). While one process signs in, the others reaching the same
+ * A connection to the server that outlives the process, so the next process to reach the same
+ * server, such as the next turn of a chat or another chat on the site, skips signing in. `reuse`
+ * resolves with the one a process left, if it's still open, and `open` signs in for a new one, at
+ * `base`. Each owner (`ownKeptSshConnections`) has connections of its own, which close when it
+ * exits, or once idle for 10 minutes. While one process signs in, the others reaching the same
  * server for the same owner wait for it and share its connection.
  */
-async function openKept(
+async function openKept< T >(
 	target: SshHost,
-	acceptNewHostKey: boolean,
-	onConnecting?: () => void
-): Promise< string | undefined > {
+	onConnecting: ( () => void ) | undefined,
+	reuse: ( base: string ) => Promise< T | undefined >,
+	open: ( base: string ) => Promise< T >
+): Promise< T | undefined > {
 	const folder = await keptConnectionsFolder();
 	if ( ! folder ) {
 		return undefined;
@@ -452,15 +461,16 @@ async function openKept(
 		.update( JSON.stringify( [ target.destination, target.port ?? null ] ) )
 		.digest( 'hex' )
 		.slice( 0, 12 );
-	const control = path.join( folder, `${ keptConnectionOwner() }-${ hash }` );
-	const lock = `${ control }.lock`;
+	const base = path.join( folder, `${ keptConnectionOwner() }-${ hash }` );
+	const lock = `${ base }.lock`;
 	const announce = () => {
 		onConnecting?.();
 		onConnecting = undefined;
 	};
 	for (;;) {
-		if ( existsSync( control ) && ( await controlCommand( target, control, 'check' ) ) ) {
-			return control;
+		const kept = await reuse( base );
+		if ( kept ) {
+			return kept;
 		}
 		if (
 			await mkdir( lock ).then(
@@ -482,13 +492,118 @@ async function openKept(
 		await sleep( KEPT_LOCK_POLL_MS );
 	}
 	try {
-		// A master that ended without removing its socket, which would keep a new one from listening.
-		await rm( control, { force: true } );
 		announce();
-		return await openShared( target, acceptNewHostKey, control, KEPT_IDLE_SECONDS );
+		return await open( base );
 	} finally {
 		await rm( lock, { recursive: true, force: true } );
 	}
+}
+
+// A master connection that closes once idle for 10 minutes (`ControlPersist`).
+function openKeptMaster(
+	target: SshHost,
+	acceptNewHostKey: boolean,
+	onConnecting?: () => void
+): Promise< string | undefined > {
+	return openKept(
+		target,
+		onConnecting,
+		async ( control ) =>
+			existsSync( control ) && ( await controlCommand( target, control, 'check' ) )
+				? control
+				: undefined,
+		async ( control ) => {
+			// A master that ended without removing its socket, which would keep a new one from listening.
+			await rm( control, { force: true } );
+			return openShared( target, acceptNewHostKey, control, KEPT_IDLE_SECONDS );
+		}
+	);
+}
+
+// A keeper, which closes once idle for 10 minutes.
+function openKeptKeeper(
+	target: SshHost,
+	acceptNewHostKey: boolean,
+	onConnecting?: () => void
+): Promise< Keeper | undefined > {
+	return openKept(
+		target,
+		onConnecting,
+		( base ) => connectKeeper( `${ base }.json` ),
+		async ( base ) => {
+			const ready = `studio-ready-${ randomBytes( 8 ).toString( 'hex' ) }`;
+			const started = await startKeeper( {
+				command: sshExecutable(),
+				args: sshArgs( target, oneLine( keeperServer( ready ) ), { acceptNewHostKey } ),
+				ready,
+				info: `${ base }.json`,
+				idleMs: KEPT_IDLE_SECONDS * 1000,
+			} );
+			if ( 'spawnError' in started ) {
+				throw spawnError(
+					Object.assign( new Error( started.message ), { code: started.spawnError } )
+				);
+			}
+			if ( ! ( 'ready' in started ) ) {
+				throw sshError( target, started.exitCode, started.stderr );
+			}
+			const keeper = await connectKeeper( `${ base }.json` );
+			if ( ! keeper ) {
+				throw sshError( target, 255, '' );
+			}
+			return keeper;
+		}
+	);
+}
+
+async function readAll( stream: Readable ): Promise< Buffer > {
+	const chunks: Buffer[] = [];
+	for await ( const chunk of stream ) {
+		chunks.push( Buffer.from( chunk as Buffer | string ) );
+	}
+	return Buffer.concat( chunks );
+}
+
+// Runs commands through a keeper, which signed in for them.
+function keptSsh(
+	target: SshHost,
+	keeper: Keeper,
+	acceptNewHostKey: boolean
+): Ssh & { close(): Promise< void > } {
+	const exec = async ( command: string, options: RunOptions = {} ) => {
+		options.signal?.throwIfAborted();
+		const input = options.stdin ? await readAll( options.stdin ) : Buffer.alloc( 0 );
+		const result = await keeper.request( withExitCode( command ), input );
+		options.signal?.throwIfAborted();
+		if ( result.exitCode === 255 ) {
+			throw sshError( target, result.exitCode, result.stderr, result.stdout.toString() );
+		}
+		if ( ! options.stdout ) {
+			return { ...result, stdout: result.stdout.toString() };
+		}
+		const output = options.stdout.getWriter();
+		if ( result.stdout.length ) {
+			await output.write( result.stdout );
+		}
+		if ( result.exitCode === 0 ) {
+			await output.close();
+		} else {
+			await output.abort().catch( () => undefined );
+		}
+		return { ...result, stdout: '' };
+	};
+	return {
+		run: async ( command, options ) => {
+			const { exitCode, stdout, stderr } = await exec( command, options );
+			if ( exitCode !== 0 ) {
+				throw sshError( target, exitCode, stderr, stdout );
+			}
+			return stdout;
+		},
+		exec,
+		transfer: ( command, options ) => runSsh( target, command, { ...options, acceptNewHostKey } ),
+		close: async () => keeper.close(),
+	};
 }
 
 export interface Ssh {
@@ -504,8 +619,9 @@ export interface Ssh {
 
 /**
  * Signs in to the server once, for commands to share until `close`. With `keep`, `close` leaves the
- * connection open for the next process, and opening reuses one a process left. `onConnecting` runs
- * when opening signs in.
+ * connection open for the next process, and opening reuses one a process left: a master connection,
+ * or on Windows, whose OpenSSH has none, a keeper process (`./keeper`). `onConnecting` runs when
+ * opening signs in.
  */
 export async function openSsh(
 	target: SshHost,
@@ -515,9 +631,15 @@ export async function openSsh(
 		onConnecting,
 	}: { acceptNewHostKey?: boolean; keep?: boolean; onConnecting?: () => void } = {}
 ): Promise< Ssh & { close(): Promise< void > } > {
+	if ( keep && process.platform === 'win32' ) {
+		const keeper = await openKeptKeeper( target, acceptNewHostKey, onConnecting );
+		if ( keeper ) {
+			return keptSsh( target, keeper, acceptNewHostKey );
+		}
+	}
 	const kept =
 		keep && process.platform !== 'win32'
-			? await openKept( target, acceptNewHostKey, onConnecting )
+			? await openKeptMaster( target, acceptNewHostKey, onConnecting )
 			: undefined;
 	if ( ! kept ) {
 		onConnecting?.();

@@ -2,13 +2,17 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { closeKeepersSync } from './keeper';
 
 // Names the process that owns the connections a process keeps. The processes it starts inherit it,
 // so the turns of its chats share their connections.
 const OWNER_ENV = 'STUDIO_SSH_OWNER';
 
+// Windows gives each user a temporary folder of their own.
 export function keptConnectionsFolderPath(): string {
-	return path.join( os.tmpdir(), `studio-ssh-${ os.userInfo().uid }` );
+	return process.platform === 'win32'
+		? path.join( os.tmpdir(), 'studio-ssh' )
+		: path.join( os.tmpdir(), `studio-ssh-${ os.userInfo().uid }` );
 }
 
 export function keptConnectionOwner(): string {
@@ -24,6 +28,14 @@ export function closeKeptSshConnections(): void {
 	try {
 		names = readdirSync( folder );
 	} catch {
+		return;
+	}
+	if ( process.platform === 'win32' ) {
+		closeKeepersSync(
+			names
+				.filter( ( name ) => name.startsWith( prefix ) && name.endsWith( '.json' ) )
+				.map( ( name ) => path.join( folder, name ) )
+		);
 		return;
 	}
 	for ( const name of names ) {
@@ -43,7 +55,7 @@ export function closeKeptSshConnections(): void {
  * started, whose connections belong to that one.
  */
 export function ownKeptSshConnections(): void {
-	if ( process.env[ OWNER_ENV ] || process.platform === 'win32' ) {
+	if ( process.env[ OWNER_ENV ] ) {
 		return;
 	}
 	process.env[ OWNER_ENV ] = keptConnectionOwner();

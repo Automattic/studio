@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { prepareBlueprint } from './blueprint';
+import { openNewSite } from './ssh';
 
 describe( 'prepareBlueprint', () => {
 	it( 'imports content with WP-CLI, resets data without SQLite and keeps the site’s name', () => {
@@ -21,6 +22,7 @@ describe( 'prepareBlueprint', () => {
 		);
 
 		expect( prepared ).not.toHaveProperty( 'preferredVersions' );
+		expect( prepared.siteOptions ).toEqual( {} );
 		expect( prepared.features ).toEqual( { networking: true } );
 		const steps = prepared.steps as { step: string; command?: string; code?: string }[];
 		expect( steps[ 0 ] ).toMatchObject( {
@@ -38,5 +40,32 @@ describe( 'prepareBlueprint', () => {
 			'setSiteOptions',
 		] );
 		expect( steps.at( -1 ) ).toEqual( { step: 'setSiteOptions', options: { blogname: 'Bakery' } } );
+	} );
+} );
+
+describe( 'openNewSite', () => {
+	const refused = Object.assign( new Error( 'Sorry, you are not allowed to view that resource.' ), {
+		code: 'rest_cannot_view',
+	} );
+
+	it( 'asks again while WordPress.com refuses a site it just made', async () => {
+		const access = {} as never;
+		const open = vi
+			.fn()
+			.mockRejectedValueOnce( refused )
+			.mockResolvedValueOnce( undefined )
+			.mockResolvedValue( access );
+		expect( await openNewSite( open, { pause: 0 } ) ).toBe( access );
+		expect( open ).toHaveBeenCalledTimes( 3 );
+	} );
+
+	it( 'gives up after the wait, and at once on another error', async () => {
+		await expect( openNewSite( () => Promise.reject( refused ), { wait: -1 } ) ).rejects.toBe(
+			refused
+		);
+		const other = new Error( 'offline' );
+		const open = vi.fn().mockRejectedValue( other );
+		await expect( openNewSite( open, { pause: 0 } ) ).rejects.toBe( other );
+		expect( open ).toHaveBeenCalledOnce();
 	} );
 } );

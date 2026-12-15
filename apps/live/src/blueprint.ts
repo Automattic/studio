@@ -24,7 +24,9 @@ export function prepareBlueprint(
 	folder: string,
 	name: string
 ): Record< string, unknown > {
-	const { preferredVersions: _versions, features, ...rest } = blueprint;
+	const { preferredVersions: _versions, features, siteOptions, ...rest } = blueprint;
+	// The site keeps the name it was made with, which WordPress.com lists it under.
+	const { blogname: _blogname, ...options } = ( siteOptions ?? {} ) as Step;
 	const networking = ( features as { networking?: unknown } | undefined )?.networking;
 	let imports = false;
 	const steps = ( Array.isArray( rest.steps ) ? ( rest.steps as Step[] ) : [] ).flatMap(
@@ -49,13 +51,13 @@ export function prepareBlueprint(
 	);
 	return {
 		...rest,
+		siteOptions: options,
 		...( networking === undefined ? {} : { features: { networking } } ),
 		steps: [
 			...steps,
 			...( imports
 				? [ { step: 'wp-cli', command: 'wp plugin deactivate wordpress-importer --uninstall' } ]
 				: [] ),
-			// The site keeps the name it was made with.
 			{ step: 'setSiteOptions', options: { blogname: name } },
 		],
 	};

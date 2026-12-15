@@ -4,7 +4,7 @@ import { readSavedImage } from './agent/platform';
 import { applyBlueprint, type LiveBlueprint } from './blueprint';
 import { LiveChats, type ChatSite } from './chats';
 import { previewSignInUrl } from './preview';
-import { openSite, readAsset, type WpCliAsset } from './ssh';
+import { openNewSite, openSite, readAsset, type WpCliAsset } from './ssh';
 import type { LiveSignIn } from './auth';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
@@ -93,7 +93,8 @@ export function createLiveBackend(
 			if ( ! token ) {
 				throw new Error( 'Log in to WordPress.com first.' );
 			}
-			const access = await openSite( token, site, options.wpCli );
+			const signedIn = token;
+			const access = await openNewSite( () => openSite( signedIn, site, options.wpCli ) );
 			if ( ! access ) {
 				throw new Error( 'WordPress.com hasn’t opened this site’s server yet.' );
 			}

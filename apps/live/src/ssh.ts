@@ -87,6 +87,26 @@ export async function readAsset( asset: WpCliAsset ): Promise< Uint8Array > {
 	return bytes;
 }
 
+// WordPress.com refuses a site's server after making the site: for a moment, or a minute or two.
+export async function openNewSite(
+	open: () => Promise< LiveSiteAccess | undefined >,
+	{ wait = 300_000, pause = 3000 } = {}
+): Promise< LiveSiteAccess | undefined > {
+	const deadline = Date.now() + wait;
+	for (;;) {
+		const access = await open().catch( ( error ) => {
+			if ( error?.code !== 'rest_cannot_view' || Date.now() > deadline ) {
+				throw error;
+			}
+			return undefined;
+		} );
+		if ( access || Date.now() > deadline ) {
+			return access;
+		}
+		await new Promise( ( resolve ) => setTimeout( resolve, pause ) );
+	}
+}
+
 /**
  * Opens a WordPress.com site on its server, as the Node agent does over the system's `ssh`: here
  * the SSH client runs in this browser, through the relay that reaches ssh.wp.com. Resolves to

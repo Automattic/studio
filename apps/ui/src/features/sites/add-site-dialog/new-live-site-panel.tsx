@@ -49,7 +49,6 @@ export function NewLiveSitePanel() {
 			void placeNewSite( siteId );
 			if ( isDialogOpen() ) void navigate( { to: '/sites/$siteId/new', params: { siteId } } );
 		},
-		// A site whose Blueprint failed was made all the same.
 		onSettled: () => queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } ),
 	} );
 	const pending = create.isPending;

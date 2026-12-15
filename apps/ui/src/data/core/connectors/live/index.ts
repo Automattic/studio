@@ -140,6 +140,11 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		} );
 		return loading;
 	};
+	// WordPress.com lists a discarded site for a while yet.
+	const discard = async ( site: LiveSite ) => {
+		await removeSite( token(), site );
+		localStorage.setItem( REMOVED_SITES, JSON.stringify( [ ...removedSites(), site.id ] ) );
+	};
 	// A reload starts from the sites this browser kept, before it lists them again.
 	const findSite = async ( siteId: string ) => {
 		const { identifier } = parseRemoteSite( siteId );
@@ -262,17 +267,21 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		createSite: local( 'createSite' ),
 		async createLiveSite( name, blueprint ) {
 			const site = await createSite( token(), name );
-			await keepInSidebar( site.id, true );
 			if ( blueprint ) {
-				await backend.applyBlueprint( { id: site.id, url: site.url }, name, blueprint );
+				await backend
+					.applyBlueprint( { id: site.id, url: site.url }, name, blueprint )
+					.catch( async ( error ) => {
+						await discard( site ).catch( () => undefined );
+						throw error;
+					} );
 			}
+			await keepInSidebar( site.id, true );
 			return formatRemoteSite( 'wpcom', site.id );
 		},
 		async removeLiveSite( siteId ) {
 			const site = await findSite( siteId );
 			if ( site ) {
-				await removeSite( token(), site );
-				localStorage.setItem( REMOVED_SITES, JSON.stringify( [ ...removedSites(), site.id ] ) );
+				await discard( site );
 				await keepInSidebar( site.id, false );
 			}
 		},

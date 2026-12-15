@@ -1,8 +1,10 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
-import { uploadWpCli, withSsh } from '../shell';
+import { closeKeptSshConnections } from '../kept-owner';
+import { openSsh, uploadWpCli, withSsh } from '../shell';
 import { HOST_PROFILES, useFakeServer } from './fake-ssh';
 
 describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
@@ -18,7 +20,7 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			readFileSync( path.join( server.dir, 'args.log' ), 'utf8' )
 				.trim()
 				.split( '\n' )
-				.map( ( call ) => /ControlMaster=\w+|-O exit/.exec( call )?.[ 0 ] ?? 'own' );
+				.map( ( call ) => /ControlMaster=\w+|-O \w+/.exec( call )?.[ 0 ] ?? 'own' );
 
 		it.each( [
 			[ 'a script', undefined ],
@@ -59,6 +61,69 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				await ssh.transfer( 'true' );
 			} );
 			expect( calls() ).toEqual( [ 'ControlMaster=yes', 'ControlMaster=no', 'own', '-O exit' ] );
+		} );
+
+		it( 'keeps a connection for the next process, and signs in again once it has closed', async () => {
+			const onConnecting = vi.fn();
+			const open = async () => ( await openSsh( site(), { keep: true, onConnecting } ) ).close();
+			await open();
+			await open();
+			expect( calls() ).toEqual( [ 'ControlMaster=yes', '-O check' ] );
+			// Only signing in counts as connecting.
+			expect( onConnecting ).toHaveBeenCalledOnce();
+			// The master ended, as it does once idle for five minutes.
+			const [ socket ] = readdirSync(
+				path.join( server.dir, `studio-ssh-${ os.userInfo().uid }` )
+			);
+			rmSync( path.join( server.dir, `studio-ssh-${ os.userInfo().uid }`, socket ) );
+			await open();
+			expect( calls() ).toEqual( [ 'ControlMaster=yes', '-O check', 'ControlMaster=yes' ] );
+			expect( onConnecting ).toHaveBeenCalledTimes( 2 );
+		} );
+
+		it( 'shares one sign-in between processes that reach the same server at once', async () => {
+			const onConnecting = vi.fn();
+			const open = async () => ( await openSsh( site(), { keep: true, onConnecting } ) ).close();
+			await Promise.all( [ open(), open(), open() ] );
+			// Counted in the whole log: calls made at once can share a line of it.
+			const log = readFileSync( path.join( server.dir, 'args.log' ), 'utf8' );
+			expect( log.match( /ControlMaster=yes/g ) ).toHaveLength( 1 );
+			// Each one waited for the sign-in.
+			expect( onConnecting ).toHaveBeenCalledTimes( 3 );
+			expect(
+				readdirSync( path.join( server.dir, `studio-ssh-${ os.userInfo().uid }` ) )
+			).toHaveLength( 1 );
+		} );
+
+		it( 'keeps connections apart for each owner, and closes only its own', async () => {
+			const folder = path.join( server.dir, `studio-ssh-${ os.userInfo().uid }` );
+			const open = async ( owner: string ) => {
+				vi.stubEnv( 'STUDIO_SSH_OWNER', owner );
+				await ( await openSsh( site(), { keep: true } ) ).close();
+			};
+			await open( 'app' );
+			await open( 'cli' );
+			expect( calls() ).toEqual( [ 'ControlMaster=yes', 'ControlMaster=yes' ] );
+			vi.stubEnv( 'STUDIO_SSH_OWNER', 'app' );
+			closeKeptSshConnections();
+			expect( readdirSync( folder ) ).toEqual( [ expect.stringMatching( /^cli-/ ) ] );
+			await open( 'cli' );
+			expect( calls() ).toEqual( [
+				'ControlMaster=yes',
+				'ControlMaster=yes',
+				'-O exit',
+				'-O check',
+			] );
+		} );
+
+		it( 'doesn’t keep a connection in a folder other users can open', async () => {
+			const folder = path.join( server.dir, `studio-ssh-${ os.userInfo().uid }` );
+			mkdirSync( folder, { mode: 0o755 } );
+			chmodSync( folder, 0o755 );
+			const ssh = await openSsh( site(), { keep: true } );
+			await ssh.close();
+			expect( readdirSync( folder ) ).toEqual( [] );
+			expect( calls() ).toEqual( [ 'ControlMaster=yes', '-O exit' ] );
 		} );
 
 		it( 'signs in with the files a connection names instead of the user’s keys and known hosts', async () => {

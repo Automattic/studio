@@ -12,6 +12,7 @@ import { readWapuuScore, writeWapuuScore } from '../wapuu-score-storage';
 import {
 	isSupportedServerVersion,
 	supportsBlueprintPrefetch,
+	supportsLiveSiteConnect,
 	supportsMessageReplies,
 	supportsProviderConnectCancellation,
 	supportsUserSkills,
@@ -89,7 +90,8 @@ type ServerEvent =
 	  }
 	| { channel: 'site-event'; payload: SiteEvent }
 	| { channel: 'snapshot-event'; payload: SnapshotEvent }
-	| { channel: 'auth-event'; payload: unknown };
+	| { channel: 'auth-event'; payload: unknown }
+	| { channel: 'live-site-connecting'; payload: { remoteSite: string } };
 
 /**
  * The `studio ui` data source: the browser analog of the Electron IPC
@@ -108,6 +110,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 
 	const agentListeners = new Set< ( event: AgentRunEvent ) => void >();
 	const syncActivityListeners = new Set< ( event: SyncEvent ) => void >();
+	const liveSiteConnectingListeners = new Set< ( remoteSite: string ) => void >();
 	const syncConnectListeners = new Set<
 		( event: { remoteSiteId: number; studioSiteId: string } ) => void
 	>();
@@ -227,6 +230,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				snapshotEventListeners.forEach( ( listener ) => listener( parsed.payload ) );
 			} else if ( parsed.channel === 'auth-event' ) {
 				authListeners.forEach( ( listener ) => listener() );
+			} else if ( parsed.channel === 'live-site-connecting' ) {
+				liveSiteConnectingListeners.forEach( ( listener ) =>
+					listener( parsed.payload.remoteSite )
+				);
 			}
 		};
 	}
@@ -257,6 +264,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	} = {};
 	// A Studio Cloud machine on an older Studio has no route for it.
 	let canPrefetchBlueprintPackages = true;
+	let canConnectLiveSites = true;
 	const branchSession: NonNullable< Connector[ 'branchSession' ] > = ( sessionId, entryId ) =>
 		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
 			method: 'POST',
@@ -336,6 +344,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 				capabilities.skillEditing = supportsUserSkills( version );
 				capabilities.messageReplies = supportsMessageReplies( version );
 				canPrefetchBlueprintPackages = supportsBlueprintPrefetch( version );
+				canConnectLiveSites = supportsLiveSiteConnect( version );
 				capabilities.providerConnectCancellation = supportsProviderConnectCancellation( version );
 				capabilities.interactiveTour = server.features?.walkthroughEnrollment === true;
 				// A remote server may sleep once nobody uses it, and an open stream would reconnect, and
@@ -1244,6 +1253,21 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 		async openSiteDebugLog( siteId ) {
 			await api( `/sites/${ encodeURIComponent( siteId ) }/debug-log/open`, { method: 'POST' } );
+		},
+
+		async connectLiveSite( remoteSite ) {
+			if ( ! canConnectLiveSites ) {
+				return false;
+			}
+			const { connected } = await api< { connected: boolean } >( '/live-sites/connect', {
+				method: 'POST',
+				body: JSON.stringify( { remoteSite } ),
+			} );
+			return connected;
+		},
+		onLiveSiteConnecting( listener ) {
+			liveSiteConnectingListeners.add( listener );
+			return () => liveSiteConnectingListeners.delete( listener );
 		},
 
 		prefetchBlueprintPackages( blueprint ) {

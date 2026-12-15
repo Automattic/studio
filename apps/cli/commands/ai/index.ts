@@ -750,6 +750,7 @@ export async function runCommand( options: {
 			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			unattended: ui instanceof JsonAdapter && ui.unattended,
+			onConnecting: ( connecting ) => ui.setConnecting( connecting ),
 			onEvent: ( event ) => {
 				if ( event.type === 'message_start' && event.message.role === 'user' ) {
 					// Pi delivers the initial user message, then steers in submission order.

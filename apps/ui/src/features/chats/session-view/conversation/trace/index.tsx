@@ -133,6 +133,17 @@ export function formatElapsed( totalSeconds: number ) {
 	return sprintf( __( '%ds' ), seconds );
 }
 
+/** What a chat on a live site shows while it signs in to the site's server, before a turn. */
+export function ConnectingActivity() {
+	return (
+		<Trace className={ clsx( styles.activity, styles.withHeading ) } role="status">
+			<TraceLine className={ styles.activityHeading }>
+				<TraceTitle className="studio-shimmer">{ __( 'Connecting' ) }</TraceTitle>
+			</TraceLine>
+		</Trace>
+	);
+}
+
 export const TurnActivityLine = memo( function TurnActivityLine( {
 	activity: { startedAt, endedAt, status, items },
 	waitingOnUser,

@@ -9,7 +9,12 @@ import { createRoot } from 'react-dom/client';
 import { App } from '@/app';
 import { applyUserPreferences } from '@/app/apply-user-preferences';
 import { onCaughtError, setupBrowserErrorReporting } from '@/app/error-reporting';
-import { readPreviewRequest, rememberPreviewRequest, createPromptPreview } from '@/app/live-prompt';
+import {
+	previewTheme,
+	readPreviewRequest,
+	rememberPreviewRequest,
+	createPromptPreview,
+} from '@/app/live-prompt';
 import { loadStartupRouter } from '@/app/load-startup-router';
 import { StartupScreen } from '@/app/startup-screen';
 import { persistPromise, queryClient } from '@/data/core';
@@ -36,7 +41,11 @@ async function bootstrap() {
 	const showChat = ( status: string ) => {
 		if ( request )
 			root.render(
-				<PreviewStart name={ request.name } prompt={ request.prompt } status={ status } />
+				<PreviewStart
+					name={ request.name || previewTheme( request.prompt )?.name }
+					prompt={ request.prompt }
+					status={ status }
+				/>
 			);
 	};
 	const resuming = new URLSearchParams( location.search ).has( 'resume' );
@@ -78,7 +87,7 @@ async function bootstrap() {
 	await Promise.all( [ applyUserPreferences( connector ), persistPromise ] );
 	if ( request ) {
 		showChat( __( 'Creating your private preview site' ) );
-		await createPromptPreview( connector, queryClient, request );
+		await createPromptPreview( connector, queryClient, request, showChat );
 		showChat( __( 'Starting chat' ) );
 	}
 	const router = await loadStartupRouter( connector, queryClient );

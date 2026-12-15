@@ -18,6 +18,7 @@ import {
 	AGENT_INSTRUCTIONS_ENABLED,
 	connectLiveBackend,
 	warnBeforeLastTabCloses,
+	activatePreviewTheme,
 	createSite,
 	listSites,
 	onSignInChanged,
@@ -265,7 +266,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 
 		getSites: async () => [],
 		createSite: local( 'createSite' ),
-		async createLiveSite( name, blueprint ) {
+		async createLiveSite( name, blueprint, theme ) {
 			const site = await createSite( token(), name );
 			if ( blueprint ) {
 				await backend
@@ -276,6 +277,10 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 					} );
 			}
 			await keepInSidebar( site.id, true );
+			if ( theme ) {
+				theme.onActivate();
+				await activatePreviewTheme( token(), site.id, theme.slug );
+			}
 			return formatRemoteSite( 'wpcom', site.id );
 		},
 		async removeLiveSite( siteId ) {

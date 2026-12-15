@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { pendingPreviewChat } from '@/features/chats';
 import type { Connector } from '@/data/core';
@@ -84,17 +84,43 @@ export function rememberPreviewRequest( request: PreviewRequest ) {
 	history.replaceState( null, '', '/new?resume=' + id );
 }
 
+// Only the theme sheet's explicit activation request opts in. Other prompts may
+// mention a theme URL for comparison or inspiration.
+export function previewTheme( prompt: string ) {
+	const match =
+		/^Activate the ([^\r\n]{1,255}) theme \(https:\/\/wordpress\.com\/(?:[a-z]{2,3}(?:-[a-z]+)?\/)?theme\/([a-z0-9][a-z0-9-]{0,99})\/?\) on this new site\. Then ask me what the site is for before customizing its content\.$/.exec(
+			prompt
+		);
+	return match ? { name: match[ 1 ], slug: match[ 2 ] } : undefined;
+}
+
 export async function createPromptPreview(
 	connector: Connector,
 	queryClient: QueryClient,
-	request: PreviewRequest
+	request: PreviewRequest,
+	showStatus?: ( status: string ) => void
 ) {
 	if ( ! connector.createLiveSite )
 		throw new Error( __( 'This workspace cannot create preview sites.' ) );
 	// A reload while provisioning must never create another preview.
 	history.replaceState( null, '', '/' );
-	const siteId = await connector.createLiveSite( request.name || __( 'My new site' ) );
+	const theme = previewTheme( request.prompt );
+	const name = request.name || theme?.name || __( 'My new site' );
+	const siteId = theme
+		? await connector.createLiveSite( name, undefined, {
+				slug: theme.slug,
+				onActivate: () => showStatus?.( sprintf( __( 'Activating %s' ), theme.name ) ),
+		  } )
+		: await connector.createLiveSite( name );
 	await queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
-	pendingPreviewChat.set( { siteId, prompt: request.prompt } );
+	const prompt = theme
+		? sprintf(
+				__(
+					'The %s theme is already active on this new site. Ask me what the site is for before customizing its content.'
+				),
+				theme.name
+		  )
+		: request.prompt;
+	pendingPreviewChat.set( { siteId, prompt } );
 	history.replaceState( null, '', '/sites/' + encodeURIComponent( siteId ) + '/new' );
 }

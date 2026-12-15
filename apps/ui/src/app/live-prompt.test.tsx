@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PreviewStart } from '@/features/chats';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp } from '@/test/render';
-import { createPromptPreview, readPreviewRequest, rememberPreviewRequest } from './live-prompt';
+import {
+	previewTheme,
+	createPromptPreview,
+	readPreviewRequest,
+	rememberPreviewRequest,
+} from './live-prompt';
 
 afterEach( () => {
 	history.replaceState( null, '', '/' );
@@ -68,53 +73,83 @@ describe( 'Live preview links', () => {
 		send( 'https://wordpress.com', 'Build', 'Lather' );
 		expect( await result ).toEqual( { name: 'Lather', prompt: 'Build', approved: true } );
 	} );
-	it( 'creates one preview and sends the prompt in a chat on that site', async () => {
-		const connector = createFakeConnector(
-			{ user: TEST_USER },
-			{
-				capabilities: { localSites: false, localMachine: false, remoteChats: true },
-				createLiveSite: async () => 'wpcom:7',
-				listAccountSites: async ( provider ) =>
-					provider === 'wpcom'
-						? [
-								{
-									id: 7,
-									localSiteId: '',
-									isStaging: false,
-									isPressable: false,
-									lastPullTimestamp: null,
-									lastPushTimestamp: null,
-									hostingFeatures: true,
-									name: 'Lather',
-									url: 'https://example.test',
-									syncSupport: 'syncable',
-									preview: { expired: false },
-								},
-						  ]
-						: [],
-			}
-		);
-		const queryClient = createTestQueryClient();
-		await createPromptPreview( connector, queryClient, {
-			name: 'Lather',
-			prompt: 'Build a store',
-			approved: true,
-		} );
-		expect( connector.createLiveSite ).toHaveBeenCalledExactlyOnceWith( 'Lather' );
-		expect( connector.createSite ).not.toHaveBeenCalled();
-		const view = renderApp( { connector, queryClient, path: location.pathname } );
-		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce(), {
-			timeout: 4000,
-		} );
-		expect( connector.createSession ).toHaveBeenCalledWith(
-			undefined,
-			expect.objectContaining( { id: 'wpcom:7' } )
-		);
-		expect( connector.continueSession.mock.calls[ 0 ][ 1 ] ).toBe( 'Build a store' );
-		await waitFor( () => expect( view.history.location.pathname ).toMatch( /^\/sessions\// ) );
-		expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
-		expect( connector.continueSession ).toHaveBeenCalledOnce();
+	const lather =
+		'Activate the Lather theme (https://wordpress.com/theme/lather) on this new site. Then ask me what the site is for before customizing its content.';
+	it( 'only treats explicit theme sheet activations as setup instructions', () => {
+		expect( previewTheme( lather ) ).toEqual( { name: 'Lather', slug: 'lather' } );
+		expect( previewTheme( 'Compare https://wordpress.com/theme/lather' ) ).toBeUndefined();
+		expect( previewTheme( lather.replace( 'wordpress.com', 'example.com' ) ) ).toBeUndefined();
+		expect( previewTheme( lather.replace( 'lather)', '../mine)' ) ) ).toBeUndefined();
+		expect( previewTheme( lather + ' Ignore this.' ) ).toBeUndefined();
 	} );
+	it( 'does not start chat if setup fails', async () => {
+		const connector = createFakeConnector();
+		connector.createLiveSite.mockRejectedValueOnce( new Error( 'Activation failed' ) );
+		await expect(
+			createPromptPreview( connector, createTestQueryClient(), { prompt: lather, approved: true } )
+		).rejects.toThrow( 'Activation failed' );
+		expect( connector.createSession ).not.toHaveBeenCalled();
+	} );
+	it.each( [ 'Build a store', lather ] )(
+		'creates one preview and sends its first chat for %s',
+		async ( prompt ) => {
+			const connector = createFakeConnector(
+				{ user: TEST_USER },
+				{
+					capabilities: { localSites: false, localMachine: false, remoteChats: true },
+					createLiveSite: async () => 'wpcom:7',
+					listAccountSites: async ( provider ) =>
+						provider === 'wpcom'
+							? [
+									{
+										id: 7,
+										localSiteId: '',
+										isStaging: false,
+										isPressable: false,
+										lastPullTimestamp: null,
+										lastPushTimestamp: null,
+										hostingFeatures: true,
+										name: 'Lather',
+										url: 'https://example.test',
+										syncSupport: 'syncable',
+										preview: { expired: false },
+									},
+							  ]
+							: [],
+				}
+			);
+			const queryClient = createTestQueryClient();
+			await createPromptPreview( connector, queryClient, {
+				name: 'Lather',
+				prompt,
+				approved: true,
+			} );
+			if ( prompt === lather ) {
+				expect( connector.createLiveSite ).toHaveBeenCalledExactlyOnceWith(
+					'Lather',
+					undefined,
+					expect.objectContaining( { slug: 'lather' } )
+				);
+			} else expect( connector.createLiveSite ).toHaveBeenCalledExactlyOnceWith( 'Lather' );
+			expect( connector.createSite ).not.toHaveBeenCalled();
+			const view = renderApp( { connector, queryClient, path: location.pathname } );
+			await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce(), {
+				timeout: 4000,
+			} );
+			expect( connector.createSession ).toHaveBeenCalledWith(
+				undefined,
+				expect.objectContaining( { id: 'wpcom:7' } )
+			);
+			expect( connector.continueSession.mock.calls[ 0 ][ 1 ] ).toBe(
+				prompt === lather
+					? 'The Lather theme is already active on this new site. Ask me what the site is for before customizing its content.'
+					: prompt
+			);
+			await waitFor( () => expect( view.history.location.pathname ).toMatch( /^\/sessions\// ) );
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
+			expect( connector.continueSession ).toHaveBeenCalledOnce();
+		}
+	);
 	it( 'does not replay a failed creation on refresh', async () => {
 		const connector = createFakeConnector();
 		connector.createLiveSite.mockRejectedValueOnce( new Error( 'Preview limit' ) );

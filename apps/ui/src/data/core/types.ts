@@ -318,7 +318,8 @@ export interface Connector {
 	// With a Blueprint, the site starts from it, and a site whose Blueprint fails is removed.
 	createLiveSite?(
 		name: string,
-		blueprint?: { blueprint: Blueprint; bundleUrl?: string }
+		blueprint?: { blueprint: Blueprint; bundleUrl?: string },
+		theme?: { slug: string; onActivate: () => void }
 	): Promise< string >;
 	// Deletes a site `createLiveSite` made that isn't launched yet.
 	removeLiveSite?( siteId: string ): Promise< void >;

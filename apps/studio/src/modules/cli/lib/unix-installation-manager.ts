@@ -1,14 +1,15 @@
-import { dialog } from 'electron';
+import { app, dialog } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as Sentry from '@sentry/electron/main';
+import { updateConfig } from '@studio/common/lib/config/store';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { __, sprintf } from '@wordpress/i18n';
 import { getMainWindow } from 'src/main-window';
 import { StudioCliInstallationManager } from 'src/modules/cli/lib/ipc-handlers';
+import { readDesktopState, updateDesktopState } from 'src/storage/desktop-state';
 import { getResourcesPath } from 'src/storage/paths';
-import { loadUserData, updateAppdata } from 'src/storage/user-data';
 
 export async function showCliErrorDialog( title: string, message: string ): Promise< void > {
 	const mainWindow = await getMainWindow();
@@ -20,17 +21,40 @@ export async function showCliInfoDialog( title: string, message: string ): Promi
 	await dialog.showMessageBox( mainWindow, { type: 'info', title, message } );
 }
 
+/**
+ * Records the `studio` command the app provides, or that it provides none, in the config file, so
+ * an older npm CLI that hides it on PATH can point the user to it.
+ */
+export async function recordDesktopCli( manager: StudioCliInstallationManager ): Promise< void > {
+	const [ installed, externallyManaged ] = await Promise.all( [
+		manager.isCliInstalled(),
+		manager.isCliExternallyManaged(),
+	] );
+	const launcher = process.platform === 'win32' ? 'studio-cli.bat' : 'studio-cli.sh';
+	await updateConfig( ( { install } ) => {
+		install.desktopCli =
+			installed && ! externallyManaged
+				? {
+						version: app.getVersion(),
+						launcherPath: path.join( getResourcesPath(), 'bin', launcher ),
+				  }
+				: undefined;
+	} );
+}
+
 export async function runCliAutoInstall(
 	platformLabel: string,
 	shouldRun: boolean,
-	createManager: () => { autoInstallIfNeeded(): Promise< void > }
+	createManager: () => StudioCliInstallationManager & { autoInstallIfNeeded(): Promise< void > }
 ): Promise< void > {
 	if ( ! shouldRun ) {
 		return;
 	}
 
 	try {
-		await createManager().autoInstallIfNeeded();
+		const manager = createManager();
+		await manager.autoInstallIfNeeded();
+		await recordDesktopCli( manager );
 	} catch ( error ) {
 		console.error( `Failed to auto-install ${ platformLabel } CLI`, error );
 		Sentry.captureException( error );
@@ -100,7 +124,7 @@ export class UnixCliInstallationManager implements StudioCliInstallationManager 
 	async installCliWithConfirmation(): Promise< void > {
 		try {
 			await this.installCli();
-			await updateAppdata( { cliUserUninstalled: false } );
+			await updateDesktopState( { cliUserUninstalled: false } );
 		} catch ( error ) {
 			console.error( 'Failed to install CLI', error );
 
@@ -133,7 +157,7 @@ export class UnixCliInstallationManager implements StudioCliInstallationManager 
 		try {
 			await this.uninstallCli();
 			await this.config.onUninstalled?.();
-			await updateAppdata( { cliUserUninstalled: true } );
+			await updateDesktopState( { cliUserUninstalled: true } );
 			await showCliInfoDialog(
 				__( 'CLI uninstalled' ),
 				__( 'The CLI has been uninstalled successfully.' )
@@ -155,7 +179,7 @@ export class UnixCliInstallationManager implements StudioCliInstallationManager 
 	}
 
 	async autoInstallIfNeeded(): Promise< void > {
-		const userData = await loadUserData();
+		const userData = await readDesktopState();
 		if ( userData.cliUserUninstalled ) {
 			return;
 		}

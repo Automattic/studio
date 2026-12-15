@@ -1,24 +1,32 @@
-.root,
-.activityItems {
+.root {
+	--chat-turn-gap: var( --space-8 );
+	--chat-section-gap: var( --space-2 );
+	--chat-item-gap: var( --space-1 );
+
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-6 );
+	gap: var( --chat-turn-gap );
 }
 
 .speakerGroup,
 .activityItems {
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-1 );
+	gap: var( --chat-item-gap );
 }
 
-.activityItems > [data-trace-row] + :not( [data-trace-row] ),
-.activityItems > :not( [data-trace-row] ) + [data-trace-row] {
-	margin-block-start: var( --space-2 );
+:is( .speakerGroup[data-speaker='assistant'], .activityItems[data-persistent] ) {
+	gap: 0;
 }
 
-.speakerGroup + .speakerGroup:has( > [data-turn-activity]:first-child ) {
-	margin-block-start: calc( var( --space-4_5 ) - var( --space-6 ) );
+:is( .speakerGroup[data-speaker='assistant'], .activityItems[data-persistent] ) > * + * {
+	margin-block-start: var( --chat-section-gap );
+}
+
+:is( .speakerGroup[data-speaker='assistant'], .activityItems[data-persistent] )
+	> *
+	+ [data-joined-above] {
+	margin-block-start: var( --chat-item-gap );
 }
 
 /* Only speaker groups skip layout and paint: collapsible contents need their real
@@ -27,7 +35,7 @@
 	.root > * {
 		content-visibility: auto;
 		contain-intrinsic-size: auto 80px;
-		overflow-clip-margin: 4px;
+		overflow-clip-margin: var( --space-10 );
 	}
 }
 
@@ -38,10 +46,10 @@
 }
 
 .mediaArtifactImage {
-	composes: imageOutline from '@/lib/theme/recipes.module.css';
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
 	position: relative;
 	max-width: 100%;
-	border-radius: var( --radius-lg );
+	border-radius: var( --radius-md );
 }
 
 .mediaArtifactImage img {
@@ -50,15 +58,35 @@
 	border-radius: inherit;
 }
 
+.saveImage {
+	--button-background: var( --background );
+
+	position: absolute;
+	inset-block-start: var( --space-2 );
+	inset-inline-end: var( --space-2 );
+	z-index: 1;
+	opacity: 0;
+	transition: opacity var( --motion-duration-feedback ) ease;
+}
+
+.mediaArtifactImage:hover .saveImage,
+.saveImage:focus-visible {
+	opacity: 1;
+}
+
 .marker {
-	display: flex;
-	align-items: center;
-	gap: var( --space-2 );
 	min-height: 16px;
 	color: var( --muted-foreground );
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
 	overflow-wrap: anywhere;
+}
+
+.sendingStatus {
+	text-align: end;
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
 }
 
 .marker a {

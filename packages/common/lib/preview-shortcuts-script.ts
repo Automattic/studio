@@ -7,8 +7,6 @@ export const READ_ADMIN_BAR_VISIBILITY_SCRIPT = `(() => {
 	return bar.getClientRects().length > 0 && style.visibility === 'visible' && style.opacity !== '0';
 })()`;
 
-// A site that isn't served from its origin's root, like a Playground site, sets
-// window.studioAutoLoginUrl to its own auto-login route.
 export const PREVIEW_SHORTCUTS_SCRIPT = `(() => {
 	if (window.parent === window) return;
 	let hostOrigin;
@@ -32,7 +30,7 @@ export const PREVIEW_SHORTCUTS_SCRIPT = `(() => {
 		}
 		if (event.data?.type === 'studio:preview:login') {
 			if (!hostOrigin || event.origin !== hostOrigin || location.pathname.split('/').some((part) => ['wp-admin', 'wp-login.php', 'wp-signup.php', 'wp-activate.php'].includes(part))) return;
-			const login = new URL(window.studioAutoLoginUrl || '/studio-auto-login', location.href);
+			const login = new URL('/studio-auto-login', location.href);
 			login.searchParams.set('redirect_to', location.href);
 			location.assign(login.toString());
 			return;
@@ -53,4 +51,17 @@ export const PREVIEW_SHORTCUTS_SCRIPT = `(() => {
 		event.stopPropagation();
 		window.parent.postMessage({ type: 'studio:preview-shortcuts:command-palette' }, hostOrigin);
 	}, true);
+	const openLinkInTab = (event) => {
+		if (!hostOrigin || !event.isTrusted || event.defaultPrevented || event.altKey || event.shiftKey) return;
+		const primary = apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+		if (!(event.type === 'click' ? event.button === 0 && primary : event.button === 1)) return;
+		const link = event.composedPath().find((element) => element instanceof HTMLAnchorElement);
+		if (!link || !link.hasAttribute('href') || link.hasAttribute('download') || !URL.canParse(link.href)) return;
+		const url = new URL(link.href);
+		if (url.origin !== location.origin || !['http:', 'https:'].includes(url.protocol)) return;
+		event.preventDefault();
+		window.parent.postMessage({ type: 'studio:preview:open-link', url: url.href, navigationId }, hostOrigin);
+	};
+	document.addEventListener('click', openLinkInTab);
+	document.addEventListener('auxclick', openLinkInTab);
 })();`;

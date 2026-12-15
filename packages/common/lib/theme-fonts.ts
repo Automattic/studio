@@ -1,3 +1,6 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
 /** A theme.json `fontFace` entry. */
 export interface ThemeFontFace {
 	fontFamily: string;
@@ -70,14 +73,20 @@ function parseFontFaces( css: string ): StylesheetFace[] {
 	return [ ...faces.values() ];
 }
 
+async function writeLocalFile( file: string, data: Uint8Array ): Promise< void > {
+	await mkdir( path.dirname( file ), { recursive: true } );
+	await writeFile( file, data );
+}
+
 /**
- * Downloads the font files behind a Google Fonts stylesheet URL, hands each to
- * `writeFontFile` at its path in the theme (under assets/fonts), and returns the
- * theme.json `fontFace` entries, keyed by family name, pointing at them.
+ * Downloads the font files behind a Google Fonts stylesheet URL into the theme's
+ * assets/fonts directory and returns the theme.json `fontFace` entries, keyed by
+ * family name, pointing at them. `write` saves a file, by default on this computer.
  */
 export async function downloadThemeFonts(
 	stylesheetUrl: string,
-	writeFontFile: ( themePath: string, data: Uint8Array ) => Promise< void >
+	themeDir: string,
+	write: ( file: string, data: Uint8Array ) => Promise< void > = writeLocalFile
 ): Promise< Record< string, ThemeFontFace[] > > {
 	const response = await fetchOk( stylesheetUrl, {
 		headers: { 'User-Agent': BROWSER_USER_AGENT },
@@ -106,8 +115,8 @@ export async function downloadThemeFonts(
 
 	await Promise.all(
 		faces.map( async ( face ) => {
-			const data = new Uint8Array( await ( await fetchOk( face.url ) ).arrayBuffer() );
-			await writeFontFile( face.file, data );
+			const data = Buffer.from( await ( await fetchOk( face.url ) ).arrayBuffer() );
+			await write( path.join( themeDir, face.file ), data );
 		} )
 	);
 

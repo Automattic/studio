@@ -1,19 +1,15 @@
-import { getConnectedWpcomSitesForLocalSite } from '@studio/common/lib/connected-sites';
+import { parseRemoteSite } from '@studio/providers';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import {
-	deleteSharedSession,
-	readSharedSession,
-	readSharedSessions,
-	updateSharedSession,
-} from '@studio/common/lib/shared-config';
-import { readSites } from '@studio/common/sites/site-path';
+	deleteSessionMetadata,
+	readSessionMetadata,
+	readSessionsMetadata,
+	updateSessionMetadata,
+	type SessionMetadata,
+} from '@studio/common/lib/session-metadata';
 import {
-	deleteAiSessionPlacement,
 	hydrateAiSessionSummaryWithPlacement,
-	readAiSessionPlacement,
-	readAiSessionPlacements,
 	setAiSessionSitePlacement,
-	type AiSessionSitePlacement,
 } from '@studio/agent/node/sessions/placement';
 import {
 	appendStudioEntry,
@@ -22,21 +18,21 @@ import {
 	listAiSessions,
 	loadAiSession,
 } from '@studio/agent/node/sessions/store';
-import {
-	deriveEffectiveEnvironment,
-	pickLiveSite,
-} from '@studio/agent/protocol/sessions/effective-site';
-import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import type {
 	AiSessionMetadata,
 	AiSessionSummary,
 	LoadedAiSession,
+	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
+import type { SessionPlacement } from '@studio/common/lib/config/schema';
+
+export { searchSessionMessages } from './message-search';
+export { readChatQueues, writeChatQueue } from './queue';
 
 /**
  * Session listing + creation, hydrated with the metadata that lives outside the
- * session JSONL: the archived, title and unread fields (shared config) and site
- * placement (app.json).
+ * session JSONL in the config file: the archived, title and unread fields, and
+ * the site placement.
  */
 
 // A local site a session can be bound to.
@@ -48,49 +44,46 @@ export interface SessionSite {
 
 export function hydrateAiSessionSummary(
 	summary: AiSessionSummary,
-	metadata?: AiSessionMetadata,
-	placement?: AiSessionSitePlacement
+	metadata?: SessionMetadata
 ): AiSessionSummary {
 	return hydrateAiSessionSummaryWithPlacement(
 		{
 			...summary,
 			archived: metadata?.archived,
+			skipConfirmations: metadata?.skipConfirmations,
 			title: metadata?.title,
 			unread: metadata?.unread,
 		},
-		placement
+		metadata?.placement
 	);
 }
 
-// Archives, renames, or marks a session read/unread, keeping only the known
-// fields so a host can pass a request body straight through.
+// Keep only recognized fields so a host can pass a request body straight through.
 export async function updateHydratedAiSessionMetadata(
 	rootDirectory: string,
 	sessionIdOrPrefix: string,
-	{ archived, title, unread }: AiSessionMetadata
+	{ archived, skipConfirmations, title, unread }: AiSessionMetadata
 ): Promise< AiSessionSummary > {
 	const { summary } = await loadAiSession( rootDirectory, sessionIdOrPrefix );
 	const patch = Object.fromEntries(
-		Object.entries( { archived, title, unread } ).filter( ( [ , value ] ) => value !== undefined )
+		Object.entries( {
+			archived,
+			skipConfirmations: typeof skipConfirmations === 'boolean' ? skipConfirmations : undefined,
+			title,
+			unread,
+		} ).filter( ( [ , value ] ) => value !== undefined )
 	);
-	const [ metadata, placement ] = await Promise.all( [
-		updateSharedSession( summary.id, patch ),
-		readAiSessionPlacement( summary.id ),
-	] );
-	return hydrateAiSessionSummary( summary, metadata, placement );
+	return hydrateAiSessionSummary( summary, await updateSessionMetadata( summary.id, patch ) );
 }
 
 export async function listHydratedAiSessions(
 	rootDirectory: string
 ): Promise< AiSessionSummary[] > {
-	const [ sessions, metadata, placements ] = await Promise.all( [
+	const [ sessions, metadata ] = await Promise.all( [
 		listAiSessions( rootDirectory ),
-		readSharedSessions(),
-		readAiSessionPlacements(),
+		readSessionsMetadata(),
 	] );
-	return sessions.map( ( session ) =>
-		hydrateAiSessionSummary( session, metadata[ session.id ], placements[ session.id ] )
-	);
+	return sessions.map( ( session ) => hydrateAiSessionSummary( session, metadata[ session.id ] ) );
 }
 
 export async function loadHydratedAiSession(
@@ -98,13 +91,34 @@ export async function loadHydratedAiSession(
 	sessionIdOrPrefix: string
 ): Promise< LoadedAiSession > {
 	const session = await loadAiSession( rootDirectory, sessionIdOrPrefix );
-	const [ metadata, placement ] = await Promise.all( [
-		readSharedSession( session.summary.id ),
-		readAiSessionPlacement( session.summary.id ),
-	] );
-	return {
-		...session,
-		summary: hydrateAiSessionSummary( session.summary, metadata, placement ),
+	const metadata = await readSessionMetadata( session.summary.id );
+	return { ...session, summary: hydrateAiSessionSummary( session.summary, metadata ) };
+}
+
+// Deletes the session's transcript and the metadata kept about it.
+export async function deleteHydratedAiSession(
+	rootDirectory: string,
+	sessionIdOrPrefix: string
+): Promise< AiSessionSummary > {
+	const deleted = await deleteAiSession( rootDirectory, sessionIdOrPrefix );
+	await deleteSessionMetadata( deleted.id );
+	return deleted;
+}
+
+// The session a turn in this process is writing to. Deleting its site leaves it until
+// the hold is released, so the turn that asked for the deletion can finish.
+let held: { sessionId: string; deleteFrom?: string } | undefined;
+
+export function holdAiSession( sessionId: string ): () => Promise< void > {
+	const hold: NonNullable< typeof held > = { sessionId };
+	held = hold;
+	return async () => {
+		if ( held === hold ) {
+			held = undefined;
+		}
+		if ( hold.deleteFrom ) {
+			await deleteHydratedAiSession( hold.deleteFrom, sessionId );
+		}
 	};
 }
 
@@ -115,13 +129,18 @@ export async function deleteAiSessionsForSite(
 	rootDirectory: string,
 	site: Pick< SessionSite, 'id' | 'path' >
 ): Promise< string[] > {
-	const placements = await readAiSessionPlacements();
-	const sessionIds = Object.entries( placements )
+	const sessionIds = Object.entries( await readSessionsMetadata() )
 		.filter(
-			( [ , placement ] ) =>
-				placement.siteId === site.id || arePathsEqual( placement.sitePath, site.path )
+			( [ , { placement } ] ) =>
+				placement?.kind === 'site' &&
+				( placement.siteId === site.id || arePathsEqual( placement.sitePath, site.path ) )
 		)
 		.map( ( [ sessionId ] ) => sessionId );
+	const heldIndex = held ? sessionIds.indexOf( held.sessionId ) : -1;
+	if ( held && heldIndex !== -1 ) {
+		sessionIds.splice( heldIndex, 1 );
+		held.deleteFrom = rootDirectory;
+	}
 
 	for ( const sessionId of sessionIds ) {
 		try {
@@ -129,27 +148,24 @@ export async function deleteAiSessionsForSite(
 		} catch {
 			// A placement can outlive its session file; still drop the metadata.
 		}
-		try {
-			await deleteSharedSession( sessionId );
-			await deleteAiSessionPlacement( sessionId );
-		} catch {
-			// Per-session best effort: one failed config write shouldn't
-			// abandon cleanup of the remaining sessions.
-		}
 	}
+	await deleteSessionMetadata( ...sessionIds );
 	return sessionIds;
 }
 
 /**
  * Create a session. When a `site` is given, the session is bound to it
  * (recorded in the session file) and its placement is persisted so the UI shows
- * it under that site.
+ * it under that site. A remote site is a WordPress.com site the chat works on directly.
  */
 export async function createHydratedAiSession(
 	rootDirectory: string,
-	options: { site?: SessionSite } = {}
+	options: { site?: SessionSite; remoteSite?: RemoteSessionSite } = {}
 ): Promise< AiSessionSummary > {
-	const { site } = options;
+	const { site, remoteSite } = options;
+	if ( remoteSite ) {
+		return createRemoteAiSession( rootDirectory, remoteSite );
+	}
 	if ( ! site ) {
 		return hydrateAiSessionSummary( await createAiSession( rootDirectory ) );
 	}
@@ -162,74 +178,33 @@ export async function createHydratedAiSession(
 		siteName: site.name,
 		sitePath: site.path,
 	} );
-	return hydrateAiSessionSummary( created, undefined, placement );
+	return hydrateAiSessionSummary( created, { placement } );
 }
 
-/**
- * A session left on 'live' after its remote site was disconnected falls back to
- * its local owner site. The UI already derives that at render time; this records
- * it in the session so the CLI's next turn (prompt and tools) agrees.
- */
-export async function reconcileSessionEnvironment(
-	root: string,
-	sessionId: string
-): Promise< void > {
-	const { summary } = await loadHydratedAiSession( root, sessionId );
-	if ( summary.activeEnvironment !== 'live' ) {
-		return;
-	}
-	const ownerSite = findAiSessionOwnerSite( await readSites(), summary );
-	if ( ! ownerSite ) {
-		return;
-	}
-	const connectedIds = new Set(
-		( await getConnectedWpcomSitesForLocalSite( ownerSite.id ) ).map( ( site ) => site.id )
-	);
+async function createRemoteAiSession(
+	rootDirectory: string,
+	{ id, name, url, siteAgent }: RemoteSessionSite
+): Promise< AiSessionSummary > {
 	if (
-		deriveEffectiveEnvironment( summary, ( blogId ) => connectedIds.has( blogId ) ) === 'live'
+		! parseRemoteSite( String( id ) ).identifier ||
+		typeof name !== 'string' ||
+		typeof url !== 'string'
 	) {
-		return;
+		throw new Error( `Unsupported remote site: ${ id }` );
 	}
-	await appendStudioEntry( root, sessionId, 'studio.site_selected', {
-		siteName: ownerSite.name,
-		sitePath: ownerSite.path,
-		siteId: ownerSite.id,
+	const created = await createAiSession( rootDirectory, {
+		site: { id, name, path: '', remoteSite: id, url },
 	} );
+	if ( siteAgent ) {
+		await appendStudioEntry( rootDirectory, created.id, 'studio.site_agent', {
+			siteId: id,
+			agentId: siteAgent.agentId,
+			model: siteAgent.model,
+		} );
+	}
+	const placement: SessionPlacement = { kind: 'remote', siteId: id, siteName: name, url };
+	await updateSessionMetadata( created.id, { placement } );
+	return hydrateAiSessionSummary( created, { placement } );
 }
 
-/**
- * Points the chat's next turn at its owner site, locally or on its connected
- * WordPress.com site. Recorded as the same `studio.site_selected` entry the
- * agent writes, so the CLI resumes on it.
- */
-export async function setSessionEnvironment(
-	root: string,
-	sessionId: string,
-	environment: 'local' | 'live'
-): Promise< void > {
-	const { summary } = await loadHydratedAiSession( root, sessionId );
-	const ownerSite = findAiSessionOwnerSite( await readSites(), summary );
-	if ( ! ownerSite ) {
-		throw new Error( 'This chat is not attached to a site.' );
-	}
-	if ( environment === 'local' ) {
-		await appendStudioEntry( root, sessionId, 'studio.site_selected', {
-			siteName: ownerSite.name,
-			sitePath: ownerSite.path,
-			siteId: ownerSite.id,
-		} );
-		return;
-	}
-	const liveSite = pickLiveSite( await getConnectedWpcomSitesForLocalSite( ownerSite.id ) );
-	if ( ! liveSite ) {
-		throw new Error( 'This site is not connected to a WordPress.com site.' );
-	}
-	await appendStudioEntry( root, sessionId, 'studio.site_selected', {
-		siteName: ownerSite.name,
-		sitePath: ownerSite.path,
-		siteId: ownerSite.id,
-		remote: true,
-		url: liveSite.url,
-		wpcomSiteId: liveSite.id,
-	} );
-}
+export { branchSession } from './branch';

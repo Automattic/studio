@@ -8,14 +8,13 @@ import {
 	useProposedSiteName,
 } from '@/data/queries/use-create-site-helpers';
 import { useCreateSite, useSites } from '@/data/queries/use-sites';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { CreateSiteForm } from '@/features/sites/create-site-form';
 import { usePendingSiteFolder } from '@/features/sites/pending-site-folder';
 import { useConnectSite } from './connect-site';
 import { useAddSite } from './context';
 import { SetupSourceField } from './setup-source-field';
-import { getRemoteSiteName } from './site-presentation';
 import { useSetupPrompt } from './use-setup-prompt';
-import type { SyncSite } from '@/data/core';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { CreateSiteFormValues } from '@/features/sites/create-site-form';
 
@@ -46,10 +45,10 @@ export function mapBlueprintToFormValues(
 	};
 }
 
-export function CreatePanel( { remote }: { remote?: SyncSite } ) {
+export function CreatePanel() {
 	const {
 		setProgress,
-		pinNewSite,
+		placeNewSite,
 		setupDraft,
 		setSetupDraft,
 		formActions,
@@ -62,10 +61,11 @@ export function CreatePanel( { remote }: { remote?: SyncSite } ) {
 	const { data: sites } = useSites();
 	const existingDomainNames = useExistingCustomDomains();
 	const selectedBlueprint = source.type === 'blueprint' ? source.blueprint : undefined;
+	const remote = source.type === 'connect' ? source : undefined;
 	const { data: proposedName } = useProposedSiteName(
 		sites,
 		remote
-			? getRemoteSiteName( remote )
+			? getRemoteSiteName( remote.remote )
 			: selectedBlueprint
 			? inspectBlueprint( selectedBlueprint.blueprint ).siteTitle || selectedBlueprint.title
 			: undefined
@@ -104,7 +104,7 @@ export function CreatePanel( { remote }: { remote?: SyncSite } ) {
 				adminEmail: values.adminEmail || undefined,
 			};
 			if ( remote ) {
-				await connectSite( remote, params );
+				await connectSite( remote.provider, remote.remote, params );
 				return;
 			}
 			const site = await createSite.mutateAsync( {
@@ -112,7 +112,7 @@ export function CreatePanel( { remote }: { remote?: SyncSite } ) {
 				...( hasPrompt ? { flowType: 'ai' as const } : {} ),
 				...( blueprint ? { blueprint: blueprint.source } : {} ),
 			} );
-			pinNewSite( site.id );
+			placeNewSite( site.id );
 			await prompt.finish( site.id );
 		} catch {
 			setSubmittedInitialValues( null );
@@ -122,6 +122,7 @@ export function CreatePanel( { remote }: { remote?: SyncSite } ) {
 		}
 	};
 	if ( prompt.recovery ) return prompt.recovery;
+	const createsSite = ! remote && source.type !== 'folder' && ! existing;
 	return (
 		<CreateSiteForm
 			actionsContainer={ formActions }
@@ -131,6 +132,8 @@ export function CreatePanel( { remote }: { remote?: SyncSite } ) {
 			existingDomainNames={ existingDomainNames }
 			onSubmit={ handleSubmit }
 			isSubmitting={ submittedInitialValues !== null }
+			isPreparingSubmit={ prompt.isAttachingFile }
+			hasPreparationError={ prompt.hasAttachmentError }
 			isSubmitDisabled={
 				! isBlueprintValid ||
 				( ! remote &&
@@ -139,17 +142,16 @@ export function CreatePanel( { remote }: { remote?: SyncSite } ) {
 			}
 			requiresCustomDomain={ requiresCustomDomain }
 			sourceControl={ <SetupSourceField disabled={ submittedInitialValues !== null } /> }
+			submitLabel={
+				remote ? __( 'Create local site' ) : createsSite ? __( 'Create site' ) : undefined
+			}
+			submittingLabel={
+				remote ? __( 'Creating local site' ) : createsSite ? __( 'Creating site' ) : undefined
+			}
 			onExistingChange={ setExisting }
 			onFolderChange={ adoptFolder }
 			resetPathKey={ folderResetKey }
 			requiresExistingPath={ source.type === 'folder' }
-			folderDescription={
-				selectedBlueprint
-					? __( 'WordPress Studio will create a site from this blueprint in an empty folder.' )
-					: remote
-					? __( 'WordPress Studio will create a local copy of this site in an empty folder.' )
-					: undefined
-			}
 			requiresEmptyPath={ !! remote || !! selectedBlueprint }
 			draft={ restoredDraft }
 			onDraftChange={ setSetupDraft }

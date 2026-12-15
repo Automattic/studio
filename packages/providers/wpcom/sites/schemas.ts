@@ -6,6 +6,11 @@ export const sitesEndpointSiteSchema = z.object( {
 	is_wpcom_atomic: z.boolean(),
 	name: z.string(),
 	URL: z.string(),
+	// WordPress.com returns other types here for some sites (`launch_status: false`), which
+	// must not drop the site from the list.
+	launch_status: z.string().optional().catch( undefined ),
+	is_coming_soon: z.boolean().optional().catch( undefined ),
+	is_private: z.boolean().optional().catch( undefined ),
 	jetpack: z.boolean().optional(),
 	is_deleted: z.boolean(),
 	hosting_provider_guess: z.string().optional(),
@@ -14,6 +19,18 @@ export const sitesEndpointSiteSchema = z.object( {
 		.nullable()
 		.optional(),
 	is_a8c: z.boolean().optional(),
+	is_wpcom_staging_site: z.boolean().optional().catch( undefined ),
+	// Only on sites whose own agent the user can talk to.
+	site_agent: z.boolean().optional().catch( undefined ),
+	// The site agent's name and avatar URL, once it has reported them.
+	site_agent_name: z.string().optional().catch( undefined ),
+	site_agent_icon: z.string().optional().catch( undefined ),
+	// The models the user can pick for each message to the site agent, and the one to offer first.
+	site_agent_models: z
+		.array( z.object( { id: z.string(), name: z.string() } ) )
+		.optional()
+		.catch( undefined ),
+	site_agent_default_model: z.string().optional().catch( undefined ),
 	icon: z
 		.object( {
 			img: z.string(),
@@ -23,7 +40,6 @@ export const sitesEndpointSiteSchema = z.object( {
 	options: z
 		.object( {
 			created_at: z.string(),
-			wpcom_staging_blog_ids: z.array( z.number() ),
 			// WordPress.com only returns software_version for Atomic/Jetpack
 			// sites; Simple sites (e.g. Business plans not yet transferred to
 			// Atomic, or Free/Personal plans) omit it. Requiring it here would

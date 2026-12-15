@@ -61,8 +61,8 @@ describe( 'workspace navigation', () => {
 		fireEvent.click( within( settings ).getByRole( 'button', { name: 'Close settings' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add site' } ) );
-		const addSite = await screen.findByRole( 'dialog', { name: 'Add site' } );
-		fireEvent.click( within( addSite ).getByRole( 'button', { name: 'Close Add site' } ) );
+		const addSite = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+		fireEvent.click( within( addSite ).getByRole( 'button', { name: 'Close Add a WordPress' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		await visit( history, '/sites/two' );
 		fireEvent.click( back() );
@@ -108,7 +108,9 @@ describe( 'workspace navigation', () => {
 		const { history } = await setup();
 		await visit( history, '/sites/two' );
 		const sidebar = back().closest( 'aside' )!;
-		fireEvent.click( within( sidebar ).getByRole( 'button', { name: 'Hide sidebar' } ) );
+		fireEvent.click(
+			within( screen.getByRole( 'main' ) ).getByRole( 'button', { name: 'Hide sidebar' } )
+		);
 		expect(
 			screen.queryByRole( 'group', { name: 'Workspace navigation' } )
 		).not.toBeInTheDocument();

@@ -8,7 +8,7 @@
 }
 
 .site {
-	composes: imagePreviewFrame from '@/lib/theme/recipes.module.css';
+	composes: imagePreviewFrame from '@studio/ds/theme/recipes.module.css';
 	position: absolute;
 	top: 0;
 	left: 50%;
@@ -35,7 +35,7 @@
 }
 
 .toolbar {
-	composes: floating padded from '@/lib/ui/surface/style.module.css';
+	composes: floating padded from '@studio/ds/surface.module.css';
 	--surface: var( --chat );
 
 	position: absolute;
@@ -50,8 +50,8 @@
 
 .tool {
 	display: grid;
-	width: var( --control-size );
-	height: var( --control-size );
+	width: 36px;
+	height: 36px;
 	place-items: center;
 	border-radius: var( --radius-full );
 	color: var( --foreground );

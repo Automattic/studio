@@ -18,10 +18,10 @@ export const builder = ( yargs: StudioArgv ) => {
 		} )
 		.option( 'mode', {
 			type: 'string',
-			choices: [ 'full', 'content', 'db' ] as const,
+			choices: [ 'full', 'content', 'db', 'blueprint' ] as const,
 			default: 'full' as const,
 			description: __(
-				'Export the full site, just the content, or just the database. Default exports full site.'
+				'Export the full site, just the content, just the database, or a Blueprint of the full site, users included, that opens in WordPress Studio as a copy of it. Default exports full site.'
 			),
 		} )
 		.option( 'split-db-dump-by-table', {

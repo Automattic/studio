@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach } from 'vitest';
 import { App } from '@/app';
 import { AppProviders } from '@/app/app-providers';
-import { resetAiCreditsNoticeForTests } from '@/data/ai-credits-notice';
+import { useSyncActivityEvents } from '@/data/queries/use-sync-site';
 import { resetAppMessagesForTests } from '@/data/app-messages';
 import { createFakeConnector, type FakeConnector } from './fake-connector';
 import type { ReactNode } from 'react';
@@ -26,7 +26,6 @@ export function createTestQueryClient() {
 
 afterEach( () => {
 	resetAppMessagesForTests();
-	resetAiCreditsNoticeForTests();
 } );
 
 interface RenderOptions {
@@ -62,8 +61,12 @@ export function renderWithProviders(
 	}: RenderOptions = {}
 ) {
 	const history = createMemoryHistory( { initialEntries: [ path ] } );
+	function TestRoute() {
+		useSyncActivityEvents();
+		return ui;
+	}
 	const router = createRouter( {
-		routeTree: createRootRoute( { component: () => ui } ),
+		routeTree: createRootRoute( { component: TestRoute } ),
 		history,
 	} );
 	const user = userEvent.setup();

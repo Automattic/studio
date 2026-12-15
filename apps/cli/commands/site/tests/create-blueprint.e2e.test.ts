@@ -13,8 +13,7 @@
  *
  * Requires the CLI to be built first (`npm run cli:build`); the suite skips
  * itself otherwise. The install cases download from wordpress.org, so they need
- * a network connection. Tagged `e2e` so they run in the slower (release/manual)
- * suite rather than on every PR — run with `npm test -- --tagsFilter='e2e'`.
+ * a network connection. Tagged `e2e`, which the CLI E2E Tests job runs (see docs/testing.md).
  */
 import fs from 'fs';
 import path from 'path';
@@ -22,7 +21,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
 	cleanupCliEnv,
 	cliE2ePrerequisitesMet,
-	readCliConfig,
+	readConfigFile,
 	runCli,
 	setupCliEnv,
 	type CliEnv,
@@ -146,7 +145,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site create --bl
 			);
 
 			expect( result.code, result.stderr ).toBe( 0 );
-			expect( readCliConfig( env ).sites ).toHaveLength( 1 );
+			expect( readConfigFile( env ).sites ).toHaveLength( 1 );
 			// twentytwentytwo is not bundled with WordPress, so its presence proves
 			// the Blueprint's installTheme step ran.
 			expect(
@@ -180,7 +179,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site create --bl
 			);
 
 			expect( result.code, result.stderr ).toBe( 0 );
-			expect( readCliConfig( env ).sites ).toHaveLength( 1 );
+			expect( readConfigFile( env ).sites ).toHaveLength( 1 );
 			// classic-editor is not bundled with WordPress, so its presence proves
 			// the Blueprint's installPlugin step ran.
 			expect(
@@ -282,7 +281,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site create --bl
 			);
 
 			expect( result.code, result.stderr ).toBe( 0 );
-			expect( readCliConfig( env ).sites ).toHaveLength( 1 );
+			expect( readConfigFile( env ).sites ).toHaveLength( 1 );
 			expect(
 				fs.existsSync( path.join( sitePath, 'wp-content', 'blueprint-php-marker.txt' ) )
 			).toBe( true );
@@ -317,7 +316,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site create --bl
 			);
 
 			expect( result.code, result.stderr ).toBe( 0 );
-			expect( readCliConfig( env ).sites ).toHaveLength( 1 );
+			expect( readConfigFile( env ).sites ).toHaveLength( 1 );
 			const markerPath = path.join( sitePath, 'wp-content', 'blueprint-wpcli-marker.txt' );
 			expect( fs.existsSync( markerPath ) ).toBe( true );
 			expect( fs.readFileSync( markerPath, 'utf8' ).replace( /\\/g, '/' ) ).toContain(

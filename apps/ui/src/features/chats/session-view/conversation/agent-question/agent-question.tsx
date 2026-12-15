@@ -1,16 +1,10 @@
+import { SearchIcon } from '@studio/ds/icons';
 import {
 	findOwnFreeFormOptionLabel,
 	SKIPPED_QUESTION,
 	STOPPED_WITHOUT_ANSWER,
 } from '@studio/agent/protocol/tools';
-import { __, sprintf } from '@wordpress/i18n';
-import { SearchIcon } from 'lucide-react';
-import { useState, type ReactNode, type Ref } from 'react';
-import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
-import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
-import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
 import {
-	Button,
 	IconButton,
 	Questionnaire,
 	QuestionnaireAnswer,
@@ -18,50 +12,46 @@ import {
 	QuestionnaireChoices,
 	QuestionnaireDescription,
 	QuestionnaireTitle,
-} from '@/lib/ui';
-import styles from './style.module.css';
-import type { AgentQuestionRenderItem } from '@/features/chats/session-view/conversation/transcript-items';
+} from '@studio/ds';
+import { __, sprintf } from '@wordpress/i18n';
+import { clsx } from 'clsx';
 
-function getAnswerLetter(
-	options: AgentQuestionRenderItem[ 'options' ],
-	pickedLabel: string
-): string | undefined {
-	const index = options.findIndex( ( option ) => option.label === pickedLabel );
-	return index < 0 ? undefined : String.fromCharCode( 65 + index );
-}
+import { useState, type ReactNode, type Ref } from 'react';
+import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
+import { getImageFilename, SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
+import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
+import bubbleStyles from '@/features/chats/session-view/conversation/bubble.module.css';
+import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
+import styles from './style.module.css';
 
 export function AgentQuestion( {
+	entryId,
 	question,
 	options,
 	multiSelect = false,
 	isInteractive,
+	showUnansweredOptions = false,
 	pickedLabel,
 	selectedLabels = [],
 	onSelectionChange,
-	onSkip,
-	onBack,
-	pager,
-	submitLabel,
+	footer,
 	freeFormActive = false,
-	onAnswer,
 	onChooseFreeForm,
 	ref,
 	tabIndex,
 	...joined
 }: {
+	entryId?: string;
 	question: string;
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	isInteractive: boolean;
+	showUnansweredOptions?: boolean;
 	pickedLabel: string | undefined;
 	selectedLabels?: string[];
 	onSelectionChange?: ( labels: string[] ) => void;
-	onSkip?: () => void;
-	onBack?: () => void;
-	pager?: ReactNode;
-	submitLabel?: string;
+	footer?: ReactNode;
 	freeFormActive?: boolean;
-	onAnswer?: () => void;
 	onChooseFreeForm: () => void;
 	ref?: Ref< HTMLFieldSetElement >;
 	tabIndex?: number;
@@ -71,7 +61,7 @@ export function AgentQuestion( {
 		pickedLabel !== STOPPED_WITHOUT_ANSWER &&
 		pickedLabel !== SKIPPED_QUESTION &&
 		! isInteractive;
-	const inactive = ! isInteractive && ! answered;
+	const inactive = ! isInteractive && ! answered && ! showUnansweredOptions;
 	const exactAnswer = options.find( ( option ) => option.label === pickedLabel );
 	const selectedOptions = exactAnswer
 		? [ exactAnswer ]
@@ -82,9 +72,13 @@ export function AgentQuestion( {
 		selectedOptions.map( ( option ) => option.label ).join( ', ' ) === pickedLabel
 			? selectedOptions
 			: [];
+	const displayedSelection = isInteractive
+		? selectedLabels
+		: answerOptions.map( ( option ) => option.label );
 	const ownFreeFormLabel = findOwnFreeFormOptionLabel( options );
 	const viewable = options.filter( ( option ) => option.image );
 	const hasImages = viewable.length > 0;
+	const hasTypedAnswer = answered && ! displayedSelection.length;
 	const [ viewing, setViewing ] = useState< number | null >( null );
 	const choose = ( label: string ) => {
 		if ( label === ownFreeFormLabel ) {
@@ -104,37 +98,33 @@ export function AgentQuestion( {
 
 	return (
 		<div
-			className={ styles.questionCard }
+			className={ clsx(
+				bubbleStyles.filled,
+				hasImages && ! inactive && ! hasTypedAnswer && styles.questionWithImages
+			) }
+			data-message-id={ entryId }
 			data-state={ inactive ? 'inactive' : undefined }
 			{ ...joinedAttributes( joined ) }
 		>
 			<Questionnaire
 				ref={ ref }
 				tabIndex={ tabIndex }
+				variant="message"
 				multiple={ multiSelect }
 				shortcuts={ isInteractive }
 				disabled={ inactive }
 				className={ styles.questionnaire }
 			>
 				<QuestionnaireTitle>{ question }</QuestionnaireTitle>
-				{ answered ? (
-					answerOptions.length ? (
-						<QuestionnaireChoices>
-							{ answerOptions.map( ( option ) => (
-								<QuestionnaireAnswer
-									key={ option.label }
-									letter={ getAnswerLetter( options, option.label ) }
-								>
-									{ option.label }
-								</QuestionnaireAnswer>
-							) ) }
-						</QuestionnaireChoices>
-					) : (
-						<QuestionnaireAnswer>{ pickedLabel }</QuestionnaireAnswer>
-					)
+				{ inactive ? (
+					<QuestionnaireDescription>
+						{ pickedLabel === SKIPPED_QUESTION ? __( 'Skipped' ) : __( 'Not answered' ) }
+					</QuestionnaireDescription>
+				) : hasTypedAnswer ? (
+					<QuestionnaireAnswer>{ pickedLabel }</QuestionnaireAnswer>
 				) : (
 					<>
-						{ multiSelect ? (
+						{ isInteractive && multiSelect ? (
 							<QuestionnaireDescription>
 								{ __( 'Select all that apply.' ) }
 							</QuestionnaireDescription>
@@ -142,25 +132,25 @@ export function AgentQuestion( {
 						<QuestionnaireChoices layout={ hasImages ? 'grid' : 'list' }>
 							{ options.map( ( option, index ) => {
 								const isOwnFreeForm = option.label === ownFreeFormLabel;
+								const checked =
+									isInteractive && isOwnFreeForm
+										? freeFormActive && selectedLabels.length === 0
+										: displayedSelection.includes( option.label );
 								return (
 									<QuestionnaireChoice
 										key={ index }
 										label={ option.label }
 										shortcut={ letter( index ) }
-										checked={
-											isOwnFreeForm
-												? freeFormActive && selectedLabels.length === 0
-												: selectedLabels.includes( option.label )
-										}
 										disabled={ ! isInteractive }
-										muted={ isOwnFreeForm }
+										checked={ checked }
+										variant={ answered && ! checked ? 'muted-ghost' : undefined }
 										wide={ hasImages && ! option.image }
 										media={ option.image ? <QuestionOptionImage path={ option.image } /> : null }
 										action={
-											option.image ? (
+											isInteractive && option.image ? (
 												<IconButton
 													className={ styles.questionOptionZoom }
-													size="icon-2xs"
+													size="compact"
 													icon={ <SearchIcon /> }
 													label={ sprintf(
 														// translators: %s: name of a design option.
@@ -176,34 +166,17 @@ export function AgentQuestion( {
 								);
 							} ) }
 						</QuestionnaireChoices>
-						{ hasImages ? (
+						{ isInteractive && hasImages ? (
 							<QuestionOptionViewer
 								options={ viewable }
 								index={ viewing }
 								onIndexChange={ setViewing }
-								onChoose={ isInteractive && ! multiSelect ? choose : undefined }
+								onChoose={ multiSelect ? undefined : choose }
 							/>
 						) : null }
 					</>
 				) }
-				{ isInteractive ? (
-					<div className={ styles.questionFooter }>
-						{ pager }
-						<div className={ styles.questionActions }>
-							{ onBack ? (
-								<Button variant="outline" onClick={ onBack }>
-									{ __( 'Back' ) }
-								</Button>
-							) : null }
-							<Button variant="outline" onClick={ onSkip }>
-								{ __( 'Skip' ) }
-							</Button>
-							<Button variant="accent" onClick={ onAnswer }>
-								{ submitLabel }
-							</Button>
-						</div>
-					</div>
-				) : null }
+				{ footer }
 			</Questionnaire>
 		</div>
 	);
@@ -224,7 +197,11 @@ function QuestionOptionImage( { path }: { path: string } ) {
 	}
 	return (
 		<span className={ styles.questionOptionImage }>
-			<img src={ localFileQuery.data } alt="" />
+			<img
+				src={ localFileQuery.data }
+				alt=""
+				{ ...{ [ SAVE_IMAGE_ATTRIBUTE ]: getImageFilename( localFileQuery.data, path ) } }
+			/>
 		</span>
 	);
 }

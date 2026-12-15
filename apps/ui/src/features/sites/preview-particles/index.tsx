@@ -1,5 +1,5 @@
+import { WordPressIcon } from '@studio/ds/icons';
 import { useEffect, useRef } from 'react';
-import { WordPressIcon } from '@/lib/icons';
 import {
 	createPreviewDots,
 	getPreviewDotFrame,
@@ -19,12 +19,14 @@ export function PreviewParticles( {
 	active = false,
 	showLogo = false,
 	showDots = true,
+	speed = 1,
 	fade = true,
 	selectionTime,
 }: {
 	active?: boolean;
 	showLogo?: boolean;
 	showDots?: boolean;
+	speed?: number;
 	fade?: boolean;
 	selectionTime?: number;
 } ) {
@@ -71,7 +73,7 @@ export function PreviewParticles( {
 			const logoAmount = logoStrength * logoStrength * ( 3 - 2 * logoStrength );
 			for ( const dot of dots ) {
 				const point = getPreviewDotFrame( dot, {
-					time,
+					time: time * speed,
 					amount,
 					centerX: width / 2,
 					centerY,
@@ -170,7 +172,7 @@ export function PreviewParticles( {
 			motion.removeEventListener( 'change', sync );
 			document.removeEventListener( 'visibilitychange', sync );
 		};
-	}, [ showDots ] );
+	}, [ showDots, speed ] );
 
 	return (
 		<>

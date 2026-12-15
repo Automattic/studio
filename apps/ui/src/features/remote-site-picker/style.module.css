@@ -1,0 +1,242 @@
+.picker,
+.unavailable {
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-3 );
+	min-width: 0;
+}
+
+.toolbar,
+.toolbarActions {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	min-width: 0;
+}
+
+.search {
+	flex: 1;
+	min-width: 0;
+}
+
+.connectToolbar,
+.toolbarActions {
+	justify-content: flex-end;
+	flex-wrap: wrap;
+}
+
+.connectToolbar > :is( .search, .skeletonSearch, .notice ) {
+	flex: 1 1 min( 100%, 24rem );
+	min-width: 0;
+}
+
+.sectionHeader h2 {
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-medium );
+}
+
+.sectionHeader p {
+	margin: var( --space-0_5 ) 0 0;
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.siteList {
+	--site-thumbnail-width: 56px;
+
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	gap: var( --space-2 );
+}
+
+.site {
+	--site-text-inset: calc( var( --site-thumbnail-width ) + var( --space-3 ) );
+
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var( --space-1 );
+	min-width: 0;
+}
+
+.state {
+	margin: 0;
+	overflow-wrap: anywhere;
+	color: var( --muted-foreground );
+}
+
+.siteRow {
+	gap: var( --space-3 );
+	width: 100%;
+	min-width: 0;
+}
+
+.siteGroup {
+	--site-list-inset: var( --space-2 );
+
+	padding: var( --site-list-inset );
+	border-radius: calc( var( --radius-menu-row ) + var( --site-list-inset ) );
+}
+
+.groupedList {
+	gap: var( --space-row-gap );
+}
+
+.plainSiteRow {
+	padding: var( --space-2 ) var( --space-control-inline );
+	border-radius: var( --radius-menu-row );
+}
+
+.siteDetails {
+	display: flex;
+	flex: none;
+	gap: var( --space-1 );
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	max-width: 40%;
+}
+
+.siteDetails:empty {
+	display: none;
+}
+
+@container ( width < 340px ) {
+	.siteRow {
+		display: grid;
+		grid-template-columns: minmax( 0, 1fr ) auto;
+		column-gap: var( --space-2 );
+		row-gap: 0;
+	}
+
+	.siteDetails {
+		grid-column: 1;
+		max-width: none;
+		justify-content: flex-start;
+		margin-block-start: var( --space-1 );
+		padding-inline-start: var( --site-text-inset );
+	}
+
+	.siteChevron {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+	}
+}
+
+@container ( width < 260px ) {
+	.site {
+		--site-text-inset: 0px;
+		--site-thumbnail-display: none;
+	}
+
+	.skeletonThumbnail {
+		display: none;
+	}
+}
+
+.siteChevron {
+	color: var( --muted-foreground );
+}
+
+.siteChevron:dir( rtl ) {
+	transform: scaleX( -1 );
+}
+
+.picker > .siteList + .unavailable {
+	margin-block-start: calc( var( --space-8 ) - var( --space-3 ) );
+}
+
+.siteRowWithLink {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	width: 100%;
+	padding-inline-end: var( --space-1 );
+	border-radius: var( --radius-lg );
+	box-shadow: inset 0 0 0 var( --border-width ) var( --border );
+}
+
+.siteRowWithLink > .siteRow {
+	flex: 1;
+	min-width: 0;
+	border-color: transparent;
+}
+
+.skeletonSearch {
+	flex: 1;
+	height: var( --control-size );
+	border-radius: var( --radius-control );
+}
+
+/* A bar the height of a line's glyphs, centred in that line. */
+.skeletonText {
+	--skeleton-text-height: 0.625rem;
+
+	height: var( --skeleton-text-height );
+	margin-block: calc(
+		( var( --skeleton-line-height, var( --text-xs--line-height ) ) - var( --skeleton-text-height ) ) /
+			2
+	);
+	border-radius: var( --radius-full );
+}
+
+.skeletonRow {
+	display: flex;
+	align-items: center;
+	gap: var( --space-3 );
+	padding: var( --space-2 ) var( --space-control-inline );
+	border: var( --border-width ) solid var( --border );
+	border-radius: var( --radius-control );
+}
+
+.plainSkeletonRow {
+	padding-inline: var( --space-control-inline );
+	min-height: calc( var( --control-size ) + var( --space-3 ) );
+	border: 0;
+	border-radius: 0;
+}
+
+.skeletonLabels {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.skeletonThumbnail {
+	flex: none;
+	width: var( --site-thumbnail-width );
+	aspect-ratio: 16 / 10;
+	border-radius: var( --radius-sm );
+}
+
+/* Where `.siteRowWithLink` puts its open link: an icon centred in a control after the row button. */
+.skeletonLinkIcon {
+	--icon-inset: calc( ( var( --control-size ) - 16px ) / 2 );
+
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin-inline-start: calc(
+		var( --space-control-inline ) + var( --border-width ) + var( --space-1 ) + var( --icon-inset ) -
+			var( --space-3 )
+	);
+	margin-inline-end: calc(
+		var( --icon-inset ) + var( --space-1 ) - var( --space-control-inline ) - var( --border-width )
+	);
+	border-radius: var( --radius-sm );
+}
+
+.skeletonIconButton {
+	flex: none;
+	width: var( --control-size );
+	height: var( --control-size );
+	border-radius: var( --radius-control );
+}
+
+.skeletonBadge {
+	width: 56px;
+	height: 20px;
+	border-radius: var( --radius-full );
+}

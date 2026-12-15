@@ -27,6 +27,14 @@ The performance tests simulate key user workflows and measure the time they take
 - **siteCreation**: How long it takes to create a new WordPress site and have it running
 - **siteStartup**: How long it takes to restart an existing site
 - **siteEditorLoad**: How long it takes to load the site editor (from navigation until the first block appears)
+- **blueprintLightCold**, **blueprintLightWarm**, **blueprintHeavyCold** and **blueprintHeavyWarm**: How long it takes to create a site from a Blueprint with 2 small plugins (light) or with 4 large ones (heavy), the first time (cold) and again (warm)
+- **siteNavigationFeedback** and **siteNavigation**: After a click on another site in the sidebar, how long until the sidebar first responds, and how long until the app shows that site, in a workspace of 12 stopped sites with 3 chats each
+- **settingsNavigation**: How long Settings takes to show another section after a click on it, in the same workspace
+
+Two suites measure something other than time:
+
+- **appSizeMac**: The size of the packaged app, in bytes
+- **memoryIdle** and **memoryPeak**: The memory of everything Studio runs, in bytes.
 
 ## Comparing Performance Between Commits
 
@@ -44,7 +52,7 @@ This tool is useful for:
 
 ## CodeVitals Integration
 
-Performance metrics from the `trunk` branch are automatically sent to [CodeVitals](https://www.codevitals.run/project/studio/) for tracking and visualization. This helps in tracking performance trends over time and detecting regressions.
+Performance metrics from the `trunk` branch are automatically sent to [CodeVitals](https://codevitals.run/public/Automattic/studio/metrics) for tracking and visualization. This helps in tracking performance trends over time and detecting regressions.
 
 The metrics are sent when:
 
@@ -64,4 +72,4 @@ The `performance-metrics.json` output file contains a summary of the results, ex
 }
 ```
 
-All measurements are in milliseconds (ms), and lower values indicate better performance.
+Times are in milliseconds (ms), sizes and memory are in bytes, and lower values indicate better performance.

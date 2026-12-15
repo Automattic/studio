@@ -13,7 +13,9 @@ export default class AddSite {
 	constructor( private page: Page ) {}
 
 	get dialog() {
-		return this.page.getByRole( 'dialog', { name: 'Add site' } );
+		// The performance comparison runs these page objects against older trunk
+		// builds too, whose dialog is "Add site".
+		return this.page.getByRole( 'dialog', { name: /^(Add a WordPress|Add site)/ } );
 	}
 
 	get siteNameInput() {
@@ -32,7 +34,7 @@ export default class AddSite {
 	async open() {
 		const sidebar = new Sidebar( this.page );
 		const addSiteButton = sidebar.addSiteButton;
-		await expect( this.dialog.or( addSiteButton ).first() ).toBeVisible( { timeout: 60_000 } );
+		await expect( this.dialog.or( sidebar.toggle ).first() ).toBeVisible( { timeout: 60_000 } );
 		if ( ! ( await this.dialog.isVisible() ) ) {
 			await sidebar.ensureOpen();
 			await addSiteButton.and( this.page.locator( ':not([inert] *)' ) ).click();

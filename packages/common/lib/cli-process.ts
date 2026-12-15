@@ -20,10 +20,13 @@ export class CliCommandError extends Error {
 	readonly signal: NodeJS.Signals | null;
 	// The host stopped the command (`killChild`), on quit for example, so it didn't fail by itself.
 	readonly stoppedByHost: boolean;
+	// The CLI reported its error as one that isn't a bug, like being offline.
+	readonly lastErrorExpected: boolean;
 
 	constructor( options: {
 		lastErrorMessage: string | undefined;
 		lastErrorCode?: string;
+		lastErrorExpected?: boolean;
 		cliCommandResult: CliCommandResult | undefined;
 		exitCode: number | null;
 		signal: NodeJS.Signals | null;
@@ -32,6 +35,7 @@ export class CliCommandError extends Error {
 		super();
 		this.lastErrorMessage = options.lastErrorMessage;
 		this.lastErrorCode = options.lastErrorCode;
+		this.lastErrorExpected = options.lastErrorExpected ?? false;
 		this.cliCommandResult = options.cliCommandResult;
 		this.exitCode = options.exitCode;
 		this.signal = options.signal;
@@ -44,7 +48,7 @@ export class CliCommandError extends Error {
 	}
 
 	get expected(): boolean {
-		return this.stoppedByHost;
+		return this.stoppedByHost || this.lastErrorExpected;
 	}
 
 	// The rest of the message carries logs, timestamps and ports that differ in every report.
@@ -102,6 +106,7 @@ const cliErrorMessageSchema = z.object( {
 	status: z.literal( 'fail' ),
 	message: z.string(),
 	code: z.string().optional(),
+	expected: z.boolean().optional(),
 } );
 
 /**
@@ -240,8 +245,9 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 		const child = fork( cliBinary, [ ...args, '--avoid-telemetry' ], {
 			stdio,
 			execPath: nodeBinary,
-			// Don't inherit the host's own Node/V8 flags.
-			execArgv: [],
+			// Don't inherit the host's own Node/V8 flags. Deprecation warnings from dependencies would
+			// show in the captured stderr of every failed command and read as its cause.
+			execArgv: [ '--no-deprecation' ],
 			env: { ...process.env, ...config.env, ...options.env },
 		} );
 		liveChildren.add( child );
@@ -261,6 +267,7 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 		let stderr = '';
 		let lastErrorMessage: string | undefined;
 		let lastErrorCode: string | undefined;
+		let lastErrorExpected = false;
 
 		if ( options.output === 'capture' ) {
 			// Only callers that opted-in with a `logPrefix` get stdout echoed to
@@ -268,11 +275,9 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 			// large structured payloads on stdout that would otherwise spam the
 			// console every time snapshots are fetched.
 			const logPrefix = options.logPrefix ? `[CLI - ${ options.logPrefix }]` : null;
-			// Without a prefix a dev run would see nothing, so echo the analytics output
-			// only — never a JSON payload. The "Would have recorded" line is followed by a
-			// pretty-printed props object, so echoing continues until it closes.
-			const echoAnalytics = ! logPrefix && isDevRun();
-			let echoingAnalytics = false;
+			// A dev run echoes the child's stderr, where its diagnostics (such as the
+			// "Would have recorded" analytics lines) go, so the terminal shows them.
+			const echoDiagnostics = ( echoStderr || isDevRun() ) && ! options.suppressStderrEcho;
 			child.stdout?.on( 'data', ( data: Buffer ) => {
 				const text = data.toString();
 				stdout += text;
@@ -281,26 +286,13 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 					if ( trimmed ) {
 						console.log( `${ logPrefix } ${ trimmed }` );
 					}
-				} else if ( echoAnalytics ) {
-					for ( const line of text.split( '\n' ) ) {
-						if ( ! echoingAnalytics ) {
-							// A props object opens on the same line and closes on its own `}`.
-							echoingAnalytics = line.includes( 'Tracks event' ) && line.endsWith( '{' );
-							if ( ! line.includes( 'Tracks event' ) ) {
-								continue;
-							}
-						} else if ( line.startsWith( '}' ) ) {
-							echoingAnalytics = false;
-						}
-						console.log( `[CLI] ${ line.trimEnd() }` );
-					}
 				}
 			} );
 			child.stderr?.on( 'data', ( data: Buffer ) => {
 				const text = data.toString();
 				stderr += text;
 				const trimmed = text.trimEnd();
-				if ( echoStderr && ! options.suppressStderrEcho && trimmed ) {
+				if ( echoDiagnostics && trimmed ) {
 					console.error( `${ logPrefix ?? '[CLI]' } ${ trimmed }` );
 				}
 			} );
@@ -311,6 +303,7 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 			if ( errorParsed.success ) {
 				lastErrorMessage = errorParsed.data.message;
 				lastErrorCode = errorParsed.data.code;
+				lastErrorExpected = errorParsed.data.expected ?? false;
 			}
 
 			eventEmitter.emit( 'data', { data: message } );
@@ -332,6 +325,7 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 				const error = new CliCommandError( {
 					lastErrorMessage,
 					lastErrorCode,
+					lastErrorExpected,
 					cliCommandResult: result,
 					exitCode,
 					signal,
@@ -358,8 +352,11 @@ export function createCliRunner( config: CliRunnerConfig ): CliRunner {
 	return { executeCliCommand, killAll } as CliRunner;
 }
 
-const cliResultMessageSchema = z.object( { action: z.literal( 'result' ), value: z.unknown() } );
-const cliProgressMessageSchema = z.object( {
+export const cliResultMessageSchema = z.object( {
+	action: z.literal( 'result' ),
+	value: z.unknown(),
+} );
+export const cliProgressMessageSchema = z.object( {
 	status: z.literal( 'inprogress' ),
 	message: z.string(),
 } );

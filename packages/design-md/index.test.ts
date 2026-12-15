@@ -57,6 +57,33 @@ components:
 
 const BASE = { version: 3, styles: { spacing: { padding: { top: '0px' } } } };
 
+const FIELD = {
+	color: { background: 'var:preset|color|background', text: 'var:preset|color|text' },
+	border: {
+		width: '1px',
+		style: 'solid',
+		color: 'var:preset|color|text',
+		radius: 'min(999px, 1.5rem)',
+	},
+	spacing: {
+		padding: {
+			top: 'var:preset|spacing|sm',
+			right: 'var:preset|spacing|md',
+			bottom: 'var:preset|spacing|sm',
+			left: 'var:preset|spacing|md',
+		},
+	},
+	typography: {
+		fontFamily: 'var:preset|font-family|nunito',
+		fontSize: 'var:preset|font-size|body',
+		fontWeight: '400',
+		lineHeight: '1.5',
+	},
+	':focus-visible': {
+		outline: { color: 'var:preset|color|primary', style: 'solid', width: '2px', offset: '2px' },
+	},
+};
+
 describe( 'parseDesignMd', () => {
 	it( 'rejects a document without front matter and one that never closes it', () => {
 		expect( () => parseDesignMd( '# No front matter\n' ) ).toThrow(
@@ -141,6 +168,9 @@ describe( 'themeJsonFromDesign', () => {
 							textTransform: 'uppercase',
 						},
 					},
+					textInput: FIELD,
+					select: FIELD,
+					label: { typography: { fontFamily: 'var:preset|font-family|nunito' } },
 				},
 			},
 		} );
@@ -148,6 +178,19 @@ describe( 'themeJsonFromDesign', () => {
 			'https://fonts.googleapis.com/css2?family=Fredoka:wght@700;800&family=Nunito:wght@400;700&display=swap'
 		);
 		expect( summary ).toBe( '4 colors, 2 font families, 4 text styles, 2 spacing steps' );
+	} );
+
+	it( "styles form fields with the button's radius, capped so a textarea keeps its corners", () => {
+		const fieldRadius = ( rounded: string ) =>
+			(
+				themeJsonFromDesign(
+					parseDesignMd( DESIGN_MD.replace( '"{rounded.pill}"', rounded ) ),
+					BASE
+				)!.themeJson.styles as { elements: { textInput: { border: { radius: string } } } }
+			 ).elements.textInput.border.radius;
+		expect( fieldRadius( '6px' ) ).toBe( '6px' );
+		expect( fieldRadius( '"0.5rem"' ) ).toBe( '0.5rem' );
+		expect( fieldRadius( '"{rounded.pill}"' ) ).toBe( 'min(999px, 1.5rem)' );
 	} );
 
 	it( 'returns undefined when the tokens have no colors', () => {

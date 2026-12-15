@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { wpcomProvider } from '../../descriptor';
 import { withWpcomDetails } from '../site';
 import { transformSitesResponse } from '../transform';
 
@@ -22,7 +23,7 @@ function simpleBusinessSite() {
 			product_name_short: 'Business',
 			product_slug: 'business-bundle',
 		},
-		options: { created_at: '2021-11-17T16:23:55+00:00', wpcom_staging_blog_ids: [] },
+		options: { created_at: '2021-11-17T16:23:55+00:00' },
 	};
 }
 
@@ -58,15 +59,124 @@ function atomicSite() {
 			product_name_short: 'Business',
 			product_slug: 'business-bundle',
 		},
-		options: {
-			created_at: '2021-11-17T16:23:55+00:00',
-			wpcom_staging_blog_ids: [],
-			software_version: '6.5',
-		},
+		options: { created_at: '2021-11-17T16:23:55+00:00', software_version: '6.5' },
 	};
 }
 
 describe( 'transformSitesResponse', () => {
+	it.each( [
+		[ { site_agent: false }, undefined ],
+		[ {}, undefined ],
+		[ { site_agent: true }, [ { id: 'site-agent', name: 'Site agent' } ] ],
+		[
+			{
+				site_agent: true,
+				site_agent_name: 'Franklin Jr.',
+				site_agent_icon: 'https://example.com/avatar.png',
+			},
+			[ { id: 'site-agent', name: 'Franklin Jr.', icon: 'https://example.com/avatar.png' } ],
+		],
+		[
+			{
+				site_agent: true,
+				site_agent_models: [
+					{ id: 'strong', name: 'Claude Opus 5.5' },
+					{ id: 'fast', name: 'Claude Haiku 5.5' },
+				],
+				site_agent_default_model: 'strong',
+			},
+			[
+				{
+					id: 'site-agent',
+					name: 'Site agent',
+					models: [
+						{ id: 'strong', name: 'Claude Opus 5.5' },
+						{ id: 'fast', name: 'Claude Haiku 5.5' },
+					],
+					defaultModel: 'strong',
+				},
+			],
+		],
+	] )(
+		'lists the site agent, by its name when it has one, with the models it offers (%o)',
+		( fields, agents ) => {
+			const [ site ] = transformSitesResponse( [ { ...atomicSite(), ...fields } ] );
+			expect( site.agents ).toEqual( agents );
+		}
+	);
+
+	it.each( [
+		{ plan: { ...simpleBusinessSite().plan, is_free: false }, paid: true },
+		{ plan: { ...simpleBusinessSite().plan, is_free: false, expired: true }, paid: false },
+		{ plan: freeSite().plan, paid: false },
+		{ plan: simpleBusinessSite().plan, paid: undefined },
+		{ plan: undefined, paid: undefined },
+	] )( 'derives paid status from the active plan: $paid', ( { plan, paid } ) => {
+		const [ site ] = transformSitesResponse( [
+			{
+				...simpleBusinessSite(),
+				plan,
+				launch_status: 'unlaunched',
+				is_private: true,
+			},
+		] );
+		expect( site.hasPaidPlan ).toBe( paid );
+		expect( site.visibility ).toBe( 'private' );
+		expect( site.launchStatus ).toBe( 'unlaunched' );
+	} );
+
+	it( 'preserves launch and visibility state independently from a paid plan', () => {
+		const [ site ] = transformSitesResponse( [
+			{
+				...simpleBusinessSite(),
+				launch_status: 'unlaunched',
+				is_coming_soon: true,
+				is_private: false,
+			},
+		] );
+		expect( site ).toMatchObject( {
+			launchStatus: 'unlaunched',
+			visibility: 'coming-soon',
+		} );
+		const [ legacy ] = transformSitesResponse( [ simpleBusinessSite() ] );
+		expect( legacy.launchStatus ).toBeUndefined();
+	} );
+
+	it( 'keeps a site whose launch and visibility fields have unexpected types', () => {
+		const result = transformSitesResponse( [
+			{
+				...atomicSite(),
+				is_wpcom_atomic: false,
+				hosting_provider_guess: 'pressable',
+				launch_status: false,
+				is_coming_soon: 0,
+				is_private: null,
+			},
+		] );
+
+		expect( result ).toHaveLength( 1 );
+		expect( result[ 0 ] ).toMatchObject( { isPressable: true, syncSupport: 'syncable' } );
+		expect( result[ 0 ].launchStatus ).toBe( 'launched' );
+		expect( result[ 0 ].visibility ).toBeUndefined();
+	} );
+	it( 'asks for hosting features before the agent works live on a site without them', () => {
+		const [ atomic, simple, pressable ] = transformSitesResponse( [
+			atomicSite(),
+			simpleBusinessSite(),
+			{ ...atomicSite(), ID: 4, hosting_provider_guess: 'pressable' },
+		] );
+		const liveIssue = wpcomProvider.sites!.liveIssue!;
+
+		expect( atomic.hostingFeatures ).toBe( true );
+		expect( liveIssue( atomic ) ).toBeUndefined();
+		expect( liveIssue( pressable ) ).toBeUndefined();
+		expect( liveIssue( simple ) ).toMatchObject( {
+			link: {
+				url: 'https://my.wordpress.com/sites/simplebusiness.wordpress.com?activate-hosting=true',
+			},
+		} );
+	} );
+
 	it( 'retains Simple sites whose options omit software_version and classifies them', () => {
 		const result = transformSitesResponse( [ simpleBusinessSite(), freeSite() ] );
 
@@ -104,10 +214,22 @@ describe( 'transformSitesResponse', () => {
 
 		expect( result ).toMatchObject( { syncSupport: 'syncable', pushNeedsUpgrade } );
 	} );
+
+	it( 'marks staging sites by their own flag', () => {
+		const result = transformSitesResponse( [
+			atomicSite(),
+			{ ...atomicSite(), ID: 4, is_wpcom_staging_site: true },
+		] );
+
+		expect( result.map( ( site ) => [ site.id, site.isStaging ] ) ).toEqual( [
+			[ 3, false ],
+			[ 4, true ],
+		] );
+	} );
 } );
 
 describe( 'withWpcomDetails', () => {
-	it( 'takes details from the site list, keeps the stored sync times, and keeps the stored name and URL of sites gone from WordPress.com', () => {
+	it( 'takes account details while preserving sync times and usable stored URLs', () => {
 		const atomic = { ...simpleBusinessSite(), ID: 3, is_wpcom_atomic: true, jetpack: true };
 		const [ business, free ] = transformSitesResponse( [ atomic, freeSite() ] );
 		const stored = ( id: number ) => ( {
@@ -137,5 +259,10 @@ describe( 'withWpcomDetails', () => {
 			url: business.url,
 			syncSupport: 'deleted',
 		} );
+		const [ invalidUrl ] = withWpcomDetails(
+			[ stored( business.id ) ],
+			[ { ...business, url: '' } ]
+		);
+		expect( invalidUrl.url ).toBe( business.url );
 	} );
 } );

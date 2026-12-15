@@ -6,10 +6,13 @@ import {
 	getAuthTracksProps,
 } from '@studio/common/lib/auth-tracks';
 import { Type } from 'typebox';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { getCliAuthenticationUrl, storeAuthToken } from 'cli/lib/wpcom-auth';
 import type { AuthAttempt } from '@studio/common/lib/auth-tracks';
 import type { TracksEventName, TracksProps } from '@studio/common/lib/record-tracks-event';
+
+// Tells WordPress.com a sign-in or sign-up came from the MCP library, not another Studio prompt.
+const MCP_LIBRARY_SIGN_IN_REF = 'studio-mcp-library';
 
 const analyticsFor = ( journeyId?: string ) =>
 	authAnalyticsSchema.safeParse( {
@@ -19,7 +22,7 @@ const analyticsFor = ( journeyId?: string ) =>
 	} ).data ?? ( { placement: 'mcp_library', intent: 'account' } as const );
 
 async function record( event: TracksEventName, props: TracksProps ) {
-	await recordTracksEvent( event, { ...props, ...getTracksOrigin() } ).catch( () => undefined );
+	await recordTracksEvent( event, props ).catch( () => undefined );
 }
 
 const attemptProps = ( attempt: AuthAttempt ) => ( {
@@ -53,7 +56,7 @@ export function createLibraryAuthTools() {
 						return {
 							...textResult( 'Authorization page.' ),
 							_meta: {
-								url: await getCliAuthenticationUrl(),
+								url: await getCliAuthenticationUrl( MCP_LIBRARY_SIGN_IN_REF ),
 								authAttemptId: attempt.auth_attempt_id,
 							},
 						};

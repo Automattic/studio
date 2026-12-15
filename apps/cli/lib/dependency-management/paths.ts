@@ -1,14 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import { getConfiguredPhpBinaryPackageId } from '@studio/common/lib/php-binary-metadata';
-import { getConfigDirectory, getServerFilesPath } from '@studio/common/lib/well-known-paths';
+import { getPhpBinaryRoot, getServerFilesPath } from '@studio/common/lib/well-known-paths';
 import { isSupportedPHPVersion, type SupportedPHPVersion } from '@studio/common/types/php-versions';
 
 const PHP_BINARY_FILENAME = process.platform === 'win32' ? 'php.exe' : 'php';
-
-function getPhpBinaryRoot(): string {
-	return path.join( getConfigDirectory(), 'php-bin' );
-}
 
 function getExactPhpBinaryPath( version: string ): string {
 	return path.join( getPhpBinaryRoot(), version, PHP_BINARY_FILENAME );
@@ -23,6 +19,16 @@ export function getPhpBinaryPath( version: SupportedPHPVersion | string ): strin
 
 	const packageId = getConfiguredPhpBinaryPackageId( version );
 	return getExactPhpBinaryPath( packageId ?? version );
+}
+
+// Marks the build as in use, so another Studio version sharing php-bin keeps it.
+export function markPhpBinaryUsed( version: SupportedPHPVersion | string ): void {
+	try {
+		const now = new Date();
+		fs.utimesSync( path.dirname( getPhpBinaryPath( version ) ), now, now );
+	} catch {
+		// Not installed yet, or read-only: nothing to keep.
+	}
 }
 
 const WP_CLI_PHAR_FILENAME = 'wp-cli.phar';
@@ -102,6 +108,17 @@ export function getBundledPhpMyAdminZipPath(): string {
 // Not `server-files/phpmyadmin`: migration 04, in this CLI and older ones, deletes that path.
 export function getPhpMyAdminVersionsPath(): string {
 	return path.join( getServerFilesPath(), 'phpmyadmin-versions' );
+}
+
+// The plugin and theme zips from WordPress.org that Blueprints install, kept between site
+// creations; see `wporg-packages.ts`.
+export function getWpOrgPackagesPath(): string {
+	return path.join( getServerFilesPath(), 'wporg-packages' );
+}
+
+// The Blueprint bundles downloaded from the Blueprint Library, kept between site creations.
+export function getBlueprintBundlesPath(): string {
+	return path.join( getServerFilesPath(), 'blueprint-bundles' );
 }
 
 export function getBlueprintsPharPath(): string {

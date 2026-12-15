@@ -1,16 +1,16 @@
 import { isSnapshotExpired } from '@studio/common/lib/snapshots';
+import { Menu } from '@studio/ds';
+import { useOffline } from '@studio/ds/hooks';
+import { PlusIcon, DuplicateIcon, ExternalLinkIcon, GlobeIcon, ShareIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { usePublishPreviewSite } from '@/data/queries/use-preview-site';
 import { useSnapshotUsage, useSnapshots } from '@/data/queries/use-snapshots';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { getSnapshotUrl } from '@/data/snapshot-url';
 import { useSiteSyncActivity } from '@/data/sync-activity';
-import { useOpenHeaderPanel } from '@/data/use-open-header-panel';
-import { useOffline } from '@/lib/hooks';
-import { PlusIcon, DuplicateIcon, ExternalLinkIcon, GlobeIcon, UploadIcon } from '@/lib/icons';
-import { Menu } from '@/lib/ui';
+import { CopyLinkMenuItem } from '@/features/clipboard';
 import type { SiteDetails, Snapshot } from '@/data/core';
 
 function PreviewLink( {
@@ -23,33 +23,33 @@ function PreviewLink( {
 	visit?: boolean;
 } ) {
 	const connector = useConnector();
+	const url = getSnapshotUrl( snapshot );
+	const label = snapshot.name || sprintf( __( 'Preview %d' ), snapshot.sequence ?? sequence );
+	if ( ! visit ) {
+		return (
+			<CopyLinkMenuItem
+				showCopyNotice
+				url={ url }
+				label={ label }
+				onCopy={ () => trackPreviewLink( connector, snapshot, 'copy', 'share_menu' ) }
+			/>
+		);
+	}
 	return (
 		<Menu.Item
 			onClick={ () => {
-				if ( visit ) {
-					void connector.openExternalUrl( getSnapshotUrl( snapshot ) );
-					return;
-				}
-				void connector.copyText( getSnapshotUrl( snapshot ) ).then(
-					() => {
-						dismissToast( 'clipboard-error' );
-						toast.success( __( 'Link copied' ) );
-					},
-					() => toast.error( __( 'Could not copy' ), { id: 'clipboard-error' } )
-				);
+				trackPreviewLink( connector, snapshot, 'open', 'share_menu' );
+				void connector.openExternalUrl( url );
 			} }
 		>
-			{ visit ? <GlobeIcon /> : <DuplicateIcon /> }
-			<Menu.ItemLabel>
-				{ snapshot.name || sprintf( __( 'Preview %d' ), snapshot.sequence ?? sequence ) }
-			</Menu.ItemLabel>
-			{ visit ? <ExternalLinkIcon data-icon="inline-end" /> : null }
+			<GlobeIcon />
+			<span>{ label }</span>
+			<ExternalLinkIcon data-icon="inline-end" />
 		</Menu.Item>
 	);
 }
 
 export function SiteShareMenuItem( { site, disabled }: { site: SiteDetails; disabled: boolean } ) {
-	const openHeaderPanel = useOpenHeaderPanel();
 	const user = useAuthUser();
 	const snapshots = useSnapshots( user.data?.id );
 	const usage = useSnapshotUsage( user.data?.id );
@@ -59,8 +59,9 @@ export function SiteShareMenuItem( { site, disabled }: { site: SiteDetails; disa
 	const canCreate =
 		!! user.data &&
 		usage.isSuccess &&
-		! usage.data?.siteCreationBlocked &&
-		( usage.data?.siteCount ?? 0 ) < ( usage.data?.siteLimit ?? Infinity );
+		!! usage.data &&
+		! usage.data.siteCreationBlocked &&
+		usage.data.siteCount < usage.data.siteLimit;
 	const createDisabled =
 		disabled || offline || publish.isPending || activity?.kind === 'pending' || ! canCreate;
 	const createPreview = () => {
@@ -70,21 +71,16 @@ export function SiteShareMenuItem( { site, disabled }: { site: SiteDetails; disa
 	const previews = ( snapshots.data ?? [] )
 		.filter( ( snapshot ) => snapshot.localSiteId === site.id && ! isSnapshotExpired( snapshot ) )
 		.sort( ( a, b ) => b.date - a.date );
-	const openSharing = () => openHeaderPanel( { panel: 'share', siteId: site.id } );
 	return (
 		<Menu.SubmenuRoot>
 			<Menu.SubmenuTrigger disabled={ disabled }>
-				<UploadIcon />
+				<ShareIcon />
 				{ __( 'Share' ) }
 			</Menu.SubmenuTrigger>
 			<Menu.SubmenuPopup>
 				<Menu.Item disabled={ createDisabled } onClick={ createPreview }>
 					<PlusIcon />
 					{ __( 'Create preview' ) }
-				</Menu.Item>
-				<Menu.Item onClick={ openSharing }>
-					<UploadIcon />
-					{ __( 'Manage sharing' ) }
 				</Menu.Item>
 				{ previews.length ? (
 					<>

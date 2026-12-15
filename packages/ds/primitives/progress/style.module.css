@@ -1,0 +1,80 @@
+@layer ui {
+	.root {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var( --space-3 );
+	}
+
+	.root[data-variant='meter'] {
+		--progress-fill: var( --meter-fill );
+	}
+
+	.track {
+		position: relative;
+		display: flex;
+		align-items: center;
+		width: 100%;
+		height: var( --progress-track-height );
+		overflow-x: hidden;
+		border-radius: var( --radius-full );
+		background-color: var( --control-track-background );
+	}
+
+	.root[data-variant='meter'] .track {
+		background: transparent;
+	}
+
+	.root[data-variant='meter'] .track::after {
+		content: '';
+		flex: 1;
+		height: 100%;
+		background: var( --control-track-background );
+	}
+
+	.root[data-variant='meter'] .indicator {
+		flex-shrink: 0;
+		border-start-end-radius: var( --radius-full );
+		border-end-end-radius: var( --radius-full );
+	}
+
+	.root[data-variant='meter']:not( [aria-valuenow='0'], [data-status='complete'] ) .track::after {
+		--cap-radius: calc( var( --progress-track-height ) / 2 );
+		margin-inline-start: calc( var( --space-0_5 ) - var( --cap-radius ) );
+		mask-image: radial-gradient(
+			circle at var( --cap-origin, left ) center,
+			transparent calc( var( --cap-radius ) - 0.5px ),
+			black calc( var( --cap-radius ) + 0.5px )
+		);
+	}
+
+	.track:dir( rtl ) {
+		--cap-origin: right;
+	}
+
+	.indicator {
+		height: 100%;
+		background-color: var( --progress-fill, var( --primary ) );
+		transition: width var( --motion-duration-feedback ) linear;
+	}
+
+	/* The filters brighten the warning token toward a yellow, then an orange. */
+	.root[data-intent='warning'] .indicator {
+		background-color: var( --warning );
+		filter: saturate( 2 ) brightness( 1.8 );
+	}
+
+	.root[data-intent='critical'] .indicator {
+		background-color: var( --warning );
+		filter: saturate( 1.6 ) brightness( 1.35 );
+	}
+
+	.root[data-intent='exhausted'] .indicator {
+		background-color: var( --destructive-fill );
+	}
+
+	@media ( prefers-reduced-motion: reduce ) {
+		.indicator {
+			transition: none;
+		}
+	}
+}

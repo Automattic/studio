@@ -1,41 +1,30 @@
-import { getLocalizedLink } from '@studio/common/lib/docs-links';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { ActionList, Badge, Empty, Button, Spinner } from '@studio/ds';
+import { useOffline } from '@studio/ds/hooks';
+import { ExternalLinkIcon, CloudIcon, GlobeIcon, TerminalPromptIcon } from '@studio/ds/icons';
+import { getProviderSites, type ProviderSites, type SitesProviderId } from '@studio/providers';
 import { __, _x, sprintf } from '@wordpress/i18n';
-import { SearchIcon } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useAccountSites } from '@/data/queries/use-remote-sites';
-import { useUserLocale } from '@/data/queries/use-user-locale';
+import { getRemoteSiteName } from '@/data/remote-site-name';
+import {
+	canCreateLocalCopy,
+	getEnvironmentLabel,
+	siteAddress,
+	getWorkRemoteLabel,
+} from '@/data/site-environment';
+import { useOpenSite } from '@/data/use-open-site';
 import { AccountPrompt } from '@/features/account';
+import { NoticeCard } from '@/features/notifications';
+import { ConnectSiteForm, RemoteSiteCard, RemoteSitePicker } from '@/features/remote-site-picker';
 import { pendingRemoteSiteSlot } from '@/features/sites/pending-remote-site';
-import { useOffline } from '@/lib/hooks';
-import { ExternalLinkIcon } from '@/lib/icons';
-import {
-	Alert,
-	AlertActions,
-	AlertDescription,
-	AlertTitle,
-	Badge,
-	Empty,
-	Button,
-	InputGroup,
-	InputGroupAddon,
-	InputGroupInput,
-	PreviewFrame,
-	PreviewImage,
-	Spinner,
-} from '@/lib/ui';
+import { getSiteUrl } from '../get-site-url';
+import { useLocalCopies, useOpenHostedSite } from '../use-site-copies';
 import styles from './connect-panel.module.css';
-import {
-	getRemoteSiteName,
-	getRemoteSiteScreenshot,
-	presentRemoteSites,
-	searchRemoteSites,
-	type ConnectSiteGroup,
-} from './site-presentation';
-import dialogStyles from './style.module.css';
+import { presentRemoteSites, type ConnectSiteGroup } from './site-presentation';
 import type { SyncSite } from '@/data/core';
 
 const createWpcomSiteUrl = new URL( 'https://wordpress.com/setup/new-hosted-site' );
@@ -43,140 +32,241 @@ createWpcomSiteUrl.searchParams.set( 'ref', 'studio' );
 createWpcomSiteUrl.searchParams.set( 'section', 'studio-sync' );
 createWpcomSiteUrl.searchParams.set( 'showDomainStep', 'true' );
 
-function getEnvironmentLabel( site: SyncSite ): string {
-	if ( site.isPressable && site.environmentType === 'development' ) return __( 'Development' );
-	if ( site.isPressable && site.environmentType === 'staging' ) return __( 'Staging' );
-	if ( site.isStaging ) return __( 'Staging' );
-	return __( 'Production' );
-}
-
-function getEnvironmentVariant( site: SyncSite ) {
-	return site.isStaging ||
-		( site.isPressable &&
-			( site.environmentType === 'development' || site.environmentType === 'staging' ) )
-		? 'accent'
-		: 'secondary';
-}
-
 function getSiteStatus( site: SyncSite, group: ConnectSiteGroup ): string {
 	if ( group === 'needs-transfer' ) {
-		return __( 'Enable hosting features on WordPress.com before connecting this site.' );
+		return __( 'WordPress.com hosting features are required.' );
 	}
 	if ( group === 'needs-upgrade' ) {
-		return __( 'Upgrade this site to a supported plan before connecting it.' );
+		return __( 'A supported WordPress.com plan is required.' );
 	}
 	if ( site.syncSupport === 'missing-permissions' ) {
-		return __( "Your account doesn't have permission to manage this site." );
+		return __( 'You don’t have permission to manage this site.' );
 	}
 	if ( site.syncSupport === 'deleted' ) return __( 'This site has been deleted.' );
 	return __( 'This site does not support pulling into WordPress Studio.' );
 }
 
-function RemoteSiteCard( {
+type Remote = ProviderSites[ SitesProviderId ];
+type SiteActions = {
+	onConnect: ( provider: SitesProviderId, site: Remote ) => void;
+	placeNewSite?: ( id: string ) => void;
+	isDialogOpen?: () => boolean;
+};
+
+function SiteChoices( {
+	provider,
 	site,
-	group,
-	onSelect,
-}: ReturnType< typeof presentRemoteSites >[ number ] & {
-	onSelect: ( site: SyncSite ) => void;
-} ) {
-	const connector = useConnector();
-	const isAvailable = group === 'available';
-	const siteName = getRemoteSiteName( site );
-	const providerLabel = site.isPressable
-		? _x( 'Pressable', 'hosting provider name' )
-		: _x( 'WP.com', 'hosting provider name' );
-	const environmentLabel = getEnvironmentLabel( site );
-	const siteStatus = isAvailable ? '' : getSiteStatus( site, group );
+	onConnect,
+	placeNewSite,
+	save,
+	isDialogOpen,
+}: SiteActions & { provider: SitesProviderId; site: Remote; save?: boolean } ) {
+	const { capabilities } = useConnector();
+	const { copies, loading, error, retry } = useLocalCopies( provider, site.id );
+	const openSite = useOpenSite();
+	const openHosted = useOpenHostedSite();
+	const choices = useRef< HTMLDivElement >( null );
+	const restoreRetryFocus = useCallback( ( notice: HTMLDivElement | null ) => {
+		if ( ! notice ) return;
+		return () => {
+			if ( notice.contains( document.activeElement ) ) {
+				queueMicrotask( () => choices.current?.querySelector( 'button' )?.focus() );
+			}
+		};
+	}, [] );
+	const [ opening, setOpening ] = useState( false );
+	const descriptor = getProviderSites( provider );
+	const showLive =
+		capabilities.remoteChats && descriptor.live?.( site ) && ! descriptor.liveIssue?.( site );
+	const multisite = 'multisite' in site && site.multisite;
+	const localSitesReady = ! loading && ! error;
+	const setupLocal = localSitesReady && ! copies.length && canCreateLocalCopy( site );
+	const existing = localSitesReady ? copies : [];
+
+	async function workOnServer() {
+		setOpening( true );
+		try {
+			await openHosted( provider, site, {
+				save,
+				place: placeNewSite,
+				isOpen: () => !! choices.current && ( isDialogOpen?.() ?? true ),
+			} );
+		} finally {
+			setOpening( false );
+		}
+	}
 
 	return (
-		<li className={ styles.site }>
-			<Button
-				variant="outline"
-				layout="row"
-				className={ styles.siteRow }
-				disabled={ ! isAvailable }
-				onClick={ () => onSelect( site ) }
-			>
-				<PreviewFrame className={ styles.siteThumb }>
-					<PreviewImage src={ getRemoteSiteScreenshot( site ) } alt="" />
-				</PreviewFrame>
-				<span className={ styles.siteText }>
-					<span className={ styles.siteName }>{ siteName }</span>
-					<span className={ styles.siteUrl }>{ site.url.replace( /^https?:\/\//, '' ) }</span>
-				</span>
-				<span className={ styles.badges }>
-					<Badge variant="muted">{ providerLabel }</Badge>
-					<Badge variant={ getEnvironmentVariant( site ) }>{ environmentLabel }</Badge>
-				</span>
-			</Button>
-			{ siteStatus && <p className={ styles.siteStatus }>{ siteStatus }</p> }
-			{ group === 'needs-transfer' && (
-				<Button
-					type="button"
-					variant="inline-accent"
-					size="sm"
-					className={ styles.siteAction }
-					onClick={ () =>
-						void connector.openExternalUrl( `https://wordpress.com/hosting-features/${ site.id }` )
-					}
-				>
-					{ __( 'Enable hosting features' ) }
-					<ExternalLinkIcon data-icon="inline-end" />
-				</Button>
+		<div ref={ choices } className={ styles.choices }>
+			{ error ? (
+				<div ref={ restoreRetryFocus }>
+					<NoticeCard
+						variant="inline"
+						notice={ {
+							intent: 'error',
+							title: __( 'Couldn’t check for local sites' ),
+							action: { label: __( 'Retry' ), onClick: retry },
+							actionPending: loading,
+						} }
+					/>
+				</div>
+			) : ! loading && multisite && ! copies.length ? (
+				<p className={ styles.detail }>
+					{ __( 'WordPress Studio can’t pull a multisite network over SSH.' ) }
+				</p>
+			) : null }
+			{ ( setupLocal || existing.length > 0 || showLive ) && (
+				<ActionList.Root aria-label={ getRemoteSiteName( site ) }>
+					{ existing.map( ( copy ) => (
+						<ActionList.Item
+							key={ copy.id }
+							icon={ <GlobeIcon /> }
+							label={
+								existing.length === 1
+									? __( 'Work locally' )
+									: sprintf(
+											/* translators: %s: local site name. */
+											__( 'Work locally on %s' ),
+											copy.name
+									  )
+							}
+							description={ siteAddress( getSiteUrl( copy ) ) }
+							onClick={ () => openSite( copy ) }
+							disabled={ opening }
+						/>
+					) ) }
+					{ setupLocal && (
+						<ActionList.Item
+							icon={ <GlobeIcon /> }
+							label={ __( 'Work locally' ) }
+							description={ __( 'Edit on your computer. Publish when you’re ready.' ) }
+							onClick={ () => onConnect( provider, site ) }
+							disabled={ opening }
+						/>
+					) }
+					{ showLive && (
+						<ActionList.Item
+							icon={ <CloudIcon /> }
+							label={ getWorkRemoteLabel( site ) }
+							description={ sprintf(
+								/* translators: %s: site address. */
+								__( 'Edits apply directly to %s.' ),
+								siteAddress( site.url )
+							) }
+							onClick={ workOnServer }
+							loading={ opening }
+						/>
+					) }
+				</ActionList.Root>
 			) }
-			{ group === 'needs-upgrade' && (
-				<Button
-					type="button"
-					variant="inline-accent"
-					size="sm"
-					className={ styles.siteAction }
-					onClick={ () =>
-						void connector.openExternalUrl( `https://wordpress.com/plans/${ site.id }` )
-					}
-				>
-					{ __( 'View plans' ) }
-					<ExternalLinkIcon data-icon="inline-end" />
-				</Button>
-			) }
-		</li>
+		</div>
 	);
 }
 
-export function ConnectPanel( { onConnect }: { onConnect: ( site: SyncSite ) => void } ) {
+function SshConnectPanel( { resolved, onResolved, sshDraft, ...actions }: PanelProps ) {
+	const form = useRef< HTMLDivElement | null >( null );
+	const focusForm = useCallback(
+		( container: HTMLDivElement | null ) => {
+			form.current = container;
+			container
+				?.querySelector< HTMLElement >( resolved ? 'h2' : '[role="combobox"]' )
+				?.focus( { preventScroll: true } );
+		},
+		[ resolved ]
+	);
+
+	return (
+		<div className={ styles.sshPage } ref={ focusForm }>
+			{ resolved ? (
+				<>
+					<div className={ styles.identity }>
+						<h2 tabIndex={ -1 }>{ getRemoteSiteName( resolved ) }</h2>
+						<span className={ styles.detail }>{ resolved.url }</span>
+					</div>
+					<SiteChoices { ...actions } provider="ssh" site={ resolved } save />
+				</>
+			) : (
+				<ConnectSiteForm
+					provider="ssh"
+					description={ __( 'Find the WordPress site on your server, then choose where to work.' ) }
+					findOnly
+					initialValues={ sshDraft }
+					onSite={ ( site, input ) => {
+						if ( form.current ) onResolved?.( site, input );
+					} }
+				/>
+			) }
+		</div>
+	);
+}
+
+type PanelProps = SiteActions & {
+	ssh?: boolean;
+	resolved?: Remote;
+	sshDraft?: Record< string, string >;
+	onResolved?: ( site: Remote, input: Record< string, string > ) => void;
+	onUseSsh?: () => void;
+	query: string;
+	onQueryChange: ( query: string ) => void;
+};
+export function ConnectPanel( props: PanelProps ) {
+	return props.ssh ? (
+		<SshConnectPanel { ...props } />
+	) : (
+		<div className={ styles.page }>
+			<AccountSites { ...props } />
+		</div>
+	);
+}
+
+// A query without cached sites goes back to pending during a retry.
+function hasLoadError( query: ReturnType< typeof useAccountSites > ) {
+	return query.isError || ( query.isPending && query.errorUpdateCount > 0 );
+}
+
+function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProps ) {
+	const { onConnect } = actions;
+	const [ expanded, setExpanded ] = useState< string | number >();
 	const connector = useConnector();
 	const { data: user, isLoading: isAuthLoading } = useAuthUser();
-	const locale = useUserLocale();
 	const isOffline = useOffline();
 	const remoteSites = useAccountSites( 'wpcom', {
 		enabled: !! user && ! isOffline,
 	} );
-	const [ searchQuery, setSearchQuery ] = useState( '' );
-
+	const showSsh = !! onUseSsh && connector.capabilities.remoteChats;
+	const savedSsh = useAccountSites( 'ssh', { enabled: showSsh && ! isOffline } );
 	const presentedSites = useMemo(
-		() => presentRemoteSites( remoteSites.data ?? [] ),
-		[ remoteSites.data ]
+		() => presentRemoteSites( user ? remoteSites.data ?? [] : [] ),
+		[ user, remoteSites.data ]
 	);
-	const filteredSites = useMemo(
-		() => searchRemoteSites( presentedSites, searchQuery ),
-		[ presentedSites, searchQuery ]
+	const wpcom = getProviderSites( 'wpcom' );
+	const wpcomSites = presentedSites.filter(
+		( { site, group } ) =>
+			group === 'available' ||
+			( connector.capabilities.remoteChats && wpcom.live?.( site ) && ! wpcom.liveIssue?.( site ) )
 	);
-	const isSingleSite = presentedSites.length === 1 && searchQuery.trim() === '';
-	const isLoadingSites = remoteSites.isLoading;
-	const loadError = remoteSites.error;
-	const sections = [
-		{
-			key: 'available',
-			title: __( 'Available to connect' ),
-			description: __( 'Select a site to create its local copy.' ),
-			sites: filteredSites.filter( ( entry ) => entry.group === 'available' ),
-		},
-		{
-			key: 'unavailable',
-			title: __( 'Unavailable' ),
-			description: __( 'These sites cannot currently be connected to WordPress Studio.' ),
-			sites: filteredSites.filter( ( entry ) => entry.group !== 'available' ),
-		},
+	const items = [
+		...wpcomSites.map( ( { site } ) => ( { provider: 'wpcom' as const, site } ) ),
+		...( showSsh ? savedSsh.data ?? [] : [] ).map( ( site ) => ( {
+			provider: 'ssh' as const,
+			site,
+		} ) ),
 	];
+	const sshAction = onUseSsh && (
+		<Button variant="outline" onClick={ onUseSsh }>
+			<TerminalPromptIcon data-icon="inline-start" />
+			{ __( 'Use SSH…' ) }
+		</Button>
+	);
+	const hasAccountSites = presentedSites.length > 0 || items.length > 0;
+	const isLoadingSites = remoteSites.isLoading || ( showSsh && savedSsh.isLoading );
+	const wpcomFailed = !! user && hasLoadError( remoteSites );
+	const sshFailed = showSsh && hasLoadError( savedSsh );
+	const loadError = wpcomFailed || sshFailed;
+	const retrying =
+		( wpcomFailed && remoteSites.isFetching ) || ( sshFailed && savedSsh.isFetching );
+	const showPicker = ! isOffline && ( hasAccountSites || isLoadingSites || loadError );
+	const showSignIn = ! user && ! isOffline && ! isLoadingSites;
 
 	// A `pull-site` link goes straight to setting up the local copy of its site.
 	const pendingRemote = useSyncExternalStore(
@@ -184,85 +274,86 @@ export function ConnectPanel( { onConnect }: { onConnect: ( site: SyncSite ) => 
 		pendingRemoteSiteSlot.getSnapshot
 	);
 	useEffect( () => {
-		if ( ! pendingRemote || ! remoteSites.data ) {
+		if ( ! pendingRemote || ! user || ! remoteSites.data ) {
 			return;
 		}
 		pendingRemoteSiteSlot.clear( pendingRemote );
 		const entry = presentedSites.find( ( { site } ) => site.id === pendingRemote.remoteSiteId );
 		if ( entry?.group === 'available' ) {
-			onConnect( entry.site );
+			onConnect( 'wpcom', entry.site );
 		} else if ( entry ) {
-			toast.error( getSiteStatus( entry.site, entry.group ) );
+			toast.error(
+				sprintf(
+					/* translators: %s: the name of the remote site. */
+					__( 'Couldn’t connect %s' ),
+					getRemoteSiteName( entry.site )
+				),
+				{ description: getSiteStatus( entry.site, entry.group ) }
+			);
 		} else {
 			toast.error( __( "This site isn't one of your WordPress.com or Pressable sites." ) );
 		}
-	}, [ pendingRemote, remoteSites.data, presentedSites, onConnect ] );
+	}, [ pendingRemote, user, remoteSites.data, presentedSites, onConnect ] );
 
-	const retry = useCallback( () => {
-		void remoteSites.refetch();
-	}, [ remoteSites ] );
+	function refresh( failedOnly = false ) {
+		if ( user && ( ! failedOnly || wpcomFailed ) ) void remoteSites.refetch();
+		if ( showSsh && ( ! failedOnly || sshFailed ) ) void savedSsh.refetch();
+	}
 
-	if ( isAuthLoading || ( user && ! isOffline && isLoadingSites ) ) {
+	if ( isAuthLoading && ! items.length ) {
 		return (
-			<div className={ dialogStyles.loading }>
-				<Spinner
-					aria-label={
-						isAuthLoading ? __( 'Checking your account…' ) : __( 'Loading your sites…' )
-					}
-				/>
-			</div>
+			<Spinner className={ styles.accountSpinner } aria-label={ __( 'Checking your account…' ) } />
 		);
 	}
 
-	if ( ! isAuthLoading && ! user ) {
-		return (
-			<Empty>
-				<AccountPrompt
-					flush
-					title={ __( 'Connect your WordPress' ) }
-					description={ __(
-						'Create an account or log in to connect your WordPress.com or Pressable sites.'
-					) }
-					source="add_site"
-					analytics={ { placement: 'add_site_connect', intent: 'connect_site' } }
-				/>
-			</Empty>
-		);
-	}
+	const notice = loadError && (
+		<NoticeCard
+			variant="inline"
+			notice={ {
+				intent: 'error',
+				title:
+					wpcomFailed && sshFailed
+						? __( "We couldn't load your sites" )
+						: wpcomFailed
+						? __( 'Couldn’t load WordPress.com and Pressable sites' )
+						: __( 'Couldn’t load saved SSH sites' ),
+				action: { label: __( 'Retry' ), onClick: () => refresh( true ) },
+				actionPending: retrying,
+			} }
+		/>
+	);
+
+	const signIn = showSignIn && ! isAuthLoading && (
+		<Empty>
+			<AccountPrompt
+				flush
+				title={ __( 'Find your sites' ) }
+				description={ __( 'Log in to see your WordPress.com and Pressable sites.' ) }
+				source="add_site"
+				onSkip={ ! showPicker ? onUseSsh : undefined }
+				secondaryLabel={ __( 'Use SSH…' ) }
+				analytics={ { placement: 'add_site_connect', intent: 'connect_site' } }
+			/>
+		</Empty>
+	);
 
 	return (
-		<div className={ styles.page }>
-			<p className={ styles.intro }>
-				{ __( 'Select a WordPress.com or Pressable site to bring into your WordPress Studio.' ) }
-			</p>
-
-			{ user && isOffline && (
+		<>
+			{ ! showPicker && ! showSignIn && sshAction }
+			{ isOffline && (
 				<div className={ styles.state } role="status">
 					<h2>{ __( "You're offline" ) }</h2>
 					<p>{ __( 'Reconnect to load your WordPress.com and Pressable sites.' ) }</p>
 				</div>
 			) }
 
-			{ user && ! isOffline && ! isLoadingSites && loadError && (
-				<Alert variant="destructive">
-					<AlertTitle>{ __( "We couldn't load your sites" ) }</AlertTitle>
-					<AlertDescription>{ __( 'Check your connection and try again.' ) }</AlertDescription>
-					<AlertActions>
-						<Button variant="outline" loading={ remoteSites.isFetching } onClick={ retry }>
-							{ __( 'Retry' ) }
-						</Button>
-					</AlertActions>
-				</Alert>
-			) }
-
-			{ user && ! isOffline && ! isLoadingSites && ! loadError && presentedSites.length === 0 && (
+			{ user && ! isOffline && ! isLoadingSites && ! loadError && ! hasAccountSites && (
 				<div className={ styles.state }>
 					<h2>{ __( 'No sites found' ) }</h2>
 					<p>{ __( 'This account has no WordPress.com or Pressable sites to show.' ) }</p>
 					<Button
 						type="button"
 						variant="inline-accent"
-						size="sm"
 						onClick={ () => {
 							// `section=studio-sync`, no `autoOpenPush` — a create, not a publish.
 							void connector.trackEvent( TRACKS_EVENTS.SYNC_CREATE_SITE );
@@ -275,86 +366,70 @@ export function ConnectPanel( { onConnect }: { onConnect: ( site: SyncSite ) => 
 				</div>
 			) }
 
-			{ user && ! isOffline && ! isLoadingSites && ! loadError && presentedSites.length > 0 && (
-				<>
-					<div className={ styles.siteControls }>
-						{ ! isSingleSite && (
-							<InputGroup className={ styles.search }>
-								<InputGroupAddon>
-									<SearchIcon />
-								</InputGroupAddon>
-								<InputGroupInput
-									type="search"
-									aria-label={ __( 'Search sites' ) }
-									placeholder={ __( 'Search sites' ) }
-									value={ searchQuery }
-									onChange={ ( event ) => setSearchQuery( event.target.value ) }
-								/>
-							</InputGroup>
-						) }
-						<p className={ styles.helperLinks }>
-							<Button
-								type="button"
-								variant="ghost"
-								size="2xs"
-								disabled={ remoteSites.isFetching }
-								onClick={ retry }
-							>
-								{ remoteSites.isFetching ? __( 'Refreshing…' ) : __( 'Refresh list' ) }
-							</Button>
-							<span aria-hidden="true">·</span>
-							<Button
-								type="button"
-								variant="ghost"
-								size="2xs"
-								onClick={ () =>
-									void connector.openExternalUrl(
-										getLocalizedLink( locale, 'docsSyncSupportedSites' )
+			{ showPicker && (
+				<RemoteSitePicker
+					items={ items }
+					getKey={ ( { site } ) => site.id }
+					getSearchText={ ( { site } ) =>
+						[
+							site.name,
+							site.url,
+							'isPressable' in site ? ( site.isPressable ? 'Pressable' : 'WordPress.com' ) : 'SSH',
+							'environmentType' in site && site.environmentType,
+							getEnvironmentLabel( site ),
+						]
+							.filter( Boolean )
+							.join( ' ' )
+					}
+					renderItem={ ( { site, provider } ) => {
+						const host =
+							provider === 'ssh'
+								? 'SSH'
+								: site.isPressable
+								? _x( 'Pressable', 'hosting provider name' )
+								: undefined;
+						const environment = getEnvironmentLabel( site );
+						const selected = site.id === expanded;
+						return (
+							<RemoteSiteCard
+								plain
+								site={ site }
+								expanded={ selected }
+								onSelect={ () => setExpanded( selected ? undefined : site.id ) }
+								trailing={
+									( host || environment ) && (
+										<>
+											{ host && <Badge size="xs">{ host }</Badge> }
+											{ environment && <Badge size="xs">{ environment }</Badge> }
+										</>
 									)
 								}
 							>
-								{ __( 'Supported sites' ) }
-								<ExternalLinkIcon data-icon="inline-end" />
-							</Button>
-						</p>
-					</div>
-
-					{ filteredSites.length === 0 ? (
-						<div className={ styles.state } role="status">
-							<p>
-								{ sprintf(
-									// translators: %s is the site search query.
-									__( 'No sites match “%s”.' ),
-									searchQuery
-								) }
-							</p>
-						</div>
-					) : (
-						<div className={ styles.sections }>
-							{ sections.map(
-								( section ) =>
-									section.sites.length > 0 && (
-										<section key={ section.key } className={ styles.section }>
-											<div className={ styles.sectionHeader }>
-												<h2>{ section.title }</h2>
-												<p>{ section.description }</p>
-											</div>
-											<ul className={ styles.siteList }>
-												{ section.sites.map( ( entry ) => (
-													<RemoteSiteCard
-														key={ entry.site.id }
-														{ ...entry }
-														onSelect={ onConnect }
-													/>
-												) ) }
-											</ul>
-										</section>
-									)
-							) }
-						</div>
-					) }
-				</>
+								{ selected && <SiteChoices { ...actions } provider={ provider } site={ site } /> }
+							</RemoteSiteCard>
+						);
+					} }
+					refreshing={ ! retrying && ( remoteSites.isFetching || savedSsh.isFetching ) }
+					disabled={ retrying }
+					onRefresh={ () => refresh() }
+					connect={ {
+						action: sshAction,
+						notice,
+						loadingLabel:
+							isLoadingSites && ! items.length && ! retrying
+								? __( 'Loading your sites…' )
+								: undefined,
+						query,
+						onQueryChange,
+						empty: ! loadError && (
+							<div role="status" className={ styles.state }>
+								<h2>{ __( 'No sites available to connect' ) }</h2>
+							</div>
+						),
+					} }
+				/>
 			) }
-		</div>
+			{ signIn }
+		</>
 	);
 }

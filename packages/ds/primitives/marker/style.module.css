@@ -1,0 +1,27 @@
+@layer ui {
+	.root {
+		display: flex;
+		align-items: center;
+		gap: var( --space-3 );
+		min-width: 0;
+		padding-block: var( --space-2 );
+		color: var( --muted-foreground );
+		font-size: var( --text-xs );
+		line-height: var( --text-xs--line-height );
+	}
+
+	.root::before,
+	.root::after {
+		flex: 1;
+		min-width: var( --space-3 );
+		border-block-start: var( --border-width ) solid var( --border );
+		content: '';
+	}
+
+	.content {
+		display: inline-flex;
+		align-items: center;
+		gap: var( --space-1 );
+		min-width: 0;
+	}
+}

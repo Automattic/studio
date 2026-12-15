@@ -1,6 +1,9 @@
 import { isSameDay } from 'date-fns/isSameDay';
 import { isSameMonth } from 'date-fns/isSameMonth';
 import { isSameWeek } from 'date-fns/isSameWeek';
+import { isAutomatedRun } from './analytics-environment';
+import { sendBumpStat } from './bump-stat-request';
+import { readConfig, updateConfig } from './config/store';
 
 // Database columns are varchar(32). Group limit is 27 to account for the '-a11n' suffix
 // added by the backend for Automattic requests (27 + 5 = 32).
@@ -10,7 +13,12 @@ const MAX_STAT_LENGTH = 32;
 export type AggregateInterval = 'daily' | 'weekly' | 'monthly' | 'forever';
 
 // Returns true if we attempted to bump the stat
-export function __bumpStat( group: string, stat: string, bumpInDev = false ) {
+export function __bumpStat(
+	group: string,
+	stat: string,
+	bumpInDev = false,
+	send: typeof sendBumpStat = sendBumpStat
+) {
 	if ( group.length > MAX_GROUP_LENGTH ) {
 		console.error(
 			`Stat group "${ group }" exceeds maximum length of ${ MAX_GROUP_LENGTH } characters (actual: ${ group.length }). Stat will not be bumped.`
@@ -25,35 +33,15 @@ export function __bumpStat( group: string, stat: string, bumpInDev = false ) {
 		return false;
 	}
 
-	if ( process.env.E2E || ( process.env.NODE_ENV === 'development' && ! bumpInDev ) ) {
-		console.info( `Would have bumped stat: ${ group }=${ stat }` );
+	if ( isAutomatedRun() || ( process.env.NODE_ENV === 'development' && ! bumpInDev ) ) {
+		// Diagnostics go to stderr: a CLI command's stdout is its output, which callers parse.
+		console.error( `Would have bumped stat: ${ group }=${ stat }` );
 		return false;
 	}
 
-	// Fire and forget POST request
-	fetch( 'https://public-api.wordpress.com/wpcom/v2/studio-app/bump-stat', {
-		method: 'POST',
-		signal: AbortSignal.timeout( 5_000 ),
-		headers: {
-			'Content-Type': 'application/json',
-		},
-		body: JSON.stringify( { group, stat } ),
-	} ).catch( () => {
-		// A failed request typically indicates a network issue, which we don't need to report
-	} );
+	send( group, stat );
 
 	return true;
-}
-
-// Base type for user data that can track bump stats
-export type LastBumpStats = Record< string, Record< string, number > >;
-
-// Appdata provider interface for abstracting storage operations
-export interface LastBumpStatsProvider {
-	load: () => Promise< LastBumpStats >;
-	lock: () => Promise< void >;
-	unlock: () => Promise< void >;
-	save: ( lastBumpStats: LastBumpStats ) => Promise< void >;
 }
 
 // Bumps a stat if it hasn't been bumped within the current aggregate interval. This allows us to
@@ -66,14 +54,14 @@ export async function __bumpAggregatedUniqueStat(
 	group: string,
 	stat: string,
 	aggregateBy: AggregateInterval,
-	provider: LastBumpStatsProvider,
-	bumpInDev = false
+	bumpInDev = false,
+	send: typeof sendBumpStat = sendBumpStat
 ) {
-	const lastBump = await getLastBump( group, stat, provider );
+	const lastBump = ( await readConfig() ).stats.lastBump[ group ]?.[ stat ] ?? null;
 
 	if ( lastBump === null ) {
-		__bumpStat( group, stat, bumpInDev );
-		await updateLastBump( group, stat, provider );
+		__bumpStat( group, stat, bumpInDev, send );
+		await updateLastBump( group, stat );
 		return;
 	}
 
@@ -94,31 +82,15 @@ export async function __bumpAggregatedUniqueStat(
 		return;
 	}
 
-	const didBump = __bumpStat( group, stat, bumpInDev );
+	const didBump = __bumpStat( group, stat, bumpInDev, send );
 	if ( didBump ) {
-		await updateLastBump( group, stat, provider );
+		await updateLastBump( group, stat );
 	}
 }
 
-// Returns UTC timestamp of the last time the stat was bumped, or null if it has never been bumped.
-async function getLastBump(
-	group: string,
-	stat: string,
-	provider: LastBumpStatsProvider
-): Promise< number | null > {
-	const lastBumpStats = await provider.load();
-	return lastBumpStats?.[ group ]?.[ stat ] ?? null;
-}
-
-// Store this moment as the last time we bumped the state, in UTC time.
-async function updateLastBump( group: string, stat: string, provider: LastBumpStatsProvider ) {
-	try {
-		await provider.lock();
-		const lastBumpStats = await provider.load();
-		lastBumpStats[ group ] ??= {};
-		lastBumpStats[ group ][ stat ] = Date.now();
-		await provider.save( lastBumpStats );
-	} finally {
-		await provider.unlock();
-	}
+// Store this moment as the last time we bumped the stat, in UTC time.
+async function updateLastBump( group: string, stat: string ) {
+	await updateConfig( ( { stats } ) => {
+		stats.lastBump[ group ] = { ...stats.lastBump[ group ], [ stat ]: Date.now() };
+	} );
 }

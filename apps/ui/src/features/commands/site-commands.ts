@@ -1,55 +1,36 @@
-import { __, sprintf } from '@wordpress/i18n';
-import { getSettingsCommandAliases } from '@/data/settings-sections';
 import {
-	XIcon,
-	AnnotateIcon,
-	CodeIcon,
-	DatabaseIcon,
 	DuplicateIcon,
-	FileArchiveIcon,
-	ExternalLinkIcon,
-	FolderIcon,
-	DownloadIcon,
-	PaperPlaneIcon,
 	SquarePenIcon,
 	PinIcon,
 	PencilIcon,
 	RotateCwIcon,
-	UploadIcon,
+	SelectIcon,
 	SlidersVerticalIcon,
 	PlayIcon,
 	CircleStopIcon,
 	SquareIcon,
-	CloudUploadIcon,
-	TerminalIcon,
+	PublishIcon,
 	UnpinIcon,
-	WordPressIcon,
-} from '@/lib/icons';
+} from '@studio/ds/icons';
+import { createElement } from 'react';
+import { getSiteDisplayName } from '@/data/site-display-name';
+import { getSiteTool } from '@/features/sites';
+import { __, sprintf } from '@wordpress/i18n';
+import { getSettingsCommandAliases } from '@/data/settings-sections';
 import type { SiteDetails } from '@/data/core';
 import type { useOpenHeaderPanel } from '@/data/use-open-header-panel';
 import type { useOpenSettings } from '@/data/use-open-settings';
 import type { PaletteCommand } from '@/features/commands/studio-commands';
 import type {
-	OpenInDestination,
 	useOpenInDestinations,
 	useSiteActions,
 	useSiteManagementActions,
 } from '@/features/sites';
 
-const OPEN_IN_ICONS: Record< OpenInDestination, PaletteCommand[ 'icon' ] > = {
-	browser: ExternalLinkIcon,
-	'wp-admin': WordPressIcon,
-	files: FolderIcon,
-	editor: CodeIcon,
-	terminal: TerminalIcon,
-	phpmyadmin: DatabaseIcon,
-};
-
 export function getSiteCommands( {
 	site,
 	panelShown,
 	canAnnotate,
-	nativeSites,
 	annotating,
 	actions,
 	destinations,
@@ -57,6 +38,7 @@ export function getSiteCommands( {
 	settingCommands,
 	openSettings,
 	openHeaderPanel,
+	publishNeedsInput,
 	newChat,
 	reloadPreview,
 	annotate,
@@ -65,7 +47,6 @@ export function getSiteCommands( {
 	site: SiteDetails;
 	panelShown: boolean;
 	canAnnotate: boolean;
-	nativeSites: boolean;
 	annotating: boolean;
 	actions: ReturnType< typeof useSiteActions >;
 	destinations: ReturnType< typeof useOpenInDestinations >;
@@ -73,13 +54,14 @@ export function getSiteCommands( {
 	settingCommands: PaletteCommand[];
 	openSettings: ReturnType< typeof useOpenSettings >;
 	openHeaderPanel: ReturnType< typeof useOpenHeaderPanel >;
+	publishNeedsInput: boolean;
 	newChat: () => void;
 	reloadPreview: () => void;
 	annotate: ( active: boolean ) => void;
 	copyUrl: () => void;
 } ): PaletteCommand[] {
 	const { busy, running, othersRunning } = actions;
-	const description = site.name;
+	const description = getSiteDisplayName( site.name );
 	const keywords: Record< string, string[] > = {
 		files: [ __( 'Folder' ), __( 'Directory' ), __( 'Finder' ) ],
 		editor: [ __( 'Code editor' ), __( 'IDE' ) ],
@@ -94,7 +76,6 @@ export function getSiteCommands( {
 			group: 'quick',
 			label: __( 'New chat' ),
 			icon: SquarePenIcon,
-			priority: 1,
 			description,
 			aliases: [ __( 'Add chat' ), __( 'Create chat' ) ],
 			run: newChat,
@@ -106,18 +87,19 @@ export function getSiteCommands( {
 						id: 'lifecycle',
 						group: 'quick' as const,
 						label: site.running ? __( 'Stop site' ) : __( 'Start site' ),
-						icon: site.running ? SquareIcon : PlayIcon,
+						icon: site.running ? createElement( SquareIcon, { fill: 'currentColor' } ) : PlayIcon,
+						priority: 1,
 						description,
 						run: actions.toggleRunning,
 					},
 			  ] ),
 		{
 			id: 'site-settings',
-			group: 'quick',
+			group: 'go-to',
+			priority: -1,
 			label: __( 'Site settings' ),
 			aliases: getSettingsCommandAliases( 'site', 'site-settings' ),
 			icon: SlidersVerticalIcon,
-			priority: 2,
 			description,
 			run: () => openSettings( 'site', site.id ),
 		},
@@ -135,39 +117,37 @@ export function getSiteCommands( {
 			: [
 					{
 						id: 'admin',
-						group: 'commands' as const,
+						group: 'go-to' as const,
 						label: __( 'Open WordPress Admin' ),
-						icon: WordPressIcon,
+						icon:
+							destinations.find( ( destination ) => destination.id === 'wp-admin' )?.logo ??
+							getSiteTool( 'admin' ).Icon,
 						description,
 						keywords: keywords[ 'wp-admin' ],
 						run: actions.openAdmin,
 					},
-					...( nativeSites && site.phpMyAdminSupported !== false
+					...( site.phpMyAdminSupported !== false
 						? [
 								{
 									id: 'database',
-									group: 'commands' as const,
+									group: 'go-to' as const,
 									label: __( 'Open database' ),
-									icon: DatabaseIcon,
+									icon: getSiteTool( 'database' ).Icon,
 									description,
 									keywords: keywords.phpmyadmin,
 									run: actions.openDatabase,
 								},
 						  ]
 						: [] ),
-					...( nativeSites
-						? [
-								{
-									id: 'email',
-									group: 'commands' as const,
-									label: __( 'Open email log' ),
-									icon: PaperPlaneIcon,
-									description,
-									keywords: [ __( 'Inbox' ), __( 'Mail' ), 'wp_mail' ],
-									run: actions.openEmail,
-								},
-						  ]
-						: [] ),
+					{
+						id: 'email',
+						group: 'go-to' as const,
+						label: __( 'Open email log' ),
+						icon: getSiteTool( 'email' ).Icon,
+						description,
+						keywords: [ __( 'Inbox' ), __( 'Mail' ), 'wp_mail' ],
+						run: actions.openEmail,
+					},
 					...( site.running
 						? [
 								{
@@ -211,13 +191,13 @@ export function getSiteCommands( {
 			.map(
 				( destination ): PaletteCommand => ( {
 					id: `open-${ destination.id }`,
-					group: 'commands',
+					group: 'go-to',
 					label: sprintf(
 						/* translators: %s is the name of the app. E.g. "Open in Cursor" */
 						__( 'Open in %s' ),
 						destination.label
 					),
-					icon: OPEN_IN_ICONS[ destination.id ],
+					icon: destination.logo,
 					description,
 					keywords: keywords[ destination.id ],
 					run: destination.open,
@@ -241,28 +221,19 @@ export function getSiteCommands( {
 						id: 'annotate',
 						group: 'commands' as const,
 						label: annotating ? __( 'Exit annotations' ) : __( 'Annotate' ),
-						icon: annotating ? XIcon : AnnotateIcon,
+						icon: SelectIcon,
 						description,
 						run: () => annotate( ! annotating ),
 					},
 			  ]
 			: [] ),
 		{
-			id: 'share',
-			group: 'commands',
-			label: __( 'Share site…' ),
-			icon: UploadIcon,
-			description,
-			keywords: [ __( 'preview link' ) ],
-			run: () => openHeaderPanel( { panel: 'share', siteId: site.id } ),
-		},
-		{
 			id: 'publish',
 			group: 'commands',
-			label: __( 'Publish' ),
-			icon: CloudUploadIcon,
+			label: publishNeedsInput ? __( 'Publish…' ) : __( 'Publish' ),
+			icon: PublishIcon,
 			description,
-			keywords: [ __( 'publish site sync push pull upload download' ) ],
+			keywords: [ __( 'Share' ), __( 'Preview link' ) ],
 			run: () => openHeaderPanel( { panel: 'publish', siteId: site.id, view: 'publish' } ),
 		},
 		{
@@ -294,15 +265,10 @@ export function getSiteCommands( {
 							: action.id === 'import'
 							? __( 'Import backup…' )
 							: action.label,
-					icon: {
-						duplicate: DuplicateIcon,
-						import: DownloadIcon,
-						export: FileArchiveIcon,
-						'export-db': DatabaseIcon,
-						delete: action.icon,
-					}[ action.id ],
+					icon: action.icon,
 					description,
-					keywords: [ __( 'Backup' ) ],
+					keywords:
+						action.id === 'export' || action.id === 'export-db' ? [ __( 'Backup' ) ] : undefined,
 					run: action.run,
 				} )
 			),

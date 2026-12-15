@@ -47,18 +47,43 @@ function getWpCliOptionValue( args: string[], option: string ): string | undefin
 	return undefined;
 }
 
-function getPostTypeName( postType: string | undefined, plural: boolean ): string {
+function getPostTypeName( postType: string | undefined ): string {
 	switch ( postType ) {
 		case 'page':
-			return plural ? __( 'pages' ) : __( 'page' );
+			/* translators: Fills the %s of "Read %s", "Create %s", "Update %s" and "Delete %s". */
+			return __( 'page' );
 		case 'attachment':
-			return plural ? __( 'media items' ) : __( 'media item' );
+			/* translators: Fills the %s of "Read %s", "Create %s", "Update %s" and "Delete %s". */
+			return __( 'media item' );
 		case 'product':
-			return plural ? __( 'products' ) : __( 'product' );
+			/* translators: Fills the %s of "Read %s", "Create %s", "Update %s" and "Delete %s". */
+			return __( 'product' );
 		case 'post':
 		case undefined:
 		case '':
-			return plural ? __( 'posts' ) : __( 'post' );
+			/* translators: Fills the %s of "Read %s", "Create %s", "Update %s" and "Delete %s". */
+			return __( 'post' );
+		default:
+			return postType.replace( /[-_]+/g, ' ' );
+	}
+}
+
+function getPluralPostTypeName( postType: string | undefined ): string {
+	switch ( postType ) {
+		case 'page':
+			/* translators: Fills the %s of "List %s" and "List published %s". */
+			return __( 'pages' );
+		case 'attachment':
+			/* translators: Fills the %s of "List %s" and "List published %s". */
+			return __( 'media items' );
+		case 'product':
+			/* translators: Fills the %s of "List %s" and "List published %s". */
+			return __( 'products' );
+		case 'post':
+		case undefined:
+		case '':
+			/* translators: Fills the %s of "List %s" and "List published %s". */
+			return __( 'posts' );
 		default:
 			return postType.replace( /[-_]+/g, ' ' );
 	}
@@ -150,8 +175,8 @@ function getWpCliPostLabel( args: string[] ): string {
 	const action = args[ 1 ];
 	const postType = getWpCliOptionValue( args, '--post_type' );
 	const postStatus = getWpCliOptionValue( args, '--post_status' );
-	const singularPostType = getPostTypeName( postType, false );
-	const pluralPostType = getPostTypeName( postType, true );
+	const singularPostType = getPostTypeName( postType );
+	const pluralPostType = getPluralPostTypeName( postType );
 
 	switch ( action ) {
 		case 'list':
@@ -297,6 +322,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		site_create: __( 'Create site' ),
 		site_list: __( 'List sites' ),
 		site_info: __( 'Get site info' ),
+		site_set: __( 'Change site settings' ),
 		site_start: __( 'Start site' ),
 		site_stop: __( 'Stop site' ),
 		site_delete: __( 'Delete site' ),
@@ -309,6 +335,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		preview_update: __( 'Update preview' ),
 		preview_delete: __( 'Delete preview' ),
 		refresh_browser: __( 'Refresh preview' ),
+		offer_new_chat: __( 'Offer a new chat' ),
 		site_connected_remote_sites: __( 'List connected remote sites' ),
 		scaffold_theme: __( 'Scaffold theme' ),
 		pick_design: __( 'Pick design' ),
@@ -322,8 +349,11 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		rank_me_up: __( 'Audit SEO' ),
 		install_taxonomy_scripts: __( 'Install taxonomy scripts' ),
 		wpcom_request: __( 'WordPress.com API' ),
+		domain_lookup: __( 'Look up domains' ),
+		domain_change: __( 'Change domain' ),
 		send_feedback: __( 'Send feedback' ),
 		AskUserQuestion: __( 'Ask user' ),
+		confirm_action: __( 'Ask for approval' ),
 		Read: __( 'Read' ),
 		Write: __( 'Write' ),
 		Edit: __( 'Edit' ),
@@ -397,6 +427,7 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		case 'site_create':
 			return typeof input.name === 'string' ? input.name : '';
 		case 'site_info':
+		case 'site_set':
 		case 'site_start':
 		case 'site_stop':
 		case 'site_delete':
@@ -412,6 +443,8 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 			return typeof input.host === 'string' ? input.host : '';
 		case 'AskUserQuestion':
 			return getAskUserDetail( input );
+		case 'confirm_action':
+			return typeof input.action === 'string' ? input.action : '';
 		case 'wpcom_request': {
 			const method = typeof input.method === 'string' ? input.method : '';
 			const path = typeof input.path === 'string' ? input.path : '';
@@ -419,6 +452,11 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		}
 		case 'wp_cli':
 			return typeof input.command === 'string' ? `wp ${ input.command }` : '';
+		case 'domain_lookup':
+		case 'domain_change':
+			return [ input.action, input.domain ?? input.query ]
+				.filter( ( part ) => typeof part === 'string' )
+				.join( ' ' );
 		case 'scaffold_theme':
 			return typeof input.name === 'string' ? input.name : '';
 		case 'present_design_options':
@@ -439,7 +477,18 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 				return input.filePath.split( '/' ).slice( -2 ).join( '/' );
 			}
 			return __( 'inline content' );
-		case 'take_screenshot':
+		case 'take_screenshot': {
+			const url = getInputString( input, 'url' );
+			if ( url ) {
+				return url;
+			}
+			const nameOrPath = getInputString( input, 'nameOrPath' );
+			if ( ! nameOrPath ) {
+				return '';
+			}
+			const sitePath = getInputString( input, 'path' );
+			return sitePath && sitePath !== '/' ? `${ nameOrPath } ${ sitePath }` : nameOrPath;
+		}
 		case 'open_annotation_browser':
 			return typeof input.url === 'string' ? input.url : '';
 		case 'generate_images': {
@@ -477,10 +526,27 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 	}
 }
 
+// The skill a `Skill` call loaded. The chat shows it in place of the skill's instructions.
+export interface ToolResultSkill {
+	name: string;
+	description: string;
+}
+
 export interface NormalizedToolResult {
 	text: string;
 	isError: boolean;
 	diff?: string;
+	skill?: ToolResultSkill;
+}
+
+export function getToolResultSkill( details: unknown ): ToolResultSkill | undefined {
+	if ( ! details || typeof details !== 'object' ) {
+		return undefined;
+	}
+	const skill = ( details as { skill?: Partial< ToolResultSkill > } ).skill;
+	return typeof skill?.name === 'string' && typeof skill.description === 'string'
+		? { name: skill.name, description: skill.description }
+		: undefined;
 }
 
 export function getToolResultDiff( details: unknown ): string | undefined {

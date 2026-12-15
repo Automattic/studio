@@ -7,7 +7,7 @@ import {
 } from 'cli/lib/sync-site-picker';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { LoggerError } from 'cli/logger';
-import type { StoredAuthToken } from '@studio/common/lib/shared-config';
+import type { StoredAuthToken } from '@studio/common/lib/auth-token';
 import type { SyncSite } from '@studio/common/types/sync';
 
 /** The remote site to pull from, and what the pull needs to reach it. */
@@ -15,6 +15,8 @@ export interface PullSource {
 	url: string;
 	wpComSite: SyncSite;
 	wpComToken: StoredAuthToken;
+	// The user chose it in the picker just now.
+	picked: boolean;
 }
 
 export function normalizeSiteUrl( url: string ): string {
@@ -45,6 +47,7 @@ export async function resolveSourceSite( identifier?: string ): Promise< PullSou
 
 	let resolvedUrl: string;
 	let wpComSite: SyncSite;
+	let picked = false;
 
 	if ( identifier ) {
 		wpComSite = findSyncSiteByIdentifier( sites, identifier );
@@ -73,13 +76,14 @@ export async function resolveSourceSite( identifier?: string ): Promise< PullSou
 			}
 
 			// The picker shows sites that can't be pulled as disabled.
-			const picked = await pickSyncSite( sites, __( 'Select a site to pull from' ) );
-			if ( ! picked ) {
+			const choice = await pickSyncSite( sites, __( 'Select a site to pull from' ) );
+			if ( ! choice ) {
 				return null;
 			}
 
-			wpComSite = picked;
-			resolvedUrl = picked.url;
+			wpComSite = choice;
+			resolvedUrl = choice.url;
+			picked = true;
 		} else {
 			wpComSite = pullableSites[ 0 ];
 			resolvedUrl = wpComSite.url;
@@ -92,6 +96,7 @@ export async function resolveSourceSite( identifier?: string ): Promise< PullSou
 		url: resolvedUrl,
 		wpComSite,
 		wpComToken: token,
+		picked,
 	};
 }
 

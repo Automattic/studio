@@ -11,10 +11,37 @@
  */
 
 // PHP <= 8.3's built-in server doesn't apply auto_prepend_file to the router
-// script (PHP bug #64566; fixed in 8.4), so apply it ourselves.
+// script (PHP bug #64566; fixed in 8.4), so apply it ourselves. It comes first
+// because it sets the Site directory open_basedir jail for this request. A jail
+// already in place means the prepend ran before this script (PHP >= 8.4).
 $studio_auto_prepend = ini_get( 'auto_prepend_file' );
-if ( $studio_auto_prepend && is_file( $studio_auto_prepend ) ) {
+if ( $studio_auto_prepend && '' === (string) ini_get( 'open_basedir' ) && is_file( $studio_auto_prepend ) ) {
 	require_once $studio_auto_prepend;
+}
+
+// The jail is set with ini_set() in the prepend rather than at startup, to keep
+// PHP's realpath cache on. If it isn't in place, refuse to serve unjailed.
+if ( '1' === getenv( 'STUDIO_OPEN_BASEDIR_REQUIRED' ) && '' === (string) ini_get( 'open_basedir' ) ) {
+	http_response_code( 500 );
+	header( 'Content-Type: text/plain; charset=utf-8' );
+	echo 'Studio could not limit this site to its directory, so it did not run the request.';
+	return true;
+}
+
+// Answer only names that lead to this computer, plus the site's own domain, so
+// a page that points its own name at 127.0.0.1 can't read the site. Checked here
+// rather than in the Node front, because each worker port runs this script too.
+$studio_request_host  = strtolower( preg_replace( '/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? '' ) );
+$studio_allowed_hosts = array( 'localhost', '127.0.0.1', '[::1]' );
+$studio_site_host     = strtolower( getenv( 'STUDIO_SITE_HOST' ) ?: '' );
+if ( '' !== $studio_site_host ) {
+	$studio_allowed_hosts[] = $studio_site_host;
+}
+if ( '' !== $studio_request_host && ! in_array( $studio_request_host, $studio_allowed_hosts, true ) ) {
+	http_response_code( 403 );
+	header( 'Content-Type: text/plain; charset=utf-8' );
+	echo 'This site answers only on localhost or its own domain.';
+	return true;
 }
 
 $root = realpath( $_SERVER['DOCUMENT_ROOT'] ?? '' ) ?: getcwd();
@@ -148,6 +175,14 @@ if ( is_dir( $file ) && is_file( rtrim( $file, '/' ) . '/index.php' ) ) {
 	$_SERVER['SCRIPT_FILENAME'] = $root . $script;
 	require $root . $script;
 	return true;
+}
+
+// A missing image size, such as one in content from WordPress.com, which makes sizes on request.
+if ( str_starts_with( $path, '/wp-content/uploads/' ) ) {
+	require_once __DIR__ . '/missing-image-size.php';
+	if ( studio_serve_missing_image_size( $root, $path ) ) {
+		return true;
+	}
 }
 
 // Fall through to WordPress's front controller.

@@ -1,3 +1,4 @@
+import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 // Studio metadata rides as `studio.*` `customType` entries on top of pi's
 // `SessionEntry` schema. The renderer never imports pi at runtime — these
 // types are only used at the type-check boundary (`import type` is erased).
@@ -5,6 +6,7 @@
 import type { CustomEntry, SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioChatImageAttachment } from '@studio/agent/protocol/chat-images';
+import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
 export type StudioCustomEntryType =
@@ -15,7 +17,9 @@ export type StudioCustomEntryType =
 	| 'studio.turn_closed'
 	| 'studio.session_context'
 	| 'studio.user_prompt'
-	| 'studio.message_edited';
+	| 'studio.message_edited'
+	| 'studio.branch_origin'
+	| 'studio.site_agent';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -23,8 +27,11 @@ export interface StudioSiteSelectedData {
 	// Local site id. Optional: events written before it existed carry only the
 	// path, and consumers fall back to path resolution for those.
 	siteId?: string;
-	remote?: boolean;
+	// A remote site, as `<provider>:<id>`. Read it with `remoteSiteIdOf`, which also
+	// reads the WordPress.com sites older chats named with `remote` and `wpcomSiteId`.
+	remoteSite?: string;
 	url?: string;
+	remote?: boolean;
 	wpcomSiteId?: number;
 }
 
@@ -38,6 +45,8 @@ export interface StudioAgentQuestionData {
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	selectedLabel?: string;
+	// Studio's confirmation card: `options` are approve then decline.
+	confirmation?: { details: string[] };
 }
 
 export type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
@@ -50,10 +59,12 @@ export interface StudioTurnClosedData {
 }
 
 // `provider` marks an explicit user pin; the CLI's per-turn records carry
-// only the model so a fallback run never rewrites the pin.
+// only the model so a fallback run never rewrites the pin. `thinking` is the
+// level the user picked for `model`.
 export interface StudioSessionContextData {
 	provider?: string;
 	model: string;
+	thinking?: ThinkingSetting;
 }
 
 // Lightweight attachment summaries persisted on a user-prompt entry so the
@@ -80,11 +91,16 @@ export type StudioChatAttachmentSummary =
 // `source` distinguishes a user-typed prompt from an `ask_user` answer the
 // runtime forwarded to the model — the renderer only shows `'prompt'`.
 export interface StudioUserPromptData {
+	inputId?: string;
+	reply?: ReplyReference;
 	text: string;
-	source: 'prompt' | 'ask_user';
+	source: 'prompt' | 'ask_user' | 'steer';
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
+	// The checkpoint of the chat's local site saved as the prompt started, or why none could be.
+	checkpoint?: { siteId: string; id: string };
+	checkpointError?: string;
 }
 
 export interface StudioMessageEditedData {
@@ -100,6 +116,9 @@ export interface StudioCustomEntryDataMap {
 	'studio.session_context': StudioSessionContextData;
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
+	'studio.branch_origin': { sessionId: string; entryId: string };
+	// The chat talks to this remote site's own agent, by its `<provider>:<id>`.
+	'studio.site_agent': { siteId: string; agentId: string; model?: string };
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

@@ -7,7 +7,9 @@ import {
 } from '@studio/agent/node/sessions/file-naming';
 import { migrateLegacyFileInPlace } from '@studio/agent/node/sessions/migration';
 import { getAiSessionsDirectoryForDate } from '@studio/agent/node/sessions/paths';
+import { readNonEmptyLines } from '@studio/agent/node/sessions/read-lines';
 import { readAiSessionSummaryFromEntries } from '@studio/agent/node/sessions/summary';
+import { readCachedSessionSummary } from './summary-cache';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type {
 	StudioCustomEntryDataMap,
@@ -15,35 +17,50 @@ import type {
 } from '@studio/agent/protocol/sessions/entry-types';
 import type { AiSessionSummary, LoadedAiSession } from '@studio/agent/protocol/sessions/types';
 
-// Migrates the file in place on first read, then parses the (now-pi-format)
-// JSONL into pi `SessionEntry` records.
-export async function readPiFileEntries( filePath: string ): Promise< SessionEntry[] > {
-	let content: string;
-	try {
-		content = await fs.readFile( filePath, 'utf8' );
-	} catch ( error ) {
-		if ( ( error as NodeJS.ErrnoException ).code === 'ENOENT' ) return [];
-		throw error;
-	}
-	if ( ! content.trim() ) return [];
+// Summaries are read a few files at a time: each streams a whole session file,
+// and a long session with screenshots can be hundreds of megabytes.
+const SUMMARY_READ_CONCURRENCY = 4;
 
+function isMissingFile( error: unknown ): boolean {
+	return ( error as NodeJS.ErrnoException ).code === 'ENOENT';
+}
+
+// Migrates the file in place on first read, then streams the (now-pi-format)
+// JSONL as pi `SessionEntry` records.
+export async function* streamPiFileEntries(
+	filePath: string,
+	signal?: AbortSignal
+): AsyncGenerator< SessionEntry > {
 	await migrateLegacyFileInPlace( filePath, '~/Studio' );
-	const refreshed = await fs.readFile( filePath, 'utf8' );
-
-	const entries: SessionEntry[] = [];
-	for ( const line of refreshed.split( '\n' ) ) {
-		const trimmed = line.trim();
-		if ( ! trimmed ) continue;
+	for await ( const line of readNonEmptyLines( filePath ) ) {
+		signal?.throwIfAborted();
+		let entry: SessionEntry;
 		try {
-			entries.push( JSON.parse( trimmed ) as SessionEntry );
+			entry = JSON.parse( line ) as SessionEntry;
 		} catch {
-			// malformed line
+			continue; // malformed line
 		}
+		yield entry;
+	}
+}
+
+export async function readPiFileEntries( filePath: string ): Promise< SessionEntry[] > {
+	const entries: SessionEntry[] = [];
+	try {
+		for await ( const entry of streamPiFileEntries( filePath ) ) {
+			entries.push( entry );
+		}
+	} catch ( error ) {
+		if ( isMissingFile( error ) ) return [];
+		throw error;
 	}
 	return entries;
 }
 
-async function listSessionFilesRecursively( directory: string ): Promise< string[] > {
+export async function listSessionFilesRecursively(
+	directory: string,
+	extension = '.jsonl'
+): Promise< string[] > {
 	try {
 		const entries = await fs.readdir( directory, { withFileTypes: true, encoding: 'utf8' } );
 
@@ -52,10 +69,10 @@ async function listSessionFilesRecursively( directory: string ): Promise< string
 				const fullPath = path.join( directory, entry.name );
 
 				if ( entry.isDirectory() ) {
-					return listSessionFilesRecursively( fullPath );
+					return listSessionFilesRecursively( fullPath, extension );
 				}
 
-				if ( entry.isFile() && entry.name.endsWith( '.jsonl' ) ) {
+				if ( entry.isFile() && entry.name.endsWith( extension ) ) {
 					return [ fullPath ];
 				}
 
@@ -75,30 +92,43 @@ async function listSessionFilesRecursively( directory: string ): Promise< string
 }
 
 async function readAiSessionSummary( filePath: string ): Promise< AiSessionSummary | undefined > {
-	return readAiSessionSummaryFromEntries( filePath, await readPiFileEntries( filePath ) );
-}
-
-// File names carry the session id, so only the matching files are parsed; the
-// full scan remains for files that don't follow the naming contract.
-async function findSessionsByIdOrPrefix(
-	rootDirectory: string,
-	sessionIdOrPrefix: string
-): Promise< AiSessionSummary[] > {
-	const matchingFiles = ( await listSessionFilesRecursively( rootDirectory ) ).filter(
-		( filePath ) => extractAiSessionIdFromFilePath( filePath ).startsWith( sessionIdOrPrefix )
-	);
-	if ( matchingFiles.length === 0 ) {
-		return listAiSessions( rootDirectory );
+	try {
+		return await readAiSessionSummaryFromEntries( filePath, streamPiFileEntries( filePath ) );
+	} catch ( error ) {
+		if ( isMissingFile( error ) ) return undefined;
+		throw error;
 	}
-	const summaries = await Promise.all( matchingFiles.map( readAiSessionSummary ) );
-	return summaries.filter( ( session ): session is AiSessionSummary => !! session );
 }
 
-async function resolveSessionByIdOrPrefix(
-	rootDirectory: string,
+// Leaves out the files that can't be read.
+async function readAiSessionSummaries( filePaths: string[] ): Promise< AiSessionSummary[] > {
+	const summaries: Array< AiSessionSummary | undefined > = [];
+	let next = 0;
+	const worker = async () => {
+		while ( next < filePaths.length ) {
+			const index = next++;
+			summaries[ index ] = await readCachedSessionSummary(
+				filePaths[ index ],
+				readAiSessionSummary
+			).catch( () => undefined );
+		}
+	};
+	await Promise.all( Array.from( { length: SUMMARY_READ_CONCURRENCY }, worker ) );
+	return summaries
+		.filter( ( session ): session is AiSessionSummary => !! session )
+		.sort( ( a, b ) => Date.parse( b.updatedAt ) - Date.parse( a.updatedAt ) );
+}
+
+function matchingSessionFiles( filePaths: string[], sessionIdOrPrefix: string ): string[] {
+	return filePaths.filter( ( filePath ) =>
+		extractAiSessionIdFromFilePath( filePath ).startsWith( sessionIdOrPrefix )
+	);
+}
+
+function selectSessionByIdOrPrefix(
+	sessions: AiSessionSummary[],
 	sessionIdOrPrefix: string
-): Promise< AiSessionSummary > {
-	const sessions = await findSessionsByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
+): AiSessionSummary {
 	const exactMatch = sessions.find( ( session ) => session.id === sessionIdOrPrefix );
 	const candidates = exactMatch
 		? [ exactMatch ]
@@ -121,6 +151,38 @@ async function resolveSessionByIdOrPrefix(
 	}
 
 	return candidates[ 0 ];
+}
+
+// Names normally identify the candidates. Older file names fall back to checking
+// the summary from each file.
+async function resolveSessionFromFiles(
+	filePaths: string[],
+	matchingFiles: string[],
+	sessionIdOrPrefix: string
+): Promise< AiSessionSummary > {
+	if ( matchingFiles.length === 0 ) {
+		return selectSessionByIdOrPrefix(
+			await readAiSessionSummaries( filePaths ),
+			sessionIdOrPrefix
+		);
+	}
+	const summaries = await Promise.all( matchingFiles.map( readAiSessionSummary ) );
+	return selectSessionByIdOrPrefix(
+		summaries.filter( ( session ): session is AiSessionSummary => !! session ),
+		sessionIdOrPrefix
+	);
+}
+
+export async function resolveSessionByIdOrPrefix(
+	rootDirectory: string,
+	sessionIdOrPrefix: string
+) {
+	const filePaths = await listSessionFilesRecursively( rootDirectory );
+	return resolveSessionFromFiles(
+		filePaths,
+		matchingSessionFiles( filePaths, sessionIdOrPrefix ),
+		sessionIdOrPrefix
+	);
 }
 
 async function pruneEmptySessionDirectories(
@@ -149,25 +211,25 @@ async function pruneEmptySessionDirectories(
 }
 
 export async function listAiSessions( rootDirectory: string ): Promise< AiSessionSummary[] > {
-	const sessionFiles = await listSessionFilesRecursively( rootDirectory );
-	const results = await Promise.allSettled( sessionFiles.map( readAiSessionSummary ) );
-
-	const sessions = results
-		.filter(
-			( result ): result is PromiseFulfilledResult< AiSessionSummary | undefined > =>
-				result.status === 'fulfilled'
-		)
-		.map( ( result ) => result.value )
-		.filter( ( session ): session is AiSessionSummary => !! session );
-
-	return sessions.sort( ( a, b ) => Date.parse( b.updatedAt ) - Date.parse( a.updatedAt ) );
+	return readAiSessionSummaries( await listSessionFilesRecursively( rootDirectory ) );
 }
 
 export async function loadAiSession(
 	rootDirectory: string,
 	sessionIdOrPrefix: string
 ): Promise< LoadedAiSession > {
-	const summary = await resolveSessionByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
+	const filePaths = await listSessionFilesRecursively( rootDirectory );
+	const matchingFiles = matchingSessionFiles( filePaths, sessionIdOrPrefix );
+	if ( matchingFiles.length === 1 ) {
+		const [ filePath ] = matchingFiles;
+		const entries = await readPiFileEntries( filePath );
+		const summary = await readAiSessionSummaryFromEntries( filePath, entries );
+		return {
+			summary: selectSessionByIdOrPrefix( summary ? [ summary ] : [], sessionIdOrPrefix ),
+			entries,
+		};
+	}
+	const summary = await resolveSessionFromFiles( filePaths, matchingFiles, sessionIdOrPrefix );
 	const entries = await readPiFileEntries( summary.filePath );
 	return { summary, entries };
 }
@@ -177,9 +239,8 @@ export interface CreateAiSessionOptions {
 		id?: string;
 		name: string;
 		path: string;
-		remote?: boolean;
+		remoteSite?: string;
 		url?: string;
-		wpcomSiteId?: number;
 	};
 }
 
@@ -224,9 +285,8 @@ export async function createAiSession(
 				siteName: options.site.name,
 				sitePath: options.site.path,
 				siteId: options.site.id,
-				remote: options.site.remote,
+				remoteSite: options.site.remoteSite,
 				url: options.site.url,
-				wpcomSiteId: options.site.wpcomSiteId,
 			},
 		};
 		entries.push( entry as SessionEntry );

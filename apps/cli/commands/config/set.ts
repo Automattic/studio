@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
+import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { getDomainNameValidationError } from '@studio/common/lib/domains';
 import { arePathsEqual, pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
 import {
@@ -8,6 +9,7 @@ import {
 	validateAdminEmail,
 	validateAdminUsername,
 } from '@studio/common/lib/passwords';
+import { isPortFree } from '@studio/common/lib/port-finder';
 import {
 	getSiteFileAccess,
 	siteFileAccessSchema,
@@ -21,6 +23,7 @@ import {
 	getSitePhpWorkers,
 	sitePhpWorkersSchema,
 } from '@studio/common/lib/site-php-workers';
+import { getSitePortValidationError } from '@studio/common/lib/site-port';
 import { getWordPressVersionUrl } from '@studio/common/lib/wordpress-version-utils';
 import {
 	getWpEnvironmentType,
@@ -32,21 +35,20 @@ import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-a
 import { SupportedPHPVersions } from '@studio/common/types/php-versions';
 import { __, sprintf } from '@wordpress/i18n';
 import { generateSiteCertificate } from 'cli/lib/certificate-manager';
-import {
-	lockCliConfig,
-	readCliConfig,
-	saveCliConfig,
-	unlockCliConfig,
-	type SiteData,
-} from 'cli/lib/cli-config/core';
-import { getSiteByFolder } from 'cli/lib/cli-config/sites';
+import { getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/daemon-client';
 import { getWordPressVersionPath } from 'cli/lib/dependency-management/paths';
 import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
 import { updateDomainInHosts } from 'cli/lib/hosts-file';
 import { validateSupportedPhpVersion } from 'cli/lib/php-versions';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
-import { withSiteOperation } from 'cli/lib/site-operations';
+import {
+	backUpSiteDatabase,
+	discardSiteDatabaseBackup,
+	migrateSiteAddress,
+} from 'cli/lib/site-address-migration';
+import { markSiteRestarting, withSiteOperation } from 'cli/lib/site-operations';
+import { recoverSitePortChange } from 'cli/lib/site-port-recovery';
 import { setupCustomDomain } from 'cli/lib/site-utils';
 import {
 	isServerRunning,
@@ -57,11 +59,13 @@ import { summarizeWpCliStderr } from 'cli/lib/wp-cli-stderr';
 import { coerceWpVersionOption, getWpVersionOptionDescription } from 'cli/lib/wp-version-option';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-const logger = new Logger< LoggerAction >();
+const defaultLogger = new Logger< LoggerAction >();
 
 export interface SetCommandOptions {
 	name?: string;
+	port?: number;
 	domain?: string;
 	https?: boolean;
 	php?: string;
@@ -78,13 +82,9 @@ export interface SetCommandOptions {
 	environmentType?: WpEnvironmentType;
 }
 
-// WordPress is installed on the first start, which writes wp-config.php and creates the database.
-// A site with neither (e.g. `site create --no-start`) can't boot WP-CLI. Pulled/imported sites
-// keep their config outside the site directory, so they never count as unprovisioned.
-async function isUnprovisionedSite( site: SiteData ): Promise< boolean > {
-	if ( site.runtimeBlueprintPath ) {
-		return false;
-	}
+// Installing WordPress writes wp-config.php and creates the database. A site with neither (one an
+// older `site create --no-start` left) can't boot WP-CLI.
+async function isUnprovisionedSite( site: ConfigSite ): Promise< boolean > {
 	const [ hasConfig, hasDatabase ] = await Promise.all( [
 		pathExists( path.join( site.path, 'wp-config.php' ) ),
 		pathExists( path.join( site.path, 'wp-content', 'database', '.ht.sqlite' ) ),
@@ -92,7 +92,7 @@ async function isUnprovisionedSite( site: SiteData ): Promise< boolean > {
 	return ! hasConfig && ! hasDatabase;
 }
 
-async function setWordPressVersion( site: SiteData, wp: string ): Promise< void > {
+async function setWordPressVersion( site: ConfigSite, wp: string ): Promise< void > {
 	// Swap the core files like `site create --wp` does; the installer runs on the first start.
 	// Installing up front instead would leave a newer DB schema than the code on a downgrade.
 	if ( await isUnprovisionedSite( site ) ) {
@@ -124,9 +124,15 @@ async function setWordPressVersion( site: SiteData, wp: string ): Promise< void 
 	throw new LoggerError( message, new Error( summarizeWpCliStderr( output ) ) );
 }
 
-export async function runCommand( sitePath: string, options: SetCommandOptions ): Promise< void > {
+export async function runCommand(
+	sitePath: string,
+	options: SetCommandOptions,
+	logger: Logger< LoggerAction > = defaultLogger
+): Promise< void > {
 	const validated = validateSetOptions( options );
-	return withSiteOperation( sitePath, 'settings', () => setSiteConfig( sitePath, validated ) );
+	return withSiteOperation( sitePath, 'settings', () =>
+		setSiteConfig( sitePath, validated, logger )
+	);
 }
 
 // Runs before the operation is recorded, so an invalid edit fails without
@@ -135,6 +141,7 @@ export async function runCommand( sitePath: string, options: SetCommandOptions )
 function validateSetOptions( options: SetCommandOptions ): SetCommandOptions {
 	const {
 		name,
+		port,
 		domain,
 		https,
 		php,
@@ -153,6 +160,7 @@ function validateSetOptions( options: SetCommandOptions ): SetCommandOptions {
 
 	if (
 		name === undefined &&
+		port === undefined &&
 		domain === undefined &&
 		https === undefined &&
 		php === undefined &&
@@ -170,9 +178,14 @@ function validateSetOptions( options: SetCommandOptions ): SetCommandOptions {
 	) {
 		throw new LoggerError(
 			__(
-				'At least one option (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.'
+				'At least one option (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.'
 			)
 		);
+	}
+
+	if ( port !== undefined ) {
+		const error = getSitePortValidationError( port );
+		if ( error ) throw new LoggerError( error );
 	}
 
 	if ( phpWorkers !== undefined && ! sitePhpWorkersSchema.safeParse( phpWorkers ).success ) {
@@ -212,9 +225,14 @@ function validateSetOptions( options: SetCommandOptions ): SetCommandOptions {
 	return { ...options, adminEmail };
 }
 
-async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Promise< void > {
+async function setSiteConfig(
+	sitePath: string,
+	options: SetCommandOptions,
+	logger: Logger< LoggerAction >
+): Promise< void > {
 	const {
 		name,
+		port,
 		domain,
 		https,
 		php,
@@ -236,9 +254,26 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 		let site = await getSiteByFolder( sitePath );
 		logger.reportSuccess( __( 'Site loaded' ) );
 
+		if ( site.pendingPortChange ) {
+			await connectToDaemon();
+			await recoverSitePortChange( site );
+			if ( site.pendingPortChange.wasRunning ) await restartSiteOnPort( site, logger );
+			site = await getSiteByFolder( sitePath );
+		}
+
 		const validatedPhp = php === undefined ? undefined : validateSupportedPhpVersion( php );
 
-		const initialCliConfig = await readCliConfig();
+		const initialCliConfig = await readConfig();
+		const newPort = port === site.port ? undefined : port;
+		const exposesLocalhost = ! ( domain ?? site.customDomain );
+		if ( newPort !== undefined || ( exposesLocalhost && site.customDomain ) ) {
+			const error = getSitePortValidationError( newPort ?? site.port, exposesLocalhost );
+			if ( error ) throw new LoggerError( error );
+		}
+		if ( newPort !== undefined ) {
+			assertPortUnassigned( initialCliConfig.sites, site.id, newPort );
+			await assertPortAvailable( newPort );
+		}
 
 		if ( domain ) {
 			const existingDomainNames = initialCliConfig.sites
@@ -295,6 +330,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 
 		const hasChanges =
 			nameChanged ||
+			newPort !== undefined ||
 			domainChanged ||
 			httpsChanged ||
 			phpChanged ||
@@ -334,14 +370,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 			adminEmail: site.adminEmail,
 		};
 
-		try {
-			await lockCliConfig();
-			const cliConfig = await readCliConfig();
-			const foundSite = cliConfig.sites.find( ( s ) => arePathsEqual( s.path, sitePath ) );
-			if ( ! foundSite ) {
-				throw new LoggerError( __( 'The specified directory is not added to Studio.' ) );
-			}
-
+		const applyChanges = ( foundSite: ConfigSite ) => {
 			if ( nameChanged ) {
 				foundSite.name = name!;
 			}
@@ -384,12 +413,26 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 			if ( environmentTypeChanged ) {
 				foundSite.environmentType = environmentType;
 			}
+		};
 
-			await saveCliConfig( cliConfig );
-			site = foundSite;
-		} finally {
-			await unlockCliConfig();
+		if ( newPort !== undefined ) {
+			const updated = { ...site, port: newPort };
+			applyChanges( updated );
+			await connectToDaemon();
+			await changeSitePort( site, updated, applyChanges, logger, wp );
+			logger.reportSuccess( __( 'Site configuration updated' ) );
+			await emitCliEvent( { event: SITE_EVENTS.UPDATED, data: { siteId: site.id } } );
+			return;
 		}
+
+		await updateConfig( ( cliConfig ) => {
+			const foundSite = cliConfig.sites.find( ( s ) => arePathsEqual( s.path, sitePath ) );
+			if ( ! foundSite ) {
+				throw new LoggerError( __( 'The specified directory is not added to Studio.' ) );
+			}
+			applyChanges( foundSite );
+			site = foundSite;
+		} );
 
 		if ( domainChanged ) {
 			logger.reportStart( LoggerAction.ADD_DOMAIN_TO_HOSTS, __( 'Updating hosts file…' ) );
@@ -411,6 +454,7 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 
 		if ( needsRestart && wasRunning ) {
 			logger.reportStart( LoggerAction.STOP_SITE, __( 'Stopping WordPress server…' ) );
+			await markSiteRestarting( site.id );
 			await stopWordPressServer( site.id );
 			logger.reportSuccess( __( 'WordPress server stopped' ) );
 		}
@@ -420,18 +464,13 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 			await setWordPressVersion( site, wp );
 			logger.reportSuccess( __( 'WordPress version updated' ) );
 
-			try {
-				await lockCliConfig();
-				const cliConfig = await readCliConfig();
+			await updateConfig( ( cliConfig ) => {
 				const updatedSite = cliConfig.sites.find( ( s ) => s.id === site.id );
 				if ( updatedSite ) {
 					updatedSite.isWpAutoUpdating = wp === DEFAULT_WORDPRESS_VERSION;
-					await saveCliConfig( cliConfig );
 					site = updatedSite;
 				}
-			} finally {
-				await unlockCliConfig();
-			}
+			} );
 		}
 
 		if ( needsRestart && wasRunning ) {
@@ -467,23 +506,135 @@ async function setSiteConfig( sitePath: string, options: SetCommandOptions ): Pr
 	}
 }
 
+function assertPortUnassigned( sites: ConfigSite[], siteId: string, port: number ) {
+	const otherSite = sites.find( ( site ) => site.id !== siteId && site.port === port );
+	if ( otherSite ) {
+		throw new LoggerError(
+			sprintf(
+				/* translators: 1: port number, 2: site name. */
+				__( 'Port %1$d is already assigned to “%2$s”.' ),
+				port,
+				otherSite.name
+			)
+		);
+	}
+}
+
+async function assertPortAvailable( port: number ) {
+	if ( ! ( await isPortFree( port ) ) ) {
+		throw new LoggerError(
+			sprintf( /* translators: %d: port number. */ __( 'Port %d is unavailable.' ), port )
+		);
+	}
+}
+
+async function restartSiteOnPort( site: ConfigSite, logger: Logger< LoggerAction > ) {
+	await setupCustomDomain( site, logger, { skipHostsUpdate: true } );
+	logger.reportStart( LoggerAction.START_SITE, __( 'Starting WordPress server…' ) );
+	await startWordPressServer( site, logger, 'config' );
+	logger.reportSuccess( __( 'WordPress server started' ) );
+}
+
+async function changeSitePort(
+	site: ConfigSite,
+	updated: ConfigSite,
+	applyChanges: ( site: ConfigSite ) => void,
+	logger: Logger< LoggerAction >,
+	wp?: string
+) {
+	const previousUrl = getSiteUrl( site );
+	const nextUrl = getSiteUrl( updated );
+	const wasRunning = Boolean( await isServerRunning( site.id ) );
+	const change: NonNullable< ConfigSite[ 'pendingPortChange' ] > = { wasRunning };
+	const savePendingChange = () =>
+		updateConfig( ( config ) => {
+			const saved = config.sites.find( ( candidate ) => candidate.id === site.id );
+			if ( ! saved ) {
+				throw new LoggerError( __( 'The specified directory is not added to Studio.' ) );
+			}
+			saved.pendingPortChange = change;
+		} );
+
+	// The old address stays in config until the new server is ready. A later start or save can
+	// recover from this record even if WP-CLI's interrupt handler exits before we can roll back.
+	await savePendingChange();
+	try {
+		if ( wasRunning ) {
+			logger.reportStart( LoggerAction.STOP_SITE, __( 'Stopping WordPress server…' ) );
+			await markSiteRestarting( site.id );
+			await stopWordPressServer( site.id );
+			logger.reportSuccess( __( 'WordPress server stopped' ) );
+		}
+		if ( previousUrl !== nextUrl && ! ( await isUnprovisionedSite( site ) ) ) {
+			change.database = await backUpSiteDatabase( site );
+			await savePendingChange();
+			await migrateSiteAddress( site, previousUrl, nextUrl );
+		}
+		if ( wp !== undefined ) {
+			logger.reportStart( LoggerAction.SET_WP_VERSION, __( 'Updating WordPress version…' ) );
+			await setWordPressVersion( updated, wp );
+			updated.isWpAutoUpdating = wp === DEFAULT_WORDPRESS_VERSION;
+			logger.reportSuccess( __( 'WordPress version updated' ) );
+		}
+		if ( updated.customDomain !== site.customDomain ) {
+			change.hostsDomain = updated.customDomain ?? null;
+			await savePendingChange();
+			logger.reportStart( LoggerAction.ADD_DOMAIN_TO_HOSTS, __( 'Updating hosts file…' ) );
+			await updateDomainInHosts( site.customDomain, updated.customDomain, updated.port );
+			logger.reportSuccess( __( 'Hosts file updated' ) );
+		}
+		if (
+			updated.enableHttps &&
+			updated.customDomain &&
+			! wasRunning &&
+			updated.enableHttps !== site.enableHttps
+		) {
+			logger.reportStart( LoggerAction.GENERATE_CERT, __( 'Generating SSL certificates…' ) );
+			await generateSiteCertificate( updated.customDomain );
+			logger.reportSuccess( __( 'SSL certificates generated' ) );
+		}
+		if ( wasRunning ) {
+			await assertPortAvailable( updated.port );
+			await restartSiteOnPort( updated, logger );
+		}
+		await updateConfig( async ( config ) => {
+			assertPortUnassigned( config.sites, site.id, updated.port );
+			const saved = config.sites.find( ( candidate ) => candidate.id === site.id );
+			if ( ! saved ) {
+				throw new LoggerError( __( 'The specified directory is not added to Studio.' ) );
+			}
+			if ( ! wasRunning ) await assertPortAvailable( updated.port );
+			applyChanges( saved );
+			saved.port = updated.port;
+			if ( wp !== undefined ) saved.isWpAutoUpdating = updated.isWpAutoUpdating;
+			delete saved.pendingPortChange;
+		} );
+	} catch ( error ) {
+		try {
+			await recoverSitePortChange( { ...site, pendingPortChange: change } );
+			if ( wasRunning ) await restartSiteOnPort( site, logger );
+		} catch ( recoveryError ) {
+			console.error( 'Port change failed:', error );
+			throw recoveryError;
+		}
+		throw error;
+	}
+
+	if ( change.database ) await discardSiteDatabaseBackup( change.database ).catch( console.error );
+}
+
 async function restoreAdminCredentials(
 	siteId: string,
-	credentials: Pick< SiteData, 'adminUsername' | 'adminPassword' | 'adminEmail' >
-): Promise< SiteData > {
-	try {
-		await lockCliConfig();
-		const cliConfig = await readCliConfig();
+	credentials: Pick< ConfigSite, 'adminUsername' | 'adminPassword' | 'adminEmail' >
+): Promise< ConfigSite > {
+	return updateConfig( ( cliConfig ) => {
 		const site = cliConfig.sites.find( ( s ) => s.id === siteId );
 		if ( ! site ) {
 			throw new LoggerError( __( 'The specified directory is not added to Studio.' ) );
 		}
 		Object.assign( site, credentials );
-		await saveCliConfig( cliConfig );
 		return site;
-	} finally {
-		await unlockCliConfig();
-	}
+	} );
 }
 
 export const registerCommand = ( yargs: StudioArgv ) => {
@@ -495,6 +646,10 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 				.option( 'name', {
 					type: 'string',
 					description: __( 'Site name' ),
+				} )
+				.option( 'port', {
+					type: 'number',
+					description: __( 'Local port for this site' ),
 				} )
 				.option( 'domain', {
 					type: 'string',
@@ -567,6 +722,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 			try {
 				await runCommand( argv.path, {
 					name: argv.name,
+					port: argv.port,
 					domain: argv.domain,
 					https: argv.https,
 					php: argv.php,
@@ -584,12 +740,11 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 				} );
 			} catch ( error ) {
 				if ( error instanceof LoggerError ) {
-					logger.reportError( error );
+					defaultLogger.reportError( error );
 				} else {
 					const loggerError = new LoggerError( __( 'Failed to configure site' ), error );
-					logger.reportError( loggerError );
+					defaultLogger.reportError( loggerError );
 				}
-				process.exit( 1 );
 			}
 		},
 	} );

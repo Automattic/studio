@@ -45,6 +45,7 @@ export const authAnalyticsSchema = z.object( {
 	] ),
 	journey_id: z.string().uuid().optional(),
 	journey_started_at: z.number().int().nonnegative().max( Number.MAX_SAFE_INTEGER ).optional(),
+	account_choice: z.literal( 'browser' ).optional(),
 } );
 
 export type AuthAnalytics = z.infer< typeof authAnalyticsSchema >;
@@ -72,10 +73,14 @@ export function createAuthAttempt(
 }
 
 export function getAuthTracksProps( attempt?: AuthAttempt ): TracksProps {
+	// A browser choice leaves the account type unknown.
 	return attempt
 		? {
 				source: attempt.source,
-				account_type: attempt.account_type,
+				...( attempt.analytics?.placement === 'share' ||
+				attempt.analytics?.account_choice === 'browser'
+					? {}
+					: { account_type: attempt.account_type } ),
 				auth_flow: attempt.auth_flow,
 				auth_attempt_id: attempt.auth_attempt_id,
 				...attempt.analytics,
@@ -122,7 +127,10 @@ export function getAuthFailureReason( error: unknown ): TracksAuthFailureReason 
 	if ( ! ( error instanceof ConnectError ) ) {
 		return 'unknown';
 	}
-	return { denied: 'access_denied', invalid: 'token_error', unverified: 'profile_fetch_failed' }[
-		error.reason
-	] as TracksAuthFailureReason;
+	return {
+		denied: 'access_denied',
+		invalid: 'token_error',
+		ineligible: 'unknown',
+		unverified: 'profile_fetch_failed',
+	}[ error.reason ] as TracksAuthFailureReason;
 }

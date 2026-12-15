@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { ConnectError, NotConnectedError } from '../errors';
 import { openaiConnectInput } from './descriptor';
 import type { ChatgptConfig, OpenaiConfig } from './config';
-import type { ProviderServices } from '../types';
+import type { AccountServices } from '../types';
 
 // OpenAI's sign-in for agents: each sign-in registers an OAuth client for
 // Studio, and the user agrees to share their ChatGPT plan with it through the
@@ -12,7 +12,7 @@ const RESOURCE = 'https://api.openai.com/v1';
 const SHARING_SCOPE = 'chatgpt.tokens.use.direct';
 const REFRESH_MARGIN_MS = 5 * 60_000;
 const REQUEST_TIMEOUT_MS = 15_000;
-const MODELS_URL = `${ RESOURCE }/models`;
+export const MODELS_URL = `${ RESOURCE }/models`;
 
 function requestTokens( body: Record< string, string > ): Promise< Response > {
 	return fetch( `${ AUTH_URL }/oauth/token`, {
@@ -40,7 +40,11 @@ function readEmail( idToken: string | undefined ): string | undefined {
 	}
 }
 
-async function readTokens( response: Response, clientId: string ): Promise< ChatgptConfig > {
+async function readTokens(
+	response: Response,
+	clientId: string,
+	redirectPath: string | undefined
+): Promise< ChatgptConfig > {
 	const tokens = ( await response.json() ) as {
 		access_token?: string;
 		refresh_token?: string;
@@ -61,6 +65,7 @@ async function readTokens( response: Response, clientId: string ): Promise< Chat
 	return {
 		method: 'chatgpt',
 		clientId,
+		...( redirectPath ? { redirectPath } : {} ),
 		accessToken: tokens.access_token,
 		refreshToken: tokens.refresh_token,
 		accessTokenExpiresAt: Date.now() + ( tokens.expires_in ?? 3600 ) * 1000,
@@ -68,7 +73,7 @@ async function readTokens( response: Response, clientId: string ): Promise< Chat
 	};
 }
 
-type OpenaiAccount = ProviderServices< OpenaiConfig >[ 'account' ];
+type OpenaiAccount = AccountServices< OpenaiConfig >;
 
 const start: NonNullable< OpenaiAccount[ 'start' ] > = async (
 	_method,
@@ -83,10 +88,15 @@ const start: NonNullable< OpenaiAccount[ 'start' ] > = async (
 	);
 	const state = base64Url( crypto.getRandomValues( new Uint8Array( 16 ) ) );
 	const url = new URL( `${ AUTH_URL }/authorize` );
-	// The first sign-in registers a client for Studio; signing in again reuses it.
+	// The first sign-in registers a client for Studio; signing in again reuses it, if OpenAI bound
+	// it to this callback path.
+	const clientId =
+		remembered?.clientId && remembered.redirectPath === new URL( redirectUri ).pathname
+			? remembered.clientId
+			: undefined;
 	url.search = new URLSearchParams( {
-		...( remembered?.clientId
-			? { client_id: remembered.clientId }
+		...( clientId
+			? { client_id: clientId }
 			: { client_id: 'dynamic_agent_client', agent_name_hint: 'WordPress Studio' } ),
 		ext_agent_host_id: `urn:uuid:${ hostId }`,
 		response_type: 'code',
@@ -103,7 +113,7 @@ const start: NonNullable< OpenaiAccount[ 'start' ] > = async (
 			state,
 			verifier,
 			redirectUri,
-			...( remembered?.clientId ? { clientId: remembered.clientId } : {} ),
+			...( clientId ? { clientId } : {} ),
 		},
 	};
 };
@@ -149,7 +159,11 @@ const connect: OpenaiAccount[ 'connect' ] = async ( method, input ) => {
 			'unverified'
 		);
 	}
-	return readTokens( response, clientId );
+	return readTokens(
+		response,
+		clientId,
+		URL.canParse( input.redirectUri ) ? new URL( input.redirectUri ).pathname : undefined
+	);
 };
 
 // Renews the access token shortly before it expires. A refresh token OpenAI
@@ -172,7 +186,7 @@ const refresh: NonNullable< OpenaiAccount[ 'refresh' ] > = async ( config ) => {
 	if ( ! response.ok ) {
 		throw new Error( `ChatGPT sign-in could not be renewed (${ response.status }).` );
 	}
-	return readTokens( response, config.clientId );
+	return readTokens( response, config.clientId, config.redirectPath );
 };
 
 export const openaiAccount: OpenaiAccount = { start, connect, refresh };

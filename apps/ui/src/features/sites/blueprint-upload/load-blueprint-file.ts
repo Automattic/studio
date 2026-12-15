@@ -24,25 +24,20 @@ export async function loadBlueprintFile(
 	const isZip = file.type === 'application/zip' || lowerName.endsWith( '.zip' );
 
 	if ( isJson ) {
+		const contents = await file.text().catch( () => {
+			throw new Error( __( 'Couldn’t read the Blueprint file' ) );
+		} );
 		let parsed: unknown;
 		try {
-			parsed = JSON.parse( await file.text() );
+			parsed = JSON.parse( contents );
 		} catch {
-			throw new Error(
-				__(
-					'This Blueprint JSON file could not be read. Check that it contains valid JSON and try again.'
-				)
-			);
+			throw new Error( __( 'Blueprint contains invalid JSON' ) );
 		}
 		return createSelectedBlueprint( validateBlueprint( parsed ), file );
 	}
 
 	if ( ! isZip ) {
-		throw new Error(
-			__(
-				'That file type is not supported. Choose a Blueprint, WordPress backup, or XML export file.'
-			)
-		);
+		throw new Error( __( 'Choose a Blueprint, WordPress backup, or XML export' ) );
 	}
 
 	const blueprint = await connector.readBlueprint( file ).catch( ( error: unknown ) => {
@@ -50,12 +45,7 @@ export async function loadBlueprintFile(
 		if ( message.includes( 'No blueprint.json found in the ZIP.' ) ) {
 			throw new MissingBlueprintError( message );
 		}
-		throw new Error(
-			message ||
-				__(
-					'This ZIP could not be used. Make sure it contains a valid blueprint.json file at the top level or inside one enclosing folder, and try again.'
-				)
-		);
+		throw new Error( message || __( 'Couldn’t read the Blueprint ZIP' ) );
 	} );
 	return createSelectedBlueprint( blueprint, file, file );
 }

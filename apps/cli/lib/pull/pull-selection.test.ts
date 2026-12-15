@@ -4,7 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	applySelection,
+	hasPulledFiles,
 	isFullPull,
+	markFilesPulled,
 	pullSelectionFromSyncOptions,
 } from 'cli/lib/pull/pull-selection';
 import { emptyReprintMetadata } from 'cli/lib/pull/reprint-metadata';
@@ -91,7 +93,6 @@ describe( 'applySelection with the picker', () => {
 			session: {
 				sitePath: path.join( root, 'site' ),
 				stateDirectory: path.join( root, 'state' ),
-				rawDirectory: path.join( root, 'raw' ),
 			} as never,
 			isFirstPull: true,
 			reprintMetadata: {
@@ -163,6 +164,117 @@ describe( 'applySelection with the picker', () => {
 		expect( selection ).toEqual( {
 			skipDatabase: false,
 			fileOnlyPaths: [ ':wp-content:/plugins' ],
+		} );
+	} );
+} );
+
+describe( 'applySelection after an interrupted pull', () => {
+	let root: string;
+
+	beforeEach( () => {
+		root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-pull-selection-' ) );
+		fs.mkdirSync( path.join( root, 'state' ) );
+		// A pull of a path the remote doesn't have, which fails on every resume.
+		fs.writeFileSync(
+			path.join( root, 'state', 'selection.json' ),
+			JSON.stringify( { skipDatabase: false, fileOnlyPaths: [ ':wp-content:/missing' ] } )
+		);
+	} );
+
+	afterEach( () => {
+		fs.rmSync( root, { recursive: true, force: true } );
+	} );
+
+	it.each( [
+		[ 'resumes it when no selection is given', undefined, [ ':wp-content:/missing' ], 0 ],
+		[
+			'resumes it when the same one is given',
+			{ only: [ 'missing' ] },
+			[ ':wp-content:/missing' ],
+			0,
+		],
+		[
+			'replaces it with another given selection',
+			{ only: [ 'themes' ] },
+			[ ':wp-content:/themes' ],
+			1,
+		],
+	] )( '%s', async ( _, cli, fileOnlyPaths, aborts ) => {
+		const abortInterruptedPull = vi.fn().mockResolvedValue( undefined );
+		const selection = await applySelection( {
+			session: {
+				sitePath: path.join( root, 'site' ),
+				stateDirectory: path.join( root, 'state' ),
+			} as never,
+			isFirstPull: true,
+			reprintMetadata: {
+				...emptyReprintMetadata,
+				sourceSite: {
+					...emptyReprintMetadata.sourceSite,
+					contentDirectory: '/srv/htdocs/wp-content',
+				},
+			},
+			cli,
+			wpComAccessToken: 'token',
+			wpComSiteId: 1,
+			abortInterruptedPull,
+		} );
+
+		expect( selection ).toEqual( { skipDatabase: false, fileOnlyPaths } );
+		expect( abortInterruptedPull ).toHaveBeenCalledTimes( aborts );
+	} );
+
+	describe( 'files an interrupted pull already fetched', () => {
+		const session = () =>
+			( {
+				sitePath: path.join( root, 'site' ),
+				stateDirectory: path.join( root, 'state' ),
+			} ) as never;
+		const apply = ( cli: { only?: string[] } | undefined, pullStage: unknown = null ) =>
+			applySelection( {
+				session: session(),
+				isFirstPull: true,
+				reprintMetadata: {
+					...emptyReprintMetadata,
+					pullStage,
+					sourceSite: {
+						...emptyReprintMetadata.sourceSite,
+						contentDirectory: '/srv/htdocs/wp-content',
+					},
+				},
+				cli,
+				wpComAccessToken: 'token',
+				wpComSiteId: 1,
+				abortInterruptedPull: vi.fn().mockResolvedValue( undefined ),
+			} );
+
+		it( 'keeps them when the pull resumes', async () => {
+			markFilesPulled( session() );
+			await apply( undefined );
+			expect( hasPulledFiles( session() ) ).toBe( true );
+		} );
+
+		it( 'forgets them when another selection replaces the pull', async () => {
+			markFilesPulled( session() );
+			await apply( { only: [ 'themes' ] } );
+			expect( hasPulledFiles( session() ) ).toBe( false );
+		} );
+
+		it( 'counts them done when Reprint stopped the pull in its database import', async () => {
+			await apply( undefined, 'db-pull' );
+			expect( hasPulledFiles( session() ) ).toBe( true );
+		} );
+
+		it( 'ignores where Reprint stopped once the pull it stopped is aborted', async () => {
+			await apply( { only: [ 'themes' ] }, 'db-pull' );
+			expect( hasPulledFiles( session() ) ).toBe( false );
+		} );
+
+		it( 'forgets them on a new pull', async () => {
+			fs.rmSync( path.join( root, 'state', 'selection.json' ) );
+			markFilesPulled( session() );
+			await apply( { only: [ 'themes' ] } );
+			expect( hasPulledFiles( session() ) ).toBe( false );
 		} );
 	} );
 } );

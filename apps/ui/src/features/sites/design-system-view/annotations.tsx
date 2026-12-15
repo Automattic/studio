@@ -1,112 +1,183 @@
-import { useEffect, useRef } from 'react';
-import { AnnotationMarker, useSiteAnnotations } from '@/features/annotations';
+import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
+import {
+	DESIGN_INSPECTOR_EVENT,
+	INSPECTOR_COMMAND_EVENT,
+	parseInspectorMessage,
+	type InspectorEvent,
+} from '@studio/agent/protocol/inspector/page-script';
+import { __ } from '@wordpress/i18n';
+import { useEffect, useEffectEvent, useLayoutEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import inspectorUrl from 'virtual:design-inspector-url';
+import { useSiteAnnotations } from '@/features/annotations';
+import { forwardCommandPaletteShortcut, isShortcut } from '@/lib/keyboard';
+import { getInspectorCommand } from '../site-preview/preview-surface/inspector-command';
 import styles from './style.module.css';
-import type { AnnotationAnchor } from '@/features/annotations';
-import type { VisualAnnotationTarget } from '@studio/agent/protocol/visual-annotations';
-import type { MouseEvent } from 'react';
+import type { AnnotationTool } from '@studio/agent/protocol/inspector/shortcuts';
 
 export interface DesignAnnotationProps {
-	// A token was picked; the anchor is in client coordinates.
-	onAnnotationPick?: ( target: VisualAnnotationTarget, anchor: AnnotationAnchor ) => void;
-	// The open note's token moved on screen.
-	onAnnotationAnchor?: ( anchor: AnnotationAnchor ) => void;
+	active?: boolean;
+	tool?: AnnotationTool;
+	clearSelection?: string;
+	onInspectorEvent?: ( event: InspectorEvent ) => void;
 }
 
-const TARGET_ATTRIBUTE = 'data-annotation-target';
-
-function anchorFor( element: Element, point: VisualAnnotationTarget[ 'point' ] ): AnnotationAnchor {
-	const box = element.getBoundingClientRect();
+export function designTarget( key: string, label: string, value?: string, token?: string ) {
 	return {
-		left: box.left + box.width * ( point?.x ?? 1 ),
-		top: box.top + box.height * ( point?.y ?? 0 ),
+		'data-annotation-target': key,
+		'data-design-token': token,
+		'data-annotation-label': value ? `${ label }: ${ value }` : label,
 	};
 }
 
-/**
- * Annotation mode for the design system page: its tokens are the targets, and
- * the notes share the site preview's store, editor and Send bar.
- */
-export function useDesignAnnotations( {
+export function DesignAnnotationFrame( {
+	children,
+	fontsUrl,
 	siteId,
-	root,
-	enabled = true,
-	onAnnotationPick,
-	onAnnotationAnchor,
-}: DesignAnnotationProps & { siteId: string; root: HTMLElement | null; enabled?: boolean } ) {
-	const {
-		active: annotationActive,
-		notes,
-		editingId,
-		blockedNavigation,
-	} = useSiteAnnotations( siteId );
-	const active = enabled && annotationActive;
-	const targets = useRef( new Map< string, VisualAnnotationTarget >() );
-	const editing = notes.find( ( note ) => note.id === editingId && note.targetKey );
+	path,
+	active,
+	tool = 'select',
+	clearSelection,
+	onInspectorEvent,
+	onReadyChange,
+}: DesignAnnotationProps & {
+	children: ReactNode;
+	fontsUrl?: string | null;
+	siteId: string;
+	path: string;
+	onReadyChange?: ( ready: boolean ) => void;
+} ) {
+	const annotations = useSiteAnnotations( siteId );
+	const [ frame, setFrame ] = useState< HTMLIFrameElement | null >( null );
+	const [ ready, setReady ] = useState( false );
+	const doc = frame?.contentDocument;
+	const win = frame?.contentWindow;
 
-	useEffect( () => {
-		if ( ! root || ! editing?.targetKey || ! onAnnotationAnchor ) return;
-		const key = editing.targetKey;
-		const point = editing.point;
-		const follow = () => {
-			const element = root.querySelector( `[${ TARGET_ATTRIBUTE }="${ CSS.escape( key ) }"]` );
-			if ( element ) onAnnotationAnchor( anchorFor( element, point ) );
+	const sync = useEffectEvent( () => {
+		if ( ! frame || ! win || ! doc ) return;
+		const notes = annotations.notes
+			.filter( ( note ) => note.path === 'DESIGN.md' || note.path === DESIGN_SYSTEM_PREVIEW_PATH )
+			.map( ( note ) => ( {
+				...note,
+				url: doc.URL,
+				selector:
+					note.selector ??
+					( note.targetKey
+						? `[data-annotation-target="${ CSS.escape( note.targetKey ) }"]`
+						: undefined ),
+			} ) );
+		const detail = getInspectorCommand(
+			{ ...annotations, active: !! active && annotations.active, notes },
+			frame,
+			tool
+		);
+		detail.fontFamily = getComputedStyle( frame ).getPropertyValue( '--font-sans' ).trim();
+		win.dispatchEvent( new CustomEvent( INSPECTOR_COMMAND_EVENT, { detail } ) );
+	} );
+	const receive = useEffectEvent( ( message: Event ) => {
+		if ( ! active || ! frame || ! doc ) return;
+		const event = parseInspectorMessage(
+			( message as CustomEvent ).detail,
+			frame.getBoundingClientRect()
+		);
+		if ( ! event ) return;
+		if ( event.type === 'pick' ) {
+			const element =
+				event.target.selector &&
+				doc
+					.querySelector( event.target.selector )
+					?.closest< HTMLElement >( '[data-annotation-target]' );
+			event.target = {
+				...event.target,
+				url: undefined,
+				path,
+				targetKey: element ? element.dataset.annotationTarget : undefined,
+				designToken: element ? element.dataset.designToken : undefined,
+				nearbyText: element ? element.dataset.annotationLabel : event.target.nearbyText,
+			};
+		} else if ( event.type === 'selection' && event.selection ) {
+			const { left, top, width, height } = event.selection.rect;
+			const tokenAt = ( x: number, y: number ) =>
+				doc.elementFromPoint( x, y )?.closest< HTMLElement >( '[data-design-token]' );
+			const token = tokenAt( left, top );
+			if ( token && token === tokenAt( left + width - 1, top + height - 1 ) ) {
+				event.selection.target.designToken = token.dataset.designToken;
+				event.selection.target.nearbyText = token.dataset.annotationLabel;
+			}
+			event.selection.target.path = path;
+			event.selection.target.url = DESIGN_SYSTEM_PREVIEW_PATH;
+		}
+		onInspectorEvent?.( event );
+	} );
+	useLayoutEffect( () => {
+		if ( ! doc || ! win || ! frame ) return;
+		const sheets = Array.from(
+			document.head.querySelectorAll( 'style, link[rel="stylesheet"]' ),
+			( node ) => node.cloneNode( true )
+		);
+		doc.head.append( ...sheets );
+		const copyTheme = () => {
+			for ( const attr of Array.from( document.documentElement.attributes ) )
+				doc.documentElement.setAttribute( attr.name, attr.value );
+			sync();
 		};
-		const observer = new ResizeObserver( follow );
-		observer.observe( root );
-		window.addEventListener( 'scroll', follow, { capture: true, passive: true } );
-		follow();
+		copyTheme();
+		const observer = new MutationObserver( copyTheme );
+		observer.observe( document.documentElement, { attributes: true } );
+		doc.documentElement.style.setProperty( 'overflow', 'auto' );
+		doc.body.setAttribute( 'style', 'display:block;margin:0;height:auto;overflow:visible' );
+		const script = doc.createElement( 'script' );
+		script.src = new URL( inspectorUrl, document.baseURI ).href;
+		script.onload = () => {
+			setReady( true );
+			onReadyChange?.( true );
+		};
+		const onKeyDown = ( event: KeyboardEvent ) => {
+			if ( event.defaultPrevented || event.repeat || ! isShortcut( event, 'k' ) ) return;
+			event.preventDefault();
+			forwardCommandPaletteShortcut( frame );
+		};
+		doc.addEventListener( 'keydown', onKeyDown );
+		win.addEventListener( DESIGN_INSPECTOR_EVENT, receive );
+		doc.head.append( script );
 		return () => {
 			observer.disconnect();
-			window.removeEventListener( 'scroll', follow, { capture: true } );
+			doc.removeEventListener( 'keydown', onKeyDown );
+			win.removeEventListener( DESIGN_INSPECTOR_EVENT, receive );
+			( win as Window & { __studioInspectorDispose?: () => void } ).__studioInspectorDispose?.();
+			script.onload = null;
+			script.remove();
+			sheets.forEach( ( node ) => node.parentNode?.removeChild( node ) );
+			setReady( false );
+			onReadyChange?.( false );
 		};
-	}, [ root, editing?.targetKey, editing?.point, onAnnotationAnchor ] );
-
-	const target = ( key: string, label: string, value?: string, token?: string ) => {
-		targets.current.set( key, {
-			targetKey: key,
-			designToken: token,
-			nearbyText: value ? `${ label }: ${ value }` : label,
-			path: 'DESIGN.md',
-		} );
-		return { [ TARGET_ATTRIBUTE ]: key };
-	};
-
-	const marker = ( key: string ) => {
-		const note = notes.find( ( item ) => item.targetKey === key );
-		return note ? (
-			<AnnotationMarker
-				active={ active }
-				blockedNavigation={ blockedNavigation }
-				editing={ note.id === editingId }
-				className={ styles.annotationMarker }
-				number={ note.number }
+	}, [ doc, win, frame, onReadyChange ] );
+	useEffect( () => {
+		if ( ! doc || ! fontsUrl ) return;
+		const link = doc.createElement( 'link' );
+		link.rel = 'stylesheet';
+		link.href = fontsUrl;
+		doc.head.append( link );
+		return () => link.remove();
+	}, [ doc, fontsUrl ] );
+	useEffect( () => {
+		if ( ready ) sync();
+	}, [ ready, active, annotations, tool, path ] );
+	useEffect( () => {
+		if ( ready && clearSelection )
+			win?.dispatchEvent(
+				new CustomEvent( INSPECTOR_COMMAND_EVENT, { detail: { clearSelection } } )
+			);
+	}, [ ready, win, clearSelection ] );
+	return (
+		<>
+			<iframe
+				className={ styles.frame }
+				title={ __( 'Design System' ) }
+				ref={ setFrame }
+				data-design-annotation-frame
 			/>
-		) : null;
-	};
-
-	const onClickCapture = ( event: MouseEvent< HTMLElement > ) => {
-		if ( ! active ) {
-			return;
-		}
-		event.preventDefault();
-		event.stopPropagation();
-		const element = ( event.target as Element ).closest( `[${ TARGET_ATTRIBUTE }]` );
-		const picked = element && targets.current.get( element.getAttribute( TARGET_ATTRIBUTE ) ?? '' );
-		if ( ! element || ! picked ) {
-			return;
-		}
-		const box = element.getBoundingClientRect();
-		onAnnotationPick?.(
-			{
-				...picked,
-				point: {
-					x: Math.min( 1, Math.max( 0, ( event.clientX - box.left ) / Math.max( 1, box.width ) ) ),
-					y: Math.min( 1, Math.max( 0, ( event.clientY - box.top ) / Math.max( 1, box.height ) ) ),
-				},
-			},
-			{ left: event.clientX, top: event.clientY }
-		);
-	};
-
-	return { isPicking: active, target, marker, onClickCapture };
+			{ doc && createPortal( children, doc.body ) }
+		</>
+	);
 }

@@ -3,16 +3,15 @@
  * shared inspector (`@studio/agent/protocol/inspector/page-script`) in its own Shadow
  * DOM root. Vanilla DOM, so it works on any page whatever its CSP or theme CSS.
  *
- * The notes live in the CLI, which draws this editor from them:
+ * The notes live in the CLI, which draws this editor from them. It runs in an
+ * isolated world, so the page's own scripts can't see the bridge, and in a
+ * closed Shadow DOM root, so they can't read or press its controls either.
  *
- *   CLI -> page: `NOTE_EDITOR_EVENT` on `window`. A detail with `editing` loads
- *                that note into the editor (null closes it); `anchor` places it.
- *   page -> CLI: `window[ NOTE_EDITOR_BINDING ]( action )`:
+ *   CLI -> page: `event` on `window`. A detail with `editing` loads that note
+ *                into the editor (null closes it); `anchor` places it.
+ *   page -> CLI: `window[ binding ]( JSON.stringify( action ) )`:
  *                change | save | delete | send | cancel.
  */
-
-export const NOTE_EDITOR_EVENT = '__studio-note-editor';
-export const NOTE_EDITOR_BINDING = '__studioNoteEditor';
 
 const STYLE = `
 	:host { --surface: #fff; --text: #1e1e1e; --weak: #707070; --stroke: #dbdbdb; --hover: #ededed; --brand: #3858e9; --brand-active: #2145e6; --on-brand: #eff0f2; --muted: #e0e0e0; }
@@ -47,18 +46,18 @@ const STYLE = `
 	.send:disabled { opacity: 0.5; cursor: default; }
 `;
 
-export const NOTE_EDITOR_SCRIPT = String.raw`
+export const noteEditorScript = ( binding: string, event: string ) => String.raw`
 (() => {
 	const KEY = '__studioNoteEditorDispose';
 	if (typeof window[KEY] === 'function') window[KEY]();
 	const abort = new AbortController();
-	const call = (action) => window['${ NOTE_EDITOR_BINDING }']?.(action);
+	const call = (action) => window[${ JSON.stringify( binding ) }]?.(JSON.stringify(action));
 	const host = document.createElement('div');
 	host.id = '__studio-note-editor';
 	host.dataset.studioInspector = '';
 	host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
 	document.documentElement.append(host);
-	const root = host.attachShadow({ mode: 'open' });
+	const root = host.attachShadow({ mode: 'closed' });
 	const style = document.createElement('style');
 	style.textContent = ${ JSON.stringify( STYLE ) };
 	root.append(style);
@@ -137,7 +136,7 @@ export const NOTE_EDITOR_SCRIPT = String.raw`
 
 	let labels = {};
 	window.addEventListener(
-		'${ NOTE_EDITOR_EVENT }',
+		${ JSON.stringify( event ) },
 		(e) => {
 			const detail = e.detail || {};
 			if (detail.labels) {

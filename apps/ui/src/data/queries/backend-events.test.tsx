@@ -40,18 +40,18 @@ describe( 'account and session events', () => {
 		await settle();
 		connector.state.user = TEST_USER;
 		authChanged();
-		await waitFor( () => expect( toastTitles() ).toEqual( [ 'Logged in to WordPress.com' ] ) );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toEqual( [
+				expect.objectContaining( { title: 'Logged in to WordPress.com', durationMs: 0 } ),
+			] )
+		);
 		authChanged();
 		await settle();
 		expect( getVisibleToasts() ).toHaveLength( 1 );
 		connector.state.user = null;
 		authChanged();
-		await waitFor( () =>
-			expect( toastTitles() ).toEqual( [
-				'Logged in to WordPress.com',
-				'Logged out of WordPress.com',
-			] )
-		);
+		await waitFor( () => expect( toastTitles() ).toEqual( [ 'Logged out of WordPress.com' ] ) );
+		expect( getVisibleToasts()[ 0 ].durationMs ).toBeGreaterThan( 0 );
 	} );
 
 	it( 'does not announce logout when refreshing the account fails', async () => {
@@ -72,10 +72,8 @@ describe( 'account and session events', () => {
 		const { connector, settle, unmount } = setup();
 		await settle();
 		expect( connector.listenerCount( 'onAuthStateChanged' ) ).toBe( 1 );
-		expect( connector.listenerCount( 'onSessionPlacementUpdated' ) ).toBe( 1 );
 		unmount();
 		expect( connector.listenerCount( 'onAuthStateChanged' ) ).toBe( 0 );
-		expect( connector.listenerCount( 'onSessionPlacementUpdated' ) ).toBe( 0 );
 	} );
 
 	it( 'cleans up Strict Mode remounts before subscribing again', () => {
@@ -93,9 +91,7 @@ describe( 'account and session events', () => {
 		plain.unmount();
 		const view = render( app( true ) );
 		expect( connector.listenerCount( 'onAuthStateChanged' ) ).toBe( subscriptions );
-		expect( connector.listenerCount( 'onSessionPlacementUpdated' ) ).toBe( 1 );
 		view.unmount();
 		expect( connector.listenerCount( 'onAuthStateChanged' ) ).toBe( 0 );
-		expect( connector.listenerCount( 'onSessionPlacementUpdated' ) ).toBe( 0 );
 	} );
 } );

@@ -1,0 +1,7 @@
+Solar Icons by 480 Design
+https://www.figma.com/community/file/1166831539721848736
+
+Licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+Studio adapts the shapes and stroke width to a 16px grid and uses inset dividers on the panel icons.

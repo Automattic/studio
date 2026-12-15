@@ -19,7 +19,7 @@ import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import { runCommand } from '../import';
-import type { SiteData } from 'cli/lib/cli-config/core';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { ImporterResult } from 'cli/lib/import-export/import/importers/importer';
 
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
@@ -28,6 +28,8 @@ vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	updateSitePhpVersion: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/daemon-client' );
+// The site folder isn't real here; `import.e2e.test.ts` covers the "Before import" checkpoint.
+vi.mock( 'cli/lib/checkpoints' );
 vi.mock( 'cli/lib/sqlite-integration', () => ( {
 	keepSqliteIntegrationUpdated: vi.fn(),
 } ) );
@@ -51,13 +53,14 @@ vi.mock( 'cli/lib/tracks', async ( importActual ) => {
 
 vi.mock( 'cli/lib/sync-activity' );
 vi.mock( 'cli/lib/site-operations', () => ( {
+	markSiteRestarting: vi.fn(),
 	withSiteOperation: vi.fn( ( _folder: string, _kind: string, fn: () => unknown ) => fn() ),
 } ) );
 
 describe( 'CLI: studio import', () => {
 	const testSitePath = '/test/site';
 	const testImportPath = '/tmp/backup.zip';
-	const testSite: SiteData = {
+	const testSite: ConfigSite = {
 		id: 'site-1',
 		name: 'Test Site',
 		path: testSitePath,
@@ -235,6 +238,21 @@ describe( 'CLI: studio import', () => {
 		);
 	} );
 
+	it( 'completes the import with a warning when the site fails to start afterwards', async () => {
+		vi.mocked( keepSqliteIntegrationUpdated ).mockRejectedValue( new Error( 'start timed out' ) );
+		const reportWarningSpy = vi.spyOn( Logger.prototype, 'reportWarning' );
+
+		await runCommand( testSitePath, testImportPath, true );
+
+		expect( reportWarningSpy ).toHaveBeenCalledWith(
+			'Site imported, but the WordPress server failed to start: start timed out'
+		);
+		expect( reportSyncActivity ).toHaveBeenLastCalledWith( testSite.id, {
+			kind: 'success',
+			direction: 'import',
+		} );
+	} );
+
 	it( 'records a success Tracks event with the importer type', async () => {
 		const importer = createImporter( async () => {
 			importer.emit( ImporterEvents.IMPORT_START, 'jetpack' );
@@ -251,7 +269,6 @@ describe( 'CLI: studio import', () => {
 				success: true,
 				importer_type: 'jetpack',
 				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
 			} )
 		);
 		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty(

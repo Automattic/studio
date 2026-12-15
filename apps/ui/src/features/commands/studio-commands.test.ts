@@ -24,7 +24,6 @@ const appCommands = ( overrides: Partial< Parameters< typeof getAppCommands >[ 0
 		openChat: vi.fn(),
 		savePreferences: vi.fn(),
 		toggleSidebar: vi.fn(),
-		openWhatsNew: vi.fn(),
 		openFeedback: vi.fn(),
 		...overrides,
 	} );
@@ -43,7 +42,6 @@ const siteCommands = (
 		site,
 		panelShown: false,
 		canAnnotate: false,
-		nativeSites: false,
 		annotating: false,
 		actions: {
 			busy: false,
@@ -57,6 +55,7 @@ const siteCommands = (
 		settingCommands: [],
 		openSettings: vi.fn(),
 		openHeaderPanel: vi.fn(),
+		publishNeedsInput: true,
 		newChat: vi.fn(),
 		reloadPreview: vi.fn(),
 		annotate: vi.fn(),
@@ -87,9 +86,11 @@ describe( 'getAppCommands', () => {
 	const ids = ( group: string ) =>
 		commands.filter( ( command ) => command.group === group ).map( ( { id } ) => id );
 
-	it( 'lists the five latest chats as recent and every live chat for search', () => {
+	it( 'lists the five latest chats as recent and includes archived and site-less chats in search', () => {
 		expect( ids( 'recent' ) ).toEqual( [ 5, 4, 3, 2, 1 ].map( ( day ) => `recent-oak-${ day }` ) );
 		expect( ids( 'chats' ) ).toEqual( [
+			'chat-archived',
+			'chat-orphan',
 			...[ 5, 4, 3, 2, 1 ].map( ( day ) => `chat-oak-${ day }` ),
 			'chat-old',
 		] );
@@ -109,7 +110,7 @@ it( 'derives labels and availability from active context', () => {
 	const forSite = siteCommands( current, sites, {}, { pinned: true } );
 	const chatCommands = getChatCommands( makeSession( { id: 'chat', title: 'Current chat' } ), {
 		pinned: true,
-		working: true,
+		archiveBlocked: true,
 	} as unknown as Parameters< typeof getChatCommands >[ 1 ] );
 	const byId = ( id: string ) =>
 		[ ...app, ...forSite, ...chatCommands ].find( ( command ) => command.id === id );
@@ -127,6 +128,26 @@ it( 'derives labels and availability from active context', () => {
 	expect( byId( 'export' ) ).toBeUndefined();
 	expect( byId( 'open-files' ) ).toBeUndefined();
 	expect( app.filter( ( command ) => command.id === 'color-scheme' ) ).toHaveLength( 1 );
+} );
+
+it( 'finds the Publish command for sharing and previews', () => {
+	const current = makeSite( { id: 'one', name: 'Test' } );
+	const openHeaderPanel = vi.fn();
+	const commands = siteCommands( current, [ current ], { openHeaderPanel } );
+	expect( commands.find( ( command ) => command.id === 'share' ) ).toBeUndefined();
+	for ( const query of [ 'publish', 'share', 'preview' ] ) {
+		expect(
+			matchCommands( commands, query ).filter( ( command ) => command.id === 'publish' )
+		).toHaveLength( 1 );
+	}
+	const publish = commands.find( ( command ) => command.id === 'publish' )!;
+	expect( publish.group ).toBe( 'commands' );
+	publish.run();
+	expect( openHeaderPanel ).toHaveBeenCalledExactlyOnceWith( {
+		panel: 'publish',
+		siteId: 'one',
+		view: 'publish',
+	} );
 } );
 
 it.each( [
@@ -175,9 +196,9 @@ describe( 'getSettingCommands', () => {
 		const byLabel = ( label: string ) => commands.find( ( command ) => command.label === label )!;
 
 		expect( byLabel( 'Turn off “Show recent chats”' ).run ).toBe( toggle.run );
-		byLabel( 'Default terminal app' ).run();
+		byLabel( 'Terminal' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'general', undefined, 'terminal' );
-		byLabel( 'WordPress Studio CLI for terminal' ).run();
+		byLabel( 'Enable the CLI in your terminal' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'general', undefined, 'studio-cli' );
 		byLabel( 'Instructions' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'instructions', undefined, 'agent-instructions' );
@@ -222,8 +243,8 @@ describe( 'getSettingCommands', () => {
 
 	it.each( [
 		[ 'shortcuts', 'settings-keyboard' ],
-		[ 'connect', 'settings-providers-ai-providers' ],
-		[ 'connect provider', 'settings-providers-ai-providers' ],
+		[ 'connect', 'settings-providers' ],
+		[ 'connect provider', 'settings-providers' ],
 		[ 'credit balance', 'settings-usage' ],
 		[ 'snapshots', 'settings-sharing' ],
 	] )( 'finds “%s” first by another name for a setting', ( query, id ) => {
@@ -252,13 +273,13 @@ describe( 'command search', () => {
 			{
 				...base,
 				id: 'prose',
-				group: 'settings',
+				group: 'go-to',
 				label: 'Choose editor',
 				keywords: [ 'Default IDE application' ],
 			},
-			{ ...base, id: 'keyword', group: 'settings', label: 'Code editor', keywords: [ 'IDE' ] },
-			{ ...base, id: 'words', group: 'settings', label: 'Choose IDE' },
-			{ ...base, id: 'exact', group: 'settings', label: 'IDE' },
+			{ ...base, id: 'keyword', group: 'go-to', label: 'Code editor', keywords: [ 'IDE' ] },
+			{ ...base, id: 'words', group: 'go-to', label: 'Choose IDE' },
+			{ ...base, id: 'exact', group: 'go-to', label: 'IDE' },
 		];
 		expect( ids( 'IDE', entries ).slice( 0, 2 ) ).toEqual( [ 'exact', 'words' ] );
 		expect( ids( 'IDE code', entries ) ).toEqual( [ 'keyword' ] );
@@ -289,11 +310,5 @@ describe( 'command search', () => {
 				'Collapse all sites'
 			).map( ( { label } ) => label )
 		).toEqual( [ 'Collapse all' ] );
-	} );
-
-	it( 'offers Send feedback only where the connector can send it', () => {
-		const ids = ( commands: PaletteCommand[] ) => commands.map( ( { id } ) => id );
-		expect( ids( appCommands() ) ).toContain( 'send-feedback' );
-		expect( ids( appCommands( { openFeedback: undefined } ) ) ).not.toContain( 'send-feedback' );
 	} );
 } );

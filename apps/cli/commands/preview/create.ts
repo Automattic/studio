@@ -2,6 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
+import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { getEditedDefaultThemesWarning } from '@studio/common/lib/snapshots';
 import { PreviewCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { type Snapshot } from '@studio/common/types/snapshot';
@@ -12,23 +13,18 @@ import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { countSitePreviews, getNextSnapshotSequence } from 'cli/lib/cli-config/snapshots';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import { findEditedDefaultThemes } from 'cli/lib/edited-default-themes';
-import {
-	createPreviewSite,
-	getLivePreviewSite,
-	type PreviewSite,
-	uploadPreviewArchive,
-} from 'cli/lib/preview-sites';
+import { buildPreviewSite, getLivePreviewSite } from 'cli/lib/preview-sites';
 import { withSiteOperation } from 'cli/lib/site-operations';
-import { getSiteTracksProps } from 'cli/lib/site-tracks';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig, saveSnapshotToConfig } from 'cli/lib/snapshots';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyPreviewFailure } from 'cli/lib/utils';
 import { validateSiteSize } from 'cli/lib/validation';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
+import type { PreviewSite } from '@studio/providers';
 
 export type ReportPreviewStep = ( action: LoggerAction, message: string, progress: number ) => void;
 
@@ -67,37 +63,38 @@ export function reportLaunchUrl( launchUrl: string | undefined, logger: Logger< 
 }
 
 /**
- * The WordPress.com steps of making a preview from a local site: validate, archive, upload and
- * create. Shared by `preview create` and by `preview update` when it moves a Jurassic Ninja preview.
+ * Builds a preview from a local site: validate, archive, then push it to a new preview (`name`) or
+ * to an existing one (`siteId`). Shared by `preview create` and `preview update`.
  */
-export async function createWpcomPreviewSite( {
+export async function buildWpcomPreview( {
 	siteId,
 	siteFolder,
 	archivePath,
-	name,
+	target,
 	accessToken,
 	logger,
 	reportStep,
 	onArchiveBytes,
 	liveSiteSelection,
+	existingPreview,
 }: {
 	siteId: string;
 	siteFolder: string;
 	archivePath: string;
-	name: string;
+	target: { name: string } | { siteId: number };
 	accessToken: string;
 	logger: Logger< LoggerAction >;
 	reportStep: ReportPreviewStep;
 	onArchiveBytes?: ( bytes: number | undefined ) => void;
 	liveSiteSelection?: string;
+	existingPreview?: import('@studio/common/types/snapshot').Snapshot;
 } ): Promise< {
 	preview: PreviewSite;
-	archiveBytes: number | undefined;
 	versionId: string;
 	liveSite: SyncSite | undefined;
 	warning: string | undefined;
 } > {
-	const liveSite = await getLivePreviewSite( siteId, liveSiteSelection );
+	const liveSite = await getLivePreviewSite( siteId, liveSiteSelection, existingPreview );
 	await validateSiteSize( siteFolder, { onWpcom: true } );
 	const warning = await warnAboutEditedDefaultThemes( siteFolder, logger );
 
@@ -113,12 +110,26 @@ export async function createWpcomPreviewSite( {
 	logger.reportSuccess( __( 'Archive created' ) );
 
 	reportStep( LoggerAction.UPLOAD, __( 'Uploading archive…' ), 30 );
-	const attachmentId = await uploadPreviewArchive( archivePath, accessToken );
-	logger.reportSuccess( __( 'Archive uploaded' ) );
-
-	reportStep( LoggerAction.READY, __( 'Creating preview site…' ), 60 );
-	const preview = await createPreviewSite( attachmentId, name, accessToken, liveSite?.id, siteId );
-	return { preview, archiveBytes, versionId, liveSite, warning };
+	let uploaded = false;
+	const preview = await buildPreviewSite(
+		accessToken,
+		archivePath,
+		target,
+		{ originId: siteId, liveSiteId: liveSite?.id },
+		( { phase } ) => {
+			if ( phase === 'uploading' || uploaded ) {
+				return;
+			}
+			uploaded = true;
+			logger.reportSuccess( __( 'Archive uploaded' ) );
+			reportStep(
+				LoggerAction.READY,
+				'name' in target ? __( 'Creating preview site…' ) : __( 'Updating preview site…' ),
+				60
+			);
+		}
+	);
+	return { preview, versionId, liveSite, warning };
 }
 
 export async function runCommand(
@@ -136,6 +147,7 @@ export async function runCommand(
 	let snapshot: Snapshot | undefined;
 	let step: LoggerAction | undefined;
 	let archiveBytes: number | undefined;
+	let blogId: number | undefined;
 
 	try {
 		const site = await getSiteByFolder( siteFolder );
@@ -165,18 +177,19 @@ export async function runCommand(
 			);
 		}
 
-		const { preview, versionId, liveSite, warning } = await createWpcomPreviewSite( {
+		const { preview, versionId, liveSite, warning } = await buildWpcomPreview( {
 			siteId: site.id,
 			liveSiteSelection,
 			siteFolder,
 			archivePath,
-			name: snapshotName,
+			target: { name: snapshotName },
 			accessToken: token.accessToken,
 			logger,
 			reportStep,
 			onArchiveBytes: ( bytes ) => ( archiveBytes = bytes ),
 		} );
-		const link = preview.shareUrl ?? `https://${ preview.hostname }`;
+		blogId = Number( preview.id );
+		const link = preview.shareUrl ?? preview.url;
 		logger.reportSuccess( sprintf( __( 'Preview site available at: %s' ), link ) );
 		if ( liveSite && preview.liveSiteId === liveSite.id ) {
 			logger.reportSuccess(
@@ -190,19 +203,11 @@ export async function runCommand(
 		reportLaunchUrl( preview.launchUrl, logger );
 
 		reportStep( LoggerAction.APPDATA, __( 'Saving preview site to Studio…' ), 95 );
-		snapshot = await saveSnapshotToConfig(
-			siteFolder,
-			preview.siteId,
-			preview.hostname,
-			token.id,
-			snapshotName,
-			preview.shareUrl,
-			versionId,
-			preview.liveSiteId
-		);
+		snapshot = await saveSnapshotToConfig( siteFolder, preview, token.id, snapshotName, versionId );
 		logger.reportSuccess( __( 'Preview site saved to Studio' ) );
 		await emitCliEvent( { event: SNAPSHOT_EVENTS.CREATED, data: { snapshotUrl: snapshot.url } } );
 		await recordPreviewCreateEvent( siteFolder, snapshot, {
+			blog_id: blogId,
 			success: true,
 			time_ms: Date.now() - startedAt,
 			archive_bytes: archiveBytes,
@@ -225,6 +230,7 @@ export async function runCommand(
 			} );
 		}
 		await recordPreviewCreateEvent( siteFolder, snapshot, {
+			blog_id: blogId,
 			success: false,
 			failure_reason: classifyPreviewFailure( error, step ),
 			time_ms: Date.now() - startedAt,
@@ -242,6 +248,8 @@ async function recordPreviewCreateEvent(
 	siteFolder: string,
 	snapshot: Snapshot | undefined,
 	props: {
+		// The preview's WordPress.com site, once it was built.
+		blog_id: number | undefined;
 		success: boolean;
 		failure_reason?: string;
 		time_ms: number;
@@ -252,8 +260,7 @@ async function recordPreviewCreateEvent(
 	try {
 		await recordTracksEvent( TRACKS_EVENTS.PREVIEW_SITE_CREATE, {
 			...props,
-			...( await getSiteTracksProps( siteFolder, snapshot ) ),
-			...getTracksOrigin(),
+			...( await getSiteTracksProps( { siteFolder: siteFolder }, snapshot ) ),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail preview creation.

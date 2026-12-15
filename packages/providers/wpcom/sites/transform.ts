@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { sitesEndpointSiteSchema, type SitesEndpointSite } from './schemas';
 import { getSyncSupport, pushNeedsUpgrade, isPressableSite } from './support';
 import type { SyncSite, SyncSupport } from './site';
@@ -7,21 +8,51 @@ function transformSingleSiteResponse(
 	syncSupport: SyncSupport,
 	isStaging: boolean
 ): SyncSite {
+	const pressable = isPressableSite( site );
 	return {
 		id: site.ID,
 		localSiteId: '',
 		name: site.name,
 		url: site.URL,
+		launchStatus: pressable ? 'launched' : site.launch_status,
+		visibility: pressable
+			? undefined
+			: site.is_private
+			? 'private'
+			: site.is_coming_soon || site.launch_status === 'unlaunched'
+			? 'coming-soon'
+			: site.launch_status === 'launched'
+			? 'public'
+			: undefined,
 		isStaging,
-		isPressable: isPressableSite( site ),
+		isPressable: pressable,
+		hostingFeatures: site.is_wpcom_atomic && ! pressable,
 		environmentType: site.environment_type,
 		syncSupport,
 		lastPullTimestamp: null,
 		lastPushTimestamp: null,
 		wpVersion: site.options?.software_version,
 		planName: site.plan?.product_name_short,
+		hasPaidPlan:
+			site.plan?.is_free === undefined
+				? undefined
+				: ! site.plan.is_free && site.plan.expired !== true,
 		pushNeedsUpgrade: pushNeedsUpgrade( site ),
 		createdAt: site.options?.created_at,
+		...( site.site_agent
+			? {
+					agents: [
+						{
+							id: 'site-agent',
+							name: site.site_agent_name || __( 'Site agent' ),
+							...( site.site_agent_icon ? { icon: site.site_agent_icon } : {} ),
+							...( site.site_agent_models?.length
+								? { models: site.site_agent_models, defaultModel: site.site_agent_default_model }
+								: {} ),
+						},
+					],
+			  }
+			: {} ),
 	};
 }
 
@@ -55,10 +86,6 @@ export function transformSitesResponse(
 		}
 	}, [] );
 
-	const allStagingSiteIds = validatedSites.flatMap(
-		( site ) => site.options?.wpcom_staging_blog_ids ?? []
-	);
-
 	return validatedSites
 		.filter( ( site ) => ! site.is_a8c )
 		.filter(
@@ -66,12 +93,11 @@ export function transformSitesResponse(
 				! site.is_deleted ||
 				( connectedSiteIds.length > 0 && connectedSiteIds.some( ( id ) => id === site.ID ) )
 		)
-		.map( ( site ) => {
-			const isStaging = allStagingSiteIds.includes( site.ID );
-			const syncSupport = getSyncSupport( site, connectedSiteIds, {
-				planRequired: options?.planRequired,
-			} );
-
-			return transformSingleSiteResponse( site, syncSupport, isStaging );
-		} );
+		.map( ( site ) =>
+			transformSingleSiteResponse(
+				site,
+				getSyncSupport( site, connectedSiteIds, { planRequired: options?.planRequired } ),
+				site.is_wpcom_staging_site ?? false
+			)
+		);
 }

@@ -135,7 +135,7 @@ export function googleFontsUrl(
 
 /**
  * Lays the DESIGN.md tokens over a base theme.json: palette, font families and sizes,
- * spacing, radii, and root, heading, link and button styles, each under the DESIGN.md name.
+ * spacing, radii, and root, heading, link, button and form field styles, each under the DESIGN.md name.
  * `fontFaces` (theme.json fontFace entries keyed by family name) declares the font files
  * each family loads. Returns undefined when the tokens carry no colors.
  */
@@ -190,6 +190,22 @@ export function themeJsonFromDesign(
 	const padding =
 		button?.padding !== undefined ? String( button.padding ).trim().split( /\s+/ ) : [];
 	const [ top, right = top, bottom = top, left = right ] = padding.map( resolve );
+	const radius = button?.rounded !== undefined && resolve( button.rounded );
+	const field = compact( {
+		color: compact( { background: color( 'background' ), text: color( 'text' ) } ),
+		border: compact( {
+			width: '1px',
+			style: 'solid',
+			color: color( 'text' ),
+			radius: radius && fieldRadius( radius ),
+		} ),
+		spacing: padding.length > 0 && { padding: { top, right, bottom, left } },
+		typography: typography( byName.body, true ),
+		':focus-visible': color( 'primary' ) && {
+			outline: { color: color( 'primary' ), style: 'solid', width: '2px', offset: '2px' },
+		},
+	} );
+	const labelFont = typography( byName.label, false )?.fontFamily;
 
 	const settings = themeJson.settings ?? {};
 	const result: ThemeJson = {
@@ -261,6 +277,11 @@ export function themeJsonFromDesign(
 						spacing: padding.length > 0 && { padding: { top, right, bottom, left } },
 						typography: typography( byName.label, true ),
 					} ),
+				textInput: field,
+				select: field,
+				// The family only: `label` also matches checkbox sentences such as the
+				// comment form's consent line, which the label style's weight would bolden.
+				label: labelFont && { typography: { fontFamily: labelFont } },
 			} ),
 		},
 	};
@@ -275,6 +296,15 @@ export function themeJsonFromDesign(
 			plural( spacing.length, 'spacing step', 'spacing steps' ),
 		].join( ', ' ),
 	};
+}
+
+// A pill radius turns a textarea into a stadium that clips its text, so form
+// fields cap the button's radius at 1.5rem.
+function fieldRadius( radius: string ): string {
+	const [ , size, unit ] = radius.match( /^(\d*\.?\d+)(px|r?em)?$/ ) ?? [];
+	return size !== undefined && Number( size ) <= ( unit === 'px' ? 24 : 1.5 )
+		? radius
+		: `min(${ radius }, 1.5rem)`;
 }
 
 function luminance( color: string ): number {

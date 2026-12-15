@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { app } from 'electron';
-import { getLocaleData } from '@studio/common/lib/locale';
+import { getLocaleData } from '@studio/common/lib/locale-data';
 import { createI18n } from '@wordpress/i18n';
 import { vi } from 'vitest';
 import { getSupportedLocale } from 'src/lib/locale-node';

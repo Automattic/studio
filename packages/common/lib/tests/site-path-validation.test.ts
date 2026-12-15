@@ -20,7 +20,7 @@ describe( 'validateProposedSitePath', () => {
 
 	it( 'rejects paths already used by Studio', () => {
 		expect( validateProposedSitePath( availablePath, true ).error ).toBe(
-			'This folder is already associated with another Studio site. Choose a different site name or local folder.'
+			'Another WordPress Studio site already uses this folder. Choose a different site name or local folder.'
 		);
 	} );
 
@@ -40,7 +40,7 @@ describe( 'validateSelectedSitePath', () => {
 
 	it( 'uses the custom-path conflict message', () => {
 		expect( validateSelectedSitePath( selectedPath, true ).error ).toBe(
-			'This folder is already associated with another Studio site. Choose a different local folder.'
+			'Another WordPress Studio site already uses this folder. Choose a different local folder.'
 		);
 	} );
 

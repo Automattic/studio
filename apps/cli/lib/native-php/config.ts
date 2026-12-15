@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import { rootCertificates } from 'node:tls';
 import os from 'os';
 import path from 'path';
@@ -133,11 +134,28 @@ const CA_BUNDLE_FILENAME = 'ca-bundle.crt';
 // `C:\Users\José` it loses php.ini or every extension. The directory's 8.3
 // short name is ASCII.
 function getPhpBinaryDir( phpVersion: SupportedPHPVersion ): string {
-	const binaryDir = path.dirname( getPhpBinaryPath( phpVersion ) );
-	if ( process.platform !== 'win32' || isAscii( binaryDir ) ) {
-		return binaryDir;
+	const binaryDir = resolveSymlinks( path.dirname( getPhpBinaryPath( phpVersion ) ) );
+	return getPhpReadablePath( binaryDir ) ?? binaryDir;
+}
+
+// A form of `dir` that Windows PHP can open, if there is one.
+export function getPhpReadablePath( dir: string ): string | undefined {
+	if ( process.platform !== 'win32' || isAscii( dir ) ) {
+		return dir;
 	}
-	return getWindowsShortPath( binaryDir );
+	const shortPath = getWindowsShortPath( dir );
+	return isAscii( shortPath ) ? shortPath : undefined;
+}
+
+// php.ini holds absolute paths, so it must name the real directory: a php-bin reached
+// through a link (the CLI e2e harness links the real one into a temporary config
+// directory) would otherwise be left pointing at a path that is later deleted.
+function resolveSymlinks( dir: string ): string {
+	try {
+		return fs.realpathSync( dir );
+	} catch {
+		return dir;
+	}
 }
 
 function getExtensionDir( phpVersion: SupportedPHPVersion ): string {
@@ -171,7 +189,7 @@ function getWindowsShortPath( longPath: string ): string {
 // and double-quotes are backslash-escaped. Using one replace() call avoids any
 // ordering ambiguity — there is no intermediate state where a newly introduced
 // backslash could interact with a not-yet-processed double-quote.
-function toPhpIniPath( filePath: string ): string {
+export function toPhpIniPath( filePath: string ): string {
 	return filePath.replace( /[\\"]/g, ( char ) => ( char === '\\' ? '/' : '\\"' ) );
 }
 
@@ -193,8 +211,13 @@ export function getNativePhpIniContents( phpVersion: SupportedPHPVersion ): stri
 		'max_execution_time=0',
 		'post_max_size=2G',
 		'upload_max_filesize=2G',
+		'max_input_vars=10000',
 		'display_errors=1',
 		'display_startup_errors=1',
+		// Imagick sleeps 1 ms ten times as each PHP process exits, to let OpenMP threads
+		// finish. Our ImageMagick builds have no OpenMP, so the sleep only delays the
+		// exit: about 60 ms per process on macOS.
+		'imagick.shutdown_sleep_count=0',
 		`opcache.cache_id="studio-php${ phpVersion }"`,
 		`openssl.cafile="${ caBundlePath }"`,
 		`curl.cainfo="${ caBundlePath }"`,
@@ -220,15 +243,30 @@ export function getNativePhpIniContents( phpVersion: SupportedPHPVersion ): stri
 // of the bundled binary — parent or child — loads the same config. Writes go
 // through `atomically` so concurrent Studio processes (e.g. a CLI invocation
 // while the daemon is already running) can't expose PHP to a half-written
-// config.
+// config. A file that already has the right contents is left alone: every
+// `studio wp` call gets here, and a rewrite fails where the directory can't be
+// written to at that moment (an agent's sandbox, antivirus holding the folder).
 export async function ensureNativePhpIniFiles( phpVersion: SupportedPHPVersion ): Promise< void > {
 	const binDir = getPhpBinaryDir( phpVersion );
-	await writeFile( path.join( binDir, CA_BUNDLE_FILENAME ), rootCertificates.join( os.EOL ), {
-		encoding: 'utf8',
-	} );
-	await writeFile( getNativePhpIniPath( phpVersion ), getNativePhpIniContents( phpVersion ), {
-		encoding: 'utf8',
-	} );
+	await writeFileIfChanged(
+		path.join( binDir, CA_BUNDLE_FILENAME ),
+		rootCertificates.join( os.EOL )
+	);
+	await writeFileIfChanged(
+		getNativePhpIniPath( phpVersion ),
+		getNativePhpIniContents( phpVersion )
+	);
+}
+
+async function writeFileIfChanged( filePath: string, contents: string ): Promise< void > {
+	try {
+		if ( ( await fs.promises.readFile( filePath, 'utf8' ) ) === contents ) {
+			return;
+		}
+	} catch {
+		// Missing or unreadable: write it.
+	}
+	await writeFile( filePath, contents, { encoding: 'utf8' } );
 }
 
 function getXdebugFilename(): string {
@@ -242,8 +280,10 @@ function getXdebugFilename(): string {
 // absorb those failures (#3343) is no longer needed. That cache wrote ~550 files
 // into a fresh temp directory on every site start, and Defender scanned each one.
 // The counter keeps a respawned worker off a segment its predecessor may still hold.
-// One-shot PHP runs with opcache.enable_cli=0, so it needs neither. Other platforms
-// have no shared segment between processes, so they keep the php.ini cache_id.
+// One-shot PHP runs with opcache.enable_cli=0, and one-shot WP-CLI with
+// opcache.file_cache_only=1 (see wp-cli-php-ini.ts), so neither attaches a
+// segment. Other platforms have no shared segment between processes, so they
+// keep the php.ini cache_id.
 let opcacheSegmentCount = 0;
 
 function getOpcacheArgs( workerIndex: number | undefined ): string[] {
@@ -256,7 +296,6 @@ function getOpcacheArgs( workerIndex: number | undefined ): string[] {
 }
 
 type DefaultPhpArgsOptions = {
-	openBasedir?: string[];
 	disallowRiskyFunctions?: boolean;
 	enableXdebug?: boolean;
 	autoPrependFile?: string;
@@ -268,7 +307,6 @@ type DefaultPhpArgsOptions = {
 export function getDefaultPhpArgs(
 	phpVersion: SupportedPHPVersion,
 	{
-		openBasedir = [],
 		disallowRiskyFunctions = false,
 		enableXdebug = false,
 		autoPrependFile,
@@ -304,9 +342,10 @@ export function getDefaultPhpArgs(
 		);
 	}
 
-	if ( openBasedir.length ) {
-		args.push( '-d', `open_basedir="${ openBasedir.join( path.delimiter ) }"` );
-	}
+	// open_basedir is deliberately not set here: php-src turns the realpath cache
+	// off for the whole process when open_basedir is set at startup. Site
+	// directory workers set it per request with ini_set() instead, from the
+	// prepend that writeSiteUrlPrependFile generates.
 
 	if ( disallowRiskyFunctions ) {
 		args.push( '-d', `disable_functions=${ PHP_DEFAULT_DISABLED_FUNCTIONS.join( ',' ) }` );

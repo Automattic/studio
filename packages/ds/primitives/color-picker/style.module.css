@@ -1,0 +1,78 @@
+@layer ui {
+	.swatchButton {
+		position: relative;
+	}
+
+	.swatch {
+		composes: imageOutline from '../../theme/recipes.module.css';
+		position: relative;
+		flex: none;
+		width: var( --control-size-compact );
+		height: var( --control-size-compact );
+		border-radius: inherit;
+	}
+
+	.swatchButton > svg {
+		position: absolute;
+		pointer-events: none;
+		opacity: 0;
+	}
+
+	.swatchButton:enabled:is( :hover, :focus-visible ) > svg {
+		opacity: 1;
+	}
+
+	.picker {
+		composes: padded from '../surface/style.module.css';
+		display: flex;
+		flex-direction: column;
+		gap: var( --space-1_5 );
+		width: 192px;
+		max-width: var( --available-width );
+	}
+
+	.area {
+		composes: imageOutline from '../../theme/recipes.module.css';
+		position: relative;
+		width: 100%;
+		height: 160px;
+		border-radius: var( --radius-menu-row );
+		touch-action: none;
+		forced-color-adjust: none;
+	}
+
+	.thumb {
+		composes: control from '../focus.module.css';
+		--control-focus-offset: var( --focus-gap );
+
+		z-index: 1;
+		width: 20px;
+		height: 20px;
+		border: 2px solid var( --accent-foreground );
+		border-radius: var( --radius-full );
+		box-shadow:
+			0 0 0 1px var( --border ),
+			var( --shadow-raised );
+		outline: none;
+	}
+
+	.hueTrack {
+		composes: imageOutline from '../../theme/recipes.module.css';
+		position: relative;
+		height: 12px;
+		margin-block: var( --space-1_5 );
+		border-radius: var( --radius-full );
+		touch-action: none;
+		forced-color-adjust: none;
+	}
+
+	.hueTrack::before {
+		position: absolute;
+		inset: -6px 0;
+		content: '';
+	}
+
+	.hueTrack .thumb {
+		top: 50%;
+	}
+}

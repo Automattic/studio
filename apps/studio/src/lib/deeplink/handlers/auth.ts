@@ -1,8 +1,8 @@
 import { dialog } from 'electron';
 import * as Sentry from '@sentry/electron/main';
 import { connectProvider } from '@studio/common/lib/ai-settings';
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import { getAuthFailureReason, getAuthTracksProps } from '@studio/common/lib/auth-tracks';
-import { readAuthToken } from '@studio/common/lib/shared-config';
 import { getProviderServices } from '@studio/providers/services';
 import { __ } from '@wordpress/i18n';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
@@ -24,6 +24,11 @@ export async function handleAuthDeeplink( urlObject: URL ): Promise< void > {
 			urlObject.searchParams.get( 'state' ) ??
 			undefined
 	);
+	// Any page can open a wp-studio:// link, so accept only the answer to a sign-in this app started.
+	if ( ! context ) {
+		console.warn( 'Ignoring a sign-in link that does not match a sign-in started in Studio' );
+		return;
+	}
 	const authProps = getAuthTracksProps( context );
 
 	try {

@@ -4,10 +4,13 @@ import {
 	type AiModelId,
 	type ProviderId,
 } from '@studio/providers';
+import { denyPrompts } from 'cli/ai/deny-prompts';
 import { emitEvent, type TurnCompletedStatus } from 'cli/ai/json-events';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
+import { formatUsageNoticeLines } from 'cli/lib/usage-notice';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { AskUserQuestion, SiteInfo } from '@studio/agent/node';
+import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
 
 export interface AiOutputAdapter {
 	currentProvider: ProviderId;
@@ -15,11 +18,13 @@ export interface AiOutputAdapter {
 	activeSite: SiteInfo | null;
 	onSiteSelected: ( ( site: SiteInfo ) => void ) | null;
 	onInterrupt: ( () => void ) | null;
+	onSteer?: ( ( id: string, payload: StudioAiSessionInputPayload ) => Promise< boolean > ) | null;
 
 	start(): void;
 	stop(): void;
 	showWelcome(): void;
 	showTosNotice(): void;
+	showUsageNotice(): void;
 	showOnboarding(): void;
 	showCapabilities(): void;
 	showSuccess( message: string ): void;
@@ -47,7 +52,8 @@ export class JsonAdapter implements AiOutputAdapter {
 	activeSite: SiteInfo | null = null;
 	onSiteSelected: ( ( site: SiteInfo ) => void ) | null = null;
 	onInterrupt: ( () => void ) | null = null;
-	onBeforeExit: ( () => Promise< void > ) | null = null;
+	onSteer: ( ( id: string, payload: StudioAiSessionInputPayload ) => Promise< boolean > ) | null =
+		null;
 	permissionResponse: Record< string, string > | null = null;
 
 	private ipcMessageListener: ( ( message: unknown ) => void ) | null = null;
@@ -61,6 +67,28 @@ export class JsonAdapter implements AiOutputAdapter {
 			return;
 		}
 		this.ipcMessageListener = ( message ) => {
+			if (
+				message &&
+				typeof message === 'object' &&
+				'type' in message &&
+				message.type === 'steer'
+			) {
+				const { id, payload } = message as { id?: string; payload?: StudioAiSessionInputPayload };
+				if ( typeof id === 'string' && typeof payload?.prompt === 'string' ) {
+					void ( this.onSteer?.( id, payload ) ?? Promise.resolve( false ) )
+						.catch( () => false )
+						.then( ( delivered ) => {
+							if ( ! delivered )
+								emitEvent( {
+									type: 'steer.result',
+									timestamp: new Date().toISOString(),
+									id,
+									delivered: false,
+								} );
+						} );
+				}
+				return;
+			}
 			if (
 				message &&
 				typeof message === 'object' &&
@@ -87,6 +115,10 @@ export class JsonAdapter implements AiOutputAdapter {
 		// Plain stderr keeps the NDJSON stdout stream clean; the caller already
 		// gates on IPC mode, where the desktop app shows its own disclaimer.
 		process.stderr.write( '\n' + formatTosNoticeLines().join( '\n' ) + '\n\n' );
+	}
+
+	showUsageNotice(): void {
+		process.stderr.write( '\n' + formatUsageNoticeLines().join( '\n' ) + '\n\n' );
 	}
 
 	showOnboarding(): void {
@@ -181,13 +213,13 @@ export class JsonAdapter implements AiOutputAdapter {
 				question: q.question,
 				options: q.options,
 				multiSelect: q.multiSelect,
+				...( q.confirmation ? { confirmation: q.confirmation } : {} ),
 			} ) ),
 		} );
 
-		// When forked from the Studio main process, wait for answers to come
-		// back over the Node IPC channel. For standalone CLI `--json` use
-		// (piped through a shell) there's no parent, so fall back to the
-		// original "emit paused turn and halt" behavior.
+		// When forked from a Studio app, wait for answers to come back over the Node IPC
+		// channel. A standalone `--json` run (piped through a shell) has no one to answer,
+		// so the question is declined and the turn goes on.
 		if ( typeof process.send === 'function' ) {
 			return new Promise< Record< string, string > >( ( resolve ) => {
 				const onMessage = ( message: unknown ) => {
@@ -205,10 +237,12 @@ export class JsonAdapter implements AiOutputAdapter {
 			} );
 		}
 
-		this.emitTurnCompleted( 'paused', this.activeSessionId );
-		await this.onBeforeExit?.();
-		process.exitCode = 0;
-		return new Promise< Record< string, string > >( () => {} );
+		return denyPrompts( questions );
+	}
+
+	// No app is attached to answer what the agent asks, and no answer was passed in.
+	get unattended(): boolean {
+		return ! this.permissionResponse && typeof process.send !== 'function';
 	}
 
 	openActiveSiteInBrowser(): Promise< boolean > {

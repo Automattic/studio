@@ -2,12 +2,17 @@ import { app, autoUpdater, clipboard, dialog } from 'electron';
 import * as Sentry from '@sentry/electron/main';
 import { isDevRelease } from '@studio/common/lib/dev-release';
 import { sprintf, __ } from '@wordpress/i18n';
-import { AUTO_UPDATE_INTERVAL_MS, NIGHTLY_UPDATE_TTL_MS } from 'src/constants';
+import {
+	AUTO_UPDATE_INTERVAL_MS,
+	NIGHTLY_UPDATE_TTL_MS,
+	NO_OUTPUT_UPDATE_RETRY_MS,
+} from 'src/constants';
 import { sendIpcEventToRenderer, type AppUpdateStatus } from 'src/ipc-utils';
+import { isDataSavingNetwork } from 'src/lib/data-saving-network';
 import { removeStaleShipItTempDirs } from 'src/lib/macos-update-install';
 import { shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
 import { getExistingMainWindow } from 'src/main-window';
-import { loadUserData, updateAppdata } from 'src/storage/user-data';
+import { readDesktopState, updateDesktopState } from 'src/storage/desktop-state';
 import type { IpcMainInvokeEvent } from 'electron';
 
 type UpdpaterState =
@@ -23,6 +28,8 @@ let downloadedVersion: string | null = null;
 // Target version for an in-flight download. Electron's autoUpdater doesn't name it until
 // `update-downloaded`, so it's fetched from the feed separately and may stay null.
 let availableVersion: string | null = null;
+// An update the feed offers but that waits for the user's click, because the network saves data.
+let updateAwaitsDownload = false;
 let lastError: { reason: 'read-only-volume' | 'generic'; detail?: string } | null = null;
 // Which feed the updater is pointed at, so follow-up lookups query the same channel.
 let activeChannel: 'nightly' | undefined;
@@ -30,6 +37,10 @@ let activeChannel: 'nightly' | undefined;
 let timeout: NodeJS.Timeout | null = null;
 
 let showManualCheckDialogs = false;
+
+// One quick retry per run of no-output failures, so a machine that keeps hitting the race falls
+// back to hourly checks.
+let retriedSoonAfterNoOutput = false;
 
 const shouldPoll = process.env.NODE_ENV === 'production' && app.isPackaged;
 
@@ -73,8 +84,11 @@ const MAC_NETWORK_ERROR_CODES = [ -1001, -1003, -1004, -1005, -1009 ];
 /**
  * Errors that a later check may not hit, so they're retried rather than reported. On Windows
  * Squirrel's messages are localized, but the exception and frame names they include aren't.
+ * Electron reads Update.exe's output when the process exits rather than when its output closes,
+ * so while the main process is busy, as at launch, it can find no output yet: "Invalid result:",
+ * or, when Update.exe fails, "Command failed: <exit code>" with none of the reason it printed.
  */
-function classifyTransientUpdateError( err: Error ): 'lock' | 'network' | null {
+function classifyTransientUpdateError( err: Error ): 'lock' | 'network' | 'no-output' | null {
 	if ( process.platform === 'darwin' ) {
 		const code = 'code' in err ? err.code : undefined;
 		return typeof code === 'number' && MAC_NETWORK_ERROR_CODES.includes( code ) ? 'network' : null;
@@ -88,10 +102,14 @@ function classifyTransientUpdateError( err: Error ): 'lock' | 'network' | null {
 	if ( /System\.Net\.(WebException|Sockets)/.test( err.message ) ) {
 		return 'network';
 	}
+	const message = err.message.trim();
+	if ( message === 'Invalid result:' || /^Command failed: \S+$/.test( message ) ) {
+		return 'no-output';
+	}
 	return null;
 }
 
-export function setupUpdates() {
+export function setupUpdates( { onUpdateReady }: { onUpdateReady?: () => void } = {} ) {
 	if ( process.env.E2E ) {
 		console.log( 'Skipping update server setup in E2E tests' );
 		updaterState = 'done';
@@ -132,10 +150,11 @@ export function setupUpdates() {
 		updaterState = 'downloading';
 		lastError = null;
 		availableVersion = null;
+		updateAwaitsDownload = false;
 		emitAppUpdateStatus();
 
 		if ( isDevRelease( app.getVersion() ) ) {
-			await updateAppdata( { lastNightlyUpdateCheck: Date.now() } );
+			await updateDesktopState( { lastNightlyUpdateCheck: Date.now() } );
 		}
 
 		// Before the notice, so the dialog can name the version it's downloading.
@@ -154,7 +173,9 @@ export function setupUpdates() {
 		}
 
 		availableVersion = null;
+		updateAwaitsDownload = false;
 		lastError = null;
+		retriedSoonAfterNoOutput = false;
 
 		if ( ! shouldPoll ) {
 			updaterState = 'done';
@@ -163,7 +184,7 @@ export function setupUpdates() {
 		}
 
 		if ( isDevRelease( app.getVersion() ) ) {
-			await updateAppdata( { lastNightlyUpdateCheck: Date.now() } );
+			await updateDesktopState( { lastNightlyUpdateCheck: Date.now() } );
 		}
 
 		queueUpdateCheck();
@@ -173,10 +194,13 @@ export function setupUpdates() {
 	autoUpdater.on( 'error', ( err ) => {
 		const transientError = classifyTransientUpdateError( err );
 		if ( transientError ) {
-			queueUpdateCheck();
+			// The no-output race comes from a busy main process, so a check a minute later usually works.
+			const retrySoon = transientError === 'no-output' && ! retriedSoonAfterNoOutput;
+			retriedSoonAfterNoOutput ||= retrySoon;
+			queueUpdateCheck( retrySoon ? NO_OUTPUT_UPDATE_RETRY_MS : AUTO_UPDATE_INTERVAL_MS );
 			lastError =
 				transientError === 'network'
-					? { reason: 'generic', detail: __( 'Check your internet connection and try again.' ) }
+					? { reason: 'generic', detail: __( 'Check your internet connection.' ) }
 					: null;
 			emitAppUpdateStatus();
 			return;
@@ -204,6 +228,7 @@ export function setupUpdates() {
 		downloadedVersion = typeof releaseName === 'string' ? releaseName : null;
 		console.log( 'Update has been downloaded', { version: downloadedVersion } );
 		emitAppUpdateStatus();
+		onUpdateReady?.();
 	} );
 
 	if ( ! shouldPoll ) {
@@ -228,7 +253,7 @@ export function setupUpdates() {
 		// For nightly builds, respect a 24-hour TTL to avoid checking on every launch.
 		// If the TTL hasn't elapsed, schedule the next check for the remaining time.
 		void ( async () => {
-			const userData = await loadUserData();
+			const userData = await readDesktopState();
 			const lastCheck = userData.lastNightlyUpdateCheck ?? 0;
 			const elapsed = Date.now() - lastCheck;
 			if ( elapsed < NIGHTLY_UPDATE_TTL_MS ) {
@@ -239,18 +264,18 @@ export function setupUpdates() {
 				updaterState = 'polling';
 				timeout = setTimeout( () => {
 					console.log( `Automatically checking for nightly update: ${ autoUpdater.getFeedURL() }` );
-					autoUpdater.checkForUpdates();
+					void checkForUpdatesAutomatically();
 				}, remaining );
 				return;
 			}
 			console.log( `Checking for nightly update on app launch: ${ autoUpdater.getFeedURL() }` );
-			autoUpdater.checkForUpdates();
+			void checkForUpdatesAutomatically();
 		} )();
 		return;
 	}
 
 	console.log( `Checking for update on app launch: ${ autoUpdater.getFeedURL() }` );
-	autoUpdater.checkForUpdates();
+	void checkForUpdatesAutomatically();
 }
 
 export async function manualCheckForUpdates() {
@@ -301,12 +326,38 @@ export function isUpdateReadyToInstall() {
 	return updaterState === 'waiting-for-restart';
 }
 
-function queueUpdateCheck() {
+/**
+ * `autoUpdater.checkForUpdates()` downloads whatever it finds, so on a network that saves data
+ * this only asks the feed, and leaves the download to the user's click.
+ */
+async function checkForUpdatesAutomatically() {
+	const stateAtStart = updaterState;
+	if ( ! ( await isDataSavingNetwork() ) ) {
+		if ( updaterState === stateAtStart ) {
+			autoUpdater.checkForUpdates();
+		}
+		return;
+	}
+
+	console.log( 'The network saves data: checking for an update without downloading it' );
+	const update = await fetchFeedUpdate( { channel: activeChannel } );
+	// A check the user started in the meantime takes over.
+	if ( updaterState !== stateAtStart ) {
+		return;
+	}
+	updateAwaitsDownload = update.available;
+	availableVersion = update.version;
+	lastError = null;
+	queueUpdateCheck();
+	emitAppUpdateStatus();
+}
+
+function queueUpdateCheck( delayMs = AUTO_UPDATE_INTERVAL_MS ) {
 	updaterState = 'polling';
 	timeout = setTimeout( () => {
 		console.log( `Automatically checking for update: ${ autoUpdater.getFeedURL() }` );
-		autoUpdater.checkForUpdates();
-	}, AUTO_UPDATE_INTERVAL_MS );
+		void checkForUpdatesAutomatically();
+	}, delayMs );
 }
 
 async function showUpdateUnavailableNotice() {
@@ -457,7 +508,7 @@ async function showReadOnlyVolumeError( err: Error ) {
 	let detailPath = '';
 	if ( isAppRunningFromDMG() ) {
 		detailMessage = __(
-			'WordPress Studio can only update automatically from the Applications folder. Please move WordPress Studio to Applications and try again.'
+			'Move WordPress Studio to the Applications folder to enable automatic updates.'
 		);
 		detailPath = sprintf(
 			__( 'WordPress Studio is running from a disk image at: %s' ),
@@ -465,12 +516,12 @@ async function showReadOnlyVolumeError( err: Error ) {
 		);
 	} else if ( ! app.isInApplicationsFolder() ) {
 		detailMessage = __(
-			'WordPress Studio can only update automatically from the Applications folder. Please move WordPress Studio to Applications and try again.'
+			'Move WordPress Studio to the Applications folder to enable automatic updates.'
 		);
 		detailPath = sprintf( __( 'WordPress Studio is running from: %s' ), app.getPath( 'exe' ) );
 	} else {
 		detailMessage = __(
-			'WordPress Studio can only update from the writable Applications folder. Please check write permissions and try again.'
+			'Check that you have write permission for WordPress Studio in the Applications folder.'
 		);
 		detailPath = sprintf( __( 'WordPress Studio is running from: %s' ), app.getPath( 'exe' ) );
 
@@ -497,7 +548,9 @@ function buildAppUpdateStatus(): AppUpdateStatus {
 		case 'waiting-for-restart':
 			return { state: 'ready', currentVersion, newVersion: downloadedVersion ?? availableVersion };
 		default:
-			return { state: 'idle', currentVersion };
+			return updateAwaitsDownload
+				? { state: 'available', currentVersion, newVersion: availableVersion }
+				: { state: 'idle', currentVersion };
 	}
 }
 
@@ -517,17 +570,25 @@ function emitAppUpdateStatus( { requested }: { requested?: boolean } = {} ): voi
 async function fetchAvailableVersion( { channel }: { channel?: 'nightly' } = {} ): Promise<
 	string | null
 > {
+	return ( await fetchFeedUpdate( { channel } ) ).version;
+}
+
+/** Asks the feed whether it offers an update, which it answers with 204 when it doesn't. */
+async function fetchFeedUpdate( { channel }: { channel?: 'nightly' } = {} ): Promise< {
+	available: boolean;
+	version: string | null;
+} > {
 	try {
 		const response = await fetch( buildUpdateFeedUrl( { channel } ) );
-		if ( ! response.ok ) {
-			return null;
+		if ( response.status !== 200 ) {
+			return { available: false, version: null };
 		}
 		// Shapes differ by platform: Linux gets `{ version, downloadUrl }`, while macOS and
 		// Windows get Squirrel's `{ url }`, whose path carries the version as a `v1.2.3` segment.
 		const data = ( await response.json() ) as { version?: string; url?: string };
-		return data?.version ?? versionFromUpdateUrl( data?.url ) ?? null;
+		return { available: true, version: data?.version ?? versionFromUpdateUrl( data?.url ) ?? null };
 	} catch {
-		return null;
+		return { available: false, version: null };
 	}
 }
 

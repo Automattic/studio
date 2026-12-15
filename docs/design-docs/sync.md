@@ -16,7 +16,7 @@ WordPress Studio Sync enables developers to pull a live site down for local deve
 - **Staging site**: A staging site hosted on WordPress.com or a Pressable site with the environment type set to `staging`. WordPress.com staging sites can sync with production sites and vice versa. However, that is a different feature managed entirely in the WordPress.com Hosting Features web interface.
 - **Production site**: A production site hosted on WordPress.com or a Pressable site with the environment type set to `production`.
 - **Jetpack Backup**: A feature of WordPress.com that allows users to back up their sites and serves as the format used to share site data for the sync feature.
-- **Sync connection**: A Sync connection is a relationship between a local machine and a remote site. That information lives in `shared.json` under `connectedWpcomSites`, keyed by user id, and is read/written through `packages/common/lib/connected-sites.ts` so both Studio and the Studio CLI can update it.
+- **Sync connection**: A Sync connection is a relationship between a local machine and a remote site. That information lives on the local site's record in `config.json` (`connections`, each with the WordPress.com user it belongs to), and is read/written through `packages/common/lib/remote-sites.ts` so both Studio and the Studio CLI can update it. Deleting the local site removes its connections with it.
 
 ### Backup format
 
@@ -24,7 +24,7 @@ The backup format is a tar.gz file that contains the site data. It follows the f
 
 - `wp-content/` folder
 - `sql/` folder with a `.sql` file for each database table
-- `wp-config.php` file (on push, without the local-only constants Studio writes, like `WP_ENVIRONMENT_TYPE` and `WP_DEBUG`)
+- `wp-config.php` file (pull only: a push leaves the host's `wp-config.php` as it is)
 - `meta.json` file
 
 Folders in the archive are optional. If any are missing, they will simply be ignored, allowing for partial syncs. The Jetpack backup process is non-destructive: existing files will not be deleted.
@@ -75,15 +75,13 @@ By default, all files and the database are pre-selected. Users can customize the
 
 See the Pull section for more details on the available options.
 
-When the user initiates the **Push**, Studio creates a backup archive containing only the files and database the user has selected. Studio then uploads this backup to the WPcom API, which restores the selected components on the remote site. The process is non-destructive: existing files and data not included in the backup are left unchanged.
-
-The backend will send a success email after the push finishes, telling the user it's complete and which options were synchronized.
+When the user initiates the **Push**, Studio creates a backup archive containing only the files and database the user has selected. Studio then applies it to the site over SSH, as it does for any SSH site (`ssh-sites.md`, WordPress.com sites), with a key WordPress.com gives the site for that push. The process is non-destructive: existing files and data not included in the backup are left unchanged. Pressable sites have no such key, and WordPress.com refuses one to a plan without SSH (the eCommerce and Personal trials), so for those Studio uploads the archive to the WPcom API, which restores the selected components through Jetpack Backup.
 
 ## Limitations
 
 Currently, Studio Sync does not support selective syncing of specific site elements, such as syncing only a single plugin, specific folder, or table. All sync operations involve the entire site, including the full database and wp-content files.
 
-The limit for Jetpack Backup when pushing is 5GB.
+An archive pushed to WordPress.com, or published as a preview site, can be up to 5GB.
 
 ## Selective Sync Pull
 

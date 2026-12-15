@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
+import type { SiteLink } from '../../types';
 
 // Whether a WordPress.com site can sync with a local site, and why not.
 export const syncSupportValues = [
@@ -22,15 +23,32 @@ export const syncSiteSchema = z.object( {
 	url: z.string(),
 	isStaging: z.boolean(),
 	isPressable: z.boolean(),
+	// A WordPress.com site on Atomic, with SSH and WP-CLI: Business and Commerce plans.
+	hostingFeatures: z.boolean().optional(),
 	environmentType: z.string().nullable().optional(),
 	syncSupport: z.enum( syncSupportValues ),
 	lastPullTimestamp: z.string().nullable(),
 	lastPushTimestamp: z.string().nullable(),
 	wpVersion: z.string().optional(),
 	planName: z.string().optional(),
+	hasPaidPlan: z.boolean().optional(),
 	pushNeedsUpgrade: z.boolean().optional(),
 	createdAt: z.string().optional(),
 	launchAfterPush: z.boolean().optional(),
+	localVersionId: z.string().nullable().optional(),
+	launchStatus: z.string().optional(),
+	visibility: z.enum( [ 'private', 'coming-soon', 'public' ] ).optional(),
+	agents: z
+		.array(
+			z.object( {
+				id: z.string(),
+				name: z.string(),
+				icon: z.string().optional(),
+				models: z.array( z.object( { id: z.string(), name: z.string() } ) ).optional(),
+				defaultModel: z.string().optional(),
+			} )
+		)
+		.optional(),
 } );
 
 export type SyncSite = z.infer< typeof syncSiteSchema >;
@@ -55,8 +73,7 @@ export type PushSyncOptions = {
 };
 /**
  * What a pull includes. By default, all files and the database. A pick of files is sent both as
- * Backup node ids for the Jetpack Backup pull and as paths for the Reprint pull
- * (`STUDIO_ENABLE_PULL_REPRINT`).
+ * Backup node ids for the Jetpack Backup pull and as paths for the Reprint pull.
  */
 export type PullSyncOptions = {
 	optionsToSync?: SyncOption[];
@@ -87,14 +104,18 @@ export function withWpcomDetails< Connection extends SyncSite >(
 			// A site gone from WordPress.com keeps the name and URL it was connected under.
 			...connection,
 			...site,
+			url: site && URL.canParse( site.url ) ? site.url : connection.url,
 			localSiteId,
 			syncSupport,
 			lastPullTimestamp,
 			lastPushTimestamp,
 			launchAfterPush: connection.launchAfterPush,
+			localVersionId: connection.localVersionId,
 		};
 	} );
 }
+
+const publishingNeedsUpgrade = () => __( 'Publishing requires a supported plan.' );
 
 // Why a site can't be published to or pulled from, from what WordPress.com says about it.
 export function wpcomSiteIssue( site: SyncSite, direction: 'push' | 'pull' ): string | null {
@@ -104,17 +125,31 @@ export function wpcomSiteIssue( site: SyncSite, direction: 'push' | 'pull' ): st
 		case 'missing-permissions':
 			return __( 'You need administrator access to publish or pull changes.' );
 		case 'needs-upgrade':
-			return __(
-				'This website needs a hosting plan that supports publishing from WordPress Studio.'
-			);
+			if ( direction === 'pull' )
+				return __(
+					'This website needs a hosting plan that supports pulling into WordPress Studio.'
+				);
+			return publishingNeedsUpgrade();
 		case 'needs-transfer':
-			return __( 'Finish activating hosting on WordPress.com before publishing.' );
+			return direction === 'pull'
+				? __( 'Pulling needs hosting features.' )
+				: __( 'Publishing needs hosting features.' );
 		case 'unsupported':
 			return __( 'Publishing and pulling require a supported WordPress.com or Pressable website.' );
 		default:
-			return direction === 'push' && site.pushNeedsUpgrade
-				? __( 'This website needs a hosting plan that supports publishing from WordPress Studio.' )
-				: null;
+			return direction === 'push' && site.pushNeedsUpgrade ? publishingNeedsUpgrade() : null;
+	}
+}
+
+export function wpcomSiteIssueAction( site: SyncSite ): SiteLink | undefined {
+	switch ( site.syncSupport ) {
+		case 'needs-transfer':
+			return {
+				title: __( 'Activate on WordPress.com' ),
+				url: `https://wordpress.com/hosting-features/${ site.id }`,
+			};
+		case 'needs-upgrade':
+			return { title: __( 'View plans' ), url: `https://wordpress.com/plans/${ site.id }` };
 	}
 }
 
@@ -142,29 +177,46 @@ export function wpcomPushWarning( site: SyncSite, local: { multisite?: boolean }
 		: null;
 }
 
-// What WordPress.com says about a site, and its pages there. Pressable sites are managed on
-// Pressable, so WordPress.com has no pages for them.
-export function describeWpcomSite( site: SyncSite ): {
-	details: { title: string; value: string }[];
-	links: { title: string; url: string }[];
-} {
-	const details = [ { title: __( 'Environment' ), value: wpcomEnvironmentLabel( site ) } ];
-	let hostname: string | undefined;
-	try {
-		hostname = site.isPressable ? undefined : new URL( site.url ).hostname;
-	} catch {
-		hostname = undefined;
-	}
-	if ( ! hostname ) {
-		return { details, links: [] };
-	}
-	const dashboard = `https://my.wordpress.com/sites/${ hostname }`;
+export function describeWpcomSite( site: SyncSite ) {
 	return {
-		details,
-		links: [
-			{ title: __( 'Domains' ), url: `${ dashboard }/domains` },
-			{ title: __( 'Backups' ), url: `https://wordpress.com/backup/${ hostname }` },
-			{ title: __( 'Manage on WordPress.com' ), url: dashboard },
-		],
+		details: [ { title: __( 'Environment' ), value: wpcomEnvironmentLabel( site ) } ],
+		links: wpcomSiteLinks( site ),
 	};
+}
+
+export function wpcomSiteDashboard( site: Pick< SyncSite, 'url' | 'isPressable' > ) {
+	if ( site.isPressable || ! URL.canParse( site.url ) ) return undefined;
+	const hostname = new URL( site.url ).hostname;
+	if ( ! hostname ) return undefined;
+	return { hostname, url: `https://my.wordpress.com/sites/${ hostname }` };
+}
+
+function wpcomSiteLinks( site: SyncSite ): SiteLink[] {
+	const dashboard = wpcomSiteDashboard( site );
+	if ( ! dashboard ) return [];
+	return [
+		{ title: __( 'Manage on WordPress.com' ), url: dashboard.url },
+		{ title: __( 'Manage domains' ), url: `${ dashboard.url }/domains` },
+		{ title: __( 'View backups' ), url: `https://wordpress.com/backup/${ dashboard.hostname }` },
+	];
+}
+
+export function wpcomVisibilityLink( site: SyncSite ): SiteLink | undefined {
+	return site.isPressable || ! URL.canParse( site.url )
+		? undefined
+		: {
+				title: __( 'Manage on WordPress.com' ),
+				url: new URL( 'wp-admin/admin.php?page=jetpack_modules', site.url.replace( /\/?$/, '/' ) )
+					.href,
+		  };
+}
+
+// Where the site's paid plan is managed; undefined without one.
+export function wpcomPlanUrl( site: SyncSite, purchaseId?: number | null ): string | undefined {
+	if ( site.hasPaidPlan !== true || site.isPressable || ! URL.canParse( site.url ) )
+		return undefined;
+	const hostname = new URL( site.url ).hostname;
+	return purchaseId
+		? `https://wordpress.com/purchases/subscriptions/${ hostname }/${ purchaseId }`
+		: `https://wordpress.com/plans/my-plan/${ hostname }`;
 }

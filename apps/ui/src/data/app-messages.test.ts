@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	dismissToast,
+	finishToastExit,
 	getQueuedToastCount,
 	getVisibleToasts,
 	notifyRendererMounted,
@@ -11,11 +12,13 @@ import {
 	runNoticeAction,
 	showToast,
 	toast,
-	TOAST_EXIT_MS,
 } from './app-messages';
 
 const titles = () => getVisibleToasts().map( ( item ) => item.title );
-const settleExit = () => vi.advanceTimersByTime( TOAST_EXIT_MS );
+const settleExit = () =>
+	getVisibleToasts()
+		.filter( ( item ) => item.leaving )
+		.forEach( ( item ) => finishToastExit( item.id ) );
 
 describe( 'app-messages', () => {
 	beforeEach( () => {
@@ -36,6 +39,26 @@ describe( 'app-messages', () => {
 		expect( getVisibleToasts()[ 0 ].leaving ).toBe( true );
 		settleExit();
 		expect( titles() ).toEqual( [] );
+	} );
+
+	it( 'gives a delayed notice its full visible duration', () => {
+		toast.success( 'Saved', { delayMs: 320, durationMs: 500 } );
+		vi.advanceTimersByTime( 319 );
+		expect( titles() ).toEqual( [] );
+		vi.advanceTimersByTime( 1 );
+		expect( titles() ).toEqual( [ 'Saved' ] );
+		vi.advanceTimersByTime( 499 );
+		expect( getVisibleToasts()[ 0 ].leaving ).toBeUndefined();
+		vi.advanceTimersByTime( 1 );
+		expect( getVisibleToasts()[ 0 ].leaving ).toBe( true );
+	} );
+
+	it( 'keeps a newer notice when it replaces a delayed one', () => {
+		const id = 'creation';
+		toast.success( 'Site created', { id, delayMs: 320 } );
+		toast.success( 'Chat ready', { id } );
+		vi.advanceTimersByTime( 320 );
+		expect( titles() ).toEqual( [ 'Chat ready' ] );
 	} );
 
 	it.each( [ 'error', 'warning' ] as const )( 'keeps %s until manually dismissed', ( intent ) => {
@@ -96,6 +119,17 @@ describe( 'app-messages', () => {
 		expect( titles() ).toEqual( [] );
 	} );
 
+	it( 'waits for the outgoing notification to finish before promoting the queue', () => {
+		for ( let i = 0; i < 3; i++ ) toast.info( `Notice ${ i }` );
+		toast.info( 'Last' );
+		const id = getVisibleToasts()[ 0 ].id;
+		dismissToast( id );
+		vi.advanceTimersByTime( 500 );
+		expect( getQueuedToastCount() ).toBe( 1 );
+		finishToastExit( id );
+		expect( titles() ).toEqual( [ 'Notice 1', 'Notice 2', 'Last' ] );
+	} );
+
 	it( 'promotes a queued confirmation immediately if replaced by a failure', () => {
 		for ( let i = 0; i < 3; i++ ) toast.info( `Notice ${ i }` );
 		toast.info( 'Checking', { id: 'check' } );
@@ -108,7 +142,7 @@ describe( 'app-messages', () => {
 		toast.error( 'Failed', { id: 'operation' } );
 		dismissToast( 'operation' );
 		toast.error( 'Failed again', { id: 'operation' } );
-		settleExit();
+		finishToastExit( 'operation' );
 		expect( titles() ).toEqual( [ 'Failed again' ] );
 	} );
 

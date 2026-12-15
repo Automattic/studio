@@ -35,15 +35,7 @@ function getViewTop( node: HTMLElement, element: HTMLElement ) {
 	return element.getBoundingClientRect().top - node.getBoundingClientRect().top;
 }
 
-/**
- * Scrolls the transcript like a log anchored on the user's prompts. A chat
- * opens at its last prompt (or its end, when that turn fits). A new prompt
- * moves near the top, with a spacer below it so it can, and its reply streams
- * in underneath; once the reply fills the view, the view follows it. Scrolling
- * away stops the following until the user returns to the latest message.
- * An opened chat holds its last prompt in place while late layout (images,
- * highlighted code) settles above it, until the user scrolls.
- */
+// Open at the latest prompt and follow new content while the reader is at the end.
 export function useAnchoredScroll( {
 	scrollNode,
 	sessionId,
@@ -57,12 +49,10 @@ export function useAnchoredScroll( {
 	// Holds the view still, e.g. while the agent waits on an answer.
 	paused: boolean;
 } ) {
-	const spacerRef = useRef< HTMLDivElement >( null );
 	const [ isScrolledAway, setIsScrolledAway ] = useState( false );
 	const stateRef = useRef( {
 		sessionId: '',
 		anchors: 0,
-		pinned: false,
 		following: true,
 		jumping: false,
 		holding: false,
@@ -72,23 +62,16 @@ export function useAnchoredScroll( {
 	} );
 
 	const settle = useCallback( () => {
-		const spacer = spacerRef.current;
-		if ( ! scrollNode || ! spacer ) {
+		if ( ! scrollNode ) {
 			return;
 		}
 		let state = stateRef.current;
 		const { count, last } = getLastAnchor( scrollNode );
-		const style = getComputedStyle( scrollNode );
-		const insetTop = parseFloat( style.paddingTop ) || 0;
-		const insetBottom = parseFloat( style.paddingBottom ) || 0;
-		const anchorOffset = () =>
-			getViewTop( scrollNode, last ) + scrollNode.scrollTop - insetTop - ANCHOR_PEEK_PX;
 
 		if ( state.sessionId !== sessionId ) {
 			state = stateRef.current = {
 				sessionId,
 				anchors: count,
-				pinned: false,
 				following: true,
 				jumping: false,
 				holding: !! last,
@@ -96,29 +79,20 @@ export function useAnchoredScroll( {
 				heldAt: 0,
 				lastTop: 0,
 			};
-			spacer.style.height = '0px';
 		}
-		if ( state.holding && last && count === state.anchors ) {
-			scrollTo( scrollNode, anchorOffset() );
+		const firstPrompt = state.anchors === 0 && count === 1;
+		state.holding = state.holding && count === state.anchors;
+		state.anchors = count;
+		if ( last && ( firstPrompt || state.holding ) ) {
+			const insetTop = parseFloat( getComputedStyle( scrollNode ).paddingTop ) || 0;
+			const anchorTop = getViewTop( scrollNode, last ) + scrollNode.scrollTop;
+			scrollTo( scrollNode, anchorTop - insetTop - ANCHOR_PEEK_PX );
 			state.heldTop = scrollNode.scrollTop;
 			state.heldAt = getViewTop( scrollNode, last );
 			const away = isScrolledAwayFromLatest( scrollNode );
 			state.following = ! away;
 			setIsScrolledAway( away );
 			return;
-		}
-		state.holding = false;
-
-		if ( count > state.anchors ) {
-			state.pinned = true;
-			state.following = true;
-			setIsScrolledAway( false );
-		}
-		state.anchors = count;
-		if ( state.pinned && last ) {
-			const tail = spacer.getBoundingClientRect().top - last.getBoundingClientRect().top;
-			const room = scrollNode.clientHeight - insetTop - insetBottom - ANCHOR_PEEK_PX;
-			spacer.style.height = `${ Math.max( 0, room - tail ) }px`;
 		}
 		if ( state.following && ! paused ) {
 			scrollTo( scrollNode, scrollNode.scrollHeight );
@@ -183,9 +157,7 @@ export function useAnchoredScroll( {
 		const observer = new ResizeObserver( () => settle() );
 		observer.observe( scrollNode );
 		for ( const child of Array.from( scrollNode.children ) ) {
-			if ( child !== spacerRef.current ) {
-				observer.observe( child );
-			}
+			observer.observe( child );
 		}
 		return () => {
 			listening.abort();
@@ -210,5 +182,5 @@ export function useAnchoredScroll( {
 		} );
 	}, [ scrollNode ] );
 
-	return { spacerRef, isScrolledAway, scrollToLatest };
+	return { isScrolledAway, scrollToLatest };
 }

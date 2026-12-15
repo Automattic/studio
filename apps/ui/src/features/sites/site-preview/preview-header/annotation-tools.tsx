@@ -1,10 +1,11 @@
+import { IconButton } from '@studio/ds';
+import { DrawIcon, SelectIcon, TrashIcon, DrawIconHandle } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { useRef } from 'react';
-import { DrawIcon, SelectIcon, TrashIcon, DrawIconHandle } from '@/lib/icons';
-import { IconButton } from '@/lib/ui';
+import { useRef, type Ref } from 'react';
 import styles from './annotation-tools.module.css';
 
 export function AnnotationTools( {
+	ref,
 	visible,
 	drawing,
 	disabled,
@@ -12,6 +13,7 @@ export function AnnotationTools( {
 	onToggle,
 	onDiscard,
 }: {
+	ref?: Ref< HTMLDivElement >;
 	visible: boolean;
 	drawing: boolean;
 	disabled: boolean;
@@ -23,7 +25,9 @@ export function AnnotationTools( {
 	return (
 		<div className={ styles.overlay }>
 			<div
+				ref={ ref }
 				className={ styles.tools }
+				data-tour={ visible && pageTools ? 'annotate-tools' : undefined }
 				role="group"
 				aria-label={ __( 'Annotation tools' ) }
 				aria-hidden={ ! visible }

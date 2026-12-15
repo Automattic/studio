@@ -1,5 +1,5 @@
-import '@/lib/theme/tokens.css';
-import '@/lib/theme/base.css';
+import '@studio/ds/theme/tokens.css';
+import '@studio/ds/theme/base.css';
 import '@/index.css';
 import { useState } from 'react';
 import { Conversation } from '@/features/chats/session-view/conversation';
@@ -11,6 +11,7 @@ const startedAt = Date.now();
 
 function Sample( { sample }: { sample: ChatSample } ) {
 	const [ answers, setAnswers ] = useState< Record< string, string > >( {} );
+	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
 	return (
 		<section className={ styles.section } aria-label={ sample.title }>
 			<h2 className={ styles.sectionTitle }>{ sample.title }</h2>
@@ -21,7 +22,6 @@ function Sample( { sample }: { sample: ChatSample } ) {
 						filePath: '',
 						createdAt: '',
 						updatedAt: '',
-						activeEnvironment: 'local',
 						eventCount: sample.entries.length,
 					},
 					entries: sample.entries,
@@ -31,6 +31,8 @@ function Sample( { sample }: { sample: ChatSample } ) {
 				pendingQuestions={ new Set( sample.pendingQuestions ) }
 				pendingAnswers={ answers }
 				freeFormQuestion={ null }
+				shownQuestion={ shownQuestion }
+				onShowQuestion={ setShownQuestion }
 				onAnswerQuestion={ ( question, label ) =>
 					setAnswers( ( current ) => ( { ...current, [ question ]: label } ) )
 				}

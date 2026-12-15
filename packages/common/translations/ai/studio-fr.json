@@ -1,0 +1,3119 @@
+{
+	" Selected site: %1$s (%2$s)": [
+		" Site sélectionné : %1$s (%2$s)"
+	],
+	"%1$s / %2$s per million tokens": [
+		"%1$s / %2$s par million de jetons"
+	],
+	"%1$s can’t be added this way: %2$s.": [
+		"%1$s ne peut pas être ajouté de cette façon : %2$s."
+	],
+	"%1$s is now the primary domain of %2$s.": [
+		"%1$s est désormais le domaine principal de %2$s."
+	],
+	"%1$s is outside the site’s folder (%2$s) and the drafts folder (%3$s).": [
+		"%1$s se trouve en dehors du dossier du site (%2$s) et du dossier des brouillons (%3$s)."
+	],
+	"%1$s is using port %2$d": [
+		"%1$s utilise le port %2$d"
+	],
+	"%1$s isn’t available (%2$s).": [
+		"%1$s n’est pas disponible (%2$s)."
+	],
+	"%1$s isn’t connected. Use /connect %2$s to connect it.": [
+		"%1$s n’est pas connecté. Utilisez /connect %2$s pour le connecter."
+	],
+	"%1$s the first year, then %2$s a year": [
+		"%1$s la première année, puis %2$s par an"
+	],
+	"%1$s uses the nameservers %2$s, so these records take effect only once it uses WordPress.com’s: `studio domain nameservers %1$s --wpcom`.": [
+		"%1$s utilise les serveurs de noms %2$s : ces enregistrements ne prendront effet que lorsqu’il utilisera ceux de WordPress.com : `studio domain nameservers %1$s --wpcom`."
+	],
+	"%1$s · %2$s": [
+		"%1$s · %2$s"
+	],
+	"%3$s has no %1$s record named %2$s.": [
+		"%3$s n’a aucun enregistrement %1$s nommé %2$s."
+	],
+	"%d queued message": [
+		"%d message en file d’attente",
+		"%d messages en file d’attente"
+	],
+	"%s (optional)": [
+		"%s (facultatif)"
+	],
+	"%s (optional):": [
+		"%s (facultatif) :"
+	],
+	"%s a year": [
+		"%s par an"
+	],
+	"%s can’t be registered.": [
+		"%s ne peut pas être enregistré."
+	],
+	"%s can’t be transferred.": [
+		"%s ne peut pas être transféré."
+	],
+	"%s is already registered. How do you want to add it?": [
+		"%s est déjà enregistré. Comment souhaitez-vous l’ajouter ?"
+	],
+	"%s is already registered. Transfer it to WordPress.com (--transfer), or connect it to the site and keep it at its registrar (--connect).": [
+		"%s est déjà enregistré. Transférez-le vers WordPress.com (--transfer), ou connectez-le au site en le conservant auprès de son bureau d’enregistrement (--connect)."
+	],
+	"%s is part of WordPress itself or its config, which Studio doesn’t change on a live site: WordPress updates replace these files.": [
+		"%s fait partie de WordPress lui-même ou de sa configuration, que Studio ne modifie pas sur un site en ligne : les mises à jour de WordPress remplacent ces fichiers."
+	],
+	"%s is registered elsewhere and can’t be transferred to WordPress.com. Set its DNS at its registrar.": [
+		"%s est enregistré ailleurs et ne peut pas être transféré vers WordPress.com. Configurez ses DNS auprès de son bureau d’enregistrement."
+	],
+	"%s isn’t hosted by WordPress.com. Once you own the domain, point it at the site’s host with `studio domain dns` or `studio domain nameservers`.": [
+		"%s n’est pas hébergé par WordPress.com. Une fois le domaine acquis, faites-le pointer vers l’hébergeur du site avec `studio domain dns` ou `studio domain nameservers`."
+	],
+	"%s isn’t hosted by WordPress.com: its host sets its primary domain. Point the domain at it with `studio domain dns` or `studio domain nameservers`.": [
+		"%s n’est pas hébergé par WordPress.com : c’est son hébergeur qui définit son domaine principal. Faites pointer le domaine vers lui avec `studio domain dns` ou `studio domain nameservers`."
+	],
+	"%s on disk": [
+		"%s sur le disque"
+	],
+	"%s restored": [
+		"%s restauré"
+	],
+	"%s.": [
+		"%s."
+	],
+	"(set by WordPress.com)": [
+		"(défini par WordPress.com)"
+	],
+	"/month": [
+		"/mois"
+	],
+	"A WordPress site on your own server.": [
+		"Un site WordPress sur votre propre serveur."
+	],
+	"A checkpoint saves the site’s files and database, so you can restore them later.": [
+		"Un point de restauration enregistre les fichiers et la base de données du site, pour que vous puissiez les restaurer plus tard."
+	],
+	"A code editor with a built-in AI agent.": [
+		"Un éditeur de code avec un agent IA intégré."
+	],
+	"A domain needs at least two nameservers.": [
+		"Un domaine a besoin d’au moins deux serveurs de noms."
+	],
+	"A static copy of your pages.": [
+		"Une copie statique de vos pages."
+	],
+	"A supported WordPress.com plan is required.": [
+		"Un plan WordPress.com pris en charge est requis."
+	],
+	"AI credits": [
+		"Crédits IA"
+	],
+	"AI credits added": [
+		"Crédits IA ajoutés"
+	],
+	"AI credits earned": [
+		"Crédits IA gagnés"
+	],
+	"AI is unavailable right now": [
+		"L’IA est indisponible pour le moment"
+	],
+	"API key ending in %s": [
+		"Clé API se terminant par %s"
+	],
+	"Access unknown": [
+		"Accès inconnu"
+	],
+	"Across all sites": [
+		"Sur tous les sites"
+	],
+	"Activate": [
+		"Activer"
+	],
+	"Activate all plugins": [
+		"Activer toutes les extensions"
+	],
+	"Activate hosting features": [
+		"Activer les fonctionnalités d’hébergement"
+	],
+	"Activate hosting features for %s?": [
+		"Activer les fonctionnalités d’hébergement pour %s ?"
+	],
+	"Activate on WordPress.com": [
+		"Activer sur WordPress.com"
+	],
+	"Activate theme": [
+		"Activer le thème"
+	],
+	"Activating hosting features…": [
+		"Activation des fonctionnalités d’hébergement…"
+	],
+	"Add AI credits to keep the conversation going.": [
+		"Ajoutez des crédits IA pour poursuivre la conversation."
+	],
+	"Add a DNS record, such as one a host asks for": [
+		"Ajouter un enregistrement DNS, par exemple celui demandé par un hébergeur"
+	],
+	"Add a WordPress": [
+		"Ajouter un WordPress"
+	],
+	"Add a description so agents know when to use it.": [
+		"Ajoutez une description pour que les agents sachent quand l’utiliser."
+	],
+	"Add a domain": [
+		"Ajouter un domaine"
+	],
+	"Add a new site": [
+		"Ajouter un nouveau site"
+	],
+	"Add a payment method": [
+		"Ajouter un moyen de paiement"
+	],
+	"Add a skill here or place its folder in ~/.studio/skills.": [
+		"Ajoutez une compétence ici ou placez son dossier dans ~/.studio/skills."
+	],
+	"Add models…": [
+		"Ajouter des modèles…"
+	],
+	"Add site to %s": [
+		"Ajouter un site à %s"
+	],
+	"Add skill": [
+		"Ajouter une compétence"
+	],
+	"Add to %s": [
+		"Ajouter à %s"
+	],
+	"Add to queue": [
+		"Ajouter à la file d’attente"
+	],
+	"Added %1$s to the cart of %2$s.": [
+		"%1$s a été ajouté au panier de %2$s."
+	],
+	"Added %s to your WordPress.com cart, as a domain on its own.": [
+		"%s a été ajouté à votre panier WordPress.com, en tant que domaine seul."
+	],
+	"Adding %s to the cart…": [
+		"Ajout de %s au panier…"
+	],
+	"Address to listen on": [
+		"Adresse d’écoute"
+	],
+	"Agents": [
+		"Agents"
+	],
+	"All available model providers are connected.": [
+		"Tous les fournisseurs de modèles disponibles sont connectés."
+	],
+	"All but %s": [
+		"Tout sauf %s"
+	],
+	"All sites": [
+		"Tous les sites"
+	],
+	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
+		"Autorisez WordPress Studio à utiliser votre plan ChatGPT lors de la connexion."
+	],
+	"Allow multiple sites to stay expanded": [
+		"Autoriser plusieurs sites à rester développés"
+	],
+	"Annotate changes": [
+		"Annoter les modifications"
+	],
+	"Annotation tools": [
+		"Outils d’annotation"
+	],
+	"Annotations will be sent one at a time.": [
+		"Les annotations seront envoyées une par une."
+	],
+	"Annotations will be sent together.": [
+		"Les annotations seront envoyées ensemble."
+	],
+	"Another WordPress Studio site": [
+		"Un autre site WordPress Studio"
+	],
+	"Another WordPress Studio site already uses this folder. Choose a different local folder.": [
+		"Un autre site WordPress Studio utilise déjà ce dossier. Choisissez un autre dossier local."
+	],
+	"Another app": [
+		"Une autre application"
+	],
+	"Another operation is in progress.": [
+		"Une autre opération est en cours."
+	],
+	"Another site is blocking startup": [
+		"Un autre site bloque le démarrage"
+	],
+	"Anyone can view your site": [
+		"Tout le monde peut voir votre site"
+	],
+	"Approve": [
+		"Approuver"
+	],
+	"Approve for me": [
+		"Approuver à ma place"
+	],
+	"Approve the connection in your browser.": [
+		"Approuvez la connexion dans votre navigateur."
+	],
+	"Archive %d chat?": [
+		"Archiver %d discussion ?",
+		"Archiver %d discussions ?"
+	],
+	"Archive chat?": [
+		"Archiver la discussion ?"
+	],
+	"Ask for available names, then purchase on WordPress.com.": [
+		"Demandez les noms disponibles, puis achetez sur WordPress.com."
+	],
+	"Ask is on for this chat. Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
+		"Le mode Demander est activé pour cette discussion. Studio Code demande votre accord avant de supprimer ou de remplacer du travail sans que vous l’ayez demandé."
+	],
+	"Ask user": [
+		"Demander à l’utilisateur"
+	],
+	"Asks before deleting or replacing work you didn’t specify or making major changes to a live site.": [
+		"Demande avant de supprimer ou de remplacer du travail que vous n’avez pas désigné, ou d’apporter des modifications majeures à un site en ligne."
+	],
+	"At least one option (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
+		"Au moins une option (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) est obligatoire."
+	],
+	"Attaching files…": [
+		"Ajout des fichiers…"
+	],
+	"Attaching file…": [
+		"Ajout du fichier…"
+	],
+	"Attachment canceled": [
+		"Ajout du fichier annulé"
+	],
+	"Attachments ready": [
+		"Fichiers joints prêts"
+	],
+	"Audit page SEO": [
+		"Auditer le SEO d’une page"
+	],
+	"Authenticated": [
+		"Authentifié"
+	],
+	"Authentication required. Run `studio auth login` in your own terminal to sign in to WordPress.com.": [
+		"Authentification requise. Exécutez `studio auth login` dans votre propre terminal pour vous connecter à WordPress.com."
+	],
+	"Authorization code for %s from its current registrar:": [
+		"Code d’autorisation de %s fourni par son bureau d’enregistrement actuel :"
+	],
+	"Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.": [
+		"Le mode Automatique est activé pour cette discussion. Studio Code demande toujours votre accord avant d’exposer des secrets ou de risquer des dommages graves. Exécutez à nouveau /auto pour revenir au mode Demander."
+	],
+	"Auto-detect": [
+		"Détection automatique"
+	],
+	"Auto-renew": [
+		"Renouvellement auto"
+	],
+	"Automatic downloads are paused on this connection to save data.": [
+		"Les téléchargements automatiques sont suspendus sur cette connexion pour économiser des données."
+	],
+	"Available model providers": [
+		"Fournisseurs de modèles disponibles"
+	],
+	"Back to settings sections": [
+		"Retour aux sections des réglages"
+	],
+	"Back to skills": [
+		"Retour aux compétences"
+	],
+	"Balanced": [
+		"Équilibré"
+	],
+	"Before a chat message": [
+		"Avant un message de discussion"
+	],
+	"Before import": [
+		"Avant l’importation"
+	],
+	"Before pull": [
+		"Avant la récupération"
+	],
+	"Before restore": [
+		"Avant la restauration"
+	],
+	"Before switching themes": [
+		"Avant de changer de thème"
+	],
+	"Before your first prompt": [
+		"Avant votre première invite"
+	],
+	"Beta": [
+		"Bêta"
+	],
+	"Billed monthly, renews on %s": [
+		"Facturé mensuellement, renouvellement le %s"
+	],
+	"Billing period": [
+		"Période de facturation"
+	],
+	"Birdland": [
+		"Birdland"
+	],
+	"Blue Note": [
+		"Blue Note"
+	],
+	"Blue Train": [
+		"Blue Train"
+	],
+	"Blue in Green": [
+		"Blue in Green"
+	],
+	"Blueprint loaded": [
+		"Blueprint chargé"
+	],
+	"Blueprints, backups, WordPress exports, and existing WordPress sites": [
+		"Blueprints, sauvegardes, exportations WordPress et sites WordPress existants"
+	],
+	"Blueprints, backups, WordPress exports, existing WordPress sites, and static HTML sites": [
+		"Blueprints, sauvegardes, exportations WordPress, sites WordPress existants et sites HTML statiques"
+	],
+	"Blueprints, backups, and WordPress exports": [
+		"Blueprints, sauvegardes et exportations WordPress"
+	],
+	"Browse designs": [
+		"Parcourir les designs"
+	],
+	"Browsers block this port. Choose a different port.": [
+		"Les navigateurs bloquent ce port. Choisissez-en un autre."
+	],
+	"Build WordPress sites locally with WordPress Studio.": [
+		"Créez des sites WordPress en local avec WordPress Studio."
+	],
+	"Build with AI, share previews, and publish.": [
+		"Créez avec l’IA, partagez des prévisualisations et publiez."
+	],
+	"By continuing with WordPress.com, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
+		"En continuant avec WordPress.com, vous acceptez nos <tos_link>Conditions d’utilisation</tos_link> et vous reconnaissez avoir lu notre <privacy_link>Politique de confidentialité</privacy_link>."
+	],
+	"Cancel attaching %s": [
+		"Annuler l’ajout de %s"
+	],
+	"Cancel attachment": [
+		"Annuler l’ajout du fichier"
+	],
+	"Capturing and importing the website… This can take a few minutes.": [
+		"Capture et importation du site web… Cela peut prendre quelques minutes."
+	],
+	"Change defaults…": [
+		"Modifier les valeurs par défaut…"
+	],
+	"Change domain": [
+		"Modifier le domaine"
+	],
+	"Change port…": [
+		"Changer de port…"
+	],
+	"Change site settings": [
+		"Modifier les réglages du site"
+	],
+	"Changelog": [
+		"Journal des modifications"
+	],
+	"Changes go to the live site right away.": [
+		"Les modifications sont appliquées immédiatement au site en ligne."
+	],
+	"Changes go to this site right away.": [
+		"Les modifications sont appliquées immédiatement à ce site."
+	],
+	"Changes published": [
+		"Modifications publiées"
+	],
+	"Changes: %s": [
+		"Modifications : %s"
+	],
+	"Chat provider": [
+		"Fournisseur de discussion"
+	],
+	"ChatGPT": [
+		"ChatGPT"
+	],
+	"ChatGPT plan": [
+		"Plan ChatGPT"
+	],
+	"ChatGPT sent back an incomplete sign-in.": [
+		"ChatGPT a renvoyé une connexion incomplète."
+	],
+	"Check or change whether usage data is shared": [
+		"Vérifier ou modifier le partage des données d’utilisation"
+	],
+	"Check that you have write permission for WordPress Studio in the Applications folder.": [
+		"Vérifiez que vous disposez des droits d’écriture pour WordPress Studio dans le dossier Applications."
+	],
+	"Check your internet connection.": [
+		"Vérifiez votre connexion Internet."
+	],
+	"Checking %s…": [
+		"Vérification de %s…"
+	],
+	"Checking access…": [
+		"Vérification de l’accès…"
+	],
+	"Checking…": [
+		"Vérification…"
+	],
+	"Checkpoint %s deleted": [
+		"Point de restauration %s supprimé"
+	],
+	"Checkpoint %s restored": [
+		"Point de restauration %s restauré"
+	],
+	"Checkpoint %s saved": [
+		"Point de restauration %s enregistré"
+	],
+	"Checkpoint not found.": [
+		"Point de restauration introuvable."
+	],
+	"Checkpoint saved": [
+		"Point de restauration enregistré"
+	],
+	"Checkpoints": [
+		"Points de restauration"
+	],
+	"Checkpoints aren’t supported for MySQL sites yet.": [
+		"Les points de restauration ne sont pas encore pris en charge pour les sites MySQL."
+	],
+	"Checkpoints deleted": [
+		"Points de restauration supprimés"
+	],
+	"Checkpoints you saved yourself are deleted too. You won’t be able to restore the site to any of them.": [
+		"Les points de restauration que vous avez enregistrés vous-même sont également supprimés. Vous ne pourrez restaurer le site à aucun d’entre eux."
+	],
+	"Choose a WordPress.com site with `--remote-site <ID or address>`, or run this in a Studio site connected to one.": [
+		"Choisissez un site WordPress.com avec `--remote-site <ID or address>`, ou exécutez cette commande dans un site Studio connecté à un site WordPress.com."
+	],
+	"Choose a folder containing an existing WordPress site or a static HTML site.": [
+		"Choisissez un dossier contenant un site WordPress existant ou un site HTML statique."
+	],
+	"Choose a folder containing an existing WordPress site.": [
+		"Choisissez un dossier contenant un site WordPress existant."
+	],
+	"Choose a plan to make it live: %s": [
+		"Choisissez un plan pour le mettre en ligne : %s"
+	],
+	"Choose a provider": [
+		"Choisir un fournisseur"
+	],
+	"Choose a site": [
+		"Choisir un site"
+	],
+	"Choose a site with `--remote-site %s:<site>` (its ID or URL).": [
+		"Choisissez un site avec `--remote-site %s:<site>` (son ID ou son URL)."
+	],
+	"Choose an agent": [
+		"Choisir un agent"
+	],
+	"Choose color": [
+		"Choisir une couleur"
+	],
+	"Choose file or folder": [
+		"Choisir un fichier ou un dossier"
+	],
+	"Choose folder…": [
+		"Choisir un dossier…"
+	],
+	"Choose when WordPress Studio asks for approval in chats.": [
+		"Choisissez quand WordPress Studio demande une approbation dans les discussions."
+	],
+	"Choose where to publish or share previews.": [
+		"Choisissez où publier ou partager des aperçus."
+	],
+	"Claude subscription": [
+		"Abonnement Claude"
+	],
+	"Claude subscription token": [
+		"Jeton d’abonnement Claude"
+	],
+	"Clear site filter": [
+		"Effacer le filtre de sites"
+	],
+	"Close Add a WordPress": [
+		"Fermer Ajouter un WordPress"
+	],
+	"Close and retry": [
+		"Fermer et réessayer"
+	],
+	"Close other tab": [
+		"Fermer l’autre onglet",
+		"Fermer les autres onglets"
+	],
+	"Color picker": [
+		"Sélecteur de couleur"
+	],
+	"Command:": [
+		"Commande :"
+	],
+	"Complete the purchase at WordPress.com checkout:": [
+		"Finalisez l’achat sur la page de validation de commande WordPress.com :"
+	],
+	"Confirm before archiving chats": [
+		"Confirmer avant d’archiver des discussions"
+	],
+	"Confirming changes": [
+		"Confirmation des modifications"
+	],
+	"Confirming site changes": [
+		"Confirmation des modifications du site"
+	],
+	"Connect a provider": [
+		"Connecter un fournisseur"
+	],
+	"Connect a provider to see your existing sites.": [
+		"Connectez un fournisseur pour voir vos sites existants."
+	],
+	"Connect a provider to use its models in chat.": [
+		"Connectez un fournisseur pour utiliser ses modèles dans la discussion."
+	],
+	"Connect a site": [
+		"Connecter un site"
+	],
+	"Connect another MCP app to your local sites.": [
+		"Connectez une autre application MCP à vos sites locaux."
+	],
+	"Connect it: keep it at its registrar and point it at the site": [
+		"Le connecter : le conserver auprès de son bureau d’enregistrement et le faire pointer vers le site"
+	],
+	"Connect to an existing site": [
+		"Se connecter à un site existant"
+	],
+	"Connect to publish": [
+		"Se connecter pour publier"
+	],
+	"Connect to the internet to log in or create an account.": [
+		"Connectez-vous à Internet pour vous connecter à votre compte ou en créer un."
+	],
+	"Connect to your WordPress site and make changes directly on the live site.": [
+		"Connectez-vous à votre site WordPress et apportez des modifications directement sur le site en ligne."
+	],
+	"Connect your account to use its AI models in chat.": [
+		"Connectez votre compte pour utiliser ses modèles d’IA dans la discussion."
+	],
+	"Connected to %s": [
+		"Connecté à %s"
+	],
+	"Connecting %s needs a site hosted by WordPress.com.": [
+		"La connexion de %s nécessite un site hébergé par WordPress.com."
+	],
+	"Connecting points a domain at a site hosted by WordPress.com. For a site hosted elsewhere, set the domain’s DNS at its registrar.": [
+		"La connexion fait pointer un domaine vers un site hébergé par WordPress.com. Pour un site hébergé ailleurs, configurez les DNS du domaine auprès de son bureau d’enregistrement."
+	],
+	"Connecting replaces the connected ChatGPT account.": [
+		"La connexion remplace le compte ChatGPT connecté."
+	],
+	"Connecting replaces the connected Grok Build account.": [
+		"La connexion remplace le compte Grok Build connecté."
+	],
+	"Continue on %s": [
+		"Continuer sur %s"
+	],
+	"Continue on GitHub": [
+		"Continuer sur GitHub"
+	],
+	"Continue on Spacefast": [
+		"Continuer sur Spacefast"
+	],
+	"Continue on “%s” in a new chat": [
+		"Continuer sur « %s » dans une nouvelle discussion"
+	],
+	"Continue to %s": [
+		"Continuer vers %s"
+	],
+	"Continue to Grok Build": [
+		"Continuer vers Grok Build"
+	],
+	"Continue tour": [
+		"Poursuivre la visite guidée"
+	],
+	"Continue with GitHub": [
+		"Continuer avec GitHub"
+	],
+	"Controls when WordPress Studio asks for approval.": [
+		"Détermine quand WordPress Studio demande une approbation."
+	],
+	"Copy from": [
+		"Copier depuis"
+	],
+	"Copy invite link": [
+		"Copier le lien d’invitation"
+	],
+	"Copy links": [
+		"Copier les liens"
+	],
+	"Cotton Tail": [
+		"Cotton Tail"
+	],
+	"Could not back up the site database.": [
+		"Impossible de sauvegarder la base de données du site."
+	],
+	"Could not check Spacefast team access": [
+		"Impossible de vérifier l’accès de l’équipe Spacefast"
+	],
+	"Could not check hosting eligibility.": [
+		"Impossible de vérifier l’éligibilité à l’hébergement."
+	],
+	"Could not create an agent-scoped application password. Check that application passwords are enabled for the WordPress user.": [
+		"Impossible de créer un mot de passe d’application limité à l’agent. Vérifiez que les mots de passe d’application sont activés pour l’utilisateur WordPress."
+	],
+	"Could not determine the remote site's wp-content directory, so --only cannot be used for this site. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"Impossible de déterminer le répertoire wp-content du site distant : --only ne peut donc pas être utilisé pour ce site. WordPress ou sa base de données n’a pas pu être chargé sur le site distant. Vérifiez que le site distant fonctionne, puis réessayez."
+	],
+	"Could not determine the remote site's wp-content directory, so its files cannot be pulled. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"Impossible de déterminer le répertoire wp-content du site distant : ses fichiers ne peuvent donc pas être récupérés. WordPress ou sa base de données n’a pas pu être chargé sur le site distant. Vérifiez que le site distant fonctionne, puis réessayez."
+	],
+	"Could not finish activating hosting features. Check the site on WordPress.com.": [
+		"Impossible de terminer l’activation des fonctionnalités d’hébergement. Vérifiez le site sur WordPress.com."
+	],
+	"Could not load %s sites.": [
+		"Impossible de charger les sites %s."
+	],
+	"Could not move %s. Another program may have a file in it open: close any editor, terminal or file browser using the site folder, then run the pull again.": [
+		"Impossible de déplacer %s. Un autre programme y a peut-être ouvert un fichier : fermez tout éditeur, terminal ou explorateur de fichiers utilisant le dossier du site, puis relancez la récupération."
+	],
+	"Could not open %s": [
+		"Impossible d’ouvrir %s"
+	],
+	"Could not open WordPress.com": [
+		"Impossible d’ouvrir WordPress.com"
+	],
+	"Could not open the setup page. Please try again.": [
+		"Impossible d’ouvrir la page de configuration. Veuillez réessayer."
+	],
+	"Could not parse information about installed plugins and themes to create meta.json file.": [
+		"Impossible d’analyser les informations sur les extensions et les thèmes installés pour créer le fichier meta.json."
+	],
+	"Could not parse the plugins and themes list. The WP CLI output: %s": [
+		"Impossible d’analyser la liste des extensions et des thèmes. Sortie de WP-CLI : %s"
+	],
+	"Could not publish. Please try again.": [
+		"Impossible de publier. Veuillez réessayer."
+	],
+	"Could not reach Anthropic to verify the credential.": [
+		"Impossible de joindre Anthropic pour vérifier les identifiants."
+	],
+	"Could not read the WordPress site in %s.": [
+		"Impossible de lire le site WordPress dans %s."
+	],
+	"Could not read the site: %s": [
+		"Impossible de lire le site : %s"
+	],
+	"Could not read your settings": [
+		"Impossible de lire vos réglages"
+	],
+	"Could not recover the previous site address.": [
+		"Impossible de rétablir l’adresse précédente du site."
+	],
+	"Could not recover the previous site address. Database backup: %s": [
+		"Impossible de rétablir l’adresse précédente du site. Sauvegarde de la base de données : %s"
+	],
+	"Could not restore the site database.": [
+		"Impossible de restaurer la base de données du site."
+	],
+	"Could not take screenshot": [
+		"Impossible de prendre une capture d’écran"
+	],
+	"Could not update links to %s.": [
+		"Impossible de mettre à jour les liens vers %s."
+	],
+	"Couldn't load providers.": [
+		"Impossible de charger les fournisseurs."
+	],
+	"Couldn’t add the Blueprint": [
+		"Impossible d’ajouter le blueprint"
+	],
+	"Couldn’t capture the selected area": [
+		"Impossible de capturer la zone sélectionnée"
+	],
+	"Couldn’t check for local sites": [
+		"Impossible de rechercher des sites locaux"
+	],
+	"Couldn’t check who can view new sites for this team.": [
+		"Impossible de vérifier qui peut voir les nouveaux sites de cette équipe."
+	],
+	"Couldn’t delete the skill": [
+		"Impossible de supprimer la compétence"
+	],
+	"Couldn’t disconnect the site": [
+		"Impossible de déconnecter le site"
+	],
+	"Couldn’t load Blueprints": [
+		"Impossible de charger les blueprints"
+	],
+	"Couldn’t load WordPress.com and Pressable sites": [
+		"Impossible de charger les sites WordPress.com et Pressable"
+	],
+	"Couldn’t load apps.": [
+		"Impossible de charger les applications."
+	],
+	"Couldn’t load publishing accounts": [
+		"Impossible de charger les comptes de publication"
+	],
+	"Couldn’t load saved SSH sites": [
+		"Impossible de charger les sites SSH enregistrés"
+	],
+	"Couldn’t load the Blueprint": [
+		"Impossible de charger le blueprint"
+	],
+	"Couldn’t load your account.": [
+		"Impossible de charger votre compte."
+	],
+	"Couldn’t open site": [
+		"Impossible d’ouvrir le site"
+	],
+	"Couldn’t open the folder": [
+		"Impossible d’ouvrir le dossier"
+	],
+	"Couldn’t open the instructions file": [
+		"Impossible d’ouvrir le fichier d’instructions"
+	],
+	"Couldn’t open the new preview": [
+		"Impossible d’ouvrir le nouvel aperçu"
+	],
+	"Couldn’t open the skill": [
+		"Impossible d’ouvrir la compétence"
+	],
+	"Couldn’t open the source": [
+		"Impossible d’ouvrir la source"
+	],
+	"Couldn’t publish the preview": [
+		"Impossible de publier l’aperçu"
+	],
+	"Couldn’t pull changes": [
+		"Impossible de récupérer les modifications"
+	],
+	"Couldn’t pull changes into %s": [
+		"Impossible de récupérer les modifications dans %s"
+	],
+	"Couldn’t reach your provider": [
+		"Impossible de joindre votre fournisseur"
+	],
+	"Couldn’t read the Blueprint file": [
+		"Impossible de lire le fichier blueprint"
+	],
+	"Couldn’t rename the preview": [
+		"Impossible de renommer l’aperçu"
+	],
+	"Couldn’t reset appearance": [
+		"Impossible de réinitialiser l’apparence"
+	],
+	"Couldn’t reset interface": [
+		"Impossible de réinitialiser l’interface"
+	],
+	"Couldn’t restore the checkpoint": [
+		"Impossible de restaurer le point de restauration"
+	],
+	"Couldn’t save a checkpoint of the site, so it was left unchanged": [
+		"Impossible d’enregistrer un point de restauration du site : celui-ci n’a donc pas été modifié"
+	],
+	"Couldn’t save the archive confirmation preference": [
+		"Impossible d’enregistrer la préférence de confirmation d’archivage"
+	],
+	"Couldn’t save your settings": [
+		"Impossible d’enregistrer vos réglages"
+	],
+	"Couldn’t save. Try again.": [
+		"Enregistrement impossible. Réessayez."
+	],
+	"Couldn’t send": [
+		"Envoi impossible"
+	],
+	"Couldn’t send feedback": [
+		"Impossible d’envoyer le commentaire"
+	],
+	"Couldn’t send the annotations": [
+		"Impossible d’envoyer les annotations"
+	],
+	"Couldn’t send the answers": [
+		"Impossible d’envoyer les réponses"
+	],
+	"Couldn’t send the message": [
+		"Impossible d’envoyer le message"
+	],
+	"Couldn’t send the queued message": [
+		"Impossible d’envoyer le message en file d’attente"
+	],
+	"Couldn’t start the chat": [
+		"Impossible de démarrer la discussion"
+	],
+	"Couldn’t stop the response": [
+		"Impossible d’arrêter la réponse"
+	],
+	"Couldn’t update WordPress Studio": [
+		"Impossible de mettre à jour WordPress Studio"
+	],
+	"Couldn’t update site confirmations": [
+		"Impossible de mettre à jour les confirmations du site"
+	],
+	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
+		"Créez une clé dans [Google AI Studio](https://aistudio.google.com/apikey), puis collez-la ci-dessous."
+	],
+	"Create a key in the [xAI Console](https://console.x.ai), then paste it below.": [
+		"Créez une clé dans la [console xAI](https://console.x.ai), puis collez-la ci-dessous."
+	],
+	"Create a site": [
+		"Créer un site"
+	],
+	"Create in chat instead": [
+		"Créer plutôt dans la discussion"
+	],
+	"Create local site": [
+		"Créer un site local"
+	],
+	"Create section": [
+		"Créer une section"
+	],
+	"Create skill": [
+		"Créer une compétence"
+	],
+	"Create user": [
+		"Créer un utilisateur"
+	],
+	"Creating local site": [
+		"Création du site local"
+	],
+	"Creating preview": [
+		"Création de la prévisualisation"
+	],
+	"Creating preview link…": [
+		"Création du lien de prévisualisation…"
+	],
+	"Creating site": [
+		"Création du site"
+	],
+	"Credits arrive after the refund period.": [
+		"Les crédits sont versés après la période de remboursement."
+	],
+	"Current skill": [
+		"Compétence actuelle"
+	],
+	"Currently using WordPress %s.": [
+		"Utilise actuellement WordPress %s."
+	],
+	"Customize toolbar": [
+		"Personnaliser la barre d’outils"
+	],
+	"Database and selected files": [
+		"Base de données et fichiers sélectionnés"
+	],
+	"Database only": [
+		"Base de données uniquement"
+	],
+	"Deactivate all plugins": [
+		"Désactiver toutes les extensions"
+	],
+	"Deactivate plugin": [
+		"Désactiver l’extension"
+	],
+	"Decline": [
+		"Refuser"
+	],
+	"Default AI provider": [
+		"Fournisseur d’IA par défaut"
+	],
+	"Default apps": [
+		"Applications par défaut"
+	],
+	"Default chat provider": [
+		"Fournisseur de discussion par défaut"
+	],
+	"Default hosting provider": [
+		"Hébergeur par défaut"
+	],
+	"Default image provider": [
+		"Fournisseur d’images par défaut"
+	],
+	"Delete a checkpoint, or all of them": [
+		"Supprimer un point de restauration, ou tous"
+	],
+	"Delete a preview site": [
+		"Supprimer un site de prévisualisation"
+	],
+	"Delete a site": [
+		"Supprimer un site"
+	],
+	"Delete a site and its chats": [
+		"Supprimer un site et ses discussions"
+	],
+	"Delete a site to create a new one.": [
+		"Supprimez un site pour en créer un nouveau."
+	],
+	"Delete all checkpoints": [
+		"Supprimer tous les points de restauration"
+	],
+	"Delete all checkpoints of %s?": [
+		"Supprimer tous les points de restauration de %s ?"
+	],
+	"Delete all of the site’s checkpoints, the ones you saved too": [
+		"Supprimer tous les points de restauration du site, y compris ceux que vous avez enregistrés"
+	],
+	"Delete all of the site’s checkpoints?": [
+		"Supprimer tous les points de restauration du site ?"
+	],
+	"Delete checkpoint": [
+		"Supprimer le point de restauration"
+	],
+	"Delete checkpoint?": [
+		"Supprimer le point de restauration ?"
+	],
+	"Delete plugin": [
+		"Supprimer l’extension"
+	],
+	"Delete section": [
+		"Supprimer la section"
+	],
+	"Delete sites you no longer need to free up space.": [
+		"Supprimez les sites dont vous n’avez plus besoin pour libérer de l’espace."
+	],
+	"Delete the site \"%s\" and its chats, and move its files to the trash?": [
+		"Supprimer le site « %s » et ses discussions, et déplacer ses fichiers vers la corbeille ?"
+	],
+	"Delete this checkpoint?": [
+		"Supprimer ce point de restauration ?"
+	],
+	"Delete “%1$s” from %2$s?": [
+		"Supprimer « %1$s » de %2$s ?"
+	],
+	"Delete “%s” from all sites?": [
+		"Supprimer « %s » de tous les sites ?"
+	],
+	"Deleting checkpoints…": [
+		"Suppression des points de restauration…"
+	],
+	"Deleting checkpoint…": [
+		"Suppression du point de restauration…"
+	],
+	"Describe what you’d like to build or change (optional)…": [
+		"Décrivez ce que vous souhaitez créer ou modifier (facultatif)…"
+	],
+	"Device toolbar": [
+		"Barre d’outils de l’appareil"
+	],
+	"Directory to write the static site to": [
+		"Répertoire dans lequel écrire le site statique"
+	],
+	"Disconnect a provider": [
+		"Déconnecter un fournisseur"
+	],
+	"Disconnect site…": [
+		"Déconnecter le site…"
+	],
+	"Disconnected %s.": [
+		"%s déconnecté."
+	],
+	"Domains to check, such as example.com": [
+		"Domaines à vérifier, par exemple example.com"
+	],
+	"Done, thanks!": [
+		"C’est fait, merci !"
+	],
+	"Don’t ask again": [
+		"Ne plus demander"
+	],
+	"Download WordPress Studio": [
+		"Télécharger WordPress Studio"
+	],
+	"Download WordPress Studio %s?": [
+		"Télécharger WordPress Studio %s ?"
+	],
+	"Download the WordPress Studio update?": [
+		"Télécharger la mise à jour de WordPress Studio ?"
+	],
+	"Download version %s": [
+		"Télécharger la version %s"
+	],
+	"Downloading site…": [
+		"Téléchargement du site…"
+	],
+	"Downloading version %s": [
+		"Téléchargement de la version %s"
+	],
+	"Drop your file or folder here": [
+		"Déposez votre fichier ou dossier ici"
+	],
+	"Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.": [
+		"Gagnez %s crédits IA lorsqu’un ami s’inscrit via votre lien et effectue un premier achat sur WordPress.com."
+	],
+	"Edit connection…": [
+		"Modifier la connexion…"
+	],
+	"Edit local connection": [
+		"Modifier la connexion locale"
+	],
+	"Edit on your computer. Publish when you’re ready.": [
+		"Modifiez sur votre ordinateur. Publiez quand vous êtes prêt."
+	],
+	"Edit your live site in chat": [
+		"Modifiez votre site en ligne depuis la discussion"
+	],
+	"Edits apply directly to %s.": [
+		"Les modifications s’appliquent directement à %s."
+	],
+	"Edits apply directly to the development site.": [
+		"Les modifications s’appliquent directement au site de développement."
+	],
+	"Edits apply directly to the staging site.": [
+		"Les modifications s’appliquent directement au site de préproduction."
+	],
+	"Edits here go live immediately.": [
+		"Les modifications effectuées ici sont mises en ligne immédiatement."
+	],
+	"Effort": [
+		"Effort"
+	],
+	"Effort for %s": [
+		"Effort pour %s"
+	],
+	"Email log could not load.": [
+		"Impossible de charger le journal des e-mails."
+	],
+	"Emails sent by your site appear here.": [
+		"Les e-mails envoyés par votre site apparaissent ici."
+	],
+	"Enable the CLI in your terminal": [
+		"Activer la CLI dans votre terminal"
+	],
+	"Enter a port number.": [
+		"Saisissez un numéro de port."
+	],
+	"Enter a website URL that starts with http:// or https://.": [
+		"Saisissez l’URL d’un site web commençant par http:// ou https://."
+	],
+	"Enter a whole number from 1024 to 65535.": [
+		"Saisissez un nombre entier compris entre 1024 et 65535."
+	],
+	"Enter an existing WordPress user in the site’s connection settings.": [
+		"Saisissez un utilisateur WordPress existant dans les réglages de connexion du site."
+	],
+	"Enter the user and server, such as deploy@example.com.": [
+		"Saisissez l’utilisateur et le serveur, par exemple deploy@example.com."
+	],
+	"Esc": [
+		"Échap"
+	],
+	"Everyone": [
+		"Tout le monde"
+	],
+	"Everything": [
+		"Tout"
+	],
+	"Everything changed in the site since then is undone, including changes made outside the chat, such as in the Site Editor or wp-admin. The site’s current state is saved as a checkpoint first.": [
+		"Toutes les modifications apportées au site depuis sont annulées, y compris celles effectuées en dehors de la discussion, par exemple dans l’éditeur de site ou wp-admin. L’état actuel du site est d’abord enregistré comme point de restauration."
+	],
+	"Everything changed in the site since this checkpoint will be undone. Its current state is saved as a checkpoint first. Restore it?": [
+		"Toutes les modifications apportées au site depuis ce point de restauration seront annulées. Son état actuel est d’abord enregistré comme point de restauration. Le restaurer ?"
+	],
+	"Existing WordPress site": [
+		"Site WordPress existant"
+	],
+	"Existing site": [
+		"Site existant"
+	],
+	"Export a site": [
+		"Exporter un site"
+	],
+	"Export site as static HTML files": [
+		"Exporter le site sous forme de fichiers HTML statiques"
+	],
+	"Export the full site, just the content, just the database, or a Blueprint of the full site, users included, that opens in WordPress Studio as a copy of it. Default exports full site.": [
+		"Exporter le site entier, uniquement le contenu, uniquement la base de données, ou un blueprint du site entier, utilisateurs compris, qui s’ouvre dans WordPress Studio comme une copie de celui-ci. Par défaut, le site entier est exporté."
+	],
+	"Exporting Blueprint…": [
+		"Exportation du blueprint…"
+	],
+	"External AI apps": [
+		"Applications d’IA externes"
+	],
+	"Failed to add %s to the cart": [
+		"Échec de l’ajout de %s au panier"
+	],
+	"Failed to add the domain": [
+		"Échec de l’ajout du domaine"
+	],
+	"Failed to add the domain to the cart": [
+		"Échec de l’ajout du domaine au panier"
+	],
+	"Failed to back up the remote site": [
+		"Échec de la sauvegarde du site distant"
+	],
+	"Failed to change the nameservers": [
+		"Échec de la modification des serveurs de noms"
+	],
+	"Failed to change the nameservers of %s": [
+		"Échec de la modification des serveurs de noms de %s"
+	],
+	"Failed to change the primary domain": [
+		"Échec de la modification du domaine principal"
+	],
+	"Failed to check %s": [
+		"Échec de la vérification de %s"
+	],
+	"Failed to check the authorization code": [
+		"Échec de la vérification du code d’autorisation"
+	],
+	"Failed to check the domain": [
+		"Échec de la vérification du domaine"
+	],
+	"Failed to check the preview site": [
+		"Échec de la vérification du site de prévisualisation"
+	],
+	"Failed to create the %s site": [
+		"Échec de la création du site %s"
+	],
+	"Failed to delete the checkpoint": [
+		"Échec de la suppression du point de restauration"
+	],
+	"Failed to delete the site’s checkpoints. Proceeding anyway…": [
+		"Échec de la suppression des points de restauration du site. Poursuite de l’opération…"
+	],
+	"Failed to download the site": [
+		"Échec du téléchargement du site"
+	],
+	"Failed to export static site": [
+		"Échec de l’exportation du site statique"
+	],
+	"Failed to find existing preview site in config": [
+		"Impossible de trouver le site de prévisualisation existant dans la configuration"
+	],
+	"Failed to find the WordPress.com site": [
+		"Échec de la recherche du site WordPress.com"
+	],
+	"Failed to get site plugins and themes: %s": [
+		"Échec de la récupération des extensions et des thèmes du site : %s"
+	],
+	"Failed to initiate backup": [
+		"Échec du lancement de la sauvegarde"
+	],
+	"Failed to initiate import on remote site": [
+		"Échec du lancement de l’importation sur le site distant"
+	],
+	"Failed to list checkpoints": [
+		"Échec de l’affichage des points de restauration"
+	],
+	"Failed to load DNS records": [
+		"Échec du chargement des enregistrements DNS"
+	],
+	"Failed to load domains": [
+		"Échec du chargement des domaines"
+	],
+	"Failed to load the DNS records of %s": [
+		"Échec du chargement des enregistrements DNS de %s"
+	],
+	"Failed to load the nameservers": [
+		"Échec du chargement des serveurs de noms"
+	],
+	"Failed to load the nameservers of %s": [
+		"Échec du chargement des serveurs de noms de %s"
+	],
+	"Failed to load the site’s domains": [
+		"Échec du chargement des domaines du site"
+	],
+	"Failed to load your %s sites": [
+		"Échec du chargement de vos sites %s"
+	],
+	"Failed to load your domains": [
+		"Échec du chargement de vos domaines"
+	],
+	"Failed to make %s the primary domain": [
+		"Impossible de faire de %s le domaine principal"
+	],
+	"Failed to read the cart": [
+		"Échec de la lecture du panier"
+	],
+	"Failed to restore the checkpoint": [
+		"Échec de la restauration du point de restauration"
+	],
+	"Failed to save the checkpoint": [
+		"Échec de l’enregistrement du point de restauration"
+	],
+	"Failed to search for domains": [
+		"Échec de la recherche de domaines"
+	],
+	"Failed to update DNS records": [
+		"Échec de la mise à jour des enregistrements DNS"
+	],
+	"Failed to update the DNS records of %s": [
+		"Échec de la mise à jour des enregistrements DNS de %s"
+	],
+	"Files": [
+		"Fichiers"
+	],
+	"File…": [
+		"Fichier…"
+	],
+	"Filter by": [
+		"Filtrer par"
+	],
+	"Filter sites": [
+		"Filtrer les sites"
+	],
+	"Filter sites in %s": [
+		"Filtrer les sites dans %s"
+	],
+	"Find a domain": [
+		"Trouver un domaine"
+	],
+	"Find a domain for Midnight Trio": [
+		"Trouve un domaine pour Midnight Trio"
+	],
+	"Find a domain in chat": [
+		"Trouvez un domaine depuis la discussion"
+	],
+	"Find a site via SSH": [
+		"Rechercher un site via SSH"
+	],
+	"Find site": [
+		"Rechercher le site"
+	],
+	"Find the WordPress site on your server, then choose where to work.": [
+		"Recherchez le site WordPress sur votre serveur, puis choisissez où travailler."
+	],
+	"Find what slows a page down.": [
+		"Trouvez ce qui ralentit une page."
+	],
+	"Find your sites": [
+		"Retrouvez vos sites"
+	],
+	"Find, buy and manage domains on WordPress.com": [
+		"Rechercher, acheter et gérer des domaines sur WordPress.com"
+	],
+	"Finishing setup on WordPress.com…": [
+		"Finalisation de la configuration sur WordPress.com…"
+	],
+	"Flush cache": [
+		"Vider le cache"
+	],
+	"For this chat.": [
+		"Pour cette discussion."
+	],
+	"Free for the first year with the site’s plan": [
+		"Gratuit la première année avec le plan du site"
+	],
+	"Friends joined": [
+		"Amis inscrits"
+	],
+	"Generate images": [
+		"Générer des images"
+	],
+	"Generating static site…": [
+		"Génération du site statique…"
+	],
+	"Get a domain on WordPress.com, for a WordPress.com site or on its own: adds it to the cart and opens checkout": [
+		"Obtenir un domaine sur WordPress.com, pour un site WordPress.com ou seul : l’ajoute au panier et ouvre la validation de commande"
+	],
+	"Get free starter AI credits.": [
+		"Obtenez des crédits IA de démarrage gratuits."
+	],
+	"Get site details": [
+		"Obtenir les détails du site"
+	],
+	"Giant Steps": [
+		"Giant Steps"
+	],
+	"Give the ID of a checkpoint, or --all": [
+		"Indiquez l’ID d’un point de restauration, ou --all"
+	],
+	"Go to": [
+		"Aller à"
+	],
+	"Google Gemini API key": [
+		"Clé API Google Gemini"
+	],
+	"Green Dolphin Street": [
+		"Green Dolphin Street"
+	],
+	"Grok Build": [
+		"Grok Build"
+	],
+	"Grok sent back an incomplete sign-in.": [
+		"Grok a renvoyé une connexion incomplète."
+	],
+	"HTTPS certificate isn’t trusted": [
+		"Le certificat HTTPS n’est pas approuvé"
+	],
+	"Herdr": [
+		"Herdr"
+	],
+	"Hide WordPress admin bar by default": [
+		"Masquer la barre d’administration WordPress par défaut"
+	],
+	"Hide chat": [
+		"Masquer la discussion"
+	],
+	"Hide chat when a site starts": [
+		"Masquer la discussion au démarrage d’un site"
+	],
+	"High": [
+		"Élevé"
+	],
+	"Hosting": [
+		"Hébergement"
+	],
+	"Hosting features are active. WordPress.com is still finishing setup, which can take a few more minutes.": [
+		"Les fonctionnalités d’hébergement sont actives. WordPress.com termine encore la configuration, ce qui peut prendre quelques minutes de plus."
+	],
+	"Hosts": [
+		"Hébergeurs"
+	],
+	"How do I save a checkpoint?": [
+		"Comment enregistrer un point de restauration ?"
+	],
+	"How many domains to suggest": [
+		"Nombre de domaines à suggérer"
+	],
+	"Hue": [
+		"Teinte"
+	],
+	"ID": [
+		"ID"
+	],
+	"ID of the checkpoint, as `studio checkpoint list` shows it": [
+		"ID du point de restauration, tel que l’affiche `studio checkpoint list`"
+	],
+	"Import a blueprint, backup, or static site": [
+		"Importer un blueprint, une sauvegarde ou un site statique"
+	],
+	"Import a site": [
+		"Importer un site"
+	],
+	"Import database": [
+		"Importer la base de données"
+	],
+	"Import from a website URL": [
+		"Importer depuis l’URL d’un site web"
+	],
+	"Import media": [
+		"Importer des médias"
+	],
+	"Importing static site…": [
+		"Importation du site statique…"
+	],
+	"Insert a new line": [
+		"Insérer une nouvelle ligne"
+	],
+	"Inspect a page design": [
+		"Inspecter le design d’une page"
+	],
+	"Inspect design": [
+		"Inspecter le design"
+	],
+	"Install plugin": [
+		"Installer l’extension"
+	],
+	"Instruction files": [
+		"Fichiers d’instructions"
+	],
+	"Instructions for new chats": [
+		"Instructions pour les nouvelles discussions"
+	],
+	"Invalid export file extension. A Blueprint must be a .zip file.": [
+		"Extension du fichier d’exportation non valide. Un blueprint doit être un fichier .zip."
+	],
+	"Invite a friend": [
+		"Inviter un ami"
+	],
+	"Invited people": [
+		"Personnes invitées"
+	],
+	"I’ve paid, continue": [
+		"J’ai payé, continuer"
+	],
+	"JSON-encoded answers to what the agent asks in this run, by question": [
+		"Réponses encodées en JSON aux questions posées par l’agent lors de cette exécution, par question"
+	],
+	"Kind of Blue": [
+		"Kind of Blue"
+	],
+	"Last pull failed. Pull again to start this site": [
+		"La dernière récupération a échoué. Relancez-la pour démarrer ce site"
+	],
+	"Last updated %s": [
+		"Dernière mise à jour %s"
+	],
+	"Last updated just now": [
+		"Dernière mise à jour à l’instant"
+	],
+	"Last updated on %s": [
+		"Dernière mise à jour le %s"
+	],
+	"Learn about %s": [
+		"En savoir plus sur %s"
+	],
+	"Learn more about SSH": [
+		"En savoir plus sur SSH"
+	],
+	"Learn more at <learnMoreLink>wordpress.studio/docs/studio-code</learnMoreLink>.": [
+		"En savoir plus sur <learnMoreLink>wordpress.studio/docs/studio-code</learnMoreLink>."
+	],
+	"Less than %s": [
+		"Moins de %s"
+	],
+	"Liberate": [
+		"Libérer"
+	],
+	"Lightweight": [
+		"Léger"
+	],
+	"List every domain of your WordPress.com account": [
+		"Lister tous les domaines de votre compte WordPress.com"
+	],
+	"List the domains of a WordPress.com site, or of your whole account": [
+		"Lister les domaines d’un site WordPress.com, ou de l’ensemble de votre compte"
+	],
+	"List the site’s checkpoints": [
+		"Lister les points de restauration du site"
+	],
+	"Live site status": [
+		"État du site en ligne"
+	],
+	"Live site. Use Alt+Shift+Left or Right Arrow to move this tab.": [
+		"Site en ligne. Utilisez Alt+Maj+Flèche gauche ou droite pour déplacer cet onglet."
+	],
+	"Loading apps…": [
+		"Chargement des applications…"
+	],
+	"Loading destinations": [
+		"Chargement des destinations"
+	],
+	"Loading file…": [
+		"Chargement du fichier…"
+	],
+	"Loading your invite link": [
+		"Chargement de votre lien d’invitation"
+	],
+	"Local address": [
+		"Adresse locale"
+	],
+	"Local port for this site": [
+		"Port local de ce site"
+	],
+	"Local site": [
+		"Site local"
+	],
+	"Log in to see your WordPress.com and Pressable sites.": [
+		"Connectez-vous pour voir vos sites WordPress.com et Pressable."
+	],
+	"Log out of WordPress.com?": [
+		"Se déconnecter de WordPress.com ?"
+	],
+	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
+		"Identifiant ou adresse e-mail pour la discussion avec l’agent du site. Laissez vide pour utiliser l’unique administrateur du site."
+	],
+	"Login requires an interactive terminal. Run `studio auth login` in your own terminal.": [
+		"La connexion nécessite un terminal interactif. Exécutez `studio auth login` dans votre propre terminal."
+	],
+	"Look up domains": [
+		"Rechercher des domaines"
+	],
+	"Low": [
+		"Faible"
+	],
+	"Maiden Voyage": [
+		"Maiden Voyage"
+	],
+	"Make a domain the address a WordPress.com site shows under": [
+		"Faire d’un domaine l’adresse sous laquelle un site WordPress.com s’affiche"
+	],
+	"Make sure the codes match in your browser, then approve the connection.": [
+		"Vérifiez que les codes correspondent dans votre navigateur, puis approuvez la connexion."
+	],
+	"Manage account": [
+		"Gérer le compte"
+	],
+	"Manage cache": [
+		"Gérer le cache"
+	],
+	"Manage content": [
+		"Gérer le contenu"
+	],
+	"Manage credits": [
+		"Gérer les crédits"
+	],
+	"Manage domains": [
+		"Gérer les domaines"
+	],
+	"Manage media": [
+		"Gérer les médias"
+	],
+	"Manage menus": [
+		"Gérer les menus"
+	],
+	"Manage models": [
+		"Gérer les modèles"
+	],
+	"Manage models…": [
+		"Gérer les modèles…"
+	],
+	"Manage on WordPress.com": [
+		"Gérer sur WordPress.com"
+	],
+	"Manage permalinks": [
+		"Gérer les permaliens"
+	],
+	"Manage plugins": [
+		"Gérer les extensions"
+	],
+	"Manage site options": [
+		"Gérer les options du site"
+	],
+	"Manage sites": [
+		"Gérer les sites"
+	],
+	"Manage terms": [
+		"Gérer les termes"
+	],
+	"Manage themes": [
+		"Gérer les thèmes"
+	],
+	"Manage usage": [
+		"Gérer l’utilisation"
+	],
+	"Manage users": [
+		"Gérer les utilisateurs"
+	],
+	"Manual MCP setup": [
+		"Configuration MCP manuelle"
+	],
+	"Manual checkpoint": [
+		"Point de restauration manuel"
+	],
+	"Measure page performance": [
+		"Mesurer les performances d’une page"
+	],
+	"Medium": [
+		"Moyen"
+	],
+	"Message actions": [
+		"Actions du message"
+	],
+	"Microsoft Defender's real-time scanning may slow site creation. To speed it up, we recommend excluding files opened by WordPress Studio and its bundled PHP processes from real-time scanning.": [
+		"L’analyse en temps réel de Microsoft Defender est susceptible de ralentir la création de sites. Pour l’accélérer, nous recommandons d’exclure de l’analyse en temps réel les fichiers ouverts par WordPress Studio et par les processus PHP qu’il intègre."
+	],
+	"Migrate a site to WordPress.": [
+		"Migrez un site vers WordPress."
+	],
+	"Mood Indigo": [
+		"Mood Indigo"
+	],
+	"Move %s": [
+		"Déplacer %s"
+	],
+	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
+		"Déplacez WordPress Studio dans le dossier Applications pour activer les mises à jour automatiques."
+	],
+	"Move a domain you own from its current registrar": [
+		"Transférer un domaine qui vous appartient depuis son bureau d’enregistrement actuel"
+	],
+	"Move down": [
+		"Descendre"
+	],
+	"Move to": [
+		"Déplacer vers"
+	],
+	"Move up": [
+		"Monter"
+	],
+	"Multiple sites can now stay expanded.": [
+		"Plusieurs sites peuvent désormais rester développés."
+	],
+	"Name (optional)": [
+		"Nom (facultatif)"
+	],
+	"Name of the checkpoint": [
+		"Nom du point de restauration"
+	],
+	"Name the site with `--remote-site %s:<site>`, its ID or URL.": [
+		"Indiquez le site avec `--remote-site %s:<site>`, son ID ou son URL."
+	],
+	"New chat in %s": [
+		"Nouvelle discussion dans %s"
+	],
+	"New chat ready": [
+		"Nouvelle discussion prête"
+	],
+	"New chats": [
+		"Nouvelles discussions"
+	],
+	"New section": [
+		"Nouvelle section"
+	],
+	"New site address: %s": [
+		"Nouvelle adresse du site : %s"
+	],
+	"New site…": [
+		"Nouveau site…"
+	],
+	"New skill": [
+		"Nouvelle compétence"
+	],
+	"New tour dates": [
+		"Nouvelles dates de tournée"
+	],
+	"Newest created": [
+		"Création la plus récente"
+	],
+	"No": [
+		"Non"
+	],
+	"No WordPress.com site found matching \"%s\"": [
+		"Aucun site WordPress.com ne correspond à « %s »"
+	],
+	"No checkpoint was saved for this message.": [
+		"Aucun point de restauration n’a été enregistré pour ce message."
+	],
+	"No checkpoint was saved for this prompt: %s": [
+		"Aucun point de restauration n’a été enregistré pour cette invite : %s"
+	],
+	"No checkpoints": [
+		"Aucun point de restauration"
+	],
+	"No domains found.": [
+		"Aucun domaine trouvé."
+	],
+	"No matching sites": [
+		"Aucun site correspondant"
+	],
+	"No models found.": [
+		"Aucun modèle trouvé."
+	],
+	"No providers": [
+		"Aucun fournisseur"
+	],
+	"No queued messages. Use /queue followed by a message.": [
+		"Aucun message en file d’attente. Utilisez /queue suivi d’un message."
+	],
+	"No sites available to connect": [
+		"Aucun site disponible à connecter"
+	],
+	"No skills found": [
+		"Aucune compétence trouvée"
+	],
+	"No skills found on this computer": [
+		"Aucune compétence trouvée sur cet ordinateur"
+	],
+	"Not available": [
+		"Non disponible"
+	],
+	"Note": [
+		"Remarque"
+	],
+	"Nothing found.": [
+		"Aucun résultat."
+	],
+	"Off": [
+		"Désactivé"
+	],
+	"Offer a new chat": [
+		"Proposer une nouvelle discussion"
+	],
+	"One of the site’s domains, such as example.com": [
+		"L’un des domaines du site, par exemple example.com"
+	],
+	"Only a site with a SQLite database can be exported as a Blueprint.": [
+		"Seul un site doté d’une base de données SQLite peut être exporté en tant que blueprint."
+	],
+	"Only ask for actions detected as potentially unsafe.": [
+		"Ne demander que pour les actions détectées comme potentiellement risquées."
+	],
+	"Only one site will stay expanded at a time.": [
+		"Un seul site restera développé à la fois."
+	],
+	"Only these endings, comma-separated, such as com,io": [
+		"Uniquement ces extensions, séparées par des virgules, par exemple com,io"
+	],
+	"Open Admin": [
+		"Ouvrir WP Admin"
+	],
+	"Open Publish": [
+		"Ouvrir le panneau Publier"
+	],
+	"Open Settings": [
+		"Ouvrir les réglages"
+	],
+	"Open chat": [
+		"Ouvrir la discussion"
+	],
+	"Open checkout in the browser. Use --no-open to print its link only": [
+		"Ouvrir la validation de commande dans le navigateur. Utilisez --no-open pour afficher uniquement son lien"
+	],
+	"Open folder": [
+		"Ouvrir le dossier"
+	],
+	"Open in Browser": [
+		"Ouvrir dans le navigateur"
+	],
+	"Open keyboard shortcuts": [
+		"Ouvrir les raccourcis clavier"
+	],
+	"Open link in browser": [
+		"Ouvrir le lien dans le navigateur"
+	],
+	"Open link in new tab": [
+		"Ouvrir le lien dans un nouvel onglet"
+	],
+	"Open on GitHub": [
+		"Ouvrir sur GitHub"
+	],
+	"Open the annotation browser": [
+		"Ouvrir le navigateur d’annotation"
+	],
+	"Open the verification email from WordPress.com and follow its link, then come back.": [
+		"Ouvrez l’e-mail de vérification envoyé par WordPress.com et suivez son lien, puis revenez ici."
+	],
+	"OpenAI API": [
+		"API OpenAI"
+	],
+	"Opening %s": [
+		"Ouverture de %s"
+	],
+	"Opens at %s.": [
+		"S’ouvre à l’adresse %s."
+	],
+	"Options": [
+		"Options"
+	],
+	"Options for %s": [
+		"Options pour %s"
+	],
+	"Options for Pinned": [
+		"Options des éléments épinglés"
+	],
+	"Origin": [
+		"Origine"
+	],
+	"Other agents": [
+		"Autres agents"
+	],
+	"Other files": [
+		"Autres fichiers"
+	],
+	"Other models": [
+		"Autres modèles"
+	],
+	"Out of credits": [
+		"Crédits épuisés"
+	],
+	"Overwrite": [
+		"Remplacer"
+	],
+	"PHP command": [
+		"Commande PHP"
+	],
+	"Parent folder": [
+		"Dossier parent"
+	],
+	"Paste API key": [
+		"Coller la clé API"
+	],
+	"Paste OAuth token": [
+		"Coller le jeton OAuth"
+	],
+	"Pending rewards": [
+		"Récompenses en attente"
+	],
+	"Performance audit": [
+		"Audit de performance"
+	],
+	"Pick at least one model your server offers.": [
+		"Choisissez au moins un modèle proposé par votre serveur."
+	],
+	"Pick at least one model.": [
+		"Choisissez au moins un modèle."
+	],
+	"Pick design": [
+		"Choisir un design"
+	],
+	"Pin %s": [
+		"Épingler %s"
+	],
+	"Pin %s to toolbar": [
+		"Épingler %s à la barre d’outils"
+	],
+	"Pinned models": [
+		"Modèles épinglés"
+	],
+	"Plan": [
+		"Plan"
+	],
+	"Point a domain you own at the site, keeping it at its registrar": [
+		"Faire pointer un domaine qui vous appartient vers le site, en le conservant auprès de son bureau d’enregistrement"
+	],
+	"Point or draw to suggest a change.": [
+		"Pointez ou dessinez pour suggérer une modification."
+	],
+	"Points to site": [
+		"Pointe vers le site"
+	],
+	"Port": [
+		"Port"
+	],
+	"Port %1$d is already assigned to “%2$s”.": [
+		"Le port %1$d est déjà attribué à « %2$s »."
+	],
+	"Port %d is in use": [
+		"Le port %d est déjà utilisé"
+	],
+	"Port %d is unavailable.": [
+		"Le port %d n’est pas disponible."
+	],
+	"Posts, pages, and settings": [
+		"Articles, pages et réglages"
+	],
+	"Powerful": [
+		"Puissant"
+	],
+	"Preparing sign-in…": [
+		"Préparation de la connexion…"
+	],
+	"Preview is missing your theme edits": [
+		"L’aperçu n’inclut pas vos modifications du thème"
+	],
+	"Preview link": [
+		"Lien de prévisualisation"
+	],
+	"Preview link is not available yet. Please try again.": [
+		"Le lien de prévisualisation n’est pas encore disponible. Veuillez réessayer."
+	],
+	"Preview links expire after about a week without an update.": [
+		"Les liens d’aperçu expirent après environ une semaine sans mise à jour."
+	],
+	"Preview of %s": [
+		"Aperçu de %s"
+	],
+	"Preview ready": [
+		"Aperçu prêt"
+	],
+	"Preview updated": [
+		"Aperçu mis à jour"
+	],
+	"Price": [
+		"Prix"
+	],
+	"Price: %s.": [
+		"Prix : %s."
+	],
+	"Primary": [
+		"Principal"
+	],
+	"Private sites and preview links": [
+		"Sites privés et liens de prévisualisation"
+	],
+	"Publish a static copy of your WordPress site.": [
+		"Publiez une copie statique de votre site WordPress."
+	],
+	"Publish destinations": [
+		"Destinations de publication"
+	],
+	"Publish somewhere else": [
+		"Publier ailleurs"
+	],
+	"Publish to %s? This replaces the content of that site.": [
+		"Publier sur %s ? Cette action remplace le contenu de ce site."
+	],
+	"Publish to WordPress.com or Pressable.": [
+		"Publiez sur WordPress.com ou Pressable."
+	],
+	"Publish to a new site and choose a domain, or use an existing site on WordPress.com or Pressable.": [
+		"Publiez sur un nouveau site et choisissez un domaine, ou utilisez un site existant sur WordPress.com ou Pressable."
+	],
+	"Publish to a site you already have.": [
+		"Publiez sur un site que vous possédez déjà."
+	],
+	"Publishing changes…": [
+		"Publication des modifications…"
+	],
+	"Publishing needs hosting features.": [
+		"La publication nécessite les fonctionnalités d’hébergement."
+	],
+	"Pull %2$s into \"%1$s\"? This replaces what is in the local site.": [
+		"Récupérer %2$s dans « %1$s » ? Cette action remplace le contenu du site local."
+	],
+	"Pull a site": [
+		"Récupérer un site"
+	],
+	"Pull failed for %s": [
+		"Échec de la récupération pour %s"
+	],
+	"Pull in progress. Finish the pull to start this site": [
+		"Récupération en cours. Terminez-la pour démarrer ce site"
+	],
+	"Pull with Reprint": [
+		"Extraire avec Reprint"
+	],
+	"Pulling needs hosting features.": [
+		"La récupération nécessite les fonctionnalités d’hébergement."
+	],
+	"Purchased WordPress.com AI credits never expire.": [
+		"Les crédits IA WordPress.com achetés n’expirent jamais."
+	],
+	"Purchased credits": [
+		"Crédits achetés"
+	],
+	"Push \"%1$s\" to %2$s? This replaces what is on the remote site.": [
+		"Envoyer « %1$s » vers %2$s ? Cette action remplace le contenu du site distant."
+	],
+	"Push a site": [
+		"Envoyer un site"
+	],
+	"Queued": [
+		"En file d’attente"
+	],
+	"Queued message %d": [
+		"Message en file d’attente %d"
+	],
+	"Read": [
+		"Lire"
+	],
+	"Read site title": [
+		"Lire le titre du site"
+	],
+	"Receipts": [
+		"Reçus"
+	],
+	"Reconnect to send your first prompt.": [
+		"Reconnectez-vous pour envoyer votre première invite."
+	],
+	"Reconnect to the internet to load Blueprints.": [
+		"Reconnectez-vous à Internet pour charger les blueprints."
+	],
+	"Refresh preview": [
+		"Actualiser l’aperçu"
+	],
+	"Register": [
+		"Enregistrer"
+	],
+	"Register it": [
+		"L’enregistrer"
+	],
+	"Registered": [
+		"Enregistré"
+	],
+	"Remove %s from the sidebar?": [
+		"Retirer %s de la colonne latérale ?"
+	],
+	"Remove DNS records: the one with this value, or every record of this type and name": [
+		"Supprimer des enregistrements DNS : celui qui a cette valeur, ou tous les enregistrements de ce type et de ce nom"
+	],
+	"Remove from sidebar": [
+		"Retirer de la colonne latérale"
+	],
+	"Remove selected area": [
+		"Supprimer la zone sélectionnée"
+	],
+	"Remove the site \"%s\" and its chats from WordPress Studio? Its files stay on your computer.": [
+		"Retirer le site « %s » et ses discussions de WordPress Studio ? Ses fichiers restent sur votre ordinateur."
+	],
+	"Removing these sites deletes their chats and shared previews.": [
+		"La suppression de ces sites supprime leurs discussions et leurs aperçus partagés."
+	],
+	"Removing this site deletes its chats and shared previews.": [
+		"La suppression de ce site supprime ses discussions et ses aperçus partagés."
+	],
+	"Rename section": [
+		"Renommer la section"
+	],
+	"Renew your plan": [
+		"Renouveler votre plan"
+	],
+	"Reorder %s": [
+		"Réorganiser %s"
+	],
+	"Reorder queued message %d": [
+		"Réorganiser le message en file d’attente %d"
+	],
+	"Reorder the models you want quick access to in the composer.": [
+		"Réorganisez les modèles auxquels vous souhaitez accéder rapidement dans l’éditeur."
+	],
+	"Replace API key…": [
+		"Remplacer la clé API…"
+	],
+	"Replace local site": [
+		"Remplacer le site local"
+	],
+	"Replace selected content": [
+		"Remplacer le contenu sélectionné"
+	],
+	"Replace the contents of a non-empty output directory": [
+		"Remplacer le contenu d’un répertoire de sortie non vide"
+	],
+	"Replace token…": [
+		"Remplacer le jeton…"
+	],
+	"Reply in your own words instead of picking an option.": [
+		"Répondez avec vos propres mots au lieu de choisir une option."
+	],
+	"Reply to a message": [
+		"Répondre à un message"
+	],
+	"Reply to an earlier message": [
+		"Répondre à un message précédent"
+	],
+	"Reset filter": [
+		"Réinitialiser le filtre"
+	],
+	"Reset the theme, accent color, intensity, and contrast.": [
+		"Réinitialisez le thème, la couleur d’accentuation, l’intensité et le contraste."
+	],
+	"Restart": [
+		"Redémarrer"
+	],
+	"Restart to update": [
+		"Redémarrer pour mettre à jour"
+	],
+	"Restore": [
+		"Restaurer"
+	],
+	"Restore %s to before this message?": [
+		"Restaurer %s à son état d’avant ce message ?"
+	],
+	"Restore %s to this checkpoint?": [
+		"Restaurer %s à ce point de restauration ?"
+	],
+	"Restore the site’s files and database to a checkpoint": [
+		"Restaurer les fichiers et la base de données du site à un point de restauration"
+	],
+	"Restore to before this": [
+		"Restaurer à l’état précédent"
+	],
+	"Restore with checkpoints": [
+		"Restaurez grâce aux points de restauration"
+	],
+	"Restoring": [
+		"Restauration"
+	],
+	"Restoring %s…": [
+		"Restauration de %s…"
+	],
+	"Restoring checkpoint…": [
+		"Restauration du point de restauration…"
+	],
+	"Restoring rolls back changes since the checkpoint. WordPress Studio saves your current site first.": [
+		"La restauration annule les modifications effectuées depuis le point de restauration. WordPress Studio enregistre d’abord votre site actuel."
+	],
+	"Resume queue": [
+		"Reprendre la file d’attente"
+	],
+	"Retry queue": [
+		"Réessayer la file d’attente"
+	],
+	"Review the advanced settings to finish creating your site.": [
+		"Vérifiez les réglages avancés pour terminer la création de votre site."
+	],
+	"Rex": [
+		"Rex"
+	],
+	"Roll back your local WordPress and database to a saved checkpoint.": [
+		"Ramenez votre WordPress local et sa base de données à un point de restauration enregistré."
+	],
+	"Rollback": [
+		"Retour en arrière"
+	],
+	"Round Midnight": [
+		"Round Midnight"
+	],
+	"Run": [
+		"Exécuter"
+	],
+	"Run WordPress code": [
+		"Exécuter du code WordPress"
+	],
+	"Run WordPress command": [
+		"Exécuter une commande WordPress"
+	],
+	"Run a WP-CLI command": [
+		"Exécuter une commande WP-CLI"
+	],
+	"SEO audit": [
+		"Audit SEO"
+	],
+	"Saturation and brightness": [
+		"Saturation et luminosité"
+	],
+	"Save Image As…": [
+		"Enregistrer l’image sous…"
+	],
+	"Save a checkpoint now": [
+		"Enregistrer un point de restauration maintenant"
+	],
+	"Save a checkpoint of %s": [
+		"Enregistrer un point de restauration de %s"
+	],
+	"Save a checkpoint of the site’s files and database": [
+		"Enregistrer un point de restauration des fichiers et de la base de données du site"
+	],
+	"Save and restore checkpoints of a site’s files and database": [
+		"Enregistrer et restaurer des points de restauration des fichiers et de la base de données d’un site"
+	],
+	"Save annotation (Enter)": [
+		"Enregistrer l’annotation (Entrée)"
+	],
+	"Save changes": [
+		"Enregistrer les modifications"
+	],
+	"Save checkpoint": [
+		"Enregistrer le point de restauration"
+	],
+	"Save checkpoints": [
+		"Enregistrer des points de restauration"
+	],
+	"Save checkpoints automatically": [
+		"Enregistrer automatiquement des points de restauration"
+	],
+	"Save checkpoint…": [
+		"Enregistrer un point de restauration…"
+	],
+	"Save each site before a chat message, a pull or an import, so you can go back.": [
+		"Enregistre chaque site avant un message de discussion, une récupération ou une importation, pour que vous puissiez revenir en arrière."
+	],
+	"Save image": [
+		"Enregistrer l’image"
+	],
+	"Saved by %s": [
+		"Enregistré par %s"
+	],
+	"Saved checkpoints": [
+		"Points de restauration enregistrés"
+	],
+	"Saves a checkpoint before chat messages, pulls, and imports. Applies to all sites.": [
+		"Enregistre un point de restauration avant les messages de discussion, les récupérations et les importations. S’applique à tous les sites."
+	],
+	"Saves the site’s files and database now, so you can restore it later. It’s kept until you delete it.": [
+		"Enregistre maintenant les fichiers et la base de données du site, pour que vous puissiez le restaurer plus tard. Le point de restauration est conservé jusqu’à ce que vous le supprimiez."
+	],
+	"Saving a checkpoint of the site…": [
+		"Enregistrement d’un point de restauration du site…"
+	],
+	"Saving checkpoint…": [
+		"Enregistrement du point de restauration…"
+	],
+	"Saving restarts the site.": [
+		"L’enregistrement redémarre le site."
+	],
+	"Saving tries to start the site again.": [
+		"L’enregistrement tente de redémarrer le site."
+	],
+	"Scaffold a theme": [
+		"Générer la structure d’un thème"
+	],
+	"Screenshot": [
+		"Capture d’écran"
+	],
+	"Screenshots are available in the desktop app.": [
+		"Les captures d’écran sont disponibles dans l’application de bureau."
+	],
+	"Search models": [
+		"Rechercher des modèles"
+	],
+	"Search sites in %s": [
+		"Rechercher des sites dans %s"
+	],
+	"Search skills": [
+		"Rechercher des compétences"
+	],
+	"Seconds resolvers keep the record, from 300 to 86400": [
+		"Durée en secondes pendant laquelle les résolveurs conservent l’enregistrement, de 300 à 86400"
+	],
+	"Section name": [
+		"Nom de la section"
+	],
+	"See your WordPress.com AI credits and preview usage.": [
+		"Consultez vos crédits IA WordPress.com et votre utilisation des prévisualisations."
+	],
+	"Select a connected site": [
+		"Sélectionner un site connecté"
+	],
+	"Selected area": [
+		"Zone sélectionnée"
+	],
+	"Selected area %d": [
+		"Zone sélectionnée %d"
+	],
+	"Selected areas": [
+		"Zones sélectionnées"
+	],
+	"Send a WordPress.com request": [
+		"Envoyer une requête à WordPress.com"
+	],
+	"Send annotations one at a time": [
+		"Envoyer les annotations une par une"
+	],
+	"Send feedback…": [
+		"Envoyer un commentaire…"
+	],
+	"Send now": [
+		"Envoyer maintenant"
+	],
+	"Server": [
+		"Serveur"
+	],
+	"Server address": [
+		"Adresse du serveur"
+	],
+	"Set up local site": [
+		"Configurer le site local"
+	],
+	"Set up your WordPress": [
+		"Configurer votre WordPress"
+	],
+	"Setting up WordPress…": [
+		"Configuration de WordPress…"
+	],
+	"Setting up your workspace…": [
+		"Configuration de votre espace de travail…"
+	],
+	"Share ideas or report bugs.": [
+		"Partagez des idées ou signalez des bugs."
+	],
+	"Share on X": [
+		"Partager sur X"
+	],
+	"Share usage data": [
+		"Partager les données d’utilisation"
+	],
+	"Show WordPress admin bar by default": [
+		"Afficher la barre d’administration WordPress par défaut"
+	],
+	"Show admin bar": [
+		"Afficher la barre d’administration"
+	],
+	"Show and change the DNS records of a domain on WordPress.com": [
+		"Afficher et modifier les enregistrements DNS d’un domaine sur WordPress.com"
+	],
+	"Show chat when a site starts": [
+		"Afficher la discussion au démarrage d’un site"
+	],
+	"Show fewer": [
+		"Afficher moins"
+	],
+	"Show in site": [
+		"Afficher dans le site"
+	],
+	"Show or hide the side panel.": [
+		"Affichez ou masquez le panneau latéral."
+	],
+	"Show the DNS records of a domain": [
+		"Afficher les enregistrements DNS d’un domaine"
+	],
+	"Show the nameservers of a domain registered with WordPress.com, or point it at a host’s": [
+		"Afficher les serveurs de noms d’un domaine enregistré auprès de WordPress.com, ou le faire pointer vers ceux d’un hébergeur"
+	],
+	"Show the setting, or turn sharing on or off": [
+		"Afficher le réglage, ou activer ou désactiver le partage"
+	],
+	"Show whether domains can be registered, transferred or connected, and their price": [
+		"Indiquer si des domaines peuvent être enregistrés, transférés ou connectés, ainsi que leur prix"
+	],
+	"Showing %1$s in %2$s.": [
+		"Affichage de %1$s dans %2$s."
+	],
+	"Showing %s settings.": [
+		"Affichage des réglages de la section %s."
+	],
+	"Sign in with ChatGPT": [
+		"Se connecter avec ChatGPT"
+	],
+	"Sign in with Grok Build": [
+		"Se connecter avec Grok Build"
+	],
+	"Sign in with OpenRouter": [
+		"Se connecter avec OpenRouter"
+	],
+	"Sign in with OpenRouter…": [
+		"Se connecter avec OpenRouter…"
+	],
+	"Sign out": [
+		"Se déconnecter"
+	],
+	"Signing in replaces the connected OpenAI API key.": [
+		"La connexion remplace la clé API OpenAI connectée."
+	],
+	"Signing in replaces the connected xAI API key.": [
+		"La connexion remplace la clé API xAI connectée."
+	],
+	"Signing in was declined.": [
+		"La connexion a été refusée."
+	],
+	"Signing in was started again.": [
+		"La connexion a été relancée."
+	],
+	"Site %1$s requires a plan with hosting features to sync. Please upgrade at https://my.wordpress.com/sites/%2$s?activate-hosting=true, then try again.": [
+		"Le site %1$s requiert un plan avec des fonctionnalités d’hébergement pour synchroniser. Veuillez effectuer la mise à niveau sur https://my.wordpress.com/sites/%2$s?activate-hosting=true, puis réessayer."
+	],
+	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
+		"Le site %1$s nécessite l’activation des fonctionnalités d’hébergement. Veuillez consulter https://my.wordpress.com/sites/%2$s?activate-hosting=true pour les activer, puis réessayer."
+	],
+	"Site address": [
+		"Adresse du site"
+	],
+	"Site agent": [
+		"Agent du site"
+	],
+	"Site confirmations": [
+		"Confirmations du site"
+	],
+	"Site couldn’t restart": [
+		"Le site n’a pas pu redémarrer"
+	],
+	"Site details": [
+		"Détails du site"
+	],
+	"Site files left on disk": [
+		"Fichiers du site laissés sur le disque"
+	],
+	"Site folder": [
+		"Dossier du site"
+	],
+	"Site imported, but the WordPress server failed to start: %s": [
+		"Site importé, mais le serveur WordPress n’a pas pu démarrer : %s"
+	],
+	"Site menu for %s": [
+		"Menu du site %s"
+	],
+	"Site start cancelled": [
+		"Démarrage du site annulé"
+	],
+	"Sites in “%s” will move to Sites.": [
+		"Les sites de « %s » seront déplacés vers Sites."
+	],
+	"Skill": [
+		"Compétence"
+	],
+	"Skill details": [
+		"Détails de la compétence"
+	],
+	"Skill library": [
+		"Bibliothèque de compétences"
+	],
+	"Skills for all sites": [
+		"Compétences pour tous les sites"
+	],
+	"Skills for this site": [
+		"Compétences pour ce site"
+	],
+	"Skills your other agents save in ~/.agents/skills show here.": [
+		"Les compétences que vos autres agents enregistrent dans ~/.agents/skills s’affichent ici."
+	],
+	"Skip confirmations": [
+		"Ignorer les confirmations"
+	],
+	"Slash": [
+		"Barre oblique"
+	],
+	"Some destinations could not be loaded": [
+		"Certaines destinations n’ont pas pu être chargées"
+	],
+	"Sort pinned by": [
+		"Trier les éléments épinglés par"
+	],
+	"Spacefast sign-in was declined.": [
+		"La connexion à Spacefast a été refusée."
+	],
+	"Start a site": [
+		"Démarrer un site"
+	],
+	"Start building": [
+		"Commencer à créer"
+	],
+	"Start chat": [
+		"Démarrer la discussion"
+	],
+	"Start from scratch": [
+		"Partir de zéro"
+	],
+	"Start the site when you send a message": [
+		"Démarrer le site lorsque vous envoyez un message"
+	],
+	"Start with a blueprint": [
+		"Commencer avec un blueprint"
+	],
+	"Start with this site": [
+		"Commencer avec ce site"
+	],
+	"Static site": [
+		"Site statique"
+	],
+	"Static site exported to %s": [
+		"Site statique exporté vers %s"
+	],
+	"Steer": [
+		"Orienter"
+	],
+	"Stop a site": [
+		"Arrêter un site"
+	],
+	"Storage": [
+		"Stockage"
+	],
+	"Studio": [
+		"Studio"
+	],
+	"Studio Cloud": [
+		"Studio Cloud"
+	],
+	"Studio already has a skill named “%s”.": [
+		"Studio possède déjà une compétence nommée « %s »."
+	],
+	"Studio can’t reach %s over SSH. A WordPress.com site needs a plan with hosting features, activated in its settings.": [
+		"Studio ne parvient pas à joindre %s via SSH. Un site WordPress.com a besoin d’un plan avec des fonctionnalités d’hébergement, activées dans ses réglages."
+	],
+	"Studio has no %1$s site %2$s. Connect it first.": [
+		"Studio ne connaît aucun site %1$s %2$s. Connectez-le d’abord."
+	],
+	"Suggest available domains, with their prices": [
+		"Suggérer des domaines disponibles, avec leur prix"
+	],
+	"Swing Time": [
+		"Swing Time"
+	],
+	"Switch ChatGPT account…": [
+		"Changer de compte ChatGPT…"
+	],
+	"Switch GitHub account…": [
+		"Changer de compte GitHub…"
+	],
+	"Switch Grok Build account…": [
+		"Changer de compte Grok Build…"
+	],
+	"Switch OpenRouter account…": [
+		"Changer de compte OpenRouter…"
+	],
+	"Switch providers": [
+		"Changer de fournisseur"
+	],
+	"Switch to ChatGPT…": [
+		"Passer à ChatGPT…"
+	],
+	"Switch to Grok Build…": [
+		"Passer à Grok Build…"
+	],
+	"Sync your site with your own server.": [
+		"Synchronisez votre site avec votre propre serveur."
+	],
+	"System default": [
+		"Valeur par défaut du système"
+	],
+	"System terminal": [
+		"Terminal système"
+	],
+	"TTL": [
+		"TTL"
+	],
+	"Take Five": [
+		"Take Five"
+	],
+	"Take a screenshot": [
+		"Prendre une capture d’écran"
+	],
+	"Taking screenshot…": [
+		"Capture d’écran en cours…"
+	],
+	"Taxonomist": [
+		"Taxonomiste"
+	],
+	"Team": [
+		"Équipe"
+	],
+	"The DNS records of %s are set where these nameservers are. WordPress.com’s DNS records take effect only with its own nameservers.": [
+		"Les enregistrements DNS de %s sont définis là où se trouvent ces serveurs de noms. Les enregistrements DNS de WordPress.com ne prennent effet qu’avec ses propres serveurs de noms."
+	],
+	"The SSH connection to %s closed unexpectedly.": [
+		"La connexion SSH à %s s’est fermée de manière inattendue."
+	],
+	"The SSH user and server.": [
+		"L’utilisateur et le serveur SSH."
+	],
+	"The WordPress.com site, by its ID or address. Defaults to the site this local site is connected to": [
+		"Le site WordPress.com, désigné par son ID ou son adresse. Par défaut, le site auquel ce site local est connecté"
+	],
+	"The affected chats are still selected. Try updating them again.": [
+		"Les discussions concernées sont toujours sélectionnées. Réessayez de les mettre à jour."
+	],
+	"The authorization code for %s is not valid.": [
+		"Le code d’autorisation de %s n’est pas valide."
+	],
+	"The authorization code the current registrar gives for a transfer": [
+		"Le code d’autorisation fourni par le bureau d’enregistrement actuel pour un transfert"
+	],
+	"The command on the server failed.": [
+		"La commande sur le serveur a échoué."
+	],
+	"The description is too long.": [
+		"La description est trop longue."
+	],
+	"The domain, such as example.com": [
+		"Le domaine, par exemple example.com"
+	],
+	"The instructions are too long.": [
+		"Les instructions sont trop longues."
+	],
+	"The local port assigned to this site.": [
+		"Le port local attribué à ce site."
+	],
+	"The name is too long.": [
+		"Le nom est trop long."
+	],
+	"The name, the description and the instructions.": [
+		"Le nom, la description et les instructions."
+	],
+	"The name: @ for the domain itself, or a subdomain such as www": [
+		"Le nom : @ pour le domaine lui-même, ou un sous-domaine tel que www"
+	],
+	"The nameservers to use, such as the ones a host gives": [
+		"Les serveurs de noms à utiliser, par exemple ceux fournis par un hébergeur"
+	],
+	"The output directory %s is not empty.": [
+		"Le répertoire de sortie %s n’est pas vide."
+	],
+	"The port used behind this site’s custom domain.": [
+		"Le port utilisé derrière le domaine personnalisé de ce site."
+	],
+	"The priority of an MX record": [
+		"La priorité d’un enregistrement MX"
+	],
+	"The pull failed. Pull again before starting the site.": [
+		"La récupération a échoué. Relancez-la avant de démarrer le site."
+	],
+	"The pulled WordPress core is incomplete.": [
+		"Le cœur de WordPress récupéré est incomplet."
+	],
+	"The record type": [
+		"Le type d’enregistrement"
+	],
+	"The site was created, but its chat couldn’t start.": [
+		"Le site a été créé, mais sa discussion n’a pas pu démarrer."
+	],
+	"The site was removed from WordPress Studio. To finish, delete %s.": [
+		"Le site a été supprimé de WordPress Studio. Pour terminer, supprimez %s."
+	],
+	"The site’s agent ended the turn without a task ID.": [
+		"L’agent du site a terminé son tour sans ID de tâche."
+	],
+	"The site’s agent must accept credentials over HTTPS on the same origin as its Agent Card.": [
+		"L’agent du site doit accepter les identifiants via HTTPS sur la même origine que son Agent Card."
+	],
+	"The site’s agent takes images of 5 MB or smaller.": [
+		"L’agent du site accepte les images de 5 Mo maximum."
+	],
+	"The site’s agent takes up to 4 images per message.": [
+		"L’agent du site accepte jusqu’à 4 images par message."
+	],
+	"The site’s plan pays for its first year.": [
+		"Le plan du site couvre sa première année."
+	],
+	"The value of the record to remove": [
+		"La valeur de l’enregistrement à supprimer"
+	],
+	"The value: an address, a hostname or text": [
+		"La valeur : une adresse, un nom d’hôte ou du texte"
+	],
+	"Themes": [
+		"Thèmes"
+	],
+	"Themes and plugins can use the environment to adjust caching and debugging.": [
+		"Les thèmes et les extensions peuvent utiliser l’environnement pour ajuster la mise en cache et le débogage."
+	],
+	"Then add this configuration to your app.": [
+		"Ajoutez ensuite cette configuration à votre application."
+	],
+	"These are WordPress.com’s: it serves the domain’s DNS records.": [
+		"Ce sont ceux de WordPress.com, qui sert les enregistrements DNS du domaine."
+	],
+	"These are domains on WordPress.com. For a local site’s address, such as mysite.local, use `studio config set --domain`.": [
+		"Il s’agit de domaines sur WordPress.com. Pour l’adresse d’un site local, par exemple monsite.local, utilisez `studio config set --domain`."
+	],
+	"These messages won’t send by themselves.": [
+		"Ces messages ne seront pas envoyés automatiquement."
+	],
+	"Thinks before answering": [
+		"Réfléchit avant de répondre"
+	],
+	"Thinks briefly": [
+		"Réfléchit brièvement"
+	],
+	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
+		"Ce compte GitHub n’a pas de plan Copilot. Choisissez un plan sur github.com/features/copilot."
+	],
+	"This WordPress export adds its posts, pages, terms, authors, and media to your site.": [
+		"Cette exportation WordPress ajoute ses articles, pages, termes, auteurs et médias à votre site."
+	],
+	"This ZIP could not be read. Check that it is a valid zip file.": [
+		"Impossible de lire ce fichier ZIP. Vérifiez qu’il s’agit d’un fichier zip valide."
+	],
+	"This backup will replace the site’s files and database.": [
+		"Cette sauvegarde remplacera les fichiers et la base de données du site."
+	],
+	"This can take a few minutes.": [
+		"Cela peut prendre quelques minutes."
+	],
+	"This chat now uses “%s”": [
+		"Cette discussion utilise désormais « %s »"
+	],
+	"This hides the chat from the sidebar. You can still find it in the command palette.": [
+		"La discussion est masquée dans la colonne latérale. Vous pouvez toujours la retrouver dans la palette de commandes.",
+		"Les discussions sont masquées dans la colonne latérale. Vous pouvez toujours les retrouver dans la palette de commandes."
+	],
+	"This removes the connection to your local site. To publish to this destination again, reconnect it.": [
+		"Cette action supprime la connexion à votre site local. Pour publier à nouveau vers cette destination, reconnectez-la."
+	],
+	"This removes the expired preview from your list.": [
+		"Cela supprime l’aperçu expiré de votre liste."
+	],
+	"This sign-in is no longer active.": [
+		"Cette connexion n’est plus active."
+	],
+	"This site is no longer available": [
+		"Ce site n’est plus disponible"
+	],
+	"This site is no longer available.": [
+		"Ce site n’est plus disponible."
+	],
+	"This site is not eligible for hosting features.": [
+		"Ce site n’est pas éligible aux fonctionnalités d’hébergement."
+	],
+	"This site is taking longer than expected to become ready. Check its status on WordPress.com.": [
+		"Ce site met plus de temps que prévu à être prêt. Vérifiez son état sur WordPress.com."
+	],
+	"This site isn't one of your WordPress.com or Pressable sites.": [
+		"Ce site ne fait pas partie de vos sites WordPress.com ou Pressable."
+	],
+	"This site needs hosting features.": [
+		"Ce site a besoin des fonctionnalités d’hébergement."
+	],
+	"This site will use PHP %s.": [
+		"Ce site utilisera PHP %s."
+	],
+	"This site’s agent is unavailable. Connect the site again.": [
+		"L’agent de ce site est indisponible. Reconnectez le site."
+	],
+	"This website has been deleted. Choose another website.": [
+		"Ce site Web a été supprimé. Choisissez un autre site Web."
+	],
+	"This xAI account has no credits left. Add credits in the xAI Console.": [
+		"Ce compte xAI n’a plus de crédits. Ajoutez des crédits dans la console xAI."
+	],
+	"Tint intensity": [
+		"Intensité de la teinte"
+	],
+	"To buy one, run `%s`: it adds the domain to your cart and gives you the checkout link.": [
+		"Pour en acheter un, exécutez `%s` : la commande ajoute le domaine à votre panier et vous donne le lien de validation de commande."
+	],
+	"Transfer": [
+		"Transférer"
+	],
+	"Transfer it to WordPress.com from its current registrar": [
+		"Le transférer vers WordPress.com depuis son bureau d’enregistrement actuel"
+	],
+	"Transferring": [
+		"Transfert en cours"
+	],
+	"Transferring %s needs the authorization code from its current registrar (--auth-code).": [
+		"Le transfert de %s nécessite le code d’autorisation fourni par son bureau d’enregistrement actuel (--auth-code)."
+	],
+	"Transferring %s needs the authorization code from its registrar.": [
+		"Le transfert de %s nécessite le code d’autorisation fourni par son bureau d’enregistrement."
+	],
+	"Try another search.": [
+		"Essayez une autre recherche."
+	],
+	"Try it": [
+		"Essayer"
+	],
+	"Turn it off at any time with `studio telemetry off`.": [
+		"Désactivez-le à tout moment avec `studio telemetry off`."
+	],
+	"Unable to open this folder.": [
+		"Impossible d’ouvrir ce dossier."
+	],
+	"Undo changes": [
+		"Annuler les modifications"
+	],
+	"Unexpected response from server while checking backup status": [
+		"Réponse inattendue du serveur lors de la vérification de l’état de la sauvegarde"
+	],
+	"Unpin %s": [
+		"Désépingler %s"
+	],
+	"Unpin %s from toolbar": [
+		"Désépingler %s de la barre d’outils"
+	],
+	"Unsupported visibility setting.": [
+		"Réglage de visibilité non pris en charge."
+	],
+	"Update a preview site": [
+		"Mettre à jour un site de prévisualisation"
+	],
+	"Update all plugins": [
+		"Mettre à jour toutes les extensions"
+	],
+	"Update site title": [
+		"Mettre à jour le titre du site"
+	],
+	"Update the site’s Agents API to use agent-scoped application passwords.": [
+		"Mettez à jour l’Agents API du site pour utiliser des mots de passe d’application limités à l’agent."
+	],
+	"Updating your workspace…": [
+		"Mise à jour de votre espace de travail…"
+	],
+	"Uploads": [
+		"Téléversements"
+	],
+	"Usage data and your account": [
+		"Données d’utilisation et votre compte"
+	],
+	"Usage data sharing is off.": [
+		"Le partage des données d’utilisation est désactivé."
+	],
+	"Usage data sharing is on. When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"Le partage des données d’utilisation est activé. Lorsque vous êtes connecté à WordPress.com, les nouvelles données d’utilisation sont associées à votre compte."
+	],
+	"Usage is paid with your OpenRouter credits.": [
+		"L’utilisation est payée avec vos crédits OpenRouter."
+	],
+	"Use ChatGPT": [
+		"Utiliser ChatGPT"
+	],
+	"Use ChatGPT or an OpenAI API key.": [
+		"Utilisez ChatGPT ou une clé API OpenAI."
+	],
+	"Use Claude with your subscription or an API key.": [
+		"Utilisez Claude avec votre abonnement ou une clé API."
+	],
+	"Use Grok Build or an xAI API key.": [
+		"Utilisez Grok Build ou une clé API xAI."
+	],
+	"Use Grok models in chat with your Grok Build subscription.": [
+		"Utilisez les modèles Grok dans la discussion avec votre abonnement Grok Build."
+	],
+	"Use SSH…": [
+		"Utiliser SSH…"
+	],
+	"Use WordPress.com to share previews and keep your sites in sync.": [
+		"Utilisez WordPress.com pour partager des prévisualisations et garder vos sites synchronisés."
+	],
+	"Use WordPress.com’s nameservers again": [
+		"Utiliser à nouveau les serveurs de noms de WordPress.com"
+	],
+	"Use a Claude subscription": [
+		"Utiliser un abonnement Claude"
+	],
+	"Use a Claude token or an API key.": [
+		"Utilisez un jeton Claude ou une clé API."
+	],
+	"Use a subscription or API key.": [
+		"Utilisez un abonnement ou une clé API."
+	],
+	"Use an API key": [
+		"Utiliser une clé API"
+	],
+	"Use custom instructions": [
+		"Utiliser des instructions personnalisées"
+	],
+	"Use letters, numbers, dots, dashes and underscores.": [
+		"Utilisez des lettres, des chiffres, des points, des tirets et des tirets bas."
+	],
+	"Use your ChatGPT plan.": [
+		"Utilisez votre plan ChatGPT."
+	],
+	"Use your Gemini API key.": [
+		"Utilisez votre clé API Gemini."
+	],
+	"Use your Grok Build subscription.": [
+		"Utilisez votre abonnement Grok Build."
+	],
+	"Use your OpenRouter credits.": [
+		"Utilisez vos crédits OpenRouter."
+	],
+	"Users aren’t published: posts by authors who aren’t users of the live site are credited to an administrator of the live site.": [
+		"Les utilisateurs ne sont pas publiés : les articles dont les auteurs ne sont pas des utilisateurs du site en ligne sont attribués à un administrateur du site en ligne."
+	],
+	"Using Grok Build": [
+		"Utilisation de Grok Build"
+	],
+	"Validate blocks": [
+		"Valider les blocs"
+	],
+	"Value": [
+		"Valeur"
+	],
+	"Verify your email": [
+		"Vérifiez votre adresse e-mail"
+	],
+	"Verify your email to use WordPress.com AI.": [
+		"Vérifiez votre adresse e-mail pour utiliser l’IA de WordPress.com."
+	],
+	"View checkpoints": [
+		"Voir les points de restauration"
+	],
+	"View versions": [
+		"Voir les versions"
+	],
+	"Visibility settings are only available for WordPress.com sites.": [
+		"Les réglages de visibilité ne sont disponibles que pour les sites WordPress.com."
+	],
+	"Visual Annotations": [
+		"Annotations visuelles"
+	],
+	"Wait for active chats to finish before archiving.": [
+		"Attendez la fin des discussions actives avant d’archiver."
+	],
+	"Waiting for approval…": [
+		"En attente d’approbation…"
+	],
+	"We added %s free AI credit to your account.": [
+		"Nous avons ajouté %s crédit IA gratuit à votre compte.",
+		"Nous avons ajouté %s crédits IA gratuits à votre compte."
+	],
+	"What’s New": [
+		"Nouveautés"
+	],
+	"When should agents use it?": [
+		"Quand les agents doivent-ils l’utiliser ?"
+	],
+	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"Lorsque vous êtes connecté à WordPress.com, les nouvelles données d’utilisation sont associées à votre compte."
+	],
+	"Where do you want to work?": [
+		"Où souhaitez-vous travailler ?"
+	],
+	"Who can view": [
+		"Qui peut voir"
+	],
+	"With a WordPress.com account, you can build with the agent, share previews, and publish.": [
+		"Avec un compte WordPress.com, vous pouvez créer avec l’agent, partager des prévisualisations et publier."
+	],
+	"WordPress Studio can’t pull a multisite network over SSH.": [
+		"WordPress Studio ne peut pas récupérer un réseau multisite via SSH."
+	],
+	"WordPress Studio could not open the email folder.": [
+		"WordPress Studio n’a pas pu ouvrir le dossier des e-mails."
+	],
+	"WordPress Studio could not open the site.": [
+		"WordPress Studio n’a pas pu ouvrir le site."
+	],
+	"WordPress Studio couldn’t set up SSH access to %s.": [
+		"WordPress Studio n’a pas pu configurer l’accès SSH à %s."
+	],
+	"WordPress Studio is missing some of its files": [
+		"Certains fichiers de WordPress Studio sont manquants"
+	],
+	"WordPress Studio needs a system keychain to store this site’s agent-scoped application password.": [
+		"WordPress Studio a besoin d’un trousseau système pour stocker le mot de passe d’application limité à l’agent de ce site."
+	],
+	"WordPress Studio opens sites in this browser.": [
+		"WordPress Studio ouvre les sites dans ce navigateur."
+	],
+	"WordPress admin bar hidden by default.": [
+		"Barre d’administration WordPress masquée par défaut."
+	],
+	"WordPress admin bar shown by default.": [
+		"Barre d’administration WordPress affichée par défaut."
+	],
+	"WordPress could not connect to the database that the wp-config.php file in this folder points to. Check that the database server is running and that the settings in wp-config.php are correct, then try again, or import a backup of the site into a new site.": [
+		"WordPress n’a pas pu se connecter à la base de données indiquée par le fichier wp-config.php de ce dossier. Vérifiez que le serveur de base de données est en cours d’exécution et que les réglages de wp-config.php sont corrects, puis réessayez, ou importez une sauvegarde du site dans un nouveau site."
+	],
+	"WordPress export": [
+		"Exportation WordPress"
+	],
+	"WordPress folder": [
+		"Dossier WordPress"
+	],
+	"WordPress multisite": [
+		"WordPress multisite"
+	],
+	"WordPress user": [
+		"Utilisateur WordPress"
+	],
+	"WordPress.com AI access": [
+		"Accès à l’IA WordPress.com"
+	],
+	"WordPress.com AI credits": [
+		"Crédits IA WordPress.com"
+	],
+	"WordPress.com API": [
+		"API WordPress.com"
+	],
+	"WordPress.com account": [
+		"Compte WordPress.com"
+	],
+	"WordPress.com account actions": [
+		"Actions du compte WordPress.com"
+	],
+	"WordPress.com hasn’t confirmed the visibility change yet. Please try again.": [
+		"WordPress.com n’a pas encore confirmé le changement de visibilité. Veuillez réessayer."
+	],
+	"WordPress.com hosting": [
+		"Hébergement WordPress.com"
+	],
+	"WordPress.com hosting features are required.": [
+		"Les fonctionnalités d’hébergement de WordPress.com sont requises."
+	],
+	"Words to base the domains on, such as the site’s name": [
+		"Mots à partir desquels suggérer les domaines, par exemple le nom du site"
+	],
+	"Work locally": [
+		"Travailler en local"
+	],
+	"Work locally on %s": [
+		"Travailler en local sur %s"
+	],
+	"Work on development site": [
+		"Travailler sur le site de développement"
+	],
+	"Work on live site": [
+		"Travailler sur le site en ligne"
+	],
+	"Work on staging site": [
+		"Travailler sur le site de préproduction"
+	],
+	"Works on every site.": [
+		"Fonctionne sur tous les sites."
+	],
+	"Write": [
+		"Écrire"
+	],
+	"Write the instructions the agent must follow.": [
+		"Rédigez les instructions que l’agent doit suivre."
+	],
+	"Write the steps the agent must follow.": [
+		"Rédigez les étapes que l’agent doit suivre."
+	],
+	"Yes": [
+		"Oui"
+	],
+	"You": [
+		"Vous"
+	],
+	"You can add another site here anytime.": [
+		"Vous pouvez ajouter un autre site ici à tout moment."
+	],
+	"You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.": [
+		"Vous pourrez rajouter ce site et reprendre vos discussions. Le site reste sur son serveur et les connexions de publication continuent de fonctionner."
+	],
+	"You can close this tab and return to WordPress Studio.": [
+		"Vous pouvez fermer cet onglet et revenir à WordPress Studio."
+	],
+	"You don’t have permission to manage this site.": [
+		"Vous n’avez pas l’autorisation de gérer ce site."
+	],
+	"You must provide a valid checkpoint command": [
+		"Vous devez fournir une commande checkpoint valide"
+	],
+	"You must provide a valid dns command": [
+		"Vous devez fournir une commande dns valide"
+	],
+	"You must provide a valid domain command": [
+		"Vous devez fournir une commande domain valide"
+	],
+	"You need administrator access to publish or pull changes.": [
+		"Vous devez disposer d’un accès administrateur pour publier ou extraire des modifications."
+	],
+	"You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.": [
+		"Vous avez atteint la limite d’utilisation de votre plan ChatGPT. Gérez l’utilisation sur chatgpt.com/settings/usage."
+	],
+	"You reached your Copilot plan’s usage limit. Manage usage at github.com/settings/copilot.": [
+		"Vous avez atteint la limite d’utilisation de votre plan Copilot. Gérez l’utilisation sur github.com/settings/copilot."
+	],
+	"You won’t be able to restore the site to it.": [
+		"Vous ne pourrez plus y restaurer le site."
+	],
+	"Your ChatGPT plan can’t be used in WordPress Studio.": [
+		"Votre plan ChatGPT ne peut pas être utilisé dans WordPress Studio."
+	],
+	"Your Copilot plan doesn’t include this model. Pick another one, or turn it on at github.com/settings/copilot.": [
+		"Votre plan Copilot n’inclut pas ce modèle. Choisissez-en un autre ou activez-le sur github.com/settings/copilot."
+	],
+	"Your Grok or X plan can’t be used in WordPress Studio.": [
+		"Votre plan Grok ou X ne peut pas être utilisé dans WordPress Studio."
+	],
+	"Your changes were pulled successfully.": [
+		"Vos modifications ont bien été récupérées."
+	],
+	"Your invite link": [
+		"Votre lien d’invitation"
+	],
+	"Your invite link couldn’t be loaded.": [
+		"Impossible de charger votre lien d’invitation."
+	],
+	"Your local server refused the request: %s.": [
+		"Votre serveur local a refusé la requête : %s."
+	],
+	"Your local site and its %s connection were kept.": [
+		"Votre site local et sa connexion %s ont été conservés."
+	],
+	"Your plan allows %d site. Delete a site to create a new one.": [
+		"Votre plan autorise %d site. Supprimez un site pour en créer un nouveau.",
+		"Votre plan autorise %d sites. Supprimez un site pour en créer un nouveau."
+	],
+	"Your site is ready to publish": [
+		"Votre site est prêt à être publié"
+	],
+	"Your site stays on WordPress.com. Your plan includes hosting features like SSH and SFTP, and activating them lets WordPress Studio connect to it.": [
+		"Votre site reste sur WordPress.com. Votre plan inclut des fonctionnalités d’hébergement telles que SSH et SFTP, et leur activation permet à WordPress Studio de s’y connecter."
+	],
+	"Your site was created": [
+		"Votre site a été créé"
+	],
+	"Your site was created, but the AI chat could not start.": [
+		"Votre site a été créé, mais la discussion IA n’a pas pu démarrer."
+	],
+	"Your sites and Studio Code on a machine of your own, from any browser. Log in with your WordPress.com account to open your workspace.": [
+		"Vos sites et Studio Code sur une machine rien qu’à vous, depuis n’importe quel navigateur. Connectez-vous avec votre compte WordPress.com pour ouvrir votre espace de travail."
+	],
+	"You’ll need to log in again to use WordPress.com features in WordPress Studio.": [
+		"Vous devrez vous reconnecter pour utiliser les fonctionnalités de WordPress.com dans WordPress Studio."
+	],
+	"You’re out of WordPress.com AI credits.": [
+		"Vous n’avez plus de crédits IA WordPress.com."
+	],
+	"[Learn more](https://wordpress.studio/docs/providers/#anthropic)": [
+		"[En savoir plus](https://wordpress.studio/docs/providers/#anthropic)"
+	],
+	"a checkpoint restore": [
+		"une restauration"
+	],
+	"cmux": [
+		"cmux"
+	],
+	"files and database": [
+		"fichiers et base de données"
+	],
+	"media item": [
+		"élément multimédia"
+	],
+	"media items": [
+		"éléments multimédias"
+	],
+	"other files": [
+		"autres fichiers"
+	],
+	"page": [
+		"page"
+	],
+	"pages": [
+		"pages"
+	],
+	"posts": [
+		"articles"
+	],
+	"product": [
+		"produit"
+	],
+	"products": [
+		"produits"
+	],
+	"unknown reason": [
+		"raison inconnue"
+	],
+	"uploads": [
+		"téléversements"
+	],
+	"wp-content files": [
+		"fichiers wp-content"
+	],
+	"xAI API": [
+		"API xAI"
+	]
+}

@@ -1,9 +1,14 @@
+import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteSiteError } from '../../../errors';
+import { pushOverSsh } from '../../../ssh/push';
+import { runSsh } from '../../../ssh/shell';
+import { openSiteSsh } from '../../ssh-key';
 import {
 	fetchLatestRewindId,
 	initiateBackup,
 	initiateImport,
+	lacksJetpackBackup,
 	launchSite,
 	pollImportStatus,
 } from '../api';
@@ -11,6 +16,9 @@ import { wpcomSites } from '../index';
 import { createTusUpload } from '../upload';
 
 vi.mock( '../api' );
+vi.mock( '../../ssh-key' );
+vi.mock( '../../../ssh/push' );
+vi.mock( '../../../ssh/shell' );
 vi.mock( '../upload' );
 
 const config = { token: 'token' };
@@ -88,15 +96,92 @@ describe( 'pull.latestBackupId', () => {
 describe( 'push', () => {
 	const archive = {
 		kind: 'archive' as const,
-		file: new Blob( [ 'archive' ] ),
+		file: Readable.from( [ 'archive' ] ),
+		name: 'push.tar.gz',
+		size: 7,
+	};
+	const dispose = vi.fn();
+	const connection = {
+		destination: 'live.wordpress.com@ssh.wp.com',
+		path: '/srv/htdocs',
+		php: 'php',
+		contentDir: '/srv/htdocs/wp-content',
+		[ Symbol.asyncDispose ]: dispose,
+	};
+
+	beforeEach( () => {
+		vi.mocked( openSiteSsh ).mockResolvedValue( connection );
+	} );
+
+	it( 'pushes over SSH with a key of its own, then purges the edge cache', async () => {
+		const onStatus = vi.fn();
+		await wpcomSites.push( config, { id: 42, name: 'Live' }, archive, {}, onStatus );
+
+		expect( openSiteSsh ).toHaveBeenCalledWith( 'token', 42 );
+		expect( pushOverSsh ).toHaveBeenCalledWith( connection, archive, onStatus, undefined );
+		expect( runSsh ).toHaveBeenCalledWith(
+			connection,
+			expect.stringContaining( 'edge-cache purge' )
+		);
+		expect( dispose ).toHaveBeenCalled();
+	} );
+
+	it( "imports through Jetpack Backup when the site's plan has no SSH", async () => {
+		vi.mocked( openSiteSsh ).mockResolvedValue( undefined );
+		vi.mocked( lacksJetpackBackup ).mockResolvedValue( true );
+
+		await expect(
+			wpcomSites.push( config, { id: 42, name: 'Live' }, archive, {}, vi.fn() )
+		).rejects.toMatchObject( { code: 'missing_backup' } );
+		expect( pushOverSsh ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		{ intent: false, refusal: undefined },
+		{ intent: true, refusal: undefined },
+		{ intent: true, refusal: 'unauthorized' },
+		{ intent: true, refusal: 'email_unverified' },
+	] )(
+		'launches only after pushing with publish intent: $intent / $refusal',
+		async ( { intent, refusal } ) => {
+			vi.mocked( launchSite ).mockImplementation( async () => {
+				expect( pushOverSsh ).toHaveBeenCalled();
+				if ( refusal ) {
+					throw Object.assign( new Error( 'Forbidden' ), { statusCode: 403, error: refusal } );
+				}
+			} );
+			const onStatus = vi.fn();
+			const result = await wpcomSites.push(
+				config,
+				{ id: 42, name: 'Live' },
+				archive,
+				{ launchAfterPush: intent },
+				onStatus
+			);
+			expect( launchSite ).toHaveBeenCalledTimes( intent ? 1 : 0 );
+			if ( intent ) {
+				expect( onStatus ).toHaveBeenLastCalledWith( { phase: 'launching' } );
+			}
+			expect( result ).toEqual(
+				refusal ? { launchError: expect.stringContaining( 'Changes pushed' ) } : undefined
+			);
+		}
+	);
+} );
+
+describe( 'push to Pressable', () => {
+	const archive = {
+		kind: 'archive' as const,
+		file: Readable.from( [ 'archive' ] ),
 		name: 'push.tar.gz',
 		size: 7,
 	};
 	const push = ( onStatus = vi.fn() ) =>
-		wpcomSites.push( config, { id: 42, name: 'Live' }, archive, {}, onStatus );
+		wpcomSites.push( config, { id: 42, name: 'Live', isPressable: true }, archive, {}, onStatus );
 
 	beforeEach( () => {
 		vi.useFakeTimers();
+		vi.mocked( lacksJetpackBackup ).mockResolvedValue( false );
 		vi.mocked( createTusUpload ).mockImplementation( ( { onProgress } ) => {
 			onProgress?.( 100 );
 			return { promise: Promise.resolve( 'attachment-1' ), abort: vi.fn() };
@@ -127,6 +212,7 @@ describe( 'push', () => {
 		await pushed;
 
 		expect( initiateImport ).toHaveBeenCalledWith( 'token', 42, 'attachment-1', {} );
+		expect( openSiteSsh ).not.toHaveBeenCalled();
 		expect( onStatus.mock.calls.map( ( [ status ] ) => status ) ).toEqual( [
 			{ phase: 'uploading', progress: 0 },
 			{ phase: 'uploading', progress: 100 },
@@ -136,48 +222,87 @@ describe( 'push', () => {
 		] );
 	} );
 
+	it( 'follows an import whose progress stays flat for hours until the live site ends it', async () => {
+		const finishAt = Date.now() + 5 * 60 * 60 * 1000;
+		vi.mocked( pollImportStatus ).mockImplementation( async () =>
+			Date.now() < finishAt
+				? ( { success: true, status: 'archive_import_started', import_progress: 40 } as never )
+				: ( { success: true, status: 'finished' } as never )
+		);
+
+		const pushed = push();
+		await vi.advanceTimersByTimeAsync( 5 * 60 * 60 * 1000 + 3000 );
+		await expect( pushed ).resolves.toBeUndefined();
+	} );
+
+	it( 'gives up when the live site never ends the import', async () => {
+		vi.mocked( pollImportStatus ).mockResolvedValue( {
+			success: true,
+			status: 'archive_import_started',
+			import_progress: 40,
+		} as never );
+
+		const pushed = push().catch( ( e: unknown ) => e );
+		await vi.advanceTimersByTimeAsync( 7 * 60 * 60 * 1000 );
+		expect( await pushed ).toMatchObject( { code: 'timeout' } );
+	} );
+
+	it( 'keeps waiting through a network failure while the live site imports', async () => {
+		vi.mocked( pollImportStatus )
+			.mockRejectedValueOnce(
+				Object.assign( new Error( 'getaddrinfo ENOTFOUND public-api.wordpress.com' ), {
+					code: 'ENOTFOUND',
+				} )
+			)
+			.mockResolvedValueOnce( { success: true, status: 'finished' } as never );
+
+		const pushed = push();
+		await vi.runAllTimersAsync();
+		await expect( pushed ).resolves.toBeUndefined();
+	} );
+
+	it( 'says the update may still be running when status checks keep failing', async () => {
+		vi.mocked( pollImportStatus ).mockRejectedValue(
+			Object.assign( new Error( 'socket hang up' ), { code: 'ECONNRESET' } )
+		);
+
+		const pushed = push().catch( ( e: unknown ) => e );
+		await vi.advanceTimersByTimeAsync( 60 * 1000 );
+		expect( await pushed ).toMatchObject( {
+			message: expect.stringContaining( 'the update may still be running' ),
+			code: 'remote_import',
+		} );
+	} );
+
 	it.each( [
-		{ intent: false, refusal: undefined },
-		{ intent: true, refusal: undefined },
-		{ intent: true, refusal: 'unauthorized' },
-		{ intent: true, refusal: 'email_unverified' },
-	] )(
-		'launches only after importing with publish intent: $intent / $refusal',
-		async ( { intent, refusal } ) => {
-			const connection = { launchAfterPush: intent };
-			vi.mocked( pollImportStatus ).mockResolvedValue( {
-				success: true,
-				status: 'finished',
-			} as never );
-			vi.mocked( launchSite ).mockImplementation( async () => {
-				expect( pollImportStatus ).toHaveBeenCalled();
-				if ( refusal ) {
-					throw Object.assign( new Error( 'Forbidden' ), { statusCode: 403, error: refusal } );
-				}
-			} );
-			const onStatus = vi.fn();
-			const result = await wpcomSites.push(
-				config,
-				{ id: 42, name: 'Live' },
-				archive,
-				connection,
-				onStatus
-			);
-			expect( launchSite ).toHaveBeenCalledTimes( intent ? 1 : 0 );
-			if ( intent ) {
-				expect( launchSite ).toHaveBeenCalledWith( 'token', 42 );
-				expect( onStatus ).toHaveBeenLastCalledWith( { phase: 'launching' } );
-			}
-			if ( refusal ) {
-				expect( result ).toMatchObject( {
-					launchError: expect.stringContaining( 'Changes pushed' ),
-				} );
-				expect( connection.launchAfterPush ).toBe( true );
-			} else {
-				expect( result ).toBeUndefined();
-			}
-		}
-	);
+		Object.assign( new Error( 'Forbidden' ), { statusCode: 403 } ),
+		new TypeError( "Cannot read properties of undefined (reading 'status')" ),
+	] )( 'stops at once when the status check fails for good: %s', async ( error ) => {
+		vi.mocked( pollImportStatus ).mockRejectedValue( error );
+
+		await expect( push() ).rejects.toMatchObject( { code: 'remote_import' } );
+		expect( pollImportStatus ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'stops before uploading when the site has no Jetpack Backup', async () => {
+		vi.mocked( lacksJetpackBackup ).mockResolvedValueOnce( true );
+
+		await expect( push() ).rejects.toMatchObject( {
+			message: expect.stringContaining( 'Live needs Jetpack Backup' ),
+			code: 'missing_backup',
+		} );
+		expect( createTusUpload ).not.toHaveBeenCalled();
+	} );
+
+	it( 'pushes when the Jetpack Backup check fails', async () => {
+		vi.mocked( lacksJetpackBackup ).mockRejectedValueOnce( new Error( 'Bad Gateway' ) );
+		vi.mocked( pollImportStatus ).mockResolvedValue( {
+			success: true,
+			status: 'finished',
+		} as never );
+
+		await expect( push() ).resolves.toBeUndefined();
+	} );
 
 	it( 'explains a database the live site failed to import', async () => {
 		vi.mocked( pollImportStatus ).mockResolvedValue( {
@@ -194,14 +319,67 @@ describe( 'push', () => {
 		} );
 	} );
 
-	it( 'says when another sync is already running on the site', async () => {
+	it( "keeps the live site's failure reason in the cause", async () => {
+		vi.mocked( pollImportStatus ).mockResolvedValue( {
+			success: false,
+			status: 'failed',
+			error: 'Import failed',
+			error_data: { vp_restore_message: "Error: 'wp-config.php' not found." },
+		} as never );
+
+		const error = await push().catch( ( e: unknown ) => e );
+
+		expect( error ).toMatchObject( {
+			message: 'Something went wrong while updating the live site.',
+			cause: { message: "Error: 'wp-config.php' not found." },
+		} );
+	} );
+
+	it( 'waits for an import already running on the site, then starts its own', async () => {
+		vi.mocked( initiateImport )
+			.mockRejectedValueOnce( Object.assign( new Error( 'Conflict' ), { statusCode: 409 } ) )
+			.mockResolvedValueOnce( undefined );
+		vi.mocked( pollImportStatus )
+			.mockResolvedValueOnce( {
+				success: true,
+				status: 'archive_import_started',
+				import_progress: 40,
+			} as never )
+			.mockResolvedValueOnce( {
+				success: true,
+				status: 'archive_import_started',
+				import_progress: 90,
+			} as never )
+			.mockResolvedValue( { success: true, status: 'finished' } as never );
+		const onStatus = vi.fn();
+
+		const pushed = push( onStatus );
+		await vi.runAllTimersAsync();
+		await pushed;
+
+		expect( createTusUpload ).toHaveBeenCalledTimes( 1 );
+		expect( initiateImport ).toHaveBeenCalledTimes( 2 );
+		expect( initiateImport ).toHaveBeenLastCalledWith( 'token', 42, 'attachment-1', {} );
+		expect( onStatus.mock.calls.map( ( [ status ] ) => status ).slice( 2 ) ).toEqual( [
+			{ phase: 'creatingRemoteBackup', progress: 0 },
+			{ phase: 'waitingForRemote' },
+			{ phase: 'creatingRemoteBackup', progress: 0 },
+		] );
+	} );
+
+	it( 'says when the site is syncing with its staging site', async () => {
 		vi.mocked( initiateImport ).mockRejectedValue(
 			Object.assign( new Error( 'Conflict' ), { statusCode: 409 } )
 		);
+		vi.mocked( pollImportStatus ).mockResolvedValue( {
+			success: true,
+			status: 'finished',
+		} as never );
 
 		await expect( push() ).rejects.toMatchObject( {
-			message: expect.stringContaining( 'already in progress' ),
+			message: expect.stringContaining( 'staging site' ),
 			code: 'remote_import',
 		} );
+		expect( initiateImport ).toHaveBeenCalledTimes( 1 );
 	} );
 } );

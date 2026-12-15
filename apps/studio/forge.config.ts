@@ -3,8 +3,6 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { pipeline } from 'stream/promises';
-import { pathToFileURL } from 'url';
-import { promisify } from 'util';
 import zlib from 'zlib';
 import { MakerDeb } from '@electron-forge/maker-deb';
 import { MakerDMG } from '@electron-forge/maker-dmg';
@@ -14,11 +12,9 @@ import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-nati
 import { globSync } from 'glob';
 import * as tar from 'tar';
 import { PROTOCOL_PREFIX } from '../../packages/common/constants';
-import { DEFAULT_LOCALE } from '../../packages/common/lib/locale';
 import { RecommendedPHPVersion } from '../../packages/common/types/php-versions';
 import { dmgLayout } from '../../scripts/dmg-layout';
-import { buildSpotlightNative } from './native/build';
-import { matchSupportedLocale } from './src/lib/match-supported-locale';
+import { buildNetworkPathNative, buildSpotlightNative } from './native/build';
 import { squirrelWindowsSign, windowsSign } from './windowsSign';
 import type { ForgeConfig } from '@electron-forge/shared-types';
 
@@ -27,113 +23,6 @@ const bundledPhpBinaryRoot = path.join( __dirname, 'php-bin' );
 // The name users read. productName stays "Studio" because it names the app
 // bundle, executable, DMG and log and data folders that releases rely on.
 const displayName = 'WordPress Studio';
-
-const execFileAsync = promisify( execFile );
-
-// English, and the Electron locales Studio shows in a translation, keep Chromium's locale pack.
-function keepsOwnLocalePack( locale: string ): boolean {
-	return (
-		new Intl.Locale( locale ).language === 'en' || matchSupportedLocale( locale ) !== DEFAULT_LOCALE
-	);
-}
-
-// The Electron locales Studio shows in English carry the English locale pack in place of their own.
-// Every locale keeps a pack, so Chromium still picks the app locale from the languages the system
-// lists, and with it Studio's language, and shows its own strings for these locales in English. The
-// pack is a link to the English one where the package formats carry links, and a copy on Windows,
-// where they don't.
-function useEnglishLocalePacks( electronPath: string, platform: string ) {
-	if ( platform === 'darwin' ) {
-		const [ resources ] = globSync(
-			'*.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources',
-			{ cwd: electronPath, absolute: true }
-		);
-		for ( const pack of globSync( '*.lproj/locale.pak', { cwd: resources } ) ) {
-			// Folder names use `_` for `-`, and some carry a grammatical gender: `es_419_FEMININE.lproj`.
-			const [ , locale, gender = '' ] =
-				/^(.+?)(_FEMININE|_MASCULINE|_NEUTER)?\.lproj[\\/]/.exec( pack ) ?? [];
-			if ( locale && ! keepsOwnLocalePack( locale.replace( /_/g, '-' ) ) ) {
-				const packPath = path.join( resources, pack );
-				fs.rmSync( packPath );
-				fs.symlinkSync( `../en${ gender }.lproj/locale.pak`, packPath );
-			}
-		}
-		return;
-	}
-
-	const locales = path.join( electronPath, 'locales' );
-	for ( const pack of fs.readdirSync( locales ) ) {
-		if ( pack.endsWith( '.pak' ) && ! keepsOwnLocalePack( path.basename( pack, '.pak' ) ) ) {
-			const packPath = path.join( locales, pack );
-			fs.rmSync( packPath );
-			if ( platform === 'win32' ) {
-				fs.copyFileSync( path.join( locales, 'en-US.pak' ), packPath );
-			} else {
-				fs.symlinkSync( 'en-US.pak', packPath );
-			}
-		}
-	}
-}
-
-// The signing identity @electron/osx-sign picks for the app: the first valid Developer ID
-// Application identity in the keychain search list.
-async function findDeveloperIdIdentity(): Promise< string | undefined > {
-	const { stdout } = await execFileAsync( 'security', [ 'find-identity', '-v' ] );
-	return /^\s*\d+\)\s+([0-9A-F]{40})\s+"Developer ID Application:/m.exec( stdout )?.[ 1 ];
-}
-
-function isMachO( filePath: string ): boolean {
-	const fd = fs.openSync( filePath, 'r' );
-	try {
-		const header = Buffer.alloc( 4 );
-		if ( fs.readSync( fd, header, 0, 4, 0 ) !== 4 ) {
-			return false;
-		}
-		return [ 0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe ].includes(
-			header.readUInt32BE( 0 )
-		);
-	} finally {
-		fs.closeSync( fd );
-	}
-}
-
-// The app's signing can't reach into the PHP archive, so the packaging signs PHP's executables
-// before compressing them, the way the app's signing signs the app's own: with the Developer ID
-// identity, the hardened runtime and @electron/osx-sign's default entitlements on macOS, and with
-// the Windows signing hook. Builds without a signing identity leave them as downloaded.
-async function signPhpPackage( packageDir: string, platform: string ) {
-	const files = globSync( '**/*', { cwd: packageDir, absolute: true, nodir: true } );
-	if ( platform === 'darwin' ) {
-		const identity = await findDeveloperIdIdentity();
-		if ( ! identity ) {
-			console.log( 'No Developer ID Application identity found, skipping PHP signing ...' );
-			return;
-		}
-		for ( const file of files.filter( isMachO ) ) {
-			await execFileAsync( 'codesign', [
-				'--sign',
-				identity,
-				'--force',
-				'--timestamp',
-				'--options',
-				'runtime',
-				'--entitlements',
-				path.join( __dirname, 'entitlements', 'php.plist' ),
-				file,
-			] );
-		}
-	} else if ( platform === 'win32' && windowsSign?.hookModulePath ) {
-		const { default: signFile } = ( await import(
-			pathToFileURL( windowsSign.hookModulePath ).href
-		) ) as { default: ( file: string ) => void | Promise< void > };
-		const portableExecutables = files.filter( ( candidate ) =>
-			/\.(exe|dll|sys|efi|scr|node)$/i.test( candidate )
-		);
-		for ( const file of portableExecutables ) {
-			await signFile( file );
-		}
-	}
-}
 
 // A brotli-compressed tarball, which the CLI unpacks on first run with what it already ships.
 async function compressPhpPackage( packageDir: string, archivePath: string ) {
@@ -161,15 +50,11 @@ const config: ForgeConfig = {
 			// InfoPlist.strings written below.
 			LSHasLocalizedDisplayName: true,
 		},
-		afterExtract: [
-			async ( { buildPath, platform } ) => {
-				useEnglishLocalePacks( buildPath, platform );
-			},
-		],
 		afterCopy: [
 			async ( { buildPath, platform, arch } ) => {
 				if ( platform === 'darwin' ) {
 					buildSpotlightNative( arch, path.join( buildPath, 'native', 'spotlight.node' ) );
+					buildNetworkPathNative( arch, path.join( buildPath, 'native', 'network-path.node' ) );
 				}
 			},
 		],
@@ -239,9 +124,6 @@ const config: ForgeConfig = {
 			/\.map$/,
 			// Type declarations only serve type checking.
 			/\.d\.[cm]?ts$/,
-			// Build tools @sentry/node depends on only for its bundler plugins, which the main
-			// process never loads.
-			/\/node_modules\/(sentry|@sentry\/bundler-plugins|oxc-parser|@oxc-parser|@oxc-project)(\/|$)/,
 			// Resources copied separately via extraResource
 			/^\/assets/,
 			/^\/bin/,
@@ -370,12 +252,20 @@ const config: ForgeConfig = {
 					);
 				} );
 
+			// Packages that ship prebuilt binaries per platform, such as the keychain's, install the
+			// target's: Windows and Linux arm64 builds run on x64 machines.
+			const targetEnv = {
+				npm_config_os: platform,
+				npm_config_cpu: arch,
+				...( platform === 'linux' && { npm_config_libc: 'glibc' } ),
+			};
+
 			console.log( 'Installing Studio app dependencies for bundling ...' );
 			// NOTE: The `app:install:bundle` script mutates the `apps/studio/node_modules` directory. You
 			// may need to rerun `npm ci` from the repo root to reset the dependency tree after packaging.
 			const studioNodeModules = path.join( repoRoot, 'apps', 'studio', 'node_modules' );
 			fs.rmSync( studioNodeModules, { recursive: true, force: true } );
-			await execAsync( [ 'npm', 'run', 'app:install:bundle' ] );
+			await execAsync( [ 'npm', 'run', 'app:install:bundle' ], targetEnv );
 
 			if ( process.env.SKIP_LANGUAGE_PACKS ) {
 				console.log( 'Skipping language packs because SKIP_LANGUAGE_PACKS is set ...' );
@@ -389,7 +279,7 @@ const config: ForgeConfig = {
 			// rerun `npm ci` from the repo root to reset the dependency tree after packaging.
 			const cliNodeModulesSource = path.join( repoRoot, 'apps', 'cli', 'node_modules' );
 			fs.rmSync( cliNodeModulesSource, { recursive: true, force: true } );
-			await execAsync( [ 'npm', 'run', 'cli:package' ] );
+			await execAsync( [ 'npm', 'run', 'cli:package' ], targetEnv );
 
 			// Remove native binaries for other platforms from CLI's node_modules.
 			// Some packages ship binaries for all platforms which causes code-signing failures
@@ -490,7 +380,6 @@ const config: ForgeConfig = {
 				// The CLI unpacks the package on first run into `<config>/php-bin/<package-id>/`.
 				const [ packageId ] = fs.readdirSync( phpDownloadRoot );
 				const packageDir = path.join( phpDownloadRoot, packageId );
-				await signPhpPackage( packageDir, platform );
 				console.log( `Compressing PHP package ${ packageId } ...` );
 				fs.mkdirSync( bundledPhpBinaryRoot );
 				await compressPhpPackage(

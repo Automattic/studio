@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -41,13 +41,24 @@ function setup( {
 	return { ...renderApp( { connector, path: '/sites/one/new' } ), connector };
 }
 
-it( "opens the Pull view of the site connected to the link's remote site", async () => {
-	const { connector, history } = setup( { connected: [ remote( 42, 'one' ) ] } );
+it( "confirms before pulling from the link's remote site", async () => {
+	const { connector, history, user } = setup( {
+		connected: [ remote( 42, 'one' ) ],
+		syncable: [ remote( 42 ) ],
+	} );
 	await screen.findByRole( 'button', { name: 'First site' } );
 	act( () => connector.emit( 'onPullSite', { remoteSiteId: 42 } ) );
-	expect( await screen.findByRole( 'button', { name: 'Pull changes' } ) ).toBeVisible();
+	const dialog = await screen.findByRole( 'alertdialog', {
+		name: 'Replace content on First site?',
+	} );
 	expect( history.location.pathname ).toBe( '/sites/one/new' );
 	expect( connector.pullSite ).not.toHaveBeenCalled();
+	const pull = within( dialog ).getByRole( 'button', { name: 'Replace selected content' } );
+	await waitFor( () => expect( pull ).toBeEnabled() );
+	await user.click( pull );
+	await waitFor( () =>
+		expect( connector.pullSite ).toHaveBeenCalledWith( 'wpcom', 'one', 42, expect.anything() )
+	);
 } );
 
 it( 'sets up a new local site for a remote site no local site is connected to', async () => {
@@ -62,14 +73,14 @@ it( "explains a link to a site the user can't pull", async () => {
 	const { connector } = setup( { syncable: [ remote( 42 ) ] } );
 	await screen.findByRole( 'button', { name: 'First site' } );
 	act( () => connector.emit( 'onPullSite', { remoteSiteId: 7 } ) );
-	await screen.findByText( "This site isn't one of your WordPress.com or Pressable sites." );
+	await screen.findByText( "This site isn't one of your WordPress.com or Pressable sites" );
 } );
 
 it.each( [
 	[ 'opens the site when neither side changed', false, false, null ],
 	[ 'offers to update the preview when only the site changed', true, false, 'Update preview' ],
 	[ 'pulls the preview when only the preview changed', false, true, null ],
-	[ 'asks before pulling when both changed', true, true, 'Pull preview' ],
+	[ 'asks before pulling when both changed', true, true, 'Use preview version' ],
 ] )(
 	'%s, for a preview the site was synced with',
 	async ( _, localChanged, previewChanged, button ) => {

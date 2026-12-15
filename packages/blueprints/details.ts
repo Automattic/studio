@@ -1,3 +1,4 @@
+import { decodeHTMLStrict } from 'entities';
 import type { Blueprint } from './validate';
 import type { StepDefinition } from '@wp-playground/blueprints';
 
@@ -38,7 +39,7 @@ export function inspectBlueprint( blueprint: Blueprint ): BlueprintDetails {
 		.filter( ( name ) => name !== undefined && name !== '' )
 		.pop();
 	if ( blogname !== undefined ) {
-		details.siteTitle = String( blogname );
+		details.siteTitle = decodeHTMLStrict( String( blogname ) );
 	}
 
 	const defineSiteUrl = steps.find( ( step ) => step.step === 'defineSiteUrl' );

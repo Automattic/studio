@@ -1,4 +1,4 @@
-import { readAuthToken } from '@studio/common/lib/shared-config';
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import { AuthCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __ } from '@wordpress/i18n';
 import { signInInteractively } from 'cli/lib/wpcom-auth';
@@ -21,7 +21,17 @@ export async function runCommand(): Promise< void > {
 		return;
 	}
 
-	logger.reportStart( LoggerAction.LOGIN, __( 'Opening browser for authentication…' ) );
+	if ( ! process.stdin.isTTY || ! process.stdout.isTTY ) {
+		logger.reportError(
+			new LoggerError(
+				__(
+					'Login requires an interactive terminal. Run `studio auth login` in your own terminal.'
+				)
+			)
+		);
+		return;
+	}
+
 	try {
 		await signInInteractively();
 		logger.reportSuccess( __( 'Authentication completed successfully!' ) );

@@ -1,0 +1,45 @@
+import { createDrawingGeometry } from '@studio/agent/protocol/inspector/drawing';
+import type { InspectorSelection } from '@studio/agent/protocol/inspector/selection';
+
+export async function captureDesignSelection(
+	frame: HTMLIFrameElement,
+	selection: InspectorSelection
+) {
+	const page = frame.contentDocument?.body.firstElementChild as HTMLElement | null;
+	if ( ! page ) throw new Error( 'Design system is unavailable' );
+	const { toCanvas } = await import( 'html-to-image' );
+	const { left, top, width, height } = selection.target.documentRect;
+	const scale = Math.min( 1, 2000 / Math.max( width, height ) );
+	const canvas = await toCanvas( page, {
+		width,
+		height,
+		pixelRatio: scale,
+		style: {
+			width: page.getBoundingClientRect().width + 'px',
+			height: page.scrollHeight + 'px',
+			transform: `translate(${ -left }px,${ -top }px)`,
+		},
+	} );
+	const ctx = canvas.getContext( '2d' );
+	if ( ! ctx ) throw new Error( 'Design capture is unavailable' );
+	if ( selection.drawing ) {
+		const { pathData } = createDrawingGeometry();
+		ctx.scale( scale, scale );
+		ctx.translate( -left, -top );
+		ctx.strokeStyle = selection.drawing.color;
+		ctx.lineWidth = selection.drawing.width;
+		ctx.lineCap = ctx.lineJoin = 'round';
+		for ( const stroke of selection.drawing.strokes )
+			ctx.stroke( new Path2D( pathData( stroke ) ) );
+	}
+	const dataBase64 = canvas.toDataURL( 'image/png' ).split( ',' )[ 1 ];
+	return {
+		id: crypto.randomUUID(),
+		name: selection.drawing ? 'Drawing.png' : 'Selected area.png',
+		mimeType: 'image/png' as const,
+		size: atob( dataBase64 ).length,
+		width: canvas.width,
+		height: canvas.height,
+		dataBase64,
+	};
+}

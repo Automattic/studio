@@ -9,7 +9,7 @@ const SAVED = 'Answer in French.';
 async function setup() {
 	const connector = createFakeConnector( {}, { getAgentInstructions: async () => SAVED } );
 	const view = renderWithProviders( <InstructionsEditor />, { connector } );
-	const textbox = await screen.findByRole( 'textbox', { name: 'WordPress Studio instructions' } );
+	const textbox = await screen.findByRole( 'textbox', { name: 'Instructions for new chats' } );
 	const type = ( value: string ) => fireEvent.change( textbox, { target: { value } } );
 	return { ...view, type };
 }

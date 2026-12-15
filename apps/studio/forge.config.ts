@@ -1,6 +1,5 @@
 import { execFile } from 'child_process';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { pipeline } from 'stream/promises';
 import zlib from 'zlib';
@@ -406,35 +405,30 @@ const config: ForgeConfig = {
 				`Downloading PHP ${ RecommendedPHPVersion } package for ${ platform }-${ arch }...`
 			);
 			fs.rmSync( bundledPhpBinaryRoot, { recursive: true, force: true } );
-			const phpDownloadRoot = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-php-package-' ) );
-			try {
-				await execAsync(
-					[
-						'node',
-						'--experimental-strip-types',
-						path.join( repoRoot, 'scripts', 'download-php-binary.ts' ),
-						RecommendedPHPVersion,
-						platform,
-						arch,
-						'--install-root',
-						phpDownloadRoot,
-					],
-					{
-						STUDIO_PHP_BINARY_DOWNLOAD_REQUIRED: '1',
-					}
-				);
-				// The CLI unpacks the package on first run into `<config>/php-bin/<package-id>/`.
-				const [ packageId ] = fs.readdirSync( phpDownloadRoot );
-				const packageDir = path.join( phpDownloadRoot, packageId );
-				console.log( `Compressing PHP package ${ packageId } ...` );
-				fs.mkdirSync( bundledPhpBinaryRoot );
-				await compressPhpPackage(
-					packageDir,
-					path.join( bundledPhpBinaryRoot, `${ packageId }.tar.br` )
-				);
-			} finally {
-				fs.rmSync( phpDownloadRoot, { recursive: true, force: true } );
-			}
+			await execAsync(
+				[
+					'node',
+					'--experimental-strip-types',
+					path.join( repoRoot, 'scripts', 'download-php-binary.ts' ),
+					RecommendedPHPVersion,
+					platform,
+					arch,
+					'--install-root',
+					bundledPhpBinaryRoot,
+				],
+				{
+					STUDIO_PHP_BINARY_DOWNLOAD_REQUIRED: '1',
+				}
+			);
+			// The CLI unpacks the package on first run into `<config>/php-bin/<package-id>/`.
+			const [ packageId ] = fs.readdirSync( bundledPhpBinaryRoot );
+			const packageDir = path.join( bundledPhpBinaryRoot, packageId );
+			console.log( `Compressing PHP package ${ packageId } ...` );
+			await compressPhpPackage(
+				packageDir,
+				path.join( bundledPhpBinaryRoot, `${ packageId }.tar.br` )
+			);
+			fs.rmSync( packageDir, { recursive: true, force: true } );
 		},
 	},
 };

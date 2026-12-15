@@ -28,7 +28,7 @@ WordPress Studio Blueprints use the same format as [WordPress Playground](https:
 
 1.  Click **Add site** (**+**) next to **Sites** at the top of the sidebar. The **Add site** dialog opens on **New**, with **Blank site** and the Blueprints library under **Create a new WordPress**.
 
-![The Add site dialog in WordPress Studio, open on New, showing Create a new WordPress with a Blank site card and Blueprint cards such as Open Channel, Substrata, and Brute, and the Blueprints categories on the left.](../../../../screenshots/images/add-site.webp)
+![The New tab in WordPress Studio shows Blank site beside the Blueprint cards, with categories in the sidebar.](../../../../screenshots/images/add-site.webp)
 
 2.  Find a Blueprint in the library, or pick one of the categories under **Blueprints** on the left. The categories and screenshots come from the Blueprint Library, so the list changes as the library does. To see every Blueprint again, click **New**.
 
@@ -55,7 +55,7 @@ To use a Blueprint file you have:
 4.  Enter a **Site name**.
 5.  Click **Add site**.
 
-![The Import screen of the Add site dialog in WordPress Studio, with Drop your file here, Blueprints, backups, and WordPress exports, a Choose file button, and the list of supported files.](../../../../screenshots/images/add-site-import.webp)
+![The Import screen in WordPress Studio shows a drop area for files and folders and a list of supported files.](../../../../screenshots/images/add-site-import.webp)
 
 You can also start from the form: click **Blank site**, then click **Choose…** under **Start from** and select the Blueprint file. In the desktop app, **File → Open Folder…** opens a Blueprint file, or a folder that contains a `blueprint.json`, the same way.
 

@@ -20,7 +20,7 @@ export interface SshConnection extends SshTarget {
  * unless the site's folder holds it, where the web server might serve them. WP Engine deletes what a
  * session writes outside the site's folder, and keeps `_wpeprivate` in it off the web.
  */
-export function studioBase( sitePath: string ): string {
+function studioBase( sitePath: string ): string {
 	return `root=$(cd ${ shellQuote( sitePath ) } && pwd -P)
 home=$(cd ~ && pwd -P)
 if [ -d "$root/_wpeprivate" ] && [ -w "$root/_wpeprivate" ]; then base=$root/_wpeprivate
@@ -36,7 +36,7 @@ dir="$base/.studio-sync/${ run }"`;
 
 /**
  * Shell lines that move into the site's folder and define `studio_wp`, which runs Studio's WP-CLI
- * there, the phar `uploadWpCli` named. Its global flags come before the command, where a server that
+ * there, the phar `prepareWpCli` named. Its global flags come before the command, where a server that
  * sets `WP_CLI_STRICT_ARGS_MODE` accepts them. Hosts such as WordPress.com and Pressable keep
  * WordPress itself in a folder of its own, which the site's `wp-load.php` links into.
  */
@@ -115,25 +115,37 @@ export interface WpCliPhar< Input = SshInput > {
 
 /**
  * Puts Studio's WP-CLI on the server, in the folder Studio keeps there, unless it's there already,
- * and removes the ones older Studio versions put there. Resolves with its file name, for `inSite`.
- * One WP-CLI everywhere behaves the same on every server, whichever one the host installed.
+ * and removes the ones older Studio versions put there. One WP-CLI everywhere behaves the same on
+ * every server, whichever one the host installed. It also makes the drafts folder (unless
+ * `withDrafts` is false) in the same SSH command as the check for WP-CLI, so a server that has
+ * WP-CLI already costs one round trip. Resolves with the phar's name, for `inSite`, and the drafts
+ * folder.
  */
-export async function uploadWpCli< Input = SshInput >(
+export async function prepareWpCli< Input = SshInput >(
 	// A connection without `transfer` uploads over the shared one.
 	ssh: Pick< Ssh< Input >, 'run' > & Partial< Pick< Ssh< Input >, 'transfer' > >,
 	site: Pick< SshConnection, 'destination' | 'path' | 'php' >,
-	{ name, content }: WpCliPhar< Input >
-): Promise< string > {
+	{ name, content }: WpCliPhar< Input >,
+	withDrafts = true
+): Promise< { name: string; drafts: string } > {
 	const phar = `"$base/.studio-sync/${ name }"`;
-	const state = (
+	const lines = (
 		await ssh.run( `${ studioBase( site.path ) }
+${
+	withDrafts
+		? `mkdir -p "$base/.studio-sync/drafts"
+printf '%s\\n' "$base/.studio-sync/drafts"`
+		: ''
+}
 if ! command -v ${ site.php.split( ' ' )[ 0 ] } >/dev/null 2>&1; then echo php
 elif [ -s ${ phar } ]; then echo ready
+else echo upload
 fi` )
 	)
 		.trim()
-		.split( '\n' )
-		.pop();
+		.split( '\n' );
+	const state = lines.pop();
+	const drafts = ( withDrafts && lines.pop() ) || '';
 	if ( state === 'php' ) {
 		throw new RemoteSiteError(
 			sprintf(
@@ -158,5 +170,5 @@ for old in "$base"/.studio-sync/wp-cli-*.phar; do [ "$old" = ${ phar } ] || rm -
 		const options = { stdin: await content() };
 		await ( ssh.transfer ? ssh.transfer( upload, options ) : ssh.run( upload, options ) );
 	}
-	return name;
+	return { name, drafts };
 }

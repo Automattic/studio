@@ -77,14 +77,6 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 /* When WordPress.com stops keeping a site that isn't launched yet. */
-.siteExpiry {
-	flex: none;
-	margin-inline-start: var( --space-2 );
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
-	white-space: nowrap;
-}
-
 .statusButton[aria-busy='true'] {
 	visibility: visible;
 }
@@ -130,8 +122,13 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .empty {
+	display: flex;
+	align-items: center;
+	min-height: var( --control-size );
 	padding: var( --space-1 ) var( --space-2 );
-	color: var( --muted-foreground );
+	color: var( --placeholder-foreground );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
 }
 
 /* Wraps the sidebar's groups without adding a box of its own. */
@@ -278,4 +275,22 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 
 .chatActions > button {
 	--button-hover-background: transparent;
+}
+
+.previewDetails {
+	padding: var( --space-2 );
+	font-weight: var( --font-weight-medium );
+	overflow-wrap: anywhere;
+}
+
+.previewMeta,
+.environment {
+	font-size: var( --text-xs );
+	color: var( --muted-foreground );
+	font-weight: var( --font-weight-normal );
+}
+
+.environment {
+	margin-inline-start: var( --space-1_5 );
+	flex-shrink: 0;
 }

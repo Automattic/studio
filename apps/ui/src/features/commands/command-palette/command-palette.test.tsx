@@ -1,3 +1,4 @@
+import { WHATS_NEW_VERSION } from '@studio/common/constants';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts, resetAppMessagesForTests } from '@/data/app-messages';
@@ -125,6 +126,7 @@ describe( 'command palette', () => {
 		await screen.findByRole( 'dialog', { name: 'Add a new site' } );
 		expect( history.location.pathname ).toBe( '/sites/one/new' );
 		expect( connector.state.tourProgress ).toEqual( {
+			whatsNewSeenVersion: WHATS_NEW_VERSION,
 			step: 'intro',
 			pause: null,
 			gallery: null,

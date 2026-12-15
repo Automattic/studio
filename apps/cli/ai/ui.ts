@@ -1584,6 +1584,14 @@ export class AiChatUI implements AiOutputAdapter {
 		this.tui.requestRender();
 	}
 
+	setConnecting( connecting: boolean ): void {
+		if ( connecting ) {
+			this.showLoader( __( 'Connecting' ) );
+		} else if ( this.loaderVisible ) {
+			this.showLoader( randomThinkingMessage() );
+		}
+	}
+
 	private showLoader( message?: string ): void {
 		if ( ! this.loaderVisible ) {
 			// Re-attach trailing children in order so the final stack is

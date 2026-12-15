@@ -32,6 +32,8 @@ const SITE_FIELDS = [
 	'site_agent',
 	'site_agent_name',
 	'site_agent_icon',
+	'site_agent_models',
+	'site_agent_default_model',
 ].join( ',' );
 
 export async function fetchSyncableSites(

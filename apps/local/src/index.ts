@@ -177,6 +177,7 @@ import {
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefetch';
+import { connectLiveSite } from '@studio/common/sites/live-connection';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
@@ -1761,6 +1762,23 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// Opens a live site's connection ahead of a chat turn, and says on `live-site-connecting` when
+	// it signs in to the site's server.
+	api.post(
+		'/live-sites/connect',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const remoteSite: unknown = req.body?.remoteSite;
+			if ( typeof remoteSite !== 'string' || ! remoteSite.includes( ':' ) ) {
+				res.status( 400 ).json( { error: 'A remote site is required' } );
+				return;
+			}
+			const connected = await connectLiveSite( execute, remoteSite, () =>
+				sseSend( { channel: 'live-site-connecting', payload: { remoteSite } } )
+			);
+			res.json( { connected } );
+		} )
+	);
+
 	// Starts downloading the plugins and themes a Blueprint installs; answers before they are in.
 	api.post( '/blueprints/prefetch', ( req: Request, res: Response ) => {
 		const blueprint: unknown = req.body?.blueprint;
@@ -2305,7 +2323,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// The sites of providers without an account that the user keeps in live mode.
+	// Hosted sites the user explicitly added to the sidebar.
 	api.post(
 		'/remote-sites/:provider',
 		asyncHandler( async ( req: Request, res: Response ) => {

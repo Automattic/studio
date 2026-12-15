@@ -2,20 +2,19 @@
 
 ## About this doc
 
-How WordPress Studio lets the user work on their remote sites directly: the sidebar lists the sites of their hosting accounts, a chat works on one of them, and the preview shows it. It replaces the per-chat Local/Live switch, which pointed one chat at a local site's connected WordPress.com site.
+How WordPress Studio lets the user work on their remote sites directly: the sidebar lists the hosted sites they choose, a chat works on one of them, and the preview shows it. It replaces the per-chat Local/Live switch, which pointed one chat at a local site's connected WordPress.com site.
 
 ## Decisions
 
 - **Providers**: SSH sites and WordPress.com sites with hosting features, which the agent changes with WP-CLI and their files on the server, and the other WordPress.com sites, Pressable's among them, which it changes through `wpcom_request`. The plumbing names no provider.
-- **Entry**: a Remote sites group in the sidebar, after Sites and the user's sections, next to the local sites rather than behind a switch.
-- **Which sites**: every site the account manages that the agent can work on, and the sidebar's pins and chats as for local sites. No filter for now.
-- **Old Live chats**: a chat left on the old switch belongs to its remote site and shows under it in Remote sites.
+- **Entry.** In **Add site → Existing site**, choose an account site, a saved SSH site or **Use SSH…**. Each site offers the actions it supports. Users can create or open a local copy, or work directly on the hosted site.
+- **Which sites.** Signing in makes sites available in **Existing site**. Only sites the user chooses to work on directly appear as hosted sites in the sidebar.
+- **Old Live chats.** Each chat from the old switch appears under its remote site.
 
 ## The experience
 
-- **Sidebar.** The Remote sites group lists the account's sites in alphabetical order, each with its chats, once the user is signed in to an account with live sites, on a host that makes remote chats. A saved group order that predates it gets it after the group it follows by default, before Recent; the user can move it like any group. Pins, chat sorting and Recent apply to remote sites and their chats as to local ones. Custom sections, adding a site and sorting or reordering sites don't, since the account owns its sites and none of them stops.
-- **Site menu.** In the sidebar row's context menu and the header: New chat, Open site, Open dashboard (in the user's browser), Copy address, and Pin. No start or stop, Publish, folder, terminal or editor.
-- **Chat.** A chat on a live site works on that site only, and belongs to one side for good: there is no switching a chat between a local and a live site. The composer hides start, stop, auto-start and the local site's own skills.
+- **Sidebar.** A globe marks a local site and a cloud marks a hosted site. Staging and development sites also show their environment. Hovering shows the address and environment, with the local server status or hosting provider and a saved preview when available.
+- **Chat.** Local and hosted sites keep separate chats. In an empty hosted chat, the composer shows where edits apply. It hides start, stop, auto-start and local skills.
 - **Preview.** It shows the remote address. Reload, navigation, tabs, responsive sizes and Open in browser work as for a local site. It offers only the Browser tool: it isn't signed in to the host, so Admin would land on a login page, and the dashboard opens from the site menu instead. There is no start, stop or restart, and Annotate is off, since the inspector runs in a local site's pages.
 
 ## Architecture
@@ -27,7 +26,8 @@ A live site is named `formatRemoteSite( provider, id )`, as in `wpcom:123`, wher
 ### Listing live sites
 
 - `ProviderSitesInfo.live( site )` (`packages/providers/types.ts`) says whether the agent works on one of the provider's sites directly. WordPress.com's leaves out deleted sites, those the user can't manage, and Jetpack sites WordPress.com doesn't host.
-- The list is the account's sites, `SitesServices.list` through `listAccountSites`, which the publish panel reads too: `useLiveSites` (`apps/ui/src/data/queries/use-live-sites.ts`) shares its query and keeps the sites `live` keeps. A provider without an account, such as SSH, has the sites the user keeps in live mode, in `remoteSites` in the config: those added with the "+" next to Search, which makes no local copy, and those connected in Add site with "Also work on it live" checked. Connecting a local site from Publish doesn't add one. "Remove from WordPress Studio" in its menu takes it out of live mode and leaves local sites connected to it as they are.
+- `useLiveSites` in `apps/ui/src/data/queries/use-live-sites.ts` shares the publish panel’s `listAccountSites` query and keeps sites that pass the provider’s `live` predicate and belong in the sidebar. For account sites, `listAccountSites` sets `inSidebar` by matching the provider, account and site ID. Older servers omit this flag and keep their previous behavior.
+- WordPress Studio saves a hosted site in `remoteSites` when the user chooses **Work on live site** in **Add site → Existing site**. Creating a local copy saves its publishing connection separately. **Remove from sidebar** keeps that connection.
 
 ### Who a chat belongs to
 
@@ -41,9 +41,9 @@ The active site names its remote site as `<provider>:<id>` (`SiteInfo.remoteSite
 
 ### Working on the server
 
-A provider whose agent works on the site's own files offers `SitesServices.openLive`, which returns a `LiveSiteAccess`: WP-CLI, the site's files, and the folders the prompt names (the site's, and one for drafts the site doesn't serve). SSH's (`packages/providers/ssh/live.ts`) runs Studio's WP-CLI with the site's plugins and theme loaded, and the file operations as commands, over one connection. WordPress.com's opens a site with hosting features the same way, over SSH with the key a push uses ([SSH sites](ssh-sites.md#live-mode)), turning SSH on for a site set to SFTP only, as a push does. It resolves undefined for a site whose plan has no SSH, whose chat works through `wpcom_request`.
+A provider whose agent works on the site's own files offers `SitesServices.openLive`, which returns a `LiveSiteAccess`: WP-CLI, the site's files, and the folders the prompt names (the site's, and one for drafts the site doesn't serve). SSH's (`packages/providers/ssh/live.ts`) runs Studio's WP-CLI with the site's plugins and theme loaded, and the file operations as commands, over one connection. A turn leaves that connection open, and the next turn, which runs in a new CLI process, reuses it rather than signing in again. It belongs to the process that started the CLI: WordPress Studio, `studio ui`, or a CLI run in a terminal, each with connections of its own (`ownKeptSshConnections`). It closes when that process quits or a signal stops it, or once no turn has used it for 10 minutes. Every chat on the site shares it: a process that reaches the server while another signs in waits for that sign-in (a lock beside the socket) rather than signing in too. Opening a chat on the site, or coming back to its window, opens the connection ahead of the turn (`Connector.connectLiveSite`, which runs `studio code connect`), at most once a minute. Only signing in to the server counts as connecting (`LiveSiteOpenOptions.onConnecting`), not finding the connection still open: then a chat with messages says Connecting, and a turn that signs in sends `site.connecting` and says it is connecting rather than working. WordPress.com's opens a site with hosting features the same way, over SSH with the key a push uses ([SSH sites](ssh-sites.md#live-mode)), turning SSH on for a site set to SFTP only, as a push does. It resolves undefined for a site whose plan has no SSH, whose chat works through `wpcom_request`.
 
-A provider can also say what the user does before the agent works on one of its live sites (`ProviderSitesInfo.liveIssue`): the site's chat shows it in place of sending, with a link, as Add site → Connect does. WordPress.com's asks a site without hosting features to activate them.
+A provider can also say what the user does before the agent works on one of its live sites (`ProviderSitesInfo.liveIssue`): the site's chat shows it in place of sending, with a link. WordPress.com's asks a site without hosting features to activate them.
 
 - **A turn.** The runtime opens the active site through `host.openLiveSite` when the turn starts and closes it when the turn ends. Opening fails the turn with the provider's error, such as a key the server refused.
 - **Tools.** pi's Read, Write, Edit, Ls and Glob take the access's operations, rooted at the site's folder, and Grep runs on the server. There is no Bash. Studio's tools that change a site reach it through one `SiteAccess` (`packages/agent/core/site-access.ts`): its files, WP-CLI, its address and how its pages sign in. `openSite` gives a local site's, or in a live chat the live site's, whatever site the call names, so `wp_cli`, `scaffold_theme`, `validate_blocks`, `generate_images`, `take_screenshot` and the audits work the same on both. Pages sign in to a live site with session cookies that WP-CLI makes for its first administrator, and end in 15 minutes. The tools that manage local sites (create, start, push, previews…) are unchanged, and `install_taxonomy_scripts` stays local: the taxonomist reads its exports from `/tmp`.
@@ -53,7 +53,7 @@ A provider can also say what the user does before the agent works on one of its 
 
 ### Surfaces and older servers
 
-Remote sites need nothing of the user's computer, so they work in the Desktop app, `studio ui` and Studio Cloud. A Studio Cloud machine on an older Studio doesn't make remote chats: `/api/version` reports `remoteChats` in its capabilities, which the `local` connector reads in `init()`, and without it the sidebar has no Remote sites group.
+WordPress Studio checks the host’s `remoteChats` capability before offering direct access. The `local` connector reads it from `/api/version`. The SSH form also requires local machine access.
 
 ### What the per-chat switch left
 

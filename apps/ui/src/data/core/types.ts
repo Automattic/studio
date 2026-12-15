@@ -28,7 +28,7 @@ import type {
 	TracksProps,
 	TracksSiteCreateFlowType,
 } from '@studio/common/lib/record-tracks-event';
-import type { RemoteSiteConnection } from '@studio/common/lib/remote-sites';
+import type { AccountSite, RemoteSiteConnection } from '@studio/common/lib/remote-sites';
 import type { SiteAgentFileOpenTarget } from '@studio/common/lib/site-agent-file-paths';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { SiteOperation } from '@studio/common/lib/site-operation';
@@ -172,7 +172,7 @@ export interface SiteDetails {
 	liveIssue?: { message: string; link: SiteLink };
 	wpcomDashboardUrl?: string;
 	// The provider's record of this live site, for actions taken on the provider from Studio.
-	liveRemote?: { provider: SitesProviderId; site: ProviderSites[ SitesProviderId ] };
+	liveRemote?: { provider: SitesProviderId; site: AccountSite };
 	id: string;
 	name: string;
 	path: string;
@@ -491,7 +491,7 @@ export interface Connector {
 		localSiteId?: string
 	): Promise< RemoteSiteConnection< SitesProviderId >[] >;
 	// Every site the provider's account can connect a local site to.
-	listAccountSites( provider: SitesProviderId ): Promise< ProviderSites[ SitesProviderId ][] >;
+	listAccountSites( provider: SitesProviderId ): Promise< AccountSite[] >;
 	// Connects the local site to a remote one, or updates the connection. The remote site is
 	// unchanged; disconnecting only forgets the connection.
 	connectRemoteSite(
@@ -499,8 +499,7 @@ export interface Connector {
 		localSiteId: string,
 		site: ProviderSites[ SitesProviderId ]
 	): Promise< void >;
-	// Keeps a site of a provider without an account, such as SSH, in live mode, which lists only
-	// the ones the user keeps.
+	// Adds a hosted site to the sidebar independently of its publishing connections.
 	addRemoteSite(
 		provider: SitesProviderId,
 		site: ProviderSites[ SitesProviderId ]
@@ -766,6 +765,13 @@ export interface Connector {
 	// downloads them during the site creation, as before.
 	prefetchBlueprintPackages?( blueprint: Blueprint ): void;
 
+	// Opens a live site's connection (`remoteSite` as `<provider>:<id>`) when its chat opens or
+	// regains focus, so the next turn starts without signing in. Resolves with whether the site can
+	// be reached that way. A host without it connects when the turn starts.
+	connectLiveSite?( remoteSite: string ): Promise< boolean >;
+	// A `connectLiveSite` signs in to the site's server, rather than finding the connection still open.
+	onLiveSiteConnecting?( listener: ( remoteSite: string ) => void ): () => void;
+
 	// Analytics — record a Tracks event. The desktop wrapper attaches the surface
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.
 	trackEvent( eventName: TracksEventName, props?: TracksProps, siteId?: string ): Promise< void >;
@@ -929,6 +935,8 @@ export interface Connector {
 	getTourProgress(): Promise< TourProgress >;
 	updateTourProgress( patch: TourProgress ): Promise< void >;
 
+	onShowWhatsNew( listener: () => void ): () => void;
+
 	// Fires when the user picks Help ▸ Take a tour in the application menu
 	// (desktop only). No-ops where there's no OS menu.
 	onReplayTour( listener: () => void ): () => void;
@@ -963,6 +971,7 @@ export type AppUpdateStatus = (
 };
 
 export interface TourProgress {
+	whatsNewSeenVersion?: number;
 	step?: OnboardingHints[ 'walkthroughStep' ];
 	pause?: OnboardingHints[ 'walkthroughPause' ];
 	gallery?: OnboardingHints[ 'walkthroughGallery' ];

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { ConfigTooNewError, readConfig } from '@studio/common/lib/config/store';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
+import { ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, sprintf } from '@wordpress/i18n';
 import semver from 'semver';
 import yargs from 'yargs';
@@ -39,6 +40,7 @@ suppressPunycodeWarning();
 process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
 
 export async function main() {
+	ownKeptSshConnections();
 	await setupUpdateNotifier( version );
 
 	const yargsLocale = await loadTranslations();
@@ -109,10 +111,15 @@ export async function main() {
 		.middleware( async ( argv ) => {
 			const { runStartupTasks } = await import( '@studio/common/lib/startup-tasks' );
 			const { installBundledDefaultPhp } = await import( 'cli/lib/install-bundled-default-php' );
+			const { removeUnusedPhpBuilds } = await import( 'cli/lib/dependency-management/php-binary' );
 			const { moveAiSessionsToStudioDir } = await import(
 				'@studio/agent/node/sessions/root-migration'
 			);
-			await runStartupTasks( [ installBundledDefaultPhp, moveAiSessionsToStudioDir ] );
+			await runStartupTasks( [
+				installBundledDefaultPhp,
+				removeUnusedPhpBuilds,
+				moveAiSessionsToStudioDir,
+			] );
 			if ( argv._[ 0 ] === 'ui' || argv._[ 0 ] === 'serve' ) {
 				const { initializeTour } = await import( '@studio/common/lib/user-settings/tour' );
 				await initializeTour();
@@ -150,11 +157,13 @@ export async function main() {
 	const studioCodeCommandBuilder = async ( aiYargs: StudioArgv ) => {
 		const [
 			{ registerCommand: registerAiCommand },
+			{ registerCommand: registerAiConnectCommand },
 			{ setSshAgentHost },
 			{ getSavedRemoteSites },
 			{ getKeychain },
 		] = await Promise.all( [
 			import( 'cli/commands/ai' ),
+			import( 'cli/commands/ai/connect' ),
 			import( '@studio/providers/services' ),
 			import( '@studio/common/lib/remote-sites' ),
 			import( '@studio/common/lib/keychain' ),
@@ -165,6 +174,7 @@ export async function main() {
 			getKeychain,
 		} );
 		registerAiCommand( aiYargs );
+		registerAiConnectCommand( aiYargs );
 		aiYargs.command(
 			'sessions',
 			__( 'List, resume, and delete code sessions' ),

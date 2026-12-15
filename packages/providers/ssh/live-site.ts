@@ -1,11 +1,10 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
-import { globMatcher, normalize, relative, resolve as resolvePath } from './posix';
+import { expandBraces, globMatcher, normalize, relative, resolve as resolvePath } from './posix';
 import {
 	inSite,
+	prepareWpCli,
 	shellQuote,
-	studioBase,
-	uploadWpCli,
 	type Ssh,
 	type SshConnection,
 	type SshInput,
@@ -14,8 +13,8 @@ import {
 import type { LiveSiteAccess, LiveSiteFiles } from '../types';
 
 /*
- * The agent changes an SSH site live with Studio's WP-CLI and the site's files, over one connection
- * for the turn. WordPress itself is read-only, since updates replace it, and wp-config.php with it.
+ * The agent changes an SSH site live with Studio's WP-CLI and the site's files, over one connection.
+ * WordPress itself is read-only, since updates replace it, and wp-config.php with it.
  */
 
 // The agent's file tools resolve paths with this computer's `path`, which makes `/var/www` into
@@ -67,13 +66,8 @@ export async function openLiveSite< Input = never >(
 	{ ssh, wpCli: phar }: LiveShell< Input >
 ): Promise< LiveSiteAccess > {
 	try {
-		const wpCli = await uploadWpCli( ssh, site, phar );
-		const output = await ssh.run( `set -e
-${ studioBase( site.path ) }
-mkdir -p "$base/.studio-sync/drafts"
-printf '%s\\n' "$base/.studio-sync/drafts"` );
-		const drafts = output.trim().split( '\n' ).pop()!;
-		return createLiveSite( site, url, ssh, wpCli, drafts );
+		const { name, drafts } = await prepareWpCli( ssh, site, phar );
+		return createLiveSite( site, url, ssh, name, drafts );
 	} catch ( error ) {
 		await ssh.close();
 		throw error;
@@ -208,12 +202,19 @@ done` );
 		},
 		grep: async ( { pattern, path: file, glob, ignoreCase, literal, context, limit } ) => {
 			const target = relative( root, resolve( file ?? root ) ) || '.';
+			// `grep --include` has no braces and sees only a file's name, so expand braces here and
+			// pass the last segment of each; a glob with a folder in it is then checked on the output.
+			const globs = glob ? expandBraces( glob ) : [];
+			const includes = [
+				...new Set( globs.map( ( item ) => item.slice( item.lastIndexOf( '/' ) + 1 ) ) ),
+			];
+			const byPath = globs.some( ( item ) => item.includes( '/' ) );
 			const flags = [
 				'-rnI',
 				ignoreCase ? '-i' : '',
 				literal ? '-F' : '-E',
 				context ? `-C ${ Math.max( 0, Math.floor( context ) ) }` : '',
-				glob ? `--include=${ shellQuote( glob ) }` : '',
+				...includes.map( ( include ) => `--include=${ shellQuote( include ) }` ),
 			].filter( Boolean );
 			// The pipeline exits as `head` does: an error shows as output on stderr alone.
 			const { stdout, stderr } = await ssh.exec(
@@ -226,7 +227,18 @@ done` );
 			if ( ! stdout && stderr.trim() ) {
 				throw new Error( stderr.trim() );
 			}
-			return stdout.replace( /^\.\//gm, '' );
+			const result = stdout.replace( /^\.\//gm, '' );
+			if ( ! byPath || ! glob ) {
+				return result;
+			}
+			const matches = globMatcher( glob );
+			return result
+				.split( '\n' )
+				.filter( ( line ) => {
+					const name = /^(.*?)[:-]\d+[:-]/.exec( line )?.[ 1 ];
+					return ! name || matches( name );
+				} )
+				.join( '\n' );
 		},
 	};
 

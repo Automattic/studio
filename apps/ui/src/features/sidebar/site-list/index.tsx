@@ -16,7 +16,9 @@ import {
 import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
-import { __, sprintf } from '@wordpress/i18n';
+import { getProvider } from '@studio/providers';
+import { getEnvironmentLabel, siteAddress } from '@/data/site-environment';
+import { __, _x, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import {
 	cloneElement,
@@ -50,6 +52,7 @@ import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { getSessionTitle } from '@/features/chats';
 import {
+	getSiteUrl,
 	customGroupId,
 	getSiteGroupIds,
 	mainSiteGroupId,
@@ -86,21 +89,41 @@ import type {
 	SidebarSiteSort,
 } from '@studio/common/lib/user-settings/preferences';
 import type { SidebarSection } from '@studio/common/lib/user-settings/sidebar-sections';
-import type { AiSessionSummary, UserPreferences } from '@/data/core';
+import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const NO_CHATS: AiSessionSummary[] = [];
 
-function SiteRowThumbnail( { siteId }: { siteId: string } ) {
-	const { data: thumbnail, isPending } = useSiteThumbnail( siteId );
-	if ( isPending ) {
-		return (
+function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
+	const remote = site.liveRemote;
+	const { data: thumbnail, isPending } = useSiteThumbnail( site.id, { enabled: ! remote } );
+	if ( ! remote ) {
+		return isPending ? (
 			<PreviewFrame className={ styles.siteThumbnailLoading }>
 				<Spinner aria-label={ __( 'Loading site preview' ) } />
 			</PreviewFrame>
+		) : (
+			<ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />
 		);
 	}
-	return <ThumbnailTooltipImage thumbnail={ thumbnail } label={ __( 'Saved site preview' ) } />;
+
+	const provider =
+		'isPressable' in remote.site && remote.site.isPressable
+			? _x( 'Pressable', 'hosting provider name' )
+			: getProvider( remote.provider ).label;
+	return (
+		<div className={ styles.previewDetails }>
+			<div>{ siteAddress( getSiteUrl( site ) ) }</div>
+			<div className={ styles.previewMeta }>
+				{ sprintf(
+					/* translators: 1: site environment, 2: hosting provider. */
+					__( '%1$s · %2$s' ),
+					getEnvironmentLabel( remote.site ) ?? __( 'Live' ),
+					provider
+				) }
+			</div>
+		</div>
+	);
 }
 
 function useSidebarNavigation() {
@@ -400,7 +423,8 @@ export function SiteList( {
 	);
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
 		const isChatActive = ! activeChatIsShortcut && row.site.id === activeChatSiteKey;
-		const sectionProps: Omit< ComponentProps< typeof SiteSection >, 'thumbnailPreview' > = {
+		const sectionProps: ComponentProps< typeof SiteSection > = {
+			thumbnailPreview,
 			itemProps,
 			row,
 			chats: chatsBySite.get( row.site.id ) ?? NO_CHATS,
@@ -417,7 +441,7 @@ export function SiteList( {
 		return isLiveSiteId( row.site.id ) ? (
 			<LiveSiteSection key={ row.site.id } { ...sectionProps } rowLabel={ getRowLabel( row ) } />
 		) : (
-			<SiteSection key={ row.site.id } { ...sectionProps } thumbnailPreview={ thumbnailPreview } />
+			<SiteSection key={ row.site.id } { ...sectionProps } />
 		);
 	};
 
@@ -427,15 +451,32 @@ export function SiteList( {
 		window.addEventListener( PANEL_WIDTHS_RESET_EVENT, reset );
 		return () => window.removeEventListener( PANEL_WIDTHS_RESET_EVENT, reset );
 	}, [] );
+	const sectionsWithLiveSites = new Set(
+		siteRows
+			.filter( ( { site } ) => isLiveSiteId( site.id ) )
+			.map( ( { site } ) => sectionBySite.get( site.id ) )
+	);
+	const canDragSites = ( sectionId?: string ) =>
+		reorderable &&
+		( ! sessionSort || ( sidebarSectionSort && !! sectionId ) ) &&
+		( useWorkspaceOrder || ! sectionsWithLiveSites.has( sectionId ) );
 	const renderList = ( groupRows: SiteRow[], sectionId?: string, footer?: ReactNode ) => {
-		const hasLiveMembers = siteRows.some(
-			( row ) => sectionBySite.get( row.site.id ) === sectionId && isLiveSiteId( row.site.id )
-		);
-		if (
-			! reorderable ||
-			( sessionSort && ( ! sidebarSectionSort || ! sectionId ) ) ||
-			( ! useWorkspaceOrder && hasLiveMembers )
-		) {
+		if ( ! groupRows.length ) {
+			if ( sitesLoading ) return null;
+			const canDrop =
+				sections &&
+				customSections?.length &&
+				siteRows.some( ( { site } ) => {
+					const source = sectionBySite.get( site.id );
+					return matchesFilter( site.id, source ) && canDragSites( source );
+				} );
+			return (
+				<p className={ clsx( styles.empty, styles.siteDropList ) }>
+					{ canDrop ? __( 'Drop sites here' ) : __( 'No sites yet' ) }
+				</p>
+			);
+		}
+		if ( ! canDragSites( sectionId ) ) {
 			return (
 				<SidebarMenu>
 					{ groupRows.map( ( row ) => renderSiteRow( row ) ) }
@@ -478,7 +519,8 @@ export function SiteList( {
 											rows.at( -1 ) ??
 											null;
 									}
-									if ( ! row || row.parentElement !== list ) return;
+									if ( ! row ) return { element: section };
+									if ( row.parentElement !== list ) return;
 									const { top, height } = row.getBoundingClientRect();
 									return { element: row, position: y < top + height / 2 ? 'before' : 'after' };
 								},
@@ -625,8 +667,6 @@ export function SiteList( {
 		);
 	} else if ( getFilter() !== 'all' && ! matching.length ) {
 		listContent = clearFilter();
-	} else if ( ! matching.length && ! sections ) {
-		listContent = <p className={ styles.empty }>{ __( 'No sites yet' ) }</p>;
 	} else {
 		listContent = renderList(
 			visibleSites,
@@ -905,7 +945,10 @@ export function SiteList( {
 			<ThumbnailPreviewCard
 				handle={ thumbnailPreview }
 				className={ styles.siteThumbnail }
-				renderThumbnail={ ( siteId ) => <SiteRowThumbnail siteId={ siteId } /> }
+				renderThumbnail={ ( siteId ) => {
+					const site = orderedSites.find( ( item ) => item.id === siteId );
+					return site && <SiteRowThumbnail site={ site } />;
+				} }
 			/>
 			<SiteSectionContext.Provider
 				value={

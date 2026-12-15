@@ -1,4 +1,5 @@
 import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
+import { WHATS_NEW_VERSION } from '@studio/common/constants';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { applyPinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
 import {
@@ -590,13 +591,18 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		onPullSite: none,
 		onAddSiteWithBlueprint: none,
 		onAiCreditsPurchased: none,
-		getTourProgress: async () =>
-			( await readSetting< TourProgress >( TOUR ) ) ?? { step: 'ineligible' },
+		// No tour here, and what's new in the Desktop app isn't news in this one.
+		getTourProgress: async () => ( {
+			step: 'ineligible',
+			whatsNewSeenVersion: WHATS_NEW_VERSION,
+			...( await readSetting< TourProgress >( TOUR ) ),
+		} ),
 		async updateTourProgress( patch ) {
 			await writeSettings( {
 				[ TOUR ]: { ...( await readSetting< TourProgress >( TOUR ) ), ...patch },
 			} );
 		},
+		onShowWhatsNew: none,
 		onReplayTour: none,
 		getAppUpdateStatus: async () => ( { state: 'idle', currentVersion: null } ),
 		checkForAppUpdates: async () => {},

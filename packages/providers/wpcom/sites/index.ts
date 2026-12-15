@@ -451,8 +451,8 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 
 	// A site with hosting features opens over SSH, unless its plan has none; the others change
 	// through `wpcom_request`.
-	openLive: async ( config, site ) =>
-		site.hostingFeatures ? openWpcomLiveSite( requireToken( config ), site ) : undefined,
+	openLive: async ( config, site, options ) =>
+		site.hostingFeatures ? openWpcomLiveSite( requireToken( config ), site, options ) : undefined,
 
 	pull: {
 		async backup( config, site, options, onProgress, signal ) {

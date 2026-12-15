@@ -45,8 +45,8 @@ export function relative( from: string, to: string ): string {
 	return [ ...source.slice( shared ).map( () => '..' ), ...target.slice( shared ) ].join( '/' );
 }
 
-// A pattern's `{a,b}` alternatives, each written out.
-function alternatives( pattern: string ): string[] {
+/** `a.{b,c{d,e}}` as `a.b`, `a.cd`, `a.ce`: a pattern's `{a,b}` alternatives, each written out. */
+export function expandBraces( pattern: string ): string[] {
 	let depth = 0;
 	let open = 0;
 	let commas: number[] = [];
@@ -62,7 +62,7 @@ function alternatives( pattern: string ): string[] {
 			return bounds
 				.slice( 1 )
 				.flatMap( ( end, choice ) =>
-					alternatives(
+					expandBraces(
 						pattern.slice( 0, open ) +
 							pattern.slice( bounds[ choice ] + 1, end ) +
 							pattern.slice( index + 1 )
@@ -101,7 +101,7 @@ function segmentSource( segment: string ): string {
  * and `**` for any folders. Letter case counts, as it does on a server.
  */
 export function globMatcher( pattern: string ): ( file: string ) => boolean {
-	const sources = alternatives( pattern.replace( /\\/g, '/' ) ).map( ( alternative ) => {
+	const sources = expandBraces( pattern.replace( /\\/g, '/' ) ).map( ( alternative ) => {
 		const parts = alternative.split( '/' );
 		return parts
 			.map( ( part, index ) => {

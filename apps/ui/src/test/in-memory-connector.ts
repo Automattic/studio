@@ -1,3 +1,4 @@
+import { WHATS_NEW_VERSION } from '@studio/common/constants';
 import { applyPinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
 import {
 	DEFAULT_PREVIEW_TOOLBAR,
@@ -191,10 +192,14 @@ export function createInMemoryConnector(
 		chatQueues: [],
 		user: TEST_USER,
 		onboardingCompleted: true,
-		tourProgress: { step: 'ineligible' },
 		emails: {},
 		checkpoints: {},
 		...initial,
+		tourProgress: {
+			step: 'ineligible',
+			whatsNewSeenVersion: WHATS_NEW_VERSION,
+			...initial.tourProgress,
+		},
 		preferences: { ...defaultPreferences(), ...initial.preferences },
 	};
 	const connectedAgentApps = new Set< AgentAppId >();
@@ -657,6 +662,8 @@ export function createInMemoryConnector(
 		openSiteDebugLog: async () => {},
 		openStudioLogs: async () => {},
 		prefetchBlueprintPackages: () => {},
+		connectLiveSite: async () => true,
+		onLiveSiteConnecting: subscribe( 'onLiveSiteConnecting' ),
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),
@@ -707,6 +714,7 @@ export function createInMemoryConnector(
 		updateTourProgress: async ( patch ) => {
 			state.tourProgress = { ...state.tourProgress, ...patch };
 		},
+		onShowWhatsNew: subscribe( 'onShowWhatsNew' ),
 		onReplayTour: subscribe( 'onReplayTour' ),
 		getAppUpdateStatus: async () => ( { state: 'idle', currentVersion: null } ),
 		installAppUpdate: async () => {},

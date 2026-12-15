@@ -9,6 +9,7 @@ import { createMainWindow, getMainWindow } from 'src/main-window';
 
 vi.mock( 'fs' );
 vi.mock( 'file-stream-rotator' );
+vi.mock( '@studio/providers/ssh-owner' );
 vi.mock( 'src/main-window' );
 vi.mock( 'src/updates' );
 vi.mock( '@sentry/electron/main', () => ( {

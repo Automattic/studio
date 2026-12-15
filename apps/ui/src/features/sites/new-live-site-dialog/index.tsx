@@ -18,7 +18,6 @@ import { useId, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
-import { LIVE_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import styles from './style.module.css';
 
 type Status = Parameters<
@@ -58,10 +57,7 @@ export function NewLiveSiteDialog() {
 	const create = useMutation( {
 		mutationFn: () => connector.createLiveSite!( name.trim(), setStatus ),
 		onSuccess: async ( siteId ) => {
-			await Promise.all( [
-				queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } ),
-				queryClient.invalidateQueries( { queryKey: LIVE_SITES_QUERY_KEY } ),
-			] );
+			await queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
 			if ( pin ) {
 				togglePin( sitePinKey( siteId ) );
 			}

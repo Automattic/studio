@@ -4,11 +4,10 @@ import {
 	getProviderSites,
 	parseRemoteSite,
 	SITES_PROVIDER_IDS,
-	type ProviderSites,
 	type SitesProviderId,
 } from '@studio/providers';
 import { wpcomSiteDashboard } from '@studio/providers/wpcom';
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueries, type QueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useConnector } from '@/data/core';
 import { AUTH_USER_QUERY_KEY } from '@/data/queries/use-auth-user';
@@ -20,7 +19,7 @@ import {
 	useConnectedHostingProviders,
 } from '@/data/queries/use-remote-sites';
 import { useSites } from '@/data/queries/use-sites';
-import { LIVE_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import type { AccountSite } from '@studio/common/lib/remote-sites';
 import type { Connector, SiteDetails } from '@/data/core';
 
 export function getLiveSiteDomain( site: Pick< SiteDetails, 'url' > ) {
@@ -38,13 +37,10 @@ export function isLiveSiteId( id: string | undefined ): boolean {
 	return !! id?.includes( ':' );
 }
 
-function toLiveSites< Id extends SitesProviderId >(
-	provider: Id,
-	sites: ProviderSites[ Id ][] | undefined
-): SiteDetails[] {
+function toLiveSites( provider: SitesProviderId, sites: AccountSite[] | undefined ): SiteDetails[] {
 	const { live, liveIssue } = getProviderSites( provider );
 	return ( sites ?? [] )
-		.filter( ( site ) => live?.( site ) )
+		.filter( ( site ) => site.inSidebar !== false && live?.( site ) )
 		.map( ( site ) => ( {
 			id: formatRemoteSite( provider, site.id ),
 			name: site.name,
@@ -70,40 +66,38 @@ function toLiveSites< Id extends SitesProviderId >(
 		} ) );
 }
 
-function liveSitesQuery(
-	queryClient: QueryClient,
-	connector: Connector,
-	connected: SitesProviderId[]
-) {
+const liveProviders = LIVE_PROVIDER_IDS.map( ( provider ) => ( {
+	provider,
+	select: ( data: AccountSite[] ) => toLiveSites( provider, data ),
+} ) );
+
+function combineLiveSites( results: UseQueryResult< SiteDetails[] >[] ) {
 	return {
-		queryKey: [ ...LIVE_SITES_QUERY_KEY, ...connected ],
-		queryFn: async () =>
-			(
-				await Promise.all(
-					connected.map( async ( provider ) =>
-						toLiveSites(
-							provider,
-							await queryClient.fetchQuery( accountSitesQuery( connector, provider ) )
-						)
-					)
-				)
-			).flat(),
+		data: results.flatMap( ( result ) => result.data ?? [] ),
+		isPending: results.some( ( result ) => result.isLoading ),
+		isError: results.some( ( result ) => result.isError ),
 	};
 }
 
-export function useLiveSites() {
+export function useLiveSites( providers: SitesProviderId[] = LIVE_PROVIDER_IDS ) {
 	const connector = useConnector();
-	const queryClient = useQueryClient();
-	const { connected, isPending } = useConnectedHostingProviders( LIVE_PROVIDER_IDS );
+	const { connected, isPending } = useConnectedHostingProviders( providers );
 	const supported = connector.capabilities.remoteChats;
-	const query = useQuery( {
-		...liveSitesQuery( queryClient, connector, connected ),
-		enabled: supported && connected.length > 0,
+	const sites = useQueries( {
+		queries: liveProviders
+			.filter( ( { provider } ) => supported && connected.includes( provider ) )
+			.map( ( { provider, select } ) => ( {
+				...accountSitesQuery( connector, provider ),
+				// The empty sidebar remounts readers when loading ends. Retrying on
+				// each mount would restart loading before the user can choose Retry.
+				retryOnMount: false,
+				select,
+			} ) ),
+		combine: combineLiveSites,
 	} );
 	return {
-		data: ! supported || ( ! isPending && ! connected.length ) ? NO_SITES : query.data,
-		isPending: supported && ( isPending || query.isLoading ),
-		isError: supported && query.isError,
+		...sites,
+		isPending: supported && ( isPending || sites.isPending ),
 		signedIn: isPending ? undefined : connected.length > 0,
 	};
 }
@@ -126,18 +120,34 @@ export async function fetchWorkspaceLiveSites( queryClient: QueryClient, connect
 			.catch( () => undefined ),
 	] );
 	const connected = connectedHostingProviders( LIVE_PROVIDER_IDS, !! user, settings );
-	return connected.length
-		? queryClient.fetchQuery( liveSitesQuery( queryClient, connector, connected ) )
-		: NO_SITES;
+	const lists = await Promise.all(
+		connected.map( async ( provider ) => {
+			const sites = await queryClient
+				.fetchQuery( accountSitesQuery( connector, provider ) )
+				.catch( () => undefined );
+			return toLiveSites( provider, sites );
+		} )
+	);
+	return lists.flat();
 }
 
-// After the user added a site of a provider without an account to live mode, or removed one.
-export async function invalidateAddedSites( queryClient: QueryClient, provider: SitesProviderId ) {
-	if ( getProvider( provider ).account ) return;
-	await Promise.all( [
-		queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } ),
-		queryClient.invalidateQueries( { queryKey: LIVE_SITES_QUERY_KEY } ),
-	] );
+// The account list still contains the site after removal. SSH lists only saved sites.
+export async function updateSidebarSite(
+	queryClient: QueryClient,
+	provider: SitesProviderId,
+	id: string | number,
+	inSidebar: boolean
+) {
+	const queryKey = accountSitesQueryKey( provider );
+	if ( ! getProvider( provider ).account ) {
+		await queryClient.invalidateQueries( { queryKey } );
+		return;
+	}
+	await queryClient.cancelQueries( { queryKey } );
+	queryClient.setQueryData< AccountSite[] >(
+		queryKey,
+		( sites ) => sites?.map( ( site ) => ( site.id === id ? { ...site, inSidebar } : site ) )
+	);
 }
 
 // The live site with that id, read through the account's cached sites.
@@ -174,7 +184,9 @@ export function useWorkspaceSites(): SiteDetails[] | undefined {
 // apart from the local sites.
 export function useSiteExists( siteId: string | undefined ): boolean | undefined {
 	const { data: local } = useSites();
-	const { data: live } = useLiveSites();
-	const sites = isLiveSiteId( siteId ) ? live : local;
-	return sites && sites.some( ( site ) => site.id === siteId );
+	const remote = isLiveSiteId( siteId );
+	const live = useLiveSites( remote ? [ parseRemoteSite( siteId ).provider ] : [] );
+	if ( ! remote ) return local?.some( ( site ) => site.id === siteId );
+	if ( live.data.some( ( site ) => site.id === siteId ) ) return true;
+	return live.isPending || live.isError ? undefined : false;
 }

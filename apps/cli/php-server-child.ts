@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { writeStudioMuPlugins } from '@studio/common/lib/mu-plugins';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import {
@@ -371,6 +372,9 @@ async function proxyRequestToPhpWorker(
 		return;
 	}
 
+	// A request can wait for a free worker after its client left, as WP-Cron's does. Read
+	// the body now, or a request that arrived in full never reaches PHP.
+	const body = req.pipe( new PassThrough() );
 	const { ready, release } = pool.acquire( shouldUsePrimaryWorker( req ) );
 	let port: number;
 	try {
@@ -389,7 +393,7 @@ async function proxyRequestToPhpWorker(
 		return;
 	}
 
-	if ( res.destroyed ) {
+	if ( res.destroyed && ! body.writableEnded ) {
 		release();
 		return;
 	}
@@ -442,7 +446,7 @@ async function proxyRequestToPhpWorker(
 			proxyReq.destroy();
 		}
 	} );
-	req.pipe( proxyReq );
+	body.pipe( proxyReq );
 }
 
 async function startPhpProxyServer(

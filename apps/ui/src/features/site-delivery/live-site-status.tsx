@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useConnector } from '@/data/core';
 import { describePreviewExpiry } from '@/data/live-preview';
 import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
+import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useAccountSites } from '@/data/queries/use-remote-sites';
 import { useSiteVisibility } from '@/data/queries/use-site-visibility';
@@ -36,8 +37,9 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 	const url = visibility.query.data?.url ?? remote?.url ?? site.url;
 	if ( ! url ) return null;
 	const hostedSite = remote && { ...remote, url };
-	const triggerLabel = __( 'Live site status' );
-	const title = livePreview ? __( 'Not launched yet' ) : __( 'Live site' );
+	const environment = getEnvironmentLabel( site.liveRemote?.site );
+	const triggerLabel = environment ?? __( 'Live site status' );
+	const title = livePreview ? __( 'Not launched yet' ) : environment ?? __( 'Live site' );
 	return (
 		<Popover.Root open={ open } onOpenChange={ setOpen }>
 			<SiteDeliveryTrigger
@@ -47,7 +49,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 						<span className={ styles.liveDot }>
 							<NotificationDot position="inline" tone="current" size="md" />
 						</span>
-						{ livePreview ? expiry ?? __( 'Not launched' ) : __( 'Live' ) }
+						{ livePreview ? expiry ?? __( 'Not launched' ) : environment ?? __( 'Live' ) }
 					</Button>
 				}
 			/>
@@ -90,6 +92,8 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 								: __(
 										'The site is private, and WordPress.com keeps it for a limited time. Launch it to keep it and choose its address.'
 								  )
+							: environment
+							? __( 'Changes go to this site right away.' )
 							: __( 'Changes go to the live site right away.' ) }
 					</p>
 				</SiteDeliveryStep>

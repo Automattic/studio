@@ -138,6 +138,11 @@ function finishLoading( runtime: Runtime ) {
 	}
 }
 
+async function finishCapture( runtime: Runtime ) {
+	await act( async () => finishLoading( runtime ) );
+	await act( async () => vi.advanceTimersByTimeAsync( 1000 ) );
+}
+
 function reportAdminBarVisibility( runtime: Runtime, visible: boolean, url?: string ) {
 	const element = page()!;
 	if ( runtime === 'desktop' ) {
@@ -278,16 +283,10 @@ describe( 'site preview', () => {
 				guest();
 				fireEvent( page()!, new Event( 'dom-ready' ) );
 			}
-			finishLoading( runtime );
-			await act( async () => {
-				await vi.advanceTimersByTimeAsync( 1000 );
-			} );
+			await finishCapture( runtime );
 			expect( connector.captureSitePreview ).not.toHaveBeenCalled();
 			width = 600;
-			finishLoading( runtime );
-			await act( async () => {
-				await vi.advanceTimersByTimeAsync( 1000 );
-			} );
+			await finishCapture( runtime );
 			expect( connector.captureSitePreview ).toHaveBeenCalledExactlyOnceWith(
 				'one',
 				expect.objectContaining( { width: 1040, height: 650 } )
@@ -307,24 +306,20 @@ describe( 'site preview', () => {
 			clientWidth: { value: 800 },
 			clientHeight: { value: 600 },
 		} );
-		const finishCapture = async () => {
-			await act( async () => finishLoading( 'browser' ) );
-			await act( async () => vi.advanceTimersByTimeAsync( 1000 ) );
-		};
-		await finishCapture();
+		await finishCapture( 'browser' );
 		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 1 );
 
 		update( { path: '/about' } );
-		await finishCapture();
+		await finishCapture( 'browser' );
 		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 1 );
 
 		update( { reloadNonce: 1 } );
-		await finishCapture();
+		await finishCapture( 'browser' );
 		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 2 );
 
 		await act( async () => vi.advanceTimersByTimeAsync( 15_000 ) );
 		update( { path: '/contact' } );
-		await finishCapture();
+		await finishCapture( 'browser' );
 		expect( connector.captureSitePreview ).toHaveBeenCalledTimes( 3 );
 	} );
 

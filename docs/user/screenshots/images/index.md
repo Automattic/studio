@@ -7,10 +7,10 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | File | Suite | Shows | Used on | Replaces |
 | --- | --- | --- | --- | --- |
 | `welcome.webp` | first-run | First-run Welcome to WordPress Studio dialog | `index.md` | `2024/04/welcome.png` |
-| `add-site.webp` | first-run | Add site dialog: New / Connect / Import, Blueprint categories, and the Blueprints library | `sites.md`<br>`blueprints/index.md` | `2025/01/add-a-site.png` |
+| `add-site.webp` | first-run | Add site dialog: New / Existing site / Import, Blueprint categories, and the Blueprints library | `sites.md`<br>`blueprints/index.md` | `2025/01/add-a-site.png` |
 | `blueprints-library.webp` | first-run | Add site → Blueprints → Store category | `blueprints/index.md` | `2025/10/blueprints-library.png` |
 | `blueprint-details.webp` | first-run | A Blueprint’s details, with its screenshot, Preview in browser and Add site | `blueprints/index.md` | `2025/10/create-site-from-blueprint.png` |
-| `add-site-import.webp` | first-run | Add site → Import: Drop your file here / Choose file, for Blueprints, backups and WordPress exports | `blueprints/index.md` | `2025/01/add-a-site-1.png` |
+| `add-site-import.webp` | first-run | Add site → Import, with a drop area for files and folders | `blueprints/index.md` | `2025/01/add-a-site-1.png` |
 | `create-site-advanced.webp` | first-run | Add site form → Advanced (WordPress and PHP versions, File access, WordPress credentials, Domain name and HTTPS) | `sites.md` | `2025/01/create-site-advanced.png` |
 | `create-site-https.webp` | first-run | Add site form → Advanced with a custom Domain name and HTTPS turned on | `ssl-in-studio.md` | `2025/03/create-site-https.png` |
 | `command-palette.webp` | workspace | Command palette (⌘K) | `index.md` | — |
@@ -42,7 +42,7 @@ Shots with annotations also have a `<name>-annotated.webp`.
 | `settings-sharing.webp` | signed-in | Settings → Previews, signed in | `preview-sites.md` | `2025/01/studio-delete-all-preview-sites.png` |
 | `settings-ai-providers-signed-in.webp` | signed-in | Settings → Models, signed in: WordPress.com connected | `studio-code/index.md` | — |
 | `settings-provider-local-llm.webp` | signed-in | Connect to Local LLM dialog | `providers.md` | — |
-| `add-site-connect-signed-in.webp` | signed-in | Add site → Connect, signed in, with a searchable list of WordPress.com and Pressable sites | `sync.md` | — |
+| `add-site-connect-signed-in.webp` | signed-in | Add site → Existing site, signed in, with site search and Use SSH | `sync.md` | — |
 | `send-feedback.webp` | signed-in | Send feedback dialog, opened from the account menu → Support: Topic, Area, Message, Cancel and Send | `feedback/index.md` | — |
 | `publish-chooser.webp` | signed-in-previews | Publish panel on a site with two previews: Choose a site, listing the previews, then Publish somewhere else and Connect to an existing site | `preview-sites.md` | `2025/01/studio-new-site-preview-link.png` |
 | `preview-details.webp` | signed-in-previews | Publish → a preview: Preview details, with its link, Who can view, Update and when it expires | `preview-sites.md` | — |
@@ -70,7 +70,7 @@ No docs page shows these, so their images are not kept here. Capture them into `
 
 | Shot | Suite | Shows |
 | --- | --- | --- |
-| `add-site-connect` | first-run | Add site → Connect, signed out: Connect an existing WordPress |
+| `add-site-connect` | first-run | Add site → Existing site, signed out |
 | `create-site` | first-run | Add site form for a blank site: Site name, Site folder, and Start from |
 | `main-window-signed-out` | workspace | Main window, signed out: sidebar, Studio Code chat, and the site preview |
 | `site-menu-export` | site-menu | Site menu → Export (Export site / Export database) |

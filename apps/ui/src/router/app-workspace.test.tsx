@@ -26,6 +26,7 @@ import {
 	type FakeConnectorState,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
+import { turnClosedEntry } from '@/test/session-entries';
 import type { AiSessionSummary, Connector, SessionEntry, SiteDetails } from '@/data/core';
 
 const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
@@ -74,6 +75,7 @@ function withRemoteSite(
 					? [
 							{
 								id: 123,
+								inSidebar: true,
 								url: 'https://example.test',
 								name,
 								syncSupport: 'syncable',
@@ -792,6 +794,15 @@ describe( 'Studio workspace', () => {
 		expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'hides the live site notice once the chat has messages', async () => {
+		setup( {
+			...withRemoteSite( [ { ...liveChat, entries: [ prompt( 'Existing prompt' ) ] } ] ),
+			path: '/sessions/live-chat',
+		} );
+		expect( await screen.findByText( 'Existing prompt' ) ).toBeVisible();
+		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'previews a live site’s chat at the site’s own address', async () => {
 		const { connector, history } = setup( withRemoteSite( [ liveChat ] ) );
 		await findComposer();
@@ -805,6 +816,7 @@ describe( 'Studio workspace', () => {
 			expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' )
 		);
 		expect( composer() ).toBeVisible();
+		expect( screen.getByText( 'Edits here go live immediately.' ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Start site' } ) ).not.toBeInTheDocument();
 		expect( connector.startSite ).not.toHaveBeenCalled();
@@ -858,6 +870,93 @@ describe( 'Studio workspace', () => {
 		await waitFor( () => expect( access ).toHaveTextContent( 'Everyone' ) );
 	} );
 
+	it( 'connects to a live site when its chat opens, and again when the window comes back later', async () => {
+		const { connector } = setup( {
+			...withRemoteSite( [ liveChat ] ),
+			path: '/sessions/live-chat',
+		} );
+		await waitFor( () =>
+			expect( connector.connectLiveSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom:123' )
+		);
+		act( () => void window.dispatchEvent( new Event( 'focus' ) ) );
+		expect( connector.connectLiveSite ).toHaveBeenCalledOnce();
+		const later = Date.now() + 61_000;
+		const now = vi.spyOn( Date, 'now' ).mockReturnValue( later );
+		try {
+			act( () => void window.dispatchEvent( new Event( 'focus' ) ) );
+		} finally {
+			now.mockRestore();
+		}
+		expect( connector.connectLiveSite ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it.each( [
+		[
+			'a chat with messages',
+			[ prompt( 'Change the title' ), turnClosedEntry( 'completed' ) ],
+			true,
+		],
+		[ 'an empty chat', [], false ],
+	] )(
+		'says Connecting in %s only while it signs in to the live site',
+		async ( _name, entries, shown ) => {
+			let reached!: ( connected: boolean ) => void;
+			const liveSite = withRemoteSite( [ chat( liveChat.summary, entries ) ] );
+			const { connector } = setup( {
+				...liveSite,
+				path: '/sessions/live-chat',
+				overrides: {
+					...liveSite.overrides,
+					connectLiveSite: () =>
+						new Promise< boolean >( ( resolve ) => {
+							reached = resolve;
+						} ),
+				},
+			} );
+			await findComposer();
+			await waitFor( () => expect( connector.listenerCount( 'onLiveSiteConnecting' ) ).toBe( 1 ) );
+			expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
+			act( () => connector.emit( 'onLiveSiteConnecting', 'wpcom:123' ) );
+			if ( shown ) {
+				expect( screen.getByText( 'Connecting', { selector: '[role="status"] *' } ) ).toBeVisible();
+			} else {
+				expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
+			}
+			await act( async () => reached( true ) );
+			expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
+		}
+	);
+
+	it( 'doesn’t connect to a live site its chat can’t work on over SSH', async () => {
+		const { connector } = setup( {
+			...withRemoteSite( [ liveChat ], 'Live site', undefined, false, false ),
+			path: '/sessions/live-chat',
+		} );
+		await findComposer();
+		expect( connector.connectLiveSite ).not.toHaveBeenCalled();
+	} );
+
+	it( 'says a turn is connecting until it reaches the live site, then working', async () => {
+		const chatWithPrompt = chat( liveChat.summary, [ prompt( 'Change the title' ) ] );
+		const { connector } = setup( {
+			...withRemoteSite( [ chatWithPrompt ] ),
+			path: '/sessions/live-chat',
+		} );
+		await findComposer();
+		const timestamp = new Date().toISOString();
+		const emit = ( event: Parameters< typeof connector.emit< 'onAgentEvent' > >[ 1 ][ 'event' ] ) =>
+			connector.emit( 'onAgentEvent', { sessionId: 'live-chat', runId: 'run', event } );
+		act( () => {
+			emit( { type: 'run.started', timestamp } );
+			emit( { type: 'site.connecting', timestamp, connecting: true } );
+		} );
+		await screen.findByText( 'Connecting', { selector: '[data-turn-activity] *' } );
+		expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument();
+		act( () => emit( { type: 'site.connecting', timestamp, connecting: false } ) );
+		expect( await screen.findByText( 'Working' ) ).toBeVisible();
+		expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'omits visibility controls for a Pressable site', async () => {
 		const liveSite = withRemoteSite( [ liveChat ], 'Pressable site', undefined, true );
 		const { connector, user } = setup( { ...liveSite, path: '/sessions/live-chat' } );
@@ -897,6 +996,16 @@ describe( 'Studio workspace', () => {
 		expect( section.getByRole( 'button', { name: 'Live site' } ) ).toBeVisible();
 	} );
 
+	it( 'shows hosted details without loading a local thumbnail', async () => {
+		const { connector, user } = setup( withRemoteSite() );
+		const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+		const row = await group.findByRole( 'button', { name: 'Live site' } );
+		await user.hover( row );
+		expect( await screen.findByText( 'Live · WordPress.com' ) ).toBeVisible();
+		expect( screen.getByText( 'example.test' ) ).toBeVisible();
+		expect( connector.getSiteThumbnail ).not.toHaveBeenCalledWith( 'wpcom:123' );
+	} );
+
 	it( 'shares live site actions across the header, context, and sidebar menus', async () => {
 		const name = 'Live site';
 		const { connector, user } = setup( {
@@ -916,6 +1025,7 @@ describe( 'Studio workspace', () => {
 			'Copy link',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
+			'Remove from sidebar',
 		];
 
 		await user.click( headerTrigger );
@@ -1167,7 +1277,7 @@ describe( 'Studio workspace', () => {
 		expect( menu.queryByRole( 'menuitem', { name: /Delete/ } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'removes a server the user added from live mode, and only such a site', async () => {
+	it( 'keeps SSH removal available on older servers without account site removal', async () => {
 		const server = {
 			id: 'deploy@acme.test:/srv/www',
 			name: 'Acme',
@@ -1206,7 +1316,7 @@ describe( 'Studio workspace', () => {
 	} );
 
 	it.each( [ undefined, 'clients' ] )(
-		'adds a live server from the Live tab to %s',
+		'adds a live server from Existing site to %s',
 		async ( sectionId ) => {
 			const server = {
 				id: 'deploy@acme.test:/srv/www',
@@ -1236,7 +1346,8 @@ describe( 'Studio workspace', () => {
 				} )
 			);
 			const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
-			fireEvent.click( within( dialog ).getByRole( 'tab', { name: 'Live' } ) );
+			fireEvent.click( within( dialog ).getByRole( 'tab', { name: 'Existing site' } ) );
+			fireEvent.click( await within( dialog ).findByRole( 'button', { name: 'Use SSH…' } ) );
 			fireEvent.click( within( dialog ).getByRole( 'combobox', { name: 'Host' } ) );
 			const host = await screen.findByRole( 'option', { name: 'acme' } );
 			fireEvent.pointerDown( host, { pointerType: 'mouse' } );
@@ -1244,7 +1355,10 @@ describe( 'Studio workspace', () => {
 			fireEvent.change( within( dialog ).getByRole( 'textbox', { name: 'WordPress folder' } ), {
 				target: { value: '/srv/www' },
 			} );
-			fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Connect' } ) );
+			fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Find site' } ) );
+			fireEvent.click(
+				await within( dialog ).findByRole( 'button', { name: 'Work on live site' } )
+			);
 			await waitFor( () =>
 				expect( decodeURIComponent( history.location.pathname ) ).toBe(
 					`/sites/ssh:${ server.id }/new`

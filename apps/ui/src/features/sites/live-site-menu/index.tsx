@@ -10,16 +10,15 @@ import {
 	ToolbarButton,
 } from '@studio/ds';
 import { ChevronDownIcon, CloudIcon, ExternalLinkIcon, TrashIcon } from '@studio/ds/icons';
-import { getProvider, parseRemoteSite } from '@studio/providers';
+import { getProvider } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { RocketIcon } from 'lucide-react';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
-import { invalidateAddedSites } from '@/data/queries/use-live-sites';
+import { updateSidebarSite } from '@/data/queries/use-live-sites';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
-import { LIVE_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
@@ -41,8 +40,8 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	const [ removing, setRemoving ] = useState( false );
 	const url = site.url ?? '';
 	const { wpcomDashboardUrl } = site;
-	// A provider without an account lists the sites the user keeps in live mode, which they can remove.
-	const removable = ! getProvider( parseRemoteSite( site.id ).provider ).account;
+	const remote = site.liveRemote;
+	const removable = remote && ( remote.site.inSidebar || ! getProvider( remote.provider ).account );
 	// A site made here that isn't launched yet is the user's to launch or delete.
 	const { livePreview } = site;
 	const launchUrl = livePreview && ! livePreview.expired ? livePreview.launchUrl : undefined;
@@ -70,34 +69,43 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 		remove: removable ? () => setRemoving( true ) : undefined,
 		delete: deletable ? () => setRemoving( true ) : undefined,
 		// Rendered apart from the menu, which closes when the dialog opens.
-		removeDialog: removing && (
-			<RemoveLiveSiteDialog site={ site } onClose={ () => setRemoving( false ) } />
+		removeDialog: removing && remote && (
+			<RemoveLiveSiteDialog
+				remote={ remote }
+				deletes={ deletable ? site.id : undefined }
+				onClose={ () => setRemoving( false ) }
+			/>
 		),
 	};
 }
 
-function RemoveLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: () => void } ) {
+function RemoveLiveSiteDialog( {
+	remote,
+	deletes,
+	onClose,
+}: {
+	remote: NonNullable< SiteDetails[ 'liveRemote' ] >;
+	// The site to delete on WordPress.com, rather than take out of the sidebar.
+	deletes?: string;
+	onClose: () => void;
+} ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const cancel = useRef< HTMLButtonElement >( null );
-	const { provider, identifier } = parseRemoteSite( site.id );
-	const deletes = !! site.livePreview && !! connector.removeLiveSite;
+	const { provider, site } = remote;
 	const remove = useMutation( {
 		mutationFn: async () => {
 			if ( deletes ) {
-				await connector.removeLiveSite!( site.id );
+				await connector.removeLiveSite!( deletes );
 			} else {
-				await connector.removeRemoteSite( provider, identifier ?? '' );
+				await connector.removeRemoteSite( provider, site.id );
 			}
 		},
 		onSuccess: async () => {
 			if ( deletes ) {
-				await Promise.all( [
-					queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } ),
-					queryClient.invalidateQueries( { queryKey: LIVE_SITES_QUERY_KEY } ),
-				] );
+				await queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } );
 			} else {
-				await invalidateAddedSites( queryClient, provider );
+				await updateSidebarSite( queryClient, provider, site.id, false );
 			}
 			onClose();
 		},
@@ -111,7 +119,7 @@ function RemoveLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 							deletes
 								? /* translators: %s: site name. */ __( 'Delete %s?' )
 								: /* translators: %s: site name. */ __( 'Remove %s from the sidebar?' ),
-							site.name
+							getRemoteSiteName( site )
 						) }
 					</DialogTitle>
 					<DialogDescription>

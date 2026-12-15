@@ -5,6 +5,7 @@ import {
 } from '@studio/agent/protocol/chat-images';
 import {
 	getComposerClipboardFiles,
+	getLargePastedTextFile,
 	mergeComposerAttachments,
 	prepareComposerAttachments,
 	toComposerSendAttachments,
@@ -193,6 +194,8 @@ export function useComposerAttachments(
 	const onPaste = useCallback(
 		( event: React.ClipboardEvent ) => {
 			const files = getComposerClipboardFiles( event.clipboardData );
+			const textFile = files.length ? null : getLargePastedTextFile( event.clipboardData );
+			if ( textFile ) files.push( textFile );
 			if ( files.length === 0 ) {
 				return;
 			}

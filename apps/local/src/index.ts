@@ -67,6 +67,7 @@ import {
 	setImageProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { createUploadPath } from '@studio/common/lib/uploads';
 import {
 	onboardingAnalyticsSchema,
 	authAnalyticsSchema,
@@ -1744,13 +1745,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/uploads',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			// `path.basename` strips any directory components, so the (untrusted)
-			// name can't escape the unique temp dir; the extension is preserved so
-			// the importer can infer the backup type.
 			const rawName = typeof req.query.name === 'string' ? req.query.name : '';
-			const safeName = path.basename( rawName ) || 'upload';
-			const dir = mkdtempSync( path.join( os.tmpdir(), 'studio-upload-' ) );
-			const dest = path.join( dir, safeName );
+			const { path: dest, directory: dir } = createUploadPath( rawName );
 			try {
 				await pipeline( req, createWriteStream( dest ) );
 			} catch ( error ) {

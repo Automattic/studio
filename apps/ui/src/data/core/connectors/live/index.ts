@@ -645,13 +645,3 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		onAppUpdateNotAvailable: none,
 	};
 }
-
-// Whether the service still knows this browser: its session can end before the sign-in does.
-export async function hasLiveSession(): Promise< boolean > {
-	try {
-		await readSettings( { fresh: true } );
-		return true;
-	} catch {
-		return false;
-	}
-}

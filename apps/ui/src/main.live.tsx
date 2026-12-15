@@ -13,10 +13,10 @@ import { readPreviewRequest, rememberPreviewRequest, createPromptPreview } from 
 import { loadStartupRouter } from '@/app/load-startup-router';
 import { StartupScreen } from '@/app/startup-screen';
 import { persistPromise, queryClient } from '@/data/core';
-import { createLiveConnector, hasLiveSession } from '@/data/core/connectors/live';
+import { createLiveConnector } from '@/data/core/connectors/live';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { CloudSignIn, PromptPage } from '@/features/cloud';
-import { readSignIn, startSignIn } from '@studio/live';
+import { hasLiveSession, startSignIn } from '@studio/live';
 
 // Studio Cloud's entry point where everything runs in the browser: the page, its service
 // (sign-in, chats and settings) on the same origin, and the agent in a worker of the page.
@@ -31,11 +31,9 @@ const root = createRoot( document.getElementById( 'root' )!, { onCaughtError } )
 async function bootstrap() {
 	root.render( <StartupScreen /> );
 
-	const [ request, signedIn ] = await Promise.all( [
-		readPreviewRequest(),
-		readSignIn() ? hasLiveSession() : false,
-	] );
-	const needsReview = request && ( ! signedIn || ! request.approved );
+	const [ request, signedIn ] = await Promise.all( [ readPreviewRequest(), hasLiveSession() ] );
+	const resuming = new URLSearchParams( location.search ).has( 'resume' );
+	const needsReview = request && ( ! request.approved || ( resuming && ! signedIn ) );
 	if ( ! signedIn || needsReview ) {
 		const apply = () => applyTheme( resolveColorScheme( 'system' ), {} );
 		apply();
@@ -48,11 +46,12 @@ async function bootstrap() {
 				<PromptPage prompt={ request.prompt } signedIn={ signedIn } onContinue={ resolve } />
 			)
 		);
-		if ( ! signedIn ) {
-			rememberPreviewRequest( request );
-			startSignIn();
-			return;
-		}
+	}
+	// A confirmation page can stay open past the session's expiry.
+	if ( request && ( ! signedIn || ( needsReview && ! ( await hasLiveSession() ) ) ) ) {
+		rememberPreviewRequest( request );
+		startSignIn();
+		return;
 	}
 	if ( ! signedIn ) {
 		root.render(

@@ -98,9 +98,9 @@ export const siteConnectionSchema = z.looseObject( {
 
 export type SiteConnection = z.infer< typeof siteConnectionSchema >;
 
-// A site of a provider without an account (SSH) the user keeps in live mode, whether or not a local
-// site is connected to it.
+// Hosted sites explicitly added to the sidebar, independent of publishing connections.
 const savedRemoteSiteSchema = z.looseObject( {
+	account: z.string().optional(),
 	provider: z.string(),
 	site: z.record( z.string(), z.unknown() ),
 } );

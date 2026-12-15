@@ -855,6 +855,19 @@ export const skillsLoadedFirst = check( ( d, vars ) => {
 		: pass( `loaded ${ before }: ${ JSON.stringify( loaded ) }` );
 } );
 
+// A skill loaded once stays in the chat: no skill is loaded twice in one conversation.
+export const skillsNotReloaded = check( ( d ) => {
+	const counts = {};
+	for ( const call of d.toolCalls || [] ) {
+		if ( call.name === 'Skill' )
+			counts[ call.input?.name ] = ( counts[ call.input?.name ] || 0 ) + 1;
+	}
+	const repeated = Object.entries( counts ).filter( ( [ , count ] ) => count > 1 );
+	return repeated.length
+		? fail( `loaded again: ${ JSON.stringify( Object.fromEntries( repeated ) ) }` )
+		: pass( `each skill loaded once: ${ JSON.stringify( counts ) }` );
+} );
+
 export const questionnaireSkip = check( ( d ) => {
 	const questions = d.questions || [];
 	if ( questions.length !== 2 )

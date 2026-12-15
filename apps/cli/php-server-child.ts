@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { writeStudioMuPlugins } from '@studio/common/lib/mu-plugins';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import {
@@ -57,7 +58,10 @@ const ROUTER_HELPER_PATHS = [
 ];
 const FINISH_INSTALL_PATH = path.resolve( import.meta.dirname, 'php', 'finish-install.php' );
 
-const PHP_WORKER_IDLE_TIMEOUT_MS = 60_000;
+// A worker started after idle compiles WordPress again, which takes seconds on Windows, and
+// wp-admin and the editor send several requests at once after a pause. Long enough that
+// pauses while working keep the workers; a site left alone still drops to one.
+const PHP_WORKER_IDLE_TIMEOUT_MS = 10 * 60_000;
 
 let phpWorkerPool: PhpWorkerPool | null = null;
 let phpProxyServer: http.Server | null = null;
@@ -368,6 +372,9 @@ async function proxyRequestToPhpWorker(
 		return;
 	}
 
+	// A request can wait for a free worker after its client left, as WP-Cron's does. Read
+	// the body now, or a request that arrived in full never reaches PHP.
+	const body = req.pipe( new PassThrough() );
 	const { ready, release } = pool.acquire( shouldUsePrimaryWorker( req ) );
 	let port: number;
 	try {
@@ -386,7 +393,7 @@ async function proxyRequestToPhpWorker(
 		return;
 	}
 
-	if ( res.destroyed ) {
+	if ( res.destroyed && ! body.writableEnded ) {
 		release();
 		return;
 	}
@@ -439,7 +446,7 @@ async function proxyRequestToPhpWorker(
 			proxyReq.destroy();
 		}
 	} );
-	req.pipe( proxyReq );
+	body.pipe( proxyReq );
 }
 
 async function startPhpProxyServer(
@@ -631,6 +638,7 @@ async function doStartServer(
 		const siteUrl = config.absoluteUrl || `http://localhost:${ config.port }`;
 		const siteHost = new URL( siteUrl ).hostname;
 		const autoPrependFile = writeSiteUrlPrependFile(
+			config.siteId,
 			siteUrl,
 			config.autoPrependFile,
 			openBasedirAllowlist

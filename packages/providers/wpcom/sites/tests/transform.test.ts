@@ -76,10 +76,34 @@ describe( 'transformSitesResponse', () => {
 			},
 			[ { id: 'site-agent', name: 'Franklin Jr.', icon: 'https://example.com/avatar.png' } ],
 		],
-	] )( 'lists the site agent, by its name when it has one (%o)', ( fields, agents ) => {
-		const [ site ] = transformSitesResponse( [ { ...atomicSite(), ...fields } ] );
-		expect( site.agents ).toEqual( agents );
-	} );
+		[
+			{
+				site_agent: true,
+				site_agent_models: [
+					{ id: 'strong', name: 'Claude Opus 5.5' },
+					{ id: 'fast', name: 'Claude Haiku 5.5' },
+				],
+				site_agent_default_model: 'strong',
+			},
+			[
+				{
+					id: 'site-agent',
+					name: 'Site agent',
+					models: [
+						{ id: 'strong', name: 'Claude Opus 5.5' },
+						{ id: 'fast', name: 'Claude Haiku 5.5' },
+					],
+					defaultModel: 'strong',
+				},
+			],
+		],
+	] )(
+		'lists the site agent, by its name when it has one, with the models it offers (%o)',
+		( fields, agents ) => {
+			const [ site ] = transformSitesResponse( [ { ...atomicSite(), ...fields } ] );
+			expect( site.agents ).toEqual( agents );
+		}
+	);
 
 	it.each( [
 		{ plan: { ...simpleBusinessSite().plan, is_free: false }, paid: true },

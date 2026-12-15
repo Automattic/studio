@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const startSiteTool = defineTool(
 	'site_start',
@@ -15,8 +16,9 @@ export const startSiteTool = defineTool(
 			await context.host.sites.start( site, context.onProgress, context.signal );
 			return textResult( `Site "${ site.name }" started at ${ site.url }` );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to start site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to start site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

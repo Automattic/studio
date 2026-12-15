@@ -1,4 +1,4 @@
-/* Toasts and contextual sidebar cards. */
+/* Toasts and inline notices. */
 .card {
 	--surface: var( --secondary );
 	--notice-icon-size: 16px;
@@ -23,6 +23,14 @@
 	   percentage — and this font's digits are not equal width, so a counter
 	   would shift the text by a few pixels on nearly every update. */
 	font-variant-numeric: tabular-nums;
+}
+
+.inline {
+	min-height: var( --control-size );
+	padding: var( --space-control-inset );
+	padding-inline-start: var( --space-control-inline );
+	border-radius: var( --radius-control );
+	box-shadow: none;
 }
 
 .card:has( [data-notice-toggle] ) {
@@ -174,6 +182,11 @@
 	grid-area: 1 / 3;
 	margin-inline-start: calc( var( --space-4 ) - var( --space-1 ) );
 }
+.inline .trailing {
+	align-self: center;
+	margin-inline-start: var( --space-1 );
+}
+
 .card:not( :has( .close ) ) {
 	grid-template-columns: auto minmax( 0, 1fr ) auto;
 }

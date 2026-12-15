@@ -14,6 +14,8 @@
 		"./theme/recipes.module.css": "./theme/recipes.module.css",
 		"./icons": "./icons/index.ts",
 		"./icons/paths": "./icons/paths.ts",
+		"./studio-icon/light.svg": "./primitives/studio-icon/assets/studio-light.svg",
+		"./studio-icon/dark.svg": "./primitives/studio-icon/assets/studio-dark.svg",
 		"./hooks": "./hooks/index.ts"
 	},
 	"scripts": {

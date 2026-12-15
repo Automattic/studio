@@ -1,6 +1,7 @@
+import studioIconDark from '@studio/ds/studio-icon/dark.svg?raw';
+import studioIconLight from '@studio/ds/studio-icon/light.svg?raw';
 import tokens from '@studio/ds/theme/tokens.css?raw';
 import { __ } from '@wordpress/i18n';
-import { getProvider } from '@studio/providers';
 
 export interface SignInPageOptions {
 	// Where the user goes back to once signed in: a terminal, or the Studio tab that opened this one.
@@ -49,15 +50,16 @@ export function getSignInCallbackPage( { returnTo }: SignInPageOptions ): string
 <style>
 ${ tokens }
 html,body{height:100%;margin:0}
-body{display:grid;place-items:center;background:var(--background);color:var(--foreground);font-family:var(--font-sans);font-size:var(--text-base);line-height:1.5;-webkit-font-smoothing:antialiased}
-main{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:360px;padding:32px;text-align:center}
-.logo{width:48px;height:48px;border-radius:12px;overflow:hidden;margin-bottom:8px}
-.logo svg{display:block;width:100%;height:100%}
+body{background:var(--background);color:var(--foreground);font-family:var(--font-sans);font-size:var(--text-base);line-height:1.5;-webkit-font-smoothing:antialiased}
+main{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:360px;margin:0 auto;padding:28vh 32px 32px;text-align:center}
+.logo{width:64px;height:64px;border-radius:24%;margin-bottom:8px;background:var(--surface-0);box-shadow:0 0 0 1px var(--border),var(--shadow-preview)}
+.logo span,.logo svg{display:block;width:100%;height:100%}
+[data-color-scheme='dark'] .logo .light,:root:not([data-color-scheme='dark']) .logo .dark{display:none}
 h1{margin:0;font-size:var(--text-xl);font-weight:var(--font-weight-semibold,600)}
 p{margin:0;color:var(--muted-foreground)}
 </style></head>
 <body><main aria-live="polite">
-<div class="logo" aria-hidden="true">${ getProvider( 'wpcom' ).logo }</div>
+<div class="logo" aria-hidden="true"><span class="light">${ studioIconLight }</span><span class="dark">${ studioIconDark }</span></div>
 <h1 id="title"></h1><p id="detail"></p>
 </main><script>
 (function(){

@@ -82,6 +82,17 @@ function liveSite( live: LiveSiteAccess ): SiteAccess {
 	};
 }
 
+// How a page of the chat's live site opens: as its administrator, since a site that is private
+// or not launched shows its pages to its own people only.
+export function liveSignIn(
+	{ liveSite: live }: SiteAccessContext,
+	url: string
+): PageSignIn | undefined {
+	return live && new URL( url ).origin === new URL( live.url ).origin
+		? liveSite( live ).signIn
+		: undefined;
+}
+
 // The site a call names. In a live chat, that's always the live site.
 export async function openSite(
 	{ host, liveSite: live }: SiteAccessContext,

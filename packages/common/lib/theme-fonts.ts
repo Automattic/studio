@@ -18,8 +18,15 @@ interface StylesheetFace {
 
 // Google Fonts only serves woff2 files split into unicode-range subsets to
 // browsers it recognizes; other clients get one full TrueType file per weight.
-const BROWSER_USER_AGENT =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+// A browser is recognized as it is, and Google Fonts refuses a request whose
+// User-Agent a page set itself.
+const STYLESHEET_HEADERS: HeadersInit | undefined =
+	'document' in globalThis || 'WorkerGlobalScope' in globalThis
+		? undefined
+		: {
+				'User-Agent':
+					'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
+		  };
 
 const slugify = ( name: string ) =>
 	name
@@ -80,9 +87,7 @@ export async function downloadThemeFonts(
 	themeDir: string,
 	write: ( file: string, data: Uint8Array ) => Promise< void >
 ): Promise< Record< string, ThemeFontFace[] > > {
-	const response = await fetchOk( stylesheetUrl, {
-		headers: { 'User-Agent': BROWSER_USER_AGENT },
-	} );
+	const response = await fetchOk( stylesheetUrl, { headers: STYLESHEET_HEADERS } );
 	const faces = parseFontFaces( await response.text() ).map( ( face ) => {
 		const min = Math.min( ...face.weights );
 		const max = Math.max( ...face.weights );

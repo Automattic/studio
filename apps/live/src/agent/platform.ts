@@ -49,14 +49,19 @@ let pageJobs: Promise< unknown > = Promise.resolve();
 
 async function runPageJob( name: string, args: unknown[] ): Promise< unknown > {
 	const { ticket, edgeUrl } = await edgeTicket();
+	// A job the hosted browser's service cuts off has no answer, or one that isn't the Worker's.
 	const response = await fetch( new URL( '/page', edgeUrl ), {
 		method: 'POST',
 		headers: { Authorization: `Bearer ${ ticket }`, 'Content-Type': 'application/json' },
 		body: JSON.stringify( { job: name, args: await encodePageJobData( args ) } ),
-	} );
-	const answer: { result?: unknown; error?: string } = await response.json().catch( () => ( {} ) );
-	if ( answer.error || ! response.ok ) {
-		throw new Error( answer.error ?? `The hosted browser failed (${ response.status }).` );
+	} ).catch( () => undefined );
+	const answer: { result?: unknown; error?: string } =
+		( await response?.json().catch( () => undefined ) ) ?? {};
+	if ( answer.error || ! response?.ok ) {
+		throw new Error(
+			answer.error ??
+				'The hosted browser is over its limit for now, and nothing is wrong with the site or the page. Try again in a minute.'
+		);
 	}
 	return decodePageJobData( answer.result );
 }

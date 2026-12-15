@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/core/page-urls';
 import { pageJobs } from '@studio/agent/core/page-jobs';
+import { liveSignIn } from '@studio/agent/core/site-access';
 import { defineTool, REMOTE_READ } from './define-tool';
 import {
 	browserCheckWarning,
@@ -65,6 +66,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 					colorScheme: args.colorScheme,
 					includeHover: args.includeHover,
 					allowUrl: await checkPageUrl( args.url, context.host, context.liveSite?.url ),
+					signIn: liveSignIn( context, args.url ),
 					siteCertificate: await isStudioSiteUrl( args.url, context.host ),
 				} );
 				const { browserCheck, selectors: report, hover } = inspection;

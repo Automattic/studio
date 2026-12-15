@@ -329,11 +329,11 @@ export function createIpcConnector(): Connector {
 				: image;
 		},
 		async getFilePath( file ) {
-			// `webUtils.getPathForFile` is a synchronous preload-only API; the
-			// connector wraps it in a Promise to keep the surface uniform and
-			// to leave room for non-Electron connectors that might resolve the
-			// path asynchronously.
-			return ( ipcApi.getPathForFile( file ) as string ) ?? '';
+			// A file with no path on disk (pasted text) is saved to a temporary one.
+			return (
+				( ipcApi.getPathForFile( file ) as string ) ||
+				( ipcApi.saveUploadedFile( file.name, await file.arrayBuffer() ) as Promise< string > )
+			);
 		},
 
 		async readLocalMediaFile( path ): Promise< LocalMediaFile > {

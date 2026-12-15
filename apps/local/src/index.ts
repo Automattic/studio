@@ -67,6 +67,7 @@ import {
 	setImageProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { createUploadPath } from '@studio/common/lib/uploads';
 import {
 	onboardingAnalyticsSchema,
 	authAnalyticsSchema,
@@ -237,6 +238,7 @@ import {
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
+import { getSignInCallbackPage } from '@studio/common/lib/wpcom-sign-in-page';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
@@ -335,28 +337,6 @@ const LOCAL_HOSTNAMES = new Set( [ 'localhost', '127.0.0.1', '[::1]', 'studio.lo
 function isLoopbackHost( host: string ): boolean {
 	return host === 'localhost' || host === '::1' || host.startsWith( '127.' );
 }
-
-// Served at <origin>/auth/callback — the OAuth redirect target for the browser
-// login flow. WordPress.com lands here with the token in the URL fragment
-// (implicit grant), which never reaches the server, so this page reads it
-// client-side, hands it to /api/auth/login to validate + store, then notifies
-// the opener window and closes.
-const AUTH_CALLBACK_HTML = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Signing in…</title>
-<style>body{font-family:-apple-system,system-ui,sans-serif;padding:2rem;color:#1e1e1e}</style>
-</head><body><p id="msg">Signing you in…</p><script>
-(function(){
-	var msg=document.getElementById('msg');
-	var params=new URLSearchParams(location.hash.slice(1));
-	var token=params.get('access_token');
-	var error=params.get('error');
-	function notify(type,message){try{if(window.opener){window.opener.postMessage({type:type,message:message,auth_attempt_id:params.get('state')},location.origin);}}catch(e){}}
-	fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,error:error,auth_attempt_id:params.get('state')})})
-		.then(function(r){if(!r.ok){throw new Error('Token could not be validated');}return r.json();})
-		.then(function(){msg.textContent='Signed in! You can close this window.';notify('studio-auth-success');setTimeout(function(){window.close();},800);})
-		.catch(function(e){msg.textContent='Login failed: '+e.message;notify('studio-auth-error',e.message);});
-})();
-</script></body></html>`;
 
 // The agentic UI's SiteDetails shape, from what the CLI's `site list` reports.
 function toSiteDetails( site: SiteListItem ) {
@@ -1744,13 +1724,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/uploads',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			// `path.basename` strips any directory components, so the (untrusted)
-			// name can't escape the unique temp dir; the extension is preserved so
-			// the importer can infer the backup type.
 			const rawName = typeof req.query.name === 'string' ? req.query.name : '';
-			const safeName = path.basename( rawName ) || 'upload';
-			const dir = mkdtempSync( path.join( os.tmpdir(), 'studio-upload-' ) );
-			const dest = path.join( dir, safeName );
+			const { path: dest, directory: dir } = createUploadPath( rawName );
 			try {
 				await pipeline( req, createWriteStream( dest ) );
 			} catch ( error ) {
@@ -3169,7 +3144,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	// fallback so it isn't swallowed by it).
 	app.get( '/auth/callback', ( _req: Request, res: Response ) => {
 		res.setHeader( 'Content-Type', 'text/html; charset=utf-8' );
-		res.send( AUTH_CALLBACK_HTML );
+		res.send( getSignInCallbackPage( { returnTo: 'app' } ) );
 	} );
 
 	// --- Web UI ---------------------------------------------------------------

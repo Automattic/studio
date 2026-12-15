@@ -83,9 +83,16 @@ export const builder = ( yargs: StudioArgv ) => {
 				return path.resolve( untildify( value ) );
 			},
 		} )
+		.option( 'format', {
+			type: 'string',
+			choices: [ 'text', 'json' ] as const,
+			describe: __( 'Output format for the site details and static site import report' ),
+			implies: 'from',
+			conflicts: 'json',
+		} )
 		.option( 'json', {
 			type: 'boolean',
-			describe: __( 'Print the static site import report as JSON' ),
+			describe: __( 'Shorthand for --format json' ),
 			implies: 'from',
 		} )
 		.option( 'keep-source', {

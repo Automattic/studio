@@ -586,6 +586,7 @@ export async function commandHandler(
 	let adminPassword = argv.adminPassword;
 	let adminEmail = argv.adminEmail;
 	const fileAccess = argv.fileAccess;
+	const json = argv.format === 'json' || !! argv.json;
 
 	// Validate and resolve the WordPress version against available versions before prompting
 	if ( wpVersion && wpVersion !== 'latest' && wpVersion !== 'nightly' ) {
@@ -622,7 +623,7 @@ export async function commandHandler(
 	}
 
 	try {
-		if ( process.stdin.isTTY && ! argv.json ) {
+		if ( process.stdin.isTTY && ! json ) {
 			// Static Site Importer titles a `--from` site the user does not name.
 			if ( ! siteName && ! argv.from ) {
 				const defaultName = await generateSiteName();
@@ -748,8 +749,8 @@ export async function commandHandler(
 		adminEmail,
 		noStart: ! argv.start,
 		skipBrowser: !! argv.skipBrowser,
-		skipLogDetails: !! argv.skipLogDetails || !! argv.json,
-		json: argv.json,
+		skipLogDetails: !! argv.skipLogDetails || json,
+		json,
 		flowType: parseFlowType( argv.flowType ),
 	};
 
@@ -787,7 +788,7 @@ export async function commandHandler(
 			if ( preparedImport ) {
 				await completeSourceImport( preparedImport, sitePath, {
 					keepSource: !! argv.keepSource,
-					json: argv.json,
+					json,
 				} );
 			}
 		} finally {

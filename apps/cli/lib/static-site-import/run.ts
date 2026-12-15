@@ -294,7 +294,16 @@ export class StaticSiteImportRun {
 		logger.reportSuccess( __( 'Static site imported successfully' ) );
 		const report = readImportReport( site.path, receipt );
 		if ( this.json ) {
-			console.log( JSON.stringify( { report: report ?? null } ) );
+			console.log(
+				JSON.stringify( {
+					site: {
+						path: site.path,
+						url: getSiteUrl( site ),
+						adminUsername: site.adminUsername || 'admin',
+					},
+					report: report ?? null,
+				} )
+			);
 		} else if ( report ) {
 			console.log( sprintf( __( 'Import report: %s' ), report.path ) );
 			for ( const group of [ report.checks, report.metrics, report.handoff ] ) {

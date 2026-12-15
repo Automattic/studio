@@ -1622,9 +1622,9 @@ describe( 'CLI: studio create', () => {
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );
 
-		it.each( [ false, true ] )(
-			'surfaces the importer verdict with JSON mode %s',
-			async ( json ) => {
+		it.each( [ { args: [] }, { args: [ '--json' ] }, { args: [ '--format', 'json' ] } ] )(
+			'surfaces the importer verdict with output options $args',
+			async ( { args } ) => {
 				const artifact = createCapturedSiteArtifact();
 				const reportPath = path.resolve( mockSitePath, 'wp-content', 'import-report.json' );
 				vi.spyOn( fs, 'realpathSync' ).mockImplementation( ( file ) =>
@@ -1655,6 +1655,7 @@ describe( 'CLI: studio create', () => {
 							status: 'completed',
 							response: {
 								result: {
+									report_path: '',
 									response_artifacts: { artifacts: { import_report: { path: reportPath } } },
 								},
 							},
@@ -1672,12 +1673,19 @@ describe( 'CLI: studio create', () => {
 					'--name',
 					'Imported Site',
 					'--skip-browser',
-					...( json ? [ '--json' ] : [] ),
+					'--admin-username',
+					'importer',
+					...args,
 				] );
-				if ( json ) {
+				if ( args.length ) {
 					expect(
 						JSON.parse( output.mock.calls.map( ( [ line ] ) => line ).join( '\n' ) )
 					).toEqual( {
+						site: {
+							path: mockSitePath,
+							url: `http://localhost:${ mockPort }`,
+							adminUsername: 'importer',
+						},
 						report: {
 							path: reportPath,
 							checks: { shared_shell: 'fail', content_quality: 'pass' },

@@ -140,9 +140,11 @@ async function withDaemon< T >( fn: () => Promise< T > ): Promise< T > {
 export const cliAgentHost: StudioAgentHost = {
 	sitesRoot: STUDIO_SITES_ROOT,
 	imageGenerator: resolveImageGenerator,
-	openLiveSite: async ( remoteSite ) => {
+	openLiveSite: async ( remoteSite, options ) => {
 		const { provider, identifier } = parseRemoteSite( remoteSite );
-		return identifier ? openLiveSite( getProviderServices( provider ), identifier ) : undefined;
+		return identifier
+			? openLiveSite( getProviderServices( provider ), identifier, options )
+			: undefined;
 	},
 	sites: {
 		resolve: async ( nameOrPath ) => toHostSite( await resolveSite( nameOrPath ) ),

@@ -6,13 +6,13 @@ import type { Plugin } from 'vite';
 const __dirname = import.meta.dirname;
 
 // What Studio Cloud's browser app serves besides its own code: Studio's WP-CLI, which it uploads to
-// a site's server under the name the Node agent gives it.
+// a site's server under the name the Node agent gives it. Its host doesn't serve a `.phar` file,
+// so it is served as `.phar.bin`.
 const WP_CLI = resolve( __dirname, '../../wp-files/wp-cli/wp-cli.phar' );
 const BASE = '/live-assets/';
 
 export function liveAssetsPlugin(): Plugin {
 	const files = new Map< string, string >();
-	let wpCliName = '';
 	return {
 		name: 'studio-live-assets',
 		config() {
@@ -20,12 +20,13 @@ export function liveAssetsPlugin(): Plugin {
 				throw new Error( `No WP-CLI at ${ WP_CLI }: run npm run postinstall.` );
 			}
 			const hash = createHash( 'sha256' ).update( readFileSync( WP_CLI ) ).digest( 'hex' );
-			wpCliName = `wp-cli-${ hash.slice( 0, 12 ) }.phar`;
-			files.set( wpCliName, WP_CLI );
+			const wpCliName = `wp-cli-${ hash.slice( 0, 12 ) }.phar`;
+			const served = `${ wpCliName }.bin`;
+			files.set( served, WP_CLI );
 			return {
 				define: {
 					__STUDIO_LIVE_ASSETS__: JSON.stringify( {
-						wpCli: { name: wpCliName, url: `${ BASE }${ wpCliName }` },
+						wpCli: { name: wpCliName, url: `${ BASE }${ served }` },
 					} ),
 				},
 			};

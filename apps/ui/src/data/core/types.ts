@@ -315,10 +315,7 @@ export interface Connector {
 	getSites(): Promise< SiteDetails[] >;
 	createSite( params: CreateSiteParams ): Promise< SiteDetails >;
 	// Makes a site on the user's account, where the host has no local sites, and resolves its id.
-	createLiveSite?(
-		name: string,
-		onStatus: ( status: 'creating' | 'finishing' ) => void
-	): Promise< string >;
+	createLiveSite?( name: string ): Promise< string >;
 	// Deletes a site `createLiveSite` made that isn't launched yet.
 	removeLiveSite?( siteId: string ): Promise< void >;
 	// Signs the preview in to a live site as its administrator, where the host frames the site:

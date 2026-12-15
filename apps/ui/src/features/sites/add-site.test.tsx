@@ -53,8 +53,7 @@ describe( 'Add site without local sites', () => {
 	it( 'makes a site on the account and opens a chat on it', async () => {
 		const sites: object[] = [];
 		const connector = liveConnector( sites );
-		connector.createLiveSite.mockImplementation( async ( _name, onStatus ) => {
-			onStatus( 'creating' );
+		connector.createLiveSite.mockImplementation( async () => {
 			sites.push( unlaunched );
 			return 'wpcom:7';
 		} );
@@ -66,7 +65,7 @@ describe( 'Add site without local sites', () => {
 		await waitFor( () =>
 			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:7/new' )
 		);
-		expect( connector.createLiveSite ).toHaveBeenCalledWith( 'Bakery', expect.any( Function ) );
+		expect( connector.createLiveSite ).toHaveBeenCalledWith( 'Bakery' );
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 

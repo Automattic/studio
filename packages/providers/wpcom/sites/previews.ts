@@ -229,6 +229,8 @@ export function createBlankPreview(
 ): Promise< number > {
 	return newPreviewSite( token, name, {
 		source: 'blank',
+		// A site with nothing built into it takes its title from here.
+		title: name,
 		...( originId && { origin_id: originId } ),
 		...( temporarySsh && { temporary_ssh: true } ),
 	} );

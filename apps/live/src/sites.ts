@@ -3,7 +3,6 @@ import {
 	deletePreview,
 	fetchSyncableSites,
 	listPreviews,
-	wpcomClient,
 	type SyncSite,
 } from '@studio/providers/wpcom/browser';
 import type { PreviewSite } from '@studio/providers';
@@ -74,20 +73,13 @@ export async function listSites( token: string ): Promise< LiveSite[] > {
 	return mergeSites( sites, previews, Date.now() );
 }
 
-export type CreateSiteStatus = 'creating' | 'finishing';
-
 const LIST_ATTEMPTS = 30;
 
 /**
  * Makes a site: a preview WordPress.com makes as a new WordPress site, marked as made here, on a
  * server it is asked to open to the app's SSH key before the site is launched.
  */
-export async function createSite(
-	token: string,
-	name: string,
-	onStatus: ( status: CreateSiteStatus ) => void = () => undefined
-): Promise< LiveSite > {
-	onStatus( 'creating' );
+export async function createSite( token: string, name: string ): Promise< LiveSite > {
 	const id = await createBlankPreview( token, {
 		name,
 		originId: `${ ORIGIN_PREFIX }${ crypto.randomUUID() }`,
@@ -99,14 +91,7 @@ export async function createSite(
 		const last = attempt >= LIST_ATTEMPTS;
 		const ready = site?.preview?.shareUrl && site.syncSupport !== 'missing-permissions';
 		if ( site && ( ready || last ) ) {
-			onStatus( 'finishing' );
-			// WordPress.com gives the site a stock title, whatever name it was made with.
-			return wpcomClient( token )
-				.req.post( { path: `/sites/${ id }/settings`, apiVersion: '1.4' }, { blogname: name } )
-				.then(
-					() => ( { ...site, name } ),
-					() => site
-				);
+			return site;
 		}
 		if ( last ) {
 			throw new Error(

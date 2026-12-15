@@ -12,7 +12,7 @@ const PREVIEW_PLUGIN_SOURCE = `<?php
 /**
  * Plugin Name: WordPress Studio preview
  * Description: Shows this site in WordPress Studio, beside its chats.
- * Version: 1.0.2
+ * Version: 1.0.3
  */
 
 function studio_live_cookie( $name, $value, $path ) {
@@ -74,6 +74,8 @@ add_action(
 			9
 		);
 		header( 'Content-Security-Policy: frame-ancestors ' . $app );
+		// The app has its own way to launch a site that isn't launched yet.
+		add_filter( 'wpcom_preview_site_badge', fn() => 'studio_cloud' );
 		foreach ( array( 'wp_head', 'admin_head', 'login_head' ) as $hook ) {
 			add_action( $hook, 'studio_live_script' );
 		}

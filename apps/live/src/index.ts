@@ -17,7 +17,6 @@ export {
 	listSites,
 	mergeSites,
 	removeSite,
-	type CreateSiteStatus,
 	type LivePreview,
 	type LiveSite,
 } from './sites';

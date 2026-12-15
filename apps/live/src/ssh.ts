@@ -71,6 +71,7 @@ async function readAll( input: Uint8Array | ReadableStream< Uint8Array > ): Prom
 }
 
 const text = ( bytes: Uint8Array ) => new TextDecoder().decode( bytes );
+const hex = ( byte: number ) => byte.toString( 16 ).padStart( 2, '0' );
 
 /**
  * Opens a WordPress.com site on its server, as the Node agent does over the system's `ssh`: here
@@ -143,7 +144,19 @@ export async function openSite(
 		},
 		wpCli: {
 			name: wpCli.name,
-			content: async () => new Uint8Array( await ( await fetch( wpCli.url ) ).arrayBuffer() ),
+			content: async () => {
+				const response = await fetch( wpCli.url );
+				const bytes = new Uint8Array( await response.arrayBuffer() );
+				const digest = new Uint8Array( await crypto.subtle.digest( 'SHA-256', bytes ) );
+				const hash = Array.from( digest, hex ).join( '' );
+				// The name carries the start of the file's hash: an error page doesn't match it.
+				if ( ! response.ok || ! wpCli.name.includes( hash.slice( 0, 12 ) ) ) {
+					throw new Error(
+						'WordPress Studio couldn’t load its copy of WP-CLI. Reload and try again.'
+					);
+				}
+				return bytes;
+			},
 		},
 	};
 	return purgeEdgeCacheOnClose(

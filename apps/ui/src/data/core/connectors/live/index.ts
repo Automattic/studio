@@ -232,8 +232,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 
 		getSites: async () => [],
 		createSite: local( 'createSite' ),
-		async createLiveSite( name, onStatus ) {
-			const site = await createSite( token(), name, onStatus );
+		async createLiveSite( name ) {
+			const site = await createSite( token(), name );
 			return formatRemoteSite( 'wpcom', site.id );
 		},
 		async removeLiveSite( siteId ) {

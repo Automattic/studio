@@ -20,16 +20,6 @@ import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import styles from './style.module.css';
 
-type Status = Parameters<
-	Parameters< NonNullable< ReturnType< typeof useConnector >[ 'createLiveSite' ] > >[ 1 ]
->[ 0 ];
-
-const getStatusMessage = ( status: Status ) =>
-	( {
-		creating: __( 'Creating your site on WordPress.com…' ),
-		finishing: __( 'Finishing up…' ),
-	} )[ status ];
-
 /**
  * Add site where the host has no local sites: a new site on the user's WordPress.com account,
  * which stays unlaunched until they launch it. Opened by the `addSite` search param.
@@ -46,7 +36,6 @@ export function NewLiveSiteDialog() {
 	const { togglePin } = useSidebarPins();
 	const nameId = useId();
 	const [ name, setName ] = useState( '' );
-	const [ status, setStatus ] = useState< Status >();
 	const close = () =>
 		void navigate( {
 			to: '.',
@@ -55,7 +44,7 @@ export function NewLiveSiteDialog() {
 			replace: true,
 		} );
 	const create = useMutation( {
-		mutationFn: () => connector.createLiveSite!( name.trim(), setStatus ),
+		mutationFn: () => connector.createLiveSite!( name.trim() ),
 		onSuccess: async ( siteId ) => {
 			await queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
 			if ( pin ) {
@@ -64,7 +53,6 @@ export function NewLiveSiteDialog() {
 			setName( '' );
 			void navigate( { to: '/sites/$siteId/new', params: { siteId } } );
 		},
-		onSettled: () => setStatus( undefined ),
 	} );
 	const pending = create.isPending;
 
@@ -99,10 +87,10 @@ export function NewLiveSiteDialog() {
 							onChange={ ( event ) => setName( event.target.value ) }
 						/>
 					</Field>
-					{ status && (
+					{ pending && (
 						<p className={ styles.progress } role="status" aria-live="polite">
 							<Spinner aria-hidden="true" />
-							{ getStatusMessage( status ) }
+							{ __( 'Creating your site on WordPress.com…' ) }
 						</p>
 					) }
 					{ create.error && <p role="alert">{ create.error.message }</p> }

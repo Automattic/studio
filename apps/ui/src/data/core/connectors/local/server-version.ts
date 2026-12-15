@@ -41,6 +41,12 @@ export function supportsBlueprintPrefetch( version: string | null ): boolean {
 	return !! version && compareVersions( version, '2.5.0' ) >= 0;
 }
 
+// The first Studio whose server opens a live site's connection ahead of a turn
+// (`/api/live-sites/connect`).
+export function supportsLiveSiteConnect( version: string | null ): boolean {
+	return !! version && compareVersions( version, '2.6.1' ) >= 0;
+}
+
 export function supportsMessageReplies( version: string | null ): boolean {
 	return !! version && compareVersions( version, MESSAGE_REPLIES_SERVER_VERSION ) >= 0;
 }

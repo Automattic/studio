@@ -11,6 +11,7 @@ import {
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import type {
 	LiveSiteAccess,
+	LiveSiteOpenOptions,
 	NewSite,
 	ProviderConfigs,
 	ProviderServices,
@@ -79,21 +80,31 @@ export async function activateRemoteSite(
 // that way.
 export async function openLiveSite(
 	provider: SitesProvider,
-	identifier: string
+	identifier: string,
+	options?: LiveSiteOpenOptions
 ): Promise< LiveSiteAccess | undefined > {
 	const openLive = sites( provider ).openLive;
 	if ( ! openLive ) {
 		return undefined;
 	}
 	const hostname = normalizeHostname( identifier );
-	const site = [
-		...( await listAccountSites( provider ) ),
-		...( await getRemoteSites( provider.id as SitesProviderId ) ),
-	].find(
-		( candidate ) =>
-			String( candidate.id ) === identifier || normalizeHostname( candidate.url ) === hostname
-	);
-	if ( ! site ) {
+	const matches = ( candidate: Site ) =>
+		String( candidate.id ) === identifier || normalizeHostname( candidate.url ) === hostname;
+	const providerId = provider.id as SitesProviderId;
+	const open = ( site: Site ) =>
+		forgetRejectedConfig( providerId, async () =>
+			openLive( await readProviderConfig( providerId ), site, options )
+		);
+	// A site a local site is connected to is on disk, so it opens without fetching the account's
+	// whole site list. A saved record the provider can't open (it may be stale) falls through to
+	// the list.
+	const saved = ( await getRemoteSites( providerId ) ).find( matches );
+	const access = saved && ( await open( saved ) );
+	if ( access ) {
+		return access;
+	}
+	const fresh = ( await listAccountSites( provider ) ).find( matches );
+	if ( ! fresh && ! saved ) {
 		throw new Error(
 			sprintf(
 				// translators: 1: a hosting provider, such as SSH, 2: a site's ID or URL
@@ -103,10 +114,18 @@ export async function openLiveSite(
 			)
 		);
 	}
-	const providerId = provider.id as SitesProviderId;
-	return forgetRejectedConfig( providerId, async () =>
-		openLive( await readProviderConfig( providerId ), site )
-	);
+	if ( ! fresh ) {
+		return undefined;
+	}
+	// A record saved before the provider described what opening needs, such as a WordPress.com
+	// site's `hostingFeatures`, gets the fresh one, so the next turn finds it without the list.
+	const [ live ] = await Promise.all( [
+		open( fresh ),
+		saved?.localSiteId
+			? rememberRemoteSite( providerId, saved.localSiteId, fresh ).catch( () => undefined )
+			: undefined,
+	] );
+	return live;
 }
 
 export async function getSiteCreationVisibility(

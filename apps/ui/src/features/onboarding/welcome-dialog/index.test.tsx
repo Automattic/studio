@@ -19,6 +19,24 @@ async function firstLaunch( { signedIn = false, overrides = {} as Partial< Conne
 afterEach( () => vi.restoreAllMocks() );
 
 describe( 'Welcome dialog', () => {
+	it( 'preserves a linked setup when dismissing the welcome dialog', async () => {
+		const connector = createFakeConnector( { user: null, onboardingCompleted: false } );
+		renderApp( { connector, path: '/sites?addSite=create' } );
+		await screen.findByRole( 'dialog', { name: 'Welcome to WordPress Studio' } );
+		act( () => connector.emit( 'onAddSite', { name: 'Lather', prompt: 'Use this theme' } ) );
+		await screen.findByDisplayValue( 'Use this theme' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Not now' } ) );
+		await waitFor( () =>
+			expect(
+				screen.queryByRole( 'dialog', { name: 'Welcome to WordPress Studio' } )
+			).not.toBeInTheDocument()
+		);
+		expect( await screen.findByRole( 'textbox', { name: 'Instructions' } ) ).toHaveValue(
+			'Use this theme'
+		);
+		expect( connector.createSite ).not.toHaveBeenCalled();
+	} );
+
 	it( 'disables the account action while saving usage preferences', async () => {
 		const { connector } = await firstLaunch( {
 			overrides: { setUserPreferences: () => new Promise( () => {} ) },

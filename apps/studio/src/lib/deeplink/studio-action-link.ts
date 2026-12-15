@@ -1,10 +1,9 @@
 import { PROTOCOL_PREFIX } from '@studio/common/constants';
-
-const MAX_SITE_PROMPT_LENGTH = 4_000;
+import { parseSiteSetup, type LinkedSiteSetup } from '@studio/common/lib/site-setup-link';
 
 export type StudioAction =
 	| { action: 'import-site'; url: string; name?: string }
-	| { action: 'new-site'; name?: string; prompt?: string }
+	| ( { action: 'new-site' } & LinkedSiteSetup )
 	| { action: 'open-site'; siteId: string }
 	// Pulls a WordPress.com or Pressable site into the local site connected to it, or a new one.
 	| { action: 'pull-site'; remoteSiteId: number };
@@ -55,21 +54,8 @@ export function parseStudioActionLink( value: string ): StudioAction | null {
 			return null;
 		}
 		if ( url.pathname === '/v1/new-site' ) {
-			const names = url.searchParams.getAll( 'name' );
-			const prompts = url.searchParams.getAll( 'prompt' );
-			const name = names[ 0 ]?.trim();
-			const prompt = prompts[ 0 ];
-			if (
-				url.searchParams.size !== names.length + prompts.length ||
-				names.length > 1 ||
-				prompts.length > 1 ||
-				( names.length === 1 && ( ! name || name.length > 255 || /\p{Cc}/u.test( name ) ) ) ||
-				( prompts.length === 1 &&
-					( ! prompt.trim() || prompt.length > MAX_SITE_PROMPT_LENGTH || prompt.includes( '\0' ) ) )
-			) {
-				return null;
-			}
-			return { action: 'new-site', ...( name && { name } ), ...( prompt && { prompt } ) };
+			const setup = parseSiteSetup( url.searchParams );
+			return setup && { action: 'new-site', ...setup };
 		}
 		if ( url.pathname === '/v1/import-site' ) {
 			const urls = url.searchParams.getAll( 'url' );

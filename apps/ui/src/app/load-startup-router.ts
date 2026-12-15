@@ -2,6 +2,7 @@ import { readLastVisited } from '@/data/last-visited';
 import { isLiveSiteId } from '@/data/queries/use-live-sites';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
+import { consumeSiteSetupLink } from '@/features/sites';
 import { createAppRouter } from '@/router/router';
 import type { Connector, SiteDetails } from '@/data/core';
 import type { RouterContext } from '@/router/layout-root';
@@ -13,6 +14,7 @@ export async function loadStartupRouter(
 	queryClient: QueryClient,
 	history?: RouterHistory
 ) {
+	if ( ! history && window.location.protocol !== 'file:' ) consumeSiteSetupLink();
 	const context: RouterContext = { connector, queryClient };
 	const router = createAppRouter( context, history );
 	const lastSiteId = readLastVisited().siteId;

@@ -164,7 +164,7 @@ function showPlans( root: Root, ended: EndedPlan | null ) {
 		render( true );
 		const session = await getSession().catch( () => null );
 		if ( ! session || session.plan ) {
-			window.location.assign( '/' );
+			window.location.reload();
 			return;
 		}
 		render( false );

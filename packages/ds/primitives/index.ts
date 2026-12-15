@@ -1,4 +1,5 @@
 export { DirectionProvider } from '@base-ui/react/direction-provider';
+export * as ActionList from './action-list';
 export * from './alert';
 export * from './attachment';
 export * from './attachment-chip';

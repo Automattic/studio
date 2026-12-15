@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
-import { AnnotationOverlay } from './overlay';
+import { AnnotationOverlay, type AnnotationAnchor } from './overlay';
 import {
 	changeAnnotation,
 	getSiteAnnotations,
@@ -24,9 +24,17 @@ afterEach( () => {
 	setAnnotating( SITE, false );
 } );
 
-async function setup( anchor: { left: number; top: number } | null = { left: 20, top: 20 } ) {
+async function setup(
+	anchor: AnnotationAnchor | null = { left: 20, top: 20 },
+	tools?: HTMLDivElement
+) {
 	const { connector } = renderWithProviders(
-		<AnnotationOverlay siteId={ SITE } anchor={ anchor } onSend={ vi.fn() } />
+		<AnnotationOverlay
+			siteId={ SITE }
+			anchor={ anchor }
+			toolsRef={ { current: tools ?? null } }
+			onSend={ vi.fn() }
+		/>
 	);
 	await waitFor( () =>
 		expect( document.querySelector( '[data-annotation-overlay]' ) ).not.toBeNull()
@@ -159,6 +167,145 @@ describe( 'AnnotationOverlay', () => {
 		}
 	);
 
+	it.each( [
+		{ name: 'above a right-edge selection', width: 400, top: 140, height: 130, side: 'top' },
+		{ name: 'below a top-edge selection', width: 400, top: 5, height: 140, side: 'bottom' },
+		{ name: 'beside a full-height selection', width: 800, top: 0, height: 300, side: 'left' },
+		{
+			name: 'to the right of a full-height selection',
+			width: 800,
+			top: 0,
+			height: 300,
+			side: 'right',
+		},
+		{
+			name: 'above a tall selection with inline thumbnails',
+			width: 400,
+			top: 90,
+			height: 185,
+			editorHeight: 104,
+			side: 'top',
+		},
+		{
+			name: 'above the selection as a long note grows',
+			width: 400,
+			top: 100,
+			height: 180,
+			editorHeight: 140,
+			side: 'top',
+		},
+	] )(
+		'places the editor $name in a scrolled, scaled preview',
+		async ( { width, top, height, side, editorHeight = 104 } ) => {
+			const left = side === 'right' ? 0 : width - 230;
+			const dimensions = [
+				vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( width ),
+				vi.spyOn( HTMLElement.prototype, 'clientHeight', 'get' ).mockReturnValue( 300 ),
+				vi.spyOn( HTMLElement.prototype, 'offsetWidth', 'get' ).mockReturnValue( 340 ),
+				vi.spyOn( HTMLElement.prototype, 'offsetHeight', 'get' ).mockReturnValue( editorHeight ),
+			];
+			try {
+				await setup( {
+					left: left + 230,
+					top,
+					origin: { left: 0, top: -80, scaleX: 0.5, scaleY: 0.5 },
+				} );
+				annotate();
+				act( () => {
+					pickAnnotation(
+						SITE,
+						{
+							kind: 'region',
+							documentRect: {
+								left: left * 2,
+								top: ( top + 80 ) * 2,
+								width: 460,
+								height: height * 2,
+							},
+						},
+						{ images: [ image( 'capture' ) ] }
+					);
+				} );
+				const editor = screen.getByRole( 'group', { name: 'Annotation' } );
+				const x = parseFloat( editor.style.left );
+				const y = parseFloat( editor.style.top );
+				const visibleHeight = Math.min( editorHeight, parseFloat( editor.style.maxHeight ) );
+				expect( visibleHeight ).toBeGreaterThanOrEqual( 48 );
+				if ( visibleHeight < 104 ) expect( editor ).toHaveAttribute( 'data-compact' );
+				else expect( editor ).not.toHaveAttribute( 'data-compact' );
+				expect( within( editor ).getByRole( 'textbox' ) ).toHaveFocus();
+				expect( x ).toBeGreaterThanOrEqual( 0 );
+				expect( x + 340 ).toBeLessThanOrEqual( width );
+				expect( y ).toBeGreaterThanOrEqual( 0 );
+				expect( y + visibleHeight ).toBeLessThanOrEqual( 300 );
+				const marker = getSiteAnnotations( SITE ).notes[ 0 ].regionMarker!;
+				const markerX = marker.left * 0.5;
+				const markerY = marker.top * 0.5 - 80;
+				if ( side === 'top' || side === 'bottom' ) {
+					expect( markerY ).toBe( side === 'top' ? top : top + height );
+					expect( markerX ).toBe( left );
+					expect( side === 'top' ? markerY - y - visibleHeight : y - markerY ).toBe( 22 );
+				} else {
+					expect( markerX ).toBe( side === 'left' ? left : left + 230 );
+					expect( markerY ).toBe( top );
+					expect( side === 'left' ? markerX - x - 340 : x - markerX ).toBe( 22 );
+				}
+				expect( within( editor ).getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
+			} finally {
+				dimensions.forEach( ( dimension ) => dimension.mockRestore() );
+			}
+		}
+	);
+
+	it( 'keeps the tools reachable and expands for an attachment error and discard actions', async () => {
+		const toolbar = document.createElement( 'div' );
+		const bounds = new DOMRect( 190, 517, 120, 48 );
+		vi.spyOn( toolbar, 'getBoundingClientRect' ).mockReturnValue( bounds );
+		let height = 104;
+		const dimensions = [
+			vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 500 ),
+			vi.spyOn( HTMLElement.prototype, 'clientHeight', 'get' ).mockReturnValue( 581 ),
+			vi.spyOn( HTMLElement.prototype, 'offsetWidth', 'get' ).mockReturnValue( 340 ),
+			vi.spyOn( HTMLElement.prototype, 'offsetHeight', 'get' ).mockImplementation( () => height ),
+		];
+		try {
+			await setup( { left: 417, top: 38, origin: { left: 0, top: 0 } }, toolbar );
+			annotate();
+			act( () => {
+				pickAnnotation(
+					SITE,
+					{
+						kind: 'region',
+						documentRect: { left: 65, top: 38, width: 352, height: 400 },
+					},
+					{ images: [ image( 'capture' ) ] }
+				);
+			} );
+			const editor = screen.getByRole( 'group', { name: 'Annotation' } );
+			const input = within( editor ).getByRole( 'textbox' );
+			const bottom = () => parseFloat( editor.style.top ) + parseFloat( editor.style.maxHeight );
+			expect( editor ).toHaveAttribute( 'data-compact' );
+			expect( parseFloat( editor.style.top ) ).toBeGreaterThan( 438 );
+			expect( bottom() ).toBeLessThan( bounds.top );
+			fireEvent.change( input, { target: { value: 'Preserve this draft' } } );
+			height = 158;
+			fireEvent.paste( input, {
+				clipboardData: { files: [ new File( [ 'text' ], 'test.txt', { type: 'text/plain' } ) ] },
+			} );
+			expect( within( editor ).getByRole( 'alert' ) ).toHaveTextContent( 'Only PNG' );
+			expect( editor ).not.toHaveAttribute( 'data-compact' );
+			expect( parseFloat( editor.style.maxHeight ) ).toBeGreaterThanOrEqual( height );
+			expect( bottom() ).toBeLessThan( bounds.top );
+			fireEvent.keyDown( input, { key: 'Escape' } );
+			expect( within( editor ).getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
+			fireEvent.click( within( editor ).getByRole( 'button', { name: 'Cancel' } ) );
+			expect( input ).toHaveValue( 'Preserve this draft' );
+			expect( input ).toHaveFocus();
+		} finally {
+			dimensions.forEach( ( dimension ) => dimension.mockRestore() );
+		}
+	} );
+
 	it( 'leaves annotation mode with Escape while a notification is visible', async () => {
 		await setup();
 		render( <div role="dialog" aria-modal="false" data-slot="toast" /> );
@@ -201,6 +348,7 @@ describe( 'AnnotationOverlay', () => {
 			} );
 			await setup();
 			expect( screen.getByRole( 'img', { name: 'capture.png' } ) ).toBeVisible();
+			expect( screen.getByRole( 'img', { name: 'reference.png' } ) ).toBeVisible();
 			expect( screen.getAllByRole( 'button', { name: 'Remove attachment' } ) ).toHaveLength( 1 );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
 			expect( getSiteAnnotations( SITE ).notes[ 0 ].images ).toEqual( [ image( 'capture' ) ] );

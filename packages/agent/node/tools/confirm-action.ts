@@ -19,19 +19,24 @@ const WHEN_TO_ASK_IN_AUTO =
 	'Call it only before something that could do grave harm beyond a site: exposing or sending passwords, keys or other secrets, ' +
 	'or deleting or changing files and settings outside Studio’s sites in a way that could break the user’s computer or accounts.';
 
+const UNATTENDED =
+	'Nobody is watching this run, so the card is declined at once: still call it, and leave out what it does not approve.';
+
 // Studio's confirmation card, shown when the agent judges an action needs the
 // user's approval. `autoMode` is the user's Auto setting, which narrows that
-// judgment to what could do grave harm.
+// judgment to what could do grave harm. In an `unattended` run nobody is there to
+// answer: the card is still recorded through `onAskUser`, and it is declined.
 export function createConfirmActionTool(
 	onAskUser: AskUserHandler,
-	{ autoMode }: { autoMode: boolean }
+	{ autoMode, unattended = false }: { autoMode: boolean; unattended?: boolean }
 ): StudioToolDefinition {
 	return defineTool(
 		'confirm_action',
 		'Shows the user a confirmation card for an action and waits for their answer. ' +
 			`${ autoMode ? WHEN_TO_ASK_IN_AUTO : WHEN_TO_ASK } ` +
 			'One card covers several related actions, such as deleting five sites. ' +
-			'Run the action only when the result is "Approved".',
+			'Run the action only when the result is "Approved".' +
+			( unattended ? ` ${ UNATTENDED }` : '' ),
 		{
 			action: Type.String( {
 				description:
@@ -54,6 +59,11 @@ export function createConfirmActionTool(
 					confirmation: { details: args.details },
 				},
 			] );
+			if ( unattended ) {
+				return textResult(
+					'Not approved: nobody is watching this run, so nobody could approve it. Do not run it, and do not reach the same result another way. Go on with the rest of the task, and say in your reply what you did not run and why.'
+				);
+			}
 			const answer = answers[ args.action ];
 			return textResult(
 				answer === approve

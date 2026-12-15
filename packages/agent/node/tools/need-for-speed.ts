@@ -4,6 +4,7 @@ import { auditPerformance } from '@studio/agent/node/performance-audit';
 import { openSite } from '@studio/agent/node/site-access';
 import { defineTool, READ_ONLY } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const auditPerformanceTool = defineTool(
 	'need_for_speed',
@@ -42,8 +43,9 @@ export const auditPerformanceTool = defineTool(
 
 			return textResult( JSON.stringify( result, null, 2 ) );
 		} catch ( error ) {
-			throw new Error(
-				`Performance audit failed: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Performance audit failed: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

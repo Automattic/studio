@@ -109,10 +109,15 @@ export async function main() {
 		.middleware( async ( argv ) => {
 			const { runStartupTasks } = await import( '@studio/common/lib/startup-tasks' );
 			const { installBundledDefaultPhp } = await import( 'cli/lib/install-bundled-default-php' );
+			const { removeUnusedPhpBuilds } = await import( 'cli/lib/dependency-management/php-binary' );
 			const { moveAiSessionsToStudioDir } = await import(
 				'@studio/agent/node/sessions/root-migration'
 			);
-			await runStartupTasks( [ installBundledDefaultPhp, moveAiSessionsToStudioDir ] );
+			await runStartupTasks( [
+				installBundledDefaultPhp,
+				removeUnusedPhpBuilds,
+				moveAiSessionsToStudioDir,
+			] );
 			if ( argv._[ 0 ] === 'ui' || argv._[ 0 ] === 'serve' ) {
 				const { initializeTour } = await import( '@studio/common/lib/user-settings/tour' );
 				await initializeTour();

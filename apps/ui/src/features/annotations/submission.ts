@@ -58,6 +58,7 @@ export function annotationSubmission(
 				batched: _batched,
 				drawing: _drawing,
 				capturedImageId: _captured,
+				regionMarker: _regionMarker,
 				images,
 				...note
 			} ) => ( { ...note, images: images.map( ( { id } ) => ( { id } ) ) } )

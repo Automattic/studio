@@ -29,8 +29,38 @@
 	padding: var( --composer-attachment-inset ) var( --composer-attachment-inset ) 0;
 }
 
+/* In a narrow gap, keep the capture and the text field on the same row. */
+.editor[data-compact] {
+	flex-direction: row;
+	align-items: flex-end;
+}
+
+.editor[data-compact] .images {
+	flex-wrap: nowrap;
+	max-width: 40%;
+	padding-block: var( --composer-attachment-inset );
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.editor[data-compact] .image {
+	flex: none;
+	width: var( --control-size );
+	height: var( --control-size );
+}
+
+.editor[data-compact] .composer {
+	flex: 1;
+	min-width: 0;
+	max-height: inherit;
+}
+
 .error {
 	margin: var( --space-2 ) var( --space-4 ) 0;
+}
+
+.editor[data-compact] .input {
+	align-self: stretch;
 }
 
 .input {

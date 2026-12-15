@@ -9,6 +9,7 @@ import { compare, lt, valid } from 'semver';
 import {
 	AGENT_APP_IDS,
 	AGENT_APP_NAMES,
+	CHATGPT_PLUGIN_URL,
 	type AgentApp,
 	type AgentAppId,
 } from '@studio/common/lib/agent-apps';
@@ -172,7 +173,7 @@ function getCliPlans( marketplace: string ): Record< CliAppId, CliPlan > {
 							path.join( dir, 'ChatGPT.app', 'Contents', 'Resources', 'codex-cli', 'bin', 'codex' )
 					  )
 					: [],
-			steps: [ [ 'plugin', 'add', `wp-studio@${ CODEX_DIRECTORY }` ] ],
+			steps: [],
 			updates: [ [ 'plugin', 'add', PLUGIN ] ],
 			hasManagedPlugin: async () => {
 				const config = process.env.CODEX_HOME ?? path.join( home, '.codex' );
@@ -491,6 +492,9 @@ async function connectAgentAppUnlocked(
 	const bundled = await readPluginVersion( getBundledMarketplacePath( options ) );
 	const plans = getCliPlans( getMarketplacePath() );
 	const source = await getPluginSource( id, plans );
+	if ( id === 'codex' && ! source ) {
+		return options.openUrl( CHATGPT_PLUGIN_URL );
+	}
 	if ( source === 'external' ) {
 		return;
 	}
@@ -533,7 +537,7 @@ async function updateAgentPlugin( id: AgentAppId, marketplace: string ): Promise
 	}
 	const plan = getCliPlans( marketplace )[ id ];
 	const installed = await plan.hasManagedPlugin();
-	// A queued marketplace update must never install a directory plugin on the user's account.
+	// A pending update can outlive the user's marketplace install.
 	if ( id === 'codex' && ! installed ) {
 		return;
 	}
@@ -565,16 +569,11 @@ async function installWithCli(
 	cli: string,
 	options: ConnectAgentAppOptions
 ) {
-	if ( id !== 'codex' ) {
-		await writeMarketplace( options );
-	}
+	await writeMarketplace( options );
 	const env = { ...process.env, PATH: await getSearchPath() };
 	for ( const args of plan.steps ) {
 		const { failed, output } = await runCli( cli, args, env );
-		if ( failed && ( id === 'codex' || ! ALREADY_DONE.test( output ) ) ) {
-			if ( id === 'codex' && /chatgpt authentication required/i.test( output ) ) {
-				throw new Error( __( 'Sign in to ChatGPT, then try again.' ) );
-			}
+		if ( failed && ! ALREADY_DONE.test( output ) ) {
 			throw new Error(
 				sprintf(
 					// translators: %1$s: an agent app, like Claude Code. %2$s: the app's error message.

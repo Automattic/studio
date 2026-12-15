@@ -182,31 +182,15 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 		expect( ( options as { env: NodeJS.ProcessEnv } ).env.PATH ).toContain( SHELL_BIN );
 	} );
 
-	it( 'installs from the ChatGPT directory without registering another marketplace', async () => {
+	it( 'opens the ChatGPT listing without installing a plugin or writing a marketplace', async () => {
 		installCli( `${ SHELL_BIN }/codex` );
 		await connectAgentApp( 'codex', studio );
-		expect( cliCalls() ).toEqual( [
-			[ `${ SHELL_BIN }/codex`, 'plugin', 'add', 'wp-studio@openai-curated-remote' ],
-		] );
+		expect( openUrl ).toHaveBeenCalledWith(
+			'https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app'
+		);
+		expect( cliCalls() ).toEqual( [] );
 		expect( fs.existsSync( marketplace() ) ).toBe( false );
 	} );
-
-	it.each( [
-		[ 'Error: chatgpt authentication required for remote plugin catalog', 'Sign in to ChatGPT' ],
-		[ 'Error: remote plugin is disabled by admin', 'disabled by admin' ],
-		[ 'Error: download already timed out', 'already timed out' ],
-	] )(
-		'reports a directory failure without installing a second copy (%s)',
-		async ( output, message ) => {
-			installCli( `${ SHELL_BIN }/codex` );
-			mockCli( () => ( { error: true, output } ) );
-			await expect( connectAgentApp( 'codex', studio ) ).rejects.toThrow( message );
-			expect( cliCalls() ).toEqual( [
-				[ `${ SHELL_BIN }/codex`, 'plugin', 'add', 'wp-studio@openai-curated-remote' ],
-			] );
-			expect( fs.existsSync( marketplace() ) ).toBe( false );
-		}
-	);
 
 	it( 'writes a marketplace whose plugin starts this Studio’s CLI in every app', async () => {
 		installCli( `${ SHELL_BIN }/claude` );
@@ -257,10 +241,10 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 	} );
 
 	it( 'serializes connections to different apps and removes their staging files', async () => {
-		installCli( `${ SHELL_BIN }/claude`, `${ SHELL_BIN }/codex` );
+		installCli( `${ SHELL_BIN }/claude`, `${ SHELL_BIN }/grok` );
 		await Promise.all( [
 			connectAgentApp( 'claude-code', studio ),
-			connectAgentApp( 'codex', studio ),
+			connectAgentApp( 'grok-build', studio ),
 		] );
 		expect( cliCalls() ).toHaveLength( 3 );
 		expect( fs.readdirSync( path.dirname( marketplace() ) ) ).toEqual( [ 'agent-plugins' ] );
@@ -279,8 +263,8 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 
 	it( 'reports an app that isn’t installed', async () => {
 		installCli();
-		await expect( connectAgentApp( 'codex', studio ) ).rejects.toThrow(
-			'ChatGPT isn’t installed on this computer.'
+		await expect( connectAgentApp( 'claude-code', studio ) ).rejects.toThrow(
+			'Claude Code isn’t installed on this computer.'
 		);
 		expect( cliCalls() ).toEqual( [] );
 	} );
@@ -319,6 +303,7 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 			connected: true,
 		} );
 		await connectAgentApp( 'codex', studio );
+		expect( openUrl ).not.toHaveBeenCalled();
 		expect( cliCalls() ).toEqual( [] );
 		expect( fs.existsSync( marketplace() ) ).toBe( false );
 	} );

@@ -11,16 +11,15 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 - The ChatGPT desktop app or the Codex CLI, signed in.
 - For a standalone Codex CLI install, Node.js 22 or later on your `PATH`, or an installed `studio` command. The plugin bundles the WordPress Studio CLI, but not Node.js. The ChatGPT app supplies its own Node.js.
 
-## Install the plugin from WordPress Studio
+## Install the plugin in ChatGPT
 
-If you already have the WordPress Studio plugin in ChatGPT, skip to [Check that Codex is connected](#check-that-codex-is-connected). You only need one copy.
+If WordPress Studio already shows **Installed** next to **ChatGPT** in **Settings** → **Agents**, skip to [Check that Codex is connected](#check-that-codex-is-connected). You only need one copy.
 
-1.  In WordPress Studio, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
-2.  Select **Agents**.
-3.  Next to **ChatGPT**, click **Add to ChatGPT**. The row shows **Installed** when the plugin is in place.
-4.  Restart the ChatGPT app, or start a new Codex CLI session.
+1.  Open [WordPress Studio in ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app). You can also get there from **Settings** → **Agents** in WordPress Studio by clicking **View plugin** next to **ChatGPT**.
+2.  Follow the prompts in ChatGPT to install the plugin.
+3.  Restart the ChatGPT app or start a new Codex CLI session.
 
-New installations come from ChatGPT’s plugin directory. ChatGPT manages updates for that copy. If you already have a plugin from the `studio` marketplace, WordPress Studio keeps updating it as before.
+ChatGPT manages updates for the directory plugin. If you already have the plugin from the `studio` marketplace, WordPress Studio keeps updating it.
 
 ## Install the plugin from the terminal
 

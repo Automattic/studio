@@ -34,10 +34,10 @@ To install the plugin from the app:
 
 1.  Open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
 2.  Select **Agents**.
-3.  Under **Agent apps**, next to **Claude Code**, **ChatGPT** (for Codex), **Cursor**, or **Grok Build**, click the button named after the app, such as **Add to Claude Code**. The app is marked **Installed** when the plugin is in place.
+3.  Under **Agent apps**, find your app. For **ChatGPT** (Codex), click **View plugin** and follow the prompts in ChatGPT. For **Claude Code**, **Cursor**, or **Grok Build**, click the button named after the app, such as **Add to Claude Code**. If the row shows **Installed**, you already have the plugin.
 4.  Start a new session or chat in that app. For ChatGPT, restart the app. For Cursor, restart it or run **Developer: Reload Window**.
 
-Apps WordPress Studio doesn’t find on your computer show **Not installed**. If an install or update fails, the button shows **Retry**, with the error below the app’s name.
+You can view the ChatGPT listing even if WordPress Studio can’t find ChatGPT on your computer. Other apps that WordPress Studio can’t find show **Not installed**. If WordPress Studio can’t install or update a plugin, the button shows **Retry**, with the error below the app’s name.
 
 ChatGPT manages updates for new installations from its plugin directory. WordPress Studio keeps existing `studio` marketplace installations and plugins it installs in other apps up to date. When an update is available for one of those plugins, the button shows **Update**.
 

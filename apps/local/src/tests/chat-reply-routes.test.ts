@@ -28,7 +28,9 @@ it( 'rejects malformed reply references before starting a run', async () => {
 		const version = await fetch( `${ server.url }/api/version` ).then( ( result ) =>
 			result.json()
 		);
-		expect( version ).toMatchObject( { capabilities: { agentSteering: true } } );
+		expect( version ).toMatchObject( {
+			capabilities: { agentSteering: true, chatMentions: true },
+		} );
 		const malformedSteer = await fetch( `${ server.url }/api/runs/missing/steer`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },

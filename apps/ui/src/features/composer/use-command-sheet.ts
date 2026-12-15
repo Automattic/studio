@@ -1,5 +1,6 @@
 import { MessageSquareTextIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
 import { getSessionTitle } from '@/lib/chat-mention';
 import {
@@ -55,7 +56,11 @@ export function useCommandSheet( {
 	const availableCommands = commands.filter( ( command ) => ! isDisabled( command.name ) );
 	const suggestions = getSlashCommandMatches( searchText, null, availableCommands, skills );
 	const { data: sessions } = useSessions();
-	const mention = siteId && ! addSearch ? getChatFragment( value ) : undefined;
+	const { capabilities } = useConnector();
+	const mention =
+		capabilities.chatMentions && siteId && ! addSearch
+			? getChatFragment( value, skills )
+			: undefined;
 	const query = mention?.slice( 1 ).toLocaleLowerCase() ?? '';
 	const date = mention
 		? new Intl.DateTimeFormat( undefined, {

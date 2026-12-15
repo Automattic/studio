@@ -10,6 +10,6 @@ export function getSessionTitle( session: AiSessionSummary ): string {
 }
 
 export const chatMentionPattern = /@\[([^\]\n]+)\]\(chat:([\w-]+)\)/g;
-function displayChatMentions( text: string ) {
+export function displayChatMentions( text: string ) {
 	return text.replace( chatMentionPattern, '@$1' );
 }

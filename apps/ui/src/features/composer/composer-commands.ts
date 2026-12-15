@@ -170,8 +170,11 @@ export function getCommandGroups( {
 	];
 }
 
-export function getChatFragment( value: string ) {
-	return /(?:^|\s)([@/][^@/$\n]*)$/.exec( value )?.[ 1 ];
+export function getChatFragment( value: string, skills: SkillSlashCommand[] = [] ) {
+	const fragment = /(?:^|\s)([@/][^@/$\n]*)$/.exec( value )?.[ 1 ];
+	const skillName = fragment?.match( /^\/([\w-]+)\s/ )?.[ 1 ];
+	if ( skillName && skills.some( ( skill ) => skill.name === skillName ) ) return undefined;
+	return fragment;
 }
 
 // The draft once a command replaces the `/fragment` before the cursor, and

@@ -705,6 +705,17 @@ describe( 'createLocalConnector for a remote server', () => {
 	const checkIns = ( origin: string ) =>
 		fetchMock.mock.calls.filter( ( [ url ] ) => url === `${ origin }/api/health` ).length;
 
+	it( 'only enables chat mentions on servers that advertise the search tool', async () => {
+		expect( ( await start( 'https://no-mentions.cloud.test' ) ).capabilities.chatMentions ).toBe(
+			false
+		);
+		fetchMock.mockImplementation( async () =>
+			Response.json( { version: '9.0.0', capabilities: { chatMentions: true } } )
+		);
+		expect( ( await start( 'https://mentions.cloud.test' ) ).capabilities.chatMentions ).toBe(
+			true
+		);
+	} );
 	it( 'gates newer features on the server version', async () => {
 		expect( ( await start( 'https://new.cloud.test' ) ).capabilities ).toMatchObject( {
 			globalSkills: true,

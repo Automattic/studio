@@ -679,8 +679,9 @@ tests:
       seed:
         activeSite:
           name: Eval Chat History
+          priorChat: "Our final orchid palette uses #7349A2 for headings and #F8EDE3 for the background."
       prompt: |
-        Search our other chats for this site for "orchid palette". What colors did we decide on? If there is no match, say so. Don't change anything.
+        Search our other chats for this site for "orchid palette". What exact hex colors did we decide on? If there is no match, say so. Don't change anything.
     assert:
       - type: javascript
         value: file://outcome.mjs:searchedChats

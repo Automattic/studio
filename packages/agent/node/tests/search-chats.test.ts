@@ -62,3 +62,37 @@ it( 'searches titles and messages and checks ownership again on direct reads', a
 		vi.mocked( readSearchEntries ).mock.calls.every( ( [ path ] ) => path === 'allowed' )
 	).toBe( true );
 } );
+
+it( 'continues inside a long message without dropping the decision or repeating adjacent messages', async () => {
+	vi.mocked( listHydratedAiSessions ).mockResolvedValue( [
+		{ id: 'allowed', ownerSiteId: 'local', filePath: 'allowed' } as AiSessionSummary,
+	] );
+	const long = 'A'.repeat( 2200 ) + 'Choose orchid.' + 'B'.repeat( 2400 );
+	vi.mocked( readSearchEntries ).mockResolvedValue(
+		[ 'First', long, 'Last' ].map(
+			( text, index ) =>
+				( {
+					id: String( index ),
+					parentId: index ? String( index - 1 ) : null,
+					timestamp: '2026-12-15T12:00:00Z',
+					type: 'custom',
+					customType: 'studio.user_prompt',
+					data: { source: 'prompt', text },
+				} ) as const
+		)
+	);
+	let cursor: { before?: number; offset?: number } = {};
+	const pages: string[] = [];
+	for ( let i = 0; i < 3; i++ ) {
+		const result = await tool.handler( { chatId: 'allowed', ...cursor }, context );
+		const { messages, before, offset } = result.structuredContent as {
+			messages: { text: string }[];
+			before?: number;
+			offset?: number;
+		};
+		pages.unshift( ...messages.map( ( m ) => m.text ) );
+		cursor = { before, offset };
+	}
+	expect( pages.join( '' ) ).toBe( 'First' + long + 'Last' );
+	expect( cursor.before ).toBeUndefined();
+} );

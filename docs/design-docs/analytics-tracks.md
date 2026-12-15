@@ -944,17 +944,27 @@ metadata, not a new identifier, destination or identity mechanism.
 The renderer sends these through the existing connector and host Tracks wrappers, including the
 normal analytics opt-out and development/test gates.
 
-| Event                            | When                                                                                                                                                                          | Properties                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `studio_walkthrough_step_viewed` | A tour popover becomes visible, once per step and variant per attempt. Hidden, suspended, and unavailable targets produce no view. Includes the WordPress.com connection tip. | `tour_version` (1), `attempt_id` (random UUID), `source` (`automatic` or `replay`), `step` (`intro`, `create`, `create-design`, `create-blueprint`, `composer`, `annotate`, `annotate-tools`, `annotation-context`, `publish`, `more-sites`, `wpcom-connect`), `variant` (`default`, `sidebar_closed`, `blocked`, `ready`, `offline`, `provider_error`, `connect`, `quota_error`, `provider_blocked`, `beta_access`, `payment_method`, `credits`) |
-| `studio_walkthrough_action`      | A tour button or highlighted target is activated, a tip is dismissed, or the tour ends. Also records WordPress.com authentication outcomes.                                   | Same context as views, `action` (`next`, `target_clicked`, `dismiss`, `skip`, `escape`, `finish`, `add_site`, `connect`, `authenticated`, `authentication_failed`, `resume`, `try_annotate`), optional `outcome` (next saved step, terminal `completed`/`skipped`, pause `paused`, auth/tour `resumed`), optional `elapsed_ms` since the first view of this step and variant                                                                      |
+Both events carry `tour_version` (string `"1"`), `step` (stable ID), `step_index` (starting at 1),
+`step_count` (11), `attempt_id` (random UUID), `source` (`automatic` or `replay`) and `variant`
+(`default`, `sidebar_closed`, `blocked`, `ready`, `offline`, `provider_error`, `connect`, `quota_error`,
+`provider_blocked`, `beta_access`, `payment_method`, `credits`).
+
+Version 1 orders the steps as `intro`, `create`, `create-design`, `create-blueprint`, `composer`,
+`wpcom-connect`, `annotate`, `annotate-tools`, `annotation-context`, `publish`, `more-sites`.
+A fresh install starts at `create` (2). The introduction applies to a replay with an existing
+site. Optional steps keep their positions, so gaps in the indices are normal. Bump
+`TOUR_VERSION` when the steps or their order change.
+
+| Event | When | Additional properties |
+| --- | --- | --- |
+| `studio_walkthrough_step_viewed` | Each time a popover becomes visible, including on return to a previous step or after resuming. | None |
+| `studio_walkthrough_action` | A tour button or highlighted target is activated, a tip is dismissed, authentication finishes or the tour ends. | `action` (`next`, `target_clicked`, `dismiss`, `skip`, `escape`, `finish`, `add_site`, `connect`, `authenticated`, `authentication_failed`, `resume`, `try_annotate`, `abandon`), optional `outcome` (`completed`, `skipped`, `more-sites`, `publish`, `annotate`, `annotating`, `paused`, `resumed`, `abandoned`), optional `elapsed_ms` since the most recent view of this step and variant |
 
 An attempt spans route changes and Settings/authentication in one running UI. Explicit replay
 starts a new attempt. A page reload or app restart starts a new attempt at the saved step.
 `source=automatic` includes resumed attempts, so it is not a first-install marker.
-Views are deduplicated across popover remounts and temporary hiding in the same attempt.
 A primary button that activates the highlighted control can emit both `next` and
-`target_clicked`; count by action and unique attempt rather than adding them together.
+`target_clicked`. Count unique attempts per action and per step to measure reach.
 
 Measure reach separately for anonymous installations and signed-in accounts. Report attempts
 within each identity type, tour version and source. After the usage notice, WordPress Studio
@@ -962,9 +972,11 @@ attributes signed-in events to the WordPress.com account and scopes the attempt 
 account on that installation. Signing in during a tour therefore splits its observable activity
 across two identities. Keep those populations separate when counting attempts and drop-off.
 
-A terminal `skipped` outcome records an explicit skip. For passive drop-off, report the observation
-window after the last view or action. A pause can span launches. Views and subsequent actions
-describe participation and cannot establish a causal effect.
+An explicit skip records `skipped`. Leaving an unfinished attempt records `abandoned` against
+the last visible tip. This includes closing the app or page, closing site creation with no
+site, dismissing the pause notice and starting another attempt. Pausing alone records `paused`.
+Exit delivery is best effort, so report an observation window for attempts without a terminal
+event. A user can resume saved progress in a later attempt.
 
 Measure subsequent site creation, account connection, chat, annotation and publishing within
 the same Tracks identity and a stated time window. Those events carry their own identifiers.

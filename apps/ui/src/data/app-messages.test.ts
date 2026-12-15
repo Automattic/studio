@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+	clearToast,
 	dismissToast,
 	finishToastExit,
 	getQueuedToastCount,
@@ -29,6 +30,19 @@ describe( 'app-messages', () => {
 	afterEach( () => {
 		resetAppMessagesForTests();
 		vi.useRealTimers();
+	} );
+
+	it( 'reports a user dismissal once and ignores programmatic removal', () => {
+		const onDismiss = vi.fn();
+		const id = toast.info( 'Paused', { onDismiss } );
+		dismissToast( id );
+		dismissToast( id );
+		expect( onDismiss ).toHaveBeenCalledOnce();
+
+		const other = toast.info( 'Resuming', { onDismiss } );
+		clearToast( other );
+		dismissToast( other );
+		expect( onDismiss ).toHaveBeenCalledOnce();
 	} );
 
 	it( 'expires confirmations after their full visible duration', () => {

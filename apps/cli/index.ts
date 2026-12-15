@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { ConfigTooNewError, readConfig } from '@studio/common/lib/config/store';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
+import { ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, sprintf } from '@wordpress/i18n';
 import semver from 'semver';
 import yargs from 'yargs';
@@ -39,6 +40,7 @@ suppressPunycodeWarning();
 process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
 
 export async function main() {
+	ownKeptSshConnections();
 	await setupUpdateNotifier( version );
 
 	const yargsLocale = await loadTranslations();

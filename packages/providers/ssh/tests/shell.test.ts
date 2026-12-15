@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
+import { closeKeptSshConnections } from '../kept-owner';
 import { openSsh, uploadWpCli, withSsh } from '../shell';
 import { HOST_PROFILES, useFakeServer } from './fake-ssh';
 
@@ -92,6 +93,27 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			expect(
 				readdirSync( path.join( server.dir, `studio-ssh-${ os.userInfo().uid }` ) )
 			).toHaveLength( 1 );
+		} );
+
+		it( 'keeps connections apart for each owner, and closes only its own', async () => {
+			const folder = path.join( server.dir, `studio-ssh-${ os.userInfo().uid }` );
+			const open = async ( owner: string ) => {
+				vi.stubEnv( 'STUDIO_SSH_OWNER', owner );
+				await ( await openSsh( site(), { keep: true } ) ).close();
+			};
+			await open( 'app' );
+			await open( 'cli' );
+			expect( calls() ).toEqual( [ 'ControlMaster=yes', 'ControlMaster=yes' ] );
+			vi.stubEnv( 'STUDIO_SSH_OWNER', 'app' );
+			closeKeptSshConnections();
+			expect( readdirSync( folder ) ).toEqual( [ expect.stringMatching( /^cli-/ ) ] );
+			await open( 'cli' );
+			expect( calls() ).toEqual( [
+				'ControlMaster=yes',
+				'ControlMaster=yes',
+				'-O exit',
+				'-O check',
+			] );
 		} );
 
 		it( 'doesn’t keep a connection in a folder other users can open', async () => {

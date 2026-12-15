@@ -1,6 +1,5 @@
-import studioIconDark from '@studio/ds/studio-icon/dark.svg?raw';
-import studioIconLight from '@studio/ds/studio-icon/light.svg?raw';
-import tokens from '@studio/ds/theme/tokens.css?raw';
+import interFont from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?inline';
+import studioIcon from '@studio/ds/studio-icon/light.svg?raw';
 import { __ } from '@wordpress/i18n';
 
 export interface SignInPageOptions {
@@ -20,6 +19,25 @@ export const SIGN_IN_PAGE_ENDPOINT = '/api/auth/login';
 
 const json = ( value: unknown ) => JSON.stringify( value ).replace( /</g, '\\u003c' );
 
+// Styled after wordpress.studio: its palette, type scale, wordmark and left-aligned hero.
+const STYLES = ( iconMask: string ) => `
+@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(${ interFont }) format('woff2')}
+:root{color-scheme:light dark;--color-bg:#0e0e0e;--color-text:#ebebeb;--color-muted:#848484;--color-strong:#fff;--gutter:clamp(20px,4vw,64px);--block-gap:clamp(48px,2.4rem + 3.3vw,88px)}
+@media (prefers-color-scheme:light){:root{--color-bg:#fdfcfc;--color-text:#000;--color-muted:#777169;--color-strong:#000}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{min-height:100vh;background:var(--color-bg);color:var(--color-text);font:400 16px/1.55 Inter,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-synthesis:none}
+.page{max-width:1540px;margin:0 auto;padding:0 var(--gutter)}
+header{display:flex;align-items:center;height:52px;margin-top:16px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:500;font-size:18px;line-height:28px;letter-spacing:-0.04em}
+.mark{position:relative;width:28px;height:28px;flex:none;border-radius:6px;background:var(--color-strong)}
+.mark::after{content:"";position:absolute;inset:0;background:var(--color-bg);-webkit-mask:url("${ iconMask }") center/contain no-repeat;mask:url("${ iconMask }") center/contain no-repeat}
+main{padding:var(--block-gap) 0}
+h1{margin:0;max-width:20em;font-weight:400;font-size:clamp(1.75rem,1.5rem + 1.111vw,2.5rem);line-height:1.22;letter-spacing:-0.04em;text-wrap:balance}
+h1 em{display:block;font-style:normal;color:var(--color-muted)}
+@media (max-width:600px){h1{font-size:1.625rem}.logo{font-size:1rem}}
+`;
+
 /**
  * The page WordPress.com sends the browser back to after the user approves access, served on this
  * computer. The token is in the URL fragment, which never reaches a server, so the page reads it
@@ -31,43 +49,30 @@ export function getSignInCallbackPage( { returnTo }: SignInPageOptions ): string
 		title: __( 'WordPress Studio' ),
 		working: __( 'Logging you in…' ),
 		workingDetail: __( 'This takes a moment.' ),
-		done: __( 'You’re logged in' ),
+		done: __( 'You’re logged in.' ),
 		doneDetail:
 			returnTo === 'terminal'
 				? __( 'You can close this tab and go back to your terminal.' )
 				: __( 'You can close this tab and go back to WordPress Studio.' ),
-		failed: __( 'Login failed' ),
+		failed: __( 'Login failed.' ),
 		failedDetail:
 			returnTo === 'terminal'
 				? __( 'Go back to your terminal and run `studio auth login` again.' )
 				: __( 'Go back to WordPress Studio and try again.' ),
 	};
+	const iconMask = `data:image/svg+xml,${ encodeURIComponent( studioIcon ) }`;
 	return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>${ strings.title }</title>
-<style>
-${ tokens }
-html,body{height:100%;margin:0}
-body{background:var(--background);color:var(--foreground);font-family:var(--font-sans);font-size:var(--text-base);line-height:1.5;-webkit-font-smoothing:antialiased}
-main{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:360px;margin:0 auto;padding:28vh 32px 32px;text-align:center}
-.logo{width:64px;height:64px;border-radius:24%;margin-bottom:8px;background:var(--surface-0);box-shadow:0 0 0 1px var(--border),var(--shadow-preview)}
-.logo span,.logo svg{display:block;width:100%;height:100%}
-[data-color-scheme='dark'] .logo .light,:root:not([data-color-scheme='dark']) .logo .dark{display:none}
-h1{margin:0;font-size:var(--text-xl);font-weight:var(--font-weight-semibold,600)}
-p{margin:0;color:var(--muted-foreground)}
-</style></head>
-<body><main aria-live="polite">
-<div class="logo" aria-hidden="true"><span class="light">${ studioIconLight }</span><span class="dark">${ studioIconDark }</span></div>
-<h1 id="title"></h1><p id="detail"></p>
-</main><script>
+<style>${ STYLES( iconMask ) }</style></head>
+<body><div class="page">
+<header><div class="logo"><span class="mark" aria-hidden="true"></span>WordPress Studio</div></header>
+<main aria-live="polite"><h1><span id="title"></span> <em id="detail"></em></h1></main>
+</div><script>
 (function(){
 	var strings=${ json( strings ) };
-	var scheme=window.matchMedia('(prefers-color-scheme: dark)');
-	function applyScheme(){document.documentElement.setAttribute('data-color-scheme',scheme.matches?'dark':'light');}
-	applyScheme();
-	if(scheme.addEventListener){scheme.addEventListener('change',applyScheme);}
 	function show(state){
 		document.getElementById('title').textContent=strings[state];
 		document.getElementById('detail').textContent=strings[state+'Detail'];

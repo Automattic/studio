@@ -1,6 +1,6 @@
-declare module '*.css?raw' {
-	const content: string;
-	export default content;
+declare module '*.woff2?inline' {
+	const dataUrl: string;
+	export default dataUrl;
 }
 
 declare module '*.svg?raw' {

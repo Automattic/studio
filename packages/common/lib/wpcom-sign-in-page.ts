@@ -34,7 +34,7 @@ header{display:flex;align-items:center;height:52px;margin-top:16px}
 .mark::after{content:"";position:absolute;inset:0;background:var(--color-bg);-webkit-mask:url("${ iconMask }") center/contain no-repeat;mask:url("${ iconMask }") center/contain no-repeat}
 main{padding:var(--block-gap) 0}
 h1{margin:0;max-width:20em;font-weight:400;font-size:clamp(1.75rem,1.5rem + 1.111vw,2.5rem);line-height:1.22;letter-spacing:-0.04em;text-wrap:balance}
-h1 em{display:block;font-style:normal;color:var(--color-muted)}
+main p{margin:16px 0 0;max-width:29em;font-size:24px;line-height:1.4;color:var(--color-muted);text-wrap:pretty}
 @media (max-width:600px){h1{font-size:1.625rem}.logo{font-size:1rem}}
 `;
 
@@ -69,7 +69,7 @@ export function getSignInCallbackPage( { returnTo }: SignInPageOptions ): string
 <style>${ STYLES( iconMask ) }</style></head>
 <body><div class="page">
 <header><div class="logo"><span class="mark" aria-hidden="true"></span>WordPress Studio</div></header>
-<main aria-live="polite"><h1><span id="title"></span> <em id="detail"></em></h1></main>
+<main aria-live="polite"><h1 id="title"></h1><p id="detail"></p></main>
 </div><script>
 (function(){
 	var strings=${ json( strings ) };

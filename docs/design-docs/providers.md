@@ -51,7 +51,7 @@ The WordPress.com provider owns how sign-in works: the authorization URL, turnin
 - The user menu in the apps shows the signed-in WordPress.com user, and signing in and out from it is WordPress Studio sign-in.
 - Anything else that needs the signed-in user, such as Tracks identity, gets it the same way.
 
-Receiving the OAuth redirect stays with the shells, because it differs per runtime ([Auth across surfaces](./studio-apps-and-surfaces.md#auth-across-surfaces)): a deep link in the Desktop app, a callback page in `studio ui`, and a token the user pastes in the CLI. Each hands what came back to the provider.
+Receiving the OAuth redirect stays with the shells, because it differs per runtime ([Auth across surfaces](./studio-apps-and-surfaces.md#auth-across-surfaces)): a deep link in the Desktop app and a callback page in `studio ui` and in the CLI. Each hands what came back to the provider.
 
 As a provider, WordPress.com's account is connected exactly when the user is signed in to WordPress Studio. No other provider connects that way.
 

@@ -1,3 +1,5 @@
+import { service } from './service';
+
 // The WordPress.com sign-in, which the service's callback page leaves in this browser's storage.
 // The token goes to WordPress.com only; the service knows the user by its own session cookie.
 
@@ -26,6 +28,18 @@ export function readSignIn(): LiveSignIn | null {
 		};
 	} catch {
 		return null;
+	}
+}
+
+export async function hasLiveSession(): Promise< boolean > {
+	const signIn = readSignIn();
+	if ( ! signIn ) return false;
+
+	try {
+		const { user } = await service< { user: { id: string } } >( 'GET', '/auth/session' );
+		return user.id === String( signIn.user.id );
+	} catch {
+		return false;
 	}
 }
 

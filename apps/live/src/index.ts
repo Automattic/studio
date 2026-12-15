@@ -1,4 +1,11 @@
-export { onSignInChanged, readSignIn, signOut, startSignIn, type LiveSignIn } from './auth';
+export {
+	hasLiveSession,
+	onSignInChanged,
+	readSignIn,
+	signOut,
+	startSignIn,
+	type LiveSignIn,
+} from './auth';
 export { connectLiveBackend, warnBeforeLastTabCloses } from './client';
 export { readSettings, readSetting, writeSettings } from './settings';
 export { edgeTicket, service, ServiceError } from './service';

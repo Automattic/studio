@@ -269,3 +269,12 @@
 		padding-block: 48px;
 	}
 }
+
+.prompt {
+	margin-top: var( --space-5 );
+	padding: var( --space-4 );
+	background: var( --muted );
+	border-radius: var( --radius-md );
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

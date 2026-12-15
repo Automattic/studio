@@ -244,6 +244,21 @@ export function getComposerClipboardFiles( dataTransfer: DataTransfer ): File[] 
 		.map( normalizePastedFile );
 }
 
+const COMPOSER_PASTED_TEXT_MAX_CHARS = 3_000;
+const COMPOSER_PASTED_TEXT_MAX_LINES = 30;
+
+// Text this long would flood the draft and the conversation, so it is attached as a file.
+export function getLargePastedTextFile( dataTransfer: DataTransfer ): File | null {
+	const text = dataTransfer.getData?.( 'text/plain' ) ?? '';
+	if (
+		text.length <= COMPOSER_PASTED_TEXT_MAX_CHARS &&
+		text.split( '\n' ).length <= COMPOSER_PASTED_TEXT_MAX_LINES
+	) {
+		return null;
+	}
+	return new File( [ text ], 'pasted-text.txt', { type: 'text/plain' } );
+}
+
 /**
  * Listen for file pastes anywhere in the document (e.g. with focus on the
  * conversation), like other AI chat tools, and hand the clipboard files to

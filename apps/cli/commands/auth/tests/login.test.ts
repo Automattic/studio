@@ -1,10 +1,12 @@
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { confirm, input } from '@inquirer/prompts';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { updateConfig } from '@studio/common/lib/config/store';
 import { writeProviderConfig } from '@studio/common/lib/provider-config';
+import nock from 'nock';
 import { vi } from 'vitest';
 import { openBrowser } from 'cli/lib/browser';
 import { getAppLocale } from 'cli/lib/i18n';
@@ -64,6 +66,45 @@ async function withTerminal( isTTY: boolean, run: () => Promise< void > ) {
 	}
 }
 
+// The browser coming back from WordPress.com: the callback page posts the token from the fragment.
+function postFromBrowser( authUrl: string, fields: Record< string, string | null > ) {
+	const url = new URL( authUrl );
+	const redirect = new URL( url.searchParams.get( 'redirect_uri' )! );
+	const body = JSON.stringify( { state: url.searchParams.get( 'state' ), ...fields } );
+	return new Promise< number >( ( resolve, reject ) => {
+		const request = http.request(
+			{
+				host: '127.0.0.1',
+				port: redirect.port,
+				path: '/auth/token',
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Origin: `http://localhost:${ redirect.port }`,
+					Host: `localhost:${ redirect.port }`,
+				},
+			},
+			( response ) => {
+				response.resume();
+				resolve( response.statusCode ?? 0 );
+			}
+		);
+		request.on( 'error', reject );
+		request.end( body );
+	} );
+}
+
+// A prompt nobody answers, which ends when the login stops waiting for it.
+function waitForAbort( _config: unknown, context?: { signal?: AbortSignal } ) {
+	return new Promise< string >( ( _resolve, reject ) => {
+		context?.signal?.addEventListener( 'abort', () => {
+			const error = new Error( 'aborted' );
+			error.name = 'AbortPromptError';
+			reject( error );
+		} );
+	} );
+}
+
 describe( 'Auth Login Command', () => {
 	const streams = [ process.stdin, process.stdout ];
 	const descriptors = streams.map( ( stream ) =>
@@ -87,6 +128,8 @@ describe( 'Auth Login Command', () => {
 				user: { id: 999, email: 'existing@example.com', displayName: 'Existing User' },
 			};
 		} );
+
+	beforeAll( () => nock.enableNetConnect( /^127\.0\.0\.1:/ ) );
 
 	beforeEach( async () => {
 		vi.clearAllMocks();
@@ -129,36 +172,93 @@ describe( 'Auth Login Command', () => {
 	);
 
 	it.each( [ 'stdin', 'stdout' ] as const )(
-		'asks the user to log in themselves when %s is not a terminal',
+		'finishes in the browser when %s is not a terminal',
 		async ( stream ) => {
 			Object.defineProperty( process[ stream ], 'isTTY', { value: false, configurable: true } );
+			vi.mocked( openBrowser ).mockImplementation( async ( url ) => {
+				void postFromBrowser( url, { access_token: mockAccessToken } );
+			} );
 
 			await runCommand();
 
-			expect( mockReportError ).toHaveBeenCalledWith(
-				expect.objectContaining( {
-					message: expect.stringContaining( 'in your own terminal' ),
-				} )
-			);
-			expect( mockReportStart ).not.toHaveBeenCalled();
-			expect( openBrowser ).not.toHaveBeenCalled();
 			expect( input ).not.toHaveBeenCalled();
-			expect( writeProviderConfig ).not.toHaveBeenCalled();
-			expect( recordTracksEvent ).not.toHaveBeenCalled();
+			expect( mockReportSuccess ).toHaveBeenCalled();
+			expect( ( await readAuthToken() )?.accessToken ).toBe( mockAccessToken );
 		}
 	);
+
+	it( 'finishes when the browser sends the token back, without a paste', async () => {
+		vi.mocked( input ).mockImplementation( waitForAbort as never );
+		let status: Promise< number > | undefined;
+		vi.mocked( openBrowser ).mockImplementation( async ( url ) => {
+			status = postFromBrowser( url, { access_token: mockAccessToken } );
+		} );
+
+		await runCommand();
+
+		const url = new URL( authUrl() );
+		expect( url.searchParams.get( 'redirect_uri' ) ).toMatch(
+			/^http:\/\/localhost:\d+\/auth\/callback$/
+		);
+		expect( url.searchParams.get( 'state' ) ).toEqual( expect.any( String ) );
+		expect( await status ).toBe( 204 );
+		expect( mockReportSuccess ).toHaveBeenCalled();
+		expect( mockReportError ).not.toHaveBeenCalled();
+		expect( ( await readAuthToken() )?.accessToken ).toBe( mockAccessToken );
+	} );
+
+	it( 'ignores a token sent back for another attempt', async () => {
+		vi.mocked( input ).mockImplementation( waitForAbort as never );
+		let status: Promise< number > | undefined;
+		vi.mocked( openBrowser ).mockImplementation( async ( url ) => {
+			status = postFromBrowser( url, { access_token: 'stolen', state: 'other' } ).then(
+				async ( code ) => {
+					await postFromBrowser( url, { access_token: mockAccessToken } );
+					return code;
+				}
+			);
+		} );
+
+		await runCommand();
+
+		expect( await status ).toBe( 400 );
+		expect( ( await readAuthToken() )?.accessToken ).toBe( mockAccessToken );
+	} );
+
+	it( 'reports an error when access is not approved in the browser', async () => {
+		vi.mocked( input ).mockImplementation( waitForAbort as never );
+		vi.mocked( openBrowser ).mockImplementation( async ( url ) => {
+			void postFromBrowser( url, { access_token: null, error: 'access_denied' } );
+		} );
+
+		await runCommand();
+
+		expect( mockReportError ).toHaveBeenCalledWith(
+			expect.objectContaining( { message: 'Access was not approved in the browser.' } )
+		);
+		expect( await readAuthToken() ).toBeNull();
+	} );
+
+	it( 'accepts the address the browser landed on, pasted from another device', async () => {
+		vi.mocked( input ).mockImplementation( async () => {
+			const redirect = new URL( authUrl() ).searchParams.get( 'redirect_uri' );
+			return `${ redirect }#access_token=${ mockAccessToken }&expires_in=1209600&token_type=bearer`;
+		} );
+
+		await runCommand();
+
+		expect( ( await readAuthToken() )?.accessToken ).toBe( mockAccessToken );
+	} );
 
 	it( 'should complete the login process successfully', async () => {
 		await runCommand();
 
 		const url = new URL( authUrl() );
-		expect( url.searchParams.get( 'redirect_uri' ) ).toBe(
-			'https://developer.wordpress.com/copy-oauth-token'
-		);
 		expect( url.searchParams.get( 'locale' ) ).toBe( 'en' );
-		expect( input ).toHaveBeenCalledWith( {
-			message: 'Authentication token:',
-		} );
+		expect( input ).toHaveBeenCalledWith(
+			{ message: 'Address or token:' },
+			{ signal: expect.any( AbortSignal ) }
+		);
 		expect( me ).toHaveBeenCalledWith( expect.stringContaining( '/rest/v1.1/me' ), {
 			headers: { Authorization: `Bearer ${ mockAccessToken }` },
 		} );

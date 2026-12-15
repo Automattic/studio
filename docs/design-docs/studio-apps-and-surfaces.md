@@ -12,12 +12,12 @@ This doc is the map of that structure. It does not replace the per-feature docs 
 
 ## The surfaces at a glance
 
-| Surface | Package(s) | Runtime | UI | Backend | Audience |
-| --- | --- | --- | --- | --- | --- |
-| **Desktop** | `apps/studio` | Electron (main/preload/renderer) | `apps/ui` | `@studio/common` in-process + forks the CLI | End users on macOS/Windows/Linux |
-| **CLI** | `apps/cli` | Node (via Electron's `ELECTRON_RUN_AS_NODE`, or standalone npm) | none (terminal) | Native PHP site servers | Power users, scripts, and the other surfaces |
-| **Local web** (`studio ui`) | `apps/local` + `apps/ui` | Node (Express + SSE), bundled into the CLI | `apps/ui` (`dist-local`) in the browser | `@studio/common` in-process + forks the CLI | Users who want the agentic UI in a browser, on their own machine |
-| **External agents** (`studio mcp`) | `apps/cli` + `apps/mcp-ui` | The CLI, started by an agent app over stdio | The agent app's chat, plus MCP Apps pages (`apps/mcp-ui`, the design picker) | The CLI in-process | Users of Codex, ChatGPT, Claude and other agents |
+| Surface                            | Package(s)                 | Runtime                                                         | UI                                                                           | Backend                                     | Audience                                                         |
+| ---------------------------------- | -------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
+| **Desktop**                        | `apps/studio`              | Electron (main/preload/renderer)                                | `apps/ui`                                                                    | `@studio/common` in-process + forks the CLI | End users on macOS/Windows/Linux                                 |
+| **CLI**                            | `apps/cli`                 | Node (via Electron's `ELECTRON_RUN_AS_NODE`, or standalone npm) | none (terminal)                                                              | Native PHP site servers                     | Power users, scripts, and the other surfaces                     |
+| **Local web** (`studio ui`)        | `apps/local` + `apps/ui`   | Node (Express + SSE), bundled into the CLI                      | `apps/ui` (`dist-local`) in the browser                                      | `@studio/common` in-process + forks the CLI | Users who want the agentic UI in a browser, on their own machine |
+| **External agents** (`studio mcp`) | `apps/cli` + `apps/mcp-ui` | The CLI, started by an agent app over stdio                     | The agent app's chat, plus MCP Apps pages (`apps/mcp-ui`, the design picker) | The CLI in-process                          | Users of Codex, ChatGPT, Claude and other agents                 |
 
 Two of these surfaces run **on the user's machine and own real local WordPress sites** (desktop and local web). One is a pure **execution engine** that the others delegate to (CLI). The last runs on the user's machine too, but **inside someone else's agent app**: Studio provides tools and pages, not the app (external agents).
 
@@ -48,7 +48,7 @@ Two of these surfaces run **on the user's machine and own real local WordPress s
 Reading the stack bottom-up:
 
 1. **`apps/cli` — the execution engine.** Everything that actually boots WordPress (native PHP), creates/starts/stops sites, imports/exports, and runs the agent lives here. It is invoked directly as the `studio` command, and it is also the thing every machine-local surface delegates to.
-2. **`@studio/common` (`packages/common`) — shared business logic.** Transport-agnostic, Electron-free TypeScript: session management, site operations, snapshots, sync, the REST proxy, app detection, OAuth URL building, etc. It is the layer that makes the desktop and the local web server run *the same code*.
+2. **`@studio/common` (`packages/common`) — shared business logic.** Transport-agnostic, Electron-free TypeScript: session management, site operations, snapshots, sync, the REST proxy, app detection, OAuth URL building, etc. It is the layer that makes the desktop and the local web server run _the same code_.
 3. **Per-surface shells.** Thin adapters that expose `@studio/common` over a transport: `apps/studio` over Electron IPC, and `apps/local` over HTTP/SSE.
 4. **`apps/ui` — the shared agentic UI.** One React application that talks to whichever shell it's running against through a single **Connector** seam.
 
@@ -60,10 +60,10 @@ It builds on `@studio/ds` (`packages/ds`: the primitives, theme, icons and gener
 
 It reaches its backend exclusively through the **`Connector`** interface (`apps/ui/src/data/core/types.ts`). The UI never imports IPC, `fetch`, or SSE directly; it calls `connector.getSites()`, `connector.createSite()`, `connector.authenticate()`, etc. Each surface provides one implementation:
 
-| Connector | File | Transport | Used by |
-| --- | --- | --- | --- |
-| `ipc` | `connectors/ipc/` | `window.ipcApi.*` / `ipcListener` (Electron contextBridge) | Desktop |
-| `local` | `connectors/local/` | HTTP + SSE to the local server | `studio ui` |
+| Connector | File                | Transport                                                  | Used by     |
+| --------- | ------------------- | ---------------------------------------------------------- | ----------- |
+| `ipc`     | `connectors/ipc/`   | `window.ipcApi.*` / `ipcListener` (Electron contextBridge) | Desktop     |
+| `local`   | `connectors/local/` | HTTP + SSE to the local server                             | `studio ui` |
 
 Each connector maps the interface onto its own backend; browser-only helpers sit next to them in `connectors/`.
 
@@ -90,7 +90,7 @@ The `studio` command (see [cli.md](./cli.md)). A Node app bundled with Vite, run
 
 ### Local web — `studio ui` (`apps/local` + `apps/ui`)
 
-`apps/local` (`@studio/local`) is an Express + SSE server that is the **browser analog of the desktop app**. It is bundled *into* the CLI at build time (a Vite alias folds its source into the CLI bundle; the built `dist-local` UI is copied next to it) and launched by `studio ui`. It serves `apps/ui` and exposes the same operations the desktop exposes over IPC, but over HTTP routes and an SSE event stream. Every real site/agent operation is delegated to the CLI by forking the same binary — *exactly* the way the desktop forks it. The dependency direction is **CLI → local server**, never the reverse.
+`apps/local` (`@studio/local`) is an Express + SSE server that is the **browser analog of the desktop app**. It is bundled _into_ the CLI at build time (a Vite alias folds its source into the CLI bundle; the built `dist-local` UI is copied next to it) and launched by `studio ui`. It serves `apps/ui` and exposes the same operations the desktop exposes over IPC, but over HTTP routes and an SSE event stream. Every real site/agent operation is delegated to the CLI by forking the same binary — _exactly_ the way the desktop forks it. The dependency direction is **CLI → local server**, never the reverse.
 
 ### External agents — `studio mcp` (`apps/cli` + `apps/mcp-ui`)
 
@@ -133,7 +133,7 @@ Changes the CLI makes from anywhere (sites, auth, and the progress of a push, pu
 
 ## The CLI as the convergence point
 
-Convergence is possible *because* the heavy lifting already lives in one place. The CLI owns the PHP site servers and the site lifecycle, so the machine-local surfaces don't reimplement any of it — they **fork the binary** and stream its structured events.
+Convergence is possible _because_ the heavy lifting already lives in one place. The CLI owns the PHP site servers and the site lifecycle, so the machine-local surfaces don't reimplement any of it — they **fork the binary** and stream its structured events.
 
 How the CLI reports what it does back to these surfaces, whoever started the work, is described in [How the CLI and Studio apps communicate](./cli-host-communication.md).
 
@@ -144,7 +144,7 @@ One deliberate exception (matching the desktop's existing behavior): **session-s
 All surfaces read the same WordPress.com sign-in from `~/.studio/config.json`, so "who am I logged in as" is shared. **Logging in** differs because the OAuth redirect target differs per runtime:
 
 - **Desktop** — implicit grant to the `wp-studio://auth` custom protocol, which the app registers as an OS handler (OAuth client `95109`).
-- **CLI** — implicit grant to WordPress.com's copy-token page; the user pastes the token back (`studio auth login`).
+- **CLI** — implicit grant to a page the CLI serves on a free `localhost` port while it waits (`apps/cli/lib/auth-callback-server.ts`). The page reads the token from the URL fragment and posts it back to the CLI. When the browser runs on another device, the user pastes the address it landed on instead (`studio auth login`).
 - **Local web** — implicit grant to a server-served `/auth/callback` page (a separate public OAuth client that allows `http://localhost:<port>` and `https://studio.local` redirects). The page reads the token from the URL fragment, posts it to the server to validate + store, and `postMessage`s the opener. Falls back to the CLI paste flow when no client is configured.
 
 ## Build & distribution
@@ -157,13 +157,13 @@ All surfaces read the same WordPress.com sign-in from `~/.studio/config.json`, s
 
 ## Summary
 
-| Concern | Desktop | CLI | Local web | External agents |
-| --- | --- | --- | --- | --- |
-| UI | `apps/ui` (ipc) | none | `apps/ui` (local) | the agent app + `apps/mcp-ui` pages |
-| Business logic | `@studio/common` | `@studio/common` | `@studio/common` | `@studio/common` |
-| Site execution | forks CLI | **is** the engine | forks CLI | **is** the engine |
-| Transport | IPC | process I/O | HTTP/SSE | MCP over stdio |
-| Local sites | yes | yes | yes | yes |
-| OS integration | full (Electron) | n/a | server-side adapters | n/a |
+| Concern        | Desktop          | CLI               | Local web            | External agents                     |
+| -------------- | ---------------- | ----------------- | -------------------- | ----------------------------------- |
+| UI             | `apps/ui` (ipc)  | none              | `apps/ui` (local)    | the agent app + `apps/mcp-ui` pages |
+| Business logic | `@studio/common` | `@studio/common`  | `@studio/common`     | `@studio/common`                    |
+| Site execution | forks CLI        | **is** the engine | forks CLI            | **is** the engine                   |
+| Transport      | IPC              | process I/O       | HTTP/SSE             | MCP over stdio                      |
+| Local sites    | yes              | yes               | yes                  | yes                                 |
+| OS integration | full (Electron)  | n/a               | server-side adapters | n/a                                 |
 
 The shape to keep in mind: **one UI, one shared backend, one execution engine — wrapped by thin, surface-specific transports.** New machine-local features should land in `@studio/common` (shared) and the CLI (execution), with each surface contributing only its transport adapter and its genuinely runtime-specific bits.

@@ -8,19 +8,8 @@ afterEach( () => {
 	Object.defineProperty( process, 'platform', { value: platform, configurable: true } );
 } );
 
-it( 'opens nothing on Windows, whose SSH can’t keep a connection for the next turn', async () => {
-	Object.defineProperty( process, 'platform', { value: 'win32', configurable: true } );
-	const execute = vi.fn() as unknown as ExecuteCliCommand;
-	const onConnecting = vi.fn();
-	expect( await connectLiveSite( execute, 'ssh:deploy@example.com:/var/www', onConnecting ) ).toBe(
-		false
-	);
-	expect( execute ).not.toHaveBeenCalled();
-	expect( onConnecting ).not.toHaveBeenCalled();
-} );
-
-it( 'runs `studio code connect` elsewhere', async () => {
-	Object.defineProperty( process, 'platform', { value: 'darwin', configurable: true } );
+it.each( [ 'darwin', 'linux', 'win32' ] )( 'runs `studio code connect` on %s', async ( name ) => {
+	Object.defineProperty( process, 'platform', { value: name, configurable: true } );
 	const execute = vi.fn( () => {
 		throw new Error( 'ran' );
 	} ) as unknown as ExecuteCliCommand;

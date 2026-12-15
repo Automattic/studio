@@ -111,8 +111,8 @@ afterEach( () => {
 	rmSync( home, { recursive: true, force: true } );
 } );
 
-async function open( onConnecting?: () => void ) {
-	// The server has Studio's WP-CLI, as after a first chat.
+// The server has Studio's WP-CLI, as after a first chat.
+async function prepareServer() {
 	const folder = path.join( home, '.studio-sync' );
 	await new Promise( ( resolve ) =>
 		spawn( 'sh', [
@@ -120,7 +120,15 @@ async function open( onConnecting?: () => void ) {
 			`mkdir -p "${ folder }" && echo phar > "${ folder }/${ WP_CLI.name }"`,
 		] ).on( 'close', resolve )
 	);
+}
+
+async function connectSite( onConnecting?: () => void ) {
 	return ( await openSite( 'token', SITE, WP_CLI, onConnecting ) )!;
+}
+
+async function open( onConnecting?: () => void ) {
+	await prepareServer();
+	return connectSite( onConnecting );
 }
 
 const text = ( bytes: Uint8Array ) => new TextDecoder().decode( bytes );
@@ -128,7 +136,11 @@ const text = ( bytes: Uint8Array ) => new TextDecoder().decode( bytes );
 describe.skipIf( process.platform === 'win32' )( 'a site’s connection in the browser', () => {
 	it( 'stays open after a turn, for the next turn and for another chat on the site', async () => {
 		const connecting = vi.fn();
-		const [ first, other ] = await Promise.all( [ open( connecting ), open( connecting ) ] );
+		await prepareServer();
+		const [ first, other ] = await Promise.all( [
+			connectSite( connecting ),
+			connectSite( connecting ),
+		] );
 		await first.files.write( `${ first.drafts }/page.html`, '<p>Hi</p>' );
 		await first.close();
 		await other.close();

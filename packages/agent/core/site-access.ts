@@ -1,7 +1,7 @@
 import { resolve } from '@studio/agent/core/posix-path';
 import { platform } from '@studio/agent/core/platform';
 import type { HostSite, StudioAgentHost, WpCliOutput } from '@studio/agent/core/host';
-import type { PageSignIn } from '@studio/agent/core/pages';
+import type { PageSignIn, SignInCookies } from '@studio/agent/core/pages';
 import type { LiveSiteAccess } from '@studio/providers';
 
 /**
@@ -61,6 +61,13 @@ echo wp_json_encode( array(
 	array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( $user, $expiration, 'logged_in', $token ) ),
 ) );`;
 
+// A session lasts 15 minutes, and making one is a WP-CLI run on the server: a chat's tools share it.
+const SIGN_IN_REUSE_MS = 10 * 60_000;
+const signIns = new WeakMap<
+	LiveSiteAccess,
+	{ cookies: ReturnType< SignInCookies >; until: number }
+>();
+
 function liveSite( live: LiveSiteAccess ): SiteAccess {
 	return {
 		path: live.path,
@@ -69,14 +76,22 @@ function liveSite( live: LiveSiteAccess ): SiteAccess {
 		resolve: ( file ) => resolve( live.path, file.replace( /\\/g, '/' ) ),
 		wpCli: ( args ) => live.wpCli( args ),
 		isRunning: async () => true,
-		signIn: async () => {
-			const { exitCode, stdout, stderr } = await live.wpCli( [ 'eval', SIGN_IN ] );
-			if ( exitCode !== 0 ) {
-				throw new Error(
-					`Signing in to ${ live.url } failed: ${ stderr.trim() || stdout.trim() }`
-				);
+		signIn: () => {
+			const held = signIns.get( live );
+			if ( held && held.until > Date.now() ) {
+				return held.cookies;
 			}
-			return JSON.parse( stdout.trim().split( '\n' ).pop()! );
+			const cookies = live.wpCli( [ 'eval', SIGN_IN ] ).then( ( { exitCode, stdout, stderr } ) => {
+				if ( exitCode !== 0 ) {
+					throw new Error(
+						`Signing in to ${ live.url } failed: ${ stderr.trim() || stdout.trim() }`
+					);
+				}
+				return JSON.parse( stdout.trim().split( '\n' ).pop()! );
+			} );
+			signIns.set( live, { cookies, until: Date.now() + SIGN_IN_REUSE_MS } );
+			cookies.catch( () => signIns.delete( live ) );
+			return cookies;
 		},
 		siteCertificate: false,
 	};

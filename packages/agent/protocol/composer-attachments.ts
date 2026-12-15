@@ -244,7 +244,7 @@ export function getComposerClipboardFiles( dataTransfer: DataTransfer ): File[] 
 		.map( normalizePastedFile );
 }
 
-const COMPOSER_PASTED_TEXT_MAX_CHARS = 10_000;
+const COMPOSER_PASTED_TEXT_MAX_CHARS = 3_000;
 const COMPOSER_PASTED_TEXT_MAX_LINES = 30;
 
 // Text this long would flood the draft and the conversation, so it is attached as a file.

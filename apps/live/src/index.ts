@@ -27,3 +27,4 @@ export {
 	type LivePreview,
 	type LiveSite,
 } from './sites';
+export { activatePreviewTheme } from './preview-theme';

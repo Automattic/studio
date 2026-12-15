@@ -29,11 +29,20 @@ describe( 'stripStaleImagesFromContext', () => {
 		] );
 	} );
 
-	it( 'keeps the newest images even when they alone exceed the budget', () => {
-		const messages = [ screenshot( 1, 4 ), screenshot( 2, 100 ) ];
+	it( 'keeps only the newest image of a message that alone exceeds the budget', () => {
+		const image = { type: 'image' as const, data: 'x'.repeat( 100 ), mimeType: 'image/jpeg' };
+		const captures = { ...screenshot( 2, 0 ), content: [ image, image ] } as Message;
 
-		const result = stripStaleImagesFromContext( { messages }, 10 );
+		const result = stripStaleImagesFromContext(
+			{ messages: [ screenshot( 1, 4 ), captures ] },
+			10
+		);
 
-		expect( result.messages ).toEqual( [ expect.objectContaining( stripped ), messages[ 1 ] ] );
+		expect( result.messages ).toEqual( [
+			expect.objectContaining( stripped ),
+			expect.objectContaining( {
+				content: [ { type: 'text', text: STALE_IMAGE_PLACEHOLDER_TEXT }, image ],
+			} ),
+		] );
 	} );
 } );

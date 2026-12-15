@@ -73,7 +73,7 @@ interface CliPlan {
 	steps: string[][];
 	// Update it to the plugin Studio's marketplace has now.
 	updates: string[][];
-	// Whether the app has the plugin, from its records on disk: their list
+	// Whether the app has the plugin we update, from its records on disk: their list
 	// commands are slow, the ChatGPT app's Codex taking up to a minute.
 	hasPlugin: () => Promise< boolean >;
 	pluginVersion: () => Promise< string | undefined >;
@@ -122,9 +122,9 @@ async function readGrokPlugins(): Promise< { version?: string }[] > {
 	);
 }
 
-async function readCodexPluginVersion(): Promise< string | undefined > {
+async function readCodexPlugin( marketplace: string ) {
 	const config = process.env.CODEX_HOME ?? path.join( os.homedir(), '.codex' );
-	const root = path.join( config, 'plugins', 'cache', 'studio', 'wp-studio' );
+	const root = path.join( config, 'plugins', 'cache', marketplace, 'wp-studio' );
 	const entries = await fs.promises.readdir( root, { withFileTypes: true } ).catch( () => [] );
 	// Match Codex's active-version selection, including its preferred local copy.
 	// https://github.com/openai/codex/blob/007f668c34cca4b9c36ca7ddc08066897f2bbabc/codex-rs/core-plugin-common/src/installed.rs
@@ -138,10 +138,10 @@ async function readCodexPluginVersion(): Promise< string | undefined > {
 	if ( ! active ) {
 		return undefined;
 	}
-	const manifest = await readJson< { version?: string } >(
+	const manifest = await readJson< { name?: string; version?: string } >(
 		path.join( root, active, '.codex-plugin', 'plugin.json' )
 	);
-	return manifest?.version ?? active;
+	return { name: manifest?.name, version: manifest?.version ?? active };
 }
 
 function getCliPlans( marketplace: string ): Record< CliAppId, CliPlan > {
@@ -185,7 +185,7 @@ function getCliPlans( marketplace: string ): Record< CliAppId, CliPlan > {
 					`[plugins."${ PLUGIN }"]`
 				);
 			},
-			pluginVersion: readCodexPluginVersion,
+			pluginVersion: async () => ( await readCodexPlugin( 'studio' ) )?.version,
 		},
 		'grok-build': {
 			command: 'grok',
@@ -402,6 +402,24 @@ async function connectCursor( options: ConnectAgentAppOptions ) {
 	await options.openUrl( getCursorPluginPage( `user-local:${ CURSOR_PLUGIN_FOLDER }` ) );
 }
 
+async function getPluginSource(
+	id: AgentAppId,
+	plans: Record< CliAppId, CliPlan >
+): Promise< 'managed' | 'external' | undefined > {
+	const managed = id === 'cursor' ? !! ( await readCursorPlugin() ) : await plans[ id ].hasPlugin();
+	if ( managed ) {
+		return 'managed';
+	}
+	// ChatGPT installs directory plugins in its cache without a config.toml entry.
+	if (
+		id === 'codex' &&
+		( await readCodexPlugin( 'openai-curated-remote' ) )?.name === 'wp-studio'
+	) {
+		return 'external';
+	}
+	return undefined;
+}
+
 async function getInstalledPluginVersion( id: AgentAppId ): Promise< string | undefined > {
 	if ( id === 'cursor' ) {
 		return ( await readCursorPlugin() )?.version;
@@ -448,17 +466,15 @@ export async function detectAgentApps( studio: StudioCli ): Promise< AgentApp[] 
 		AGENT_APP_IDS.map( async ( id ) => {
 			const installed =
 				id === 'cursor' ? isInstalled( 'cursor' ) : !! ( await findCli( plans[ id ] ) );
-			const connected =
-				id === 'cursor'
-					? ( await readCursorPlugin() ) !== null
-					: installed && ( await plans[ id ].hasPlugin() );
+			const source = installed || id === 'cursor' ? await getPluginSource( id, plans ) : undefined;
 			return {
 				id,
 				installed,
-				connected,
-				updateStatus: installed
-					? await getUpdateStatus( id, connected, bundled, state, busy )
-					: undefined,
+				connected: !! source,
+				updateStatus:
+					installed && source !== 'external'
+						? await getUpdateStatus( id, !! source, bundled, state, busy )
+						: undefined,
 			};
 		} )
 	);
@@ -477,11 +493,12 @@ async function connectAgentAppUnlocked(
 ): Promise< void > {
 	const state = await readRefreshState( getMarketplacePath() );
 	const bundled = await readPluginVersion( getBundledMarketplacePath( options ) );
-	const hasPlugin =
-		id === 'cursor'
-			? !! ( await readCursorPlugin() )
-			: await getCliPlans( getMarketplacePath() )[ id ].hasPlugin();
-	if ( await getUpdateStatus( id, hasPlugin, bundled, state ) ) {
+	const plans = getCliPlans( getMarketplacePath() );
+	const source = await getPluginSource( id, plans );
+	if ( source === 'external' ) {
+		return;
+	}
+	if ( await getUpdateStatus( id, !! source, bundled, state ) ) {
 		const marketplace = await writeMarketplace( options );
 		const updateState: RefreshState = state ?? { version: bundled!, pending: [] };
 		if ( ! updateState.pending.includes( id ) ) {
@@ -497,7 +514,7 @@ async function connectAgentAppUnlocked(
 		await connectCursor( options );
 		return;
 	}
-	const plan = getCliPlans( getMarketplacePath() )[ id ];
+	const plan = plans[ id ];
 	const cli = await findCli( plan );
 	if ( ! cli ) {
 		throw new Error(
@@ -508,7 +525,7 @@ async function connectAgentAppUnlocked(
 			)
 		);
 	}
-	if ( ! hasPlugin ) {
+	if ( ! source ) {
 		await installWithCli( id, plan, cli, options );
 	}
 }
@@ -518,14 +535,20 @@ async function updateAgentPlugin( id: AgentAppId, marketplace: string ): Promise
 		await installCursorPlugin( marketplace );
 		return;
 	}
-	const plan = getCliPlans( marketplace )[ id ];
+	const plans = getCliPlans( marketplace );
+	// A pending update can outlive the marketplace install.
+	const source = await getPluginSource( id, plans );
+	if ( source === 'external' ) {
+		return;
+	}
+	const installed = source === 'managed';
+	const plan = plans[ id ];
 	const app = await findCli( plan );
 	if ( ! app ) {
 		throw new Error(
 			sprintf( __( '%s isn’t installed on this computer.' ), AGENT_APP_NAMES[ id ] )
 		);
 	}
-	const installed = await plan.hasPlugin();
 	const env = { ...process.env, PATH: await getSearchPath() };
 	for ( const args of installed ? plan.updates : plan.steps ) {
 		const { failed, output } = await runCli( app, args, env );

@@ -125,10 +125,8 @@ function print_bar() {
 		}
 		return;
 	}
-	$href = remix_url();
-	if ( '' === $href ) {
-		$href = links()['href'];
-	}
+	$remix  = remix_url();
+	$href   = links()['href'];
 	$launch = launch();
 	wp_enqueue_script( 'wp-studio-preview-bar', plugins_url( 'bar.js', __FILE__ ), array(), \WP_Studio\VERSION, true );
 	require __DIR__ . '/bar.php';

@@ -44,7 +44,7 @@ async function fetchInviteUrl( accessToken: string ): Promise< string | undefine
 }
 
 /**
- * Where the preview bar's "Build one like this" leads: WordPress Remix's page for the preview's copy
+ * Destinations for the preview bar: WordPress Remix's page for the preview's copy
  * when it carries one, else WordPress Studio's site, through the builder's invite link when
  * WordPress.com answers in time.
  */

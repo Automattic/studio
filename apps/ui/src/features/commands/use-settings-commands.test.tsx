@@ -38,7 +38,7 @@ it.each( [ false, true ] )(
 	async ( checked ) => {
 		const { connector, command } = setup( checked );
 		const label = ( on: boolean ) =>
-			on ? 'Disable automatic sidebar collapsing' : 'Enable automatic sidebar collapsing';
+			on ? 'Allow multiple sites to stay expanded' : 'Keep one site expanded at a time';
 		await waitFor( () => expect( command()?.label ).toBe( label( checked ) ) );
 		act( () => command()!.run() );
 		await waitFor( () => expect( command()?.label ).toBe( label( ! checked ) ) );
@@ -49,27 +49,23 @@ it.each( [ false, true ] )(
 	}
 );
 
-it( 'uses direct actions once while keeping CLI and instructions as settings links', async () => {
+it( 'uses direct actions once while keeping Auto-start, CLI, and instructions as settings links', async () => {
 	const { connector, result } = setup( false );
-	await waitFor( () =>
-		expect(
-			result.current.find( ( entry ) => entry.id === 'settings-general-auto-start-site' )?.label
-		).toMatch( /^(Enable|Disable) automatic site start/ )
-	);
 	const find = ( id: string ) => result.current.find( ( entry ) => entry.id === id )!;
-	expect( result.current.filter( ( entry ) => entry.label === 'Reset appearance' ) ).toHaveLength(
-		1
+	await waitFor( () =>
+		expect( result.current.filter( ( entry ) => entry.label === 'Reset appearance' ) ).toHaveLength(
+			1
+		)
 	);
-	for ( const id of [
-		'settings-general-auto-start-site',
-		'settings-appearance-reset-appearance',
-		'settings-general-documentation',
-	] ) {
-		expect( find( id ).group ).toBe( 'commands' );
-	}
-	expect( find( 'settings-general-studio-cli' ).group ).toBe( 'settings' );
-	expect( find( 'settings-instructions' ).group ).toBe( 'settings' );
-	expect( find( 'settings-general-studio-cli' ).label ).toBe( 'WordPress Studio CLI for terminal' );
+	expect( find( 'settings-appearance-reset-appearance' ).group ).toBe( 'commands' );
+	expect( find( 'settings-general-auto-start-site' ) ).toMatchObject( {
+		group: 'go-to',
+		label: 'Start the site when you send a message',
+	} );
+	expect( find( 'settings-general-documentation' ).group ).toBe( 'go-to' );
+	expect( find( 'settings-general-studio-cli' ).group ).toBe( 'go-to' );
+	expect( find( 'settings-instructions' ).group ).toBe( 'go-to' );
+	expect( find( 'settings-general-studio-cli' ).label ).toBe( 'Enable the CLI in your terminal' );
 	expect( find( 'settings-instructions' ).label ).toBe( 'Instructions' );
 	act( () => find( 'settings-appearance-reset-appearance' ).run() );
 	await waitFor( () =>
@@ -119,9 +115,9 @@ it.each( [ false, true ] )(
 			fails
 				? {
 						intent: 'error',
-						title: 'Could not update settings. Please try again.',
+						title: 'Couldn’t save your settings',
 				  }
-				: { intent: 'success', title: 'Automatic sidebar collapsing enabled.' }
+				: { intent: 'success', title: 'Only one site will stay expanded at a time.' }
 		);
 	}
 );
@@ -134,7 +130,7 @@ it.each( [ false, true ] )(
 			result.current.find( ( entry ) => entry.id === 'settings-general-open-chat-on-site-start' );
 		await waitFor( () =>
 			expect( command()?.label ).toBe(
-				split ? 'Hide chat when starting sites' : 'Show chat when starting sites'
+				split ? 'Hide chat when a site starts' : 'Show chat when a site starts'
 			)
 		);
 		expect( command()?.aliases ).toContain( 'Start sites with chat' );
@@ -162,7 +158,9 @@ it.each( [ false, true ] )(
 		const command = () =>
 			result.current.find( ( entry ) => entry.id === 'settings-general-batch-notes' );
 		await waitFor( () =>
-			expect( command()?.label ).toBe( checked ? 'Disable batch notes' : 'Enable batch notes' )
+			expect( command()?.label ).toBe(
+				checked ? 'Send annotations one at a time' : 'Send annotations together'
+			)
 		);
 		act( () => command()!.run() );
 		await waitFor( () =>
@@ -173,36 +171,24 @@ it.each( [ false, true ] )(
 		);
 	}
 );
-it( 'resets tips without resetting guide progress or interface preferences', async () => {
-	const { connector, result } = setup( false );
-	const reset = () => result.current.find( ( entry ) => entry.id === 'reset-tips' );
-	await waitFor( () => expect( reset() ).toBeDefined() );
-	act( () => reset()!.run() );
-	await waitFor( () =>
-		expect( connector.setOnboardingHints ).toHaveBeenCalledWith( {
-			annotateHintDismissed: false,
-		} )
-	);
-	expect( connector.setUserPreferences ).not.toHaveBeenCalled();
-	expect( connector.setOnboardingCompleted ).not.toHaveBeenCalled();
-} );
 
-it( 'offers enabling usage statistics until it is enabled', async () => {
+it( 'offers sharing usage data until it is enabled', async () => {
 	const { connector, result } = setup( false, true, false, false );
 	const command = () =>
 		result.current.find( ( entry ) => entry.id === 'settings-general-usage-statistics' );
-	await waitFor( () => expect( command()?.label ).toBe( 'Enable usage statistics' ) );
+	await waitFor( () => expect( command()?.label ).toBe( 'Share usage data' ) );
 	act( () => command()!.run() );
 	await waitFor( () =>
 		expect( connector.setUserPreferences ).toHaveBeenCalledWith(
 			{ analyticsEnabled: true },
-			{ surface: 'settings' }
+			undefined
 		)
 	);
 	await waitFor( () => expect( command() ).toBeUndefined() );
 	await waitFor( () =>
-		expect( getVisibleToasts().at( 0 )?.title ).toBe(
-			"Usage statistics enabled. When you're logged in to WordPress.com, stats are linked to your account."
-		)
+		expect( getVisibleToasts().at( 0 ) ).toMatchObject( {
+			title: 'You’re now sharing usage data',
+			description: undefined,
+		} )
 	);
 } );

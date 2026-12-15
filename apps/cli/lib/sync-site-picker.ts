@@ -14,7 +14,7 @@ import {
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { __, sprintf } from '@wordpress/i18n';
-import { search } from 'cli/lib/prompts';
+import { search, select } from 'cli/lib/prompts';
 import { askFormFields } from 'cli/lib/providers';
 import { toLoggerError } from 'cli/lib/sync-api';
 import { Logger, LoggerError } from 'cli/logger';
@@ -32,23 +32,23 @@ export function getSyncSupportError( site: SyncSite ): LoggerError {
 		case 'needs-transfer':
 			return new LoggerError(
 				sprintf(
-					// translators: %1$s: site name. %2$d: WordPress.com site ID.
+					// translators: %1$s: site name. %2$s: WordPress.com site address.
 					__(
-						'Site %1$s requires hosting features to be enabled. Please visit https://wordpress.com/hosting-features/%2$d to activate them, then try again.'
+						'Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.'
 					),
 					site.name,
-					site.id
+					new URL( site.url ).hostname
 				)
 			);
 		case 'needs-upgrade':
 			return new LoggerError(
 				sprintf(
-					// translators: %1$s: site name. %2$d: WordPress.com site ID.
+					// translators: %1$s: site name. %2$s: WordPress.com site address.
 					__(
-						'Site %1$s requires a plan with hosting features to sync. Please upgrade at https://wordpress.com/plans/%2$d, then try again.'
+						'Site %1$s requires a plan with hosting features to sync. Please upgrade at https://my.wordpress.com/sites/%2$s?activate-hosting=true, then try again.'
 					),
 					site.name,
-					site.id
+					new URL( site.url ).hostname
 				)
 			);
 		case 'missing-permissions':
@@ -297,9 +297,45 @@ export async function connectedSites< Id extends SitesProviderId >(
 		);
 }
 
+export interface ResolvedSite< Site > {
+	site: Site;
+	// The user chose it in a picker or a form just now.
+	picked: boolean;
+}
+
+/**
+ * The connected site to sync with when the command names none: the only one, or, with several, the
+ * one the user picks in a terminal, the last synced first.
+ */
+export async function chooseConnectedSite< Site extends RemoteSite >(
+	provider: SitesProviderId,
+	connected: Site[]
+): Promise< ResolvedSite< Site > > {
+	if ( connected.length === 1 ) {
+		return { site: connected[ 0 ], picked: false };
+	}
+	if ( ! process.stdin.isTTY ) {
+		const prefix = provider === 'wpcom' ? '' : `${ provider }:`;
+		throw new LoggerError(
+			sprintf(
+				__( 'This site is connected to several sites. Choose one with `--remote-site`: %s' ),
+				connected.map( ( site ) => `${ prefix }${ site.id } (${ site.url })` ).join( ', ' )
+			)
+		);
+	}
+	const site = await select( {
+		message: __( 'Select a connected site' ),
+		choices: connected.map( ( choice ) => ( {
+			name: `${ choice.name } (${ choice.url })`,
+			value: choice,
+		} ) ),
+	} );
+	return { site, picked: true };
+}
+
 /**
  * A site of a provider whose sites the user connects with a form (`sites.connect`): the connected
- * site `identifier` names, or the one last synced without it, or else one connected now, from
+ * site `identifier` names, or `chooseConnectedSite` without it, or else one connected now, from
  * `identifier` or, in a terminal, the provider's form.
  */
 export async function resolveFormConnectedSite(
@@ -307,11 +343,14 @@ export async function resolveFormConnectedSite(
 	localSiteId: string,
 	identifier: string | undefined,
 	logger: Logger< LoggerAction >
-): Promise< ProviderSites[ SitesProviderId ] > {
+): Promise< ResolvedSite< ProviderSites[ SitesProviderId ] > > {
 	const connected = await connectedSites( provider, localSiteId );
-	const known = identifier ? findRemoteSite( connected, identifier ) : connected[ 0 ];
+	if ( ! identifier && connected.length ) {
+		return chooseConnectedSite( provider, connected );
+	}
+	const known = identifier ? findRemoteSite( connected, identifier ) : undefined;
 	if ( known ) {
-		return known;
+		return { site: known, picked: false };
 	}
 	const { label } = getProvider( provider );
 	const from = identifier
@@ -336,7 +375,7 @@ export async function resolveFormConnectedSite(
 		const site = await resolveRemoteSite( getProviderServices( provider ), from );
 		await connectPublishingSite( provider, localSiteId, site );
 		logger.spinner.stop();
-		return site;
+		return { site, picked: ! identifier };
 	} catch ( error ) {
 		throw toLoggerError( error, sprintf( __( 'Could not connect to the %s site' ), label ) );
 	}

@@ -1,11 +1,12 @@
 import { Kbd, KbdGroup } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
+import { KEYBOARD_SETTINGS_SHORTCUT_KEY } from '@/data/use-open-settings';
 import { SettingsGroup, SettingsRow } from './rows';
 import styles from './style.module.css';
 
 type ShortcutSection = {
-	title?: string;
+	title: string;
 	shortcuts: { label: string; keys: string[] }[];
 };
 
@@ -25,6 +26,8 @@ function getShortcutKeyAriaLabel( key: string ): string {
 			return __( 'Escape' );
 		case ',':
 			return __( 'Comma' );
+		case '/':
+			return __( 'Slash' );
 		case '[':
 			return __( 'Left bracket' );
 		case ']':
@@ -45,9 +48,14 @@ function getShortcutSections( isApple: boolean ): ShortcutSection[] {
 	const navModifierKey = isApple ? '⌘' : 'Alt';
 	return [
 		{
+			title: __( 'Application' ),
 			shortcuts: [
 				{ label: __( 'Open command palette' ), keys: [ modifierKey, 'K' ] },
 				{ label: __( 'Open settings' ), keys: [ modifierKey, ',' ] },
+				{
+					label: __( 'Open keyboard shortcuts' ),
+					keys: [ modifierKey, KEYBOARD_SETTINGS_SHORTCUT_KEY ],
+				},
 				{ label: __( 'Add site' ), keys: [ modifierKey, 'N' ] },
 				{ label: __( 'Toggle sidebar' ), keys: [ modifierKey, 'B' ] },
 				{ label: __( 'Close dialog or menu' ), keys: [ 'Esc' ] },
@@ -77,7 +85,7 @@ function getShortcutSections( isApple: boolean ): ShortcutSection[] {
 			title: __( 'Composer' ),
 			shortcuts: [
 				{ label: __( 'Send message' ), keys: [ '↩' ] },
-				{ label: __( 'Insert newline' ), keys: [ shiftKey, '↩' ] },
+				{ label: __( 'Insert a new line' ), keys: [ shiftKey, '↩' ] },
 				{ label: __( 'Stop response' ), keys: [ 'Esc' ] },
 			],
 		},
@@ -97,7 +105,7 @@ export function KeyboardPanel() {
 	return (
 		<div className={ styles.preferencesPanel }>
 			{ getShortcutSections( isAppleOS() ).map( ( section ) => (
-				<SettingsGroup key={ section.title ?? '' } title={ section.title }>
+				<SettingsGroup key={ section.title } title={ section.title }>
 					{ section.shortcuts.map( ( shortcut ) => (
 						<SettingsRow key={ shortcut.label } title={ shortcut.label }>
 							<KbdGroup aria-label={ shortcut.keys.map( getShortcutKeyAriaLabel ).join( ' + ' ) }>

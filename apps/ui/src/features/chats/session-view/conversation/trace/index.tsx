@@ -75,7 +75,6 @@ export const ToolUseRow = memo( function ToolUseRow( {
 
 	return (
 		<TraceCollapsible
-			className={ styles.tool }
 			data-trace-row
 			open={ hasExpandableDetails && expanded }
 			onOpenChange={ setToggledOpen }
@@ -134,19 +133,35 @@ export function formatElapsed( totalSeconds: number ) {
 	return sprintf( __( '%ds' ), seconds );
 }
 
+/** What a chat on a live site shows while it signs in to the site's server, before a turn. */
+export function ConnectingActivity() {
+	return (
+		<Trace className={ clsx( styles.activity, styles.withHeading ) } role="status">
+			<TraceLine className={ styles.activityHeading }>
+				<TraceTitle className="studio-shimmer">{ __( 'Connecting' ) }</TraceTitle>
+			</TraceLine>
+		</Trace>
+	);
+}
+
 export const TurnActivityLine = memo( function TurnActivityLine( {
 	activity: { startedAt, endedAt, status, items },
 	waitingOnUser,
 	progressMessage,
 	renderItems,
+	lastMessageKey,
+	itemsClassName,
 	revealMessage,
 }: {
 	activity: TurnActivity;
 	revealMessage?: { entryId: string; request: number };
 	waitingOnUser: boolean;
 	progressMessage: string | null;
+	lastMessageKey?: string;
+	itemsClassName?: string;
 	renderItems?: (
 		items: TurnActivity[ 'items' ],
+		lastMessageKey: string | undefined,
 		visibleItems: TurnActivity[ 'items' ]
 	) => ReactNode;
 } ) {
@@ -266,7 +281,11 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 				const first = isQuickReply && index === 0;
 				const item = section.items[ 0 ];
 				const previous = visibleItems[ visibleItems.indexOf( item ) - 1 ];
-				const content = renderItems?.( section.items, visibleItems );
+				const content = renderItems && (
+					<div className={ itemsClassName } data-persistent={ section.persistent || undefined }>
+						{ renderItems( section.items, lastMessageKey, visibleItems ) }
+					</div>
+				);
 				return section.persistent ? (
 					<div
 						key={ section.key }

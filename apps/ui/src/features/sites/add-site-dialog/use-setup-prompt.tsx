@@ -1,3 +1,4 @@
+import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import {
 	getEffectiveSessionProvider,
 	resolveSessionModelForProvider,
@@ -19,6 +20,7 @@ import {
 	IconButton,
 	InputGroup,
 	InputGroupTextarea,
+	VisuallyHidden,
 } from '@studio/ds';
 import { PaperclipIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
@@ -26,6 +28,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useAgentRunStore } from '@/data/agent-runs/context';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -34,11 +38,12 @@ import { openNewSession, SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions'
 import {
 	toComposerSendAttachments,
 	useComposerAttachments,
-	useFileDrop,
+	useComposerDrop,
 } from '@/data/use-composer-attachments';
 import {
+	ComposerAttachmentChip,
 	getComposerDraft,
-	pendingPromptSlot,
+	PendingAttachments,
 	saveComposerDraft,
 	useComposerNotice,
 } from '@/features/composer';
@@ -50,28 +55,41 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const connector = useConnector();
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
-	const { setProgress, formActions, briefDraftKey, linkedSetup, createdSite, setCreatedSite } =
-		useAddSite();
+	const { dispatchSession } = useAgentRunStore();
+	const {
+		isDialogOpen,
+		linkedSetup,
+		setProgress,
+		formActions,
+		briefDraftKey,
+		createdSite,
+		setCreatedSite,
+	} = useAddSite();
 	const inputId = useId();
 	const fileInput = useRef< HTMLInputElement >( null );
+	const instructionsRef = useRef< HTMLTextAreaElement >( null );
+	const focusInstructions = useCallback( () => instructionsRef.current?.focus(), [] );
 	const brief = useRef< SetupBrief | null >( null );
 	const [ initialDraft ] = useState( () => getComposerDraft( briefDraftKey ) );
 	const [ text, setText ] = useState( initialDraft.text );
+	const composerAttachments = useComposerAttachments( initialDraft.attachments );
 	const {
 		attachments,
 		addFiles,
+		pendingAttachments,
+		attachmentStatus,
 		removeAttachment,
 		pasteHandlers,
 		error: attachmentError,
-	} = useComposerAttachments( initialDraft.attachments );
+	} = composerAttachments;
 	useEffect( () => {
 		saveComposerDraft( briefDraftKey, { text, attachments } );
 	}, [ briefDraftKey, text, attachments ] );
 	const [ dropTarget, setDropTarget ] = useState< HTMLDivElement | null >( null );
-	const attachFiles = useCallback( ( files: FileList ) => void addFiles( files ), [ addFiles ] );
-	const dragging = useFileDrop( busy ? null : dropTarget, attachFiles );
+	const dragging = useComposerDrop( busy ? null : dropTarget, composerAttachments );
 	const [ retrying, setRetrying ] = useState( false );
 	const { data: settings } = useAiSettings();
+	const { data: preferences } = useUserPreferences();
 	const { data: quota } = useStudioAssistantQuota();
 	const { data: user } = useAuthUser();
 	const provider = getEffectiveSessionProvider( [], settings );
@@ -82,8 +100,9 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		canUsePaidModels: canUsePaidAiModels( quota, user?.email ),
 		account: settings?.accounts[ provider ],
 	} );
-	const openSite = ( siteId: string ) =>
-		navigate( { to: '/sites/$siteId/new', params: { siteId } } );
+	const openSite = ( siteId: string ) => {
+		if ( isDialogOpen() ) return navigate( { to: '/sites/$siteId/new', params: { siteId } } );
+	};
 	const startChat = async ( created = createdSite ) => {
 		if ( ! created?.brief ) return;
 		let chatId = created.chatId;
@@ -91,20 +110,36 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		setProgress( __( 'Starting chat…' ) );
 		try {
 			chatId ??= ( await openNewSession( { connector, queryClient }, created.siteId ) ).id;
-			setCreatedSite( { ...created, chatId } );
+			if ( isDialogOpen() ) setCreatedSite( { ...created, chatId } );
 			await connector.setSessionProvider( chatId, provider, model );
-			queryClient.setQueryData(
-				[ ...SESSIONS_QUERY_KEY, chatId ],
-				await connector.getSession( chatId )
-			);
-			pendingPromptSlot.set( {
-				sessionId: chatId,
-				prompt:
-					created.brief.prompt || __( 'Build this site using the attached files as references.' ),
-				attachments: created.brief.attachments,
+			const effort = pinnedModelEffort( preferences, provider, model );
+			if ( effort ) await connector.setSessionThinking( chatId, model, effort );
+			const session = await connector.getSession( chatId );
+			queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, chatId ], session );
+			const sessionId = chatId;
+			dispatchSession( sessionId, {
+				type: 'queue_append',
+				prompt: {
+					id: crypto.randomUUID(),
+					prompt:
+						created.brief.prompt || __( 'Build this site using the attached files as references.' ),
+					...created.brief.attachments,
+				},
 			} );
-			await navigate( { to: '/sessions/$sessionId', params: { sessionId: chatId } } );
+			const openChat = () => navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
+			if ( isDialogOpen() ) await openChat();
+			else
+				toast.success( __( 'Your site was created' ), {
+					id: session.summary.ownerSitePath
+						? `create-site:${ session.summary.ownerSitePath }`
+						: undefined,
+					action: { label: __( 'Open chat' ), onClick: openChat },
+				} );
 		} catch ( failure ) {
+			if ( ! isDialogOpen() ) {
+				toast.error( __( 'The site was created, but its chat couldn’t start.' ) );
+				return;
+			}
 			setCreatedSite( {
 				...created,
 				chatId,
@@ -144,28 +179,42 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const field = enabled ? (
 		<Field className={ styles.brief } hidden={ ! showInstructions } inert={ ! showInstructions }>
 			<FieldLabel htmlFor={ inputId }>{ __( 'Instructions' ) }</FieldLabel>
+			<VisuallyHidden role="status" aria-atomic="true">
+				{ attachmentStatus }
+			</VisuallyHidden>
 			<InputGroup ref={ setDropTarget }>
 				{ dragging && <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay> }
-				{ attachments.length > 0 && (
+				{ ( attachments.length > 0 || pendingAttachments.length > 0 ) && (
 					<ul className={ styles.briefAttachments } aria-label={ __( 'Attachments' ) }>
-						{ attachments.map( ( attachment ) => (
-							<AttachmentChip
-								render={ <li /> }
-								key={ attachment.id }
-								aria-label={ attachment.name }
-							>
-								<PaperclipIcon aria-hidden="true" />
-								<span className={ styles.briefAttachmentName }>{ attachment.name }</span>
-								<AttachmentRemoveButton
-									label={ __( 'Remove attachment' ) }
+						{ attachments.map( ( attachment ) =>
+							attachment.kind === 'image' ? (
+								<ComposerAttachmentChip
+									key={ attachment.id }
+									attachment={ attachment }
 									disabled={ busy }
-									onClick={ () => removeAttachment( attachment.id ) }
+									onRemove={ () => removeAttachment( attachment.id ) }
 								/>
-							</AttachmentChip>
-						) ) }
+							) : (
+								<AttachmentChip
+									render={ <li /> }
+									key={ attachment.id }
+									aria-label={ attachment.name }
+								>
+									<PaperclipIcon aria-hidden="true" />
+									<span className={ styles.briefAttachmentName }>{ attachment.name }</span>
+									<AttachmentRemoveButton
+										label={ __( 'Remove attachment' ) }
+										disabled={ busy }
+										onClick={ () => removeAttachment( attachment.id ) }
+									/>
+								</AttachmentChip>
+							)
+						) }
+						<PendingAttachments items={ pendingAttachments } onReturnFocus={ focusInstructions } />
 					</ul>
 				) }
 				<InputGroupTextarea
+					ref={ instructionsRef }
 					id={ inputId }
 					className={ styles.briefTextarea }
 					rows={ 3 }
@@ -190,7 +239,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 						className={ styles.fileInput }
 						disabled={ busy }
 						onChange={ ( event ) => {
-							if ( event.target.files ) attachFiles( event.target.files );
+							if ( event.target.files ) void addFiles( event.target.files );
 							event.target.value = '';
 						} }
 					/>
@@ -217,6 +266,8 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		needsLinkedProvider:
 			!! linkedSetup?.prompt && !! ( text.trim() || attachments.length ) && ! providerConnected,
 		recovery,
+		isAttachingFile: enabled && pendingAttachments.length > 0,
+		hasAttachmentError: enabled && !! attachmentError,
 		hasCreatedSite: () => !! createdSite,
 		capture: () => {
 			const prompt = text.trim();
@@ -228,7 +279,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		},
 		finish: async ( siteId: string ) => {
 			const created = { siteId, brief: brief.current };
-			setCreatedSite( created );
+			if ( isDialogOpen() ) setCreatedSite( created );
 			if ( created.brief ) await startChat( created );
 			else await openSite( siteId );
 		},

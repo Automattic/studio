@@ -1,10 +1,15 @@
 import { useRender } from '@base-ui/react/use-render';
 import { clsx } from 'clsx';
 import { ChevronRightIcon } from '../../icons';
+import { IconButton } from '../button';
 import { Skeleton } from '../skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip';
 import styles from './style.module.css';
 import type { ComponentProps, CSSProperties } from 'react';
+
+export function SidebarIconButton( props: ComponentProps< typeof IconButton > ) {
+	return <IconButton variant="muted-ghost" { ...props } />;
+}
 
 /** A titled section of a sidebar, like Pinned or Sites. `open` spaces it for its unfolded rows. */
 export function SidebarGroup( {
@@ -87,6 +92,11 @@ export function SidebarMenuItem( { className, ...props }: ComponentProps< 'li' >
 	);
 }
 
+/** Groups a site's button and actions separately from its nested menu. */
+export function SidebarMenuRow( { className, ...props }: ComponentProps< 'div' > ) {
+	return <div className={ clsx( styles.item, className ) } { ...props } />;
+}
+
 /**
  * A row's main control: an icon, then a label that truncates. `active` keeps it
  * highlighted, `inset` lines it up with a parent row's label, and `muted` dims
@@ -161,6 +171,7 @@ export function SidebarMenuActions( {
 	return (
 		<span
 			data-slot="sidebar-menu-actions"
+			data-control-size="compact"
 			data-show-on-hover={ showOnHover || undefined }
 			className={ clsx( styles.actions, className ) }
 			{ ...props }

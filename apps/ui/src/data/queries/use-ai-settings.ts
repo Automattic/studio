@@ -1,6 +1,14 @@
-import { AI_PROVIDER_IDS, getConnectMethod } from '@studio/providers';
+import {
+	AI_PROVIDER_IDS,
+	getAiModels,
+	getConnectMethod,
+	getProvider,
+	getProviderAccountLabel,
+} from '@studio/providers';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useRef, useState } from 'react';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
@@ -24,6 +32,17 @@ export function hasConnectedProvider( settings: AiSettings | undefined ): boolea
 	return AI_PROVIDER_IDS.some( ( id ) => settings?.accounts[ id ].connected );
 }
 
+export function hasAvailableAiModels( settings: AiSettings | undefined ): boolean {
+	if ( ! settings ) return false;
+	return (
+		( settings.imageProviders?.length ?? 0 ) > 0 ||
+		AI_PROVIDER_IDS.some( ( id ) => {
+			const account = settings.accounts[ id ];
+			return account?.connected && getAiModels( id, account ).length > 0;
+		} )
+	);
+}
+
 // The sites of the account a provider was connected to are no longer the ones it has.
 function setProviderSettings(
 	queryClient: ReturnType< typeof useQueryClient >,
@@ -32,6 +51,9 @@ function setProviderSettings(
 ) {
 	queryClient.setQueryData< AiSettings >( AI_SETTINGS_QUERY_KEY, settings );
 	queryClient.removeQueries( { queryKey: [ ...ACCOUNT_SITES_QUERY_KEY, provider ] } );
+	void queryClient.invalidateQueries( {
+		queryKey: [ ...AI_SETTINGS_QUERY_KEY, provider, 'catalog' ],
+	} );
 }
 
 export function useSetAiProvider() {
@@ -135,16 +157,22 @@ export function useConnectProvider(
 			}
 			attempt.started = started;
 			setPending( started );
-			if ( openBrowser ) {
-				void connector.openExternalUrl( started.url );
-			}
 			try {
+				if ( openBrowser ) {
+					try {
+						await connector.openExternalUrl( started.url );
+					} catch ( error ) {
+						if ( active.current === attempt ) cancel();
+						throw error;
+					}
+				}
 				if ( waitForBrowser ) {
 					const opened = await new Promise< boolean >( ( resolve ) => {
 						attempt.proceed = resolve;
 					} );
-					if ( ! opened || active.current !== attempt ) throw new Error( 'Sign-in was cancelled.' );
+					if ( ! opened ) throw new Error( 'Sign-in was cancelled.' );
 				}
+				if ( active.current !== attempt ) throw new Error( 'Sign-in was cancelled.' );
 				const settings = await connector.connectProvider( provider, method, started.handoff );
 				if ( active.current !== attempt ) throw new Error( 'Sign-in was cancelled.' );
 				return settings;
@@ -154,7 +182,23 @@ export function useConnectProvider(
 				setPending( ( current ) => ( current === started ? null : current ) );
 			}
 		},
-		onSuccess: ( settings ) => setProviderSettings( queryClient, provider, settings ),
+		onSuccess: ( settings ) => {
+			setProviderSettings( queryClient, provider, settings );
+			const descriptor = getProvider( provider );
+			if ( descriptor.ai && settings.accounts[ provider ].connected ) {
+				toast.success(
+					sprintf(
+						__( 'Connected to %s' ),
+						getProviderAccountLabel( provider, settings.accounts[ provider ] )
+					),
+					{
+						id: `provider-connected-${ provider }`,
+						icon: { provider, method: settings.accounts[ provider ].method },
+						durationMs: 0,
+					}
+				);
+			}
+		},
 	} );
 	return { ...mutation, pending, cancel, confirmBrowserOpened };
 }

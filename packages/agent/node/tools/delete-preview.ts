@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 import { Type } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
@@ -14,9 +15,13 @@ export const deletePreviewTool = defineTool(
 	async ( args, context ) => {
 		const normalizedHost = normalizeHostname( args.host );
 		return runPreviewCommand( async () => {
-			await context.host.previews.delete( normalizedHost, context.onProgress );
+			await context.host.previews.delete( normalizedHost, context.onProgress, context.tracks );
 			return `Preview site "${ normalizedHost }" deleted.`;
 		}, 'Failed to delete preview site' );
 	},
-	{ promptSnippet: 'Delete a preview site by hostname', annotations: REMOTE_OVERWRITE }
+	{
+		promptSnippet: 'Delete a preview site by hostname',
+		title: () => __( 'Delete a preview site' ),
+		annotations: REMOTE_OVERWRITE,
+	}
 );

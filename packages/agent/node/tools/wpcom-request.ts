@@ -1,7 +1,9 @@
+import { __ } from '@wordpress/i18n';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Type, type Static, type TObjectOptions, type TSchema } from 'typebox';
 import { defineTool, REMOTE_OVERWRITE } from './define-tool';
+import { ToolError } from './tool-error';
 import { textResult } from './utils';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 
@@ -249,17 +251,20 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 				const compacted = stripOversizedFields( result );
 				return textResult( JSON.stringify( compacted ) );
 			} catch ( error ) {
-				throw new Error(
+				throw new ToolError(
 					`WP.com API request failed (${ args.method } ${ args.path }): ${ getErrorMessage(
 						error
-					) }`
+					) }`,
+					error
 				);
 			}
 		},
 		{
 			promptSnippet:
 				'Manage a WordPress.com site through WordPress REST API and WordPress.com REST API endpoints, passing its ID as siteId.',
+			title: () => __( 'Send a WordPress.com request' ),
 			annotations: REMOTE_OVERWRITE,
+			readsOnly: ( { method } ) => method === 'GET',
 		}
 	);
 }

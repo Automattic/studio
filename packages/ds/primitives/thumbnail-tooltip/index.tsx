@@ -1,5 +1,8 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { PreviewCard } from '@base-ui/react/preview-card';
+import { clsx } from 'clsx';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { PreviewFrame, PreviewImage } from '../preview-frame';
+import { FloatingSurface } from '../surface';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../tooltip';
 import styles from './style.module.css';
 
@@ -25,12 +28,14 @@ export function ThumbnailTooltip( {
 	label,
 	children,
 	side,
+	className,
 	independentHoverDelay,
 	disabled,
 	onOpenChange,
 }: {
 	trigger: ReactElement;
 	side: 'bottom' | 'inline-end';
+	className?: string;
 	independentHoverDelay?: number;
 	disabled?: boolean;
 	onOpenChange?: ( open: boolean ) => void;
@@ -47,7 +52,7 @@ export function ThumbnailTooltip( {
 				side={ side }
 				align="start"
 				sideOffset={ side === 'bottom' ? 6 : 12 }
-				className={ styles.siteThumbnail }
+				className={ clsx( styles.siteThumbnail, className ) }
 			>
 				{ children ??
 					( label !== undefined && (
@@ -58,4 +63,84 @@ export function ThumbnailTooltip( {
 	);
 	if ( independentHoverDelay === undefined ) return tooltip;
 	return <TooltipProvider timeout={ 0 }>{ tooltip }</TooltipProvider>;
+}
+
+export const createThumbnailPreviewHandle = PreviewCard.createHandle;
+
+/** A shared thumbnail that can stay open alongside tooltips on row controls. */
+export function ThumbnailPreviewCard< Payload >( {
+	handle,
+	renderThumbnail,
+	className,
+}: {
+	handle: PreviewCard.Handle< Payload >;
+	renderThumbnail: ( payload: Payload ) => ReactNode;
+	className?: string;
+} ) {
+	const activeTrigger = useRef< Element >( null );
+	return (
+		<PreviewCard.Root
+			handle={ handle }
+			onOpenChange={ ( open, details ) => {
+				if ( open && details.trigger?.hasAttribute( 'data-thumbnail-preview-disabled' ) ) {
+					details.cancel();
+					return;
+				}
+				// A delayed blur from an earlier trigger can arrive after a hover handoff.
+				if (
+					! open &&
+					details.reason === 'trigger-focus' &&
+					activeTrigger.current &&
+					details.event.target instanceof Node &&
+					! activeTrigger.current.contains( details.event.target )
+				) {
+					details.cancel();
+					return;
+				}
+				activeTrigger.current = open ? details.trigger ?? null : null;
+			} }
+		>
+			{ ( { payload } ) => (
+				<PreviewCard.Portal>
+					<PreviewCard.Positioner
+						side="inline-end"
+						align="start"
+						sideOffset={ 12 }
+						className={ styles.positioner }
+					>
+						<PreviewCard.Popup
+							render={ <FloatingSurface /> }
+							className={ clsx( styles.siteThumbnail, className ) }
+						>
+							{ payload !== undefined && renderThumbnail( payload ) }
+						</PreviewCard.Popup>
+					</PreviewCard.Positioner>
+				</PreviewCard.Portal>
+			) }
+		</PreviewCard.Root>
+	);
+}
+
+export function ThumbnailPreviewTrigger< Payload >( {
+	handle,
+	payload,
+	render,
+	disabled,
+}: {
+	handle: PreviewCard.Handle< Payload >;
+	payload: Payload;
+	render: ReactElement;
+	disabled?: boolean;
+} ) {
+	return (
+		<PreviewCard.Trigger
+			handle={ handle }
+			payload={ payload }
+			delay={ 150 }
+			closeDelay={ 100 }
+			data-thumbnail-preview-disabled={ disabled || undefined }
+			onClickCapture={ () => handle.close() }
+			render={ render }
+		/>
+	);
 }

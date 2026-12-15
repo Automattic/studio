@@ -47,7 +47,7 @@
 }
 
 .headerSite {
-	font-weight: var( --font-weight-semibold );
+	composes: siteHeaderTitle from '@studio/ds/theme/recipes.module.css';
 }
 
 .headerSiteIcon {
@@ -59,6 +59,9 @@
 }
 
 .scroll {
+	composes: headerFadeMask from '@studio/ds/theme/recipes.module.css';
+	--header-fade: var( --sidebar-header-fade-size );
+	--header-clip: calc( var( --chat-top-inset ) - var( --header-fade ) );
 	--surface-fade-size: var( --space-8 );
 	--chat-bottom-inset: calc( var( --composer-height ) + var( --composer-bottom-gap ) );
 	--chat-fade-height: min( 100%, var( --chat-top-inset ) + var( --surface-fade-size ) );
@@ -79,10 +82,6 @@
 	z-index: 0;
 }
 
-.scroll:has( [data-chat-transcript] ) {
-	align-content: safe end;
-}
-
 @media ( forced-colors: none ) {
 	.scroll:is( [data-scroll-top], [data-scroll-bottom] ) {
 		mask-image: var( --scroll-content-top, linear-gradient( #000, #000 ) ),
@@ -94,7 +93,7 @@
 }
 
 .scroll[data-scroll-top] {
-	--scroll-content-top: linear-gradient( to bottom, var( --chat-fade-stops ) );
+	--scroll-content-top: var( --header-mask );
 }
 
 .scroll[data-scroll-bottom] {

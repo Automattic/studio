@@ -329,7 +329,7 @@ export function EmailFrameAnnotationLayer( {
 		const onKeyDown = ( event: KeyboardEvent ) => {
 			if ( event.key === 'Escape' ) {
 				event.preventDefault();
-				latest.current.onEscape();
+				if ( ! event.repeat && ! event.isComposing ) latest.current.onEscape();
 			}
 		};
 		document.addEventListener( 'pointermove', onMove, true );

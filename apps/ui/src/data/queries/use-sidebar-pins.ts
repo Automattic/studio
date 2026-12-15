@@ -1,13 +1,20 @@
 import { getDefaultSidebarChatSort } from '@studio/common/lib/user-settings/preferences';
+import { useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
+import { useCallback } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
-import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import type { WritableUserPreferences } from '@/data/core';
+import {
+	USER_PREFERENCES_QUERY_KEY,
+	useSaveUserPreferences,
+	useUserPreferences,
+} from '@/data/queries/use-user-preferences';
+import type { UserPreferences, WritableUserPreferences } from '@/data/core';
 
 type SidebarPreferences = Partial<
 	Pick<
 		WritableUserPreferences,
 		| 'sidebarSectionChange'
+		| 'sidebarPinToAdd'
 		| 'sidebarGroupOrder'
 		| 'sidebarPins'
 		| 'sidebarChatOrder'
@@ -38,29 +45,40 @@ export const chatPinKey = ( sessionId: string ) => `chat:${ sessionId }`;
 
 // The sidebar's preferences, kept in the config file so both Studio apps share them.
 export function useSidebarPreferences() {
+	const queryClient = useQueryClient();
 	const { mutateAsync } = useSaveUserPreferences();
 	const preferences = useUserPreferences().data;
 
-	const saveAsync = (
-		patch: SidebarPreferences,
-		failure: string = __( 'Couldn’t save the sidebar' )
-	) =>
-		mutateAsync( patch ).then(
-			() => true,
-			( error ) => {
-				toast.error( failure, { description: errorMessage( error ) } );
-				return false;
-			}
-		);
-
+	const saveAsync = useCallback(
+		( patch: SidebarPreferences, failure: string = __( 'Couldn’t save the sidebar' ) ) => {
+			return mutateAsync( patch ).then(
+				() => true,
+				( error ) => {
+					toast.error( failure, { description: errorMessage( error ) } );
+					return false;
+				}
+			);
+		},
+		[ mutateAsync ]
+	);
 	const save = ( patch: SidebarPreferences, failure?: string ) => {
 		void saveAsync( patch, failure );
 	};
 
 	return {
 		saveAsync,
+		moveSitesToSection: ( siteIds: string[], sectionId?: string ) =>
+			save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),
+		pinSite: ( siteId: string ) => {
+			const key = sitePinKey( siteId );
+			const pins =
+				queryClient.getQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY )?.sidebarPins ??
+				[];
+			save( { sidebarPinToAdd: key, sidebarPins: [ ...new Set( [ ...pins, key ] ) ] } );
+		},
 		customSections: preferences?.sidebarSections,
 		groupOrder: preferences?.sidebarGroupOrder,
+		siteOrder: preferences?.sidebarSiteOrder,
 		pins: preferences?.sidebarPins ?? NO_PINS,
 		chatOrder: preferences?.sidebarChatOrder ?? NO_ORDER,
 		pinnedSort: preferences?.sidebarPinnedSort ?? 'type',

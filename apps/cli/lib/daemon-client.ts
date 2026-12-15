@@ -199,13 +199,17 @@ async function pingDaemon(): Promise< string | undefined > {
 	return response.success ? response.data.version : undefined;
 }
 
+// A check is one socket connection, and every client that starts with the daemon (the app's
+// first commands, a site start) waits on this one, so it checks often.
+const WAIT_FOR_POLL_MS = 10;
+
 async function waitFor( isDone: () => Promise< boolean >, timeoutMessage: string ) {
 	const start = Date.now();
 	while ( Date.now() - start < CONNECTION_TIMEOUT_MS ) {
 		if ( await isDone() ) {
 			return;
 		}
-		await new Promise( ( resolve ) => setTimeout( resolve, 100 ) );
+		await new Promise( ( resolve ) => setTimeout( resolve, WAIT_FOR_POLL_MS ) );
 	}
 	throw new Error( timeoutMessage );
 }

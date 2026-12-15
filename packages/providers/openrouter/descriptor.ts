@@ -39,10 +39,10 @@ const mark =
 export const openrouterProvider: Provider< OpenrouterConfig > = {
 	id: 'openrouter',
 	label: 'OpenRouter',
-	description: () => __( 'Use models from many labs with your OpenRouter credits.' ),
+	description: () => __( 'Use your OpenRouter credits.' ),
 	learnMoreUrl: 'https://openrouter.ai/docs/quickstart',
 	icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="12.6 -43.6 380 380" fill="currentColor">${ mark }</svg>`,
-	logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-97.4 -153.6 600 600"><rect x="-97.4" y="-153.6" width="600" height="600" fill="#03080A"/><g fill="#C8FF00">${ mark }</g></svg>`,
+	logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-37.4 -93.6 480 480"><rect x="-37.4" y="-93.6" width="480" height="480" fill="#03080A"/><g fill="#C8FF00">${ mark }</g></svg>`,
 	account: {
 		configSchema: openrouterConfigSchema,
 		methods: [

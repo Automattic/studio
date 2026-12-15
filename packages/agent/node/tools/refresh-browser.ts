@@ -3,14 +3,14 @@ import { textResult } from './utils';
 
 export const refreshBrowserTool = defineTool(
 	'refresh_browser',
-	'Reloads the site preview in the Studio app so the user sees your latest changes; it never reloads on its own. Call it after a change that alters what the site renders (content, settings, theme, plugins). It reloads in place: never stop and start the site to refresh the preview.',
+	'Reloads the site preview in the Studio app. It reloads in place: never stop and start the site to refresh the preview.',
 	{},
 	async ( _args, { host } ) => {
 		host.ui?.reloadPreview();
 		return textResult( 'Reloaded the site preview.' );
 	},
 	{
-		promptSnippet: 'Reload the in-app site preview so the user sees your latest changes',
+		promptSnippet: 'Reload the in-app site preview',
 		annotations: READ_ONLY,
 	}
 );

@@ -13,6 +13,7 @@ import { useOffline } from '@studio/ds/hooks';
 import { PlusIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef } from 'react';
+import { clearToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useBlueprints } from '@/data/queries/use-blueprints';
 import { compareBlueprintOrder } from './blueprint-catalog';
@@ -37,13 +38,32 @@ export function BlueprintGallery( {
 	const connector = useConnector();
 	const isOffline = useOffline();
 	const root = useRef< HTMLDivElement >( null );
-	const { data: blueprints, isLoading, isError, isSuccess } = useBlueprints();
+	const { data: blueprints, isLoading, isFetched, isSuccess, refetch } = useBlueprints();
 	const items = ( blueprints ?? [] )
 		.filter(
 			( blueprint ) =>
 				! useCase || blueprint.categories?.some( ( category ) => category.slug === useCase )
 		)
 		.sort( compareBlueprintOrder );
+
+	const unavailable = ! blueprints?.length && ( isOffline || ( isFetched && ! isSuccess ) );
+	useEffect( () => {
+		if ( ! unavailable ) return;
+		const id = toast.error( __( 'Couldn’t load Blueprints' ), {
+			id: 'blueprints-load-error',
+			description: isOffline ? __( 'Reconnect to the internet to load Blueprints.' ) : undefined,
+			action: isOffline
+				? undefined
+				: {
+						label: __( 'Try again' ),
+						dismissOnSuccess: false,
+						onClick: async () => {
+							await refetch();
+						},
+				  },
+		} );
+		return () => clearToast( id );
+	}, [ unavailable, isOffline, refetch ] );
 
 	useEffect( () => {
 		root.current
@@ -53,7 +73,7 @@ export function BlueprintGallery( {
 			?.focus( { preventScroll: ! focusSlug } );
 	}, [ focusSlug, isLoading ] );
 
-	if ( isLoading ) {
+	if ( isLoading && ! isFetched ) {
 		return (
 			<div className={ dialogStyles.loading }>
 				<Spinner aria-label={ __( 'Loading sites…' ) } />
@@ -63,17 +83,13 @@ export function BlueprintGallery( {
 
 	return (
 		<div ref={ root } className={ styles.root }>
-			{ ! blueprints?.length && ( isError || isOffline ) ? (
-				<p className={ styles.notice }>
-					{ __( 'Sites could not be loaded. Check your internet connection and try again.' ) }
-				</p>
-			) : null }
 			<div className={ styles.grid }>
 				{ ! useCase ? (
 					<button
 						type="button"
 						className={ styles.card }
 						data-start-blank
+						data-tour="create"
 						aria-label={ __( 'Start with Blank site' ) }
 						onClick={ () => {
 							void connector
@@ -92,12 +108,13 @@ export function BlueprintGallery( {
 						<span className={ styles.cardTitle }>{ __( 'Blank site' ) }</span>
 					</button>
 				) : null }
-				{ items.map( ( blueprint ) => (
+				{ items.map( ( blueprint, index ) => (
 					<button
 						key={ blueprint.slug }
 						type="button"
 						className={ styles.card }
 						data-blueprint-slug={ blueprint.slug }
+						data-tour={ index === 0 ? 'create-design' : undefined }
 						aria-label={ sprintf(
 							// translators: %s is a Blueprint name.
 							__( 'View %s' ),

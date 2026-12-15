@@ -1,17 +1,25 @@
 import { clsx } from 'clsx';
-import { useId } from 'react';
+import { isValidElement, useId } from 'react';
 import { MarqueeLabel } from '../marquee-label';
 import * as Popover from '../popover';
 import styles from './style.module.css';
-import type { ComponentProps, ComponentType, KeyboardEvent, ReactNode, Ref } from 'react';
+import type {
+	ComponentProps,
+	ComponentType,
+	KeyboardEvent,
+	ReactElement,
+	ReactNode,
+	Ref,
+} from 'react';
 
 export interface Command {
 	value: string;
 	label: string;
-	description?: string;
+	ariaDescription?: string;
+	description?: ReactNode;
 	excerpt?: string;
 	trailing?: ReactNode;
-	icon: ComponentType< { className?: string } >;
+	icon: ComponentType< { className?: string } > | ReactElement;
 	disabled?: boolean;
 }
 
@@ -88,7 +96,9 @@ export function CommandList( {
 	onSelect,
 	listRef,
 	id: listId,
+	tabIndex = 0,
 	layout,
+	wrapLabels,
 	empty,
 	className,
 }: {
@@ -100,7 +110,9 @@ export function CommandList( {
 	onSelect: ( value: string ) => void;
 	listRef?: Ref< HTMLDivElement >;
 	id?: string;
+	tabIndex?: number;
 	layout?: 'palette';
+	wrapLabels?: boolean;
 	empty?: ReactNode;
 	className?: string;
 } ) {
@@ -115,10 +127,11 @@ export function CommandList( {
 			ref={ listRef }
 			id={ id }
 			role="listbox"
-			tabIndex={ 0 }
+			tabIndex={ tabIndex }
 			aria-label={ label }
 			aria-activedescendant={ active ? optionId( active.value ) : undefined }
 			data-layout={ layout }
+			data-wrap-labels={ wrapLabels ? '' : undefined }
 			className={ clsx( styles.list, className ) }
 			onKeyDown={ ( event ) =>
 				handleCommandKey( event, groups, active?.value, onHighlight, onSelect )
@@ -136,6 +149,7 @@ export function CommandList( {
 						( {
 							value,
 							label: itemLabel,
+							ariaDescription,
 							description,
 							excerpt,
 							trailing,
@@ -146,6 +160,8 @@ export function CommandList( {
 								key={ value }
 								id={ optionId( value ) }
 								role="option"
+								aria-label={ ariaDescription ? itemLabel : undefined }
+								aria-description={ ariaDescription }
 								data-marquee-row
 								data-has-excerpt={ excerpt ? '' : undefined }
 								aria-selected={ value === active?.value }
@@ -157,7 +173,13 @@ export function CommandList( {
 								onMouseDown={ ( event ) => event.preventDefault() }
 								onClick={ () => ! disabled && onSelect( value ) }
 							>
-								<Icon className={ styles.icon } />
+								{ isValidElement( Icon ) ? (
+									<span className={ styles.icon } data-icon="inline-start" aria-hidden="true">
+										{ Icon }
+									</span>
+								) : (
+									<Icon className={ styles.icon } />
+								) }
 								{ description ? (
 									<span className={ styles.text }>
 										<span className={ styles.label }>{ itemLabel }</span>

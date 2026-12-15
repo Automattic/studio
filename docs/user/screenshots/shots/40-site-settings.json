@@ -1,7 +1,7 @@
 {
 	"$schema": "../../../../tools/capture-harness/schemas/script.schema.json",
 	"name": "site-settings",
-	"description": "The Settings dialog, Site scope: Settings, Debug and PHP",
+	"description": "The Settings dialog, Site scope: General and Development",
 	"scene": "moire",
 	"look": "docs",
 	"capture": {
@@ -14,7 +14,7 @@
 	"shots": [
 		{
 			"name": "site-settings",
-			"description": "Settings dialog, Site scope → Settings (site name, WordPress version, local domain, credentials)",
+			"description": "Settings dialog, Site scope → General (site name, site folder, WordPress version, local domain, credentials)",
 			"meta": { "pages": [ "sites.md" ], "replaces": [ "2025/01/site-settings.png" ] },
 			"steps": [
 				{
@@ -30,7 +30,7 @@
 				{
 					"waitFor": {
 						"role": "tabpanel",
-						"name": "Settings",
+						"name": "General",
 						"exact": true
 					}
 				}
@@ -45,7 +45,7 @@
 					"toggle": {
 						"within": {
 							"role": "tabpanel",
-							"name": "Settings",
+							"name": "General",
 							"exact": true
 						},
 						"name": "Use custom domain"
@@ -56,7 +56,7 @@
 					"toggle": {
 						"within": {
 							"role": "tabpanel",
-							"name": "Settings",
+							"name": "General",
 							"exact": true
 						},
 						"name": "Enable HTTPS"
@@ -67,7 +67,7 @@
 					"scrollTo": {
 						"within": {
 							"role": "tabpanel",
-							"name": "Settings",
+							"name": "General",
 							"exact": true
 						},
 						"text": "Local domain",
@@ -83,7 +83,7 @@
 		},
 		{
 			"name": "site-settings-debug",
-			"description": "Site settings → Debug with Xdebug turned on (not saved)",
+			"description": "Site settings → Development with Xdebug turned on (not saved)",
 			"meta": { "pages": [ "xdebug.md", "debugging/index.md" ], "replaces": [ "2026/01/site-debugging.png" ] },
 			"steps": [
 				{
@@ -93,14 +93,14 @@
 							"name": "Settings sections"
 						},
 						"role": "tab",
-						"name": "Debug",
+						"name": "Development",
 						"exact": true
 					}
 				},
 				{
 					"waitFor": {
 						"role": "tabpanel",
-						"name": "Debug",
+						"name": "Development",
 						"exact": true
 					}
 				},
@@ -108,7 +108,7 @@
 					"toggle": {
 						"within": {
 							"role": "tabpanel",
-							"name": "Debug",
+							"name": "Development",
 							"exact": true
 						},
 						"name": "Xdebug"
@@ -124,7 +124,7 @@
 		},
 		{
 			"name": "site-settings-php",
-			"description": "Site settings → PHP (PHP version, File access)",
+			"description": "Site settings → Development (Runtime: Environment, PHP version, File access; Debugging)",
 			"meta": { "pages": [ "php-runtimes.md", "sites.md" ], "replaces": [ "2025/01/site-settings-php.png" ] },
 			"steps": [
 				{
@@ -134,14 +134,14 @@
 							"name": "Settings sections"
 						},
 						"role": "tab",
-						"name": "PHP",
+						"name": "Development",
 						"exact": true
 					}
 				},
 				{
 					"waitFor": {
 						"role": "tabpanel",
-						"name": "PHP",
+						"name": "Development",
 						"exact": true
 					}
 				}

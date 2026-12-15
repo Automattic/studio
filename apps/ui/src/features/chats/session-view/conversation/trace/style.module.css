@@ -10,17 +10,6 @@
 .toolTrigger [data-dropdown-indicator] {
 	width: var( --space-3_5 );
 	height: var( --space-3_5 );
-	opacity: 0;
-}
-
-.tool:is( :hover, :focus-within ) > .toolTrigger [data-dropdown-indicator] {
-	opacity: 1;
-}
-
-@media ( hover: none ) {
-	.toolTrigger [data-dropdown-indicator] {
-		opacity: 1;
-	}
 }
 
 .activity {

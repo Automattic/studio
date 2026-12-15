@@ -1,7 +1,10 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { auditPerformance } from '@studio/agent/node/performance-audit';
+import { openSite } from '@studio/agent/node/site-access';
 import { defineTool, READ_ONLY } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const auditPerformanceTool = defineTool(
 	'need_for_speed',
@@ -23,13 +26,13 @@ export const auditPerformanceTool = defineTool(
 	},
 	async ( args, context ) => {
 		try {
-			const site = await context.host.sites.resolve( args.nameOrPath );
+			const site = await openSite( context, args.nameOrPath );
 			const siteUrl = site.url;
 			const urlPath = args.path ?? '/';
 
 			context.onProgress( `Auditing performance of ${ siteUrl }${ urlPath }…` );
 
-			const result = await auditPerformance( siteUrl, urlPath );
+			const result = await auditPerformance( siteUrl, urlPath, site );
 
 			if ( result.error ) {
 				context.onProgress( `Audit failed: ${ result.error.slice( 0, 80 ) }` );
@@ -40,12 +43,14 @@ export const auditPerformanceTool = defineTool(
 
 			return textResult( JSON.stringify( result, null, 2 ) );
 		} catch ( error ) {
-			throw new Error(
-				`Performance audit failed: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Performance audit failed: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},
 	{
+		title: () => __( 'Measure page performance' ),
 		annotations: READ_ONLY,
 		promptSnippet:
 			'Measure frontend performance metrics (TTFB, FCP, LCP, CLS, page weight, DOM size, JS/CSS/image/font asset breakdown) for a running site. Use this to identify performance bottlenecks and guide optimization.',

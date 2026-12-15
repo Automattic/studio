@@ -1,7 +1,10 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { auditSeo } from '@studio/agent/node/seo-audit';
+import { openSite } from '@studio/agent/node/site-access';
 import { defineTool, READ_ONLY } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const auditSeoTool = defineTool(
 	'rank_me_up',
@@ -24,13 +27,13 @@ export const auditSeoTool = defineTool(
 	},
 	async ( args, context ) => {
 		try {
-			const site = await context.host.sites.resolve( args.nameOrPath );
+			const site = await openSite( context, args.nameOrPath );
 			const siteUrl = site.url;
 			const urlPath = args.path ?? '/';
 
 			context.onProgress( `Auditing SEO of ${ siteUrl }${ urlPath }…` );
 
-			const result = await auditSeo( siteUrl, urlPath );
+			const result = await auditSeo( siteUrl, urlPath, site.siteCertificate );
 
 			if ( result.error ) {
 				context.onProgress( `Audit failed: ${ result.error.slice( 0, 80 ) }` );
@@ -41,12 +44,14 @@ export const auditSeoTool = defineTool(
 
 			return textResult( JSON.stringify( result, null, 2 ) );
 		} catch ( error ) {
-			throw new Error(
-				`SEO audit failed: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`SEO audit failed: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},
 	{
+		title: () => __( 'Audit page SEO' ),
 		annotations: READ_ONLY,
 		promptSnippet:
 			'Run an on-page SEO audit (title/meta tags, headings, image alt text, OpenGraph/Twitter cards, JSON-LD structured data, robots.txt and sitemap.xml availability) for a running site. Use this to identify on-page SEO issues and guide fixes.',

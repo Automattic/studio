@@ -2,6 +2,11 @@ import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-si
 import { sortSites } from '@studio/common/lib/sort-sites';
 import { createRoute, redirect } from '@tanstack/react-router';
 import { StartupScreen } from '@/app/startup-screen';
+import {
+	fetchLiveSite,
+	fetchWorkspaceLiveSites,
+	isLiveSiteId,
+} from '@/data/queries/use-live-sites';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { readLastVisited, resumeChat } from '@/features/sidebar';
@@ -17,30 +22,43 @@ export const indexRoute = createRoute( {
 	// Redirects carry the root search along, so Settings or Add site opened from
 	// the shell isn't closed by them.
 	beforeLoad: async ( { context, search } ) => {
-		const sites = await context.queryClient
-			.fetchQuery( {
-				queryKey: SITES_QUERY_KEY,
-				queryFn: () => context.connector.getSites(),
-			} )
-			.catch( () => null );
+		const lastVisited = readLastVisited();
+		const { queryClient, connector } = context;
+		const liveSite =
+			connector.capabilities.remoteChats && lastVisited.siteId && isLiveSiteId( lastVisited.siteId )
+				? await fetchLiveSite( queryClient, connector, lastVisited.siteId )
+				: undefined;
+
+		const localSites = liveSite
+			? []
+			: await (
+					context.startupLists?.sites ??
+					context.queryClient.fetchQuery( {
+						queryKey: SITES_QUERY_KEY,
+						queryFn: () => context.connector.getSites(),
+					} )
+			  ).catch( () => null );
+		const sites = liveSite
+			? [ liveSite ]
+			: localSites?.length
+			? localSites
+			: await fetchWorkspaceLiveSites( queryClient, connector ).catch( () => [] );
 		// The empty workspace welcomes a first launch, or offers to load the sites again.
-		if ( ! sites?.length ) {
+		if ( ! sites.length ) {
 			throw redirect( { to: '/sites', search } );
 		}
 
 		// Return the user to their last visited site (recorded by the dashboard
-		// layout), validating against live data so a stale id from a deleted
-		// site falls through to the sidebar's top site — not the raw fetch
-		// order. `sortSites` sorts in place, so sort a copy.
-		const lastVisited = readLastVisited();
+		// layout), falling back to sidebar order. `sortSites` sorts in place.
 		const targetSite =
 			( lastVisited.siteId && sites.find( ( site ) => site.id === lastVisited.siteId ) ) ||
 			sortSites( [ ...sites ] )[ 0 ];
 
-		const sessions = await context.queryClient.fetchQuery( {
-			queryKey: SESSIONS_QUERY_KEY,
-			queryFn: () => context.connector.getSessions(),
-		} );
+		const sessions = await ( context.startupLists?.sessions ??
+			context.queryClient.fetchQuery( {
+				queryKey: SESSIONS_QUERY_KEY,
+				queryFn: () => context.connector.getSessions(),
+			} ) );
 
 		// Sessions arrive sorted newest-first, so without a chat to return to
 		// the site opens its most recently updated active one.

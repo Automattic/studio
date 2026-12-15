@@ -1,14 +1,16 @@
 import { composerText, setComposerText } from '@/test/composer-input';
+import { SKIPPED_QUESTION } from '@studio/agent/protocol/tools';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { changeAnnotation, pickAnnotation, stageAnnotations } from '@/features/annotations';
 import { clearComposerDrafts } from '@/features/composer';
+import { deferred } from '@/test/deferred';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import { modelChangeEntry } from '@/test/session-entries';
-import type { AgentRunEvent } from '@/data/core';
+import { modelChangeEntry, promptEntry } from '@/test/session-entries';
+import type { AgentRunEvent, ChatQueue, SessionEntry } from '@/data/core';
 import type { FakeConnector } from '@/test/fake-connector';
 
 const COMPOSER = { name: 'Message WordPress Studio' };
@@ -68,11 +70,15 @@ it( 'keeps an image-only message captionless through queueing, editing, and subm
 	expect( screen.queryByText( 'Please review the attached files.' ) ).not.toBeInTheDocument();
 } );
 
-async function setupQueue() {
+async function setupQueue( {
+	chatQueues = [],
+	entries = [ modelChangeEntry( 'balanced' ) ],
+}: { chatQueues?: ChatQueue[]; entries?: SessionEntry[] } = {} ) {
 	const site = makeSite( { id: 'one', path: '/sites/my-site' } );
 	const connector = createFakeConnector(
 		{
 			sites: [ site ],
+			chatQueues,
 			sessions: [
 				{
 					summary: makeSession( {
@@ -81,7 +87,7 @@ async function setupQueue() {
 						ownerSiteId: 'one',
 						ownerSitePath: site.path,
 					} ),
-					entries: [ modelChangeEntry( 'balanced' ) ],
+					entries,
 				},
 			],
 		},
@@ -93,6 +99,177 @@ async function setupQueue() {
 	await waitFor( () => expect( input ).toBeEnabled() );
 	return { connector, input };
 }
+
+it( 'sends a message held behind a run whose end was never reported', async () => {
+	const { connector, input } = await setupQueue();
+	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+	connector.getActiveAgentRuns.mockResolvedValue( [] );
+	setComposerText( input, 'Are you still there?' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			'queue-chat',
+			'Are you still there?',
+			expect.anything()
+		)
+	);
+} );
+
+it( 'ends a run the agent no longer has when it is stopped', async () => {
+	const { connector, input } = await setupQueue();
+	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+	setComposerText( input, 'Next change' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
+	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+	connector.getActiveAgentRuns.mockResolvedValue( [] );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Stop response' } ) );
+	fireEvent.click( await within( queue ).findByRole( 'button', { name: 'Send now' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			'queue-chat',
+			'Next change',
+			expect.anything()
+		)
+	);
+} );
+
+it( 'saves the queue for the next window and clears it once sent', async () => {
+	const { connector, input } = await setupQueue();
+	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+	setComposerText( input, 'Keep me' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
+	await waitFor( () =>
+		expect( connector.state.chatQueues ).toEqual( [
+			expect.objectContaining( {
+				sessionId: 'queue-chat',
+				messages: [ expect.objectContaining( { prompt: 'Keep me' } ) ],
+			} ),
+		] )
+	);
+
+	emitRun( connector, {
+		type: 'run.exited',
+		timestamp: new Date().toISOString(),
+		status: 'success',
+		code: 0,
+	} );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	await waitFor( () => expect( connector.state.chatQueues ).toEqual( [] ) );
+} );
+
+it( 'brings back a saved queue paused, without the messages already sent', async () => {
+	const sent = promptEntry( 'Sent before closing' );
+	Object.assign( sent, { data: { ...( sent as { data: object } ).data, inputId: 'sent' } } );
+	const { connector } = await setupQueue( {
+		entries: [ modelChangeEntry( 'balanced' ), sent ],
+		chatQueues: [
+			{
+				sessionId: 'queue-chat',
+				messages: [
+					{ id: 'sent', prompt: 'Sent before closing' },
+					{ id: 'waiting', prompt: 'Still waiting' },
+				],
+			},
+		],
+	} );
+	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+	expect( within( queue ).getByText( 'These messages won’t send by themselves.' ) ).toBeVisible();
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+
+	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Send now' } ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	expect( connector.continueSession ).toHaveBeenCalledWith(
+		'queue-chat',
+		'Still waiting',
+		expect.anything()
+	);
+} );
+
+it( 'leaves the question open when queueing behind another message', async () => {
+	const { connector, input } = await setupQueue();
+	const timestamp = new Date().toISOString();
+	emitRun( connector, { type: 'run.started', timestamp } );
+	setComposerText( input, 'First follow-up' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
+	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+	expect( within( queue ).getByText( 'First follow-up' ) ).toBeVisible();
+
+	emitRun( connector, {
+		type: 'question.asked',
+		timestamp,
+		questions: [ { question: 'Which layout?', options: [ { label: 'Grid', description: '' } ] } ],
+	} );
+	const question = await screen.findByRole( 'group', { name: 'Which layout?' } );
+
+	setComposerText( input, 'Second follow-up' );
+	await act( async () =>
+		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) )
+	);
+
+	expect( within( queue ).getAllByRole( 'listitem' ) ).toEqual( [
+		within( queue ).getByText( 'First follow-up' ).closest( 'li' ),
+		within( queue ).getByText( 'Second follow-up' ).closest( 'li' ),
+	] );
+	expect( question ).toBeVisible();
+	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
+
+	fireEvent.click( within( question ).getByRole( 'radio', { name: 'Grid' } ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'queue-run', {
+		'Which layout?': 'Grid',
+	} );
+} );
+
+it( 'keeps a failed send available for retry alongside a newer draft and restores the answers', async () => {
+	const { connector, input } = await setupQueue();
+	const dismissal = deferred< void >();
+	connector.answerAgentQuestion.mockReturnValueOnce( dismissal.promise );
+	const timestamp = new Date().toISOString();
+	emitRun( connector, { type: 'run.started', timestamp } );
+	emitRun( connector, {
+		type: 'question.asked',
+		timestamp,
+		questions: [
+			{ question: 'Which color?', options: [ { label: 'Blue', description: '' } ] },
+			{ question: 'Which layout?', options: [ { label: 'Grid', description: '' } ] },
+		],
+	} );
+	fireEvent.click( await screen.findByRole( 'radio', { name: 'Blue' } ) );
+	setComposerText( input, 'Change the footer' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'queue-run', {
+		'Which color?': 'Blue',
+		'Which layout?': SKIPPED_QUESTION,
+	} );
+
+	setComposerText( input, 'New draft' );
+	await act( async () => dismissal.reject( new Error( 'Disconnected' ) ) );
+
+	expect( composerText( input ) ).toBe( 'New draft' );
+	const queue = screen.getByRole( 'region', { name: 'Queued messages' } );
+	expect( within( queue ).getByText( 'Change the footer' ) ).toBeVisible();
+	expect( within( queue ).getByText( 'Queued' ) ).toBeVisible();
+	expect( within( queue ).queryByText( 'Couldn’t send' ) ).not.toBeInTheDocument();
+	const question = screen.getByRole( 'group', { name: 'Which layout?' } );
+	fireEvent.click( within( question ).getByRole( 'radio', { name: 'Grid' } ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'queue-run', {
+		'Which color?': 'Blue',
+		'Which layout?': 'Grid',
+	} );
+	emitRun( connector, { type: 'run.exited', timestamp, status: 'success', code: 0 } );
+	expect( within( queue ).getByText( 'Couldn’t send' ) ).toBeVisible();
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+			'queue-chat',
+			'Change the footer',
+			expect.anything()
+		)
+	);
+	expect( composerText( input ) ).toBe( 'New draft' );
+} );
 
 it.each( [
 	{ platform: 'MacIntel', modifier: { metaKey: true } },
@@ -117,7 +294,7 @@ it.each( [
 		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 			target: { files: [ new File( [ 'context' ], 'notes.txt', { type: 'text/plain' } ) ] },
 		} );
-		await screen.findByText( 'notes.txt' );
+		await screen.findByRole( 'button', { name: 'Preview notes.txt' } );
 		fireEvent.keyDown( input, { key: 'Enter', ...modifier, shiftKey: true } );
 		fireEvent.keyDown( input, { key: 'Enter', ...modifier, isComposing: true } );
 		expect( connector.steerAgentRun ).not.toHaveBeenCalled();
@@ -294,34 +471,85 @@ it( 'makes room for the lifted queue row and keeps it inside the queue', async (
 	);
 } );
 
-it( 'pauses the queue without stopping the response and explains a failed delivery', async () => {
+it( 'uses the Stop button to resume a held queue after adding a draft', async () => {
 	const { connector, input } = await setupQueue();
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
 	setComposerText( input, 'Next change' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Pause queue' } ) );
-	expect( within( queue ).getByText( 'Queue paused' ) ).toBeVisible();
-	expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
-	expect( connector.steerAgentRun ).not.toHaveBeenCalled();
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Resume queue' } ) );
-	expect( within( queue ).getByText( 'Queued' ) ).toBeVisible();
-	expect( connector.continueSession ).not.toHaveBeenCalled();
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Pause queue' } ) );
+	expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
+	const status = within( queue ).getByText( 'Queued' ).closest( '[role="status"]' );
+	const stop = await screen.findByRole( 'button', { name: 'Stop response' } );
+	await userEvent.click( stop );
+	await waitFor( () => expect( connector.interruptAgentRun ).toHaveBeenCalledOnce() );
+	expect( screen.getByRole( 'button', { name: 'Force stop' } ) ).toBe( stop );
+	expect( screen.queryByRole( 'button', { name: 'Resume queue' } ) ).not.toBeInTheDocument();
+
+	emitRun( connector, { type: 'run.interrupted', timestamp: new Date().toISOString() } );
 	emitRun( connector, {
 		type: 'run.exited',
 		timestamp: new Date().toISOString(),
 		status: 'success',
 		code: 0,
 	} );
+	const resume = screen.getByRole( 'button', { name: 'Resume queue' } );
+	expect(
+		within( queue )
+			.getByText( 'These messages won’t send by themselves.' )
+			.closest( '[role="status"]' )
+	).toBe( status );
+	expect( resume ).toBe( stop );
+	expect( resume ).toHaveFocus();
 	expect( connector.continueSession ).not.toHaveBeenCalled();
+
+	setComposerText( input, 'Check mobile spacing too' );
+	expect( screen.queryByRole( 'button', { name: 'Resume queue' } ) ).not.toBeInTheDocument();
+	expect( within( queue ).queryByText( 'Check mobile spacing too' ) ).not.toBeInTheDocument();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Add to queue' } ) );
+	expect( within( queue ).getAllByRole( 'listitem' )[ 1 ] ).toHaveTextContent(
+		'Check mobile spacing too'
+	);
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Resume queue' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			'queue-chat',
+			'Next change',
+			expect.anything()
+		)
+	);
+	expect( within( queue ).getByText( 'Check mobile spacing too' ) ).toBeVisible();
+} );
+
+it( 'explains a failed delivery and retries from the composer', async () => {
+	const { connector, input } = await setupQueue();
+	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+	for ( const message of [ 'Next change', 'Check mobile spacing too' ] ) {
+		setComposerText( input, message );
+		await act( async () => fireEvent.keyDown( input, { key: 'Enter' } ) );
+	}
+	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+	const status = within( queue ).getByText( 'Queued' ).closest( '[role="status"]' );
 	connector.continueSession.mockRejectedValueOnce( new Error( 'Disconnected' ) );
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Resume queue' } ) );
-	expect( await screen.findByText( 'Waiting after an error' ) ).toBeVisible();
-	const failedQueue = screen.getByRole( 'region', { name: 'Queued messages' } );
-	expect( within( failedQueue ).getByText( 'Next change' ) ).toBeVisible();
-	fireEvent.click( within( failedQueue ).getByRole( 'button', { name: 'Retry queue' } ) );
+	emitRun( connector, {
+		type: 'run.exited',
+		timestamp: new Date().toISOString(),
+		status: 'success',
+		code: 0,
+	} );
+	const failed = await within( queue ).findByText( 'Couldn’t send' );
+	expect( failed.closest( '[role="status"]' ) ).toBe( status );
+	expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
+	expect(
+		within( queue ).queryByRole( 'button', { name: 'Retry queue' } )
+	).not.toBeInTheDocument();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Retry queue' } ) );
 	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
+	expect( connector.continueSession ).toHaveBeenLastCalledWith(
+		'queue-chat',
+		'Next change',
+		expect.anything()
+	);
 } );
 
 it( 'does not carry an empty queue’s Stop state into later messages', async () => {
@@ -340,7 +568,7 @@ it( 'does not carry an empty queue’s Stop state into later messages', async ()
 	setComposerText( input, 'A fresh follow-up' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	expect( within( queue ).getByText( 'Queued' ) ).toBeVisible();
+	expect( within( queue ).getByText( 'A fresh follow-up' ) ).toBeVisible();
 	emitRun( connector, {
 		type: 'run.exited',
 		timestamp: new Date().toISOString(),
@@ -368,7 +596,7 @@ it( 'keeps the message readable and in place while an explicitly chosen Steer is
 	expect( within( queue ).getAllByRole( 'listitem' )[ 0 ] ).toHaveTextContent(
 		'Make the heading shorter'
 	);
-	expect( within( queue ).getByText( 'Queued' ) ).toBeVisible();
+	expect( within( queue ).getByText( 'Check mobile afterwards' ) ).toBeVisible();
 } );
 
 it( 'edits a queued message in the composer, holds delivery until save, and restores the draft', async () => {
@@ -376,7 +604,7 @@ it( 'edits a queued message in the composer, holds delivery until save, and rest
 	fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 		target: { files: [ new File( [ 'twelve bytes' ], 'notes.txt', { type: 'text/plain' } ) ] },
 	} );
-	await screen.findByText( 'notes.txt' );
+	await screen.findByRole( 'button', { name: 'Preview notes.txt' } );
 	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
 	setComposerText( input, 'Original follow-up' );
 	fireEvent.keyDown( input, { key: 'Enter' } );
@@ -386,7 +614,7 @@ it( 'edits a queued message in the composer, holds delivery until save, and rest
 	fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 		target: { files: [ new File( [ 'draft attachment' ], 'draft.txt', { type: 'text/plain' } ) ] },
 	} );
-	await screen.findByText( 'draft.txt' );
+	await screen.findByRole( 'button', { name: 'Preview draft.txt' } );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Edit queued message' } ) );
 	expect( screen.getByRole( 'combobox', COMPOSER ) ).toBe( input );
 	expect( composerText( input ) ).toBe( 'Original follow-up' );
@@ -400,7 +628,7 @@ it( 'edits a queued message in the composer, holds delivery until save, and rest
 	expect( composerText( input ) ).toBe( 'Keep this separate draft' );
 	expect( screen.getByText( 'draft.txt' ) ).toBeVisible();
 	expect( screen.getByRole( 'button', { name: 'Model' } ) ).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Queue message' } ) ).toBeVisible();
 	expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Edit queued message' } ) );
 	expect( composerText( input ) ).toBe( 'Original follow-up' );

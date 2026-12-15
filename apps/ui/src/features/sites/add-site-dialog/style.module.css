@@ -1,3 +1,26 @@
+@media ( width < 640px ) {
+	.connectSidebar {
+		width: clamp( 7.75rem, 29vw, 10rem );
+	}
+
+	.connectSidebar [role='tab'] {
+		height: auto;
+		min-height: var( --control-size );
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+}
+
+@media ( width < 440px ) {
+	.connectSidebar {
+		width: 7.25rem;
+	}
+
+	.connectSidebar [role='tab'] > svg {
+		display: none;
+	}
+}
+
 .setupDialog {
 	inset: auto;
 	top: 50%;
@@ -50,7 +73,6 @@
 }
 
 .sourceThumbnail,
-.sourceSiteThumbnail,
 .sourceIcon {
 	flex: none;
 	width: 112px;
@@ -100,7 +122,6 @@
 
 @container ( width < 380px ) {
 	.sourceThumbnail,
-	.sourceSiteThumbnail,
 	.sourceIcon {
 		width: 80px;
 		height: 64px;
@@ -143,8 +164,10 @@
 }
 
 .briefAttachments {
+	container-type: inline-size;
 	display: flex;
 	flex-wrap: wrap;
+	align-items: flex-end;
 	gap: var( --space-1 );
 	width: 100%;
 	padding: var( --space-2 ) var( --space-2 ) 0;
@@ -166,6 +189,10 @@
 .title {
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	display: block;
+}
+
+.connectTitle {
+	text-wrap: balance;
 }
 
 .crumbSeparator {
@@ -207,10 +234,20 @@
 
 .useCaseHeader {
 	margin-block-start: var( --space-6 );
+	padding-inline-start: calc( var( --space-control-inline ) - var( --control-icon-padding ) );
 }
 
-.useCaseHeading {
-	padding-inline: var( --space-2 );
-	color: var( --muted-foreground );
-	font-weight: var( --font-weight-medium );
+.staticUrlForm {
+	padding-top: var( --space-4 );
+}
+
+.staticUrlRow {
+	display: flex;
+	gap: var( --space-2 );
+	align-items: center;
+}
+
+.staticUrlRow > :first-child {
+	flex: 1;
+	min-width: 0;
 }

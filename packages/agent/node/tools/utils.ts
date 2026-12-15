@@ -1,16 +1,26 @@
+import { formatRemoteSite } from '@studio/providers';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
 
-export async function runWpCli(
+// A remote site as a person knows it: its name and address when the local site is connected
+// to it, else what the caller named.
+export async function describeRemoteSite(
 	host: StudioAgentHost,
 	site: HostSite,
-	args: string[]
+	remoteSite: string
 ): Promise< string > {
-	const { exitCode, stdout, stderr } = await host.sites.wpCli( site, args );
-	if ( exitCode !== 0 ) {
-		const detail = ( stderr || stdout ).trim();
-		throw new Error( `WP-CLI exited with code ${ exitCode }${ detail ? `: ${ detail }` : '' }` );
-	}
-	return stdout;
+	const connected = await host.sync.connectedSites( site ).catch( () => [] );
+	const match = connected.find(
+		( { provider, site: remote } ) =>
+			formatRemoteSite( provider, remote.id ) === remoteSite ||
+			remote.url === remoteSite ||
+			String( remote.id ) === remoteSite
+	)?.site;
+	return match ? `${ match.name } (${ match.url })` : remoteSite;
+}
+
+// A result as JSON text and as the same data, for a tool with an `outputSchema`.
+export function dataResult( data: Record< string, unknown >, space?: number ) {
+	return { ...textResult( JSON.stringify( data, null, space ) ), structuredContent: data };
 }
 
 export function textResult( text: string ) {

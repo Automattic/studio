@@ -4,7 +4,7 @@ Install the WordPress Studio plugin in Google Antigravity with one `agy` command
 
 The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Antigravity. It carries its own WordPress Studio CLI, so you don’t need anything else. Antigravity keeps installed plugins in a read-only folder, so the plugin unpacks its WordPress Studio CLI in the data folder Antigravity gives it, and replaces that copy when the plugin updates.
 
-**Applies to:** Google Antigravity, with its `agy` command in your terminal. The steps match WordPress Studio 2.5.0, and the WordPress Studio app is optional. The **Agents** page in WordPress Studio doesn’t list Antigravity, so you install the plugin from the terminal. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
+**Applies to:** Google Antigravity, with its `agy` command in your terminal. The steps match WordPress Studio 2.6.0, and the WordPress Studio app is optional. The **Agents** page in WordPress Studio doesn’t list Antigravity, so you install the plugin from the terminal. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 
@@ -45,7 +45,7 @@ Replace Coffee Shop with the name of one of your sites. Previews need a WordPres
 
 ### Why isn’t Antigravity on the Agents page?
 
-The **Agents** page in WordPress Studio 2.5.0 installs the plugin for Claude Code, Codex, Cursor, and Grok Build. For Antigravity, run the `agy plugin install` command above.
+The **Agents** page in WordPress Studio installs the plugin for Claude Code, Codex, Cursor, and Grok Build. For Antigravity, run the `agy plugin install` command above.
 
 ### Why doesn’t Antigravity see WordPress Studio after I install the plugin?
 

@@ -1,7 +1,6 @@
 import { BrowserWindow } from 'electron';
 import { SiteEvent, SnapshotEvent } from '@studio/common/lib/cli-events';
 import { getExistingMainWindow } from 'src/main-window';
-import type { AiSessionPlacementUpdatedEvent } from '@studio/agent/node/sessions/placement';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { Blueprint } from '@studio/blueprints';
 import type { StoredAuthToken } from '@studio/common/lib/auth-token';
@@ -29,7 +28,7 @@ export interface IpcEvents {
 	'snapshot-event': [ SnapshotEvent ];
 	'sync-activity': [ SyncEvent ];
 	'show-whats-new': [ void ];
-	'show-getting-started': [ void ];
+	'replay-tour': [ void ];
 	'sync-connect-site': [
 		{
 			remoteSiteId: number;
@@ -37,13 +36,14 @@ export interface IpcEvents {
 			autoOpenPush?: boolean;
 		},
 	];
+	// `studio code connect` started signing in to the live site's server.
+	'live-site-connecting': [ { remoteSite: string } ];
 	'toggle-sidebar': [ void ];
 	'toggle-panel': [ void ];
 	'set-workspace-layout': [ WorkspaceLayout ];
 	'user-settings': [ { tabName?: string; settingId?: string } ];
 	'window-fullscreen-change': [ boolean ];
 	'ai-agent-event': [ AgentRunEvent ];
-	'ai-session-placement-updated': [ AiSessionPlacementUpdatedEvent ];
 	'app-update-status': [ AppUpdateStatus ];
 	'app-update-not-available': [ { currentVersion: string } ];
 }
@@ -55,6 +55,8 @@ export interface IpcEvents {
  */
 export type AppUpdateStatus = (
 	| { state: 'idle' | 'checking'; currentVersion: string | null }
+	// Found, but the download waits for a click because the network saves data.
+	| { state: 'available'; currentVersion: string | null; newVersion: string | null }
 	| { state: 'downloading'; currentVersion: string | null; newVersion: string | null }
 	| { state: 'ready'; currentVersion: string | null; newVersion: string | null }
 	| {

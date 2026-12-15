@@ -9,11 +9,13 @@ import { useColorScheme } from '@/data/host/use-color-scheme';
 import {
 	areBrowserStatesEqual,
 	EMPTY_BROWSER_STATE,
+	getPreviewWebUrl,
 	normalizeDocumentTitle,
 	type BrowserCommand,
 	type BrowserNavigationState,
 } from '@/features/sites/site-preview/browser-state';
 import { getEmbeddedFontData } from '@studio/ds/theme';
+import { toSurfaceAnchor } from '../use-preview-annotations';
 import { buildClearSelectionScript, buildInspectorCommandScript } from './inspector-command';
 import styles from './style.module.css';
 import {
@@ -28,7 +30,6 @@ import {
 	type WebviewFailLoadEvent,
 	type WebviewPageTitleUpdatedEvent,
 	type WebviewStartNavigationEvent,
-	type WebviewThemeColorEvent,
 	type WebviewTag,
 	type PreviewColorScheme,
 } from './webview';
@@ -36,6 +37,7 @@ import type { SiteAnnotations } from '@/features/annotations';
 
 interface WebviewSurfaceProps {
 	url: string;
+	followRedirects?: boolean;
 	colorScheme?: PreviewColorScheme;
 	reloadNonce: number;
 	// The site's annotations, mirrored into the page as markers.
@@ -48,7 +50,6 @@ interface WebviewSurfaceProps {
 	onBrowserStateChange?: ( state: BrowserNavigationState ) => void;
 	onNavigate?: ( url: string ) => void;
 	onAdminBarVisibilityChange?: ( visible: boolean | null ) => void;
-	onThemeColorChange?: ( color: string | null ) => void;
 	// A page finished loading, with the webview's guest id for capturing it.
 	onLoad?: ( url: string, guestId: number ) => void;
 	// Whether to inject the annotation inspector into the guest page. Off for
@@ -64,6 +65,7 @@ interface WebviewSurfaceProps {
  */
 export function WebviewSurface( {
 	url,
+	followRedirects = false,
 	colorScheme = 'system',
 	reloadNonce,
 	annotations,
@@ -75,7 +77,6 @@ export function WebviewSurface( {
 	onBrowserStateChange,
 	onNavigate,
 	onAdminBarVisibilityChange,
-	onThemeColorChange,
 	onLoad,
 	inspector = true,
 }: WebviewSurfaceProps ) {
@@ -88,7 +89,6 @@ export function WebviewSurface( {
 	const onBrowserStateChangeRef = useRef( onBrowserStateChange );
 	const onNavigateRef = useRef( onNavigate );
 	const onAdminBarVisibilityRef = useRef( onAdminBarVisibilityChange );
-	const onThemeColorRef = useRef( onThemeColorChange );
 	const visibilityRequestRef = useRef( 0 );
 	const onLoadRef = useRef( onLoad );
 	const browserStateRef = useRef< BrowserNavigationState >( EMPTY_BROWSER_STATE );
@@ -111,9 +111,6 @@ export function WebviewSurface( {
 	useEffect( () => {
 		onAdminBarVisibilityRef.current = onAdminBarVisibilityChange;
 	}, [ onAdminBarVisibilityChange ] );
-	useEffect( () => {
-		onThemeColorRef.current = onThemeColorChange;
-	}, [ onThemeColorChange ] );
 	useEffect( () => {
 		onLoadRef.current = onLoad;
 	}, [ onLoad ] );
@@ -264,10 +261,7 @@ export function WebviewSurface( {
 				const box = webview.getBoundingClientRect();
 				const scaleX = webview.clientWidth ? box.width / webview.clientWidth : 1;
 				const scaleY = webview.clientHeight ? box.height / webview.clientHeight : 1;
-				parsed.anchor = {
-					left: box.left + parsed.anchor.left * scaleX,
-					top: box.top + parsed.anchor.top * scaleY,
-				};
+				parsed.anchor = toSurfaceAnchor( parsed.anchor, box, scaleX, scaleY );
 			}
 			onInspectorEventRef.current?.( parsed );
 		};
@@ -279,20 +273,30 @@ export function WebviewSurface( {
 		// once per event instead of once per navigation.
 		let didReadTitleAfterLoad = false;
 		const handleNavigate = ( event: Event ) => {
-			const navigateEvent = event as { url?: unknown };
+			const navigateEvent = event as { url?: unknown; isMainFrame?: boolean };
+			if ( navigateEvent.isMainFrame === false ) return;
 			if ( typeof navigateEvent.url === 'string' ) {
+				const committedUrl = followRedirects && getPreviewWebUrl( navigateEvent.url )?.href;
+				const newDocument = event.type === 'did-navigate';
+				if ( committedUrl && newDocument ) titleRequest++;
 				currentUrlRef.current = navigateEvent.url;
 				onNavigateRef.current?.( navigateEvent.url );
 				// Once per load, so a site that legitimately redirects can't loop.
 				if ( pendingLoadRef.current ) {
 					pendingLoadRef.current = false;
-					if ( isOffOriginRedirect( navigateEvent.url, urlRef.current ) ) {
+					if ( ! followRedirects && isOffOriginRedirect( navigateEvent.url, urlRef.current ) ) {
 						void reloadPreview( webview, urlRef.current, navigateEvent.url );
 					}
 				}
+				if ( committedUrl ) {
+					publishBrowserState( {
+						url: committedUrl,
+						...( newDocument && { title: null, loading: true } ),
+					} );
+				}
 			}
 			didReadTitleAfterLoad = false;
-			publishBrowserState();
+			if ( ! followRedirects ) publishBrowserState();
 			publishNavigationHistory();
 		};
 		// Only a new main document drops the inspector; frames and in-page
@@ -323,11 +327,6 @@ export function WebviewSurface( {
 			}
 		};
 
-		const handleThemeColor = ( event: Event ) => {
-			onThemeColorRef.current?.( ( event as WebviewThemeColorEvent ).themeColor || null );
-		};
-
-		webview.addEventListener( 'did-change-theme-color', handleThemeColor );
 		webview.addEventListener( 'dom-ready', handleDomReady );
 		webview.addEventListener( 'console-message', handleConsoleMessage );
 		webview.addEventListener( 'page-title-updated', handlePageTitleUpdated );
@@ -355,7 +354,6 @@ export function WebviewSurface( {
 		return () => {
 			domReadyRef.current = false;
 			visibilityRequestRef.current += 1;
-			webview.removeEventListener( 'did-change-theme-color', handleThemeColor );
 			webview.removeEventListener( 'dom-ready', handleDomReady );
 			webview.removeEventListener( 'console-message', handleConsoleMessage );
 			webview.removeEventListener( 'page-title-updated', handlePageTitleUpdated );
@@ -368,7 +366,7 @@ export function WebviewSurface( {
 			webview.removeEventListener( 'did-fail-load', handleFailLoad );
 			webview.removeEventListener( 'did-finish-load', handleStopLoading );
 		};
-	}, [ publishBrowserState, readAdminBarVisibility ] );
+	}, [ followRedirects, publishBrowserState, readAdminBarVisibility ] );
 
 	// Navigation effect — gated on `ready` so the first call happens after
 	// `dom-ready` (the initial url is loaded by the `src` attribute on the
@@ -488,6 +486,9 @@ export function WebviewSurface( {
 				// unknown attributes, which leaves Electron blocking every popup.
 				allowpopups={ 'true' as unknown as boolean }
 				partition="persist:site-preview"
+				// A guest is transparent by default, which shows Studio's own background behind a
+				// page that sets none; a browser paints it from the page's color scheme instead.
+				webpreferences="transparent=no"
 			/>
 		</>
 	);

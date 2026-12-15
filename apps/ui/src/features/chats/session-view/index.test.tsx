@@ -1,17 +1,15 @@
 import { STUDIO_ASSISTANT_QUOTA_OFFLINE } from '@studio/common/lib/studio-assistant-quota';
-import { createMemoryHistory } from '@tanstack/react-router';
+import { SKIPPED_QUESTION } from '@studio/agent/protocol/tools';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { StrictMode, useState } from 'react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '@/app';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
-import { pendingPromptSlot } from '@/features/composer';
 import { setComposerText } from '@/test/composer-input';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
-import { createTestQueryClient, renderApp } from '@/test/render';
+import { renderApp } from '@/test/render';
 import { isScrolledAwayFromLatest, useAnchoredScroll } from './use-anchored-scroll';
-import type { SessionEntry } from '@/data/core';
+import type { AgentRunEvent, SessionEntry } from '@/data/core';
 import type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 
 const SITE = makeSite( { id: 'site-1', name: 'Demo' } );
@@ -73,12 +71,26 @@ function setScrollMetrics(
 }
 
 afterEach( () => {
-	const pending = pendingPromptSlot.getSnapshot();
-	if ( pending ) pendingPromptSlot.clear( pending );
 	vi.restoreAllMocks();
 } );
 
 describe( 'SessionView loading', () => {
+	it( 'shows an existing escaped site name consistently across the workspace', async () => {
+		const site = makeSite( { name: 'Emma &amp; James' } );
+		renderApp( { connector: chatConnector( { site } ), path: `/sites/${ site.id }/new` } );
+
+		expect( await screen.findByRole( 'button', { name: 'Emma & James' } ) ).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Site menu' } ) ).toHaveTextContent(
+			'Emma & James'
+		);
+		await waitFor( () =>
+			expect( screen.getByRole( 'combobox', COMPOSER ) ).toHaveAttribute(
+				'aria-placeholder',
+				'Work with Emma & James'
+			)
+		);
+	} );
+
 	it( 'redirects to the root instead of flashing the error when the chat is gone', async () => {
 		const connector = chatConnector();
 		connector.getSession.mockRejectedValue( new Error( 'Code session not found: chat' ) );
@@ -111,50 +123,6 @@ describe( 'SessionView loading', () => {
 		await waitFor( () => expect( connector.getSession ).toHaveBeenCalled() );
 		await sleep( 50 );
 		expect( history.location.pathname ).toBe( PATH );
-	} );
-} );
-
-describe( 'SessionView handed-over prompt', () => {
-	const handover = {
-		sessionId: 'chat',
-		prompt: 'A bakery site',
-		attachments: { images: [], files: [] },
-	};
-
-	it( 'sends the prompt handed over for this chat exactly once when the chat is ready', async () => {
-		pendingPromptSlot.set( handover );
-		const connector = chatConnector();
-		render(
-			<StrictMode>
-				<App
-					connector={ connector }
-					queryClient={ createTestQueryClient() }
-					history={ createMemoryHistory( { initialEntries: [ PATH ] } ) }
-				/>
-			</StrictMode>
-		);
-
-		await waitFor( () =>
-			expect( connector.continueSession ).toHaveBeenCalledWith(
-				'chat',
-				'A bakery site',
-				expect.anything()
-			)
-		);
-		await sleep( 50 );
-		expect( connector.continueSession ).toHaveBeenCalledOnce();
-		expect( pendingPromptSlot.getSnapshot() ).toBeNull();
-	} );
-
-	it( 'holds the handed-over prompt while the chat is gated', async () => {
-		pendingPromptSlot.set( handover );
-		const connector = chatConnector();
-		connector.getStudioAssistantQuota.mockResolvedValue( quota( { hasPaymentMethod: false } ) );
-		renderApp( { connector, path: PATH } );
-
-		await waitFor( () => expect( screen.getByRole( 'button', { name: 'Set up' } ) ).toBeVisible() );
-		expect( connector.continueSession ).not.toHaveBeenCalled();
-		expect( pendingPromptSlot.getSnapshot() ).toBe( handover );
 	} );
 } );
 
@@ -269,16 +237,8 @@ describe( 'SessionView scrolling', () => {
 			renderApp( { connector, path: PATH } );
 			await composer();
 			const node = scroller();
-			const transcript = node.querySelector< HTMLElement >( '[data-chat-transcript]' )!;
-			const spacer = () => transcript.nextElementSibling as HTMLElement | null;
-			expect( spacer() ).toBeNull();
-
 			// jsdom has no layout or native scroll clamping.
-			let transcriptHeight = 1000;
-			setScrollMetrics( node, { clientHeight: 400 } );
-			vi.spyOn( node, 'scrollHeight', 'get' ).mockImplementation(
-				() => transcriptHeight + ( parseFloat( spacer()?.style.height ?? '' ) || 0 )
-			);
+			setScrollMetrics( node, { clientHeight: 400, scrollHeight: 1000 } );
 			let position = 0;
 			const bottom = () => node.scrollHeight - node.clientHeight;
 			Object.defineProperty( node, 'scrollTop', {
@@ -291,18 +251,22 @@ describe( 'SessionView scrolling', () => {
 				},
 			} );
 
+			node.scrollTop = readingHistory ? 200 : bottom();
+			fireEvent.scroll( node );
+			function expectReadingPosition() {
+				expect( node.scrollTop ).toBe( readingHistory ? 200 : bottom() );
+				if ( readingHistory ) {
+					expect( jumpButton() ).toHaveAttribute( 'data-visible' );
+				} else {
+					expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
+				}
+			}
+
+			setScrollMetrics( node, { scrollHeight: 1100 } );
 			setComposerText( screen.getByRole( 'combobox', COMPOSER ), 'Next question' );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
-			await waitFor( () =>
-				expect( parseFloat( spacer()?.style.height ?? '' ) ).toBeGreaterThan( 0 )
-			);
-			expect( node.scrollTop ).toBe( bottom() );
-			expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
-			if ( readingHistory ) {
-				node.scrollTop = 200;
-				fireEvent.scroll( node );
-				expect( jumpButton() ).toHaveAttribute( 'data-visible' );
-			}
+			await screen.findByRole( 'button', { name: 'Stop response' } );
+			expectReadingPosition();
 
 			if ( end === 'Stop' ) {
 				fireEvent.click( screen.getByRole( 'button', { name: 'Stop response' } ) );
@@ -323,22 +287,17 @@ describe( 'SessionView scrolling', () => {
 					} )
 				);
 			}
-			await waitFor( () => expect( spacer() ).toBeNull() );
+			await waitFor( () =>
+				expect(
+					within( jumpButton() ).queryByRole( 'status', { hidden: true } )
+				).not.toBeInTheDocument()
+			);
 			const resizeContent = () => act( () => contentResizes.forEach( ( resize ) => resize() ) );
 			resizeContent();
-			function expectReadingPosition() {
-				if ( readingHistory ) {
-					expect( node.scrollTop ).toBe( 200 );
-					expect( jumpButton() ).toHaveAttribute( 'data-visible' );
-				} else {
-					expect( node.scrollTop ).toBe( bottom() );
-					expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
-				}
-			}
 			expectReadingPosition();
 
 			// Late content can still resize the wrapper before the agent process exits.
-			transcriptHeight += 120;
+			setScrollMetrics( node, { scrollHeight: node.scrollHeight + 120 } );
 			resizeContent();
 			expectReadingPosition();
 		}
@@ -447,12 +406,174 @@ describe( 'SessionView stopped site', () => {
 	} );
 } );
 
+describe( 'SessionView questions', () => {
+	it( 'sends both answers together when the final choice is picked', async () => {
+		const connector = chatConnector();
+		renderApp( { connector, path: PATH } );
+		await composer();
+		const timestamp = new Date().toISOString();
+		const emit = ( event: AgentRunEvent[ 'event' ] ) =>
+			connector.emit( 'onAgentEvent', { sessionId: 'chat', runId: 'test-run', event } );
+		const options = ( ...labels: string[] ) =>
+			labels.map( ( label ) => ( { label, description: '' } ) );
+		act( () => {
+			emit( { type: 'run.started', timestamp } );
+			emit( {
+				type: 'question.asked',
+				timestamp,
+				questions: [
+					{ question: 'Which pages?', options: options( 'Blog', 'Contact' ), multiSelect: true },
+					{ question: 'Which layout?', options: options( 'Grid', 'List' ) },
+				],
+			} );
+		} );
+
+		fireEvent.click( await screen.findByRole( 'checkbox', { name: 'Blog' } ) );
+		fireEvent.click( screen.getByRole( 'checkbox', { name: 'Contact' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
+		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+
+		fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'test-run', {
+			'Which pages?': 'Blog, Contact',
+			'Which layout?': 'Grid',
+		} );
+	} );
+
+	it( 'sends the batch once when the last remaining question is skipped', async () => {
+		const connector = chatConnector();
+		renderApp( { connector, path: PATH } );
+		await composer();
+		const timestamp = new Date().toISOString();
+		const emit = ( event: AgentRunEvent[ 'event' ] ) =>
+			connector.emit( 'onAgentEvent', { sessionId: 'chat', runId: 'test-run', event } );
+		act( () => {
+			emit( { type: 'run.started', timestamp } );
+			emit( {
+				type: 'question.asked',
+				timestamp,
+				questions: [
+					{ question: 'Install Jetpack?', options: [ { label: 'Yes', description: '' } ] },
+					{ question: 'Pick a layout?', options: [ { label: 'Grid', description: '' } ] },
+					{ question: 'Enable comments?', options: [ { label: 'Yes', description: '' } ] },
+				],
+			} );
+		} );
+
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Skip' } ) );
+		fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
+		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
+
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'test-run', {
+			'Install Jetpack?': SKIPPED_QUESTION,
+			'Pick a layout?': 'Grid',
+			'Enable comments?': SKIPPED_QUESTION,
+		} );
+	} );
+
+	it( 'answers the question on screen after explicitly choosing to type an answer', async () => {
+		const connector = chatConnector();
+		renderApp( { connector, path: PATH } );
+		await composer();
+		const options = ( ...labels: string[] ) =>
+			labels.map( ( label ) => ( { label, description: '' } ) );
+		act( () => {
+			for ( const event of [
+				{ type: 'run.started', timestamp: new Date().toISOString() },
+				{
+					type: 'question.asked',
+					timestamp: new Date().toISOString(),
+					questions: [
+						{ question: 'Install Jetpack?', options: options( 'Yes', 'No', 'Something else' ) },
+						{ question: 'Activate dark mode?', options: options( 'Yes', 'No', 'Something else' ) },
+						{ question: 'Pick a layout?', options: options( 'Grid', 'List' ) },
+					],
+				},
+			] as AgentRunEvent[ 'event' ][] ) {
+				connector.emit( 'onAgentEvent', {
+					sessionId: 'chat',
+					runId: 'test-run',
+					event,
+				} );
+			}
+		} );
+		const typeAnswer = ( text: string ) => {
+			fireEvent.click( screen.getByRole( 'radio', { name: 'Something else' } ) );
+			setComposerText( screen.getByRole( 'combobox', { name: 'Answer WordPress Studio' } ), text );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
+		};
+
+		fireEvent.click( await screen.findByRole( 'radio', { name: 'Yes' } ) );
+		typeAnswer( 'Only at night' );
+		expect( screen.getByRole( 'group', { name: 'Pick a layout?' } ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		typeAnswer( 'Later' );
+		expect( screen.getByRole( 'group', { name: 'Activate dark mode?' } ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
+		fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
+
+		await waitFor( () =>
+			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'test-run', {
+				'Install Jetpack?': 'Later',
+				'Activate dark mode?': 'Only at night',
+				'Pick a layout?': 'Grid',
+			} )
+		);
+	} );
+
+	it( 'sends a regular message and skips unanswered questions, even when the message matches an option', async () => {
+		const connector = chatConnector( { entries: [ prompt( 'Ask me two questions' ) ] } );
+		renderApp( { connector, path: PATH } );
+		await composer();
+		const timestamp = new Date().toISOString();
+		const emit = ( event: AgentRunEvent[ 'event' ] ) =>
+			connector.emit( 'onAgentEvent', { sessionId: 'chat', runId: 'waiting-run', event } );
+		act( () => {
+			emit( { type: 'run.started', timestamp } );
+			emit( {
+				type: 'question.asked',
+				timestamp,
+				questions: [
+					{ question: 'Install Jetpack?', options: [ { label: 'Yes', description: '' } ] },
+					{ question: 'Pick a layout?', options: [ { label: 'Grid', description: '' } ] },
+				],
+			} );
+		} );
+		fireEvent.click( await screen.findByRole( 'radio', { name: 'Yes' } ) );
+		expect( screen.getByRole( 'radio', { name: 'Grid' } ) ).not.toBeChecked();
+		setComposerText( screen.getByRole( 'combobox', COMPOSER ), 'Grid' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		const sentMessages = () =>
+			screen
+				.getAllByText( 'Grid', { exact: true } )
+				.filter( ( item ) => item.closest( '[data-side="user"]' ) );
+		expect( sentMessages() ).toHaveLength( 1 );
+		expect( screen.getByText( 'Sending…', { exact: true } ) ).toBeVisible();
+		expect( screen.queryByRole( 'region', { name: 'Queued messages' } ) ).not.toBeInTheDocument();
+		await waitFor( () =>
+			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'waiting-run', {
+				'Install Jetpack?': 'Yes',
+				'Pick a layout?': SKIPPED_QUESTION,
+			} )
+		);
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		act( () => emit( { type: 'run.exited', timestamp, status: 'success', code: 0 } ) );
+		await waitFor( () =>
+			expect( connector.continueSession ).toHaveBeenCalledWith( 'chat', 'Grid', expect.anything() )
+		);
+		expect( sentMessages() ).toHaveLength( 1 );
+		expect( screen.queryByText( 'Sending…', { exact: true } ) ).not.toBeInTheDocument();
+	} );
+} );
+
 // The transcript scrolls like a log anchored on the user's prompts, laid out
 // here at the `top` each one reports.
 describe( 'useAnchoredScroll', () => {
 	function AnchoredLog( { tops }: { tops: number[] } ) {
 		const [ node, setNode ] = useState< HTMLDivElement | null >( null );
-		const { spacerRef, isScrolledAway, scrollToLatest } = useAnchoredScroll( {
+		const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 			scrollNode: node,
 			sessionId: 'chat',
 			content: tops,
@@ -464,7 +585,6 @@ describe( 'useAnchoredScroll', () => {
 					{ tops.map( ( top, index ) => (
 						<div key={ index } data-scroll-anchor="" data-top={ top } />
 					) ) }
-					<div ref={ spacerRef } data-testid="spacer" />
 				</div>
 				<button
 					type="button"
@@ -481,7 +601,6 @@ describe( 'useAnchoredScroll', () => {
 		const view = render( <AnchoredLog tops={ tops } /> );
 		return {
 			scroller: screen.getByTestId( 'scroller' ),
-			spacer: screen.getByTestId( 'spacer' ),
 			layOut: ( next: number[] ) => view.rerender( <AnchoredLog tops={ next } /> ),
 		};
 	}
@@ -533,26 +652,18 @@ describe( 'useAnchoredScroll', () => {
 		expect( node.scrollTop ).toBe( 400 );
 	} );
 
-	it( 'pins a new prompt near the top while its reply streams below', () => {
-		const { scroller: node, spacer, layOut } = renderLog( [ 0 ] );
-
-		setScrollMetrics( node, { scrollTop: 0, clientHeight: 600, scrollHeight: 1236 } );
-		spacer.dataset.top = '800';
-		layOut( [ 0, 700 ] );
-		expect( spacer ).toHaveStyle( { height: '436px' } );
-		expect( node.scrollTop ).toBe( 1236 );
-		expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
-
-		spacer.dataset.top = '1600';
-		setScrollMetrics( node, { scrollTop: 0, scrollHeight: 1800 } );
-		layOut( [ 0, 700 ] );
-		expect( spacer ).toHaveStyle( { height: '0px' } );
-		expect( node.scrollTop ).toBe( 1800 );
+	it( 'shows the beginning of a tall first prompt when sending into an empty chat', () => {
+		const { scroller: node, layOut } = renderLog( [] );
+		setScrollMetrics( node, { scrollTop: 0, clientHeight: 600, scrollHeight: 1800 } );
+		layOut( [ 64 ] );
+		expect( node.scrollTop ).toBe( 0 );
+		expect( jumpButton() ).toHaveAttribute( 'data-visible' );
 	} );
 
 	it( 'stops following the moment the user scrolls up while a reply streams', async () => {
 		const { scroller: node, layOut } = renderLog( [ 0 ] );
-		setScrollMetrics( node, { scrollTop: 0, clientHeight: 600, scrollHeight: 1800 } );
+		setScrollMetrics( node, { scrollTop: 1200, clientHeight: 600, scrollHeight: 1800 } );
+		fireEvent.scroll( node );
 		layOut( [ 0, 700 ] );
 		expect( node.scrollTop ).toBe( 1800 );
 

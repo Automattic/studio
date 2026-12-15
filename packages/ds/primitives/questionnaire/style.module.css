@@ -1,19 +1,53 @@
 @layer ui {
 	.questionnaire {
+		--questionnaire-surface: var( --surface );
+		--questionnaire-muted: var( --muted );
+		--questionnaire-selected: var( --selected );
+		--questionnaire-row-alpha: var( --surface-alpha, 45% );
 		display: flex;
 		flex-direction: column;
 		gap: var( --space-2 );
 		min-inline-size: 0;
 	}
 
+	.questionnaire[data-variant='message'] {
+		--radius-questionnaire-row: max(
+			0px,
+			calc( var( --radius-message ) - var( --space-message-inline ) )
+		);
+		padding-block-end: max(
+			0px,
+			calc(
+				var( --space-message-inline ) - var( --space-message-block ) -
+					var( --questionnaire-bottom-inset, 0px )
+			)
+		);
+	}
+
+	/* A ghost row's keycap is its visible bottom edge. */
+	.questionnaire[data-variant='message']:has(
+			> .choices:not( [data-layout] ):last-child
+				> .item:last-child
+				> .choice[data-variant='muted-ghost']
+				> [data-slot='kbd']
+		) {
+		--questionnaire-bottom-inset: var( --space-control-inset );
+	}
+
 	/* The legend sits above the fieldset's content rather than in its flex
 	   layout, so it spaces itself from the choices. */
 	.title {
-		padding: var( --space-2 ) var( --space-1_5 );
-		color: var( --foreground );
-		font-weight: inherit;
-		line-height: inherit;
+		margin-block-end: var( --space-2 );
 		text-wrap: pretty;
+	}
+
+	.questionnaire[data-variant='message'] > :is( .title, .description ) {
+		padding-inline: var( --space-control-inset );
+	}
+
+	.questionnaire[data-variant='message'] > .title {
+		margin-block-end: var( --space-2_5 );
+		padding-block: var( --space-control-inset );
 	}
 
 	.description {
@@ -22,13 +56,9 @@
 		line-height: var( --text-xs--line-height );
 	}
 
-	.questionnaire > .description {
-		padding-inline: var( --space-1_5 );
-	}
-
 	.choices {
 		display: grid;
-		gap: var( --space-0_5 );
+		gap: var( --space-1 ) var( --space-row-gap );
 	}
 
 	.choices[data-layout='grid'] {
@@ -54,45 +84,76 @@
 		opacity: 0;
 	}
 
-	.choice {
+	.choice,
+	.answer {
+		--questionnaire-row-fill: var( --questionnaire-muted );
+		/* Inset controls derive their colors from the row over the message surface. */
+		--surface: color-mix(
+			in oklab,
+			var( --questionnaire-row-fill ) var( --questionnaire-row-alpha ),
+			var( --questionnaire-surface )
+		);
 		display: flex;
 		align-items: center;
-		gap: var( --space-2_5 );
+		gap: var( --space-control-gap ) var( --space-2_5 );
+		min-height: var( --control-size );
+		padding: var( --space-control-inset ) var( --space-control-inline );
+		border-radius: var( --radius-questionnaire-row, var( --radius-control ) );
+		background-color: color-mix(
+			in oklab,
+			var( --questionnaire-row-fill ) var( --questionnaire-row-alpha ),
+			transparent
+		);
+	}
+
+	.choice:has( > [data-slot='kbd'] ) {
+		--radius-kbd-inset: max(
+			0px,
+			calc(
+				var( --radius-questionnaire-row, var( --radius-control ) ) - var( --space-control-inset )
+			)
+		);
+		padding-inline-start: var( --space-control-inset );
+	}
+
+	.choice > svg {
+		flex: none;
+	}
+
+	.choice {
+		composes: row from '../focus.module.css';
 		width: 100%;
-		padding: var( --space-1_5 );
-		border-radius: var( --radius-lg );
-		color: var( --foreground );
 		text-align: start;
 		cursor: pointer;
 	}
 
-	.choice:hover:not( :has( > .input:disabled ) ) {
-		background-color: var( --hover );
+	.questionnaire[data-variant='message']
+		.item:not( [data-checked] )
+		> .choice:not( :hover, :active ) {
+		--questionnaire-row-alpha: 0%;
+	}
+
+	.choice:is( :hover, :active ):not( :has( > .input:disabled ) ),
+	.item[data-checked] .choice,
+	.answer {
+		--questionnaire-row-fill: var( --questionnaire-selected );
 	}
 
 	@media ( prefers-reduced-motion: no-preference ) {
-		.choice,
-		.letter {
-			transition-property: color, background-color;
+		.choice {
+			transition-property: background-color;
 			transition-duration: var( --motion-duration-feedback );
 			transition-timing-function: ease;
 		}
-	}
-
-	.choice:has( > .input:focus-visible ) {
-		box-shadow: inset 0 0 0 1px var( --input-ring );
-	}
-
-	.questionnaire:not( :disabled ) .choice:has( > .input:disabled:not( :checked ) ) {
-		opacity: 0.5;
-		cursor: default;
 	}
 
 	.choice:has( > .input:disabled ) {
 		cursor: default;
 	}
 
-	.questionnaire:disabled :is( .title, .choice, .letter ) {
+	.choice[data-variant='muted-ghost'] {
+		--surface: var( --questionnaire-surface );
+		background-color: transparent;
 		color: var( --muted-foreground );
 	}
 
@@ -108,45 +169,6 @@
 		flex-direction: column;
 		min-width: 0;
 		line-height: var( --leading-snug );
-	}
-
-	.choice[data-muted] .label > :first-child {
-		color: var( --muted-foreground );
-	}
-
-	.letter {
-		display: inline-flex;
-		flex: none;
-		align-items: center;
-		justify-content: center;
-		width: 24px;
-		height: 24px;
-		border-radius: var( --radius-sm );
-		background-color: var( --border );
-		color: var( --foreground );
-		font-size: var( --text-xxs );
-		font-weight: var( --font-weight-medium );
-		line-height: var( --leading-none );
-	}
-
-	.item[data-checked] .letter,
-	.answer .letter {
-		background-color: var( --accent );
-		color: var( --accent-foreground );
-	}
-
-	.answer {
-		display: flex;
-		align-items: center;
-		gap: var( --space-2_5 );
-		padding: var( --space-1_5 );
-		border-radius: var( --radius-lg );
-		color: var( --foreground );
-	}
-
-	.answerLabel {
-		flex: 1;
-		min-width: 0;
-		line-height: var( --leading-snug );
+		overflow-wrap: anywhere;
 	}
 }

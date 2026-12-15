@@ -17,6 +17,31 @@
 	opacity: 0.5;
 }
 
+@media ( prefers-reduced-motion: no-preference ) {
+	.root svg {
+		opacity: 0.8;
+		mask-image: linear-gradient(
+			110deg,
+			color-mix( in srgb, currentColor 62.5%, transparent ) 35%,
+			currentColor 50%,
+			color-mix( in srgb, currentColor 62.5%, transparent ) 65%
+		);
+		mask-size: 300% 100%;
+		animation: logo-shimmer 2s ease-in-out infinite;
+	}
+}
+
+@keyframes logo-shimmer {
+	from {
+		mask-position: 100% 0;
+	}
+
+	75%,
+	to {
+		mask-position: 0 0;
+	}
+}
+
 .message {
 	margin: 0;
 	color: var( --muted-foreground );

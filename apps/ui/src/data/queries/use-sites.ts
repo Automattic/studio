@@ -1,27 +1,34 @@
 import { DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { getSiteOperationNoun } from '@studio/common/lib/site-operation-labels';
+import { isErrnoException } from '@studio/common/lib/is-errno-exception';
+import { getSiteOperationLabel } from '@studio/common/lib/site-operation-labels';
+import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import { dismissToast, openStudioLogsAction, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { PortConflictError } from '@/data/core/port-conflict';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { WP_VERSION_QUERY_KEY } from '@/data/queries/use-wordpress-versions';
 import { updateResponsivePreview } from '@/data/responsive-preview';
 import {
 	isSiteRestarting,
 	RESTART_SITE_MUTATION_KEY,
+	SITES_QUERY_KEY,
 	useIsSiteRestarting,
 } from '@/data/site-restarts';
 import { useOpenSite } from '@/data/use-open-site';
-import type { CreateSiteParams, SiteDetails } from '@/data/core';
+import { OpenSettingsContext } from '@/data/use-open-settings';
+import { CloseSitePanelContext } from '@/data/use-panel-command';
+import type { Connector, CreateSiteParams, SiteDetails } from '@/data/core';
 import type { SiteEvent, SiteListItem } from '@studio/common/lib/cli-events';
 import type { SiteOperationKind } from '@studio/common/lib/site-operation';
 import type { QueryClient } from '@tanstack/react-query';
+import { getSiteDisplayName } from '@/data/site-display-name';
 
-export const SITES_QUERY_KEY = [ 'sites' ] as const;
+export { SITES_QUERY_KEY };
 
 // The index route's redirect `beforeLoad` fetches the site and session lists to
 // choose a destination. Refreshing those lists after a delete with the default
@@ -32,6 +39,7 @@ const KEEP_INFLIGHT_FETCH = { cancelRefetch: false } as const;
 
 const START_SITE_MUTATION_KEY = [ 'startSite' ] as const;
 const STOP_SITE_MUTATION_KEY = [ 'stopSite' ] as const;
+const SITE_CREATED_NOTICE_DELAY_MS = 320;
 // Keyed so progress survives navigation: a `useMutation` observer dies with the
 // component that created it, so a remounted screen would report "idle" while
 // the work is still running. Counting the mutation cache instead is the same
@@ -40,19 +48,21 @@ const COPY_SITE_MUTATION_KEY = [ 'copySite' ] as const;
 export const EXPORT_FULL_SITE_MUTATION_KEY = [ 'exportFullSite' ] as const;
 export const EXPORT_DATABASE_MUTATION_KEY = [ 'exportDatabase' ] as const;
 
+export async function fetchSites( connector: Connector, queryClient: QueryClient ) {
+	const sites = await connector.getSites();
+	for ( const site of sites ) {
+		if ( ! site.running && ! isSiteRestarting( queryClient, site.id ) )
+			updateResponsivePreview( site.id, { enabled: false } );
+	}
+	return sites;
+}
+
 export function useSites() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useQuery( {
 		queryKey: SITES_QUERY_KEY,
-		queryFn: async () => {
-			const sites = await connector.getSites();
-			for ( const site of sites ) {
-				if ( ! site.running && ! isSiteRestarting( queryClient, site.id ) )
-					updateResponsivePreview( site.id, { enabled: false } );
-			}
-			return sites;
-		},
+		queryFn: () => fetchSites( connector, queryClient ),
 		// Also catches running states that changed without a site event (e.g. a daemon crash).
 		// Only while the window has focus: a remote server that sleeps when idle counts each
 		// request as use, so a tab left open in the background would keep it awake. Focusing the
@@ -70,12 +80,17 @@ export function useCreateSite() {
 	const queryClient = useQueryClient();
 	return useMutation( {
 		mutationFn: ( params: CreateSiteParams ) => connector.createSite( params ),
-		onSuccess: ( site, { path } ) => {
+		onSuccess: async ( site, { path, flowType } ) => {
+			await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 			// translators: %s is the site name.
-			toast.success( sprintf( __( 'Site created: %s' ), site.name ), {
+			toast.success( sprintf( __( 'Site created: %s' ), getSiteDisplayName( site.name ) ), {
 				id: `create-site:${ path }`,
+				// Leave time for the dialog to navigate and the preview panel to open.
+				delayMs:
+					site.running && flowType !== 'import' && flowType !== 'sync'
+						? SITE_CREATED_NOTICE_DELAY_MS
+						: undefined,
 			} );
-			return queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 		},
 		onError: ( error, { name, path } ) =>
 			// translators: %s is the site name.
@@ -128,15 +143,12 @@ export function useCopySite() {
 		onMutate: ( sourceSiteId ) =>
 			toast.processing( __( 'Duplicating site…' ), {
 				id: `duplicate-${ sourceSiteId }`,
-				description: queryClient
-					.getQueryData< SiteDetails[] >( SITES_QUERY_KEY )
-					?.find( ( site ) => site.id === sourceSiteId )?.name,
 			} ),
 		onSuccess: ( site, _sourceSiteId, noticeId ) => {
 			/* translators: %s: name of the new copy of a site */
-			toast.success( sprintf( __( 'Site duplicated: %s' ), site.name ), {
+			toast.success( sprintf( __( 'Site duplicated: %s' ), getSiteDisplayName( site.name ) ), {
 				id: noticeId,
-				action: { label: __( 'Open' ), onClick: () => openSite( site ) },
+				action: { label: __( 'Open site' ), onClick: () => openSite( site ) },
 			} );
 			return queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 		},
@@ -145,16 +157,30 @@ export function useCopySite() {
 	} );
 }
 
+function getExportFailureNotice( error: unknown, databaseOnly: boolean ) {
+	const description = getErrorMessage( error );
+	if (
+		( isErrnoException( error ) && error.code === 'ENOSPC' ) ||
+		classifySyncFailure( description ) === 'disk_full'
+	) {
+		return {
+			title: databaseOnly
+				? __( 'Free up disk space to export this database' )
+				: __( 'Free up disk space to export this site' ),
+		};
+	}
+	return {
+		title: databaseOnly ? __( 'Failed to export database' ) : __( 'Failed to export site' ),
+		description,
+	};
+}
+
 function useExportSite( databaseOnly: boolean ) {
 	const connector = useConnector();
-	const queryClient = useQueryClient();
 	return useMutation( {
 		mutationKey: databaseOnly ? EXPORT_DATABASE_MUTATION_KEY : EXPORT_FULL_SITE_MUTATION_KEY,
 		mutationFn: async ( siteId: string ) => {
 			const id = `export-${ databaseOnly ? 'database' : 'site' }-${ siteId }`;
-			const siteName = queryClient
-				.getQueryData< SiteDetails[] >( SITES_QUERY_KEY )
-				?.find( ( site ) => site.id === siteId )?.name;
 			try {
 				const result = await connector[ databaseOnly ? 'exportDatabase' : 'exportFullSite' ](
 					siteId,
@@ -162,26 +188,20 @@ function useExportSite( databaseOnly: boolean ) {
 						onStarted: () =>
 							toast.processing(
 								databaseOnly ? __( 'Exporting database…' ) : __( 'Exporting site…' ),
-								{ id, description: siteName }
+								{ id }
 							),
 					}
 				);
 				if ( result !== null ) {
 					toast.success( databaseOnly ? __( 'Database exported' ) : __( 'Site exported' ), {
 						id,
-						description: siteName,
+						icon: databaseOnly ? 'database' : undefined,
 					} );
 				}
 				return result;
 			} catch ( error ) {
-				toast.error(
-					databaseOnly ? __( 'Failed to export database' ) : __( 'Failed to export site' ),
-					{
-						id,
-						description: [ siteName, getErrorMessage( error ) ].filter( Boolean ).join( ' · ' ),
-						action: openStudioLogsAction( connector ),
-					}
-				);
+				const { title, description } = getExportFailureNotice( error, databaseOnly );
+				toast.error( title, { id, description, action: openStudioLogsAction( connector ) } );
 				throw error;
 			}
 		},
@@ -197,7 +217,9 @@ export const useExportDatabase = () => useExportSite( true );
 export function useStartSite() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
-	return useMutation( {
+	const openSettings = useContext( OpenSettingsContext );
+	const retry = useRef< ( id: string ) => void >( undefined );
+	const mutation = useMutation( {
 		mutationKey: START_SITE_MUTATION_KEY,
 		// Returns false when the start was skipped, so nothing keyed off success
 		// claims a site came up.
@@ -216,22 +238,66 @@ export function useStartSite() {
 			if ( stop && stop.mutationId !== previousStop && stop.state.status !== 'error' ) return false;
 			await showSite( queryClient, site );
 			dismissToast( `start-${ id }` );
+			dismissToast( `busy-${ id }` );
 			return site?.running !== false;
 		},
 		onError: ( error, id ) => {
-			const { title, description } = getBusyNotice(
-				queryClient,
-				id,
-				__( 'Failed to start site' ),
-				getErrorMessage( error )
-			);
-			toast.error( title, {
+			if (
+				showBusyNotice( queryClient, id, __( 'Try starting the site again when this finishes.' ) )
+			)
+				return;
+			const conflict = error instanceof PortConflictError ? error.conflict : undefined;
+			const holder = conflict?.holder;
+			if ( conflict?.canChangeSitePort && connector.capabilities.localMachine && openSettings ) {
+				const { port, suggestedPort } = conflict;
+				const title = holder
+					? sprintf(
+							/* translators: 1: app name, 2: port number. */ __( '%1$s is using port %2$d' ),
+							holder.name,
+							port
+					  )
+					: sprintf( /* translators: %d: port number. */ __( 'Port %d is in use' ), port );
+				toast.error( title, {
+					id: `start-${ id }`,
+					durationMs: 0,
+					action: {
+						label: __( 'Change port…' ),
+						onClick: () =>
+							openSettings( 'site', id, 'site-port', { portRecovery: suggestedPort ?? true } ),
+					},
+				} );
+				return;
+			}
+			if ( holder && connector.closePortHolder ) {
+				const { port } = conflict;
+				const title = holder.isStudioSite
+					? __( 'Another site is blocking startup' )
+					: /* translators: 1: app name, 2: port number. */
+					  sprintf( __( '%1$s is using port %2$d' ), holder.name, port );
+				toast.error( title, {
+					id: `start-${ id }`,
+					durationMs: 0,
+					action: {
+						label: holder.isStudioSite ? __( 'Try again' ) : __( 'Close and retry' ),
+						onClick: async () => {
+							await connector.closePortHolder?.( port, holder.pid );
+							retry.current?.( id );
+						},
+					},
+				} );
+				return;
+			}
+			toast.error( __( 'Failed to start site' ), {
 				id: `start-${ id }`,
-				description,
+				description: getErrorMessage( error ),
 				action: openStudioLogsAction( connector ),
 			} );
 		},
 	} );
+	useEffect( () => {
+		retry.current = mutation.mutate;
+	} );
+	return mutation;
 }
 
 // A click can arrive before the start command has claimed the site. Wait for
@@ -264,14 +330,30 @@ export function useStopSite() {
 			await waitForStartToAcceptStop( queryClient, id );
 			await showSite( queryClient, await connector.stopSite( id ) );
 			dismissToast( `stop-${ id }` );
+			dismissToast( `busy-${ id }` );
 			if ( ! isSiteRestarting( queryClient, id ) )
 				updateResponsivePreview( id, { enabled: false } );
 		},
-		onError: ( _error, id ) => {
-			const { title, description } = getBusyNotice( queryClient, id, __( 'Failed to stop site' ) );
-			toast.error( title, { id: `stop-${ id }`, description } );
+		onError: ( error, id ) => {
+			if (
+				showBusyNotice( queryClient, id, __( 'Try stopping the site again when this finishes.' ) )
+			)
+				return;
+			toast.error( __( 'Failed to stop site' ), {
+				id: `stop-${ id }`,
+				description: getErrorMessage( error ),
+			} );
 		},
 	} );
+}
+
+export function useStopSiteAction() {
+	const { mutate } = useStopSite();
+	const closeSitePanel = useContext( CloseSitePanelContext );
+	return ( siteId: string ) => {
+		closeSitePanel?.( siteId );
+		mutate( siteId );
+	};
 }
 
 function latestSiteStop( queryClient: QueryClient, siteId: string ) {
@@ -310,6 +392,7 @@ interface UpdateSiteInput {
 	// Provided only when the user switched WP version; undefined means the
 	// site stays on its current auto-updating track.
 	wpVersion?: string;
+	port?: number;
 }
 
 // Spaced values (1000, 2000, …), the convention of this stored field.
@@ -352,8 +435,12 @@ export function useUpdateSite() {
 	return useMutation( {
 		// The refetch is awaited so the settings form, which re-seeds from the
 		// list once the save settles, never re-seeds from the pre-save site.
-		mutationFn: async ( { site, wpVersion }: UpdateSiteInput ) => {
-			await connector.updateSite( site, wpVersion );
+		mutationFn: async ( { site, wpVersion, port }: UpdateSiteInput ) => {
+			if ( port === undefined ) {
+				await connector.updateSite( site, wpVersion );
+			} else {
+				await connector.updateSite( site, wpVersion, port );
+			}
 			await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 		},
 		onSuccess: ( _data, { site, wpVersion } ) => {
@@ -415,29 +502,23 @@ function isSiteMutating(
  * that's a beat behind costs nothing — unlike using it to *decide*, which would
  * silently swallow the action.
  */
-function getBusyNotice(
-	queryClient: QueryClient,
-	siteId: string,
-	fallback: string,
-	description?: string
-) {
+function showBusyNotice( queryClient: QueryClient, siteId: string, description: string ) {
 	const sites = queryClient.getQueryData< SiteDetails[] >( SITES_QUERY_KEY );
-	const operation = sites?.find( ( site ) => site.id === siteId )?.operation?.kind;
-	return operation
-		? {
-				title: __( 'Site is busy' ),
-				description: [
-					sprintf(
-						/* translators: %s: an operation already running, e.g. "a settings change". */
-						__( 'Wait for %s to finish, then try again.' ),
-						getSiteOperationNoun( operation )
-					),
-					description,
-				]
-					.filter( Boolean )
-					.join( '\n\n' ),
-		  }
-		: { title: fallback, description };
+	const site = sites?.find( ( item ) => item.id === siteId );
+	if ( ! site?.operation ) return false;
+	/* translators: 1: site name, 2: operation in progress, e.g. “Importing”. */
+	toast.info(
+		sprintf(
+			__( '%1$s: %2$s' ),
+			getSiteDisplayName( site.name ),
+			getSiteOperationLabel( site.operation.kind )
+		),
+		{
+			id: `busy-${ siteId }`,
+			description,
+		}
+	);
+	return true;
 }
 
 export function useIsSiteStarting( siteId: string | undefined ): boolean {
@@ -463,6 +544,15 @@ export function useSiteOperation( site: SiteDetails | undefined ): SiteOperation
 }
 
 /**
+ * Whether a pull left the site partly written: one is running or was interrupted (`pulling`), or the
+ * last one failed. `studio site start` refuses such a site until a pull finishes it, so nothing here
+ * should offer or attempt a start.
+ */
+export function isSiteIncomplete( site: Pick< SiteDetails, 'status' > | undefined ): boolean {
+	return site?.status === 'pulling' || site?.status === 'pull-failed';
+}
+
+/**
  * Whether the site is mid-transition and its actions should be disabled. Folds
  * this client's in-flight start/stop — which lands before the CLI writes its
  * operation — into the CLI's authoritative view.
@@ -471,7 +561,7 @@ export function useIsSiteBusy( site: SiteDetails | undefined ): boolean {
 	const isStarting = useIsSiteStarting( site?.id );
 	const isStopping = useIsSiteStopping( site?.id );
 	const operation = useSiteOperation( site );
-	const isRestarting = useIsSiteRestarting( site?.id );
+	const isRestarting = useIsSiteRestarting( site );
 	return isStarting || isStopping || isRestarting || operation !== null;
 }
 
@@ -578,7 +668,7 @@ export function useAutoStartSites(): void {
 			.fetchQuery( { queryKey: SITES_QUERY_KEY, queryFn: () => connector.getSites() } )
 			.then( ( sites ) => {
 				for ( const site of sites ) {
-					if ( site.autoStart && ! site.running ) {
+					if ( site.autoStart && ! site.running && ! isSiteIncomplete( site ) ) {
 						startSite( site.id );
 					}
 				}

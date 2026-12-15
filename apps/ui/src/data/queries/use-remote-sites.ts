@@ -15,6 +15,7 @@ import {
 	REMOTE_SITES_QUERY_KEY,
 } from '@/data/queries/user-scoped-query-keys';
 import type { Connector, RemoteSiteConnection } from '@/data/core';
+import type { AccountSite } from '@studio/common/lib/remote-sites';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 
 export const remoteSitesQueryKey = ( provider: SitesProviderId, localSiteId?: string ) =>
@@ -28,15 +29,18 @@ export const publishTargetQueryKey = ( siteId: string ) => [ 'publish-target', s
 export const remotePublishTargetKey = ( provider: SitesProviderId, id: string | number ) =>
 	`${ provider }:site:${ id }`;
 
-function accountSitesQuery< Id extends SitesProviderId >( connector: Connector, provider: Id ) {
+export function accountSitesQuery< Id extends SitesProviderId >(
+	connector: Connector,
+	provider: Id
+) {
 	return {
 		queryKey: accountSitesQueryKey( provider ),
-		queryFn: async () => ( await connector.listAccountSites( provider ) ) as ProviderSites[ Id ][],
+		queryFn: async () => ( await connector.listAccountSites( provider ) ) as AccountSite< Id >[],
 		staleTime: 5 * 60 * 1000,
 	};
 }
 
-function allRemoteConnectionsQuery( connector: Connector, provider: SitesProviderId ) {
+export function allRemoteConnectionsQuery( connector: Connector, provider: SitesProviderId ) {
 	return {
 		queryKey: remoteSitesQueryKey( provider ),
 		queryFn: () => connector.getRemoteSites( provider ),
@@ -75,11 +79,19 @@ function isConnected(
 	return provider === 'wpcom' ? signedIn : settings?.accounts[ provider ].connected;
 }
 
+export function connectedHostingProviders(
+	providers: SitesProviderId[],
+	signedIn: boolean,
+	settings: AiSettings | undefined
+) {
+	return providers.filter( ( id ) => isConnected( id, signedIn, settings ) );
+}
+
 export function useConnectedHostingProviders( providers: SitesProviderId[] ) {
 	const auth = useAuthUser();
 	const settings = useAiSettings();
 	return {
-		connected: providers.filter( ( id ) => isConnected( id, !! auth.data, settings.data ) ),
+		connected: connectedHostingProviders( providers, !! auth.data, settings.data ),
 		isPending: providers.some( ( id ) => ( id === 'wpcom' ? auth.isPending : settings.isPending ) ),
 	};
 }
@@ -88,21 +100,6 @@ function useProviderConnected( provider: SitesProviderId ): boolean | undefined 
 	const { data: authUser, isSuccess } = useAuthUser();
 	const settings = useAiSettings();
 	return isConnected( provider, isSuccess ? !! authUser : undefined, settings.data );
-}
-
-// The local site's connections to the provider's sites. The connector answers for any provider;
-// what it returns is the provider's own sites.
-export function useRemoteSites< Id extends SitesProviderId >(
-	provider: Id,
-	localSiteId: string | undefined
-) {
-	const connector = useConnector();
-	return useQuery( {
-		queryKey: remoteSitesQueryKey( provider, localSiteId ?? '' ),
-		queryFn: async () =>
-			( await connector.getRemoteSites( provider, localSiteId! ) ) as RemoteSiteConnection< Id >[],
-		enabled: !! localSiteId,
-	} );
 }
 
 // Every site the provider's account can connect a local site to.

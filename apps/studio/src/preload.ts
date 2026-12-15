@@ -25,8 +25,8 @@ const api: IpcApi = {
 	copySite: ( sourceSiteId, newSiteId, siteName ) =>
 		ipcRendererInvoke( 'copySite', sourceSiteId, newSiteId, siteName ),
 	createSite: ( path, config ) => ipcRendererInvoke( 'createSite', path, config ),
-	updateSite: ( updatedSite, wpVersion ) =>
-		ipcRendererInvoke( 'updateSite', updatedSite, wpVersion ),
+	updateSite: ( updatedSite, wpVersion, port ) =>
+		ipcRendererInvoke( 'updateSite', updatedSite, wpVersion, port ),
 	authenticate: ( isSignup, source, analytics ) =>
 		ipcRendererInvoke( 'authenticate', isSignup, source, analytics ),
 	exportSite: ( site, destinationPath, options ) =>
@@ -45,6 +45,14 @@ const api: IpcApi = {
 	getSiteDetails: () => ipcRendererInvoke( 'getSiteDetails' ),
 	setSiteFrontendAdminBar: ( siteId, hidden ) =>
 		ipcRendererInvoke( 'setSiteFrontendAdminBar', siteId, hidden ),
+	getCheckpoints: ( siteId ) => ipcRendererInvoke( 'getCheckpoints', siteId ),
+	createCheckpoint: ( siteId, name ) => ipcRendererInvoke( 'createCheckpoint', siteId, name ),
+	restoreCheckpoint: ( siteId, checkpointId ) =>
+		ipcRendererInvoke( 'restoreCheckpoint', siteId, checkpointId ),
+	deleteCheckpoint: ( siteId, checkpointId ) =>
+		ipcRendererInvoke( 'deleteCheckpoint', siteId, checkpointId ),
+	deleteAllCheckpoints: ( siteId ) => ipcRendererInvoke( 'deleteAllCheckpoints', siteId ),
+	getCheckpointStorage: ( siteId ) => ipcRendererInvoke( 'getCheckpointStorage', siteId ),
 	openSiteURL: ( id, relativeURL = '', { autoLogin = true } = {} ) =>
 		ipcRendererSend( 'openSiteURL', id, relativeURL, { autoLogin } ),
 	openURL: ( url ) => ipcRendererSend( 'openURL', url ),
@@ -55,6 +63,7 @@ const api: IpcApi = {
 	showSaveAsDialog: ( options ) => ipcRendererInvoke( 'showSaveAsDialog', options ),
 	startServer: ( id ) => ipcRendererInvoke( 'startServer', id ),
 	stopServer: ( id ) => ipcRendererInvoke( 'stopServer', id ),
+	closePortHolder: ( port, pid ) => ipcRendererInvoke( 'closePortHolder', port, pid ),
 	copyText: ( text ) => ipcRendererInvoke( 'copyText', text ),
 	getAppGlobals: () => ipcRendererInvoke( 'getAppGlobals' ),
 	getAppUpdateStatus: () => ipcRendererInvoke( 'getAppUpdateStatus' ),
@@ -102,11 +111,17 @@ const api: IpcApi = {
 	getAbsolutePathFromSite: ( siteId, relativePath ) =>
 		ipcRendererInvoke( 'getAbsolutePathFromSite', siteId, relativePath ),
 	getSiteVisibility: ( provider, id ) => ipcRendererInvoke( 'getSiteVisibility', provider, id ),
+	connectLiveSite: ( remoteSite ) => ipcRendererInvoke( 'connectLiveSite', remoteSite ),
 	setSiteVisibility: ( provider, id, value ) =>
 		ipcRendererInvoke( 'setSiteVisibility', provider, id, value ),
 	getRemoteSites: ( provider, localSiteId ) =>
 		ipcRendererInvoke( 'getRemoteSites', provider, localSiteId ),
 	listAccountSites: ( provider ) => ipcRendererInvoke( 'listAccountSites', provider ),
+	activateRemoteSite: ( provider, id, step ) =>
+		ipcRendererInvoke( 'activateRemoteSite', provider, id, step ),
+	addRemoteSite: ( provider, site ) => ipcRendererInvoke( 'addRemoteSite', provider, site ),
+	removeRemoteSite: ( provider, remoteSiteId ) =>
+		ipcRendererInvoke( 'removeRemoteSite', provider, remoteSiteId ),
 	connectRemoteSite: ( provider, localSiteId, site ) =>
 		ipcRendererInvoke( 'connectRemoteSite', provider, localSiteId, site ),
 	resolveRemoteSite: ( provider, input ) =>
@@ -132,6 +147,8 @@ const api: IpcApi = {
 	getDirectorySize: ( id, subdir ) => ipcRendererInvoke( 'getDirectorySize', id, subdir ),
 	getFileSize: ( id, filePath ) => ipcRendererInvoke( 'getFileSize', id, filePath ),
 	getPathForFile: ( file ) => webUtils.getPathForFile( file ),
+	saveUploadedFile: ( name, data ) => ipcRendererInvoke( 'saveUploadedFile', name, data ),
+	downloadChatImage: ( url ) => ipcRendererInvoke( 'downloadChatImage', url ),
 	readLocalMediaFile: ( path ) => ipcRendererInvoke( 'readLocalMediaFile', path ),
 	openWebviewDevTools: ( webContentsId ) =>
 		ipcRendererInvoke( 'openWebviewDevTools', webContentsId ),
@@ -204,9 +221,13 @@ const api: IpcApi = {
 	cancelAiSessionMessageSearch: ( requestId ) =>
 		ipcRendererInvoke( 'cancelAiSessionMessageSearch', requestId ),
 	loadAiSession: ( sessionIdOrPrefix ) => ipcRendererInvoke( 'loadAiSession', sessionIdOrPrefix ),
+	listAiSessionQueues: () => ipcRendererInvoke( 'listAiSessionQueues' ),
+	saveAiSessionQueue: ( sessionId, queue ) =>
+		ipcRendererInvoke( 'saveAiSessionQueue', sessionId, queue ),
 	branchAiSession: ( sessionId, entryId ) =>
 		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
-	createAiSession: ( siteId ) => ipcRendererInvoke( 'createAiSession', siteId ),
+	createAiSession: ( siteId, remoteSite ) =>
+		ipcRendererInvoke( 'createAiSession', siteId, remoteSite ),
 	updateAiSessionMetadata: ( sessionIdOrPrefix, patch ) =>
 		ipcRendererInvoke( 'updateAiSessionMetadata', sessionIdOrPrefix, patch ),
 	continueAiSession: ( sessionId, prompt, options ) =>
@@ -214,12 +235,10 @@ const api: IpcApi = {
 	listActiveAiAgentRuns: () => ipcRendererInvoke( 'listActiveAiAgentRuns' ),
 	setAiSessionModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionModel', sessionId, model ),
-	setAiSessionProvider: ( sessionId, provider, model ) =>
-		ipcRendererInvoke( 'setAiSessionProvider', sessionId, provider, model ),
+	setAiSessionProvider: ( sessionId, provider, model, thinking ) =>
+		ipcRendererInvoke( 'setAiSessionProvider', sessionId, provider, model, thinking ),
 	setAiSessionThinking: ( sessionId, model, thinking ) =>
 		ipcRendererInvoke( 'setAiSessionThinking', sessionId, model, thinking ),
-	setAiSessionEnvironment: ( sessionId, environment ) =>
-		ipcRendererInvoke( 'setAiSessionEnvironment', sessionId, environment ),
 	steerAiAgentRun: ( ...args ) => ipcRendererInvoke( 'steerAiAgentRun', ...args ),
 	interruptAiAgentRun: ( runId ) => ipcRendererInvoke( 'interruptAiAgentRun', runId ),
 	answerAiAgentQuestion: ( runId, answers ) =>

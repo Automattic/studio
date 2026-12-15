@@ -5,13 +5,13 @@ import { __ } from '@wordpress/i18n';
 import { isValidElement, memo, useMemo } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useConnector } from '@/data/core';
 import { CopyButton } from '@/features/chats/copy-button';
 import { ToolLink } from '@/features/chats/tool-link';
 import { CODE_TEXT_ATTRIBUTE } from '@/features/chats/use-text-context-menu';
 import { closeOpenMarkdown, splitMarkdownBlocks } from './blocks';
+import { ChatLink } from './chat-link';
 import styles from './style.module.css';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { Components } from 'react-markdown';
 
 function extractText( node: ReactNode ): string {
@@ -94,6 +94,24 @@ const baseComponents: Components = {
 	pre: ( { children } ) => <MarkdownCodeBlock>{ children }</MarkdownCodeBlock>,
 };
 
+const components: Components = {
+	...baseComponents,
+	a: ( { children, href } ) => {
+		if ( href === DESIGN_SYSTEM_PREVIEW_PATH ) {
+			return (
+				<ToolLink
+					icon={ <DesignSystemIcon aria-hidden="true" /> }
+					aria-label={ __( 'Open Design System' ) }
+					path={ DESIGN_SYSTEM_PREVIEW_PATH }
+				>
+					{ __( 'Design System' ) }
+				</ToolLink>
+			);
+		}
+		return <ChatLink href={ href }>{ children }</ChatLink>;
+	},
+};
+
 const remarkPlugins = [ remarkGfm ];
 
 function transformChatUrl( url: string ) {
@@ -126,47 +144,6 @@ export const Markdown = memo( function Markdown( {
 	children: string;
 	streaming?: boolean;
 } ) {
-	const connector = useConnector();
-
-	const components = useMemo< Components >( () => {
-		return {
-			...baseComponents,
-			// Electron swallows plain `target="_blank"` navigations — route clicks
-			// through the connector so links open in the system browser.
-			a: ( { children: linkChildren, href } ) => {
-				if ( href === DESIGN_SYSTEM_PREVIEW_PATH ) {
-					return (
-						<ToolLink
-							icon={ <DesignSystemIcon aria-hidden="true" /> }
-							aria-label={ __( 'Open Design System' ) }
-							path={ DESIGN_SYSTEM_PREVIEW_PATH }
-						>
-							{ __( 'Design System' ) }
-						</ToolLink>
-					);
-				}
-				const handleClick = ( event: MouseEvent< HTMLAnchorElement > ) => {
-					if ( ! href ) {
-						return;
-					}
-					event.preventDefault();
-					void connector.openExternalUrl( href );
-				};
-				return (
-					<a
-						className={ styles.a }
-						href={ href }
-						onClick={ handleClick }
-						target="_blank"
-						rel="noreferrer noopener"
-					>
-						{ linkChildren }
-					</a>
-				);
-			},
-		};
-	}, [ connector ] );
-
 	const blocks = splitMarkdownBlocks( children );
 	return (
 		<div className={ styles.root }>

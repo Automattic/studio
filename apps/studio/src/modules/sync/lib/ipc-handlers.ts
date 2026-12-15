@@ -4,11 +4,15 @@ import {
 	forgetRemoteSite,
 	getRemoteSites as readRemoteSites,
 	connectPublishingSite,
+	removeRemoteSite as forgetSavedRemoteSite,
+	saveRemoteSite,
 	type RemoteSiteConnection,
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
+import { connectLiveSite as openLiveConnection } from '@studio/common/sites/live-connection';
 import { getSitePublishStatus as getPublishStatus } from '@studio/common/sites/publish-status';
 import {
+	activateRemoteSite as activateProviderSite,
 	getSiteCreationVisibility as readCreationVisibility,
 	getSiteVisibility as readVisibility,
 	setSiteVisibility as writeVisibility,
@@ -31,6 +35,7 @@ import {
 	SiteVisibility,
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
+import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
 const syncRunner = createSyncRunner( executeCliCommand );
@@ -66,6 +71,15 @@ export async function listAccountSites(
 	return listProviderAccountSites( getProviderServices( parseProvider( provider ) ) );
 }
 
+export async function activateRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number,
+	step: unknown
+) {
+	return activateProviderSite( getProviderServices( parseProvider( provider ) ), id, step );
+}
+
 export async function connectRemoteSite(
 	_event: IpcMainInvokeEvent,
 	provider: string,
@@ -73,6 +87,22 @@ export async function connectRemoteSite(
 	site: ProviderSites[ SitesProviderId ]
 ): Promise< void > {
 	await connectPublishingSite( parseProvider( provider ), localSiteId, site );
+}
+
+export async function addRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	site: ProviderSites[ SitesProviderId ]
+): Promise< void > {
+	await saveRemoteSite( parseProvider( provider ), site );
+}
+
+export async function removeRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	remoteSiteId: string | number
+): Promise< void > {
+	await forgetSavedRemoteSite( parseProvider( provider ), remoteSiteId );
 }
 
 export async function resolveRemoteSite(
@@ -230,6 +260,13 @@ export function getSitePublishStatus(
 	provider: SitesProviderId = 'wpcom'
 ) {
 	return getPublishStatus( executeCliCommand, siteId, remoteSiteId, provider );
+}
+
+// Opens a live site's connection before a chat's next turn, which then starts without signing in.
+export function connectLiveSite( _event: IpcMainInvokeEvent, remoteSite: string ) {
+	return openLiveConnection( executeCliCommand, remoteSite, () =>
+		sendIpcEventToRenderer( 'live-site-connecting', { remoteSite } )
+	);
 }
 
 export function getSiteVisibility(

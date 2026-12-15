@@ -1,14 +1,16 @@
+import { AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import { Badge, Button } from '@studio/ds';
 import { PlugIcon } from '@studio/ds/icons';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useAgentApps, useConnectAgentApp } from '@/data/queries/use-agent-apps';
-import { getAgentAppConnectionName, getAgentAppDescription } from '@/data/settings-sections';
+import { getAgentAppDescription } from '@/data/settings-sections';
 import { AppIcon } from '@/features/sites';
 import { SettingsGroup, SettingsRow } from './rows';
 import styles from './style.module.css';
 import type { AgentApp } from '@/data/core';
 
 function AgentAppRow( { app }: { app: AgentApp } ) {
+	const appName = AGENT_APP_NAMES[ app.id ];
 	const connect = useConnectAgentApp();
 	const connected = app.installed && app.connected;
 	const isUpdate = !! app.updateStatus;
@@ -28,11 +30,13 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 		if ( canRetry ) {
 			return __( 'Retry' );
 		}
-		return isUpdate ? __( 'Update' ) : __( 'Install' );
+		if ( isUpdate ) return __( 'Update' );
+		// translators: %s is the name of an agent app, such as Claude Code.
+		return sprintf( __( 'Add to %s' ), appName );
 	};
 	return (
 		<SettingsRow
-			title={ getAgentAppConnectionName( app.id ) }
+			title={ appName }
 			settingId={ `agent-app-${ app.id }` }
 			badge={
 				connected ? (
@@ -83,7 +87,7 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 export function AgentAppsSection() {
 	const apps = useAgentApps();
 	return (
-		<SettingsGroup>
+		<SettingsGroup settingId="external-ai-apps" title={ __( 'Agent apps' ) }>
 			{ apps.isPending ? <SettingsRow title={ __( 'Loading apps…' ) } /> : null }
 			{ apps.isError ? (
 				<SettingsRow title={ __( 'Couldn’t load apps.' ) }>

@@ -57,6 +57,7 @@ type PrepareComposerAttachmentsOptions = {
 	resolveFilePath: ( file: File ) => string | Promise< string >;
 	messages: ComposerAttachmentMessages;
 	existingAttachments?: ComposerAttachment[];
+	signal?: AbortSignal;
 };
 
 export function toComposerSendAttachments(
@@ -92,32 +93,42 @@ function newAttachmentId(): string {
 
 function readBlobWithFileReader(
 	blob: Blob,
-	method: 'readAsDataURL' | 'readAsText'
+	method: 'readAsDataURL' | 'readAsText',
+	signal?: AbortSignal
 ): Promise< string > {
 	return new Promise( ( resolve, reject ) => {
+		signal?.throwIfAborted();
 		const reader = new FileReader();
+		const onAbort = () => {
+			reject( signal?.reason );
+			reader.abort();
+		};
+		const cleanup = () => signal?.removeEventListener( 'abort', onAbort );
+		reader.onabort = () => reject( new DOMException( 'File read canceled.', 'AbortError' ) );
 		reader.onerror = () => reject( reader.error ?? new Error( 'Failed to read file.' ) );
 		reader.onload = () => resolve( typeof reader.result === 'string' ? reader.result : '' );
+		reader.onloadend = cleanup;
 		reader[ method ]( blob );
+		signal?.addEventListener( 'abort', onAbort, { once: true } );
 	} );
 }
 
-function readFileAsDataUrl( file: File ): Promise< string > {
-	return readBlobWithFileReader( file, 'readAsDataURL' );
+function readFileAsDataUrl( file: File, signal?: AbortSignal ): Promise< string > {
+	return readBlobWithFileReader( file, 'readAsDataURL', signal );
 }
 
 export function readBlobAsDataUrl( blob: Blob ): Promise< string > {
 	return readBlobWithFileReader( blob, 'readAsDataURL' );
 }
 
-async function readBlobTextPreview( blob: Blob ): Promise< string > {
-	const text = await readBlobWithFileReader( blob, 'readAsText' );
+async function readBlobTextPreview( blob: Blob, signal?: AbortSignal ): Promise< string > {
+	const text = await readBlobWithFileReader( blob, 'readAsText', signal );
 	// The preview slice may cut through the final multibyte character.
 	return text.replace( /\uFFFD$/, '' );
 }
 
-async function readFileAsBase64( file: File ): Promise< string > {
-	const dataUrl = await readFileAsDataUrl( file );
+async function readFileAsBase64( file: File, signal?: AbortSignal ): Promise< string > {
+	const dataUrl = await readFileAsDataUrl( file, signal );
 	const comma = dataUrl.indexOf( ',' );
 	return comma >= 0 ? dataUrl.slice( comma + 1 ) : dataUrl;
 }
@@ -176,13 +187,16 @@ function isTextPreviewableFile( file: File ): boolean {
 	);
 }
 
-async function buildFilePreview( file: File ): Promise< ComposerFilePreview | undefined > {
+async function buildFilePreview(
+	file: File,
+	signal?: AbortSignal
+): Promise< ComposerFilePreview | undefined > {
 	if ( file.type.startsWith( 'image/' ) ) {
 		if ( file.size > COMPOSER_FILE_IMAGE_PREVIEW_MAX_BYTES ) {
 			return undefined;
 		}
 		try {
-			return { kind: 'image', dataUrl: await readFileAsDataUrl( file ) };
+			return { kind: 'image', dataUrl: await readFileAsDataUrl( file, signal ) };
 		} catch {
 			return undefined;
 		}
@@ -194,7 +208,7 @@ async function buildFilePreview( file: File ): Promise< ComposerFilePreview | un
 
 	try {
 		const text = (
-			await readBlobTextPreview( file.slice( 0, COMPOSER_FILE_TEXT_PREVIEW_MAX_BYTES ) )
+			await readBlobTextPreview( file.slice( 0, COMPOSER_FILE_TEXT_PREVIEW_MAX_BYTES ), signal )
 		).trim();
 		return text ? { kind: 'text', text } : undefined;
 	} catch {
@@ -228,6 +242,21 @@ export function getComposerClipboardFiles( dataTransfer: DataTransfer ): File[] 
 		.map( ( item ) => item.getAsFile() )
 		.filter( ( file ): file is File => file !== null )
 		.map( normalizePastedFile );
+}
+
+const COMPOSER_PASTED_TEXT_MAX_CHARS = 3_000;
+const COMPOSER_PASTED_TEXT_MAX_LINES = 30;
+
+// Text this long would flood the draft and the conversation, so it is attached as a file.
+export function getLargePastedTextFile( dataTransfer: DataTransfer ): File | null {
+	const text = dataTransfer.getData?.( 'text/plain' ) ?? '';
+	if (
+		text.length <= COMPOSER_PASTED_TEXT_MAX_CHARS &&
+		text.split( '\n' ).length <= COMPOSER_PASTED_TEXT_MAX_LINES
+	) {
+		return null;
+	}
+	return new File( [ text ], 'pasted-text.txt', { type: 'text/plain' } );
 }
 
 /**
@@ -283,13 +312,14 @@ function getAttachmentStats( attachments: ComposerAttachment[] ): {
 
 export async function prepareComposerAttachments(
 	incoming: File[],
-	{ resolveFilePath, messages, existingAttachments = [] }: PrepareComposerAttachmentsOptions
+	{ resolveFilePath, messages, existingAttachments = [], signal }: PrepareComposerAttachmentsOptions
 ): Promise< { attachments: ComposerAttachment[]; error: string | null; errors: string[] } > {
 	const attachments: ComposerAttachment[] = [];
 	const errors: string[] = [];
 	let { imageCount, fileCount, imageBytes } = getAttachmentStats( existingAttachments );
 
 	for ( const file of incoming ) {
+		signal?.throwIfAborted();
 		if ( isStudioChatImageMimeType( file.type ) ) {
 			if ( file.size > STUDIO_CHAT_MAX_IMAGE_BYTES ) {
 				addUniqueError( errors, messages.imageTooLarge );
@@ -304,7 +334,7 @@ export async function prepareComposerAttachments(
 				continue;
 			}
 			try {
-				const dataBase64 = await readFileAsBase64( file );
+				const dataBase64 = await readFileAsBase64( file, signal );
 				attachments.push( {
 					id: newAttachmentId(),
 					kind: 'image',
@@ -344,7 +374,7 @@ export async function prepareComposerAttachments(
 			path,
 			mimeType: file.type || undefined,
 			size: file.size,
-			preview: await buildFilePreview( file ),
+			preview: await buildFilePreview( file, signal ),
 		} );
 		fileCount++;
 	}

@@ -76,6 +76,7 @@ it.each(
 			arch: process.arch,
 			app_version: 'test',
 			is_a11n: 'false',
+			is_test: 'true',
 			channel: 'studio-ui',
 			ui_version: 'v2',
 			success: String( success ),

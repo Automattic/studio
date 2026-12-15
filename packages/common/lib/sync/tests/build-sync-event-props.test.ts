@@ -87,4 +87,15 @@ describe( 'buildSyncEventProps', () => {
 			} );
 		}
 	);
+
+	it( "adds a WordPress.com site's blog_id, and none for another provider", () => {
+		const site = { id: 42, isPressable: false };
+		expect( buildSyncEventProps( { startedAt: Date.now(), site } ) ).toMatchObject( {
+			sync_type: 'wpcom',
+			blog_id: 42,
+		} );
+		expect(
+			buildSyncEventProps( { startedAt: Date.now(), provider: 'ssh', site } )
+		).not.toHaveProperty( 'blog_id' );
+	} );
 } );

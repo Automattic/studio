@@ -1,0 +1,23 @@
+.card {
+	margin-block: var( --space-1 );
+}
+
+.card[data-state='inactive'] {
+	color: var( --muted-foreground );
+}
+
+.details {
+	display: grid;
+	gap: var( --space-0_5 );
+	margin: 0;
+	padding: 0;
+	padding-inline-start: var( --space-4 );
+	list-style: disc;
+	overflow-wrap: anywhere;
+}
+
+.answer {
+	align-items: center;
+	gap: var( --space-1 );
+	color: var( --muted-foreground );
+}

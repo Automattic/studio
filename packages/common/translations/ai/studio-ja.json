@@ -1,6 +1,12 @@
 {
+	" Selected site: %1$s (%2$s)": [
+		" 選択されたサイト: %1$s (%2$s)"
+	],
 	"%1$dh %2$dm": [
 		"%1$d時間%2$d分"
+	],
+	"%1$s can’t be added this way: %2$s.": [
+		"%1$s はこの方法では追加できません: %2$s。"
 	],
 	"%1$s couldn’t install the WordPress Studio plugin: %2$s": [
 		"%1$s は WordPress Studio プラグインをインストールできませんでした: %2$s"
@@ -8,38 +14,95 @@
 	"%1$s couldn’t update the WordPress Studio plugin: %2$s": [
 		"%1$s は WordPress Studio プラグインを更新できませんでした: %2$s"
 	],
+	"%1$s is now the primary domain of %2$s.": [
+		"%1$s が %2$s のプライマリドメインになりました。"
+	],
+	"%1$s is outside the site’s folder (%2$s) and the drafts folder (%3$s).": [
+		"%1$s は、サイトのフォルダー (%2$s) と下書きフォルダー (%3$s) の外にあります。"
+	],
+	"%1$s is using port %2$d": [
+		"%1$s がポート%2$dを使用しています"
+	],
+	"%1$s isn’t available (%2$s).": [
+		"%1$s は利用できません (%2$s)。"
+	],
+	"%1$s the first year, then %2$s a year": [
+		"初年度 %1$s、以降は年額 %2$s"
+	],
+	"%1$s uses the nameservers %2$s, so these records take effect only once it uses WordPress.com’s: `studio domain nameservers %1$s --wpcom`.": [
+		"%1$s はネームサーバー %2$s を使用しているため、これらのレコードは WordPress.com のネームサーバーに切り替えるまで有効になりません: `studio domain nameservers %1$s --wpcom`。"
+	],
+	"%1$s · %2$s": [
+		"%1$s · %2$s"
+	],
 	"%1$s, %2$s, and %3$s": [
 		"%1$s、%2$s、%3$s"
+	],
+	"%3$s has no %1$s record named %2$s.": [
+		"%3$s には %2$s という名前の %1$s レコードがありません。"
 	],
 	"%d B": [
 		"%d B"
 	],
-	"%s (optional):": [
-		"%s (任意):"
-	],
 	"%s KB": [
 		"%s KB"
 	],
-	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
-		"%s が SSH 鍵を受け付けませんでした。Studio はプロンプトなしで接続します。パスフレーズで保護された鍵を ssh-agent に読み込んだ状態で、ターミナルで `ssh %s` がパスワード入力なしで動作する必要があります。"
+	"%s a year": [
+		"年額 %s"
 	],
-	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
-		"%s の更新に予想以上の時間がかかっていますが、更新はまだ実行中の可能性があります。再度プッシュする前にライブサイトを確認してください。"
+	"%s can’t be registered.": [
+		"%s は登録できません。"
+	],
+	"%s can’t be transferred.": [
+		"%s は移管できません。"
+	],
+	"%s credit": [
+		"%sクレジット"
+	],
+	"%s is already registered. How do you want to add it?": [
+		"%s はすでに登録されています。どの方法で追加しますか ?"
+	],
+	"%s is already registered. Transfer it to WordPress.com (--transfer), or connect it to the site and keep it at its registrar (--connect).": [
+		"%s はすでに登録されています。WordPress.com に移管するか (--transfer)、レジストラはそのままでサイトに接続してください (--connect)。"
+	],
+	"%s is part of WordPress itself or its config, which Studio doesn’t change on a live site: WordPress updates replace these files.": [
+		"%s は WordPress 本体またはその設定の一部であり、Studio はライブサイト上では変更しません。これらのファイルは WordPress の更新時に置き換えられます。"
+	],
+	"%s is registered elsewhere and can’t be transferred to WordPress.com. Set its DNS at its registrar.": [
+		"%s は他社で登録されており、WordPress.com に移管できません。レジストラで DNS を設定してください。"
+	],
+	"%s isn’t hosted by WordPress.com. Once you own the domain, point it at the site’s host with `studio domain dns` or `studio domain nameservers`.": [
+		"%s は WordPress.com でホストされていません。ドメインを取得したら、`studio domain dns` または `studio domain nameservers` でサイトのホストに向けてください。"
+	],
+	"%s isn’t hosted by WordPress.com: its host sets its primary domain. Point the domain at it with `studio domain dns` or `studio domain nameservers`.": [
+		"%s は WordPress.com でホストされていないため、プライマリドメインはホスティングサービス側で設定します。`studio domain dns` または `studio domain nameservers` でドメインをサイトに向けてください。"
 	],
 	"%s isn’t installed on this computer.": [
 		"%s はこのコンピューターにインストールされていません。"
 	],
+	"%s left": [
+		"残り%s"
+	],
 	"%s models": [
 		"%s のモデル"
 	],
-	"%s preview is ready": [
-		"%s のプレビューの準備ができました"
+	"%s on disk": [
+		"ディスク使用量: %s"
 	],
-	"%s sites can’t be pulled.": [
-		"%s のサイトはプルできません。"
+	"%s restored": [
+		"%s を復元しました"
 	],
 	"%s · Live site": [
 		"%s · ライブサイト"
+	],
+	"%s.": [
+		"%s。"
+	],
+	"(set by WordPress.com)": [
+		"(WordPress.com が設定)"
+	],
+	"/queue manage": [
+		"/queue 管理"
 	],
 	"30 GB of storage": [
 		"30 GB のストレージ"
@@ -47,32 +110,32 @@
 	"6 GB of storage": [
 		"6 GB のストレージ"
 	],
-	"A WordPress site on your own server.": [
-		"ご自身のサーバー上の WordPress サイト。"
+	"A checkpoint saves the site’s files and database, so you can restore them later.": [
+		"チェックポイントはサイトのファイルとデータベースを保存し、後で復元できるようにします。"
 	],
 	"A coding agent that runs in your terminal.": [
 		"ターミナルで動作するコーディングエージェント。"
 	],
-	"A host from your SSH config.": [
-		"SSH 設定のホスト。"
-	],
-	"A private key. Leave empty to use your SSH agent or config.": [
-		"秘密鍵。SSH エージェントまたは設定を使用する場合は空のままにします。"
-	],
-	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
-		"スキルは、サイトのフォルダー内の .agents/skills に SKILL.md ファイルを含むフォルダーです。リクエストが説明に一致すると、エージェントが読み込みます。"
-	],
-	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
-		"スキルは ~/.studio/skills 内の SKILL.md ファイルを含むフォルダーです。リクエストが説明に一致すると、エージェントが読み込みます。"
-	],
-	"A skill named “%s” already exists.": [
-		"「%s」という名前のスキルはすでに存在します。"
+	"A domain needs at least two nameservers.": [
+		"ドメインには2つ以上のネームサーバーが必要です。"
 	],
 	"A static copy of your pages.": [
 		"ページの静的コピー。"
 	],
+	"A supported WordPress.com plan is required.": [
+		"対応する WordPress.com プランが必要です。"
+	],
 	"AI apps": [
 		"AI アプリ"
+	],
+	"AI credits": [
+		"AI クレジット"
+	],
+	"AI credits added": [
+		"AI クレジットを追加しました"
+	],
+	"AI credits earned": [
+		"獲得した AI クレジット"
 	],
 	"AI providers": [
 		"AI プロバイダー"
@@ -80,11 +143,29 @@
 	"API key": [
 		"API キー"
 	],
+	"API key ending in %s": [
+		"末尾が %s の API キー"
+	],
 	"API key is required": [
 		"API キーは必須です"
 	],
+	"Accent color": [
+		"アクセントカラー"
+	],
+	"Activate": [
+		"有効化"
+	],
 	"Activate all plugins": [
 		"すべてのプラグインを有効化"
+	],
+	"Activate hosting features": [
+		"ホスティング機能を有効化"
+	],
+	"Activate hosting features for %s?": [
+		"%s のホスティング機能を有効化しますか ?"
+	],
+	"Activate on WordPress.com": [
+		"WordPress.com で有効化"
 	],
 	"Activate plugin": [
 		"プラグインを有効化"
@@ -92,20 +173,53 @@
 	"Activate theme": [
 		"テーマを有効化"
 	],
+	"Activating hosting features…": [
+		"ホスティング機能を有効化中…"
+	],
 	"Add SSH host": [
 		"SSH ホストを追加"
 	],
 	"Add SSH host…": [
 		"SSH ホストを追加…"
 	],
-	"Add a description so agents know when to use it.": [
-		"エージェントがいつ使用すればよいか分かるように説明を追加してください。"
+	"Add a DNS record, such as one a host asks for": [
+		"DNS レコードを追加 (ホスティングサービスから指定されたものなど)"
+	],
+	"Add a WordPress": [
+		"WordPress を追加"
 	],
 	"Add a domain": [
 		"ドメインを追加"
 	],
+	"Add a new site": [
+		"新しいサイトを追加"
+	],
+	"Add a payment method": [
+		"支払い方法を追加"
+	],
+	"Add models…": [
+		"モデルを追加…"
+	],
+	"Add site to %s": [
+		"%s にサイトを追加"
+	],
 	"Add skill": [
 		"スキルを追加"
+	],
+	"Add to queue": [
+		"キューに追加"
+	],
+	"Added %1$s to the cart of %2$s.": [
+		"%1$s を %2$s のカートに追加しました。"
+	],
+	"Added %s to your WordPress.com cart, as a domain on its own.": [
+		"%s を単独のドメインとして WordPress.com のカートに追加しました。"
+	],
+	"Adding %s to the cart…": [
+		"%s をカートに追加中…"
+	],
+	"Admin bar": [
+		"管理バー"
 	],
 	"Agent apps": [
 		"エージェントアプリ"
@@ -113,14 +227,26 @@
 	"Agents": [
 		"エージェント"
 	],
-	"Agents read this only when the instructions point to it.": [
-		"エージェントは手順で参照されている場合のみこれを読み込みます。"
+	"Allow multiple sites to stay expanded": [
+		"複数のサイトを展開したままにする"
 	],
-	"All models": [
-		"すべてのモデル"
+	"Annotate changes": [
+		"変更に注釈を付ける"
 	],
 	"Annotation tools": [
 		"注釈ツール"
+	],
+	"Annotations will be sent one at a time.": [
+		"注釈は1件ずつ送信されます。"
+	],
+	"Annotations will be sent together.": [
+		"注釈はまとめて送信されます。"
+	],
+	"Another WordPress Studio site": [
+		"別の WordPress Studio サイト"
+	],
+	"Another app": [
+		"別のアプリ"
 	],
 	"Another operation is in progress.": [
 		"別の操作が進行中です。"
@@ -134,20 +260,104 @@
 	"Appearance reset.": [
 		"外観をリセットしました。"
 	],
-	"At least one option (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
-		"少なくとも1つのオプション (--name、--domain、--https、--php、--wp、--file-access、--xdebug、--php-workers、--admin-username、--admin-password、--admin-email、--debug-log、--debug-display、--script-debug、--environment-type) が必要です。"
+	"Approve": [
+		"承認"
+	],
+	"Approve for me": [
+		"自動で承認"
+	],
+	"Archive %d chat?": [
+		"%d件のチャットをアーカイブしますか ?"
+	],
+	"Archive chat?": [
+		"チャットをアーカイブしますか ?"
+	],
+	"Ask for available names, then purchase on WordPress.com.": [
+		"利用可能なドメイン名を尋ねて、WordPress.com で購入できます。"
+	],
+	"Ask is on for this chat. Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
+		"このチャットで「確認」がオンになりました。依頼していない内容を削除または置換する前に、Studio Code が確認します。"
+	],
+	"Asks before deleting or replacing work you didn’t specify or making major changes to a live site.": [
+		"指定していない内容を削除または置換する前や、ライブサイトに大きな変更を加える前に確認します。"
+	],
+	"At least one option (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
+		"1つ以上のオプション (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) が必要です。"
+	],
+	"Attaching files…": [
+		"ファイルを添付中…"
+	],
+	"Attaching file…": [
+		"ファイルを添付中…"
+	],
+	"Attachment canceled": [
+		"添付をキャンセルしました"
+	],
+	"Attachments ready": [
+		"添付ファイルの準備ができました"
 	],
 	"Audit SEO": [
 		"SEO を監査"
 	],
+	"Audit page SEO": [
+		"ページの SEO を監査"
+	],
 	"Audit performance": [
 		"パフォーマンスを監査"
+	],
+	"Authenticated": [
+		"認証済み"
+	],
+	"Authentication required. Run `studio auth login` in your own terminal to sign in to WordPress.com.": [
+		"認証が必要です。ご自身のターミナルで `studio auth login` を実行して WordPress.com にログインしてください。"
+	],
+	"Authorization code for %s from its current registrar:": [
+		"現在のレジストラが発行した %s の認証コード:"
+	],
+	"Auto": [
+		"自動"
+	],
+	"Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.": [
+		"このチャットで「自動」がオンになりました。機密情報が漏れるおそれや重大な損害のリスクがある場合は、Studio Code が引き続き事前に確認します。「確認」に戻すには、/auto をもう一度実行してください。"
+	],
+	"Auto-detect": [
+		"自動検出"
+	],
+	"Auto-renew": [
+		"自動更新"
+	],
+	"Automatic downloads are paused on this connection to save data.": [
+		"データ通信量を節約するため、この接続では自動ダウンロードを一時停止しています。"
+	],
+	"Available": [
+		"利用可能"
+	],
+	"Available model providers": [
+		"利用可能なモデルプロバイダー"
 	],
 	"Back to Blueprints": [
 		"ブループリントに戻る"
 	],
-	"Back to skills": [
-		"スキル一覧に戻る"
+	"Back to settings sections": [
+		"設定セクションに戻る"
+	],
+	"Before a chat message": [
+		"チャットメッセージの前"
+	],
+	"Before import": [
+		"インポート前"
+	],
+	"Before pull": [
+		"プル前"
+	],
+	"Before restore": [
+		"復元前"
+	],
+	"Before switching themes": [
+		"テーマ切り替え前"
+	],
+	"Before your first prompt": [
+		"最初のプロンプトの前に"
 	],
 	"Beta": [
 		"ベータ"
@@ -155,11 +365,23 @@
 	"Billing period": [
 		"請求期間"
 	],
+	"Blueprint contains invalid JSON": [
+		"ブループリントに無効な JSON が含まれています"
+	],
 	"Blueprint file…": [
 		"ブループリントファイル…"
 	],
 	"Blueprint preview": [
 		"ブループリントのプレビュー"
+	],
+	"Blueprint took too long to load": [
+		"ブループリントの読み込みに時間がかかりすぎました"
+	],
+	"Blueprints, backups, WordPress exports, and existing WordPress sites": [
+		"ブループリント、バックアップ、WordPress エクスポート、既存の WordPress サイト"
+	],
+	"Blueprints, backups, WordPress exports, existing WordPress sites, and static HTML sites": [
+		"ブループリント、バックアップ、WordPress エクスポート、既存の WordPress サイト、静的 HTML サイト"
 	],
 	"Blueprints, backups, and WordPress exports": [
 		"ブループリント、バックアップ、WordPress エクスポート"
@@ -169,9 +391,6 @@
 	],
 	"Branch in new chat": [
 		"新しいチャットに分岐"
-	],
-	"Branched conversation · using the same site": [
-		"分岐した会話 · 同じサイトを使用"
 	],
 	"Branched from": [
 		"分岐元"
@@ -188,14 +407,68 @@
 	"Browser options": [
 		"ブラウザーオプション"
 	],
+	"Browsers block this port. Choose a different port.": [
+		"このポートはブラウザーでブロックされます。別のポートを選択してください。"
+	],
 	"Browsing data cleared": [
 		"閲覧データを消去しました"
+	],
+	"Build WordPress sites locally with WordPress Studio.": [
+		"WordPress Studio でローカルに WordPress サイトを構築しましょう。"
+	],
+	"Build with AI, share previews, and publish.": [
+		"AI での構築、プレビューの共有、公開ができます。"
+	],
+	"By continuing with WordPress.com, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
+		"WordPress.com で続行すると、<tos_link>利用規約</tos_link>に同意し、<privacy_link>プライバシーポリシー</privacy_link>を読んだものとみなされます。"
+	],
+	"Cancel attaching %s": [
+		"%s の添付をキャンセル"
+	],
+	"Cancel attachment": [
+		"添付をキャンセル"
+	],
+	"Capturing and importing the website… This can take a few minutes.": [
+		"サイトを取得してインポートしています… 数分かかる場合があります。"
 	],
 	"Change defaults…": [
 		"デフォルトを変更…"
 	],
+	"Change domain": [
+		"ドメインを変更"
+	],
+	"Change port…": [
+		"ポートを変更…"
+	],
+	"Change site settings": [
+		"サイト設定を変更"
+	],
+	"Changelog": [
+		"変更履歴"
+	],
+	"Changes go to the live site right away.": [
+		"変更はすぐにライブサイトに反映されます。"
+	],
+	"Changes go to this site right away.": [
+		"変更はすぐにこのサイトに反映されます。"
+	],
 	"Changes published": [
 		"変更を公開しました"
+	],
+	"Changes pulled": [
+		"変更をプルしました"
+	],
+	"Changes: %s": [
+		"変更: %s"
+	],
+	"Chat encountered an error": [
+		"チャットでエラーが発生しました"
+	],
+	"Chat provider": [
+		"チャットプロバイダー"
+	],
+	"ChatGPT": [
+		"ChatGPT"
 	],
 	"ChatGPT plan": [
 		"ChatGPT プラン"
@@ -203,17 +476,53 @@
 	"Check again": [
 		"再確認"
 	],
-	"Check your internet connection and try again.": [
-		"インターネット接続を確認して、もう一度お試しください。"
+	"Check or change whether usage data is shared": [
+		"利用データの共有設定を確認または変更"
+	],
+	"Check your internet connection.": [
+		"インターネット接続を確認してください。"
+	],
+	"Checking %s…": [
+		"%s を確認中…"
 	],
 	"Checking access…": [
 		"アクセスを確認中…"
 	],
-	"Checking the host": [
-		"ホストを確認中"
+	"Checkpoint %s deleted": [
+		"チェックポイント %s を削除しました"
+	],
+	"Checkpoint %s restored": [
+		"チェックポイント %s を復元しました"
+	],
+	"Checkpoint %s saved": [
+		"チェックポイント %s を保存しました"
+	],
+	"Checkpoint not found.": [
+		"チェックポイントが見つかりません。"
+	],
+	"Checkpoint saved": [
+		"チェックポイントを保存しました"
+	],
+	"Checkpoints": [
+		"チェックポイント"
+	],
+	"Checkpoints aren’t supported for MySQL sites yet.": [
+		"チェックポイントはまだ MySQL サイトに対応していません。"
+	],
+	"Checkpoints deleted": [
+		"チェックポイントを削除しました"
+	],
+	"Checkpoints you saved yourself are deleted too. You won’t be able to restore the site to any of them.": [
+		"自分で保存したチェックポイントも削除されます。サイトをいずれのチェックポイントの状態にも復元できなくなります。"
 	],
 	"Choose a Blueprint or backup": [
 		"ブループリントまたはバックアップを選択"
+	],
+	"Choose a WordPress.com site with `--remote-site <ID or address>`, or run this in a Studio site connected to one.": [
+		"`--remote-site <ID or address>` で WordPress.com サイトを指定するか、WordPress.com サイトと連携している Studio サイトでこのコマンドを実行してください。"
+	],
+	"Choose a folder containing an existing WordPress site or a static HTML site.": [
+		"既存の WordPress サイトまたは静的 HTML サイトを含むフォルダーを選択してください。"
 	],
 	"Choose a host": [
 		"ホストを選択"
@@ -224,17 +533,26 @@
 	"Choose a site": [
 		"サイトを選択"
 	],
-	"Choose a site with `--remote-site %s:<site>`.": [
-		"`--remote-site %s:<site>` でサイトを選択してください。"
-	],
 	"Choose a topic": [
 		"トピックを選択"
+	],
+	"Choose an agent": [
+		"エージェントを選択"
 	],
 	"Choose color": [
 		"色を選択"
 	],
+	"Choose file or folder": [
+		"ファイルまたはフォルダーを選択"
+	],
+	"Choose folder…": [
+		"フォルダーを選択…"
+	],
 	"Choose specific files": [
 		"特定のファイルを選択"
+	],
+	"Choose when WordPress Studio asks for approval in chats.": [
+		"チャットで WordPress Studio が承認を求めるタイミングを選択します。"
 	],
 	"Claude subscription": [
 		"Claude サブスクリプション"
@@ -245,11 +563,20 @@
 	"Clear reply": [
 		"返信をクリア"
 	],
+	"Clear site filter": [
+		"サイトのフィルターをクリア"
+	],
 	"Close %s": [
 		"%s を閉じる"
 	],
+	"Close Add a WordPress": [
+		"「WordPress を追加」を閉じる"
+	],
 	"Close all tabs": [
 		"すべてのタブを閉じる"
+	],
+	"Close and retry": [
+		"閉じて再試行"
 	],
 	"Close other tab": [
 		"他のタブを閉じる"
@@ -257,23 +584,32 @@
 	"Close tab": [
 		"タブを閉じる"
 	],
-	"Color may be adapted for your theme.": [
-		"色はテーマに合わせて調整される場合があります。"
-	],
 	"Color picker": [
 		"カラーピッカー"
 	],
 	"Command:": [
 		"コマンド:"
 	],
-	"Connect AI providers": [
-		"AI プロバイダーを連携"
+	"Complete the purchase at WordPress.com checkout:": [
+		"WordPress.com の購入手続きで購入を完了してください:"
+	],
+	"Confirm before archiving chats": [
+		"チャットをアーカイブする前に確認"
+	],
+	"Confirming changes": [
+		"変更の確認"
+	],
+	"Confirming site changes": [
+		"サイト変更の確認"
 	],
 	"Connect a provider": [
 		"プロバイダーを連携"
 	],
 	"Connect a site": [
 		"サイトを連携"
+	],
+	"Connect it: keep it at its registrar and point it at the site": [
+		"接続する: レジストラはそのままで、ドメインをサイトに向ける"
 	],
 	"Connect to %s": [
 		"%s と連携"
@@ -284,17 +620,50 @@
 	"Connect to share previews": [
 		"連携してプレビューを共有"
 	],
-	"Connect your WordPress": [
-		"WordPress を連携"
+	"Connect to the internet to log in or create an account.": [
+		"ログインまたはアカウントを作成するには、インターネットに接続してください。"
 	],
-	"Connecting to the %s site…": [
-		"%s サイトに接続中…"
+	"Connect to your WordPress site and make changes directly on the live site.": [
+		"WordPress サイトに接続して、ライブサイトを直接変更できます。"
+	],
+	"Connect with WordPress.com": [
+		"WordPress.com と連携"
+	],
+	"Connecting %s needs a site hosted by WordPress.com.": [
+		"%s を接続するには、WordPress.com でホストされているサイトが必要です。"
+	],
+	"Connecting points a domain at a site hosted by WordPress.com. For a site hosted elsewhere, set the domain’s DNS at its registrar.": [
+		"接続すると、ドメインが WordPress.com でホストされているサイトに向けられます。他社でホストされているサイトの場合は、レジストラでドメインの DNS を設定してください。"
 	],
 	"Continue on %s": [
 		"%s で続行"
 	],
+	"Continue on “%s” in a new chat": [
+		"新しいチャットで「%s」の作業を続ける"
+	],
+	"Continue to Grok Build": [
+		"Grok Build に進む"
+	],
+	"Continue tour": [
+		"ツアーを続ける"
+	],
+	"Controls when WordPress Studio asks for approval.": [
+		"WordPress Studio が承認を求めるタイミングを設定します。"
+	],
+	"Copy from": [
+		"コピー元"
+	],
+	"Copy invite link": [
+		"招待リンクをコピー"
+	],
 	"Copy links": [
 		"リンクをコピー"
+	],
+	"Could not back up the site database.": [
+		"サイトのデータベースをバックアップできませんでした。"
+	],
+	"Could not check hosting eligibility.": [
+		"ホスティング機能を利用できるかどうかを確認できませんでした。"
 	],
 	"Could not clear browsing data": [
 		"閲覧データを消去できませんでした"
@@ -308,11 +677,35 @@
 	"Could not connect to the %s site": [
 		"%s サイトに接続できませんでした"
 	],
+	"Could not create an agent-scoped application password. Check that application passwords are enabled for the WordPress user.": [
+		"エージェント専用のアプリケーションパスワードを作成できませんでした。この WordPress ユーザーでアプリケーションパスワードが有効になっていることを確認してください。"
+	],
+	"Could not determine the remote site's wp-content directory, so --only cannot be used for this site. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"リモートサイトの wp-content ディレクトリを特定できなかったため、このサイトでは --only を使用できません。リモートサイトで WordPress またはそのデータベースを読み込めませんでした。リモートサイトが動作していることを確認してから、もう一度お試しください。"
+	],
+	"Could not determine the remote site's wp-content directory, so its files cannot be pulled. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"リモートサイトの wp-content ディレクトリを特定できなかったため、ファイルをプルできません。リモートサイトで WordPress またはそのデータベースを読み込めませんでした。リモートサイトが動作していることを確認してから、もう一度お試しください。"
+	],
+	"Could not finish activating hosting features. Check the site on WordPress.com.": [
+		"ホスティング機能の有効化を完了できませんでした。WordPress.com でサイトを確認してください。"
+	],
+	"Could not move %s. Another program may have a file in it open: close any editor, terminal or file browser using the site folder, then run the pull again.": [
+		"%s を移動できませんでした。別のプログラムがフォルダー内のファイルを開いている可能性があります。サイトフォルダーを使用しているエディター、ターミナル、ファイルブラウザーを閉じてから、もう一度プルを実行してください。"
+	],
 	"Could not open %s": [
 		"%s を開けませんでした"
 	],
-	"Could not read the WordPress site in %s.": [
-		"%s の WordPress サイトを読み込めませんでした。"
+	"Could not open WordPress.com": [
+		"WordPress.com を開けませんでした"
+	],
+	"Could not parse information about installed plugins and themes to create meta.json file.": [
+		"meta.json ファイルを作成するための、インストール済みのプラグインとテーマに関する情報を解析できませんでした。"
+	],
+	"Could not parse the plugins and themes list. The WP CLI output: %s": [
+		"プラグインとテーマのリストを解析できませんでした。 WP CLI の出力: %s"
+	],
+	"Could not read the site: %s": [
+		"サイトを読み取れませんでした: %s"
 	],
 	"Could not read the table prefix from wp-config.php": [
 		"wp-config.php からテーブル接頭辞を読み取れませんでした"
@@ -320,14 +713,32 @@
 	"Could not read your settings": [
 		"設定を読み込めませんでした"
 	],
-	"Could not search chats.": [
-		"チャットを検索できませんでした。"
+	"Could not recover the previous site address.": [
+		"以前のサイトアドレスに戻せませんでした。"
+	],
+	"Could not recover the previous site address. Database backup: %s": [
+		"以前のサイトアドレスに戻せませんでした。データベースのバックアップ: %s"
+	],
+	"Could not restore the site database.": [
+		"サイトのデータベースを復元できませんでした。"
 	],
 	"Could not take screenshot": [
 		"スクリーンショットを撮影できませんでした"
 	],
+	"Could not update links to %s.": [
+		"%s へのリンクを更新できませんでした。"
+	],
 	"Couldn't load providers.": [
 		"プロバイダーを読み込めませんでした。"
+	],
+	"Couldn’t add the Blueprint": [
+		"ブループリントを追加できませんでした"
+	],
+	"Couldn’t branch the chat": [
+		"チャットを分岐できませんでした"
+	],
+	"Couldn’t check for local sites": [
+		"ローカルサイトを確認できませんでした"
 	],
 	"Couldn’t check for preview edits": [
 		"プレビューの編集を確認できませんでした"
@@ -338,11 +749,122 @@
 	"Couldn’t check whether you can pull from this preview.": [
 		"このプレビューからプルできるかどうかを確認できませんでした。"
 	],
+	"Couldn’t delete the skill": [
+		"スキルを削除できませんでした"
+	],
+	"Couldn’t load Blueprints": [
+		"ブループリントを読み込めませんでした"
+	],
+	"Couldn’t load WordPress.com and Pressable sites": [
+		"WordPress.com と Pressable のサイトを読み込めませんでした"
+	],
 	"Couldn’t load apps.": [
 		"アプリを読み込めませんでした。"
 	],
+	"Couldn’t load saved SSH sites": [
+		"保存済みの SSH サイトを読み込めませんでした"
+	],
+	"Couldn’t load the Blueprint": [
+		"ブループリントを読み込めませんでした"
+	],
+	"Couldn’t load your account.": [
+		"アカウントを読み込めませんでした。"
+	],
 	"Couldn’t load your previews.": [
 		"プレビューを読み込めませんでした。"
+	],
+	"Couldn’t open site": [
+		"サイトを開けませんでした"
+	],
+	"Couldn’t open the folder": [
+		"フォルダーを開けませんでした"
+	],
+	"Couldn’t open the instructions file": [
+		"手順ファイルを開けませんでした"
+	],
+	"Couldn’t open the new preview": [
+		"新しいプレビューを開けませんでした"
+	],
+	"Couldn’t open the skill": [
+		"スキルを開けませんでした"
+	],
+	"Couldn’t open the skill on GitHub": [
+		"GitHub でスキルを開けませんでした"
+	],
+	"Couldn’t open the source": [
+		"ソースを開けませんでした"
+	],
+	"Couldn’t publish the preview": [
+		"プレビューを公開できませんでした"
+	],
+	"Couldn’t pull changes": [
+		"変更をプルできませんでした"
+	],
+	"Couldn’t pull changes into %s": [
+		"%s に変更をプルできませんでした"
+	],
+	"Couldn’t reach your provider": [
+		"プロバイダーに接続できませんでした"
+	],
+	"Couldn’t read the Blueprint file": [
+		"ブループリントファイルを読み込めませんでした"
+	],
+	"Couldn’t rename the preview": [
+		"プレビューの名前を変更できませんでした"
+	],
+	"Couldn’t reset appearance": [
+		"外観をリセットできませんでした"
+	],
+	"Couldn’t reset interface": [
+		"インターフェースをリセットできませんでした"
+	],
+	"Couldn’t restore the checkpoint": [
+		"チェックポイントを復元できませんでした"
+	],
+	"Couldn’t resume the message queue": [
+		"メッセージキューを再開できませんでした"
+	],
+	"Couldn’t save a checkpoint of the site, so it was left unchanged": [
+		"サイトのチェックポイントを保存できなかったため、サイトは変更されていません"
+	],
+	"Couldn’t save the archive confirmation preference": [
+		"アーカイブ時の確認設定を保存できませんでした"
+	],
+	"Couldn’t save your settings": [
+		"設定を保存できませんでした"
+	],
+	"Couldn’t save. Try again.": [
+		"保存できませんでした。もう一度お試しください。"
+	],
+	"Couldn’t send": [
+		"送信できませんでした"
+	],
+	"Couldn’t send feedback": [
+		"フィードバックを送信できませんでした"
+	],
+	"Couldn’t send the annotations": [
+		"注釈を送信できませんでした"
+	],
+	"Couldn’t send the answers": [
+		"回答を送信できませんでした"
+	],
+	"Couldn’t send the message": [
+		"メッセージを送信できませんでした"
+	],
+	"Couldn’t start a new chat": [
+		"新しいチャットを開始できませんでした"
+	],
+	"Couldn’t start the chat": [
+		"チャットを開始できませんでした"
+	],
+	"Couldn’t stop the response": [
+		"応答を停止できませんでした"
+	],
+	"Couldn’t update WordPress Studio": [
+		"WordPress Studio を更新できませんでした"
+	],
+	"Couldn’t update site confirmations": [
+		"サイトの確認設定を更新できませんでした"
 	],
 	"Create %s": [
 		"%sを作成"
@@ -350,8 +872,17 @@
 	"Create a new WordPress": [
 		"新しい WordPress を作成"
 	],
+	"Create a site": [
+		"サイトを作成"
+	],
 	"Create in chat instead": [
 		"代わりにチャットで作成"
+	],
+	"Create local site": [
+		"ローカルサイトを作成"
+	],
+	"Create section": [
+		"セクションを作成"
 	],
 	"Create skill": [
 		"スキルを作成"
@@ -359,11 +890,29 @@
 	"Create user": [
 		"ユーザーを作成"
 	],
+	"Creating local site": [
+		"ローカルサイトを作成中"
+	],
 	"Creating preview": [
 		"プレビューを作成中"
 	],
+	"Creating site": [
+		"サイトを作成中"
+	],
+	"Credits arrive after the refund period.": [
+		"クレジットは返金期間の終了後に付与されます。"
+	],
+	"Current skill": [
+		"現在のスキル"
+	],
 	"Custom selection": [
 		"カスタム選択"
+	],
+	"Customize toolbar": [
+		"ツールバーをカスタマイズ"
+	],
+	"Database and selected files": [
+		"データベースと選択したファイル"
 	],
 	"Database only": [
 		"データベースのみ"
@@ -383,53 +932,104 @@
 	"Default browser": [
 		"デフォルトのブラウザー"
 	],
+	"Default chat provider": [
+		"デフォルトのチャットプロバイダー"
+	],
 	"Default code editor": [
 		"デフォルトのコードエディター"
+	],
+	"Default image generation provider": [
+		"デフォルトの画像生成プロバイダー"
 	],
 	"Default image provider": [
 		"デフォルトの画像プロバイダー"
 	],
-	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+	"Default image provider option, short for automatic: try the current chat provider first\u0004Auto": [
 		"自動"
+	],
+	"Default site folder": [
+		"デフォルトのサイトフォルダー"
 	],
 	"Default terminal app": [
 		"デフォルトのターミナルアプリ"
 	],
+	"Defaults": [
+		"デフォルト"
+	],
 	"Delete %s": [
 		"%sを削除"
 	],
-	"Delete annotation: %s": [
-		"注釈を削除: %s"
+	"Delete a checkpoint, or all of them": [
+		"チェックポイントを1つ、またはすべて削除"
+	],
+	"Delete a preview site": [
+		"プレビューサイトを削除"
+	],
+	"Delete a site": [
+		"サイトを削除"
+	],
+	"Delete a site and its chats": [
+		"サイトとそのチャットを削除"
+	],
+	"Delete all checkpoints": [
+		"すべてのチェックポイントを削除"
+	],
+	"Delete all checkpoints of %s?": [
+		"%s のすべてのチェックポイントを削除しますか ?"
+	],
+	"Delete all of the site’s checkpoints, the ones you saved too": [
+		"自分で保存したものも含め、サイトのすべてのチェックポイントを削除"
+	],
+	"Delete all of the site’s checkpoints?": [
+		"サイトのすべてのチェックポイントを削除しますか ?"
+	],
+	"Delete checkpoint": [
+		"チェックポイントを削除"
+	],
+	"Delete checkpoint?": [
+		"チェックポイントを削除しますか ?"
 	],
 	"Delete plugin": [
 		"プラグインを削除"
 	],
-	"Delete skill": [
-		"スキルを削除"
+	"Delete section": [
+		"セクションを削除"
+	],
+	"Delete section?": [
+		"セクションを削除しますか ?"
+	],
+	"Delete the site \"%s\" and its chats, and move its files to the trash?": [
+		"サイト「%s」とそのチャットを削除し、ファイルをゴミ箱に移動しますか ?"
 	],
 	"Delete theme": [
 		"テーマを削除"
 	],
+	"Delete this checkpoint?": [
+		"このチェックポイントを削除しますか ?"
+	],
 	"Delete user": [
 		"ユーザーを削除"
-	],
-	"Delete “%1$s” from %2$s?": [
-		"%2$s から「%1$s」を削除しますか ?"
-	],
-	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
-		"すべてのサイト、および他のエージェントが使用している ~/.agents/skills から「%s」を削除しますか ?"
 	],
 	"Delete “%s” from all sites?": [
 		"すべてのサイトから「%s」を削除しますか ?"
 	],
+	"Deleting checkpoints…": [
+		"チェックポイントを削除中…"
+	],
+	"Deleting checkpoint…": [
+		"チェックポイントを削除中…"
+	],
 	"Design system could not load.": [
 		"デザインシステムを読み込めませんでした。"
 	],
-	"Disable automatic sidebar collapsing": [
-		"サイドバーの自動折りたたみを無効化"
+	"Device toolbar": [
+		"デバイスツールバー"
 	],
 	"Discard changes?": [
 		"変更を破棄しますか ?"
+	],
+	"Discard this annotation?": [
+		"この注釈を破棄しますか ?"
 	],
 	"Disconnect a provider": [
 		"プロバイダーの連携を解除"
@@ -437,20 +1037,68 @@
 	"Dismiss tip": [
 		"ヒントを閉じる"
 	],
-	"Do more with WordPress": [
-		"WordPress でもっと多くのことを"
+	"Docs": [
+		"ドキュメント"
+	],
+	"Domains to check, such as example.com": [
+		"確認するドメイン (例: example.com)"
+	],
+	"Done, thanks!": [
+		"完了です。ありがとうございます !"
+	],
+	"Don’t ask again": [
+		"今後は確認しない"
 	],
 	"Download WordPress Studio": [
 		"WordPress Studio をダウンロード"
 	],
+	"Download WordPress Studio %s?": [
+		"WordPress Studio %s をダウンロードしますか ?"
+	],
+	"Download the WordPress Studio update?": [
+		"WordPress Studio の更新をダウンロードしますか ?"
+	],
+	"Download version %s": [
+		"バージョン %s をダウンロード"
+	],
 	"Downloading site…": [
 		"サイトをダウンロード中…"
+	],
+	"Downloading version %s": [
+		"バージョン%sをダウンロード中"
+	],
+	"Drag to reorder, or use the Up and Down arrow keys.": [
+		"ドラッグして並べ替えるか、上下の矢印キーを使用します。"
 	],
 	"Drop to add site": [
 		"ドロップしてサイトを追加"
 	],
-	"Edit annotation: %s": [
-		"注釈を編集: %s"
+	"Drop your file or folder here": [
+		"ファイルまたはフォルダーをここにドロップ"
+	],
+	"Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.": [
+		"友達があなたのリンクから参加して WordPress.com で初めて購入すると、%s AI クレジットを獲得できます。"
+	],
+	"Edit message": [
+		"メッセージを編集"
+	],
+	"Edit on your computer. Publish when you’re ready.": [
+		"自分のコンピューターで編集し、準備ができたら公開します。"
+	],
+	"Edit your live site in chat": [
+		"チャットでライブサイトを編集"
+	],
+	"Edits apply directly to %s.": [
+		"編集内容は %s に直接反映されます。"
+	],
+	"Edits apply directly to the development site.": [
+		"編集内容は開発サイトに直接反映されます。"
+	],
+	"Edits apply directly to the staging site.": [
+		"編集内容はステージングサイトに直接反映されます。"
+	],
+	"Edits here go live immediately.": [
+		"ここでの編集内容はすぐに公開されます。"
 	],
 	"Email log": [
 		"メールログ"
@@ -461,32 +1109,26 @@
 	"Emails sent by your site appear here.": [
 		"サイトから送信されたメールがここに表示されます。"
 	],
-	"Enable anonymous usage statistics": [
-		"匿名の利用統計情報を有効化"
-	],
-	"Enable automatic sidebar collapsing": [
-		"サイドバーの自動折りたたみを有効化"
+	"Enable the CLI in your terminal": [
+		"ターミナルで CLI を有効化"
 	],
 	"Enter a folder name other than “.” or “..”.": [
 		"「.」または「..」以外のフォルダー名を入力してください。"
 	],
-	"Enter a host from your SSH config, or user@server.": [
-		"SSH 設定のホスト、または user@server を入力してください。"
-	],
 	"Enter a port number.": [
 		"ポート番号を入力してください。"
 	],
+	"Enter a website URL that starts with http:// or https://.": [
+		"http:// または https:// で始まるサイトの URL を入力してください。"
+	],
+	"Enter a whole number from 1024 to 65535.": [
+		"1024～65535の整数を入力してください。"
+	],
+	"Enter an existing WordPress user in the site’s connection settings.": [
+		"サイトの接続設定に、既存の WordPress ユーザーを入力してください。"
+	],
 	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
 		"php や /opt/plesk/php/8.3/bin/php など、PHP を実行するコマンドを入力してください。"
-	],
-	"Enter the folder WordPress is in, such as /var/www/html.": [
-		"/var/www/html など、WordPress があるフォルダーを入力してください。"
-	],
-	"Enter the path to a private key file.": [
-		"秘密鍵ファイルのパスを入力してください。"
-	],
-	"Enter the user and server, such as deploy@example.com.": [
-		"deploy@example.com のようにユーザー名とサーバーを入力してください。"
 	],
 	"Esc": [
 		"Esc"
@@ -497,14 +1139,32 @@
 	"Everything": [
 		"すべて"
 	],
+	"Everything changed in the site since then is undone, including changes made outside the chat, such as in the Site Editor or wp-admin. The site’s current state is saved as a checkpoint first.": [
+		"それ以降にサイトに加えられた変更は、サイトエディターや wp-admin などチャット外での変更も含めてすべて元に戻されます。その前に、サイトの現在の状態がチェックポイントとして保存されます。"
+	],
+	"Everything changed in the site since this checkpoint will be undone. Its current state is saved as a checkpoint first. Restore it?": [
+		"このチェックポイント以降にサイトに加えられた変更はすべて元に戻されます。その前に、現在の状態がチェックポイントとして保存されます。復元しますか ?"
+	],
 	"Existing WordPress site": [
 		"既存の WordPress サイト"
+	],
+	"Existing site": [
+		"既存のサイト"
 	],
 	"Expand panel": [
 		"パネルを展開"
 	],
+	"Export a site": [
+		"サイトをエクスポート"
+	],
 	"Export site as static HTML files": [
 		"サイトを静的 HTML ファイルとしてエクスポート"
+	],
+	"Export the full site, just the content, just the database, or a Blueprint of the full site, users included, that opens in WordPress Studio as a copy of it. Default exports full site.": [
+		"サイト全体、コンテンツのみ、データベースのみ、またはサイト全体 (ユーザーを含む) のブループリントをエクスポートします。ブループリントは WordPress Studio でサイトのコピーとして開けます。デフォルトではサイト全体をエクスポートします。"
+	],
+	"Exporting Blueprint…": [
+		"ブループリントをエクスポート中…"
 	],
 	"External AI apps": [
 		"外部 AI アプリ"
@@ -512,17 +1172,53 @@
 	"Failed after %s": [
 		"%s 後に失敗しました"
 	],
+	"Failed to add %s to the cart": [
+		"%s をカートに追加できませんでした"
+	],
+	"Failed to add the domain": [
+		"ドメインを追加できませんでした"
+	],
+	"Failed to add the domain to the cart": [
+		"ドメインをカートに追加できませんでした"
+	],
+	"Failed to change the nameservers": [
+		"ネームサーバーを変更できませんでした"
+	],
+	"Failed to change the nameservers of %s": [
+		"%s のネームサーバーを変更できませんでした"
+	],
+	"Failed to change the primary domain": [
+		"プライマリドメインを変更できませんでした"
+	],
+	"Failed to check %s": [
+		"%s を確認できませんでした"
+	],
 	"Failed to check backup size": [
 		"バックアップのサイズを確認できませんでした"
+	],
+	"Failed to check the authorization code": [
+		"認証コードを確認できませんでした"
+	],
+	"Failed to check the domain": [
+		"ドメインを確認できませんでした"
 	],
 	"Failed to check the preview site": [
 		"プレビューサイトを確認できませんでした"
 	],
-	"Failed to download the site": [
-		"サイトのダウンロードに失敗しました"
+	"Failed to delete the checkpoint": [
+		"チェックポイントを削除できませんでした"
+	],
+	"Failed to delete the site’s checkpoints. Proceeding anyway…": [
+		"サイトのチェックポイントを削除できませんでした。このまま続行します…"
 	],
 	"Failed to find existing preview site in config": [
 		"設定内に既存のプレビューサイトが見つかりませんでした"
+	],
+	"Failed to find the WordPress.com site": [
+		"WordPress.com サイトが見つかりませんでした"
+	],
+	"Failed to get site plugins and themes: %s": [
+		"サイトのプラグインとテーマを取得できませんでした: %s"
 	],
 	"Failed to initiate backup": [
 		"バックアップを開始できませんでした"
@@ -530,8 +1226,53 @@
 	"Failed to initiate import on remote site": [
 		"リモートサイトでインポートを開始できませんでした"
 	],
+	"Failed to list checkpoints": [
+		"チェックポイントを一覧表示できませんでした"
+	],
+	"Failed to load DNS records": [
+		"DNS レコードを読み込めませんでした"
+	],
+	"Failed to load domains": [
+		"ドメインを読み込めませんでした"
+	],
+	"Failed to load the DNS records of %s": [
+		"%s の DNS レコードを読み込めませんでした"
+	],
+	"Failed to load the nameservers": [
+		"ネームサーバーを読み込めませんでした"
+	],
+	"Failed to load the nameservers of %s": [
+		"%s のネームサーバーを読み込めませんでした"
+	],
+	"Failed to load the site’s domains": [
+		"サイトのドメインを読み込めませんでした"
+	],
 	"Failed to load your Spacefast teams": [
 		"Spacefast チームを読み込めませんでした"
+	],
+	"Failed to load your domains": [
+		"ドメインを読み込めませんでした"
+	],
+	"Failed to make %s the primary domain": [
+		"%s をプライマリドメインに設定できませんでした"
+	],
+	"Failed to read the cart": [
+		"カートを読み込めませんでした"
+	],
+	"Failed to restore the checkpoint": [
+		"チェックポイントを復元できませんでした"
+	],
+	"Failed to save the checkpoint": [
+		"チェックポイントを保存できませんでした"
+	],
+	"Failed to search for domains": [
+		"ドメインを検索できませんでした"
+	],
+	"Failed to update DNS records": [
+		"DNS レコードを更新できませんでした"
+	],
+	"Failed to update the DNS records of %s": [
+		"%s の DNS レコードを更新できませんでした"
 	],
 	"Feedback sent": [
 		"フィードバックを送信しました"
@@ -545,17 +1286,53 @@
 	"File…": [
 		"ファイル…"
 	],
-	"Finish queued messages before branching.": [
-		"分岐する前にキュー内のメッセージを完了してください。"
+	"Filter by": [
+		"絞り込み"
+	],
+	"Filter sites": [
+		"サイトを絞り込み"
+	],
+	"Filter sites in %s": [
+		"%s のサイトを絞り込み"
+	],
+	"Find a domain for Midnight Trio": [
+		"Midnight Trio のドメインを探して"
+	],
+	"Find a domain in chat": [
+		"チャットでドメインを探す"
+	],
+	"Find a site via SSH": [
+		"SSH でサイトを探す"
+	],
+	"Find site": [
+		"サイトを探す"
+	],
+	"Find the WordPress site on your server, then choose where to work.": [
+		"サーバー上の WordPress サイトを見つけて、作業する場所を選択します。"
+	],
+	"Find your sites": [
+		"サイトを探す"
+	],
+	"Find, buy and manage domains on WordPress.com": [
+		"WordPress.com でドメインを検索、購入、管理"
+	],
+	"Finishing setup on WordPress.com…": [
+		"WordPress.com でセットアップを仕上げています…"
 	],
 	"Flush cache": [
 		"キャッシュをフラッシュ"
 	],
-	"For publishing sites.": [
-		"サイトの公開用。"
-	],
 	"Free": [
 		"無料"
+	],
+	"Free allowance": [
+		"無料利用枠"
+	],
+	"Free for the first year with the site’s plan": [
+		"サイトのプランにより初年度無料"
+	],
+	"Friends joined": [
+		"参加した友達"
 	],
 	"Gemini API key": [
 		"Gemini API キー"
@@ -563,17 +1340,41 @@
 	"Generate images": [
 		"画像を生成"
 	],
-	"Give the skill a name with letters or numbers.": [
-		"スキル名には英字または数字を含めてください。"
+	"Get a domain on WordPress.com, for a WordPress.com site or on its own: adds it to the cart and opens checkout": [
+		"WordPress.com でドメインを取得 (WordPress.com サイト用または単独): カートに追加して購入手続きを開きます"
+	],
+	"Get free starter AI credits.": [
+		"スタート用の無料 AI クレジットを受け取れます。"
+	],
+	"Get site details": [
+		"サイトの詳細を取得"
+	],
+	"Give the ID of a checkpoint, or --all": [
+		"チェックポイントの ID または --all を指定してください"
+	],
+	"Go to": [
+		"移動"
+	],
+	"Google Gemini API key": [
+		"Google Gemini API キー"
+	],
+	"Grok Build": [
+		"Grok Build"
+	],
+	"HTTPS certificate isn’t trusted": [
+		"HTTPS 証明書が信頼されていません"
+	],
+	"Herdr": [
+		"Herdr"
 	],
 	"Hide admin bar": [
 		"管理バーを非表示"
 	],
-	"Hide admin bar by default": [
-		"管理バーをデフォルトで非表示"
-	],
 	"Hide chat": [
 		"チャットを非表示"
+	],
+	"Hide chat when a site starts": [
+		"サイトの起動時にチャットを非表示"
 	],
 	"Hide device toolbar": [
 		"デバイスツールバーを非表示"
@@ -584,32 +1385,68 @@
 	"Hide recent chats": [
 		"最近のチャットを非表示"
 	],
-	"Hints": [
-		"ヒント"
-	],
 	"Host": [
 		"ホスト"
+	],
+	"Hosting": [
+		"ホスティング"
+	],
+	"Hosting features are active. WordPress.com is still finishing setup, which can take a few more minutes.": [
+		"ホスティング機能が有効になりました。WordPress.com でセットアップの仕上げを行っており、あと数分かかる場合があります。"
 	],
 	"Hostname of the preview site": [
 		"プレビューサイトのホスト名"
 	],
-	"How to connect": [
-		"連携方法"
+	"How do I save a checkpoint?": [
+		"チェックポイントはどうやって保存しますか ?"
 	],
-	"How to run PHP on the server, when it isn’t php.": [
-		"サーバー上で php 以外で PHP を実行する方法。"
+	"How many domains to suggest": [
+		"提案するドメインの数"
 	],
 	"Hue": [
 		"色相"
 	],
+	"ID": [
+		"ID"
+	],
+	"ID of the checkpoint, as `studio checkpoint list` shows it": [
+		"チェックポイントの ID (`studio checkpoint list` で表示されるもの)"
+	],
+	"Image generation": [
+		"画像生成"
+	],
+	"Image generation provider": [
+		"画像生成プロバイダー"
+	],
 	"Import a blueprint or backup": [
 		"ブループリントまたはバックアップをインポート"
+	],
+	"Import a blueprint, backup, or static site": [
+		"ブループリント、バックアップ、静的サイトをインポート"
+	],
+	"Import a site": [
+		"サイトをインポート"
 	],
 	"Import cancelled": [
 		"インポートをキャンセルしました"
 	],
+	"Import database": [
+		"データベースをインポート"
+	],
+	"Import from a website URL": [
+		"サイトの URL からインポート"
+	],
 	"Import media": [
 		"メディアをインポート"
+	],
+	"Importing static site…": [
+		"静的サイトをインポート中…"
+	],
+	"Insert a new line": [
+		"改行を挿入"
+	],
+	"Inspect a page design": [
+		"ページのデザインを調査"
 	],
 	"Inspect design": [
 		"デザインを検査"
@@ -626,35 +1463,44 @@
 	"Install theme": [
 		"テーマをインストール"
 	],
+	"Instruction files": [
+		"手順ファイル"
+	],
 	"Interface reset.": [
 		"インターフェースをリセットしました。"
 	],
 	"Interface theme": [
 		"インターフェースのテーマ"
 	],
+	"Invalid export file extension. A Blueprint must be a .zip file.": [
+		"エクスポートファイルの拡張子が無効です。ブループリントは .zip ファイルである必要があります。"
+	],
+	"Invite a friend": [
+		"友達を招待"
+	],
+	"JSON-encoded answers to what the agent asks in this run, by question": [
+		"この実行でエージェントが尋ねる質問への回答 (質問ごと、JSON 形式でエンコード)"
+	],
+	"Last pull failed. Pull again to start this site": [
+		"前回のプルに失敗しました。このサイトを起動するには、もう一度プルしてください"
+	],
 	"Last updated %s": [
 		"最終更新: %s"
 	],
-	"Lay out a seasonal lookbook post with the gallery pattern.": [
-		"ギャラリーパターンを使って季節のルックブック投稿をレイアウトします。"
-	],
-	"Learn about %s": [
-		"%s について詳しく見る"
+	"Latest (automatic)": [
+		"最新 (自動)"
 	],
 	"Leave a note…": [
 		"メモを残す…"
 	],
-	"Leave empty for 22.": [
-		"22 の場合は空のままにします。"
-	],
 	"Lightweight": [
 		"軽量"
 	],
-	"Linked from ~/.agents/skills": [
-		"~/.agents/skills からリンク"
-	],
 	"List %s": [
 		"%sを一覧表示"
+	],
+	"List every domain of your WordPress.com account": [
+		"WordPress.com アカウントのすべてのドメインを一覧表示"
 	],
 	"List menus": [
 		"メニューを一覧表示"
@@ -671,17 +1517,53 @@
 	"List terms": [
 		"タームを一覧表示"
 	],
+	"List the domains of a WordPress.com site, or of your whole account": [
+		"WordPress.com サイトまたはアカウント全体のドメインを一覧表示"
+	],
+	"List the site’s checkpoints": [
+		"サイトのチェックポイントを一覧表示"
+	],
 	"List themes": [
 		"テーマを一覧表示"
 	],
 	"List users": [
 		"ユーザーを一覧表示"
 	],
-	"Loading models…": [
-		"モデルを読み込み中…"
+	"Live site status": [
+		"ライブサイトのステータス"
+	],
+	"Live site. Use Alt+Shift+Left or Right Arrow to move this tab.": [
+		"ライブサイト。このタブを移動するには、Alt + Shift + 左右の矢印キーを使用します。"
+	],
+	"Loading your invite link": [
+		"招待リンクを読み込み中"
+	],
+	"Local address": [
+		"ローカルアドレス"
+	],
+	"Local port for this site": [
+		"このサイトのローカルポート"
+	],
+	"Local site": [
+		"ローカルサイト"
 	],
 	"Log in or create account": [
 		"ログインまたはアカウントを作成"
+	],
+	"Log in to see your WordPress.com and Pressable sites.": [
+		"ログインすると、WordPress.com と Pressable のサイトが表示されます。"
+	],
+	"Log out of WordPress.com?": [
+		"WordPress.com からログアウトしますか ?"
+	],
+	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
+		"サイトエージェントとのチャットに使用するログイン名またはメールアドレス。空欄にすると、サイトの唯一の管理者が使用されます。"
+	],
+	"Login requires an interactive terminal. Run `studio auth login` in your own terminal.": [
+		"ログインには対話型ターミナルが必要です。ご自身のターミナルで `studio auth login` を実行してください。"
+	],
+	"Look up domains": [
+		"ドメインを調べる"
 	],
 	"Lookbook post": [
 		"ルックブック投稿"
@@ -689,11 +1571,14 @@
 	"Low": [
 		"低"
 	],
+	"Make a domain the address a WordPress.com site shows under": [
+		"ドメインを WordPress.com サイトの表示用アドレスに設定"
+	],
 	"Make a preview site your live site": [
 		"プレビューサイトをライブサイトにする"
 	],
-	"Manage AI credits": [
-		"AI クレジットを管理"
+	"Manage account": [
+		"アカウントを管理"
 	],
 	"Manage cache": [
 		"キャッシュを管理"
@@ -706,6 +1591,12 @@
 	],
 	"Manage media": [
 		"メディアを管理"
+	],
+	"Manage models": [
+		"モデルを管理"
+	],
+	"Manage models…": [
+		"モデルを管理…"
 	],
 	"Manage on Spacefast": [
 		"Spacefast で管理"
@@ -731,56 +1622,167 @@
 	"Manual MCP setup": [
 		"MCP の手動設定"
 	],
+	"Manual checkpoint": [
+		"手動チェックポイント"
+	],
+	"Measure page performance": [
+		"ページのパフォーマンスを測定"
+	],
 	"Medium": [
 		"中"
 	],
 	"Meta API key": [
 		"Meta API キー"
 	],
+	"Microsoft Defender's real-time scanning may slow site creation. To speed it up, we recommend excluding files opened by WordPress Studio and its bundled PHP processes from real-time scanning.": [
+		"Microsoft Defender のリアルタイムスキャンにより、サイト作成が低速になる場合があります。高速化するには、WordPress Studio と同梱の PHP プロセスが開くファイルをリアルタイムスキャンの対象から除外することをおすすめします。"
+	],
+	"Migrate a site to WordPress.": [
+		"サイトを WordPress に移行します。"
+	],
+	"Model providers": [
+		"モデルプロバイダー"
+	],
 	"More chat actions": [
 		"その他のチャット操作"
 	],
-	"More matches found. Refine your search to see them.": [
-		"さらに一致する結果があります。絞り込んで表示してください。"
+	"Move %s": [
+		"%s を移動"
+	],
+	"Move a domain you own from its current registrar": [
+		"所有しているドメインを現在のレジストラから移管"
+	],
+	"Move down": [
+		"下に移動"
+	],
+	"Move to": [
+		"移動先"
+	],
+	"Move up": [
+		"上に移動"
+	],
+	"Multiple sites can now stay expanded.": [
+		"複数のサイトを展開したままにできるようになりました。"
+	],
+	"Name (optional)": [
+		"名前 (オプション)"
+	],
+	"Name of the checkpoint": [
+		"チェックポイントの名前"
+	],
+	"Name the site with `--remote-site %s:<site>`, its ID or URL.": [
+		"`--remote-site %s:<site>`、サイトの ID、または URL でサイトを指定してください。"
+	],
+	"Needs credits": [
+		"クレジットが必要"
 	],
 	"New WordPress Studio Site": [
 		"新しい WordPress Studio サイト"
 	],
+	"New chat ready": [
+		"新しいチャットの準備ができました"
+	],
+	"New chats": [
+		"新しいチャット"
+	],
+	"New section": [
+		"新規セクション"
+	],
 	"New site \"%s\"": [
 		"新しいサイト「%s」"
 	],
-	"New skill": [
-		"新規スキル"
+	"New site address: %s": [
+		"新しいサイトアドレス: %s"
 	],
-	"No completed turns to branch from yet.": [
-		"分岐元となる完了したターンがまだありません。"
+	"New site…": [
+		"新しいサイト…"
 	],
-	"No files are available to choose.": [
-		"選択できるファイルがありません。"
+	"New tour dates": [
+		"新しいツアー日程"
+	],
+	"Newest created": [
+		"作成日が新しい順"
+	],
+	"No": [
+		"いいえ"
+	],
+	"No WordPress.com AI credits left": [
+		"WordPress.com AI クレジットが残っていません"
+	],
+	"No WordPress.com site found matching \"%s\"": [
+		"「%s」に一致する WordPress.com サイトが見つかりませんでした"
+	],
+	"No checkpoint was saved for this message.": [
+		"このメッセージのチェックポイントは保存されませんでした。"
+	],
+	"No checkpoint was saved for this prompt: %s": [
+		"このプロンプトのチェックポイントは保存されませんでした: %s"
+	],
+	"No checkpoints": [
+		"チェックポイントはありません"
+	],
+	"No domains found.": [
+		"ドメインが見つかりませんでした。"
+	],
+	"No matching sites": [
+		"一致するサイトがありません"
 	],
 	"No providers": [
 		"プロバイダーがありません"
 	],
-	"No skills for all sites yet": [
-		"すべてのサイト用のスキルはまだありません"
+	"No sites available to connect": [
+		"連携できるサイトがありません"
 	],
 	"No skills found": [
 		"スキルが見つかりません"
 	],
-	"No skills found on this computer": [
-		"このコンピューターでスキルが見つかりませんでした"
-	],
 	"No skills on this site yet": [
 		"このサイトにはまだスキルがありません"
+	],
+	"Not answered": [
+		"未回答"
+	],
+	"Not available": [
+		"利用不可"
+	],
+	"Note": [
+		"備考"
+	],
+	"Nothing found.": [
+		"何も見つかりませんでした。"
 	],
 	"Off": [
 		"オフ"
 	],
+	"Offer a new chat": [
+		"新しいチャットを提案"
+	],
+	"One of the site’s domains, such as example.com": [
+		"サイトのドメインのいずれか (例: example.com)"
+	],
+	"Only a site with a SQLite database can be exported as a Blueprint.": [
+		"ブループリントとしてエクスポートできるのは、SQLite データベースを使用するサイトのみです。"
+	],
+	"Only ask for actions detected as potentially unsafe.": [
+		"安全でない可能性があると判断された操作のみ確認します。"
+	],
+	"Only one site will stay expanded at a time.": [
+		"一度に展開されるサイトは1つのみになります。"
+	],
+	"Only these endings, comma-separated, such as com,io": [
+		"指定した末尾のみ (カンマ区切り、例: com,io)"
+	],
+	"Open Admin": [
+		"管理画面を開く"
+	],
 	"Open Folder…": [
 		"フォルダーを開く…"
 	],
-	"Open Spacefast": [
-		"Spacefast を開く"
+	"Open Publish": [
+		"「公開」を開く"
+	],
+	"Open Settings": [
+		"設定を開く"
 	],
 	"Open a site or Blueprint": [
 		"サイトまたはブループリントを開く"
@@ -788,11 +1790,23 @@
 	"Open annotation browser": [
 		"注釈ブラウザーを開く"
 	],
+	"Open checkout in the browser. Use --no-open to print its link only": [
+		"ブラウザーで購入手続きを開きます。リンクの表示のみにするには --no-open を使用します"
+	],
 	"Open documentation": [
 		"ドキュメントを開く"
 	],
 	"Open email log": [
 		"メールログを開く"
+	],
+	"Open folder": [
+		"フォルダーを開く"
+	],
+	"Open in Browser": [
+		"ブラウザーで開く"
+	],
+	"Open keyboard shortcuts": [
+		"キーボードショートカットを開く"
 	],
 	"Open link in browser": [
 		"リンクをブラウザーで開く"
@@ -806,8 +1820,14 @@
 	"Open preview: %s": [
 		"プレビューを開く: %s"
 	],
-	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
-		"ブラウザーでログインページを開きます。コードが一致していることを確認し、接続を承認してください。"
+	"Open the annotation browser": [
+		"注釈ブラウザーを開く"
+	],
+	"Open the verification email from WordPress.com and follow its link, then come back.": [
+		"WordPress.com からの確認メールを開いてリンクをクリックしてから、ここに戻ってください。"
+	],
+	"OpenAI API": [
+		"OpenAI API"
 	],
 	"OpenAI API key": [
 		"OpenAI API キー"
@@ -818,17 +1838,35 @@
 	"Opening %s": [
 		"%s を開いています"
 	],
+	"Opens at %s.": [
+		"%s で開きます。"
+	],
+	"Options": [
+		"利用可能な方法"
+	],
+	"Options for %s": [
+		"%s のオプション"
+	],
+	"Options for Pinned": [
+		"「固定済み」のオプション"
+	],
+	"Origin": [
+		"作成元"
+	],
 	"Original chat": [
 		"元のチャット"
 	],
 	"Other files": [
 		"その他のファイル"
 	],
+	"Other models": [
+		"その他のモデル"
+	],
+	"Overwrite": [
+		"上書き"
+	],
 	"PHP command": [
 		"PHP コマンド"
-	],
-	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
-		"%s で PHP が見つかりませんでした。インストールするか、サイトの接続時に PHP を実行するコマンドを設定してください。"
 	],
 	"Paid plan": [
 		"有料プラン"
@@ -836,17 +1874,29 @@
 	"Parent folder": [
 		"親フォルダー"
 	],
+	"Paste API key": [
+		"API キーを貼り付け"
+	],
+	"Paste OAuth token": [
+		"OAuth トークンを貼り付け"
+	],
+	"Pause queue": [
+		"キューを一時停止"
+	],
 	"Pending annotation": [
 		"保留中の注釈"
+	],
+	"Pending rewards": [
+		"保留中の特典"
 	],
 	"Performance audit": [
 		"パフォーマンス監査"
 	],
-	"Pick at least one model.": [
-		"モデルを1つ以上選択してください。"
-	],
 	"Pick design": [
 		"デザインを選択"
+	],
+	"Pin %s": [
+		"%s を固定"
 	],
 	"Plan": [
 		"プラン"
@@ -854,14 +1904,26 @@
 	"Plan ended": [
 		"プランが終了しました"
 	],
+	"Point a domain you own at the site, keeping it at its registrar": [
+		"レジストラはそのままで、所有しているドメインをサイトに向ける"
+	],
+	"Points to site": [
+		"サイトに接続"
+	],
 	"Port": [
 		"ポート"
 	],
+	"Port %1$d is already assigned to “%2$s”.": [
+		"ポート %1$d はすでに「%2$s」に割り当てられています。"
+	],
+	"Port %d is in use": [
+		"ポート %d は使用中です"
+	],
+	"Port %d is unavailable.": [
+		"ポート %d は使用できません。"
+	],
 	"Posts, pages, and settings": [
 		"投稿、固定ページ、設定"
-	],
-	"Powerful": [
-		"高性能"
 	],
 	"Preparing sign-in…": [
 		"ログインを準備中…"
@@ -872,23 +1934,44 @@
 	"Preview expiration": [
 		"プレビューの有効期限"
 	],
+	"Preview is missing your theme edits": [
+		"プレビューにテーマの編集内容が反映されていません"
+	],
 	"Preview limit reached": [
 		"プレビューの上限に達しました"
 	],
-	"Preview link ready": [
-		"プレビューリンクの準備ができました"
+	"Preview link": [
+		"プレビューリンク"
 	],
 	"Preview of %s": [
 		"%s のプレビュー"
 	],
+	"Preview ready": [
+		"プレビューの準備ができました"
+	],
 	"Preview site not found": [
 		"プレビューサイトが見つかりません"
+	],
+	"Preview updated": [
+		"プレビューを更新しました"
+	],
+	"Previews": [
+		"プレビュー"
+	],
+	"Price": [
+		"価格"
+	],
+	"Price: %s.": [
+		"価格: %s。"
+	],
+	"Primary": [
+		"プライマリ"
 	],
 	"Project tools": [
 		"プロジェクトツール"
 	],
-	"Publish again?": [
-		"もう一度公開しますか ?"
+	"Publish destinations": [
+		"公開先"
 	],
 	"Publish options could not be loaded.": [
 		"公開オプションを読み込めませんでした。"
@@ -896,17 +1979,32 @@
 	"Publish over SSH": [
 		"SSH 経由で公開"
 	],
-	"Publish to %s.": [
-		"%s に公開します。"
+	"Publish to %s? This replaces the content of that site.": [
+		"%s に公開しますか ? 公開先サイトのコンテンツが置き換えられます。"
 	],
 	"Publish to Spacefast": [
 		"Spacefast に公開"
 	],
+	"Publish to WordPress.com or Pressable.": [
+		"WordPress.com または Pressable に公開します。"
+	],
 	"Publishing cancelled": [
 		"公開をキャンセルしました"
 	],
+	"Publishing needs hosting features.": [
+		"公開するにはホスティング機能が必要です。"
+	],
 	"Publishing the database replaces changes made on the live site, including new comments or orders.": [
 		"データベースを公開すると、新しいコメントや注文など、ライブサイトで行われた変更が置き換えられます。"
+	],
+	"Pull %2$s into \"%1$s\"? This replaces what is in the local site.": [
+		"%2$s を「%1$s」にプルしますか ? ローカルサイトの内容が置き換えられます。"
+	],
+	"Pull a site": [
+		"サイトをプル"
+	],
+	"Pull failed for %s": [
+		"%s のプルに失敗しました"
 	],
 	"Pull from live site…": [
 		"ライブサイトからプル…"
@@ -914,20 +2012,29 @@
 	"Pull from preview…": [
 		"プレビューからプル…"
 	],
-	"Pull preview": [
-		"プレビューをプル"
+	"Pull in progress. Finish the pull to start this site": [
+		"プルが進行中です。このサイトを起動するには、プルを完了してください"
 	],
 	"Pull site": [
 		"サイトをプル"
 	],
+	"Pull with Reprint": [
+		"Reprint でプル"
+	],
+	"Pulling needs hosting features.": [
+		"プルするにはホスティング機能が必要です。"
+	],
+	"Push \"%1$s\" to %2$s? This replaces what is on the remote site.": [
+		"「%1$s」を %2$s にプッシュしますか ? リモートサイトの内容が置き換えられます。"
+	],
+	"Push a site": [
+		"サイトをプッシュ"
+	],
 	"Push site": [
 		"サイトをプッシュ"
 	],
-	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
-		"鍵認証で SSH 接続でき、PHP が動作する任意のサーバー上の WordPress サイトへプッシュおよびプルします。Studio はお使いの SSH 設定を使用し、パスワードは一切保存しません。"
-	],
-	"Push to and pull from a WordPress site on any server you reach over SSH.": [
-		"SSH 経由で接続できる任意のサーバー上の WordPress サイトへプッシュおよびプルします。"
+	"Queued": [
+		"待機中"
 	],
 	"Recent chats hidden.": [
 		"最近のチャットを非表示にしました。"
@@ -935,20 +2042,44 @@
 	"Recent chats shown.": [
 		"最近のチャットを表示しました。"
 	],
+	"Reconnect to the internet to load Blueprints.": [
+		"ブループリントを読み込むには、インターネットに再接続してください。"
+	],
+	"Register": [
+		"登録"
+	],
+	"Register it": [
+		"登録する"
+	],
+	"Registered": [
+		"登録済み"
+	],
 	"Remote backup failed": [
 		"リモートバックアップに失敗しました"
 	],
 	"Remote environment: %s": [
 		"リモート環境: %s"
 	],
-	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
-		"リモートサイトの URL または ID、あるいは他のプロバイダーのサイトを示す `<provider>[:<site>]` (静的コピーを Spacefast に公開する場合は `spacefast`、SSH 経由で接続するサーバー上の WordPress サイトの場合は `ssh:<user@host:/path>`)"
+	"Remove %s from the sidebar?": [
+		"%s をサイドバーから削除しますか ?"
 	],
 	"Remove Blueprint": [
 		"ブループリントを削除"
 	],
+	"Remove DNS records: the one with this value, or every record of this type and name": [
+		"DNS レコードを削除: この値のレコード、またはこの種類と名前のすべてのレコード"
+	],
+	"Remove from sidebar": [
+		"サイドバーから削除"
+	],
 	"Remove reply": [
 		"返信を削除"
+	],
+	"Remove selected area": [
+		"選択した領域を削除"
+	],
+	"Remove the site \"%s\" and its chats from WordPress Studio? Its files stay on your computer.": [
+		"サイト「%s」とそのチャットを WordPress Studio から削除しますか ? ファイルはコンピューターに残ります。"
 	],
 	"Renew": [
 		"更新"
@@ -956,23 +2087,20 @@
 	"Renew your plan": [
 		"プランを更新"
 	],
-	"Reopen sign-in page": [
-		"ログインページを再度開く"
+	"Reorder %s": [
+		"%s を並べ替え"
 	],
-	"Replace preview changes?": [
-		"プレビューの変更を置き換えますか ?"
+	"Replace API key…": [
+		"API キーを置換…"
 	],
-	"Replace preview contents?": [
-		"プレビューの内容を置き換えますか ?"
+	"Replace token…": [
+		"トークンを置換…"
 	],
 	"Reply": [
 		"返信"
 	],
 	"Reply to a message": [
 		"メッセージに返信"
-	],
-	"Reply to an earlier message": [
-		"以前のメッセージに返信"
 	],
 	"Replying to: %s": [
 		"返信先: %s"
@@ -983,8 +2111,11 @@
 	"Requires internet connection.": [
 		"インターネット接続が必要です。"
 	],
-	"Reset tips": [
-		"ヒントをリセット"
+	"Reset filter": [
+		"フィルターをリセット"
+	],
+	"Reset the theme, accent color, intensity, and contrast.": [
+		"テーマ、アクセントカラー、強度、コントラストをリセットします。"
 	],
 	"Reset to recommended": [
 		"おすすめにリセット"
@@ -995,8 +2126,59 @@
 	"Responsive preview": [
 		"レスポンシブプレビュー"
 	],
+	"Restart": [
+		"再起動"
+	],
+	"Restart to update": [
+		"再起動して更新"
+	],
+	"Restore": [
+		"復元"
+	],
+	"Restore %s to before this message?": [
+		"%s をこのメッセージの前の状態に復元しますか ?"
+	],
+	"Restore %s to this checkpoint?": [
+		"%s をこのチェックポイントの状態に復元しますか ?"
+	],
+	"Restore the site’s files and database to a checkpoint": [
+		"サイトのファイルとデータベースをチェックポイントの状態に復元"
+	],
+	"Restore to before this": [
+		"この前の状態に復元"
+	],
+	"Restore with checkpoints": [
+		"チェックポイントで復元"
+	],
+	"Restoring": [
+		"復元中…"
+	],
+	"Restoring %s…": [
+		"%s を復元中…"
+	],
+	"Restoring checkpoint…": [
+		"チェックポイントを復元中…"
+	],
+	"Restoring rolls back changes since the checkpoint. WordPress Studio saves your current site first.": [
+		"復元すると、チェックポイント以降の変更が元に戻されます。その前に、WordPress Studio が現在のサイトを保存します。"
+	],
 	"Restricted": [
 		"制限付き"
+	],
+	"Resume queue": [
+		"キューを再開"
+	],
+	"Retry queue": [
+		"キューを再試行"
+	],
+	"Rex": [
+		"Rex"
+	],
+	"Roll back your local WordPress and database to a saved checkpoint.": [
+		"ローカルの WordPress とデータベースを、保存済みのチェックポイントの状態に戻せます。"
+	],
+	"Rollback": [
+		"ロールバック"
 	],
 	"Rotate to landscape": [
 		"横向きに回転"
@@ -1007,20 +2189,83 @@
 	"Run": [
 		"実行"
 	],
+	"Run a WP-CLI command": [
+		"WP-CLI コマンドを実行"
+	],
+	"Runtime": [
+		"ランタイム"
+	],
 	"SEO audit": [
 		"SEO 監査"
+	],
+	"Save Image As…": [
+		"名前を付けて画像を保存…"
+	],
+	"Save a checkpoint now": [
+		"今すぐチェックポイントを保存"
+	],
+	"Save a checkpoint of %s": [
+		"%s のチェックポイントを保存"
+	],
+	"Save a checkpoint of the site’s files and database": [
+		"サイトのファイルとデータベースのチェックポイントを保存"
+	],
+	"Save and restore checkpoints of a site’s files and database": [
+		"サイトのファイルとデータベースのチェックポイントを保存、復元"
 	],
 	"Save annotation (Enter)": [
 		"注釈を保存 (Enter)"
 	],
-	"Saved in the folder of %s. It works on this site only.": [
-		"%s のフォルダーに保存されています。このサイトでのみ機能します。"
+	"Save checkpoint": [
+		"チェックポイントを保存"
 	],
-	"Saving the %s connection…": [
-		"%s 連携を保存中…"
+	"Save checkpoints": [
+		"チェックポイントを保存"
+	],
+	"Save checkpoints automatically": [
+		"チェックポイントを自動保存"
+	],
+	"Save checkpoint…": [
+		"チェックポイントを保存…"
+	],
+	"Save each site before a chat message, a pull or an import, so you can go back.": [
+		"チャットメッセージ、プル、インポートの前に各サイトを保存し、元の状態に戻せるようにします。"
+	],
+	"Save image": [
+		"画像を保存"
+	],
+	"Saved by %s": [
+		"保存者: %s"
+	],
+	"Saved checkpoints": [
+		"保存済みのチェックポイント"
+	],
+	"Saves a checkpoint before chat messages, pulls, and imports. Applies to all sites.": [
+		"チャットメッセージ、プル、インポートの前にチェックポイントを保存します。すべてのサイトに適用されます。"
+	],
+	"Saves the site’s files and database now, so you can restore it later. It’s kept until you delete it.": [
+		"サイトのファイルとデータベースを今すぐ保存し、後で復元できるようにします。削除するまで保持されます。"
+	],
+	"Saving a checkpoint of the site…": [
+		"サイトのチェックポイントを保存中…"
+	],
+	"Saving checkpoint…": [
+		"チェックポイントを保存中…"
+	],
+	"Saving restarts the site.": [
+		"保存すると、サイトが再起動します。"
+	],
+	"Saving tries to start the site again.": [
+		"保存すると、サイトの起動を再試行します。"
 	],
 	"Say when agents should use the skill.": [
 		"エージェントがスキルを使用するタイミングを指定してください。"
+	],
+	"Scaffold a theme": [
+		"テーマのひな形を作成"
+	],
+	"Screenshot": [
+		"スクリーンショット"
 	],
 	"Screenshots are available in the desktop app.": [
 		"スクリーンショットはデスクトップアプリで利用できます。"
@@ -1028,11 +2273,44 @@
 	"Search models": [
 		"モデルを検索"
 	],
+	"Search sites in %s": [
+		"%s のサイトを検索"
+	],
 	"Search skills": [
 		"スキルを検索"
 	],
-	"Searching chats…": [
-		"チャットを検索中…"
+	"Seconds resolvers keep the record, from 300 to 86400": [
+		"リゾルバーがレコードを保持する秒数 (300～86400)"
+	],
+	"Section name": [
+		"セクション名"
+	],
+	"See your WordPress.com AI credits and preview usage.": [
+		"WordPress.com の AI クレジットとプレビューの使用状況を確認できます。"
+	],
+	"Selected area %d": [
+		"選択した領域 %d"
+	],
+	"Selected areas": [
+		"選択した領域"
+	],
+	"Send a WordPress.com request": [
+		"WordPress.com にリクエストを送信"
+	],
+	"Send annotations one at a time": [
+		"注釈を1件ずつ送信"
+	],
+	"Send annotations together": [
+		"注釈をまとめて送信"
+	],
+	"Send feedback…": [
+		"フィードバックを送信…"
+	],
+	"Send now": [
+		"今すぐ送信"
+	],
+	"Send your note": [
+		"メモを送信"
 	],
 	"Server": [
 		"サーバー"
@@ -1040,8 +2318,11 @@
 	"Server address": [
 		"サーバーアドレス"
 	],
-	"Setup did not finish. The local site and %s connection were kept": [
-		"セットアップが完了しませんでした。ローカルサイトと %s 連携は保持されました"
+	"Set up local site": [
+		"ローカルサイトをセットアップ"
+	],
+	"Set up your WordPress": [
+		"WordPress をセットアップ"
 	],
 	"Share a preview or publish your site": [
 		"プレビューを共有、またはサイトを公開"
@@ -1049,35 +2330,59 @@
 	"Share a temporary preview link.": [
 		"一時的なプレビューリンクを共有します。"
 	],
+	"Share ideas or report bugs.": [
+		"アイデアを共有したり、バグを報告したりします。"
+	],
+	"Share on X": [
+		"X でシェア"
+	],
+	"Share usage statistics": [
+		"利用統計情報を共有"
+	],
 	"Show admin bar": [
 		"管理バーを表示"
 	],
-	"Show admin bar by default": [
-		"管理バーをデフォルトで表示"
+	"Show and change the DNS records of a domain on WordPress.com": [
+		"WordPress.com のドメインの DNS レコードを表示、変更"
 	],
 	"Show device toolbar": [
 		"デバイスツールバーを表示"
 	],
-	"Show in site": [
-		"サイトで表示"
-	],
-	"Show or hide the panel beside your chat.": [
-		"チャットの横のパネルを表示または非表示にします。"
+	"Show or hide the side panel.": [
+		"サイドパネルを表示または非表示にします。"
 	],
 	"Show panel": [
 		"パネルを表示"
 	],
-	"Sign in to ChatGPT in your browser, then return to Studio.": [
-		"ブラウザーで ChatGPT にログインしてから、Studio に戻ってください。"
+	"Show the DNS records of a domain": [
+		"ドメインの DNS レコードを表示"
 	],
-	"Sign in with Grok": [
-		"Grok でログイン"
+	"Show the nameservers of a domain registered with WordPress.com, or point it at a host’s": [
+		"WordPress.com で登録したドメインのネームサーバーを表示、またはホスティングサービスのネームサーバーに変更"
+	],
+	"Show the setting, or turn sharing on or off": [
+		"設定を表示、または共有をオン / オフ"
+	],
+	"Show whether domains can be registered, transferred or connected, and their price": [
+		"ドメインを登録、移管、接続できるかどうかと、その価格を表示"
+	],
+	"Showing %1$s in %2$s.": [
+		"「%2$s」の「%1$s」を表示しています。"
+	],
+	"Showing %s settings.": [
+		"%s の設定を表示しています。"
+	],
+	"Sign in with ChatGPT": [
+		"ChatGPT でログイン"
+	],
+	"Sign in with Grok Build": [
+		"Grok Build でログイン"
 	],
 	"Sign in with OpenRouter": [
 		"OpenRouter でログイン"
 	],
-	"Sign in with an eligible Grok account or use an xAI API key.": [
-		"対象の Grok アカウントでログインするか、xAI API キーを使用します。"
+	"Sign in with OpenRouter…": [
+		"OpenRouter でログイン…"
 	],
 	"Sign out": [
 		"ログアウト"
@@ -1088,17 +2393,47 @@
 	"Signing in was started again.": [
 		"ログインが再度開始されました。"
 	],
+	"Site %1$s requires a plan with hosting features to sync. Please upgrade at https://my.wordpress.com/sites/%2$s?activate-hosting=true, then try again.": [
+		"サイト「%1$s」を同期するには、ホスティング機能付きのプランが必要です。 https://my.wordpress.com/sites/%2$s?activate-hosting=true でアップグレードしてから、もう一度お試しください。"
+	],
+	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
+		"サイト「%1$s」ではホスティング機能を有効にする必要があります。 https://my.wordpress.com/sites/%2$s?activate-hosting=true に移動して有効化してから、もう一度お試しください。"
+	],
+	"Site address": [
+		"サイトアドレス"
+	],
+	"Site agent": [
+		"サイトエージェント"
+	],
+	"Site confirmations": [
+		"サイトの確認"
+	],
+	"Site couldn’t restart": [
+		"サイトを再起動できませんでした"
+	],
+	"Site details": [
+		"サイトの詳細"
+	],
 	"Site folder": [
 		"サイトフォルダー"
 	],
 	"Site folder is required.": [
 		"サイトフォルダーは必須です。"
 	],
-	"Site start cancelled": [
-		"サイトの起動がキャンセルされました"
+	"Site menu for %s": [
+		"%s のサイトメニュー"
+	],
+	"Sites in “%s” will move to Sites.": [
+		"「%s」のサイトは「サイト」に移動します。"
 	],
 	"Skill": [
 		"スキル"
+	],
+	"Skill details": [
+		"スキルの詳細"
+	],
+	"Skill library": [
+		"スキルライブラリ"
 	],
 	"Skills for all sites": [
 		"すべてのサイトのスキル"
@@ -1106,32 +2441,62 @@
 	"Skills for this site": [
 		"このサイトのスキル"
 	],
-	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
-		"他のエージェントが使用するフォルダー ~/.agents/skills 内のスキルです。オンに切り替えると Studio に追加されます。"
+	"Skip confirmations": [
+		"確認をスキップ"
 	],
-	"Skills saved in the folder of %s. They work on this site only.": [
-		"%s のフォルダーに保存されたスキルです。このサイトでのみ機能します。"
+	"Skip tour": [
+		"ツアーをスキップ"
 	],
-	"Skills that work on every site.": [
-		"すべてのサイトで機能するスキル。"
-	],
-	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
-		"すべてのサイトで機能するスキルです。リクエストが説明に一致したとき、またはコマンドを入力したときにエージェントが読み込みます。"
-	],
-	"Skills your other agents save in ~/.agents/skills show here.": [
-		"他のエージェントが ~/.agents/skills に保存したスキルがここに表示されます。"
+	"Slash": [
+		"スラッシュ"
 	],
 	"Some destinations could not be loaded": [
 		"一部の公開先を読み込めませんでした"
 	],
+	"Sort pinned by": [
+		"固定済みを並べ替え"
+	],
 	"Source is a temporary preview site.": [
 		"ソースは一時的なプレビューサイトです。"
+	],
+	"Start a new chat with %s?": [
+		"%s で新しいチャットを開始しますか ?"
+	],
+	"Start a site": [
+		"サイトを起動"
+	],
+	"Start building": [
+		"構築を始める"
+	],
+	"Start chat": [
+		"チャットを開始"
+	],
+	"Start from scratch": [
+		"ゼロから始める"
+	],
+	"Start new chat": [
+		"新しいチャットを開始"
+	],
+	"Start with a blueprint": [
+		"ブループリントから始める"
 	],
 	"Static export failed: %s": [
 		"静的エクスポートに失敗しました: %s"
 	],
+	"Static site": [
+		"静的サイト"
+	],
+	"Stop a site": [
+		"サイトを停止"
+	],
+	"Storage": [
+		"ストレージ"
+	],
 	"Strong": [
 		"強力"
+	],
+	"Studio": [
+		"Studio"
 	],
 	"Studio Cloud": [
 		"Studio Cloud"
@@ -1139,74 +2504,143 @@
 	"Studio already has a skill named “%s”.": [
 		"Studio にはすでに「%s」という名前のスキルがあります。"
 	],
-	"Studio can’t push to or pull from a multisite network yet.": [
-		"Studio はまだマルチサイトネットワークへのプッシュやプルに対応していません。"
+	"Studio can’t reach %s over SSH. A WordPress.com site needs a plan with hosting features, activated in its settings.": [
+		"Studio は SSH で %s に接続できません。WordPress.com サイトの場合は、ホスティング機能付きのプランが必要で、サイトの設定でホスティング機能を有効化する必要があります。"
 	],
-	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
-		"Studio はホストを確認してから SSH 設定に保存するため、ターミナルからも使用できます。"
+	"Studio has no %1$s site %2$s. Connect it first.": [
+		"Studio に %1$s サイト %2$s がありません。先に連携してください。"
 	],
-	"Studio doesn’t know how to reach this site. Connect it again.": [
-		"Studio はこのサイトへの接続方法を認識できません。再度接続してください。"
+	"Suggest available domains, with their prices": [
+		"利用可能なドメインを価格とともに提案"
 	],
-	"Studio has its own skill named “%s”. Use another name.": [
-		"Studio には「%s」という組み込みスキルがあります。別の名前を使用してください。"
+	"Switch ChatGPT account…": [
+		"ChatGPT アカウントを切り替え…"
 	],
-	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
-		"Studio は %s への更新の追跡を見失いましたが、更新はまだ実行中の可能性があります。再度プッシュする前にライブサイトを確認してください。"
+	"Switch GitHub account…": [
+		"GitHub アカウントを切り替え…"
 	],
-	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
-		"Studio には OpenSSH クライアントが必要です。「設定」→「システム」→「オプション機能」から追加して、もう一度お試しください。"
+	"Switch Grok Build account…": [
+		"Grok Build アカウントを切り替え…"
 	],
-	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
-		"Studio には ssh コマンドが必要です。OpenSSH クライアントをインストールして、もう一度お試しください。"
+	"Switch OpenRouter account…": [
+		"OpenRouter アカウントを切り替え…"
 	],
-	"Studio pushes a site over SSH as an archive.": [
-		"Studio はサイトをアーカイブとして SSH 経由でプッシュします。"
+	"Switch providers": [
+		"プロバイダーを切り替え"
 	],
-	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
-		"Studio はサーバー上で PHP を使って WP-CLI を実行しますが、%2$s には %1$s コマンドがありません。そこに PHP をインストールするか、サイトの接続時に PHP を実行するコマンドを設定してください。"
+	"Switch to API key…": [
+		"API キーに切り替え…"
 	],
-	"Teach agents a task to do the same way each time.": [
-		"毎回同じ方法で実行するタスクをエージェントに教えます。"
+	"Switch to ChatGPT…": [
+		"ChatGPT に切り替え…"
+	],
+	"Switch to Claude subscription…": [
+		"Claude サブスクリプションに切り替え…"
+	],
+	"Switch to Grok Build…": [
+		"Grok Build に切り替え…"
+	],
+	"Sync your site with your own server.": [
+		"サイトを独自のサーバーと同期します。"
+	],
+	"System default": [
+		"システムのデフォルト"
+	],
+	"System terminal": [
+		"システムのターミナル"
+	],
+	"TTL": [
+		"TTL"
+	],
+	"Take a screenshot": [
+		"スクリーンショットを撮影"
 	],
 	"Team": [
 		"チーム"
 	],
-	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
-		"%1$s の SSH ホスト鍵が変更されました。サーバーを再構築した場合は、`ssh-keygen -R '%1$s'` で古い鍵を削除してから、サイトを再度接続してください。"
+	"The DNS records of %s are set where these nameservers are. WordPress.com’s DNS records take effect only with its own nameservers.": [
+		"%s の DNS レコードは、これらのネームサーバーの提供元で設定します。WordPress.com の DNS レコードは、WordPress.com のネームサーバーを使用している場合にのみ有効です。"
 	],
-	"The SSH user and server.": [
-		"SSH ユーザー名とサーバー。"
+	"The WordPress.com site, by its ID or address. Defaults to the site this local site is connected to": [
+		"WordPress.com サイト (ID またはアドレスで指定)。デフォルトはこのローカルサイトと連携しているサイトです"
 	],
-	"The command on the server failed.": [
-		"サーバー上のコマンドが失敗しました。"
+	"The authorization code for %s is not valid.": [
+		"%s の認証コードが無効です。"
 	],
-	"The default browser for your sites.": [
-		"サイトのデフォルトブラウザー。"
+	"The authorization code the current registrar gives for a transfer": [
+		"現在のレジストラが移管用に発行する認証コード"
 	],
 	"The description is too long.": [
 		"説明が長すぎます。"
 	],
-	"The folder with wp-config.php on the server.": [
-		"サーバー上で wp-config.php があるフォルダー。"
+	"The domain, such as example.com": [
+		"ドメイン (例: example.com)"
 	],
 	"The instructions are too long.": [
 		"手順が長すぎます。"
 	],
-	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
-		"ライブサイトがステージングサイトと同期しています。完了するまで待ってからもう一度お試しください。"
+	"The local port assigned to this site.": [
+		"このサイトに割り当てられたローカルポートです。"
+	],
+	"The models you turned on need credits.": [
+		"オンにしたモデルにはクレジットが必要です。"
 	],
 	"The name is too long.": [
 		"名前が長すぎます。"
 	],
-	"The name, the description and the instructions.": [
-		"名前、説明、および手順。"
+	"The name: @ for the domain itself, or a subdomain such as www": [
+		"名前: ドメイン自体の場合は @、または www などのサブドメイン"
+	],
+	"The nameservers to use, such as the ones a host gives": [
+		"使用するネームサーバー (ホスティングサービスから指定されたものなど)"
 	],
 	"The output directory %s is not empty.": [
 		"出力ディレクトリ %s は空ではありません。"
 	],
+	"The port used behind this site’s custom domain.": [
+		"このサイトのカスタムドメインの内部で使用されるポートです。"
+	],
+	"The preview link is invalid.": [
+		"プレビューリンクが無効です。"
+	],
+	"The priority of an MX record": [
+		"MX レコードの優先度"
+	],
+	"The pull failed. Pull again before starting the site.": [
+		"プルに失敗しました。サイトを起動する前に、もう一度プルしてください。"
+	],
+	"The pulled WordPress core is incomplete.": [
+		"プルした WordPress コアが不完全です。"
+	],
+	"The record type": [
+		"レコードの種類"
+	],
 	"The requested site is unavailable.": [
 		"リクエストされたサイトは利用できません。"
+	],
+	"The site was created, but its chat couldn’t start.": [
+		"サイトは作成されましたが、チャットを開始できませんでした。"
+	],
+	"The site’s agent ended the turn without a task ID.": [
+		"サイトのエージェントがタスク ID を返さずにターンを終了しました。"
+	],
+	"The site’s agent must accept credentials over HTTPS on the same origin as its Agent Card.": [
+		"サイトのエージェントは、Agent Card と同じオリジンで、HTTPS 経由で認証情報を受け付ける必要があります。"
+	],
+	"The site’s agent takes images of 5 MB or smaller.": [
+		"サイトのエージェントが受け付ける画像は 5 MB 以下です。"
+	],
+	"The site’s agent takes up to 4 images per message.": [
+		"サイトのエージェントが受け付ける画像は、1件のメッセージにつき4枚までです。"
+	],
+	"The site’s plan pays for its first year.": [
+		"初年度の料金はサイトのプランに含まれています。"
+	],
+	"The value of the record to remove": [
+		"削除するレコードの値"
+	],
+	"The value: an address, a hostname or text": [
+		"値: アドレス、ホスト名、またはテキスト"
 	],
 	"Themes": [
 		"テーマ"
@@ -1214,53 +2648,110 @@
 	"Then add this configuration to your app.": [
 		"次に、この設定をアプリに追加します。"
 	],
-	"There’s no SSH key at %s.": [
-		"%s に SSH 鍵が見つかりません。"
+	"These are WordPress.com’s: it serves the domain’s DNS records.": [
+		"これらは WordPress.com のネームサーバーです。ドメインの DNS レコードは WordPress.com が提供しています。"
+	],
+	"These are domains on WordPress.com. For a local site’s address, such as mysite.local, use `studio config set --domain`.": [
+		"これらは WordPress.com のドメインです。mysite.local のようなローカルサイトのアドレスには `studio config set --domain` を使用してください。"
+	],
+	"These messages won’t send by themselves.": [
+		"これらのメッセージは自動では送信されません。"
 	],
 	"Thinking: %s": [
 		"思考: %s"
 	],
-	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
-		"このコンピューターはまだ %s の SSH ホスト鍵を認識していません。サイトを再度接続してください。"
+	"This can take a few minutes.": [
+		"数分かかる場合があります。"
 	],
-	"This removes the skill’s folder and all its files. You can’t undo this.": [
-		"これにより、スキルのフォルダーとすべてのファイルが削除されます。この操作は元に戻せません。"
+	"This chat now uses “%s”": [
+		"このチャットは「%s」を使用するようになりました"
+	],
+	"This hides the chat from the sidebar. You can still find it in the command palette.": [
+		"チャットはサイドバーに表示されなくなります。コマンドパレットからは引き続き見つけられます。"
+	],
+	"This removes the connection to your local site. To publish to this destination again, reconnect it.": [
+		"ローカルサイトとの連携が解除されます。この公開先にもう一度公開するには、再度連携してください。"
 	],
 	"This sign-in is no longer active.": [
 		"このログインは有効ではなくなりました。"
 	],
+	"This site is no longer available": [
+		"このサイトは利用できなくなりました"
+	],
 	"This site is no longer available in WordPress Studio.": [
 		"このサイトは WordPress Studio で利用できなくなりました。"
+	],
+	"This site is no longer available.": [
+		"このサイトは利用できなくなりました。"
+	],
+	"This site is not eligible for hosting features.": [
+		"このサイトではホスティング機能を利用できません。"
+	],
+	"This site is taking longer than expected to become ready. Check its status on WordPress.com.": [
+		"このサイトの準備に予想より時間がかかっています。WordPress.com でステータスを確認してください。"
+	],
+	"This site needs hosting features.": [
+		"このサイトにはホスティング機能が必要です。"
+	],
+	"This site’s agent is unavailable. Connect the site again.": [
+		"このサイトのエージェントは利用できません。サイトをもう一度連携してください。"
 	],
 	"This website needs a hosting plan that supports pulling into WordPress Studio.": [
 		"このサイトには、WordPress Studio へのプルに対応したホスティングプランが必要です。"
 	],
-	"Tips reset.": [
-		"ヒントをリセットしました。"
+	"Tidy up post categories.": [
+		"投稿カテゴリーを整理します。"
 	],
 	"To %s": [
 		"宛先: %s"
 	],
+	"To buy one, run `%s`: it adds the domain to your cart and gives you the checkout link.": [
+		"購入するには `%s` を実行してください。ドメインがカートに追加され、購入手続きのリンクが表示されます。"
+	],
 	"Token is required": [
 		"トークンは必須です"
 	],
-	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
-		"プル元のリモートサイトの URL または WordPress.com ID。SSH 経由で接続するサーバー上のサイトの場合は `ssh:<address>`"
+	"Tour paused": [
+		"ツアーを一時停止しました"
+	],
+	"Transfer": [
+		"移管"
+	],
+	"Transfer it to WordPress.com from its current registrar": [
+		"現在のレジストラから WordPress.com に移管する"
+	],
+	"Transferring": [
+		"移管中"
+	],
+	"Transferring %s needs the authorization code from its current registrar (--auth-code).": [
+		"%s を移管するには、現在のレジストラが発行する認証コードが必要です (--auth-code)。"
+	],
+	"Transferring %s needs the authorization code from its registrar.": [
+		"%s を移管するには、レジストラが発行する認証コードが必要です。"
+	],
+	"Try it": [
+		"試してみる"
+	],
+	"Turn it off at any time with `studio telemetry off`.": [
+		"`studio telemetry off` でいつでもオフにできます。"
 	],
 	"Unable to open this folder.": [
 		"このフォルダーを開けません。"
 	],
-	"Unable to open this source.": [
-		"このソースを開けません。"
+	"Undo changes": [
+		"変更を元に戻す"
 	],
-	"Unsupported backup file": [
-		"サポートされていないバックアップファイル"
+	"Unpin %s": [
+		"%s の固定を解除"
 	],
 	"Update %s": [
 		"%sを更新"
 	],
 	"Update WordPress Studio": [
 		"WordPress Studio を更新"
+	],
+	"Update a preview site": [
+		"プレビューサイトを更新"
 	],
 	"Update all plugins": [
 		"すべてのプラグインを更新"
@@ -1274,32 +2765,98 @@
 	"Update site title": [
 		"サイトのタイトルを更新"
 	],
+	"Update the site’s Agents API to use agent-scoped application passwords.": [
+		"エージェント専用のアプリケーションパスワードを使用するには、サイトの Agents API を更新してください。"
+	],
 	"Update user": [
 		"ユーザーを更新"
 	],
 	"Uploads": [
 		"アップロード"
 	],
-	"Use Gemini with a Gemini API key.": [
-		"Gemini API キーで Gemini を使用します。"
+	"Usage data sharing is off.": [
+		"利用データの共有はオフです。"
+	],
+	"Usage data sharing is on. When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"利用データの共有はオンです。WordPress.com にログインしている間、新しい利用データはアカウントに紐付けられます。"
+	],
+	"Use ChatGPT": [
+		"ChatGPT を使用"
+	],
+	"Use ChatGPT or an OpenAI API key.": [
+		"ChatGPT または OpenAI API キーを使用します。"
+	],
+	"Use Claude with your subscription or an API key.": [
+		"サブスクリプションまたは API キーで Claude を使用します。"
+	],
+	"Use Grok Build or an xAI API key.": [
+		"Grok Build または xAI API キーを使用します。"
 	],
 	"Use Muse models with your Meta API key.": [
 		"Meta API キーで Muse モデルを使用します。"
 	],
-	"Use an Anthropic API key or a Claude subscription token.": [
-		"Anthropic API キーまたは Claude サブスクリプショントークンを使用します。"
+	"Use SSH…": [
+		"SSH を使用…"
 	],
-	"Use letters, numbers, dots, dashes and underscores.": [
-		"英字、数字、ドット、ダッシュ、アンダースコアを使用してください。"
+	"Use WordPress.com to share previews and keep your sites in sync.": [
+		"WordPress.com を使用してプレビューを共有し、サイトを同期しましょう。"
 	],
-	"Using Grok plan": [
-		"Grok プランを使用中"
+	"Use WordPress.com’s nameservers again": [
+		"WordPress.com のネームサーバーに戻す"
+	],
+	"Use a Claude subscription": [
+		"Claude サブスクリプションを使用"
+	],
+	"Use a Claude token or an API key.": [
+		"Claude トークンまたは API キーを使用します。"
+	],
+	"Use a subscription or API key.": [
+		"サブスクリプションまたは API キーを使用します。"
+	],
+	"Use an API key": [
+		"API キーを使用"
+	],
+	"Use an OpenAI API key.": [
+		"OpenAI API キーを使用します。"
+	],
+	"Use an xAI API key.": [
+		"xAI API キーを使用します。"
+	],
+	"Use custom instructions": [
+		"カスタム手順を使用"
+	],
+	"Use your ChatGPT plan.": [
+		"ChatGPT プランを使用します。"
+	],
+	"Use your Gemini API key.": [
+		"Gemini API キーを使用します。"
+	],
+	"Users aren’t published: posts by authors who aren’t users of the live site are credited to an administrator of the live site.": [
+		"ユーザーは公開されません。ライブサイトのユーザーではない投稿者の投稿は、ライブサイトの管理者の投稿として扱われます。"
+	],
+	"Using Grok Build": [
+		"Grok Build を使用中"
+	],
+	"Value": [
+		"値"
+	],
+	"Verify your email": [
+		"メールアドレスを確認"
+	],
+	"Verify your email to use WordPress.com AI.": [
+		"WordPress.com AI を使用するには、メールアドレスを確認してください。"
 	],
 	"View Blueprint": [
 		"ブループリントを表示"
 	],
 	"View backups": [
 		"バックアップを表示"
+	],
+	"View checkpoints": [
+		"チェックポイントを表示"
+	],
+	"View site": [
+		"サイトを表示"
 	],
 	"View versions": [
 		"バージョンを表示"
@@ -1310,35 +2867,50 @@
 	"Visual Annotations": [
 		"ビジュアル注釈"
 	],
+	"Wait for active chats to finish before archiving.": [
+		"アーカイブする前に、実行中のチャットが完了するまでお待ちください。"
+	],
 	"Waiting for %s": [
 		"%s 待機中"
 	],
-	"Waiting for another update to the live site to finish…": [
-		"ライブサイトへの別の更新が完了するのを待っています…"
+	"We added %s free AI credit to your account.": [
+		"アカウントに無料の AI クレジットを %s 追加しました。"
 	],
 	"What would you like to open?": [
 		"何を開きますか ?"
 	],
-	"When should agents use it?": [
-		"エージェントはいつ使用しますか ?"
+	"What’s New": [
+		"新機能"
 	],
-	"Where skills are kept": [
-		"スキルの保存場所"
+	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"WordPress.com にログインしている間、新しい利用データはアカウントに紐付けられます。"
 	],
-	"Where the site is hosted": [
-		"サイトのホスト先"
+	"Where do you want to work?": [
+		"どこで作業しますか ?"
+	],
+	"With a WordPress.com account, you can build with the agent, share previews, and publish.": [
+		"WordPress.com アカウントがあれば、エージェントを使った構築、プレビューの共有、公開ができます。"
 	],
 	"WordPress Studio CLI for terminal": [
 		"ターミナル用 WordPress Studio CLI"
 	],
+	"WordPress Studio can’t pull a multisite network over SSH.": [
+		"WordPress Studio は SSH 経由でマルチサイトネットワークをプルできません。"
+	],
 	"WordPress Studio could not download this backup.": [
 		"WordPress Studio はこのバックアップをダウンロードできませんでした。"
 	],
-	"WordPress Studio team": [
-		"WordPress Studio チーム"
+	"WordPress Studio couldn’t set up SSH access to %s.": [
+		"WordPress Studio は %s への SSH アクセスを設定できませんでした。"
 	],
-	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
-		"WordPress Studio に同梱されている WP-CLI が見つかりません。WordPress Studio を再インストールしてください。"
+	"WordPress Studio needs a system keychain to store this site’s agent-scoped application password.": [
+		"このサイトのエージェント専用アプリケーションパスワードを保存するには、WordPress Studio にシステムのキーチェーンが必要です。"
+	],
+	"WordPress admin bar hidden by default.": [
+		"WordPress 管理バーはデフォルトで非表示になっています。"
+	],
+	"WordPress could not connect to the database that the wp-config.php file in this folder points to. Check that the database server is running and that the settings in wp-config.php are correct, then try again, or import a backup of the site into a new site.": [
+		"このフォルダーの wp-config.php ファイルで指定されているデータベースに WordPress が接続できませんでした。データベースサーバーが稼働していること、wp-config.php の設定が正しいことを確認してからもう一度試すか、サイトのバックアップを新しいサイトにインポートしてください。"
 	],
 	"WordPress export": [
 		"WordPress エクスポート"
@@ -1346,8 +2918,44 @@
 	"WordPress folder": [
 		"WordPress フォルダー"
 	],
+	"WordPress multisite": [
+		"WordPress マルチサイト"
+	],
+	"WordPress user": [
+		"WordPress ユーザー"
+	],
+	"WordPress.com AI credits": [
+		"WordPress.com AI クレジット"
+	],
 	"WordPress.com API": [
 		"WordPress.com API"
+	],
+	"WordPress.com account": [
+		"WordPress.com アカウント"
+	],
+	"WordPress.com account actions": [
+		"WordPress.com アカウントの操作"
+	],
+	"WordPress.com hosting features are required.": [
+		"WordPress.com のホスティング機能が必要です。"
+	],
+	"Words to base the domains on, such as the site’s name": [
+		"ドメインの元にする語句 (サイト名など)"
+	],
+	"Work locally": [
+		"ローカルで作業"
+	],
+	"Work locally on %s": [
+		"%s でローカル作業"
+	],
+	"Work on development site": [
+		"開発サイトで作業"
+	],
+	"Work on live site": [
+		"ライブサイトで作業"
+	],
+	"Work on staging site": [
+		"ステージングサイトで作業"
 	],
 	"Worked for %s": [
 		"%s 作業しました"
@@ -1361,23 +2969,56 @@
 	"Workspace navigation": [
 		"ワークスペースのナビゲーション"
 	],
-	"Write the instructions the agent must follow.": [
-		"エージェントが従うべき手順を記述してください。"
-	],
-	"Write the steps the agent must follow.": [
-		"エージェントが従うべき手順を記述してください。"
+	"Yes": [
+		"はい"
 	],
 	"You": [
 		"あなた"
 	],
-	"Your SSH config already has a host named %s.": [
-		"SSH 設定にはすでに %s という名前のホストが存在します。"
+	"You can add another site here anytime.": [
+		"ここからいつでも別のサイトを追加できます。"
+	],
+	"You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.": [
+		"このサイトは後で追加し直して、チャットを再開できます。サイトはサーバー上に残り、公開用の連携も引き続き機能します。"
+	],
+	"You don’t have permission to manage this site.": [
+		"このサイトを管理する権限がありません。"
+	],
+	"You must provide a valid checkpoint command": [
+		"有効な checkpoint コマンドを指定する必要があります"
+	],
+	"You must provide a valid dns command": [
+		"有効な dns コマンドを指定する必要があります"
+	],
+	"You must provide a valid domain command": [
+		"有効な domain コマンドを指定する必要があります"
+	],
+	"You won’t be able to restore the site to it.": [
+		"サイトをこのチェックポイントの状態に復元できなくなります。"
+	],
+	"Your changes were pulled successfully.": [
+		"変更をプルしました。"
+	],
+	"Your invite link": [
+		"招待リンク"
+	],
+	"Your invite link couldn’t be loaded.": [
+		"招待リンクを読み込めませんでした。"
 	],
 	"Your local server refused the request: %s.": [
 		"ローカルサーバーがリクエストを拒否しました: %s。"
 	],
+	"Your local site has unpublished changes": [
+		"ローカルサイトに未公開の変更があります"
+	],
+	"Your models need credits": [
+		"モデルにクレジットが必要です"
+	],
 	"Your plan has ended.": [
 		"プランが終了しました。"
+	],
+	"Your preview has changes": [
+		"プレビューに変更があります"
 	],
 	"Your server’s setting": [
 		"サーバーの設定"
@@ -1385,14 +3026,44 @@
 	"Your site is ready to publish": [
 		"サイトを公開する準備ができました"
 	],
+	"Your site stays on WordPress.com. Your plan includes hosting features like SSH and SFTP, and activating them lets WordPress Studio connect to it.": [
+		"サイトは引き続き WordPress.com に置かれます。ご利用のプランには SSH や SFTP などのホスティング機能が含まれており、有効化すると WordPress Studio からサイトに接続できるようになります。"
+	],
 	"Your site was created, but the AI chat could not start.": [
 		"サイトは作成されましたが、AI チャットを開始できませんでした。"
+	],
+	"Your sites and Studio Code on a machine of your own, from any browser. Log in with your WordPress.com account to open your workspace.": [
+		"あなた専用のマシン上のサイトと Studio Code を、どのブラウザーからでも利用できます。WordPress.com アカウントでログインしてワークスペースを開きましょう。"
 	],
 	"Your unsaved changes will be lost.": [
 		"保存されていない変更は失われます。"
 	],
+	"You’ll need to log in again to use WordPress.com features in WordPress Studio.": [
+		"WordPress Studio で WordPress.com の機能を使用するには、もう一度ログインする必要があります。"
+	],
+	"You’re offline": [
+		"オフラインです"
+	],
+	"You’re out of WordPress.com AI credits.": [
+		"WordPress.com AI クレジットを使い切りました。"
+	],
+	"[Learn more](https://wordpress.studio/docs/providers/#anthropic)": [
+		"[さらに詳しく](https://wordpress.studio/docs/providers/#anthropic)"
+	],
+	"a checkpoint restore": [
+		"チェックポイントの復元"
+	],
+	"cmux": [
+		"cmux"
+	],
 	"database": [
 		"データベース"
+	],
+	"files": [
+		"ファイル"
+	],
+	"files and database": [
+		"ファイルとデータベース"
 	],
 	"inline content": [
 		"インラインコンテンツ"
@@ -1415,8 +3086,17 @@
 	"themes": [
 		"テーマ"
 	],
+	"unknown reason": [
+		"理由不明"
+	],
 	"uploads": [
 		"アップロード"
+	],
+	"wp-content files": [
+		"wp-content ファイル"
+	],
+	"xAI API": [
+		"xAI API"
 	],
 	"xAI API key": [
 		"xAI API キー"

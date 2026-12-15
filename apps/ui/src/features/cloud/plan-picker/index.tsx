@@ -1,3 +1,4 @@
+import { Button } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
 import { useState } from 'react';
 import { CloudPage } from '../cloud-page';
@@ -42,9 +43,14 @@ export function CloudPlanPicker( {
 	return (
 		<CloudPage
 			action={
-				<button type="button" className={ styles.secondary } onClick={ onSignOut }>
+				<Button
+					variant="outline"
+					type="button"
+					className={ styles.secondary }
+					onClick={ onSignOut }
+				>
 					{ __( 'Sign out' ) }
-				</button>
+				</Button>
 			}
 		>
 			<div className={ styles.sectionHead }>
@@ -71,13 +77,14 @@ export function CloudPlanPicker( {
 				</p>
 				{ ended?.renewUrl ? (
 					<div className={ styles.actions }>
-						<button
+						<Button
+							variant="accent"
 							type="button"
 							className={ styles.primary }
 							onClick={ () => openCheckout( ended.renewUrl! ) }
 						>
 							{ __( 'Renew your plan' ) }
-						</button>
+						</Button>
 					</div>
 				) : null }
 			</div>
@@ -88,14 +95,15 @@ export function CloudPlanPicker( {
 							'Finish checkout in the WordPress.com tab, then come back here. Your workspace sets itself up as soon as your plan is active.'
 						) }
 					</p>
-					<button
+					<Button
+						variant="outline"
 						type="button"
 						className={ styles.secondary }
 						disabled={ checking }
 						onClick={ onCheck }
 					>
 						{ checking ? __( 'Checking…' ) : __( 'I’ve paid, continue' ) }
-					</button>
+					</Button>
 				</div>
 			) : null }
 			<PeriodToggle period={ period } onChange={ setPeriod } />

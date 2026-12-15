@@ -57,6 +57,12 @@ export const builder = async ( builderYargs: StudioArgv ) => {
 			hidden: ! reprint,
 			describe: __( 'Show detailed error information and executed commands' ),
 			default: false,
+		} )
+		.option( 'dry-run', {
+			alias: 'preview',
+			type: 'boolean',
+			describe: __( 'Show which site would be pulled and what it would replace, without pulling' ),
+			default: false,
 		} );
 };
 

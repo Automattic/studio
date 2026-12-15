@@ -22,18 +22,18 @@ In the app, publishing, pulling and [previews](https://wordpress.studio/docs/pre
 - Jetpack Security
 - Jetpack Complete
 
-| Website | What you need to do |
-| --- | --- |
-| WordPress.com, paid plan | [Activate your plan features](https://wordpress.com/support/activate-your-plan/), if you haven’t. Commerce plan sites are activated automatically. |
-| Pressable | Activate and connect the Jetpack Security plugin, which Pressable includes. Use the same WordPress.com account in Jetpack and in WordPress Studio, or the site won’t appear in the list of sites to connect. See the [Pressable documentation](https://pressable.com/knowledgebase/studio-for-pressable/). |
+| Website                  | What you need to do                                                                                                                                                                                                                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WordPress.com, paid plan | [Activate your plan features](https://wordpress.com/support/activate-your-plan/), if you haven’t. Commerce plan sites are activated automatically.                                                                                                                                                         |
+| Pressable                | Activate and connect the Jetpack Security plugin, which Pressable includes. Use the same WordPress.com account in Jetpack and in WordPress Studio, or the site won’t appear in the list of sites to connect. See the [Pressable documentation](https://pressable.com/knowledgebase/studio-for-pressable/). |
 
 ### Hosting providers
 
-To publish from WordPress Studio, connect an account under **Hosting providers** in **Settings → Providers**. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) covers that page in full.
+To publish from WordPress Studio, connect an account in **Settings → Hosting**. [Providers in WordPress Studio](https://wordpress.studio/docs/providers/) covers that page in full.
 
 - **WordPress.com** publishes to a new or existing WordPress.com site, or updates a site you host on Pressable. Click **Connect** to log in with your WordPress.com account.
 - **[Spacefast](https://spacefast.com)** hosts a static copy of your site. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast).
-- **SSH** *(Beta)* pushes to and pulls from a WordPress site on any server you reach over SSH with a key and PHP. See [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh).
+- **SSH** _(Beta)_ pushes to and pulls from a WordPress site on any server you reach over SSH with a key and PHP. See [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh).
 
 **Default hosting provider** sets which provider **Destination** starts on when you publish a site you haven’t published or shared yet. You can choose another one there.
 
@@ -41,20 +41,20 @@ To publish from WordPress Studio, connect an account under **Hosting providers**
 
 ## Bring an existing website into WordPress Studio
 
-<span id="bring-an-existing-wordpresscom-site-into-wordpress-studio"></span>Use this when the website isn’t in WordPress Studio yet. WordPress Studio creates a new local site and pulls the website into it.
+<span id="bring-an-existing-wordpresscom-site-into-wordpress-studio"></span>Choose where you want to work. A local copy lets you test changes before publishing. Opening a hosted site directly applies edits to that site immediately.
 
-1.  Click **Add site** (**+**) next to **Sites** at the top of the sidebar.
-2.  Choose **Connect**.
-3.  If you aren’t logged in, [log in to WordPress.com](https://wordpress.studio/docs/#connect-to-wordpresscom).
-4.  Under **Available to connect**, click the website. Use **Search sites** to filter the list.
-5.  Review the site name and site folder. The folder must be empty.
-6.  Click **Add site**.
+1.  Click **Add site** (**+**) next to **Sites** in the sidebar and choose **Existing site**.
+2.  [Log in to WordPress.com](https://wordpress.studio/docs/#connect-to-wordpresscom) to see your WordPress.com and Pressable sites. You can also [use SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh) without logging in.
+3.  Choose a site by name and domain. Use **Search sites** to filter the list.
+4.  Choose **Work locally**. If the local site already exists, it opens immediately. Otherwise, review the site name and empty destination folder and click **Create local site**.
 
-WordPress Studio creates the local site, saves the connection, and opens the site. It pulls the website into the local site in the background, and a **Pulling changes…** notification shows the progress.
+WordPress Studio saves the connection and opens the new local site. The **Pulling changes…** notification shows the progress of the background transfer.
 
-Each site in the list is labeled as a WordPress.com or Pressable site, and as production, staging, or development. Sites that can’t be connected are listed under **Unavailable**, with the reason. Some entries link to WordPress.com so you can fix the problem. **View plans** appears for a site that needs a supported plan. **Enable hosting features** appears for a site that needs hosting features turned on. Click **Refresh list** to load the list again. Click **Supported sites** to see which sites you can connect.
+To work directly on the server, choose **Work on live site**, **Work on staging site**, or **Work on development site** when available. Check the site address before choosing where to work. Signing in makes your sites available under **Existing site**. A hosted site appears in the sidebar only when you choose to work on it directly. If you also choose **Work locally**, the two entries have separate chats. **Remove from sidebar** keeps the hosted site, its chats, and your publishing connection.
 
-![The Connect tab of the Add site dialog in WordPress Studio, signed in, with WordPress.com and SSH Beta tabs, a Search sites field, Refresh list and Supported sites links, WordPress.com and Pressable sites listed under Available to connect, and a site listed under Unavailable.](../../../screenshots/images/add-site-connect-signed-in.webp)
+The picker lists sites you can connect. Pressable sites have a **Pressable** badge, and staging and development sites show their environment. Click **Refresh** to load the list again.
+
+![Existing site in WordPress Studio, with Search sites, Use SSH and Refresh above the site list.](../../../screenshots/images/add-site-connect-signed-in.webp)
 
 To add a WordPress site that’s already on your computer instead, see [Add a new site using an existing WordPress directory](https://wordpress.studio/docs/sites/#add-a-new-site-using-an-existing-wordpress-directory).
 
@@ -76,9 +76,9 @@ Connecting a website replaces the one the local site publishes to now. WordPress
 
 When the local site is connected, the **Publish** panel shows the website’s details: its address with a **Site actions** (**⋯**) menu, **Who can view**, and the **Pull from live site…** and **Update…** buttons, with when you last published. Click the address to open the website.
 
-![The Publish panel in WordPress Studio for a connected WordPress.com site, with its address and Site actions menu, Who can view set to Everyone, the Pull from live site… and Update… buttons, and Last updated on Nov 22.](../../../screenshots/images/publish-site-details.webp)
+![The Publish panel in WordPress Studio for a connected WordPress.com site, with its address and Site actions menu, Who can view set to Everyone, the Pull from live site… and Update… buttons, and the date of the last update.](../../../screenshots/images/publish-site-details.webp)
 
-**Who can view** changes who can visit the website, right away: **Only you**, which shows visitors a Coming Soon page, or **Everyone**. **Manage on WordPress.com** opens more choices on WordPress.com. For a WordPress.com site, **Site actions** also has **Copy link**, **Manage on WordPress.com**, **Manage domains**, and **View backups**.
+**Who can view** changes who can visit the website, right away: **Only you**, which shows visitors a Coming Soon page, or **Everyone**. For a site on a paid WordPress.com plan, **Plan** shows the plan’s name and opens that plan on WordPress.com. For a WordPress.com site, **Site actions** also has **Copy link**, **Manage on WordPress.com**, **Manage domains**, and **View backups**.
 
 Teammates can connect their own local sites to the same website with the same steps.
 
@@ -95,9 +95,9 @@ A local site can be connected to more than one website, for example when you pul
 
 1.  Open the website’s **Site actions** (**⋯**) menu.
 2.  Choose **Disconnect site…**.
-3.  Click **Disconnect site** to confirm.
+3.  In the **Disconnect** dialog, which names the website, click **Disconnect site**.
 
-Disconnecting leaves both your local site and the website unchanged.
+Disconnecting leaves both your local site and the website unchanged, and you can connect the website again later.
 
 ## Publish to a new WordPress.com site
 
@@ -128,16 +128,16 @@ Publishing replaces the parts of the website you choose with the same parts of y
 2.  Click **Publish** at the top right of the site preview.
 3.  If the local site is connected to more than one website, [choose one](https://wordpress.studio/docs/sync/#choose-a-connected-website).
 4.  Click **Update…**.
-5.  In **Publish changes?**, click **What to publish** and check what to send: **Everything**, or any of **Database**, **Plugins**, **Themes**, and **Uploads**.
+5.  In the **Publish to** dialog, which names the website’s address, click **What to publish** and check what to send: **Everything**, or any of **Database**, **Plugins**, **Themes**, and **Uploads**.
 6.  Click **Publish changes**.
 
-![The Publish changes? dialog in WordPress Studio with What to publish open, listing Everything, Database (Posts, pages, and settings), Plugins, Themes, and Uploads, all checked, and Choose specific files, above the Cancel and Publish changes buttons.](../../../screenshots/images/publish-changes.webp)
+![The Publish to moirejournal.wpcomstaging.com? dialog in WordPress Studio, with a note that users aren’t published, and What to publish open, listing Everything, Database (Posts, pages, and settings), Plugins, Themes, and Uploads, all checked, and Choose specific files, above the Cancel and Publish changes buttons.](../../../screenshots/images/publish-changes.webp)
 
-To pick single folders and files, click **Choose specific files** under **What to publish**. In **Choose files**, expand folders such as `plugins`, `themes`, and `uploads` to pick individual items, then click **Done**.
+To pick single folders and files, click **Choose specific files** under **What to publish**. In **Choose files**, expand folders such as `plugins`, `themes`, and `uploads` to pick individual items, then click **Save**.
 
-![The Choose files dialog in WordPress Studio, listing mu-plugins, plugins, themes, upgrade, uploads, and index.php with checkboxes, themes unchecked, and a Done button.](../../../screenshots/images/publish-choose-files.webp)
+![The Choose files dialog in WordPress Studio, listing mu-plugins, plugins, themes, upgrade, uploads, and index.php with checkboxes, themes unchecked, and Cancel and Save buttons.](../../../screenshots/images/publish-choose-files.webp)
 
-A **Publishing changes…** notification shows the progress, and you can cancel from it. If another update to the live site is already running, WordPress Studio waits for it to finish and then continues. It also rides out brief network drops while checking progress. When the publish is done, the notification says **Changes published**. Publishing doesn’t send the `wp_users` and `wp_usermeta` tables, so Jetpack features on the website keep working. See [Why don’t my local users appear on the WordPress.com site after publishing?](https://wordpress.studio/docs/frequently-asked-questions/#why-dont-my-local-users-appear-on-the-wordpresscom-site-after-publishing)
+A **Publishing changes…** notification shows the progress, and you can cancel from it. If another update to the live site is already running, WordPress Studio waits for it to finish and then continues. It also rides out brief network drops while checking progress. When the publish is done, the notification says **Changes published**, with a **View site** button that opens the website. Publishing doesn’t send the `wp_users` and `wp_usermeta` tables, so Jetpack features on the website keep working. Posts by authors who aren’t users of the website are credited to you, and the dialog says so when **Database** is checked. Publishing also leaves the website’s `wp-config.php` as it is. See [Why don’t my local users appear on the WordPress.com site after publishing?](https://wordpress.studio/docs/frequently-asked-questions/#why-dont-my-local-users-appear-on-the-wordpresscom-site-after-publishing)
 
 WordPress Studio warns you before you publish when:
 
@@ -169,26 +169,28 @@ Pulling replaces the parts of your local site you choose with the same parts of 
 2.  Click **Publish** at the top right of the site preview.
 3.  If the local site is connected to more than one website, [choose one](https://wordpress.studio/docs/sync/#choose-a-connected-website).
 4.  Click **Pull from live site…**.
-5.  Under **What to replace**, choose **Entire site**, **Files only**, **Content and settings only**, or **Choose files…**.
+5.  In the **Replace content on** dialog, which names your local site, choose **Entire site**, **Files only**, **Content and settings only**, or **Choose files…**.
 6.  Click **Replace selected content**.
 
-![The Update local site from moirejournal.wpcomstaging.com? dialog in WordPress Studio with What to replace set to Choose files…, a file tree with themes and Content and settings checked, and Cancel and Replace selected content buttons.](../../../screenshots/images/pull-choose-files.webp)
+![The Replace content on Moire? dialog in WordPress Studio with What to replace set to Choose files…, a file tree with themes and Content and settings checked, and Cancel and Replace selected content buttons.](../../../screenshots/images/pull-choose-files.webp)
 
-A **Pulling changes…** notification shows the pull’s progress. It has a **Cancel** button until the pull starts changing your local site, so you can cancel from anywhere in the app. When you pull again into a site you pulled before, WordPress Studio keeps files you added locally. Once the pull is done, any missing thumbnail or image sizes are generated on request as pages load. The notification says **Changes pulled into** your site; if WordPress Studio couldn’t restart the site after the pull, click **Start site**.
+Before the pull changes your local site, WordPress Studio saves a **Before pull** checkpoint of it, so you can restore the site as it was. See [Checkpoints](https://wordpress.studio/docs/sites/#checkpoints).
+
+A **Pulling changes…** notification shows the pull’s progress. It has a **Cancel** button until the pull starts changing your local site, so you can cancel from anywhere in the app. When you pull again into a site you pulled before, WordPress Studio keeps files you added locally. Once the pull is done, any missing thumbnail or image sizes are generated on request as pages load. The notification says **Changes pulled into** your site, with a **View site** button that opens it; if WordPress Studio couldn’t restart the site after the pull, click **Start site**.
 
 ## Publish a static copy to Spacefast
 
-[Spacefast](https://spacefast.com) hosts static sites. WordPress Studio can turn your local site into static HTML files and publish them to a *Space*, a static site in your Spacefast account. Forms, comments, and other features that need WordPress running don’t work in the published copy.
+[Spacefast](https://spacefast.com) hosts static sites. WordPress Studio can turn your local site into static HTML files and publish them to a _Space_, a static site in your Spacefast account. Forms, comments, and other features that need WordPress running don’t work in the published copy.
 
 To connect your Spacefast account:
 
 1.  Open **Settings**.
-2.  Select the **Providers** page.
-3.  Under **Hosting providers**, click **Connect** next to **Spacefast**. The **Connect to Spacefast** dialog shows a sign-in code.
+2.  Select **Hosting**.
+3.  Click **Connect** next to **Spacefast**. The **Connect to Spacefast** dialog shows a sign-in code.
 4.  Click **Open Spacefast**.
 5.  In your browser, check that the code matches the one in WordPress Studio, and approve the connection.
 
-Spacefast shows as **Connected**. If you need to enter the code yourself, click **Copy code**. To disconnect, click **Disconnect** next to **Spacefast**.
+Spacefast appears under **Connected**. If you need to enter the code yourself, click **Copy code**. To disconnect, click **Disconnect** next to **Spacefast**.
 
 To publish a site to Spacefast:
 
@@ -207,38 +209,40 @@ Each publish replaces the Space with your site as it is now. You can’t choose 
 
 ## Publish and pull over SSH
 
-The **SSH** *(Beta)* hosting provider lets you push to and pull from a WordPress site on any server you reach over SSH—including self-managed servers as well as WordPress.com and Pressable SSH hosts—using your local SSH setup. WordPress Studio never stores a password.
+The **SSH** _(Beta)_ hosting provider lets you push to and pull from a WordPress site on any server you reach over SSH—including self-managed servers as well as WordPress.com and Pressable SSH hosts—using your local SSH setup. WordPress Studio never stores a password.
 
 You need:
 
--   An OpenSSH client (`ssh`) on your computer. On Windows, add it in **Settings → System → Optional features** if it isn’t installed.
--   Key-based SSH access to the server so `ssh <host>` connects in a terminal without prompting for a password (load passphrase-protected keys in `ssh-agent`).
--   PHP and a POSIX shell on the server. Multisite networks aren’t supported yet.
+- An OpenSSH client (`ssh`) on your computer. On Windows, add it in **Settings → System → Optional features** if it isn’t installed.
+- Key-based SSH access to the server so `ssh <host>` connects in a terminal without prompting for a password (load passphrase-protected keys in `ssh-agent`).
+- PHP and a POSIX shell on the server.
+
+You can connect a multisite network to preview its main site and chat with its agents, if available. You can’t push to or pull from the network.
 
 To connect an existing site over SSH:
 
-1.  Click **Publish** at the top right of the site preview (or open **Add site → Connect** and select **SSH** to import a remote site into a new local site).
-2.  Choose **Connect to an existing site** (or under **Destination**, pick **SSH** if shown) and select **SSH**.
-3.  Under **Host**, pick a host from your `~/.ssh/config`, or choose **Add SSH host…** to enter a **Name**, **Server** (`user@example.com`), optional **Port**, and optional **SSH key** path (saved to `~/.ssh/studio_config` and included in `~/.ssh/config`).
-4.  Enter the **WordPress folder** on the server (the directory containing `wp-config.php`, such as `/var/www/html`).
-5.  (Optional) Enter a **PHP command** if `php` on the server uses another name or path.
-6.  Click **Connect**.
+1.  Open **Add site → Existing site → Use SSH…**. To connect a local site you already have, click **Publish** at the top right of its preview, choose **Connect to an existing site**, and select **SSH**. You can also choose **SSH** directly under **Destination** when it appears.
+2.  Under **Host**, pick a host from your `~/.ssh/config`, or choose **Add SSH host…** to enter a **Name**, **Server** (`user@example.com`), optional **Port**, and optional **SSH key** path (saved to `~/.ssh/studio_config` and included in `~/.ssh/config`).
+3.  Enter the **WordPress folder** on the server (the directory containing `wp-config.php`, such as `/var/www/html`).
+4.  (Optional) Enter a **PHP command** if `php` on the server uses another name or path.
+5.  In **Add site**, click **Find site**, then choose **Work locally** or **Work on live site**. In **Publish**, click **Connect**.
 
-Once connected, **Publish** shows the **Server** and **Folder**, **Pull from live site…**, and **Update…**:
+Once a local site is connected, **Publish** shows the **Server** and **Folder**, **Pull from live site…**, and **Update…**:
 
--   **Pushing:** Click **Update…** to send **Everything**, **Database**, **Plugins**, **Themes**, **Uploads**, or **Choose specific files**. WordPress Studio leaves `wp-config.php` and server cache drop-ins unchanged, keeps the server’s site URLs and Jetpack options, skips host-managed symlinked plugin or theme folders, and saves a rollback backup on the server before swapping database tables. Only the upload step can be cancelled.
--   **Pulling:** Click **Pull from live site…** to replace **Entire site**, **Files only**, or **Content and settings only** (**Choose files…** isn’t available over SSH).
+- **Pushing:** Click **Update…** to send **Everything**, **Database**, **Plugins**, **Themes**, **Uploads**, or **Choose specific files**. WordPress Studio leaves `wp-config.php` and server cache drop-ins unchanged, keeps the server’s site URLs and Jetpack options, replaces your local site’s address with the server’s in the database and in the theme and plugin files it sends, skips host-managed symlinked plugin or theme folders, and saves a rollback backup on the server before swapping database tables. Only the upload step can be cancelled.
+- **Pulling:** Click **Pull from live site…** to replace **Entire site**, **Files only**, or **Content and settings only** (**Choose files…** isn’t available over SSH).
 
 ## Publish and pull from the terminal
 
-| Command | What it does |
-| --- | --- |
-| `studio push` | Publishes the local site to its connected website. |
-| `studio pull` | Pulls the connected website into the local site. |
-| `studio push --remote-site spacefast` | Publishes the site to Spacefast. Add `:<space>` with a Space’s ID, URL, or slug to choose a Space. Without one, it publishes to the Space the site last published to. |
-| `studio push --remote-site ssh:<user@host:/path>` | Pushes the local site to a WordPress site over SSH (or use an SSH config host alias). |
-| `studio pull --remote-site ssh:<address>` | Pulls a WordPress site into the local site over SSH. |
-| `studio export-static <output-dir>` | Writes the static files to a folder instead. Run it from the site’s folder, or add `--path` with the site’s folder. |
+| Command                                           | What it does                                                                                                                                                                     |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `studio push`                                     | Publishes the local site to its connected website.                                                                                                                               |
+| `studio pull`                                     | Pulls the connected website into the local site.                                                                                                                                 |
+| `studio push --remote-site spacefast`             | Publishes the site to Spacefast. Add `:<space>` with a Space’s ID, URL, or slug to choose a Space. Without one, it publishes to the site’s connected Space when it has only one. |
+| `studio push --remote-site ssh:<user@host:/path>` | Pushes the local site to a WordPress site over SSH (or use an SSH config host alias).                                                                                            |
+| `studio pull --remote-site ssh:<address>`         | Pulls a WordPress site into the local site over SSH.                                                                                                                             |
+| `studio push --dry-run`, `studio pull --dry-run`  | Shows which website would be replaced, and with what, without pushing or pulling.                                                                                                |
+| `studio export-static <output-dir>`               | Writes the static files to a folder instead. Run it from the site’s folder, or add `--path` with the site’s folder.                                                              |
 
 See [Publish and pull](https://wordpress.studio/docs/cli/#publish-and-pull) in the CLI reference for all options.
 
@@ -283,7 +287,11 @@ If WordPress.com can’t launch the site yet, for example because your email add
 
 ### What do I do when a publish or pull fails?
 
-A **Publishing didn’t finish** or **Pulling didn’t finish** notification says what went wrong. When the website itself refused a publish, the message includes the website’s own reason, for example a missing `wp-config.php`. To see more detail, click **Open logs**, or [open the logs](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-access-wordpress-studio-logs) yourself. To try again, click **Update…** or **Pull from live site…** again.
+A **Publishing didn’t finish** notification says what went wrong. When the website itself refused a publish, the message includes the website’s own reason. A **Pulling didn’t finish** notification asks you to open the **Publish** panel and try the pull again. To see more detail, click **Open logs**, or [open the logs](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-access-wordpress-studio-logs) yourself. To try again, click **Update…** or **Pull from live site…** again.
+
+### Why does WordPress Studio say my site needs Jetpack Backup?
+
+Publishing to a WordPress.com or Pressable site goes through Jetpack Backup. When the website has no plan that includes it, WordPress Studio stops before it uploads anything and says the website “needs Jetpack Backup to receive a push.” This is common on Pressable, where a site comes with the Jetpack plugin but not a backup plan, and a cloned site doesn’t inherit one. Add VaultPress Backup, Jetpack Security, or Jetpack Complete to the website, then publish again. See [Compatible sites](https://wordpress.studio/docs/sync/#compatible-sites).
 
 ## Related
 

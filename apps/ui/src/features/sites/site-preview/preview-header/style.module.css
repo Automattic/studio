@@ -157,6 +157,10 @@
 	color: var( --foreground );
 }
 
+.shortcutMenuPin > svg {
+	color: inherit;
+}
+
 @media ( hover: hover ) {
 	.shortcutMenuRow:not( :hover, :focus-within, :has( [data-highlighted] ) )
 		.shortcutMenuPin[aria-checked='false'] {

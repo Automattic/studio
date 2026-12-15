@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { writeStudioMuPlugins } from '@studio/common/lib/mu-plugins';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import {
@@ -51,9 +52,16 @@ import { getSiteDatabasePath } from './lib/sqlite-collations';
 import { SymlinkWatcher, collectSymlinkAllowlistEntries } from './lib/symlinks';
 
 const ROUTER_PATH = path.resolve( import.meta.dirname, 'php', 'router.php' );
+// Files router.php requires itself, which open_basedir must allow like the router.
+const ROUTER_HELPER_PATHS = [
+	path.resolve( import.meta.dirname, 'php', 'missing-image-size.php' ),
+];
 const FINISH_INSTALL_PATH = path.resolve( import.meta.dirname, 'php', 'finish-install.php' );
 
-const PHP_WORKER_IDLE_TIMEOUT_MS = 60_000;
+// A worker started after idle compiles WordPress again, which takes seconds on Windows, and
+// wp-admin and the editor send several requests at once after a pause. Long enough that
+// pauses while working keep the workers; a site left alone still drops to one.
+const PHP_WORKER_IDLE_TIMEOUT_MS = 10 * 60_000;
 
 let phpWorkerPool: PhpWorkerPool | null = null;
 let phpProxyServer: http.Server | null = null;
@@ -64,9 +72,10 @@ let startingPromise: Promise< void > | null = null;
 let startingMessageId: string | null = null;
 let blueprintQueue: Promise< unknown > = Promise.resolve();
 
-// Symlink-aware open_basedir state. PHP's open_basedir cannot be extended at
-// runtime, so when a new symlink appears under the site directory we have to
-// restart the PHP server with an updated allowlist.
+// Symlink-aware open_basedir state. The allowlist is written into each start's
+// prepend file and PHP only lets a running request narrow open_basedir, so when a
+// new symlink appears under the site directory we restart the PHP server with an
+// updated allowlist.
 //
 // Held as two sets so a rescan can replace the scanned half wholesale: static
 // entries are fixed for the life of the server, while symlink targets come and go
@@ -120,7 +129,8 @@ export function shouldUsePrimaryWorker( req: http.IncomingMessage ): boolean {
 }
 
 export async function waitForServerReady( url: string, signal?: AbortSignal ): Promise< boolean > {
-	const pollIntervalMs = 50;
+	// A refused connection fails at once, and the site's start waits on this.
+	const pollIntervalMs = 10;
 	const timeoutMs = 30_000;
 	const deadline = Date.now() + timeoutMs;
 
@@ -362,6 +372,9 @@ async function proxyRequestToPhpWorker(
 		return;
 	}
 
+	// A request can wait for a free worker after its client left, as WP-Cron's does. Read
+	// the body now, or a request that arrived in full never reaches PHP.
+	const body = req.pipe( new PassThrough() );
 	const { ready, release } = pool.acquire( shouldUsePrimaryWorker( req ) );
 	let port: number;
 	try {
@@ -380,7 +393,7 @@ async function proxyRequestToPhpWorker(
 		return;
 	}
 
-	if ( res.destroyed ) {
+	if ( res.destroyed && ! body.writableEnded ) {
 		release();
 		return;
 	}
@@ -433,7 +446,7 @@ async function proxyRequestToPhpWorker(
 			proxyReq.destroy();
 		}
 	} );
-	req.pipe( proxyReq );
+	body.pipe( proxyReq );
 }
 
 async function startPhpProxyServer(
@@ -474,15 +487,7 @@ export async function startServer(
 	startupAbortController = new AbortController();
 	const stopSignal = AbortSignal.any( [ signal, startupAbortController.signal ] );
 
-	// Sites imported by `studio pull` arrive with WordPress already
-	// installed and a database already in place; reprint's auto_prepend_file
-	// owns their constants and SQLite wiring. So we skip wp-config rewriting,
-	// the WordPress installer, and Blueprint execution — running any of them
-	// against the imported database would be wrong — and just write Studio's
-	// mu-plugins before starting the workers.
-	const isImportedSite = Boolean( config.autoPrependFile );
 	const deferInstallCheck =
-		! isImportedSite &&
 		! config.blueprint &&
 		fs.existsSync( getSiteDatabasePath( config.sitePath ) );
 	// Set when this start ran the installer, which created the admin user with the
@@ -492,23 +497,21 @@ export async function startServer(
 	try {
 		stopSignal.throwIfAborted();
 
-		const blueprint = ! isImportedSite && ! deferInstallCheck ? config.blueprint : undefined;
+		const blueprint = ! deferInstallCheck ? config.blueprint : undefined;
 		const installed = await preinstallingBlueprintPackages(
 			config,
 			blueprint,
 			stopSignal,
 			async () => {
-				if ( ! isImportedSite ) {
-					await timePhase( 'wp_config', () =>
-						ensureWpConfig( config.sitePath, phpVersion, stopSignal, config )
-					);
-					stopSignal.throwIfAborted();
-				}
+				await timePhase( 'wp_config', () =>
+					ensureWpConfig( config.sitePath, phpVersion, stopSignal, config )
+				);
+				stopSignal.throwIfAborted();
 
 				await writeStudioMuPlugins( config.sitePath, config.isWpAutoUpdating, config.siteId );
 				stopSignal.throwIfAborted();
 
-				if ( isImportedSite || deferInstallCheck ) {
+				if ( deferInstallCheck ) {
 					return false;
 				}
 				return timePhase( 'wordpress_install', () =>
@@ -518,7 +521,7 @@ export async function startServer(
 		);
 		stopSignal.throwIfAborted();
 
-		if ( ! isImportedSite && ! deferInstallCheck ) {
+		if ( ! deferInstallCheck ) {
 			credentialsJustInstalled = installed && ! blueprint;
 			if ( blueprint ) {
 				await timePhase( 'blueprint', () =>
@@ -534,10 +537,11 @@ export async function startServer(
 		const phpMyAdminPath = getPhpMyAdminPath();
 
 		// With "all files" access the allowlist stays empty, which disables
-		// open_basedir entirely (see getDefaultPhpArgs).
+		// open_basedir entirely (see writeSiteUrlPrependFile).
 		if ( isFileAccessRestricted( config ) ) {
 			staticOpenBasedirAllowlist.add( config.sitePath );
 			staticOpenBasedirAllowlist.add( ROUTER_PATH );
+			ROUTER_HELPER_PATHS.forEach( ( entry ) => staticOpenBasedirAllowlist.add( entry ) );
 			if ( phpMyAdminPath ) {
 				staticOpenBasedirAllowlist.add( phpMyAdminPath );
 			}
@@ -548,9 +552,6 @@ export async function startServer(
 			// server runs.
 			staticOpenBasedirAllowlist.add( getMuPluginsPath() );
 			staticOpenBasedirAllowlist.add( os.tmpdir() );
-			if ( config.autoPrependFile ) {
-				staticOpenBasedirAllowlist.add( path.dirname( config.autoPrependFile ) );
-			}
 			config.openBasedirAllowList?.forEach( ( entry ) => staticOpenBasedirAllowlist.add( entry ) );
 
 			// Snapshot existing symlink targets so open_basedir grants them upfront. New
@@ -636,7 +637,12 @@ async function doStartServer(
 		const phpMyAdminWpEnvPath = await writeNativePhpMyAdminWpEnv( config );
 		const siteUrl = config.absoluteUrl || `http://localhost:${ config.port }`;
 		const siteHost = new URL( siteUrl ).hostname;
-		const autoPrependFile = writeSiteUrlPrependFile( siteUrl, config.autoPrependFile );
+		const autoPrependFile = writeSiteUrlPrependFile(
+			config.siteId,
+			siteUrl,
+			config.autoPrependFile,
+			openBasedirAllowlist
+		);
 		// Created up front so the folder opens from the app before the site sends any email.
 		// The site still starts without it: sendmail.php then reports each email it can't save.
 		const emailDirectory = getSiteEmailDirectory( config.siteId );
@@ -662,8 +668,9 @@ async function doStartServer(
 						STUDIO_NATIVE_PHPMYADMIN_WP_ENV_PATH: phpMyAdminWpEnvPath,
 						STUDIO_PHPMYADMIN_SESSION_PATH: getPhpMyAdminSessionPath( config ),
 						STUDIO_SITE_HOST: siteHost,
+						// router.php refuses a request the prepend didn't jail.
+						STUDIO_OPEN_BASEDIR_REQUIRED: openBasedirAllowlist.length ? '1' : '0',
 					},
-					onlyPathsThatPhpCanAccess: openBasedirAllowlist,
 					disallowRiskyFunctions: isFileAccessRestricted( config ),
 					enableXdebug: config.enableXdebug,
 					autoPrependFile,
@@ -712,8 +719,8 @@ async function doStartServer(
 		phpProxyServer = await startPhpProxyServer( pool, config, stopSignal );
 		stopSignal?.throwIfAborted();
 
-		// Watch for symlinks created after startup. open_basedir cannot be extended
-		// at runtime, so the watcher triggers a debounced restart with an updated
+		// Watch for symlinks created after startup. The allowlist is fixed for the
+		// life of the workers, so the watcher triggers a debounced restart with an updated
 		// allowlist when a new symlink target is discovered. With "all files"
 		// access there is no open_basedir to extend, so no watcher is needed.
 		if ( isFileAccessRestricted( config ) ) {

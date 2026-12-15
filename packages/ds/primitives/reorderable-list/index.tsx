@@ -29,14 +29,21 @@ type DragSource = {
 	pointerOffsetY: number;
 	previewLeft: number;
 	previewWidth: number;
+	previewBackground?: string;
 	previewBounds?: DragPreviewBounds;
+};
+
+type ExternalDropTarget = {
+	element: HTMLElement;
+	position?: 'before' | 'after';
 };
 
 type ActiveDrag = DragSource & {
 	currentX: number;
 	currentY: number;
 	dropIndex: number;
-	externalTarget?: HTMLElement;
+	externalTarget?: ExternalDropTarget;
+	pendingExternalDrop?: boolean;
 	// Dropped: the preview flies into the row's new slot, which stays hidden
 	// until it lands.
 	landing?: boolean;
@@ -158,10 +165,11 @@ export type ReorderableListProps< T > = {
 	getItemLabel?: ( item: T ) => string;
 	/** A drag starts on this item, before the rows are measured for it. */
 	onDragStart?: ( item: T ) => void;
-	/** Resolve a drop outside this list and commit it to the target as a whole. */
+	/** Resolve a drop outside this list. A position displays an insertion marker on the target row. */
 	externalDrop?: {
-		target: ( hit: Element ) => HTMLElement | undefined;
-		commit: ( id: string, target: HTMLElement ) => void;
+		target: ( hit: Element, clientY: number ) => ExternalDropTarget | undefined;
+		/** Resolve true when the saved move will remove the item from this list. */
+		commit: ( id: string, target: ExternalDropTarget ) => void | Promise< boolean >;
 	};
 	/** Rows after the reorderable ones, like Show more. */
 	children?: ReactNode;
@@ -202,7 +210,7 @@ export function ReorderableList< T >( {
 	const scrollParentRef = useRef< HTMLElement | null >( null );
 	const autoScrollRef = useRef< { step: number; rafId: number } | null >( null );
 	const previewId = useId();
-	const reordering = activeDrag !== null;
+	const reordering = activeDrag !== null && ! activeDrag.pendingExternalDrop;
 
 	// A dropped order shows until `items` changes: a parent reading its order
 	// from the query cache renders it a tick after the drop, and the landing
@@ -223,17 +231,25 @@ export function ReorderableList< T >( {
 		: items;
 	const renderedItems = hiddenItems ? orderedItems.concat( hiddenItems ) : orderedItems;
 	const sourceIndex = activeDrag ? itemIds.indexOf( activeDrag.id ) : -1;
+	useLayoutEffect( () => {
+		if ( activeDrag?.pendingExternalDrop && sourceIndex === -1 ) {
+			activeDragRef.current = null;
+			setActiveDrag( null );
+		}
+	}, [ activeDrag, sourceIndex ] );
 	const draggedItem = activeDrag
 		? items.find( ( item ) => getItemId( item ) === activeDrag.id )
 		: undefined;
 	const landingId = activeDrag?.landing ? activeDrag.id : undefined;
 	const outsideList = reorderOnDrag && ! bounded && activeDrag?.dropIndex === -1 && ! externalDrop;
-	const externalTarget = activeDrag?.externalTarget;
+	const externalElement = activeDrag?.externalTarget?.element;
+	const externalPosition = activeDrag?.externalTarget?.position;
 	useLayoutEffect( () => {
-		if ( ! externalTarget ) return;
-		externalTarget.setAttribute( 'data-reorder-target', '' );
-		return () => externalTarget.removeAttribute( 'data-reorder-target' );
-	}, [ externalTarget ] );
+		if ( ! externalElement ) return;
+		const attribute = externalPosition ? 'data-drop-position' : 'data-reorder-target';
+		externalElement.setAttribute( attribute, externalPosition ?? '' );
+		return () => externalElement.removeAttribute( attribute );
+	}, [ externalElement, externalPosition ] );
 	const draggingId =
 		activeDrag && ! activeDrag.landing && ! outsideList ? activeDrag.id : undefined;
 
@@ -308,7 +324,8 @@ export function ReorderableList< T >( {
 				previous &&
 				nextDrag &&
 				! nextDrag.landing &&
-				previous.externalTarget === nextDrag.externalTarget &&
+				previous.externalTarget?.element === nextDrag.externalTarget?.element &&
+				previous.externalTarget?.position === nextDrag.externalTarget?.position &&
 				previous.dropIndex === nextDrag.dropIndex
 			) {
 				const preview = previewElementRef.current;
@@ -321,11 +338,11 @@ export function ReorderableList< T >( {
 		setActiveDrag( nextDrag );
 	};
 
-	const endDrag = ( landing: ActiveDrag | null ) => {
+	const endDrag = ( nextDrag: ActiveDrag | null ) => {
 		stopAutoScroll();
 		dragCandidateRef.current = null;
 		dragStartOrderRef.current = [];
-		updateActiveDrag( landing && { ...landing, landing: true } );
+		updateActiveDrag( nextDrag );
 		removeDragListenersRef.current?.();
 	};
 
@@ -388,7 +405,7 @@ export function ReorderableList< T >( {
 		const dropIndex = getDropIndex( x, y, id, hit );
 		return {
 			dropIndex,
-			externalTarget: dropIndex === -1 && hit ? externalDrop?.target( hit ) : undefined,
+			externalTarget: dropIndex === -1 && hit ? externalDrop?.target( hit, y ) : undefined,
 		};
 	};
 
@@ -534,15 +551,38 @@ export function ReorderableList< T >( {
 		const active = activeDragRef.current;
 		const drop = active && getDrop( event.clientX, event.clientY, active.id );
 		if ( active && drop ) {
-			if ( drop.externalTarget ) externalDrop?.commit( active.id, drop.externalTarget );
-			else commitMove( active.id, drop.dropIndex );
 			suppressNextClickRef.current = true;
 			// A release outside the list may never dispatch its trailing click.
 			setTimeout( () => {
 				suppressNextClickRef.current = false;
 			}, 0 );
 		}
-		endDrag( drop && drop.dropIndex >= 0 ? active : null );
+		if ( active && drop?.externalTarget ) {
+			const saved = externalDrop?.commit( active.id, drop.externalTarget );
+			if ( saved ) {
+				const pending = {
+					...active,
+					currentY: event.clientY,
+					externalTarget: undefined,
+					dropIndex: -1,
+					pendingExternalDrop: true,
+				};
+				// Keep the preview at the drop while the source still belongs to this list.
+				endDrag( pending );
+				const restoreSource = () => {
+					if ( activeDragRef.current === pending ) {
+						updateActiveDrag( null );
+					}
+				};
+				void saved.then( ( moved ) => {
+					if ( ! moved ) restoreSource();
+				}, restoreSource );
+				return;
+			}
+		} else if ( active && drop ) {
+			commitMove( active.id, drop.dropIndex );
+		}
+		endDrag( active && drop && drop.dropIndex >= 0 ? { ...active, landing: true } : null );
 	};
 
 	// An interrupted pointer (touch cancel, system gesture) never delivers
@@ -560,6 +600,7 @@ export function ReorderableList< T >( {
 		cancelDrag();
 	};
 	const cancelInvalidDrag = useEffectEvent( () => {
+		if ( activeDragRef.current?.pendingExternalDrop ) return;
 		if (
 			disabled ||
 			( dragCandidateRef.current && ! isSameOrder( dragStartOrderRef.current, itemIds ) )
@@ -617,6 +658,11 @@ export function ReorderableList< T >( {
 				event.clientY - previewAnchor( row, headerSelector ).getBoundingClientRect().top,
 			previewLeft: rowRect.left,
 			previewWidth: rowRect.width,
+			// A portaled preview loses the source row's surface tokens.
+			previewBackground: portalPreview
+				? getComputedStyle( row ).getPropertyValue( '--reorder-preview-background' ).trim() ||
+				  undefined
+				: undefined,
 			previewBounds,
 		};
 		const onScroll = () => {
@@ -701,6 +747,7 @@ export function ReorderableList< T >( {
 					className: clsx( styles.dragPreview, previewClassName ),
 					style: {
 						inlineSize: activeDrag.previewWidth,
+						backgroundColor: activeDrag.previewBackground,
 						maxBlockSize: activeDrag.previewBounds?.height,
 						overflow: activeDrag.previewBounds ? 'hidden' : undefined,
 						top: 0,
@@ -730,7 +777,12 @@ export function ReorderableList< T >( {
 								className: clsx( styles.itemWrapper, itemClassName ),
 								'data-reorder-id': id,
 								'data-drag-source':
-									draggingId === id ? ( reorderOnDrag ? 'hidden' : true ) : undefined,
+									draggingId === id
+										? reorderOnDrag || activeDrag?.pendingExternalDrop
+											? 'hidden'
+											: true
+										: undefined,
+								inert: draggingId === id && activeDrag?.pendingExternalDrop ? true : undefined,
 								'data-dropping': landingId === id || undefined,
 								'data-drop-position': getDropPosition( index ),
 							} ) }

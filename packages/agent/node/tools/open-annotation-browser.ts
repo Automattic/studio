@@ -1,9 +1,11 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { annotateInBrowser } from '@studio/agent/node/inspector/inspector-inject';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
 import { formatVisualAnnotationsPrompt } from '@studio/agent/protocol/visual-annotations';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import { textResult } from './utils';
+import { ToolError } from './tool-error';
 
 export const openAnnotationBrowserTool = defineTool(
 	'open_annotation_browser',
@@ -23,7 +25,7 @@ export const openAnnotationBrowserTool = defineTool(
 	},
 	async ( args, context ) => {
 		try {
-			await checkPageUrl( args.url, context.host );
+			await checkPageUrl( args.url, context.host, context.liveSite?.url );
 			context.onProgress( `Opening annotation browser at ${ args.url }…` );
 			const notes = await annotateInBrowser( args.url, ( args.timeoutMinutes ?? 30 ) * 60 * 1000, {
 				siteCertificate: await isStudioSiteUrl( args.url, context.host ),
@@ -44,10 +46,11 @@ export const openAnnotationBrowserTool = defineTool(
 				],
 			};
 		} catch ( error ) {
-			throw new Error(
-				`Annotation browser: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Annotation browser: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},
-	{ annotations: LOCAL_CHANGE }
+	{ title: () => __( 'Open the annotation browser' ), annotations: LOCAL_CHANGE }
 );

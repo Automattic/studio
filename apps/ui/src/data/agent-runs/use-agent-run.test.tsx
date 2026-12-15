@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { rememberAccountJourney } from '@/data/account-analytics';
+import { getVisibleToasts } from '@/data/app-messages';
 import { createLocalConnector } from '@/data/core/connectors/local';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
@@ -229,6 +230,7 @@ describe( 'useAgentRun queued handoff', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		const invalidate = vi.spyOn( queryClient, 'invalidateQueries' );
+		connector.getActiveAgentRuns.mockResolvedValue( [] );
 		await act( async () => connector.emit( 'onConnectionRestored' ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 		expect( invalidate ).toHaveBeenCalledWith(
@@ -284,6 +286,36 @@ describe( 'useAgentRun queued handoff', () => {
 			} )
 		);
 		expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
+	} );
+
+	it( 'restores the waiting batch and holds the message when it cannot dismiss the questions', async () => {
+		const { connector } = await setup();
+		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Disconnected' ) );
+		act( () => {
+			connector.emit( 'onAgentEvent', started( 'waiting-run' ) );
+			connector.emit(
+				'onAgentEvent',
+				event( 'waiting-run', {
+					type: 'question.asked',
+					timestamp: new Date().toISOString(),
+					questions: [ { question: 'Q1', options: [ { label: 'A1', description: '' } ] } ],
+				} )
+			);
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+		await waitFor( () =>
+			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'waiting-run', {
+				Q1: SKIPPED_QUESTION,
+			} )
+		);
+		await waitFor( () =>
+			expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' )
+		);
+		expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' );
+		expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'pending-question' );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'waiting-run', { Q1: 'A1' } );
 	} );
 
 	it( 'recovers questions asked during a lost connection', async () => {
@@ -654,6 +686,10 @@ describe( 'useAgentRun queued handoff', () => {
 		await waitFor( () =>
 			expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'pending-question' )
 		);
+		expect( getVisibleToasts().at( -1 ) ).toMatchObject( {
+			title: 'Couldn’t send the answers',
+			description: 'lost',
+		} );
 	} );
 
 	it( 'streams a reply into one entry, holding back tool calls until it ends', async () => {

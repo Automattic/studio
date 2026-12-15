@@ -171,7 +171,7 @@ function SeedQueue() {
 			await run.sendMessage( annotated.prompt, annotated.options );
 			await run.sendMessage( 'Use sentence case for buttons.' );
 			await run.sendMessage( 'Keep the footer concise.' );
-			if ( params.has( 'paused' ) ) run.pauseQueue();
+			if ( params.has( 'paused' ) ) await run.interrupt();
 		} )();
 	}, [ run ] );
 	return null;

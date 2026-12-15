@@ -1,14 +1,17 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/node/page-urls';
-import { openPage } from '@studio/agent/node/pages';
+import { openPage, pageBrowserCheck } from '@studio/agent/node/pages';
 import { defineTool, REMOTE_READ } from './define-tool';
 import {
+	browserCheckWarning,
 	screenshotPageOptions,
 	SCREENSHOT_COLOR_SCHEME_DESCRIPTION,
 	SCREENSHOT_COLOR_SCHEME_VALUES,
 } from './screenshot-helpers';
 import { textResult } from './utils';
 import type { Page } from 'playwright';
+import { ToolError } from './tool-error';
 
 /**
  * Viewports mirror `take_screenshot` so the DOM the agent inspects matches the
@@ -126,7 +129,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 
 			let page: Page | undefined;
 			try {
-				const allowUrl = await checkPageUrl( args.url, context.host );
+				const allowUrl = await checkPageUrl( args.url, context.host, context.liveSite?.url );
 				page = await openPage(
 					{ url: args.url },
 					{
@@ -136,6 +139,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 						siteCertificate: await isStudioSiteUrl( args.url, context.host ),
 					}
 				);
+				const browserCheck = pageBrowserCheck( page );
 				await page.evaluate(
 					() => new Promise< void >( ( resolve ) => requestAnimationFrame( () => resolve() ) )
 				);
@@ -259,6 +263,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 							viewport,
 							viewportWidth: INSPECT_VIEWPORTS[ viewport ].width,
 							...( args.colorScheme ? { colorScheme: args.colorScheme } : {} ),
+							...( browserCheck ? { warning: browserCheckWarning( browserCheck ) } : {} ),
 							selectors: report,
 							...( hover ? { hover } : {} ),
 						},
@@ -267,8 +272,9 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 					)
 				);
 			} catch ( error ) {
-				throw new Error(
-					`Design inspection failed: ${ error instanceof Error ? error.message : String( error ) }`
+				throw new ToolError(
+					`Design inspection failed: ${ error instanceof Error ? error.message : String( error ) }`,
+					error
 				);
 			} finally {
 				await page?.close();
@@ -276,6 +282,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 		},
 		{
 			settlesPendingWork: true,
+			title: () => __( 'Inspect a page design' ),
 			annotations: REMOTE_READ,
 			promptSnippet: visionEnabled
 				? 'Inspect the rendered DOM and computed styles of a page by CSS selector to root-cause visual issues. Pair with take_screenshot when verifying or polishing a design.'

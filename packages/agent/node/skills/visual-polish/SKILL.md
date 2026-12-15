@@ -31,7 +31,7 @@ The most important rule: **do not fix issues one at a time as you find them.** F
    - every button — BOTH `.wp-block-button` and `.wp-block-button__link`, with `includeHover: true`.
    - every block that paints its own box (background, border, shadow — cards, panels, tinted sections) and every non-constrained full-width section — for `padding-left`/`padding-right`, which must not be `0px` when the box holds text.
    - every inset box — a block that is rounded, bordered, or narrower than its container and paints its own background — for the edges it meets: compare its `boundingBox` with the neighbouring header, footer, or section, because an inset box must not sit directly against a hard edge such as the footer's border. Full-bleed bands are meant to sit flush; leave them alone.
-   - every image — that it renders, fills its slot, and keeps overlaid text legible.
+   - every image — that it renders, fills its slot, and keeps overlaid text legible, through a scrim or the text's `strong` text shadow setting (see block-content).
 4. List the **complete** set of issues before fixing anything — a concise checklist, one short line per issue: the section, the root cause from the DOM, and the exact fix (file, selector, change). A list, not prose.
 
 Do not make a single edit until you have diagnosed every section and listed every issue. **A complete diagnosis is the gate into Phase 2.**

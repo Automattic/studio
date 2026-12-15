@@ -3,11 +3,13 @@ import { createResultNotes } from '@studio/agent/node/result-notes';
 import { createAskUserQuestionTool } from './ask-user-question';
 import { createPreviewTool } from './create-preview';
 import { createSiteTool } from './create-site';
+import { createConfirmActionTool } from './confirm-action';
 import { bindTool } from './define-tool';
 import { deletePreviewTool } from './delete-preview';
 import { deleteSiteTool } from './delete-site';
+import { domainChangeTool, domainLookupTool } from './domains';
 import { exportSiteTool } from './export-site';
-import { generateImagesTool } from './generate-images';
+import { createGenerateImagesTool, generateImagesTool } from './generate-images';
 import { importSiteTool } from './import-site';
 import { createInspectDesignTool, inspectDesignTool } from './inspect-design';
 import { installTaxonomyScriptsTool } from './install-taxonomy-scripts';
@@ -15,6 +17,7 @@ import { listConnectedRemoteSitesTool } from './list-connected-remote-sites';
 import { listPreviewsTool } from './list-previews';
 import { listSitesTool } from './list-sites';
 import { auditPerformanceTool } from './need-for-speed';
+import { offerNewChatTool } from './offer-new-chat';
 import { openAnnotationBrowserTool } from './open-annotation-browser';
 import { createPickDesignTool, pickDesignTool } from './pick-design';
 import { createPresentDesignOptionsTool } from './present-design-options';
@@ -27,13 +30,14 @@ import { scaffoldThemeTool } from './scaffold-theme';
 import { sendFeedbackTool } from './send-feedback';
 import { getSiteInfoTool } from './site-info';
 import { createSkillTool } from './skill';
+import { setSiteTool } from './set-site';
 import { startSiteTool } from './start-site';
 import { stopSiteTool } from './stop-site';
 import { createStudioInstructionsTool, type HostSkills } from './studio-instructions';
 import { createTakeScreenshotTool, takeScreenshotTool } from './take-screenshot';
 import { updatePreviewTool } from './update-preview';
 import { validateBlocksTool } from './validate-blocks';
-import { runWpCliTool } from './wp-cli';
+import { createWpCliTool, runWpCliTool } from './wp-cli';
 import { createWpcomRequestTool, WPCOM_REQUEST_TOOL_NAME } from './wpcom-request';
 import type {
 	AnyStudioAgentTool,
@@ -44,6 +48,7 @@ import type { DesignTracksContext } from '@studio/agent/node/design-tracks';
 import type { StudioAgentHost, StudioAgentUi } from '@studio/agent/node/host';
 import type { AskUserHandler } from '@studio/agent/node/types';
 import type { UserSkill } from '@studio/common/lib/user-skills';
+import type { LiveSiteAccess } from '@studio/providers';
 
 // The tools as defined for `host`.
 export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefinition[] {
@@ -51,6 +56,7 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		createSiteTool,
 		listSitesTool,
 		getSiteInfoTool,
+		setSiteTool,
 		startSiteTool,
 		stopSiteTool,
 		deleteSiteTool,
@@ -70,12 +76,15 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		auditSeoTool,
 		listConnectedRemoteSitesTool,
 		createWpcomRequestTool( host.wpcom.payloadsDirectory ),
+		domainLookupTool,
+		domainChangeTool,
 		pushSiteTool,
 		pullSiteTool,
 		importSiteTool,
 		exportSiteTool,
 		openAnnotationBrowserTool,
 		refreshBrowserTool,
+		offerNewChatTool,
 		sendFeedbackTool,
 	];
 }
@@ -90,11 +99,15 @@ export interface StudioToolsOptions {
 	wpcomRequest?: boolean;
 	// Lets pick_design offer options to pick from. Defaults to false.
 	canAskUser?: boolean;
-	// The chat session the design tools record Tracks events for; absent for the MCP server.
+	// The agent session the tools record Tracks events for: the design tools, and the preview tools
+	// through the host. Absent until an MCP client is known.
 	tracks?: DesignTracksContext;
 	// How a local image is linked in the agent's reply so the host shows it to the user.
 	// Set by hosts without Studio's chat UI, which shows images as chat artifacts instead.
 	imageLink?: ( file: string ) => string;
+	// The live site the chat works on, when the host opened it: the tools that change a site change
+	// it, on its server.
+	liveSite?: LiveSiteAccess;
 }
 
 // The Studio tools, bound to `host`. Visual results show in the conversation
@@ -110,14 +123,23 @@ export function resolveStudioTools(
 		if ( candidate.name === WPCOM_REQUEST_TOOL_NAME && options.wpcomRequest === false ) {
 			return [];
 		}
-		// Only a Studio UI shows the preview it reloads.
-		if ( candidate.name === refreshBrowserTool.name && ! host.ui ) {
+		// Only a Studio UI shows the preview it reloads and the card that starts a chat.
+		if (
+			( candidate.name === refreshBrowserTool.name || candidate.name === offerNewChatTool.name ) &&
+			! host.ui
+		) {
 			return [];
 		}
 		if ( candidate.name === sendFeedbackTool.name && ! host.sendFeedback ) {
 			return [];
 		}
 		let tool = candidate;
+		if ( candidate.name === runWpCliTool.name && options.liveSite ) {
+			tool = createWpCliTool( options.liveSite );
+		}
+		if ( candidate.name === generateImagesTool.name && options.liveSite ) {
+			tool = createGenerateImagesTool( true );
+		}
 		if ( candidate.name === takeScreenshotTool.name ) {
 			tool = createTakeScreenshotTool( {
 				visionEnabled: options.visionEnabled !== false,
@@ -134,7 +156,9 @@ export function resolveStudioTools(
 				tracks: options.tracks,
 			} );
 		}
-		return [ withChatArtifactEmission( bindTool( tool, host ), host.ui ) ];
+		return [
+			withChatArtifactEmission( bindTool( tool, host, options.tracks, options.liveSite ), host.ui ),
+		];
 	} );
 }
 
@@ -144,11 +168,18 @@ export function resolveConversationTools(
 	host: StudioAgentHost,
 	{
 		onAskUser,
+		unattended = false,
+		autoMode = false,
 		tracks,
 		userSkills,
 		...options
-	}: Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' > & {
+	}: Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' | 'liveSite' > & {
 		onAskUser?: AskUserHandler;
+		// Nobody is there to answer in this run: the agent gets no way to ask a question, and
+		// confirm_action stays, declined, so it still stops before what needs approval.
+		unattended?: boolean;
+		// The user's Auto setting, which narrows what confirm_action asks about.
+		autoMode?: boolean;
 		tracks: DesignTracksContext;
 		// The user's own skills, for the active site and for all sites, offered next to Studio's.
 		userSkills?: UserSkill[];
@@ -156,11 +187,24 @@ export function resolveConversationTools(
 ): AnyStudioAgentTool[] {
 	// The feedback skill only works through send_feedback.
 	const skillTool = createSkillTool( host.sendFeedback ? [] : [ 'feedback' ], userSkills );
+	const canAskUser = Boolean( onAskUser ) && ! unattended;
 	return [
-		...resolveStudioTools( host, { ...options, canAskUser: Boolean( onAskUser ), tracks } ),
-		...( onAskUser ? [ bindTool( createAskUserQuestionTool( onAskUser ), host ) ] : [] ),
-		...( onAskUser && host.ui
-			? [ bindTool( createPresentDesignOptionsTool( { onAskUser, tracks } ), host ) ]
+		...resolveStudioTools( host, { ...options, canAskUser, tracks } ),
+		...( onAskUser && canAskUser
+			? [ bindTool( createAskUserQuestionTool( onAskUser ), host ) ]
+			: [] ),
+		...( onAskUser
+			? [ bindTool( createConfirmActionTool( onAskUser, { autoMode, unattended } ), host ) ]
+			: [] ),
+		...( onAskUser && canAskUser && host.ui
+			? [
+					bindTool(
+						createPresentDesignOptionsTool( { onAskUser, tracks } ),
+						host,
+						undefined,
+						options.liveSite
+					),
+			  ]
 			: [] ),
 		...( skillTool ? [ bindTool( skillTool, host ), bindTool( saveSkillTool, host ) ] : [] ),
 	] as AnyStudioAgentTool[];

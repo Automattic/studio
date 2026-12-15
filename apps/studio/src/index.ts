@@ -1,6 +1,7 @@
 import {
 	app,
 	BrowserWindow,
+	clipboard,
 	ipcMain,
 	session,
 	type IpcMainInvokeEvent,
@@ -24,11 +25,13 @@ import { getOrCreateSentryUserId, readSentryUserId } from '@studio/common/lib/in
 import { getSentryReleaseInfo } from '@studio/common/lib/sentry-release';
 import { runStartupTasks } from '@studio/common/lib/startup-tasks';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
+import { initializeTour } from '@studio/common/lib/user-settings/tour';
 import {
 	readQuitSitesBehavior,
 	writeQuitSitesBehavior,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { updateSiteMetadata } from '@studio/common/sites/metadata';
+import { closeKeptSshConnections, ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { installExtension, REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer';
 import { IPC_VOID_HANDLERS } from 'src/constants';
@@ -77,6 +80,7 @@ import { autoInstallLinuxCliIfNeeded } from 'src/modules/cli/lib/linux-installat
 import { autoInstallMacOSCliIfNeeded } from 'src/modules/cli/lib/macos-installation-manager';
 import { autoInstallWindowsCliIfNeeded } from 'src/modules/cli/lib/windows-installation-manager';
 import { getBundledNodeBinaryPath, getCliPath, getWpCliPharPath } from 'src/storage/paths';
+import { setupMenu } from 'src/menu';
 import { getAutoUpdaterState, setupUpdates } from 'src/updates';
 import type { QuitSitesBehavior } from '@studio/common/lib/user-settings/preferences';
 // eslint-disable-next-line import-x/order
@@ -117,16 +121,16 @@ function handleSitePreviewPopups( contents: WebContents ) {
 	contents.on( 'context-menu', ( _event, { linkURL } ) => {
 		const url = parseWebUrl( linkURL );
 		if ( ! url ) return;
-		Menu.buildFromTemplate(
+		Menu.buildFromTemplate( [
 			isOtherSiteThanPreview( contents, url )
-				? [
-						{
-							label: __( 'Open link in browser' ),
-							click: () => void shell.openExternal( url ).catch( () => undefined ),
-						},
-				  ]
-				: [ { label: __( 'Open link in new tab' ), click: () => openLinkInTab( url ) } ]
-		).popup();
+				? {
+						label: __( 'Open link in browser' ),
+						click: () => void shell.openExternal( url ).catch( () => undefined ),
+				  }
+				: { label: __( 'Open link in new tab' ), click: () => openLinkInTab( url ) },
+			{ type: 'separator' },
+			{ label: __( 'Copy link' ), click: () => clipboard.writeText( url ) },
+		] ).popup();
 	} );
 	contents.setWindowOpenHandler( ( details ) => {
 		const url = parseWebUrl( details.url );
@@ -263,10 +267,12 @@ async function appBoot() {
 
 	setupLogging();
 
-	setupUpdates();
+	setupUpdates( { onUpdateReady: () => void setupMenu() } );
 
 	// The WP-CLI the SSH sites provider runs on the servers it reaches, when it connects a site here.
 	process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
+	// The SSH connections the chats keep between turns close when the app quits.
+	ownKeptSshConnections();
 
 	if ( process.defaultApp ) {
 		if ( process.argv.length >= 2 ) {
@@ -591,6 +597,8 @@ async function appBoot() {
 		await startCliEventsSubscriber();
 		void refreshSpotlightIndex();
 
+		await initializeTour();
+
 		await createMainWindow();
 
 		void setupSentryUserId().catch( Sentry.captureException );
@@ -813,6 +821,7 @@ async function appBoot() {
 		globalShortcut.unregisterAll();
 		stopCliEventsSubscriber();
 		stopCliCommands();
+		closeKeptSshConnections();
 
 		void ( async () => {
 			try {

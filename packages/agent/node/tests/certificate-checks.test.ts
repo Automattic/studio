@@ -18,6 +18,7 @@ function fakePage() {
 	return {
 		route: vi.fn(),
 		goto: vi.fn( async () => null ),
+		url: () => 'about:blank',
 		waitForLoadState: vi.fn( async () => undefined ),
 		frames: () => [],
 		close: vi.fn( async () => undefined ),

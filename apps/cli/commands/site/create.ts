@@ -66,6 +66,7 @@ import {
 } from 'cli/lib/dependency-management/paths';
 import { updateServerFiles } from 'cli/lib/dependency-management/setup';
 import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
+import { getExternalDatabaseError } from 'cli/lib/external-database';
 import { copyLanguagePackToSite } from 'cli/lib/language-packs';
 import { validateSupportedPhpVersion } from 'cli/lib/php-versions';
 import { confirm, input, password, select } from 'cli/lib/prompts';
@@ -95,7 +96,7 @@ import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { StatsGroup } from 'cli/lib/types/bump-stats';
 import { classifySiteCreateFailure, untildify } from 'cli/lib/utils';
 import { setUpSite, startWordPressServer } from 'cli/lib/wordpress-server-manager';
-import {} from 'cli/lib/wp-version-option';
+import { resolveReleasedWpVersion } from 'cli/lib/wp-version-option';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { builder } from 'cli/commands/site/create.command';
@@ -461,6 +462,10 @@ export async function runCommand(
 						await fs.promises.rm( sitePath, { recursive: true, force: true } );
 					}
 				}
+				const externalDatabaseError = getExternalDatabaseError( sitePath, error );
+				if ( externalDatabaseError ) {
+					throw externalDatabaseError;
+				}
 				throw new LoggerError(
 					importRun
 						? __( 'Failed to import static site' )
@@ -499,6 +504,10 @@ export async function runCommand(
 					if ( ! isWordPressDirResult ) {
 						await fs.promises.rm( sitePath, { recursive: true, force: true } );
 					}
+				}
+				const externalDatabaseError = getExternalDatabaseError( sitePath, error );
+				if ( externalDatabaseError ) {
+					throw externalDatabaseError;
 				}
 				let message: string = __( 'Failed to set up WordPress' );
 				if ( importRun ) {
@@ -577,51 +586,36 @@ export async function commandHandler(
 
 	// Validate and resolve the WordPress version against available versions before prompting
 	if ( wpVersion && wpVersion !== 'latest' && wpVersion !== 'nightly' ) {
+		defaultLogger.reportStart( LoggerAction.VALIDATE, __( 'Checking WordPress version…' ) );
+		let resolvedVersion: string;
 		try {
-			defaultLogger.reportStart( LoggerAction.VALIDATE, __( 'Checking WordPress version…' ) );
-			const availableVersions = await fetchWordPressVersions();
-			const matchedVersion = availableVersions.find(
-				( v ) => v.value === wpVersion || v.value.startsWith( wpVersion + '.' )
+			resolvedVersion = await resolveReleasedWpVersion( wpVersion );
+		} catch ( error ) {
+			defaultLogger.reportError(
+				error instanceof LoggerError ? error : new LoggerError( String( error ), error )
 			);
-			if ( ! matchedVersion ) {
-				const versionLabels = availableVersions
-					.filter( ( v ) => v.value !== 'latest' )
-					.map( ( v ) => v.label );
-				defaultLogger.reportError(
-					new LoggerError(
-						sprintf(
-							/* translators: %1$s: requested version, %2$s: list of available versions */
-							__( 'WordPress version "%1$s" is not available. Available versions: %2$s' ),
-							wpVersion,
-							versionLabels.join( ', ' )
-						)
-					)
-				);
-				return;
-			}
-			// Resolve short versions to full versions (e.g. "6.7" → "6.7.2")
-			if ( matchedVersion.value !== wpVersion ) {
-				defaultLogger.reportSuccess(
-					sprintf(
-						/* translators: %1$s: requested version, %2$s: resolved version */
-						__( 'WordPress version: %1$s → %2$s' ),
-						wpVersion,
-						matchedVersion.value
-					)
-				);
-			} else {
-				defaultLogger.reportSuccess(
-					sprintf(
-						/* translators: %s: WordPress version */
-						__( 'WordPress version: %s' ),
-						wpVersion
-					)
-				);
-			}
-			wpVersion = matchedVersion.value;
-		} catch {
-			// If we can't fetch versions (network issue), let it proceed and fail later
+			return;
 		}
+		// Resolve short versions to full versions (e.g. "6.7" → "6.7.2")
+		if ( resolvedVersion !== wpVersion ) {
+			defaultLogger.reportSuccess(
+				sprintf(
+					/* translators: %1$s: requested version, %2$s: resolved version */
+					__( 'WordPress version: %1$s → %2$s' ),
+					wpVersion,
+					resolvedVersion
+				)
+			);
+		} else {
+			defaultLogger.reportSuccess(
+				sprintf(
+					/* translators: %s: WordPress version */
+					__( 'WordPress version: %s' ),
+					wpVersion
+				)
+			);
+		}
+		wpVersion = resolvedVersion;
 	}
 
 	try {

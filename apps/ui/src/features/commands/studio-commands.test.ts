@@ -24,7 +24,6 @@ const appCommands = ( overrides: Partial< Parameters< typeof getAppCommands >[ 0
 		openChat: vi.fn(),
 		savePreferences: vi.fn(),
 		toggleSidebar: vi.fn(),
-		openWhatsNew: vi.fn(),
 		openFeedback: vi.fn(),
 		...overrides,
 	} );
@@ -56,6 +55,7 @@ const siteCommands = (
 		settingCommands: [],
 		openSettings: vi.fn(),
 		openHeaderPanel: vi.fn(),
+		publishNeedsInput: true,
 		newChat: vi.fn(),
 		reloadPreview: vi.fn(),
 		annotate: vi.fn(),
@@ -110,7 +110,7 @@ it( 'derives labels and availability from active context', () => {
 	const forSite = siteCommands( current, sites, {}, { pinned: true } );
 	const chatCommands = getChatCommands( makeSession( { id: 'chat', title: 'Current chat' } ), {
 		pinned: true,
-		working: true,
+		archiveBlocked: true,
 	} as unknown as Parameters< typeof getChatCommands >[ 1 ] );
 	const byId = ( id: string ) =>
 		[ ...app, ...forSite, ...chatCommands ].find( ( command ) => command.id === id );
@@ -140,7 +140,9 @@ it( 'finds the Publish command for sharing and previews', () => {
 			matchCommands( commands, query ).filter( ( command ) => command.id === 'publish' )
 		).toHaveLength( 1 );
 	}
-	commands.find( ( command ) => command.id === 'publish' )!.run();
+	const publish = commands.find( ( command ) => command.id === 'publish' )!;
+	expect( publish.group ).toBe( 'commands' );
+	publish.run();
 	expect( openHeaderPanel ).toHaveBeenCalledExactlyOnceWith( {
 		panel: 'publish',
 		siteId: 'one',
@@ -194,9 +196,9 @@ describe( 'getSettingCommands', () => {
 		const byLabel = ( label: string ) => commands.find( ( command ) => command.label === label )!;
 
 		expect( byLabel( 'Turn off “Show recent chats”' ).run ).toBe( toggle.run );
-		byLabel( 'Default terminal app' ).run();
+		byLabel( 'Terminal' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'general', undefined, 'terminal' );
-		byLabel( 'WordPress Studio CLI for terminal' ).run();
+		byLabel( 'Enable the CLI in your terminal' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'general', undefined, 'studio-cli' );
 		byLabel( 'Instructions' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'instructions', undefined, 'agent-instructions' );
@@ -241,8 +243,8 @@ describe( 'getSettingCommands', () => {
 
 	it.each( [
 		[ 'shortcuts', 'settings-keyboard' ],
-		[ 'connect', 'settings-providers-ai-providers' ],
-		[ 'connect provider', 'settings-providers-ai-providers' ],
+		[ 'connect', 'settings-providers' ],
+		[ 'connect provider', 'settings-providers' ],
 		[ 'credit balance', 'settings-usage' ],
 		[ 'snapshots', 'settings-sharing' ],
 	] )( 'finds “%s” first by another name for a setting', ( query, id ) => {
@@ -271,13 +273,13 @@ describe( 'command search', () => {
 			{
 				...base,
 				id: 'prose',
-				group: 'settings',
+				group: 'go-to',
 				label: 'Choose editor',
 				keywords: [ 'Default IDE application' ],
 			},
-			{ ...base, id: 'keyword', group: 'settings', label: 'Code editor', keywords: [ 'IDE' ] },
-			{ ...base, id: 'words', group: 'settings', label: 'Choose IDE' },
-			{ ...base, id: 'exact', group: 'settings', label: 'IDE' },
+			{ ...base, id: 'keyword', group: 'go-to', label: 'Code editor', keywords: [ 'IDE' ] },
+			{ ...base, id: 'words', group: 'go-to', label: 'Choose IDE' },
+			{ ...base, id: 'exact', group: 'go-to', label: 'IDE' },
 		];
 		expect( ids( 'IDE', entries ).slice( 0, 2 ) ).toEqual( [ 'exact', 'words' ] );
 		expect( ids( 'IDE code', entries ) ).toEqual( [ 'keyword' ] );

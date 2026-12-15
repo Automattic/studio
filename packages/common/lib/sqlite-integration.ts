@@ -16,6 +16,22 @@ const DB_PATH_DEFINITION = `if ( ! defined( 'DB_PATH' ) && ! defined( 'FQDB' ) &
 }
 `;
 
+// The driver keeps a failed connection to itself, and WordPress then stops later on an
+// unrelated "Cannot escape data without an active database connection".
+const DB_CONNECTION_CHECK = `
+if ( isset( $GLOBALS['wpdb'] ) && ! $GLOBALS['wpdb']->dbh && $GLOBALS['wpdb']->last_error ) {
+	// The driver formats the error as HTML and ends it with a backtrace.
+	$sqlite_connection_error = html_entity_decode( strip_tags( $GLOBALS['wpdb']->last_error ) );
+	$sqlite_connection_error = explode( 'Backtrace:', $sqlite_connection_error )[0];
+	$sqlite_connection_error = 'SQLite database connection failed: ' . trim( preg_replace( '/[\\s\\x{00A0}]+/u', ' ', $sqlite_connection_error ) );
+	if ( defined( 'WP_CLI' ) && WP_CLI ) {
+		WP_CLI::error( $sqlite_connection_error );
+	}
+	error_log( $sqlite_connection_error );
+	wp_die( htmlspecialchars( $sqlite_connection_error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ), 'SQLite database error', array( 'response' => 503 ) );
+}
+`;
+
 export abstract class SqliteIntegrationProvider {
 	abstract getSqliteDirname(): string;
 	protected abstract getSqlitePluginSourcePath(): string;
@@ -123,7 +139,8 @@ export abstract class SqliteIntegrationProvider {
 					"'{SQLITE_IMPLEMENTATION_FOLDER_PATH}'",
 					`realpath( __DIR__ . '/mu-plugins/${ sqliteDirname }' )`
 				)
-				.replace( /^<\?php\s*\n/, ( openingTag ) => `${ openingTag }${ DB_PATH_DEFINITION }` );
+				.replace( /^<\?php\s*\n/, ( openingTag ) => `${ openingTag }${ DB_PATH_DEFINITION }` )
+				.concat( DB_CONNECTION_CHECK );
 			await fs.promises.writeFile( path.join( wpContentPath, 'db.php' ), updatedContent );
 			// `wp sqlite import` and `export` run before db.php and would follow this file instead
 			// of the pin. Playground exports include it.

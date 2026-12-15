@@ -23,21 +23,21 @@ export const xaiConnectInput = () =>
 			} ),
 	} );
 
-// https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/xai.svg
+// The SpaceX symbol used by SpaceX Super Intelligence.
 const mark =
-	'<path fill-rule="evenodd" d="M6.469 8.776L16.512 23h-4.464L2.005 8.776H6.47zm-.004 7.9l2.233 3.164L6.467 23H2l4.465-6.324zM22 2.582V23h-3.659V7.764L22 2.582zM22 1l-9.952 14.095-2.233-3.163L17.533 1H22z"/>';
+	'<path d="M352 522 57 305H308L490 436Q417 478 352 522ZM766 831 545 668Q619 612 670 576L1018 831ZM294 831H40L70 803Q208 668 450.5 506.5Q693 345 1145.5 190Q1598 35 2216 0Q1995 19 1684.5 88.5Q1374 158 989 339Q604 520 294 831Z"/>';
 
 export const xaiProvider: Provider< XaiConfig > = {
 	id: 'xai',
 	label: 'xAI',
-	description: () => __( 'Sign in with an eligible Grok account or use an xAI API key.' ),
+	description: () => __( 'Use Grok Build or an xAI API key.' ),
 	learnMoreUrl: 'https://docs.x.ai/docs/overview',
-	icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">${ mark }</svg>`,
-	logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 36 36"><rect x="-6" y="-6" width="36" height="36" fill="#000"/><g fill="#FFF">${ mark }</g></svg>`,
+	icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 0 2176 831" fill="currentColor">${ mark }</svg>`,
+	logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -734.5 2300 2300"><rect x="-200" y="-734.5" width="2300" height="2300" fill="#000"/><g fill="#FFFFFF">${ mark }</g></svg>`,
 	account: {
 		configSchema: xaiConfigSchema,
 		methods: [
-			{ id: 'grok', label: () => __( 'Sign in with Grok' ), kind: 'device' },
+			{ id: 'grok', label: () => __( 'Sign in with Grok Build' ), kind: 'device' },
 			{
 				id: 'api-key',
 				label: () => __( 'API key' ),
@@ -53,7 +53,7 @@ export const xaiProvider: Provider< XaiConfig > = {
 				? { method: config.method, summary: previewApiKey( config.apiKey ), models }
 				: {
 						method: config.method,
-						note: __( 'Using Grok plan' ),
+						note: __( 'Using Grok Build' ),
 						links: [ { label: __( 'Manage usage' ), url: 'https://grok.com' } ],
 						models,
 				  };

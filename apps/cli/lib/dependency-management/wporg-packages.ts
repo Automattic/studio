@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { downloadFile } from '@studio/common/lib/download-file';
+import { fetchWithRetry } from '@studio/common/lib/fetch-with-retry';
 import { getWpOrgPackagesPath } from './paths';
 
 export type WpOrgPackageKind = 'plugin' | 'theme';
@@ -14,7 +15,6 @@ export const WPORG_SLUG_PATTERN = /^[a-zA-Z0-9_-]+$/;
 const FRESH_FOR_MS = 60 * 60 * 1000;
 // A zip that no site creation used for this long is removed.
 const UNUSED_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
-const VERSION_CHECK_TIMEOUT_MS = 5_000;
 
 export type WpOrgPackageOptions = {
 	signal?: AbortSignal;
@@ -102,12 +102,12 @@ async function waitForDownloadInProgress(
 // `<slug>.latest-stable.zip` redirects to the zip of the current release, such as
 // `gutenberg.24.5.0.zip`, so the file name says whether the cached zip is still the latest.
 async function resolveLatestZipUrl( latestUrl: string, signal?: AbortSignal ): Promise< string > {
-	const timeout = AbortSignal.timeout( VERSION_CHECK_TIMEOUT_MS );
-	const response = await fetch( latestUrl, {
-		method: 'HEAD',
-		redirect: 'manual',
-		signal: signal ? AbortSignal.any( [ signal, timeout ] ) : timeout,
-	} );
+	const response = await fetchWithRetry(
+		`HEAD ${ latestUrl }`,
+		( attemptSignal ) =>
+			fetch( latestUrl, { method: 'HEAD', redirect: 'manual', signal: attemptSignal } ),
+		signal
+	);
 	if ( response.status === 404 ) {
 		throw new WpOrgPackageNotFoundError( `Not found on WordPress.org: ${ latestUrl }` );
 	}
@@ -122,11 +122,14 @@ async function resolveLatestZipUrl( latestUrl: string, signal?: AbortSignal ): P
 }
 
 async function getZipFingerprint( zipUrl: string, signal?: AbortSignal ): Promise< string > {
-	const timeout = AbortSignal.timeout( VERSION_CHECK_TIMEOUT_MS );
-	const response = await fetch( zipUrl, {
-		method: 'HEAD',
-		signal: signal ? AbortSignal.any( [ signal, timeout ] ) : timeout,
-	} );
+	const response = await fetchWithRetry(
+		`HEAD ${ zipUrl }`,
+		( attemptSignal ) => fetch( zipUrl, { method: 'HEAD', signal: attemptSignal } ),
+		signal
+	);
+	if ( response.status === 404 ) {
+		throw new WpOrgPackageNotFoundError( `Not found on WordPress.org: ${ zipUrl }` );
+	}
 	if ( ! response.ok ) {
 		throw new Error( `Request failed with status code: ${ response.status }` );
 	}
@@ -182,7 +185,7 @@ export async function getWpOrgPackageZip(
 		try {
 			zipName = `${ slug }.${ await getZipFingerprint( zipUrl, signal ) }.zip`;
 		} catch ( error ) {
-			if ( cached && ! signal?.aborted ) {
+			if ( cached && ! ( error instanceof WpOrgPackageNotFoundError ) && ! signal?.aborted ) {
 				return cached.path;
 			}
 			throw error;

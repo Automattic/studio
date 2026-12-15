@@ -1,3 +1,5 @@
+import { __ } from '@wordpress/i18n';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
@@ -5,22 +7,26 @@ import { getStudioToolProgress } from '@studio/agent/protocol/tool-progress';
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { CONNECTING_ENTRY_ID } from '@/data/live-site-connection';
 import { getAccountJourney, completeAccountJourney } from '@/data/account-analytics';
 import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
-import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
+import { primeSessionQueryData, SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import {
 	GLOBAL_SKILLS_QUERY_KEY,
 	SITE_AGENT_FILES_QUERY_KEY,
 } from '@/data/queries/use-site-agent-files';
 import { AgentRunContext, type AgentRunStore } from './context';
 import { QueueDispatchers } from './queue-dispatchers';
+import { persistChatQueues } from './queue-persistence';
 import {
 	createSessionStateStore,
 	getSubmittedInputIds,
 	initialAgentRunState,
+	OPTIMISTIC_QUESTION_ID_PREFIX,
 	type AgentRunAction,
+	type AgentRunState,
 	type QueuedPrompt,
 	type SendMessageOptions,
 } from './store';
@@ -68,6 +74,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 	// Bumped by every change to a session's run, so a snapshot of active runs
 	// requested before the change doesn't overwrite it when it lands.
 	const sessionRevisionsRef = useRef< Map< string, number > >( new Map() );
+	const syncActiveRunsRef = useRef( async () => {} );
 	const streamingRepliesRef = useRef< Map< string, StreamingReply > >( new Map() );
 
 	const dispatchSession = useCallback(
@@ -132,6 +139,8 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		return reply;
 	}, [] );
 
+	useEffect( () => persistChatQueues( stateStore, connector ), [ connector, stateStore ] );
+
 	useEffect( () => {
 		let cancelled = false;
 		let snapshotVersion = 0;
@@ -179,6 +188,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			}
 		};
 
+		syncActiveRunsRef.current = syncActiveRuns;
 		void syncActiveRuns();
 		const unsubscribe = connector.onConnectionRestored?.( () => {
 			void syncActiveRuns();
@@ -249,7 +259,10 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					} );
 					return;
 				case 'error':
-					toast.error( event.message, { id: `chat-error-${ payload.sessionId }` } );
+					toast.error( __( 'Chat encountered an error' ), {
+						id: `chat-error-${ payload.sessionId }`,
+						description: event.message,
+					} );
 					return;
 				case 'turn.completed': {
 					if ( event.status === 'error' || event.status === 'max_turns' )
@@ -434,6 +447,26 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 								  } as SessionEntry )
 						);
 					return;
+				case 'site.connecting':
+					// Until the turn has reached its live site, the turn says it is connecting rather
+					// than working: the progress a turn shows until something replaces it.
+					updateCache( payload.sessionId, ( entries ) => {
+						const others = entries.filter( ( entry ) => entry.id !== CONNECTING_ENTRY_ID );
+						return event.connecting
+							? [
+									...others,
+									{
+										type: 'custom',
+										id: CONNECTING_ENTRY_ID,
+										parentId: null,
+										timestamp: event.timestamp,
+										customType: 'studio.tool_progress',
+										data: { message: __( 'Connecting' ) },
+									} as SessionEntry,
+							  ]
+							: others;
+					} );
+					return;
 				case 'chat.artifact':
 					updateCache( payload.sessionId, ( entries ) => [
 						...entries,
@@ -455,7 +488,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 							( q ) =>
 								( {
 									type: 'custom',
-									id: shortEntryId(),
+									id: OPTIMISTIC_QUESTION_ID_PREFIX + shortEntryId(),
 									parentId: null,
 									timestamp: event.timestamp,
 									customType: 'studio.agent_question',
@@ -531,6 +564,16 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					visualAnnotations,
 					...( reply ? { reply } : {} ),
 				} );
+				if ( summary && ! summary.firstPrompt ) {
+					const current =
+						queryClient.getQueryData< LoadedAiSession >( [ ...SESSIONS_QUERY_KEY, sessionId ] )
+							?.summary ?? summary;
+					primeSessionQueryData( queryClient, {
+						...current,
+						firstPrompt: current.firstPrompt || displayMessage,
+						updatedAt: nowIso(),
+					} );
+				}
 				if ( interruptPendingStartSessionIdsRef.current.has( sessionId ) ) {
 					interruptPendingStartSessionIdsRef.current.delete( sessionId );
 					ignoredRunIdsRef.current.add( newRunId );
@@ -540,9 +583,11 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 						startedAt: Date.now(),
 						interrupting: true,
 					} );
-					void connector
-						.interruptAgentRun( newRunId )
-						.catch( ( error ) => toast.error( String( error ) ) );
+					void connector.interruptAgentRun( newRunId ).catch( ( error ) =>
+						toast.error( __( 'Couldn’t stop the response' ), {
+							description: getErrorMessage( error ),
+						} )
+					);
 					return;
 				}
 				// The run's own events can beat the acknowledgement, even its exit.
@@ -564,7 +609,8 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				} );
 				interruptPendingStartSessionIdsRef.current.delete( sessionId );
 				dispatchSession( sessionId, { type: 'run_ended' } );
-				toast.error( err instanceof Error ? err.message : String( err ), {
+				toast.error( __( 'Couldn’t send the message' ), {
+					description: getErrorMessage( err ),
 					id: `chat-send-${ sessionId }`,
 				} );
 				throw err;
@@ -606,6 +652,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				if ( state.runId ) {
 					await connector.interruptAgentRun( state.runId );
 				}
+				void syncActiveRunsRef.current();
 				return;
 			}
 			// A run blocked on `ask_user` is killed mid-call, so settle the call
@@ -642,6 +689,8 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			dispatchSession( sessionId, { type: 'interrupt_requested' } );
 			if ( interruptedRunId ) {
 				await connector.interruptAgentRun( interruptedRunId );
+				// The agent ignores a run it no longer has, so check that the run is still going.
+				void syncActiveRunsRef.current();
 			}
 		},
 		[ connector, dispatchSession, endStreamingReply, stateStore, updateCache ]
@@ -694,6 +743,48 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		},
 		[ dispatchSession, setCachedSelectedLabel ]
 	);
+	const sendQuestionAnswers = useCallback(
+		async ( sessionId: string, state: AgentRunState, answers: Record< string, string > ) => {
+			if ( ! state.runId ) return;
+			dispatchSession( sessionId, { type: 'batch_dispatched' } );
+			try {
+				await connector.answerAgentQuestion( state.runId, answers );
+			} catch ( error ) {
+				const current = stateStore.getState()[ sessionId ];
+				if (
+					current?.runId !== state.runId ||
+					current.phase !== 'running' ||
+					current.pendingQuestions.length
+				) {
+					return;
+				}
+				dispatchSession( sessionId, {
+					type: 'batch_dispatch_failed',
+					questions: state.pendingQuestions,
+					answers: state.pendingAnswers,
+				} );
+				throw error;
+			}
+		},
+		[ connector, dispatchSession, stateStore ]
+	);
+	const dismissUnansweredQuestions = useCallback(
+		async ( sessionId: string ) => {
+			const state = stateStore.getState()[ sessionId ];
+			if ( ! state?.runId || state.isInterrupting || ! state.pendingQuestions.length ) return;
+			const answers = { ...state.pendingAnswers };
+			for ( const { question } of state.pendingQuestions ) {
+				answers[ question ] ??= SKIPPED_QUESTION;
+			}
+			try {
+				await sendQuestionAnswers( sessionId, state, answers );
+			} catch ( error ) {
+				toast.error( __( 'Couldn’t send the message' ), { description: getErrorMessage( error ) } );
+				throw error;
+			}
+		},
+		[ sendQuestionAnswers, stateStore ]
+	);
 
 	const answerQuestion = useCallback(
 		( sessionId: string, question: string, answer: string ) => {
@@ -714,23 +805,16 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				( q ) => typeof nextAnswers[ q.question ] === 'string'
 			);
 			if ( complete ) {
-				dispatchSession( sessionId, { type: 'batch_dispatched' } );
-				const runId = state.runId;
-				void connector.answerAgentQuestion( runId, nextAnswers ).catch( ( error ) => {
-					if ( stateStore.getState()[ sessionId ]?.runId !== runId ) {
-						return;
-					}
-					dispatchSession( sessionId, {
-						type: 'questions_added',
-						questions: state.pendingQuestions,
-					} );
-					toast.error( error instanceof Error ? error.message : String( error ) );
-				} );
+				void sendQuestionAnswers( sessionId, state, nextAnswers ).catch( ( error ) =>
+					toast.error( __( 'Couldn’t send the answers' ), {
+						description: getErrorMessage( error ),
+					} )
+				);
 			} else {
 				dispatchSession( sessionId, { type: 'question_answered', question, answer } );
 			}
 		},
-		[ connector, dispatchSession, setCachedSelectedLabel, stateStore ]
+		[ dispatchSession, sendQuestionAnswers, setCachedSelectedLabel, stateStore ]
 	);
 
 	const value = useMemo< AgentRunStore >(
@@ -742,10 +826,13 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			startQueuedPrompt,
 			interrupt,
 			answerQuestion,
+			dismissUnansweredQuestions,
 			clearQuestionAnswer,
+			syncActiveRuns: () => syncActiveRunsRef.current(),
 		} ),
 		[
 			answerQuestion,
+			dismissUnansweredQuestions,
 			clearQuestionAnswer,
 			dispatchSession,
 			interrupt,

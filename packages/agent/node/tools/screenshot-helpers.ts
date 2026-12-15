@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { openPage } from '@studio/agent/node/pages';
+import { openPage, pageBrowserCheck, pageStatus, type PageSignIn } from '@studio/agent/node/pages';
 import type { StudioAgentHost } from '@studio/agent/node/host';
 import type { Page } from 'playwright';
 
@@ -54,6 +54,11 @@ export function screenshotPageOptions( colorScheme?: ScreenshotColorScheme ) {
 	return { reducedMotion: true, ...( colorScheme ? { colorScheme } : {} ) };
 }
 
+// Worded as evidence: a site's own loading screen can read like a check.
+export function browserCheckWarning( check: string ): string {
+	return `The page looks like a bot-protection check, not the requested page: it still read "${ check }" after waiting for it to clear.`;
+}
+
 export interface ScreenshotCapture {
 	buffer: Uint8Array;
 	modelImage?: { buffer: Uint8Array; width: number; height: number };
@@ -63,6 +68,10 @@ export interface ScreenshotCapture {
 	capturedHeight: number;
 	offset: number;
 	clipped: boolean;
+	/** The HTTP status of the page's own response; 0 for a rendered document. */
+	status: number;
+	/** The text of a bot-protection check the page still showed, captured instead of the page. */
+	browserCheck?: string;
 }
 
 /** A JPEG copy that fits {@link MODEL_IMAGE_MAX_EDGE_PX}, or undefined when the capture already does. */
@@ -116,7 +125,7 @@ async function scaleForModel(
  * whether the page was clipped and how much remains.
  */
 export async function captureScreenshotBuffer(
-	target: { url: string } | { html: string },
+	target: { url: string; signIn?: PageSignIn } | { html: string },
 	viewport: { width: number; height: number },
 	options: {
 		fullPage: boolean;
@@ -127,6 +136,10 @@ export async function captureScreenshotBuffer(
 		forModel?: boolean;
 		allowUrl?: ( url: string ) => boolean;
 		siteCertificate?: boolean;
+		// A stylesheet layered on the page before the capture.
+		css?: string;
+		// For a viewport capture: a selector of the element the capture starts at.
+		scrollTo?: string;
 	}
 ): Promise< ScreenshotCapture > {
 	const format = options.format ?? 'png';
@@ -138,7 +151,33 @@ export async function captureScreenshotBuffer(
 		siteCertificate: options.siteCertificate,
 	} );
 
+	const pageResult = { status: pageStatus( page ), browserCheck: pageBrowserCheck( page ) };
 	try {
+		// Hide the WordPress admin bar and scrollbars for cleaner shots.
+		await page.evaluate( () => {
+			const style = document.createElement( 'style' );
+			style.textContent = `
+				#wpadminbar { display: none !important; }
+				html { margin-top: 0 !important; }
+				::-webkit-scrollbar { display: none !important; }
+				html, body { scrollbar-width: none !important; }
+			`;
+			document.head.appendChild( style );
+		} );
+		if ( options.css ) {
+			await page.addStyleTag( { content: options.css } );
+		}
+		if ( options.scrollTo ) {
+			const found = await page.evaluate( ( selector ) => {
+				const element = document.querySelector( selector );
+				element?.scrollIntoView( { block: 'start' } );
+				return Boolean( element );
+			}, options.scrollTo );
+			if ( ! found ) {
+				throw new Error( `Nothing on the page matches the selector ${ options.scrollTo }.` );
+			}
+		}
+
 		// For full-page captures, scroll through the entire document so
 		// lazy-loaded images can begin loading. For viewport captures we keep
 		// the page where it is and only wait on images that intersect the
@@ -152,6 +191,8 @@ export async function captureScreenshotBuffer(
 						requestAnimationFrame( () => requestAnimationFrame( () => resolve() ) );
 					} );
 
+				// Laying the page out first starts loading the fonts that injected styles use.
+				document.body.getBoundingClientRect();
 				await Promise.race( [ document.fonts?.ready ?? Promise.resolve(), delay( 1000 ) ] );
 
 				if ( fullPage ) {
@@ -192,18 +233,6 @@ export async function captureScreenshotBuffer(
 			{ fullPage: options.fullPage, imageSettleTimeoutMs: IMAGE_SETTLE_TIMEOUT_MS }
 		);
 
-		// Hide the WordPress admin bar and scrollbars for cleaner shots.
-		await page.evaluate( () => {
-			const style = document.createElement( 'style' );
-			style.textContent = `
-				#wpadminbar { display: none !important; }
-				html { margin-top: 0 !important; }
-				::-webkit-scrollbar { display: none !important; }
-				html, body { scrollbar-width: none !important; }
-			`;
-			document.head.appendChild( style );
-		} );
-
 		const dpr = options.deviceScaleFactor ?? 1;
 		const maxCssHeight = Math.floor( MAX_IMAGE_DIMENSION_PX / dpr );
 		const formatOptions =
@@ -233,6 +262,7 @@ export async function captureScreenshotBuffer(
 				capturedHeight: viewport.height,
 				offset: 0,
 				clipped: false,
+				...pageResult,
 			};
 		}
 
@@ -267,6 +297,7 @@ export async function captureScreenshotBuffer(
 			capturedHeight,
 			offset,
 			clipped: offset + capturedHeight < documentHeight,
+			...pageResult,
 		};
 	} finally {
 		await page.close();

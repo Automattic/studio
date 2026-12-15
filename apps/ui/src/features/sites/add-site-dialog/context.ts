@@ -26,32 +26,33 @@ export type SetupSource =
 	| { type: 'blueprint'; blueprint?: SelectedBlueprint }
 	| { type: 'import'; backup?: SiteBackup }
 	| { type: 'folder'; folder: SelectedSiteFolder }
+	// A static HTML folder or a website URL, imported with `studio site create --from`.
+	| { type: 'static'; source: string; name: string }
 	| { type: 'connect'; provider: SitesProviderId; remote: ProviderSites[ SitesProviderId ] };
 
 interface AddSiteContextValue {
-	// Announces long work and locks the dialog until it's cleared.
-	setProgress: Dispatch< SetStateAction< string | null > >;
+	isDialogOpen: () => boolean;
+	// Announces long work while this dialog is open.
+	setProgress: ( message: string | null ) => void;
 	// Shows the progress the CLI publishes for this site in place of the panel's.
 	followSite: ( siteId: string | undefined ) => void;
 	// The header's action slot, for a panel's primary buttons.
 	actions: HTMLElement | null;
 	formActions: HTMLElement | null;
 	isBlueprintValid: boolean;
-	setIsBlueprintValid: ( isValid: boolean ) => void;
 	// Places a new site in the sidebar group that opened the dialog.
 	placeNewSite: ( siteId: string ) => void;
 	// What was typed in the setup form, kept while Back shows the starting points.
 	setupDraft?: CreateSiteFormDraft;
 	setSetupDraft: ( draft: CreateSiteFormDraft ) => void;
 	source: SetupSource;
-	setSource: ( source: SetupSource ) => void;
 	// Makes a chosen WordPress folder the source unless another source was picked.
 	adoptFolder: ( folder: SelectedSiteFolder ) => void;
 	folderResetKey: number;
-	removeFolder: () => void;
+	clearSetupSource: () => void;
 	browseBlueprints: () => void;
 	onFile: ( file: File ) => void;
-	onFolder: ( path?: string, usePath?: boolean ) => Promise< void >;
+	onFolder: () => Promise< void >;
 	createdSite?: CreatedSetupSite;
 	setCreatedSite: Dispatch< SetStateAction< CreatedSetupSite | undefined > >;
 	briefDraftKey: string;

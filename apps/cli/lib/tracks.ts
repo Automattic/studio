@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { isTestEnvironment } from '@studio/common/lib/analytics-environment';
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
 import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import {
@@ -40,12 +42,17 @@ export function getTracksOrigin(): TracksOrigin {
 	return { channel, ui_version: version === 'v2' ? 'v2' : 'v1' };
 }
 
-// Events are linked to the WordPress.com account only where a Studio app runs the CLI: the Desktop
-// app, `studio ui` and `studio serve`, which show the usage notice. A standalone run, `studio mcp`
-// included, stays anonymous even when logged in.
-function isStudioAppOrigin(): boolean {
-	const { channel } = getTracksOrigin();
-	return channel === 'studio-ui' || channel === 'studio-browser' || channel === 'studio-cloud';
+const scopedProps = new AsyncLocalStorage< TracksProps >();
+
+/**
+ * Adds `props` to every event `run` records, such as the identity of the agent session whose tool
+ * call runs a command, so the command's events say which session they came from.
+ */
+export function withTracksProps< T, P extends Record< keyof P, TracksProps[ string ] > >(
+	props: P | undefined,
+	run: () => T
+): T {
+	return props ? scopedProps.run( { ...scopedProps.getStore(), ...props }, run ) : run();
 }
 
 async function commonProps(): Promise< TracksProps > {
@@ -55,6 +62,11 @@ async function commonProps(): Promise< TracksProps > {
 		app_version: __STUDIO_CLI_VERSION__,
 		is_a11n: await isAutomatticianFromToken(),
 	};
+}
+
+// A dev build sends only when a developer forces it with `STUDIO_FORCE_CLI_TELEMETRY`.
+function isTestRun(): boolean {
+	return ! __ENABLE_CLI_TELEMETRY__ || isTestEnvironment();
 }
 
 // The CLI choke point for Tracks. Two distinct CLI telemetry mechanisms apply here — don't conflate
@@ -93,10 +105,13 @@ export async function recordTracksEvent(
 		return;
 	}
 
-	const identified = await identifyTracksEvent(
-		// Every CLI event carries its origin, and only `STUDIO_TRACKS_ORIGIN` decides it.
-		{ ...( await commonProps() ), ...props, ...getTracksOrigin() },
-		{ linkAccount: isStudioAppOrigin() }
-	);
+	// Every CLI event carries its origin and `is_test`, which no caller can override.
+	const identified = await identifyTracksEvent( {
+		...( await commonProps() ),
+		...scopedProps.getStore(),
+		...props,
+		...getTracksOrigin(),
+		is_test: isTestRun(),
+	} );
 	__recordTracksEvent( event, identified.identity, identified.props );
 }

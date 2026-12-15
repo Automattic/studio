@@ -11,18 +11,20 @@ import {
 } from '@studio/ds';
 import { FileArchiveIcon, FolderIcon, XIcon, ShuffleIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { FileIcon, LayoutTemplateIcon } from 'lucide-react';
+import { FileIcon, GlobeIcon, LayoutTemplateIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { getRemoteSiteScreenshot } from '@/features/remote-site-picker';
+import { getRemoteSiteName } from '@/data/remote-site-name';
+import { getRemoteSiteScreenshot, SiteIdentity } from '@/features/site-card';
 import { SITE_FILE_UPLOAD_TYPES } from '@/features/sites/blueprint-upload';
 import { useAddSite } from './context';
+import { isStaticSiteUrl } from './static-site-source';
 import styles from './style.module.css';
 
 export function SetupSourceField( { disabled = false }: { disabled?: boolean } ) {
 	const labelId = useId();
-	const { source, setSource, browseBlueprints, onFile, onFolder, removeFolder, isBlueprintValid } =
+	const { source, clearSetupSource, browseBlueprints, onFile, onFolder, isBlueprintValid } =
 		useAddSite();
 	const connector = useConnector();
 	const [ choosing, setChoosing ] = useState( false );
@@ -32,12 +34,17 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 	const backup = source.type === 'import' ? source.backup : undefined;
 	const remote = source.type === 'connect' ? source.remote : undefined;
 	const folder = source.type === 'folder' ? source.folder : undefined;
+	const staticSite = source.type === 'static' ? source : undefined;
+	const staticUrl =
+		staticSite && isStaticSiteUrl( staticSite.source ) ? staticSite.source : undefined;
 	const selected = blueprint
 		? blueprint.slug
 			? blueprint.title
 			: blueprint.file.name
-		: backup?.name ?? remote?.name ?? folder?.name;
-	const image = blueprint?.image || ( remote ? getRemoteSiteScreenshot( remote.url ) : undefined );
+		: remote
+		? getRemoteSiteName( remote )
+		: backup?.name ?? folder?.name ?? staticSite?.name;
+	const image = blueprint?.image;
 	const description = blueprint
 		? __( 'Blueprint' )
 		: backup
@@ -46,8 +53,10 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 			: __( 'Site backup' )
 		: folder
 		? __( 'Existing WordPress site' )
-		: remote
-		? remote.url
+		: staticUrl
+		? staticUrl
+		: staticSite
+		? __( 'Static site' )
 		: '';
 	const chooseFile = async () => {
 		if ( ! connector.capabilities.nativeFolderPicker ) {
@@ -58,7 +67,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 		try {
 			await onFolder();
 		} catch ( error ) {
-			toast.error( getErrorMessage( error ) ?? __( 'Unable to open this source.' ) );
+			toast.error( __( 'Couldn’t open the source' ), { description: getErrorMessage( error ) } );
 		} finally {
 			setChoosing( false );
 		}
@@ -75,8 +84,14 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 	return (
 		<Field aria-labelledby={ labelId }>
 			<FieldTitle id={ labelId } className={ styles.briefTitle }>
-				{ __( 'Start from' ) }
-				<span className={ styles.briefOptional }>{ __( '(optional)' ) }</span>
+				{ remote ? (
+					__( 'Copy from' )
+				) : (
+					<>
+						{ __( 'Start from' ) }
+						<span className={ styles.briefOptional }>{ __( '(optional)' ) }</span>
+					</>
+				) }
 			</FieldTitle>
 			<input
 				ref={ fileInput }
@@ -94,45 +109,56 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 			<div className={ styles.sourceArea }>
 				{ selected ? (
 					<div className={ styles.selectedSource }>
-						{ image && image !== failedImage ? (
-							<PreviewFrame
-								className={ remote ? styles.sourceSiteThumbnail : styles.sourceThumbnail }
-							>
-								<PreviewImage
-									key={ image }
-									src={ image }
-									onError={ () => setFailedImage( image ) }
-									alt={ remote ? __( 'Site preview' ) : __( 'Blueprint preview' ) }
-									className={ remote ? undefined : styles.sourceScreenshot }
-								/>
-							</PreviewFrame>
+						{ remote ? (
+							<SiteIdentity
+								title={ selected }
+								description={ remote.url }
+								thumbnailUrl={ getRemoteSiteScreenshot( remote ) }
+								thumbnailAlt={ __( 'Site preview' ) }
+							/>
 						) : (
-							<div className={ styles.sourceIcon } aria-hidden="true">
-								{ blueprint ? (
-									<LayoutTemplateIcon />
-								) : folder ? (
-									<FolderIcon />
-								) : backup ? (
-									<FileArchiveIcon />
+							<>
+								{ image && image !== failedImage ? (
+									<PreviewFrame className={ styles.sourceThumbnail }>
+										<PreviewImage
+											key={ image }
+											src={ image }
+											onError={ () => setFailedImage( image ) }
+											alt={ __( 'Blueprint preview' ) }
+											className={ styles.sourceScreenshot }
+										/>
+									</PreviewFrame>
 								) : (
-									<FileIcon />
+									<div className={ styles.sourceIcon } aria-hidden="true">
+										{ blueprint ? (
+											<LayoutTemplateIcon />
+										) : staticUrl ? (
+											<GlobeIcon />
+										) : folder || staticSite ? (
+											<FolderIcon />
+										) : backup ? (
+											<FileArchiveIcon />
+										) : (
+											<FileIcon />
+										) }
+									</div>
 								) }
-							</div>
+								<div className={ styles.sourceInfo }>
+									<span className={ styles.selectedSourceName } title={ selected }>
+										{ selected }
+									</span>
+									<span className={ styles.sourceDescription } title={ description }>
+										{ description }
+									</span>
+								</div>
+							</>
 						) }
-						<div className={ styles.sourceInfo }>
-							<span className={ styles.selectedSourceName } title={ selected }>
-								{ selected }
-							</span>
-							<span className={ styles.sourceDescription } title={ description }>
-								{ description }
-							</span>
-						</div>
 						{ folder ? (
 							<Button
 								variant="inline-text"
 								size="inline"
 								disabled={ disabled }
-								onClick={ removeFolder }
+								onClick={ clearSetupSource }
 							>
 								{ __( 'Remove' ) }
 							</Button>
@@ -150,7 +176,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 									label={ __( 'Remove Blueprint' ) }
 									size="compact"
 									disabled={ disabled }
-									onClick={ () => setSource( { type: 'blank' } ) }
+									onClick={ clearSetupSource }
 								/>
 							</div>
 						) : (
@@ -167,13 +193,7 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 											? __( 'Choose…' )
 											: __( 'Choose file' ) }
 									</Menu.Item>
-									<Menu.Item
-										onClick={ () => {
-											setSource( { type: 'blank' } );
-										} }
-									>
-										{ __( 'Start blank' ) }
-									</Menu.Item>
+									<Menu.Item onClick={ clearSetupSource }>{ __( 'Start blank' ) }</Menu.Item>
 								</Menu.Popup>
 							</Menu.Root>
 						) }

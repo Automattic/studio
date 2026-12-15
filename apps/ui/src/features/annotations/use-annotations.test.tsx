@@ -60,6 +60,19 @@ const note = () => screen.getByRole( 'textbox', { name: 'Describe the change' } 
 const save = () => fireEvent.keyDown( note(), { key: 'Enter' } );
 
 describe( 'preview annotation sessions', () => {
+	it( 'discards just the draft on a quick second Escape and ignores held keys', async () => {
+		await setup();
+		const kept = add( 'Saved' );
+		save();
+		add( 'Draft' );
+		fireEvent.keyDown( note(), { key: 'Escape' } );
+		fireEvent.keyDown( note(), { key: 'Escape', repeat: true } );
+		expect( screen.getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
+		fireEvent.keyDown( note(), { key: 'Escape' } );
+		expect( session().notes.map( ( item ) => item.id ) ).toEqual( [ kept ] );
+		expect( session().active ).toBe( true );
+	} );
+
 	it( 'discards a cleared draft on Escape and keeps the other notes', async () => {
 		const { onSend } = await setup();
 		const kept = add( 'Keep this note' );
@@ -114,7 +127,7 @@ describe( 'preview annotation sessions', () => {
 		expect( session().editingId ).toBe( draft );
 		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Discard this annotation?' );
 		const cancel = screen.getByRole( 'button', { name: 'Cancel' } );
-		expect( cancel ).toHaveFocus();
+		expect( note() ).toHaveFocus();
 		expect(
 			screen.queryByRole( 'button', { name: 'Add annotation to batch' } )
 		).not.toBeInTheDocument();
@@ -130,7 +143,9 @@ describe( 'preview annotation sessions', () => {
 		expect( note() ).toHaveFocus();
 		fireEvent.keyDown( note(), { key: 'Escape' } );
 		expect( screen.getByRole( 'button', { name: 'Discard' } ) ).toBeVisible();
-		fireEvent.keyDown( screen.getByRole( 'button', { name: 'Cancel' } ), { key: 'Escape' } );
+		const clock = vi.spyOn( performance, 'now' ).mockReturnValue( performance.now() + 1500 );
+		fireEvent.keyDown( note(), { key: 'Escape' } );
+		clock.mockRestore();
 		expect( screen.queryByRole( 'button', { name: 'Discard' } ) ).not.toBeInTheDocument();
 		save();
 		act( () => {

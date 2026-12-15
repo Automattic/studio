@@ -2,9 +2,11 @@ import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/r
 import { AttachmentChip, AttachmentChipTrigger, IconButton } from '@studio/ds';
 import { AttachmentIcon, ReplyIcon, CodeIcon, BranchIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
+import { RestoreToBeforeThis } from '@/features/checkpoints';
 import { CopyButton } from '@/features/chats/copy-button';
 import { Markdown } from '@/features/chats/markdown';
+import { SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
 import {
 	joinedAttributes,
 	isThumbnail,
@@ -24,14 +26,17 @@ function MessageActions( {
 	text,
 	onReply,
 	onBranch,
+	children,
 }: {
 	text?: string;
 	onReply?: () => void;
 	onBranch?: () => void;
+	children?: ReactNode;
 } ) {
-	if ( ! text && ! onReply && ! onBranch ) return null;
+	if ( ! text && ! onReply && ! onBranch && ! children ) return null;
 	return (
 		<div className={ styles.messageActions }>
+			{ children }
 			{ text ? (
 				<CopyButton
 					size="sm"
@@ -71,6 +76,8 @@ export const UserTurn = memo( function UserTurn( {
 	text,
 	attachments,
 	annotation,
+	checkpoint,
+	checkpointError,
 	...joined
 }: {
 	entryId?: string;
@@ -81,6 +88,9 @@ export const UserTurn = memo( function UserTurn( {
 	text: string;
 	attachments?: StudioChatAttachmentSummary[];
 	annotation?: StudioVisualAnnotationSummary;
+	// Offered as "Restore to before this" on any message, not only the last one.
+	checkpoint?: { siteId: string; id: string };
+	checkpointError?: string;
 } & Joined ) {
 	const attachmentList = attachments?.length ? (
 		<ul className={ styles.userAttachments }>
@@ -95,6 +105,7 @@ export const UserTurn = memo( function UserTurn( {
 							className={ styles.userImageAttachmentContent }
 							src={ attachment.previewDataUrl }
 							alt={ attachment.name }
+							{ ...{ [ SAVE_IMAGE_ATTRIBUTE ]: attachment.name } }
 						/>
 					</li>
 				) : (
@@ -204,8 +215,20 @@ export const UserTurn = memo( function UserTurn( {
 				) : (
 					attachmentList ?? annotationChip
 				) }
-				{ showActions && <MessageActions text={ text } onReply={ onReply } /> }
+				{ ( showActions || checkpoint ) && (
+					<MessageActions
+						text={ showActions ? text : undefined }
+						onReply={ showActions ? onReply : undefined }
+					>
+						{ checkpoint ? <RestoreToBeforeThis checkpoint={ checkpoint } /> : null }
+					</MessageActions>
+				) }
 			</div>
+			{ checkpointError ? (
+				<p className={ styles.checkpointNote }>
+					{ __( 'No checkpoint was saved for this message.' ) }
+				</p>
+			) : null }
 		</div>
 	);
 } );

@@ -729,6 +729,7 @@ export function createInMemoryConnector(
 		capabilities: {
 			nativeFolderPicker: true,
 			sessionConfirmations: true,
+			chatMentions: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,

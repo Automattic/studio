@@ -228,6 +228,8 @@ function hasLoadError( query: ReturnType< typeof useAccountSites > ) {
 function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProps ) {
 	const { onConnect } = actions;
 	const [ expanded, setExpanded ] = useState< string | number >();
+	const [ opening, setOpening ] = useState< string | number >();
+	const openHosted = useOpenHostedSite();
 	const connector = useConnector();
 	const { data: user, isLoading: isAuthLoading } = useAuthUser();
 	const isOffline = useOffline();
@@ -295,6 +297,26 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 			toast.error( __( "This site isn't one of your WordPress.com or Pressable sites." ) );
 		}
 	}, [ pendingRemote, user, remoteSites.data, presentedSites, onConnect ] );
+
+	// Where there are no local sites, a site has one place to work on: its server.
+	function opensLive( provider: SitesProviderId, site: Remote ) {
+		const { live, liveIssue } = getProviderSites( provider );
+		const { localSites, remoteChats } = connector.capabilities;
+		return ! localSites && remoteChats && !! live?.( site ) && ! liveIssue?.( site );
+	}
+
+	async function openLive( provider: SitesProviderId, site: Remote ) {
+		if ( opening !== undefined ) return;
+		setOpening( site.id );
+		try {
+			await openHosted( provider, site, {
+				place: actions.placeNewSite,
+				isOpen: actions.isDialogOpen,
+			} );
+		} finally {
+			setOpening( undefined );
+		}
+	}
 
 	function refresh( failedOnly = false ) {
 		if ( user && ( ! failedOnly || wpcomFailed ) ) void remoteSites.refetch();
@@ -391,22 +413,33 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 								: undefined;
 						const environment = getEnvironmentLabel( site );
 						const selected = site.id === expanded;
+						const direct = opensLive( provider, site );
 						return (
 							<RemoteSiteCard
 								plain
 								site={ site }
-								expanded={ selected }
-								onSelect={ () => setExpanded( selected ? undefined : site.id ) }
+								expanded={ direct ? undefined : selected }
+								onSelect={ () =>
+									direct
+										? void openLive( provider, site )
+										: setExpanded( selected ? undefined : site.id )
+								}
 								trailing={
-									( host || environment ) && (
-										<>
-											{ host && <Badge size="xs">{ host }</Badge> }
-											{ environment && <Badge size="xs">{ environment }</Badge> }
-										</>
+									opening === site.id ? (
+										<Spinner aria-label={ __( 'Opening site…' ) } />
+									) : (
+										( host || environment ) && (
+											<>
+												{ host && <Badge size="xs">{ host }</Badge> }
+												{ environment && <Badge size="xs">{ environment }</Badge> }
+											</>
+										)
 									)
 								}
 							>
-								{ selected && <SiteChoices { ...actions } provider={ provider } site={ site } /> }
+								{ selected && ! direct && (
+									<SiteChoices { ...actions } provider={ provider } site={ site } />
+								) }
 							</RemoteSiteCard>
 						);
 					} }

@@ -130,9 +130,8 @@ describe( 'Add site without local sites', () => {
 		const { user, history } = renderApp( { connector, path: '/?addSite=connect' } );
 
 		const dialog = within( await screen.findByRole( 'dialog' ) );
+		// With one place to work on a site, choosing the site opens it.
 		await user.click( await dialog.findByText( 'Bakery' ) );
-		expect( dialog.queryByRole( 'button', { name: 'Work locally' } ) ).not.toBeInTheDocument();
-		await user.click( await dialog.findByRole( 'button', { name: 'Work on live site' } ) );
 
 		await waitFor( () =>
 			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:7/new' )

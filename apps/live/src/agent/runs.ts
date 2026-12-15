@@ -254,9 +254,15 @@ export class LiveAgentRuns {
 					},
 					openLiveSite: async ( site ) => {
 						const { provider, identifier } = parseRemoteSite( site );
-						return provider === 'wpcom' && identifier && url
-							? openSite( signIn.token, { id: Number( identifier ), url }, this.wpCli )
-							: undefined;
+						if ( provider !== 'wpcom' || ! identifier || ! url ) {
+							return undefined;
+						}
+						const connecting = ( on: boolean ) =>
+							this.emit( run, { type: 'site.connecting', timestamp: nowIso(), connecting: on } );
+						connecting( true );
+						return openSite( signIn.token, { id: Number( identifier ), url }, this.wpCli ).finally(
+							() => connecting( false )
+						);
 					},
 				},
 			} );

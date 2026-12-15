@@ -7,14 +7,13 @@ checks the result visually. Publish it to WordPress.com when you are ready.
 
 ## Install
 
-With the Studio app, open **Settings** → **MCP** and select **Connect** next to your agent app.
-Or run the steps for your app.
+In WordPress Studio, open **Settings** → **Agents** and click **Add to ChatGPT** or the button for
+your agent app. If it already shows **Installed**, you can skip the installation steps below.
 
-In Codex:
+In Codex, sign in with your ChatGPT account and run this command.
 
 ```bash
-codex plugin marketplace add Automattic/studio-plugins
-codex plugin add wp-studio@studio
+codex plugin add wp-studio@openai-curated-remote
 ```
 
 Restart the ChatGPT app afterwards.

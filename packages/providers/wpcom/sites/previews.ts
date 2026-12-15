@@ -193,28 +193,9 @@ export async function listPreviews( token: string ): Promise< PreviewSite[] > {
 	} );
 }
 
-export async function createPreview(
-	token: string,
-	content: PushContent,
-	options: PreviewOptions & { name: string },
-	onStatus: ( status: PushStatus ) => void,
-	signal?: AbortSignal
-): Promise< PreviewSite > {
-	const attachmentId = await uploadArchive( token, 0, content, onStatus, signal );
-	return createPreviewFromAttachment( token, attachmentId, options, onStatus, signal );
-}
-
-// Builds a preview from an archive uploaded ahead of it, with site ID 0.
-export async function createPreviewFromAttachment(
-	token: string,
-	attachmentId: string,
-	{ name, ...options }: PreviewOptions & { name: string },
-	onStatus: ( status: PushStatus ) => void,
-	signal?: AbortSignal
-): Promise< PreviewSite > {
-	signal?.throwIfAborted();
-	onStatus( { phase: 'applyingChanges' } );
-	const siteId = await step( __( 'Failed to create preview site' ), undefined, async () => {
+// Makes the unlaunched site a preview is, with what the funnel does with it.
+function newPreviewSite( token: string, name: string, args: Record< string, unknown > ) {
+	return step( __( 'Failed to create preview site' ), undefined, async () => {
 		const response = newSiteResponseSchema.parse(
 			await wpcomClient( token ).req.post( {
 				apiNamespace: 'rest/v1.1',
@@ -227,7 +208,7 @@ export async function createPreviewFromAttachment(
 					find_available_url: true,
 					options: {
 						wow_funnel: PREVIEW_FUNNEL,
-						wow_funnel_args: funnelArgs( attachmentId, options ),
+						wow_funnel_args: args,
 						// Use a ready-made site when one is available, so the preview comes up faster.
 						from_wfm: true,
 					},
@@ -236,6 +217,33 @@ export async function createPreviewFromAttachment(
 		);
 		return response.blog_details.blogid;
 	} );
+}
+
+/**
+ * Makes a preview with nothing built into it, a new WordPress site, and returns its ID.
+ * `temporarySsh` asks for a server the app can reach over SSH before the site is launched.
+ */
+export function createBlankPreview(
+	token: string,
+	{ name, originId, temporarySsh }: { name: string; originId?: string; temporarySsh?: boolean }
+): Promise< number > {
+	return newPreviewSite( token, name, {
+		source: 'blank',
+		...( originId && { origin_id: originId } ),
+		...( temporarySsh && { temporary_ssh: true } ),
+	} );
+}
+
+export async function createPreview(
+	token: string,
+	content: PushContent,
+	{ name, ...options }: PreviewOptions & { name: string },
+	onStatus: ( status: PushStatus ) => void,
+	signal?: AbortSignal
+): Promise< PreviewSite > {
+	const attachmentId = await uploadArchive( token, 0, content, onStatus, signal );
+	onStatus( { phase: 'applyingChanges' } );
+	const siteId = await newPreviewSite( token, name, funnelArgs( attachmentId, options ) );
 	try {
 		await waitForImport( token, siteId );
 	} catch ( error ) {

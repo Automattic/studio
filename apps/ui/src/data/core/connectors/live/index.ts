@@ -65,7 +65,7 @@ function removedSites(): number[] {
 
 interface LiveConnectorOptions {
 	// What the page serves besides its code: Studio's WP-CLI, and the archive new sites start from.
-	assets: { wpCli: WpCliAsset; starter: string | null };
+	assets: { wpCli: WpCliAsset };
 }
 
 const defaultPreferences = (): UserPreferences => ( {
@@ -232,10 +232,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getSites: async () => [],
 		createSite: local( 'createSite' ),
 		async createLiveSite( name, onStatus ) {
-			if ( ! assets.starter ) {
-				throw new Error( __( 'This build has no starter site to make new sites from.' ) );
-			}
-			const site = await createSite( token(), { name, starterUrl: assets.starter }, onStatus );
+			const site = await createSite( token(), name, onStatus );
 			return formatRemoteSite( 'wpcom', site.id );
 		},
 		async removeLiveSite( siteId ) {

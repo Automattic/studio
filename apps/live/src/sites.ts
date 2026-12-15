@@ -1,12 +1,11 @@
 import {
-	createPreviewFromAttachment,
+	createBlankPreview,
 	deletePreview,
 	fetchSyncableSites,
 	listPreviews,
 	wpcomClient,
 	type SyncSite,
 } from '@studio/providers/wpcom/browser';
-import { edgeTicket } from './service';
 import type { PreviewSite } from '@studio/providers';
 
 // How a preview names the app that made it, so Studio Cloud lists its own and leaves the ones a
@@ -41,7 +40,8 @@ export function mergeSites( sites: SyncSite[], previews: PreviewSite[], now: num
 		if ( ! preview ) {
 			return [ site ];
 		}
-		return ours( preview ) ? [ { ...site, preview: info( preview ) } ] : [];
+		// A new site's own address can read `http` for a while; the preview's is the one to open.
+		return ours( preview ) ? [ { ...site, url: preview.url, preview: info( preview ) } ] : [];
 	} );
 	// A preview WordPress.com no longer serves is gone from the account's sites, and stays here
 	// until it is removed.
@@ -74,62 +74,35 @@ export async function listSites( token: string ): Promise< LiveSite[] > {
 	return mergeSites( sites, previews, Date.now() );
 }
 
-export type CreateSiteStatus = 'uploading' | 'creating' | 'finishing';
+export type CreateSiteStatus = 'creating' | 'finishing';
 
 const LIST_ATTEMPTS = 30;
 
 /**
- * Makes a site: a preview WordPress.com builds from the starter archive the app ships. The archive
- * goes up through the edge Worker, since WordPress.com takes browser uploads from Studio's own
- * address only; the token passes through it for that one call.
+ * Makes a site: a preview WordPress.com makes as a new WordPress site, marked as made here, on a
+ * server it is asked to open to the app's SSH key before the site is launched.
  */
 export async function createSite(
 	token: string,
-	{ name, starterUrl }: { name: string; starterUrl: string },
+	name: string,
 	onStatus: ( status: CreateSiteStatus ) => void = () => undefined
 ): Promise< LiveSite > {
-	onStatus( 'uploading' );
-	const [ starter, { ticket, edgeUrl } ] = await Promise.all( [
-		fetch( starterUrl ).then( ( response ) => {
-			if ( ! response.ok ) {
-				throw new Error( 'The starter site could not be loaded.' );
-			}
-			return response.arrayBuffer();
-		} ),
-		edgeTicket(),
-	] );
-	const upload = await fetch( new URL( '/upload', edgeUrl ), {
-		method: 'POST',
-		headers: {
-			Authorization: `Bearer ${ ticket }`,
-			'X-Wpcom-Token': token,
-			'X-Upload-Filename': 'starter.zip',
-		},
-		body: starter,
+	onStatus( 'creating' );
+	const id = await createBlankPreview( token, {
+		name,
+		originId: `${ ORIGIN_PREFIX }${ crypto.randomUUID() }`,
+		temporarySsh: true,
 	} );
-	const { attachmentId, error } = await upload
-		.json()
-		.catch( () => ( {} ) as { attachmentId?: string; error?: string } );
-	if ( ! upload.ok || ! attachmentId ) {
-		throw new Error( error ?? `The upload failed (${ upload.status }).` );
-	}
-	const preview = await createPreviewFromAttachment(
-		token,
-		attachmentId,
-		{ name, originId: `${ ORIGIN_PREFIX }${ crypto.randomUUID() }` },
-		( { phase } ) => onStatus( phase === 'finishing' ? 'finishing' : 'creating' )
-	);
-	// WordPress.com lists a new site a moment before it says the account manages it.
+	// WordPress.com lists a new site a moment before it has its share link and the account manages it.
 	for ( let attempt = 0; ; attempt++ ) {
-		const site = ( await listSites( token ) ).find( ( item ) => item.id === preview.id );
+		const site = ( await listSites( token ) ).find( ( item ) => item.id === id );
 		const last = attempt >= LIST_ATTEMPTS;
-		if ( site && ( site.syncSupport !== 'missing-permissions' || last ) ) {
-			// The site's title is the starter's until the account that manages it gives it its own.
+		const ready = site?.preview?.shareUrl && site.syncSupport !== 'missing-permissions';
+		if ( site && ( ready || last ) ) {
+			onStatus( 'finishing' );
+			// WordPress.com gives the site a stock title, whatever name it was made with.
 			return wpcomClient( token )
-				.req.post(
-					{ path: `/sites/${ preview.id }/settings`, apiVersion: '1.4' },
-					{ blogname: name }
-				)
+				.req.post( { path: `/sites/${ id }/settings`, apiVersion: '1.4' }, { blogname: name } )
 				.then(
 					() => ( { ...site, name } ),
 					() => site

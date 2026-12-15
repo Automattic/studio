@@ -27,7 +27,6 @@ type Status = Parameters<
 
 const getStatusMessage = ( status: Status ) =>
 	( {
-		uploading: __( 'Uploading the starter site…' ),
 		creating: __( 'Creating your site on WordPress.com…' ),
 		finishing: __( 'Finishing up…' ),
 	} )[ status ];

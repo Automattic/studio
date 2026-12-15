@@ -4,7 +4,7 @@ export { wpcomClient } from './api';
 export { wpcomAi } from './ai';
 export { fetchSyncableSites, launchSite } from './sites/api';
 export { purgeEdgeCacheOnClose } from './sites/edge-cache';
-export { createPreviewFromAttachment, deletePreview, listPreviews } from './sites/previews';
+export { createBlankPreview, deletePreview, listPreviews } from './sites/previews';
 export {
 	attachSiteSshKey,
 	sendSiteSshKey,

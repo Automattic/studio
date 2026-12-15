@@ -317,7 +317,7 @@ export interface Connector {
 	// Makes a site on the user's account, where the host has no local sites, and resolves its id.
 	createLiveSite?(
 		name: string,
-		onStatus: ( status: 'uploading' | 'creating' | 'finishing' ) => void
+		onStatus: ( status: 'creating' | 'finishing' ) => void
 	): Promise< string >;
 	// Deletes a site `createLiveSite` made that isn't launched yet.
 	removeLiveSite?( siteId: string ): Promise< void >;

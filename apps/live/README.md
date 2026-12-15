@@ -14,13 +14,11 @@ src/
   backend.ts      the calls the app makes: chats, runs, the preview
   worker.ts       the shared worker all the app's tabs use
   client.ts       how a page reaches the backend
-scripts/
-  build-starter.ts  the site new sites start from
 ```
 
 ## How it works
 
-- **Sites** are WordPress.com's. A new site is a preview made from `assets/starter.zip` with the same calls the Desktop app's previews use, marked as made here (`cloud:<id>`); WordPress.com's list is the only record. A site with hosting features is worked on live, on its server: WP-CLI and its files over SSH, as live mode does in the Desktop app.
+- **Sites** are WordPress.com's. A new site is a preview, as the Desktop app's are, that WordPress.com makes as a new WordPress site with nothing imported, marked as made here (`cloud:<id>`) and asked to take the app's SSH key before it is launched (`temporary_ssh`); WordPress.com's list is the only record. A site with hosting features is worked on live, on its server: WP-CLI and its files over SSH, as live mode does in the Desktop app.
 - **The agent** runs in a shared worker, so a turn outlives the tab that started it and ends with the last tab. It uses the tools, skills and prompt of `@studio/agent`, through the site's `LiveSiteAccess`. Pages (screenshots, design inspection, block validation) open in a hosted browser, as jobs sent to the edge Worker.
 - **SSH** is a client compiled to WebAssembly, loaded from `/ssh/` on first use, which reaches `ssh.wp.com` through a WebSocket relay. Each browser has its own key, which never leaves it, attached to the site through WordPress.com.
 - **Chats** are written to IndexedDB, then synced to the service, which is the record. A lease says which browser runs a chat; the others follow it by polling and can't send until it ends. A turn whose runner is gone shows as stopped.
@@ -33,9 +31,8 @@ Where a shared worker can't load or reach the app's own server, as on `localhost
 The service, the relay, the hosted browser and the SSH client's source are in the `studio-cloud` repository (`live/`, `edge/`, `ssh-wasm/`; see its `docs/browser-prototype.md`).
 
 ```
-npm run cli:build && npm -w @studio/live run build:starter   # once: assets/starter.zip
-npm run dev:live                                             # in studio-cloud: the service, on 3461
-npm -w @studio/ui run dev:live                               # the app, on http://localhost:3456
+npm run dev:live                 # in studio-cloud: the service, on 3461
+npm -w @studio/ui run dev:live   # the app, on http://localhost:3456
 ```
 
 `STUDIO_LIVE_SERVICE` points the app's dev server at another service.

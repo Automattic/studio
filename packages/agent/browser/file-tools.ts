@@ -63,7 +63,8 @@ export function createFileTools(
 	const { files } = live;
 	const resolve = ( file: string | undefined ) =>
 		path.resolve( live.path, ( file ?? '.' ).replace( /^@/, '' ) );
-	const readText = async ( file: string ) => toText( await files.read( file ) );
+	const readText = async ( file: string, write = false ) =>
+		toText( await files.read( file, write ) );
 
 	const read = defineTool(
 		'Read',
@@ -82,7 +83,6 @@ export function createFileTools(
 				const bytes = await files.read( file );
 				return { content: [ { type: 'image', data: toBase64( bytes ), mimeType: imageType } ] };
 			}
-			await files.check( file );
 			const lines = ( await readText( file ) ).split( '\n' );
 			const start = Math.max( 0, ( args.offset ?? 1 ) - 1 );
 			const end = Math.min( lines.length, start + ( args.limit ?? READ_MAX_LINES ) );
@@ -136,8 +136,7 @@ export function createFileTools(
 		},
 		async ( args ) => {
 			const file = resolve( args.path );
-			await files.check( file, true );
-			const { bom, text: content } = stripBom( await readText( file ) );
+			const { bom, text: content } = stripBom( await readText( file, true ) );
 			const ending = detectLineEnding( content );
 			const { baseContent, newContent } = applyEditsToNormalizedContent(
 				normalizeToLF( content ),

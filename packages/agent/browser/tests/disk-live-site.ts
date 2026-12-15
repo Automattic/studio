@@ -36,11 +36,6 @@ export function createDiskLiveSite( root: string ): LiveSiteAccess {
 				await mkdir( path.dirname( file ), { recursive: true } );
 				await writeFile( file, content );
 			},
-			check: async ( file ) => {
-				if ( ( await type( file ) ) !== 'file' ) {
-					throw new Error( `ENOENT: no such file or directory, access '${ file }'` );
-				}
-			},
 			mkdir: async ( folder ) => void ( await mkdir( folder, { recursive: true } ) ),
 			type,
 			list: ( folder ) => readdir( folder ),

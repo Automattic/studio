@@ -13,6 +13,8 @@ export {
 	SSH_HOST_KEY,
 	type SiteSshAddress,
 } from './ssh-access';
-export { openLiveSite, type LiveShell } from '../ssh/live-site';
+export { liveSiteOver, type LiveShell } from '../ssh/live-site';
+export { KEPT_IDLE_SECONDS, prepareWpCli, shellQuote } from '../ssh/script';
+export { openServerShell, ServerShellClosed, type ServerShell } from '../ssh/shell-server';
 export type { SyncSite } from './sites/site';
 export type { RunOptions, Ssh, SshConnection, SshInput, SshResult, WpCliPhar } from '../ssh/script';

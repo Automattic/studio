@@ -4,7 +4,7 @@ import { readSavedImage } from './agent/platform';
 import { applyBlueprint, type LiveBlueprint } from './blueprint';
 import { LiveChats, type ChatSite } from './chats';
 import { previewSignInUrl } from './preview';
-import { openNewSite, openSite, readAsset, type WpCliAsset } from './ssh';
+import { closeSites, openNewSite, openSite, readAsset, type WpCliAsset } from './ssh';
 import type { LiveSignIn } from './auth';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
@@ -13,10 +13,11 @@ import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { AiModelId, ProviderId } from '@studio/providers';
 
 // What the backend tells every page: an agent run's event, a chat that changed on the service
-// (the list, with no id), or that the chats of a run stopped by a closed worker need a reload.
+// (the list, with no id), or that it signs in to a site's server ahead of a turn.
 export type LiveBackendEvent =
 	| { type: 'agent'; event: AgentRunEvent }
-	| { type: 'chats'; sessionId?: string };
+	| { type: 'chats'; sessionId?: string }
+	| { type: 'connecting'; siteId: number };
 
 const APPLY_ATTEMPTS = 3;
 const APPLY_PAUSE_MS = 20_000;
@@ -68,9 +69,28 @@ export function createLiveBackend(
 	return {
 		async setSignIn( signIn: LiveSignIn | null ) {
 			runs.setSignIn( signIn );
+			if ( signIn?.token !== token ) {
+				closeSites();
+			}
 			signedIn = !! signIn;
 			token = signIn?.token;
 			await refresh();
+		},
+		// Opens a site's connection ahead of a turn, which then finds it open. Resolves with whether
+		// the site can be reached that way.
+		async connectSite( site: { id: number; url: string } ) {
+			if ( ! token ) {
+				return false;
+			}
+			const access = await openSite( token, site, options.wpCli, () =>
+				emit( { type: 'connecting', siteId: site.id } )
+			);
+			await access?.close();
+			return !! access;
+		},
+		// Closes the connection kept for a site that was removed.
+		async closeSite( siteId: number ) {
+			closeSites( siteId );
 		},
 		// The address that signs the app's preview in to a site, or null when its plan has no SSH.
 		async signInPreview( site: { id: number; url: string }, origin: string ) {
@@ -84,7 +104,8 @@ export function createLiveBackend(
 			try {
 				return await previewSignInUrl( access, origin );
 			} finally {
-				await access.close();
+				// The address doesn't wait for the edge cache's purge.
+				void access.close().catch( () => undefined );
 			}
 		},
 		// Applies a Blueprint to a site that was just made, which keeps `name`.

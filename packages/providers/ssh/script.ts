@@ -7,6 +7,9 @@ export function shellQuote( value: string ): string {
 	return `'${ value.replace( /'/g, `'\\''` ) }'`;
 }
 
+// How long a connection kept after a chat's turn waits for the next one.
+export const KEPT_IDLE_SECONDS = 600;
+
 // What Studio needs to reach a connected site: where it is, how PHP runs there, and where the site
 // keeps its content.
 export interface SshConnection extends SshTarget {

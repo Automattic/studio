@@ -101,6 +101,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 	// The runs of this browser's agent, which ends with the app's last tab.
 	const running = new Set< string >();
 	const changeListeners = new Set< () => void >();
+	const connectingListeners = new Set< ( remoteSite: string ) => void >();
 	const authListeners = new Set< () => void >();
 	let backend: LiveBackend;
 	let sites: Promise< LiveSite[] > | undefined;
@@ -118,6 +119,9 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 	const sidebarSites = async ( fresh = false ) =>
 		( ( await readSettings( { fresh } ) )[ SIDEBAR_SITES ] as number[] | undefined ) ?? [];
 	const keepInSidebar = async ( id: number, keep: boolean ) => {
+		if ( ! keep ) {
+			void backend.closeSite( id );
+		}
 		const kept = ( await sidebarSites() ).filter( ( site ) => site !== id );
 		await writeSettings( { [ SIDEBAR_SITES ]: keep ? [ ...kept, id ] : kept } );
 	};
@@ -210,6 +214,9 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 						running.delete( event.event.runId );
 					}
 					agentListeners.forEach( ( listener ) => listener( event.event ) );
+				} else if ( event.type === 'connecting' ) {
+					const remoteSite = formatRemoteSite( 'wpcom', event.siteId );
+					connectingListeners.forEach( ( listener ) => listener( remoteSite ) );
 				} else {
 					changeListeners.forEach( ( listener ) => listener() );
 				}
@@ -292,6 +299,17 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 				return null;
 			}
 			return backend.signInPreview( { id: site.id, url: site.url }, location.origin );
+		},
+		async connectLiveSite( remoteSite ) {
+			const site = await findSite( remoteSite );
+			if ( ! site || site.preview?.expired || getProviderSites( 'wpcom' ).liveIssue?.( site ) ) {
+				return false;
+			}
+			return backend.connectSite( { id: site.id, url: site.url } );
+		},
+		onLiveSiteConnecting( listener ) {
+			connectingListeners.add( listener );
+			return () => connectingListeners.delete( listener );
 		},
 		deleteSite: local( 'deleteSite' ),
 		copySite: local( 'copySite' ),

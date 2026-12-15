@@ -257,12 +257,13 @@ export class LiveAgentRuns {
 						if ( provider !== 'wpcom' || ! identifier || ! url ) {
 							return undefined;
 						}
+						let signingIn = false;
 						const connecting = ( on: boolean ) =>
 							this.emit( run, { type: 'site.connecting', timestamp: nowIso(), connecting: on } );
-						connecting( true );
-						return openSite( signIn.token, { id: Number( identifier ), url }, this.wpCli ).finally(
-							() => connecting( false )
-						);
+						return openSite( signIn.token, { id: Number( identifier ), url }, this.wpCli, () => {
+							signingIn = true;
+							connecting( true );
+						} ).finally( () => signingIn && connecting( false ) );
 					},
 				},
 			} );

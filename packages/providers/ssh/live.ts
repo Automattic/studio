@@ -23,8 +23,8 @@ export async function openLiveSite(
 		files: {
 			...live.files,
 			// pi's file tools read a Buffer.
-			read: async ( file ) => {
-				const bytes = await live.files.read( file );
+			read: async ( file, write ) => {
+				const bytes = await live.files.read( file, write );
 				return Buffer.from( bytes.buffer, bytes.byteOffset, bytes.byteLength );
 			},
 		},

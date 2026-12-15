@@ -36,7 +36,6 @@ async function ourEdit( content: string, edits: Edits ) {
 	const live = {
 		path: '/',
 		files: {
-			check: async () => undefined,
 			read: async () => new TextEncoder().encode( written ),
 			write: async ( _path: string, data: string ) => {
 				written = data;

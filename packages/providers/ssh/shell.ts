@@ -10,6 +10,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
 import { keptConnectionOwner, keptConnectionsFolderPath } from './kept-owner';
 import {
+	KEPT_IDLE_SECONDS,
 	prepareWpCli,
 	type RunOptions as ScriptRunOptions,
 	type Ssh as ScriptSsh,
@@ -18,8 +19,9 @@ import {
 	type SshResult,
 	type WpCliPhar,
 } from './script';
+import { shellServer } from './shell-server';
 import type { SshTarget } from './address';
-import { connectKeeper, keeperServer, startKeeper, type Keeper } from './keeper';
+import { connectKeeper, startKeeper, type Keeper } from './keeper';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 
 export { inSite, shellQuote, syncFolder, wpJson, type SshConnection } from './script';
@@ -384,9 +386,6 @@ async function keptConnectionsFolder(): Promise< string | undefined > {
 	return own ? folder : undefined;
 }
 
-// How long a kept connection waits for the next turn.
-const KEPT_IDLE_SECONDS = 600;
-
 // How long a process waits for another to sign in to the same server, and after which a lock
 // left by a process that died no longer counts.
 const KEPT_LOCK_MS = 60_000;
@@ -488,7 +487,7 @@ function openKeptKeeper(
 			const ready = `studio-ready-${ randomBytes( 8 ).toString( 'hex' ) }`;
 			const started = await startKeeper( {
 				command: sshExecutable(),
-				args: sshArgs( target, oneLine( keeperServer( ready ) ), { acceptNewHostKey } ),
+				args: sshArgs( target, oneLine( shellServer( ready ) ), { acceptNewHostKey } ),
 				ready,
 				info: `${ base }.json`,
 				idleMs: KEPT_IDLE_SECONDS * 1000,

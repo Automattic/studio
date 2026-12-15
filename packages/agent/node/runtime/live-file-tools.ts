@@ -27,32 +27,35 @@ const GREP_MAX_CHARACTERS = 50 * 1024;
 /**
  * The file tools, as pi makes them, on a live site's server: Read, Write, Edit, Ls and Glob through
  * the site's file operations, and Grep, whose search pi always runs on this computer, on the server.
- * Paths resolve from the site's folder there.
+ * Paths resolve from the site's folder there. A read checks the file and a write makes its folder,
+ * each in the one command it runs on the server, so pi's own checks before them do nothing.
  */
 export function createLiveFileTools( live: LiveSiteAccess ): Record< string, AgentToolAny > {
 	const { files } = live;
 	const cwd = live.path;
-	const readFile = async ( file: string ) => Buffer.from( await files.read( file ) );
+	const readFile = async ( file: string, write = false ) =>
+		Buffer.from( await files.read( file, write ) );
+	const checked = async () => undefined;
 	const grep = createGrepTool( cwd );
 	return {
 		Read: createReadTool( cwd, {
 			operations: {
 				readFile,
-				access: ( file ) => files.check( file ),
+				access: checked,
 				detectImageMimeType: async ( file ) => IMAGE_TYPES[ path.extname( file ).toLowerCase() ],
 			},
 		} ),
 		Write: createWriteTool( cwd, {
 			operations: {
 				writeFile: ( file, content ) => files.write( file, content ),
-				mkdir: ( folder ) => files.mkdir( folder ),
+				mkdir: checked,
 			},
 		} ),
 		Edit: createEditTool( cwd, {
 			operations: {
-				readFile,
+				readFile: ( file ) => readFile( file, true ),
 				writeFile: ( file, content ) => files.write( file, content ),
-				access: ( file ) => files.check( file, true ),
+				access: checked,
 			},
 		} ),
 		Grep: {

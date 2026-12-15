@@ -38,6 +38,9 @@ export function isCoreFile( root: string, file: string ): boolean {
 
 const GLOB_LIMIT = 50000;
 
+// The exit code of a read whose file isn't there, or can't be read or changed.
+const MISSING = 66;
+
 // Folders searches skip. `.studio-sync` is WordPress Studio's own, with WP-CLI and push backups, which
 // some hosts, such as WP Engine, keep in the site's folder.
 const SKIPPED_FOLDERS = [ '.git', 'node_modules', '.studio-sync' ];
@@ -66,20 +69,20 @@ export async function openLiveSite< Input = never >(
 	{ ssh, wpCli: phar }: LiveShell< Input >
 ): Promise< LiveSiteAccess > {
 	try {
-		const { name, drafts } = await prepareWpCli( ssh, site, phar );
-		return createLiveSite( site, url, ssh, name, drafts );
+		return liveSiteOver( site, url, ssh, await prepareWpCli( ssh, site, phar ) );
 	} catch ( error ) {
 		await ssh.close();
 		throw error;
 	}
 }
 
-function createLiveSite(
+// The site over a connection whose server has Studio's WP-CLI, as `prepareWpCli` left it: a
+// connection kept between turns prepares once.
+export function liveSiteOver(
 	site: SshConnection,
 	url: string,
 	ssh: LiveShell[ 'ssh' ],
-	wpCli: string,
-	drafts: string
+	{ name: wpCli, drafts }: { name: string; drafts: string }
 ): LiveSiteAccess {
 	const root = normalize( site.path );
 	// A folder's entries, read by `list`, which `type` answers from: Ls asks for each one.
@@ -114,11 +117,21 @@ function createLiveSite(
 	};
 
 	const files: LiveSiteFiles = {
-		read: async ( file ) => {
+		read: async ( file, write = false ) => {
+			const target = resolve( file, write );
 			const chunks: Uint8Array[] = [];
-			await ssh.run( `cat -- ${ shellQuote( resolve( file ) ) }`, {
-				stdout: new WritableStream( { write: ( chunk ) => void chunks.push( chunk ) } ),
-			} );
+			const { exitCode, stderr } = await ssh.exec(
+				`f=${ shellQuote( target ) }
+[ -f "$f" ] && [ -r "$f" ]${ write ? ' && [ -w "$f" ]' : '' } || exit ${ MISSING }
+cat -- "$f"`,
+				{ stdout: new WritableStream( { write: ( chunk ) => void chunks.push( chunk ) } ) }
+			);
+			if ( exitCode === MISSING ) {
+				throw new Error( `ENOENT: no such file or directory, access '${ target }'` );
+			}
+			if ( exitCode !== 0 ) {
+				throw new Error( stderr.trim() || `${ target } could not be read.` );
+			}
 			return concat( chunks );
 		},
 		write: async ( file, content ) => {
@@ -131,15 +144,6 @@ mkdir -p "$(dirname "$f")"
 cat > "$f"`,
 				{ stdin: typeof content === 'string' ? new TextEncoder().encode( content ) : content }
 			);
-		},
-		check: async ( file, write = false ) => {
-			const target = resolve( file, write );
-			const test = write
-				? `[ -w ${ shellQuote( target ) } ]`
-				: `[ -f ${ shellQuote( target ) } ] && [ -r ${ shellQuote( target ) } ]`;
-			if ( ( await ssh.exec( test ) ).exitCode !== 0 ) {
-				throw new Error( `ENOENT: no such file or directory, access '${ target }'` );
-			}
 		},
 		mkdir: async ( folder ) => {
 			await ssh.run( `mkdir -p -- ${ shellQuote( resolve( folder, true ) ) }` );

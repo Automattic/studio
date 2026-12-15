@@ -1,5 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PreviewStart } from '@/features/chats';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp } from '@/test/render';
 import { createPromptPreview, readPreviewRequest, rememberPreviewRequest } from './live-prompt';
@@ -10,6 +11,16 @@ afterEach( () => {
 } );
 
 describe( 'Live preview links', () => {
+	it( 'keeps the first message in the chat while the preview starts', () => {
+		const { rerender } = render( <PreviewStart prompt="Build a store" status="Connecting" /> );
+		const message = screen.getByText( 'Build a store' );
+		expect( message.closest( '[data-chat-frame]' ) ).not.toBeNull();
+		rerender( <PreviewStart prompt="Build a store" status="Creating your private preview site" /> );
+		expect( screen.getByText( 'Build a store' ) ).toBe( message );
+		expect( screen.getByRole( 'status' ) ).toHaveTextContent(
+			'Creating your private preview site'
+		);
+	} );
 	it.each( [
 		'',
 		'?prompt=+',

@@ -15,6 +15,7 @@ import { StartupScreen } from '@/app/startup-screen';
 import { persistPromise, queryClient } from '@/data/core';
 import { createLiveConnector } from '@/data/core/connectors/live';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
+import { PreviewStart } from '@/features/chats';
 import { CloudSignIn, PromptPage } from '@/features/cloud';
 import { hasLiveSession, startSignIn } from '@studio/live';
 
@@ -32,9 +33,15 @@ async function bootstrap() {
 	root.render( <StartupScreen /> );
 
 	const [ request, signedIn ] = await Promise.all( [ readPreviewRequest(), hasLiveSession() ] );
+	const showChat = ( status: string ) => {
+		if ( request )
+			root.render(
+				<PreviewStart name={ request.name } prompt={ request.prompt } status={ status } />
+			);
+	};
 	const resuming = new URLSearchParams( location.search ).has( 'resume' );
 	const needsReview = request && ( ! request.approved || ( resuming && ! signedIn ) );
-	if ( ! signedIn || needsReview ) {
+	if ( request || ! signedIn ) {
 		const apply = () => applyTheme( resolveColorScheme( 'system' ), {} );
 		apply();
 		if ( ! request )
@@ -47,6 +54,7 @@ async function bootstrap() {
 			)
 		);
 	}
+	if ( signedIn ) showChat( __( 'Connecting' ) );
 	// A confirmation page can stay open past the session's expiry.
 	if ( request && ( ! signedIn || ( needsReview && ! ( await hasLiveSession() ) ) ) ) {
 		rememberPreviewRequest( request );
@@ -65,12 +73,14 @@ async function bootstrap() {
 		return;
 	}
 
-	if ( request )
-		root.render( <StartupScreen message={ __( 'Creating your private preview site…' ) } /> );
 	const connector = createLiveConnector( { assets: __STUDIO_LIVE_ASSETS__ } );
 	await connector.init?.();
 	await Promise.all( [ applyUserPreferences( connector ), persistPromise ] );
-	if ( request ) await createPromptPreview( connector, queryClient, request );
+	if ( request ) {
+		showChat( __( 'Creating your private preview site' ) );
+		await createPromptPreview( connector, queryClient, request );
+		showChat( __( 'Starting chat' ) );
+	}
 	const router = await loadStartupRouter( connector, queryClient );
 	// The app opens on the sites this browser kept, and lists them again.
 	void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );

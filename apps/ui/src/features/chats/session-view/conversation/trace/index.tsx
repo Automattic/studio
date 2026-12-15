@@ -134,11 +134,11 @@ export function formatElapsed( totalSeconds: number ) {
 }
 
 /** What a chat on a live site shows while it signs in to the site's server, before a turn. */
-export function ConnectingActivity() {
+export function ConnectingActivity( { label = __( 'Connecting' ) }: { label?: string } ) {
 	return (
 		<Trace className={ clsx( styles.activity, styles.withHeading ) } role="status">
 			<TraceLine className={ styles.activityHeading }>
-				<TraceTitle className="studio-shimmer">{ __( 'Connecting' ) }</TraceTitle>
+				<TraceTitle className="studio-shimmer">{ label }</TraceTitle>
 			</TraceLine>
 		</Trace>
 	);

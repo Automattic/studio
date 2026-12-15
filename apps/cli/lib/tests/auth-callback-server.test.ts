@@ -41,10 +41,10 @@ describe( 'startAuthCallbackServer', () => {
 			expect( page.status ).toBe( 403 );
 			const post = await request(
 				port,
-				'/auth/token',
+				'/api/auth/login',
 				'POST',
 				`evil.example:${ port }`,
-				JSON.stringify( { state: 'state', access_token: 'token' } )
+				JSON.stringify( { auth_attempt_id: 'state', token: 'token' } )
 			);
 			expect( post.status ).toBe( 403 );
 		} finally {
@@ -57,10 +57,10 @@ describe( 'startAuthCallbackServer', () => {
 		try {
 			const { port } = new URL( server.redirectUri );
 			const post = ( fields: object ) =>
-				request( port, '/auth/token', 'POST', `localhost:${ port }`, JSON.stringify( fields ) );
-			expect( ( await post( { state: 'other', access_token: 'a' } ) ).status ).toBe( 400 );
-			expect( ( await post( { state: 'state', access_token: 'b' } ) ).status ).toBe( 204 );
-			expect( ( await post( { state: 'state', access_token: 'c' } ) ).status ).toBe( 400 );
+				request( port, '/api/auth/login', 'POST', `localhost:${ port }`, JSON.stringify( fields ) );
+			expect( ( await post( { auth_attempt_id: 'other', token: 'a' } ) ).status ).toBe( 400 );
+			expect( ( await post( { auth_attempt_id: 'state', token: 'b' } ) ).status ).toBe( 204 );
+			expect( ( await post( { auth_attempt_id: 'state', token: 'c' } ) ).status ).toBe( 400 );
 			await expect( server.result ).resolves.toBe( 'b' );
 		} finally {
 			server.close();

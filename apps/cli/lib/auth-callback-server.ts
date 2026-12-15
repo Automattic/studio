@@ -1,9 +1,13 @@
 import http from 'node:http';
+import {
+	getSignInCallbackPage,
+	SIGN_IN_PAGE_ENDPOINT,
+	type SignInPageRequest,
+} from '@studio/common/lib/wpcom-sign-in-page';
 import { __ } from '@wordpress/i18n';
 import { LoggerError } from 'cli/logger';
 
 const AUTH_CALLBACK_PATH = '/auth/callback';
-const TOKEN_PATH = '/auth/token';
 // The same address as `studio ui`, which WordPress.com already accepts for Studio's app.
 export const AUTH_CALLBACK_PORT = 8081;
 const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
@@ -13,33 +17,6 @@ export interface AuthCallbackServer< T > {
 	// Settles once the browser hands back a token and `receive` accepts it, or the sign-in fails.
 	result: Promise< T >;
 	close(): void;
-}
-
-// WordPress.com sends the token in the URL fragment, which never reaches a server, so the page
-// reads it and posts it back to the CLI.
-function callbackPage() {
-	const strings = {
-		working: __( 'Logging you in to WordPress Studio…' ),
-		done: __( 'You are logged in. You can close this tab and return to your terminal.' ),
-		failed: __( 'Login failed. Return to your terminal and try again.' ),
-	};
-	return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>WordPress Studio</title>
-<style>:root{color-scheme:light dark}body{font-family:-apple-system,system-ui,sans-serif;padding:2rem;line-height:1.5}</style>
-</head><body><p id="msg"></p><script>
-(function(){
-	var strings=${ JSON.stringify( strings ).replace( /</g, '\\u003c' ) };
-	var msg=document.getElementById('msg');
-	msg.textContent=strings.working;
-	var params=new URLSearchParams(location.hash.slice(1));
-	history.replaceState(null,'',location.pathname);
-	fetch(${ JSON.stringify(
-		TOKEN_PATH
-	) },{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_token:params.get('access_token'),error:params.get('error'),state:params.get('state')})})
-		.then(function(r){msg.textContent=r.ok?strings.done:strings.failed;})
-		.catch(function(){msg.textContent=strings.failed;});
-})();
-</script></body></html>`;
 }
 
 function readBody( request: http.IncomingMessage ): Promise< string > {
@@ -95,10 +72,10 @@ export async function startAuthCallbackServer< T >(
 					'Cache-Control': 'no-store',
 					'Referrer-Policy': 'no-referrer',
 				} )
-				.end( callbackPage() );
+				.end( getSignInCallbackPage( { returnTo: 'terminal' } ) );
 			return;
 		}
-		if ( request.method !== 'POST' || pathname !== TOKEN_PATH ) {
+		if ( request.method !== 'POST' || pathname !== SIGN_IN_PAGE_ENDPOINT ) {
 			response.writeHead( 404 ).end();
 			return;
 		}
@@ -108,19 +85,19 @@ export async function startAuthCallbackServer< T >(
 			return;
 		}
 
-		let fields: { access_token?: unknown; error?: unknown; state?: unknown };
+		let fields: Partial< Record< keyof SignInPageRequest, unknown > >;
 		try {
 			fields = JSON.parse( await readBody( request ) );
 		} catch {
 			response.writeHead( 400 ).end();
 			return;
 		}
-		if ( fields.state !== state || handled ) {
+		if ( fields.auth_attempt_id !== state || handled ) {
 			response.writeHead( 400 ).end();
 			return;
 		}
 		handled = true;
-		if ( typeof fields.access_token !== 'string' || ! fields.access_token ) {
+		if ( typeof fields.token !== 'string' || ! fields.token ) {
 			response.writeHead( 400 ).end();
 			reject(
 				new LoggerError(
@@ -132,7 +109,7 @@ export async function startAuthCallbackServer< T >(
 			return;
 		}
 		try {
-			const value = await receive( fields.access_token );
+			const value = await receive( fields.token );
 			response.writeHead( 204 ).end();
 			resolve( value );
 		} catch ( error ) {

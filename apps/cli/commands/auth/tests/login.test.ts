@@ -70,13 +70,13 @@ async function withTerminal( isTTY: boolean, run: () => Promise< void > ) {
 function postFromBrowser( authUrl: string, fields: Record< string, string | null > ) {
 	const url = new URL( authUrl );
 	const redirect = new URL( url.searchParams.get( 'redirect_uri' )! );
-	const body = JSON.stringify( { state: url.searchParams.get( 'state' ), ...fields } );
+	const body = JSON.stringify( { auth_attempt_id: url.searchParams.get( 'state' ), ...fields } );
 	return new Promise< number >( ( resolve, reject ) => {
 		const request = http.request(
 			{
 				host: '127.0.0.1',
 				port: redirect.port,
-				path: '/auth/token',
+				path: '/api/auth/login',
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
@@ -176,7 +176,7 @@ describe( 'Auth Login Command', () => {
 		async ( stream ) => {
 			Object.defineProperty( process[ stream ], 'isTTY', { value: false, configurable: true } );
 			vi.mocked( openBrowser ).mockImplementation( async ( url ) => {
-				void postFromBrowser( url, { access_token: mockAccessToken } );
+				void postFromBrowser( url, { token: mockAccessToken } );
 			} );
 
 			await runCommand();
@@ -191,7 +191,7 @@ describe( 'Auth Login Command', () => {
 		vi.mocked( input ).mockImplementation( waitForAbort as never );
 		let status: Promise< number > | undefined;
 		vi.mocked( openBrowser ).mockImplementation( async ( url ) => {
-			status = postFromBrowser( url, { access_token: mockAccessToken } );
+			status = postFromBrowser( url, { token: mockAccessToken } );
 		} );
 
 		await runCommand();
@@ -209,9 +209,9 @@ describe( 'Auth Login Command', () => {
 		vi.mocked( input ).mockImplementation( waitForAbort as never );
 		let status: Promise< number > | undefined;
 		vi.mocked( openBrowser ).mockImplementation( async ( url ) => {
-			status = postFromBrowser( url, { access_token: 'stolen', state: 'other' } ).then(
+			status = postFromBrowser( url, { token: 'stolen', auth_attempt_id: 'other' } ).then(
 				async ( code ) => {
-					await postFromBrowser( url, { access_token: mockAccessToken } );
+					await postFromBrowser( url, { token: mockAccessToken } );
 					return code;
 				}
 			);
@@ -226,7 +226,7 @@ describe( 'Auth Login Command', () => {
 	it( 'reports an error when access is not approved in the browser', async () => {
 		vi.mocked( input ).mockImplementation( waitForAbort as never );
 		vi.mocked( openBrowser ).mockImplementation( async ( url ) => {
-			void postFromBrowser( url, { access_token: null, error: 'access_denied' } );
+			void postFromBrowser( url, { token: null, error: 'access_denied' } );
 		} );
 
 		await runCommand();

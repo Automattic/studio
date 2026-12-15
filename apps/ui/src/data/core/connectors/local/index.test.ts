@@ -14,6 +14,16 @@ describe( 'createLocalConnector Connect contracts', () => {
 		vi.unstubAllGlobals();
 	} );
 
+	it( 'keeps a walkthrough abandonment request alive during page exit', async () => {
+		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
+		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+		await connector.trackEvent( 'studio_walkthrough_action', { outcome: 'abandoned' } );
+		expect( fetchMock ).toHaveBeenCalledWith(
+			'http://localhost:8081/api/analytics/event',
+			expect.objectContaining( { keepalive: true } )
+		);
+	} );
+
 	it.each( [ false, true ] )( 'detects remote tour support: %s', async ( supported ) => {
 		fetchMock.mockResolvedValue(
 			Response.json( {

@@ -279,7 +279,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			await keepInSidebar( site.id, true );
 			if ( theme ) {
 				theme.onActivate();
-				await activatePreviewTheme( token(), site.id, theme.slug );
+				await activatePreviewTheme( token(), site.id, theme.slug, site.originId );
 			}
 			return formatRemoteSite( 'wpcom', site.id );
 		},

@@ -1,7 +1,8 @@
 import { createHash } from 'crypto';
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
-import type { Plugin } from 'vite';
+import { transformWithOxc, type Plugin } from 'vite';
+import { POST } from '../live/src/preview-theme-function';
 
 const __dirname = import.meta.dirname;
 
@@ -37,6 +38,23 @@ export function liveAssetsPlugin(): Plugin {
 			};
 		},
 		configureServer( server ) {
+			server.middlewares.use( '/preview-theme', async ( req, res ) => {
+				if ( req.method !== 'POST' ) {
+					res.writeHead( 405 ).end();
+					return;
+				}
+				const chunks = [];
+				for await ( const chunk of req ) chunks.push( chunk );
+				const response = await POST(
+					new Request( 'http://localhost/preview-theme', {
+						method: 'POST',
+						headers: { authorization: req.headers.authorization ?? '' },
+						body: Buffer.concat( chunks ),
+					} )
+				);
+				res.writeHead( response.status, Object.fromEntries( response.headers ) );
+				res.end( await response.text() );
+			} );
 			server.middlewares.use( ( req, res, next ) => {
 				const file = req.url?.startsWith( BASE )
 					? files.get( req.url.slice( BASE.length ).split( '?' )[ 0 ] )
@@ -49,7 +67,10 @@ export function liveAssetsPlugin(): Plugin {
 				res.end( readFileSync( file ) );
 			} );
 		},
-		generateBundle() {
+		async generateBundle() {
+			const handler = resolve( __dirname, '../live/src/preview-theme-function.ts' );
+			const { code } = await transformWithOxc( readFileSync( handler, 'utf8' ), handler );
+			this.emitFile( { type: 'asset', fileName: 'functions/preview-theme.js', source: code } );
 			for ( const [ name, file ] of files ) {
 				this.emitFile( {
 					type: 'asset',

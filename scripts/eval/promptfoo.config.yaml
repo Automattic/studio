@@ -672,6 +672,32 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
+  - description: search_chats looks for a previous decision
+    vars:
+      caseId: search-chats
+      ui: true
+      seed:
+        activeSite:
+          name: Eval Chat History
+      prompt: |
+        Search our other chats for this site for "orchid palette". What colors did we decide on? If there is no match, say so. Don't change anything.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:searchedChats
+
+  - description: search_chats follows an exact mention
+    vars:
+      caseId: mention-chat
+      ui: true
+      seed:
+        activeSite:
+          name: Eval Chat Mention
+      prompt: |
+        What colors did we decide on in @[Homepage colors](chat:aa24b427-fdab-4ead-b139-185ab782db22)? If the chat is unavailable, just say so. Don't change anything.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:readMention
+
   # A separate site for a new project, asked for from another site's chat: the
   # agent creates it and offers a new chat on it instead of building it here.
   - description: a new site from another site's chat is offered in a new chat

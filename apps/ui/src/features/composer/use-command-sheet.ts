@@ -1,3 +1,7 @@
+import { MessageSquareTextIcon } from '@studio/ds/icons';
+import { __ } from '@wordpress/i18n';
+import { useSessions } from '@/data/queries/use-sessions';
+import { getSessionTitle } from '@/lib/chat-mention';
 import {
 	getAiSkillCommands,
 	getSlashCommandMatches,
@@ -5,16 +9,24 @@ import {
 } from '@studio/agent/protocol/slash-commands';
 import { getActiveCommand } from '@studio/ds';
 import { useState } from 'react';
-import { getCommandGroups, type ComposerCommand } from '@/features/composer/composer-commands';
+import {
+	getChatFragment,
+	getCommandGroups,
+	type ComposerCommand,
+} from '@/features/composer/composer-commands';
 
-// The sheet of commands and skills: the add button opens suggestions, a slash or dollar
+// The sheet of commands and skills: the add button opens suggestions, a slash, dollar or @
 // fragment in the draft its matches, until Escape dismisses that text.
 export function useCommandSheet( {
+	siteId,
+	sessionId,
 	value,
 	commands,
 	userSkills: ownSkills = [],
 	isDisabled,
 }: {
+	siteId?: string;
+	sessionId?: string;
 	value: string;
 	commands: ComposerCommand[];
 	// The user's own skills, for the site and for all sites. They show ahead of Studio's.
@@ -42,12 +54,54 @@ export function useCommandSheet( {
 	const searchText = addSearch ? `/${ addSearch.fragment }` : value;
 	const availableCommands = commands.filter( ( command ) => ! isDisabled( command.name ) );
 	const suggestions = getSlashCommandMatches( searchText, null, availableCommands, skills );
-	const open = suggestions.open && ( !! addSearch || dismissedText !== value );
+	const { data: sessions } = useSessions();
+	const mention = siteId && ! addSearch ? getChatFragment( value ) : undefined;
+	const query = mention?.slice( 1 ).toLocaleLowerCase() ?? '';
+	const date = mention
+		? new Intl.DateTimeFormat( undefined, {
+				month: 'short',
+				day: 'numeric',
+				hour: 'numeric',
+				minute: '2-digit',
+		  } )
+		: undefined;
+	const chats = mention
+		? ( sessions ?? [] ).flatMap( ( chat ) => {
+				if (
+					chat.ownerSiteId !== siteId ||
+					chat.id === sessionId ||
+					chat.archived ||
+					! ( chat.title || chat.firstPrompt )
+				)
+					return [];
+				const label = getSessionTitle( chat ).replace( /\s+/g, ' ' ).trim();
+				if ( ! label.toLocaleLowerCase().includes( query ) ) return [];
+				const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
+				return [
+					{
+						value: 'chat:' + chat.id,
+						label,
+						description: date?.format( new Date( chat.updatedAt ) ),
+						icon: MessageSquareTextIcon,
+						token: '@[' + title + '](chat:' + chat.id + ')',
+					},
+				];
+		  } )
+		: [];
+	const open =
+		( chats.length > 0 || suggestions.open ) && ( !! addSearch || dismissedText !== value );
 	const groups = getCommandGroups( {
 		skills,
 		matches: suggestions.matches,
 		searching: suggestions.open && ! searchText.endsWith( '/' ),
 	} );
+	if ( chats.length ) {
+		groups.push( {
+			label: __( 'Chats' ),
+			heading: groups.some( ( group ) => group.items.length ) ? __( 'Chats' ) : undefined,
+			items: chats,
+		} );
+	}
 
 	return {
 		open,
@@ -61,6 +115,7 @@ export function useCommandSheet( {
 			setHighlight( undefined );
 		},
 		skills,
+		chats,
 		groups,
 		highlight,
 		setHighlight,

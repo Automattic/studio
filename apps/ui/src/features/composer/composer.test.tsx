@@ -428,11 +428,49 @@ describe( 'Chat composer', () => {
 		}
 	);
 
+	it.each( [ '@', '/' ] )(
+		'mentions another chat on this site with %s without sending',
+		async ( trigger ) => {
+			const sessions = [ 'test', 'another', 'old', 'elsewhere' ].map( ( id ) => ( {
+				summary: makeSession( {
+					id,
+					title: 'Homepage colors',
+					ownerSiteId: id === 'elsewhere' ? 'other' : SITE,
+					archived: id === 'old',
+				} ),
+				entries: [],
+			} ) );
+			const { input, onSend } = await setup(
+				{ ownerSiteId: SITE },
+				createFakeConnector( { sessions } )
+			);
+			setComposerText( input, 'me@example.com' );
+			expect( screen.queryByRole( 'group', { name: 'Chats' } ) ).not.toBeInTheDocument();
+			setComposerText( input, 'Use /' );
+			const list = await screen.findByRole( 'listbox' );
+			expect( await within( list ).findByText( 'Chats' ) ).toBeVisible();
+			expect( within( list ).getByText( 'Skills' ) ).toBeVisible();
+			expect( within( list ).getAllByRole( 'group' ) ).toHaveLength( 3 );
+			setComposerText( input, 'Use ' + trigger + 'homePage co' );
+			const group = await screen.findByRole( 'group', { name: 'Chats' } );
+			expect( screen.queryByText( 'Chats' ) ).not.toBeInTheDocument();
+			expect( within( group ).getAllByText( 'Homepage colors' ) ).toHaveLength( 1 );
+			fireEvent.keyDown( input, { key: 'Enter' } );
+			expect( composerText( input ) ).toBe( 'Use @[Homepage colors](chat:another) ' );
+			expect( await screen.findByRole( 'button', { name: 'Homepage colors' } ) ).toBeVisible();
+			expect( onSend ).not.toHaveBeenCalled();
+			act( () => {
+				undo( composerEditor( input ) );
+			} );
+			expect( composerText( input ) ).toBe( 'Use ' + trigger + 'homePage co' );
+		}
+	);
 	it( 'opens only skills with $ and inserts the selected skill without losing undo history', async () => {
 		const { input, onSend } = await setup();
 		setComposerText( input, 'Please $' );
 		expect( await screen.findByRole( 'group', { name: 'Skills' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'group', { name: 'Commands' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Skills' ) ).not.toBeInTheDocument();
 		setComposerText( input, 'Please $SEO' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( skillEditor().state.doc.toString() ).toBe( 'Please /rank-me-up ' );
@@ -643,7 +681,7 @@ describe( 'Chat composer', () => {
 		setComposerText( input, '/ann' );
 		await screen.findByRole( 'listbox' );
 		expect( screen.getByRole( 'group', { name: 'Skills' } ) ).toBeVisible();
-		expect( screen.getByText( 'Skills' ) ).toBeVisible();
+		expect( screen.queryByText( 'Skills' ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'group', { name: 'Commands' } ) ).not.toBeInTheDocument();
 		fireEvent.keyDown( input, { key: 'Escape' } );
 		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );

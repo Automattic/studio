@@ -18,6 +18,9 @@ export type LiveBackendEvent =
 	| { type: 'agent'; event: AgentRunEvent }
 	| { type: 'chats'; sessionId?: string };
 
+const APPLY_ATTEMPTS = 3;
+const APPLY_PAUSE_MS = 20_000;
+
 export interface LiveBackendOptions {
 	wpCli: WpCliAsset;
 	// Studio's Blueprint runner.
@@ -99,7 +102,19 @@ export function createLiveBackend(
 				throw new Error( 'WordPress.com hasn’t opened this site’s server yet.' );
 			}
 			try {
-				await applyBlueprint( access, blueprint, name, () => readAsset( options.blueprints ) );
+				// WordPress.com is still setting a new site up for a minute or so, which fails a step
+				// now and then: the Blueprint is applied again from its start.
+				for ( let attempt = 1; ; attempt++ ) {
+					try {
+						await applyBlueprint( access, blueprint, name, () => readAsset( options.blueprints ) );
+						break;
+					} catch ( error ) {
+						if ( attempt === APPLY_ATTEMPTS ) {
+							throw error;
+						}
+						await new Promise( ( resolve ) => setTimeout( resolve, APPLY_PAUSE_MS ) );
+					}
+				}
 			} finally {
 				await access.close();
 			}

@@ -266,6 +266,16 @@ describe( 'Chat composer', () => {
 		expect( composerText( input ) ).toBe( 'Keep this prompt' );
 	} );
 
+	it( 'attaches a very large pasted text as a file instead of filling the draft', async () => {
+		const { input } = await setup();
+		setComposerText( input, 'Keep this prompt' );
+		fireEvent.paste( input, {
+			clipboardData: { getData: () => 'id,name\n'.repeat( 2000 ) },
+		} );
+		expect( await screen.findByRole( 'listitem', { name: /^pasted-text.txt,/ } ) ).toBeVisible();
+		expect( composerText( input ) ).toBe( 'Keep this prompt' );
+	} );
+
 	it.each( [ 'button', 'slash' ] )(
 		'opens the model picker through %s without sending or losing the draft',
 		async ( source ) => {

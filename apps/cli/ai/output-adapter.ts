@@ -35,6 +35,8 @@ export interface AiOutputAdapter {
 	showError( message: string ): void;
 	setStatusMessage( message: string | null ): void;
 	setLoaderMessage( message: string, update?: boolean ): void;
+	// The turn connects to the live site it works on, before the agent starts.
+	setConnecting( connecting: boolean ): void;
 
 	beginAgentTurn( sessionId?: string ): void;
 	endAgentTurn(): void;
@@ -155,6 +157,10 @@ export class JsonAdapter implements AiOutputAdapter {
 
 	setLoaderMessage( _message: string, _update?: boolean ): void {
 		// No-op in JSON mode
+	}
+
+	setConnecting( connecting: boolean ): void {
+		emitEvent( { type: 'site.connecting', timestamp: new Date().toISOString(), connecting } );
 	}
 
 	beginAgentTurn( sessionId?: string ): void {

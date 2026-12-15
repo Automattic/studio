@@ -79,11 +79,28 @@ const LIST_ATTEMPTS = 30;
  * Makes a site: a preview WordPress.com makes as a new WordPress site, marked as made here, on a
  * server it is asked to open to the app's SSH key before the site is launched.
  */
+// Why WordPress.com refuses a new site, which its own messages say to an agent.
+const REFUSALS: Record< string, string > = {
+	preview_site_rate_limited:
+		'WordPress.com limits how many sites an account makes in an hour, and this account has reached that. Try again later.',
+	preview_site_limit_reached:
+		'This account has as many sites that aren’t launched as WordPress.com allows. Launch or delete one, then try again.',
+	preview_site_busy: 'Another site is being made on this account. Try again in a moment.',
+};
+
+export function creationError( error: unknown ): unknown {
+	const cause = ( error as { cause?: { error?: unknown; code?: unknown } } | undefined )?.cause;
+	const refusal = REFUSALS[ String( cause?.error ?? cause?.code ) ];
+	return refusal ? new Error( refusal ) : error;
+}
+
 export async function createSite( token: string, name: string ): Promise< LiveSite > {
 	const id = await createBlankPreview( token, {
 		name,
 		originId: `${ ORIGIN_PREFIX }${ crypto.randomUUID() }`,
 		temporarySsh: true,
+	} ).catch( ( error ) => {
+		throw creationError( error );
 	} );
 	// WordPress.com lists a new site a moment before it has its share link and the account manages it.
 	for ( let attempt = 0; ; attempt++ ) {

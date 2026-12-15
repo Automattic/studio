@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeSites } from './sites';
+import { creationError, mergeSites } from './sites';
 import type { PreviewSite } from '@studio/providers';
 import type { SyncSite } from '@studio/providers/wpcom/browser';
 
@@ -32,5 +32,19 @@ describe( 'mergeSites', () => {
 	it( 'keeps a preview WordPress.com no longer serves, as expired', () => {
 		const [ gone ] = mergeSites( [], [ preview( 4, 'cloud:def', now - 1 ) ], now );
 		expect( gone ).toMatchObject( { id: 4, preview: { expired: true } } );
+	} );
+} );
+
+describe( 'creationError', () => {
+	it( 'says why WordPress.com refused a new site, and leaves other errors as they are', () => {
+		const refused = new Error( 'Failed to create preview site', {
+			cause: { error: 'preview_site_rate_limited', message: 'Too many preview sites.' },
+		} );
+		expect( creationError( refused ) ).toHaveProperty(
+			'message',
+			expect.stringContaining( 'in an hour' )
+		);
+		const other = new Error( 'Failed to create preview site', { cause: new Error( 'offline' ) } );
+		expect( creationError( other ) ).toBe( other );
 	} );
 } );

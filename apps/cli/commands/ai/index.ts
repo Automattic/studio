@@ -87,6 +87,7 @@ import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-c
 import { AiChatUI } from 'cli/ai/ui';
 import { hasAutomaticCheckpoints, saveCheckpoint } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
+import { notifyTerminal } from 'cli/lib/notify';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
 import { maybeShowTosNotice } from 'cli/lib/tos-notice';
 import { maybeShowUsageNotice } from 'cli/lib/usage-notice';
@@ -613,6 +614,9 @@ export async function runCommand( options: {
 
 		// A declined question is not something the user said.
 		const unattended = ui instanceof JsonAdapter && ui.unattended;
+		if ( ! ( ui instanceof JsonAdapter ) ) {
+			void notifyTerminal( __( 'Studio Code needs your answer' ) );
+		}
 		const answers = await ui.askUser( questions );
 		for ( const question of unattended ? [] : questions ) {
 			const answer = answers[ question.question ];

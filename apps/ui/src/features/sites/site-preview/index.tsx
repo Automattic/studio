@@ -75,7 +75,7 @@ import { usePreviewCapture } from './use-preview-capture';
 import { usePreviewOpenTracks } from './use-preview-open-tracks';
 import { usePreviewScreenshot } from './use-preview-screenshot';
 import { useTabThumbnail } from './use-tab-thumbnail';
-import { LivePreviewGate } from './live-preview-gate';
+import { useLivePreviewSignIn } from './use-live-preview-sign-in';
 import { usePreviewSurfaces } from './use-preview-surfaces';
 import type { SiteDetails } from '@/data/core';
 import type { InspectorEvent } from '@studio/agent/protocol/inspector/page-script';
@@ -176,6 +176,13 @@ function SitePreviewContent( {
 		rendered: rendered || blank,
 		publish: ! inactive && ! blank,
 	} );
+	// A live site's front end shows at once, as its visitors see it, and again signed in; WP Admin
+	// has nothing to show before that.
+	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn(
+		site.id,
+		live && ! canUseWebview
+	);
+	const awaitingSignIn = signingIn && activeRealm === 'admin';
 	const [ restartReveal, setRestartReveal ] = useState( false );
 	useEffect( () => {
 		if ( isRestarting ) setRestartReveal( true );
@@ -446,6 +453,7 @@ function SitePreviewContent( {
 		return true;
 	};
 	const batchNotes = annotations.notes.filter( isBatchedAnnotation );
+	const showLoading = ! blank && ! collapsed && ( loadingStage || awaitingSignIn );
 	const showBrowserBar =
 		canPreview && ! blank && ( ! loadingStage || isRestarting || restartReveal );
 
@@ -623,7 +631,7 @@ function SitePreviewContent( {
 											  }
 											: undefined
 									}
-									loading={ loadingStage }
+									loading={ loadingStage || ( key === 'site' && awaitingSignIn ) }
 									failed={ surface.browser.failed }
 								>
 									{ canUseWebview ? (
@@ -649,42 +657,40 @@ function SitePreviewContent( {
 											}
 											onLoad={ ( url, guestId ) => handleSurfaceLoad( key, url, guestId ) }
 										/>
-									) : (
-										<LivePreviewGate siteId={ site.id } live={ live }>
-											<FrameSurface
-												onOpenLinkInTab={
-													! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
+									) : key === 'site' && awaitingSignIn ? null : (
+										<FrameSurface
+											onOpenLinkInTab={
+												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
+											}
+											key={ `${ frameKey }#${ signedIn }` }
+											src={ withShareCode( frameSrc, site.livePreview?.shareUrl ) }
+											title={ getSiteDisplayName( site.name ) }
+											browserCommand={ surface.browserCommand }
+											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
+											onAdminBarVisibilityChange={
+												key === 'site' && ! live
+													? ( adminBarVisible ) => patchSurface( key, { adminBarVisible } )
+													: undefined
+											}
+											onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
+											onLoadingChange={ ( loading ) => {
+												patchSurface( key, { browser: { ...surface.browser, loading } } );
+											} }
+											onLoad={ () => {
+												setLoadedFrames( ( frames ) => ( { ...frames, [ key ]: frameKey } ) );
+											} }
+											onSettle={ ( url, title, failed ) => {
+												if ( ! failed ) {
+													handleSurfaceLoad( key, url ?? frameSrc );
 												}
-												key={ frameKey }
-												src={ withShareCode( frameSrc, site.livePreview?.shareUrl ) }
-												title={ getSiteDisplayName( site.name ) }
-												browserCommand={ surface.browserCommand }
-												onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
-												onAdminBarVisibilityChange={
-													key === 'site' && ! live
-														? ( adminBarVisible ) => patchSurface( key, { adminBarVisible } )
-														: undefined
-												}
-												onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
-												onLoadingChange={ ( loading ) => {
-													patchSurface( key, { browser: { ...surface.browser, loading } } );
-												} }
-												onLoad={ () => {
-													setLoadedFrames( ( frames ) => ( { ...frames, [ key ]: frameKey } ) );
-												} }
-												onSettle={ ( url, title, failed ) => {
-													if ( ! failed ) {
-														handleSurfaceLoad( key, url ?? frameSrc );
-													}
-													handleSurfaceBrowserState( key, {
-														...EMPTY_BROWSER_STATE,
-														url: live && ! failed ? url : null,
-														title,
-														failed,
-													} );
-												} }
-											/>
-										</LivePreviewGate>
+												handleSurfaceBrowserState( key, {
+													...EMPTY_BROWSER_STATE,
+													url: live && ! failed ? url : null,
+													title,
+													failed,
+												} );
+											} }
+										/>
 									) }
 									{ surface.browser.failed ? (
 										<PreviewLoadFailed onRetry={ () => sendSurfaceCommand( key, 'reload' ) } />
@@ -692,14 +698,13 @@ function SitePreviewContent( {
 								</SurfaceLayer>
 							);
 						} ) }
+					{ signInFrame }
 					<SiteContextMenu site={ site } disabled={ canPreview }>
 						<div className={ styles.empty }>
 							<PreviewParticles
-								showDots={
-									blank || showStoppedPreview || ( ! blank && loadingStage && ! collapsed )
-								}
-								active={ ! blank && loadingStage && ! collapsed }
-								showLogo={ ! blank && loadingStage && ! collapsed }
+								showDots={ blank || showStoppedPreview || showLoading }
+								active={ showLoading }
+								showLogo={ showLoading }
 							/>
 							{ ! blank && ( loadingStage || navigating ) ? (
 								<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>

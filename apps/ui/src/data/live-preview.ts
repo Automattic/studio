@@ -24,7 +24,8 @@ export function describePreviewExpiry(
 		  );
 }
 
-// A site that isn't launched shows its pages to a visitor who comes with its share code only.
+// A site that isn't launched shows its pages to a visitor who comes with its share code only, and
+// with WordPress.com's badge to launch it, which the app replaces.
 export function withShareCode( url: string, shareUrl: string | undefined ): string {
 	const code = shareUrl && new URL( shareUrl ).searchParams.get( 'share' );
 	if ( ! code ) {
@@ -32,5 +33,6 @@ export function withShareCode( url: string, shareUrl: string | undefined ): stri
 	}
 	const shared = new URL( url );
 	shared.searchParams.set( 'share', code );
+	shared.searchParams.set( 'hide_claim', '1' );
 	return shared.href;
 }

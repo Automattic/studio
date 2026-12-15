@@ -717,21 +717,48 @@ describe( 'site preview controls', () => {
 		expect( localStorage.getItem( 'studio-preview-recent-locations:wpcom:456' ) ).toBeNull();
 	} );
 
-	it( 'signs a framed live site in before showing it', async () => {
+	it( 'shows a framed live site as visitors see it, then again signed in', async () => {
 		const liveUrl = 'https://example.wordpress.com';
 		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );
 		const connector = createFakeConnector();
 		connector.signInLivePreview.mockResolvedValue( `${ liveUrl }/?studio_live_sign_in=once` );
 		await renderPreview( 'browser', { liveUrl, site }, connector );
 
-		await waitFor( () =>
-			expect( page() ).toHaveAttribute( 'src', expect.stringContaining( 'once' ) )
-		);
-		expect( screen.queryByTitle( site.name ) ).not.toBeInTheDocument();
-		fireEvent.load( page()! );
+		const signedOut = await screen.findByTitle( site.name );
+		expect( signedOut ).toHaveAttribute( 'src', `${ liveUrl }/` );
+		const signIn = await waitFor( () => {
+			const frame = document.querySelector( 'iframe[hidden]' );
+			expect( frame ).toHaveAttribute( 'src', expect.stringContaining( 'once' ) );
+			return frame!;
+		} );
+		fireEvent.load( signIn );
 
-		expect( await screen.findByTitle( site.name ) ).toHaveAttribute( 'src', `${ liveUrl }/` );
+		await waitFor( () => expect( screen.getByTitle( site.name ) ).not.toBe( signedOut ) );
+		expect( screen.getByTitle( site.name ) ).toHaveAttribute( 'src', `${ liveUrl }/` );
+		expect( document.querySelector( 'iframe[hidden]' ) ).not.toBeInTheDocument();
 		expect( connector.signInLivePreview ).toHaveBeenCalledExactlyOnceWith( 'wpcom:456' );
+	} );
+
+	it( 'shows the loading state for WP Admin until a framed live site is signed in', async () => {
+		const liveUrl = 'https://example.wordpress.com';
+		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );
+		const connector = createFakeConnector();
+		connector.signInLivePreview.mockResolvedValue( `${ liveUrl }/?studio_live_sign_in=once` );
+		await renderPreview( 'browser', { liveUrl, site, path: '/wp-admin/' }, connector );
+
+		const signIn = await waitFor( () => {
+			const frame = document.querySelector( 'iframe[hidden]' );
+			expect( frame ).toBeInTheDocument();
+			return frame!;
+		} );
+		expect( screen.queryByTitle( site.name ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Loading site preview' ) ).toBeInTheDocument();
+		fireEvent.load( signIn );
+
+		expect( await screen.findByTitle( site.name ) ).toHaveAttribute(
+			'src',
+			`${ liveUrl }/wp-admin/`
+		);
 	} );
 
 	it( 'opens settings for the local site from its preview address bar', async () => {

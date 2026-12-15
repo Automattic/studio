@@ -28,7 +28,7 @@ describe( 'withShareCode', () => {
 	it( 'opens a page of a site that isn’t launched with its share code', () => {
 		const share = 'https://example.wpcomstaging.com/?share=abc';
 		expect( withShareCode( 'https://example.wpcomstaging.com/about/?page=2', share ) ).toBe(
-			'https://example.wpcomstaging.com/about/?page=2&share=abc'
+			'https://example.wpcomstaging.com/about/?page=2&share=abc&hide_claim=1'
 		);
 		expect( withShareCode( 'https://example.com/about/', undefined ) ).toBe(
 			'https://example.com/about/'

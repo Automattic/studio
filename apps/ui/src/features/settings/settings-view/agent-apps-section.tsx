@@ -1,4 +1,4 @@
-import { AGENT_APP_NAMES, CHATGPT_PLUGIN_URL } from '@studio/common/lib/agent-apps';
+import { AGENT_APP_NAMES, AGENT_PLUGIN_URLS } from '@studio/common/lib/agent-apps';
 import { Badge, Button } from '@studio/ds';
 import { ExternalLinkIcon, PlugIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
@@ -14,7 +14,7 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 	const connector = useConnector();
 	const connect = useConnectAgentApp();
 	const connected = app.installed && app.connected;
-	const showChatGPTLink = app.id === 'codex' && ! connected;
+	const pluginUrl = ! connected && AGENT_PLUGIN_URLS[ app.id ];
 	const isUpdate = !! app.updateStatus;
 	const pending = connect.isPending || app.updateStatus === 'updating';
 	const canRetry = !! connect.error || app.updateStatus === 'failed';
@@ -59,8 +59,9 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 			}
 			description={
 				<>
-					{ showChatGPTLink
-						? __( 'Install the WordPress Studio plugin in ChatGPT.' )
+					{ pluginUrl
+						? // translators: %s is the name of an agent app, such as Cursor.
+						  sprintf( __( 'Install the WordPress Studio plugin in %s.' ), appName )
 						: getAgentAppDescription( app.id ) }
 					{ connect.error ? (
 						<span role="alert" className={ styles.agentAppError }>
@@ -71,12 +72,9 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 			}
 		>
 			{ ( control ) => {
-				if ( showChatGPTLink ) {
+				if ( pluginUrl ) {
 					return (
-						<Button
-							{ ...control }
-							onClick={ () => void connector.openExternalUrl( CHATGPT_PLUGIN_URL ) }
-						>
+						<Button { ...control } onClick={ () => void connector.openExternalUrl( pluginUrl ) }>
 							{ __( 'View plugin' ) }
 							<ExternalLinkIcon data-icon="inline-end" />
 						</Button>

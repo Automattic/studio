@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSections, type SectionCapabilities } from './settings-sections';
+import { getSections } from './settings-sections';
 
 describe( 'getSections', () => {
 	it( 'leaves out the MCP section away from the computer the sites run on', () => {
@@ -20,23 +20,20 @@ describe( 'getSections', () => {
 		).toContain( 'site-skills' );
 	} );
 
-	it( 'leaves out sharing without local sites, and hosting and other providers without provider accounts', () => {
-		const ids = ( capabilities: SectionCapabilities ) =>
-			getSections( 'studio', capabilities ).map( ( section ) => section.id );
-		const providers = ( providerAccounts: boolean ) =>
-			getSections( 'studio', { providerAccounts } )
+	it( 'leaves out hosting, previews and other providers where the host has no local sites', () => {
+		const sections = ( localMachine: boolean ) => getSections( 'studio', { localMachine } );
+		const ids = ( localMachine: boolean ) =>
+			sections( localMachine ).map( ( section ) => section.id );
+		const models = ( localMachine: boolean ) =>
+			sections( localMachine )
 				.find( ( section ) => section.id === 'providers' )!
-				.settings.map( ( entry ) => entry.id )
-				.filter( ( id ) => id?.endsWith( '-provider' ) );
-		expect( ids( {} ) ).toEqual( expect.arrayContaining( [ 'hosting', 'sharing' ] ) );
-		expect( ids( { localSites: false } ) ).not.toContain( 'sharing' );
-		expect( ids( { localSites: false } ) ).toContain( 'hosting' );
-		expect( ids( { providerAccounts: false } ) ).not.toContain( 'hosting' );
-		expect( ids( { providerAccounts: false } ) ).toEqual(
-			expect.arrayContaining( [ 'providers', 'sharing', 'usage', 'skills' ] )
-		);
-		expect( providers( true ) ).toContain( 'anthropic-provider' );
-		expect( providers( false ) ).toEqual( [] );
+				.settings.map( ( entry ) => entry.id );
+		expect( ids( true ) ).toEqual( expect.arrayContaining( [ 'hosting', 'sharing' ] ) );
+		expect( ids( false ) ).not.toEqual( expect.arrayContaining( [ 'hosting' ] ) );
+		expect( ids( false ) ).not.toContain( 'sharing' );
+		expect( ids( false ) ).toEqual( expect.arrayContaining( [ 'providers', 'usage', 'skills' ] ) );
+		expect( models( true ) ).toContain( 'anthropic-provider' );
+		expect( models( false ).filter( ( id ) => id?.endsWith( '-provider' ) ) ).toEqual( [] );
 	} );
 
 	it( 'leaves out the local app settings away from the computer the sites run on', () => {
@@ -51,8 +48,8 @@ describe( 'getSections', () => {
 	} );
 
 	it( 'leaves out hosting providers whose sites only the user’s computer connects', () => {
-		const settingIds = ( localMachine: boolean ) =>
-			getSections( 'studio', { localMachine, loopbackSignIn: localMachine } )
+		const settingIds = ( loopbackSignIn: boolean ) =>
+			getSections( 'studio', { loopbackSignIn } )
 				.flatMap( ( section ) => section.settings )
 				.map( ( setting ) => setting.id );
 		expect( settingIds( true ) ).toContain( 'ssh-provider' );

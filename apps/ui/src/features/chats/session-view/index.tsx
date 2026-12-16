@@ -402,6 +402,10 @@ function SessionViewContent( {
 
 	// The empty state fades out under the first prompt, then unmounts.
 	const showEmpty = isEmpty && ! queuedPrompts.length;
+	const remoteEditNotice =
+		showEmpty && effectiveEnvironment === 'live'
+			? getRemoteEditNotice( ownerSite?.liveRemote?.site, connector.capabilities.localMachine )
+			: undefined;
 	const [ emptySessionId, setEmptySessionId ] = useState( showEmpty ? draftKey : null );
 	if ( showEmpty && emptySessionId !== draftKey ) {
 		setEmptySessionId( draftKey );
@@ -670,10 +674,10 @@ function SessionViewContent( {
 						annotationSiteId={ annotationSiteId }
 						notice={ notice }
 						fallbackNotice={
-							showEmpty && effectiveEnvironment === 'live'
+							remoteEditNotice
 								? {
 										icon: <CloudIcon width={ 16 } height={ 16 } aria-hidden="true" />,
-										message: getRemoteEditNotice( ownerSite?.liveRemote?.site ),
+										message: remoteEditNotice,
 								  }
 								: undefined
 						}

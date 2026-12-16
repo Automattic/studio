@@ -38,16 +38,6 @@ export const syncSiteSchema = z.object( {
 	localVersionId: z.string().nullable().optional(),
 	launchStatus: z.string().optional(),
 	visibility: z.enum( [ 'private', 'coming-soon', 'public' ] ).optional(),
-	// A site that isn't launched yet, which WordPress.com keeps until `expiresAt`.
-	preview: z
-		.object( {
-			expiresAt: z.number().optional(),
-			expired: z.boolean(),
-			launchUrl: z.string().optional(),
-			// Its address with the code that shows it to a visitor.
-			shareUrl: z.string().optional(),
-		} )
-		.optional(),
 	agents: z
 		.array(
 			z.object( {

@@ -42,10 +42,10 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	const { wpcomDashboardUrl } = site;
 	const remote = site.liveRemote;
 	const removable = remote && ( remote.site.inSidebar || ! getProvider( remote.provider ).account );
-	// A site made here that isn't launched yet is the user's to launch or delete.
-	const { livePreview } = site;
-	const launchUrl = livePreview && ! livePreview.expired ? livePreview.launchUrl : undefined;
-	const deletable = !! livePreview && !! connector.removeLiveSite;
+	// A site that isn't launched yet is the user's to launch, or to delete where the host can.
+	const unlaunched = remote?.site.preview;
+	const launchUrl = unlaunched && ! unlaunched.expired ? unlaunched.launchUrl : undefined;
+	const deletable = !! unlaunched && !! connector.removeLiveSite;
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const shortcuts = useItemShortcuts( { pin: togglePinned } );
 	return {

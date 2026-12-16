@@ -130,8 +130,6 @@ export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	agents?: SiteAgent[];
-	// A live site made here that isn't launched yet.
-	livePreview?: AccountSite< 'wpcom' >[ 'preview' ];
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
 	wpcomDashboardUrl?: string;
@@ -217,8 +215,9 @@ interface ConnectorCapabilities {
 	// which the page can't listen on, and a `device` one waits on endpoints the page can't reach.
 	loopbackSignIn: boolean;
 	providerConnectCancellation?: boolean;
-	// The sites' files are on the computer the app runs on, so they can open in its apps (folder,
-	// editor, terminal) and use what needs it (custom domains, Xdebug).
+	// The host runs on the user's computer: its sites are there, so they open in its apps (folder,
+	// editor, terminal) and use what needs it (custom domains, Xdebug), and so are its accounts with
+	// AI providers and hosts. A host without one works on the sites of the user's account only.
 	localMachine: boolean;
 	// The host initializes and saves progress for the interactive tour.
 	interactiveTour?: boolean;
@@ -228,11 +227,6 @@ interface ConnectorCapabilities {
 	skillEditing: boolean;
 	// The host saves, lists and restores sites' checkpoints.
 	checkpoints?: boolean;
-	// The host has sites on a computer: created, started and kept there. A host without them makes
-	// its sites on the user's account (`createLiveSite`).
-	localSites: boolean;
-	// The host keeps accounts with providers besides the Studio sign-in: AI providers and hosts.
-	providerAccounts: boolean;
 	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
 	// live mode needs.
 	remoteChats: boolean;
@@ -276,7 +270,7 @@ export interface Connector {
 	// Sites
 	getSites(): Promise< SiteDetails[] >;
 	createSite( params: CreateSiteParams ): Promise< SiteDetails >;
-	// Makes a site on the user's account, where the host has no local sites, and resolves its id.
+	// Makes a site on the user's account, where the host has no local machine, and resolves its id.
 	// With a Blueprint, the site starts from it, and a site whose Blueprint fails is removed.
 	createLiveSite?(
 		name: string,

@@ -324,3 +324,39 @@ it( 'falls back to the account’s site list when a connected site can’t be op
 	await openLiveSite( provider, server.id );
 	expect( list ).toHaveBeenCalledTimes( 1 );
 } );
+
+it( 'shows active cloud previews once and remembers removal per WordPress.com account', async () => {
+	const list = vi.fn().mockResolvedValue( [
+		{ id: 1, originId: 'cloud:abc', expiresAt: Date.now() + 86400000 },
+		{ id: 2, originId: 'local-a' },
+		{ id: 3, originId: 'cloud:expired', expiresAt: 1 },
+		{ id: 5, originId: 'cloud:missing' },
+	] );
+	const wpcom = {
+		id: 'wpcom',
+		sites: {
+			list: async () => [ 1, 2, 3, 4 ].map( ( id ) => ( { ...listedSite, id } ) ),
+			previews: { list },
+		},
+	} as unknown as typeof ssh;
+	const visible = async () =>
+		( await listAccountSites( wpcom ) )
+			.filter( ( site ) => site.inSidebar )
+			.map( ( site ) => site.id );
+	expect( await visible() ).toEqual( [ 1 ] );
+	expect( ( await readConfig() ).remoteSites ).toEqual( [] );
+	await removeRemoteSite( 'wpcom', 1 );
+	expect( await visible() ).toEqual( [] );
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = signIn( 8 );
+	} );
+	expect( await visible() ).toEqual( [ 1 ] );
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = signIn( 7 );
+	} );
+	expect( await visible() ).toEqual( [] );
+	await saveRemoteSite( 'wpcom', listedSite );
+	expect( await visible() ).toEqual( [ 1 ] );
+	list.mockRejectedValueOnce( new Error( 'Previews unavailable' ) );
+	expect( await visible() ).toEqual( [ 1 ] );
+} );

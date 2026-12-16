@@ -743,8 +743,7 @@ function getSiteSections(): Section[] {
 	];
 }
 
-// Sections and settings for the apps, folders and network of the computer the app runs on, which
-// a Studio running elsewhere doesn't have.
+// Local sites, provider accounts and integrations available on the user’s computer.
 const LOCAL_MACHINE_IDS = new Set( [
 	'code-editor',
 	'browser',
@@ -758,13 +757,8 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'site-port',
 	'https',
 	'xdebug',
-] );
-
-const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
-
-// Sections and settings for the accounts Studio keeps with providers besides its own sign-in.
-const PROVIDER_ACCOUNT_IDS = new Set( [
 	'hosting',
+	'sharing',
 	'default-provider',
 	'default-image-provider',
 	AVAILABLE_MODEL_PROVIDERS,
@@ -773,12 +767,12 @@ const PROVIDER_ACCOUNT_IDS = new Set( [
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
 ] );
 
+const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
+
 export interface SectionCapabilities {
 	signedIn?: boolean;
 	hasAiModels?: boolean;
 	localMachine?: boolean;
-	localSites?: boolean;
-	providerAccounts?: boolean;
 	loopbackSignIn?: boolean;
 	// The host keeps the user's skills for all sites.
 	globalSkills?: boolean;
@@ -794,8 +788,6 @@ export function getSections(
 		signedIn = true,
 		hasAiModels = true,
 		localMachine = true,
-		localSites = true,
-		providerAccounts = true,
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
@@ -807,8 +799,6 @@ export function getSections(
 	if (
 		hasAiModels &&
 		localMachine &&
-		localSites &&
-		providerAccounts &&
 		loopbackSignIn &&
 		globalSkills &&
 		checkpoints &&
@@ -819,8 +809,6 @@ export function getSections(
 	}
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
-		( localSites || id !== 'sharing' ) &&
-		( providerAccounts || ! PROVIDER_ACCOUNT_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
 		( sessionConfirmations || id !== 'site-confirmations' ) &&

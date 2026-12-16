@@ -6,6 +6,7 @@ import {
 	type AccountSite,
 	getRemoteSites,
 	getSavedRemoteSites,
+	getSidebarSiteIds,
 	rememberRemoteSite,
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
@@ -41,15 +42,37 @@ function sites( provider: SitesProvider ) {
 // has the sites the user keeps in live mode.
 export async function listAccountSites( provider: SitesProvider ): Promise< AccountSite[] > {
 	const id = provider.id as SitesProviderId;
-	const listed = await forgetRejectedConfig( id, async () =>
-		sites( provider ).list( await readProviderConfig( id ), {
-			planRequired: ! isReprintPullEnabled(),
-		} )
-	);
+	const service = sites( provider );
+	const [ listed, previews ] = await forgetRejectedConfig( id, async () => {
+		const credentials = await readProviderConfig( id );
+		return Promise.all( [
+			service.list( credentials, { planRequired: ! isReprintPullEnabled() } ),
+			id === 'wpcom' && service.previews
+				? service.previews.list( credentials ).catch( () => [] )
+				: [],
+		] );
+	} );
 	if ( getProvider( id ).account ) {
 		if ( ! getProvider( id ).sites?.live ) return listed;
-		const saved = new Set( ( await getSavedRemoteSites( id ) ).map( ( site ) => site.id ) );
-		return listed.map( ( site ) => ( { ...site, inSidebar: saved.has( site.id ) } ) );
+		const now = Date.now();
+		const active = new Map(
+			previews
+				.filter(
+					( preview ) =>
+						preview.originId?.startsWith( 'cloud:' ) &&
+						( preview.expiresAt === undefined || preview.expiresAt > now )
+				)
+				.map( ( { id, expiresAt, launchUrl, shareUrl } ) => [
+					id,
+					{ expiresAt, expired: false, launchUrl, shareUrl },
+				] )
+		);
+		const saved = await getSidebarSiteIds( id, [ ...active.keys() ] );
+		return listed.map( ( site ) => ( {
+			...site,
+			inSidebar: saved.has( site.id ),
+			preview: active.get( site.id ),
+		} ) );
 	}
 	const ids = new Set( listed.map( ( site ) => site.id ) );
 	return [

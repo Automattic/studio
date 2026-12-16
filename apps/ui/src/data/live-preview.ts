@@ -1,14 +1,14 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
-import type { SiteDetails } from '@/data/core';
+import type { AccountSite } from '@studio/common/lib/remote-sites';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // When WordPress.com stops keeping a site that isn't launched yet, in words.
 export function describePreviewExpiry(
-	preview: NonNullable< SiteDetails[ 'livePreview' ] >,
+	preview: NonNullable< AccountSite[ 'preview' ] >,
 	now = Date.now()
 ): string | undefined {
-	if ( preview.expired ) {
+	if ( preview.expired || ( preview.expiresAt !== undefined && preview.expiresAt <= now ) ) {
 		return __( 'Expired' );
 	}
 	if ( preview.expiresAt === undefined ) {

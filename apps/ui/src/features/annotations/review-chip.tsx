@@ -138,7 +138,7 @@ export function AnnotationReviewChip( {
 						} }
 					>
 						{ notes.map( ( note ) => (
-							<SidebarMenuItem key={ note.id } className={ styles.row }>
+							<SidebarMenuItem key={ note.id }>
 								<SidebarMenuButton
 									data-annotation-edit
 									disabled={ busy }
@@ -149,7 +149,7 @@ export function AnnotationReviewChip( {
 									) }
 									onClick={ () => reviewNote( note.id ) }
 								>
-									<Kbd className={ styles.number } aria-hidden="true">
+									<Kbd variant="inset" aria-hidden="true">
 										{ note.number }
 									</Kbd>
 									<AnnotationInlineThumbnails images={ note.images } />

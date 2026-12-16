@@ -663,7 +663,7 @@ function SitePreviewContent( {
 												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
 											}
 											key={ `${ frameKey }#${ signedIn }` }
-											src={ withShareCode( frameSrc, site.livePreview?.shareUrl ) }
+											src={ withShareCode( frameSrc, site.liveRemote?.site.preview?.shareUrl ) }
 											title={ getSiteDisplayName( site.name ) }
 											browserCommand={ surface.browserCommand }
 											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }

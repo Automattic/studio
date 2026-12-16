@@ -23,10 +23,10 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 	const connector = useConnector();
 	const [ open, setOpen ] = useState( false );
 	const { provider, identifier } = parseRemoteSite( site.id );
-	// A site made here that isn't launched yet.
-	const { livePreview } = site;
-	const launchUrl = livePreview && ! livePreview.expired ? livePreview.launchUrl : undefined;
-	const expiry = livePreview && describePreviewExpiry( livePreview );
+	// A site that isn't launched yet.
+	const preview = site.liveRemote?.site.preview;
+	const launchUrl = preview && ! preview.expired ? preview.launchUrl : undefined;
+	const expiry = preview && describePreviewExpiry( preview );
 	const account = useAccountSites( provider, { enabled: open } );
 	const remote = account.data?.find( ( item ) => String( item.id ) === identifier );
 	const managesVisibility = !! (
@@ -39,7 +39,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 	const hostedSite = remote && { ...remote, url };
 	const environment = getEnvironmentLabel( site.liveRemote?.site );
 	const triggerLabel = environment ?? __( 'Live site status' );
-	const title = livePreview ? __( 'Not launched yet' ) : environment ?? __( 'Live site' );
+	const title = preview ? __( 'Not launched yet' ) : environment ?? __( 'Live site' );
 	return (
 		<Popover.Root open={ open } onOpenChange={ setOpen }>
 			<SiteDeliveryTrigger
@@ -49,7 +49,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 						<span className={ styles.liveDot }>
 							<NotificationDot position="inline" tone="current" size="md" />
 						</span>
-						{ livePreview ? expiry ?? __( 'Not launched' ) : environment ?? __( 'Live' ) }
+						{ preview ? expiry ?? __( 'Not launched' ) : environment ?? __( 'Live' ) }
 					</Button>
 				}
 			/>
@@ -86,8 +86,8 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 						</Button>
 					) }
 					<p className={ styles.footerNote }>
-						{ livePreview
-							? livePreview.expired
+						{ preview
+							? preview.expired
 								? __( 'WordPress.com no longer keeps this site. Its chats stay readable.' )
 								: __(
 										'The site is private, and WordPress.com keeps it for a limited time. Launch it to keep it and choose its address.'

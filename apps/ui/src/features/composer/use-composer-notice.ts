@@ -42,7 +42,7 @@ export function useComposerNotice(
 			action: reason === 'quota-offline' ? refresh : undefined,
 		};
 	}
-	if ( site?.livePreview?.expired ) {
+	if ( site?.liveRemote?.site.preview?.expired ) {
 		return { message: __( 'This site expired. Its chats stay readable.' ) };
 	}
 	if ( hosting.progress ) {

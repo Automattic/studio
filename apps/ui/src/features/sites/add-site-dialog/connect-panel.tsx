@@ -81,7 +81,7 @@ function SiteChoices( {
 	const multisite = 'multisite' in site && site.multisite;
 	const localSitesReady = ! loading && ! error;
 	const setupLocal =
-		capabilities.localSites && localSitesReady && ! copies.length && canCreateLocalCopy( site );
+		capabilities.localMachine && localSitesReady && ! copies.length && canCreateLocalCopy( site );
 	const existing = localSitesReady ? copies : [];
 
 	async function workOnServer() {
@@ -111,7 +111,7 @@ function SiteChoices( {
 						} }
 					/>
 				</div>
-			) : capabilities.localSites && ! loading && multisite && ! copies.length ? (
+			) : capabilities.localMachine && ! loading && multisite && ! copies.length ? (
 				<p className={ styles.detail }>
 					{ __( 'WordPress Studio can’t pull a multisite network over SSH.' ) }
 				</p>
@@ -301,8 +301,8 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 	// Where there are no local sites, a site has one place to work on: its server.
 	function opensLive( provider: SitesProviderId, site: Remote ) {
 		const { live, liveIssue } = getProviderSites( provider );
-		const { localSites, remoteChats } = connector.capabilities;
-		return ! localSites && remoteChats && !! live?.( site ) && ! liveIssue?.( site );
+		const { localMachine, remoteChats } = connector.capabilities;
+		return ! localMachine && remoteChats && !! live?.( site ) && ! liveIssue?.( site );
 	}
 
 	async function openLive( provider: SitesProviderId, site: Remote ) {

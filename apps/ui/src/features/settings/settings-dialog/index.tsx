@@ -204,8 +204,7 @@ export function SettingsDialog() {
 		settingsSite,
 		!! settingsPortRecovery
 	);
-	const { localMachine, localSites, providerAccounts, loopbackSignIn, globalSkills, checkpoints } =
-		connector.capabilities;
+	const { localMachine, loopbackSignIn, globalSkills, checkpoints } = connector.capabilities;
 	const focusId =
 		settingsFocus === 'automatic-updates'
 			? 'wordpress-version'
@@ -488,8 +487,6 @@ export function SettingsDialog() {
 		signedIn,
 		hasAiModels: hasAvailableAiModels( aiSettings ),
 		localMachine,
-		localSites,
-		providerAccounts,
 		loopbackSignIn,
 		globalSkills,
 		checkpoints,

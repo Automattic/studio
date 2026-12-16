@@ -157,8 +157,6 @@ export function createIpcConnector(): Connector {
 			globalSkills: true,
 			skillEditing: true,
 			checkpoints: true,
-			localSites: true,
-			providerAccounts: true,
 			remoteChats: true,
 			staticSiteImport: true,
 		},

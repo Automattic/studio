@@ -50,14 +50,15 @@ export function getProviderConnectMethods( id: ProviderId, loopbackSignIn: boole
 	);
 }
 
+// Hosted web uses the WordPress.com account for AI.
 export function getConnectableAiProviders( {
 	loopbackSignIn,
-	providerAccounts,
-}: Pick< Connector[ 'capabilities' ], 'loopbackSignIn' | 'providerAccounts' > ) {
+	localMachine,
+}: Pick< Connector[ 'capabilities' ], 'loopbackSignIn' | 'localMachine' > ) {
 	return SETTINGS_AI_PROVIDER_IDS.filter(
 		( id ) =>
 			id === 'wpcom' ||
-			( providerAccounts && getProviderConnectMethods( id, loopbackSignIn ).length > 0 )
+			( localMachine && getProviderConnectMethods( id, loopbackSignIn ).length > 0 )
 	);
 }
 export function getAiProviderOptions(

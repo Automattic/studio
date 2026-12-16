@@ -21,7 +21,7 @@ import { useAddSite } from './context';
 import styles from './style.module.css';
 
 /**
- * Sets up a new site where the host has no local sites: a site on the user's WordPress.com
+ * Sets up a new site where the host has no local machine: a site on the user's WordPress.com
  * account, blank or from the chosen Blueprint, which stays unlaunched until they launch it.
  */
 export function NewLiveSitePanel() {

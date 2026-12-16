@@ -116,8 +116,6 @@ export function useSettingCommands(
 		sessionConfirmations: connector.capabilities.sessionConfirmations === true,
 		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
 		localMachine: connector.capabilities.localMachine,
-		localSites: connector.capabilities.localSites,
-		providerAccounts: connector.capabilities.providerAccounts,
 		loopbackSignIn: connector.capabilities.loopbackSignIn,
 		globalSkills: connector.capabilities.globalSkills,
 		checkpoints: connector.capabilities.checkpoints,

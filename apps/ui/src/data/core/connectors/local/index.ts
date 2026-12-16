@@ -246,8 +246,6 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		globalSkills: true,
 		skillEditing: true,
 		checkpoints: true,
-		localSites: true,
-		providerAccounts: true,
 		remoteChats: true,
 		staticSiteImport: true,
 	};

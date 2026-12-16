@@ -13,6 +13,7 @@ import {
 import {
 	CloudIcon,
 	EllipsisVerticalIcon,
+	GlobeIcon,
 	SquarePenIcon,
 	TriangleAlertIcon,
 } from '@studio/ds/icons';
@@ -32,7 +33,7 @@ import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats } from './site-chats';
 import styles from './style.module.css';
 import type { SiteRow } from './sidebar-collections';
-import type { AiSessionSummary } from '@/data/core';
+import { useConnector, type AiSessionSummary } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const stopPropagation = ( event: MouseEvent< HTMLElement > | PointerEvent< HTMLElement > ) =>
@@ -69,6 +70,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	itemProps?: ReorderableItemProps;
 } ) {
 	const { site } = row;
+	const SiteIcon = useConnector().capabilities.localMachine ? CloudIcon : GlobeIcon;
 	const selectable = useSelectableRow( sitePinKey( site.id ) );
 	const bulk = useIsBulkTarget( sitePinKey( site.id ) );
 	const pressed = useRowPressed( sitePinKey( site.id ) );
@@ -79,7 +81,9 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	};
 	const environment = getEnvironmentLabel( site.liveRemote?.site );
 	// A site that isn't launched yet shows how long WordPress.com keeps it.
-	const note = ( site.livePreview && describePreviewExpiry( site.livePreview ) ) ?? environment;
+	const preview = site.liveRemote?.site.preview;
+	const expiry = preview && describePreviewExpiry( preview );
+	const note = expiry ?? environment;
 	const sectionRef = useRef< HTMLLIElement >( null );
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
@@ -128,14 +132,15 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 										{ ...selectable }
 										active={ highlighted }
 										className={ styles.siteRow }
+										data-has-expiry={ !! expiry || undefined }
 										data-needs-input={ needsInput || undefined }
 										onClick={ handleOpenSite }
 									>
-										<CloudIcon />
+										<SiteIcon />
 										<div className={ styles.siteText }>
 											<SidebarMenuLabel
 												render={ <button type="button" /> }
-												aria-description={ environment ?? __( 'Live site' ) }
+												aria-description={ note ?? __( 'Live site' ) }
 												aria-current={ isChatActive ? 'page' : undefined }
 												aria-pressed={ pressed }
 												aria-expanded={

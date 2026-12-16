@@ -59,11 +59,11 @@ import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
 import { getUseCases } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
 import { BlueprintGallery } from './blueprint-gallery';
-import { NewLiveSitePanel } from './new-live-site-panel';
 import { ConnectPanel } from './connect-panel';
 import { AddSiteContext, type CreatedSetupSite, type SetupSource } from './context';
 import { CreatePanel, mapBlueprintToFormValues } from './create-panel';
 import { ImportPanel } from './import-panel';
+import { NewLiveSitePanel } from './new-live-site-panel';
 import { StaticImportPanel } from './static-import-panel';
 import { getStaticSiteName } from './static-site-source';
 import { StaticSiteUrlForm } from './static-site-url-form';
@@ -105,12 +105,12 @@ const getFinalFocus = () =>
 /**
  * Creates, connects or imports a site over the current screen, opened by the
  * `addSite` search param (`?addSite=connect`). `pin` pins the new site. It waits
- * for Settings to close when both are asked for. A host without local sites makes the new site
- * on the user's account, and has no files or folders to import.
+ * for Settings to close when both are asked for. A host without a local machine makes the new site
+ * on the user's account.
  */
 export function AddSiteDialog() {
 	const connector = useConnector();
-	const local = connector.capabilities.localSites;
+	const local = connector.capabilities.localMachine;
 	const canUseSsh = useSitesProviders( 'pull' ).includes( 'ssh' );
 	const { data: sites } = useSites();
 	const { generateProposedPath } = usePathValidator( sites, true );

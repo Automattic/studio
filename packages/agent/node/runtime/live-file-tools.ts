@@ -24,6 +24,24 @@ const IMAGE_TYPES: Record< string, string > = {
 const GREP_LIMIT = 100;
 const GREP_MAX_CHARACTERS = 50 * 1024;
 
+// pi checks a file, then reads it, which the server does in one command: the check reads the file,
+// and the read that follows takes what it read.
+function checkedRead( files: LiveSiteAccess[ 'files' ], write: boolean ) {
+	const checked = new Map< string, Buffer >();
+	const read = async ( file: string ) => {
+		const bytes = await files.read( file, write );
+		return Buffer.from( bytes.buffer, bytes.byteOffset, bytes.byteLength );
+	};
+	return {
+		access: async ( file: string ) => void checked.set( file, await read( file ) ),
+		readFile: async ( file: string ) => {
+			const bytes = checked.get( file ) ?? ( await read( file ) );
+			checked.delete( file );
+			return bytes;
+		},
+	};
+}
+
 /**
  * The file tools, as pi makes them, on a live site's server: Read, Write, Edit, Ls and Glob through
  * the site's file operations, and Grep, whose search pi always runs on this computer, on the server.
@@ -36,22 +54,21 @@ export function createLiveFileTools( live: LiveSiteAccess ): Record< string, Age
 	return {
 		Read: createReadTool( cwd, {
 			operations: {
-				readFile: ( file ) => files.read( file ),
-				access: ( file ) => files.check( file ),
+				...checkedRead( files, false ),
 				detectImageMimeType: async ( file ) => IMAGE_TYPES[ path.extname( file ).toLowerCase() ],
 			},
 		} ),
 		Write: createWriteTool( cwd, {
 			operations: {
 				writeFile: ( file, content ) => files.write( file, content ),
-				mkdir: ( folder ) => files.mkdir( folder ),
+				// Writing a file makes its folder.
+				mkdir: async () => undefined,
 			},
 		} ),
 		Edit: createEditTool( cwd, {
 			operations: {
-				readFile: ( file ) => files.read( file ),
+				...checkedRead( files, true ),
 				writeFile: ( file, content ) => files.write( file, content ),
-				access: ( file ) => files.check( file, true ),
 			},
 		} ),
 		Grep: {

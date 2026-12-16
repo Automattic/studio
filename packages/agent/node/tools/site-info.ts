@@ -1,9 +1,9 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { defineTool, READ_ONLY } from './define-tool';
+import { defineTool, READ_ONLY } from '@studio/agent/core/tools/define-tool';
 import { readSiteFacts } from '../site-facts';
-import { dataResult } from './utils';
-import { ToolError } from './tool-error';
+import { dataResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 export const getSiteInfoTool = defineTool(
 	'site_info',

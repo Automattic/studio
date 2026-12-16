@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Type } from 'typebox';
-import { skillFiles } from '@studio/agent/node/skills';
-import { defineTool, LOCAL_CHANGE } from './define-tool';
-import { textResult } from './utils';
-import { ToolError } from './tool-error';
+import { skillFiles } from '@studio/agent/core/skills';
+import { defineTool, LOCAL_CHANGE } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 const TAXONOMIST_SCRIPTS_DIR = 'tmp/taxonomist';
 

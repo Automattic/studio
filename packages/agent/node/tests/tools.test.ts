@@ -4,7 +4,7 @@ import path from 'path';
 import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { vi } from 'vitest';
-import { validateBlocks } from '@studio/agent/node/block-validator';
+import { validateBlocks } from '@studio/agent/core/block-validator';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import {
 	resolveConversationTools,
@@ -20,17 +20,17 @@ import {
 	READ_ONLY,
 	REMOTE_READ,
 	type AnyStudioAgentTool,
-} from '@studio/agent/node/tools/define-tool';
+} from '@studio/agent/core/tools/define-tool';
 import { enrichPreviewListOutput } from '@studio/agent/node/tools/list-previews';
-import { createGenerateImagesTool } from '@studio/agent/node/tools/generate-images';
-import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screenshot';
-import { splitCommandArgs } from '@studio/agent/node/tools/wp-cli';
-import { openSite } from '@studio/agent/node/site-access';
+import { createGenerateImagesTool } from '@studio/agent/core/tools/generate-images';
+import { createTakeScreenshotTool } from '@studio/agent/core/tools/take-screenshot';
+import { splitCommandArgs } from '@studio/agent/core/tools/wp-cli';
+import { openSite } from '@studio/agent/core/site-access';
 import { createFakeHost, fakeRemoteSite, fakeSite } from './fake-host';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { LiveSiteAccess } from '@studio/providers';
 
-vi.mock( '@studio/agent/node/block-validator', () => ( {
+vi.mock( '@studio/agent/core/block-validator', () => ( {
 	validateBlocks: vi.fn(),
 } ) );
 

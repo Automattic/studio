@@ -1,10 +1,10 @@
 import { __ } from '@wordpress/i18n';
 import { getSnapshotLink, isSnapshotExpired } from '@studio/common/lib/snapshots';
 import { Type } from 'typebox';
-import { defineTool, READ_ONLY } from './define-tool';
-import { textResult } from './utils';
+import { defineTool, READ_ONLY } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
 import type { Snapshot } from '@studio/common/types/snapshot';
-import { ToolError } from './tool-error';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 // Tags each preview with an explicit category discriminator and an expiry flag,
 // so the agent never mistakes a temporary preview site for a durable connected

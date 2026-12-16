@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bindTool } from '@studio/agent/node/tools/define-tool';
+import { bindTool } from '@studio/agent/core/tools/define-tool';
 import { openAnnotationBrowserTool } from '@studio/agent/node/tools/open-annotation-browser';
 import { INSPECTOR_BRIDGE_PREFIX } from '@studio/agent/protocol/inspector/page-script';
 import { createFakeHost } from './fake-host';

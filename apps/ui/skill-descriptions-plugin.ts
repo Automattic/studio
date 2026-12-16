@@ -6,7 +6,7 @@ import type { Plugin } from 'vite';
 // Bundle the composer skills' descriptions without shipping their instructions to the renderer.
 export function skillDescriptionsPlugin(): Plugin {
 	const id = 'virtual:composer-skill-descriptions';
-	const folder = path.resolve( import.meta.dirname, '../../packages/agent/node/skills' );
+	const folder = path.resolve( import.meta.dirname, '../../packages/agent/core/skills' );
 	return {
 		name: 'studio-composer-skill-descriptions',
 		resolveId( source ) {

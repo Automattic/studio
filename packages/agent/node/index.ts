@@ -5,7 +5,12 @@ import '@studio/agent/node/platform';
 
 export { createAgent, type StudioAgent } from './agent';
 export type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/core/host';
-export type { AskUserHandler, AskUserQuestion, SiteInfo } from '@studio/agent/core/types';
+export type {
+	AskUserHandler,
+	AskUserQuestion,
+	ShowQuestionsHandler,
+	SiteInfo,
+} from '@studio/agent/core/types';
 export type { ImageGenerator } from '@studio/agent/core/image-generation';
 export type { DesignTracksContext } from '@studio/agent/core/design-tracks';
 

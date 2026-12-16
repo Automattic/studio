@@ -179,6 +179,64 @@ it( 'sends an answer to a stopped question as a new reply to the saved question'
 	await waitFor( () => expect( questionGroup().parentElement ).toHaveFocus() );
 } );
 
+it( 'answers questions that ended the turn with a message, not inside the run', async () => {
+	const { connector, entries, summary } = await setup();
+	const palette = 'Which palette would you pick?';
+	const font = 'Which font would you pick?';
+	const option = ( label: string ) => ( { label, description: '' } );
+	const timestamp = new Date().toISOString();
+	const emit = ( event: AgentRunEvent[ 'event' ] ) =>
+		connector.emit( 'onAgentEvent', { sessionId: summary.id, runId: 'question-run', event } );
+	act( () => {
+		emit( { type: 'run.started', timestamp } );
+		emit( {
+			type: 'question.asked',
+			timestamp,
+			endsTurn: true,
+			questions: [
+				{ question: palette, options: [ option( 'Coral' ), option( 'Blue' ) ] },
+				{ question: font, options: [ option( 'Serif' ), option( 'Sans' ) ] },
+			],
+		} );
+	} );
+	const saved = [
+		agentQuestionEntry( palette, [ 'Coral', 'Blue' ], 'saved-palette' ),
+		agentQuestionEntry( font, [ 'Serif', 'Sans' ], 'saved-font' ),
+	].map( ( entry ) => ( {
+		...entry,
+		data: { ...( entry as { data: object } ).data, endsTurn: true },
+	} ) ) as SessionEntry[];
+	connector.state.sessions = [
+		{ summary, entries: [ ...entries, ...saved, turnClosedEntry( 'success' ) ] },
+	];
+	act( () => {
+		emit( { type: 'turn.completed', timestamp, status: 'success', sessionId: summary.id } );
+		emit( { type: 'run.exited', timestamp, status: 'success', code: 0 } );
+	} );
+	const group = ( question: string ) => within( screen.getByRole( 'group', { name: question } ) );
+	await waitFor( () =>
+		expect( group( palette ).getByRole( 'radio', { name: 'Blue' } ) ).toBeEnabled()
+	);
+
+	const send = screen.getByRole( 'button', { name: 'Send answers' } );
+	expect( send ).toBeDisabled();
+	fireEvent.click( group( palette ).getByRole( 'radio', { name: 'Blue' } ) );
+	fireEvent.click( group( font ).getByRole( 'radio', { name: 'Serif' } ) );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	fireEvent.click( send );
+
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			summary.id,
+			`${ palette } → Blue\n${ font } → Serif`,
+			expect.objectContaining( {
+				reply: { sessionId: summary.id, entryId: 'saved-palette', excerpt: palette },
+			} )
+		)
+	);
+	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+} );
+
 it( 'drafts selections from an older question in the composer and sends them as a reply', async () => {
 	const question = 'Which colors would you use?';
 	const entry = agentQuestionEntry(

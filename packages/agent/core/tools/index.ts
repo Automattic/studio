@@ -1,5 +1,5 @@
 import { emitChatArtifactWidgets } from '@studio/agent/core/chat-artifacts';
-import { createAskUserQuestionTool } from './ask-user-question';
+import { createAskUserQuestionTool, createShowQuestionsTool } from './ask-user-question';
 import { createConfirmActionTool } from './confirm-action';
 import { bindTool } from './define-tool';
 import { domainChangeTool, domainLookupTool } from './domains';
@@ -25,7 +25,7 @@ import type {
 } from './define-tool';
 import type { DesignTracksContext } from '@studio/agent/core/design-tracks';
 import type { StudioAgentHost, StudioAgentUi } from '@studio/agent/core/host';
-import type { AskUserHandler } from '@studio/agent/core/types';
+import type { AskUserHandler, ShowQuestionsHandler } from '@studio/agent/core/types';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 import type { LiveSiteAccess } from '@studio/providers';
 
@@ -72,6 +72,9 @@ export interface StudioToolsOptions {
 export interface ConversationToolsOptions
 	extends Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' | 'liveSite' > {
 	onAskUser?: AskUserHandler;
+	// The host shows AskUserQuestion's questions in the chat: the call ends the turn and the
+	// user's next message answers it. Without it, the call waits for `onAskUser`.
+	onShowQuestions?: ShowQuestionsHandler;
 	// Nobody is there to answer in this run: the agent gets no way to ask a question, and
 	// confirm_action stays, declined, so it still stops before what needs approval.
 	unattended?: boolean;
@@ -142,6 +145,7 @@ export function bindConversationTools(
 	host: StudioAgentHost,
 	{
 		onAskUser,
+		onShowQuestions,
 		unattended = false,
 		autoMode = false,
 		tracks,
@@ -162,7 +166,14 @@ export function bindConversationTools(
 	return [
 		...bindStudioTools( definitions, host, { ...options, canAskUser, tracks } ),
 		...( onAskUser && canAskUser
-			? [ bindTool( createAskUserQuestionTool( onAskUser ), host ) ]
+			? [
+					bindTool(
+						onShowQuestions
+							? createShowQuestionsTool( onShowQuestions )
+							: createAskUserQuestionTool( onAskUser ),
+						host
+					),
+			  ]
 			: [] ),
 		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
 		...( onAskUser

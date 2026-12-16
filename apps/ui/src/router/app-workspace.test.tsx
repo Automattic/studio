@@ -792,6 +792,51 @@ describe( 'Studio workspace', () => {
 		expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'describes the preview expiry below the site name without changing the button name', async () => {
+		setup( {
+			signedIn: true,
+			sites: [],
+			overrides: {
+				listAccountSites: async ( provider ) =>
+					provider === 'wpcom'
+						? ( [
+								{
+									id: 123,
+									name: 'Bakery',
+									url: 'https://bakery.example',
+									syncSupport: 'syncable',
+									inSidebar: true,
+									preview: { expired: false, expiresAt: Date.now() + 29.5 * 86400000 },
+								},
+						  ] as never )
+						: [],
+			},
+		} );
+		const sites = await screen.findByRole( 'group', { name: 'Sites' } );
+		const site = await within( sites ).findByRole( 'button', { name: 'Bakery' } );
+		expect( site ).toHaveAccessibleDescription( 'Expires in 29 days' );
+		expect( within( sites ).getByText( 'Expires in 29 days' ) ).toBeVisible();
+	} );
+
+	it( 'omits the live edit warning in a new hosted-only chat', async () => {
+		const remote = withRemoteSite( [ liveChat ] );
+		setup( {
+			...remote,
+			sites: [],
+			path: '/sessions/live-chat',
+			overrides: {
+				...remote.overrides,
+				capabilities: {
+					localMachine: false,
+					remoteChats: true,
+				} as Connector[ 'capabilities' ],
+			},
+		} );
+		expect( await findComposer() ).toBeVisible();
+		expect( await screen.findByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
+		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'hides the live site notice once the chat has messages', async () => {
 		setup( {
 			...withRemoteSite( [ { ...liveChat, entries: [ prompt( 'Existing prompt' ) ] } ] ),

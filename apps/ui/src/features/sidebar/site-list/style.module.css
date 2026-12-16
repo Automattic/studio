@@ -76,6 +76,35 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	align-items: center;
 }
 
+.siteRow[data-has-expiry] {
+	height: auto;
+	padding-block: var( --space-1 );
+}
+
+.siteRow[data-has-expiry] > svg {
+	translate: 0 calc( var( --text-xxs--line-height ) / -2 );
+}
+
+.siteRow[data-has-expiry] .siteText {
+	display: grid;
+	line-height: var( --leading-normal );
+	grid-template-columns: minmax( 0, 1fr );
+}
+
+.siteRow[data-has-expiry] .environment {
+	margin-inline-start: 0;
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.siteRow[data-has-expiry] ~ .siteActions {
+	inset-block-start: 50%;
+	translate: 0 -50%;
+}
+
 .statusButton[aria-busy='true'] {
 	visibility: visible;
 }

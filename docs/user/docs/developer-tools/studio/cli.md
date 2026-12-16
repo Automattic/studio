@@ -143,7 +143,7 @@ studio auth status     # Check which account is logged in
 studio auth logout     # Log out and clear stored credentials
 ```
 
-`studio auth login` opens WordPress.com in your browser and prints the same address, so you can open it on another device. Approve the connection, then paste the token it gives you at the **Authentication token:** prompt.
+`studio auth login` opens WordPress.com in your browser and prints the same address. Approve the connection, and the login finishes on its own. If you approve on another device, the browser can't reach your computer: copy the address it shows after you approve, and paste it at the **Address or token:** prompt. The login uses port 8081 on your computer. If that port is busy, for example while `studio ui` runs, paste the token from the page instead.
 
 If you run a command that needs a login while logged out, the CLI asks “You’re not logged in to WordPress.com. Log in now?” Answer yes to log in and continue. If you answer no, or the command runs without a terminal, for example from a script, it stops and asks you to run `studio auth login`.
 

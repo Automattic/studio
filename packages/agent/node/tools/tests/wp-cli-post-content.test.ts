@@ -1,4 +1,4 @@
-import { getUnsupportedWpCliPostContentMessage } from '../wp-cli-post-content';
+import { getUnsupportedWpCliPostContentMessage } from '@studio/agent/core/tools/wp-cli-post-content';
 
 describe( 'getUnsupportedWpCliPostContentMessage', () => {
 	it( 'ignores commands other than post create and update', () => {

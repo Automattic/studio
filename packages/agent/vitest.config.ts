@@ -13,6 +13,7 @@ export default mergeConfig(
 			// The pi packages load native addons that crash Node on Windows when a
 			// worker thread exits (see the CLI project's config).
 			pool: 'forks',
+			setupFiles: [ path.resolve( __dirname, './node/tests/setup.ts' ) ],
 		},
 		resolve: {
 			alias: {

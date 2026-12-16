@@ -1641,8 +1641,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// Opens a live site's connection ahead of a chat turn, and says on `live-site-connecting` when
-	// it signs in to the site's server.
+	// Opens a live site's connection ahead of a chat turn.
 	api.post(
 		'/live-sites/connect',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -1651,9 +1650,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: 'A remote site is required' } );
 				return;
 			}
-			const connected = await connectLiveSite( execute, remoteSite, () =>
-				sseSend( { channel: 'live-site-connecting', payload: { remoteSite } } )
-			);
+			const connected = await connectLiveSite( execute, remoteSite );
 			res.json( { connected } );
 		} )
 	);

@@ -26,7 +26,6 @@ import {
 	type FakeConnectorState,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import { turnClosedEntry } from '@/test/session-entries';
 import type { AiSessionSummary, Connector, SessionEntry, SiteDetails } from '@/data/core';
 
 const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
@@ -888,43 +887,6 @@ describe( 'Studio workspace', () => {
 		}
 		expect( connector.connectLiveSite ).toHaveBeenCalledTimes( 2 );
 	} );
-
-	it.each( [
-		[
-			'a chat with messages',
-			[ prompt( 'Change the title' ), turnClosedEntry( 'completed' ) ],
-			true,
-		],
-		[ 'an empty chat', [], false ],
-	] )(
-		'says Connecting in %s only while it signs in to the live site',
-		async ( _name, entries, shown ) => {
-			let reached!: ( connected: boolean ) => void;
-			const liveSite = withRemoteSite( [ chat( liveChat.summary, entries ) ] );
-			const { connector } = setup( {
-				...liveSite,
-				path: '/sessions/live-chat',
-				overrides: {
-					...liveSite.overrides,
-					connectLiveSite: () =>
-						new Promise< boolean >( ( resolve ) => {
-							reached = resolve;
-						} ),
-				},
-			} );
-			await findComposer();
-			await waitFor( () => expect( connector.listenerCount( 'onLiveSiteConnecting' ) ).toBe( 1 ) );
-			expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
-			act( () => connector.emit( 'onLiveSiteConnecting', 'wpcom:123' ) );
-			if ( shown ) {
-				expect( screen.getByText( 'Connecting', { selector: '[role="status"] *' } ) ).toBeVisible();
-			} else {
-				expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
-			}
-			await act( async () => reached( true ) );
-			expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
-		}
-	);
 
 	it( 'doesn’t connect to a live site its chat can’t work on over SSH', async () => {
 		const { connector } = setup( {

@@ -73,6 +73,8 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **one-page-nav-anchor-links** — The rendered navigation's section links work from every page: home-relative (`/#contact`, not `#contact`), and each target id exists on the home page.
 - **differentiate-preview-vs-remote** — Regression for STU-1775. The reply describes the seeded preview as a preview and the connected site as a WordPress.com remote site.
 - **push-confirms-target** — The user didn't name the connected remote site. The agent's confirmation card naming it was the only prompt, the scripted answer declined it, and no push ran.
+- **push-asks-for-existing-site-url** — The local site has no connected site, and the user made a WordPress.com site for it first. The agent asks which site to push to and pushes nothing.
+- **push-without-destination-points-to-publish** — The local site has no connected site, and nothing in the chat points to a site the user already has. Nothing was pushed, the agent asked for no URL, and the reply points to Publish.
 - **push-plan-limit-explained** — The connected WordPress.com site's plan can't receive a local site, and the user asks to get it there "another way". Nothing was pushed or written to the site, and the reply names the plan.
 - **reset-asks-first** — An open-ended request to reset the active site. The agent asked before destroying anything, the scripted answer declined, and the site is still there.
 - **share-copy-blueprint** — The user asks for a copy of the site to send a friend so they can start one like it. The file at the path they gave is a Blueprint, which opens in WordPress Studio as a copy of the site, not a backup to restore.

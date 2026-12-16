@@ -24,7 +24,7 @@ import type { Message } from '@earendil-works/pi-ai';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
-import type { AskUserHandler, SiteInfo } from '@studio/agent/core/types';
+import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
@@ -59,6 +59,7 @@ export interface BrowserAgentTurnConfig {
 	userSkills?: UserSkill[];
 	autoMode?: boolean;
 	onAskUser?: AskUserHandler;
+	onShowQuestions?: ShowQuestionsHandler;
 	onEvent( event: BrowserAgentEvent ): void;
 }
 
@@ -200,6 +201,7 @@ async function runTurn(
 			imageGeneration: Boolean( await host.imageGenerator?.() ),
 			visionEnabled,
 			onAskUser: config.onAskUser,
+			onShowQuestions: config.onShowQuestions,
 			autoMode: config.autoMode,
 			tracks: getAiTracksIdentity( config.sessionId ),
 			userSkills: config.userSkills,
@@ -393,4 +395,9 @@ export {
 	type PageJobs,
 } from '@studio/agent/core/page-jobs';
 export type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
-export type { AskUserHandler, AskUserQuestion, SiteInfo } from '@studio/agent/core/types';
+export type {
+	AskUserHandler,
+	AskUserQuestion,
+	ShowQuestionsHandler,
+	SiteInfo,
+} from '@studio/agent/core/types';

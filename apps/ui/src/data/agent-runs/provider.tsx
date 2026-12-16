@@ -492,10 +492,12 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 									parentId: null,
 									timestamp: event.timestamp,
 									customType: 'studio.agent_question',
-									data: q,
+									data: event.endsTurn ? { ...q, endsTurn: true } : q,
 								} ) as SessionEntry
 						),
 					] );
+					// The turn ends with these questions, so no run waits for an answer.
+					if ( event.endsTurn ) return;
 					dispatchSession( payload.sessionId, {
 						type: 'questions_added',
 						questions: event.questions,

@@ -594,9 +594,10 @@ export async function runCommand( options: {
 		}
 	}
 
-	async function askUserAndPersistAnswers(
-		questions: AskUserQuestion[]
-	): Promise< Record< string, string > > {
+	async function persistQuestions(
+		questions: AskUserQuestion[],
+		endsTurn = false
+	): Promise< void > {
 		for ( const question of questions ) {
 			await append( ( sm ) =>
 				appendStudioEntry( sm, 'studio.agent_question', {
@@ -607,10 +608,17 @@ export async function runCommand( options: {
 						...( option.image ? { image: option.image } : {} ),
 					} ) ),
 					multiSelect: question.multiSelect,
+					...( endsTurn ? { endsTurn } : {} ),
 					...( question.confirmation ? { confirmation: question.confirmation } : {} ),
 				} )
 			);
 		}
+	}
+
+	async function askUserAndPersistAnswers(
+		questions: AskUserQuestion[]
+	): Promise< Record< string, string > > {
+		await persistQuestions( questions );
 
 		// A declined question is not something the user said.
 		const unattended = ui instanceof JsonAdapter && ui.unattended;
@@ -753,6 +761,14 @@ export async function runCommand( options: {
 			session: sm,
 			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
+			// A Studio app shows the questions in the chat and sends the answer as the next message.
+			onShowQuestions:
+				ui instanceof JsonAdapter && ui.showsQuestionsInChat
+					? async ( questions ) => {
+							await persistQuestions( questions, true );
+							ui.showQuestions( questions );
+					  }
+					: undefined,
 			unattended: ui instanceof JsonAdapter && ui.unattended,
 			onConnecting: ( connecting ) => ui.setConnecting( connecting ),
 			onEvent: ( event ) => {

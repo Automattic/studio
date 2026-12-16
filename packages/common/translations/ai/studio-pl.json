@@ -440,14 +440,8 @@
 	"Across all sites": [
 		"We wszystkich witrynach"
 	],
-	"Activate": [
-		"Aktywuj"
-	],
 	"Activate all plugins": [
 		"Włącz wszystkie wtyczki"
-	],
-	"Activate hosting features": [
-		"Aktywuj funkcje hostingu"
 	],
 	"Activate hosting features for %s?": [
 		"Aktywować funkcje hostingu dla witryny %s?"
@@ -1492,9 +1486,6 @@
 	"Continue to Grok Build": [
 		"Przejdź do Grok Build"
 	],
-	"Continue tour": [
-		"Kontynuuj przewodnik"
-	],
 	"Continue with GitHub": [
 		"Kontynuuj z GitHub"
 	],
@@ -1921,9 +1912,6 @@
 	"Create a new WordPress": [
 		"Utwórz nowy WordPress"
 	],
-	"Create a site": [
-		"Utwórz witrynę"
-	],
 	"Create chat": [
 		"Utwórz czat"
 	],
@@ -1965,9 +1953,6 @@
 	],
 	"Creating remote backup…": [
 		"Tworzenie zdalnej kopii zapasowej…"
-	],
-	"Creating site": [
-		"Tworzenie witryny"
 	],
 	"Creating site…": [
 		"Tworzenie witryny…"
@@ -2726,9 +2711,6 @@
 	"File…": [
 		"Plik…"
 	],
-	"Filter by": [
-		"Filtruj według"
-	],
 	"Filter sites": [
 		"Filtruj witryny"
 	],
@@ -2858,9 +2840,6 @@
 	"Get site configuration": [
 		"Pobierz konfigurację witryny"
 	],
-	"Get site details": [
-		"Pobierz szczegóły witryny"
-	],
 	"Get started with a one-time free allowance, then buy more as you go. No API key required.": [
 		"Zacznij od jednorazowego darmowego limitu, a potem dokupuj więcej w miarę potrzeb. Klucz API nie jest wymagany."
 	],
@@ -2887,9 +2866,6 @@
 	],
 	"Go forward in preview": [
 		"Dalej w podglądzie"
-	],
-	"Go to": [
-		"Przejdź do"
 	],
 	"Google Gemini API key": [
 		"Klucz API Google Gemini"
@@ -3372,9 +3348,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Zaloguj się, aby zobaczyć swoje witryny WordPress.com i Pressable."
 	],
-	"Log out of WordPress.com?": [
-		"Wylogować się z WordPress.com?"
-	],
 	"Logged in to WordPress.com": [
 		"Zalogowano do WordPress.com"
 	],
@@ -3744,9 +3717,6 @@
 	"Not answered": [
 		"Bez odpowiedzi"
 	],
-	"Not available": [
-		"Niedostępna"
-	],
 	"Not available for Database": [
 		"Niedostępne dla bazy danych"
 	],
@@ -3755,9 +3725,6 @@
 	],
 	"Not syncable": [
 		"Nie można synchronizować"
-	],
-	"Note": [
-		"Uwaga"
 	],
 	"Nothing found.": [
 		"Nic nie znaleziono."
@@ -3953,9 +3920,6 @@
 	],
 	"Opens at %s.": [
 		"Otwiera się pod adresem %s."
-	],
-	"Options": [
-		"Opcje"
 	],
 	"Options for %s": [
 		"Opcje: %s"
@@ -4425,9 +4389,6 @@
 	"Queue paused · /queue to manage": [
 		"Kolejka wstrzymana · /queue — zarządzanie"
 	],
-	"Queued": [
-		"W kolejce"
-	],
 	"Queued message %d": [
 		"Wiadomość %d w kolejce"
 	],
@@ -4473,14 +4434,8 @@
 	"Refreshing the database on its own is not supported yet. Select at least one path to refresh.": [
 		"Odświeżanie samej bazy danych nie jest jeszcze obsługiwane. Wybierz co najmniej jedną ścieżkę do odświeżenia."
 	],
-	"Register": [
-		"Rejestracja"
-	],
 	"Register it": [
 		"Zarejestruj ją"
-	],
-	"Registered": [
-		"Zarejestrowana"
 	],
 	"Reload App": [
 		"Przeładuj aplikację"
@@ -4638,9 +4593,6 @@
 	],
 	"Reset appearance tint": [
 		"Zresetuj zabarwienie wyglądu"
-	],
-	"Reset filter": [
-		"Zresetuj filtr"
 	],
 	"Reset folder name to match site name": [
 		"Przywróć nazwę folderu zgodną z nazwą witryny"
@@ -5011,9 +4963,6 @@
 	"Send answer": [
 		"Wyślij odpowiedź"
 	],
-	"Send feedback…": [
-		"Wyślij opinię…"
-	],
 	"Send now": [
 		"Wyślij teraz"
 	],
@@ -5091,9 +5040,6 @@
 	],
 	"Share ideas or report bugs.": [
 		"Dziel się pomysłami lub zgłaszaj błędy."
-	],
-	"Share on X": [
-		"Udostępnij w X"
 	],
 	"Share usage data": [
 		"Udostępniaj dane o użyciu"
@@ -5259,9 +5205,6 @@
 	],
 	"Site %s is hosted somewhere Studio cannot sync with. Only WordPress.com and Pressable sites are supported.": [
 		"Witryna %s jest hostowana w miejscu, z którym Studio nie może się synchronizować. Obsługiwane są tylko witryny WordPress.com i Pressable."
-	],
-	"Site address": [
-		"Adres witryny"
 	],
 	"Site agent": [
 		"Agent witryny"
@@ -5434,17 +5377,11 @@
 	"Start a new chat?": [
 		"Rozpocząć nowy czat?"
 	],
-	"Start a site": [
-		"Uruchom witrynę"
-	],
 	"Start an interactive AI chat to build WordPress sites": [
 		"Rozpocznij interaktywny czat AI, aby budować witryny WordPress"
 	],
 	"Start an interactive chat with the AI agent": [
 		"Rozpocznij interaktywny czat z agentem AI"
-	],
-	"Start building": [
-		"Zacznij tworzyć"
 	],
 	"Start building with free AI credits.": [
 		"Zacznij budować z darmowymi kredytami AI."
@@ -5595,9 +5532,6 @@
 	],
 	"Stopping site…": [
 		"Zatrzymywanie witryny…"
-	],
-	"Storage": [
-		"Miejsce na dysku"
 	],
 	"Studio": [
 		"Studio"
@@ -6207,9 +6141,6 @@
 	"This site is no longer available in WordPress Studio.": [
 		"Ta witryna nie jest już dostępna w WordPress Studio."
 	],
-	"This site is no longer available.": [
-		"Ta witryna nie jest już dostępna."
-	],
 	"This site is not eligible for hosting features.": [
 		"Ta witryna nie kwalifikuje się do funkcji hostingu."
 	],
@@ -6282,9 +6213,6 @@
 	"Track your preview site usage.": [
 		"Śledź wykorzystanie podglądów witryn."
 	],
-	"Transfer": [
-		"Transfer"
-	],
 	"Transfer it to WordPress.com from its current registrar": [
 		"Przenieś ją do WordPress.com od obecnego rejestratora"
 	],
@@ -6305,9 +6233,6 @@
 	],
 	"Try another search.": [
 		"Spróbuj innego wyszukiwania."
-	],
-	"Try it": [
-		"Wypróbuj"
 	],
 	"Try loading your sites again.": [
 		"Spróbuj ponownie wczytać witryny."
@@ -6636,9 +6561,6 @@
 	"Value": [
 		"Wartość"
 	],
-	"Verify your email": [
-		"Zweryfikuj swój adres e-mail"
-	],
 	"Verify your email to use WordPress.com AI.": [
 		"Zweryfikuj swój adres e-mail, aby korzystać z AI WordPress.com."
 	],
@@ -6904,9 +6826,6 @@
 	],
 	"WordPress site": [
 		"Witryna WordPress"
-	],
-	"WordPress user": [
-		"Użytkownik WordPressa"
 	],
 	"WordPress version. Use \"%1$s\" to let the site auto-update, or pin a version (e.g., \"6.4\", \"6.4.1\"). Replaces the legacy \"%2$s\" option, which still works.": [
 		"Wersja WordPress. Użyj \"%1$s\", aby witryna aktualizowała się automatycznie, lub przypnij wersję (np. \"6.4\", \"6.4.1\"). Zastępuje starszą opcję \"%2$s\", która nadal działa."

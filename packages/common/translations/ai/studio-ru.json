@@ -133,9 +133,6 @@
 	"AI apps": [
 		"ИИ-приложения"
 	],
-	"AI credits": [
-		"Кредиты ИИ"
-	],
 	"AI credits added": [
 		"Кредиты ИИ добавлены"
 	],
@@ -159,9 +156,6 @@
 	],
 	"Activate all plugins": [
 		"Активировать все плагины"
-	],
-	"Activate hosting features": [
-		"Активировать функции хостинга"
 	],
 	"Activate hosting features for %s?": [
 		"Активировать функции хостинга для %s?"
@@ -252,14 +246,6 @@
 	],
 	"Approve for me": [
 		"Одобрять за меня"
-	],
-	"Archive %d chat?": [
-		"Архивировать %d чат?",
-		"Архивировать %d чата?",
-		"Архивировать %d чатов?"
-	],
-	"Archive chat?": [
-		"Архивировать чат?"
 	],
 	"Ask for available names, then purchase on WordPress.com.": [
 		"Запросите доступные имена, а затем купите домен на WordPress.com."
@@ -653,9 +639,6 @@
 	"Copy from": [
 		"Скопировать из"
 	],
-	"Copy invite link": [
-		"Скопировать ссылку-приглашение"
-	],
 	"Copy links": [
 		"Копировать ссылки"
 	],
@@ -905,9 +888,6 @@
 	"Creating preview link…": [
 		"Создание ссылки для предварительного просмотра…"
 	],
-	"Creating site": [
-		"Создание сайта"
-	],
 	"Credit balance unavailable.": [
 		"Баланс кредитов недоступен."
 	],
@@ -964,9 +944,6 @@
 	],
 	"Delete a preview site": [
 		"Удалить предварительный просмотр сайта"
-	],
-	"Delete a site": [
-		"Удалить сайт"
 	],
 	"Delete a site and its chats": [
 		"Удалить сайт и его чаты"
@@ -1322,9 +1299,6 @@
 	"File…": [
 		"Файл…"
 	],
-	"Filter by": [
-		"Фильтровать по"
-	],
 	"Filter sites": [
 		"Фильтровать сайты"
 	],
@@ -1388,9 +1362,6 @@
 	"Get free starter AI credits.": [
 		"Получите бесплатные стартовые кредиты ИИ."
 	],
-	"Get site details": [
-		"Получить сведения о сайте"
-	],
 	"Getting started": [
 		"Начало работы"
 	],
@@ -1405,9 +1376,6 @@
 	],
 	"Give the ID of a checkpoint, or --all": [
 		"Укажите ID контрольной точки или --all"
-	],
-	"Go to": [
-		"Перейти"
 	],
 	"Got it": [
 		"Понятно"
@@ -1643,9 +1611,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Войдите, чтобы увидеть свои сайты WordPress.com и Pressable."
 	],
-	"Log out of WordPress.com?": [
-		"Выйти из WordPress.com?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"Логин или адрес эл. почты для чата с агентом сайта. Оставьте пустым, чтобы использовать единственного администратора сайта."
 	],
@@ -1751,9 +1716,6 @@
 	"Move down": [
 		"Переместить вниз"
 	],
-	"Move to": [
-		"Переместить в"
-	],
 	"Move up": [
 		"Переместить вверх"
 	],
@@ -1820,9 +1782,6 @@
 	"No domains found.": [
 		"Домены не найдены."
 	],
-	"No matching sites": [
-		"Подходящих сайтов нет"
-	],
 	"No models found.": [
 		"Модели не найдены."
 	],
@@ -1846,12 +1805,6 @@
 	],
 	"Not answered": [
 		"Без ответа"
-	],
-	"Not available": [
-		"Недоступен"
-	],
-	"Note": [
-		"Примечание"
 	],
 	"Nothing found.": [
 		"Ничего не найдено."
@@ -1952,14 +1905,8 @@
 	"Opens at %s.": [
 		"Открывается по адресу %s."
 	],
-	"Options": [
-		"Варианты"
-	],
 	"Options for Pinned": [
 		"Параметры раздела «Закреплено»"
-	],
-	"Origin": [
-		"Источник"
 	],
 	"Original chat": [
 		"Исходный чат"
@@ -2051,9 +1998,6 @@
 	"Preview is missing your theme edits": [
 		"В предварительном просмотре нет ваших правок темы"
 	],
-	"Preview link": [
-		"Ссылка для предварительного просмотра"
-	],
 	"Preview link is not available yet. Please try again.": [
 		"Ссылка для предварительного просмотра пока недоступна. Повторите попытку."
 	],
@@ -2077,9 +2021,6 @@
 	],
 	"Price: %s.": [
 		"Цена: %s."
-	],
-	"Primary": [
-		"Основной"
 	],
 	"Private sites and preview links": [
 		"Закрытые сайты и ссылки для предварительного просмотра"
@@ -2159,14 +2100,8 @@
 	"Reconnect to the internet to load Blueprints.": [
 		"Подключитесь к Интернету, чтобы загрузить Blueprints."
 	],
-	"Register": [
-		"Зарегистрировать"
-	],
 	"Register it": [
 		"Зарегистрировать"
-	],
-	"Registered": [
-		"Зарегистрирован"
 	],
 	"Remove %s from the sidebar?": [
 		"Убрать %s из боковой панели?"
@@ -2231,9 +2166,6 @@
 	"Report an issue on GitHub": [
 		"Сообщить о проблеме на GitHub"
 	],
-	"Reset filter": [
-		"Сбросить фильтр"
-	],
 	"Reset the theme, accent color, intensity, and contrast.": [
 		"Сбросить тему, акцентный цвет, интенсивность и контрастность."
 	],
@@ -2248,12 +2180,6 @@
 	],
 	"Responsive preview": [
 		"Адаптивный предварительный просмотр"
-	],
-	"Restart": [
-		"Перезапустить"
-	],
-	"Restore": [
-		"Восстановить"
 	],
 	"Restore %s to before this message?": [
 		"Восстановить %s до состояния перед этим сообщением?"
@@ -2432,9 +2358,6 @@
 	"Send annotations one at a time": [
 		"Отправлять аннотации по одной"
 	],
-	"Send feedback…": [
-		"Отправить отзыв…"
-	],
 	"Send now": [
 		"Отправить сейчас"
 	],
@@ -2461,9 +2384,6 @@
 	],
 	"Share ideas or report bugs.": [
 		"Делитесь идеями или сообщайте об ошибках."
-	],
-	"Share on X": [
-		"Поделиться в X"
 	],
 	"Share usage statistics": [
 		"Делиться статистикой использования"
@@ -2515,9 +2435,6 @@
 	],
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"Для работы сайта %1$s необходимо включить функции хостинга. Перейдите на https://my.wordpress.com/sites/%2$s?activate-hosting=true, чтобы активировать их, а затем повторите попытку."
-	],
-	"Site address": [
-		"Адрес сайта"
 	],
 	"Site agent": [
 		"Агент сайта"
@@ -2591,12 +2508,6 @@
 	"Spacefast sign-in was declined.": [
 		"Вход в Spacefast отклонён."
 	],
-	"Start a site": [
-		"Запустить сайт"
-	],
-	"Start building": [
-		"Начать работу"
-	],
 	"Start chat": [
 		"Начать чат"
 	],
@@ -2635,12 +2546,6 @@
 	],
 	"Stop a site to start another.": [
 		"Остановите сайт, чтобы запустить другой."
-	],
-	"Storage": [
-		"Хранилище"
-	],
-	"Studio": [
-		"Studio"
 	],
 	"Studio Cloud": [
 		"Studio Cloud"
@@ -2816,9 +2721,6 @@
 	"This backup will replace the site’s files and database.": [
 		"Эта резервная копия заменит файлы и базу данных сайта."
 	],
-	"This can take a few minutes.": [
-		"Это может занять несколько минут."
-	],
 	"This chat now uses “%s”": [
 		"В этом чате теперь используется режим «%s»"
 	],
@@ -2838,9 +2740,6 @@
 	],
 	"This site is no longer available in WordPress Studio.": [
 		"Этот сайт больше не доступен в WordPress Studio."
-	],
-	"This site is no longer available.": [
-		"Этот сайт больше недоступен."
 	],
 	"This site is not eligible for hosting features.": [
 		"Этому сайту недоступны функции хостинга."
@@ -2869,9 +2768,6 @@
 	"Token is required": [
 		"Требуется токен"
 	],
-	"Transfer": [
-		"Перенести"
-	],
 	"Transfer it to WordPress.com from its current registrar": [
 		"Перенести на WordPress.com от текущего регистратора"
 	],
@@ -2883,9 +2779,6 @@
 	],
 	"Transferring %s needs the authorization code from its registrar.": [
 		"Для переноса %s нужен код авторизации от его регистратора."
-	],
-	"Try it": [
-		"Попробовать"
 	],
 	"Turn it off at any time with `studio telemetry off`.": [
 		"Отключить передачу можно в любой момент командой `studio telemetry off`."
@@ -2995,9 +2888,6 @@
 	"Value": [
 		"Значение"
 	],
-	"Verify your email": [
-		"Подтвердите адрес эл. почты"
-	],
 	"Verify your email to use WordPress.com AI.": [
 		"Подтвердите адрес эл. почты, чтобы использовать ИИ WordPress.com."
 	],
@@ -3080,9 +2970,6 @@
 	],
 	"WordPress folder": [
 		"Папка WordPress"
-	],
-	"WordPress multisite": [
-		"Мультисайт WordPress"
 	],
 	"WordPress user": [
 		"Пользователь WordPress"

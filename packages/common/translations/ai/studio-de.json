@@ -271,13 +271,6 @@
 	"Approve for me": [
 		"Für mich genehmigen"
 	],
-	"Archive %d chat?": [
-		"%d Chat archivieren?",
-		"%d Chats archivieren?"
-	],
-	"Archive chat?": [
-		"Chat archivieren?"
-	],
 	"Archived": [
 		"Archiviert"
 	],
@@ -334,9 +327,6 @@
 	],
 	"Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.": [
 		"„Auto“ ist für diesen Chat aktiviert. Studio Code fragt weiterhin nach, bevor Geheimnisse offengelegt oder schwere Schäden riskiert werden. Führe /auto erneut aus, um wieder zu „Nachfragen“ zu wechseln."
-	],
-	"Auto-detect": [
-		"Automatisch erkennen"
 	],
 	"Auto-renew": [
 		"Automatische Verlängerung"
@@ -843,9 +833,6 @@
 	"Creating preview": [
 		"Vorschau wird erstellt"
 	],
-	"Creating site": [
-		"Website wird erstellt"
-	],
 	"Credit balance unavailable.": [
 		"Guthaben nicht verfügbar."
 	],
@@ -902,9 +889,6 @@
 	],
 	"Delete a preview site": [
 		"Vorschau-Website löschen"
-	],
-	"Delete a site": [
-		"Website löschen"
 	],
 	"Delete a site and its chats": [
 		"Eine Website und ihre Chats löschen"
@@ -995,9 +979,6 @@
 	],
 	"Done, thanks!": [
 		"Fertig, danke!"
-	],
-	"Don’t ask again": [
-		"Nicht mehr fragen"
 	],
 	"Download WordPress Studio %s?": [
 		"WordPress Studio %s herunterladen?"
@@ -1539,9 +1520,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Melde dich an, um deine WordPress.com- und Pressable-Websites zu sehen."
 	],
-	"Log out of WordPress.com?": [
-		"Von WordPress.com abmelden?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"Benutzername oder E-Mail-Adresse für den Chat mit dem Website-Agenten. Leer lassen, um den einzigen Administrator der Website zu verwenden."
 	],
@@ -1695,9 +1673,6 @@
 	"New site address: %s": [
 		"Neue Website-Adresse: %s"
 	],
-	"New site…": [
-		"Neue Website …"
-	],
 	"New skill": [
 		"Neue Fähigkeit"
 	],
@@ -1730,9 +1705,6 @@
 	],
 	"No domains found.": [
 		"Keine Domains gefunden."
-	],
-	"No matching sites": [
-		"Keine passenden Websites"
 	],
 	"No models found.": [
 		"Keine Modelle gefunden."
@@ -1878,17 +1850,11 @@
 	"Opens at %s.": [
 		"Wird unter %s geöffnet."
 	],
-	"Options": [
-		"Optionen"
-	],
 	"Options for %s": [
 		"Optionen für %s"
 	],
 	"Options for Pinned": [
 		"Optionen für „Angeheftet“"
-	],
-	"Origin": [
-		"Herkunft"
 	],
 	"Original chat": [
 		"Ursprünglicher Chat"
@@ -1977,9 +1943,6 @@
 	"Preview is missing your theme edits": [
 		"In der Vorschau fehlen deine Theme-Bearbeitungen"
 	],
-	"Preview link": [
-		"Vorschau-Link"
-	],
 	"Preview link is not available yet. Please try again.": [
 		"Der Vorschaulink ist noch nicht verfügbar. Bitte versuche es erneut."
 	],
@@ -2006,9 +1969,6 @@
 	],
 	"Price: %s.": [
 		"Preis: %s."
-	],
-	"Primary": [
-		"Hauptdomain"
 	],
 	"Private sites and preview links": [
 		"Private Websites und Vorschaulinks"
@@ -2072,9 +2032,6 @@
 	],
 	"Push site": [
 		"Website pushen"
-	],
-	"Queued": [
-		"In der Warteschlange"
 	],
 	"Read": [
 		"Lesen"
@@ -2186,9 +2143,6 @@
 	],
 	"Responsive preview": [
 		"Responsive Vorschau"
-	],
-	"Restart": [
-		"Neu starten"
 	],
 	"Restore": [
 		"Wiederherstellen"
@@ -2376,9 +2330,6 @@
 	"Send annotations one at a time": [
 		"Anmerkungen einzeln senden"
 	],
-	"Send feedback…": [
-		"Feedback senden …"
-	],
 	"Send now": [
 		"Jetzt senden"
 	],
@@ -2559,9 +2510,6 @@
 	"Start a site": [
 		"Website starten"
 	],
-	"Start building": [
-		"Loslegen"
-	],
 	"Start chat": [
 		"Chat starten"
 	],
@@ -2594,9 +2542,6 @@
 	],
 	"Stop annotating": [
 		"Anmerkungen beenden"
-	],
-	"Storage": [
-		"Speicher"
 	],
 	"Strong": [
 		"Stark"
@@ -2790,9 +2735,6 @@
 	"This backup will replace the site’s files and database.": [
 		"Dieses Backup ersetzt die Dateien und die Datenbank der Website."
 	],
-	"This can take a few minutes.": [
-		"Das kann einige Minuten dauern."
-	],
 	"This chat now uses “%s”": [
 		"Dieser Chat verwendet jetzt „%s“"
 	],
@@ -2856,9 +2798,6 @@
 	],
 	"Tour paused": [
 		"Tour pausiert"
-	],
-	"Transfer": [
-		"Übertragen"
 	],
 	"Transfer it to WordPress.com from its current registrar": [
 		"Vom aktuellen Registrar zu WordPress.com übertragen"
@@ -3028,9 +2967,6 @@
 	"Value": [
 		"Wert"
 	],
-	"Verify your email": [
-		"Bestätige deine E-Mail-Adresse"
-	],
 	"Verify your email to use WordPress.com AI.": [
 		"Bestätige deine E-Mail-Adresse, um WordPress.com AI zu nutzen."
 	],
@@ -3067,9 +3003,6 @@
 	],
 	"What would you like to open?": [
 		"Was möchtest du öffnen?"
-	],
-	"What’s New": [
-		"Neuigkeiten"
 	],
 	"When you're logged in to WordPress.com, WordPress Studio will link new usage data to your account. You can turn off sharing at any time in Settings → General.": [
 		"Wenn du bei WordPress.com angemeldet bist, verknüpft WordPress Studio neue Nutzungsdaten mit deinem Konto. Du kannst das Teilen jederzeit unter Einstellungen → Allgemein deaktivieren."
@@ -3119,9 +3052,6 @@
 	"WordPress folder": [
 		"WordPress-Ordner"
 	],
-	"WordPress multisite": [
-		"WordPress-Multisite"
-	],
 	"WordPress set up": [
 		"WordPress eingerichtet"
 	],
@@ -3160,9 +3090,6 @@
 	],
 	"Work on development site": [
 		"Auf Entwicklungs-Website arbeiten"
-	],
-	"Work on live site": [
-		"Auf Live-Website arbeiten"
 	],
 	"Work on staging site": [
 		"Auf Staging-Website arbeiten"

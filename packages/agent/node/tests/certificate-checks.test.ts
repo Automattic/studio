@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
 import { getSharedBrowser, launchChromiumWithInstall } from '@studio/agent/node/browser-utils';
-import { isStudioSiteUrl } from '@studio/agent/node/page-urls';
+import { isStudioSiteUrl } from '@studio/agent/core/page-urls';
 import { fetchText, openPage } from '@studio/agent/node/pages';
-import { bindTool } from '@studio/agent/node/tools/define-tool';
+import { bindTool } from '@studio/agent/core/tools/define-tool';
 import { openAnnotationBrowserTool } from '@studio/agent/node/tools/open-annotation-browser';
 import { createFakeHost } from './fake-host';
 

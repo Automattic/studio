@@ -450,10 +450,7 @@ export async function writeUserPreferences(
 		await record();
 	}
 
-	// Older servers use the full list. Here the new pin is appended under the config lock.
-	const entries = STORED_KEYS.filter(
-		( [ key ] ) => key in patch && ! ( key === 'sidebarPins' && patch.sidebarPinToAdd )
-	);
+	const entries = STORED_KEYS.filter( ( [ key ] ) => key in patch );
 	const update = 'hideFrontendAdminBar' in patch ? updateConfigAndMuPluginSettings : updateConfig;
 	await update( ( { preferences, sites } ) => {
 		const stored: Preferences = preferences;

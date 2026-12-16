@@ -1,9 +1,9 @@
 import { __ } from '@wordpress/i18n';
 import { formatRemoteSite, getProvider, getProviderSites } from '@studio/providers';
 import { Type } from 'typebox';
-import { defineTool, REMOTE_READ } from './define-tool';
-import { textResult } from './utils';
-import { ToolError } from './tool-error';
+import { defineTool, REMOTE_READ } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 export const listConnectedRemoteSitesTool = defineTool(
 	'site_connected_remote_sites',

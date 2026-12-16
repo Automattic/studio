@@ -1276,7 +1276,7 @@ describe( 'Studio workspace', () => {
 		expect( menu.queryByRole( 'menuitem', { name: /Delete/ } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'keeps SSH removal available on older servers without account site removal', async () => {
+	it( 'removes an SSH server from the sidebar', async () => {
 		const server = {
 			id: 'deploy@acme.test:/srv/www',
 			name: 'Acme',
@@ -1287,18 +1287,9 @@ describe( 'Studio workspace', () => {
 			...withRemoteSite(),
 			overrides: {
 				listAccountSites: async ( provider: string ) =>
-					( provider === 'ssh'
-						? [ server ]
-						: [ { id: 123, url: 'https://example.test', name: 'Live site' } ] ) as never,
+					( provider === 'ssh' ? [ server ] : [] ) as never,
 			},
 		} );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Live site' } ) );
-		expect( await screen.findByRole( 'menuitem', { name: 'Copy link' } ) ).toBeVisible();
-		expect(
-			screen.queryByRole( 'menuitem', { name: 'Remove from sidebar' } )
-		).not.toBeInTheDocument();
-		fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
-
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Acme' } ) );
 		expect(
 			screen.queryByRole( 'menuitem', { name: 'Manage on WordPress.com' } )

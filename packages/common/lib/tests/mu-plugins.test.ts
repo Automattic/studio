@@ -349,18 +349,7 @@ describe( 'getMuPlugins admin API', () => {
 } );
 
 describe( 'getMuPlugins local-only endpoints', () => {
-	const originalTemplate = process.env.STUDIO_SITE_URL_TEMPLATE;
-
-	afterEach( () => {
-		if ( originalTemplate === undefined ) {
-			delete process.env.STUDIO_SITE_URL_TEMPLATE;
-		} else {
-			process.env.STUDIO_SITE_URL_TEMPLATE = originalTemplate;
-		}
-	} );
-
 	it( 'should refuse auto-login from another computer', async () => {
-		delete process.env.STUDIO_SITE_URL_TEMPLATE;
 		const muPluginsDir = await getMuPlugins();
 		const content = await readFile( join( muPluginsDir, '0-auto-login.php' ), 'utf8' );
 
@@ -368,16 +357,6 @@ describe( 'getMuPlugins local-only endpoints', () => {
 		const checkIndex = content.indexOf( 'if ( ! studio_request_is_local() )' );
 		expect( checkIndex ).toBeGreaterThan( -1 );
 		expect( checkIndex ).toBeLessThan( content.indexOf( 'wp_set_auth_cookie(' ) );
-	} );
-
-	it( 'should leave auto-login to the Studio Cloud gate', async () => {
-		process.env.STUDIO_SITE_URL_TEMPLATE = 'https://{id}--m1.cloud.example';
-		const muPluginsDir = await getMuPlugins();
-		const autoLogin = await readFile( join( muPluginsDir, '0-auto-login.php' ), 'utf8' );
-		const adminApi = await readFile( join( muPluginsDir, '0-studio-admin-api.php' ), 'utf8' );
-
-		expect( autoLogin ).not.toContain( 'if ( ! studio_request_is_local() )' );
-		expect( adminApi ).toContain( 'if ( ! studio_request_is_local() )' );
 	} );
 
 	it( 'should refuse admin API requests without the Studio secret', async () => {

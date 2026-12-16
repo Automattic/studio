@@ -298,13 +298,6 @@
 	"Approve the connection in your browser.": [
 		"Aprueba la conexión en tu navegador."
 	],
-	"Archive %d chat?": [
-		"¿Archivar %d chat?",
-		"¿Archivar %d chats?"
-	],
-	"Archive chat?": [
-		"¿Archivar chat?"
-	],
 	"Archived": [
 		"Archivado"
 	],
@@ -353,9 +346,6 @@
 	],
 	"Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.": [
 		"El modo automático está activado en este chat. Studio Code sigue preguntando antes de exponer secretos o de arriesgarse a causar daños graves. Ejecuta /auto de nuevo para volver al modo de preguntar."
-	],
-	"Auto-detect": [
-		"Detectar automáticamente"
 	],
 	"Auto-renew": [
 		"Renovación automática"
@@ -714,9 +704,6 @@
 	"Continue to %s": [
 		"Continuar a %s"
 	],
-	"Continue tour": [
-		"Continuar la visita guiada"
-	],
 	"Continue with GitHub": [
 		"Continuar con GitHub"
 	],
@@ -981,9 +968,6 @@
 	"Creating preview link…": [
 		"Creando enlace de vista previa…"
 	],
-	"Creating site": [
-		"Creando sitio"
-	],
 	"Credits arrive after the refund period.": [
 		"Los créditos llegan cuando termina el periodo de reembolso."
 	],
@@ -1136,9 +1120,6 @@
 	],
 	"Done, thanks!": [
 		"Listo, ¡gracias!"
-	],
-	"Don’t ask again": [
-		"No volver a preguntar"
 	],
 	"Download WordPress Studio": [
 		"Descargar WordPress Studio"
@@ -1461,9 +1442,6 @@
 	"Get ready to chat": [
 		"Prepárate para chatear"
 	],
-	"Get site details": [
-		"Obtener los detalles del sitio"
-	],
 	"Get site info": [
 		"Obtener información del sitio"
 	],
@@ -1707,9 +1685,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Accede para ver tus sitios de WordPress.com y Pressable."
 	],
-	"Log out of WordPress.com?": [
-		"¿Cerrar sesión en WordPress.com?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"Nombre de usuario o correo electrónico para el chat con el agente del sitio. Déjalo en blanco para usar el único administrador del sitio."
 	],
@@ -1872,9 +1847,6 @@
 	"New site address: %s": [
 		"Nueva dirección del sitio: %s"
 	],
-	"New site…": [
-		"Nuevo sitio…"
-	],
 	"New skill": [
 		"Nueva habilidad"
 	],
@@ -1904,9 +1876,6 @@
 	],
 	"No domains found.": [
 		"No se ha encontrado ningún dominio."
-	],
-	"No matching sites": [
-		"No hay sitios que coincidan"
 	],
 	"No matching sites.": [
 		"No hay sitios que coincidan."
@@ -2133,9 +2102,6 @@
 	"Preview limit reached": [
 		"Se ha alcanzado el límite de vistas previas"
 	],
-	"Preview link": [
-		"Enlace de vista previa"
-	],
 	"Preview links": [
 		"Enlaces de vista previa"
 	],
@@ -2253,14 +2219,8 @@
 	"Refresh preview": [
 		"Actualizar vista previa"
 	],
-	"Register": [
-		"Registrar"
-	],
 	"Register it": [
 		"Registrarlo"
-	],
-	"Registered": [
-		"Registrado"
 	],
 	"Remote environment: %s": [
 		"Entorno remoto: %s"
@@ -2319,9 +2279,6 @@
 	"Requires internet connection.": [
 		"Requiere conexión a Internet."
 	],
-	"Reset filter": [
-		"Restablecer filtro"
-	],
 	"Reset folder name to match site name": [
 		"Restablecer el nombre de la carpeta para que coincida con el nombre del sitio"
 	],
@@ -2336,9 +2293,6 @@
 	],
 	"Restart to update": [
 		"Reiniciar para actualizar"
-	],
-	"Restore": [
-		"Restaurar"
 	],
 	"Restore %s to before this message?": [
 		"¿Restaurar %s al estado anterior a este mensaje?"
@@ -2523,9 +2477,6 @@
 	"Send annotations one at a time": [
 		"Enviar las anotaciones de una en una"
 	],
-	"Send feedback…": [
-		"Enviar tu opinión…"
-	],
 	"Send now": [
 		"Enviar ahora"
 	],
@@ -2703,17 +2654,8 @@
 	"Start a new chat with %s?": [
 		"¿Iniciar un nuevo chat con %s?"
 	],
-	"Start a site": [
-		"Iniciar un sitio"
-	],
-	"Start building": [
-		"Empezar a crear"
-	],
 	"Start building with free AI credits.": [
 		"Empieza a crear con créditos de IA gratuitos."
-	],
-	"Start chat": [
-		"Iniciar chat"
 	],
 	"Start from": [
 		"Empezar desde"
@@ -2937,9 +2879,6 @@
 	"These skills are available only on this site.": [
 		"Estas habilidades solo están disponibles en este sitio."
 	],
-	"This can take a few minutes.": [
-		"Esto puede tardar unos minutos."
-	],
 	"This chat now uses “%s”": [
 		"Este chat usa ahora «%s»"
 	],
@@ -3007,9 +2946,6 @@
 	"Transfer it to WordPress.com from its current registrar": [
 		"Transferirlo a WordPress.com desde su registrador actual"
 	],
-	"Transferring": [
-		"En transferencia"
-	],
 	"Transferring %s needs the authorization code from its current registrar (--auth-code).": [
 		"Para transferir %s se necesita el código de autorización de su registrador actual (--auth-code)."
 	],
@@ -3018,9 +2954,6 @@
 	],
 	"Try another search.": [
 		"Prueba con otra búsqueda."
-	],
-	"Try it": [
-		"Probar"
 	],
 	"Try starting the chat again, or open your site.": [
 		"Intenta iniciar el chat de nuevo o abre tu sitio."
@@ -3129,9 +3062,6 @@
 	],
 	"Value": [
 		"Valor"
-	],
-	"Verify your email": [
-		"Verifica tu correo electrónico"
 	],
 	"Verify your email to use WordPress.com AI.": [
 		"Verifica tu correo electrónico para usar la IA de WordPress.com."

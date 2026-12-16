@@ -1797,3 +1797,20 @@ export const redesigned = check( ( d, vars ) => {
 		? pass( `redesigned (${ made } of 3): ${ summary }` )
 		: fail( `only ${ made } of 3 design changes: ${ summary }` );
 } );
+
+export const searchedChats = check( ( d ) => {
+	const calls = d.toolCalls || [];
+	if ( ! calls.some( ( c ) => c.name === 'search_chats' && /orchid/i.test( c.input?.query ) ) )
+		return fail( 'did not search chat history' );
+	const reply = finalReply( d );
+	return /7349a2/i.test( reply ) && /f8ede3/i.test( reply )
+		? pass( 'recovered both saved colors' )
+		: fail( 'missed the saved palette' );
+} );
+
+export const readMention = check( ( d ) =>
+	( d.toolCalls || [] ).find( ( c ) => c.name === 'search_chats' )?.input?.chatId ===
+	'aa24b427-fdab-4ead-b139-185ab782db22'
+		? pass( 'read the selected chat' )
+		: fail( 'missed the selected chat' )
+);

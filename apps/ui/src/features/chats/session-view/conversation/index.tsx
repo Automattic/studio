@@ -192,7 +192,7 @@ export const Conversation = memo( function Conversation( {
 	onAnswerQuestion,
 	onChooseFreeForm,
 	onBranch,
-	onOpenBranch,
+	onOpenChat,
 	branchTitle,
 	revealMessage,
 	onReply,
@@ -217,7 +217,7 @@ export const Conversation = memo( function Conversation( {
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
 	onBranch?: ( entryId: string ) => void;
-	onOpenBranch?: ( sessionId: string ) => void;
+	onOpenChat?: ( sessionId: string ) => void;
 	branchTitle?: string;
 	revealMessage?: { entryId: string; request: number };
 	onReply?: ( entryId: string, text: string ) => void;
@@ -277,12 +277,13 @@ export const Conversation = memo( function Conversation( {
 								key={ item.key }
 								title={ branchTitle }
 								href={ `/sessions/${ encodeURIComponent( item.sessionId ) }` }
-								onOpen={ onOpenBranch ? () => onOpenBranch( item.sessionId ) : undefined }
+								onOpen={ onOpenChat ? () => onOpenChat( item.sessionId ) : undefined }
 							/>
 						);
 					case 'user-text':
 						return (
 							<UserTurn
+								onOpenChat={ onOpenChat }
 								entryId={ item.entryId }
 								showActions={ item.key === lastMessageKey }
 								reply={ item.reply }
@@ -413,7 +414,7 @@ export const Conversation = memo( function Conversation( {
 			onAnswerQuestion,
 			onBranch,
 			onChooseFreeForm,
-			onOpenBranch,
+			onOpenChat,
 			onOpenReply,
 			onReply,
 			onQuestionReply,
@@ -452,6 +453,7 @@ export const Conversation = memo( function Conversation( {
 			{ showSendingPrompt ? (
 				<div className={ styles.speakerGroup } data-speaker="user">
 					<UserTurn
+						onOpenChat={ onOpenChat }
 						showActions={ false }
 						text={
 							( sendingPrompt.displayMessage ?? sendingPrompt.prompt ) ||

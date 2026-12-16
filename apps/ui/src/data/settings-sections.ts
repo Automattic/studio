@@ -744,7 +744,7 @@ function getSiteSections(): Section[] {
 }
 
 // Sections and settings for the apps, folders and network of the computer the app runs on, which
-// a Studio running elsewhere (Studio Cloud) doesn't have.
+// a Studio running elsewhere doesn't have.
 const LOCAL_MACHINE_IDS = new Set( [
 	'code-editor',
 	'browser',

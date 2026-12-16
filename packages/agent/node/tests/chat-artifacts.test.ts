@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm } from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { withDesignSystemPreview } from '@studio/agent/node/chat-artifacts';
+import { withDesignSystemPreview } from '@studio/agent/node/design-system-preview';
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { createFakeHost } from './fake-host';
 import type { AgentToolResult } from '@earendil-works/pi-agent-core';

@@ -181,9 +181,6 @@
 	"Across all sites": [
 		"Su tutti i siti"
 	],
-	"Activate": [
-		"Attiva"
-	],
 	"Activate all plugins": [
 		"Attiva tutti i plugin"
 	],
@@ -303,13 +300,6 @@
 	],
 	"Approve the connection in your browser.": [
 		"Approva la connessione nel browser."
-	],
-	"Archive %d chat?": [
-		"Archiviare %d chat?",
-		"Archiviare %d chat?"
-	],
-	"Archive chat?": [
-		"Archiviare la chat?"
 	],
 	"Archived chat": [
 		"Chat archiviata",
@@ -685,9 +675,6 @@
 	"Continue to checkout": [
 		"Procedi al pagamento"
 	],
-	"Continue tour": [
-		"Continua il tour"
-	],
 	"Continue with GitHub": [
 		"Continua con GitHub"
 	],
@@ -696,9 +683,6 @@
 	],
 	"Copy from": [
 		"Copia da"
-	],
-	"Copy invite link": [
-		"Copia il link di invito"
 	],
 	"Cotton Tail": [
 		"Cotton Tail"
@@ -945,9 +929,6 @@
 	],
 	"Creating local site": [
 		"Creazione del sito locale"
-	],
-	"Creating site": [
-		"Creazione del sito"
 	],
 	"Credits arrive after the refund period.": [
 		"I crediti arrivano al termine del periodo di rimborso."
@@ -1417,9 +1398,6 @@
 	"Get ready to chat": [
 		"Preparati a chattare"
 	],
-	"Get site details": [
-		"Ottieni i dettagli del sito"
-	],
 	"Get site info": [
 		"Ottieni informazioni sul sito"
 	],
@@ -1434,9 +1412,6 @@
 	],
 	"Give the ID of a checkpoint, or --all": [
 		"Indica l'ID di un checkpoint oppure --all"
-	],
-	"Go to": [
-		"Vai a"
 	],
 	"Google Gemini API key": [
 		"Chiave API di Google Gemini"
@@ -1678,9 +1653,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Accedi per vedere i tuoi siti WordPress.com e Pressable."
 	],
-	"Log out of WordPress.com?": [
-		"Uscire da WordPress.com?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"Nome utente o e-mail per la chat con l'agente del sito. Lascia vuoto per usare l'unico amministratore del sito."
 	],
@@ -1798,9 +1770,6 @@
 	"Multiple sites can now stay expanded.": [
 		"Ora più siti possono restare espansi."
 	],
-	"Name (optional)": [
-		"Nome (facoltativo)"
-	],
 	"Name of the checkpoint": [
 		"Nome del checkpoint"
 	],
@@ -1863,9 +1832,6 @@
 	],
 	"No domains found.": [
 		"Nessun dominio trovato."
-	],
-	"No matching sites": [
-		"Nessun sito corrispondente"
 	],
 	"No matching sites.": [
 		"Nessun sito corrispondente."
@@ -2083,9 +2049,6 @@
 	"Preview is missing your theme edits": [
 		"Nell'anteprima mancano le tue modifiche al tema"
 	],
-	"Preview link": [
-		"Link dell'anteprima"
-	],
 	"Preview link is not available yet. Please try again.": [
 		"Il link di anteprima non è ancora disponibile. Riprova."
 	],
@@ -2224,9 +2187,6 @@
 	"Refresh preview": [
 		"Aggiorna anteprima"
 	],
-	"Register": [
-		"Registra"
-	],
 	"Register it": [
 		"Registralo"
 	],
@@ -2305,9 +2265,6 @@
 	"Report an issue on GitHub": [
 		"Segnala un problema su GitHub"
 	],
-	"Reset filter": [
-		"Reimposta filtro"
-	],
 	"Reset folder name to match site name": [
 		"Reimposta il nome della cartella in base al nome del sito"
 	],
@@ -2316,9 +2273,6 @@
 	],
 	"Restart to update": [
 		"Riavvia per aggiornare"
-	],
-	"Restore": [
-		"Ripristina"
 	],
 	"Restore %s to before this message?": [
 		"Ripristinare %s a prima di questo messaggio?"
@@ -2510,9 +2464,6 @@
 	"Send annotations together": [
 		"Invia le annotazioni insieme"
 	],
-	"Send feedback…": [
-		"Invia il feedback…"
-	],
 	"Send now": [
 		"Invia ora"
 	],
@@ -2630,9 +2581,6 @@
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"Il sito %1$s richiede l'abilitazione delle funzionalità di hosting. Visita https://my.wordpress.com/sites/%2$s?activate-hosting=true per attivarle, quindi riprova."
 	],
-	"Site address": [
-		"Indirizzo del sito"
-	],
 	"Site agent": [
 		"Agente del sito"
 	],
@@ -2705,12 +2653,6 @@
 	"Start a new chat with %s?": [
 		"Avviare una nuova chat con %s?"
 	],
-	"Start a site": [
-		"Avvia un sito"
-	],
-	"Start building": [
-		"Inizia a creare"
-	],
 	"Start building with free AI credits.": [
 		"Inizia a creare con crediti IA gratuiti."
 	],
@@ -2746,9 +2688,6 @@
 	],
 	"Stop a site to start another.": [
 		"Arresta un sito per avviarne un altro."
-	],
-	"Storage": [
-		"Spazio di archiviazione"
 	],
 	"Studio": [
 		"Studio"
@@ -2981,9 +2920,6 @@
 	],
 	"This site is no longer available in WordPress Studio.": [
 		"Questo sito non è più disponibile in WordPress Studio."
-	],
-	"This site is no longer available.": [
-		"Questo sito non è più disponibile."
 	],
 	"This site is not eligible for hosting features.": [
 		"Questo sito non è idoneo alle funzionalità di hosting."
@@ -3241,9 +3177,6 @@
 	"WordPress folder": [
 		"Cartella WordPress"
 	],
-	"WordPress multisite": [
-		"WordPress multisito"
-	],
 	"WordPress set up": [
 		"WordPress configurato"
 	],
@@ -3285,9 +3218,6 @@
 	],
 	"Work on development site": [
 		"Lavora sul sito di sviluppo"
-	],
-	"Work on live site": [
-		"Lavora sul sito live"
 	],
 	"Work on staging site": [
 		"Lavora sul sito di staging"

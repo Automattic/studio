@@ -132,9 +132,6 @@
 	"Activate all plugins": [
 		"Activer toutes les extensions"
 	],
-	"Activate hosting features": [
-		"Activer les fonctionnalités d’hébergement"
-	],
 	"Activate hosting features for %s?": [
 		"Activer les fonctionnalités d’hébergement pour %s ?"
 	],
@@ -254,13 +251,6 @@
 	],
 	"Approve the connection in your browser.": [
 		"Approuvez la connexion dans votre navigateur."
-	],
-	"Archive %d chat?": [
-		"Archiver %d discussion ?",
-		"Archiver %d discussions ?"
-	],
-	"Archive chat?": [
-		"Archiver la discussion ?"
 	],
 	"Ask for available names, then purchase on WordPress.com.": [
 		"Demandez les noms disponibles, puis achetez sur WordPress.com."
@@ -402,9 +392,6 @@
 	],
 	"Change defaults…": [
 		"Modifier les valeurs par défaut…"
-	],
-	"Change domain": [
-		"Modifier le domaine"
 	],
 	"Change port…": [
 		"Changer de port…"
@@ -626,9 +613,6 @@
 	"Continue to Grok Build": [
 		"Continuer vers Grok Build"
 	],
-	"Continue tour": [
-		"Poursuivre la visite guidée"
-	],
 	"Continue with GitHub": [
 		"Continuer avec GitHub"
 	],
@@ -637,9 +621,6 @@
 	],
 	"Copy from": [
 		"Copier depuis"
-	],
-	"Copy invite link": [
-		"Copier le lien d’invitation"
 	],
 	"Copy links": [
 		"Copier les liens"
@@ -880,9 +861,6 @@
 	],
 	"Creating preview link…": [
 		"Création du lien de prévisualisation…"
-	],
-	"Creating site": [
-		"Création du site"
 	],
 	"Credits arrive after the refund period.": [
 		"Les crédits sont versés après la période de remboursement."
@@ -1316,9 +1294,6 @@
 	"Give the ID of a checkpoint, or --all": [
 		"Indiquez l’ID d’un point de restauration, ou --all"
 	],
-	"Go to": [
-		"Aller à"
-	],
 	"Google Gemini API key": [
 		"Clé API Google Gemini"
 	],
@@ -1496,9 +1471,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Connectez-vous pour voir vos sites WordPress.com et Pressable."
 	],
-	"Log out of WordPress.com?": [
-		"Se déconnecter de WordPress.com ?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"Identifiant ou adresse e-mail pour la discussion avec l’agent du site. Laissez vide pour utiliser l’unique administrateur du site."
 	],
@@ -1673,9 +1645,6 @@
 	"No domains found.": [
 		"Aucun domaine trouvé."
 	],
-	"No matching sites": [
-		"Aucun site correspondant"
-	],
 	"No models found.": [
 		"Aucun modèle trouvé."
 	],
@@ -1696,9 +1665,6 @@
 	],
 	"Not available": [
 		"Non disponible"
-	],
-	"Note": [
-		"Remarque"
 	],
 	"Nothing found.": [
 		"Aucun résultat."
@@ -1871,9 +1837,6 @@
 	"Preview is missing your theme edits": [
 		"L’aperçu n’inclut pas vos modifications du thème"
 	],
-	"Preview link": [
-		"Lien de prévisualisation"
-	],
 	"Preview link is not available yet. Please try again.": [
 		"Le lien de prévisualisation n’est pas encore disponible. Veuillez réessayer."
 	],
@@ -1958,9 +1921,6 @@
 	"Push a site": [
 		"Envoyer un site"
 	],
-	"Queued": [
-		"En file d’attente"
-	],
 	"Queued message %d": [
 		"Message en file d’attente %d"
 	],
@@ -1981,9 +1941,6 @@
 	],
 	"Refresh preview": [
 		"Actualiser l’aperçu"
-	],
-	"Register": [
-		"Enregistrer"
 	],
 	"Register it": [
 		"L’enregistrer"
@@ -2056,9 +2013,6 @@
 	],
 	"Reset the theme, accent color, intensity, and contrast.": [
 		"Réinitialisez le thème, la couleur d’accentuation, l’intensité et le contraste."
-	],
-	"Restart": [
-		"Redémarrer"
 	],
 	"Restart to update": [
 		"Redémarrer pour mettre à jour"
@@ -2240,9 +2194,6 @@
 	"Send annotations one at a time": [
 		"Envoyer les annotations une par une"
 	],
-	"Send feedback…": [
-		"Envoyer un commentaire…"
-	],
 	"Send now": [
 		"Envoyer maintenant"
 	],
@@ -2266,9 +2217,6 @@
 	],
 	"Share ideas or report bugs.": [
 		"Partagez des idées ou signalez des bugs."
-	],
-	"Share on X": [
-		"Partager sur X"
 	],
 	"Share usage data": [
 		"Partager les données d’utilisation"
@@ -2345,9 +2293,6 @@
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"Le site %1$s nécessite l’activation des fonctionnalités d’hébergement. Veuillez consulter https://my.wordpress.com/sites/%2$s?activate-hosting=true pour les activer, puis réessayer."
 	],
-	"Site address": [
-		"Adresse du site"
-	],
 	"Site agent": [
 		"Agent du site"
 	],
@@ -2410,15 +2355,6 @@
 	],
 	"Spacefast sign-in was declined.": [
 		"La connexion à Spacefast a été refusée."
-	],
-	"Start a site": [
-		"Démarrer un site"
-	],
-	"Start building": [
-		"Commencer à créer"
-	],
-	"Start chat": [
-		"Démarrer la discussion"
 	],
 	"Start from scratch": [
 		"Partir de zéro"
@@ -2645,9 +2581,6 @@
 	"This backup will replace the site’s files and database.": [
 		"Cette sauvegarde remplacera les fichiers et la base de données du site."
 	],
-	"This can take a few minutes.": [
-		"Cela peut prendre quelques minutes."
-	],
 	"This chat now uses “%s”": [
 		"Cette discussion utilise désormais « %s »"
 	],
@@ -2705,9 +2638,6 @@
 	],
 	"Transfer it to WordPress.com from its current registrar": [
 		"Le transférer vers WordPress.com depuis son bureau d’enregistrement actuel"
-	],
-	"Transferring": [
-		"Transfert en cours"
 	],
 	"Transferring %s needs the authorization code from its current registrar (--auth-code).": [
 		"Le transfert de %s nécessite le code d’autorisation fourni par son bureau d’enregistrement actuel (--auth-code)."
@@ -2838,9 +2768,6 @@
 	"Value": [
 		"Valeur"
 	],
-	"Verify your email": [
-		"Vérifiez votre adresse e-mail"
-	],
 	"Verify your email to use WordPress.com AI.": [
 		"Vérifiez votre adresse e-mail pour utiliser l’IA de WordPress.com."
 	],
@@ -2920,12 +2847,6 @@
 	"WordPress folder": [
 		"Dossier WordPress"
 	],
-	"WordPress multisite": [
-		"WordPress multisite"
-	],
-	"WordPress user": [
-		"Utilisateur WordPress"
-	],
 	"WordPress.com AI access": [
 		"Accès à l’IA WordPress.com"
 	],
@@ -2961,9 +2882,6 @@
 	],
 	"Work on development site": [
 		"Travailler sur le site de développement"
-	],
-	"Work on live site": [
-		"Travailler sur le site en ligne"
 	],
 	"Work on staging site": [
 		"Travailler sur le site de préproduction"

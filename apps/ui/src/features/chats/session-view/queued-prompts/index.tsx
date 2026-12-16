@@ -1,3 +1,4 @@
+import { displayChatMentions } from '@/lib/chat-mention';
 import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
 import {
 	AttachmentChip,
@@ -48,7 +49,7 @@ function getQueuedPromptLabel( item: QueuedPrompt ) {
 		if ( comments.size ) return Array.from( comments.values() ).join( ' · ' );
 	}
 	return (
-		( item.displayMessage ?? item.prompt ) ||
+		displayChatMentions( item.displayMessage ?? item.prompt ) ||
 		[ ...( item.images ?? [] ), ...( item.files ?? [] ) ]
 			.map( ( file ) => file.name )
 			.join( ', ' ) ||

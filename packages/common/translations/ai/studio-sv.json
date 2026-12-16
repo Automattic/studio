@@ -210,9 +210,6 @@
 	"Activate all plugins": [
 		"Aktivera alla tillägg"
 	],
-	"Activate hosting features": [
-		"Aktivera webbhotellsfunktioner"
-	],
 	"Activate hosting features for %s?": [
 		"Aktivera webbhotellsfunktioner för %s?"
 	],
@@ -320,13 +317,6 @@
 	],
 	"Approve the connection in your browser.": [
 		"Godkänn anslutningen i din webbläsare."
-	],
-	"Archive %d chat?": [
-		"Arkivera %d chatt?",
-		"Arkivera %d chattar?"
-	],
-	"Archive chat?": [
-		"Arkivera chatt?"
 	],
 	"Archived": [
 		"Arkiverad"
@@ -764,9 +754,6 @@
 	"Continue to Grok Build": [
 		"Fortsätt till Grok Build"
 	],
-	"Continue tour": [
-		"Fortsätt rundturen"
-	],
 	"Continue with GitHub": [
 		"Fortsätt med GitHub"
 	],
@@ -934,9 +921,6 @@
 	],
 	"Creating preview link…": [
 		"Skapar förhandsgranskningslänk …"
-	],
-	"Creating site": [
-		"Skapar webbplats"
 	],
 	"Credits arrive after the refund period.": [
 		"Krediterna kommer efter återbetalningsperioden."
@@ -1385,9 +1369,6 @@
 	"Get ready to chat": [
 		"Gör dig redo att chatta"
 	],
-	"Get site details": [
-		"Hämta webbplatsinformation"
-	],
 	"Giant Steps": [
 		"Giant Steps"
 	],
@@ -1655,9 +1636,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Logga in för att se dina WordPress.com- och Pressable-webbplatser."
 	],
-	"Log out of WordPress.com?": [
-		"Logga ut från WordPress.com?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"Användarnamn eller e-postadress för chatt med webbplatsagenten. Lämna tomt för att använda webbplatsens enda administratör."
 	],
@@ -1817,9 +1795,6 @@
 	"New site address: %s": [
 		"Ny webbplatsadress: %s"
 	],
-	"New site…": [
-		"Ny webbplats …"
-	],
 	"New skill": [
 		"Ny färdighet"
 	],
@@ -1853,9 +1828,6 @@
 	"No local server answered at %s. Check the address, and that your server is running.": [
 		"Ingen lokal server svarade på %s. Kontrollera adressen och att din server körs."
 	],
-	"No matching sites": [
-		"Inga matchande webbplatser"
-	],
 	"No matching sites.": [
 		"Inga matchande webbplatser."
 	],
@@ -1885,9 +1857,6 @@
 	],
 	"Not available": [
 		"Inte tillgänglig"
-	],
-	"Note": [
-		"Anmärkning"
 	],
 	"Nothing found.": [
 		"Inget hittades."
@@ -2093,9 +2062,6 @@
 	"Preview limit reached": [
 		"Gränsen för förhandsgranskningar har nåtts"
 	],
-	"Preview link": [
-		"Förhandsgranskningslänk"
-	],
 	"Preview links": [
 		"Förhandsgranskningslänkar"
 	],
@@ -2200,9 +2166,6 @@
 	],
 	"Push site": [
 		"Överför webbplats"
-	],
-	"Queued": [
-		"Köat"
 	],
 	"Queued message %d": [
 		"Köat meddelande %d"
@@ -2511,9 +2474,6 @@
 	"Send annotations together": [
 		"Skicka anteckningar tillsammans"
 	],
-	"Send feedback…": [
-		"Skicka feedback …"
-	],
 	"Send now": [
 		"Skicka nu"
 	],
@@ -2615,9 +2575,6 @@
 	],
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"Webbplatsen %1$s kräver att webbhotellsfunktioner är aktiverade. Gå till https://my.wordpress.com/sites/%2$s?activate-hosting=true för att aktivera dem och försök sedan igen."
-	],
-	"Site address": [
-		"Webbplatsadress"
 	],
 	"Site agent": [
 		"Webbplatsagent"
@@ -2735,9 +2692,6 @@
 	],
 	"Stop annotating. Your notes will be kept.": [
 		"Sluta anteckna. Dina anteckningar sparas."
-	],
-	"Storage": [
-		"Lagring"
 	],
 	"Studio": [
 		"Studio"
@@ -2931,9 +2885,6 @@
 	"This Grok account has no credits left. Add credits or get SuperGrok on grok.com.": [
 		"Det här Grok-kontot har inga krediter kvar. Lägg till krediter eller skaffa SuperGrok på grok.com."
 	],
-	"This can take a few minutes.": [
-		"Det kan ta några minuter."
-	],
 	"This chat now uses “%s”": [
 		"Den här chatten använder nu ”%s”"
 	],
@@ -2952,9 +2903,6 @@
 	],
 	"This site is no longer available": [
 		"Den här webbplatsen är inte längre tillgänglig"
-	],
-	"This site is no longer available.": [
-		"Den här webbplatsen är inte längre tillgänglig."
 	],
 	"This site is not eligible for hosting features.": [
 		"Den här webbplatsen är inte berättigad till webbhotellsfunktioner."
@@ -2989,9 +2937,6 @@
 	"Top up your credits": [
 		"Fyll på dina krediter"
 	],
-	"Transfer": [
-		"Flytta"
-	],
 	"Transfer it to WordPress.com from its current registrar": [
 		"Flytta den till WordPress.com från dess nuvarande registrar"
 	],
@@ -3006,9 +2951,6 @@
 	],
 	"Try another search.": [
 		"Prova en annan sökning."
-	],
-	"Try it": [
-		"Prova"
 	],
 	"Turn it off at any time with `studio telemetry off`.": [
 		"Du kan stänga av det när som helst med `studio telemetry off`."
@@ -3162,9 +3104,6 @@
 	],
 	"Value": [
 		"Värde"
-	],
-	"Verify your email": [
-		"Verifiera din e-postadress"
 	],
 	"Verify your email to use WordPress.com AI.": [
 		"Verifiera din e-postadress för att använda WordPress.com AI."

@@ -185,6 +185,17 @@ it( 'brings back a saved queue paused, without the messages already sent', async
 	);
 } );
 
+it( 'shows readable chat references while queued', async () => {
+	const { connector, input } = await setupQueue();
+	emitRun( connector, { type: 'run.started', timestamp: new Date().toISOString() } );
+	setComposerText( input, 'Use @[Homepage colors](chat:previous)' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
+	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+	expect( within( queue ).getByText( 'Use @Homepage colors' ) ).toHaveAttribute(
+		'title',
+		'Use @Homepage colors'
+	);
+} );
 it( 'leaves the question open when queueing behind another message', async () => {
 	const { connector, input } = await setupQueue();
 	const timestamp = new Date().toISOString();

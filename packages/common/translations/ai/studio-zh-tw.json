@@ -140,9 +140,6 @@
 	"Activate all plugins": [
 		"啟用所有外掛程式"
 	],
-	"Activate hosting features": [
-		"啟用主機服務功能"
-	],
 	"Activate hosting features for %s?": [
 		"要為 %s 啟用主機服務功能嗎？"
 	],
@@ -247,12 +244,6 @@
 	],
 	"Approve for me": [
 		"替我核准"
-	],
-	"Archive %d chat?": [
-		"要封存 %d 個聊天嗎？"
-	],
-	"Archive chat?": [
-		"要封存聊天嗎？"
 	],
 	"Ask for approval": [
 		"要求核准"
@@ -842,9 +833,6 @@
 	"Creating local site": [
 		"正在建立本機網站"
 	],
-	"Creating site": [
-		"正在建立網站"
-	],
 	"Credit balance unavailable.": [
 		"無法取得點數餘額。"
 	],
@@ -979,9 +967,6 @@
 	],
 	"Done, thanks!": [
 		"完成，謝謝！"
-	],
-	"Don’t ask again": [
-		"不要再詢問"
 	],
 	"Download WordPress Studio": [
 		"下載 WordPress Studio"
@@ -1220,9 +1205,6 @@
 	"Files could not be loaded.": [
 		"無法載入檔案。"
 	],
-	"Filter by": [
-		"篩選依據"
-	],
 	"Filter sites": [
 		"篩選網站"
 	],
@@ -1285,9 +1267,6 @@
 	],
 	"Get free starter AI credits.": [
 		"取得免費的入門 AI 點數。"
-	],
-	"Get site details": [
-		"取得網站詳細資料"
 	],
 	"Get site info": [
 		"取得網站資訊"
@@ -1369,9 +1348,6 @@
 	],
 	"How many domains to suggest": [
 		"要建議的網域數量"
-	],
-	"ID": [
-		"ID"
 	],
 	"ID of the checkpoint, as `studio checkpoint list` shows it": [
 		"檢查點的 ID (即 `studio checkpoint list` 顯示的 ID)"
@@ -1520,9 +1496,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"登入即可查看你的 WordPress.com 和 Pressable 網站。"
 	],
-	"Log out of WordPress.com?": [
-		"要登出 WordPress.com 嗎？"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"用於網站代理程式聊天的登入名稱或電子郵件地址。保留空白則會使用網站唯一的管理員。"
 	],
@@ -1658,9 +1631,6 @@
 	"Newest created": [
 		"最新建立"
 	],
-	"No": [
-		"否"
-	],
 	"No WordPress.com AI credits left": [
 		"沒有剩餘的 WordPress.com AI 點數"
 	],
@@ -1679,9 +1649,6 @@
 	"No domains found.": [
 		"找不到任何網域。"
 	],
-	"No matching sites": [
-		"沒有相符的網站"
-	],
 	"No models found.": [
 		"找不到模型。"
 	],
@@ -1694,14 +1661,8 @@
 	"Not answered": [
 		"未回答"
 	],
-	"Not available": [
-		"無法使用"
-	],
 	"Note": [
 		"備註"
-	],
-	"Nothing found.": [
-		"找不到任何內容。"
 	],
 	"Off": [
 		"關閉"
@@ -1792,9 +1753,6 @@
 	],
 	"Opens at %s.": [
 		"開啟位址：%s。"
-	],
-	"Options": [
-		"可用方式"
 	],
 	"Options for %s": [
 		"%s 的選項"
@@ -1918,9 +1876,6 @@
 	],
 	"Price: %s.": [
 		"價格：%s。"
-	],
-	"Primary": [
-		"主要網域"
 	],
 	"Private sites and preview links": [
 		"私人網站和預覽連結"
@@ -2083,9 +2038,6 @@
 	],
 	"Resize viewport: %s": [
 		"調整檢視區大小：%s"
-	],
-	"Restart": [
-		"重新啟動"
 	],
 	"Restart to update": [
 		"重新啟動以更新"
@@ -2258,9 +2210,6 @@
 	"Send annotations one at a time": [
 		"逐一傳送註解"
 	],
-	"Send feedback…": [
-		"傳送意見回饋…"
-	],
 	"Send now": [
 		"立即傳送"
 	],
@@ -2284,9 +2233,6 @@
 	],
 	"Share ideas or report bugs.": [
 		"分享想法或回報錯誤。"
-	],
-	"Share on X": [
-		"在 X 上分享"
 	],
 	"Share usage data": [
 		"分享使用資料"
@@ -2341,9 +2287,6 @@
 	],
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"網站 %1$s 需要啟用主機服務功能。 請造訪 https://my.wordpress.com/sites/%2$s?activate-hosting=true 以啟用這些功能，然後再試一次。"
-	],
-	"Site address": [
-		"網站位址"
 	],
 	"Site agent": [
 		"網站代理程式"
@@ -2411,9 +2354,6 @@
 	"Source is a temporary preview site.": [
 		"來源是暫時的預覽網站。"
 	],
-	"Start a site": [
-		"啟動網站"
-	],
 	"Start building": [
 		"開始建置"
 	],
@@ -2446,9 +2386,6 @@
 	],
 	"Storage": [
 		"儲存空間"
-	],
-	"Studio": [
-		"Studio"
 	],
 	"Studio can’t reach %s over SSH. A WordPress.com site needs a plan with hosting features, activated in its settings.": [
 		"Studio 無法透過 SSH 連線至 %s。WordPress.com 網站需要使用包含主機服務功能的方案，並在網站設定中啟用這些功能。"
@@ -2594,9 +2531,6 @@
 	"This site is no longer available": [
 		"此網站已無法使用"
 	],
-	"This site is no longer available.": [
-		"此網站已無法使用。"
-	],
 	"This site is not eligible for hosting features.": [
 		"此網站不符合使用主機服務功能的資格。"
 	],
@@ -2635,9 +2569,6 @@
 	],
 	"Transferring %s needs the authorization code from its registrar.": [
 		"轉移 %s 需要其註冊商提供的授權碼。"
-	],
-	"Try it": [
-		"試試看"
 	],
 	"Try starting the chat again, or open your site.": [
 		"請嘗試重新開始聊天，或開啟你的網站。"
@@ -2744,12 +2675,6 @@
 	"Validate blocks": [
 		"驗證區塊"
 	],
-	"Value": [
-		"值"
-	],
-	"Verify your email": [
-		"驗證你的電子郵件地址"
-	],
 	"Verify your email to use WordPress.com AI.": [
 		"請驗證你的電子郵件地址，以使用 WordPress.com AI。"
 	],
@@ -2818,9 +2743,6 @@
 	],
 	"WordPress folder": [
 		"WordPress 資料夾"
-	],
-	"WordPress multisite": [
-		"WordPress 多站台"
 	],
 	"WordPress user": [
 		"WordPress 使用者"

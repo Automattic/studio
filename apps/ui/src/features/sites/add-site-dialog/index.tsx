@@ -81,9 +81,9 @@ type View =
 	| { name: 'connect'; ssh?: true; resolved?: ProviderSites[ SitesProviderId ] }
 	| { name: 'import' };
 
-function getInitialView( section: AddSiteSection ): View {
+function getInitialView( section: AddSiteSection, local: boolean ): View {
 	if ( section === 'blank' ) return { name: 'setup' };
-	if ( section === 'upload' || section === 'import' ) return { name: 'import' };
+	if ( local && ( section === 'upload' || section === 'import' ) ) return { name: 'import' };
 	return { name: section === 'connect' ? 'connect' : 'gallery' };
 }
 
@@ -108,6 +108,7 @@ const getFinalFocus = () =>
  */
 export function AddSiteDialog() {
 	const connector = useConnector();
+	const local = connector.capabilities.localMachine;
 	const canUseSsh = useSitesProviders( 'pull' ).includes( 'ssh' );
 	const { data: sites } = useSites();
 	const { generateProposedPath } = usePathValidator( sites, true );
@@ -123,7 +124,10 @@ export function AddSiteDialog() {
 	const { data: tourProgress } = useTourProgress();
 	const [ openedWith, setOpenedWith ] = useState( addSite );
 	const [ chosenView, replaceView ] = useState< View | null >( null );
-	const initialView = useMemo( () => getInitialView( addSite ?? 'create' ), [ addSite ] );
+	const initialView = useMemo(
+		() => getInitialView( addSite ?? 'create', local ),
+		[ addSite, local ]
+	);
 	const view = chosenView ?? initialView;
 	const hasSidebar = view.name === 'gallery' || view.name === 'connect' || view.name === 'import';
 	const tourGallery = useSyncExternalStore(
@@ -309,7 +313,7 @@ export function AddSiteDialog() {
 		pendingBackupSlot.clear( pendingBackup );
 	}, [ addSite, pendingBackup, progress, selectBackup ] );
 	const upload = useBlueprintUpload( {
-		enabled: !! addSite && ! settings && ! progress,
+		enabled: local && !! addSite && ! settings && ! progress,
 		onSelect: selectBlueprint,
 		onValidityChange: setIsBlueprintValid,
 		onBackup: selectBackup,
@@ -417,7 +421,7 @@ export function AddSiteDialog() {
 		[ connector, handleFolder, handleSiteFile, progress ]
 	);
 	const isDragging = useFileDrop(
-		addSite && ! settings ? dropTarget : null,
+		local && addSite && ! settings ? dropTarget : null,
 		onFiles,
 		canDropSiteFiles
 	);
@@ -583,7 +587,7 @@ export function AddSiteDialog() {
 	const navItems = [
 		{ value: 'create', label: __( 'New' ), icon: <PlusIcon /> },
 		{ value: 'connect', label: __( 'Existing site' ), icon: <CloudIcon /> },
-		{ value: 'import', label: __( 'Import' ), icon: <DownloadIcon /> },
+		...( local ? [ { value: 'import', label: __( 'Import' ), icon: <DownloadIcon /> } ] : [] ),
 	];
 
 	const selectSection = ( value: string ) => {

@@ -577,12 +577,13 @@ describe( 'Add site flow', () => {
 		expect( screen.queryByRole( 'button', { name: 'Work locally' } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'omits Live and SSH from Add Site on devices without local access', async () => {
+	it( 'omits Import, Live and SSH from Add Site on devices without local access', async () => {
 		setup( { path: '/?addSite=connect', localMachine: false, remoteChats: true } );
 		expect(
 			await screen.findByRole( 'button', { name: /Remote site remote.example/ } )
 		).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Use SSH…' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'tab', { name: 'Import' } ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'tab', { name: 'Live' } ) ).not.toBeInTheDocument();
 	} );
 

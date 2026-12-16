@@ -46,12 +46,27 @@ afterEach( () => {
 } );
 
 describe( 'resizable sidebar', () => {
+	it( 'keeps the same WordPress Studio icon when the web sidebar closes or floats', async () => {
+		await setup(
+			createFakeConnector( { sites: [ makeSite() ] }, { capabilities: { localMachine: false } } )
+		);
+		const icon = () => screen.getByRole( 'img', { name: 'WordPress Studio' } );
+		const initial = icon();
+		fireEvent.click( toggle() );
+		expect( icon() ).toBe( initial );
+		resize( 800 );
+		fireEvent.click( toggle() );
+		expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).toHaveAttribute( 'data-open' );
+		expect( icon() ).toBe( initial );
+	} );
+
 	it( 'shows the native window buttons only with the dock or flyout', async () => {
 		const connector = createFakeConnector(
 			{ sites: [ makeSite() ] },
 			{ reservesTrafficLightSpace: true }
 		);
 		const { unmount } = await setup( connector );
+		expect( screen.queryByRole( 'img', { name: 'WordPress Studio' } ) ).not.toBeInTheDocument();
 		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
 		fireEvent.click( toggle() );
 		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );

@@ -367,8 +367,9 @@ export function ProvidersPanel( {
 	section: 'providers' | 'hosting';
 	spacefast: SpacefastConnectControl;
 } ) {
-	const { loopbackSignIn } = useConnector().capabilities;
-	const aiProviders = getConnectableAiProviders( loopbackSignIn );
+	const { capabilities } = useConnector();
+	const { loopbackSignIn } = capabilities;
+	const aiProviders = getConnectableAiProviders( capabilities );
 	// A provider without an account has nothing to connect here, and is always ready.
 	const hostingProviders = useSitesProviders( 'publish' ).filter(
 		( id ) =>

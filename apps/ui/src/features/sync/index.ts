@@ -4,6 +4,7 @@ export { useSyncConnectSiteListener } from './use-sync-connect-site-listener';
 export {
 	clearPublishSetupError,
 	retryPublishSetup,
+	SITE_READY_TIMEOUT_MS,
 	usePublishSetupError,
 } from './use-sync-connect-site-listener';
 

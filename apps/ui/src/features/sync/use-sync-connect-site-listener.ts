@@ -5,7 +5,7 @@ import { getProviderSites } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react';
-import { toast } from '@/data/app-messages';
+import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import {
 	accountSitesQueryKey,
@@ -13,9 +13,18 @@ import {
 	remotePublishTargetKey,
 	remoteSitesQueryKey,
 } from '@/data/queries/use-remote-sites';
+import { usePushSite } from '@/data/queries/use-sync-site';
 import type { Connector, SyncSite } from '@/data/core';
 
 type ConnectSiteEvent = Parameters< Parameters< Connector[ 'onSyncConnectSite' ] >[ 0 ] >[ 0 ];
+
+// Right after checkout, WordPress.com can leave the new site out of the
+// account's list, or list it before its hosting features are active.
+export const SITE_READY_TIMEOUT_MS = 120_000;
+const SITE_READY_POLL_MS = 5_000;
+const isSettling = ( remote: SyncSite | undefined ) =>
+	! remote || remote.syncSupport === 'needs-transfer';
+const wait = ( ms: number ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
 
 // Why the website picked at checkout couldn't be connected, per
 // local site, with the event to replay on Try again.
@@ -62,6 +71,7 @@ export function useSyncConnectSiteListener(): void {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const sites = getProviderSites( 'wpcom' );
+	const push = usePushSite();
 	// The deep link can arrive more than once for the same checkout.
 	const handled = useRef( new Set< string >() );
 
@@ -71,12 +81,19 @@ export function useSyncConnectSiteListener(): void {
 			queryFn: async () => ( await connector.listAccountSites( 'wpcom' ) ) as SyncSite[],
 			staleTime: 0,
 		} );
-	const showReady = ( studioSiteId: string, remote: SyncSite ) => {
-		queryClient.setQueryData(
-			publishTargetQueryKey( studioSiteId ),
-			remotePublishTargetKey( 'wpcom', remote.id )
-		);
-		toast.success( __( 'Your site is ready to publish' ) );
+	const findNewSite = async ( remoteSiteId: number, noticeId: string ) => {
+		const deadline = Date.now() + SITE_READY_TIMEOUT_MS;
+		for (;;) {
+			let remote: SyncSite | undefined;
+			try {
+				remote = ( await listSites() ).find( ( site ) => site.id === remoteSiteId );
+			} catch ( error ) {
+				if ( Date.now() >= deadline ) throw error;
+			}
+			if ( ! isSettling( remote ) || Date.now() >= deadline ) return remote;
+			toast.processing( __( 'Setting up your new site…' ), { id: noticeId } );
+			await wait( SITE_READY_POLL_MS );
+		}
 	};
 
 	const handleConnect = useEffectEvent( async ( event: ConnectSiteEvent ) => {
@@ -88,13 +105,12 @@ export function useSyncConnectSiteListener(): void {
 		handled.current.add( key );
 		const connectedSites = () =>
 			queryClient.getQueryData< SyncSite[] >( remoteSitesQueryKey( 'wpcom', studioSiteId ) ) ?? [];
+		const noticeId = `sync-connect-${ studioSiteId }`;
 		let connected = false;
 		try {
-			const remote = ( await listSites() ).find( ( site ) => site.id === remoteSiteId );
+			const remote = await findNewSite( remoteSiteId, noticeId );
 			if ( ! remote ) {
-				throw new Error(
-					__( 'Your new website isn’t available yet. Refresh the website list to try again.' )
-				);
+				throw new Error( __( 'WordPress.com hasn’t finished setting up your new website.' ) );
 			}
 			const issue = sites.issue?.( remote, 'push' );
 			if ( issue ) {
@@ -109,8 +125,19 @@ export function useSyncConnectSiteListener(): void {
 			await connector.connectRemoteSite( 'wpcom', studioSiteId, siteToSave );
 			connected = true;
 			setSetupFailure( studioSiteId );
+			dismissToast( noticeId );
 			if ( event.autoOpenPush ) {
-				showReady( studioSiteId, siteToSave );
+				queryClient.setQueryData(
+					publishTargetQueryKey( studioSiteId ),
+					remotePublishTargetKey( 'wpcom', remote.id )
+				);
+				// The person paid to publish: push now rather than ask again.
+				push.mutate( {
+					provider: 'wpcom',
+					siteId: studioSiteId,
+					remoteSiteId: remote.id,
+					options: { optionsToSync: [ 'all' ] },
+				} );
 			}
 			void connector.trackEvent(
 				TRACKS_EVENTS.SYNC_CONNECT,
@@ -123,9 +150,13 @@ export function useSyncConnectSiteListener(): void {
 			);
 		} catch ( error ) {
 			handled.current.delete( key );
-			setSetupFailure( studioSiteId, {
-				error: error instanceof Error ? error.message : String( error ),
-				event,
+			const message = error instanceof Error ? error.message : String( error );
+			setSetupFailure( studioSiteId, { error: message, event } );
+			toast.error( __( 'Couldn’t connect your new site' ), {
+				id: noticeId,
+				description: message,
+				durationMs: 0,
+				action: { label: __( 'Try again' ), onClick: () => retryPublishSetup( studioSiteId ) },
 			} );
 			if ( ! connected ) {
 				void connector.trackEvent(

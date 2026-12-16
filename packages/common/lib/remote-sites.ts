@@ -11,7 +11,8 @@ import type { ProviderSites, SitesProviderId } from '@studio/providers';
  * an `owner` belongs to the account that made it, so only that account's are listed.
  */
 
-// Older servers omit inSidebar and list every eligible account site in the workspace.
+// `inSidebar` says whether the user keeps an account's site in live mode. A provider without an
+// account, such as SSH, lists only the sites the user keeps and leaves it out.
 export type AccountSite< Id extends SitesProviderId = SitesProviderId > = ProviderSites[ Id ] & {
 	inSidebar?: boolean;
 };

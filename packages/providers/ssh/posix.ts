@@ -90,7 +90,7 @@ function segmentSource( segment: string ): string {
 			source += `(?!/)[${ set.replace( /[\\[\]]/g, '\\$&' ) }]`;
 			index = close;
 		} else {
-			source += char.replace( /[\\^$.*+?()[\]{}|/]/, '\\$&' );
+			source += char.replace( /[\\^$.*+?()[\]{}|/]/g, '\\$&' );
 		}
 	}
 	return source;

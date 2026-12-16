@@ -2,7 +2,11 @@ import { readSkillsForAgent } from '@studio/common/lib/global-skills';
 import { Type } from 'typebox';
 import { loadSkills } from '@studio/agent/core/skills';
 import { buildSystemPrompt } from '@studio/agent/core/system-prompt';
-import { defineTool, READ_ONLY, type AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
+import {
+	defineTool,
+	READ_ONLY,
+	type AnyStudioAgentTool,
+} from '@studio/agent/core/tools/define-tool';
 import { renderSkill, renderUserSkill, selectUserSkills } from '@studio/agent/core/tools/skill';
 import { textResult } from '@studio/agent/core/tools/utils';
 

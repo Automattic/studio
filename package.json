@@ -103,7 +103,7 @@
 		"oxlint-tsgolint": "^7.0.2008",
 		"patch-package": "^8.0.1",
 		"prettier": "npm:wp-prettier@3.0.3",
-		"semver": "^7.7.4",
+		"semver": "^7.8.6",
 		"tar": "^8.0.2",
 		"typescript": "~7.0.2",
 		"undici": "^8.3.0",

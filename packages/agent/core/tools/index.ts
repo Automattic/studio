@@ -146,9 +146,12 @@ export function bindConversationTools(
 		autoMode = false,
 		tracks,
 		userSkills,
+		chatTools = [],
 		skillTools = [],
 		...options
 	}: ConversationToolsOptions & {
+		// The tools a runtime adds for the chat itself, such as the search over the site's other chats.
+		chatTools?: StudioToolDefinition[];
 		// The tools offered with the skills, such as the one that saves a skill.
 		skillTools?: StudioToolDefinition[];
 	}
@@ -161,6 +164,7 @@ export function bindConversationTools(
 		...( onAskUser && canAskUser
 			? [ bindTool( createAskUserQuestionTool( onAskUser ), host ) ]
 			: [] ),
+		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
 		...( onAskUser
 			? [ bindTool( createConfirmActionTool( onAskUser, { autoMode, unattended } ), host ) ]
 			: [] ),

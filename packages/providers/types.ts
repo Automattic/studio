@@ -87,7 +87,7 @@ export type ConnectMethod = {
 	// What to do before connecting, in Markdown.
 	instructions?: () => string;
 	// Only a process on the user's computer can run it, such as the Desktop app, `studio ui`'s
-	// server or the CLI: Studio running elsewhere (Studio Cloud) can't reach what it checks.
+	// server or the CLI: a Studio running elsewhere can't reach what it checks.
 	hostOnly?: boolean;
 } & (
 	| // A form rendered from `input`.

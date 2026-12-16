@@ -1,6 +1,14 @@
+import toolStyles from '@/features/chats/tool-link/style.module.css';
+import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger, IconButton } from '@studio/ds';
-import { AttachmentIcon, ReplyIcon, CodeIcon, BranchIcon } from '@studio/ds/icons';
+import {
+	MessageSquareTextIcon,
+	AttachmentIcon,
+	ReplyIcon,
+	CodeIcon,
+	BranchIcon,
+} from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo, type ReactNode } from 'react';
 import { RestoreToBeforeThis } from '@/features/checkpoints';
@@ -67,12 +75,42 @@ function MessageActions( {
 	);
 }
 
+function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => void ) {
+	const parts: ReactNode[] = [];
+	let start = 0;
+	for ( const match of text.matchAll( chatMentionPattern ) ) {
+		const [ , title, sessionId ] = match;
+		parts.push(
+			text.slice( start, match.index ),
+			<a
+				key={ match.index }
+				className={ toolStyles.toolLink }
+				href={ `/sessions/${ encodeURIComponent( sessionId ) }` }
+				onClick={ ( event ) => {
+					if ( ! onOpenChat || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+						return;
+					event.preventDefault();
+					onOpenChat( sessionId );
+				} }
+			>
+				<MessageSquareTextIcon aria-hidden="true" />
+				{ title }
+			</a>
+		);
+		start = match.index + match[ 0 ].length;
+	}
+	if ( ! start ) return text;
+	parts.push( text.slice( start ) );
+	return parts;
+}
+
 export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
 	reply,
 	onReply,
 	onOpenReply,
+	onOpenChat,
 	text,
 	attachments,
 	annotation,
@@ -85,6 +123,7 @@ export const UserTurn = memo( function UserTurn( {
 	reply?: ReplyReference;
 	onReply?: () => void;
 	onOpenReply?: ( reply: ReplyReference ) => void;
+	onOpenChat?: ( sessionId: string ) => void;
 	text: string;
 	attachments?: StudioChatAttachmentSummary[];
 	annotation?: StudioVisualAnnotationSummary;
@@ -210,7 +249,7 @@ export const UserTurn = memo( function UserTurn( {
 								( joined.joinedAbove && ! thumbnailAboveText ),
 						} ) }
 					>
-						<div className={ styles.userTextBody }>{ text }</div>
+						<div className={ styles.userTextBody }>{ renderUserText( text, onOpenChat ) }</div>
 					</div>
 				) : (
 					attachmentList ?? annotationChip

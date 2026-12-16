@@ -13,8 +13,6 @@
 		"typecheck": "tsc -p tsconfig.json --noEmit",
 		"preview": "vite preview",
 		"preview:local": "STUDIO_TARGET=local vite preview",
-		"dev:cloud": "STUDIO_TARGET=cloud vite",
-		"build:cloud": "STUDIO_TARGET=cloud vite build",
 		"dev:live": "STUDIO_TARGET=live vite",
 		"build:live": "STUDIO_TARGET=live vite build"
 	},

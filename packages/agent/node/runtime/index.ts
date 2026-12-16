@@ -699,7 +699,9 @@ function buildAgentTools(
 				renameTool( createFindTool( sitesRoot ), 'Glob' ),
 				renameTool( createLsTool( sitesRoot ), 'Ls' ),
 		  ];
+	const siteId = config.activeSite?.remoteSite ?? config.activeSite?.id;
 	const conversationTools = resolveConversationTools( host, {
+		chatScope: siteId ? { siteId, sessionId: config.session.getSessionId() } : undefined,
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,

@@ -667,8 +667,6 @@ export function createInMemoryConnector(
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),
-		getSiteLimits: async () => null,
-		getBilling: async () => ( { plan: null, receipts: [] } ),
 		getWapuuScore: async () => undefined,
 		saveWapuuScore: async () => {},
 		popupAppMenu: async () => {},
@@ -732,6 +730,7 @@ export function createInMemoryConnector(
 		capabilities: {
 			nativeFolderPicker: true,
 			sessionConfirmations: true,
+			chatMentions: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,

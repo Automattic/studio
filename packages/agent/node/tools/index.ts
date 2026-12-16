@@ -36,6 +36,7 @@ import { listSitesTool } from './list-sites';
 import { openAnnotationBrowserTool } from './open-annotation-browser';
 import { pullSiteTool } from './pull-site';
 import { pushSiteTool } from './push-site';
+import { createSearchChatsTool } from './search-chats';
 import { setSiteTool } from './set-site';
 import { getSiteInfoTool } from './site-info';
 import { startSiteTool } from './start-site';
@@ -100,10 +101,15 @@ export function resolveStudioTools(
 // The tools of a conversation with the model, with save_skill for the create-skill skill.
 export function resolveConversationTools(
 	host: StudioAgentHost,
-	options: ConversationToolsOptions
+	{
+		chatScope,
+		...options
+	}: ConversationToolsOptions & { chatScope?: { siteId: string; sessionId: string } }
 ): AnyStudioAgentTool[] {
 	return bindConversationTools( studioToolDefinitions( host ), host, {
 		...options,
+		chatTools:
+			host.ui && chatScope && ! options.unattended ? [ createSearchChatsTool( chatScope ) ] : [],
 		skillTools: [ saveSkillTool ],
 	} );
 }

@@ -41,12 +41,20 @@ function relative( from: string, to: string ): string {
 	return [ ...source.slice( shared ).map( () => '..' ), ...target.slice( shared ) ].join( '/' );
 }
 
+function trimEnd( path: string ): string {
+	let end = path.length;
+	while ( end > 0 && path[ end - 1 ] === '/' ) {
+		end--;
+	}
+	return path.slice( 0, end );
+}
+
 function basename( path: string ): string {
-	return path.replace( /\/+$/, '' ).split( '/' ).pop() ?? '';
+	return trimEnd( path ).split( '/' ).pop() ?? '';
 }
 
 function dirname( path: string ): string {
-	const trimmed = path.replace( /\/+$/, '' );
+	const trimmed = trimEnd( path );
 	const end = trimmed.lastIndexOf( '/' );
 	if ( end === -1 ) {
 		return path.startsWith( '/' ) ? '/' : '.';

@@ -28,7 +28,9 @@ import { portFinder } from '@studio/common/lib/port-finder';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { rememberRemoteSite, saveRemoteSite } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
-import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
+import { createHydratedAiSession } from '@studio/agent/node/sessions/manage';
+import { appendStudioEntry } from '@studio/agent/node/sessions/store';
+import { getConfigDirectory, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { snapshotSchema } from '@studio/common/types/snapshot';
 import { syncSiteSchema } from '@studio/common/types/sync';
 import { openLiveSite } from '@studio/common/sites/remote-sites';
@@ -95,6 +97,7 @@ const evalSeedSchema = z.object( {
 	activeSite: z
 		.object( {
 			name: z.string(),
+			priorChat: z.string().optional(),
 			files: z.record( z.string(), z.string() ).optional(),
 			wpCli: z.array( z.array( z.string() ) ).optional(),
 			inspect: z.array( z.array( z.string() ) ).optional(),
@@ -338,6 +341,16 @@ async function seedFixtures( seed: EvalSeed, sitesRoot: string ): Promise< Seede
 			path: activeSitePath,
 			running: true,
 		};
+		if ( activeSite.priorChat ) {
+			const root = getSessionsDirectory();
+			const chat = await createHydratedAiSession( root, {
+				site: { id: site.id, name: activeSite.name, path: activeSitePath },
+			} );
+			await appendStudioEntry( root, chat.id, 'studio.user_prompt', {
+				source: 'prompt',
+				text: activeSite.priorChat,
+			} );
+		}
 		const { id: localSiteId } = site;
 		for ( const connection of activeSite.connectedWpcomSites ?? [] ) {
 			await rememberRemoteSite( 'wpcom', localSiteId, { ...connection, localSiteId } );

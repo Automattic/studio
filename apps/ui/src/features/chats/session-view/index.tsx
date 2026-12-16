@@ -751,7 +751,7 @@ function SessionViewContent( {
 							connector.capabilities.messageReplies && isChatReady ? replyToQuestion : undefined
 						}
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
-						onOpenBranch={ switchSession }
+						onOpenChat={ switchSession }
 						onStartChat={ startOfferedChat }
 						revealMessage={ revealMessage }
 						onBranch={

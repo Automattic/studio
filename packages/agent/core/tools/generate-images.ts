@@ -46,13 +46,15 @@ function evalWithData( site: SiteAccess, php: string, data: unknown ): Promise< 
 }
 
 // Media-library images get their attachment before they are generated, so the
-// result can give their IDs and URLs right away.
+// result can give their IDs and URLs right away. A host can keep uploads outside WordPress's own
+// folder: the file is then named by its full path.
 const RESERVE_ATTACHMENTS = `$upload = wp_upload_dir();
+$folder = 0 === strpos( $upload['path'], ABSPATH ) ? substr( $upload['path'], strlen( ABSPATH ) ) : $upload['path'];
 $reserved = array();
 foreach ( $data as $name ) {
 	$filename = wp_unique_filename( $upload['path'], $name );
 	$id = wp_insert_attachment( array( 'guid' => $upload['url'] . '/' . $filename, 'post_mime_type' => 'image/webp', 'post_title' => pathinfo( $filename, PATHINFO_FILENAME ), 'post_content' => '', 'post_status' => 'inherit' ), $upload['path'] . '/' . $filename );
-	$reserved[] = array( 'id' => $id, 'file' => $upload['path'] . '/' . $filename, 'url' => wp_get_attachment_url( $id ) );
+	$reserved[] = array( 'id' => $id, 'file' => $folder . '/' . $filename, 'url' => wp_get_attachment_url( $id ) );
 }
 echo wp_json_encode( $reserved );`;
 

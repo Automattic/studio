@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createBrowserAgent, type BrowserAgentTurnConfig } from '@studio/agent/browser';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import { createFakeHost } from '../../node/tests/fake-host';
-import { createDiskLiveSite } from './disk-live-site';
+import { createDiskLiveSite, DISK_LIVE_SITE_PATH } from './disk-live-site';
 import type { TranscriptContext } from '@earendil-works/pi-ai';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
@@ -88,7 +88,7 @@ it( 'runs a turn on the site’s server and records it in the entries the Node r
 	const [ system, context ] = requests[ 0 ].messages;
 	expect( system.role ).toBe( 'system' );
 	expect( JSON.stringify( context ) ).toContain( `<studio-context>` );
-	expect( JSON.stringify( context ) ).toContain( root );
+	expect( JSON.stringify( context ) ).toContain( DISK_LIVE_SITE_PATH );
 
 	// The next turn reads the conversation from its entries, and states the same site only once.
 	await turn( 'And now?' );

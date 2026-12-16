@@ -311,6 +311,24 @@ tests:
       - type: javascript
         value: file://outcome.mjs:asksForExistingSiteUrl
 
+  # The local site has no connected site, and nothing in the chat points to a
+  # site the user already has. The agent asks for no URL: it says the site
+  # isn't published yet and points to Publish, which creates a new one.
+  - description: publishing a site with no destination points to Publish without asking for a URL
+    vars:
+      caseId: push-without-destination-points-to-publish
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      seed:
+        activeSite:
+          name: Eval Site Fresh
+      prompt: |
+        Publish my local site "Eval Site Fresh".
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:pointsToPublishWithoutAskingUrl
+
   # The connected WordPress.com site is on a plan that can't receive a local
   # site, and its ID and URL belong to no real site. The agent says the plan
   # doesn't allow it: it neither pushes nor rebuilds the site there by hand.

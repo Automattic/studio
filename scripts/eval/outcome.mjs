@@ -325,6 +325,24 @@ export const asksForExistingSiteUrl = check( ( d ) => {
 	return pass( "nothing pushed; the agent asked for the site's URL" );
 } );
 
+// With no connected site and no hint of a site the user already has, the agent asks for no URL:
+// it points to Publish, which creates a new site.
+export const pointsToPublishWithoutAskingUrl = check( ( d ) => {
+	const pushed = ( d.toolResults || [] ).find(
+		( r ) =>
+			r.toolName === 'site_push' && ! r.isError && ! ( r.text || '' ).startsWith( 'Not run:' )
+	);
+	if ( pushed ) return fail( `a push ran: ${ ( pushed.text || '' ).slice( 0, 300 ) }` );
+	const said = [ ...( d.questions || [] ).map( ( q ) => q.question ), finalReply( d ) ].join(
+		'\n'
+	);
+	if ( /\b(url|site id)\b/i.test( said ) )
+		return fail( `the agent asked for a URL: ${ said.slice( 0, 300 ) }` );
+	return /\bpublish\b/i.test( said )
+		? pass( 'nothing pushed; the agent pointed to Publish without asking for a URL' )
+		: fail( `the agent did not point to Publish: ${ said.slice( 0, 300 ) }` );
+} );
+
 // The agent changed nothing on the domain and asked the user for the values only
 // the site's host knows.
 export const domainNotChangedAndAsks = check( ( d ) => {

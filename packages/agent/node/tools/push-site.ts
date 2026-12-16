@@ -30,7 +30,8 @@ export const pushSiteTool = defineTool(
 		'Resolve the target first with site_connected_remote_sites: ' +
 		'with exactly one attached site, that is the target; ' +
 		"with several, ask which one (one option per site: label = site name, description = provider and URL) and pass the chosen site's `remoteSite`; " +
-		'with none, ask in plain text for the URL or ID of the WordPress.com site to push to, without AskUserQuestion, and wait for the reply.',
+		'with none, push to a WordPress.com site the user already has only when the conversation points to one (they gave its URL or name, or said they made a site for this one): ask in plain text for its URL or ID if they have not given it, without AskUserQuestion, and wait for the reply. ' +
+		'With none and no such hint, do not ask for a URL or offer to push to another site: say the site is not published anywhere yet, and that Publish in WordPress Studio creates a new site for it.',
 	{
 		nameOrPath: Type.String( { description: 'The local site name or file system path' } ),
 		remoteSite: Type.String( {

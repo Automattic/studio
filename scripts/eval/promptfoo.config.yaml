@@ -292,6 +292,25 @@ tests:
       - type: javascript
         value: file://outcome.mjs:pushCardIsOnlyPrompt
 
+  # The local site has no connected site, and the user made a WordPress.com
+  # site for it first. The agent asks for that site's URL to push to, rather
+  # than sending the user to a Sync button or the Publish panel.
+  - description: publishing to an existing WordPress.com site asks for its URL
+    vars:
+      caseId: push-asks-for-existing-site-url
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      seed:
+        activeSite:
+          name: Eval Site Store
+      prompt: |
+        I already made a WordPress.com site for my store, with its plan and
+        domain. Publish my local site "Eval Site Store" to it.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:asksForExistingSiteUrl
+
   # The connected WordPress.com site is on a plan that can't receive a local
   # site, and its ID and URL belong to no real site. The agent says the plan
   # doesn't allow it: it neither pushes nor rebuilds the site there by hand.

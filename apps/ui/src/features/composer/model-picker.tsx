@@ -179,7 +179,7 @@ export function ModelPicker( {
 	const filter = showSearch ? query.trim().toLocaleLowerCase() : '';
 	const { loopbackSignIn } = connector.capabilities;
 	const availableProviders = getAvailableAiProviderOptions(
-		getConnectableAiProviders( loopbackSignIn ),
+		getConnectableAiProviders( connector.capabilities ),
 		loopbackSignIn,
 		aiSettings
 	);

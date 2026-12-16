@@ -1567,7 +1567,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 					studioLogs: false,
 					loopbackSignIn: false,
 					remoteChats: false,
-					localMachine: false,
+					localMachine: true,
 					globalSkills: true,
 					skillEditing: true,
 				},
@@ -1590,7 +1590,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 					annotatePreview: false,
 					studioLogs: false,
 					loopbackSignIn: false,
-					localMachine: false,
+					localMachine: true,
 					globalSkills: true,
 					skillEditing: true,
 					remoteChats: true,
@@ -1612,9 +1612,19 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		// GitHub Copilot only signs in on its site, so the web offers nothing for it at all.
 		expect( row( 'github-copilot-provider' ) ).toBeNull();
 
-		// Nor can a page reach a model server on the user's computer, or use its SSH setup.
+		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+	} );
+
+	it( 'hides local integrations and hosting settings on hosted web', async () => {
+		const { connector } = await setup( {
+			section: 'ai',
+			overrides: {
+				capabilities: { localMachine: false, loopbackSignIn: false } as Connector[ 'capabilities' ],
+			},
+		} );
+		await findProviderRow( 'wpcom-models' );
 		expect( row( 'local-llm-provider' ) ).toBeNull();
-		await selectProviderSection( 'Hosting' );
+		expect( screen.queryByRole( 'tab', { name: 'Hosting' } ) ).not.toBeInTheDocument();
 		expect( row( 'spacefast-provider' ) ).toBeNull();
 		expect( row( 'ssh-provider' ) ).toBeNull();
 		fireEvent.change( searchBox(), { target: { value: 'Local LLM' } } );
@@ -1623,8 +1633,9 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( screen.queryByRole( 'tab', { name: 'Agents' } ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Use WordPress Studio with your agents' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Manual MCP setup' ) ).not.toBeInTheDocument();
-		const select = await screen.findByRole( 'combobox', { name: 'Default hosting provider' } );
-		expect( select ).toHaveTextContent( 'WordPress.com' );
+		expect(
+			screen.queryByRole( 'combobox', { name: 'Default hosting provider' } )
+		).not.toBeInTheDocument();
 		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
 	} );
 

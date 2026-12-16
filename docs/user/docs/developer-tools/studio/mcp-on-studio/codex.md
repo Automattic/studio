@@ -83,7 +83,7 @@ The **WordPress** tab appears after the plugin is installed and the ChatGPT app 
 
 ### Why does Codex ask for approval before some WordPress Studio calls?
 
-WordPress Studio marks each tool that only reads, or only changes this computer, so Codex can run it without asking. Codex can still ask before a call that can delete or overwrite data, or that reaches outside this computer, such as running a WP-CLI command, publishing, or pulling a site.
+WordPress Studio marks each tool that only reads, or only changes this computer, so Codex can run it without asking. Codex can still ask before a call that can delete or overwrite data, or that reaches outside this computer, such as running a WP-CLI command, publishing, or pulling a site. In agent apps that can show it, WordPress Studio also asks its own question before a site is deleted, pushed, or pulled, which names the site and says what is deleted or replaced. See [What the agent gets](https://wordpress.studio/docs/mcp-on-studio/#what-the-agent-gets).
 
 ## Related
 

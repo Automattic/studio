@@ -68,6 +68,8 @@ const providersSchema = z.looseObject( {
 
 // Read field by field in `../user-settings/user-preferences.ts`, which falls back to each default.
 const preferencesSchema = z.looseObject( {
+	// WordPress.com site IDs removed from the sidebar, by account.
+	hiddenWpcomSites: optional( z.record( z.string(), z.array( z.number() ) ) ),
 	locale: optional( z.string() ),
 	analyticsOptOut: optional( z.boolean() ),
 	selectedSkills: optional( z.array( z.string() ) ),
@@ -223,6 +225,8 @@ const cliSchema = z.looseObject( {
 	lastDependencyCheckTime: optional( z.number() ),
 	// When the one-time Terms of Service notice was shown (ms).
 	tosNoticeShownAt: optional( z.number() ),
+	// Studio Code's terminal notifications: true always, false never, absent where the terminal shows them.
+	terminalNotifications: optional( z.boolean() ),
 } );
 
 // The sections that are lists, by the schema of an entry.

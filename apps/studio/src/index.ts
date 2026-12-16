@@ -31,6 +31,7 @@ import {
 	writeQuitSitesBehavior,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { updateSiteMetadata } from '@studio/common/sites/metadata';
+import { closeKeptSshConnections, ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { installExtension, REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer';
 import { IPC_VOID_HANDLERS } from 'src/constants';
@@ -270,6 +271,8 @@ async function appBoot() {
 
 	// The WP-CLI the SSH sites provider runs on the servers it reaches, when it connects a site here.
 	process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
+	// The SSH connections the chats keep between turns close when the app quits.
+	ownKeptSshConnections();
 
 	if ( process.defaultApp ) {
 		if ( process.argv.length >= 2 ) {
@@ -818,6 +821,7 @@ async function appBoot() {
 		globalShortcut.unregisterAll();
 		stopCliEventsSubscriber();
 		stopCliCommands();
+		closeKeptSshConnections();
 
 		void ( async () => {
 			try {

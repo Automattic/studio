@@ -35,6 +35,8 @@ export interface AiOutputAdapter {
 	showError( message: string ): void;
 	setStatusMessage( message: string | null ): void;
 	setLoaderMessage( message: string, update?: boolean ): void;
+	// The turn connects to the live site it works on, before the agent starts.
+	setConnecting( connecting: boolean ): void;
 
 	beginAgentTurn( sessionId?: string ): void;
 	endAgentTurn(): void;
@@ -157,6 +159,10 @@ export class JsonAdapter implements AiOutputAdapter {
 		// No-op in JSON mode
 	}
 
+	setConnecting( connecting: boolean ): void {
+		emitEvent( { type: 'site.connecting', timestamp: new Date().toISOString(), connecting } );
+	}
+
 	beginAgentTurn( sessionId?: string ): void {
 		this.activeSessionId = sessionId ?? '';
 		emitEvent( { type: 'turn.started', timestamp: new Date().toISOString() } );
@@ -206,16 +212,7 @@ export class JsonAdapter implements AiOutputAdapter {
 			return response;
 		}
 
-		emitEvent( {
-			type: 'question.asked',
-			timestamp: new Date().toISOString(),
-			questions: questions.map( ( q ) => ( {
-				question: q.question,
-				options: q.options,
-				multiSelect: q.multiSelect,
-				...( q.confirmation ? { confirmation: q.confirmation } : {} ),
-			} ) ),
-		} );
+		this.emitQuestions( questions );
 
 		// When forked from a Studio app, wait for answers to come back over the Node IPC
 		// channel. A standalone `--json` run (piped through a shell) has no one to answer,
@@ -238,6 +235,30 @@ export class JsonAdapter implements AiOutputAdapter {
 		}
 
 		return denyPrompts( questions );
+	}
+
+	private emitQuestions( questions: AskUserQuestion[], endsTurn = false ): void {
+		emitEvent( {
+			type: 'question.asked',
+			timestamp: new Date().toISOString(),
+			questions: questions.map( ( q ) => ( {
+				question: q.question,
+				options: q.options,
+				multiSelect: q.multiSelect,
+				...( q.confirmation ? { confirmation: q.confirmation } : {} ),
+			} ) ),
+			...( endsTurn ? { endsTurn } : {} ),
+		} );
+	}
+
+	// A Studio app is attached: it shows the questions in the chat, and the user's next message
+	// answers them.
+	get showsQuestionsInChat(): boolean {
+		return typeof process.send === 'function';
+	}
+
+	showQuestions( questions: AskUserQuestion[] ): void {
+		this.emitQuestions( questions, true );
 	}
 
 	// No app is attached to answer what the agent asks, and no answer was passed in.

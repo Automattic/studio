@@ -110,23 +110,14 @@
 	"AI apps": [
 		"تطبيقات الذكاء الاصطناعي"
 	],
-	"AI credits": [
-		"أرصدة الذكاء الاصطناعي"
-	],
 	"AI credits added": [
 		"تمت إضافة أرصدة الذكاء الاصطناعي"
 	],
 	"AI credits earned": [
 		"أرصدة الذكاء الاصطناعي المكتسبة"
 	],
-	"Activate": [
-		"تفعيل"
-	],
 	"Activate all plugins": [
 		"تفعيل كل الإضافات"
-	],
-	"Activate hosting features": [
-		"تفعيل ميزات الاستضافة"
 	],
 	"Activate hosting features for %s?": [
 		"هل تريد تفعيل ميزات الاستضافة لـ %s؟"
@@ -235,17 +226,6 @@
 	],
 	"Approve for me": [
 		"الموافقة نيابةً عني"
-	],
-	"Archive %d chat?": [
-		"هل تريد أرشفة %d دردشة؟",
-		"هل تريد أرشفة دردشة واحدة؟",
-		"هل تريد أرشفة دردشتين؟",
-		"هل تريد أرشفة %d دردشات؟",
-		"هل تريد أرشفة %d دردشة؟",
-		"هل تريد أرشفة %d دردشة؟"
-	],
-	"Archive chat?": [
-		"هل تريد أرشفة الدردشة؟"
 	],
 	"Ask for approval": [
 		"طلب الموافقة"
@@ -547,9 +527,6 @@
 	"Continue on “%s” in a new chat": [
 		"المتابعة على «%s» في دردشة جديدة"
 	],
-	"Continue tour": [
-		"متابعة الجولة"
-	],
 	"Continue with GitHub": [
 		"المتابعة باستخدام GitHub"
 	],
@@ -690,9 +667,6 @@
 	],
 	"Creating preview link…": [
 		"جارٍ إنشاء رابط المعاينة…"
-	],
-	"Creating site": [
-		"جارٍ إنشاء الموقع"
 	],
 	"Credits arrive after the refund period.": [
 		"تصل الأرصدة بعد انتهاء فترة الاسترداد."
@@ -1027,9 +1001,6 @@
 	"File…": [
 		"ملف…"
 	],
-	"Filter by": [
-		"تصفية حسب"
-	],
 	"Filter sites": [
 		"تصفية المواقع"
 	],
@@ -1078,9 +1049,6 @@
 	"Get free starter AI credits.": [
 		"احصل على أرصدة ذكاء اصطناعي مجانية للبدء."
 	],
-	"Get site details": [
-		"جلب تفاصيل الموقع"
-	],
 	"Get site info": [
 		"الحصول على معلومات الموقع"
 	],
@@ -1089,9 +1057,6 @@
 	],
 	"Give the ID of a checkpoint, or --all": [
 		"أدخِل معرِّف نقطة استعادة، أو استخدم --all"
-	],
-	"Go to": [
-		"الانتقال إلى"
 	],
 	"Got it": [
 		"فهمت"
@@ -1143,9 +1108,6 @@
 	],
 	"Hue": [
 		"درجة اللون"
-	],
-	"ID": [
-		"المعرِّف"
 	],
 	"ID of the checkpoint, as `studio checkpoint list` shows it": [
 		"معرِّف نقطة الاستعادة كما يعرضه `studio checkpoint list`"
@@ -1269,9 +1231,6 @@
 	],
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"سجِّل الدخول لعرض مواقعك على WordPress.com وPressable."
-	],
-	"Log out of WordPress.com?": [
-		"هل تريد تسجيل الخروج من WordPress.com؟"
 	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"اسم الدخول أو البريد الإلكتروني للدردشة مع وكيل الموقع. اتركه فارغًا لاستخدام المسؤول الوحيد للموقع."
@@ -1423,9 +1382,6 @@
 	"No domains found.": [
 		"لم يتم العثور على نطاقات."
 	],
-	"No matching sites": [
-		"لا توجد مواقع مطابقة"
-	],
 	"No matching sites.": [
 		"لا توجد مواقع مطابقة."
 	],
@@ -1446,9 +1402,6 @@
 	],
 	"Not answered": [
 		"لم تتم الإجابة"
-	],
-	"Not available": [
-		"غير متاح"
 	],
 	"Note": [
 		"ملاحظة"
@@ -1501,9 +1454,6 @@
 	"Open email log": [
 		"فتح سجل البريد الإلكتروني"
 	],
-	"Open in Browser": [
-		"فتح في المتصفح"
-	],
 	"Open keyboard shortcuts": [
 		"فتح اختصارات لوحة المفاتيح"
 	],
@@ -1534,17 +1484,11 @@
 	"Opens at %s.": [
 		"يُفتح على %s."
 	],
-	"Options": [
-		"الخيارات"
-	],
 	"Options for %s": [
 		"خيارات %s"
 	],
 	"Options for Pinned": [
 		"خيارات المثبَّتة"
-	],
-	"Origin": [
-		"المصدر"
 	],
 	"Original chat": [
 		"الدردشة الأصلية"
@@ -1708,9 +1652,6 @@
 	"Push site": [
 		"دفع الموقع"
 	],
-	"Queued": [
-		"في قائمة الانتظار"
-	],
 	"Read site option": [
 		"قراءة خيار الموقع"
 	],
@@ -1731,9 +1672,6 @@
 	],
 	"Register it": [
 		"تسجيله"
-	],
-	"Registered": [
-		"مسجَّل"
 	],
 	"Remote environment: %s": [
 		"البيئة البعيدة: %s"
@@ -1780,14 +1718,8 @@
 	"Reply": [
 		"رد"
 	],
-	"Reset filter": [
-		"إعادة تعيين عامل التصفية"
-	],
 	"Resize panel": [
 		"تغيير حجم اللوحة"
-	],
-	"Restart": [
-		"إعادة التشغيل"
 	],
 	"Restore": [
 		"استعادة"
@@ -1948,9 +1880,6 @@
 	"Send annotations together": [
 		"إرسال التعليقات التوضيحية معًا"
 	],
-	"Send feedback…": [
-		"إرسال الملاحظات…"
-	],
 	"Send now": [
 		"إرسال الآن"
 	],
@@ -1971,9 +1900,6 @@
 	],
 	"Share a temporary preview link.": [
 		"شارك رابط معاينة مؤقتًا."
-	],
-	"Share on X": [
-		"مشاركة على X"
 	],
 	"Share usage data": [
 		"مشاركة بيانات الاستخدام"
@@ -2041,9 +1967,6 @@
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"يتطلب الموقع %1$s تفعيل ميزات الاستضافة. يُرجى زيارة https://my.wordpress.com/sites/%2$s?activate-hosting=true لتفعيلها، ثم إعادة المحاولة."
 	],
-	"Site address": [
-		"عنوان الموقع"
-	],
 	"Site agent": [
 		"وكيل الموقع"
 	],
@@ -2107,12 +2030,6 @@
 	"Spacefast sign-in was declined.": [
 		"تم رفض تسجيل الدخول إلى Spacefast."
 	],
-	"Start a site": [
-		"بدء تشغيل موقع"
-	],
-	"Start building": [
-		"ابدأ البناء"
-	],
 	"Start chat": [
 		"بدء الدردشة"
 	],
@@ -2145,9 +2062,6 @@
 	],
 	"Strong": [
 		"قوي"
-	],
-	"Studio": [
-		"Studio"
 	],
 	"Studio Cloud": [
 		"Studio Cloud"
@@ -2322,9 +2236,6 @@
 	"This site is no longer available": [
 		"لم يعد هذا الموقع متاحًا"
 	],
-	"This site is no longer available.": [
-		"لم يعد هذا الموقع متاحًا."
-	],
 	"This site is not eligible for hosting features.": [
 		"هذا الموقع غير مؤهل لميزات الاستضافة."
 	],
@@ -2372,9 +2283,6 @@
 	],
 	"Try another search.": [
 		"جرّب بحثًا آخر."
-	],
-	"Try it": [
-		"جرِّبه"
 	],
 	"Turn it off at any time with `studio telemetry off`.": [
 		"يمكنك إيقافها في أي وقت باستخدام `studio telemetry off`."
@@ -2474,9 +2382,6 @@
 	],
 	"Value": [
 		"القيمة"
-	],
-	"Verify your email": [
-		"تحقَّق من بريدك الإلكتروني"
 	],
 	"Verify your email to use WordPress.com AI.": [
 		"تحقَّق من بريدك الإلكتروني لاستخدام الذكاء الاصطناعي في WordPress.com."

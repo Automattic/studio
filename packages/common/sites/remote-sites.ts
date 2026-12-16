@@ -6,11 +6,13 @@ import {
 	type AccountSite,
 	getRemoteSites,
 	getSavedRemoteSites,
+	getSidebarSiteIds,
 	rememberRemoteSite,
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import type {
 	LiveSiteAccess,
+	LiveSiteOpenOptions,
 	NewSite,
 	ProviderConfigs,
 	ProviderServices,
@@ -40,15 +42,34 @@ function sites( provider: SitesProvider ) {
 // has the sites the user keeps in live mode.
 export async function listAccountSites( provider: SitesProvider ): Promise< AccountSite[] > {
 	const id = provider.id as SitesProviderId;
-	const listed = await forgetRejectedConfig( id, async () =>
-		sites( provider ).list( await readProviderConfig( id ), {
-			planRequired: ! isReprintPullEnabled(),
-		} )
-	);
+	const service = sites( provider );
+	const [ listed, previews ] = await forgetRejectedConfig( id, async () => {
+		const credentials = await readProviderConfig( id );
+		return Promise.all( [
+			service.list( credentials, { planRequired: ! isReprintPullEnabled() } ),
+			id === 'wpcom' && service.previews
+				? service.previews.list( credentials ).catch( () => [] )
+				: [],
+		] );
+	} );
 	if ( getProvider( id ).account ) {
 		if ( ! getProvider( id ).sites?.live ) return listed;
-		const saved = new Set( ( await getSavedRemoteSites( id ) ).map( ( site ) => site.id ) );
-		return listed.map( ( site ) => ( { ...site, inSidebar: saved.has( site.id ) } ) );
+		const now = Date.now();
+		const active = new Map(
+			previews
+				.filter(
+					( preview ) =>
+						preview.originId?.startsWith( 'cloud:' ) &&
+						( preview.expiresAt === undefined || preview.expiresAt > now )
+				)
+				.map( ( preview ) => [ preview.id, { expiresAt: preview.expiresAt, expired: false } ] )
+		);
+		const saved = await getSidebarSiteIds( id, [ ...active.keys() ] );
+		return listed.map( ( site ) => ( {
+			...site,
+			inSidebar: saved.has( site.id ),
+			preview: active.get( site.id ),
+		} ) );
 	}
 	const ids = new Set( listed.map( ( site ) => site.id ) );
 	return [
@@ -79,21 +100,31 @@ export async function activateRemoteSite(
 // that way.
 export async function openLiveSite(
 	provider: SitesProvider,
-	identifier: string
+	identifier: string,
+	options?: LiveSiteOpenOptions
 ): Promise< LiveSiteAccess | undefined > {
 	const openLive = sites( provider ).openLive;
 	if ( ! openLive ) {
 		return undefined;
 	}
 	const hostname = normalizeHostname( identifier );
-	const site = [
-		...( await listAccountSites( provider ) ),
-		...( await getRemoteSites( provider.id as SitesProviderId ) ),
-	].find(
-		( candidate ) =>
-			String( candidate.id ) === identifier || normalizeHostname( candidate.url ) === hostname
-	);
-	if ( ! site ) {
+	const matches = ( candidate: Site ) =>
+		String( candidate.id ) === identifier || normalizeHostname( candidate.url ) === hostname;
+	const providerId = provider.id as SitesProviderId;
+	const open = ( site: Site ) =>
+		forgetRejectedConfig( providerId, async () =>
+			openLive( await readProviderConfig( providerId ), site, options )
+		);
+	// A site a local site is connected to is on disk, so it opens without fetching the account's
+	// whole site list. A saved record the provider can't open (it may be stale) falls through to
+	// the list.
+	const saved = ( await getRemoteSites( providerId ) ).find( matches );
+	const access = saved && ( await open( saved ) );
+	if ( access ) {
+		return access;
+	}
+	const fresh = ( await listAccountSites( provider ) ).find( matches );
+	if ( ! fresh && ! saved ) {
 		throw new Error(
 			sprintf(
 				// translators: 1: a hosting provider, such as SSH, 2: a site's ID or URL
@@ -103,10 +134,18 @@ export async function openLiveSite(
 			)
 		);
 	}
-	const providerId = provider.id as SitesProviderId;
-	return forgetRejectedConfig( providerId, async () =>
-		openLive( await readProviderConfig( providerId ), site )
-	);
+	if ( ! fresh ) {
+		return undefined;
+	}
+	// A record saved before the provider described what opening needs, such as a WordPress.com
+	// site's `hostingFeatures`, gets the fresh one, so the next turn finds it without the list.
+	const [ live ] = await Promise.all( [
+		open( fresh ),
+		saved?.localSiteId
+			? rememberRemoteSite( providerId, saved.localSiteId, fresh ).catch( () => undefined )
+			: undefined,
+	] );
+	return live;
 }
 
 export async function getSiteCreationVisibility(

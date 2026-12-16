@@ -25,6 +25,24 @@
 	--sidebar-flyout-top: var( --band-height );
 }
 
+.appIcon {
+	position: absolute;
+	inset-inline-start: var( --space-3_5 );
+	inset-block-start: calc( ( var( --band-height ) - var( --space-7 ) ) / 2 );
+	width: var( --space-7 );
+	height: var( --space-7 );
+	z-index: calc( var( --z-sidebar ) + 1 );
+	pointer-events: none;
+}
+
+.appIcon ~ .main [data-sidebar-header-slot] {
+	transition: padding-inline-start var( --motion-duration-layout ) var( --motion-ease-layout );
+}
+
+.appIcon ~ .sidebarCollapsed + .main [data-sidebar-header-slot] {
+	padding-inline-start: calc( var( --control-size ) + var( --band-inset ) );
+}
+
 .windowDragStrip {
 	position: absolute;
 	top: 0;

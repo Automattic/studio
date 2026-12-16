@@ -4,7 +4,7 @@ Connect Claude Code, Codex, Cursor, Grok Build, Google Antigravity, or another A
 
 WordPress Studio has a Model Context Protocol (MCP) server, which is a standard way for AI agents to use outside tools. Agent instruction files in a site tell an agent how to work with it, but only the MCP server gives the agent direct access to your sites. The quickest way to connect is the WordPress Studio plugin. Any other agent that supports MCP can connect with a manual configuration.
 
-**Applies to:** the WordPress Studio app and WordPress Studio CLI, with an agent app that supports MCP. You don’t need a WordPress.com account to work on local sites. To work on WordPress.com sites, log in to WordPress.com. To generate images through WordPress Studio, log in to WordPress.com or connect another AI provider that makes images.
+**Applies to:** the WordPress Studio app and WordPress Studio CLI, with an agent app that supports MCP. You don’t need a WordPress.com account to work on local sites. To work on WordPress.com sites or get a domain, log in to WordPress.com yourself, in WordPress Studio or with `studio auth login` in your terminal. To generate images through WordPress Studio, log in to WordPress.com or connect another AI provider that makes images.
 
 ## Choose your agent
 
@@ -76,14 +76,20 @@ On the **Agents** page, **Manual MCP setup** has **Copy install command** for th
 
 ## What the agent gets
 
-Once connected, the agent can use WordPress Studio tools, such as creating sites, running WP-CLI commands, and taking screenshots of a page or of a local site by its name or folder. It can also read the instruction files and skills already in the site’s folder. The agent also gets:
+Once connected, the agent can use WordPress Studio tools, such as creating sites, changing their settings, running WP-CLI commands, and taking screenshots of a page or of a local site by its name or folder. It can also read the instruction files and skills already in the site’s folder. The agent also gets:
 
 - **WordPress Studio’s instructions and skills, on demand.** Clients that support the MCP Skills extension receive your enabled global skills (`~/.studio/skills`)—and, when running `studio mcp` directly, WordPress Studio’s own skills—over the Skills extension automatically. Other clients call `studio_instructions` to load them on demand without filling every conversation’s context.
 - **Local and WordPress.com sites.** The agent can work on your local WordPress Studio sites and on your WordPress.com sites, and can copy content between them.
-- **A picker for your site’s look and layout.** When you start a site, the agent can show rendered design options to choose from. In agents that render MCP Apps, such as Codex, you click an option. In other agents, the agent shows the previews in the chat and you reply with your choice. See [Designing a site](https://wordpress.studio/docs/studio-code/#designing-a-site).
+- **Sites the way you ask for them.** The agent can create a site on the WordPress and PHP versions you name, or from a Blueprint: a link, a file, folder, or zip on your computer, or a Blueprint Library slug. It can also set the site’s folder, a custom domain with HTTPS, file access, and the admin username and email.
+- **Site settings.** The agent can change a site’s name, PHP and WordPress versions, domain and HTTPS, port, debug settings, Xdebug, environment type, file access, PHP workers, and admin username and email, the same settings as [`studio config set`](https://wordpress.studio/docs/cli/#change-site-settings). A running site restarts when a change needs it. The agent can’t set the admin password. WordPress Studio generates one when it creates a site.
+- **A copy of a site as a Blueprint.** The agent can export a site as a backup, or as a Blueprint `.zip` that opens in WordPress Studio as a new copy of it. The Blueprint holds everything a full backup does, users and their email addresses included.
+- **Domains on WordPress.com.** When you’re logged in to WordPress.com, the agent can search for domains, check prices, add a domain to your cart, make a domain a site’s primary address, and change DNS records and nameservers. It never pays: it gives you a WordPress.com checkout link, and you complete the purchase. See [Get a domain](https://wordpress.studio/docs/cli/#get-a-domain).
+- **A picker for your site’s look and layout.** When you start a site, the agent can show rendered design options to choose from. In agents that render MCP Apps, such as Codex, you click an option. In other agents, the agent shows the previews in the chat and you reply with your choice. The agent can show options the same way when you ask to compare something visual on a site you already have, such as fonts, colors, or a header. See [Designing a site](https://wordpress.studio/docs/studio-code/#designing-a-site).
 - **A WordPress tab.** In agent apps that render MCP Apps and support sidebar entries, a **WordPress** tab lists your local WordPress Studio sites and your WordPress.com sites.
 - **Site images.** When you’re logged in to WordPress.com, or have connected OpenAI with an API key, Google Gemini, Meta, or xAI in WordPress Studio, the agent can generate site images through WordPress Studio. Codex uses its own image tool instead. See [Image generation in WordPress Studio Code](https://wordpress.studio/docs/studio-code/image-generation/).
 - **Fewer approval prompts.** WordPress Studio tells the agent which tools only read, or only change this computer, so agents like Codex don’t ask for approval before each of those calls.
+- **A question before a delete, push, or pull.** Before the agent deletes a site, pushes a site, or pulls one, WordPress Studio asks you in the agent app, for example “Delete the site "My Blog" and its chats, and move its files to the trash?” or “Push "My Blog" to Live Blog (https://example.com)? This replaces what is on the remote site.” Nothing changes unless you accept. Agent apps that can’t show such a question run the tool after their own approval prompt, as before.
+- **Readable tool names, progress, and stop.** Agent apps that show them list WordPress Studio’s tools by a title, such as **Create a site** or **Measure page performance**, in your WordPress Studio language, and show what a long tool is doing, such as “Starting WordPress server…”. When you stop the agent, a site start, a WP-CLI command, a push, or a pull in progress stops too. A push or pull stops only at a point where that is safe.
 
 ## Troubleshooting
 
@@ -98,6 +104,14 @@ The agent loads plugins when a session starts. Start a new session or chat. In C
 ### Why does the Agents page say an app couldn’t install the WordPress Studio plugin?
 
 WordPress Studio installs the plugin with the agent app’s own command, and that command failed. The error reads “Claude Code couldn’t install the WordPress Studio plugin:” or the same for another app, followed by the last line of the command’s output. Click **Retry**. If it fails again, install the plugin from the terminal, using your agent’s setup page, to see the full output.
+
+### Why does my agent ask me to log in to WordPress.com myself?
+
+WordPress Studio doesn’t let an agent log in for you or handle your login token. When a tool needs WordPress.com, the agent asks you to log in: in WordPress Studio, in the **WordPress** tab where the agent app has one, or by running `studio auth login` in your own terminal. Tell the agent when you’re logged in, and it tries again. Local sites work without a login.
+
+### Why does my agent app ask twice before deleting, pushing, or pulling?
+
+The first prompt is the agent app’s own approval for the tool. The second is WordPress Studio’s question, which says what is deleted or replaced. Accept both to continue. If you decline WordPress Studio’s question, nothing changes.
 
 ### Why can’t my agent generate images through WordPress Studio?
 

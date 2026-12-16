@@ -17,6 +17,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useConnectLiveSite } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -123,7 +124,7 @@ function SessionViewContent( {
 	const siteExists = useSiteExists( siteId );
 	useEffect( () => {
 		if ( ! sessionId && siteExists === false ) {
-			void navigate( { to: '/' } );
+			void navigate( { to: '/leave', search: true } );
 		}
 	}, [ navigate, sessionId, siteExists ] );
 	const sendDraft = useSendSiteDraft( ownerSite );
@@ -328,6 +329,12 @@ function SessionViewContent( {
 
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	useMarkChatRead( sessionId, data?.summary, hasActiveRun );
+	// Studio Code works on the site's server; a site's own agent needs no connection from here.
+	const liveRemoteSite =
+		effectiveEnvironment === 'live' && ! siteAgent && ! ownerSite?.liveIssue
+			? ownerSite?.id
+			: undefined;
+	useConnectLiveSite( liveRemoteSite, hasActiveRun );
 
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
 	const { mutate: startSite } = useStartSite();
@@ -395,6 +402,10 @@ function SessionViewContent( {
 
 	// The empty state fades out under the first prompt, then unmounts.
 	const showEmpty = isEmpty && ! queuedPrompts.length;
+	const remoteEditNotice =
+		showEmpty && effectiveEnvironment === 'live'
+			? getRemoteEditNotice( ownerSite?.liveRemote?.site, connector.capabilities.localMachine )
+			: undefined;
 	const [ emptySessionId, setEmptySessionId ] = useState( showEmpty ? draftKey : null );
 	if ( showEmpty && emptySessionId !== draftKey ) {
 		setEmptySessionId( draftKey );
@@ -482,7 +493,7 @@ function SessionViewContent( {
 	const notFound = !! error && /session not found/i.test( error.message );
 	useEffect( () => {
 		if ( notFound ) {
-			void navigate( { to: '/' } );
+			void navigate( { to: '/leave', search: true } );
 		}
 	}, [ notFound, navigate ] );
 
@@ -663,10 +674,10 @@ function SessionViewContent( {
 						annotationSiteId={ annotationSiteId }
 						notice={ notice }
 						fallbackNotice={
-							showEmpty && effectiveEnvironment === 'live'
+							remoteEditNotice
 								? {
 										icon: <CloudIcon width={ 16 } height={ 16 } aria-hidden="true" />,
-										message: getRemoteEditNotice( ownerSite?.liveRemote?.site ),
+										message: remoteEditNotice,
 								  }
 								: undefined
 						}
@@ -709,7 +720,7 @@ function SessionViewContent( {
 							connector.capabilities.messageReplies && isChatReady ? replyToQuestion : undefined
 						}
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
-						onOpenBranch={ switchSession }
+						onOpenChat={ switchSession }
 						onStartChat={ startOfferedChat }
 						revealMessage={ revealMessage }
 						onBranch={

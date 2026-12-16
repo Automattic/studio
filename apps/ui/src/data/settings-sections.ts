@@ -743,8 +743,7 @@ function getSiteSections(): Section[] {
 	];
 }
 
-// Sections and settings for the apps, folders and network of the computer the app runs on, which
-// a Studio running elsewhere (Studio Cloud) doesn't have.
+// Local sites, provider accounts and integrations available on the user’s computer.
 const LOCAL_MACHINE_IDS = new Set( [
 	'code-editor',
 	'browser',
@@ -758,6 +757,14 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'site-port',
 	'https',
 	'xdebug',
+	'hosting',
+	'sharing',
+	'default-provider',
+	'default-image-provider',
+	AVAILABLE_MODEL_PROVIDERS,
+	'chatgpt-provider',
+	'grok-provider',
+	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
 ] );
 
 const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );

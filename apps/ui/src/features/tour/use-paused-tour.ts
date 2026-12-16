@@ -2,11 +2,11 @@ import { replaceOpenDialogs } from '@studio/ds';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useEffectEvent } from 'react';
-import { dismissToast, toast } from '@/data/app-messages';
+import { clearToast, toast } from '@/data/app-messages';
 import { useUpdateTourProgress } from '@/data/queries/use-tour-progress';
-import { useTourTracking } from '@/data/tour-analytics';
+import { abandonTour, useTourTracking } from '@/data/tour-analytics';
 import { createPendingSlot } from '@/lib/pending-slot';
-import type { TourProgress, SiteDetails } from '@/data/core';
+import { useConnector, type TourProgress, type SiteDetails } from '@/data/core';
 
 export const pendingTourGallery = createPendingSlot< { blueprint?: string } >();
 const NOTICE_ID = 'tour-paused';
@@ -15,6 +15,7 @@ export function usePausedTourNotice(
 	progress: TourProgress | undefined,
 	sites: SiteDetails[] | undefined
 ) {
+	const connector = useConnector();
 	const paused = progress?.pause;
 	const step = progress?.step;
 	const navigate = useNavigate();
@@ -26,7 +27,7 @@ export function usePausedTourNotice(
 			? 'create-blueprint'
 			: step === 'create' && progress?.gallery
 			? 'create-design'
-			: step ?? 'unknown',
+			: step,
 		false
 	);
 
@@ -78,12 +79,13 @@ export function usePausedTourNotice(
 			id: NOTICE_ID,
 			icon: 'map',
 			durationMs: 0,
+			onDismiss: () => abandonTour( connector ),
 			action: {
 				label: __( 'Continue' ),
 				onClick: () => continueFromNotice(),
 				dismissOnSuccess: false,
 			},
 		} );
-		return () => dismissToast( NOTICE_ID );
-	}, [ paused, sitesLoaded ] );
+		return () => clearToast( NOTICE_ID );
+	}, [ connector, paused, sitesLoaded ] );
 }

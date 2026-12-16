@@ -6,20 +6,20 @@ import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { restartTourTracking, useTourTracking } from './tour-analytics';
 
-it( 'attributes a delayed prompt result to its original attempt after replay', async () => {
+it( 'attributes a delayed authentication result to its original attempt after replay', async () => {
 	const connector = createFakeConnector();
-	let completePrompt: () => void = () => {};
-	function Prompt() {
+	let completeAuthentication: () => void = () => {};
+	function Authentication() {
 		const [ replay, setReplay ] = useState( false );
-		const track = useTourTracking( 'try-chat', true );
+		const track = useTourTracking( 'wpcom-connect', true );
 		return (
 			<>
 				<button
 					onClick={ () => {
-						completePrompt = () => track( 'prompt_result', 'sent' );
+						completeAuthentication = () => track( 'authenticated', 'resumed' );
 					} }
 				>
-					Send
+					Connect
 				</button>
 				<button
 					onClick={ () => {
@@ -32,8 +32,8 @@ it( 'attributes a delayed prompt result to its original attempt after replay', a
 			</>
 		);
 	}
-	const { user } = renderWithProviders( <Prompt />, { connector } );
-	await user.click( await screen.findByRole( 'button', { name: 'Send' } ) );
+	const { user } = renderWithProviders( <Authentication />, { connector } );
+	await user.click( await screen.findByRole( 'button', { name: 'Connect' } ) );
 	const originalAttempt = connector.trackEvent.mock.calls.find(
 		( [ event ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED
 	)?.[ 1 ]?.attempt_id;
@@ -44,16 +44,31 @@ it( 'attributes a delayed prompt result to its original attempt after replay', a
 			expect.objectContaining( {
 				source: 'replay',
 				attempt_id: expect.any( String ),
+				step: 'wpcom-connect',
+				step_index: 6,
+				step_count: 11,
+				tour_version: '1',
 			} )
 		)
 	);
-	expect( connector.trackEvent.mock.calls[ 1 ]?.[ 1 ]?.attempt_id ).not.toBe( originalAttempt );
-	completePrompt();
+	const replayAttempt = connector.trackEvent.mock.calls.find(
+		( [ event, props ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED && props?.source === 'replay'
+	)?.[ 1 ]?.attempt_id;
+	expect( replayAttempt ).not.toBe( originalAttempt );
 	expect( connector.trackEvent ).toHaveBeenCalledWith(
 		TRACKS_EVENTS.TOUR_ACTION,
 		expect.objectContaining( {
-			action: 'prompt_result',
-			outcome: 'sent',
+			step: 'wpcom-connect',
+			outcome: 'abandoned',
+			attempt_id: originalAttempt,
+		} )
+	);
+	completeAuthentication();
+	expect( connector.trackEvent ).toHaveBeenCalledWith(
+		TRACKS_EVENTS.TOUR_ACTION,
+		expect.objectContaining( {
+			action: 'authenticated',
+			outcome: 'resumed',
 			attempt_id: originalAttempt,
 		} )
 	);

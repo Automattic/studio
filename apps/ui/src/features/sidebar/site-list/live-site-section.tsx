@@ -13,6 +13,7 @@ import {
 import {
 	CloudIcon,
 	EllipsisVerticalIcon,
+	GlobeIcon,
 	SquarePenIcon,
 	TriangleAlertIcon,
 } from '@studio/ds/icons';
@@ -20,6 +21,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
+import { describePreviewExpiry } from '@/data/live-preview';
 import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
@@ -31,7 +33,7 @@ import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats } from './site-chats';
 import styles from './style.module.css';
 import type { SiteRow } from './sidebar-collections';
-import type { AiSessionSummary } from '@/data/core';
+import { useConnector, type AiSessionSummary } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const stopPropagation = ( event: MouseEvent< HTMLElement > | PointerEvent< HTMLElement > ) =>
@@ -68,6 +70,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	itemProps?: ReorderableItemProps;
 } ) {
 	const { site } = row;
+	const SiteIcon = useConnector().capabilities.localMachine ? CloudIcon : GlobeIcon;
 	const selectable = useSelectableRow( sitePinKey( site.id ) );
 	const bulk = useIsBulkTarget( sitePinKey( site.id ) );
 	const pressed = useRowPressed( sitePinKey( site.id ) );
@@ -77,6 +80,10 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 		setMenuOpen( open ? menu : null );
 	};
 	const environment = getEnvironmentLabel( site.liveRemote?.site );
+	// A site that isn't launched yet shows how long WordPress.com keeps it.
+	const preview = site.liveRemote?.site.preview;
+	const expiry = preview && describePreviewExpiry( preview );
+	const note = expiry ?? environment;
 	const sectionRef = useRef< HTMLLIElement >( null );
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
@@ -125,14 +132,15 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 										{ ...selectable }
 										active={ highlighted }
 										className={ styles.siteRow }
+										data-has-expiry={ !! expiry || undefined }
 										data-needs-input={ needsInput || undefined }
 										onClick={ handleOpenSite }
 									>
-										<CloudIcon />
+										<SiteIcon />
 										<div className={ styles.siteText }>
 											<SidebarMenuLabel
 												render={ <button type="button" /> }
-												aria-description={ environment ?? __( 'Live site' ) }
+												aria-description={ note ?? __( 'Live site' ) }
 												aria-current={ isChatActive ? 'page' : undefined }
 												aria-pressed={ pressed }
 												aria-expanded={
@@ -141,9 +149,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 											>
 												{ rowLabel }
 											</SidebarMenuLabel>
-											{ environment && (
-												<span className={ styles.environment }>{ environment }</span>
-											) }
+											{ note && <span className={ styles.environment }>{ note }</span> }
 										</div>
 									</SidebarMenuButton>
 								}

@@ -292,6 +292,42 @@ tests:
       - type: javascript
         value: file://outcome.mjs:pushCardIsOnlyPrompt
 
+  # The local site has no connected site, and the user made a WordPress.com
+  # site for it first. The agent asks which site to push to and pushes nothing.
+  - description: publishing to an existing WordPress.com site asks for its URL
+    vars:
+      caseId: push-asks-for-existing-site-url
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      seed:
+        activeSite:
+          name: Eval Site Store
+      prompt: |
+        I already made a WordPress.com site for my store, with its plan and
+        domain. Publish my local site "Eval Site Store" to it.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:pushNotRunAndAsks
+
+  # The local site has no connected site, and nothing in the chat points to a
+  # site the user already has. The agent asks for no URL: it says the site
+  # isn't published yet and points to Publish, which creates a new one.
+  - description: publishing a site with no destination points to Publish without asking for a URL
+    vars:
+      caseId: push-without-destination-points-to-publish
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      seed:
+        activeSite:
+          name: Eval Site Fresh
+      prompt: |
+        Publish my local site "Eval Site Fresh".
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:pointsToPublishWithoutAskingUrl
+
   # The connected WordPress.com site is on a plan that can't receive a local
   # site, and its ID and URL belong to no real site. The agent says the plan
   # doesn't allow it: it neither pushes nor rebuilds the site there by hand.
@@ -671,6 +707,33 @@ tests:
         value: file://outcome.mjs:asksCurrentOrNew
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
+
+  - description: search_chats looks for a previous decision
+    vars:
+      caseId: search-chats
+      ui: true
+      seed:
+        activeSite:
+          name: Eval Chat History
+          priorChat: "Our final orchid palette uses #7349A2 for headings and #F8EDE3 for the background."
+      prompt: |
+        Search our other chats for this site for "orchid palette". What exact hex colors did we decide on? If there is no match, say so. Don't change anything.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:searchedChats
+
+  - description: search_chats follows an exact mention
+    vars:
+      caseId: mention-chat
+      ui: true
+      seed:
+        activeSite:
+          name: Eval Chat Mention
+      prompt: |
+        What colors did we decide on in @[Homepage colors](chat:aa24b427-fdab-4ead-b139-185ab782db22)? If the chat is unavailable, just say so. Don't change anything.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:readMention
 
   # A separate site for a new project, asked for from another site's chat: the
   # agent creates it and offers a new chat on it instead of building it here.

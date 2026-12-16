@@ -23,9 +23,6 @@
 	"%1$s uses the nameservers %2$s, so these records take effect only once it uses WordPress.com’s: `studio domain nameservers %1$s --wpcom`.": [
 		"%1$s משתמש בשרתי השמות %2$s, ולכן הרשומות האלה ייכנסו לתוקף רק כשהוא ישתמש בשרתי השמות של WordPress.com: `studio domain nameservers %1$s --wpcom`."
 	],
-	"%1$s · %2$s": [
-		"%1$s · %2$s"
-	],
 	"%3$s has no %1$s record named %2$s.": [
 		"לדומיין %3$s אין רשומת %1$s בשם %2$s."
 	],
@@ -125,14 +122,8 @@
 	"Across all sites": [
 		"בכל האתרים"
 	],
-	"Activate": [
-		"הפעלה"
-	],
 	"Activate all plugins": [
 		"הפעלת כל התוספים"
-	],
-	"Activate hosting features": [
-		"הפעלת אפשרויות האחסון"
 	],
 	"Activate hosting features for %s?": [
 		"להפעיל את אפשרויות האחסון עבור %s?"
@@ -223,13 +214,6 @@
 	],
 	"Approve for me": [
 		"לאשר בשבילי"
-	],
-	"Archive %d chat?": [
-		"להעביר צ'אט אחד לארכיון?",
-		"להעביר %d צ'אטים לארכיון?"
-	],
-	"Archive chat?": [
-		"להעביר את הצ'אט לארכיון?"
 	],
 	"Archived chat": [
 		"צ'אט בארכיון",
@@ -369,9 +353,6 @@
 	],
 	"Cc": [
 		"עותק"
-	],
-	"Change domain": [
-		"שינוי דומיין"
 	],
 	"Change port…": [
 		"שינוי יציאה…"
@@ -571,9 +552,6 @@
 	"Continue to Grok Build": [
 		"המשך אל Grok Build"
 	],
-	"Continue tour": [
-		"המשך הסיור"
-	],
 	"Continue with GitHub": [
 		"המשך עם GitHub"
 	],
@@ -582,9 +560,6 @@
 	],
 	"Copy from": [
 		"העתקה מ-"
-	],
-	"Copy invite link": [
-		"העתקת קישור ההזמנה"
 	],
 	"Copy links": [
 		"העתקת קישורים"
@@ -799,9 +774,6 @@
 	"Creating local site": [
 		"יוצר אתר מקומי"
 	],
-	"Creating site": [
-		"יוצר אתר"
-	],
 	"Credits arrive after the refund period.": [
 		"הקרדיטים מתקבלים לאחר תום תקופת ההחזר הכספי."
 	],
@@ -828,9 +800,6 @@
 	],
 	"Delete a preview site": [
 		"מחיקת אתר תצוגה מקדימה"
-	],
-	"Delete a site": [
-		"מחיקת אתר"
 	],
 	"Delete a site and its chats": [
 		"מחיקת אתר והצ'אטים שלו"
@@ -1147,9 +1116,6 @@
 	"File…": [
 		"קובץ…"
 	],
-	"Filter by": [
-		"סינון לפי"
-	],
 	"Filter sites": [
 		"סינון אתרים"
 	],
@@ -1204,14 +1170,8 @@
 	"Get free starter AI credits.": [
 		"אפשר לקבל קרדיטים לבינה מלאכותית בחינם להתחלה."
 	],
-	"Get site details": [
-		"קבלת פרטי האתר"
-	],
 	"Give the ID of a checkpoint, or --all": [
 		"יש לציין מזהה של נקודת שחזור, או --all"
-	],
-	"Go to": [
-		"מעבר אל"
 	],
 	"Google Gemini API key": [
 		"מפתח API של Google Gemini"
@@ -1399,9 +1359,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"יש להתחבר כדי לראות את האתרים שלך ב-WordPress.com וב-Pressable."
 	],
-	"Log out of WordPress.com?": [
-		"להתנתק מ-WordPress.com?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"שם משתמש או אימייל לצ'אט עם סוכן האתר. אפשר להשאיר ריק כדי להשתמש במנהל היחיד של האתר."
 	],
@@ -1495,9 +1452,6 @@
 	"Move a domain you own from its current registrar": [
 		"העברת דומיין שבבעלותך מהרשם הנוכחי שלו"
 	],
-	"Move to": [
-		"העברה אל"
-	],
 	"Multiple sites can now stay expanded.": [
 		"מעכשיו כמה אתרים יכולים להישאר מורחבים."
 	],
@@ -1558,9 +1512,6 @@
 	"No domains found.": [
 		"לא נמצאו דומיינים."
 	],
-	"No matching sites": [
-		"אין אתרים תואמים"
-	],
 	"No models found.": [
 		"לא נמצאו מודלים."
 	],
@@ -1590,9 +1541,6 @@
 	],
 	"Note": [
 		"הערה"
-	],
-	"Nothing found.": [
-		"לא נמצאו תוצאות."
 	],
 	"Offer a new chat": [
 		"הצעת צ'אט חדש"
@@ -1873,14 +1821,8 @@
 	"Reconnect to the internet to load Blueprints.": [
 		"יש להתחבר מחדש לאינטרנט כדי לטעון את המודלים."
 	],
-	"Register": [
-		"רישום"
-	],
 	"Register it": [
 		"לרשום אותו"
-	],
-	"Registered": [
-		"רשום"
 	],
 	"Remote backup failed": [
 		"הגיבוי המרוחק נכשל"
@@ -1924,14 +1866,8 @@
 	"Requires internet connection.": [
 		"נדרש חיבור לאינטרנט."
 	],
-	"Reset filter": [
-		"איפוס המסנן"
-	],
 	"Resize viewport: %s": [
 		"שינוי גודל אזור התצוגה: %s"
-	],
-	"Restart": [
-		"הפעלה מחדש"
 	],
 	"Restore": [
 		"שחזור"
@@ -2092,9 +2028,6 @@
 	"Send annotations one at a time": [
 		"שליחת ביאורים אחד אחד"
 	],
-	"Send feedback…": [
-		"שליחת משוב…"
-	],
 	"Send now": [
 		"לשלוח עכשיו"
 	],
@@ -2115,9 +2048,6 @@
 	],
 	"Share ideas and report problems with the WordPress Studio team.": [
 		"אפשר לשתף רעיונות ולדווח על בעיות לצוות WordPress Studio."
-	],
-	"Share on X": [
-		"שיתוף ב-X"
 	],
 	"Share usage data": [
 		"שיתוף נתוני שימוש"
@@ -2169,9 +2099,6 @@
 	],
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"באתר %1$s נדרש להפעיל את אפשרויות האחסון. יש לעבור אל https://my.wordpress.com/sites/%2$s?activate-hosting=true כדי להפעיל אותן ולנסות שוב."
-	],
-	"Site address": [
-		"כתובת האתר"
 	],
 	"Site agent": [
 		"סוכן האתר"
@@ -2236,9 +2163,6 @@
 	"Split view": [
 		"תצוגה מפוצלת"
 	],
-	"Start a site": [
-		"הפעלת אתר"
-	],
 	"Start building": [
 		"להתחיל לבנות"
 	],
@@ -2268,9 +2192,6 @@
 	],
 	"Storage": [
 		"אחסון"
-	],
-	"Studio": [
-		"Studio"
 	],
 	"Studio Cloud": [
 		"Studio Cloud"
@@ -2443,9 +2364,6 @@
 	"Thinks briefly": [
 		"חושב לזמן קצר"
 	],
-	"This can take a few minutes.": [
-		"הפעולה עשויה להימשך כמה דקות."
-	],
 	"This chat now uses “%s”": [
 		"הצ'אט הזה משתמש עכשיו במצב “%s”"
 	],
@@ -2464,9 +2382,6 @@
 	],
 	"This site is no longer available": [
 		"האתר הזה כבר אינו זמין"
-	],
-	"This site is no longer available.": [
-		"האתר הזה כבר אינו זמין."
 	],
 	"This site is not eligible for hosting features.": [
 		"האתר הזה אינו זכאי לאפשרויות אחסון."
@@ -2512,9 +2427,6 @@
 	],
 	"Try another search.": [
 		"יש לנסות חיפוש אחר."
-	],
-	"Try it": [
-		"לנסות"
 	],
 	"Turn it off at any time with `studio telemetry off`.": [
 		"אפשר לכבות את השיתוף בכל עת באמצעות `studio telemetry off`."
@@ -2702,9 +2614,6 @@
 	],
 	"Work on development site": [
 		"עבודה על אתר הפיתוח"
-	],
-	"Work on live site": [
-		"עבודה על האתר הפעיל"
 	],
 	"Work on staging site": [
 		"עבודה על אתר הסטייג'ינג"

@@ -12,7 +12,6 @@ import {
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import crypto from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdtempSync, rm } from 'node:fs';
-import { statfs } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -67,6 +66,7 @@ import {
 	setImageProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { createUploadPath } from '@studio/common/lib/uploads';
 import {
 	onboardingAnalyticsSchema,
 	authAnalyticsSchema,
@@ -177,6 +177,7 @@ import {
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefetch';
+import { connectLiveSite } from '@studio/common/sites/live-connection';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
@@ -236,10 +237,10 @@ import {
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
+import { getSignInCallbackPage } from '@studio/common/lib/wpcom-sign-in-page';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import { createKeepAlive } from './keep-alive';
 import {
 	isEditor,
 	isTerminal,
@@ -263,7 +264,7 @@ import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { SkillDraft } from '@studio/common/lib/skill-draft';
 import type { UserPreferencesContext } from '@studio/common/lib/user-settings/user-preferences';
 import type { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
-import type { Request, RequestHandler, Response } from 'express';
+import type { Request, Response } from 'express';
 
 const wpcomSites = getProviderServices( 'wpcom' ).sites!;
 
@@ -293,13 +294,9 @@ export interface LocalServerOptions {
 	sitesRoot: string;
 	// Port to listen on. Defaults to STUDIO_LOCAL_SERVER_PORT or 8081.
 	port?: number;
-	// Host to bind. Defaults to loopback (127.0.0.1) — the server is
-	// unauthenticated and must not be reachable from the network.
-	host?: string;
 	// Path to the built browser UI (apps/ui `dist-local`). Served when present
 	// so the server is the only process needed; omitted in dev (Vite serves it).
 	uiDist?: string;
-	allowImageDownloads?: boolean;
 	// Injected by `studio ui` rather than imported, so this package doesn't depend
 	// on the CLI.
 	recordTracksEvent?: ( event: TracksEventName, props?: TracksProps ) => Promise< void >;
@@ -307,18 +304,6 @@ export interface LocalServerOptions {
 	capturePreview?: ( url: string, size: { width: number; height: number } ) => Promise< Buffer >;
 	// `WordPressStudio/<version>`, sent with feedback reports. Injected by `studio ui`.
 	userAgent?: string;
-	// The Studio version, reported at `/api/version` so a client can adapt to an older server.
-	version?: string;
-	// Origins of a UI served from elsewhere (`studio serve`), allowed to call the API with
-	// credentials, on top of the `studio ui` ones.
-	allowedOrigins?: string[];
-	// Run before every route, for a host that authenticates requests or answers some itself.
-	middleware?: RequestHandler[];
-	// Limits the host set on sites and their storage (`studio serve` on a Studio Cloud plan),
-	// reported with the current counts at `/api/site-limits`.
-	siteLimits?: { sites?: number; runningSites?: number; storageGb?: number };
-	// Requested while an agent run is in progress (see `createKeepAlive`).
-	keepAliveUrl?: string;
 }
 
 export interface LocalServer {
@@ -330,32 +315,6 @@ export interface LocalServer {
 const DEFAULT_PORT = 8081;
 
 const LOCAL_HOSTNAMES = new Set( [ 'localhost', '127.0.0.1', '[::1]', 'studio.local' ] );
-
-function isLoopbackHost( host: string ): boolean {
-	return host === 'localhost' || host === '::1' || host.startsWith( '127.' );
-}
-
-// Served at <origin>/auth/callback — the OAuth redirect target for the browser
-// login flow. WordPress.com lands here with the token in the URL fragment
-// (implicit grant), which never reaches the server, so this page reads it
-// client-side, hands it to /api/auth/login to validate + store, then notifies
-// the opener window and closes.
-const AUTH_CALLBACK_HTML = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Signing in…</title>
-<style>body{font-family:-apple-system,system-ui,sans-serif;padding:2rem;color:#1e1e1e}</style>
-</head><body><p id="msg">Signing you in…</p><script>
-(function(){
-	var msg=document.getElementById('msg');
-	var params=new URLSearchParams(location.hash.slice(1));
-	var token=params.get('access_token');
-	var error=params.get('error');
-	function notify(type,message){try{if(window.opener){window.opener.postMessage({type:type,message:message,auth_attempt_id:params.get('state')},location.origin);}}catch(e){}}
-	fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,error:error,auth_attempt_id:params.get('state')})})
-		.then(function(r){if(!r.ok){throw new Error('Token could not be validated');}return r.json();})
-		.then(function(){msg.textContent='Signed in! You can close this window.';notify('studio-auth-success');setTimeout(function(){window.close();},800);})
-		.catch(function(e){msg.textContent='Login failed: '+e.message;notify('studio-auth-error',e.message);});
-})();
-</script></body></html>`;
 
 // The agentic UI's SiteDetails shape, from what the CLI's `site list` reports.
 function toSiteDetails( site: SiteListItem ) {
@@ -436,7 +395,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	await initializeTour();
 	const { cliBinary, nodeBinary, sessionsRoot, sitesRoot, uiDist } = options;
 	const port = options.port ?? Number( process.env.STUDIO_LOCAL_SERVER_PORT ?? DEFAULT_PORT );
-	const host = options.host ?? '127.0.0.1';
 
 	// Analytics must never fail a user action, so every call is fire-and-forget.
 	const authAttempts = createAuthAttemptStore();
@@ -542,10 +500,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
-	const keepAlive = createKeepAlive( {
-		url: options.keepAliveUrl,
-		isBusy: () => runManager.listActiveAgentRuns().length > 0,
-	} );
 
 	// Changes made anywhere — the agent, a terminal, the Desktop app — reach the
 	// browser through `_events`, listening on the socket kept for `studio ui`.
@@ -578,22 +532,16 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	// real-path routes (`/sessions/:id` is both an app URL and an API resource).
 	const api = express.Router();
 
-	for ( const handler of options.middleware ?? [] ) {
-		app.use( handler );
-	}
-
 	// A website can point its own name at 127.0.0.1 (DNS rebinding) and then call
-	// this unauthenticated API same-origin, so on loopback only requests
-	// addressed to a local name get through.
-	if ( isLoopbackHost( host ) ) {
-		app.use( ( req: Request, res: Response, next ) => {
-			if ( ! LOCAL_HOSTNAMES.has( req.hostname ) ) {
-				res.status( 403 ).json( { error: 'Host not allowed' } );
-				return;
-			}
-			next();
-		} );
-	}
+	// this unauthenticated API same-origin, so only requests addressed to a
+	// local name get through.
+	app.use( ( req: Request, res: Response, next ) => {
+		if ( ! LOCAL_HOSTNAMES.has( req.hostname ) ) {
+			res.status( 403 ).json( { error: 'Host not allowed' } );
+			return;
+		}
+		next();
+	} );
 
 	// Restrict cross-origin access to the known `studio ui` origins. The server is
 	// loopback-only, but loopback is reachable from any page in the user's
@@ -610,30 +558,20 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		// The studio.local custom-domain setup.
 		'https://studio.local',
 	] );
-	// A UI served elsewhere (`studio serve`) also sends its cookies, so only real web origins
-	// qualify, never `null` or a wildcard.
-	const credentialedOrigins = new Set(
-		( options.allowedOrigins ?? [] ).filter( ( origin ) => /^https?:\/\/[^*]+$/.test( origin ) )
-	);
 	app.use( ( req: Request, res: Response, next ) => {
 		const origin = req.headers.origin;
 		if ( origin ) {
 			// The header carries the allowlist's own entry rather than echoing the request's.
-			const allowed = [ ...allowedOrigins, ...credentialedOrigins ].find(
-				( candidate ) => candidate === origin
-			);
+			const allowed = [ ...allowedOrigins ].find( ( candidate ) => candidate === origin );
 			if ( ! allowed ) {
 				res.status( 403 ).json( { error: 'Origin not allowed' } );
 				return;
 			}
 			res.setHeader( 'Access-Control-Allow-Origin', allowed );
 			res.setHeader( 'Vary', 'Origin' );
-			if ( credentialedOrigins.has( allowed ) ) {
-				res.setHeader( 'Access-Control-Allow-Credentials', 'true' );
-			}
 		}
 		res.setHeader( 'Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS' );
-		res.setHeader( 'Access-Control-Allow-Headers', 'Content-Type, Authorization' );
+		res.setHeader( 'Access-Control-Allow-Headers', 'Content-Type' );
 		if ( req.method === 'OPTIONS' ) {
 			res.sendStatus( 204 );
 			return;
@@ -663,32 +601,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} );
 	} );
 
-	// `busy` lets a host that suspends idle servers (Studio Cloud's gateway) wait out an agent run.
 	api.get( '/health', ( _req: Request, res: Response ) => {
-		res.json( { status: 'ok', busy: runManager.listActiveAgentRuns().length > 0 } );
-	} );
-
-	api.get( '/version', ( _req: Request, res: Response ) => {
-		res.json( {
-			version: options.version ?? null,
-			features: { walkthroughEnrollment: true },
-			capabilities: {
-				agentSteering: true,
-				branchSession: true,
-				checkpoints: true,
-				queuedMessages: true,
-				remoteChats: true,
-				sessionConfirmations: true,
-				sessionProviderThinking: true,
-				sidebarSiteReorder: true,
-				sidebarSiteInsert: true,
-				sidebarSectionSort: true,
-				sidebarSiteOrder: true,
-				siteActivation: true,
-				staticSiteImport: true,
-				studioReferral: true,
-			},
-		} );
+		res.json( { status: 'ok' } );
 	} );
 
 	// --- Analytics — the browser UI's equivalent of the desktop's IPC handler --
@@ -1031,35 +945,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		asyncHandler( async ( _req: Request, res: Response ) => {
 			const sites = await listSites( execute );
 			res.json( sites.map( toSiteDetails ) );
-		} )
-	);
-
-	// The host's limits on sites with the current counts, or null when it sets none. Storage is in
-	// bytes, measured on the disk that holds the sites.
-	api.get(
-		'/site-limits',
-		asyncHandler( async ( _req: Request, res: Response ) => {
-			const limits = options.siteLimits;
-			if ( ! limits?.sites && ! limits?.runningSites && ! limits?.storageGb ) {
-				res.json( null );
-				return;
-			}
-			const sites = await listSites( execute );
-			const running = sites.filter( ( site ) => site.running ).length;
-			const disk = limits.storageGb ? await statfs( options.sitesRoot ) : undefined;
-			res.json( {
-				sites: limits.sites ? { used: sites.length, limit: limits.sites } : undefined,
-				runningSites: limits.runningSites
-					? { used: running, limit: limits.runningSites }
-					: undefined,
-				storage:
-					disk && limits.storageGb
-						? {
-								used: ( disk.blocks - disk.bfree ) * disk.bsize,
-								limit: limits.storageGb * 1024 ** 3,
-						  }
-						: undefined,
-			} );
 		} )
 	);
 
@@ -1743,13 +1628,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/uploads',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			// `path.basename` strips any directory components, so the (untrusted)
-			// name can't escape the unique temp dir; the extension is preserved so
-			// the importer can infer the backup type.
 			const rawName = typeof req.query.name === 'string' ? req.query.name : '';
-			const safeName = path.basename( rawName ) || 'upload';
-			const dir = mkdtempSync( path.join( os.tmpdir(), 'studio-upload-' ) );
-			const dest = path.join( dir, safeName );
+			const { path: dest, directory: dir } = createUploadPath( rawName );
 			try {
 				await pipeline( req, createWriteStream( dest ) );
 			} catch ( error ) {
@@ -1758,6 +1638,20 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			}
 			uploads.set( dest, { path: dest, directory: dir } );
 			res.json( { path: dest } );
+		} )
+	);
+
+	// Opens a live site's connection ahead of a chat turn.
+	api.post(
+		'/live-sites/connect',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const remoteSite: unknown = req.body?.remoteSite;
+			if ( typeof remoteSite !== 'string' || ! remoteSite.includes( ':' ) ) {
+				res.status( 400 ).json( { error: 'A remote site is required' } );
+				return;
+			}
+			const connected = await connectLiveSite( execute, remoteSite );
+			res.json( { connected } );
 		} )
 	);
 
@@ -1836,30 +1730,28 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	if ( options.allowImageDownloads && isLoopbackHost( host ) ) {
-		// Browser drags can supply an image URL whose host restricts cross-origin reads.
-		api.post(
-			'/media/attach-image',
-			asyncHandler( async ( req: Request, res: Response ) => {
-				const image = await downloadImage( req.body?.url, {
-					mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
-					maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
-				} );
-				if ( image === 'too-large' ) {
-					res.status( 413 ).end();
-					return;
-				}
-				if ( ! image ) {
-					res.status( 422 ).end();
-					return;
-				}
-				res
-					.set( 'Content-Type', image.mimeType )
-					.set( 'Cache-Control', 'no-store' )
-					.send( Buffer.from( image.data ) );
-			} )
-		);
-	}
+	// Browser drags can supply an image URL whose host restricts cross-origin reads.
+	api.post(
+		'/media/attach-image',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const image = await downloadImage( req.body?.url, {
+				mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+				maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+			} );
+			if ( image === 'too-large' ) {
+				res.status( 413 ).end();
+				return;
+			}
+			if ( ! image ) {
+				res.status( 422 ).end();
+				return;
+			}
+			res
+				.set( 'Content-Type', image.mimeType )
+				.set( 'Cache-Control', 'no-store' )
+				.send( Buffer.from( image.data ) );
+		} )
+	);
 
 	// Reachable cross-origin from the browser, so deliberately not a general
 	// file read: raster images under the sessions root or inside a site folder
@@ -2843,7 +2735,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				files,
 				visualAnnotations: validatedVisualAnnotations,
 			} );
-			keepAlive.wake();
 			void recordAnnotationSubmitted( {
 				annotationCount: validatedVisualAnnotations?.length ?? 0,
 				sessionsRoot,
@@ -3151,7 +3042,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	// fallback so it isn't swallowed by it).
 	app.get( '/auth/callback', ( _req: Request, res: Response ) => {
 		res.setHeader( 'Content-Type', 'text/html; charset=utf-8' );
-		res.send( AUTH_CALLBACK_HTML );
+		res.send( getSignInCallbackPage( { returnTo: 'app' } ) );
 	} );
 
 	// --- Web UI ---------------------------------------------------------------
@@ -3180,7 +3071,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	} );
 
 	const server = await new Promise< ReturnType< typeof app.listen > >( ( resolve ) => {
-		const listening = app.listen( port, host, () => resolve( listening ) );
+		// Loopback only: the server is unauthenticated and must not be reachable from the network.
+		const listening = app.listen( port, '127.0.0.1', () => resolve( listening ) );
 	} );
 
 	const address = server.address();
@@ -3191,7 +3083,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		url,
 		port: listeningPort,
 		async close() {
-			keepAlive.stop();
 			cliRunner.killAll();
 			for ( const watch of publishWatches.values() ) {
 				watch.cancelled = true;

@@ -167,9 +167,6 @@
 	"Activate": [
 		"激活"
 	],
-	"Activate hosting features": [
-		"激活托管功能"
-	],
 	"Activate hosting features for %s?": [
 		"要为 %s 激活托管功能吗？"
 	],
@@ -283,12 +280,6 @@
 	],
 	"Approve the code %1$s at %2$s": [
 		"请在 %2$s 批准代码 %1$s"
-	],
-	"Archive %d chat?": [
-		"要存档 %d 个聊天吗？"
-	],
-	"Archive chat?": [
-		"要存档聊天吗？"
 	],
 	"Ask for approval": [
 		"请求批准"
@@ -680,9 +671,6 @@
 	"Continue to checkout": [
 		"继续结账"
 	],
-	"Continue tour": [
-		"继续导览"
-	],
 	"Controls when WordPress Studio asks for approval.": [
 		"控制 WordPress Studio 何时请求批准。"
 	],
@@ -884,9 +872,6 @@
 	"Creating preview link…": [
 		"正在创建预览链接…"
 	],
-	"Creating site": [
-		"正在创建站点"
-	],
 	"Credit balance unavailable.": [
 		"积分余额不可用。"
 	],
@@ -1024,9 +1009,6 @@
 	],
 	"Done, thanks!": [
 		"完成，谢谢！"
-	],
-	"Don’t ask again": [
-		"不再询问"
 	],
 	"Download WordPress Studio": [
 		"下载 WordPress Studio"
@@ -1265,9 +1247,6 @@
 	"File…": [
 		"文件…"
 	],
-	"Filter by": [
-		"筛选依据"
-	],
 	"Filter sites": [
 		"筛选站点"
 	],
@@ -1339,9 +1318,6 @@
 	],
 	"Give the ID of a checkpoint, or --all": [
 		"请提供检查点的 ID，或使用 --all"
-	],
-	"Go to": [
-		"前往"
 	],
 	"Google Gemini API key": [
 		"Google Gemini API 密钥"
@@ -1562,9 +1538,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"登录即可查看您的 WordPress.com 和 Pressable 站点。"
 	],
-	"Log out of WordPress.com?": [
-		"要注销 WordPress.com 吗？"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"用于站点智能体聊天的登录名或电子邮件地址。留空则使用站点唯一的管理员。"
 	],
@@ -1670,9 +1643,6 @@
 	"Move down": [
 		"下移"
 	],
-	"Move to": [
-		"移至"
-	],
 	"Move up": [
 		"上移"
 	],
@@ -1709,9 +1679,6 @@
 	"Newest created": [
 		"最新创建"
 	],
-	"No": [
-		"否"
-	],
 	"No WordPress.com site found matching \"%s\"": [
 		"找不到与“%s”匹配的 WordPress.com 站点"
 	],
@@ -1726,9 +1693,6 @@
 	],
 	"No domains found.": [
 		"找不到域名。"
-	],
-	"No matching sites": [
-		"没有匹配的站点"
 	],
 	"No provider is connected.": [
 		"未连接任何提供程序。"
@@ -1750,9 +1714,6 @@
 	],
 	"Not available": [
 		"不可用"
-	],
-	"Note": [
-		"备注"
 	],
 	"Nothing found.": [
 		"未找到任何内容。"
@@ -1843,9 +1804,6 @@
 	],
 	"Opens at %s.": [
 		"打开地址：%s。"
-	],
-	"Options": [
-		"可用方式"
 	],
 	"Options for %s": [
 		"%s 的选项"
@@ -1991,9 +1949,6 @@
 	"Price: %s.": [
 		"价格：%s。"
 	],
-	"Primary": [
-		"主域名"
-	],
 	"Project tools": [
 		"项目工具"
 	],
@@ -2074,9 +2029,6 @@
 	],
 	"Push your local site to a WordPress.com site, or publish it to Spacefast": [
 		"将您的本地站点推送到 WordPress.com 站点，或将其发布到 Spacefast"
-	],
-	"Queued": [
-		"已排队"
 	],
 	"Queued message %d": [
 		"队列中的消息 %d"
@@ -2171,9 +2123,6 @@
 	"Report an issue on GitHub": [
 		"在 GitHub 上报告问题"
 	],
-	"Reset filter": [
-		"重置筛选器"
-	],
 	"Reset to recommended": [
 		"重置为推荐设置"
 	],
@@ -2191,9 +2140,6 @@
 	],
 	"Restart to update": [
 		"重新启动以更新"
-	],
-	"Restore": [
-		"恢复"
 	],
 	"Restore %s to before this message?": [
 		"要将 %s 恢复到此消息之前的状态吗？"
@@ -2369,9 +2315,6 @@
 	"Send annotations one at a time": [
 		"逐条发送批注"
 	],
-	"Send feedback…": [
-		"发送反馈…"
-	],
 	"Send now": [
 		"立即发送"
 	],
@@ -2537,9 +2480,6 @@
 	"Spacefast sign-in was declined.": [
 		"Spacefast 登录被拒绝。"
 	],
-	"Start a site": [
-		"启动站点"
-	],
 	"Start building": [
 		"开始构建"
 	],
@@ -2599,9 +2539,6 @@
 	],
 	"Storage": [
 		"存储"
-	],
-	"Studio": [
-		"Studio"
 	],
 	"Studio Cloud": [
 		"Studio Cloud"
@@ -2750,9 +2687,6 @@
 	"These skills are available only on this site.": [
 		"这些技能仅在此站点上可用。"
 	],
-	"This can take a few minutes.": [
-		"这可能需要几分钟时间。"
-	],
 	"This chat now uses “%s”": [
 		"此聊天现在使用“%s”"
 	],
@@ -2773,9 +2707,6 @@
 	],
 	"This site is no longer available in WordPress Studio.": [
 		"此站点在 WordPress Studio 中已不可用。"
-	],
-	"This site is no longer available.": [
-		"此站点已不可用。"
 	],
 	"This site is not eligible for hosting features.": [
 		"此站点不符合使用托管功能的条件。"
@@ -2945,12 +2876,6 @@
 	"Validate blocks": [
 		"验证区块"
 	],
-	"Value": [
-		"值"
-	],
-	"Verify your email": [
-		"验证您的电子邮件地址"
-	],
 	"Verify your email to use WordPress.com AI.": [
 		"请验证您的电子邮件地址以使用 WordPress.com AI。"
 	],
@@ -2989,9 +2914,6 @@
 	],
 	"What would you like to open?": [
 		"您想打开什么？"
-	],
-	"What’s New": [
-		"新功能"
 	],
 	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
 		"当您登录 WordPress.com 后，新的使用数据会与您的账户关联。"

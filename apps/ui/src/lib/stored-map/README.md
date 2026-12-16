@@ -1,6 +1,6 @@
 # lib/stored-map
 
-Values kept in this browser's storage, so they outlive the page: closing the app, reloading `studio ui` or Studio Cloud. Storage is best-effort: when it's full or unavailable, a value holds for the page only.
+Values kept in this browser's storage, so they outlive the page: closing the app or reloading `studio ui`. Storage is best-effort: when it's full or unavailable, a value holds for the page only.
 
 **Belongs here:** `createStoredMap`, `createStoredValue` and `useStoredFlag`, nothing else. **Doesn't:** the stored values themselves (composer drafts, panel widths), which live in the feature that owns them.
 

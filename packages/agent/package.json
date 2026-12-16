@@ -3,9 +3,10 @@
 	"private": true,
 	"version": "1.0.0",
 	"type": "module",
-	"description": "The Studio Code agent: its contract with the apps (protocol) and the agent itself (node)",
+	"description": "The Studio Code agent: its contract with the apps (protocol), the agent itself (core) and its runtimes (node, browser)",
 	"exports": {
 		"./protocol/*": "./protocol/*.ts",
+		"./browser": "./browser/index.ts",
 		"./node": "./node/index.ts",
 		"./node/annotation-tracks": "./node/annotation-tracks.ts",
 		"./node/global-instructions": "./node/global-instructions.ts",

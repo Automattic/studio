@@ -83,4 +83,36 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: export-static', () => {
 			expect( fs.existsSync( path.join( outputDir, 'wp-content', 'themes' ) ) ).toBe( true );
 		}
 	);
+
+	it(
+		'exports the assets of a symlinked theme',
+		{ tags: [ 'e2e' ], timeout: 300_000 },
+		async () => {
+			const themes = path.join( sitePath, 'wp-content', 'themes' );
+			const theme = path.join( env!.root, 'linked-theme' );
+			const active = await cli(
+				'wp',
+				'--path',
+				sitePath,
+				'theme',
+				'list',
+				'--status=active',
+				'--field=name'
+			);
+			fs.cpSync( path.join( themes, active.stdout.trim() ), theme, { recursive: true } );
+			fs.symlinkSync( theme, path.join( themes, 'linked-theme' ), 'junction' );
+			await cli( 'wp', '--path', sitePath, 'theme', 'activate', 'linked-theme' );
+
+			const outputDir = path.join( env!.root, 'symlink-output' );
+			const { stderr } = await cli( 'export-static', outputDir, '--path', sitePath );
+
+			expect( stderr ).not.toContain( 'could not be exported' );
+			const home = fs.readFileSync( path.join( outputDir, 'index.html' ), 'utf8' );
+			const assets = home.match( /\/wp-content\/themes\/linked-theme\/[\w./-]+\.\w+/g ) ?? [];
+			expect( assets.length ).toBeGreaterThan( 0 );
+			expect(
+				assets.filter( ( asset ) => ! fs.existsSync( path.join( outputDir, asset ) ) )
+			).toEqual( [] );
+		}
+	);
 } );

@@ -99,7 +99,6 @@ describe( 'local web server Connect contracts', () => {
 			sessionsRoot: '/sessions',
 			sitesRoot: '/sites',
 			port: 0,
-			host: '127.0.0.1',
 		} );
 	} );
 

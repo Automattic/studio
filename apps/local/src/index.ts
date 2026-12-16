@@ -294,13 +294,9 @@ export interface LocalServerOptions {
 	sitesRoot: string;
 	// Port to listen on. Defaults to STUDIO_LOCAL_SERVER_PORT or 8081.
 	port?: number;
-	// Host to bind. Defaults to loopback (127.0.0.1) — the server is
-	// unauthenticated and must not be reachable from the network.
-	host?: string;
 	// Path to the built browser UI (apps/ui `dist-local`). Served when present
 	// so the server is the only process needed; omitted in dev (Vite serves it).
 	uiDist?: string;
-	allowImageDownloads?: boolean;
 	// Injected by `studio ui` rather than imported, so this package doesn't depend
 	// on the CLI.
 	recordTracksEvent?: ( event: TracksEventName, props?: TracksProps ) => Promise< void >;
@@ -319,10 +315,6 @@ export interface LocalServer {
 const DEFAULT_PORT = 8081;
 
 const LOCAL_HOSTNAMES = new Set( [ 'localhost', '127.0.0.1', '[::1]', 'studio.local' ] );
-
-function isLoopbackHost( host: string ): boolean {
-	return host === 'localhost' || host === '::1' || host.startsWith( '127.' );
-}
 
 // The agentic UI's SiteDetails shape, from what the CLI's `site list` reports.
 function toSiteDetails( site: SiteListItem ) {
@@ -403,7 +395,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	await initializeTour();
 	const { cliBinary, nodeBinary, sessionsRoot, sitesRoot, uiDist } = options;
 	const port = options.port ?? Number( process.env.STUDIO_LOCAL_SERVER_PORT ?? DEFAULT_PORT );
-	const host = options.host ?? '127.0.0.1';
 
 	// Analytics must never fail a user action, so every call is fire-and-forget.
 	const authAttempts = createAuthAttemptStore();
@@ -542,17 +533,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	const api = express.Router();
 
 	// A website can point its own name at 127.0.0.1 (DNS rebinding) and then call
-	// this unauthenticated API same-origin, so on loopback only requests
-	// addressed to a local name get through.
-	if ( isLoopbackHost( host ) ) {
-		app.use( ( req: Request, res: Response, next ) => {
-			if ( ! LOCAL_HOSTNAMES.has( req.hostname ) ) {
-				res.status( 403 ).json( { error: 'Host not allowed' } );
-				return;
-			}
-			next();
-		} );
-	}
+	// this unauthenticated API same-origin, so only requests addressed to a
+	// local name get through.
+	app.use( ( req: Request, res: Response, next ) => {
+		if ( ! LOCAL_HOSTNAMES.has( req.hostname ) ) {
+			res.status( 403 ).json( { error: 'Host not allowed' } );
+			return;
+		}
+		next();
+	} );
 
 	// Restrict cross-origin access to the known `studio ui` origins. The server is
 	// loopback-only, but loopback is reachable from any page in the user's
@@ -1744,30 +1733,28 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	if ( options.allowImageDownloads && isLoopbackHost( host ) ) {
-		// Browser drags can supply an image URL whose host restricts cross-origin reads.
-		api.post(
-			'/media/attach-image',
-			asyncHandler( async ( req: Request, res: Response ) => {
-				const image = await downloadImage( req.body?.url, {
-					mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
-					maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
-				} );
-				if ( image === 'too-large' ) {
-					res.status( 413 ).end();
-					return;
-				}
-				if ( ! image ) {
-					res.status( 422 ).end();
-					return;
-				}
-				res
-					.set( 'Content-Type', image.mimeType )
-					.set( 'Cache-Control', 'no-store' )
-					.send( Buffer.from( image.data ) );
-			} )
-		);
-	}
+	// Browser drags can supply an image URL whose host restricts cross-origin reads.
+	api.post(
+		'/media/attach-image',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const image = await downloadImage( req.body?.url, {
+				mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+				maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+			} );
+			if ( image === 'too-large' ) {
+				res.status( 413 ).end();
+				return;
+			}
+			if ( ! image ) {
+				res.status( 422 ).end();
+				return;
+			}
+			res
+				.set( 'Content-Type', image.mimeType )
+				.set( 'Cache-Control', 'no-store' )
+				.send( Buffer.from( image.data ) );
+		} )
+	);
 
 	// Reachable cross-origin from the browser, so deliberately not a general
 	// file read: raster images under the sessions root or inside a site folder
@@ -3087,7 +3074,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	} );
 
 	const server = await new Promise< ReturnType< typeof app.listen > >( ( resolve ) => {
-		const listening = app.listen( port, host, () => resolve( listening ) );
+		// Loopback only: the server is unauthenticated and must not be reachable from the network.
+		const listening = app.listen( port, '127.0.0.1', () => resolve( listening ) );
 	} );
 
 	const address = server.address();

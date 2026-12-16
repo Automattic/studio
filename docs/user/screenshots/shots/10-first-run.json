@@ -229,7 +229,7 @@
 				{
 					"waitFor": {
 						"role": "heading",
-						"name": "Import a blueprint or backup"
+						"name": "Import a blueprint"
 					}
 				}
 			]

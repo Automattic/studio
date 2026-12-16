@@ -79,7 +79,7 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				expect( readFileSync( image ) ).toEqual( bytes );
 
 				expect( readFileSync( style, 'utf8' ) ).toBe( 'again' );
-				expect( ( await live.files.read( added ) ).toString() ).toBe( '<p>new</p>' );
+				expect( new TextDecoder().decode( await live.files.read( added ) ) ).toBe( '<p>new</p>' );
 				expect( readFileSync( path.join( home(), '.studio-sync/drafts/page.html' ), 'utf8' ) ).toBe(
 					'<p>draft</p>'
 				);
@@ -100,7 +100,9 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 					live.files.write( path.join( root(), '../elsewhere.php' ), 'x' )
 				).rejects.toMatchObject( { code: 'ssh_live_path' } );
 				expect(
-					( await live.files.read( path.join( root(), 'wp-includes/version.php' ) ) ).toString()
+					new TextDecoder().decode(
+						await live.files.read( path.join( root(), 'wp-includes/version.php' ) )
+					)
 				).toBe( '<?php' );
 				expect( existsSync( path.join( root(), 'wp-config.php' ) ) ).toBe( false );
 			} );

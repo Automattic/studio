@@ -23,7 +23,7 @@ import { renderWithProviders } from '@/test/render';
 import { SiteHeaderActionsProvider } from '../site-header-actions';
 import { setPreviewColorScheme } from './preview-browser-settings';
 import { SitePreview } from './index';
-import type { subscribePreviewOpenLink } from './preview-surface/webview';
+import type { subscribePreviewAction } from './preview-surface/webview';
 
 type Runtime = 'browser' | 'desktop';
 type Props = ComponentProps< typeof SitePreview >;
@@ -188,10 +188,10 @@ const submit = ( value: string ) => {
 
 describe( 'site preview', () => {
 	it( 'attaches a screenshot of the current desktop preview without navigating it', async () => {
-		const onAttachScreenshot = vi.fn();
+		const onAttachPreviewImage = vi.fn();
 		const { user } = await renderPreview( 'desktop', {
 			path: '/about',
-			onAttachScreenshot,
+			onAttachPreviewImage,
 		} );
 		const capturePage = vi.fn().mockResolvedValue( {
 			isEmpty: () => false,
@@ -208,8 +208,8 @@ describe( 'site preview', () => {
 		await user.click( button );
 
 		expect( capturePage ).toHaveBeenCalledOnce();
-		expect( onAttachScreenshot ).toHaveBeenCalledExactlyOnceWith( 'one', expect.any( File ) );
-		expect( onAttachScreenshot.mock.calls[ 0 ][ 1 ] ).toMatchObject( {
+		expect( onAttachPreviewImage ).toHaveBeenCalledExactlyOnceWith( 'one', expect.any( File ) );
+		expect( onAttachPreviewImage.mock.calls[ 0 ][ 1 ] ).toMatchObject( {
 			name: expect.stringMatching( /^screenshot-.*\.png$/ ),
 			type: 'image/png',
 			size: 10,
@@ -219,8 +219,8 @@ describe( 'site preview', () => {
 	} );
 
 	it( 'prevents duplicate screenshots and recovers from capture failures', async () => {
-		const onAttachScreenshot = vi.fn();
-		const { user } = await renderPreview( 'desktop', { onAttachScreenshot } );
+		const onAttachPreviewImage = vi.fn();
+		const { user } = await renderPreview( 'desktop', { onAttachPreviewImage } );
 		let reject!: ( error: Error ) => void;
 		const capturePage = vi.fn( () => new Promise( ( _, fail ) => ( reject = fail ) ) );
 		const webview = guest( { capturePage } );
@@ -239,7 +239,7 @@ describe( 'site preview', () => {
 
 		await act( async () => reject( new Error( 'Capture failed' ) ) );
 
-		expect( onAttachScreenshot ).not.toHaveBeenCalled();
+		expect( onAttachPreviewImage ).not.toHaveBeenCalled();
 		expect( screen.getByRole( 'menuitem', { name: 'Take screenshot' } ) ).not.toHaveAttribute(
 			'aria-disabled',
 			'true'
@@ -252,7 +252,7 @@ describe( 'site preview', () => {
 	} );
 
 	it( 'explains that screenshots need the desktop app in a regular browser', async () => {
-		const { user } = await renderPreview( 'browser', { onAttachScreenshot: vi.fn() } );
+		const { user } = await renderPreview( 'browser', { onAttachPreviewImage: vi.fn() } );
 		finishLoading( 'browser' );
 		await openBrowserOptions( user );
 		const button = await screen.findByRole( 'menuitem', { name: 'Take screenshot' } );
@@ -1087,7 +1087,7 @@ describe( 'preview browser menu', () => {
 
 	it( 'offers the compact menu actions and opens DevTools for the active preview', async () => {
 		const width = vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 400 );
-		const { user } = await renderPreview( 'desktop', { onAttachScreenshot: vi.fn() } );
+		const { user } = await renderPreview( 'desktop', { onAttachPreviewImage: vi.fn() } );
 		width.mockRestore();
 		const openWebviewDevTools = vi.fn().mockResolvedValue( undefined );
 		vi.stubGlobal( 'ipcApi', { openWebviewDevTools } );
@@ -1633,16 +1633,25 @@ it.each( [ 'browser', 'desktop' ] as const )(
 
 it( 'opens native links only from the active same-site guest in a background tab', async () => {
 	const subscribe = vi.fn(
-		( _channel: string, _listener: Parameters< typeof subscribePreviewOpenLink >[ 0 ] ) => () => {}
+		( _channel: string, _listener: Parameters< typeof subscribePreviewAction >[ 0 ] ) => () => {}
 	);
 	vi.stubGlobal( 'ipcListener', { subscribe } );
-	const { update } = await renderPreview( 'desktop' );
+	const onAttachPreviewImage = vi.fn();
+	const { update } = await renderPreview( 'desktop', { onAttachPreviewImage } );
 	const source = guest();
-	const request = ( url: string, guestId = 42 ) => {
+	const request = (
+		url: string,
+		guestId = 42,
+		action: 'open-link' | 'attach-image' = 'open-link'
+	) => {
 		const listener = subscribe.mock.lastCall?.[ 1 ];
 		expect( listener ).toBeDefined();
-		act( () => listener?.( undefined, { guestId, url } ) );
+		act( () => listener?.( undefined, { guestId, action, url } ) );
 	};
+	const image = 'https://example.org/photo.png';
+	request( image, 43, 'attach-image' );
+	request( image, 42, 'attach-image' );
+	expect( onAttachPreviewImage ).toHaveBeenCalledExactlyOnceWith( 'one', image );
 	request( `${ SITE_URL }/wrong-guest/`, 43 );
 	request( 'https://example.org/other-site/' );
 	expect( document.querySelectorAll( 'webview' ) ).toHaveLength( 1 );

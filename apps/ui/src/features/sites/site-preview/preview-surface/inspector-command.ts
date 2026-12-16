@@ -10,6 +10,10 @@ function dispatchCommand( detail: unknown ): string {
 	) }, { detail: ${ JSON.stringify( detail ) } }));`;
 }
 
+export function buildPickAtScript( x: number, y: number ) {
+	return dispatchCommand( { pickAt: { x, y } } );
+}
+
 // The page script that mirrors the notes into the page, in the theme's accent
 // as `element` resolves it.
 export function buildInspectorCommandScript(

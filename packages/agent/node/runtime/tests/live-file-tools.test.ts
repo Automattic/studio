@@ -149,6 +149,13 @@ describe( 'file tools on a live site', () => {
 			`Path not found: ${ ROOT }/missing`,
 		],
 		[
+			'lists a file',
+			'Ls',
+			{ path: 'style.css' },
+			[ `type ${ ROOT }/style.css` ],
+			`Not a directory: ${ ROOT }/style.css`,
+		],
+		[
 			'finds files',
 			'Glob',
 			{ pattern: '*.css' },

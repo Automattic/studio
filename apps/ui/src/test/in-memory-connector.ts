@@ -663,7 +663,6 @@ export function createInMemoryConnector(
 		openStudioLogs: async () => {},
 		prefetchBlueprintPackages: () => {},
 		connectLiveSite: async () => true,
-		onLiveSiteConnecting: subscribe( 'onLiveSiteConnecting' ),
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),

@@ -749,6 +749,37 @@ describe( 'Studio AI MCP tools', () => {
 		expect( getTextContent( result ) ).toContain( 'The site files could not be moved to trash.' );
 	} );
 
+	describe( 'AskUserQuestion', () => {
+		const questions = [
+			{ question: 'Which palette?', options: [ { label: 'Coral', description: 'Warm.' } ] },
+		];
+		const getAskTool = ( onShowQuestions?: () => Promise< void > ) =>
+			resolveConversationTools( host, {
+				onAskUser: vi.fn().mockResolvedValue( { 'Which palette?': 'Coral' } ),
+				onShowQuestions,
+				tracks: {} as never,
+			} ).find( ( tool ) => tool.name === 'AskUserQuestion' )!;
+
+		it( 'ends the turn once the host shows the questions in the chat', async () => {
+			const onShowQuestions = vi.fn().mockResolvedValue( undefined );
+			const result = await getAskTool( onShowQuestions ).execute( 'call', { questions } as never );
+
+			expect( onShowQuestions ).toHaveBeenCalledWith( [
+				{ ...questions[ 0 ], multiSelect: undefined, allowFreeForm: true },
+			] );
+			expect( result.terminate ).toBe( true );
+		} );
+
+		it( 'waits for the answers on a host that asks inline', async () => {
+			const result = await getAskTool().execute( 'call', { questions } as never );
+
+			expect( result.terminate ).toBeUndefined();
+			expect( result.content ).toEqual( [
+				{ type: 'text', text: JSON.stringify( { 'Which palette?': 'Coral' } ) },
+			] );
+		} );
+	} );
+
 	describe( 'confirm_action', () => {
 		const onAskUser = vi.fn();
 		const getConfirmAction = ( { autoMode = false, canAsk = true } = {} ) =>

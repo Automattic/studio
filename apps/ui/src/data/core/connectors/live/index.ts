@@ -102,7 +102,6 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 	// The runs of this browser's agent, which ends with the app's last tab.
 	const running = new Set< string >();
 	const changeListeners = new Set< () => void >();
-	const connectingListeners = new Set< ( remoteSite: string ) => void >();
 	const authListeners = new Set< () => void >();
 	let backend: LiveBackend;
 	let sites: Promise< LiveSite[] > | undefined;
@@ -215,9 +214,6 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 						running.delete( event.event.runId );
 					}
 					agentListeners.forEach( ( listener ) => listener( event.event ) );
-				} else if ( event.type === 'connecting' ) {
-					const remoteSite = formatRemoteSite( 'wpcom', event.siteId );
-					connectingListeners.forEach( ( listener ) => listener( remoteSite ) );
 				} else {
 					changeListeners.forEach( ( listener ) => listener() );
 				}
@@ -311,10 +307,6 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 				return false;
 			}
 			return backend.connectSite( { id: site.id, url: site.url } );
-		},
-		onLiveSiteConnecting( listener ) {
-			connectingListeners.add( listener );
-			return () => connectingListeners.delete( listener );
 		},
 		deleteSite: local( 'deleteSite' ),
 		copySite: local( 'copySite' ),

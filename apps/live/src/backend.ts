@@ -12,12 +12,11 @@ import type { AiSessionMetadata, LoadedAiSession } from '@studio/agent/protocol/
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { AiModelId, ProviderId } from '@studio/providers';
 
-// What the backend tells every page: an agent run's event, a chat that changed on the service
-// (the list, with no id), or that it signs in to a site's server ahead of a turn.
+// What the backend tells every page: an agent run's event, or a chat that changed on the service
+// (the list, with no id).
 export type LiveBackendEvent =
 	| { type: 'agent'; event: AgentRunEvent }
-	| { type: 'chats'; sessionId?: string }
-	| { type: 'connecting'; siteId: number };
+	| { type: 'chats'; sessionId?: string };
 
 const APPLY_ATTEMPTS = 3;
 const APPLY_PAUSE_MS = 20_000;
@@ -82,9 +81,7 @@ export function createLiveBackend(
 			if ( ! token ) {
 				return false;
 			}
-			const access = await openSite( token, site, options.wpCli, () =>
-				emit( { type: 'connecting', siteId: site.id } )
-			);
+			const access = await openSite( token, site, options.wpCli );
 			await access?.close();
 			return !! access;
 		},

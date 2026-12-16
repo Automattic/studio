@@ -17,16 +17,5 @@ export async function openLiveSite(
 		await ssh.close();
 		throw error;
 	} );
-	const live = await openOver( site, url, { ssh, wpCli } );
-	return {
-		...live,
-		files: {
-			...live.files,
-			// pi's file tools read a Buffer.
-			read: async ( file, write ) => {
-				const bytes = await live.files.read( file, write );
-				return Buffer.from( bytes.buffer, bytes.byteOffset, bytes.byteLength );
-			},
-		},
-	};
+	return openOver( site, url, { ssh, wpCli } );
 }

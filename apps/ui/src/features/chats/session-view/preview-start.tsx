@@ -3,7 +3,7 @@ import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { ChatPreview } from '../chat-preview';
 import conversation from './conversation/style.module.css';
-import { ConnectingActivity } from './conversation/trace';
+import { StartingActivity } from './conversation/trace';
 import { SessionFrame } from './session-frame';
 import styles from './style.module.css';
 
@@ -28,7 +28,7 @@ export function PreviewStart( {
 			>
 				<div className={ clsx( styles.column, styles.conversationSpacing, conversation.root ) }>
 					<ChatPreview prompt={ prompt } />
-					<ConnectingActivity label={ status } />
+					<StartingActivity label={ status } />
 				</div>
 			</SessionFrame>
 		</main>

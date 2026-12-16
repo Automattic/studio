@@ -190,7 +190,16 @@ export function createFileTools(
 				);
 			}
 			const file = resolve( args.path );
-			const bytes = await files.read( file, true );
+			let bytes;
+			try {
+				bytes = await files.read( file, true );
+			} catch ( error ) {
+				const reason =
+					error instanceof Error && 'code' in error
+						? `Error code: ${ error.code }`
+						: String( error );
+				throw new Error( `Could not edit file: ${ args.path }. ${ reason }.` );
+			}
 			const { bom, text: content } = stripBom( toText( bytes ) );
 			const normalized = normalizeToLF( content );
 			const { baseContent, newContent, replacements } = applyEditsToNormalizedContent(

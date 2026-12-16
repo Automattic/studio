@@ -541,6 +541,49 @@ The columns stack naturally on smaller screens.`
 		} ),
 	},
 	{
+		title: 'Questions that end the turn',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Ask me what to build next.' );
+			t.assistant( 'Two quick questions before I start.', { name: 'AskUserQuestion' } );
+			t.question(
+				'Which page should I add next?',
+				[
+					{ label: 'Reservations', description: 'A booking form with opening hours.' },
+					{ label: 'Gallery', description: 'Photos of the dining room and dishes.' },
+				],
+				{ endsTurn: true }
+			);
+			t.question(
+				'How should the gallery be laid out?',
+				[
+					{ label: 'Masonry', description: 'Mixed heights in columns.' },
+					{ label: 'Grid', description: 'Even squares.' },
+				],
+				{ endsTurn: true }
+			);
+			t.closed();
+		} ),
+	},
+	{
+		title: 'A question that ended the turn, answered in the user’s own words',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Ask me what to build next.' );
+			t.assistant( 'One quick question before I start.', { name: 'AskUserQuestion' } );
+			t.question(
+				'Which page should I add next?',
+				[
+					{ label: 'Reservations', description: 'A booking form with opening hours.' },
+					{ label: 'Gallery', description: 'Photos of the dining room and dishes.' },
+				],
+				{ endsTurn: true }
+			);
+			t.closed();
+			t.prompt( 'A page for our wine list, please.' );
+			t.assistant( 'A **Wine list** page. I will build it now.' );
+			t.closed();
+		} ),
+	},
+	{
 		title: 'Answered questions, one typed in the composer',
 		entries: transcript( ( t ) => {
 			t.prompt( 'Ask me what to build next.' );

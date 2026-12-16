@@ -49,3 +49,30 @@ export function resolveBatchedAnswerForQuestion(
 	}
 	return answers[ batchPosition ];
 }
+
+const ANSWER_SEPARATOR = ' → ';
+
+// The message that answers several questions at once: one "question → answer" line each.
+export function formatQuestionAnswers(
+	answers: Array< { question: string; answer: string } >
+): string {
+	return answers
+		.map( ( { question, answer } ) => `${ question }${ ANSWER_SEPARATOR }${ answer }` )
+		.join( '\n' );
+}
+
+export function parseQuestionAnswers(
+	text: string,
+	questions: string[]
+): Record< string, string > {
+	const answers: Record< string, string > = {};
+	for ( const line of text.split( '\n' ) ) {
+		const question = questions.find( ( candidate ) =>
+			line.startsWith( candidate + ANSWER_SEPARATOR )
+		);
+		if ( question && ! ( question in answers ) ) {
+			answers[ question ] = line.slice( question.length + ANSWER_SEPARATOR.length );
+		}
+	}
+	return answers;
+}

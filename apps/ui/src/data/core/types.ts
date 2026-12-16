@@ -730,8 +730,6 @@ export interface Connector {
 	// regains focus, so the next turn starts without signing in. Resolves with whether the site can
 	// be reached that way. A host without it connects when the turn starts.
 	connectLiveSite?( remoteSite: string ): Promise< boolean >;
-	// A `connectLiveSite` signs in to the site's server, rather than finding the connection still open.
-	onLiveSiteConnecting?( listener: ( remoteSite: string ) => void ): () => void;
 
 	// Analytics — record a Tracks event. The desktop wrapper attaches the surface
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.

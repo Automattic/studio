@@ -34,7 +34,7 @@
 					"click": {
 						"within": { "role": "dialog", "has": { "role": "textbox", "name": "Site name" } },
 						"role": "button",
-						"name": "Add site",
+						"name": "Create site",
 						"exact": true
 					}
 				},

@@ -28,6 +28,7 @@
 		"@studio/ds": "file:../ds",
 		"@wordpress/i18n": "^6.30.0",
 		"atomically": "^2.1.1",
+		"minimatch": "^11.0.9",
 		"react": "^19.2.6",
 		"tus-js-client": "^4.3.1",
 		"wpcom": "^7.1.1",

@@ -184,6 +184,8 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 			const css = `/* It's "Acme" — é 日本 $HOME \\n */\nbody { color: red; }\n`;
 			await live.files.write( style, css );
 			expect( onServer( `cat ${ style }` ) ).toBe( css );
+			expect( new TextDecoder().decode( await live.files.read( style, true ) ) ).toBe( css );
+			await expect( live.files.read( `${ style }.missing` ) ).rejects.toThrow( 'ENOENT' );
 			expect(
 				await live.files.grep( { pattern: 'color: red', path: 'wp-content/themes', limit: 10 } )
 			).toBe( 'wp-content/themes/acme-theme/style.css:2:body { color: red; }\n' );

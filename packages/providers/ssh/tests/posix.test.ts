@@ -67,6 +67,7 @@ describe( 'a server’s paths', () => {
 		} );
 		expect( differences ).toEqual( [] );
 		expect( FILES.filter( globMatcher( '**/*.{json,css}' ) ) ).toHaveLength( 3 );
+		expect( globMatcher( '*.css' )( 'STYLE.CSS' ) ).toBe( false );
 	} );
 
 	it( 'resolve as they do in Node', () => {

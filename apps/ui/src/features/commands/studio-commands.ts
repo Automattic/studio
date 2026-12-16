@@ -142,7 +142,8 @@ export function getAppCommands( {
 	openChat: ( session: AiSessionSummary ) => void;
 	savePreferences: ( preferences: Partial< WritableUserPreferences > ) => void;
 	toggleSidebar: () => void;
-	openFeedback: () => void;
+	// Absent where the host can't send feedback.
+	openFeedback?: () => void;
 	// Set while the sidebar has more than one site unfolded.
 	collapseAll?: () => void;
 } ): PaletteCommand[] {
@@ -219,15 +220,19 @@ export function getAppCommands( {
 					},
 			  ]
 			: [] ),
-		{
-			id: 'send-feedback',
-			group: 'go-to',
-			label: __( 'Send feedback…' ),
-			icon: MessageSquareTextIcon,
-			aliases: [ __( 'Feedback' ) ],
-			keywords: [ __( 'Report a bug' ), __( 'Feature request' ) ],
-			run: openFeedback,
-		},
+		...( openFeedback
+			? [
+					{
+						id: 'send-feedback',
+						group: 'go-to' as const,
+						label: __( 'Send feedback…' ),
+						icon: MessageSquareTextIcon,
+						aliases: [ __( 'Feedback' ) ],
+						keywords: [ __( 'Report a bug' ), __( 'Feature request' ) ],
+						run: openFeedback,
+					},
+			  ]
+			: [] ),
 		...( collapseAll
 			? [
 					{

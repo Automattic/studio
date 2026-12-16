@@ -88,10 +88,11 @@ TEST_PATTERNS=(
   "metrics/**"
 )
 
-# Studio Code agent files - the agent's runtime, tools, skills, and eval runner.
-# Lint, unit tests and CLI E2E still run on these; the desktop E2E and metrics
-# suites never start an agent turn.
+# Studio Code agent files - the agent's runtime, tools, skills, and eval runner - and the
+# browser app's backend. Lint, unit tests and CLI E2E still run on these; the desktop E2E and
+# metrics suites never start an agent turn or load the browser app.
 AGENT_PATTERNS=(
+  "apps/live/**"
   "apps/cli/ai/**"
   "packages/agent/node/runtime/**"
   "packages/agent/core/**"

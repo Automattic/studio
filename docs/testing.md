@@ -16,11 +16,11 @@ WordPress Studio has several kinds of tests, from fast unit tests to suites that
 | Performance metrics | Time, memory and app size of key flows in the packaged app                                                                                                                                | `tools/metrics/tests/`                                                                                     | `npm run test:metrics`                                                   | Performance Metrics   |
 | fastlane helpers    | The release tooling's Ruby helpers                                                                                                                                                        | `fastlane/test/`                                                                                           | `ruby fastlane/test/<file>_test.rb`                                      | fastlane Helper Tests |
 
-The Lint check runs `npm run lint`, `npm run knip` and `npm run typecheck`.
+The Lint check runs `npm run lint`, `npm run knip` and `npm run typecheck`, then builds Studio Cloud's browser app (`npm -w @studio/ui run build:live`).
 
 ### Unit and `apps/ui` behavior tests
 
-- `npm install` is the only prerequisite. `npm test -- <path>` runs the tests under a path, `--project <name>` one Vitest project (`ui`, `cli`, `agent`, `common`, …), and `npm run test:watch` reruns on change.
+- `npm install` is the only prerequisite. `npm test -- <path>` runs the tests under a path, `--project <name>` one Vitest project (`ui`, `cli`, `agent`, `common`, `live`, …), and `npm run test:watch` reruns on change.
 - Tests run in jsdom unless the project or the file (`@vitest-environment node`) picks Node.
 - Plain `npm test` also runs the `e2e`-tagged tests once the CLI is built. CI leaves them out of Unit Tests with `--tagsFilter='!e2e'`; pass the same flag for the CI run.
 - Package conventions: [`apps/ui`](../apps/ui/README.md#testing) (fake connector, queries by role), [`@studio/agent`](../packages/agent/README.md#tests) (fake host), [`@studio/providers`](../packages/providers/README.md#tests).

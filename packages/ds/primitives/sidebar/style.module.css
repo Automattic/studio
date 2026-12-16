@@ -100,6 +100,18 @@
 		inset-inline-start: var( --control-icon-padding );
 	}
 
+	.button:has( > [data-slot='kbd'][data-variant='inset']:first-child ) {
+		padding-inline-start: calc( var( --space-control-inset ) - var( --border-width ) );
+		column-gap: var( --space-control-inline );
+	}
+
+	.item:is( :hover, :focus-within )
+		> .button
+		> [data-slot='kbd'][data-variant='inset']:first-child {
+		--hover: inherit;
+		--surface: var( --hover );
+	}
+
 	.button > svg {
 		flex-shrink: 0;
 	}

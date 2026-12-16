@@ -942,10 +942,10 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async interruptAgentRun( runId ) {
 			await api( `/runs/${ encodeURIComponent( runId ) }/interrupt`, { method: 'POST' } );
 		},
-		async answerAgentQuestion( runId, answers, questionRequestId ) {
+		async answerAgentQuestion( runId, answers ) {
 			await api( `/runs/${ encodeURIComponent( runId ) }/answer`, {
 				method: 'POST',
-				body: JSON.stringify( { answers, questionRequestId } ),
+				body: JSON.stringify( { answers } ),
 			} );
 		},
 		onAgentEvent( listener ) {

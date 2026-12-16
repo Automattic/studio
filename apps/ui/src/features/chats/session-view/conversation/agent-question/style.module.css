@@ -25,7 +25,7 @@
 	gap: var( --space-1 );
 }
 
-.skip {
+.forward {
 	margin-inline-start: auto;
 }
 
@@ -161,20 +161,4 @@
 .progress {
 	font-size: var( --text-xs );
 	color: var( --muted-foreground );
-}
-.review {
-	background: var( --muted );
-	padding: var( --space-3 );
-	border-radius: var( --radius-lg );
-	overflow-wrap: anywhere;
-}
-.review dl {
-	margin: 0;
-	display: grid;
-	gap: var( --space-2 );
-	margin-block-end: var( --space-3 );
-}
-.review dd {
-	margin: 0;
-	font-weight: var( --font-weight-medium );
 }

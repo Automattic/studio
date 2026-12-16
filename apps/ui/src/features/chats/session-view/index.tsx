@@ -145,8 +145,7 @@ function SessionViewContent( {
 		pendingAnswers,
 		queuedPrompts,
 		sendingPrompt,
-		sendingAnswers,
-		questionRequestId,
+		sendWhileWaitingForAnswer,
 		sendMessage: sendSessionMessage,
 		interrupt,
 		answerQuestion,
@@ -275,24 +274,39 @@ function SessionViewContent( {
 			// replaces it, and leaving it in place would dispatch the stale pick.
 			clearQuestionAnswer( question );
 			setArmedFreeFormQuestion( question );
+			composerRef.current?.focus();
 		},
 		[ clearQuestionAnswer ]
 	);
-
+	// Picking a listed option supersedes an armed free-form reply for that same
+	// question. Answering a *different* one leaves the arming alone, and
+	// arming again after picking still works, so a pick stays changeable.
+	const answerQuestionFromOption = useCallback(
+		( question: string, label: string ) => {
+			setArmedFreeFormQuestion( ( armed ) => ( armed === question ? null : armed ) );
+			answerQuestion( question, label );
+		},
+		[ answerQuestion ]
+	);
 	// The visible question follows the batch's navigation independently of
-	// the inline text field.
+	// whether the composer is armed for a free-form answer.
 	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
-	const [ displayedBatch, setDisplayedBatch ] = useState( pendingQuestions );
-	if ( displayedBatch !== pendingQuestions ) {
-		setDisplayedBatch( pendingQuestions );
-		setShownQuestion( null );
-		setArmedFreeFormQuestion( null );
-	}
 	const targetQuestion =
 		( shownQuestion && pendingQuestionTexts.has( shownQuestion ) ? shownQuestion : null ) ??
 		pendingQuestions.find( ( q ) => typeof pendingAnswers[ q.question ] !== 'string' )?.question ??
 		null;
-
+	const answerTargetQuestion = useCallback(
+		( answer: string ) => {
+			if ( ! targetQuestion ) {
+				return;
+			}
+			setArmedFreeFormQuestion( null );
+			answerQuestion( targetQuestion, answer );
+			const index = pendingQuestions.findIndex( ( q ) => q.question === targetQuestion );
+			setShownQuestion( pendingQuestions[ index + 1 ]?.question ?? null );
+		},
+		[ answerQuestion, targetQuestion, pendingQuestions ]
+	);
 	const scrollContent = useMemo( () => [ data, sendingPrompt ], [ data, sendingPrompt ] );
 	const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
 		scrollNode,
@@ -363,6 +377,7 @@ function SessionViewContent( {
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
+			setArmedFreeFormQuestion( null );
 			if (
 				canAutoStart &&
 				preferences?.autoStartSiteOnChat &&
@@ -543,21 +558,12 @@ function SessionViewContent( {
 						<IconButton
 							className={ styles.scrollToLatestButton }
 							icon={ isRunning ? <Spinner aria-hidden="true" /> : <ArrowDownIcon /> }
-							label={ waitingForAnswer ? __( 'Jump to pending decision' ) : __( 'Jump to latest' ) }
+							label={ __( 'Jump to latest' ) }
 							variant="outline"
 							shape="round"
 							data-visible={ isScrolledAway || undefined }
 							inert={ ! isScrolledAway }
-							onClick={ () => {
-								const decision =
-									scrollNode?.querySelector< HTMLElement >( '[data-pending-decision]' );
-								if ( waitingForAnswer && decision ) {
-									decision.scrollIntoView( { block: 'center' } );
-									decision
-										.querySelector< HTMLElement >( 'fieldset[tabindex="-1"]' )
-										?.focus( { preventScroll: true } );
-								} else scrollToLatest();
-							} }
+							onClick={ scrollToLatest }
 						/>
 					</div>
 					<Composer
@@ -603,11 +609,17 @@ function SessionViewContent( {
 							) : undefined
 						}
 						busy={ composerBusy }
+						sendWhileWaitingForAnswer={ sendWhileWaitingForAnswer }
 						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
 						onSend={ sendWithAutoStart }
 						onOpenReply={ openMessage }
+						onAnswer={
+							freeFormQuestion && freeFormQuestion === targetQuestion
+								? answerTargetQuestion
+								: undefined
+						}
 						onInterrupt={ interrupt }
 						sessionId={ sessionId }
 						draftKey={ draftKey }
@@ -697,16 +709,10 @@ function SessionViewContent( {
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }
 						pendingAnswers={ pendingAnswers }
-						sendingAnswers={ sendingAnswers }
-						questionRequestId={ questionRequestId }
-						liveQuestions={ pendingQuestions }
 						freeFormQuestion={ freeFormQuestion }
 						shownQuestion={ targetQuestion }
-						onShowQuestion={ ( next ) => {
-							setArmedFreeFormQuestion( null );
-							setShownQuestion( next );
-						} }
-						onAnswerQuestion={ answerQuestion }
+						onShowQuestion={ setShownQuestion }
+						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						queuedPrompts={ queuedPrompts }
 						sendingPrompt={ sendingPrompt }

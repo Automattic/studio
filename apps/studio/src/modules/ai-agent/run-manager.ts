@@ -101,10 +101,6 @@ export function interruptAgentRun( runId: string ): void {
 	runManager.interruptAgentRun( runId );
 }
 
-export function answerAgentRun(
-	runId: string,
-	answers: Record< string, string >,
-	questionRequestId?: string
-): void {
-	runManager.answerAgentRun( runId, answers, questionRequestId );
+export function answerAgentRun( runId: string, answers: Record< string, string > ): void {
+	runManager.answerAgentRun( runId, answers );
 }

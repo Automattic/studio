@@ -241,7 +241,8 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'setAiSessionThinking', sessionId, model, thinking ),
 	steerAiAgentRun: ( ...args ) => ipcRendererInvoke( 'steerAiAgentRun', ...args ),
 	interruptAiAgentRun: ( runId ) => ipcRendererInvoke( 'interruptAiAgentRun', runId ),
-	answerAiAgentQuestion: ( ...args ) => ipcRendererInvoke( 'answerAiAgentQuestion', ...args ),
+	answerAiAgentQuestion: ( runId, answers ) =>
+		ipcRendererInvoke( 'answerAiAgentQuestion', runId, answers ),
 	sendFeedback: ( feedback ) => ipcRendererInvoke( 'sendFeedback', feedback ),
 };
 

@@ -3,7 +3,7 @@ import {
 	parseQuestionAnswers,
 } from '@studio/agent/protocol/sessions/question-answer';
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
-import { Button, Textarea } from '@studio/ds';
+import { Button } from '@studio/ds';
 import { useReducedMotion } from '@studio/ds/hooks';
 import { __, sprintf } from '@wordpress/i18n';
 import { memo, useEffect, useRef, useState } from 'react';
@@ -15,7 +15,6 @@ import type { AgentQuestionRenderItem } from '@/features/chats/session-view/conv
 
 export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	questions,
-	sending,
 	pendingQuestions,
 	pendingAnswers,
 	freeFormQuestion,
@@ -30,7 +29,6 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	joinedBelow,
 }: {
 	questions: AgentQuestionRenderItem[];
-	sending?: boolean;
 	pendingQuestions: Set< string >;
 	pendingAnswers: Record< string, string >;
 	freeFormQuestion: string | null;
@@ -48,8 +46,6 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	questionReplies: ReadonlyMap< string, string >;
 } & Joined ) {
 	const [ drafts, setDrafts ] = useState< Record< string, string[] > >( {} );
-	const [ review, setReview ] = useState< string | null >( null );
-	const [ typed, setTyped ] = useState< Record< string, string > >( {} );
 	const prefersReducedMotion = useReducedMotion();
 	const activeQuestionRef = useRef< HTMLFieldSetElement | null >( null );
 	const shouldFocusActiveQuestionRef = useRef( false );
@@ -74,14 +70,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 		const animationFrameId = window.requestAnimationFrame( () => {
 			const element = activeQuestionRef.current;
 			if ( element ) {
-				const viewport = element.closest( '[data-chat-viewport]' );
-				if (
-					shouldFocusActiveQuestionRef.current ||
-					( viewport &&
-						element.getBoundingClientRect().top < viewport.getBoundingClientRect().bottom )
-				) {
-					scrollElementIntoViewIfNeeded( element, prefersReducedMotion );
-				}
+				scrollElementIntoViewIfNeeded( element, prefersReducedMotion );
 				if ( shouldFocusActiveQuestionRef.current ) {
 					element.focus( { preventScroll: true } );
 					shouldFocusActiveQuestionRef.current = false;
@@ -191,8 +180,6 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	}
 
 	const question = questions[ activeIndex ];
-	const writing = freeFormQuestion === question.question;
-	const answer = typed[ question.key ] ?? '';
 	const saved = pickedLabel( question );
 	const draft = drafts[ question.key ];
 	const selection =
@@ -211,13 +198,6 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 		onShowQuestion( questions[ index ].question );
 	};
 	const submit = ( answer: string ) => {
-		if ( isBatch && isLastQuestion ) {
-			if ( ! writing && ! question.multiSelect )
-				setDrafts( ( previous ) => ( { ...previous, [ question.key ]: [ answer ] } ) );
-			setReview( answer );
-			return;
-		}
-
 		setDrafts( ( previous ) => {
 			const next = { ...previous };
 			delete next[ question.key ];
@@ -227,62 +207,18 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 		if ( ! isLastQuestion ) goToPage( activeIndex + 1 );
 	};
 	let forward: { label: string; onClick: () => void; disabled?: boolean } | undefined;
-	if ( writing ) {
-		forward = {
-			label: isBatch ? __( 'Next' ) : __( 'Send answer' ),
-			disabled: ! answer.trim(),
-			onClick: () => submit( answer.trim() ),
-		};
-	} else if ( canGoNext ) {
+	if ( canGoNext ) {
 		forward = { label: __( 'Next' ), onClick: () => goToPage( activeIndex + 1 ) };
 	} else if ( question.multiSelect && ( selection.length || ! isBatch ) ) {
 		forward = {
-			label: isBatch ? __( 'Next' ) : __( 'Continue' ),
+			label: isLastQuestion ? __( 'Continue' ) : __( 'Next' ),
 			onClick: () => submit( selection.join( ', ' ) ),
 			disabled: ! selection.length,
 		};
+	} else if ( isBatch ) {
+		forward = { label: __( 'Skip' ), onClick: () => submit( SKIPPED_QUESTION ) };
 	}
 
-	if ( review !== null && isLastQuestion ) {
-		return (
-			<div
-				className={ styles.review }
-				data-pending-decision
-				role="group"
-				aria-label={ __( 'Review answers' ) }
-			>
-				<dl>
-					{ questions.map( ( q, i ) => {
-						const value = i === activeIndex ? review : pendingAnswers[ q.question ];
-						return (
-							<div key={ q.key }>
-								<dt>{ q.question }</dt>
-								<dd>{ value === SKIPPED_QUESTION ? __( 'Skipped' ) : value }</dd>
-							</div>
-						);
-					} ) }
-				</dl>
-				<div className={ styles.questionFooter }>
-					<Button
-						disabled={ sending }
-						onClick={ () => {
-							setReview( null );
-							if ( ! writing ) goToPage( activeIndex );
-						} }
-					>
-						{ __( 'Back' ) }
-					</Button>
-					<Button
-						variant="accent"
-						disabled={ sending }
-						onClick={ () => onAnswer( question.question, review ) }
-					>
-						{ sending ? __( 'Sending…' ) : __( 'Send answers' ) }
-					</Button>
-				</div>
-			</div>
-		);
-	}
 	const activeQuestion = (
 		<AgentQuestion
 			key={ question.key }
@@ -296,7 +232,6 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 			pickedLabel={ saved }
 			selectedLabels={ selection }
 			onSelectionChange={ ( labels ) => {
-				if ( writing && labels.length ) onShowQuestion( question.question );
 				if ( ! question.multiSelect && labels.length ) {
 					submit( labels[ 0 ] );
 				} else {
@@ -306,52 +241,27 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 			freeFormActive={ freeFormQuestion === question.question }
 			onChooseFreeForm={ () => onChooseFreeForm( question.question ) }
 			footer={
-				<>
-					{ writing && (
-						<Textarea
-							autoFocus
-							aria-label={ __( 'Your answer' ) }
-							placeholder={ __( 'Your answer' ) }
-							value={ answer }
-							onChange={ ( e ) => setTyped( { ...typed, [ question.key ]: e.target.value } ) }
-							onKeyDown={ ( e ) => {
-								e.stopPropagation();
-								if ( e.key === 'Enter' && ! e.shiftKey && ! e.nativeEvent.isComposing ) {
-									e.preventDefault();
-									if ( answer.trim() ) submit( answer.trim() );
-								}
-							} }
-						/>
-					) }
+				forward ? (
 					<div className={ styles.questionFooter }>
-						{ activeIndex > 0 && (
+						{ activeIndex > 0 ? (
 							<Button onClick={ () => goToPage( activeIndex - 1 ) }>{ __( 'Back' ) }</Button>
-						) }
+						) : null }
 						<Button
-							className={ styles.skip }
-							variant={ forward ? 'ghost' : 'outline' }
-							onClick={ () => submit( SKIPPED_QUESTION ) }
+							className={ styles.forward }
+							disabled={ forward.disabled }
+							onClick={ forward.onClick }
 						>
-							{ __( 'Skip' ) }
+							{ forward.label }
 						</Button>
-						{ forward && (
-							<Button disabled={ forward.disabled } onClick={ forward.onClick }>
-								{ forward.label }
-							</Button>
-						) }
 					</div>
-				</>
+				) : null
 			}
 			joinedAbove={ joinedAbove }
 			joinedBelow={ joinedBelow }
 		/>
 	);
 	return (
-		<div
-			className={ styles.questionBatch }
-			data-pending-decision
-			{ ...joinedAttributes( { joinedAbove, joinedBelow } ) }
-		>
+		<div className={ styles.questionBatch } { ...joinedAttributes( { joinedAbove, joinedBelow } ) }>
 			{ isBatch && (
 				<span className={ styles.progress } role="status">
 					{ sprintf(
@@ -362,7 +272,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 					) }
 				</span>
 			) }
-			{ sending ? <span role="status">{ __( 'Sending answer…' ) }</span> : activeQuestion }
+			{ activeQuestion }
 		</div>
 	);
 } );

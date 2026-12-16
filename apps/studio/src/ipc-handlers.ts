@@ -536,10 +536,9 @@ export async function interruptAiAgentRun(
 export async function answerAiAgentQuestion(
 	_event: IpcMainInvokeEvent,
 	runId: string,
-	answers: Record< string, string >,
-	questionRequestId?: string
+	answers: Record< string, string >
 ): Promise< void > {
-	answerAgentRun( runId, answers, questionRequestId );
+	answerAgentRun( runId, answers );
 }
 
 export async function getGlobalSkills( _event: IpcMainInvokeEvent ): Promise< GlobalSkill[] > {

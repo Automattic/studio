@@ -434,7 +434,6 @@ describe( 'SessionView questions', () => {
 		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
 
 		fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send answers' } ) );
 		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'test-run', {
 			'Which pages?': 'Blog, Contact',
 			'Which layout?': 'Grid',
@@ -466,7 +465,6 @@ describe( 'SessionView questions', () => {
 		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
 
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send answers' } ) );
 		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'test-run', {
 			'Install Jetpack?': SKIPPED_QUESTION,
 			'Pick a layout?': 'Grid',
@@ -502,10 +500,8 @@ describe( 'SessionView questions', () => {
 		} );
 		const typeAnswer = ( text: string ) => {
 			fireEvent.click( screen.getByRole( 'radio', { name: 'Something else' } ) );
-			fireEvent.change( screen.getByRole( 'textbox', { name: 'Your answer' } ), {
-				target: { value: text },
-			} );
-			fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
+			setComposerText( screen.getByRole( 'combobox', { name: 'Answer WordPress Studio' } ), text );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
 		};
 
 		fireEvent.click( await screen.findByRole( 'radio', { name: 'Yes' } ) );
@@ -518,7 +514,6 @@ describe( 'SessionView questions', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
 		fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
 
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send answers' } ) );
 		await waitFor( () =>
 			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'test-run', {
 				'Install Jetpack?': 'Later',
@@ -528,7 +523,7 @@ describe( 'SessionView questions', () => {
 		);
 	} );
 
-	it( 'queues a regular message without skipping unanswered questions, even when the message matches an option', async () => {
+	it( 'sends a regular message and skips unanswered questions, even when the message matches an option', async () => {
 		const connector = chatConnector( { entries: [ prompt( 'Ask me two questions' ) ] } );
 		renderApp( { connector, path: PATH } );
 		await composer();
@@ -549,13 +544,27 @@ describe( 'SessionView questions', () => {
 		fireEvent.click( await screen.findByRole( 'radio', { name: 'Yes' } ) );
 		expect( screen.getByRole( 'radio', { name: 'Grid' } ) ).not.toBeChecked();
 		setComposerText( screen.getByRole( 'combobox', COMPOSER ), 'Grid' );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
-		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
-		expect( screen.getByRole( 'radio', { name: 'Grid' } ) ).not.toBeChecked();
-		expect(
-			within( screen.getByRole( 'region', { name: 'Queued messages' } ) ).getByText( 'Grid' )
-		).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		const sentMessages = () =>
+			screen
+				.getAllByText( 'Grid', { exact: true } )
+				.filter( ( item ) => item.closest( '[data-side="user"]' ) );
+		expect( sentMessages() ).toHaveLength( 1 );
+		expect( screen.getByText( 'Sending…', { exact: true } ) ).toBeVisible();
+		expect( screen.queryByRole( 'region', { name: 'Queued messages' } ) ).not.toBeInTheDocument();
+		await waitFor( () =>
+			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'waiting-run', {
+				'Install Jetpack?': 'Yes',
+				'Pick a layout?': SKIPPED_QUESTION,
+			} )
+		);
 		expect( connector.continueSession ).not.toHaveBeenCalled();
+		act( () => emit( { type: 'run.exited', timestamp, status: 'success', code: 0 } ) );
+		await waitFor( () =>
+			expect( connector.continueSession ).toHaveBeenCalledWith( 'chat', 'Grid', expect.anything() )
+		);
+		expect( sentMessages() ).toHaveLength( 1 );
+		expect( screen.queryByText( 'Sending…', { exact: true } ) ).not.toBeInTheDocument();
 	} );
 } );
 

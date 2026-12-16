@@ -108,35 +108,6 @@ describe( 'createAgentRunManager active runs', () => {
 		expect( manager.listActiveAgentRuns()[ 0 ].pendingQuestions ).toEqual( [] );
 	} );
 
-	it( 'rejects an answer from an earlier request with identical wording', async () => {
-		const child = Object.assign( createChild(), { connected: true } );
-		mockFork.mockImplementation( () => child as never );
-		const emit = vi.fn();
-		const manager = createAgentRunManager( { cliBinary: '/cli.mjs', surface: 'cliui', emit } );
-		const { runId } = manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
-		const ask = async () => {
-			child.emit( 'message', { type: 'question.asked', timestamp: '', questions: [ question ] } );
-			await vi.waitFor( () =>
-				expect( manager.listActiveAgentRuns()[ 0 ].questionRequestId ).toBeTruthy()
-			);
-			const { questionRequestId } = manager.listActiveAgentRuns()[ 0 ];
-			expect( emit.mock.calls.at( -1 )?.[ 0 ].event.event.questionRequestId ).toBe(
-				questionRequestId
-			);
-			return questionRequestId;
-		};
-		const first = await ask();
-		const answer = { 'Which layout?': 'Grid' };
-		manager.answerAgentRun( runId, answer, first );
-		const second = await ask();
-		expect( second ).not.toBe( first );
-		expect( () => manager.answerAgentRun( runId, answer, first ) ).toThrow( 'no longer pending' );
-		expect( child.send ).toHaveBeenCalledTimes( 1 );
-		expect( manager.listActiveAgentRuns()[ 0 ].questionRequestId ).toBe( second );
-		manager.answerAgentRun( runId, answer, second );
-		expect( child.send ).toHaveBeenCalledTimes( 2 );
-	} );
-
 	it( 'marks the chat unread when a turn finishes, before reporting the exit', async () => {
 		const child = createChild();
 		mockFork.mockImplementation( () => child as never );

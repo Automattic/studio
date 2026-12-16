@@ -3031,16 +3031,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	} );
 
 	api.post( '/runs/:runId/answer', ( req: Request, res: Response ) => {
-		const { answers, questionRequestId } = req.body as {
-			answers?: Record< string, string >;
-			questionRequestId?: string;
-		};
-		try {
-			runManager.answerAgentRun( req.params.runId, answers ?? {}, questionRequestId );
-			res.sendStatus( 204 );
-		} catch ( error ) {
-			res.status( 409 ).json( { error: ( error as Error ).message } );
-		}
+		const { answers } = req.body as { answers?: Record< string, string > };
+		runManager.answerAgentRun( req.params.runId, answers ?? {} );
+		res.sendStatus( 204 );
 	} );
 
 	app.use( '/api', api );

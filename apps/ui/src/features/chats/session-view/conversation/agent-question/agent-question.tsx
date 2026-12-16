@@ -19,7 +19,7 @@ import { clsx } from 'clsx';
 import { useState, type ReactNode, type Ref } from 'react';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import { getImageFilename, SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
-import { QuestionOptionViewer } from './option-viewer';
+import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
 import bubbleStyles from '@/features/chats/session-view/conversation/bubble.module.css';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
 import styles from './style.module.css';
@@ -113,7 +113,7 @@ export function AgentQuestion( {
 				tabIndex={ tabIndex }
 				variant="message"
 				multiple={ multiSelect }
-				shortcuts={ isInteractive && ! freeFormActive }
+				shortcuts={ isInteractive }
 				disabled={ inactive }
 				className={ styles.questionnaire }
 			>
@@ -146,7 +146,6 @@ export function AgentQuestion( {
 									<QuestionnaireChoice
 										key={ index }
 										label={ option.label }
-										description={ option.image ? option.description : undefined }
 										shortcut={ letter( index ) }
 										disabled={ ! isInteractive }
 										checked={ checked }

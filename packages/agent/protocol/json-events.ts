@@ -23,7 +23,6 @@ export type JsonEvent =
 	| { type: 'chat.artifact'; timestamp: string; artifact: StudioChatArtifactData }
 	| {
 			type: 'question.asked';
-			questionRequestId?: string;
 			timestamp: string;
 			questions: Array< {
 				question: string;

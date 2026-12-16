@@ -1,5 +1,5 @@
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-
+import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import {
 	AttachmentChip,
@@ -100,7 +100,7 @@ export function ComposerSkeleton() {
 
 interface ComposerProps {
 	busy: boolean;
-
+	sendWhileWaitingForAnswer?: boolean;
 	steeringAvailable?: boolean;
 	isInterrupting?: boolean;
 	model: AiModelId;
@@ -113,7 +113,7 @@ interface ComposerProps {
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
 	) => Promise< void >;
-
+	onAnswer?: ( answer: string ) => void;
 	onOpenReply?: ( reply: ReplyReference ) => void;
 	onInterrupt: () => Promise< void >;
 	sessionId?: string;
@@ -172,12 +172,12 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
 	{
 		busy,
-
+		sendWhileWaitingForAnswer = false,
 		steeringAvailable = false,
 		isInterrupting = false,
 		model,
 		onSend,
-
+		onAnswer,
 		onOpenReply,
 		onInterrupt,
 		sessionId,
@@ -495,12 +495,21 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		}
 	}, [ autoFocus, sessionId ] );
 
+	const answerQuestion =
+		! draftEdit.editing &&
+		onAnswer &&
+		! reply &&
+		! hasAttachments &&
+		! resolveSkillFromPrompt( value )
+			? onAnswer
+			: undefined;
 	const hasContent =
 		value.trim().length > 0 ||
 		hasAttachments ||
 		!! draftEdit.hasAnnotationComments ||
 		( ! draftEdit.editing && stagedNotes.length > 0 );
-	const canSteerDraft = busy && steeringAvailable && ! isField && ! draftEdit.editing;
+	const canSteerDraft =
+		busy && steeringAvailable && ! isField && ! draftEdit.editing && ! answerQuestion;
 
 	const send = useCallback(
 		async ( delivery?: 'steer' ) => {
@@ -520,6 +529,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			}
 			if ( ! draftEdit.editing && ( blockingNotice || isOutOfCredits ) ) {
 				shake();
+				return;
+			}
+			if ( answerQuestion && trimmed ) {
+				setValue( '' );
+				answerQuestion( trimmed );
 				return;
 			}
 			let submission;
@@ -597,7 +611,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			blockingNotice,
 			isOutOfCredits,
 			shake,
-
+			answerQuestion,
 			onSend,
 			canSteerDraft,
 			reply,
@@ -642,15 +656,18 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! hasContent &&
 		!! onStartSite;
 	const canSend = hasContent && ! sending && ! savingConfirmations && ! isAttachingFile;
-	const queueMessage = busy;
-	const placeholder =
-		placeholderOverride ??
-		/* translators: %s: the product name. */
-		sprintf( __( 'Work with %s' ), 'WordPress Studio' );
+	const queueMessage = busy && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
+	const placeholder = answerQuestion
+		? __( 'Your answer' )
+		: placeholderOverride ??
+		  /* translators: %s: the product name. */
+		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
 	const sendLabel = queueMessage
 		? __( 'Queue message' )
 		: resumeQueueAction
 		? __( 'Add to queue' )
+		: answerQuestion
+		? __( 'Send answer' )
 		: __( 'Send message' );
 	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen =
@@ -775,7 +792,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 										? 'Meta+Enter'
 										: 'Control+Enter'
 									: undefined,
-								'aria-label': ariaLabel ?? __( 'Message WordPress Studio' ),
+								'aria-label':
+									ariaLabel ??
+									( answerQuestion
+										? __( 'Answer WordPress Studio' )
+										: __( 'Message WordPress Studio' ) ),
 								'aria-autocomplete': 'list',
 								'aria-haspopup': 'listbox',
 								'aria-expanded': sheet.open,

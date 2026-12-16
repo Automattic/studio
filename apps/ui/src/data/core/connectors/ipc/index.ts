@@ -712,6 +712,10 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionModel( sessionId, model );
 		},
 
+		async setSessionSiteAgentModel( sessionId, model ) {
+			await ipcApi.setAiSessionSiteAgentModel( sessionId, model );
+		},
+
 		async setSessionProvider( sessionId, provider, model, thinking ) {
 			await ipcApi.setAiSessionProvider( sessionId, provider, model, thinking );
 		},

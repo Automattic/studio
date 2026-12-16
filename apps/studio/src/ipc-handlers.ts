@@ -5,6 +5,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
@@ -473,6 +474,14 @@ export async function setAiSessionModel(
 		throw new Error( `Unknown AI model: ${ model }` );
 	}
 	await appendModelChangeEntry( getSessionsDirectory(), sessionId, '', model );
+}
+
+export async function setAiSessionSiteAgentModel(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	model: string
+): Promise< void > {
+	await setSessionSiteAgentModel( getSessionsDirectory(), sessionId, model );
 }
 
 export async function setAiSessionProvider(

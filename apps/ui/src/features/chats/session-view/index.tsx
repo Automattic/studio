@@ -27,7 +27,12 @@ import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
-import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
+import {
+	SESSIONS_QUERY_KEY,
+	useSession,
+	useSessions,
+	useSetSessionThinking,
+} from '@/data/queries/use-sessions';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
@@ -136,6 +141,21 @@ function SessionViewContent( {
 			: undefined;
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
 	const canChooseAgent = ! sessionId && ! draft.sessionId;
+	const changeSiteModel =
+		sessionId && siteAgent && connector.setSessionSiteAgentModel
+			? async ( model: string ) => {
+					try {
+						await connector.setSessionSiteAgentModel?.( sessionId, model );
+						await queryClient.invalidateQueries( {
+							queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ],
+						} );
+					} catch ( error ) {
+						toast.error( __( 'Couldn’t switch the model' ), {
+							description: getErrorMessage( error ),
+						} );
+					}
+			  }
+			: undefined;
 	const {
 		isRunning,
 		hasActiveRun,
@@ -666,6 +686,7 @@ function SessionViewContent( {
 						onAgentChange={
 							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
 						}
+						onSiteModelChange={ changeSiteModel }
 						dropTarget={ frameNode }
 						annotationSiteId={ annotationSiteId }
 						notice={ notice }

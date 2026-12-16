@@ -30,11 +30,11 @@ Query hooks in `data/queries/` wrap connector methods with TanStack Query for ca
 
 ```typescript
 function useSites() {
-	const connector = useConnector();
-	return useQuery( {
-		queryKey: [ 'sites' ],
-		queryFn: () => connector.getSites(),
-	} );
+  const connector = useConnector();
+  return useQuery({
+    queryKey: ['sites'],
+    queryFn: () => connector.getSites(),
+  });
 }
 ```
 
@@ -74,7 +74,6 @@ src/
   ```
 
   Inside a feature, import with the full path (`@/features/sites/site-preview`). From anywhere else, import the entry (`@/features/sites`). Only `router/`, `app/` and other features import features; `data/` and `lib/` don't.
-
 - `data/` holds the connectors and the TanStack Query hooks built on them, plus the app state several features read, such as the session's preview UI, the sidebar's state and the settings sections. It imports only `lib/`.
 - Something used by one feature lives in that feature. Something product-aware used by several lives in the feature that owns the concept and is exported from its entry. Only app-agnostic pieces go in `lib/`. Such shared pieces include `CopyButton` (chats), `SiteIcon` (sites), `Gravatar` (account) and `LearnMoreLink` (onboarding). Toasts go through `showToast` in `data/app-messages`.
 - Features depend on each other in one direction: if `sidebar` imports `chats`, `chats` doesn't import `sidebar`, not even through another feature. Type-only imports don't count. When two features need each other, move the shared piece down into `data/` (state and hooks) or into the lower feature, or let `router/` pass the higher feature's component in as a prop.

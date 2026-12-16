@@ -64,7 +64,8 @@ import {
 } from '@/features/composer';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
-import { Conversation } from './conversation';
+import type { QueuedPrompt } from '@/data/agent-runs/store';
+import { Conversation, SendingPrompt } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
 import { SessionFrame } from './session-frame';
@@ -210,14 +211,41 @@ function SessionViewContent( {
 	);
 	const waitingForAnswer = pendingQuestions.length > 0;
 	const composerBusy = hasActiveRun || waitingForAnswer;
-	const sendingFromQueue = sendingPrompt && queuedPrompts[ 0 ] === sendingPrompt;
-	const visibleQueuedPrompts = sendingFromQueue ? queuedPrompts.slice( 1 ) : queuedPrompts;
+	const firstSend = ! sessionId ? draft.firstSend : undefined;
+	const failed = ! sessionId ? draft.failedPrompts : undefined;
+	const pendingSteers = useMemo(
+		() =>
+			hasActiveRun && queuePauseReason !== 'error'
+				? queuedPrompts.filter( ( item ) => item.pendingDelivery )
+				: [],
+		[ hasActiveRun, queuePauseReason, queuedPrompts ]
+	);
+	const visibleQueuedPrompts = failed?.length
+		? failed.filter( ( item ) => item.id !== firstSend?.id )
+		: pendingSteers.length || sendingPrompt
+		? queuedPrompts.filter(
+				( item ) =>
+					item.id !== sendingPrompt?.id && ( ! pendingSteers.length || ! item.pendingDelivery )
+		  )
+		: queuedPrompts;
+	const [ editingFirstId, setEditingFirstId ] = useState< string >();
+	const retryFirst = ( item: QueuedPrompt, resume = false ) => {
+		if ( ! firstSend && ! editingFirstId )
+			void sendDraft(
+				item.prompt,
+				{ ...item, turnId: item.id },
+				sessionProvider,
+				currentModel,
+				pinnedThinking,
+				resume
+			);
+	};
+	const retrying = !! failed?.length || queuePauseReason === 'error';
 	const resumeQueueAction =
-		! composerBusy && queuedPrompts.length && queuePauseReason
-			? {
-					label: queuePauseReason === 'error' ? __( 'Retry queue' ) : __( 'Resume queue' ),
-					onClick: resumeQueue,
-			  }
+		failed?.length && ! firstSend && ! editingFirstId
+			? { label: __( 'Retry queue' ), onClick: () => retryFirst( failed[ 0 ], true ) }
+			: ! composerBusy && queuedPrompts.length && queuePauseReason
+			? { label: retrying ? __( 'Retry queue' ) : __( 'Resume queue' ), onClick: resumeQueue }
 			: undefined;
 	// Which question the user chose to answer in their own words. Derived, so a
 	// stale prompt can't outlive the batch it belongs to.
@@ -307,8 +335,11 @@ function SessionViewContent( {
 		},
 		[ answerQuestion, targetQuestion, pendingQuestions ]
 	);
-	const scrollContent = useMemo( () => [ data, sendingPrompt ], [ data, sendingPrompt ] );
-	const { isScrolledAway, scrollToLatest } = useAnchoredScroll( {
+	const scrollContent = useMemo(
+		() => [ data, sendingPrompt, firstSend, queuedPrompts ],
+		[ data, sendingPrompt, firstSend, queuedPrompts ]
+	);
+	const { isScrolledAway, scrollToLatest, prepareSend } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
 		content: scrollContent,
@@ -387,9 +418,11 @@ function SessionViewContent( {
 			) {
 				startSite( ownerSite.id );
 			}
-			return sendMessage( prompt, attachments );
+			const id = crypto.randomUUID();
+			prepareSend( id );
+			return sendMessage( prompt, { ...attachments, turnId: id } );
 		},
-		[ canAutoStart, isSiteBusy, ownerSite, preferences, sendMessage, startSite ]
+		[ canAutoStart, isSiteBusy, ownerSite, preferences, sendMessage, startSite, prepareSend ]
 	);
 	const composerPlaceholder = ownerSite
 		? sprintf(
@@ -401,7 +434,7 @@ function SessionViewContent( {
 		: undefined;
 
 	// The empty state fades out under the first prompt, then unmounts.
-	const showEmpty = isEmpty && ! queuedPrompts.length;
+	const showEmpty = ! firstSend && isEmpty && ! visibleQueuedPrompts.length;
 	const remoteEditNotice =
 		showEmpty && effectiveEnvironment === 'live'
 			? getRemoteEditNotice( ownerSite?.liveRemote?.site, connector.capabilities.localMachine )
@@ -575,41 +608,65 @@ function SessionViewContent( {
 							visibleQueuedPrompts.length ? (
 								<QueuedPrompts
 									prompts={ visibleQueuedPrompts }
-									onRemove={ removeQueuedPrompt }
-									pauseReason={ queuePauseReason }
-									onResume={ resumeQueueAction?.onClick }
-									waitingForAnswer={ waitingForAnswer }
-									busy={ hasActiveRun }
+									onRemove={
+										failed?.length
+											? ( id ) =>
+													updateDraft( { failedPrompts: failed.filter( ( q ) => q.id !== id ) } )
+											: removeQueuedPrompt
+									}
+									pauseReason={ failed?.length ? 'error' : queuePauseReason }
+									onResume={ retrying ? undefined : resumeQueueAction?.onClick }
+									hasPendingDelivery={ queuedPrompts.some( ( item ) => item.pendingDelivery ) }
+									busy={ hasActiveRun || !! firstSend }
 									steeringAvailable={ steeringAvailable }
-									editingId={ editingQueuedPromptId }
+									editingId={ editingFirstId ?? editingQueuedPromptId }
+									locked={ !! firstSend || !! editingFirstId }
 									onEdit={ ( item ) => {
 										if ( ! composerRef.current ) return;
-										editQueuedPrompt( item.id );
+										if ( failed?.length ) setEditingFirstId( item.id );
+										else editQueuedPrompt( item.id );
 										composerRef.current.editDraft( {
 											draft: getQueuedPromptDraft( item ),
 											hasAnnotationComments: item.annotationDraft?.notes.some(
 												( note ) => !! note.comment.trim()
 											),
 											onSave: ( draft ) =>
-												updateQueuedPrompt( updateQueuedPromptDraft( item, draft ) ),
-											onClose: () => finishEditingQueuedPrompt( item.id ),
+												failed?.length
+													? updateDraft( ( current ) => ( {
+															failedPrompts: current.failedPrompts?.map( ( q ) =>
+																q.id === item.id ? updateQueuedPromptDraft( item, draft ) : q
+															),
+													  } ) )
+													: updateQueuedPrompt( updateQueuedPromptDraft( item, draft ) ),
+											onClose: () =>
+												failed?.length
+													? setEditingFirstId( undefined )
+													: finishEditingQueuedPrompt( item.id ),
 										} );
 									} }
 									onReorder={ ( ids ) =>
-										reorderQueuedPrompts( sendingFromQueue ? [ sendingPrompt.id, ...ids ] : ids )
+										failed?.length
+											? updateDraft( {
+													failedPrompts: ids.map( ( id ) => failed.find( ( q ) => q.id === id )! ),
+											  } )
+											: reorderQueuedPrompts( ids )
 									}
 									onSend={ ( item ) =>
-										void sendQueuedPrompt( item ).catch( ( error ) =>
-											toast.error( __( 'Couldn’t send the queued message' ), {
-												description: getErrorMessage( error ),
-											} )
-										)
+										failed?.length
+											? retryFirst( item )
+											: void sendQueuedPrompt( item ).catch( ( error ) =>
+													toast.error( __( 'Couldn’t send the queued message' ), {
+														description: getErrorMessage( error ),
+													} )
+											  )
 									}
 								/>
 							) : undefined
 						}
 						busy={ composerBusy }
 						sendWhileWaitingForAnswer={ sendWhileWaitingForAnswer }
+						startingChat={ !! firstSend }
+						followUpBehavior={ preferences?.followUpBehavior }
 						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
@@ -702,7 +759,9 @@ function SessionViewContent( {
 			}
 		>
 			<div data-chat-transcript className={ clsx( styles.column, styles.conversationSpacing ) }>
-				{ data ? (
+				{ firstSend && ! sessionId ? (
+					<SendingPrompt onOpenChat={ switchSession } sendingPrompt={ firstSend } />
+				) : data ? (
 					<Conversation
 						data={ data }
 						isRunning={ isRunning }
@@ -715,6 +774,7 @@ function SessionViewContent( {
 						onAnswerQuestion={ answerQuestionFromOption }
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						queuedPrompts={ queuedPrompts }
+						pendingSteers={ pendingSteers }
 						sendingPrompt={ sendingPrompt }
 						onQuestionReply={
 							connector.capabilities.messageReplies && isChatReady ? replyToQuestion : undefined

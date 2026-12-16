@@ -198,6 +198,7 @@ export const Conversation = memo( function Conversation( {
 	onReply,
 	onOpenReply,
 	queuedPrompts,
+	pendingSteers,
 	sendingPrompt,
 	onQuestionReply,
 	onStartChat,
@@ -223,6 +224,7 @@ export const Conversation = memo( function Conversation( {
 	onReply?: ( entryId: string, text: string ) => void;
 	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
 	queuedPrompts?: readonly QueuedPrompt[];
+	pendingSteers?: readonly QueuedPrompt[];
 	sendingPrompt?: QueuedPrompt;
 	onQuestionReply?: (
 		entryId: string,
@@ -234,8 +236,9 @@ export const Conversation = memo( function Conversation( {
 } ) {
 	const entries = data.entries;
 	const { items, baseEntries } = useTranscriptItems( entries, isRunning, startedAt );
-	const showSendingPrompt =
-		sendingPrompt && ! getSubmittedInputIds( entries ).has( sendingPrompt.id );
+	const submitted =
+		sendingPrompt || pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
+	const showSendingPrompt = sendingPrompt && ! submitted?.has( sendingPrompt.id );
 	const questionReplies = useMemo( () => {
 		const answers = new Map< string, string >();
 		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
@@ -451,30 +454,59 @@ export const Conversation = memo( function Conversation( {
 				</div>
 			) ) }
 			{ showSendingPrompt ? (
-				<div className={ styles.speakerGroup } data-speaker="user">
-					<UserTurn
+				<SendingPrompt
+					onOpenChat={ onOpenChat }
+					sendingPrompt={ sendingPrompt }
+					onOpenReply={ onOpenReply }
+				/>
+			) : null }
+			{ pendingSteers?.map( ( item ) =>
+				submitted?.has( item.id ) ? null : (
+					<SendingPrompt
 						onOpenChat={ onOpenChat }
-						showActions={ false }
-						text={
-							( sendingPrompt.displayMessage ?? sendingPrompt.prompt ) ||
-							sendingPrompt.visualAnnotations
-								?.map( ( note ) => note.comment )
-								.filter( Boolean )
-								.join( '\n' ) ||
-							''
-						}
-						attachments={ buildChatAttachmentSummaries(
-							sendingPrompt.images ?? [],
-							sendingPrompt.files ?? []
-						) }
-						reply={ sendingPrompt.reply }
+						key={ item.id }
+						sendingPrompt={ item }
 						onOpenReply={ onOpenReply }
 					/>
-					<span className={ styles.sendingStatus } role="status">
-						{ __( 'Sending…' ) }
-					</span>
-				</div>
-			) : null }
+				)
+			) }
 		</div>
 	);
 } );
+
+export function SendingPrompt( {
+	onOpenChat,
+	sendingPrompt,
+	onOpenReply,
+}: {
+	sendingPrompt: QueuedPrompt;
+	onOpenChat?: ( sessionId: string ) => void;
+	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
+} ) {
+	return (
+		<div className={ styles.speakerGroup } data-speaker="user">
+			<UserTurn
+				onOpenChat={ onOpenChat }
+				entryId={ sendingPrompt.id }
+				showActions={ false }
+				text={
+					( sendingPrompt.displayMessage ?? sendingPrompt.prompt ) ||
+					sendingPrompt.visualAnnotations
+						?.map( ( note ) => note.comment )
+						.filter( Boolean )
+						.join( '\n' ) ||
+					''
+				}
+				attachments={ buildChatAttachmentSummaries(
+					sendingPrompt.images ?? [],
+					sendingPrompt.files ?? []
+				) }
+				reply={ sendingPrompt.reply }
+				onOpenReply={ onOpenReply }
+			/>
+			<span className={ styles.sendingStatus } role="status">
+				{ __( 'Sending…' ) }
+			</span>
+		</div>
+	);
+}

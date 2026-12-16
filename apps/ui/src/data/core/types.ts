@@ -967,6 +967,7 @@ export interface UserPreferences {
 	previewToolbar?: PreviewToolbarAction[];
 	showRecentChats?: boolean;
 	// Absent when the host predates the archive confirmation preference.
+	followUpBehavior?: 'queue' | 'steer';
 	confirmChatArchive?: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites?: boolean;

@@ -97,19 +97,17 @@ The Fast tier reads text only. To send an image, choose Balanced or Strong, or a
 
 You don’t have to wait for a reply to end before you write the next message.
 
-- **Desktop:** type the message and press Enter. While the agent is replying, the send button reads **Queue message**, and the message waits in a list above the composer. Queued messages are sent one at a time, in order, as each reply ends.
+- **Desktop** — By default, pressing Enter or clicking the send arrow adds your message to the queue above the composer. Messages run in order as each reply finishes. Under **Settings → General → Chat → While the agent is working**, choose **Queue** or **Steer** as the default. Use ⌘Enter (Ctrl+Enter on Windows and Linux) for the other action. Shift+Enter adds a line.
 - **Terminal:** type the message and press Enter. Queued messages show under **Up next**.
 
-To change the direction of the reply that’s running, steer it: the agent gets your message during the current reply instead of after it.
+To change direction during a reply, steer the agent. It can act on your correction at its next opportunity.
 
-- **Desktop:** press ⌘Enter (Ctrl+Enter on Windows and Linux) to send the draft right away, or click **Steer** beside a queued message.
+- **Desktop** — Click **Steer** beside a queued message. For a new message, use the send arrow if **Steer** is your default, or ⌘Enter (Ctrl+Enter on Windows and Linux) if **Queue** is your default. Press Esc while typing to stop the response and keep your draft.
 - **Terminal:** press Ctrl+Enter.
 
 In the desktop app, each queued message also has **Edit** (the pencil) and **Delete** (the trash can). **Edit** moves the message back into the composer; click **Save** to put it back in the queue or **Cancel** to leave it as it was. To change the order, drag a message, or focus its handle and press the Up and Down arrow keys.
 
-If you stop a reply, or a reply ends with an error, the queue pauses and nothing more is sent. The queue says “These messages won’t send by themselves.” (“Couldn’t send” after an error). Click **Send now** (**Retry** after an error) in the queue to continue. With an empty composer, the send button does the same as **Resume queue** (**Retry queue** after an error).
-
-In the desktop app, queued messages and the text you’ve typed in the composer are kept when you close WordPress Studio. When you open it again, the queue is paused, so nothing is sent until you click **Send now**.
+If you stop a reply, or a reply ends with an error, the queue pauses and nothing more is sent. Click **Resume** or **Retry** to continue, or **Send now** for one message. You can edit a failed message without losing a newer draft.
 
 In the terminal, run `/queue` to manage the queue. Choose **Pause queue** or **Resume queue**, or pick a message and choose **Steer**, **Edit message**, **Move up**, **Move down**, or **Remove**. `/queue` followed by a message adds it to the queue, and `/queue pause` and `/queue resume` do the same as the menu.
 
@@ -144,12 +142,12 @@ You can also turn on Annotate from the composer’s **+** menu, or press ⇧⌘.
 - **Edit a note:** click its marker, or the note in the composer’s list of annotations.
 - **Delete a batched note:** open the list of annotations in the composer and click the trash can beside the note.
 - **Send one note right away:** press ⌘Enter (Ctrl+Enter on Windows and Linux) in the note.
-- **Send every note as soon as you finish it:** turn off **Send annotations together** in **Settings → General → Interface**. Click the send arrow or press Enter to send the note.
+- **Send every note as soon as you finish it:** turn off **Send annotations together** in **Settings → General → Chat**. Click the send arrow or press Enter to send the note.
 - **Discard an unfinished note:** press Esc, then choose **Discard** or press Esc again within one second. Choose **Cancel** to keep editing. Your other notes stay in the composer.
 - **Leave annotation mode:** press Esc after adding a note. To leave with a note still in progress, click **Annotate** again. You can continue the note when you turn Annotate back on.
 - **Delete every note and leave annotation mode:** click **Discard annotations**.
 
-If the agent is still replying, a note you send waits in the queue until the reply ends. Notes staged in the composer also wait, because they point at the page as it is now.
+If the agent is still replying, a note sent directly from the preview waits in the queue. Notes staged in the composer follow your choice of **Queue** or **Steer**.
 
 ### Annotate limits
 

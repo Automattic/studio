@@ -115,6 +115,7 @@ export function useSettingCommands(
 		hasAiModels: hasAvailableAiModels( aiSettings ),
 		sessionConfirmations: connector.capabilities.sessionConfirmations === true,
 		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
+		followUpPreference: !! connector.steerAgentRun && preferences?.followUpBehavior !== undefined,
 		localMachine: connector.capabilities.localMachine,
 		loopbackSignIn: connector.capabilities.loopbackSignIn,
 		globalSkills: connector.capabilities.globalSkills,

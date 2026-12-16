@@ -822,7 +822,7 @@ describe( 'Chat composer', () => {
 		await waitFor( () => expect( composerText( input ) ).toBe( '' ) );
 	} );
 
-	it( 'switches from Stop to Queue while drafting a follow-up and back after submission', async () => {
+	it( 'swaps Stop for the send arrow while drafting and restores it after queuing', async () => {
 		const { input, onSend } = await setup( { busy: true } );
 		expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeEnabled();
 		expect( screen.queryByRole( 'button', { name: 'Queue message' } ) ).not.toBeInTheDocument();
@@ -857,6 +857,25 @@ describe( 'Chat composer', () => {
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
+	it( 'uses one send arrow for steering and keeps Escape available without losing the draft', async () => {
+		const { input, onSend } = await setup( {
+			busy: true,
+			steeringAvailable: true,
+			followUpBehavior: 'steer',
+		} );
+		setComposerText( input, 'Use this now' );
+		expect(
+			screen.queryByRole( 'button', { name: /^(Stop response|Queue|Queue message|Steer)$/ } )
+		).not.toBeInTheDocument();
+		fireEvent.keyDown( input, { key: 'Escape' } );
+		expect( interrupt ).toHaveBeenCalledOnce();
+		expect( composerText( input ) ).toBe( 'Use this now' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Steer message' } ) );
+		expect( onSend ).toHaveBeenCalledWith(
+			'Use this now',
+			expect.objectContaining( { delivery: 'steer' } )
+		);
+	} );
 	it( 'answers a pending question without submitting a prompt while auto-start is on', async () => {
 		const onAnswer = vi.fn();
 		const { input, onSend } = await setup(
@@ -1655,8 +1674,70 @@ describe( 'Composer drafts and attachments', () => {
 			expect(
 				container.querySelector( '[role="status"][aria-atomic="true"]' )
 			).toBeEmptyDOMElement();
+			expect( screen.getByRole( 'button', { name: 'Send message' } ) ).toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
+			expect( screen.getByRole( 'button', { name: 'Retry' } ) ).toBeEnabled();
+			fireEvent.click( screen.getByRole( 'button', { name: 'Remove' } ) );
+			expect( screen.getByRole( 'button', { name: 'Send message' } ) ).not.toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
 		}
 	);
+
+	it( 'keeps accepted images sendable and reports excess images once outside the composer', async () => {
+		const { input } = await setup();
+		setComposerText( input, 'Review these' );
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+			target: {
+				files: Array.from(
+					{ length: 6 },
+					( _, i ) => new File( [ 'image' ], i + '.png', { type: 'image/png' } )
+				),
+			},
+		} );
+		await waitFor( () =>
+			expect( errorToasts() ).toEqual( [ 'You can attach up to 4 images per message' ] )
+		);
+		expect( screen.getAllByRole( 'button', { name: /^Preview .*png/ } ) ).toHaveLength( 4 );
+		expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Send message' } ) ).not.toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+	} );
+
+	it( 'waits for a failed file to finish retrying and keeps its original position', async () => {
+		const connector = createFakeConnector();
+		const retry = deferred< string >();
+		connector.getFilePath
+			.mockRejectedValueOnce( new Error( 'Upload failed' ) )
+			.mockResolvedValueOnce( '/tmp/second.txt' )
+			.mockReturnValueOnce( retry.promise );
+		const { input, onSend } = await setup( {}, connector );
+		setComposerText( input, 'Review both files' );
+		upload( 'first.txt' );
+		await screen.findByRole( 'button', { name: 'Retry' } );
+		upload( 'second.txt' );
+		await screen.findByRole( 'button', { name: 'Preview second.txt' } );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( onSend ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Retry' } ) );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( onSend ).not.toHaveBeenCalled();
+		await act( async () => retry.resolve( '/tmp/first.txt' ) );
+		await screen.findByRole( 'button', { name: 'Preview first.txt' } );
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( onSend ).toHaveBeenCalledOnce();
+		expect( onSend.mock.calls[ 0 ][ 1 ]?.files?.map( ( file ) => file.name ) ).toEqual( [
+			'first.txt',
+			'second.txt',
+		] );
+	} );
 
 	it( 'cancels a pending file by keyboard and ignores a late result', async () => {
 		const connector = createFakeConnector();

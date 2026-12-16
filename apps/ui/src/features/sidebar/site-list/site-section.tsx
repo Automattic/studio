@@ -201,6 +201,8 @@ export const SiteSection = memoRow( function SiteSection( {
 								shown.open &&
 								! shown.chatHiddenBySiteId[ site.id ] &&
 								! hasComposerDraft( `site:${ site.id }` ) &&
+								! draft.failedPrompts?.length &&
+								! draft.firstSend &&
 								getStagedAnnotations( site.id ).length === 0;
 							runLayoutTransition( () => {
 								preview?.setChatHidden( hideChat, site.id );

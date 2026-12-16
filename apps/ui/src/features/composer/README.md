@@ -1,6 +1,6 @@
 # Composer command tray
 
-The composer command tray shows actions and skills above the chat input. **Add** lists common actions first, followed by available skills under a **Skills** heading. Typing `/` searches both, and `$` searches skills. Selecting an action runs it. Selecting a skill inserts its slash command into the draft so the person can add instructions before sending.
+The composer command tray shows actions and skills above the chat input. **Add** lists common actions first, followed by available skills under a **Skills** heading. Typing `/` searches actions, skills, and other unarchived chats on the current site. Use `$` for skills only or `@` for chats only. Show headings between groups only when multiple groups have results. Selecting a chat inserts a reference into the draft. Selecting an action runs it. Selecting a skill inserts its slash command into the draft so the person can add instructions before sending.
 
 ## Writing a row
 

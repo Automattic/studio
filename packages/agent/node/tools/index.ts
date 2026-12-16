@@ -27,6 +27,7 @@ import { auditSeoTool } from './rank-me-up';
 import { refreshBrowserTool } from './refresh-browser';
 import { saveSkillTool } from './save-skill';
 import { scaffoldThemeTool } from './scaffold-theme';
+import { createSearchChatsTool } from './search-chats';
 import { sendFeedbackTool } from './send-feedback';
 import { getSiteInfoTool } from './site-info';
 import { createSkillTool } from './skill';
@@ -167,6 +168,7 @@ export function resolveStudioTools(
 export function resolveConversationTools(
 	host: StudioAgentHost,
 	{
+		chatScope,
 		onAskUser,
 		unattended = false,
 		autoMode = false,
@@ -174,6 +176,7 @@ export function resolveConversationTools(
 		userSkills,
 		...options
 	}: Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' | 'liveSite' > & {
+		chatScope?: { siteId: string; sessionId: string };
 		onAskUser?: AskUserHandler;
 		// Nobody is there to answer in this run: the agent gets no way to ask a question, and
 		// confirm_action stays, declined, so it still stops before what needs approval.
@@ -192,6 +195,9 @@ export function resolveConversationTools(
 		...resolveStudioTools( host, { ...options, canAskUser, tracks } ),
 		...( onAskUser && canAskUser
 			? [ bindTool( createAskUserQuestionTool( onAskUser ), host ) ]
+			: [] ),
+		...( host.ui && chatScope && ! unattended
+			? [ bindTool( createSearchChatsTool( chatScope ), host ) ]
 			: [] ),
 		...( onAskUser
 			? [ bindTool( createConfirmActionTool( onAskUser, { autoMode, unattended } ), host ) ]

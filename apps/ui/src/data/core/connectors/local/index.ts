@@ -51,7 +51,7 @@ import type { Blueprint } from '@studio/blueprints';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
-import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
+import { TRACKS_EVENTS, type TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 import type { CatalogModel } from '@studio/providers';
@@ -251,6 +251,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		checkpoints?: boolean;
 		queuedMessages?: boolean;
 		sessionConfirmations?: boolean;
+		chatMentions?: boolean;
 		sessionProviderThinking?: boolean;
 		agentSteering?: boolean;
 		remoteChats?: boolean;
@@ -333,6 +334,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			capabilities.staticSiteImport = serverCapabilities.staticSiteImport === true;
 			capabilities.checkpoints = serverCapabilities.checkpoints === true;
 			capabilities.sessionConfirmations = serverCapabilities.sessionConfirmations === true;
+			capabilities.chatMentions = serverCapabilities.chatMentions === true;
 			if ( remote ) {
 				const { version } = server;
 				agentSteering = serverCapabilities.agentSteering === true;
@@ -1291,6 +1293,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		// failure here must not become an unhandled rejection.
 		async trackEvent( eventName, props = {}, siteId ) {
 			await api< void >( '/analytics/event', {
+				keepalive: eventName === TRACKS_EVENTS.TOUR_ACTION && props.outcome === 'abandoned',
 				method: 'POST',
 				body: JSON.stringify( { eventName, props, siteId } ),
 			} ).catch( () => undefined );

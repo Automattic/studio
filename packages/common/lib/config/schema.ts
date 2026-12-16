@@ -223,6 +223,8 @@ const cliSchema = z.looseObject( {
 	lastDependencyCheckTime: optional( z.number() ),
 	// When the one-time Terms of Service notice was shown (ms).
 	tosNoticeShownAt: optional( z.number() ),
+	// Studio Code's terminal notifications: true always, false never, absent where the terminal shows them.
+	terminalNotifications: optional( z.boolean() ),
 } );
 
 // The sections that are lists, by the schema of an entry.

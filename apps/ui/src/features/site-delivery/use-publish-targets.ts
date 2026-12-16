@@ -61,10 +61,14 @@ function usePublishDestinations( siteId: string, open: boolean ) {
 		const descriptor = getProviderSites( provider );
 		const stored = connections[ index ].data ?? [];
 		const account = accountSites[ index ].data;
+		const pendingPreviewIds = new Set(
+			account?.filter( ( site ) => site.preview ).map( ( site ) => site.id )
+		);
 		const remotes = ( account && descriptor.withDetails?.( stored, account ) ) || stored;
 		return remotes
 			.filter(
 				( remote ) =>
+					! pendingPreviewIds.has( remote.id ) &&
 					! (
 						! descriptor.previews?.isUpgraded?.( remote ) &&
 						previews.some(

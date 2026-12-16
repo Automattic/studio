@@ -1,7 +1,7 @@
 import { Button, NotificationDot, Popover } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { getProviderSites, parseRemoteSite } from '@studio/providers';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useState } from 'react';
 import { useConnector } from '@/data/core';
 import { describePreviewExpiry } from '@/data/live-preview';
@@ -30,26 +30,35 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 	const account = useAccountSites( provider, { enabled: open } );
 	const remote = account.data?.find( ( item ) => String( item.id ) === identifier );
 	const managesVisibility = !! (
-		remote && getProviderSites( provider ).visibility?.manage( remote )
+		! preview &&
+		remote &&
+		getProviderSites( provider ).visibility?.manage( remote )
 	);
 	const visibility = useSiteVisibility( provider, remote?.id, open && managesVisibility );
 	const offline = useOffline();
-	const url = visibility.query.data?.url ?? remote?.url ?? site.url;
+	const url = preview?.shareUrl ?? visibility.query.data?.url ?? remote?.url ?? site.url;
 	if ( ! url ) return null;
 	const hostedSite = remote && { ...remote, url };
 	const environment = getEnvironmentLabel( site.liveRemote?.site );
 	const triggerLabel = environment ?? __( 'Live site status' );
-	const title = preview ? __( 'Not launched yet' ) : environment ?? __( 'Live site' );
+	const title = environment ?? __( 'Live site' );
 	return (
 		<Popover.Root open={ open } onOpenChange={ setOpen }>
 			<SiteDeliveryTrigger
 				tooltip={ triggerLabel }
 				button={
 					<Button variant="outline" aria-label={ triggerLabel }>
-						<span className={ styles.liveDot }>
-							<NotificationDot position="inline" tone="current" size="md" />
-						</span>
-						{ preview ? expiry ?? __( 'Not launched' ) : environment ?? __( 'Live' ) }
+						{ ! environment && (
+							<span className={ styles.liveDot }>
+								<NotificationDot position="inline" tone="current" size="md" />
+							</span>
+						) }
+						{ preview && expiry
+							? sprintf(
+									/* translators: %s: when the preview expires. */ __( 'Preview · %s' ),
+									expiry
+							  )
+							: environment ?? __( 'Live' ) }
 					</Button>
 				}
 			/>
@@ -57,7 +66,8 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 				<SiteDeliveryStep title={ title }>
 					<div className={ styles.publishRows }>
 						<SiteAddressRow
-							live
+							live={ ! preview }
+							preview={ !! preview }
 							url={ url }
 							hostname={ getLiveSiteDomain( { url } ) || url }
 							label={ getRemoteSiteName( site ) }
@@ -76,7 +86,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 								disabled={ offline }
 							/>
 						) }
-						{ hostedSite && (
+						{ hostedSite && ! preview && (
 							<HostedSiteRows provider={ provider } site={ hostedSite } disabled={ offline } />
 						) }
 					</div>

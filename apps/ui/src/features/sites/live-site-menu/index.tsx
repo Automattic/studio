@@ -19,6 +19,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
 import { updateSidebarSite } from '@/data/queries/use-live-sites';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
+import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
@@ -38,7 +39,7 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const { isPinned, togglePin } = useSidebarPins();
 	const [ removing, setRemoving ] = useState< 'remove' | 'delete' >();
-	const url = site.url ?? '';
+	const url = site.liveRemote?.site.preview?.shareUrl ?? site.url ?? '';
 	const { wpcomDashboardUrl } = site;
 	const remote = site.liveRemote;
 	const removable = remote && ( remote.site.inSidebar || ! getProvider( remote.provider ).account );
@@ -208,7 +209,7 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 	const actions = useLiveSiteActions( site );
 	const { sectionMenu, sectionDialog } = useSiteSectionMenu( site.id, actions.pinned );
 	const name = getRemoteSiteName( site );
-	const liveLabel = __( 'Live site' );
+	const liveLabel = getEnvironmentLabel( site.liveRemote?.site ) ?? __( 'Live site' );
 	return (
 		<>
 			<Menu.Root key={ site.id } modal={ false }>

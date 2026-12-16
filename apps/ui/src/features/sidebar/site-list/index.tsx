@@ -375,9 +375,18 @@ export function SiteList( {
 			return remaining;
 		} );
 	};
+	const previewIds = useMemo(
+		() =>
+			new Set(
+				orderedSites.filter( ( site ) => site.liveRemote?.site.preview ).map( ( site ) => site.id )
+			),
+		[ orderedSites ]
+	);
 	const matchesFilter = ( id: string, sectionId?: string ) => {
 		const filter = getFilter( sectionId );
-		return filter === 'all' || isLiveSiteId( id ) === ( filter === 'live' );
+		if ( filter === 'all' ) return true;
+		if ( previewIds.has( id ) ) return filter === 'preview';
+		return filter === ( isLiveSiteId( id ) ? 'live' : 'local' );
 	};
 	const openRow = useCallback(
 		( siteId: string, openSite?: () => void ) => {

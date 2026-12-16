@@ -478,3 +478,34 @@ it.each( [ 'Settings', 'Command palette' ] )(
 		expect( await screen.findByRole( 'menuitemradio', { name: 'Manual order' } ) ).toBeChecked();
 	}
 );
+
+it( 'keeps previews separate from live sites', async () => {
+	const connector = createFakeConnector(
+		{ sites, user: TEST_USER },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [ 'Neutral', 'Bakery' ].map( ( name, id ) => ( {
+							id: id + 1,
+							name,
+							url: 'https://' + name + '.example',
+							syncSupport: 'syncable',
+							preview: id === 0 ? { expired: false } : undefined,
+					  } ) ) as never )
+					: [],
+		}
+	);
+	renderApp( { connector, path: '/sites/a' } );
+	const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+	await group.findByRole( 'button', { name: 'Neutral' } );
+	for ( const [ filter, visible, hidden ] of [
+		[ 'Live', 'Bakery', 'Neutral' ],
+		[ 'Previews', 'Neutral', 'Bakery' ],
+	] ) {
+		fireEvent.click( group.getByRole( 'button', { name: 'Options for Sites' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Filter by' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: filter } ) );
+		expect( group.getByRole( 'button', { name: visible } ) ).toBeVisible();
+		expect( group.queryByRole( 'button', { name: hidden } ) ).not.toBeInTheDocument();
+	}
+} );

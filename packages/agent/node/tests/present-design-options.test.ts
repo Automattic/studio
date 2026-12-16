@@ -1,5 +1,4 @@
 import os from 'node:os';
-import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { bindTool, type ToolResult } from '@studio/agent/core/tools/define-tool';
 import { createPresentDesignOptionsTool } from '@studio/agent/core/tools/present-design-options';
@@ -84,9 +83,7 @@ describe( 'present_design_options', () => {
 			options: args.options.map( ( option ) => ( { ...option, preview } ) ),
 		} );
 
-		expect( read ).toHaveBeenCalledWith(
-			path.resolve( '/var/www/html/wp-content/uploads/hero.webp' )
-		);
+		expect( read ).toHaveBeenCalledWith( '/var/www/html/wp-content/uploads/hero.webp' );
 		expect( captureScreenshotBuffer.mock.calls[ 0 ][ 0 ].html ).toBe(
 			`<img src="data:image/webp;base64,${ Buffer.from( 'webp' ).toString( 'base64' ) }">`
 		);

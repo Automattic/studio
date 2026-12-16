@@ -9,54 +9,63 @@ async function walk( folder: string, base = folder ): Promise< string[] > {
 		if ( entry.isDirectory() ) {
 			found.push( ...( await walk( file, base ) ) );
 		} else {
-			found.push( path.relative( base, file ) );
+			found.push( path.relative( base, file ).split( path.sep ).join( '/' ) );
 		}
 	}
 	return found;
 }
 
-// A live site whose server is a folder on this computer, for the tools' tests.
+export const DISK_LIVE_SITE_PATH = '/srv/htdocs';
+
+// A live site whose server is a folder on this computer, for the tools' tests. Its paths are the
+// server's, POSIX whatever this computer's are.
 export function createDiskLiveSite( root: string ): LiveSiteAccess {
+	const onDisk = ( file: string ) =>
+		path.join( root, path.posix.relative( DISK_LIVE_SITE_PATH, file ) );
 	const type = async ( file: string ) => {
-		const stats = await stat( file ).catch( () => undefined );
+		const stats = await stat( onDisk( file ) ).catch( () => undefined );
 		if ( ! stats ) {
 			return undefined;
 		}
 		return stats.isDirectory() ? ( 'directory' as const ) : ( 'file' as const );
 	};
 	return {
-		path: root,
+		path: DISK_LIVE_SITE_PATH,
 		url: 'https://example.wpcomstaging.com',
-		drafts: path.join( root, '.drafts' ),
+		drafts: `${ DISK_LIVE_SITE_PATH }/.drafts`,
 		wpCli: async () => ( { exitCode: 0, stdout: '', stderr: '' } ),
 		close: async () => undefined,
 		files: {
-			read: ( file ) => readFile( file ),
-			check: ( file, write ) => access( file, write ? constants.W_OK : constants.R_OK ),
+			read: ( file ) => readFile( onDisk( file ) ),
+			check: ( file, write ) => access( onDisk( file ), write ? constants.W_OK : constants.R_OK ),
 			write: async ( file, content ) => {
-				await mkdir( path.dirname( file ), { recursive: true } );
-				await writeFile( file, content );
+				await mkdir( path.dirname( onDisk( file ) ), { recursive: true } );
+				await writeFile( onDisk( file ), content );
 			},
-			mkdir: async ( folder ) => void ( await mkdir( folder, { recursive: true } ) ),
+			mkdir: async ( folder ) => void ( await mkdir( onDisk( folder ), { recursive: true } ) ),
 			type,
-			list: ( folder ) => readdir( folder ),
+			list: ( folder ) => readdir( onDisk( folder ) ),
 			glob: async ( pattern, folder, { limit } ) =>
-				( await walk( folder ) )
+				( await walk( onDisk( folder ) ) )
 					.filter( ( file ) =>
-						path.matchesGlob( pattern.includes( '/' ) ? file : path.basename( file ), pattern )
+						path.posix.matchesGlob(
+							pattern.includes( '/' ) ? file : path.posix.basename( file ),
+							pattern
+						)
 					)
 					.sort()
 					.slice( 0, limit ),
 			grep: async ( { pattern, path: searched = '.', ignoreCase, limit } ) => {
-				const target = path.resolve( root, searched );
+				const folder = path.posix.resolve( DISK_LIVE_SITE_PATH, searched );
 				const regex = new RegExp( pattern, ignoreCase ? 'i' : '' );
 				const lines: string[] = [];
-				for ( const file of await walk( target ) ) {
-					const text = await readFile( path.join( target, file ), 'utf8' );
+				for ( const name of await walk( onDisk( folder ) ) ) {
+					const file = path.posix.join( folder, name );
+					const text = await readFile( onDisk( file ), 'utf8' );
 					text.split( '\n' ).forEach( ( line, index ) => {
 						if ( regex.test( line ) ) {
 							lines.push(
-								`${ path.relative( root, path.join( target, file ) ) }:${ index + 1 }:${ line }`
+								`${ path.posix.relative( DISK_LIVE_SITE_PATH, file ) }:${ index + 1 }:${ line }`
 							);
 						}
 					} );

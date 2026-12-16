@@ -11,7 +11,11 @@ import {
 } from '@studio/agent/protocol/sessions/message-search';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
-async function readSearchEntries( filePath: string, sessionId: string, signal?: AbortSignal ) {
+export async function readSearchEntries(
+	filePath: string,
+	sessionId: string,
+	signal?: AbortSignal
+) {
 	const entries: SessionEntry[] = [];
 	try {
 		for await ( const entry of streamPiFileEntries( filePath, signal ) ) {

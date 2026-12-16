@@ -51,7 +51,7 @@
 		"apps/ui": {
 			"entry": [
 				"src/main.local.tsx",
-				"src/main.cloud.tsx",
+				"src/features/cloud/index.ts",
 				"src/dev/{chat,animation,annotate-tip,update-preview,email-preview,sidebar-preview,chat-replies,chat-branching,chat-queue,tour,free-credit-grant}.tsx"
 			],
 			"project": "src/**/*.{ts,tsx}"

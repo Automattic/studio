@@ -87,7 +87,7 @@ export type ConnectMethod = {
 	// What to do before connecting, in Markdown.
 	instructions?: () => string;
 	// Only a process on the user's computer can run it, such as the Desktop app, `studio ui`'s
-	// server or the CLI: Studio running elsewhere (Studio Cloud) can't reach what it checks.
+	// server or the CLI: a Studio running elsewhere can't reach what it checks.
 	hostOnly?: boolean;
 } & (
 	| // A form rendered from `input`.
@@ -152,6 +152,8 @@ export interface SiteRowProps {
 
 // What Studio gives a provider's own connect form.
 export interface ConnectFormProps {
+	findOnly?: boolean;
+	initialValues?: Record< string, string >;
 	disabled: boolean;
 	// Studio is reaching the site the form described.
 	pending: boolean;
@@ -608,6 +610,12 @@ export interface LiveSiteFiles {
 	grep( search: LiveSiteGrep ): Promise< string >;
 }
 
+export interface LiveSiteOpenOptions {
+	// Opening the site signs in to its server, rather than reusing a connection an earlier process
+	// left open.
+	onConnecting?: () => void;
+}
+
 // The agent's way into one of the provider's sites, to change it live: WP-CLI and its files.
 export interface LiveSiteAccess {
 	// The site's folder on the server.
@@ -756,7 +764,11 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	): Promise< void >;
 	// Opens one of the sites `ProviderSitesInfo.live` lists, for the agent to change it there, or
 	// resolves undefined when the agent changes that site another way, such as the provider's API.
-	openLive?( config: Config | undefined, site: Site ): Promise< LiveSiteAccess | undefined >;
+	openLive?(
+		config: Config | undefined,
+		site: Site,
+		options?: LiveSiteOpenOptions
+	): Promise< LiveSiteAccess | undefined >;
 	pull?: {
 		// Backs the site up remotely and resolves with where to download the
 		// archive. `onProgress` gets the backup's percentage.

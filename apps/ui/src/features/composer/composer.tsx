@@ -153,6 +153,7 @@ interface ComposerProps {
 	onThinkingChange?: ( thinking: ThinkingSetting ) => void;
 	// Why the chat can't send right now; a send attempt shakes it.
 	notice?: ComposerNotice;
+	fallbackNotice?: ComposerNotice;
 	queue?: ReactNode;
 	resumeQueueAction?: ResumeQueueAction;
 	confirmationCommand?: ChatConfirmationCommand;
@@ -207,6 +208,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		thinking,
 		onThinkingChange,
 		notice: blockingNotice,
+		fallbackNotice,
 		queue,
 		resumeQueueAction,
 		confirmationCommand,
@@ -284,6 +286,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		isField || environment === 'live' ? undefined : ownerSiteId
 	);
 	const sheet = useCommandSheet( {
+		siteId: isField ? undefined : ownerSiteId,
+		sessionId,
 		value,
 		userSkills,
 		commands: getComposerCommands( {
@@ -319,9 +323,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		closeCommandSheet();
 		const start = addSearch?.start ?? textareaRef.current?.selectionStart ?? value.length;
 		const end = addSearch?.end ?? textareaRef.current?.selectionEnd ?? start;
+		const mention = sheet.chats.find( ( chat ) => chat.value === name )?.token;
 		const isSkill = sheet.skills.some( ( skill ) => skill.name === name );
-		const draft = applyCommandToDraft( value, start, end, name, isSkill );
-		if ( ! isSkill ) {
+		const draft = applyCommandToDraft( value, start, end, mention ?? name, isSkill );
+		if ( ! isSkill && ! mention ) {
 			if ( name === 'add-files' ) {
 				fileInputRef.current?.click();
 			} else if ( name === 'start' ) {
@@ -433,7 +438,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		( attachmentError || currentValidationError
 			? { message: attachmentError || currentValidationError! }
 			: undefined );
-	const notice = alertNotice ?? lowCreditNotice;
+	const notice = alertNotice ?? lowCreditNotice ?? fallbackNotice;
 
 	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
 	// New chat reads it, and a click can land before React runs plain effects.

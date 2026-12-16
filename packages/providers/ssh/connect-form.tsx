@@ -159,13 +159,15 @@ export function SshConnectForm( {
 	onSubmit,
 	run,
 	description,
+	findOnly,
+	initialValues,
 }: ConnectFormProps ) {
 	const id = useId();
 	const { intro, connect } = sshProvider.sites!;
 	const [ host, ...fields ] = getFormFields( connect!.input() );
 	const [ hosts, setHosts ] = useState< SshHost[] >( [] );
 	const [ hostsError, setHostsError ] = useState< string >();
-	const [ values, setValues ] = useState< Values >( {} );
+	const [ values, setValues ] = useState< Values >( initialValues ?? {} );
 	const [ adding, setAdding ] = useState( false );
 
 	useEffect( () => {
@@ -195,19 +197,19 @@ export function SshConnectForm( {
 	const ready = !! values[ host.name ] && isReady( fields, values );
 	return (
 		<Form
-			label={ intro.title() }
+			label={ findOnly ? __( 'Find site' ) : intro.title() }
 			description={ description ?? intro.description() }
 			error={ error }
 			onSubmit={ () => ready && ! pending && onSubmit( values ) }
 			actions={
 				<Button
 					type="submit"
-					variant="accent"
+					variant={ findOnly ? 'neutral' : 'accent' }
 					disabled={ disabled || ! ready }
 					loading={ pending }
 					loadingAnnouncement={ __( 'Connecting' ) }
 				>
-					{ __( 'Connect' ) }
+					{ findOnly ? __( 'Find site' ) : __( 'Connect' ) }
 				</Button>
 			}
 		>

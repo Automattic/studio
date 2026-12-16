@@ -461,6 +461,24 @@ it( 'keeps Electron navigation and titles independent between mounted tabs', asy
 	await act( async () => {} );
 } );
 
+it( 'names an Admin tab after its screen and falls back to Admin without a title', async () => {
+	vi.spyOn( navigator, 'userAgent', 'get' ).mockReturnValue( 'Mozilla/5.0 Electron/38.0.0' );
+	await setup();
+	fireEvent.click( screen.getByRole( 'button', { name: 'New tab' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Admin' } ) );
+	await waitFor( () =>
+		expect( screen.getByRole( 'tab', { name: 'Admin' } ) ).toBe( selectedTab() )
+	);
+	const page = activePreview( 'webview' )!;
+	fireEvent(
+		page,
+		Object.assign( new Event( 'page-title-updated' ), { title: 'Posts ‹ First — WordPress' } )
+	);
+	expect( screen.getByRole( 'tab', { name: 'Posts' } ) ).toBe( selectedTab() );
+	fireEvent( page, Object.assign( new Event( 'page-title-updated' ), { title: ' ' } ) );
+	expect( screen.getByRole( 'tab', { name: 'Admin' } ) ).toBe( selectedTab() );
+} );
+
 it( 'uses the live page title when available and restores the domain fallback for an untitled page', async () => {
 	vi.spyOn( navigator, 'userAgent', 'get' ).mockReturnValue( 'Mozilla/5.0 Electron/38.0.0' );
 	const connector = createFakeConnector(

@@ -1,9 +1,10 @@
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { defineTool, REMOTE_OVERWRITE } from './define-tool';
-import { describeRemoteSite, textResult } from './utils';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import { defineTool, REMOTE_OVERWRITE } from '@studio/agent/core/tools/define-tool';
+import { describeRemoteSite, textResult } from '@studio/agent/core/tools/utils';
+import type { StudioAgentHost } from '@studio/agent/core/host';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 // A WordPress.com production site still on the address WordPress.com gave it, which a domain of
 // its own would replace. Other providers don't report `isStaging`, so they get no note.
@@ -63,8 +64,9 @@ export const pushSiteTool = defineTool(
 				) + ( await domainNote( context.host, remoteSite ) )
 			);
 		} catch ( error ) {
-			throw new Error(
-				`Failed to push site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to push site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

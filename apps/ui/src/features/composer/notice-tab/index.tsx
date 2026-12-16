@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 
 export interface ComposerNotice {
 	message: string;
+	icon?: ReactNode;
 	tourReason?:
 		| 'offline'
 		| 'provider_error'
@@ -31,6 +32,7 @@ export interface ComposerNotice {
 export function NoticeTabRow( {
 	className,
 	message,
+	icon,
 	creditIndicator,
 	action,
 	onDismiss,
@@ -84,6 +86,7 @@ export function NoticeTabRow( {
 					}
 				/>
 			) : null }
+			{ icon }
 			<MarqueeLabel>{ message }</MarqueeLabel>
 			{ action || onDismiss ? (
 				<div className={ styles.actions }>

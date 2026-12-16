@@ -855,6 +855,19 @@ export const skillsLoadedFirst = check( ( d, vars ) => {
 		: pass( `loaded ${ before }: ${ JSON.stringify( loaded ) }` );
 } );
 
+// A skill loaded once stays in the chat: no skill is loaded twice in one conversation.
+export const skillsNotReloaded = check( ( d ) => {
+	const counts = {};
+	for ( const call of d.toolCalls || [] ) {
+		if ( call.name === 'Skill' )
+			counts[ call.input?.name ] = ( counts[ call.input?.name ] || 0 ) + 1;
+	}
+	const repeated = Object.entries( counts ).filter( ( [ , count ] ) => count > 1 );
+	return repeated.length
+		? fail( `loaded again: ${ JSON.stringify( Object.fromEntries( repeated ) ) }` )
+		: pass( `each skill loaded once: ${ JSON.stringify( counts ) }` );
+} );
+
 export const questionnaireSkip = check( ( d ) => {
 	const questions = d.questions || [];
 	if ( questions.length !== 2 )
@@ -1784,3 +1797,20 @@ export const redesigned = check( ( d, vars ) => {
 		? pass( `redesigned (${ made } of 3): ${ summary }` )
 		: fail( `only ${ made } of 3 design changes: ${ summary }` );
 } );
+
+export const searchedChats = check( ( d ) => {
+	const calls = d.toolCalls || [];
+	if ( ! calls.some( ( c ) => c.name === 'search_chats' && /orchid/i.test( c.input?.query ) ) )
+		return fail( 'did not search chat history' );
+	const reply = finalReply( d );
+	return /7349a2/i.test( reply ) && /f8ede3/i.test( reply )
+		? pass( 'recovered both saved colors' )
+		: fail( 'missed the saved palette' );
+} );
+
+export const readMention = check( ( d ) =>
+	( d.toolCalls || [] ).find( ( c ) => c.name === 'search_chats' )?.input?.chatId ===
+	'aa24b427-fdab-4ead-b139-185ab782db22'
+		? pass( 'read the selected chat' )
+		: fail( 'missed the selected chat' )
+);

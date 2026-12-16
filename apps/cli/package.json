@@ -1,7 +1,7 @@
 {
 	"name": "wp-studio",
 	"author": "Automattic Inc.",
-	"version": "2.6.0",
+	"version": "2.7.0-beta2",
 	"productName": "Studio CLI",
 	"description": "WordPress Studio CLI",
 	"homepage": "https://wordpress.studio/",
@@ -24,7 +24,7 @@
 		"directory": "apps/cli"
 	},
 	"dependencies": {
-		"@earendil-works/pi-tui": "1.8.0",
+		"@earendil-works/pi-tui": "1.10.0",
 		"@inquirer/ansi": "^1.0.2",
 		"@inquirer/core": "^10.3.2",
 		"@inquirer/figures": "^1.0.15",
@@ -55,8 +55,8 @@
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"devDependencies": {
-		"@earendil-works/pi-ai": "1.8.0",
-		"@earendil-works/pi-coding-agent": "1.8.0",
+		"@earendil-works/pi-ai": "1.10.0",
+		"@earendil-works/pi-coding-agent": "1.10.0",
 		"@formatjs/intl-localematcher": "^0.5.4",
 		"@modelcontextprotocol/server": "^2.4.0",
 		"@sentry/node": "^11.16.0",
@@ -83,7 +83,7 @@
 		"http-proxy": "^1.18.1",
 		"node-forge": "^1.4.4",
 		"picospinner": "^3.0.0",
-		"semver": "^7.7.4",
+		"semver": "^7.8.6",
 		"shell-quote": "^1.10.0",
 		"tar": "^8.0.2",
 		"typebox": "^1.1.38",

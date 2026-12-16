@@ -19,9 +19,9 @@ To add a blank site:
 7.  (Optional) Click **Advanced** to change the settings listed below.
 8.  Click **Add site**. WordPress Studio creates the site, starts it, and opens it in the site preview.
 
-![The Add site dialog in WordPress Studio, open on New, showing Create a new WordPress with a Blank site card and Blueprint cards such as Open Channel, Substrata, and Brute, and the Blueprints categories on the left.](../../../screenshots/images/add-site.webp)
+![The New tab in WordPress Studio shows Blank site beside the Blueprint cards, with categories in the sidebar.](../../../screenshots/images/add-site.webp)
 
-The left side of the **Add site** dialog lists the other ways to add a site: **New**, **Connect** (see [Publish and pull your site](https://wordpress.studio/docs/sync/)), and **Import** (see [Import and export sites](https://wordpress.studio/docs/import-export/) and [Blueprints](https://wordpress.studio/docs/blueprints/)), followed by **Blueprints**, the categories of the Blueprint Library. To start from a Blueprint instead of a blank site, click its card and then **Add site**.
+Choose **New** to start with **Blank site** or a [Blueprint](https://wordpress.studio/docs/blueprints/). Browse the Blueprint categories in the sidebar. Use **Existing site** to [create a local copy or work directly on a hosted site](https://wordpress.studio/docs/sync/#bring-an-existing-website-into-wordpress-studio). Choose **Import** to [start from a file](https://wordpress.studio/docs/import-export/).
 
 **Advanced** has these settings:
 

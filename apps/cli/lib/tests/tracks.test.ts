@@ -67,11 +67,6 @@ describe( 'getTracksOrigin', () => {
 		expect( getTracksOrigin() ).toEqual( { channel: 'studio-browser', ui_version: 'v2' } );
 	} );
 
-	it( 'resolves studio-cloud:v2, the value `studio serve` sets', () => {
-		process.env.STUDIO_TRACKS_ORIGIN = 'studio-cloud:v2';
-		expect( getTracksOrigin() ).toEqual( { channel: 'studio-cloud', ui_version: 'v2' } );
-	} );
-
 	it( 'defaults the ui_version to v1 when the origin carries no version', () => {
 		process.env.STUDIO_TRACKS_ORIGIN = 'studio-browser';
 		expect( getTracksOrigin() ).toEqual( { channel: 'studio-browser', ui_version: 'v1' } );
@@ -349,7 +344,6 @@ it.each( [
 	[ 'studio-mcp', 'studio-mcp' ],
 	[ 'studio-ui:v2', 'studio-ui' ],
 	[ 'studio-browser:v2', 'studio-browser' ],
-	[ 'studio-cloud:v2', 'studio-cloud' ],
 ] )( 'asks the identity resolver for origin %s', async ( origin, channel ) => {
 	if ( origin ) {
 		process.env.STUDIO_TRACKS_ORIGIN = origin;

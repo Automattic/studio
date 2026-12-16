@@ -244,6 +244,37 @@ const ssh = { id: 'ssh', sites: { list: async () => [] } } as unknown as Paramet
 	typeof listAccountSites
 >[ 0 ];
 
+it( 'keeps the full account picker and scopes sidebar choices to each signed-in user', async () => {
+	const wpcom = {
+		id: 'wpcom',
+		sites: { list: async () => [ listedSite, { ...listedSite, id: 2 } ] },
+	} as unknown as typeof ssh;
+	const sidebar = async () => ( await listAccountSites( wpcom ) ).map( ( site ) => site.inSidebar );
+
+	await connectPublishingSite( 'wpcom', 'local-a', listedSite );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+	await saveRemoteSite( 'wpcom', listedSite );
+	await saveRemoteSite( 'wpcom', listedSite );
+	expect( ( await readConfig() ).remoteSites ).toHaveLength( 1 );
+	expect( await sidebar() ).toEqual( [ true, false ] );
+
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = signIn( 8 );
+	} );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+	await saveRemoteSite( 'wpcom', listedSite );
+	await removeRemoteSite( 'wpcom', listedSite.id );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = signIn( 7 );
+	} );
+	expect( await sidebar() ).toEqual( [ true, false ] );
+	await removeRemoteSite( 'wpcom', listedSite.id );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+	expect( await getRemoteSites( 'wpcom', 'local-a' ) ).toHaveLength( 1 );
+} );
+
 it( 'lists only the servers kept in live mode, and leaves connections when one is removed', async () => {
 	await connectPublishingSite( 'ssh', 'local-a', server );
 	expect( await listAccountSites( ssh ) ).toEqual( [] );
@@ -264,8 +295,32 @@ it( 'opens a site a local site is connected to, by its ID or its URL', async () 
 	await openLiveSite( provider, server.id );
 	await openLiveSite( provider, 'HTTPS://server.example.com/' );
 	expect( openLive ).toHaveBeenCalledTimes( 2 );
-	expect( openLive ).toHaveBeenLastCalledWith( undefined, expect.objectContaining( server ) );
+	expect( openLive ).toHaveBeenLastCalledWith(
+		undefined,
+		expect.objectContaining( server ),
+		undefined
+	);
 	await expect( openLiveSite( provider, 'other.example.com' ) ).rejects.toThrow(
 		'Studio has no SSH site other.example.com.'
 	);
+} );
+
+it( 'falls back to the account’s site list when a connected site can’t be opened', async () => {
+	const fresh = { ...server, name: 'Fresh' };
+	const list = vi.fn( async () => [ fresh ] );
+	const openLive = vi.fn( async ( _config: unknown, site: { name: string } ) =>
+		site.name === 'Fresh' ? ( { close: async () => {} } as never ) : undefined
+	);
+	const provider = { id: 'ssh', sites: { list, openLive } } as unknown as typeof ssh;
+	await connectPublishingSite( 'ssh', 'local-a', server );
+	expect( await openLiveSite( provider, server.id ) ).toBeDefined();
+	expect( list ).toHaveBeenCalledTimes( 1 );
+	expect( openLive ).toHaveBeenLastCalledWith(
+		undefined,
+		expect.objectContaining( fresh ),
+		undefined
+	);
+	// The connection keeps the fresh record, which the next turn opens without the list.
+	await openLiveSite( provider, server.id );
+	expect( list ).toHaveBeenCalledTimes( 1 );
 } );

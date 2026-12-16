@@ -33,6 +33,8 @@ export type JsonEvent =
 			} >;
 	  }
 	| { type: 'preview.reload'; timestamp: string }
+	// A turn on a live site starts connecting to it, before the agent starts, and is connected.
+	| { type: 'site.connecting'; timestamp: string; connecting: boolean }
 	| { type: 'turn.started'; timestamp: string }
 	| {
 			type: 'turn.completed';

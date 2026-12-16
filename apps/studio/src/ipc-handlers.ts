@@ -109,6 +109,7 @@ import {
 	listLocalFileTree as listSiteFileTree,
 } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { createUploadPath } from '@studio/common/lib/uploads';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
@@ -244,6 +245,7 @@ export {
 export {
 	getSitePublishStatus,
 	cancelSyncOperation,
+	connectLiveSite,
 	getSiteCreationVisibility,
 	getSiteVisibility,
 	setSiteVisibility,
@@ -790,6 +792,11 @@ export async function createSite(
 			},
 			contexts,
 		} );
+
+		// An expected failure's message already says what to do, and the logs only have the raw error.
+		if ( error instanceof CliCommandError && error.expected && error.lastErrorMessage ) {
+			throw new Error( error.lastErrorMessage );
+		}
 
 		// If the error message is generic, try to surface a more useful message from
 		// the process manager logs. The detailed error is often captured in stdout
@@ -1341,6 +1348,17 @@ export function downloadChatImage( _event: IpcMainInvokeEvent, url: string ) {
 		mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
 		maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
 	} );
+}
+
+// Saves a file the renderer holds only in memory (pasted text) and returns its path.
+export async function saveUploadedFile(
+	_event: IpcMainInvokeEvent,
+	name: string,
+	data: ArrayBuffer
+): Promise< string > {
+	const { path } = createUploadPath( name );
+	await fsPromises.writeFile( path, Buffer.from( data ) );
+	return path;
 }
 
 export async function readLocalMediaFile(

@@ -3,12 +3,13 @@ import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
-import { inSite, openSsh, shellQuote, studioBase, uploadWpCli, type SshConnection } from './shell';
-import type { LiveSiteAccess, LiveSiteFiles } from '../types';
+import { inSite, openSsh, prepareWpCli, shellQuote, type SshConnection } from './shell';
+import type { LiveSiteAccess, LiveSiteFiles, LiveSiteOpenOptions } from '../types';
 
 /*
  * The agent changes an SSH site live with Studio's WP-CLI and the site's files, over one connection
- * for the turn. WordPress itself is read-only, since updates replace it, and wp-config.php with it.
+ * that stays open after the turn for the next one. WordPress itself is read-only, since updates
+ * replace it, and wp-config.php with it.
  */
 
 const posix = path.posix;
@@ -22,6 +23,21 @@ export function serverPath( file: string ): string {
 function isInside( folder: string, file: string ): boolean {
 	const relative = posix.relative( folder, file );
 	return ! relative.startsWith( '..' ) && ! posix.isAbsolute( relative );
+}
+
+/** `a.{b,c{d,e}}` as `a.b`, `a.cd`, `a.ce`, expanding the innermost group first. */
+export function expandBraces( glob: string ): string[] {
+	const group = /\{([^{}]*,[^{}]*)\}/.exec( glob );
+	if ( ! group ) {
+		return [ glob ];
+	}
+	const [ head, tail ] = [
+		glob.slice( 0, group.index ),
+		glob.slice( group.index + group[ 0 ].length ),
+	];
+	return [
+		...new Set( group[ 1 ].split( ',' ).flatMap( ( part ) => expandBraces( head + part + tail ) ) ),
+	];
 }
 
 // WordPress's own files, which its updates replace, and its config.
@@ -39,16 +55,15 @@ const GLOB_LIMIT = 50000;
 // some hosts, such as WP Engine, keep in the site's folder.
 const SKIPPED_FOLDERS = [ '.git', 'node_modules', '.studio-sync' ];
 
-export async function openLiveSite( site: SshConnection, url: string ): Promise< LiveSiteAccess > {
-	const ssh = await openSsh( site );
+export async function openLiveSite(
+	site: SshConnection,
+	url: string,
+	{ onConnecting }: LiveSiteOpenOptions = {}
+): Promise< LiveSiteAccess > {
+	const ssh = await openSsh( site, { keep: true, onConnecting } );
 	try {
-		const wpCli = await uploadWpCli( ssh, site );
-		const output = await ssh.run( `set -e
-${ studioBase( site.path ) }
-mkdir -p "$base/.studio-sync/drafts"
-printf '%s\\n' "$base/.studio-sync/drafts"` );
-		const drafts = output.trim().split( '\n' ).pop()!;
-		return createLiveSite( site, url, ssh, wpCli, drafts );
+		const { name, drafts } = await prepareWpCli( ssh, site );
+		return createLiveSite( site, url, ssh, name, drafts );
 	} catch ( error ) {
 		await ssh.close();
 		throw error;
@@ -181,12 +196,17 @@ done` );
 		},
 		grep: async ( { pattern, path: file, glob, ignoreCase, literal, context, limit } ) => {
 			const target = posix.relative( root, resolve( file ?? root ) ) || '.';
+			// `grep --include` has no braces and sees only a file's name, so expand braces here and
+			// pass the last segment of each; a glob with a folder in it is then checked on the output.
+			const globs = glob ? expandBraces( glob ) : [];
+			const includes = [ ...new Set( globs.map( ( item ) => posix.basename( item ) ) ) ];
+			const byPath = globs.some( ( item ) => item.includes( '/' ) );
 			const flags = [
 				'-rnI',
 				ignoreCase ? '-i' : '',
 				literal ? '-F' : '-E',
 				context ? `-C ${ Math.max( 0, Math.floor( context ) ) }` : '',
-				glob ? `--include=${ shellQuote( glob ) }` : '',
+				...includes.map( ( include ) => `--include=${ shellQuote( include ) }` ),
 			].filter( Boolean );
 			// The pipeline exits as `head` does: an error shows as output on stderr alone.
 			const { stdout, stderr } = await ssh.exec(
@@ -199,7 +219,17 @@ done` );
 			if ( ! stdout && stderr.trim() ) {
 				throw new Error( stderr.trim() );
 			}
-			return stdout.replace( /^\.\//gm, '' );
+			const result = stdout.replace( /^\.\//gm, '' );
+			if ( ! byPath ) {
+				return result;
+			}
+			return result
+				.split( '\n' )
+				.filter( ( line ) => {
+					const name = /^(.*?)[:-]\d+[:-]/.exec( line )?.[ 1 ];
+					return ! name || globs.some( ( item ) => posix.matchesGlob( name, item ) );
+				} )
+				.join( '\n' );
 		},
 	};
 

@@ -3,8 +3,8 @@ import os from 'os';
 import path from 'path';
 import { readSiteSkills, type UserSkill } from '@studio/common/lib/user-skills';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createSkillTool } from '@studio/agent/node/tools/skill';
-import type { StudioToolDefinition } from '@studio/agent/node/tools/define-tool';
+import { createSkillTool } from '@studio/agent/core/tools/skill';
+import type { StudioToolDefinition } from '@studio/agent/core/tools/define-tool';
 
 describe( 'site skills in the Skill tool', () => {
 	let sitePath: string;

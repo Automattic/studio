@@ -9,9 +9,18 @@ import { afterEach, beforeEach, vi } from 'vitest';
 const FAKE_SSH = `#!/bin/sh
 if [ "$1" = -G ]; then printf 'user deploy\\nhostname %s.test\\nport 22\\n' "$3"; exit 0; fi
 printf '%s\\n' "$*" | tr '\\n' ' ' >> "$FAKE_SSH_ARGS.log"; echo >> "$FAKE_SSH_ARGS.log"
-[ "$1" != -O ] || exit 0
+control=$(printf '%s\\n' "$@" | sed -n 's/^ControlPath=//p' | head -n 1)
+if [ "$1" = -O ]; then
+	case "$2" in
+		check) [ -e "$control" ] || exit 255 ;;
+		exit) rm -f "$control" ;;
+	esac
+	exit 0
+fi
 printf '%s\\n' "$@" > "$FAKE_SSH_ARGS"
 if [ -n "$FAKE_SSH_FAIL" ]; then echo "$FAKE_SSH_FAIL" >&2; exit 255; fi
+# A master keeps its socket until \`-O exit\`.
+case " $* " in *' ControlMaster=yes '*) : > "$control" ;; esac
 for command; do :; done
 [ -z "$FAKE_SSH_GATEWAY" ] || command=$(printf '%s' "$command" | tr '\\n' ' ' | xargs printf '%s ')
 exec "$FAKE_SSH_SHELL" -c "$command"
@@ -73,6 +82,8 @@ export function useFakeServer( wp: string, profile = GATEWAY ): { dir: string } 
 		}
 		vi.stubEnv( 'PATH', `${ server.dir }${ path.delimiter }${ process.env.PATH }` );
 		vi.stubEnv( 'HOME', server.dir );
+		// Kept connections go in the temporary folder, which each test has of its own.
+		vi.stubEnv( 'TMPDIR', server.dir );
 		// Worker threads don't pass a stubbed HOME to os.homedir(), which would be the user's own.
 		vi.spyOn( os, 'homedir' ).mockReturnValue( server.dir );
 		vi.stubEnv( 'FAKE_SSH_ARGS', path.join( server.dir, 'args' ) );

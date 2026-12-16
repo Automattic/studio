@@ -41,7 +41,14 @@ function getTabTitle( tab: PreviewTab, siteName: string, live: boolean ) {
 	if ( tab.path === null ) return __( 'New tab' );
 	if ( live ) return tab.title || siteName;
 	const realm = getPreviewRealm( tab.path );
-	return realm === 'frontend' ? tab.title || siteName : getSiteTool( realm ).label;
+	if ( realm === 'frontend' ) return tab.title || siteName;
+	if ( realm === 'admin' ) return getAdminScreenTitle( tab.title ) || getSiteTool( realm ).label;
+	return getSiteTool( realm ).label;
+}
+
+// wp-admin titles read "Screen ‹ Site name — WordPress"; keep only the screen.
+function getAdminScreenTitle( title: string | null ) {
+	return title?.split( ' ‹ ' )[ 0 ].trim() || null;
 }
 
 export function PreviewTabs( {

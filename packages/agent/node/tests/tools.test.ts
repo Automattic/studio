@@ -4,7 +4,7 @@ import path from 'path';
 import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { vi } from 'vitest';
-import { validateBlocks } from '@studio/agent/node/block-validator';
+import { validateBlocks } from '@studio/agent/core/block-validator';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import {
 	resolveConversationTools,
@@ -20,17 +20,17 @@ import {
 	READ_ONLY,
 	REMOTE_READ,
 	type AnyStudioAgentTool,
-} from '@studio/agent/node/tools/define-tool';
+} from '@studio/agent/core/tools/define-tool';
 import { enrichPreviewListOutput } from '@studio/agent/node/tools/list-previews';
-import { createGenerateImagesTool } from '@studio/agent/node/tools/generate-images';
-import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screenshot';
-import { splitCommandArgs } from '@studio/agent/node/tools/wp-cli';
-import { openSite } from '@studio/agent/node/site-access';
+import { createGenerateImagesTool } from '@studio/agent/core/tools/generate-images';
+import { createTakeScreenshotTool } from '@studio/agent/core/tools/take-screenshot';
+import { splitCommandArgs } from '@studio/agent/core/tools/wp-cli';
+import { openSite } from '@studio/agent/core/site-access';
 import { createFakeHost, fakeRemoteSite, fakeSite } from './fake-host';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { LiveSiteAccess } from '@studio/providers';
 
-vi.mock( '@studio/agent/node/block-validator', () => ( {
+vi.mock( '@studio/agent/core/block-validator', () => ( {
 	validateBlocks: vi.fn(),
 } ) );
 
@@ -791,6 +791,24 @@ describe( 'Studio AI MCP tools', () => {
 			expect( getTextContent( await confirm() ) ).toMatch( /^Not approved\./ );
 		} );
 
+		it( 'keeps the card, declined, and takes the questions away when nobody can answer', async () => {
+			const tools = resolveConversationTools( host, {
+				onAskUser,
+				unattended: true,
+				tracks: {} as never,
+			} );
+			expect( tools.map( ( tool ) => tool.name ) ).not.toContain( 'AskUserQuestion' );
+
+			// The card is still recorded, and what the host answers is not read as the user's words.
+			onAskUser.mockResolvedValueOnce( { [ action ]: 'Approve' } );
+			const result = await tools
+				.find( ( tool ) => tool.name === 'confirm_action' )!
+				.rawHandler( { action, details: [] } as never );
+
+			expect( onAskUser ).toHaveBeenCalled();
+			expect( getTextContent( result ) ).toMatch( /^Not approved: nobody is watching this run/ );
+		} );
+
 		it( 'asks only about grave harm in Auto', () => {
 			expect( getConfirmAction()!.description ).not.toContain( 'Auto is on' );
 			expect( getConfirmAction( { autoMode: true } )!.description ).toContain( 'Auto is on' );
@@ -1365,10 +1383,15 @@ describe( 'Studio AI MCP tools', () => {
 			expect( files[ file ] ).toBe( '<!-- wp:separator {"opacity":"css"} /-->' );
 		} );
 
-		it( 'inspects its pages even at an address on this machine', async () => {
-			const { live } = memoryLive();
+		it( 'inspects its pages as its administrator, even at an address on this machine', async () => {
+			const { live, wpCli } = memoryLive();
+			const cookies = [ { name: 'wordpress_logged_in_x', value: 'admin|1|token|hash' } ];
+			wpCli.mockResolvedValueOnce( { exitCode: 0, stdout: JSON.stringify( cookies ), stderr: '' } );
+			const addCookies = vi.fn();
 			const page = {
 				emulateMedia: vi.fn(),
+				context: () => ( { addCookies } ),
+				addStyleTag: vi.fn(),
 				goto: vi.fn(),
 				url: () => 'about:blank',
 				route: vi.fn(),
@@ -1388,6 +1411,32 @@ describe( 'Studio AI MCP tools', () => {
 
 			expect( getTextContent( result ) ).not.toContain( 'is not a Studio site' );
 			expect( page.goto ).toHaveBeenCalledWith( 'http://localhost:64655/', expect.anything() );
+			expect( addCookies ).toHaveBeenCalledWith( [
+				{ ...cookies[ 0 ], url: 'http://localhost:64655/' },
+			] );
+		} );
+
+		it( 'screenshots its pages as its administrator, in one session for all the captures', async () => {
+			const { live, wpCli } = memoryLive();
+			const cookies = [ { name: 'wordpress_logged_in_x', value: 'admin|1|token|hash' } ];
+			wpCli.mockResolvedValueOnce( { exitCode: 0, stdout: JSON.stringify( cookies ), stderr: '' } );
+			const addCookies = vi.fn();
+			const page = () => ( {
+				...createMockPage( { buffer: Buffer.from( 'jpeg' ), documentHeight: 900 } ),
+				context: () => ( { addCookies } ),
+			} );
+			mockScreenshotBrowser( page(), page() );
+
+			await getTool( 'take_screenshot', live ).rawHandler( {
+				url: 'https://acme.test/pricing/',
+				viewport: 'all',
+			} as never );
+
+			expect( addCookies ).toHaveBeenCalledTimes( 2 );
+			expect( addCookies ).toHaveBeenCalledWith( [
+				{ ...cookies[ 0 ], url: 'https://acme.test/' },
+			] );
+			expect( wpCli ).toHaveBeenCalledTimes( 1 );
 		} );
 
 		it( 'signs its pages in with session cookies that WP-CLI makes', async () => {

@@ -21,6 +21,7 @@ export interface IpcEvents {
 	'site-event': [ SiteEvent ];
 	'snapshot-event': [ SnapshotEvent ];
 	'sync-activity': [ SyncEvent ];
+	'show-whats-new': [ void ];
 	'replay-tour': [ void ];
 	'sync-connect-site': [
 		{
@@ -29,6 +30,8 @@ export interface IpcEvents {
 			autoOpenPush?: boolean;
 		},
 	];
+	// `studio code connect` started signing in to the live site's server.
+	'live-site-connecting': [ { remoteSite: string } ];
 	'toggle-sidebar': [ void ];
 	'toggle-panel': [ void ];
 	'set-workspace-layout': [ WorkspaceLayout ];

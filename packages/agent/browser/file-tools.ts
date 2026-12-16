@@ -13,64 +13,73 @@ import { textResult } from '@studio/agent/core/tools/utils';
 import { generateUnifiedPatch } from '@studio/agent/core/unified-patch';
 import {
 	applyEditsToNormalizedContent,
-	detectLineEnding,
+	applyReplacementsToOriginal,
 	generateDiffString,
 	normalizeToLF,
 	prepareEditArguments,
-	restoreLineEndings,
 	stripBom,
 } from './edit-text';
+import { byteLength, formatSize, MAX_BYTES, MAX_LINES, truncateHead } from './truncate';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { LiveSiteAccess } from '@studio/providers';
 
 // The file tools Node takes from pi-coding-agent, on a live site's server, where pi's own can't
-// load. Names, schemas and descriptions are pi's, so the agent sees the same tools in both.
+// load. Names, schemas, descriptions and results are pi's, so the agent sees the same tools in
+// both: the tests run each call through both and compare.
 
-const READ_MAX_LINES = 2000;
-const MAX_OUTPUT_BYTES = 50 * 1024;
 const LS_LIMIT = 500;
 const GLOB_LIMIT = 1000;
 const GREP_LIMIT = 100;
 const GLOB_IGNORE = [ '**/node_modules/**', '**/.git/**' ];
+const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
 const IMAGE_TYPES: Record< string, string > = {
-	jpg: 'image/jpeg',
-	jpeg: 'image/jpeg',
-	png: 'image/png',
-	gif: 'image/gif',
-	webp: 'image/webp',
-	bmp: 'image/bmp',
+	'.png': 'image/png',
+	'.jpg': 'image/jpeg',
+	'.jpeg': 'image/jpeg',
+	'.gif': 'image/gif',
+	'.webp': 'image/webp',
 };
 
-// Truncates output past pi's limit, saying so.
-function bounded( lines: string[], limitNote = 'Output truncated at 50KB.' ): string {
-	let size = 0;
-	const kept: string[] = [];
-	for ( const line of lines ) {
-		size += line.length + 1;
-		if ( size > MAX_OUTPUT_BYTES ) {
-			return `${ kept.join( '\n' ) }\n\n[${ limitNote }]`;
-		}
-		kept.push( line );
+// The output with pi's notices about what was left out, and the details the app gets.
+function limited( lines: string[], notice: string | undefined, detail: Record< string, unknown > ) {
+	const truncation = truncateHead( lines.join( '\n' ), Number.MAX_SAFE_INTEGER );
+	const notices = notice ? [ notice ] : [];
+	const details = notice ? { ...detail } : {};
+	if ( truncation.truncated ) {
+		notices.push( `${ formatSize( MAX_BYTES ) } limit reached` );
+		Object.assign( details, { truncation } );
 	}
-	return kept.join( '\n' );
+	return {
+		content: [
+			{
+				type: 'text' as const,
+				text: truncation.content + ( notices.length ? `\n\n[${ notices.join( '. ' ) }]` : '' ),
+			},
+		],
+		details: Object.keys( details ).length ? details : undefined,
+	};
 }
 
 export function createFileTools(
 	live: LiveSiteAccess,
-	host: StudioAgentHost,
-	{ visionEnabled = true } = {}
+	host: StudioAgentHost
 ): AnyStudioAgentTool[] {
 	const { files } = live;
 	const resolve = ( file: string | undefined ) =>
-		path.resolve( live.path, ( file ?? '.' ).replace( /^@/, '' ) );
-	const readText = async ( file: string, write = false ) => {
-		await files.check( file, write );
-		return toText( await files.read( file ) );
+		path.resolve( live.path, ( file || '.' ).replace( UNICODE_SPACES, ' ' ).replace( /^@/, '' ) );
+	const mustExist = async ( folder: string ) => {
+		const type = await files.type( folder );
+		if ( ! type ) {
+			throw new Error( `Path not found: ${ folder }` );
+		}
+		return type;
 	};
 
 	const read = defineTool(
 		'Read',
-		'Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.',
+		`Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to ${ MAX_LINES } lines or ${
+			MAX_BYTES / 1024
+		}KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.`,
 		{
 			path: Type.String( { description: 'Path to the file to read (relative or absolute)' } ),
 			offset: Type.Optional(
@@ -80,24 +89,62 @@ export function createFileTools(
 		},
 		async ( args ) => {
 			const file = resolve( args.path );
-			const imageType = IMAGE_TYPES[ path.extname( file ).slice( 1 ).toLowerCase() ];
-			if ( imageType && visionEnabled ) {
-				const bytes = await files.read( file );
-				return { content: [ { type: 'image', data: toBase64( bytes ), mimeType: imageType } ] };
+			await files.check( file );
+			const mimeType = IMAGE_TYPES[ path.extname( file ).toLowerCase() ];
+			if ( mimeType ) {
+				return {
+					content: [
+						{ type: 'text', text: `Read image file [${ mimeType }]` },
+						{ type: 'image', data: toBase64( await files.read( file ) ), mimeType },
+					],
+				};
 			}
-			const lines = ( await readText( file ) ).split( '\n' );
-			const start = Math.max( 0, ( args.offset ?? 1 ) - 1 );
-			const end = Math.min( lines.length, start + ( args.limit ?? READ_MAX_LINES ) );
-			const body = bounded(
-				lines.slice( start, end ),
-				'Output truncated at 50KB. Use offset to continue.'
-			);
+			const lines = toText( await files.read( file ) ).split( '\n' );
+			const start = args.offset ? Math.max( 0, args.offset - 1 ) : 0;
+			const end =
+				args.limit === undefined ? lines.length : Math.min( start + args.limit, lines.length );
+			const truncation = truncateHead( lines.slice( start, end ).join( '\n' ) );
+			if ( start >= lines.length ) {
+				throw new Error(
+					`Offset ${ args.offset } is beyond end of file (${ lines.length } lines total)`
+				);
+			}
+			const shown = `Showing lines ${ start + 1 }-${ start + truncation.outputLines } of ${
+				lines.length
+			}`;
+			const next = `Use offset=${ start + truncation.outputLines + 1 } to continue.`;
+			if ( truncation.firstLineExceedsLimit ) {
+				const size = formatSize( byteLength( lines[ start ] ) );
+				return {
+					content: [
+						{
+							type: 'text',
+							text: `[Line ${ start + 1 } is ${ size }, exceeds ${ formatSize(
+								MAX_BYTES
+							) } limit. Use bash: sed -n '${ start + 1 }p' ${
+								args.path
+							} | head -c ${ MAX_BYTES }]`,
+						},
+					],
+					details: { truncation },
+				};
+			}
+			if ( truncation.truncated ) {
+				const limit =
+					truncation.truncatedBy === 'lines' ? '' : ` (${ formatSize( MAX_BYTES ) } limit)`;
+				return {
+					content: [
+						{ type: 'text', text: `${ truncation.content }\n\n[${ shown }${ limit }. ${ next }]` },
+					],
+					details: { truncation },
+				};
+			}
 			return textResult(
 				end < lines.length
-					? `${ body }\n\n[Showing lines ${ start + 1 }-${ end } of ${ lines.length }. Use offset=${
+					? `${ truncation.content }\n\n[${ lines.length - end } more lines in file. Use offset=${
 							end + 1
 					  } to continue.]`
-					: body
+					: truncation.content
 			);
 		},
 		{ annotations: READ_ONLY, ...getFileToolPrompt( 'Read' ) }
@@ -112,7 +159,7 @@ export function createFileTools(
 		},
 		async ( args ) => {
 			await files.write( resolve( args.path ), args.content );
-			return textResult( `Successfully wrote ${ args.content.length } bytes to ${ args.path }` );
+			return textResult( `Successfully wrote to ${ args.path }` );
 		},
 		{ annotations: LOCAL_OVERWRITE, ...getFileToolPrompt( 'Write' ) }
 	);
@@ -137,15 +184,35 @@ export function createFileTools(
 			),
 		},
 		async ( args ) => {
+			if ( ! Array.isArray( args.edits ) || ! args.edits.length ) {
+				throw new Error(
+					'Edit tool input is invalid. edits must contain at least one replacement.'
+				);
+			}
 			const file = resolve( args.path );
-			const { bom, text: content } = stripBom( await readText( file, true ) );
-			const ending = detectLineEnding( content );
-			const { baseContent, newContent } = applyEditsToNormalizedContent(
-				normalizeToLF( content ),
+			try {
+				await files.check( file, true );
+			} catch ( error ) {
+				const reason =
+					error instanceof Error && 'code' in error
+						? `Error code: ${ error.code }`
+						: String( error );
+				throw new Error( `Could not edit file: ${ args.path }. ${ reason }.` );
+			}
+			const { bom, text: content } = stripBom( toText( await files.read( file ) ) );
+			const normalized = normalizeToLF( content );
+			const { baseContent, newContent, replacements } = applyEditsToNormalizedContent(
+				normalized,
 				args.edits,
 				args.path
 			);
-			await files.write( file, bom + restoreLineEndings( newContent, ending ) );
+			await files.write(
+				file,
+				bom +
+					( content === normalized
+						? newContent
+						: applyReplacementsToOriginal( content, replacements ) )
+			);
 			const { diff, firstChangedLine } = generateDiffString( baseContent, newContent );
 			return {
 				content: [
@@ -177,20 +244,37 @@ export function createFileTools(
 		},
 		async ( args ) => {
 			const folder = resolve( args.path );
-			const names = await files.list( folder );
-			const entries = (
-				await Promise.all(
-					names.map( async ( name ) =>
-						( await files.type( path.join( folder, name ) ) ) === 'directory' ? `${ name }/` : name
-					)
-				)
-			).sort( ( a, b ) => a.toLowerCase().localeCompare( b.toLowerCase() ) );
-			const limit = args.limit ?? LS_LIMIT;
-			const shown = bounded( entries.slice( 0, limit ) );
-			return textResult(
-				entries.length > limit
-					? `${ shown }\n\n[${ limit } entries limit reached. Use limit=${ limit * 2 } for more.]`
-					: shown || '(empty directory)'
+			const limit = Math.max( 1, Math.floor( args.limit ?? LS_LIMIT ) );
+			if ( ( await mustExist( folder ) ) !== 'directory' ) {
+				throw new Error( `Not a directory: ${ folder }` );
+			}
+			const names = await files.list( folder ).catch( ( error: Error ) => {
+				throw new Error( `Cannot read directory: ${ error.message }` );
+			} );
+			names.sort( ( a, b ) => a.toLowerCase().localeCompare( b.toLowerCase() ) );
+			const types = await Promise.all(
+				names.map( ( name ) => files.type( path.join( folder, name ) ) )
+			);
+			const entries: string[] = [];
+			let limitReached = false;
+			for ( const [ index, name ] of names.entries() ) {
+				if ( entries.length >= limit ) {
+					limitReached = true;
+					break;
+				}
+				if ( types[ index ] ) {
+					entries.push( types[ index ] === 'directory' ? `${ name }/` : name );
+				}
+			}
+			if ( ! entries.length ) {
+				return textResult( '(empty directory)' );
+			}
+			return limited(
+				entries,
+				limitReached
+					? `${ limit } entries limit reached. Use limit=${ limit * 2 } for more`
+					: undefined,
+				{ entryLimitReached: limit }
 			);
 		},
 		{ annotations: READ_ONLY, ...getFileToolPrompt( 'Ls' ) }
@@ -198,10 +282,11 @@ export function createFileTools(
 
 	const glob = defineTool(
 		'Glob',
-		'Search for files by glob pattern. Returns matching file paths relative to the search directory. Output is truncated to 1000 results or 50KB (whichever is hit first).',
+		'Search for files by glob pattern. Returns matching file paths relative to the search directory. Respects .gitignore. Output is truncated to 1000 results or 50KB (whichever is hit first).',
 		{
 			pattern: Type.String( {
-				description: "Glob pattern to match files, e.g. '*.ts', '**/*.json', or 'src/**/*.spec.ts'",
+				description:
+					"Glob pattern relative to the search directory, e.g. 'src/**/*.ts'. Without '/', e.g. '*.ts', it matches file names at any depth",
 			} ),
 			path: Type.Optional(
 				Type.String( { description: 'Directory to search in (default: current directory)' } )
@@ -211,21 +296,24 @@ export function createFileTools(
 			),
 		},
 		async ( args ) => {
-			const limit = args.limit ?? GLOB_LIMIT;
-			const matches = await files.glob( args.pattern, resolve( args.path ), {
+			const folder = resolve( args.path );
+			const limit = Math.max( 1, Math.floor( args.limit ?? GLOB_LIMIT ) );
+			await mustExist( folder );
+			const matches = await files.glob( args.pattern, folder, {
 				ignore: GLOB_IGNORE,
 				limit: limit + 1,
 			} );
 			if ( ! matches.length ) {
 				return textResult( 'No files found matching pattern' );
 			}
-			const shown = bounded( matches.slice( 0, limit ) );
-			return textResult(
-				matches.length > limit
-					? `${ shown }\n\n[${ limit } results limit reached. Refine the pattern or use limit=${
-							limit * 2
-					  } for more.]`
-					: shown
+			return limited(
+				matches
+					.slice( 0, limit )
+					.map( ( match ) =>
+						path.isAbsolute( match ) ? path.relative( folder, match ) : match
+					),
+				matches.length > limit ? `${ limit } results limit reached` : undefined,
+				{ resultLimitReached: limit }
 			);
 		},
 		{ annotations: READ_ONLY, ...getFileToolPrompt( 'Glob' ) }
@@ -233,7 +321,7 @@ export function createFileTools(
 
 	const grep = defineTool(
 		'Grep',
-		'Search file contents for a pattern. Returns matching lines with file paths and line numbers. Output is truncated to 100 matches or 50KB (whichever is hit first). Long lines are truncated to 500 chars.',
+		'Search file contents for a pattern. Returns matching lines with file paths and line numbers. Respects .gitignore. Output is truncated to 100 matches or 50KB (whichever is hit first). Long lines are truncated to 500 chars.',
 		{
 			pattern: Type.String( { description: 'Search pattern (regex or literal string)' } ),
 			path: Type.Optional(
@@ -243,7 +331,8 @@ export function createFileTools(
 			),
 			glob: Type.Optional(
 				Type.String( {
-					description: "Filter files by glob pattern, e.g. '*.ts' or '**/*.spec.ts'",
+					description:
+						"Filter files by glob pattern relative to path, e.g. 'src/**/*.ts'. Without '/', e.g. '*.ts', it matches file names at any depth",
 				} )
 			),
 			ignoreCase: Type.Optional(
@@ -269,8 +358,8 @@ export function createFileTools(
 				limit: Math.max( 1, Math.floor( args.limit ?? GREP_LIMIT ) ),
 			} );
 			const text =
-				output.length > MAX_OUTPUT_BYTES
-					? `${ output.slice( 0, MAX_OUTPUT_BYTES ) }\n[Output truncated: narrow the search.]`
+				output.length > MAX_BYTES
+					? `${ output.slice( 0, MAX_BYTES ) }\n[Output truncated: narrow the search.]`
 					: output;
 			return textResult( text.trim() || 'No matches found' );
 		},

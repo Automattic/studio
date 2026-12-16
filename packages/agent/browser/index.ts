@@ -205,7 +205,7 @@ async function runTurn(
 			userSkills: config.userSkills,
 			liveSite: live,
 		} ),
-		...createFileTools( live, host, { visionEnabled } ),
+		...createFileTools( live, host ),
 	];
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions: config.userInstructions,

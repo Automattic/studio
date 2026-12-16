@@ -21,21 +21,63 @@ interface Span {
 	end: number;
 }
 
-export function detectLineEnding( content: string ): '\r\n' | '\n' {
-	const crlfIndex = content.indexOf( '\r\n' );
-	const lfIndex = content.indexOf( '\n' );
-	if ( lfIndex === -1 || crlfIndex === -1 ) {
-		return '\n';
-	}
-	return crlfIndex < lfIndex ? '\r\n' : '\n';
-}
-
 export function normalizeToLF( text: string ): string {
 	return text.replace( /\r\n/g, '\n' ).replace( /\r/g, '\n' );
 }
 
-export function restoreLineEndings( text: string, ending: '\r\n' | '\n' ): string {
-	return ending === '\r\n' ? text.replace( /\n/g, '\r\n' ) : text;
+// The line ending of the line at `offset`. A lone CR only counts in a file without any LF.
+function getLineEndingAt( content: string, offset: number ): string {
+	let lineFeed = content.indexOf( '\n', offset );
+	if ( lineFeed === -1 ) {
+		lineFeed = content.lastIndexOf( '\n', offset );
+	}
+	if ( lineFeed === -1 ) {
+		return content.includes( '\r' ) ? '\r' : '\n';
+	}
+	return content[ lineFeed - 1 ] === '\r' ? '\r\n' : '\n';
+}
+
+// Applies replacements matched in `normalizeToLF( originalContent )` to the original itself:
+// text outside the replaced ranges keeps its bytes, line endings included, and line breaks in
+// the new text get the ending of the line where the replaced range starts.
+export function applyReplacementsToOriginal(
+	originalContent: string,
+	replacements: MatchedEdit[]
+): string {
+	// Only a CRLF changes length when normalizing, so an offset in the normalized text is that
+	// many characters short of its place in the original.
+	let crlfBefore = 0;
+	let nextCrlf = originalContent.indexOf( '\r\n' );
+	const toOriginal = ( offset: number ) => {
+		while ( nextCrlf !== -1 && nextCrlf - crlfBefore < offset ) {
+			crlfBefore++;
+			nextCrlf = originalContent.indexOf( '\r\n', nextCrlf + 2 );
+		}
+		return offset + crlfBefore;
+	};
+	const parts: string[] = [];
+	let endsWithCr = false;
+	const push = ( part: string ) => {
+		if ( ! part.length ) {
+			return;
+		}
+		// A CR before a seam and an LF after it would merge into one line break.
+		if ( endsWithCr && part[ 0 ] === '\n' ) {
+			parts.push( '\n' );
+		}
+		parts.push( part );
+		endsWithCr = part[ part.length - 1 ] === '\r';
+	};
+	let position = 0;
+	for ( const replacement of replacements ) {
+		const start = toOriginal( replacement.matchIndex );
+		push( originalContent.slice( position, start ) );
+		const ending = getLineEndingAt( originalContent, start );
+		push( ending === '\n' ? replacement.newText : replacement.newText.replace( /\n/g, ending ) );
+		position = toOriginal( replacement.matchIndex + replacement.matchLength );
+	}
+	push( originalContent.slice( position ) );
+	return parts.join( '' );
 }
 
 // The model never includes an invisible BOM in oldText.
@@ -99,14 +141,15 @@ function applyReplacements( content: string, replacements: MatchedEdit[], offset
 	return result;
 }
 
-// Applies replacements matched in the fuzzy-normalized `baseContent` to the
-// lines they touch, and copies every other line back from `originalContent`.
-function applyReplacementsPreservingUnchangedLines(
+// Turns replacements matched in the fuzzy-normalized `baseContent` into replacements of
+// `originalContent`: each is widened to the lines it touches, rewritten from the normalized
+// base, and every other line keeps its original text.
+function widenReplacementsToLines(
 	originalContent: string,
 	baseContent: string,
 	replacements: MatchedEdit[]
-): string {
-	const originalLines = splitLinesWithEndings( originalContent );
+): MatchedEdit[] {
+	const originalLines = getLineSpans( originalContent );
 	const baseLines = getLineSpans( baseContent );
 	if ( originalLines.length !== baseLines.length ) {
 		throw new Error(
@@ -124,16 +167,17 @@ function applyReplacementsPreservingUnchangedLines(
 		}
 		groups.push( { ...range, replacements: [ replacement ] } );
 	}
-	let originalLineIndex = 0;
-	let result = '';
-	for ( const group of groups ) {
-		result += originalLines.slice( originalLineIndex, group.startLine ).join( '' );
+	return groups.map( ( group ) => {
 		const start = baseLines[ group.startLine ].start;
 		const end = baseLines[ group.endLine - 1 ].end;
-		result += applyReplacements( baseContent.slice( start, end ), group.replacements, start );
-		originalLineIndex = group.endLine;
-	}
-	return result + originalLines.slice( originalLineIndex ).join( '' );
+		const originalStart = originalLines[ group.startLine ].start;
+		return {
+			editIndex: group.replacements[ 0 ].editIndex,
+			matchIndex: originalStart,
+			matchLength: originalLines[ group.endLine - 1 ].end - originalStart,
+			newText: applyReplacements( baseContent.slice( start, end ), group.replacements, start ),
+		};
+	} );
 }
 
 // Exact match first, then fuzzy, in normalized space.
@@ -158,7 +202,7 @@ export function applyEditsToNormalizedContent(
 	normalizedContent: string,
 	edits: Edit[],
 	path: string
-): { baseContent: string; newContent: string } {
+): { baseContent: string; newContent: string; replacements: MatchedEdit[] } {
 	const normalizedEdits = edits.map( ( edit ) => ( {
 		oldText: normalizeToLF( edit.oldText ),
 		newText: normalizeToLF( edit.newText ),
@@ -220,9 +264,10 @@ export function applyEditsToNormalizedContent(
 			);
 		}
 	}
-	const newContent = usedFuzzyMatch
-		? applyReplacementsPreservingUnchangedLines( normalizedContent, replacementBase, matched )
-		: applyReplacements( replacementBase, matched );
+	const replacements = usedFuzzyMatch
+		? widenReplacementsToLines( normalizedContent, replacementBase, matched )
+		: matched;
+	const newContent = applyReplacements( normalizedContent, replacements );
 	if ( newContent === normalizedContent ) {
 		throw new Error(
 			total === 1
@@ -230,7 +275,7 @@ export function applyEditsToNormalizedContent(
 				: `No changes made to ${ path }. The replacements produced identical content.`
 		);
 	}
-	return { baseContent: normalizedContent, newContent };
+	return { baseContent: normalizedContent, newContent, replacements };
 }
 
 // The numbered diff the chat shows for an edit: changed lines with a few lines

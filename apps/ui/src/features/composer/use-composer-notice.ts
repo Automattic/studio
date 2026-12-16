@@ -42,6 +42,9 @@ export function useComposerNotice(
 			action: reason === 'quota-offline' ? refresh : undefined,
 		};
 	}
+	if ( site?.livePreview?.expired ) {
+		return { message: __( 'This site expired. Its chats stay readable.' ) };
+	}
 	if ( hosting.progress ) {
 		return { message: hosting.progress, dialog: hosting.dialog };
 	}

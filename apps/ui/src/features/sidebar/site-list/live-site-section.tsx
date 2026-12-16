@@ -20,6 +20,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
+import { describePreviewExpiry } from '@/data/live-preview';
 import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
@@ -77,6 +78,8 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 		setMenuOpen( open ? menu : null );
 	};
 	const environment = getEnvironmentLabel( site.liveRemote?.site );
+	// A site that isn't launched yet shows how long WordPress.com keeps it.
+	const note = ( site.livePreview && describePreviewExpiry( site.livePreview ) ) ?? environment;
 	const sectionRef = useRef< HTMLLIElement >( null );
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
@@ -141,9 +144,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 											>
 												{ rowLabel }
 											</SidebarMenuLabel>
-											{ environment && (
-												<span className={ styles.environment }>{ environment }</span>
-											) }
+											{ note && <span className={ styles.environment }>{ note }</span> }
 										</div>
 									</SidebarMenuButton>
 								}

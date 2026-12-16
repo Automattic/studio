@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSections } from './settings-sections';
+import { getSections, type SectionCapabilities } from './settings-sections';
 
 describe( 'getSections', () => {
 	it( 'leaves out the MCP section away from the computer the sites run on', () => {
@@ -18,6 +18,25 @@ describe( 'getSections', () => {
 		expect(
 			getSections( 'site', { globalSkills: false } ).map( ( section ) => section.id )
 		).toContain( 'site-skills' );
+	} );
+
+	it( 'leaves out sharing without local sites, and hosting and other providers without provider accounts', () => {
+		const ids = ( capabilities: SectionCapabilities ) =>
+			getSections( 'studio', capabilities ).map( ( section ) => section.id );
+		const providers = ( providerAccounts: boolean ) =>
+			getSections( 'studio', { providerAccounts } )
+				.find( ( section ) => section.id === 'providers' )!
+				.settings.map( ( entry ) => entry.id )
+				.filter( ( id ) => id?.endsWith( '-provider' ) );
+		expect( ids( {} ) ).toEqual( expect.arrayContaining( [ 'hosting', 'sharing' ] ) );
+		expect( ids( { localSites: false } ) ).not.toContain( 'sharing' );
+		expect( ids( { localSites: false } ) ).toContain( 'hosting' );
+		expect( ids( { providerAccounts: false } ) ).not.toContain( 'hosting' );
+		expect( ids( { providerAccounts: false } ) ).toEqual(
+			expect.arrayContaining( [ 'providers', 'sharing', 'usage', 'skills' ] )
+		);
+		expect( providers( true ) ).toContain( 'anthropic-provider' );
+		expect( providers( false ) ).toEqual( [] );
 	} );
 
 	it( 'leaves out the local app settings away from the computer the sites run on', () => {

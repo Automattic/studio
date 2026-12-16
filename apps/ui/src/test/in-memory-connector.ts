@@ -277,6 +277,9 @@ export function createInMemoryConnector(
 			emitSiteEvent( SITE_EVENTS.CREATED, site );
 			return site;
 		},
+		createLiveSite: async ( name ) => `wpcom:${ name }`,
+		removeLiveSite: async () => {},
+		signInLivePreview: async () => null,
 		deleteSite: async ( id ) => {
 			const site = state.sites.find( ( entry ) => entry.id === id );
 			state.sites = state.sites.filter( ( entry ) => entry.id !== id );
@@ -740,6 +743,8 @@ export function createInMemoryConnector(
 			globalSkills: true,
 			skillEditing: true,
 			checkpoints: true,
+			localSites: true,
+			providerAccounts: true,
 			remoteChats: true,
 			staticSiteImport: true,
 			...overrides.capabilities,

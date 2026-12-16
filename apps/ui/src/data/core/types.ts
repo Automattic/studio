@@ -130,6 +130,8 @@ export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	agents?: SiteAgent[];
+	// A live site made here that isn't launched yet.
+	livePreview?: AccountSite< 'wpcom' >[ 'preview' ];
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
 	wpcomDashboardUrl?: string;
@@ -226,6 +228,11 @@ interface ConnectorCapabilities {
 	skillEditing: boolean;
 	// The host saves, lists and restores sites' checkpoints.
 	checkpoints?: boolean;
+	// The host has sites on a computer: created, started and kept there. A host without them makes
+	// its sites on the user's account (`createLiveSite`).
+	localSites: boolean;
+	// The host keeps accounts with providers besides the Studio sign-in: AI providers and hosts.
+	providerAccounts: boolean;
 	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
 	// live mode needs.
 	remoteChats: boolean;
@@ -269,6 +276,17 @@ export interface Connector {
 	// Sites
 	getSites(): Promise< SiteDetails[] >;
 	createSite( params: CreateSiteParams ): Promise< SiteDetails >;
+	// Makes a site on the user's account, where the host has no local sites, and resolves its id.
+	// With a Blueprint, the site starts from it, and a site whose Blueprint fails is removed.
+	createLiveSite?(
+		name: string,
+		blueprint?: { blueprint: Blueprint; bundleUrl?: string }
+	): Promise< string >;
+	// Deletes a site `createLiveSite` made that isn't launched yet.
+	removeLiveSite?( siteId: string ): Promise< void >;
+	// Signs the preview in to a live site as its administrator, where the host frames the site:
+	// resolves the address to load in a frame once, or null when the site can't be signed in to.
+	signInLivePreview?( siteId: string ): Promise< string | null >;
 	// Deletes a site from Studio. When `deleteFiles` is true the site folder is
 	// also removed from disk; otherwise the files stay and only the Studio entry
 	// is dropped. `warnings` names what the delete left behind, such as files it

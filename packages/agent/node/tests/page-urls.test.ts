@@ -1,11 +1,11 @@
 import { vi } from 'vitest';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
-import { checkPageUrl, sitePageUrl } from '@studio/agent/node/page-urls';
+import { checkPageUrl, sitePageUrl } from '@studio/agent/core/page-urls';
 import { fetchText, openPage } from '@studio/agent/node/pages';
-import { bindTool, REMOTE_READ } from '@studio/agent/node/tools/define-tool';
-import { createInspectDesignTool } from '@studio/agent/node/tools/inspect-design';
+import { bindTool, REMOTE_READ } from '@studio/agent/core/tools/define-tool';
+import { createInspectDesignTool } from '@studio/agent/core/tools/inspect-design';
 import { openAnnotationBrowserTool } from '@studio/agent/node/tools/open-annotation-browser';
-import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screenshot';
+import { createTakeScreenshotTool } from '@studio/agent/core/tools/take-screenshot';
 import { createFakeHost } from './fake-host';
 
 vi.mock( '@studio/agent/node/browser-utils', () => ( {

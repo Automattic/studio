@@ -94,7 +94,8 @@ TEST_PATTERNS=(
 AGENT_PATTERNS=(
   "apps/cli/ai/**"
   "packages/agent/node/runtime/**"
-  "packages/agent/shared/**"
+  "packages/agent/core/**"
+  "packages/agent/browser/**"
   "apps/cli/commands/ai/**"
   "scripts/eval/**"
 )
@@ -103,7 +104,7 @@ AGENT_PATTERNS=(
 # with the wp-studio plugin's copies. Validation runs for them, even though
 # COMMON_NON_CODE_PATTERNS matches their Markdown.
 SKILL_PATTERNS=(
-  "packages/agent/node/skills/**"
+  "packages/agent/core/skills/**"
   "plugins/wp-studio/skills/**"
 )
 

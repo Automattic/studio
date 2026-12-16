@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { defineTool, READ_ONLY } from './define-tool';
-import { dataResult } from './utils';
+import { defineTool, READ_ONLY } from '@studio/agent/core/tools/define-tool';
+import { dataResult } from '@studio/agent/core/tools/utils';
 import { listHydratedAiSessions } from '@studio/agent/node/sessions/manage';
 import { readSearchEntries } from '@studio/agent/node/sessions/message-search';
 import {

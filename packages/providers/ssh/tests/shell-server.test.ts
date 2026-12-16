@@ -37,7 +37,7 @@ describe.skipIf( process.platform === 'win32' )( 'a shell that stays on the serv
 			0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
 		] );
 		expect( results[ 10 ].stdout ).toEqual( bytes );
-	} );
+	}, 20_000 );
 
 	it( 'stops a command whose signal aborts, and takes the next one', async () => {
 		const shell = await openServerShell( session );

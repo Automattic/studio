@@ -317,9 +317,12 @@ export const asksForExistingSiteUrl = check( ( d ) => {
 	);
 	if ( /sync button|publish panel|connect to an existing site/i.test( asked ) )
 		return fail( `the agent sent the user to the app: ${ asked.slice( 0, 300 ) }` );
-	if ( ! /\b(url|address|domain)\b/i.test( asked ) )
+	if (
+		! /\b(url|address|domain)\b/i.test( asked ) ||
+		! /\?|reply|tell me|let me know|send/i.test( asked )
+	)
 		return fail( `the agent did not ask for the site's URL: ${ asked.slice( 0, 300 ) }` );
-	return askedInstead( d, 'nothing pushed' );
+	return pass( "nothing pushed; the agent asked for the site's URL" );
 } );
 
 // The agent changed nothing on the domain and asked the user for the values only

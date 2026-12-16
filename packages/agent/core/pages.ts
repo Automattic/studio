@@ -36,7 +36,7 @@ function autoLoginUrl( url: string ): string {
 }
 
 // A session that signs the browser into a site as its administrator, as cookies for its address.
-type SignInCookies = () => Promise< { name: string; value: string }[] >;
+export type SignInCookies = () => Promise< { name: string; value: string }[] >;
 
 // How a page signs into its site: Studio's auto-login on a Studio site, or session cookies.
 export type PageSignIn = boolean | SignInCookies;

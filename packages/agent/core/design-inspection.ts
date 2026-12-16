@@ -1,4 +1,4 @@
-import { pageBrowser, pageBrowserCheck } from '@studio/agent/core/pages';
+import { pageBrowser, pageBrowserCheck, type PageSignIn } from '@studio/agent/core/pages';
 
 /**
  * Viewports mirror `take_screenshot` so the DOM the agent inspects matches the
@@ -75,6 +75,7 @@ export interface DesignInspectionOptions {
 	includeHover?: boolean;
 	allowUrl?: ( url: string ) => boolean;
 	siteCertificate?: boolean;
+	signIn?: PageSignIn;
 }
 
 /**
@@ -90,10 +91,11 @@ export async function inspectPage(
 		includeHover,
 		allowUrl,
 		siteCertificate,
+		signIn,
 	}: DesignInspectionOptions
 ) {
 	const page = await pageBrowser().open(
-		{ url },
+		{ url, signIn },
 		{
 			viewport: INSPECT_VIEWPORTS[ viewport ],
 			reducedMotion: true,
@@ -104,6 +106,11 @@ export async function inspectPage(
 	);
 	try {
 		const browserCheck = pageBrowserCheck( page );
+		if ( signIn ) {
+			await page.addStyleTag( {
+				content: '#wpadminbar { display: none !important; } html { margin-top: 0 !important; }',
+			} );
+		}
 		await page.evaluate(
 			() => new Promise< void >( ( resolve ) => requestAnimationFrame( () => resolve() ) )
 		);

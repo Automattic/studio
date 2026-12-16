@@ -31,6 +31,7 @@ export function AgentQuestion( {
 	multiSelect = false,
 	isInteractive,
 	showUnansweredOptions = false,
+	answeredInChat = false,
 	pickedLabel,
 	selectedLabels = [],
 	onSelectionChange,
@@ -47,6 +48,7 @@ export function AgentQuestion( {
 	multiSelect?: boolean;
 	isInteractive: boolean;
 	showUnansweredOptions?: boolean;
+	answeredInChat?: boolean;
 	pickedLabel: string | undefined;
 	selectedLabels?: string[];
 	onSelectionChange?: ( labels: string[] ) => void;
@@ -118,7 +120,11 @@ export function AgentQuestion( {
 				<QuestionnaireTitle>{ question }</QuestionnaireTitle>
 				{ inactive ? (
 					<QuestionnaireDescription>
-						{ pickedLabel === SKIPPED_QUESTION ? __( 'Skipped' ) : __( 'Not answered' ) }
+						{ answeredInChat
+							? __( 'Answered in the chat' )
+							: pickedLabel === SKIPPED_QUESTION
+							? __( 'Skipped' )
+							: __( 'Not answered' ) }
 					</QuestionnaireDescription>
 				) : hasTypedAnswer ? (
 					<QuestionnaireAnswer>{ pickedLabel }</QuestionnaireAnswer>

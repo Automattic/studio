@@ -62,7 +62,7 @@ import {
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
-import type { AskUserHandler, SiteInfo } from '@studio/agent/core/types';
+import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 
@@ -188,6 +188,8 @@ export interface StudioAgentTurnConfig {
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
 	onAskUser?: AskUserHandler;
+	// Shows AskUserQuestion's questions in the chat, which ends the turn; see `ConversationToolsOptions`.
+	onShowQuestions?: ShowQuestionsHandler;
 	// Nobody is there to answer `onAskUser` in this turn, which then only records what is asked.
 	unattended?: boolean;
 	onEvent: ( event: AgentSessionEvent ) => void;
@@ -705,6 +707,7 @@ function buildAgentTools(
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,
+		onShowQuestions: config.onShowQuestions,
 		unattended: config.unattended,
 		autoMode,
 		tracks: getAiTracksIdentity( config.session.getSessionId() ),

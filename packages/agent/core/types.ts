@@ -12,6 +12,9 @@ export type AskUserHandler = (
 	questions: AskUserQuestion[]
 ) => Promise< Record< string, string > >;
 
+// Shows the questions and returns at once: the user's next message is the answer.
+export type ShowQuestionsHandler = ( questions: AskUserQuestion[] ) => Promise< void >;
+
 export interface SiteInfo {
 	// Local site id from the registry. Optional: sites replayed from events
 	// written before siteId existed only carry the path.

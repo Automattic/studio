@@ -83,7 +83,7 @@
 		"http-proxy": "^1.18.1",
 		"node-forge": "^1.4.4",
 		"picospinner": "^3.0.0",
-		"semver": "^7.7.4",
+		"semver": "^7.8.6",
 		"shell-quote": "^1.10.0",
 		"tar": "^8.0.2",
 		"typebox": "^1.1.38",

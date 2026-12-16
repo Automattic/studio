@@ -75,7 +75,7 @@ While you can always [view technical release notes on GitHub](https://github.com
 
 [View release notes](https://github.com/Automattic/studio/releases/tag/v2.7.0)
 
-*TBD*
+*December 16, 2026*
 
 ## [2.6.0](#0-2-6-0)
 

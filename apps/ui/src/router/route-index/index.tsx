@@ -26,7 +26,7 @@ export const indexRoute = createRoute( {
 } );
 
 // Where the app opens: the last visited site or chat, else the first site, else the empty workspace.
-export async function openLastVisited( {
+async function openLastVisited( {
 	context,
 	search,
 }: {

@@ -6,7 +6,7 @@ import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol
 import { Button } from '@studio/ds';
 import { useReducedMotion } from '@studio/ds/hooks';
 import { __ } from '@wordpress/i18n';
-import { memo, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, memo, useEffect, useRef, useState } from 'react';
 import { AgentQuestion } from '@/features/chats/session-view/conversation/agent-question/agent-question';
 import { scrollElementIntoViewIfNeeded } from '@/features/chats/session-view/conversation/agent-question/scroll-into-view';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
@@ -25,6 +25,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	onReply,
 	onQuestionReply,
 	questionReplies,
+	renderReplyCount,
 	joinedAbove,
 	joinedBelow,
 }: {
@@ -43,6 +44,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 		answer: string,
 		action: 'draft' | 'send'
 	) => void;
+	renderReplyCount: ( entryId?: string ) => ReactNode;
 	questionReplies: ReadonlyMap< string, string >;
 } & Joined ) {
 	const [ drafts, setDrafts ] = useState< Record< string, string[] > >( {} );
@@ -121,58 +123,60 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 					const selection = drafts[ question.key ];
 					const isLast = index === questions.length - 1;
 					return (
-						<AgentQuestion
-							key={ question.key }
-							entryId={ entryId }
-							question={ question.question }
-							options={ question.options }
-							multiSelect={ question.multiSelect }
-							isInteractive={ isInteractive }
-							showUnansweredOptions={ showOptions }
-							answeredInChat={ question.answeredInChat }
-							pickedLabel={ unanswered ? reply ?? saved : saved }
-							selectedLabels={ selection }
-							onSelectionChange={ ( labels ) => {
-								if ( question.multiSelect || batchEntryId ) {
-									setDrafts( ( previous ) => ( { ...previous, [ question.key ]: labels } ) );
+						<Fragment key={ question.key }>
+							<AgentQuestion
+								entryId={ entryId }
+								question={ question.question }
+								options={ question.options }
+								multiSelect={ question.multiSelect }
+								isInteractive={ isInteractive }
+								showUnansweredOptions={ showOptions }
+								answeredInChat={ question.answeredInChat }
+								pickedLabel={ unanswered ? reply ?? saved : saved }
+								selectedLabels={ selection }
+								onSelectionChange={ ( labels ) => {
+									if ( question.multiSelect || batchEntryId ) {
+										setDrafts( ( previous ) => ( { ...previous, [ question.key ]: labels } ) );
+									}
+									if ( entryId && isInteractive && ! batchEntryId ) {
+										onQuestionReply?.(
+											entryId,
+											question.question,
+											labels.join( ', ' ),
+											question.multiSelect ? 'draft' : 'send'
+										);
+									}
+								} }
+								onChooseFreeForm={ () => entryId && onReply?.( entryId, question.question ) }
+								footer={
+									canSendBatch && isLast ? (
+										<div className={ styles.questionFooter }>
+											<Button
+												disabled={ ! picked.length }
+												onClick={ () =>
+													onQuestionReply?.(
+														batchEntryId,
+														first.question,
+														formatQuestionAnswers(
+															picked.map( ( answered ) => ( {
+																question: answered.question,
+																answer: drafts[ answered.key ].join( ', ' ),
+															} ) )
+														),
+														'send'
+													)
+												}
+											>
+												{ __( 'Send answers' ) }
+											</Button>
+										</div>
+									) : null
 								}
-								if ( entryId && isInteractive && ! batchEntryId ) {
-									onQuestionReply?.(
-										entryId,
-										question.question,
-										labels.join( ', ' ),
-										question.multiSelect ? 'draft' : 'send'
-									);
-								}
-							} }
-							onChooseFreeForm={ () => entryId && onReply?.( entryId, question.question ) }
-							footer={
-								canSendBatch && isLast ? (
-									<div className={ styles.questionFooter }>
-										<Button
-											disabled={ ! picked.length }
-											onClick={ () =>
-												onQuestionReply?.(
-													batchEntryId,
-													first.question,
-													formatQuestionAnswers(
-														picked.map( ( answered ) => ( {
-															question: answered.question,
-															answer: drafts[ answered.key ].join( ', ' ),
-														} ) )
-													),
-													'send'
-												)
-											}
-										>
-											{ __( 'Send answers' ) }
-										</Button>
-									</div>
-								) : null
-							}
-							joinedAbove={ joinedAbove || index > 0 }
-							joinedBelow={ joinedBelow || index < questions.length - 1 }
-						/>
+								joinedAbove={ joinedAbove || index > 0 }
+								joinedBelow={ joinedBelow || index < questions.length - 1 }
+							/>
+							{ renderReplyCount( entryId ) }
+						</Fragment>
 					);
 				} ) }
 			</div>

@@ -125,7 +125,7 @@ function SessionViewContent( {
 	const siteExists = useSiteExists( siteId );
 	useEffect( () => {
 		if ( ! sessionId && siteExists === false ) {
-			void navigate( { to: '/', search: true } );
+			void navigate( { to: '/leave', search: true } );
 		}
 	}, [ navigate, sessionId, siteExists ] );
 	const sendDraft = useSendSiteDraft( ownerSite );
@@ -492,7 +492,7 @@ function SessionViewContent( {
 	const notFound = !! error && /session not found/i.test( error.message );
 	useEffect( () => {
 		if ( notFound ) {
-			void navigate( { to: '/', search: true } );
+			void navigate( { to: '/leave', search: true } );
 		}
 	}, [ notFound, navigate ] );
 

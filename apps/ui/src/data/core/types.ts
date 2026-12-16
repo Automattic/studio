@@ -215,8 +215,9 @@ interface ConnectorCapabilities {
 	// which the page can't listen on, and a `device` one waits on endpoints the page can't reach.
 	loopbackSignIn: boolean;
 	providerConnectCancellation?: boolean;
-	// The sites' files are on the computer the app runs on, so they can open in its apps (folder,
-	// editor, terminal) and use what needs it (custom domains, Xdebug).
+	// The host runs on the user's computer: its sites are there, so they open in its apps (folder,
+	// editor, terminal) and use what needs it (custom domains, Xdebug), and so are its accounts with
+	// AI providers and hosts. A host without one works on the sites of the user's account only.
 	localMachine: boolean;
 	// The host initializes and saves progress for the interactive tour.
 	interactiveTour?: boolean;
@@ -269,6 +270,17 @@ export interface Connector {
 	// Sites
 	getSites(): Promise< SiteDetails[] >;
 	createSite( params: CreateSiteParams ): Promise< SiteDetails >;
+	// Makes a site on the user's account, where the host has no local machine, and resolves its id.
+	// With a Blueprint, the site starts from it, and a site whose Blueprint fails is removed.
+	createLiveSite?(
+		name: string,
+		blueprint?: { blueprint: Blueprint; bundleUrl?: string }
+	): Promise< string >;
+	// Deletes a site `createLiveSite` made that isn't launched yet.
+	removeLiveSite?( siteId: string ): Promise< void >;
+	// Signs the preview in to a live site as its administrator, where the host frames the site:
+	// resolves the address to load in a frame once, or null when the site can't be signed in to.
+	signInLivePreview?( siteId: string ): Promise< string | null >;
 	// Deletes a site from Studio. When `deleteFiles` is true the site folder is
 	// also removed from disk; otherwise the files stay and only the Studio entry
 	// is dropped. `warnings` names what the delete left behind, such as files it

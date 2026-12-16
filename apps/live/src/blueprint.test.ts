@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { prepareBlueprint } from './blueprint';
+import { prepareBlueprint, textOutsideTags } from './blueprint';
 import { openNewSite } from './ssh';
 
 describe( 'prepareBlueprint', () => {
@@ -67,5 +67,17 @@ describe( 'openNewSite', () => {
 		const open = vi.fn().mockRejectedValue( other );
 		await expect( openNewSite( open, { pause: 0 } ) ).rejects.toBe( other );
 		expect( open ).toHaveBeenCalledOnce();
+	} );
+} );
+
+describe( 'textOutsideTags', () => {
+	it( 'keeps what a page says, without its tags, styles or scripts', () => {
+		const page =
+			'<html><style>p { color: red }</style><body><p>Plugin not found.</p>' +
+			'<SCRIPT type="x">alert( 1 < 2 )</SCRIPT><p>Try again</p></body></html>';
+		expect( textOutsideTags( page ).replace( /\s+/g, ' ' ).trim() ).toBe(
+			'Plugin not found. Try again'
+		);
+		expect( textOutsideTags( 'Step 2 failed: 3 > 2' ) ).toBe( 'Step 2 failed: 3 > 2' );
 	} );
 } );

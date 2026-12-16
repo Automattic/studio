@@ -122,13 +122,23 @@ function runnerError( output: string ): string | undefined {
 			return [];
 		}
 	} );
-	const text = errors
-		.join( '\n' )
-		.replace( /<(style|script)[^>]*>[\s\S]*?<\/\1>/g, '' )
-		.replace( /<[^>]+>/g, ' ' )
+	const text = textOutsideTags( errors.join( '\n' ) )
 		.replace( /[<>\t ]+/g, ' ' )
 		.trim();
 	return text ? text.slice( 0, 1500 ) : undefined;
+}
+
+// What a page says, without its tags or the contents of its style and script elements.
+export function textOutsideTags( html: string ): string {
+	let hidden = false;
+	return html
+		.split( /<([^<>]*)>/ )
+		.filter( ( part, index ) => {
+			if ( index % 2 === 0 ) return ! hidden;
+			if ( /^\/?(style|script)\b/i.test( part ) ) hidden = ! part.startsWith( '/' );
+			return false;
+		} )
+		.join( ' ' );
 }
 
 // Applies a Blueprint to a site that was just made, on its server, with Studio's Blueprint runner.

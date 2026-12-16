@@ -26,6 +26,7 @@ import {
 	useEffect,
 	useEffectEvent,
 	useMemo,
+	createRef,
 	useRef,
 	useState,
 	type ComponentProps,
@@ -92,6 +93,7 @@ import type { SidebarSection } from '@studio/common/lib/user-settings/sidebar-se
 import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
+const MIN_SITES_FOR_SEARCH = 5;
 const NO_CHATS: AiSessionSummary[] = [];
 
 function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
@@ -739,9 +741,11 @@ export function SiteList( {
 		/>
 	);
 
-	const renderSiteGroupActions = ( section?: SidebarSection ) => {
+	const renderSiteGroupActions = ( siteCount: number, section?: SidebarSection ) => {
 		const name = section?.name ?? __( 'Sites' );
 		const filter = getFilter( section?.id );
+		const showSearch = siteCount >= MIN_SITES_FOR_SEARCH;
+		const addButton = createRef< HTMLButtonElement >();
 		const updateFilter = ( value: SiteFilter ) => setFilter( value, section?.id );
 		const sorts = section
 			? sidebarSectionSort
@@ -804,13 +808,21 @@ export function SiteList( {
 						onClick={ collapseAll }
 					/>
 				) }
-				<SiteSearchOrFilter
-					sectionName={ section?.name }
-					filter={ filter }
-					onChange={ updateFilter }
-					onSearch={ () => setCommandPaletteOpen( section ? { sectionId: section.id } : 'sites' ) }
-				/>
+				{ ( filter !== 'all' || showSearch ) && (
+					<SiteSearchOrFilter
+						sectionName={ section?.name }
+						filter={ filter }
+						onChange={ ( value ) => {
+							if ( value === 'all' && ! showSearch ) addButton.current?.focus();
+							updateFilter( value );
+						} }
+						onSearch={ () =>
+							setCommandPaletteOpen( section ? { sectionId: section.id } : 'sites' )
+						}
+					/>
+				) }
 				<SidebarIconButton
+					ref={ addButton }
 					icon={ <PlusIcon /> }
 					label={ section ? sprintf( __( 'Add site to %s' ), name ) : __( 'Add site' ) }
 					data-tour={ section ? undefined : 'intro' }
@@ -871,7 +883,7 @@ export function SiteList( {
 			itemKeys={ loaded ? ungrouped.map( ( row ) => row.site.id ) : undefined }
 			onFold={ () => fold( ungrouped.map( ( row ) => row.site.id ) ) }
 			foldable={ sitesLoading || ungrouped.length > 0 || getFilter() !== 'all' }
-			action={ renderSiteGroupActions() }
+			action={ renderSiteGroupActions( ungrouped.length ) }
 		>
 			{ listContent }
 		</SiteListGroup>,
@@ -899,7 +911,7 @@ export function SiteList( {
 					itemKeys={ loaded ? ids : undefined }
 					foldable={ !! ids.length || getFilter( section.id ) !== 'all' }
 					onFold={ () => fold( ids ) }
-					action={ renderSiteGroupActions( section ) }
+					action={ renderSiteGroupActions( members.length, section ) }
 				>
 					{ getFilter( section.id ) !== 'all' && ! visibleMembers.length
 						? clearFilter( section.id )

@@ -1,5 +1,6 @@
 export { PublishChecklist } from './publish-panel/update-options';
 export { SitePublishMenu } from './publish-panel/publish-menu';
+export { SyncAutoPush } from './sync-auto-push';
 export { useSyncConnectSiteListener } from './use-sync-connect-site-listener';
 export {
 	clearPublishSetupError,

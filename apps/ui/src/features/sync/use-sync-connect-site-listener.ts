@@ -4,7 +4,7 @@ import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
 import { getProviderSites } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
-import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import {
@@ -13,10 +13,10 @@ import {
 	remotePublishTargetKey,
 	remoteSitesQueryKey,
 } from '@/data/queries/use-remote-sites';
-import { usePushSite } from '@/data/queries/use-sync-site';
 import type { Connector, SyncSite } from '@/data/core';
 
 type ConnectSiteEvent = Parameters< Parameters< Connector[ 'onSyncConnectSite' ] >[ 0 ] >[ 0 ];
+export type AutoPushRequest = { siteId: string; remoteSiteId: number };
 
 // Right after checkout, WordPress.com can leave the new site out of the
 // account's list, or list it before its hosting features are active.
@@ -66,12 +66,13 @@ export const clearPublishSetupError = ( siteId: string ) => setSetupFailure( sit
 // fires a `sync-connect-site` IPC event carrying the freshly picked remote
 // site id and the local Studio site id the connection belongs to. This hook
 // persists the connection and refreshes the cache so the Publish panel updates
-// without requiring a full app reload.
-export function useSyncConnectSiteListener(): void {
+// without requiring a full app reload. Returns the publish to start once a
+// site connects after checkout, for `SyncAutoPush` to run.
+export function useSyncConnectSiteListener(): AutoPushRequest | null {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const sites = getProviderSites( 'wpcom' );
-	const push = usePushSite();
+	const [ autoPush, setAutoPush ] = useState< AutoPushRequest | null >( null );
 	// The deep link can arrive more than once for the same checkout.
 	const handled = useRef( new Set< string >() );
 
@@ -132,12 +133,7 @@ export function useSyncConnectSiteListener(): void {
 					remotePublishTargetKey( 'wpcom', remote.id )
 				);
 				// The person paid to publish: push now rather than ask again.
-				push.mutate( {
-					provider: 'wpcom',
-					siteId: studioSiteId,
-					remoteSiteId: remote.id,
-					options: { optionsToSync: [ 'all' ] },
-				} );
+				setAutoPush( { siteId: studioSiteId, remoteSiteId: remote.id } );
 			}
 			void connector.trackEvent(
 				TRACKS_EVENTS.SYNC_CONNECT,
@@ -187,4 +183,6 @@ export function useSyncConnectSiteListener(): void {
 			unsubscribe();
 		};
 	}, [ connector ] );
+
+	return autoPush;
 }

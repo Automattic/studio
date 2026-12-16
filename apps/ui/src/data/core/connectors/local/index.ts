@@ -9,15 +9,6 @@ import { download, menuShortcuts } from '../browser-tab';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
 import { UnsupportedError } from '../unsupported-error';
 import { readWapuuScore, writeWapuuScore } from '../wapuu-score-storage';
-import {
-	isSupportedServerVersion,
-	supportsBlueprintPrefetch,
-	supportsLiveSiteConnect,
-	supportsMessageReplies,
-	supportsProviderConnectCancellation,
-	supportsUserSkills,
-	UnsupportedServerError,
-} from './server-version';
 import { toPortConflictError } from '@/data/core/port-conflict';
 import type {
 	AgentApp,
@@ -33,8 +24,6 @@ import type {
 	ProposedSitePath,
 	SelectedSiteFolder,
 	SiteDetails,
-	SiteLimits,
-	Billing,
 	SiteAgentFile,
 	GlobalSkill,
 	SkillDetails,
@@ -57,7 +46,6 @@ import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 import type { CatalogModel } from '@studio/providers';
 
 const WAPUU_SCORE_STORAGE_KEY = 'studio-local-wapuu-score';
-const CHECK_IN_INTERVAL_MS = 5 * 60_000;
 
 type ServerUserPreferences = Omit<
 	UserPreferences,
@@ -68,15 +56,6 @@ interface LocalConnectorOptions {
 	// Base URL of the local Studio server started by `studio ui`, e.g.
 	// http://localhost:8081.
 	apiBaseUrl: string;
-	// Set when the server is a `studio serve` on another origin, such as a Studio Cloud machine:
-	// requests carry the session cookie its host handed over, and signing in or out goes there.
-	remote?: RemoteServerOptions;
-}
-
-interface RemoteServerOptions {
-	signIn(): void;
-	signOut(): Promise< void >;
-	getBilling(): Promise< Billing >;
 }
 
 // Envelope used by the backend's `/events` SSE stream so a single connection
@@ -103,7 +82,7 @@ type ServerEvent =
  * machine (the real site list, start/stop, the agent) are implemented for real;
  * the few a browser can't offer throw `UnsupportedError`.
  */
-export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOptions ): Connector {
+export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): Connector {
 	// The server namespaces its API under /api so the SPA's real-path routes
 	// (also /sessions/:id, /sites/:id) can share the same origin.
 	const base = `${ apiBaseUrl.replace( /\/$/, '' ) }/api`;
@@ -118,15 +97,10 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	const snapshotEventListeners = new Set< ( event: SnapshotEvent ) => void >();
 	const authListeners = new Set< () => void >();
 	let eventSource: EventSource | undefined;
-	let lastRequestAt = 0;
 	const connectionRestoredListeners = new Set< () => void >();
 
 	function request( path: string, init?: RequestInit ): Promise< Response > {
 		const url = `${ base }${ path }`;
-		if ( remote ) {
-			lastRequestAt = Date.now();
-			return fetch( url, { ...init, credentials: 'include' } );
-		}
 		return init ? fetch( url, init ) : fetch( url );
 	}
 
@@ -203,7 +177,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	// as a restored connection too, so the app refetches what it missed.
 	function openEvents( reconnected: boolean ) {
 		eventSource?.close();
-		eventSource = new EventSource( `${ base }/events`, { withCredentials: !! remote } );
+		eventSource = new EventSource( `${ base }/events` );
 		let hasConnected = reconnected;
 		eventSource.onopen = () => {
 			if ( hasConnected ) {
@@ -245,7 +219,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 	// Browser served by the local CLI: no native file dialogs, but the server
 	// runs on the user's machine so it can still open paths in OS apps. The
 	// preview is a cross-origin iframe, so the annotation inspector can't run.
-	let agentSteering = ! remote;
 	let serverCapabilities: {
 		branchSession?: boolean;
 		checkpoints?: boolean;
@@ -253,7 +226,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		sessionConfirmations?: boolean;
 		chatMentions?: boolean;
 		sessionProviderThinking?: boolean;
-		agentSteering?: boolean;
 		remoteChats?: boolean;
 		sidebarSiteReorder?: boolean;
 		sidebarSiteInsert?: boolean;
@@ -263,9 +235,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		staticSiteImport?: boolean;
 		studioReferral?: boolean;
 	} = {};
-	// A Studio Cloud machine on an older Studio has no route for it.
-	let canPrefetchBlueprintPackages = true;
-	let canConnectLiveSites = true;
 	const branchSession: NonNullable< Connector[ 'branchSession' ] > = ( sessionId, entryId ) =>
 		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
 			method: 'POST',
@@ -298,7 +267,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		} );
 
 	const capabilities: Connector[ 'capabilities' ] = {
-		messageReplies: ! remote,
+		messageReplies: true,
 		sidebarSiteReorder: false,
 		sidebarSiteInsert: false,
 		sidebarSectionSort: false,
@@ -306,25 +275,20 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		nativeFolderPicker: false,
 		annotatePreview: false,
 		studioLogs: false,
-		localMachine: ! remote,
-		loopbackSignIn: ! remote,
-		interactiveTour: ! remote,
-		providerConnectCancellation: ! remote,
-		// `studio ui` serves this UI itself; a remote server says in `init()`.
-		globalSkills: ! remote,
-		skillEditing: ! remote,
+		localMachine: true,
+		loopbackSignIn: true,
+		interactiveTour: true,
+		providerConnectCancellation: true,
+		globalSkills: true,
+		skillEditing: true,
 		// The server says in `init()`.
 		checkpoints: false,
-		remoteChats: ! remote,
+		remoteChats: true,
 	};
 
 	return {
 		async init() {
-			const server = await api< {
-				version: string | null;
-				capabilities?: typeof serverCapabilities;
-				features?: { walkthroughEnrollment?: boolean };
-			} >( '/version' );
+			const server = await api< { capabilities?: typeof serverCapabilities } >( '/version' );
 			serverCapabilities = server.capabilities ?? {};
 			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
 			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
@@ -335,43 +299,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			capabilities.checkpoints = serverCapabilities.checkpoints === true;
 			capabilities.sessionConfirmations = serverCapabilities.sessionConfirmations === true;
 			capabilities.chatMentions = serverCapabilities.chatMentions === true;
-			if ( remote ) {
-				const { version } = server;
-				agentSteering = serverCapabilities.agentSteering === true;
-				capabilities.remoteChats = serverCapabilities.remoteChats === true;
-				if ( ! isSupportedServerVersion( version ) ) {
-					throw new UnsupportedServerError( version );
-				}
-				capabilities.globalSkills = supportsUserSkills( version );
-				capabilities.skillEditing = supportsUserSkills( version );
-				capabilities.messageReplies = supportsMessageReplies( version );
-				canPrefetchBlueprintPackages = supportsBlueprintPrefetch( version );
-				canConnectLiveSites = supportsLiveSiteConnect( version );
-				capabilities.providerConnectCancellation = supportsProviderConnectCancellation( version );
-				capabilities.interactiveTour = server.features?.walkthroughEnrollment === true;
-				// A remote server may sleep once nobody uses it, and an open stream would reconnect, and
-				// wake it, right after. So the stream runs only while the page has focus (the site
-				// preview's frame counts), and reopening it refetches what changed meanwhile. The
-				// stream doesn't count as use either, so a focused page checks in when it has sent
-				// nothing for a while.
-				const checkIn = () => void request( '/health' ).catch( () => undefined );
-				const followFocus = () => {
-					if ( document.visibilityState !== 'visible' || ! document.hasFocus() ) {
-						eventSource?.close();
-					} else if ( eventSource?.readyState === EventSource.CLOSED ) {
-						openEvents( true );
-						checkIn();
-					} else if ( Date.now() - lastRequestAt >= CHECK_IN_INTERVAL_MS ) {
-						checkIn();
-					}
-				};
-				window.addEventListener( 'focus', followFocus );
-				// Focus moving into the preview's frame blurs the window but stays on the page.
-				window.addEventListener( 'blur', () => setTimeout( followFocus, 0 ) );
-				document.addEventListener( 'visibilitychange', followFocus );
-				// Focus can also leave from inside that frame without the page hearing of it.
-				setInterval( followFocus, 30_000 );
-			}
 			openEvents( false );
 		},
 
@@ -393,10 +320,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			source: TracksAuthSource = 'unknown',
 			analytics?: AuthAnalytics
 		) {
-			if ( remote ) {
-				remote.signIn();
-				return;
-			}
 			// Open the popup synchronously (inside the click gesture) so it isn't
 			// blocked, then navigate it once the authorize URL is resolved.
 			const popupName = `studio-auth-${ crypto.randomUUID() }`;
@@ -490,26 +413,8 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			} );
 		},
 		async logout() {
-			if ( remote ) {
-				await remote.signOut();
-				return;
-			}
 			await api( '/auth/logout', { method: 'POST' } );
 		},
-		// Only a remote server's host sells plans. One from before the route reports no limits.
-		...( remote && {
-			async getSiteLimits() {
-				const response = await request( '/site-limits' );
-				if ( response.status === 404 ) {
-					return null;
-				}
-				if ( ! response.ok ) {
-					throw new Error( `GET /site-limits failed (${ response.status })` );
-				}
-				return ( await response.json() ) as SiteLimits | null;
-			},
-			getBilling: remote.getBilling,
-		} ),
 		onAuthStateChanged( listener ) {
 			authListeners.add( listener );
 			return () => authListeners.delete( listener );
@@ -748,7 +653,7 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			// back the server-side temp path the path-based operations expect.
 			return uploadFile( file, signal );
 		},
-		downloadChatImage: remote ? undefined : downloadChatImage,
+		downloadChatImage,
 		async readLocalMediaFile( filePath ): Promise< LocalMediaFile > {
 			const response = await request( `/media/read?path=${ encodeURIComponent( filePath ) }` );
 			if ( ! response.ok ) {
@@ -1073,18 +978,11 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 			}
 		},
 		setSessionThinking,
-		get steerAgentRun() {
-			return agentSteering
-				? (
-						runId: string,
-						id: string,
-						payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
-				  ) =>
-						api< boolean >( `/runs/${ encodeURIComponent( runId ) }/steer`, {
-							method: 'POST',
-							body: JSON.stringify( { id, payload } ),
-						} )
-				: undefined;
+		steerAgentRun( runId, id, payload ) {
+			return api< boolean >( `/runs/${ encodeURIComponent( runId ) }/steer`, {
+				method: 'POST',
+				body: JSON.stringify( { id, payload } ),
+			} );
 		},
 		async interruptAgentRun( runId ) {
 			await api( `/runs/${ encodeURIComponent( runId ) }/interrupt`, { method: 'POST' } );
@@ -1258,9 +1156,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 
 		async connectLiveSite( remoteSite ) {
-			if ( ! canConnectLiveSites ) {
-				return false;
-			}
 			const { connected } = await api< { connected: boolean } >( '/live-sites/connect', {
 				method: 'POST',
 				body: JSON.stringify( { remoteSite } ),
@@ -1273,9 +1168,6 @@ export function createLocalConnector( { apiBaseUrl, remote }: LocalConnectorOpti
 		},
 
 		prefetchBlueprintPackages( blueprint ) {
-			if ( ! canPrefetchBlueprintPackages ) {
-				return;
-			}
 			void api< void >( '/blueprints/prefetch', {
 				method: 'POST',
 				body: JSON.stringify( { blueprint } ),

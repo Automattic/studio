@@ -197,7 +197,7 @@ where the sender actually runs — see Testing below for what fires in which bui
   `channel`/`ui_version` identify it. The agentic UI runs the CLI commands for both operations
   (`pushSite`/`pullSite` in `packages/common/sites/sync.ts`) and lets the CLI emit, so the event
   carries the CLI's precise `failure_reason`; the host's `STUDIO_TRACKS_ORIGIN` attributes it to
-  `studio-ui:v2` (desktop), `studio-browser:v2` (`studio ui`) or `studio-cloud:v2` (`studio serve`). **Cancels emit nothing**
+  `studio-ui:v2` (desktop) or `studio-browser:v2` (`studio ui`). **Cancels emit nothing**
   at all, so `success=false` always means a real failure.
 - **`studio_code_message_sent`/`studio_code_turn_completed`** are emitted **only** by the CLI, from
   `runAgentTurn` (`apps/cli/commands/ai/index.ts`). Every chat surface forks the CLI to run a turn —
@@ -263,9 +263,8 @@ where the sender actually runs — see Testing below for what fires in which bui
   or prove satisfaction. Onboarding uses its completion event; account/usage intents end at auth.
 - **`studio ui`** (the browser UI served by `apps/local`) sets `STUDIO_TRACKS_ORIGIN=studio-browser:v2`
   on its own process, so everything it forks — site operations and agent runs alike — inherits it and
-  lands in `channel=studio-browser` rather than being mistaken for standalone-CLI usage. `studio serve`,
-  which serves the same UI from a Studio Cloud machine, does the same with `studio-cloud:v2`. Earlier
-  builds reported `studio-web` for both. The server has no
+  lands in `channel=studio-browser` rather than being mistaken for standalone-CLI usage. Earlier
+  builds reported `studio-web`. The server has no
   Tracks wrapper of its own: `studio ui` injects the CLI's `recordTracksEvent` as the
   `recordTracksEvent` option of `startLocalServer`, which is what the events it records in-process
   (settings changes, session creation) and the ones the browser posts to it go through.
@@ -285,7 +284,7 @@ none fits, and flag it for registration.
 
 | Property                   | Meaning                                                               | Studio values                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `channel`                  | Entry platform / application                                          | `studio-ui` (Electron app), `studio-browser` (browser UI served by `studio ui`), `studio-cloud` (UI served by `studio serve` on a Studio Cloud machine), `studio-cli` (bare terminal invocation), `studio-mcp` (an agent app running `studio mcp`)                                                                                                                                                                                                                     |
+| `channel`                  | Entry platform / application                                          | `studio-ui` (Electron app), `studio-browser` (browser UI served by `studio ui`), `studio-cli` (bare terminal invocation), `studio-mcp` (an agent app running `studio mcp`)                                                                                                                                                                                                                     |
 | `is_a11n`                  | Automattician flag (shared across products)                           | `true` / `false` (derived from the auth token email domain)                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `is_test`                  | Dev or test environment (shared across products)                      | `true` / `false`, never omitted. Set by the environment, never by the person: `true` for a CLI dev build a developer forced to send (`STUDIO_FORCE_CLI_TELEMETRY`), a throwaway config (`DEV_CONFIG_DIR`), the agent evals, and development, test, CI and E2E runs (`isTestEnvironment` in `analytics-environment.ts`)                                                                                                                                                 |
 | `platform`                 | OS                                                                    | `darwin`, `win32`, `linux`                                                                                                                                                                                                                                                                                                                                                                                                                                             |

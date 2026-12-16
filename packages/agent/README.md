@@ -1,6 +1,6 @@
 # @studio/agent
 
-The Studio Code agent: the model loop, its tools and skills, its system prompt, and the sessions it records. It runs in the CLI (`studio code`, the eval runner), and serves its tools to agent apps through `studio mcp`; the Desktop app, `studio ui` and Studio Cloud show it by forking the CLI.
+The Studio Code agent: the model loop, its tools and skills, its system prompt, and the sessions it records. It runs in the CLI (`studio code`, the eval runner), and serves its tools to agent apps through `studio mcp`; the Desktop app and `studio ui` show it by forking the CLI.
 
 ```
 protocol/   the contract between the agent and the apps that show it

@@ -126,42 +126,6 @@ export type InstalledApps = Record<
 	boolean
 > & { defaultBrowser?: SystemBrowser | null };
 
-export interface SiteLimit {
-	used: number;
-	limit: number;
-}
-
-export interface SiteLimits {
-	sites?: SiteLimit;
-	runningSites?: SiteLimit;
-	// In bytes.
-	storage?: SiteLimit;
-}
-
-export interface PlanPurchase {
-	name: string;
-	period: 'monthly' | 'yearly';
-	// When it renews, or ends without auto-renew. Null for a plan given without a purchase.
-	expiresAt: string | null;
-	autoRenew: boolean;
-	manageUrl: string;
-	// Set while the plan can still be renewed by hand.
-	renewUrl: string | null;
-}
-
-interface BillingReceipt {
-	id: number;
-	date: string;
-	amount: string;
-	items: string[];
-	url: string;
-}
-
-export interface Billing {
-	plan: PlanPurchase | null;
-	receipts: BillingReceipt[];
-}
-
 export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
@@ -222,8 +186,7 @@ export interface AuthUser {
 
 // What native affordances the host environment offers, so the UI can choose
 // between a native flow and a browser-friendly fallback (instead of branching on
-// "am I in Electron"). The desktop app has them all; `studio ui` and Studio Cloud
-// have fewer.
+// "am I in Electron"). The desktop app has them all; `studio ui` has fewer.
 interface ConnectorCapabilities {
 	siteActivation?: boolean;
 	messageReplies?: boolean;
@@ -253,25 +216,21 @@ interface ConnectorCapabilities {
 	loopbackSignIn: boolean;
 	providerConnectCancellation?: boolean;
 	// The sites' files are on the computer the app runs on, so they can open in its apps (folder,
-	// editor, terminal) and use what needs it (custom domains, Xdebug). Studio Cloud's sites run
-	// natively on a machine somewhere else.
+	// editor, terminal) and use what needs it (custom domains, Xdebug).
 	localMachine: boolean;
 	// The host initializes and saves progress for the interactive tour.
 	interactiveTour?: boolean;
-	// The host keeps the user's skills for all sites (`getGlobalSkills`). A Studio Cloud
-	// machine on an older Studio doesn't.
+	// The host keeps the user's skills for all sites (`getGlobalSkills`).
 	globalSkills: boolean;
 	// The host makes and changes the user's skills (`createSkill`, `getSkill`, `updateSkill`).
-	// A Studio Cloud machine on an older Studio only lists them.
 	skillEditing: boolean;
-	// The host saves, lists and restores sites' checkpoints. A Studio Cloud machine on a Studio
-	// older than checkpoints doesn't.
+	// The host saves, lists and restores sites' checkpoints.
 	checkpoints?: boolean;
 	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
-	// live mode needs. A Studio Cloud machine on an older Studio doesn't.
+	// live mode needs.
 	remoteChats: boolean;
 	// The host creates a site from a static HTML folder or website URL (`createSite`'s
-	// `staticImportSource`). A Studio Cloud machine on an older Studio doesn't.
+	// `staticImportSource`).
 	staticSiteImport?: boolean;
 }
 
@@ -426,8 +385,7 @@ export interface Connector {
 	// pricing source) so callers can fall back to the single fixed top-up.
 	// Prices are formatted for `locale`.
 	getStudioAssistantTopUpPricing( locale?: string ): Promise< StudioAssistantTopUpPricing | null >;
-	// The signed-in account's invite link and what it has earned. `null` when signed out. Absent
-	// on a Studio Cloud machine whose Studio predates invites.
+	// The signed-in account's invite link and what it has earned. `null` when signed out.
 	getStudioReferral?(): Promise< StudioReferral | null >;
 	deleteAllSnapshots(): Promise< void >;
 	// Asks the user to confirm deleting every preview site on their account.
@@ -768,20 +726,6 @@ export interface Connector {
 	// Sends feedback about WordPress Studio to the WordPress Studio team and returns the ID the
 	// service assigned it. Needs the WordPress.com login.
 	sendFeedback( feedback: StudioFeedback ): Promise< { feedbackId: number } >;
-
-	// The plan's limits on sites with the current counts, on a host that sets them (Studio Cloud).
-	// Absent elsewhere; null when the host sets none.
-	getSiteLimits?(): Promise< SiteLimits | null >;
-
-	// The plan and its receipts, on a host sold as a plan (Studio Cloud). Absent elsewhere.
-	getBilling?(): Promise< Billing >;
-
-	// The plan's limits on sites with the current counts, on a host that sets them (Studio Cloud).
-	// Absent elsewhere; null when the host sets none.
-	getSiteLimits?(): Promise< SiteLimits | null >;
-
-	// The plan and its receipts, on a host sold as a plan (Studio Cloud). Absent elsewhere.
-	getBilling?(): Promise< Billing >;
 
 	// Wapuu World easter-egg high score. Returns undefined when no score has
 	// been recorded yet; saving keeps only the highest score seen.

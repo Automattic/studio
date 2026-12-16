@@ -29,7 +29,7 @@ studio wp eval 'print_r( get_loaded_extensions() );'
 
 ## PHP workers
 
-Each site can run several PHP workers, and each worker serves one request at a time. By default, a site has up to 4 workers, so it can serve up to 4 requests at once. A site starts with one worker and starts the others when requests arrive at the same time. After 60 seconds without requests, the extra workers stop and one stays ready, so a running site you aren’t using holds little memory. Give a site more workers if it serves many requests in parallel, for example from REST API clients, AI agents, or background tasks.
+Each site can run several PHP workers, and each worker serves one request at a time. By default, a site has up to 4 workers, so it can serve up to 4 requests at once. A site starts with one worker and starts the others when requests arrive at the same time. After 10 minutes without requests, the extra workers stop and one stays ready, so a running site you aren’t using holds little memory, and short pauses while you edit don’t slow the next page down. When every worker is busy, a new request waits for the first worker that becomes free. Give a site more workers if it serves many requests in parallel, for example from REST API clients, AI agents, or background tasks.
 
 To change the number of workers, run this from the site’s directory with the [WordPress Studio CLI](https://wordpress.studio/docs/cli/):
 

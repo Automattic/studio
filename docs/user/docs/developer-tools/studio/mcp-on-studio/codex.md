@@ -4,7 +4,7 @@ Install the WordPress Studio plugin in Codex, in the ChatGPT app or the Codex CL
 
 The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Codex. It carries its own WordPress Studio CLI. In the ChatGPT app, the plugin also adds a **WordPress** tab to the sidebar and shows design options you can click.
 
-**Applies to:** Codex in the ChatGPT desktop app or in the Codex CLI, on a ChatGPT plan that includes Codex. The steps match WordPress Studio 2.6.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
+**Applies to:** Codex in the ChatGPT desktop app or in the Codex CLI, on a ChatGPT plan that includes Codex. The steps match WordPress Studio 2.7.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 
@@ -90,7 +90,7 @@ The **WordPress** tab appears after the plugin is installed and the ChatGPT app 
 
 ### Why does Codex ask for approval before some WordPress Studio calls?
 
-WordPress Studio marks each tool that only reads, or only changes this computer, so Codex can run it without asking. Codex can still ask before a call that can delete or overwrite data, or that reaches outside this computer, such as running a WP-CLI command, publishing, or pulling a site.
+WordPress Studio marks each tool that only reads, or only changes this computer, so Codex can run it without asking. Codex can still ask before a call that can delete or overwrite data, or that reaches outside this computer, such as running a WP-CLI command, publishing, or pulling a site. In agent apps that can show it, WordPress Studio also asks its own question before a site is deleted, pushed, or pulled, which names the site and says what is deleted or replaced. See [What the agent gets](https://wordpress.studio/docs/mcp-on-studio/#what-the-agent-gets).
 
 ## Related
 

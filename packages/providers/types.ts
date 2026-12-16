@@ -593,10 +593,10 @@ export interface LiveSiteGrep {
 
 // The files of a live site, as the agent's file tools reach them. Paths are absolute, on the server.
 export interface LiveSiteFiles {
-	read( file: string ): Promise< Buffer >;
+	// Throws when the file isn't there or can't be read, or with `write`, changed.
+	read( file: string, write?: boolean ): Promise< Uint8Array >;
+	// Makes the file's folder when it's missing.
 	write( file: string, content: string | Uint8Array ): Promise< void >;
-	// Throws when the file can't be read, or with `write`, changed.
-	check( file: string, write?: boolean ): Promise< void >;
 	mkdir( folder: string ): Promise< void >;
 	// Undefined when nothing is there.
 	type( file: string ): Promise< 'file' | 'directory' | undefined >;

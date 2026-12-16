@@ -108,6 +108,8 @@ For every way to use a Blueprint, see [Blueprints in WordPress Studio](https://w
 Can you write a Playground blueprint for me in a JSON file that installs the latest default theme and the WooCommerce plugin?
 ```
 
+To start from a site you already built, run `studio export --mode blueprint` in its folder. It exports the whole site as a `.zip` Blueprint that opens as a copy of it, users and their email addresses included. See [Export a site as a Blueprint](https://wordpress.studio/docs/blueprints/#export-a-site-as-a-blueprint).
+
 These community projects give you a visual way to build Blueprints:
 
 - [WordPress Playground Step Library](https://akirk.github.io/playground-step-library/)

@@ -126,7 +126,7 @@ function runnerError( output: string ): string | undefined {
 		.join( '\n' )
 		.replace( /<(style|script)[^>]*>[\s\S]*?<\/\1>/g, '' )
 		.replace( /<[^>]+>/g, ' ' )
-		.replace( /[ \t]+/g, ' ' )
+		.replace( /[<>\t ]+/g, ' ' )
 		.trim();
 	return text ? text.slice( 0, 1500 ) : undefined;
 }

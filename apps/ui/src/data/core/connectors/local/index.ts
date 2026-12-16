@@ -216,36 +216,6 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 	const skillsPath = ( siteId: string | null ) =>
 		siteId ? `/sites/${ encodeURIComponent( siteId ) }/skills` : '/global-skills/studio';
 
-	// Browser served by the local CLI: no native file dialogs, but the server
-	// runs on the user's machine so it can still open paths in OS apps. The
-	// preview is a cross-origin iframe, so the annotation inspector can't run.
-	let serverCapabilities: {
-		branchSession?: boolean;
-		checkpoints?: boolean;
-		queuedMessages?: boolean;
-		sessionConfirmations?: boolean;
-		chatMentions?: boolean;
-		sessionProviderThinking?: boolean;
-		remoteChats?: boolean;
-		sidebarSiteReorder?: boolean;
-		sidebarSiteInsert?: boolean;
-		sidebarSectionSort?: boolean;
-		sidebarSiteOrder?: boolean;
-		siteActivation?: boolean;
-		staticSiteImport?: boolean;
-		studioReferral?: boolean;
-	} = {};
-	const branchSession: NonNullable< Connector[ 'branchSession' ] > = ( sessionId, entryId ) =>
-		api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
-			method: 'POST',
-			body: JSON.stringify( { entryId } ),
-		} );
-	const getChatQueues: NonNullable< Connector[ 'getChatQueues' ] > = () => api( '/session-queues' );
-	const saveChatQueue: NonNullable< Connector[ 'saveChatQueue' ] > = ( sessionId, queue ) =>
-		api( `/sessions/${ encodeURIComponent( sessionId ) }/queue`, {
-			method: 'PUT',
-			body: JSON.stringify( queue ),
-		} );
 	const downloadChatImage: NonNullable< Connector[ 'downloadChatImage' ] > = async (
 		url,
 		signal
@@ -260,18 +230,18 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		return response.ok ? response.blob() : null;
 	};
 
-	const setSessionThinking: Connector[ 'setSessionThinking' ] = ( sessionId, model, thinking ) =>
-		api< void >( `/sessions/${ encodeURIComponent( sessionId ) }/thinking`, {
-			method: 'POST',
-			body: JSON.stringify( { model, thinking } ),
-		} );
-
+	// Browser served by the local CLI: no native file dialogs, but the server
+	// runs on the user's machine so it can still open paths in OS apps. The
+	// preview is a cross-origin iframe, so the annotation inspector can't run.
 	const capabilities: Connector[ 'capabilities' ] = {
+		siteActivation: true,
 		messageReplies: true,
-		sidebarSiteReorder: false,
-		sidebarSiteInsert: false,
-		sidebarSectionSort: false,
-		sidebarSiteOrder: false,
+		chatMentions: true,
+		sessionConfirmations: true,
+		sidebarSiteReorder: true,
+		sidebarSiteInsert: true,
+		sidebarSectionSort: true,
+		sidebarSiteOrder: true,
 		nativeFolderPicker: false,
 		annotatePreview: false,
 		studioLogs: false,
@@ -281,24 +251,13 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		providerConnectCancellation: true,
 		globalSkills: true,
 		skillEditing: true,
-		// The server says in `init()`.
-		checkpoints: false,
+		checkpoints: true,
 		remoteChats: true,
+		staticSiteImport: true,
 	};
 
 	return {
 		async init() {
-			const server = await api< { capabilities?: typeof serverCapabilities } >( '/version' );
-			serverCapabilities = server.capabilities ?? {};
-			capabilities.sidebarSiteReorder = serverCapabilities.sidebarSiteReorder === true;
-			capabilities.sidebarSiteInsert = serverCapabilities.sidebarSiteInsert === true;
-			capabilities.sidebarSectionSort = serverCapabilities.sidebarSectionSort === true;
-			capabilities.sidebarSiteOrder = serverCapabilities.sidebarSiteOrder === true;
-			capabilities.siteActivation = serverCapabilities.siteActivation === true;
-			capabilities.staticSiteImport = serverCapabilities.staticSiteImport === true;
-			capabilities.checkpoints = serverCapabilities.checkpoints === true;
-			capabilities.sessionConfirmations = serverCapabilities.sessionConfirmations === true;
-			capabilities.chatMentions = serverCapabilities.chatMentions === true;
 			openEvents( false );
 		},
 
@@ -704,10 +663,8 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			const query = locale ? `?locale=${ encodeURIComponent( locale ) }` : '';
 			return api< StudioAssistantTopUpPricing | null >( `/top-up-pricing${ query }` );
 		},
-		get getStudioReferral() {
-			return serverCapabilities.studioReferral
-				? () => api< StudioReferral | null >( '/referral' )
-				: undefined;
+		getStudioReferral() {
+			return api< StudioReferral | null >( '/referral' );
 		},
 		async deleteAllSnapshots() {
 			await api( '/snapshots', { method: 'DELETE' } );
@@ -931,14 +888,20 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { siteId, remoteSite } ),
 			} );
 		},
-		get branchSession() {
-			return serverCapabilities.branchSession ? branchSession : undefined;
+		branchSession( sessionId, entryId ) {
+			return api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
+				method: 'POST',
+				body: JSON.stringify( { entryId } ),
+			} );
 		},
-		get getChatQueues() {
-			return serverCapabilities.queuedMessages ? getChatQueues : undefined;
+		getChatQueues() {
+			return api( '/session-queues' );
 		},
-		get saveChatQueue() {
-			return serverCapabilities.queuedMessages ? saveChatQueue : undefined;
+		saveChatQueue( sessionId, queue ) {
+			return api( `/sessions/${ encodeURIComponent( sessionId ) }/queue`, {
+				method: 'PUT',
+				body: JSON.stringify( queue ),
+			} );
 		},
 
 		async continueSession( sessionId, prompt, options ): Promise< { runId: string } > {
@@ -967,17 +930,15 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async setSessionProvider( sessionId, provider, model, thinking ) {
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/provider`, {
 				method: 'POST',
-				body: JSON.stringify( {
-					provider,
-					model,
-					thinking: serverCapabilities.sessionProviderThinking ? thinking : undefined,
-				} ),
+				body: JSON.stringify( { provider, model, thinking } ),
 			} );
-			if ( thinking !== undefined && ! serverCapabilities.sessionProviderThinking ) {
-				await setSessionThinking( sessionId, model, thinking );
-			}
 		},
-		setSessionThinking,
+		setSessionThinking( sessionId, model, thinking ) {
+			return api< void >( `/sessions/${ encodeURIComponent( sessionId ) }/thinking`, {
+				method: 'POST',
+				body: JSON.stringify( { model, thinking } ),
+			} );
+		},
 		steerAgentRun( runId, id, payload ) {
 			return api< boolean >( `/runs/${ encodeURIComponent( runId ) }/steer`, {
 				method: 'POST',

@@ -616,28 +616,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		res.json( { status: 'ok' } );
 	} );
 
-	api.get( '/version', ( _req: Request, res: Response ) => {
-		res.json( {
-			capabilities: {
-				agentSteering: true,
-				branchSession: true,
-				checkpoints: true,
-				queuedMessages: true,
-				remoteChats: true,
-				sessionConfirmations: true,
-				chatMentions: true,
-				sessionProviderThinking: true,
-				sidebarSiteReorder: true,
-				sidebarSiteInsert: true,
-				sidebarSectionSort: true,
-				sidebarSiteOrder: true,
-				siteActivation: true,
-				staticSiteImport: true,
-				studioReferral: true,
-			},
-		} );
-	} );
-
 	// --- Analytics — the browser UI's equivalent of the desktop's IPC handler --
 	// Unknown names are dropped, not forwarded, as in `recordAnalyticsEvent`.
 	api.post(

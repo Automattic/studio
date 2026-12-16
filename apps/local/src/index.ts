@@ -12,7 +12,6 @@ import {
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import crypto from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdtempSync, rm } from 'node:fs';
-import { statfs } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -242,7 +241,6 @@ import { getSignInCallbackPage } from '@studio/common/lib/wpcom-sign-in-page';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import { createKeepAlive } from './keep-alive';
 import {
 	isEditor,
 	isTerminal,
@@ -266,7 +264,7 @@ import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
 import type { SkillDraft } from '@studio/common/lib/skill-draft';
 import type { UserPreferencesContext } from '@studio/common/lib/user-settings/user-preferences';
 import type { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
-import type { Request, RequestHandler, Response } from 'express';
+import type { Request, Response } from 'express';
 
 const wpcomSites = getProviderServices( 'wpcom' ).sites!;
 
@@ -310,18 +308,6 @@ export interface LocalServerOptions {
 	capturePreview?: ( url: string, size: { width: number; height: number } ) => Promise< Buffer >;
 	// `WordPressStudio/<version>`, sent with feedback reports. Injected by `studio ui`.
 	userAgent?: string;
-	// The Studio version, reported at `/api/version` so a client can adapt to an older server.
-	version?: string;
-	// Origins of a UI served from elsewhere (`studio serve`), allowed to call the API with
-	// credentials, on top of the `studio ui` ones.
-	allowedOrigins?: string[];
-	// Run before every route, for a host that authenticates requests or answers some itself.
-	middleware?: RequestHandler[];
-	// Limits the host set on sites and their storage (`studio serve` on a Studio Cloud plan),
-	// reported with the current counts at `/api/site-limits`.
-	siteLimits?: { sites?: number; runningSites?: number; storageGb?: number };
-	// Requested while an agent run is in progress (see `createKeepAlive`).
-	keepAliveUrl?: string;
 }
 
 export interface LocalServer {
@@ -523,10 +509,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
-	const keepAlive = createKeepAlive( {
-		url: options.keepAliveUrl,
-		isBusy: () => runManager.listActiveAgentRuns().length > 0,
-	} );
 
 	// Changes made anywhere — the agent, a terminal, the Desktop app — reach the
 	// browser through `_events`, listening on the socket kept for `studio ui`.
@@ -559,10 +541,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	// real-path routes (`/sessions/:id` is both an app URL and an API resource).
 	const api = express.Router();
 
-	for ( const handler of options.middleware ?? [] ) {
-		app.use( handler );
-	}
-
 	// A website can point its own name at 127.0.0.1 (DNS rebinding) and then call
 	// this unauthenticated API same-origin, so on loopback only requests
 	// addressed to a local name get through.
@@ -591,30 +569,20 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		// The studio.local custom-domain setup.
 		'https://studio.local',
 	] );
-	// A UI served elsewhere (`studio serve`) also sends its cookies, so only real web origins
-	// qualify, never `null` or a wildcard.
-	const credentialedOrigins = new Set(
-		( options.allowedOrigins ?? [] ).filter( ( origin ) => /^https?:\/\/[^*]+$/.test( origin ) )
-	);
 	app.use( ( req: Request, res: Response, next ) => {
 		const origin = req.headers.origin;
 		if ( origin ) {
 			// The header carries the allowlist's own entry rather than echoing the request's.
-			const allowed = [ ...allowedOrigins, ...credentialedOrigins ].find(
-				( candidate ) => candidate === origin
-			);
+			const allowed = [ ...allowedOrigins ].find( ( candidate ) => candidate === origin );
 			if ( ! allowed ) {
 				res.status( 403 ).json( { error: 'Origin not allowed' } );
 				return;
 			}
 			res.setHeader( 'Access-Control-Allow-Origin', allowed );
 			res.setHeader( 'Vary', 'Origin' );
-			if ( credentialedOrigins.has( allowed ) ) {
-				res.setHeader( 'Access-Control-Allow-Credentials', 'true' );
-			}
 		}
 		res.setHeader( 'Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS' );
-		res.setHeader( 'Access-Control-Allow-Headers', 'Content-Type, Authorization' );
+		res.setHeader( 'Access-Control-Allow-Headers', 'Content-Type' );
 		if ( req.method === 'OPTIONS' ) {
 			res.sendStatus( 204 );
 			return;
@@ -644,15 +612,12 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} );
 	} );
 
-	// `busy` lets a host that suspends idle servers (Studio Cloud's gateway) wait out an agent run.
 	api.get( '/health', ( _req: Request, res: Response ) => {
-		res.json( { status: 'ok', busy: runManager.listActiveAgentRuns().length > 0 } );
+		res.json( { status: 'ok' } );
 	} );
 
 	api.get( '/version', ( _req: Request, res: Response ) => {
 		res.json( {
-			version: options.version ?? null,
-			features: { walkthroughEnrollment: true },
 			capabilities: {
 				agentSteering: true,
 				branchSession: true,
@@ -1013,35 +978,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		asyncHandler( async ( _req: Request, res: Response ) => {
 			const sites = await listSites( execute );
 			res.json( sites.map( toSiteDetails ) );
-		} )
-	);
-
-	// The host's limits on sites with the current counts, or null when it sets none. Storage is in
-	// bytes, measured on the disk that holds the sites.
-	api.get(
-		'/site-limits',
-		asyncHandler( async ( _req: Request, res: Response ) => {
-			const limits = options.siteLimits;
-			if ( ! limits?.sites && ! limits?.runningSites && ! limits?.storageGb ) {
-				res.json( null );
-				return;
-			}
-			const sites = await listSites( execute );
-			const running = sites.filter( ( site ) => site.running ).length;
-			const disk = limits.storageGb ? await statfs( options.sitesRoot ) : undefined;
-			res.json( {
-				sites: limits.sites ? { used: sites.length, limit: limits.sites } : undefined,
-				runningSites: limits.runningSites
-					? { used: running, limit: limits.runningSites }
-					: undefined,
-				storage:
-					disk && limits.storageGb
-						? {
-								used: ( disk.blocks - disk.bfree ) * disk.bsize,
-								limit: limits.storageGb * 1024 ** 3,
-						  }
-						: undefined,
-			} );
 		} )
 	);
 
@@ -2837,7 +2773,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				files,
 				visualAnnotations: validatedVisualAnnotations,
 			} );
-			keepAlive.wake();
 			void recordAnnotationSubmitted( {
 				annotationCount: validatedVisualAnnotations?.length ?? 0,
 				sessionsRoot,
@@ -3185,7 +3120,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		url,
 		port: listeningPort,
 		async close() {
-			keepAlive.stop();
 			cliRunner.killAll();
 			for ( const watch of publishWatches.values() ) {
 				watch.cancelled = true;

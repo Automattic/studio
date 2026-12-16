@@ -51,9 +51,9 @@ A provider can also say what the user does before the agent works on one of its 
 
 **Writing a tool that changes a site.** Get the site from `openSite( context, nameOrPath )`, or from `openSiteOf( context, files )` when the call names files rather than a site, and use only what the returned `SiteAccess` offers: `files` (read, write, mkdir, type), `resolve` for a path from the site's folder, `wpCli`, `url`, `isRunning`, and `signIn` and `siteCertificate` for `openPage`. A tool that needs something more, such as listing a folder, adds it to `SiteAccess` and gives it to both kinds of site, with the live side added to `LiveSiteFiles` and implemented by each provider that offers `openLive`. Paths on a live site are POSIX paths on the server, so join them with `site.resolve`, not this computer's `path`. A live site has no shell on purpose: give a new operation its own method rather than a way to run commands. For another provider to offer live editing, implement `SitesServices.openLive` and list its sites with `ProviderSitesInfo.live`; the runtime and the tools need no change.
 
-### Surfaces and older servers
+### Surfaces
 
-WordPress Studio checks the host’s `remoteChats` capability before offering direct access. The `local` connector reads it from `/api/version`. The SSH form also requires local machine access.
+WordPress Studio checks the host’s `remoteChats` capability before offering direct access; the Desktop app and `studio ui` have it. The SSH form also requires local machine access.
 
 ### What the per-chat switch left
 

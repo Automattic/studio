@@ -24,41 +24,18 @@ describe( 'createLocalConnector Connect contracts', () => {
 		);
 	} );
 
-	it.each( [ true, false ] )(
-		'persists effort when switching providers (combined write supported: %s)',
-		async ( supported ) => {
-			const base = 'http://localhost:8081';
-			const provider = 'github-copilot';
-			const model = 'claude-sonnet-5-5';
-			const thinking = 'default';
-			fetchMock
-				.mockResolvedValueOnce(
-					Response.json( {
-						version: '2.3.1',
-						...( supported && { capabilities: { sessionProviderThinking: true } } ),
-					} )
-				)
-				.mockResolvedValue( new Response( null, { status: 204 } ) );
-			vi.stubGlobal( 'EventSource', class {} );
-			const connector = createLocalConnector( { apiBaseUrl: base } );
-			await connector.init?.();
-			await connector.setSessionProvider( 'one', provider, model, thinking );
-			const writes = fetchMock.mock.calls
-				.slice( 1 )
-				.map( ( [ url, request ] ) => [ url, JSON.parse( request.body ) ] );
-			expect( writes ).toEqual(
-				supported
-					? [ [ base + '/api/sessions/one/provider', { provider, model, thinking } ] ]
-					: [
-							[ base + '/api/sessions/one/provider', { provider, model } ],
-							[ base + '/api/sessions/one/thinking', { model, thinking } ],
-					  ]
-			);
-			fetchMock.mockClear();
-			await connector.setSessionProvider( 'one', provider, model );
-			expect( fetchMock ).toHaveBeenCalledTimes( 1 );
-		}
-	);
+	it( 'persists effort when switching providers', async () => {
+		const base = 'http://localhost:8081';
+		const provider = 'github-copilot';
+		const model = 'claude-sonnet-5-5';
+		const thinking = 'default';
+		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
+		const connector = createLocalConnector( { apiBaseUrl: base } );
+		await connector.setSessionProvider( 'one', provider, model, thinking );
+		expect(
+			fetchMock.mock.calls.map( ( [ url, request ] ) => [ url, JSON.parse( request.body ) ] )
+		).toEqual( [ [ base + '/api/sessions/one/provider', { provider, model, thinking } ] ] );
+	} );
 
 	it( 'reads saved tour progress and clears only the requested field', async () => {
 		fetchMock
@@ -363,74 +340,20 @@ describe( 'createLocalConnector Connect contracts', () => {
 		} );
 	} );
 
-	it.each( [ undefined, { branchSession: true } ] )(
-		'negotiates branching on newer hosts (%j)',
-		async ( capabilities ) => {
-			vi.stubGlobal(
-				'EventSource',
-				class {
-					close() {}
-				}
-			);
-			fetchMock.mockResolvedValueOnce( Response.json( { version: '2.4.0', capabilities } ) );
-			const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-			await connector.init?.();
-			if ( ! capabilities ) {
-				expect( connector.branchSession ).toBeUndefined();
-				return;
-			}
-			fetchMock.mockResolvedValueOnce( Response.json( { id: 'branched' } ) );
-			await expect( connector.branchSession?.( 'source', 'message' ) ).resolves.toMatchObject( {
-				id: 'branched',
-			} );
-			expect( fetchMock ).toHaveBeenLastCalledWith(
-				'http://localhost:8081/api/sessions/source/branch',
-				expect.objectContaining( {
-					method: 'POST',
-					body: JSON.stringify( { entryId: 'message' } ),
-				} )
-			);
-		}
-	);
-	it.each( [ undefined, false, true ] )(
-		'enables atomic site reordering and section sorting only when the server advertises them (%s)',
-		async ( capability ) => {
-			vi.stubGlobal(
-				'EventSource',
-				class {
-					close() {}
-				}
-			);
-			fetchMock.mockResolvedValueOnce(
-				Response.json( {
-					version: '2.4.0',
-					capabilities: { sidebarSiteReorder: capability, sidebarSectionSort: capability },
-				} )
-			);
-			const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-			await connector.init?.();
-			expect( connector.capabilities.sidebarSiteReorder ).toBe( capability === true );
-			expect( connector.capabilities.sidebarSectionSort ).toBe( capability === true );
-		}
-	);
-
-	it.each( [ undefined, true ] )(
-		'offers checkpoints only when the server reports them (%s)',
-		async ( checkpoints ) => {
-			vi.stubGlobal(
-				'EventSource',
-				class {
-					close() {}
-				}
-			);
-			fetchMock.mockResolvedValueOnce(
-				Response.json( { version: '2.4.0', capabilities: { checkpoints } } )
-			);
-			const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-			await connector.init?.();
-			expect( connector.capabilities.checkpoints ).toBe( checkpoints === true );
-		}
-	);
+	it( 'branches a chat from one of its messages', async () => {
+		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
+		fetchMock.mockResolvedValueOnce( Response.json( { id: 'branched' } ) );
+		await expect( connector.branchSession?.( 'source', 'message' ) ).resolves.toMatchObject( {
+			id: 'branched',
+		} );
+		expect( fetchMock ).toHaveBeenLastCalledWith(
+			'http://localhost:8081/api/sessions/source/branch',
+			expect.objectContaining( {
+				method: 'POST',
+				body: JSON.stringify( { entryId: 'message' } ),
+			} )
+		);
+	} );
 
 	it( 'reaches a site’s checkpoints through the server’s routes', async () => {
 		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
@@ -463,7 +386,6 @@ describe( 'createLocalConnector Connect contracts', () => {
 	} );
 
 	it( 'relays the sync activity on the local server event stream', async () => {
-		fetchMock.mockResolvedValueOnce( Response.json( { version: '2.4.0' } ) );
 		const stream: { onMessage?: ( event: MessageEvent ) => void } = {};
 		class MockEventSource {
 			set onmessage( listener: ( event: MessageEvent ) => void ) {

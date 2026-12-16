@@ -298,7 +298,7 @@ export function useStartSite() {
 }
 
 // A click can arrive before the start command has claimed the site. Wait for
-// its acknowledgement, or for the start to settle on an older server.
+// its acknowledgement, or for the start to settle.
 function waitForStartToAcceptStop( client: QueryClient, id: string ): Promise< void > {
 	const ready = () =>
 		! isSiteMutating( client, START_SITE_MUTATION_KEY, id ) ||

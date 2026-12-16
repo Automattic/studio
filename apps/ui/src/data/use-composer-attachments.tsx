@@ -185,7 +185,7 @@ export function useComposerAttachments(
 	);
 
 	const addFiles = useCallback(
-		( incoming: FileList | File[], reserved?: ComposerAttachment[] ) =>
+		( incoming: FileList | ( File | string )[], reserved?: ComposerAttachment[] ) =>
 			attach( Array.from( incoming ), reserved ),
 		[ attach ]
 	);

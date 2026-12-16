@@ -58,7 +58,7 @@ import {
 } from './preview-surface';
 import {
 	getWebviewContentsId,
-	subscribePreviewOpenLink,
+	subscribePreviewAction,
 	type WebviewTag,
 } from './preview-surface/webview';
 import { getFitScale } from './responsive-preview/settings';
@@ -90,7 +90,7 @@ interface SitePreviewProps {
 	// or only `noteIds`, straight away.
 	onSendAnnotations?: ( siteId: string, noteIds?: string[] ) => void;
 	onStartAnnotating?: () => boolean;
-	onAttachScreenshot?: ( siteId: string, file: File ) => void;
+	onAttachPreviewImage?: ( siteId: string, file: File | string ) => void;
 	// Called when the user navigates within the preview (link clicks,
 	// back/forward) so the parent can keep its `path` in sync without
 	// forcing a reload.
@@ -112,7 +112,7 @@ function SitePreviewContent( {
 	reloadNonce,
 	onSendAnnotations,
 	onStartAnnotating,
-	onAttachScreenshot,
+	onAttachPreviewImage,
 	onPathChange,
 	collapsed = false,
 	inactive = false,
@@ -225,7 +225,7 @@ function SitePreviewContent( {
 	const previewBrowser = usePreviewBrowser( viewportRef );
 	const screenshot = usePreviewScreenshot(
 		viewportRef,
-		onAttachScreenshot ? ( file ) => onAttachScreenshot( site.id, file ) : undefined
+		onAttachPreviewImage ? ( file ) => onAttachPreviewImage( site.id, file ) : undefined
 	);
 	const browserActions = canUseWebview && ! rendered && ! blank ? previewBrowser : undefined;
 	const reloadFrontend = useCallback(
@@ -506,7 +506,7 @@ function SitePreviewContent( {
 			responsive={ responsive }
 			annotation={ inactive ? undefined : annotate }
 			screenshot={
-				! rendered && ! blank && onAttachScreenshot
+				! rendered && ! blank && onAttachPreviewImage
 					? {
 							disabled: ! canUseWebview || navigating || browserState.failed,
 							disabledReason: ! canUseWebview
@@ -634,6 +634,17 @@ function SitePreviewContent( {
 											// phpMyAdmin isn't an annotation target, so the
 											// inspector never goes near it.
 											inspector={ key === 'site' && ! inactive }
+											onAnnotate={
+												active &&
+												! inactive &&
+												! collapsed &&
+												canAnnotate &&
+												annotate &&
+												! annotate.disabled &&
+												! annotations.editingId
+													? beginAnnotating
+													: undefined
+											}
 											{ ...inspectorProps }
 											annotationTool={ annotationTools.tool }
 											clearSelection={ annotationTools.clearSelection }
@@ -738,6 +749,7 @@ function SitePreviewContent( {
 }
 
 export function SitePreview( props: SitePreviewProps ) {
+	const { onAttachPreviewImage } = props;
 	const { mutate: startReviewSite } = useStartSite();
 	const reviewStarting = useIsSiteStarting( props.site.id );
 	const {
@@ -779,7 +791,9 @@ export function SitePreview( props: SitePreviewProps ) {
 	);
 	useEffect(
 		() =>
-			subscribePreviewOpenLink( ( _event, { guestId, url } ) => {
+			subscribePreviewAction( ( _event, request ) => {
+				if ( request.action === 'annotate' ) return;
+				const { guestId, action, url } = request;
 				if ( props.collapsed ) return;
 				const views = root.current?.querySelectorAll< WebviewTag >(
 					'[data-active-tab]:not([inert]) webview'
@@ -791,9 +805,11 @@ export function SitePreview( props: SitePreviewProps ) {
 						return false;
 					}
 				} );
-				if ( guest ) openLinkInTab( url );
+				if ( ! guest ) return;
+				if ( action === 'attach-image' ) onAttachPreviewImage?.( props.site.id, url );
+				else openLinkInTab( url );
 			} ),
-		[ openLinkInTab, props.collapsed ]
+		[ openLinkInTab, props.collapsed, onAttachPreviewImage, props.site.id ]
 	);
 	const lastFocusRequest = useRef( workspace.focusRequest );
 	const externalNavigation =

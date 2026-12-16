@@ -4,7 +4,7 @@ import { toBase64 } from '@studio/agent/core/bytes';
 import { pageJobs } from '@studio/agent/core/page-jobs';
 import { checkPageUrl, isStudioSiteUrl, sitePageUrl } from '@studio/agent/core/page-urls';
 import { platform } from '@studio/agent/core/platform';
-import { openSite, openSiteOf, type SiteAccess } from '@studio/agent/core/site-access';
+import { liveSignIn, openSite, openSiteOf, type SiteAccess } from '@studio/agent/core/site-access';
 import { defineTool, LOCAL_CHANGE } from './define-tool';
 import {
 	browserCheckWarning,
@@ -144,7 +144,10 @@ export function createTakeScreenshotTool( {
 				const allowUrl = await checkPageUrl( url, context.host, context.liveSite?.url );
 				const siteCertificate = await isStudioSiteUrl( url, context.host );
 				const signIn =
-					site && /^\/*wp-admin(\/|$)/.test( args.path?.trim() ?? '' ) ? site.signIn : undefined;
+					liveSignIn( context, url ) ??
+					( site && /^\/*wp-admin(\/|$)/.test( args.path?.trim() ?? '' )
+						? site.signIn
+						: undefined );
 				const themeDirectory =
 					args.themeScreenshot &&
 					( context.liveSite

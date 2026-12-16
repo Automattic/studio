@@ -31,14 +31,31 @@ const serverPath = ( file: string ) =>
 
 function withServerPaths( files: LiveSiteFiles ): LiveSiteFiles {
 	return {
-		read: ( file ) => files.read( serverPath( file ) ),
+		read: ( file, write ) => files.read( serverPath( file ), write ),
 		write: ( file, content ) => files.write( serverPath( file ), content ),
-		check: ( file, write ) => files.check( serverPath( file ), write ),
 		mkdir: ( folder ) => files.mkdir( serverPath( folder ) ),
 		type: ( file ) => files.type( serverPath( file ) ),
 		list: ( folder ) => files.list( serverPath( folder ) ),
 		glob: ( pattern, folder, options ) => files.glob( pattern, serverPath( folder ), options ),
 		grep: ( search ) => files.grep( search ),
+	};
+}
+
+// pi checks a file, then reads it, which the server does in one command: the check reads the file,
+// and the read that follows takes what it read.
+function checkedRead( files: LiveSiteFiles, write: boolean ) {
+	const checked = new Map< string, Buffer >();
+	const read = async ( file: string ) => {
+		const bytes = await files.read( file, write );
+		return Buffer.from( bytes.buffer, bytes.byteOffset, bytes.byteLength );
+	};
+	return {
+		access: async ( file: string ) => void checked.set( file, await read( file ) ),
+		readFile: async ( file: string ) => {
+			const bytes = checked.get( file ) ?? ( await read( file ) );
+			checked.delete( file );
+			return bytes;
+		},
 	};
 }
 
@@ -64,22 +81,21 @@ export function createLiveFileTools( live: LiveSiteAccess ): Record< string, Age
 	return {
 		Read: createReadTool( cwd, {
 			operations: {
-				readFile: ( file ) => files.read( file ),
-				access: ( file ) => files.check( file ),
+				...checkedRead( files, false ),
 				detectImageMimeType: async ( file ) => IMAGE_TYPES[ path.extname( file ).toLowerCase() ],
 			},
 		} ),
 		Write: createWriteTool( cwd, {
 			operations: {
 				writeFile: ( file, content ) => files.write( file, content ),
-				mkdir: ( folder ) => files.mkdir( folder ),
+				// Writing a file makes its folder.
+				mkdir: async () => undefined,
 			},
 		} ),
 		Edit: createEditTool( cwd, {
 			operations: {
-				readFile: ( file ) => files.read( file ),
+				...checkedRead( files, true ),
 				writeFile: ( file, content ) => files.write( file, content ),
-				access: ( file ) => files.check( file, true ),
 			},
 		} ),
 		Grep: {

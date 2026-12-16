@@ -36,8 +36,10 @@ export function createDiskLiveSite( root: string ): LiveSiteAccess {
 		wpCli: async () => ( { exitCode: 0, stdout: '', stderr: '' } ),
 		close: async () => undefined,
 		files: {
-			read: ( file ) => readFile( onDisk( file ) ),
-			check: ( file, write ) => access( onDisk( file ), write ? constants.W_OK : constants.R_OK ),
+			read: async ( file, write ) => {
+				await access( onDisk( file ), write ? constants.W_OK : constants.R_OK );
+				return readFile( onDisk( file ) );
+			},
 			write: async ( file, content ) => {
 				await mkdir( path.dirname( onDisk( file ) ), { recursive: true } );
 				await writeFile( onDisk( file ), content );

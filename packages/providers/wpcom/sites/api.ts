@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import { readAgentIcon } from '../../a2a';
+import { readAgentIcon } from '../../a2a/icon';
 import { wpcomClient } from '../api';
 import {
 	sitesEndpointResponseSchema,

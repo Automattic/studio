@@ -97,7 +97,8 @@
 	margin-top: 28px;
 }
 
-.primary {
+.primary,
+.secondary {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -111,6 +112,9 @@
 	text-align: center;
 	cursor: pointer;
 	transition: background-color var( --motion-duration-feedback ) var( --motion-ease-enter );
+}
+
+.primary {
 	border: 0;
 	background: var( --accent );
 	color: var( --accent-foreground );
@@ -118,6 +122,25 @@
 
 .primary:hover {
 	background: var( --accent-hover );
+}
+
+.secondary {
+	border: var( --border-width ) solid var( --border );
+	background: var( --background );
+	color: var( --foreground );
+}
+
+.secondary:hover {
+	background: var( --hover );
+}
+
+.prompt {
+	margin-top: var( --space-5 );
+	padding: var( --space-4 );
+	background: var( --muted );
+	border-radius: var( --radius-md );
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 
 @media ( max-width: 600px ) {

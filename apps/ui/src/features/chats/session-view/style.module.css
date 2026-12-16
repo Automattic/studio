@@ -17,6 +17,10 @@
 	isolation: isolate;
 }
 
+.standalone {
+	height: 100dvh;
+}
+
 .header {
 	--band-group-gap: var( --band-gap );
 	container: site-header / inline-size;

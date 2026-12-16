@@ -63,6 +63,7 @@ Studio Cloud is live mode with nothing else: `apps/ui` built as a static site (`
 - **The agent** is the browser runtime of `@studio/agent`, in a worker the app's tabs share: a turn outlives the tab that started it and ends with the last one.
 - **Chats** are written in the browser first and synced to the app's service, which is the record. A lease says which browser runs a chat; the others follow it and can't send until it ends.
 - **The preview** frames the site: a small plugin, written over SSH, swaps a one-time token for a session the browser keeps for the app alone.
+- **A link** (`/new?prompt=…`) makes a new site and starts its chat with the prompt. The visitor confirms it first, unless the WordPress.com page that opened the window vouches for that exact prompt; the prompt is kept out of the sign-in redirect and used once.
 - **The service** sees the user's session, their chats and their settings. The WordPress.com token and the SSH key stay in the browser.
 
 `apps/live/README.md` has the modules.

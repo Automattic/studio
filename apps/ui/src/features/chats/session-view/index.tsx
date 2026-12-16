@@ -59,11 +59,13 @@ import {
 import {
 	Composer,
 	ComposerSkeleton,
+	pendingComposerDraftSlot,
 	useComposerNotice,
 	type ComposerHandle,
 } from '@/features/composer';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
+import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
@@ -423,6 +425,36 @@ function SessionViewContent( {
 		! isQuotaLoading &&
 		! notice &&
 		! isOutOfCredits;
+	useEffect( () => {
+		const request = pendingPreviewChat.getSnapshot();
+		if (
+			! request ||
+			sessionId ||
+			request.siteId !== ownerSite?.id ||
+			isQuotaLoading ||
+			! aiSettings ||
+			! authUser
+		)
+			return;
+		pendingPreviewChat.clear( request );
+		const restore = () => pendingComposerDraftSlot.set( { draftKey, text: request.prompt } );
+		if ( ! isChatReady || composerBusy || siteAgent ) {
+			restore();
+			return;
+		}
+		void sendMessage( request.prompt ).catch( restore );
+	}, [
+		sessionId,
+		ownerSite,
+		aiSettings,
+		authUser,
+		isQuotaLoading,
+		draftKey,
+		isChatReady,
+		composerBusy,
+		siteAgent,
+		sendMessage,
+	] );
 	const sendingQuestionReplies = useRef( new Set< string >() );
 	const replyToQuestion = useCallback(
 		( entryId: string, question: string, answer: string, action: 'draft' | 'send' ) => {

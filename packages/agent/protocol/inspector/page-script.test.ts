@@ -81,6 +81,25 @@ describe( 'annotation inspector', () => {
 		document.body.replaceChildren();
 	} );
 
+	it( 'picks the context menu target without clicking the link', () => {
+		const events = mount();
+		const link = document.createElement( 'a' );
+		link.id = 'target';
+		link.onclick = vi.fn();
+		document.body.append( link );
+		const hit = vi.fn( () => link );
+		Object.defineProperty( document, 'elementFromPoint', { configurable: true, value: hit } );
+		try {
+			publish( { pickAt: { x: 41, y: 57 } } );
+			expect( hit ).toHaveBeenCalledWith( 41, 57 );
+			expect( events() ).toContainEqual(
+				expect.objectContaining( { type: 'pick', target: expect.objectContaining( { tag: 'a' } ) } )
+			);
+			expect( link.onclick ).not.toHaveBeenCalled();
+		} finally {
+			Reflect.deleteProperty( document, 'elementFromPoint' );
+		}
+	} );
 	it( 'preserves an open WordPress menu when focus leaves the guest before or during annotation', () => {
 		mount();
 		const menu = document.createElement( 'nav' );

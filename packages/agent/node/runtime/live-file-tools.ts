@@ -8,7 +8,7 @@ import {
 	createReadTool,
 	createWriteTool,
 } from '@earendil-works/pi-coding-agent';
-import type { LiveSiteAccess } from '@studio/providers';
+import type { LiveSiteAccess, LiveSiteFiles } from '@studio/providers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AgentToolAny = AgentTool< any >;
@@ -24,15 +24,43 @@ const IMAGE_TYPES: Record< string, string > = {
 const GREP_LIMIT = 100;
 const GREP_MAX_CHARACTERS = 50 * 1024;
 
+// pi resolves a tool's path by this computer's rules, which on Windows make the server's `/var/www`
+// into `C:\var\www`.
+const serverPath = ( file: string ) =>
+	path.sep === '/' ? file : file.replace( /^[A-Za-z]:(?=\\)/, '' ).replace( /\\/g, '/' );
+
+function withServerPaths( files: LiveSiteFiles ): LiveSiteFiles {
+	return {
+		read: ( file ) => files.read( serverPath( file ) ),
+		write: ( file, content ) => files.write( serverPath( file ), content ),
+		check: ( file, write ) => files.check( serverPath( file ), write ),
+		mkdir: ( folder ) => files.mkdir( serverPath( folder ) ),
+		type: ( file ) => files.type( serverPath( file ) ),
+		list: ( folder ) => files.list( serverPath( folder ) ),
+		glob: ( pattern, folder, options ) => files.glob( pattern, serverPath( folder ), options ),
+		grep: ( search ) => files.grep( search ),
+	};
+}
+
 /**
  * The file tools, as pi makes them, on a live site's server: Read, Write, Edit, Ls and Glob through
  * the site's file operations, and Grep, whose search pi always runs on this computer, on the server.
  * Paths resolve from the site's folder there.
  */
 export function createLiveFileTools( live: LiveSiteAccess ): Record< string, AgentToolAny > {
-	const { files } = live;
+	const files = withServerPaths( live.files );
 	const cwd = live.path;
 	const grep = createGrepTool( cwd );
+	// pi would name a missing folder by the path it resolved, so this names it first.
+	const mustExist = async ( folder: string, directory = false ) => {
+		const type = await files.type( folder );
+		if ( ! type || ( directory && type !== 'directory' ) ) {
+			throw new Error(
+				`${ type ? 'Not a directory' : 'Path not found' }: ${ serverPath( folder ) }`
+			);
+		}
+		return true;
+	};
 	return {
 		Read: createReadTool( cwd, {
 			operations: {
@@ -73,13 +101,13 @@ export function createLiveFileTools( live: LiveSiteAccess ): Record< string, Age
 		},
 		Glob: createFindTool( cwd, {
 			operations: {
-				exists: async ( file ) => ( await files.type( file ) ) !== undefined,
+				exists: ( folder ) => mustExist( folder ),
 				glob: ( pattern, folder, options ) => files.glob( pattern, folder, options ),
 			},
 		} ),
 		Ls: createLsTool( cwd, {
 			operations: {
-				exists: async ( file ) => ( await files.type( file ) ) !== undefined,
+				exists: ( folder ) => mustExist( folder, true ),
 				stat: async ( file ) => {
 					const type = await files.type( file );
 					if ( ! type ) {

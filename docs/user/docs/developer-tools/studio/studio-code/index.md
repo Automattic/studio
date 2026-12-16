@@ -113,7 +113,11 @@ In the desktop app, queued messages and the text you’ve typed in the composer 
 
 In the terminal, run `/queue` to manage the queue. Choose **Pause queue** or **Resume queue**, or pick a message and choose **Steer**, **Edit message**, **Move up**, **Move down**, or **Remove**. `/queue` followed by a message adds it to the queue, and `/queue pause` and `/queue resume` do the same as the menu.
 
-When the agent is waiting for your answer to a question, pick one of its options to answer. To answer in your own words in the desktop app, choose the question’s open option, such as **Something else**, type your answer in the composer, and click **Send answer**. Any other message you send goes to the agent right away as a separate message, and the question is marked **Skipped**. If messages are already waiting in the queue, a new message joins them and the question stays open. To answer a question from earlier in the chat, such as one left open when you stopped the reply, pick its options: they’re placed in the composer as a reply to that question, ready to send. In the terminal, what you type answers the question on screen instead of joining the queue.
+In the desktop app, answer questions directly in the chat. Choose an option or select **Skip**. If the agent offers **Something else**, select it to type your own answer. Review a group of answers before selecting **Send answers**.
+
+When an action needs permission, review what will change and choose **Approve** or **Decline**. Your choice applies only to this request. To change how the agent handles future requests in this chat, open the command palette and choose **Changes: Approve for me** or **Changes: Ask for approval**.
+
+To suggest a different approach, decline and send a follow-up in the chat. A message sent from the composer while a decision is pending waits in the queue.
 
 ### Open links and save images from a chat
 

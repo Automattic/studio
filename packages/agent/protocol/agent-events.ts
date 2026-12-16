@@ -18,5 +18,6 @@ export interface ActiveAgentRun {
 	sessionId: string;
 	startedAt: number;
 	phase: 'running' | 'interrupting';
+	questionRequestId?: string;
 	pendingQuestions?: Extract< JsonEvent, { type: 'question.asked' } >[ 'questions' ];
 }

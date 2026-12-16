@@ -12,6 +12,10 @@ const startedAt = Date.now();
 
 function Sample( { sample }: { sample: ChatSample } ) {
 	const [ answers, setAnswers ] = useState< Record< string, string > >( {} );
+	const [ writing, setWriting ] = useState< string | null >( null );
+	const complete = sample.pendingQuestions?.every(
+		( question ) => answers[ question ] !== undefined
+	);
 	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
 	const [ replies, setReplies ] = useState< SessionEntry[] >( [] );
 	const entries = [ ...sample.entries, ...replies ];
@@ -29,17 +33,20 @@ function Sample( { sample }: { sample: ChatSample } ) {
 					},
 					entries,
 				} }
-				isRunning={ !! sample.running }
+				isRunning={ !! sample.running && ! complete }
 				startedAt={ sample.running ? startedAt : null }
-				pendingQuestions={ new Set( sample.pendingQuestions ) }
+				pendingQuestions={ new Set( complete ? [] : sample.pendingQuestions ) }
 				pendingAnswers={ answers }
-				freeFormQuestion={ null }
+				freeFormQuestion={ writing }
 				shownQuestion={ shownQuestion }
-				onShowQuestion={ setShownQuestion }
+				onShowQuestion={ ( next ) => {
+					setWriting( null );
+					setShownQuestion( next );
+				} }
 				onAnswerQuestion={ ( question, label ) =>
 					setAnswers( ( current ) => ( { ...current, [ question ]: label } ) )
 				}
-				onChooseFreeForm={ () => {} }
+				onChooseFreeForm={ setWriting }
 				onQuestionReply={ ( entryId, question, text, action ) => {
 					if ( action !== 'send' ) return;
 					setReplies( ( current ) => [
@@ -63,9 +70,13 @@ function Sample( { sample }: { sample: ChatSample } ) {
 	);
 }
 
+const decisions = new URLSearchParams( location.search ).has( 'decisions' );
+const samples = decisions
+	? chatSamples.filter( ( sample ) => sample.pendingQuestions?.length )
+	: chatSamples;
 renderPlayground(
-	'Chat transcript',
-	chatSamples.map( ( sample ) => <Sample key={ sample.title } sample={ sample } /> ),
+	decisions ? 'Questions and approvals' : 'Chat transcript',
+	samples.map( ( sample ) => <Sample key={ sample.title } sample={ sample } /> ),
 	{
 		readLocalMediaFile: async ( path ) => ( {
 			name: path,

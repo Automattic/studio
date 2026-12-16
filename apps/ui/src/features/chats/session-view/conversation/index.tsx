@@ -42,9 +42,12 @@ import {
 } from '@/features/chats/session-view/conversation/transcript-items';
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import styles from './style.module.css';
-import type { QueuedPrompt } from '@/data/agent-runs/store';
+import type { PendingQuestion, QueuedPrompt } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
+
+const noQuestions = new Set< string >();
+const noAnswers = {};
 
 const ChatArtifact = memo( function ChatArtifact( {
 	widgets,
@@ -186,6 +189,9 @@ export const Conversation = memo( function Conversation( {
 	startedAt,
 	pendingQuestions,
 	pendingAnswers,
+	sendingAnswers,
+	questionRequestId,
+	liveQuestions,
 	freeFormQuestion,
 	shownQuestion,
 	onShowQuestion,
@@ -207,8 +213,10 @@ export const Conversation = memo( function Conversation( {
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
 	pendingAnswers: Record< string, string >;
-	// Question whose "Something else" option is armed; its answer arrives from
-	// the composer rather than from an option click.
+	sendingAnswers?: boolean;
+	questionRequestId?: string;
+	liveQuestions?: PendingQuestion[];
+	// The question being answered in the inline text field.
 	freeFormQuestion: string | null;
 	// Question the open batch shows, after Next or Back; null follows the first
 	// unanswered one.
@@ -250,6 +258,36 @@ export const Conversation = memo( function Conversation( {
 		}
 		return answers;
 	}, [ baseEntries, data.summary.id, queuedPrompts ] );
+	// A repeated heading must never reactivate a card from an earlier request.
+	const activeBatches = useMemo( () => {
+		const latest = new Map< string, string >();
+		if ( pendingQuestions.size ) {
+			for ( const row of items ) {
+				for ( const item of row.kind === 'activity' ? row.items : [ row ] ) {
+					if ( item.kind !== 'agent-question-batch' ) continue;
+					for ( const q of item.questions ) {
+						if ( ! pendingQuestions.has( q.question ) ) continue;
+						// The active snapshot can arrive before the refreshed transcript.
+						// Never arm stale options or approval details under a new request ID.
+						const live =
+							questionRequestId &&
+							liveQuestions?.find( ( pending ) => pending.question === q.question );
+						if (
+							live &&
+							( replaceEqualDeep( q.confirmation, live.confirmation ) !== q.confirmation ||
+								replaceEqualDeep( q.options, live.options ) !== q.options ||
+								!! q.multiSelect !== !! live.multiSelect )
+						) {
+							latest.delete( q.question );
+							continue;
+						}
+						latest.set( q.question, item.key );
+					}
+				}
+			}
+		}
+		return new Set( latest.values() );
+	}, [ items, pendingQuestions, questionRequestId, liveQuestions ] );
 	const progressMessage = getProgressMessage( entries );
 	let lastAgentIndex = items.length - 1;
 	while ( lastAgentIndex >= 0 && getSender( items[ lastAgentIndex ] ) !== 'assistant' ) {
@@ -351,27 +389,34 @@ export const Conversation = memo( function Conversation( {
 						);
 					case 'agent-question-batch': {
 						const [ card ] = item.questions;
+						const active = activeBatches.has( item.key );
+						const key = active && questionRequestId ? item.key + ':' + questionRequestId : item.key;
 						return card.confirmation ? (
 							<ConfirmationCard
-								key={ item.key }
+								key={ key }
 								question={ card }
+								sending={ sendingAnswers }
 								// An answered card stays read-only when a later card with the same
 								// heading waits: answers travel keyed by the heading.
 								isWaiting={
+									active &&
 									! card.pickedLabel &&
 									pendingQuestions.has( card.question ) &&
 									! pendingAnswers[ card.question ]
 								}
-								pickedLabel={ card.pickedLabel ?? pendingAnswers[ card.question ] }
+								pickedLabel={
+									card.pickedLabel ?? ( active ? pendingAnswers[ card.question ] : undefined )
+								}
 								onAnswer={ onAnswerQuestion }
 								{ ...joined }
 							/>
 						) : (
 							<AgentQuestionBatch
-								key={ item.key }
+								key={ key }
 								questions={ item.questions }
-								pendingQuestions={ pendingQuestions }
-								pendingAnswers={ pendingAnswers }
+								sending={ sendingAnswers }
+								pendingQuestions={ active ? pendingQuestions : noQuestions }
+								pendingAnswers={ active ? pendingAnswers : noAnswers }
 								freeFormQuestion={ freeFormQuestion }
 								shownQuestion={ shownQuestion }
 								onShowQuestion={ onShowQuestion }
@@ -408,6 +453,8 @@ export const Conversation = memo( function Conversation( {
 		},
 		[
 			baseEntries,
+			activeBatches,
+			questionRequestId,
 			branchTitle,
 			freeFormQuestion,
 			isRunning,
@@ -421,6 +468,7 @@ export const Conversation = memo( function Conversation( {
 			onShowQuestion,
 			onStartChat,
 			pendingAnswers,
+			sendingAnswers,
 			pendingQuestions,
 			progressMessage,
 			questionReplies,

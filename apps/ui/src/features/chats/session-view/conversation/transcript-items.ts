@@ -322,11 +322,16 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				if ( ! data ) {
 					continue;
 				}
-				// A confirmation card stands on its own, never in a batch of questions.
-				if ( questions.length && ( data.confirmation || questions[ 0 ].confirmation ) ) {
+				const entryId = entries[ entryIndex ].id;
+				// Adjacent live requests can have identical questions.
+				if (
+					questions.length &&
+					( data.confirmation ||
+						questions[ 0 ].confirmation ||
+						( entryId.startsWith( OPTIMISTIC_QUESTION_ID_PREFIX ) && entryId.endsWith( ':0' ) ) )
+				) {
 					break;
 				}
-				const entryId = entries[ entryIndex ].id;
 				questions.push( {
 					key: `${ entryIndex }:question`,
 					entryId: entryId.startsWith( OPTIMISTIC_QUESTION_ID_PREFIX ) ? undefined : entryId,

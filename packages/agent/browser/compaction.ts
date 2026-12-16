@@ -6,7 +6,7 @@ import type { Api, Message, Model } from '@earendil-works/pi-ai';
 // pi-coding-agent's compaction, which runs in Node only: its settings, and the
 // summary request it sends word for word, since the AI proxy accepts only
 // system prompts it knows.
-const COMPACTION_SETTINGS = { reserveTokens: 16_384, keepRecentTokens: 20_000 };
+export const COMPACTION_SETTINGS = { reserveTokens: 16_384, keepRecentTokens: 20_000 };
 const TOOL_RESULT_MAX_CHARS = 2000;
 const SUMMARIZATION_SYSTEM_PROMPT = `You are a context summarization assistant. Your task is to read a conversation between a user and an AI assistant, then produce a structured summary following the exact format specified.
 

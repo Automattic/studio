@@ -81,8 +81,7 @@ const browserTools = () =>
 		] )
 	);
 
-// Not on Windows, where pi resolves the server's paths by this computer's rules.
-it.skipIf( process.platform === 'win32' ).each< [ string, string, object ] >( [
+it.each< [ string, string, object ] >( [
 	[ 'reads a file', 'Read', { path: 'theme/style.css' } ],
 	[ 'reads part of a file', 'Read', { path: '@theme/style.css', offset: 2, limit: 1 } ],
 	[ 'reads past the end of a file', 'Read', { path: 'theme/style.css', offset: 99 } ],

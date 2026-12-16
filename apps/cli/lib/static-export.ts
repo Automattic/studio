@@ -99,10 +99,11 @@ export async function exportStaticSite( {
 		await fs.promises.cp( path.join( stagingDir, 'output' ), outputDir, { recursive: true } );
 
 		// URLs of the pages and files the driver could not export.
-		const skipped = await fs.promises
+		const skippedUrls: string[] = await fs.promises
 			.readFile( path.join( stagingDir, 'skipped.json' ), 'utf8' )
-			.catch( () => '[]' );
-		return { skippedUrls: JSON.parse( skipped ) };
+			.then( JSON.parse )
+			.catch( () => [] );
+		return { skippedUrls };
 	} finally {
 		forgetStaging();
 		await removeStaging();

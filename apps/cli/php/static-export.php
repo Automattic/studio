@@ -74,11 +74,12 @@ WP_CLI::add_wp_hook(
 	'ss_find_excludable',
 	function ( $excludable, $static_page ) use ( &$studio_static_request_asset ) {
 		$studio_static_request_asset = false;
-		$studio_static_request_asset = \Simply_Static\Util::is_local_asset_url( $static_page->url )
+		$studio_static_request_asset = false === $excludable
+			&& \Simply_Static\Util::is_local_asset_url( $static_page->url )
 			&& is_wp_error( \Simply_Static\Util::resolve_local_asset_path( $static_page->url ) );
 		return $excludable;
 	},
-	10,
+	PHP_INT_MAX,
 	2
 );
 

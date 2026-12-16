@@ -83,7 +83,7 @@ const MAX_LISTED_SKIPPED_URLS = 5;
 function formatSkippedUrls( urls: string[] ): string {
 	const listed = urls
 		.slice( 0, MAX_LISTED_SKIPPED_URLS )
-		.map( ( url ) => new URL( url ).pathname )
+		.map( ( url ) => ( URL.canParse( url ) ? new URL( url ).pathname : url ) )
 		.join( ', ' );
 	const more = urls.length - MAX_LISTED_SKIPPED_URLS;
 	// translators: 1: list of URLs, 2: number of URLs left out of the list.

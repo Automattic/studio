@@ -266,9 +266,6 @@
 	"Activate all plugins": [
 		"Kích hoạt tất cả plugin"
 	],
-	"Activate hosting features": [
-		"Kích hoạt tính năng hosting"
-	],
 	"Activate hosting features for %s?": [
 		"Kích hoạt tính năng hosting cho %s?"
 	],
@@ -421,12 +418,6 @@
 	],
 	"Approve for me": [
 		"Chấp thuận thay tôi"
-	],
-	"Archive %d chat?": [
-		"Lưu trữ %d cuộc trò chuyện?"
-	],
-	"Archive chat?": [
-		"Lưu trữ cuộc trò chuyện?"
 	],
 	"Archived chat": [
 		"Cuộc trò chuyện đã lưu trữ"
@@ -941,9 +932,6 @@
 	"Continue to Grok Build": [
 		"Tiếp tục đến Grok Build"
 	],
-	"Continue tour": [
-		"Tiếp tục tham quan"
-	],
 	"Continue with GitHub": [
 		"Tiếp tục với GitHub"
 	],
@@ -1247,9 +1235,6 @@
 	"Create a key in your [OpenRouter settings](https://openrouter.ai/settings/keys), then paste it below.": [
 		"Tạo khóa trong [cài đặt OpenRouter](https://openrouter.ai/settings/keys) của bạn, sau đó dán vào bên dưới."
 	],
-	"Create a site": [
-		"Tạo trang web"
-	],
 	"Create in chat instead": [
 		"Tạo trong cuộc trò chuyện"
 	],
@@ -1273,9 +1258,6 @@
 	],
 	"Creating preview link…": [
 		"Đang tạo liên kết xem trước…"
-	],
-	"Creating site": [
-		"Đang tạo trang web"
 	],
 	"Credit balance unavailable.": [
 		"Không xem được số dư tín dụng."
@@ -1853,9 +1835,6 @@
 	"Give the skill a name with letters or numbers.": [
 		"Đặt tên kỹ năng bằng chữ cái hoặc chữ số."
 	],
-	"Go to": [
-		"Đi tới"
-	],
 	"Google Gemini API key": [
 		"Khóa API Google Gemini"
 	],
@@ -2135,9 +2114,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Hãy đăng nhập để xem các trang web WordPress.com và Pressable của bạn."
 	],
-	"Log out of WordPress.com?": [
-		"Đăng xuất khỏi WordPress.com?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"Tên đăng nhập hoặc email cho cuộc trò chuyện với tác nhân AI của trang web. Để trống để dùng quản trị viên duy nhất của trang web."
 	],
@@ -2273,9 +2249,6 @@
 	"Move a domain you own from its current registrar": [
 		"Chuyển tên miền bạn sở hữu từ nhà đăng ký hiện tại"
 	],
-	"Move to": [
-		"Chuyển đến"
-	],
 	"Multiple sites can now stay expanded.": [
 		"Giờ đây có thể mở rộng nhiều trang web cùng lúc."
 	],
@@ -2351,9 +2324,6 @@
 	"No local server answered at %s. Check the address, and that your server is running.": [
 		"Không có máy chủ cục bộ nào phản hồi tại %s. Hãy kiểm tra địa chỉ và đảm bảo máy chủ của bạn đang chạy."
 	],
-	"No matching sites": [
-		"Không có trang web phù hợp"
-	],
 	"No models found.": [
 		"Không tìm thấy mô hình nào."
 	],
@@ -2383,9 +2353,6 @@
 	],
 	"Not answered": [
 		"Chưa trả lời"
-	],
-	"Not available": [
-		"Không khả dụng"
 	],
 	"Note": [
 		"Ghi chú"
@@ -2521,9 +2488,6 @@
 	],
 	"Opens at %s.": [
 		"Mở tại %s."
-	],
-	"Options": [
-		"Lựa chọn"
 	],
 	"Options for %s": [
 		"Tùy chọn cho %s"
@@ -2663,9 +2627,6 @@
 	"Preview limit reached": [
 		"Đã đạt giới hạn bản xem trước"
 	],
-	"Preview link": [
-		"Liên kết xem trước"
-	],
 	"Preview link is not available yet. Please try again.": [
 		"Liên kết xem trước chưa sẵn sàng. Vui lòng thử lại."
 	],
@@ -2686,9 +2647,6 @@
 	],
 	"Previews": [
 		"Bản xem trước"
-	],
-	"Price": [
-		"Giá"
 	],
 	"Price: %s.": [
 		"Giá: %s."
@@ -2809,9 +2767,6 @@
 	],
 	"Queue paused · /queue to manage": [
 		"Hàng chờ đã tạm dừng · /queue để quản lý"
-	],
-	"Queued": [
-		"Trong hàng chờ"
 	],
 	"Queued message %d": [
 		"Tin nhắn %d trong hàng chờ"
@@ -3185,9 +3140,6 @@
 	"Send annotations together": [
 		"Gửi các chú thích cùng lúc"
 	],
-	"Send feedback…": [
-		"Gửi phản hồi…"
-	],
 	"Send now": [
 		"Gửi ngay"
 	],
@@ -3347,9 +3299,6 @@
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"Trang web %1$s cần bật tính năng hosting. Vui lòng truy cập https://my.wordpress.com/sites/%2$s?activate-hosting=true để kích hoạt, rồi thử lại."
 	],
-	"Site address": [
-		"Địa chỉ trang web"
-	],
 	"Site agent": [
 		"Tác nhân AI của trang web"
 	],
@@ -3430,12 +3379,6 @@
 	],
 	"Start a new chat with %s?": [
 		"Bắt đầu cuộc trò chuyện mới với %s?"
-	],
-	"Start a site": [
-		"Khởi động trang web"
-	],
-	"Start building": [
-		"Bắt đầu xây dựng"
 	],
 	"Start building with free AI credits.": [
 		"Bắt đầu xây dựng với tín dụng AI miễn phí."
@@ -3896,9 +3839,6 @@
 	"This site is no longer available": [
 		"Trang web này không còn khả dụng"
 	],
-	"This site is no longer available.": [
-		"Trang web này không còn khả dụng."
-	],
 	"This site is not eligible for hosting features.": [
 		"Trang web này không đủ điều kiện dùng tính năng hosting."
 	],
@@ -3944,9 +3884,6 @@
 	"Tour paused": [
 		"Đã tạm dừng phần tham quan"
 	],
-	"Transfer": [
-		"Chuyển về"
-	],
 	"Transfer it to WordPress.com from its current registrar": [
 		"Chuyển tên miền về WordPress.com từ nhà đăng ký hiện tại"
 	],
@@ -3964,9 +3901,6 @@
 	],
 	"Try again. If it keeps failing, check your provider settings.": [
 		"Hãy thử lại. Nếu vẫn không được, hãy kiểm tra cài đặt nhà cung cấp."
-	],
-	"Try it": [
-		"Dùng thử"
 	],
 	"Try starting the site again when this finishes.": [
 		"Hãy thử khởi động trang web lần nữa khi việc này hoàn tất."
@@ -4304,9 +4238,6 @@
 	"WordPress folder": [
 		"Thư mục WordPress"
 	],
-	"WordPress multisite": [
-		"WordPress multisite"
-	],
 	"WordPress set up": [
 		"Đã thiết lập WordPress"
 	],
@@ -4345,9 +4276,6 @@
 	],
 	"Work on development site": [
 		"Làm việc với trang web phát triển"
-	],
-	"Work on live site": [
-		"Làm việc với trang web trực tuyến"
 	],
 	"Work on staging site": [
 		"Làm việc với trang web thử nghiệm"

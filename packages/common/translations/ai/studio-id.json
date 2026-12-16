@@ -322,13 +322,6 @@
 	"Approve the connection in your browser.": [
 		"Setujui koneksi di browser Anda."
 	],
-	"Archive %d chat?": [
-		"Arsipkan %d obrolan?",
-		"Arsipkan %d obrolan?"
-	],
-	"Archive chat?": [
-		"Arsipkan obrolan?"
-	],
 	"Archived": [
 		"Diarsipkan"
 	],
@@ -975,9 +968,6 @@
 	"Creating preview": [
 		"Membuat pratinjau"
 	],
-	"Creating site": [
-		"Membuat situs"
-	],
 	"Credit balance unavailable.": [
 		"Saldo kredit tidak tersedia."
 	],
@@ -1431,9 +1421,6 @@
 	"File…": [
 		"File…"
 	],
-	"Filter by": [
-		"Filter berdasarkan"
-	],
 	"Filter sites": [
 		"Filter situs"
 	],
@@ -1496,9 +1483,6 @@
 	],
 	"Get ready to chat": [
 		"Bersiaplah untuk mengobrol"
-	],
-	"Get site details": [
-		"Ambil detail situs"
 	],
 	"Getting started": [
 		"Memulai"
@@ -1740,9 +1724,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Login untuk melihat situs WordPress.com dan Pressable Anda."
 	],
-	"Log out of WordPress.com?": [
-		"Logout dari WordPress.com?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"Nama pengguna atau email untuk obrolan dengan agen situs. Biarkan kosong untuk menggunakan satu-satunya administrator situs."
 	],
@@ -1866,9 +1847,6 @@
 	"Move down": [
 		"Pindahkan ke bawah"
 	],
-	"Move to": [
-		"Pindahkan ke"
-	],
 	"Move up": [
 		"Pindahkan ke atas"
 	],
@@ -1901,9 +1879,6 @@
 	],
 	"New site address: %s": [
 		"Alamat situs baru: %s"
-	],
-	"New site…": [
-		"Situs baru…"
 	],
 	"New skill": [
 		"Keterampilan baru"
@@ -1938,9 +1913,6 @@
 	"No domains found.": [
 		"Domain tidak ditemukan."
 	],
-	"No matching sites": [
-		"Tidak ada situs yang cocok"
-	],
 	"No matching sites.": [
 		"Tidak ada situs yang cocok."
 	],
@@ -1968,14 +1940,8 @@
 	"No skills on this site yet": [
 		"Belum ada keterampilan di situs ini"
 	],
-	"Not available": [
-		"Tidak tersedia"
-	],
 	"Note": [
 		"Catatan"
-	],
-	"Nothing found.": [
-		"Tidak ada yang ditemukan."
 	],
 	"Off": [
 		"Nonaktif"
@@ -2028,9 +1994,6 @@
 	"Open folder": [
 		"Buka folder"
 	],
-	"Open in Browser": [
-		"Buka di browser"
-	],
 	"Open link in browser": [
 		"Buka tautan di browser"
 	],
@@ -2069,9 +2032,6 @@
 	],
 	"Opens at %s.": [
 		"Terbuka di %s."
-	],
-	"Options": [
-		"Pilihan"
 	],
 	"Options for %s": [
 		"Pilihan untuk %s"
@@ -2175,9 +2135,6 @@
 	"Preview is missing your theme edits": [
 		"Pratinjau tidak memuat editan tema Anda"
 	],
-	"Preview link": [
-		"Tautan pratinjau"
-	],
 	"Preview of %s": [
 		"Pratinjau %s"
 	],
@@ -2247,9 +2204,6 @@
 	"Push a site": [
 		"Dorong situs"
 	],
-	"Queued": [
-		"Dalam antrean"
-	],
 	"Queued message %d": [
 		"Pesan dalam antrean %d"
 	],
@@ -2276,9 +2230,6 @@
 	],
 	"Refresh preview": [
 		"Segarkan pratinjau"
-	],
-	"Register": [
-		"Daftarkan"
 	],
 	"Register it": [
 		"Daftarkan"
@@ -2345,9 +2296,6 @@
 	],
 	"Replying to: %s": [
 		"Membalas: %s"
-	],
-	"Reset filter": [
-		"Atur ulang filter"
 	],
 	"Responsive preview": [
 		"Pratinjau responsif"
@@ -2533,9 +2481,6 @@
 	"Send annotations one at a time": [
 		"Kirim anotasi satu per satu"
 	],
-	"Send feedback…": [
-		"Kirim umpan balik…"
-	],
 	"Send now": [
 		"Kirim sekarang"
 	],
@@ -2641,9 +2586,6 @@
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"Situs %1$s mengharuskan fitur hosting diaktifkan. Silakan kunjungi https://my.wordpress.com/sites/%2$s?activate-hosting=true untuk mengaktifkannya, lalu coba lagi."
 	],
-	"Site address": [
-		"Alamat situs"
-	],
 	"Site agent": [
 		"Agen situs"
 	],
@@ -2719,12 +2661,6 @@
 	"Start a new chat with %s?": [
 		"Mulai obrolan baru dengan %s?"
 	],
-	"Start a site": [
-		"Mulai situs"
-	],
-	"Start building": [
-		"Mulai membangun"
-	],
 	"Start chat": [
 		"Mulai obrolan"
 	],
@@ -2787,9 +2723,6 @@
 	],
 	"Stop a site to start another.": [
 		"Hentikan situs untuk memulai situs lain."
-	],
-	"Storage": [
-		"Penyimpanan"
 	],
 	"Strong": [
 		"Kuat"
@@ -2995,9 +2928,6 @@
 	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
 		"Akun GitHub ini tidak memiliki paket Copilot. Pilih paket di github.com/features/copilot."
 	],
-	"This can take a few minutes.": [
-		"Proses ini dapat memakan waktu beberapa menit."
-	],
 	"This chat now uses “%s”": [
 		"Obrolan ini sekarang menggunakan “%s”"
 	],
@@ -3016,9 +2946,6 @@
 	],
 	"This site is no longer available in WordPress Studio.": [
 		"Situs ini tidak lagi tersedia di WordPress Studio."
-	],
-	"This site is no longer available.": [
-		"Situs ini sudah tidak tersedia."
 	],
 	"This site is not eligible for hosting features.": [
 		"Situs ini tidak memenuhi syarat untuk fitur hosting."
@@ -3070,9 +2997,6 @@
 	],
 	"Try another search.": [
 		"Coba pencarian lain."
-	],
-	"Try it": [
-		"Coba"
 	],
 	"Try starting the chat again, or open your site.": [
 		"Coba mulai obrolan lagi, atau buka situs Anda."
@@ -3272,9 +3196,6 @@
 	],
 	"What would you like to open?": [
 		"Apa yang ingin Anda buka?"
-	],
-	"What’s New": [
-		"Yang Baru"
 	],
 	"When should agents use it?": [
 		"Kapan agen harus menggunakannya?"

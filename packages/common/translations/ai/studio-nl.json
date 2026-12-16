@@ -321,13 +321,6 @@
 	"Approve for me": [
 		"Voor mij goedkeuren"
 	],
-	"Archive %d chat?": [
-		"%d chat archiveren?",
-		"%d chats archiveren?"
-	],
-	"Archive chat?": [
-		"Chat archiveren?"
-	],
 	"Archived": [
 		"Gearchiveerd"
 	],
@@ -689,9 +682,6 @@
 	"Continue on “%s” in a new chat": [
 		"Verder werken aan ‘%s’ in een nieuwe chat"
 	],
-	"Continue tour": [
-		"Rondleiding vervolgen"
-	],
 	"Continue with GitHub": [
 		"Doorgaan met GitHub"
 	],
@@ -881,9 +871,6 @@
 	"Create a key in your [OpenRouter settings](https://openrouter.ai/settings/keys), then paste it below.": [
 		"Maak een sleutel aan in je [OpenRouter-instellingen](https://openrouter.ai/settings/keys) en plak deze hieronder."
 	],
-	"Create a site": [
-		"Een site aanmaken"
-	],
 	"Create in chat instead": [
 		"In plaats daarvan in chat aanmaken"
 	],
@@ -898,9 +885,6 @@
 	],
 	"Creating local site": [
 		"Lokale site wordt aangemaakt"
-	],
-	"Creating site": [
-		"Site wordt aangemaakt"
 	],
 	"Credit balance unavailable.": [
 		"Creditsaldo niet beschikbaar."
@@ -946,9 +930,6 @@
 	],
 	"Delete a preview site": [
 		"Een voorbeeldsite verwijderen"
-	],
-	"Delete a site": [
-		"Een site verwijderen"
 	],
 	"Delete a site and its chats": [
 		"Een site en de bijbehorende chats verwijderen"
@@ -1018,9 +999,6 @@
 	],
 	"Done, thanks!": [
 		"Klaar, bedankt!"
-	],
-	"Don’t ask again": [
-		"Niet meer vragen"
 	],
 	"Download WordPress Studio %s?": [
 		"WordPress Studio %s downloaden?"
@@ -1237,9 +1215,6 @@
 	],
 	"Files": [
 		"Bestanden"
-	],
-	"Filter by": [
-		"Filteren op"
 	],
 	"Filter sites": [
 		"Sites filteren"
@@ -1538,9 +1513,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Log in om je WordPress.com- en Pressable-sites te zien."
 	],
-	"Log out of WordPress.com?": [
-		"Uitloggen bij WordPress.com?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"Gebruikersnaam of e-mailadres voor de chat met de site-agent. Laat leeg om de enige beheerder van de site te gebruiken."
 	],
@@ -1649,9 +1621,6 @@
 	"Move down": [
 		"Omlaag verplaatsen"
 	],
-	"Move to": [
-		"Verplaatsen naar"
-	],
 	"Move up": [
 		"Omhoog verplaatsen"
 	],
@@ -1720,9 +1689,6 @@
 	],
 	"No domains found.": [
 		"Geen domeinen gevonden."
-	],
-	"No matching sites": [
-		"Geen overeenkomende sites"
 	],
 	"No matching sites.": [
 		"Geen overeenkomende sites."
@@ -1874,9 +1840,6 @@
 	"Options for Pinned": [
 		"Opties voor Vastgemaakt"
 	],
-	"Origin": [
-		"Herkomst"
-	],
 	"Other files": [
 		"Andere bestanden"
 	],
@@ -1954,9 +1917,6 @@
 	],
 	"Preview is missing your theme edits": [
 		"Je themabewerkingen ontbreken in het voorbeeld"
-	],
-	"Preview link": [
-		"Voorbeeldlink"
 	],
 	"Preview links": [
 		"Voorbeeldlinks"
@@ -2048,9 +2008,6 @@
 	"Queue paused · /queue to manage": [
 		"Wachtrij gepauzeerd · /queue om te beheren"
 	],
-	"Queued": [
-		"In de wachtrij"
-	],
 	"Read site title": [
 		"Sitetitel lezen"
 	],
@@ -2122,12 +2079,6 @@
 	],
 	"Responsive preview": [
 		"Responsief voorbeeld"
-	],
-	"Restart": [
-		"Opnieuw opstarten"
-	],
-	"Restore": [
-		"Herstellen"
 	],
 	"Restore %s to before this message?": [
 		"%s herstellen naar de staat van vóór dit bericht?"
@@ -2312,12 +2263,6 @@
 	"Send annotations one at a time": [
 		"Aantekeningen één voor één verzenden"
 	],
-	"Send feedback…": [
-		"Stuur feedback…"
-	],
-	"Send now": [
-		"Nu verzenden"
-	],
 	"Server": [
 		"Server"
 	],
@@ -2381,9 +2326,6 @@
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"Voor site %1$s moeten hostingfuncties zijn ingeschakeld. Ga naar https://my.wordpress.com/sites/%2$s?activate-hosting=true om ze te activeren en probeer het opnieuw."
 	],
-	"Site address": [
-		"Siteadres"
-	],
 	"Site agent": [
 		"Site-agent"
 	],
@@ -2435,9 +2377,6 @@
 	"Start a new chat with %s?": [
 		"Een nieuwe chat starten met %s?"
 	],
-	"Start a site": [
-		"Een site starten"
-	],
 	"Start building": [
 		"Begin met bouwen"
 	],
@@ -2473,9 +2412,6 @@
 	],
 	"Stop a site to start another.": [
 		"Stop een site om een andere te starten."
-	],
-	"Storage": [
-		"Opslag"
 	],
 	"Strong": [
 		"Sterk"
@@ -2667,9 +2603,6 @@
 	"This site is no longer available": [
 		"Deze site is niet meer beschikbaar"
 	],
-	"This site is no longer available.": [
-		"Deze site is niet meer beschikbaar."
-	],
 	"This site is not eligible for hosting features.": [
 		"Deze site komt niet in aanmerking voor hostingfuncties."
 	],
@@ -2853,9 +2786,6 @@
 	"Value": [
 		"Waarde"
 	],
-	"Verify your email": [
-		"Verifieer je e-mailadres"
-	],
 	"Verify your email to use WordPress.com AI.": [
 		"Verifieer je e-mailadres om WordPress.com AI te gebruiken."
 	],
@@ -2883,9 +2813,6 @@
 	],
 	"What would you like to open?": [
 		"Wat wil je openen?"
-	],
-	"What’s New": [
-		"Wat is er nieuw"
 	],
 	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
 		"Wanneer je bent ingelogd bij WordPress.com, worden nieuwe gebruiksgegevens aan je account gekoppeld."
@@ -2937,9 +2864,6 @@
 	],
 	"WordPress set up": [
 		"WordPress ingesteld"
-	],
-	"WordPress user": [
-		"WordPress-gebruiker"
 	],
 	"WordPress.com account": [
 		"WordPress.com-account"

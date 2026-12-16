@@ -17,6 +17,10 @@ const sites = [
 	makeSite( { id: 'a', name: 'Alpha', running: false } ),
 	makeSite( { id: 'b', name: 'Beta', running: true } ),
 ];
+const extraSites = ( prefix: string, count: number ) =>
+	Array.from( { length: count }, ( _, index ) =>
+		makeSite( { id: prefix + index, name: prefix + index } )
+	);
 const sessions = [ 'old', 'new' ].map( ( id, index ) => ( {
 	summary: makeSession( {
 		id,
@@ -109,10 +113,23 @@ it( 'changes nested chat sorting while preserving saved chat order and Recent', 
 	).toEqual( [ 'Newer chat', 'Older chat' ] );
 } );
 
+it( 'hides search in a section with fewer than five sites', async () => {
+	const connector = createFakeConnector( {
+		sites: [ ...sites, ...extraSites( 'Local', 3 ) ],
+		preferences: { sidebarSections: [ { id: 'clients', name: 'Clients', siteIds: [ 'a' ] } ] },
+	} );
+	renderApp( { connector, path: '/sites/a' } );
+	await screen.findByRole( 'button', { name: 'Local2' } );
+	expect( screen.queryAllByRole( 'button', { name: /^Search sites/ } ) ).toHaveLength( 0 );
+} );
+
 it( 'sorts each section independently and scopes search to its members', async () => {
+	const clientsExtra = extraSites( 'Client', 3 );
 	const connector = createFakeConnector( {
 		sites: [
 			...sites,
+			...clientsExtra,
+			...extraSites( 'Main', 3 ),
 			makeSite( { id: 'c', name: 'Acorn', running: false } ),
 			makeSite( { id: 'd', name: 'Birch', running: true } ),
 		],
@@ -121,7 +138,13 @@ it( 'sorts each section independently and scopes search to its members', async (
 			sidebarSiteSort: 'status',
 			sidebarChatSort: 'updated',
 			sidebarChatOrder: { a: [ 'old', 'new' ] },
-			sidebarSections: [ { id: 'clients', name: 'Clients', siteIds: [ 'a', 'b' ] } ],
+			sidebarSections: [
+				{
+					id: 'clients',
+					name: 'Clients',
+					siteIds: [ 'a', 'b', ...clientsExtra.map( ( site ) => site.id ) ],
+				},
+			],
 		},
 	} );
 	renderApp( { connector, path: '/sites/a' } );
@@ -246,7 +269,7 @@ it( 'sorts live sites by their displayed names, including fallback domains', asy
 it( 'sorts the combined list and searches by a live domain', async () => {
 	const connector = createFakeConnector(
 		{
-			sites,
+			sites: [ ...sites, ...extraSites( 'Local', 1 ) ],
 			user: TEST_USER,
 			preferences: { sidebarSiteSort: 'name' },
 		},
@@ -399,7 +422,7 @@ it( 'filters each section independently and keeps Local sites visible when pagin
 	await waitFor( () => expect( clientFilter ).toHaveFocus() );
 	await user.keyboard( '{Enter}{Home}{Enter}' );
 	await waitFor( () =>
-		expect( clients.getByRole( 'button', { name: 'Search sites in Clients' } ) ).toHaveFocus()
+		expect( clients.getByRole( 'button', { name: 'Add site to Clients' } ) ).toHaveFocus()
 	);
 	expect( clients.getByRole( 'button', { name: 'Client copy' } ) ).toBeVisible();
 } );
@@ -407,7 +430,7 @@ it( 'filters each section independently and keeps Local sites visible when pagin
 it.each( [ 'Settings', 'Command palette' ] )(
 	'clears the current filter and temporary sort through Reset interface in %s',
 	async ( entry ) => {
-		const connector = createFakeConnector( { sites } );
+		const connector = createFakeConnector( { sites: [ ...sites, ...extraSites( 'Local', 3 ) ] } );
 		connector.capabilities.sidebarSiteOrder = false;
 		const { history } = renderApp( { connector, path: '/sites/a' } );
 		const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );

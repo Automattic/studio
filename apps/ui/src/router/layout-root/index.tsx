@@ -75,7 +75,7 @@ function DeletedSiteRedirect() {
 
 				const { sessionId, siteId } = paramsRef.current;
 				if ( siteId && siteId === event.siteId ) {
-					void navigate( { to: '/' } );
+					void navigate( { to: '/', search: true } );
 					return;
 				}
 				if ( ! sessionId ) {
@@ -96,7 +96,7 @@ function DeletedSiteRedirect() {
 						? aiSessionBelongsToSite( openSession, deletedSite )
 						: openSession.ownerSiteId === event.siteId );
 				if ( belongsToDeletedSite ) {
-					void navigate( { to: '/' } );
+					void navigate( { to: '/', search: true } );
 				}
 			} ),
 		[ connector, navigate, queryClient ]

@@ -1,7 +1,6 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { sortSites } from '@studio/common/lib/sort-sites';
 import { createRoute, redirect } from '@tanstack/react-router';
-import { StartupScreen } from '@/app/startup-screen';
 import {
 	fetchLiveSite,
 	fetchWorkspaceLiveSites,
@@ -15,10 +14,6 @@ import { rootRoute } from '../layout-root';
 export const indexRoute = createRoute( {
 	getParentRoute: () => rootRoute,
 	path: '/',
-	// Keep the opening screen until the initial destination is known.
-	pendingComponent: StartupScreen,
-	pendingMs: 0,
-	pendingMinMs: 0,
 	// Redirects carry the root search along, so Settings or Add site opened from
 	// the shell isn't closed by them.
 	beforeLoad: async ( { context, search } ) => {

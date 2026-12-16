@@ -77,12 +77,12 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 					return;
 				}
 			}
-			void navigate( { to: '/' } );
+			void navigate( { to: '/', search: true } );
 			return;
 		}
 		const site = findAiSessionOwnerSite( sites, viewing );
 		if ( ! site ) {
-			void navigate( { to: '/' } );
+			void navigate( { to: '/', search: true } );
 			return;
 		}
 		const chats = orderChats(

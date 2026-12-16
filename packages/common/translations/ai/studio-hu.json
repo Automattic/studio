@@ -2363,9 +2363,6 @@
 	"Done, thanks!": [
 		"Kész, köszönöm!"
 	],
-	"Don’t ask again": [
-		"Ne kérdezd meg újra"
-	],
 	"Download & copy command": [
 		"Letöltés és parancs másolása"
 	],
@@ -2879,9 +2876,6 @@
 	"File…": [
 		"Fájl…"
 	],
-	"Filter by": [
-		"Szűrés"
-	],
 	"Filter sites": [
 		"Oldalak szűrése"
 	],
@@ -3057,9 +3051,6 @@
 	"Go forward in preview": [
 		"Előre az előnézetben"
 	],
-	"Go to": [
-		"Ugrás"
-	],
 	"Google Gemini API key": [
 		"Google Gemini API-kulcs"
 	],
@@ -3173,9 +3164,6 @@
 	],
 	"Hue": [
 		"Színárnyalat"
-	],
-	"ID": [
-		"Azonosító"
 	],
 	"ID of the checkpoint, as `studio checkpoint list` shows it": [
 		"Az ellenőrzőpont azonosítója, ahogy a `studio checkpoint list` mutatja"
@@ -3587,9 +3575,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Jelentkezz be a WordPress.com és Pressable oldalaid megtekintéséhez."
 	],
-	"Log out of WordPress.com?": [
-		"Kijelentkezel a WordPress.com-ból?"
-	],
 	"Logged in to WordPress.com": [
 		"Bejelentkezve a WordPress.com-ra"
 	],
@@ -3796,9 +3781,6 @@
 	],
 	"Move site files to trash (use --no-files to keep files)": [
 		"Az oldal fájljainak kukába helyezése (a fájlok megtartásához használd a --no-files kapcsolót)"
-	],
-	"Move to": [
-		"Áthelyezés ide"
 	],
 	"Multiple WordPress.com sites are available. Re-run with `--remote-site <site-url-or-id>`.": [
 		"Több WordPress.com oldal is elérhető. Futtasd újra a `--remote-site <site-url-or-id>` kapcsolóval."
@@ -4208,17 +4190,11 @@
 	"Opens at %s.": [
 		"Itt nyílik meg: %s."
 	],
-	"Options": [
-		"Lehetőségek"
-	],
 	"Options for %s": [
 		"%s beállításai"
 	],
 	"Options for Pinned": [
 		"A Rögzítve szakasz beállításai"
-	],
-	"Origin": [
-		"Eredet"
 	],
 	"Original chat": [
 		"Eredeti csevegés"
@@ -4930,9 +4906,6 @@
 	"Reset appearance tint": [
 		"A megjelenés színárnyalatának visszaállítása"
 	],
-	"Reset filter": [
-		"Szűrő visszaállítása"
-	],
 	"Reset folder name to match site name": [
 		"A mappanév visszaállítása az oldal nevére"
 	],
@@ -4963,9 +4936,6 @@
 	],
 	"Responsive preview": [
 		"Reszponzív előnézet"
-	],
-	"Restart": [
-		"Újraindítás"
 	],
 	"Restart site": [
 		"Oldal újraindítása"
@@ -5323,9 +5293,6 @@
 	"Send answer": [
 		"Válasz küldése"
 	],
-	"Send feedback…": [
-		"Visszajelzés küldése…"
-	],
 	"Send now": [
 		"Küldés most"
 	],
@@ -5568,9 +5535,6 @@
 	],
 	"Site actions": [
 		"Oldalműveletek"
-	],
-	"Site address": [
-		"Oldalcím"
 	],
 	"Site agent": [
 		"Oldalügynök"
@@ -5925,9 +5889,6 @@
 	],
 	"Strong": [
 		"Erős"
-	],
-	"Studio": [
-		"Studio"
 	],
 	"Studio CLI requires Node.js %s or newer. You are running %s.\nUpgrade Node.js and run this command again.\nDownload: https://nodejs.org/en/download": [
 		"A Studio CLI-hez Node.js %s vagy újabb szükséges. A te verziód: %s.\nFrissítsd a Node.js-t, és futtasd újra ezt a parancsot.\nLetöltés: https://nodejs.org/en/download"
@@ -6547,9 +6508,6 @@
 	],
 	"This site is no longer available in WordPress Studio.": [
 		"Ez az oldal már nem érhető el a WordPress Studióban."
-	],
-	"This site is no longer available.": [
-		"Ez az oldal már nem érhető el."
 	],
 	"This site is not eligible for hosting features.": [
 		"Ez az oldal nem jogosult tárhelyfunkciókra."

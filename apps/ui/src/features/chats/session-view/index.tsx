@@ -17,6 +17,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useConnectLiveSite, useLiveSiteSigningIn } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -70,6 +71,7 @@ import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
+import { ConnectingActivity } from './conversation/trace';
 import { useMarkChatRead } from './use-mark-chat-read';
 import { useSendSiteDraft } from './use-send-site-draft';
 import { useStartSiteChat } from './use-start-site-chat';
@@ -328,6 +330,14 @@ function SessionViewContent( {
 
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	useMarkChatRead( sessionId, data?.summary, hasActiveRun );
+	// Studio Code works on the site's server; a site's own agent needs no connection from here.
+	const liveRemoteSite =
+		effectiveEnvironment === 'live' && ! siteAgent && ! ownerSite?.liveIssue
+			? ownerSite?.id
+			: undefined;
+	useConnectLiveSite( liveRemoteSite, hasActiveRun );
+	// Any chat on the site may be signing in to it: they share the connection.
+	const connectingAhead = useLiveSiteSigningIn( liveRemoteSite );
 
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
 	const { mutate: startSite } = useStartSite();
@@ -709,7 +719,7 @@ function SessionViewContent( {
 							connector.capabilities.messageReplies && isChatReady ? replyToQuestion : undefined
 						}
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
-						onOpenBranch={ switchSession }
+						onOpenChat={ switchSession }
 						onStartChat={ startOfferedChat }
 						revealMessage={ revealMessage }
 						onBranch={
@@ -762,6 +772,7 @@ function SessionViewContent( {
 						}
 					/>
 				) : null }
+				{ connectingAhead && ! hasActiveRun && ! showEmpty ? <ConnectingActivity /> : null }
 			</div>
 		</SessionFrame>
 	);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bindTool } from '@studio/agent/node/tools/define-tool';
-import { domainChangeTool, domainLookupTool } from '@studio/agent/node/tools/domains';
+import { bindTool } from '@studio/agent/core/tools/define-tool';
+import { domainChangeTool, domainLookupTool } from '@studio/agent/core/tools/domains';
 import { pushSiteTool } from '@studio/agent/node/tools/push-site';
 import { createFakeHost, fakeRemoteSite } from './fake-host';
 

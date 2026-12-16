@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * `studio auth login` in a real terminal, signed out: the token prompt stays on screen and a
+ * `studio auth login` in a real terminal, signed out: the paste prompt stays on screen and a
  * pasted token signs in. The browser and WordPress.com are stubbed (see terminal-stubs.mjs).
  *
  * Requires the CLI to be built first (`npm run cli:build`).
@@ -36,9 +36,9 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio auth login', () 
 			env = setupCliEnv();
 			terminal = runCliInTerminal( [ 'auth', 'login' ], env );
 
-			await terminal.waitForPrompt( 'Authentication token:' );
+			await terminal.waitForPrompt( 'Address or token:' );
 			const lines = ( await terminal.screen() ).filter( ( line ) => line.trim() );
-			expect( lines.at( -1 ) ).toContain( 'Authentication token:' );
+			expect( lines.at( -1 ) ).toContain( 'Address or token:' );
 
 			terminal.type( 'e2e-token\r' );
 			await terminal.waitForText( 'Authentication completed successfully!' );

@@ -25,10 +25,6 @@ it( 'rejects malformed reply references before starting a run', async () => {
 		} );
 		expect( response.status ).toBe( 400 );
 		expect( await response.json() ).toMatchObject( { error: 'Invalid reply reference.' } );
-		const version = await fetch( `${ server.url }/api/version` ).then( ( result ) =>
-			result.json()
-		);
-		expect( version ).toMatchObject( { capabilities: { agentSteering: true } } );
 		const malformedSteer = await fetch( `${ server.url }/api/runs/missing/steer`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },

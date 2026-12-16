@@ -69,6 +69,7 @@ import { formatToolOutputLines } from 'cli/ai/tool-result-renderers';
 import { getWpComSites } from 'cli/lib/api';
 import { openBrowser } from 'cli/lib/browser';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
+import { notifyTerminal } from 'cli/lib/notify';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSitesRunningStatus, isSiteRunning } from 'cli/lib/site-utils';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
@@ -1584,6 +1585,14 @@ export class AiChatUI implements AiOutputAdapter {
 		this.tui.requestRender();
 	}
 
+	setConnecting( connecting: boolean ): void {
+		if ( connecting ) {
+			this.showLoader( __( 'Connecting' ) );
+		} else if ( this.loaderVisible ) {
+			this.showLoader( randomThinkingMessage() );
+		}
+	}
+
 	private showLoader( message?: string ): void {
 		if ( ! this.loaderVisible ) {
 			// Re-attach trailing children in order so the final stack is
@@ -2281,9 +2290,15 @@ export class AiChatUI implements AiOutputAdapter {
 						.join( '\n' )
 						.trim();
 					this.showError( errorText || fallbackText || __( 'Unknown error' ) );
+					if ( ! this.replayMode ) {
+						void notifyTerminal( __( 'Studio Code stopped with an error' ) );
+					}
 					return;
 				}
 
+				if ( ! this.replayMode ) {
+					void notifyTerminal( __( 'Studio Code finished' ) );
+				}
 				const thinkingSec = Math.round( ( this.nowMs() - this.turnStartTime ) / 1000 );
 				if ( ! this.hasShownResponseMarker ) {
 					this.messages.addChild(

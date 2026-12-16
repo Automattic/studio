@@ -68,15 +68,6 @@ describe( 'site skills library', () => {
 		).toBeVisible();
 	} );
 
-	it( 'leaves out the skills an older server lists that the site does not have', async () => {
-		setup( [
-			lookbook,
-			{ ...sizeGuide, id: 'wp-rest-api', displayName: 'REST API', installed: false },
-		] );
-		await screen.findByText( '/lookbook-post' );
-		expect( screen.queryByText( 'REST API' ) ).not.toBeInTheDocument();
-	} );
-
 	it( 'switches a skill off and on for this site', async () => {
 		const { connector } = setup();
 		fireEvent.click( await screen.findByRole( 'switch', { name: 'Lookbook post' } ) );

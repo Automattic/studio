@@ -21,6 +21,7 @@
 	"devDependencies": {
 		"@studio/agent": "file:../../packages/agent",
 		"@studio/common": "file:../../packages/common",
-		"@studio/providers": "file:../../packages/providers"
+		"@studio/providers": "file:../../packages/providers",
+		"@wordpress/i18n": "^6.30.0"
 	}
 }

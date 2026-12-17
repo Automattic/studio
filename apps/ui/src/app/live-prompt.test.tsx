@@ -68,10 +68,11 @@ describe( 'Live preview links', () => {
 				/>
 			</StartPageContext.Provider>
 		);
-		expect( await screen.findByRole( 'button', { name: 'Add site' } ) ).toBeVisible();
-		expect( screen.queryByRole( 'button', { name: 'Site list options' } ) ).not.toBeInTheDocument();
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Settings' } ) );
-		expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
+		expect( await screen.findByText( 'WordPress Studio' ) ).toBeVisible();
+		expect( screen.queryByRole( 'complementary', { hidden: true } ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'button', { name: /show sidebar|hide sidebar/i } )
+		).not.toBeInTheDocument();
 		expect( connector.listAccountSites ).not.toHaveBeenCalled();
 		expect( connector.getSessions ).not.toHaveBeenCalled();
 		expect( connector.getUserPreferences ).not.toHaveBeenCalled();

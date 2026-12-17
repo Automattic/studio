@@ -19,12 +19,13 @@ import { getAppCommands, getPaletteChats } from '@/features/commands/studio-comm
 import { useSettingCommands } from '@/features/commands/use-setting-commands';
 import { useCollapseAll } from '@/features/sidebar';
 import { useOpenAddSite } from '@/features/sites';
-import type { SiteDetails } from '@/data/core';
+import { useConnector, type SiteDetails } from '@/data/core';
 
 const NO_SITES: SiteDetails[] = [];
 
 // The commands available everywhere: sites, chats, settings and the app's own.
 export function useAppCommands( siteId?: string ) {
+	const connector = useConnector();
 	const panelCommand = usePanelCommand( siteId );
 	const navigate = useNavigate();
 	const openSettings = useOpenSettings();
@@ -57,6 +58,9 @@ export function useAppCommands( siteId?: string ) {
 		sidebarOpen,
 		panelCommand,
 		settingCommands,
+		guestLogin: connector.capabilities.guest
+			? ( signup ) => void connector.authenticate( signup )
+			: undefined,
 		openAddSite: () => openAddSite(),
 		openSettings: () => openSettings(),
 		openSite,

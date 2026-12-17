@@ -367,7 +367,11 @@ span.agentIcon {
 
 .startTitle {
 	margin: 0;
-	font-size: var( --text-xl );
+	--start-text-title: clamp( 1.625rem, 3.5vw, 2.125rem );
+	font-size: var( --start-text-title );
+	line-height: 1.15;
+	letter-spacing: -0.04em;
+	text-wrap: balance;
 	font-weight: var( --font-weight-medium );
 	text-align: center;
 }

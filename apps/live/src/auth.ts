@@ -64,9 +64,11 @@ export async function hasLiveSession(): Promise< boolean > {
 }
 
 // Leaves for WordPress.com, which comes back to the page the user was on.
-export function startSignIn() {
+export function startSignIn( signup = false ) {
 	const returnTo = location.pathname + location.search;
-	location.assign( `/auth/sign-in?return=${ encodeURIComponent( returnTo ) }` );
+	location.assign(
+		`/auth/sign-in?return=${ encodeURIComponent( returnTo ) }${ signup ? '&signup=1' : '' }`
+	);
 }
 
 export async function signOut() {

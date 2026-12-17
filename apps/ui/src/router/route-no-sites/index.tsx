@@ -11,6 +11,8 @@ import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useContext, useEffect, useRef } from 'react';
+import { useConnector } from '@/data/core';
+import appIcon from '../../../../studio/assets/studio-app-icon.ico';
 import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
 import { useWelcomeOpen } from '@/data/queries/use-onboarding-completed';
 import { useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
@@ -25,6 +27,7 @@ import styles from './style.module.css';
 // The band above the empty workspace, keeping the sidebar toggle in reach
 // when the sidebar is hidden or opens over the content on a small window.
 function NoSitesHeader() {
+	const { capabilities } = useConnector();
 	const sidebarCollapsed = useSidebarCollapsed();
 	const reserveTrafficLightSpace = useTrafficLightSpace().start;
 	return (
@@ -35,7 +38,14 @@ function NoSitesHeader() {
 				sidebarCollapsed && reserveTrafficLightSpace && styles.headerSidebarCollapsed
 			) }
 		>
-			<HeaderSidebarToggle />
+			{ capabilities.guest ? (
+				<span className={ styles.brand }>
+					<img src={ appIcon } alt="" draggable={ false } />
+					WordPress Studio
+				</span>
+			) : (
+				<HeaderSidebarToggle />
+			) }
 		</header>
 	);
 }

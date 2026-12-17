@@ -57,7 +57,7 @@ export function StartComposer( {
 	}, [ initial ] );
 	return (
 		<div className={ styles.start }>
-			<h1 className={ styles.startTitle }>{ __( 'What would you like to build?' ) }</h1>
+			<h1 className={ styles.startTitle }>{ __( 'What will you build?' ) }</h1>
 			<Composer
 				ref={ composer }
 				autoFocus

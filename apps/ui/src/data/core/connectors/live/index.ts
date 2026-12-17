@@ -156,8 +156,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		async getAuthUser() {
 			return readSignIn()?.user ?? null;
 		},
-		async authenticate() {
-			startSignIn();
+		async authenticate( signup ) {
+			startSignIn( signup );
 		},
 		async logout() {
 			await backend.setSignIn( null );
@@ -486,7 +486,7 @@ export function createGuestConnector( live: Connector ): Connector {
 	return {
 		...live,
 		init: undefined,
-		capabilities: { ...live.capabilities, globalSkills: false },
+		capabilities: { ...live.capabilities, guest: true, globalSkills: false },
 		getAuthUser: async () => null,
 		getStudioAssistantQuota: async () => null,
 		getAiSettings: async () => readAiSettings( null ),

@@ -1,7 +1,7 @@
 /* The chat column. The site preview panel lives in the dashboard layout's
    PanelSplitFrame, which hosts this view in its content column. */
 .root {
-	--column-inline-gutter: var( --space-5 );
+	--column-inline-gutter: var( --content-column-gutter, var( --space-5 ) );
 	--column-max-width: 644px;
 	--header-height: var( --band-height );
 	--chat-top-inset: calc( var( --header-height ) + var( --workspace-header-height, 0px ) );
@@ -79,7 +79,6 @@
 
 .scroll > :has( > .conversationSpacing ) {
 	flex: none;
-	margin-block-start: auto;
 }
 
 @media ( forced-colors: none ) {
@@ -109,6 +108,29 @@
 	padding: 0 var( --column-inline-gutter );
 	z-index: 2;
 	pointer-events: none;
+}
+
+.root[data-centered] .composerOuter {
+	bottom: max(
+		var( --composer-bottom-gap ),
+		( 100% - var( --chat-top-inset ) - var( --composer-height ) ) / 2
+	);
+}
+
+.root[data-centered] .scroll {
+	translate: 0 35%;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.root:not( [data-centered] ) .scroll {
+	transition:
+		translate var( --motion-duration-layout ) var( --motion-ease-layout ),
+		opacity var( --motion-duration-surface ) ease-out;
+}
+
+.root:not( [data-centered] ) .composerOuter {
+	transition: bottom var( --motion-duration-layout ) var( --motion-ease-layout );
 }
 
 .composerOuter::before {
@@ -179,6 +201,13 @@
 	}
 }
 
+.previewActions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var( --space-3 );
+}
+
 .loadError {
 	display: flex;
 	flex-direction: column;
@@ -208,4 +237,29 @@
 .emptyState[data-hidden] {
 	opacity: 0;
 	pointer-events: none;
+}
+
+.root[data-centered] .emptyState {
+	bottom: calc( ( 100% - var( --chat-top-inset ) + var( --composer-height ) ) / 2 );
+	padding-block: var( --space-4 );
+}
+
+.start {
+	flex: 1;
+	min-height: 0;
+}
+
+.startTranscript {
+	composes: column conversationSpacing;
+}
+
+.startTitle {
+	margin: 0 0 var( --space-6 );
+	--start-text-title: clamp( 1.625rem, 3.5vw, 2.125rem );
+	font-size: var( --start-text-title );
+	line-height: 1.15;
+	letter-spacing: -0.04em;
+	text-wrap: balance;
+	font-weight: var( --font-weight-medium );
+	text-align: center;
 }

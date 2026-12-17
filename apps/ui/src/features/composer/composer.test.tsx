@@ -334,6 +334,22 @@ describe( 'Chat composer', () => {
 		expect( queue ).toBeVisible();
 	} );
 
+	it( 'keeps Add files and skills but omits provider setup from Add and slash search for guests', async () => {
+		const connector = createFakeConnector(
+			{},
+			{ capabilities: { guest: true, localMachine: false } }
+		);
+		const { input } = await setup( { environment: 'live' }, connector );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		expect( await screen.findByRole( 'option', { name: 'Add files' } ) ).toBeVisible();
+		expect( screen.getByRole( 'option', { name: /^SEO audit/ } ) ).toBeVisible();
+		expect( screen.queryByRole( 'option', { name: 'Add models…' } ) ).not.toBeInTheDocument();
+		fireEvent.keyDown( input, { key: 'Escape' } );
+		setComposerText( input, '/add' );
+		expect( await screen.findByRole( 'option', { name: 'Add files' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'option', { name: 'Add models…' } ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'opens provider settings from the add menu without changing or sending the draft', async () => {
 		const { input, onSend, history } = await setup();
 		setComposerText( input, 'Keep this draft' );

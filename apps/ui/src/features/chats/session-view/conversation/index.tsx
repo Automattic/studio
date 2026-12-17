@@ -31,7 +31,11 @@ import { ConfirmationCard } from '@/features/chats/session-view/conversation/con
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
-import { ToolUseRow, TurnActivityLine } from '@/features/chats/session-view/conversation/trace';
+import {
+	StartingActivity,
+	ToolUseRow,
+	TurnActivityLine,
+} from '@/features/chats/session-view/conversation/trace';
 import {
 	appendStreamingReply,
 	entriesToTranscriptItems,
@@ -41,7 +45,7 @@ import {
 } from '@/features/chats/session-view/conversation/transcript-items';
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import styles from './style.module.css';
-import type { QueuedPrompt } from '@/data/agent-runs/store';
+import type { QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
@@ -203,6 +207,50 @@ const ChatTimestamp = memo( function ChatTimestamp( {
 		</time>
 	);
 } );
+
+function SubmittedMessage( {
+	message,
+	onOpenChat,
+	onOpenReply,
+}: {
+	message: { id?: string; prompt: string } & SendMessageOptions;
+	onOpenChat?: ( sessionId: string ) => void;
+	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
+} ) {
+	return (
+		<UserTurn
+			onOpenChat={ onOpenChat }
+			entryId={ message.id }
+			showActions={ false }
+			text={
+				( message.displayMessage ?? message.prompt ) ||
+				message.visualAnnotations
+					?.map( ( note ) => note.comment )
+					.filter( Boolean )
+					.join( '\n' ) ||
+				''
+			}
+			attachments={ buildChatAttachmentSummaries( message.images ?? [], message.files ?? [] ) }
+			reply={ message.reply }
+			onOpenReply={ onOpenReply }
+		/>
+	);
+}
+
+export function PendingTurn( {
+	onOpenChat,
+	...message
+}: { prompt: string; onOpenChat?: ( sessionId: string ) => void } & SendMessageOptions ) {
+	const [ submitted ] = useState( () => new Date() );
+	const locale = useUserLocale();
+	return (
+		<div className={ styles.root }>
+			<ChatTimestamp timestamp={ submitted.getTime() } today={ submitted } locale={ locale } />
+			<SubmittedMessage message={ message } onOpenChat={ onOpenChat } />
+			<StartingActivity label={ __( 'Working' ) } />
+		</div>
+	);
+}
 
 export const Conversation = memo( function Conversation( {
 	data,
@@ -536,7 +584,7 @@ export const Conversation = memo( function Conversation( {
 	);
 } );
 
-export function SendingPrompt( {
+function SendingPrompt( {
 	onOpenChat,
 	sendingPrompt,
 	onOpenReply,
@@ -547,23 +595,9 @@ export function SendingPrompt( {
 } ) {
 	return (
 		<div className={ styles.speakerGroup } data-speaker="user">
-			<UserTurn
+			<SubmittedMessage
+				message={ sendingPrompt }
 				onOpenChat={ onOpenChat }
-				entryId={ sendingPrompt.id }
-				showActions={ false }
-				text={
-					( sendingPrompt.displayMessage ?? sendingPrompt.prompt ) ||
-					sendingPrompt.visualAnnotations
-						?.map( ( note ) => note.comment )
-						.filter( Boolean )
-						.join( '\n' ) ||
-					''
-				}
-				attachments={ buildChatAttachmentSummaries(
-					sendingPrompt.images ?? [],
-					sendingPrompt.files ?? []
-				) }
-				reply={ sendingPrompt.reply }
 				onOpenReply={ onOpenReply }
 			/>
 			<span className={ styles.sendingStatus } role="status">

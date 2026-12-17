@@ -160,29 +160,3 @@
 .assistantTurn:dir( rtl ) .messageActions .replyIcon {
 	scale: -1 1;
 }
-
-@container transcript (width < 28rem) {
-	.messageActions {
-		--icon-inset: calc( ( var( --control-size-sm ) - var( --space-4 ) ) / 2 );
-
-		margin-inline: calc( var( --space-message-inline ) - var( --icon-inset ) );
-	}
-
-	.assistantTurn,
-	.userMessageRow {
-		flex-direction: column;
-		gap: var( --space-1 );
-	}
-
-	.assistantTurn {
-		align-items: flex-start;
-	}
-
-	.assistantText {
-		max-width: 100%;
-	}
-
-	.userMessageRow {
-		align-items: flex-end;
-	}
-}

@@ -18,7 +18,7 @@ import { useWelcomeOpen } from '@/data/queries/use-onboarding-completed';
 import { useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import { useSidebarCollapsed } from '@/data/use-sidebar-collapsed';
 import { StartPageContext, StartSiteContext } from '@/features/cloud';
-import { StartComposer } from '@/features/composer';
+import { StartComposer } from '@/features/chats';
 import { HeaderSidebarToggle } from '@/features/sidebar';
 import { PreviewParticles, useOpenAddSite } from '@/features/sites';
 import { dashboardLayoutRoute } from '../layout-dashboard';

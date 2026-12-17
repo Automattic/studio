@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { setComposerText } from '@/test/composer-input';
+import { deferred } from '@/test/deferred';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import { isScrolledAwayFromLatest, useAnchoredScroll } from './use-anchored-scroll';
@@ -383,6 +384,40 @@ describe( 'SessionView scrolling', () => {
 		node.scrollTop = 100;
 		fireEvent.scroll( node );
 		await waitFor( () => expect( jumpButton() ).toHaveAttribute( 'data-visible' ) );
+	} );
+} );
+
+describe( 'First turn', () => {
+	it( 'keeps the composer docked beside the preview and centers it when the panel closes', async () => {
+		const connector = chatConnector( { site: { ...SITE, running: true } } );
+		renderApp( { connector, path: '/sites/site-1/new' } );
+		const frame = () => screen.getByRole( 'combobox', COMPOSER ).closest( '[data-chat-frame]' );
+		await composer();
+		const hide = await screen.findByRole( 'button', { name: 'Hide panel' } );
+		expect( frame() ).not.toHaveAttribute( 'data-centered' );
+		fireEvent.click( hide );
+		await waitFor( () => expect( frame() ).toHaveAttribute( 'data-centered' ) );
+	} );
+
+	it( 'shows the prompt before the new chat has a session', async () => {
+		const connector = chatConnector();
+		const pending = deferred< ReturnType< typeof makeSession > >();
+		connector.createSession.mockReturnValueOnce( pending.promise );
+		renderApp( { connector, path: '/sites/site-1/new' } );
+		const input = await screen.findByRole( 'combobox', COMPOSER );
+		const frame = input.closest( '[data-chat-frame]' );
+		expect( frame ).toHaveAttribute( 'data-centered' );
+		setComposerText( input, 'Build my homepage' );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await waitFor( () => expect( connector.createSession ).toHaveBeenCalledOnce() );
+		expect( frame ).not.toHaveAttribute( 'data-centered' );
+		expect( within( scroller() ).getByText( 'Build my homepage' ) ).toBeVisible();
+		expect( within( scroller() ).getByText( 'Working' ) ).toBeVisible();
+		await act( async () => pending.reject( new Error( 'Unavailable' ) ) );
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).getByText( 'Build my homepage' ) ).toBeVisible();
+		expect( within( scroller() ).queryByText( 'Working' ) ).not.toBeInTheDocument();
+		expect( frame ).not.toHaveAttribute( 'data-centered' );
 	} );
 } );
 

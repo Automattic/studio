@@ -58,7 +58,7 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 								{ decline.label }
 							</Button>
 							<Button
-								variant="accent"
+								variant="destructive"
 								onClick={ () => onAnswer( question.question, approve.label ) }
 							>
 								{ approve.label }

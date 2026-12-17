@@ -5,11 +5,12 @@ import {
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { Button } from '@studio/ds';
 import { useReducedMotion } from '@studio/ds/hooks';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { memo, useEffect, useRef, useState } from 'react';
 import { AgentQuestion } from '@/features/chats/session-view/conversation/agent-question/agent-question';
 import { scrollElementIntoViewIfNeeded } from '@/features/chats/session-view/conversation/agent-question/scroll-into-view';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
+import { QuestionProgress } from './question-progress';
 import styles from './style.module.css';
 import type { AgentQuestionRenderItem } from '@/features/chats/session-view/conversation/transcript-items';
 
@@ -262,16 +263,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	);
 	return (
 		<div className={ styles.questionBatch } { ...joinedAttributes( { joinedAbove, joinedBelow } ) }>
-			{ isBatch && (
-				<span className={ styles.progress } role="status">
-					{ sprintf(
-						/* translators: 1: current question, 2: batch size. */
-						__( 'Question %1$d of %2$d' ),
-						activeIndex + 1,
-						questions.length
-					) }
-				</span>
-			) }
+			{ isBatch && <QuestionProgress current={ activeIndex + 1 } total={ questions.length } /> }
 			{ activeQuestion }
 		</div>
 	);

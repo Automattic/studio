@@ -424,6 +424,20 @@ function SessionViewContent( {
 		! notice &&
 		! isOutOfCredits;
 	const sendingQuestionReplies = useRef( new Set< string >() );
+	const replyToMessage = useCallback(
+		( entryId: string, text: string ) => {
+			if ( ! sessionId ) return;
+			const selected = window.getSelection();
+			const host =
+				selected?.anchorNode?.parentElement?.closest< HTMLElement >( '[data-message-id]' );
+			const excerpt =
+				host?.dataset.messageId === entryId && host.contains( selected?.focusNode ?? null )
+					? selected?.toString().trim() || text
+					: text;
+			composerRef.current?.setReply( { sessionId, entryId, excerpt: excerpt.slice( 0, 4000 ) } );
+		},
+		[ sessionId ]
+	);
 	const replyToQuestion = useCallback(
 		( entryId: string, question: string, answer: string, action: 'draft' | 'send' ) => {
 			if ( ! sessionId ) return;
@@ -749,28 +763,7 @@ function SessionViewContent( {
 								: undefined
 						}
 						onOpenReply={ openMessage }
-						onReply={
-							connector.capabilities.messageReplies
-								? ( entryId, text ) => {
-										setArmedFreeFormQuestion( null );
-										const selected = window.getSelection();
-										const host = Array.from(
-											scrollNode?.querySelectorAll< HTMLElement >( '[data-message-id]' ) ?? []
-										).find( ( node ) => node.dataset.messageId === entryId );
-										const excerpt =
-											selected?.anchorNode &&
-											host?.contains( selected.anchorNode ) &&
-											selected.toString().trim()
-												? selected.toString().trim()
-												: text;
-										composerRef.current?.setReply( {
-											sessionId: sessionId!,
-											entryId,
-											excerpt: excerpt.slice( 0, 4000 ),
-										} );
-								  }
-								: undefined
-						}
+						onReply={ connector.capabilities.messageReplies ? replyToMessage : undefined }
 					/>
 				) : null }
 			</div>

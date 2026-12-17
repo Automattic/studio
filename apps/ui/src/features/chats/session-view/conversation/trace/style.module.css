@@ -16,7 +16,31 @@
 	gap: 0;
 }
 
-.activityHeading,
+.activity > .activityHeading,
+.activityDetails {
+	padding-inline-start: var( --space-message-inline );
+}
+
+.activity > button,
+.toolTrigger {
+	--trace-padding: var( --space-2_5 );
+
+	margin-inline-start: calc( -1 * var( --trace-padding ) );
+	gap: var( --space-0_5 );
+	padding-inline: var( --trace-padding ) var( --space-1_5 );
+	border-radius: var( --radius-full );
+}
+
+.activity > button {
+	margin-inline-start: calc( var( --space-message-inline ) - var( --trace-padding ) );
+	max-width: calc( 100% - var( --space-message-inline ) + var( --trace-padding ) );
+}
+
+.activityHeading {
+	font-size: var( --text-xs );
+	line-height: var( --text-sm--line-height );
+}
+
 .activityDetails {
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
@@ -25,11 +49,6 @@
 /* Exclude the status line's leading from the gap after the previous message. */
 .withHeading:first-child {
 	margin-block-start: calc( ( 1cap - 1lh ) / 2 );
-}
-
-/* User actions sit beside the bubble. Match the space beneath an assistant action row. */
-[data-speaker='user'] + [data-speaker='assistant'] > .withHeading:first-child {
-	margin-block-start: calc( var( --control-size-compact ) + var( --chat-item-gap ) );
 }
 
 .toolOutput {
@@ -54,13 +73,12 @@
 	gap: var( --chat-item-gap, var( --space-1 ) );
 }
 
-.activityContent,
-.activityDetails {
+.activityContent {
 	padding-block-start: var( --chat-section-gap, var( --space-3 ) );
 }
 
 .activityDetails {
-	padding-block-end: 0;
+	padding-block: var( --space-1 ) var( --space-0_5 );
 }
 
 .activityContent[data-joined-above] {
@@ -70,4 +88,9 @@
 .activityContent[data-first],
 .activityDetails[data-first] {
 	padding-block-start: 0;
+}
+
+.activityContent[data-steer]:not( [data-joined-above] ),
+.activityContent[data-steer] + .activityContent:not( [data-steer] ) {
+	padding-block-start: var( --chat-turn-gap );
 }

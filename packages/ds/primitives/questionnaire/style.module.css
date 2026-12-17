@@ -41,13 +41,9 @@
 		text-wrap: pretty;
 	}
 
-	.questionnaire[data-variant='message'] > :is( .title, .description ) {
-		padding-inline: var( --space-control-inset );
-	}
-
 	.questionnaire[data-variant='message'] > .title {
 		margin-block-end: var( --space-2_5 );
-		padding-block: var( --space-control-inset );
+		padding-block-end: var( --space-control-inset );
 	}
 
 	.description {
@@ -59,6 +55,10 @@
 	.choices {
 		display: grid;
 		gap: var( --space-1 ) var( --space-row-gap );
+	}
+
+	.questionnaire[data-variant='message'] > .choices:not( [data-layout] ):has( [data-slot='kbd'] ) {
+		margin-inline: calc( -1 * var( --space-control-inset ) );
 	}
 
 	.choices[data-layout='grid'] {

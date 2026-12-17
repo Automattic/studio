@@ -44,7 +44,9 @@ it( 'shows a waiting confirmation as a card of its own, whose buttons answer wit
 	expect( within( card ).queryByText( 'Which color?' ) ).not.toBeInTheDocument();
 	expect( within( card ).getByRole( 'button', { name: 'Decline' } ) ).toBeVisible();
 
-	fireEvent.click( within( card ).getByRole( 'button', { name: 'Approve' } ) );
+	const approve = within( card ).getByRole( 'button', { name: 'Approve' } );
+	expect( approve ).toHaveAttribute( 'data-variant', 'destructive' );
+	fireEvent.click( approve );
 
 	expect( onAnswerQuestion ).toHaveBeenCalledWith( heading, 'Approve' );
 	expect( within( card ).queryByRole( 'button' ) ).not.toBeInTheDocument();

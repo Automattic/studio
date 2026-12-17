@@ -13,6 +13,7 @@ import {
 	promptEntry,
 	toolResultEntry,
 	turnClosedEntry,
+	visualAnnotationsEntry,
 } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
 
@@ -60,7 +61,7 @@ it( 'shows image notes without a redundant label and keeps actual element refere
 } );
 
 describe( 'Conversation copy buttons', () => {
-	it( 'copies the last message from each speaker, including every part of an assistant reply', async () => {
+	it( 'copies each message from each speaker, including every part of an assistant reply', async () => {
 		const { connector } = renderConversation(
 			loadedSession( [
 				promptEntry( 'Hello there' ),
@@ -72,16 +73,16 @@ describe( 'Conversation copy buttons', () => {
 
 		expect( screen.queryByRole( 'button', { name: /^Worked/ } ) ).not.toBeInTheDocument();
 		const buttons = screen.getAllByRole( 'button', { name: 'Copy message' } );
-		expect( buttons ).toHaveLength( 2 );
-		fireEvent.click( buttons[ 0 ] );
+		expect( buttons ).toHaveLength( 4 );
+		fireEvent.click( buttons[ 1 ] );
 		await waitFor( () => expect( connector.copyText ).toHaveBeenCalledWith( 'One more thing' ) );
 		await waitFor( () =>
-			expect( within( buttons[ 0 ].parentElement! ).getByRole( 'status' ) ).toHaveTextContent(
+			expect( within( buttons[ 1 ].parentElement! ).getByRole( 'status' ) ).toHaveTextContent(
 				'Copied'
 			)
 		);
 		expect( screen.queryByRole( 'tooltip' ) ).not.toBeInTheDocument();
-		fireEvent.click( buttons[ 1 ] );
+		fireEvent.click( buttons[ 3 ] );
 		await waitFor( () =>
 			expect( connector.copyText ).toHaveBeenCalledWith( 'First part.\n\nSecond part.' )
 		);
@@ -616,13 +617,177 @@ it.each( [
 		if ( following === 'working' ) {
 			const update = screen.getByText( 'Checking the theme.' ).closest( '[data-message-id]' );
 			expect( update ).toBeVisible();
-			expect( update?.querySelector( 'button' ) ).toBeNull();
+			expect( update ).not.toHaveAttribute( 'data-actions-visible' );
 		}
 		const visible = view.container.querySelectorAll( '[data-actions-visible]' );
 		expect( visible ).toHaveLength( expected ? 1 : 0 );
 		if ( expected ) expect( visible[ 0 ] ).toHaveTextContent( expected );
 	}
 );
+
+it( 'shows image attachments as static thumbnails', () => {
+	const entry = promptEntry( 'Two views' );
+	const attachments = [ 'desktop.png', 'mobile.png' ].map( ( name ) => ( {
+		kind: 'image',
+		name,
+		previewDataUrl: 'data:image/png;base64,eA==',
+	} ) );
+	renderConversation(
+		loadedSession( [
+			{
+				...entry,
+				data: { source: 'prompt', text: 'Two views', attachments },
+			} as unknown as SessionEntry,
+		] )
+	);
+	for ( const { name } of attachments ) {
+		const thumbnail = screen.getByRole( 'img', { name } );
+		expect( thumbnail ).toBeVisible();
+		expect( thumbnail.tabIndex ).toBe( 0 );
+		expect( thumbnail.closest( 'button' ) ).toBeNull();
+	}
+} );
+
+describe( 'chat timestamps', () => {
+	const at = ( entry: SessionEntry, date: Date ): SessionEntry => ( {
+		...entry,
+		timestamp: date.toISOString(),
+	} );
+
+	it( 'places timestamps and branch markers between speaker groups', () => {
+		const start = new Date( 2026, 4, 6, 10 );
+		const response = at( assistantTextEntry( 'Here is the first draft.' ), start );
+		const view = renderConversation(
+			loadedSession( [
+				at( promptEntry( 'Start a draft' ), start ),
+				response,
+				at( turnClosedEntry( 'success' ), start ),
+				{
+					type: 'custom',
+					customType: 'studio.branch_origin',
+					id: 'origin',
+					parentId: null,
+					timestamp: start.toISOString(),
+					data: { sessionId: 'parent', entryId: response.id },
+				} as SessionEntry,
+				at( promptEntry( 'Try a different opening' ), start ),
+				at( promptEntry( 'Keep the ending' ), new Date( 2026, 4, 6, 11 ) ),
+			] )
+		);
+		const transcript = view.container.querySelector( '[data-session-id]' )!;
+		expect(
+			Array.from(
+				transcript.children,
+				( row ) => row.getAttribute( 'data-speaker' ) ?? row.tagName
+			)
+		).toEqual( [ 'TIME', 'user', 'assistant', 'marker', 'user', 'TIME', 'user' ] );
+	} );
+
+	it( 'counts quiet time from the end of work and splits consecutive prompts at 15 minutes', () => {
+		const start = new Date( 2026, 4, 6, 10 );
+		const end = new Date( 2026, 4, 6, 11 );
+		const followUp = new Date( 2026, 4, 6, 11, 14, 59 );
+		const later = new Date( 2026, 4, 6, 11, 29, 59 );
+		const view = renderConversation(
+			loadedSession( [
+				at( promptEntry( 'First' ), start ),
+				at( turnClosedEntry( 'success' ), end ),
+				at( promptEntry( 'Follow-up' ), followUp ),
+				at( promptEntry( 'Later' ), later ),
+			] )
+		);
+		expect(
+			Array.from( view.container.querySelectorAll( 'time' ), ( time ) => time.dateTime )
+		).toEqual( [ start.toISOString(), later.toISOString() ] );
+		expect( screen.getByText( 'Later' ).closest( '[data-side]' ) ).not.toHaveAttribute(
+			'data-joined-above'
+		);
+	} );
+
+	it( 'labels a new local day even across a short pause and skips invalid dates', () => {
+		const today = new Date();
+		today.setHours( 0, 1, 0, 0 );
+		const yesterday = new Date( today.getTime() - 120_000 );
+		const view = renderConversation(
+			loadedSession( [
+				{ ...promptEntry( 'Legacy' ), timestamp: 'invalid' },
+				at( promptEntry( 'Late' ), yesterday ),
+				at( promptEntry( 'Early' ), today ),
+			] )
+		);
+		expect( view.container.querySelectorAll( 'time' ) ).toHaveLength( 2 );
+		expect( screen.getByText( /^Yesterday / ) ).toAppearBefore( screen.getByText( 'Late' ) );
+		expect( screen.getByText( /^Today / ) ).toAppearBefore( screen.getByText( 'Early' ) );
+	} );
+
+	it( 'marks only the last note read during tool use until a visible reply', () => {
+		const prompt = visualAnnotationsEntry( [
+			{ comment: 'First note' },
+			{ comment: 'Last note' },
+		] );
+		const view = renderConversation( loadedSession( [ prompt ] ), { isRunning: true } );
+		expect( screen.queryByText( /^Read / ) ).not.toBeInTheDocument();
+		const response = at(
+			assistantToolCallEntry( 'Bash', { command: 'pwd' } ),
+			new Date( '2026-06-05T12:00:05.000Z' )
+		);
+		const entries = [
+			prompt,
+			response,
+			{ ...assistantToolCallEntry( 'Edit' ), timestamp: '2026-06-05T12:00:09.000Z' },
+		];
+		view.rerenderSession( loadedSession( entries ) );
+		const receipt = screen.getByText( /^Read / );
+		expect( receipt ).toHaveAttribute( 'datetime', response.timestamp );
+		expect( screen.getByText( 'Last note' ).closest( '[data-message-id]' ) ).toContainElement(
+			receipt
+		);
+		expect( view.container.querySelectorAll( 'time' ) ).toHaveLength( 2 );
+		view.rerenderSession( loadedSession( [ ...entries, assistantTextEntry( 'Done.' ) ] ) );
+		expect( screen.queryByText( /^Read / ) ).not.toBeInTheDocument();
+		view.rerenderSession(
+			loadedSession( [ ...entries, promptEntry( 'Next' ), turnClosedEntry( 'error' ) ] )
+		);
+		expect( screen.queryByText( /^Read / ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'keeps the receipt hidden after a reply to images even when more tools run', () => {
+		const attachments = [ 'desktop.png', 'mobile.png' ].map( ( name ) => ( {
+			kind: 'image',
+			name,
+			previewDataUrl: 'data:image/png;base64,eA==',
+		} ) );
+		renderConversation(
+			loadedSession( [
+				{
+					...promptEntry( '' ),
+					data: { source: 'prompt', text: '', attachments },
+				} as unknown as SessionEntry,
+				assistantTextEntry( 'I reviewed both screenshots.' ),
+				assistantToolCallEntry( 'Bash', { command: 'pwd' } ),
+			] ),
+			{ isRunning: true }
+		);
+		expect( screen.getByRole( 'img', { name: 'mobile.png' } ) ).toBeVisible();
+		expect( screen.queryByText( /^Read / ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'waits for fresh output after a correction inside an active turn', () => {
+		const steer = {
+			...promptEntry( 'Use blue' ),
+			data: { source: 'steer', text: 'Use blue' },
+		} as SessionEntry;
+		const entries = [ promptEntry( 'Change the header' ), assistantTextEntry( 'Sure.' ), steer ];
+		const view = renderConversation( loadedSession( entries ), { isRunning: true } );
+		expect( screen.queryByText( /^Read / ) ).not.toBeInTheDocument();
+		view.rerenderSession(
+			loadedSession( [ ...entries, assistantToolCallEntry( 'Edit', { path: 'theme.json' } ) ] )
+		);
+		expect( screen.getByText( 'Use blue' ).closest( '[data-message-id]' ) ).toContainElement(
+			screen.getByText( /^Read / )
+		);
+	} );
+} );
 
 it( 'links each sent chat mention to its selected chat even when titles match', () => {
 	const onOpenChat = vi.fn();

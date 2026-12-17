@@ -81,13 +81,6 @@
 	white-space: pre-wrap;
 }
 
-.receipt {
-	padding-inline-end: var( --space-message-inline );
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
-	line-height: var( --text-xs--line-height );
-}
-
 .assistantText {
 	composes: filled from '../bubble.module.css';
 

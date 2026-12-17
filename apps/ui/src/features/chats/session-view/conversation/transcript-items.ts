@@ -410,33 +410,6 @@ function getTimestamp( entry: SessionEntry | undefined ): number | null {
 const entryIndexOf = ( item: RenderItem ) => Number.parseInt( item.key, 10 );
 const CHAT_BREAK_MS = 15 * 60_000;
 
-// A tool call confirms receipt until the agent replies visibly.
-export function getReadReceipt( items: TranscriptItem[], entries: SessionEntry[] ) {
-	let readAt: number | null = null;
-	for ( let i = items.length - 1; i >= 0; i-- ) {
-		const row = items[ i ];
-		const parts = row.kind === 'activity' ? row.items : [ row ];
-		for ( let j = parts.length - 1; j >= 0; j-- ) {
-			const item = parts[ j ];
-			if ( item.kind === 'branch-origin' ) return;
-			if ( item.kind === 'user-text' ) {
-				const sentAt = getTimestamp( entries[ entryIndexOf( item ) ] );
-				if ( sentAt === null || readAt === null || readAt < sentAt ) return;
-				return { key: item.key, readAt };
-			}
-			if (
-				item.kind === 'assistant-text' ||
-				item.kind === 'chat-artifact' ||
-				item.kind === 'agent-question-batch'
-			)
-				return;
-			if ( item.kind === 'tool-use' ) {
-				readAt = getTimestamp( entries[ entryIndexOf( item ) ] );
-			}
-		}
-	}
-}
-
 /**
  * Groups each turn beneath its elapsed-time header. Assistant messages, questions and
  * chat artifacts stay visible; only tool details collapse.

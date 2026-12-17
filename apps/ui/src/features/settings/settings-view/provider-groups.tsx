@@ -61,16 +61,12 @@ export function ProviderGroups< Id extends ProviderId >( {
 					{ connected.map( ( { id, method } ) => children( id, method ) ) }
 				</SettingsGroup>
 			) }
-			{ ( available.length > 0 || availableSettingId ) && (
+			{ available.length > 0 && (
 				<SettingsGroup
 					title={ availableTitle }
 					settingId={ availableSettingId }
 					showCopyLink={ !! availableSettingId }
-					description={
-						available.length > 0
-							? availableDescription
-							: __( 'All available model providers are connected.' )
-					}
+					description={ availableDescription }
 				>
 					{ available.map( ( { id, method } ) => children( id, method ) ) }
 				</SettingsGroup>

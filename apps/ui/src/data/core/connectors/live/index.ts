@@ -337,6 +337,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			];
 		},
 		setSessionModel: ( sessionId, model ) => backend.setSessionModel( sessionId, model ),
+		setSessionSiteAgentModel: ( sessionId, model ) =>
+			backend.setSessionSiteAgentModel( sessionId, model ),
 		setSessionProvider: ( sessionId, provider, model, thinking ) =>
 			backend.setSessionProvider( sessionId, provider, model, thinking ),
 		setSessionThinking: ( sessionId, model, thinking ) =>

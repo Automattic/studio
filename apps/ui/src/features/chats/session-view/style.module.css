@@ -63,20 +63,11 @@
 }
 
 .scroll {
-	composes: headerFadeMask from '@studio/ds/theme/recipes.module.css';
-	--header-fade: var( --sidebar-header-fade-size );
-	--header-clip: calc( var( --chat-top-inset ) - var( --header-fade ) );
-	--surface-fade-size: var( --space-8 );
 	--chat-bottom-inset: calc( var( --composer-height ) + var( --composer-bottom-gap ) );
-	--chat-fade-height: min( 100%, var( --chat-top-inset ) + var( --surface-fade-size ) );
-	--chat-fade-stops: transparent calc( var( --chat-fade-height ) / 2 ),
-		rgb( from currentColor r g b / var( --surface-fade-low ) )
-			calc( var( --chat-fade-height ) * 0.65 ),
-		rgb( from currentColor r g b / var( --surface-fade-mid ) )
-			calc( var( --chat-fade-height ) * 0.8 ),
-		currentColor var( --chat-fade-height );
 	position: absolute;
 	inset: 0;
+	display: flex;
+	flex-direction: column;
 	overflow-x: hidden;
 	overflow-y: auto;
 	scrollbar-gutter: stable both-edges;
@@ -86,22 +77,20 @@
 	z-index: 0;
 }
 
+.scroll > :has( > .conversationSpacing ) {
+	flex: none;
+	margin-block-start: auto;
+}
+
 @media ( forced-colors: none ) {
-	.scroll:is( [data-scroll-top], [data-scroll-bottom] ) {
-		mask-image: var( --scroll-content-top, linear-gradient( #000, #000 ) ),
-			var( --scroll-content-bottom, linear-gradient( #000, #000 ) );
-		mask-position: top, bottom;
-		mask-size: 100% calc( 50% + 1px );
-		mask-repeat: no-repeat;
+	.scroll[data-scroll-top] {
+		mask-image: linear-gradient(
+			to bottom,
+			transparent calc( var( --chat-top-inset ) - var( --space-3 ) ),
+			rgb( from currentColor r g b / var( --surface-fade-low ) ) var( --chat-top-inset ),
+			currentColor calc( var( --chat-top-inset ) + var( --space-3 ) )
+		);
 	}
-}
-
-.scroll[data-scroll-top] {
-	--scroll-content-top: var( --header-mask );
-}
-
-.scroll[data-scroll-bottom] {
-	--scroll-content-bottom: linear-gradient( to top, var( --chat-fade-stops ) );
 }
 
 .headerLayer {
@@ -120,6 +109,16 @@
 	padding: 0 var( --column-inline-gutter );
 	z-index: 2;
 	pointer-events: none;
+}
+
+.composerOuter::before {
+	content: '';
+	position: absolute;
+	inset-inline: 0;
+	z-index: -1;
+	top: calc( 100% - var( --space-6 ) );
+	bottom: calc( -1 * var( --composer-bottom-gap ) - 1px );
+	background: var( --chat );
 }
 
 /* The conversation and the composer share one reading column. As the preview
@@ -141,7 +140,7 @@
 }
 
 .conversationSpacing {
-	padding-block: var( --space-4 ) var( --space-8 );
+	padding-block: var( --space-4 ) var( --space-10 );
 }
 
 /* Anchors the scroll-to-latest button to the composer column, floating it

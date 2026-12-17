@@ -41,18 +41,18 @@ type RenderItem =
 	| { kind: 'branch-origin'; key: string; sessionId: string; entryId: string }
 	| {
 			kind: 'user-text';
+			separatorAt?: number;
 			entryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			key: string;
 			text: string;
 			attachments?: StudioChatAttachmentSummary[];
 			annotation?: StudioVisualAnnotationSummary;
-			// The checkpoint saved as the prompt started, or why none could be.
-			checkpoint?: { siteId: string; id: string };
 			checkpointError?: string;
 	  }
 	| {
 			kind: 'assistant-text';
+			checkpoint?: { siteId: string; id: string };
 			entryId?: string;
 			key: string;
 			text: string;
@@ -75,6 +75,7 @@ type RenderItem =
 	  }
 	| {
 			kind: 'chat-artifact';
+			artifactId: string;
 			key: string;
 			widgets: StudioChatArtifactWidgetDraft[];
 	  }
@@ -121,7 +122,7 @@ const HIDDEN_TOOL_ROWS = new Set( [
 ] );
 const ANSI_STYLE_SEQUENCE = new RegExp( `${ String.fromCharCode( 27 ) }\\[[\\d;]*m`, 'g' );
 
-function isPromptEntry( entry: SessionEntry ): boolean {
+function isPromptEntry( entry: SessionEntry ): entry is StudioCustomEntry< 'studio.user_prompt' > {
 	return (
 		isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
 		( entry as StudioCustomEntry< 'studio.user_prompt' > ).data?.source === 'prompt'
@@ -284,9 +285,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 								: annotationIndex === 0
 						),
 						annotation,
-						...( annotationIndex === 0
-							? { checkpoint: data.checkpoint, checkpointError: data.checkpointError }
-							: {} ),
+						...( annotationIndex === 0 ? { checkpointError: data.checkpointError } : {} ),
 					} );
 				} );
 				continue;
@@ -298,7 +297,6 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				key: `${ entryIndex }:user`,
 				text: data.text,
 				attachments: data.attachments,
-				checkpoint: data.checkpoint,
 				checkpointError: data.checkpointError,
 			} );
 			continue;
@@ -373,6 +371,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				items.push( {
 					kind: 'chat-artifact',
 					key: `${ entryIndex }:chat-artifact`,
+					artifactId: data.id,
 					widgets,
 				} );
 			}
@@ -408,6 +407,36 @@ function getTimestamp( entry: SessionEntry | undefined ): number | null {
 	return Number.isFinite( timestamp ) ? timestamp : null;
 }
 
+const entryIndexOf = ( item: RenderItem ) => Number.parseInt( item.key, 10 );
+const CHAT_BREAK_MS = 15 * 60_000;
+
+// A tool call confirms receipt until the agent replies visibly.
+export function getReadReceipt( items: TranscriptItem[], entries: SessionEntry[] ) {
+	let readAt: number | null = null;
+	for ( let i = items.length - 1; i >= 0; i-- ) {
+		const row = items[ i ];
+		const parts = row.kind === 'activity' ? row.items : [ row ];
+		for ( let j = parts.length - 1; j >= 0; j-- ) {
+			const item = parts[ j ];
+			if ( item.kind === 'branch-origin' ) return;
+			if ( item.kind === 'user-text' ) {
+				const sentAt = getTimestamp( entries[ entryIndexOf( item ) ] );
+				if ( sentAt === null || readAt === null || readAt < sentAt ) return;
+				return { key: item.key, readAt };
+			}
+			if (
+				item.kind === 'assistant-text' ||
+				item.kind === 'chat-artifact' ||
+				item.kind === 'agent-question-batch'
+			)
+				return;
+			if ( item.kind === 'tool-use' ) {
+				readAt = getTimestamp( entries[ entryIndexOf( item ) ] );
+			}
+		}
+	}
+}
+
 /**
  * Groups each turn beneath its elapsed-time header. Assistant messages, questions and
  * chat artifacts stay visible; only tool details collapse.
@@ -417,7 +446,6 @@ export function entriesToTranscriptItems(
 	run: { running: boolean; startedAt: number | null } = { running: false, startedAt: null }
 ): TranscriptItem[] {
 	const items = entriesToRenderItems( entries );
-	const entryIndexOf = ( item: RenderItem ) => Number.parseInt( item.key, 10 );
 	const turns: Array< [ number, number ] > = [];
 	let turnStart = 0;
 	entries.forEach( ( entry, index ) => {
@@ -436,6 +464,8 @@ export function entriesToTranscriptItems(
 
 	// Items come in entry order and turns cover the entries end to end.
 	let nextItem = 0;
+	let lastPrompt: number | null = null;
+	let lastActivity: number | null = null;
 	return turns.flatMap( ( [ start, end ], turnIndex ) => {
 		const turnEntries = entries.slice( start, end );
 		const turnItems: RenderItem[] = [];
@@ -446,6 +476,24 @@ export function entriesToTranscriptItems(
 		const closed = turnEntries.find( ( entry ) =>
 			isStudioCustomEntryOfType( entry, 'studio.turn_closed' )
 		) as StudioCustomEntry< 'studio.turn_closed' > | undefined;
+		// A long run is not a break in the conversation. Count idle time from
+		// its end, and keep a batch of notes under a single timestamp.
+		const sentAt = getTimestamp( prompt );
+		const first = turnItems[ 0 ];
+		if ( sentAt !== null && first?.kind === 'user-text' ) {
+			if (
+				lastPrompt === null ||
+				new Date( lastPrompt ).toDateString() !== new Date( sentAt ).toDateString() ||
+				( lastActivity !== null && sentAt - lastActivity >= CHAT_BREAK_MS )
+			) {
+				first.separatorAt = sentAt;
+			}
+			lastPrompt = sentAt;
+		}
+		const last = turnItems.at( -1 );
+		if ( last )
+			lastActivity =
+				getTimestamp( closed ) ?? getTimestamp( entries[ entryIndexOf( last ) ] ) ?? sentAt;
 		const running = run.running && turnIndex === turns.length - 1 && ! closed;
 		const worked = turnItems.some(
 			( item ) => item.kind === 'tool-use' || item.kind === 'progress'
@@ -465,13 +513,24 @@ export function entriesToTranscriptItems(
 			return visible;
 		}
 		const status = closed?.data?.status;
+		const openingIndex = prompt ? start + turnEntries.indexOf( prompt ) : -1;
 		const activityItems = visible.filter(
 			( item ) =>
+				( item.kind === 'user-text' && entryIndexOf( item ) !== openingIndex ) ||
 				item.kind === 'tool-use' ||
 				item.kind === 'agent-question-batch' ||
 				item.kind === 'assistant-text' ||
 				item.kind === 'chat-artifact'
 		);
+		const lastActivityItem = activityItems.at( -1 );
+		if (
+			lastActivityItem?.kind === 'assistant-text' &&
+			prompt?.data?.checkpoint &&
+			! running &&
+			! lastActivityItem.streaming
+		) {
+			lastActivityItem.checkpoint = prompt.data.checkpoint;
+		}
 		const activityKeys = new Set( activityItems.map( ( item ) => item.key ) );
 		const outside = visible.filter( ( item ) => ! activityKeys.has( item.key ) );
 		const activity: TurnActivity = {

@@ -1,6 +1,6 @@
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
-import { Alert, AlertActions, AlertDescription, AlertTitle, Button } from '@studio/ds';
-import { CheckIcon, TriangleAlertIcon, XIcon } from '@studio/ds/icons';
+import { Button, Questionnaire, QuestionnaireDescription, QuestionnaireTitle } from '@studio/ds';
+import { CheckIcon, XIcon } from '@studio/ds/icons';
 import { memo } from 'react';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
 import styles from './style.module.css';
@@ -28,44 +28,52 @@ export const ConfirmationCard = memo( function ConfirmationCard( {
 		! picked && pickedLabel !== STOPPED_WITHOUT_ANSWER && pickedLabel !== SKIPPED_QUESTION
 			? pickedLabel
 			: undefined;
+
+	const details = question.confirmation?.details ?? [];
 	return (
-		<Alert
-			variant="warning"
-			role="group"
-			aria-label={ question.question }
-			className={ styles.card }
-			data-state={ isWaiting || picked || reply ? undefined : 'inactive' }
-			{ ...joinedAttributes( joined ) }
-		>
-			<TriangleAlertIcon />
-			<AlertTitle>{ question.question }</AlertTitle>
-			<AlertDescription>
-				<ul className={ styles.details }>
-					{ question.confirmation?.details.map( ( line, index ) => (
-						<li key={ index }>{ line }</li>
-					) ) }
-				</ul>
-			</AlertDescription>
-			{ isWaiting ? (
-				<AlertActions>
-					<Button
-						variant="destructive"
-						onClick={ () => onAnswer( question.question, approve.label ) }
-					>
-						{ approve.label }
-					</Button>
-					<Button onClick={ () => onAnswer( question.question, decline.label ) }>
-						{ decline.label }
-					</Button>
-				</AlertActions>
-			) : picked ? (
-				<AlertActions className={ styles.answer }>
-					{ picked === approve ? <CheckIcon /> : <XIcon /> }
-					{ picked.label }
-				</AlertActions>
-			) : reply ? (
-				<AlertActions className={ styles.answer }>{ reply }</AlertActions>
-			) : null }
-		</Alert>
+		<div className={ styles.card } { ...joinedAttributes( joined ) }>
+			<div
+				className={ styles.bubble }
+				data-waiting={ isWaiting || undefined }
+				{ ...joinedAttributes( joined ) }
+			>
+				<Questionnaire variant="message" aria-label={ question.question }>
+					<QuestionnaireTitle className={ styles.title }>{ question.question }</QuestionnaireTitle>
+					{ details.length === 1 && (
+						<QuestionnaireDescription>{ details[ 0 ] }</QuestionnaireDescription>
+					) }
+					{ details.length > 1 && (
+						<ul className={ styles.details }>
+							{ details.map( ( line, index ) => (
+								<li key={ index }>{ line }</li>
+							) ) }
+						</ul>
+					) }
+					{ isWaiting ? (
+						<div className={ styles.footer }>
+							<Button
+								variant="muted"
+								onClick={ () => onAnswer( question.question, decline.label ) }
+							>
+								{ decline.label }
+							</Button>
+							<Button
+								variant="destructive"
+								onClick={ () => onAnswer( question.question, approve.label ) }
+							>
+								{ approve.label }
+							</Button>
+						</div>
+					) : picked ? (
+						<span className={ styles.result }>
+							{ picked === approve ? <CheckIcon /> : <XIcon /> }
+							{ picked.label }
+						</span>
+					) : reply ? (
+						<span className={ styles.result }>{ reply }</span>
+					) : null }
+				</Questionnaire>
+			</div>
+		</div>
 	);
 } );

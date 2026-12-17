@@ -2,7 +2,7 @@ import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry
 import { LiveAgentRuns } from './agent/runs';
 import { readSavedImage } from './agent/platform';
 import { applyBlueprint, type LiveBlueprint } from './blueprint';
-import { LiveChats, type ChatSite } from './chats';
+import { LiveChats } from './chats';
 import { previewSignInUrl } from './preview';
 import { closeSites, openNewSite, openSite, readAsset, type WpCliAsset } from './ssh';
 import type { LiveSignIn } from './auth';
@@ -152,7 +152,8 @@ export function createLiveBackend(
 			await chats.appendCustom( sessionId, 'studio.turn_closed', { status: 'interrupted' } );
 			return chats.load( sessionId );
 		},
-		createSession: ( site?: ChatSite ) => runs.createSession( site ),
+		createSession: ( site?: Parameters< LiveAgentRuns[ 'createSession' ] >[ 0 ] ) =>
+			runs.createSession( site ),
 		updateSessionMetadata: ( sessionId: string, patch: AiSessionMetadata ) =>
 			chats.updateMetadata( sessionId, patch ),
 		continueSession: (
@@ -165,6 +166,8 @@ export function createLiveBackend(
 		getChatsRunningElsewhere: () => chats.runningElsewhereIds(),
 		setSessionModel: ( sessionId: string, model: AiModelId ) =>
 			runs.setSessionModel( sessionId, model ),
+		setSessionSiteAgentModel: ( sessionId: string, model: string ) =>
+			runs.setSessionSiteAgentModel( sessionId, model ),
 		setSessionProvider: (
 			sessionId: string,
 			provider: ProviderId,

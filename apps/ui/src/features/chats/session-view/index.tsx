@@ -29,7 +29,12 @@ import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
-import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
+import {
+	SESSIONS_QUERY_KEY,
+	useSession,
+	useSessions,
+	useSetSessionThinking,
+} from '@/data/queries/use-sessions';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
@@ -140,6 +145,21 @@ function SessionViewContent( {
 			: undefined;
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
 	const canChooseAgent = ! sessionId && ! draft.sessionId;
+	const changeSiteModel =
+		sessionId && siteAgent && connector.setSessionSiteAgentModel
+			? async ( model: string ) => {
+					try {
+						await connector.setSessionSiteAgentModel?.( sessionId, model );
+						await queryClient.invalidateQueries( {
+							queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ],
+						} );
+					} catch ( error ) {
+						toast.error( __( 'Couldn’t switch the model' ), {
+							description: getErrorMessage( error ),
+						} );
+					}
+			  }
+			: undefined;
 	const {
 		isRunning,
 		hasActiveRun,
@@ -474,6 +494,20 @@ function SessionViewContent( {
 		sendMessage,
 	] );
 	const sendingQuestionReplies = useRef( new Set< string >() );
+	const replyToMessage = useCallback(
+		( entryId: string, text: string ) => {
+			if ( ! sessionId ) return;
+			const selected = window.getSelection();
+			const host =
+				selected?.anchorNode?.parentElement?.closest< HTMLElement >( '[data-message-id]' );
+			const excerpt =
+				host?.dataset.messageId === entryId && host.contains( selected?.focusNode ?? null )
+					? selected?.toString().trim() || text
+					: text;
+			composerRef.current?.setReply( { sessionId, entryId, excerpt: excerpt.slice( 0, 4000 ) } );
+		},
+		[ sessionId ]
+	);
 	const replyToQuestion = useCallback(
 		( entryId: string, question: string, answer: string, action: 'draft' | 'send' ) => {
 			if ( ! sessionId ) return;
@@ -720,6 +754,7 @@ function SessionViewContent( {
 						onAgentChange={
 							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
 						}
+						onSiteModelChange={ changeSiteModel }
 						dropTarget={ frameNode }
 						annotationSiteId={ annotationSiteId }
 						notice={ notice }
@@ -799,28 +834,7 @@ function SessionViewContent( {
 								: undefined
 						}
 						onOpenReply={ openMessage }
-						onReply={
-							connector.capabilities.messageReplies
-								? ( entryId, text ) => {
-										setArmedFreeFormQuestion( null );
-										const selected = window.getSelection();
-										const host = Array.from(
-											scrollNode?.querySelectorAll< HTMLElement >( '[data-message-id]' ) ?? []
-										).find( ( node ) => node.dataset.messageId === entryId );
-										const excerpt =
-											selected?.anchorNode &&
-											host?.contains( selected.anchorNode ) &&
-											selected.toString().trim()
-												? selected.toString().trim()
-												: text;
-										composerRef.current?.setReply( {
-											sessionId: sessionId!,
-											entryId,
-											excerpt: excerpt.slice( 0, 4000 ),
-										} );
-								  }
-								: undefined
-						}
+						onReply={ connector.capabilities.messageReplies ? replyToMessage : undefined }
 					/>
 				) : null }
 			</div>

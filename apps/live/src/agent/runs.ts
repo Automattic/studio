@@ -2,7 +2,10 @@ import './platform';
 import { createBrowserAgent } from '@studio/agent/browser';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { formatReplyPrompt } from '@studio/agent/protocol/reply-reference';
-import { resolveActiveSiteFromEntries } from '@studio/agent/protocol/sessions/active-site';
+import {
+	getSessionSiteAgent,
+	resolveActiveSiteFromEntries,
+} from '@studio/agent/protocol/sessions/active-site';
 import {
 	resolveSessionModelForProvider,
 	resolveSessionThinking,
@@ -12,7 +15,7 @@ import {
 	fetchStudioAssistantQuota,
 } from '@studio/common/lib/studio-assistant-quota';
 import { getProvider, parseRemoteSite, type AiModelId, type ProviderId } from '@studio/providers';
-import { wpcomAi } from '@studio/providers/wpcom/browser';
+import { createSiteAgentConnection, wpcomAi } from '@studio/providers/wpcom/browser';
 import { readAgentSettings } from '../user-settings';
 import { openSite, type WpCliAsset } from '../ssh';
 import { createLiveAgentHost } from './host';
@@ -70,8 +73,10 @@ export class LiveAgentRuns {
 		this.signIn = signIn;
 	}
 
-	async createSession( site?: ChatSite ) {
-		const summary = await this.chats.create( site );
+	async createSession( site?: ChatSite & { siteAgent?: { agentId: string; model?: string } } ) {
+		const summary = await this.chats.create(
+			site && { id: site.id, name: site.name, url: site.url }
+		);
 		if ( site ) {
 			await this.chats.appendCustom( summary.id, 'studio.site_selected', {
 				siteName: site.name,
@@ -79,6 +84,14 @@ export class LiveAgentRuns {
 				remoteSite: site.id,
 				url: site.url,
 			} );
+			// The site's own agent answers this chat in place of Studio's model.
+			if ( site.siteAgent ) {
+				await this.chats.appendCustom( summary.id, 'studio.site_agent', {
+					siteId: site.id,
+					agentId: site.siteAgent.agentId,
+					model: site.siteAgent.model,
+				} );
+			}
 		}
 		return summary;
 	}
@@ -99,6 +112,18 @@ export class LiveAgentRuns {
 			provider: '',
 			modelId: model,
 		} );
+	}
+
+	// Switch the model of the chat's site agent from its next turn. The agent itself stays.
+	async setSessionSiteAgentModel( sessionId: string, model: string ) {
+		const chat = await this.chats.read( sessionId );
+		const remoteSite =
+			chat && ( resolveActiveSiteFromEntries( chat.entries )?.remoteSite ?? chat.site?.id );
+		const siteAgent = remoteSite ? getSessionSiteAgent( chat.entries, remoteSite ) : undefined;
+		if ( ! siteAgent ) {
+			throw new Error( `Session ${ sessionId } has no site agent` );
+		}
+		await this.chats.appendCustom( sessionId, 'studio.site_agent', { ...siteAgent, model } );
 	}
 
 	async setSessionProvider(
@@ -226,6 +251,7 @@ export class LiveAgentRuns {
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
+			const siteAgent = remoteSite ? getSessionSiteAgent( chat.entries, remoteSite ) : undefined;
 			const url = selected?.url ?? chat.site?.url;
 			const activeSite: SiteInfo | undefined =
 				remoteSite && url
@@ -270,7 +296,12 @@ export class LiveAgentRuns {
 				images: options.images,
 				entries: chat.entries,
 				append: ( entry ) => chats.append( sessionId, entry ),
-				ai: await wpcomAi.model( signIn, model, { sessionId } ),
+				ai: siteAgent
+					? createSiteAgentConnection(
+							{ token: signIn.token, blogId: Number( parseRemoteSite( remoteSite! ).identifier ) },
+							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model }
+					  )
+					: await wpcomAi.model( signIn, model, { sessionId } ),
 				thinking: resolveSessionThinking( chat.entries, model ),
 				activeSite,
 				userInstructions: settings.instructions,

@@ -109,6 +109,7 @@ export const ToolUseRow = memo( function ToolUseRow( {
 
 function isPersistentItem( item: TurnActivity[ 'items' ][ number ] ) {
 	return (
+		item.kind === 'user-text' ||
 		item.kind === 'agent-question-batch' ||
 		item.kind === 'chat-artifact' ||
 		item.kind === 'assistant-text'
@@ -291,6 +292,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 						key={ section.key }
 						className={ styles.activityContent }
 						data-first={ first || undefined }
+						data-steer={ item.kind === 'user-text' || undefined }
 						data-joined-above={ canJoinBubbles( previous, item ) || undefined }
 					>
 						{ content }

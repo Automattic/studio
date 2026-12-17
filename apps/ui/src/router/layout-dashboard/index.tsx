@@ -3,7 +3,7 @@ import { useMediaQuery } from '@studio/ds/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { createRoute, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { __, isRTL } from '@wordpress/i18n';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
 import { useSyncActivityEvents } from '@/data/queries/use-sync-site';
 import {
@@ -81,7 +81,7 @@ function preservesPanelForStop(
 // (and warm) while navigating between sessions, sites, and other routes. The
 // previewed site follows the current session; routes without one keep the
 // last previewed site loaded behind a closed panel.
-function DashboardLayout() {
+export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	const navigate = useNavigate();
 	const connector = useConnector();
 	const openSettings = useOpenSettings();
@@ -491,7 +491,7 @@ function DashboardLayout() {
 				panelVisible={ panelExpanded }
 			/>
 		) : (
-			<Outlet />
+			children ?? <Outlet />
 		);
 
 	const content = (

@@ -10,13 +10,17 @@ import {
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { readLastVisited, resumeChat } from '@/features/sidebar';
-import { dashboardLayoutRoute } from '../layout-dashboard';
+import { DashboardLayout, dashboardLayoutRoute } from '../layout-dashboard';
 import { NoSites } from '../route-no-sites';
-import type { RootSearch, RouterContext } from '../layout-root';
+import { rootRoute, type RootSearch, type RouterContext } from '../layout-root';
 
 export const indexRoute = createRoute( {
-	getParentRoute: () => dashboardLayoutRoute,
-	component: NoSites,
+	getParentRoute: () => rootRoute,
+	component: () => (
+		<DashboardLayout>
+			<NoSites />
+		</DashboardLayout>
+	),
 	path: '/',
 	// Keep the opening screen until the initial destination is known.
 	pendingComponent: StartupScreen,

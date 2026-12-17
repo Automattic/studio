@@ -1,4 +1,6 @@
 import { displayChatMentions } from '@/lib/chat-mention';
+import { toImageDataUrl } from '@studio/agent/protocol/chat-images';
+import { ImageGallery } from '../conversation/image-gallery';
 import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
 import {
 	AttachmentChip,
@@ -133,7 +135,18 @@ export function QueuedPrompts( {
 									) }
 
 									<div className={ styles.message }>
-										<AnnotationInlineThumbnails images={ item.images } interactive />
+										{ item.images && item.images.length > 1 ? (
+											<ImageGallery
+												inline
+												images={ item.images.map( ( image ) => ( {
+													name: image.name,
+													label: image.name,
+													src: toImageDataUrl( image.mimeType, image.dataBase64 ),
+												} ) ) }
+											/>
+										) : (
+											<AnnotationInlineThumbnails images={ item.images } interactive />
+										) }
 										<span
 											className={ styles.text }
 											title={ label }

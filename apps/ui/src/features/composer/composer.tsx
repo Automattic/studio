@@ -146,6 +146,8 @@ interface ComposerProps {
 	siteAgents?: SiteAgent[];
 	siteAgent?: SiteAgentSelection;
 	onAgentChange?: ( selection: SiteAgentSelection | null ) => void;
+	// Switches the site agent's model in a chat that already started, where the agent is fixed.
+	onSiteModelChange?: ( model: string ) => void;
 	// Where files can be dropped; the composer itself when absent.
 	dropTarget?: HTMLElement | null;
 	// The site whose preview annotations go out with the next message.
@@ -206,6 +208,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteAgents,
 		siteAgent,
 		onAgentChange,
+		onSiteModelChange,
 		dropTarget,
 		annotationSiteId,
 		onModelChange,
@@ -359,21 +362,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		}
 	};
 
-	// A draft another screen handed over, such as "Create in chat instead" in Settings.
-	const pendingDraft = useSyncExternalStore(
-		pendingComposerDraftSlot.subscribe,
-		pendingComposerDraftSlot.getSnapshot
-	);
-	useEffect( () => {
-		if ( ! pendingDraft || pendingDraft.draftKey !== draftKey ) {
-			return;
-		}
-		pendingComposerDraftSlot.clear( pendingDraft );
-		insertedCursorRef.current = pendingDraft.text.length;
-		setValue( pendingDraft.text );
-		textareaRef.current?.focus();
-	}, [ draftKey, pendingDraft ] );
-
 	useLayoutEffect( () => {
 		const cursor = insertedCursorRef.current;
 		if ( cursor !== null ) {
@@ -428,13 +416,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const account = aiSettings?.accounts[ sessionProvider ];
-	const supportsImages = ! siteAgent
-		? (
-				getAiModels( sessionProvider, account?.connected ? account : undefined ).find(
-					( { id } ) => id === model
-				) ?? findAiModel( model )?.model
-		  )?.supportsImages
-		: undefined;
+	// Before sign-in the account's model is still unknown.
+	const supportsImages =
+		! siteAgent && account?.connected
+			? (
+					getAiModels( sessionProvider, account ).find( ( { id } ) => id === model ) ??
+					findAiModel( model )?.model
+			  )?.supportsImages
+			: undefined;
 	const currentValidationError =
 		validationError?.value === value &&
 		validationError.model === model &&
@@ -461,6 +450,22 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			draftEffectInitializedRef.current = true;
 		}
 	}, [ draftAttachments, draftKey, value, reply, draftEdit.originalDraft ] );
+
+	// A draft another screen handed over, such as "Create in chat instead" in Settings.
+	const pendingDraft = useSyncExternalStore(
+		pendingComposerDraftSlot.subscribe,
+		pendingComposerDraftSlot.getSnapshot
+	);
+	useEffect( () => {
+		if ( ! pendingDraft || pendingDraft.draftKey !== draftKey ) {
+			return;
+		}
+		pendingComposerDraftSlot.clear( pendingDraft );
+		insertedCursorRef.current = pendingDraft.text.length;
+		setValue( pendingDraft.text );
+		if ( pendingDraft.attachments ) restoreAttachments( pendingDraft.attachments );
+		textareaRef.current?.focus();
+	}, [ draftKey, pendingDraft, restoreAttachments ] );
 
 	const finishDraftEdit = useCallback(
 		( save: boolean ) => {
@@ -948,8 +953,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									menuLabel={ __( 'Choose a model' ) }
 									options={ siteModels }
 									value={ siteAgent.model ?? '' }
-									onChange={ ( model ) => onAgentChange?.( { agentId: siteAgent.agentId, model } ) }
-									disabled={ busy || sending || ! onAgentChange }
+									onChange={ ( model ) =>
+										onSiteModelChange
+											? onSiteModelChange( model )
+											: onAgentChange?.( { agentId: siteAgent.agentId, model } )
+									}
+									disabled={ busy || sending || ! ( onSiteModelChange || onAgentChange ) }
 									anchor={ rootNode }
 									open={ modelOpen }
 									onOpenChange={ changePickerOpen( setModelOpen ) }

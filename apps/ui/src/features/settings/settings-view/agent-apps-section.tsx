@@ -1,18 +1,20 @@
-import { AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
+import { AGENT_APP_NAMES, CHATGPT_PLUGIN_URL } from '@studio/common/lib/agent-apps';
 import { Badge, Button } from '@studio/ds';
-import { PlugIcon } from '@studio/ds/icons';
+import { ExternalLinkIcon, PlugIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
+import { useConnector, type AgentApp } from '@/data/core';
 import { useAgentApps, useConnectAgentApp } from '@/data/queries/use-agent-apps';
 import { getAgentAppDescription } from '@/data/settings-sections';
 import { AppIcon } from '@/features/sites';
 import { SettingsGroup, SettingsRow } from './rows';
 import styles from './style.module.css';
-import type { AgentApp } from '@/data/core';
 
 function AgentAppRow( { app }: { app: AgentApp } ) {
 	const appName = AGENT_APP_NAMES[ app.id ];
+	const connector = useConnector();
 	const connect = useConnectAgentApp();
 	const connected = app.installed && app.connected;
+	const showChatGPTLink = app.id === 'codex' && ! connected;
 	const isUpdate = !! app.updateStatus;
 	const pending = connect.isPending || app.updateStatus === 'updating';
 	const canRetry = !! connect.error || app.updateStatus === 'failed';
@@ -57,7 +59,9 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 			}
 			description={
 				<>
-					{ getAgentAppDescription( app.id ) }
+					{ showChatGPTLink
+						? __( 'Install the WordPress Studio plugin in ChatGPT.' )
+						: getAgentAppDescription( app.id ) }
 					{ connect.error ? (
 						<span role="alert" className={ styles.agentAppError }>
 							{ connect.error.message }
@@ -66,8 +70,19 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 				</>
 			}
 		>
-			{ ( control ) =>
-				showAction ? (
+			{ ( control ) => {
+				if ( showChatGPTLink ) {
+					return (
+						<Button
+							{ ...control }
+							onClick={ () => void connector.openExternalUrl( CHATGPT_PLUGIN_URL ) }
+						>
+							{ __( 'View plugin' ) }
+							<ExternalLinkIcon data-icon="inline-end" />
+						</Button>
+					);
+				}
+				return showAction ? (
 					<Button
 						{ ...control }
 						disabled={ ! app.installed || pending }
@@ -78,8 +93,8 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 					>
 						{ getActionLabel() }
 					</Button>
-				) : null
-			}
+				) : null;
+			} }
 		</SettingsRow>
 	);
 }

@@ -368,3 +368,28 @@ span.agentIcon {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+.start {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	justify-content: safe center;
+	gap: var( --space-6 );
+	width: 100%;
+	max-width: calc( 644px + 2 * var( --space-5 ) );
+	min-height: 0;
+	margin-inline: auto;
+	padding: var( --space-5 );
+	overflow: auto;
+}
+
+.startTitle {
+	margin: 0;
+	--start-text-title: clamp( 1.625rem, 3.5vw, 2.125rem );
+	font-size: var( --start-text-title );
+	line-height: 1.15;
+	letter-spacing: -0.04em;
+	text-wrap: balance;
+	font-weight: var( --font-weight-medium );
+	text-align: center;
+}

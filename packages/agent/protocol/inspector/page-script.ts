@@ -520,6 +520,12 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 		${ JSON.stringify( commandEvent ) },
 		(e) => {
 			if (!e.detail) return;
+			if (e.detail.pickAt) {
+				const { x, y } = e.detail.pickAt;
+				const element = document.elementFromPoint(x, y);
+				if (element && !state.busy && !host.contains(element)) pick(element, x, y);
+				return;
+			}
 			if (typeof e.detail.clearSelection === 'string') {
 				if (!gesture && pendingSelection?.id === e.detail.clearSelection) { clearSelection(); schedule(); }
 				return;
@@ -681,6 +687,11 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 		},
 		{ capture: true, signal: abort.signal }
 	);
+	function pick(element, clientX, clientY) {
+		selected = element;
+		hovered = selected;
+		emit({ type: 'pick', target: metadata(selected, { clientX, clientY }), anchor: markerAnchor({ left: clientX, top: clientY }) });
+	}
 	document.addEventListener(
 		'click',
 		(e) => {
@@ -690,9 +701,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			if (suppressClick) { suppressClick = false; return; }
 			if (state.busy || state.tool === 'draw') return;
 			if (!(e.target instanceof Element)) return;
-			selected = e.target;
-			hovered = selected;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }) });
+			pick(e.target, e.clientX, e.clientY);
 		},
 		{ capture: true, signal: abort.signal }
 	);

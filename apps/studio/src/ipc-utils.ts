@@ -7,12 +7,21 @@ import type { StoredAuthToken } from '@studio/common/lib/auth-token';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
 
+interface AddSitePayload {
+	backup?: { path: string; name: string };
+	// The SSH form's values: `host` is `user@server` or `user@server:port`.
+	ssh?: { host: string; path?: string; wpUser?: string };
+}
+
 export interface IpcEvents {
-	'add-site': [ { backup?: { path: string; name: string } } | void ];
+	'add-site': [ AddSitePayload | void ];
 	'new-chat': [ void ];
 	'open-folder': [ void ];
 	'open-site': [ { siteId: string } ];
-	'preview-open-link': [ { guestId: number; url: string } ];
+	'preview-action': [
+		| { guestId: number; action: 'open-link' | 'attach-image'; url: string }
+		| { guestId: number; action: 'annotate'; x: number; y: number },
+	];
 	'pull-site': [ { remoteSiteId: number } ];
 	// `source` is what the site is created from, when it isn't the Blueprint itself.
 	'add-site-with-blueprint': [ { blueprint: Blueprint; source?: string } ];

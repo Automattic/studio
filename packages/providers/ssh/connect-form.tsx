@@ -16,7 +16,7 @@ import { PlusIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { getFormFields, type FormField } from '../connection';
-import { sshHostInput, type SshHost } from './address';
+import { findConfigHost, sshHostInput, type SshHost } from './address';
 import styles from './connect-form.module.css';
 import { sshProvider } from './descriptor';
 import type { ConnectFormProps } from '../types';
@@ -173,13 +173,24 @@ export function SshConnectForm( {
 	useEffect( () => {
 		let active = true;
 		run( 'hosts' ).then(
-			( list ) => active && setHosts( list as SshHost[] ),
+			( list ) => {
+				if ( ! active ) return;
+				setHosts( list as SshHost[] );
+				setValues( ( current ) => {
+					const match = findConfigHost( list as SshHost[], current[ host.name ] ?? '' );
+					return match ? { ...current, [ host.name ]: match.name } : current;
+				} );
+			},
 			( failure: Error ) => active && setHostsError( failure.message )
 		);
 		return () => {
 			active = false;
 		};
-	}, [ run ] );
+	}, [ run, host.name ] );
+
+	// A host given as `user@server` that no host of the config connects as is offered as it is.
+	const given = initialValues?.[ host.name ];
+	const direct = given?.includes( '@' ) && ! findConfigHost( hosts, given ) ? given : undefined;
 
 	if ( adding ) {
 		return (
@@ -230,6 +241,11 @@ export function SshConnectForm( {
 						<SelectValue placeholder={ __( 'Choose a host' ) } />
 					</SelectTrigger>
 					<SelectContent>
+						{ direct && (
+							<SelectItem value={ direct } description={ __( 'Not in your SSH config' ) }>
+								{ direct }
+							</SelectItem>
+						) }
 						{ hosts.map( ( item ) => (
 							<SelectItem key={ item.name } value={ item.name } description={ item.description }>
 								{ item.name }
@@ -241,7 +257,9 @@ export function SshConnectForm( {
 					</SelectContent>
 				</Select>
 				<FieldDescription error={ hostsError }>
-					{ __( 'A host from your SSH config.' ) }
+					{ direct && values[ host.name ] === direct
+						? __( 'WordPress Studio connects to this server directly, without your SSH config.' )
+						: __( 'A host from your SSH config.' ) }
 				</FieldDescription>
 			</Field>
 			<TextFields

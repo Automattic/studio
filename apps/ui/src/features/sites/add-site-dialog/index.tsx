@@ -56,6 +56,7 @@ import { useBlueprintUpload } from '@/features/sites/blueprint-upload/use-bluepr
 import { pendingBackupSlot } from '@/features/sites/pending-backup';
 import { pendingBlueprintSlot } from '@/features/sites/pending-blueprint';
 import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
+import { pendingSshSiteSlot } from '@/features/sites/pending-ssh-site';
 import { getUseCases } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
 import { BlueprintGallery } from './blueprint-gallery';
@@ -184,6 +185,7 @@ export function AddSiteDialog() {
 	const [ setupDraft, setSetupDraft ] = useState< CreateSiteFormDraft >();
 	const [ connectQuery, setConnectQuery ] = useState( '' );
 	const [ sshDraft, setSshDraft ] = useState< Record< string, string > >();
+	const [ sshFromLink, setSshFromLink ] = useState( false );
 	const { source, setSource, adoptFolder, folderResetKey, removeFolder } = useSetupSource();
 	const briefDraftKey = useId();
 	useEffect( () => {
@@ -215,6 +217,7 @@ export function AddSiteDialog() {
 			setSetupDraft( undefined );
 			setConnectQuery( '' );
 			setSshDraft( undefined );
+			setSshFromLink( false );
 			setIsBlueprintValid( true );
 		}
 	}
@@ -314,6 +317,18 @@ export function AddSiteDialog() {
 		selectBackup( pendingBackup );
 		pendingBackupSlot.clear( pendingBackup );
 	}, [ addSite, pendingBackup, progress, selectBackup ] );
+	const pendingSshSite = useSyncExternalStore(
+		pendingSshSiteSlot.subscribe,
+		pendingSshSiteSlot.getSnapshot
+	);
+	useEffect( () => {
+		if ( ! addSite || ! pendingSshSite || progress ) return;
+		pendingSshSiteSlot.clear( pendingSshSite );
+		if ( ! canUseSsh ) return;
+		setSshDraft( pendingSshSite );
+		setSshFromLink( true );
+		setView( { name: 'connect', ssh: true } );
+	}, [ addSite, pendingSshSite, progress, canUseSsh, setView ] );
 	const upload = useBlueprintUpload( {
 		enabled: local && !! addSite && ! settings && ! progress,
 		onSelect: selectBlueprint,
@@ -727,6 +742,7 @@ export function AddSiteDialog() {
 							ssh={ isSsh }
 							resolved={ view.resolved }
 							sshDraft={ sshDraft }
+							sshFromLink={ sshFromLink }
 							onResolved={ ( resolved, input ) => {
 								setSshDraft( input );
 								setView( { name: 'connect', ssh: true, resolved } );

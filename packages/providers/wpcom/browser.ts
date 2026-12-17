@@ -2,9 +2,11 @@
 // an SSH connection the app opens itself. Nothing here needs Node.
 export { wpcomClient } from './api';
 export { wpcomAi } from './ai';
+export { createSiteAgentConnection } from './sites/agent';
 export { fetchSyncableSites, launchSite } from './sites/api';
 export { purgeEdgeCacheOnClose } from './sites/edge-cache';
-export { deletePreview, listPreviews } from './sites/previews';
+export { createBlankPreview, deletePreview, listPreviews } from './sites/previews';
+export { getWpcomSiteVisibility, setWpcomSiteVisibility } from './sites/visibility';
 export {
 	attachSiteSshKey,
 	sendSiteSshKey,

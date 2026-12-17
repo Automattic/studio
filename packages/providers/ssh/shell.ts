@@ -76,6 +76,9 @@ function sshArgs(
 		'RequestTTY=no',
 		'RemoteCommand=none',
 		'ClearAllForwardings=yes',
+		// The server never needs the user's agent or display, which a config may forward everywhere.
+		'ForwardAgent=no',
+		'ForwardX11=no',
 		...( identity
 			? [
 					`IdentityFile="${ identity.key }"`,

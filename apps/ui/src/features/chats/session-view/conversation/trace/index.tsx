@@ -109,6 +109,7 @@ export const ToolUseRow = memo( function ToolUseRow( {
 
 function isPersistentItem( item: TurnActivity[ 'items' ][ number ] ) {
 	return (
+		item.kind === 'user-text' ||
 		item.kind === 'agent-question-batch' ||
 		item.kind === 'chat-artifact' ||
 		item.kind === 'assistant-text'
@@ -131,6 +132,17 @@ export function formatElapsed( totalSeconds: number ) {
 	}
 	/* translators: %d: seconds. */
 	return sprintf( __( '%ds' ), seconds );
+}
+
+/** The status a chat shows before its first turn can start, such as while its preview site starts. */
+export function StartingActivity( { label }: { label: string } ) {
+	return (
+		<Trace className={ clsx( styles.activity, styles.withHeading ) } role="status">
+			<TraceLine className={ styles.activityHeading }>
+				<TraceTitle className="studio-shimmer">{ label }</TraceTitle>
+			</TraceLine>
+		</Trace>
+	);
 }
 
 export const TurnActivityLine = memo( function TurnActivityLine( {
@@ -280,6 +292,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 						key={ section.key }
 						className={ styles.activityContent }
 						data-first={ first || undefined }
+						data-steer={ item.kind === 'user-text' || undefined }
 						data-joined-above={ canJoinBubbles( previous, item ) || undefined }
 					>
 						{ content }

@@ -49,10 +49,15 @@ describe( 'Archive Module', () => {
 		} );
 	}
 
-	// Makes `glob` resolve to the given wp-content-relative file paths.
+	// Makes the `glob` of wp-content resolve to the given wp-content-relative file paths, and the
+	// deploy-ignore filter's find only the `.deployignore` at the site root.
 	function mockGlobResults( relativePaths: string[] ): void {
-		vi.mocked( glob as unknown as ( ...args: unknown[] ) => Promise< string[] > ).mockResolvedValue(
-			relativePaths
+		vi.mocked(
+			glob as unknown as ( pattern: unknown, options: { cwd: string } ) => Promise< string[] >
+		).mockImplementation( async ( _pattern, { cwd } ) =>
+			cwd === mockWpContentPath
+				? relativePaths
+				: [ '.deployignore' ].filter( ( file ) => fs.existsSync( path.join( cwd, file ) ) )
 		);
 	}
 

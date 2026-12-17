@@ -1,5 +1,6 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { findAiModel } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
 import {
 	getEffectiveSessionProvider,
@@ -17,6 +18,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { toComposerSendAttachments } from '@/data/use-composer-attachments';
 import { useConnectLiveSite } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
@@ -27,7 +29,12 @@ import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
-import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
+import {
+	SESSIONS_QUERY_KEY,
+	useSession,
+	useSessions,
+	useSetSessionThinking,
+} from '@/data/queries/use-sessions';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
@@ -59,12 +66,14 @@ import {
 import {
 	Composer,
 	ComposerSkeleton,
+	pendingComposerDraftSlot,
 	useComposerNotice,
 	type ComposerHandle,
 } from '@/features/composer';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
+import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, SendingPrompt } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
@@ -137,6 +146,21 @@ function SessionViewContent( {
 			: undefined;
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
 	const canChooseAgent = ! sessionId && ! draft.sessionId;
+	const changeSiteModel =
+		sessionId && siteAgent && connector.setSessionSiteAgentModel
+			? async ( model: string ) => {
+					try {
+						await connector.setSessionSiteAgentModel?.( sessionId, model );
+						await queryClient.invalidateQueries( {
+							queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ],
+						} );
+					} catch ( error ) {
+						toast.error( __( 'Couldn’t switch the model' ), {
+							description: getErrorMessage( error ),
+						} );
+					}
+			  }
+			: undefined;
 	const {
 		isRunning,
 		hasActiveRun,
@@ -456,7 +480,67 @@ function SessionViewContent( {
 		! isQuotaLoading &&
 		! notice &&
 		! isOutOfCredits;
+	useEffect( () => {
+		const request = pendingPreviewChat.getSnapshot();
+		if (
+			! request ||
+			sessionId ||
+			request.siteId !== ownerSite?.id ||
+			isQuotaLoading ||
+			! aiSettings ||
+			! authUser
+		) {
+			return;
+		}
+		pendingPreviewChat.clear( request );
+		const restore = () =>
+			pendingComposerDraftSlot.set( {
+				draftKey,
+				text: request.prompt,
+				attachments: request.attachments,
+			} );
+		const hasImages = request.attachments?.some( ( item ) => item.kind === 'image' );
+		if (
+			! isChatReady ||
+			composerBusy ||
+			siteAgent ||
+			( hasImages && findAiModel( currentModel )?.model.supportsImages === false )
+		) {
+			restore();
+			return;
+		}
+		void sendMessage(
+			request.prompt,
+			toComposerSendAttachments( request.attachments ?? [] )
+		).catch( restore );
+	}, [
+		sessionId,
+		ownerSite,
+		aiSettings,
+		authUser,
+		isQuotaLoading,
+		draftKey,
+		isChatReady,
+		composerBusy,
+		currentModel,
+		siteAgent,
+		sendMessage,
+	] );
 	const sendingQuestionReplies = useRef( new Set< string >() );
+	const replyToMessage = useCallback(
+		( entryId: string, text: string ) => {
+			if ( ! sessionId ) return;
+			const selected = window.getSelection();
+			const host =
+				selected?.anchorNode?.parentElement?.closest< HTMLElement >( '[data-message-id]' );
+			const excerpt =
+				host?.dataset.messageId === entryId && host.contains( selected?.focusNode ?? null )
+					? selected?.toString().trim() || text
+					: text;
+			composerRef.current?.setReply( { sessionId, entryId, excerpt: excerpt.slice( 0, 4000 ) } );
+		},
+		[ sessionId ]
+	);
 	const replyToQuestion = useCallback(
 		( entryId: string, question: string, answer: string, action: 'draft' | 'send' ) => {
 			if ( ! sessionId ) return;
@@ -727,6 +811,7 @@ function SessionViewContent( {
 						onAgentChange={
 							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
 						}
+						onSiteModelChange={ changeSiteModel }
 						dropTarget={ frameNode }
 						annotationSiteId={ annotationSiteId }
 						notice={ notice }
@@ -809,28 +894,7 @@ function SessionViewContent( {
 								: undefined
 						}
 						onOpenReply={ openMessage }
-						onReply={
-							connector.capabilities.messageReplies
-								? ( entryId, text ) => {
-										setArmedFreeFormQuestion( null );
-										const selected = window.getSelection();
-										const host = Array.from(
-											scrollNode?.querySelectorAll< HTMLElement >( '[data-message-id]' ) ?? []
-										).find( ( node ) => node.dataset.messageId === entryId );
-										const excerpt =
-											selected?.anchorNode &&
-											host?.contains( selected.anchorNode ) &&
-											selected.toString().trim()
-												? selected.toString().trim()
-												: text;
-										composerRef.current?.setReply( {
-											sessionId: sessionId!,
-											entryId,
-											excerpt: excerpt.slice( 0, 4000 ),
-										} );
-								  }
-								: undefined
-						}
+						onReply={ connector.capabilities.messageReplies ? replyToMessage : undefined }
 					/>
 				) : null }
 			</div>

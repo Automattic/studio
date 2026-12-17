@@ -1811,6 +1811,16 @@ describe( 'Composer drafts and attachments', () => {
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
+	it( 'stages a preview image URL without sending the draft', async () => {
+		const { input, onSend } = await setup( { ownerSiteId: SITE, model: 'balanced' } );
+		act( () =>
+			pendingComposerFilesSlot.set( { siteId: SITE, files: [ 'data:image/png;base64,cGhvdG8=' ] } )
+		);
+		expect( await screen.findByRole( 'button', { name: 'Preview image.png' } ) ).toBeVisible();
+		await waitFor( () => expect( input ).toHaveFocus() );
+		expect( onSend ).not.toHaveBeenCalled();
+	} );
+
 	it( 'adds a preview screenshot to the draft and sends it as an ordinary image', async () => {
 		saveComposerDraft( 'test', {
 			text: 'Please update this page',

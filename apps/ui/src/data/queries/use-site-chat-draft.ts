@@ -50,17 +50,20 @@ export function resolveDraftSiteAgent( agents: SiteAgent[] | undefined, draft: S
 	return { agentId: agent.id, model };
 }
 
+export const siteChatDraftKey = ( siteId: string | undefined ) =>
+	[ 'site-chat-draft', siteId ] as const;
+
 export function useSiteChatDraft( siteId: string | undefined ) {
 	const queryClient = useQueryClient();
 	const { data: draft } = useQuery< SiteChatDraft >( {
-		queryKey: [ 'site-chat-draft', siteId ],
+		queryKey: siteChatDraftKey( siteId ),
 		queryFn: skipToken,
 		initialData: () => ( siteId && failedDrafts.get( siteId ) ) || EMPTY_DRAFT,
 		gcTime: Infinity,
 		meta: { persist: false },
 	} );
 	const get = useCallback(
-		() => queryClient.getQueryData< SiteChatDraft >( [ 'site-chat-draft', siteId ] ) ?? EMPTY_DRAFT,
+		() => queryClient.getQueryData< SiteChatDraft >( siteChatDraftKey( siteId ) ) ?? EMPTY_DRAFT,
 		[ queryClient, siteId ]
 	);
 	const update = useCallback(
@@ -69,7 +72,7 @@ export function useSiteChatDraft( siteId: string | undefined ) {
 		) => {
 			const previous = get();
 			const next = queryClient.setQueryData< SiteChatDraft >(
-				[ 'site-chat-draft', siteId ],
+				siteChatDraftKey( siteId ),
 				( draft = EMPTY_DRAFT ) => ( {
 					...draft,
 					...( typeof patch === 'function' ? patch( draft ) : patch ),

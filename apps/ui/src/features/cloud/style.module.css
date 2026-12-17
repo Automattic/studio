@@ -66,15 +66,6 @@
 	max-width: 620px;
 }
 
-.pill {
-	display: inline-block;
-	padding: 4px 12px;
-	border: var( --border-width ) solid var( --border );
-	border-radius: var( --radius-full );
-	color: var( --muted-foreground );
-	font-size: var( --cloud-text-small );
-}
-
 .title {
 	margin-top: 16px;
 	font-size: var( --cloud-text-title );
@@ -134,129 +125,14 @@
 	background: var( --hover );
 }
 
-.secondary:disabled {
-	cursor: default;
-	opacity: 0.6;
-}
-
-.checkoutNote {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 16px;
-	max-width: 760px;
-	margin-top: 28px;
-	padding: 18px 22px;
-	border: var( --border-width ) solid var( --border );
-	border-radius: var( --radius-xl );
+.prompt {
+	margin-top: var( --space-5 );
+	padding: var( --space-4 );
 	background: var( --muted );
-}
-
-.checkoutNote p {
-	flex: 1 1 300px;
-}
-
-.period {
-	display: inline-flex;
-	gap: 4px;
-	margin-top: 36px;
-	padding: 4px;
-	border: var( --border-width ) solid var( --border );
-	border-radius: var( --radius-full );
-}
-
-.periodOption {
-	composes: control from '@studio/ds/focus.module.css';
-	height: 32px;
-	padding: 0 14px;
-	border: 0;
-	border-radius: var( --radius-full );
-	background: transparent;
-	color: var( --muted-foreground );
-	font: inherit;
-	font-size: var( --cloud-text-small );
-	font-weight: var( --font-weight-medium );
-	cursor: pointer;
-}
-
-.period button[aria-pressed='true'] {
-	background: var( --foreground );
-	color: var( --background );
-}
-
-.plans {
-	display: grid;
-	grid-template-columns: repeat( auto-fit, minmax( 280px, 1fr ) );
-	gap: 16px;
-	max-width: 760px;
-	margin-top: 20px;
-}
-
-.card {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	padding: 26px;
-	border: var( --border-width ) solid var( --border );
-	border-radius: var( --radius-xl );
-}
-
-.card[data-featured] {
-	border-color: var( --foreground );
-	box-shadow: 0 0 0 1px var( --foreground );
-}
-
-.card p {
-	color: var( --muted-foreground );
-}
-
-.name {
-	font-weight: var( --font-weight-semibold );
-}
-
-.card .price {
-	margin-top: 4px;
-	color: var( --foreground );
-	font-size: var( --cloud-text-price );
-	font-weight: var( --font-weight-semibold );
-	letter-spacing: -0.03em;
-	line-height: 1;
-}
-
-.card .price span {
-	margin-left: 4px;
-	color: var( --muted-foreground );
-	font-size: var( --cloud-text-ui );
-	font-weight: var( --font-weight-medium );
-	letter-spacing: 0;
-}
-
-.card .yearly {
-	font-size: var( --cloud-text-small );
-}
-
-.list {
-	display: grid;
-	flex: 1;
-	gap: 8px;
-	margin: 8px 0 16px;
-	padding: 0;
-	list-style: none;
-}
-
-.list li {
-	display: flex;
-	align-items: flex-start;
-	gap: 8px;
-}
-
-.list svg {
-	flex: none;
-	width: 16px;
-	height: 16px;
-	margin-top: 3px;
-	color: var( --accent );
+	border-radius: var( --radius-md );
+	user-select: text;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 
 @media ( max-width: 600px ) {

@@ -36,7 +36,6 @@ import {
 	appendStreamingReply,
 	entriesToTranscriptItems,
 	getProgressMessage,
-	getReadReceipt,
 	getSender,
 	getStreamingTail,
 } from '@/features/chats/session-view/conversation/transcript-items';
@@ -263,8 +262,6 @@ export const Conversation = memo( function Conversation( {
 	const today = useToday();
 	const locale = useUserLocale();
 	const showSendingPrompt = sendingPrompt && ! submitted?.has( sendingPrompt.id );
-	const { key: readKey, readAt } =
-		( showSendingPrompt ? undefined : getReadReceipt( items, entries ) ) ?? {};
 	const { questionReplies, replies } = useMemo( () => {
 		const replies = new Map< string, { count: number; firstId: string } >();
 		const answers = new Map< string, string >();
@@ -349,8 +346,6 @@ export const Conversation = memo( function Conversation( {
 								entryId={ item.entryId }
 								showActions={ true }
 								replyCount={ renderReplyCount( item.entryId ) }
-								readAt={ readKey === item.key ? readAt : undefined }
-								locale={ locale }
 								reply={ item.reply }
 								onOpenReply={ onOpenReply }
 								onReply={ onReply }
@@ -465,9 +460,6 @@ export const Conversation = memo( function Conversation( {
 		},
 		[
 			baseEntries,
-			locale,
-			readKey,
-			readAt,
 			branchTitle,
 			freeFormQuestion,
 			isRunning,

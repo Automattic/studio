@@ -3,7 +3,7 @@ import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger, IconButton } from '@studio/ds';
 import { MessageSquareTextIcon, AttachmentIcon, ReplyIcon, CodeIcon } from '@studio/ds/icons';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { memo, type ReactNode } from 'react';
 import { MessageMenu, type MessageMenuProps } from './message-menu';
 import { CopyButton } from '@/features/chats/copy-button';
@@ -91,9 +91,7 @@ function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => voi
 export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
-	readAt,
 	replyCount,
-	locale,
 	reply,
 	onReply,
 	onOpenReply,
@@ -106,9 +104,7 @@ export const UserTurn = memo( function UserTurn( {
 }: {
 	entryId?: string;
 	showActions: boolean;
-	readAt?: number;
 	replyCount?: ReactNode;
-	locale?: string;
 	reply?: ReplyReference;
 	onReply?: ( entryId: string, text: string ) => void;
 
@@ -264,15 +260,6 @@ export const UserTurn = memo( function UserTurn( {
 					/>
 				) }
 			</div>
-			{ readAt !== undefined && (
-				<time className={ styles.receipt } dateTime={ new Date( readAt ).toISOString() }>
-					{ /* translators: %s: local time when the agent first responded. */ }
-					{ sprintf(
-						__( 'Read %s' ),
-						new Date( readAt ).toLocaleTimeString( locale, { timeStyle: 'short' } )
-					) }
-				</time>
-			) }
 			{ replyCount }
 			{ checkpointError ? (
 				<p className={ styles.checkpointNote }>

@@ -2,7 +2,6 @@ import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifact
 import { designSheet, parseDesignMd, themeJsonDesign } from '@studio/design-md';
 import { Button, Kbd, Menu } from '@studio/ds';
 import {
-	CloudIcon,
 	DatabaseIcon,
 	DesignSystemIcon,
 	GlobeIcon,
@@ -17,6 +16,7 @@ import { useEffect, useId, useMemo, useRef } from 'react';
 import { previewTabsKey, useOpenPreviewTab } from '@/data/preview-tabs';
 import { useSiteDesign } from '@/data/queries/use-site-design';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
+import { getSiteType, siteIcons } from '@/data/site-environment';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
@@ -131,7 +131,8 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),
-			...( live && id === 'frontend' && { Icon: CloudIcon } ),
+			...( live &&
+				id === 'frontend' && { Icon: siteIcons[ getSiteType( site.liveRemote?.site ) ] } ),
 			disabled: id === 'database' && site.phpMyAdminSupported === false,
 		} ) );
 }

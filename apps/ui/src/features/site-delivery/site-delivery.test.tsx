@@ -1994,11 +1994,9 @@ it.each( [ false, true, null ] )(
 	}
 );
 
-it( 'offers provider settings instead of a dead-end retry when visibility API access is blocked', async () => {
+it( 'offers the provider link instead of a dead-end retry when visibility can’t be read', async () => {
 	const connector = setupHostedVisibility();
-	connector.getSiteVisibility.mockRejectedValue(
-		new Error( 'API calls to this blog have been disabled.' )
-	);
+	connector.getSiteVisibility.mockRejectedValue( new Error( 'Network error' ) );
 	const actions = userEvent.setup();
 	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
 	await actions.click( screen.getByRole( 'combobox', { name: 'Who can view' } ) );
@@ -2012,9 +2010,31 @@ it( 'offers provider settings instead of a dead-end retry when visibility API ac
 	);
 	await actions.click( screen.getByRole( 'option', { name: 'Manage on WordPress.com' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
-		'https://hosted.blog/wp-admin/admin.php?page=jetpack_modules'
+		'https://my.wordpress.com/sites/hosted.blog'
 	);
 	expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
+} );
+
+it( 'shows why access is unknown and where to fix it when the provider says', async () => {
+	const connector = setupHostedVisibility();
+	connector.getSiteVisibility.mockResolvedValue( {
+		visibility: 'unknown',
+		availableValues: [],
+		url: 'https://hosted.blog',
+		message: 'Turn on the JSON API in Jetpack to manage access from WordPress Studio.',
+		link: {
+			title: 'Open Jetpack settings',
+			url: 'https://hosted.blog/wp-admin/admin.php?page=jetpack_modules',
+		},
+	} );
+	const actions = userEvent.setup();
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	await actions.click( await screen.findByRole( 'combobox', { name: 'Who can view' } ) );
+	expect( await screen.findByText( /Turn on the JSON API in Jetpack/ ) ).toBeInTheDocument();
+	await actions.click( screen.getByRole( 'option', { name: 'Open Jetpack settings' } ) );
+	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+		'https://hosted.blog/wp-admin/admin.php?page=jetpack_modules'
+	);
 } );
 
 it( 'hides provider settings while visibility loads and after it succeeds', async () => {

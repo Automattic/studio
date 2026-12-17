@@ -86,10 +86,12 @@ const REFUSALS: Record< string, string > = {
 	preview_site_busy: 'Another site is being made on this account. Try again in a moment.',
 };
 
+export class PreviewCreationRefused extends Error {}
+
 export function creationError( error: unknown ): unknown {
 	const cause = ( error as { cause?: { error?: unknown; code?: unknown } } | undefined )?.cause;
 	const refusal = REFUSALS[ String( cause?.error ?? cause?.code ) ];
-	return refusal ? new Error( refusal ) : error;
+	return typeof refusal === 'string' ? new PreviewCreationRefused( refusal ) : error;
 }
 
 export async function createSite( token: string, name: string ): Promise< LiveSite > {

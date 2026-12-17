@@ -69,15 +69,24 @@ function SidebarContents( {
 	);
 }
 
-export function SidebarLayout( {
-	children,
-	headerAction,
-	chatOnly = false,
-}: {
+interface SidebarLayoutProps {
 	children: ReactNode;
 	headerAction?: ReactNode;
 	chatOnly?: boolean;
-} ) {
+}
+export function SidebarLayout( props: SidebarLayoutProps ) {
+	const { capabilities } = useConnector();
+	if ( capabilities.guest ) {
+		return (
+			<div className={ styles.root }>
+				<main className={ styles.main }>{ props.children }</main>
+				<AppToasts topCenter={ props.chatOnly } />
+			</div>
+		);
+	}
+	return <WorkspaceSidebar { ...props } />;
+}
+function WorkspaceSidebar( { children, headerAction, chatOnly = false }: SidebarLayoutProps ) {
 	const connector = useConnector();
 	const hosted = ! connector.capabilities.localMachine;
 	const fullscreen = useFullscreen();
@@ -165,12 +174,12 @@ export function SidebarLayout( {
 	const overlay = sidebarResize.viewportWidth - sidebarResize.width < PANEL_SPLIT_MIN_WIDTH;
 	const wasEmptyWorkspace = useRef( false );
 	useEffect( () => {
-		if ( ! workspaceLoaded ) return;
+		if ( hosted || ! workspaceLoaded ) return;
 		if ( emptyWorkspace || ( wasEmptyWorkspace.current && ! overlay ) ) {
 			setCollapsed( emptyWorkspace );
 		}
 		wasEmptyWorkspace.current = emptyWorkspace;
-	}, [ workspaceLoaded, emptyWorkspace, overlay, setCollapsed ] );
+	}, [ hosted, workspaceLoaded, emptyWorkspace, overlay, setCollapsed ] );
 	useEffect( () => {
 		if ( overlay ) setCollapsed( true );
 		return clearHoverTimer;

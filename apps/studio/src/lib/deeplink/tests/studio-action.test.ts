@@ -37,6 +37,20 @@ it( 'passes the remote site to pull to the renderer', async () => {
 	expect( sendIpcEventToRenderer ).toHaveBeenCalledWith( 'pull-site', { remoteSiteId: 42 } );
 } );
 
+it( 'passes the SSH form values to the renderer', async () => {
+	await handleDeeplink(
+		buildStudioActionLink( {
+			action: 'connect-ssh-site',
+			server: 'deploy@example.com',
+			port: 2222,
+			path: '/srv/www/example',
+		} )
+	);
+	expect( sendIpcEventToRenderer ).toHaveBeenCalledWith( 'add-site', {
+		ssh: { host: 'deploy@example.com:2222', path: '/srv/www/example' },
+	} );
+} );
+
 it( 'does not open a window for a malformed action', async () => {
 	await handleStudioActionDeeplink( new URL( 'wp-studio://app/v1/open-site?id=' ) );
 	expect( getMainWindow ).not.toHaveBeenCalled();

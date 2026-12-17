@@ -1,11 +1,7 @@
-.userTurn,
-.assistantTurn {
+.userTurn {
 	--message-body-width: min( 85cqw, 32rem );
 
 	container-type: inline-size;
-}
-
-.userTurn {
 	position: relative;
 	display: flex;
 	flex-direction: column;
@@ -14,6 +10,11 @@
 }
 
 .userMessageRow {
+	/* Keep the same text width while the timestamp and actions are pending. */
+	--time-width: 4rem;
+	--buttons-width: calc( 2 * var( --space-7 ) );
+	--actions-width: calc( var( --time-width ) + var( --space-2 ) + var( --buttons-width ) );
+
 	display: flex;
 	flex-direction: row-reverse;
 	align-items: center;
@@ -38,12 +39,49 @@
 }
 
 .messageActions {
+	--icon-inset: calc( ( var( --space-7 ) - var( --space-4 ) ) / 2 );
+
 	display: flex;
 	width: fit-content;
 	align-items: center;
 	flex: none;
 	opacity: 0;
 	pointer-events: none;
+}
+
+.messageTime {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+	white-space: nowrap;
+	user-select: none;
+}
+
+.userMessageRow .messageTime {
+	margin-inline-end: var( --space-2 );
+}
+
+@container (width < 28rem) {
+	.userMessageRow {
+		--actions-width: max( var( --time-width ), var( --buttons-width ) );
+	}
+
+	.userMessageRow > .messageActions {
+		flex-wrap: wrap;
+		justify-content: center;
+		width: min-content;
+		min-width: var( --buttons-width );
+	}
+
+	.userMessageRow .messageTime {
+		flex-basis: 100%;
+		text-align: center;
+		margin-inline-end: 0;
+	}
+}
+
+.assistantTurn .messageTime {
+	margin-inline-start: var( --space-2 );
 }
 
 .assistantTurn[data-actions-visible] > .messageActions,
@@ -61,15 +99,11 @@
 	}
 }
 
-.userText,
-.assistantText {
-	line-height: var( --leading-normal );
-}
-
 .userText {
 	composes: filled from '../bubble.module.css';
 
-	max-width: var( --message-body-width );
+	max-width: min( var( --message-body-width ), 100% - var( --actions-width ) - var( --space-2 ) );
+	line-height: var( --leading-normal );
 }
 
 .userText[data-side='user'] {
@@ -79,19 +113,6 @@
 
 .userTextBody {
 	white-space: pre-wrap;
-}
-
-.receipt {
-	padding-inline-end: var( --space-message-inline );
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
-	line-height: var( --text-xs--line-height );
-}
-
-.assistantText {
-	composes: filled from '../bubble.module.css';
-
-	max-width: 88cqw;
 }
 
 .userAttachments {
@@ -121,8 +142,22 @@
 .assistantTurn {
 	position: relative;
 	display: flex;
-	align-items: center;
-	gap: var( --chat-section-gap, var( --space-2 ) );
+	flex-direction: column;
+	gap: var( --space-2 );
+}
+
+.assistantText {
+	color: var( --foreground );
+	font-size: var( --text-sm );
+	line-height: var( --leading-normal );
+}
+
+[data-after-activity-heading] .assistantText {
+	text-box: trim-start cap alphabetic;
+}
+
+.assistantTurn > .messageActions {
+	margin-inline-start: calc( -1 * var( --icon-inset ) );
 }
 
 .referenceChip {
@@ -146,9 +181,14 @@
 	outline: none;
 }
 
-.userTurn:is( [data-highlighted], :focus-visible ) .userText,
-.userTurn:is( [data-highlighted], :focus-visible ):not( :has( .userText ) ),
 .assistantTurn:is( [data-highlighted], :focus-visible ) > .assistantText {
+	border-radius: var( --radius-sm );
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: var( --space-1 );
+}
+
+.userTurn:is( [data-highlighted], :focus-visible ) .userText,
+.userTurn:is( [data-highlighted], :focus-visible ):not( :has( .userText ) ) {
 	outline: var( --focus-width ) solid var( --ring );
 	outline-offset: var( --space-0_5 );
 }
@@ -166,30 +206,4 @@
 .userTurn:dir( ltr ) .messageActions .replyIcon,
 .assistantTurn:dir( rtl ) .messageActions .replyIcon {
 	scale: -1 1;
-}
-
-@container transcript (width < 28rem) {
-	.messageActions {
-		--icon-inset: calc( ( var( --control-size-sm ) - var( --space-4 ) ) / 2 );
-
-		margin-inline: calc( var( --space-message-inline ) - var( --icon-inset ) );
-	}
-
-	.assistantTurn,
-	.userMessageRow {
-		flex-direction: column;
-		gap: var( --space-1 );
-	}
-
-	.assistantTurn {
-		align-items: flex-start;
-	}
-
-	.assistantText {
-		max-width: 100%;
-	}
-
-	.userMessageRow {
-		align-items: flex-end;
-	}
 }

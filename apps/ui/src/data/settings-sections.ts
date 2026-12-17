@@ -102,7 +102,7 @@ type Setting = {
 	aliases?: string[];
 	// Shown only where the app can reach the user's computer, as a sign-in coming back to it or SSH do.
 	loopbackOnly?: boolean;
-	requiresAiModels?: boolean;
+	requiresAiProviderChoice?: boolean;
 };
 
 type SectionIcon = ComponentType< { className?: string } >;
@@ -263,6 +263,12 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'Start sites with chat' ) ],
 				},
+				setting(
+					'navigate',
+					__( 'While the agent is working' ),
+					__( 'Queue a new task or steer the current one.' ),
+					'follow-up-behavior'
+				),
 				{
 					...setting(
 						'navigate',
@@ -392,7 +398,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			settings: [
 				{
 					...setting( 'navigate', __( 'Chat provider' ), '', 'default-provider' ),
-					requiresAiModels: true,
+					requiresAiProviderChoice: true,
 					aliases: [
 						__( 'Default chat provider' ),
 						__( 'Default AI provider' ),
@@ -402,7 +408,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				},
 				{
 					...setting( 'navigate', __( 'Image generation provider' ), '', 'default-image-provider' ),
-					requiresAiModels: true,
+					requiresAiProviderChoice: true,
 					aliases: [
 						__( 'Default image generation provider' ),
 						__( 'Image generation' ),
@@ -771,7 +777,7 @@ const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
 
 export interface SectionCapabilities {
 	signedIn?: boolean;
-	hasAiModels?: boolean;
+	hasAiProviderChoice?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	// The host keeps the user's skills for all sites.
@@ -780,29 +786,32 @@ export interface SectionCapabilities {
 	checkpoints?: boolean;
 	sessionConfirmations?: boolean;
 	chatArchivePreference?: boolean;
+	followUpPreference?: boolean;
 }
 
 export function getSections(
 	scope: SettingsScope,
 	{
 		signedIn = true,
-		hasAiModels = true,
+		hasAiProviderChoice = true,
 		localMachine = true,
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
 		sessionConfirmations = true,
 		chatArchivePreference = true,
+		followUpPreference = true,
 	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
 	if (
-		hasAiModels &&
+		hasAiProviderChoice &&
 		localMachine &&
 		loopbackSignIn &&
 		globalSkills &&
 		checkpoints &&
 		sessionConfirmations &&
+		followUpPreference &&
 		chatArchivePreference
 	) {
 		return sections;
@@ -812,6 +821,7 @@ export function getSections(
 		( globalSkills || id !== 'skills' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
 		( sessionConfirmations || id !== 'site-confirmations' ) &&
+		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
@@ -821,7 +831,7 @@ export function getSections(
 				( entry ) =>
 					shown( entry.id ) &&
 					( loopbackSignIn || ! entry.loopbackOnly ) &&
-					( hasAiModels || ! entry.requiresAiModels )
+					( hasAiProviderChoice || ! entry.requiresAiProviderChoice )
 			),
 		} ) );
 }

@@ -1,7 +1,21 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { ActionList, Badge, Empty, Button, Spinner } from '@studio/ds';
+import {
+	ActionList,
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	Badge,
+	Empty,
+	Button,
+	Spinner,
+} from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { ExternalLinkIcon, CloudIcon, GlobeIcon, TerminalPromptIcon } from '@studio/ds/icons';
+import {
+	ExternalLinkIcon,
+	GlobeIcon,
+	TerminalPromptIcon,
+	TriangleAlertIcon,
+} from '@studio/ds/icons';
 import { getProviderSites, type ProviderSites, type SitesProviderId } from '@studio/providers';
 import { __, _x, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -13,6 +27,8 @@ import { getRemoteSiteName } from '@/data/remote-site-name';
 import {
 	canCreateLocalCopy,
 	getEnvironmentLabel,
+	getSiteType,
+	siteIcons,
 	siteAddress,
 	getWorkRemoteLabel,
 } from '@/data/site-environment';
@@ -76,6 +92,7 @@ function SiteChoices( {
 	}, [] );
 	const [ opening, setOpening ] = useState( false );
 	const descriptor = getProviderSites( provider );
+	const SiteIcon = siteIcons[ getSiteType( site ) ];
 	const showLive =
 		capabilities.remoteChats && descriptor.live?.( site ) && ! descriptor.liveIssue?.( site );
 	const multisite = 'multisite' in site && site.multisite;
@@ -147,7 +164,7 @@ function SiteChoices( {
 					) }
 					{ showLive && (
 						<ActionList.Item
-							icon={ <CloudIcon /> }
+							icon={ <SiteIcon /> }
 							label={ getWorkRemoteLabel( site ) }
 							description={ sprintf(
 								/* translators: %s: site address. */
@@ -164,7 +181,13 @@ function SiteChoices( {
 	);
 }
 
-function SshConnectPanel( { resolved, onResolved, sshDraft, ...actions }: PanelProps ) {
+function SshConnectPanel( {
+	resolved,
+	onResolved,
+	sshDraft,
+	sshFromLink,
+	...actions
+}: PanelProps ) {
 	const form = useRef< HTMLDivElement | null >( null );
 	const focusForm = useCallback(
 		( container: HTMLDivElement | null ) => {
@@ -178,6 +201,17 @@ function SshConnectPanel( { resolved, onResolved, sshDraft, ...actions }: PanelP
 
 	return (
 		<div className={ styles.sshPage } ref={ focusForm }>
+			{ sshFromLink && (
+				<Alert variant="warning">
+					<TriangleAlertIcon />
+					<AlertTitle>{ __( 'A link filled in this form' ) }</AlertTitle>
+					<AlertDescription>
+						{ __(
+							'Continue only if you trust where it came from. WordPress Studio signs in to this server with your SSH keys, and when you work on the site locally, its plugins and theme run on your computer.'
+						) }
+					</AlertDescription>
+				</Alert>
+			) }
 			{ resolved ? (
 				<>
 					<div className={ styles.identity }>
@@ -191,6 +225,7 @@ function SshConnectPanel( { resolved, onResolved, sshDraft, ...actions }: PanelP
 					provider="ssh"
 					description={ __( 'Find the WordPress site on your server, then choose where to work.' ) }
 					findOnly
+					key={ JSON.stringify( sshDraft ) }
 					initialValues={ sshDraft }
 					onSite={ ( site, input ) => {
 						if ( form.current ) onResolved?.( site, input );
@@ -205,6 +240,8 @@ type PanelProps = SiteActions & {
 	ssh?: boolean;
 	resolved?: Remote;
 	sshDraft?: Record< string, string >;
+	// A `connect-ssh-site` link filled in the SSH form.
+	sshFromLink?: boolean;
 	onResolved?: ( site: Remote, input: Record< string, string > ) => void;
 	onUseSsh?: () => void;
 	query: string;

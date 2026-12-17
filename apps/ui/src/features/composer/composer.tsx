@@ -144,6 +144,8 @@ interface ComposerProps {
 	siteAgents?: SiteAgent[];
 	siteAgent?: SiteAgentSelection;
 	onAgentChange?: ( selection: SiteAgentSelection | null ) => void;
+	// Switches the site agent's model in a chat that already started, where the agent is fixed.
+	onSiteModelChange?: ( model: string ) => void;
 	// Where files can be dropped; the composer itself when absent.
 	dropTarget?: HTMLElement | null;
 	// The site whose preview annotations go out with the next message.
@@ -202,6 +204,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteAgents,
 		siteAgent,
 		onAgentChange,
+		onSiteModelChange,
 		dropTarget,
 		annotationSiteId,
 		onModelChange,
@@ -921,8 +924,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									menuLabel={ __( 'Choose a model' ) }
 									options={ siteModels }
 									value={ siteAgent.model ?? '' }
-									onChange={ ( model ) => onAgentChange?.( { agentId: siteAgent.agentId, model } ) }
-									disabled={ busy || sending || ! onAgentChange }
+									onChange={ ( model ) =>
+										onSiteModelChange
+											? onSiteModelChange( model )
+											: onAgentChange?.( { agentId: siteAgent.agentId, model } )
+									}
+									disabled={ busy || sending || ! ( onSiteModelChange || onAgentChange ) }
 									anchor={ rootNode }
 									open={ modelOpen }
 									onOpenChange={ changePickerOpen( setModelOpen ) }

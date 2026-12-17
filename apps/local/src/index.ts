@@ -6,6 +6,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
@@ -2640,6 +2641,19 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			await appendModelChangeEntry( sessionsRoot, req.params.id, '', model );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.post(
+		'/sessions/:id/site-agent-model',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { model } = req.body as { model?: unknown };
+			if ( typeof model !== 'string' || ! model ) {
+				res.status( 400 ).json( { error: 'model is required' } );
+				return;
+			}
+			await setSessionSiteAgentModel( sessionsRoot, req.params.id, model );
 			res.sendStatus( 204 );
 		} )
 	);

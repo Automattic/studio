@@ -94,15 +94,17 @@ export function creationError( error: unknown ): unknown {
 	return refusal ? new Error( refusal ) : error;
 }
 
+// `temporarySsh` false makes a site the app reaches through its own MCP server alone.
 export async function createSite(
 	token: string,
-	name: string
+	name: string,
+	{ temporarySsh = true }: { temporarySsh?: boolean } = {}
 ): Promise< LiveSite & { originId: string } > {
 	const originId = `${ ORIGIN_PREFIX }${ crypto.randomUUID() }`;
 	const id = await createBlankPreview( token, {
 		name,
 		originId,
-		temporarySsh: true,
+		temporarySsh,
 	} ).catch( ( error ) => {
 		throw creationError( error );
 	} );

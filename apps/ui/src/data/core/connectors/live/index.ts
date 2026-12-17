@@ -19,7 +19,10 @@ import {
 	connectLiveBackend,
 	warnBeforeLastTabCloses,
 	activatePreviewTheme,
+	applyStarter,
 	createSite,
+	DEFAULT_STARTER,
+	isMcpSite,
 	listSites,
 	onSignInChanged,
 	PREFERENCES,
@@ -270,6 +273,24 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getSites: async () => [],
 		createSite: local( 'createSite' ),
 		async createLiveSite( name, blueprint, theme ) {
+			// A site with no Blueprint starts as the starter: the agent changes it through the site's
+			// own MCP server, with no SSH.
+			if ( ! blueprint ) {
+				const site = await createSite( token(), name, { temporarySsh: false } );
+				await applyStarter( token(), site, name ).catch( async ( error ) => {
+					await discard( site ).catch( () => undefined );
+					throw error;
+				} );
+				await keepInSidebar( site.id, true );
+				theme?.onActivate();
+				await activatePreviewTheme(
+					token(),
+					site.id,
+					theme?.slug ?? DEFAULT_STARTER.theme,
+					site.originId
+				);
+				return formatRemoteSite( 'wpcom', site.id );
+			}
 			const site = await createSite( token(), name );
 			if ( blueprint ) {
 				await backend
@@ -295,15 +316,24 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		},
 		async signInLivePreview( siteId ) {
 			const site = await findSite( siteId );
-			// Only a site with hosting features has the server access that signs the preview in.
-			if ( ! site || site.preview?.expired || getProviderSites( 'wpcom' ).liveIssue?.( site ) ) {
+			// Only a site with hosting features has the server access that signs the preview in, but
+			// a starter site, which signs it in through its own snippet.
+			if (
+				! site ||
+				site.preview?.expired ||
+				( ! ( await isMcpSite( site.id ) ) && getProviderSites( 'wpcom' ).liveIssue?.( site ) )
+			) {
 				return null;
 			}
 			return backend.signInPreview( { id: site.id, url: site.url }, location.origin );
 		},
 		async connectLiveSite( remoteSite ) {
 			const site = await findSite( remoteSite );
-			if ( ! site || site.preview?.expired || getProviderSites( 'wpcom' ).liveIssue?.( site ) ) {
+			if (
+				! site ||
+				site.preview?.expired ||
+				( ! ( await isMcpSite( site.id ) ) && getProviderSites( 'wpcom' ).liveIssue?.( site ) )
+			) {
 				return false;
 			}
 			return backend.connectSite( { id: site.id, url: site.url } );

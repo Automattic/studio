@@ -7,6 +7,7 @@ export const RESERVED_SKILL_NAMES = [
 	'build-site',
 	'create-skill',
 	'domains',
+	'edit-manage-mcp-site',
 	'edit-manage-remote-site',
 	'edit-manage-site',
 	'edit-manage-ssh-site',

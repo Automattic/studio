@@ -4,6 +4,8 @@ import { readSavedImage } from './agent/platform';
 import { applyBlueprint, type LiveBlueprint } from './blueprint';
 import { LiveChats, type ChatSite } from './chats';
 import { previewSignInUrl } from './preview';
+import { isMcpSite, SiteMcp } from './site-mcp';
+import { starterSignInUrl } from './starter';
 import { closeSites, openNewSite, openSite, readAsset, type WpCliAsset } from './ssh';
 import type { LiveSignIn } from './auth';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
@@ -81,6 +83,14 @@ export function createLiveBackend(
 			if ( ! token ) {
 				return false;
 			}
+			if ( await isMcpSite( site.id ) ) {
+				const signedIn = token;
+				const mcp = new SiteMcp( () => signedIn, site.id, site.url );
+				return mcp.listTools().then(
+					() => true,
+					() => false
+				);
+			}
 			const access = await openSite( token, site, options.wpCli );
 			await access?.close();
 			return !! access;
@@ -93,6 +103,9 @@ export function createLiveBackend(
 		async signInPreview( site: { id: number; url: string }, origin: string ) {
 			if ( ! token ) {
 				throw new Error( 'Log in to WordPress.com first.' );
+			}
+			if ( await isMcpSite( site.id ) ) {
+				return starterSignInUrl( token, site.id, origin );
 			}
 			const access = await openSite( token, site, options.wpCli );
 			if ( ! access ) {

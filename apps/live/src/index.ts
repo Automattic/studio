@@ -28,3 +28,5 @@ export {
 	type LiveSite,
 } from './sites';
 export { activatePreviewTheme } from './preview-theme';
+export { isMcpSite } from './site-mcp';
+export { applyStarter, DEFAULT_STARTER } from './starter';

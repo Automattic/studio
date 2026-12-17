@@ -28,6 +28,29 @@ import type {
 	SiteDomain,
 } from '@studio/providers';
 
+// A tool of a site's own MCP server, as `tools/list` gives it.
+export interface SiteMcpTool {
+	name: string;
+	title?: string;
+	description?: string;
+	inputSchema?: Record< string, unknown >;
+	annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+}
+
+interface SiteMcpToolResult {
+	content: { type: string; text?: string; data?: string; mimeType?: string }[];
+	structuredContent?: Record< string, unknown >;
+	isError?: boolean;
+}
+
+// A site's own MCP server, which the host connects to with the user's sign-in.
+export interface SiteMcpAccess {
+	url: string;
+	listTools(): Promise< SiteMcpTool[] >;
+	callTool( name: string, args: Record< string, unknown > ): Promise< SiteMcpToolResult >;
+	close(): Promise< void >;
+}
+
 type ProgressCallback = ( message: string, update?: boolean ) => void;
 
 // A local site as the agent's tools see it.
@@ -265,6 +288,10 @@ export interface StudioAgentHost {
 		remoteSite: string,
 		options?: LiveSiteOpenOptions
 	): Promise< LiveSiteAccess | undefined >;
+	// Opens a site the agent changes through its own MCP server alone, with no WP-CLI and no files:
+	// nothing for a site it reaches another way. A chat on such a site gets the server's tools in
+	// place of the file tools and wp_cli.
+	openMcpSite?( remoteSite: string ): Promise< SiteMcpAccess | undefined >;
 	// Sends a feedback report to the WordPress Studio team as the signed-in user,
 	// returning the ID the service assigned it: send_feedback and the feedback skill.
 	sendFeedback?( feedback: StudioFeedback ): Promise< { feedbackId: number } >;

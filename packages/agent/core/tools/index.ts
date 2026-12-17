@@ -48,6 +48,17 @@ export const SITE_TOOL_DEFINITIONS: StudioToolDefinition[] = [
 	sendFeedbackTool,
 ];
 
+// The tools for a site reached through its own MCP server alone: those that don't need WP-CLI, the
+// site's files or a signed-in page. The server's own tools come with them.
+export const MCP_SITE_TOOL_DEFINITIONS: StudioToolDefinition[] = [
+	pickDesignTool,
+	domainLookupTool,
+	domainChangeTool,
+	refreshBrowserTool,
+	offerNewChatTool,
+	sendFeedbackTool,
+];
+
 export interface StudioToolsOptions {
 	// Enable generate_images, when the host has an image generator.
 	imageGeneration?: boolean;

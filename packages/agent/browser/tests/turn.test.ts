@@ -153,3 +153,74 @@ it( 'offers the Node runtime’s tools for a live site, minus the ones for sites
 		]
 	` );
 } );
+
+it( 'works on a site through its own MCP server alone, with no WP-CLI and no file tools', async () => {
+	const requests: TranscriptContext[] = [];
+	const calls: [ string, Record< string, unknown > ][] = [];
+	const openLiveSite = vi.fn();
+	const mcp = {
+		url: 'https://bakery.example',
+		listTools: async () => [
+			{
+				name: 'mcp-adapter-execute-ability',
+				description: 'Runs an ability.',
+				inputSchema: {
+					type: 'object',
+					properties: { ability_name: { type: 'string' }, parameters: { type: 'object' } },
+					required: [ 'ability_name' ],
+				},
+			},
+		],
+		callTool: async ( name: string, args: Record< string, unknown > ) => {
+			calls.push( [ name, args ] );
+			return { content: [ { type: 'text', text: '{"success":true,"data":{"status":201}}' } ] };
+		},
+		close: async () => {},
+	};
+	faux.setResponses( [
+		( context ) => {
+			requests.push( context );
+			return fauxAssistantMessage(
+				fauxToolCall( 'site_mcp_adapter_execute_ability', {
+					ability_name: 'studio/rest-request',
+					parameters: { method: 'POST', path: '/wp/v2/pages', body: { title: 'Menu' } },
+				} ),
+				{ stopReason: 'toolUse' }
+			);
+		},
+		fauxAssistantMessage( 'Added the page.' ),
+	] );
+	const host = { ...createFakeHost( root ), openLiveSite, openMcpSite: async () => mcp };
+
+	const result = await createBrowserAgent( { host } ).runTurn( {
+		sessionId: 'mcp-chat',
+		prompt: 'Add a menu page',
+		entries: [],
+		append: async () => 'entry',
+		ai: { model: faux.getModel() } as BrowserAgentTurnConfig[ 'ai' ],
+		activeSite: { name: 'Bakery', path: '', running: true, remoteSite: 'wpcom:1' },
+		onEvent: () => {},
+	} ).result;
+
+	expect( result ).toEqual( {} );
+	expect( openLiveSite ).not.toHaveBeenCalled();
+	expect( calls ).toEqual( [
+		[
+			'mcp-adapter-execute-ability',
+			{
+				ability_name: 'studio/rest-request',
+				parameters: { method: 'POST', path: '/wp/v2/pages', body: { title: 'Menu' } },
+			},
+		],
+	] );
+	const offered = (
+		requests[ 0 ].messages[ 0 ] as { toolsAdded: { name: string }[] }
+	 ).toolsAdded.map( ( tool ) => tool.name );
+	expect( offered ).toContain( 'site_mcp_adapter_execute_ability' );
+	for ( const name of [ 'wp_cli', 'Read', 'Write', 'Edit', 'scaffold_theme', 'take_screenshot' ] ) {
+		expect( offered ).not.toContain( name );
+	}
+	const context = JSON.stringify( requests[ 0 ].messages[ 1 ] );
+	expect( context ).toContain( 'only through its own MCP server' );
+	expect( context ).toContain( 'edit-manage-mcp-site' );
+} );

@@ -37,6 +37,8 @@ export interface TurnContextOptions {
 	activeSite?: SiteInfo | null;
 	// The live site's folders on its server, when the file tools and wp_cli work there.
 	liveSite?: { path: string; drafts: string };
+	// The site's own MCP server, when the agent changes the site through it alone.
+	mcpSite?: { url: string };
 	// The active site's DESIGN.md, when it has one.
 	designPath?: string;
 	// The folder where Studio saves the email the active site sends.
@@ -55,7 +57,8 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 		options.designPath,
 		options.emailPath,
 		options.facts,
-		options.liveSite
+		options.liveSite,
+		options.mcpSite
 	);
 	return section ? `<studio-context>\n${ section }\n</studio-context>` : '';
 }
@@ -88,14 +91,17 @@ function buildActiveSiteSection(
 	designPath?: string,
 	emailPath?: string,
 	facts: string[] = [],
-	liveSite?: { path: string; drafts: string }
+	liveSite?: { path: string; drafts: string },
+	mcpSite?: { url: string }
 ): string {
 	if ( ! site ) {
 		return '';
 	}
 	// The server's runbook once the host opened the site there, or else its provider's.
 	const skill = site.remoteSite
-		? findLiveSkill( liveSite ? 'server' : parseRemoteSite( site.remoteSite ).provider )?.name
+		? findLiveSkill(
+				mcpSite ? 'mcp' : liveSite ? 'server' : parseRemoteSite( site.remoteSite ).provider
+		  )?.name
 		: undefined;
 	return `## Active site\n\n${ [
 		formatActiveSite( site, designPath, emailPath ),
@@ -103,6 +109,11 @@ function buildActiveSiteSection(
 		...( liveSite
 			? [
 					`The file tools and the tools that change a site work on its server: its files are in ${ liveSite.path }, and drafts go in ${ liveSite.drafts }.`,
+			  ]
+			: [] ),
+		...( mcpSite
+			? [
+					'This site is changed only through its own MCP server: the site_ tools. There is no WP-CLI and no access to its files.',
 			  ]
 			: [] ),
 		...( skill ? [ `Skill: ${ skill }` ] : [] ),

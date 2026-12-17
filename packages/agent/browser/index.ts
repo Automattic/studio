@@ -8,7 +8,12 @@ import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { PendingWork, runWithPendingWork } from '@studio/agent/core/pending-work';
 import { buildSystemPrompt, buildTurnContext } from '@studio/agent/core/system-prompt';
 import { getPayloadLimitViolation } from '@studio/agent/core/tool-safety';
-import { bindConversationTools, SITE_TOOL_DEFINITIONS } from '@studio/agent/core/tools';
+import {
+	bindConversationTools,
+	MCP_SITE_TOOL_DEFINITIONS,
+	SITE_TOOL_DEFINITIONS,
+} from '@studio/agent/core/tools';
+import { createSiteMcpTools } from '@studio/agent/core/tools/site-mcp';
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import {
 	findLastAssistant,
@@ -22,7 +27,7 @@ import { createFileTools } from './file-tools';
 import { createStreamFn } from './models';
 import type { Message } from '@earendil-works/pi-ai';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
-import type { StudioAgentHost } from '@studio/agent/core/host';
+import type { SiteMcpAccess, StudioAgentHost } from '@studio/agent/core/host';
 import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
 import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
@@ -186,29 +191,51 @@ function toAgentTool(
 	};
 }
 
+// How the turn reaches its site: on its server, with WP-CLI and its files, or through the site's
+// own MCP server alone.
+type TurnSite = { live: LiveSiteAccess } | { mcp: SiteMcpAccess };
+
+async function siteTools(
+	host: StudioAgentHost,
+	config: BrowserAgentTurnConfig,
+	site: TurnSite,
+	visionEnabled: boolean
+) {
+	const options = {
+		visionEnabled,
+		onAskUser: config.onAskUser,
+		onShowQuestions: config.onShowQuestions,
+		autoMode: config.autoMode,
+		tracks: getAiTracksIdentity( config.sessionId ),
+		userSkills: config.userSkills,
+	};
+	if ( 'mcp' in site ) {
+		return bindConversationTools( MCP_SITE_TOOL_DEFINITIONS, host, {
+			...options,
+			chatTools: createSiteMcpTools( site.mcp, await site.mcp.listTools() ),
+		} );
+	}
+	return [
+		...bindConversationTools( SITE_TOOL_DEFINITIONS, host, {
+			...options,
+			imageGeneration: Boolean( await host.imageGenerator?.() ),
+			liveSite: site.live,
+		} ),
+		...createFileTools( site.live, host ),
+	];
+}
+
 async function runTurn(
 	host: StudioAgentHost,
 	pendingWork: PendingWork,
 	config: BrowserAgentTurnConfig,
-	live: LiveSiteAccess,
+	site: TurnSite,
 	onAgent: ( agent: Agent ) => void,
 	isInterrupted: () => boolean
 ): Promise< { failure?: string } > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
-	const tools = [
-		...bindConversationTools( SITE_TOOL_DEFINITIONS, host, {
-			imageGeneration: Boolean( await host.imageGenerator?.() ),
-			visionEnabled,
-			onAskUser: config.onAskUser,
-			onShowQuestions: config.onShowQuestions,
-			autoMode: config.autoMode,
-			tracks: getAiTracksIdentity( config.sessionId ),
-			userSkills: config.userSkills,
-			liveSite: live,
-		} ),
-		...createFileTools( live, host ),
-	];
+	const tools = await siteTools( host, config, site, visionEnabled );
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions: config.userInstructions,
 		tools: tools.map( ( tool ) => ( { name: tool.name, promptSnippet: tool.promptSnippet } ) ),
@@ -284,7 +311,9 @@ async function runTurn(
 	const context =
 		buildTurnContext( {
 			activeSite: config.activeSite,
-			liveSite: { path: live.path, drafts: live.drafts },
+			...( 'live' in site
+				? { liveSite: { path: site.live.path, drafts: site.live.drafts } }
+				: { mcpSite: { url: site.mcp.url } } ),
 		} ) || ( stated ? NO_ACTIVE_SITE : '' );
 	await agent.prompt( [
 		...( context && context !== stated ? [ customMessage( TURN_CONTEXT_TYPE, context ) ] : [] ),
@@ -334,8 +363,10 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 			let interrupted = false;
 			const run = async () => {
 				const remoteSite = config.activeSite?.remoteSite;
-				const live = remoteSite ? await host.openLiveSite?.( remoteSite ) : undefined;
-				if ( ! live ) {
+				const mcp = remoteSite ? await host.openMcpSite?.( remoteSite ) : undefined;
+				const live = remoteSite && ! mcp ? await host.openLiveSite?.( remoteSite ) : undefined;
+				const site: TurnSite | undefined = mcp ? { mcp } : live ? { live } : undefined;
+				if ( ! site ) {
 					throw new Error( 'This chat has no site it can work on.' );
 				}
 				try {
@@ -343,12 +374,12 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 						host,
 						pendingWork,
 						config,
-						live,
+						site,
 						( created ) => ( agent = created ),
 						() => interrupted
 					);
 				} finally {
-					await live.close().catch( () => undefined );
+					await ( mcp ?? live )?.close().catch( () => undefined );
 				}
 			};
 			return {

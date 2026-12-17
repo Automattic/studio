@@ -14,6 +14,7 @@ import {
 import { getProvider, parseRemoteSite, type AiModelId, type ProviderId } from '@studio/providers';
 import { wpcomAi } from '@studio/providers/wpcom/browser';
 import { readSetting } from '../settings';
+import { isMcpSite, SiteMcp } from '../site-mcp';
 import { openSite, type WpCliAsset } from '../ssh';
 import { createLiveAgentHost } from './host';
 import type { ChatSite, LiveChats } from '../chats';
@@ -251,6 +252,14 @@ export class LiveAgentRuns {
 							this.emit( run, { type: 'chat.artifact', timestamp: nowIso(), artifact } );
 						},
 						reloadPreview: () => this.emit( run, { type: 'preview.reload', timestamp: nowIso() } ),
+					},
+					openMcpSite: async ( site ) => {
+						const { provider, identifier } = parseRemoteSite( site );
+						const id = Number( identifier );
+						if ( provider !== 'wpcom' || ! id || ! url || ! ( await isMcpSite( id ) ) ) {
+							return undefined;
+						}
+						return new SiteMcp( () => this.signIn?.token, id, url );
 					},
 					openLiveSite: async ( site ) => {
 						const { provider, identifier } = parseRemoteSite( site );

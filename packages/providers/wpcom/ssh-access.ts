@@ -1,3 +1,5 @@
+import { __ } from '@wordpress/i18n';
+import { RemoteSiteError } from '../errors';
 import { wpcomClient } from './api';
 import type { SshConnection } from '../ssh/script';
 
@@ -105,6 +107,15 @@ export async function attachSiteSshKey(
 	} catch ( error ) {
 		if ( errorCode( error ) === 'ssh_feature_missing' ) {
 			return undefined;
+		}
+		if ( errorCode( error ) === 'rest_cannot_view' ) {
+			throw new RemoteSiteError(
+				__(
+					'WordPress Studio can’t access this site. It may have been deleted, or your access may have changed.'
+				),
+				'rest_cannot_view',
+				{ cause: error }
+			);
 		}
 		throw error;
 	}

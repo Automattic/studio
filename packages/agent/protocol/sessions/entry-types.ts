@@ -58,6 +58,7 @@ export interface StudioTurnClosedData {
 	// Raw error text for `status: 'error'` turns, so the transcript can
 	// render an in-flow failure marker after reload. Absent on older entries.
 	errorMessage?: string;
+	siteUnavailable?: boolean;
 }
 
 // `provider` marks an explicit user pin; the CLI's per-turn records carry

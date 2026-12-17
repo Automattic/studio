@@ -37,6 +37,7 @@ export interface TurnContextOptions {
 	activeSite?: SiteInfo | null;
 	// The live site's folders on its server, when the file tools and wp_cli work there.
 	liveSite?: { path: string; drafts: string };
+	siteUnavailable?: boolean;
 	// The active site's DESIGN.md, when it has one.
 	designPath?: string;
 	// The folder where Studio saves the email the active site sends.
@@ -50,13 +51,16 @@ export interface TurnContextOptions {
 // state again. How to work on it lives in skills and tool descriptions.
 /** The turn's context, as Studio states it; empty without an active site. */
 export function buildTurnContext( options: TurnContextOptions = {} ): string {
-	const section = buildActiveSiteSection(
-		options.activeSite,
-		options.designPath,
-		options.emailPath,
-		options.facts,
-		options.liveSite
-	);
+	const section =
+		options.activeSite && options.siteUnavailable
+			? buildUnavailableSiteSection( options.activeSite )
+			: buildActiveSiteSection(
+					options.activeSite,
+					options.designPath,
+					options.emailPath,
+					options.facts,
+					options.liveSite
+			  );
 	return section ? `<studio-context>\n${ section }\n</studio-context>` : '';
 }
 
@@ -107,6 +111,14 @@ function buildActiveSiteSection(
 			: [] ),
 		...( skill ? [ `Skill: ${ skill }` ] : [] ),
 	].join( '\n' ) }`;
+}
+
+/** States a site that can't be reached, and how to answer without it. */
+function buildUnavailableSiteSection( site: SiteInfo ): string {
+	return `## Active site
+
+${ formatActiveSite( site ) }
+WordPress Studio can't access this site right now. It may have been deleted or have expired, or the user's access may have changed. You have no tools that read or change it in this turn, whatever earlier messages or instructions say. Answer what you can from the conversation. When a request needs the site, say that it can't be accessed, and never claim to have checked or changed it. Access is tried again with each message the user sends.`;
 }
 
 function buildUserSkillsSection( userSkills: { name: string; description: string }[] = [] ) {

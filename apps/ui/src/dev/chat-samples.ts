@@ -114,8 +114,8 @@ export function createChatWriter( start = START ) {
 				id: `artifact-${ entries.length }`,
 				widgets: [ { type: 'site-preview', widgetProps: { path: DESIGN_SYSTEM_PREVIEW_PATH } } ],
 			} ),
-		closed: ( status = 'success', errorMessage?: string ) =>
-			custom( 'studio.turn_closed', { status, errorMessage }, 3 ),
+		closed: ( status = 'success', errorMessage?: string, siteUnavailable?: boolean ) =>
+			custom( 'studio.turn_closed', { status, errorMessage, siteUnavailable }, 3 ),
 	};
 }
 
@@ -665,6 +665,19 @@ The columns stack naturally on smaller screens.`
 			} );
 			t.assistant( 'I enlarged the heading and switched the button to the accent color.' );
 			t.closed();
+		} ),
+	},
+	{
+		title: 'Site that can’t be accessed',
+		entries: transcript( ( t ) => {
+			t.prompt( 'What happened?' );
+			t.assistant(
+				'I can’t access the site, so I can’t update the Gear page. It may have been deleted. I can still help you plan the rental directory here.'
+			);
+			t.closed( 'success', undefined, true );
+			t.prompt( 'What would go on the page?' );
+			t.assistant( 'A grid of skis, boots and poles, with a photo and a short description each.' );
+			t.closed( 'success', undefined, true );
 		} ),
 	},
 	{

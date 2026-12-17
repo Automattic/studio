@@ -196,11 +196,13 @@ async function runTurn(
 ): Promise< { failure?: string } > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
+	const declinedActions = new Set< string >();
 	const tools = [
 		...bindConversationTools( SITE_TOOL_DEFINITIONS, host, {
 			imageGeneration: Boolean( await host.imageGenerator?.() ),
 			visionEnabled,
 			onAskUser: config.onAskUser,
+			declinedActions,
 			onShowQuestions: config.onShowQuestions,
 			autoMode: config.autoMode,
 			tracks: getAiTracksIdentity( config.sessionId ),
@@ -247,6 +249,9 @@ async function runTurn(
 	let emptyStopContinues = 0;
 	let continuation: string | undefined;
 	agent.subscribe( async ( event ) => {
+		if ( event.type === 'message_start' && event.message.role === 'user' ) {
+			declinedActions.clear();
+		}
 		if ( event.type === 'message_end' && event.message.role !== 'system' ) {
 			const customType = customTypes.get( event.message );
 			ids.push(

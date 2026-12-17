@@ -16,6 +16,7 @@ import {
 	type ServerShell,
 	type SiteSshAddress,
 } from '@studio/providers/wpcom/browser';
+import { openSiteOverSandboxMcp, sandboxMcpEnabled } from './sandbox-mcp';
 import { edgeTicket } from './service';
 import { loadSshClient, type SshClient, type SshModule } from './ssh-client';
 import { kvGet, kvSet } from './store';
@@ -161,7 +162,8 @@ export function closeSites( siteId?: number ) {
 // with its own, so the sandbox can reach the same site while the app keeps the key alive. Set
 // VITE_DEV_EXTRA_SSH_KEY in apps/ui/.env.local. Production builds drop this: import.meta.env.DEV is false.
 function sendDevExtraSshKey( token: string, siteId: number ): void {
-	const env = ( import.meta as unknown as { env?: Record< string, string | boolean | undefined > } ).env;
+	const env = ( import.meta as unknown as { env?: Record< string, string | boolean | undefined > } )
+		.env;
 	const extraKey = env?.DEV ? env.VITE_DEV_EXTRA_SSH_KEY : undefined;
 	if ( typeof extraKey !== 'string' || ! extraKey.trim() ) {
 		return;
@@ -173,7 +175,8 @@ function sendDevExtraSshKey( token: string, siteId: number ): void {
 		void fetch( '/__dev/sandbox-ssh-key', { method: 'POST', body: line } ).catch( () => undefined );
 	};
 	sendSiteSshKey( token, siteId, extraKey.trim(), 'sandbox' ).then(
-		( { user, host } ) => report( `[dev] sandbox SSH key on site ${ siteId }: ${ user }@${ host }` ),
+		( { user, host } ) =>
+			report( `[dev] sandbox SSH key on site ${ siteId }: ${ user }@${ host }` ),
 		( error ) =>
 			report(
 				`[dev] sandbox SSH key on site ${ siteId } failed: ${
@@ -350,6 +353,9 @@ export async function openSite(
 	wpCli: WpCliAsset,
 	onConnecting?: () => void
 ): Promise< LiveSiteAccess | undefined > {
+	if ( sandboxMcpEnabled() ) {
+		return openSiteOverSandboxMcp( token, site );
+	}
 	const hold = ( connection: Connection ) => {
 		connection.users += 1;
 		clearTimeout( connection.idle );

@@ -176,7 +176,18 @@ export default defineConfig( {
 	},
 	server: {
 		port: target?.port ?? 5200,
-		proxy: target?.proxy,
+		proxy: {
+			...target?.proxy,
+			// Development only: a WordPress.com sandbox's MCP endpoint, reached through an SSH forward
+			// of its port 443 to 127.0.0.1:8443 (see apps/live/src/sandbox-mcp.ts).
+			'/__dev/sandbox-mcp': {
+				target: 'https://127.0.0.1:8443',
+				secure: false,
+				changeOrigin: false,
+				headers: { host: 'public-api.wordpress.com' },
+				rewrite: () => '/wpcom/v2/mcp/v3',
+			},
+		},
 	},
 	build: {
 		outDir: target?.outDir ?? 'dist',

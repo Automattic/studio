@@ -1,9 +1,9 @@
 .root {
-	--chat-turn-gap: var( --space-6 );
+	--chat-turn-gap: var( --space-4 );
 	--chat-section-gap: var( --space-2 );
 	--chat-item-gap: var( --space-1_5 );
 
-	container: transcript / inline-size;
+	container-type: inline-size;
 	display: flex;
 	flex-direction: column;
 	gap: var( --chat-turn-gap );
@@ -58,31 +58,12 @@
 	overflow-wrap: anywhere;
 }
 
-.speakerGroup[data-speaker='assistant'] + .speakerGroup[data-speaker='user'] {
-	margin-block-start: var( --space-2 );
-}
-
-@container transcript (width < 28rem) {
-	.root > .speakerGroup:not( :last-child ) {
-		margin-block-end: calc( var( --space-3 ) - var( --chat-turn-gap ) );
-	}
-
-	.speakerGroup[data-speaker='assistant'] + .speakerGroup[data-speaker='user'] {
-		margin-block-start: 0;
-	}
-}
-
 .divider {
 	margin-block: var( --space-1 );
 	text-align: center;
 	color: var( --muted-foreground );
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
-}
-
-time.divider {
-	font-size: var( --text-xxs );
-	line-height: var( --text-xxs--line-height );
 }
 
 .divider:first-child {
@@ -104,20 +85,4 @@ time.divider {
 
 .marker a:hover {
 	color: var( --foreground );
-}
-
-.replyCount {
-	padding-inline-start: var( --space-message-inline );
-	font-size: var( --text-xs );
-	line-height: var( --text-sm--line-height );
-	color: var( --muted-foreground );
-}
-
-:where( [data-speaker='assistant'] ) .replyCount {
-	margin-block-start: calc( var( --chat-section-gap ) - var( --chat-item-gap ) );
-}
-
-[data-speaker='user'] .replyCount,
-[data-message-id] > .replyCount {
-	padding-inline: 0 var( --space-message-inline );
 }

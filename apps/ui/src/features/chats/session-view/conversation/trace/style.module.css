@@ -16,39 +16,26 @@
 	gap: 0;
 }
 
-.activity > .activityHeading,
-.activityDetails {
-	padding-inline-start: var( --space-message-inline );
-}
-
 .activity > button,
 .toolTrigger {
 	--trace-padding: var( --space-2_5 );
 
+	max-width: calc( 100% + var( --trace-padding ) );
 	margin-inline-start: calc( -1 * var( --trace-padding ) );
 	gap: var( --space-0_5 );
 	padding-inline: var( --trace-padding ) var( --space-1_5 );
 	border-radius: var( --radius-full );
 }
 
-.activity > button {
-	margin-inline-start: calc( var( --space-message-inline ) - var( --trace-padding ) );
-	max-width: calc( 100% - var( --space-message-inline ) + var( --trace-padding ) );
+.activityPanel {
+	/* Keep the tool buttons' focus rings visible past the start of the text column. */
+	overflow-x: visible;
 }
 
-.activityHeading {
-	font-size: var( --text-xs );
-	line-height: var( --text-sm--line-height );
-}
-
+.activityHeading,
 .activityDetails {
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
-}
-
-/* Exclude the status line's leading from the gap after the previous message. */
-.withHeading:first-child {
-	margin-block-start: calc( ( 1cap - 1lh ) / 2 );
 }
 
 .toolOutput {
@@ -71,14 +58,12 @@
 	display: flex;
 	flex-direction: column;
 	gap: var( --chat-item-gap, var( --space-1 ) );
-}
-
-.activityContent {
-	padding-block-start: var( --chat-section-gap, var( --space-3 ) );
+	padding-block-start: var( --chat-turn-gap, var( --space-3 ) );
 }
 
 .activityDetails {
 	padding-block: var( --space-1 ) var( --space-0_5 );
+	padding-inline-start: 0;
 }
 
 .activityContent[data-joined-above] {
@@ -88,9 +73,4 @@
 .activityContent[data-first],
 .activityDetails[data-first] {
 	padding-block-start: 0;
-}
-
-.activityContent[data-steer]:not( [data-joined-above] ),
-.activityContent[data-steer] + .activityContent:not( [data-steer] ) {
-	padding-block-start: var( --chat-turn-gap );
 }

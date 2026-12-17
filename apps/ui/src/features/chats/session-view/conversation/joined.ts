@@ -34,10 +34,9 @@ export function canJoinBubbles(
 		return ! ( startsWithAttachments && isThumbnail( below.attachments?.[ 0 ] ) );
 	}
 	return (
-		( above?.kind === 'assistant-text' && below?.kind === 'assistant-text' ) ||
-		( above?.kind === 'agent-question-batch' &&
-			below?.kind === 'agent-question-batch' &&
-			! above.questions[ 0 ].confirmation &&
-			! below.questions[ 0 ].confirmation )
+		above?.kind === 'agent-question-batch' &&
+		below?.kind === 'agent-question-batch' &&
+		! above.questions[ 0 ].confirmation &&
+		! below.questions[ 0 ].confirmation
 	);
 }

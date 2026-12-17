@@ -137,7 +137,7 @@ export function formatElapsed( totalSeconds: number ) {
 /** The status a chat shows before its first turn can start, such as while its preview site starts. */
 export function StartingActivity( { label }: { label: string } ) {
 	return (
-		<Trace className={ clsx( styles.activity, styles.withHeading ) } role="status">
+		<Trace className={ styles.activity } role="status">
 			<TraceLine className={ styles.activityHeading }>
 				<TraceTitle className="studio-shimmer">{ label }</TraceTitle>
 			</TraceLine>
@@ -223,6 +223,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 		isQuickReply ||
 		( disclosure.running === running && disclosure.waiting === waiting ? disclosure.open : false );
 	const visibleItems = expanded ? items : items.filter( isPersistentItem );
+	const firstContent = ! isQuickReply && sections.find( ( section ) => section.persistent );
 	const label = waiting
 		? showCount
 			? sprintf(
@@ -263,10 +264,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 		</TraceLine>
 	);
 	return (
-		<Trace
-			className={ clsx( styles.activity, ! isQuickReply && styles.withHeading ) }
-			data-turn-activity
-		>
+		<Trace className={ styles.activity } data-turn-activity>
 			{ isQuickReply ? null : hasContent ? (
 				<TraceTrigger
 					aria-expanded={ expanded }
@@ -292,7 +290,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 						key={ section.key }
 						className={ styles.activityContent }
 						data-first={ first || undefined }
-						data-steer={ item.kind === 'user-text' || undefined }
+						data-after-activity-heading={ section === firstContent || undefined }
 						data-joined-above={ canJoinBubbles( previous, item ) || undefined }
 					>
 						{ content }
@@ -300,6 +298,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 				) : (
 					<CollapsiblePanel
 						key={ section.key }
+						className={ styles.activityPanel }
 						open={ expanded }
 						id={ `${ panelId }-${ section.key }` }
 					>

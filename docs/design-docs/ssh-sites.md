@@ -68,10 +68,11 @@ The package's surface entries use no Node APIs; its services may, so `ssh/shell.
 
 ## SSH invocation
 
-`ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 -o LogLevel=ERROR -o RequestTTY=no -o RemoteCommand=none -o ClearAllForwardings=yes [-C] [-p <port>] -- <destination> <script>`
+`ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 -o LogLevel=ERROR -o RequestTTY=no -o RemoteCommand=none -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no [-C] [-p <port>] -- <destination> <script>`
 
 - A push, pull or connection signs in once: a master connection (`ControlMaster`) starts with `true` and goes to the background, the steps share it, and `ssh -O exit` closes it at the end. `ControlPersist=300` closes one a crash left behind. Moving an archive, or WP-CLI, takes a connection of its own, as one shared with other commands slows it to a crawl. Windows' OpenSSH can't share a connection, so there each step connects.
 - `BatchMode` fails at once on a key ssh can't use, rather than waiting on a prompt nobody sees.
+- `ForwardAgent=no` and `ForwardX11=no` override a config that forwards the agent or display to every host, so a server WordPress Studio reaches can't sign in elsewhere with the user's keys. `ClearAllForwardings` only clears port forwarding.
 - A new host key is trusted only while connecting, which the user starts by typing the host (`accept-new`). Every later step requires the known key, so a changed key fails, with the `ssh-keygen -R` command that clears it.
 - `-C` compresses the pull's uncompressed tar on the wire.
 - Windows 10 1809+ and 11 include the OpenSSH client. When `ssh` isn't on the app's `PATH`, Studio uses `%SystemRoot%\System32\OpenSSH\ssh.exe`.
@@ -159,6 +160,7 @@ The A2A client uses the chat session ID as its context ID and retries with a fre
 
 - No SSH password, passphrase or key is stored or typed into WordPress Studio.
 - Host keys are checked against the user's `known_hosts`, and a changed key always fails.
+- The user's agent and display are never forwarded.
 - The destination is validated and follows `--`. The `-o` options are fixed, every value in a remote script goes through `shellQuote`, and the PHP command may only contain path characters.
 - Dumps and archives on the server are created with `umask 077`, outside the document root.
 - A push never sends users or the SQLite drop-in, and a pull never brings MySQL drop-ins.

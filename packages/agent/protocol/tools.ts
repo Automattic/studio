@@ -346,6 +346,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		generate_images: __( 'Generate images' ),
 		open_annotation_browser: __( 'Open annotation browser' ),
 		need_for_speed: __( 'Audit performance' ),
+		pagespeed_insights: __( 'Run Google PageSpeed Insights' ),
 		rank_me_up: __( 'Audit SEO' ),
 		install_taxonomy_scripts: __( 'Install taxonomy scripts' ),
 		wpcom_request: __( 'WordPress.com API' ),

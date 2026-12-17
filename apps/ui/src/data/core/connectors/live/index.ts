@@ -277,11 +277,13 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			// own MCP server, with no SSH.
 			if ( ! blueprint ) {
 				const site = await createSite( token(), name, { temporarySsh: false } );
-				await applyStarter( token(), site, name ).catch( async ( error ) => {
-					await discard( site ).catch( () => undefined );
-					throw error;
-				} );
+				// A starter that fails keeps its site, to look at what went wrong.
 				await keepInSidebar( site.id, true );
+				await applyStarter( token(), site, name ).catch( ( error ) => {
+					throw new Error(
+						`${ site.url }: ${ error instanceof Error ? error.message : String( error ) }`
+					);
+				} );
 				theme?.onActivate();
 				await activatePreviewTheme(
 					token(),

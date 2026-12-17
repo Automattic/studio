@@ -51,7 +51,7 @@ export const DEFAULT_STARTER: Starter = {
 	],
 };
 
-const PLUGIN_ATTEMPTS = 10;
+const PLUGIN_ATTEMPTS = 20;
 const PAUSE_MS = 6000;
 
 const pause = ( ms: number ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
@@ -99,6 +99,24 @@ async function installPlugin( token: string, siteId: number, slug: string ) {
 			{},
 			{ active: true }
 		);
+	}
+}
+
+// Installs and activates a WordPress.org plugin with the site's own REST API.
+async function installPluginOnSite( token: string, siteId: number, slug: string ) {
+	const plugins = await siteRest< { plugin: string; status: string }[] >(
+		token,
+		siteId,
+		'GET',
+		'wp/v2/plugins'
+	);
+	const installed = plugins.find( ( plugin ) => plugin.plugin.split( '/' )[ 0 ] === slug );
+	if ( ! installed ) {
+		await siteRest( token, siteId, 'POST', 'wp/v2/plugins', { slug, status: 'active' } );
+	} else if ( installed.status !== 'active' ) {
+		await siteRest( token, siteId, 'POST', `wp/v2/plugins/${ installed.plugin }`, {
+			status: 'active',
+		} );
 	}
 }
 
@@ -185,7 +203,19 @@ export async function applyStarter(
 ): Promise< void > {
 	onStep?.( 'plugins' );
 	for ( const plugin of starter.plugins ) {
-		await retry( PLUGIN_ATTEMPTS, () => installPlugin( token, site.id, plugin ) );
+		// WordPress.com's install fails while a new site is still being set up; the site's own REST
+		// API installs from WordPress.org too, and is tried in turn.
+		let attempt = 0;
+		await retry( PLUGIN_ATTEMPTS, () =>
+			( attempt++ % 2
+				? installPluginOnSite( token, site.id, plugin )
+				: installPlugin( token, site.id, plugin )
+			).catch( ( error: { message?: string; error?: string } ) => {
+				throw new Error(
+					`Installing the ${ plugin } plugin failed: ${ error?.message ?? error?.error ?? error }`
+				);
+			} )
+		);
 	}
 	onStep?.( 'connect' );
 	await retry( 3, () => installSnippet( token, site.id ) );

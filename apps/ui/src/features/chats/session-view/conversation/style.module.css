@@ -1,8 +1,9 @@
 .root {
-	--chat-turn-gap: var( --space-8 );
+	--chat-turn-gap: var( --space-6 );
 	--chat-section-gap: var( --space-2 );
-	--chat-item-gap: var( --space-1 );
+	--chat-item-gap: var( --space-1_5 );
 
+	container: transcript / inline-size;
 	display: flex;
 	flex-direction: column;
 	gap: var( --chat-turn-gap );
@@ -13,6 +14,10 @@
 	display: flex;
 	flex-direction: column;
 	gap: var( --chat-item-gap );
+}
+
+.activityItems {
+	gap: var( --space-1 );
 }
 
 :is( .speakerGroup[data-speaker='assistant'], .activityItems[data-persistent] ) {
@@ -32,7 +37,7 @@
 /* Only speaker groups skip layout and paint: collapsible contents need their real
    height for animation measurements. The clip margin preserves focus rings. */
 @supports ( overflow-clip-margin: 4px ) {
-	.root > * {
+	.root > .speakerGroup {
 		content-visibility: auto;
 		contain-intrinsic-size: auto 80px;
 		overflow-clip-margin: var( --space-10 );
@@ -45,35 +50,6 @@
 	gap: var( --space-1 );
 }
 
-.mediaArtifactImage {
-	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
-	position: relative;
-	max-width: 100%;
-	border-radius: var( --radius-md );
-}
-
-.mediaArtifactImage img {
-	display: block;
-	width: 100%;
-	border-radius: inherit;
-}
-
-.saveImage {
-	--button-background: var( --background );
-
-	position: absolute;
-	inset-block-start: var( --space-2 );
-	inset-inline-end: var( --space-2 );
-	z-index: 1;
-	opacity: 0;
-	transition: opacity var( --motion-duration-feedback ) ease;
-}
-
-.mediaArtifactImage:hover .saveImage,
-.saveImage:focus-visible {
-	opacity: 1;
-}
-
 .marker {
 	min-height: 16px;
 	color: var( --muted-foreground );
@@ -82,11 +58,43 @@
 	overflow-wrap: anywhere;
 }
 
-.sendingStatus {
-	text-align: end;
+.speakerGroup[data-speaker='assistant'] + .speakerGroup[data-speaker='user'] {
+	margin-block-start: var( --space-2 );
+}
+
+@container transcript (width < 28rem) {
+	.root > .speakerGroup:not( :last-child ) {
+		margin-block-end: calc( var( --space-3 ) - var( --chat-turn-gap ) );
+	}
+
+	.speakerGroup[data-speaker='assistant'] + .speakerGroup[data-speaker='user'] {
+		margin-block-start: 0;
+	}
+}
+
+.divider {
+	margin-block: var( --space-1 );
+	text-align: center;
 	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+}
+
+time.divider {
 	font-size: var( --text-xxs );
 	line-height: var( --text-xxs--line-height );
+}
+
+.divider:first-child {
+	margin-block-start: 0;
+}
+
+.sendingStatus {
+	padding-inline-end: var( --space-message-inline );
+	text-align: end;
+	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
 }
 
 .marker a {
@@ -96,4 +104,20 @@
 
 .marker a:hover {
 	color: var( --foreground );
+}
+
+.replyCount {
+	padding-inline-start: var( --space-message-inline );
+	font-size: var( --text-xs );
+	line-height: var( --text-sm--line-height );
+	color: var( --muted-foreground );
+}
+
+:where( [data-speaker='assistant'] ) .replyCount {
+	margin-block-start: calc( var( --chat-section-gap ) - var( --chat-item-gap ) );
+}
+
+[data-speaker='user'] .replyCount,
+[data-message-id] > .replyCount {
+	padding-inline: 0 var( --space-message-inline );
 }

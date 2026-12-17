@@ -374,30 +374,6 @@ it( 'keeps both speakers’ messages copyable on hosts without reply support', a
 	);
 } );
 
-it( 'counts direct replies in this chat and jumps to the first', async () => {
-	const original = promptEntry( 'Original' );
-	const replies = [ 'First', 'Second', 'Elsewhere' ].map(
-		( text, i ) =>
-			( {
-				...promptEntry( text ),
-				data: {
-					source: 'prompt',
-					text,
-					inputId: 'reply-' + i,
-					reply: {
-						sessionId: i === 2 ? 'another-chat' : 'interactions-chat',
-						entryId: original.id,
-						excerpt: 'Original',
-					},
-				},
-			} ) as SessionEntry
-	);
-	await setup( original, true, replies );
-	fireEvent.click( screen.getByRole( 'button', { name: '2 replies' } ) );
-	await waitFor( () =>
-		expect( document.activeElement ).toHaveAttribute( 'data-message-id', 'reply-0' )
-	);
-} );
 it( 'jumps to the original message every time the same reply reference is clicked', async () => {
 	const site = makeSite( { id: 'one', path: '/sites/one', running: true } );
 	const original = promptEntry( 'Keep the language casual.' );
@@ -444,10 +420,7 @@ it( 'jumps to the original message every time the same reply reference is clicke
 	}
 	jump.mockRestore();
 	expect( screen.queryByRole( 'button', { name: 'Return to reply' } ) ).not.toBeInTheDocument();
-	await user.click( screen.getByRole( 'button', { name: '1 reply' } ) );
-	await waitFor( () =>
-		expect( screen.getByText( 'Which part?' ).closest( '[data-message-id]' ) ).toHaveFocus()
-	);
+	expect( screen.queryByText( /^\d+ repl(?:y|ies)$/ ) ).not.toBeInTheDocument();
 } );
 
 it( 'follows an earlier assistant message without expanding its tool details', async () => {

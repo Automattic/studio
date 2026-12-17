@@ -140,7 +140,7 @@
 }
 
 .conversationSpacing {
-	padding-block: var( --space-4 ) var( --space-10 );
+	padding-block: var( --space-4 ) var( --space-6 );
 }
 
 /* Anchors the scroll-to-latest button to the composer column, floating it

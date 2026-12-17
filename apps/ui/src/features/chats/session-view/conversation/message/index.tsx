@@ -24,19 +24,33 @@ import styles from './style.module.css';
 import type { StudioChatAttachmentSummary } from '@studio/agent/protocol/sessions/entry-types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
+interface MessageTimeProps {
+	timestamp?: number | null;
+	timeFormat?: Intl.DateTimeFormat;
+}
+
 function MessageActions( {
+	side,
+	timestamp,
+	timeFormat,
 	text,
 	onReply,
 	children,
 }: {
+	side: 'user' | 'assistant';
 	text?: string;
 	onReply?: () => void;
-
 	children?: ReactNode;
-} ) {
+} & MessageTimeProps ) {
 	if ( ! text && ! onReply && ! children ) return null;
+	const time = timestamp != null && timeFormat && (
+		<time className={ styles.messageTime } dateTime={ new Date( timestamp ).toISOString() }>
+			{ timeFormat.format( timestamp ) }
+		</time>
+	);
 	return (
 		<div className={ styles.messageActions }>
+			{ side === 'user' && time }
 			{ text ? (
 				<CopyButton
 					size="sm"
@@ -55,6 +69,7 @@ function MessageActions( {
 				/>
 			) : null }
 			{ children }
+			{ side === 'assistant' && time }
 		</div>
 	);
 }
@@ -91,7 +106,6 @@ function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => voi
 export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
-	replyCount,
 	reply,
 	onReply,
 	onOpenReply,
@@ -100,11 +114,12 @@ export const UserTurn = memo( function UserTurn( {
 	attachments,
 	annotation,
 	checkpointError,
+	timestamp,
+	timeFormat,
 	...joined
 }: {
 	entryId?: string;
 	showActions: boolean;
-	replyCount?: ReactNode;
 	reply?: ReplyReference;
 	onReply?: ( entryId: string, text: string ) => void;
 
@@ -114,7 +129,8 @@ export const UserTurn = memo( function UserTurn( {
 	attachments?: StudioChatAttachmentSummary[];
 	annotation?: StudioVisualAnnotationSummary;
 	checkpointError?: string;
-} & Joined ) {
+} & MessageTimeProps &
+	Joined ) {
 	const attachmentList = attachments?.length ? (
 		<ul className={ styles.userAttachments }>
 			{ attachments.map( ( attachment, index ) => {
@@ -242,11 +258,14 @@ export const UserTurn = memo( function UserTurn( {
 				) : (
 					attachmentList ?? annotationChip
 				) }
-				{ showActions && ! galleryOnly && (
+				{ showActions && (
 					<MessageActions
+						side="user"
+						timestamp={ timestamp }
+						timeFormat={ timeFormat }
 						text={ text }
 						onReply={
-							entryId && onReply
+							! galleryOnly && entryId && onReply
 								? () =>
 										onReply(
 											entryId,
@@ -260,7 +279,6 @@ export const UserTurn = memo( function UserTurn( {
 					/>
 				) }
 			</div>
-			{ replyCount }
 			{ checkpointError ? (
 				<p className={ styles.checkpointNote }>
 					{ __( 'No checkpoint was saved for this message.' ) }
@@ -281,6 +299,8 @@ export const AssistantText = memo( function AssistantText( {
 	messageText,
 	copyText,
 	streaming,
+	timestamp,
+	timeFormat,
 	...joined
 }: {
 	showActions?: boolean;
@@ -292,7 +312,8 @@ export const AssistantText = memo( function AssistantText( {
 
 	copyText?: string;
 	streaming?: boolean;
-} & MessageMenuProps &
+} & MessageTimeProps &
+	MessageMenuProps &
 	Joined ) {
 	return (
 		<div
@@ -305,11 +326,14 @@ export const AssistantText = memo( function AssistantText( {
 				[ QUOTABLE_TEXT_ATTRIBUTE ]: true,
 			} }
 		>
-			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
+			<div className={ styles.assistantText }>
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (
 				<MessageActions
+					side="assistant"
+					timestamp={ timestamp }
+					timeFormat={ timeFormat }
 					text={ copyText }
 					onReply={
 						entryId && onReply && messageText && ! streaming && copyText

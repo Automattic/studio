@@ -5,6 +5,7 @@ import {
 	loadedSession,
 	renderConversation,
 } from '@/features/chats/session-view/conversation/test-render';
+import { streamingReplyEntry } from '@/data/agent-runs/streaming-reply';
 import { createFakeConnector } from '@/test/fake-connector';
 import {
 	agentQuestionEntry,
@@ -111,11 +112,13 @@ it( 'groups all agent content between consecutive user messages', () => {
 		'user',
 		'assistant',
 	] );
-	expect( groups[ 0 ] ).toHaveTextContent( 'Keep the colors.Keep the layout too.' );
+	expect( groups[ 0 ] ).toHaveTextContent( 'Keep the colors.' );
+	expect( groups[ 0 ] ).toHaveTextContent( 'Keep the layout too.' );
 	expect( groups[ 1 ] ).toContainElement( screen.getByRole( 'group', { name: 'Which color?' } ) );
 	expect( groups[ 1 ] ).toHaveTextContent( 'Keeping blue.' );
 	expect( groups[ 1 ] ).toHaveTextContent( 'The layout is unchanged.' );
-	expect( groups[ 2 ] ).toHaveTextContent( 'Thank you.That is all.' );
+	expect( groups[ 2 ] ).toHaveTextContent( 'Thank you.' );
+	expect( groups[ 2 ] ).toHaveTextContent( 'That is all.' );
 	const header = screen.getAllByRole( 'button', { name: /^Worked/ } )[ 0 ];
 	fireEvent.click( header );
 	expect( groups[ 3 ] ).toHaveTextContent( 'Checking once more.' );
@@ -624,7 +627,7 @@ describe( 'chat timestamps', () => {
 		timestamp: date.toISOString(),
 	} );
 
-	it( 'places timestamps and branch markers between speaker groups', () => {
+	it( 'keeps only branch markers between speaker groups', () => {
 		const start = new Date( 2026, 4, 6, 10 );
 		const response = at( assistantTextEntry( 'Here is the first draft.' ), start );
 		const view = renderConversation(
@@ -650,31 +653,41 @@ describe( 'chat timestamps', () => {
 				transcript.children,
 				( row ) => row.getAttribute( 'data-speaker' ) ?? row.tagName
 			)
-		).toEqual( [ 'TIME', 'user', 'assistant', 'marker', 'user', 'TIME', 'user' ] );
+		).toEqual( [ 'user', 'assistant', 'marker', 'user' ] );
 	} );
 
-	it( 'counts quiet time from the end of work and splits consecutive prompts at 15 minutes', () => {
-		const start = new Date( 2026, 4, 6, 10 );
-		const end = new Date( 2026, 4, 6, 11 );
-		const followUp = new Date( 2026, 4, 6, 11, 14, 59 );
-		const later = new Date( 2026, 4, 6, 11, 29, 59 );
-		const view = renderConversation(
+	it( 'puts each local time with its actions, once for a multi-part reply', () => {
+		const sent = new Date( 2026, 4, 6, 15, 9 );
+		const replied = new Date( 2026, 4, 6, 15, 11 );
+		renderConversation(
 			loadedSession( [
-				at( promptEntry( 'First' ), start ),
-				at( turnClosedEntry( 'success' ), end ),
-				at( promptEntry( 'Follow-up' ), followUp ),
-				at( promptEntry( 'Later' ), later ),
+				at( promptEntry( 'First' ), sent ),
+				at( assistantTextEntry( 'A draft.', 'One more thought.' ), replied ),
 			] )
 		);
-		expect(
-			Array.from( view.container.querySelectorAll( 'time' ), ( time ) => time.dateTime )
-		).toEqual( [ start.toISOString(), later.toISOString() ] );
-		expect( screen.getByText( 'Later' ).closest( '[data-side]' ) ).not.toHaveAttribute(
-			'data-joined-above'
-		);
+		const buttons = screen.getAllByRole( 'button', { name: 'Copy message' } );
+		for ( const [ index, date ] of [ sent, replied ].entries() ) {
+			const row = buttons[ index ].parentElement!;
+			const time = within( row ).getByRole( 'time' );
+			expect( time ).toHaveAttribute( 'datetime', date.toISOString() );
+			expect( time ).toHaveTextContent(
+				date.toLocaleTimeString( undefined, { timeStyle: 'short' } )
+			);
+		}
+		expect( screen.getAllByRole( 'time' ) ).toHaveLength( 2 );
 	} );
 
-	it( 'labels a new local day even across a short pause and skips invalid dates', () => {
+	it( 'waits for a finished reply before displaying its time', () => {
+		const streaming = streamingReplyEntry( {
+			entryId: 'reply',
+			timestamp: '2026-06-05T12:00:02.000Z',
+			message: { role: 'assistant', content: [ { type: 'text', text: 'Working on it.' } ] },
+		} );
+		renderConversation( loadedSession( [ streaming ] ), { isRunning: true } );
+		expect( screen.queryByRole( 'time' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'keeps times with messages across midnight and skips invalid dates', () => {
 		const today = new Date();
 		today.setHours( 0, 1, 0, 0 );
 		const yesterday = new Date( today.getTime() - 120_000 );
@@ -685,13 +698,14 @@ describe( 'chat timestamps', () => {
 				at( promptEntry( 'Early' ), today ),
 			] )
 		);
-		expect( view.container.querySelectorAll( 'time' ) ).toHaveLength( 2 );
-		expect( screen.getByText( /^Yesterday / ) ).toAppearBefore( screen.getByText( 'Late' ) );
-		expect( screen.getByText( /^Today / ) ).toAppearBefore( screen.getByText( 'Early' ) );
+		expect(
+			screen.getAllByRole( 'time' ).map( ( time ) => time.getAttribute( 'datetime' ) )
+		).toEqual( [ yesterday.toISOString(), today.toISOString() ] );
+		expect( view.container.querySelector( '[data-session-id] > time' ) ).toBeNull();
 	} );
 
 	it.each( [ 'running', 'interrupted' ] )(
-		'shows only the chat timestamp when tool use is %s without a reply',
+		'shows only the prompt time when tool use is %s without a reply',
 		( status ) => {
 			const prompt = promptEntry( 'Update the header.' );
 			const view = renderConversation(
@@ -703,7 +717,9 @@ describe( 'chat timestamps', () => {
 				{ isRunning: status === 'running' }
 			);
 			expect(
-				Array.from( view.container.querySelectorAll( 'time' ), ( time ) => time.dateTime )
+				Array.from( view.container.querySelectorAll( '[data-message-id] time' ), ( time ) =>
+					time.getAttribute( 'datetime' )
+				)
 			).toEqual( [ prompt.timestamp ] );
 			expect( screen.queryByText( /^Read / ) ).not.toBeInTheDocument();
 		}

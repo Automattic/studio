@@ -19,9 +19,8 @@ import {
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
 import { replaceEqualDeep } from '@tanstack/react-query';
-import { Button } from '@studio/ds';
-import { __, _n, sprintf } from '@wordpress/i18n';
-import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { __ } from '@wordpress/i18n';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -156,54 +155,6 @@ function getLastMessageKey( items: TranscriptItem[] ) {
 	}
 }
 
-function useToday() {
-	const [ today, setToday ] = useState( () => new Date() );
-	useEffect( () => {
-		const midnight = new Date( today );
-		midnight.setHours( 24, 0, 0, 0 );
-		const timer = window.setTimeout(
-			() => setToday( new Date() ),
-			midnight.getTime() - Date.now()
-		);
-		return () => window.clearTimeout( timer );
-	}, [ today ] );
-	return today;
-}
-
-const ChatTimestamp = memo( function ChatTimestamp( {
-	timestamp,
-	today,
-	locale,
-}: {
-	timestamp: number;
-	today: Date;
-	locale?: string;
-} ) {
-	const date = new Date( timestamp );
-	const yesterday = new Date( today );
-	yesterday.setDate( today.getDate() - 1 );
-	const day =
-		date.toDateString() === today.toDateString()
-			? __( 'Today' )
-			: date.toDateString() === yesterday.toDateString()
-			? __( 'Yesterday' )
-			: date.toLocaleDateString( locale, {
-					month: 'short',
-					day: 'numeric',
-					year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric',
-			  } );
-	return (
-		<time className={ styles.divider } dateTime={ date.toISOString() }>
-			{ /* translators: %1$s: day or date, %2$s: local time. */ }
-			{ sprintf(
-				__( '%1$s %2$s' ),
-				day,
-				date.toLocaleTimeString( locale, { timeStyle: 'short' } )
-			) }
-		</time>
-	);
-} );
-
 export const Conversation = memo( function Conversation( {
 	data,
 	isRunning,
@@ -261,11 +212,13 @@ export const Conversation = memo( function Conversation( {
 	const entries = data.entries;
 	const { items, baseEntries } = useTranscriptItems( entries, isRunning, startedAt );
 	const submitted = sendingPrompt ? getSubmittedInputIds( entries ) : undefined;
-	const today = useToday();
 	const locale = useUserLocale();
+	const timeFormat = useMemo(
+		() => new Intl.DateTimeFormat( locale, { timeStyle: 'short' } ),
+		[ locale ]
+	);
 	const showSendingPrompt = sendingPrompt && ! submitted?.has( sendingPrompt.id );
-	const { questionReplies, replies } = useMemo( () => {
-		const replies = new Map< string, { count: number; firstId: string } >();
+	const questionReplies = useMemo( () => {
 		const answers = new Map< string, string >();
 		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
 			if ( reply?.sessionId === data.summary.id ) answers.set( reply.entryId, prompt );
@@ -273,44 +226,12 @@ export const Conversation = memo( function Conversation( {
 		for ( const entry of baseEntries ) {
 			if ( ! isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) continue;
 			const reply = entry.data?.reply;
-			if ( reply?.sessionId === data.summary.id ) {
-				const existing = replies.get( reply.entryId );
-				if ( existing ) existing.count++;
-				else replies.set( reply.entryId, { count: 1, firstId: entry.data?.inputId ?? entry.id } );
-				if ( entry.data?.text ) answers.set( reply.entryId, entry.data.text );
+			if ( reply?.sessionId === data.summary.id && entry.data?.text ) {
+				answers.set( reply.entryId, entry.data.text );
 			}
 		}
-		return { questionReplies: answers, replies };
+		return answers;
 	}, [ baseEntries, data.summary.id, queuedPrompts ] );
-	const renderReplyCount = useCallback(
-		( entryId?: string ) => {
-			const reply = entryId && replies.get( entryId );
-			if ( ! reply ) return null;
-			const label = sprintf(
-				/* translators: %d: number of direct replies to a message. */
-				_n( '%d reply', '%d replies', reply.count ),
-				reply.count
-			);
-			return (
-				<div className={ styles.replyCount }>
-					{ onOpenReply ? (
-						<Button
-							variant="inline-text"
-							size="inline"
-							onClick={ () =>
-								onOpenReply( { sessionId: data.summary.id, entryId: reply.firstId } )
-							}
-						>
-							{ label }
-						</Button>
-					) : (
-						label
-					) }
-				</div>
-			);
-		},
-		[ replies, onOpenReply, data.summary.id ]
-	);
 	const progressMessage = getProgressMessage( entries );
 	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
 	let lastAgentIndex = items.length - 1;
@@ -345,10 +266,11 @@ export const Conversation = memo( function Conversation( {
 					case 'user-text':
 						return (
 							<UserTurn
+								timestamp={ item.timestamp }
+								timeFormat={ timeFormat }
 								onOpenChat={ onOpenChat }
 								entryId={ item.entryId }
 								showActions={ true }
-								replyCount={ renderReplyCount( item.entryId ) }
 								reply={ item.reply }
 								onOpenReply={ onOpenReply }
 								onReply={ onReply }
@@ -362,31 +284,31 @@ export const Conversation = memo( function Conversation( {
 						);
 					case 'assistant-text':
 						return (
-							<Fragment key={ item.key }>
-								<AssistantText
-									actionsVisible={ item.key === visibleActionsKey }
-									checkpoint={ isRunning ? undefined : item.checkpoint }
-									showActions={ true }
-									entryId={ item.entryId }
-									onBranch={
-										item.key === lastMessageKey &&
-										item.entryId &&
-										onBranch &&
-										item.copyText &&
-										! item.streaming &&
-										getCompletedTurnBoundary( baseEntries, item.entryId )
-											? () => onBranch( item.entryId! )
-											: undefined
-									}
-									onReply={ onReply }
-									text={ item.text }
-									messageText={ item.messageText }
-									copyText={ item.copyText }
-									streaming={ item.streaming }
-									{ ...joined }
-								/>
-								{ item.copyText && renderReplyCount( item.entryId ) }
-							</Fragment>
+							<AssistantText
+								key={ item.key }
+								timestamp={ item.timestamp }
+								timeFormat={ timeFormat }
+								actionsVisible={ item.key === visibleActionsKey }
+								checkpoint={ isRunning ? undefined : item.checkpoint }
+								showActions={ true }
+								entryId={ item.entryId }
+								onBranch={
+									item.key === lastMessageKey &&
+									item.entryId &&
+									onBranch &&
+									item.copyText &&
+									! item.streaming &&
+									getCompletedTurnBoundary( baseEntries, item.entryId )
+										? () => onBranch( item.entryId! )
+										: undefined
+								}
+								onReply={ onReply }
+								text={ item.text }
+								messageText={ item.messageText }
+								copyText={ item.copyText }
+								streaming={ item.streaming }
+								{ ...joined }
+							/>
 						);
 					case 'tool-use':
 						return (
@@ -429,7 +351,6 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								onQuestionReply={ onQuestionReply }
 								questionReplies={ questionReplies }
-								renderReplyCount={ renderReplyCount }
 								{ ...joined }
 							/>
 						);
@@ -479,41 +400,35 @@ export const Conversation = memo( function Conversation( {
 			pendingQuestions,
 			progressMessage,
 			questionReplies,
-			renderReplyCount,
 			revealMessage,
 			shownQuestion,
+			timeFormat,
 			visibleActionsKey,
 		]
 	);
 	const groups: Array< {
 		sender: ReturnType< typeof getSender >;
 		items: TranscriptItem[];
-		separatorAt?: number;
 	} > = [];
 	for ( const item of items ) {
 		const sender = getSender( item );
 		const previous = groups[ groups.length - 1 ];
-		const separatorAt = item.kind === 'user-text' ? item.separatorAt : undefined;
-		if ( previous?.sender === sender && separatorAt === undefined ) {
+		if ( previous?.sender === sender ) {
 			previous.items.push( item );
 		} else {
-			groups.push( { sender, items: [ item ], separatorAt } );
+			groups.push( { sender, items: [ item ] } );
 		}
 	}
 	return (
 		<div className={ styles.root } data-session-id={ data.summary.id }>
 			{ groups.map( ( group ) => (
-				<Fragment key={ group.items[ 0 ].key }>
-					{ group.separatorAt !== undefined && (
-						<ChatTimestamp timestamp={ group.separatorAt } today={ today } locale={ locale } />
-					) }
-					<div
-						className={ group.sender === 'marker' ? styles.divider : styles.speakerGroup }
-						data-speaker={ group.sender }
-					>
-						{ renderItems( group.items, getLastMessageKey( group.items ) ) }
-					</div>
-				</Fragment>
+				<div
+					key={ group.items[ 0 ].key }
+					className={ group.sender === 'marker' ? styles.divider : styles.speakerGroup }
+					data-speaker={ group.sender }
+				>
+					{ renderItems( group.items, getLastMessageKey( group.items ) ) }
+				</div>
 			) ) }
 			{ showSendingPrompt ? (
 				<SendingPrompt

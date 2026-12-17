@@ -10,6 +10,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { AgentQuestion } from '@/features/chats/session-view/conversation/agent-question/agent-question';
 import { scrollElementIntoViewIfNeeded } from '@/features/chats/session-view/conversation/agent-question/scroll-into-view';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
+import { QuestionProgress } from './question-progress';
 import styles from './style.module.css';
 import type { AgentQuestionRenderItem } from '@/features/chats/session-view/conversation/transcript-items';
 
@@ -246,7 +247,11 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 						{ activeIndex > 0 ? (
 							<Button onClick={ () => goToPage( activeIndex - 1 ) }>{ __( 'Back' ) }</Button>
 						) : null }
-						<Button disabled={ forward.disabled } onClick={ forward.onClick }>
+						<Button
+							className={ styles.forward }
+							disabled={ forward.disabled }
+							onClick={ forward.onClick }
+						>
 							{ forward.label }
 						</Button>
 					</div>
@@ -258,6 +263,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	);
 	return (
 		<div className={ styles.questionBatch } { ...joinedAttributes( { joinedAbove, joinedBelow } ) }>
+			{ isBatch && <QuestionProgress current={ activeIndex + 1 } total={ questions.length } /> }
 			{ activeQuestion }
 		</div>
 	);

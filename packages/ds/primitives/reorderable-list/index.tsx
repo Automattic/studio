@@ -268,12 +268,10 @@ export function ReorderableList< T >( {
 		if ( ! landingId ) {
 			return;
 		}
-		// Keyboard interaction continues from the item the user just moved.
 		const list = containerRef.current;
 		const row = [ ...( list?.querySelectorAll( VISIBLE_ROWS ) ?? [] ) ].find(
 			( element ) => element.getAttribute( 'data-reorder-id' ) === landingId
 		);
-		focusRow( row );
 		const land = () => {
 			activeDragRef.current = null;
 			setActiveDrag( null );

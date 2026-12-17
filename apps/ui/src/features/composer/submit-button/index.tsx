@@ -10,6 +10,7 @@ export function SendButton( {
 	tooltipLabel = label,
 	canSend,
 	steeringAvailable = false,
+	steerFirst,
 	feedback,
 	onSend,
 }: {
@@ -17,6 +18,7 @@ export function SendButton( {
 	tooltipLabel?: string;
 	canSend: boolean;
 	steeringAvailable?: boolean;
+	steerFirst?: boolean;
 	feedback: SubmitFeedback;
 	onSend: () => void;
 } ) {
@@ -40,7 +42,12 @@ export function SendButton( {
 				shortcuts={ [
 					{ label: tooltipLabel, shortcut: '↵' },
 					...( steeringAvailable
-						? [ { label: __( 'Steer' ), shortcut: displayShortcut.primary( '↵' ) } ]
+						? [
+								{
+									label: steerFirst ? __( 'Queue' ) : __( 'Steer' ),
+									shortcut: displayShortcut.primary( '↵' ),
+								},
+						  ]
 						: [] ),
 				] }
 			/>

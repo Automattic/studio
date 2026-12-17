@@ -1,13 +1,3 @@
-.root,
-.item {
-	--queue-leading-inset: calc(
-		( var( --control-size ) - var( --space-4 ) ) / 2 - var( --space-0_5 )
-	);
-	--queue-leading-width: calc(
-		var( --queue-leading-inset ) + var( --space-4 ) + var( --space-control-gap )
-	);
-}
-
 .root {
 	display: flex;
 	flex-direction: column;
@@ -15,27 +5,23 @@
 	color: var( --muted-foreground );
 }
 
-.root .status {
-	min-height: var( --text-xs--line-height );
-	padding-block-start: var( --space-1 );
-	padding-inline-start: var( --queue-leading-width );
-}
-
 .scroll {
-	max-height: min( 240px, 30dvh );
+	max-height: min( calc( 3 * var( --control-size ) ), 30dvh );
 	overflow-y: auto;
 	overflow-x: hidden;
+	scrollbar-width: none;
 	color: var( --foreground );
 }
 
 .list {
+	gap: 0;
 	display: flex;
 	flex-direction: column;
 }
 
 .item {
-	--muted: inherit;
-	--reorder-preview-background: var( --muted );
+	--reorder-preview-background: var( --hover );
+	--queue-leading-width: calc( var( --space-2 ) + var( --space-3_5 ) + var( --space-control-gap ) );
 
 	min-width: 0;
 	border-radius: var( --radius-menu-row );
@@ -45,14 +31,18 @@
 }
 
 .item.dragPreview {
-	--surface: var( --muted );
+	--surface: var( --popover );
 
-	background-color: var( --reorder-preview-background );
+	opacity: 1;
 }
 
 .row {
-	display: flex;
-	align-items: center;
+	composes: commandRow from '@studio/ds/theme/recipes.module.css';
+}
+.item.dragPreview,
+.list:not( [data-reordering] ) .item:is( :hover, :focus-within ) {
+	background-color: var( --reorder-preview-background );
+	color: var( --foreground );
 }
 
 .message {
@@ -75,19 +65,20 @@
 .grip {
 	--button-hover-background: transparent;
 
-	padding-inline-start: calc( var( --queue-leading-inset ) - var( --border-width ) );
+	padding-inline-start: var( --control-icon-padding );
 }
 
 .queueIcon {
 	display: inline-flex;
 	align-items: center;
 	height: var( --control-size );
-	padding-inline-start: var( --queue-leading-inset );
+	padding-inline-start: var( --space-2 );
 }
 
+.row button > svg,
 .queueIcon svg {
-	width: var( --space-4 );
-	height: var( --space-4 );
+	width: var( --space-3_5 );
+	height: var( --space-3_5 );
 }
 
 .row [data-queue-reorder-handle] {
@@ -125,6 +116,7 @@
 	min-width: 0;
 }
 
+.dragPreview .grip,
 .row:has( .text[data-queue-reorder-handle]:hover ) .grip {
 	color: var( --foreground );
 }
@@ -139,12 +131,20 @@
 .details:empty {
 	display: none;
 }
+.text:has( + .reference ) {
+	flex: 0 1 auto;
+}
 .reference {
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
-	font-size: var( --text-xs );
+	max-width: 45%;
+	min-width: 0;
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	font-weight: var( --font-weight-normal );
 }
 .reference svg {
 	display: inline;
+	vertical-align: middle;
 	width: var( --space-3 );
 	height: var( --space-3 );
 	margin-inline-end: var( --space-1 );
@@ -157,4 +157,8 @@
 }
 .steerIcon {
 	rotate: 180deg;
+}
+.delivery {
+	font-size: var( --text-xs );
+	color: var( --muted-foreground );
 }

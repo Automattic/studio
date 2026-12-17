@@ -2,6 +2,15 @@
    `composes: <name> from './recipes.module.css'`. They sit in the
    `ui` layer with the primitives, so a component's own rules override them. */
 @layer ui {
+	.commandRow {
+		display: flex;
+		align-items: center;
+		height: var( --control-size );
+		border-radius: var( --radius-command-row, var( --radius-menu-row ) );
+		font-size: var( --text-xs );
+		font-weight: var( --font-weight-medium );
+	}
+
 	.dismissIcon svg:not( [data-size] ) {
 		width: 11px;
 		height: 11px;

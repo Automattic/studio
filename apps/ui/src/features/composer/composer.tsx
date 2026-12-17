@@ -52,7 +52,6 @@ import {
 	getComposerDraft,
 	saveComposerDraft,
 	usePendingDraftAttachments,
-	type ComposerDraft,
 } from '@/features/composer/draft-store';
 import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-confirm-dialog';
 import { ModelPicker } from '@/features/composer/model-picker';
@@ -101,7 +100,10 @@ export function ComposerSkeleton() {
 interface ComposerProps {
 	busy: boolean;
 	sendWhileWaitingForAnswer?: boolean;
+	startingChat?: boolean;
+
 	steeringAvailable?: boolean;
+	followUpBehavior?: 'queue' | 'steer';
 	isInterrupting?: boolean;
 	model: AiModelId;
 	onSend: (
@@ -175,7 +177,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	{
 		busy,
 		sendWhileWaitingForAnswer = false,
+		startingChat = false,
 		steeringAvailable = false,
+		followUpBehavior = 'queue',
 		isInterrupting = false,
 		model,
 		onSend,
@@ -233,7 +237,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const draftEdit = useComposerDraftEdit( draftKey );
 	const [ value, setValue ] = useState( initialDraft.text );
 	const [ reply, setReply ] = useState( initialDraft.reply );
-	const [ sending, setSending ] = useState( false );
+	const [ submitting, setSending ] = useState( false );
+	const sending = startingChat || submitting;
 	const [ validationError, setValidationError ] = useState< {
 		message: string;
 		value: string;
@@ -381,6 +386,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 
 	const fileDropTarget = dropTarget ?? shellNode;
 	const {
+		draftAttachments,
+		resetEditAttachments,
 		attachmentError,
 		attachments,
 		restoreAttachments,
@@ -390,19 +397,21 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
+		failedAttachments,
 		pendingAttachments,
 		attachmentStatus,
 		focusComposer,
 		onFileInputChange,
 	} = useDraftAttachments( {
 		initialAttachments: initialDraft.attachments,
+		editing: draftEdit.editing,
 		siteId: isField ? undefined : ownerSiteId,
 		annotationSiteId: draftEdit.editing ? undefined : annotationSiteId,
 		dropTarget: fileDropTarget,
 		textareaRef,
 	} );
 	const hasAttachments = attachments.length > 0;
-	const isAttachingFile = pendingAttachments.length > 0;
+	const isAttachingFile = pendingAttachments.length > 0 || failedAttachments.length > 0;
 	usePendingDraftAttachments( draftKey, isAttachingFile );
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
@@ -433,11 +442,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	// New chat reads it, and a click can land before React runs plain effects.
 	useLayoutEffect( () => {
 		if ( draftEffectInitializedRef.current ) {
-			saveComposerDraft( draftKey, draftEdit.originalDraft ?? { text: value, attachments, reply } );
+			saveComposerDraft( draftKey, {
+				...( draftEdit.originalDraft ?? { text: value, reply } ),
+				attachments: draftAttachments,
+			} );
 		} else {
 			draftEffectInitializedRef.current = true;
 		}
-	}, [ attachments, draftKey, value, reply, draftEdit.originalDraft ] );
+	}, [ draftAttachments, draftKey, value, reply, draftEdit.originalDraft ] );
 
 	// A draft another screen handed over, such as "Create in chat instead" in Settings.
 	const pendingDraft = useSyncExternalStore(
@@ -455,23 +467,19 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef.current?.focus();
 	}, [ draftKey, pendingDraft, restoreAttachments ] );
 
-	const applyDraft = useCallback(
-		( draft: ComposerDraft ) => {
-			setValue( draft.text );
-			restoreAttachments( draft.attachments );
-			setReply( draft.reply );
-		},
-		[ restoreAttachments ]
-	);
 	const finishDraftEdit = useCallback(
 		( save: boolean ) => {
 			const original = draftEdit.finish(
 				save ? { text: value.trim(), attachments, reply } : undefined
 			);
-			if ( original ) applyDraft( original );
+			if ( original ) {
+				resetEditAttachments( [] );
+				setValue( original.text );
+				setReply( original.reply );
+			}
 			textareaRef.current?.focus();
 		},
-		[ draftEdit, value, attachments, reply, applyDraft ]
+		[ draftEdit, value, attachments, reply, resetEditAttachments ]
 	);
 
 	const {
@@ -633,7 +641,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	useComposerHandle( ref, {
 		editDraft( edit ) {
 			draftEdit.begin( { text: value, attachments, reply }, edit );
-			applyDraft( edit.draft );
+			resetEditAttachments( edit.draft.attachments );
+			setValue( edit.draft.text );
+			setReply( edit.draft.reply );
 		},
 		reply,
 		setReply,
@@ -661,13 +671,17 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! hasContent &&
 		!! onStartSite;
 	const canSend = hasContent && ! sending && ! savingConfirmations && ! isAttachingFile;
-	const queueMessage = busy && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
+	const steerFirst = canSteerDraft && followUpBehavior === 'steer';
+	const queueMessage =
+		busy && ! steerFirst && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
 	const placeholder = answerQuestion
 		? __( 'Your answer' )
 		: placeholderOverride ??
 		  /* translators: %s: the product name. */
 		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
-	const sendLabel = queueMessage
+	const sendLabel = steerFirst
+		? __( 'Steer message' )
+		: queueMessage
 		? __( 'Queue message' )
 		: resumeQueueAction
 		? __( 'Add to queue' )
@@ -769,7 +783,18 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							/>
 						</AttachmentChip>
 					) : null }
-					{ shownAttachments.length || isAttachingFile ? (
+					{ failedAttachments.map( ( failure ) => (
+						<div key={ failure.id } className={ styles.failedAttachment }>
+							<span>{ failure.name }</span>
+							<Button variant="outline" onClick={ failure.retry }>
+								{ __( 'Retry' ) }
+							</Button>
+							<Button variant="ghost" onClick={ failure.remove }>
+								{ __( 'Remove' ) }
+							</Button>
+						</div>
+					) ) }
+					{ shownAttachments.length || pendingAttachments.length ? (
 						<AttachmentChips
 							attachments={ shownAttachments }
 							pendingAttachments={ pendingAttachments }
@@ -877,7 +902,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								if ( ! isField && event.key === 'Enter' && ! event.shiftKey ) {
 									event.preventDefault();
 									void send(
-										canSteerDraft && isShortcut( event.nativeEvent, 'Enter' ) ? 'steer' : undefined
+										canSteerDraft && steerFirst !== isShortcut( event.nativeEvent, 'Enter' )
+											? 'steer'
+											: undefined
 									);
 								}
 							} }
@@ -975,11 +1002,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						) : (
 							<SendButton
 								label={ sendLabel }
-								tooltipLabel={ queueMessage ? __( 'Queue' ) : undefined }
+								steerFirst={ steerFirst }
+								tooltipLabel={
+									steerFirst ? __( 'Steer' ) : queueMessage ? __( 'Queue' ) : undefined
+								}
 								canSend={ canSend }
 								steeringAvailable={ canSteerDraft }
 								feedback={ submitFeedback }
-								onSend={ () => void send() }
+								onSend={ () => void send( steerFirst ? 'steer' : undefined ) }
 							/>
 						) }
 					</div>

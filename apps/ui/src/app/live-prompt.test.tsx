@@ -1,6 +1,6 @@
 import { studioAssistantQuotaSchema } from '@studio/common/lib/studio-assistant-quota';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app';
 import { createGuestConnector } from '@/data/core/connectors/live';
@@ -230,7 +230,7 @@ describe( 'Live preview links', () => {
 	}
 
 	it.each( [ 'createSession', 'continueSession' ] as const )(
-		'restores the prompt to the composer if %s fails',
+		'keeps the preview prompt queued for retry if %s fails',
 		async ( operation ) => {
 			const { connector, queryClient } = setupPreview();
 			connector[ operation ].mockRejectedValueOnce( new Error( 'Chat unavailable' ) );
@@ -239,13 +239,21 @@ describe( 'Live preview links', () => {
 				approval: 'required',
 			} );
 			await openPreviewChat( connector, queryClient, siteId, { prompt: 'Build a bakery' } );
-			renderApp( { connector, queryClient, path: location.pathname } );
-			const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-			await waitFor( () => expect( composerText( input ) ).toBe( 'Build a bakery' ) );
+			const view = renderApp( { connector, queryClient, path: location.pathname } );
+			const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+			expect( within( queue ).getByText( 'Build a bakery' ) ).toBeVisible();
 			expect( connector.createSession ).toHaveBeenCalledOnce();
 			expect( connector.continueSession ).toHaveBeenCalledTimes(
 				operation === 'createSession' ? 0 : 1
 			);
+
+			const composer = () => screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
+			setComposerText( composer(), 'Add a menu' );
+			fireEvent.click( within( queue ).getByRole( 'button', { name: 'Retry' } ) );
+			await waitFor( () => expect( view.history.location.pathname ).toMatch( /^\/sessions\// ) );
+			expect( connector.continueSession.mock.calls.at( -1 )?.[ 1 ] ).toBe( 'Build a bakery' );
+			expect( connector.createLiveSite ).toHaveBeenCalledOnce();
+			await waitFor( () => expect( composerText( composer() ) ).toBe( 'Add a menu' ) );
 		}
 	);
 

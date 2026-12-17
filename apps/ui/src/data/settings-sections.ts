@@ -263,6 +263,12 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'Start sites with chat' ) ],
 				},
+				setting(
+					'navigate',
+					__( 'While the agent is working' ),
+					__( 'Queue a new task or steer the current one.' ),
+					'follow-up-behavior'
+				),
 				{
 					...setting(
 						'navigate',
@@ -780,6 +786,7 @@ export interface SectionCapabilities {
 	checkpoints?: boolean;
 	sessionConfirmations?: boolean;
 	chatArchivePreference?: boolean;
+	followUpPreference?: boolean;
 }
 
 export function getSections(
@@ -793,6 +800,7 @@ export function getSections(
 		checkpoints = true,
 		sessionConfirmations = true,
 		chatArchivePreference = true,
+		followUpPreference = true,
 	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
@@ -803,6 +811,7 @@ export function getSections(
 		globalSkills &&
 		checkpoints &&
 		sessionConfirmations &&
+		followUpPreference &&
 		chatArchivePreference
 	) {
 		return sections;
@@ -812,6 +821,7 @@ export function getSections(
 		( globalSkills || id !== 'skills' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
 		( sessionConfirmations || id !== 'site-confirmations' ) &&
+		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )

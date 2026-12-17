@@ -5,6 +5,7 @@ import {
 	openServerShell,
 	prepareWpCli,
 	purgeEdgeCacheOnClose,
+	sendSiteSshKey,
 	ServerShellClosed,
 	shellQuote,
 	siteSshConnection,
@@ -156,6 +157,24 @@ export function closeSites( siteId?: number ) {
 	}
 }
 
+// Development only: a second public key, such as a wpcom sandbox's, that the app sends each site along
+// with its own, so the sandbox can reach the same site while the app keeps the key alive. Set
+// VITE_DEV_EXTRA_SSH_KEY in apps/ui/.env.local. Production builds drop this: import.meta.env.DEV is false.
+function sendDevExtraSshKey( token: string, siteId: number ): void {
+	const env = ( import.meta as unknown as { env?: Record< string, string | boolean | undefined > } ).env;
+	const extraKey = env?.DEV ? env.VITE_DEV_EXTRA_SSH_KEY : undefined;
+	if ( typeof extraKey !== 'string' || ! extraKey.trim() ) {
+		return;
+	}
+	sendSiteSshKey( token, siteId, extraKey.trim(), 'sandbox' ).then(
+		( { user, host } ) =>
+			// eslint-disable-next-line no-console
+			console.info( `[dev] sandbox SSH key on site ${ siteId }: ${ user }@${ host }` ),
+		// eslint-disable-next-line no-console
+		( error ) => console.warn( `[dev] sandbox SSH key on site ${ siteId } failed`, error )
+	);
+}
+
 // Signs in to the site's server, through the relay that reaches ssh.wp.com. Resolves to undefined
 // when the site's plan has no SSH.
 async function connect( token: string, siteId: number ): Promise< Connection | undefined > {
@@ -173,6 +192,7 @@ async function connect( token: string, siteId: number ): Promise< Connection | u
 	if ( ! address ) {
 		return undefined;
 	}
+	sendDevExtraSshKey( token, siteId );
 	const relay = new URL( '/relay', edgeUrl.replace( /^http/, 'ws' ) );
 	relay.searchParams.set( 'ticket', ticket );
 	const open = () =>

@@ -9,15 +9,20 @@ import { createRoot } from 'react-dom/client';
 import { App } from '@/app';
 import { applyUserPreferences } from '@/app/apply-user-preferences';
 import { onCaughtError, setupBrowserErrorReporting } from '@/app/error-reporting';
-import { createPromptPreview, readPreviewRequest, rememberPreviewRequest } from '@/app/live-prompt';
+import {
+	createPromptPreview,
+	openPreviewChat,
+	readPreviewRequest,
+	rememberPreviewRequest,
+} from '@/app/live-prompt';
 import { loadStartupRouter } from '@/app/load-startup-router';
 import { StartupScreen } from '@/app/startup-screen';
 import { persistPromise, queryClient } from '@/data/core';
 import { createLiveConnector } from '@/data/core/connectors/live';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
-import { PreviewStart } from '@/features/chats';
+import { pendingPreviewChat, PreviewStart } from '@/features/chats';
 import { CloudSignIn, PromptPage } from '@/features/cloud';
-import { hasLiveSession, startSignIn } from '@studio/live';
+import { hasLiveSession, PreviewCreationRefused, startSignIn } from '@studio/live';
 
 // Studio Cloud's entry point where everything runs in the browser: the page, its service
 // (sign-in, chats and settings) on the same origin, and the agent in a worker of the page.
@@ -28,6 +33,12 @@ setupBrowserErrorReporting( 'web' );
 
 const isPreviewLink = location.pathname === '/new';
 const root = createRoot( document.getElementById( 'root' )!, { onCaughtError } );
+
+function waitForConfirmation( props: Omit< Parameters< typeof PromptPage >[ 0 ], 'onContinue' > ) {
+	return new Promise< void >( ( resolve ) =>
+		root.render( <PromptPage { ...props } onContinue={ resolve } /> )
+	);
+}
 
 async function bootstrap() {
 	root.render( <StartupScreen /> );
@@ -42,6 +53,25 @@ async function bootstrap() {
 		return;
 	}
 
+	await openWorkspace( request, signedIn ).catch( ( error ) => {
+		if ( ! request ) throw error;
+		showError( error, request.prompt );
+	} );
+}
+
+function showError( error: unknown, prompt?: string ) {
+	root.render(
+		<PromptPage
+			prompt={ prompt }
+			error={ getErrorMessage( error ) || __( 'WordPress Studio couldn’t open this request.' ) }
+		/>
+	);
+}
+
+async function openWorkspace(
+	request: Awaited< ReturnType< typeof readPreviewRequest > >,
+	signedIn: boolean
+) {
 	const showChat = ( status: string ) => {
 		if ( request ) {
 			root.render(
@@ -53,11 +83,7 @@ async function bootstrap() {
 		const needsReview =
 			request.approval === 'required' || ( request.approval === 'resumed' && ! signedIn );
 		if ( needsReview ) {
-			await new Promise< void >( ( resolve ) =>
-				root.render(
-					<PromptPage prompt={ request.prompt } signedIn={ signedIn } onContinue={ resolve } />
-				)
-			);
+			await waitForConfirmation( { prompt: request.prompt, signedIn } );
 		}
 		if ( signedIn ) {
 			showChat( __( 'Connecting' ) );
@@ -74,13 +100,51 @@ async function bootstrap() {
 	await connector.init?.();
 	await Promise.all( [ applyUserPreferences( connector ), persistPromise ] );
 	if ( request ) {
-		showChat( __( 'Creating your private preview site' ) );
-		await createPromptPreview( connector, queryClient, request );
+		let siteId: string;
+		while ( true ) {
+			showChat( __( 'Creating your private preview site' ) );
+			try {
+				siteId = await createPromptPreview( connector, request );
+				break;
+			} catch ( error ) {
+				// A network failure can arrive after WordPress.com created the site.
+				if ( ! ( error instanceof PreviewCreationRefused ) ) throw error;
+				await waitForConfirmation( {
+					error: error.message,
+					prompt: request.prompt,
+					retryLabel: __( 'Try creating site again' ),
+				} );
+			}
+		}
 		showChat( __( 'Starting chat' ) );
+		let retried = false;
+		while ( ! ( await openPreviewChat( connector, queryClient, siteId, request.prompt ) ) ) {
+			if ( ! retried ) {
+				retried = true;
+				await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
+				continue;
+			}
+			await waitForConfirmation( {
+				error: __( 'Your preview was created, but it hasn’t appeared in your site list yet.' ),
+				prompt: request.prompt,
+				retryLabel: __( 'Check for site again' ),
+			} );
+			showChat( __( 'Starting chat' ) );
+		}
 	}
 	const router = await loadStartupRouter( connector, queryClient );
-	// The app opens on the sites this browser kept, and lists them again.
-	void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
+	if ( request ) {
+		// Leaving before the composer is ready cancels the send, even if the user comes back.
+		const unsubscribe = router.subscribe( 'onBeforeNavigate', ( { pathChanged } ) => {
+			if ( ! pathChanged ) return;
+			unsubscribe();
+			const pending = pendingPreviewChat.getSnapshot();
+			if ( pending ) pendingPreviewChat.clear( pending );
+		} );
+	} else {
+		// Preview links already refreshed the account list before opening the chat.
+		void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
+	}
 
 	root.render(
 		<StrictMode>
@@ -93,9 +157,5 @@ void bootstrap().catch( ( error ) => {
 	if ( ! isPreviewLink ) {
 		throw error;
 	}
-	root.render(
-		<PromptPage
-			error={ getErrorMessage( error ) || __( 'Open the original link and try again.' ) }
-		/>
-	);
+	showError( error );
 } );

@@ -139,6 +139,7 @@
 	padding: var( --space-4 );
 	background: var( --muted );
 	border-radius: var( --radius-md );
+	user-select: text;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }

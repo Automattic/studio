@@ -1,6 +1,7 @@
 import { CloudIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
+import { useLayoutEffect, useRef } from 'react';
 import { ChatPreview } from '../chat-preview';
 import conversation from './conversation/style.module.css';
 import { StartingActivity } from './conversation/trace';
@@ -16,9 +17,16 @@ export function PreviewStart( {
 	name?: string;
 	status: string;
 } ) {
+	const scrollRef = useRef< HTMLDivElement >( null );
+	useLayoutEffect( () => {
+		const viewport = scrollRef.current;
+		if ( viewport ) viewport.scrollTop = viewport.scrollHeight;
+	}, [ prompt, status ] );
+
 	return (
 		<main className={ styles.standalone }>
 			<SessionFrame
+				scrollRef={ scrollRef }
 				header={
 					<header className={ styles.header }>
 						<CloudIcon />

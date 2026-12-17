@@ -1,4 +1,5 @@
 import { __ } from '@wordpress/i18n';
+import { fetchLiveSite } from '@/data/queries/use-live-sites';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { pendingPreviewChat } from '@/features/chats';
 import type { Connector } from '@/data/core';
@@ -52,6 +53,22 @@ function requestApproval( prompt: string ): Promise< string | undefined > {
 	} );
 }
 
+// Duplicating a tab copies its sessionStorage. Only the ID and expiry are shared.
+async function claimApproval( id: string, expires: number ) {
+	const key = storageKey + ':used';
+	return navigator.locks.request( key, () => {
+		const now = Date.now();
+		const used: Record< string, number > = JSON.parse( localStorage.getItem( key ) ?? '{}' );
+		if ( expires <= now || used[ id ] ) return false;
+		for ( const [ previous, expiry ] of Object.entries( used ) ) {
+			if ( expiry <= now ) delete used[ previous ];
+		}
+		used[ id ] = expires;
+		localStorage.setItem( key, JSON.stringify( used ) );
+		return true;
+	} );
+}
+
 export async function readPreviewRequest(): Promise< PreviewRequest | undefined > {
 	if ( location.pathname !== '/new' || window.top !== window.self ) {
 		return;
@@ -60,11 +77,15 @@ export async function readPreviewRequest(): Promise< PreviewRequest | undefined 
 	const resume = params.get( 'resume' );
 	if ( resume !== null ) {
 		const saved = sessionStorage.getItem( storageKey );
-		sessionStorage.removeItem( storageKey );
-		if ( saved ) {
-			const request = JSON.parse( saved );
-			if ( request.id === resume && request.expires > Date.now() ) {
-				return { name: request.name, prompt: request.prompt, approval: 'resumed' };
+		const request = saved && JSON.parse( saved );
+		if ( request && request.id === resume ) {
+			sessionStorage.removeItem( storageKey );
+			if ( request.expires > Date.now() ) {
+				const { name, prompt, expires } = request;
+				if ( ! navigator.locks ) return { name, prompt, approval: 'required' };
+				if ( await claimApproval( resume, expires ) ) {
+					return { name, prompt, approval: 'resumed' };
+				}
 			}
 		}
 		throw new Error(
@@ -95,18 +116,28 @@ export function rememberPreviewRequest( request: PreviewRequest ) {
 	history.replaceState( null, '', '/new?resume=' + id );
 }
 
-export async function createPromptPreview(
-	connector: Connector,
-	queryClient: QueryClient,
-	request: PreviewRequest
-) {
+export async function createPromptPreview( connector: Connector, request: PreviewRequest ) {
 	if ( ! connector.createLiveSite ) {
 		throw new Error( __( 'This workspace cannot create preview sites.' ) );
 	}
 	// A reload while provisioning must never create another preview.
 	history.replaceState( null, '', '/' );
-	const siteId = await connector.createLiveSite( request.name || __( 'My new site' ) );
+	return connector.createLiveSite( request.name || __( 'My new site' ) );
+}
+
+export async function openPreviewChat(
+	connector: Connector,
+	queryClient: QueryClient,
+	siteId: string,
+	prompt: string
+) {
+	// The route would redirect home if the account list hasn't caught up yet.
 	await queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
-	pendingPreviewChat.set( { siteId, prompt: request.prompt } );
+	const site = await fetchLiveSite( queryClient, connector, siteId );
+	if ( ! site || site.liveRemote?.site.preview?.expired || site.liveIssue ) {
+		return false;
+	}
 	history.replaceState( null, '', '/sites/' + encodeURIComponent( siteId ) + '/new' );
+	pendingPreviewChat.set( { siteId, prompt } );
+	return true;
 }

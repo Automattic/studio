@@ -102,6 +102,26 @@ async function installPlugin( token: string, siteId: number, slug: string ) {
 	}
 }
 
+const READY_ATTEMPTS = 60;
+
+/**
+ * Waits until WordPress.com manages the new site's plugins. For several minutes after a preview is
+ * made, WordPress.com refuses to list or install them (`unauthorized`), and then lists none while
+ * the site's server is still set up: a site is ready once it lists the plugins it comes with.
+ */
+async function waitForPlugins( token: string, siteId: number ) {
+	const request = wpcomClient( token ).req;
+	await retry( READY_ATTEMPTS, async () => {
+		const { plugins } = ( await request.get( {
+			path: `/sites/${ siteId }/plugins`,
+			apiVersion: '1.2',
+		} ) ) as { plugins?: unknown[] };
+		if ( ! plugins?.length ) {
+			throw new Error( 'WordPress.com is still setting this site up. Try again in a few minutes.' );
+		}
+	} );
+}
+
 // Installs and activates a WordPress.org plugin with the site's own REST API.
 async function installPluginOnSite( token: string, siteId: number, slug: string ) {
 	const plugins = await siteRest< { plugin: string; status: string }[] >(
@@ -202,6 +222,7 @@ export async function applyStarter(
 	}: { starter?: Starter; onStep?: ( step: StarterStep ) => void } = {}
 ): Promise< void > {
 	onStep?.( 'plugins' );
+	await waitForPlugins( token, site.id );
 	for ( const plugin of starter.plugins ) {
 		// WordPress.com's install fails while a new site is still being set up; the site's own REST
 		// API installs from WordPress.org too, and is tried in turn.

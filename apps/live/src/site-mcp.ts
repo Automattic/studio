@@ -41,11 +41,19 @@ async function credentials( token: string, siteId: number ): Promise< Credential
 		{ apiNamespace: 'wp/v2', path: `/sites/${ siteId }/users/me` },
 		{ context: 'edit' }
 	) ) as { username?: string; slug?: string };
-	const created = ( await request.post(
-		{ apiNamespace: 'wp/v2', path: `/sites/${ siteId }/users/me/application-passwords` },
+	const name = `WordPress Studio (${ new Date().toISOString().slice( 0, 10 ) })`;
+	// WordPress.com's `wp/v2` proxy has no route for application passwords: Jetpack's proxy, which
+	// reaches any route of the site as the signed-in user, makes it.
+	const answer = ( await request.post(
+		{ path: `/jetpack-blogs/${ siteId }/rest-api/` },
 		{},
-		{ name: `WordPress Studio (${ new Date().toISOString().slice( 0, 10 ) })` }
-	) ) as { password?: string };
+		{
+			path: '/wp/v2/users/me/application-passwords',
+			body: JSON.stringify( { name } ),
+			json: true,
+		}
+	) ) as { data?: { password?: string }; password?: string };
+	const created = answer.data ?? answer;
 	const user = me.username ?? me.slug;
 	if ( ! user || ! created.password ) {
 		throw new Error( 'WordPress.com did not make an application password for this site.' );

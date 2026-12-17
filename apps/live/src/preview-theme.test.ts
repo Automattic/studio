@@ -58,11 +58,13 @@ it( 'rejects a different site before calling MCP', async () => {
 } );
 
 it( 'does not install a paid theme or accept a partial match', async () => {
-	request.mockResolvedValueOnce( pending() ).mockResolvedValueOnce(
-		result( {
-			themes: [ { slug: 'pub/lather-plus' }, { slug: 'pub/lather', requires_purchase: true } ],
-		} )
-	);
+	request
+		.mockResolvedValueOnce( pending() )
+		.mockResolvedValueOnce(
+			result( {
+				themes: [ { slug: 'pub/lather-plus' }, { slug: 'pub/lather', requires_purchase: true } ],
+			} )
+		);
 	expect( ( await setup() ).status ).toBe( 422 );
 	expect( request ).toHaveBeenCalledTimes( 2 );
 } );

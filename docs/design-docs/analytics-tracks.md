@@ -923,7 +923,7 @@ successful exact-turn match, including queued sends. Missing or reordered unrela
 complete another turn's journey. Reload loses the in-memory attribution; it is not reconstructed.
 
 Journey expiry is checked at task start and completion, 24 hours from authentication initiation.
-Auth callback context expires after 15 minutes. Account changes invalidate waiting task attribution.
+Auth callback context lasts as long as the process that started the sign-in. Account changes invalidate waiting task attribution.
 Retried authentication can refresh initiation; a query must use the matching initiation window, not
 24 hours after a successful callback. Failed/cancelled/unobserved auth outcomes remain separate;
 missing context is unknown. Handoff failure is a diagnostic that can overlap later CLI success.

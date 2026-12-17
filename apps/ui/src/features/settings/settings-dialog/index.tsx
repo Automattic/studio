@@ -36,7 +36,7 @@ import { setProviderIntent } from '@/data/account-analytics';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import {
-	hasAvailableAiModels,
+	hasAiProviderChoice,
 	useAiSettings,
 	useSpacefastConnection,
 } from '@/data/queries/use-ai-settings';
@@ -485,7 +485,7 @@ export function SettingsDialog() {
 
 	const sectionCapabilities = {
 		signedIn,
-		hasAiModels: hasAvailableAiModels( aiSettings ),
+		hasAiProviderChoice: hasAiProviderChoice( aiSettings ),
 		localMachine,
 		loopbackSignIn,
 		globalSkills,

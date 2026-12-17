@@ -87,7 +87,7 @@
 		"shell-quote": "^1.10.0",
 		"tar": "^8.0.2",
 		"typebox": "^1.1.38",
-		"vite": "^8.3.5",
+		"vite": "^8.4.4",
 		"vite-plugin-static-copy": "^4.1.1",
 		"yauzl": "^3.3.0",
 		"zod": "^4.3.6"

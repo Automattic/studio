@@ -121,4 +121,37 @@ describe( 'createDeployIgnoreFilter', () => {
 		).toBe( false );
 		expect( ig.ignores( 'wp-content/plugins/foo/db.php' ) ).toBe( false );
 	} );
+
+	describe( 'nested .deployignore files', () => {
+		const plugin = 'wp-content/plugins/my-plugin';
+
+		function writeDeployIgnore( directory: string, content: string ) {
+			fs.mkdirSync( path.join( tempDir, directory ), { recursive: true } );
+			fs.writeFileSync( path.join( tempDir, directory, '.deployignore' ), content );
+		}
+
+		it( 'should apply patterns relative to the folder of the file', async () => {
+			writeDeployIgnore( plugin, '/docs\n*.md\n' );
+			const ig = await createDeployIgnoreFilter( tempDir );
+			expect( ig.ignores( `${ plugin }/docs/guide.html` ) ).toBe( true );
+			expect( ig.ignores( `${ plugin }/includes/docs/guide.html` ) ).toBe( false );
+			expect( ig.ignores( `${ plugin }/includes/readme.md` ) ).toBe( true );
+			expect( ig.ignores( 'wp-content/plugins/other-plugin/readme.md' ) ).toBe( false );
+		} );
+
+		it( 'should let a nested file override the files above it', async () => {
+			fs.writeFileSync( path.join( tempDir, '.deployignore' ), '*.map\n' );
+			writeDeployIgnore( plugin, '!build/*.map\n' );
+			const ig = await createDeployIgnoreFilter( tempDir );
+			expect( ig.ignores( `${ plugin }/build/index.js.map` ) ).toBe( false );
+			expect( ig.ignores( `${ plugin }/index.js.map` ) ).toBe( true );
+		} );
+
+		it( 'should not include anything again below a folder a file above excludes', async () => {
+			fs.writeFileSync( path.join( tempDir, '.deployignore' ), `${ plugin }/vendor\n` );
+			writeDeployIgnore( plugin, '!vendor/lib.php\n' );
+			const ig = await createDeployIgnoreFilter( tempDir );
+			expect( ig.ignores( `${ plugin }/vendor/lib.php` ) ).toBe( true );
+		} );
+	} );
 } );

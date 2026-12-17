@@ -25,6 +25,6 @@ Replay the tour with **Take a tour** in Help (Desktop) or command search. Search
 
 `chat-branching.html` opens completed turns with a Branch in new chat action and a parent marker. Add `?scheme=dark` or `?legacy=1` to review the older-host fallback. Branch creation is simulated in the in-memory connector.
 
-- `/chat-replies.html`: real chat reply controls, composer reference and sent source navigation. Use `?scheme=dark`, `?image=1` for an image-only message, or `?legacy=1` for an older server without reply support. Sends stay within the in-memory fixture.
+- `/chat-replies.html` opens a sample chat about a homepage redesign. Scroll up for attachments, annotations, tool output, a retry and a branch. Approve or decline the draft change, then send a reply to see a simulated response. Refresh to reset the demo. Use `?scheme=dark` for dark mode, `?short=1` for the short reply example, `?image=1` for an image-only message or `?legacy=1` for an older server without reply support.
 
 - `/chat-queue.html`: real queued messages, grouped annotations and an inline image, with simulated active work. Try drag or keyboard reordering, Steer, Stop/Resume, and editing with a separate draft. Enter queues; Cmd+Enter (Ctrl+Enter elsewhere) steers the composer draft. The send arrow's tooltip shows both shortcuts. Use `?scheme=dark`, `?paused=1`, `?error=1` or `?legacy=1`. No provider or real site is used.

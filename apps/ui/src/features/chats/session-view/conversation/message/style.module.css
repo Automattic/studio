@@ -10,7 +10,7 @@
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
-	row-gap: var( --chat-item-gap, var( --space-1 ) );
+	row-gap: var( --space-1 );
 }
 
 .userMessageRow {
@@ -46,11 +46,8 @@
 	pointer-events: none;
 }
 
-.assistantTurn > .messageActions {
-	margin-inline-start: calc( -1 * var( --space-1 ) );
-}
-
 .assistantTurn[data-actions-visible] > .messageActions,
+.assistantTurn > .messageActions:has( [aria-haspopup='menu'][aria-expanded='true'] ),
 .userTurn:is( :hover, :focus-within ) .messageActions,
 .assistantTurn:is( :hover, :focus-within ) > .messageActions {
 	opacity: 1;
@@ -64,38 +61,37 @@
 	}
 }
 
+.userText,
+.assistantText {
+	line-height: var( --leading-normal );
+}
+
 .userText {
 	composes: filled from '../bubble.module.css';
 
 	max-width: var( --message-body-width );
 }
 
+.userText[data-side='user'] {
+	--surface: var( --accent );
+	color: var( --accent-foreground );
+}
+
 .userTextBody {
 	white-space: pre-wrap;
 }
 
+.receipt {
+	padding-inline-end: var( --space-message-inline );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+}
+
 .assistantText {
-	display: block;
-	min-width: 0;
-	max-width: 100%;
-	padding-block: var( --space-1 );
-	color: var( --foreground );
-	line-height: var( --text-sm--line-height );
-	overflow-wrap: break-word;
-}
+	composes: filled from '../bubble.module.css';
 
-[data-speaker='assistant'] > .assistantTurn:first-child > .assistantText,
-[data-turn-activity]:first-child > [data-first] .assistantTurn:first-child > .assistantText {
-	padding-block-start: 0;
-	text-box: trim-start cap text;
-}
-
-.assistantText:has( + .messageActions ) {
-	padding-block-end: 0;
-}
-
-.assistantText:has( + .messageActions ) > :only-child {
-	text-box: trim-end text;
+	max-width: 88cqw;
 }
 
 .userAttachments {
@@ -108,13 +104,12 @@
 }
 
 .userImageAttachment {
-	composes: attachmentThumbnail from '@studio/ds/theme/recipes.module.css';
+	max-width: 100%;
+	width: 144px;
 }
-
-.userImageAttachmentContent {
-	composes: attachmentThumbnailImage from '@studio/ds/theme/recipes.module.css';
+.userImageAttachment:has( > [data-multiple] ) {
+	width: 240px;
 }
-
 .userAttachment {
 	max-width: min( 100%, 80cqw, 240px );
 }
@@ -126,7 +121,7 @@
 .assistantTurn {
 	position: relative;
 	display: flex;
-	flex-direction: column;
+	align-items: center;
 	gap: var( --chat-section-gap, var( --space-2 ) );
 }
 
@@ -137,7 +132,7 @@
 }
 
 .referenceChip + .userMessageRow > .userAttachments > .userAttachment:first-child {
-	border-start-end-radius: var( --radius-md );
+	border-start-end-radius: var( --radius-lg );
 }
 
 .replyExcerptText {
@@ -153,33 +148,9 @@
 
 .userTurn:is( [data-highlighted], :focus-visible ) .userText,
 .userTurn:is( [data-highlighted], :focus-visible ):not( :has( .userText ) ),
-.assistantTurn:is( [data-highlighted], :focus-visible ):not( :has( > .assistantText ) ) {
-	outline: var( --focus-width ) solid var( --ring );
-}
-
 .assistantTurn:is( [data-highlighted], :focus-visible ) > .assistantText {
-	--message-highlight: color-mix( in srgb, var( --accent ) 8%, transparent );
-
-	position: relative;
-	border-radius: var( --radius-sm );
-	background-color: var( --message-highlight );
-	box-shadow: 0 0 0 var( --space-2 ) var( --message-highlight );
-}
-
-.assistantTurn:is( [data-highlighted], :focus-visible ) > .assistantText::before {
-	position: absolute;
-	inset-block: 0;
-	inset-inline-start: calc( -1 * var( --space-2 ) );
-	width: var( --space-0_5 );
-	border-radius: var( --radius-full );
-	background-color: var( --accent );
-	content: '';
-}
-
-@media ( forced-colors: active ) {
-	.assistantTurn:is( [data-highlighted], :focus-visible ) > .assistantText {
-		outline: var( --focus-width ) solid Highlight;
-	}
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: var( --space-0_5 );
 }
 
 .userTurn:is( [data-highlighted], :focus-visible ):has( .userText ),
@@ -191,7 +162,34 @@
 	border-radius: var( --radius-md );
 }
 
+.referenceChip:dir( rtl ) .replyIcon,
 .userTurn:dir( ltr ) .messageActions .replyIcon,
 .assistantTurn:dir( rtl ) .messageActions .replyIcon {
 	scale: -1 1;
+}
+
+@container transcript (width < 28rem) {
+	.messageActions {
+		--icon-inset: calc( ( var( --control-size-sm ) - var( --space-4 ) ) / 2 );
+
+		margin-inline: calc( var( --space-message-inline ) - var( --icon-inset ) );
+	}
+
+	.assistantTurn,
+	.userMessageRow {
+		flex-direction: column;
+		gap: var( --space-1 );
+	}
+
+	.assistantTurn {
+		align-items: flex-start;
+	}
+
+	.assistantText {
+		max-width: 100%;
+	}
+
+	.userMessageRow {
+		align-items: flex-end;
+	}
 }

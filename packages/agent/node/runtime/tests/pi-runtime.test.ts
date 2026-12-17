@@ -277,6 +277,44 @@ describe( 'pi runtime', () => {
 		} );
 	} );
 
+	it( 'honors a decline until the proposal changes or the user steers, never reusing an approval', async () => {
+		const action = 'Replace homepage';
+		const original = { action, details: [ 'Replace the banner' ] };
+		const revised = { action, details: [ 'Replace the heading' ] };
+		const onAskUser = vi
+			.fn()
+			.mockResolvedValueOnce( { [ action ]: 'Decline' } )
+			.mockResolvedValue( { [ action ]: 'Approve' } );
+		await runRuntime( {
+			prompt: 'Refresh the site',
+			model: 'fast',
+			session: newSession(),
+			onAskUser,
+		} );
+		const confirm = getCreatedTool( 'confirm_action' );
+		await confirm.execute( 'first', original );
+		expect( await confirm.execute( 'repeat', { ...original } ) ).toMatchObject( {
+			terminate: true,
+			content: [ { text: expect.stringMatching( /^Not approved/ ) } ],
+		} );
+		expect( onAskUser ).toHaveBeenCalledOnce();
+		await confirm.execute( 'revised', revised );
+		await confirm.execute( 'revised-again', revised );
+		expect( onAskUser ).toHaveBeenCalledTimes( 3 );
+
+		mocks.nextEvents = [
+			{
+				type: 'message_start',
+				message: { role: 'user', content: 'Reconsider the banner', timestamp: 1 },
+			},
+		];
+		await mocks.createdSessions[ 0 ].prompt( 'Reconsider the banner' );
+		expect( await confirm.execute( 'after-steer', original ) ).toMatchObject( {
+			content: [ { text: 'Approved.' } ],
+		} );
+		expect( onAskUser ).toHaveBeenCalledTimes( 4 );
+	} );
+
 	it( 'registers the connection with pi under its provider', async () => {
 		await runRuntime( { prompt: 'hello', model: 'fast', session: newSession() } );
 

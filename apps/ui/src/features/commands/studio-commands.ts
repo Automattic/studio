@@ -1,6 +1,8 @@
 import type { usePanelCommand } from '@/data/use-panel-command';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
+	AvatarIcon,
+	LoginIcon,
 	SettingsIcon,
 	PlugIcon,
 	PlusIcon,
@@ -120,6 +122,7 @@ export function getAppCommands( {
 	sidebarOpen,
 	panelCommand,
 	settingCommands,
+	guestLogin,
 	openAddSite,
 	openSettings,
 	openSite,
@@ -135,13 +138,15 @@ export function getAppCommands( {
 	sidebarOpen: boolean;
 	panelCommand?: ReturnType< typeof usePanelCommand >;
 	settingCommands: PaletteCommand[];
+	guestLogin?: ( signup: boolean ) => void;
 	openAddSite: () => void;
 	openSettings: () => void;
 	openSite: ( site: SiteDetails, session?: AiSessionSummary ) => void;
 	openChat: ( session: AiSessionSummary ) => void;
 	savePreferences: ( preferences: Partial< WritableUserPreferences > ) => void;
 	toggleSidebar: () => void;
-	openFeedback: () => void;
+	// Absent where the host can't send feedback.
+	openFeedback?: () => void;
 	// Set while the sidebar has more than one site unfolded.
 	collapseAll?: () => void;
 } ): PaletteCommand[] {
@@ -154,15 +159,36 @@ export function getAppCommands( {
 		run: () => openChat( session ),
 	} );
 
+	const newSite: PaletteCommand = {
+		id: 'new-site',
+		group: 'quick',
+		label: __( 'New site…' ),
+		icon: PlusIcon,
+		aliases: [ __( 'Add site' ), __( 'Create site' ) ],
+		run: openAddSite,
+	};
+	if ( guestLogin )
+		return [
+			{
+				id: 'login',
+				group: 'quick',
+				label: __( 'Log in to WordPress.com' ),
+				icon: LoginIcon,
+				aliases: [ __( 'Sign in' ) ],
+				run: () => guestLogin( false ),
+			},
+			{
+				id: 'create-account',
+				group: 'quick',
+				label: __( 'Create a WordPress.com account' ),
+				icon: AvatarIcon,
+				aliases: [ __( 'Sign up' ), __( 'Create account' ) ],
+				run: () => guestLogin( true ),
+			},
+			newSite,
+		];
 	return [
-		{
-			id: 'new-site',
-			group: 'quick',
-			label: __( 'New site…' ),
-			icon: PlusIcon,
-			aliases: [ __( 'Add site' ), __( 'Create site' ) ],
-			run: openAddSite,
-		},
+		newSite,
 		{
 			id: 'settings',
 			group: 'go-to',
@@ -218,15 +244,19 @@ export function getAppCommands( {
 					},
 			  ]
 			: [] ),
-		{
-			id: 'send-feedback',
-			group: 'go-to',
-			label: __( 'Send feedback…' ),
-			icon: MessageSquareTextIcon,
-			aliases: [ __( 'Feedback' ) ],
-			keywords: [ __( 'Report a bug' ), __( 'Feature request' ) ],
-			run: openFeedback,
-		},
+		...( openFeedback
+			? [
+					{
+						id: 'send-feedback',
+						group: 'go-to' as const,
+						label: __( 'Send feedback…' ),
+						icon: MessageSquareTextIcon,
+						aliases: [ __( 'Feedback' ) ],
+						keywords: [ __( 'Report a bug' ), __( 'Feature request' ) ],
+						run: openFeedback,
+					},
+			  ]
+			: [] ),
 		...( collapseAll
 			? [
 					{
@@ -259,6 +289,7 @@ export function getSettingCommands( {
 	hasAiModels,
 	sessionConfirmations,
 	chatArchivePreference,
+	followUpPreference,
 	localMachine,
 	loopbackSignIn,
 	globalSkills,
@@ -273,6 +304,7 @@ export function getSettingCommands( {
 	hasAiModels?: boolean;
 	sessionConfirmations?: boolean;
 	chatArchivePreference?: boolean;
+	followUpPreference?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	globalSkills?: boolean;
@@ -290,6 +322,7 @@ export function getSettingCommands( {
 		hasAiModels,
 		sessionConfirmations,
 		chatArchivePreference,
+		followUpPreference,
 		localMachine,
 		loopbackSignIn,
 		globalSkills,

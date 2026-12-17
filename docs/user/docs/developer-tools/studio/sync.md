@@ -177,9 +177,9 @@ WordPress Studio warns you before you publish when:
 
 ### Exclude files with .deployignore
 
-When you publish to WordPress.com or Pressable, WordPress Studio leaves out any files listed in a `.deployignore` file at the root of your site directory, for example build artifacts, vendor dependencies, or large media folders. It’s the same file previews use. See [Exclude files from a preview with .deployignore](https://wordpress.studio/docs/deployignore/) for the syntax and examples.
+When you publish to WordPress.com or Pressable, WordPress Studio leaves out any files listed in a `.deployignore` file at the root of your site directory or in a folder of `wp-content`, for example build artifacts, vendor dependencies, or large media folders. It’s the same file previews use. See [Exclude files from a preview with .deployignore](https://wordpress.studio/docs/deployignore/) for the syntax and examples.
 
-Even without a `.deployignore` file, publishing leaves out `.git`, `node_modules`, `.DS_Store`, and `Thumbs.db`. It also leaves out these WordPress Studio files, which shouldn’t be uploaded to the website:
+Even without a `.deployignore` file, publishing leaves out `.git`, `node_modules`, `.DS_Store`, `Thumbs.db`, and the `.deployignore` files themselves. It also leaves out these WordPress Studio files, which shouldn’t be uploaded to the website:
 
 ```gitignore
 /wp-content/database

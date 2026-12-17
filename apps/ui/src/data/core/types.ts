@@ -188,6 +188,7 @@ export interface AuthUser {
 // between a native flow and a browser-friendly fallback (instead of branching on
 // "am I in Electron"). The desktop app has them all; `studio ui` has fewer.
 interface ConnectorCapabilities {
+	guest?: boolean;
 	siteActivation?: boolean;
 	messageReplies?: boolean;
 	chatMentions?: boolean;
@@ -233,6 +234,13 @@ interface ConnectorCapabilities {
 	// The host creates a site from a static HTML folder or website URL (`createSite`'s
 	// `staticImportSource`).
 	staticSiteImport?: boolean;
+}
+
+export interface AddSitePayload {
+	// A backup an `import-site` link downloaded.
+	backup?: { path: string; name: string };
+	// The SSH form's values from a `connect-ssh-site` link: `host`, and maybe `path` and `wpUser`.
+	ssh?: Record< string, string >;
 }
 
 export interface Connector {
@@ -589,6 +597,8 @@ export interface Connector {
 	// on the next turn; the change survives reloads because it's written to the
 	// session JSONL.
 	setSessionModel( sessionId: string, model: AiModelId ): Promise< void >;
+	// Switch the model of the chat's site agent from its next turn.
+	setSessionSiteAgentModel?( sessionId: string, model: string ): Promise< void >;
 	// Pin the session to an AI provider, with the model it should use there.
 	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI
 	// honors on resume.
@@ -734,8 +744,8 @@ export interface Connector {
 	openExternalUrl( url: string ): Promise< void >;
 
 	// Sends feedback about WordPress Studio to the WordPress Studio team and returns the ID the
-	// service assigned it. Needs the WordPress.com login.
-	sendFeedback( feedback: StudioFeedback ): Promise< { feedbackId: number } >;
+	// service assigned it. Needs the WordPress.com login. Absent where the host can't send it.
+	sendFeedback?( feedback: StudioFeedback ): Promise< { feedbackId: number } >;
 
 	// Wapuu World easter-egg high score. Returns undefined when no score has
 	// been recorded yet; saving keeps only the highest score seen.
@@ -845,10 +855,8 @@ export interface Connector {
 	onToggleSidebar( listener: () => void ): () => void;
 
 	// Fires when the user activates "File > Add Site…" (or its keyboard
-	// shortcut) in the application menu.
-	onAddSite(
-		listener: ( payload?: { backup?: { path: string; name: string } } | void ) => void
-	): () => void;
+	// shortcut) in the application menu, or follows a link that adds a site.
+	onAddSite( listener: ( payload?: AddSitePayload | void ) => void ): () => void;
 	onNewChat( listener: () => void ): () => void;
 	onOpenFolder( listener: () => void ): () => void;
 	// Desktop links and Spotlight select a site in the Studio workspace.
@@ -967,6 +975,7 @@ export interface UserPreferences {
 	previewToolbar?: PreviewToolbarAction[];
 	showRecentChats?: boolean;
 	// Absent when the host predates the archive confirmation preference.
+	followUpBehavior?: 'queue' | 'steer';
 	confirmChatArchive?: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites?: boolean;

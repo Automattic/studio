@@ -467,9 +467,10 @@ describe( 'Studio workspace', () => {
 		);
 		await act( async () => rejectSend( new Error( 'Send failed' ) ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'My site' } ) );
-		await waitFor( () => expect( composerText( composer() ) ).toBe( 'Keep my failed message' ) );
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).getByText( 'Keep my failed message' ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'New chat' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );
 	} );
@@ -2052,6 +2053,69 @@ describe( 'Studio workspace', () => {
 		expect( connector.createSession ).not.toHaveBeenCalled();
 	} );
 
+	it( 'recovers a failed site draft on reload, blocks stale edits and sends just one chosen message', async () => {
+		const first = setup( { user: { ...TEST_USER, email: 'test@automattic.com' } } );
+		first.connector.continueSession.mockRejectedValueOnce( new Error( 'Offline' ) );
+		const input = await findComposer();
+		setComposerText( input, 'First request' );
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+			target: { files: [ new File( [ 'image' ], 'saved.png', { type: 'image/png' } ) ] },
+		} );
+		await screen.findByRole( 'button', { name: 'Preview saved.png' } );
+		await waitFor( () =>
+			expect( screen.getByRole( 'button', { name: 'Send message' } ) ).toBeEnabled()
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( first.connector.continueSession ).toHaveBeenCalledOnce() );
+		await screen.findByRole( 'button', { name: 'Steer' } );
+		setComposerText( input, 'Second request' );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await screen.findByText( 'Second request' );
+		const sessionId = first.connector.continueSession.mock.calls[ 0 ][ 0 ];
+		first.unmount();
+		const { connector } = setup( {
+			user: first.connector.state.user,
+			sessions: first.connector.state.sessions,
+			path: '/sites/one/new',
+		} );
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).getByText( 'First request' ) ).toBeVisible();
+		expect( within( queue ).getByText( 'Second request' ) ).toBeVisible();
+		fireEvent.click(
+			within( queue ).getAllByRole( 'button', { name: 'Edit queued message' } )[ 0 ]
+		);
+		expect( await screen.findByRole( 'listitem', { name: /^saved\.png,/ } ) ).toBeVisible();
+		expect( within( queue ).queryByRole( 'button', { name: 'Steer' } ) ).not.toBeInTheDocument();
+		setComposerText( composer(), 'Revised first request' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+		await within( queue ).findByText( 'Revised first request' );
+		connector.continueSession.mockResolvedValueOnce( { runId: 'second-run' } );
+		fireEvent.click( within( queue ).getAllByRole( 'button', { name: 'Steer' } )[ 1 ] );
+		await waitFor( () =>
+			expect( connector.continueSession ).toHaveBeenCalledWith(
+				sessionId,
+				'Second request',
+				expect.anything()
+			)
+		);
+		expect( connector.createSession ).not.toHaveBeenCalled();
+		await act( async () =>
+			connector.emit( 'onAgentEvent', {
+				sessionId,
+				runId: 'second-run',
+				event: {
+					type: 'run.exited',
+					status: 'success',
+					code: 0,
+					timestamp: new Date().toISOString(),
+				},
+			} )
+		);
+		expect( await screen.findByRole( 'button', { name: 'Resume' } ) ).toBeVisible();
+		expect( screen.getByText( 'Revised first request' ) ).toBeVisible();
+		expect( connector.continueSession ).toHaveBeenCalledOnce();
+	} );
+
 	it( 'creates a conversation on first send and retries a failed send without creating another', async () => {
 		const { connector } = setup( { signedIn: true } );
 		connector.continueSession
@@ -2062,9 +2126,15 @@ describe( 'Studio workspace', () => {
 		setComposerText( input, 'Help me plan this site' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 1 ) );
-		await waitFor( () => expect( composerText( input ) ).toBe( 'Help me plan this site' ) );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).getByText( 'Help me plan this site' ) ).toBeVisible();
+		setComposerText( input, 'Newer draft' );
+		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
+		expect( connector.continueSession.mock.calls[ 1 ][ 2 ]?.turnId ).toBe(
+			connector.continueSession.mock.calls[ 0 ][ 2 ]?.turnId
+		);
+		await waitFor( () => expect( composerText( composer() ) ).toBe( 'Newer draft' ) );
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );
 		expect( connector.createSession ).toHaveBeenCalledWith( 'one' );
 		expect(
@@ -2421,12 +2491,14 @@ describe( 'Studio workspace', () => {
 			expect( connector.continueSession ).not.toHaveBeenCalled();
 		} );
 
-		it( 'restores a failed prompt even when site startup succeeds', async () => {
+		it( 'keeps a failed first prompt available to retry even when site startup succeeds', async () => {
 			const { connector, input } = await prepare();
 			connector.continueSession.mockRejectedValue( new Error( 'Send failed' ) );
 			setComposerText( input, 'Keep my draft' );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
-			await waitFor( () => expect( composerText( composer() ) ).toBe( 'Keep my draft' ) );
+			const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+			expect( within( queue ).getByText( 'Keep my draft' ) ).toBeVisible();
+			expect( within( queue ).getByRole( 'button', { name: 'Steer' } ) ).toBeEnabled();
 			expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' );
 		} );
 

@@ -1,4 +1,5 @@
 import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
+import { clearComposerDrafts } from '@/features/composer';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -16,7 +17,10 @@ import {
 } from '@/test/session-entries';
 import type { AgentRunEvent, SessionEntry } from '@/data/core';
 
-beforeEach( () => localStorage.clear() );
+beforeEach( () => {
+	localStorage.clear();
+	clearComposerDrafts();
+} );
 async function setup(
 	prompt = promptEntry( 'Help with the palette' ),
 	messageReplies = true,
@@ -172,9 +176,7 @@ it( 'sends an answer to a stopped question as a new reply to the saved question'
 	const chosen = within( questionGroup() ).getByRole( 'radio', { name: 'Blue' } );
 	expect( chosen ).toBeChecked();
 	expect( chosen ).toBeDisabled();
-	const alternative = within( questionGroup() ).getByRole( 'radio', { name: 'Coral' } );
-	expect( alternative ).toBeVisible();
-	expect( alternative ).toBeDisabled();
+	expect( within( questionGroup() ).getByRole( 'radio', { name: 'Coral' } ) ).toBeDisabled();
 	fireEvent.click( screen.getByRole( 'link', { name: question } ) );
 	await waitFor( () => expect( questionGroup().parentElement ).toHaveFocus() );
 } );
@@ -279,6 +281,24 @@ it( 'drafts selections from an older question in the composer and sends them as 
 	);
 } );
 
+it( 'keeps reply actions off image galleries', async () => {
+	await setup( {
+		...promptEntry( '' ),
+		data: {
+			source: 'prompt',
+			text: '',
+			attachments: [ 'header.png', 'footer.png' ].map( ( name ) => ( {
+				kind: 'image',
+				name,
+				previewDataUrl: 'data:image/png;base64,eA==',
+			} ) ),
+		},
+	} as SessionEntry );
+	expect( screen.getByRole( 'img', { name: 'footer.png' } ) ).toBeVisible();
+	// Only the assistant response has a reply action.
+	expect( screen.getAllByRole( 'button', { name: 'Reply' } ) ).toHaveLength( 1 );
+} );
+
 it( 'replies to an image-only message with its filename as context', async () => {
 	const prompt = {
 		...promptEntry( '' ),
@@ -354,6 +374,30 @@ it( 'keeps both speakers’ messages copyable on hosts without reply support', a
 	);
 } );
 
+it( 'counts direct replies in this chat and jumps to the first', async () => {
+	const original = promptEntry( 'Original' );
+	const replies = [ 'First', 'Second', 'Elsewhere' ].map(
+		( text, i ) =>
+			( {
+				...promptEntry( text ),
+				data: {
+					source: 'prompt',
+					text,
+					inputId: 'reply-' + i,
+					reply: {
+						sessionId: i === 2 ? 'another-chat' : 'interactions-chat',
+						entryId: original.id,
+						excerpt: 'Original',
+					},
+				},
+			} ) as SessionEntry
+	);
+	await setup( original, true, replies );
+	fireEvent.click( screen.getByRole( 'button', { name: '2 replies' } ) );
+	await waitFor( () =>
+		expect( document.activeElement ).toHaveAttribute( 'data-message-id', 'reply-0' )
+	);
+} );
 it( 'jumps to the original message every time the same reply reference is clicked', async () => {
 	const site = makeSite( { id: 'one', path: '/sites/one', running: true } );
 	const original = promptEntry( 'Keep the language casual.' );
@@ -399,6 +443,11 @@ it( 'jumps to the original message every time the same reply reference is clicke
 		expect( target ).toHaveFocus();
 	}
 	jump.mockRestore();
+	expect( screen.queryByRole( 'button', { name: 'Return to reply' } ) ).not.toBeInTheDocument();
+	await user.click( screen.getByRole( 'button', { name: '1 reply' } ) );
+	await waitFor( () =>
+		expect( screen.getByText( 'Which part?' ).closest( '[data-message-id]' ) ).toHaveFocus()
+	);
 } );
 
 it( 'follows an earlier assistant message without expanding its tool details', async () => {
@@ -469,13 +518,19 @@ it( 'uses the durable prompt identity after the entry is persisted', async () =>
 	);
 } );
 
-it( 'shows one action row on the last message from each speaker, even across tool activity', async () => {
+it( 'offers actions on every completed message across tool activity', async () => {
 	const site = makeSite( { id: 'actions-site', path: '/sites/actions', running: true } );
 	const summary = makeSession( {
 		id: 'consecutive-actions',
 		ownerSiteId: site.id,
 		ownerSitePath: site.path,
 	} );
+	const firstUser = promptEntry( 'Update the heading' );
+	const firstAssistant = assistantToolCallEntry(
+		'Read',
+		{ path: 'index.html' },
+		'I will check the heading.'
+	);
 	const lastUser = promptEntry( 'Make it shorter' );
 	const lastAssistant = assistantTextEntry( 'The heading is updated.' );
 	const connector = createFakeConnector(
@@ -485,9 +540,9 @@ it( 'shows one action row on the last message from each speaker, even across too
 				{
 					summary,
 					entries: [
-						promptEntry( 'Update the heading' ),
+						firstUser,
 						lastUser,
-						assistantToolCallEntry( 'Read', { path: 'index.html' }, 'I will check the heading.' ),
+						firstAssistant,
 						toolResultEntry( 'Current heading' ),
 						lastAssistant,
 						turnClosedEntry( 'success' ),
@@ -503,8 +558,23 @@ it( 'shows one action row on the last message from each speaker, even across too
 		screen
 			.getAllByRole( 'button', { name } )
 			.map( ( button ) => button.closest< HTMLElement >( '[data-message-id]' )?.dataset.messageId );
-	expect( messagesWithAction( 'Reply' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
+	expect( messagesWithAction( 'Reply' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Worked' } ) );
-	expect( messagesWithAction( 'Reply' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
-	expect( messagesWithAction( 'Copy message' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
+	expect( messagesWithAction( 'Reply' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
+	expect( messagesWithAction( 'Copy message' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
 } );

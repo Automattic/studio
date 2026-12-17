@@ -10,11 +10,17 @@ import {
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { readLastVisited, resumeChat } from '@/features/sidebar';
-import { dashboardLayoutRoute } from '../layout-dashboard';
+import { DashboardLayout, dashboardLayoutRoute } from '../layout-dashboard';
+import { NoSites } from '../route-no-sites';
 import { rootRoute, type RootSearch, type RouterContext } from '../layout-root';
 
 export const indexRoute = createRoute( {
 	getParentRoute: () => rootRoute,
+	component: () => (
+		<DashboardLayout>
+			<NoSites />
+		</DashboardLayout>
+	),
 	path: '/',
 	// Keep the opening screen until the initial destination is known.
 	pendingComponent: StartupScreen,
@@ -22,17 +28,23 @@ export const indexRoute = createRoute( {
 	pendingMinMs: 0,
 	// Redirects carry the root search along, so Settings or Add site opened from
 	// the shell isn't closed by them.
-	beforeLoad: openLastVisited,
+	beforeLoad: ( { context, search } ) => {
+		const hosted = context.connector.capabilities.localMachine === false;
+		if ( hosted && ( 'prompt' in search || 'resume' in search ) ) return;
+		return openLastVisited( { context, search, stayWhenEmpty: hosted } );
+	},
 } );
 
 // Where the app opens: the last visited site or chat, else the first site, else the empty workspace.
 async function openLastVisited( {
 	context,
 	search,
+	stayWhenEmpty,
 }: {
 	context: RouterContext;
 	search: RootSearch;
-} ): Promise< never > {
+	stayWhenEmpty?: boolean;
+} ): Promise< void > {
 	const lastVisited = readLastVisited();
 	const { queryClient, connector } = context;
 	const liveSite =
@@ -56,6 +68,7 @@ async function openLastVisited( {
 		: await fetchWorkspaceLiveSites( queryClient, connector ).catch( () => [] );
 	// The empty workspace welcomes a first launch, or offers to load the sites again.
 	if ( ! sites.length ) {
+		if ( stayWhenEmpty ) return;
 		throw redirect( { to: '/sites', search } );
 	}
 

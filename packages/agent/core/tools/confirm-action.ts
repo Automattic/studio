@@ -28,7 +28,11 @@ const UNATTENDED =
 // answer: the card is still recorded through `onAskUser`, and it is declined.
 export function createConfirmActionTool(
 	onAskUser: AskUserHandler,
-	{ autoMode, unattended = false }: { autoMode: boolean; unattended?: boolean }
+	{
+		autoMode,
+		unattended = false,
+		declinedActions = new Set< string >(),
+	}: { autoMode: boolean; unattended?: boolean; declinedActions?: Set< string > }
 ): StudioToolDefinition {
 	return defineTool(
 		'confirm_action',
@@ -48,13 +52,21 @@ export function createConfirmActionTool(
 			} ),
 		},
 		async ( args ) => {
+			const key = JSON.stringify( [ args.action, args.details ] );
+			if ( declinedActions.has( key ) ) {
+				return {
+					...textResult( 'Not approved. The user already declined this action.' ),
+					terminate: true,
+				};
+			}
 			const approve = __( 'Approve' );
+			const decline = __( 'Decline' );
 			const answers = await onAskUser( [
 				{
 					question: args.action,
 					options: [
 						{ label: approve, description: '' },
-						{ label: __( 'Decline' ), description: '' },
+						{ label: decline, description: '' },
 					],
 					confirmation: { details: args.details },
 				},
@@ -65,6 +77,9 @@ export function createConfirmActionTool(
 				);
 			}
 			const answer = answers[ args.action ];
+			if ( answer === decline ) {
+				declinedActions.add( key );
+			}
 			return textResult(
 				answer === approve
 					? 'Approved.'

@@ -543,3 +543,28 @@ describe( 'turn activity', () => {
 		).toEqual( [ 'success', 'running' ] );
 	} );
 } );
+
+it.each( [ true, false ] )(
+	'preserves corrections inside the same activity (running %s)',
+	( running ) => {
+		const steer = ( id: string ) =>
+			( {
+				...promptEntry( id ),
+				data: { source: 'steer', inputId: id, text: id },
+			} ) as SessionEntry;
+		const entries = [
+			promptEntry( 'Start' ),
+			assistantTextEntry( 'Before' ),
+			steer( 'First' ),
+			steer( 'Second' ),
+			assistantTextEntry( 'After' ),
+		];
+		if ( ! running ) entries.push( turnClosedEntry( 'success' ) );
+		const rows = entriesToTranscriptItems( entries, { running, startedAt: 1 } );
+		expect( rows.map( ( row ) => row.kind ) ).toEqual( [ 'user-text', 'activity' ] );
+		const activity = rows[ 1 ];
+		expect(
+			activity.kind === 'activity' && activity.items.map( ( row ) => 'text' in row && row.text )
+		).toEqual( [ 'Before', 'First', 'Second', 'After' ] );
+	}
+);

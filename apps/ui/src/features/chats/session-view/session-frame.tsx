@@ -64,7 +64,11 @@ export function SessionFrame( {
 
 		updateChromeSize();
 
-		const resizeObserver = new ResizeObserver( updateChromeSize );
+		let frame = 0;
+		const resizeObserver = new ResizeObserver( () => {
+			cancelAnimationFrame( frame );
+			frame = requestAnimationFrame( updateChromeSize );
+		} );
 		if ( headerRef.current ) {
 			resizeObserver.observe( headerRef.current );
 		}
@@ -72,7 +76,10 @@ export function SessionFrame( {
 			resizeObserver.observe( composerRef.current );
 		}
 
-		return () => resizeObserver.disconnect();
+		return () => {
+			cancelAnimationFrame( frame );
+			resizeObserver.disconnect();
+		};
 	}, [] );
 
 	return (
@@ -111,7 +118,7 @@ export function SessionFrame( {
 					</div>
 				</div>
 				{ composer ? (
-					<div ref={ composerRef } className={ styles.composerOuter }>
+					<div data-chat-composer ref={ composerRef } className={ styles.composerOuter }>
 						{ composer }
 					</div>
 				) : null }

@@ -4,19 +4,19 @@
 }
 
 .shape:not( [data-side='user'] )[data-joined-above] {
-	border-start-start-radius: var( --radius-md );
+	border-start-start-radius: var( --radius-lg );
 }
 
 .shape:not( [data-side='user'] )[data-joined-below] {
-	border-end-start-radius: var( --radius-md );
+	border-end-start-radius: var( --radius-lg );
 }
 
 .shape[data-side='user'][data-joined-above] {
-	border-start-end-radius: var( --radius-md );
+	border-start-end-radius: var( --radius-lg );
 }
 
 .shape[data-side='user'][data-joined-below] {
-	border-end-end-radius: var( --radius-md );
+	border-end-end-radius: var( --radius-lg );
 }
 
 .filled {

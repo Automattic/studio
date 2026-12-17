@@ -55,6 +55,19 @@ A provider can also say what the user does before the agent works on one of its 
 
 WordPress Studio checks the host’s `remoteChats` capability before offering direct access; the Desktop app and `studio ui` have it. The SSH form also requires local machine access.
 
+### In the browser
+
+Studio Cloud is live mode with nothing else: `apps/ui` built as a static site (`build:live`), with `apps/live` as its backend in the page. Its host has no local machine, so every site is a WordPress.com site of the account.
+
+- **SSH** is a client compiled to WebAssembly, which reaches the site's server through a WebSocket relay. Each browser has its own key, which never leaves it and which WordPress.com attaches to the site.
+- **The agent** is the browser runtime of `@studio/agent`, in a worker the app's tabs share: a turn outlives the tab that started it and ends with the last one.
+- **Chats** are written in the browser first and synced to the app's service, which is the record. A lease says which browser runs a chat; the others follow it and can't send until it ends.
+- **The preview** frames the site: a small plugin, written over SSH, swaps a one-time token for a session the browser keeps for the app alone.
+- **A link** (`/?prompt=…`) fills the workspace composer. Sending creates a preview and starts its chat. Only a one-time ID travels through sign-in.
+- **The service** sees the user's session, their chats and their settings. The WordPress.com token and the SSH key stay in the browser.
+
+`apps/live/README.md` has the modules.
+
 ### What the per-chat switch left
 
 Gone: `activeEnvironment` and `lastSelectedWpcomSiteId` on session summaries, `setSessionEnvironment` and `reconcileSessionEnvironment` with their IPC handlers and `POST /sessions/:id/environment`, `Connector.setSessionEnvironment`, the composer's Live chip and `/local` command, and the drafts' environment.

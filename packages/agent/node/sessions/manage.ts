@@ -8,6 +8,10 @@ import {
 	type SessionMetadata,
 } from '@studio/common/lib/session-metadata';
 import {
+	getSessionSiteAgent,
+	resolveActiveSiteFromEntries,
+} from '@studio/agent/protocol/sessions/active-site';
+import {
 	hydrateAiSessionSummaryWithPlacement,
 	setAiSessionSitePlacement,
 } from '@studio/agent/node/sessions/placement';
@@ -205,6 +209,24 @@ async function createRemoteAiSession(
 	const placement: SessionPlacement = { kind: 'remote', siteId: id, siteName: name, url };
 	await updateSessionMetadata( created.id, { placement } );
 	return hydrateAiSessionSummary( created, { placement } );
+}
+
+// Switch the model a chat's site agent uses from its next turn. The agent itself stays.
+export async function setSessionSiteAgentModel(
+	rootDirectory: string,
+	sessionId: string,
+	model: string
+): Promise< void > {
+	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
+	const remoteSite = resolveActiveSiteFromEntries( entries )?.remoteSite;
+	const siteAgent = remoteSite && getSessionSiteAgent( entries, remoteSite );
+	if ( ! siteAgent ) {
+		throw new Error( `Session ${ summary.id } has no site agent` );
+	}
+	await appendStudioEntry( rootDirectory, summary.id, 'studio.site_agent', {
+		...siteAgent,
+		model,
+	} );
 }
 
 export { branchSession } from './branch';

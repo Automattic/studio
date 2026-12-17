@@ -479,7 +479,24 @@ describe( 'WordPress Studio settings', () => {
 		);
 	} );
 
-	it( 'enables annotation batching from interface settings', async () => {
+	it( 'stores the default delivery choice separately from permissions', async () => {
+		const { connector } = await setup();
+		const chat = await screen.findByRole( 'group', { name: 'Chat' } );
+		expect(
+			within( chat ).getByRole( 'combobox', { name: 'While the agent is working' } )
+		).toHaveTextContent( 'Queue' );
+		expect(
+			within( chat ).getByRole( 'switch', { name: 'Send annotations together' } )
+		).toBeVisible();
+		await choose( 'While the agent is working', 'Steer' );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+				{ followUpBehavior: 'steer' },
+				undefined
+			)
+		);
+	} );
+	it( 'enables annotation batching from chat settings', async () => {
 		const { connector } = await setup( { preferences: { batchAnnotations: false } } );
 		fireEvent.click( await screen.findByRole( 'switch', { name: 'Send annotations together' } ) );
 		await waitFor( () =>

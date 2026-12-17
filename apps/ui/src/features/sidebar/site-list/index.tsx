@@ -662,7 +662,8 @@ export function SiteList( {
 	);
 	const moreLiveSites = visibleSites.length < matching.length;
 	let listContent: ReactNode;
-	if ( orderedSites.length === 0 && sitesLoading ) {
+	const showSkeleton = localMachine && sitesLoading && ! orderedSites.length;
+	if ( showSkeleton ) {
 		listContent = (
 			<SidebarMenu className={ styles.loadingMenu } aria-hidden="true">
 				{ [ '65%', '48%', '72%', '56%', '62%', '43%' ].map( ( width ) => (
@@ -698,11 +699,7 @@ export function SiteList( {
 	const canCollapseAll = sections && hasSeveralUnfoldedSites( siteRows, chatsBySite, revealed );
 	useProvideCollapseAll( active && canCollapseAll ? collapseAll : undefined );
 
-	if ( ! sections ) {
-		return <div className={ clsx( styles.root, className ) }>{ listContent }</div>;
-	}
-
-	if ( sitesLoading && ! orderedSites.length ) {
+	if ( ! sections || showSkeleton ) {
 		return <div className={ clsx( styles.root, className ) }>{ listContent }</div>;
 	}
 
@@ -779,32 +776,34 @@ export function SiteList( {
 		};
 		return (
 			<>
-				<SiteGroupMenu
-					name={ name }
-					sorts={ sorts }
-					filter={ filter }
-					onFilter={ remoteChats && localMachine ? updateFilter : undefined }
-					onCreate={
-						customSections
-							? () =>
-									setEditor( {
-										afterGroupId: section ? customGroupId( section.id ) : mainGroupId,
-									} )
-							: undefined
-					}
-					onRename={ section ? () => setEditor( { section } ) : undefined }
-					onRemove={
-						section
-							? () => {
-									void saveAsync( {
-										sidebarSectionChange: { type: 'delete', sectionId: section.id },
-									} ).then( ( saved ) => {
-										if ( saved ) setFilter( 'all', section.id );
-									} );
-							  }
-							: undefined
-					}
-				/>
+				{ ( section || siteCount > 0 ) && (
+					<SiteGroupMenu
+						name={ section?.name }
+						sorts={ sorts }
+						filter={ filter }
+						onFilter={ remoteChats && localMachine ? updateFilter : undefined }
+						onCreate={
+							customSections
+								? () =>
+										setEditor( {
+											afterGroupId: section ? customGroupId( section.id ) : mainGroupId,
+										} )
+								: undefined
+						}
+						onRename={ section ? () => setEditor( { section } ) : undefined }
+						onRemove={
+							section
+								? () => {
+										void saveAsync( {
+											sidebarSectionChange: { type: 'delete', sectionId: section.id },
+										} ).then( ( saved ) => {
+											if ( saved ) setFilter( 'all', section.id );
+										} );
+								  }
+								: undefined
+						}
+					/>
+				) }
 				{ ! section && canCollapseAll && (
 					<SidebarIconButton
 						icon={ <CollapseAllIcon /> }

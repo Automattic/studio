@@ -13,3 +13,4 @@ export { pendingComposerDraftSlot } from './pending-draft';
 export { useComposerNotice } from './use-composer-notice';
 export { NoticeTabRow } from './notice-tab';
 export { type ComposerHandle } from './use-composer-handle';
+export { StartComposer, type SitePrompt } from './start-composer';

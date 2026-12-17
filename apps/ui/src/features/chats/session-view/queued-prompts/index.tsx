@@ -1,4 +1,6 @@
 import { displayChatMentions } from '@/lib/chat-mention';
+import { toImageDataUrl } from '@studio/agent/protocol/chat-images';
+import { ImageGallery } from '../conversation/image-gallery';
 import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
 import {
 	AttachmentChip,
@@ -27,10 +29,11 @@ interface QueuedPromptsProps {
 	prompts: QueuedPrompt[];
 	onRemove: ( id: string ) => void;
 	pauseReason: QueuePauseReason | null;
-	waitingForAnswer: boolean;
+	hasPendingDelivery: boolean;
 	busy: boolean;
 	steeringAvailable: boolean;
 	editingId?: string;
+	locked?: boolean;
 	onEdit: ( prompt: QueuedPrompt ) => void;
 	onReorder: ( ids: string[] ) => void;
 	onSend: ( prompt: QueuedPrompt ) => void;
@@ -61,26 +64,19 @@ export function QueuedPrompts( {
 	prompts,
 	onRemove,
 	pauseReason,
-	waitingForAnswer,
+	hasPendingDelivery,
 	busy,
 	steeringAvailable,
 	editingId,
+	locked = false,
 	onEdit,
 	onReorder,
 	onSend,
 	onResume,
 }: QueuedPromptsProps ) {
 	if ( ! prompts.length ) return null;
-	const hasPendingDelivery = prompts.some( ( item ) => item.pendingDelivery );
-	const reorderable = prompts.length > 1 && ! hasPendingDelivery;
-	const status =
-		waitingForAnswer || ! pauseReason
-			? __( 'Queued' )
-			: pauseReason === 'error'
-			? hasPendingDelivery
-				? __( 'Delivery not confirmed' )
-				: __( 'Couldn’t send' )
-			: __( 'These messages won’t send by themselves.' );
+
+	const reorderable = ! locked && prompts.length > 1 && ! hasPendingDelivery;
 	return (
 		<section className={ styles.root } aria-label={ __( 'Queued messages' ) }>
 			<VisuallyHidden role="status">
@@ -89,17 +85,6 @@ export function QueuedPrompts( {
 					prompts.length
 				) }
 			</VisuallyHidden>
-			<NoticeTabRow
-				className={ styles.status }
-				message={ status }
-				role="status"
-				action={
-					onResume && {
-						label: pauseReason === 'error' ? __( 'Retry' ) : __( 'Send now' ),
-						onClick: onResume,
-					}
-				}
-			/>
 			<div className={ styles.scroll }>
 				<ReorderableList
 					items={ prompts }
@@ -118,6 +103,7 @@ export function QueuedPrompts( {
 						return (
 							<li
 								key={ item.id }
+								data-queue-id={ item.id }
 								{ ...itemProps }
 								className={ clsx( styles.item, itemProps.className ) }
 							>
@@ -149,7 +135,18 @@ export function QueuedPrompts( {
 									) }
 
 									<div className={ styles.message }>
-										<AnnotationInlineThumbnails images={ item.images } interactive />
+										{ item.images && item.images.length > 1 ? (
+											<ImageGallery
+												inline
+												images={ item.images.map( ( image ) => ( {
+													name: image.name,
+													label: image.name,
+													src: toImageDataUrl( image.mimeType, image.dataBase64 ),
+												} ) ) }
+											/>
+										) : (
+											<AnnotationInlineThumbnails images={ item.images } interactive />
+										) }
 										<span
 											className={ styles.text }
 											title={ label }
@@ -157,9 +154,24 @@ export function QueuedPrompts( {
 										>
 											{ label }
 										</span>
+										{ item.reply ? (
+											<span
+												className={ styles.reference }
+												title={ getMessagePreview( item.reply.excerpt ) }
+											>
+												<ReplyIcon />
+												{ getMessagePreview( item.reply.excerpt ) }
+											</span>
+										) : null }
 									</div>
 									<div className={ styles.actions }>
-										{ ! item.pendingDelivery &&
+										{ item.pendingDelivery && (
+											<span className={ styles.delivery }>
+												{ pauseReason === 'error' ? __( 'Unconfirmed' ) : __( 'Steering…' ) }
+											</span>
+										) }
+										{ ! locked &&
+										! item.pendingDelivery &&
 										editingId !== item.id &&
 										( ! busy || steeringAvailable ) ? (
 											<Button variant="muted-ghost" onClick={ () => onSend( item ) }>
@@ -172,7 +184,7 @@ export function QueuedPrompts( {
 											label={ __( 'Edit queued message' ) }
 											tooltipLabel={ __( 'Edit' ) }
 											icon={ <PencilIcon /> }
-											disabled={ item.pendingDelivery || editingId === item.id }
+											disabled={ locked || item.pendingDelivery || editingId === item.id }
 											onClick={ () => onEdit( item ) }
 										/>
 
@@ -181,18 +193,12 @@ export function QueuedPrompts( {
 											label={ __( 'Delete queued message' ) }
 											tooltipLabel={ __( 'Delete' ) }
 											icon={ <TrashIcon /> }
-											disabled={ item.pendingDelivery || editingId === item.id }
+											disabled={ locked || item.pendingDelivery || editingId === item.id }
 											onClick={ () => onRemove( item.id ) }
 										/>
 									</div>
 								</div>
 								<div className={ styles.details }>
-									{ item.reply ? (
-										<div className={ styles.reference }>
-											<ReplyIcon />
-											{ getMessagePreview( item.reply.excerpt ) }
-										</div>
-									) : null }
 									{ item.files?.length ? (
 										<div className={ styles.attachments }>
 											{ item.files?.map( ( file ) => (
@@ -210,6 +216,16 @@ export function QueuedPrompts( {
 					} }
 				/>
 			</div>
+			{ onResume && (
+				<NoticeTabRow
+					role="status"
+					message={ __( 'Queue paused' ) }
+					action={ {
+						label: pauseReason === 'error' ? __( 'Retry' ) : __( 'Resume' ),
+						onClick: onResume,
+					} }
+				/>
+			) }
 		</section>
 	);
 }

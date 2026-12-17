@@ -66,5 +66,7 @@ export function groupCommands( commands: PaletteCommand[] ): CommandGroup[] {
 		}
 		group.items.push( item );
 	}
+	const quick = byGroup.get( 'quick' );
+	if ( quick && byGroup.size === 1 ) delete quick.heading;
 	return GROUPS.flatMap( ( id ) => byGroup.get( id ) ?? [] );
 }

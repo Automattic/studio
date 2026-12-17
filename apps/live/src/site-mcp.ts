@@ -1,5 +1,5 @@
 import { wpcomClient } from '@studio/providers/wpcom/browser';
-import { readSetting, writeSettings } from './settings';
+import { readSetting, readSettings, writeSettings } from './settings';
 import { kvGet, kvSet } from './store';
 
 // The sites made here that the agent changes through their own MCP server alone, with no SSH:
@@ -13,8 +13,11 @@ const CLIENT = { name: 'wordpress-studio', version: '1.0.0' };
 // The starter sites whose setup finished: one that stopped partway is set up again before a chat.
 const STARTERS_DONE = 'mcp-starters-done';
 
+// The shared worker keeps the settings it read first: a site the page marked since is read again.
 async function listed( name: string, siteId: number ) {
-	return ( ( await readSetting< number[] >( name ) ) ?? [] ).includes( siteId );
+	const has = ( settings: Record< string, unknown > ) =>
+		( ( settings[ name ] as number[] | undefined ) ?? [] ).includes( siteId );
+	return has( await readSettings() ) || has( await readSettings( { fresh: true } ) );
 }
 
 async function list( name: string, siteId: number ) {

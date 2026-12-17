@@ -6,6 +6,7 @@ import {
 	closePortHolder,
 	findPortHolder,
 	findPortConflict,
+	getConflictPort,
 	getAdminCloseCommand,
 	getPortConflictMessage,
 	parseNetstatListener,
@@ -105,6 +106,27 @@ describe( 'findPortConflict', () => {
 
 	it( 'ignores other errors', async () => {
 		expect( await findPortConflict( 'EACCES: permission denied :::80' ) ).toBe( undefined );
+	} );
+} );
+
+describe( 'getConflictPort', () => {
+	const refusedOnWindows =
+		'Failed to start HTTP proxy server: Server child process "studio-proxy" exited before becoming ready.\n' +
+		'[Proxy] Error starting HTTP server: Error: listen EACCES: permission denied 127.0.0.1:80';
+
+	it( 'reads a port that Windows refuses with EACCES', () => {
+		expect( getConflictPort( refusedOnWindows, 'win32' ) ).toBe( 80 );
+	} );
+
+	it( 'leaves EACCES alone where it means a missing privilege', () => {
+		expect( getConflictPort( refusedOnWindows, 'linux' ) ).toBe( undefined );
+		expect( getConflictPort( refusedOnWindows, 'darwin' ) ).toBe( undefined );
+	} );
+
+	it( 'still reads EADDRINUSE on every platform', () => {
+		const inUse = 'listen EADDRINUSE: address already in use 127.0.0.1:443';
+		expect( getConflictPort( inUse, 'win32' ) ).toBe( 443 );
+		expect( getConflictPort( inUse, 'darwin' ) ).toBe( 443 );
 	} );
 } );
 

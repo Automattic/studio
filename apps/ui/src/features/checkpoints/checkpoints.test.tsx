@@ -8,7 +8,7 @@ import {
 	makeSite,
 	TEST_USER,
 } from '@/test/fake-connector';
-import { assistantTextEntry } from '@/test/session-entries';
+import { assistantTextEntry, turnClosedEntry } from '@/test/session-entries';
 import { renderApp } from '@/test/render';
 import type { Checkpoint, SessionEntry } from '@/data/core';
 import type { FakeConnectorInitialState } from '@/test/fake-connector';
@@ -90,6 +90,27 @@ describe( 'Restore from a response', () => {
 		}
 	} );
 
+	it( 'separates restoring the site from branching the chat', async () => {
+		setup( {
+			sessions: [
+				{
+					summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ),
+					entries: [
+						prompt( 'Add a menu page', savedFor( 'first' ) ),
+						assistantTextEntry( 'Menu added' ),
+						turnClosedEntry( 'success' ),
+					],
+				},
+			],
+			checkpoints,
+		} );
+		fireEvent.click( await screen.findByRole( 'button', MENU ) );
+		const menu = within( await screen.findByRole( 'menu' ) );
+		expect( menu.getByRole( 'menuitem', { name: 'Branch in new chat' } ) ).toBeVisible();
+		expect( menu.getByRole( 'separator' ) ).toBeInTheDocument();
+		expect( menu.getByRole( 'menuitem', { name: 'Restore site…' } ) ).toBeVisible();
+	} );
+
 	it( 'still shows in an archived chat', async () => {
 		setup( {
 			sessions: [
@@ -134,6 +155,9 @@ describe( 'Restore from a response', () => {
 		const [ first ] = await screen.findAllByRole( 'button', MENU );
 
 		fireEvent.click( first );
+		expect(
+			within( await screen.findByRole( 'menu' ) ).queryByRole( 'separator' )
+		).not.toBeInTheDocument();
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Restore site…' } ) );
 		let dialog = await screen.findByRole( 'alertdialog', {
 			name: 'Restore Bakery to before this response?',

@@ -80,8 +80,7 @@ type RenderItem =
 			widgets: StudioChatArtifactWidgetDraft[];
 	  }
 	| { kind: 'progress'; key: string; text: string }
-	| { kind: 'error-marker'; key: string; message: string }
-	| { kind: 'site-unavailable'; key: string };
+	| { kind: 'error-marker'; key: string; message: string };
 
 // A turn’s collapsible activity and elapsed time.
 export interface TurnActivity {
@@ -252,7 +251,6 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 
 	const items: RenderItem[] = [];
 	const branchOrigin = getBranchOrigin( entries );
-	let siteUnavailable = false;
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
 		if ( entry === branchOrigin && branchOrigin.data?.sessionId && branchOrigin.data.entryId ) {
@@ -396,12 +394,6 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 					key: `${ entryIndex }:error`,
 					message: ( data.errorMessage ?? '' ).replace( ANSI_STYLE_SEQUENCE, '' ),
 				} );
-			}
-			if ( data?.siteUnavailable && ! siteUnavailable ) {
-				items.push( { kind: 'site-unavailable', key: `${ entryIndex }:site-unavailable` } );
-			}
-			if ( data?.siteUnavailable || data?.status === 'success' ) {
-				siteUnavailable = !! data.siteUnavailable;
 			}
 			continue;
 		}

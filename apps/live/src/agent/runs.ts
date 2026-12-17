@@ -248,7 +248,6 @@ export class LiveAgentRuns {
 		this.emit( run, { type: 'turn.started', timestamp: nowIso() } );
 		let status: TurnStatus = 'success';
 		let errorMessage: string | undefined;
-		let siteUnavailable = false;
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
@@ -283,27 +282,10 @@ export class LiveAgentRuns {
 						let signingIn = false;
 						const connecting = ( on: boolean ) =>
 							this.emit( run, { type: 'site.connecting', timestamp: nowIso(), connecting: on } );
-						const live = await openSite(
-							signIn.token,
-							{ id: Number( identifier ), url },
-							this.wpCli,
-							() => {
-								signingIn = true;
-								connecting( true );
-							}
-						)
-							.catch( ( error ) => {
-								if ( siteAgent || error?.code !== 'rest_cannot_view' ) {
-									throw error;
-								}
-								return undefined;
-							} )
-							.finally( () => signingIn && connecting( false ) );
-						if ( ! live && siteAgent ) {
-							throw new Error( 'This chat has no site it can work on.' );
-						}
-						siteUnavailable = ! live;
-						return live;
+						return openSite( signIn.token, { id: Number( identifier ), url }, this.wpCli, () => {
+							signingIn = true;
+							connecting( true );
+						} ).finally( () => signingIn && connecting( false ) );
 					},
 				},
 			} );
@@ -380,7 +362,6 @@ export class LiveAgentRuns {
 				.appendCustom( sessionId, 'studio.turn_closed', {
 					status,
 					...( status === 'error' && errorMessage ? { errorMessage } : {} ),
-					...( siteUnavailable ? { siteUnavailable } : {} ),
 				} )
 				.catch( () => undefined );
 			await chats.releaseLease( sessionId );

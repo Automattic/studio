@@ -31,13 +31,9 @@ afterEach( async () => {
 function startTurn(
 	prompt: string,
 	events: string[] = [],
-	onAskUser?: BrowserAgentTurnConfig[ 'onAskUser' ],
-	siteOpens = true
+	onAskUser?: BrowserAgentTurnConfig[ 'onAskUser' ]
 ) {
-	const host = {
-		...createFakeHost( root ),
-		openLiveSite: async () => ( siteOpens ? createDiskLiveSite( root ) : undefined ),
-	};
+	const host = { ...createFakeHost( root ), openLiveSite: async () => createDiskLiveSite( root ) };
 	const config: BrowserAgentTurnConfig = {
 		sessionId: 'chat',
 		prompt,
@@ -161,22 +157,6 @@ it( 'offers the Node runtime’s tools for a live site, minus the ones for sites
 		  "save_skill",
 		]
 	` );
-} );
-
-it( 'still answers when the chat’s site can’t be opened, and works on it again once it can', async () => {
-	const requests: TranscriptContext[] = [];
-	const reply = ( text: string ) => ( context: TranscriptContext ) => {
-		requests.push( context );
-		return fauxAssistantMessage( text );
-	};
-	faux.setResponses( [ reply( 'The site can’t be accessed.' ), reply( 'It’s back.' ) ] );
-
-	expect( await startTurn( 'What happened?', [], undefined, false ).result ).toEqual( {} );
-	expect( JSON.stringify( requests[ 0 ].messages ) ).toContain( "can't access this site" );
-	expect( JSON.stringify( requests[ 0 ].messages ) ).not.toContain( DISK_LIVE_SITE_PATH );
-
-	expect( await startTurn( 'And now?' ).result ).toEqual( {} );
-	expect( JSON.stringify( requests[ 1 ].messages ) ).toContain( DISK_LIVE_SITE_PATH );
 } );
 
 it( 'asks again for a declined action after the user steers the turn', async () => {

@@ -190,7 +190,7 @@ async function runTurn(
 	host: StudioAgentHost,
 	pendingWork: PendingWork,
 	config: BrowserAgentTurnConfig,
-	live: LiveSiteAccess | undefined,
+	live: LiveSiteAccess,
 	onAgent: ( agent: Agent ) => void,
 	isInterrupted: () => boolean
 ): Promise< { failure?: string } > {
@@ -198,10 +198,10 @@ async function runTurn(
 	const visionEnabled = model.input.includes( 'image' );
 	const declinedActions = new Set< string >();
 	const tools = [
-		...bindConversationTools( live ? SITE_TOOL_DEFINITIONS : [], host, {
+		...bindConversationTools( SITE_TOOL_DEFINITIONS, host, {
 			imageGeneration: Boolean( await host.imageGenerator?.() ),
 			visionEnabled,
-			onAskUser: live && config.onAskUser,
+			onAskUser: config.onAskUser,
 			declinedActions,
 			onShowQuestions: config.onShowQuestions,
 			autoMode: config.autoMode,
@@ -209,7 +209,7 @@ async function runTurn(
 			userSkills: config.userSkills,
 			liveSite: live,
 		} ),
-		...( live ? createFileTools( live, host ) : [] ),
+		...createFileTools( live, host ),
 	];
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions: config.userInstructions,
@@ -289,8 +289,7 @@ async function runTurn(
 	const context =
 		buildTurnContext( {
 			activeSite: config.activeSite,
-			liveSite: live && { path: live.path, drafts: live.drafts },
-			siteUnavailable: ! live,
+			liveSite: { path: live.path, drafts: live.drafts },
 		} ) || ( stated ? NO_ACTIVE_SITE : '' );
 	await agent.prompt( [
 		...( context && context !== stated ? [ customMessage( TURN_CONTEXT_TYPE, context ) ] : [] ),
@@ -329,8 +328,7 @@ const pendingWorkBySession = new Map< string, PendingWork >();
  * Studio Code where there is no Node, in a browser: the tools, skills and system prompt of
  * `createAgent`, with pi-agent-core's loop calling the model from the page, on a site the host
  * opens on its server. The app stores the conversation, in the entries the Node runtime writes,
- * and passes it in with each turn. When the host can't open the site, the turn answers without the
- * tools that work on it.
+ * and passes it in with each turn.
  */
 export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 	return {
@@ -341,10 +339,10 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 			let interrupted = false;
 			const run = async () => {
 				const remoteSite = config.activeSite?.remoteSite;
-				if ( ! remoteSite ) {
+				const live = remoteSite ? await host.openLiveSite?.( remoteSite ) : undefined;
+				if ( ! live ) {
 					throw new Error( 'This chat has no site it can work on.' );
 				}
-				const live = await host.openLiveSite?.( remoteSite );
 				try {
 					return await runTurn(
 						host,
@@ -355,7 +353,7 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 						() => interrupted
 					);
 				} finally {
-					await live?.close().catch( () => undefined );
+					await live.close().catch( () => undefined );
 				}
 			};
 			return {

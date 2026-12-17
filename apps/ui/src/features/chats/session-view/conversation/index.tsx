@@ -112,17 +112,6 @@ const TurnErrorMarker = memo( function TurnErrorMarker( { message }: { message: 
 	);
 } );
 
-/** Says that the chat's site can't be reached, under the first turn that found out. */
-function SiteUnavailableMarker() {
-	return (
-		<div className={ styles.marker } role="status">
-			{ __(
-				'WordPress Studio can’t access this site. It may have been deleted, or your access may have changed. You can keep chatting, but WordPress Studio can’t view or change the site.'
-			) }
-		</div>
-	);
-}
-
 // Keeps the previous render's items wherever they are unchanged, so a
 // streaming update re-renders only the rows it touched.
 function useStableItems< T >( value: T ): T {
@@ -325,11 +314,7 @@ export const Conversation = memo( function Conversation( {
 	const progressMessage = getProgressMessage( entries );
 	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
 	let lastAgentIndex = items.length - 1;
-	while (
-		lastAgentIndex >= 0 &&
-		( getSender( items[ lastAgentIndex ] ) !== 'assistant' ||
-			items[ lastAgentIndex ].kind === 'site-unavailable' )
-	) {
+	while ( lastAgentIndex >= 0 && getSender( items[ lastAgentIndex ] ) !== 'assistant' ) {
 		lastAgentIndex--;
 	}
 	const lastAgentItem = items[ lastAgentIndex ];
@@ -473,8 +458,6 @@ export const Conversation = memo( function Conversation( {
 						);
 					case 'error-marker':
 						return <TurnErrorMarker key={ item.key } message={ item.message } />;
-					case 'site-unavailable':
-						return <SiteUnavailableMarker key={ item.key } />;
 				}
 			} );
 		},

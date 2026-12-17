@@ -52,7 +52,8 @@
 
 .marker {
 	min-height: 16px;
-	color: var( --muted-foreground );
+	padding-inline: var( --space-message-inline );
+	color: var( --foreground );
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
 	overflow-wrap: anywhere;
@@ -99,11 +100,12 @@ time.divider {
 
 .marker a {
 	text-decoration: underline;
+	text-decoration-color: color-mix( in oklab, currentColor 30%, transparent );
 	text-underline-offset: 3px;
 }
 
-.marker a:hover {
-	color: var( --foreground );
+.marker a:is( :hover, :focus-visible ) {
+	text-decoration-color: currentColor;
 }
 
 .replyCount {

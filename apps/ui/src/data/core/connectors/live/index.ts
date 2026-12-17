@@ -156,8 +156,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		async getAuthUser() {
 			return readSignIn()?.user ?? null;
 		},
-		async authenticate() {
-			startSignIn();
+		async authenticate( signup ) {
+			startSignIn( signup );
 		},
 		async logout() {
 			await backend.setSignIn( null );
@@ -471,5 +471,48 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		installAppUpdate: async () => {},
 		onAppUpdateStatusChanged: none,
 		onAppUpdateNotAvailable: none,
+	};
+}
+
+// A visitor can use the workspace before signing in. Keep settings in memory and
+// leave the account service and agent worker disconnected.
+export function createGuestConnector( live: Connector ): Connector {
+	const preferences = defaultPreferences();
+	const tour: TourProgress = { step: 'ineligible', whatsNewSeenVersion: WHATS_NEW_VERSION };
+	let instructions = '';
+	let enabled = true;
+	const signIn = async (): Promise< never > => {
+		startSignIn();
+		throw new Error( __( 'Log in to WordPress.com first.' ) );
+	};
+	return {
+		...live,
+		init: undefined,
+		capabilities: { ...live.capabilities, guest: true, globalSkills: false },
+		getAuthUser: async () => null,
+		getStudioAssistantQuota: async () => null,
+		getAiSettings: async () => readAiSettings( null ),
+		listAccountSites: async () => [],
+		getSessions: async () => [],
+		searchMessages: async () => [],
+		getActiveAgentRuns: async () => [],
+		createLiveSite: signIn,
+		getUserPreferences: async () => ( { ...preferences } ),
+		setUserPreferences: async ( change ) => {
+			Object.assign( preferences, change );
+		},
+		getAgentInstructions: async () => instructions,
+		saveAgentInstructions: async ( content ) => {
+			instructions = content;
+		},
+		getAgentInstructionsEnabled: async () => enabled,
+		setAgentInstructionsEnabled: async ( value ) => {
+			enabled = value;
+		},
+		getGlobalSkills: async () => [],
+		getTourProgress: async () => ( { ...tour } ),
+		updateTourProgress: async ( patch ) => {
+			Object.assign( tour, patch );
+		},
 	};
 }

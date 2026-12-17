@@ -134,6 +134,17 @@ export function formatElapsed( totalSeconds: number ) {
 	return sprintf( __( '%ds' ), seconds );
 }
 
+/** The status a chat shows before its first turn can start, such as while its preview site starts. */
+export function StartingActivity( { label }: { label: string } ) {
+	return (
+		<Trace className={ clsx( styles.activity, styles.withHeading ) } role="status">
+			<TraceLine className={ styles.activityHeading }>
+				<TraceTitle className="studio-shimmer">{ label }</TraceTitle>
+			</TraceLine>
+		</Trace>
+	);
+}
+
 export const TurnActivityLine = memo( function TurnActivityLine( {
 	activity: { startedAt, endedAt, status, items },
 	waitingOnUser,

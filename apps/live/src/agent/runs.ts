@@ -186,26 +186,7 @@ export class LiveAgentRuns {
 			steering: [],
 		};
 		this.runs.set( run.runId, run );
-		// The caller subscribes with the run id it gets back, so events start after it has it.
-		setTimeout( () => void this.execute( run, prompt, options ), 0 );
-		return { runId: run.runId };
-	}
-
-	private emit( run: Run, event: AgentEvent ) {
-		this.emitEvent( { runId: run.runId, sessionId: run.sessionId, event } );
-	}
-
-	private async execute(
-		run: Run,
-		prompt: string,
-		options: Omit< StudioAiSessionInputPayload, 'prompt' >
-	) {
-		const { sessionId } = run;
 		const { chats } = this;
-		this.emit( run, { type: 'run.started', timestamp: nowIso() } );
-		this.emit( run, { type: 'turn.started', timestamp: nowIso() } );
-		let status: TurnStatus = 'success';
-		let errorMessage: string | undefined;
 		let leased = false;
 		try {
 			const signIn = this.signIn;
@@ -227,15 +208,6 @@ export class LiveAgentRuns {
 				canUsePaidModels: canUsePaidAiModels( quota, signIn.user.email ),
 				account,
 			} );
-			const selected = resolveActiveSiteFromEntries( chat.entries );
-			const remoteSite = selected?.remoteSite ?? chat.site?.id;
-			const siteAgent = remoteSite ? getSessionSiteAgent( chat.entries, remoteSite ) : undefined;
-			const url = selected?.url ?? chat.site?.url;
-			const activeSite: SiteInfo | undefined =
-				remoteSite && url
-					? { name: selected?.name ?? chat.site!.name, path: '', running: true, remoteSite, url }
-					: undefined;
-
 			await chats.appendCustom( sessionId, 'studio.session_context', { model } );
 			const turnId = options.turnId ?? crypto.randomUUID();
 			await chats.appendCustom( sessionId, 'studio.user_prompt', {
@@ -246,6 +218,45 @@ export class LiveAgentRuns {
 				attachments: buildChatAttachmentSummaries( options.images ?? [], [] ),
 				visualAnnotations: options.visualAnnotations,
 			} );
+
+			// A rejected send restores the composer. Acknowledge only after the prompt is saved,
+			// then let the caller subscribe before the first event.
+			setTimeout( () => void this.execute( run, prompt, options, signIn, chat, model ), 0 );
+			return { runId: run.runId };
+		} catch ( error ) {
+			this.runs.delete( run.runId );
+			if ( leased ) await chats.releaseLease( sessionId );
+			throw error;
+		}
+	}
+
+	private emit( run: Run, event: AgentEvent ) {
+		this.emitEvent( { runId: run.runId, sessionId: run.sessionId, event } );
+	}
+
+	private async execute(
+		run: Run,
+		prompt: string,
+		options: Omit< StudioAiSessionInputPayload, 'prompt' >,
+		signIn: LiveSignIn,
+		chat: NonNullable< Awaited< ReturnType< LiveChats[ 'read' ] > > >,
+		model: AiModelId
+	) {
+		const { sessionId } = run;
+		const { chats } = this;
+		this.emit( run, { type: 'run.started', timestamp: nowIso() } );
+		this.emit( run, { type: 'turn.started', timestamp: nowIso() } );
+		let status: TurnStatus = 'success';
+		let errorMessage: string | undefined;
+		try {
+			const selected = resolveActiveSiteFromEntries( chat.entries );
+			const remoteSite = selected?.remoteSite ?? chat.site?.id;
+			const siteAgent = remoteSite ? getSessionSiteAgent( chat.entries, remoteSite ) : undefined;
+			const url = selected?.url ?? chat.site?.url;
+			const activeSite: SiteInfo | undefined =
+				remoteSite && url
+					? { name: selected?.name ?? chat.site!.name, path: '', running: true, remoteSite, url }
+					: undefined;
 
 			const settings = await readAgentSettings();
 			const userSkills: UserSkill[] = settings.skills.map( ( { name, description } ) => ( {
@@ -353,9 +364,7 @@ export class LiveAgentRuns {
 					...( status === 'error' && errorMessage ? { errorMessage } : {} ),
 				} )
 				.catch( () => undefined );
-			if ( leased ) {
-				await chats.releaseLease( sessionId );
-			}
+			await chats.releaseLease( sessionId );
 			this.emit( run, {
 				type: 'turn.completed',
 				timestamp: nowIso(),

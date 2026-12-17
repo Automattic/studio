@@ -188,6 +188,7 @@ export interface AuthUser {
 // between a native flow and a browser-friendly fallback (instead of branching on
 // "am I in Electron"). The desktop app has them all; `studio ui` has fewer.
 interface ConnectorCapabilities {
+	guest?: boolean;
 	siteActivation?: boolean;
 	messageReplies?: boolean;
 	chatMentions?: boolean;

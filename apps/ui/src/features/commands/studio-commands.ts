@@ -1,6 +1,8 @@
 import type { usePanelCommand } from '@/data/use-panel-command';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
+	AvatarIcon,
+	LoginIcon,
 	SettingsIcon,
 	PlugIcon,
 	PlusIcon,
@@ -121,6 +123,7 @@ export function getAppCommands( {
 	sidebarOpen,
 	panelCommand,
 	settingCommands,
+	guestLogin,
 	openAddSite,
 	openSettings,
 	openSite,
@@ -136,6 +139,7 @@ export function getAppCommands( {
 	sidebarOpen: boolean;
 	panelCommand?: ReturnType< typeof usePanelCommand >;
 	settingCommands: PaletteCommand[];
+	guestLogin?: ( signup: boolean ) => void;
 	openAddSite: () => void;
 	openSettings: () => void;
 	openSite: ( site: SiteDetails, session?: AiSessionSummary ) => void;
@@ -156,15 +160,36 @@ export function getAppCommands( {
 		run: () => openChat( session ),
 	} );
 
+	const newSite: PaletteCommand = {
+		id: 'new-site',
+		group: 'quick',
+		label: __( 'New site…' ),
+		icon: PlusIcon,
+		aliases: [ __( 'Add site' ), __( 'Create site' ) ],
+		run: openAddSite,
+	};
+	if ( guestLogin )
+		return [
+			{
+				id: 'login',
+				group: 'quick',
+				label: __( 'Log in to WordPress.com' ),
+				icon: LoginIcon,
+				aliases: [ __( 'Sign in' ) ],
+				run: () => guestLogin( false ),
+			},
+			{
+				id: 'create-account',
+				group: 'quick',
+				label: __( 'Create a WordPress.com account' ),
+				icon: AvatarIcon,
+				aliases: [ __( 'Sign up' ), __( 'Create account' ) ],
+				run: () => guestLogin( true ),
+			},
+			newSite,
+		];
 	return [
-		{
-			id: 'new-site',
-			group: 'quick',
-			label: __( 'New site…' ),
-			icon: PlusIcon,
-			aliases: [ __( 'Add site' ), __( 'Create site' ) ],
-			run: openAddSite,
-		},
+		newSite,
 		{
 			id: 'settings',
 			group: 'go-to',

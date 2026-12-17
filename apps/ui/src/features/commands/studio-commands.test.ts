@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeSession, makeSite } from '@/test/fake-connector';
-import { matchCommands } from './command-search';
+import { groupCommands, matchCommands } from './command-search';
 import { getSiteCommands } from './site-commands';
 import {
 	getAppCommands,
@@ -27,6 +27,18 @@ const appCommands = ( overrides: Partial< Parameters< typeof getAppCommands >[ 0
 		openFeedback: vi.fn(),
 		...overrides,
 	} );
+
+it( 'only offers account access and site creation to guests', () => {
+	const guestLogin = vi.fn();
+	const openAddSite = vi.fn();
+	const commands = appCommands( { guestLogin, openAddSite } );
+	expect( commands.map( ( { id } ) => id ) ).toEqual( [ 'login', 'create-account', 'new-site' ] );
+	expect( matchCommands( commands, 'sign up' ) ).toHaveLength( 1 );
+	commands.forEach( ( command ) => command.run() );
+	expect( guestLogin.mock.calls ).toEqual( [ [ false ], [ true ] ] );
+	expect( groupCommands( commands )[ 0 ].heading ).toBeUndefined();
+	expect( openAddSite ).toHaveBeenCalledOnce();
+} );
 
 const studioSettings = ( signedIn = true ) =>
 	getSettingCommands( { scope: 'studio', signedIn, toggles: {}, openSettings: vi.fn() } );

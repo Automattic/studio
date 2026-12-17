@@ -1,5 +1,6 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { findAiModel } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
 import {
 	getEffectiveSessionProvider,
@@ -17,6 +18,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { toComposerSendAttachments } from '@/data/use-composer-attachments';
 import { useConnectLiveSite } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
@@ -64,11 +66,13 @@ import {
 import {
 	Composer,
 	ComposerSkeleton,
+	pendingComposerDraftSlot,
 	useComposerNotice,
 	type ComposerHandle,
 } from '@/features/composer';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
+import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
@@ -443,6 +447,52 @@ function SessionViewContent( {
 		! isQuotaLoading &&
 		! notice &&
 		! isOutOfCredits;
+	useEffect( () => {
+		const request = pendingPreviewChat.getSnapshot();
+		if (
+			! request ||
+			sessionId ||
+			request.siteId !== ownerSite?.id ||
+			isQuotaLoading ||
+			! aiSettings ||
+			! authUser
+		) {
+			return;
+		}
+		pendingPreviewChat.clear( request );
+		const restore = () =>
+			pendingComposerDraftSlot.set( {
+				draftKey,
+				text: request.prompt,
+				attachments: request.attachments,
+			} );
+		const hasImages = request.attachments?.some( ( item ) => item.kind === 'image' );
+		if (
+			! isChatReady ||
+			composerBusy ||
+			siteAgent ||
+			( hasImages && findAiModel( currentModel )?.model.supportsImages === false )
+		) {
+			restore();
+			return;
+		}
+		void sendMessage(
+			request.prompt,
+			toComposerSendAttachments( request.attachments ?? [] )
+		).catch( restore );
+	}, [
+		sessionId,
+		ownerSite,
+		aiSettings,
+		authUser,
+		isQuotaLoading,
+		draftKey,
+		isChatReady,
+		composerBusy,
+		currentModel,
+		siteAgent,
+		sendMessage,
+	] );
 	const sendingQuestionReplies = useRef( new Set< string >() );
 	const replyToMessage = useCallback(
 		( entryId: string, text: string ) => {

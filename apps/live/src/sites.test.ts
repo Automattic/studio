@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creationError, mergeSites } from './sites';
+import { creationError, mergeSites, PreviewCreationRefused } from './sites';
 import type { PreviewSite } from '@studio/providers';
 import type { SyncSite } from '@studio/providers/wpcom/browser';
 
@@ -40,6 +40,7 @@ describe( 'creationError', () => {
 		const refused = new Error( 'Failed to create preview site', {
 			cause: { error: 'preview_site_rate_limited', message: 'Too many preview sites.' },
 		} );
+		expect( creationError( refused ) ).toBeInstanceOf( PreviewCreationRefused );
 		expect( creationError( refused ) ).toHaveProperty(
 			'message',
 			expect.stringContaining( 'in an hour' )

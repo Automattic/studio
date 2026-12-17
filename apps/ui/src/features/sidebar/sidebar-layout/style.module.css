@@ -27,10 +27,12 @@
 
 .appIcon {
 	position: absolute;
-	inset-inline-start: var( --space-3_5 );
-	inset-block-start: calc( ( var( --band-height ) - var( --space-7 ) ) / 2 );
-	width: var( --space-7 );
-	height: var( --space-7 );
+	inset-inline-start: var( --band-inset );
+	inset-block-start: var( --band-inset );
+	box-sizing: border-box;
+	width: var( --control-size );
+	height: var( --control-size );
+	padding: calc( ( var( --control-size ) - var( --space-5 ) ) / 2 );
 	z-index: calc( var( --z-sidebar ) + 1 );
 	pointer-events: none;
 }
@@ -40,7 +42,7 @@
 }
 
 .appIcon ~ .sidebarCollapsed + .main [data-sidebar-header-slot] {
-	padding-inline-start: calc( var( --control-size ) + var( --band-inset ) );
+	padding-inline-start: calc( var( --control-size ) + var( --band-gap ) );
 }
 
 .windowDragStrip {

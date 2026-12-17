@@ -3,6 +3,8 @@ import { useOffline } from '@studio/ds/hooks';
 import { getProviderSites, parseRemoteSite } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useState } from 'react';
+import { useConnector } from '@/data/core';
+import { describePreviewExpiry } from '@/data/live-preview';
 import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
 import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
@@ -18,8 +20,13 @@ import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
 export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
+	const connector = useConnector();
 	const [ open, setOpen ] = useState( false );
 	const { provider, identifier } = parseRemoteSite( site.id );
+	// A site that isn't launched yet.
+	const preview = site.liveRemote?.site.preview;
+	const launchUrl = preview && ! preview.expired ? preview.launchUrl : undefined;
+	const expiry = preview && describePreviewExpiry( preview );
 	const account = useAccountSites( provider, { enabled: open } );
 	const remote = account.data?.find( ( item ) => String( item.id ) === identifier );
 	const managesVisibility = !! (
@@ -32,7 +39,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 	const hostedSite = remote && { ...remote, url };
 	const environment = getEnvironmentLabel( site.liveRemote?.site );
 	const triggerLabel = environment ?? __( 'Live site status' );
-	const title = environment ?? __( 'Live site' );
+	const title = preview ? __( 'Not launched yet' ) : environment ?? __( 'Live site' );
 	return (
 		<Popover.Root open={ open } onOpenChange={ setOpen }>
 			<SiteDeliveryTrigger
@@ -42,7 +49,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 						<span className={ styles.liveDot }>
 							<NotificationDot position="inline" tone="current" size="md" />
 						</span>
-						{ environment ?? __( 'Live' ) }
+						{ preview ? expiry ?? __( 'Not launched' ) : environment ?? __( 'Live' ) }
 					</Button>
 				}
 			/>
@@ -73,8 +80,19 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 							<HostedSiteRows provider={ provider } site={ hostedSite } disabled={ offline } />
 						) }
 					</div>
+					{ launchUrl && (
+						<Button variant="accent" onClick={ () => void connector.openExternalUrl( launchUrl ) }>
+							{ __( 'Launch site' ) }
+						</Button>
+					) }
 					<p className={ styles.footerNote }>
-						{ environment
+						{ preview
+							? preview.expired
+								? __( 'WordPress.com no longer keeps this site. Its chats stay readable.' )
+								: __(
+										'The site is private, and WordPress.com keeps it for a limited time. Launch it to keep it and choose its address.'
+								  )
+							: environment
 							? __( 'Changes go to this site right away.' )
 							: __( 'Changes go to the live site right away.' ) }
 					</p>

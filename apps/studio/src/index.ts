@@ -59,6 +59,7 @@ import {
 import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
+import { canAnnotateWebview } from 'src/lib/preview-browser';
 import { forwardPreviewShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
@@ -109,29 +110,97 @@ function openSitePreviewPopupUrl( contents: WebContents, url: string ) {
 // Scripts like the block editor's Preview open a blank window and point it at
 // the real URL later, so those get a hidden window that is followed instead.
 function handleSitePreviewPopups( contents: WebContents ) {
-	const openLinkInTab = ( url: string ) => {
+	const sendPreviewAction = (
+		request:
+			| { action: 'open-link' | 'attach-image'; url: string }
+			| { action: 'annotate'; x: number; y: number }
+	) => {
 		if ( contents.isDestroyed() ) return false;
 		const host = contents.hostWebContents;
 		if ( host && ! host.isDestroyed() ) {
-			host.send( 'preview-open-link', { guestId: contents.id, url } );
+			host.send( 'preview-action', { guestId: contents.id, ...request } );
 			return true;
 		}
 		return false;
 	};
-	contents.on( 'context-menu', ( _event, { linkURL } ) => {
-		const url = parseWebUrl( linkURL );
-		if ( ! url ) return;
-		Menu.buildFromTemplate( [
-			isOtherSiteThanPreview( contents, url )
-				? {
-						label: __( 'Open link in browser' ),
-						click: () => void shell.openExternal( url ).catch( () => undefined ),
-				  }
-				: { label: __( 'Open link in new tab' ), click: () => openLinkInTab( url ) },
-			{ type: 'separator' },
-			{ label: __( 'Copy link' ), click: () => clipboard.writeText( url ) },
-		] ).popup();
-	} );
+	contents.on(
+		'context-menu',
+		(
+			_event,
+			{ linkURL, mediaType, srcURL, x, y, isEditable, editFlags, selectionText, hasImageContents }
+		) => {
+			const items: Electron.MenuItemConstructorOptions[] = [];
+			const group = ( ...actions: Electron.MenuItemConstructorOptions[] ) => {
+				if ( items.length ) items.push( { type: 'separator' } );
+				items.push( ...actions );
+			};
+			const image = mediaType === 'image' && /^(https?:\/\/|data:image\/)/i.test( srcURL );
+			const url = parseWebUrl( linkURL );
+			if ( canAnnotateWebview( contents ) )
+				items.push( {
+					label: __( 'Annotate' ),
+					click: () => sendPreviewAction( { action: 'annotate', x, y } ),
+				} );
+			if ( image )
+				group(
+					{
+						label: __( 'Attach image to chat' ),
+						click: () => sendPreviewAction( { action: 'attach-image', url: srcURL } ),
+					},
+					{ label: __( 'Save image as…' ), click: () => contents.downloadURL( srcURL ) },
+					{
+						label: __( 'Copy image' ),
+						enabled: hasImageContents,
+						click: () => contents.copyImageAt( x, y ),
+					}
+				);
+			if ( isEditable ) {
+				group(
+					{ label: __( 'Undo' ), enabled: editFlags.canUndo, click: () => contents.undo() },
+					{ label: __( 'Redo' ), enabled: editFlags.canRedo, click: () => contents.redo() }
+				);
+				group(
+					{ label: __( 'Cut' ), enabled: editFlags.canCut, click: () => contents.cut() },
+					{ label: __( 'Copy' ), enabled: editFlags.canCopy, click: () => contents.copy() },
+					{ label: __( 'Paste' ), enabled: editFlags.canPaste, click: () => contents.paste() },
+					{
+						label: __( 'Select all' ),
+						enabled: editFlags.canSelectAll,
+						click: () => contents.selectAll(),
+					}
+				);
+			} else if ( selectionText ) group( { label: __( 'Copy' ), click: () => contents.copy() } );
+			if ( url )
+				group(
+					isOtherSiteThanPreview( contents, url )
+						? {
+								label: __( 'Open link in browser' ),
+								click: () => void shell.openExternal( url ).catch( () => undefined ),
+						  }
+						: {
+								label: __( 'Open link in new tab' ),
+								click: () => sendPreviewAction( { action: 'open-link', url } ),
+						  },
+					{ label: __( 'Copy link' ), click: () => clipboard.writeText( url ) }
+				);
+			if ( ! image && ! url && ! selectionText && ! isEditable )
+				group(
+					{
+						label: __( 'Back' ),
+						enabled: contents.navigationHistory.canGoBack(),
+						click: () => contents.navigationHistory.goBack(),
+					},
+					{
+						label: __( 'Forward' ),
+						enabled: contents.navigationHistory.canGoForward(),
+						click: () => contents.navigationHistory.goForward(),
+					},
+					{ label: __( 'Reload' ), click: () => contents.reload() }
+				);
+			group( { label: __( 'Inspect' ), click: () => contents.inspectElement( x, y ) } );
+			Menu.buildFromTemplate( items ).popup();
+		}
+	);
 	contents.setWindowOpenHandler( ( details ) => {
 		const url = parseWebUrl( details.url );
 		if ( url ) {
@@ -139,7 +208,7 @@ function handleSitePreviewPopups( contents: WebContents ) {
 				details.disposition === 'background-tab' &&
 				! details.postBody &&
 				! isOtherSiteThanPreview( contents, url ) &&
-				openLinkInTab( url )
+				sendPreviewAction( { action: 'open-link', url } )
 			)
 				return { action: 'deny' };
 			openSitePreviewPopupUrl( contents, url );

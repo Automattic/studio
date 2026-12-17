@@ -51,7 +51,7 @@
 		"apps/ui": {
 			"entry": [
 				"src/main.local.tsx",
-				"src/features/cloud/index.ts",
+				"src/main.live.tsx",
 				"src/dev/{chat,animation,annotate-tip,update-preview,email-preview,sidebar-preview,chat-replies,chat-branching,chat-queue,tour,free-credit-grant}.tsx"
 			],
 			"project": "src/**/*.{ts,tsx}"
@@ -59,6 +59,10 @@
 		"apps/mcp-ui": {
 			"entry": [ "src/design-picker/main.ts" ],
 			"project": "src/**/*.{ts,tsx}"
+		},
+		"apps/live": {
+			"entry": [ "src/worker.ts" ],
+			"project": "{src,scripts}/**/*.ts"
 		},
 		"apps/local": {
 			"entry": [ "src/index.ts" ],

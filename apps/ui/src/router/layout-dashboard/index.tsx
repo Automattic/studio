@@ -441,7 +441,7 @@ function DashboardLayout() {
 		[ hasProvider, navigate, sessionId, sessionSite?.id, setChatHidden ]
 	);
 
-	const attachScreenshot = ( siteId: string, file: File ) => {
+	const attachPreviewImage = ( siteId: string, file: File | string ) => {
 		const pending = pendingComposerFilesSlot.getSnapshot();
 		pendingComposerFilesSlot.set( {
 			siteId,
@@ -463,7 +463,7 @@ function DashboardLayout() {
 				reloadNonce={ preview.reloadNonce }
 				onSendAnnotations={ sendAnnotations }
 				onStartAnnotating={ startAnnotating }
-				onAttachScreenshot={ attachScreenshot }
+				onAttachPreviewImage={ attachPreviewImage }
 				onPathChange={ preview.updatePath }
 				collapsed={ collapsed || ! panelExpanded }
 			/>

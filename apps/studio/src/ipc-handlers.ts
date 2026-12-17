@@ -1775,6 +1775,7 @@ export async function goToWebviewNavigationHistoryEntry(
 export { showTextContextMenu } from 'src/text-context-menu';
 
 export {
+	setWebviewAnnotationEnabled,
 	openWebviewDevTools,
 	setWebviewColorScheme,
 	clearWebviewBrowsingData,

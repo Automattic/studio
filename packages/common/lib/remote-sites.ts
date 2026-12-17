@@ -15,7 +15,9 @@ import type { ProviderSites, SitesProviderId } from '@studio/providers';
 // account, such as SSH, lists only the sites the user keeps and leaves it out.
 export type AccountSite< Id extends SitesProviderId = SitesProviderId > = ProviderSites[ Id ] & {
 	inSidebar?: boolean;
-	preview?: { expiresAt?: number; expired: boolean };
+	// A site that isn't launched yet, which its provider keeps until `expiresAt`: where the owner
+	// launches it, and its address with the code that shows it to a visitor.
+	preview?: { expiresAt?: number; expired: boolean; launchUrl?: string; shareUrl?: string };
 };
 
 export interface SyncTimes {

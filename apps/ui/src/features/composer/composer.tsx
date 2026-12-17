@@ -404,13 +404,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const account = aiSettings?.accounts[ sessionProvider ];
-	const supportsImages = ! siteAgent
-		? (
-				getAiModels( sessionProvider, account?.connected ? account : undefined ).find(
-					( { id } ) => id === model
-				) ?? findAiModel( model )?.model
-		  )?.supportsImages
-		: undefined;
+	// Before sign-in the account's model is still unknown.
+	const supportsImages =
+		! siteAgent && account?.connected
+			? (
+					getAiModels( sessionProvider, account ).find( ( { id } ) => id === model ) ??
+					findAiModel( model )?.model
+			  )?.supportsImages
+			: undefined;
 	const currentValidationError =
 		validationError?.value === value &&
 		validationError.model === model &&

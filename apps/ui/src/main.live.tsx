@@ -3,10 +3,18 @@ import '@studio/ds/theme/base.css';
 import '@/index.css';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { applyTheme, resolveColorScheme } from '@studio/ds/theme';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRouter,
+	RouterProvider,
+} from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app';
+import { AppProviders } from '@/app/app-providers';
 import { applyUserPreferences } from '@/app/apply-user-preferences';
 import { onCaughtError, setupBrowserErrorReporting } from '@/app/error-reporting';
 import {
@@ -23,6 +31,7 @@ import { createLiveConnector } from '@/data/core/connectors/live';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { pendingPreviewChat, PreviewStart } from '@/features/chats';
 import { CloudSignIn, PromptPage, StartPage, StartSiteContext } from '@/features/cloud';
+import { SettingsDialog } from '@/features/settings';
 import type { SitePrompt } from '@/features/composer';
 import { hasLiveSession, PreviewCreationRefused, startSignIn } from '@studio/live';
 
@@ -57,10 +66,11 @@ async function bootstrap() {
 	}
 
 	if ( request ) {
+		if ( signedIn ) await initialize();
 		if ( request.approval === 'resumed' && signedIn ) {
 			await startPreview( request );
 		} else {
-			showStart( request );
+			showStart( request, signedIn );
 		}
 		return;
 	}
@@ -78,16 +88,36 @@ async function initializeConnector() {
 	await Promise.all( [ applyUserPreferences( connector ), persistPromise ] );
 }
 
-function showStart( request: PreviewRequest, error?: string ) {
+function showStart( request: PreviewRequest, signedIn: boolean, error?: string ) {
+	// Keep settings navigation in the composer separate from the shareable prompt URL.
+	const router = createRouter( {
+		history: createMemoryHistory( { initialEntries: [ '/' ] } ),
+		routeTree: createRootRoute( {
+			component: () => (
+				<>
+					<StartPage
+						initial={ request }
+						error={ error }
+						onSend={ ( draft ) =>
+							void startPreview( { ...draft, name: request.name, approval: 'required' } )
+						}
+					/>
+					{ signedIn && <SettingsDialog /> }
+				</>
+			),
+		} ),
+	} );
+	const page = <RouterProvider router={ router } />;
+	if ( signedIn ) {
+		root.render( <AppProviders connector={ connector }>{ page }</AppProviders> );
+		return;
+	}
+	// Before login there is no workspace. Don't read cached account data or start the worker.
+	const guest = { ...connector, capabilities: { ...connector.capabilities, globalSkills: false } };
+	const guestQueries = new QueryClient( { defaultOptions: { queries: { enabled: false } } } );
 	root.render(
-		<ConnectorProvider connector={ connector }>
-			<StartPage
-				initial={ request }
-				error={ error }
-				onSend={ ( draft ) =>
-					void startPreview( { ...draft, name: request.name, approval: 'required' } )
-				}
-			/>
+		<ConnectorProvider connector={ guest }>
+			<QueryClientProvider client={ guestQueries }>{ page }</QueryClientProvider>
 		</ConnectorProvider>
 	);
 }
@@ -115,6 +145,7 @@ async function startPreview( request: PreviewRequest ) {
 			} catch {
 				showStart(
 					request,
+					false,
 					request.attachments?.length
 						? __(
 								'Your browser couldn’t save this draft for sign-in. Remove images and try again.'

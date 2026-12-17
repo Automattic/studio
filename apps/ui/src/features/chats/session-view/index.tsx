@@ -1,5 +1,6 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { findAiModel } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
 import {
 	getEffectiveSessionProvider,
@@ -445,7 +446,13 @@ function SessionViewContent( {
 				text: request.prompt,
 				attachments: request.attachments,
 			} );
-		if ( ! isChatReady || composerBusy || siteAgent ) {
+		const hasImages = request.attachments?.some( ( item ) => item.kind === 'image' );
+		if (
+			! isChatReady ||
+			composerBusy ||
+			siteAgent ||
+			( hasImages && findAiModel( currentModel )?.model.supportsImages === false )
+		) {
 			restore();
 			return;
 		}
@@ -462,6 +469,7 @@ function SessionViewContent( {
 		draftKey,
 		isChatReady,
 		composerBusy,
+		currentModel,
 		siteAgent,
 		sendMessage,
 	] );

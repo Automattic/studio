@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { fetchLiveSite } from '@/data/queries/use-live-sites';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
+import { siteChatDraftKey } from '@/data/queries/use-site-chat-draft';
 import { pendingPreviewChat } from '@/features/chats';
 import type { SitePrompt } from '@/features/composer';
 import type { Connector } from '@/data/core';
@@ -80,10 +81,11 @@ export async function readPreviewRequest(): Promise< PreviewRequest | undefined 
 		if ( request && request.id === resume ) {
 			sessionStorage.removeItem( storageKey );
 			if ( request.expires > Date.now() ) {
-				const { name, prompt, attachments, expires } = request;
-				if ( ! navigator.locks ) return { name, prompt, attachments, approval: 'required' };
+				const { name, prompt, attachments, model, thinking, expires } = request;
+				if ( ! navigator.locks )
+					return { name, prompt, attachments, model, thinking, approval: 'required' };
 				if ( await claimApproval( resume, expires ) ) {
-					return { name, prompt, attachments, approval: 'resumed' };
+					return { name, prompt, attachments, model, thinking, approval: 'resumed' };
 				}
 			}
 		}
@@ -111,6 +113,8 @@ export function rememberPreviewRequest( request: PreviewRequest ) {
 			name: request.name,
 			prompt: request.prompt,
 			attachments: request.attachments,
+			model: request.model,
+			thinking: request.thinking,
 			expires: Date.now() + 15 * 60 * 1000,
 		} )
 	);
@@ -139,6 +143,12 @@ export async function openPreviewChat(
 		return false;
 	}
 	history.replaceState( null, '', '/sites/' + encodeURIComponent( siteId ) + '/new' );
+	if ( draft.model || draft.thinking ) {
+		queryClient.setQueryData( siteChatDraftKey( siteId ), {
+			model: draft.model,
+			thinking: draft.thinking,
+		} );
+	}
 	pendingPreviewChat.set( { siteId, prompt: draft.prompt, attachments: draft.attachments } );
 	return true;
 }

@@ -1,3 +1,4 @@
+import { studioAssistantQuotaSchema } from '@studio/common/lib/studio-assistant-quota';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -35,12 +36,14 @@ describe( 'Live preview links', () => {
 		const { connector } = renderWithProviders(
 			<StartPage initial={ { prompt: 'Build a shop' } } onSend={ send } />
 		);
-		const input = await screen.findByRole( 'combobox', { name: 'Describe your site' } );
+		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		expect( composerText( input ) ).toBe( 'Build a shop' );
-		const button = screen.getByRole( 'button', { name: 'Create site and send message' } );
+		expect( input ).toHaveAttribute( 'aria-placeholder', 'Work with WordPress Studio' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		expect( await screen.findByText( 'Add files' ) ).toBeVisible();
+		fireEvent.keyDown( input, { key: 'Escape' } );
+		const button = screen.getByRole( 'button', { name: 'Send message' } );
 		setComposerText( input, '  ' );
-		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
-		setComposerText( input, 'a'.repeat( 4001 ) );
 		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
 		setComposerText( input, '  Build a bakery  ' );
 		fireEvent.keyDown( input, { key: 'Enter', shiftKey: true } );
@@ -63,11 +66,11 @@ describe( 'Live preview links', () => {
 				/>
 			</StartSiteContext.Provider>
 		);
-		const input = await screen.findByRole( 'combobox', { name: 'Describe your site' } );
+		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		expect( composerText( input ) ).toBe( '' );
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 		setComposerText( input, 'A store' );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Create site and send message' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		expect( send ).toHaveBeenCalledExactlyOnceWith( { prompt: 'A store', attachments: [] } );
 	} );
 
@@ -208,8 +211,27 @@ describe( 'Live preview links', () => {
 		}
 	);
 
-	it( 'creates one preview and sends the prompt as its first message', async () => {
+	it( 'keeps images in the draft when the model available after sign-in only accepts text', async () => {
 		const { connector, queryClient } = setupPreview();
+		await openPreviewChat( connector, queryClient, 'wpcom:7', {
+			prompt: 'Use this logo',
+			attachments: [ image ],
+		} );
+		renderApp( { connector, queryClient, path: location.pathname } );
+		expect( await screen.findByRole( 'button', { name: 'Preview logo.png' } ) ).toBeVisible();
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+	} );
+
+	it( 'creates one preview and sends the prompt using the selected model', async () => {
+		const { connector, queryClient } = setupPreview();
+		connector.getStudioAssistantQuota.mockResolvedValue(
+			studioAssistantQuotaSchema.parse( {
+				cost_cap: 1000,
+				cost_usage: 0,
+				purchased_remaining: 500,
+				has_payment_method: true,
+			} )
+		);
 		const siteId = await createPromptPreview( connector, {
 			name: 'Lather',
 			prompt: 'Build a store',
@@ -219,6 +241,7 @@ describe( 'Live preview links', () => {
 		expect( connector.createSite ).not.toHaveBeenCalled();
 		await openPreviewChat( connector, queryClient, siteId, {
 			prompt: 'Build a store',
+			model: 'strong',
 			attachments: [ image ],
 		} );
 		const view = renderApp( { connector, queryClient, path: location.pathname } );
@@ -228,6 +251,11 @@ describe( 'Live preview links', () => {
 		expect( connector.createSession ).toHaveBeenCalledWith(
 			undefined,
 			expect.objectContaining( { id: 'wpcom:7' } )
+		);
+		expect( connector.setSessionProvider ).toHaveBeenCalledWith(
+			expect.any( String ),
+			'wpcom',
+			'strong'
 		);
 		expect( connector.continueSession.mock.calls[ 0 ][ 1 ] ).toBe( 'Build a store' );
 		expect( connector.continueSession.mock.calls[ 0 ][ 2 ] ).toMatchObject( {

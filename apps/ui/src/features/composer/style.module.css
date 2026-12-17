@@ -358,7 +358,7 @@ span.agentIcon {
 	justify-content: safe center;
 	gap: var( --space-6 );
 	width: 100%;
-	max-width: 700px;
+	max-width: calc( 644px + 2 * var( --space-5 ) );
 	min-height: 0;
 	margin-inline: auto;
 	padding: var( --space-5 );
@@ -367,15 +367,7 @@ span.agentIcon {
 
 .startTitle {
 	margin: 0;
-	font-size: clamp( calc( var( --text-base ) * 1.5 ), 4vw, calc( var( --text-base ) * 2 ) );
-	font-weight: var( --font-weight-semibold );
-	letter-spacing: -0.03em;
-	line-height: 1.2;
+	font-size: var( --text-xl );
+	font-weight: var( --font-weight-medium );
 	text-align: center;
-	text-wrap: balance;
-}
-
-.startError {
-	margin-top: var( --space-2 );
-	color: var( --destructive );
 }

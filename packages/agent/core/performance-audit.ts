@@ -1,251 +1,289 @@
-/**
- * Frontend performance audit module for WordPress sites.
- *
- * Uses the host's browser to measure Core Web Vitals and page
- * composition metrics via the native Performance API and PerformanceObserver.
- */
-
 import { sitePageUrl } from '@studio/agent/core/page-urls';
-import { pageBrowser, type PageSignIn } from '@studio/agent/core/pages';
+import {
+	pageBrowser,
+	pageBrowserCheck,
+	pageStatus,
+	type PageSignIn,
+} from '@studio/agent/core/pages';
+import { VIEWPORTS } from '@studio/agent/core/tools/screenshot-helpers';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-interface AssetBreakdown {
-	count: number;
-	totalBytes: number;
-	urls: string[];
+interface Shift {
+	time: number;
+	value: number;
+	elements: string[];
 }
 
-interface AuditMetrics {
-	// Core Web Vitals timing (milliseconds)
-	ttfb: number;
-	fcp: number;
-	lcp: number;
+interface Paints {
+	fcp: number | null;
+	lcp: number | null;
+	lcpElement?: {
+		selector?: string;
+		url?: string;
+		loading?: string;
+		fetchPriority?: string;
+	};
+	shifts: Shift[] | null;
+}
 
-	// Layout stability (unitless score)
-	cls: number;
+type AuditWindow = Window & { __auditMetrics?: Paints };
 
-	// Page composition
-	domElements: number;
-	totalRequests: number;
-	pageWeightBytes: number;
+// These two functions run in the page. Keep them independent of module scope.
+function observerSetupScript() {
+	const supported = window.PerformanceObserver?.supportedEntryTypes ?? [];
+	const audit: Paints = {
+		lcp: null,
+		fcp: null,
+		shifts: supported.includes( 'layout-shift' ) ? [] : null,
+	};
+	( window as AuditWindow ).__auditMetrics = audit;
+	performance.setResourceTimingBufferSize( 2000 );
 
-	// Asset breakdown
-	scripts: AssetBreakdown;
-	stylesheets: AssetBreakdown;
-	images: { count: number; totalBytes: number };
-	fonts: { count: number; totalBytes: number };
+	function selector( node: Node | null ) {
+		if ( ! ( node instanceof Element ) ) {
+			return '';
+		}
+		if ( node.id ) {
+			return '#' + CSS.escape( node.id );
+		}
+		return (
+			node.localName +
+			Array.from( node.classList )
+				.slice( 0, 3 )
+				.map( ( name ) => '.' + CSS.escape( name ) )
+				.join( '' )
+		);
+	}
+
+	if ( supported.includes( 'largest-contentful-paint' ) ) {
+		new PerformanceObserver( ( list ) => {
+			for ( const item of list.getEntries() ) {
+				const entry = item as PerformanceEntry & { element: Element | null; url: string };
+				const image = entry.element instanceof HTMLImageElement ? entry.element : undefined;
+				const url = entry.url || image?.currentSrc;
+				audit.lcp = Math.round( entry.startTime );
+				audit.lcpElement = {
+					selector: selector( entry.element ) || undefined,
+					url: url && /^https?:/.test( url ) ? url.split( /[?#]/ )[ 0 ] : undefined,
+					loading: image?.loading,
+					fetchPriority: image?.fetchPriority,
+				};
+			}
+		} ).observe( { type: 'largest-contentful-paint', buffered: true } );
+	}
+	if ( audit.shifts ) {
+		new PerformanceObserver( ( list ) => {
+			for ( const item of list.getEntries() ) {
+				const entry = item as PerformanceEntry & {
+					hadRecentInput: boolean;
+					value: number;
+					sources?: { node: Node | null }[];
+				};
+				if ( ! entry.hadRecentInput ) {
+					audit.shifts?.push( {
+						time: entry.startTime,
+						value: entry.value,
+						elements: ( entry.sources ?? [] )
+							.map( ( source ) => selector( source.node ) )
+							.filter( Boolean ),
+					} );
+				}
+			}
+		} ).observe( { type: 'layout-shift', buffered: true } );
+	}
+	if ( supported.includes( 'paint' ) ) {
+		new PerformanceObserver( ( list ) => {
+			for ( const entry of list.getEntriesByName( 'first-contentful-paint' ) ) {
+				audit.fcp = Math.round( entry.startTime );
+			}
+		} ).observe( { type: 'paint', buffered: true } );
+	}
+}
+
+function collectMetricsScript() {
+	const audit = ( window as AuditWindow ).__auditMetrics;
+	const nav = performance.getEntriesByType( 'navigation' )[ 0 ] as
+		| PerformanceNavigationTiming
+		| undefined;
+	const links = new Map(
+		Array.from(
+			document.querySelectorAll< HTMLLinkElement >( 'link[href]' ),
+			( link ) => [ link.href, link.relList.contains( 'stylesheet' ) ? 'style' : link.as ] as const
+		)
+	);
+	const resources = (
+		performance.getEntriesByType( 'resource' ) as PerformanceResourceTiming[]
+	 ).map( ( res ) => ( {
+		url: res.name,
+		initiator: links.get( res.name ) || res.initiatorType,
+		bytes: res.transferSize || res.encodedBodySize || 0,
+		durationMs: Math.round( res.duration ),
+		blocking: ( res as PerformanceResourceTiming & { renderBlockingStatus?: string } )
+			.renderBlockingStatus,
+	} ) );
+	return {
+		origin: location.origin,
+		ttfb: nav?.responseStart ? Math.round( nav.responseStart - nav.startTime ) : null,
+		documentBytes: nav?.transferSize || nav?.encodedBodySize || 0,
+		domElements: document.querySelectorAll( '*' ).length,
+		fcp: audit?.fcp ?? null,
+		lcp: audit?.lcp ?? null,
+		lcpElement: audit?.lcpElement,
+		shifts: audit?.shifts ?? null,
+		resources,
+	};
+}
+
+type Sample = ReturnType< typeof collectMetricsScript >;
+
+function categorize( initiator: string, path: string ) {
+	if ( initiator === 'script' || /\.m?js$/i.test( path ) ) {
+		return 'scripts';
+	}
+	if ( initiator === 'style' || /\.css$/i.test( path ) ) {
+		return 'stylesheets';
+	}
+	if ( initiator === 'font' || /\.(woff2?|ttf|otf|eot)$/i.test( path ) ) {
+		return 'fonts';
+	}
+	if (
+		initiator === 'img' ||
+		initiator === 'image' ||
+		/\.(png|jpe?g|gif|svg|webp|avif|ico)$/i.test( path )
+	) {
+		return 'images';
+	}
+	return 'other';
+}
+
+// CLS uses the worst burst of shifts, with gaps under 1s and a total span under 5s.
+function layoutStability( shifts: Shift[] | null ) {
+	if ( ! shifts ) {
+		return { cls: null, layoutShifts: [] };
+	}
+	let worst = { score: 0, entries: [] as Shift[] };
+	let current = { score: 0, entries: [] as Shift[] };
+	for ( const shift of shifts ) {
+		const entries = current.entries;
+		const last = entries.at( -1 );
+		if ( last && ( shift.time - last.time >= 1000 || shift.time - entries[ 0 ].time >= 5000 ) ) {
+			current = { score: 0, entries: [] };
+		}
+		current.entries.push( shift );
+		current.score += shift.value;
+		if ( current.score > worst.score ) {
+			worst = current;
+		}
+	}
+	return {
+		cls: Math.round( worst.score * 1000 ) / 1000,
+		layoutShifts: worst.entries.sort( ( a, b ) => b.value - a.value ).slice( 0, 5 ),
+	};
+}
+
+export function summarizePerformance( {
+	resources,
+	origin,
+	documentBytes,
+	shifts,
+	...timings
+}: Sample ) {
+	const scripts = { count: 0, totalBytes: 0, urls: [] as string[] };
+	const stylesheets = { count: 0, totalBytes: 0, urls: [] as string[] };
+	const images = { count: 0, totalBytes: 0 };
+	const fonts = { count: 0, totalBytes: 0 };
+	const groups = { scripts, stylesheets, images, fonts };
+	let pageWeightBytes = documentBytes;
+	const thirdParties = new Set< string >();
+	const assets = resources.map( ( res ) => {
+		const url = new URL( res.url, origin );
+		const type = categorize( res.initiator, url.pathname );
+		if ( type !== 'other' ) {
+			groups[ type ].count++;
+			groups[ type ].totalBytes += res.bytes;
+		}
+		pageWeightBytes += res.bytes;
+		if ( url.origin !== origin && url.origin !== 'null' ) {
+			thirdParties.add( url.origin );
+		}
+		return {
+			url: url.origin === 'null' ? url.protocol : url.origin + url.pathname,
+			type,
+			bytes: res.bytes,
+			durationMs: res.durationMs,
+			owner: url.pathname.match( /\/wp-content\/((?:plugins|mu-plugins|themes)\/[^/]+)/ )?.[ 1 ],
+			blocking: res.blocking === undefined ? null : res.blocking === 'blocking',
+		};
+	} );
+	const slowest = assets.sort( ( a, b ) => b.durationMs - a.durationMs );
+	const blocking = slowest.filter( ( asset ) => asset.blocking ).slice( 0, 10 );
+	const largest = [ ...assets ].sort( ( a, b ) => b.bytes - a.bytes );
+	for ( const asset of largest ) {
+		if ( asset.type === 'scripts' || asset.type === 'stylesheets' ) {
+			const { urls } = groups[ asset.type ];
+			if ( urls.length < 20 ) {
+				urls.push( asset.url );
+			}
+		}
+	}
+	return {
+		...timings,
+		...layoutStability( shifts ),
+		...groups,
+		totalRequests: resources.length + 1,
+		pageWeightBytes,
+		thirdPartyOrigins: [ ...thirdParties ].slice( 0, 10 ),
+		assets: [ ...new Set( [ ...blocking, ...slowest.slice( 0, 5 ), ...largest.slice( 0, 5 ) ] ) ],
+	};
 }
 
 export interface AuditResult {
 	url: string;
+	viewport: keyof typeof VIEWPORTS;
 	timestamp: string;
-	metrics: AuditMetrics | null;
+	metrics: ReturnType< typeof summarizePerformance > | null;
 	error?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Injected observer script — runs before page navigation
-// ---------------------------------------------------------------------------
-
-/**
- * This script is injected via addInitScript so that PerformanceObserver
- * entries (FCP, LCP, CLS) are captured from the very start of page load.
- */
-function observerSetupScript() {
-	const audit = { lcpValue: 0, clsValue: 0, fcpValue: 0 };
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	( window as any ).__auditMetrics = audit;
-
-	try {
-		// LCP — keep the latest entry's startTime
-		new PerformanceObserver( ( list ) => {
-			for ( const entry of list.getEntries() ) {
-				audit.lcpValue = entry.startTime;
-			}
-		} ).observe( { type: 'largest-contentful-paint', buffered: true } );
-	} catch {
-		// Observer not supported — metrics will stay 0
-	}
-
-	try {
-		// CLS — accumulate layout shifts that are not caused by user input
-		new PerformanceObserver( ( list ) => {
-			for ( const entry of list.getEntries() ) {
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any
-				if ( ! ( entry as any ).hadRecentInput ) {
-					// eslint-disable-next-line @typescript-eslint/no-explicit-any
-					audit.clsValue += ( entry as any ).value ?? 0;
-				}
-			}
-		} ).observe( { type: 'layout-shift', buffered: true } );
-	} catch {
-		// Observer not supported
-	}
-
-	try {
-		// FCP — first-contentful-paint entry
-		new PerformanceObserver( ( list ) => {
-			for ( const entry of list.getEntries() ) {
-				if ( entry.name === 'first-contentful-paint' ) {
-					audit.fcpValue = entry.startTime;
-				}
-			}
-		} ).observe( { type: 'paint', buffered: true } );
-	} catch {
-		// Observer not supported
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Metric collection — runs after page load
-// ---------------------------------------------------------------------------
-
-function collectMetricsScript(): AuditMetrics {
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	const audit = ( window as any ).__auditMetrics ?? { lcpValue: 0, clsValue: 0, fcpValue: 0 };
-
-	const navEntries = performance.getEntriesByType( 'navigation' );
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	const nav = navEntries[ 0 ] as any;
-	const ttfb = nav ? nav.responseStart - nav.requestStart : 0;
-
-	const resources = performance.getEntriesByType( 'resource' );
-
-	function getSize( entry: PerformanceResourceTiming ): number {
-		return entry.transferSize || entry.encodedBodySize || 0;
-	}
-
-	function categorize( entry: PerformanceResourceTiming ): string {
-		const url = entry.name.toLowerCase();
-		const type = entry.initiatorType;
-		if ( type === 'script' || url.endsWith( '.js' ) || url.endsWith( '.mjs' ) ) {
-			return 'script';
-		}
-		if ( type === 'link' || type === 'css' || url.endsWith( '.css' ) ) {
-			return 'stylesheet';
-		}
-		if ( type === 'img' || /\.(png|jpe?g|gif|svg|webp|avif|ico)/.test( url ) ) {
-			return 'image';
-		}
-		if ( /\.(woff2?|ttf|otf|eot)/.test( url ) ) {
-			return 'font';
-		}
-		return 'other';
-	}
-
-	const scripts: { count: number; totalBytes: number; urls: string[] } = {
-		count: 0,
-		totalBytes: 0,
-		urls: [],
-	};
-	const stylesheets: { count: number; totalBytes: number; urls: string[] } = {
-		count: 0,
-		totalBytes: 0,
-		urls: [],
-	};
-	const images = { count: 0, totalBytes: 0 };
-	const fonts = { count: 0, totalBytes: 0 };
-	let pageWeightBytes = 0;
-
-	for ( const entry of resources ) {
-		const res = entry as PerformanceResourceTiming;
-		const size = getSize( res );
-		pageWeightBytes += size;
-
-		const category = categorize( res );
-		switch ( category ) {
-			case 'script':
-				scripts.count++;
-				scripts.totalBytes += size;
-				scripts.urls.push( res.name );
-				break;
-			case 'stylesheet':
-				stylesheets.count++;
-				stylesheets.totalBytes += size;
-				stylesheets.urls.push( res.name );
-				break;
-			case 'image':
-				images.count++;
-				images.totalBytes += size;
-				break;
-			case 'font':
-				fonts.count++;
-				fonts.totalBytes += size;
-				break;
-		}
-	}
-
-	// Add the document itself to page weight
-	if ( nav ) {
-		pageWeightBytes += getSize( nav );
-	}
-
-	return {
-		ttfb: Math.round( ttfb ),
-		fcp: Math.round( audit.fcpValue ),
-		lcp: Math.round( audit.lcpValue ),
-		cls: Math.round( audit.clsValue * 1000 ) / 1000,
-		domElements: document.querySelectorAll( '*' ).length,
-		totalRequests: resources.length,
-		pageWeightBytes,
-		scripts,
-		stylesheets,
-		images,
-		fonts,
-	};
-}
-
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
-
-const AUDIT_VIEWPORT = { width: 1040, height: 1248 };
-
-/** Extra wait after networkidle for late LCP candidates and layout shifts. */
-const POST_LOAD_DELAY_MS = 2000;
-
-// A Studio site's pages by default.
 export async function auditPerformance(
 	siteUrl: string,
 	urlPath = '/',
-	{ signIn = true, siteCertificate = true }: { signIn?: PageSignIn; siteCertificate?: boolean } = {}
+	{
+		signIn = true,
+		siteCertificate = true,
+		viewport = 'desktop',
+	}: {
+		signIn?: PageSignIn;
+		siteCertificate?: boolean;
+		viewport?: keyof typeof VIEWPORTS;
+	} = {}
 ): Promise< AuditResult > {
-	const targetUrl = sitePageUrl( siteUrl, urlPath );
-
+	const url = sitePageUrl( siteUrl, urlPath );
+	const run = { url, viewport, timestamp: new Date().toISOString() };
 	try {
-		// The observers go in before the page's own scripts so FCP/LCP/CLS are
-		// captured from the start; admin pages open signed in.
 		const page = await pageBrowser().open(
-			{ url: targetUrl, signIn: urlPath.startsWith( '/wp-admin' ) && signIn },
-			{
-				viewport: AUDIT_VIEWPORT,
-				initScript: observerSetupScript,
-				waitUntil: 'networkidle',
-				siteCertificate,
-			}
+			{ url, signIn: urlPath.startsWith( '/wp-admin' ) && signIn },
+			{ viewport: VIEWPORTS[ viewport ], initScript: observerSetupScript, siteCertificate }
 		);
-
 		try {
-			// Wait for late LCP candidates and layout shifts to settle.
-			await new Promise( ( resolve ) => setTimeout( resolve, POST_LOAD_DELAY_MS ) );
-
-			const metrics = await page.evaluate( collectMetricsScript );
-
+			const status = pageStatus( page );
+			if ( status >= 400 ) {
+				throw new Error( 'HTTP ' + status );
+			}
+			if ( pageBrowserCheck( page ) ) {
+				throw new Error( 'The site is showing a browser check.' );
+			}
+			// Include late paints and shifts without waiting indefinitely for analytics traffic.
+			await new Promise( ( resolve ) => setTimeout( resolve, 2000 ) );
 			return {
-				url: targetUrl,
-				timestamp: new Date().toISOString(),
-				metrics,
+				...run,
+				metrics: summarizePerformance( await page.evaluate( collectMetricsScript ) ),
 			};
 		} finally {
 			await page.close();
 		}
 	} catch ( error ) {
 		return {
-			url: targetUrl,
-			timestamp: new Date().toISOString(),
+			...run,
 			metrics: null,
 			error: error instanceof Error ? error.message : String( error ),
 		};

@@ -2,6 +2,7 @@ import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifact
 import { designSheet, parseDesignMd, themeJsonDesign } from '@studio/design-md';
 import { Button, Kbd, Menu } from '@studio/ds';
 import {
+	CloudIcon,
 	DatabaseIcon,
 	DesignSystemIcon,
 	GlobeIcon,
@@ -130,6 +131,7 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),
+			...( live && id === 'frontend' && { Icon: CloudIcon } ),
 			disabled: id === 'database' && site.phpMyAdminSupported === false,
 		} ) );
 }

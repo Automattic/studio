@@ -154,13 +154,20 @@ describe( 'sidebar site sections', () => {
 		const siteChat = siteChats.getByRole( 'button', { name: 'First' } );
 		const shortcutChat = shortcuts.getByRole( 'button', { name: 'First' } );
 		const selected = () => screen.getByRole( 'button', { name: 'First', current: 'page' } );
+		const actionsFor = ( row: HTMLElement ) =>
+			within( row.closest( 'li' )! ).getByRole( 'button', { name: 'More chat actions' } )
+				.parentElement;
 		expect( selected() ).toBe( siteChat );
+		expect( actionsFor( siteChat ) ).not.toHaveAttribute( 'data-show-on-hover' );
+		expect( actionsFor( shortcutChat ) ).toHaveAttribute( 'data-show-on-hover' );
 
 		fireEvent.click( shortcutChat );
 		await waitFor( () => expect( selected() ).toBe( shortcutChat ) );
-		for ( const [ open, close ] of [
-			[ 'Settings', 'Close settings' ],
-			[ 'Add site', 'Close Add site' ],
+		expect( actionsFor( siteChat ) ).toHaveAttribute( 'data-show-on-hover' );
+		expect( actionsFor( shortcutChat ) ).not.toHaveAttribute( 'data-show-on-hover' );
+		for ( const [ open, title, close ] of [
+			[ 'Settings', 'Settings', 'Close settings' ],
+			[ 'Add site', 'Add a WordPress', 'Close Add a WordPress' ],
 		] ) {
 			if ( open === 'Settings' ) {
 				fireEvent.click( screen.getByRole( 'button', { name: TEST_USER.displayName } ) );
@@ -168,7 +175,7 @@ describe( 'sidebar site sections', () => {
 			} else {
 				fireEvent.click( screen.getByRole( 'button', { name: 'Add site' } ) );
 			}
-			const dialog = await screen.findByRole( 'dialog', { name: open } );
+			const dialog = await screen.findByRole( 'dialog', { name: title } );
 			expect( shortcutChat ).toHaveAttribute( 'aria-current', 'page' );
 			fireEvent.click( within( dialog ).getByRole( 'button', { name: close } ) );
 			await waitFor( () => expect( selected() ).toBe( shortcutChat ) );
@@ -317,6 +324,8 @@ describe( 'sidebar site sections', () => {
 		const current = await within( recent ).findByRole( 'button', { name: 'Current' } );
 		fireEvent.contextMenu( current );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Archive' } ) );
+		const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+		fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/next' ) );
 	} );
 
@@ -341,6 +350,8 @@ describe( 'sidebar site sections', () => {
 			fireEvent.click( current );
 			fireEvent.contextMenu( current );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Archive' } ) );
+			const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+			fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 			await waitFor( () =>
 				expect( history.location.pathname ).toBe(
 					hasSibling ? '/sessions/sibling' : '/sites/one/new'
@@ -396,6 +407,8 @@ describe( 'sidebar site sections', () => {
 		);
 		fireEvent.contextMenu( restored );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Archive' } ) );
+		const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+		fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 		await waitFor( () =>
 			expect( connector.updateSessionMetadata ).toHaveBeenCalledWith( 'rename-chat', {
 				archived: true,

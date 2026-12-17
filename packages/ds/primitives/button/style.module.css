@@ -246,6 +246,16 @@
 		--button-hover-color: var( --foreground );
 	}
 
+	.button:is( [data-variant='ghost'], [data-variant='muted-ghost'] ):is(
+			:is( :hover, :active ):not( :disabled, [data-disabled] ),
+			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+					:not( [data-toggle-highlight='false'] )
+				)
+		) {
+		--hover: inherit;
+		--surface: var( --hover );
+	}
+
 	.button[data-variant='accent-ghost']:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
 			:not( [data-toggle-highlight='false'] )
 		) {

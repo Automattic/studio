@@ -32,23 +32,23 @@ export function getSyncSupportError( site: SyncSite ): LoggerError {
 		case 'needs-transfer':
 			return new LoggerError(
 				sprintf(
-					// translators: %1$s: site name. %2$d: WordPress.com site ID.
+					// translators: %1$s: site name. %2$s: WordPress.com site address.
 					__(
-						'Site %1$s requires hosting features to be enabled. Please visit https://wordpress.com/hosting-features/%2$d to activate them, then try again.'
+						'Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.'
 					),
 					site.name,
-					site.id
+					new URL( site.url ).hostname
 				)
 			);
 		case 'needs-upgrade':
 			return new LoggerError(
 				sprintf(
-					// translators: %1$s: site name. %2$d: WordPress.com site ID.
+					// translators: %1$s: site name. %2$s: WordPress.com site address.
 					__(
-						'Site %1$s requires a plan with hosting features to sync. Please upgrade at https://wordpress.com/plans/%2$d, then try again.'
+						'Site %1$s requires a plan with hosting features to sync. Please upgrade at https://my.wordpress.com/sites/%2$s?activate-hosting=true, then try again.'
 					),
 					site.name,
-					site.id
+					new URL( site.url ).hostname
 				)
 			);
 		case 'missing-permissions':

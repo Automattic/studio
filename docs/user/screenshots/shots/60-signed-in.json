@@ -563,16 +563,10 @@
 		},
 		{
 			"name": "add-site-connect-signed-in",
-			"description": "Add site → Connect, signed in, with WordPress.com and SSH tabs and listing the account’s WordPress.com and Pressable sites",
+			"description": "Add site → Existing site, signed in, with site search and Use SSH",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
-				{
-					"click": {
-						"role": "button",
-						"name": "Add site",
-						"first": true
-					}
-				},
+				{ "helper": "openAddSite" },
 				{
 					"click": {
 						"within": {
@@ -580,20 +574,20 @@
 							"name": "Ways to add a site"
 						},
 						"role": "tab",
-						"name": "Connect"
+						"name": "Existing site"
 					}
 				},
 				{
 					"waitFor": {
-						"role": "heading",
-						"name": "Available to connect"
+						"role": "searchbox",
+						"name": "Search sites"
 					}
 				}
 			],
 			"capture": {
 				"target": {
 					"role": "dialog",
-					"name": "Add site"
+					"name": "Add a WordPress"
 				}
 			},
 			"after": [

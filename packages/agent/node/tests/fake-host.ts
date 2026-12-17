@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 import type { Snapshot } from '@studio/common/types/snapshot';
 import type { SyncSite } from '@studio/common/types/sync';
 
@@ -53,6 +53,7 @@ export function createFakeHost( sitesRoot = '/sites' ): StudioAgentHost {
 				adminUsername: 'admin',
 			} ) ),
 			create: vi.fn( async () => {} ),
+			set: vi.fn( async () => {} ),
 			start: vi.fn( async () => {} ),
 			stop: vi.fn( async () => {} ),
 			delete: vi.fn( async () => ( { warnings: [] } ) ),

@@ -1,3 +1,7 @@
+import {
+	formatQuestionAnswers,
+	parseQuestionAnswers,
+} from '@studio/agent/protocol/sessions/question-answer';
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { Button } from '@studio/ds';
 import { useReducedMotion } from '@studio/ds/hooks';
@@ -77,6 +81,24 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	}, [ activeIndex, prefersReducedMotion ] );
 
 	if ( ! isActive ) {
+		// Several questions that ended the turn are answered together, in one message.
+		const [ first ] = questions;
+		const batchEntryId = questions.length > 1 && first.endsTurn ? first.entryId : undefined;
+		const batchReply = batchEntryId ? questionReplies.get( batchEntryId ) : undefined;
+		const parsedAnswers =
+			batchReply === undefined
+				? undefined
+				: parseQuestionAnswers(
+						batchReply,
+						questions.map( ( question ) => question.question )
+				  );
+		// A reply to the first question in the user's own words has no line per question.
+		const batchAnswers =
+			parsedAnswers && batchReply && ! Object.keys( parsedAnswers ).length
+				? { [ first.question ]: batchReply }
+				: parsedAnswers;
+		const picked = questions.filter( ( question ) => drafts[ question.key ]?.length );
+		const canSendBatch = !! batchEntryId && ! batchAnswers && !! onQuestionReply;
 		return (
 			<div
 				className={ styles.questionBatch }
@@ -87,10 +109,17 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 					const saved = pickedLabel( question );
 					const unanswered =
 						! saved || saved === SKIPPED_QUESTION || saved === STOPPED_WITHOUT_ANSWER;
-					const reply = entryId ? questionReplies.get( entryId ) : undefined;
-					const showOptions = !! onQuestionReply && unanswered && !! question.options.length;
+					const reply = batchEntryId
+						? batchAnswers?.[ question.question ]
+						: entryId
+						? questionReplies.get( entryId )
+						: undefined;
+					const settled = question.answeredInChat || ( !! batchAnswers && ! reply );
+					const showOptions =
+						!! onQuestionReply && unanswered && !! question.options.length && ! settled;
 					const isInteractive = !! entryId && showOptions && ! reply;
 					const selection = drafts[ question.key ];
+					const isLast = index === questions.length - 1;
 					return (
 						<AgentQuestion
 							key={ question.key }
@@ -100,13 +129,14 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 							multiSelect={ question.multiSelect }
 							isInteractive={ isInteractive }
 							showUnansweredOptions={ showOptions }
+							answeredInChat={ question.answeredInChat }
 							pickedLabel={ unanswered ? reply ?? saved : saved }
 							selectedLabels={ selection }
 							onSelectionChange={ ( labels ) => {
-								if ( question.multiSelect ) {
+								if ( question.multiSelect || batchEntryId ) {
 									setDrafts( ( previous ) => ( { ...previous, [ question.key ]: labels } ) );
 								}
-								if ( entryId && isInteractive ) {
+								if ( entryId && isInteractive && ! batchEntryId ) {
 									onQuestionReply?.(
 										entryId,
 										question.question,
@@ -116,6 +146,30 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 								}
 							} }
 							onChooseFreeForm={ () => entryId && onReply?.( entryId, question.question ) }
+							footer={
+								canSendBatch && isLast ? (
+									<div className={ styles.questionFooter }>
+										<Button
+											disabled={ ! picked.length }
+											onClick={ () =>
+												onQuestionReply?.(
+													batchEntryId,
+													first.question,
+													formatQuestionAnswers(
+														picked.map( ( answered ) => ( {
+															question: answered.question,
+															answer: drafts[ answered.key ].join( ', ' ),
+														} ) )
+													),
+													'send'
+												)
+											}
+										>
+											{ __( 'Send answers' ) }
+										</Button>
+									</div>
+								) : null
+							}
 							joinedAbove={ joinedAbove || index > 0 }
 							joinedBelow={ joinedBelow || index < questions.length - 1 }
 						/>

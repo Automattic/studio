@@ -225,31 +225,6 @@
 	white-space: nowrap;
 }
 
-.previewAddress {
-	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	text-align: start;
-	flex: 1;
-	min-width: 0;
-}
-
-.destinationRowTitle {
-	display: flex;
-	align-items: center;
-	align-self: flex-start;
-	gap: var( --space-1_5 );
-	max-width: 100%;
-	min-width: 0;
-}
-
-.destinationRowDescription {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-	color: var( --muted-foreground );
-	font-size: var( --text-xxs );
-	line-height: var( --text-xxs--line-height );
-}
-
 .publishTrigger {
 	position: relative;
 }
@@ -355,13 +330,6 @@
 	--app-icon-size: 20px;
 }
 
-.addressExternalIcon {
-	display: inline-flex;
-	align-items: center;
-	gap: var( --space-1 );
-	flex-shrink: 0;
-}
-
 .publishOptionsPopover {
 	composes: padded from '@studio/ds/surface.module.css';
 	max-width: var( --available-width );
@@ -426,8 +394,4 @@
 	text-decoration-line: underline;
 	text-decoration-style: dotted;
 	text-underline-offset: 3px;
-}
-
-.linkIcon {
-	display: contents;
 }

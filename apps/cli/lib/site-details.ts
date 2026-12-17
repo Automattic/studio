@@ -10,6 +10,7 @@ import type { ConfigSite } from '@studio/common/lib/config/schema';
 export function getSiteDetails( {
 	connections: _connections,
 	runtimeStat: _runtimeStat,
+	pendingPortChange: _pendingPortChange,
 	...site
 }: ConfigSite ) {
 	return {

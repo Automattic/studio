@@ -51,7 +51,7 @@ The WordPress.com provider owns how sign-in works: the authorization URL, turnin
 - The user menu in the apps shows the signed-in WordPress.com user, and signing in and out from it is WordPress Studio sign-in.
 - Anything else that needs the signed-in user, such as Tracks identity, gets it the same way.
 
-Receiving the OAuth redirect stays with the shells, because it differs per runtime ([Auth across surfaces](./studio-apps-and-surfaces.md#auth-across-surfaces)): a deep link in the Desktop app, a callback page in `studio ui`, and a token the user pastes in the CLI. Each hands what came back to the provider.
+Receiving the OAuth redirect stays with the shells, because it differs per runtime ([Auth across surfaces](./studio-apps-and-surfaces.md#auth-across-surfaces)): a deep link in the Desktop app and a callback page in `studio ui` and in the CLI. Each hands what came back to the provider.
 
 As a provider, WordPress.com's account is connected exactly when the user is signed in to WordPress Studio. No other provider connects that way.
 
@@ -128,9 +128,9 @@ A connection may say its context window is exactly the one the model runs with, 
 - Each provider has a default model; WordPress.com picks a stronger one when the account has paid AI credits left. Switching provider keeps the conversation's model when the new provider serves it too, and falls back to its default otherwise.
 - The UI gates paid tiers using the WordPress.com quota. The proxy enforces access.
 
-### On another machine
+### Away from the user's computer
 
-Studio Cloud runs WordPress Studio on a machine away from the user's computer, so its settings offer only the connect methods that work from there. A `loopback` sign-in would return to a port on that machine, not the user's, so the settings leave it out, along with `device` sign-ins, and with them the ChatGPT plan and GitHub Copilot. A method marked as one only a host on the user's computer can run is left out too: the Local LLM connector checks a server on the user's computer or network.
+Where WordPress Studio doesn't run on the user's computer (a host without the `loopbackSignIn` capability), its settings offer only the connect methods that work from there. A `loopback` sign-in returns to a port on the user's computer, which such a host can't listen on, so the settings leave it out, along with `device` sign-ins, and with them the ChatGPT plan and GitHub Copilot. A method marked as one only a host on the user's computer can run is left out too: the Local LLM connector checks a server on the user's computer or network.
 
 ### Images
 
@@ -154,7 +154,7 @@ The Local LLM connector is `local-llm`, with no stored alias: builds that don't 
 - `studio push` and `studio pull` stay the commands. `studio push --remote-site spacefast[:<space>]` publishes to Spacefast, and bare WordPress.com site ids and URLs keep working. The Share and Publish panel uses the same provider descriptors and remote-site connections.
 - A provider declares whether it supports selective sync.
 - A provider whose sites the agent works on directly says which (`sites.live`), and the sidebar lists them under Remote sites, where a chat works on one without a local copy. See `live-mode.md`.
-- A provider without an account, such as SSH, has nothing to connect and counts as connected. Its sites aren't listed from an account: the user connects one by describing it in the provider's site form (`sites.connect`), which the provider checks by reaching the site. On pull, such a provider sends the site itself as an archive (`pullArchive`), which the CLI imports like a downloaded backup. A provider whose site form is `hostOnly` is left out where WordPress Studio runs elsewhere, as Studio Cloud does. See `ssh-sites.md`.
+- A provider without an account, such as SSH, has nothing to connect and counts as connected. Its sites aren't listed from an account: the user connects one by describing it in the provider's site form (`sites.connect`), which the provider checks by reaching the site. On pull, such a provider sends the site itself as an archive (`pullArchive`), which the CLI imports like a downloaded backup. A provider whose site form is `hostOnly` is left out where WordPress Studio doesn't run on the user's computer. See `ssh-sites.md`.
 
 ### Share and Publish panel
 

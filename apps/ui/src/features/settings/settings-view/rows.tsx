@@ -132,7 +132,7 @@ export function SettingsRow( {
 		</FieldTitle>
 	);
 	const fieldContent = (
-		<FieldContent>
+		<FieldContent className={ styles.rowContent }>
 			{ linkId || badge || titleAction ? (
 				<div className={ styles.rowTitle } data-wrap={ wrapBadge || undefined }>
 					{ fieldTitle }
@@ -162,7 +162,6 @@ export function SettingsRow( {
 			className={ styles.settingsRow }
 			aria-labelledby={ `${ rowId }-title` }
 			data-settings-row
-			data-single-line={ ( ! stacked && !! content && ! hasDescription && ! icon ) || undefined }
 			data-setting-id={ id }
 		>
 			{ icon ? (
@@ -188,6 +187,7 @@ function SettingLinkButton( { id, title }: { id: string; title: string } ) {
 		<CopyButton
 			appLink={ buildSettingsLink( id ) }
 			size="compact"
+			variant="inline-text"
 			className={ styles.linkButton }
 			label={ sprintf(
 				/* translators: %s: a setting's name. */
@@ -243,7 +243,7 @@ export function SettingsSelect< TValue extends string >( {
 }: {
 	label: string;
 	value: TValue | null;
-	options: Array< { value: TValue; label: string; icon?: ReactNode } >;
+	options: Array< { value: TValue; label: string; icon?: ReactNode; description?: string } >;
 	variant?: ComponentProps< typeof SelectTrigger >[ 'variant' ];
 	placeholder?: string;
 	disabled?: boolean;
@@ -252,6 +252,7 @@ export function SettingsSelect< TValue extends string >( {
 } ) {
 	const control = useContext( SettingsRowContext );
 	const selected = options.find( ( option ) => option.value === value );
+	const hasDescriptions = options.some( ( option ) => option.description );
 	return (
 		<Select
 			items={ options }
@@ -281,10 +282,20 @@ export function SettingsSelect< TValue extends string >( {
 					) : undefined }
 				</SelectValue>
 			</SelectTrigger>
-			<SelectContent>
+			<SelectContent
+				align={ hasDescriptions ? 'end' : 'center' }
+				alignItemWithTrigger={ ! hasDescriptions }
+			>
 				{ options.map( ( option ) => (
-					<SelectItem key={ option.value } value={ option.value } label={ option.label }>
-						{ option.icon }
+					<SelectItem
+						key={ option.value }
+						value={ option.value }
+						label={ option.label }
+						icon={ option.icon }
+						description={ option.description }
+						aria-label={ option.label }
+						aria-description={ option.description }
+					>
 						{ option.label }
 					</SelectItem>
 				) ) }

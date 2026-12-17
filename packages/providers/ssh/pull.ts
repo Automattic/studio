@@ -1,5 +1,13 @@
 import { CREATE_TAR, FALLBACKS } from './fallbacks';
-import { inSite, shellQuote, syncFolder, uploadWpCli, withSsh, type SshConnection } from './shell';
+import {
+	inSite,
+	requireSingleSite,
+	shellQuote,
+	syncFolder,
+	uploadWpCli,
+	withSsh,
+	type SshConnection,
+} from './shell';
 import type { PullSyncOptions } from '../wpcom/sites/site';
 
 // What a local site can't use, or doesn't need: caches, backups, logs, what Jetpack writes for the
@@ -109,6 +117,7 @@ export async function pullOverSsh(
 	onProgress: ( percent: number ) => void,
 	signal?: AbortSignal
 ): Promise< void > {
+	requireSingleSite( site );
 	await withSsh( site, async ( ssh ) => {
 		const wpCli = await uploadWpCli( ssh, site );
 		const output = await ssh.run( prepareScript( site, wpCli, options ), { signal } );

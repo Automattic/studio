@@ -76,7 +76,7 @@ export function ChatRow( {
 		select: ( params ) => params.sessionId === session.id,
 	} );
 	const activity = useSiteAgentActivity( [ session.id ] );
-	const actions = useChatActions( session, isCurrentChat, navigation );
+	const actions = useChatActions( session, navigation );
 	const selectable = useSelectableRow( chatPinKey( session.id ) );
 	const bulk = useIsBulkTarget( chatPinKey( session.id ) );
 	const pressed = useRowPressed( chatPinKey( session.id ) );
@@ -168,7 +168,7 @@ export function ChatRow( {
 							{ needsInput || isPreview ? null : (
 								<SidebarMenuActions
 									className={ styles.chatActions }
-									showOnHover={ ! actions.archiveBlocked && ( ! active || nested ) }
+									showOnHover={ ! actions.archiveBlocked && ! active }
 									data-reorder-exclude
 								>
 									{ ! actions.archiveBlocked && (
@@ -176,7 +176,7 @@ export function ChatRow( {
 											size="compact"
 											icon={ <ArchiveIcon /> }
 											label={ __( 'Archive chat' ) }
-											onClick={ () => void actions.archive() }
+											onClick={ actions.archive }
 										/>
 									) }
 									<Menu.Root modal={ false }>

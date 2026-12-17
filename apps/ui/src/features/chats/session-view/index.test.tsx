@@ -75,6 +75,22 @@ afterEach( () => {
 } );
 
 describe( 'SessionView loading', () => {
+	it( 'shows an existing escaped site name consistently across the workspace', async () => {
+		const site = makeSite( { name: 'Emma &amp; James' } );
+		renderApp( { connector: chatConnector( { site } ), path: `/sites/${ site.id }/new` } );
+
+		expect( await screen.findByRole( 'button', { name: 'Emma & James' } ) ).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Site menu' } ) ).toHaveTextContent(
+			'Emma & James'
+		);
+		await waitFor( () =>
+			expect( screen.getByRole( 'combobox', COMPOSER ) ).toHaveAttribute(
+				'aria-placeholder',
+				'Work with Emma & James'
+			)
+		);
+	} );
+
 	it( 'redirects to the root instead of flashing the error when the chat is gone', async () => {
 		const connector = chatConnector();
 		connector.getSession.mockRejectedValue( new Error( 'Code session not found: chat' ) );

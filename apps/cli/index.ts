@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { ConfigTooNewError, readConfig } from '@studio/common/lib/config/store';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
+import { ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, sprintf } from '@wordpress/i18n';
 import semver from 'semver';
 import yargs from 'yargs';
@@ -10,13 +11,13 @@ import { registerCommand as registerImportCommand } from 'cli/commands/import.co
 import { registerCommand as registerMcpCommand } from 'cli/commands/mcp.command';
 import { registerCommand as registerPullCommand } from 'cli/commands/pull.command';
 import { registerCommand as registerPushCommand } from 'cli/commands/push.command';
-import { registerCommand as registerServeCommand } from 'cli/commands/serve.command';
 import { registerCommand as registerSiteCreateCommand } from 'cli/commands/site/create.command';
 import { registerCommand as registerSiteDeleteCommand } from 'cli/commands/site/delete.command';
 import { registerCommand as registerSiteListCommand } from 'cli/commands/site/list.command';
 import { registerCommand as registerSiteStartCommand } from 'cli/commands/site/start.command';
 import { registerCommand as registerSiteStatusCommand } from 'cli/commands/site/status.command';
 import { registerCommand as registerSiteStopCommand } from 'cli/commands/site/stop.command';
+import { registerCommand as registerTelemetryCommand } from 'cli/commands/telemetry.command';
 import { registerCommand as registerUiCommand } from 'cli/commands/ui.command';
 import { registerCommand as registerUninstallCommand } from 'cli/commands/uninstall.command';
 import { recordLaunchStats } from 'cli/lib/bump-stat';
@@ -26,6 +27,7 @@ import { loadTranslations } from 'cli/lib/i18n';
 import { keepStdoutForMcp } from 'cli/lib/mcp-stdout';
 import { setupTosNotice } from 'cli/lib/tos-notice';
 import { getUpdateInstruction, setupUpdateNotifier } from 'cli/lib/update-notifier';
+import { setupUsageNotice } from 'cli/lib/usage-notice';
 import { untildify } from 'cli/lib/utils';
 import { StudioArgv } from 'cli/types';
 
@@ -37,6 +39,7 @@ suppressPunycodeWarning();
 process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
 
 export async function main() {
+	ownKeptSshConnections();
 	await setupUpdateNotifier( version );
 
 	const yargsLocale = await loadTranslations();
@@ -66,6 +69,7 @@ export async function main() {
 	}
 
 	await setupTosNotice();
+	await setupUsageNotice();
 
 	let showHelpOnFail = true;
 	const studioArgv: StudioArgv = yargs( process.argv.slice( 2 ) )
@@ -106,11 +110,16 @@ export async function main() {
 		.middleware( async ( argv ) => {
 			const { runStartupTasks } = await import( '@studio/common/lib/startup-tasks' );
 			const { installBundledDefaultPhp } = await import( 'cli/lib/install-bundled-default-php' );
+			const { removeUnusedPhpBuilds } = await import( 'cli/lib/dependency-management/php-binary' );
 			const { moveAiSessionsToStudioDir } = await import(
 				'@studio/agent/node/sessions/root-migration'
 			);
-			await runStartupTasks( [ installBundledDefaultPhp, moveAiSessionsToStudioDir ] );
-			if ( argv._[ 0 ] === 'ui' || argv._[ 0 ] === 'serve' ) {
+			await runStartupTasks( [
+				installBundledDefaultPhp,
+				removeUnusedPhpBuilds,
+				moveAiSessionsToStudioDir,
+			] );
+			if ( argv._[ 0 ] === 'ui' ) {
 				const { initializeTour } = await import( '@studio/common/lib/user-settings/tour' );
 				await initializeTour();
 			}
@@ -145,8 +154,26 @@ export async function main() {
 		} );
 
 	const studioCodeCommandBuilder = async ( aiYargs: StudioArgv ) => {
-		const { registerCommand: registerAiCommand } = await import( 'cli/commands/ai' );
+		const [
+			{ registerCommand: registerAiCommand },
+			{ registerCommand: registerAiConnectCommand },
+			{ setSshAgentHost },
+			{ getSavedRemoteSites },
+			{ getKeychain },
+		] = await Promise.all( [
+			import( 'cli/commands/ai' ),
+			import( 'cli/commands/ai/connect' ),
+			import( '@studio/providers/services' ),
+			import( '@studio/common/lib/remote-sites' ),
+			import( '@studio/common/lib/keychain' ),
+		] );
+		setSshAgentHost( {
+			findSite: async ( id ) =>
+				( await getSavedRemoteSites( 'ssh' ) ).find( ( site ) => site.id === id ),
+			getKeychain,
+		} );
 		registerAiCommand( aiYargs );
+		registerAiConnectCommand( aiYargs );
 		aiYargs.command(
 			'sessions',
 			__( 'List, resume, and delete code sessions' ),
@@ -280,8 +307,8 @@ export async function main() {
 	registerExportStaticCommand( studioArgv );
 
 	registerUiCommand( studioArgv );
-	registerServeCommand( studioArgv );
 	registerUninstallCommand( studioArgv );
+	registerTelemetryCommand( studioArgv );
 
 	studioArgv.command( 'preview', __( 'Manage preview sites' ), async ( previewYargs ) => {
 		const [

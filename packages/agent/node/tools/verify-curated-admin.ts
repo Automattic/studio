@@ -6,10 +6,15 @@ import {
 	readInstalledManifest,
 	type CurateAdminManifest,
 } from '@studio/agent/node/curate-admin';
-import { openPage } from '@studio/agent/node/pages';
-import { defineTool, LOCAL_CHANGE, type StudioToolDefinition } from './define-tool';
-import { localSite, runSiteWpCli } from '@studio/agent/node/site-access';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import { pageBrowser } from '@studio/agent/core/pages';
+import {
+	defineTool,
+	LOCAL_CHANGE,
+	type StudioToolDefinition,
+} from '@studio/agent/core/tools/define-tool';
+import { runSiteWpCli } from '@studio/agent/core/site-access';
+import { localSite } from '@studio/agent/node/local-site';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 import type { Page } from 'playwright';
 
 type PostType = NonNullable< CurateAdminManifest[ 'postTypes' ] >[ number ];
@@ -90,7 +95,7 @@ async function withPage< T >(
 	run: ( page: Page ) => Promise< T >
 ): Promise< T > {
 	const { site, login, errors } = session;
-	const page = await openPage(
+	const page = await pageBrowser().open(
 		{ url: `${ site.url }${ getSignInPath( site, target, login ) }` },
 		{ viewport: VIEWPORT, initScript: recordErrors }
 	);

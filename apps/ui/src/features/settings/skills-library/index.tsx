@@ -142,10 +142,18 @@ export function SkillsFilter< TValue extends string >( {
 	onChange: ( value: TValue ) => void;
 } ) {
 	return (
-		<Tabs value={ value } onValueChange={ ( next: TValue ) => onChange( next ) }>
-			<TabsList variant="scope" aria-label={ label }>
+		<Tabs
+			className={ styles.filter }
+			value={ value }
+			onValueChange={ ( next: TValue ) => onChange( next ) }
+		>
+			<TabsList className={ styles.filterList } variant="scope" aria-label={ label }>
 				{ options.map( ( option ) => (
-					<TabsTrigger key={ option.value } value={ option.value }>
+					<TabsTrigger
+						className={ styles.filterOption }
+						key={ option.value }
+						value={ option.value }
+					>
 						{ option.label }
 						<span className={ styles.count }>{ option.count }</span>
 					</TabsTrigger>
@@ -275,7 +283,7 @@ export function DeleteSkillDialog( {
 			onOpenChange={ ( isOpen ) => ! isOpen && close() }
 			onOpenChangeComplete={ ( isOpen ) => ! isOpen && onClosed() }
 		>
-			<DialogContent layout="confirmation" initialFocus={ cancelRef }>
+			<DialogContent layout="compact" initialFocus={ cancelRef }>
 				<DialogHeader>
 					<DialogTitle>{ question }</DialogTitle>
 					<DialogDescription>

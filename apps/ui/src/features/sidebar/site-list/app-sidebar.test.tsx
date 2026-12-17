@@ -387,6 +387,8 @@ describe( 'Sidebar in the Studio workspace', () => {
 		fireEvent.contextMenu( shortcut );
 		expect( await screen.findByRole( 'menuitem', { name: 'Unpin' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Archive' } ) );
+		const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+		fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 		await waitFor( () =>
 			expect( screen.queryByRole( 'group', { name: 'Pinned' } ) ).not.toBeInTheDocument()
 		);
@@ -422,6 +424,8 @@ describe( 'Sidebar in the Studio workspace', () => {
 			fireEvent.click(
 				within( pinned.parentElement! ).getByRole( 'button', { name: 'Archive chat' } )
 			);
+			const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+			fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 			await waitFor( () =>
 				expect( screen.queryAllByRole( 'button', { name: 'Pinned conversation' } ) ).toHaveLength(
 					0

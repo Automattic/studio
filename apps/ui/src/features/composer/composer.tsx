@@ -11,10 +11,12 @@ import {
 	InputGroup,
 	Popover,
 	IconButton,
+	StudioIcon,
+	VisuallyHidden,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { PlusIcon, UnlockIcon } from '@studio/ds/icons';
-import { findAiModel, getAiModels, type ProviderId } from '@studio/providers';
+import { PlusIcon } from '@studio/ds/icons';
+import { findAiModel, getAiModels, type ProviderId, type SiteAgent } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
 import {
@@ -32,9 +34,9 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
+import type { ChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { useUserSkillCommands } from '@/data/queries/use-site-agent-files';
-import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { usePanelCommand } from '@/data/use-panel-command';
 import {
@@ -49,11 +51,13 @@ import { ComposerTray } from '@/features/composer/composer-tray';
 import {
 	getComposerDraft,
 	saveComposerDraft,
+	usePendingDraftAttachments,
 	type ComposerDraft,
 } from '@/features/composer/draft-store';
 import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-confirm-dialog';
-import { ModeChip } from '@/features/composer/mode-chip';
 import { ModelPicker } from '@/features/composer/model-picker';
+import { PickerOptions } from './picker-menu';
+import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
 import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
 import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
 import { RunButton, SendButton, StartButton } from '@/features/composer/submit-button';
@@ -137,6 +141,9 @@ interface ComposerProps {
 	isSiteStarting?: boolean;
 	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
+	siteAgents?: SiteAgent[];
+	siteAgent?: SiteAgentSelection;
+	onAgentChange?: ( selection: SiteAgentSelection | null ) => void;
 	// Where files can be dropped; the composer itself when absent.
 	dropTarget?: HTMLElement | null;
 	// The site whose preview annotations go out with the next message.
@@ -146,8 +153,11 @@ interface ComposerProps {
 	onThinkingChange?: ( thinking: ThinkingSetting ) => void;
 	// Why the chat can't send right now; a send attempt shakes it.
 	notice?: ComposerNotice;
+	fallbackNotice?: ComposerNotice;
 	queue?: ReactNode;
 	resumeQueueAction?: ResumeQueueAction;
+	confirmationCommand?: ChatConfirmationCommand;
+	savingConfirmations?: boolean;
 }
 
 function shouldShellFocusTextarea( target: EventTarget ) {
@@ -189,14 +199,20 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteActionDisabled = false,
 		isSiteStarting = false,
 		environment = 'local',
+		siteAgents,
+		siteAgent,
+		onAgentChange,
 		dropTarget,
 		annotationSiteId,
 		onModelChange,
 		thinking,
 		onThinkingChange,
 		notice: blockingNotice,
+		fallbackNotice,
 		queue,
 		resumeQueueAction,
+		confirmationCommand,
+		savingConfirmations = false,
 	},
 	ref
 ) {
@@ -223,6 +239,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		notes: PreviewAnnotation[];
 	} | null >( null );
 	const [ modelOpen, setModelOpen ] = useState( false );
+	const [ agentOpen, setAgentOpen ] = useState( false );
 	const { feedback: submitFeedback, shake } = useSubmitFeedback();
 	const [ shellNode, setShellNode ] = useState< HTMLDivElement | null >( null );
 	const [ rootNode, setRootNode ] = useState< HTMLDivElement | null >( null );
@@ -239,8 +256,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		entries,
 		provider,
 	} );
-	const showModelPicker = ! draftEdit.editing && providers.length > 0;
-	const isWpcom = sessionProvider === 'wpcom';
+	const selectedAgent = siteAgents?.find( ( agent ) => agent.id === siteAgent?.agentId );
+	const siteModels = selectedAgent?.models;
+	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
+	const showModelPicker =
+		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
+	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const openAddCredits = () => openSettings( 'usage', undefined, 'add-credits' );
 	const lowCreditNotice = useLowCreditNotice(
@@ -260,18 +281,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			  }
 			: undefined );
 
-	const { data: preferences } = useUserPreferences();
-	const savePreferences = useSaveUserPreferences();
-	// An older server doesn't know Auto, so its preferences leave it out.
-	const canAutoMode = ! isField && typeof preferences?.agentAutoMode === 'boolean';
-	const autoModeOn = canAutoMode && preferences?.agentAutoMode === true;
-	const setAutoMode = ( agentAutoMode: boolean ) => savePreferences.mutate( { agentAutoMode } );
-
 	// A chat on a live site doesn't work in a local site's folder.
 	const userSkills = useUserSkillCommands(
 		isField || environment === 'live' ? undefined : ownerSiteId
 	);
 	const sheet = useCommandSheet( {
+		siteId: isField ? undefined : ownerSiteId,
+		sessionId,
 		value,
 		userSkills,
 		commands: getComposerCommands( {
@@ -279,14 +295,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			siteCommand,
 			canAnnotate: ! isField && !! onAnnotate,
 			canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
-			canAutoMode,
-			autoModeOn,
+			confirmationCommand: isField || draftEdit.editing ? undefined : confirmationCommand,
 			canChooseModel: showModelPicker && ! busy,
 		} ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
-			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ) ||
-			( name === 'auto' && ( ! preferences || savePreferences.isPending ) ),
+			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ),
 	} );
 
 	const addSearch = sheet.addSearch;
@@ -309,9 +323,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		closeCommandSheet();
 		const start = addSearch?.start ?? textareaRef.current?.selectionStart ?? value.length;
 		const end = addSearch?.end ?? textareaRef.current?.selectionEnd ?? start;
+		const mention = sheet.chats.find( ( chat ) => chat.value === name )?.token;
 		const isSkill = sheet.skills.some( ( skill ) => skill.name === name );
-		const draft = applyCommandToDraft( value, start, end, name, isSkill );
-		if ( ! isSkill ) {
+		const draft = applyCommandToDraft( value, start, end, mention ?? name, isSkill );
+		if ( ! isSkill && ! mention ) {
 			if ( name === 'add-files' ) {
 				fileInputRef.current?.click();
 			} else if ( name === 'start' ) {
@@ -327,7 +342,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			} else if ( name === 'panel' ) {
 				panelCommand?.run();
 			} else if ( name === 'auto' ) {
-				setAutoMode( ! autoModeOn );
+				confirmationCommand?.run();
 			} else if ( name === 'new' ) {
 				pendingCommandRef.current = onNewChat;
 			}
@@ -387,7 +402,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
-		pendingDroppedImages,
+		pendingAttachments,
+		attachmentStatus,
+		focusComposer,
 		onFileInputChange,
 	} = useDraftAttachments( {
 		initialAttachments: initialDraft.attachments,
@@ -397,15 +414,18 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef,
 	} );
 	const hasAttachments = attachments.length > 0;
-	const isAttachingImage = pendingDroppedImages > 0;
+	const isAttachingFile = pendingAttachments.length > 0;
+	usePendingDraftAttachments( draftKey, isAttachingFile );
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const account = aiSettings?.accounts[ sessionProvider ];
-	const supportsImages = (
-		getAiModels( sessionProvider, account?.connected ? account : undefined ).find(
-			( { id } ) => id === model
-		) ?? findAiModel( model )?.model
-	)?.supportsImages;
+	const supportsImages = ! siteAgent
+		? (
+				getAiModels( sessionProvider, account?.connected ? account : undefined ).find(
+					( { id } ) => id === model
+				) ?? findAiModel( model )?.model
+		  )?.supportsImages
+		: undefined;
 	const currentValidationError =
 		validationError?.value === value &&
 		validationError.model === model &&
@@ -418,7 +438,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		( attachmentError || currentValidationError
 			? { message: attachmentError || currentValidationError! }
 			: undefined );
-	const notice = alertNotice ?? lowCreditNotice;
+	const notice = alertNotice ?? lowCreditNotice ?? fallbackNotice;
 
 	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
 	// New chat reads it, and a click can land before React runs plain effects.
@@ -498,7 +518,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			const sentNotes = draftEdit.editing ? [] : getStagedAnnotations( annotationSiteId );
 			if (
 				sending ||
-				isAttachingImage ||
+				savingConfirmations ||
+				isAttachingFile ||
 				( ! trimmed &&
 					attachments.length === 0 &&
 					sentNotes.length === 0 &&
@@ -584,7 +605,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			value,
 			draftKey,
 			sending,
-			isAttachingImage,
+			savingConfirmations,
+			isAttachingFile,
 			attachments,
 			blockingNotice,
 			isOutOfCredits,
@@ -630,10 +652,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! draftEdit.editing &&
 		! busy &&
 		! sending &&
-		! isAttachingImage &&
+		! isAttachingFile &&
 		! hasContent &&
 		!! onStartSite;
-	const canSend = hasContent && ! sending && ! isAttachingImage;
+	const canSend = hasContent && ! sending && ! savingConfirmations && ! isAttachingFile;
 	const queueMessage = busy && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
 	const placeholder = answerQuestion
 		? __( 'Your answer' )
@@ -648,9 +670,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		? __( 'Send answer' )
 		: __( 'Send message' );
 	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
-	const trayOpen = sheet.open || ( showModelPicker && modelOpen );
+	const trayOpen =
+		sheet.open || ( showModelPicker && modelOpen ) || ( showAgentPicker && agentOpen );
+	const changePickerOpen = ( setOpen: ( open: boolean ) => void ) => ( open: boolean ) => {
+		if ( open && ( sheet.open || addSearch ) ) closeCommandSheet();
+		setOpen( open );
+	};
 	const canUseInline =
-		! isField && ! reply && ! shownAttachments.length && ! isAttachingImage && ! draftEdit.editing;
+		! isField && ! reply && ! shownAttachments.length && ! isAttachingFile && ! draftEdit.editing;
 	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
 
 	return (
@@ -681,6 +708,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				onBlur={ closeSheetOnFocusOut }
 				data-tray-open={ sheet.open || undefined }
 			>
+				<VisuallyHidden role="status" aria-atomic="true">
+					{ attachmentStatus }
+				</VisuallyHidden>
 				{ notice || queue ? (
 					<NoticeTab
 						notice={ notice }
@@ -734,10 +764,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							/>
 						</AttachmentChip>
 					) : null }
-					{ shownAttachments.length || isAttachingImage ? (
+					{ shownAttachments.length || isAttachingFile ? (
 						<AttachmentChips
 							attachments={ shownAttachments }
-							pendingDroppedImages={ pendingDroppedImages }
+							pendingAttachments={ pendingAttachments }
+							onReturnFocus={ focusComposer }
 							annotationsAttachment={ annotationsAttachment }
 							annotationSiteId={ annotationSiteId }
 							onRemove={ removeShownAttachment }
@@ -849,13 +880,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					</div>
 					<div className={ styles.leftActions }>
 						<Popover.Trigger render={ addButton } />
-						{ autoModeOn ? (
-							<ModeChip
-								icon={ UnlockIcon }
-								label={ __( 'Auto' ) }
-								onRemove={ () => setAutoMode( false ) }
-							/>
-						) : null }
 						<input
 							ref={ fileInputRef }
 							type="file"
@@ -866,26 +890,58 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						/>
 					</div>
 					<div className={ styles.rightActions }>
-						{ showModelPicker ? (
-							<ModelPicker
-								open={ modelOpen }
-								onOpenChange={ ( open ) => {
-									if ( open && ( sheet.open || addSearch ) ) {
-										closeCommandSheet();
-									}
-									setModelOpen( open );
-								} }
-								model={ model }
-								providers={ providers }
-								sessionProvider={ sessionProvider }
-								isModelLocked={ isModelLocked }
-								disabled={ busy }
+						{ showAgentPicker && (
+							<PickerOptions
+								label={ __( 'Agent' ) }
+								menuLabel={ __( 'Choose an agent' ) }
+								options={ [
+									{
+										id: '',
+										name: __( 'Studio' ),
+										icon: <StudioIcon className={ styles.agentIcon } />,
+									},
+									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
+										id: `site:${ id }`,
+										name,
+										icon: icon && <img className={ styles.agentIcon } src={ icon } alt="" />,
+									} ) ),
+								] }
+								value={ siteAgent ? `site:${ siteAgent.agentId }` : '' }
+								onChange={ ( id ) => onAgentChange?.( id ? { agentId: id.slice( 5 ) } : null ) }
+								disabled={ busy || sending || ! onAgentChange }
 								anchor={ rootNode }
-								onChange={ changeModel }
-								thinking={ thinking }
-								onThinkingChange={ onThinkingChange }
+								open={ agentOpen }
+								onOpenChange={ changePickerOpen( setAgentOpen ) }
 							/>
-						) : null }
+						) }
+						{ showModelPicker &&
+							( siteAgent && siteModels ? (
+								<PickerOptions
+									label={ __( 'Model' ) }
+									menuLabel={ __( 'Choose a model' ) }
+									options={ siteModels }
+									value={ siteAgent.model ?? '' }
+									onChange={ ( model ) => onAgentChange?.( { agentId: siteAgent.agentId, model } ) }
+									disabled={ busy || sending || ! onAgentChange }
+									anchor={ rootNode }
+									open={ modelOpen }
+									onOpenChange={ changePickerOpen( setModelOpen ) }
+								/>
+							) : (
+								<ModelPicker
+									open={ modelOpen }
+									onOpenChange={ changePickerOpen( setModelOpen ) }
+									model={ model }
+									providers={ providers }
+									sessionProvider={ sessionProvider }
+									isModelLocked={ isModelLocked }
+									disabled={ busy }
+									anchor={ rootNode }
+									onChange={ changeModel }
+									thinking={ thinking }
+									onThinkingChange={ onThinkingChange }
+								/>
+							) ) }
 						{ draftEdit.editing ? (
 							<>
 								<Button variant="ghost" onClick={ () => finishDraftEdit( false ) }>
@@ -930,7 +986,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					initialFocus={ false }
 					finalFocus={ () => {
 						const editor = textareaRef.current?.element;
-						return modelOpen || pendingCommandRef.current || editor === document.activeElement
+						return agentOpen ||
+							modelOpen ||
+							pendingCommandRef.current ||
+							editor === document.activeElement
 							? false
 							: editor ?? null;
 					} }

@@ -1,3 +1,4 @@
+import { displayChatMentions } from '@/lib/chat-mention';
 import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
 import {
 	AttachmentChip,
@@ -33,6 +34,8 @@ interface QueuedPromptsProps {
 	onEdit: ( prompt: QueuedPrompt ) => void;
 	onReorder: ( ids: string[] ) => void;
 	onSend: ( prompt: QueuedPrompt ) => void;
+	// Present while the queue is paused and the agent is free to take it.
+	onResume?: () => void;
 }
 
 function getQueuedPromptLabel( item: QueuedPrompt ) {
@@ -46,7 +49,7 @@ function getQueuedPromptLabel( item: QueuedPrompt ) {
 		if ( comments.size ) return Array.from( comments.values() ).join( ' · ' );
 	}
 	return (
-		( item.displayMessage ?? item.prompt ) ||
+		displayChatMentions( item.displayMessage ?? item.prompt ) ||
 		[ ...( item.images ?? [] ), ...( item.files ?? [] ) ]
 			.map( ( file ) => file.name )
 			.join( ', ' ) ||
@@ -65,6 +68,7 @@ export function QueuedPrompts( {
 	onEdit,
 	onReorder,
 	onSend,
+	onResume,
 }: QueuedPromptsProps ) {
 	if ( ! prompts.length ) return null;
 	const hasPendingDelivery = prompts.some( ( item ) => item.pendingDelivery );
@@ -76,7 +80,7 @@ export function QueuedPrompts( {
 			? hasPendingDelivery
 				? __( 'Delivery not confirmed' )
 				: __( 'Couldn’t send' )
-			: __( 'Queue paused' );
+			: __( 'These messages won’t send by themselves.' );
 	return (
 		<section className={ styles.root } aria-label={ __( 'Queued messages' ) }>
 			<VisuallyHidden role="status">
@@ -85,7 +89,17 @@ export function QueuedPrompts( {
 					prompts.length
 				) }
 			</VisuallyHidden>
-			<NoticeTabRow className={ styles.status } message={ status } role="status" />
+			<NoticeTabRow
+				className={ styles.status }
+				message={ status }
+				role="status"
+				action={
+					onResume && {
+						label: pauseReason === 'error' ? __( 'Retry' ) : __( 'Send now' ),
+						onClick: onResume,
+					}
+				}
+			/>
 			<div className={ styles.scroll }>
 				<ReorderableList
 					items={ prompts }

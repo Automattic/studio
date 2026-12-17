@@ -5,6 +5,7 @@ import { createRoute, Outlet, useNavigate, useRouterState } from '@tanstack/reac
 import { __, isRTL } from '@wordpress/i18n';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
+import { useSyncActivityEvents } from '@/data/queries/use-sync-site';
 import {
 	useInlineEndControlsInset,
 	WindowControlsCornerContext,
@@ -34,12 +35,7 @@ import { getSiteAnnotations, requestAnnotationSend, setAnnotating } from '@/feat
 import { SiteWorkspace, SessionHeader } from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
-import {
-	SidebarLayout,
-	HeaderSidebarToggle,
-	rememberVisit,
-	useSidebarModeFollowsSite,
-} from '@/features/sidebar';
+import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
 import {
 	PanelSplitFrame,
 	type PanelSplitFramePanelProps,
@@ -117,7 +113,6 @@ function DashboardLayout() {
 		? workspaceSites?.find( ( site ) => site.id === newSessionSiteId )
 		: undefined;
 	const routeSite = homeSite ?? newSessionSite ?? sessionSite;
-	useSidebarModeFollowsSite( routeSite?.id );
 	// The command palette only registers local site commands for local sites.
 	const routeLocalSite = isLiveSiteId( routeSite?.id ) ? undefined : routeSite;
 	// While session or site data is still loading, preview-capable routes stay
@@ -446,7 +441,7 @@ function DashboardLayout() {
 		[ hasProvider, navigate, sessionId, sessionSite?.id, setChatHidden ]
 	);
 
-	const attachScreenshot = ( siteId: string, file: File ) => {
+	const attachPreviewImage = ( siteId: string, file: File | string ) => {
 		const pending = pendingComposerFilesSlot.getSnapshot();
 		pendingComposerFilesSlot.set( {
 			siteId,
@@ -468,7 +463,7 @@ function DashboardLayout() {
 				reloadNonce={ preview.reloadNonce }
 				onSendAnnotations={ sendAnnotations }
 				onStartAnnotating={ startAnnotating }
-				onAttachScreenshot={ attachScreenshot }
+				onAttachPreviewImage={ attachPreviewImage }
 				onPathChange={ preview.updatePath }
 				collapsed={ collapsed || ! panelExpanded }
 			/>
@@ -575,7 +570,8 @@ function DashboardLayout() {
 			</SiteHeaderActionsProvider>
 			<CommandPalette
 				site={ routeLocalSite }
-				session={ sessionData?.summary }
+				session={ sessionSummary }
+				draftSiteId={ newSessionSite?.id }
 				panelShown={ panelVisible }
 			/>
 		</SidebarLayout>
@@ -585,7 +581,7 @@ function DashboardLayout() {
 		isLive: !! liveUrl,
 		close: closePanel,
 		chatHidden,
-		toggleChat: supportsPreview ? toggleChat : undefined,
+		toggleChat: panelVisible ? toggleChat : undefined,
 		toggle: () => {
 			if ( panelVisible ) closePanel();
 			else setPanelFullscreen( false, { instant: true, userInitiated: true } );
@@ -601,6 +597,7 @@ function DashboardLayout() {
 	}, [] );
 	return (
 		<PanelCommandContext.Provider value={ panelCommand }>
+			<SyncActivityEvents />
 			<CloseSitePanelContext.Provider value={ closeSitePanel }>
 				<WorkspaceLayoutTracksContext.Provider value={ runLayoutTransition }>
 					{ content }
@@ -608,6 +605,11 @@ function DashboardLayout() {
 			</CloseSitePanelContext.Provider>
 		</PanelCommandContext.Provider>
 	);
+}
+
+function SyncActivityEvents() {
+	useSyncActivityEvents();
+	return null;
 }
 
 export const dashboardLayoutRoute = createRoute( {

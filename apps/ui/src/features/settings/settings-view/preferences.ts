@@ -29,10 +29,11 @@ export interface PreferencesFormData {
 	analyticsEnabled: boolean;
 	defaultSiteDirectory: string;
 	autoStartSiteOnChat: boolean;
+	agentAutoMode?: boolean;
+	confirmChatArchive?: boolean;
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
 	batchAnnotations: boolean;
-	checkpointsEnabled: boolean;
 	// Absent while the host doesn't offer the Reprint pull.
 	reprintPull?: boolean;
 }
@@ -58,11 +59,12 @@ export function toPreferencesFormData( prefs: UserPreferences ): PreferencesForm
 		defaultSiteDirectory: prefs.defaultSiteDirectory,
 		autoStartSiteOnChat:
 			prefs.autoStartSiteOnChat ?? INTERFACE_PREFERENCE_DEFAULTS.autoStartSiteOnChat,
+		agentAutoMode: prefs.agentAutoMode,
+		confirmChatArchive: prefs.confirmChatArchive,
 		openChatOnSiteStart:
 			prefs.openChatOnSiteStart ?? INTERFACE_PREFERENCE_DEFAULTS.openChatOnSiteStart,
 		batchAnnotations: prefs.batchAnnotations ?? INTERFACE_PREFERENCE_DEFAULTS.batchAnnotations,
 		hideFrontendAdminBar: prefs.hideFrontendAdminBar ?? DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
-		checkpointsEnabled: prefs.checkpointsEnabled ?? true,
 		reprintPull: prefs.reprintPull,
 	};
 }

@@ -6,9 +6,10 @@ import {
 } from '@studio/common/lib/curate-admin';
 import { designSheet, fontFamilyName, parseDesignMd } from '@studio/design-md';
 import { z } from 'zod';
-import { skillFiles } from './skills';
-import { localSite, runSiteWpCli } from './site-access';
-import type { HostSite, StudioAgentHost } from './host';
+import { skillFiles } from '@studio/agent/core/skills';
+import { runSiteWpCli } from '@studio/agent/core/site-access';
+import { localSite } from './local-site';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 const CURATE_ADMIN_PLUGIN_SLUG = 'curate-admin';
 

@@ -15,6 +15,7 @@ const mocks = vi.hoisted( () => ( {
 	continueEvents: [] as AgentSessionEvent[][],
 	customMessages: [] as Array< { message: unknown; options: unknown } >,
 	onCustomMessage: null as ( () => void ) | null,
+	onPrompt: null as ( () => Promise< void > ) | null,
 	studioRoot: '/tmp/studio-ai-pi-runtime',
 	configRoot: '/tmp/studio-ai-pi-runtime-config',
 } ) );
@@ -148,6 +149,7 @@ class FakeSession {
 	}
 
 	async prompt( _text: string ): Promise< void > {
+		await mocks.onPrompt?.();
 		const events = mocks.nextEvents ?? DEFAULT_MOCK_EVENTS;
 		mocks.nextEvents = null;
 		for ( const event of events ) {
@@ -169,6 +171,10 @@ class FakeSession {
 
 	dispose(): void {
 		this.disposed = true;
+	}
+
+	get messages(): unknown[] {
+		return this.state.messages;
 	}
 }
 
@@ -261,6 +267,8 @@ describe( 'pi runtime', () => {
 		mocks.continueEvents = [];
 		mocks.customMessages = [];
 		mocks.onCustomMessage = null;
+		mocks.onPrompt = null;
+		delete host.ui;
 		mocks.createAgentSession.mockReset();
 		mocks.createAgentSession.mockImplementation( async ( options: CreateAgentSessionOptions ) => {
 			const session = new FakeSession( options );
@@ -363,13 +371,21 @@ describe( 'pi runtime', () => {
 			files: {} as LiveSiteAccess[ 'files' ],
 			close: vi.fn( async () => undefined ),
 		};
-		const openLiveSite = vi.fn( async () => live );
+		const steps: string[] = [];
+		const openLiveSite = vi.fn(
+			async ( _remoteSite: string, options?: { onConnecting?: () => void } ) => {
+				options?.onConnecting?.();
+				steps.push( 'signed in' );
+				return live;
+			}
+		);
 		host.openLiveSite = openLiveSite;
 		try {
 			await runRuntime( {
 				prompt: 'hello',
 				model: 'fast',
 				session: newSession(),
+				onConnecting: ( connecting ) => steps.push( connecting ? 'connecting' : 'connected' ),
 				activeSite: {
 					id: 'ssh:deploy@example.com:/var/www',
 					name: 'Blog',
@@ -386,7 +402,12 @@ describe( 'pi runtime', () => {
 		const toolNames = (
 			( mocks.createdSessions[ 0 ].options.customTools ?? [] ) as { name: string }[]
 		 ).map( ( tool ) => tool.name );
-		expect( openLiveSite ).toHaveBeenCalledWith( 'ssh:deploy@example.com:/var/www' );
+		expect( openLiveSite ).toHaveBeenCalledWith(
+			'ssh:deploy@example.com:/var/www',
+			expect.anything()
+		);
+		// The turn says it is connecting only while it signs in, before the agent starts.
+		expect( steps ).toEqual( [ 'connecting', 'signed in', 'connected' ] );
 		expect( toolNames ).toEqual( expect.arrayContaining( [ 'Read', 'Write', 'Edit', 'Grep' ] ) );
 		expect( toolNames ).not.toContain( 'Bash' );
 		expect( live.close ).toHaveBeenCalled();
@@ -467,6 +488,45 @@ describe( 'pi runtime', () => {
 				command: 'x'.repeat( 8 * 1024 + 1 ),
 			} )
 		).rejects.toThrow( /single-call safety limit/ );
+	} );
+
+	const edit = [ 'Edit', { path: '/tmp/studio/site/style.css', edits: [] } ] as const;
+	const wpCli = ( command: string ) => [ 'wp_cli', { nameOrPath: 'My Site', command } ] as const;
+
+	it.each( [
+		[ 'an edit', [ edit ], 1 ],
+		[ 'a WP-CLI update', [ wpCli( 'post update 42 --post_title=Hi' ) ], 1 ],
+		[ 'a shell command', [ [ 'Bash', { command: 'cp a b' } ] as const ], 0 ],
+		[ 'several changes', [ edit, edit, wpCli( 'option update blogname Hi' ) ], 1 ],
+		[ 'a change the agent reloaded for', [ edit, [ 'refresh_browser', {} ] as const ], 1 ],
+		[
+			'reads',
+			[
+				[ 'Read', { path: '/tmp/studio/site/style.css' } ] as const,
+				wpCli( 'post list' ),
+				wpCli( 'post meta get 42 color' ),
+			],
+			0,
+		],
+		[
+			'a failed edit',
+			[ [ 'Edit', { path: 'a.css', edits: [ { newText: 'x'.repeat( 15 * 1024 ) } ] } ] as const ],
+			0,
+		],
+	] )( 'reloads the preview after %s %i times', async ( _name, calls, reloads ) => {
+		const ui = { showArtifact: vi.fn(), reloadPreview: vi.fn() };
+		host.ui = ui;
+		mocks.onPrompt = async () => {
+			for ( const [ name, params ] of calls ) {
+				await getCreatedTool( name )
+					.execute( 'call', params )
+					.catch( () => {} );
+			}
+		};
+
+		await runRuntime( { prompt: 'hello', model: 'balanced', session: newSession() } );
+
+		expect( ui.reloadPreview ).toHaveBeenCalledTimes( reloads );
 	} );
 
 	describe( 'a reply with neither text nor a tool call', () => {
@@ -554,6 +614,58 @@ describe( 'pi runtime', () => {
 			expect( ends.map( ( event ) => event.willRetry ) ).toEqual( [ true, false ] );
 			expect( ends[ 1 ].messages[ 0 ] ).toMatchObject( { stopReason: 'aborted' } );
 		} );
+	} );
+
+	it( 'states the active site before a turn only when it changed', async () => {
+		const session = newSession();
+		const mySite = { name: 'My Site', path: '/sites/my-site', running: true };
+		const contexts = () =>
+			mocks.customMessages.map(
+				( { message } ) => message as { customType: string; content: string }
+			);
+		const runOn = async ( activeSite: StudioAgentTurnConfig[ 'activeSite' ] ) => {
+			mocks.customMessages = [];
+			await runRuntime( { prompt: 'hi', model: 'fast', session, activeSite } );
+			// What pi records when it delivers the message with the next turn.
+			for ( const { customType, content } of contexts() ) {
+				session.appendCustomMessageEntry( customType, content, false );
+			}
+			return contexts();
+		};
+
+		const [ first ] = await runOn( mySite );
+		expect( first.customType ).toBe( 'studio.turn_context' );
+		expect( first.content ).toContain( '"My Site" at /sites/my-site (running)' );
+		expect( mocks.customMessages[ 0 ].options ).toEqual( { deliverAs: 'nextTurn' } );
+
+		expect( await runOn( mySite ) ).toEqual( [] );
+		expect( await runOn( { ...mySite, running: false } ) ).toHaveLength( 1 );
+		const [ none ] = await runOn( null );
+		expect( none.content ).toContain( 'No site is active.' );
+		expect( await runOn( null ) ).toEqual( [] );
+	} );
+
+	it( 'keeps the same system prompt whichever site is active', async () => {
+		const session = newSession();
+		const remote = {
+			name: 'Live',
+			path: '',
+			running: false,
+			remoteSite: 'wpcom:123',
+			url: 'https://example.wordpress.com',
+		};
+		for ( const activeSite of [
+			{ name: 'My Site', path: '/sites/my-site', running: true },
+			remote,
+		] ) {
+			await runRuntime( { prompt: 'hi', model: 'fast', session, activeSite } );
+		}
+
+		const [ local, live ] = mocks.createdSessions.map(
+			( created ) => created.options.resourceLoader?.getSystemPrompt()
+		);
+		expect( local ).toContain( '## Available tools' );
+		expect( live ).toBe( local );
 	} );
 
 	it( 'creates each AgentSession with the requested model', async () => {

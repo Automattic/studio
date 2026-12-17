@@ -1,5 +1,6 @@
 import { Menu } from '@studio/ds';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { SiteMenuItems, SiteSectionSubmenu, type SiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget } from './selection';
 import type { MouseEvent, PointerEvent, ReactElement } from 'react';
@@ -40,7 +41,7 @@ export function SiteRowMenu( {
 				/>
 			) : (
 				<Menu.ContextPopup
-					aria-label={ site.name }
+					aria-label={ getSiteDisplayName( site.name ) }
 					onClick={ stopMenuEventPropagation }
 					onPointerDown={ stopMenuEventPropagation }
 					{ ...actions.shortcuts }

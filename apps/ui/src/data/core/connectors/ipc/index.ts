@@ -140,8 +140,13 @@ export function createIpcConnector(): Connector {
 		// Native desktop app: every affordance is available.
 		capabilities: {
 			messageReplies: true,
+			chatMentions: true,
+			sessionConfirmations: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
+			sidebarSectionSort: true,
+			sidebarSiteOrder: true,
+			siteActivation: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
@@ -153,6 +158,7 @@ export function createIpcConnector(): Connector {
 			skillEditing: true,
 			checkpoints: true,
 			remoteChats: true,
+			staticSiteImport: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -223,6 +229,7 @@ export function createIpcConnector(): Connector {
 				adminEmail,
 				skipStart,
 				blueprint,
+				staticImportSource,
 				flowType,
 			} = params;
 			const libraryEntry =
@@ -243,6 +250,7 @@ export function createIpcConnector(): Connector {
 				noStart: skipStart,
 				blueprint: source instanceof File ? getBlueprintFilePath( source ) : source,
 				blueprintSlug: libraryEntry?.librarySlug,
+				staticImportSource,
 				flowType,
 			} );
 			return ( await unwrapIpcError( created ) ) as SiteDetails;
@@ -321,11 +329,11 @@ export function createIpcConnector(): Connector {
 				: image;
 		},
 		async getFilePath( file ) {
-			// `webUtils.getPathForFile` is a synchronous preload-only API; the
-			// connector wraps it in a Promise to keep the surface uniform and
-			// to leave room for non-Electron connectors that might resolve the
-			// path asynchronously.
-			return ( ipcApi.getPathForFile( file ) as string ) ?? '';
+			// A file with no path on disk (pasted text) is saved to a temporary one.
+			return (
+				( ipcApi.getPathForFile( file ) as string ) ||
+				( ipcApi.saveUploadedFile( file.name, await file.arrayBuffer() ) as Promise< string > )
+			);
 		},
 
 		async readLocalMediaFile( path ): Promise< LocalMediaFile > {
@@ -364,8 +372,8 @@ export function createIpcConnector(): Connector {
 			return ipcApi.stopServer( id );
 		},
 
-		async updateSite( site, wpVersion ) {
-			await ipcApi.updateSite( site, wpVersion );
+		async updateSite( site, wpVersion, port ) {
+			await ipcApi.updateSite( site, wpVersion, port );
 		},
 
 		async updateSitesSortOrder( updates ) {
@@ -539,6 +547,9 @@ export function createIpcConnector(): Connector {
 			return await ipcApi.getRemoteSites( provider, localSiteId );
 		},
 
+		async activateRemoteSite( provider, id, step ) {
+			return unwrapIpcError( ipcApi.activateRemoteSite( provider, id, step ) );
+		},
 		async getSiteVisibility( provider, id ) {
 			return ipcApi.getSiteVisibility( provider, id );
 		},
@@ -679,6 +690,9 @@ export function createIpcConnector(): Connector {
 		async createSession( siteId, remoteSite ): Promise< AiSessionSummary > {
 			return ( await ipcApi.createAiSession( siteId, remoteSite ) ) as AiSessionSummary;
 		},
+
+		getChatQueues: () => ipcApi.listAiSessionQueues(),
+		saveChatQueue: ( sessionId, queue ) => ipcApi.saveAiSessionQueue( sessionId, queue ),
 
 		async branchSession( sessionId, entryId ) {
 			return await ipcApi.branchAiSession( sessionId, entryId );
@@ -896,6 +910,7 @@ export function createIpcConnector(): Connector {
 			ipcApi.openLocalPath( logPath );
 		},
 
+		connectLiveSite: ( remoteSite ) => ipcApi.connectLiveSite( remoteSite ),
 		prefetchBlueprintPackages( blueprint ) {
 			ipcApi.prefetchBlueprintPackages( blueprint );
 		},
@@ -1117,6 +1132,10 @@ export function createIpcConnector(): Connector {
 
 		async updateTourProgress( patch ) {
 			await ipcApi.saveOnboardingHints( tourProgressPatch( patch ) );
+		},
+
+		onShowWhatsNew( listener ) {
+			return ipcListener.subscribe( 'show-whats-new', () => listener() );
 		},
 
 		onReplayTour( listener ) {

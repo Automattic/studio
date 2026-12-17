@@ -11,6 +11,15 @@ import type { ProviderSites, SitesProviderId } from '@studio/providers';
  * an `owner` belongs to the account that made it, so only that account's are listed.
  */
 
+// `inSidebar` says whether the user keeps an account's site in live mode. A provider without an
+// account, such as SSH, lists only the sites the user keeps and leaves it out.
+export type AccountSite< Id extends SitesProviderId = SitesProviderId > = ProviderSites[ Id ] & {
+	inSidebar?: boolean;
+	// A site that isn't launched yet, which its provider keeps until `expiresAt`: where the owner
+	// launches it, and its address with the code that shows it to a visitor.
+	preview?: { expiresAt?: number; expired: boolean; launchUrl?: string; shareUrl?: string };
+};
+
 export interface SyncTimes {
 	localSiteId: string;
 	lastPushTimestamp: string | null;
@@ -32,17 +41,19 @@ function getAccount( config: Config, provider: SitesProviderId ): string | undef
 	return ( providerConfig && owner( providerConfig ) ) || null;
 }
 
-function isConnection(
-	connection: SiteConnection,
+function matchesAccount(
+	connection: Pick< SiteConnection, 'provider' | 'account' >,
 	provider: SitesProviderId,
 	account: string | undefined
 ): boolean {
 	return connection.provider === provider && connection.account === account;
 }
 
-function withoutUndefined( site: object ): Record< string, unknown > {
+function remoteSiteDetails( site: object ): Record< string, unknown > {
 	return Object.fromEntries(
-		Object.entries( site ).filter( ( [ , value ] ) => value !== undefined )
+		Object.entries( site ).filter(
+			( [ key, value ] ) => key !== 'inSidebar' && key !== 'preview' && value !== undefined
+		)
 	);
 }
 
@@ -61,7 +72,7 @@ export async function getRemoteSites< Id extends SitesProviderId >(
 		.flatMap( ( site ) =>
 			( site.connections ?? [] )
 				.filter(
-					( connection ) => ! connection.preview && isConnection( connection, provider, account )
+					( connection ) => ! connection.preview && matchesAccount( connection, provider, account )
 				)
 				.map(
 					( { site: remote, lastPushTimestamp, lastPullTimestamp, localVersionId } ) =>
@@ -105,7 +116,7 @@ export function setRemoteSiteDetails< Id extends SitesProviderId >(
 		lastPushTimestamp,
 		lastPullTimestamp,
 		...remote
-	} = withoutUndefined( site );
+	} = remoteSiteDetails( site );
 	if ( provider === 'wpcom' ) remote.syncSupport = 'already-connected';
 	delete connection.preview;
 	Object.assign( connection.site, remote );
@@ -126,14 +137,40 @@ export async function rememberRemoteSite< Id extends SitesProviderId >(
 	} );
 }
 
-// The sites of a provider without an account that the user keeps in live mode.
+function savedSites< Id extends SitesProviderId >(
+	config: Config,
+	provider: Id,
+	account: string | undefined
+): ProviderSites[ Id ][] {
+	return config.remoteSites
+		.filter( ( entry ) => matchesAccount( entry, provider, account ) )
+		.map( ( entry ) => entry.site as ProviderSites[ Id ] );
+}
+
+export async function getSidebarSiteIds(
+	provider: SitesProviderId,
+	defaults: ( string | number )[]
+) {
+	const config = await readConfig();
+	const account = getAccount( config, provider );
+	if ( account === null ) return new Set< string | number >();
+	const ids = new Set( savedSites( config, provider, account ).map( ( site ) => site.id ) );
+	if ( provider === 'wpcom' && account ) {
+		const hidden = new Set( config.preferences.hiddenWpcomSites?.[ account ] );
+		for ( const id of defaults ) {
+			if ( typeof id === 'number' && ! hidden.has( id ) ) ids.add( id );
+		}
+	}
+	return ids;
+}
+
+// A publishing connection alone never adds the hosted site to the sidebar.
 export async function getSavedRemoteSites< Id extends SitesProviderId >(
 	provider: Id
 ): Promise< ProviderSites[ Id ][] > {
-	const { remoteSites } = await readConfig();
-	return remoteSites
-		.filter( ( entry ) => entry.provider === provider )
-		.map( ( entry ) => entry.site as ProviderSites[ Id ] );
+	const config = await readConfig();
+	const account = getAccount( config, provider );
+	return account === null ? [] : savedSites( config, provider, account );
 }
 
 export async function saveRemoteSite< Id extends SitesProviderId >(
@@ -146,15 +183,23 @@ export async function saveRemoteSite< Id extends SitesProviderId >(
 		lastPushTimestamp: _push,
 		lastPullTimestamp: _pull,
 		...details
-	} = withoutUndefined( site );
+	} = remoteSiteDetails( site );
 	await updateConfig( ( config ) => {
+		const account = getAccount( config, provider );
+		if ( account === null ) {
+			throw new Error( 'Sign in to add this site.' );
+		}
+		const hidden = config.preferences.hiddenWpcomSites;
+		if ( provider === 'wpcom' && account && hidden?.[ account ] ) {
+			hidden[ account ] = hidden[ account ].filter( ( id ) => id !== site.id );
+		}
 		const saved = config.remoteSites.find(
-			( entry ) => entry.provider === provider && entry.site.id === details.id
+			( entry ) => matchesAccount( entry, provider, account ) && entry.site.id === details.id
 		);
 		if ( saved ) {
 			saved.site = details;
 		} else {
-			config.remoteSites.push( { provider, site: details } );
+			config.remoteSites.push( { provider, account, site: details } );
 		}
 	} );
 }
@@ -165,8 +210,15 @@ export async function removeRemoteSite< Id extends SitesProviderId >(
 	siteId: ProviderSites[ Id ][ 'id' ]
 ): Promise< void > {
 	await updateConfig( ( config ) => {
+		const account = getAccount( config, provider );
+		if ( account === null ) return;
+		if ( provider === 'wpcom' && account && typeof siteId === 'number' ) {
+			const hidden = ( config.preferences.hiddenWpcomSites ??= {} );
+			const ids = ( hidden[ account ] ??= [] );
+			if ( ! ids.includes( siteId ) ) ids.push( siteId );
+		}
 		config.remoteSites = config.remoteSites.filter(
-			( entry ) => entry.provider !== provider || entry.site.id !== siteId
+			( entry ) => ! matchesAccount( entry, provider, account ) || entry.site.id !== siteId
 		);
 	} );
 }
@@ -179,7 +231,7 @@ export async function forgetRemoteSite< Id extends SitesProviderId >(
 	await updateConnections( provider, localSiteId, ( local, account ) => {
 		local.connections = local.connections?.filter(
 			( connection ) =>
-				! isConnection( connection, provider, account ) || connection.site.id !== siteId
+				! matchesAccount( connection, provider, account ) || connection.site.id !== siteId
 		);
 	} );
 }

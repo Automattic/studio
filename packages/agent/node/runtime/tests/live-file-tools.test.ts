@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { createLiveFileTools } from '../live-file-tools';
 import type { LiveSiteAccess } from '@studio/providers';
 
-const describeOnPosix = process.platform === 'win32' ? describe.skip : describe;
-
 function fakeLive( files: Record< string, string > ) {
 	const live: LiveSiteAccess = {
 		path: '/var/www',
@@ -16,7 +14,6 @@ function fakeLive( files: Record< string, string > ) {
 			write: vi.fn( async ( file: string, content: string ) => {
 				files[ file ] = content;
 			} ),
-			check: vi.fn( async () => undefined ),
 			mkdir: vi.fn( async () => undefined ),
 			type: vi.fn( async () => 'file' as const ),
 			list: vi.fn( async () => [] ),
@@ -30,7 +27,7 @@ function fakeLive( files: Record< string, string > ) {
 const text = ( result: { content: { type: string; text?: string }[] } ) =>
 	result.content.map( ( item ) => item.text ).join( '\n' );
 
-describeOnPosix( 'file tools on a live site', () => {
+describe( 'file tools on a live site', () => {
 	it( 'writes and edits on the server, from the site’s folder', async () => {
 		const files: Record< string, string > = { '/var/www/style.css': 'body { color: red; }' };
 		const live = fakeLive( files );

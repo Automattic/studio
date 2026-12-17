@@ -1,7 +1,7 @@
 import { Type } from 'typebox';
 import { getSitePluginPath, installCuratedAdmin } from '@studio/agent/node/curate-admin';
-import { defineTool, LOCAL_CHANGE } from './define-tool';
-import { textResult } from './utils';
+import { defineTool, LOCAL_CHANGE } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
 
 export const installCuratedAdminTool = defineTool(
 	'install_curated_admin',

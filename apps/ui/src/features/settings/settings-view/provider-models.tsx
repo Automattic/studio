@@ -14,9 +14,18 @@ import {
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
+	VisuallyHidden,
 } from '@studio/ds';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import { PinIcon, DragHandleIcon, TriangleAlertIcon, UnpinIcon } from '@studio/ds/icons';
+import {
+	ArrowDownIcon,
+	ArrowUpIcon,
+	DragHandleIcon,
+	EllipsisVerticalIcon,
+	PinIcon,
+	TriangleAlertIcon,
+	UnpinIcon,
+} from '@studio/ds/icons';
 import {
 	getAiModels,
 	THINKING_LEVELS,
@@ -199,6 +208,7 @@ export function PinnedModels() {
 	const { data: preferences } = useUserPreferences();
 	const { ready, update } = useChangePinnedModels();
 	const { data } = useAiSettings();
+	const [ moveAnnouncement, setMoveAnnouncement ] = useState( '' );
 	const items = AI_PROVIDER_IDS.flatMap( ( provider ) => {
 		const account = data?.accounts[ provider ];
 		return account?.connected
@@ -219,6 +229,24 @@ export function PinnedModels() {
 	if ( ! visible.length ) return null;
 	const reorderable = ready && visible.length > 1;
 	const ModelLead = visible.length > 1 ? 'button' : 'div';
+	const moveModel = ( key: string, offset: -1 | 1 ) => {
+		const index = visible.findIndex( ( item ) => item.key === key );
+		const next = index + offset;
+		if ( ! reorderable || index === -1 || next < 0 || next >= visible.length ) return;
+		const order = visible.map( ( item ) => item.key );
+		[ order[ index ], order[ next ] ] = [ order[ next ], order[ index ] ];
+		update( { order }, () =>
+			setMoveAnnouncement(
+				sprintf(
+					/* translators: 1: name of the moved model, 2: its new position, 3: number of models. */
+					__( '%1$s moved to position %2$d of %3$d' ),
+					visible[ index ].label,
+					next + 1,
+					order.length
+				)
+			)
+		);
+	};
 	return (
 		<SettingsGroup
 			title={ __( 'Pinned' ) }
@@ -276,11 +304,42 @@ export function PinnedModels() {
 									<PinnedEffort provider={ provider } modelKey={ key } label={ label } />
 								) }
 								<ModelPinButton provider={ provider } model={ id } label={ label } showUnpinIcon />
+								{ visible.length > 1 && (
+									<Menu.Root modal={ false }>
+										<Menu.Trigger
+											render={
+												<IconButton
+													className={ styles.pinnedModelMenu }
+													variant="outline"
+													label={ sprintf( __( 'Move %s' ), label ) }
+													icon={ <EllipsisVerticalIcon /> }
+												/>
+											}
+										/>
+										<Menu.Popup align="end">
+											<Menu.Item
+												disabled={ ! reorderable || key === visible[ 0 ].key }
+												onClick={ () => moveModel( key, -1 ) }
+											>
+												<ArrowUpIcon />
+												{ __( 'Move up' ) }
+											</Menu.Item>
+											<Menu.Item
+												disabled={ ! reorderable || key === visible.at( -1 )?.key }
+												onClick={ () => moveModel( key, 1 ) }
+											>
+												<ArrowDownIcon />
+												{ __( 'Move down' ) }
+											</Menu.Item>
+										</Menu.Popup>
+									</Menu.Root>
+								) }
 							</div>
 						</div>
 					</li>
 				) }
 			/>
+			<VisuallyHidden role="status">{ moveAnnouncement }</VisuallyHidden>
 		</SettingsGroup>
 	);
 }

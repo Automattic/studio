@@ -4,7 +4,7 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { installCuratedAdmin, parseCurateAdminManifest } from '@studio/agent/node/curate-admin';
 import { createFakeHost } from './fake-host';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 const PAGES = 'edit.php?post_type=page';
 

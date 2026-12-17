@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 
 export interface ComposerNotice {
 	message: string;
+	icon?: ReactNode;
 	tourReason?:
 		| 'offline'
 		| 'provider_error'
@@ -24,11 +25,14 @@ export interface ComposerNotice {
 	creditIndicator?: number | 'purchased';
 	onDismiss?: () => void;
 	action?: { label: string; onClick: () => void; ariaLabel?: string };
+	// A dialog the action opens, kept mounted with the notice.
+	dialog?: ReactNode;
 }
 
 export function NoticeTabRow( {
 	className,
 	message,
+	icon,
 	creditIndicator,
 	action,
 	onDismiss,
@@ -39,6 +43,7 @@ export function NoticeTabRow( {
 	tourReason,
 	tourTitle,
 	tourDescription,
+	dialog,
 }: ComposerNotice & {
 	className?: string;
 	feedback?: SubmitFeedback;
@@ -81,6 +86,7 @@ export function NoticeTabRow( {
 					}
 				/>
 			) : null }
+			{ icon }
 			<MarqueeLabel>{ message }</MarqueeLabel>
 			{ action || onDismiss ? (
 				<div className={ styles.actions }>
@@ -108,6 +114,7 @@ export function NoticeTabRow( {
 					) : null }
 				</div>
 			) : null }
+			{ dialog }
 		</div>
 	);
 }

@@ -112,6 +112,117 @@ function InteractiveTargets( { toolsReady = true, allowAnnotation = true } = {} 
 }
 
 describe( 'interactive tour', () => {
+	it( 'tracks a fresh installation from the gallery to completion', async () => {
+		const { connector, readProgress } = setup( { step: 'create' }, { sites: [], annotate: false } );
+		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
+		const advance = async ( name: string, button = 'Next' ) => {
+			const tip = await screen.findByRole( 'dialog', { name } );
+			await user.click( within( tip ).getByRole( 'button', { name: button } ) );
+		};
+		await advance( 'Start from scratch' );
+		await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
+		await user.click( screen.getByRole( 'button', { name: 'View Substrata' } ) );
+		await advance( 'Make it yours', 'Start with this site' );
+		await advance( 'Work with your WordPress' );
+		await advance( 'Publish your WordPress' );
+		await advance( 'Keep creating', 'Done, thanks!' );
+		await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
+		window.dispatchEvent( new Event( 'pagehide' ) );
+
+		const events = connector.trackEvent.mock.calls.filter(
+			( [ event ] ) =>
+				event === TRACKS_EVENTS.TOUR_STEP_VIEWED || event === TRACKS_EVENTS.TOUR_ACTION
+		);
+		const steps = [
+			[ 'create', 2 ],
+			[ 'create-design', 3 ],
+			[ 'create-blueprint', 4 ],
+			[ 'composer', 5 ],
+			[ 'publish', 10 ],
+			[ 'more-sites', 11 ],
+		];
+		const views = events.filter( ( [ event ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED );
+		expect( views.map( ( [ , props ] ) => [ props?.step, props?.step_index ] ) ).toEqual( steps );
+		let currentStep = views[ 0 ][ 1 ];
+		for ( const [ event, props ] of events ) {
+			if ( event === TRACKS_EVENTS.TOUR_STEP_VIEWED ) currentStep = props;
+			expect( props ).toMatchObject( {
+				step: currentStep?.step,
+				step_index: currentStep?.step_index,
+				step_count: 11,
+				tour_version: '1',
+				attempt_id: views[ 0 ][ 1 ]?.attempt_id,
+			} );
+			expect( props?.outcome ).not.toBe( 'abandoned' );
+		}
+		expect( events.at( -1 )?.[ 1 ]?.outcome ).toBe( 'completed' );
+	} );
+
+	it.each( [ 'pagehide', 'unmount' ] )(
+		'records the last visible step once on %s',
+		async ( exit ) => {
+			const { connector } = setup( { step: 'composer' } );
+			const { user, unmount } = renderWithProviders( <Targets />, { connector } );
+			await user.click( await screen.findByRole( 'button', { name: 'Next' } ) );
+			await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
+			if ( exit === 'pagehide' ) window.dispatchEvent( new Event( 'pagehide' ) );
+			else unmount();
+			expect( connector.trackEvent ).toHaveBeenCalledWith(
+				TRACKS_EVENTS.TOUR_ACTION,
+				expect.objectContaining( {
+					step: 'annotate',
+					step_index: 7,
+					step_count: 11,
+					tour_version: '1',
+					outcome: 'abandoned',
+					action: 'abandon',
+					elapsed_ms: expect.any( Number ),
+				} )
+			);
+			unmount();
+			expect(
+				connector.trackEvent.mock.calls.filter( ( [ , props ] ) => props?.outcome === 'abandoned' )
+			).toHaveLength( 1 );
+		}
+	);
+
+	it( 'records leaving the creation tour without a site', async () => {
+		const { connector } = setup( { step: 'create' }, { sites: [] } );
+		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
+		await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
+		await user.click( screen.getByRole( 'button', { name: 'Close Add a WordPress' } ) );
+		await waitFor( () =>
+			expect( connector.trackEvent ).toHaveBeenCalledWith(
+				TRACKS_EVENTS.TOUR_ACTION,
+				expect.objectContaining( { step: 'create', outcome: 'abandoned' } )
+			)
+		);
+	} );
+
+	it( 'records dismissing the pause notice as leaving the tour', async () => {
+		const { connector } = setup( { step: 'publish' } );
+		const { user } = renderWithProviders(
+			<>
+				<Targets />
+				<AppToasts />
+			</>,
+			{ connector }
+		);
+		const tip = await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } );
+		within( tip ).getByRole( 'button', { name: 'Next' } ).focus();
+		await user.keyboard( '{Escape}' );
+		const dismiss = await screen.findByRole( 'button', { name: 'Dismiss Tour paused' } );
+		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
+			TRACKS_EVENTS.TOUR_ACTION,
+			expect.objectContaining( { outcome: 'abandoned' } )
+		);
+		await user.click( dismiss );
+		expect( connector.trackEvent ).toHaveBeenCalledWith(
+			TRACKS_EVENTS.TOUR_ACTION,
+			expect.objectContaining( { step: 'publish', outcome: 'abandoned' } )
+		);
+	} );
+
 	it( 'introduces all workspace steps without running actions and persists completion', async () => {
 		const { connector, readProgress } = setup( {
 			step: 'composer',
@@ -162,7 +273,7 @@ describe( 'interactive tour', () => {
 		await user.click( within( tip ).getByRole( 'button', { name: 'Done, thanks!' } ) );
 		await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
-		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [ 'try-chat', 'share' ] as const )(
@@ -301,6 +412,15 @@ describe( 'interactive tour', () => {
 			TRACKS_EVENTS.TOUR_ACTION,
 			expect.objectContaining( { step: 'composer', action: 'resume', outcome: 'resumed' } )
 		);
+		expect(
+			connector.trackEvent.mock.calls.filter(
+				( [ event ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED
+			)
+		).toHaveLength( 2 );
+		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
+			TRACKS_EVENTS.TOUR_ACTION,
+			expect.objectContaining( { outcome: 'abandoned' } )
+		);
 	} );
 
 	it( 'restores the highlighted Blueprint after pausing from the card and relaunching', async () => {
@@ -312,7 +432,7 @@ describe( 'interactive tour', () => {
 		expect( screen.getByRole( 'button', { name: 'View Substrata' } ) ).toHaveFocus();
 		await firstView.user.keyboard( '{Escape}' );
 		await screen.findByText( 'Tour paused' );
-		expect( screen.getByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
+		expect( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
 		expect( readProgress().step ).toBe( 'create' );
 		firstView.unmount();
 		resetAppMessagesForTests();
@@ -344,10 +464,19 @@ describe( 'interactive tour', () => {
 		const introduction = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( within( introduction ).getByRole( 'button', { name: 'Skip tour' } ) );
 		await waitFor( () => expect( readProgress().step ).toBe( 'skipped' ) );
+		window.dispatchEvent( new Event( 'pagehide' ) );
+		expect( connector.trackEvent ).toHaveBeenCalledWith(
+			TRACKS_EVENTS.TOUR_ACTION,
+			expect.objectContaining( { step: 'create', outcome: 'skipped' } )
+		);
+		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
+			TRACKS_EVENTS.TOUR_ACTION,
+			expect.objectContaining( { outcome: 'abandoned' } )
+		);
 		unmount();
 		connector.getTourProgress.mockClear();
 		renderApp( { connector, path: '/sites?addSite=create' } );
-		await screen.findByRole( 'dialog', { name: 'Add site' } );
+		await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		await waitFor( () => expect( connector.getTourProgress ).toHaveBeenCalled() );
 		expect(
 			screen.queryByRole( 'dialog', { name: 'Start from scratch' } )
@@ -463,7 +592,7 @@ describe( 'interactive tour', () => {
 		);
 	} );
 
-	it.each( [ 'Connect', 'Import' ] )(
+	it.each( [ 'Existing site', 'Import' ] )(
 		'keeps %s available without touring the tab',
 		async ( tab ) => {
 			const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
@@ -485,7 +614,7 @@ describe( 'interactive tour', () => {
 			await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
 			expect(
 				await screen.findByRole( 'dialog', {
-					name: tab === 'Connect' ? 'Start from scratch' : 'Start with a blueprint',
+					name: tab === 'Existing site' ? 'Start from scratch' : 'Start with a blueprint',
 				} )
 			).toBeVisible();
 		}
@@ -511,6 +640,14 @@ describe( 'interactive tour', () => {
 		await screen.findByRole( 'dialog', { name: 'Make it yours' } );
 		await user.click( screen.getByRole( 'button', { name: 'Back to Blueprints' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Start from scratch' } ) ).toBeVisible();
+		const views = connector.trackEvent.mock.calls.filter(
+			( [ event ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED
+		);
+		expect( views.map( ( [ , props ] ) => [ props?.step, props?.step_index ] ) ).toEqual( [
+			[ 'create', 2 ],
+			[ 'create-blueprint', 4 ],
+			[ 'create', 2 ],
+		] );
 		expect( readProgress().step ).toBe( 'create' );
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
@@ -540,7 +677,7 @@ describe( 'interactive tour', () => {
 			await screen.findByLabelText( 'Site name' );
 			expect( screen.queryByRole( 'dialog', { name: 'Make it yours' } ) ).not.toBeInTheDocument();
 			expect( readProgress().step ).toBe( 'create' );
-			const create = screen.getByRole( 'button', { name: 'Add site' } );
+			const create = screen.getByRole( 'button', { name: 'Create site' } );
 			await waitFor( () => expect( create ).toBeEnabled() );
 			await user.click( create );
 			expect(
@@ -548,7 +685,7 @@ describe( 'interactive tour', () => {
 			).toBeVisible();
 			expect( readProgress().step ).toBe( 'composer' );
 			expect( connector.createSite ).toHaveBeenCalledTimes( 1 );
-			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
 		}
 	);
 
@@ -557,7 +694,7 @@ describe( 'interactive tour', () => {
 		connector.createSite.mockRejectedValueOnce( new Error( 'Could not create the site.' ) );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
 		await user.click( await screen.findByRole( 'button', { name: 'Start with Blank site' } ) );
-		const create = screen.getByRole( 'button', { name: 'Add site' } );
+		const create = screen.getByRole( 'button', { name: 'Create site' } );
 		await waitFor( () => expect( create ).toBeEnabled() );
 		await user.click( create );
 		await waitFor( () => expect( connector.createSite ).toHaveBeenCalledTimes( 1 ) );
@@ -578,7 +715,7 @@ describe( 'interactive tour', () => {
 		screen.getByRole( 'button', { name: 'Skip tour' } ).focus();
 		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( readProgress().pause ).toBeTruthy() );
-		expect( screen.getByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
+		expect( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
 	} );
 
 	it( 'allows typing and other UI while a tour tip is open', async () => {
@@ -884,7 +1021,14 @@ describe( 'interactive tour', () => {
 			await waitFor( () =>
 				expect( connector.trackEvent ).toHaveBeenCalledWith(
 					TRACKS_EVENTS.TOUR_STEP_VIEWED,
-					expect.objectContaining( { step: 'intro', source: 'replay', variant: 'sidebar_closed' } )
+					expect.objectContaining( {
+						step: 'intro',
+						step_index: 1,
+						step_count: 11,
+						tour_version: '1',
+						source: 'replay',
+						variant: 'sidebar_closed',
+					} )
 				)
 			);
 			within( sidebarTip ).getByRole( 'button', { name: 'Show sidebar' } ).focus();
@@ -909,7 +1053,7 @@ describe( 'interactive tour', () => {
 			expect(
 				await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 			).toBeVisible();
-			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
 			expect( readProgress().step ).toBe( 'composer' );
 			expect( history.location.pathname ).toBe( '/sites/site-1/new' );
 			expect( connector.createSite ).not.toHaveBeenCalled();
@@ -951,6 +1095,11 @@ describe( 'interactive tour', () => {
 			expect(
 				screen.queryByRole( 'dialog', { name: 'Open the sidebar' } )
 			).not.toBeInTheDocument();
+			window.dispatchEvent( new Event( 'pagehide' ) );
+			expect( connector.trackEvent ).not.toHaveBeenCalledWith(
+				TRACKS_EVENTS.TOUR_ACTION,
+				expect.objectContaining( { outcome: 'abandoned' } )
+			);
 		}
 	);
 
@@ -1031,7 +1180,7 @@ describe( 'interactive tour', () => {
 	it( 'reopens site creation when replaying without a site', async () => {
 		const { connector } = setup( { step: 'skipped' }, { sites: [] } );
 		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
-		await user.click( await screen.findByRole( 'button', { name: 'Close Add site' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Close Add a WordPress' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		act( () => connector.emit( 'onReplayTour' ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Start from scratch' } ) ).toBeVisible();
@@ -1049,7 +1198,7 @@ describe( 'interactive tour', () => {
 				.find( ( element ) => element.dataset.variant === 'dimmed' )!
 		);
 		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument()
 		);
 		expect( readProgress().step ).toBe( 'skipped' );
 	} );

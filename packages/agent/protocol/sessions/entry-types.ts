@@ -18,7 +18,8 @@ export type StudioCustomEntryType =
 	| 'studio.session_context'
 	| 'studio.user_prompt'
 	| 'studio.message_edited'
-	| 'studio.branch_origin';
+	| 'studio.branch_origin'
+	| 'studio.site_agent';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -44,6 +45,8 @@ export interface StudioAgentQuestionData {
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	selectedLabel?: string;
+	// The question ended the turn: the user's next message answers it.
+	endsTurn?: boolean;
 	// Studio's confirmation card: `options` are approve then decline.
 	confirmation?: { details: string[] };
 }
@@ -116,6 +119,8 @@ export interface StudioCustomEntryDataMap {
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
 	'studio.branch_origin': { sessionId: string; entryId: string };
+	// The chat talks to this remote site's own agent, by its `<provider>:<id>`.
+	'studio.site_agent': { siteId: string; agentId: string; model?: string };
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

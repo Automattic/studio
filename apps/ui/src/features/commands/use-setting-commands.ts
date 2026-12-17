@@ -3,6 +3,7 @@ import { MapIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { hasAvailableAiModels, useAiSettings } from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-interface';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
@@ -14,14 +15,13 @@ import { useReplayTour } from '@/features/tour';
 import type { SiteDetails, UserPreferences } from '@/data/core';
 import type { PaletteCommand, SettingToggles } from '@/features/commands/studio-commands';
 
-function useSettingToggles(): SettingToggles {
-	const { data: preferences } = useUserPreferences();
+function useSettingToggles( preferences: UserPreferences | undefined ): SettingToggles {
 	const { showRecentChats, autoCollapseSites } = useSidebarPreferences();
 	const save = useSaveUserPreferences();
 	const toggle = (
 		key: keyof UserPreferences,
 		checked: boolean | undefined,
-		label: string,
+		label: string | undefined,
 		success: string
 	) => ( {
 		checked: !! checked,
@@ -60,30 +60,24 @@ function useSettingToggles(): SettingToggles {
 		'collapse-sidebar-groups': toggle(
 			'autoCollapseSites',
 			autoCollapseSites,
+			autoCollapseSites ? __( 'Allow multiple sites to stay expanded' ) : undefined,
 			autoCollapseSites
-				? __( 'Disable automatic sidebar collapsing' )
-				: __( 'Enable automatic sidebar collapsing' ),
-			autoCollapseSites
-				? __( 'Automatic sidebar collapsing disabled.' )
-				: __( 'Automatic sidebar collapsing enabled.' )
+				? __( 'Multiple sites can now stay expanded.' )
+				: __( 'Only one site will stay expanded at a time.' )
 		),
 		'batch-notes': toggle(
 			'batchAnnotations',
 			preferences.batchAnnotations ?? true,
+			preferences.batchAnnotations ?? true ? __( 'Send annotations one at a time' ) : undefined,
 			preferences.batchAnnotations ?? true
-				? __( 'Send changes one at a time' )
-				: __( 'Batch changes' ),
-			preferences.batchAnnotations ?? true
-				? __( 'Changes sent one at a time' )
-				: __( 'Changes batched' )
+				? __( 'Annotations will be sent one at a time.' )
+				: __( 'Annotations will be sent together.' )
 		),
 
 		'open-chat-on-site-start': toggle(
 			'openChatOnSiteStart',
 			preferences.openChatOnSiteStart,
-			preferences.openChatOnSiteStart
-				? __( 'Hide chat when starting sites' )
-				: __( 'Show chat when starting sites' ),
+			preferences.openChatOnSiteStart ? __( 'Hide chat when a site starts' ) : undefined,
 			preferences.openChatOnSiteStart
 				? __( 'Sites will start with the panel expanded.' )
 				: __( 'Sites will start with chat.' )
@@ -104,8 +98,10 @@ export function useSettingCommands(
 	site?: SiteDetails
 ): PaletteCommand[] {
 	const openSettings = useOpenSettings();
-	const toggles = useSettingToggles();
+	const { data: preferences } = useUserPreferences();
+	const toggles = useSettingToggles( preferences );
 	const user = useAuthUser();
+	const { data: aiSettings } = useAiSettings();
 	const connector = useConnector();
 	const locale = useUserLocale();
 	const resetAppearance = useResetAppearance();
@@ -116,6 +112,9 @@ export function useSettingCommands(
 		scope,
 		site,
 		signedIn: ! user.isSuccess || !! user.data,
+		hasAiModels: hasAvailableAiModels( aiSettings ),
+		sessionConfirmations: connector.capabilities.sessionConfirmations === true,
+		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
 		localMachine: connector.capabilities.localMachine,
 		loopbackSignIn: connector.capabilities.loopbackSignIn,
 		globalSkills: connector.capabilities.globalSkills,

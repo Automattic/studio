@@ -322,6 +322,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		site_create: __( 'Create site' ),
 		site_list: __( 'List sites' ),
 		site_info: __( 'Get site info' ),
+		site_set: __( 'Change site settings' ),
 		site_start: __( 'Start site' ),
 		site_stop: __( 'Stop site' ),
 		site_delete: __( 'Delete site' ),
@@ -429,6 +430,7 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 		case 'site_create':
 			return typeof input.name === 'string' ? input.name : '';
 		case 'site_info':
+		case 'site_set':
 		case 'site_start':
 		case 'site_stop':
 		case 'site_delete':

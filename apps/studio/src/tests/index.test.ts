@@ -9,6 +9,7 @@ import { createMainWindow, getMainWindow } from 'src/main-window';
 
 vi.mock( 'fs' );
 vi.mock( 'file-stream-rotator' );
+vi.mock( '@studio/providers/ssh-owner' );
 vi.mock( 'src/main-window' );
 vi.mock( 'src/updates' );
 vi.mock( '@sentry/electron/main', () => ( {
@@ -437,6 +438,10 @@ describe( 'App initialization', () => {
 
 			const contents = {
 				id: 7,
+				downloadURL: vi.fn(),
+				copyImageAt: vi.fn(),
+				inspectElement: vi.fn(),
+				navigationHistory: { canGoBack: () => true, canGoForward: () => false },
 				hostWebContents: { isDestroyed: () => false, send: vi.fn() },
 				getType: () => contentsType,
 				getURL: () => 'http://localhost:8881/wp-admin/post.php?post=1&action=edit',
@@ -490,13 +495,109 @@ describe( 'App initialization', () => {
 			expect( windowOpenHandler( { url, disposition: 'background-tab' } ) ).toEqual( {
 				action: 'deny',
 			} );
-			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-open-link', {
+			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-action', {
+				action: 'open-link',
 				guestId: 7,
 				url,
 			} );
 			expect( contents.loadURL ).not.toHaveBeenCalled();
 			expect( shell.openExternal ).not.toHaveBeenCalled();
 		} );
+
+		it( 'offers Annotate only on enabled guests and sends the clicked position', async () => {
+			const { contents } = await capturePopupHandling( 'webview' );
+			const { Menu } = await import( 'electron' );
+			const browser = await import( 'src/lib/preview-browser' );
+			const enabled = vi.spyOn( browser, 'canAnnotateWebview' ).mockReturnValue( true );
+			const open = () => {
+				findListener( contents.on, 'context-menu' )?.( {}, { x: 17, y: 42 } );
+				return vi
+					.mocked( Menu.buildFromTemplate )
+					.mock.lastCall![ 0 ].find( ( item ) => item.label === 'Annotate' );
+			};
+			const item = open();
+			item?.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
+			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-action', {
+				guestId: 7,
+				action: 'annotate',
+				x: 17,
+				y: 42,
+			} );
+			enabled.mockRestore();
+			expect( open() ).toBeUndefined();
+		} );
+
+		it( 'groups image actions and inspects the clicked position', async () => {
+			const { contents } = await capturePopupHandling( 'webview' );
+			const { Menu } = await import( 'electron' );
+			const browser = await import( 'src/lib/preview-browser' );
+			const enabled = vi.spyOn( browser, 'canAnnotateWebview' ).mockReturnValue( true );
+			const srcURL = 'https://example.org/photo.png';
+			findListener( contents.on, 'context-menu' )?.(
+				{},
+				{ mediaType: 'image', srcURL, x: 12, y: 25, hasImageContents: true }
+			);
+			const items = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
+			expect( items.map( ( item ) => item.label ?? item.type ) ).toEqual( [
+				'Annotate',
+				'separator',
+				'Attach image to chat',
+				'Save image as…',
+				'Copy image',
+				'separator',
+				'Inspect',
+			] );
+			enabled.mockRestore();
+			for ( const item of items.slice( 3 ) )
+				item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
+			expect( contents.downloadURL ).toHaveBeenCalledWith( srcURL );
+			expect( contents.copyImageAt ).toHaveBeenCalledWith( 12, 25 );
+			expect( contents.inspectElement ).toHaveBeenCalledWith( 12, 25 );
+		} );
+		it.each( [
+			[ {}, [ 'Back', 'Forward', 'Reload', 'Inspect' ] ],
+			[ { selectionText: 'Selected' }, [ 'Copy', 'Inspect' ] ],
+			[
+				{ isEditable: true, editFlags: { canPaste: true } },
+				[ 'Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Select all', 'Inspect' ],
+			],
+		] as const )( 'offers actions for %j', async ( params, labels ) => {
+			const { contents } = await capturePopupHandling( 'webview' );
+			const { Menu } = await import( 'electron' );
+			findListener( contents.on, 'context-menu' )?.( {}, params );
+			const items = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
+			expect( items.map( ( item ) => item.label ).filter( Boolean ) ).toEqual( labels );
+		} );
+
+		it.each( [ '', 'https://example.org/' ] )(
+			'attaches the image independently of its link %s',
+			async ( linkURL ) => {
+				const { contents } = await capturePopupHandling( 'webview' );
+				const { Menu } = await import( 'electron' );
+				const srcURL = 'https://example.org/photo.png';
+				findListener( contents.on, 'context-menu' )?.(
+					{},
+					{ linkURL, mediaType: 'image', srcURL }
+				);
+				const items = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
+				expect( items.slice( 0, 3 ).map( ( item ) => item.label ) ).toEqual( [
+					'Attach image to chat',
+					'Save image as…',
+					'Copy image',
+				] );
+				expect( items.some( ( item ) => item.label === 'Copy link' ) ).toBe( !! linkURL );
+				items[ 0 ].click?.(
+					items[ 0 ] as Electron.MenuItem,
+					undefined,
+					{} as Electron.KeyboardEvent
+				);
+				expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-action', {
+					guestId: 7,
+					action: 'attach-image',
+					url: srcURL,
+				} );
+			}
+		);
 
 		it( 'offers a Studio tab for a same-site link in the guest context menu', async () => {
 			const { contents } = await capturePopupHandling( 'webview' );
@@ -506,7 +607,8 @@ describe( 'App initialization', () => {
 			const [ item ] = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
 			expect( item.label ).toBe( 'Open link in new tab' );
 			item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
-			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-open-link', {
+			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-action', {
+				action: 'open-link',
 				guestId: 7,
 				url,
 			} );
@@ -519,7 +621,7 @@ describe( 'App initialization', () => {
 				const { clipboard, Menu } = await import( 'electron' );
 				findListener( contents.on, 'context-menu' )?.( {}, { linkURL: url } );
 				const template = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
-				const item = template.at( -1 )!;
+				const item = template.find( ( entry ) => entry.label === 'Copy link' )!;
 				expect( item.label ).toBe( 'Copy link' );
 				item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
 				expect( clipboard.writeText ).toHaveBeenCalledWith( url );

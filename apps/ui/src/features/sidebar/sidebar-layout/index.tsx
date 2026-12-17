@@ -1,5 +1,5 @@
 import { Menu, Popover, ResizeHandle, ResizeOverlay, useHasOpenDialog } from '@studio/ds';
-import { useMediaQuery, useScrollFade, useStoredFlag } from '@studio/ds/hooks';
+import { useMediaQuery, useScrollFade } from '@studio/ds/hooks';
 import { getMotionDuration } from '@studio/ds/theme';
 import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useConnector } from '@/data/core';
 import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { useFullscreen } from '@/data/host/use-fullscreen';
-import { useSites } from '@/data/queries/use-sites';
+import { useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import {
 	PANEL_WIDTHS_RESET_EVENT,
 	PANEL_SPLIT_MIN_WIDTH,
@@ -25,8 +25,9 @@ import {
 import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
-import { SidebarModeSwitch } from '@/features/sidebar/sidebar-mode-switch';
 import { SiteList } from '@/features/sidebar/site-list';
+import { useStoredFlag } from '@/lib/stored-map';
+import appIcon from '../../../../../studio/assets/studio-app-icon.ico';
 import styles from './style.module.css';
 import { useResizablePanel } from './use-resizable-panel';
 import { useSidebarWindowButtons } from './use-sidebar-window-buttons';
@@ -43,24 +44,17 @@ const findToggle = () =>
 
 function SidebarContents( {
 	active,
-	flyout = false,
 	hasMacTitleBar,
 	onSiteOpen,
 	scrollRef,
 }: {
 	active: boolean;
-	flyout?: boolean;
 	hasMacTitleBar: boolean;
 	onSiteOpen?: () => void;
 	scrollRef: RefCallback< HTMLDivElement >;
 } ) {
 	return (
 		<>
-			{ flyout ? (
-				<div inert={ ! active }>
-					<SidebarModeSwitch className={ styles.flyoutModeSwitch } />
-				</div>
-			) : null }
 			<div ref={ scrollRef } className={ styles.sidebarScroll } inert={ ! active }>
 				<Menu.CollisionPaddingContext.Provider
 					value={ hasMacTitleBar ? MAC_MENU_PADDING : undefined }
@@ -85,6 +79,7 @@ export function SidebarLayout( {
 	chatOnly?: boolean;
 } ) {
 	const connector = useConnector();
+	const hosted = ! connector.capabilities.localMachine;
 	const fullscreen = useFullscreen();
 	const hasMacTitleBar = connector.reservesTrafficLightSpace && ! fullscreen;
 	const hasOpenDialog = useHasOpenDialog();
@@ -100,8 +95,9 @@ export function SidebarLayout( {
 		storageKey: SIDEBAR_PANEL_STORAGE_KEY,
 		onCollapse: () => setCollapsed( true ),
 	} );
-	const sites = useSites();
-	const emptyWorkspace = sites.isSuccess && sites.data.length === 0;
+	const { local, live } = useWorkspaceSiteLists();
+	const workspaceLoaded = local.isSuccess && ! live.isPending;
+	const emptyWorkspace = workspaceLoaded && ! local.data.length && ! live.data?.length;
 
 	const [ sidebarFlyoutState, setSidebarFlyoutState ] = useState< 'closed' | 'hover' | 'open' >(
 		'closed'
@@ -169,12 +165,12 @@ export function SidebarLayout( {
 	const overlay = sidebarResize.viewportWidth - sidebarResize.width < PANEL_SPLIT_MIN_WIDTH;
 	const wasEmptyWorkspace = useRef( false );
 	useEffect( () => {
-		if ( ! sites.isSuccess ) return;
+		if ( ! workspaceLoaded ) return;
 		if ( emptyWorkspace || ( wasEmptyWorkspace.current && ! overlay ) ) {
 			setCollapsed( emptyWorkspace );
 		}
 		wasEmptyWorkspace.current = emptyWorkspace;
-	}, [ sites.isSuccess, emptyWorkspace, overlay, setCollapsed ] );
+	}, [ workspaceLoaded, emptyWorkspace, overlay, setCollapsed ] );
 	useEffect( () => {
 		if ( overlay ) setCollapsed( true );
 		return clearHoverTimer;
@@ -313,7 +309,9 @@ export function SidebarLayout( {
 							<div
 								className={ styles.root }
 								data-mac-title-bar={ hasMacTitleBar || undefined }
-								data-sidebar-below-header={ ( overlay && ! hasMacTitleBar ) || undefined }
+								data-sidebar-below-header={
+									( ( overlay || hosted ) && ! hasMacTitleBar ) || undefined
+								}
 								style={ sidebarStyle }
 								onPointerEnter={ ( event ) => {
 									if ( peek && event.pointerType === 'mouse' ) hoverLeave();
@@ -321,6 +319,14 @@ export function SidebarLayout( {
 								onPointerLeave={ handleWindowLeave }
 								onPointerMove={ hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined }
 							>
+								{ hosted && (
+									<img
+										className={ styles.appIcon }
+										src={ appIcon }
+										alt="WordPress Studio"
+										draggable={ false }
+									/>
+								) }
 								{ ! docked && ! hasOpenDialog && (
 									<div
 										ref={ sidebarEdge }
@@ -405,7 +411,6 @@ export function SidebarLayout( {
 											>
 												<SidebarContents
 													active={ peek || sidebarFlyoutOpen }
-													flyout
 													hasMacTitleBar={ hasMacTitleBar }
 													onSiteOpen={ closeSidebarFlyout }
 													scrollRef={ ( node ) => {
@@ -442,7 +447,7 @@ export function SidebarLayout( {
 									ref={ workspaceRef }
 									className={ styles.main }
 									data-sidebar-flyout-over-header={
-										peek || ( hasMacTitleBar && sidebarFlyoutOpen ) || undefined
+										( peek && ! hosted ) || ( hasMacTitleBar && sidebarFlyoutOpen ) || undefined
 									}
 								>
 									{ sidebarFlyoutState !== 'closed' ? (

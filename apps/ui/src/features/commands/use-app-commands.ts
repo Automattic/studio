@@ -6,8 +6,8 @@ import { __ } from '@wordpress/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useColorScheme } from '@/data/host/use-color-scheme';
+import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
-import { useSites } from '@/data/queries/use-sites';
 import { useSaveUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenFeedback } from '@/data/use-open-feedback';
 import { useOpenSettings } from '@/data/use-open-settings';
@@ -19,6 +19,9 @@ import { getAppCommands, getPaletteChats } from '@/features/commands/studio-comm
 import { useSettingCommands } from '@/features/commands/use-setting-commands';
 import { useCollapseAll } from '@/features/sidebar';
 import { useOpenAddSite } from '@/features/sites';
+import type { SiteDetails } from '@/data/core';
+
+const NO_SITES: SiteDetails[] = [];
 
 // The commands available everywhere: sites, chats, settings and the app's own.
 export function useAppCommands( siteId?: string ) {
@@ -26,7 +29,7 @@ export function useAppCommands( siteId?: string ) {
 	const navigate = useNavigate();
 	const openSettings = useOpenSettings();
 	const openAddSite = useOpenAddSite();
-	const { data: sites = [] } = useSites();
+	const sites = useWorkspaceSites() ?? NO_SITES;
 	const { data: sessions = [] } = useSessions();
 	const openSite = useOpenSite();
 	const preview = useOptionalSessionPreviewUI();
@@ -75,5 +78,5 @@ export function useAppCommands( siteId?: string ) {
 		openFeedback,
 		collapseAll,
 	} );
-	return { commands, chats };
+	return { commands, chats, sites };
 }

@@ -55,6 +55,7 @@ import {
 	fetchStudioAssistantQuota,
 } from '@studio/common/lib/studio-assistant-quota';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import {
 	AI_PROVIDER_IDS,
@@ -70,8 +71,10 @@ import {
 } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
+import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	resolveAiConnection,
+	resolveSiteAgent,
 	resolveImageGenerator,
 	resolveInitialAiProvider,
 	resolveUnavailableAiProvider,
@@ -83,11 +86,11 @@ import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
 import { hasAutomaticCheckpoints, saveCheckpoint } from 'cli/lib/checkpoints';
-import { findSiteByFolder, findSiteById } from 'cli/lib/cli-config/sites';
-import { disconnectFromDaemon } from 'cli/lib/daemon-client';
+import { findSiteByFolder } from 'cli/lib/cli-config/sites';
+import { notifyTerminal } from 'cli/lib/notify';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
-import { isSiteRunning } from 'cli/lib/site-utils';
 import { maybeShowTosNotice } from 'cli/lib/tos-notice';
+import { maybeShowUsageNotice } from 'cli/lib/usage-notice';
 import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/tracks';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
@@ -97,9 +100,9 @@ import type {
 	StudioCustomEntryType,
 	StudioUserPromptData,
 } from '@studio/agent/protocol/sessions/entry-types';
+import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
-import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { TracksProps } from '@studio/common/lib/record-tracks-event';
 
 const logger = new Logger< string >();
@@ -297,9 +300,17 @@ export async function runCommand( options: {
 		};
 	}
 	ui.start();
+	if ( ui instanceof AiChatUI ) {
+		ui.setAutoMode(
+			await readAgentAutoMode( options.resumeSession?.summary.id ?? options.resumeSessionId ).catch(
+				() => false
+			)
+		);
+	}
 	ui.showWelcome();
 
 	await maybeShowTosNotice( () => ui.showTosNotice() );
+	await maybeShowUsageNotice( () => ui.showUsageNotice() );
 
 	if ( options.showLegacyCommandNotice && ! isJsonMode ) {
 		ui.showInfo( __( 'ⓘ The "studio ai" command is now "studio code".' ) );
@@ -355,12 +366,6 @@ export async function runCommand( options: {
 		const sm = await ensureSession();
 		fn( sm );
 	};
-
-	if ( ui instanceof JsonAdapter ) {
-		ui.onBeforeExit = async () => {
-			ui.stop();
-		};
-	}
 
 	// Omits `provider` on purpose: an entry carrying one is a user pin
 	// (persistProviderPin), and a per-turn write would overwrite it with the
@@ -589,9 +594,10 @@ export async function runCommand( options: {
 		}
 	}
 
-	async function askUserAndPersistAnswers(
-		questions: AskUserQuestion[]
-	): Promise< Record< string, string > > {
+	async function persistQuestions(
+		questions: AskUserQuestion[],
+		endsTurn = false
+	): Promise< void > {
 		for ( const question of questions ) {
 			await append( ( sm ) =>
 				appendStudioEntry( sm, 'studio.agent_question', {
@@ -602,13 +608,25 @@ export async function runCommand( options: {
 						...( option.image ? { image: option.image } : {} ),
 					} ) ),
 					multiSelect: question.multiSelect,
+					...( endsTurn ? { endsTurn } : {} ),
 					...( question.confirmation ? { confirmation: question.confirmation } : {} ),
 				} )
 			);
 		}
+	}
 
+	async function askUserAndPersistAnswers(
+		questions: AskUserQuestion[]
+	): Promise< Record< string, string > > {
+		await persistQuestions( questions );
+
+		// A declined question is not something the user said.
+		const unattended = ui instanceof JsonAdapter && ui.unattended;
+		if ( ! ( ui instanceof JsonAdapter ) ) {
+			void notifyTerminal( __( 'Studio Code needs your answer' ) );
+		}
 		const answers = await ui.askUser( questions );
-		for ( const question of questions ) {
+		for ( const question of unattended ? [] : questions ) {
 			const answer = answers[ question.question ];
 			if ( typeof answer !== 'string' || ! answer.trim() ) {
 				continue;
@@ -640,7 +658,17 @@ export async function runCommand( options: {
 		const sm = await ensureSession();
 		const sessionId = sm.getSessionId();
 		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
-		const ai = await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
+		const site = ui.activeSite;
+		const remoteSite = site?.remoteSite;
+		const siteAgent = remoteSite && getSessionSiteAgent( sm.getEntries(), remoteSite );
+		const ai =
+			remoteSite && siteAgent
+				? await resolveSiteAgent( remoteSite, {
+						agentId: siteAgent.agentId,
+						sessionId,
+						model: siteAgent.model,
+				  } )
+				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
 
 		ui.beginAgentTurn( sessionId );
 
@@ -648,29 +676,7 @@ export async function runCommand( options: {
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = formatReplyPrompt( prompt, reply );
-		const site = ui.activeSite;
-		let siteData: ConfigSite | undefined;
-		// The stored running flag can be absent or stale — the session event log
-		// carries no running state, replay hardcodes false, and the site can be
-		// started/stopped mid-session — so ask the daemon before every turn.
-		// Resolve by id when the session recorded one, so a folder reused by a
-		// newer site can't redirect the turn; the registry record also refreshes
-		// a moved site's current name/path. Old events only carry the path.
-		if ( site && ! site.remoteSite ) {
-			siteData = site.id ? await findSiteById( site.id ) : await findSiteByFolder( site.path );
-			if ( siteData ) {
-				site.id = siteData.id;
-				site.name = siteData.name;
-				site.path = siteData.path;
-				site.running = await isSiteRunning( siteData.id );
-			} else {
-				site.running = false;
-			}
-			// isSiteRunning leaves a DaemonBus socket open, which keeps headless
-			// (--json) runs alive after turn.completed; close it so the process
-			// can exit naturally.
-			await disconnectFromDaemon();
-		}
+		const siteData = await refreshActiveSite( site );
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).
@@ -755,6 +761,16 @@ export async function runCommand( options: {
 			session: sm,
 			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
+			// A Studio app shows the questions in the chat and sends the answer as the next message.
+			onShowQuestions:
+				ui instanceof JsonAdapter && ui.showsQuestionsInChat
+					? async ( questions ) => {
+							await persistQuestions( questions, true );
+							ui.showQuestions( questions );
+					  }
+					: undefined,
+			unattended: ui instanceof JsonAdapter && ui.unattended,
+			onConnecting: ( connecting ) => ui.setConnecting( connecting ),
 			onEvent: ( event ) => {
 				if ( event.type === 'message_start' && event.message.role === 'user' ) {
 					// Pi delivers the initial user message, then steers in submission order.
@@ -977,6 +993,9 @@ export async function runCommand( options: {
 		maybeAutoSwitchProvider,
 		persistSessionContext,
 		persistThinking,
+		async getSessionId() {
+			return ( await ensureSession() ).getSessionId();
+		},
 		async readThinking() {
 			return resolveSessionThinking( ( await ensureSession() ).getEntries(), currentModel );
 		},
@@ -1024,6 +1043,7 @@ export async function runCommand( options: {
 			);
 			const loaded = await loadHydratedAiSession( getSessionsDirectory(), summary.id );
 			session = await agent.sessions.open( summary.filePath );
+			ui.setAutoMode( await readAgentAutoMode( summary.id ) );
 			const context = resolveResumeSessionContext( loaded );
 			if ( context.provider ) {
 				currentProvider = context.provider;
@@ -1068,6 +1088,7 @@ export async function runCommand( options: {
 		async clearSession() {
 			ui.setReply( undefined );
 			session = await agent.sessions.create();
+			ui.setAutoMode( await readAgentAutoMode() );
 			ui.clearTranscript();
 			ui.showWelcome();
 			ui.showInfo( __( 'Conversation cleared' ) );
@@ -1172,7 +1193,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 				.option( 'permission-response', {
 					type: 'string',
 					hidden: true,
-					description: __( 'JSON-encoded permission response for a paused session' ),
+					description: __( 'JSON-encoded answers to what the agent asks in this run, by question' ),
 				} );
 
 			return chain.check( ( argv ) => {

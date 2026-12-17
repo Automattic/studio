@@ -1,6 +1,6 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	loadedSession,
 	renderConversation,
@@ -623,3 +623,19 @@ it.each( [
 		if ( expected ) expect( visible[ 0 ] ).toHaveTextContent( expected );
 	}
 );
+
+it( 'links each sent chat mention to its selected chat even when titles match', () => {
+	const onOpenChat = vi.fn();
+	renderConversation(
+		loadedSession( [
+			promptEntry( 'Compare @[Colors](chat:first) with @[Colors](chat:second).' ),
+		] ),
+		{ onOpenChat }
+	);
+	const links = screen.getAllByRole( 'link', { name: 'Colors' } );
+	expect( links[ 0 ] ).toHaveAttribute( 'href', '/sessions/first' );
+	expect( links[ 1 ] ).toHaveAttribute( 'href', '/sessions/second' );
+	expect( links[ 0 ].parentElement ).toHaveTextContent( 'Compare Colors with Colors.' );
+	fireEvent.click( links[ 1 ] );
+	expect( onOpenChat ).toHaveBeenCalledWith( 'second' );
+} );

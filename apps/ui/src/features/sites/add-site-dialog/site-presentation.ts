@@ -8,8 +8,7 @@ interface PresentedRemoteSite {
 }
 
 export function presentRemoteSites( remoteSites: SyncSite[] ): PresentedRemoteSite[] {
-	return remoteSites.flatMap( ( site ) => {
-		if ( site.syncSupport === 'already-connected' ) return [];
+	return remoteSites.map( ( site ) => {
 		let group: ConnectSiteGroup = 'unavailable';
 		if ( site.syncSupport === 'syncable' ) {
 			group = 'available';
@@ -18,7 +17,7 @@ export function presentRemoteSites( remoteSites: SyncSite[] ): PresentedRemoteSi
 		} else if ( site.syncSupport === 'needs-upgrade' ) {
 			group = 'needs-upgrade';
 		}
-		return [ { site, group } ];
+		return { site, group };
 	} );
 }
 

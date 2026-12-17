@@ -51,7 +51,7 @@
 		},
 		{
 			"name": "add-site",
-			"description": "Add site dialog: New / Connect / Import, Blueprint categories, and the Blueprints library",
+			"description": "Add site dialog: New / Existing site / Import, Blueprint categories, and the Blueprints library",
 			"meta": {
 				"pages": [ "sites.md", "blueprints/index.md" ],
 				"replaces": [ "2025/01/add-a-site.png" ]
@@ -185,7 +185,7 @@
 		},
 		{
 			"name": "add-site-connect",
-			"description": "Add site → Connect, signed out: Connect to an existing WordPress",
+			"description": "Add site → Existing site, signed out",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
 				{
@@ -195,21 +195,21 @@
 							"name": "Ways to add a site"
 						},
 						"role": "tab",
-						"name": "Connect",
+						"name": "Existing site",
 						"exact": true
 					}
 				},
 				{
 					"waitFor": {
 						"role": "heading",
-						"name": "Connect to an existing WordPress"
+						"name": "Existing site"
 					}
 				}
 			]
 		},
 		{
 			"name": "add-site-import",
-			"description": "Add site → Import: Drop your file here / Choose file, for Blueprints, backups and WordPress exports",
+			"description": "Add site → Import, with a drop area for files and folders",
 			"meta": {
 				"pages": [ "import-export.md", "blueprints/index.md" ],
 				"replaces": [ "2025/01/add-a-site-1.png" ]
@@ -228,7 +228,8 @@
 				},
 				{
 					"waitFor": {
-						"text": "Drop your file here"
+						"role": "heading",
+						"name": "Import a blueprint"
 					}
 				}
 			]

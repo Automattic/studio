@@ -17,6 +17,28 @@ type AnnotationEvent = Exclude<
 	{ type: 'browser-command' | 'selection' | 'annotation-tool' }
 >;
 
+export function toSurfaceAnchor(
+	anchor: AnnotationAnchor,
+	box: Pick< DOMRect, 'left' | 'top' >,
+	scaleX = 1,
+	scaleY = 1
+): AnnotationAnchor {
+	const position = ( point: AnnotationAnchor ) => ( {
+		left: box.left + point.left * scaleX,
+		top: box.top + point.top * scaleY,
+	} );
+	return {
+		...position( anchor ),
+		...( anchor.origin && {
+			origin: {
+				...position( anchor.origin ),
+				scaleX: ( anchor.origin.scaleX ?? 1 ) * scaleX,
+				scaleY: ( anchor.origin.scaleY ?? 1 ) * scaleY,
+			},
+		} ),
+	};
+}
+
 // Where the note being written sits over the preview, from the picks and
 // moves the annotated surface reports.
 export function usePreviewAnnotations( {
@@ -47,7 +69,7 @@ export function usePreviewAnnotations( {
 	const toViewportAnchor = useCallback(
 		( anchor: AnnotationAnchor | null ) => {
 			const box = viewportRef.current?.getBoundingClientRect();
-			return anchor && box ? { left: anchor.left - box.left, top: anchor.top - box.top } : null;
+			return anchor && box ? toSurfaceAnchor( anchor, { left: -box.left, top: -box.top } ) : null;
 		},
 		[ viewportRef ]
 	);
@@ -88,7 +110,14 @@ export function usePreviewAnnotations( {
 			} else if ( event.id === editingId ) {
 				const next = toViewportAnchor( event.anchor );
 				setAnnotationAnchor( ( current ) =>
-					current?.left === next?.left && current?.top === next?.top ? current : next
+					current?.left === next?.left &&
+					current?.top === next?.top &&
+					current?.origin?.left === next?.origin?.left &&
+					current?.origin?.top === next?.origin?.top &&
+					current?.origin?.scaleX === next?.origin?.scaleX &&
+					current?.origin?.scaleY === next?.origin?.scaleY
+						? current
+						: next
 				);
 			}
 		},

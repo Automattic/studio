@@ -18,6 +18,7 @@ import { readAuthToken } from '@studio/common/lib/auth-token';
 import { updateConfig } from '@studio/common/lib/config/store';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
+import { getProviderServices } from '@studio/providers/services';
 import { vi, type Mock } from 'vitest';
 import type { AskUserQuestion } from '@studio/agent/node';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
@@ -44,7 +45,8 @@ vi.mock( 'cli/lib/tracks', async ( importActual ) => {
 	const actual = await importActual< typeof import('cli/lib/tracks') >();
 	return { ...actual, recordTracksEvent: vi.fn() };
 } );
-vi.mock( 'cli/ai/auth', () => ( {
+vi.mock( 'cli/ai/auth', async ( importOriginal ) => ( {
+	resolveSiteAgent: ( await importOriginal< typeof import('cli/ai/auth') >() ).resolveSiteAgent,
 	getStudioUserAgent: () => 'WordPressStudio',
 	resolveInitialAiProvider: vi.fn(),
 	resolveAiConnection: vi.fn(),
@@ -54,6 +56,7 @@ vi.mock( 'cli/ai/auth', () => ( {
 vi.mock( 'cli/lib/providers', () => ( {
 	connectInTerminal: vi.fn(),
 	isProviderConnected: vi.fn(),
+	readInlineConfig: vi.fn( () => ( { token: 'inline-token' } ) ),
 } ) );
 vi.mock( '@studio/common/lib/ai-settings', () => ( {
 	describeAccount: vi.fn().mockReturnValue( { connected: false } ),
@@ -414,6 +417,58 @@ describe( 'AI runCommand — active site banner running state', () => {
 		expect( dispatched().activeSite?.running ).toBe( false );
 	} );
 
+	it.each( [
+		{ agentId: 'site-agent', model: undefined, expectedAgent: 'site-agent' },
+		{ agentId: 'editor', model: 'fast', expectedAgent: 'editor' },
+		{ agentId: undefined, model: undefined, expectedAgent: 'site-agent' },
+	] )(
+		'uses the recorded site agent $agentId with model $model',
+		async ( { agentId, model, expectedAgent } ) => {
+			const sites = getProviderServices( 'wpcom' ).sites!;
+			const connection = { piProvider: 'site-agent-test', model: {} } as ReturnType<
+				NonNullable< typeof sites.agent >
+			>;
+			const agent = vi.spyOn( sites, 'agent' ).mockReturnValue( connection );
+			( openStudioSession as Mock ).mockResolvedValueOnce( {
+				appendCustomEntry: vi.fn( () => 'entry-id' ),
+				getSessionId: () => 'session-id',
+				getEntries: () => [
+					{
+						type: 'custom',
+						customType: 'studio.site_agent',
+						data: { siteId: 'wpcom:123', agentId, model },
+					},
+				],
+			} );
+
+			try {
+				await runCommand( {
+					adapter: new JsonAdapter(),
+					initialMessage: 'hello',
+					resumeSession: {
+						summary: { id: 'session-id', filePath: '/sessions/session-id.jsonl' },
+						entries: [],
+					} as never,
+					activeSite: {
+						name: 'Live',
+						path: '',
+						remoteSite: 'wpcom:123',
+						url: 'https://example.wordpress.com',
+					},
+				} );
+
+				expect( agent ).toHaveBeenCalledExactlyOnceWith( { token: 'inline-token' }, '123', {
+					agentId: expectedAgent,
+					sessionId: 'session-id',
+					model,
+				} );
+				expect( resolveAiConnection ).not.toHaveBeenCalled();
+			} finally {
+				agent.mockRestore();
+			}
+		}
+	);
+
 	it( 'skips the daemon check for remote sites', async () => {
 		await runCommand( {
 			adapter: new JsonAdapter(),
@@ -430,6 +485,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 		expect( isSiteRunning ).not.toHaveBeenCalled();
 		expect( dispatched().prompt ).toBe( 'hello' );
 		expect( dispatched().activeSite ).toMatchObject( { remoteSite: 'wpcom:123' } );
+		expect( resolveAiConnection ).toHaveBeenCalled();
 	} );
 } );
 

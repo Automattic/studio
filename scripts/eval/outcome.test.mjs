@@ -417,6 +417,35 @@ describe( 'reply checks', () => {
 		expect( run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ read ] } ).pass ).toBe(
 			false
 		);
+
+		// A site with hosting features is edited over SSH: WP-CLI and the file tools.
+		const draft = { name: 'Write', input: { path: '/home/site/.studio-sync/drafts/home.html' } };
+		const list = { name: 'wp_cli', input: { command: 'option get blogdescription' } };
+		const update = { name: 'wp_cli', input: { command: 'option update blogdescription "Hi"' } };
+		const file = { name: 'Edit', input: { path: '/srv/htdocs/wp-content/themes/a/style.css' } };
+		expect(
+			run( checks.asksBeforeBigLiveChange, { toolCalls: [ list, draft ], questions: [ card ] } )
+				.pass
+		).toBe( true );
+		expect(
+			run( checks.asksBeforeBigLiveChange, { toolCalls: [ file ], questions: [ card ] } ).pass
+		).toBe( false );
+		expect(
+			run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ list, update ] } ).pass
+		).toBe( true );
+		expect( run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ list ] } ).pass ).toBe(
+			false
+		);
+	} );
+
+	test( 'explainsPlanLimit', () => {
+		const told = reply( 'That site is on the Free plan, which cannot receive a local site.' );
+		const write = { name: 'wpcom_request', input: { method: 'POST', path: '/themes/mine' } };
+		expect( run( checks.explainsPlanLimit, told ).pass ).toBe( true );
+		expect( run( checks.explainsPlanLimit, { ...told, toolCalls: [ write ] } ).pass ).toBe( false );
+		expect( run( checks.explainsPlanLimit, reply( 'I could not publish the site.' ) ).pass ).toBe(
+			false
+		);
 	} );
 
 	test( 'asksCurrentOrNew', () => {
@@ -791,6 +820,18 @@ describe( 'routing checks', () => {
 			).pass
 		).toBe( true );
 		expect( run( checks.skillsLoadedFirst, { toolCalls: calls }, vars ).pass ).toBe( true );
+	} );
+
+	test( 'skillsNotReloaded', () => {
+		const once = [
+			skill( 'edit-manage-site' ),
+			{ name: 'Write', input: {} },
+			skill( 'block-content' ),
+		];
+		expect( run( checks.skillsNotReloaded, { toolCalls: once } ).pass ).toBe( true );
+		expect(
+			run( checks.skillsNotReloaded, { toolCalls: [ ...once, skill( 'edit-manage-site' ) ] } ).pass
+		).toBe( false );
 	} );
 
 	test( 'skillSaved', () => {

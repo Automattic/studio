@@ -17,6 +17,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { showToast } from '@/data/app-messages';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useDeleteSite } from '@/data/queries/use-sites';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { SiteCard } from '@/features/site-card';
 import { getSiteUrl } from '@/features/sites/get-site-url';
 import styles from './style.module.css';
@@ -34,7 +35,7 @@ function LocalSiteCard( { site, actions }: { site: SiteDetails; actions?: ReactN
 	const thumbnail = useSiteThumbnail( site.id );
 	return (
 		<SiteCard
-			title={ site.name }
+			title={ getSiteDisplayName( site.name ) }
 			description={ getSiteUrl( site )
 				.replace( /^https?:\/\//, '' )
 				.replace( /\/$/, '' ) }
@@ -136,12 +137,12 @@ export function DeleteSiteDialog( {
 				}
 			} }
 		>
-			<DialogContent layout="confirmation" initialFocus={ cancelRef }>
+			<DialogContent layout="compact" initialFocus={ cancelRef }>
 				<DialogHeader>
 					<DialogTitle>
 						{ count === 1
 							? /* translators: %s: site name. */
-							  sprintf( __( 'Remove %s?' ), includedSites[ 0 ].name )
+							  sprintf( __( 'Remove %s?' ), getSiteDisplayName( includedSites[ 0 ].name ) )
 							: sprintf(
 									/* translators: %d: number of sites. */
 									_n(
@@ -169,7 +170,10 @@ export function DeleteSiteDialog( {
 											icon={ <XIcon /> }
 											label={ __( 'Exclude' ) }
 											/* translators: %s: site name. */
-											aria-label={ sprintf( __( 'Exclude “%s” from removal' ), site.name ) }
+											aria-label={ sprintf(
+												__( 'Exclude “%s” from removal' ),
+												getSiteDisplayName( site.name )
+											) }
 											disabled={ pending }
 											onClick={ () => {
 												focusIndex.current = index;

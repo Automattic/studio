@@ -12,7 +12,10 @@ export interface IpcEvents {
 	'new-chat': [ void ];
 	'open-folder': [ void ];
 	'open-site': [ { siteId: string } ];
-	'preview-open-link': [ { guestId: number; url: string } ];
+	'preview-action': [
+		| { guestId: number; action: 'open-link' | 'attach-image'; url: string }
+		| { guestId: number; action: 'annotate'; x: number; y: number },
+	];
 	'pull-site': [ { remoteSiteId: number } ];
 	// `source` is what the site is created from, when it isn't the Blueprint itself.
 	'add-site-with-blueprint': [ { blueprint: Blueprint; source?: string } ];
@@ -21,6 +24,7 @@ export interface IpcEvents {
 	'site-event': [ SiteEvent ];
 	'snapshot-event': [ SnapshotEvent ];
 	'sync-activity': [ SyncEvent ];
+	'show-whats-new': [ void ];
 	'replay-tour': [ void ];
 	'sync-connect-site': [
 		{
@@ -46,6 +50,8 @@ export interface IpcEvents {
  */
 export type AppUpdateStatus = (
 	| { state: 'idle' | 'checking'; currentVersion: string | null }
+	// Found, but the download waits for a click because the network saves data.
+	| { state: 'available'; currentVersion: string | null; newVersion: string | null }
 	| { state: 'downloading'; currentVersion: string | null; newVersion: string | null }
 	| { state: 'ready'; currentVersion: string | null; newVersion: string | null }
 	| {

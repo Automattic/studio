@@ -27,6 +27,10 @@ export interface AgentQuestionRenderItem {
 	entryId?: string;
 	key: string;
 	question: string;
+	// The question ended its turn: the user answers it with a message.
+	endsTurn?: boolean;
+	// The user went on with a message of their own, which the agent read as the answer.
+	answeredInChat?: boolean;
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	pickedLabel?: string;
@@ -330,6 +334,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 					question: data.question,
 					options: data.options,
 					multiSelect: data.multiSelect,
+					...( data.endsTurn ? { endsTurn: true } : {} ),
 					pickedLabel: data.selectedLabel ?? resolveBatchedAnswerForQuestion( entries, entryIndex ),
 					...( data.confirmation ? { confirmation: data.confirmation } : {} ),
 				} );
@@ -337,6 +342,15 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			entryIndex -= 1;
 			if ( questions.length === 0 ) {
 				continue;
+			}
+			if ( questions[ 0 ].endsTurn ) {
+				const next = entries
+					.slice( entryIndex + 1 )
+					.find( ( later ) => isStudioCustomEntryOfType( later, 'studio.user_prompt' ) );
+				const repliedTo = next?.data?.reply?.entryId;
+				if ( next && ! questions.some( ( question ) => question.entryId === repliedTo ) ) {
+					for ( const question of questions ) question.answeredInChat = true;
+				}
 			}
 			items.push( {
 				kind: 'agent-question-batch',

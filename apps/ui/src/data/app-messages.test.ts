@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+	clearToast,
 	dismissToast,
 	finishToastExit,
 	getQueuedToastCount,
@@ -31,6 +32,19 @@ describe( 'app-messages', () => {
 		vi.useRealTimers();
 	} );
 
+	it( 'reports a user dismissal once and ignores programmatic removal', () => {
+		const onDismiss = vi.fn();
+		const id = toast.info( 'Paused', { onDismiss } );
+		dismissToast( id );
+		dismissToast( id );
+		expect( onDismiss ).toHaveBeenCalledOnce();
+
+		const other = toast.info( 'Resuming', { onDismiss } );
+		clearToast( other );
+		dismissToast( other );
+		expect( onDismiss ).toHaveBeenCalledOnce();
+	} );
+
 	it( 'expires confirmations after their full visible duration', () => {
 		toast.success( 'Saved' );
 		vi.advanceTimersByTime( 4499 );
@@ -39,6 +53,26 @@ describe( 'app-messages', () => {
 		expect( getVisibleToasts()[ 0 ].leaving ).toBe( true );
 		settleExit();
 		expect( titles() ).toEqual( [] );
+	} );
+
+	it( 'gives a delayed notice its full visible duration', () => {
+		toast.success( 'Saved', { delayMs: 320, durationMs: 500 } );
+		vi.advanceTimersByTime( 319 );
+		expect( titles() ).toEqual( [] );
+		vi.advanceTimersByTime( 1 );
+		expect( titles() ).toEqual( [ 'Saved' ] );
+		vi.advanceTimersByTime( 499 );
+		expect( getVisibleToasts()[ 0 ].leaving ).toBeUndefined();
+		vi.advanceTimersByTime( 1 );
+		expect( getVisibleToasts()[ 0 ].leaving ).toBe( true );
+	} );
+
+	it( 'keeps a newer notice when it replaces a delayed one', () => {
+		const id = 'creation';
+		toast.success( 'Site created', { id, delayMs: 320 } );
+		toast.success( 'Chat ready', { id } );
+		vi.advanceTimersByTime( 320 );
+		expect( titles() ).toEqual( [ 'Chat ready' ] );
 	} );
 
 	it.each( [ 'error', 'warning' ] as const )( 'keeps %s until manually dismissed', ( intent ) => {

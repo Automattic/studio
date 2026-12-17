@@ -76,6 +76,35 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	align-items: center;
 }
 
+.siteRow[data-has-expiry] {
+	height: auto;
+	padding-block: var( --space-1 );
+}
+
+.siteRow[data-has-expiry] > svg {
+	translate: 0 calc( var( --text-xxs--line-height ) / -2 );
+}
+
+.siteRow[data-has-expiry] .siteText {
+	display: grid;
+	line-height: var( --leading-normal );
+	grid-template-columns: minmax( 0, 1fr );
+}
+
+.siteRow[data-has-expiry] .environment {
+	margin-inline-start: 0;
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.siteRow[data-has-expiry] ~ .siteActions {
+	inset-block-start: 50%;
+	translate: 0 -50%;
+}
+
 .statusButton[aria-busy='true'] {
 	visibility: visible;
 }
@@ -89,6 +118,10 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 
 .siteActions {
 	align-items: center;
+}
+
+.runningSiteDot {
+	color: var( --sidebar-site-running );
 }
 
 .needsInputBadge {
@@ -117,8 +150,13 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .empty {
+	display: flex;
+	align-items: center;
+	min-height: var( --control-size );
 	padding: var( --space-1 ) var( --space-2 );
-	color: var( --muted-foreground );
+	color: var( --placeholder-foreground );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
 }
 
 /* Wraps the sidebar's groups without adding a box of its own. */
@@ -216,6 +254,17 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	pointer-events: auto;
 }
 
+.activeGroupFilter {
+	color: var( --foreground );
+}
+
+.filterValue {
+	flex: 1;
+	margin-inline-start: var( --space-2 );
+	color: var( --item-detail-foreground, var( --muted-foreground ) );
+	text-align: end;
+}
+
 .groupHeader[data-clipped] > :not( :first-child ) {
 	visibility: hidden;
 }
@@ -239,6 +288,11 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	padding-block-start: var( --space-3 );
 }
 
+.stopSiteIcon,
+.cancelStartIcon {
+	color: var( --sidebar-site-stop );
+}
+
 .cancelStartIcon,
 .statusButton:not( [data-start-clicked] ):is( :hover, :focus-visible ) .startSpinner {
 	display: none;
@@ -249,4 +303,22 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 
 .chatActions > button {
 	--button-hover-background: transparent;
+}
+
+.previewDetails {
+	padding: var( --space-2 );
+	font-weight: var( --font-weight-medium );
+	overflow-wrap: anywhere;
+}
+
+.previewMeta,
+.environment {
+	font-size: var( --text-xs );
+	color: var( --muted-foreground );
+	font-weight: var( --font-weight-normal );
+}
+
+.environment {
+	margin-inline-start: var( --space-1_5 );
+	flex-shrink: 0;
 }

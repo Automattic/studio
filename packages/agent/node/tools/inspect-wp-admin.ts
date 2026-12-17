@@ -1,7 +1,7 @@
 import { Type } from 'typebox';
 import { readAdminInventory } from '@studio/agent/node/admin-inventory';
-import { defineTool, READ_ONLY } from './define-tool';
-import { textResult } from './utils';
+import { defineTool, READ_ONLY } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
 
 export const inspectWpAdminTool = defineTool(
 	'inspect_wp_admin',

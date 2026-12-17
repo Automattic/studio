@@ -580,26 +580,6 @@ STUDIO_PREVIEW_SHORTCUTS;
 		`,
 	} );
 
-	// A hosted `studio serve` serves its sites to itself with a certificate from its own
-	// authority, which WordPress's bundled certificates don't include.
-	if ( process.env.STUDIO_CA_BUNDLE ) {
-		muPlugins.push( {
-			filename: '0-machine-ca-bundle.php',
-			content: `<?php
-			$studio_ca_bundle = getenv( 'STUDIO_CA_BUNDLE' );
-			if ( $studio_ca_bundle && is_readable( $studio_ca_bundle ) ) {
-				add_filter( 'http_request_args', function ( $args ) use ( $studio_ca_bundle ) {
-					$args['sslcertificates'] = $studio_ca_bundle;
-					return $args;
-				} );
-			}
-			`,
-		} );
-	}
-
-	// Studio Cloud's gate lets only the signed-in owner reach a site, from wherever they are.
-	const autoLoginGatedElsewhere = Boolean( process.env.STUDIO_SITE_URL_TEMPLATE );
-
 	// Auto-login functionality via dedicated endpoint
 	muPlugins.push( {
 		filename: '0-auto-login.php',
@@ -621,7 +601,7 @@ STUDIO_PREVIEW_SHORTCUTS;
 				return;
 			}
 
-			if ( ! ${ autoLoginGatedElsewhere ? 'true' : 'studio_request_is_local()' } ) {
+			if ( ! studio_request_is_local() ) {
 				wp_die( 'Auto-login works only from this computer.', '', array( 'response' => 403 ) );
 			}
 

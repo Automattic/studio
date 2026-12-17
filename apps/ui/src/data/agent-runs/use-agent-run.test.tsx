@@ -230,6 +230,7 @@ describe( 'useAgentRun queued handoff', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		const invalidate = vi.spyOn( queryClient, 'invalidateQueries' );
+		connector.getActiveAgentRuns.mockResolvedValue( [] );
 		await act( async () => connector.emit( 'onConnectionRestored' ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 		expect( invalidate ).toHaveBeenCalledWith(

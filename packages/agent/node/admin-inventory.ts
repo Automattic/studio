@@ -1,5 +1,5 @@
-import { openPage } from './pages';
-import type { HostSite } from './host';
+import { pageBrowser } from '@studio/agent/core/pages';
+import type { HostSite } from '@studio/agent/core/host';
 
 interface AdminMenuItem {
 	screen: string;
@@ -19,7 +19,7 @@ export interface AdminInventory {
 export async function readAdminInventory( site: HostSite ): Promise< AdminInventory > {
 	// `curate-admin-full` shows the uncurated admin to an administrator, so a
 	// second run still sees everything on the site.
-	const page = await openPage( {
+	const page = await pageBrowser().open( {
 		url: `${ site.url }/wp-admin/?curate-admin-full=1`,
 		signIn: true,
 	} );

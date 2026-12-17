@@ -184,7 +184,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				  }
 				: view.target
 				? { kind: 'chooser' as const, unavailableTarget: true }
-				: shareEntryView( targets.targets, targetsUnavailable );
+				: targets.entryView;
 			if ( next.kind === 'details' ) targets.select( targets.findTarget( next.targetKey )! );
 			setView( next );
 		} else if (
@@ -1633,7 +1633,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				/>
 			) }
 			<Dialog open={ previewLimitOpen } onOpenChange={ setPreviewLimitOpen }>
-				<DialogContent layout="confirmation" finalFocus={ trigger }>
+				<DialogContent layout="compact" finalFocus={ trigger }>
 					<DialogHeader>
 						<DialogTitle>{ __( 'Preview limit reached' ) }</DialogTitle>
 						<DialogDescription>

@@ -10,12 +10,14 @@ import {
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import { Button, IconButton, Spinner, VisuallyHidden } from '@studio/ds';
-import { ArrowDownIcon } from '@studio/ds/icons';
+import { getRemoteEditNotice } from '@/data/site-environment';
+import { ArrowDownIcon, CloudIcon } from '@studio/ds/icons';
 import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useConnectLiveSite } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -23,9 +25,11 @@ import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-setti
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
+import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSession, useSessions, useSetSessionThinking } from '@/data/queries/use-sessions';
-import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
 	isSiteIncomplete,
 	useIsSiteBusy,
@@ -58,6 +62,7 @@ import {
 	useComposerNotice,
 	type ComposerHandle,
 } from '@/features/composer';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
 import { Conversation } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
@@ -109,17 +114,28 @@ function SessionViewContent( {
 	const branchReference = data && getBranchOrigin( data.entries )?.data;
 	const branchSource = sessions?.find( ( session ) => session.id === branchReference?.sessionId );
 	const sessionSummary = data?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
+	const { command: confirmationCommand, saving: savingConfirmations } = useChatConfirmationCommand(
+		sessionSummary,
+		sessionId ? undefined : siteId
+	);
 	const ownerSite = sessionId
 		? findAiSessionOwnerSite( sites, sessionSummary )
 		: sites?.find( ( site ) => site.id === siteId );
 	const siteExists = useSiteExists( siteId );
 	useEffect( () => {
 		if ( ! sessionId && siteExists === false ) {
-			void navigate( { to: '/' } );
+			void navigate( { to: '/leave', search: true } );
 		}
 	}, [ navigate, sessionId, siteExists ] );
 	const sendDraft = useSendSiteDraft( ownerSite );
 	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
+	const agents = effectiveEnvironment === 'live' ? ownerSite?.agents : undefined;
+	const recordedSiteAgent =
+		data && sessionSummary?.ownerSiteId
+			? getSessionSiteAgent( data.entries, sessionSummary.ownerSiteId )
+			: undefined;
+	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
+	const canChooseAgent = ! sessionId && ! draft.sessionId;
 	const {
 		isRunning,
 		hasActiveRun,
@@ -153,13 +169,14 @@ function SessionViewContent( {
 	const { data: authUser } = useAuthUser();
 	// Refetching a failed check (opening the model picker does) puts the query
 	// back to pending; only the first check holds the chat back.
-	const isQuotaLoading = isQuotaPending && ! isQuotaFetched;
+	const isQuotaLoading = ! siteAgent && isQuotaPending && ! isQuotaFetched;
 	const { data: aiSettings } = useAiSettings();
 	const sessionProvider =
 		( ! sessionId && draft.provider ) ||
 		getEffectiveSessionProvider( data?.entries ?? [], aiSettings );
-	const isWpcom = sessionProvider === 'wpcom';
-	const notice = useComposerNotice( sessionProvider, ownerSite?.id );
+	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
+	const studioNotice = useComposerNotice( sessionProvider, ownerSite );
+	const notice = siteAgent ? undefined : studioNotice;
 	// A fresh wpcom session defaults to balanced when the paid tiers are
 	// unlocked, fast otherwise.
 	const defaultModel = useMemo(
@@ -312,6 +329,12 @@ function SessionViewContent( {
 
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	useMarkChatRead( sessionId, data?.summary, hasActiveRun );
+	// Studio Code works on the site's server; a site's own agent needs no connection from here.
+	const liveRemoteSite =
+		effectiveEnvironment === 'live' && ! siteAgent && ! ownerSite?.liveIssue
+			? ownerSite?.id
+			: undefined;
+	useConnectLiveSite( liveRemoteSite, hasActiveRun );
 
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
 	const { mutate: startSite } = useStartSite();
@@ -373,12 +396,16 @@ function SessionViewContent( {
 				isSiteStarting
 					? /* translators: %s: site name. */ __( 'Starting %s' )
 					: /* translators: %s: site name. */ __( 'Work with %s' ),
-				ownerSite.name
+				getSiteDisplayName( ownerSite.name )
 		  )
 		: undefined;
 
 	// The empty state fades out under the first prompt, then unmounts.
 	const showEmpty = isEmpty && ! queuedPrompts.length;
+	const remoteEditNotice =
+		showEmpty && effectiveEnvironment === 'live'
+			? getRemoteEditNotice( ownerSite?.liveRemote?.site, connector.capabilities.localMachine )
+			: undefined;
 	const [ emptySessionId, setEmptySessionId ] = useState( showEmpty ? draftKey : null );
 	if ( showEmpty && emptySessionId !== draftKey ) {
 		setEmptySessionId( draftKey );
@@ -466,7 +493,7 @@ function SessionViewContent( {
 	const notFound = !! error && /session not found/i.test( error.message );
 	useEffect( () => {
 		if ( notFound ) {
-			void navigate( { to: '/' } );
+			void navigate( { to: '/leave', search: true } );
 		}
 	}, [ notFound, navigate ] );
 
@@ -515,6 +542,7 @@ function SessionViewContent( {
 						start={ headerStart }
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
+						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }
 					/>
 				)
 			}
@@ -540,6 +568,8 @@ function SessionViewContent( {
 					</div>
 					<Composer
 						ref={ composerRef }
+						confirmationCommand={ confirmationCommand }
+						savingConfirmations={ savingConfirmations }
 						resumeQueueAction={ resumeQueueAction }
 						queue={
 							visibleQueuedPrompts.length ? (
@@ -547,6 +577,7 @@ function SessionViewContent( {
 									prompts={ visibleQueuedPrompts }
 									onRemove={ removeQueuedPrompt }
 									pauseReason={ queuePauseReason }
+									onResume={ resumeQueueAction?.onClick }
 									waitingForAnswer={ waitingForAnswer }
 									busy={ hasActiveRun }
 									steeringAvailable={ steeringAvailable }
@@ -634,9 +665,22 @@ function SessionViewContent( {
 						}
 						isSiteStarting={ isSiteStarting }
 						environment={ effectiveEnvironment }
+						siteAgents={ agents }
+						siteAgent={ siteAgent }
+						onAgentChange={
+							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
+						}
 						dropTarget={ frameNode }
 						annotationSiteId={ annotationSiteId }
 						notice={ notice }
+						fallbackNotice={
+							remoteEditNotice
+								? {
+										icon: <CloudIcon width={ 16 } height={ 16 } aria-hidden="true" />,
+										message: remoteEditNotice,
+								  }
+								: undefined
+						}
 					/>
 				</div>
 			}
@@ -676,7 +720,7 @@ function SessionViewContent( {
 							connector.capabilities.messageReplies && isChatReady ? replyToQuestion : undefined
 						}
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
-						onOpenBranch={ switchSession }
+						onOpenChat={ switchSession }
 						onStartChat={ startOfferedChat }
 						revealMessage={ revealMessage }
 						onBranch={

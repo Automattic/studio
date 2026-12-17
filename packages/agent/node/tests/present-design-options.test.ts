@@ -1,8 +1,7 @@
 import os from 'node:os';
-import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { bindTool, type ToolResult } from '@studio/agent/node/tools/define-tool';
-import { createPresentDesignOptionsTool } from '@studio/agent/node/tools/present-design-options';
+import { bindTool, type ToolResult } from '@studio/agent/core/tools/define-tool';
+import { createPresentDesignOptionsTool } from '@studio/agent/core/tools/present-design-options';
 import { createFakeHost } from './fake-host';
 import type { LiveSiteAccess } from '@studio/providers';
 
@@ -10,12 +9,14 @@ vi.mock( '@studio/agent/node/screenshot-storage', () => ( {
 	resolveScreenshotDirectory: async () => os.tmpdir(),
 } ) );
 const { captureScreenshotBuffer } = vi.hoisted( () => ( {
-	captureScreenshotBuffer: vi.fn( async ( _page: { html: string } ) => ( {
-		buffer: Buffer.from( 'jpeg' ),
-		contentHeight: 900,
-	} ) ),
+	captureScreenshotBuffer: vi.fn(
+		async ( _page: { html?: string; url?: string }, ..._rest: unknown[] ) => ( {
+			buffer: Buffer.from( 'jpeg' ),
+			contentHeight: 900,
+		} )
+	),
 } ) );
-vi.mock( '@studio/agent/node/tools/screenshot-helpers', () => ( {
+vi.mock( '@studio/agent/core/tools/screenshot-helpers', () => ( {
 	captureScreenshotBuffer,
 	saveScreenshotFile: async () => ( { path: '/tmp/design-options.jpg' } ),
 } ) );
@@ -82,11 +83,40 @@ describe( 'present_design_options', () => {
 			options: args.options.map( ( option ) => ( { ...option, preview } ) ),
 		} );
 
-		expect( read ).toHaveBeenCalledWith(
-			path.resolve( '/var/www/html/wp-content/uploads/hero.webp' )
-		);
+		expect( read ).toHaveBeenCalledWith( '/var/www/html/wp-content/uploads/hero.webp' );
 		expect( captureScreenshotBuffer.mock.calls[ 0 ][ 0 ].html ).toBe(
 			`<img src="data:image/webp;base64,${ Buffer.from( 'webp' ).toString( 'base64' ) }">`
 		);
+	} );
+
+	it( 'shows variations on a site page with each option CSS', async () => {
+		const result = await presentDesignOptions().rawHandler( {
+			question: 'Which heading font?',
+			page: 'http://localhost:8888/',
+			section: 'header',
+			options: [
+				{ label: 'Fraunces', description: 'Soft serif.', preview: 'body { --a: 1 }' },
+				{ label: 'Syne', description: 'Wide sans.', preview: 'body { --a: 2 }' },
+			],
+		} );
+
+		expect( captureScreenshotBuffer ).toHaveBeenCalledWith(
+			{ url: 'http://localhost:8888/' },
+			expect.anything(),
+			expect.objectContaining( { css: 'body { --a: 2 }', scrollTo: 'header' } )
+		);
+		expect( textOf( result ) ).toContain( 'make new variations' );
+	} );
+
+	it( 'asks for the page when previews are CSS', async () => {
+		await expect(
+			presentDesignOptions().rawHandler( {
+				question: 'Which heading font?',
+				options: [
+					{ label: 'Fraunces', description: 'Soft serif.', preview: 'h1 { font-family: a }' },
+					{ label: 'Syne', description: 'Wide sans.', preview: 'h1 { font-family: b }' },
+				],
+			} )
+		).rejects.toThrow( 'pass the site page it applies to as `page`' );
 	} );
 } );

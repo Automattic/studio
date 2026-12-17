@@ -1,5 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { createWriteStream, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+	createWriteStream,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	symlinkSync,
+	writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
@@ -15,6 +22,25 @@ esac
 
 describe.skipIf( process.platform === 'win32' )( 'pulling over SSH', () => {
 	const server = useFakeServer( FAKE_WP );
+
+	it( 'refuses a multisite pull without running SSH commands', async () => {
+		await expect(
+			sshSites.pullArchive!(
+				undefined,
+				{
+					id: `deploy@acme.test:${ server.dir }/www`,
+					name: 'Acme',
+					url: 'https://acme.test',
+					contentDir: path.join( server.dir, 'www/wp-content' ),
+					multisite: true,
+				},
+				{ optionsToSync: [ 'all' ] },
+				new WritableStream< Uint8Array >(),
+				() => {}
+			)
+		).rejects.toMatchObject( { code: 'ssh_multisite' } );
+		expect( existsSync( path.join( server.dir, 'args.log' ) ) ).toBe( false );
+	} );
 
 	async function pull( optionsToSync: ( 'all' | 'plugins' )[] ) {
 		const root = path.join( server.dir, 'www' );

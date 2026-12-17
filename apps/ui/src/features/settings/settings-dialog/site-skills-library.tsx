@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useSiteAgentFiles, useUpdateSiteAgentFiles } from '@/data/queries/use-site-agent-files';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { SettingsHelpLink } from '../settings-help-link';
 import { SettingsLoadState, SettingsSectionLink } from '@/features/settings/settings-view/rows';
 import {
@@ -51,9 +52,8 @@ export function SiteSkillsLibrary( {
 	if ( ! files ) {
 		return <SettingsLoadState loadFailed={ isError } onRetry={ () => void refetch() } />;
 	}
-	// The list also holds the skills for all sites, for the chat's `/` menu. An older server
-	// lists the skills Studio ships that the site doesn't have, too.
-	const skills = files.filter( ( file ) => file.installed && ! file.globalSource );
+	// The list also holds the skills for all sites, for the chat's `/` menu.
+	const skills = files.filter( ( file ) => ! file.globalSource );
 	const shown = skills.filter( ( skill ) => matchesSkillSearch( skill, query ) );
 	const report = ( error: Error ) => {
 		toast.error( __( 'Couldn’t open the skill' ), { description: error.message } );
@@ -99,7 +99,7 @@ export function SiteSkillsLibrary( {
 				/* translators: 1: the skill's name, 2: the site's name. */
 				__( 'Delete “%1$s” from %2$s?' ),
 				deleting?.displayName ?? '',
-				site.name
+				getSiteDisplayName( site.name )
 			) }
 			pending={ update.isPending }
 			error={ update.error?.message }
@@ -122,7 +122,7 @@ export function SiteSkillsLibrary( {
 				<SkillEditor
 					key={ editing.id ?? '' }
 					siteId={ site.id }
-					scopeLabel={ site.name }
+					scopeLabel={ getSiteDisplayName( site.name ) }
 					skillId={ editing.id }
 					actions={ edited ? actionsFor( edited, false ) : undefined }
 					onBack={ () => setEditing( null ) }

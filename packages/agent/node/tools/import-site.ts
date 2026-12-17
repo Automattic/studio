@@ -1,7 +1,8 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { defineTool, LOCAL_OVERWRITE } from './define-tool';
-import { textResult } from './utils';
+import { defineTool, LOCAL_OVERWRITE } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 export const importSiteTool = defineTool(
 	'site_import',
@@ -17,8 +18,9 @@ export const importSiteTool = defineTool(
 			await context.host.sites.import( site, args.importFile, context.onProgress );
 			return textResult( `Imported ${ args.importFile } into "${ site.name }".` );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to import site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to import site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

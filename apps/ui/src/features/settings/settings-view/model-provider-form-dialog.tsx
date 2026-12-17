@@ -99,7 +99,7 @@ export function ModelProviderFormDialog( {
 				if ( ! next ) onClose();
 			} }
 		>
-			<DialogContent initialFocus={ method ? input : firstChoice }>
+			<DialogContent layout="compact" initialFocus={ method ? input : firstChoice }>
 				<DialogHeader>
 					<DialogTitle>
 						{ method

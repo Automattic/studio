@@ -82,6 +82,7 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		answerQuestion: answerRunQuestion,
 		dismissUnansweredQuestions,
 		clearQuestionAnswer: clearRunQuestionAnswer,
+		syncActiveRuns,
 	} = useAgentRunStore();
 	// Per-session slices keep their identity while other sessions update, so
 	// this only re-renders when this session's state actually changes.
@@ -97,6 +98,8 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				throw new Error( 'No session selected' );
 			}
 			const live = stateStore.getState()[ sessionId ] ?? initialAgentRunState;
+			// A message held behind a run is the first sign the run may be over without saying so.
+			if ( live.runId ) void syncActiveRuns();
 			if (
 				connector.steerAgentRun &&
 				options.delivery === 'steer' &&
@@ -174,7 +177,15 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			}
 			await startRun( sessionId, prompt, options );
 		},
-		[ connector, dispatchSession, dismissUnansweredQuestions, stateStore, sessionId, startRun ]
+		[
+			connector,
+			dispatchSession,
+			dismissUnansweredQuestions,
+			stateStore,
+			sessionId,
+			startRun,
+			syncActiveRuns,
+		]
 	);
 
 	const interrupt = useCallback( async () => {

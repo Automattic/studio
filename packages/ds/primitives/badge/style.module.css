@@ -73,6 +73,8 @@
 	}
 
 	.badge[data-variant='muted'] {
+		--text-surface: var( --muted );
+
 		background-color: var( --muted );
 		color: var( --foreground );
 	}

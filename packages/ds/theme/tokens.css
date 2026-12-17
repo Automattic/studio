@@ -88,7 +88,7 @@
 	--destructive-fill: var( --destructive-button-fill );
 	--destructive-foreground: var( --destructive-button-foreground );
 
-	--backdrop: rgb( 0 0 0 / 25% );
+	--backdrop: rgb( 0 0 0 / 30% );
 
 	/* Vivid status dots, a step brighter than the text colors above. */
 	--status-running: #16a34a;
@@ -353,7 +353,7 @@
 	--warning: #f0c33c;
 	--destructive-fill: #ff8085;
 	--destructive-foreground: var( --background );
-	--backdrop: rgb( 0 0 0 / 35% );
+	--backdrop: rgb( 0 0 0 / 40% );
 	--sidebar-site-running: hsl( 210 100% 66% );
 	--sidebar-site-stop: hsl( 358 100% 69% );
 }

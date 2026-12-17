@@ -63,6 +63,7 @@ import { ConnectPanel } from './connect-panel';
 import { AddSiteContext, type CreatedSetupSite, type SetupSource } from './context';
 import { CreatePanel, mapBlueprintToFormValues } from './create-panel';
 import { ImportPanel } from './import-panel';
+import { NewLiveSitePanel } from './new-live-site-panel';
 import { StaticImportPanel } from './static-import-panel';
 import { getStaticSiteName } from './static-site-source';
 import { StaticSiteUrlForm } from './static-site-url-form';
@@ -104,7 +105,8 @@ const getFinalFocus = () =>
 /**
  * Creates, connects or imports a site over the current screen, opened by the
  * `addSite` search param (`?addSite=connect`). `pin` pins the new site. It waits
- * for Settings to close when both are asked for.
+ * for Settings to close when both are asked for. A host without a local machine makes the new site
+ * on the user's account.
  */
 export function AddSiteDialog() {
 	const connector = useConnector();
@@ -704,13 +706,15 @@ export function AddSiteDialog() {
 						<BlueprintDetails
 							blueprint={ view.blueprint }
 							useCase={ view.useCase }
-							choosingBlueprint={ choosingBlueprint }
+							choosingBlueprint={ choosingBlueprint || ! local }
 							busy={ !! progress }
-							onSelect={ choosingBlueprint ? selectBlueprint : addBlueprint }
+							onSelect={ choosingBlueprint || ! local ? selectBlueprint : addBlueprint }
 						/>
 					) : null }
 					{ view.name === 'setup' ? (
-						source.type === 'import' && source.backup ? (
+						! local ? (
+							<NewLiveSitePanel />
+						) : source.type === 'import' && source.backup ? (
 							<ImportPanel backup={ source.backup } />
 						) : source.type === 'static' ? (
 							<StaticImportPanel source={ source.source } name={ source.name } />

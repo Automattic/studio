@@ -12,12 +12,13 @@ This doc is the map of that structure. It does not replace the per-feature docs 
 
 ## The surfaces at a glance
 
-| Surface                            | Package(s)                 | Runtime                                                         | UI                                                                           | Backend                                     | Audience                                                         |
-| ---------------------------------- | -------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
-| **Desktop**                        | `apps/studio`              | Electron (main/preload/renderer)                                | `apps/ui`                                                                    | `@studio/common` in-process + forks the CLI | End users on macOS/Windows/Linux                                 |
-| **CLI**                            | `apps/cli`                 | Node (via Electron's `ELECTRON_RUN_AS_NODE`, or standalone npm) | none (terminal)                                                              | Native PHP site servers                     | Power users, scripts, and the other surfaces                     |
-| **Local web** (`studio ui`)        | `apps/local` + `apps/ui`   | Node (Express + SSE), bundled into the CLI                      | `apps/ui` (`dist-local`) in the browser                                      | `@studio/common` in-process + forks the CLI | Users who want the agentic UI in a browser, on their own machine |
-| **External agents** (`studio mcp`) | `apps/cli` + `apps/mcp-ui` | The CLI, started by an agent app over stdio                     | The agent app's chat, plus MCP Apps pages (`apps/mcp-ui`, the design picker) | The CLI in-process                          | Users of Codex, ChatGPT, Claude and other agents                 |
+| Surface                            | Package(s)                 | Runtime                                                                            | UI                                                                           | Backend                                          | Audience                                                         |
+| ---------------------------------- | -------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------- |
+| **Desktop**                        | `apps/studio`              | Electron (main/preload/renderer)                                                   | `apps/ui`                                                                    | `@studio/common` in-process + forks the CLI      | End users on macOS/Windows/Linux                                 |
+| **CLI**                            | `apps/cli`                 | Node (via Electron's `ELECTRON_RUN_AS_NODE`, or standalone npm)                    | none (terminal)                                                              | Native PHP site servers                          | Power users, scripts, and the other surfaces                     |
+| **Local web** (`studio ui`)        | `apps/local` + `apps/ui`   | Node (Express + SSE), bundled into the CLI                                         | `apps/ui` (`dist-local`) in the browser                                      | `@studio/common` in-process + forks the CLI      | Users who want the agentic UI in a browser, on their own machine |
+| **Studio Cloud**                   | `apps/live` + `apps/ui`    | The browser: a shared worker, with a small service for sign-in, chats and settings | `apps/ui` (`dist-live`), a static site                                       | `apps/live` in the browser, over SSH to the site | Users who work on their WordPress.com sites from any browser     |
+| **External agents** (`studio mcp`) | `apps/cli` + `apps/mcp-ui` | The CLI, started by an agent app over stdio                                        | The agent app's chat, plus MCP Apps pages (`apps/mcp-ui`, the design picker) | The CLI in-process                               | Users of Codex, ChatGPT, Claude and other agents                 |
 
 Two of these surfaces run **on the user's machine and own real local WordPress sites** (desktop and local web). One is a pure **execution engine** that the others delegate to (CLI). The last runs on the user's machine too, but **inside someone else's agent app**: Studio provides tools and pages, not the app (external agents).
 
@@ -54,16 +55,17 @@ Reading the stack bottom-up:
 
 ## The shared UI layer (`apps/ui`)
 
-`apps/ui` is a single React app (React 19, TanStack Query/Router, its own Base UI primitives and CSS theme tokens). It is rendered by **two** surfaces — desktop and local — without forking.
+`apps/ui` is a single React app (React 19, TanStack Query/Router, its own Base UI primitives and CSS theme tokens). It is rendered by **three** surfaces — desktop, local and Studio Cloud — without forking.
 
 It builds on `@studio/ds` (`packages/ds`: the primitives, theme, icons and generic hooks), which other apps and packages can import too. Its source is split into app-agnostic internal packages (`lib/`: keyboard handling, pending slots) and product areas (`features/`), above `data/`, `router/` and `app/`. `apps/ui/README.md` has the layout and the lint-enforced boundaries.
 
 It reaches its backend exclusively through the **`Connector`** interface (`apps/ui/src/data/core/types.ts`). The UI never imports IPC, `fetch`, or SSE directly; it calls `connector.getSites()`, `connector.createSite()`, `connector.authenticate()`, etc. Each surface provides one implementation:
 
-| Connector | File                | Transport                                                  | Used by     |
-| --------- | ------------------- | ---------------------------------------------------------- | ----------- |
-| `ipc`     | `connectors/ipc/`   | `window.ipcApi.*` / `ipcListener` (Electron contextBridge) | Desktop     |
-| `local`   | `connectors/local/` | HTTP + SSE to the local server                             | `studio ui` |
+| Connector | File                | Transport                                                            | Used by      |
+| --------- | ------------------- | -------------------------------------------------------------------- | ------------ |
+| `ipc`     | `connectors/ipc/`   | `window.ipcApi.*` / `ipcListener` (Electron contextBridge)           | Desktop      |
+| `local`   | `connectors/local/` | HTTP + SSE to the local server                                       | `studio ui`  |
+| `live`    | `connectors/live/`  | Calls into `@studio/live`, which runs in a shared worker of the page | Studio Cloud |
 
 Each connector maps the interface onto its own backend; browser-only helpers sit next to them in `connectors/`.
 
@@ -77,6 +79,7 @@ Where surfaces genuinely differ, the UI branches on the connector's `capabilitie
 
 - none → `index.html` / `main.tsx` (the `ipc` connector), built into the desktop app by `scripts/build-ui-renderer.ts`
 - `local` → `index.local.html` / `main.local.tsx` → `dist-local`
+- `live` → `index.live.html` / `main.live.tsx` → `dist-live` (the `live` connector; `localMachine` is false, so the UI shows only what works on the account's sites)
 
 ## Surface architectures
 

@@ -62,7 +62,10 @@ export async function listAccountSites( provider: SitesProvider ): Promise< Acco
 						preview.originId?.startsWith( 'cloud:' ) &&
 						( preview.expiresAt === undefined || preview.expiresAt > now )
 				)
-				.map( ( preview ) => [ preview.id, { expiresAt: preview.expiresAt, expired: false } ] )
+				.map( ( { id, expiresAt, launchUrl, shareUrl } ) => [
+					id,
+					{ expiresAt, expired: false, launchUrl, shareUrl },
+				] )
 		);
 		const saved = await getSidebarSiteIds( id, [ ...active.keys() ] );
 		return listed.map( ( site ) => ( {

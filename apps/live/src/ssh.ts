@@ -172,7 +172,7 @@ function sendDevExtraSshKey( token: string, siteId: number ): void {
 	const report = ( line: string ) => {
 		// eslint-disable-next-line no-console
 		console.info( line );
-		void fetch( '/__dev/sandbox-ssh-key', { method: 'POST', body: line } ).catch( () => undefined );
+		void fetch( '/__dev/sandbox-mcp-log', { method: 'POST', body: line } ).catch( () => undefined );
 	};
 	sendSiteSshKey( token, siteId, extraKey.trim(), 'sandbox' ).then(
 		( { user, host } ) =>
@@ -234,6 +234,11 @@ async function connectionOf(
 	siteId: number,
 	onConnecting?: () => void
 ): Promise< Connection | undefined > {
+	if ( sandboxMcpEnabled() ) {
+		throw new Error(
+			'[dev] The browser SSH client is off: VITE_DEV_SANDBOX_MCP=1 sends site access through the sandbox MCP.'
+		);
+	}
 	for (;;) {
 		const kept = connections.get( siteId );
 		if ( ! kept ) {

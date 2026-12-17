@@ -36,7 +36,7 @@ export interface TurnContextOptions {
 	// The site this turn works on.
 	activeSite?: SiteInfo | null;
 	// The live site's folders on its server, when the file tools and wp_cli work there.
-	liveSite?: { path: string; drafts: string };
+	liveSite?: { path: string; drafts: string; via?: string };
 	// The active site's DESIGN.md, when it has one.
 	designPath?: string;
 	// The folder where Studio saves the email the active site sends.
@@ -88,7 +88,7 @@ function buildActiveSiteSection(
 	designPath?: string,
 	emailPath?: string,
 	facts: string[] = [],
-	liveSite?: { path: string; drafts: string }
+	liveSite?: { path: string; drafts: string; via?: string }
 ): string {
 	if ( ! site ) {
 		return '';
@@ -103,6 +103,7 @@ function buildActiveSiteSection(
 		...( liveSite
 			? [
 					`The file tools and the tools that change a site work on its server: its files are in ${ liveSite.path }, and drafts go in ${ liveSite.drafts }.`,
+					...( liveSite.via ? [ `They reach the server through ${ liveSite.via }.` ] : [] ),
 			  ]
 			: [] ),
 		...( skill ? [ `Skill: ${ skill }` ] : [] ),

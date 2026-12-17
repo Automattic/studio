@@ -4,7 +4,9 @@ import {
 	type LiveBackendEvent,
 	type LiveBackendOptions,
 } from './backend';
+import { showDevLogInPage } from './dev-log';
 import { connect, type Api } from './rpc';
+import { sandboxMcpEnabled } from './sandbox-mcp';
 
 /**
  * The backend as a page calls it: in the shared worker all the app's tabs use, or in the page
@@ -14,6 +16,9 @@ export function connectLiveBackend(
 	options: LiveBackendOptions,
 	onEvent: ( event: LiveBackendEvent ) => void
 ): Promise< LiveBackend > {
+	if ( sandboxMcpEnabled() ) {
+		showDevLogInPage();
+	}
 	if ( typeof SharedWorker === 'undefined' ) {
 		return Promise.resolve( createLiveBackend( options, onEvent ) );
 	}

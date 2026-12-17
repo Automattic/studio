@@ -624,6 +624,8 @@ export interface LiveSiteAccess {
 	url: string;
 	// A folder for drafts, such as post content to hand WP-CLI, which the site doesn't serve.
 	drafts: string;
+	// How commands reach the server, when it isn't the usual SSH connection.
+	via?: string;
 	// With `io.stdout`, the output goes there instead of `stdout`.
 	wpCli(
 		args: string[],

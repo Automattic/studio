@@ -284,7 +284,7 @@ async function runTurn(
 	const context =
 		buildTurnContext( {
 			activeSite: config.activeSite,
-			liveSite: { path: live.path, drafts: live.drafts },
+			liveSite: { path: live.path, drafts: live.drafts, via: live.via },
 		} ) || ( stated ? NO_ACTIVE_SITE : '' );
 	await agent.prompt( [
 		...( context && context !== stated ? [ customMessage( TURN_CONTEXT_TYPE, context ) ] : [] ),

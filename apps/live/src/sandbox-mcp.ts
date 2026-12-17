@@ -1,4 +1,5 @@
 import { attachSiteSshKey } from '@studio/providers/wpcom/browser';
+import { devLog } from './dev-log';
 import type { LiveSiteAccess, LiveSiteFiles } from '@studio/providers';
 
 /*
@@ -36,11 +37,7 @@ async function sendSandboxKey( token: string, siteId: number ): Promise< void > 
 	) {
 		return;
 	}
-	const report = ( line: string ) => {
-		// eslint-disable-next-line no-console
-		console.info( line );
-		void fetch( '/__dev/sandbox-ssh-key', { method: 'POST', body: line } ).catch( () => undefined );
-	};
+	const report = devLog;
 	try {
 		const address = await attachSiteSshKey( token, siteId, key.trim(), 'sandbox' );
 		if ( ! address ) {
@@ -155,7 +152,21 @@ export async function openSiteOverSandboxMcp(
 	await sendSandboxKey( token, site.id );
 	const call = async ( ability: string, args: Record< string, unknown > ) => {
 		await sendSandboxKey( token, site.id );
-		return callTool( token, site.id, ability, args );
+		const started = Date.now();
+		try {
+			const result = await callTool( token, site.id, ability, args );
+			devLog(
+				`[dev] sandbox MCP ${ ability } on site ${ site.id }: ok in ${ Date.now() - started } ms`
+			);
+			return result;
+		} catch ( error ) {
+			devLog(
+				`[dev] sandbox MCP ${ ability } on site ${ site.id }: error in ${
+					Date.now() - started
+				} ms: ${ error instanceof Error ? error.message : String( error ) }`
+			);
+			throw error;
+		}
 	};
 
 	const wpCli: LiveSiteAccess[ 'wpCli' ] = async ( args, io ) => {
@@ -245,5 +256,14 @@ export async function openSiteOverSandboxMcp(
 		},
 	};
 
-	return { path: ROOT, url: site.url, drafts: DRAFTS, wpCli, files, close: async () => undefined };
+	devLog( `[dev] site ${ site.id } opened through the sandbox MCP; the browser SSH client is off` );
+	return {
+		path: ROOT,
+		url: site.url,
+		drafts: DRAFTS,
+		via: 'the WordPress.com MCP tools of a wpcom sandbox (wpcom/site-wp-cli-run and wpcom/site-files-*), which run each command on the site; nothing in this app connects to the site over SSH',
+		wpCli,
+		files,
+		close: async () => undefined,
+	};
 }

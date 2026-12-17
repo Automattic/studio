@@ -106,19 +106,19 @@ const uploadSourceMaps = ! isDevEnvironment && !! process.env.SENTRY_AUTH_TOKEN;
 const devEntry =
 	target?.entry ?? ( process.env.STUDIO_TARGET === 'playground' ? 'playground.html' : undefined );
 
-// Development only: the line apps/live's sandbox SSH key hook (VITE_DEV_EXTRA_SSH_KEY) reports from the shared
-// worker, printed here and kept in .dev-sandbox-ssh-key.log beside this file.
+// Development only: the lines apps/live's sandbox MCP route (apps/live/src/dev-log.ts) reports from the shared
+// worker, printed here and kept in .dev-sandbox-mcp.log beside this file.
 const devSandboxSshKeyLog: Plugin = {
-	name: 'dev-sandbox-ssh-key-log',
+	name: 'dev-sandbox-mcp-log',
 	apply: 'serve',
 	configureServer( server ) {
-		server.middlewares.use( '/__dev/sandbox-ssh-key', ( request, response ) => {
+		server.middlewares.use( '/__dev/sandbox-mcp-log', ( request, response ) => {
 			let body = '';
 			request.on( 'data', ( chunk ) => ( body += chunk ) );
 			request.on( 'end', () => {
 				const line = `${ new Date().toISOString() } ${ body.slice( 0, 500 ) }\n`;
 				process.stdout.write( line );
-				appendFileSync( resolve( __dirname, '.dev-sandbox-ssh-key.log' ), line );
+				appendFileSync( resolve( __dirname, '.dev-sandbox-mcp.log' ), line );
 				response.statusCode = 204;
 				response.end();
 			} );

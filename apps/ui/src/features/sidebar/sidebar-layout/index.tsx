@@ -165,12 +165,12 @@ export function SidebarLayout( {
 	const overlay = sidebarResize.viewportWidth - sidebarResize.width < PANEL_SPLIT_MIN_WIDTH;
 	const wasEmptyWorkspace = useRef( false );
 	useEffect( () => {
-		if ( ! workspaceLoaded ) return;
+		if ( hosted || ! workspaceLoaded ) return;
 		if ( emptyWorkspace || ( wasEmptyWorkspace.current && ! overlay ) ) {
 			setCollapsed( emptyWorkspace );
 		}
 		wasEmptyWorkspace.current = emptyWorkspace;
-	}, [ workspaceLoaded, emptyWorkspace, overlay, setCollapsed ] );
+	}, [ hosted, workspaceLoaded, emptyWorkspace, overlay, setCollapsed ] );
 	useEffect( () => {
 		if ( overlay ) setCollapsed( true );
 		return clearHoverTimer;

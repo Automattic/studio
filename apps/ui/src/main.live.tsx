@@ -1,20 +1,13 @@
+import { QueryClient } from '@tanstack/react-query';
 import '@studio/ds/theme/tokens.css';
 import '@studio/ds/theme/base.css';
 import '@/index.css';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { applyTheme, resolveColorScheme } from '@studio/ds/theme';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-	createMemoryHistory,
-	createRootRoute,
-	createRouter,
-	RouterProvider,
-} from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app';
-import { AppProviders } from '@/app/app-providers';
 import { applyUserPreferences } from '@/app/apply-user-preferences';
 import { onCaughtError, setupBrowserErrorReporting } from '@/app/error-reporting';
 import {
@@ -26,13 +19,12 @@ import {
 } from '@/app/live-prompt';
 import { loadStartupRouter } from '@/app/load-startup-router';
 import { StartupScreen } from '@/app/startup-screen';
-import { ConnectorProvider, persistPromise, queryClient } from '@/data/core';
-import { createLiveConnector } from '@/data/core/connectors/live';
+import { persistPromise, queryClient } from '@/data/core';
+import { createGuestConnector, createLiveConnector } from '@/data/core/connectors/live';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { pendingPreviewChat, PreviewStart } from '@/features/chats';
-import { CloudSignIn, PromptPage, StartPage, StartSiteContext } from '@/features/cloud';
-import { SettingsDialog } from '@/features/settings';
-import type { SitePrompt } from '@/features/composer';
+import { PromptPage, StartPageContext, StartSiteContext } from '@/features/cloud';
+import { StartComposer, type SitePrompt } from '@/features/composer';
 import { hasLiveSession, PreviewCreationRefused, startSignIn } from '@studio/live';
 
 // Studio Cloud's entry point where everything runs in the browser: the page, its service
@@ -43,7 +35,7 @@ declare const __STUDIO_LIVE_ASSETS__: Parameters< typeof createLiveConnector >[ 
 setupBrowserErrorReporting( 'web' );
 
 const connector = createLiveConnector( { assets: __STUDIO_LIVE_ASSETS__ } );
-const isPreviewLink = location.pathname === '/new';
+const isHome = location.pathname === '/';
 const root = createRoot( document.getElementById( 'root' )!, { onCaughtError } );
 
 function waitForRetry( props: Omit< Parameters< typeof PromptPage >[ 0 ], 'onContinue' > ) {
@@ -55,27 +47,18 @@ function waitForRetry( props: Omit< Parameters< typeof PromptPage >[ 0 ], 'onCon
 async function bootstrap() {
 	root.render( <StartupScreen /> );
 
-	const apply = () => applyTheme( resolveColorScheme( 'system' ), {} );
-	if ( isPreviewLink ) apply();
+	if ( isHome ) applyTheme( resolveColorScheme( 'system' ), {} );
 	const [ request, signedIn ] = await Promise.all( [ readPreviewRequest(), hasLiveSession() ] );
-	if ( ! request && ! signedIn ) {
-		apply();
-		window.matchMedia?.( '(prefers-color-scheme: dark)' ).addEventListener( 'change', apply );
-		root.render( <CloudSignIn onSignIn={ startSignIn } /> );
+	if ( ! signedIn && ! isHome ) {
+		startSignIn();
 		return;
 	}
-
-	if ( request ) {
-		if ( signedIn ) await initialize();
-		if ( request.approval === 'resumed' && signedIn ) {
-			await startPreview( request );
-		} else {
-			showStart( request, signedIn );
-		}
+	if ( signedIn ) await initialize();
+	if ( request?.approval === 'resumed' && signedIn ) {
+		await startPreview( request );
 		return;
 	}
-	await initialize();
-	await openWorkspace();
+	await openWorkspace( request, ! signedIn );
 }
 
 let initialization: Promise< void > | undefined;
@@ -86,40 +69,6 @@ function initialize() {
 async function initializeConnector() {
 	await connector.init?.();
 	await Promise.all( [ applyUserPreferences( connector ), persistPromise ] );
-}
-
-function showStart( request: PreviewRequest, signedIn: boolean, error?: string ) {
-	// Keep settings navigation in the composer separate from the shareable prompt URL.
-	const router = createRouter( {
-		history: createMemoryHistory( { initialEntries: [ '/' ] } ),
-		routeTree: createRootRoute( {
-			component: () => (
-				<>
-					<StartPage
-						initial={ request }
-						error={ error }
-						onSend={ ( draft ) =>
-							void startPreview( { ...draft, name: request.name, approval: 'required' } )
-						}
-					/>
-					{ signedIn && <SettingsDialog /> }
-				</>
-			),
-		} ),
-	} );
-	const page = <RouterProvider router={ router } />;
-	if ( signedIn ) {
-		root.render( <AppProviders connector={ connector }>{ page }</AppProviders> );
-		return;
-	}
-	// Before login there is no workspace. Don't read cached account data or start the worker.
-	const guest = { ...connector, capabilities: { ...connector.capabilities, globalSkills: false } };
-	const guestQueries = new QueryClient( { defaultOptions: { queries: { enabled: false } } } );
-	root.render(
-		<ConnectorProvider connector={ guest }>
-			<QueryClientProvider client={ guestQueries }>{ page }</QueryClientProvider>
-		</ConnectorProvider>
-	);
 }
 
 function showError( error: unknown, prompt?: string ) {
@@ -143,9 +92,9 @@ async function startPreview( request: PreviewRequest ) {
 			try {
 				rememberPreviewRequest( request );
 			} catch {
-				showStart(
+				await openWorkspace(
 					request,
-					false,
+					true,
 					request.attachments?.length
 						? __(
 								'Your browser couldn’t save this draft for sign-in. Remove images and try again.'
@@ -199,8 +148,10 @@ function startFromWorkspace( draft: SitePrompt ) {
 	void startPreview( { ...draft, approval: 'required' } );
 }
 
-async function openWorkspace() {
-	const router = await loadStartupRouter( connector, queryClient );
+async function openWorkspace( request?: PreviewRequest, guest = false, error?: string ) {
+	const workspace = guest ? createGuestConnector( connector ) : connector;
+	const queries = guest ? new QueryClient() : queryClient;
+	const router = await loadStartupRouter( workspace, queries );
 	if ( pendingPreviewChat.getSnapshot() ) {
 		// Leaving before the composer is ready cancels the send, even if the user comes back.
 		const unsubscribe = router.subscribe( 'onBeforeNavigate', ( { pathChanged } ) => {
@@ -209,7 +160,7 @@ async function openWorkspace() {
 			const pending = pendingPreviewChat.getSnapshot();
 			if ( pending ) pendingPreviewChat.clear( pending );
 		} );
-	} else {
+	} else if ( ! guest ) {
 		// Preview links already refreshed the account list before opening the chat.
 		void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
 	}
@@ -217,14 +168,28 @@ async function openWorkspace() {
 	root.render(
 		<StrictMode>
 			<StartSiteContext.Provider value={ startFromWorkspace }>
-				<App connector={ connector } router={ router } />
+				<StartPageContext.Provider
+					value={
+						request ? (
+							<StartComposer
+								initial={ request }
+								error={ error }
+								onSend={ ( draft ) =>
+									void startPreview( { ...draft, name: request.name, approval: 'required' } )
+								}
+							/>
+						) : null
+					}
+				>
+					<App connector={ workspace } queryClient={ queries } router={ router } />
+				</StartPageContext.Provider>
 			</StartSiteContext.Provider>
 		</StrictMode>
 	);
 }
 
 void bootstrap().catch( ( error ) => {
-	if ( ! isPreviewLink ) {
+	if ( ! isHome ) {
 		throw error;
 	}
 	showError( error );

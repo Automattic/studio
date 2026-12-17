@@ -1,26 +1,7 @@
-import { Button, TooltipProvider } from '@studio/ds';
+import { Button } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
-import { StartComposer, type SitePrompt } from '@/features/composer';
 import { CloudPage } from './cloud-page';
 import styles from './style.module.css';
-
-export function StartPage( {
-	initial,
-	error,
-	onSend,
-}: {
-	initial: SitePrompt;
-	error?: string;
-	onSend: ( draft: SitePrompt ) => void;
-} ) {
-	return (
-		<main className={ styles.start }>
-			<TooltipProvider>
-				<StartComposer initial={ initial } error={ error } onSend={ onSend } />
-			</TooltipProvider>
-		</main>
-	);
-}
 
 export function PromptPage( {
 	prompt,

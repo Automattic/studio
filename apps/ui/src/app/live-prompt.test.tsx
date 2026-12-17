@@ -3,8 +3,10 @@ import { createMemoryHistory } from '@tanstack/react-router';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app';
+import { createGuestConnector } from '@/data/core/connectors/live';
 import { PreviewStart, pendingPreviewChat } from '@/features/chats';
-import { PromptPage, StartPage, StartSiteContext } from '@/features/cloud';
+import { PromptPage, StartPageContext, StartSiteContext } from '@/features/cloud';
+import { StartComposer } from '@/features/composer';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp, renderWithProviders } from '@/test/render';
@@ -34,7 +36,7 @@ describe( 'Live preview links', () => {
 	it( 'lets the visitor edit a prompt before sending and keeps Shift+Enter for new lines', async () => {
 		const send = vi.fn();
 		const { connector } = renderWithProviders(
-			<StartPage initial={ { prompt: 'Build a shop' } } onSend={ send } />
+			<StartComposer initial={ { prompt: 'Build a shop' } } onSend={ send } />
 		);
 		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		expect( composerText( input ) ).toBe( 'Build a shop' );
@@ -53,6 +55,41 @@ describe( 'Live preview links', () => {
 		expect( send ).toHaveBeenCalledExactlyOnceWith( { prompt: 'Build a bakery', attachments: [] } );
 	} );
 
+	it( 'opens the guest workspace without loading the account or its chats', async () => {
+		const { connector, queryClient } = setupPreview();
+		render(
+			<StartPageContext.Provider
+				value={ <StartComposer initial={ { prompt: 'A bakery' } } onSend={ vi.fn() } /> }
+			>
+				<App
+					connector={ createGuestConnector( connector ) }
+					queryClient={ queryClient }
+					history={ createMemoryHistory( { initialEntries: [ '/?prompt=Build' ] } ) }
+				/>
+			</StartPageContext.Provider>
+		);
+		expect( await screen.findByRole( 'button', { name: 'Add site' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'button', { name: 'Site list options' } ) ).not.toBeInTheDocument();
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Settings' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
+		expect( connector.listAccountSites ).not.toHaveBeenCalled();
+		expect( connector.getSessions ).not.toHaveBeenCalled();
+		expect( connector.getUserPreferences ).not.toHaveBeenCalled();
+	} );
+	it( 'keeps existing sites accessible alongside a new hosted prompt', async () => {
+		const { connector, queryClient } = setupPreview();
+		render(
+			<StartPageContext.Provider value={ <div>Start a new site</div> }>
+				<App
+					connector={ connector }
+					queryClient={ queryClient }
+					history={ createMemoryHistory( { initialEntries: [ '/?prompt=Build' ] } ) }
+				/>
+			</StartPageContext.Provider>
+		);
+		expect( await screen.findByText( 'Start a new site' ) ).toBeVisible();
+		expect( await screen.findByText( 'Lather' ) ).toBeVisible();
+	} );
 	it( 'offers the composer instead of opening Add site in the empty hosted workspace', async () => {
 		const { connector, queryClient } = setupPreview();
 		connector.listAccountSites.mockResolvedValue( [] );
@@ -85,9 +122,9 @@ describe( 'Live preview links', () => {
 		);
 	} );
 
-	it( 'opens an empty composer for a new site without a prompt', async () => {
-		history.replaceState( null, '', '/new' );
-		expect( await readPreviewRequest() ).toEqual( { prompt: '', approval: 'required' } );
+	it( 'leaves a plain visit to workspace restoration', async () => {
+		history.replaceState( null, '', '/' );
+		expect( await readPreviewRequest() ).toBeUndefined();
 	} );
 
 	it.each( [
@@ -97,7 +134,7 @@ describe( 'Live preview links', () => {
 		'?prompt=%00',
 		'?prompt=' + 'x'.repeat( 4001 ),
 	] )( 'rejects invalid prompt %#', async ( search ) => {
-		history.replaceState( null, '', '/new' + search );
+		history.replaceState( null, '', '/' + search );
 		await expect( readPreviewRequest() ).rejects.toThrow();
 	} );
 
@@ -105,7 +142,7 @@ describe( 'Live preview links', () => {
 		vi.stubGlobal( 'navigator', {
 			locks: { request: ( _key: string, take: () => boolean ) => take() },
 		} );
-		history.replaceState( null, '', '/new?prompt=Build+A%26B' );
+		history.replaceState( null, '', '/?prompt=Build+A%26B' );
 		const request = await readPreviewRequest();
 		expect( request ).toEqual( { prompt: 'Build A&B', approval: 'required' } );
 		rememberPreviewRequest( { ...request!, prompt: 'Edited A&B', attachments: [ image ] } );
@@ -139,7 +176,7 @@ describe( 'Live preview links', () => {
 	} );
 
 	it( 'accepts a name from the matching WordPress.com opener and still waits for Send', async () => {
-		history.replaceState( null, '', '/new?prompt=Build' );
+		history.replaceState( null, '', '/?prompt=Build' );
 		const source = window;
 		vi.stubGlobal( 'opener', source );
 		const result = readPreviewRequest();
@@ -300,7 +337,7 @@ describe( 'Live preview links', () => {
 	it( 'does not replay a failed creation on refresh', async () => {
 		const connector = createFakeConnector();
 		connector.createLiveSite.mockRejectedValueOnce( new Error( 'Preview limit' ) );
-		history.replaceState( null, '', '/new?prompt=Build' );
+		history.replaceState( null, '', '/?prompt=Build' );
 		await expect(
 			createPromptPreview( connector, {
 				prompt: 'Build',

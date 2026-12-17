@@ -10,10 +10,10 @@ import { siteHomeRoute } from './route-site-home';
 import type { RouterContext } from './layout-root';
 
 const routeTree = rootRoute.addChildren( [
-	indexRoute,
 	dashboardLayoutRoute.addChildren( [
 		leaveRoute,
 		newSessionRoute,
+		indexRoute,
 		noSitesRoute,
 		sessionDetailRoute,
 		siteHomeRoute,

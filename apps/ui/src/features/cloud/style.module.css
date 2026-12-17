@@ -66,15 +66,6 @@
 	max-width: 620px;
 }
 
-.pill {
-	display: inline-block;
-	padding: 4px 12px;
-	border: var( --border-width ) solid var( --border );
-	border-radius: var( --radius-full );
-	color: var( --muted-foreground );
-	font-size: var( --cloud-text-small );
-}
-
 .title {
 	margin-top: 16px;
 	font-size: var( --cloud-text-title );
@@ -153,12 +144,4 @@
 	.section {
 		padding-block: 48px;
 	}
-}
-
-.start {
-	display: flex;
-	flex-direction: column;
-	height: 100dvh;
-	background: var( --background );
-	color: var( --foreground );
 }

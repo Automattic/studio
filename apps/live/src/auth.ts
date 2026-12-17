@@ -35,8 +35,7 @@ export function readSignIn(): LiveSignIn | null {
 
 // Chats run on the account's WordPress.com credits; other providers' keys have no place to be
 // kept here.
-export function readAiSettings(): AiSettings {
-	const signIn = readSignIn();
+export function readAiSettings( signIn = readSignIn() ): AiSettings {
 	return {
 		provider: 'wpcom',
 		imageProviders: signIn ? [ 'wpcom' ] : [],

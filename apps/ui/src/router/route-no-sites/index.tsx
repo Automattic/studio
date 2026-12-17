@@ -15,7 +15,7 @@ import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
 import { useWelcomeOpen } from '@/data/queries/use-onboarding-completed';
 import { useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import { useSidebarCollapsed } from '@/data/use-sidebar-collapsed';
-import { StartSiteContext } from '@/features/cloud';
+import { StartPageContext, StartSiteContext } from '@/features/cloud';
 import { StartComposer } from '@/features/composer';
 import { HeaderSidebarToggle } from '@/features/sidebar';
 import { PreviewParticles, useOpenAddSite } from '@/features/sites';
@@ -44,11 +44,12 @@ function NoSitesHeader() {
 // offers Add site once, unless the welcome is showing (it opens Add site
 // itself), and leaves for the sites when one appears, such as a site created
 // in a terminal.
-function NoSites() {
+export function NoSites() {
+	const page = useContext( StartPageContext );
 	return (
 		<>
 			<NoSitesHeader />
-			<NoSitesContent />
+			{ page ?? <NoSitesContent /> }
 		</>
 	);
 }

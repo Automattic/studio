@@ -70,7 +70,7 @@ async function claimApproval( id: string, expires: number ) {
 }
 
 export async function readPreviewRequest(): Promise< PreviewRequest | undefined > {
-	if ( location.pathname !== '/new' || window.top !== window.self ) {
+	if ( location.pathname !== '/' || window.top !== window.self ) {
 		return;
 	}
 	const params = new URLSearchParams( location.search );
@@ -94,7 +94,7 @@ export async function readPreviewRequest(): Promise< PreviewRequest | undefined 
 		);
 	}
 	const prompts = params.getAll( 'prompt' );
-	if ( ! prompts.length ) return { prompt: '', approval: 'required' };
+	if ( ! prompts.length ) return;
 	const prompt = prompts[ 0 ]?.trim();
 	if ( prompts.length !== 1 || ! prompt || prompt.length > 4000 || prompt.includes( '\0' ) ) {
 		throw new Error( __( 'Open a link with a single prompt of up to 4,000 characters.' ) );
@@ -118,7 +118,7 @@ export function rememberPreviewRequest( request: PreviewRequest ) {
 			expires: Date.now() + 15 * 60 * 1000,
 		} )
 	);
-	history.replaceState( null, '', '/new?resume=' + id );
+	history.replaceState( null, '', '/?resume=' + id );
 }
 
 export async function createPromptPreview( connector: Connector, request: PreviewRequest ) {

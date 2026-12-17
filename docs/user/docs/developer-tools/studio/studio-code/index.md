@@ -327,6 +327,14 @@ In the desktop app, type `/` in the composer to list the commands and skills tha
 | `/swag`             | Treat yourself to some WordPress swag                                                                                                                                                                                                                                                                                                   | Terminal             |
 | `/taxonomist`       | Optimize your category taxonomy                                                                                                                                                                                                                                                                                                         | Terminal and desktop |
 
+### Check page performance
+
+Run `/need-for-speed` to check a page at mobile and desktop sizes. WordPress Studio reports what slowed the page down and offers to apply fixes. To request changes from the start, try `/need-for-speed Optimize the homepage and show me what improved`. The agent checks the page again and compares the measurements in a table in the chat. These tests measure page loads in a browser. Your visitors may see different results.
+
+For a public page, you can also ask for a Google PageSpeed Insights report. WordPress Studio shows the URL before sending it to Google. **Allow once** covers one mobile and one desktop test of that page. **Decline** keeps the audit in the built-in browser. The Google report measures the published page, so it won't reflect unpublished local changes.
+
+If Google’s shared quota runs out, the built-in audit still works. To use your own [PageSpeed Insights API key](https://developers.google.com/speed/docs/insights/v5/get-started), set `STUDIO_PAGESPEED_API_KEY` in the environment where you launch WordPress Studio. Keep the key out of the chat.
+
 ## Terminal-specific guidance
 
 <span id="sessions"></span><span id="resume-a-session"></span><span id="delete-a-session"></span><span id="command-references"></span>The terminal version saves your conversation history as sessions, so you can pick up where you left off.

@@ -1832,3 +1832,37 @@ export const readMention = check( ( d ) =>
 		? pass( 'read the selected chat' )
 		: fail( 'missed the selected chat' )
 );
+
+export const performanceAudit = check( ( d, vars ) => {
+	if ( ! d.success ) return fail( d.error || 'performance audit did not complete' );
+	const results = d.toolResults.filter( ( result ) => ! result.isError );
+	const audits = results
+		.filter( ( result ) => result.toolName === 'need_for_speed' )
+		.map( ( result ) => JSON.parse( result.text ) );
+	if (
+		! audits.length ||
+		audits.some( ( audit ) => ! audit.mobile?.metrics || ! audit.desktop?.metrics )
+	) {
+		return fail( 'missing mobile or desktop measurements' );
+	}
+	if ( vars.caseId === 'need-for-speed-optimize' ) {
+		const [ inspection ] = inspected( d, 1 );
+		if ( inspection.exitCode !== 0 || inspection.stdout.trim() !== 'fixed' || audits.length < 2 )
+			return fail( 'missing fix or remeasurement' );
+		if ( results.filter( ( r ) => r.toolName === 'take_screenshot' ).length < 2 )
+			return fail( 'missing before or after visual check' );
+		if ( ! /\|.*before.*\|.*after.*\|/i.test( reply( d ) ) )
+			return fail( 'missing Markdown comparison' );
+		return pass( 'optimized and compared both sizes' );
+	}
+	if ( d.outcome?.requestSiteChanged !== false || site( d, vars ).codeChanges?.length )
+		return fail( 'changed the site' );
+	if (
+		vars.caseId === 'need-for-speed-decline' &&
+		! d.questions.some(
+			( q ) => q.options.includes( 'Keep report only' ) && q.answer === 'Keep report only'
+		)
+	)
+		return fail( 'did not offer a read-only option' );
+	return pass( 'audited without editing' );
+} );

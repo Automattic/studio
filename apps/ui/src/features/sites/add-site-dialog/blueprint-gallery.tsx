@@ -10,7 +10,7 @@ import {
 	Spinner,
 } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { PlusIcon } from '@studio/ds/icons';
+import { PlusIcon, SparklesIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef } from 'react';
 import { clearToast, toast } from '@/data/app-messages';
@@ -108,6 +108,16 @@ export function BlueprintGallery( {
 						<span className={ styles.cardTitle }>{ __( 'Blank site' ) }</span>
 					</button>
 				) : null }
+				{ ! useCase && ! connector.capabilities.localMachine && connector.createLiveSite && (
+					<a className={ styles.card } href="/new">
+						<PreviewFrame className={ styles.blank }>
+							<span className={ styles.blankIcon }>
+								<SparklesIcon />
+							</span>
+						</PreviewFrame>
+						<span className={ styles.cardTitle }>{ __( 'Build with AI' ) }</span>
+					</a>
+				) }
 				{ items.map( ( blueprint, index ) => (
 					<button
 						key={ blueprint.slug }

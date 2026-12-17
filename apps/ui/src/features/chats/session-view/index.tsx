@@ -17,6 +17,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { toComposerSendAttachments } from '@/data/use-composer-attachments';
 import { useConnectLiveSite } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
@@ -438,12 +439,20 @@ function SessionViewContent( {
 			return;
 		}
 		pendingPreviewChat.clear( request );
-		const restore = () => pendingComposerDraftSlot.set( { draftKey, text: request.prompt } );
+		const restore = () =>
+			pendingComposerDraftSlot.set( {
+				draftKey,
+				text: request.prompt,
+				attachments: request.attachments,
+			} );
 		if ( ! isChatReady || composerBusy || siteAgent ) {
 			restore();
 			return;
 		}
-		void sendMessage( request.prompt ).catch( restore );
+		void sendMessage(
+			request.prompt,
+			toComposerSendAttachments( request.attachments ?? [] )
+		).catch( restore );
 	}, [
 		sessionId,
 		ownerSite,

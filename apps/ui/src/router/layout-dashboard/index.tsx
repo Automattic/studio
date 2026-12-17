@@ -32,7 +32,7 @@ import {
 } from '@/data/use-workspace-layout-tracks';
 import { AccountPromptDialog } from '@/features/account';
 import { getSiteAnnotations, requestAnnotationSend, setAnnotating } from '@/features/annotations';
-import { SiteWorkspace, SessionHeader } from '@/features/chats';
+import { pendingPreviewChat, SiteWorkspace, SessionHeader } from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
 import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
@@ -150,12 +150,24 @@ function DashboardLayout() {
 	const liveUrl = isLiveSiteId( previewSiteId )
 		? previewSite?.url?.replace( /\/+$/, '' )
 		: undefined;
-	const { setSite: setPreviewSite } = preview;
+	const { setSite: setPreviewSite, setOpen, setChatHidden } = preview;
 	useLayoutEffect( () => {
 		if ( previewSiteId ) {
 			setPreviewSite( previewSiteId, { running: !! previewSite?.running || !! liveUrl } );
+			// On narrow screens the preview would cover the chat the user just started.
+			if ( narrow && pendingPreviewChat.getSnapshot()?.siteId === previewSiteId ) {
+				setOpen( false, { siteId: previewSiteId, instant: true } );
+			}
 		}
-	}, [ previewSiteId, previewSite?.running, liveUrl, preview.siteId, setPreviewSite ] );
+	}, [
+		previewSiteId,
+		previewSite?.running,
+		liveUrl,
+		preview.siteId,
+		setPreviewSite,
+		narrow,
+		setOpen,
+	] );
 	// Look up by the route's site so the path is right even before the
 	// `setPreviewSite` effect lands.
 	const previewPath = pathForSite( preview.pathsBySiteId, previewSiteId );
@@ -168,7 +180,6 @@ function DashboardLayout() {
 	const restarting = !! previewSiteId && isSiteRestarting( queryClient, previewSiteId );
 	const previewStarting = restarting || startPending || previewOperation === 'start';
 	const previewStopping = ! restarting && ( stopPending || previewOperation === 'stop' );
-	const { setOpen, setChatHidden } = preview;
 	const localPreviewStopping = previewStopping && ! liveUrl;
 	const siteActive =
 		! localPreviewStopping && ( !! liveUrl || !! previewSite?.running || previewStarting );

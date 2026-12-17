@@ -1,16 +1,27 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '@/app';
 import { PreviewStart, pendingPreviewChat } from '@/features/chats';
-import { PromptPage } from '@/features/cloud';
-import { composerText } from '@/test/composer-input';
+import { PromptPage, StartPage, StartSiteContext } from '@/features/cloud';
+import { composerText, setComposerText } from '@/test/composer-input';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
-import { createTestQueryClient, renderApp } from '@/test/render';
+import { createTestQueryClient, renderApp, renderWithProviders } from '@/test/render';
 import {
 	createPromptPreview,
 	openPreviewChat,
 	readPreviewRequest,
 	rememberPreviewRequest,
 } from './live-prompt';
+
+const image = {
+	id: '1',
+	kind: 'image',
+	mimeType: 'image/png',
+	name: 'logo.png',
+	dataBase64: 'AA==',
+	size: 1,
+} as const;
 
 afterEach( () => {
 	history.replaceState( null, '', '/' );
@@ -19,6 +30,47 @@ afterEach( () => {
 } );
 
 describe( 'Live preview links', () => {
+	it( 'lets the visitor edit a prompt before sending and keeps Shift+Enter for new lines', async () => {
+		const send = vi.fn();
+		const { connector } = renderWithProviders(
+			<StartPage initial={ { prompt: 'Build a shop' } } onSend={ send } />
+		);
+		const input = await screen.findByRole( 'combobox', { name: 'Describe your site' } );
+		expect( composerText( input ) ).toBe( 'Build a shop' );
+		const button = screen.getByRole( 'button', { name: 'Create site and send message' } );
+		setComposerText( input, '  ' );
+		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
+		setComposerText( input, 'a'.repeat( 4001 ) );
+		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
+		setComposerText( input, '  Build a bakery  ' );
+		fireEvent.keyDown( input, { key: 'Enter', shiftKey: true } );
+		expect( send ).not.toHaveBeenCalled();
+		expect( connector.createLiveSite ).not.toHaveBeenCalled();
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( send ).toHaveBeenCalledExactlyOnceWith( { prompt: 'Build a bakery', attachments: [] } );
+	} );
+
+	it( 'offers the composer instead of opening Add site in the empty hosted workspace', async () => {
+		const { connector, queryClient } = setupPreview();
+		connector.listAccountSites.mockResolvedValue( [] );
+		const send = vi.fn();
+		render(
+			<StartSiteContext.Provider value={ send }>
+				<App
+					connector={ connector }
+					queryClient={ queryClient }
+					history={ createMemoryHistory( { initialEntries: [ '/' ] } ) }
+				/>
+			</StartSiteContext.Provider>
+		);
+		const input = await screen.findByRole( 'combobox', { name: 'Describe your site' } );
+		expect( composerText( input ) ).toBe( '' );
+		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+		setComposerText( input, 'A store' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Create site and send message' } ) );
+		expect( send ).toHaveBeenCalledExactlyOnceWith( { prompt: 'A store', attachments: [] } );
+	} );
+
 	it( 'keeps the first message in the chat while the preview starts', () => {
 		const { rerender } = render( <PreviewStart prompt="Build a store" status="Connecting" /> );
 		const message = screen.getByText( 'Build a store' );
@@ -30,8 +82,13 @@ describe( 'Live preview links', () => {
 		);
 	} );
 
+	it( 'opens an empty composer for a new site without a prompt', async () => {
+		history.replaceState( null, '', '/new' );
+		expect( await readPreviewRequest() ).toEqual( { prompt: '', approval: 'required' } );
+	} );
+
 	it.each( [
-		'',
+		'?prompt=',
 		'?prompt=+',
 		'?prompt=x&prompt=y',
 		'?prompt=%00',
@@ -48,11 +105,12 @@ describe( 'Live preview links', () => {
 		history.replaceState( null, '', '/new?prompt=Build+A%26B' );
 		const request = await readPreviewRequest();
 		expect( request ).toEqual( { prompt: 'Build A&B', approval: 'required' } );
-		rememberPreviewRequest( request! );
+		rememberPreviewRequest( { ...request!, prompt: 'Edited A&B', attachments: [ image ] } );
 		expect( location.search ).not.toContain( 'prompt' );
 		const copy = sessionStorage.getItem( 'studio-live:pending-build' )!;
 		expect( await readPreviewRequest() ).toMatchObject( {
-			prompt: 'Build A&B',
+			prompt: 'Edited A&B',
+			attachments: [ image ],
 			approval: 'resumed',
 		} );
 		await expect( readPreviewRequest() ).rejects.toThrow( /already used/ );
@@ -77,7 +135,7 @@ describe( 'Live preview links', () => {
 		}
 	} );
 
-	it( 'only accepts the matching prompt from the opening WordPress.com window', async () => {
+	it( 'accepts a name from the matching WordPress.com opener and still waits for Send', async () => {
 		history.replaceState( null, '', '/new?prompt=Build' );
 		const source = window;
 		vi.stubGlobal( 'opener', source );
@@ -97,7 +155,7 @@ describe( 'Live preview links', () => {
 		expect( await result ).toEqual( {
 			name: 'Lather',
 			prompt: 'Build',
-			approval: 'wordpress.com',
+			approval: 'required',
 		} );
 	} );
 
@@ -137,9 +195,9 @@ describe( 'Live preview links', () => {
 			connector[ operation ].mockRejectedValueOnce( new Error( 'Chat unavailable' ) );
 			const siteId = await createPromptPreview( connector, {
 				prompt: 'Build a bakery',
-				approval: 'wordpress.com',
+				approval: 'required',
 			} );
-			await openPreviewChat( connector, queryClient, siteId, 'Build a bakery' );
+			await openPreviewChat( connector, queryClient, siteId, { prompt: 'Build a bakery' } );
 			renderApp( { connector, queryClient, path: location.pathname } );
 			const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 			await waitFor( () => expect( composerText( input ) ).toBe( 'Build a bakery' ) );
@@ -155,11 +213,14 @@ describe( 'Live preview links', () => {
 		const siteId = await createPromptPreview( connector, {
 			name: 'Lather',
 			prompt: 'Build a store',
-			approval: 'wordpress.com',
+			approval: 'required',
 		} );
 		expect( connector.createLiveSite ).toHaveBeenCalledExactlyOnceWith( 'Lather' );
 		expect( connector.createSite ).not.toHaveBeenCalled();
-		await openPreviewChat( connector, queryClient, siteId, 'Build a store' );
+		await openPreviewChat( connector, queryClient, siteId, {
+			prompt: 'Build a store',
+			attachments: [ image ],
+		} );
 		const view = renderApp( { connector, queryClient, path: location.pathname } );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce(), {
 			timeout: 4000,
@@ -169,6 +230,9 @@ describe( 'Live preview links', () => {
 			expect.objectContaining( { id: 'wpcom:7' } )
 		);
 		expect( connector.continueSession.mock.calls[ 0 ][ 1 ] ).toBe( 'Build a store' );
+		expect( connector.continueSession.mock.calls[ 0 ][ 2 ] ).toMatchObject( {
+			images: [ { name: 'logo.png' } ],
+		} );
 		await waitFor( () => expect( view.history.location.pathname ).toMatch( /^\/sessions\// ) );
 		expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
 		expect( connector.continueSession ).toHaveBeenCalledOnce();
@@ -181,10 +245,14 @@ describe( 'Live preview links', () => {
 			approval: 'required',
 		} );
 		connector.listAccountSites.mockResolvedValueOnce( [] );
-		expect( await openPreviewChat( connector, queryClient, siteId, 'Build' ) ).toBe( false );
+		expect( await openPreviewChat( connector, queryClient, siteId, { prompt: 'Build' } ) ).toBe(
+			false
+		);
 		expect( pendingPreviewChat.getSnapshot() ).toBeNull();
 		expect( location.pathname ).toBe( '/' );
-		expect( await openPreviewChat( connector, queryClient, siteId, 'Build' ) ).toBe( true );
+		expect( await openPreviewChat( connector, queryClient, siteId, { prompt: 'Build' } ) ).toBe(
+			true
+		);
 		expect( connector.createLiveSite ).toHaveBeenCalledOnce();
 		renderApp( { connector, queryClient, path: location.pathname } );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
@@ -208,7 +276,7 @@ describe( 'Live preview links', () => {
 		await expect(
 			createPromptPreview( connector, {
 				prompt: 'Build',
-				approval: 'wordpress.com',
+				approval: 'required',
 			} )
 		).rejects.toThrow( 'Preview limit' );
 		expect( await readPreviewRequest() ).toBeUndefined();

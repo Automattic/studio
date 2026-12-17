@@ -1,2 +1,3 @@
 export { CloudSignIn } from './sign-in';
-export { PromptPage } from './prompt-page';
+export { PromptPage, StartPage } from './prompt-page';
+export { StartSiteContext } from './start-site';

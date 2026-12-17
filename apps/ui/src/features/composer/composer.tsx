@@ -354,21 +354,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		}
 	};
 
-	// A draft another screen handed over, such as "Create in chat instead" in Settings.
-	const pendingDraft = useSyncExternalStore(
-		pendingComposerDraftSlot.subscribe,
-		pendingComposerDraftSlot.getSnapshot
-	);
-	useEffect( () => {
-		if ( ! pendingDraft || pendingDraft.draftKey !== draftKey ) {
-			return;
-		}
-		pendingComposerDraftSlot.clear( pendingDraft );
-		insertedCursorRef.current = pendingDraft.text.length;
-		setValue( pendingDraft.text );
-		textareaRef.current?.focus();
-	}, [ draftKey, pendingDraft ] );
-
 	useLayoutEffect( () => {
 		const cursor = insertedCursorRef.current;
 		if ( cursor !== null ) {
@@ -449,6 +434,22 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			draftEffectInitializedRef.current = true;
 		}
 	}, [ attachments, draftKey, value, reply, draftEdit.originalDraft ] );
+
+	// A draft another screen handed over, such as "Create in chat instead" in Settings.
+	const pendingDraft = useSyncExternalStore(
+		pendingComposerDraftSlot.subscribe,
+		pendingComposerDraftSlot.getSnapshot
+	);
+	useEffect( () => {
+		if ( ! pendingDraft || pendingDraft.draftKey !== draftKey ) {
+			return;
+		}
+		pendingComposerDraftSlot.clear( pendingDraft );
+		insertedCursorRef.current = pendingDraft.text.length;
+		setValue( pendingDraft.text );
+		if ( pendingDraft.attachments ) restoreAttachments( pendingDraft.attachments );
+		textareaRef.current?.focus();
+	}, [ draftKey, pendingDraft, restoreAttachments ] );
 
 	const applyDraft = useCallback(
 		( draft: ComposerDraft ) => {

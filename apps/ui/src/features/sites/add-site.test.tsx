@@ -76,6 +76,10 @@ describe( 'Add site without local sites', () => {
 		} );
 		const { user, history } = renderApp( { connector, path: '/?addSite=create' } );
 
+		expect( await screen.findByRole( 'link', { name: 'Build with AI' } ) ).toHaveAttribute(
+			'href',
+			'/new'
+		);
 		// A host without local sites has no files to import.
 		expect( await screen.findByRole( 'tab', { name: 'Existing site' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'tab', { name: 'Import' } ) ).not.toBeInTheDocument();

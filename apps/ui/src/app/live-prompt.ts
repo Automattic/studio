@@ -2,21 +2,20 @@ import { __ } from '@wordpress/i18n';
 import { fetchLiveSite } from '@/data/queries/use-live-sites';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { pendingPreviewChat } from '@/features/chats';
+import type { SitePrompt } from '@/features/composer';
 import type { Connector } from '@/data/core';
 import type { QueryClient } from '@tanstack/react-query';
 
 const sourceOrigin = 'https://wordpress.com';
 const storageKey = 'studio-live:pending-build';
 
-interface PreviewRequest {
-	prompt: string;
+export interface PreviewRequest extends SitePrompt {
 	name?: string;
-	approval: 'required' | 'wordpress.com' | 'resumed';
+	approval: 'required' | 'resumed';
 }
 
-// The URL is shareable. Only the WordPress.com tab that opened this window can authorize
-// its exact prompt without a second click.
-function requestApproval( prompt: string ): Promise< string | undefined > {
+// Only the opening WordPress.com tab can supply a site name for this exact prompt.
+function requestSiteName( prompt: string ): Promise< string | undefined > {
 	const opener: Window | null = window.opener;
 	if ( ! opener ) {
 		return Promise.resolve( undefined );
@@ -81,10 +80,10 @@ export async function readPreviewRequest(): Promise< PreviewRequest | undefined 
 		if ( request && request.id === resume ) {
 			sessionStorage.removeItem( storageKey );
 			if ( request.expires > Date.now() ) {
-				const { name, prompt, expires } = request;
-				if ( ! navigator.locks ) return { name, prompt, approval: 'required' };
+				const { name, prompt, attachments, expires } = request;
+				if ( ! navigator.locks ) return { name, prompt, attachments, approval: 'required' };
 				if ( await claimApproval( resume, expires ) ) {
-					return { name, prompt, approval: 'resumed' };
+					return { name, prompt, attachments, approval: 'resumed' };
 				}
 			}
 		}
@@ -93,12 +92,13 @@ export async function readPreviewRequest(): Promise< PreviewRequest | undefined 
 		);
 	}
 	const prompts = params.getAll( 'prompt' );
+	if ( ! prompts.length ) return { prompt: '', approval: 'required' };
 	const prompt = prompts[ 0 ]?.trim();
 	if ( prompts.length !== 1 || ! prompt || prompt.length > 4000 || prompt.includes( '\0' ) ) {
 		throw new Error( __( 'Open a link with a single prompt of up to 4,000 characters.' ) );
 	}
-	const name = await requestApproval( prompt );
-	return { prompt, name, approval: name ? 'wordpress.com' : 'required' };
+	const name = await requestSiteName( prompt );
+	return { prompt, name, approval: 'required' };
 }
 
 // Keep prompt text out of the sign-in redirect, and consume the approval only once.
@@ -110,6 +110,7 @@ export function rememberPreviewRequest( request: PreviewRequest ) {
 			id,
 			name: request.name,
 			prompt: request.prompt,
+			attachments: request.attachments,
 			expires: Date.now() + 15 * 60 * 1000,
 		} )
 	);
@@ -129,7 +130,7 @@ export async function openPreviewChat(
 	connector: Connector,
 	queryClient: QueryClient,
 	siteId: string,
-	prompt: string
+	draft: SitePrompt
 ) {
 	// The route would redirect home if the account list hasn't caught up yet.
 	await queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
@@ -138,6 +139,6 @@ export async function openPreviewChat(
 		return false;
 	}
 	history.replaceState( null, '', '/sites/' + encodeURIComponent( siteId ) + '/new' );
-	pendingPreviewChat.set( { siteId, prompt } );
+	pendingPreviewChat.set( { siteId, prompt: draft.prompt, attachments: draft.attachments } );
 	return true;
 }

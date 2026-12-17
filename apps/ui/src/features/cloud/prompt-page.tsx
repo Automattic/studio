@@ -1,34 +1,46 @@
-import { Button } from '@studio/ds';
+import { Button, TooltipProvider } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
+import { StartComposer, type SitePrompt } from '@/features/composer';
 import { CloudPage } from './cloud-page';
 import styles from './style.module.css';
 
+export function StartPage( {
+	initial,
+	error,
+	onSend,
+}: {
+	initial: SitePrompt;
+	error?: string;
+	onSend: ( draft: SitePrompt ) => void;
+} ) {
+	return (
+		<main className={ styles.start }>
+			<TooltipProvider>
+				<StartComposer initial={ initial } error={ error } onSend={ onSend } />
+			</TooltipProvider>
+		</main>
+	);
+}
+
 export function PromptPage( {
 	prompt,
-	signedIn,
 	onContinue,
 	retryLabel,
 	error,
 }: {
 	prompt?: string;
-	signedIn?: boolean;
 	onContinue?: () => void;
 	retryLabel?: string;
-	error?: string;
+	error: string;
 } ) {
 	return (
 		<CloudPage action={ null }>
 			<div className={ styles.sectionHead }>
-				<h1 className={ styles.title }>
-					{ error ? __( 'Couldn’t start your chat' ) : __( 'Build with WordPress Studio' ) }
-				</h1>
-				<p className={ styles.lede } role={ error ? 'alert' : undefined }>
-					{ error ||
-						__(
-							'Create a private preview site on WordPress.com and send these instructions to Studio Code. This uses AI credits.'
-						) }
+				<h1 className={ styles.title }>{ __( 'Couldn’t start your chat' ) }</h1>
+				<p className={ styles.lede } role="alert">
+					{ error }
 				</p>
-				{ error && prompt && ! onContinue && (
+				{ prompt && ! onContinue && (
 					<p className={ styles.lede }>
 						{ __(
 							'Copy your instructions and check your sites in WordPress Studio before creating another preview.'
@@ -43,12 +55,11 @@ export function PromptPage( {
 				<div className={ styles.actions }>
 					{ onContinue && (
 						<Button className={ styles.primary } variant="accent" onClick={ onContinue }>
-							{ retryLabel ??
-								( signedIn ? __( 'Create site and start chat' ) : __( 'Log in and create site' ) ) }
+							{ retryLabel }
 						</Button>
 					) }
 					<a className={ styles.secondary } href="/">
-						{ error ? __( 'Open WordPress Studio' ) : __( 'Cancel' ) }
+						{ __( 'Open WordPress Studio' ) }
 					</a>
 				</div>
 			</div>

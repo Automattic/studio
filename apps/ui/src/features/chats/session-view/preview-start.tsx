@@ -1,4 +1,4 @@
-import { CloudIcon } from '@studio/ds/icons';
+import { siteIcons } from '@/data/site-environment';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useLayoutEffect, useRef } from 'react';
@@ -29,7 +29,7 @@ export function PreviewStart( {
 				scrollRef={ scrollRef }
 				header={
 					<header className={ styles.header }>
-						<CloudIcon />
+						<siteIcons.preview />
 						<span className={ styles.headerSite }>{ name || __( 'My new site' ) }</span>
 					</header>
 				}

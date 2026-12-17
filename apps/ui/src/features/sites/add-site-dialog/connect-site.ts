@@ -176,7 +176,10 @@ export function useConnectSite() {
 							__( 'Saving the %s connection…' ),
 							label
 						),
-						pull: __( 'Pulling the live site into WordPress Studio…' ),
+						pull:
+							'preview' in remote && remote.preview
+								? __( 'Pulling the preview into WordPress Studio…' )
+								: __( 'Pulling the live site into WordPress Studio…' ),
 						open: __( 'Opening the local site…' ),
 					};
 					setProgress( messages[ stage ] );

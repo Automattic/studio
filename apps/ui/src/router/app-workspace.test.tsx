@@ -817,6 +817,11 @@ describe( 'Studio workspace', () => {
 		const site = await within( sites ).findByRole( 'button', { name: 'Bakery' } );
 		expect( site ).toHaveAccessibleDescription( 'Expires in 29 days' );
 		expect( within( sites ).getByText( 'Expires in 29 days' ) ).toBeVisible();
+		fireEvent.click( site );
+		expect( await screen.findByText( 'Edits apply directly to the preview.' ) ).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Preview' } ) ).toHaveTextContent(
+			'Preview · Expires in 29 days'
+		);
 	} );
 
 	it( 'omits the live edit warning in a new hosted-only chat', async () => {

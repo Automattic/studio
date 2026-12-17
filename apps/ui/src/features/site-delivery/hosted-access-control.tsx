@@ -131,7 +131,7 @@ export function HostedAccessControl( {
 	const connector = useConnector();
 	const { query, save } = state;
 	const visibility = getProviderSites( provider ).visibility;
-	const managementLink = visibility?.manage( site );
+	const managementLink = query.data?.link ?? visibility?.manage( site );
 	if ( ! visibility || ! managementLink || query.data === null ) return null;
 	const value =
 		query.isPending || query.isError ? undefined : query.data?.visibility ?? site.visibility;
@@ -171,7 +171,7 @@ export function HostedAccessControl( {
 				} );
 			} }
 			managementAction={
-				provider !== 'wpcom' || query.isError
+				provider !== 'wpcom' || query.isError || query.data?.link
 					? {
 							label: managementLink.title,
 							disabled: save.isPending,

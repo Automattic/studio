@@ -134,10 +134,11 @@ export function useWordPressAccountAction< T extends HTMLElement = HTMLButtonEle
 	...options
 }: Omit< LoginOptions, 'signup' > ) {
 	const offline = useOffline();
-	// WordPress.com offers a login link on this page that preserves the OAuth return.
+	// Authorizing goes straight to Allow when the browser is logged in, and WordPress.com's login
+	// page offers a sign-up link that keeps the OAuth return. Its signup page asks a logged-in user to
+	// log in again.
 	const account = useLogin< T >( {
 		...options,
-		signup: true,
 		analytics: { ...analytics, account_choice: 'browser' },
 	} );
 	return {

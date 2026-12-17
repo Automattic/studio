@@ -235,6 +235,13 @@ interface ConnectorCapabilities {
 	staticSiteImport?: boolean;
 }
 
+export interface AddSitePayload {
+	// A backup an `import-site` link downloaded.
+	backup?: { path: string; name: string };
+	// The SSH form's values from a `connect-ssh-site` link: `host`, and maybe `path` and `wpUser`.
+	ssh?: Record< string, string >;
+}
+
 export interface Connector {
 	/**
 	 * Optional hook for connector-specific setup that must run after the
@@ -845,10 +852,8 @@ export interface Connector {
 	onToggleSidebar( listener: () => void ): () => void;
 
 	// Fires when the user activates "File > Add Site…" (or its keyboard
-	// shortcut) in the application menu.
-	onAddSite(
-		listener: ( payload?: { backup?: { path: string; name: string } } | void ) => void
-	): () => void;
+	// shortcut) in the application menu, or follows a link that adds a site.
+	onAddSite( listener: ( payload?: AddSitePayload | void ) => void ): () => void;
 	onNewChat( listener: () => void ): () => void;
 	onOpenFolder( listener: () => void ): () => void;
 	// Desktop links and Spotlight select a site in the Studio workspace.

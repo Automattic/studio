@@ -135,6 +135,18 @@ The form picks a host from the user's SSH config: Studio lists the `Host` names 
 
 The form's values go to `Connector.resolveRemoteSite`, which reaches the server before Studio creates or changes anything; `connectRemoteSite` then saves the site it returned. Both run in `@studio/common`, from the main process and from `studio ui`'s server (`POST /remote-sites/:provider/resolve`, and `POST /remote-sites/:provider/actions/:action` for the form's actions).
 
+### Connect link
+
+A host or platform can offer an "Open in WordPress Studio" button for a site people reach over SSH with a link that fills in the form:
+
+```
+wp-studio://app/v1/connect-ssh-site?server=deploy@example.com&port=2222&path=/srv/www/example&wpUser=admin
+```
+
+Only `server` is required: `user@host` of letters, digits, `_`, `.` and `-`, neither part starting with `-`. `port` is 1 to 65535, `path` an absolute folder other than `/`, and `wpUser` any text. The Desktop app ignores the link when a parameter is unknown, repeated, empty, longer than 255 characters or holds a control character, or when the link has a fragment or user info (`parseStudioActionLink`). The link can't carry a key, a PHP command or an `ssh` option, and `studio ui` doesn't handle `wp-studio://` links.
+
+The link opens **Add site → Existing site** on the SSH form, with the host, WordPress folder and WordPress user filled in, under a notice that a link filled it in. When a host of the user's SSH config connects as the same user, server and port (its `ssh -G` description), the form selects that host, so its key, `ProxyJump` and other options apply. Otherwise the host list offers `user@server:port` itself, which connects without a config entry. Nothing connects, and nothing is written to the SSH config, until the user clicks **Find site**.
+
 ## Live mode
 
 **Work on live site** saves the SSH site in the sidebar and opens a chat on the server. The agent uses WP-CLI with the site’s plugins and theme loaded and accesses files over the same connection (`packages/providers/ssh/live.ts`). See [Live mode](live-mode.md#working-on-the-server).

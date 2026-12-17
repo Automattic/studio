@@ -1,5 +1,5 @@
 import { wpcomClient } from '@studio/providers/wpcom/browser';
-import { markMcpSite, siteRest, SiteMcp } from './site-mcp';
+import { markMcpSite, markStarterDone, siteRest, SiteMcp } from './site-mcp';
 import { STARTER_SNIPPET, STARTER_SNIPPET_NAME } from './starter-snippet';
 
 /**
@@ -221,6 +221,7 @@ export async function applyStarter(
 		onStep,
 	}: { starter?: Starter; onStep?: ( step: StarterStep ) => void } = {}
 ): Promise< void > {
+	await markMcpSite( site.id );
 	onStep?.( 'plugins' );
 	await waitForPlugins( token, site.id );
 	for ( const plugin of starter.plugins ) {
@@ -240,7 +241,6 @@ export async function applyStarter(
 	}
 	onStep?.( 'connect' );
 	await retry( 3, () => installSnippet( token, site.id ) );
-	await markMcpSite( site.id );
 	const mcp = new SiteMcp( () => token, site.id, site.url );
 	// The adapter lists Studio's abilities once the snippet runs.
 	await retry( 5, async () => {
@@ -252,6 +252,7 @@ export async function applyStarter(
 	onStep?.( 'content' );
 	await applyContent( mcp, starter, name );
 	await mcp.close();
+	await markStarterDone( site.id );
 }
 
 /**

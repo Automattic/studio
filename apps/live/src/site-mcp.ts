@@ -10,16 +10,24 @@ const CREDENTIALS_PREFIX = 'site-mcp:';
 const PROTOCOL_VERSION = '2025-11-25';
 const CLIENT = { name: 'wordpress-studio', version: '1.0.0' };
 
-export async function isMcpSite( siteId: number ): Promise< boolean > {
-	return ( ( await readSetting< number[] >( MCP_SITES ) ) ?? [] ).includes( siteId );
+// The starter sites whose setup finished: one that stopped partway is set up again before a chat.
+const STARTERS_DONE = 'mcp-starters-done';
+
+async function listed( name: string, siteId: number ) {
+	return ( ( await readSetting< number[] >( name ) ) ?? [] ).includes( siteId );
 }
 
-export async function markMcpSite( siteId: number ): Promise< void > {
-	const sites = ( await readSetting< number[] >( MCP_SITES ) ) ?? [];
+async function list( name: string, siteId: number ) {
+	const sites = ( await readSetting< number[] >( name ) ) ?? [];
 	if ( ! sites.includes( siteId ) ) {
-		await writeSettings( { [ MCP_SITES ]: [ ...sites, siteId ] } );
+		await writeSettings( { [ name ]: [ ...sites, siteId ] } );
 	}
 }
+
+export const isMcpSite = ( siteId: number ) => listed( MCP_SITES, siteId );
+export const markMcpSite = ( siteId: number ) => list( MCP_SITES, siteId );
+export const isStarterDone = ( siteId: number ) => listed( STARTERS_DONE, siteId );
+export const markStarterDone = ( siteId: number ) => list( STARTERS_DONE, siteId );
 
 interface Credentials {
 	user: string;

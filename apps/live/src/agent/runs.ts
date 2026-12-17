@@ -14,7 +14,8 @@ import {
 import { getProvider, parseRemoteSite, type AiModelId, type ProviderId } from '@studio/providers';
 import { wpcomAi } from '@studio/providers/wpcom/browser';
 import { readSetting } from '../settings';
-import { isMcpSite, SiteMcp } from '../site-mcp';
+import { isMcpSite, isStarterDone, SiteMcp } from '../site-mcp';
+import { applyStarter } from '../starter';
 import { openSite, type WpCliAsset } from '../ssh';
 import { createLiveAgentHost } from './host';
 import type { ChatSite, LiveChats } from '../chats';
@@ -258,6 +259,10 @@ export class LiveAgentRuns {
 						const id = Number( identifier );
 						if ( provider !== 'wpcom' || ! id || ! url || ! ( await isMcpSite( id ) ) ) {
 							return undefined;
+						}
+						// A starter whose setup stopped partway is finished first.
+						if ( ! ( await isStarterDone( id ) ) ) {
+							await applyStarter( signIn.token, { id, url }, activeSite?.name ?? 'My site' );
 						}
 						return new SiteMcp( () => this.signIn?.token, id, url );
 					},

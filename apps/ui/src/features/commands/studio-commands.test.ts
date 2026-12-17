@@ -1,3 +1,4 @@
+import { CloudIcon, GlobeIcon } from '@studio/ds/icons';
 import { describe, expect, it, vi } from 'vitest';
 import { makeSession, makeSite } from '@/test/fake-connector';
 import { matchCommands } from './command-search';
@@ -7,6 +8,7 @@ import {
 	getChatCommands,
 	getPaletteChats,
 	getSettingCommands,
+	getSiteNavigationCommands,
 	type PaletteCommand,
 } from './studio-commands';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
@@ -66,6 +68,34 @@ const siteCommands = (
 const site = ( id: string ) => ( { id, name: id, path: `/sites/${ id }` } ) as SiteDetails;
 const chat = ( id: string, ownerSitePath: string, updatedAt: string, extra = {} ) =>
 	( { id, title: id, ownerSitePath, updatedAt, ...extra } ) as unknown as AiSessionSummary;
+
+it( 'uses a globe for local sites and previews and a cloud for live sites', () => {
+	const remote = {
+		id: 42,
+		localSiteId: '',
+		lastPullTimestamp: null,
+		lastPushTimestamp: null,
+		name: 'Bakery',
+		url: 'https://bakery.wpcomstaging.com',
+		isStaging: false,
+		isPressable: false,
+		syncSupport: 'syncable',
+	} as const;
+	const sites = [
+		makeSite(),
+		makeSite( {
+			id: 'wpcom:41',
+			liveRemote: { provider: 'wpcom', site: { ...remote, id: 41, preview: { expired: false } } },
+		} ),
+		makeSite( { id: 'wpcom:42', liveRemote: { provider: 'wpcom', site: remote } } ),
+	];
+	const commands = getSiteNavigationCommands( sites, vi.fn() );
+	expect( commands.map( ( command ) => command.icon ) ).toEqual( [
+		GlobeIcon,
+		GlobeIcon,
+		CloudIcon,
+	] );
+} );
 
 describe( 'getAppCommands', () => {
 	const sites = [ site( 'pine' ), site( 'oak' ) ];

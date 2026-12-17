@@ -1,3 +1,4 @@
+import { CloudIcon, GlobeIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import type { AccountSite as Remote } from '@studio/common/lib/remote-sites';
 
@@ -13,6 +14,17 @@ function environment( site?: Remote ) {
 	}
 	return 'live';
 }
+
+export function getSiteType( remote?: Remote ) {
+	if ( ! remote ) return 'local';
+	return remote.preview ? 'preview' : 'live';
+}
+
+export const siteIcons = {
+	local: GlobeIcon,
+	preview: GlobeIcon,
+	live: CloudIcon,
+};
 
 export function getEnvironmentLabel( site?: Remote ) {
 	switch ( environment( site ) ) {

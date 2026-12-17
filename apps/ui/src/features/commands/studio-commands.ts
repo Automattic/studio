@@ -7,9 +7,7 @@ import {
 	AppearanceIcon,
 	ArchiveIcon,
 	ChatIcon,
-	CloudIcon,
 	CollapseAllIcon,
-	GlobeIcon,
 	MessageSquareTextIcon,
 	PinIcon,
 	PencilIcon,
@@ -21,6 +19,7 @@ import { getLiveSiteDomain, isLiveSiteId } from '@/data/queries/use-live-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
 import { getSiteDisplayName } from '@/data/site-display-name';
+import { getSiteType, siteIcons } from '@/data/site-environment';
 import { AppIcon } from '@/features/sites';
 import { ProviderLogo } from '@/lib/provider-logo';
 import { getSessionTitle } from '@/features/chats';
@@ -107,7 +106,7 @@ export function getSiteNavigationCommands(
 			group: 'sites',
 			label,
 			description: domain && label !== domain ? domain : undefined,
-			icon: isLiveSiteId( site.id ) ? CloudIcon : GlobeIcon,
+			icon: siteIcons[ getSiteType( site.liveRemote?.site ) ],
 			keywords: [ domain, site.url ?? '' ],
 			run: () => openSite( site ),
 		};

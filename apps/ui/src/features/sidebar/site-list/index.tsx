@@ -17,7 +17,7 @@ import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
-import { getEnvironmentLabel, siteAddress } from '@/data/site-environment';
+import { getEnvironmentLabel, getSiteType, siteAddress } from '@/data/site-environment';
 import { __, _x, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import {
@@ -375,18 +375,14 @@ export function SiteList( {
 			return remaining;
 		} );
 	};
-	const previewIds = useMemo(
+	const siteTypes = useMemo(
 		() =>
-			new Set(
-				orderedSites.filter( ( site ) => site.liveRemote?.site.preview ).map( ( site ) => site.id )
-			),
+			new Map( orderedSites.map( ( site ) => [ site.id, getSiteType( site.liveRemote?.site ) ] ) ),
 		[ orderedSites ]
 	);
 	const matchesFilter = ( id: string, sectionId?: string ) => {
 		const filter = getFilter( sectionId );
-		if ( filter === 'all' ) return true;
-		if ( previewIds.has( id ) ) return filter === 'preview';
-		return filter === ( isLiveSiteId( id ) ? 'live' : 'local' );
+		return filter === 'all' || filter === siteTypes.get( id );
 	};
 	const openRow = useCallback(
 		( siteId: string, openSite?: () => void ) => {

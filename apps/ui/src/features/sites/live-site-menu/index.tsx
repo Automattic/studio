@@ -9,7 +9,7 @@ import {
 	Menu,
 	ToolbarButton,
 } from '@studio/ds';
-import { ChevronDownIcon, CloudIcon, ExternalLinkIcon, TrashIcon } from '@studio/ds/icons';
+import { ChevronDownIcon, ExternalLinkIcon, TrashIcon } from '@studio/ds/icons';
 import { getProvider } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -19,7 +19,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
 import { updateSidebarSite } from '@/data/queries/use-live-sites';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
-import { getEnvironmentLabel } from '@/data/site-environment';
+import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
@@ -209,6 +209,7 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 	const actions = useLiveSiteActions( site );
 	const { sectionMenu, sectionDialog } = useSiteSectionMenu( site.id, actions.pinned );
 	const name = getRemoteSiteName( site );
+	const SiteIcon = siteIcons[ getSiteType( site.liveRemote?.site ) ];
 	const liveLabel = getEnvironmentLabel( site.liveRemote?.site ) ?? __( 'Live site' );
 	return (
 		<>
@@ -228,7 +229,7 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 						/>
 					}
 				>
-					<CloudIcon data-icon="inline-start" />
+					<SiteIcon data-icon="inline-start" />
 					<span className={ styles.liveSiteName }>{ name }</span>
 					<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 				</Menu.Trigger>

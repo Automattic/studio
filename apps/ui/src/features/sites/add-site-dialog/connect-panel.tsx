@@ -1,7 +1,7 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { ActionList, Badge, Empty, Button, Spinner } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { ExternalLinkIcon, CloudIcon, GlobeIcon, TerminalPromptIcon } from '@studio/ds/icons';
+import { ExternalLinkIcon, GlobeIcon, TerminalPromptIcon } from '@studio/ds/icons';
 import { getProviderSites, type ProviderSites, type SitesProviderId } from '@studio/providers';
 import { __, _x, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -13,6 +13,8 @@ import { getRemoteSiteName } from '@/data/remote-site-name';
 import {
 	canCreateLocalCopy,
 	getEnvironmentLabel,
+	getSiteType,
+	siteIcons,
 	siteAddress,
 	getWorkRemoteLabel,
 } from '@/data/site-environment';
@@ -76,6 +78,7 @@ function SiteChoices( {
 	}, [] );
 	const [ opening, setOpening ] = useState( false );
 	const descriptor = getProviderSites( provider );
+	const SiteIcon = siteIcons[ getSiteType( site ) ];
 	const showLive =
 		capabilities.remoteChats && descriptor.live?.( site ) && ! descriptor.liveIssue?.( site );
 	const multisite = 'multisite' in site && site.multisite;
@@ -147,7 +150,7 @@ function SiteChoices( {
 					) }
 					{ showLive && (
 						<ActionList.Item
-							icon={ <CloudIcon /> }
+							icon={ <SiteIcon /> }
 							label={ getWorkRemoteLabel( site ) }
 							description={ sprintf(
 								/* translators: %s: site address. */

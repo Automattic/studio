@@ -10,8 +10,8 @@ import {
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import { Button, IconButton, Spinner, VisuallyHidden } from '@studio/ds';
-import { getRemoteEditNotice } from '@/data/site-environment';
-import { ArrowDownIcon, CloudIcon } from '@studio/ds/icons';
+import { getRemoteEditNotice, getSiteType, siteIcons } from '@/data/site-environment';
+import { ArrowDownIcon } from '@studio/ds/icons';
 import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
@@ -402,6 +402,7 @@ function SessionViewContent( {
 
 	// The empty state fades out under the first prompt, then unmounts.
 	const showEmpty = isEmpty && ! queuedPrompts.length;
+	const SiteIcon = siteIcons[ getSiteType( ownerSite?.liveRemote?.site ) ];
 	const remoteEditNotice =
 		showEmpty && effectiveEnvironment === 'live'
 			? getRemoteEditNotice( ownerSite?.liveRemote?.site, connector.capabilities.localMachine )
@@ -676,7 +677,7 @@ function SessionViewContent( {
 						fallbackNotice={
 							remoteEditNotice
 								? {
-										icon: <CloudIcon width={ 16 } height={ 16 } aria-hidden="true" />,
+										icon: <SiteIcon width={ 16 } height={ 16 } aria-hidden="true" />,
 										message: remoteEditNotice,
 								  }
 								: undefined

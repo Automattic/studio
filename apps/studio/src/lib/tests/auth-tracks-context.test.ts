@@ -51,20 +51,11 @@ describe( 'auth tracks context', () => {
 		} );
 	} );
 
-	it( 'discards a context that outlived its TTL', () => {
+	it( 'still returns a context long after the sign-in started', () => {
 		vi.useFakeTimers();
 		const attempt = setPendingAuthContext( 'sync_tab', 'existing' );
 
-		vi.advanceTimersByTime( 15 * 60 * 1000 + 1 );
-
-		expect( takePendingAuthContext( attempt.auth_attempt_id ) ).toBeUndefined();
-	} );
-
-	it( 'still returns a context that is within the TTL', () => {
-		vi.useFakeTimers();
-		const attempt = setPendingAuthContext( 'sync_tab', 'existing' );
-
-		vi.advanceTimersByTime( 14 * 60 * 1000 );
+		vi.advanceTimersByTime( 60 * 60 * 1000 );
 
 		expect( takePendingAuthContext( attempt.auth_attempt_id ) ).toMatchObject( {
 			source: 'sync_tab',

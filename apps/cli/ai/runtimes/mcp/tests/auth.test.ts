@@ -164,12 +164,10 @@ it( 'matches parallel library views by ID and consumes each attempt once', async
 	expect( events().at( -1 )?.source ).toBe( 'unknown' );
 } );
 
-it.each( [ 'missing', 'expired', 'restarted' ] )(
+it.each( [ 'missing', 'restarted' ] )(
 	'keeps %s context unknown without preventing token storage',
 	async ( kind ) => {
 		const start = await call( 'wpcom_login', { journeyId: crypto.randomUUID() } );
-		if ( kind === 'expired' )
-			vi.spyOn( Date, 'now' ).mockReturnValue( Date.now() + 15 * 60 * 1000 + 1 );
 		const served = kind === 'restarted' ? createLibraryTools( 'ui://studio/library.html' ) : tools;
 		await call(
 			'wpcom_login',

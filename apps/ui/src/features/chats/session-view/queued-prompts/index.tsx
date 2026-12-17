@@ -207,7 +207,10 @@ export function QueuedPrompts( {
 				<NoticeTabRow
 					role="status"
 					message={ __( 'Queue paused' ) }
-					action={ { label: __( 'Resume' ), onClick: onResume } }
+					action={ {
+						label: pauseReason === 'error' ? __( 'Retry' ) : __( 'Resume' ),
+						onClick: onResume,
+					} }
 				/>
 			) }
 		</section>

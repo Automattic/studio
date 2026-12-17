@@ -236,9 +236,8 @@ export const Conversation = memo( function Conversation( {
 } ) {
 	const entries = data.entries;
 	const { items, baseEntries } = useTranscriptItems( entries, isRunning, startedAt );
-	const submitted =
-		sendingPrompt || pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
-	const showSendingPrompt = sendingPrompt && ! submitted?.has( sendingPrompt.id );
+	const showSendingPrompt =
+		sendingPrompt && ! getSubmittedInputIds( entries ).has( sendingPrompt.id );
 	const questionReplies = useMemo( () => {
 		const answers = new Map< string, string >();
 		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
@@ -254,6 +253,7 @@ export const Conversation = memo( function Conversation( {
 		return answers;
 	}, [ baseEntries, data.summary.id, queuedPrompts ] );
 	const progressMessage = getProgressMessage( entries );
+	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
 	let lastAgentIndex = items.length - 1;
 	while ( lastAgentIndex >= 0 && getSender( items[ lastAgentIndex ] ) !== 'assistant' ) {
 		lastAgentIndex--;
@@ -461,7 +461,7 @@ export const Conversation = memo( function Conversation( {
 				/>
 			) : null }
 			{ pendingSteers?.map( ( item ) =>
-				submitted?.has( item.id ) ? null : (
+				submittedSteers?.has( item.id ) ? null : (
 					<SendingPrompt
 						onOpenChat={ onOpenChat }
 						key={ item.id }

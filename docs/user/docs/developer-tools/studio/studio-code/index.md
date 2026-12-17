@@ -107,7 +107,7 @@ To change direction during a reply, steer the agent. It can act on your correcti
 
 In the desktop app, each queued message also has **Edit** (the pencil) and **Delete** (the trash can). **Edit** moves the message back into the composer; click **Save** to put it back in the queue or **Cancel** to leave it as it was. To change the order, drag a message, or focus its handle and press the Up and Down arrow keys.
 
-If you stop a reply, or a reply ends with an error, the queue pauses and nothing more is sent. Click **Resume** or **Retry** to continue, or **Send now** for one message. You can edit a failed message without losing a newer draft.
+If you stop a reply, or a reply ends with an error, the queue pauses and nothing more is sent. Click **Resume** or **Retry** to continue, or **Steer** to send one queued message. You can edit a failed message without losing a newer draft.
 
 In the terminal, run `/queue` to manage the queue. Choose **Pause queue** or **Resume queue**, or pick a message and choose **Steer**, **Edit message**, **Move up**, **Move down**, or **Remove**. `/queue` followed by a message adds it to the queue, and `/queue pause` and `/queue resume` do the same as the menu.
 

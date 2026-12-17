@@ -558,10 +558,10 @@ it.each( [ '', 'Separate draft' ] )(
 		);
 		expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
 		expect( within( queue ).queryByText( /Couldn’t send/ ) ).not.toBeInTheDocument();
-		expect( within( queue ).queryByText( 'Queue paused' ) ).not.toBeInTheDocument();
+		expect( within( queue ).getByText( 'Queue paused' ) ).toBeVisible();
 		if ( draft ) {
 			setComposerText( input, draft );
-			fireEvent.click( within( queue ).getAllByRole( 'button', { name: 'Steer' } )[ 0 ] );
+			fireEvent.click( within( queue ).getByRole( 'button', { name: 'Retry' } ) );
 		} else {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Retry queue' } ) );
 		}

@@ -166,12 +166,20 @@ function sendDevExtraSshKey( token: string, siteId: number ): void {
 	if ( typeof extraKey !== 'string' || ! extraKey.trim() ) {
 		return;
 	}
-	sendSiteSshKey( token, siteId, extraKey.trim(), 'sandbox' ).then(
-		( { user, host } ) =>
-			// eslint-disable-next-line no-console
-			console.info( `[dev] sandbox SSH key on site ${ siteId }: ${ user }@${ host }` ),
+	// This runs in the shared worker, whose console isn't the page's: the dev server logs the result too.
+	const report = ( line: string ) => {
 		// eslint-disable-next-line no-console
-		( error ) => console.warn( `[dev] sandbox SSH key on site ${ siteId } failed`, error )
+		console.info( line );
+		void fetch( '/__dev/sandbox-ssh-key', { method: 'POST', body: line } ).catch( () => undefined );
+	};
+	sendSiteSshKey( token, siteId, extraKey.trim(), 'sandbox' ).then(
+		( { user, host } ) => report( `[dev] sandbox SSH key on site ${ siteId }: ${ user }@${ host }` ),
+		( error ) =>
+			report(
+				`[dev] sandbox SSH key on site ${ siteId } failed: ${
+					error instanceof Error ? error.message : String( error )
+				}`
+			)
 	);
 }
 

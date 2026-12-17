@@ -1,6 +1,7 @@
 import { designInspectorPlugin } from './design-inspector-plugin';
 import { liveAssetsPlugin } from './live-assets-plugin';
 import { skillDescriptionsPlugin } from './skill-descriptions-plugin';
+import { appendFileSync } from 'fs';
 import { createRequire } from 'module';
 import { resolve } from 'path';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
@@ -105,8 +106,29 @@ const uploadSourceMaps = ! isDevEnvironment && !! process.env.SENTRY_AUTH_TOKEN;
 const devEntry =
 	target?.entry ?? ( process.env.STUDIO_TARGET === 'playground' ? 'playground.html' : undefined );
 
+// Development only: the line apps/live's sandbox SSH key hook (VITE_DEV_EXTRA_SSH_KEY) reports from the shared
+// worker, printed here and kept in .dev-sandbox-ssh-key.log beside this file.
+const devSandboxSshKeyLog: Plugin = {
+	name: 'dev-sandbox-ssh-key-log',
+	apply: 'serve',
+	configureServer( server ) {
+		server.middlewares.use( '/__dev/sandbox-ssh-key', ( request, response ) => {
+			let body = '';
+			request.on( 'data', ( chunk ) => ( body += chunk ) );
+			request.on( 'end', () => {
+				const line = `${ new Date().toISOString() } ${ body.slice( 0, 500 ) }\n`;
+				process.stdout.write( line );
+				appendFileSync( resolve( __dirname, '.dev-sandbox-ssh-key.log' ), line );
+				response.statusCode = 204;
+				response.end();
+			} );
+		} );
+	},
+};
+
 export default defineConfig( {
 	plugins: [
+		devSandboxSshKeyLog,
 		designInspectorPlugin(),
 		skillDescriptionsPlugin(),
 		react(),

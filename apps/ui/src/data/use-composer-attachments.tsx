@@ -26,6 +26,7 @@ export { toComposerSendAttachments };
 export type { ComposerAttachment, ComposerSendAttachments };
 
 export type PendingAttachment = {
+	source: File | string;
 	id: number;
 	kind: 'file' | 'image';
 	label?: string;
@@ -169,6 +170,7 @@ export function useComposerAttachments(
 				const finish = () =>
 					setPendingAttachments( ( pending ) => pending.filter( ( item ) => item.id !== id ) );
 				const item: PendingAttachment = {
+					source,
 					id,
 					kind:
 						typeof source === 'string' || isStudioChatImageMimeType( source.type )

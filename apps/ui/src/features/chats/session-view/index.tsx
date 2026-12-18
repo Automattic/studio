@@ -61,7 +61,6 @@ import {
 } from '@/data/queries/use-sites';
 import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { useSiteSelectionTime } from '@/data/use-open-site';
 import { SessionUIProvider, useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import {
@@ -458,7 +457,6 @@ function SessionViewContent( {
 		! isSiteStopping && ( isSiteStarting || ( !! ownerSite && revealingSiteId === ownerSite.id ) );
 	const showStoppedPreview =
 		!! ownerSite && ( ! ownerSite.running || isSiteStopping ) && ! isSiteStarting;
-	const selectionTime = useSiteSelectionTime( ownerSite?.id );
 	const isSiteBusy = useIsSiteBusy( ownerSite );
 	const canAutoStart = !! ownerSite && effectiveEnvironment === 'local';
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
@@ -664,24 +662,6 @@ function SessionViewContent( {
 		} );
 	}, [ annotationSiteId, composerBusy, isChatReady, sendMessage ] );
 
-	// Fade the composer and prompts in only right after the entitlement check
-	// resolves; ordinary session loads and switches render instantly. The
-	// render-time latch has the class on from the first post-resolve frame;
-	// the timeout retires it so later remounts don't animate.
-	const [ sawQuotaLoading, setSawQuotaLoading ] = useState( false );
-	if ( isQuotaLoading && ! sawQuotaLoading ) {
-		setSawQuotaLoading( true );
-	}
-	const fadeAfterQuotaCheck = sawQuotaLoading && ! isQuotaLoading;
-	useEffect( () => {
-		if ( ! fadeAfterQuotaCheck ) {
-			return;
-		}
-		// Outlives the 180ms fade so a mid-animation re-render can't strip it.
-		const id = setTimeout( () => setSawQuotaLoading( false ), 300 );
-		return () => clearTimeout( id );
-	}, [ fadeAfterQuotaCheck ] );
-
 	// The open session can vanish out from under this view — most commonly when
 	// its site is deleted, which removes the transcript from disk. Bounce to the
 	// root (the next available site); the skeleton below covers the redirect.
@@ -781,14 +761,7 @@ function SessionViewContent( {
 				)
 			}
 			composer={
-				<div
-					inert={ !! incoming }
-					className={ clsx(
-						styles.column,
-						styles.composerColumn,
-						! showEmpty && fadeAfterQuotaCheck && styles.fadeInQuick
-					) }
-				>
+				<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
 					{ gallery ? createPortal( activity, gallery.node ) : activity }
 					<Composer
 						ref={ composerRef }
@@ -943,7 +916,6 @@ function SessionViewContent( {
 							showDots={ ! panelVisible }
 							active={ siteLoading && ! panelVisible }
 							showLogo={ siteLoading && ! panelVisible }
-							selectionTime={ ownerSite?.running ? undefined : selectionTime }
 						/>
 						{ showStoppedPreview ? <StoppedSitePreview site={ ownerSite } /> : null }
 					</div>

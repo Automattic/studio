@@ -516,7 +516,7 @@ describe( 'Live preview links', () => {
 		expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
 			'Another site is being created.'
 		);
-		expect( screen.getByRole( 'heading', { name: 'What will you build?' } ) ).toBeVisible();
+		expect( screen.getByRole( 'heading', { name: 'What will you make?' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
 		expect( await screen.findByText( 'Lather' ) ).toBeVisible();
 		const input = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );

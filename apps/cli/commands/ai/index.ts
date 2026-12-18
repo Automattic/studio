@@ -888,7 +888,7 @@ export async function runCommand( options: {
 		} finally {
 			ui.onSteer = null;
 			try {
-				await photo?.finish( turnState.status === 'success' );
+				await photo?.finish( turnState.status === 'success', site?.path );
 			} catch ( error ) {
 				turnState.status = 'error';
 				turnState.failure = error;

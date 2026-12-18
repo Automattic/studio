@@ -35,6 +35,7 @@ import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-prefere
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { type TSchema } from 'typebox';
 import { withDesignSystemPreview } from '@studio/agent/node/design-system-preview';
+import { chatMediaContext } from '@studio/agent/core/chat-media';
 import { getFileToolPrompt } from '@studio/agent/core/file-tool-prompts';
 import { readGlobalInstructions } from '@studio/agent/node/global-instructions';
 import { createConnectionStream } from '@studio/agent/core/models';
@@ -217,8 +218,9 @@ export function runStudioAgentTurn(
 ): StudioAgentTurnHandle {
 	const controller = new AbortController();
 	let activeSession: AgentSession | undefined;
+	let liveSite: LiveSiteAccess | undefined;
 	let resolveReady!: () => void;
-	const ready = new Promise< void >( ( resolve ) => {
+	let ready = new Promise< void >( ( resolve ) => {
 		resolveReady = resolve;
 	} );
 	const resolvedConfig: ResolvedStudioAgentTurnConfig = {
@@ -231,25 +233,35 @@ export function runStudioAgentTurn(
 		fs.mkdirSync( host.sitesRoot, { recursive: true } );
 	}
 
-	const result = runAgentSessionTurn( resolvedConfig, controller, ( session ) => {
+	const result = runAgentSessionTurn( resolvedConfig, controller, ( session, live ) => {
 		activeSession = session;
+		liveSite = live;
 		resolveReady();
 	} );
 
 	return {
 		result,
-		async steer( text, images = [] ) {
-			await ready;
-			if ( ! activeSession || controller.signal.aborted ) return false;
-			await activeSession.steer(
-				text,
-				images.map( ( image ) => ( {
-					type: 'image' as const,
-					mimeType: image.mimeType,
-					data: image.dataBase64,
-				} ) )
+		steer( text, images = [] ) {
+			// Preserve submission order while a previous correction uploads.
+			const delivered = ready.then( async () => {
+				if ( ! activeSession || controller.signal.aborted ) return false;
+				const media = await chatMediaContext( { host, liveSite }, config.activeSite, images );
+				if ( ! activeSession || controller.signal.aborted ) return false;
+				await activeSession.steer(
+					text + media,
+					images.map( ( image ) => ( {
+						type: 'image' as const,
+						mimeType: image.mimeType,
+						data: image.dataBase64,
+					} ) )
+				);
+				return true;
+			} );
+			ready = delivered.then(
+				() => undefined,
+				() => undefined
 			);
-			return true;
+			return delivered;
 		},
 		async interrupt() {
 			controller.abort();
@@ -298,7 +310,7 @@ function syntheticErrorAgentEnd(
 async function runAgentSessionTurn(
 	config: ResolvedStudioAgentTurnConfig,
 	controller: AbortController,
-	setActiveSession: ( session: AgentSession | undefined ) => void
+	setActiveSession: ( session: AgentSession | undefined, live?: LiveSiteAccess ) => void
 ): Promise< void > {
 	let session: AgentSession | undefined;
 	let unsubscribe: ( () => void ) | undefined;
@@ -318,7 +330,13 @@ async function runAgentSessionTurn(
 				.finally( () => connecting && config.onConnecting?.( false ) );
 		}
 		session = await createStudioAgentSession( config, live, preview );
-		setActiveSession( session );
+		controller.signal.throwIfAborted();
+		const media = await chatMediaContext(
+			{ host: config.host, liveSite: live },
+			config.activeSite,
+			config.images
+		);
+		setActiveSession( session, live );
 		let emptyStopContinues = 0;
 		let continueAfterEmptyStop = false;
 		let continuation = '';
@@ -351,7 +369,7 @@ async function runAgentSessionTurn(
 			return;
 		}
 
-		await session.prompt( config.prompt, {
+		await session.prompt( config.prompt + media, {
 			expandPromptTemplates: false,
 			source: 'rpc',
 			images: config.images?.map( ( image ) => ( {

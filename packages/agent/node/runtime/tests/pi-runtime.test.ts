@@ -1,9 +1,10 @@
+import { mkdtemp, rm } from 'node:fs/promises';
 import { ModelRegistry, SessionManager } from '@earendil-works/pi-coding-agent';
 import { findAiModel } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
-import { createFakeHost } from '../../tests/fake-host';
+import { createFakeHost, fakeSite } from '../../tests/fake-host';
 import type { AgentSessionEvent, CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent';
 import type { StudioAgentTurnConfig } from '@studio/agent/node/runtime';
 import type { AiModelId, LiveSiteAccess } from '@studio/providers';
@@ -280,6 +281,57 @@ describe( 'pi runtime', () => {
 			mocks.createdSessions.push( session );
 			return { session, extensionsResult: { extensions: [], errors: [], runtime: {} } };
 		} );
+	} );
+
+	it( 'gives the agent Media Library IDs for local chat images and keeps the original vision input', async () => {
+		const site = { ...fakeSite, path: await mkdtemp( mocks.studioRoot + '-media-' ) };
+		vi.mocked( host.sites.resolve ).mockResolvedValueOnce( site );
+		vi.mocked( host.sites.wpCli ).mockResolvedValueOnce( {
+			exitCode: 0,
+			stderr: '',
+			stdout: '[{"id":22,"url":"http://localhost/forest.png"}]',
+		} );
+		const image = {
+			id: 'forest',
+			name: 'forest.png',
+			dataBase64: 'YQ==',
+			size: 1,
+			mimeType: 'image/png' as const,
+		};
+		const prompt = vi.spyOn( FakeSession.prototype, 'prompt' );
+		try {
+			await runRuntime( {
+				model: 'balanced',
+				prompt: 'Add to grid',
+				session: newSession(),
+				activeSite: { ...site, running: true },
+				images: [ image ],
+			} );
+			expect( prompt ).toHaveBeenCalledWith(
+				expect.stringContaining( 'Image 1: attachment ID 22, URL http://localhost/forest.png' ),
+				expect.objectContaining( {
+					images: [ { type: 'image', data: 'YQ==', mimeType: 'image/png' } ],
+				} )
+			);
+		} finally {
+			prompt.mockRestore();
+			await rm( site.path, { recursive: true, force: true } );
+		}
+	} );
+
+	it( 'never falls back to a local site when the remote site cannot open', async () => {
+		const resolve = vi.mocked( host.sites.resolve );
+		resolve.mockClear();
+		await runRuntime( {
+			model: 'balanced',
+			prompt: 'Add to grid',
+			session: newSession(),
+			activeSite: { name: 'Remote', path: '', remoteSite: 'wpcom:22', running: true },
+			images: [
+				{ id: 'snow', name: 'snow.jpg', dataBase64: 'YQ==', size: 1, mimeType: 'image/jpeg' },
+			],
+		} );
+		expect( resolve ).not.toHaveBeenCalled();
 	} );
 
 	it( 'honors a decline until the proposal changes or the user steers, never reusing an approval', async () => {

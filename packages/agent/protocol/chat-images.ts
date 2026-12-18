@@ -23,6 +23,8 @@ export interface StudioChatImageAttachment {
 }
 
 export interface StudioChatImage extends StudioChatImageAttachment {
+	// A region or drawing captured by the app as context, not a user file.
+	annotationCapture?: boolean;
 	dataBase64: string;
 }
 

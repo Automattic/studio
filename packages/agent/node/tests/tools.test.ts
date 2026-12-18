@@ -1264,6 +1264,7 @@ describe( 'Studio AI MCP tools', () => {
 				stdout: JSON.stringify( [
 					{ id: 7, file: 'wp-content/uploads/2026/09/hero.webp', url: urlOf( 'hero.webp' ) },
 					{ id: 8, file: 'wp-content/uploads/2026/09/buns.webp', url: urlOf( 'buns.webp' ) },
+					{ id: 9, file: 'wp-content/uploads/2026/09/band.webp', url: urlOf( 'band.webp' ) },
 				] ),
 				stderr: '',
 			} )
@@ -1290,13 +1291,19 @@ describe( 'Studio AI MCP tools', () => {
 			await expect(
 				readFile( path.join( uploads, '2026', '09', 'hero.webp' ), 'utf8' )
 			).resolves.toBe( 'webp' );
+			expect( getTextContent( result ) ).toContain(
+				`- ${ themeImage }, attachment ID 9, URL ${ urlOf( 'band.webp' ) }`
+			);
+			await expect( readFile( path.join( uploads, '2026/09/band.webp' ), 'utf8' ) ).resolves.toBe(
+				'webp'
+			);
 			await expect( readFile( themeImage, 'utf8' ) ).resolves.toBe( 'webp' );
 			const finalize = vi.mocked( host.sites.wpCli ).mock.calls[ 1 ][ 1 ][ 1 ];
 			expect(
 				JSON.parse(
 					Buffer.from( finalize.match( /base64_decode\( '([^']+)' \)/ )![ 1 ], 'base64' ).toString()
 				)
-			).toEqual( { ready: [ 7 ], failed: [ 8 ] } );
+			).toEqual( { ready: [ 7, 9 ], failed: [ 8 ] } );
 		} finally {
 			await rm( sitePath, { recursive: true, force: true } );
 		}

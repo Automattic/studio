@@ -37,8 +37,14 @@ it.each( [ 'edited', 'attached', 'reply', 'cancelled', 'unchanged', 'question', 
 	async ( outcome ) => {
 		const directory = await mkdtemp( path.join( tmpdir(), 'gallery-test-' ) );
 		const showArtifact = vi.fn();
+		const wpCli = vi.fn( async () => ( {
+			exitCode: 0,
+			stderr: '',
+			stdout: '[{"id":42,"url":"http://localhost/rose-edited.png"}]',
+		} ) );
 		const host = {
 			ui: { showArtifact },
+			sites: { resolve: async () => ( { path: directory } ), wpCli },
 			imagesDirectory: async () => directory,
 		} as unknown as StudioAgentHost;
 		try {
@@ -67,15 +73,17 @@ it.each( [ 'edited', 'attached', 'reply', 'cancelled', 'unchanged', 'question', 
 					output,
 					outcome === 'invalid' ? 'bad' : outcome === 'unchanged' ? original : png
 				);
-			const done = task.finish( outcome !== 'cancelled' );
+			const done = task.finish( outcome !== 'cancelled', directory );
 			if ( outcome === 'invalid' ) await expect( done ).rejects.toThrow( 'Invalid gallery image' );
 			else await done;
 			await expect( readFile( input ) ).rejects.toMatchObject( { code: 'ENOENT' } );
 			if ( ! [ 'attached', 'reply', 'edited' ].includes( outcome ) ) {
 				expect( showArtifact ).not.toHaveBeenCalled();
+				expect( wpCli ).not.toHaveBeenCalled();
 				return;
 			}
 			expect( showArtifact ).toHaveBeenCalledTimes( 1 );
+			expect( wpCli ).toHaveBeenCalledTimes( 1 );
 			const { widgetProps } = showArtifact.mock.calls[ 0 ][ 0 ].widgets[ 0 ];
 			expect( widgetProps ).toMatchObject( {
 				galleryParent: outcome === 'attached' ? 'turn:images:0-0' : reply.entryId,

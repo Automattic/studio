@@ -1,0 +1,9 @@
+version = "1.0"
+
+[metadata]
+title = "Neighborhood cafe"
+site = "Bean There"
+tags = ["site-build", "small"]
+
+[agent]
+timeout_sec = 2700

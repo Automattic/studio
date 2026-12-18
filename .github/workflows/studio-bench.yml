@@ -1,0 +1,89 @@
+name: Studio bench
+
+# Starts a studio-bench job on Modal (tools/harness-bench). The job runs
+# detached there; fetch it later with `studio-bench jobs fetch <job>`.
+on:
+  workflow_dispatch:
+    inputs:
+      tasks:
+        description: 'Tasks, comma-separated (see `studio-bench tasks list`)'
+        required: true
+        default: 'cafe,restaurant,pet-food-shop'
+      models:
+        description: 'Models: opus, sol, neon'
+        required: true
+        default: 'opus'
+      agents:
+        description: 'Agents: studio, claude-code, codex, antigravity'
+        required: true
+        default: 'studio,claude-code'
+      efforts:
+        description: 'Effort levels: low, medium, high'
+        required: true
+        default: 'medium'
+      mcp:
+        description: 'Studio MCP for the CLIs'
+        type: choice
+        options: ['off', 'on', 'both']
+        default: 'off'
+      studios:
+        description: 'Studio versions: trunk, a tag, #<pr>, a commit'
+        required: true
+        default: 'trunk'
+      attempts:
+        description: 'Attempts of each trial'
+        required: true
+        default: '1'
+      compare:
+        description: 'The one variable the job compares'
+        type: choice
+        options: ['harness', 'model', 'effort', 'studio']
+        default: 'harness'
+      dry_run:
+        description: 'Only print the trials and the estimate'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    name: Launch on Modal
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - name: Checkout Studio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Install the bench
+        run: npm ci --ignore-scripts --workspace=@studio/harness-bench --include-workspace-root=false
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+      - name: Start the job
+        env:
+          TASKS: ${{ inputs.tasks }}
+          MODELS: ${{ inputs.models }}
+          AGENTS: ${{ inputs.agents }}
+          EFFORTS: ${{ inputs.efforts }}
+          MCP: ${{ inputs.mcp }}
+          STUDIOS: ${{ inputs.studios }}
+          ATTEMPTS: ${{ inputs.attempts }}
+          COMPARE: ${{ inputs.compare }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=( run -t "$TASKS" -m "$MODELS" -a "$AGENTS" -e "$EFFORTS" --mcp "$MCP" -s "$STUDIOS" -k "$ATTEMPTS" -c "$COMPARE" )
+          if [ "$DRY_RUN" = "true" ]; then args+=( --dry-run ); else args+=( --yes ); fi
+          node tools/harness-bench/cli.mjs "${args[@]}"

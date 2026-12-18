@@ -39,6 +39,7 @@ import {
 	parseRemoteSite,
 	PROVIDER_IDS,
 	SITES_PROVIDER_IDS,
+	THINKING_LEVELS,
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { z } from 'zod';
@@ -455,6 +456,9 @@ function readInput(): EvalRunnerInput {
 		seed = evalSeedSchema.parse( vars.seed );
 	}
 
+	const rawThinking = vars.thinking ?? process.env.STUDIO_EVAL_THINKING?.trim();
+	const thinking = rawThinking ? z.enum( THINKING_LEVELS ).parse( rawThinking ) : undefined;
+
 	const followUps = vars.followUps
 		? z.array( z.object( { prompt: z.string() } ) ).parse( vars.followUps )
 		: undefined;
@@ -471,6 +475,7 @@ function readInput(): EvalRunnerInput {
 		timeoutMs: typeof vars.timeoutMs === 'number' ? vars.timeoutMs : undefined,
 		stopAt: vars.stopAt ? z.array( stopRuleSchema ).parse( vars.stopAt ) : undefined,
 		model,
+		thinking,
 		harness: typeof vars.harness === 'string' ? vars.harness : process.env.STUDIO_EVAL_HARNESS,
 		seed,
 	};

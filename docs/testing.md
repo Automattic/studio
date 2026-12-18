@@ -68,6 +68,10 @@ On Debian, CI sets up the server with `server.sh` next to the CLI; elsewhere, ru
 
 Run the affected cases whenever you change the agent's prompt, tools, result shapes or skills (see `AGENTS.md`). They need `studio auth login`, use AI credits and create real sites, so CI doesn't run them. Cases, harnesses and assertions: [`scripts/eval/README.md`](../scripts/eval/README.md).
 
+### Harness benchmark
+
+`tools/harness-bench` (`studio-bench`) runs WordPress Studio's agent and other coding agents on the same tasks in Modal sandboxes, comparing one variable at a time: harness, model, effort or WordPress Studio version. It costs AI credits and Modal time, so CI only runs its unit tests (`npm test -- tools/harness-bench`); jobs start from your computer or the manual **Studio bench** workflow. Setup and use: [`tools/harness-bench/README.md`](../tools/harness-bench/README.md).
+
 ### Performance metrics
 
 `npm run package`, then `npm run test:metrics`. To compare commits, and for what each metric measures: [`tools/metrics/README.md`](../tools/metrics/README.md).

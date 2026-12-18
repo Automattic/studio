@@ -1,0 +1,1 @@
+Build a website for a small pet food shop called Happy Paws Pantry. It needs a home page, a page that shows the products for dogs and cats, an about page, and a contact page. Use real images where the site needs them.

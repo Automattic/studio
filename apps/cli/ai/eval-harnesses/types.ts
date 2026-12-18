@@ -1,4 +1,5 @@
 import type { SiteInfo } from '@studio/agent/node';
+import type { ThinkingLevel } from '@studio/providers';
 import type { StopRule } from 'cli/ai/eval-stop';
 import type { ModelRequestRecord } from 'cli/ai/eval-timing';
 
@@ -10,6 +11,8 @@ export interface HarnessInput {
 	answers?: Array< { label: string } >;
 	timeoutMs?: number;
 	model?: string;
+	// How much the model thinks. Only the studio harness applies it; without it, Studio's default.
+	thinking?: ThinkingLevel;
 	stopAt?: StopRule[];
 }
 
@@ -29,6 +32,8 @@ export interface HarnessTranscript {
 	error: string | null;
 	timedOut: boolean;
 	model: string | undefined;
+	// The thinking level the turns ran at, where the harness sets one.
+	thinking?: ThinkingLevel;
 	numTurns: number | null;
 	stopReason: string | null;
 	errorMessage: string | null;

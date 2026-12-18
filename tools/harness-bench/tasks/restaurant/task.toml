@@ -1,0 +1,9 @@
+version = "1.0"
+
+[metadata]
+title = "Family Italian restaurant"
+site = "Nonna's Table"
+tags = ["site-build", "small"]
+
+[agent]
+timeout_sec = 2700

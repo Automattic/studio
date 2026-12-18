@@ -18,6 +18,7 @@ export default defineConfig( {
 			'./scripts/vitest.config.ts',
 			'./tools/capture-harness/vitest.config.ts',
 			'./tools/eslint-plugin-studio/vitest.config.ts',
+			'./tools/harness-bench/vitest.config.ts',
 		],
 	},
 } );

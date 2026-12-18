@@ -12,6 +12,7 @@ import {
 	type SiteInfo,
 } from '@studio/agent/node';
 import { findLastAssistant } from '@studio/agent/protocol/session-events';
+import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import {
 	DEFAULT_PROVIDER_ID,
 	findAiModel,
@@ -341,6 +342,7 @@ export async function runStudioConversation(
 		query = agent.runTurn( {
 			prompt: turnPrompt,
 			ai,
+			thinking: input.thinking,
 			session,
 			activeSite,
 			onEvent: handleEvent,
@@ -380,6 +382,7 @@ export async function runStudioConversation(
 		timedOut,
 		stoppedAt,
 		model: resolvedModel,
+		thinking: input.thinking ?? DEFAULT_THINKING_LEVEL,
 		numTurns: numTurnsResult,
 		stopReason,
 		errorMessage,

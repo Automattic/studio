@@ -1,0 +1,1 @@
+Build a website for a neighborhood cafe called Bean There. It needs a home page, a menu page with drinks and pastries, and a contact page with opening hours. Use real images where the site needs them.

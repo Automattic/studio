@@ -1,0 +1,53 @@
+{
+	"repeats": 1,
+	"timeoutMs": 2700000,
+	"effort": "medium",
+	"images": {
+		"provider": "openai",
+		"model": "gpt-image-2.6-flare"
+	},
+	"models": {
+		"opus": {
+			"id": "claude-opus-5-5",
+			"label": "Opus 5.5",
+			"provider": "anthropic",
+			"prices": { "input": 4, "cacheRead": 0.2, "cacheWrite": 5, "output": 20 }
+		},
+		"sol": {
+			"id": "gpt-6.2-sol",
+			"label": "Sol 6.2",
+			"provider": "openai",
+			"prices": { "input": 2, "cacheRead": 0.1, "cacheWrite": 2, "output": 10 }
+		},
+		"neon": {
+			"id": "gemini-4-neon",
+			"label": "Gemini Neon 4",
+			"provider": "google",
+			"prices": { "input": 3, "cacheRead": 0.15, "cacheWrite": 3, "output": 15 }
+		}
+	},
+	"modal": {
+		"workspace": "wp-studio",
+		"appName": "harness-bench",
+		"imageName": "harness-bench",
+		"secretName": "studio-benchmark",
+		"geminiProxy": "https://public-api.wordpress.com/wpcom/v2/ai-api-proxy/v1/publishers/google/models",
+		"volumeName": "studio-bench-jobs",
+		"baseImage": "node:24.12.0-bookworm",
+		"studioRepo": "https://github.com/Automattic/studio.git",
+		"versions": {
+			"claudeCode": "2.1.337",
+			"codex": "0.174.0",
+			"lighthouse": "13.7.0",
+			"playwright": "1.65.2",
+			"blockParser": "6.3.0"
+		},
+		"agyInstall": "curl -fsSL https://antigravity.google/cli/install.sh | bash && ln -sf /root/.local/bin/agy /usr/local/bin/agy",
+		"cpu": 4,
+		"memoryMiB": 8192,
+		"timeoutMs": 5400000,
+		"maxParallel": 18,
+		"maxParallelByModel": { "opus": 6, "sol": 2, "neon": 4 },
+		"sandboxUsdPerHour": 0.35
+	}
+}

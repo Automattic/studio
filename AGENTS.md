@@ -31,6 +31,10 @@ For every code review, follow the repository's [Rich Review skill](.agents/skill
 
 `tools/capture-harness` (`@studio/capture-harness`) captures stills and recordings of the Studio app from a **scene** (sites, from a backup or a Blueprint, plus made-up account data), a **script** (steps, crop, annotations) and a **look** (window, color scheme, frame, output sizes), each a JSON file with a schema. Use it for docs images (`npm run screenshots` in `docs/user`), marketing and social stills, and screen recordings, rather than ad-hoc Playwright. The workflow for agents (`inspect` for locators, `validate`, `capture --json`) is in `tools/capture-harness/SKILL.md`. Signed-in captures sign in as a made-up demo person (`personas/`), so they need no account, never a person's login; the harness blocks anything that would change an account.
 
+## Harness Benchmark
+
+`tools/harness-bench` (`studio-bench`) benchmarks the Studio Code agent against Claude Code, Codex and Antigravity, and Studio against itself across versions, models and effort levels, with every trial in a Modal sandbox. A job compares one variable and holds the rest fixed. See `tools/harness-bench/README.md`.
+
 ## Translating Missing Strings
 
 At code freeze, the release author has an agent translate the UI strings GlotPress has no translation for yet, into every locale, as AI translations that GlotPress translations later replace. The workflow is in `scripts/ai-translations/SKILL.md`.

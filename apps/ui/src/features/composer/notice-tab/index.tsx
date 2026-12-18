@@ -66,10 +66,7 @@ function NoticeTabRow( {
 			{ creditIndicator === 'purchased' ? (
 				<CreditIcon />
 			) : creditIndicator !== undefined ? (
-				<CreditBalanceIcon
-					remainingFraction={ creditIndicator }
-					className={ styles.creditBalanceIcon }
-				/>
+				<CreditBalanceIcon remainingFraction={ creditIndicator } />
 			) : (
 				<Icon />
 			) }
@@ -87,7 +84,6 @@ function NoticeTabRow( {
 				</Button>
 			) : onDismiss ? (
 				<IconButton
-					className={ styles.dismissButton }
 					shape="round"
 					variant="muted-ghost"
 					label={ creditIndicator !== undefined ? __( 'Dismiss credit notice' ) : __( 'Close' ) }

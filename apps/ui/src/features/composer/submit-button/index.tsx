@@ -9,6 +9,7 @@ export function SendButton( {
 	label,
 	tooltipLabel = label,
 	canSend,
+	hasError,
 	steeringAvailable,
 	steerFirst,
 	onSend,
@@ -16,6 +17,7 @@ export function SendButton( {
 	label: string;
 	tooltipLabel?: string;
 	canSend: boolean;
+	hasError: boolean;
 	steeringAvailable: boolean;
 	steerFirst: boolean;
 	onSend: ( event: MouseEvent ) => void;
@@ -33,7 +35,7 @@ export function SendButton( {
 				render={
 					<IconButton
 						data-composer-send
-						variant="accent"
+						variant={ hasError ? 'destructive' : 'accent' }
 						onClick={ ( event ) => onSend( event.nativeEvent ) }
 						disabled={ ! canSend }
 						label={ actionLabel }

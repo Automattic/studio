@@ -839,6 +839,27 @@ describe( 'site preview controls', () => {
 
 		update( { liveUrl: 'https://example.wordpress.com' } );
 		expect( screen.queryByRole( 'button', { name: 'Site settings' } ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'button', { name: 'Manage on WordPress.com' } )
+		).not.toBeInTheDocument();
+	} );
+
+	it( 'opens the WordPress.com hosting dashboard from the remote site address bar', async () => {
+		const connector = createFakeConnector();
+		const wpcomDashboardUrl = 'https://my.wordpress.com/sites/example.test';
+		const { user } = await renderPreview(
+			'browser',
+			{
+				site: site( { id: 'wpcom:123', wpcomDashboardUrl } ),
+				liveUrl: 'https://example.test',
+				path: '/about/',
+			},
+			connector
+		);
+		const settings = screen.getByRole( 'button', { name: 'Manage on WordPress.com' } );
+		expect( settings ).not.toHaveAttribute( 'aria-haspopup' );
+		await user.click( settings );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( wpcomDashboardUrl );
 	} );
 
 	it( 'opens the front end externally logged out and WP Admin with auto-login', async () => {

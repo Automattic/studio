@@ -483,8 +483,8 @@ export function PreviewAddressBar( {
 								focusableWhenDisabled={ false }
 								tooltipSide="bottom"
 								icon={ <SlidersVerticalIcon width={ 12 } height={ 12 } /> }
-								label={ __( 'Site settings' ) }
-								aria-haspopup="dialog"
+								label={ remote ? __( 'Manage on WordPress.com' ) : __( 'Site settings' ) }
+								aria-haspopup={ remote ? undefined : 'dialog' }
 								onClick={ onOpenSiteSettings }
 								disabled={ disabled }
 							/>

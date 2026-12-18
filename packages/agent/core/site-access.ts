@@ -17,6 +17,7 @@ export interface SiteAccess {
 	files: {
 		read( file: string ): Promise< Uint8Array >;
 		write( file: string, content: string | Uint8Array ): Promise< void >;
+		remove( file: string ): Promise< void >;
 		mkdir( folder: string ): Promise< void >;
 		// Undefined when nothing is there.
 		type( file: string ): Promise< 'file' | 'directory' | undefined >;

@@ -129,9 +129,13 @@ describe( 'open_annotation_browser', () => {
 		expect( close ).toHaveBeenCalled();
 	} );
 
-	it.each( [ 'https://example.wpcomstaging.com', 'https://unrelated.example' ] )(
-		'only adds a pasted photo to the annotated site’s library (%s)',
-		async ( url ) => {
+	it.each( [
+		[ 'https://example.wpcomstaging.com', 'https://example.wpcomstaging.com/about', true ],
+		[ 'https://example.wpcomstaging.com', 'https://unrelated.example', false ],
+		[ 'https://unrelated.example', 'https://unrelated.example', false ],
+	] )(
+		'only imports photos from the requested site (%s, annotated %s)',
+		async ( url, annotated, imported ) => {
 			reset();
 			const live = createDiskLiveSite( '/unused' );
 			const write = vi.spyOn( live.files, 'write' ).mockResolvedValue( undefined );
@@ -149,6 +153,17 @@ describe( 'open_annotation_browser', () => {
 			await vi.waitFor( () => expect( markerState() ).toEqual( [] ) );
 			inspector( pick );
 			await vi.waitFor( () => expect( editingId() ).toBeTruthy() );
+			const first = editingId();
+			editor( {
+				type: 'change',
+				id: first,
+				comment: 'Reference only',
+				images: [ { name: 'other.png', src: 'data:image/png;base64,Yg==' } ],
+			} );
+			editor( { type: 'save' } );
+			inspector( { ...pick, target: { ...pick.target, url: annotated } } );
+			await vi.waitFor( () => expect( editingId() ).not.toBe( first ) );
+			await vi.waitFor( () => expect( editingId() ).toBeTruthy() );
 			editor( {
 				type: 'change',
 				id: editingId(),
@@ -157,8 +172,8 @@ describe( 'open_annotation_browser', () => {
 			} );
 			editor( { type: 'send' } );
 			const { content } = await result;
-			expect( write ).toHaveBeenCalledTimes( url === live.url ? 1 : 0 );
-			expect( JSON.stringify( content ).includes( 'attachment ID 12' ) ).toBe( url === live.url );
+			expect( write ).toHaveBeenCalledTimes( imported ? 1 : 0 );
+			expect( JSON.stringify( content ).includes( 'Image 2: attachment ID 12' ) ).toBe( imported );
 		}
 	);
 

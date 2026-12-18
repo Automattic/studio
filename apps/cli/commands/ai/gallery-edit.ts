@@ -112,8 +112,13 @@ export async function prepareGalleryEdit(
 					],
 				} );
 				if ( sitePath ) {
-					const [ result ] = await importChatMedia( { host }, sitePath, [ { name, bytes } ] );
-					if ( 'error' in result ) throw new Error( result.error );
+					try {
+						const [ result ] = await importChatMedia( { host }, sitePath, [ { name, bytes } ] );
+						if ( ! result || 'error' in result || ! result.id || ! result.url )
+							return 'import-failed';
+					} catch {
+						return 'import-failed';
+					}
 				}
 			} finally {
 				await cleanup();

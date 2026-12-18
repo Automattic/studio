@@ -45,7 +45,13 @@ export const openAnnotationBrowserTool = defineTool(
 					( candidate ) =>
 						URL.canParse( candidate.url ) && new URL( candidate.url ).origin === origin
 				);
-				media = await chatMediaContext( context, site, images );
+				// A session can span redirects, navigations and calls after a timeout.
+				const attached = notes.flatMap( ( note ) =>
+					note.url && URL.canParse( note.url ) && new URL( note.url ).origin === origin
+						? note.images
+						: []
+				);
+				media = await chatMediaContext( context, site, images, new Set( attached ) );
 			}
 			return {
 				content: [

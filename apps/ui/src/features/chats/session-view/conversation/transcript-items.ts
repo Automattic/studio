@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { imageReplyContent } from '@/data/image-reply';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
@@ -399,7 +400,15 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 
 		if ( isStudioCustomEntryOfType( entry, 'studio.turn_closed' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.turn_closed' > ).data;
-			if ( data?.status === 'error' ) {
+			if ( data?.galleryImportFailed ) {
+				items.push( {
+					kind: 'error-marker',
+					key: `${ entryIndex }:gallery-import`,
+					message: __(
+						'The edited image was saved in chat, but couldn’t be added to the Media Library.'
+					),
+				} );
+			} else if ( data?.status === 'error' ) {
 				items.push( {
 					kind: 'error-marker',
 					key: `${ entryIndex }:error`,

@@ -185,6 +185,22 @@ it.each( [ true, false ] )(
 	}
 );
 
+it( 'cleans up live drafts after a failed import and keeps the chat working', async () => {
+	const live = createDiskLiveSite( root );
+	vi.spyOn( live, 'wpCli' ).mockRejectedValue( new Error( 'WordPress failed to start' ) );
+	faux.setResponses( [ fauxAssistantMessage( 'Done.' ) ] );
+	const turn = startTurn(
+		'Add photo',
+		[],
+		undefined,
+		false,
+		[ { id: 'photo', name: 'photo.png', dataBase64: 'YQ==', size: 1, mimeType: 'image/png' } ],
+		live
+	);
+	expect( await turn.result ).toEqual( {} );
+	expect( await live.files.list( live.drafts ) ).toEqual( [] );
+} );
+
 it( 'switches from local approvals to live approvals in the same chat after launch', async () => {
 	const requests: TranscriptContext[] = [];
 	function capture( context: TranscriptContext ) {

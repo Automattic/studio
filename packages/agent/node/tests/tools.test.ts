@@ -1251,11 +1251,14 @@ describe( 'Studio AI MCP tools', () => {
 		const site = { ...mockSite, path: sitePath };
 		const uploads = path.join( sitePath, 'wp-content', 'uploads' );
 		const themeImage = path.join( sitePath, 'wp-content/themes/acme/assets/images/band.webp' );
+		const blocked = path.join( sitePath, 'blocked.webp' );
+		await mkdir( blocked );
 		const urlOf = ( name: string ) => `http://localhost:8888/wp-content/uploads/2026/09/${ name }`;
 		vi.mocked( host.sites.all ).mockResolvedValue( [ mockSite, site ] );
 		const generateImages = vi.fn().mockResolvedValue( [
 			{ ok: true, bytes: Buffer.from( 'webp' ) },
 			{ ok: false, error: 'Timed out' },
+			{ ok: true, bytes: Buffer.from( 'webp' ) },
 			{ ok: true, bytes: Buffer.from( 'webp' ) },
 		] );
 		vi.mocked( host.sites.wpCli )
@@ -1265,6 +1268,7 @@ describe( 'Studio AI MCP tools', () => {
 					{ id: 7, file: 'wp-content/uploads/2026/09/hero.webp', url: urlOf( 'hero.webp' ) },
 					{ id: 8, file: 'wp-content/uploads/2026/09/buns.webp', url: urlOf( 'buns.webp' ) },
 					{ id: 9, file: 'wp-content/uploads/2026/09/band.webp', url: urlOf( 'band.webp' ) },
+					{ id: 10, file: 'wp-content/uploads/2026/09/blocked.webp', url: urlOf( 'blocked.webp' ) },
 				] ),
 				stderr: '',
 			} )
@@ -1277,6 +1281,7 @@ describe( 'Studio AI MCP tools', () => {
 					{ path: path.join( uploads, 'hero.webp' ), subject: 'A café counter at dawn' },
 					{ path: path.join( uploads, 'buns.webp' ), subject: 'Cardamom buns on a tray' },
 					{ path: themeImage, subject: 'Pebbles on a beach' },
+					{ path: blocked, subject: 'Sand dunes' },
 				],
 			} as never );
 
@@ -1285,6 +1290,7 @@ describe( 'Studio AI MCP tools', () => {
 					'hero.webp'
 				) }`
 			);
+			expect( await result.pending ).toContain( 'Use the saved Media Library attachment ID 10' );
 			expect( await result.pending ).toContain(
 				`FAILED ${ path.join( uploads, 'buns.webp' ) }: Timed out`
 			);
@@ -1303,7 +1309,7 @@ describe( 'Studio AI MCP tools', () => {
 				JSON.parse(
 					Buffer.from( finalize.match( /base64_decode\( '([^']+)' \)/ )![ 1 ], 'base64' ).toString()
 				)
-			).toEqual( { ready: [ 7, 9 ], failed: [ 8 ] } );
+			).toEqual( { ready: [ 7, 9, 10 ], failed: [ 8 ] } );
 		} finally {
 			await rm( sitePath, { recursive: true, force: true } );
 		}

@@ -26,7 +26,12 @@ function groupImages< T >( items: T[], toImage: ( item: T ) => GalleryImage | un
 export function attachmentRows( attachments: StudioChatAttachmentSummary[] ) {
 	return groupImages( attachments, ( file ) =>
 		file.kind === 'image' && file.previewDataUrl
-			? { name: file.name, label: file.name, src: file.previewDataUrl }
+			? {
+					name: file.name,
+					label: file.name,
+					src: file.previewDataUrl,
+					annotationCapture: file.annotationCapture,
+			  }
 			: undefined
 	);
 }

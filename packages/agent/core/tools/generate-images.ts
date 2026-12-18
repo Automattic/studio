@@ -74,8 +74,9 @@ echo wp_json_encode( $reserved );`;
 const FINALIZE_ATTACHMENTS = `require_once ABSPATH . 'wp-admin/includes/image.php';
 foreach ( $data['ready'] as $id ) {
 	$file = get_attached_file( $id );
-	wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $file ) );
 	update_post_meta( $id, '_studio_image_hash', hash_file( 'sha256', $file ) );
+	wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $file ) );
+	update_post_meta( $id, '_studio_attached_hash', hash_file( 'sha256', get_attached_file( $id ) ) );
 }
 foreach ( $data['failed'] as $id ) {
 	wp_delete_attachment( $id, true );
@@ -191,6 +192,7 @@ export const createGenerateImagesTool = ( live?: boolean ) =>
 				)
 				.then( async ( results ) => {
 					const failures: string[] = [];
+					const copyFailures: string[] = [];
 					const saved = await Promise.all(
 						targets.map( async ( target, index ) => {
 							const result = results[ index ];
@@ -206,12 +208,23 @@ export const createGenerateImagesTool = ( live?: boolean ) =>
 							const { file, copy } = attachments[ index ];
 							try {
 								await site.files.write( file, result.bytes );
-								if ( copy ) await site.files.write( copy, result.bytes );
-								return true;
 							} catch ( error ) {
 								failures.push( `FAILED ${ target.path }: ${ String( error ) }` );
 								return false;
 							}
+							if ( copy ) {
+								try {
+									await site.files.write( copy, result.bytes );
+								} catch ( error ) {
+									const { id, url } = attachments[ index ];
+									copyFailures.push(
+										`Could not write ${ copy }: ${ String(
+											error
+										) }. Use the saved Media Library attachment ID ${ id }, URL ${ url } instead.`
+									);
+								}
+							}
+							return true;
 						} )
 					);
 					const ids = ( ok: boolean ) =>
@@ -220,11 +233,11 @@ export const createGenerateImagesTool = ( live?: boolean ) =>
 						ready: ids( true ),
 						failed: ids( false ),
 					} );
-					return failures.length
-						? `These images failed, and any attachment reserved for them was removed. Drop them from the markup or generate them again:\n${ failures.join(
-								'\n'
-						  ) }`
-						: undefined;
+					if ( failures.length )
+						failures.unshift(
+							'These images failed, and any attachment reserved for them was removed. Drop them from the markup or generate them again:'
+						);
+					return [ ...failures, ...copyFailures ].join( '\n' ) || undefined;
 				} );
 
 			return {

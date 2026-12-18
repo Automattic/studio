@@ -47,7 +47,8 @@ export function imageReplyContent( { reply, attachments }: StudioUserPromptData 
 export function contextImage(
 	entryId?: string,
 	src?: string,
-	name?: string | null
+	name?: string | null,
+	annotationCapture?: boolean
 ): ReplyImage | undefined {
 	if ( ! src || ! name ) return;
 	const header = /^data:([^;,]+);base64,/i.exec( src );
@@ -61,6 +62,7 @@ export function contextImage(
 		mimeType: header[ 1 ],
 		size: getStudioChatImageDecodedBytes( dataBase64 ),
 		dataBase64,
+		...( annotationCapture && { annotationCapture } ),
 	};
 }
 
@@ -76,6 +78,7 @@ export function findReplyImage( entryId: string, entries?: SessionEntry[] ) {
 		)
 			continue;
 		const file = imageReplyContent( entry.data ).attachments?.[ Number( start ) + Number( index ) ];
-		if ( file?.kind === 'image' ) return contextImage( entryId, file.previewDataUrl, file.name );
+		if ( file?.kind === 'image' )
+			return contextImage( entryId, file.previewDataUrl, file.name, file.annotationCapture );
 	}
 }

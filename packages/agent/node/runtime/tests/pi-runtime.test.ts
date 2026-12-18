@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { ModelRegistry, SessionManager } from '@earendil-works/pi-coding-agent';
 import { findAiModel } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
@@ -132,6 +132,24 @@ const assistantMessage = (
 	} ) as MessageEndEvent;
 
 class FakeSession {
+	private mediaListener?: ( event: AgentSessionEvent ) => Promise< void >;
+	agent = {
+		subscribe: ( listener: ( event: AgentSessionEvent ) => Promise< void > ) => {
+			this.mediaListener = listener;
+			return () => {
+				this.mediaListener = undefined;
+			};
+		},
+	};
+	async deliverUserMessage( text: string ) {
+		const message = {
+			role: 'user' as const,
+			content: [ { type: 'text' as const, text } ],
+			timestamp: 0,
+		};
+		await this.mediaListener?.( { type: 'message_start', message } );
+		return message.content;
+	}
 	steer = vi.fn().mockResolvedValue( undefined );
 	private listener?: ( event: AgentSessionEvent ) => void;
 	public state: { model: { id: string; provider: string }; messages: unknown[] };
@@ -283,6 +301,53 @@ describe( 'pi runtime', () => {
 		} );
 	} );
 
+	it( 'imports only delivered corrections and appends their IDs before the model runs', async () => {
+		const site = { ...fakeSite, path: await mkdtemp( mocks.studioRoot + '-steer-' ) };
+		const wp = vi.mocked( host.sites.wpCli );
+		wp.mockClear();
+		vi.mocked( host.sites.resolve ).mockResolvedValueOnce( site );
+		wp.mockResolvedValueOnce( {
+			exitCode: 0,
+			stderr: '',
+			stdout: '[{"id":12,"url":"http://localhost/one.png"}]',
+		} );
+		const image = {
+			id: 'one',
+			name: 'one.png',
+			dataBase64: 'YQ==',
+			size: 1,
+			mimeType: 'image/png' as const,
+		};
+		let resolve!: () => void;
+		const promise = new Promise< void >( ( done ) => {
+			resolve = done;
+		} );
+		mocks.onPrompt = () => promise;
+		const turn = agent.runTurn( {
+			prompt: 'Start',
+			session: newSession(),
+			activeSite: { ...site, running: true },
+			ai: await connect( 'balanced' ),
+			onEvent: () => {},
+		} );
+		try {
+			await turn.steer( 'Text only' );
+			await turn.steer( 'First', [ image ] );
+			await turn.steer( 'Undelivered', [ { ...image, id: 'two', name: 'two.png' } ] );
+			const session = mocks.createdSessions.at( -1 )!;
+			await session.deliverUserMessage( 'Start' );
+			await session.deliverUserMessage( 'Text only' );
+			expect( wp ).not.toHaveBeenCalled();
+			const content = await session.deliverUserMessage( 'First' );
+			expect( content.at( -1 )?.text ).toContain( 'attachment ID 12' );
+		} finally {
+			resolve();
+			await turn.result;
+			await rm( site.path, { recursive: true, force: true } );
+		}
+		expect( wp ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'gives the agent Media Library IDs for local chat images and keeps the original vision input', async () => {
 		const site = { ...fakeSite, path: await mkdtemp( mocks.studioRoot + '-media-' ) };
 		vi.mocked( host.sites.resolve ).mockResolvedValueOnce( site );
@@ -315,6 +380,35 @@ describe( 'pi runtime', () => {
 			);
 		} finally {
 			prompt.mockRestore();
+			await rm( site.path, { recursive: true, force: true } );
+		}
+	} );
+
+	it( 'removes staged photos when WordPress fails to boot', async () => {
+		const site = { ...fakeSite, path: await mkdtemp( mocks.studioRoot + '-cleanup-' ) };
+		vi.mocked( host.sites.resolve ).mockResolvedValueOnce( site );
+		vi.mocked( host.sites.wpCli ).mockResolvedValueOnce( {
+			exitCode: 1,
+			stderr: 'Fatal error',
+			stdout: '',
+		} );
+		const image = {
+			id: 'one',
+			name: 'one.png',
+			dataBase64: 'YQ==',
+			size: 1,
+			mimeType: 'image/png' as const,
+		};
+		try {
+			await runRuntime( {
+				model: 'balanced',
+				prompt: 'Add photos',
+				session: newSession(),
+				activeSite: { ...site, running: true },
+				images: [ image, { ...image, id: 'two' } ],
+			} );
+			expect( await readdir( site.path + '/wp-content/uploads' ) ).toEqual( [] );
+		} finally {
 			await rm( site.path, { recursive: true, force: true } );
 		}
 	} );

@@ -218,7 +218,7 @@ export function runStudioAgentTurn(
 ): StudioAgentTurnHandle {
 	const controller = new AbortController();
 	let activeSession: AgentSession | undefined;
-	let liveSite: LiveSiteAccess | undefined;
+	const steering: StudioChatImage[][] = [];
 	let resolveReady!: () => void;
 	let ready = new Promise< void >( ( resolve ) => {
 		resolveReady = resolve;
@@ -233,28 +233,35 @@ export function runStudioAgentTurn(
 		fs.mkdirSync( host.sitesRoot, { recursive: true } );
 	}
 
-	const result = runAgentSessionTurn( resolvedConfig, controller, ( session, live ) => {
+	const result = runAgentSessionTurn( resolvedConfig, controller, steering, ( session ) => {
 		activeSession = session;
-		liveSite = live;
 		resolveReady();
 	} );
 
 	return {
 		result,
 		steer( text, images = [] ) {
-			// Preserve submission order while a previous correction uploads.
+			// Pi delivers queued user messages in submission order.
 			const delivered = ready.then( async () => {
 				if ( ! activeSession || controller.signal.aborted ) return false;
-				const media = await chatMediaContext( { host, liveSite }, config.activeSite, images );
-				if ( ! activeSession || controller.signal.aborted ) return false;
-				await activeSession.steer(
-					text + media,
-					images.map( ( image ) => ( {
-						type: 'image' as const,
-						mimeType: image.mimeType,
-						data: image.dataBase64,
-					} ) )
-				);
+				steering.push( images );
+				try {
+					const status = await activeSession.steer(
+						text,
+						images.map( ( image ) => ( {
+							type: 'image' as const,
+							mimeType: image.mimeType,
+							data: image.dataBase64,
+						} ) )
+					);
+					if ( status === 'handled' ) {
+						steering.pop();
+						return false;
+					}
+				} catch ( error ) {
+					steering.pop();
+					throw error;
+				}
 				return true;
 			} );
 			ready = delivered.then(
@@ -310,10 +317,12 @@ function syntheticErrorAgentEnd(
 async function runAgentSessionTurn(
 	config: ResolvedStudioAgentTurnConfig,
 	controller: AbortController,
-	setActiveSession: ( session: AgentSession | undefined, live?: LiveSiteAccess ) => void
+	steering: StudioChatImage[][],
+	setActiveSession: ( session: AgentSession | undefined ) => void
 ): Promise< void > {
 	let session: AgentSession | undefined;
 	let unsubscribe: ( () => void ) | undefined;
+	let unsubscribeMedia: ( () => void ) | undefined;
 	let live: LiveSiteAccess | undefined;
 	const preview: PreviewState = { stale: false };
 	try {
@@ -336,7 +345,27 @@ async function runAgentSessionTurn(
 			config.activeSite,
 			config.images
 		);
-		setActiveSession( session, live );
+		// Pi awaits agent listeners before persisting a message and calling the model.
+		// A queued correction may never reach message_start.
+		let initial = true;
+		unsubscribeMedia = session.agent.subscribe( async ( event ) => {
+			if ( event.type !== 'message_start' || event.message.role !== 'user' ) return;
+			if ( initial ) {
+				initial = false;
+				return;
+			}
+			const images = steering.shift();
+			if ( ! images?.length ) return;
+			const context = await chatMediaContext(
+				{ host: config.host, liveSite: live },
+				config.activeSite,
+				images
+			);
+			if ( ! context ) return;
+			if ( typeof event.message.content === 'string' ) event.message.content += context;
+			else event.message.content.push( { type: 'text', text: context } );
+		} );
+		setActiveSession( session );
 		let emptyStopContinues = 0;
 		let continueAfterEmptyStop = false;
 		let continuation = '';
@@ -402,6 +431,7 @@ async function runAgentSessionTurn(
 		config.onEvent( syntheticErrorAgentEnd( aborted ? 'aborted' : 'error', message ) );
 	} finally {
 		if ( preview.stale ) config.host.ui?.reloadPreview();
+		unsubscribeMedia?.();
 		unsubscribe?.();
 		session?.dispose();
 		setActiveSession( undefined );

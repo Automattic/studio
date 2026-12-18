@@ -37,7 +37,7 @@ import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-name
 import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands';
 import { THINKING_SETTINGS } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
-import { openBlueprint } from '@studio/blueprints/node';
+import { readBlueprintPreview } from '@studio/blueprints/node';
 import type { Blueprint } from '@studio/blueprints';
 import { DEBUG_LOG_RELATIVE_PATH } from '@studio/common/constants';
 import { isAgentAppId } from '@studio/common/lib/agent-apps';
@@ -1679,8 +1679,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			}
 			uploads.delete( upload.path );
 			try {
-				await using opened = await openBlueprint( upload.path );
-				res.json( opened.blueprint );
+				res.json( await readBlueprintPreview( upload.path ) );
 			} finally {
 				rm( upload.directory, { recursive: true, force: true }, () => undefined );
 			}

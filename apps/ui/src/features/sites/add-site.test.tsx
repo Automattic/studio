@@ -218,6 +218,26 @@ describe( 'Add site without local sites', () => {
 		}
 	);
 
+	it.each( [
+		{ expired: true, launchUrl: unlaunched.preview.launchUrl },
+		{ expired: true, launchUrl: undefined },
+		{ expired: false, expiresAt: Date.now() - DAY_MS, launchUrl: unlaunched.preview.launchUrl },
+	] )(
+		'opens the supplied launch link or expiration help from an expired preview (%o)',
+		async ( preview ) => {
+			const connector = liveConnector( [ { ...unlaunched, preview } ] );
+			const { user } = renderApp( { connector, path: '/sites/wpcom:7/new' } );
+			const message = await screen.findByText( 'This preview is expired.' );
+			const notice = within( message.closest( '[role="alert"]' )! );
+			await user.click(
+				notice.getByRole( 'button', { name: preview.launchUrl ? 'Launch' : 'Learn more' } )
+			);
+			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+				preview.launchUrl ?? 'https://wordpress.studio/docs/preview-sites/#preview-expiration'
+			);
+		}
+	);
+
 	it( 'deletes a site that is not launched', async () => {
 		const connector = liveConnector( [ unlaunched ] );
 		const { user } = renderApp( { connector } );

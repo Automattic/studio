@@ -13,6 +13,7 @@
 }
 
 .notice:has( .dismissButton ) {
+	padding-block-start: var( --composer-chat-action-inset );
 	padding-inline-end: var( --composer-chat-action-inset );
 }
 
@@ -23,8 +24,8 @@
 	padding-block-end: calc( var( --radius-composer ) + var( --notice-content-inset ) );
 }
 
-.notice[data-feedback] {
-	background-color: var( --destructive-surface );
+.notice[data-blocking] {
+	--surface: var( --destructive-surface );
 	color: var( --destructive );
 }
 
@@ -33,7 +34,7 @@
 	display: flex;
 	min-height: var( --space-7 );
 	align-items: center;
-	gap: var( --space-3 );
+	gap: var( --space-2 );
 }
 
 .noticeContent > svg {
@@ -46,31 +47,7 @@
 	border-block-start: var( --border-width ) solid var( --border );
 }
 
-.noticeContent:has( > .usageButton ) {
-	margin-inline-start: calc( var( --composer-chat-action-inset ) - var( --notice-content-inset ) );
-	gap: var( --space-2 );
-}
-
-.usageButton {
-	--credit-icon-size: var( --space-4 );
-
-	/* Measure the row gap from the icon while keeping the full button clickable. */
-	margin-inline-end: calc( ( var( --credit-icon-size ) - var( --control-height ) ) / 2 );
-}
-
-.usageButton:has( .creditBalanceIcon ) {
-	--credit-icon-size: var( --space-6 );
-}
-
-.usageButton svg {
-	width: var( --credit-icon-size );
-	height: var( --credit-icon-size );
-	color: var( --destructive-fill );
-}
-
-.actions {
-	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	gap: var( --space-2 );
+.creditBalanceIcon {
+	width: var( --space-6 );
+	height: var( --space-6 );
 }

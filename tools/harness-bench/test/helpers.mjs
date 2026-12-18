@@ -28,18 +28,16 @@ const STUDIO_RESULT = {
 };
 
 function trialOf( {
-	agent = 'studio',
+	harness = 'studio',
 	model = 'sol',
 	effort = 'medium',
-	mcp = false,
 	studio = TRUNK,
 	attempt = 1,
 } = {} ) {
 	const { trials } = buildMatrix( {
 		tasks: [ TASK ],
 		models: [ config.models[ model ] ],
-		agents: [ agent ],
-		mcp: [ mcp ],
+		harnesses: [ harness ],
 		efforts: [ effort ],
 		studios: [ studio ],
 		attempts: attempt,

@@ -1,6 +1,6 @@
-// The job matrix: tasks × models × agents (with or without the Studio MCP) ×
-// efforts × Studio versions × attempts, as a list of trials with their ids.
-import { AGENTS, canRun } from './config.mjs';
+// The job matrix: tasks × models × harnesses × efforts × Studio versions ×
+// attempts, as a list of trials with their ids.
+import { agentFor } from './config.mjs';
 
 // A Studio version as a trial names it: `local`, a tag (`v2.7.0`), a branch
 // (`trunk`), `pr-6812`, or the first 8 characters of a commit.
@@ -31,38 +31,31 @@ export function trialIdFor( trial ) {
 	].join( '-' );
 }
 
-// `selection`: { tasks, models, agents, mcp: [false, true], efforts, studios, attempts }.
-// Returns the trials, and the agent/model pairs left out because the agent
-// can't run that model (Claude Code runs only Anthropic models, and so on).
-export function buildMatrix( {
-	tasks,
-	models,
-	agents,
-	mcp = [ false ],
-	efforts,
-	studios,
-	attempts = 1,
-} ) {
+// `selection`: { tasks, models, harnesses, efforts, studios, attempts }. A
+// harness names the agent for each model (see HARNESSES), so models and
+// harnesses never multiply into pairs that can't run. Returns the trials, and
+// the model/harness pairs left out (a maker with no CLI here).
+export function buildMatrix( { tasks, models, harnesses, efforts, studios, attempts = 1 } ) {
 	const trials = [];
 	const skipped = [];
-	const variants = [];
-	for ( const agent of agents ) {
-		for ( const withMcp of mcp ) {
-			// The Studio MCP is for the other CLIs: Studio has those tools already.
-			if ( withMcp && ! AGENTS[ agent ]?.mcp ) continue;
+	const variantsOf = new Map();
+	for ( const model of models ) {
+		const variants = [];
+		for ( const harness of harnesses ) {
+			const run = agentFor( harness, model );
+			if ( ! run ) {
+				skipped.push( { harness, model: model.key } );
+				continue;
+			}
 			for ( const effort of efforts ) {
-				for ( const studio of studios ) variants.push( { agent, mcp: withMcp, effort, studio } );
+				for ( const studio of studios ) variants.push( { ...run, effort, studio } );
 			}
 		}
-	}
-	for ( const model of models ) {
-		for ( const agent of agents ) {
-			if ( ! canRun( agent, model ) ) skipped.push( { agent, model: model.key } );
-		}
+		variantsOf.set( model, variants );
 	}
 	for ( const task of tasks ) {
 		for ( const model of models ) {
-			const fit = variants.filter( ( v ) => canRun( v.agent, model ) );
+			const fit = variantsOf.get( model );
 			for ( let attempt = 1; attempt <= attempts; attempt++ ) {
 				// Turn the order each attempt, so a slow hour does not always hit the same variant.
 				const shift = ( attempt - 1 ) % Math.max( fit.length, 1 );

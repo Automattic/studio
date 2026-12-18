@@ -4,42 +4,60 @@ import { buildMatrix, studioLabel, trialIdFor } from '../lib/plan.mjs';
 import { config, TASK, TRUNK } from './helpers.mjs';
 
 const { opus, sol } = config.models;
+const haiku = { key: 'claude-haiku-5-5', id: 'claude-haiku-5-5', provider: 'anthropic' };
+const grok = { key: 'grok', id: 'grok-9', provider: 'xai' };
 
-test( 'buildMatrix: every task × model × harness × effort × version × attempt the agents can run', () => {
+test( 'buildMatrix: a harness names the agent for each model, so models and harnesses never multiply', () => {
 	const { trials, skipped } = buildMatrix( {
 		tasks: [ TASK ],
 		models: [ opus, sol ],
-		agents: [ 'studio', 'claude-code', 'codex' ],
+		harnesses: [ 'studio', 'cli' ],
 		efforts: [ 'low', 'high' ],
 		studios: [ TRUNK ],
 		attempts: 2,
 	} );
-	// Studio runs both models, Claude Code only Opus, Codex only Sol: 4 pairs × 2 efforts × 2 attempts.
+	// 2 models × 2 harnesses × 2 efforts × 2 attempts.
 	assert.equal( trials.length, 16 );
-	assert.deepEqual( skipped, [
-		{ agent: 'codex', model: 'opus' },
-		{ agent: 'claude-code', model: 'sol' },
-	] );
+	assert.deepEqual( skipped, [] );
+	assert.deepEqual(
+		[ ...new Set( trials.map( ( t ) => `${ t.model.key }:${ t.agent }` ) ) ].sort(),
+		[ 'opus:claude-code', 'opus:studio', 'sol:codex', 'sol:studio' ]
+	);
 	assert.equal( new Set( trials.map( ( t ) => t.id ) ).size, 16 );
 } );
 
-test( 'buildMatrix: the Studio MCP goes only to the CLIs', () => {
+test( 'buildMatrix: cli+mcp is the same CLI with the Studio MCP', () => {
 	const { trials } = buildMatrix( {
 		tasks: [ TASK ],
-		models: [ opus ],
-		agents: [ 'studio', 'claude-code' ],
-		mcp: [ false, true ],
+		models: [ opus, haiku ],
+		harnesses: [ 'cli', 'cli+mcp' ],
 		efforts: [ 'medium' ],
 		studios: [ TRUNK ],
 	} );
 	assert.deepEqual(
 		trials.map( ( t ) => t.id ).sort(),
 		[
+			'cafe-claude-haiku-5-5-claude-code-medium-trunk-1',
+			'cafe-claude-haiku-5-5-claude-code-mcp-medium-trunk-1',
 			'cafe-opus-claude-code-medium-trunk-1',
 			'cafe-opus-claude-code-mcp-medium-trunk-1',
-			'cafe-opus-studio-medium-trunk-1',
 		].sort()
 	);
+} );
+
+test( 'buildMatrix: a maker with no CLI here runs only in Studio', () => {
+	const { trials, skipped } = buildMatrix( {
+		tasks: [ TASK ],
+		models: [ grok ],
+		harnesses: [ 'studio', 'cli' ],
+		efforts: [ 'medium' ],
+		studios: [ TRUNK ],
+	} );
+	assert.deepEqual(
+		trials.map( ( t ) => t.agent ),
+		[ 'studio' ]
+	);
+	assert.deepEqual( skipped, [ { harness: 'cli', model: 'grok' } ] );
 } );
 
 test( 'studioLabel and trialIdFor name versions safely', () => {

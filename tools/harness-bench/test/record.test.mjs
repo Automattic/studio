@@ -36,7 +36,7 @@ test( 'buildRecord: a Studio version that ignores the effort fails the trial', (
 } );
 
 test( 'buildRecord: a CLI trial takes time and requests from the sidecar', () => {
-	const r = recordOf( { agent: 'codex' } );
+	const r = recordOf( { harness: 'cli' } );
 	assert.equal( r.agent.id, 'codex' );
 	assert.equal( r.time.agentMs, 6000 );
 	assert.equal( r.modelRequests, 8 );
@@ -61,7 +61,7 @@ const ASKED =
 
 test( 'buildRecord: stopping on a question with only the default pages is "stopped to ask the user"', () => {
 	const r = recordOf(
-		{ agent: 'claude-code', model: 'opus', mcp: true },
+		{ harness: 'cli+mcp', model: 'opus' },
 		{ result: { outcome: DEFAULT_ONLY, textSegments: [ 'Site made.', ASKED ] } }
 	);
 	assert.equal( r.success, false );
@@ -70,7 +70,7 @@ test( 'buildRecord: stopping on a question with only the default pages is "stopp
 
 test( 'buildRecord: only the default pages and no question is "site has no content"', () => {
 	const r = recordOf(
-		{ agent: 'claude-code', model: 'opus' },
+		{ harness: 'cli', model: 'opus' },
 		{ result: { outcome: DEFAULT_ONLY, textSegments: [ 'Done.' ] } }
 	);
 	assert.deepEqual( r.problems, [ 'site has no content' ] );
@@ -78,7 +78,7 @@ test( 'buildRecord: only the default pages and no question is "site has no conte
 
 test( 'buildRecord: a built site that ends with an offer is still a success', () => {
 	const r = recordOf(
-		{ agent: 'claude-code', model: 'opus' },
+		{ harness: 'cli', model: 'opus' },
 		{ result: { textSegments: [ 'Built it.\n\nWant me to add a blog?' ] } }
 	);
 	assert.equal( r.success, true );

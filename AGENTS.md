@@ -33,7 +33,7 @@ For every code review, follow the repository's [Rich Review skill](.agents/skill
 
 ## Harness Benchmark
 
-`tools/harness-bench` (`studio-bench`) benchmarks the Studio Code agent against Claude Code, Codex and Antigravity, and Studio against itself across versions, models and effort levels, with every trial in a Modal sandbox. A job compares one variable and holds the rest fixed. See `tools/harness-bench/README.md`.
+`tools/harness-bench` (`studio-bench`) benchmarks the Studio Code agent against Claude Code, Codex and Antigravity, and Studio against itself across versions, models and effort levels, with every trial in a Modal sandbox. A job compares one variable and holds the rest fixed. Run it with `npm run bench`. To start one for someone, follow `.agents/skills/studio-bench/SKILL.md`: it shows the matrix and the cost and waits for a yes. See `tools/harness-bench/README.md`.
 
 ## Translating Missing Strings
 

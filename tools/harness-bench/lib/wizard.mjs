@@ -1,10 +1,12 @@
 // The interactive side of studio-bench: the menu, the job picker and adding
 // a task. Every choice here has a flag on `studio-bench run`, for CI.
 import path from 'node:path';
-import { confirm, editor, input, select } from '@inquirer/prompts';
+import { confirm, editor, input, search, select } from '@inquirer/prompts';
 import {
 	AGENTS,
 	DEFAULT_EFFORT,
+	HARNESSES,
+	nativeAgent,
 	EFFORTS,
 	JOBS_DIR,
 	loadTasks,
@@ -18,19 +20,20 @@ import { historyIndex } from './estimate.mjs';
 import { jobHistory, listJobs, readJob } from './jobs.mjs';
 import { matrixPicker } from './picker.mjs';
 import { AXES } from './report.mjs';
-import { MCP_CHOICES, planJob, printPlan, summarizePick } from './selection.mjs';
+import { catalogModels } from './models.mjs';
+import { planJob, printPlan, summarizePick } from './selection.mjs';
 import { listReleases, resolveStudio } from './studio-builds.mjs';
 
 const AXIS_HINTS = {
-	harness: 'Studio vs the CLIs, or a CLI with and without the Studio MCP, on one model',
-	model: 'several models on one harness',
+	harness: "WordPress Studio vs the model's own CLI (with or without the MCP), per model",
+	model: 'several models, each on the same harness',
 	effort: 'effort levels on one harness and model',
 	studio: 'two or more Studio versions, all else the same',
 };
 
 // The picker's sections, from the config, the task library and the versions
 // already offered.
-export function pickerSections( { config, tasks, studioOptions } ) {
+export function pickerSections( { tasks, studioOptions, models } ) {
 	return [
 		{
 			id: 'compare',
@@ -60,32 +63,30 @@ export function pickerSections( { config, tasks, studioOptions } ) {
 		{
 			id: 'models',
 			title: 'Models',
-			options: Object.values( config.models ).map( ( model ) => ( {
-				value: model.key,
-				label: model.label,
-				hint: `${ model.id }, ${ model.provider }`,
-				checked: model.key === 'opus',
-			} ) ),
-		},
-		{
-			id: 'agents',
-			title: 'Harnesses',
-			options: Object.entries( AGENTS ).map( ( [ id, agent ] ) => ( {
-				value: id,
-				label: agent.label,
-				hint: agent.providers ? `${ agent.providers.join( ', ' ) } models only` : 'any model',
-				checked: id === 'studio' || id === 'claude-code',
-			} ) ),
-		},
-		{
-			id: 'mcp',
-			title: 'Studio MCP in the CLIs',
-			single: true,
+			note: 'each one brings its own CLI',
 			options: [
-				{ value: 'off', label: 'Without', checked: true },
-				{ value: 'on', label: 'With' },
-				{ value: 'both', label: 'Both, as separate harnesses' },
+				...models.map( ( model ) => {
+					const cli = nativeAgent( model );
+					return {
+						value: model.key,
+						label: model.label,
+						hint: `${ model.id }, ${ cli ? AGENTS[ cli ].label : 'no CLI: Studio only' }`,
+						checked: model.key === 'opus',
+					};
+				} ),
+				{ value: '+model', label: 'More models…', action: 'add-model' },
 			],
+		},
+		{
+			id: 'harnesses',
+			title: 'Harnesses',
+			note: 'how each picked model runs',
+			options: Object.entries( HARNESSES ).map( ( [ value, harness ] ) => ( {
+				value,
+				label: harness.label,
+				hint: harness.hint,
+				checked: value === 'studio' || value === 'cli',
+			} ) ),
 		},
 		{
 			id: 'efforts',
@@ -112,13 +113,12 @@ export function pickerSections( { config, tasks, studioOptions } ) {
 	];
 }
 
-export function selectionOf( picked, attempts, { config, tasks } ) {
+export function selectionOf( picked, attempts, { tasks, models } ) {
 	return {
 		tasks: tasks.filter( ( t ) => picked.tasks?.includes( t.id ) ),
-		models: ( picked.models ?? [] ).map( ( key ) => config.models[ key ] ),
-		agents: picked.agents ?? [],
+		models: models.filter( ( m ) => picked.models?.includes( m.key ) ),
+		harnesses: picked.harnesses ?? [],
 		efforts: picked.efforts ?? [],
-		mcp: MCP_CHOICES[ picked.mcp?.[ 0 ] ?? 'off' ],
 		studioRefs: picked.studios ?? [],
 		attempts,
 	};
@@ -150,16 +150,19 @@ export async function runWizard( { config, launch } ) {
 	let tasks = loadTasks();
 	const index = historyIndex( jobHistory( config.models ) );
 	const studioOptions = studioOptionsFor();
+	const catalog = catalogModels( config );
+	// The presets, then any model added from the catalog in this session.
+	const models = catalog.filter( ( m ) => m.preset );
 	let state = { picked: undefined, attempts: 1, cursor: 0 };
 	let answer;
 	for (;;) {
-		const sections = pickerSections( { config, tasks, studioOptions } );
+		const sections = pickerSections( { tasks, studioOptions, models } );
 		answer = await matrixPicker( {
 			message: 'Plan a job',
 			sections,
 			...state,
 			summarize: ( picked, attempts ) =>
-				summarizePick( selectionOf( picked, attempts, { config, tasks } ), {
+				summarizePick( selectionOf( picked, attempts, { tasks, models } ), {
 					index,
 					config,
 					compare: picked.compare?.[ 0 ],
@@ -171,6 +174,29 @@ export async function runWizard( { config, launch } ) {
 			tasks = loadTasks();
 			const id = path.basename( dir );
 			state.picked = { ...state.picked, tasks: [ ...( state.picked.tasks ?? [] ), id ] };
+			continue;
+		}
+		if ( answer.action === 'add-model' ) {
+			const key = await search( {
+				message: 'Find a model (type to filter):',
+				source: ( term ) =>
+					catalog
+						.filter( ( m ) => ! models.includes( m ) )
+						.filter( ( m ) =>
+							! term ? true : `${ m.id } ${ m.label }`.toLowerCase().includes( term.toLowerCase() )
+						)
+						.map( ( m ) => ( {
+							value: m.key,
+							name: `${ m.label }  (${ m.id })`,
+							description: `$${ m.prices.input } in / $${
+								m.prices.output
+							} out per million tokens, ${
+								nativeAgent( m ) ? AGENTS[ nativeAgent( m ) ].label : 'Studio only'
+							}`,
+						} ) ),
+			} );
+			models.push( catalog.find( ( m ) => m.key === key ) );
+			state.picked = { ...state.picked, models: [ ...( state.picked.models ?? [] ), key ] };
 			continue;
 		}
 		if ( answer.action === 'add-studio' ) {
@@ -196,7 +222,7 @@ export async function runWizard( { config, launch } ) {
 		break;
 	}
 	const compare = answer.picked.compare?.[ 0 ];
-	const selection = selectionOf( answer.picked, answer.attempts, { config, tasks } );
+	const selection = selectionOf( answer.picked, answer.attempts, { tasks, models } );
 	console.log( 'Finding the Studio versions on GitHub…' );
 	const plan = planJob( selection );
 	const { estimateJob } = await import( './estimate.mjs' );

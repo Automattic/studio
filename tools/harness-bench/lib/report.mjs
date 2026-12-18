@@ -5,6 +5,8 @@
 // Sol on Studio, never both at once. Each cell is the median over a column's
 // successful attempts, with the change against the baseline column.
 
+import { harnessOf } from './config.mjs';
+
 export function median( values ) {
 	const list = values
 		.filter( ( v ) => typeof v === 'number' && Number.isFinite( v ) )
@@ -83,22 +85,14 @@ function latestTrials( records ) {
 }
 
 export const AXES = {
-	harness: { label: 'Harness', of: ( r ) => `${ r.agent.id }${ r.agent.mcp ? '+mcp' : '' }` },
+	harness: { label: 'Harness', of: ( r ) => harnessOf( { agent: r.agent.id, mcp: r.agent.mcp } ) },
 	model: { label: 'Model', of: ( r ) => r.model.key },
 	effort: { label: 'Effort', of: ( r ) => r.effort.requested },
 	studio: { label: 'Studio version', of: ( r ) => r.studio.ref },
 };
 
 const ORDER = {
-	harness: [
-		'studio',
-		'claude-code',
-		'claude-code+mcp',
-		'codex',
-		'codex+mcp',
-		'antigravity',
-		'antigravity+mcp',
-	],
+	harness: [ 'studio', 'cli', 'cli+mcp' ],
 	effort: [ 'low', 'medium', 'high' ],
 };
 const rank = ( axis, value ) => {
@@ -139,7 +133,14 @@ export function groupTrials( records, { axis = 'harness', baseline } = {} ) {
 					const cells = Object.fromEntries(
 						METRICS.map( ( [ label, get ] ) => [ label, median( ok.map( get ) ) ] )
 					);
-					return { value, trials: list, ok: ok.length, cells };
+					// A harness column names its agent: `cli` is Claude Code for Opus, Codex for Sol.
+					const label =
+						axis === 'harness'
+							? [
+									...new Set( list.map( ( r ) => r.agent.id + ( r.agent.mcp ? '+mcp' : '' ) ) ),
+							  ].join( '/' )
+							: value;
+					return { value, label, trials: list, ok: ok.length, cells };
 				} )
 				.sort(
 					( a, b ) =>
@@ -170,10 +171,12 @@ export function buildMarkdown( records, { title = 'Studio bench', axes, baseline
 			const { columns } = group;
 			lines.push( `### ${ group.task } · ${ describeFixed( group.fixed ) }`, '' );
 			lines.push(
-				`Change is against \`${ group.baseline }\`. Medians over successful trials.`,
+				`Change is against \`${
+					columns.find( ( c ) => c.value === group.baseline ).label
+				}\`. Medians over successful trials.`,
 				''
 			);
-			lines.push( `| Metric | ${ columns.map( ( c ) => `\`${ c.value }\`` ).join( ' | ' ) } |` );
+			lines.push( `| Metric | ${ columns.map( ( c ) => `\`${ c.label }\`` ).join( ' | ' ) } |` );
 			lines.push( `|---|${ columns.map( () => '---:' ).join( '|' ) }|` );
 			lines.push(
 				`| Trials OK | ${ columns

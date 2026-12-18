@@ -10,22 +10,17 @@ on:
         required: true
         default: 'cafe,restaurant,pet-food-shop'
       models:
-        description: 'Models: opus, sol, neon'
+        description: 'Models: opus, sol, neon, or any id from `npm run bench -- models --all`'
         required: true
         default: 'opus'
-      agents:
-        description: 'Agents: studio, claude-code, codex, antigravity'
+      harnesses:
+        description: "Harnesses: studio, cli (the model's own CLI), cli+mcp"
         required: true
-        default: 'studio,claude-code'
+        default: 'studio,cli'
       efforts:
         description: 'Effort levels: low, medium, high'
         required: true
         default: 'medium'
-      mcp:
-        description: 'Studio MCP for the CLIs'
-        type: choice
-        options: ['off', 'on', 'both']
-        default: 'off'
       studios:
         description: 'Studio versions: trunk, a tag, #<pr>, a commit'
         required: true
@@ -76,14 +71,13 @@ jobs:
         env:
           TASKS: ${{ inputs.tasks }}
           MODELS: ${{ inputs.models }}
-          AGENTS: ${{ inputs.agents }}
+          HARNESSES: ${{ inputs.harnesses }}
           EFFORTS: ${{ inputs.efforts }}
-          MCP: ${{ inputs.mcp }}
           STUDIOS: ${{ inputs.studios }}
           ATTEMPTS: ${{ inputs.attempts }}
           COMPARE: ${{ inputs.compare }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          args=( run -t "$TASKS" -m "$MODELS" -a "$AGENTS" -e "$EFFORTS" --mcp "$MCP" -s "$STUDIOS" -k "$ATTEMPTS" -c "$COMPARE" )
+          args=( run -t "$TASKS" -m "$MODELS" -H "$HARNESSES" -e "$EFFORTS" -s "$STUDIOS" -k "$ATTEMPTS" -c "$COMPARE" )
           if [ "$DRY_RUN" = "true" ]; then args+=( --dry-run ); else args+=( --yes ); fi
           npm run bench -- "${args[@]}"

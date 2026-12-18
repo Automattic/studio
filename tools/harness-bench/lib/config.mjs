@@ -52,11 +52,39 @@ export const EFFORTS = [ 'low', 'medium', 'high' ];
 // whose eval runner can't set one run at it.
 export const DEFAULT_EFFORT = 'medium';
 
-export function canRun( agent, model ) {
-	const def = AGENTS[ agent ];
-	if ( ! def || ! model ) return false;
-	return ! def.providers || def.providers.includes( model.provider );
+// A harness is how a model runs: in WordPress Studio, in the CLI its maker
+// ships (Claude Code for Anthropic models, Codex for OpenAI, Antigravity for
+// Google), or in that CLI with the Studio MCP. Picking a model and a harness
+// names the agent, so the two never multiply.
+export const HARNESSES = {
+	studio: { label: 'WordPress Studio', hint: 'any model' },
+	cli: { label: 'Its own CLI', hint: 'Claude Code, Codex or Antigravity, by the model maker' },
+	'cli+mcp': {
+		label: 'Its own CLI + Studio MCP',
+		hint: 'the same CLI, with the Studio MCP server',
+	},
+};
+
+export function nativeAgent( model ) {
+	return (
+		Object.keys( AGENTS ).find(
+			( id ) => id !== 'studio' && AGENTS[ id ].providers?.includes( model?.provider )
+		) ?? null
+	);
 }
+
+// The agent a harness runs a model with, or null when the model's maker has no CLI here.
+export function agentFor( harness, model ) {
+	if ( harness === 'studio' ) return { agent: 'studio', mcp: false };
+	const agent = nativeAgent( model );
+	if ( ! agent || ! HARNESSES[ harness ] ) return null;
+	return { agent, mcp: harness === 'cli+mcp' };
+}
+
+export const harnessOf = ( { agent, mcp } ) => {
+	if ( agent === 'studio' ) return 'studio';
+	return mcp ? 'cli+mcp' : 'cli';
+};
 
 // The binary a CLI agent runs: BENCH_<BIN>_BIN, else its usual name.
 export function agentBin( agent ) {

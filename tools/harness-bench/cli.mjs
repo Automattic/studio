@@ -11,6 +11,7 @@ import {
 	JOBS_DIR,
 	loadConfig,
 	loadTasks,
+	nativeAgent,
 	ROOT,
 } from './lib/config.mjs';
 import { estimateJob, historyIndex } from './lib/estimate.mjs';
@@ -21,6 +22,7 @@ import {
 	describeComparison,
 	parseSelection,
 	planJob,
+	planMatrix,
 	printPlan,
 	resolveStudios,
 } from './lib/selection.mjs';
@@ -31,18 +33,20 @@ const HELP = `studio-bench: benchmark WordPress Studio's agent against other cod
   studio-bench                       the interactive menu (pick a job, see results, add a task)
   studio-bench run [options]         plan a job and start it on Modal
       -t, --task <ids>               tasks (see \`tasks list\`), comma-separated
-      -m, --model <keys>             ${ Object.keys( loadConfig().models ).join( ', ' ) }
-      -a, --agent <ids>              ${ Object.keys( AGENTS ).join( ', ' ) }
+      -m, --model <names>            ${ Object.keys( loadConfig().models ).join(
+				', '
+			) }, or any id from \`models --all\`
+      -H, --harness <names>          studio, cli (the model's own CLI), cli+mcp (default: studio,cli)
       -e, --effort <levels>          ${ EFFORTS.join( ', ' ) } (default: medium)
-          --mcp off|on|both          add the Studio MCP to the CLIs (default: off)
       -s, --studio <refs>            Studio versions: trunk, v2.7.0, #6812, a commit, local (default: trunk)
       -k, --attempts <n>             attempts of each trial (default: 1)
       -c, --compare <axis>           the one variable the job compares: ${ Object.keys( AXES ).join(
 				', '
 			) }
           --max-parallel <n>         sandboxes at once (default: bench.config.json)
-          --dry-run                  print the trials and the estimate, start nothing
-      -y, --yes                      start without asking
+          --dry-run                  print the matrix and the estimate, start nothing
+          --json                     with --dry-run: the plan as JSON, for agents
+      -y, --yes                      start without asking (after showing the matrix)
           --watch                    wait for the job here and fetch it when it ends
   studio-bench jobs [list] [--remote]      jobs here, or on Modal
   studio-bench jobs fetch <job> [--sites]  download a job from Modal (again later for more)
@@ -50,6 +54,7 @@ const HELP = `studio-bench: benchmark WordPress Studio's agent against other cod
   studio-bench jobs import <results.jsonl> bring in results of the old harness-bench
   studio-bench report <job...> [--compare <axis>] [--baseline <value>]
   studio-bench view <job...> [--compare <axis>]  write the side-by-side HTML viewer
+  studio-bench models [--all]              the preset models, or every model you can pass to -m
   studio-bench tasks [list]                the task library
   studio-bench tasks add                   add a task (asks, or --id --title --site --tags --file --shared)
   studio-bench image --studio <ref>        build the Modal image of a Studio version ahead of a job
@@ -153,22 +158,22 @@ async function cmdRun( argv ) {
 		options: {
 			task: { type: 'string', short: 't' },
 			model: { type: 'string', short: 'm' },
-			agent: { type: 'string', short: 'a' },
+			harness: { type: 'string', short: 'H' },
 			effort: { type: 'string', short: 'e' },
-			mcp: { type: 'string', default: 'off' },
 			studio: { type: 'string', short: 's' },
 			attempts: { type: 'string', short: 'k', default: '1' },
 			compare: { type: 'string', short: 'c' },
 			'max-parallel': { type: 'string' },
 			'dry-run': { type: 'boolean', default: false },
+			json: { type: 'boolean', default: false },
 			yes: { type: 'boolean', short: 'y', default: false },
 			watch: { type: 'boolean', default: false },
 		},
 	} );
-	if ( ! o.task || ! o.model || ! o.agent ) {
+	if ( ! o.task || ! o.model ) {
 		if ( process.stdin.isTTY )
 			return ( await import( './lib/wizard.mjs' ) ).runWizard( { config, launch } );
-		fail( 'run needs --task, --model and --agent (or a terminal, for the picker). See --help.' );
+		fail( 'run needs --task and --model (or a terminal, for the picker). See --help.' );
 	}
 	if ( o.compare && ! AXES[ o.compare ] )
 		fail( `--compare takes ${ Object.keys( AXES ).join( ', ' ) }.` );
@@ -177,9 +182,8 @@ async function cmdRun( argv ) {
 		{
 			tasks: o.task,
 			models: o.model,
-			agents: o.agent,
+			harnesses: o.harness,
 			efforts: o.effort,
-			mcp: o.mcp,
 			studios: o.studio,
 			attempts: o.attempts,
 		},
@@ -193,6 +197,24 @@ async function cmdRun( argv ) {
 		index: historyIndex( jobHistory( config.models ) ),
 		config,
 	} );
+	if ( o.json ) {
+		if ( ! o[ 'dry-run' ] ) fail( '--json goes with --dry-run.' );
+		log(
+			JSON.stringify(
+				{
+					compare: o.compare ?? null,
+					studios: plan.studios,
+					matrix: planMatrix( plan.trials ),
+					trials: plan.trials.map( ( t ) => t.id ),
+					skipped: plan.skipped,
+					estimate,
+				},
+				null,
+				'\t'
+			)
+		);
+		return;
+	}
 	printPlan( plan, estimate, o.compare, selection, log );
 	if ( o[ 'dry-run' ] ) {
 		log( '\nDry run: nothing started.' );
@@ -420,6 +442,26 @@ async function cmdImage( argv ) {
 	}
 }
 
+async function cmdModels( argv ) {
+	const { values: o } = parseArgs( {
+		args: argv,
+		options: { all: { type: 'boolean', default: false } },
+	} );
+	const { catalogModels } = await import( './lib/models.mjs' );
+	const models = catalogModels( config ).filter( ( m ) => o.all || m.preset );
+	for ( const m of models ) {
+		const cli = nativeAgent( m );
+		const runs = cli ? AGENTS[ cli ].label : 'Studio only';
+		log(
+			`${ m.key.padEnd( 24 ) } ${ m.label.padEnd( 24 ) } ${ runs.padEnd( 16 ) } $${
+				m.prices.input
+			} in / $${ m.prices.output } out per 1M`
+		);
+	}
+	if ( ! o.all )
+		log( '\nThe presets from bench.config.json. `models --all` lists every model -m takes.' );
+}
+
 async function cmdDoctor() {
 	const { connectModal } = await import( './modal/auth.mjs' );
 	log( `Config: ${ CONFIG_FILE }\nJobs:   ${ JOBS_DIR }\nTasks:  ${ loadTasks().length }` );
@@ -470,6 +512,7 @@ const COMMANDS = {
 	tasks: cmdTasks,
 	image: cmdImage,
 	doctor: cmdDoctor,
+	models: cmdModels,
 	schema: cmdSchema,
 };
 

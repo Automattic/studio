@@ -132,6 +132,8 @@ export async function runTrialSandbox( {
 			volumes: { [ REMOTE_JOBS ]: volume },
 			env: {
 				BENCH_VERBOSE: '1',
+				// The Gemini proxy serves this model too when it isn't in bench.config.json.
+				...( trial.model.provider === 'google' ? { BENCH_GEMINI_MODEL: trial.model.id } : {} ),
 				AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1',
 				// Node trusts the CA modal/gemini-proxy.mjs makes (Go reads the system store).
 				...( modal.geminiProxy ? { NODE_EXTRA_CA_CERTS: GEMINI_CA_FILE } : {} ),

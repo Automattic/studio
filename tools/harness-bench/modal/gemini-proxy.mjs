@@ -42,28 +42,35 @@ const METHODS = [ 'generateContent', 'streamGenerateContent', 'countTokens' ];
 
 // The path to call upstream, built only from the configured models, the known
 // methods and `alt`, never from the request as such: null for anything else.
-export function upstreamPath( url, config ) {
+// The Google models the proxy serves: the configured ones, and the trial's own
+// (BENCH_GEMINI_MODEL, set on the sandbox), which may come from the catalog.
+function googleModels( config, env = process.env ) {
+	const ids = Object.values( config.models )
+		.filter( ( model ) => model.provider === 'google' )
+		.map( ( model ) => model.id );
+	if ( env.BENCH_GEMINI_MODEL && ! ids.includes( env.BENCH_GEMINI_MODEL ) )
+		ids.push( env.BENCH_GEMINI_MODEL );
+	return ids;
+}
+
+export function upstreamPath( url, config, env = process.env ) {
 	const parsed = parseGeminiPath( url );
 	if ( ! parsed ) return null;
-	const model = Object.values( config.models ).find(
-		( m ) => m.provider === 'google' && m.id === parsed.model
-	);
+	const model = googleModels( config, env ).find( ( id ) => id === parsed.model );
 	const method = METHODS.find( ( m ) => m === parsed.method );
 	if ( ! model || ! method ) return null;
 	const alt = new URLSearchParams( parsed.query ).get( 'alt' ) === 'sse' ? '?alt=sse' : '';
-	return `${ encodeURIComponent( model.id ) }:${ method }${ alt }`;
+	return `${ encodeURIComponent( model ) }:${ method }${ alt }`;
 }
 
-export function modelList( config ) {
-	const models = Object.values( config.models )
-		.filter( ( model ) => model.provider === 'google' )
-		.map( ( model ) => ( {
-			name: `models/${ model.id }`,
-			displayName: model.id,
-			inputTokenLimit: 1048576,
-			outputTokenLimit: 65536,
-			supportedGenerationMethods: METHODS,
-		} ) );
+export function modelList( config, env = process.env ) {
+	const models = googleModels( config, env ).map( ( id ) => ( {
+		name: `models/${ id }`,
+		displayName: id,
+		inputTokenLimit: 1048576,
+		outputTokenLimit: 65536,
+		supportedGenerationMethods: METHODS,
+	} ) );
 	return { models };
 }
 

@@ -9,46 +9,48 @@ const tokens = ( total ) => ( {
 
 test( 'groupTrials holds every variable but the axis fixed', () => {
 	const records = [
-		recordOf( { agent: 'studio', model: 'sol' } ),
-		recordOf( { agent: 'codex', model: 'sol' }, { result: tokens( 230 ) } ),
-		recordOf( { agent: 'studio', model: 'opus' } ),
-		recordOf( { agent: 'claude-code', model: 'opus' } ),
+		recordOf( { harness: 'studio', model: 'sol' } ),
+		recordOf( { harness: 'cli', model: 'sol' }, { result: tokens( 230 ) } ),
+		recordOf( { harness: 'studio', model: 'opus' } ),
+		recordOf( { harness: 'cli', model: 'opus' } ),
 	];
 	assert.deepEqual( varyingAxes( records ), [ 'harness', 'model' ] );
 	const byHarness = groupTrials( records, { axis: 'harness' } );
 	assert.equal( byHarness.length, 2 );
 	assert.deepEqual(
-		byHarness.map( ( g ) => [ g.fixed.model, g.columns.map( ( c ) => c.value ) ] ),
+		byHarness.map( ( g ) => [ g.fixed.model, g.columns.map( ( c ) => c.label ) ] ),
 		[
 			[ 'sol', [ 'studio', 'codex' ] ],
 			[ 'opus', [ 'studio', 'claude-code' ] ],
 		]
 	);
-	// Studio on Sol vs Studio on Opus: harness fixed, model varies. Codex and
-	// Claude Code never share a model, so they make no model table.
+	// Comparing models holds the harness: Studio on Sol vs Studio on Opus, and
+	// each model's own CLI (Codex vs Claude Code).
 	const byModel = groupTrials( records, { axis: 'model' } );
-	assert.equal( byModel.length, 1 );
-	assert.equal( byModel[ 0 ].fixed.harness, 'studio' );
+	assert.deepEqual(
+		byModel.map( ( g ) => g.fixed.harness ),
+		[ 'studio', 'cli' ]
+	);
 } );
 
 test( 'buildMarkdown: one table per comparison with the change against the baseline', () => {
 	const records = [
-		recordOf( { agent: 'studio' } ),
-		recordOf( { agent: 'codex' }, { result: tokens( 230 ) } ),
+		recordOf( { harness: 'studio' } ),
+		recordOf( { harness: 'cli' }, { result: tokens( 230 ) } ),
 	];
 	const md = buildMarkdown( records );
 	assert.match( md, /## By harness/ );
 	assert.match( md, /### cafe · model sol, effort medium, studio version trunk/ );
 	assert.match( md, /\| Tokens total \| 115 \| 230 \(\+100%\) \|/ );
 	assert.match( md, /\| Agent time \(s\) \| 3 \| 6 \(\+100%\) \|/ );
-	const withBase = buildMarkdown( records, { baseline: 'codex' } );
+	const withBase = buildMarkdown( records, { baseline: 'cli' } );
 	assert.match( withBase, /\| Tokens total \| 115 \(-50%\) \| 230 \|/ );
 } );
 
 test( 'jobResult counts trials and keeps the medians of each comparison', () => {
 	const records = [
-		recordOf( { agent: 'studio' } ),
-		recordOf( { agent: 'codex' }, { sidecar: [ { wallMs: 1, modelReported: 'other' } ] } ),
+		recordOf( { harness: 'studio' } ),
+		recordOf( { harness: 'cli' }, { sidecar: [ { wallMs: 1, modelReported: 'other' } ] } ),
 	];
 	const result = jobResult( records, { job: 'job-1' } );
 	assert.equal( result.trials, 2 );
@@ -59,9 +61,9 @@ test( 'jobResult counts trials and keeps the medians of each comparison', () => 
 } );
 
 test( 'a trial run again replaces the earlier one', () => {
-	const first = recordOf( { agent: 'studio' }, { result: tokens( 1 ) } );
-	const again = recordOf( { agent: 'studio' }, { result: tokens( 3 ) } );
-	const other = recordOf( { agent: 'codex' }, { result: tokens( 2 ) } );
+	const first = recordOf( { harness: 'studio' }, { result: tokens( 1 ) } );
+	const again = recordOf( { harness: 'studio' }, { result: tokens( 3 ) } );
+	const other = recordOf( { harness: 'cli' }, { result: tokens( 2 ) } );
 	const [ group ] = groupTrials( [ first, other, again ] );
 	assert.deepEqual(
 		group.columns.map( ( c ) => c.cells[ 'Tokens total' ] ),

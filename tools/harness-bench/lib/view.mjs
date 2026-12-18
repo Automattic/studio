@@ -54,7 +54,8 @@ function viewData( jobs, { viewDir, tasks = {}, models = {}, axes } ) {
 						const shown =
 							c.trials.find( ( r ) => r.success && r.screenshots?.pages?.length ) ?? c.trials[ 0 ];
 						return {
-							value: axis === 'model' ? models[ c.value ]?.label ?? c.value : c.value,
+							value: axis === 'model' ? models[ c.value ]?.label ?? c.label : c.label,
+							isBaseline: c === base,
 							ok: c.ok,
 							total: c.trials.length,
 							trialId: shown.trialId,
@@ -135,7 +136,7 @@ function render() {
 			(c.problems.length ? '<div class="meta problems">' + c.problems.map(esc).join('<br>') + '</div>' : '') +
 			'<div class="shot ' + state.device + '">' + (src ? '<img loading="lazy" src="' + esc(src) + '" alt="' + esc(c.value + ' ' + state.page) + '">' : '<div class="empty">No screenshot of this page</div>') + '</div></section>';
 	}).join('');
-	const head = '<tr><th>Metric</th>' + g.columns.map((c) => '<th>' + esc(c.value) + (c.value === g.baseline ? ' (baseline)' : '') + '</th>').join('') + '</tr>';
+	const head = '<tr><th>Metric</th>' + g.columns.map((c) => '<th>' + esc(c.value) + (c.isBaseline ? ' (baseline)' : '') + '</th>').join('') + '</tr>';
 	const rows = g.columns[0].metrics.map((m, i) => {
 		const cells = g.columns.map((c) => c.metrics[i]);
 		if (cells.every((c) => c.value === 'n/a')) return '';

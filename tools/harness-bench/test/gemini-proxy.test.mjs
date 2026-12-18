@@ -51,4 +51,10 @@ test( 'upstreamPath forwards only configured Google models, known methods and al
 	assert.equal( upstreamPath( '/v1/models/claude-opus-5-5:generateContent', config ), null );
 	assert.equal( upstreamPath( '/v1/models/gemini-4-neon:deleteEverything', config ), null );
 	assert.equal( upstreamPath( '/v1/models/evil.example:generateContent', config ), null );
+	assert.equal(
+		upstreamPath( '/v1/models/gemini-4-argon:generateContent', config, {
+			BENCH_GEMINI_MODEL: 'gemini-4-argon',
+		} ),
+		'gemini-4-argon:generateContent'
+	);
 } );

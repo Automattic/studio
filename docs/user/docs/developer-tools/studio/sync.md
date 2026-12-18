@@ -66,7 +66,7 @@ A hosted site has a cloud icon in the sidebar’s **Sites** list, and its chats 
 
 A hosted site has no local folder, so there’s no **Publish** panel and nothing to start or stop. In its place, the **Live** button above the site preview (**Staging** or **Development** for those sites) opens the site’s address with a **Site actions** (**⋯**) menu, and **Who can view** and **Plan** when the host offers them. The site menu has **Open in Browser**, **Manage on WordPress.com** for a WordPress.com site, and **Copy link**.
 
-To take a hosted site out of the sidebar, choose **Remove from sidebar** from its site menu, then click **Remove**. The site stays on its server, your publishing connections keep working, and you can add the site back later and pick up its chats.
+To hide a live WordPress.com site, choose **Hide from sidebar** from its site menu, then click **Hide**. For a site added over SSH, choose **Remove from sidebar**, then click **Remove**. The site stays on its server, your publishing connections keep working, and you can add the site back later and pick up its chats.
 
 When a WordPress.com site’s plan includes hosting features that aren’t turned on yet, its chat shows “This site needs hosting features.” above the composer. Click **Activate** to [activate them](https://wordpress.studio/docs/sync/#activate-hosting-features).
 

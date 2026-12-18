@@ -1,4 +1,4 @@
-import { Button, NotificationDot, Popover } from '@studio/ds';
+import { Button, Menu, NotificationDot, Popover } from '@studio/ds';
 import { ClockAlertIcon, GlobeIcon } from '@studio/ds/icons';
 import { useOffline } from '@studio/ds/hooks';
 import { getProviderSites, parseRemoteSite } from '@studio/providers';
@@ -21,7 +21,7 @@ import { HostedSiteMenuItems, SiteAddressActionsMenu } from './destination-actio
 import { DestinationRow } from './destination-row';
 import { HostedAccessControl } from './hosted-access-control';
 import { HostedSiteRows } from './hosted-site-rows';
-import { PreviewExpiryLink } from './preview-expiry';
+import { PreviewExpiryHelp } from './preview-expiry';
 import { SiteAddressRow } from './site-address-row';
 import { PublishTrigger, SiteDeliveryPanel, SiteDeliveryTrigger } from './site-delivery-panel';
 import { SiteDeliveryStep } from './site-delivery-step';
@@ -33,13 +33,33 @@ function getPreviewLaunchUrl( site: SiteDetails ) {
 	return preview && ! isPreviewExpired( preview ) ? preview.launchUrl : undefined;
 }
 
-export function PreviewSiteSummary( {
+export function PreviewLaunchButton( {
 	site,
-	showCopy = false,
+	menuItem,
 }: {
 	site: SiteDetails;
-	showCopy?: boolean;
+	menuItem?: boolean;
 } ) {
+	const connector = useConnector();
+	const launchUrl = getPreviewLaunchUrl( site );
+	if ( ! launchUrl ) return null;
+	const launch = () => void connector.openExternalUrl( launchUrl );
+	const label = __( 'Choose a plan and launch' );
+	return menuItem ? (
+		<>
+			<Menu.Separator />
+			<Menu.ActionButton onClick={ launch }>{ label }</Menu.ActionButton>
+		</>
+	) : (
+		<div className={ styles.shareFooter } data-control-size="lg">
+			<Button variant="accent" onClick={ launch }>
+				{ label }
+			</Button>
+		</div>
+	);
+}
+
+export function PreviewSiteSummary( { site }: { site: SiteDetails } ) {
 	const connector = useConnector();
 	const preview = site.liveRemote?.site.preview;
 	if ( ! preview ) return null;
@@ -47,49 +67,45 @@ export function PreviewSiteSummary( {
 	const hostname = getLiveSiteDomain( site ) || getLiveSiteDomain( { url } );
 	const expired = isPreviewExpired( preview );
 	const expiry = describePreviewExpiry( preview );
-	const launchUrl = getPreviewLaunchUrl( site );
-	const launch = launchUrl ? () => void connector.openExternalUrl( launchUrl ) : undefined;
 	return (
-		<div className={ styles.publishRows }>
-			{ url && ! expired ? (
-				<SiteAddressRow
-					preview
-					url={ url }
-					hostname={ hostname }
-					label={ getRemoteSiteName( site ) }
-				>
-					{ showCopy && (
+		<>
+			<div className={ styles.publishRows }>
+				{ url && ! expired ? (
+					<SiteAddressRow
+						preview
+						url={ url }
+						hostname={ hostname }
+						label={ getRemoteSiteName( site ) }
+					>
 						<CopyButton text={ url } label={ __( 'Copy link' ) } tooltipLabel={ __( 'Copy' ) } />
-					) }
-				</SiteAddressRow>
-			) : (
-				<div className={ styles.publishedStatusRow }>
-					<GlobeIcon />
-					<span className={ clsx( styles.publishedStatusLabel, styles.previewHostname ) }>
-						{ hostname }
-					</span>
-				</div>
-			) }
-			{ expiry && (
-				<DestinationRow
-					render={ <a href={ PREVIEW_EXPIRATION_URL } target="_blank" rel="noopener noreferrer" /> }
-					nativeButton={ false }
-					role="link"
-					icon={ <ClockAlertIcon /> }
-					label={ expiry }
-					aria-description={ __( 'Preview expiration' ) }
-					onClick={ ( event ) => {
-						event.preventDefault();
-						void connector.openExternalUrl( PREVIEW_EXPIRATION_URL );
-					} }
-				/>
-			) }
-			{ launch && (
-				<Button variant="accent" onClick={ launch }>
-					{ __( 'Choose a plan and launch' ) }
-				</Button>
-			) }
-		</div>
+					</SiteAddressRow>
+				) : (
+					<div className={ styles.publishedStatusRow }>
+						<GlobeIcon />
+						<span className={ clsx( styles.publishedStatusLabel, styles.previewHostname ) }>
+							{ hostname }
+						</span>
+					</div>
+				) }
+				{ expiry && (
+					<DestinationRow
+						render={
+							<a href={ PREVIEW_EXPIRATION_URL } target="_blank" rel="noopener noreferrer" />
+						}
+						nativeButton={ false }
+						role="link"
+						icon={ <ClockAlertIcon /> }
+						label={ expiry }
+						aria-description={ __( 'Preview expiration' ) }
+						onClick={ ( event ) => {
+							event.preventDefault();
+							void connector.openExternalUrl( PREVIEW_EXPIRATION_URL );
+						} }
+					/>
+				) }
+			</div>
+			<PreviewLaunchButton site={ site } />
+		</>
 	);
 }
 
@@ -135,7 +151,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 			<SiteDeliveryPanel label={ title }>
 				<SiteDeliveryStep title={ title }>
 					{ preview ? (
-						<PreviewSiteSummary site={ site } showCopy />
+						<PreviewSiteSummary site={ site } />
 					) : (
 						<div className={ styles.publishRows }>
 							<SiteAddressRow
@@ -165,12 +181,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 					) }
 					<p className={ styles.footerNote }>
 						{ preview ? (
-							<>
-								{ isPreviewExpired( preview )
-									? __( 'You can still read your chats.' )
-									: __( 'Preview sites are temporary.' ) }{ ' ' }
-								<PreviewExpiryLink />
-							</>
+							<PreviewExpiryHelp expired={ isPreviewExpired( preview ) } />
 						) : environment ? (
 							__( 'Changes go to this site right away.' )
 						) : (

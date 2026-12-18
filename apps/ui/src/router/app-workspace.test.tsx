@@ -1052,7 +1052,7 @@ describe( 'Studio workspace', () => {
 			'Copy link',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
-			'Remove from sidebar',
+			'Hide from sidebar',
 		];
 
 		await user.click( headerTrigger );

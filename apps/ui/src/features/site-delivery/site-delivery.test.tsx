@@ -1610,11 +1610,7 @@ it( 'updates an up-to-date preview from the primary button and copies its link f
 	expect( await screen.findByRole( 'group', { name: /^Preview: / } ) ).toBeVisible();
 	await actions.hover( screen.getByRole( 'button', { name: 'Expires' } ) );
 	const expiration = await screen.findByRole( 'dialog', { name: 'Preview expiration' } );
-	expect(
-		within( expiration ).getByText(
-			/Preview sites are temporary\. Updating your preview resets the expiration date\./
-		)
-	).toBeVisible();
+	expect( within( expiration ).getByText( 'Your site won’t expire with a plan.' ) ).toBeVisible();
 	await actions.click( screen.getByRole( 'button', { name: 'Expires' } ) );
 	await actions.click( within( expiration ).getByRole( 'link', { name: 'Learn more' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(

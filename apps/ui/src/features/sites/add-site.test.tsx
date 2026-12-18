@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { blueprintLibraryResponse } from '@/test/blueprint-library';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
@@ -46,19 +46,63 @@ const unlaunched = {
 };
 
 describe( 'Add site without local sites', () => {
-	it( 'lists a site that is not launched with its expiry, to launch', async () => {
+	it( 'offers the preview plan picker once before Delete in the site menu', async () => {
 		const connector = liveConnector( [ unlaunched ] );
 		const { user } = renderApp( { connector } );
 
 		const sites = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		expect( await sites.findByText( /^Expires / ) ).toBeVisible();
 		await user.click( await screen.findByRole( 'button', { name: 'Actions for Bakery' } ) );
-		await user.click( await screen.findByRole( 'menuitem', { name: 'Launch site' } ) );
-		expect( connector.openExternalUrl ).toHaveBeenCalledWith( 'https://wordpress.com/launch/7' );
+		const menu = within( await screen.findByRole( 'menu' ) );
+		expect( menu.queryByRole( 'menuitem', { name: 'Launch site' } ) ).not.toBeInTheDocument();
+		expect( menu.queryByRole( 'menuitem', { name: 'Copy link' } ) ).not.toBeInTheDocument();
+		const launch = menu.getByRole( 'menuitem', { name: 'Choose a plan and launch' } );
+		expect( menu.getAllByRole( 'menuitem' ).slice( -2 ) ).toEqual( [
+			launch,
+			menu.getByRole( 'menuitem', { name: 'Delete' } ),
+		] );
+		expect( launch.previousElementSibling ).toHaveRole( 'separator' );
+		await user.click( launch );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+			unlaunched.preview.launchUrl
+		);
+	} );
+
+	it( 'keeps preview actions identical across the header, context, and ellipsis menus', async () => {
+		const connector = liveConnector( [ { ...unlaunched, inSidebar: true } ] );
+		const { user } = renderApp( { connector, path: '/sites/wpcom:7/new' } );
+		const header = await screen.findByRole( 'button', { name: 'Site menu for Bakery' } );
+		const sidebar = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+		const shared = [
+			'Open in Browser',
+			expect.stringMatching( /^Pin/ ),
+			'Move to',
+			'Choose a plan and launch',
+			'Delete',
+		];
+		for ( const source of [ 'header', 'context', 'ellipsis' ] ) {
+			if ( source === 'header' ) await user.click( header );
+			else if ( source === 'context' ) {
+				fireEvent.contextMenu( sidebar.getByRole( 'button', { name: 'Bakery' } ) );
+			} else await user.click( sidebar.getByRole( 'button', { name: 'Actions for Bakery' } ) );
+			const menu = within( await screen.findByRole( 'menu', { name: 'Bakery' } ) );
+			const items = menu.getAllByRole( 'menuitem' );
+			expect(
+				items
+					.map( ( item ) => item.textContent )
+					.filter( ( label ) => ! [ 'New chat', 'Show chat', 'Hide chat' ].includes( label ?? '' ) )
+			).toEqual( shared );
+			expect( items.at( -1 ) ).toHaveAccessibleName( 'Delete' );
+			expect(
+				menu.queryByRole( 'menuitem', { name: 'Hide from sidebar' } )
+			).not.toBeInTheDocument();
+			await user.keyboard( '{Escape}' );
+			await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
+		}
 	} );
 
 	it.each( [ 'sidebar', 'header' ] )(
-		'opens the preview, expiration guide and site-specific plan picker from the %s',
+		'copies the preview link and opens the preview, expiration guide and plan picker from the %s',
 		async ( source ) => {
 			const shareUrl = 'https://bakery.example/?share=preview';
 			const connector = liveConnector( [
@@ -74,9 +118,8 @@ describe( 'Add site without local sites', () => {
 				await user.click( launch );
 				const panel = within( await screen.findByRole( 'dialog', { name: 'Preview' } ) );
 				expect( panel.queryByRole( 'button', { name: 'Site actions' } ) ).not.toBeInTheDocument();
-				await user.click( panel.getByRole( 'button', { name: 'Copy link' } ) );
-				expect( connector.copyText ).toHaveBeenCalledWith( shareUrl );
-				expect( panel.getByText( 'Preview sites are temporary.' ) ).toBeVisible();
+				expect( panel.queryByRole( 'button', { name: 'Expires' } ) ).not.toBeInTheDocument();
+				expect( panel.getByText( 'Your site won’t expire with a plan.' ) ).toBeVisible();
 				await user.click( panel.getByRole( 'link', { name: 'Learn more' } ) );
 				expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 					'https://wordpress.studio/docs/preview-sites/#preview-expiration'
@@ -84,6 +127,9 @@ describe( 'Add site without local sites', () => {
 				connector.openExternalUrl.mockClear();
 			}
 			const address = await screen.findByRole( 'link', { name: 'Open preview: bakery.example' } );
+			await user.click( screen.getByRole( 'button', { name: 'Copy link' } ) );
+			expect( connector.copyText ).toHaveBeenCalledExactlyOnceWith( shareUrl );
+			expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 			await user.click( address );
 			expect( connector.openExternalUrl ).toHaveBeenCalledWith( shareUrl );
 			await user.click( screen.getByRole( 'link', { name: 'Expires in 10 days' } ) );
@@ -105,7 +151,7 @@ describe( 'Add site without local sites', () => {
 			const panel = within( await screen.findByRole( 'dialog', { name: 'Preview' } ) );
 			expect(
 				panel.getByText(
-					preview.expired ? 'You can still read your chats.' : 'Preview sites are temporary.'
+					preview.expired ? 'You can still read your chats.' : 'Your site won’t expire with a plan.'
 				)
 			).toBeVisible();
 			expect(
@@ -119,7 +165,7 @@ describe( 'Add site without local sites', () => {
 		const { user } = renderApp( { connector } );
 
 		await user.click( await screen.findByRole( 'button', { name: 'Actions for Bakery' } ) );
-		await user.click( await screen.findByRole( 'menuitem', { name: 'Delete site' } ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Delete' } ) );
 		await user.click( await screen.findByRole( 'button', { name: 'Delete site' } ) );
 		await waitFor( () => expect( connector.removeLiveSite ).toHaveBeenCalledWith( 'wpcom:7' ) );
 	} );

@@ -19,7 +19,7 @@ import { App } from '@/app';
 import { rememberAccountJourney } from '@/data/account-analytics';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
-import { createTestQueryClient, renderApp } from '@/test/render';
+import { createTestQueryClient, mockNarrowWorkspace, renderApp } from '@/test/render';
 import type { TourProgress, SiteDetails, SyncSite } from '@/data/core';
 
 const portfolio = {
@@ -1115,6 +1115,11 @@ describe( 'Add site flow', () => {
 		await submit();
 		await created( history );
 		expect( connector.createSite ).toHaveBeenCalledTimes( 2 );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toMatchObject( [
+				{ title: 'Site created: New site', intent: 'success', durationMs: 4_500 },
+			] )
+		);
 		expect(
 			connector.trackEvent.mock.calls.filter(
 				( [ name ] ) => name === TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT
@@ -1812,6 +1817,7 @@ describe( 'Add site Blueprint Tracks actions', () => {
 it.each( [ false, true ] )(
 	'keeps the current chat and draft when creating a site (instructions: %s)',
 	async ( withInstructions ) => {
+		if ( withInstructions ) mockNarrowWorkspace();
 		const connector = createFakeConnector( {
 			sites: [ makeSite( { id: 'existing' } ) ],
 			sessions: [
@@ -1848,8 +1854,34 @@ it.each( [ false, true ] )(
 			? '/sessions/' + connector.state.sessions.at( -1 )!.summary.id
 			: '/sites/' + connector.state.sites.at( -1 )!.id + '/new';
 		await waitFor( () => expect( history.location.pathname ).toBe( target ) );
+		if ( withInstructions ) {
+			await waitFor( () => expect( composer ).not.toBeInTheDocument() );
+			expect(
+				await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } )
+			).toBeVisible();
+		}
 	}
 );
+
+it( 'waits for the setup chat before announcing site creation', async () => {
+	const { connector } = setup( {
+		sites: [ makeSite( { id: 'existing' } ) ],
+		path: '/sites/existing/new?addSite=blank',
+	} );
+	const gate = deferred< void >();
+	connector.setSessionProvider.mockReturnValueOnce( gate.promise );
+	fireEvent.change( await screen.findByRole( 'textbox', { name: 'Instructions' } ), {
+		target: { value: 'Create a bakery homepage' },
+	} );
+	await submit();
+	await waitFor( () => expect( connector.setSessionProvider ).toHaveBeenCalledOnce() );
+	expect( getVisibleToasts().some( ( item ) => item.title === 'Site created: New site' ) ).toBe(
+		false
+	);
+	await act( async () => gate.resolve() );
+	const notice = await screen.findByRole( 'dialog', { name: 'Site created: New site' } );
+	expect( within( notice ).getByRole( 'button', { name: 'Open chat' } ) ).toBeVisible();
+} );
 
 it( 'sends the initial brief exactly once after Add site closes', async () => {
 	const { connector, history, site } = setup( {

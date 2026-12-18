@@ -1,12 +1,14 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useCallback } from 'react';
 import { useAgentRunStore } from '@/data/agent-runs/context';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { openNewSession, SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
+import { getSiteDisplayName } from '@/data/site-display-name';
+import { useOpenSiteChat } from '@/data/use-open-site';
 import type { AiModelId } from '@/data/core';
 import type { NewChatOffer } from '@studio/agent/protocol/chat-artifacts';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
@@ -22,9 +24,10 @@ export function useStartSiteChat(
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const router = useRouter();
+	const openSiteChat = useOpenSiteChat();
 	const { startRun } = useAgentRunStore();
 	return useCallback(
-		async ( { siteId, prompt }: NewChatOffer ) => {
+		async ( { siteId, siteName, prompt }: NewChatOffer ) => {
 			const from = router.history.location;
 			const focused = document.activeElement;
 			try {
@@ -38,19 +41,19 @@ export function useStartSiteChat(
 					await connector.getSession( sessionId )
 				);
 				await startRun( sessionId, prompt );
-				const openChat = () =>
-					router.navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
+				const openChat = () => openSiteChat( siteId, sessionId );
 				if ( router.history.location === from && document.activeElement === focused ) {
 					await openChat();
 					return;
 				}
-				toast.success( __( 'New chat ready' ), {
+				// translators: %s is the site name.
+				toast.success( sprintf( __( 'New chat ready for %s' ), getSiteDisplayName( siteName ) ), {
 					action: { label: __( 'Open chat' ), onClick: openChat },
 				} );
 			} catch ( error ) {
 				toast.error( __( 'Couldn’t start the chat' ), { description: getErrorMessage( error ) } );
 			}
 		},
-		[ connector, queryClient, router, startRun, provider, model, thinking ]
+		[ connector, queryClient, router, openSiteChat, startRun, provider, model, thinking ]
 	);
 }

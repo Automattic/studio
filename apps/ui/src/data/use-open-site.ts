@@ -69,6 +69,18 @@ export function useRevealSiteChat() {
 	);
 }
 
+export function useOpenSiteChat() {
+	const navigate = useNavigate();
+	const revealChat = useRevealSiteChat();
+	return useCallback(
+		( siteId: string, sessionId: string ) => {
+			revealChat( siteId );
+			return navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
+		},
+		[ navigate, revealChat ]
+	);
+}
+
 export function useOpenNewChat() {
 	const navigate = useNavigate();
 	const revealChat = useRevealSiteChat();

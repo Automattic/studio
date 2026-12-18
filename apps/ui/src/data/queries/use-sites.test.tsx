@@ -9,6 +9,7 @@ import { updateResponsivePreview, useResponsivePreview } from '@/data/responsive
 import { createFakeConnector, makeSite, type FakeConnector } from '@/test/fake-connector';
 import { createTestQueryClient } from '@/test/render';
 import {
+	notifySiteCreated,
 	useAutoStartSites,
 	useCreateSite,
 	useExportFullSite,
@@ -95,7 +96,7 @@ describe( 'useAutoStartSites', () => {
 } );
 
 describe( 'useCreateSite', () => {
-	it( 'keeps one dismissible failure per destination and replaces it after a successful retry', async () => {
+	it( 'keeps one dismissible failure per destination and clears it on a successful retry', async () => {
 		const connector = createFakeConnector();
 		connector.createSite
 			.mockRejectedValueOnce( new Error( 'Folder is not empty' ) )
@@ -115,13 +116,7 @@ describe( 'useCreateSite', () => {
 		expect( getVisibleToasts() ).toHaveLength( 1 );
 		expect( getVisibleToasts()[ 0 ] ).toMatchObject( { id, description: 'Permission denied' } );
 		await result.current.mutateAsync( params );
-		expect( getVisibleToasts() ).toHaveLength( 1 );
-		expect( getVisibleToasts()[ 0 ] ).toMatchObject( {
-			id,
-			title: 'Site created: Bakery',
-			intent: 'success',
-			durationMs: 4_500,
-		} );
+		expect( getVisibleToasts() ).toHaveLength( 0 );
 	} );
 
 	it( 'announces the created site, and a failure', async () => {
@@ -131,7 +126,8 @@ describe( 'useCreateSite', () => {
 			.mockRejectedValueOnce( new Error( 'Folder is not empty' ) );
 		const { result } = renderHook( () => useCreateSite(), { wrapper: providers( connector ) } );
 
-		await result.current.mutateAsync( { name: 'Bakery', path: '/sites/bakery' } );
+		const site = await result.current.mutateAsync( { name: 'Bakery', path: '/sites/bakery' } );
+		notifySiteCreated( site );
 		await expect(
 			result.current.mutateAsync( { name: 'Shop', path: '/sites/shop' } )
 		).rejects.toThrow();

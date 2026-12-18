@@ -13,7 +13,7 @@ export interface SetupBrief {
 	attachments: ComposerSendAttachments;
 }
 
-export type CreatedSite = Pick< SiteDetails, 'id' | 'name' > & { path?: string };
+export type CreatedSite = Pick< SiteDetails, 'id' | 'name' > & { path?: string; running?: boolean };
 
 export interface CreatedSetupSite {
 	site: CreatedSite;

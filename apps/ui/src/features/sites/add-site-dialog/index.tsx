@@ -48,6 +48,7 @@ import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { notifySiteCreated, useCreateSite, useSites } from '@/data/queries/use-sites';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useFileDrop } from '@/data/use-composer-attachments';
+import { useOpenSiteChat } from '@/data/use-open-site';
 import { saveComposerDraft } from '@/features/composer';
 import { createSelectedBlueprint } from '@/features/sites/blueprint-selection';
 import { SiteFileUpload } from '@/features/sites/blueprint-upload';
@@ -119,6 +120,7 @@ export function AddSiteDialog() {
 	const createSite = useCreateSite();
 	const addingBlueprint = useRef< symbol | null >( null );
 	const router = useRouter();
+	const openSiteChat = useOpenSiteChat();
 	const { addSite, pin, sidebarSection, settings } = useSearch( { strict: false } ) as {
 		addSite?: AddSiteSection;
 		pin?: true;
@@ -483,17 +485,21 @@ export function AddSiteDialog() {
 		{ sessionId, openSite } = {}
 	) => {
 		const open = sessionId
-			? () => router.navigate( { to: '/sessions/$sessionId', params: { sessionId } } )
+			? () => openSiteChat( site.id, sessionId )
 			: openSite ??
 			  ( () => router.navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } ) );
 		// Only the empty workspace needs a destination. A chat or site under the dialog stays put.
 		if ( isDialogOpen() ) {
 			const { pathname } = router.history.location;
-			if ( pathname === '/' || pathname === '/sites' ) return open();
+			if ( pathname === '/' || pathname === '/sites' ) {
+				if ( local ) notifySiteCreated( site );
+				return open();
+			}
 			close();
 		}
 		notifySiteCreated( site, {
-			action: { label: sessionId ? __( 'Open chat' ) : __( 'Open site' ), onClick: open },
+			label: sessionId ? __( 'Open chat' ) : __( 'Open site' ),
+			onClick: open,
 		} );
 	};
 	const choosingBlueprint =

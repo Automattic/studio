@@ -79,13 +79,15 @@ export function useSites() {
 }
 
 export function notifySiteCreated(
-	{ name, path }: { name: string; path?: string },
-	options: { action?: ToastAction; delayMs?: number }
+	{ name, path, running }: { name: string; path?: string; running?: boolean },
+	action?: ToastAction
 ) {
 	// translators: %s is the site name.
 	toast.success( sprintf( __( 'Site created: %s' ), getSiteDisplayName( name ) ), {
 		id: path ? `create-site:${ path }` : undefined,
-		...options,
+		action,
+		// Leave time for the preview to open when entering the first site.
+		delayMs: running && ! action ? SITE_CREATED_NOTICE_DELAY_MS : undefined,
 	} );
 }
 
@@ -94,17 +96,10 @@ export function useCreateSite() {
 	const queryClient = useQueryClient();
 	return useMutation( {
 		mutationFn: ( params: CreateSiteParams ) => connector.createSite( params ),
-		onSuccess: async ( site, { path, flowType } ) => {
+		onSuccess: async ( _site, { path } ) => {
 			await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
-			// A retry may have failed at the requested path before the connector resolved it.
-			if ( path !== site.path ) clearToast( `create-site:${ path }` );
-			notifySiteCreated( site, {
-				// Leave time for the dialog to navigate and the preview panel to open.
-				delayMs:
-					site.running && flowType !== 'import' && flowType !== 'sync'
-						? SITE_CREATED_NOTICE_DELAY_MS
-						: undefined,
-			} );
+			// Clear any earlier failure. The dialog announces success after setup finishes.
+			clearToast( `create-site:${ path }` );
 		},
 		onError: ( error, { name, path } ) =>
 			// translators: %s is the site name.

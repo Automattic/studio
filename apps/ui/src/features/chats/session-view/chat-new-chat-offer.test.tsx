@@ -1,14 +1,17 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { deferred } from '@/test/deferred';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
-import { renderApp } from '@/test/render';
+import { mockNarrowWorkspace, renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
 
-function setup() {
+function setup( siteNames = [ 'Bakery' ] ) {
 	const prompt = 'Build a one-page site for my bakery, warm and hand-drawn.';
+	const sites = siteNames.map( ( name ) =>
+		makeSite( { id: name.toLowerCase(), name, running: true } )
+	);
 	const offer = {
 		type: 'custom',
 		id: 'offer',
@@ -18,19 +21,14 @@ function setup() {
 		data: {
 			version: 1,
 			id: 'artifact-1',
-			widgets: [
-				{
-					type: 'new-chat-offer',
-					widgetProps: { siteId: 'bakery', siteName: 'Bakery', prompt },
-				},
-			],
+			widgets: sites.map( ( site ) => ( {
+				type: 'new-chat-offer',
+				widgetProps: { siteId: site.id, siteName: site.name, prompt },
+			} ) ),
 		},
 	} as SessionEntry;
 	const connector = createFakeConnector( {
-		sites: [
-			makeSite( { id: 'one', name: 'One', path: '/sites/one' } ),
-			makeSite( { id: 'bakery', name: 'Bakery', path: '/sites/bakery' } ),
-		],
+		sites: [ makeSite( { id: 'one', name: 'One', path: '/sites/one' } ), ...sites ],
 		sessions: [
 			{
 				summary: makeSession( { id: 'chat-one', ownerSiteId: 'one', ownerSitePath: '/sites/one' } ),
@@ -72,6 +70,7 @@ it( 'starts the offered chat on the new site with the agent’s first message', 
 it.each( [ '/sites/one/new', '/sessions/chat-one' ] )(
 	'keeps the composer focused on %s if the user resumes typing before the offered chat is ready',
 	async ( path ) => {
+		mockNarrowWorkspace();
 		const { connector, history, user } = setup();
 		const gate = deferred< void >();
 		connector.setSessionProvider.mockReturnValueOnce( gate.promise );
@@ -93,5 +92,30 @@ it.each( [ '/sites/one/new', '/sessions/chat-one' ] )(
 				'/sessions/' + connector.continueSession.mock.calls[ 0 ][ 0 ]
 			)
 		);
+		await waitFor( () => expect( composer ).not.toBeInTheDocument() );
+		expect(
+			await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } )
+		).toBeVisible();
 	}
 );
+
+it( 'identifies each site when two offered chats are ready in the background', async () => {
+	const names = [ 'Bakery', 'Shop' ];
+	const { connector, user, history } = setup( names );
+	const gate = deferred< void >();
+	connector.setSessionProvider.mockReturnValue( gate.promise );
+	for ( const name of names ) {
+		const offer = await screen.findByRole( 'group', {
+			name: `Continue on “${ name }” in a new chat`,
+		} );
+		await user.click( within( offer ).getByRole( 'button', { name: 'Start chat' } ) );
+	}
+	await waitFor( () => expect( connector.setSessionProvider ).toHaveBeenCalledTimes( 2 ) );
+	screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ).focus();
+	await act( async () => gate.resolve() );
+	for ( const name of names ) {
+		const notice = await screen.findByRole( 'dialog', { name: `New chat ready for ${ name }` } );
+		expect( within( notice ).getByRole( 'button', { name: 'Open chat' } ) ).toBeVisible();
+	}
+	expect( history.location.pathname ).toBe( '/sessions/chat-one' );
+} );

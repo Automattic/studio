@@ -163,6 +163,7 @@ export function SiteList( {
 	const queryClient = useQueryClient();
 	const {
 		customSections,
+		siteNames,
 		moveSitesToSection,
 		siteOrder,
 		groupOrder,
@@ -223,8 +224,17 @@ export function SiteList( {
 
 	const orderedSites = useMemo(
 		() =>
-			sortSidebarSites( [ ...( local.data ?? [] ), ...( live.data ?? [] ) ], siteSort, siteOrder ),
-		[ local.data, live.data, siteSort, siteOrder ]
+			sortSidebarSites(
+				[
+					...( local.data ?? [] ),
+					...( live.data ?? [] ).map( ( site ) =>
+						siteNames?.[ site.id ] ? { ...site, name: siteNames[ site.id ] } : site
+					),
+				],
+				siteSort,
+				siteOrder
+			),
+		[ local.data, live.data, siteNames, siteSort, siteOrder ]
 	);
 	const hasLiveSites = !! live.data?.length;
 	const useWorkspaceOrder = canSaveWorkspaceOrder && ( hasLiveSites || !! siteOrder?.length );

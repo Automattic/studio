@@ -112,6 +112,24 @@ it( 'keeps a site in the sidebar once, and lets it go', async () => {
 	expect( await readSidebarSites() ).toEqual( [ 9 ] );
 } );
 
+it( 'preserves another browser’s sidebar names when renaming or clearing a site', async () => {
+	const defaults = { sidebarSections: [], sidebarSiteNames: {} };
+	stored[ 'sidebar-site-name:wpcom:8' ] = 'Other';
+	await updatePreferences( defaults, {
+		sidebarSiteNameChange: { siteId: 'wpcom:7', name: 'Draft' },
+	} );
+	await readAgentSettings();
+	expect( ( await readPreferences( defaults ) ).sidebarSiteNames ).toEqual( {
+		'wpcom:7': 'Draft',
+		'wpcom:8': 'Other',
+	} );
+	await updatePreferences( defaults, { sidebarSiteNameChange: { siteId: 'wpcom:7', name: null } } );
+	await readAgentSettings();
+	expect( ( await readPreferences( defaults ) ).sidebarSiteNames ).toEqual( {
+		'wpcom:8': 'Other',
+	} );
+} );
+
 it( 'changes preferences by name, back to the default with null, and applies pin edits', async () => {
 	const defaults = { colorScheme: 'system', pinnedModels: [] as string[], sidebarSections: [] };
 	await updatePreferences( defaults, { colorScheme: 'dark', sidebarPinToAdd: 'site:1' } );

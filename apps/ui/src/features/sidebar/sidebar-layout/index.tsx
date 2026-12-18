@@ -325,8 +325,10 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 								onPointerEnter={ ( event ) => {
 									if ( peek && event.pointerType === 'mouse' ) hoverLeave();
 								} }
-								onPointerLeave={ handleWindowLeave }
-								onPointerMove={ hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined }
+								onPointerLeave={ hosted ? undefined : handleWindowLeave }
+								onPointerMove={
+									! hosted && hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined
+								}
 							>
 								{ hosted && (
 									<img
@@ -336,7 +338,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 										draggable={ false }
 									/>
 								) }
-								{ ! docked && ! hasOpenDialog && (
+								{ ! hosted && ! docked && ! hasOpenDialog && (
 									<div
 										ref={ sidebarEdge }
 										className={ styles.sidebarEdge }

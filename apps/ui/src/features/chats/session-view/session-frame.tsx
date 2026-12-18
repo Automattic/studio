@@ -17,6 +17,7 @@ interface SessionFrameProps {
 	header?: ReactNode;
 	background?: ReactNode;
 	composer?: ReactNode;
+	centered?: boolean;
 	scrollRef?: Ref< HTMLDivElement >;
 	rootRef?: ( node: HTMLDivElement | null ) => void;
 	children?: ReactNode;
@@ -30,6 +31,7 @@ export function SessionFrame( {
 	header,
 	background,
 	composer,
+	centered,
 	scrollRef,
 	rootRef: onRootNode,
 	children,
@@ -91,6 +93,7 @@ export function SessionFrame( {
 					onRootNode?.( node );
 				} }
 				className={ styles.root }
+				data-centered={ centered || undefined }
 				data-chat-frame
 				onContextMenuCapture={ ( event ) => {
 					if (

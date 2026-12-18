@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { hasLiveSession } from './auth';
+import { hasLiveSession, startSignIn } from './auth';
 
 afterEach( () => vi.unstubAllGlobals() );
 
@@ -28,3 +28,10 @@ it.each( [
 		);
 	}
 );
+
+it( 'returns to the saved draft without sending the prompt to sign-in', () => {
+	const assign = vi.fn();
+	vi.stubGlobal( 'location', { pathname: '/', search: '?prompt=Build', assign } );
+	startSignIn( false, '/?resume=abc' );
+	expect( assign ).toHaveBeenCalledExactlyOnceWith( '/auth/sign-in?return=%2F%3Fresume%3Dabc' );
+} );

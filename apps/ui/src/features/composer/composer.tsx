@@ -72,7 +72,12 @@ import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
 import { isImeComposing, matchesShortcutModifiers } from '@/lib/keyboard';
 import styles from './style.module.css';
-import type { AiModelId, SessionEntry, StudioVisualAnnotationSummary } from '@/data/core';
+import {
+	useConnector,
+	type AiModelId,
+	type SessionEntry,
+	type StudioVisualAnnotationSummary,
+} from '@/data/core';
 import type { ComposerAttachment, ComposerSendAttachments } from '@/data/use-composer-attachments';
 
 /**
@@ -221,6 +226,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	},
 	ref
 ) {
+	const { capabilities } = useConnector();
 	const isField = variant === 'field';
 	const panelCommand = usePanelCommand( isField ? undefined : ownerSiteId );
 	const siteCommand =
@@ -303,6 +309,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
 			confirmationCommand: isField || draftEdit.editing ? undefined : confirmationCommand,
 			canChooseModel: showModelPicker && ! busy,
+			canConnectProvider: ! capabilities.guest,
 		} ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||

@@ -2,6 +2,7 @@ import { getComposerDraft, saveComposerDraft } from '@/features/composer';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { __ } from '@wordpress/i18n';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { getMotionDuration } from '@studio/ds/theme';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
@@ -17,7 +18,7 @@ import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { ProviderId } from '@studio/providers';
 
 // A live site's chat works on it directly; a local site's is placed under it.
-export function useSendSiteDraft( site: SiteDetails | undefined ) {
+export function useSendSiteDraft( site: SiteDetails | undefined, centered: boolean ) {
 	const siteId = site?.id;
 	const connector = useConnector();
 	const queryClient = useQueryClient();
@@ -46,6 +47,8 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 					update( { failedPrompts: [ ...( current.failedPrompts ?? [] ), item ] } );
 				return;
 			}
+			// Navigation remounts the composer. Let a fast session start alongside its transition.
+			const transitionEnd = performance.now() + ( centered ? getMotionDuration( 'layout' ) : 0 );
 			const draft = update( { pendingPrompt: options?.displayMessage ?? prompt, firstSend: item } );
 			if ( ! draft ) return;
 			const retain = () =>
@@ -107,6 +110,8 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 					dispatchSession( sessionId, { type: 'queue_pause', reason: 'user' } );
 				}
 
+				const delay = transitionEnd - performance.now();
+				if ( delay > 0 ) await new Promise( ( resolve ) => setTimeout( resolve, delay ) );
 				if ( router.state.location.pathname === pathname ) {
 					const key = 'site:' + siteId;
 					const next = getComposerDraft( key );
@@ -127,6 +132,17 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 				update( { pendingPrompt: undefined, firstSend: undefined } );
 			}
 		},
-		[ connector, queryClient, router, site, siteId, startRun, dispatchSession, update, get ]
+		[
+			centered,
+			connector,
+			queryClient,
+			router,
+			site,
+			siteId,
+			startRun,
+			dispatchSession,
+			update,
+			get,
+		]
 	);
 }

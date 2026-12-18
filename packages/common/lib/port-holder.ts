@@ -282,8 +282,15 @@ function runAsAdmin( command: string ): Promise< void > {
 	} );
 }
 
-export function getConflictPort( errorMessage: string ): number | undefined {
-	return Number( /EADDRINUSE\b.*:(\d+)\b/.exec( errorMessage )?.[ 1 ] ) || undefined;
+// Windows refuses a port that another process holds exclusively, or that the system reserved, with
+// EACCES rather than EADDRINUSE. Elsewhere EACCES means a missing privilege, not a conflict.
+export function getConflictPort(
+	errorMessage: string,
+	platform: NodeJS.Platform = process.platform
+): number | undefined {
+	const pattern =
+		platform === 'win32' ? /(?:EADDRINUSE|listen EACCES)\b.*:(\d+)\b/ : /EADDRINUSE\b.*:(\d+)\b/;
+	return Number( pattern.exec( errorMessage )?.[ 1 ] ) || undefined;
 }
 
 export function getPortConflictMessage( { port, holder }: PortConflict ): string {

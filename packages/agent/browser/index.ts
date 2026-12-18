@@ -205,6 +205,7 @@ async function runTurn(
 			declinedActions,
 			onShowQuestions: config.onShowQuestions,
 			autoMode: config.autoMode,
+			unlaunchedPreview: config.activeSite?.unlaunchedPreview,
 			tracks: getAiTracksIdentity( config.sessionId ),
 			userSkills: config.userSkills,
 			liveSite: live,

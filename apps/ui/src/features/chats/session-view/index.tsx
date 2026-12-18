@@ -734,11 +734,17 @@ function SessionViewContent( {
 		<span className={ styles.scrollToLatestWrap }>
 			<IconButton
 				className={ styles.scrollToLatestButton }
-				icon={ gallery || isRunning ? <Spinner aria-hidden="true" /> : <ArrowDownIcon /> }
+				icon={
+					<>
+						<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
+						<ArrowDownIcon className={ styles.jumpArrow } />
+					</>
+				}
 				label={ gallery ? __( 'Editing image…' ) : __( 'Jump to latest' ) }
 				variant="neutral"
 				shape="round"
 				tooltip={ ! gallery }
+				data-running={ !! gallery || isRunning || undefined }
 				data-visible={ showActivity || undefined }
 				inert={ !! gallery || ! showActivity }
 				onClick={ gallery ? undefined : scrollToLatest }

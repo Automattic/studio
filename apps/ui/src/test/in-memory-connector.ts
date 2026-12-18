@@ -385,6 +385,7 @@ export function createInMemoryConnector(
 			throw new Error( 'Visibility unavailable' );
 		},
 		getRemoteSites: async () => [],
+		hasSignedOutConnections: async () => false,
 		listAccountSites: async () => [],
 		addRemoteSite: async () => {},
 		removeRemoteSite: async () => {},

@@ -40,13 +40,8 @@ function LiveSiteIllustration() {
 							</SidebarMenuButton>
 							{ live && (
 								<SidebarMenuActions>
+									<SidebarIconButton icon={ <SquarePenIcon /> } label={ __( 'New chat' ) } />
 									<SidebarIconButton
-										size="compact"
-										icon={ <SquarePenIcon /> }
-										label={ __( 'New chat' ) }
-									/>
-									<SidebarIconButton
-										size="compact"
 										icon={ <EllipsisVerticalIcon /> }
 										label={ __( 'Site menu' ) }
 									/>

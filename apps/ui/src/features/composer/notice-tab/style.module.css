@@ -2,26 +2,12 @@
 .notice {
 	composes: traySurface from '../style.module.css';
 
-	--notice-content-inset: var( --space-4 );
-
 	margin-block-end: calc( -1 * var( --radius-composer ) );
-	padding: var( --space-1_5 ) var( --space-2_5 )
-		calc( var( --radius-composer ) + var( --space-1_5 ) ) var( --notice-content-inset );
+	padding: var( --composer-chat-action-inset );
+	padding-block-end: calc( var( --radius-composer ) + var( --composer-chat-action-inset ) );
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 	line-height: var( --text-xs--line-height );
-}
-
-.notice:has( .dismissButton ) {
-	padding-block-start: var( --composer-chat-action-inset );
-	padding-inline-end: var( --composer-chat-action-inset );
-}
-
-.notice[data-has-queue] {
-	--notice-content-inset: var( --tray-inset );
-
-	padding: var( --notice-content-inset );
-	padding-block-end: calc( var( --radius-composer ) + var( --notice-content-inset ) );
 }
 
 .notice[data-blocking] {
@@ -31,23 +17,24 @@
 
 .noticeContent {
 	composes: errorShake from '@studio/ds/theme/recipes.module.css';
-	display: flex;
-	min-height: var( --space-7 );
+	display: grid;
+	grid-template-columns: var( --control-size ) minmax( 0, 1fr ) auto;
+	min-height: var( --control-size );
 	align-items: center;
-	gap: var( --space-2 );
 }
 
 .noticeContent > svg {
-	flex-shrink: 0;
+	justify-self: center;
+	width: var( --space-4 );
+	height: var( --space-4 );
+}
+
+.noticeContent > button {
+	margin-inline-start: var( --space-2 );
 }
 
 .noticeContent:not( :first-child ) {
-	margin-block-start: var( --space-2 );
-	padding-block-start: var( --space-2 );
+	margin-block-start: var( --composer-chat-action-inset );
+	padding-block-start: var( --composer-chat-action-inset );
 	border-block-start: var( --border-width ) solid var( --border );
-}
-
-.creditBalanceIcon {
-	width: var( --space-6 );
-	height: var( --space-6 );
 }

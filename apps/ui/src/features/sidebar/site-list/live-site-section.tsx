@@ -184,7 +184,6 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 								</Badge>
 							) : null }
 							<SidebarIconButton
-								size="compact"
 								icon={ <SquarePenIcon /> }
 								label={ sprintf( __( 'New chat for %s' ), rowLabel ) }
 								onClick={ actions.newChat }
@@ -196,7 +195,6 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 								<Menu.Trigger
 									render={
 										<SidebarIconButton
-											size="compact"
 											icon={ <EllipsisVerticalIcon /> }
 											label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
 											tooltipLabel={ __( 'Site menu' ) }

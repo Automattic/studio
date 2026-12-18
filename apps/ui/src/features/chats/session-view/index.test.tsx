@@ -288,11 +288,7 @@ describe( 'SessionView scrolling', () => {
 					} )
 				);
 			}
-			await waitFor( () =>
-				expect(
-					within( jumpButton() ).queryByRole( 'status', { hidden: true } )
-				).not.toBeInTheDocument()
-			);
+			await waitFor( () => expect( jumpButton() ).not.toHaveAttribute( 'data-running' ) );
 			const resizeContent = () => act( () => contentResizes.forEach( ( resize ) => resize() ) );
 			resizeContent();
 			expectReadingPosition();
@@ -324,13 +320,11 @@ describe( 'SessionView scrolling', () => {
 		expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
 	} );
 
-	it( 'shows a spinner in Jump to latest while the agent is working', async () => {
+	it( 'keeps the Jump to latest spinner mounted for its exit when work finishes', async () => {
 		const connector = chatConnector();
 		renderApp( { connector, path: PATH } );
 		await composer();
-		expect(
-			within( jumpButton() ).queryByRole( 'status', { hidden: true } )
-		).not.toBeInTheDocument();
+		expect( jumpButton() ).not.toHaveAttribute( 'data-running' );
 		act( () =>
 			connector.emit( 'onAgentEvent', {
 				sessionId: 'chat',
@@ -338,9 +332,8 @@ describe( 'SessionView scrolling', () => {
 				event: { type: 'run.started', timestamp: new Date().toISOString() },
 			} )
 		);
-		await waitFor( () =>
-			expect( within( jumpButton() ).getByRole( 'status', { hidden: true } ) ).toBeInTheDocument()
-		);
+		await waitFor( () => expect( jumpButton() ).toHaveAttribute( 'data-running' ) );
+		const spinner = within( jumpButton() ).getByRole( 'status', { hidden: true } );
 		act( () =>
 			connector.emit( 'onAgentEvent', {
 				sessionId: 'chat',
@@ -353,11 +346,8 @@ describe( 'SessionView scrolling', () => {
 				},
 			} )
 		);
-		await waitFor( () =>
-			expect(
-				within( jumpButton() ).queryByRole( 'status', { hidden: true } )
-			).not.toBeInTheDocument()
-		);
+		await waitFor( () => expect( jumpButton() ).not.toHaveAttribute( 'data-running' ) );
+		expect( jumpButton() ).toContainElement( spinner );
 	} );
 
 	it( 'wires the scroller when the chat loads before the entitlement check resolves', async () => {

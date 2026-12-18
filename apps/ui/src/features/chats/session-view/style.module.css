@@ -174,7 +174,49 @@
 
 .scrollToLatestButton {
 	composes: floatingReveal floatingShadow from '@studio/ds/theme/recipes.module.css';
+	--jump-exit-duration: calc( var( --motion-duration-reveal ) / 2 );
 	transition: var( --floating-reveal-transition );
+}
+
+.scrollToLatestButton:not( [data-visible] ) {
+	--floating-reveal-duration: var( --jump-exit-duration );
+	--floating-reveal-easing: var( --motion-ease-spring-exit );
+	--floating-reveal-opacity: opacity var( --motion-duration-feedback ) ease-in
+		calc( var( --floating-reveal-duration ) - var( --motion-duration-feedback ) );
+}
+
+.jumpSpinner {
+	position: absolute;
+}
+
+.jumpSpinner,
+.jumpArrow {
+	transform-origin: center;
+	scale: 1;
+	/* Start the next icon as the previous one shrinks through the center. */
+	transition: scale var( --motion-duration-reveal ) var( --motion-ease-spring )
+		calc( var( --jump-exit-duration ) - var( --motion-duration-surface ) );
+}
+
+.scrollToLatestButton:not( [data-running] ) .jumpSpinner {
+	animation-play-state: paused;
+}
+
+.scrollToLatestButton:where( :not( [data-running] ), :hover, :focus-visible ) .jumpSpinner,
+.scrollToLatestButton:where( [data-running]:not( :hover, :focus-visible ) ) .jumpArrow {
+	scale: 0;
+	transition: scale var( --jump-exit-duration ) var( --motion-ease-spring-exit );
+}
+
+/* Becoming inert on click clears hover and focus. Keep the arrow through the exit. */
+.scrollToLatestButton:not( [data-visible] ) :is( .jumpSpinner, .jumpArrow ) {
+	transition: scale 0s var( --jump-exit-duration );
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.scrollToLatestButton[data-visible] :is( .jumpSpinner, .jumpArrow ) {
+		transition: none;
+	}
 }
 
 /* Composer fade-in after the entitlement check resolves. No fill mode:

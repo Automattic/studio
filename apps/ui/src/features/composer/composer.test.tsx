@@ -205,7 +205,7 @@ describe( 'Chat composer', () => {
 		expect( getComposerDraft( 'test' ).text ).toBe( '' );
 	} );
 
-	it( 'preserves draft edits and the send button appearance when a send fails', async () => {
+	it( 'briefly highlights the composer and preserves draft edits when a send fails', async () => {
 		let rejectSend!: ( error: Error ) => void;
 		const onSend = vi.fn(
 			() =>
@@ -225,7 +225,8 @@ describe( 'Chat composer', () => {
 		await screen.findByRole( 'button', { name: 'Preview second.txt' } );
 		await act( async () => rejectSend( new Error( 'Connection lost' ) ) );
 		const send = screen.getByRole( 'button', { name: 'Send message' } );
-		expect( send ).toHaveAttribute( 'data-variant', 'accent' );
+		expect( send ).toHaveAttribute( 'data-variant', 'destructive' );
+		expect( input.closest( '[data-slot="input-group"]' ) ).toHaveAttribute( 'data-submit-error' );
 		expect( composerText( input ) ).toBe( 'New draft written while waiting' );
 		expect( screen.getByText( 'first.txt' ) ).toBeVisible();
 		expect( screen.getByText( 'second.txt' ) ).toBeVisible();
@@ -384,16 +385,28 @@ describe( 'Chat composer', () => {
 		await screen.findByRole( 'button', { name: 'Preview notes.txt' } );
 		const send = screen.getByRole( 'button', { name: 'Send message' } );
 		expect( send ).toBeEnabled();
+		expect( send ).toHaveAttribute( 'data-variant', 'accent' );
+		expect( input.closest( '[data-slot="input-group"]' ) ).not.toHaveAttribute(
+			'data-submit-error'
+		);
 		setComposerText( input, 'Keep this draft' );
 		input.focus();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		fireEvent.click( send );
 		expect( alert ).toHaveAttribute( 'data-feedback', 'shake' );
-		expect( send ).toHaveAttribute( 'data-variant', 'accent' );
+		expect( send ).toHaveAttribute( 'data-variant', 'destructive' );
+		expect( input.closest( '[data-slot="input-group"]' ) ).toHaveAttribute( 'data-submit-error' );
 		expect( input ).toHaveFocus();
 		expect( composerText( input ) ).toBe( 'Keep this draft' );
 		expect( screen.getByText( 'notes.txt' ) ).toBeVisible();
 		expect( onSend ).not.toHaveBeenCalled();
+		await waitFor( () => expect( send ).toHaveAttribute( 'data-variant', 'accent' ), {
+			timeout: 2000,
+		} );
+		expect( input.closest( '[data-slot="input-group"]' ) ).not.toHaveAttribute(
+			'data-submit-error'
+		);
+		expect( alert ).toBeVisible();
 	} );
 
 	it( 'clears provider feedback after setup and sends only on a new attempt', async () => {

@@ -278,7 +278,10 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		storePendingSignIn();
 		setPublishProvider( 'wpcom' );
 		if ( ! pendingInMemory ) setPublicPreviewKey( pending.publicPreviewKey );
-		setView( pending.view );
+		// The account may list connections this site's setup didn't show while signed out.
+		setView(
+			pending.view.kind === 'setup' && ! pending.view.returnTo ? { kind: 'entry' } : pending.view
+		);
 		setOpen( true );
 	}, [ site.id, user.data, user.isFetching, setView ] );
 	useEffect(
@@ -1070,6 +1073,35 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			</Button>
 		);
 	};
+	const signedOutProvider =
+		view.kind === 'setup' && ! view.returnTo ? targets.signedOutProviders[ 0 ] : undefined;
+	const signInContent = signedOutProvider && (
+		<>
+			<p className={ styles.signInMessage }>
+				{ sprintf(
+					/* translators: %s: hosting provider name. */
+					__( 'This site is connected to %s. Log in to pull or publish it.' ),
+					getProvider( signedOutProvider ).label
+				) }
+			</p>
+			<div className={ styles.shareFooter } data-control-size="lg">
+				<div className={ styles.footerActions }>
+					<Button
+						variant="accent"
+						disabled={ disabled }
+						loading={ signedOutProvider === 'wpcom' && wpcomLogin.isPending }
+						onClick={ () => selectProvider( signedOutProvider ) }
+					>
+						{ sprintf(
+							/* translators: %s: hosting provider name. */
+							__( 'Log in to %s' ),
+							getProvider( signedOutProvider ).label
+						) }
+					</Button>
+				</div>
+			</div>
+		</>
+	);
 	const publishContent = (
 		<>
 			<div className={ styles.publishRows }>
@@ -1515,7 +1547,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 									feedback={ destinationsFeedback }
 								/>
 							) : (
-								publishContent
+								signInContent || publishContent
 							) }
 						</SiteDeliveryStep>
 					</div>

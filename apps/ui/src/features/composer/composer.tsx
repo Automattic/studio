@@ -257,7 +257,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	} | null >( null );
 	const [ modelOpen, setModelOpen ] = useState( false );
 	const [ agentOpen, setAgentOpen ] = useState( false );
-	const { feedback: submitFeedback, shake } = useSubmitFeedback();
+	const { feedback: noticeFeedback, shake: shakeNotice } = useSubmitFeedback();
+	const { feedback: submitFeedback, shake: showSubmitError } = useSubmitFeedback();
 	const [ shellNode, setShellNode ] = useState< HTMLDivElement | null >( null );
 	const [ rootNode, setRootNode ] = useState< HTMLDivElement | null >( null );
 	const textareaRef = useRef< ComposerEditorHandle | null >( null );
@@ -503,8 +504,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const notice = alertNotice ?? lowCreditNotice ?? fallbackNotice;
 	const errorMessage = alertNotice?.message;
 	useEffect( () => {
-		if ( errorMessage ) shake();
-	}, [ errorMessage, shake ] );
+		if ( errorMessage ) shakeNotice();
+	}, [ errorMessage, shakeNotice ] );
 
 	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
 	// New chat reads it, and a click can land before React runs plain effects.
@@ -601,7 +602,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				return;
 			}
 			if ( sendBlocked ) {
-				shake();
+				showSubmitError();
 				return;
 			}
 			if ( answerQuestion && trimmed ) {
@@ -619,7 +620,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				);
 				if ( reference ) validateStudioChatImages( submission.options.images );
 				if ( submission.options.images?.length && supportsImages === false ) {
-					shake();
+					showSubmitError();
 					return;
 				}
 				if ( draftEdit.editing ) {
@@ -628,7 +629,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					return;
 				}
 			} catch ( error ) {
-				shake();
+				showSubmitError();
 				setValidationError( {
 					notice: { message: ( error as Error ).message, icon: PaperclipIcon },
 					value,
@@ -668,6 +669,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				setValue( ( current ) => current || value );
 				restoreAttachments( ( current ) => [ ...attachments, ...current ] );
 				setReply( ( current ) => current ?? reply );
+				showSubmitError();
 				return;
 			} finally {
 				setSending( false );
@@ -691,7 +693,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			imageEntryId,
 			sessionId,
 			sendBlocked,
-			shake,
+			showSubmitError,
 			answerQuestion,
 			onSend,
 			canSteerDraft,
@@ -806,7 +808,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						notice={ notice }
 						blocking={ !! blocker }
 						role={ alertNotice ? 'alert' : 'status' }
-						feedback={ submitFeedback }
+						feedback={ submitFeedback ?? noticeFeedback }
 						hidden={ trayOpen }
 						tour={ ! isField && !! alertNotice }
 					>
@@ -818,6 +820,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					data-control-shape="round"
 					variant="composer"
 					data-chat={ ! isField || undefined }
+					data-submit-error={ !! submitFeedback || undefined }
 					className={ styles.shell }
 					onMouseDown={ focusTextareaFromShell }
 				>
@@ -1063,6 +1066,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 											steerFirst ? __( 'Steer' ) : queueMessage ? __( 'Queue' ) : undefined
 										}
 										canSend={ canSend }
+										hasError={ !! submitFeedback }
 										steeringAvailable={ canSteerDraft }
 										onSend={ sendFromEvent }
 									/>

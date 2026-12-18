@@ -45,7 +45,7 @@ import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands'
 import { THINKING_SETTINGS, type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { type Blueprint } from '@studio/blueprints';
-import { openBlueprint } from '@studio/blueprints/node';
+import { readBlueprintPreview } from '@studio/blueprints/node';
 import { DEBUG_LOG_RELATIVE_PATH, PROTOCOL_PREFIX } from '@studio/common/constants';
 import {
 	createSiteSkill,
@@ -1692,8 +1692,7 @@ export async function listLocalFileTree(
 
 /** Reads the Blueprint at a path or URL for the add-site preview, without keeping anything. */
 export async function readBlueprint( _event: IpcMainInvokeEvent, source: string ) {
-	await using opened = await openBlueprint( source );
-	return opened.blueprint;
+	return readBlueprintPreview( source );
 }
 
 export function setTrafficLightState(

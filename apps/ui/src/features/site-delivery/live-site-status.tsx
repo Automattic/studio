@@ -6,7 +6,11 @@ import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useState } from 'react';
 import { useConnector } from '@/data/core';
-import { describePreviewExpiry, isPreviewExpired } from '@/data/live-preview';
+import {
+	describePreviewExpiry,
+	isPreviewExpired,
+	PREVIEW_EXPIRATION_URL,
+} from '@/data/live-preview';
 import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
 import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
@@ -17,7 +21,7 @@ import { HostedSiteMenuItems, SiteAddressActionsMenu } from './destination-actio
 import { DestinationRow } from './destination-row';
 import { HostedAccessControl } from './hosted-access-control';
 import { HostedSiteRows } from './hosted-site-rows';
-import { PREVIEW_EXPIRATION_URL, PreviewExpiryLink } from './preview-expiry';
+import { PreviewExpiryLink } from './preview-expiry';
 import { SiteAddressRow } from './site-address-row';
 import { PublishTrigger, SiteDeliveryPanel, SiteDeliveryTrigger } from './site-delivery-panel';
 import { SiteDeliveryStep } from './site-delivery-step';

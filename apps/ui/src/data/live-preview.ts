@@ -1,6 +1,9 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 import type { AccountSite } from '@studio/common/lib/remote-sites';
 
+export const PREVIEW_EXPIRATION_URL =
+	'https://wordpress.studio/docs/preview-sites/#preview-expiration';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function isPreviewExpired(

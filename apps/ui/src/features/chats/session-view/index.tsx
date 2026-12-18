@@ -474,8 +474,9 @@ function SessionViewContent( {
 		: undefined;
 
 	const SiteIcon = siteIcons[ getSiteType( ownerSite?.liveRemote?.site ) ];
+	const [ dismissedNoticeKey, setDismissedNoticeKey ] = useState< string >();
 	const remoteEditNotice =
-		showEmpty && effectiveEnvironment === 'live'
+		showEmpty && dismissedNoticeKey !== draftKey && effectiveEnvironment === 'live'
 			? getRemoteEditNotice( ownerSite?.liveRemote?.site, connector.capabilities.localMachine )
 			: undefined;
 	// The empty state fades out under the first prompt, then unmounts.
@@ -701,10 +702,16 @@ function SessionViewContent( {
 					<div className={ styles.scrollToLatestWrap }>
 						<IconButton
 							className={ styles.scrollToLatestButton }
-							icon={ isRunning ? <Spinner aria-hidden="true" /> : <ArrowDownIcon /> }
+							icon={
+								<>
+									<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
+									<ArrowDownIcon className={ styles.jumpArrow } />
+								</>
+							}
 							label={ __( 'Jump to latest' ) }
 							variant="neutral"
 							shape="round"
+							data-running={ isRunning || undefined }
 							data-visible={ isScrolledAway || undefined }
 							inert={ ! isScrolledAway }
 							onClick={ scrollToLatest }
@@ -729,7 +736,6 @@ function SessionViewContent( {
 											: removeQueuedPrompt
 									}
 									pauseReason={ failed?.length ? 'error' : queuePauseReason }
-									onResume={ resumeQueueAction?.onClick }
 									hasPendingDelivery={ queuedPrompts.some( ( item ) => item.pendingDelivery ) }
 									busy={ hasActiveRun || !! firstSend }
 									steeringAvailable={ steeringAvailable }
@@ -849,6 +855,7 @@ function SessionViewContent( {
 								? {
 										icon: SiteIcon,
 										message: remoteEditNotice,
+										onDismiss: () => setDismissedNoticeKey( draftKey ),
 								  }
 								: undefined
 						}

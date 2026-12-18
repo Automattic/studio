@@ -380,9 +380,7 @@ describe( 'Add site › blank setup', () => {
 		} );
 		await createSite( dialog );
 		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
-		expect(
-			await screen.findByText( 'Add a payment method to use WordPress.com AI.' )
-		).toBeVisible();
+		expect( await screen.findByText( 'No payment method.' ) ).toBeVisible();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		hasPaymentMethod = true;
 		fireEvent.focus( window, { relatedTarget: document.body } );
@@ -412,9 +410,7 @@ describe( 'Add site › blank setup', () => {
 		);
 		await createSite( dialog );
 		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
-		expect(
-			await screen.findByText( 'Connect a provider to build and edit your site.' )
-		).toBeVisible();
+		expect( await screen.findByText( 'No AI provider connected.' ) ).toBeVisible();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		act( () => {
 			connector.state.user = signedInUser;
@@ -469,9 +465,7 @@ describe( 'Add site › blank setup', () => {
 		expect(
 			await within( dialog ).findByRole( 'textbox', { name: 'Instructions' } )
 		).toBeVisible();
-		expect(
-			within( dialog ).getByText( 'You are offline. Reconnect to send a message.' )
-		).toBeVisible();
+		expect( within( dialog ).getByText( 'You’re offline.' ) ).toBeVisible();
 	} );
 
 	it( 'keeps the site draft and attachments when reconnecting a provider in settings', async () => {
@@ -548,9 +542,7 @@ describe( 'Add site › blank setup', () => {
 		expect(
 			await within( restored ).findByRole( 'listitem', { name: /^menu\.txt/ } )
 		).toBeVisible();
-		expect(
-			within( restored ).queryByText( 'Connect a provider to build and edit your site.' )
-		).not.toBeInTheDocument();
+		expect( within( restored ).queryByText( 'No AI provider connected.' ) ).not.toBeInTheDocument();
 		expect( within( restored ).queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
 		await createSite( restored );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );

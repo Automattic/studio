@@ -116,6 +116,8 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'setSiteVisibility', provider, id, value ),
 	getRemoteSites: ( provider, localSiteId ) =>
 		ipcRendererInvoke( 'getRemoteSites', provider, localSiteId ),
+	hasSignedOutConnections: ( provider, localSiteId ) =>
+		ipcRendererInvoke( 'hasSignedOutConnections', provider, localSiteId ),
 	listAccountSites: ( provider ) => ipcRendererInvoke( 'listAccountSites', provider ),
 	activateRemoteSite: ( provider, id, step ) =>
 		ipcRendererInvoke( 'activateRemoteSite', provider, id, step ),

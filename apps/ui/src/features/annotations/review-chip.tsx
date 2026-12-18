@@ -159,7 +159,6 @@ export function AnnotationReviewChip( {
 									<IconButton
 										destructive="always"
 										icon={ <TrashIcon /> }
-										size="compact"
 										tooltipSide="bottom"
 										label={ sprintf(
 											__( 'Delete annotation %1$d: %2$s' ),

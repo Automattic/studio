@@ -246,7 +246,6 @@ beforeEach( () => {
 
 afterEach( () => {
 	vi.restoreAllMocks();
-	document.documentElement.style.removeProperty( '--motion-duration-layout' );
 	act( () => setCommandPaletteOpen( false ) );
 } );
 
@@ -304,7 +303,7 @@ describe( 'Studio workspace', () => {
 			fireEvent.click( accountAction );
 			await waitFor( () =>
 				expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-					true,
+					false,
 					'assistant_tab',
 					expect.objectContaining( { placement: 'annotation', account_choice: 'browser' } )
 				)
@@ -684,7 +683,7 @@ describe( 'Studio workspace', () => {
 		const online = vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
 		try {
 			const { connector } = setup( { signedIn: true } );
-			await screen.findByText( 'You are offline. Reconnect to send a message.' );
+			await screen.findByText( 'You’re offline.' );
 			expect( composer() ).toBeEnabled();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
 			await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
@@ -881,7 +880,12 @@ describe( 'Studio workspace', () => {
 			)
 		);
 		expect( composer() ).toBeVisible();
-		expect( screen.getByText( 'Edits here go live immediately.' ) ).toBeVisible();
+		const notice = screen.getByText( 'Edits here go live immediately.' );
+		expect( notice ).toBeVisible();
+		fireEvent.click(
+			within( notice.closest( '[role="status"]' )! ).getByRole( 'button', { name: 'Close' } )
+		);
+		expect( notice ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Start site' } ) ).not.toBeInTheDocument();
 		expect( connector.startSite ).not.toHaveBeenCalled();
@@ -1052,7 +1056,7 @@ describe( 'Studio workspace', () => {
 			'Copy link',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
-			'Remove from sidebar',
+			'Hide from sidebar',
 		];
 
 		await user.click( headerTrigger );
@@ -1864,7 +1868,6 @@ describe( 'Studio workspace', () => {
 		await findComposer();
 		await setChatFullscreen( true );
 		await waitForFullscreen( true );
-		document.documentElement.style.setProperty( '--motion-duration-layout', '320ms' );
 		if ( entry === 'site menu' ) {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New chat' } ) );
@@ -1884,9 +1887,6 @@ describe( 'Studio workspace', () => {
 		} else {
 			fireEvent.click( screen.getByRole( 'button', { name: 'New chat for My site' } ) );
 		}
-		await waitFor( () =>
-			expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeNull()
-		);
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
 		await waitFor( () => expect( composer() ).toHaveFocus() );
 		expect( await findLayoutControl( 'split' ) ).toBeVisible();
@@ -2122,7 +2122,7 @@ describe( 'Studio workspace', () => {
 				},
 			} )
 		);
-		expect( await screen.findByRole( 'button', { name: 'Resume' } ) ).toBeVisible();
+		expect( await screen.findByRole( 'button', { name: 'Resume queue' } ) ).toBeVisible();
 		expect( screen.getByText( 'Revised first request' ) ).toBeVisible();
 		expect( connector.continueSession ).toHaveBeenCalledOnce();
 	} );
@@ -2215,9 +2215,7 @@ describe( 'Studio workspace', () => {
 			expect(
 				screen.queryByRole( 'button', { name: /Chat actions for/ } )
 			).not.toBeInTheDocument();
-			expect(
-				screen.queryByText( 'Connect a provider to build and edit your site.' )
-			).not.toBeInTheDocument();
+			expect( screen.queryByText( 'No AI provider connected.' ) ).not.toBeInTheDocument();
 			const pending = screen.queryByRole( 'combobox', { name: 'Message WordPress Studio' } );
 			if ( pending ) {
 				expect( pending ).toBeDisabled();

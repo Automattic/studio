@@ -187,7 +187,6 @@ export const SiteSection = memoRow( function SiteSection( {
 						</Badge>
 					) : null }
 					<SidebarIconButton
-						size="compact"
 						icon={ <SquarePenIcon /> }
 						label={ sprintf( __( 'New chat for %s' ), siteName ) }
 						onClick={ () => {

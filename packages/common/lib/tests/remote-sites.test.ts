@@ -8,6 +8,7 @@ import {
 	recordRemoteSitePublish,
 	forgetRemoteSite,
 	getRemoteSites,
+	hasSignedOutConnections,
 	rememberRemoteSite,
 	removeRemoteSite,
 	saveRemoteSite,
@@ -104,6 +105,13 @@ it( 'lists only the signed-in account’s WordPress.com connections', async () =
 		delete providers.configs.wpcom;
 	} );
 	expect( await getRemoteSites( 'wpcom' ) ).toEqual( [] );
+	expect( await hasSignedOutConnections( 'wpcom', 'local-a' ) ).toBe( true );
+} );
+
+it( 'reports signed-out connections only when no account is signed in', async () => {
+	expect( await hasSignedOutConnections( 'wpcom', 'local-a' ) ).toBe( false );
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite );
+	expect( await hasSignedOutConnections( 'wpcom', 'local-a' ) ).toBe( false );
 } );
 
 it( 'keeps the Spaces a site publishes to, and forgets them', async () => {

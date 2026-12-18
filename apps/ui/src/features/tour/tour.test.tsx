@@ -901,9 +901,9 @@ describe( 'interactive tour', () => {
 			message: 'WordPress.com AI needs a payment method on file',
 		},
 		{
-			title: 'WordPress.com AI access',
+			title: 'Switch providers',
 			quota: { studioCodeAiHasAccess: false },
-			message: 'access',
+			message: 'Your current provider isn’t available here.',
 		},
 		{
 			title: 'Switch providers',

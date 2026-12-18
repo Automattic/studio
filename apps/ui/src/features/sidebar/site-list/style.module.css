@@ -174,7 +174,8 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .groupHeader {
-	gap: var( --sidebar-action-gap );
+	gap: var( --band-gap );
+	padding-inline-end: var( --space-control-sm-inset );
 	flex-shrink: 0;
 	position: sticky;
 	top: 0;
@@ -286,6 +287,11 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 
 .chatActions > button {
 	--button-hover-background: transparent;
+}
+
+.siteThumbnail:has( .previewDetails ) {
+	width: max-content;
+	max-width: min( 360px, var( --available-width ) );
 }
 
 .previewDetails {

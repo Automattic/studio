@@ -360,7 +360,7 @@ describe( 'Composer access notices', () => {
 		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
 		setComposerText( input, 'Preserve this draft' );
 		const calls = connector.getAiSettings.mock.calls.length;
-		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Refresh' } ) );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Retry' } ) );
 		await waitFor( () =>
 			expect( connector.getAiSettings.mock.calls.length ).toBeGreaterThan( calls )
 		);
@@ -373,7 +373,7 @@ describe( 'Composer access notices', () => {
 			quota: { emailVerified: false, allowanceRemaining: 0, purchasedRemaining: 0 },
 		} );
 		const alert = await notice();
-		expect( alert ).toHaveTextContent( 'Verify your email to use WordPress.com AI.' );
+		expect( alert ).toHaveTextContent( 'Verify your WordPress.com email.' );
 		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
 		expect(
 			within( alert ).queryByRole( 'button', { name: 'Add credits' } )
@@ -384,18 +384,18 @@ describe( 'Composer access notices', () => {
 			emailVerified: true,
 			allowanceRemaining: 100,
 		} );
-		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Refresh' } ) );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Retry' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument() );
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	} );
 
-	it( 'pairs the payment notice with only Set up', async () => {
+	it( 'opens the payment method form from the composer', async () => {
 		const { connector } = await setupChat( {
 			quota: { hasPaymentMethod: false, allowanceRemaining: 0 },
 		} );
 		const alert = await notice();
 		expect( alert ).not.toHaveTextContent( /beta/i );
-		const action = within( alert ).getByRole( 'button', { name: 'Set up' } );
+		const action = within( alert ).getByRole( 'button', { name: 'Add method' } );
 		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
 		expect(
 			within( alert ).queryByRole( 'button', { name: 'Add credits' } )
@@ -404,21 +404,24 @@ describe( 'Composer access notices', () => {
 		expect( connector.openExternalUrl ).toHaveBeenCalledWith( ADD_PAYMENT_METHOD_URL );
 	} );
 
-	it( 'offers another provider when WordPress.com AI access is blocked', async () => {
-		const { connector, history } = await setupChat( {
-			quota: {
-				studioCodeAiHasAccess: false,
-				studioCodeAiAccess: 'blocked',
-				hasPaymentMethod: false,
-			},
-		} );
-		const alert = await notice();
-		expect( alert ).toHaveTextContent( 'Connect a different provider to continue this chat.' );
-		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
-		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Connect' } ) );
-		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
-		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-	} );
+	it.each( [
+		{ studioCodeAiAccess: 'blocked', costUsage: 0 },
+		{ studioCodeAiAccess: 'default', costUsage: 0 },
+		{ studioCodeAiAccess: 'default', costUsage: 1 },
+	] )(
+		'opens Models when access is unavailable ($studioCodeAiAccess, usage $costUsage)',
+		async ( quota ) => {
+			const { connector, history } = await setupChat( {
+				quota: { ...quota, studioCodeAiHasAccess: false, hasPaymentMethod: false },
+			} );
+			const alert = await notice();
+			expect( alert ).toHaveTextContent( 'Use another AI provider.' );
+			expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
+			fireEvent.click( within( alert ).getByRole( 'button', { name: 'View models' } ) );
+			await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
+			expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		}
+	);
 
 	it( 'does not show a monthly-reset notice for the retired quota-only response', async () => {
 		const { input } = await setupChat( {
@@ -438,7 +441,7 @@ describe( 'Composer access notices', () => {
 		const { connector } = await setupChat( { quota: { allowanceRemaining: 0 } } );
 		const alert = await notice();
 		expect( alert ).toHaveTextContent( 'You’re out of WordPress.com AI credits.' );
-		expect( within( alert ).getByRole( 'button', { name: 'View usage' } ) ).toBeVisible();
+		expect( within( alert ).getByRole( 'button' ) ).toHaveAccessibleName( 'Add credits' );
 		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Add credits' } ) );
 		const usage = await screen.findByRole( 'dialog', { name: 'Settings' } );
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
@@ -454,7 +457,7 @@ describe( 'Composer access notices', () => {
 	it( 'says when every model turned on needs credits the account lacks', async () => {
 		const { connector } = await setupChat( { wpcomModels: [ 'balanced', 'strong' ] } );
 		const alert = await notice();
-		expect( alert ).toHaveTextContent( 'The models you turned on need credits.' );
+		expect( alert ).toHaveTextContent( 'Paid credits required.' );
 		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Add credits' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
@@ -477,16 +480,21 @@ describe( 'Composer access notices', () => {
 	} );
 
 	it( 'shows only the offline notice when account actions are also unavailable', async () => {
-		await setupChat( { quota: { allowanceRemaining: 0 } } );
+		const { connector } = await setupChat( { quota: { allowanceRemaining: 0 } } );
 		const online = vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
 		try {
 			act( () => {
 				fireEvent( window, new Event( 'offline' ) );
 			} );
-			const alert = await screen.findByText( 'You are offline. Reconnect to send a message.' );
-			expect(
-				within( alert.closest( '[role="alert"]' )! ).queryByRole( 'button' )
-			).not.toBeInTheDocument();
+			const alert = await screen.findByText( 'You’re offline.' );
+			const actions = within( alert.closest( '[role="alert"]' )! );
+			expect( actions.getAllByRole( 'button' ) ).toHaveLength( 1 );
+			const calls = connector.getAiSettings.mock.calls.length;
+			fireEvent.click( actions.getByRole( 'button', { name: 'Retry' } ) );
+			await waitFor( () =>
+				expect( connector.getAiSettings.mock.calls.length ).toBeGreaterThan( calls )
+			);
+			expect( connector.continueSession ).not.toHaveBeenCalled();
 		} finally {
 			online.mockRestore();
 			act( () => {
@@ -528,7 +536,7 @@ describe( 'Composer access notices', () => {
 			await screen.findByRole( 'button', { name: 'Site menu' } );
 			const input = await screen.findByRole( 'combobox', COMPOSER );
 			if ( gated ) {
-				const addPayment = await screen.findByRole( 'button', { name: 'Set up' } );
+				const addPayment = await screen.findByRole( 'button', { name: 'Add method' } );
 				expect( input ).toBeEnabled();
 				expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' );
 				fireEvent.click( addPayment );
@@ -542,7 +550,7 @@ describe( 'Composer access notices', () => {
 			}
 			await waitFor( () => expect( input ).toBeEnabled() );
 			await waitFor( () =>
-				expect( screen.queryByRole( 'button', { name: 'Set up' } ) ).not.toBeInTheDocument()
+				expect( screen.queryByRole( 'button', { name: 'Add method' } ) ).not.toBeInTheDocument()
 			);
 		}
 	);
@@ -686,7 +694,7 @@ describe( 'Chat target selection', () => {
 		} );
 		expect( input ).toBeEnabled();
 		const alert = await notice();
-		expect( alert ).toHaveTextContent( 'Connect a provider to build and edit your site.' );
+		expect( alert ).toHaveTextContent( 'No AI provider connected.' );
 		expect(
 			screen.queryByRole( 'button', { name: 'Connect WordPress.com' } )
 		).not.toBeInTheDocument();

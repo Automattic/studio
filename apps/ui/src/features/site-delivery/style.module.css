@@ -164,6 +164,14 @@
 	margin-inline-start: auto;
 }
 
+.signInMessage {
+	margin: 0;
+	padding: var( --space-1_5 ) var( --space-2 ) 0;
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+	color: var( --muted-foreground );
+}
+
 .changeStatus {
 	margin-top: var( --space-3 );
 	font-size: var( --text-sm );
@@ -234,7 +242,7 @@
 }
 .liveDot {
 	display: flex;
-	color: var( --success );
+	color: var( --status-running );
 }
 .changeDot {
 	display: flex;

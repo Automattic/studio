@@ -221,21 +221,23 @@
 
 @layer ui {
 	.errorShake[data-feedback='shake'] {
+		--error-shake-distance: var( --space-0_5 );
+
 		animation: errorShake var( --error-shake-duration, var( --motion-duration-quick ) )
 			cubic-bezier( 0.645, 0.045, 0.355, 1 );
 	}
 	@keyframes errorShake {
 		20% {
-			transform: translateX( calc( var( --error-shake-distance, 6px ) * -1 ) );
+			transform: translateX( calc( var( --error-shake-distance ) * -1 ) );
 		}
 		40% {
-			transform: translateX( calc( var( --error-shake-distance, 6px ) * 5 / 6 ) );
+			transform: translateX( calc( var( --error-shake-distance ) * 5 / 6 ) );
 		}
 		60% {
-			transform: translateX( calc( var( --error-shake-distance, 6px ) * -0.5 ) );
+			transform: translateX( calc( var( --error-shake-distance ) * -0.5 ) );
 		}
 		80% {
-			transform: translateX( calc( var( --error-shake-distance, 6px ) / 6 ) );
+			transform: translateX( calc( var( --error-shake-distance ) / 6 ) );
 		}
 	}
 	@media ( prefers-reduced-motion: reduce ) {

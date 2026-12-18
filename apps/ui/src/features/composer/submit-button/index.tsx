@@ -4,23 +4,22 @@ import { __ } from '@wordpress/i18n';
 import { ariaKeyShortcut, displayShortcut } from '@wordpress/keycodes';
 import { usePrimaryModifier } from '@/lib/keyboard';
 import styles from './style.module.css';
-import type { SubmitFeedback } from '@studio/ds/hooks';
 
 export function SendButton( {
 	label,
 	tooltipLabel = label,
 	canSend,
+	hasError,
 	steeringAvailable,
 	steerFirst,
-	feedback,
 	onSend,
 }: {
 	label: string;
 	tooltipLabel?: string;
 	canSend: boolean;
+	hasError: boolean;
 	steeringAvailable: boolean;
 	steerFirst: boolean;
-	feedback: SubmitFeedback;
 	onSend: ( event: MouseEvent ) => void;
 } ) {
 	const modifierHeld = usePrimaryModifier();
@@ -36,7 +35,7 @@ export function SendButton( {
 				render={
 					<IconButton
 						data-composer-send
-						variant={ feedback ? 'destructive' : 'accent' }
+						variant={ hasError ? 'destructive' : 'accent' }
 						onClick={ ( event ) => onSend( event.nativeEvent ) }
 						disabled={ ! canSend }
 						label={ actionLabel }
@@ -72,15 +71,17 @@ export function RunButton( {
 	isInterrupting,
 	onStop,
 	resumeQueueAction,
+	secondary,
 }: {
 	isInterrupting: boolean;
 	onStop: () => void;
 	resumeQueueAction?: ResumeQueueAction;
+	secondary: boolean;
 } ) {
 	const stopLabel = isInterrupting ? __( 'Force stop' ) : __( 'Stop response' );
 	return (
 		<IconButton
-			variant="accent"
+			variant={ secondary ? 'muted-ghost' : 'accent' }
 			className={ styles.stopButton }
 			onClick={ resumeQueueAction?.onClick ?? onStop }
 			label={ resumeQueueAction?.label ?? stopLabel }

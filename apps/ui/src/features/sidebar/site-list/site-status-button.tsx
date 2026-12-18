@@ -65,7 +65,6 @@ export function SiteStatusButton( {
 				<Menu.Trigger
 					render={
 						<SidebarIconButton
-							size="compact"
 							icon={ <EllipsisVerticalIcon /> }
 							label={ sprintf( __( 'Actions for %s' ), siteName ) }
 							tooltipLabel={ __( 'Site menu' ) }
@@ -89,7 +88,6 @@ export function SiteStatusButton( {
 	return (
 		<SidebarIconButton
 			className={ styles.statusButton }
-			size="compact"
 			label={ visualBusy && ! canStopStart ? statusName : label }
 			aria-busy={ visualBusy || undefined }
 			disabled={ disabled }
@@ -123,7 +121,7 @@ export function SiteStatusButton( {
 				) : visualRunning ? (
 					<SquareIcon className={ styles.stopSiteIcon } />
 				) : (
-					<PlayIcon size={ 14 } />
+					<PlayIcon />
 				)
 			}
 		/>

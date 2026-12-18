@@ -2029,9 +2029,11 @@ it( 'shows why access is unknown and where to fix it when the provider says', as
 	} );
 	const actions = userEvent.setup();
 	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
-	await actions.click( await screen.findByRole( 'combobox', { name: 'Who can view' } ) );
+	const trigger = await screen.findByRole( 'combobox', { name: 'Who can view' } );
+	await waitFor( () => expect( trigger ).toHaveAccessibleDescription( 'Access unknown' ) );
+	await actions.click( trigger );
 	expect( await screen.findByText( /Turn on the JSON API in Jetpack/ ) ).toBeInTheDocument();
-	await actions.click( screen.getByRole( 'option', { name: 'Open Jetpack settings' } ) );
+	await actions.click( await screen.findByRole( 'option', { name: 'Open Jetpack settings' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 		'https://hosted.blog/wp-admin/admin.php?page=jetpack_modules'
 	);

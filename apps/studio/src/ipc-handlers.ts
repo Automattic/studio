@@ -259,6 +259,7 @@ export {
 	disconnectRemoteSite,
 	getRemoteBackupId,
 	getRemoteSites,
+	hasSignedOutConnections,
 	listAccountSites,
 	activateRemoteSite,
 	listRemoteBackupFiles,

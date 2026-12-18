@@ -69,7 +69,8 @@
 		"download:php-binary": "node --experimental-strip-types ./scripts/download-php-binary.ts",
 		"eval": "npm run cli:build --silent && npx promptfoo@0.121.4 eval -c scripts/eval/promptfoo.config.yaml",
 		"eval:ssh": "npm run cli:build --silent && node scripts/eval/ssh.mjs",
-		"eval:view": "npx promptfoo@0.121.4 view"
+		"eval:view": "npx promptfoo@0.121.4 view",
+		"bench": "node tools/harness-bench/cli.mjs"
 	},
 	"devDependencies": {
 		"@automattic/wp-babel-makepot": "^1.2.0",

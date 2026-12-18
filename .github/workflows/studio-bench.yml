@@ -86,4 +86,4 @@ jobs:
         run: |
           args=( run -t "$TASKS" -m "$MODELS" -a "$AGENTS" -e "$EFFORTS" --mcp "$MCP" -s "$STUDIOS" -k "$ATTEMPTS" -c "$COMPARE" )
           if [ "$DRY_RUN" = "true" ]; then args+=( --dry-run ); else args+=( --yes ); fi
-          node tools/harness-bench/cli.mjs "${args[@]}"
+          npm run bench -- "${args[@]}"

@@ -11,12 +11,11 @@ A trial has four variables: the **harness** (the agent, with or without the Word
 ## Setup
 
 ```sh
-npm install                       # from the repo root
-(cd tools/harness-bench && npm link)   # puts `studio-bench` on your PATH
-pip install modal && modal token new   # pick the wp-studio workspace
+npm install                              # from the repo root, once
+pip install modal && modal token new     # pick the wp-studio workspace
 ```
 
-After `npm link`, `studio-bench` works from any folder and always runs this checkout's code. Without it, use `npx studio-bench` from the repo.
+Everyone with the repo runs it from the repo root with `npm run bench`; anything after `--` goes to the tool. In the examples below, `studio-bench …` means `npm run bench -- …` (or `npx studio-bench …`). To type `studio-bench` from any folder, run `npm link` once in `tools/harness-bench`.
 
 Modal sign-in:
 
@@ -34,10 +33,10 @@ modal secret create studio-benchmark ANTHROPIC_API_KEY=… OPENAI_API_KEY=… GE
 ## Use
 
 ```sh
-studio-bench                  # the menu: plan a job, see results, add a task
-studio-bench run              # the picker
-studio-bench run -t cafe,restaurant -m opus -a studio,claude-code -c harness --dry-run
-studio-bench run -t cafe -m opus,sol,neon -a studio -c model -s trunk,v2.7.1 -k 3
+npm run bench                 # the menu: plan a job, see results, add a task
+npm run bench -- run          # the picker
+npm run bench -- run -t cafe,restaurant -m opus -a studio,claude-code -c harness --dry-run
+npm run bench -- run -t cafe -m opus,sol,neon -a studio -c model -s trunk,v2.7.1 -k 3
 ```
 
 The picker shows a running count of trials, the model and Modal cost, and the time, as you pick. It warns when the picks don't compare the chosen variable (for example Claude Code and Codex share no model). `--dry-run` prints the trials without starting anything.

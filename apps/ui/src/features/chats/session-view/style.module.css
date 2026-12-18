@@ -24,7 +24,7 @@
 	display: flex;
 	align-items: center;
 	gap: var( --band-group-gap );
-	padding-inline: var( --band-start-inset, var( --band-inset ) ) var( --band-inset );
+	padding-inline: var( --band-inset );
 	height: var( --band-height );
 	transition: padding var( --motion-duration-layout ) var( --motion-ease-layout );
 	font-size: var( --text-xxs );
@@ -141,16 +141,13 @@
 	background: linear-gradient( transparent, var( --chat ) var( --fade-height ) );
 }
 
-/* The conversation and the composer share one reading column. As the preview
-   opens or closes, it eases to its width beside the preview with the chat pane
-   instead of keeping its full width until the pane runs out of room. */
+/* The conversation and the composer share one reading column. */
 .column {
 	max-width: min(
 		var( --column-max-width ),
 		var( --content-column-width, 100cqi ) - 2 * var( --space-chat-gutter )
 	);
 	margin: 0 auto;
-	transition: max-width var( --content-column-motion, 0s ) var( --motion-ease-layout );
 }
 
 .composerColumn {

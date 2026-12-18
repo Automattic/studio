@@ -70,7 +70,6 @@ function lifecycle( siteName: string ) {
 
 const panelShown = () => screen.queryByRole( 'complementary', { name: 'Panel' } ) !== null;
 const frame = () => document.querySelector( 'iframe, webview' );
-const layoutMotion = () => document.querySelector( '[data-layout-moving]' );
 
 // jsdom's <webview> is a bare element; give it the guest id a loaded page reports.
 function loadWebview() {
@@ -226,7 +225,6 @@ describe( 'site lifecycle and preview', () => {
 			expect( panelShown() ).toBe( path === '/sites/one' );
 			fireEvent.load( frame()! );
 			await waitFor( assertLayout );
-			await waitFor( () => expect( layoutMotion() ).toBeNull() );
 			expect( history.location.pathname ).toBe( '/sites/one/new' );
 			expect( connector.createSession ).not.toHaveBeenCalled();
 		}
@@ -318,7 +316,6 @@ describe( 'site lifecycle and preview', () => {
 			await act( async () => stop.resolve() );
 			await screen.findByRole( 'button', { name: 'Start My site' } );
 			expect( panelShown() ).toBe( false );
-			expect( layoutMotion() ).toBeNull();
 			expect( composer ).toBeVisible();
 			expect( composerText( composer ) ).toBe( 'Keep this site draft' );
 			expect( screen.getByRole( 'combobox', { ...COMPOSER, hidden: true } ) ).toBe( composer );

@@ -8,7 +8,7 @@ import {
 	type StudioChatImage,
 } from '@studio/agent/protocol/chat-images';
 import { galleryId, gallerySourceId, replyImageId } from '@studio/agent/protocol/gallery-edit';
-import type { StudioAgentHost } from '@studio/agent/node';
+import { importChatMedia, type StudioAgentHost } from '@studio/agent/node';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 
 function format( bytes: Buffer ) {
@@ -64,7 +64,7 @@ export async function prepareGalleryEdit(
 				' (maximum 5 MB). The chat displays this automatically. Do not include temporary paths in your reply.',
 			'For questions, site changes or reference images, follow the normal workflow without writing an edited copy. If an image edit is not possible, explain why and leave the output absent.',
 		].join( '\n' ),
-		async finish( success: boolean ) {
+		async finish( success: boolean, sitePath?: string ) {
 			try {
 				if ( ! success ) return;
 				const file = await open(
@@ -111,6 +111,15 @@ export async function prepareGalleryEdit(
 						},
 					],
 				} );
+				if ( sitePath ) {
+					try {
+						const [ result ] = await importChatMedia( { host }, sitePath, [ { name, bytes } ] );
+						if ( ! result || 'error' in result || ! result.id || ! result.url )
+							return 'import-failed';
+					} catch {
+						return 'import-failed';
+					}
+				}
 			} finally {
 				await cleanup();
 			}

@@ -3,6 +3,7 @@
 // agent stay importable on their own, so those apps never load the runtime.
 import '@studio/agent/node/platform';
 
+export { importChatMedia } from '@studio/agent/core/chat-media';
 export { createAgent, type StudioAgent } from './agent';
 export type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/core/host';
 export type {

@@ -14,6 +14,7 @@ function fakeLive( files: Record< string, string > ) {
 			write: vi.fn( async ( file: string, content: string ) => {
 				files[ file ] = content;
 			} ),
+			remove: vi.fn(),
 			mkdir: vi.fn( async () => undefined ),
 			type: vi.fn( async () => 'file' as const ),
 			list: vi.fn( async () => [] ),

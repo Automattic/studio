@@ -60,7 +60,7 @@ export function useComposerAttachments(
 	const [ completion, setCompletion ] = useState< 'ready' | 'cancelled' | null >( null );
 	const nextAttachmentId = useRef( 0 );
 	const [ failures, setFailures ] = useState<
-		{ id: number; source: File | string; reason: string; kind: PendingAttachment[ 'kind' ] }[]
+		{ id: number; reason: string; kind: PendingAttachment[ 'kind' ] }[]
 	>( [] );
 	const order = useRef( new Map< string, number >() );
 
@@ -161,14 +161,10 @@ export function useComposerAttachments(
 	);
 
 	const attach = useCallback(
-		async (
-			sources: ( File | string )[],
-			reserved: ComposerAttachment[] = [],
-			retryId?: number
-		) => {
+		async ( sources: ( File | string )[], reserved: ComposerAttachment[] = [] ) => {
 			if ( ! sources.length ) return;
 			const queue = sources.map( ( source ) => {
-				const id = retryId ?? nextAttachmentId.current++;
+				const id = nextAttachmentId.current++;
 				const controller = new AbortController();
 				const finish = () =>
 					setPendingAttachments( ( pending ) => pending.filter( ( item ) => item.id !== id ) );
@@ -217,7 +213,7 @@ export function useComposerAttachments(
 						if ( retainFailures && failure !== messages.imageTooLarge ) {
 							setFailures( ( current ) => [
 								...current,
-								{ id: item.id, source, reason: failure, kind: item.kind },
+								{ id: item.id, reason: failure, kind: item.kind },
 							] );
 							continue;
 						}
@@ -277,12 +273,7 @@ export function useComposerAttachments(
 		error: failure?.reason ?? error?.message ?? null,
 		errorKind: failure?.kind ?? error?.kind,
 		dismissError,
-		retryAttachment: failure
-			? () => {
-					dismissError();
-					void attach( [ failure.source ], [], failure.id );
-			  }
-			: undefined,
+		hasFailedAttachment: !! failure,
 		setError,
 		attachments,
 		addFiles,

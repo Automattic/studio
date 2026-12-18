@@ -81,7 +81,7 @@ export function StartComposer( {
 								autoFocus={ ! submitted }
 								fallbackNotice={
 									notice && ! submitted
-										? { message: notice.message, action: loginAction }
+										? { message: notice.message, role: 'alert', action: loginAction }
 										: undefined
 								}
 								environment="live"

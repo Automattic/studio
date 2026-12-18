@@ -161,7 +161,7 @@ interface ComposerProps {
 	onThinkingChange?: ( thinking: ThinkingSetting ) => void;
 	// Why the chat can't send right now; a send attempt shakes it.
 	notice?: ComposerNotice;
-	fallbackNotice?: ComposerNotice;
+	fallbackNotice?: ComposerNotice & { role?: 'alert' | 'status' };
 	queue?: ReactNode;
 	resumeQueueAction?: ResumeQueueAction;
 	confirmationCommand?: ChatConfirmationCommand;
@@ -275,23 +275,25 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
 	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
-	const openAddCredits = () => openSettings( 'usage', undefined, 'add-credits' );
 	const lowCreditNotice = useLowCreditNotice(
-		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' ),
-		openAddCredits
+		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' )
 	);
-	const blockingComposerNotice: ComposerNotice | undefined =
-		blockingNotice ??
-		( isOutOfCredits
-			? {
-					tourReason: 'credits',
-					tourTitle: __( 'Out of credits' ),
-					tourDescription: __( 'Add AI credits to keep the conversation going.' ),
-					message: __( 'You’re out of WordPress.com AI credits.' ),
-					creditIndicator: 0,
-					action: { label: __( 'Add credits' ), onClick: openAddCredits },
-			  }
-			: undefined );
+	const blockingComposerNotice: ComposerNotice | undefined = draftEdit.editing
+		? undefined
+		: blockingNotice ??
+		  ( isOutOfCredits
+				? {
+						tourReason: 'credits',
+						tourTitle: __( 'Out of credits' ),
+						tourDescription: __( 'Add AI credits to keep the conversation going.' ),
+						message: __( 'You’re out of WordPress.com AI credits.' ),
+						creditIndicator: 0,
+						action: {
+							label: __( 'Add credits' ),
+							onClick: () => openSettings( 'usage', undefined, 'add-credits' ),
+						},
+				  }
+				: undefined );
 
 	// A chat on a live site doesn't work in a local site's folder.
 	const userSkills = useUserSkillCommands(
@@ -404,7 +406,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
-		retryAttachment,
+		hasFailedAttachment,
 		pendingAttachments,
 		attachmentStatus,
 		focusComposer,
@@ -418,8 +420,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef,
 	} );
 	const hasAttachments = attachments.length > 0;
-	const isAttachingFile = pendingAttachments.length > 0 || !! retryAttachment;
-	usePendingDraftAttachments( draftKey, isAttachingFile );
+	const isAttachingFile = pendingAttachments.length > 0;
+	usePendingDraftAttachments( draftKey, isAttachingFile || hasFailedAttachment );
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const account = aiSettings?.accounts[ sessionProvider ];
@@ -431,6 +433,28 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					findAiModel( model )?.model
 			  )?.supportsImages
 			: undefined;
+	const answerQuestion =
+		! draftEdit.editing &&
+		onAnswer &&
+		! reply &&
+		! hasAttachments &&
+		! resolveSkillFromPrompt( value )
+			? onAnswer
+			: undefined;
+	const imageNotice: ComposerNotice | undefined =
+		supportsImages === false &&
+		! ( answerQuestion && value.trim() ) &&
+		( attachments.some( ( item ) => item.kind === 'image' ) ||
+			stagedNotes.some( ( note ) => note.images.length ) )
+			? {
+					icon: ModelsIcon,
+					message: __( 'This model can’t read images.' ),
+					action:
+						showModelPicker && ! busy
+							? { label: __( 'Models' ), onClick: () => setModelOpen( true ) }
+							: undefined,
+			  }
+			: undefined;
 	const currentValidationError =
 		validationError?.value === value &&
 		validationError.model === model &&
@@ -438,28 +462,30 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		validationError.notes === stagedNotes
 			? validationError.notice
 			: null;
-	const alertNotice: ComposerNotice | undefined =
+	const removeFailedAttachment = () => {
+		dismissAttachmentError();
+		focusComposer();
+	};
+	const attachmentNotice: ComposerNotice | undefined = attachmentError
+		? {
+				message: attachmentError,
+				icon: attachmentErrorKind === 'image' ? FileImageIcon : PaperclipIcon,
+				onDismiss: removeFailedAttachment,
+		  }
+		: undefined;
+	const sendBlocked = !! blockingComposerNotice || hasFailedAttachment;
+	const blocker =
 		blockingComposerNotice ??
-		( attachmentError
-			? {
-					message: attachmentError,
-					icon: attachmentErrorKind === 'image' ? FileImageIcon : PaperclipIcon,
-					action: retryAttachment ? { label: __( 'Retry' ), onClick: retryAttachment } : undefined,
-					onDismiss: () => {
-						dismissAttachmentError();
-						focusComposer();
-					},
-			  }
-			: currentValidationError
-			? {
-					...currentValidationError,
-					onDismiss: () => {
-						setValidationError( null );
-						focusComposer();
-					},
-			  }
-			: undefined );
+		( hasFailedAttachment ? attachmentNotice : currentValidationError ?? imageNotice );
+	const alertNotice =
+		blocker ??
+		attachmentNotice ??
+		( fallbackNotice?.role === 'alert' ? fallbackNotice : undefined );
 	const notice = alertNotice ?? lowCreditNotice ?? fallbackNotice;
+	const errorMessage = alertNotice?.message;
+	useEffect( () => {
+		if ( errorMessage ) shake();
+	}, [ errorMessage, shake ] );
 
 	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
 	// New chat reads it, and a click can land before React runs plain effects.
@@ -531,14 +557,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		}
 	}, [ autoFocus, sessionId ] );
 
-	const answerQuestion =
-		! draftEdit.editing &&
-		onAnswer &&
-		! reply &&
-		! hasAttachments &&
-		! resolveSkillFromPrompt( value )
-			? onAnswer
-			: undefined;
 	const hasContent =
 		value.trim().length > 0 ||
 		hasAttachments ||
@@ -563,7 +581,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			) {
 				return;
 			}
-			if ( ! draftEdit.editing && ( blockingNotice || isOutOfCredits ) ) {
+			if ( sendBlocked ) {
 				shake();
 				return;
 			}
@@ -576,18 +594,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			try {
 				submission = composerSubmission( trimmed, attachments, sentNotes );
 				if ( submission.options.images?.length && supportsImages === false ) {
-					setValidationError( {
-						notice: {
-							icon: ModelsIcon,
-							message: __(
-								'Choose a model that supports images before sending these attachments.'
-							),
-						},
-						value,
-						model,
-						attachments,
-						notes: stagedNotes,
-					} );
+					shake();
 					return;
 				}
 				if ( draftEdit.editing ) {
@@ -596,6 +603,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					return;
 				}
 			} catch ( error ) {
+				shake();
 				setValidationError( {
 					notice: { message: ( error as Error ).message, icon: PaperclipIcon },
 					value,
@@ -630,7 +638,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				setValue( ( current ) => current || value );
 				restoreAttachments( ( current ) => [ ...attachments, ...current ] );
 				setReply( ( current ) => current ?? reply );
-				shake();
 				return;
 			} finally {
 				setSending( false );
@@ -649,8 +656,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			savingConfirmations,
 			isAttachingFile,
 			attachments,
-			blockingNotice,
-			isOutOfCredits,
+			sendBlocked,
 			shake,
 			answerQuestion,
 			onSend,
@@ -691,6 +697,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef.current?.focus();
 	}, [] );
 
+	const showRunButton = ( busy && ! hasContent ) || ( resumeQueueAction && ! sending );
 	const canSend = hasContent && ! sending && ! savingConfirmations && ! isAttachingFile;
 	const steerFirst = canSteerDraft && followUpBehavior === 'steer';
 	const sendFromEvent = ( event: KeyboardEvent | MouseEvent ) => {
@@ -721,7 +728,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		setOpen( open );
 	};
 	const canUseInline =
-		! isField && ! reply && ! shownAttachments.length && ! isAttachingFile && ! draftEdit.editing;
+		! isField &&
+		! reply &&
+		! shownAttachments.length &&
+		! isAttachingFile &&
+		! hasFailedAttachment &&
+		! draftEdit.editing;
 	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
 
 	return (
@@ -758,7 +770,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				{ notice || queue ? (
 					<NoticeTab
 						notice={ notice }
-						role={ alertNotice || ! notice?.onDismiss ? 'alert' : 'status' }
+						blocking={ !! blocker }
+						role={ alertNotice ? 'alert' : 'status' }
 						feedback={ submitFeedback }
 						hidden={ trayOpen }
 						tour={ ! isField && !! alertNotice }
@@ -998,24 +1011,29 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									{ __( 'Save' ) }
 								</Button>
 							</>
-						) : isField ? null : ! hasContent && ( busy || ( resumeQueueAction && ! sending ) ) ? (
-							<RunButton
-								isInterrupting={ isInterrupting }
-								onStop={ () => void onInterrupt() }
-								resumeQueueAction={ resumeQueueAction }
-							/>
-						) : (
-							<SendButton
-								label={ sendLabel }
-								steerFirst={ steerFirst }
-								tooltipLabel={
-									steerFirst ? __( 'Steer' ) : queueMessage ? __( 'Queue' ) : undefined
-								}
-								canSend={ canSend }
-								steeringAvailable={ canSteerDraft }
-								feedback={ submitFeedback }
-								onSend={ sendFromEvent }
-							/>
+						) : isField ? null : (
+							<>
+								{ showRunButton && (
+									<RunButton
+										isInterrupting={ isInterrupting }
+										onStop={ () => void onInterrupt() }
+										resumeQueueAction={ resumeQueueAction }
+										secondary={ hasContent }
+									/>
+								) }
+								{ ( ! showRunButton || hasContent ) && (
+									<SendButton
+										label={ sendLabel }
+										steerFirst={ steerFirst }
+										tooltipLabel={
+											steerFirst ? __( 'Steer' ) : queueMessage ? __( 'Queue' ) : undefined
+										}
+										canSend={ canSend }
+										steeringAvailable={ canSteerDraft }
+										onSend={ sendFromEvent }
+									/>
+								) }
+							</>
 						) }
 					</div>
 				</InputGroup>

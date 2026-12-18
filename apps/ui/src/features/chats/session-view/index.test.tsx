@@ -173,19 +173,19 @@ describe( 'SessionView entitlement', () => {
 		renderApp( { connector, path: PATH } );
 
 		const alert = await screen.findByRole( 'alert' );
-		expect( alert ).toHaveTextContent( 'You are offline. Reconnect to send a message.' );
+		expect( alert ).toHaveTextContent( 'You’re offline.' );
 		await composer();
 		await sleep( 50 );
 		expect( connector.getStudioAssistantQuota ).toHaveBeenCalledOnce();
 
-		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Refresh' } ) );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Retry' } ) );
 		await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalledTimes( 2 ) );
 	} );
 
 	it.each( [
 		{
 			error: STUDIO_ASSISTANT_QUOTA_OFFLINE,
-			notice: 'You are offline. Reconnect to send a message.',
+			notice: 'You’re offline.',
 		},
 		{ error: 'Unauthorized', notice: 'AI usage is currently unavailable.' },
 	] )(

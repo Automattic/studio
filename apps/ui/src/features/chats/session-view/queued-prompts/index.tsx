@@ -19,10 +19,8 @@ import {
 	TriangleAlertIcon,
 } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { PauseIcon } from 'lucide-react';
 import { clsx } from 'clsx';
 import { AnnotationInlineThumbnails } from '@/features/annotations';
-import { NoticeTabRow } from '@/features/composer';
 import styles from './style.module.css';
 import type { QueuedPrompt, QueuePauseReason } from '@/data/agent-runs/use-agent-run';
 
@@ -38,8 +36,6 @@ interface QueuedPromptsProps {
 	onEdit: ( prompt: QueuedPrompt ) => void;
 	onReorder: ( ids: string[] ) => void;
 	onSend: ( prompt: QueuedPrompt ) => void;
-	// Present while the queue is paused and the agent is free to take it.
-	onResume?: () => void;
 }
 
 function getQueuedPromptLabel( item: QueuedPrompt ) {
@@ -73,7 +69,6 @@ export function QueuedPrompts( {
 	onEdit,
 	onReorder,
 	onSend,
-	onResume,
 }: QueuedPromptsProps ) {
 	if ( ! prompts.length ) return null;
 
@@ -81,6 +76,7 @@ export function QueuedPrompts( {
 	return (
 		<section className={ styles.root } aria-label={ __( 'Queued messages' ) }>
 			<VisuallyHidden role="status">
+				{ pauseReason && __( 'Queue paused.' ) }{ ' ' }
 				{ sprintf(
 					_n( '%d queued message', '%d queued messages', prompts.length ),
 					prompts.length
@@ -217,17 +213,6 @@ export function QueuedPrompts( {
 					} }
 				/>
 			</div>
-			{ onResume && (
-				<NoticeTabRow
-					role="status"
-					icon={ PauseIcon }
-					message={ __( 'Queue paused.' ) }
-					action={ {
-						label: pauseReason === 'error' ? __( 'Retry' ) : __( 'Resume' ),
-						onClick: onResume,
-					} }
-				/>
-			) }
 		</section>
 	);
 }

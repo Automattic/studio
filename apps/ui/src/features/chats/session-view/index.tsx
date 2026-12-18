@@ -702,10 +702,16 @@ function SessionViewContent( {
 					<div className={ styles.scrollToLatestWrap }>
 						<IconButton
 							className={ styles.scrollToLatestButton }
-							icon={ isRunning ? <Spinner aria-hidden="true" /> : <ArrowDownIcon /> }
+							icon={
+								<>
+									<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
+									<ArrowDownIcon className={ styles.jumpArrow } />
+								</>
+							}
 							label={ __( 'Jump to latest' ) }
 							variant="neutral"
 							shape="round"
+							data-running={ isRunning || undefined }
 							data-visible={ isScrolledAway || undefined }
 							inert={ ! isScrolledAway }
 							onClick={ scrollToLatest }

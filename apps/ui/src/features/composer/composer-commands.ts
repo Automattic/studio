@@ -15,7 +15,7 @@ import {
 	UnlockIcon,
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-
+import { LayoutDashboardIcon } from 'lucide-react';
 import type { SkillSlashCommand } from '@studio/agent/protocol/slash-commands';
 import type { ChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import type { Command, CommandGroup } from '@studio/ds';
@@ -31,6 +31,7 @@ const SKILL_ICONS = new Map(
 		'need-for-speed': UsageGaugeIcon,
 		'rank-me-up': TrendingUpIcon,
 		liberate: UnlockIcon,
+		'curate-admin': LayoutDashboardIcon,
 		'create-skill': SkillsIcon,
 		feedback: MessageSquareTextIcon,
 	} )

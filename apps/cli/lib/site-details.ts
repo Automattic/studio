@@ -1,3 +1,4 @@
+import { getStaffAdminLogin } from '@studio/common/lib/curate-admin';
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { isPhpMyAdminSupported } from 'cli/lib/native-php/phpmyadmin';
@@ -20,6 +21,7 @@ export function getSiteDetails( {
 		operation: getLiveSiteOperation( site ),
 		url: getSiteUrl( site ),
 		emailPath: getSiteEmailDirectory( site.id ),
+		staffAdmin: getStaffAdminLogin( site.path ),
 		phpMyAdminSupported: isPhpMyAdminSupported( site ),
 	};
 }

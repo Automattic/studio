@@ -30,6 +30,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { getSharedBrowser, validateBlocks } from '@studio/agent/node';
 import { readConfig } from '@studio/common/lib/config/store';
+import { getCurateAdminManifestPath } from '@studio/common/lib/curate-admin';
 import { STUDIO_LOADER_MU_PLUGIN_FILENAME } from '@studio/common/lib/mu-plugins';
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import {
@@ -322,6 +323,41 @@ function imageFormat( file: string ): string | null {
 		return `jpeg:${ path.basename( file ) }`;
 	if ( head.toString( 'hex' ) === '89504e47' ) return `png:${ path.basename( file ) }`;
 	return `unknown:${ path.basename( file ) }`;
+}
+
+// What a curated admin left on the site, for the `curate-admin` skill's cases.
+async function captureCurateAdmin( sitePath: string, url: string ) {
+	const file = getCurateAdminManifestPath( sitePath );
+	if ( ! existsSync( file ) ) {
+		return null;
+	}
+
+	const manifest = JSON.parse( readFileSync( file, 'utf8' ) );
+	const capabilities = manifest.role
+		? JSON.parse(
+				await wp( sitePath, [
+					'eval',
+					`echo wp_json_encode( get_role( '${ manifest.role.slug }' )->capabilities ?? null );`,
+				] )
+		  )
+		: null;
+
+	const previews: Record< string, string > = {};
+	for ( const { previewPath } of [
+		...( manifest.postTypes ?? [] ),
+		...( manifest.settings ?? [] ),
+	] ) {
+		if ( previewPath ) {
+			previews[ previewPath ] = await ( await fetch( `${ url }${ previewPath }` ) ).text();
+		}
+	}
+
+	return {
+		manifest,
+		capabilities,
+		previews,
+		users: ( await wp( sitePath, [ 'user', 'list', '--field=user_login' ] ) ).trim().split( '\n' ),
+	};
 }
 
 async function renderHome( url: string ) {
@@ -960,6 +996,7 @@ async function captureSiteOutcome(
 		}
 		const designPath = path.join( sitePath, 'DESIGN.md' );
 		outcome.designMd = existsSync( designPath ) ? readFileSync( designPath, 'utf8' ) : null;
+		outcome.curateAdmin = await captureCurateAdmin( sitePath, url );
 
 		const home = {
 			...( await renderHome( url ) ),

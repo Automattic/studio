@@ -68,6 +68,7 @@ export function getSiteCommands( {
 		terminal: [ __( 'Shell' ), __( 'Command line' ) ],
 		phpmyadmin: [ __( 'Database' ), 'phpMyAdmin', 'SQL', 'MySQL' ],
 		'wp-admin': [ __( 'Dashboard' ), 'wp-admin' ],
+		'staff-admin': [ __( 'Staff admin' ), 'client', 'wp-admin' ],
 	};
 
 	return [
@@ -126,6 +127,19 @@ export function getSiteCommands( {
 						keywords: keywords[ 'wp-admin' ],
 						run: actions.openAdmin,
 					},
+					...( site.staffAdmin
+						? [
+								{
+									id: 'staff-admin',
+									group: 'go-to' as const,
+									label: __( 'Open Staff admin' ),
+									icon: getSiteTool( 'staff' ).Icon,
+									description,
+									keywords: keywords[ 'staff-admin' ],
+									run: actions.openStaffAdmin,
+								},
+						  ]
+						: [] ),
 					...( site.phpMyAdminSupported !== false
 						? [
 								{

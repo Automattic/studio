@@ -17,6 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import { createBrowserAgent, type BrowserAgentTurnConfig } from '@studio/agent/browser';
+import { EXPORT_SQL, IMPORT_SQL } from '@studio/providers/mysql-backup';
 import { getProviderServices } from '@studio/providers/services';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -156,6 +157,29 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		expect( await sync( 'push', 'plugins' ) ).toMatchObject( { code: 0 } );
 		expect( onServer( 'ls /var/www/html/wp-content/plugins' ) ).toContain( 'local-only' );
 		expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
+	} );
+
+	it( 'preserves timestamps across time zones with the PHP backup fallback', TEST, async () => {
+		const script = `global $wpdb;
+$wpdb->query( "SET time_zone='-05:00'" );
+$wpdb->query( 'CREATE TEMPORARY TABLE studio_events (created_at TIMESTAMP, local_time DATETIME)' );
+$wpdb->query( "INSERT INTO studio_events VALUES ('2025-01-02 07:00:00', '2025-01-02 07:00:00')" );
+$backup = tempnam( sys_get_temp_dir(), 'studio-' );
+putenv( "STUDIO_FILE=$backup" );
+putenv( 'STUDIO_TABLES=studio_events' );
+${ EXPORT_SQL }
+echo $wpdb->get_var( 'SELECT @@time_zone' ), PHP_EOL;
+$wpdb->query( 'DROP TEMPORARY TABLE studio_events' );
+$wpdb->query( "SET time_zone='+05:30'" );
+${ IMPORT_SQL }
+unlink( $backup );
+echo $wpdb->get_var( 'SELECT @@time_zone' ), PHP_EOL;
+echo $wpdb->get_var( "SELECT CONCAT(created_at, ' ', local_time) FROM studio_events" );`;
+		const result = await runCli( [ 'wp', '--remote-site', REMOTE_SITE, 'eval', script ], env );
+		expect( result.code ).toBe( 0 );
+		expect( result.stdout.trim() ).toBe(
+			'-05:00\n+05:30\n2025-01-02 17:30:00 2025-01-02 07:00:00'
+		);
 	} );
 
 	it( 'runs WP-CLI on the connected server, named by its address or URL', TEST, async () => {

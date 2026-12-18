@@ -3,7 +3,6 @@ import { ConfigTooNewError, readConfig } from '@studio/common/lib/config/store';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
 import { ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, sprintf } from '@wordpress/i18n';
-import semver from 'semver';
 import yargs from 'yargs';
 import { registerCommand as registerExportStaticCommand } from 'cli/commands/export-static.command';
 import { registerCommand as registerExportCommand } from 'cli/commands/export.command';
@@ -43,19 +42,6 @@ export async function main() {
 	await setupUpdateNotifier( version );
 
 	const yargsLocale = await loadTranslations();
-
-	if ( semver.lt( process.version, __MINIMUM_NODE_VERSION__ ) ) {
-		console.error(
-			sprintf(
-				__(
-					'Studio CLI requires Node.js %s or newer. You are running %s.\nUpgrade Node.js and run this command again.\nDownload: https://nodejs.org/en/download'
-				),
-				__MINIMUM_NODE_VERSION__,
-				process.version
-			)
-		);
-		process.exit( 1 );
-	}
 
 	// Brings the config file up to date, and stops a CLI older than the file before it reads it.
 	try {

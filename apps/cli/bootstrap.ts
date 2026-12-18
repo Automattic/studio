@@ -1,11 +1,22 @@
 import { mkdirSync } from 'node:fs';
 import module from 'node:module';
 import path from 'node:path';
+import semver from 'semver';
 import { hideDirectoryOnWindows } from '@studio/common/lib/hide-dir-windows';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { reportCommandFailure, setupErrorReporting } from './lib/error-reporting';
 
 async function bootstrap() {
+	// The CLI's chunks can use syntax an older Node.js can't parse, so check before loading them.
+	// Translations load with those chunks, so this message stays in English.
+	if ( semver.lt( process.version, __MINIMUM_NODE_VERSION__ ) ) {
+		console.error(
+			`WordPress Studio CLI requires Node.js ${ __MINIMUM_NODE_VERSION__ } or newer. You are running ${ process.version }.\nUpgrade Node.js and run this command again.\nDownload: https://nodejs.org/en/download`
+		);
+		process.exit( 1 );
+		return;
+	}
+
 	if ( module.enableCompileCache && ! process.env.NODE_DISABLE_COMPILE_CACHE ) {
 		try {
 			const directory = getConfigDirectory();

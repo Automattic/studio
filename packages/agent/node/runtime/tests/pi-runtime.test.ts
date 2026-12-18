@@ -16,6 +16,7 @@ const mocks = vi.hoisted( () => ( {
 	customMessages: [] as Array< { message: unknown; options: unknown } >,
 	onCustomMessage: null as ( () => void ) | null,
 	onPrompt: null as ( () => Promise< void > ) | null,
+	readToolRoots: [] as string[],
 	studioRoot: '/tmp/studio-ai-pi-runtime',
 	configRoot: '/tmp/studio-ai-pi-runtime-config',
 } ) );
@@ -32,7 +33,10 @@ vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
 	return {
 		...actual,
 		createAgentSession: mocks.createAgentSession,
-		createReadTool: () => stub( 'Read' ),
+		createReadTool: ( root: string ) => {
+			mocks.readToolRoots.push( root );
+			return stub( 'Read' );
+		},
 		createWriteTool: () => stub( 'Write' ),
 		createEditTool: () => stub( 'Edit' ),
 		createBashTool: () => stub( 'Bash' ),
@@ -263,6 +267,7 @@ describe( 'pi runtime', () => {
 		vi.unstubAllEnvs();
 		vi.stubEnv( 'WPCOM_AI_PROXY_BASE_URL', 'https://proxy.example.com' );
 		mocks.createdSessions.length = 0;
+		mocks.readToolRoots = [];
 		mocks.nextEvents = null;
 		mocks.continueEvents = [];
 		mocks.customMessages = [];
@@ -652,6 +657,14 @@ describe( 'pi runtime', () => {
 			expect( ends.map( ( event ) => event.willRetry ) ).toEqual( [ true, false ] );
 			expect( ends[ 1 ].messages[ 0 ] ).toMatchObject( { stopReason: 'aborted' } );
 		} );
+	} );
+
+	it( 'resolves file paths from the local site’s folder, or the sites folder without one', async () => {
+		const activeSite = { name: 'My Site', path: '/sites/my-site', running: true };
+		await runRuntime( { prompt: 'hi', model: 'fast', session: newSession(), activeSite } );
+		await runRuntime( { prompt: 'hi', model: 'fast', session: newSession(), activeSite: null } );
+
+		expect( mocks.readToolRoots ).toEqual( [ '/sites/my-site', mocks.studioRoot ] );
 	} );
 
 	it( 'states the active site before a turn only when it changed', async () => {

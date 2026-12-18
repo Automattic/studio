@@ -624,7 +624,7 @@ it( 'does not offer a disclosure for a question with no work details', () => {
 	expect( screen.getByText( 'Blue', { exact: true } ) ).toBeVisible();
 } );
 
-it( 'shows image attachments as static thumbnails', () => {
+it( 'opens saved image attachments as one gallery', () => {
 	const entry = promptEntry( 'Two views' );
 	const attachments = [ 'desktop.png', 'mobile.png' ].map( ( name ) => ( {
 		kind: 'image',
@@ -639,11 +639,14 @@ it( 'shows image attachments as static thumbnails', () => {
 			} as unknown as SessionEntry,
 		] )
 	);
+	const stack = screen.getByRole( 'button', { name: 'Open gallery of 2 images' } );
 	for ( const { name } of attachments ) {
-		const thumbnail = screen.getByRole( 'img', { name } );
-		expect( thumbnail ).toBeVisible();
-		expect( thumbnail.tabIndex ).toBe( 0 );
-		expect( thumbnail.closest( 'button' ) ).toBeNull();
+		expect( within( stack ).getByRole( 'img', { name } ) ).toBeVisible();
+	}
+	fireEvent.click( stack );
+	const gallery = within( screen.getByRole( 'dialog', { name: 'Image gallery' } ) );
+	for ( const { name } of attachments ) {
+		expect( gallery.getByRole( 'img', { name } ) ).toHaveAttribute( 'data-save-image', name );
 	}
 } );
 

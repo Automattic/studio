@@ -42,7 +42,7 @@ export function useAppCommands( siteId?: string ) {
 	useEffect( () => {
 		if ( ! pendingSidebarToggle || hasOpenDialog ) return;
 		setPendingSidebarToggle( false );
-		toggleSidebar();
+		toggleSidebar?.();
 	}, [ pendingSidebarToggle, hasOpenDialog, toggleSidebar ] );
 	const colorScheme = useColorScheme();
 	const savePreferences = useSaveUserPreferences();
@@ -78,7 +78,7 @@ export function useAppCommands( siteId?: string ) {
 			savePreferences.mutate( preferences, {
 				onError: () => toast.error( __( 'Couldn’t save your settings' ) ),
 			} ),
-		toggleSidebar: () => setPendingSidebarToggle( true ),
+		toggleSidebar: toggleSidebar && ( () => setPendingSidebarToggle( true ) ),
 		openFeedback,
 		collapseAll,
 	} );

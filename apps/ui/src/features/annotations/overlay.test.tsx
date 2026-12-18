@@ -60,24 +60,34 @@ const image = ( id: string ): ComposerImageAttachment => ( {
 describe( 'AnnotationOverlay', () => {
 	describe.each( [ 'click', 'Enter' ] )( '%s', ( action ) => {
 		it.each( [
-			{ batchAnnotations: true, ctrlKey: false, send: false },
-			{ batchAnnotations: true, ctrlKey: true, send: true },
-			{ batchAnnotations: false, ctrlKey: false, send: true },
-			{ batchAnnotations: false, ctrlKey: true, send: false },
+			{ batchAnnotations: true, ctrlKey: false, directSendOnly: false, send: false },
+			{ batchAnnotations: true, ctrlKey: true, directSendOnly: false, send: true },
+			{ batchAnnotations: false, ctrlKey: false, directSendOnly: false, send: true },
+			{ batchAnnotations: false, ctrlKey: true, directSendOnly: false, send: false },
+			{ batchAnnotations: true, ctrlKey: false, directSendOnly: true, send: true },
+			{ batchAnnotations: true, ctrlKey: true, directSendOnly: true, send: true },
+			{ batchAnnotations: false, ctrlKey: false, directSendOnly: true, send: true },
+			{ batchAnnotations: false, ctrlKey: true, directSendOnly: true, send: true },
 		] )(
-			'submits the note with batching $batchAnnotations and Ctrl $ctrlKey',
-			async ( { batchAnnotations, ctrlKey, send } ) => {
+			'submits with batching $batchAnnotations, Ctrl $ctrlKey and direct only $directSendOnly',
+			async ( { batchAnnotations, ctrlKey, send, directSendOnly } ) => {
 				const onSend = vi.fn();
 				const connector = createFakeConnector( { preferences: { batchAnnotations } } );
 				renderWithProviders(
-					<AnnotationOverlay siteId={ SITE } anchor={ { left: 20, top: 20 } } onSend={ onSend } />,
+					<AnnotationOverlay
+						directSendOnly={ directSendOnly }
+						siteId={ SITE }
+						anchor={ { left: 20, top: 20 } }
+						onSend={ onSend }
+					/>,
 					{ connector }
 				);
 				annotate();
 				pick();
 				const editor = within( await screen.findByRole( 'group', { name: 'Annotation' } ) );
 				const submit = await editor.findByRole( 'button', {
-					name: batchAnnotations ? 'Add annotation to batch' : 'Send annotation',
+					name:
+						! directSendOnly && batchAnnotations ? 'Add annotation to batch' : 'Send annotation',
 				} );
 				expect( editor.getAllByRole( 'button' ) ).toEqual( [ submit ] );
 				expect( submit ).toBeDisabled();
@@ -94,6 +104,12 @@ describe( 'AnnotationOverlay', () => {
 					fireEvent.keyDown( input, { key: 'Enter', ctrlKey } );
 				}
 				expect( screen.queryByRole( 'group', { name: 'Annotation' } ) ).not.toBeInTheDocument();
+				if ( directSendOnly ) {
+					expect( ( await connector.getUserPreferences() ).batchAnnotations ).toBe(
+						batchAnnotations
+					);
+					expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBeFalsy();
+				}
 				if ( send ) {
 					expect( onSend ).toHaveBeenCalledExactlyOnceWith( [ noteId ] );
 				} else {
@@ -439,6 +455,56 @@ describe( 'AnnotationOverlay', () => {
 			expect( screen.getByText( 'Drop to attach' ) ).toBeInTheDocument();
 			fireEvent.dragEnd( window );
 			expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'reserves one slot for the original when pasting photo references', async () => {
+			const images = editNote();
+			renderWithProviders(
+				<AnnotationOverlay
+					siteId={ SITE }
+					anchor={ { left: 10, top: 10 } }
+					directSendOnly
+					reservedImage={ image( 'original' ) }
+					onSend={ vi.fn() }
+				/>
+			);
+			await screen.findByRole( 'textbox', { name: 'Describe the change' } );
+			paste(
+				[ 'one', 'two', 'three', 'four' ].map(
+					( name ) => new File( [ name ], name + '.png', { type: 'image/png' } )
+				)
+			);
+			await waitFor( () =>
+				expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'You can attach up to 4 images' )
+			);
+			expect( images().map( ( item ) => item.name ) ).toEqual( [
+				'one.png',
+				'two.png',
+				'three.png',
+			] );
+		} );
+
+		it( 'keeps the photo note editable and blocks both send shortcuts for a text-only model', async () => {
+			const onSend = vi.fn();
+			editNote();
+			renderWithProviders(
+				<AnnotationOverlay
+					siteId={ SITE }
+					anchor={ { left: 10, top: 10 } }
+					directSendOnly
+					sendDisabled
+					onSend={ onSend }
+				/>
+			);
+			const input = await screen.findByRole( 'textbox', { name: 'Describe the change' } );
+			fireEvent.change( input, { target: { value: 'Crop this' } } );
+			const send = screen.getByRole( 'button', { name: 'Send annotation' } );
+			expect( send ).toBeDisabled();
+			fireEvent.keyDown( input, { key: 'Enter' } );
+			fireEvent.keyDown( input, { key: 'Enter', ctrlKey: true } );
+			expect( onSend ).not.toHaveBeenCalled();
+			expect( input ).toHaveValue( 'Crop this' );
+			expect( input ).toBeEnabled();
 		} );
 
 		it( 'counts the other notes’ images against the message’s image limit', async () => {

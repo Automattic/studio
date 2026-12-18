@@ -1,11 +1,11 @@
+import { artifactRows } from './image-gallery/rows';
+import { galleryHistory, GalleryHistoryContext } from './image-gallery/versions';
+import { galleryId, imageReplyContent } from '@/data/image-reply';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { BranchMarker } from './branch-marker';
 import {
-	getLocalMediaPath,
-	getMediaAltText,
 	getNewChatOffer,
-	getSafeMediaUrl,
 	isAdminLinkWidget,
 	type NewChatOffer,
 	type StudioChatArtifactWidgetDraft,
@@ -29,7 +29,7 @@ import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import { ImageGallery, type GalleryImage } from './image-gallery';
+import { ImageGallery } from './image-gallery';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
@@ -57,7 +57,7 @@ import type { TranscriptItem } from '@/features/chats/session-view/conversation/
 // Three 28px actions and their gap fit beside an 81.66% bubble at this width.
 const INLINE_ACTIONS_MIN_WIDTH = 504;
 
-type MessageReply = ( entryId: string, text: string ) => void;
+type MessageReply = ( entryId: string, text: string, imageId?: string ) => void;
 const ChatArtifact = memo( function ChatArtifact( {
 	widgets,
 	artifactId,
@@ -67,31 +67,19 @@ const ChatArtifact = memo( function ChatArtifact( {
 	artifactId: string;
 	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
-	const rows: ReactNode[] = [];
-	let images: GalleryImage[] = [];
-	function flush( index: number ) {
-		if ( ! images.length ) return;
-		const sourceId = artifactId + '-' + ( index - images.length );
-		rows.push( <ImageGallery key={ sourceId } sourceId={ sourceId } images={ images } /> );
-		images = [];
-	}
-	widgets.forEach( ( widget, index ) => {
-		const offer = getNewChatOffer( widget );
-		if ( offer ) {
-			flush( index );
-			rows.push( <NewChatOfferCard key={ index } offer={ offer } onStart={ onStartChat } /> );
-		} else if ( isAdminLinkWidget( widget ) ) {
-			flush( index );
-			rows.push( <AdminLinkArtifact key={ index } widget={ widget } /> );
-		} else {
-			images.push( {
-				image: getLocalMediaPath( widget ),
-				src: getSafeMediaUrl( widget ),
-				label: getMediaAltText( widget, __( 'Image' ) ),
-			} );
+	const rows = artifactRows( widgets ).map( ( row ) => {
+		if ( 'images' in row ) {
+			const sourceId = galleryId( artifactId, row.index );
+			return <ImageGallery key={ sourceId } sourceId={ sourceId } images={ row.images } />;
 		}
+		const offer = getNewChatOffer( row.item );
+		if ( offer ) {
+			return <NewChatOfferCard key={ row.index } offer={ offer } onStart={ onStartChat } />;
+		}
+		return (
+			isAdminLinkWidget( row.item ) && <AdminLinkArtifact key={ row.index } widget={ row.item } />
+		);
 	} );
-	flush( widgets.length );
 	return <div className={ styles.mediaArtifacts }>{ rows }</div>;
 } );
 
@@ -170,7 +158,8 @@ function useTranscriptItems( entries: SessionEntry[], running: boolean, startedA
 				: baseItems,
 		[ baseEntries.length, baseItems, startedAt, streaming ]
 	);
-	return { items, baseEntries };
+	const history = useMemo( () => galleryHistory( baseItems ), [ baseItems ] );
+	return { items, baseEntries, history };
 }
 
 function getFinalReplyKey( item: TranscriptItem | undefined ) {
@@ -246,6 +235,13 @@ function SubmittedMessage( {
 	onOpenChat?: ( sessionId: string ) => void;
 	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
 } ) {
+	const { attachments, source, previews } = imageReplyContent( {
+		text: message.prompt,
+		source: 'prompt',
+		reply: message.reply,
+		visualAnnotations: message.visualAnnotations,
+		attachments: buildChatAttachmentSummaries( message.images ?? [], message.files ?? [] ),
+	} );
 	return (
 		<UserTurn
 			onOpenChat={ onOpenChat }
@@ -259,7 +255,8 @@ function SubmittedMessage( {
 					.join( '\n' ) ||
 				''
 			}
-			attachments={ buildChatAttachmentSummaries( message.images ?? [], message.files ?? [] ) }
+			attachments={ attachments }
+			replyPreview={ previews?.values().next().value ?? source }
 			reply={ message.reply }
 			onOpenReply={ onOpenReply }
 		/>
@@ -345,7 +342,7 @@ export const Conversation = memo( function Conversation( {
 		return () => observer.disconnect();
 	}, [] );
 	const entries = data.entries;
-	const { items, baseEntries } = useTranscriptItems( entries, isRunning, startedAt );
+	const { items, baseEntries, history } = useTranscriptItems( entries, isRunning, startedAt );
 	const submitted = sendingPrompt ? getSubmittedInputIds( entries ) : undefined;
 	const today = useToday();
 	const locale = useUserLocale();
@@ -402,6 +399,7 @@ export const Conversation = memo( function Conversation( {
 								key={ item.key }
 								text={ item.text }
 								attachments={ item.attachments }
+								replyPreview={ item.replyPreview }
 								annotation={ item.annotation }
 								checkpointError={ item.checkpointError }
 								{ ...joined }
@@ -564,38 +562,44 @@ export const Conversation = memo( function Conversation( {
 		}
 	}
 	return (
-		<div ref={ measureConversation } className={ styles.root } data-session-id={ data.summary.id }>
-			{ groups.map( ( group ) => (
-				<Fragment key={ group.items[ 0 ].key }>
-					{ group.separatorAt !== undefined && (
-						<ChatTimestamp timestamp={ group.separatorAt } today={ today } locale={ locale } />
-					) }
-					<div
-						className={ group.sender === 'marker' ? styles.divider : styles.speakerGroup }
-						data-speaker={ group.sender }
-					>
-						{ renderItems( group.items, getLastMessageKey( group.items ) ) }
-					</div>
-				</Fragment>
-			) ) }
-			{ showSendingPrompt ? (
-				<SendingPrompt
-					onOpenChat={ onOpenChat }
-					sendingPrompt={ sendingPrompt }
-					onOpenReply={ onOpenReply }
-				/>
-			) : null }
-			{ pendingSteers?.map( ( item ) =>
-				submittedSteers?.has( item.id ) ? null : (
+		<GalleryHistoryContext.Provider value={ history }>
+			<div
+				ref={ measureConversation }
+				className={ styles.root }
+				data-session-id={ data.summary.id }
+			>
+				{ groups.map( ( group ) => (
+					<Fragment key={ group.items[ 0 ].key }>
+						{ group.separatorAt !== undefined && (
+							<ChatTimestamp timestamp={ group.separatorAt } today={ today } locale={ locale } />
+						) }
+						<div
+							className={ group.sender === 'marker' ? styles.divider : styles.speakerGroup }
+							data-speaker={ group.sender }
+						>
+							{ renderItems( group.items, getLastMessageKey( group.items ) ) }
+						</div>
+					</Fragment>
+				) ) }
+				{ showSendingPrompt ? (
 					<SendingPrompt
 						onOpenChat={ onOpenChat }
-						key={ item.id }
-						sendingPrompt={ item }
+						sendingPrompt={ sendingPrompt }
 						onOpenReply={ onOpenReply }
 					/>
-				)
-			) }
-		</div>
+				) : null }
+				{ pendingSteers?.map( ( item ) =>
+					submittedSteers?.has( item.id ) ? null : (
+						<SendingPrompt
+							onOpenChat={ onOpenChat }
+							key={ item.id }
+							sendingPrompt={ item }
+							onOpenReply={ onOpenReply }
+						/>
+					)
+				) }
+			</div>
+		</GalleryHistoryContext.Provider>
 	);
 } );
 

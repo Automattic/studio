@@ -9,6 +9,11 @@ import {
 	type Ref,
 } from 'react';
 import { ActiveChatShortcuts } from '@/features/chats/chat-actions';
+import {
+	GalleryComposerContext,
+	type GalleryDock,
+} from './conversation/image-gallery/composer-context';
+import { ComposerHome } from './conversation/image-gallery/gallery-composer';
 import styles from './style.module.css';
 import type { AiSessionSummary } from '@/data/core';
 
@@ -17,6 +22,7 @@ interface SessionFrameProps {
 	header?: ReactNode;
 	background?: ReactNode;
 	composer?: ReactNode;
+	galleryDock?: GalleryDock;
 	centered?: boolean;
 	scrollRef?: Ref< HTMLDivElement >;
 	rootRef?: ( node: HTMLDivElement | null ) => void;
@@ -31,6 +37,7 @@ export function SessionFrame( {
 	header,
 	background,
 	composer,
+	galleryDock,
 	centered,
 	scrollRef,
 	rootRef: onRootNode,
@@ -116,13 +123,19 @@ export function SessionFrame( {
 				<div ref={ setScroller } className={ styles.scroll } data-chat-viewport>
 					<div>
 						<TooltipPortalContainer.Provider value={ scroller }>
-							{ children }
+							<GalleryComposerContext.Provider value={ galleryDock ?? null }>
+								{ children }
+							</GalleryComposerContext.Provider>
 						</TooltipPortalContainer.Provider>
 					</div>
 				</div>
 				{ composer ? (
 					<div data-chat-composer ref={ composerRef } className={ styles.composerOuter }>
-						{ composer }
+						{ galleryDock ? (
+							<ComposerHome host={ galleryDock.host }>{ composer }</ComposerHome>
+						) : (
+							composer
+						) }
 					</div>
 				) : null }
 			</div>

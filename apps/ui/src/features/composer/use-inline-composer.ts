@@ -34,11 +34,21 @@ export function useInlineComposer( shell: HTMLElement | null ) {
 			);
 		};
 		measure();
-		const resize = new ResizeObserver( measure );
+		let frame = 0;
+		const resize = new ResizeObserver( () => {
+			if ( ! shell.closest( '[role="dialog"] [data-chat-composer]' ) ) {
+				measure();
+				return;
+			}
+			// A moving composer can cross the inline breakpoint on a resize frame.
+			cancelAnimationFrame( frame );
+			frame = requestAnimationFrame( measure );
+		} );
 		for ( const element of [ shell, left, right, input ] ) resize.observe( element );
 		const changes = new MutationObserver( measure );
 		changes.observe( input, { childList: true, characterData: true, subtree: true } );
 		return () => {
+			cancelAnimationFrame( frame );
 			resize.disconnect();
 			changes.disconnect();
 			shell.removeAttribute( 'data-inline' );

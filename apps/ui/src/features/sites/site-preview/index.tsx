@@ -18,6 +18,7 @@ import { useResponsivePreview, updateResponsivePreview } from '@/data/responsive
 import { useIsSiteRestarting } from '@/data/site-restarts';
 import {
 	AnnotationOverlay,
+	AnnotationTools,
 	discardAnnotations,
 	isBatchedAnnotation,
 	getSiteAnnotations,
@@ -49,7 +50,6 @@ import {
 	type BrowserNavigationState,
 } from './browser-state';
 import { PreviewHeader } from './preview-header';
-import { AnnotationTools } from './preview-header/annotation-tools';
 import {
 	FrameSurface,
 	isElectron,

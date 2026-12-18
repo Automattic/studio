@@ -104,6 +104,41 @@ it( 'deletes only the confirmed WordPress.com preview using its synced hostname'
 } );
 
 describe( 'Add site without local sites', () => {
+	it.each( [
+		[ 'preview', unlaunched ],
+		[ 'live', { ...unlaunched, preview: undefined } ],
+	] as const )(
+		'renames a %s site only in the sidebar and restores its name after reload',
+		async ( _kind, site ) => {
+			const connector = liveConnector( [
+				{ ...site, inSidebar: true },
+				{ ...site, id: 8, url: 'https://other.example', inSidebar: true },
+			] );
+			const { user, unmount } = renderApp( { connector, path: '/sites/wpcom:7/new' } );
+			const buttons = await screen.findAllByRole( 'button', { name: 'Actions for Bakery' } );
+			await user.click( buttons[ 0 ] );
+			await user.click( await screen.findByRole( 'menuitem', { name: /^Rename/ } ) );
+			const input = await screen.findByRole( 'textbox', { name: 'Site name' } );
+			await user.clear( input );
+			await user.type( input, '  Bakery draft  ' );
+			await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
+			await screen.findByRole( 'button', { name: 'Actions for Bakery draft' } );
+			expect( screen.getByRole( 'button', { name: 'Actions for Bakery' } ) ).toBeVisible();
+			expect( screen.getByRole( 'button', { name: 'Site menu for Bakery' } ) ).toBeVisible();
+			unmount();
+			const next = renderApp( { connector } );
+			await next.user.click(
+				await screen.findByRole( 'button', { name: 'Actions for Bakery draft' } )
+			);
+			await next.user.click( await screen.findByRole( 'menuitem', { name: /^Rename/ } ) );
+			await next.user.clear( await screen.findByRole( 'textbox', { name: 'Site name' } ) );
+			await next.user.click( screen.getByRole( 'button', { name: 'Save' } ) );
+			await waitFor( () =>
+				expect( screen.getAllByRole( 'button', { name: 'Actions for Bakery' } ) ).toHaveLength( 2 )
+			);
+		}
+	);
+
 	it( 'offers the preview plan picker once before Delete in the site menu', async () => {
 		const connector = liveConnector( [ unlaunched ] );
 		const { user } = renderApp( { connector } );
@@ -135,6 +170,7 @@ describe( 'Add site without local sites', () => {
 			'Open in Browser',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
+			expect.stringMatching( /^Rename/ ),
 			'Choose a plan and launch',
 			'Delete',
 		];

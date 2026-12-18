@@ -124,6 +124,7 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 
 	await writeUserPreferences(
 		{
+			sidebarSiteNames: { 'wpcom:7': 'Bakery draft' },
 			sidebarChatOrder: { 'site-1': [ 'chat-2', 'chat-1' ] },
 			showRecentChats: false,
 			autoCollapseSites: false,
@@ -132,6 +133,7 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 	);
 
 	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarSiteNames: { 'wpcom:7': 'Bakery draft' },
 		sidebarChatOrder: { 'site-1': [ 'chat-2', 'chat-1' ] },
 		showRecentChats: false,
 		autoCollapseSites: false,

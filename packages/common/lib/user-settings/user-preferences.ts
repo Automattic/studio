@@ -90,6 +90,7 @@ export interface UserPreferences extends ColorTint {
 	sidebarSiteOrder?: string[];
 	sidebarChatSort: SidebarChatSort;
 	sidebarMode: SidebarMode;
+	sidebarSiteNames?: Record< string, string >;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
@@ -136,6 +137,7 @@ const previewToolbarSchema = z
 	.array( z.enum( PREVIEW_TOOLBAR_ACTIONS ) )
 	.transform( ( actions ) => [ ...new Set( actions ) ] );
 const sidebarPinsSchema = z.array( z.string() );
+const sidebarSiteNamesSchema = z.record( z.string(), z.string() );
 const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
 const sidebarSiteSortSchema = z.enum( SIDEBAR_SITE_SORTS ).catch( 'manual' );
 
@@ -171,6 +173,7 @@ export const userPreferencesPatchSchema = z.object( {
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
 	sidebarMode: z.enum( SIDEBAR_MODES ).nullish(),
+	sidebarSiteNames: sidebarSiteNamesSchema.nullish(),
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
 	confirmChatArchive: z.boolean().nullish(),
@@ -216,6 +219,7 @@ const STORED_KEYS = [
 	[ 'sidebarGroupOrder', 'sidebarGroupOrder' ],
 	[ 'sidebarSiteSort', 'sidebarSiteSort' ],
 	[ 'sidebarChatSort', 'sidebarChatSort' ],
+	[ 'sidebarSiteNames', 'sidebarSiteNames' ],
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
 	[ 'sidebarMode', 'sidebarMode' ],
 	[ 'showRecentChats', 'showRecentChats' ],
@@ -310,6 +314,10 @@ export async function readUserPreferences( {
 			sidebarSiteSort,
 			sidebarChatSort
 		),
+		sidebarSiteNames: sidebarSiteNamesSchema
+			.optional()
+			.catch( undefined )
+			.parse( config.sidebarSiteNames ),
 		sidebarChatOrder,
 		sidebarPinnedSort: z
 			.enum( SIDEBAR_PINNED_SORTS )
@@ -343,8 +351,13 @@ export async function readUserPreferences( {
 	};
 }
 
-// Drops a deleted site from the sidebar's pins and chat order.
+// Drops a deleted site from sidebar preferences.
 export function forgetSiteInSidebar( preferences: Preferences, siteId: string ): void {
+	const names = sidebarSiteNamesSchema.catch( {} ).parse( preferences.sidebarSiteNames );
+	if ( names[ siteId ] !== undefined ) {
+		delete names[ siteId ];
+		preferences.sidebarSiteNames = names;
+	}
 	const pins = sidebarPinsSchema.catch( [] ).parse( preferences.sidebarPins );
 	if ( pins.includes( `site:${ siteId }` ) ) {
 		preferences.sidebarPins = pins.filter( ( pin ) => pin !== `site:${ siteId }` );

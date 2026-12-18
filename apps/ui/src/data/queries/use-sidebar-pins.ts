@@ -12,6 +12,7 @@ type SidebarPreferences = Partial<
 		| 'sidebarPinToAdd'
 		| 'sidebarGroupOrder'
 		| 'sidebarPins'
+		| 'sidebarSiteNames'
 		| 'sidebarChatOrder'
 		| 'sidebarPinnedSort'
 		| 'sidebarSiteSort'
@@ -66,6 +67,7 @@ export function useSidebarPreferences() {
 		pinSite: ( siteId: string ) => save( { sidebarPinToAdd: sitePinKey( siteId ) } ),
 		customSections: preferences?.sidebarSections,
 		groupOrder: preferences?.sidebarGroupOrder,
+		siteNames: preferences?.sidebarSiteNames,
 		siteOrder: preferences?.sidebarSiteOrder,
 		pins: preferences?.sidebarPins ?? NO_PINS,
 		chatOrder: preferences?.sidebarChatOrder ?? NO_ORDER,

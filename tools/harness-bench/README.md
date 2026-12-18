@@ -58,10 +58,10 @@ A job runs detached on Modal: an orchestrator sandbox starts the trials (with pe
 
 ```sh
 studio-bench jobs --remote          # jobs on Modal
-studio-bench jobs watch <job>       # fetch every few minutes until it ends
-studio-bench jobs fetch <job> --sites   # also download the sites the agents built
-studio-bench report <job> --compare harness --baseline studio
-studio-bench view <job>             # side-by-side HTML: screenshots, desktop and phone, and metrics
+studio-bench results                # fetch what's new on Modal, open the latest job
+studio-bench results --pick         # pick another job from a list
+studio-bench report --compare harness --baseline studio   # tables for the latest job
+studio-bench view                   # side-by-side HTML: screenshots, desktop and phone, and metrics
 ```
 
 ## Tasks

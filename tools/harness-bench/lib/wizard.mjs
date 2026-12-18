@@ -8,7 +8,6 @@ import {
 	HARNESSES,
 	nativeAgent,
 	EFFORTS,
-	JOBS_DIR,
 	loadTasks,
 	REPO_ROOT,
 	slugify,
@@ -17,7 +16,7 @@ import {
 	writeTask,
 } from './config.mjs';
 import { historyIndex } from './estimate.mjs';
-import { jobHistory, listJobs, readJob } from './jobs.mjs';
+import { jobHistory } from './jobs.mjs';
 import { matrixPicker } from './picker.mjs';
 import { AXES } from './report.mjs';
 import { catalogModels } from './models.mjs';
@@ -293,30 +292,16 @@ export async function addTask( fields ) {
 	return writeTask( { id, title, site, tags, text }, shared ? TASKS_DIR : undefined );
 }
 
-export async function mainMenu( { config, launch, watchJob, finishLocal } ) {
+export async function mainMenu( { config, launch, results } ) {
 	const choice = await select( {
 		message: 'studio-bench',
 		choices: [
 			{ value: 'run', name: 'Plan and start a job on Modal' },
-			{ value: 'results', name: "See a job's results" },
-			{ value: 'fetch', name: 'Fetch or watch a job from Modal' },
+			{ value: 'results', name: 'See results (fetches new ones from Modal)' },
 			{ value: 'task', name: 'Add a task' },
 		],
 	} );
 	if ( choice === 'run' ) return runWizard( { config, launch } );
 	if ( choice === 'task' ) return console.log( `Added ${ await addTask( {} ) }` );
-	const local = listJobs();
-	if ( choice === 'results' ) {
-		if ( ! local.length ) return console.log( 'No jobs here yet: fetch one first.' );
-		const job = await select( {
-			message: 'Which job?',
-			choices: local.map( ( id ) => {
-				const { status, trials } = readJob( path.join( JOBS_DIR, id ), config.models );
-				return { value: id, name: `${ id }  ${ status?.state ?? '?' }  ${ trials.length } trials` };
-			} ),
-		} );
-		return finishLocal( job );
-	}
-	const job = await input( { message: 'Job id:', default: local[ 0 ] } );
-	return watchJob( job.trim() );
+	return results( [ '--pick' ] );
 }

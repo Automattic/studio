@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // studio-bench: benchmarks WordPress Studio's agent against other coding
 // agents, on Modal. Run it with no command for the interactive menu.
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -48,12 +49,14 @@ const HELP = `studio-bench: benchmark WordPress Studio's agent against other cod
           --json                     with --dry-run: the plan as JSON, for agents
       -y, --yes                      start without asking (after showing the matrix)
           --watch                    wait for the job here and fetch it when it ends
+  studio-bench results [--pick]            the latest job: fetches what's new on Modal, prints the
+                                           summary and opens the side-by-side viewer
+  studio-bench report [job...] [--compare <axis>] [--baseline <value>]   the tables, as Markdown
+  studio-bench view [job...] [--compare <axis>]  the viewer for several jobs together
   studio-bench jobs [list] [--remote]      jobs here, or on Modal
-  studio-bench jobs fetch <job> [--sites]  download a job from Modal (again later for more)
-  studio-bench jobs watch <job>            fetch every few minutes until the job ends
+  studio-bench jobs fetch [<job> --sites]  fetch what's new (with a job and --sites: its sites too)
+  studio-bench jobs watch [job]            wait for a job to end, then show it
   studio-bench jobs import <results.jsonl> bring in results of the old harness-bench
-  studio-bench report <job...> [--compare <axis>] [--baseline <value>]
-  studio-bench view <job...> [--compare <axis>]  write the side-by-side HTML viewer
   studio-bench models [--all]              the preset models, or every model you can pass to -m
   studio-bench tasks [list]                the task library
   studio-bench tasks add                   add a task (asks, or --id --title --site --tags --file --shared)
@@ -98,7 +101,7 @@ async function launch( { trials, compare, maxParallel, watch } ) {
 		client.close();
 	}
 	log( `\nJob ${ job } started. This computer is free now.` );
-	log( `  studio-bench jobs watch ${ job }   (or \`jobs fetch ${ job }\` any time)` );
+	log( '  studio-bench results   shows the latest job, fetching it from Modal first' );
 	if ( watch ) await watchJob( job );
 	return job;
 }
@@ -113,6 +116,35 @@ async function fetchOnce( job, { sites = false } = {} ) {
 		return await fetchJob( { client, config, job, sites, log } );
 	} finally {
 		client.close();
+	}
+}
+
+// Brings down whatever is new on Modal before showing results. Without a
+// Modal sign-in it says so and shows what is here.
+async function sync() {
+	try {
+		const { connectModal } = await import( './modal/auth.mjs' );
+		const { syncJobs } = await import( './modal/fetch.mjs' );
+		const { client } = await connectModal( config );
+		try {
+			const { fetched } = await syncJobs( { client, config, log } );
+			for ( const job of fetched )
+				writeJobSummary( path.join( JOBS_DIR, job ), { models: config.models } );
+		} finally {
+			client.close();
+		}
+	} catch ( error ) {
+		log( `Couldn't check Modal for new results (${ error.message }). Showing what's here.` );
+	}
+}
+
+// Opens a file in the default app (the viewer in the browser).
+function openFile( file ) {
+	const opener = { darwin: 'open', win32: 'explorer' }[ process.platform ] ?? 'xdg-open';
+	try {
+		spawn( opener, [ file ], { detached: true, stdio: 'ignore' } ).unref();
+	} catch {
+		// No opener: the path is printed anyway.
 	}
 }
 
@@ -135,7 +167,7 @@ async function watchJob( job, { everyMs = 120_000 } = {} ) {
 	for (;;) {
 		const status = await fetchOnce( job );
 		if ( status.state !== 'running' ) {
-			finishLocal( job );
+			showResults( job );
 			return status;
 		}
 		await new Promise( ( resolve ) => setTimeout( resolve, everyMs ) );
@@ -308,15 +340,18 @@ async function cmdJobs( argv ) {
 		return;
 	}
 	const job = positionals[ 0 ];
+	if ( sub === 'fetch' && ! job && ! o.sites ) {
+		await sync();
+		return;
+	}
 	if ( sub === 'fetch' ) {
-		if ( ! job ) fail( 'jobs fetch <job>' );
+		if ( ! job ) fail( 'jobs fetch <job> --sites' );
 		const status = await fetchOnce( job, { sites: o.sites } );
 		finishLocal( job );
 		return status;
 	}
 	if ( sub === 'watch' ) {
-		if ( ! job ) fail( 'jobs watch <job>' );
-		return watchJob( job );
+		return watchJob( job ?? listJobs()[ 0 ] ?? fail( 'No jobs yet.' ) );
 	}
 	if ( sub === 'import' ) {
 		if ( ! job || ! existsSync( job ) )
@@ -340,12 +375,17 @@ function jobsFrom( positionals ) {
 	} );
 }
 
-function cmdReport( argv ) {
+async function cmdReport( argv ) {
 	const { values: o, positionals } = parseArgs( {
 		args: argv,
 		allowPositionals: true,
-		options: { compare: { type: 'string', short: 'c' }, baseline: { type: 'string' } },
+		options: {
+			compare: { type: 'string', short: 'c' },
+			baseline: { type: 'string' },
+			offline: { type: 'boolean', default: false },
+		},
 	} );
+	if ( ! o.offline ) await sync();
 	const jobs = jobsFrom( positionals );
 	const md = buildMarkdown(
 		jobs.flatMap( ( j ) => j.trials ),
@@ -358,12 +398,18 @@ function cmdReport( argv ) {
 	log( md );
 }
 
-function cmdView( argv ) {
+async function cmdView( argv ) {
 	const { values: o, positionals } = parseArgs( {
 		args: argv,
 		allowPositionals: true,
-		options: { compare: { type: 'string', short: 'c' }, out: { type: 'string' } },
+		options: {
+			compare: { type: 'string', short: 'c' },
+			out: { type: 'string' },
+			offline: { type: 'boolean', default: false },
+			'no-open': { type: 'boolean', default: false },
+		},
 	} );
+	if ( ! o.offline ) await sync();
 	const jobs = jobsFrom( positionals );
 	const viewDir =
 		o.out ??
@@ -378,6 +424,57 @@ function cmdView( argv ) {
 		axes: o.compare ? [ o.compare ] : undefined,
 	} );
 	log( file );
+	if ( ! o[ 'no-open' ] ) openFile( file );
+}
+
+// The latest job's results, fetched from Modal first: the summary here, and
+// the side-by-side viewer in the browser. `--pick` chooses another job.
+async function cmdResults( argv ) {
+	const { values: o } = parseArgs( {
+		args: argv,
+		options: {
+			pick: { type: 'boolean', default: false },
+			offline: { type: 'boolean', default: false },
+			'no-open': { type: 'boolean', default: false },
+		},
+	} );
+	if ( ! o.offline ) await sync();
+	const jobs = listJobs();
+	if ( ! jobs.length ) fail( 'No jobs yet. Start one with `studio-bench run`.' );
+	let job = jobs[ 0 ];
+	if ( o.pick && process.stdin.isTTY ) job = await pickJob( jobs );
+	showResults( job, { open: ! o[ 'no-open' ] } );
+}
+
+async function pickJob( jobs ) {
+	const { select } = await import( '@inquirer/prompts' );
+	return select( {
+		message: 'Which job?',
+		choices: jobs.map( ( id ) => {
+			const { status, trials } = readJob( path.join( JOBS_DIR, id ), config.models );
+			const ok = trials.filter( ( t ) => t.success ).length;
+			const what = [ ...new Set( trials.map( ( t ) => t.task.id ) ) ].join( ', ' );
+			return {
+				value: id,
+				name: `${ id.slice( 0, 16 ).replace( 'T', ' ' ) }  ${ what }  ${ ok }/${
+					trials.length
+				} ok${ status?.state === 'running' ? '  (still running)' : '' }`,
+			};
+		} ),
+	} );
+}
+
+function showResults( job, { open = true } = {} ) {
+	finishLocal( job );
+	const dir = path.join( JOBS_DIR, job );
+	const summary = readJson( path.join( dir, 'result.json' ) );
+	const status = readJson( path.join( dir, 'status.json' ) );
+	log(
+		`\nJob ${ job }: ${ summary?.succeeded ?? 0 } of ${ summary?.trials ?? 0 } trials OK, $${
+			summary?.costUsd ?? 0
+		} in model cost${ status?.state === 'running' ? ', still running' : '' }.`
+	);
+	if ( open ) openFile( path.join( dir, 'view', 'index.html' ) );
 }
 
 async function cmdTasks( argv ) {
@@ -513,6 +610,7 @@ const COMMANDS = {
 	image: cmdImage,
 	doctor: cmdDoctor,
 	models: cmdModels,
+	results: cmdResults,
 	schema: cmdSchema,
 };
 
@@ -522,7 +620,7 @@ async function main( argv ) {
 	if ( ! command ) {
 		if ( ! process.stdin.isTTY ) return log( HELP );
 		const { mainMenu } = await import( './lib/wizard.mjs' );
-		return mainMenu( { config, launch, watchJob, finishLocal } );
+		return mainMenu( { config, launch, results: cmdResults } );
 	}
 	if ( ! COMMANDS[ command ] ) fail( `Unknown command "${ command }".\n\n${ HELP }` );
 	try {

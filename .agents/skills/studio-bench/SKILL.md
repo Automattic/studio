@@ -39,4 +39,4 @@ Run the same command with `--yes` in place of `--dry-run`. The job runs detached
 
 ## 5. Results
 
-`npm run bench -- jobs watch <job>` fetches every few minutes until the job ends (or `jobs fetch <job>` later). Then `npm run bench -- report <job>` prints the comparison tables, and `npm run bench -- view <job>` writes the side-by-side page with screenshots. Report the outcome in a few lines: trials OK, cost, and the biggest differences, with the job id.
+`npm run bench -- results` fetches what's new on Modal and opens the latest job (`--pick` for another one, `--no-open` to skip the browser). `npm run bench -- report` prints the comparison tables of the latest job, and `npm run bench -- view` writes the side-by-side page with screenshots; both fetch from Modal first. Report the outcome in a few lines: trials OK, cost, and the biggest differences.

@@ -154,12 +154,24 @@ it( 'shows the run resuming next to the composer after a typed answer', async ()
 	emit( {
 		type: 'question.asked',
 		timestamp,
-		questions: [ { question, options: [ { label: 'Grid', description: '' } ] } ],
+		questions: [
+			{
+				question,
+				options: [
+					{ label: 'Grid', description: '' },
+					{ label: 'Something else', description: '' },
+				],
+			},
+		],
 	} );
 	expect( status() ).toBeEmptyDOMElement();
 
-	setComposerText( input, 'Two columns' );
-	fireEvent.keyDown( input, { key: 'Enter' } );
+	fireEvent.click( await screen.findByRole( 'radio', { name: 'Something else' } ) );
+	setComposerText(
+		screen.getByRole( 'combobox', { name: 'Answer WordPress Studio' } ),
+		'Two columns'
+	);
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
 	await waitFor( () =>
 		expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( runId, {
 			[ question ]: 'Two columns',
@@ -171,7 +183,6 @@ it( 'shows the run resuming next to the composer after a typed answer', async ()
 	emit( { type: 'run.exited', timestamp, status: 'success', code: 0 } );
 	expect( status() ).toBeEmptyDOMElement();
 } );
-
 
 describe( 'Composer site controls', () => {
 	beforeEach( () => clearComposerDrafts() );

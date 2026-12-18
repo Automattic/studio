@@ -76,7 +76,9 @@ export async function connectModal( config, { env = process.env } = {} ) {
 	const expected = config.modal?.workspace;
 	let workspace = null;
 	try {
-		workspace = ( await client.cpClient.workspaceNameLookup( {} ) ).workspaceName;
+		// The server can leave workspaceName empty and name the workspace in username.
+		const lookup = await client.cpClient.workspaceNameLookup( {} );
+		workspace = lookup.workspaceName || lookup.username || null;
 	} catch {
 		// Older servers or SDKs: carry on, the sandboxes will say if access is wrong.
 	}

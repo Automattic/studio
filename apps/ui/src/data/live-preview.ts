@@ -54,3 +54,19 @@ export function getWpcomFrameUrl( url: string, shareUrl?: string ): string {
 	}
 	return frame.href;
 }
+
+// A redirect or a history entry can carry the embedded view's parameters to another page.
+export function getWpcomPageUrl( url: string, shareUrl?: string ): string {
+	const page = new URL( url );
+	const params = page.searchParams;
+	if ( params.get( 'iframe' ) === 'true' && params.get( 'preview' ) === 'true' ) {
+		params.delete( 'iframe' );
+		params.delete( 'preview' );
+	}
+	const code = shareUrl && new URL( shareUrl ).searchParams.get( 'share' );
+	if ( code && params.get( 'share' ) === code ) {
+		params.delete( 'share' );
+		params.delete( 'hide_claim' );
+	}
+	return page.href;
+}

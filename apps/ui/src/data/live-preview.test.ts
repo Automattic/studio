@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describePreviewExpiry, getWpcomFrameUrl } from './live-preview';
+import { describePreviewExpiry, getWpcomFrameUrl, getWpcomPageUrl } from './live-preview';
 
 describe( 'describePreviewExpiry', () => {
 	const now = Date.UTC( 2026, 0, 1 );
@@ -48,5 +48,20 @@ describe( 'getWpcomFrameUrl', () => {
 		expect( getWpcomFrameUrl( 'https://example.com/about/#team' ) ).toBe(
 			'https://example.com/about/?iframe=true&preview=true#team'
 		);
+	} );
+} );
+
+describe( 'getWpcomPageUrl', () => {
+	it( 'keeps the destination after a redirect without recording the embedded share code', () => {
+		const share = 'https://example.com/?share=abc';
+		const frame = getWpcomFrameUrl( 'https://example.com/about/?page=2#team', share );
+		expect( getWpcomPageUrl( frame.replace( '/about/', '/people/' ), share ) ).toBe(
+			'https://example.com/people/?page=2#team'
+		);
+	} );
+
+	it( 'preserves unrelated preview and sharing parameters', () => {
+		const url = 'https://example.com/?preview=true&share=other';
+		expect( getWpcomPageUrl( url, 'https://example.com/?share=abc' ) ).toBe( url );
 	} );
 } );

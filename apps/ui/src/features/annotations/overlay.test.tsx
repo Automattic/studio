@@ -58,32 +58,51 @@ const image = ( id: string ): ComposerImageAttachment => ( {
 } );
 
 describe( 'AnnotationOverlay', () => {
-	it.each( [
-		{ batchAnnotations: true, label: 'Add annotation to batch' },
-		{ batchAnnotations: false, label: 'Send annotation' },
-	] )( 'offers $label as the single action in the note', async ( { batchAnnotations, label } ) => {
-		const onSend = vi.fn();
-		const connector = createFakeConnector( { preferences: { batchAnnotations } } );
-		renderWithProviders(
-			<AnnotationOverlay siteId={ SITE } anchor={ { left: 20, top: 20 } } onSend={ onSend } />,
-			{ connector }
+	describe.each( [ 'click', 'Enter' ] )( '%s', ( action ) => {
+		it.each( [
+			{ batchAnnotations: true, ctrlKey: false, send: false },
+			{ batchAnnotations: true, ctrlKey: true, send: true },
+			{ batchAnnotations: false, ctrlKey: false, send: true },
+			{ batchAnnotations: false, ctrlKey: true, send: false },
+		] )(
+			'submits the note with batching $batchAnnotations and Ctrl $ctrlKey',
+			async ( { batchAnnotations, ctrlKey, send } ) => {
+				const onSend = vi.fn();
+				const connector = createFakeConnector( { preferences: { batchAnnotations } } );
+				renderWithProviders(
+					<AnnotationOverlay siteId={ SITE } anchor={ { left: 20, top: 20 } } onSend={ onSend } />,
+					{ connector }
+				);
+				annotate();
+				pick();
+				const editor = within( await screen.findByRole( 'group', { name: 'Annotation' } ) );
+				const submit = await editor.findByRole( 'button', {
+					name: batchAnnotations ? 'Add annotation to batch' : 'Send annotation',
+				} );
+				expect( editor.getAllByRole( 'button' ) ).toEqual( [ submit ] );
+				expect( submit ).toBeDisabled();
+				const noteId = getSiteAnnotations( SITE ).editingId;
+				const input = editor.getByRole( 'textbox' );
+				fireEvent.change( input, { target: { value: 'Change this heading' } } );
+				if ( action === 'click' ) {
+					if ( ctrlKey ) fireEvent.keyDown( input, { key: 'Control', ctrlKey } );
+					expect( submit ).toHaveAccessibleName(
+						send ? 'Send annotation' : 'Add annotation to batch'
+					);
+					fireEvent.click( submit, { ctrlKey } );
+				} else {
+					fireEvent.keyDown( input, { key: 'Enter', ctrlKey } );
+				}
+				expect( screen.queryByRole( 'group', { name: 'Annotation' } ) ).not.toBeInTheDocument();
+				if ( send ) {
+					expect( onSend ).toHaveBeenCalledExactlyOnceWith( [ noteId ] );
+				} else {
+					expect( getSiteAnnotations( SITE ).notes[ 0 ].batched ).toBe( true );
+					expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBe( true );
+					expect( onSend ).not.toHaveBeenCalled();
+				}
+			}
 		);
-		annotate();
-		pick();
-		const editor = within( await screen.findByRole( 'group', { name: 'Annotation' } ) );
-		const submit = await editor.findByRole( 'button', { name: label } );
-		expect( editor.getAllByRole( 'button' ) ).toEqual( [ submit ] );
-		expect( submit ).toBeDisabled();
-		const noteId = getSiteAnnotations( SITE ).editingId;
-		fireEvent.change( editor.getByRole( 'textbox' ), { target: { value: 'Change this heading' } } );
-		fireEvent.click( submit );
-		expect( screen.queryByRole( 'group', { name: 'Annotation' } ) ).not.toBeInTheDocument();
-		if ( batchAnnotations ) {
-			expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBe( true );
-			expect( onSend ).not.toHaveBeenCalled();
-		} else {
-			expect( onSend ).toHaveBeenCalledWith( [ noteId ] );
-		}
 	} );
 
 	it( 'focuses the end of the comment when reopening a note', async () => {
@@ -102,29 +121,20 @@ describe( 'AnnotationOverlay', () => {
 		] );
 	} );
 
-	it.each( [ false, true ] )(
-		'uses Enter to add and primary Enter to send while batching (%s)',
-		async ( send ) => {
-			const onSend = vi.fn();
-			const connector = createFakeConnector( { preferences: { batchAnnotations: true } } );
-			renderWithProviders(
-				<AnnotationOverlay siteId={ SITE } anchor={ { left: 40, top: 40 } } onSend={ onSend } />,
-				{ connector }
-			);
-			await waitFor( () => expect( connector.getUserPreferences ).toHaveBeenCalled() );
-			await act( async () => {} );
-			annotate();
-			pick();
-			const input = screen.getByRole( 'textbox', { name: 'Describe the change' } );
-			fireEvent.change( input, { target: { value: 'Change this heading' } } );
-			fireEvent.keyDown( input, { key: 'Enter', ctrlKey: send } );
-			if ( send ) expect( onSend ).toHaveBeenCalledOnce();
-			else {
-				expect( onSend ).not.toHaveBeenCalled();
-				expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBe( true );
-			}
-		}
-	);
+	it( 'restores the default action on release or window blur', async () => {
+		await setup();
+		annotate();
+		pick();
+		const input = screen.getByRole( 'textbox' );
+		const button = screen.getByRole( 'button', { name: 'Add annotation to batch' } );
+		fireEvent.keyDown( input, { key: 'Control', ctrlKey: true } );
+		expect( button ).toHaveAccessibleName( 'Send annotation' );
+		fireEvent.keyUp( input, { key: 'Control' } );
+		expect( button ).toHaveAccessibleName( 'Add annotation to batch' );
+		fireEvent.keyDown( input, { key: 'Control', ctrlKey: true } );
+		fireEvent.blur( window );
+		expect( button ).toHaveAccessibleName( 'Add annotation to batch' );
+	} );
 
 	it.each( [
 		{ name: 'top edge', anchor: { left: 24, top: 24 }, height: 120 },

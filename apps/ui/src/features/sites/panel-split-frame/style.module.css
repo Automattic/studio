@@ -41,7 +41,6 @@ main[data-sidebar-flyout-over-header] .contentColumn:has( [data-sidebar-flyout-h
    `--content-column-motion`, so a width cap inside it can ease along. */
 .rootPanelOpen .contentColumn {
 	--content-column-width: var( --panel-frame-content-width );
-	--content-column-gutter: var( --space-4 );
 
 	width: var( --content-column-width );
 }

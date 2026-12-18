@@ -15,7 +15,7 @@ import {
 	VisuallyHidden,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
-import { PlusIcon } from '@studio/ds/icons';
+import { FileImageIcon, ModelsIcon, PaperclipIcon, PlusIcon } from '@studio/ds/icons';
 import { findAiModel, getAiModels, type ProviderId, type SiteAgent } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
@@ -29,7 +29,7 @@ import {
 	useState,
 	useSyncExternalStore,
 	type FocusEvent,
-	type MouseEvent,
+	type MouseEvent as ReactMouseEvent,
 	type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -59,7 +59,7 @@ import { PickerOptions } from './picker-menu';
 import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
 import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
 import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
-import { RunButton, SendButton, StartButton } from '@/features/composer/submit-button';
+import { RunButton, SendButton } from '@/features/composer/submit-button';
 import type { ResumeQueueAction } from '@/features/composer/submit-button';
 import { SkillEditor, type ComposerEditorHandle } from './skill-editor';
 import { useCommandSheet } from '@/features/composer/use-command-sheet';
@@ -70,7 +70,7 @@ import { useInlineComposer } from '@/features/composer/use-inline-composer';
 import { useLowCreditNotice } from './use-low-credit-notice';
 import { useModelAccess } from '@/features/composer/use-model-access';
 import { useModelSwitch } from '@/features/composer/use-model-switch';
-import { isImeComposing, isShortcut } from '@/lib/keyboard';
+import { isImeComposing, matchesShortcutModifiers } from '@/lib/keyboard';
 import styles from './style.module.css';
 import {
 	useConnector,
@@ -145,7 +145,6 @@ interface ComposerProps {
 	onAnnotate?: () => void;
 	annotationDisabled?: boolean;
 	siteActionDisabled?: boolean;
-	isSiteStarting?: boolean;
 	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
 	siteAgents?: SiteAgent[];
@@ -208,7 +207,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		onAnnotate,
 		annotationDisabled = false,
 		siteActionDisabled = false,
-		isSiteStarting = false,
 		environment = 'local',
 		siteAgents,
 		siteAgent,
@@ -246,7 +244,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const [ submitting, setSending ] = useState( false );
 	const sending = startingChat || submitting;
 	const [ validationError, setValidationError ] = useState< {
-		message: string;
+		notice: ComposerNotice;
 		value: string;
 		model: AiModelId;
 		attachments: ComposerAttachment[];
@@ -396,6 +394,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		draftAttachments,
 		resetEditAttachments,
 		attachmentError,
+		attachmentErrorKind,
+		dismissAttachmentError,
 		attachments,
 		restoreAttachments,
 		pasteHandlers,
@@ -404,7 +404,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
-		failedAttachments,
+		retryAttachment,
 		pendingAttachments,
 		attachmentStatus,
 		focusComposer,
@@ -418,7 +418,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef,
 	} );
 	const hasAttachments = attachments.length > 0;
-	const isAttachingFile = pendingAttachments.length > 0 || failedAttachments.length > 0;
+	const isAttachingFile = pendingAttachments.length > 0 || !! retryAttachment;
 	usePendingDraftAttachments( draftKey, isAttachingFile );
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
@@ -436,12 +436,28 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		validationError.model === model &&
 		validationError.attachments === attachments &&
 		validationError.notes === stagedNotes
-			? validationError.message
+			? validationError.notice
 			: null;
-	const alertNotice =
+	const alertNotice: ComposerNotice | undefined =
 		blockingComposerNotice ??
-		( attachmentError || currentValidationError
-			? { message: attachmentError || currentValidationError! }
+		( attachmentError
+			? {
+					message: attachmentError,
+					icon: attachmentErrorKind === 'image' ? FileImageIcon : PaperclipIcon,
+					action: retryAttachment ? { label: __( 'Retry' ), onClick: retryAttachment } : undefined,
+					onDismiss: () => {
+						dismissAttachmentError();
+						focusComposer();
+					},
+			  }
+			: currentValidationError
+			? {
+					...currentValidationError,
+					onDismiss: () => {
+						setValidationError( null );
+						focusComposer();
+					},
+			  }
 			: undefined );
 	const notice = alertNotice ?? lowCreditNotice ?? fallbackNotice;
 
@@ -561,7 +577,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				submission = composerSubmission( trimmed, attachments, sentNotes );
 				if ( submission.options.images?.length && supportsImages === false ) {
 					setValidationError( {
-						message: __( 'Choose a model that supports images before sending these attachments' ),
+						notice: {
+							icon: ModelsIcon,
+							message: __(
+								'Choose a model that supports images before sending these attachments.'
+							),
+						},
 						value,
 						model,
 						attachments,
@@ -576,7 +597,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				}
 			} catch ( error ) {
 				setValidationError( {
-					message: ( error as Error ).message.replace( /\.$/, '' ),
+					notice: { message: ( error as Error ).message, icon: PaperclipIcon },
 					value,
 					model,
 					attachments,
@@ -662,7 +683,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		send,
 	} );
 
-	const focusTextareaFromShell = useCallback( ( event: MouseEvent< HTMLDivElement > ) => {
+	const focusTextareaFromShell = useCallback( ( event: ReactMouseEvent< HTMLDivElement > ) => {
 		if ( ! shouldShellFocusTextarea( event.target ) ) {
 			return;
 		}
@@ -670,15 +691,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		textareaRef.current?.focus();
 	}, [] );
 
-	const showStart =
-		! draftEdit.editing &&
-		! busy &&
-		! sending &&
-		! isAttachingFile &&
-		! hasContent &&
-		!! onStartSite;
 	const canSend = hasContent && ! sending && ! savingConfirmations && ! isAttachingFile;
 	const steerFirst = canSteerDraft && followUpBehavior === 'steer';
+	const sendFromEvent = ( event: KeyboardEvent | MouseEvent ) => {
+		const steer = canSteerDraft && steerFirst !== matchesShortcutModifiers( event );
+		void send( steer ? 'steer' : undefined );
+	};
 	const queueMessage =
 		busy && ! steerFirst && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
 	const placeholder = answerQuestion
@@ -740,6 +758,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				{ notice || queue ? (
 					<NoticeTab
 						notice={ notice }
+						role={ alertNotice || ! notice?.onDismiss ? 'alert' : 'status' }
 						feedback={ submitFeedback }
 						hidden={ trayOpen }
 						tour={ ! isField && !! alertNotice }
@@ -790,17 +809,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							/>
 						</AttachmentChip>
 					) : null }
-					{ failedAttachments.map( ( failure ) => (
-						<div key={ failure.id } className={ styles.failedAttachment }>
-							<span>{ failure.name }</span>
-							<Button variant="outline" onClick={ failure.retry }>
-								{ __( 'Retry' ) }
-							</Button>
-							<Button variant="ghost" onClick={ failure.remove }>
-								{ __( 'Remove' ) }
-							</Button>
-						</div>
-					) ) }
 					{ shownAttachments.length || pendingAttachments.length ? (
 						<AttachmentChips
 							attachments={ shownAttachments }
@@ -908,11 +916,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								}
 								if ( ! isField && event.key === 'Enter' && ! event.shiftKey ) {
 									event.preventDefault();
-									void send(
-										canSteerDraft && steerFirst !== isShortcut( event.nativeEvent, 'Enter' )
-											? 'steer'
-											: undefined
-									);
+									sendFromEvent( event.nativeEvent );
 								}
 							} }
 						/>
@@ -1000,12 +1004,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								onStop={ () => void onInterrupt() }
 								resumeQueueAction={ resumeQueueAction }
 							/>
-						) : showStart ? (
-							<StartButton
-								disabled={ siteActionDisabled }
-								isStarting={ isSiteStarting }
-								onStart={ onStartSite }
-							/>
 						) : (
 							<SendButton
 								label={ sendLabel }
@@ -1016,7 +1014,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								canSend={ canSend }
 								steeringAvailable={ canSteerDraft }
 								feedback={ submitFeedback }
-								onSend={ () => void send( steerFirst ? 'steer' : undefined ) }
+								onSend={ sendFromEvent }
 							/>
 						) }
 					</div>

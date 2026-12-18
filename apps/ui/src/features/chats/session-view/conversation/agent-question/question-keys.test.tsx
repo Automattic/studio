@@ -65,6 +65,20 @@ describe( 'Agent question keys', () => {
 		expect( onChooseFreeForm ).not.toHaveBeenCalled();
 	} );
 
+	it( 'uses the displayed number inside the question only', async () => {
+		const { onAnswerQuestion } = await renderQuestion( true );
+		const group = screen.getByRole( 'group', { name: question } );
+		expect( screen.getByRole( 'radio', { name: 'List' } ) ).toHaveAttribute(
+			'aria-keyshortcuts',
+			'2 B'
+		);
+		fireEvent.keyDown( screen.getByRole( 'textbox', { name: 'Composer' } ), { key: '2' } );
+		fireEvent.keyDown( group, { key: '2', metaKey: true } );
+		expect( onAnswerQuestion ).not.toHaveBeenCalled();
+		fireEvent.keyDown( group, { key: '2' } );
+		expect( onAnswerQuestion ).toHaveBeenCalledWith( question, 'List' );
+	} );
+
 	it( 'moves between options with the arrow keys without answering', async () => {
 		const { onAnswerQuestion } = await renderQuestion( true );
 		const grid = screen.getByRole( 'radio', { name: 'Grid' } );

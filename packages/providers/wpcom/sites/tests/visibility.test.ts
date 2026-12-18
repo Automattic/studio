@@ -105,6 +105,23 @@ describe( 'WordPress.com visibility', () => {
 		} );
 		expect( get ).toHaveBeenCalledTimes( 1 );
 	} );
+	it( 'explains a disabled Jetpack JSON API and rethrows other failures', async () => {
+		const failure = ( error: string, message: string ) => {
+			get.mockImplementation( async ( { path } ) => {
+				if ( ! path.endsWith( '/settings' ) ) return { ...site };
+				throw Object.assign( new Error( message ), { error } );
+			} );
+		};
+		failure( 'unauthorized', 'API calls to this blog have been disabled.' );
+		expect( await getWpcomSiteVisibility( 'token', 42 ) ).toMatchObject( {
+			visibility: 'unknown',
+			availableValues: [],
+			message: expect.stringContaining( 'JSON API' ),
+			link: { url: 'https://example.blog/wp-admin/admin.php?page=jetpack_modules' },
+		} );
+		failure( 'unauthorized', 'User cannot view settings.' );
+		await expect( getWpcomSiteVisibility( 'token', 42 ) ).rejects.toThrow( 'cannot view' );
+	} );
 	it( 'rejects unsupported sites and invalid inputs before writing', async () => {
 		site.is_wpcom_atomic = false;
 		expect( await getWpcomSiteVisibility( 'token', 42 ) ).toEqual( {

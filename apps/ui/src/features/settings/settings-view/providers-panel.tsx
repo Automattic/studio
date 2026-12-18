@@ -19,7 +19,7 @@ import { getProvider, getProviderAccountLabel, getProviderSites } from '@studio/
 import { __, _x } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
 import {
-	hasAvailableAiModels,
+	hasAiProviderChoice,
 	useAiSettings,
 	useSetAiProvider,
 	useSetImageProvider,
@@ -128,7 +128,7 @@ function AiDefaults( {
 	const setAiProvider = useSetAiProvider();
 	const setImageProvider = useSetImageProvider();
 	const { loopbackSignIn } = useConnector().capabilities;
-	if ( ! hasAvailableAiModels( settings.data ) ) return null;
+	if ( ! hasAiProviderChoice( settings.data ) ) return null;
 
 	const sorted = providers.slice().sort( compareProviders );
 	const connected = sorted.filter( ( id ) => settings.data?.accounts[ id ].connected );

@@ -412,6 +412,7 @@ describe( 'First turn', () => {
 		await waitFor( () => expect( connector.createSession ).toHaveBeenCalledOnce() );
 		expect( frame ).not.toHaveAttribute( 'data-centered' );
 		expect( within( scroller() ).getByText( 'Build my homepage' ) ).toBeVisible();
+		expect( within( scroller() ).queryByRole( 'time' ) ).not.toBeInTheDocument();
 		expect( within( scroller() ).getByText( 'Working' ) ).toBeVisible();
 		await act( async () => pending.reject( new Error( 'Unavailable' ) ) );
 		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
@@ -585,7 +586,7 @@ describe( 'SessionView questions', () => {
 				.getAllByText( 'Grid', { exact: true } )
 				.filter( ( item ) => item.closest( '[data-side="user"]' ) );
 		expect( sentMessages() ).toHaveLength( 1 );
-		expect( screen.getByText( 'Sending…', { exact: true } ) ).toBeVisible();
+		expect( screen.getByText( 'Sending…', { exact: true } ) ).toHaveRole( 'status' );
 		expect( screen.queryByRole( 'region', { name: 'Queued messages' } ) ).not.toBeInTheDocument();
 		await waitFor( () =>
 			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'waiting-run', {

@@ -18,9 +18,9 @@ import {
 } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
+import { VisuallyHidden } from '@studio/ds';
 import { replaceEqualDeep } from '@tanstack/react-query';
-import { Button } from '@studio/ds';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useUserLocale } from '@/data/queries/use-user-locale';
@@ -32,6 +32,7 @@ import { canJoinBubbles } from '@/features/chats/session-view/conversation/joine
 import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import {
+	hasStandaloneStatus,
 	StartingActivity,
 	ToolUseRow,
 	TurnActivityLine,
@@ -48,6 +49,9 @@ import styles from './style.module.css';
 import type { QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
+
+// Three 28px actions and their gap fit beside an 81.66% bubble at this width.
+const INLINE_ACTIONS_MIN_WIDTH = 504;
 
 type MessageReply = ( entryId: string, text: string ) => void;
 const ChatArtifact = memo( function ChatArtifact( {
@@ -160,6 +164,8 @@ function getLastMessageKey( items: TranscriptItem[] ) {
 	}
 }
 
+const CHAT_BREAK_MS = 15 * 60_000;
+
 function useToday() {
 	const [ today, setToday ] = useState( () => new Date() );
 	useEffect( () => {
@@ -241,11 +247,8 @@ export function PendingTurn( {
 	onOpenChat,
 	...message
 }: { prompt: string; onOpenChat?: ( sessionId: string ) => void } & SendMessageOptions ) {
-	const [ submitted ] = useState( () => new Date() );
-	const locale = useUserLocale();
 	return (
 		<div className={ styles.root }>
-			<ChatTimestamp timestamp={ submitted.getTime() } today={ submitted } locale={ locale } />
 			<SubmittedMessage message={ message } onOpenChat={ onOpenChat } />
 			<StartingActivity label={ __( 'Working' ) } />
 		</div>
@@ -306,14 +309,25 @@ export const Conversation = memo( function Conversation( {
 	) => void;
 	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
+	const [ compactActions, setCompactActions ] = useState( false );
+	const measureConversation = useCallback( ( node: HTMLDivElement | null ) => {
+		if ( ! node ) return;
+		const measure = () => {
+			const width = node.clientWidth;
+			if ( width ) setCompactActions( width < INLINE_ACTIONS_MIN_WIDTH );
+		};
+		measure();
+		const observer = new ResizeObserver( measure );
+		observer.observe( node );
+		return () => observer.disconnect();
+	}, [] );
 	const entries = data.entries;
 	const { items, baseEntries } = useTranscriptItems( entries, isRunning, startedAt );
 	const submitted = sendingPrompt ? getSubmittedInputIds( entries ) : undefined;
 	const today = useToday();
 	const locale = useUserLocale();
 	const showSendingPrompt = sendingPrompt && ! submitted?.has( sendingPrompt.id );
-	const { questionReplies, replies } = useMemo( () => {
-		const replies = new Map< string, { count: number; firstId: string } >();
+	const questionReplies = useMemo( () => {
 		const answers = new Map< string, string >();
 		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
 			if ( reply?.sessionId === data.summary.id ) answers.set( reply.entryId, prompt );
@@ -321,52 +335,14 @@ export const Conversation = memo( function Conversation( {
 		for ( const entry of baseEntries ) {
 			if ( ! isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) continue;
 			const reply = entry.data?.reply;
-			if ( reply?.sessionId === data.summary.id ) {
-				const existing = replies.get( reply.entryId );
-				if ( existing ) existing.count++;
-				else replies.set( reply.entryId, { count: 1, firstId: entry.data?.inputId ?? entry.id } );
-				if ( entry.data?.text ) answers.set( reply.entryId, entry.data.text );
+			if ( reply?.sessionId === data.summary.id && entry.data?.text ) {
+				answers.set( reply.entryId, entry.data.text );
 			}
 		}
-		return { questionReplies: answers, replies };
+		return answers;
 	}, [ baseEntries, data.summary.id, queuedPrompts ] );
-	const renderReplyCount = useCallback(
-		( entryId?: string ) => {
-			const reply = entryId && replies.get( entryId );
-			if ( ! reply ) return null;
-			const label = sprintf(
-				/* translators: %d: number of direct replies to a message. */
-				_n( '%d reply', '%d replies', reply.count ),
-				reply.count
-			);
-			return (
-				<div className={ styles.replyCount }>
-					{ onOpenReply ? (
-						<Button
-							variant="inline-text"
-							size="inline"
-							onClick={ () =>
-								onOpenReply( { sessionId: data.summary.id, entryId: reply.firstId } )
-							}
-						>
-							{ label }
-						</Button>
-					) : (
-						label
-					) }
-				</div>
-			);
-		},
-		[ replies, onOpenReply, data.summary.id ]
-	);
 	const progressMessage = getProgressMessage( entries );
 	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
-	let lastAgentIndex = items.length - 1;
-	while ( lastAgentIndex >= 0 && getSender( items[ lastAgentIndex ] ) !== 'assistant' ) {
-		lastAgentIndex--;
-	}
-	const lastAgentItem = items[ lastAgentIndex ];
-	const visibleActionsKey = getFinalReplyKey( lastAgentItem );
 
 	const renderItems = useCallback(
 		function renderRows(
@@ -396,7 +372,7 @@ export const Conversation = memo( function Conversation( {
 								onOpenChat={ onOpenChat }
 								entryId={ item.entryId }
 								showActions={ true }
-								replyCount={ renderReplyCount( item.entryId ) }
+								compactActions={ compactActions }
 								reply={ item.reply }
 								onOpenReply={ onOpenReply }
 								onReply={ onReply }
@@ -410,31 +386,29 @@ export const Conversation = memo( function Conversation( {
 						);
 					case 'assistant-text':
 						return (
-							<Fragment key={ item.key }>
-								<AssistantText
-									actionsVisible={ item.key === visibleActionsKey }
-									checkpoint={ isRunning ? undefined : item.checkpoint }
-									showActions={ true }
-									entryId={ item.entryId }
-									onBranch={
-										item.key === lastMessageKey &&
-										item.entryId &&
-										onBranch &&
-										item.copyText &&
-										! item.streaming &&
-										getCompletedTurnBoundary( baseEntries, item.entryId )
-											? () => onBranch( item.entryId! )
-											: undefined
-									}
-									onReply={ onReply }
-									text={ item.text }
-									messageText={ item.messageText }
-									copyText={ item.copyText }
-									streaming={ item.streaming }
-									{ ...joined }
-								/>
-								{ item.copyText && renderReplyCount( item.entryId ) }
-							</Fragment>
+							<AssistantText
+								key={ item.key }
+								checkpoint={ isRunning ? undefined : item.checkpoint }
+								showActions={ true }
+								compactActions={ compactActions }
+								entryId={ item.entryId }
+								onBranch={
+									item.key === lastMessageKey &&
+									item.entryId &&
+									onBranch &&
+									item.copyText &&
+									! item.streaming &&
+									getCompletedTurnBoundary( baseEntries, item.entryId )
+										? () => onBranch( item.entryId! )
+										: undefined
+								}
+								onReply={ onReply }
+								text={ item.text }
+								messageText={ item.messageText }
+								copyText={ item.copyText }
+								streaming={ item.streaming }
+								{ ...joined }
+							/>
 						);
 					case 'tool-use':
 						return (
@@ -477,7 +451,6 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								onQuestionReply={ onQuestionReply }
 								questionReplies={ questionReplies }
-								renderReplyCount={ renderReplyCount }
 								{ ...joined }
 							/>
 						);
@@ -512,6 +485,7 @@ export const Conversation = memo( function Conversation( {
 		[
 			baseEntries,
 			branchTitle,
+			compactActions,
 			freeFormQuestion,
 			isRunning,
 			onAnswerQuestion,
@@ -527,10 +501,8 @@ export const Conversation = memo( function Conversation( {
 			pendingQuestions,
 			progressMessage,
 			questionReplies,
-			renderReplyCount,
 			revealMessage,
 			shownQuestion,
-			visibleActionsKey,
 		]
 	);
 	const groups: Array< {
@@ -538,10 +510,30 @@ export const Conversation = memo( function Conversation( {
 		items: TranscriptItem[];
 		separatorAt?: number;
 	} > = [];
+	let lastActivity: number | undefined;
 	for ( const item of items ) {
 		const sender = getSender( item );
 		const previous = groups[ groups.length - 1 ];
-		const separatorAt = item.kind === 'user-text' ? item.separatorAt : undefined;
+		let separatorAt: number | undefined;
+		if ( item.kind === 'activity' ) {
+			// Measure idle time from the end of a run, even if it took a long time.
+			lastActivity = item.endedAt ?? lastActivity;
+			if ( ! item.items.length && ! hasStandaloneStatus( item.status ) ) continue;
+		} else if (
+			( item.kind === 'user-text' || item.kind === 'assistant-text' ) &&
+			item.timestamp != null
+		) {
+			const { timestamp } = item;
+			if (
+				item.kind === 'user-text' &&
+				previous &&
+				lastActivity !== undefined &&
+				timestamp - lastActivity >= CHAT_BREAK_MS
+			) {
+				separatorAt = timestamp;
+			}
+			lastActivity = timestamp;
+		}
 		if ( previous?.sender === sender && separatorAt === undefined ) {
 			previous.items.push( item );
 		} else {
@@ -549,7 +541,7 @@ export const Conversation = memo( function Conversation( {
 		}
 	}
 	return (
-		<div className={ styles.root } data-session-id={ data.summary.id }>
+		<div ref={ measureConversation } className={ styles.root } data-session-id={ data.summary.id }>
 			{ groups.map( ( group ) => (
 				<Fragment key={ group.items[ 0 ].key }>
 					{ group.separatorAt !== undefined && (
@@ -600,9 +592,7 @@ function SendingPrompt( {
 				onOpenChat={ onOpenChat }
 				onOpenReply={ onOpenReply }
 			/>
-			<span className={ styles.sendingStatus } role="status">
-				{ __( 'Sending…' ) }
-			</span>
+			<VisuallyHidden role="status">{ __( 'Sending…' ) }</VisuallyHidden>
 		</div>
 	);
 }

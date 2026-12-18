@@ -90,7 +90,7 @@ describe( 'Restore from a response', () => {
 		}
 	} );
 
-	it( 'separates restoring the site from branching the chat', async () => {
+	it( 'offers Restore checkpoint alongside Branch in new chat', async () => {
 		setup( {
 			sessions: [
 				{
@@ -107,8 +107,8 @@ describe( 'Restore from a response', () => {
 		fireEvent.click( await screen.findByRole( 'button', MENU ) );
 		const menu = within( await screen.findByRole( 'menu' ) );
 		expect( menu.getByRole( 'menuitem', { name: 'Branch in new chat' } ) ).toBeVisible();
-		expect( menu.getByRole( 'separator' ) ).toBeInTheDocument();
-		expect( menu.getByRole( 'menuitem', { name: 'Restore site…' } ) ).toBeVisible();
+		expect( menu.queryByRole( 'separator' ) ).not.toBeInTheDocument();
+		expect( menu.getByRole( 'menuitem', { name: 'Restore checkpoint…' } ) ).toBeVisible();
 	} );
 
 	it( 'still shows in an archived chat', async () => {
@@ -158,20 +158,20 @@ describe( 'Restore from a response', () => {
 		expect(
 			within( await screen.findByRole( 'menu' ) ).queryByRole( 'separator' )
 		).not.toBeInTheDocument();
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Restore site…' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Restore checkpoint…' } ) );
 		let dialog = await screen.findByRole( 'alertdialog', {
-			name: 'Restore Bakery to before this response?',
+			name: 'Restore Bakery to this checkpoint?',
 		} );
 		expect( dialog ).toHaveTextContent(
-			'Everything changed in the site since then is undone, including changes made outside the chat, such as in the Site Editor or wp-admin. The site’s current state is saved as a checkpoint first.'
+			'This undoes site changes made during and after this response, including edits outside the chat. WordPress Studio saves your current site as a checkpoint first.'
 		);
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) );
 		expect( connector.restoreCheckpoint ).not.toHaveBeenCalled();
 
 		fireEvent.click( first );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Restore site…' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Restore checkpoint…' } ) );
 		dialog = await screen.findByRole( 'alertdialog', {
-			name: 'Restore Bakery to before this response?',
+			name: 'Restore Bakery to this checkpoint?',
 		} );
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Restore' } ) );
 		await waitFor( () =>

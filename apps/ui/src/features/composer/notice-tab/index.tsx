@@ -1,14 +1,14 @@
 import { Button, IconButton, MarqueeLabel } from '@studio/ds';
-import { CreditBalanceIcon, CreditIcon, XIcon } from '@studio/ds/icons';
+import { CircleAlertIcon, CreditBalanceIcon, CreditIcon, XIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useOpenSettings } from '@/data/use-open-settings';
 import styles from './style.module.css';
 import type { SubmitFeedback } from '@studio/ds/hooks';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 export interface ComposerNotice {
 	message: string;
-	icon?: ReactNode;
+	icon?: ComponentType;
 	tourReason?:
 		| 'offline'
 		| 'provider_error'
@@ -30,7 +30,7 @@ export interface ComposerNotice {
 
 export function NoticeTabRow( {
 	message,
-	icon,
+	icon: Icon = CircleAlertIcon,
 	creditIndicator,
 	action,
 	onDismiss,
@@ -47,11 +47,12 @@ export function NoticeTabRow( {
 	tour?: boolean;
 } ) {
 	const openSettings = useOpenSettings();
+	const text = /[\p{Sentence_Terminal}…]$/u.test( message ) ? message : `${ message }.`;
 	const tourProps = {
 		'data-tour-blocked': tour || undefined,
 		'data-tour-reason': tourReason,
 		'data-tour-title': tourTitle,
-		'data-tour-description': tourDescription ?? message,
+		'data-tour-description': tourDescription ?? text,
 	};
 	return (
 		<div
@@ -80,9 +81,10 @@ export function NoticeTabRow( {
 						)
 					}
 				/>
-			) : null }
-			{ icon }
-			<MarqueeLabel>{ message }</MarqueeLabel>
+			) : (
+				<Icon />
+			) }
+			<MarqueeLabel>{ text }</MarqueeLabel>
 			{ action || onDismiss ? (
 				<div className={ styles.actions }>
 					{ action ? (
@@ -102,7 +104,10 @@ export function NoticeTabRow( {
 							className={ styles.dismissButton }
 							shape="round"
 							variant="muted-ghost"
-							label={ __( 'Dismiss credit notice' ) }
+							label={
+								creditIndicator !== undefined ? __( 'Dismiss credit notice' ) : __( 'Close' )
+							}
+							tooltipLabel={ __( 'Close' ) }
 							icon={ <XIcon /> }
 							onClick={ onDismiss }
 						/>
@@ -117,12 +122,14 @@ export function NoticeTabRow( {
 // Queued messages and sending notices share the tab above the composer.
 export function NoticeTab( {
 	notice,
+	role,
 	feedback,
 	hidden,
 	tour = false,
 	children,
 }: {
 	notice?: ComposerNotice;
+	role: 'alert' | 'status';
 	feedback: SubmitFeedback;
 	hidden?: boolean;
 	tour?: boolean;
@@ -137,12 +144,7 @@ export function NoticeTab( {
 		>
 			{ children }
 			{ notice ? (
-				<NoticeTabRow
-					{ ...notice }
-					role={ notice.onDismiss ? 'status' : 'alert' }
-					feedback={ feedback }
-					tour={ tour }
-				/>
+				<NoticeTabRow { ...notice } role={ role } feedback={ feedback } tour={ tour } />
 			) : null }
 		</div>
 	);

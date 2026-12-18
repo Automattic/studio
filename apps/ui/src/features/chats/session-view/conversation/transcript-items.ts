@@ -41,7 +41,7 @@ type RenderItem =
 	| { kind: 'branch-origin'; key: string; sessionId: string; entryId: string }
 	| {
 			kind: 'user-text';
-			separatorAt?: number;
+			timestamp: number | null;
 			entryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			key: string;
@@ -52,6 +52,7 @@ type RenderItem =
 	  }
 	| {
 			kind: 'assistant-text';
+			timestamp?: number | null;
 			checkpoint?: { siteId: string; id: string };
 			entryId?: string;
 			key: string;
@@ -149,6 +150,7 @@ function collectAssistantMessageItems(
 		.map( ( block ) => ( block.text as string ).trim() )
 		.join( '\n\n' );
 	const lastTextBlock = textBlocks[ textBlocks.length - 1 ];
+	const streaming = isStreamingReply( entry );
 
 	message.content.forEach( ( block, blockIndex ) => {
 		if ( block.type === 'text' && typeof block.text === 'string' ) {
@@ -156,13 +158,13 @@ function collectAssistantMessageItems(
 			if ( text ) {
 				items.push( {
 					kind: 'assistant-text',
-					entryId:
-						isStreamingReply( entry ) || 'pendingPersistence' in entry ? undefined : entry.id,
+					timestamp: block === lastTextBlock && ! streaming ? getTimestamp( entry ) : undefined,
+					entryId: streaming || 'pendingPersistence' in entry ? undefined : entry.id,
 					key: `${ entryIndex }:${ blockIndex }:text`,
 					text,
 					messageText: fullMessageText,
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
-					streaming: isStreamingReply( entry ) || undefined,
+					streaming: streaming || undefined,
 				} );
 			}
 		} else if (
@@ -265,6 +267,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 		if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
+			const timestamp = getTimestamp( entry );
 			if ( data.visualAnnotations?.length ) {
 				// Each note shows its own images; the first bubble takes the rest.
 				const noteImageIds = new Set(
@@ -273,6 +276,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				data.visualAnnotations.forEach( ( annotation, annotationIndex ) => {
 					items.push( {
 						kind: 'user-text',
+						timestamp,
 						entryId: annotationIndex
 							? `${ data.inputId ?? entry.id }:annotation:${ annotationIndex }`
 							: data.inputId ?? entry.id,
@@ -292,6 +296,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			}
 			items.push( {
 				kind: 'user-text',
+				timestamp,
 				entryId: data.inputId ?? entry.id,
 				reply: data.reply,
 				key: `${ entryIndex }:user`,
@@ -408,7 +413,6 @@ function getTimestamp( entry: SessionEntry | undefined ): number | null {
 }
 
 const entryIndexOf = ( item: RenderItem ) => Number.parseInt( item.key, 10 );
-const CHAT_BREAK_MS = 15 * 60_000;
 
 /**
  * Groups each turn beneath its elapsed-time header. Assistant messages, questions and
@@ -437,8 +441,6 @@ export function entriesToTranscriptItems(
 
 	// Items come in entry order and turns cover the entries end to end.
 	let nextItem = 0;
-	let lastPrompt: number | null = null;
-	let lastActivity: number | null = null;
 	return turns.flatMap( ( [ start, end ], turnIndex ) => {
 		const turnEntries = entries.slice( start, end );
 		const turnItems: RenderItem[] = [];
@@ -449,24 +451,6 @@ export function entriesToTranscriptItems(
 		const closed = turnEntries.find( ( entry ) =>
 			isStudioCustomEntryOfType( entry, 'studio.turn_closed' )
 		) as StudioCustomEntry< 'studio.turn_closed' > | undefined;
-		// A long run is not a break in the conversation. Count idle time from
-		// its end, and keep a batch of notes under a single timestamp.
-		const sentAt = getTimestamp( prompt );
-		const first = turnItems[ 0 ];
-		if ( sentAt !== null && first?.kind === 'user-text' ) {
-			if (
-				lastPrompt === null ||
-				new Date( lastPrompt ).toDateString() !== new Date( sentAt ).toDateString() ||
-				( lastActivity !== null && sentAt - lastActivity >= CHAT_BREAK_MS )
-			) {
-				first.separatorAt = sentAt;
-			}
-			lastPrompt = sentAt;
-		}
-		const last = turnItems.at( -1 );
-		if ( last )
-			lastActivity =
-				getTimestamp( closed ) ?? getTimestamp( entries[ entryIndexOf( last ) ] ) ?? sentAt;
 		const running = run.running && turnIndex === turns.length - 1 && ! closed;
 		const worked = turnItems.some(
 			( item ) => item.kind === 'tool-use' || item.kind === 'progress'

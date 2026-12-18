@@ -435,6 +435,8 @@ export interface SiteVisibilityDetails {
 	visibility: SiteVisibility | 'unknown';
 	availableValues?: SiteVisibility[];
 	message?: string;
+	// Where to fix what `message` describes, in place of `ProviderSitesInfo.visibility.manage`.
+	link?: SiteLink;
 	url: string;
 	launchStatus?: string;
 }

@@ -24,5 +24,7 @@ export interface SiteInfo {
 	running: boolean;
 	// A remote site the agent works on directly, as `<provider>:<id>`.
 	remoteSite?: string;
+	// Set by the host for this turn only, while the site is still a preview.
+	unlaunchedPreview?: boolean;
 	url?: string;
 }

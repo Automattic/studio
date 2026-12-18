@@ -31,7 +31,8 @@ afterEach( async () => {
 function startTurn(
 	prompt: string,
 	events: string[] = [],
-	onAskUser?: BrowserAgentTurnConfig[ 'onAskUser' ]
+	onAskUser?: BrowserAgentTurnConfig[ 'onAskUser' ],
+	unlaunchedPreview = false
 ) {
 	const host = { ...createFakeHost( root ), openLiveSite: async () => createDiskLiveSite( root ) };
 	const config: BrowserAgentTurnConfig = {
@@ -44,7 +45,13 @@ function startTurn(
 			return id;
 		},
 		ai: { model: faux.getModel() } as BrowserAgentTurnConfig[ 'ai' ],
-		activeSite: { name: 'Bakery', path: '', running: true, remoteSite: 'wpcom:1' },
+		activeSite: {
+			name: 'Bakery',
+			path: '',
+			running: true,
+			remoteSite: 'wpcom:1',
+			unlaunchedPreview,
+		},
 		onAskUser,
 		onEvent: ( event ) => {
 			if ( event.type === 'message_end' ) {
@@ -107,6 +114,36 @@ it( 'runs a turn on the site’s server and records it in the entries the Node r
 		'assistant',
 		'user',
 	] );
+} );
+
+it( 'switches from local approvals to live approvals in the same chat after launch', async () => {
+	const requests: TranscriptContext[] = [];
+	function capture( context: TranscriptContext ) {
+		requests.push( context );
+		return fauxAssistantMessage( 'Done.' );
+	}
+	faux.setResponses( [ capture, capture ] );
+	const ask = vi.fn();
+	await startTurn( 'Activate Lather', [], ask, true ).result;
+	await startTurn( 'Redesign the homepage', [], ask ).result;
+
+	const [ preview, launched ] = requests.map( ( { messages } ) => {
+		const system = messages[ 0 ];
+		return system.role === 'system'
+			? system.toolsAdded?.find( ( tool ) => tool.name === 'confirm_action' )?.description
+			: undefined;
+	} );
+	expect( preview ).toContain( 'unlaunched preview like a local site' );
+	expect( preview ).toContain( 'activating a requested theme' );
+	expect( preview ).toContain( 'before launching' );
+	expect( preview ).toContain( 'delete or overwrite' );
+	expect( preview ).not.toContain( 'a big change' );
+	expect( launched ).toContain( 'a big change' );
+	expect( launched ).not.toContain( 'unlaunched preview' );
+	expect( JSON.stringify( requests[ 0 ].messages.at( -2 ) ) ).toContain(
+		'an unlaunched preview on WordPress.com'
+	);
+	expect( JSON.stringify( requests[ 1 ].messages.at( -2 ) ) ).toContain( 'live on WordPress.com' );
 } );
 
 it( 'offers the Node runtime’s tools for a live site, minus the ones for sites on a computer', async () => {

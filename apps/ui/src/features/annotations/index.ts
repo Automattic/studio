@@ -1,3 +1,4 @@
+export { AnnotationTools } from './annotation-tools';
 export { AnnotationMarker } from './marker';
 export { type AnnotationAnchor, AnnotationOverlay } from './overlay';
 export {

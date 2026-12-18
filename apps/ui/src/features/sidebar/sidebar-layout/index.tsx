@@ -73,20 +73,14 @@ interface SidebarLayoutProps {
 	children: ReactNode;
 	headerAction?: ReactNode;
 	chatOnly?: boolean;
+	showSidebar?: boolean;
 }
-export function SidebarLayout( props: SidebarLayoutProps ) {
-	const { capabilities } = useConnector();
-	if ( capabilities.guest ) {
-		return (
-			<div className={ styles.root }>
-				<main className={ styles.main }>{ props.children }</main>
-				<AppToasts topCenter={ props.chatOnly } />
-			</div>
-		);
-	}
-	return <WorkspaceSidebar { ...props } />;
-}
-function WorkspaceSidebar( { children, headerAction, chatOnly = false }: SidebarLayoutProps ) {
+export function SidebarLayout( {
+	children,
+	headerAction,
+	chatOnly = false,
+	showSidebar = true,
+}: SidebarLayoutProps ) {
 	const connector = useConnector();
 	const hosted = ! connector.capabilities.localMachine;
 	const fullscreen = useFullscreen();
@@ -112,6 +106,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 		'closed'
 	);
 	const [ retainFlyout, setRetainFlyout ] = useState( false );
+	if ( ! showSidebar && sidebarFlyoutState !== 'closed' ) setSidebarFlyoutState( 'closed' );
 	const peek = sidebarFlyoutState === 'hover';
 	const sidebarFlyoutOpen = sidebarFlyoutState === 'open';
 	const focusDockedSidebar = useRef( false );
@@ -181,15 +176,15 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 		wasEmptyWorkspace.current = emptyWorkspace;
 	}, [ hosted, workspaceLoaded, emptyWorkspace, overlay, setCollapsed ] );
 	useEffect( () => {
-		if ( overlay ) setCollapsed( true );
+		if ( overlay && showSidebar ) setCollapsed( true );
 		return clearHoverTimer;
-	}, [ overlay, setCollapsed, clearHoverTimer ] );
+	}, [ overlay, showSidebar, setCollapsed, clearHoverTimer ] );
 	const [ wasOverlay, setWasOverlay ] = useState( overlay );
 	if ( wasOverlay !== overlay ) {
 		setWasOverlay( overlay );
 		setSidebarFlyoutState( ! overlay && sidebarFlyoutState !== 'closed' ? 'hover' : 'closed' );
 	}
-	const docked = ! overlay && ! collapsed;
+	const docked = showSidebar && ! overlay && ! collapsed;
 	const open = docked || sidebarFlyoutOpen;
 	const sidebarFlyoutVisible = sidebarFlyoutState !== 'closed';
 	useSidebarWindowButtons( fullscreen );
@@ -307,13 +302,17 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 		'--docked-sidebar-width': docked ? 'var(--sidebar-width)' : '0px',
 	} as CSSProperties;
 
-	useEffect( () => connector.onToggleSidebar( toggleSidebar ), [ connector, toggleSidebar ] );
+	const sidebarToggle = showSidebar ? toggleSidebar : undefined;
+	useEffect(
+		() => sidebarToggle && connector.onToggleSidebar( sidebarToggle ),
+		[ connector, sidebarToggle ]
+	);
 
 	return (
 		<SidebarHeaderActionContext.Provider value={ headerAction }>
 			<SidebarCollapsedContext.Provider value={ ! docked }>
 				<SidebarOpenContext.Provider value={ open }>
-					<SidebarToggleContext.Provider value={ toggleSidebar }>
+					<SidebarToggleContext.Provider value={ sidebarToggle }>
 						<SidebarHoverContext.Provider value={ { peek } }>
 							<div
 								className={ styles.root }
@@ -331,7 +330,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 									! hosted && hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined
 								}
 							>
-								{ hosted && (
+								{ hosted && showSidebar && (
 									<img
 										className={ styles.appIcon }
 										src={ appIcon }
@@ -360,7 +359,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 									className={ styles.sidebarFlyoutAnchor }
 									aria-hidden
 								/>
-								{ ( ! docked || retainFlyout ) && (
+								{ showSidebar && ( ! docked || retainFlyout ) && (
 									<Popover.Root
 										open={ peek || sidebarFlyoutOpen }
 										onOpenChange={ ( next, details ) => {
@@ -433,27 +432,29 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 										</Popover.Popup>
 									</Popover.Root>
 								) }
-								<div
-									className={ clsx(
-										styles.sidebarFrame,
-										! docked && styles.sidebarCollapsed,
-										dockingFromPeek && styles.sidebarDocking,
-										sidebarResize.isResizing && styles.sidebarResizing
-									) }
-									aria-hidden={ ! docked || undefined }
-								>
-									<aside ref={ dockedSidebarRef } className={ styles.sidebar }>
-										<SidebarHeader action={ docked ? headerAction : undefined } />
-										<SidebarContents
-											active={ docked }
-											hasMacTitleBar={ hasMacTitleBar }
-											scrollRef={ ( node ) => {
-												dockedSidebarScrollRef.current = node;
-												setDockedFade( node );
-											} }
-										/>
-									</aside>
-								</div>
+								{ showSidebar && (
+									<div
+										className={ clsx(
+											styles.sidebarFrame,
+											! docked && styles.sidebarCollapsed,
+											dockingFromPeek && styles.sidebarDocking,
+											sidebarResize.isResizing && styles.sidebarResizing
+										) }
+										aria-hidden={ ! docked || undefined }
+									>
+										<aside ref={ dockedSidebarRef } className={ styles.sidebar }>
+											<SidebarHeader action={ docked ? headerAction : undefined } />
+											<SidebarContents
+												active={ docked }
+												hasMacTitleBar={ hasMacTitleBar }
+												scrollRef={ ( node ) => {
+													dockedSidebarScrollRef.current = node;
+													setDockedFade( node );
+												} }
+											/>
+										</aside>
+									</div>
+								) }
 								<main
 									ref={ workspaceRef }
 									className={ styles.main }

@@ -99,6 +99,10 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	const newSessionSiteId = getNewSessionSiteId( pathname );
 	const { data: sites } = useSites();
 	const workspaceSites = useWorkspaceSites();
+	const emptyHostedWorkspace =
+		! connector.capabilities.localMachine &&
+		( pathname === '/' || pathname === '/sites' ) &&
+		! workspaceSites?.length;
 	const { data: sessionData } = useSession( sessionId );
 	const { data: sessions } = useSessions();
 	const sessionSummary =
@@ -489,7 +493,10 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		);
 
 	const content = (
-		<SidebarLayout chatOnly={ ! panelVisible && !! ( sessionId || newSessionSiteId ) }>
+		<SidebarLayout
+			showSidebar={ ! emptyHostedWorkspace }
+			chatOnly={ ! panelVisible && !! ( sessionId || newSessionSiteId ) }
+		>
 			<AccountPromptDialog
 				open={ providerPromptOpen }
 				onOpenChange={ setProviderPromptOpen }

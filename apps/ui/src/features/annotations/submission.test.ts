@@ -28,6 +28,36 @@ const note = ( overrides: Partial< PreviewAnnotation > ): PreviewAnnotation => (
 } );
 
 describe( 'annotationSubmission', () => {
+	it( 'shares one original between photo points and keeps the area and drawing captures separate', () => {
+		const point = { x: 0.45, y: 0.38 };
+		const path = 'chat-image:garden.png';
+		const source = { ...image( 'garden' ), dataBase64: 'eQ==' };
+		const notes = [
+			note( { path, point } ),
+			note( { id: 'n2', path, point: { x: 0.8, y: 0.5 } } ),
+			note( { id: 'n3', path, kind: 'region', images: [ image( 'area' ) ] } ),
+			note( { id: 'n4', path, kind: 'drawing', images: [ image( 'pen' ) ] } ),
+		];
+		const { options, prompt } = annotationSubmission( 'Check this', [], notes, source );
+		expect( options.images.map( ( item ) => item.id ) ).toEqual( [ 'garden', 'area', 'pen' ] );
+		expect( options.visualAnnotations[ 1 ] ).toMatchObject( {
+			elementLabel: 'garden.png',
+			imageIds: [ 'garden' ],
+		} );
+		expect( prompt ).toContain( JSON.stringify( point ) );
+		expect( prompt ).toContain( '"kind":"drawing"' );
+		expect( prompt ).not.toContain( 'site preview' );
+		expect( notes[ 0 ].images ).toEqual( [] );
+		expect( annotationSubmission( '', [ source ], notes, source ).options.images ).toHaveLength(
+			3
+		);
+		expect(
+			annotationSubmission( '', [], notes.slice( 2 ), source ).options.images.map(
+				( item ) => item.id
+			)
+		).toEqual( [ 'area', 'pen' ] );
+	} );
+
 	it( 'sends a selected area with its screenshot and geometry without inventing a selector', () => {
 		const area = { left: 10, top: 120, width: 300, height: 200 };
 		const { prompt, options } = annotationSubmission(

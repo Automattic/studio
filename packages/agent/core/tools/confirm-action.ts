@@ -4,14 +4,18 @@ import { defineTool, READ_ONLY, type StudioToolDefinition } from './define-tool'
 import { textResult } from './utils';
 import type { AskUserHandler } from '@studio/agent/core/types';
 
-const BIG_LIVE_CHANGE =
-	'the first write of a big change its visitors will see at once, such as a new theme, a redesigned page or template, or edits to many posts';
-
 const WHEN_TO_ASK =
 	'Call it right before you delete or overwrite anything the user did not name themselves, whatever it is and wherever it lives. ' +
 	'What matters is who chose the target: when the request is open-ended ("clean up", "free up space", "start over") or you picked what goes, ask, and list on the card exactly what will go. ' +
-	'Always call it before site_push or site_pull when the user did not name the remote site, even when the local site has only one, and name that site on the card. ' +
-	`On a live site, also call it before ${ BIG_LIVE_CHANGE }, even when the user asked for that change, and list on the card what will change. ` +
+	'Always call it before site_push or site_pull when the user did not name the remote site, even when the local site has only one, and name that site on the card. ';
+
+const LIVE_CHANGE =
+	'On a live site, also call it before the first write of a big change its visitors will see at once, such as a new theme, a redesigned page or template, or edits to many posts, even when the user asked for that change, and list on the card what will change. ';
+
+const PREVIEW_CHANGE =
+	'Treat the active unlaunched preview like a local site. Do not ask for routine build steps such as activating a requested theme or redesigning a page. Ask before launching the site or making it public. ';
+
+const WHEN_TO_SKIP =
 	'Otherwise, do not call it when the user named the exact thing to delete or replace, for small edits they asked for on a live site, like a text fix or a new page, for files and content you created in this conversation, for the routine steps of a local site build, or once they told you not to ask.';
 
 const WHEN_TO_ASK_IN_AUTO =
@@ -30,14 +34,22 @@ export function createConfirmActionTool(
 	onAskUser: AskUserHandler,
 	{
 		autoMode,
+		unlaunchedPreview = false,
 		unattended = false,
 		declinedActions = new Set< string >(),
-	}: { autoMode: boolean; unattended?: boolean; declinedActions?: Set< string > }
+	}: {
+		autoMode: boolean;
+		unlaunchedPreview?: boolean;
+		unattended?: boolean;
+		declinedActions?: Set< string >;
+	}
 ): StudioToolDefinition {
+	const whenToAsk =
+		WHEN_TO_ASK + ( unlaunchedPreview ? PREVIEW_CHANGE : LIVE_CHANGE ) + WHEN_TO_SKIP;
 	return defineTool(
 		'confirm_action',
 		'Shows the user a confirmation card for an action and waits for their answer. ' +
-			`${ autoMode ? WHEN_TO_ASK_IN_AUTO : WHEN_TO_ASK } ` +
+			`${ autoMode ? WHEN_TO_ASK_IN_AUTO : whenToAsk } ` +
 			'One card covers several related actions, such as deleting five sites. ' +
 			'Run the action only when the result is "Approved".' +
 			( unattended ? ` ${ UNATTENDED }` : '' ),

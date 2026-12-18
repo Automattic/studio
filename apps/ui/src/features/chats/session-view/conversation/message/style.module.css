@@ -104,6 +104,40 @@
 	max-width: var( --message-body-width );
 }
 
+.referenceChip[data-image-reply] {
+	height: var( --space-5 );
+	border: none;
+	margin-inline-end: var( --space-1 );
+}
+.referenceChip:has( .replyPreview ) {
+	height: var( --space-6 );
+}
+
+.replyPreview {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	flex: none;
+	width: var( --space-6 );
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var( --radius-sm );
+	background: var( --muted );
+}
+
+.replyPreview img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.referenceChip[data-image-reply] > a {
+	padding-inline: 0;
+}
+.referenceChip[data-image-reply]:hover .referenceText {
+	text-decoration: underline;
+}
+
 .referenceChip + .userMessageRow > .userAttachments > .userAttachment:first-child {
 	border-start-end-radius: var( --radius-lg );
 }

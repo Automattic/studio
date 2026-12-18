@@ -796,7 +796,6 @@ it( 'closes the final tab from the site home and leaves the site running', async
 	fireEvent.click( screen.getByRole( 'button', { name: 'Close First' } ) );
 	await screen.findByRole( 'button', { name: 'Show panel' } );
 	expect( history.location.pathname ).toBe( '/sites/one/new' );
-	expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();
 	expect( connector.stopSite ).not.toHaveBeenCalled();
 	expect( connector.state.sites[ 0 ].running ).toBe( true );
 } );

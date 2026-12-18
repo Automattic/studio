@@ -318,6 +318,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 							<div
 								className={ styles.root }
 								data-mac-title-bar={ hasMacTitleBar || undefined }
+								data-sidebar-overlay={ overlay || undefined }
 								data-sidebar-below-header={
 									( ( overlay || hosted ) && ! hasMacTitleBar ) || undefined
 								}

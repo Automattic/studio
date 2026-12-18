@@ -192,7 +192,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 	const docked = ! overlay && ! collapsed;
 	const open = docked || sidebarFlyoutOpen;
 	const sidebarFlyoutVisible = sidebarFlyoutState !== 'closed';
-	const flyoutContentsRef = useSidebarWindowButtons( docked, sidebarFlyoutVisible );
+	useSidebarWindowButtons( fullscreen );
 	useLayoutEffect( () => {
 		if ( docked && focusDockedSidebar.current ) {
 			focusDockedSidebar.current = false;
@@ -413,7 +413,6 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 											className={ styles.sidebarFlyout }
 										>
 											<aside
-												ref={ flyoutContentsRef }
 												className={ styles.sidebarFlyoutContents }
 												onPointerEnter={ clearHoverTimer }
 												onPointerLeave={ hoverLeave }

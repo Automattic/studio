@@ -7,10 +7,17 @@
 }
 
 .questionBatch > * {
-	max-inline-size: 85%;
+	max-inline-size: var( --chat-bubble-width );
 }
 
-.questionWithImages {
+.questionBubble {
+	--radius-message: var( --space-4_5 );
+	--space-message-inline: var( --space-2_5 );
+	--space-message-block: var( --space-2_5 );
+}
+
+.questionBatch > .questionWithImages {
+	max-inline-size: 85%;
 	align-self: stretch;
 }
 
@@ -36,7 +43,7 @@
 	flex-basis: 100%;
 	width: 100%;
 	aspect-ratio: 4 / 3;
-	border-radius: var( --radius-lg );
+	border-radius: var( --radius-attachment-thumbnail );
 	background-color: var( --background );
 }
 
@@ -80,7 +87,7 @@
 	max-width: none;
 	padding: 0;
 	overflow: hidden;
-	border-radius: var( --radius-lg );
+	border-radius: var( --radius-attachment-thumbnail );
 }
 
 .questionOptionZoomArtwork {

@@ -3,16 +3,34 @@ import type { AccountSite } from '@studio/common/lib/remote-sites';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export function isPreviewExpired(
+	preview: NonNullable< AccountSite[ 'preview' ] >,
+	now = Date.now()
+) {
+	return preview.expired || ( preview.expiresAt !== undefined && preview.expiresAt <= now );
+}
+
 // When WordPress.com stops keeping a site that isn't launched yet, in words.
 export function describePreviewExpiry(
 	preview: NonNullable< AccountSite[ 'preview' ] >,
-	now = Date.now()
+	{
+		now = Date.now(),
+		format = 'relative',
+		locale,
+	}: { now?: number; format?: 'relative' | 'date'; locale?: string } = {}
 ): string | undefined {
-	if ( preview.expired || ( preview.expiresAt !== undefined && preview.expiresAt <= now ) ) {
+	if ( isPreviewExpired( preview, now ) ) {
 		return __( 'Expired' );
 	}
 	if ( preview.expiresAt === undefined ) {
 		return undefined;
+	}
+	if ( format === 'date' ) {
+		return sprintf(
+			/* translators: %s: the date a preview site expires */
+			__( 'Expires %s' ),
+			new Date( preview.expiresAt ).toLocaleDateString( locale, { month: 'short', day: 'numeric' } )
+		);
 	}
 	const days = Math.floor( ( preview.expiresAt - now ) / DAY_MS );
 	return days < 1
@@ -24,15 +42,15 @@ export function describePreviewExpiry(
 		  );
 }
 
-// A site that isn't launched shows its pages to a visitor who comes with its share code only, and
-// with WordPress.com's badge to launch it, which the app replaces.
-export function withShareCode( url: string, shareUrl: string | undefined ): string {
+// WordPress.com needs both flags to omit the admin bar and Atomic proxy badge.
+export function getWpcomFrameUrl( url: string, shareUrl?: string ): string {
+	const frame = new URL( url );
+	frame.searchParams.set( 'iframe', 'true' );
+	frame.searchParams.set( 'preview', 'true' );
 	const code = shareUrl && new URL( shareUrl ).searchParams.get( 'share' );
-	if ( ! code ) {
-		return url;
+	if ( code ) {
+		frame.searchParams.set( 'share', code );
+		frame.searchParams.set( 'hide_claim', '1' );
 	}
-	const shared = new URL( url );
-	shared.searchParams.set( 'share', code );
-	shared.searchParams.set( 'hide_claim', '1' );
-	return shared.href;
+	return frame.href;
 }

@@ -48,6 +48,33 @@ async function setup(
 	const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	return { connector, input, entries, summary };
 }
+it( 'keeps two actions inline in a narrow chat and reserves a slot for overflow when needed', async ( {
+	onTestFinished,
+} ) => {
+	const width = vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 360 );
+	onTestFinished( () => width.mockRestore() );
+	await setup();
+	const actionsFor = ( text: string ) =>
+		within( screen.getByText( text ).closest< HTMLElement >( '[data-message-id]' )! );
+	const prompt = actionsFor( 'Help with the palette' );
+	expect( prompt.getAllByRole( 'button' ) ).toEqual( [
+		prompt.getByRole( 'button', { name: 'Copy message' } ),
+		prompt.getByRole( 'button', { name: 'Reply' } ),
+	] );
+	const excerpt = 'Use a coral palette for the header.';
+	const response = actionsFor( excerpt );
+	const menu = response.getByRole( 'button', { name: 'Message actions' } );
+	expect( response.getAllByRole( 'button' ) ).toEqual( [
+		response.getByRole( 'button', { name: 'Copy message' } ),
+		menu,
+	] );
+	fireEvent.click( menu );
+	expect( await screen.findByRole( 'menuitem', { name: 'Branch in new chat' } ) ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'menuitem', { name: 'Reply' } ) );
+	expect( screen.getByRole( 'button', { name: 'Remove reply' } ).parentElement ).toHaveTextContent(
+		excerpt
+	);
+} );
 it.each( [
 	{ sender: 'user', messageIndex: 0, excerpt: 'Help with the palette' },
 	{ sender: 'assistant', messageIndex: 1, excerpt: 'Use a coral palette for the header.' },
@@ -181,6 +208,24 @@ it( 'sends an answer to a stopped question as a new reply to the saved question'
 	await waitFor( () => expect( questionGroup().parentElement ).toHaveFocus() );
 } );
 
+it( 'shows just the question when the user follows up with a regular message', async () => {
+	const question = 'Which palette would you pick?';
+	const entry = agentQuestionEntry( question, [ 'Coral', 'Blue' ] ) as SessionEntry & {
+		data: object;
+	};
+	await setup( undefined, true, [
+		{ ...entry, data: { ...entry.data, endsTurn: true } } as SessionEntry,
+		turnClosedEntry( 'success' ),
+		promptEntry( 'Use green instead.' ),
+	] );
+
+	expect( screen.getByText( question ) ).toBeVisible();
+	expect( screen.getByText( 'Use green instead.' ) ).toBeVisible();
+	expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Answered in the chat' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Not answered' ) ).not.toBeInTheDocument();
+} );
+
 it( 'answers questions that ended the turn with a message, not inside the run', async () => {
 	const { connector, entries, summary } = await setup();
 	const palette = 'Which palette would you pick?';
@@ -299,7 +344,11 @@ it( 'keeps reply actions off image galleries', async () => {
 	expect( screen.getAllByRole( 'button', { name: 'Reply' } ) ).toHaveLength( 1 );
 } );
 
-it( 'replies to an image-only message with its filename as context', async () => {
+it( 'keeps Reply directly available on an image-only message in a narrow chat', async ( {
+	onTestFinished,
+} ) => {
+	const width = vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 360 );
+	onTestFinished( () => width.mockRestore() );
 	const prompt = {
 		...promptEntry( '' ),
 		data: {
@@ -315,7 +364,12 @@ it( 'replies to an image-only message with its filename as context', async () =>
 		},
 	} as SessionEntry;
 	const { connector, input } = await setup( prompt );
-	fireEvent.click( screen.getAllByRole( 'button', { name: 'Reply' } )[ 0 ] );
+	const image = within(
+		screen.getByRole( 'img', { name: 'header.png' } ).closest< HTMLElement >( '[data-message-id]' )!
+	);
+	const reply = image.getByRole( 'button', { name: 'Reply' } );
+	expect( image.getAllByRole( 'button' ) ).toEqual( [ reply ] );
+	fireEvent.click( reply );
 	expect( screen.getByText( 'header.png' ) ).toBeVisible();
 	setComposerText( input, 'Make this heading larger' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );

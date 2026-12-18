@@ -11,6 +11,12 @@
 	top: var( --band-height );
 }
 
+.publishPopover,
+.publishRows {
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+}
+
 .publishPopover {
 	--publish-inset: var( --space-2 );
 	--surface: var( --surface-1 );
@@ -19,8 +25,6 @@
 	max-block-size: var( --available-height );
 	padding: var( --publish-inset );
 	border-radius: calc( var( --radius-lg ) + var( --publish-inset ) );
-	font-size: var( --text-xs );
-	line-height: var( --text-xs--line-height );
 	overflow-x: hidden;
 	overflow-y: auto;
 	transition:
@@ -46,7 +50,7 @@
 	transition: none;
 }
 
-.publishPopover :is( .accessTrigger, .destinationRowControl ) {
+:is( .publishPopover, .publishRows ) :is( .accessTrigger, .destinationRowControl ) {
 	font-size: inherit;
 	font-weight: var( --font-weight-normal );
 	line-height: inherit;

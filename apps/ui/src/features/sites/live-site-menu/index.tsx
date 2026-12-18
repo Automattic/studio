@@ -180,7 +180,7 @@ export function LiveSiteMenuItems( {
 			{ actions.manageOnWpcom && (
 				<Menu.Item onClick={ actions.manageOnWpcom }>
 					<ExternalLinkIcon />
-					{ __( 'Manage on WordPress.com' ) }
+					{ __( 'Open Dashboard' ) }
 				</Menu.Item>
 			) }
 			<CopyLinkMenuItem url={ actions.url } showCopyNotice />

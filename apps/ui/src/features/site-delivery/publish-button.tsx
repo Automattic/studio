@@ -11,7 +11,6 @@ import {
 	NotificationDot,
 	Popover,
 	Skeleton,
-	Spinner,
 	Dialog,
 	Select,
 	SelectContent,
@@ -82,7 +81,7 @@ import { PublishedTime } from './published-time';
 import { PullPreviewDialog } from './pull-preview-dialog';
 import { getShareViewTitle, shareEntryView } from './share-view';
 import { SiteAddressRow } from './site-address-row';
-import { SiteDeliveryPanel, SiteDeliveryTrigger } from './site-delivery-panel';
+import { PublishTrigger, SiteDeliveryPanel } from './site-delivery-panel';
 import { SiteDeliveryStep } from './site-delivery-step';
 import styles from './style.module.css';
 import { SelectRow } from './select-row';
@@ -1388,44 +1387,34 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					resetClosedOptions();
 				} }
 			>
-				<SiteDeliveryTrigger
+				<PublishTrigger
+					ref={ trigger }
+					data-tour="publish"
 					tooltip={ __( 'Share a preview or publish your site' ) }
 					tooltipDisabled={ progress?.step === 'share' || progress?.step === 'publish' }
-					button={
-						<Button
-							ref={ trigger }
-							data-tour="publish"
-							className={ styles.publishTrigger }
-							variant="neutral"
-							aria-label={ __( 'Publish…' ) }
-							aria-description={
-								setupError ??
-								( activity?.kind === 'error'
-									? activity.message
-									: pending || selectedPending
-									? activity?.direction === 'pull'
-										? __( 'Pulling…' )
-										: ( openingCheckout && openingDescription ) || __( 'Publishing…' )
-									: undefined )
-							}
-						>
-							{ ( ! publishingNewSite || ! open ) && ( pending || selectedPending ) && (
-								<Spinner data-icon="inline-start" />
-							) }
-							<span>{ __( 'Publish' ) }</span>
-							{ hasChanges && ! selectedPending && (
-								<span className={ styles.changeDot } data-pulse={ ! open || undefined }>
-									<NotificationDot
-										position="inline"
-										tone="current"
-										size="md"
-										label={ __( 'Local changes' ) }
-									/>
-								</span>
-							) }
-						</Button>
+					loading={ ( ! publishingNewSite || ! open ) && ( pending || selectedPending ) }
+					aria-description={
+						setupError ??
+						( activity?.kind === 'error'
+							? activity.message
+							: pending || selectedPending
+							? activity?.direction === 'pull'
+								? __( 'Pulling…' )
+								: ( openingCheckout && openingDescription ) || __( 'Publishing…' )
+							: undefined )
 					}
-				/>
+				>
+					{ hasChanges && ! selectedPending && (
+						<span className={ styles.changeDot } data-pulse={ ! open || undefined }>
+							<NotificationDot
+								position="inline"
+								tone="current"
+								size="md"
+								label={ __( 'Local changes' ) }
+							/>
+						</span>
+					) }
+				</PublishTrigger>
 				<SiteDeliveryPanel
 					label={ panelTitle }
 					stopped={ ! site.running }

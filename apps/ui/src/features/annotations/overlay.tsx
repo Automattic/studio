@@ -19,7 +19,7 @@ import { displayShortcut } from '@wordpress/keycodes';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useComposerAttachments, useFileDrop } from '@/data/use-composer-attachments';
-import { isImeComposing, isShortcut } from '@/lib/keyboard';
+import { isImeComposing, matchesShortcutModifiers, usePrimaryModifier } from '@/lib/keyboard';
 import {
 	closestRegionCorner,
 	getRegionBounds,
@@ -312,10 +312,12 @@ function NoteEditor( {
 
 	const hasContent = hasAnnotationContent( note );
 	const { data: preferences } = useUserPreferences();
-	const batchNotes = preferences?.batchAnnotations ?? true;
-	const submit = ( sendImmediately = false ) => {
+	const batchByDefault = preferences?.batchAnnotations ?? true;
+	const batchNotes = batchByDefault !== usePrimaryModifier();
+	const submit = ( event: KeyboardEvent | MouseEvent ) => {
 		if ( ! hasContent || editorBusy || confirmingDiscard ) return;
-		if ( batchNotes && ! sendImmediately ) stageAnnotations( siteId, [ note.id ], true );
+		if ( batchByDefault !== matchesShortcutModifiers( event ) )
+			stageAnnotations( siteId, [ note.id ], true );
 		else onSend( [ note.id ] );
 		closeAnnotationEditor( siteId );
 	};
@@ -398,7 +400,7 @@ function NoteEditor( {
 					onKeyDown={ ( event ) => {
 						if ( isImeComposing( event ) || event.key !== 'Enter' || event.shiftKey ) return;
 						event.preventDefault();
-						submit( isShortcut( event.nativeEvent, 'Enter' ) );
+						submit( event.nativeEvent );
 					} }
 				/>
 				{ confirmingDiscard ? (
@@ -427,16 +429,17 @@ function NoteEditor( {
 									shape="round"
 									label={ batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' ) }
 									disabled={ ! hasContent || editorBusy }
-									onClick={ () => submit() }
+									onClick={ ( event ) => submit( event.nativeEvent ) }
 								/>
 							}
 						/>
 						<TooltipShortcutContent
 							shortcuts={ [
-								{ label: batchNotes ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
-								...( batchNotes
-									? [ { label: __( 'Send' ), shortcut: displayShortcut.primary( '↵' ) } ]
-									: [] ),
+								{ label: batchByDefault ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
+								{
+									label: batchByDefault ? __( 'Send' ) : __( 'Add' ),
+									shortcut: displayShortcut.primary( '↵' ),
+								},
 							] }
 						/>
 					</Tooltip>

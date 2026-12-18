@@ -6,6 +6,8 @@ import { FloatingSurface } from '../surface';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../tooltip';
 import styles from './style.module.css';
 
+const THUMBNAIL_OFFSET = 6;
+
 export function ThumbnailTooltipImage( {
 	thumbnail,
 	label,
@@ -51,7 +53,7 @@ export function ThumbnailTooltip( {
 				motion="popover"
 				side={ side }
 				align="start"
-				sideOffset={ side === 'bottom' ? 6 : 12 }
+				sideOffset={ THUMBNAIL_OFFSET }
 				className={ clsx( styles.siteThumbnail, className ) }
 			>
 				{ children ??
@@ -105,7 +107,7 @@ export function ThumbnailPreviewCard< Payload >( {
 					<PreviewCard.Positioner
 						side="inline-end"
 						align="start"
-						sideOffset={ 12 }
+						sideOffset={ THUMBNAIL_OFFSET }
 						className={ styles.positioner }
 					>
 						<PreviewCard.Popup

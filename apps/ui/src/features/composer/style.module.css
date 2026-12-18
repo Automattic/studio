@@ -354,21 +354,6 @@ span.agentIcon {
 	border-radius: 50%;
 }
 
-.failedAttachment {
-	display: flex;
-	align-items: center;
-	gap: var( --space-1 );
-	padding: var( --space-2 );
-	font-size: var( --text-sm );
-}
-.failedAttachment span {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
 .start {
 	display: flex;
 	flex: 1;

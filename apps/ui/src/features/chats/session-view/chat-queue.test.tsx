@@ -174,7 +174,7 @@ it( 'brings back a saved queue paused, without the messages already sent', async
 		],
 	} );
 	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
-	expect( within( queue ).getByText( 'Queue paused' ) ).toBeVisible();
+	expect( within( queue ).getByText( 'Queue paused.' ) ).toBeVisible();
 	expect( connector.continueSession ).not.toHaveBeenCalled();
 
 	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Resume' } ) );
@@ -505,7 +505,7 @@ it( 'uses the Stop button to resume a held queue after adding a draft', async ()
 		code: 0,
 	} );
 	const resume = screen.getByRole( 'button', { name: 'Resume queue' } );
-	expect( within( queue ).getByText( 'Queue paused' ).closest( '[role="status"]' ) ).toBeVisible();
+	expect( within( queue ).getByText( 'Queue paused.' ).closest( '[role="status"]' ) ).toBeVisible();
 	expect( resume ).toBe( stop );
 	expect( resume ).toHaveFocus();
 	expect( connector.continueSession ).not.toHaveBeenCalled();
@@ -558,7 +558,7 @@ it.each( [ '', 'Separate draft' ] )(
 		);
 		expect( within( queue ).getByText( 'Next change' ) ).toBeVisible();
 		expect( within( queue ).queryByText( /Couldn’t send/ ) ).not.toBeInTheDocument();
-		expect( within( queue ).getByText( 'Queue paused' ) ).toBeVisible();
+		expect( within( queue ).getByText( 'Queue paused.' ) ).toBeVisible();
 		if ( draft ) {
 			setComposerText( input, draft );
 			fireEvent.click( within( queue ).getByRole( 'button', { name: 'Retry' } ) );
@@ -653,7 +653,7 @@ it( 'keeps failed and pending attachments with the original draft during a queue
 			),
 		},
 	} );
-	await screen.findByText( 'This file could not be attached' );
+	await screen.findByText( 'This file could not be attached.' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Edit queued message' } ) );
 	await act( async () => pending.resolve( '/tmp/wait.txt' ) );
 	expect( screen.queryByText( 'wait.txt' ) ).not.toBeInTheDocument();
@@ -661,11 +661,15 @@ it( 'keeps failed and pending attachments with the original draft during a queue
 	fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 	await screen.findByText( 'Revised request' );
 	expect( composerText( input ) ).toBe( 'Separate draft' );
-	expect( screen.getByText( 'retry.txt' ) ).toBeVisible();
+	const retry = within( screen.getByRole( 'alert' ) ).getByRole( 'button', { name: 'Retry' } );
+	expect( retry ).toBeEnabled();
 	expect( await screen.findByRole( 'button', { name: 'Preview wait.txt' } ) ).toBeVisible();
 	fireEvent.keyDown( input, { key: 'Enter' } );
 	expect( composerText( input ) ).toBe( 'Separate draft' );
 	expect( connector.continueSession ).not.toHaveBeenCalled();
+	connector.getFilePath.mockResolvedValueOnce( '/tmp/retry.txt' );
+	fireEvent.click( retry );
+	expect( await screen.findByRole( 'button', { name: 'Preview retry.txt' } ) ).toBeVisible();
 } );
 
 it( 'edits a queued message in the composer, holds delivery until save, and restores the draft', async () => {

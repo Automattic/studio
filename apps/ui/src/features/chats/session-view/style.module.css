@@ -1,13 +1,10 @@
 /* The chat column. The site preview panel lives in the dashboard layout's
    PanelSplitFrame, which hosts this view in its content column. */
 .root {
-	--column-inline-gutter: var( --space-5 );
 	--column-max-width: 644px;
 	--header-height: var( --band-height );
 	--chat-top-inset: calc( var( --header-height ) + var( --workspace-header-height, 0px ) );
 	--composer-height: 0px;
-	/* The composer sits this far above the panel's bottom edge. */
-	--composer-bottom-gap: var( --space-4 );
 
 	position: relative;
 	container-type: inline-size;
@@ -27,7 +24,7 @@
 	display: flex;
 	align-items: center;
 	gap: var( --band-group-gap );
-	padding-inline: var( --band-inset );
+	padding-inline: var( --band-start-inset, var( --band-inset ) ) var( --band-inset );
 	height: var( --band-height );
 	transition: padding var( --motion-duration-layout ) var( --motion-ease-layout );
 	font-size: var( --text-xxs );
@@ -63,7 +60,7 @@
 }
 
 .scroll {
-	--chat-bottom-inset: calc( var( --composer-height ) + var( --composer-bottom-gap ) );
+	--chat-bottom-inset: calc( var( --composer-height ) + var( --space-chat-gutter ) );
 	position: absolute;
 	inset: 0;
 	display: flex;
@@ -79,7 +76,6 @@
 
 .scroll > :has( > .conversationSpacing ) {
 	flex: none;
-	margin-block-start: auto;
 }
 
 @media ( forced-colors: none ) {
@@ -105,20 +101,21 @@
 	position: absolute;
 	left: 0;
 	right: 0;
-	bottom: var( --composer-bottom-gap );
-	padding: 0 var( --column-inline-gutter );
+	bottom: var( --space-chat-gutter );
+	padding: 0 var( --space-chat-gutter );
 	z-index: 2;
 	pointer-events: none;
 }
 
 .composerOuter::before {
+	--fade-height: var( --space-10 );
 	content: '';
 	position: absolute;
 	inset-inline: 0;
 	z-index: -1;
-	top: calc( 100% - var( --space-6 ) );
-	bottom: calc( -1 * var( --composer-bottom-gap ) - 1px );
-	background: var( --chat );
+	top: calc( 100% - var( --fade-height ) );
+	bottom: calc( -1 * var( --space-chat-gutter ) - 1px );
+	background: linear-gradient( transparent, var( --chat ) var( --fade-height ) );
 }
 
 /* The conversation and the composer share one reading column. As the preview
@@ -127,7 +124,7 @@
 .column {
 	max-width: min(
 		var( --column-max-width ),
-		var( --content-column-width, 100cqi ) - 2 * var( --column-inline-gutter )
+		var( --content-column-width, 100cqi ) - 2 * var( --space-chat-gutter )
 	);
 	margin: 0 auto;
 	transition: max-width var( --content-column-motion, 0s ) var( --motion-ease-layout );
@@ -147,7 +144,7 @@
    above the composer without contributing to the measured composer height. */
 .scrollToLatestWrap {
 	position: absolute;
-	bottom: calc( 100% + var( --space-3 ) );
+	bottom: calc( 100% + var( --space-2 ) );
 	inset-inline: 0;
 	display: flex;
 	justify-content: center;
@@ -156,10 +153,7 @@
 }
 
 .scrollToLatestButton {
-	composes: floatingReveal from '@studio/ds/theme/recipes.module.css';
-	--surface: var( --sidebar-surface );
-	--button-background: var( --surface );
-
+	composes: floatingReveal floatingShadow from '@studio/ds/theme/recipes.module.css';
 	transition: var( --floating-reveal-transition );
 }
 
@@ -201,7 +195,7 @@
 	justify-content: center;
 	/* Centred between the header and the composer. */
 	padding: var( --space-6 ) var( --space-6 )
-		calc( var( --space-6 ) + var( --composer-height ) + 2 * var( --composer-bottom-gap ) );
+		calc( var( --space-6 ) + var( --composer-height ) + 2 * var( --space-chat-gutter ) );
 	transition: opacity var( --motion-duration-layout ) var( --motion-ease-layout );
 }
 

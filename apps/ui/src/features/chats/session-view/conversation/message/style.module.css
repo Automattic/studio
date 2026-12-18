@@ -1,5 +1,5 @@
 .userTurn {
-	--message-body-width: min( 85cqw, 32rem );
+	--message-body-width: min( var( --chat-bubble-width, 82% ), 32rem );
 
 	container-type: inline-size;
 	position: relative;
@@ -9,12 +9,11 @@
 	row-gap: var( --space-1 );
 }
 
-.userMessageRow {
-	/* Keep the same text width while the timestamp and actions are pending. */
-	--time-width: 4rem;
-	--buttons-width: calc( 2 * var( --space-7 ) );
-	--actions-width: calc( var( --time-width ) + var( --space-2 ) + var( --buttons-width ) );
+.userTurn[data-gallery-only] + .userTurn[data-gallery-only] {
+	margin-block-start: var( --chat-section-gap );
+}
 
+.userMessageRow {
 	display: flex;
 	flex-direction: row-reverse;
 	align-items: center;
@@ -28,19 +27,7 @@
 	font-size: var( --text-xs );
 }
 
-.annotationElementTag {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-	min-width: 0;
-}
-
-.annotationElementText {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-	color: var( --muted-foreground );
-}
-
 .messageActions {
-	--icon-inset: calc( ( var( --space-7 ) - var( --space-4 ) ) / 2 );
-
 	display: flex;
 	width: fit-content;
 	align-items: center;
@@ -49,43 +36,7 @@
 	pointer-events: none;
 }
 
-.messageTime {
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
-	line-height: var( --text-xs--line-height );
-	white-space: nowrap;
-	user-select: none;
-}
-
-.userMessageRow .messageTime {
-	margin-inline-end: var( --space-2 );
-}
-
-@container (width < 28rem) {
-	.userMessageRow {
-		--actions-width: max( var( --time-width ), var( --buttons-width ) );
-	}
-
-	.userMessageRow > .messageActions {
-		flex-wrap: wrap;
-		justify-content: center;
-		width: min-content;
-		min-width: var( --buttons-width );
-	}
-
-	.userMessageRow .messageTime {
-		flex-basis: 100%;
-		text-align: center;
-		margin-inline-end: 0;
-	}
-}
-
-.assistantTurn .messageTime {
-	margin-inline-start: var( --space-2 );
-}
-
-.assistantTurn[data-actions-visible] > .messageActions,
-.assistantTurn > .messageActions:has( [aria-haspopup='menu'][aria-expanded='true'] ),
+.messageActions:has( [aria-haspopup='menu'][aria-expanded='true'] ),
 .userTurn:is( :hover, :focus-within ) .messageActions,
 .assistantTurn:is( :hover, :focus-within ) > .messageActions {
 	opacity: 1;
@@ -100,14 +51,13 @@
 }
 
 .userText {
-	composes: filled from '../bubble.module.css';
-
-	max-width: min( var( --message-body-width ), 100% - var( --actions-width ) - var( --space-2 ) );
-	line-height: var( --leading-normal );
+	composes: text from '../bubble.module.css';
+	max-width: var( --message-body-width );
 }
 
 .userText[data-side='user'] {
 	--surface: var( --accent );
+	letter-spacing: -0.007em;
 	color: var( --accent-foreground );
 }
 
@@ -126,11 +76,8 @@
 
 .userImageAttachment {
 	max-width: 100%;
-	width: 144px;
 }
-.userImageAttachment:has( > [data-multiple] ) {
-	width: 240px;
-}
+
 .userAttachment {
 	max-width: min( 100%, 80cqw, 240px );
 }
@@ -142,22 +89,13 @@
 .assistantTurn {
 	position: relative;
 	display: flex;
-	flex-direction: column;
+	align-items: center;
 	gap: var( --space-2 );
 }
 
 .assistantText {
-	color: var( --foreground );
-	font-size: var( --text-sm );
-	line-height: var( --leading-normal );
-}
-
-[data-after-activity-heading] .assistantText {
-	text-box: trim-start cap alphabetic;
-}
-
-.assistantTurn > .messageActions {
-	margin-inline-start: calc( -1 * var( --icon-inset ) );
+	composes: text from '../bubble.module.css';
+	width: fit-content;
 }
 
 .referenceChip {
@@ -170,7 +108,7 @@
 	border-start-end-radius: var( --radius-lg );
 }
 
-.replyExcerptText {
+.referenceText {
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	color: var( --muted-foreground );
 	min-width: 0;
@@ -182,7 +120,6 @@
 }
 
 .assistantTurn:is( [data-highlighted], :focus-visible ) > .assistantText {
-	border-radius: var( --radius-sm );
 	outline: var( --focus-width ) solid var( --ring );
 	outline-offset: var( --space-1 );
 }

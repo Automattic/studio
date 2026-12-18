@@ -317,6 +317,20 @@ describe( 'createIpcConnector errors', () => {
 		await expect( createIpcConnector().startSite( 'site-1' ) ).rejects.toThrow( /^$/ );
 	} );
 
+	it( 'shows the source picker error without the IPC envelope', async () => {
+		const showOpenFolderDialog = vi
+			.fn()
+			.mockRejectedValue(
+				new Error(
+					"Error invoking remote method 'showOpenFolderDialog': Error: This ZIP could not be read."
+				)
+			);
+		vi.stubGlobal( 'ipcApi', { showOpenFolderDialog } );
+		await expect(
+			createIpcConnector().selectSiteFolder( '', { allowSiteFiles: true } )
+		).rejects.toThrow( /^This ZIP could not be read\.$/ );
+	} );
+
 	it( 'shows why a skill was not saved without the IPC envelope', async () => {
 		const createSkill = vi
 			.fn()

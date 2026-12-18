@@ -49,7 +49,7 @@ await using opened = await openBlueprint( 'apparel', { locale } );
 await runBlueprint( site, { blueprint: opened.blueprint, blueprintUri: opened.path } );
 ```
 
-To show a Blueprint before creating a site from it, open it, read `opened.blueprint` and let it close; creating the site opens the source again.
+To preview a Blueprint, use `readBlueprintPreview( source )`. It skips bundled assets and returns `null` for a ZIP without a Blueprint so the site picker can recognize a backup without unpacking it. Creating the site opens the full bundle.
 
 ## Rules
 

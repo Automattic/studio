@@ -42,13 +42,16 @@ export function useBlueprintUpload( {
 			const request = ++requestRef.current;
 			setIsLoading( true );
 			onValidityChange( false );
+			// The browser uploads the whole ZIP before inspection. Allow a minute per GiB,
+			// capped at the local HTTP server's five-minute request timeout.
+			const timeoutMinutes = Math.min( 5, Math.max( 1, file.size / 1024 ** 3 ) );
 			const timeout = setTimeout( () => {
 				if ( request !== requestRef.current ) return;
 				requestRef.current += 1;
 				toast.error( __( 'Blueprint took too long to load' ) );
 				setIsLoading( false );
 				onValidityChange( true );
-			}, 60_000 );
+			}, timeoutMinutes * 60_000 );
 			try {
 				const blueprint = await loadBlueprintFile( file, connector );
 				if ( request !== requestRef.current ) {

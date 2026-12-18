@@ -1298,6 +1298,27 @@ describe( 'Modal-wide file drops', () => {
 		}
 	);
 
+	it( 'accepts a large ZIP backup that takes over a minute to upload', async () => {
+		const { connector } = setup( { path: '/?addSite=import' } );
+		await screen.findByRole( 'button', { name: /^Choose file/ } );
+		const pending = deferred< null >();
+		connector.readBlueprint.mockReturnValueOnce( pending.promise );
+		const file = new File( [ 'backup' ], 'Large site.zip' );
+		Object.defineProperty( file, 'size', { value: 9 * 1024 ** 3 } );
+
+		vi.useFakeTimers();
+		try {
+			fireEvent.drop( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ), {
+				dataTransfer: { files: [ file ], types: [ 'Files' ] },
+			} );
+			await act( async () => vi.advanceTimersByTime( 90_000 ) );
+			await act( async () => pending.resolve( null ) );
+		} finally {
+			vi.useRealTimers();
+		}
+		expect( await screen.findByText( 'Large site.zip' ) ).toBeVisible();
+	} );
+
 	it( 'accepts non-ZIP backups anywhere in the modal without Blueprint extraction', async () => {
 		const { connector } = setup();
 		await screen.findByRole( 'button', { name: 'Start with Blank site' } );

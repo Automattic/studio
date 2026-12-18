@@ -211,8 +211,9 @@ function ViewerBody( {
 		item?.entryId ?? ( sourceId && index !== null ? sourceId + '-' + index : undefined );
 	const hasComposer = stack && !! dock;
 	const photo = useMemo(
-		() => ( hasComposer ? contextImage( entryId, src, filename ) : undefined ),
-		[ hasComposer, entryId, src, filename ]
+		() =>
+			hasComposer ? contextImage( entryId, src, filename, item?.annotationCapture ) : undefined,
+		[ hasComposer, entryId, src, filename, item?.annotationCapture ]
 	);
 	useLayoutEffect( () => {
 		if ( scope && annotating && ! loading && ! photo ) setAnnotating( scope, false );

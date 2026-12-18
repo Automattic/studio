@@ -51,11 +51,7 @@ import { AttachmentChips } from '@/features/composer/attachment-chips';
 import { applyCommandToDraft, getComposerCommands } from '@/features/composer/composer-commands';
 import { composerSubmission } from '@/features/composer/composer-submission';
 import { ComposerTray } from '@/features/composer/composer-tray';
-import {
-	getComposerDraft,
-	saveComposerDraft,
-	usePendingDraftAttachments,
-} from '@/features/composer/draft-store';
+import { getComposerDraft, saveComposerDraft } from '@/features/composer/draft-store';
 import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-confirm-dialog';
 import { ModelPicker } from '@/features/composer/model-picker';
 import { PickerOptions } from './picker-menu';
@@ -260,6 +256,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const { feedback: noticeFeedback, shake: shakeNotice } = useSubmitFeedback();
 	const { feedback: submitFeedback, shake: showSubmitError } = useSubmitFeedback();
 	const [ shellNode, setShellNode ] = useState< HTMLDivElement | null >( null );
+	const shellRef = useRef< HTMLDivElement | null >( null );
+	const attachShell = useCallback( ( node: HTMLDivElement | null ) => {
+		shellRef.current = node;
+		setShellNode( node );
+	}, [] );
 	const [ rootNode, setRootNode ] = useState< HTMLDivElement | null >( null );
 	const textareaRef = useRef< ComposerEditorHandle | null >( null );
 	const fileInputRef = useRef< HTMLInputElement | null >( null );
@@ -418,6 +419,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		focusComposer,
 		onFileInputChange,
 	} = useDraftAttachments( {
+		draftKey,
 		initialAttachments: initialDraft.attachments,
 		editing: draftEdit.editing,
 		siteId: isField ? undefined : ownerSiteId,
@@ -439,7 +441,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const imageEntryId = capabilities.messageReplies && sessionId && image?.entryId;
 	const hasAttachments = attachments.length > 0;
 	const isAttachingFile = pendingAttachments.length > 0;
-	usePendingDraftAttachments( draftKey, isAttachingFile || hasFailedAttachment );
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
 	const supportsImages = ! siteAgent
@@ -764,7 +765,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! isAttachingFile &&
 		! hasFailedAttachment &&
 		! draftEdit.editing;
-	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
+	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellRef : null );
 
 	return (
 		<Popover.Root
@@ -810,7 +811,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					</NoticeTab>
 				) : null }
 				<InputGroup
-					ref={ setShellNode }
+					ref={ attachShell }
 					data-control-shape="round"
 					variant="composer"
 					data-chat={ ! isField || undefined }

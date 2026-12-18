@@ -15,7 +15,7 @@ import {
 } from '@studio/ds';
 import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
+import { useParams, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
 import { getEnvironmentLabel, getSiteType, siteAddress } from '@/data/site-environment';
 import { __, _x, sprintf } from '@wordpress/i18n';
@@ -133,43 +133,6 @@ function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
 	);
 }
 
-function useSidebarNavigation() {
-	const router = useRouter();
-	const pending = useRef< { frame: number; timer: number } | null >( null );
-	const cancel = useCallback( () => {
-		if ( ! pending.current ) return;
-		cancelAnimationFrame( pending.current.frame );
-		window.clearTimeout( pending.current.timer );
-		pending.current = null;
-	}, [] );
-	useEffect( () => {
-		const unsubscribe = router.history.subscribe( cancel );
-		return () => {
-			cancel();
-			unsubscribe();
-		};
-	}, [ cancel, router ] );
-
-	return useCallback(
-		( openSite?: () => void ) => {
-			cancel();
-			if ( ! openSite ) return;
-			const work = { frame: 0, timer: 0 };
-			pending.current = work;
-			// Let the chat-list animation paint before mounting the workspace.
-			work.frame = requestAnimationFrame( () => {
-				work.frame = requestAnimationFrame( () => {
-					work.timer = window.setTimeout( () => {
-						pending.current = null;
-						openSite();
-					}, 0 );
-				} );
-			} );
-		},
-		[ cancel ]
-	);
-}
-
 export function SiteList( {
 	active = true,
 	className,
@@ -244,7 +207,7 @@ export function SiteList( {
 	const { data: allSessions, isLoading: sessionsLoading, isError: sessionsError } = sessionsQuery;
 	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
 	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
-	const scheduleNavigation = useSidebarNavigation();
+	const [ initialPath ] = useState( pathname );
 	const activeSessionId = params.sessionId;
 	const sessions = useMemo( () => {
 		const liveIds = new Set( live.data?.map( ( site ) => site.id ) );
@@ -359,8 +322,15 @@ export function SiteList( {
 	const { revealed, reveal, collapseAll, fold, toggle } = useRevealedSites(
 		activeSiteKey,
 		autoCollapseSites,
-		! activeChatIsShortcut
+		pathname === initialPath && ! activeChatIsShortcut
 	);
+
+	const restoredScroll = useRef( false );
+	useEffect( () => {
+		if ( restoredScroll.current || ! currentSite || pathname !== initialPath ) return;
+		restoredScroll.current = true;
+		listRef.current?.querySelector( '[data-active]' )?.scrollIntoView?.( { block: 'nearest' } );
+	}, [ currentSite, initialPath, pathname ] );
 
 	const [ editor, setEditor ] = useState< SectionEditor | null >( null );
 	const ungrouped = sections
@@ -399,13 +369,6 @@ export function SiteList( {
 		const filter = getFilter( sectionId );
 		return filter === 'all' || filter === siteTypes.get( id );
 	};
-	const openRow = useCallback(
-		( siteId: string, openSite?: () => void ) => {
-			toggle( siteId );
-			scheduleNavigation( openSite );
-		},
-		[ toggle, scheduleNavigation ]
-	);
 	const reorderChats = useCallback(
 		( row: SiteRow, ids: string[] ) => {
 			const failure = __( 'Couldn’t save the chat order' );
@@ -444,19 +407,22 @@ export function SiteList( {
 		[ chatOrder, saveAsync, sidebarSectionSort ]
 	);
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
-		const isChatActive = ! activeChatIsShortcut && row.site.id === activeChatSiteKey;
+		const ownsActiveChat = row.site.id === activeChatSiteKey;
+		const isChatActive = ownsActiveChat && ! activeChatIsShortcut;
 		const sectionProps: ComponentProps< typeof SiteSection > = {
 			thumbnailPreview,
 			itemProps,
 			row,
 			chats: chatsBySite.get( row.site.id ) ?? NO_CHATS,
+			ownsActiveChat,
 			isChatActive,
 			isContextActive: row.site.id === activeContextSiteKey,
 			activeSessionId: isChatActive ? activeSessionId : undefined,
+			revealChatId: isChatActive ? revealChatId : undefined,
 			expanded: sections && revealed.has( row.site.id ),
 			loadError: sessionsError,
 			reorderable,
-			onOpen: sections ? openRow : undefined,
+			onToggle: sections ? toggle : undefined,
 			onReorderChats: reorderChats,
 			onSiteOpen,
 		};

@@ -887,8 +887,10 @@ export async function runCommand( options: {
 			await consumeAgentTurnResult;
 		} finally {
 			ui.onSteer = null;
+			let galleryImportFailed = false;
 			try {
-				await photo?.finish( turnState.status === 'success' );
+				galleryImportFailed =
+					( await photo?.finish( turnState.status === 'success', site?.path ) ) === 'import-failed';
 			} catch ( error ) {
 				turnState.status = 'error';
 				turnState.failure = error;
@@ -899,6 +901,7 @@ export async function runCommand( options: {
 			await append( ( s ) =>
 				appendStudioEntry( s, 'studio.turn_closed', {
 					status: turnState.status,
+					...( galleryImportFailed && { galleryImportFailed } ),
 					...( turnState.status === 'error' && turnState.errorMessage
 						? { errorMessage: turnState.errorMessage }
 						: {} ),

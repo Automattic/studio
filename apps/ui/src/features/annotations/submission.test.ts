@@ -110,6 +110,16 @@ describe( 'annotationSubmission', () => {
 		] );
 	} );
 
+	it( 'distinguishes automatic captures from photos the user attached to a note', () => {
+		const { options } = annotationSubmission(
+			'',
+			[],
+			[ note( { capturedImageId: 'crop', images: [ image( 'crop' ), image( 'photo' ) ] } ) ]
+		);
+		expect( options.images[ 0 ].annotationCapture ).toBe( true );
+		expect( options.images[ 1 ].annotationCapture ).toBeUndefined();
+	} );
+
 	it( 'identifies each design token and its image in a shared annotation', () => {
 		const documentRect = { left: 10, top: 120, width: 60, height: 60 };
 		const viewport = { width: 800, height: 600 };

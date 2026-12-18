@@ -1,7 +1,8 @@
 import { entriesToTranscriptItems } from '../transcript-items';
 import { gallerySourceId } from '@studio/agent/protocol/gallery-edit';
 import { expect, it } from 'vitest';
-import { contextImage } from '@/data/image-reply';
+import { attachmentRows } from './rows';
+import { contextImage, findReplyImage } from '@/data/image-reply';
 import { promptEntry, turnClosedEntry } from '@/test/session-entries';
 import { galleryHistory, gallerySubmission, pendingGalleryEdit } from './versions';
 import type { SessionEntry } from '@/data/core';
@@ -19,6 +20,24 @@ const edit = {
 		attachments: [ { kind: 'image', id: gallerySourceId( entryId ), previewDataUrl } ],
 	},
 } as SessionEntry;
+
+it( 'keeps automatic captures private in replies and gallery submissions', () => {
+	const capture = { ...source, annotationCapture: true, previewDataUrl };
+	const entry = {
+		...promptEntry( 'Region' ),
+		id: 'region',
+		data: { source: 'prompt', text: 'Region', attachments: [ capture ] },
+	} as SessionEntry;
+	const id = 'region:images:0-0';
+	expect( findReplyImage( id, [ entry ] )?.annotationCapture ).toBe( true );
+	const [ row ] = attachmentRows( [ capture ] );
+	if ( ! ( 'images' in row ) ) throw new Error( 'Expected a photo' );
+	const [ item ] = row.images;
+	const photo = contextImage( id, item.src ?? undefined, item.name, item.annotationCapture )!;
+	expect(
+		gallerySubmission( { reply: { ...reply, entryId: id } }, photo ).images?.[ 0 ].annotationCapture
+	).toBe( true );
+} );
 
 it( 'includes the focused original once alongside a crop and respects explicit replies', () => {
 	const crop = { ...source, id: 'crop', dataBase64: 'eQ==' };

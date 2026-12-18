@@ -38,6 +38,22 @@ export function parseGeminiPath( url ) {
 	return match ? { model: match[ 1 ], method: match[ 2 ], query: match[ 3 ] ?? '' } : null;
 }
 
+const METHODS = [ 'generateContent', 'streamGenerateContent', 'countTokens' ];
+
+// The path to call upstream, built only from the configured models, the known
+// methods and `alt`, never from the request as such: null for anything else.
+export function upstreamPath( url, config ) {
+	const parsed = parseGeminiPath( url );
+	if ( ! parsed ) return null;
+	const model = Object.values( config.models ).find(
+		( m ) => m.provider === 'google' && m.id === parsed.model
+	);
+	const method = METHODS.find( ( m ) => m === parsed.method );
+	if ( ! model || ! method ) return null;
+	const alt = new URLSearchParams( parsed.query ).get( 'alt' ) === 'sse' ? '?alt=sse' : '';
+	return `${ encodeURIComponent( model.id ) }:${ method }${ alt }`;
+}
+
 export function modelList( config ) {
 	const models = Object.values( config.models )
 		.filter( ( model ) => model.provider === 'google' )
@@ -46,7 +62,7 @@ export function modelList( config ) {
 			displayName: model.id,
 			inputTokenLimit: 1048576,
 			outputTokenLimit: 65536,
-			supportedGenerationMethods: [ 'generateContent', 'streamGenerateContent', 'countTokens' ],
+			supportedGenerationMethods: METHODS,
 		} ) );
 	return { models };
 }
@@ -113,8 +129,10 @@ function install() {
 	writeFileSync( '/usr/local/share/ca-certificates/bench-ca.crt', readFileSync( CA_FILE ) );
 	run( 'update-ca-certificates', [] );
 	const hosts = readFileSync( '/etc/hosts', 'utf8' );
-	if ( ! hosts.includes( HOST ) )
-		appendFileSync( '/etc/hosts', `\n127.0.0.1 ${ HOST }\n::1 ${ HOST }\n` );
+	const mapped = hosts
+		.split( '\n' )
+		.some( ( line ) => line.trim().split( /\s+/ ).slice( 1 ).includes( HOST ) );
+	if ( ! mapped ) appendFileSync( '/etc/hosts', `\n127.0.0.1 ${ HOST }\n::1 ${ HOST }\n` );
 	const out = openSync( LOG, 'a' );
 	const child = spawn( process.execPath, [ fileURLToPath( import.meta.url ), 'serve' ], {
 		detached: true,
@@ -155,7 +173,7 @@ function serve() {
 					.end( JSON.stringify( one ?? { error: { code: 404 } } ) );
 				return done( one ? 200 : 404 );
 			}
-			const parsed = parseGeminiPath( req.url );
+			const parsed = upstreamPath( req.url, config );
 			if ( ! parsed ) {
 				res.writeHead( 404, { 'content-type': 'application/json' } ).end(
 					JSON.stringify( {
@@ -167,21 +185,15 @@ function serve() {
 			const chunks = [];
 			for await ( const chunk of req ) chunks.push( chunk );
 			try {
-				const upstream = await fetch(
-					`${ target }/${ parsed.model }:${ parsed.method }${ parsed.query.replace(
-						/([?&])key=[^&]*&?/,
-						'$1'
-					) }`,
-					{
-						method: req.method,
-						headers: {
-							authorization: `Bearer ${ token }`,
-							'content-type': req.headers[ 'content-type' ] ?? 'application/json',
-							'x-wpcom-ai-feature': 'studio-benchmark',
-						},
-						body: chunks.length ? Buffer.concat( chunks ) : undefined,
-					}
-				);
+				const upstream = await fetch( `${ target }/${ parsed }`, {
+					method: req.method,
+					headers: {
+						authorization: `Bearer ${ token }`,
+						'content-type': req.headers[ 'content-type' ] ?? 'application/json',
+						'x-wpcom-ai-feature': 'studio-benchmark',
+					},
+					body: chunks.length ? Buffer.concat( chunks ) : undefined,
+				} );
 				const headers = {
 					'content-type': upstream.headers.get( 'content-type' ) ?? 'application/json',
 				};

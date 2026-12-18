@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { modelList, parseGeminiPath } from '../modal/gemini-proxy.mjs';
+import { modelList, parseGeminiPath, upstreamPath } from '../modal/gemini-proxy.mjs';
 
 test( 'parseGeminiPath maps Gemini API calls to model and method', () => {
 	assert.deepEqual(
@@ -31,4 +31,24 @@ test( 'modelList lists only the Google models', () => {
 		list.models.map( ( m ) => m.name ),
 		[ 'models/gemini-4-neon' ]
 	);
+} );
+
+test( 'upstreamPath forwards only configured Google models, known methods and alt=sse', () => {
+	const config = {
+		models: {
+			neon: { id: 'gemini-4-neon', provider: 'google' },
+			opus: { id: 'claude-opus-5-5', provider: 'anthropic' },
+		},
+	};
+	assert.equal(
+		upstreamPath( '/v1beta/models/gemini-4-neon:streamGenerateContent?alt=sse&key=secret', config ),
+		'gemini-4-neon:streamGenerateContent?alt=sse'
+	);
+	assert.equal(
+		upstreamPath( '/v1/models/gemini-4-neon:countTokens', config ),
+		'gemini-4-neon:countTokens'
+	);
+	assert.equal( upstreamPath( '/v1/models/claude-opus-5-5:generateContent', config ), null );
+	assert.equal( upstreamPath( '/v1/models/gemini-4-neon:deleteEverything', config ), null );
+	assert.equal( upstreamPath( '/v1/models/evil.example:generateContent', config ), null );
 } );

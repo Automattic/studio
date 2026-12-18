@@ -30,24 +30,8 @@
 	--sidebar-flyout-top: var( --band-height );
 }
 
-.appIcon {
-	position: absolute;
-	inset-inline-start: var( --band-inset );
-	inset-block-start: var( --band-inset );
-	box-sizing: border-box;
-	width: var( --control-size );
-	height: var( --control-size );
-	padding: calc( ( var( --control-size ) - var( --space-5 ) ) / 2 );
-	z-index: calc( var( --z-sidebar ) + 1 );
-	pointer-events: none;
-}
-
 .root[data-mac-title-bar]:dir( ltr ) {
 	--sidebar-toggle-start: var( --traffic-light-space );
-}
-
-.root:has( > .appIcon ) {
-	--sidebar-toggle-start: calc( var( --band-inset ) + var( --control-size ) + var( --band-gap ) );
 }
 
 .windowDragStrip {

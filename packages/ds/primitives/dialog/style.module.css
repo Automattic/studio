@@ -384,6 +384,11 @@
 		container-type: inline-size;
 	}
 
+	.content[data-layout='settings'] .panelScroll {
+		scrollbar-width: thin;
+		scrollbar-gutter: stable;
+	}
+
 	.panelBody {
 		display: flex;
 		flex-direction: column;

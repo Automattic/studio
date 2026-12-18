@@ -205,7 +205,7 @@ describe( 'Chat composer', () => {
 		expect( getComposerDraft( 'test' ).text ).toBe( '' );
 	} );
 
-	it( 'briefly shows error feedback and preserves draft edits when a send fails', async () => {
+	it( 'briefly highlights the composer and preserves draft edits when a send fails', async () => {
 		let rejectSend!: ( error: Error ) => void;
 		const onSend = vi.fn(
 			() =>
@@ -226,12 +226,10 @@ describe( 'Chat composer', () => {
 		await act( async () => rejectSend( new Error( 'Connection lost' ) ) );
 		const send = screen.getByRole( 'button', { name: 'Send message' } );
 		expect( send ).toHaveAttribute( 'data-variant', 'destructive' );
+		expect( input.closest( '[data-slot="input-group"]' ) ).toHaveAttribute( 'data-submit-error' );
 		expect( composerText( input ) ).toBe( 'New draft written while waiting' );
 		expect( screen.getByText( 'first.txt' ) ).toBeVisible();
 		expect( screen.getByText( 'second.txt' ) ).toBeVisible();
-		await waitFor( () => expect( send ).toHaveAttribute( 'data-variant', 'accent' ), {
-			timeout: 2000,
-		} );
 	} );
 
 	it( 'takes a draft another screen hands it, on screen or shown next', async () => {
@@ -376,18 +374,39 @@ describe( 'Chat composer', () => {
 		const { input, onSend } = await setup( {
 			notice: { message: 'Connect a provider.', action: { label: 'Connect', onClick: vi.fn() } },
 		} );
+		const alert = screen.getByRole( 'alert' );
+		expect( alert.parentElement ).toHaveAttribute( 'data-blocking' );
+		expect( within( alert ).queryByRole( 'button', { name: 'Close' } ) ).not.toBeInTheDocument();
+		expect( within( alert ).getByRole( 'button', { name: 'Connect' } ) ).toHaveAttribute(
+			'data-variant',
+			'destructive'
+		);
 		upload( 'notes.txt' );
 		await screen.findByRole( 'button', { name: 'Preview notes.txt' } );
 		const send = screen.getByRole( 'button', { name: 'Send message' } );
 		expect( send ).toBeEnabled();
+		expect( send ).toHaveAttribute( 'data-variant', 'accent' );
+		expect( input.closest( '[data-slot="input-group"]' ) ).not.toHaveAttribute(
+			'data-submit-error'
+		);
 		setComposerText( input, 'Keep this draft' );
 		input.focus();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		fireEvent.click( send );
+		expect( alert ).toHaveAttribute( 'data-feedback', 'shake' );
+		expect( send ).toHaveAttribute( 'data-variant', 'destructive' );
+		expect( input.closest( '[data-slot="input-group"]' ) ).toHaveAttribute( 'data-submit-error' );
 		expect( input ).toHaveFocus();
 		expect( composerText( input ) ).toBe( 'Keep this draft' );
 		expect( screen.getByText( 'notes.txt' ) ).toBeVisible();
 		expect( onSend ).not.toHaveBeenCalled();
+		await waitFor( () => expect( send ).toHaveAttribute( 'data-variant', 'accent' ), {
+			timeout: 2000,
+		} );
+		expect( input.closest( '[data-slot="input-group"]' ) ).not.toHaveAttribute(
+			'data-submit-error'
+		);
+		expect( alert ).toBeVisible();
 	} );
 
 	it( 'clears provider feedback after setup and sends only on a new attempt', async () => {
@@ -1421,15 +1440,15 @@ describe( 'Composer model picker', () => {
 	} );
 } );
 
-describe( 'low WordPress.com credits', () => {
+describe( 'WordPress.com credit notices', () => {
 	const low = { ...OUT_OF_CREDITS, allowanceRemaining: 8 };
 	const label = '8% free left.';
 
-	it( 'opens the credit pack in Usage from the low-credit notice', async () => {
+	it( 'opens the credit pack in Usage when credits run out', async () => {
 		const connector = createFakeConnector(
 			{},
 			{
-				getStudioAssistantQuota: async () => low,
+				getStudioAssistantQuota: async () => OUT_OF_CREDITS,
 				getStudioAssistantTopUpPricing: async () => ( {
 					options: [ { credits: 100000, display: '$7.50' } ],
 				} ),
@@ -1449,8 +1468,14 @@ describe( 'low WordPress.com credits', () => {
 			{ getStudioAssistantQuota: async () => low, getStudioAssistantTopUpPricing: async () => null }
 		);
 		const { input, onSend } = await setup( {}, connector );
-		expect( await screen.findByText( label ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Add credits' } ) ).toBeEnabled();
+		const notice = ( await screen.findByText( label ) ).closest< HTMLElement >(
+			'[role="status"]'
+		)!;
+		expect( notice ).toBeVisible();
+		expect( notice ).not.toHaveAttribute( 'data-feedback' );
+		expect( within( notice ).getByRole( 'button' ) ).toHaveAccessibleName(
+			'Dismiss credit notice'
+		);
 		setComposerText( input, 'Keep going' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
@@ -1479,7 +1504,7 @@ describe( 'low WordPress.com credits', () => {
 		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
 		balance = { ...balance, allowanceRemaining: 0, purchasedRemaining: 8 };
 		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
-		expect( await screen.findByText( '8 credits.' ) ).toBeVisible();
+		expect( await screen.findByText( '8 credits left.' ) ).toBeVisible();
 	} );
 
 	it( 'stays quiet in a chat using another provider', async () => {
@@ -1699,7 +1724,7 @@ describe( 'Composer drafts and attachments', () => {
 	it.each( [ true, false ] )(
 		'reports partial attachment failures without announcing success (invalid first: %s)',
 		async ( invalidFirst ) => {
-			const { container, input } = await setup();
+			const { container, input } = await setup( { model: 'balanced' } );
 			const image = new File( [ 'image' ], 'photo.png', { type: 'image/png' } );
 			const oversized = new File(
 				[ new Uint8Array( STUDIO_CHAT_MAX_IMAGE_BYTES + 1 ) ],
@@ -1710,9 +1735,9 @@ describe( 'Composer drafts and attachments', () => {
 				target: { files: invalidFirst ? [ oversized, image ] : [ image, oversized ] },
 			} );
 			await screen.findByRole( 'button', { name: 'Preview photo.png' } );
-			expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
-				'Images must be 5 MB or smaller.'
-			);
+			const alert = await screen.findByRole( 'alert' );
+			expect( alert ).toHaveTextContent( 'Images must be 5 MB or smaller.' );
+			expect( alert ).toHaveAttribute( 'data-feedback', 'shake' );
 			expect(
 				screen.queryByRole( 'button', { name: /^Cancel attaching/ } )
 			).not.toBeInTheDocument();
@@ -1741,7 +1766,7 @@ describe( 'Composer drafts and attachments', () => {
 	);
 
 	it( 'keeps accepted images sendable and reports excess images once outside the composer', async () => {
-		const { input } = await setup();
+		const { input } = await setup( { model: 'balanced' } );
 		setComposerText( input, 'Review these' );
 		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
 			target: {
@@ -1763,15 +1788,25 @@ describe( 'Composer drafts and attachments', () => {
 		);
 	} );
 
-	it( 'dismisses an upload failure without losing the rest of the draft', async () => {
+	it( 'closes a failed upload with one action and returns focus to the draft', async () => {
 		const connector = createFakeConnector();
 		connector.getFilePath.mockRejectedValueOnce( new Error( 'Upload failed' ) );
 		const { input, onSend } = await setup( {}, connector );
-		setComposerText( input, 'Keep this text' );
+		setComposerText( input, 'Keep' );
 		upload( 'missing.txt' );
 		const alert = await screen.findByRole( 'alert' );
-		expect( within( alert ).getByRole( 'button', { name: 'Retry' } ) ).toBeEnabled();
-		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Close' } ) );
+		const close = within( alert ).getByRole( 'button' );
+		expect( close ).toHaveAccessibleName( 'Close' );
+		expect( alert ).toHaveAttribute( 'data-feedback', 'shake' );
+		await waitFor( () => expect( alert ).not.toHaveAttribute( 'data-feedback', 'shake' ) );
+		setComposerText( input, 'Keep this text' );
+		expect( alert ).not.toHaveAttribute( 'data-feedback', 'shake' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		expect( alert ).toHaveAttribute( 'data-feedback', 'shake' );
+		expect( onSend ).not.toHaveBeenCalled();
+		fireEvent.click( close );
+		expect( input ).toHaveFocus();
+		expect( connector.getFilePath ).toHaveBeenCalledOnce();
 		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( onSend ).toHaveBeenCalledOnce();
@@ -1779,31 +1814,24 @@ describe( 'Composer drafts and attachments', () => {
 		expect( onSend.mock.calls[ 0 ][ 1 ]?.files ).toEqual( [] );
 	} );
 
-	it( 'waits for a failed file to finish retrying and keeps its original position', async () => {
+	it( 'keeps successful attachments when a failed file is closed', async () => {
 		const connector = createFakeConnector();
-		const retry = deferred< string >();
 		connector.getFilePath
 			.mockRejectedValueOnce( new Error( 'Upload failed' ) )
-			.mockResolvedValueOnce( '/tmp/second.txt' )
-			.mockReturnValueOnce( retry.promise );
+			.mockResolvedValueOnce( '/tmp/second.txt' );
 		const { input, onSend } = await setup( {}, connector );
-		setComposerText( input, 'Review both files' );
+		setComposerText( input, 'Review the file' );
 		upload( 'first.txt' );
-		await screen.findByRole( 'button', { name: 'Retry' } );
+		const alert = await screen.findByRole( 'alert' );
 		upload( 'second.txt' );
 		await screen.findByRole( 'button', { name: 'Preview second.txt' } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( onSend ).not.toHaveBeenCalled();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Retry' } ) );
-		fireEvent.keyDown( input, { key: 'Enter' } );
-		expect( onSend ).not.toHaveBeenCalled();
-		await act( async () => retry.resolve( '/tmp/first.txt' ) );
-		await screen.findByRole( 'button', { name: 'Preview first.txt' } );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Close' } ) );
 		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( onSend ).toHaveBeenCalledOnce();
 		expect( onSend.mock.calls[ 0 ][ 1 ]?.files?.map( ( file ) => file.name ) ).toEqual( [
-			'first.txt',
 			'second.txt',
 		] );
 	} );
@@ -1871,20 +1899,15 @@ describe( 'Composer drafts and attachments', () => {
 		const { input, onSend } = await setup( { model: 'local-llm/qwen3:0.6b' }, connector );
 		await waitFor( () => expect( connector.getAiSettings ).toHaveBeenCalled() );
 
-		await waitFor( () => {
-			fireEvent.keyDown( input, { key: 'Enter' } );
-			expect(
-				screen.getByText( 'Choose a model that supports images before sending these attachments.' )
-			).toBeVisible();
-		} );
-		fireEvent.click(
-			within( screen.getByRole( 'alert' ) ).getByRole( 'button', { name: 'Close' } )
-		);
-		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		const alert = await screen.findByRole( 'alert' );
+		expect( alert ).toHaveTextContent( 'This model can’t read images.' );
+		setComposerText( input, 'Describe the photo' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
-		expect( screen.getByRole( 'alert' ) ).toHaveTextContent(
-			'Choose a model that supports images'
-		);
+		expect( alert ).toBeVisible();
+		expect( alert.parentElement ).toHaveAttribute( 'data-blocking' );
+		expect( within( alert ).queryByRole( 'button', { name: 'Close' } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 

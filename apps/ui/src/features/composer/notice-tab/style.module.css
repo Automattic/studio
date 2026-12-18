@@ -2,75 +2,39 @@
 .notice {
 	composes: traySurface from '../style.module.css';
 
-	--notice-content-inset: var( --space-4 );
-
 	margin-block-end: calc( -1 * var( --radius-composer ) );
-	padding: var( --space-1_5 ) var( --space-2_5 )
-		calc( var( --radius-composer ) + var( --space-1_5 ) ) var( --notice-content-inset );
+	padding: var( --composer-chat-action-inset );
+	padding-block-end: calc( var( --radius-composer ) + var( --composer-chat-action-inset ) );
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 	line-height: var( --text-xs--line-height );
 }
 
-.notice:has( .dismissButton ) {
-	padding-inline-end: var( --composer-chat-action-inset );
-}
-
-.notice[data-has-queue] {
-	--notice-content-inset: var( --tray-inset );
-
-	padding: var( --notice-content-inset );
-	padding-block-end: calc( var( --radius-composer ) + var( --notice-content-inset ) );
-}
-
-.notice[data-feedback] {
-	background-color: var( --destructive-surface );
+.notice[data-blocking] {
+	--surface: var( --destructive-surface );
 	color: var( --destructive );
 }
 
 .noticeContent {
 	composes: errorShake from '@studio/ds/theme/recipes.module.css';
-	display: flex;
-	min-height: var( --space-7 );
+	display: grid;
+	grid-template-columns: var( --control-size ) minmax( 0, 1fr ) auto;
+	min-height: var( --control-size );
 	align-items: center;
-	gap: var( --space-3 );
 }
 
 .noticeContent > svg {
-	flex-shrink: 0;
+	justify-self: center;
+	width: var( --space-4 );
+	height: var( --space-4 );
+}
+
+.noticeContent > button {
+	margin-inline-start: var( --space-2 );
 }
 
 .noticeContent:not( :first-child ) {
-	margin-block-start: var( --space-2 );
-	padding-block-start: var( --space-2 );
+	margin-block-start: var( --composer-chat-action-inset );
+	padding-block-start: var( --composer-chat-action-inset );
 	border-block-start: var( --border-width ) solid var( --border );
-}
-
-.noticeContent:has( > .usageButton ) {
-	margin-inline-start: calc( var( --composer-chat-action-inset ) - var( --notice-content-inset ) );
-	gap: var( --space-2 );
-}
-
-.usageButton {
-	--credit-icon-size: var( --space-4 );
-
-	/* Measure the row gap from the icon while keeping the full button clickable. */
-	margin-inline-end: calc( ( var( --credit-icon-size ) - var( --control-height ) ) / 2 );
-}
-
-.usageButton:has( .creditBalanceIcon ) {
-	--credit-icon-size: var( --space-6 );
-}
-
-.usageButton svg {
-	width: var( --credit-icon-size );
-	height: var( --credit-icon-size );
-	color: var( --destructive-fill );
-}
-
-.actions {
-	display: flex;
-	flex-shrink: 0;
-	align-items: center;
-	gap: var( --space-2 );
 }

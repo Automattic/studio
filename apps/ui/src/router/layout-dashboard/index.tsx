@@ -156,7 +156,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 			setPreviewSite( previewSiteId, { running: !! previewSite?.running || !! liveUrl } );
 			// On narrow screens the preview would cover the chat the user just started.
 			if ( narrow && pendingPreviewChat.getSnapshot()?.siteId === previewSiteId ) {
-				setOpen( false, { siteId: previewSiteId, instant: true } );
+				setOpen( false, { siteId: previewSiteId } );
 			}
 		}
 	}, [
@@ -336,20 +336,17 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		runLayoutTransition,
 	] );
 	const setPanelOpen = useCallback(
-		( open: boolean, options?: { instant?: boolean; userInitiated?: boolean } ) => {
-			runLayoutTransition(
-				() => {
-					setOpen( open, { siteId: previewSiteId, instant: options?.instant } );
-					if ( homeSiteId )
-						return navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
-				},
-				options?.userInitiated
-			);
+		( open: boolean ) => {
+			runLayoutTransition( () => {
+				setOpen( open, { siteId: previewSiteId } );
+				if ( homeSiteId )
+					return navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
+			}, true );
 		},
 		[ setOpen, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
 	);
 	const closePanel = () => {
-		if ( panelVisible ) setPanelOpen( false, { instant: true, userInitiated: true } );
+		if ( panelVisible ) setPanelOpen( false );
 	};
 	const previousSite = useRef< {
 		id: string;
@@ -388,27 +385,24 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		}
 	}, [ homeSiteId, previewSiteId, siteActive, navigate, restarting, restartStates, queryClient ] );
 	const setPanelFullscreen = useCallback(
-		( fullscreen: boolean, options?: { instant?: boolean; userInitiated?: boolean } ) => {
-			runLayoutTransition(
-				() => {
-					setOpen( true, { instant: options?.instant } );
-					setChatHidden( fullscreen, previewSiteId, { instant: options?.instant } );
-					if ( homeSiteId ) {
-						return navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
-					}
-				},
-				options?.userInitiated
-			);
+		( fullscreen: boolean ) => {
+			runLayoutTransition( () => {
+				setOpen( true );
+				setChatHidden( fullscreen, previewSiteId );
+				if ( homeSiteId ) {
+					return navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
+				}
+			}, true );
 		},
 		[ setOpen, setChatHidden, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
 	);
 	const changePanelFullscreen = ( fullscreen: boolean ) => {
 		if ( ! fullscreen ) window.dispatchEvent( new Event( CHAT_WIDTH_RESET_EVENT ) );
-		setPanelFullscreen( fullscreen, { instant: true, userInitiated: true } );
+		setPanelFullscreen( fullscreen );
 	};
 	const toggleChat = () => {
 		if ( narrow ) {
-			setPanelOpen( ! panelVisible, { instant: true, userInitiated: true } );
+			setPanelOpen( ! panelVisible );
 		} else {
 			changePanelFullscreen( ! chatHidden );
 		}
@@ -416,7 +410,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	useEffect(
 		() =>
 			connector.onTogglePanel( () => {
-				if ( supportsPreview && routeSite ) setPanelOpen( ! panelVisible, { userInitiated: true } );
+				if ( supportsPreview && routeSite ) setPanelOpen( ! panelVisible );
 			} ),
 		[ connector, supportsPreview, routeSite, setPanelOpen, panelVisible ]
 	);
@@ -425,8 +419,8 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		() =>
 			connector.onSetWorkspaceLayout?.( ( layout ) => {
 				if ( ! supportsPreview || ! routeSite || isDialogOpen() ) return;
-				if ( layout === 'chat' ) setPanelOpen( false, { userInitiated: true } );
-				else setPanelFullscreen( layout === 'panel', { instant: true, userInitiated: true } );
+				if ( layout === 'chat' ) setPanelOpen( false );
+				else setPanelFullscreen( layout === 'panel' );
 			} ),
 		[ connector, supportsPreview, routeSite, setPanelOpen, setPanelFullscreen ]
 	);
@@ -519,12 +513,10 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 			<SiteHeaderActionsProvider host={ panelExpanded ? 'panel' : 'chat' }>
 				<PanelSplitFrame
 					siteId={ previewSiteId }
-					navigationKey={ routeSite ? `/sites/${ routeSite.id }` : pathname }
 					panelOpen={ showPanel }
-					onPanelClose={ () => setPanelOpen( false, { userInitiated: true } ) }
-					onChatClose={ () => setPanelFullscreen( true, { userInitiated: true } ) }
+					onPanelClose={ () => setPanelOpen( false ) }
+					onChatClose={ () => setPanelFullscreen( true ) }
 					chatHidden={ chatHidden }
-					instant={ ( ! previewStopping || ! preview.open ) && preview.instant }
 					panel={ renderPanel }
 					header={
 						supportsPreview && routeSite ? (
@@ -566,7 +558,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 										<PanelLayoutControls
 											showFullView={ showFullView }
 											open={ panelVisible }
-											onOpenChange={ ( open ) => setPanelOpen( open, { userInitiated: true } ) }
+											onOpenChange={ setPanelOpen }
 											fullscreen={ chatHidden }
 											onFullscreenChange={ changePanelFullscreen }
 										/>
@@ -595,7 +587,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		toggleChat: panelVisible ? toggleChat : undefined,
 		toggle: () => {
 			if ( panelVisible ) closePanel();
-			else setPanelFullscreen( false, { instant: true, userInitiated: true } );
+			else setPanelFullscreen( false );
 		},
 	};
 	const shownPanel = useRef( panelCommand );

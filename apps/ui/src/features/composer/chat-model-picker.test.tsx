@@ -99,7 +99,7 @@ describe( 'Chat model picker', () => {
 		await user.click( providers.getByRole( 'menuitem', { name: 'WordPress.com' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'assistant_tab',
 				expect.objectContaining( { account_choice: 'browser' } )
 			)

@@ -516,9 +516,11 @@ describe( 'Add site flow', () => {
 		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		expect( await sidebar.findByRole( 'button', { name: 'Remote site' } ) ).toBeVisible();
 		fireEvent.click( sidebar.getByRole( 'button', { name: 'Actions for Remote site' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove from sidebar' } ) );
-		const dialog = within( await screen.findByRole( 'alertdialog' ) );
-		fireEvent.click( dialog.getByRole( 'button', { name: 'Remove' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Hide from sidebar' } ) );
+		const dialog = within(
+			await screen.findByRole( 'alertdialog', { name: 'Hide Remote site from the sidebar?' } )
+		);
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Hide' } ) );
 		await waitFor( () => expect( connector.removeRemoteSite ).toHaveBeenCalledWith( 'wpcom', 42 ) );
 		await waitFor( () =>
 			expect( sidebar.queryByRole( 'button', { name: 'Remote site' } ) ).not.toBeInTheDocument()

@@ -44,9 +44,6 @@ it( 'records each header transition once, with only layout and lookup context', 
 	] ) {
 		fireEvent.click( screen.getByRole( 'button', { name } ) );
 		expect( toggle() ).toHaveAttribute( 'data-workspace-layout', layout );
-		if ( name === 'Hide panel' || name === 'Show panel' ) {
-			expect( document.querySelector( '[data-layout-moving]' ) ).toBeInTheDocument();
-		}
 	}
 	expect( layoutEvents( connector ) ).toEqual(
 		[ 'panel', 'split', 'chat', 'split' ].map( ( layout ) => [ event, { layout }, 'one' ] )
@@ -96,7 +93,6 @@ it.each( [ 'slash', 'palette' ] )(
 					name: 'Toggle panel',
 				} )
 			);
-			expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();
 			await waitFor( () => expect( toggle() ).toHaveAttribute( 'data-workspace-layout', layout ) );
 			if ( source === 'slash' ) {
 				expect( composerText( screen.getByRole( 'combobox' ) ) ).toBe( 'Keep this draft ' );

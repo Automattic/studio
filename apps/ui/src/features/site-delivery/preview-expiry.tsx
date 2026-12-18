@@ -2,13 +2,22 @@ import { getSnapshotExpiry } from '@studio/common/lib/snapshots';
 import { Button, Popover } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { useConnector, type Snapshot } from '@/data/core';
+import { PREVIEW_EXPIRATION_URL } from '@/data/live-preview';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import styles from './style.module.css';
 
-export const PREVIEW_EXPIRATION_URL =
-	'https://wordpress.studio/docs/preview-sites/#preview-expiration';
+export function PreviewExpiryHelp( { expired = false }: { expired?: boolean } ) {
+	return (
+		<>
+			{ expired
+				? __( 'You can still read your chats.' )
+				: __( 'Your site won’t expire with a plan.' ) }{ ' ' }
+			<PreviewExpiryLink />
+		</>
+	);
+}
 
-export function PreviewExpiryLink() {
+function PreviewExpiryLink() {
 	const connector = useConnector();
 	return (
 		<Button
@@ -49,10 +58,7 @@ export function PreviewExpiry( { snapshot }: { snapshot: Snapshot } ) {
 					aria-label={ __( 'Preview expiration' ) }
 				>
 					<div>
-						{ __(
-							'Preview sites are temporary. Updating your preview resets the expiration date.'
-						) }{ ' ' }
-						<PreviewExpiryLink />
+						<PreviewExpiryHelp />
 					</div>
 				</Popover.Popup>
 			</Popover.Root>{ ' ' }

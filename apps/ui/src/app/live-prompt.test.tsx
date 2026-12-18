@@ -348,7 +348,7 @@ describe( 'Live preview links', () => {
 
 			const composer = () => screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
 			setComposerText( composer(), 'Add a menu' );
-			fireEvent.click( within( queue ).getByRole( 'button', { name: 'Retry' } ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Retry queue' } ) );
 			await waitFor( () => expect( view.history.location.pathname ).toMatch( /^\/sessions\// ) );
 			expect( connector.continueSession.mock.calls.at( -1 )?.[ 1 ] ).toBe( 'Build a bakery' );
 			expect( connector.createLiveSite ).toHaveBeenCalledOnce();

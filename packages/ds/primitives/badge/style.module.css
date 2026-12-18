@@ -80,10 +80,9 @@
 	}
 
 	.badge[data-variant='destructive'] {
-		background-color: light-dark(
-			color-mix( in oklab, var( --destructive ) 10%, transparent ),
-			color-mix( in oklab, var( --destructive ) 20%, transparent )
-		);
+		--surface: var( --destructive-surface );
+
+		background-color: var( --surface );
 		color: var( --destructive );
 	}
 }

@@ -366,58 +366,34 @@ async function readCursorPlugin(): Promise< InstalledPlugin | undefined > {
 		version?: string;
 		mcpServers?: Record< string, { args?: string[]; env?: { STUDIO_PLUGIN_ID?: string } } >;
 	} >( path.join( getCursorPluginPath(), '.cursor-plugin', 'plugin.json' ) );
-	if ( local?.name === 'wp-studio' ) {
-		// Manual installs can use the same folder, but launch the plugin’s bootstrap script.
-		const server = local.mcpServers?.[ MCP_SERVER_NAME ];
-		return server?.env?.STUDIO_PLUGIN_ID === PLUGIN && server.args?.[ 1 ] === 'mcp'
-			? { source: 'managed', version: local.version }
-			: { source: 'external' };
+	// Cursor can keep a completed marketplace download after uninstall.
+	if ( local?.name !== 'wp-studio' ) {
+		return undefined;
 	}
-	const root = path.join(
-		os.homedir(),
-		'.cursor',
-		'plugins',
-		'cache',
-		'cursor-public',
-		'wp-studio'
-	);
-	const versions = await fs.promises.readdir( root, { withFileTypes: true } ).catch( () => [] );
-	for ( const entry of versions ) {
-		if ( ! entry.isDirectory() ) {
-			continue;
-		}
-		const dir = path.join( root, entry.name );
-		const complete = await fs.promises
-			.stat( path.join( dir, '.cache-complete' ) )
-			.catch( () => undefined );
-		if ( ! complete?.isFile() ) {
-			continue;
-		}
-		const manifest = await readJson< { name?: string } >(
-			path.join( dir, '.cursor-plugin', 'plugin.json' )
-		);
-		if ( manifest?.name === 'wp-studio' ) {
-			return { source: 'external' };
-		}
-	}
-	return undefined;
+	// Manual installs can use the same folder, but launch the plugin’s bootstrap script.
+	const server = local.mcpServers?.[ MCP_SERVER_NAME ];
+	return server?.env?.STUDIO_PLUGIN_ID === PLUGIN && server.args?.[ 1 ] === 'mcp'
+		? { source: 'managed', version: local.version }
+		: { source: 'external' };
 }
 
 async function updateCursorPlugin( marketplace: string ) {
 	const target = getCursorPluginPath();
-	// Cursor loads every folder in `local` as it appears, so the copy is made
-	// beside it and moved in once complete.
-	const stagingRoot = path.join(
-		path.dirname( path.dirname( target ) ),
-		'.wordpress-studio-installing'
+	// Keep both copies outside local until the swap. Cursor loads every folder there.
+	const staging = await fs.promises.mkdtemp(
+		path.join( path.dirname( path.dirname( target ) ), '.wordpress-studio-installing.' )
 	);
-	await fs.promises.mkdir( path.dirname( stagingRoot ), { recursive: true } );
-	const staging = await fs.promises.mkdtemp( `${ stagingRoot }.` );
+	const backup = `${ staging }.previous`;
 	try {
 		await fs.promises.cp( path.join( marketplace, 'wp-studio' ), staging, { recursive: true } );
-		await fs.promises.mkdir( path.dirname( target ), { recursive: true } );
-		await fs.promises.rm( target, { recursive: true, force: true } );
-		await fs.promises.rename( staging, target );
+		await fs.promises.rename( target, backup );
+		try {
+			await fs.promises.rename( staging, target );
+		} catch ( error ) {
+			await fs.promises.rename( backup, target );
+			throw error;
+		}
+		await fs.promises.rm( backup, { recursive: true, force: true } );
 	} finally {
 		await fs.promises.rm( staging, { recursive: true, force: true } );
 	}

@@ -127,14 +127,20 @@ describe( 'Agent apps setting', () => {
 		{
 			id: 'codex',
 			name: 'ChatGPT',
+			description: 'Install the WordPress Studio plugin in ChatGPT.',
 			url: 'https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app',
 		},
-		{ id: 'cursor', name: 'Cursor', url: 'https://cursor.com/marketplace/wordpress/wp-studio' },
-	] as const )( '$name', ( { id, name, url } ) => {
+		{
+			id: 'cursor',
+			name: 'Cursor',
+			description: 'Install or manage the WordPress Studio plugin in Cursor.',
+			url: 'https://cursor.com/marketplace/wordpress/wp-studio',
+		},
+	] as const )( '$name', ( { id, name, description, url } ) => {
 		it( 'opens the listing and waits for the plugin to be detected on return', async () => {
 			const { connector, plugins, row } = await setup();
 			const app = await row( name );
-			expect( app.getByText( `Install the WordPress Studio plugin in ${ name }.` ) ).toBeVisible();
+			expect( app.getByText( description ) ).toBeVisible();
 			fireEvent.click( app.getByRole( 'button', { name: 'View plugin' } ) );
 			expect( connector.openExternalUrl ).toHaveBeenCalledWith( url );
 			expect( connector.connectAgentApp ).not.toHaveBeenCalled();

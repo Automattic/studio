@@ -40,7 +40,9 @@ To install the plugin from the app:
 
 You can open the ChatGPT and Cursor listings even if WordPress Studio can’t find those apps on your computer. Other apps that WordPress Studio can’t find show **Not installed**.
 
-ChatGPT and Cursor manage plugins installed from their directories. WordPress Studio keeps the copies it installed up to date, including earlier ChatGPT and Cursor installations. When an update is available, the button shows **Update**. If an installation or update fails, the button shows **Retry**, with the error below the app’s name.
+ChatGPT and Cursor manage plugins installed from their directories. For Cursor, **View plugin** stays available after installation so you can manage the plugin in Cursor.
+
+WordPress Studio keeps the copies it installed up to date, including earlier ChatGPT and Cursor installations. When an update is available, the button shows **Update**. If an installation or update fails, the button shows **Retry**, with the error below the app’s name.
 
 The **Agents** page doesn’t list Google Antigravity. Install its plugin from the terminal as described below.
 

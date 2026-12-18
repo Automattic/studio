@@ -395,7 +395,7 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 
 const cursorPlugin = () => path.join( home, '.cursor', 'plugins', 'local', 'WordPress-Studio' );
 
-function recordCursorMarketplacePlugin( name = 'wp-studio', complete = true ) {
+function recordCursorMarketplacePlugin() {
 	const dir = path.join(
 		home,
 		'.cursor',
@@ -407,11 +407,9 @@ function recordCursorMarketplacePlugin( name = 'wp-studio', complete = true ) {
 	);
 	write(
 		path.join( dir, '.cursor-plugin', 'plugin.json' ),
-		JSON.stringify( { name, version: '2.0.0' } )
+		JSON.stringify( { name: 'wp-studio', version: '2.0.0' } )
 	);
-	if ( complete ) {
-		write( path.join( dir, '.cache-complete' ), '' );
-	}
+	write( path.join( dir, '.cache-complete' ), '' );
 	return dir;
 }
 
@@ -451,31 +449,19 @@ describe( 'connectAgentApp for Cursor', () => {
 		).toBe( false );
 	} );
 
-	it.each( [
-		[ 'other-plugin', true ],
-		[ 'wp-studio', false ],
-	] as const )(
-		'ignores an unrelated or incomplete marketplace download (%s, complete: %s)',
-		async ( name, complete ) => {
-			recordCursorMarketplacePlugin( name, complete );
-			expect(
-				( await detectAgentApps( studio ) ).find( ( app ) => app.id === 'cursor' )?.connected
-			).toBe( false );
-		}
-	);
-
-	it( 'detects a marketplace copy and drops a stale local update without recreating it', async () => {
+	it( 'keeps the listing available when only a completed marketplace cache remains', async () => {
 		const dir = recordCursorMarketplacePlugin();
 		write(
 			path.join( marketplace(), '.studio-refresh.json' ),
 			JSON.stringify( { version: '2.1.1', pending: [ 'cursor' ] } )
 		);
 		const cursor = ( await detectAgentApps( studio ) ).find( ( app ) => app.id === 'cursor' );
-		expect( cursor?.connected ).toBe( true );
+		expect( cursor?.connected ).toBe( false );
 		expect( cursor?.updateStatus ).toBeUndefined();
 		await connectAgentApp( 'cursor', studio );
+		expect( openUrl ).toHaveBeenCalledWith( 'https://cursor.com/marketplace/wordpress/wp-studio' );
 		await refreshAgentPlugins( studio );
-		expect( openUrl ).not.toHaveBeenCalled();
+		expect( openUrl ).toHaveBeenCalledTimes( 1 );
 		expect( fs.existsSync( cursorPlugin() ) ).toBe( false );
 		expect( readJson( dir, '.cursor-plugin', 'plugin.json' ).version ).toBe( '2.0.0' );
 		expect( readJson( marketplace(), '.studio-refresh.json' ).pending ).toEqual( [] );
@@ -489,6 +475,29 @@ describe( 'connectAgentApp for Cursor', () => {
 		expect( readJson( cursorPlugin(), '.cursor-plugin', 'plugin.json' ).version ).toBe( '2.2.0' );
 		expect( readJson( dir, '.cursor-plugin', 'plugin.json' ).version ).toBe( '2.0.0' );
 		expect( openUrl ).not.toHaveBeenCalled();
+	} );
+
+	it( 'restores the local copy when replacement fails and retries on the next refresh', async () => {
+		recordManagedCursorPlugin();
+		bundlePlugins( '2.2.0' );
+		const { rename } = fs.promises;
+		let failOnce = true;
+		vi.spyOn( fs.promises, 'rename' ).mockImplementation( async ( from, to ) => {
+			if ( failOnce && to === cursorPlugin() ) {
+				failOnce = false;
+				throw new Error( 'Replacement failed' );
+			}
+			return rename( from, to );
+		} );
+
+		await expect( refreshAgentPlugins( studio ) ).rejects.toThrow( 'Replacement failed' );
+		expect( readJson( cursorPlugin(), '.cursor-plugin', 'plugin.json' ).version ).toBe( '2.1.1' );
+		expect( readJson( marketplace(), '.studio-refresh.json' ).pending ).toEqual( [ 'cursor' ] );
+
+		await refreshAgentPlugins( studio );
+		expect( readJson( cursorPlugin(), '.cursor-plugin', 'plugin.json' ).version ).toBe( '2.2.0' );
+		expect( readJson( marketplace(), '.studio-refresh.json' ).pending ).toEqual( [] );
+		expect( fs.readdirSync( path.join( home, '.cursor', 'plugins' ) ) ).toEqual( [ 'local' ] );
 	} );
 
 	it( 'leaves a manual copy in the local folder alone', async () => {

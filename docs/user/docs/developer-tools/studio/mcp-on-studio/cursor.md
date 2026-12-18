@@ -26,7 +26,7 @@ Cursor reviews each new version of a marketplace plugin, so this copy can be a r
 1.  In WordPress Studio, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
 2.  Select **Agents**. If the **Cursor** row shows **Installed**, you already have the plugin.
 3.  Click **View plugin** next to **Cursor** to open [WordPress Studio in Cursor’s marketplace](https://cursor.com/marketplace/wordpress/wp-studio).
-4.  Add the plugin in Cursor. Return to WordPress Studio to check for the **Installed** badge.
+4.  Add the plugin in Cursor, then [check that Cursor is connected](#check-that-cursor-is-connected).
 
 Cursor manages marketplace updates. If an earlier version of WordPress Studio installed a local copy, WordPress Studio continues to update that copy.
 
@@ -85,7 +85,7 @@ Replace Coffee Shop with the name of one of your sites.
 
 ### Why does the Agents page still show View plugin?
 
-Opening the listing doesn’t install the plugin. Finish the installation in Cursor, open Cursor on this computer, then return to WordPress Studio. If the plugin is already installed, check that it’s enabled for your project in Cursor.
+WordPress Studio can confirm local copies only. **View plugin** stays available after a marketplace installation. Check in Cursor that the plugin is installed and enabled for your project.
 
 ### Why doesn’t Cursor see WordPress Studio after I install the plugin?
 

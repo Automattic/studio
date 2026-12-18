@@ -15,6 +15,13 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 	const connect = useConnectAgentApp();
 	const connected = app.installed && app.connected;
 	const pluginUrl = ! connected && AGENT_PLUGIN_URLS[ app.id ];
+	let description = getAgentAppDescription( app.id );
+	if ( pluginUrl ) {
+		description =
+			app.id === 'cursor'
+				? __( 'Install or manage the WordPress Studio plugin in Cursor.' )
+				: __( 'Install the WordPress Studio plugin in ChatGPT.' );
+	}
 	const isUpdate = !! app.updateStatus;
 	const pending = connect.isPending || app.updateStatus === 'updating';
 	const canRetry = !! connect.error || app.updateStatus === 'failed';
@@ -59,10 +66,7 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 			}
 			description={
 				<>
-					{ pluginUrl
-						? // translators: %s is the name of an agent app, such as Cursor.
-						  sprintf( __( 'Install the WordPress Studio plugin in %s.' ), appName )
-						: getAgentAppDescription( app.id ) }
+					{ description }
 					{ connect.error ? (
 						<span role="alert" className={ styles.agentAppError }>
 							{ connect.error.message }

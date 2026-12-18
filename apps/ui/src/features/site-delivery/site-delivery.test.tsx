@@ -959,6 +959,46 @@ it( 'chooses the connected website and keeps preview updates separate from live 
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 } );
 
+it( 'asks a signed-out user to log in to the connected site, then shows it', async () => {
+	const connector = setup( {}, false );
+	const siteId = connector.state.sites[ 0 ].id;
+	const remote = {
+		id: 888,
+		localSiteId: siteId,
+		name: 'Published website',
+		url: 'https://published.example.com',
+		isStaging: false,
+		isPressable: false,
+		syncSupport: 'syncable' as const,
+		lastPullTimestamp: null,
+		lastPushTimestamp: new Date().toISOString(),
+	};
+	connector.hasSignedOutConnections.mockImplementation( async () => ! connector.state.user );
+	connector.getRemoteSites.mockImplementation( async () =>
+		connector.state.user ? [ remote ] : []
+	);
+	connector.listAccountSites.mockResolvedValue( [ remote ] );
+	const actions = userEvent.setup();
+	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
+	expect(
+		await screen.findByText(
+			'This site is connected to WordPress.com. Log in to pull or publish it.'
+		)
+	).toBeVisible();
+	expect(
+		screen.queryByRole( 'button', { name: 'Launch on WordPress.com' } )
+	).not.toBeInTheDocument();
+
+	// As on the desktop, the account changes when WordPress.com redirects back, after `authenticate`.
+	connector.authenticate.mockResolvedValue( undefined );
+	await actions.click( screen.getByRole( 'button', { name: 'Log in to WordPress.com' } ) );
+	await waitFor( () => expect( connector.authenticate ).toHaveBeenCalled() );
+	connector.state.user = TEST_USER;
+	act( () => connector.emit( 'onAuthStateChanged' ) );
+	expect( await screen.findByRole( 'link', { name: 'Open published.example.com' } ) ).toBeVisible();
+	expect( await screen.findByRole( 'button', { name: 'Pull from live site…' } ) ).toBeVisible();
+} );
+
 it( 'keeps a connection created by pulling a preview out of the live destinations', async () => {
 	const connector = setup();
 	const localSiteId = connector.state.sites[ 0 ].id;

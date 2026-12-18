@@ -235,7 +235,7 @@ describe( 'Usage settings', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'settings',
 				expect.objectContaining( { placement: 'settings_usage', account_choice: 'browser' } )
 			)

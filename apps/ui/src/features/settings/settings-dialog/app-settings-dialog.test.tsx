@@ -311,7 +311,7 @@ describe( 'WordPress Studio settings', () => {
 		fireEvent.click( await accountButton() );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'settings',
 				expect.objectContaining( { placement: 'settings_account', account_choice: 'browser' } )
 			)
@@ -443,7 +443,7 @@ describe( 'WordPress Studio settings', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'previews_tab',
 				expect.objectContaining( { placement: 'settings_sharing', account_choice: 'browser' } )
 			)
@@ -1017,7 +1017,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( connect );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledWith(
-				true,
+				false,
 				'settings',
 				expect.any( Object )
 			)
@@ -1155,7 +1155,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( connect );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledWith(
-				true,
+				false,
 				'settings',
 				expect.any( Object )
 			)

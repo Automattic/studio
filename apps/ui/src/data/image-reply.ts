@@ -12,7 +12,7 @@ import type { SessionEntry } from './core';
 
 export type ReplyImage = ComposerImageAttachment & { entryId?: string };
 
-export { galleryId, replyImageId } from '@studio/agent/protocol/gallery-edit';
+export { galleryId } from '@studio/agent/protocol/gallery-edit';
 
 export function imageEntry( entryId: string ) {
 	return /^(.*):images:(\d+)-(\d+)$/.exec( entryId );

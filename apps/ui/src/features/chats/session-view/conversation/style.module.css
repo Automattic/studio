@@ -1,8 +1,10 @@
 .root {
-	--chat-turn-gap: var( --space-8 );
+	--chat-turn-gap: var( --space-4 );
 	--chat-section-gap: var( --space-2 );
 	--chat-item-gap: var( --space-1 );
+	--chat-bubble-width: min( 81.66%, 100% - 4.5rem );
 
+	container-type: inline-size;
 	display: flex;
 	flex-direction: column;
 	gap: var( --chat-turn-gap );
@@ -32,7 +34,7 @@
 /* Only speaker groups skip layout and paint: collapsible contents need their real
    height for animation measurements. The clip margin preserves focus rings. */
 @supports ( overflow-clip-margin: 4px ) {
-	.root > * {
+	.root > .speakerGroup {
 		content-visibility: auto;
 		contain-intrinsic-size: auto 80px;
 		overflow-clip-margin: var( --space-10 );
@@ -45,35 +47,6 @@
 	gap: var( --space-1 );
 }
 
-.mediaArtifactImage {
-	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
-	position: relative;
-	max-width: 100%;
-	border-radius: var( --radius-md );
-}
-
-.mediaArtifactImage img {
-	display: block;
-	width: 100%;
-	border-radius: inherit;
-}
-
-.saveImage {
-	--button-background: var( --background );
-
-	position: absolute;
-	inset-block-start: var( --space-2 );
-	inset-inline-end: var( --space-2 );
-	z-index: 1;
-	opacity: 0;
-	transition: opacity var( --motion-duration-feedback ) ease;
-}
-
-.mediaArtifactImage:hover .saveImage,
-.saveImage:focus-visible {
-	opacity: 1;
-}
-
 .marker {
 	min-height: 16px;
 	color: var( --muted-foreground );
@@ -82,11 +55,32 @@
 	overflow-wrap: anywhere;
 }
 
-.sendingStatus {
-	text-align: end;
+.divider {
+	text-align: center;
 	color: var( --muted-foreground );
 	font-size: var( --text-xxs );
 	line-height: var( --text-xxs--line-height );
+}
+
+.divider[data-speaker='marker'] {
+	margin-block: var( --chat-turn-gap );
+}
+
+.divider[data-speaker='marker']:has( + time.divider ) {
+	margin-block-end: var( --space-3 );
+}
+
+time.divider {
+	margin-block: calc( -1 * var( --space-1 ) );
+	user-select: none;
+}
+
+.speakerGroup + time.divider {
+	margin-block-start: var( --space-3 );
+}
+
+time.divider:first-child {
+	margin-block-start: 0;
 }
 
 .marker a {

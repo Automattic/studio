@@ -32,15 +32,15 @@ export function hasConnectedProvider( settings: AiSettings | undefined ): boolea
 	return AI_PROVIDER_IDS.some( ( id ) => settings?.accounts[ id ].connected );
 }
 
-export function hasAvailableAiModels( settings: AiSettings | undefined ): boolean {
+// Whether more than one connected provider serves chat or image models, so there is a default to choose.
+export function hasAiProviderChoice( settings: AiSettings | undefined ): boolean {
 	if ( ! settings ) return false;
-	return (
-		( settings.imageProviders?.length ?? 0 ) > 0 ||
-		AI_PROVIDER_IDS.some( ( id ) => {
-			const account = settings.accounts[ id ];
-			return account?.connected && getAiModels( id, account ).length > 0;
-		} )
-	);
+	const providers = new Set< AiProviderId >( settings.imageProviders );
+	for ( const id of AI_PROVIDER_IDS ) {
+		const account = settings.accounts[ id ];
+		if ( account?.connected && getAiModels( id, account ).length > 0 ) providers.add( id );
+	}
+	return providers.size > 1;
 }
 
 // The sites of the account a provider was connected to are no longer the ones it has.

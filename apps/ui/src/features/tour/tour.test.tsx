@@ -880,7 +880,7 @@ describe( 'interactive tour', () => {
 		const low = { ...availableQuota, allowanceRemaining: 8, purchasedRemaining: 0 };
 		connector.getStudioAssistantQuota.mockResolvedValue( low );
 		const { queryClient, user } = renderApp( { connector, path: '/sites/site-1/new' } );
-		expect( await screen.findByText( '8% free left' ) ).toBeVisible();
+		expect( await screen.findByText( '8% free left.' ) ).toBeVisible();
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();

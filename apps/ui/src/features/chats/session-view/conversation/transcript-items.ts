@@ -41,18 +41,19 @@ type RenderItem =
 	| { kind: 'branch-origin'; key: string; sessionId: string; entryId: string }
 	| {
 			kind: 'user-text';
+			timestamp: number | null;
 			entryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			key: string;
 			text: string;
 			attachments?: StudioChatAttachmentSummary[];
 			annotation?: StudioVisualAnnotationSummary;
-			// The checkpoint saved as the prompt started, or why none could be.
-			checkpoint?: { siteId: string; id: string };
 			checkpointError?: string;
 	  }
 	| {
 			kind: 'assistant-text';
+			timestamp?: number | null;
+			checkpoint?: { siteId: string; id: string };
 			entryId?: string;
 			key: string;
 			text: string;
@@ -75,6 +76,7 @@ type RenderItem =
 	  }
 	| {
 			kind: 'chat-artifact';
+			artifactId: string;
 			key: string;
 			widgets: StudioChatArtifactWidgetDraft[];
 	  }
@@ -121,7 +123,7 @@ const HIDDEN_TOOL_ROWS = new Set( [
 ] );
 const ANSI_STYLE_SEQUENCE = new RegExp( `${ String.fromCharCode( 27 ) }\\[[\\d;]*m`, 'g' );
 
-function isPromptEntry( entry: SessionEntry ): boolean {
+function isPromptEntry( entry: SessionEntry ): entry is StudioCustomEntry< 'studio.user_prompt' > {
 	return (
 		isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
 		( entry as StudioCustomEntry< 'studio.user_prompt' > ).data?.source === 'prompt'
@@ -148,6 +150,7 @@ function collectAssistantMessageItems(
 		.map( ( block ) => ( block.text as string ).trim() )
 		.join( '\n\n' );
 	const lastTextBlock = textBlocks[ textBlocks.length - 1 ];
+	const streaming = isStreamingReply( entry );
 
 	message.content.forEach( ( block, blockIndex ) => {
 		if ( block.type === 'text' && typeof block.text === 'string' ) {
@@ -155,13 +158,13 @@ function collectAssistantMessageItems(
 			if ( text ) {
 				items.push( {
 					kind: 'assistant-text',
-					entryId:
-						isStreamingReply( entry ) || 'pendingPersistence' in entry ? undefined : entry.id,
+					timestamp: block === lastTextBlock && ! streaming ? getTimestamp( entry ) : undefined,
+					entryId: streaming || 'pendingPersistence' in entry ? undefined : entry.id,
 					key: `${ entryIndex }:${ blockIndex }:text`,
 					text,
 					messageText: fullMessageText,
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
-					streaming: isStreamingReply( entry ) || undefined,
+					streaming: streaming || undefined,
 				} );
 			}
 		} else if (
@@ -264,6 +267,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 		if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
+			const timestamp = getTimestamp( entry );
 			if ( data.visualAnnotations?.length ) {
 				// Each note shows its own images; the first bubble takes the rest.
 				const noteImageIds = new Set(
@@ -272,6 +276,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				data.visualAnnotations.forEach( ( annotation, annotationIndex ) => {
 					items.push( {
 						kind: 'user-text',
+						timestamp,
 						entryId: annotationIndex
 							? `${ data.inputId ?? entry.id }:annotation:${ annotationIndex }`
 							: data.inputId ?? entry.id,
@@ -284,21 +289,19 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 								: annotationIndex === 0
 						),
 						annotation,
-						...( annotationIndex === 0
-							? { checkpoint: data.checkpoint, checkpointError: data.checkpointError }
-							: {} ),
+						...( annotationIndex === 0 ? { checkpointError: data.checkpointError } : {} ),
 					} );
 				} );
 				continue;
 			}
 			items.push( {
 				kind: 'user-text',
+				timestamp,
 				entryId: data.inputId ?? entry.id,
 				reply: data.reply,
 				key: `${ entryIndex }:user`,
 				text: data.text,
 				attachments: data.attachments,
-				checkpoint: data.checkpoint,
 				checkpointError: data.checkpointError,
 			} );
 			continue;
@@ -373,6 +376,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				items.push( {
 					kind: 'chat-artifact',
 					key: `${ entryIndex }:chat-artifact`,
+					artifactId: data.id,
 					widgets,
 				} );
 			}
@@ -408,6 +412,8 @@ function getTimestamp( entry: SessionEntry | undefined ): number | null {
 	return Number.isFinite( timestamp ) ? timestamp : null;
 }
 
+const entryIndexOf = ( item: RenderItem ) => Number.parseInt( item.key, 10 );
+
 /**
  * Groups each turn beneath its elapsed-time header. Assistant messages, questions and
  * chat artifacts stay visible; only tool details collapse.
@@ -417,7 +423,6 @@ export function entriesToTranscriptItems(
 	run: { running: boolean; startedAt: number | null } = { running: false, startedAt: null }
 ): TranscriptItem[] {
 	const items = entriesToRenderItems( entries );
-	const entryIndexOf = ( item: RenderItem ) => Number.parseInt( item.key, 10 );
 	const turns: Array< [ number, number ] > = [];
 	let turnStart = 0;
 	entries.forEach( ( entry, index ) => {
@@ -465,13 +470,24 @@ export function entriesToTranscriptItems(
 			return visible;
 		}
 		const status = closed?.data?.status;
+		const openingIndex = prompt ? start + turnEntries.indexOf( prompt ) : -1;
 		const activityItems = visible.filter(
 			( item ) =>
+				( item.kind === 'user-text' && entryIndexOf( item ) !== openingIndex ) ||
 				item.kind === 'tool-use' ||
 				item.kind === 'agent-question-batch' ||
 				item.kind === 'assistant-text' ||
 				item.kind === 'chat-artifact'
 		);
+		const lastActivityItem = activityItems.at( -1 );
+		if (
+			lastActivityItem?.kind === 'assistant-text' &&
+			prompt?.data?.checkpoint &&
+			! running &&
+			! lastActivityItem.streaming
+		) {
+			lastActivityItem.checkpoint = prompt.data.checkpoint;
+		}
 		const activityKeys = new Set( activityItems.map( ( item ) => item.key ) );
 		const outside = visible.filter( ( item ) => ! activityKeys.has( item.key ) );
 		const activity: TurnActivity = {

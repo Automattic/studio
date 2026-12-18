@@ -1,5 +1,8 @@
+import { getComposerDraft, saveComposerDraft } from '@/features/composer';
+import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { __ } from '@wordpress/i18n';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { getMotionDuration } from '@studio/ds/theme';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
@@ -15,25 +18,45 @@ import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { ProviderId } from '@studio/providers';
 
 // A live site's chat works on it directly; a local site's is placed under it.
-export function useSendSiteDraft( site: SiteDetails | undefined ) {
+export function useSendSiteDraft( site: SiteDetails | undefined, centered: boolean ) {
 	const siteId = site?.id;
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const router = useRouter();
-	const { startRun } = useAgentRunStore();
-	const { update } = useSiteChatDraft( siteId );
+	const { startRun, dispatchSession } = useAgentRunStore();
+	const { update, get } = useSiteChatDraft( siteId );
 	return useCallback(
 		async (
 			prompt: string,
 			options: SendMessageOptions | undefined,
 			provider: ProviderId,
 			model: AiModelId,
-			defaultThinking?: ThinkingSetting
+			defaultThinking?: ThinkingSetting,
+			resumeQueue = false
 		) => {
 			if ( ! siteId ) return;
 			const pathname = router.state.location.pathname;
-			const draft = update( { pendingPrompt: options?.displayMessage ?? prompt } );
+			const id = options?.turnId ?? crypto.randomUUID();
+			const item = { ...options, id, prompt };
+			const current = get();
+			if (
+				current.firstSend ||
+				( current.failedPrompts?.length && ! current.failedPrompts.some( ( q ) => q.id === id ) )
+			) {
+				if ( current.firstSend?.id !== id )
+					update( { failedPrompts: [ ...( current.failedPrompts ?? [] ), item ] } );
+				return;
+			}
+			// Navigation remounts the composer. Let a fast session start alongside its transition.
+			const transitionEnd = performance.now() + ( centered ? getMotionDuration( 'layout' ) : 0 );
+			const draft = update( { pendingPrompt: options?.displayMessage ?? prompt, firstSend: item } );
 			if ( ! draft ) return;
+			const retain = () =>
+				update( ( { failedPrompts = [] } ) => ( {
+					failedPrompts: failedPrompts.some( ( q ) => q.id === id )
+						? failedPrompts
+						: [ item, ...failedPrompts ],
+				} ) );
 			const thinking = draft.thinking ?? defaultThinking;
 			const siteAgent = resolveDraftSiteAgent( site?.agents, draft );
 			try {
@@ -65,23 +88,61 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 					queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, sessionId ], session );
 				} catch ( error ) {
 					toast.error( __( 'Couldn’t start the chat' ), { description: getErrorMessage( error ) } );
-					throw error;
+					retain();
+					return;
 				}
 				const { id: sessionId } = session.summary;
-				await startRun( sessionId, prompt, options );
+				const submitted = getSubmittedInputIds( session.entries );
+				if ( ! submitted.has( id ) ) {
+					try {
+						await startRun( sessionId, prompt, { ...options, turnId: id } );
+					} catch {
+						retain();
+						return;
+					}
+				}
+				const remaining =
+					get().failedPrompts?.filter( ( q ) => q.id !== id && ! submitted.has( q.id ) ) ?? [];
+				for ( const queued of remaining ) {
+					dispatchSession( sessionId, { type: 'queue_append', prompt: queued } );
+				}
+				if ( remaining.length && draft.failedPrompts?.length && ! resumeQueue ) {
+					dispatchSession( sessionId, { type: 'queue_pause', reason: 'user' } );
+				}
+
+				const delay = transitionEnd - performance.now();
+				if ( delay > 0 ) await new Promise( ( resolve ) => setTimeout( resolve, delay ) );
 				if ( router.state.location.pathname === pathname ) {
+					const key = 'site:' + siteId;
+					const next = getComposerDraft( key );
+					if ( next.text || next.attachments.length || next.reply ) {
+						saveComposerDraft( sessionId, next );
+						saveComposerDraft( key, { text: '', attachments: [] } );
+					}
 					await router.navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
 				}
 				update( {
 					sessionId: undefined,
+					failedPrompts: undefined,
 					thinking: undefined,
 					siteAgent: undefined,
 					skipConfirmations: undefined,
 				} );
 			} finally {
-				update( { pendingPrompt: undefined } );
+				update( { pendingPrompt: undefined, firstSend: undefined } );
 			}
 		},
-		[ connector, queryClient, router, site, siteId, startRun, update ]
+		[
+			centered,
+			connector,
+			queryClient,
+			router,
+			site,
+			siteId,
+			startRun,
+			dispatchSession,
+			update,
+			get,
+		]
 	);
 }

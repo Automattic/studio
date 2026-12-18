@@ -97,17 +97,15 @@ describe( 'handleAuthDeeplink', () => {
 		await expectErrorDialog( 'Authentication error' );
 	} );
 
-	describe( 'ignores a link that does not answer a sign-in started in Studio', () => {
+	describe( 'refuses a link that does not answer a sign-in started in Studio', () => {
 		beforeEach( () => {
 			mockMe( { ID: 666, email: 'attacker@example.com', display_name: 'Attacker' } );
 		} );
 
 		const expectIgnored = async () => {
 			expect( fetch ).not.toHaveBeenCalled();
-			expect( sendIpcEventToRenderer ).not.toHaveBeenCalled();
-			expect( dialog.showMessageBox ).not.toHaveBeenCalled();
 			expect( recordTracksEvent ).not.toHaveBeenCalled();
-			await expect( readAuthToken() ).resolves.toBeNull();
+			await expectErrorDialog( 'This sign-in link is no longer valid' );
 		};
 
 		it( 'without a state', async () => {
@@ -139,6 +137,7 @@ describe( 'handleAuthDeeplink', () => {
 			);
 
 			expect( fetch ).not.toHaveBeenCalled();
+			expect( dialog.showMessageBox ).not.toHaveBeenCalled();
 			await expect( readAuthToken() ).resolves.toMatchObject( { accessToken: 'mock-token' } );
 		} );
 	} );

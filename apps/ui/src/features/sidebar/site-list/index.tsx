@@ -17,7 +17,7 @@ import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
-import { getEnvironmentLabel, siteAddress } from '@/data/site-environment';
+import { getEnvironmentLabel, getSiteType, siteAddress } from '@/data/site-environment';
 import { __, _x, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import {
@@ -51,6 +51,7 @@ import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
 import { getSiteDisplayName } from '@/data/site-display-name';
+import { PreviewSiteSummary } from '@/features/site-delivery';
 import { getSessionTitle } from '@/features/chats';
 import {
 	getSiteUrl,
@@ -109,21 +110,25 @@ function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
 		);
 	}
 
+	if ( remote.site.preview ) {
+		return <PreviewSiteSummary site={ site } />;
+	}
+
 	const provider =
 		'isPressable' in remote.site && remote.site.isPressable
 			? _x( 'Pressable', 'hosting provider name' )
 			: getProvider( remote.provider ).label;
+	const hostname = siteAddress( getSiteUrl( site ) );
+	const description = sprintf(
+		/* translators: 1: site environment, 2: hosting provider. */
+		__( '%1$s · %2$s' ),
+		getEnvironmentLabel( remote.site ) ?? __( 'Live' ),
+		provider
+	);
 	return (
 		<div className={ styles.previewDetails }>
-			<div>{ siteAddress( getSiteUrl( site ) ) }</div>
-			<div className={ styles.previewMeta }>
-				{ sprintf(
-					/* translators: 1: site environment, 2: hosting provider. */
-					__( '%1$s · %2$s' ),
-					getEnvironmentLabel( remote.site ) ?? __( 'Live' ),
-					provider
-				) }
-			</div>
+			<div>{ hostname }</div>
+			<div className={ styles.previewMeta }>{ description }</div>
 		</div>
 	);
 }
@@ -375,9 +380,14 @@ export function SiteList( {
 			return remaining;
 		} );
 	};
+	const siteTypes = useMemo(
+		() =>
+			new Map( orderedSites.map( ( site ) => [ site.id, getSiteType( site.liveRemote?.site ) ] ) ),
+		[ orderedSites ]
+	);
 	const matchesFilter = ( id: string, sectionId?: string ) => {
 		const filter = getFilter( sectionId );
-		return filter === 'all' || isLiveSiteId( id ) === ( filter === 'live' );
+		return filter === 'all' || filter === siteTypes.get( id );
 	};
 	const openRow = useCallback(
 		( siteId: string, openSite?: () => void ) => {
@@ -657,7 +667,8 @@ export function SiteList( {
 	);
 	const moreLiveSites = visibleSites.length < matching.length;
 	let listContent: ReactNode;
-	if ( orderedSites.length === 0 && sitesLoading ) {
+	const showSkeleton = localMachine && sitesLoading && ! orderedSites.length;
+	if ( showSkeleton ) {
 		listContent = (
 			<SidebarMenu className={ styles.loadingMenu } aria-hidden="true">
 				{ [ '65%', '48%', '72%', '56%', '62%', '43%' ].map( ( width ) => (
@@ -693,11 +704,7 @@ export function SiteList( {
 	const canCollapseAll = sections && hasSeveralUnfoldedSites( siteRows, chatsBySite, revealed );
 	useProvideCollapseAll( active && canCollapseAll ? collapseAll : undefined );
 
-	if ( ! sections ) {
-		return <div className={ clsx( styles.root, className ) }>{ listContent }</div>;
-	}
-
-	if ( sitesLoading && ! orderedSites.length ) {
+	if ( ! sections || showSkeleton ) {
 		return <div className={ clsx( styles.root, className ) }>{ listContent }</div>;
 	}
 
@@ -774,32 +781,34 @@ export function SiteList( {
 		};
 		return (
 			<>
-				<SiteGroupMenu
-					name={ name }
-					sorts={ sorts }
-					filter={ filter }
-					onFilter={ remoteChats && localMachine ? updateFilter : undefined }
-					onCreate={
-						customSections
-							? () =>
-									setEditor( {
-										afterGroupId: section ? customGroupId( section.id ) : mainGroupId,
-									} )
-							: undefined
-					}
-					onRename={ section ? () => setEditor( { section } ) : undefined }
-					onRemove={
-						section
-							? () => {
-									void saveAsync( {
-										sidebarSectionChange: { type: 'delete', sectionId: section.id },
-									} ).then( ( saved ) => {
-										if ( saved ) setFilter( 'all', section.id );
-									} );
-							  }
-							: undefined
-					}
-				/>
+				{ ( section || siteCount > 0 ) && (
+					<SiteGroupMenu
+						name={ section?.name }
+						sorts={ sorts }
+						filter={ filter }
+						onFilter={ remoteChats && localMachine ? updateFilter : undefined }
+						onCreate={
+							customSections
+								? () =>
+										setEditor( {
+											afterGroupId: section ? customGroupId( section.id ) : mainGroupId,
+										} )
+								: undefined
+						}
+						onRename={ section ? () => setEditor( { section } ) : undefined }
+						onRemove={
+							section
+								? () => {
+										void saveAsync( {
+											sidebarSectionChange: { type: 'delete', sectionId: section.id },
+										} ).then( ( saved ) => {
+											if ( saved ) setFilter( 'all', section.id );
+										} );
+								  }
+								: undefined
+						}
+					/>
+				) }
 				{ ! section && canCollapseAll && (
 					<SidebarIconButton
 						icon={ <CollapseAllIcon /> }

@@ -28,7 +28,11 @@ afterEach( async () => {
 	await rm( root, { recursive: true, force: true } );
 } );
 
-function turn( prompt: string, events: string[] = [] ) {
+function startTurn(
+	prompt: string,
+	events: string[] = [],
+	onAskUser?: BrowserAgentTurnConfig[ 'onAskUser' ]
+) {
 	const host = { ...createFakeHost( root ), openLiveSite: async () => createDiskLiveSite( root ) };
 	const config: BrowserAgentTurnConfig = {
 		sessionId: 'chat',
@@ -41,13 +45,14 @@ function turn( prompt: string, events: string[] = [] ) {
 		},
 		ai: { model: faux.getModel() } as BrowserAgentTurnConfig[ 'ai' ],
 		activeSite: { name: 'Bakery', path: '', running: true, remoteSite: 'wpcom:1' },
+		onAskUser,
 		onEvent: ( event ) => {
 			if ( event.type === 'message_end' ) {
 				events.push( event.message.role );
 			}
 		},
 	};
-	return createBrowserAgent( { host } ).runTurn( config ).result;
+	return createBrowserAgent( { host } ).runTurn( config );
 }
 
 it( 'runs a turn on the site’s server and records it in the entries the Node runtime writes', async () => {
@@ -68,7 +73,7 @@ it( 'runs a turn on the site’s server and records it in the entries the Node r
 	] );
 	const events: string[] = [];
 
-	expect( await turn( 'Write a note', events ) ).toEqual( {} );
+	expect( await startTurn( 'Write a note', events ).result ).toEqual( {} );
 
 	expect( await readFile( path.join( root, 'wp-content/note.txt' ), 'utf8' ) ).toBe( 'hello' );
 	expect(
@@ -91,7 +96,7 @@ it( 'runs a turn on the site’s server and records it in the entries the Node r
 	expect( JSON.stringify( context ) ).toContain( DISK_LIVE_SITE_PATH );
 
 	// The next turn reads the conversation from its entries, and states the same site only once.
-	await turn( 'And now?' );
+	await startTurn( 'And now?' ).result;
 	expect( entries.slice( 5 ).map( ( entry ) => entry.type ) ).toEqual( [ 'message', 'message' ] );
 	expect( requests[ 1 ].messages.map( ( message ) => message.role ) ).toEqual( [
 		'system',
@@ -112,7 +117,7 @@ it( 'offers the Node runtime’s tools for a live site, minus the ones for sites
 			return fauxAssistantMessage( 'Hi.' );
 		},
 	] );
-	await turn( 'Hi' );
+	await startTurn( 'Hi' ).result;
 
 	const offered = (
 		requests[ 0 ].messages[ 0 ] as { toolsAdded: { name: string }[] }
@@ -152,4 +157,31 @@ it( 'offers the Node runtime’s tools for a live site, minus the ones for sites
 		  "save_skill",
 		]
 	` );
+} );
+
+it( 'asks again for a declined action after the user steers the turn', async () => {
+	const ask = vi
+		.fn()
+		.mockResolvedValueOnce( { 'Replace homepage': 'Decline' } )
+		.mockResolvedValueOnce( { 'Replace homepage': 'Approve' } );
+	const proposal = () =>
+		fauxAssistantMessage(
+			fauxToolCall( 'confirm_action', {
+				action: 'Replace homepage',
+				details: [ 'Replace the headline' ],
+			} ),
+			{ stopReason: 'toolUse' }
+		);
+	faux.setResponses( [
+		proposal(),
+		() => {
+			expect( turn.steer( 'Reconsider the headline' ) ).toBe( true );
+			return fauxAssistantMessage( 'I left the homepage alone.' );
+		},
+		proposal(),
+		fauxAssistantMessage( 'Done.' ),
+	] );
+	const turn = startTurn( 'Update my site', [], ask );
+	expect( await turn.result ).toEqual( {} );
+	expect( ask ).toHaveBeenCalledTimes( 2 );
 } );

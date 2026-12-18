@@ -3,7 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createHydratedAiSession } from '@studio/agent/node/sessions/manage';
+import {
+	createHydratedAiSession,
+	setSessionSiteAgentModel,
+} from '@studio/agent/node/sessions/manage';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
 import {
 	getSessionSiteAgent,
@@ -67,4 +70,18 @@ describe( 'createHydratedAiSession with a remote site', () => {
 			);
 		}
 	);
+
+	it( 'switches the site agent model from the next turn', async () => {
+		const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
+		const summary = await createHydratedAiSession( root, {
+			remoteSite: { ...site, siteAgent: { agentId: 'site-agent', model: 'strong' } },
+		} );
+		await setSessionSiteAgentModel( root, summary.id, 'fast' );
+		const { entries } = await loadAiSession( root, summary.id );
+		expect( getSessionSiteAgent( entries, site.id ) ).toEqual( {
+			siteId: site.id,
+			agentId: 'site-agent',
+			model: 'fast',
+		} );
+	} );
 } );

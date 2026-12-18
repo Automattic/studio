@@ -1,5 +1,9 @@
 .root {
-	position: relative;
+	/* Stay at the window edge while the workspace slides beside the sidebar. */
+	position: fixed;
+	inset-block-start: var( --band-inset );
+	inset-inline-start: var( --sidebar-toggle-start );
+	z-index: calc( var( --z-sidebar ) + 1 );
 	display: inline-flex;
 	flex-shrink: 0;
 	-webkit-app-region: no-drag;
@@ -12,7 +16,16 @@
 }
 
 .headerSlot {
+	display: contents;
+}
+
+.headerSlot[data-collapsed] {
 	display: inline-flex;
 	flex-shrink: 0;
 	gap: var( --band-gap );
+}
+
+.headerSlot[data-collapsed]::before {
+	content: '';
+	width: calc( var( --sidebar-toggle-start ) - var( --band-inset ) + var( --control-size ) );
 }

@@ -4,7 +4,7 @@ import { VisuallyHidden } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
-import { withShareCode } from '@/data/live-preview';
+import { getWpcomFrameUrl, getWpcomPageUrl } from '@/data/live-preview';
 import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
 import { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
 import { useSiteDesign } from '@/data/queries/use-site-design';
@@ -566,7 +566,6 @@ function SitePreviewContent( {
 								return null;
 							}
 							const active = key === activeSurfaceKey;
-							const surfaceUrl = resolvePreviewUrl( siteUrl, surface.path, live );
 							if ( key === 'design' ) {
 								return (
 									<SurfaceLayer key={ key } active={ active } design>
@@ -608,7 +607,38 @@ function SitePreviewContent( {
 								);
 							}
 							const frameKey = getFrameKey( siteUrl, surface );
-							const frameSrc = resolvePreviewUrl( siteUrl, surface.requestedPath, live );
+							const requestedUrl = resolvePreviewUrl(
+								siteUrl,
+								canUseWebview ? surface.path : surface.requestedPath,
+								live
+							);
+							const wpcom = site.liveRemote?.provider === 'wpcom';
+							const shareUrl = site.liveRemote?.site.preview?.shareUrl;
+							const frameSrc =
+								wpcom &&
+								getPathFromPreviewUrl( requestedUrl, siteUrl ) &&
+								getPreviewRealm( requestedUrl ) === 'frontend' &&
+								! isWordPressAuthPath( requestedUrl )
+									? getWpcomFrameUrl( requestedUrl, shareUrl )
+									: requestedUrl;
+							const pageUrl = ( url: string ) => {
+								if ( url === frameSrc ) return requestedUrl;
+								return wpcom && getPathFromPreviewUrl( url, siteUrl )
+									? getWpcomPageUrl( url, shareUrl )
+									: url;
+							};
+							const navigate = ( url: string ) => handleSurfaceNavigation( key, pageUrl( url ) );
+							const publishBrowserState = ( state: BrowserNavigationState ) => {
+								if ( ! wpcom ) return handleSurfaceBrowserState( key, state );
+								handleSurfaceBrowserState( key, {
+									...state,
+									url: state.url && pageUrl( state.url ),
+									historyEntries: state.historyEntries.map( ( entry ) => ( {
+										...entry,
+										url: pageUrl( entry.url ),
+									} ) ),
+								} );
+							};
 							const inspectorProps = {
 								annotations: key === 'site' && ! inactive ? annotations : undefined,
 								onInspectorReady: ( inspectorReady: boolean ) => {
@@ -637,7 +667,7 @@ function SitePreviewContent( {
 									{ canUseWebview ? (
 										<WebviewSurface
 											key={ `${ site.id }-${ key }` }
-											url={ surfaceUrl }
+											url={ frameSrc }
 											followRedirects={ live }
 											colorScheme={ previewBrowser.colorScheme }
 											reloadNonce={ surface.reloadNonce }
@@ -659,8 +689,8 @@ function SitePreviewContent( {
 											annotationTool={ annotationTools.tool }
 											clearSelection={ annotationTools.clearSelection }
 											browserCommand={ surface.browserCommand }
-											onBrowserStateChange={ ( state ) => handleSurfaceBrowserState( key, state ) }
-											onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
+											onBrowserStateChange={ publishBrowserState }
+											onNavigate={ navigate }
 											onAdminBarVisibilityChange={
 												key === 'site' && ! live
 													? ( adminBarVisible ) => patchSurface( key, { adminBarVisible } )
@@ -674,7 +704,7 @@ function SitePreviewContent( {
 												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
 											}
 											key={ `${ frameKey }#${ signedIn }` }
-											src={ withShareCode( frameSrc, site.liveRemote?.site.preview?.shareUrl ) }
+											src={ frameSrc }
 											title={ getSiteDisplayName( site.name ) }
 											browserCommand={ surface.browserCommand }
 											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
@@ -683,16 +713,17 @@ function SitePreviewContent( {
 													? ( adminBarVisible ) => patchSurface( key, { adminBarVisible } )
 													: undefined
 											}
-											onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
+											onNavigate={ navigate }
 											onLoadingChange={ ( loading ) => {
 												patchSurface( key, { browser: { ...surface.browser, loading } } );
 											} }
 											onLoad={ () => {
 												setLoadedFrames( ( frames ) => ( { ...frames, [ key ]: frameKey } ) );
 											} }
-											onSettle={ ( url, title, failed ) => {
+											onSettle={ ( committed, title, failed ) => {
+												const url = committed && pageUrl( committed );
 												if ( ! failed ) {
-													handleSurfaceLoad( key, url ?? frameSrc );
+													handleSurfaceLoad( key, url ?? requestedUrl );
 												}
 												handleSurfaceBrowserState( key, {
 													...EMPTY_BROWSER_STATE,

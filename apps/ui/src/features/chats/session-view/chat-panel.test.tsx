@@ -172,11 +172,6 @@ it( 'shows the run resuming next to the composer after a typed answer', async ()
 	expect( status() ).toBeEmptyDOMElement();
 } );
 
-const composerStartButton = () =>
-	within( screen.getByRole( 'combobox', COMPOSER ).closest( '[role="group"]' )! ).getByRole(
-		'button',
-		{ name: 'Start site' }
-	);
 
 describe( 'Composer site controls', () => {
 	beforeEach( () => clearComposerDrafts() );
@@ -310,53 +305,18 @@ describe( 'Composer site controls', () => {
 		}
 	);
 
-	it( 'starts a stopped site from the empty composer without sending a message', async () => {
-		const { connector, input } = await setupChat( {
-			signedIn: false,
-			hasAnthropicApiKey: false,
-		} );
-		let finishStart!: () => void;
-		connector.startSite.mockImplementationOnce(
-			() =>
-				new Promise( ( resolve ) => {
-					finishStart = () => {
-						const site = {
-							...connector.state.sites[ 0 ],
-							running: true,
-							url: 'http://localhost:8881',
-						};
-						connector.state.sites[ 0 ] = site;
-						resolve( site );
-					};
-				} )
-		);
-		const startButton = composerStartButton();
-		fireEvent.click( startButton );
-		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( SITE_ID ) );
-		await waitFor( () => expect( startButton ).toHaveAttribute( 'aria-disabled', 'true' ) );
-		expect( startButton ).toHaveAccessibleName( 'Starting site' );
-		expect( startButton ).toHaveAttribute( 'aria-busy', 'true' );
-		fireEvent.click( startButton );
-		expect( connector.startSite ).toHaveBeenCalledOnce();
-		expect( connector.continueSession ).not.toHaveBeenCalled();
-		expect( composerText( input ) ).toBe( '' );
-		await act( async () => finishStart() );
-		await waitFor( () => expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' ) );
-	} );
-
-	it( 'offers Send when there is text and Start again when it is cleared', async () => {
-		const { connector, input } = await setupChat();
-		setComposerText( input, 'Update the homepage' );
-		expect( sendButton() ).toBeEnabled();
-		setComposerText( input, '  ' );
-		expect( composerStartButton() ).toBeEnabled();
-		expect( connector.startSite ).not.toHaveBeenCalled();
-	} );
-
-	it( 'keeps the empty Send button disabled for a running site', async () => {
-		await setupChat( { running: true } );
-		expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' );
-	} );
+	it.each( [ false, true ] )(
+		'keeps Send in the composer when running is %s',
+		async ( running ) => {
+			const { connector, input } = await setupChat( { running } );
+			expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' );
+			setComposerText( input, 'Update the homepage' );
+			expect( sendButton() ).not.toHaveAttribute( 'aria-disabled', 'true' );
+			setComposerText( input, '  ' );
+			expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' );
+			expect( connector.startSite ).not.toHaveBeenCalled();
+		}
+	);
 } );
 
 function anthropicRow( dialog: HTMLElement ) {
@@ -559,7 +519,7 @@ describe( 'Composer access notices', () => {
 			if ( gated ) {
 				const addPayment = await screen.findByRole( 'button', { name: 'Set up' } );
 				expect( input ).toBeEnabled();
-				expect( composerStartButton() ).toBeEnabled();
+				expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' );
 				fireEvent.click( addPayment );
 				expect( connector.openExternalUrl ).toHaveBeenCalledWith( ADD_PAYMENT_METHOD_URL );
 				expect( connector.continueSession ).not.toHaveBeenCalled();
@@ -942,11 +902,11 @@ describe( 'Chat pane context menu', () => {
 			},
 		},
 		{
-			name: 'status marker',
+			name: 'failure status marker',
 			entry: {
 				type: 'custom',
 				customType: 'studio.turn_closed',
-				data: { status: 'interrupted' },
+				data: { status: 'error' },
 			},
 		},
 	] )( 'does not open chat actions on a $name or its contents', async ( { entry } ) => {
@@ -1153,7 +1113,7 @@ describe( 'Chat attachment drop target', () => {
 		fireEvent.drop( frame(), {
 			dataTransfer: browserDrag( '', 'https://example.com/photo.webp?size=original' ),
 		} );
-		expect( await screen.findByText( 'Images must be 5 MB or smaller' ) ).toBeVisible();
+		expect( await screen.findByText( 'Images must be 5 MB or smaller.' ) ).toBeVisible();
 	} );
 } );
 

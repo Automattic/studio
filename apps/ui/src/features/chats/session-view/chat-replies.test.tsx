@@ -1,4 +1,5 @@
 import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
+import { clearComposerDrafts } from '@/features/composer';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -16,7 +17,10 @@ import {
 } from '@/test/session-entries';
 import type { AgentRunEvent, SessionEntry } from '@/data/core';
 
-beforeEach( () => localStorage.clear() );
+beforeEach( () => {
+	localStorage.clear();
+	clearComposerDrafts();
+} );
 async function setup(
 	prompt = promptEntry( 'Help with the palette' ),
 	messageReplies = true,
@@ -44,6 +48,33 @@ async function setup(
 	const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	return { connector, input, entries, summary };
 }
+it( 'keeps two actions inline in a narrow chat and reserves a slot for overflow when needed', async ( {
+	onTestFinished,
+} ) => {
+	const width = vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 360 );
+	onTestFinished( () => width.mockRestore() );
+	await setup();
+	const actionsFor = ( text: string ) =>
+		within( screen.getByText( text ).closest< HTMLElement >( '[data-message-id]' )! );
+	const prompt = actionsFor( 'Help with the palette' );
+	expect( prompt.getAllByRole( 'button' ) ).toEqual( [
+		prompt.getByRole( 'button', { name: 'Copy message' } ),
+		prompt.getByRole( 'button', { name: 'Reply' } ),
+	] );
+	const excerpt = 'Use a coral palette for the header.';
+	const response = actionsFor( excerpt );
+	const menu = response.getByRole( 'button', { name: 'Message actions' } );
+	expect( response.getAllByRole( 'button' ) ).toEqual( [
+		response.getByRole( 'button', { name: 'Copy message' } ),
+		menu,
+	] );
+	fireEvent.click( menu );
+	expect( await screen.findByRole( 'menuitem', { name: 'Branch in new chat' } ) ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'menuitem', { name: 'Reply' } ) );
+	expect( screen.getByRole( 'button', { name: 'Remove reply' } ).parentElement ).toHaveTextContent(
+		excerpt
+	);
+} );
 it.each( [
 	{ sender: 'user', messageIndex: 0, excerpt: 'Help with the palette' },
 	{ sender: 'assistant', messageIndex: 1, excerpt: 'Use a coral palette for the header.' },
@@ -172,11 +203,27 @@ it( 'sends an answer to a stopped question as a new reply to the saved question'
 	const chosen = within( questionGroup() ).getByRole( 'radio', { name: 'Blue' } );
 	expect( chosen ).toBeChecked();
 	expect( chosen ).toBeDisabled();
-	const alternative = within( questionGroup() ).getByRole( 'radio', { name: 'Coral' } );
-	expect( alternative ).toBeVisible();
-	expect( alternative ).toBeDisabled();
+	expect( within( questionGroup() ).getByRole( 'radio', { name: 'Coral' } ) ).toBeDisabled();
 	fireEvent.click( screen.getByRole( 'link', { name: question } ) );
 	await waitFor( () => expect( questionGroup().parentElement ).toHaveFocus() );
+} );
+
+it( 'shows just the question when the user follows up with a regular message', async () => {
+	const question = 'Which palette would you pick?';
+	const entry = agentQuestionEntry( question, [ 'Coral', 'Blue' ] ) as SessionEntry & {
+		data: object;
+	};
+	await setup( undefined, true, [
+		{ ...entry, data: { ...entry.data, endsTurn: true } } as SessionEntry,
+		turnClosedEntry( 'success' ),
+		promptEntry( 'Use green instead.' ),
+	] );
+
+	expect( screen.getByText( question ) ).toBeVisible();
+	expect( screen.getByText( 'Use green instead.' ) ).toBeVisible();
+	expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Answered in the chat' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Not answered' ) ).not.toBeInTheDocument();
 } );
 
 it( 'answers questions that ended the turn with a message, not inside the run', async () => {
@@ -279,7 +326,29 @@ it( 'drafts selections from an older question in the composer and sends them as 
 	);
 } );
 
-it( 'replies to an image-only message with its filename as context', async () => {
+it( 'keeps reply actions off image galleries', async () => {
+	await setup( {
+		...promptEntry( '' ),
+		data: {
+			source: 'prompt',
+			text: '',
+			attachments: [ 'header.png', 'footer.png' ].map( ( name ) => ( {
+				kind: 'image',
+				name,
+				previewDataUrl: 'data:image/png;base64,eA==',
+			} ) ),
+		},
+	} as SessionEntry );
+	expect( screen.getByRole( 'img', { name: 'footer.png' } ) ).toBeVisible();
+	// Only the assistant response has a reply action.
+	expect( screen.getAllByRole( 'button', { name: 'Reply' } ) ).toHaveLength( 1 );
+} );
+
+it( 'keeps Reply directly available on an image-only message in a narrow chat', async ( {
+	onTestFinished,
+} ) => {
+	const width = vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 360 );
+	onTestFinished( () => width.mockRestore() );
 	const prompt = {
 		...promptEntry( '' ),
 		data: {
@@ -295,7 +364,12 @@ it( 'replies to an image-only message with its filename as context', async () =>
 		},
 	} as SessionEntry;
 	const { connector, input } = await setup( prompt );
-	fireEvent.click( screen.getAllByRole( 'button', { name: 'Reply' } )[ 0 ] );
+	const image = within(
+		screen.getByRole( 'img', { name: 'header.png' } ).closest< HTMLElement >( '[data-message-id]' )!
+	);
+	const reply = image.getByRole( 'button', { name: 'Reply' } );
+	expect( image.getAllByRole( 'button' ) ).toEqual( [ reply ] );
+	fireEvent.click( reply );
 	expect( screen.getByText( 'header.png' ) ).toBeVisible();
 	setComposerText( input, 'Make this heading larger' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
@@ -399,6 +473,8 @@ it( 'jumps to the original message every time the same reply reference is clicke
 		expect( target ).toHaveFocus();
 	}
 	jump.mockRestore();
+	expect( screen.queryByRole( 'button', { name: 'Return to reply' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( /^\d+ repl(?:y|ies)$/ ) ).not.toBeInTheDocument();
 } );
 
 it( 'follows an earlier assistant message without expanding its tool details', async () => {
@@ -469,13 +545,19 @@ it( 'uses the durable prompt identity after the entry is persisted', async () =>
 	);
 } );
 
-it( 'shows one action row on the last message from each speaker, even across tool activity', async () => {
+it( 'offers actions on every completed message across tool activity', async () => {
 	const site = makeSite( { id: 'actions-site', path: '/sites/actions', running: true } );
 	const summary = makeSession( {
 		id: 'consecutive-actions',
 		ownerSiteId: site.id,
 		ownerSitePath: site.path,
 	} );
+	const firstUser = promptEntry( 'Update the heading' );
+	const firstAssistant = assistantToolCallEntry(
+		'Read',
+		{ path: 'index.html' },
+		'I will check the heading.'
+	);
 	const lastUser = promptEntry( 'Make it shorter' );
 	const lastAssistant = assistantTextEntry( 'The heading is updated.' );
 	const connector = createFakeConnector(
@@ -485,9 +567,9 @@ it( 'shows one action row on the last message from each speaker, even across too
 				{
 					summary,
 					entries: [
-						promptEntry( 'Update the heading' ),
+						firstUser,
 						lastUser,
-						assistantToolCallEntry( 'Read', { path: 'index.html' }, 'I will check the heading.' ),
+						firstAssistant,
 						toolResultEntry( 'Current heading' ),
 						lastAssistant,
 						turnClosedEntry( 'success' ),
@@ -503,8 +585,23 @@ it( 'shows one action row on the last message from each speaker, even across too
 		screen
 			.getAllByRole( 'button', { name } )
 			.map( ( button ) => button.closest< HTMLElement >( '[data-message-id]' )?.dataset.messageId );
-	expect( messagesWithAction( 'Reply' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
+	expect( messagesWithAction( 'Reply' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Worked' } ) );
-	expect( messagesWithAction( 'Reply' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
-	expect( messagesWithAction( 'Copy message' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
+	expect( messagesWithAction( 'Reply' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
+	expect( messagesWithAction( 'Copy message' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
 } );

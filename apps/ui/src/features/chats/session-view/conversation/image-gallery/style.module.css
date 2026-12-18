@@ -1,0 +1,120 @@
+.gallery {
+	width: min( 100%, 420px );
+	position: relative;
+}
+.gallery[data-compact] {
+	--thumbnail-width: 160px;
+	width: var( --thumbnail-width );
+	max-width: 100%;
+}
+.gallery[data-compact][data-multiple] {
+	width: calc( var( --thumbnail-width ) + var( --space-10 ) );
+	padding-block: var( --space-1 );
+}
+.gallery[data-multiple]:not( [data-compact] ) {
+	padding: var( --space-4 ) var( --space-3 ) var( --space-2 );
+}
+.stack {
+	position: relative;
+	display: grid;
+	width: 100%;
+	height: clamp( 144px, 48cqw, 300px );
+	isolation: isolate;
+	border-radius: var( --radius-attachment-thumbnail );
+}
+.gallery[data-compact] .stack {
+	height: auto;
+	aspect-ratio: 4 / 3;
+}
+.card {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	background: var( --muted );
+	border-radius: inherit;
+	overflow: hidden;
+	box-shadow: var( --shadow-raised );
+	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+}
+.card img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: top;
+}
+.card:nth-child( 2 ) {
+	transform: translate( -2%, -3% ) rotate( -3deg );
+	z-index: -1;
+}
+.card:nth-child( 3 ) {
+	transform: translate( 2%, -3% ) rotate( 3deg );
+	z-index: -2;
+}
+.gallery[data-compact][data-multiple] .stack {
+	aspect-ratio: 10 / 9;
+}
+.gallery[data-compact] .stack:has( > :nth-child( 3 ) ) {
+	aspect-ratio: 1;
+}
+.gallery[data-compact][data-multiple] .card {
+	inset: auto auto 0 0;
+	width: min( 80%, var( --thumbnail-width ) );
+	aspect-ratio: 4 / 3;
+	transform: rotate( 0.5deg );
+}
+.gallery[data-compact] .card:nth-child( 2 ) {
+	inset: 19% 0 auto auto;
+	transform: rotate( -1deg );
+}
+.gallery[data-compact] .card:nth-child( 2 ):last-child {
+	top: 0;
+}
+.gallery[data-compact] .card:nth-child( 3 ) {
+	inset: 0 auto auto 3%;
+	transform: rotate( -2deg );
+}
+.gallery[data-compact] .card:nth-child( 2 ):has( ~ :nth-child( 4 ) ) {
+	top: 27%;
+}
+.gallery[data-compact] .card:nth-child( 3 ):not( :last-child ) {
+	top: 13%;
+}
+.gallery[data-compact] .card:nth-child( 4 ) {
+	inset: 0 4% auto auto;
+	transform: rotate( 2deg );
+}
+.gallery:has( [data-highlighted] ) .stack {
+	outline: var( --focus-width ) solid var( --ring );
+}
+
+.card:nth-child( n + 4 ) {
+	z-index: -3;
+}
+.gallery[data-inline] {
+	flex: none;
+	width: var( --control-size );
+	padding: var( --space-1 );
+}
+.gallery[data-inline] .stack {
+	height: var( --space-5 );
+	width: var( --space-5 );
+	border-radius: var( --radius-sm );
+}
+.gallery[data-inline] .card:nth-child( 2 ) {
+	transform: translateX( -12% ) rotate( -9deg );
+}
+.gallery[data-inline] .card:nth-child( 3 ) {
+	transform: translateX( 12% ) rotate( 9deg );
+}
+.card:has( img:focus-visible ) {
+	outline: var( --focus-width ) solid var( --ring );
+}
+.gallery .card:is( [data-highlighted], :has( img:focus-visible ) ) {
+	z-index: 1;
+	transform: none;
+}

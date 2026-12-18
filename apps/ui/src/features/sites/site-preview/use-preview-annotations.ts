@@ -50,7 +50,7 @@ export function usePreviewAnnotations( {
 	enabled = true,
 }: {
 	siteId: string;
-	surfaceKey: PreviewSurfaceKey;
+	surfaceKey: PreviewSurfaceKey | 'photo';
 	canAnnotateSurface: boolean;
 	enabled?: boolean;
 	viewportRef: RefObject< HTMLDivElement | null >;

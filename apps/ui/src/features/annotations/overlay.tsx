@@ -53,6 +53,7 @@ export interface AnnotationAnchor {
 }
 
 interface AnnotationOverlayProps {
+	directSendOnly?: boolean;
 	toolsRef?: RefObject< HTMLDivElement | null >;
 	siteId: string;
 	// Where the open note's editor hangs, in the overlay's coordinates.
@@ -66,6 +67,7 @@ const EDGE = 8;
 const CORNER_OFFSET = 8;
 /** The note editor drawn over an annotated preview. */
 export function AnnotationOverlay( {
+	directSendOnly = false,
 	siteId,
 	anchor,
 	toolsRef,
@@ -102,6 +104,7 @@ export function AnnotationOverlay( {
 			{ active && note && anchor ? (
 				<NoteEditor
 					key={ note.id }
+					directSendOnly={ directSendOnly }
 					toolsRef={ toolsRef }
 					siteId={ siteId }
 					note={ note }
@@ -116,6 +119,7 @@ export function AnnotationOverlay( {
 }
 
 function NoteEditor( {
+	directSendOnly,
 	toolsRef,
 	siteId,
 	note,
@@ -124,6 +128,7 @@ function NoteEditor( {
 	confirmingDiscard,
 	onSend,
 }: {
+	directSendOnly: boolean;
 	siteId: string;
 	toolsRef?: AnnotationOverlayProps[ 'toolsRef' ];
 	note: PreviewAnnotation;
@@ -313,10 +318,11 @@ function NoteEditor( {
 	const hasContent = hasAnnotationContent( note );
 	const { data: preferences } = useUserPreferences();
 	const batchByDefault = preferences?.batchAnnotations ?? true;
-	const batchNotes = batchByDefault !== usePrimaryModifier();
+	const shouldBatch = ( modified: boolean ) => ! directSendOnly && batchByDefault !== modified;
+	const batchNotes = shouldBatch( usePrimaryModifier() );
 	const submit = ( event: KeyboardEvent | MouseEvent ) => {
 		if ( ! hasContent || editorBusy || confirmingDiscard ) return;
-		if ( batchByDefault !== matchesShortcutModifiers( event ) )
+		if ( shouldBatch( matchesShortcutModifiers( event ) ) )
 			stageAnnotations( siteId, [ note.id ], true );
 		else onSend( [ note.id ] );
 		closeAnnotationEditor( siteId );
@@ -434,13 +440,17 @@ function NoteEditor( {
 							}
 						/>
 						<TooltipShortcutContent
-							shortcuts={ [
-								{ label: batchByDefault ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
-								{
-									label: batchByDefault ? __( 'Send' ) : __( 'Add' ),
-									shortcut: displayShortcut.primary( '↵' ),
-								},
-							] }
+							shortcuts={
+								directSendOnly
+									? [ { label: __( 'Send' ), shortcut: '↵' } ]
+									: [
+											{ label: batchByDefault ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
+											{
+												label: batchByDefault ? __( 'Send' ) : __( 'Add' ),
+												shortcut: displayShortcut.primary( '↵' ),
+											},
+									  ]
+							}
 						/>
 					</Tooltip>
 				) }

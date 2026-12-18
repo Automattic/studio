@@ -1,3 +1,5 @@
+import { attachmentRows } from '../image-gallery/rows';
+import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -54,24 +56,33 @@ function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => voi
 
 function ReferenceChip( {
 	label,
+	preview,
 	reply,
 	onOpenReply,
 	...joined
 }: {
 	label: string;
+	preview?: string;
 	reply?: ReplyReference;
 	onOpenReply?: ( reply: ReplyReference ) => void;
 } & Joined ) {
 	const content = (
 		<>
 			{ reply ? <ReplyIcon className={ styles.replyIcon } /> : <CodeIcon aria-hidden="true" /> }
-			<span className={ styles.referenceText }>{ label }</span>
+			{ preview ? (
+				<span className={ styles.replyPreview }>
+					<img src={ preview } alt="" loading="lazy" />
+				</span>
+			) : (
+				<span className={ styles.referenceText }>{ label }</span>
+			) }
 		</>
 	);
 	return (
 		<AttachmentChip
 			variant="outline"
 			className={ styles.referenceChip }
+			data-image-reply={ reply && imageEntry( reply.entryId ) ? true : undefined }
 			data-side="user"
 			font={ reply ? 'default' : 'mono' }
 			title={ reply ? undefined : label }
@@ -81,6 +92,7 @@ function ReferenceChip( {
 				<AttachmentChipTrigger
 					nativeButton={ false }
 					role="link"
+					aria-label={ preview ? label : undefined }
 					render={
 						<a
 							href={ `/sessions/${ encodeURIComponent(
@@ -118,6 +130,7 @@ export const UserTurn = memo( function UserTurn( {
 	onOpenChat,
 	text,
 	attachments,
+	replyPreview,
 	annotation,
 	checkpointError,
 	...joined
@@ -126,16 +139,24 @@ export const UserTurn = memo( function UserTurn( {
 	showActions: boolean;
 	compactActions?: boolean;
 	reply?: ReplyReference;
-	onReply?: ( entryId: string, text: string ) => void;
+	onReply?: ( entryId: string, text: string, imageId?: string ) => void;
 
 	onOpenReply?: ( reply: ReplyReference ) => void;
 	onOpenChat?: ( sessionId: string ) => void;
 	text: string;
 	attachments?: StudioChatAttachmentSummary[];
+	replyPreview?: string;
 	annotation?: StudioVisualAnnotationSummary;
 	checkpointError?: string;
 } & Joined ) {
-	const referenceLabel = reply
+	const imageReply = reply && imageEntry( reply.entryId );
+	const singleImage =
+		entryId && attachments?.length === 1 && isThumbnail( attachments[ 0 ] )
+			? galleryId( entryId, 0 ) + '-0'
+			: undefined;
+	const referenceLabel = imageReply
+		? __( 'Sent an image' )
+		: reply
 		? getMessagePreview( reply.excerpt )
 		: annotation && hasElementReference( annotation )
 		? [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
@@ -144,21 +165,18 @@ export const UserTurn = memo( function UserTurn( {
 		: undefined;
 	const attachmentList = attachments?.length ? (
 		<ul className={ styles.userAttachments }>
-			{ attachments.map( ( attachment, index ) => {
-				if ( attachment.kind === 'image' && attachment.previewDataUrl ) {
-					if ( isThumbnail( attachments[ index - 1 ] ) ) return null;
-					const images = [];
-					for ( const image of attachments.slice( index ) ) {
-						if ( image.kind !== 'image' || ! image.previewDataUrl ) break;
-						images.push( { name: image.name, label: image.name, src: image.previewDataUrl } );
-					}
-					const sourceId = entryId && images.length > 1 ? entryId + ':images:' + index : undefined;
+			{ attachmentRows( attachments ).map( ( row ) => {
+				const { index } = row;
+				if ( 'images' in row ) {
+					const { images } = row;
+					const sourceId = entryId ? galleryId( entryId, index ) : undefined;
 					return (
 						<li className={ styles.userImageAttachment } key={ index }>
 							<ImageGallery compact sourceId={ sourceId } images={ images } />
 						</li>
 					);
 				}
+				const attachment = row.item;
 				return (
 					<AttachmentChip
 						key={ `${ attachment.name }:${ index }` }
@@ -193,6 +211,7 @@ export const UserTurn = memo( function UserTurn( {
 			{ referenceLabel && (
 				<ReferenceChip
 					label={ referenceLabel }
+					preview={ replyPreview }
 					reply={ reply }
 					onOpenReply={ onOpenReply }
 					joinedAbove={ referenceJoinedAbove }
@@ -207,7 +226,8 @@ export const UserTurn = memo( function UserTurn( {
 						{ ...joinedAttributes( {
 							...joined,
 							joinedAbove:
-								Boolean( referenceLabel ) || ( joined.joinedAbove && ! thumbnailAboveText ),
+								Boolean( referenceLabel && ! imageReply ) ||
+								( joined.joinedAbove && ! thumbnailAboveText ),
 						} ) }
 					>
 						<div className={ styles.userTextBody }>{ renderUserText( text, onOpenChat ) }</div>
@@ -227,7 +247,8 @@ export const UserTurn = memo( function UserTurn( {
 											text ||
 												attachments?.map( ( a ) => a.name ).join( ', ' ) ||
 												annotation?.elementLabel ||
-												__( 'Attachment' )
+												__( 'Attachment' ),
+											singleImage
 										)
 								: undefined
 						}

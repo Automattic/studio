@@ -1,3 +1,5 @@
+import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
+import { findReplyImage, type ReplyImage } from '@/data/image-reply';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
@@ -25,6 +27,7 @@ import {
 	useEffect,
 	useId,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 	useSyncExternalStore,
@@ -103,6 +106,7 @@ export function ComposerSkeleton() {
 }
 
 interface ComposerProps {
+	contextImage?: ReplyImage;
 	busy: boolean;
 	sendWhileWaitingForAnswer?: boolean;
 	startingChat?: boolean;
@@ -180,6 +184,7 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
 	{
 		busy,
+		contextImage,
 		sendWhileWaitingForAnswer = false,
 		startingChat = false,
 		steeringAvailable = false,
@@ -419,6 +424,18 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		dropTarget: fileDropTarget,
 		textareaRef,
 	} );
+	const explicitImage = useMemo(
+		() =>
+			reply && reply.sessionId === sessionId ? findReplyImage( reply.entryId, entries ) : undefined,
+		[ reply, sessionId, entries ]
+	);
+	const image = reply ? explicitImage : ! draftEdit.editing ? contextImage : undefined;
+	const reference =
+		image &&
+		! attachments.some( ( item ) => item.kind === 'image' && item.dataBase64 === image.dataBase64 )
+			? image
+			: undefined;
+	const imageEntryId = capabilities.messageReplies && sessionId && image?.entryId;
 	const hasAttachments = attachments.length > 0;
 	const isAttachingFile = pendingAttachments.length > 0;
 	usePendingDraftAttachments( draftKey, isAttachingFile || hasFailedAttachment );
@@ -437,6 +454,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! draftEdit.editing &&
 		onAnswer &&
 		! reply &&
+		! reference &&
 		! hasAttachments &&
 		! resolveSkillFromPrompt( value )
 			? onAnswer
@@ -444,7 +462,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const imageNotice: ComposerNotice | undefined =
 		supportsImages === false &&
 		! ( answerQuestion && value.trim() ) &&
-		( attachments.some( ( item ) => item.kind === 'image' ) ||
+		( reference ||
+			attachments.some( ( item ) => item.kind === 'image' ) ||
 			stagedNotes.some( ( note ) => note.images.length ) )
 			? {
 					icon: ModelsIcon,
@@ -592,7 +611,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			}
 			let submission;
 			try {
-				submission = composerSubmission( trimmed, attachments, sentNotes );
+				submission = composerSubmission(
+					trimmed,
+					reference && ! sentNotes.length ? [ ...attachments, reference ] : attachments,
+					sentNotes,
+					contextImage
+				);
+				if ( reference ) validateStudioChatImages( submission.options.images );
 				if ( submission.options.images?.length && supportsImages === false ) {
 					shake();
 					return;
@@ -621,9 +646,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			setReply( undefined );
 			setSending( true );
 			try {
+				const sentReply =
+					reply ??
+					( imageEntryId && sessionId
+						? { sessionId, entryId: imageEntryId, excerpt: __( 'Sent an image' ) }
+						: undefined );
 				await onSend( submission.prompt, {
 					...submission.options,
-					...( reply ? { reply } : {} ),
+					...( sentReply ? { reply: sentReply } : {} ),
 					...( delivery === 'steer' && canSteerDraft ? { delivery } : {} ),
 				} );
 			} catch {
@@ -656,6 +686,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			savingConfirmations,
 			isAttachingFile,
 			attachments,
+			reference,
+			contextImage,
+			imageEntryId,
+			sessionId,
 			sendBlocked,
 			shake,
 			answerQuestion,

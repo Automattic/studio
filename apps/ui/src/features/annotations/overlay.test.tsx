@@ -60,24 +60,34 @@ const image = ( id: string ): ComposerImageAttachment => ( {
 describe( 'AnnotationOverlay', () => {
 	describe.each( [ 'click', 'Enter' ] )( '%s', ( action ) => {
 		it.each( [
-			{ batchAnnotations: true, ctrlKey: false, send: false },
-			{ batchAnnotations: true, ctrlKey: true, send: true },
-			{ batchAnnotations: false, ctrlKey: false, send: true },
-			{ batchAnnotations: false, ctrlKey: true, send: false },
+			{ batchAnnotations: true, ctrlKey: false, directSendOnly: false, send: false },
+			{ batchAnnotations: true, ctrlKey: true, directSendOnly: false, send: true },
+			{ batchAnnotations: false, ctrlKey: false, directSendOnly: false, send: true },
+			{ batchAnnotations: false, ctrlKey: true, directSendOnly: false, send: false },
+			{ batchAnnotations: true, ctrlKey: false, directSendOnly: true, send: true },
+			{ batchAnnotations: true, ctrlKey: true, directSendOnly: true, send: true },
+			{ batchAnnotations: false, ctrlKey: false, directSendOnly: true, send: true },
+			{ batchAnnotations: false, ctrlKey: true, directSendOnly: true, send: true },
 		] )(
-			'submits the note with batching $batchAnnotations and Ctrl $ctrlKey',
-			async ( { batchAnnotations, ctrlKey, send } ) => {
+			'submits with batching $batchAnnotations, Ctrl $ctrlKey and direct only $directSendOnly',
+			async ( { batchAnnotations, ctrlKey, send, directSendOnly } ) => {
 				const onSend = vi.fn();
 				const connector = createFakeConnector( { preferences: { batchAnnotations } } );
 				renderWithProviders(
-					<AnnotationOverlay siteId={ SITE } anchor={ { left: 20, top: 20 } } onSend={ onSend } />,
+					<AnnotationOverlay
+						directSendOnly={ directSendOnly }
+						siteId={ SITE }
+						anchor={ { left: 20, top: 20 } }
+						onSend={ onSend }
+					/>,
 					{ connector }
 				);
 				annotate();
 				pick();
 				const editor = within( await screen.findByRole( 'group', { name: 'Annotation' } ) );
 				const submit = await editor.findByRole( 'button', {
-					name: batchAnnotations ? 'Add annotation to batch' : 'Send annotation',
+					name:
+						! directSendOnly && batchAnnotations ? 'Add annotation to batch' : 'Send annotation',
 				} );
 				expect( editor.getAllByRole( 'button' ) ).toEqual( [ submit ] );
 				expect( submit ).toBeDisabled();
@@ -94,6 +104,12 @@ describe( 'AnnotationOverlay', () => {
 					fireEvent.keyDown( input, { key: 'Enter', ctrlKey } );
 				}
 				expect( screen.queryByRole( 'group', { name: 'Annotation' } ) ).not.toBeInTheDocument();
+				if ( directSendOnly ) {
+					expect( ( await connector.getUserPreferences() ).batchAnnotations ).toBe(
+						batchAnnotations
+					);
+					expect( getSiteAnnotations( SITE ).notes[ 0 ].staged ).toBeFalsy();
+				}
 				if ( send ) {
 					expect( onSend ).toHaveBeenCalledExactlyOnceWith( [ noteId ] );
 				} else {

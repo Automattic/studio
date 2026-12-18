@@ -20,7 +20,7 @@ import { useState, type ReactNode, type Ref } from 'react';
 import { InlineMarkdown } from '@/features/chats/markdown';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import { getImageFilename, SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
-import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
+import { ImageViewer } from '@/features/chats/session-view/conversation/image-gallery/viewer';
 import bubbleStyles from '@/features/chats/session-view/conversation/bubble.module.css';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
 import styles from './style.module.css';
@@ -188,8 +188,10 @@ export function AgentQuestion( {
 							} ) }
 						</QuestionnaireChoices>
 						{ isInteractive && hasImages ? (
-							<QuestionOptionViewer
-								options={ viewable }
+							<ImageViewer
+								images={ viewable }
+								open={ viewing !== null }
+								onClose={ () => setViewing( null ) }
 								index={ viewing }
 								onIndexChange={ setViewing }
 								onChoose={ multiSelect ? undefined : choose }

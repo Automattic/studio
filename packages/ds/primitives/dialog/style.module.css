@@ -15,15 +15,15 @@
 		inset: 0;
 		isolation: isolate;
 		z-index: 0;
-		transition: opacity var( --motion-duration-surface ) var( --motion-ease-enter );
 	}
 
 	.overlay[data-variant='dimmed'] {
 		background-color: var( --backdrop );
+		backdrop-filter: blur( 2px );
 	}
 
-	.overlay[data-variant='dimmed']:has( ~ .content[data-nested] ) {
-		backdrop-filter: blur( 2px );
+	.overlay[data-variant='solid'] {
+		background-color: var( --background );
 	}
 
 	.overlay::before {
@@ -34,12 +34,20 @@
 		-webkit-app-region: drag;
 	}
 
-	.overlay:is( [data-starting-style], [data-ending-style] ) {
+	.overlay[data-motion='fade'] {
+		transition: opacity var( --motion-duration-quick ) var( --motion-ease-enter );
+	}
+
+	.overlay[data-motion='fade']:is( [data-starting-style], [data-ending-style] ) {
 		opacity: 0;
 	}
 
+	.overlay[data-motion='fade'][data-ending-style] {
+		transition-timing-function: ease-in-out;
+	}
+
 	@starting-style {
-		.overlay {
+		.overlay[data-motion='fade'] {
 			opacity: 0;
 		}
 	}
@@ -91,10 +99,6 @@
 	}
 
 	@media ( prefers-reduced-motion: reduce ) {
-		.overlay {
-			transition-duration: var( --motion-duration-feedback );
-		}
-
 		.content {
 			transition-property: opacity;
 			transition-duration: var( --motion-duration-feedback );
@@ -111,7 +115,7 @@
 		}
 	}
 
-	:is( .content, .overlay )[data-motion='none'] {
+	.content[data-motion='none'] {
 		transition: none;
 	}
 

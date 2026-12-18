@@ -71,7 +71,7 @@ export function AnnotationReviewChip( {
 	function reviewNote( id: string ) {
 		editing.current = true;
 		setOpen( false );
-		preview?.setOpen( true, { siteId } );
+		if ( ! siteId.startsWith( 'gallery:' ) ) preview?.setOpen( true, { siteId } );
 		requestAnnotationReview( siteId, id );
 	}
 	const singleNote = notes.length === 1 && ! open ? notes[ 0 ] : undefined;

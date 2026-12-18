@@ -261,12 +261,18 @@ export function useAnnotationTools( {
 		const handleKeyDown = ( event: KeyboardEvent ) => {
 			const next = getAnnotationToolShortcut( event );
 			const target = event.composedPath()[ 0 ] ?? event.target;
+			const inPhoto =
+				surfaceKey === 'photo' && viewportRef.current?.closest( '[role="dialog"][data-open]' );
 			if (
 				! next ||
 				isTextEntry( target ) ||
-				isDialogOpen() ||
+				( ! inPhoto && isDialogOpen() ) ||
 				( target instanceof Element &&
-					target.closest( '[role="menu"], [role="listbox"], [role="dialog"]' ) )
+					target.closest(
+						inPhoto
+							? '[role="menu"], [role="listbox"]'
+							: '[role="menu"], [role="listbox"], [role="dialog"]'
+					) )
 			)
 				return;
 			event.preventDefault();
@@ -275,7 +281,7 @@ export function useAnnotationTools( {
 		};
 		document.addEventListener( 'keydown', handleKeyDown );
 		return () => document.removeEventListener( 'keydown', handleKeyDown );
-	}, [ annotations.active, enabled, selectTool ] );
+	}, [ annotations.active, enabled, selectTool, surfaceKey, viewportRef ] );
 	const handleEvent = useCallback(
 		( event: Extract< InspectorEvent, { type: 'selection' | 'annotation-tool' } > ) => {
 			if ( ! enabled ) return;

@@ -959,6 +959,46 @@ it( 'chooses the connected website and keeps preview updates separate from live 
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 } );
 
+it( 'asks a signed-out user to log in to the connected site, then shows it', async () => {
+	const connector = setup( {}, false );
+	const siteId = connector.state.sites[ 0 ].id;
+	const remote = {
+		id: 888,
+		localSiteId: siteId,
+		name: 'Published website',
+		url: 'https://published.example.com',
+		isStaging: false,
+		isPressable: false,
+		syncSupport: 'syncable' as const,
+		lastPullTimestamp: null,
+		lastPushTimestamp: new Date().toISOString(),
+	};
+	connector.hasSignedOutConnections.mockImplementation( async () => ! connector.state.user );
+	connector.getRemoteSites.mockImplementation( async () =>
+		connector.state.user ? [ remote ] : []
+	);
+	connector.listAccountSites.mockResolvedValue( [ remote ] );
+	const actions = userEvent.setup();
+	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
+	expect(
+		await screen.findByText(
+			'This site is connected to WordPress.com. Log in to pull or publish it.'
+		)
+	).toBeVisible();
+	expect(
+		screen.queryByRole( 'button', { name: 'Launch on WordPress.com' } )
+	).not.toBeInTheDocument();
+
+	// As on the desktop, the account changes when WordPress.com redirects back, after `authenticate`.
+	connector.authenticate.mockResolvedValue( undefined );
+	await actions.click( screen.getByRole( 'button', { name: 'Log in to WordPress.com' } ) );
+	await waitFor( () => expect( connector.authenticate ).toHaveBeenCalled() );
+	connector.state.user = TEST_USER;
+	act( () => connector.emit( 'onAuthStateChanged' ) );
+	expect( await screen.findByRole( 'link', { name: 'Open published.example.com' } ) ).toBeVisible();
+	expect( await screen.findByRole( 'button', { name: 'Pull from live site…' } ) ).toBeVisible();
+} );
+
 it( 'keeps a connection created by pulling a preview out of the live destinations', async () => {
 	const connector = setup();
 	const localSiteId = connector.state.sites[ 0 ].id;
@@ -1218,7 +1258,7 @@ it( "records Continue opening checkout for a preview's site", async () => {
 } );
 
 it.each( [ false, true ] )(
-	'offers the new site for its first publish after checkout (panel closed: %s)',
+	'publishes to the new site once checkout connects it (panel closed: %s)',
 	async ( closed ) => {
 		const previewId = 123;
 		const remote = {
@@ -1276,36 +1316,6 @@ it.each( [ false, true ] )(
 				autoOpenPush: true,
 			} )
 		);
-		await waitFor( () => {
-			expect( getVisibleToasts() ).toContainEqual(
-				expect.objectContaining( {
-					title: 'Your site is ready to publish',
-					description: undefined,
-				} )
-			);
-		} );
-		expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
-			'wpcom',
-			studioSiteId,
-			expect.objectContaining( { id: remote.id, launchAfterPush: true } )
-		);
-		if ( closed ) expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
-		else {
-			expect( screen.getByRole( 'dialog', { name: 'Publish somewhere else' } ) ).toBeVisible();
-			await actions.keyboard( '{Escape}{Escape}' );
-		}
-		await actions.click( screen.getByRole( 'button', { name: 'Publish…' } ) );
-		await actions.click( await screen.findByRole( 'button', { name: remote.name } ) );
-		expect( screen.getByRole( 'link', { name: 'Open new-site.blog' } ) ).toBeVisible();
-		expect( await screen.findByRole( 'button', { name: 'Update' } ) ).toBeVisible();
-		expect(
-			screen.queryByRole( 'button', { name: 'Reopen WordPress.com' } )
-		).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button', { name: 'What to publish' } ) ).not.toBeInTheDocument();
-		expect( connector.pushSite ).not.toHaveBeenCalled();
-		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
-		expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
-		await actions.click( screen.getByRole( 'button', { name: 'Update' } ) );
 		await waitFor( () =>
 			expect( connector.pushSite ).toHaveBeenCalledExactlyOnceWith(
 				'wpcom',
@@ -1314,6 +1324,15 @@ it.each( [ false, true ] )(
 				{ optionsToSync: [ 'all' ] }
 			)
 		);
+		expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+			'wpcom',
+			studioSiteId,
+			expect.objectContaining( { id: remote.id, launchAfterPush: true } )
+		);
+		expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 );
+		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+		expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
+		if ( closed ) expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 	}
 );
 
@@ -1610,13 +1629,9 @@ it( 'updates an up-to-date preview from the primary button and copies its link f
 	expect( await screen.findByRole( 'group', { name: /^Preview: / } ) ).toBeVisible();
 	await actions.hover( screen.getByRole( 'button', { name: 'Expires' } ) );
 	const expiration = await screen.findByRole( 'dialog', { name: 'Preview expiration' } );
-	expect(
-		within( expiration ).getByText(
-			/Preview sites are temporary\. Updating your preview resets the expiration date\./
-		)
-	).toBeVisible();
+	expect( within( expiration ).getByText( 'Your site won’t expire with a plan.' ) ).toBeVisible();
 	await actions.click( screen.getByRole( 'button', { name: 'Expires' } ) );
-	await actions.click( within( expiration ).getByRole( 'button', { name: 'Learn more' } ) );
+	await actions.click( within( expiration ).getByRole( 'link', { name: 'Learn more' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 		'https://wordpress.studio/docs/preview-sites/#preview-expiration'
 	);
@@ -2029,9 +2044,11 @@ it( 'shows why access is unknown and where to fix it when the provider says', as
 	} );
 	const actions = userEvent.setup();
 	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
-	await actions.click( await screen.findByRole( 'combobox', { name: 'Who can view' } ) );
+	const trigger = await screen.findByRole( 'combobox', { name: 'Who can view' } );
+	await waitFor( () => expect( trigger ).toHaveAccessibleDescription( 'Access unknown' ) );
+	await actions.click( trigger );
 	expect( await screen.findByText( /Turn on the JSON API in Jetpack/ ) ).toBeInTheDocument();
-	await actions.click( screen.getByRole( 'option', { name: 'Open Jetpack settings' } ) );
+	await actions.click( await screen.findByRole( 'option', { name: 'Open Jetpack settings' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 		'https://hosted.blog/wp-admin/admin.php?page=jetpack_modules'
 	);

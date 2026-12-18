@@ -38,7 +38,7 @@ interface PreviewHeaderProps {
 	onOpenExternal?: () => void;
 	browserActions?: PreviewBrowserActions;
 	adminBarActions?: ReturnType< typeof useFrontendAdminBar >;
-	onExternalNavigate?: ( url: string ) => void;
+	onExternalNavigate: ( url: string ) => void;
 	responsive?: PreviewResponsiveActions;
 	screenshot?: PreviewScreenshotActions;
 	annotation?: BrowserMenuItemsProps[ 'annotation' ];
@@ -70,6 +70,12 @@ export function PreviewHeader( {
 	const { layout: headerLayout, attachBrowserHeader } = useSiteHeader();
 	const windowControlsInset = useWindowControlsInset( 'toolbar' );
 	const openSettings = useOpenSettings();
+	const { wpcomDashboardUrl } = site;
+	const openSiteSettings = ! live
+		? () => openSettings( 'site', site.id )
+		: wpcomDashboardUrl
+		? () => onExternalNavigate( wpcomDashboardUrl )
+		: undefined;
 	const disabled = ! canPreview || isStarting || isStopping;
 
 	const addressBar = (
@@ -84,7 +90,7 @@ export function PreviewHeader( {
 			loading={ browserState.loading }
 			compact={ headerLayout === 'mobile-overflow' }
 			onOpenExternal={ onOpenExternal }
-			onOpenSiteSettings={ live ? undefined : () => openSettings( 'site', site.id ) }
+			onOpenSiteSettings={ openSiteSettings }
 			onExternalNavigate={ onExternalNavigate }
 			disabled={ ! canPreview || isStarting || isStopping }
 		/>

@@ -76,33 +76,16 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	align-items: center;
 }
 
-.siteRow[data-has-expiry] {
-	height: auto;
-	padding-block: var( --space-1 );
-}
-
-.siteRow[data-has-expiry] > svg {
-	translate: 0 calc( var( --text-xxs--line-height ) / -2 );
-}
-
 .siteRow[data-has-expiry] .siteText {
-	display: grid;
-	line-height: var( --leading-normal );
-	grid-template-columns: minmax( 0, 1fr );
+	flex: 0 1 auto;
 }
 
 .siteRow[data-has-expiry] .environment {
-	margin-inline-start: 0;
+	max-width: 70%;
 	font-size: var( --text-xxs );
-	line-height: var( --text-xxs--line-height );
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
-}
-
-.siteRow[data-has-expiry] ~ .siteActions {
-	inset-block-start: 50%;
-	translate: 0 -50%;
 }
 
 .statusButton[aria-busy='true'] {
@@ -191,7 +174,8 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .groupHeader {
-	gap: var( --sidebar-action-gap );
+	gap: var( --band-gap );
+	padding-inline-end: var( --space-control-sm-inset );
 	flex-shrink: 0;
 	position: sticky;
 	top: 0;
@@ -305,20 +289,38 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	--button-hover-background: transparent;
 }
 
+.siteThumbnail:has( .previewDetails ) {
+	width: max-content;
+	max-width: min( 360px, var( --available-width ) );
+}
+
 .previewDetails {
-	padding: var( --space-2 );
+	padding: var( --space-1_5 );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
 	font-weight: var( --font-weight-medium );
+}
+
+.previewDetails > :first-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.previewMeta {
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
 	overflow-wrap: anywhere;
 }
 
 .previewMeta,
 .environment {
-	font-size: var( --text-xs );
 	color: var( --muted-foreground );
 	font-weight: var( --font-weight-normal );
 }
 
 .environment {
+	font-size: var( --text-xs );
 	margin-inline-start: var( --space-1_5 );
 	flex-shrink: 0;
 }

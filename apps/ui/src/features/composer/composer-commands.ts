@@ -58,6 +58,7 @@ export function getSkillIcon( name: string ) {
 export function getComposerCommands( {
 	confirmationCommand,
 	canChooseModel,
+	canConnectProvider,
 	panelCommand,
 	siteCommand,
 	canAnnotate,
@@ -65,6 +66,7 @@ export function getComposerCommands( {
 }: {
 	confirmationCommand?: ChatConfirmationCommand;
 	canChooseModel: boolean;
+	canConnectProvider: boolean;
 	panelCommand?: SkillSlashCommand;
 	siteCommand?: 'start' | 'stop';
 	canAnnotate?: boolean;
@@ -123,11 +125,15 @@ export function getComposerCommands( {
 					},
 			  ]
 			: [] ),
-		{
-			name: 'connect-provider',
-			displayName: __( 'Add models…' ),
-			description: __( 'Use a subscription or API key.' ),
-		},
+		...( canConnectProvider
+			? [
+					{
+						name: 'connect-provider',
+						displayName: __( 'Add models…' ),
+						description: __( 'Use a subscription or API key.' ),
+					},
+			  ]
+			: [] ),
 	];
 }
 

@@ -716,6 +716,11 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { visibility } ),
 			} );
 		},
+		async hasSignedOutConnections( provider, localSiteId ) {
+			return api(
+				`/sites/${ encodeURIComponent( localSiteId ) }/remote-sites/${ provider }/signed-out`
+			);
+		},
 		async listAccountSites( provider ) {
 			return api( `/remote-sites/${ provider }/account` );
 		},

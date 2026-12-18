@@ -198,6 +198,10 @@ STUDIO_PREVIEW_SHORTCUTS;
 		}
 		if ( isset( $_GET['studio-hide-adminbar'] ) || $studio_hide_admin_bar ) {
 			add_filter( 'show_admin_bar', '__return_false', PHP_INT_MAX );
+		} elseif ( isset( $_COOKIE['studio_show_admin_bar'] ) ) {
+			// Studio's browser asked to show the admin bar, which overrides the
+			// profile's "Show Toolbar when viewing site" and themes that hide it.
+			add_filter( 'show_admin_bar', 'is_user_logged_in', PHP_INT_MAX );
 		}
 		`,
 	} );
@@ -603,6 +607,15 @@ STUDIO_PREVIEW_SHORTCUTS;
 
 			if ( ! studio_request_is_local() ) {
 				wp_die( 'Auto-login works only from this computer.', '', array( 'response' => 403 ) );
+			}
+
+			if ( isset( $_GET['studio-show-admin-bar'] ) ) {
+				setcookie( 'studio_show_admin_bar', '1', array(
+					'expires'  => time() + YEAR_IN_SECONDS,
+					'path'     => COOKIEPATH,
+					'httponly' => true,
+					'samesite' => 'Lax',
+				) );
 			}
 
 			// Without a user, a Staff session gives way to the admin, so that

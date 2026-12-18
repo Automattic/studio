@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { setComposerText } from '@/test/composer-input';
+import { deferred } from '@/test/deferred';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import { isScrolledAwayFromLatest, useAnchoredScroll } from './use-anchored-scroll';
@@ -172,19 +173,19 @@ describe( 'SessionView entitlement', () => {
 		renderApp( { connector, path: PATH } );
 
 		const alert = await screen.findByRole( 'alert' );
-		expect( alert ).toHaveTextContent( 'You are offline. Reconnect to send a message.' );
+		expect( alert ).toHaveTextContent( 'You’re offline.' );
 		await composer();
 		await sleep( 50 );
 		expect( connector.getStudioAssistantQuota ).toHaveBeenCalledOnce();
 
-		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Refresh' } ) );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Retry' } ) );
 		await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalledTimes( 2 ) );
 	} );
 
 	it.each( [
 		{
 			error: STUDIO_ASSISTANT_QUOTA_OFFLINE,
-			notice: 'You are offline. Reconnect to send a message.',
+			notice: 'You’re offline.',
 		},
 		{ error: 'Unauthorized', notice: 'AI usage is currently unavailable.' },
 	] )(
@@ -287,11 +288,7 @@ describe( 'SessionView scrolling', () => {
 					} )
 				);
 			}
-			await waitFor( () =>
-				expect(
-					within( jumpButton() ).queryByRole( 'status', { hidden: true } )
-				).not.toBeInTheDocument()
-			);
+			await waitFor( () => expect( jumpButton() ).not.toHaveAttribute( 'data-running' ) );
 			const resizeContent = () => act( () => contentResizes.forEach( ( resize ) => resize() ) );
 			resizeContent();
 			expectReadingPosition();
@@ -323,13 +320,11 @@ describe( 'SessionView scrolling', () => {
 		expect( jumpButton() ).not.toHaveAttribute( 'data-visible' );
 	} );
 
-	it( 'shows a spinner in Jump to latest while the agent is working', async () => {
+	it( 'keeps the Jump to latest spinner mounted for its exit when work finishes', async () => {
 		const connector = chatConnector();
 		renderApp( { connector, path: PATH } );
 		await composer();
-		expect(
-			within( jumpButton() ).queryByRole( 'status', { hidden: true } )
-		).not.toBeInTheDocument();
+		expect( jumpButton() ).not.toHaveAttribute( 'data-running' );
 		act( () =>
 			connector.emit( 'onAgentEvent', {
 				sessionId: 'chat',
@@ -337,9 +332,8 @@ describe( 'SessionView scrolling', () => {
 				event: { type: 'run.started', timestamp: new Date().toISOString() },
 			} )
 		);
-		await waitFor( () =>
-			expect( within( jumpButton() ).getByRole( 'status', { hidden: true } ) ).toBeInTheDocument()
-		);
+		await waitFor( () => expect( jumpButton() ).toHaveAttribute( 'data-running' ) );
+		const spinner = within( jumpButton() ).getByRole( 'status', { hidden: true } );
 		act( () =>
 			connector.emit( 'onAgentEvent', {
 				sessionId: 'chat',
@@ -352,11 +346,8 @@ describe( 'SessionView scrolling', () => {
 				},
 			} )
 		);
-		await waitFor( () =>
-			expect(
-				within( jumpButton() ).queryByRole( 'status', { hidden: true } )
-			).not.toBeInTheDocument()
-		);
+		await waitFor( () => expect( jumpButton() ).not.toHaveAttribute( 'data-running' ) );
+		expect( jumpButton() ).toContainElement( spinner );
 	} );
 
 	it( 'wires the scroller when the chat loads before the entitlement check resolves', async () => {
@@ -383,6 +374,41 @@ describe( 'SessionView scrolling', () => {
 		node.scrollTop = 100;
 		fireEvent.scroll( node );
 		await waitFor( () => expect( jumpButton() ).toHaveAttribute( 'data-visible' ) );
+	} );
+} );
+
+describe( 'First turn', () => {
+	it( 'keeps the composer docked beside the preview and centers it when the panel closes', async () => {
+		const connector = chatConnector( { site: { ...SITE, running: true } } );
+		renderApp( { connector, path: '/sites/site-1/new' } );
+		const frame = () => screen.getByRole( 'combobox', COMPOSER ).closest( '[data-chat-frame]' );
+		await composer();
+		const hide = await screen.findByRole( 'button', { name: 'Hide panel' } );
+		expect( frame() ).not.toHaveAttribute( 'data-centered' );
+		fireEvent.click( hide );
+		await waitFor( () => expect( frame() ).toHaveAttribute( 'data-centered' ) );
+	} );
+
+	it( 'shows the prompt before the new chat has a session', async () => {
+		const connector = chatConnector();
+		const pending = deferred< ReturnType< typeof makeSession > >();
+		connector.createSession.mockReturnValueOnce( pending.promise );
+		renderApp( { connector, path: '/sites/site-1/new' } );
+		const input = await screen.findByRole( 'combobox', COMPOSER );
+		const frame = input.closest( '[data-chat-frame]' );
+		expect( frame ).toHaveAttribute( 'data-centered' );
+		setComposerText( input, 'Build my homepage' );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await waitFor( () => expect( connector.createSession ).toHaveBeenCalledOnce() );
+		expect( frame ).not.toHaveAttribute( 'data-centered' );
+		expect( within( scroller() ).getByText( 'Build my homepage' ) ).toBeVisible();
+		expect( within( scroller() ).queryByRole( 'time' ) ).not.toBeInTheDocument();
+		expect( within( scroller() ).getByText( 'Working' ) ).toBeVisible();
+		await act( async () => pending.reject( new Error( 'Unavailable' ) ) );
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).getByText( 'Build my homepage' ) ).toBeVisible();
+		expect( within( scroller() ).queryByText( 'Working' ) ).not.toBeInTheDocument();
+		expect( frame ).not.toHaveAttribute( 'data-centered' );
 	} );
 } );
 

@@ -43,7 +43,7 @@ describe( 'AccountPromptDialog', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'assistant_tab',
 				expect.objectContaining( { account_choice: 'browser' } )
 			)
@@ -67,7 +67,7 @@ describe( 'AccountPromptDialog', () => {
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledWith(
-				true,
+				false,
 				'sync_tab',
 				expect.objectContaining( {
 					placement: 'publish',

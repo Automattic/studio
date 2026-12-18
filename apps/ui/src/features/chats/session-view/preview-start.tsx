@@ -1,42 +1,54 @@
+import { Button } from '@studio/ds';
 import { siteIcons } from '@/data/site-environment';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useLayoutEffect, useRef } from 'react';
 import { ChatPreview } from '../chat-preview';
 import conversation from './conversation/style.module.css';
-import { StartingActivity } from './conversation/trace';
 import { SessionFrame } from './session-frame';
 import styles from './style.module.css';
 
-export function PreviewStart( {
-	prompt,
-	name,
-	status,
-}: {
-	prompt: string;
+type PreviewStartProps = {
 	name?: string;
-	status: string;
-} ) {
-	const scrollRef = useRef< HTMLDivElement >( null );
-	useLayoutEffect( () => {
-		const viewport = scrollRef.current;
-		if ( viewport ) viewport.scrollTop = viewport.scrollHeight;
-	}, [ prompt, status ] );
+	prompt?: string;
+	error: string;
+	retry?: { label: string; run: () => void };
+};
 
+export function PreviewStart( { prompt, name, error, retry }: PreviewStartProps ) {
 	return (
 		<main className={ styles.standalone }>
 			<SessionFrame
-				scrollRef={ scrollRef }
 				header={
 					<header className={ styles.header }>
 						<siteIcons.preview />
-						<span className={ styles.headerSite }>{ name || __( 'My new site' ) }</span>
+						<span className={ styles.headerSite }>{ name || __( 'WordPress Studio' ) }</span>
 					</header>
 				}
 			>
 				<div className={ clsx( styles.column, styles.conversationSpacing, conversation.root ) }>
-					<ChatPreview prompt={ prompt } />
-					<StartingActivity label={ status } />
+					{ prompt && <ChatPreview prompt={ prompt } /> }
+					<div className={ conversation.speakerGroup }>
+						<div role="alert" className={ conversation.marker }>
+							{ error }
+							{ prompt && ! retry && (
+								<p>
+									{ __( 'Copy your prompt and check your sites before creating another preview.' ) }
+								</p>
+							) }
+						</div>
+						<div className={ styles.previewActions }>
+							{ retry && <Button onClick={ retry.run }>{ retry.label }</Button> }
+							<Button
+								variant="inline-link"
+								size="inline"
+								render={ <a href="/" /> }
+								nativeButton={ false }
+								role="link"
+							>
+								{ __( 'Open WordPress Studio' ) }
+							</Button>
+						</div>
+					</div>
 				</div>
 			</SessionFrame>
 		</main>

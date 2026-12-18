@@ -456,6 +456,8 @@ export interface Connector {
 		provider: SitesProviderId,
 		localSiteId?: string
 	): Promise< RemoteSiteConnection< SitesProviderId >[] >;
+	// Whether the local site has connections that only an account the user is signed out of lists.
+	hasSignedOutConnections?( provider: SitesProviderId, localSiteId: string ): Promise< boolean >;
 	// Every site the provider's account can connect a local site to.
 	listAccountSites( provider: SitesProviderId ): Promise< AccountSite[] >;
 	// Connects the local site to a remote one, or updates the connection. The remote site is

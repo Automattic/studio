@@ -107,6 +107,29 @@
 	pointer-events: none;
 }
 
+.root[data-centered] .composerOuter {
+	bottom: max(
+		var( --space-chat-gutter ),
+		( 100% - var( --chat-top-inset ) - var( --composer-height ) ) / 2
+	);
+}
+
+.root[data-centered] .scroll {
+	translate: 0 35%;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.root:not( [data-centered] ) .scroll {
+	transition:
+		translate var( --motion-duration-layout ) var( --motion-ease-layout ),
+		opacity var( --motion-duration-surface ) ease-out;
+}
+
+.root:not( [data-centered] ) .composerOuter {
+	transition: bottom var( --motion-duration-layout ) var( --motion-ease-layout );
+}
+
 .composerOuter::before {
 	--fade-height: var( --space-10 );
 	content: '';
@@ -118,16 +141,13 @@
 	background: linear-gradient( transparent, var( --chat ) var( --fade-height ) );
 }
 
-/* The conversation and the composer share one reading column. As the preview
-   opens or closes, it eases to its width beside the preview with the chat pane
-   instead of keeping its full width until the pane runs out of room. */
+/* The conversation and the composer share one reading column. */
 .column {
 	max-width: min(
 		var( --column-max-width ),
 		var( --content-column-width, 100cqi ) - 2 * var( --space-chat-gutter )
 	);
 	margin: 0 auto;
-	transition: max-width var( --content-column-motion, 0s ) var( --motion-ease-layout );
 }
 
 .composerColumn {
@@ -154,7 +174,49 @@
 
 .scrollToLatestButton {
 	composes: floatingReveal floatingShadow from '@studio/ds/theme/recipes.module.css';
+	--jump-exit-duration: calc( var( --motion-duration-reveal ) / 2 );
 	transition: var( --floating-reveal-transition );
+}
+
+.scrollToLatestButton:not( [data-visible] ) {
+	--floating-reveal-duration: var( --jump-exit-duration );
+	--floating-reveal-easing: var( --motion-ease-spring-exit );
+	--floating-reveal-opacity: opacity var( --motion-duration-feedback ) ease-in
+		calc( var( --floating-reveal-duration ) - var( --motion-duration-feedback ) );
+}
+
+.jumpSpinner {
+	position: absolute;
+}
+
+.jumpSpinner,
+.jumpArrow {
+	transform-origin: center;
+	scale: 1;
+	/* Start the next icon as the previous one shrinks through the center. */
+	transition: scale var( --motion-duration-reveal ) var( --motion-ease-spring )
+		calc( var( --jump-exit-duration ) - var( --motion-duration-surface ) );
+}
+
+.scrollToLatestButton:not( [data-running] ) .jumpSpinner {
+	animation-play-state: paused;
+}
+
+.scrollToLatestButton:where( :not( [data-running] ), :hover, :focus-visible ) .jumpSpinner,
+.scrollToLatestButton:where( [data-running]:not( :hover, :focus-visible ) ) .jumpArrow {
+	scale: 0;
+	transition: scale var( --jump-exit-duration ) var( --motion-ease-spring-exit );
+}
+
+/* Becoming inert on click clears hover and focus. Keep the arrow through the exit. */
+.scrollToLatestButton:not( [data-visible] ) :is( .jumpSpinner, .jumpArrow ) {
+	transition: scale 0s var( --jump-exit-duration );
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.scrollToLatestButton[data-visible] :is( .jumpSpinner, .jumpArrow ) {
+		transition: none;
+	}
 }
 
 /* Composer fade-in after the entitlement check resolves. No fill mode:
@@ -171,6 +233,13 @@
 	to {
 		opacity: 1;
 	}
+}
+
+.previewActions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var( --space-3 );
 }
 
 .loadError {
@@ -202,4 +271,29 @@
 .emptyState[data-hidden] {
 	opacity: 0;
 	pointer-events: none;
+}
+
+.root[data-centered] .emptyState {
+	bottom: calc( ( 100% - var( --chat-top-inset ) + var( --composer-height ) ) / 2 );
+	padding-block: var( --space-4 );
+}
+
+.start {
+	flex: 1;
+	min-height: 0;
+}
+
+.startTranscript {
+	composes: column conversationSpacing;
+}
+
+.startTitle {
+	margin: 0 0 var( --space-6 );
+	--start-text-title: clamp( 1.625rem, 3.5vw, 2.125rem );
+	font-size: var( --start-text-title );
+	line-height: 1.15;
+	letter-spacing: -0.04em;
+	text-wrap: balance;
+	font-weight: var( --font-weight-medium );
+	text-align: center;
 }

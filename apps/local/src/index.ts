@@ -127,6 +127,7 @@ import {
 import {
 	forgetRemoteSite,
 	getRemoteSites,
+	hasSignedOutConnections,
 	connectPublishingSite,
 	removeRemoteSite,
 	saveRemoteSite,
@@ -2233,6 +2234,16 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			const provider = readSitesProvider( req, res );
 			if ( provider ) {
 				res.json( await listAccountSites( getProviderServices( provider ) ) );
+			}
+		} )
+	);
+
+	api.get(
+		'/sites/:id/remote-sites/:provider/signed-out',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				res.json( await hasSignedOutConnections( provider, req.params.id ) );
 			}
 		} )
 	);

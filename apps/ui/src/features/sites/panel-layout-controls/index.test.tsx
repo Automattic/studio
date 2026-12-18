@@ -36,9 +36,6 @@ it.each( [ true, false ] )(
 			[ 'Panel', 'panel' ],
 		] as const ) {
 			await chooseLayout( label );
-			await waitFor( () =>
-				expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument()
-			);
 			expect( trigger ).toHaveAttribute( 'data-workspace-layout', value );
 			expect( trigger ).toHaveAttribute( 'aria-pressed', String( value !== 'chat' ) );
 			await waitFor( () =>
@@ -197,10 +194,8 @@ it( 'switches full view immediately in both directions', async () => {
 	const enter = await screen.findByRole( 'button', { name: 'Expand panel' } );
 	fireEvent.click( enter );
 	expect( screen.getByRole( 'button', { name: 'Show chat' } ) ).toBeVisible();
-	expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Show chat' } ) );
 	expect( screen.getByRole( 'button', { name: 'Expand panel' } ) ).toBeVisible();
-	expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toBeVisible();
 } );
 
@@ -264,9 +259,6 @@ it.each( [ true, false ] )(
 		for ( const layout of [ 'panel', 'split', 'chat' ] as const ) {
 			act( () => connector.emit( 'onSetWorkspaceLayout', layout ) );
 			expect( trigger ).toHaveAttribute( 'data-workspace-layout', layout );
-			await waitFor( () =>
-				expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument()
-			);
 		}
 		expect( connector.startSite ).not.toHaveBeenCalled();
 		expect( connector.stopSite ).not.toHaveBeenCalled();

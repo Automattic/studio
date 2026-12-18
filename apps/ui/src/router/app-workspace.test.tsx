@@ -246,7 +246,6 @@ beforeEach( () => {
 
 afterEach( () => {
 	vi.restoreAllMocks();
-	document.documentElement.style.removeProperty( '--motion-duration-layout' );
 	act( () => setCommandPaletteOpen( false ) );
 } );
 
@@ -304,7 +303,7 @@ describe( 'Studio workspace', () => {
 			fireEvent.click( accountAction );
 			await waitFor( () =>
 				expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-					true,
+					false,
 					'assistant_tab',
 					expect.objectContaining( { placement: 'annotation', account_choice: 'browser' } )
 				)
@@ -684,7 +683,7 @@ describe( 'Studio workspace', () => {
 		const online = vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
 		try {
 			const { connector } = setup( { signedIn: true } );
-			await screen.findByText( 'You are offline. Reconnect to send a message.' );
+			await screen.findByText( 'You’re offline.' );
 			expect( composer() ).toBeEnabled();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
 			await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
@@ -791,9 +790,15 @@ describe( 'Studio workspace', () => {
 		expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'describes the preview expiry below the site name without changing the button name', async () => {
-		setup( {
+	it( 'shows the expiry date in the sidebar and the countdown on hover', async () => {
+		const expiresAt = Date.now() + 29.5 * 86400000;
+		const date = new Date( expiresAt ).toLocaleDateString( 'en', {
+			month: 'short',
+			day: 'numeric',
+		} );
+		const { user } = setup( {
 			signedIn: true,
+			preferences: { locale: 'en' },
 			sites: [],
 			overrides: {
 				listAccountSites: async ( provider ) =>
@@ -805,7 +810,7 @@ describe( 'Studio workspace', () => {
 									url: 'https://bakery.example',
 									syncSupport: 'syncable',
 									inSidebar: true,
-									preview: { expired: false, expiresAt: Date.now() + 29.5 * 86400000 },
+									preview: { expired: false, expiresAt },
 								},
 						  ] as never )
 						: [],
@@ -813,13 +818,22 @@ describe( 'Studio workspace', () => {
 		} );
 		const sites = await screen.findByRole( 'group', { name: 'Sites' } );
 		const site = await within( sites ).findByRole( 'button', { name: 'Bakery' } );
-		expect( site ).toHaveAccessibleDescription( 'Expires in 29 days' );
-		expect( within( sites ).getByText( 'Expires in 29 days' ) ).toBeVisible();
-		fireEvent.click( site );
-		expect( await screen.findByText( 'Edits apply directly to the preview.' ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Preview' } ) ).toHaveTextContent(
-			'Preview · Expires in 29 days'
+		expect( site ).toHaveAccessibleDescription( `Expires ${ date }` );
+		expect( within( sites ).getByText( `Expires ${ date }` ) ).toBeVisible();
+		await user.hover( site );
+		expect( await screen.findByText( 'Expires in 29 days' ) ).toBeVisible();
+		expect( screen.queryByRole( 'img', { name: 'Site preview' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Preview · WordPress.com' ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'button', { name: 'Choose a plan and launch' } )
+		).not.toBeInTheDocument();
+		await user.click( site );
+		expect( await screen.findByRole( 'button', { name: 'Preview' } ) ).toHaveTextContent(
+			/^Preview$/
 		);
+		expect( await findComposer() ).toBeVisible();
+		expect( screen.queryByText( 'Edits apply directly to the preview.' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'omits the live edit warning in a new hosted-only chat', async () => {
@@ -860,10 +874,18 @@ describe( 'Studio workspace', () => {
 		);
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
 		await waitFor( () =>
-			expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' )
+			expect( document.querySelector( 'iframe' ) ).toHaveAttribute(
+				'src',
+				'https://example.test/?iframe=true&preview=true'
+			)
 		);
 		expect( composer() ).toBeVisible();
-		expect( screen.getByText( 'Edits here go live immediately.' ) ).toBeVisible();
+		const notice = screen.getByText( 'Edits here go live immediately.' );
+		expect( notice ).toBeVisible();
+		fireEvent.click(
+			within( notice.closest( '[role="status"]' )! ).getByRole( 'button', { name: 'Close' } )
+		);
+		expect( notice ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Start site' } ) ).not.toBeInTheDocument();
 		expect( connector.startSite ).not.toHaveBeenCalled();
@@ -980,9 +1002,7 @@ describe( 'Studio workspace', () => {
 		const menu = within( await screen.findByRole( 'menu', { name: 'Pressable site' } ) );
 		expect( menu.getByRole( 'menuitem', { name: 'Open in Browser' } ) ).toBeVisible();
 		expect( menu.queryByRole( 'menuitem', { name: 'Open Admin' } ) ).not.toBeInTheDocument();
-		expect(
-			menu.queryByRole( 'menuitem', { name: 'Manage on WordPress.com' } )
-		).not.toBeInTheDocument();
+		expect( menu.queryByRole( 'menuitem', { name: 'Open Dashboard' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'moves a live site into a shared section from the header', async () => {
@@ -1006,13 +1026,14 @@ describe( 'Studio workspace', () => {
 		expect( section.getByRole( 'button', { name: 'Live site' } ) ).toBeVisible();
 	} );
 
-	it( 'shows hosted details without loading a local thumbnail', async () => {
-		const { connector, user } = setup( withRemoteSite() );
+	it( 'shows public site details without a thumbnail', async () => {
+		const { connector, user } = setup( withRemoteSite( [], 'Live site', 'public' ) );
 		const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		const row = await group.findByRole( 'button', { name: 'Live site' } );
 		await user.hover( row );
 		expect( await screen.findByText( 'Live · WordPress.com' ) ).toBeVisible();
 		expect( screen.getByText( 'example.test' ) ).toBeVisible();
+		expect( screen.queryByRole( 'img', { name: 'Site preview' } ) ).not.toBeInTheDocument();
 		expect( connector.getSiteThumbnail ).not.toHaveBeenCalledWith( 'wpcom:123' );
 	} );
 
@@ -1031,11 +1052,11 @@ describe( 'Studio workspace', () => {
 			( await menu() ).getAllByRole( 'menuitem' ).map( ( item ) => item.textContent );
 		const shared = [
 			'Open in Browser',
-			'Manage on WordPress.com',
+			'Open Dashboard',
 			'Copy link',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
-			'Remove from sidebar',
+			'Hide from sidebar',
 		];
 
 		await user.click( headerTrigger );
@@ -1056,9 +1077,7 @@ describe( 'Studio workspace', () => {
 
 		await user.click( sidebarTrigger );
 		expect( await labels() ).toEqual( shared );
-		await user.click(
-			( await menu() ).getByRole( 'menuitem', { name: 'Manage on WordPress.com' } )
-		);
+		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Open Dashboard' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
 			'https://my.wordpress.com/sites/example.test'
 		);
@@ -1302,9 +1321,7 @@ describe( 'Studio workspace', () => {
 			},
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Acme' } ) );
-		expect(
-			screen.queryByRole( 'menuitem', { name: 'Manage on WordPress.com' } )
-		).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'menuitem', { name: 'Open Dashboard' } ) ).not.toBeInTheDocument();
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove from sidebar' } ) );
 		const dialog = await screen.findByRole( 'alertdialog', {
 			name: 'Remove Acme from the sidebar?',
@@ -1851,7 +1868,6 @@ describe( 'Studio workspace', () => {
 		await findComposer();
 		await setChatFullscreen( true );
 		await waitForFullscreen( true );
-		document.documentElement.style.setProperty( '--motion-duration-layout', '320ms' );
 		if ( entry === 'site menu' ) {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New chat' } ) );
@@ -1871,9 +1887,6 @@ describe( 'Studio workspace', () => {
 		} else {
 			fireEvent.click( screen.getByRole( 'button', { name: 'New chat for My site' } ) );
 		}
-		await waitFor( () =>
-			expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeNull()
-		);
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
 		await waitFor( () => expect( composer() ).toHaveFocus() );
 		expect( await findLayoutControl( 'split' ) ).toBeVisible();
@@ -2109,7 +2122,7 @@ describe( 'Studio workspace', () => {
 				},
 			} )
 		);
-		expect( await screen.findByRole( 'button', { name: 'Resume' } ) ).toBeVisible();
+		expect( await screen.findByRole( 'button', { name: 'Resume queue' } ) ).toBeVisible();
 		expect( screen.getByText( 'Revised first request' ) ).toBeVisible();
 		expect( connector.continueSession ).toHaveBeenCalledOnce();
 	} );
@@ -2202,9 +2215,7 @@ describe( 'Studio workspace', () => {
 			expect(
 				screen.queryByRole( 'button', { name: /Chat actions for/ } )
 			).not.toBeInTheDocument();
-			expect(
-				screen.queryByText( 'Connect a provider to build and edit your site.' )
-			).not.toBeInTheDocument();
+			expect( screen.queryByText( 'No AI provider connected.' ) ).not.toBeInTheDocument();
 			const pending = screen.queryByRole( 'combobox', { name: 'Message WordPress Studio' } );
 			if ( pending ) {
 				expect( pending ).toBeDisabled();

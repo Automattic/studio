@@ -192,7 +192,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 	const docked = ! overlay && ! collapsed;
 	const open = docked || sidebarFlyoutOpen;
 	const sidebarFlyoutVisible = sidebarFlyoutState !== 'closed';
-	const flyoutContentsRef = useSidebarWindowButtons( docked, sidebarFlyoutVisible );
+	useSidebarWindowButtons( fullscreen );
 	useLayoutEffect( () => {
 		if ( docked && focusDockedSidebar.current ) {
 			focusDockedSidebar.current = false;
@@ -318,6 +318,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 							<div
 								className={ styles.root }
 								data-mac-title-bar={ hasMacTitleBar || undefined }
+								data-sidebar-overlay={ overlay || undefined }
 								data-sidebar-below-header={
 									( ( overlay || hosted ) && ! hasMacTitleBar ) || undefined
 								}
@@ -325,8 +326,10 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 								onPointerEnter={ ( event ) => {
 									if ( peek && event.pointerType === 'mouse' ) hoverLeave();
 								} }
-								onPointerLeave={ handleWindowLeave }
-								onPointerMove={ hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined }
+								onPointerLeave={ hosted ? undefined : handleWindowLeave }
+								onPointerMove={
+									! hosted && hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined
+								}
 							>
 								{ hosted && (
 									<img
@@ -336,7 +339,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 										draggable={ false }
 									/>
 								) }
-								{ ! docked && ! hasOpenDialog && (
+								{ ! hosted && ! docked && ! hasOpenDialog && (
 									<div
 										ref={ sidebarEdge }
 										className={ styles.sidebarEdge }
@@ -413,7 +416,6 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 											className={ styles.sidebarFlyout }
 										>
 											<aside
-												ref={ flyoutContentsRef }
 												className={ styles.sidebarFlyoutContents }
 												onPointerEnter={ clearHoverTimer }
 												onPointerLeave={ hoverLeave }

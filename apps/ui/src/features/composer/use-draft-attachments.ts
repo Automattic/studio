@@ -39,7 +39,7 @@ export function useDraftAttachments( {
 	textareaRef: RefObject< { focus(): void } | null >;
 } ) {
 	// A read can finish while the user edits a queued message. Keep each
-	// draft's uploads, failures and retry order with the draft that owns them.
+	// draft's uploads and failures with the draft that owns them.
 	const draft = useComposerAttachments( initialAttachments, { retainFailures: true } );
 	const edit = useComposerAttachments( [], { retainFailures: true } );
 	const {
@@ -49,7 +49,7 @@ export function useDraftAttachments( {
 		attachments,
 		addFiles,
 		addDroppedImage,
-		retryAttachment,
+		hasFailedAttachment,
 		pendingAttachments,
 		attachmentStatus,
 		removeAttachment,
@@ -131,7 +131,7 @@ export function useDraftAttachments( {
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
-		retryAttachment,
+		hasFailedAttachment,
 		pendingAttachments,
 		attachmentStatus,
 		focusComposer,

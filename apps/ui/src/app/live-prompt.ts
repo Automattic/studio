@@ -2,8 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { fetchLiveSite } from '@/data/queries/use-live-sites';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { siteChatDraftKey } from '@/data/queries/use-site-chat-draft';
-import { pendingPreviewChat } from '@/features/chats';
-import type { SitePrompt } from '@/features/composer';
+import { pendingPreviewChat, type SitePrompt } from '@/features/chats';
 import type { Connector } from '@/data/core';
 import type { QueryClient } from '@tanstack/react-query';
 
@@ -13,6 +12,7 @@ const storageKey = 'studio-live:pending-build';
 export interface PreviewRequest extends SitePrompt {
 	name?: string;
 	approval: 'required' | 'resumed';
+	signInError?: 'canceled' | 'failed';
 }
 
 // Only the opening WordPress.com tab can supply a site name for this exact prompt.
@@ -75,22 +75,30 @@ export async function readPreviewRequest(): Promise< PreviewRequest | undefined 
 	}
 	const params = new URLSearchParams( location.search );
 	const resume = params.get( 'resume' );
-	if ( resume !== null ) {
+	// Back from WordPress.com returns to the original history entry, without a callback.
+	const backId = history.state?.studioPendingBuild;
+	if ( resume !== null || backId ) {
 		const saved = sessionStorage.getItem( storageKey );
 		const request = saved && JSON.parse( saved );
-		if ( request && request.id === resume ) {
+		if ( request && request.id === ( resume ?? backId ) ) {
 			sessionStorage.removeItem( storageKey );
 			if ( request.expires > Date.now() ) {
 				const { name, prompt, attachments, model, thinking, expires } = request;
-				if ( ! navigator.locks )
-					return { name, prompt, attachments, model, thinking, approval: 'required' };
-				if ( await claimApproval( resume, expires ) ) {
-					return { name, prompt, attachments, model, thinking, approval: 'resumed' };
+				if ( ! navigator.locks || ( await claimApproval( request.id, expires ) ) ) {
+					const draft = { name, prompt, attachments, model, thinking };
+					if ( resume === null || params.get( 'error' ) === 'access_denied' ) {
+						return { ...draft, approval: 'required', signInError: 'canceled' };
+					}
+					if ( params.has( 'error' ) ) {
+						return { ...draft, approval: 'required', signInError: 'failed' };
+					}
+					return { ...draft, approval: navigator.locks ? 'resumed' : 'required' };
 				}
 			}
 		}
+		if ( resume === null ) return;
 		throw new Error(
-			__( 'This request expired or was already used. Open the original link to try again.' )
+			__( 'This sign-in link expired or was already used. Enter your prompt again.' )
 		);
 	}
 	const prompts = params.getAll( 'prompt' );
@@ -118,15 +126,18 @@ export function rememberPreviewRequest( request: PreviewRequest ) {
 			expires: Date.now() + 15 * 60 * 1000,
 		} )
 	);
-	history.replaceState( null, '', '/?resume=' + id );
+	history.replaceState( { ...history.state, studioPendingBuild: id }, '' );
+	return '/?resume=' + id;
 }
 
 export async function createPromptPreview( connector: Connector, request: PreviewRequest ) {
 	if ( ! connector.createLiveSite ) {
 		throw new Error( __( 'This workspace cannot create preview sites.' ) );
 	}
-	// A reload while provisioning must never create another preview.
-	history.replaceState( null, '', '/' );
+	// Drop one-time links without leaving the composer on /sites during a retry.
+	if ( location.pathname === '/' && location.search ) {
+		history.replaceState( null, '', '/' );
+	}
 	return connector.createLiveSite( request.name || __( 'My new site' ) );
 }
 

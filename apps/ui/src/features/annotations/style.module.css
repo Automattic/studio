@@ -8,7 +8,6 @@
 .editor {
 	composes: errorShake from '@studio/ds/theme/recipes.module.css';
 	composes: floating from '@studio/ds/surface.module.css';
-	--error-shake-distance: var( --space-0_5 );
 
 	position: absolute;
 	display: flex;

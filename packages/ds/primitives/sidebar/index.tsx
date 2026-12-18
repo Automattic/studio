@@ -171,7 +171,7 @@ export function SidebarMenuActions( {
 	return (
 		<span
 			data-slot="sidebar-menu-actions"
-			data-control-size="compact"
+			data-control-size="sm"
 			data-show-on-hover={ showOnHover || undefined }
 			className={ clsx( styles.actions, className ) }
 			{ ...props }

@@ -269,6 +269,24 @@
 		0.9858 72.5%,
 		1 100%
 	);
+	/* Reverse the first half of the spring, skipping its settling tail. */
+	--motion-ease-spring-exit: linear(
+		0 0%,
+		-0.0941 15%,
+		-0.1172 25%,
+		-0.1142 35%,
+		-0.0966 40%,
+		-0.0648 45%,
+		-0.0164 50%,
+		0.0503 55%,
+		0.1361 60%,
+		0.2406 65%,
+		0.3615 70%,
+		0.7669 85%,
+		0.8837 90%,
+		0.9675 95%,
+		1 100%
+	);
 	/* Sampled from a spring with stiffness 320, damping 26 and mass 1. */
 	--motion-ease-spring-gentle: linear(
 		0 0%,

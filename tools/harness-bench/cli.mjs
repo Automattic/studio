@@ -56,7 +56,7 @@ const HELP = `studio-bench: benchmark WordPress Studio's agent against other cod
   studio-bench doctor                      check Modal sign-in, workspace and secret
   studio-bench schema                      write schema/trial-result.schema.json
 
-From the repo root, run any of these as `npm run bench -- <command>`.
+From the repo root, run any of these as: npm run bench -- <command>
 Jobs are kept in ${ JOBS_DIR } (STUDIO_BENCH_HOME moves it).`;
 
 const config = loadConfig();

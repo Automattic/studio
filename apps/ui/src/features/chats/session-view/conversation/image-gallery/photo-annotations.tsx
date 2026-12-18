@@ -1,3 +1,4 @@
+import type { ReplyImage } from '@/data/image-reply';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
 	AnnotationOverlay,
@@ -13,12 +14,14 @@ import styles from './style.module.css';
 export function PhotoAnnotations( {
 	scope,
 	artwork,
-	name,
+	photo,
+	sendDisabled,
 	src,
 }: {
 	scope: string;
 	artwork: RefObject< HTMLButtonElement | null >;
-	name: string;
+	photo: ReplyImage;
+	sendDisabled: boolean;
 	src: string;
 } ) {
 	const annotations = useSiteAnnotations( scope );
@@ -43,6 +46,7 @@ export function PhotoAnnotations( {
 		viewportRef,
 		surfaceKey: 'photo',
 		onPick: preview.handleAnnotationPick,
+		reservedImage: photo,
 	} );
 	useLayoutEffect( () => {
 		const root = viewportRef.current,
@@ -80,7 +84,7 @@ export function PhotoAnnotations( {
 						siteId={ scope }
 						active
 						tool={ actions.tool }
-						path={ 'chat-image:' + name }
+						path={ 'chat-image:' + photo.name }
 						clearSelection={ actions.clearSelection }
 						onInspectorEvent={ ( event ) => {
 							if ( event.type === 'selection' || event.type === 'annotation-tool' )
@@ -90,7 +94,7 @@ export function PhotoAnnotations( {
 					>
 						<img
 							src={ src }
-							alt={ name }
+							alt={ photo.name }
 							draggable={ false }
 							style={ { display: 'block', width: '100%', height: '100%' } }
 						/>
@@ -109,6 +113,8 @@ export function PhotoAnnotations( {
 			) }
 			<AnnotationOverlay
 				directSendOnly
+				reservedImage={ photo }
+				sendDisabled={ sendDisabled }
 				siteId={ scope }
 				anchor={
 					anchor?.origin

@@ -54,6 +54,8 @@ export interface AnnotationAnchor {
 
 interface AnnotationOverlayProps {
 	directSendOnly?: boolean;
+	reservedImage?: ComposerImageAttachment;
+	sendDisabled?: boolean;
 	toolsRef?: RefObject< HTMLDivElement | null >;
 	siteId: string;
 	// Where the open note's editor hangs, in the overlay's coordinates.
@@ -68,6 +70,8 @@ const CORNER_OFFSET = 8;
 /** The note editor drawn over an annotated preview. */
 export function AnnotationOverlay( {
 	directSendOnly = false,
+	reservedImage,
+	sendDisabled = false,
 	siteId,
 	anchor,
 	toolsRef,
@@ -105,6 +109,8 @@ export function AnnotationOverlay( {
 				<NoteEditor
 					key={ note.id }
 					directSendOnly={ directSendOnly }
+					reservedImage={ reservedImage }
+					sendDisabled={ sendDisabled }
 					toolsRef={ toolsRef }
 					siteId={ siteId }
 					note={ note }
@@ -119,6 +125,8 @@ export function AnnotationOverlay( {
 }
 
 function NoteEditor( {
+	reservedImage,
+	sendDisabled,
 	directSendOnly,
 	toolsRef,
 	siteId,
@@ -129,6 +137,8 @@ function NoteEditor( {
 	onSend,
 }: {
 	directSendOnly: boolean;
+	reservedImage?: ComposerImageAttachment;
+	sendDisabled: boolean;
 	siteId: string;
 	toolsRef?: AnnotationOverlayProps[ 'toolsRef' ];
 	note: PreviewAnnotation;
@@ -225,12 +235,13 @@ function NoteEditor( {
 				? item.images.filter( ( image ) => isRegion && isAnnotationCapture( item, image.id ) )
 				: item.images
 		);
+		if ( reservedImage ) otherImages.push( reservedImage );
 		setAnnotationsPreparing( siteId, true );
 		setQueuedImages( ( queued ) => queued.slice( queuedImages.length ) );
 		void addFiles( queuedImages, otherImages ).finally( () =>
 			setAnnotationsPreparing( siteId, false )
 		);
-	}, [ addFiles, busy, isRegion, note.id, queuedImages, siteId ] );
+	}, [ addFiles, busy, isRegion, note.id, queuedImages, siteId, reservedImage ] );
 
 	const removeImage = ( id: string ) => {
 		if ( ! isRegion || ! isAnnotationCapture( note, id ) ) {
@@ -321,7 +332,7 @@ function NoteEditor( {
 	const shouldBatch = ( modified: boolean ) => ! directSendOnly && batchByDefault !== modified;
 	const batchNotes = shouldBatch( usePrimaryModifier() );
 	const submit = ( event: KeyboardEvent | MouseEvent ) => {
-		if ( ! hasContent || editorBusy || confirmingDiscard ) return;
+		if ( sendDisabled || ! hasContent || editorBusy || confirmingDiscard ) return;
 		if ( shouldBatch( matchesShortcutModifiers( event ) ) )
 			stageAnnotations( siteId, [ note.id ], true );
 		else onSend( [ note.id ] );
@@ -434,7 +445,7 @@ function NoteEditor( {
 									focusableWhenDisabled={ false }
 									shape="round"
 									label={ batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' ) }
-									disabled={ ! hasContent || editorBusy }
+									disabled={ sendDisabled || ! hasContent || editorBusy }
 									onClick={ ( event ) => submit( event.nativeEvent ) }
 								/>
 							}

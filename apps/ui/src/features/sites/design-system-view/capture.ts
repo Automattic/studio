@@ -1,3 +1,4 @@
+import { PHOTO_CAPTURE_PREFIX } from '@/data/image-reply';
 import { createDrawingGeometry } from '@studio/agent/protocol/inspector/drawing';
 import type { InspectorSelection } from '@studio/agent/protocol/inspector/selection';
 
@@ -11,7 +12,8 @@ export async function captureDesignSelection(
 	const { left, top, width, height } = selection.target.documentRect;
 	const scale = Math.min( 1, 2000 / Math.max( width, height ) );
 	let canvas: HTMLCanvasElement;
-	if ( frame.hasAttribute( 'data-annotation-surface' ) && page.tagName === 'IMG' ) {
+	const photo = frame.hasAttribute( 'data-annotation-surface' ) && page.tagName === 'IMG';
+	if ( photo ) {
 		canvas = document.createElement( 'canvas' );
 		canvas.width = Math.round( width * scale );
 		canvas.height = Math.round( height * scale );
@@ -51,7 +53,7 @@ export async function captureDesignSelection(
 	}
 	const dataBase64 = canvas.toDataURL( 'image/png' ).split( ',' )[ 1 ];
 	return {
-		id: crypto.randomUUID(),
+		id: ( photo ? PHOTO_CAPTURE_PREFIX : '' ) + crypto.randomUUID(),
 		name: selection.drawing ? 'Drawing.png' : 'Selected area.png',
 		mimeType: 'image/png' as const,
 		size: atob( dataBase64 ).length,

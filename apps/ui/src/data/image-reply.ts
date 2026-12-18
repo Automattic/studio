@@ -14,24 +14,19 @@ export type ReplyImage = ComposerImageAttachment & { entryId?: string };
 
 export { galleryId } from '@studio/agent/protocol/gallery-edit';
 
+export const PHOTO_CAPTURE_PREFIX = 'photo-capture:';
+
 export function imageEntry( entryId: string ) {
 	return /^(.*):images:(\d+)-(\d+)$/.exec( entryId );
 }
 
 // Keep gallery positions based on visible attachments, even when a send
 // contains a full-size reference and separate captures for individual notes.
-export function imageReplyContent( {
-	reply,
-	attachments,
-	visualAnnotations,
-}: StudioUserPromptData ) {
+export function imageReplyContent( { reply, attachments }: StudioUserPromptData ) {
 	const id = reply?.entryId;
 	if ( ! id || ! imageEntry( id ) ) return { attachments };
 	const sourceId = gallerySourceId( id );
 	const replyId = replyImageId( id );
-	const captures = new Set(
-		visualAnnotations?.flatMap( ( note ) => ( note.elementLabel ? note.imageIds ?? [] : [] ) )
-	);
 	const previews = new Map< string, string >();
 	let source: string | undefined;
 	const visible = attachments?.filter( ( file ) => {
@@ -40,7 +35,7 @@ export function imageReplyContent( {
 			source = file.previewDataUrl;
 			return false;
 		}
-		if ( file.previewDataUrl && captures.has( file.id ) ) {
+		if ( file.previewDataUrl && file.id?.startsWith( PHOTO_CAPTURE_PREFIX ) ) {
 			previews.set( file.id, file.previewDataUrl );
 			return false;
 		}

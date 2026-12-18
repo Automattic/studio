@@ -457,6 +457,56 @@ describe( 'AnnotationOverlay', () => {
 			expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
 		} );
 
+		it( 'reserves one slot for the original when pasting photo references', async () => {
+			const images = editNote();
+			renderWithProviders(
+				<AnnotationOverlay
+					siteId={ SITE }
+					anchor={ { left: 10, top: 10 } }
+					directSendOnly
+					reservedImage={ image( 'original' ) }
+					onSend={ vi.fn() }
+				/>
+			);
+			await screen.findByRole( 'textbox', { name: 'Describe the change' } );
+			paste(
+				[ 'one', 'two', 'three', 'four' ].map(
+					( name ) => new File( [ name ], name + '.png', { type: 'image/png' } )
+				)
+			);
+			await waitFor( () =>
+				expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'You can attach up to 4 images' )
+			);
+			expect( images().map( ( item ) => item.name ) ).toEqual( [
+				'one.png',
+				'two.png',
+				'three.png',
+			] );
+		} );
+
+		it( 'keeps the photo note editable and blocks both send shortcuts for a text-only model', async () => {
+			const onSend = vi.fn();
+			editNote();
+			renderWithProviders(
+				<AnnotationOverlay
+					siteId={ SITE }
+					anchor={ { left: 10, top: 10 } }
+					directSendOnly
+					sendDisabled
+					onSend={ onSend }
+				/>
+			);
+			const input = await screen.findByRole( 'textbox', { name: 'Describe the change' } );
+			fireEvent.change( input, { target: { value: 'Crop this' } } );
+			const send = screen.getByRole( 'button', { name: 'Send annotation' } );
+			expect( send ).toBeDisabled();
+			fireEvent.keyDown( input, { key: 'Enter' } );
+			fireEvent.keyDown( input, { key: 'Enter', ctrlKey: true } );
+			expect( onSend ).not.toHaveBeenCalled();
+			expect( input ).toHaveValue( 'Crop this' );
+			expect( input ).toBeEnabled();
+		} );
+
 		it( 'counts the other notes’ images against the message’s image limit', async () => {
 			const images = editNote( [ 'a', 'b', 'c' ].map( image ) );
 			await setup( { left: 10, top: 10 } );

@@ -16,10 +16,12 @@ import {
 	useEffect,
 	useId,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 	type RefObject,
 } from 'react';
+import { contextImage } from '@/data/image-reply';
 import { useInlineEndControlsInset } from '@/data/host/use-window-controls-inset';
 import { saveImage, SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
 import { useLoadLocalMedia } from '@/data/queries/use-local-media';
@@ -205,6 +207,16 @@ function ViewerBody( {
 	const annotating = annotations.active;
 	const item = index === null ? undefined : images[ index ];
 	const { src, filename, loading, setFailed } = useImage( item );
+	const entryId =
+		item?.entryId ?? ( sourceId && index !== null ? sourceId + '-' + index : undefined );
+	const hasComposer = stack && !! dock;
+	const photo = useMemo(
+		() => ( hasComposer ? contextImage( entryId, src, filename ) : undefined ),
+		[ hasComposer, entryId, src, filename ]
+	);
+	useLayoutEffect( () => {
+		if ( scope && annotating && ! loading && ! photo ) setAnnotating( scope, false );
+	}, [ scope, annotating, loading, photo ] );
 	const artwork = useRef< HTMLButtonElement >( null );
 	const tiles = useRef( new Map< Element, TileFrame >() );
 	const pendingTile = useRef< HTMLElement | null >( null );
@@ -416,13 +428,14 @@ function ViewerBody( {
 						) }
 					</div>
 				) }
-				{ annotating && scope && filename && (
+				{ annotating && scope && photo && src && dock && (
 					<PhotoAnnotations
 						key={ scope }
 						scope={ scope }
 						artwork={ artwork }
-						name={ filename }
-						src={ src! }
+						photo={ photo }
+						sendDisabled={ ! dock.canSendImages }
+						src={ src }
 					/>
 				) }
 			</div>
@@ -439,7 +452,7 @@ function ViewerBody( {
 						</span>
 					</span>
 				) }
-				{ dock && scope && src && filename && (
+				{ dock && scope && photo && (
 					<AnnotateButton
 						text={ __( 'Edit' ) }
 						variant={ annotating ? 'accent-ghost' : 'outline' }
@@ -484,17 +497,7 @@ function ViewerBody( {
 					}
 				/>
 			</span>
-			{ stack && (
-				<GalleryComposer
-					scope={ scope }
-					open={ open }
-					src={ src }
-					filename={ filename }
-					entryId={
-						item?.entryId ?? ( sourceId && index !== null ? sourceId + '-' + index : undefined )
-					}
-				/>
-			) }
+			{ stack && <GalleryComposer scope={ scope } open={ open } image={ photo } /> }
 			{ item && onChoose && (
 				<Button
 					className={ styles.choose }

@@ -902,13 +902,8 @@ it.each( [ 'composer', 'sidebar', 'palette' ] )(
 		if ( control === 'sidebar' ) {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Start First' } ) );
 		} else if ( control === 'composer' ) {
-			setComposerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ), '' );
-			const composer = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
-			fireEvent.click(
-				within( composer.closest( '[role="group"]' )! ).getByRole( 'button', {
-					name: 'Start site',
-				} )
-			);
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Add' } ) );
+			fireEvent.click( await screen.findByRole( 'option', { name: 'Start site' } ) );
 		} else {
 			const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 			fireEvent.keyDown( document, {

@@ -157,9 +157,12 @@ function setup( {
 }
 
 const composer = () => screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
-const composerStartButton = () =>
-	within( composer().closest( '[role="group"]' )! ).getByRole( 'button', { name: 'Start site' } );
 const findComposer = () => screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+
+async function startFromComposer() {
+	fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+	fireEvent.click( await screen.findByRole( 'option', { name: 'Start site' } ) );
+}
 
 async function paletteCommand( query: string ) {
 	fireEvent.keyDown( document, { code: 'KeyK', key: 'k', metaKey: isApple, ctrlKey: ! isApple } );
@@ -726,13 +729,11 @@ describe( 'Studio workspace', () => {
 			} );
 			const input = await findComposer();
 			expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
-			const play =
-				control === 'thumbnail'
-					? await screen.findByRole( 'button', { name: 'Start from preview' } )
-					: within( input.closest( '[role="group"]' )! ).getByRole( 'button', {
-							name: 'Start site',
-					  } );
-			fireEvent.click( play );
+			if ( control === 'thumbnail' ) {
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Start from preview' } ) );
+			} else {
+				await startFromComposer();
+			}
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 			await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
 			fireEvent.load( document.querySelector( 'iframe' )! );
@@ -750,10 +751,8 @@ describe( 'Studio workspace', () => {
 		} ) );
 		try {
 			const { connector } = setup( { signedIn: true, path: '/sites/one/new' } );
-			const input = await findComposer();
-			fireEvent.click(
-				within( input.closest( '[role="group"]' )! ).getByRole( 'button', { name: 'Start site' } )
-			);
+			await findComposer();
+			await startFromComposer();
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 			await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
 			fireEvent.load( document.querySelector( 'iframe' )! );
@@ -789,7 +788,6 @@ describe( 'Studio workspace', () => {
 		setup();
 		expect( await screen.findByRole( 'button', { name: 'Start My site' } ) ).toBeEnabled();
 		expect( await findComposer() ).toBeEnabled();
-		expect( composerStartButton() ).toBeEnabled();
 		expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
 	} );
 
@@ -1434,11 +1432,11 @@ describe( 'Studio workspace', () => {
 						};
 					} )
 			);
-			const play =
-				control === 'thumbnail'
-					? await screen.findByRole( 'button', { name: 'Start from preview' } )
-					: composerStartButton();
-			fireEvent.click( play );
+			if ( control === 'thumbnail' ) {
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Start from preview' } ) );
+			} else {
+				await startFromComposer();
+			}
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 			expect( screen.queryByRole( 'complementary', { name: 'Panel' } ) ).not.toBeInTheDocument();
 			expect( composer() ).toBeVisible();
@@ -2238,7 +2236,7 @@ describe( 'Studio workspace', () => {
 		} );
 		await findComposer();
 		expect( screen.queryByRole( 'button', { name: 'Annotate' } ) ).not.toBeInTheDocument();
-		fireEvent.click( composerStartButton() );
+		await startFromComposer();
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 		await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
 		fireEvent.load( document.querySelector( 'iframe' )! );
@@ -2284,7 +2282,7 @@ describe( 'Studio workspace', () => {
 				{ name: 'Start site' }
 			)
 		).toBeVisible();
-		fireEvent.click( composerStartButton() );
+		await startFromComposer();
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 		await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
 		fireEvent.load( document.querySelector( 'iframe' )! );
@@ -2295,7 +2293,7 @@ describe( 'Studio workspace', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
 		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledWith( 'one' ) );
-		await waitFor( () => expect( composerStartButton() ).toBeVisible() );
+		expect( await screen.findByRole( 'button', { name: 'Start site' } ) ).toBeVisible();
 	} );
 
 	it.each( [

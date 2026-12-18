@@ -19,6 +19,7 @@ import {
 	TriangleAlertIcon,
 } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { PauseIcon } from 'lucide-react';
 import { clsx } from 'clsx';
 import { AnnotationInlineThumbnails } from '@/features/annotations';
 import { NoticeTabRow } from '@/features/composer';
@@ -219,7 +220,8 @@ export function QueuedPrompts( {
 			{ onResume && (
 				<NoticeTabRow
 					role="status"
-					message={ __( 'Queue paused' ) }
+					icon={ PauseIcon }
+					message={ __( 'Queue paused.' ) }
 					action={ {
 						label: pauseReason === 'error' ? __( 'Retry' ) : __( 'Resume' ),
 						onClick: onResume,

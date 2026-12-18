@@ -1,10 +1,12 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 import styles from './style.module.css';
 
 const MIN_INLINE_INPUT_WIDTH = 200;
 
-export function useInlineComposer( shell: HTMLElement | null ) {
+export function useInlineComposer( shellRef: RefObject< HTMLElement | null > | null ) {
 	useLayoutEffect( () => {
+		// Choose the layout before the parent measures the composer for centering.
+		const shell = shellRef?.current;
 		if ( ! shell || typeof ResizeObserver === 'undefined' ) return;
 		const left = shell.querySelector( `.${ styles.leftActions }` );
 		const right = shell.querySelector( `.${ styles.rightActions }` );
@@ -53,5 +55,5 @@ export function useInlineComposer( shell: HTMLElement | null ) {
 			changes.disconnect();
 			shell.removeAttribute( 'data-inline' );
 		};
-	}, [ shell ] );
+	}, [ shellRef ] );
 }

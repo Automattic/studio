@@ -12,8 +12,11 @@ A trial has four variables: the **harness** (the agent, with or without the Word
 
 ```sh
 npm install                       # from the repo root
+(cd tools/harness-bench && npm link)   # puts `studio-bench` on your PATH
 pip install modal && modal token new   # pick the wp-studio workspace
 ```
+
+After `npm link`, `studio-bench` works from any folder and always runs this checkout's code. Without it, use `npx studio-bench` from the repo.
 
 Modal sign-in:
 
@@ -31,10 +34,10 @@ modal secret create studio-benchmark ANTHROPIC_API_KEY=… OPENAI_API_KEY=… GE
 ## Use
 
 ```sh
-npx studio-bench                  # the menu: plan a job, see results, add a task
-npx studio-bench run              # the picker
-npx studio-bench run -t cafe,restaurant -m opus -a studio,claude-code -c harness --dry-run
-npx studio-bench run -t cafe -m opus,sol,neon -a studio -c model -s trunk,v2.7.1 -k 3
+studio-bench                  # the menu: plan a job, see results, add a task
+studio-bench run              # the picker
+studio-bench run -t cafe,restaurant -m opus -a studio,claude-code -c harness --dry-run
+studio-bench run -t cafe -m opus,sol,neon -a studio -c model -s trunk,v2.7.1 -k 3
 ```
 
 The picker shows a running count of trials, the model and Modal cost, and the time, as you pick. It warns when the picks don't compare the chosen variable (for example Claude Code and Codex share no model). `--dry-run` prints the trials without starting anything.
@@ -44,11 +47,11 @@ WordPress Studio versions: `trunk`, a release tag (`v2.7.1`), a pull request (`#
 A job runs detached on Modal: an orchestrator sandbox starts the trials (with per-model limits, `maxParallelByModel`) and writes to the `studio-bench-jobs` volume, so your computer can sleep. Then:
 
 ```sh
-npx studio-bench jobs --remote          # jobs on Modal
-npx studio-bench jobs watch <job>       # fetch every few minutes until it ends
-npx studio-bench jobs fetch <job> --sites   # also download the sites the agents built
-npx studio-bench report <job> --compare harness --baseline studio
-npx studio-bench view <job>             # side-by-side HTML: screenshots, desktop and phone, and metrics
+studio-bench jobs --remote          # jobs on Modal
+studio-bench jobs watch <job>       # fetch every few minutes until it ends
+studio-bench jobs fetch <job> --sites   # also download the sites the agents built
+studio-bench report <job> --compare harness --baseline studio
+studio-bench view <job>             # side-by-side HTML: screenshots, desktop and phone, and metrics
 ```
 
 ## Tasks

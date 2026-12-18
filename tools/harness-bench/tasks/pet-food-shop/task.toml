@@ -1,9 +1,0 @@
-version = "1.0"
-
-[metadata]
-title = "Small pet food shop"
-site = "Happy Paws Pantry"
-tags = ["site-build", "small", "store"]
-
-[agent]
-timeout_sec = 2700

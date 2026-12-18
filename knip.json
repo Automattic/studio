@@ -85,19 +85,6 @@
 			"entry": [ "src/tests/*.test.ts" ],
 			"project": "**/*.ts"
 		},
-		"tools/harness-bench": {
-			"entry": [
-				"bin/*.mjs",
-				"modal/orchestrate.mjs",
-				"modal/gemini-proxy.mjs",
-				"modal/setup.mjs",
-				"test/fixtures/*.mjs",
-				"lib/keep-sites-preload.mjs",
-				"lib/fetch-image-log.mjs",
-				"test/**/*.test.mjs"
-			],
-			"project": "**/*.{mjs,ts}"
-		},
 		"tools/eslint-plugin-studio": {
 			"project": "**/*.{js,ts}"
 		}

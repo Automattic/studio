@@ -346,6 +346,8 @@ If WordPress Studio can’t move the files to the Trash, it removes the site any
 
 To delete several sites at once, select them in the sidebar, right-click the selection, and choose **Delete *N* sites**. To keep one of them, click **Exclude** (**×**) next to its name in the confirmation, then click **Remove sites**.
 
+For a WordPress.com preview, choose **Delete**, then **Delete site**. This permanently deletes the preview and its content. You can still read your chats.
+
 For a live WordPress.com site, choose **Hide from sidebar**. For a site added over SSH, choose **Remove from sidebar**. The site stays on its server. To pick up your chats, open **Add site** and choose **Existing site**.
 
 ![The confirmation WordPress Studio shows before removing a site, saying that removing the site deletes its chats and shared previews, with an Also move files and database to Trash checkbox and Cancel and Remove site buttons.](../../../screenshots/images/delete-site-dialog.webp)

@@ -1,10 +1,29 @@
+import { getPreviewBlogId } from '@studio/common/lib/snapshots';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { getSnapshotHostname } from './snapshot-url';
+import type { Connector } from './core';
 import type { AccountSite } from '@studio/common/lib/remote-sites';
 
 export const PREVIEW_EXPIRATION_URL =
 	'https://wordpress.studio/docs/preview-sites/#preview-expiration';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+export async function deleteLivePreview( connector: Connector, siteId: string, site: AccountSite ) {
+	if ( ! site.preview ) throw new Error( __( 'This site is no longer a preview.' ) );
+	if ( ! connector.capabilities.localMachine && connector.removeLiveSite ) {
+		await connector.removeLiveSite( siteId );
+		return;
+	}
+
+	// Listing syncs cloud previews into the CLI's records. Its delete command takes a hostname.
+	const snapshots = await connector.getSnapshots();
+	const snapshot = snapshots.find( ( item ) => getPreviewBlogId( item ) === site.id );
+	if ( ! snapshot ) throw new Error( __( 'Couldn’t find this preview on WordPress.com.' ) );
+	await connector.deleteSnapshot( getSnapshotHostname( snapshot ) );
+	// WordPress.com can still list the preview while it finishes deleting it.
+	await connector.removeRemoteSite( 'wpcom', site.id );
+}
 
 export function isPreviewExpired(
 	preview: NonNullable< AccountSite[ 'preview' ] >,

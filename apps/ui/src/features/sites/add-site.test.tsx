@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { blueprintLibraryResponse } from '@/test/blueprint-library';
-import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
+import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,6 +44,64 @@ const unlaunched = {
 		launchUrl: 'https://wordpress.com/launch/7',
 	},
 };
+
+it( 'deletes only the confirmed WordPress.com preview using its synced hostname', async () => {
+	const preview = { ...unlaunched, inSidebar: true };
+	const snapshot = {
+		atomicSiteId: preview.id,
+		url: 'preview.example',
+		date: Date.now(),
+		localSiteId: '',
+	};
+	let removed = false;
+	const connector = createFakeConnector(
+		{ user: TEST_USER, sites: [ makeSite( { name: 'Local copy' } ) ] },
+		{
+			removeLiveSite: undefined,
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom' && ! removed ? ( [ preview ] as never ) : [],
+			removeRemoteSite: async () => {
+				removed = true;
+			},
+			getSnapshots: async () => [
+				{ ...snapshot, atomicSiteId: 8, url: 'bakery.example' },
+				snapshot,
+			],
+		}
+	);
+	const { user } = renderApp( { connector } );
+	const open = async () => {
+		await user.click( await screen.findByRole( 'button', { name: 'Actions for Bakery' } ) );
+		const menu = within( await screen.findByRole( 'menu' ) );
+		expect( menu.queryByRole( 'menuitem', { name: 'Hide from sidebar' } ) ).not.toBeInTheDocument();
+		await user.click( menu.getByRole( 'menuitem', { name: 'Delete' } ) );
+		return within( await screen.findByRole( 'alertdialog', { name: 'Delete Bakery?' } ) );
+	};
+	await user.click( ( await open() ).getByRole( 'button', { name: 'Cancel' } ) );
+	expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
+	expect( connector.removeRemoteSite ).not.toHaveBeenCalled();
+
+	const dialog = await open();
+	expect( dialog.getByText( 'Bakery' ) ).toBeVisible();
+	expect( dialog.getByText( 'bakery.example' ) ).toBeVisible();
+	expect( dialog.queryByRole( 'checkbox' ) ).not.toBeInTheDocument();
+	connector.getSnapshots.mockResolvedValueOnce( [ { ...snapshot, atomicSiteId: 8 } ] );
+	await user.click( dialog.getByRole( 'button', { name: 'Delete site' } ) );
+	expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent( 'Couldn’t find this preview' );
+	expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
+	expect( connector.removeRemoteSite ).not.toHaveBeenCalled();
+
+	await user.click( dialog.getByRole( 'button', { name: 'Delete site' } ) );
+	await waitFor( () =>
+		expect( connector.deleteSnapshot ).toHaveBeenCalledExactlyOnceWith( snapshot.url )
+	);
+	expect( connector.removeRemoteSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', preview.id );
+	expect( connector.deleteSite ).not.toHaveBeenCalled();
+	await waitFor( () =>
+		expect( screen.queryByRole( 'button', { name: 'Actions for Bakery' } ) ).not.toBeInTheDocument()
+	);
+	expect( screen.getByRole( 'button', { name: 'Local copy' } ) ).toBeVisible();
+} );
 
 describe( 'Add site without local sites', () => {
 	it( 'offers the preview plan picker once before Delete in the site menu', async () => {

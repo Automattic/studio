@@ -22,6 +22,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
+import { deleteLivePreview } from '@/data/live-preview';
 import { getLiveSiteDomain, updateSidebarSite } from '@/data/queries/use-live-sites';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environment';
@@ -52,7 +53,10 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	const { wpcomDashboardUrl } = site;
 	const remote = site.liveRemote;
 	const account = remote && getProvider( remote.provider ).account;
-	const deletable = !! remote?.site.preview && !! connector.removeLiveSite;
+	const deletable =
+		remote?.provider === 'wpcom' &&
+		remote.site.preview &&
+		( connector.capabilities.localMachine || connector.removeLiveSite );
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const shortcuts = useItemShortcuts( { pin: togglePinned } );
 	return {
@@ -109,7 +113,7 @@ function RemoveLiveSiteDialog( {
 	const remove = useMutation( {
 		mutationFn: async () => {
 			if ( deletes ) {
-				await connector.removeLiveSite!( deletes );
+				await deleteLivePreview( connector, deletes, site );
 			} else {
 				await connector.removeRemoteSite( provider, site.id );
 			}

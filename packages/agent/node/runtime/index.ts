@@ -441,8 +441,9 @@ async function createStudioAgentSession(
 	const notes = createResultNotes();
 	const resultNotes =
 		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
+	const root = filesRoot( config );
 	const toolDefinitions = tools.map( ( tool ) =>
-		toToolDefinition( config.host, tool, pendingWork, preview, resultNotes )
+		toToolDefinition( config.host, root, tool, pendingWork, preview, resultNotes )
 	);
 	const modelRuntime = await createModelRuntime( config.ai );
 	const settingsManager = createSettingsManager(
@@ -478,7 +479,7 @@ async function createStudioAgentSession(
 	await resourceLoader.reload();
 
 	const result = await createAgentSession( {
-		cwd: sitesRoot,
+		cwd: root,
 		agentDir: sitesRoot,
 		modelRuntime,
 		model,
@@ -620,14 +621,20 @@ function toolPromptContribution( tool: AgentToolAny ): ToolPromptContribution {
 	return { name: tool.name, promptSnippet: ( tool as ToolPromptFields ).promptSnippet };
 }
 
+// The folder the file tools and the shell start from: the chat's local site, so a relative path
+// such as `DESIGN.md` is that site's.
+function filesRoot( { activeSite, host }: ResolvedStudioAgentTurnConfig ): string {
+	return activeSite && ! activeSite.remoteSite ? activeSite.path : host.sitesRoot;
+}
+
 // Where pi's file tools put a path: without a leading `@`, with `~` expanded.
-function resolveToolPath( { sitesRoot }: StudioAgentHost, file: string ): string {
+function resolveToolPath( root: string, file: string ): string {
 	const withoutAt = file.replace( /^@/, '' );
 	const expanded =
 		withoutAt === '~' || withoutAt.startsWith( '~/' )
 			? path.join( os.homedir(), withoutAt.slice( 1 ) )
 			: withoutAt;
-	return path.resolve( sitesRoot, expanded );
+	return path.resolve( root, expanded );
 }
 
 // Whether the site preview shows a page from before a change the turn made. A stale preview
@@ -645,6 +652,7 @@ function onlyReads( tool: AgentToolAny, params: unknown ): boolean {
 
 function toToolDefinition(
 	host: StudioAgentHost,
+	root: string,
 	tool: AgentToolAny,
 	pendingWork: PendingWork,
 	preview: PreviewState,
@@ -660,7 +668,7 @@ function toToolDefinition(
 		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
 		execute: async ( toolCallId, params, signal, onUpdate ) => {
 			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
-				resolveToolPath( host, file )
+				resolveToolPath( root, file )
 			);
 			const result = await runWithPendingWork(
 				{
@@ -695,20 +703,20 @@ function buildAgentTools(
 	const renameTool = < S extends TSchema >( tool: AgentTool< S >, name: string ): AgentTool< S > =>
 		( { ...tool, name, label: name, ...getFileToolPrompt( name ) } ) as AgentTool< S >;
 
-	const { sitesRoot } = host;
+	const root = filesRoot( config );
 	// On a live site the file tools work on its server, and there is no shell.
 	const piTools: AgentToolAny[] = live
 		? Object.entries( createLiveFileTools( live ) ).map( ( [ name, tool ] ) =>
 				renameTool( tool, name )
 		  )
 		: [
-				renameTool( createReadTool( sitesRoot ), 'Read' ),
-				withDesignSystemPreview( renameTool( createWriteTool( sitesRoot ), 'Write' ), host ),
-				withDesignSystemPreview( renameTool( createEditTool( sitesRoot ), 'Edit' ), host ),
-				renameTool( createBashTool( sitesRoot ), 'Bash' ),
-				renameTool( createGrepTool( sitesRoot ), 'Grep' ),
-				renameTool( createFindTool( sitesRoot ), 'Glob' ),
-				renameTool( createLsTool( sitesRoot ), 'Ls' ),
+				renameTool( createReadTool( root ), 'Read' ),
+				withDesignSystemPreview( renameTool( createWriteTool( root ), 'Write' ), host, root ),
+				withDesignSystemPreview( renameTool( createEditTool( root ), 'Edit' ), host, root ),
+				renameTool( createBashTool( root ), 'Bash' ),
+				renameTool( createGrepTool( root ), 'Grep' ),
+				renameTool( createFindTool( root ), 'Glob' ),
+				renameTool( createLsTool( root ), 'Ls' ),
 		  ];
 	const siteId = config.activeSite?.remoteSite ?? config.activeSite?.id;
 	const conversationTools = resolveConversationTools( host, {

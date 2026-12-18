@@ -26,6 +26,7 @@ export type { LiveBackend } from './backend';
 export type { WpCliAsset } from './ssh';
 export {
 	createSite,
+	PreviewCreationRefused,
 	getSiteVisibility,
 	listSidebarSites,
 	removeSite,

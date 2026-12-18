@@ -288,6 +288,29 @@ describe( 'useAgentRun queued handoff', () => {
 		expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
 	} );
 
+	it( 'returns to idle when Stop is followed by a failed start', async () => {
+		const { connector, queryClient } = await setup();
+		queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, 'session-1' ], session() );
+		const start = deferred< void >();
+		connector.continueSession.mockImplementationOnce( async () => {
+			await start.promise;
+			throw new Error( 'Failed to start' );
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Stop' } ) );
+		await act( async () => start.resolve() );
+		await waitFor( () => expect( phase() ).toHaveTextContent( 'idle' ) );
+		expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' );
+		expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' );
+		expect(
+			queryClient.getQueryData< LoadedAiSession >( [ ...SESSIONS_QUERY_KEY, 'session-1' ] )?.entries
+		).toEqual( [] );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Resume' } ) );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
+		expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
+	} );
+
 	it( 'restores the waiting batch and holds the message when it cannot dismiss the questions', async () => {
 		const { connector } = await setup();
 		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Disconnected' ) );

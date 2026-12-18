@@ -83,13 +83,16 @@ const REFUSALS: Record< string, string > = {
 		'WordPress.com limits how many sites an account makes in an hour, and this account has reached that. Try again later.',
 	preview_site_limit_reached:
 		'This account has as many sites that aren’t launched as WordPress.com allows. Launch or delete one, then try again.',
-	preview_site_busy: 'Another site is being made on this account. Try again in a moment.',
+	preview_site_busy:
+		'WordPress.com is still setting up another site on your account. Try again in a moment.',
 };
+
+export class PreviewCreationRefused extends Error {}
 
 export function creationError( error: unknown ): unknown {
 	const cause = ( error as { cause?: { error?: unknown; code?: unknown } } | undefined )?.cause;
 	const refusal = REFUSALS[ String( cause?.error ?? cause?.code ) ];
-	return refusal ? new Error( refusal ) : error;
+	return typeof refusal === 'string' ? new PreviewCreationRefused( refusal ) : error;
 }
 
 export async function createSite( token: string, name: string ): Promise< LiveSite > {

@@ -22,15 +22,15 @@ const START = Date.parse( '2026-10-24T09:00:00Z' );
 
 // Builds a transcript the way the agent writes it: entries a few seconds
 // apart, tool results following their calls.
-function transcript( build: ( t: ReturnType< typeof writer > ) => void ): SessionEntry[] {
-	const t = writer();
+function transcript( build: ( t: ReturnType< typeof createChatWriter > ) => void ): SessionEntry[] {
+	const t = createChatWriter();
 	build( t );
 	return t.entries;
 }
 
-function writer() {
+export function createChatWriter( start = START ) {
 	const entries: SessionEntry[] = [];
-	let clock = START;
+	let clock = start;
 	let callCount = 0;
 	const add = ( entry: Record< string, unknown >, seconds = 1 ) => {
 		clock += seconds * 1000;
@@ -46,6 +46,11 @@ function writer() {
 
 	return {
 		entries,
+		resumeAt: ( time: number ) => {
+			clock = time;
+		},
+		branch: ( sessionId: string, entryId: string ) =>
+			custom( 'studio.branch_origin', { sessionId, entryId } ),
 		prompt: ( text: string, extra: Record< string, unknown > = {} ) =>
 			custom( 'studio.user_prompt', { text, source: 'prompt', ...extra } ),
 		/** Strings are text blocks, objects tool calls; a call with a `result` gets it paired. */
@@ -94,7 +99,12 @@ function writer() {
 					widgetProps: {
 						mediaKind: 'image',
 						alt: 'Screenshot',
-						source: { type: 'local', path, name: path, mimeType: 'image/svg+xml' },
+						source: {
+							type: 'local',
+							path,
+							name: path,
+							mimeType: path.endsWith( '.png' ) ? 'image/png' : 'image/svg+xml',
+						},
 					},
 				} ) ),
 			} ),

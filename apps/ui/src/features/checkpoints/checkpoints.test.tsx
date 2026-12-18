@@ -8,12 +8,13 @@ import {
 	makeSite,
 	TEST_USER,
 } from '@/test/fake-connector';
+import { assistantTextEntry, turnClosedEntry } from '@/test/session-entries';
 import { renderApp } from '@/test/render';
 import type { Checkpoint, SessionEntry } from '@/data/core';
 import type { FakeConnectorInitialState } from '@/test/fake-connector';
 
 const SITE = makeSite( { id: 'site-1', name: 'Bakery' } );
-const RESTORE = { name: 'Restore to before this' };
+const MENU = { name: 'Message actions' };
 
 const prompt = ( text: string, data: Record< string, unknown > = {} ) =>
 	( {
@@ -42,39 +43,72 @@ function setup(
 	return renderApp( { connector, path } );
 }
 
-describe( 'Restore to before this', () => {
+describe( 'Restore from a response', () => {
 	const entries = [
 		prompt( 'Add a menu page', savedFor( 'first' ) ),
+		assistantTextEntry( 'Menu added' ),
 		prompt( 'Make the header brown', savedFor( 'second' ) ),
+		assistantTextEntry( 'Which shade?' ),
 		// Answers a question, leaving the site unchanged, so the same checkpoint serves it.
 		prompt( 'Dark brown', savedFor( 'second' ) ),
+		assistantTextEntry( 'Updating the header' ),
 		steer( 'Also the footer' ),
+		assistantTextEntry( 'Header and footer updated' ),
 		prompt( 'Use a serif font', savedFor( 'deleted' ) ),
+		assistantTextEntry( 'Font changed' ),
 		prompt( 'Sent before checkpoints existed' ),
+		assistantTextEntry( 'Older response' ),
 	];
 	const checkpoints = {
 		[ SITE.id ]: [ makeCheckpoint( { id: 'second' } ), makeCheckpoint( { id: 'first' } ) ],
 	};
 
-	it( 'shows on every message whose checkpoint the site still has, and nowhere else', async () => {
+	it( 'only offers restore on the final response with an available checkpoint', async () => {
 		setup( {
 			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ), entries } ],
 			checkpoints,
 		} );
 
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', MENU ) ).toHaveLength( 3 ) );
 		const message = ( text: string ) =>
 			screen.getByText( text ).closest< HTMLElement >( '[data-message-id]' )!;
-		for ( const text of [ 'Add a menu page', 'Make the header brown', 'Dark brown' ] ) {
-			expect( within( message( text ) ).getByRole( 'button', RESTORE ) ).toBeVisible();
+		for ( const text of [ 'Menu added', 'Which shade?', 'Header and footer updated' ] ) {
+			expect( within( message( text ) ).getByRole( 'button', MENU ) ).toBeVisible();
 		}
 		for ( const text of [
+			'Add a menu page',
+			'Make the header brown',
+			'Dark brown',
+			'Updating the header',
+			'Font changed',
+			'Older response',
 			'Also the footer',
 			'Use a serif font',
 			'Sent before checkpoints existed',
 		] ) {
-			expect( within( message( text ) ).queryByRole( 'button', RESTORE ) ).not.toBeInTheDocument();
+			expect( within( message( text ) ).queryByRole( 'button', MENU ) ).not.toBeInTheDocument();
 		}
+	} );
+
+	it( 'offers Restore checkpoint alongside Branch in new chat', async () => {
+		setup( {
+			sessions: [
+				{
+					summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ),
+					entries: [
+						prompt( 'Add a menu page', savedFor( 'first' ) ),
+						assistantTextEntry( 'Menu added' ),
+						turnClosedEntry( 'success' ),
+					],
+				},
+			],
+			checkpoints,
+		} );
+		fireEvent.click( await screen.findByRole( 'button', MENU ) );
+		const menu = within( await screen.findByRole( 'menu' ) );
+		expect( menu.getByRole( 'menuitem', { name: 'Branch in new chat' } ) ).toBeVisible();
+		expect( menu.queryByRole( 'separator' ) ).not.toBeInTheDocument();
+		expect( menu.getByRole( 'menuitem', { name: 'Restore checkpoint…' } ) ).toBeVisible();
 	} );
 
 	it( 'still shows in an archived chat', async () => {
@@ -88,7 +122,7 @@ describe( 'Restore to before this', () => {
 			checkpoints,
 		} );
 
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', MENU ) ).toHaveLength( 3 ) );
 	} );
 
 	it( 'hides while the chat’s agent works, and comes back when it stops', async () => {
@@ -96,7 +130,7 @@ describe( 'Restore to before this', () => {
 			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ), entries } ],
 			checkpoints,
 		} );
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', MENU ) ).toHaveLength( 3 ) );
 		const run = ( event: Record< string, unknown > ) =>
 			act( () =>
 				connector.emit( 'onAgentEvent', {
@@ -107,12 +141,10 @@ describe( 'Restore to before this', () => {
 			);
 
 		run( { type: 'run.started' } );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'button', RESTORE ) ).not.toBeInTheDocument()
-		);
+		await waitFor( () => expect( screen.queryByRole( 'button', MENU ) ).not.toBeInTheDocument() );
 
 		run( { type: 'run.exited', status: 'success', code: 0 } );
-		await waitFor( () => expect( screen.getAllByRole( 'button', RESTORE ) ).toHaveLength( 3 ) );
+		await waitFor( () => expect( screen.getAllByRole( 'button', MENU ) ).toHaveLength( 3 ) );
 	} );
 
 	it( 'restores only once the user confirms, saying what it undoes and what it keeps', async () => {
@@ -120,21 +152,26 @@ describe( 'Restore to before this', () => {
 			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ), entries } ],
 			checkpoints,
 		} );
-		const [ first ] = await screen.findAllByRole( 'button', RESTORE );
+		const [ first ] = await screen.findAllByRole( 'button', MENU );
 
 		fireEvent.click( first );
+		expect(
+			within( await screen.findByRole( 'menu' ) ).queryByRole( 'separator' )
+		).not.toBeInTheDocument();
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Restore checkpoint…' } ) );
 		let dialog = await screen.findByRole( 'alertdialog', {
-			name: 'Restore Bakery to before this message?',
+			name: 'Restore Bakery to this checkpoint?',
 		} );
 		expect( dialog ).toHaveTextContent(
-			'Everything changed in the site since then is undone, including changes made outside the chat, such as in the Site Editor or wp-admin. The site’s current state is saved as a checkpoint first.'
+			'This undoes site changes made during and after this response, including edits outside the chat. WordPress Studio saves your current site as a checkpoint first.'
 		);
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) );
 		expect( connector.restoreCheckpoint ).not.toHaveBeenCalled();
 
 		fireEvent.click( first );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Restore checkpoint…' } ) );
 		dialog = await screen.findByRole( 'alertdialog', {
-			name: 'Restore Bakery to before this message?',
+			name: 'Restore Bakery to this checkpoint?',
 		} );
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Restore' } ) );
 		await waitFor( () =>
@@ -156,7 +193,7 @@ describe( 'Restore to before this', () => {
 		} );
 
 		expect( await screen.findByText( 'No checkpoint was saved for this message.' ) ).toBeVisible();
-		expect( screen.queryByRole( 'button', RESTORE ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', MENU ) ).not.toBeInTheDocument();
 	} );
 } );
 
@@ -402,7 +439,7 @@ it( 'shows no checkpoint controls where the host has no checkpoints', async () =
 	);
 
 	await screen.findByText( 'Add a menu page' );
-	expect( screen.queryByRole( 'button', RESTORE ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', MENU ) ).not.toBeInTheDocument();
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
 	await screen.findByRole( 'menuitem', { name: 'Settings' } );
 	expect( screen.queryByRole( 'menuitem', { name: 'Checkpoints' } ) ).not.toBeInTheDocument();

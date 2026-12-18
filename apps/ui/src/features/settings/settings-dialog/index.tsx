@@ -36,7 +36,7 @@ import { setProviderIntent } from '@/data/account-analytics';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import {
-	hasAvailableAiModels,
+	hasAiProviderChoice,
 	useAiSettings,
 	useSpacefastConnection,
 } from '@/data/queries/use-ai-settings';
@@ -485,13 +485,14 @@ export function SettingsDialog() {
 
 	const sectionCapabilities = {
 		signedIn,
-		hasAiModels: hasAvailableAiModels( aiSettings ),
+		hasAiProviderChoice: hasAiProviderChoice( aiSettings ),
 		localMachine,
 		loopbackSignIn,
 		globalSkills,
 		checkpoints,
 		sessionConfirmations: connector.capabilities.sessionConfirmations === true,
 		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
+		followUpPreference: !! connector.steerAgentRun && preferences?.followUpBehavior !== undefined,
 	};
 	const results = searchSettings( query, scope, {
 		...sectionCapabilities,

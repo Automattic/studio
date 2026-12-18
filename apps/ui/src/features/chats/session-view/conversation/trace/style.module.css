@@ -13,23 +13,49 @@
 }
 
 .activity {
+	--activity-gap: var( --space-1_5 );
+
 	gap: 0;
+}
+
+.activity > :is( button, .activityHeading ) {
+	margin-block-start: calc( -1 * var( --space-1 ) );
+}
+
+.activity:not( :has( > .activityContent ) ) {
+	margin-block-end: calc( var( --activity-gap ) - var( --chat-turn-gap, var( --space-4 ) ) );
+}
+
+.activity > .activityHeading,
+.activityDetails {
+	padding-inline-start: var( --space-message-inline );
+}
+
+.activity > button {
+	--trace-inset: var( --space-message-inline );
+}
+
+.activity > button,
+.toolTrigger {
+	--trace-padding: var( --space-2_5 );
+	--trace-margin: calc( var( --trace-inset, 0px ) - var( --trace-padding ) );
+
+	max-width: calc( 100% - var( --trace-margin ) );
+	margin-inline-start: var( --trace-margin );
+	gap: var( --space-0_5 );
+	padding-inline: var( --trace-padding ) var( --space-1_5 );
+	border-radius: var( --radius-full );
+}
+
+.activityPanel {
+	/* Keep the tool buttons' focus rings visible past the start of the text column. */
+	overflow-x: visible;
 }
 
 .activityHeading,
 .activityDetails {
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
-}
-
-/* Exclude the status line's leading from the gap after the previous message. */
-.withHeading:first-child {
-	margin-block-start: calc( ( 1cap - 1lh ) / 2 );
-}
-
-/* User actions sit beside the bubble. Match the space beneath an assistant action row. */
-[data-speaker='user'] + [data-speaker='assistant'] > .withHeading:first-child {
-	margin-block-start: calc( var( --control-size-compact ) + var( --chat-item-gap ) );
 }
 
 .toolOutput {
@@ -52,22 +78,17 @@
 	display: flex;
 	flex-direction: column;
 	gap: var( --chat-item-gap, var( --space-1 ) );
-}
-
-.activityContent,
-.activityDetails {
-	padding-block-start: var( --chat-section-gap, var( --space-3 ) );
+	padding-block-start: var( --activity-gap );
 }
 
 .activityDetails {
-	padding-block-end: 0;
+	padding-block: var( --space-1 ) var( --space-0_5 );
 }
 
 .activityContent[data-joined-above] {
 	padding-block-start: var( --chat-item-gap, var( --space-1 ) );
 }
 
-.activityContent[data-first],
-.activityDetails[data-first] {
+.activityContent[data-first] {
 	padding-block-start: 0;
 }

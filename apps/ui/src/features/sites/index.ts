@@ -9,6 +9,7 @@ export { pendingBackupSlot } from './pending-backup';
 export { pendingBlueprintSlot } from './pending-blueprint';
 export { pendingRemoteSiteSlot } from './pending-remote-site';
 export { pendingSiteFolderSlot } from './pending-site-folder';
+export { pendingSshSiteSlot } from './pending-ssh-site';
 export { PreviewParticles } from './preview-particles';
 export { PanelSplitFrame, type PanelSplitFramePanelProps } from './panel-split-frame';
 export {

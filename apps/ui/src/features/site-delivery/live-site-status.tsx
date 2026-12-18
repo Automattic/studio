@@ -1,100 +1,177 @@
 import { Button, NotificationDot, Popover } from '@studio/ds';
+import { ClockAlertIcon, GlobeIcon } from '@studio/ds/icons';
 import { useOffline } from '@studio/ds/hooks';
 import { getProviderSites, parseRemoteSite } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
+import { clsx } from 'clsx';
 import { useState } from 'react';
 import { useConnector } from '@/data/core';
-import { describePreviewExpiry } from '@/data/live-preview';
+import { describePreviewExpiry, isPreviewExpired } from '@/data/live-preview';
 import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
 import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useAccountSites } from '@/data/queries/use-remote-sites';
 import { useSiteVisibility } from '@/data/queries/use-site-visibility';
+import { CopyButton } from '@/features/clipboard';
 import { HostedSiteMenuItems, SiteAddressActionsMenu } from './destination-actions-menu';
+import { DestinationRow } from './destination-row';
 import { HostedAccessControl } from './hosted-access-control';
 import { HostedSiteRows } from './hosted-site-rows';
+import { PREVIEW_EXPIRATION_URL, PreviewExpiryLink } from './preview-expiry';
 import { SiteAddressRow } from './site-address-row';
-import { SiteDeliveryPanel, SiteDeliveryTrigger } from './site-delivery-panel';
+import { PublishTrigger, SiteDeliveryPanel, SiteDeliveryTrigger } from './site-delivery-panel';
 import { SiteDeliveryStep } from './site-delivery-step';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
-export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
+function getPreviewLaunchUrl( site: SiteDetails ) {
+	const preview = site.liveRemote?.site.preview;
+	return preview && ! isPreviewExpired( preview ) ? preview.launchUrl : undefined;
+}
+
+export function PreviewSiteSummary( {
+	site,
+	showCopy = false,
+}: {
+	site: SiteDetails;
+	showCopy?: boolean;
+} ) {
 	const connector = useConnector();
+	const preview = site.liveRemote?.site.preview;
+	if ( ! preview ) return null;
+	const url = preview.shareUrl ?? site.url;
+	const hostname = getLiveSiteDomain( site ) || getLiveSiteDomain( { url } );
+	const expired = isPreviewExpired( preview );
+	const expiry = describePreviewExpiry( preview );
+	const launchUrl = getPreviewLaunchUrl( site );
+	const launch = launchUrl ? () => void connector.openExternalUrl( launchUrl ) : undefined;
+	return (
+		<div className={ styles.publishRows }>
+			{ url && ! expired ? (
+				<SiteAddressRow
+					preview
+					url={ url }
+					hostname={ hostname }
+					label={ getRemoteSiteName( site ) }
+				>
+					{ showCopy && (
+						<CopyButton text={ url } label={ __( 'Copy link' ) } tooltipLabel={ __( 'Copy' ) } />
+					) }
+				</SiteAddressRow>
+			) : (
+				<div className={ styles.publishedStatusRow }>
+					<GlobeIcon />
+					<span className={ clsx( styles.publishedStatusLabel, styles.previewHostname ) }>
+						{ hostname }
+					</span>
+				</div>
+			) }
+			{ expiry && (
+				<DestinationRow
+					render={ <a href={ PREVIEW_EXPIRATION_URL } target="_blank" rel="noopener noreferrer" /> }
+					nativeButton={ false }
+					role="link"
+					icon={ <ClockAlertIcon /> }
+					label={ expiry }
+					aria-description={ __( 'Preview expiration' ) }
+					onClick={ ( event ) => {
+						event.preventDefault();
+						void connector.openExternalUrl( PREVIEW_EXPIRATION_URL );
+					} }
+				/>
+			) }
+			{ launch && (
+				<Button variant="accent" onClick={ launch }>
+					{ __( 'Choose a plan and launch' ) }
+				</Button>
+			) }
+		</div>
+	);
+}
+
+export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 	const [ open, setOpen ] = useState( false );
 	const { provider, identifier } = parseRemoteSite( site.id );
 	// A site that isn't launched yet.
 	const preview = site.liveRemote?.site.preview;
-	const launchUrl = preview && ! preview.expired ? preview.launchUrl : undefined;
-	const expiry = preview && describePreviewExpiry( preview );
 	const account = useAccountSites( provider, { enabled: open } );
 	const remote = account.data?.find( ( item ) => String( item.id ) === identifier );
 	const managesVisibility = !! (
-		remote && getProviderSites( provider ).visibility?.manage( remote )
+		! preview &&
+		remote &&
+		getProviderSites( provider ).visibility?.manage( remote )
 	);
 	const visibility = useSiteVisibility( provider, remote?.id, open && managesVisibility );
 	const offline = useOffline();
-	const url = visibility.query.data?.url ?? remote?.url ?? site.url;
+	const url = preview?.shareUrl ?? visibility.query.data?.url ?? remote?.url ?? site.url;
 	if ( ! url ) return null;
 	const hostedSite = remote && { ...remote, url };
 	const environment = getEnvironmentLabel( site.liveRemote?.site );
 	const triggerLabel = environment ?? __( 'Live site status' );
-	const title = preview ? __( 'Not launched yet' ) : environment ?? __( 'Live site' );
+	const title = environment ?? __( 'Live site' );
 	return (
 		<Popover.Root open={ open } onOpenChange={ setOpen }>
-			<SiteDeliveryTrigger
-				tooltip={ triggerLabel }
-				button={
-					<Button variant="outline" aria-label={ triggerLabel }>
-						<span className={ styles.liveDot }>
-							<NotificationDot position="inline" tone="current" size="md" />
-						</span>
-						{ preview ? expiry ?? __( 'Not launched' ) : environment ?? __( 'Live' ) }
-					</Button>
-				}
-			/>
+			{ getPreviewLaunchUrl( site ) ? (
+				<PublishTrigger launch />
+			) : (
+				<SiteDeliveryTrigger
+					tooltip={ triggerLabel }
+					button={
+						<Button variant="outline" aria-label={ triggerLabel }>
+							{ ! environment && (
+								<span className={ styles.liveDot }>
+									<NotificationDot position="inline" tone="current" size="md" />
+								</span>
+							) }
+							{ environment ?? __( 'Live' ) }
+						</Button>
+					}
+				/>
+			) }
 			<SiteDeliveryPanel label={ title }>
 				<SiteDeliveryStep title={ title }>
-					<div className={ styles.publishRows }>
-						<SiteAddressRow
-							live
-							url={ url }
-							hostname={ getLiveSiteDomain( { url } ) || url }
-							label={ getRemoteSiteName( site ) }
-						>
-							{ hostedSite && (
-								<SiteAddressActionsMenu label={ __( 'Site actions' ) }>
-									<HostedSiteMenuItems provider={ provider } site={ hostedSite } url={ url } />
-								</SiteAddressActionsMenu>
+					{ preview ? (
+						<PreviewSiteSummary site={ site } showCopy />
+					) : (
+						<div className={ styles.publishRows }>
+							<SiteAddressRow
+								live
+								url={ url }
+								hostname={ getLiveSiteDomain( { url } ) || url }
+								label={ getRemoteSiteName( site ) }
+							>
+								{ hostedSite && (
+									<SiteAddressActionsMenu label={ __( 'Site actions' ) }>
+										<HostedSiteMenuItems provider={ provider } site={ hostedSite } url={ url } />
+									</SiteAddressActionsMenu>
+								) }
+							</SiteAddressRow>
+							{ hostedSite && managesVisibility && (
+								<HostedAccessControl
+									provider={ provider }
+									site={ hostedSite }
+									state={ visibility }
+									disabled={ offline }
+								/>
 							) }
-						</SiteAddressRow>
-						{ hostedSite && managesVisibility && (
-							<HostedAccessControl
-								provider={ provider }
-								site={ hostedSite }
-								state={ visibility }
-								disabled={ offline }
-							/>
-						) }
-						{ hostedSite && (
-							<HostedSiteRows provider={ provider } site={ hostedSite } disabled={ offline } />
-						) }
-					</div>
-					{ launchUrl && (
-						<Button variant="accent" onClick={ () => void connector.openExternalUrl( launchUrl ) }>
-							{ __( 'Launch site' ) }
-						</Button>
+							{ hostedSite && (
+								<HostedSiteRows provider={ provider } site={ hostedSite } disabled={ offline } />
+							) }
+						</div>
 					) }
 					<p className={ styles.footerNote }>
-						{ preview
-							? preview.expired
-								? __( 'WordPress.com no longer keeps this site. Its chats stay readable.' )
-								: __(
-										'The site is private, and WordPress.com keeps it for a limited time. Launch it to keep it and choose its address.'
-								  )
-							: environment
-							? __( 'Changes go to this site right away.' )
-							: __( 'Changes go to the live site right away.' ) }
+						{ preview ? (
+							<>
+								{ isPreviewExpired( preview )
+									? __( 'You can still read your chats.' )
+									: __( 'Preview sites are temporary.' ) }{ ' ' }
+								<PreviewExpiryLink />
+							</>
+						) : environment ? (
+							__( 'Changes go to this site right away.' )
+						) : (
+							__( 'Changes go to the live site right away.' )
+						) }
 					</p>
 				</SiteDeliveryStep>
 			</SiteDeliveryPanel>

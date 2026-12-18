@@ -18,7 +18,6 @@
 
 .notice[data-has-queue] {
 	--notice-content-inset: var( --tray-inset );
-	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
 
 	padding: var( --notice-content-inset );
 	padding-block-end: calc( var( --radius-composer ) + var( --notice-content-inset ) );
@@ -32,12 +31,16 @@
 .noticeContent {
 	composes: errorShake from '@studio/ds/theme/recipes.module.css';
 	display: flex;
-	min-height: 36px;
+	min-height: var( --space-7 );
 	align-items: center;
 	gap: var( --space-3 );
 }
 
-.notice > .noticeContent:not( :first-child ) {
+.noticeContent > svg {
+	flex-shrink: 0;
+}
+
+.noticeContent:not( :first-child ) {
 	margin-block-start: var( --space-2 );
 	padding-block-start: var( --space-2 );
 	border-block-start: var( --border-width ) solid var( --border );

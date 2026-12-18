@@ -160,6 +160,7 @@ export function createIpcConnector(): Connector {
 			checkpoints: true,
 			remoteChats: true,
 			staticSiteImport: true,
+			previewCopies: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -515,14 +516,16 @@ export function createIpcConnector(): Connector {
 			siteId,
 			existingHostname,
 			name,
-			liveSite
+			liveSite,
+			allowCopy
 		): Promise< { url: string } > {
 			const siteFolder = await resolveSiteFolder( siteId );
 			return ( await ipcApi.publishPreviewSite(
 				siteFolder,
 				existingHostname,
 				name,
-				liveSite
+				liveSite,
+				allowCopy
 			) ) as {
 				url: string;
 			};

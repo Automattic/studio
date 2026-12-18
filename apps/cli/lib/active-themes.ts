@@ -1,6 +1,11 @@
 import fs from 'fs';
 import path from 'path';
 
+export function readTablePrefix( siteFolder: string ): string {
+	const wpConfig = fs.readFileSync( path.join( siteFolder, 'wp-config.php' ), 'utf8' );
+	return /\$table_prefix\s*=\s*['"](\w+)['"]/.exec( wpConfig )?.[ 1 ] ?? 'wp_';
+}
+
 /**
  * The folder names of a site's active theme and its parent, read from the site's SQLite database
  * without starting the site. Returns null when they can't be read, so callers keep every theme.
@@ -8,8 +13,7 @@ import path from 'path';
 export async function readActiveThemes( siteFolder: string ): Promise< Set< string > | null > {
 	const dbPath = path.join( siteFolder, 'wp-content', 'database', '.ht.sqlite' );
 	try {
-		const wpConfig = fs.readFileSync( path.join( siteFolder, 'wp-config.php' ), 'utf8' );
-		const prefix = /\$table_prefix\s*=\s*['"](\w+)['"]/.exec( wpConfig )?.[ 1 ] ?? 'wp_';
+		const prefix = readTablePrefix( siteFolder );
 		const { DatabaseSync } = await import( 'node:sqlite' );
 		// Waits for a running site's write to finish rather than failing, which would keep every theme.
 		const database = new DatabaseSync( dbPath, { readOnly: true, timeout: 5000 } );

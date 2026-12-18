@@ -13,7 +13,9 @@ import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { countSitePreviews, getNextSnapshotSequence } from 'cli/lib/cli-config/snapshots';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import { findEditedDefaultThemes } from 'cli/lib/edited-default-themes';
+import { getPreviewLinks, prepareStudioPlugin } from 'cli/lib/studio-plugin';
 import { buildPreviewSite, getLivePreviewSite } from 'cli/lib/preview-sites';
+import { exportBlueprint } from 'cli/lib/blueprint-export';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig, saveSnapshotToConfig } from 'cli/lib/snapshots';
@@ -62,6 +64,39 @@ export function reportLaunchUrl( launchUrl: string | undefined, logger: Logger< 
 	}
 }
 
+// WordPress Remix's limit for a copy, which it downloads from the preview when the team approves it.
+const MAX_COPY_BYTES = 50 * 1024 * 1024;
+
+// The copy of the whole site visitors can download, carried by the preview when the user lets them. One
+// that fails to build, or is too large, is left out and the preview is still built.
+async function buildPreviewCopy(
+	siteFolder: string,
+	logger: Logger< LoggerAction >
+): Promise< ( { path: string } & AsyncDisposable ) | null > {
+	const bundlePath = path.join(
+		os.tmpdir(),
+		`studio-preview-copy-${ process.pid }-${ Date.now() }.zip`
+	);
+	const dispose = () => fs.promises.rm( bundlePath, { force: true } );
+	try {
+		await exportBlueprint( await getSiteByFolder( siteFolder ), bundlePath );
+		if ( ( await fs.promises.stat( bundlePath ) ).size > MAX_COPY_BYTES ) {
+			throw new Error( __( 'it is larger than 50 MB' ) );
+		}
+		return { path: bundlePath, [ Symbol.asyncDispose ]: dispose };
+	} catch ( error ) {
+		await dispose();
+		logger.reportWarning(
+			sprintf(
+				/* translators: %s: error message */
+				__( 'Could not add a copy of the site to this preview: %s' ),
+				error instanceof Error ? error.message : String( error )
+			)
+		);
+		return null;
+	}
+}
+
 /**
  * Builds a preview from a local site: validate, archive, then push it to a new preview (`name`) or
  * to an existing one (`siteId`). Shared by `preview create` and `preview update`.
@@ -77,6 +112,7 @@ export async function buildWpcomPreview( {
 	onArchiveBytes,
 	liveSiteSelection,
 	existingPreview,
+	allowCopy,
 }: {
 	siteId: string;
 	siteFolder: string;
@@ -88,6 +124,7 @@ export async function buildWpcomPreview( {
 	onArchiveBytes?: ( bytes: number | undefined ) => void;
 	liveSiteSelection?: string;
 	existingPreview?: import('@studio/common/types/snapshot').Snapshot;
+	allowCopy: boolean;
 } ): Promise< {
 	preview: PreviewSite;
 	versionId: string;
@@ -99,10 +136,16 @@ export async function buildWpcomPreview( {
 	const warning = await warnAboutEditedDefaultThemes( siteFolder, logger );
 
 	reportStep( LoggerAction.ARCHIVE, __( 'Creating archive…' ), 5 );
+	await using copy = allowCopy ? await buildPreviewCopy( siteFolder, logger ) : null;
+	const links = await getPreviewLinks( accessToken );
 	// The version is taken under the same lock as the archive, so it's what the preview holds.
 	const versionId = await withSiteOperation( siteFolder, 'export', async () => {
 		const version = await getSiteVersion( siteId, siteFolder );
-		await archiveSiteContent( siteFolder, archivePath, { onWpcom: true } );
+		await using plugin = await prepareStudioPlugin( siteFolder, links, copy?.path );
+		await archiveSiteContent( siteFolder, archivePath, {
+			onWpcom: true,
+			extraFiles: plugin.files,
+		} );
 		return version;
 	} );
 	const archiveBytes = fs.statSync( archivePath, { throwIfNoEntry: false } )?.size;
@@ -136,7 +179,8 @@ export async function runCommand(
 	siteFolder: string,
 	name?: string,
 	logger: Logger< LoggerAction > = new Logger< LoggerAction >(),
-	liveSiteSelection?: string
+	liveSiteSelection?: string,
+	allowCopy = false
 ): Promise< Snapshot > {
 	const archivePath = path.join(
 		os.tmpdir(),
@@ -180,6 +224,7 @@ export async function runCommand(
 		const { preview, versionId, liveSite, warning } = await buildWpcomPreview( {
 			siteId: site.id,
 			liveSiteSelection,
+			allowCopy,
 			siteFolder,
 			archivePath,
 			target: { name: snapshotName },
@@ -203,7 +248,14 @@ export async function runCommand(
 		reportLaunchUrl( preview.launchUrl, logger );
 
 		reportStep( LoggerAction.APPDATA, __( 'Saving preview site to Studio…' ), 95 );
-		snapshot = await saveSnapshotToConfig( siteFolder, preview, token.id, snapshotName, versionId );
+		snapshot = await saveSnapshotToConfig(
+			siteFolder,
+			preview,
+			token.id,
+			snapshotName,
+			versionId,
+			allowCopy
+		);
 		logger.reportSuccess( __( 'Preview site saved to Studio' ) );
 		await emitCliEvent( { event: SNAPSHOT_EVENTS.CREATED, data: { snapshotUrl: snapshot.url } } );
 		await recordPreviewCreateEvent( siteFolder, snapshot, {
@@ -280,12 +332,19 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 				.option( 'name', {
 					type: 'string',
 					description: __( 'Preview site name' ),
+				} )
+				.option( 'allow-copy', {
+					type: 'boolean',
+					default: false,
+					description: __(
+						'Let anyone with the link download a copy of the whole site, users and their emails included'
+					),
 				} );
 		},
 		handler: async ( argv ) => {
 			const logger = new Logger< LoggerAction >();
 			try {
-				await runCommand( argv.path, argv.name, logger, argv.liveSite );
+				await runCommand( argv.path, argv.name, logger, argv.liveSite, argv.allowCopy );
 			} catch ( error ) {
 				logger.reportError( error as LoggerError );
 			}

@@ -30,6 +30,7 @@ export function usePublishPreview(
 	const [ overwrite, setOverwrite ] = useState< {
 		snapshot: Snapshot;
 		unknown: boolean;
+		allowCopy?: boolean;
 	} >();
 	const preparingRef = useRef( false );
 	const activity = useSiteSyncActivity( site.id );
@@ -121,11 +122,11 @@ export function usePublishPreview(
 		!! usage.data &&
 		! usage.data.siteCreationBlocked &&
 		! limitReached;
-	const createPreview = async ( liveSite?: string ) => {
+	const createPreview = async ( liveSite?: string, allowCopy?: boolean ) => {
 		if ( ! canCreate ) return;
 		let result;
 		try {
-			result = await publish.mutateAsync( { siteId: site.id, liveSite } );
+			result = await publish.mutateAsync( { siteId: site.id, liveSite, allowCopy } );
 		} catch {
 			return;
 		}
@@ -138,16 +139,19 @@ export function usePublishPreview(
 			} );
 		}
 	};
-	const upload = async ( snapshot: Snapshot ) => {
+	const upload = async ( snapshot: Snapshot, allowCopy?: boolean ) => {
 		await publish.mutateAsync( {
 			siteId: site.id,
 			existingHostname: getSnapshotHostname( snapshot ),
+			allowCopy,
 		} );
 		void client.invalidateQueries( {
 			queryKey: previewStatusQuery( connector, snapshot ).queryKey,
 		} );
 	};
-	const updatePreview = async ( snapshot = selectedPreview ) => {
+	// `allowCopy` changes whether the preview carries a copy of the site; without it, the preview keeps
+	// its choice.
+	const updatePreview = async ( snapshot = selectedPreview, allowCopy?: boolean ) => {
 		if ( ! canUpdate || preparingRef.current || ! snapshot ) return;
 		preparingRef.current = true;
 		setPreparing( true );
@@ -160,10 +164,10 @@ export function usePublishPreview(
 				return;
 			}
 			if ( latestStatus.previewChanged !== false ) {
-				setOverwrite( { snapshot, unknown: latestStatus.previewChanged === null } );
+				setOverwrite( { snapshot, unknown: latestStatus.previewChanged === null, allowCopy } );
 				return;
 			}
-			await upload( snapshot );
+			await upload( snapshot, allowCopy );
 		} catch {
 			// The preview mutation reports the failure.
 		} finally {
@@ -182,7 +186,7 @@ export function usePublishPreview(
 		preparingRef.current = true;
 		setPreparing( true );
 		try {
-			await upload( overwrite.snapshot );
+			await upload( overwrite.snapshot, overwrite.allowCopy );
 			setOverwrite( undefined );
 		} catch {
 			// Keep the confirmation available for retry.

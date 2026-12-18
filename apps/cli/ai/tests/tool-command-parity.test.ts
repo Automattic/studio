@@ -48,6 +48,8 @@ const CONFIRMED_BY_CARD =
 const PASSWORD =
 	'A password the user types into the chat ends up in its history. The tool generates one and returns it, and the user can change it in wp-admin.';
 const NOT_YET = 'Not on the tool yet.';
+const SITE_COPY =
+	'A copy of the site holds its users and their email addresses, so the user chooses to share one in the Publish panel.';
 
 const parities: Parity[] = [
 	{
@@ -103,12 +105,12 @@ const parities: Parity[] = [
 	{
 		tool: createPreviewTool,
 		register: registerPreviewCreate,
-		leftOut: { name: NOT_YET, 'live-site': NOT_YET },
+		leftOut: { name: NOT_YET, 'live-site': NOT_YET, 'allow-copy': SITE_COPY },
 	},
 	{
 		tool: updatePreviewTool,
 		register: registerPreviewUpdate,
-		leftOut: { 'live-site': NOT_YET },
+		leftOut: { 'live-site': NOT_YET, 'allow-copy': SITE_COPY },
 	},
 	{
 		tool: listPreviewsTool,

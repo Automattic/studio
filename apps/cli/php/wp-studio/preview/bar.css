@@ -1,0 +1,116 @@
+/* Standalone preview plugin. The site's theme lives outside the shadow root. */
+:host {
+	all: initial;
+	display: block;
+	color-scheme: light dark;
+	/* Default popover colors from packages/ds/theme/tokens.css. The standalone plugin ships without the app theme. */
+	--popover: light-dark( #fff, #3a3a3a );
+	--foreground: light-dark( #383838, #ececec );
+	--border: light-dark( #e3e3e3, #4d4d4d );
+	--primary: light-dark( #161616, #f5f5f5 );
+	--primary-foreground: light-dark( #f6f6f6, #171717 );
+	--primary-hover: light-dark( #383838, #d1d1d1 );
+	--muted: light-dark( #ededed, #545454 );
+	--selected: light-dark( #e4e4e4, #616161 );
+	--ring: light-dark( #3858e9, #4563e9 );
+}
+.bar {
+	position: fixed;
+	z-index: 2147483647;
+	inset: auto 0 0;
+	width: fit-content;
+	max-width: 100%;
+	margin: auto;
+	padding: 12px 12px calc( 24px + env( safe-area-inset-bottom ) );
+	box-sizing: border-box;
+	pointer-events: none;
+	font:
+		400 13px/1.4 -apple-system,
+		BlinkMacSystemFont,
+		'Segoe UI',
+		Roboto,
+		sans-serif;
+	color: var( --foreground );
+}
+.panel,
+.notice,
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.panel {
+	pointer-events: auto;
+	flex-wrap: wrap;
+	justify-content: center;
+	column-gap: 24px;
+	padding: 12px 12px 12px 18px;
+	border: 1px solid var( --border );
+	border-radius: 12px;
+	background: var( --popover );
+	box-shadow: 0 4px 16px rgba( 0, 0, 0, 0.25 );
+}
+svg {
+	flex: none;
+	width: 26px;
+	height: 26px;
+	border-radius: 24%;
+	background: var( --primary );
+	color: var( --primary-foreground );
+}
+.actions {
+	gap: 8px;
+	flex-wrap: wrap;
+	justify-content: center;
+}
+.icon {
+	display: flex;
+	border-radius: 24%;
+}
+.icon:hover svg {
+	background: var( --primary-hover );
+}
+:where( .actions ) a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 32px;
+	padding: 6px 12px;
+	box-sizing: border-box;
+	border-radius: 8px;
+	font-weight: 450;
+	text-decoration: none;
+	text-align: center;
+	background: var( --muted );
+	color: inherit;
+}
+:where( .actions ) a:hover {
+	background: var( --selected );
+}
+.launch {
+	background: var( --primary );
+	color: var( --primary-foreground );
+}
+.launch:hover {
+	background: var( --primary-hover );
+}
+a:focus-visible {
+	outline: 2px solid var( --ring );
+	outline-offset: 3px;
+}
+@media ( max-width: 540px ) {
+	.bar {
+		padding-bottom: calc( 12px + env( safe-area-inset-bottom ) );
+	}
+	.panel {
+		padding: 12px;
+	}
+	.actions {
+		width: 100%;
+	}
+	.actions a {
+		flex: 1 1 115px;
+		min-height: 40px;
+		padding-inline: 6px;
+	}
+}

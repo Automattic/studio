@@ -142,6 +142,11 @@ export function getBundledSendmailScriptPath(): string {
 	return path.join( getBundledPhpPath(), 'sendmail.php' );
 }
 
+// WordPress Studio's own plugin, which previews carry, see `lib/studio-plugin.ts`.
+export function getBundledStudioPluginPath(): string {
+	return path.join( getBundledPhpPath(), 'wp-studio' );
+}
+
 // PHP driver that runs a Simply Static export from WP-CLI, see `lib/static-export.ts`.
 export function getBundledStaticExportScriptPath(): string {
 	return path.join( getBundledPhpPath(), 'static-export.php' );

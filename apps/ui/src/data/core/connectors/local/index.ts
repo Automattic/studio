@@ -248,6 +248,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		checkpoints: true,
 		remoteChats: true,
 		staticSiteImport: true,
+		previewCopies: true,
 	};
 
 	return {

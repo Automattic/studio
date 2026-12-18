@@ -24,6 +24,8 @@ export const snapshotSchema = z.object( {
 	// The paid WordPress.com site this preview shows changes to, as WordPress.com last reported it.
 	// WordPress.com checks the link when it reads it, so a lapsed plan or lost access drops it.
 	liveSiteId: z.number().optional(),
+	// Whether the preview carries a copy of the whole site that anyone with its link can download.
+	allowCopy: z.boolean().optional(),
 } );
 
 export type Snapshot = z.infer< typeof snapshotSchema >;

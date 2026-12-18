@@ -61,6 +61,7 @@ import { SpacefastConnectDialog } from '@/features/account';
 import { PreviewManagementDialog, type PreviewManagementAction } from '@/features/sharing';
 import { clearPublishSetupError, retryPublishSetup, usePublishSetupError } from '@/features/sync';
 import { DestinationActionsMenu } from './destination-actions-menu';
+import { PreviewCopyOption } from './preview-copy-option';
 import { DestinationChooser } from './destination-chooser';
 import { DestinationRow } from './destination-row';
 import { DisconnectSiteDialog } from './disconnect-site-dialog';
@@ -252,6 +253,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const push = usePushSite();
 	const [ publishProvider, setPublishProvider ] = useState< SitesProviderId >();
 	const [ publicPreviewKey, setPublicPreviewKey ] = useState< string >();
+	const [ allowPreviewCopy, setAllowPreviewCopy ] = useState( false );
 	const defaultProvider = preferences?.defaultHostingProvider;
 	const emptyDestination =
 		( publishProvider && targets.providers.includes( publishProvider )
@@ -564,6 +566,12 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			: !! publicDescriptor.previews );
 	const previewAccessKey = selected?.key ?? emptyDestination;
 	const previewPublicSelected = showPreviewAccess && publicPreviewKey === previewAccessKey;
+	const showPreviewCopy =
+		! selected &&
+		!! publicDescriptor.previews &&
+		! previewPublicSelected &&
+		connectedProviders.includes( publicDestination ) &&
+		connector.capabilities.previewCopies === true;
 	const openingCheckout = ! remote && preparing === 'checkout';
 	const openingDescription = sprintf(
 		/* translators: %s: hosting provider name. */
@@ -623,7 +631,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		activePreviewCreation.current = beforeCreation;
 		setPreviewsBeforeCreation( beforeCreation );
 		void preview
-			.createPreview( liveSite )
+			.createPreview( liveSite, ( showPreviewCopy && allowPreviewCopy ) || undefined )
 			.then( async ( hostname ) => {
 				if ( activePreviewCreation.current !== beforeCreation ) return;
 				if ( ! hostname ) return;
@@ -1140,6 +1148,14 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 									canPullPreview && ! showPreviewPull ? () => openPreviewPull( true ) : undefined
 								}
 								onDeletePreview={ deletePreview }
+								onAllowCopyChange={
+									connector.capabilities.previewCopies && snapshot
+										? ( next ) => {
+												transferOrigin.current = 'update';
+												void preview.updatePreview( snapshot, next );
+										  }
+										: undefined
+								}
 								onDisconnect={ () => {
 									close();
 									setRemoveTarget( { target: selected, hostname } );
@@ -1165,6 +1181,13 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 							setPublicPreviewKey( next ? previewAccessKey : undefined );
 							setFailure( undefined );
 						} }
+					/>
+				) }
+				{ showPreviewCopy && (
+					<PreviewCopyOption
+						checked={ allowPreviewCopy }
+						disabled={ disabled || creatingPreview }
+						onCheckedChange={ setAllowPreviewCopy }
 					/>
 				) }
 				{ remote && (

@@ -364,6 +364,28 @@ it( 'reuses an existing preview without uploading', async () => {
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 } );
 
+it( 'lets visitors copy the site only when the user ticks the box', async () => {
+	const connector = setup();
+	const actions = userEvent.setup();
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	const copy = await screen.findByRole( 'checkbox', { name: 'Let visitors copy this site' } );
+	expect( copy ).not.toBeChecked();
+	expect( copy ).toHaveAccessibleDescription(
+		'Anyone with the link can download the whole site: content, plugins, settings, users and their emails.'
+	);
+	await actions.click( copy );
+	await actions.click( screen.getByRole( 'button', { name: 'Create preview' } ) );
+	await waitFor( () =>
+		expect( connector.publishPreviewSite ).toHaveBeenCalledExactlyOnceWith(
+			connector.state.sites[ 0 ].id,
+			undefined,
+			undefined,
+			undefined,
+			true
+		)
+	);
+} );
+
 it( 'retries failed creation only when Create preview is clicked', async () => {
 	const connector = setup( {
 		publishPreviewSite: async () => {

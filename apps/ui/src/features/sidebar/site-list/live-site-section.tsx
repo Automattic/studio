@@ -20,6 +20,7 @@ import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environ
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useOpenSite } from '@/data/use-open-site';
 import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
@@ -74,9 +75,9 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 		setMenuOpen( open ? menu : null );
 	};
 	const environment = getEnvironmentLabel( site.liveRemote?.site );
-	// A site that isn't launched yet shows how long WordPress.com keeps it.
+	const locale = useUserLocale();
 	const preview = site.liveRemote?.site.preview;
-	const expiry = preview && describePreviewExpiry( preview );
+	const expiry = preview && describePreviewExpiry( preview, { format: 'date', locale } );
 	const note = expiry ?? environment;
 	const sectionRef = useRef< HTMLLIElement >( null );
 	const { draft } = useSiteChatDraft( site.id );

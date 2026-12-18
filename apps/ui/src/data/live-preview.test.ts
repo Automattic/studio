@@ -6,19 +6,31 @@ describe( 'describePreviewExpiry', () => {
 	const day = 24 * 60 * 60 * 1000;
 
 	it( 'counts the days WordPress.com still keeps the site', () => {
-		expect( describePreviewExpiry( { expired: false, expiresAt: now + 29.5 * day }, now ) ).toBe(
-			'Expires in 29 days'
-		);
-		expect( describePreviewExpiry( { expired: false, expiresAt: now + day }, now ) ).toBe(
+		expect(
+			describePreviewExpiry( { expired: false, expiresAt: now + 29.5 * day }, { now } )
+		).toBe( 'Expires in 29 days' );
+		expect( describePreviewExpiry( { expired: false, expiresAt: now + day }, { now } ) ).toBe(
 			'Expires in 1 day'
 		);
-		expect( describePreviewExpiry( { expired: false, expiresAt: now + 3600 }, now ) ).toBe(
+		expect( describePreviewExpiry( { expired: false, expiresAt: now + 3600 }, { now } ) ).toBe(
 			'Expires today'
 		);
 	} );
 
+	it( 'shows the local calendar date for sidebar previews with a known expiry', () => {
+		const options = { format: 'date', locale: 'en', now } as const;
+		const expiresAt = new Date( 2026, 11, 17, 0, 30 ).getTime();
+		expect( describePreviewExpiry( { expired: false, expiresAt }, options ) ).toBe(
+			'Expires Dec 17'
+		);
+		expect( describePreviewExpiry( { expired: false }, options ) ).toBeUndefined();
+		expect( describePreviewExpiry( { expired: false, expiresAt: now }, options ) ).toBe(
+			'Expired'
+		);
+	} );
+
 	it( 'says when the site expired', () => {
-		expect( describePreviewExpiry( { expired: true, expiresAt: now - day }, now ) ).toBe(
+		expect( describePreviewExpiry( { expired: true, expiresAt: now - day }, { now } ) ).toBe(
 			'Expired'
 		);
 	} );

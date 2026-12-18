@@ -51,6 +51,7 @@ import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
 import { getSiteDisplayName } from '@/data/site-display-name';
+import { PreviewSiteSummary } from '@/features/site-delivery';
 import { getSessionTitle } from '@/features/chats';
 import {
 	getSiteUrl,
@@ -109,21 +110,25 @@ function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
 		);
 	}
 
+	if ( remote.site.preview ) {
+		return <PreviewSiteSummary site={ site } />;
+	}
+
 	const provider =
 		'isPressable' in remote.site && remote.site.isPressable
 			? _x( 'Pressable', 'hosting provider name' )
 			: getProvider( remote.provider ).label;
+	const hostname = siteAddress( getSiteUrl( site ) );
+	const description = sprintf(
+		/* translators: 1: site environment, 2: hosting provider. */
+		__( '%1$s · %2$s' ),
+		getEnvironmentLabel( remote.site ) ?? __( 'Live' ),
+		provider
+	);
 	return (
 		<div className={ styles.previewDetails }>
-			<div>{ siteAddress( getSiteUrl( site ) ) }</div>
-			<div className={ styles.previewMeta }>
-				{ sprintf(
-					/* translators: 1: site environment, 2: hosting provider. */
-					__( '%1$s · %2$s' ),
-					getEnvironmentLabel( remote.site ) ?? __( 'Live' ),
-					provider
-				) }
-			</div>
+			<div>{ hostname }</div>
+			<div className={ styles.previewMeta }>{ description }</div>
 		</div>
 	);
 }

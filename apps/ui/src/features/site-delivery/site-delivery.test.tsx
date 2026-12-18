@@ -1616,7 +1616,7 @@ it( 'updates an up-to-date preview from the primary button and copies its link f
 		)
 	).toBeVisible();
 	await actions.click( screen.getByRole( 'button', { name: 'Expires' } ) );
-	await actions.click( within( expiration ).getByRole( 'button', { name: 'Learn more' } ) );
+	await actions.click( within( expiration ).getByRole( 'link', { name: 'Learn more' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 		'https://wordpress.studio/docs/preview-sites/#preview-expiration'
 	);

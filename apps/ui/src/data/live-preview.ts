@@ -3,16 +3,34 @@ import type { AccountSite } from '@studio/common/lib/remote-sites';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export function isPreviewExpired(
+	preview: NonNullable< AccountSite[ 'preview' ] >,
+	now = Date.now()
+) {
+	return preview.expired || ( preview.expiresAt !== undefined && preview.expiresAt <= now );
+}
+
 // When WordPress.com stops keeping a site that isn't launched yet, in words.
 export function describePreviewExpiry(
 	preview: NonNullable< AccountSite[ 'preview' ] >,
-	now = Date.now()
+	{
+		now = Date.now(),
+		format = 'relative',
+		locale,
+	}: { now?: number; format?: 'relative' | 'date'; locale?: string } = {}
 ): string | undefined {
-	if ( preview.expired || ( preview.expiresAt !== undefined && preview.expiresAt <= now ) ) {
+	if ( isPreviewExpired( preview, now ) ) {
 		return __( 'Expired' );
 	}
 	if ( preview.expiresAt === undefined ) {
 		return undefined;
+	}
+	if ( format === 'date' ) {
+		return sprintf(
+			/* translators: %s: the date a preview site expires */
+			__( 'Expires %s' ),
+			new Date( preview.expiresAt ).toLocaleDateString( locale, { month: 'short', day: 'numeric' } )
+		);
 	}
 	const days = Math.floor( ( preview.expiresAt - now ) / DAY_MS );
 	return days < 1

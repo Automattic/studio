@@ -14,6 +14,7 @@ import {
 	createPromptPreview,
 	openPreviewChat,
 	readPreviewRequest,
+	redirectLegacyNewSiteLink,
 	rememberPreviewRequest,
 	type PreviewRequest,
 } from '@/app/live-prompt';
@@ -38,6 +39,7 @@ import { hasLiveSession, PreviewCreationRefused, startSignIn } from '@studio/liv
 declare const __STUDIO_LIVE_ASSETS__: Parameters< typeof createLiveConnector >[ 0 ][ 'assets' ];
 
 setupBrowserErrorReporting( 'web' );
+redirectLegacyNewSiteLink();
 
 const connector = createLiveConnector( { assets: __STUDIO_LIVE_ASSETS__ } );
 const isHome = location.pathname === '/';

@@ -100,7 +100,7 @@ describe( 'useCreateSite', () => {
 		connector.createSite
 			.mockRejectedValueOnce( new Error( 'Folder is not empty' ) )
 			.mockRejectedValueOnce( new Error( 'Permission denied' ) )
-			.mockResolvedValueOnce( makeSite( { name: 'Bakery' } ) );
+			.mockResolvedValueOnce( makeSite( { name: 'Bakery', path: '/sites/bakery' } ) );
 		const { result } = renderHook( () => useCreateSite(), { wrapper: providers( connector ) } );
 		const params = { name: 'Bakery', path: '/sites/bakery' };
 		await expect( result.current.mutateAsync( params ) ).rejects.toThrow();

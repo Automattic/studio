@@ -11,7 +11,6 @@ import {
 	Spinner,
 } from '@studio/ds';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -27,8 +26,7 @@ import styles from './style.module.css';
 export function NewLiveSitePanel() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
-	const navigate = useNavigate();
-	const { formActions, isDialogOpen, placeNewSite, setProgress, source } = useAddSite();
+	const { formActions, finishCreation, placeNewSite, setProgress, source } = useAddSite();
 	const blueprint = source.type === 'blueprint' ? source.blueprint : undefined;
 	const formId = useId();
 	const nameId = useId();
@@ -47,7 +45,7 @@ export function NewLiveSitePanel() {
 			),
 		onSuccess: ( siteId ) => {
 			void placeNewSite( siteId );
-			if ( isDialogOpen() ) void navigate( { to: '/sites/$siteId/new', params: { siteId } } );
+			void finishCreation( { id: siteId, name: name.trim() } );
 		},
 		onSettled: () => queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } ),
 	} );

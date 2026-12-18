@@ -3,6 +3,15 @@ import {
 	formatAiAccessRequiredHeadline,
 	STUDIO_CODE_DOCS_URL,
 } from '@studio/common/lib/studio-assistant-quota';
+import {
+	ClockAlertIcon,
+	CloudIcon,
+	LockIcon,
+	ModelsIcon,
+	ProvidersIcon,
+	UsageGaugeIcon,
+} from '@studio/ds/icons';
+import { CreditCardIcon, MailIcon, WifiOffIcon } from 'lucide-react';
 import type { ProviderId } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
@@ -36,6 +45,7 @@ export function useComposerNotice(
 	if ( reason === 'offline' || reason === 'quota-offline' ) {
 		return {
 			message: __( 'You are offline. Reconnect to send a message.' ),
+			icon: WifiOffIcon,
 			tourReason: 'offline',
 			tourTitle: __( 'You’re offline' ),
 			tourDescription: __( 'Reconnect to send your first prompt.' ),
@@ -43,10 +53,10 @@ export function useComposerNotice(
 		};
 	}
 	if ( site?.liveRemote?.site.preview?.expired ) {
-		return { message: __( 'This site expired. Its chats stay readable.' ) };
+		return { icon: ClockAlertIcon, message: __( 'This site expired. Its chats stay readable.' ) };
 	}
 	if ( hosting.progress ) {
-		return { message: hosting.progress, dialog: hosting.dialog };
+		return { icon: CloudIcon, message: hosting.progress, dialog: hosting.dialog };
 	}
 	if ( site?.liveIssue ) {
 		const { link } = hosting;
@@ -61,6 +71,7 @@ export function useComposerNotice(
 		}
 		if ( hosting.canActivate || hosting.checking || hosting.confirming ) {
 			return {
+				icon: CloudIcon,
 				message: site.liveIssue.message,
 				action: { label: __( 'Activate' ), onClick: () => void hosting.start() },
 				dialog: hosting.dialog,
@@ -68,6 +79,7 @@ export function useComposerNotice(
 		}
 		const issueLink = site.liveIssue.link;
 		return {
+			icon: CloudIcon,
 			message: site.liveIssue.message,
 			action: {
 				label: issueLink.title,
@@ -78,6 +90,7 @@ export function useComposerNotice(
 	if ( reason === 'settings-error' ) {
 		return {
 			message: __( 'Couldn’t load your AI provider.' ),
+			icon: ProvidersIcon,
 			tourReason: 'provider_error',
 			tourTitle: __( 'Couldn’t reach your provider' ),
 			tourDescription: __( 'Try again. If it keeps failing, check your provider settings.' ),
@@ -91,6 +104,7 @@ export function useComposerNotice(
 	};
 	if ( reason === 'signed-out' ) {
 		return {
+			icon: ProvidersIcon,
 			tourReason: 'connect',
 			tourTitle: __( 'Get ready to chat' ),
 			tourDescription: __(
@@ -103,6 +117,7 @@ export function useComposerNotice(
 	if ( reason === 'quota-error' ) {
 		return {
 			message: __( 'AI usage is currently unavailable.' ),
+			icon: UsageGaugeIcon,
 			tourReason: 'quota_error',
 			tourTitle: __( 'AI is unavailable right now' ),
 			tourDescription: __( 'Give it a moment, then try again.' ),
@@ -115,6 +130,7 @@ export function useComposerNotice(
 	if ( reason === 'blocked' ) {
 		return {
 			message: __( 'Connect a different provider to continue this chat.' ),
+			icon: ProvidersIcon,
 			tourReason: 'provider_blocked',
 			tourTitle: __( 'Switch providers' ),
 			tourDescription: __(
@@ -126,6 +142,7 @@ export function useComposerNotice(
 	if ( reason === 'not-enabled' ) {
 		return {
 			message: formatAiAccessRequiredHeadline( quota ),
+			icon: LockIcon,
 			tourReason: 'beta_access',
 			tourTitle: __( 'WordPress.com AI access' ),
 			action: {
@@ -137,6 +154,7 @@ export function useComposerNotice(
 	if ( reason === 'email-unverified' ) {
 		return {
 			message: __( 'Verify your email to use WordPress.com AI.' ),
+			icon: MailIcon,
 			tourReason: 'verify_email',
 			tourTitle: __( 'Verify your email' ),
 			tourDescription: __(
@@ -148,6 +166,7 @@ export function useComposerNotice(
 	if ( reason === 'payment-required' ) {
 		return {
 			message: __( 'Add a payment method to use WordPress.com AI.' ),
+			icon: CreditCardIcon,
 			tourReason: 'payment_method',
 			tourTitle: __( 'Add a payment method' ),
 			tourDescription: __(
@@ -162,6 +181,7 @@ export function useComposerNotice(
 	if ( reason === 'no-usable-model' ) {
 		return {
 			message: __( 'The models you turned on need credits.' ),
+			icon: ModelsIcon,
 			tourReason: 'credits',
 			tourTitle: __( 'Your models need credits' ),
 			tourDescription: __( 'Add AI credits, or turn on another model in Settings.' ),

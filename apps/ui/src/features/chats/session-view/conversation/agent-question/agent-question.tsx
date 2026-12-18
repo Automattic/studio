@@ -17,6 +17,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 
 import { useState, type ReactNode, type Ref } from 'react';
+import { InlineMarkdown } from '@/features/chats/markdown';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import { getImageFilename, SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
 import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
@@ -58,12 +59,26 @@ export function AgentQuestion( {
 	ref?: Ref< HTMLFieldSetElement >;
 	tabIndex?: number;
 } & Joined ) {
+	const [ viewing, setViewing ] = useState< number | null >( null );
 	const answered =
 		!! pickedLabel &&
 		pickedLabel !== STOPPED_WITHOUT_ANSWER &&
 		pickedLabel !== SKIPPED_QUESTION &&
 		! isInteractive;
 	const inactive = ! isInteractive && ! answered && ! showUnansweredOptions;
+
+	if ( inactive && answeredInChat ) {
+		return (
+			<div
+				className={ bubbleStyles.text }
+				data-message-id={ entryId }
+				{ ...joinedAttributes( joined ) }
+			>
+				<InlineMarkdown>{ question }</InlineMarkdown>
+			</div>
+		);
+	}
+
 	const exactAnswer = options.find( ( option ) => option.label === pickedLabel );
 	const selectedOptions = exactAnswer
 		? [ exactAnswer ]
@@ -81,7 +96,6 @@ export function AgentQuestion( {
 	const viewable = options.filter( ( option ) => option.image );
 	const hasImages = viewable.length > 0;
 	const hasTypedAnswer = answered && ! displayedSelection.length;
-	const [ viewing, setViewing ] = useState< number | null >( null );
 	const choose = ( label: string ) => {
 		if ( label === ownFreeFormLabel ) {
 			onSelectionChange?.( [] );
@@ -96,12 +110,16 @@ export function AgentQuestion( {
 			);
 		}
 	};
-	const letter = ( index: number ) => String.fromCharCode( 65 + index );
+	const shortcut = ( index: number ) => {
+		const letter = String.fromCharCode( 65 + index );
+		return index < 9 && ! hasImages ? [ String( index + 1 ), letter ] : letter;
+	};
 
 	return (
 		<div
 			className={ clsx(
 				bubbleStyles.filled,
+				styles.questionBubble,
 				hasImages && ! inactive && ! hasTypedAnswer && styles.questionWithImages
 			) }
 			data-message-id={ entryId }
@@ -117,14 +135,12 @@ export function AgentQuestion( {
 				disabled={ inactive }
 				className={ styles.questionnaire }
 			>
-				<QuestionnaireTitle>{ question }</QuestionnaireTitle>
+				<QuestionnaireTitle>
+					<InlineMarkdown>{ question }</InlineMarkdown>
+				</QuestionnaireTitle>
 				{ inactive ? (
 					<QuestionnaireDescription>
-						{ answeredInChat
-							? __( 'Answered in the chat' )
-							: pickedLabel === SKIPPED_QUESTION
-							? __( 'Skipped' )
-							: __( 'Not answered' ) }
+						{ pickedLabel === SKIPPED_QUESTION ? __( 'Skipped' ) : __( 'Not answered' ) }
 					</QuestionnaireDescription>
 				) : hasTypedAnswer ? (
 					<QuestionnaireAnswer>{ pickedLabel }</QuestionnaireAnswer>
@@ -146,10 +162,9 @@ export function AgentQuestion( {
 									<QuestionnaireChoice
 										key={ index }
 										label={ option.label }
-										shortcut={ letter( index ) }
+										shortcut={ isInteractive ? shortcut( index ) : undefined }
 										disabled={ ! isInteractive }
 										checked={ checked }
-										variant={ answered && ! checked ? 'muted-ghost' : undefined }
 										wide={ hasImages && ! option.image }
 										media={ option.image ? <QuestionOptionImage path={ option.image } /> : null }
 										action={

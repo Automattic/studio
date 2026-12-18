@@ -17,6 +17,23 @@ function multiSelectEntry( question: string, options: string[] ) {
 }
 
 describe( 'Conversation Ask User questions', () => {
+	it( 'keeps links in the question and sends the original question when answering', () => {
+		const question = 'Should I open [the site](https://example.org) now?';
+		const onAnswer = vi.fn();
+		renderInteractiveConversation(
+			loadedSession( [ agentQuestionEntry( question, [ 'Yes', 'No' ] ) ] ),
+			[ question ],
+			onAnswer
+		);
+		const group = screen.getByRole( 'group', { name: 'Should I open the site now?' } );
+		expect( within( group ).getByRole( 'link', { name: 'the site' } ) ).toHaveAttribute(
+			'href',
+			'https://example.org'
+		);
+		fireEvent.click( within( group ).getByRole( 'radio', { name: 'Yes' } ) );
+		expect( onAnswer ).toHaveBeenCalledWith( question, 'Yes' );
+	} );
+
 	describe( 'live batches', () => {
 		let scrollBy: MockInstance< typeof window.scrollBy >;
 

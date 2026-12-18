@@ -19,12 +19,12 @@ import {
 } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
+import { Button, VisuallyHidden } from '@studio/ds';
 import { replaceEqualDeep } from '@tanstack/react-query';
-import { Button } from '@studio/ds';
 import { WordPressIcon } from '@studio/ds/icons';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { UserRoundIcon } from 'lucide-react';
-import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -35,7 +35,11 @@ import { ConfirmationCard } from '@/features/chats/session-view/conversation/con
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
-import { ToolUseRow, TurnActivityLine } from '@/features/chats/session-view/conversation/trace';
+import {
+	hasStandaloneStatus,
+	ToolUseRow,
+	TurnActivityLine,
+} from '@/features/chats/session-view/conversation/trace';
 import {
 	appendStreamingReply,
 	entriesToTranscriptItems,
@@ -48,6 +52,9 @@ import styles from './style.module.css';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
+
+// Three 28px actions and their gap fit beside an 81.66% bubble at this width.
+const INLINE_ACTIONS_MIN_WIDTH = 504;
 
 type MessageReply = ( entryId: string, text: string ) => void;
 const ChatArtifact = memo( function ChatArtifact( {
@@ -179,6 +186,56 @@ function getLastMessageKey( items: TranscriptItem[] ) {
 	}
 }
 
+const CHAT_BREAK_MS = 15 * 60_000;
+
+function useToday() {
+	const [ today, setToday ] = useState( () => new Date() );
+	useEffect( () => {
+		const midnight = new Date( today );
+		midnight.setHours( 24, 0, 0, 0 );
+		const timer = window.setTimeout(
+			() => setToday( new Date() ),
+			midnight.getTime() - Date.now()
+		);
+		return () => window.clearTimeout( timer );
+	}, [ today ] );
+	return today;
+}
+
+const ChatTimestamp = memo( function ChatTimestamp( {
+	timestamp,
+	today,
+	locale,
+}: {
+	timestamp: number;
+	today: Date;
+	locale?: string;
+} ) {
+	const date = new Date( timestamp );
+	const yesterday = new Date( today );
+	yesterday.setDate( today.getDate() - 1 );
+	const day =
+		date.toDateString() === today.toDateString()
+			? __( 'Today' )
+			: date.toDateString() === yesterday.toDateString()
+			? __( 'Yesterday' )
+			: date.toLocaleDateString( locale, {
+					month: 'short',
+					day: 'numeric',
+					year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+			  } );
+	return (
+		<time className={ styles.divider } dateTime={ date.toISOString() }>
+			{ /* translators: %1$s: day or date, %2$s: local time. */ }
+			{ sprintf(
+				__( '%1$s %2$s' ),
+				day,
+				date.toLocaleTimeString( locale, { timeStyle: 'short' } )
+			) }
+		</time>
+	);
+} );
+
 export const Conversation = memo( function Conversation( {
 	data,
 	isRunning,
@@ -233,14 +290,23 @@ export const Conversation = memo( function Conversation( {
 	) => void;
 	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
+	const [ compactActions, setCompactActions ] = useState( false );
+	const measureConversation = useCallback( ( node: HTMLDivElement | null ) => {
+		if ( ! node ) return;
+		const measure = () => {
+			const width = node.clientWidth;
+			if ( width ) setCompactActions( width < INLINE_ACTIONS_MIN_WIDTH );
+		};
+		measure();
+		const observer = new ResizeObserver( measure );
+		observer.observe( node );
+		return () => observer.disconnect();
+	}, [] );
 	const entries = data.entries;
 	const { items, baseEntries } = useTranscriptItems( entries, isRunning, startedAt );
 	const submitted = sendingPrompt ? getSubmittedInputIds( entries ) : undefined;
+	const today = useToday();
 	const locale = useUserLocale();
-	const timeFormat = useMemo(
-		() => new Intl.DateTimeFormat( locale, { timeStyle: 'short' } ),
-		[ locale ]
-	);
 	const showSendingPrompt = sendingPrompt && ! submitted?.has( sendingPrompt.id );
 	const questionReplies = useMemo( () => {
 		const answers = new Map< string, string >();
@@ -258,12 +324,6 @@ export const Conversation = memo( function Conversation( {
 	}, [ baseEntries, data.summary.id, queuedPrompts ] );
 	const progressMessage = getProgressMessage( entries );
 	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
-	let lastAgentIndex = items.length - 1;
-	while ( lastAgentIndex >= 0 && getSender( items[ lastAgentIndex ] ) !== 'assistant' ) {
-		lastAgentIndex--;
-	}
-	const lastAgentItem = items[ lastAgentIndex ];
-	const visibleActionsKey = getFinalReplyKey( lastAgentItem );
 
 	const renderItems = useCallback(
 		function renderRows(
@@ -290,11 +350,10 @@ export const Conversation = memo( function Conversation( {
 					case 'user-text':
 						return (
 							<UserTurn
-								timestamp={ item.timestamp }
-								timeFormat={ timeFormat }
 								onOpenChat={ onOpenChat }
 								entryId={ item.entryId }
 								showActions={ true }
+								compactActions={ compactActions }
 								reply={ item.reply }
 								onOpenReply={ onOpenReply }
 								onReply={ onReply }
@@ -310,11 +369,9 @@ export const Conversation = memo( function Conversation( {
 						return (
 							<AssistantText
 								key={ item.key }
-								timestamp={ item.timestamp }
-								timeFormat={ timeFormat }
-								actionsVisible={ item.key === visibleActionsKey }
 								checkpoint={ isRunning ? undefined : item.checkpoint }
 								showActions={ true }
+								compactActions={ compactActions }
 								entryId={ item.entryId }
 								onBranch={
 									item.key === lastMessageKey &&
@@ -409,6 +466,7 @@ export const Conversation = memo( function Conversation( {
 		[
 			baseEntries,
 			branchTitle,
+			compactActions,
 			freeFormQuestion,
 			isRunning,
 			onAnswerQuestion,
@@ -426,33 +484,57 @@ export const Conversation = memo( function Conversation( {
 			questionReplies,
 			revealMessage,
 			shownQuestion,
-			timeFormat,
-			visibleActionsKey,
 		]
 	);
 	const groups: Array< {
 		sender: ReturnType< typeof getSender >;
 		items: TranscriptItem[];
+		separatorAt?: number;
 	} > = [];
+	let lastActivity: number | undefined;
 	for ( const item of items ) {
 		const sender = getSender( item );
 		const previous = groups[ groups.length - 1 ];
-		if ( previous?.sender === sender ) {
+		let separatorAt: number | undefined;
+		if ( item.kind === 'activity' ) {
+			// Measure idle time from the end of a run, even if it took a long time.
+			lastActivity = item.endedAt ?? lastActivity;
+			if ( ! item.items.length && ! hasStandaloneStatus( item.status ) ) continue;
+		} else if (
+			( item.kind === 'user-text' || item.kind === 'assistant-text' ) &&
+			item.timestamp != null
+		) {
+			const { timestamp } = item;
+			if (
+				item.kind === 'user-text' &&
+				previous &&
+				lastActivity !== undefined &&
+				timestamp - lastActivity >= CHAT_BREAK_MS
+			) {
+				separatorAt = timestamp;
+			}
+			lastActivity = timestamp;
+		}
+		if ( previous?.sender === sender && separatorAt === undefined ) {
 			previous.items.push( item );
 		} else {
-			groups.push( { sender, items: [ item ] } );
+			groups.push( { sender, items: [ item ], separatorAt } );
 		}
 	}
 	return (
-		<div className={ styles.root } data-session-id={ data.summary.id }>
+		<div ref={ measureConversation } className={ styles.root } data-session-id={ data.summary.id }>
 			{ groups.map( ( group ) => (
-				<div
-					key={ group.items[ 0 ].key }
-					className={ group.sender === 'marker' ? styles.divider : styles.speakerGroup }
-					data-speaker={ group.sender }
-				>
-					{ renderItems( group.items, getLastMessageKey( group.items ) ) }
-				</div>
+				<Fragment key={ group.items[ 0 ].key }>
+					{ group.separatorAt !== undefined && (
+						<ChatTimestamp timestamp={ group.separatorAt } today={ today } locale={ locale } />
+					) }
+					<div
+						className={ group.sender === 'marker' ? styles.divider : styles.speakerGroup }
+						data-speaker={ group.sender }
+					>
+						{ renderItems( group.items, getLastMessageKey( group.items ) ) }
+					</div>
+				</Fragment>
 			) ) }
 			{ showSendingPrompt ? (
 				<SendingPrompt
@@ -505,9 +587,7 @@ export function SendingPrompt( {
 				reply={ sendingPrompt.reply }
 				onOpenReply={ onOpenReply }
 			/>
-			<span className={ styles.sendingStatus } role="status">
-				{ __( 'Sending…' ) }
-			</span>
+			<VisuallyHidden role="status">{ __( 'Sending…' ) }</VisuallyHidden>
 		</div>
 	);
 }

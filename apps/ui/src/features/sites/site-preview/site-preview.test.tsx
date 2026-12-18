@@ -717,6 +717,52 @@ describe( 'site preview controls', () => {
 		expect( localStorage.getItem( 'studio-preview-recent-locations:wpcom:456' ) ).toBeNull();
 	} );
 
+	it( 'only adds WordPress.com preview parameters to the embedded front end', async () => {
+		const liveUrl = 'https://example.wpcomstaging.com';
+		const site = makeSite( {
+			id: 'wpcom:456',
+			name: 'Bakery',
+			liveRemote: {
+				provider: 'wpcom',
+				site: {
+					id: 456,
+					localSiteId: '',
+					lastPullTimestamp: null,
+					lastPushTimestamp: null,
+					name: 'Bakery',
+					url: liveUrl,
+					isStaging: false,
+					isPressable: false,
+					syncSupport: 'syncable',
+					preview: { expired: false, shareUrl: liveUrl + '/?share=abc' },
+				},
+			},
+		} );
+		const connector = createFakeConnector();
+		const { user, update } = await renderPreview(
+			'browser',
+			{ liveUrl, site, path: '/about/' },
+			connector
+		);
+		expect( await screen.findByTitle( site.name ) ).toHaveAttribute(
+			'src',
+			liveUrl + '/about/?iframe=true&preview=true&share=abc&hide_claim=1'
+		);
+		finishLoading( 'browser' );
+		expect( address() ).toHaveValue( liveUrl + '/about/' );
+		await user.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( liveUrl + '/about/' );
+
+		for ( const url of [
+			liveUrl + '/wp-admin/',
+			liveUrl + '/wp-login.php',
+			'https://other.example/',
+		] ) {
+			update( { path: url } );
+			await waitFor( () => expect( screen.getByTitle( site.name ) ).toHaveAttribute( 'src', url ) );
+		}
+	} );
+
 	it( 'shows a framed live site as visitors see it, then again signed in', async () => {
 		const liveUrl = 'https://example.wordpress.com';
 		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );

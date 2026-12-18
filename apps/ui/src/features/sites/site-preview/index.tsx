@@ -4,7 +4,7 @@ import { VisuallyHidden } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
-import { withShareCode } from '@/data/live-preview';
+import { getWpcomFrameUrl } from '@/data/live-preview';
 import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
 import { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
 import { useSiteDesign } from '@/data/queries/use-site-design';
@@ -608,7 +608,14 @@ function SitePreviewContent( {
 								);
 							}
 							const frameKey = getFrameKey( siteUrl, surface );
-							const frameSrc = resolvePreviewUrl( siteUrl, surface.requestedPath, live );
+							const requestedUrl = resolvePreviewUrl( siteUrl, surface.requestedPath, live );
+							const frameSrc =
+								site.liveRemote?.provider === 'wpcom' &&
+								getPathFromPreviewUrl( requestedUrl, siteUrl ) &&
+								getPreviewRealm( requestedUrl ) === 'frontend' &&
+								! isWordPressAuthPath( requestedUrl )
+									? getWpcomFrameUrl( requestedUrl, site.liveRemote.site.preview?.shareUrl )
+									: requestedUrl;
 							const inspectorProps = {
 								annotations: key === 'site' && ! inactive ? annotations : undefined,
 								onInspectorReady: ( inspectorReady: boolean ) => {
@@ -674,7 +681,7 @@ function SitePreviewContent( {
 												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
 											}
 											key={ `${ frameKey }#${ signedIn }` }
-											src={ withShareCode( frameSrc, site.liveRemote?.site.preview?.shareUrl ) }
+											src={ frameSrc }
 											title={ getSiteDisplayName( site.name ) }
 											browserCommand={ surface.browserCommand }
 											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
@@ -683,16 +690,19 @@ function SitePreviewContent( {
 													? ( adminBarVisible ) => patchSurface( key, { adminBarVisible } )
 													: undefined
 											}
-											onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
+											onNavigate={ ( url ) =>
+												handleSurfaceNavigation( key, url === frameSrc ? requestedUrl : url )
+											}
 											onLoadingChange={ ( loading ) => {
 												patchSurface( key, { browser: { ...surface.browser, loading } } );
 											} }
 											onLoad={ () => {
 												setLoadedFrames( ( frames ) => ( { ...frames, [ key ]: frameKey } ) );
 											} }
-											onSettle={ ( url, title, failed ) => {
+											onSettle={ ( committed, title, failed ) => {
+												const url = committed === frameSrc ? requestedUrl : committed;
 												if ( ! failed ) {
-													handleSurfaceLoad( key, url ?? frameSrc );
+													handleSurfaceLoad( key, url ?? requestedUrl );
 												}
 												handleSurfaceBrowserState( key, {
 													...EMPTY_BROWSER_STATE,

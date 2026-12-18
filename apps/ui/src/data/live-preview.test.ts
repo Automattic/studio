@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describePreviewExpiry, withShareCode } from './live-preview';
+import { describePreviewExpiry, getWpcomFrameUrl } from './live-preview';
 
 describe( 'describePreviewExpiry', () => {
 	const now = Date.UTC( 2026, 0, 1 );
@@ -36,14 +36,17 @@ describe( 'describePreviewExpiry', () => {
 	} );
 } );
 
-describe( 'withShareCode', () => {
+describe( 'getWpcomFrameUrl', () => {
 	it( 'opens a page of a site that isn’t launched with its share code', () => {
 		const share = 'https://example.wpcomstaging.com/?share=abc';
-		expect( withShareCode( 'https://example.wpcomstaging.com/about/?page=2', share ) ).toBe(
-			'https://example.wpcomstaging.com/about/?page=2&share=abc&hide_claim=1'
+		expect( getWpcomFrameUrl( 'https://example.wpcomstaging.com/about/?page=2', share ) ).toBe(
+			'https://example.wpcomstaging.com/about/?page=2&iframe=true&preview=true&share=abc&hide_claim=1'
 		);
-		expect( withShareCode( 'https://example.com/about/', undefined ) ).toBe(
-			'https://example.com/about/'
+	} );
+
+	it( 'requests a clean frame on launched sites and keeps the page fragment', () => {
+		expect( getWpcomFrameUrl( 'https://example.com/about/#team' ) ).toBe(
+			'https://example.com/about/?iframe=true&preview=true#team'
 		);
 	} );
 } );

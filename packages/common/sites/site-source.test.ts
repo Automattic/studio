@@ -65,6 +65,19 @@ describe( 'readSiteSource', () => {
 		expect( readFile ).not.toHaveBeenCalled();
 		expect( openEntry ).not.toHaveBeenCalled();
 	} );
+	it.each( [
+		{ encoding: 'encrypted', offset: 8, value: 1 },
+		{ encoding: 'BZIP2-compressed', offset: 10, value: 12 },
+	] )( 'rejects $encoding backup entries without extracting them', async ( { offset, value } ) => {
+		const source = path.join( folder, 'unsupported.zip' );
+		const zip = await fs.readFile( backupPath );
+		// Change the flags or compression method in the last central directory entry.
+		zip.writeUInt16LE( value, zip.lastIndexOf( 'PK\x01\x02' ) + offset );
+		await fs.writeFile( source, zip );
+		const openEntry = vi.spyOn( yauzl.ZipFile.prototype, 'openReadStream' );
+		await expect( readSiteSource( source ) ).rejects.toThrow( 'This ZIP could not be read' );
+		expect( openEntry ).not.toHaveBeenCalled();
+	} );
 	// Writing past EOF can allocate the whole gap on Windows.
 	it.skipIf( process.platform === 'win32' )( 'opens a ZIP larger than 2 GiB', async () => {
 		const source = path.join( folder, 'large.zip' );

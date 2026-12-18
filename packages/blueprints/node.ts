@@ -262,7 +262,13 @@ async function findBlueprintInBundle( directory: string ): Promise< string > {
 
 function isBlueprintEntry( fileName: string ): boolean {
 	const name = path.posix.normalize( fileName );
-	return ! name.startsWith( '__MACOSX/' ) && /^(?:[^/]+\/)?blueprint\.json$/.test( name );
+	// Let findBlueprintInBundle apply the volume's case rules, just as it does on creation.
+	return ! name.startsWith( '__MACOSX/' ) && /^(?:[^/]+\/)?blueprint\.json$/i.test( name );
+}
+
+// yauzl 3.3 added this metadata check. @types/yauzl still describes v2.
+interface ZipEntry extends yauzl.Entry {
+	canDecodeFileData(): boolean;
 }
 
 // yauzl rejects entries with absolute paths or `..` segments, so nothing lands outside `directory`.
@@ -283,11 +289,16 @@ async function extractZip(
 	await new Promise< void >( ( resolve, reject ) => {
 		zip.on( 'error', reject );
 		zip.on( 'end', resolve );
-		zip.on( 'entry', ( entry: yauzl.Entry ) => {
-			if (
-				entry.fileName.endsWith( '/' ) ||
-				( blueprintOnly && ! isBlueprintEntry( entry.fileName ) )
-			) {
+		zip.on( 'entry', ( entry: ZipEntry ) => {
+			if ( entry.fileName.endsWith( '/' ) ) {
+				zip.readEntry();
+				return;
+			}
+			if ( ! entry.canDecodeFileData() ) {
+				reject( new Error( 'Unsupported ZIP entry encoding' ) );
+				return;
+			}
+			if ( blueprintOnly && ! isBlueprintEntry( entry.fileName ) ) {
 				zip.readEntry();
 				return;
 			}

@@ -1,8 +1,9 @@
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openBlueprint } from './node';
+import { openBlueprint, readBlueprintPreview } from './node';
 
 // formwork/blueprint.json ({ "landingPage": "/formwork" }) and formwork/content.xml.
 const BUNDLE = Buffer.from(
@@ -75,6 +76,21 @@ describe( 'openBlueprint', () => {
 		await using opened = await openBlueprint( zipPath, { blueprintOnly: true } );
 		expect( opened.blueprint ).toEqual( { landingPage: '/formwork' } );
 		expect( await fs.readdir( path.dirname( opened.path ) ) ).toEqual( [ 'blueprint.json' ] );
+	} );
+
+	it( 'follows the volume’s case sensitivity for both preview and creation', async () => {
+		const zipPath = path.join( directory, 'formwork.zip' );
+		const mixedCase = BUNDLE.toString( 'latin1' ).replace( /blueprint\.json/g, 'Blueprint.json' );
+		await fs.writeFile( zipPath, mixedCase, 'latin1' );
+
+		const preview = await readBlueprintPreview( zipPath );
+		if ( existsSync( path.join( directory, 'FORMWORK.ZIP' ) ) ) {
+			await using opened = await openBlueprint( zipPath );
+			expect( preview ).toEqual( opened.blueprint );
+		} else {
+			expect( preview ).toBeNull();
+			await expect( openBlueprint( zipPath ) ).rejects.toThrow( 'No blueprint.json' );
+		}
 	} );
 
 	it( 'opens a Blueprint or a bundle from a URL', async () => {

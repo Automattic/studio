@@ -27,7 +27,6 @@ import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SiteList } from '@/features/sidebar/site-list';
 import { useStoredFlag } from '@/lib/stored-map';
-import appIcon from '../../../../../studio/assets/studio-app-icon.ico';
 import styles from './style.module.css';
 import { useResizablePanel } from './use-resizable-panel';
 import { useSidebarWindowButtons } from './use-sidebar-window-buttons';
@@ -330,14 +329,6 @@ export function SidebarLayout( {
 									! hosted && hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined
 								}
 							>
-								{ hosted && showSidebar && (
-									<img
-										className={ styles.appIcon }
-										src={ appIcon }
-										alt="WordPress Studio"
-										draggable={ false }
-									/>
-								) }
 								{ ! hosted && ! docked && ! hasOpenDialog && (
 									<div
 										ref={ sidebarEdge }

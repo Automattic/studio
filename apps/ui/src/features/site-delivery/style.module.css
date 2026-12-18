@@ -234,7 +234,7 @@
 }
 .liveDot {
 	display: flex;
-	color: var( --success );
+	color: var( --status-running );
 }
 .changeDot {
 	display: flex;

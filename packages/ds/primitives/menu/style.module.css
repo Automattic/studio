@@ -16,11 +16,22 @@
 		overflow-y: auto;
 	}
 
+	.actionButton {
+		width: 100%;
+	}
+
+	.actionButton[data-highlighted] {
+		background-color: var( --button-hover-background );
+	}
+
 	.destructive {
-		--destructive: inherit;
 		--item-hover-foreground: var( --destructive );
 
 		color: var( --destructive );
+	}
+
+	.destructive[data-highlighted]:not( [data-disabled] ) {
+		--surface: var( --destructive-surface );
 	}
 
 	.submenuChevron {
@@ -54,7 +65,7 @@
 		pointer-events: none;
 	}
 
-	.destructive > svg:not( [data-icon='inline-end'] ) {
+	.destructive > :is( svg, [data-icon='inline-start'] ):not( [data-icon='inline-end'] ) {
 		color: inherit;
 	}
 }

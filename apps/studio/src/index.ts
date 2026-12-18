@@ -265,6 +265,8 @@ if ( ! process.env.IS_DEV_BUILD ) {
 			tags: { surface: 'desktop' },
 			user: sentryUserId ? { id: sentryUserId } : undefined,
 		},
+		// Its module-load hooks only serve tracing, which the app doesn't use, and don't survive bundling.
+		enableRuntimeChannelInjection: false,
 		beforeSend: prepareErrorEvent,
 	} );
 	setErrorReporter( Sentry.captureException );

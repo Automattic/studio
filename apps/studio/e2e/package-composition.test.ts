@@ -1,0 +1,108 @@
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { test, expect } from '@playwright/test';
+import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
+import {
+	getConfiguredPhpBinaryPackageId,
+	resolveSupportedPhpVersion,
+} from '@studio/common/lib/php-binary-metadata';
+import {
+	findLatestBuild,
+	parseElectronApp,
+	type ElectronAppInfo,
+} from 'electron-playwright-helpers';
+
+const DECLARATION_OR_SOURCE_MAP = /\.(map|d\.[cm]?ts)$/;
+// The main process bundles Sentry, so neither it nor the build tools it depends on ship as packages.
+const SENTRY_PACKAGE = /(^|\/)node_modules\/(sentry|@sentry|oxc-parser|@oxc-parser|@oxc-project)\//;
+
+// The files under `dir`, as `/`-separated paths relative to it.
+function listFiles( dir: string ): string[] {
+	if ( ! fs.existsSync( dir ) ) {
+		return [];
+	}
+	return fs
+		.readdirSync( dir, { recursive: true, withFileTypes: true } )
+		.filter( ( entry ) => ! entry.isDirectory() )
+		.map( ( entry ) =>
+			path.relative( dir, path.join( entry.parentPath, entry.name ) ).split( path.sep ).join( '/' )
+		);
+}
+
+// The files in the app's archive, read by the app's own Electron the way the app reads it.
+function listArchiveFiles( app: ElectronAppInfo, archive: string ): string[] {
+	const script = `
+		const fs = require( 'fs' );
+		const path = require( 'path' );
+		const root = process.argv[ 1 ];
+		const files = [];
+		const walk = ( dir ) => {
+			for ( const entry of fs.readdirSync( dir, { withFileTypes: true } ) ) {
+				const entryPath = path.join( dir, entry.name );
+				if ( entry.isDirectory() ) {
+					walk( entryPath );
+				} else {
+					files.push( path.relative( root, entryPath ).split( path.sep ).join( '/' ) );
+				}
+			}
+		};
+		walk( root );
+		process.stdout.write( JSON.stringify( files ) );
+	`;
+	const output = execFileSync( app.executable, [ '-e', script, archive ], {
+		env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+		maxBuffer: 64 * 1024 * 1024,
+	} );
+	return JSON.parse( output.toString() ) as string[];
+}
+
+test.describe( 'Package composition', () => {
+	let app: ElectronAppInfo;
+
+	test.beforeAll( () => {
+		app = parseElectronApp( findLatestBuild( path.join( __dirname, '..', 'out' ) ) );
+		if ( app.platform === 'win32' ) {
+			// `parseElectronApp` takes the first executable it finds in the build folder.
+			app.executable = app.executable.replace( /squirrel\.exe$/i, 'Studio.exe' );
+		}
+	} );
+
+	test( 'ships the CLI dependencies without source maps or type declarations', () => {
+		const files = listFiles( path.join( app.resourcesDir, 'cli', 'node_modules' ) );
+
+		expect( files ).toContain( 'yargs/package.json' );
+		expect( files.filter( ( file ) => DECLARATION_OR_SOURCE_MAP.test( file ) ) ).toEqual( [] );
+	} );
+
+	test( 'leaves source maps, type declarations and the Sentry packages out of the app archive', () => {
+		const files = [
+			...listArchiveFiles( app, path.join( app.resourcesDir, 'app.asar' ) ),
+			...listFiles( path.join( app.resourcesDir, 'app.asar.unpacked' ) ),
+		];
+
+		expect( files ).toContain( 'dist/main/index.js' );
+		expect(
+			files.filter(
+				( file ) => DECLARATION_OR_SOURCE_MAP.test( file ) || SENTRY_PACKAGE.test( file )
+			)
+		).toEqual( [] );
+	} );
+
+	test( 'ships the default PHP package as one archive', () => {
+		const packageId = getConfiguredPhpBinaryPackageId(
+			resolveSupportedPhpVersion( DEFAULT_PHP_VERSION )
+		);
+
+		expect( fs.readdirSync( path.join( app.resourcesDir, 'php-bin' ) ) ).toEqual( [
+			`${ packageId }.tar.br`,
+		] );
+	} );
+
+	test( 'leaves the Store-only CLI launcher out of the Windows installation', () => {
+		test.skip( app.platform !== 'win32', 'Only Windows builds have a Store package' );
+
+		expect( fs.existsSync( path.join( app.resourcesDir, 'bin', 'studio-cli.exe' ) ) ).toBe( false );
+		expect( fs.existsSync( path.join( app.resourcesDir, 'bin', 'studio-cli.bat' ) ) ).toBe( true );
+	} );
+} );

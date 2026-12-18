@@ -20,6 +20,6 @@ export async function readBlueprintSource( sourcePath: string ): Promise< Bluepr
 			__( 'Choose a WordPress site folder, a Blueprint JSON file or a ZIP bundle.' )
 		);
 	}
-	await using opened = await openBlueprint( sourcePath );
+	await using opened = await openBlueprint( sourcePath, { blueprintOnly: true } );
 	return opened.blueprint;
 }

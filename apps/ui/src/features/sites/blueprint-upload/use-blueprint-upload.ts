@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { loadBlueprintFile, MissingBlueprintError } from './load-blueprint-file';
+import { loadBlueprintFile } from './load-blueprint-file';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 
 export function useBlueprintUpload( {
@@ -54,15 +54,16 @@ export function useBlueprintUpload( {
 				if ( request !== requestRef.current ) {
 					return;
 				}
-				onSelect( blueprint );
+				if ( blueprint ) {
+					onSelect( blueprint );
+				} else if ( detectBackup && onBackup ) {
+					onBackup( file );
+				} else {
+					toast.error( __( 'Couldn’t load the Blueprint' ) );
+				}
 				onValidityChange( true );
 			} catch ( loadError ) {
 				if ( request === requestRef.current ) {
-					if ( detectBackup && onBackup && loadError instanceof MissingBlueprintError ) {
-						onBackup( file );
-						onValidityChange( true );
-						return;
-					}
 					toast.error(
 						loadError instanceof Error && loadError.message
 							? loadError.message

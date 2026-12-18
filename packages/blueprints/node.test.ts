@@ -69,6 +69,14 @@ describe( 'openBlueprint', () => {
 		await expectBundle( zipPath );
 	} );
 
+	it( 'previews a nested Blueprint without unpacking its bundled files', async () => {
+		const zipPath = path.join( directory, 'formwork.zip' );
+		await fs.writeFile( zipPath, BUNDLE );
+		await using opened = await openBlueprint( zipPath, { blueprintOnly: true } );
+		expect( opened.blueprint ).toEqual( { landingPage: '/formwork' } );
+		expect( await fs.readdir( path.dirname( opened.path ) ) ).toEqual( [ 'blueprint.json' ] );
+	} );
+
 	it( 'opens a Blueprint or a bundle from a URL', async () => {
 		serve( '{"landingPage":"/shop"}' );
 		{

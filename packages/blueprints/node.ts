@@ -11,7 +11,7 @@ import { validateBlueprint, type Blueprint } from './validate';
 
 export interface OpenedBlueprint extends AsyncDisposable {
 	blueprint: Blueprint;
-	// Its blueprint.json on disk, with any files its steps use beside it.
+	// Its blueprint.json on disk, with bundled files beside it unless blueprintOnly is set.
 	path: string;
 }
 
@@ -19,6 +19,8 @@ export interface OpenBlueprintOptions {
 	locale?: string;
 	// Where downloaded bundles are kept between opens. Nothing is kept without it.
 	cacheDirectory?: string;
+	// A preview needs only blueprint.json. Other files are unpacked when the Blueprint runs.
+	blueprintOnly?: boolean;
 }
 
 const CACHED_DOWNLOAD_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -27,6 +29,19 @@ const CACHED_DOWNLOAD_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 // the missing file.
 const SLUG_PATTERN = /^[\w-]+$/;
 
+class MissingBlueprintError extends Error {}
+
+/** A ZIP without a Blueprint can be a site backup. Invalid bundles still fail validation. */
+export async function readBlueprintPreview( source: string ): Promise< Blueprint | null > {
+	try {
+		await using opened = await openBlueprint( source, { blueprintOnly: true } );
+		return opened.blueprint;
+	} catch ( error ) {
+		if ( error instanceof MissingBlueprintError ) return null;
+		throw error;
+	}
+}
+
 /**
  * Opens a Blueprint from a URL, a .json file, a folder holding a blueprint.json, a .zip bundle,
  * a Library slug, or a Library entry, and checks it. Anything it unpacks is removed when the
@@ -34,23 +49,25 @@ const SLUG_PATTERN = /^[\w-]+$/;
  */
 export async function openBlueprint(
 	source: string | LibraryBlueprint,
-	{ locale, cacheDirectory }: OpenBlueprintOptions = {}
+	options: OpenBlueprintOptions = {}
 ): Promise< OpenedBlueprint > {
 	if ( typeof source !== 'string' ) {
-		return openLibraryBlueprint( source, cacheDirectory );
+		return openLibraryBlueprint( source, options );
 	}
 	if ( /^https?:\/\//i.test( source ) ) {
-		return openUrl( source, cacheDirectory );
+		return openUrl( source, options );
 	}
 
 	const filePath = path.resolve( source );
 	if ( fs.existsSync( filePath ) ) {
-		return openPath( filePath );
+		return openPath( filePath, options.blueprintOnly );
 	}
 	if ( ! SLUG_PATTERN.test( source ) ) {
 		throw new Error( sprintf( __( 'Blueprint file not found: %s' ), filePath ) );
 	}
-	const entry = ( await fetchLibraryBlueprints( { locale } ) ).find( ( bp ) => bp.slug === source );
+	const entry = ( await fetchLibraryBlueprints( { locale: options.locale } ) ).find(
+		( bp ) => bp.slug === source
+	);
 	if ( ! entry ) {
 		throw new Error(
 			sprintf(
@@ -60,15 +77,15 @@ export async function openBlueprint(
 			)
 		);
 	}
-	return openLibraryBlueprint( entry, cacheDirectory );
+	return openLibraryBlueprint( entry, options );
 }
 
 async function openLibraryBlueprint(
 	entry: LibraryBlueprint,
-	cacheDirectory?: string
+	options: OpenBlueprintOptions
 ): Promise< OpenedBlueprint > {
 	if ( entry.bundleUrl ) {
-		return openUrl( entry.bundleUrl, cacheDirectory );
+		return openUrl( entry.bundleUrl, options );
 	}
 	return inTempDir( async ( tempDir ) => {
 		const filePath = path.join( tempDir, 'blueprint.json' );
@@ -138,10 +155,13 @@ async function fetchUrl( url: string, cacheDirectory?: string ): Promise< Buffer
 	return contents;
 }
 
-async function openUrl( url: string, cacheDirectory?: string ): Promise< OpenedBlueprint > {
+async function openUrl(
+	url: string,
+	{ cacheDirectory, blueprintOnly }: OpenBlueprintOptions
+): Promise< OpenedBlueprint > {
 	const contents = await fetchUrl( url, cacheDirectory );
 	if ( isZip( contents ) ) {
-		return openZip( contents );
+		return openZip( contents, blueprintOnly );
 	}
 	return inTempDir( async ( tempDir ) => {
 		const filePath = path.join( tempDir, 'blueprint.json' );
@@ -150,15 +170,22 @@ async function openUrl( url: string, cacheDirectory?: string ): Promise< OpenedB
 	} );
 }
 
-async function openPath( filePath: string ): Promise< OpenedBlueprint > {
+async function openPath( filePath: string, blueprintOnly?: boolean ): Promise< OpenedBlueprint > {
 	if ( ( await fs.promises.stat( filePath ) ).isDirectory() ) {
 		return openFile( path.join( filePath, 'blueprint.json' ) );
 	}
-	const contents = await fs.promises.readFile( filePath );
-	if ( isZip( contents ) ) {
-		return openZip( contents );
+	// This may be a multi-gigabyte site backup. Only read the signature before opening it by path.
+	await using file = await fs.promises.open( filePath, 'r' );
+	const signature = Buffer.alloc( 2 );
+	await file.read( signature, 0, signature.length, 0 );
+	if ( isZip( signature ) || path.extname( filePath ).toLowerCase() === '.zip' ) {
+		return openZip( filePath, blueprintOnly );
 	}
-	return { blueprint: parseBlueprint( contents.toString( 'utf8' ) ), path: filePath, ...noCleanup };
+	return {
+		blueprint: parseBlueprint( await file.readFile( 'utf8' ) ),
+		path: filePath,
+		...noCleanup,
+	};
 }
 
 async function openFile( filePath: string ): Promise< OpenedBlueprint > {
@@ -166,9 +193,9 @@ async function openFile( filePath: string ): Promise< OpenedBlueprint > {
 	return { blueprint: parseBlueprint( contents ), path: filePath, ...noCleanup };
 }
 
-function openZip( contents: Buffer ): Promise< OpenedBlueprint > {
+function openZip( source: string | Buffer, blueprintOnly = false ): Promise< OpenedBlueprint > {
 	return inTempDir( async ( tempDir ) => {
-		await extractZip( contents, tempDir ).catch( () => {
+		await extractZip( source, tempDir, blueprintOnly ).catch( () => {
 			throw new Error( __( 'This ZIP could not be read. Check that it is a valid zip file.' ) );
 		} );
 		const opened = await openFile( await findBlueprintInBundle( tempDir ) );
@@ -222,28 +249,45 @@ async function findBlueprintInBundle( directory: string ): Promise< string > {
 	if ( candidates[ 0 ] === 'blueprint.json' ) {
 		return path.join( directory, 'blueprint.json' );
 	}
-	if ( candidates.length !== 1 ) {
-		throw new Error(
-			candidates.length > 1
-				? 'Multiple Blueprints found in the ZIP. Include only one Blueprint bundle.'
-				: 'No blueprint.json found in the ZIP. Place it at the root or inside one enclosing folder.'
+	if ( candidates.length > 1 ) {
+		throw new Error( 'Multiple Blueprints found in the ZIP. Include only one Blueprint bundle.' );
+	}
+	if ( candidates.length === 0 ) {
+		throw new MissingBlueprintError(
+			'No blueprint.json found in the ZIP. Place it at the root or inside one enclosing folder.'
 		);
 	}
 	return path.join( directory, candidates[ 0 ] );
 }
 
+function isBlueprintEntry( fileName: string ): boolean {
+	const name = path.posix.normalize( fileName );
+	return ! name.startsWith( '__MACOSX/' ) && /^(?:[^/]+\/)?blueprint\.json$/.test( name );
+}
+
 // yauzl rejects entries with absolute paths or `..` segments, so nothing lands outside `directory`.
-async function extractZip( contents: Buffer, directory: string ): Promise< void > {
-	const zip = await promisify< Buffer, yauzl.Options, yauzl.ZipFile >( yauzl.fromBuffer )(
-		contents,
-		{ lazyEntries: true }
-	);
+async function extractZip(
+	source: string | Buffer,
+	directory: string,
+	blueprintOnly: boolean
+): Promise< void > {
+	const options = { lazyEntries: true };
+	const zip =
+		typeof source === 'string'
+			? await promisify< string, yauzl.Options, yauzl.ZipFile >( yauzl.open )( source, options )
+			: await promisify< Buffer, yauzl.Options, yauzl.ZipFile >( yauzl.fromBuffer )(
+					source,
+					options
+			  );
 	const openReadStream = promisify( zip.openReadStream.bind( zip ) );
 	await new Promise< void >( ( resolve, reject ) => {
 		zip.on( 'error', reject );
 		zip.on( 'end', resolve );
 		zip.on( 'entry', ( entry: yauzl.Entry ) => {
-			if ( entry.fileName.endsWith( '/' ) ) {
+			if (
+				entry.fileName.endsWith( '/' ) ||
+				( blueprintOnly && ! isBlueprintEntry( entry.fileName ) )
+			) {
 				zip.readEntry();
 				return;
 			}
@@ -255,5 +299,5 @@ async function extractZip( contents: Buffer, directory: string ): Promise< void 
 				.then( () => zip.readEntry(), reject );
 		} );
 		zip.readEntry();
-	} );
+	} ).finally( () => zip.close() );
 }

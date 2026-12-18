@@ -1261,10 +1261,7 @@ describe( 'Modal-wide file drops', () => {
 				Object.defineProperty( file, 'text', {
 					value: async () => JSON.stringify( { siteOptions: { blogname: 'SYSTEM' } } ),
 				} );
-			if ( extension === '.zip' )
-				connector.readBlueprint.mockRejectedValueOnce(
-					new Error( 'No blueprint.json found in the ZIP.' )
-				);
+			if ( extension === '.zip' ) connector.readBlueprint.mockResolvedValueOnce( null );
 			fireEvent.change( input, { target: { files: [ file ] } } );
 			await waitFor( () =>
 				expect( screen.getByLabelText( 'Site name' ) ).toHaveValue(
@@ -1286,11 +1283,7 @@ describe( 'Modal-wide file drops', () => {
 		async ( section ) => {
 			const { connector } = setup( { path: '/?addSite=' + section } );
 			const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
-			connector.readBlueprint.mockRejectedValueOnce(
-				new Error(
-					'No blueprint.json found in the ZIP. Place it at the root or inside one enclosing folder.'
-				)
-			);
+			connector.readBlueprint.mockResolvedValueOnce( null );
 			drop( dialog, 'studio-backup-My Store.zip' );
 			await waitFor( () =>
 				expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'My Store' )
@@ -1328,17 +1321,13 @@ describe( 'Modal-wide file drops', () => {
 	it( 'discards stale backup detection after a newer Blueprint drop', async () => {
 		const { connector } = setup();
 		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
-		let reject!: ( error: Error ) => void;
-		connector.readBlueprint.mockReturnValueOnce(
-			new Promise( ( _, fail ) => {
-				reject = fail;
-			} )
-		);
+		const pending = deferred< null >();
+		connector.readBlueprint.mockReturnValueOnce( pending.promise );
 		drop( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ), 'old-backup.zip' );
 		connector.readBlueprint.mockResolvedValueOnce( extracted() );
 		drop( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) );
 		await waitFor( () => expect( screen.getByLabelText( 'Site name' ) ).toHaveValue( 'SYSTEM' ) );
-		await act( async () => reject( new Error( 'No blueprint.json found in the ZIP.' ) ) );
+		await act( async () => pending.resolve( null ) );
 		expect( screen.getByLabelText( 'Site name' ) ).toHaveValue( 'SYSTEM' );
 		expect( screen.queryByText( 'old-backup.zip' ) ).not.toBeInTheDocument();
 	} );
@@ -1349,9 +1338,7 @@ describe( 'Modal-wide file drops', () => {
 		connector.readBlueprint.mockResolvedValueOnce( extracted() );
 		drop( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) );
 		await waitFor( () => expect( screen.getByLabelText( 'Site name' ) ).toHaveValue( 'SYSTEM' ) );
-		connector.readBlueprint.mockRejectedValueOnce(
-			new Error( 'No blueprint.json found in the ZIP.' )
-		);
+		connector.readBlueprint.mockResolvedValueOnce( null );
 		drop(
 			within( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) ).getByRole( 'button', {
 				name: 'Create site',

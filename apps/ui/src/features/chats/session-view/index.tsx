@@ -33,7 +33,11 @@ import { useConnectLiveSite } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
+import {
+	hasConnectedProvider,
+	modelSupportsImages,
+	useAiSettings,
+} from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
@@ -310,7 +314,9 @@ function SessionViewContent( {
 	// in state lets the scroll effects re-run when it appears; a ref can't.
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
-	const { dock, target: gallery } = useGalleryComposer();
+	const canSendImages =
+		!! siteAgent || modelSupportsImages( aiSettings, sessionProvider, currentModel ) !== false;
+	const { dock, target: gallery } = useGalleryComposer( canSendImages );
 
 	const localPhoto =
 		connector.capabilities.localMachine && effectiveEnvironment === 'local'

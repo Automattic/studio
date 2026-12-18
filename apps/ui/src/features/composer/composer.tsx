@@ -18,7 +18,7 @@ import {
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
 import { FileImageIcon, ModelsIcon, PaperclipIcon, PlusIcon } from '@studio/ds/icons';
-import { findAiModel, getAiModels, type ProviderId, type SiteAgent } from '@studio/providers';
+import { type ProviderId, type SiteAgent } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
 import {
@@ -36,7 +36,7 @@ import {
 	type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useAiSettings } from '@/data/queries/use-ai-settings';
+import { modelSupportsImages, useAiSettings } from '@/data/queries/use-ai-settings';
 import type { ChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { useUserSkillCommands } from '@/data/queries/use-site-agent-files';
@@ -442,15 +442,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	usePendingDraftAttachments( draftKey, isAttachingFile || hasFailedAttachment );
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
-	const account = aiSettings?.accounts[ sessionProvider ];
-	// Before sign-in the account's model is still unknown.
-	const supportsImages =
-		! siteAgent && account?.connected
-			? (
-					getAiModels( sessionProvider, account ).find( ( { id } ) => id === model ) ??
-					findAiModel( model )?.model
-			  )?.supportsImages
-			: undefined;
+	const supportsImages = ! siteAgent
+		? modelSupportsImages( aiSettings, sessionProvider, model )
+		: undefined;
 	const answerQuestion =
 		! draftEdit.editing &&
 		onAnswer &&

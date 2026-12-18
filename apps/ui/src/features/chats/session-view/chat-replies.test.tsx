@@ -453,7 +453,7 @@ it( 'uses a small linked crop for a photo note and preserves independently attac
 	const crop = {
 		...photo,
 		name: 'crop.png',
-		id: 'crop',
+		id: 'photo-capture:crop',
 		previewDataUrl: 'data:image/png;base64,Yg==',
 	};
 	const response = {
@@ -465,11 +465,16 @@ it( 'uses a small linked crop for a photo note and preserves independently attac
 			attachments: [
 				{ ...photo, id: 'manual', name: 'manual.png' },
 				crop,
+				{ ...photo, id: 'pasted', name: 'pasted.png' },
 				{ ...photo, id: 'gallery-image:' + entryId },
 			],
 			visualAnnotations: [
 				{ comment: 'Use this palette', imageIds: [ 'manual' ] },
-				{ comment: 'Brighten here', elementLabel: 'Selected area', imageIds: [ 'crop' ] },
+				{
+					comment: 'Brighten here',
+					elementLabel: 'Selected area',
+					imageIds: [ crop.id, 'pasted' ],
+				},
 			],
 		},
 	} as SessionEntry;
@@ -481,6 +486,7 @@ it( 'uses a small linked crop for a photo note and preserves independently attac
 	expect( screen.queryByText( 'Sent an image' ) ).not.toBeInTheDocument();
 	expect( screen.getByText( 'Brighten here' ) ).toBeVisible();
 	expect( screen.getByRole( 'button', { name: 'View manual.png' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'View pasted.png' } ) ).toBeVisible();
 	expect( screen.queryByRole( 'button', { name: 'View crop.png' } ) ).not.toBeInTheDocument();
 	fireEvent.click( links[ 1 ] );
 	await waitFor( () =>
@@ -820,6 +826,25 @@ it.each( [ 'focus', 'grid', 'closed', 'reply' ] )(
 		else expect( options?.reply ).toBeUndefined();
 	}
 );
+
+it( 'keeps AVIF photos viewable and downloadable without offering an unsendable annotation', async () => {
+	const entry = {
+		...promptEntry( 'Photo' ),
+		data: {
+			source: 'prompt',
+			text: 'Photo',
+			attachments: [
+				{ kind: 'image', name: 'rose.avif', previewDataUrl: 'data:image/avif;base64,eA==' },
+			],
+		},
+	} as SessionEntry;
+	await setup( entry, true, [], true );
+	fireEvent.click( screen.getByRole( 'button', { name: 'View rose.avif' } ) );
+	const viewer = within( await screen.findByRole( 'dialog' ) );
+	expect( viewer.getByRole( 'button', { name: 'Download' } ) ).toBeEnabled();
+	expect( viewer.queryByRole( 'button', { name: 'Edit' } ) ).not.toBeInTheDocument();
+	expect( viewer.getByRole( 'button', { name: 'Close' } ) ).toBeEnabled();
+} );
 
 it( 'keeps the model picker and its submenus above the gallery when the composer moves', async () => {
 	const source = {

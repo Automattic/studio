@@ -29,6 +29,7 @@ import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
 import { captureDesignSelection } from '../design-system-view/capture';
 import { getWebviewContentsId, type WebviewTag } from './preview-surface/webview';
 import { toSurfaceAnchor, type usePreviewAnnotations } from './use-preview-annotations';
+import type { ComposerImageAttachment } from '@studio/agent/protocol/composer-attachments';
 import type { InspectorEvent } from '@studio/agent/protocol/inspector/page-script';
 
 export function useAnnotationTools( {
@@ -37,7 +38,9 @@ export function useAnnotationTools( {
 	viewportRef,
 	surfaceKey,
 	onPick,
+	reservedImage,
 }: {
+	reservedImage?: ComposerImageAttachment;
 	siteId: string;
 	enabled: boolean;
 	surfaceKey: string;
@@ -122,6 +125,7 @@ export function useAnnotationTools( {
 				return;
 			}
 			const otherImages = [
+				...( reservedImage ? [ reservedImage ] : [] ),
 				...current.notes
 					.filter(
 						( note ) =>
@@ -229,7 +233,7 @@ export function useAnnotationTools( {
 				setAnnotationsPreparing( siteId, false );
 			}
 		},
-		[ clear, connector, enabled, onPick, siteId, viewportRef, surfaceKey ]
+		[ clear, connector, enabled, onPick, siteId, viewportRef, surfaceKey, reservedImage ]
 	);
 	useEffect( () => {
 		if ( enabled && annotations.active && draft && ! capturePending && ! failed )

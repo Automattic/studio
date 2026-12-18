@@ -1,4 +1,4 @@
-import { contextImage } from '@/data/image-reply';
+import type { ReplyImage } from '@/data/image-reply';
 import { useCallback, useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useReducedMotion } from '@studio/ds/hooks';
 import { createPortal } from 'react-dom';
@@ -48,31 +48,28 @@ function moveComposer( column: HTMLElement, from: DOMRect, to: DOMRect, open: bo
 
 export function GalleryComposer( {
 	scope,
-	entryId,
+	image,
 	open,
-	src,
-	filename,
 }: {
 	open: boolean;
 	scope?: string;
-	entryId?: string;
-	src?: string;
-	filename?: string | null;
+	image?: ReplyImage;
 } ) {
-	const dock = useContext( GalleryComposerContext );
+	const { host, setTarget } = useContext( GalleryComposerContext ) ?? {};
 	const reduced = useReducedMotion();
 	const slot = useRef< HTMLDivElement >( null );
 	const origin = useRef< HTMLElement | null >( null );
 	const flight = useRef< Animation | undefined >( undefined );
 	useLayoutEffect( () => {
-		const home = dock?.host.parentElement;
-		const column = dock?.host.firstElementChild;
-		if ( ! dock || ! home || ! slot.current || ! ( column instanceof HTMLElement ) ) return;
+		const home = host?.parentElement;
+		const column = host?.firstElementChild;
+		if ( ! setTarget || ! host || ! home || ! slot.current || ! ( column instanceof HTMLElement ) )
+			return;
 		origin.current = home;
 		const bounds = column.getBoundingClientRect();
 		home.style.setProperty( 'height', `${ home.offsetHeight }px` );
 		const container = slot.current;
-		container.appendChild( dock.host );
+		container.appendChild( host );
 		if ( ! reduced ) {
 			flight.current = moveComposer( column, bounds, column.getBoundingClientRect(), true );
 		}
@@ -83,9 +80,9 @@ export function GalleryComposer( {
 			container.toggleAttribute( 'data-moving', true );
 			container.style.height = `${ container.offsetHeight }px`;
 			observer = new ResizeObserver( () => {
-				container.style.height = `${ dock.host.offsetHeight }px`;
+				container.style.height = `${ host.offsetHeight }px`;
 			} );
-			observer.observe( dock.host );
+			observer.observe( host );
 			flight.current.onfinish = () => {
 				observer?.disconnect();
 				container.removeAttribute( 'data-moving' );
@@ -98,13 +95,13 @@ export function GalleryComposer( {
 			flight.current?.cancel();
 			container.removeAttribute( 'data-moving' );
 			container.style.removeProperty( 'height' );
-			home.appendChild( dock.host );
+			home.appendChild( host );
 			home.style.removeProperty( 'height' );
-			dock.setTarget( null );
+			setTarget( null );
 		};
-	}, [ dock, reduced ] );
+	}, [ host, setTarget, reduced ] );
 	useLayoutEffect( () => {
-		const column = dock?.host.firstElementChild;
+		const column = host?.firstElementChild;
 		if ( open || reduced || ! origin.current || ! ( column instanceof HTMLElement ) ) return;
 		const from = column.getBoundingClientRect();
 		if ( slot.current ) {
@@ -113,15 +110,15 @@ export function GalleryComposer( {
 		}
 		flight.current?.cancel();
 		flight.current = moveComposer( column, from, origin.current.getBoundingClientRect(), false );
-	}, [ dock, open, reduced ] );
+	}, [ host, open, reduced ] );
 	useLayoutEffect( () => {
-		if ( dock && slot.current ) {
-			dock.setTarget( {
+		if ( setTarget && slot.current ) {
+			setTarget( {
 				node: slot.current,
 				scope,
-				image: open ? contextImage( entryId, src, filename ) : undefined,
+				image: open ? image : undefined,
 			} );
 		}
-	}, [ dock, scope, entryId, src, filename, open ] );
-	return dock ? <div data-chat-composer ref={ slot } className={ styles.composer } /> : null;
+	}, [ setTarget, scope, image, open ] );
+	return host ? <div data-chat-composer ref={ slot } className={ styles.composer } /> : null;
 }

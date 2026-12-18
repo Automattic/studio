@@ -304,7 +304,7 @@ describe( 'Studio workspace', () => {
 			fireEvent.click( accountAction );
 			await waitFor( () =>
 				expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-					true,
+					false,
 					'assistant_tab',
 					expect.objectContaining( { placement: 'annotation', account_choice: 'browser' } )
 				)

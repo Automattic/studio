@@ -72,7 +72,7 @@ describe( 'ConnectPanel', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'add_site',
 				expect.objectContaining( {
 					placement: 'add_site_connect',

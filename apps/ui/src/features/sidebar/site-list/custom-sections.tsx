@@ -26,7 +26,7 @@ export function SiteGroupMenu( {
 	filter,
 	onFilter,
 }: {
-	name: string;
+	name?: string;
 	sorts?: ComponentProps< typeof SiteSortMenuItems >;
 	onRename?: () => void;
 	onCreate?: () => void;
@@ -44,7 +44,7 @@ export function SiteGroupMenu( {
 						<SidebarIconButton
 							className={ styles.groupHoverAction }
 							icon={ <EllipsisVerticalIcon /> }
-							label={ sprintf( __( 'Options for %s' ), name ) }
+							label={ name ? sprintf( __( 'Options for %s' ), name ) : __( 'Site list options' ) }
 						/>
 					}
 				/>
@@ -64,7 +64,7 @@ export function SiteGroupMenu( {
 							{ __( 'Rename' ) }
 						</Menu.Item>
 					) }
-					{ onRemove && (
+					{ name && onRemove && (
 						<>
 							<Menu.Separator />
 							<Menu.Item destructive onClick={ () => setConfirming( true ) }>
@@ -75,7 +75,7 @@ export function SiteGroupMenu( {
 					) }
 				</Menu.Popup>
 			</Menu.Root>
-			{ onRemove && (
+			{ name && onRemove && (
 				<AlertDialog open={ confirming } onOpenChange={ setConfirming }>
 					<DialogContent layout="compact" initialFocus={ cancelRef }>
 						<DialogHeader>

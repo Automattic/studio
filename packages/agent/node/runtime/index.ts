@@ -1,3 +1,4 @@
+import '@studio/agent/node/platform';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -33,24 +34,23 @@ import { type UserSkill } from '@studio/common/lib/user-skills';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { type TSchema } from 'typebox';
-import { withDesignSystemPreview } from '@studio/agent/node/chat-artifacts';
-import { getFileToolPrompt } from '@studio/agent/node/file-tool-prompts';
+import { withDesignSystemPreview } from '@studio/agent/node/design-system-preview';
+import { getFileToolPrompt } from '@studio/agent/core/file-tool-prompts';
 import { readGlobalInstructions } from '@studio/agent/node/global-instructions';
-import { createConnectionStream } from '@studio/agent/node/models';
+import { createConnectionStream } from '@studio/agent/core/models';
 import {
 	getPendingWork,
 	runWithPendingWork,
 	type PendingWork,
-} from '@studio/agent/node/pending-work';
+} from '@studio/agent/core/pending-work';
 import { createResultNotes } from '@studio/agent/node/result-notes';
 import { createLiveFileTools } from '@studio/agent/node/runtime/live-file-tools';
-import { findActiveSiteDesign } from '@studio/agent/node/site-selection';
-import { readSiteFacts } from '@studio/agent/node/site-facts';
+import { findActiveSiteDesign, readSiteFacts } from '@studio/agent/node/site-facts';
 import {
 	buildSystemPrompt,
 	buildTurnContext,
 	type ToolPromptContribution,
-} from '@studio/agent/node/system-prompt';
+} from '@studio/agent/core/system-prompt';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import {
@@ -60,9 +60,9 @@ import {
 	MAX_EMPTY_STOP_CONTINUES,
 } from '@studio/agent/protocol/session-events';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
-import type { StudioAgentHost } from '@studio/agent/node/host';
-import type { AnyStudioAgentTool } from '@studio/agent/node/tools/define-tool';
-import type { AskUserHandler, SiteInfo } from '@studio/agent/node/types';
+import type { StudioAgentHost } from '@studio/agent/core/host';
+import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
+import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 
@@ -188,6 +188,8 @@ export interface StudioAgentTurnConfig {
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
 	onAskUser?: AskUserHandler;
+	// Shows AskUserQuestion's questions in the chat, which ends the turn; see `ConversationToolsOptions`.
+	onShowQuestions?: ShowQuestionsHandler;
 	// Nobody is there to answer `onAskUser` in this turn, which then only records what is asked.
 	unattended?: boolean;
 	onEvent: ( event: AgentSessionEvent ) => void;
@@ -197,6 +199,7 @@ export interface StudioAgentTurnConfig {
 }
 
 interface ResolvedStudioAgentTurnConfig extends StudioAgentTurnConfig {
+	declinedActions: Set< string >;
 	host: StudioAgentHost;
 }
 
@@ -218,7 +221,11 @@ export function runStudioAgentTurn(
 	const ready = new Promise< void >( ( resolve ) => {
 		resolveReady = resolve;
 	} );
-	const resolvedConfig: ResolvedStudioAgentTurnConfig = { ...config, host };
+	const resolvedConfig: ResolvedStudioAgentTurnConfig = {
+		...config,
+		host,
+		declinedActions: new Set(),
+	};
 
 	if ( ! fs.existsSync( host.sitesRoot ) ) {
 		fs.mkdirSync( host.sitesRoot, { recursive: true } );
@@ -317,6 +324,10 @@ async function runAgentSessionTurn(
 		let continuation = '';
 		const overflowEnding = createOverflowEnding( config.ai );
 		unsubscribe = session.subscribe( ( event ) => {
+			// A delivered steer can change the user's instructions mid-turn.
+			if ( event.type === 'message_start' && event.message.role === 'user' ) {
+				config.declinedActions.clear();
+			}
 			if (
 				event.type === 'agent_end' &&
 				! event.willRetry &&
@@ -699,11 +710,15 @@ function buildAgentTools(
 				renameTool( createFindTool( sitesRoot ), 'Glob' ),
 				renameTool( createLsTool( sitesRoot ), 'Ls' ),
 		  ];
+	const siteId = config.activeSite?.remoteSite ?? config.activeSite?.id;
 	const conversationTools = resolveConversationTools( host, {
+		chatScope: siteId ? { siteId, sessionId: config.session.getSessionId() } : undefined,
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,
+		onShowQuestions: config.onShowQuestions,
 		unattended: config.unattended,
+		declinedActions: config.declinedActions,
 		autoMode,
 		tracks: getAiTracksIdentity( config.session.getSessionId() ),
 		userSkills,

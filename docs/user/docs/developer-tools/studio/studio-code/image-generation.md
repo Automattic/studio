@@ -73,7 +73,7 @@ WordPress Studio Code saves generated images in your site’s folder. Where an i
 
 Every content image gets descriptive alt text. Cover backgrounds are decorative, so they get empty alt text, because the heading on top of them already describes the section.
 
-WordPress Studio Code only saves images inside your WordPress Studio sites folder.
+WordPress Studio Code only saves images inside your WordPress Studio sites folder. In a chat on a [live site](https://wordpress.studio/docs/studio-code/#work-on-live-sites), it saves them in that site’s folder and media library on its server instead.
 
 ## Get better results
 

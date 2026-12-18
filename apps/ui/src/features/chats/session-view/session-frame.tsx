@@ -17,6 +17,7 @@ interface SessionFrameProps {
 	header?: ReactNode;
 	background?: ReactNode;
 	composer?: ReactNode;
+	centered?: boolean;
 	scrollRef?: Ref< HTMLDivElement >;
 	rootRef?: ( node: HTMLDivElement | null ) => void;
 	children?: ReactNode;
@@ -30,6 +31,7 @@ export function SessionFrame( {
 	header,
 	background,
 	composer,
+	centered,
 	scrollRef,
 	rootRef: onRootNode,
 	children,
@@ -64,7 +66,11 @@ export function SessionFrame( {
 
 		updateChromeSize();
 
-		const resizeObserver = new ResizeObserver( updateChromeSize );
+		let frame = 0;
+		const resizeObserver = new ResizeObserver( () => {
+			cancelAnimationFrame( frame );
+			frame = requestAnimationFrame( updateChromeSize );
+		} );
 		if ( headerRef.current ) {
 			resizeObserver.observe( headerRef.current );
 		}
@@ -72,7 +78,10 @@ export function SessionFrame( {
 			resizeObserver.observe( composerRef.current );
 		}
 
-		return () => resizeObserver.disconnect();
+		return () => {
+			cancelAnimationFrame( frame );
+			resizeObserver.disconnect();
+		};
 	}, [] );
 
 	return (
@@ -84,6 +93,7 @@ export function SessionFrame( {
 					onRootNode?.( node );
 				} }
 				className={ styles.root }
+				data-centered={ centered || undefined }
 				data-chat-frame
 				onContextMenuCapture={ ( event ) => {
 					if (
@@ -111,7 +121,7 @@ export function SessionFrame( {
 					</div>
 				</div>
 				{ composer ? (
-					<div ref={ composerRef } className={ styles.composerOuter }>
+					<div data-chat-composer ref={ composerRef } className={ styles.composerOuter }>
 						{ composer }
 					</div>
 				) : null }

@@ -187,7 +187,6 @@ export const SiteSection = memoRow( function SiteSection( {
 						</Badge>
 					) : null }
 					<SidebarIconButton
-						size="compact"
 						icon={ <SquarePenIcon /> }
 						label={ sprintf( __( 'New chat for %s' ), siteName ) }
 						onClick={ () => {
@@ -201,6 +200,8 @@ export const SiteSection = memoRow( function SiteSection( {
 								shown.open &&
 								! shown.chatHiddenBySiteId[ site.id ] &&
 								! hasComposerDraft( `site:${ site.id }` ) &&
+								! draft.failedPrompts?.length &&
+								! draft.firstSend &&
 								getStagedAnnotations( site.id ).length === 0;
 							runLayoutTransition( () => {
 								preview?.setChatHidden( hideChat, site.id );

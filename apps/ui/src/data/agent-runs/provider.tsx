@@ -492,10 +492,12 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 									parentId: null,
 									timestamp: event.timestamp,
 									customType: 'studio.agent_question',
-									data: q,
+									data: event.endsTurn ? { ...q, endsTurn: true } : q,
 								} ) as SessionEntry
 						),
 					] );
+					// The turn ends with these questions, so no run waits for an answer.
+					if ( event.endsTurn ) return;
 					dispatchSession( payload.sessionId, {
 						type: 'questions_added',
 						questions: event.questions,
@@ -601,13 +603,18 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				} );
 				subscribedRunIdsBySessionRef.current.set( sessionId, newRunId );
 			} catch ( err ) {
+				const stoppedBeforeStart = interruptPendingStartSessionIdsRef.current.delete( sessionId );
+				if (
+					sessionRevisionsRef.current.get( sessionId ) !== revision &&
+					( ! stoppedBeforeStart || stateStore.getState()[ sessionId ]?.runId )
+				)
+					return;
 				accountJourneysRef.current.delete( sessionId );
 				updateCache( sessionId, ( entries ) => {
 					const idx = entries.lastIndexOf( optimisticEntry );
 					if ( idx === -1 ) return entries;
 					return [ ...entries.slice( 0, idx ), ...entries.slice( idx + 1 ) ];
 				} );
-				interruptPendingStartSessionIdsRef.current.delete( sessionId );
 				dispatchSession( sessionId, { type: 'run_ended' } );
 				toast.error( __( 'Couldn’t send the message' ), {
 					description: getErrorMessage( err ),
@@ -616,7 +623,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				throw err;
 			}
 		},
-		[ connector, dispatchSession, queryClient, updateCache ]
+		[ connector, dispatchSession, queryClient, updateCache, stateStore ]
 	);
 
 	const startQueuedPrompt = useCallback(
@@ -675,17 +682,18 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			}
 			subscribedRunIdsBySessionRef.current.delete( sessionId );
 			endStreamingReply( sessionId );
-			updateCache( sessionId, ( entries ) => [
-				...entries,
-				{
-					type: 'custom',
-					id: shortEntryId(),
-					parentId: null,
-					timestamp: nowIso(),
-					customType: 'studio.turn_closed',
-					data: { status: 'interrupted' },
-				} as SessionEntry,
-			] );
+			if ( interruptedRunId )
+				updateCache( sessionId, ( entries ) => [
+					...entries,
+					{
+						type: 'custom',
+						id: shortEntryId(),
+						parentId: null,
+						timestamp: nowIso(),
+						customType: 'studio.turn_closed',
+						data: { status: 'interrupted' },
+					} as SessionEntry,
+				] );
 			dispatchSession( sessionId, { type: 'interrupt_requested' } );
 			if ( interruptedRunId ) {
 				await connector.interruptAgentRun( interruptedRunId );

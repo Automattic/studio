@@ -4,12 +4,12 @@ import net from 'node:net';
 
 /*
  * Windows' OpenSSH can't keep a master connection for other processes to share. There, a keeper
- * process holds one `ssh` session open in the background, running a small server in `sh` on the
- * other end, and runs the commands that each process sends it over a local pipe. It closes once idle.
+ * process holds one `ssh` session open in the background, running `shellServer` on the other end,
+ * and runs the commands that each process sends it over a local pipe. It closes once idle.
  */
 
 export interface KeeperOptions {
-	// The `ssh` to run and its arguments, whose remote command is `keeperServer( ready )`.
+	// The `ssh` to run and its arguments, whose remote command is `shellServer( ready )`.
 	command: string;
 	args: string[];
 	ready: string;
@@ -32,36 +32,6 @@ interface KeptResult {
 export interface Keeper {
 	request( script: string, input: Buffer ): Promise< KeptResult >;
 	close(): void;
-}
-
-/**
- * The server the keeper's `ssh` runs. It reads each command as three lines, its id and its script
- * and stdin as `printf` formats, runs the commands at once, and writes each one's id, exit code and
- * the lengths of its output, then the output.
- */
-export function keeperServer( ready: string ): string {
-	return `tmp=$(mktemp -d "\${TMPDIR:-/tmp}/studio-ssh.XXXXXX") || exit 1
-emitter=
-trap 'kill "$emitter" 2>/dev/null; rm -rf "$tmp"' EXIT
-trap 'exit 1' HUP INT TERM
-mkfifo "$tmp/done" || exit 1
-exec 3<>"$tmp/done"
-while IFS= read -r id <&3; do
-	printf '%s %s %s %s\\n' "$id" "$(cat "$tmp/$id.status")" $(wc -c < "$tmp/$id.out") $(wc -c < "$tmp/$id.err")
-	cat "$tmp/$id.out" "$tmp/$id.err"
-	rm -f "$tmp/$id.sh" "$tmp/$id.in" "$tmp/$id.out" "$tmp/$id.err" "$tmp/$id.status"
-done &
-emitter=$!
-echo ${ ready }
-while IFS= read -r id && IFS= read -r script && IFS= read -r input; do
-	(
-		printf "$script" > "$tmp/$id.sh"
-		printf "$input" > "$tmp/$id.in"
-		sh "$tmp/$id.sh" < "$tmp/$id.in" > "$tmp/$id.out" 2> "$tmp/$id.err"
-		echo $? > "$tmp/$id.status"
-		echo "$id" >&3
-	) &
-done`;
 }
 
 /*

@@ -11,7 +11,6 @@ import { registerCommand as registerImportCommand } from 'cli/commands/import.co
 import { registerCommand as registerMcpCommand } from 'cli/commands/mcp.command';
 import { registerCommand as registerPullCommand } from 'cli/commands/pull.command';
 import { registerCommand as registerPushCommand } from 'cli/commands/push.command';
-import { registerCommand as registerServeCommand } from 'cli/commands/serve.command';
 import { registerCommand as registerSiteCreateCommand } from 'cli/commands/site/create.command';
 import { registerCommand as registerSiteDeleteCommand } from 'cli/commands/site/delete.command';
 import { registerCommand as registerSiteListCommand } from 'cli/commands/site/list.command';
@@ -120,7 +119,7 @@ export async function main() {
 				removeUnusedPhpBuilds,
 				moveAiSessionsToStudioDir,
 			] );
-			if ( argv._[ 0 ] === 'ui' || argv._[ 0 ] === 'serve' ) {
+			if ( argv._[ 0 ] === 'ui' ) {
 				const { initializeTour } = await import( '@studio/common/lib/user-settings/tour' );
 				await initializeTour();
 			}
@@ -308,7 +307,6 @@ export async function main() {
 	registerExportStaticCommand( studioArgv );
 
 	registerUiCommand( studioArgv );
-	registerServeCommand( studioArgv );
 	registerUninstallCommand( studioArgv );
 	registerTelemetryCommand( studioArgv );
 

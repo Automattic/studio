@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import { readAgentIcon } from '../../a2a';
+import { readAgentIcon } from '../../a2a/icon';
 import { wpcomClient } from '../api';
 import {
 	sitesEndpointResponseSchema,
@@ -32,6 +32,8 @@ const SITE_FIELDS = [
 	'site_agent',
 	'site_agent_name',
 	'site_agent_icon',
+	'site_agent_models',
+	'site_agent_default_model',
 ].join( ',' );
 
 export async function fetchSyncableSites(

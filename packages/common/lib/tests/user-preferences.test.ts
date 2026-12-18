@@ -172,14 +172,11 @@ it( 'keeps Live sections and their order separate from Local', async () => {
 	} );
 } );
 
-it( 'keeps concurrent site pins when both clients send an older list', async () => {
+it( 'keeps concurrent site pins', async () => {
 	const context = { sitesRoot: configDir };
 	writePreferences( { sidebarPins: [ 'chat:existing' ] } );
 	const pin = ( key: string ) =>
-		writeUserPreferences(
-			userPreferencesPatchSchema.parse( { sidebarPinToAdd: key, sidebarPins: [ key ] } ),
-			context
-		);
+		writeUserPreferences( userPreferencesPatchSchema.parse( { sidebarPinToAdd: key } ), context );
 	await Promise.all( [ pin( 'site:first' ), pin( 'site:second' ) ] );
 	await pin( 'site:first' );
 	const { sidebarPins } = await readUserPreferences( context );
@@ -602,4 +599,16 @@ it( 'saves a mixed sidebar order and retains rows hidden during a drag', async (
 	const after = await readUserPreferences( context );
 	expect( after.sidebarSiteOrder ).toEqual( [ 'local-one', 'wpcom:32', 'local-two', 'wpcom:31' ] );
 	expect( after.sidebarSiteSort ).toBe( 'manual' );
+} );
+
+it( 'defaults to queue and supports setting and resetting the follow-up behavior', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).followUpBehavior ).toBe( 'queue' );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( { followUpBehavior: 'steer' } ),
+		context
+	);
+	expect( ( await readUserPreferences( context ) ).followUpBehavior ).toBe( 'steer' );
+	await writeUserPreferences( { followUpBehavior: null }, context );
+	expect( ( await readUserPreferences( context ) ).followUpBehavior ).toBe( 'queue' );
 } );

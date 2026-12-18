@@ -5,6 +5,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
@@ -109,6 +110,7 @@ import {
 	listLocalFileTree as listSiteFileTree,
 } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { createUploadPath } from '@studio/common/lib/uploads';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
@@ -257,6 +259,7 @@ export {
 	disconnectRemoteSite,
 	getRemoteBackupId,
 	getRemoteSites,
+	hasSignedOutConnections,
 	listAccountSites,
 	activateRemoteSite,
 	listRemoteBackupFiles,
@@ -472,6 +475,14 @@ export async function setAiSessionModel(
 		throw new Error( `Unknown AI model: ${ model }` );
 	}
 	await appendModelChangeEntry( getSessionsDirectory(), sessionId, '', model );
+}
+
+export async function setAiSessionSiteAgentModel(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	model: string
+): Promise< void > {
+	await setSessionSiteAgentModel( getSessionsDirectory(), sessionId, model );
 }
 
 export async function setAiSessionProvider(
@@ -1349,6 +1360,17 @@ export function downloadChatImage( _event: IpcMainInvokeEvent, url: string ) {
 	} );
 }
 
+// Saves a file the renderer holds only in memory (pasted text) and returns its path.
+export async function saveUploadedFile(
+	_event: IpcMainInvokeEvent,
+	name: string,
+	data: ArrayBuffer
+): Promise< string > {
+	const { path } = createUploadPath( name );
+	await fsPromises.writeFile( path, Buffer.from( data ) );
+	return path;
+}
+
 export async function readLocalMediaFile(
 	_event: IpcMainInvokeEvent,
 	path: string
@@ -1763,6 +1785,7 @@ export async function goToWebviewNavigationHistoryEntry(
 export { showTextContextMenu } from 'src/text-context-menu';
 
 export {
+	setWebviewAnnotationEnabled,
 	openWebviewDevTools,
 	setWebviewColorScheme,
 	clearWebviewBrowsingData,

@@ -1,3 +1,5 @@
+import { readConfig } from '@studio/common/lib/config/store';
+import { getSnapshotExpiry, isWpcomPreview, isSnapshotExpired } from '@studio/common/lib/snapshots';
 import { getProvider } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
@@ -6,6 +8,7 @@ import {
 	type AccountSite,
 	getRemoteSites,
 	getSavedRemoteSites,
+	getSidebarSiteIds,
 	rememberRemoteSite,
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
@@ -41,15 +44,50 @@ function sites( provider: SitesProvider ) {
 // has the sites the user keeps in live mode.
 export async function listAccountSites( provider: SitesProvider ): Promise< AccountSite[] > {
 	const id = provider.id as SitesProviderId;
-	const listed = await forgetRejectedConfig( id, async () =>
-		sites( provider ).list( await readProviderConfig( id ), {
-			planRequired: ! isReprintPullEnabled(),
-		} )
-	);
+	const service = sites( provider );
+	const [ listed, previews ] = await forgetRejectedConfig( id, async () => {
+		const credentials = await readProviderConfig( id );
+		return Promise.all( [
+			service.list( credentials, { planRequired: ! isReprintPullEnabled() } ),
+			id === 'wpcom' && service.previews
+				? service.previews.list( credentials ).catch( async () => {
+						const userId = credentials && 'user' in credentials ? credentials.user?.id : undefined;
+						if ( ! userId ) return [];
+						return ( await readConfig() ).snapshots
+							.filter(
+								( snapshot ) =>
+									snapshot.userId === userId &&
+									isWpcomPreview( snapshot ) &&
+									! isSnapshotExpired( snapshot )
+							)
+							.map( ( snapshot ) => ( {
+								id: snapshot.atomicSiteId,
+								expiresAt: getSnapshotExpiry( snapshot ),
+								shareUrl: snapshot.shareUrl,
+								originId: snapshot.localSiteId,
+								launchUrl: snapshot.launchUrl,
+							} ) );
+				  } )
+				: [],
+		] );
+	} );
 	if ( getProvider( id ).account ) {
 		if ( ! getProvider( id ).sites?.live ) return listed;
-		const saved = new Set( ( await getSavedRemoteSites( id ) ).map( ( site ) => site.id ) );
-		return listed.map( ( site ) => ( { ...site, inSidebar: saved.has( site.id ) } ) );
+		const now = Date.now();
+		const defaults: ( string | number )[] = [];
+		const byId = new Map< string | number, AccountSite[ 'preview' ] >();
+		for ( const { id: siteId, originId, expiresAt, launchUrl, shareUrl } of previews ) {
+			const expired = expiresAt !== undefined && expiresAt <= now;
+			byId.set( siteId, { expiresAt, expired, launchUrl, shareUrl } );
+			// Only cloud previews appear automatically. A local site's preview can be added explicitly.
+			if ( ! expired && originId?.startsWith( 'cloud:' ) ) defaults.push( siteId );
+		}
+		const saved = await getSidebarSiteIds( id, defaults );
+		return listed.map( ( site ) => ( {
+			...site,
+			inSidebar: saved.has( site.id ),
+			preview: byId.get( site.id ),
+		} ) );
 	}
 	const ids = new Set( listed.map( ( site ) => site.id ) );
 	return [

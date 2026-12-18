@@ -47,7 +47,7 @@ The id is the address in one form (`formatSshAddress`): `user@host:/path`, or `s
 What SSH needs of the provider API, none of it specific to SSH:
 
 - **A provider without an account.** A provider whose config is `undefined` has no `account`: there is nothing to connect, and surfaces treat it as connected. Settings and `/connect` leave it out. Publish opens on it only when it was the last provider used.
-- **`sites.connect`**: how the user connects a site that isn't listed from an account, as a form schema like an account's form method. The CLI asks for its fields; the apps show the provider's own form, the `ConnectForm` of `getProviderUi( 'ssh' )`, which may run the services' `action( config, name, input )` on the computer, such as listing the user's SSH hosts. `SitesServices.resolve( config, { input } )` reaches the site and returns it (`resolveRemoteSite` in `@studio/common` and `Connector`), as `resolve( config, { id } )` does for `--remote-site ssh:<id>`, and connecting it is the same as connecting a listed site. SSH's form is `hostOnly`, so surfaces without `capabilities.localMachine` (Studio Cloud) leave SSH out. `newSite` is optional: a provider without it only connects existing sites.
+- **`sites.connect`**: how the user connects a site that isn't listed from an account, as a form schema like an account's form method. The CLI asks for its fields; the apps show the provider's own form, the `ConnectForm` of `getProviderUi( 'ssh' )`, which may run the services' `action( config, name, input )` on the computer, such as listing the user's SSH hosts. `SitesServices.resolve( config, { input } )` reaches the site and returns it (`resolveRemoteSite` in `@studio/common` and `Connector`), as `resolve( config, { id } )` does for `--remote-site ssh:<id>`, and connecting it is the same as connecting a listed site. SSH's form is `hostOnly`, so surfaces without `capabilities.localMachine` leave SSH out. `newSite` is optional: a provider without it only connects existing sites.
 - **`SitesServices.pullArchive( config, site, options, archive, onProgress, signal )`**: writes the site, as a tar of the backup format, to a `WritableStream`. It is the pull of a provider that sends the site rather than a backup to download.
 - **`SitesServices.push`** gets the connected site as Studio stored it, not only its id and name.
 
@@ -134,7 +134,19 @@ In **Add site → Existing site**, **Use SSH…** opens the connection form, inc
 
 The form picks a host from the user's SSH config: Studio lists the `Host` names of `~/.ssh/config` and the files it includes, without patterns, and `ssh -G` says who and where each connects as. "Add SSH host…" asks for a name, the user and server, a port and a key, writes the host to `~/.ssh/studio_config`, puts `Include ~/.ssh/studio_config` first in `~/.ssh/config` once, and keeps it only when `ssh` reaches the server with it, so the host works from the user's terminal too and Studio stores no connection details. The form reaches these through `Connector.runSitesAction` (`SitesServices.action`), which runs one of the provider's actions on the computer.
 
-The form's values go to `Connector.resolveRemoteSite`, which reaches the server before Studio creates or changes anything; `connectRemoteSite` then saves the site it returned. Both run in `@studio/common`, from the main process and from `studio ui`'s server (`POST /remote-sites/:provider/resolve`, and `POST /remote-sites/:provider/actions/:action` for the form's actions). No server version gate is needed, for these or for adding and removing a live site (`POST` and `DELETE /remote-sites/:provider`): the `local` connector meets older servers only on Studio Cloud, which doesn't offer SSH.
+The form's values go to `Connector.resolveRemoteSite`, which reaches the server before Studio creates or changes anything; `connectRemoteSite` then saves the site it returned. Both run in `@studio/common`, from the main process and from `studio ui`'s server (`POST /remote-sites/:provider/resolve`, and `POST /remote-sites/:provider/actions/:action` for the form's actions).
+
+### Connect link
+
+A host or platform can offer an "Open in WordPress Studio" button for a site people reach over SSH with a link that fills in the form:
+
+```
+wp-studio://app/v1/connect-ssh-site?server=deploy@example.com&port=2222&path=/srv/www/example&wpUser=admin
+```
+
+Only `server` is required: `user@host` of letters, digits, `_`, `.` and `-`, neither part starting with `-`. `port` is 1 to 65535, `path` an absolute folder other than `/`, and `wpUser` any text. The Desktop app ignores the link when a parameter is unknown, repeated, empty, longer than 255 characters or holds a control character, or when the link has a fragment or user info (`parseStudioActionLink`). The link can't carry a key, a PHP command or an `ssh` option, and `studio ui` doesn't handle `wp-studio://` links.
+
+The link opens **Add site → Existing site** on the SSH form, with the host, WordPress folder and WordPress user filled in, under a notice that a link filled it in. When a host of the user's SSH config connects as the same user, server and port (its `ssh -G` description), the form selects that host, so its key, `ProxyJump` and other options apply. Otherwise the host list offers `user@server:port` itself, which connects without a config entry. Nothing connects, and nothing is written to the SSH config, until the user clicks **Find site**.
 
 ## Live mode
 

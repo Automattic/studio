@@ -1,4 +1,3 @@
-import { CONNECTING_PROGRESS } from '@studio/common/sites/live-connection';
 import { openLiveSite } from '@studio/common/sites/remote-sites';
 import { parseRemoteSite } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
@@ -12,15 +11,12 @@ const logger = new Logger< string >();
  * Opens a live site's connection and leaves it open, so the next turn of a chat on the site starts
  * without signing in. Resolves with whether the site can be reached that way.
  */
-export async function runCommand(
-	remoteSite: string,
-	onConnecting?: () => void
-): Promise< boolean > {
+export async function runCommand( remoteSite: string ): Promise< boolean > {
 	const { provider, identifier } = parseRemoteSite( remoteSite );
 	if ( ! identifier ) {
 		return false;
 	}
-	const live = await openLiveSite( getProviderServices( provider ), identifier, { onConnecting } );
+	const live = await openLiveSite( getProviderServices( provider ), identifier );
 	await live?.close();
 	return Boolean( live );
 }
@@ -38,9 +34,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 			} ),
 		handler: async ( argv ) => {
 			try {
-				const connected = await runCommand( String( argv.remoteSite ), () =>
-					logger.reportProgress( CONNECTING_PROGRESS )
-				);
+				const connected = await runCommand( String( argv.remoteSite ) );
 				logger.reportResult( { connected } );
 			} catch ( error ) {
 				logger.reportError(

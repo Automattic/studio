@@ -9,20 +9,33 @@ import {
 	Menu,
 	ToolbarButton,
 } from '@studio/ds';
-import { ChevronDownIcon, CloudIcon, ExternalLinkIcon, TrashIcon } from '@studio/ds/icons';
+import {
+	ChevronDownIcon,
+	ExternalLinkIcon,
+	EyeOffIcon,
+	GlobeIcon,
+	TrashIcon,
+} from '@studio/ds/icons';
 import { getProvider } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
-import { updateSidebarSite } from '@/data/queries/use-live-sites';
+import { deleteLivePreview } from '@/data/live-preview';
+import { getLiveSiteDomain, updateSidebarSite } from '@/data/queries/use-live-sites';
+import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
+import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
+import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { CopyLinkMenuItem } from '@/features/clipboard';
+import { getRemoteSiteScreenshot, SiteCard } from '@/features/site-card';
+import { PreviewLaunchButton } from '@/features/site-delivery';
 import { useItemShortcuts } from '@/features/sites/use-item-shortcuts';
+import { useDeleteBlockedReason } from '../site-menu';
 import { SiteChatMenuItems, SitePinMenuItem } from '../site-menu/shared-items';
 import styles from '../site-menu/style.module.css';
 import { useSiteSectionMenu } from '../site-section-menu';
@@ -35,15 +48,19 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	const preview = useSessionPreviewActions();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const { isPinned, togglePin } = useSidebarPins();
-	const [ removing, setRemoving ] = useState( false );
-	const url = site.url ?? '';
+	const [ removing, setRemoving ] = useState< 'remove' | 'delete' >();
+	const url = site.liveRemote?.site.preview?.shareUrl ?? site.url ?? '';
 	const { wpcomDashboardUrl } = site;
 	const remote = site.liveRemote;
-	const removable = remote && ( remote.site.inSidebar || ! getProvider( remote.provider ).account );
+	const account = remote && getProvider( remote.provider ).account;
+	const deletable =
+		remote?.provider === 'wpcom' &&
+		remote.site.preview &&
+		( connector.capabilities.localMachine || connector.removeLiveSite );
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const shortcuts = useItemShortcuts( { pin: togglePinned } );
 	return {
-		siteId: site.id,
+		site,
 		url,
 		shortcuts,
 		pinned: isPinned( sitePinKey( site.id ) ),
@@ -59,29 +76,54 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 			? () => void connector.openExternalUrl( wpcomDashboardUrl )
 			: undefined,
 		togglePin: togglePinned,
-		remove: removable ? () => setRemoving( true ) : undefined,
+		hide:
+			account && remote?.site.inSidebar && ! remote.site.preview
+				? () => setRemoving( 'remove' )
+				: undefined,
+		remove: remote && ! account ? () => setRemoving( 'remove' ) : undefined,
+		delete: deletable ? () => setRemoving( 'delete' ) : undefined,
 		// Rendered apart from the menu, which closes when the dialog opens.
 		removeDialog: removing && remote && (
-			<RemoveLiveSiteDialog remote={ remote } onClose={ () => setRemoving( false ) } />
+			<RemoveLiveSiteDialog
+				remote={ remote }
+				deletes={ removing === 'delete' ? site.id : undefined }
+				onClose={ () => setRemoving( undefined ) }
+			/>
 		),
 	};
 }
 
 function RemoveLiveSiteDialog( {
 	remote,
+	deletes,
 	onClose,
 }: {
 	remote: NonNullable< SiteDetails[ 'liveRemote' ] >;
+	// The site to delete on WordPress.com, rather than take out of the sidebar.
+	deletes?: string;
 	onClose: () => void;
 } ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const cancel = useRef< HTMLButtonElement >( null );
 	const { provider, site } = remote;
+	const name = getRemoteSiteName( site );
+	const domain = getLiveSiteDomain( site );
+	const hide = ! deletes && !! getProvider( provider ).account;
 	const remove = useMutation( {
-		mutationFn: () => connector.removeRemoteSite( provider, site.id ),
+		mutationFn: async () => {
+			if ( deletes ) {
+				await deleteLivePreview( connector, deletes, site );
+			} else {
+				await connector.removeRemoteSite( provider, site.id );
+			}
+		},
 		onSuccess: async () => {
-			await updateSidebarSite( queryClient, provider, site.id, false );
+			if ( deletes ) {
+				await queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } );
+			} else {
+				await updateSidebarSite( queryClient, provider, site.id, false );
+			}
 			onClose();
 		},
 	} );
@@ -91,28 +133,48 @@ function RemoveLiveSiteDialog( {
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(
-							/* translators: %s: site name. */ __( 'Remove %s from the sidebar?' ),
-							getRemoteSiteName( site )
+							deletes
+								? /* translators: %s: site name. */ __( 'Delete %s?' )
+								: hide
+								? /* translators: %s: site name. */ __( 'Hide %s from the sidebar?' )
+								: /* translators: %s: site name. */ __( 'Remove %s from the sidebar?' ),
+							name
 						) }
 					</DialogTitle>
 					<DialogDescription>
-						{ __(
-							'You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.'
-						) }
+						{ deletes
+							? __(
+									'WordPress.com permanently deletes this preview. You can still read your chats.'
+							  )
+							: hide
+							? __(
+									'Your site and chats are saved. To see them again, choose Add site, then Existing site.'
+							  )
+							: __(
+									'You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.'
+							  ) }
 					</DialogDescription>
 				</DialogHeader>
+				{ deletes && (
+					<SiteCard
+						title={ name }
+						description={ domain !== name ? domain : undefined }
+						thumbnailUrl={ getRemoteSiteScreenshot( site ) }
+						fallback={ <GlobeIcon /> }
+					/>
+				) }
 				{ remove.error && <p role="alert">{ remove.error.message }</p> }
 				<DialogFooter>
 					<Button ref={ cancel } disabled={ remove.isPending } onClick={ onClose }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button
-						variant="neutral"
+						variant={ deletes ? 'destructive' : 'neutral' }
 						loadingMode="replace"
 						loading={ remove.isPending }
 						onClick={ () => remove.mutate() }
 					>
-						{ __( 'Remove' ) }
+						{ deletes ? __( 'Delete site' ) : hide ? __( 'Hide' ) : __( 'Remove' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -129,10 +191,12 @@ export function LiveSiteMenuItems( {
 	sectionMenu?: ReactNode;
 	actions: ReturnType< typeof useLiveSiteActions >;
 } ) {
+	const busy = useIsSiteBusy( actions.site );
+	const deleteBlocked = useDeleteBlockedReason( [ actions.site ], busy );
 	return (
 		<div className={ styles.items }>
 			<SiteChatMenuItems
-				siteId={ actions.siteId }
+				siteId={ actions.site.id }
 				newChat={ showChatActions ? actions.newChat : undefined }
 			/>
 			<Menu.Item onClick={ actions.openSite }>
@@ -142,21 +206,34 @@ export function LiveSiteMenuItems( {
 			{ actions.manageOnWpcom && (
 				<Menu.Item onClick={ actions.manageOnWpcom }>
 					<ExternalLinkIcon />
-					{ __( 'Manage on WordPress.com' ) }
+					{ __( 'Open Dashboard' ) }
 				</Menu.Item>
 			) }
-			<CopyLinkMenuItem url={ actions.url } showCopyNotice />
+			{ ! actions.site.liveRemote?.site.preview && (
+				<CopyLinkMenuItem url={ actions.url } showCopyNotice />
+			) }
 			<Menu.Separator />
 			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
 			{ sectionMenu }
+			{ actions.hide && (
+				<Menu.Item onClick={ actions.hide }>
+					<EyeOffIcon />
+					{ __( 'Hide from sidebar' ) }
+				</Menu.Item>
+			) }
+			<PreviewLaunchButton site={ actions.site } menuItem />
+			{ ( actions.remove || actions.delete ) && <Menu.Separator /> }
 			{ actions.remove && (
-				<>
-					<Menu.Separator />
-					<Menu.Item onClick={ actions.remove }>
-						<TrashIcon />
-						{ __( 'Remove from sidebar' ) }
-					</Menu.Item>
-				</>
+				<Menu.Item onClick={ actions.remove }>
+					<TrashIcon />
+					{ __( 'Remove from sidebar' ) }
+				</Menu.Item>
+			) }
+			{ actions.delete && (
+				<Menu.Item destructive disabled={ !! deleteBlocked } onClick={ actions.delete }>
+					<TrashIcon />
+					{ __( 'Delete' ) }
+				</Menu.Item>
 			) }
 		</div>
 	);
@@ -167,7 +244,8 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 	const actions = useLiveSiteActions( site );
 	const { sectionMenu, sectionDialog } = useSiteSectionMenu( site.id, actions.pinned );
 	const name = getRemoteSiteName( site );
-	const liveLabel = __( 'Live site' );
+	const SiteIcon = siteIcons[ getSiteType( site.liveRemote?.site ) ];
+	const liveLabel = getEnvironmentLabel( site.liveRemote?.site ) ?? __( 'Live site' );
 	return (
 		<>
 			<Menu.Root key={ site.id } modal={ false }>
@@ -186,7 +264,7 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 						/>
 					}
 				>
-					<CloudIcon data-icon="inline-start" />
+					<SiteIcon data-icon="inline-start" />
 					<span className={ styles.liveSiteName }>{ name }</span>
 					<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 				</Menu.Trigger>

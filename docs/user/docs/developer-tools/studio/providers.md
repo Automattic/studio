@@ -31,7 +31,7 @@ The agent needs one AI provider before it can build. Use a plan or key you alrea
 | **OpenAI API**     | An OpenAI API key                                   | Your OpenAI account                                                                                                                                  | GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3 Astra, or others your account runs                                              | Yes          |
 | **Anthropic**      | A Claude subscription, or an Anthropic API key      | Your Claude plan, or your Anthropic account                                                                                                          | Sonnet 5.5, Opus 5.5, Fable 5.2, Haiku 5.5, or others your account runs                                             | No           |
 | **Google Gemini**  | A Gemini API key                                    | Your Google AI Studio project                                                                                                                        | Gemini 3.8 Flash, Gemini 4 Argon, or others your account runs                                                       | Yes          |
-| **GitHub Copilot** | A GitHub account with a Copilot plan                | Your Copilot plan                                                                                                                                    | The ones your plan includes, from Sonnet 5.5, GPT-6.1 Terra, Gemini 4 Argon, and others                             | No           |
+| **GitHub Copilot** | A GitHub account with a Copilot plan                | Your Copilot plan                                                                                                                                    | The ones your plan includes, from Sonnet 5.5, GPT-6.1 Terra, and others                                             | No           |
 | **Meta**           | A Meta API key                                      | Your Meta Model API account                                                                                                                          | Muse Spark 1.3, Muse Wonder, or others your account runs                                                            | Yes          |
 | **Grok Build**     | A supported Grok Build subscription                 | Your Grok plan                                                                                                                                       | Grok models your plan includes                                                                                      | Yes          |
 | **xAI API**        | An xAI API key                                      | Your xAI account                                                                                                                                     | Grok 4.7, Grok 4.3, or others your account runs                                                                     | Yes          |
@@ -39,6 +39,8 @@ The agent needs one AI provider before it can build. Use a plan or key you alrea
 | **Local LLM**      | A model server you run, such as Ollama or LM Studio | Nobody                                                                                                                                               | The ones your server serves                                                                                         | No           |
 
 An API key is a long code that lets an app use your account with an AI company. You create one on that company’s site and paste it into WordPress Studio.
+
+WordPress Studio keeps your WordPress.com login and every provider’s keys and tokens in your system’s keychain, under “WordPress Studio”: Keychain on macOS, Credential Manager on Windows, or the Secret Service on Linux, such as GNOME Keyring or KWallet. The desktop app and the CLI read the same entries. Where there’s no keychain to use, such as on a Linux server you reach over SSH, they stay in WordPress Studio’s [settings file](https://wordpress.studio/docs/frequently-asked-questions/#where-does-wordpress-studio-keep-its-settings).
 
 Click **Connect** beside a provider. If it supports multiple sign-in methods, choose one in the dialog. A browser sign-in takes you to the provider to approve access. For an API key or a local server, enter the details in the dialog and click **Connect**.
 
@@ -48,10 +50,10 @@ Click the pin beside a model to put it at the top of the composer’s model menu
 
 ### WordPress.com
 
-1.  Click **Connect** next to **WordPress.com**.
-2.  Sign in with your WordPress.com account in your browser.
+1.  Click **Log in or create account** next to **WordPress.com**.
+2.  Log in with your WordPress.com account in your browser, or create one. If you come back to WordPress Studio before you finish, click **Log in or create account** again to start over.
 
-You don’t need an API key. A new account gets a one-time free allowance, which works with the Fast model. When it runs out you can use the AI you already have, or buy AI credits from WordPress.com. Once you’re signed in, select **View usage** to see your balance.
+You don’t need an API key. A new account gets a one-time free allowance, which works with the Fast model. When it runs out you can use the AI you already have, or buy AI credits from WordPress.com. Once you’re signed in, select **View usage** to see your balance. A new account must verify its email address before it can use WordPress.com AI. See [Why does WordPress Studio ask me to verify my email?](https://wordpress.studio/docs/providers/#why-does-wordpress-studio-ask-me-to-verify-my-email)
 
 WordPress.com offers three models named Fast, Balanced, and Strong. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
 
@@ -167,7 +169,7 @@ Local LLM is only offered in the desktop app, and in WordPress Studio UI when yo
 
 ### Change or remove an AI provider
 
-Open the actions menu (⋮) next to a connected provider. You can replace a key or token, update a local server address, switch sign-in methods where supported, or choose **Disconnect**. For WordPress.com, choose **Log out** from the account menu. You’ll need to sign in again to publish to WordPress.com.
+Open the actions menu (⋮) next to a connected provider. You can replace a key or token, update a local server address, switch sign-in methods where supported, or choose **Disconnect**. For WordPress.com, choose **Log out** from the account menu, or click **Log out** under **Account** in **Settings → General**, then confirm in the **Log out of WordPress.com?** dialog. You’ll need to log in again to use WordPress.com features, such as publishing to WordPress.com. The actions menu (**⋮**) next to **Log out** in **Settings → General** has **Manage account** and **Manage sites**, which open WordPress.com.
 
 ### Choose the AI for a chat
 
@@ -187,15 +189,17 @@ The agent can make images for your site with WordPress.com, OpenAI with an API k
 
 A hosting provider is where **Publish** sends your site.
 
-| Provider          | What you can do                                                                                                                                                                                         | What you need                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| **WordPress.com** | Publish to a new site, or update one you already have on WordPress.com or Pressable. You can also pull a site into WordPress Studio and share a [preview](https://wordpress.studio/docs/preview-sites/) | A WordPress.com account                                        |
-| **Spacefast**     | Publish a static copy of WordPress. Forms, comments, and other features that need WordPress running won’t work in the copy                                                                              | A Spacefast account                                            |
-| **SSH** _(Beta)_  | Push to and pull from a WordPress site on any server you reach over SSH with a key and PHP, including WordPress.com and Pressable SSH hosts                                                             | An OpenSSH client, key-based SSH access, and PHP on the server |
+| Provider          | What you can do                                                                                                                                                                                                                                                                                     | What you need                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **WordPress.com** | Publish to a new site, or update one you already have on WordPress.com or Pressable. You can also pull a site into WordPress Studio, [work on it directly](https://wordpress.studio/docs/sync/#work-on-a-hosted-site-directly), and share a [preview](https://wordpress.studio/docs/preview-sites/) | A WordPress.com account                                        |
+| **Spacefast**     | Publish a static copy of WordPress. Forms, comments, and other features that need WordPress running won’t work in the copy                                                                                                                                                                          | A Spacefast account                                            |
+| **SSH** _(Beta)_  | Push to and pull from a WordPress site on any server you reach over SSH with a key and PHP, including WordPress.com and Pressable SSH hosts, or work on that site directly                                                                                                                          | An OpenSSH client, key-based SSH access, and PHP on the server |
 
 ### WordPress.com and Pressable
 
-Click **Connect** next to **WordPress.com** and sign in. If you’re already signed in, there is nothing more to do.
+Click **Log in** next to **WordPress.com** and log in. If you’re already logged in, there is nothing more to do: the row’s actions menu (**⋮**) has **Manage sites** and **Find a domain**, which open WordPress.com.
+
+WordPress Studio publishes to a WordPress.com site over SSH with a key of its own, so you don’t set up SSH yourself. A site whose plan includes hosting features that aren’t turned on yet can have them [activated from WordPress Studio](https://wordpress.studio/docs/sync/#activate-hosting-features).
 
 Pressable doesn’t have its own entry. Your Pressable sites show up next to your WordPress.com sites when Jetpack on the Pressable site uses the same WordPress.com account as WordPress Studio. See [Compatible sites](https://wordpress.studio/docs/sync/#compatible-sites) for which sites you can publish to.
 
@@ -208,7 +212,7 @@ When your Spacefast account belongs to more than one team, the **Publish** panel
 
 ### SSH (Beta)
 
-SSH doesn’t connect a single account in **Hosting**. Instead, you connect each site from **Publish** or **Add site → Existing site → Use SSH…**, using a host from your SSH config or by clicking **Add SSH host…**. WordPress Studio uses your local OpenSSH client and never stores a password.
+SSH doesn’t connect a single account in **Hosting**, where its row has a **Learn more** button. Instead, you connect each site from **Publish** or **Add site → Existing site → Use SSH…**, using a host from your SSH config or by clicking **Add SSH host…**. From **Add site**, you can make a local copy or [work on the site directly](https://wordpress.studio/docs/sync/#work-on-a-hosted-site-directly). WordPress Studio uses your local OpenSSH client and never stores a password.
 
 SSH is available in the desktop app, in `studio ui` on the same computer, and in the CLI. See [Publish and pull over SSH](https://wordpress.studio/docs/sync/#publish-and-pull-over-ssh) for requirements and steps.
 
@@ -240,7 +244,8 @@ You can build with the agent without a WordPress.com account, as long as you hav
 - Use the free allowance, or the Fast, Balanced, and Strong models
 - Share a [preview](https://wordpress.studio/docs/preview-sites/)
 - Publish to a WordPress.com or Pressable site, or pull one into WordPress Studio
-- Ask the agent to work on one of your WordPress.com sites
+- Work on one of your WordPress.com or Pressable sites directly, or chat with a WordPress.com site’s own agent
+- Find, buy, or set up a [domain](https://wordpress.studio/docs/sync/#get-a-domain-for-your-site) on WordPress.com
 - [Send feedback from a chat](https://wordpress.studio/docs/studio-code/#send-feedback-from-a-chat)
 
 ## Agent plugins are separate
@@ -253,7 +258,11 @@ You install agent plugins on the **Agents** page of Settings, or from the termin
 
 ### Why can’t I choose Fast, Balanced, or Strong?
 
-These models come from WordPress.com. Log in with WordPress.com, or click **Connect** next to **WordPress.com**. Balanced and Strong also need your first AI credit purchase. Until then, the model menu marks them **Needs credits**, and choosing one opens **Settings → Usage**. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
+These models come from WordPress.com. Click **Log in or create account** next to **WordPress.com** in **Settings → Models**. Balanced and Strong also need your first AI credit purchase. Until then, the model menu marks them **Needs credits**, and choosing one opens **Settings → Usage**. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
+
+### Why does WordPress Studio ask me to verify my email?
+
+WordPress.com gives no AI credits to an account whose email address isn’t verified, so the composer shows “Verify your WordPress.com email.” Open the verification email from WordPress.com and follow its link, then come back to WordPress Studio. If the notice is still there, click **Retry**.
 
 ### Why doesn’t the agent make images?
 

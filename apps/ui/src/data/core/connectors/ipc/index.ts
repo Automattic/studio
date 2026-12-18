@@ -22,6 +22,7 @@ import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
 import { toPortConflictError } from '@/data/core/port-conflict';
 import type {
+	AddSitePayload,
 	AgentApp,
 	ActiveAgentRun,
 	AiSessionSummary,
@@ -140,6 +141,7 @@ export function createIpcConnector(): Connector {
 		// Native desktop app: every affordance is available.
 		capabilities: {
 			messageReplies: true,
+			chatMentions: true,
 			sessionConfirmations: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
@@ -328,11 +330,11 @@ export function createIpcConnector(): Connector {
 				: image;
 		},
 		async getFilePath( file ) {
-			// `webUtils.getPathForFile` is a synchronous preload-only API; the
-			// connector wraps it in a Promise to keep the surface uniform and
-			// to leave room for non-Electron connectors that might resolve the
-			// path asynchronously.
-			return ( ipcApi.getPathForFile( file ) as string ) ?? '';
+			// A file with no path on disk (pasted text) is saved to a temporary one.
+			return (
+				( ipcApi.getPathForFile( file ) as string ) ||
+				( ipcApi.saveUploadedFile( file.name, await file.arrayBuffer() ) as Promise< string > )
+			);
 		},
 
 		async readLocalMediaFile( path ): Promise< LocalMediaFile > {
@@ -555,6 +557,9 @@ export function createIpcConnector(): Connector {
 		async setSiteVisibility( provider, id, value ) {
 			return ipcApi.setSiteVisibility( provider, id, value );
 		},
+		async hasSignedOutConnections( provider, localSiteId ) {
+			return await ipcApi.hasSignedOutConnections( provider, localSiteId );
+		},
 		async listAccountSites( provider ) {
 			return await ipcApi.listAccountSites( provider );
 		},
@@ -709,6 +714,10 @@ export function createIpcConnector(): Connector {
 
 		async setSessionModel( sessionId, model ) {
 			await ipcApi.setAiSessionModel( sessionId, model );
+		},
+
+		async setSessionSiteAgentModel( sessionId, model ) {
+			await ipcApi.setAiSessionSiteAgentModel( sessionId, model );
 		},
 
 		async setSessionProvider( sessionId, provider, model, thinking ) {
@@ -910,11 +919,6 @@ export function createIpcConnector(): Connector {
 		},
 
 		connectLiveSite: ( remoteSite ) => ipcApi.connectLiveSite( remoteSite ),
-		onLiveSiteConnecting: ( listener ) =>
-			ipcListener.subscribe(
-				'live-site-connecting',
-				( _event: unknown, payload: { remoteSite: string } ) => listener( payload.remoteSite )
-			),
 		prefetchBlueprintPackages( blueprint ) {
 			ipcApi.prefetchBlueprintPackages( blueprint );
 		},
@@ -1088,10 +1092,8 @@ export function createIpcConnector(): Connector {
 		onAddSite( listener ) {
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			const ipcListener = ( window as any ).ipcListener;
-			return ipcListener.subscribe(
-				'add-site',
-				( _event: unknown, payload?: { backup?: { path: string; name: string } } ) =>
-					listener( payload )
+			return ipcListener.subscribe( 'add-site', ( _event: unknown, payload?: AddSitePayload ) =>
+				listener( payload )
 			);
 		},
 

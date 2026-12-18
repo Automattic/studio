@@ -25,28 +25,37 @@ import { pendingComposerFilesSlot } from './pending-files';
 // staged annotations show first, as one file.
 export function useDraftAttachments( {
 	initialAttachments,
+	editing,
 	siteId,
 	annotationSiteId,
 	dropTarget,
 	textareaRef,
 }: {
 	initialAttachments: ComposerAttachment[];
+	editing: boolean;
 	siteId?: string;
 	annotationSiteId?: string;
 	dropTarget: HTMLElement | null;
 	textareaRef: RefObject< { focus(): void } | null >;
 } ) {
+	// A read can finish while the user edits a queued message. Keep each
+	// draft's uploads and failures with the draft that owns them.
+	const draft = useComposerAttachments( initialAttachments, { retainFailures: true } );
+	const edit = useComposerAttachments( [], { retainFailures: true } );
 	const {
 		error: attachmentError,
+		errorKind: attachmentErrorKind,
+		dismissError: dismissAttachmentError,
 		attachments,
 		addFiles,
 		addDroppedImage,
+		hasFailedAttachment,
 		pendingAttachments,
 		attachmentStatus,
 		removeAttachment,
 		restore: restoreAttachments,
 		pasteHandlers,
-	} = useComposerAttachments( initialAttachments );
+	} = editing ? edit : draft;
 	const pendingFiles = useSyncExternalStore(
 		pendingComposerFilesSlot.subscribe,
 		pendingComposerFilesSlot.getSnapshot
@@ -100,8 +109,20 @@ export function useDraftAttachments( {
 			  )
 			: removeAttachment( attachment.id );
 
+	const { pendingAttachments: editPending, restore: restoreEdit } = edit;
 	return {
+		draftAttachments: draft.attachments,
+		resetEditAttachments: useCallback(
+			( next: ComposerAttachment[] ) => {
+				for ( const pending of editPending ) pending.cancel();
+				restoreEdit( next );
+			},
+			[ editPending, restoreEdit ]
+		),
+		addFiles,
 		attachmentError,
+		attachmentErrorKind,
+		dismissAttachmentError,
 		attachments,
 		restoreAttachments,
 		pasteHandlers,
@@ -110,6 +131,7 @@ export function useDraftAttachments( {
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
+		hasFailedAttachment,
 		pendingAttachments,
 		attachmentStatus,
 		focusComposer,

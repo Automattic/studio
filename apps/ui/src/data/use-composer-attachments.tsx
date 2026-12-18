@@ -5,6 +5,7 @@ import {
 } from '@studio/agent/protocol/chat-images';
 import {
 	getComposerClipboardFiles,
+	getLargePastedTextFile,
 	mergeComposerAttachments,
 	prepareComposerAttachments,
 	toComposerSendAttachments,
@@ -13,6 +14,7 @@ import {
 } from '@studio/agent/protocol/composer-attachments';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import {
 	getDroppedImageName,
@@ -30,19 +32,45 @@ export type PendingAttachment = {
 	cancel: () => void;
 };
 
+function getAttachmentMessages() {
+	return {
+		imageTooLarge: __( 'Images must be 5 MB or smaller' ),
+		imageReadFailed: __( 'Failed to read the attached image' ),
+		fileAttachFailed: __( 'This file could not be attached' ),
+		maxImages: sprintf(
+			/* translators: %d: maximum number of images. */
+			__( 'You can attach up to %d images per message' ),
+			STUDIO_CHAT_MAX_IMAGES
+		),
+		totalImagesTooLarge: __( 'Attached images are too large to send together' ),
+		maxFiles: sprintf(
+			/* translators: %d: maximum number of files. */
+			__( 'You can attach up to %d files' ),
+			STUDIO_CHAT_MAX_FILES
+		),
+	};
+}
+
 export function useComposerAttachments(
 	initialAttachments: ComposerAttachment[] = [],
-	onError?: () => void
+	{ onError, retainFailures = false }: { onError?: () => void; retainFailures?: boolean } = {}
 ) {
 	const connector = useConnector();
 	const [ pendingAttachments, setPendingAttachments ] = useState< PendingAttachment[] >( [] );
 	const [ completion, setCompletion ] = useState< 'ready' | 'cancelled' | null >( null );
 	const nextAttachmentId = useRef( 0 );
+	const [ failures, setFailures ] = useState<
+		{ id: number; reason: string; kind: PendingAttachment[ 'kind' ] }[]
+	>( [] );
+	const order = useRef( new Map< string, number >() );
 
-	const [ error, setErrorMessage ] = useState< string | null >( null );
+	const [ error, setErrorMessage ] = useState< {
+		message: string;
+		kind?: PendingAttachment[ 'kind' ];
+	} | null >( null );
 	const setError = useCallback(
-		( message: string | null ) => {
-			setErrorMessage( message );
+		( message: string | null, kind?: PendingAttachment[ 'kind' ] ) => {
+			setErrorMessage( message ? { message, kind } : null );
 			if ( message ) onError?.();
 		},
 		[ onError ]
@@ -59,6 +87,10 @@ export function useComposerAttachments(
 		(
 			items: ComposerAttachment[] | ( ( current: ComposerAttachment[] ) => ComposerAttachment[] )
 		) => {
+			if ( typeof items !== 'function' ) {
+				setFailures( [] );
+				order.current.clear();
+			}
 			setError( null );
 			setCompletion( null );
 			setTrackedAttachments(
@@ -76,24 +108,13 @@ export function useComposerAttachments(
 	// `reserved` attachments travel in the same message from elsewhere, so they
 	// count against the limits without joining this list.
 	const attachFile = useCallback(
-		async ( source: File | string, signal: AbortSignal, reserved: ComposerAttachment[] ) => {
-			const messages = {
-				imageTooLarge: __( 'Images must be 5 MB or smaller' ),
-				imageReadFailed: __( 'Failed to read the attached image' ),
-				fileAttachFailed: __( 'This file could not be attached' ),
-				maxImages: sprintf(
-					/* translators: %d: maximum number of images. */
-					__( 'You can attach up to %d images per message' ),
-					STUDIO_CHAT_MAX_IMAGES
-				),
-				totalImagesTooLarge: __( 'Attached images are too large to send together' ),
-				maxFiles: sprintf(
-					/* translators: %d: maximum number of files. */
-					__( 'You can attach up to %d files' ),
-					STUDIO_CHAT_MAX_FILES
-				),
-			};
-
+		async (
+			source: File | string,
+			signal: AbortSignal,
+			reserved: ComposerAttachment[],
+			id: number,
+			messages: ReturnType< typeof getAttachmentMessages >
+		) => {
 			let file: File;
 			if ( typeof source === 'string' ) {
 				try {
@@ -126,7 +147,14 @@ export function useComposerAttachments(
 
 			const existing = [ ...reserved, ...attachmentsRef.current ];
 			const merged = mergeComposerAttachments( existing, prepared.attachments, messages );
-			setTrackedAttachments( merged.attachments.slice( reserved.length ) );
+			for ( const entry of prepared.attachments ) order.current.set( entry.id, id );
+			setTrackedAttachments(
+				merged.attachments
+					.slice( reserved.length )
+					.sort(
+						( a, b ) => ( order.current.get( a.id ) ?? -1 ) - ( order.current.get( b.id ) ?? -1 )
+					)
+			);
 			return merged.error;
 		},
 		[ connector, setTrackedAttachments ]
@@ -163,15 +191,34 @@ export function useComposerAttachments(
 			] );
 
 			// Show the whole selection immediately, but apply attachment limits in selection order.
+			const messages = getAttachmentMessages();
 			const errors = new Set< string >();
-			for ( const { source, signal, finish } of queue ) {
+			for ( const { item, source, signal, finish } of queue ) {
 				if ( signal.aborted ) continue;
 				try {
-					const failure = await attachFile( source, signal, reserved );
+					const failure = await attachFile( source, signal, reserved, item.id, messages ).catch(
+						() => __( 'This file could not be attached' )
+					);
 					if ( signal.aborted ) continue;
 					if ( failure ) {
+						if (
+							retainFailures &&
+							( failure === messages.maxImages ||
+								failure === messages.maxFiles ||
+								failure === messages.totalImagesTooLarge )
+						) {
+							toast.error( failure, { id: 'composer-attachment-limit' } );
+							continue;
+						}
+						if ( retainFailures && failure !== messages.imageTooLarge ) {
+							setFailures( ( current ) => [
+								...current,
+								{ id: item.id, reason: failure, kind: item.kind },
+							] );
+							continue;
+						}
 						errors.add( failure );
-						setError( [ ...errors ].join( ' ' ) );
+						setError( [ ...errors ].join( ' ' ), item.kind );
 					} else {
 						setCompletion( 'ready' );
 					}
@@ -180,11 +227,11 @@ export function useComposerAttachments(
 				}
 			}
 		},
-		[ attachFile, setError ]
+		[ attachFile, retainFailures, setError ]
 	);
 
 	const addFiles = useCallback(
-		( incoming: FileList | File[], reserved?: ComposerAttachment[] ) =>
+		( incoming: FileList | ( File | string )[], reserved?: ComposerAttachment[] ) =>
 			attach( Array.from( incoming ), reserved ),
 		[ attach ]
 	);
@@ -193,6 +240,8 @@ export function useComposerAttachments(
 	const onPaste = useCallback(
 		( event: React.ClipboardEvent ) => {
 			const files = getComposerClipboardFiles( event.clipboardData );
+			const textFile = files.length ? null : getLargePastedTextFile( event.clipboardData );
+			if ( textFile ) files.push( textFile );
 			if ( files.length === 0 ) {
 				return;
 			}
@@ -205,14 +254,26 @@ export function useComposerAttachments(
 	const getAttachmentStatus = () => {
 		if ( pendingAttachments.length > 1 ) return __( 'Attaching files…' );
 		if ( pendingAttachments.length ) return __( 'Attaching file…' );
-		if ( error ) return '';
+		if ( failures.length || error ) return '';
 		if ( completion === 'ready' ) return __( 'Attachments ready' );
 		if ( completion === 'cancelled' ) return __( 'Attachment canceled' );
 		return '';
 	};
 
+	const failure = failures[ 0 ];
+	const dismissError = () => {
+		if ( failure ) {
+			setFailures( ( current ) => current.filter( ( f ) => f.id !== failure.id ) );
+		} else {
+			setError( null );
+		}
+	};
+
 	return {
-		error,
+		error: failure?.reason ?? error?.message ?? null,
+		errorKind: failure?.kind ?? error?.kind,
+		dismissError,
+		hasFailedAttachment: !! failure,
 		setError,
 		attachments,
 		addFiles,

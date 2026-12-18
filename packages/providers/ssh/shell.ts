@@ -4,28 +4,29 @@ import { createReadStream, existsSync } from 'node:fs';
 import { lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
 import { keptConnectionOwner, keptConnectionsFolderPath } from './kept-owner';
+import {
+	KEPT_IDLE_SECONDS,
+	prepareWpCli,
+	type RunOptions as ScriptRunOptions,
+	type Ssh as ScriptSsh,
+	type SshConnection,
+	type SshInput,
+	type SshResult,
+	type WpCliPhar,
+} from './script';
+import { shellServer } from './shell-server';
 import type { SshTarget } from './address';
-import { connectKeeper, keeperServer, startKeeper, type Keeper } from './keeper';
-import type { Readable } from 'node:stream';
+import { connectKeeper, startKeeper, type Keeper } from './keeper';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
+
+export { inSite, shellQuote, syncFolder, wpJson, type SshConnection } from './script';
 
 type SshHost = Omit< SshTarget, 'path' >;
-
-// POSIX single quotes: everything inside is literal, except a quote, which closes and reopens them.
-export function shellQuote( value: string ): string {
-	return `'${ value.replace( /'/g, `'\\''` ) }'`;
-}
-
-// What Studio needs to reach a connected site: where it is, how PHP runs there, and where the site
-// keeps its content.
-export interface SshConnection extends SshTarget {
-	php: string;
-	contentDir: string;
-	multisite?: true;
-}
 
 export function requireSingleSite( site: SshConnection ): void {
 	if ( site.multisite ) {
@@ -34,50 +35,6 @@ export function requireSingleSite( site: SshConnection ): void {
 			'ssh_multisite'
 		);
 	}
-}
-
-/**
- * Shell lines that set `$base` to where Studio keeps its files on the server: the login user's home,
- * unless the site's folder holds it, where the web server might serve them. WP Engine deletes what a
- * session writes outside the site's folder, and keeps `_wpeprivate` in it off the web.
- */
-function studioBase( sitePath: string ): string {
-	return `root=$(cd ${ shellQuote( sitePath ) } && pwd -P)
-home=$(cd ~ && pwd -P)
-if [ -d "$root/_wpeprivate" ] && [ -w "$root/_wpeprivate" ]; then base=$root/_wpeprivate
-else case "$home/" in "$root"/*) base=\${TMPDIR:-/tmp} ;; *) base=$home ;; esac
-fi`;
-}
-
-// Shell lines that set `$dir` to the folder of a push or pull named `run`.
-export function syncFolder( sitePath: string, run: string ): string {
-	return `${ studioBase( sitePath ) }
-dir="$base/.studio-sync/${ run }"`;
-}
-
-/**
- * Shell lines that move into the site's folder and define `studio_wp`, which runs Studio's WP-CLI
- * there, the phar `uploadWpCli` named. Its global flags come before the command, where a server that
- * sets `WP_CLI_STRICT_ARGS_MODE` accepts them. Hosts such as WordPress.com and Pressable keep
- * WordPress itself in a folder of its own, which the site's `wp-load.php` links into.
- */
-export function inSite(
-	{ path, php }: Pick< SshConnection, 'path' | 'php' >,
-	wpCli: string,
-	// Loads the site's plugins and theme, which the agent's commands on a live site need. A sync
-	// leaves them out, so that a broken plugin can't stop it.
-	{ loadSite = false }: { loadSite?: boolean } = {}
-): string {
-	return `${ studioBase( path ) }
-cd ${ shellQuote( path ) }
-studio_core=
-if [ ! -e wp-includes/version.php ] && [ -L wp-load.php ]; then
-	studio_core=$(dirname "$(readlink wp-load.php)")
-	case "$studio_core" in /*) ;; *) studio_core=${ shellQuote( path ) }/$studio_core ;; esac
-fi
-studio_wp() { ${ php } -d memory_limit=-1 "$base/.studio-sync/${ wpCli }" \${studio_core:+"--path=$studio_core"} $( [ "$(id -u)" != 0 ] || echo --allow-root )${
-		loadSite ? '' : ' --skip-plugins --skip-themes'
-	} "$@"; }`;
 }
 
 // Windows ships the OpenSSH client, which an app's PATH doesn't always include.
@@ -277,19 +234,18 @@ function spawnError( error: NodeJS.ErrnoException ): Error {
 	);
 }
 
-interface RunOptions {
-	// Compresses what the connection carries, for output that isn't compressed already.
-	compress?: boolean;
-	signal?: AbortSignal;
-	stdin?: Readable;
-	// Takes the output instead of the returned string.
-	stdout?: WritableStream< Uint8Array >;
-}
+// A command's stdin: what any connection takes, or a Node stream.
+type NodeInput = SshInput | Readable;
+type RunOptions = ScriptRunOptions< NodeInput >;
+export type Ssh = ScriptSsh< NodeInput >;
 
-interface SshResult {
-	exitCode: number | null;
-	stdout: string;
-	stderr: string;
+function nodeStream( input: NodeInput ): Readable {
+	if ( ArrayBuffer.isView( input ) ) {
+		return Readable.from( [ input ] );
+	}
+	return 'getReader' in input
+		? Readable.fromWeb( input as NodeReadableStream< Uint8Array > )
+		: input;
 }
 
 function spawnSsh(
@@ -308,7 +264,7 @@ function spawnSsh(
 		// The command may exit before it reads everything; its exit code says what happened.
 		child.stdin!.on( 'error', () => undefined );
 		if ( options.stdin ) {
-			options.stdin.pipe( child.stdin! );
+			nodeStream( options.stdin ).pipe( child.stdin! );
 		} else {
 			child.stdin!.end( script );
 		}
@@ -433,9 +389,6 @@ async function keptConnectionsFolder(): Promise< string | undefined > {
 	return own ? folder : undefined;
 }
 
-// How long a kept connection waits for the next turn.
-const KEPT_IDLE_SECONDS = 600;
-
 // How long a process waits for another to sign in to the same server, and after which a lock
 // left by a process that died no longer counts.
 const KEPT_LOCK_MS = 60_000;
@@ -537,7 +490,7 @@ function openKeptKeeper(
 			const ready = `studio-ready-${ randomBytes( 8 ).toString( 'hex' ) }`;
 			const started = await startKeeper( {
 				command: sshExecutable(),
-				args: sshArgs( target, oneLine( keeperServer( ready ) ), { acceptNewHostKey } ),
+				args: sshArgs( target, oneLine( shellServer( ready ) ), { acceptNewHostKey } ),
 				ready,
 				info: `${ base }.json`,
 				idleMs: KEPT_IDLE_SECONDS * 1000,
@@ -575,7 +528,7 @@ function keptSsh(
 ): Ssh & { close(): Promise< void > } {
 	const exec = async ( command: string, options: RunOptions = {} ) => {
 		options.signal?.throwIfAborted();
-		const input = options.stdin ? await readAll( options.stdin ) : Buffer.alloc( 0 );
+		const input = options.stdin ? await readAll( nodeStream( options.stdin ) ) : Buffer.alloc( 0 );
 		const result = await keeper.request( withExitCode( command ), input );
 		options.signal?.throwIfAborted();
 		if ( result.exitCode === 255 ) {
@@ -607,17 +560,6 @@ function keptSsh(
 		transfer: ( command, options ) => runSsh( target, command, { ...options, acceptNewHostKey } ),
 		close: async () => keeper.close(),
 	};
-}
-
-export interface Ssh {
-	// Runs a command over the shared connection.
-	run( command: string, options?: RunOptions ): Promise< string >;
-	// Runs a command over the shared connection and resolves with how it ended, whatever its exit
-	// code: only failing to reach the server rejects.
-	exec( command: string, options?: RunOptions ): Promise< { exitCode: number } & SshResult >;
-	// Runs a command that moves an archive, on a connection of its own: a shared one slows it to a
-	// crawl.
-	transfer( command: string, options?: RunOptions ): Promise< string >;
 }
 
 /**
@@ -681,20 +623,6 @@ export async function withSsh< T >(
 	}
 }
 
-// WP-CLI output can be preceded by messages from plugins or the login shell.
-export function wpJson( output: string ): unknown {
-	const line = output
-		.trim()
-		.split( '\n' )
-		.reverse()
-		.find( ( candidate ) => candidate.startsWith( '{' ) );
-	try {
-		return line ? JSON.parse( line ) : undefined;
-	} catch {
-		return undefined;
-	}
-}
-
 // Studio's own WP-CLI, which each Studio process names in STUDIO_WP_CLI_PHAR, named by its hash.
 let studioWpCli: { file: string; name: Promise< string > } | undefined;
 function studioWpCliName( file: string ): Promise< string > {
@@ -708,28 +636,8 @@ function studioWpCliName( file: string ): Promise< string > {
 	return studioWpCli.name;
 }
 
-/**
- * Puts Studio's WP-CLI on the server, in the folder Studio keeps there, unless it's there already,
- * and removes the ones older Studio versions put there. Resolves with its file name, for `inSite`.
- * One WP-CLI everywhere behaves the same on every server, whichever one the host installed.
- */
-export async function uploadWpCli(
-	ssh: Ssh,
-	site: Pick< SshConnection, 'destination' | 'path' | 'php' >
-): Promise< string > {
-	return ( await prepareWpCli( ssh, site, false ) ).name;
-}
-
-/**
- * `uploadWpCli`, which also makes the drafts folder (unless `withDrafts` is false) in the same SSH
- * command as the check for WP-CLI, so a server that has WP-CLI already costs one round trip.
- * Resolves with the phar's name and the drafts folder.
- */
-export async function prepareWpCli(
-	ssh: Ssh,
-	site: Pick< SshConnection, 'destination' | 'path' | 'php' >,
-	withDrafts = true
-): Promise< { name: string; drafts: string } > {
+// Studio's own WP-CLI as `uploadWpCli` takes it, read from the file when a server needs it.
+export async function studioWpCliPhar(): Promise< WpCliPhar< Readable > > {
 	const file = process.env.STUDIO_WP_CLI_PHAR;
 	if ( ! file || ! existsSync( file ) ) {
 		throw new RemoteSiteError(
@@ -737,49 +645,12 @@ export async function prepareWpCli(
 			'ssh_wp_cli'
 		);
 	}
-	const name = await studioWpCliName( file );
-	const phar = `"$base/.studio-sync/${ name }"`;
-	const lines = (
-		await ssh.run( `${ studioBase( site.path ) }
-${
-	withDrafts
-		? `mkdir -p "$base/.studio-sync/drafts"
-printf '%s\\n' "$base/.studio-sync/drafts"`
-		: ''
+	return { name: await studioWpCliName( file ), content: async () => createReadStream( file ) };
 }
-if ! command -v ${ site.php.split( ' ' )[ 0 ] } >/dev/null 2>&1; then echo php
-elif [ -s ${ phar } ]; then echo ready
-else echo upload
-fi` )
-	)
-		.trim()
-		.split( '\n' );
-	const state = lines.pop();
-	const drafts = ( withDrafts && lines.pop() ) || '';
-	if ( state === 'php' ) {
-		throw new RemoteSiteError(
-			sprintf(
-				// translators: 1: a command, such as php, 2: an SSH destination, such as deploy@example.com
-				__(
-					'Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.'
-				),
-				site.php,
-				site.destination
-			),
-			'ssh_php'
-		);
-	}
-	if ( state !== 'ready' ) {
-		// Under a name of its own until it's whole: two chats, or a chat and a push, can upload at once.
-		await ssh.transfer(
-			`set -e
-${ studioBase( site.path ) }
-mkdir -p "$base/.studio-sync"
-cat > ${ phar }.$$.part
-mv ${ phar }.$$.part ${ phar }
-for old in "$base"/.studio-sync/wp-cli-*.phar; do [ "$old" = ${ phar } ] || rm -f "$old"; done`,
-			{ stdin: createReadStream( file ) }
-		);
-	}
-	return { name, drafts };
+
+export async function uploadWpCli(
+	ssh: Ssh,
+	site: Pick< SshConnection, 'destination' | 'path' | 'php' >
+): Promise< string > {
+	return ( await prepareWpCli( ssh, site, await studioWpCliPhar(), false ) ).name;
 }

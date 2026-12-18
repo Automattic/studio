@@ -26,7 +26,6 @@ import {
 	type FakeConnectorState,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import { turnClosedEntry } from '@/test/session-entries';
 import type { AiSessionSummary, Connector, SessionEntry, SiteDetails } from '@/data/core';
 
 const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
@@ -158,9 +157,12 @@ function setup( {
 }
 
 const composer = () => screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
-const composerStartButton = () =>
-	within( composer().closest( '[role="group"]' )! ).getByRole( 'button', { name: 'Start site' } );
 const findComposer = () => screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+
+async function startFromComposer() {
+	fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+	fireEvent.click( await screen.findByRole( 'option', { name: 'Start site' } ) );
+}
 
 async function paletteCommand( query: string ) {
 	fireEvent.keyDown( document, { code: 'KeyK', key: 'k', metaKey: isApple, ctrlKey: ! isApple } );
@@ -244,7 +246,6 @@ beforeEach( () => {
 
 afterEach( () => {
 	vi.restoreAllMocks();
-	document.documentElement.style.removeProperty( '--motion-duration-layout' );
 	act( () => setCommandPaletteOpen( false ) );
 } );
 
@@ -468,9 +469,10 @@ describe( 'Studio workspace', () => {
 		);
 		await act( async () => rejectSend( new Error( 'Send failed' ) ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'My site' } ) );
-		await waitFor( () => expect( composerText( composer() ) ).toBe( 'Keep my failed message' ) );
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).getByText( 'Keep my failed message' ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'New chat' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );
 	} );
@@ -681,7 +683,7 @@ describe( 'Studio workspace', () => {
 		const online = vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
 		try {
 			const { connector } = setup( { signedIn: true } );
-			await screen.findByText( 'You are offline. Reconnect to send a message.' );
+			await screen.findByText( 'You’re offline.' );
 			expect( composer() ).toBeEnabled();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
 			await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
@@ -726,13 +728,11 @@ describe( 'Studio workspace', () => {
 			} );
 			const input = await findComposer();
 			expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
-			const play =
-				control === 'thumbnail'
-					? await screen.findByRole( 'button', { name: 'Start from preview' } )
-					: within( input.closest( '[role="group"]' )! ).getByRole( 'button', {
-							name: 'Start site',
-					  } );
-			fireEvent.click( play );
+			if ( control === 'thumbnail' ) {
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Start from preview' } ) );
+			} else {
+				await startFromComposer();
+			}
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 			await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
 			fireEvent.load( document.querySelector( 'iframe' )! );
@@ -750,10 +750,8 @@ describe( 'Studio workspace', () => {
 		} ) );
 		try {
 			const { connector } = setup( { signedIn: true, path: '/sites/one/new' } );
-			const input = await findComposer();
-			fireEvent.click(
-				within( input.closest( '[role="group"]' )! ).getByRole( 'button', { name: 'Start site' } )
-			);
+			await findComposer();
+			await startFromComposer();
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 			await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
 			fireEvent.load( document.querySelector( 'iframe' )! );
@@ -789,8 +787,72 @@ describe( 'Studio workspace', () => {
 		setup();
 		expect( await screen.findByRole( 'button', { name: 'Start My site' } ) ).toBeEnabled();
 		expect( await findComposer() ).toBeEnabled();
-		expect( composerStartButton() ).toBeEnabled();
 		expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'shows the expiry date in the sidebar and the countdown on hover', async () => {
+		const expiresAt = Date.now() + 29.5 * 86400000;
+		const date = new Date( expiresAt ).toLocaleDateString( 'en', {
+			month: 'short',
+			day: 'numeric',
+		} );
+		const { user } = setup( {
+			signedIn: true,
+			preferences: { locale: 'en' },
+			sites: [],
+			overrides: {
+				listAccountSites: async ( provider ) =>
+					provider === 'wpcom'
+						? ( [
+								{
+									id: 123,
+									name: 'Bakery',
+									url: 'https://bakery.example',
+									syncSupport: 'syncable',
+									inSidebar: true,
+									preview: { expired: false, expiresAt },
+								},
+						  ] as never )
+						: [],
+			},
+		} );
+		const sites = await screen.findByRole( 'group', { name: 'Sites' } );
+		const site = await within( sites ).findByRole( 'button', { name: 'Bakery' } );
+		expect( site ).toHaveAccessibleDescription( `Expires ${ date }` );
+		expect( within( sites ).getByText( `Expires ${ date }` ) ).toBeVisible();
+		await user.hover( site );
+		expect( await screen.findByText( 'Expires in 29 days' ) ).toBeVisible();
+		expect( screen.queryByRole( 'img', { name: 'Site preview' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Preview · WordPress.com' ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'button', { name: 'Choose a plan and launch' } )
+		).not.toBeInTheDocument();
+		await user.click( site );
+		expect( await screen.findByRole( 'button', { name: 'Preview' } ) ).toHaveTextContent(
+			/^Preview$/
+		);
+		expect( await findComposer() ).toBeVisible();
+		expect( screen.queryByText( 'Edits apply directly to the preview.' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'omits the live edit warning in a new hosted-only chat', async () => {
+		const remote = withRemoteSite( [ liveChat ] );
+		setup( {
+			...remote,
+			sites: [],
+			path: '/sessions/live-chat',
+			overrides: {
+				...remote.overrides,
+				capabilities: {
+					localMachine: false,
+					remoteChats: true,
+				} as Connector[ 'capabilities' ],
+			},
+		} );
+		expect( await findComposer() ).toBeVisible();
+		expect( await screen.findByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
+		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'hides the live site notice once the chat has messages', async () => {
@@ -812,10 +874,18 @@ describe( 'Studio workspace', () => {
 		);
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
 		await waitFor( () =>
-			expect( document.querySelector( 'iframe' ) ).toHaveAttribute( 'src', 'https://example.test/' )
+			expect( document.querySelector( 'iframe' ) ).toHaveAttribute(
+				'src',
+				'https://example.test/?iframe=true&preview=true'
+			)
 		);
 		expect( composer() ).toBeVisible();
-		expect( screen.getByText( 'Edits here go live immediately.' ) ).toBeVisible();
+		const notice = screen.getByText( 'Edits here go live immediately.' );
+		expect( notice ).toBeVisible();
+		fireEvent.click(
+			within( notice.closest( '[role="status"]' )! ).getByRole( 'button', { name: 'Close' } )
+		);
+		expect( notice ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Start site' } ) ).not.toBeInTheDocument();
 		expect( connector.startSite ).not.toHaveBeenCalled();
@@ -889,43 +959,6 @@ describe( 'Studio workspace', () => {
 		expect( connector.connectLiveSite ).toHaveBeenCalledTimes( 2 );
 	} );
 
-	it.each( [
-		[
-			'a chat with messages',
-			[ prompt( 'Change the title' ), turnClosedEntry( 'completed' ) ],
-			true,
-		],
-		[ 'an empty chat', [], false ],
-	] )(
-		'says Connecting in %s only while it signs in to the live site',
-		async ( _name, entries, shown ) => {
-			let reached!: ( connected: boolean ) => void;
-			const liveSite = withRemoteSite( [ chat( liveChat.summary, entries ) ] );
-			const { connector } = setup( {
-				...liveSite,
-				path: '/sessions/live-chat',
-				overrides: {
-					...liveSite.overrides,
-					connectLiveSite: () =>
-						new Promise< boolean >( ( resolve ) => {
-							reached = resolve;
-						} ),
-				},
-			} );
-			await findComposer();
-			await waitFor( () => expect( connector.listenerCount( 'onLiveSiteConnecting' ) ).toBe( 1 ) );
-			expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
-			act( () => connector.emit( 'onLiveSiteConnecting', 'wpcom:123' ) );
-			if ( shown ) {
-				expect( screen.getByText( 'Connecting', { selector: '[role="status"] *' } ) ).toBeVisible();
-			} else {
-				expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
-			}
-			await act( async () => reached( true ) );
-			expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
-		}
-	);
-
 	it( 'doesn’t connect to a live site its chat can’t work on over SSH', async () => {
 		const { connector } = setup( {
 			...withRemoteSite( [ liveChat ], 'Live site', undefined, false, false ),
@@ -969,9 +1002,7 @@ describe( 'Studio workspace', () => {
 		const menu = within( await screen.findByRole( 'menu', { name: 'Pressable site' } ) );
 		expect( menu.getByRole( 'menuitem', { name: 'Open in Browser' } ) ).toBeVisible();
 		expect( menu.queryByRole( 'menuitem', { name: 'Open Admin' } ) ).not.toBeInTheDocument();
-		expect(
-			menu.queryByRole( 'menuitem', { name: 'Manage on WordPress.com' } )
-		).not.toBeInTheDocument();
+		expect( menu.queryByRole( 'menuitem', { name: 'Open Dashboard' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'moves a live site into a shared section from the header', async () => {
@@ -995,13 +1026,14 @@ describe( 'Studio workspace', () => {
 		expect( section.getByRole( 'button', { name: 'Live site' } ) ).toBeVisible();
 	} );
 
-	it( 'shows hosted details without loading a local thumbnail', async () => {
-		const { connector, user } = setup( withRemoteSite() );
+	it( 'shows public site details without a thumbnail', async () => {
+		const { connector, user } = setup( withRemoteSite( [], 'Live site', 'public' ) );
 		const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		const row = await group.findByRole( 'button', { name: 'Live site' } );
 		await user.hover( row );
 		expect( await screen.findByText( 'Live · WordPress.com' ) ).toBeVisible();
 		expect( screen.getByText( 'example.test' ) ).toBeVisible();
+		expect( screen.queryByRole( 'img', { name: 'Site preview' } ) ).not.toBeInTheDocument();
 		expect( connector.getSiteThumbnail ).not.toHaveBeenCalledWith( 'wpcom:123' );
 	} );
 
@@ -1020,11 +1052,11 @@ describe( 'Studio workspace', () => {
 			( await menu() ).getAllByRole( 'menuitem' ).map( ( item ) => item.textContent );
 		const shared = [
 			'Open in Browser',
-			'Manage on WordPress.com',
+			'Open Dashboard',
 			'Copy link',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
-			'Remove from sidebar',
+			'Hide from sidebar',
 		];
 
 		await user.click( headerTrigger );
@@ -1045,9 +1077,7 @@ describe( 'Studio workspace', () => {
 
 		await user.click( sidebarTrigger );
 		expect( await labels() ).toEqual( shared );
-		await user.click(
-			( await menu() ).getByRole( 'menuitem', { name: 'Manage on WordPress.com' } )
-		);
+		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Open Dashboard' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
 			'https://my.wordpress.com/sites/example.test'
 		);
@@ -1276,7 +1306,7 @@ describe( 'Studio workspace', () => {
 		expect( menu.queryByRole( 'menuitem', { name: /Delete/ } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'keeps SSH removal available on older servers without account site removal', async () => {
+	it( 'removes an SSH server from the sidebar', async () => {
 		const server = {
 			id: 'deploy@acme.test:/srv/www',
 			name: 'Acme',
@@ -1287,22 +1317,11 @@ describe( 'Studio workspace', () => {
 			...withRemoteSite(),
 			overrides: {
 				listAccountSites: async ( provider: string ) =>
-					( provider === 'ssh'
-						? [ server ]
-						: [ { id: 123, url: 'https://example.test', name: 'Live site' } ] ) as never,
+					( provider === 'ssh' ? [ server ] : [] ) as never,
 			},
 		} );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Live site' } ) );
-		expect( await screen.findByRole( 'menuitem', { name: 'Copy link' } ) ).toBeVisible();
-		expect(
-			screen.queryByRole( 'menuitem', { name: 'Remove from sidebar' } )
-		).not.toBeInTheDocument();
-		fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
-
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Acme' } ) );
-		expect(
-			screen.queryByRole( 'menuitem', { name: 'Manage on WordPress.com' } )
-		).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'menuitem', { name: 'Open Dashboard' } ) ).not.toBeInTheDocument();
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove from sidebar' } ) );
 		const dialog = await screen.findByRole( 'alertdialog', {
 			name: 'Remove Acme from the sidebar?',
@@ -1430,11 +1449,11 @@ describe( 'Studio workspace', () => {
 						};
 					} )
 			);
-			const play =
-				control === 'thumbnail'
-					? await screen.findByRole( 'button', { name: 'Start from preview' } )
-					: composerStartButton();
-			fireEvent.click( play );
+			if ( control === 'thumbnail' ) {
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Start from preview' } ) );
+			} else {
+				await startFromComposer();
+			}
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 			expect( screen.queryByRole( 'complementary', { name: 'Panel' } ) ).not.toBeInTheDocument();
 			expect( composer() ).toBeVisible();
@@ -1849,7 +1868,6 @@ describe( 'Studio workspace', () => {
 		await findComposer();
 		await setChatFullscreen( true );
 		await waitForFullscreen( true );
-		document.documentElement.style.setProperty( '--motion-duration-layout', '320ms' );
 		if ( entry === 'site menu' ) {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New chat' } ) );
@@ -1869,9 +1887,6 @@ describe( 'Studio workspace', () => {
 		} else {
 			fireEvent.click( screen.getByRole( 'button', { name: 'New chat for My site' } ) );
 		}
-		await waitFor( () =>
-			expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeNull()
-		);
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
 		await waitFor( () => expect( composer() ).toHaveFocus() );
 		expect( await findLayoutControl( 'split' ) ).toBeVisible();
@@ -2049,6 +2064,69 @@ describe( 'Studio workspace', () => {
 		expect( connector.createSession ).not.toHaveBeenCalled();
 	} );
 
+	it( 'recovers a failed site draft on reload, blocks stale edits and sends just one chosen message', async () => {
+		const first = setup( { user: { ...TEST_USER, email: 'test@automattic.com' } } );
+		first.connector.continueSession.mockRejectedValueOnce( new Error( 'Offline' ) );
+		const input = await findComposer();
+		setComposerText( input, 'First request' );
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+			target: { files: [ new File( [ 'image' ], 'saved.png', { type: 'image/png' } ) ] },
+		} );
+		await screen.findByRole( 'button', { name: 'Preview saved.png' } );
+		await waitFor( () =>
+			expect( screen.getByRole( 'button', { name: 'Send message' } ) ).toBeEnabled()
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( first.connector.continueSession ).toHaveBeenCalledOnce() );
+		await screen.findByRole( 'button', { name: 'Steer' } );
+		setComposerText( input, 'Second request' );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await screen.findByText( 'Second request' );
+		const sessionId = first.connector.continueSession.mock.calls[ 0 ][ 0 ];
+		first.unmount();
+		const { connector } = setup( {
+			user: first.connector.state.user,
+			sessions: first.connector.state.sessions,
+			path: '/sites/one/new',
+		} );
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).getByText( 'First request' ) ).toBeVisible();
+		expect( within( queue ).getByText( 'Second request' ) ).toBeVisible();
+		fireEvent.click(
+			within( queue ).getAllByRole( 'button', { name: 'Edit queued message' } )[ 0 ]
+		);
+		expect( await screen.findByRole( 'listitem', { name: /^saved\.png,/ } ) ).toBeVisible();
+		expect( within( queue ).queryByRole( 'button', { name: 'Steer' } ) ).not.toBeInTheDocument();
+		setComposerText( composer(), 'Revised first request' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+		await within( queue ).findByText( 'Revised first request' );
+		connector.continueSession.mockResolvedValueOnce( { runId: 'second-run' } );
+		fireEvent.click( within( queue ).getAllByRole( 'button', { name: 'Steer' } )[ 1 ] );
+		await waitFor( () =>
+			expect( connector.continueSession ).toHaveBeenCalledWith(
+				sessionId,
+				'Second request',
+				expect.anything()
+			)
+		);
+		expect( connector.createSession ).not.toHaveBeenCalled();
+		await act( async () =>
+			connector.emit( 'onAgentEvent', {
+				sessionId,
+				runId: 'second-run',
+				event: {
+					type: 'run.exited',
+					status: 'success',
+					code: 0,
+					timestamp: new Date().toISOString(),
+				},
+			} )
+		);
+		expect( await screen.findByRole( 'button', { name: 'Resume queue' } ) ).toBeVisible();
+		expect( screen.getByText( 'Revised first request' ) ).toBeVisible();
+		expect( connector.continueSession ).toHaveBeenCalledOnce();
+	} );
+
 	it( 'creates a conversation on first send and retries a failed send without creating another', async () => {
 		const { connector } = setup( { signedIn: true } );
 		connector.continueSession
@@ -2059,9 +2137,15 @@ describe( 'Studio workspace', () => {
 		setComposerText( input, 'Help me plan this site' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 1 ) );
-		await waitFor( () => expect( composerText( input ) ).toBe( 'Help me plan this site' ) );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+		expect( within( queue ).getByText( 'Help me plan this site' ) ).toBeVisible();
+		setComposerText( input, 'Newer draft' );
+		fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
+		expect( connector.continueSession.mock.calls[ 1 ][ 2 ]?.turnId ).toBe(
+			connector.continueSession.mock.calls[ 0 ][ 2 ]?.turnId
+		);
+		await waitFor( () => expect( composerText( composer() ) ).toBe( 'Newer draft' ) );
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );
 		expect( connector.createSession ).toHaveBeenCalledWith( 'one' );
 		expect(
@@ -2131,9 +2215,7 @@ describe( 'Studio workspace', () => {
 			expect(
 				screen.queryByRole( 'button', { name: /Chat actions for/ } )
 			).not.toBeInTheDocument();
-			expect(
-				screen.queryByText( 'Connect a provider to build and edit your site.' )
-			).not.toBeInTheDocument();
+			expect( screen.queryByText( 'No AI provider connected.' ) ).not.toBeInTheDocument();
 			const pending = screen.queryByRole( 'combobox', { name: 'Message WordPress Studio' } );
 			if ( pending ) {
 				expect( pending ).toBeDisabled();
@@ -2165,7 +2247,7 @@ describe( 'Studio workspace', () => {
 		} );
 		await findComposer();
 		expect( screen.queryByRole( 'button', { name: 'Annotate' } ) ).not.toBeInTheDocument();
-		fireEvent.click( composerStartButton() );
+		await startFromComposer();
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 		await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
 		fireEvent.load( document.querySelector( 'iframe' )! );
@@ -2211,7 +2293,7 @@ describe( 'Studio workspace', () => {
 				{ name: 'Start site' }
 			)
 		).toBeVisible();
-		fireEvent.click( composerStartButton() );
+		await startFromComposer();
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 		await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
 		fireEvent.load( document.querySelector( 'iframe' )! );
@@ -2222,7 +2304,7 @@ describe( 'Studio workspace', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
 		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledWith( 'one' ) );
-		await waitFor( () => expect( composerStartButton() ).toBeVisible() );
+		expect( await screen.findByRole( 'button', { name: 'Start site' } ) ).toBeVisible();
 	} );
 
 	it.each( [
@@ -2418,12 +2500,14 @@ describe( 'Studio workspace', () => {
 			expect( connector.continueSession ).not.toHaveBeenCalled();
 		} );
 
-		it( 'restores a failed prompt even when site startup succeeds', async () => {
+		it( 'keeps a failed first prompt available to retry even when site startup succeeds', async () => {
 			const { connector, input } = await prepare();
 			connector.continueSession.mockRejectedValue( new Error( 'Send failed' ) );
 			setComposerText( input, 'Keep my draft' );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
-			await waitFor( () => expect( composerText( composer() ) ).toBe( 'Keep my draft' ) );
+			const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+			expect( within( queue ).getByText( 'Keep my draft' ) ).toBeVisible();
+			expect( within( queue ).getByRole( 'button', { name: 'Steer' } ) ).toBeEnabled();
 			expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' );
 		} );
 

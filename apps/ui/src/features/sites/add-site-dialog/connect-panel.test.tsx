@@ -21,22 +21,25 @@ function site( id: number, overrides: Partial< SyncSite > = {} ): SyncSite {
 	};
 }
 
-function TestConnectPanel( {
-	onConnect,
-	ssh,
-}: Pick< ComponentProps< typeof ConnectPanel >, 'onConnect' | 'ssh' > ) {
+type TestProps = Pick<
+	ComponentProps< typeof ConnectPanel >,
+	'onConnect' | 'ssh' | 'sshDraft' | 'sshFromLink'
+>;
+
+function TestConnectPanel( props: TestProps ) {
 	const [ query, setQuery ] = useState( '' );
-	return (
-		<ConnectPanel onConnect={ onConnect } ssh={ ssh } query={ query } onQueryChange={ setQuery } />
-	);
+	return <ConnectPanel { ...props } query={ query } onQueryChange={ setQuery } />;
 }
 
-function setup( remoteSites: SyncSite[] = [], { signedIn = true, ssh = false } = {} ) {
+function setup(
+	remoteSites: SyncSite[] = [],
+	{ signedIn = true, ...props }: Partial< TestProps > & { signedIn?: boolean } = {}
+) {
 	const onConnect = vi.fn();
 	const connector = createFakeConnector( signedIn ? {} : { user: null }, {
 		listAccountSites: async () => remoteSites,
 	} );
-	const view = renderWithProviders( <TestConnectPanel onConnect={ onConnect } ssh={ ssh } />, {
+	const view = renderWithProviders( <TestConnectPanel onConnect={ onConnect } { ...props } />, {
 		connector,
 	} );
 	return { ...view, onConnect };
@@ -141,6 +144,48 @@ describe( 'ConnectPanel', () => {
 		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'ssh', 'addHost', {
 			name: 'acme',
 			server: 'deploy@acme.com',
+		} );
+	} );
+
+	describe( 'filled in by a link', () => {
+		const sshDraft = { host: 'Deploy@Example.com:2222', path: '/srv/www/example', wpUser: 'admin' };
+
+		it( 'selects the config host that connects to the same address', async () => {
+			const { connector } = setup( [], { ssh: true, sshDraft, sshFromLink: true } );
+			connector.runSitesAction.mockResolvedValue( [
+				{ name: 'other', description: 'deploy@example.com' },
+				{ name: 'acme', description: 'deploy@example.com:2222' },
+			] );
+			expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+				'A link filled in this form'
+			);
+			await waitFor( () =>
+				expect( screen.getByRole( 'combobox', { name: 'Host' } ) ).toHaveTextContent( 'acme' )
+			);
+			fireEvent.click( screen.getByRole( 'button', { name: 'Find site' } ) );
+			await waitFor( () =>
+				expect( connector.resolveRemoteSite ).toHaveBeenCalledWith( 'ssh', {
+					...sshDraft,
+					host: 'acme',
+				} )
+			);
+		} );
+
+		it( 'offers the address itself when no config host connects to it', async () => {
+			const { connector } = setup( [], { ssh: true, sshDraft, sshFromLink: true } );
+			connector.runSitesAction.mockResolvedValue( [
+				{ name: 'acme', description: 'root@example.com:2222' },
+			] );
+			fireEvent.click( await screen.findByRole( 'combobox', { name: 'Host' } ) );
+			expect(
+				await screen.findByRole( 'option', { name: /Deploy@Example.com:2222/ } )
+			).toHaveTextContent( 'Not in your SSH config' );
+			expect( screen.getByRole( 'option', { name: /acme/ } ) ).toBeVisible();
+			fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Find site' } ) );
+			await waitFor( () =>
+				expect( connector.resolveRemoteSite ).toHaveBeenCalledWith( 'ssh', sshDraft )
+			);
 		} );
 	} );
 

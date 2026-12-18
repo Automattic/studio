@@ -22,6 +22,7 @@ import {
 	pendingBackupSlot,
 	pendingRemoteSiteSlot,
 	pendingSiteFolderSlot,
+	pendingSshSiteSlot,
 } from '@/features/sites';
 import { isShortcut } from '@/lib/keyboard';
 
@@ -109,7 +110,8 @@ export function useAppMenuNavigation() {
 		() =>
 			connector.onAddSite( ( payload ) => {
 				if ( payload?.backup ) pendingBackupSlot.set( payload.backup );
-				openAddSite();
+				if ( payload?.ssh ) pendingSshSiteSlot.set( payload.ssh );
+				openAddSite( payload?.ssh ? 'connect' : 'create' );
 			} ),
 		[ connector, openAddSite ]
 	);

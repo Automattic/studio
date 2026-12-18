@@ -10,20 +10,17 @@ import {
 	ThumbnailPreviewTrigger,
 	type createThumbnailPreviewHandle,
 } from '@studio/ds';
-import {
-	CloudIcon,
-	EllipsisVerticalIcon,
-	SquarePenIcon,
-	TriangleAlertIcon,
-} from '@studio/ds/icons';
+import { EllipsisVerticalIcon, SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
-import { getEnvironmentLabel } from '@/data/site-environment';
+import { describePreviewExpiry } from '@/data/live-preview';
+import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useOpenSite } from '@/data/use-open-site';
 import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
@@ -68,6 +65,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	itemProps?: ReorderableItemProps;
 } ) {
 	const { site } = row;
+	const SiteIcon = siteIcons[ getSiteType( site.liveRemote?.site ) ];
 	const selectable = useSelectableRow( sitePinKey( site.id ) );
 	const bulk = useIsBulkTarget( sitePinKey( site.id ) );
 	const pressed = useRowPressed( sitePinKey( site.id ) );
@@ -77,6 +75,10 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 		setMenuOpen( open ? menu : null );
 	};
 	const environment = getEnvironmentLabel( site.liveRemote?.site );
+	const locale = useUserLocale();
+	const preview = site.liveRemote?.site.preview;
+	const expiry = preview && describePreviewExpiry( preview, { format: 'date', locale } );
+	const note = expiry ?? environment;
 	const sectionRef = useRef< HTMLLIElement >( null );
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
@@ -125,14 +127,15 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 										{ ...selectable }
 										active={ highlighted }
 										className={ styles.siteRow }
+										data-has-expiry={ !! expiry || undefined }
 										data-needs-input={ needsInput || undefined }
 										onClick={ handleOpenSite }
 									>
-										<CloudIcon />
+										<SiteIcon />
 										<div className={ styles.siteText }>
 											<SidebarMenuLabel
 												render={ <button type="button" /> }
-												aria-description={ environment ?? __( 'Live site' ) }
+												aria-description={ note ?? __( 'Live site' ) }
 												aria-current={ isChatActive ? 'page' : undefined }
 												aria-pressed={ pressed }
 												aria-expanded={
@@ -141,9 +144,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 											>
 												{ rowLabel }
 											</SidebarMenuLabel>
-											{ environment && (
-												<span className={ styles.environment }>{ environment }</span>
-											) }
+											{ note && <span className={ styles.environment }>{ note }</span> }
 										</div>
 									</SidebarMenuButton>
 								}
@@ -183,7 +184,6 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 								</Badge>
 							) : null }
 							<SidebarIconButton
-								size="compact"
 								icon={ <SquarePenIcon /> }
 								label={ sprintf( __( 'New chat for %s' ), rowLabel ) }
 								onClick={ actions.newChat }
@@ -195,7 +195,6 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 								<Menu.Trigger
 									render={
 										<SidebarIconButton
-											size="compact"
 											icon={ <EllipsisVerticalIcon /> }
 											label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
 											tooltipLabel={ __( 'Site menu' ) }

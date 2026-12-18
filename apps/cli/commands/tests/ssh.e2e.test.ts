@@ -15,6 +15,8 @@
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { createFauxCore, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
+import { createBrowserAgent, type BrowserAgentTurnConfig } from '@studio/agent/browser';
 import { getProviderServices } from '@studio/providers/services';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -26,6 +28,12 @@ import {
 	setupCliEnv,
 	type CliEnv,
 } from '../site/tests/helpers/cli-e2e';
+
+// The browser runtime's model, scripted.
+const faux = createFauxCore( { models: [ { id: 'faux', input: [ 'text' ] } ] } );
+vi.mock( '@studio/agent/browser/models', () => ( {
+	createStreamFn: () => faux.streamSimple,
+} ) );
 
 const KEY = process.env.STUDIO_SSH_E2E_KEY;
 const REMOTE_SITE = 'ssh:acme:/var/www/html';
@@ -176,6 +184,8 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 			const css = `/* It's "Acme" — é 日本 $HOME \\n */\nbody { color: red; }\n`;
 			await live.files.write( style, css );
 			expect( onServer( `cat ${ style }` ) ).toBe( css );
+			expect( new TextDecoder().decode( await live.files.read( style, true ) ) ).toBe( css );
+			await expect( live.files.read( `${ style }.missing` ) ).rejects.toThrow( 'ENOENT' );
 			expect(
 				await live.files.grep( { pattern: 'color: red', path: 'wp-content/themes', limit: 10 } )
 			).toBe( 'wp-content/themes/acme-theme/style.css:2:body { color: red; }\n' );
@@ -204,6 +214,50 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		} finally {
 			await live.close();
 		}
+	} );
+
+	it( 'runs a turn of the browser runtime on the live site', TEST, async () => {
+		const note = 'wp-content/themes/acme-theme/note.css';
+		const css = `/* It's "Acme" — é $HOME */\n`;
+		faux.setResponses( [
+			fauxAssistantMessage(
+				[
+					fauxToolCall( 'Write', { path: note, content: css } ),
+					fauxToolCall( 'wp_cli', { nameOrPath: 'Acme', command: 'option get home' } ),
+				],
+				{ stopReason: 'toolUse' }
+			),
+			fauxAssistantMessage( 'Done.' ),
+		] );
+		const host = {
+			sitesRoot: env.sitesDir,
+			openLiveSite: () =>
+				getProviderServices( 'ssh' ).sites!.openLive!( undefined, {
+					id: 'acme:/var/www/html',
+					name: 'Acme',
+					url: 'http://acme.test',
+					contentDir: '/var/www/html/wp-content',
+				} ),
+		} as unknown as Parameters< typeof createBrowserAgent >[ 0 ][ 'host' ];
+		const results: string[] = [];
+
+		const turn = createBrowserAgent( { host } ).runTurn( {
+			sessionId: 'chat',
+			prompt: 'Leave a note',
+			entries: [],
+			append: async () => 'entry',
+			ai: { model: faux.getModel() } as BrowserAgentTurnConfig[ 'ai' ],
+			activeSite: { name: 'Acme', path: '', running: true, remoteSite: REMOTE_SITE },
+			onEvent: ( event ) => {
+				if ( event.type === 'message_end' && event.message.role === 'toolResult' ) {
+					results.push( JSON.stringify( event.message.content ) );
+				}
+			},
+		} );
+
+		expect( await turn.result ).toEqual( {} );
+		expect( onServer( `cat /var/www/html/${ note }` ) ).toBe( css );
+		expect( results.join() ).toContain( 'http://acme.test' );
 	} );
 
 	it( 'says what went wrong with a folder the server doesn’t have', TEST, async () => {

@@ -127,7 +127,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			run.pendingSteers.get( event.id )?.( event.delivered );
 			run.pendingSteers.delete( event.id );
 		}
-		if ( event.type === 'question.asked' ) {
+		if ( event.type === 'question.asked' && ! event.endsTurn ) {
 			run.pendingQuestions.push( ...event.questions );
 		}
 		sendEvent( run, event );

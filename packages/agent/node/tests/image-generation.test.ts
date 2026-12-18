@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { composeImagePrompt, fitToTokens } from '@studio/agent/node/image-generation';
-import { resolveImageFilePath } from '@studio/agent/node/tools/generate-images';
+import { composeImagePrompt, fitToTokens } from '@studio/agent/core/image-generation';
+import { resolveImageFilePath } from '@studio/agent/core/tools/generate-images';
 
 const SITES_ROOT = path.resolve( '/studio-sites' );
 

@@ -49,6 +49,7 @@ const COMMAND_ICONS: IconMap = {
 };
 
 export function getSkillIcon( name: string ) {
+	if ( name.startsWith( 'chat:' ) ) return MessageSquareTextIcon;
 	return SKILL_ICONS.get( name ) ?? SkillsIcon;
 }
 
@@ -56,6 +57,7 @@ export function getSkillIcon( name: string ) {
 export function getComposerCommands( {
 	confirmationCommand,
 	canChooseModel,
+	canConnectProvider,
 	panelCommand,
 	siteCommand,
 	canAnnotate,
@@ -63,6 +65,7 @@ export function getComposerCommands( {
 }: {
 	confirmationCommand?: ChatConfirmationCommand;
 	canChooseModel: boolean;
+	canConnectProvider: boolean;
 	panelCommand?: SkillSlashCommand;
 	siteCommand?: 'start' | 'stop';
 	canAnnotate?: boolean;
@@ -121,11 +124,15 @@ export function getComposerCommands( {
 					},
 			  ]
 			: [] ),
-		{
-			name: 'connect-provider',
-			displayName: __( 'Add models…' ),
-			description: __( 'Use a subscription or API key.' ),
-		},
+		...( canConnectProvider
+			? [
+					{
+						name: 'connect-provider',
+						displayName: __( 'Add models…' ),
+						description: __( 'Use a subscription or API key.' ),
+					},
+			  ]
+			: [] ),
 	];
 }
 
@@ -161,8 +168,19 @@ export function getCommandGroups( {
 	const skillItems = matches.filter( isSkill ).map( toCommand );
 	return [
 		{ label: __( 'Commands' ), items: actions },
-		{ label: __( 'Skills' ), heading: __( 'Skills' ), items: skillItems },
+		{
+			label: __( 'Skills' ),
+			heading: actions.length ? __( 'Skills' ) : undefined,
+			items: skillItems,
+		},
 	];
+}
+
+export function getChatFragment( value: string, skills: SkillSlashCommand[] = [] ) {
+	const fragment = /(?:^|\s)([@/][^@/$\n]*)$/.exec( value )?.[ 1 ];
+	const skillName = fragment?.match( /^\/([\w-]+)\s/ )?.[ 1 ];
+	if ( skillName && skills.some( ( skill ) => skill.name === skillName ) ) return undefined;
+	return fragment;
 }
 
 // The draft once a command replaces the `/fragment` before the cursor, and
@@ -176,12 +194,15 @@ export function applyCommandToDraft(
 ): { text: string; cursor: number } | null {
 	const before = value.slice( 0, selectionStart );
 	const after = value.slice( selectionEnd );
-	const fragment = /(?:^|\s)([/$][\w-]*)$/.exec( before );
-	const prefix = fragment ? before.slice( 0, -fragment[ 1 ].length ) : before;
-	if ( isSkill ) {
-		const command = `${ prefix && ! /\s$/.test( prefix ) ? ' ' : '' }/${ name }${
-			/^\s/.test( after ) ? '' : ' '
-		}`;
+	const mention = name.startsWith( '@[' );
+	const fragment = mention
+		? getChatFragment( before )
+		: /(?:^|\s)([/$][\w-]*)$/.exec( before )?.[ 1 ];
+	const prefix = fragment ? before.slice( 0, -fragment.length ) : before;
+	if ( isSkill || mention ) {
+		const command = `${ prefix && ! /\s$/.test( prefix ) ? ' ' : '' }${
+			mention ? name : '/' + name
+		}${ /^\s/.test( after ) ? '' : ' ' }`;
 		return {
 			text: prefix + command + after,
 			cursor: prefix.length + command.length + ( /^\s/.test( after ) ? 1 : 0 ),

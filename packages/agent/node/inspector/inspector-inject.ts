@@ -8,7 +8,7 @@
 import { randomUUID } from 'crypto';
 import { __, _n, isRTL, sprintf } from '@wordpress/i18n';
 import { launchChromiumWithInstall } from '@studio/agent/node/browser-utils';
-import { parseWebUrl } from '@studio/agent/node/page-urls';
+import { parseWebUrl } from '@studio/agent/core/page-urls';
 import {
 	getStudioChatImageDecodedBytes,
 	isStudioChatImageMimeType,

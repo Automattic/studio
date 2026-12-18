@@ -1258,7 +1258,7 @@ it( "records Continue opening checkout for a preview's site", async () => {
 } );
 
 it.each( [ false, true ] )(
-	'offers the new site for its first publish after checkout (panel closed: %s)',
+	'publishes to the new site once checkout connects it (panel closed: %s)',
 	async ( closed ) => {
 		const previewId = 123;
 		const remote = {
@@ -1316,36 +1316,6 @@ it.each( [ false, true ] )(
 				autoOpenPush: true,
 			} )
 		);
-		await waitFor( () => {
-			expect( getVisibleToasts() ).toContainEqual(
-				expect.objectContaining( {
-					title: 'Your site is ready to publish',
-					description: undefined,
-				} )
-			);
-		} );
-		expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
-			'wpcom',
-			studioSiteId,
-			expect.objectContaining( { id: remote.id, launchAfterPush: true } )
-		);
-		if ( closed ) expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
-		else {
-			expect( screen.getByRole( 'dialog', { name: 'Publish somewhere else' } ) ).toBeVisible();
-			await actions.keyboard( '{Escape}{Escape}' );
-		}
-		await actions.click( screen.getByRole( 'button', { name: 'Publish…' } ) );
-		await actions.click( await screen.findByRole( 'button', { name: remote.name } ) );
-		expect( screen.getByRole( 'link', { name: 'Open new-site.blog' } ) ).toBeVisible();
-		expect( await screen.findByRole( 'button', { name: 'Update' } ) ).toBeVisible();
-		expect(
-			screen.queryByRole( 'button', { name: 'Reopen WordPress.com' } )
-		).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button', { name: 'What to publish' } ) ).not.toBeInTheDocument();
-		expect( connector.pushSite ).not.toHaveBeenCalled();
-		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
-		expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
-		await actions.click( screen.getByRole( 'button', { name: 'Update' } ) );
 		await waitFor( () =>
 			expect( connector.pushSite ).toHaveBeenCalledExactlyOnceWith(
 				'wpcom',
@@ -1354,6 +1324,15 @@ it.each( [ false, true ] )(
 				{ optionsToSync: [ 'all' ] }
 			)
 		);
+		expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+			'wpcom',
+			studioSiteId,
+			expect.objectContaining( { id: remote.id, launchAfterPush: true } )
+		);
+		expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 );
+		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+		expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
+		if ( closed ) expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 	}
 );
 

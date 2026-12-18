@@ -49,6 +49,27 @@ export function liveAssetsPlugin(): Plugin {
 				res.end( readFileSync( file ) );
 			} );
 		},
+		transformIndexHtml( _html, { bundle } ) {
+			if ( ! bundle ) return;
+			// Start the homepage font alongside the app bundle, before React renders any text.
+			const font = Object.values( bundle ).find(
+				( asset ) =>
+					asset.type === 'asset' && asset.names.includes( 'inter-latin-wght-normal.woff2' )
+			);
+			if ( ! font ) return;
+			return [
+				{
+					tag: 'link',
+					attrs: {
+						rel: 'preload',
+						as: 'font',
+						type: 'font/woff2',
+						href: `/${ font.fileName }`,
+						crossorigin: true,
+					},
+				},
+			];
+		},
 		generateBundle() {
 			for ( const [ name, file ] of files ) {
 				this.emitFile( {

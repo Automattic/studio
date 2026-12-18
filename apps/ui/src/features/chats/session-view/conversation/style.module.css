@@ -1,7 +1,8 @@
 .root {
 	--chat-turn-gap: var( --space-4 );
 	--chat-section-gap: var( --space-2 );
-	--chat-item-gap: var( --space-1_5 );
+	--chat-item-gap: var( --space-1 );
+	--chat-bubble-width: min( 81.66%, 100% - 4.5rem );
 
 	container-type: inline-size;
 	display: flex;
@@ -14,10 +15,6 @@
 	display: flex;
 	flex-direction: column;
 	gap: var( --chat-item-gap );
-}
-
-.activityItems {
-	gap: var( --space-1 );
 }
 
 :is( .speakerGroup[data-speaker='assistant'], .activityItems[data-persistent] ) {
@@ -59,23 +56,31 @@
 }
 
 .divider {
-	margin-block: var( --space-1 );
 	text-align: center;
 	color: var( --muted-foreground );
-	font-size: var( --text-sm );
-	line-height: var( --text-sm--line-height );
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
 }
 
-.divider:first-child {
+.divider[data-speaker='marker'] {
+	margin-block: var( --chat-turn-gap );
+}
+
+.divider[data-speaker='marker']:has( + time.divider ) {
+	margin-block-end: var( --space-3 );
+}
+
+time.divider {
+	margin-block: calc( -1 * var( --space-1 ) );
+	user-select: none;
+}
+
+.speakerGroup + time.divider {
+	margin-block-start: var( --space-3 );
+}
+
+time.divider:first-child {
 	margin-block-start: 0;
-}
-
-.sendingStatus {
-	padding-inline-end: var( --space-message-inline );
-	text-align: end;
-	color: var( --muted-foreground );
-	font-size: var( --text-sm );
-	line-height: var( --text-sm--line-height );
 }
 
 .marker a {

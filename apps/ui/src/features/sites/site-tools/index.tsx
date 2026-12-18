@@ -1,6 +1,6 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { designSheet, parseDesignMd, themeJsonDesign } from '@studio/design-md';
-import { Button, Kbd, Menu } from '@studio/ds';
+import { Menu, ShortcutButton } from '@studio/ds';
 import {
 	DatabaseIcon,
 	DesignSystemIcon,
@@ -176,19 +176,16 @@ export function SiteToolLauncher( {
 				const startsSite = id === 'frontend' && ! live && ! site.running;
 				const ToolIcon = startsSite ? PlayIcon : Icon;
 				return (
-					<Button
+					<ShortcutButton
 						key={ id }
-						variant="muted"
-						layout="inline"
+						shortcut={ shortcut }
 						disabled={ busy || disabled }
 						aria-describedby={ id === 'database' && databaseReason ? databaseReasonId : undefined }
 						onClick={ actions[ action ] }
-						aria-keyshortcuts={ shortcut }
 					>
 						<ToolIcon data-icon="inline-start" />
 						{ startsSite ? __( 'Start site' ) : label }
-						<Kbd variant="inset">{ shortcut }</Kbd>
-					</Button>
+					</ShortcutButton>
 				);
 			} ) }
 			{ databaseReason && (

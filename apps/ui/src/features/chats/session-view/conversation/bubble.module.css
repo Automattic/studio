@@ -32,6 +32,14 @@
 	overflow-wrap: break-word;
 }
 
+.text {
+	composes: filled;
+	--radius-message: calc( var( --space-5 ) + var( --space-0_5 ) );
+	padding-block: var( --space-2 );
+	line-height: 1.25rem;
+	letter-spacing: -0.01em;
+}
+
 .filled[data-highlighted] {
 	outline: var( --focus-width ) solid var( --ring );
 }

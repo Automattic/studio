@@ -40,7 +40,7 @@ export function getEnvironmentLabel( site?: Remote ) {
 export function getRemoteEditNotice( site: Remote | undefined, hasLocalMachine: boolean ) {
 	switch ( environment( site ) ) {
 		case 'preview':
-			return __( 'Edits apply directly to the preview.' );
+			return undefined;
 		case 'staging':
 			return __( 'Edits apply directly to the staging site.' );
 		case 'development':

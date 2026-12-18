@@ -24,7 +24,7 @@
 	display: flex;
 	align-items: center;
 	gap: var( --band-group-gap );
-	padding-inline: var( --band-inset );
+	padding-inline: var( --band-start-inset, var( --band-inset ) ) var( --band-inset );
 	height: var( --band-height );
 	transition: padding var( --motion-duration-layout ) var( --motion-ease-layout );
 	font-size: var( --text-xxs );

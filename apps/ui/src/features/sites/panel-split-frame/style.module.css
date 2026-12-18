@@ -141,6 +141,11 @@ main[data-sidebar-flyout-over-header] .contentColumn:has( [data-sidebar-flyout-h
 	transform: translateX( 0 );
 }
 
+/* The split divider sits outside the preview. */
+.rootEdge .panelSlot {
+	--band-start-inset: var( --band-inset );
+}
+
 .rootEdge::before,
 .rootEdge .panelResizeHandle {
 	opacity: 1;

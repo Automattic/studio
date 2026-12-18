@@ -17,7 +17,6 @@
 }
 
 .header {
-	--band-group-gap: var( --band-gap );
 	--layout-controls-space: calc( var( --control-size ) + var( --band-gap ) );
 	--panel-chat-header-width: calc( 100% - var( --layout-controls-space ) );
 	--panel-tabs-start: 100%;

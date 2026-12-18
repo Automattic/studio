@@ -1616,7 +1616,7 @@ it( 'updates an up-to-date preview from the primary button and copies its link f
 		)
 	).toBeVisible();
 	await actions.click( screen.getByRole( 'button', { name: 'Expires' } ) );
-	await actions.click( within( expiration ).getByRole( 'button', { name: 'Learn more' } ) );
+	await actions.click( within( expiration ).getByRole( 'link', { name: 'Learn more' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 		'https://wordpress.studio/docs/preview-sites/#preview-expiration'
 	);
@@ -2029,9 +2029,11 @@ it( 'shows why access is unknown and where to fix it when the provider says', as
 	} );
 	const actions = userEvent.setup();
 	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
-	await actions.click( await screen.findByRole( 'combobox', { name: 'Who can view' } ) );
+	const trigger = await screen.findByRole( 'combobox', { name: 'Who can view' } );
+	await waitFor( () => expect( trigger ).toHaveAccessibleDescription( 'Access unknown' ) );
+	await actions.click( trigger );
 	expect( await screen.findByText( /Turn on the JSON API in Jetpack/ ) ).toBeInTheDocument();
-	await actions.click( screen.getByRole( 'option', { name: 'Open Jetpack settings' } ) );
+	await actions.click( await screen.findByRole( 'option', { name: 'Open Jetpack settings' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
 		'https://hosted.blog/wp-admin/admin.php?page=jetpack_modules'
 	);

@@ -129,9 +129,13 @@ function install() {
 	writeFileSync( '/usr/local/share/ca-certificates/bench-ca.crt', readFileSync( CA_FILE ) );
 	run( 'update-ca-certificates', [] );
 	const hosts = readFileSync( '/etc/hosts', 'utf8' );
-	const mapped = hosts
-		.split( '\n' )
-		.some( ( line ) => line.trim().split( /\s+/ ).slice( 1 ).includes( HOST ) );
+	const mapped = hosts.split( '\n' ).some( ( line ) =>
+		line
+			.trim()
+			.split( /\s+/ )
+			.slice( 1 )
+			.some( ( name ) => name === HOST )
+	);
 	if ( ! mapped ) appendFileSync( '/etc/hosts', `\n127.0.0.1 ${ HOST }\n::1 ${ HOST }\n` );
 	const out = openSync( LOG, 'a' );
 	const child = spawn( process.execPath, [ fileURLToPath( import.meta.url ), 'serve' ], {

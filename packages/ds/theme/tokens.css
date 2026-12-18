@@ -63,6 +63,7 @@
 	--brand-green-foreground: #003323;
 	--accent-hover: var( --accent-hover-fill, oklch( from #2b46c7 l calc( c * var( --accent-palette-chroma-scale, 1 ) ) calc( h + var( --accent-palette-hue-shift, 0 ) ) ) );
 	--accent-surface-primary-hover: color-mix( in srgb, var( --accent-foreground ) 82%, var( --accent ) );
+	--accent-surface-inset: color-mix( in srgb, var( --accent-foreground ) 10%, transparent );
 	--accent-surface-muted: color-mix( in srgb, var( --accent-foreground ) 12%, var( --accent ) );
 	--accent-surface-muted-hover: color-mix( in srgb, var( --accent-foreground ) 18%, var( --accent ) );
 	--accent-surface-muted-foreground: color-mix( in srgb, var( --accent-foreground ) 80%, var( --accent ) );
@@ -211,6 +212,8 @@
 	--control-size: var( --space-8 );
 	--control-size-lg: 36px;
 	--control-size-xl: 44px;
+	--space-control-sm-inset: var( --space-0_5 );
+	--control-size-sm: calc( var( --control-size ) - 2 * var( --space-control-sm-inset ) );
 	--control-size-compact: calc( var( --control-size ) - 2 * var( --space-control-inset ) );
 	--band-inset: var( --space-2 );
 	--band-separator-height: 16px;
@@ -344,6 +347,7 @@
 	--accent-chroma: 0.204788;
 	--accent-hue: calc( var( --tint-hue, 260 ) + 9.067086 );
 	--accent-hover: var( --accent-hover-fill, oklch( from #3858e9 l calc( c * var( --accent-palette-chroma-scale, 1 ) ) calc( h + var( --accent-palette-hue-shift, 0 ) ) ) );
+	--accent-surface-inset: color-mix( in srgb, var( --accent-foreground ) 5%, transparent );
 	--accent-text-base: oklch( from #a1b1ff l calc( c * var( --accent-palette-chroma-scale, 1 ) ) calc( h + var( --accent-palette-hue-shift, 0 ) ) );
 	--accent-text: var( --accent-text-fill, var( --accent-text-base ) );
 	--accent-text-hover-base: oklch( from #c5cfff l calc( c * var( --accent-palette-chroma-scale, 1 ) ) calc( h + var( --accent-palette-hue-shift, 0 ) ) );

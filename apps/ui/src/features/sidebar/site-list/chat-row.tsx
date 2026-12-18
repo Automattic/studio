@@ -173,7 +173,6 @@ export function ChatRow( {
 								>
 									{ ! actions.archiveBlocked && (
 										<SidebarIconButton
-											size="compact"
 											icon={ <ArchiveIcon /> }
 											label={ __( 'Archive chat' ) }
 											onClick={ actions.archive }
@@ -183,7 +182,6 @@ export function ChatRow( {
 										<Menu.Trigger
 											render={
 												<SidebarIconButton
-													size="compact"
 													icon={
 														actions.archiveBlocked ? (
 															<Spinner aria-hidden="true" />

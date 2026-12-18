@@ -45,8 +45,6 @@
 	}
 
 	.checkIndicator {
-		--item-detail-foreground: var( --foreground );
-
 		display: flex;
 		flex-shrink: 0;
 		margin-inline-start: auto;

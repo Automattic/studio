@@ -260,6 +260,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const { feedback: noticeFeedback, shake: shakeNotice } = useSubmitFeedback();
 	const { feedback: submitFeedback, shake: showSubmitError } = useSubmitFeedback();
 	const [ shellNode, setShellNode ] = useState< HTMLDivElement | null >( null );
+	const shellRef = useRef< HTMLDivElement | null >( null );
+	const attachShell = useCallback( ( node: HTMLDivElement | null ) => {
+		shellRef.current = node;
+		setShellNode( node );
+	}, [] );
 	const [ rootNode, setRootNode ] = useState< HTMLDivElement | null >( null );
 	const textareaRef = useRef< ComposerEditorHandle | null >( null );
 	const fileInputRef = useRef< HTMLInputElement | null >( null );
@@ -764,7 +769,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! isAttachingFile &&
 		! hasFailedAttachment &&
 		! draftEdit.editing;
-	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
+	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellRef : null );
 
 	return (
 		<Popover.Root
@@ -810,7 +815,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					</NoticeTab>
 				) : null }
 				<InputGroup
-					ref={ setShellNode }
+					ref={ attachShell }
 					data-control-shape="round"
 					variant="composer"
 					data-chat={ ! isField || undefined }

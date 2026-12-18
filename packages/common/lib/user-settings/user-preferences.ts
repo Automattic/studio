@@ -35,6 +35,8 @@ import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
 import {
 	applySidebarChatOrder,
 	applySidebarSectionChange,
+	applySidebarSiteNameChange,
+	sidebarSiteNameChangeSchema,
 	applySidebarSiteOrder,
 	applyWorkspaceSiteOrder,
 	sidebarSectionChangeSchema,
@@ -173,7 +175,7 @@ export const userPreferencesPatchSchema = z.object( {
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
 	sidebarMode: z.enum( SIDEBAR_MODES ).nullish(),
-	sidebarSiteNames: sidebarSiteNamesSchema.nullish(),
+	sidebarSiteNameChange: sidebarSiteNameChangeSchema.optional(),
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
 	confirmChatArchive: z.boolean().nullish(),
@@ -219,7 +221,6 @@ const STORED_KEYS = [
 	[ 'sidebarGroupOrder', 'sidebarGroupOrder' ],
 	[ 'sidebarSiteSort', 'sidebarSiteSort' ],
 	[ 'sidebarChatSort', 'sidebarChatSort' ],
-	[ 'sidebarSiteNames', 'sidebarSiteNames' ],
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
 	[ 'sidebarMode', 'sidebarMode' ],
 	[ 'showRecentChats', 'showRecentChats' ],
@@ -351,13 +352,8 @@ export async function readUserPreferences( {
 	};
 }
 
-// Drops a deleted site from sidebar preferences.
+// Drops a deleted site from the sidebar's pins and chat order.
 export function forgetSiteInSidebar( preferences: Preferences, siteId: string ): void {
-	const names = sidebarSiteNamesSchema.catch( {} ).parse( preferences.sidebarSiteNames );
-	if ( names[ siteId ] !== undefined ) {
-		delete names[ siteId ];
-		preferences.sidebarSiteNames = names;
-	}
 	const pins = sidebarPinsSchema.catch( [] ).parse( preferences.sidebarPins );
 	if ( pins.includes( `site:${ siteId }` ) ) {
 		preferences.sidebarPins = pins.filter( ( pin ) => pin !== `site:${ siteId }` );
@@ -511,6 +507,12 @@ export async function writeUserPreferences(
 			if ( level ) efforts[ key ] = level;
 			else delete efforts[ key ];
 			stored.pinnedModelEfforts = efforts;
+		}
+		if ( patch.sidebarSiteNameChange ) {
+			stored.sidebarSiteNames = applySidebarSiteNameChange(
+				sidebarSiteNamesSchema.catch( {} ).parse( stored.sidebarSiteNames ),
+				patch.sidebarSiteNameChange
+			);
 		}
 		if ( patch.sidebarPinToAdd ) {
 			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );

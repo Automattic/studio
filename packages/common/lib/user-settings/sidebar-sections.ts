@@ -5,6 +5,19 @@ import type { SidebarChatSort, SidebarSiteSort } from './preferences';
 
 const id = z.string().min( 1 );
 const name = z.string().trim().min( 1 );
+export const sidebarSiteNameChangeSchema = z.object( { siteId: id, name: name.nullable() } );
+export type SidebarSiteNameChange = z.infer< typeof sidebarSiteNameChangeSchema >;
+
+export function applySidebarSiteNameChange(
+	names: Record< string, string > | undefined,
+	{ siteId, name }: SidebarSiteNameChange
+) {
+	const next = { ...names };
+	if ( name === null ) delete next[ siteId ];
+	else next[ siteId ] = name;
+	return next;
+}
+
 export const sidebarSectionsSchema = z.array(
 	z.object( {
 		id,

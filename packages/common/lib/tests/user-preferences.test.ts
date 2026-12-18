@@ -124,7 +124,7 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 
 	await writeUserPreferences(
 		{
-			sidebarSiteNames: { 'wpcom:7': 'Bakery draft' },
+			sidebarSiteNameChange: { siteId: 'wpcom:7', name: 'Bakery draft' },
 			sidebarChatOrder: { 'site-1': [ 'chat-2', 'chat-1' ] },
 			showRecentChats: false,
 			autoCollapseSites: false,
@@ -137,6 +137,24 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 		sidebarChatOrder: { 'site-1': [ 'chat-2', 'chat-1' ] },
 		showRecentChats: false,
 		autoCollapseSites: false,
+	} );
+} );
+
+it( 'keeps concurrent sidebar renames independent when saving and resetting', async () => {
+	const context = { sitesRoot: configDir, installedApps: {} as never };
+	const rename = ( siteId: string, name: string | null ) =>
+		writeUserPreferences(
+			userPreferencesPatchSchema.parse( { sidebarSiteNameChange: { siteId, name } } ),
+			context
+		);
+	await Promise.all( [ rename( 'wpcom:7', 'First' ), rename( 'wpcom:8', 'Second' ) ] );
+	expect( ( await readUserPreferences( context ) ).sidebarSiteNames ).toEqual( {
+		'wpcom:7': 'First',
+		'wpcom:8': 'Second',
+	} );
+	await rename( 'wpcom:7', null );
+	expect( ( await readUserPreferences( context ) ).sidebarSiteNames ).toEqual( {
+		'wpcom:8': 'Second',
 	} );
 } );
 

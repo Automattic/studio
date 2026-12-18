@@ -12,7 +12,7 @@ type SidebarPreferences = Partial<
 		| 'sidebarPinToAdd'
 		| 'sidebarGroupOrder'
 		| 'sidebarPins'
-		| 'sidebarSiteNames'
+		| 'sidebarSiteNameChange'
 		| 'sidebarChatOrder'
 		| 'sidebarPinnedSort'
 		| 'sidebarSiteSort'

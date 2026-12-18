@@ -55,7 +55,11 @@ it( 'deletes only the confirmed WordPress.com preview using its synced hostname'
 	};
 	let removed = false;
 	const connector = createFakeConnector(
-		{ user: TEST_USER, sites: [ makeSite( { name: 'Local copy' } ) ] },
+		{
+			user: TEST_USER,
+			preferences: { sidebarSiteNames: { 'wpcom:7': 'Draft', 'wpcom:8': 'Other' } },
+			sites: [ makeSite( { name: 'Local copy' } ) ],
+		},
 		{
 			removeLiveSite: undefined,
 			listAccountSites: async ( provider ) =>
@@ -71,7 +75,7 @@ it( 'deletes only the confirmed WordPress.com preview using its synced hostname'
 	);
 	const { user } = renderApp( { connector } );
 	const open = async () => {
-		await user.click( await screen.findByRole( 'button', { name: 'Actions for Bakery' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Actions for Draft' } ) );
 		const menu = within( await screen.findByRole( 'menu' ) );
 		expect( menu.queryByRole( 'menuitem', { name: 'Hide from sidebar' } ) ).not.toBeInTheDocument();
 		await user.click( menu.getByRole( 'menuitem', { name: 'Delete' } ) );
@@ -80,6 +84,7 @@ it( 'deletes only the confirmed WordPress.com preview using its synced hostname'
 	await user.click( ( await open() ).getByRole( 'button', { name: 'Cancel' } ) );
 	expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
 	expect( connector.removeRemoteSite ).not.toHaveBeenCalled();
+	expect( connector.state.preferences.sidebarSiteNames?.[ 'wpcom:7' ] ).toBe( 'Draft' );
 
 	const dialog = await open();
 	expect( dialog.getByText( 'Bakery' ) ).toBeVisible();
@@ -90,6 +95,7 @@ it( 'deletes only the confirmed WordPress.com preview using its synced hostname'
 	expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent( 'Couldn’t find this preview' );
 	expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
 	expect( connector.removeRemoteSite ).not.toHaveBeenCalled();
+	expect( connector.state.preferences.sidebarSiteNames?.[ 'wpcom:7' ] ).toBe( 'Draft' );
 
 	await user.click( dialog.getByRole( 'button', { name: 'Delete site' } ) );
 	await waitFor( () =>
@@ -98,9 +104,14 @@ it( 'deletes only the confirmed WordPress.com preview using its synced hostname'
 	expect( connector.removeRemoteSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', preview.id );
 	expect( connector.deleteSite ).not.toHaveBeenCalled();
 	await waitFor( () =>
-		expect( screen.queryByRole( 'button', { name: 'Actions for Bakery' } ) ).not.toBeInTheDocument()
+		expect(
+			screen.queryByRole( 'button', { name: /^Actions for (Draft|Bakery)$/ } )
+		).not.toBeInTheDocument()
 	);
 	expect( screen.getByRole( 'button', { name: 'Local copy' } ) ).toBeVisible();
+	await waitFor( () =>
+		expect( connector.state.preferences.sidebarSiteNames ).toEqual( { 'wpcom:8': 'Other' } )
+	);
 } );
 
 describe( 'Add site without local sites', () => {
@@ -276,12 +287,14 @@ describe( 'Add site without local sites', () => {
 
 	it( 'deletes a site that is not launched', async () => {
 		const connector = liveConnector( [ unlaunched ] );
+		connector.state.preferences.sidebarSiteNames = { 'wpcom:7': 'Draft' };
 		const { user } = renderApp( { connector } );
 
-		await user.click( await screen.findByRole( 'button', { name: 'Actions for Bakery' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Actions for Draft' } ) );
 		await user.click( await screen.findByRole( 'menuitem', { name: 'Delete' } ) );
 		await user.click( await screen.findByRole( 'button', { name: 'Delete site' } ) );
 		await waitFor( () => expect( connector.removeLiveSite ).toHaveBeenCalledWith( 'wpcom:7' ) );
+		await waitFor( () => expect( connector.state.preferences.sidebarSiteNames ).toEqual( {} ) );
 	} );
 
 	it( 'makes a blank site on the account and opens a chat on it', async () => {

@@ -55,6 +55,7 @@ import type {
 	SidebarSection,
 	SidebarSectionChange,
 	SidebarSectionEdit,
+	SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
@@ -1018,6 +1019,7 @@ export type WritableUserPreferences = Omit<
 	| 'studioCliExternallyManaged'
 	| 'sidebarSections'
 	| 'sidebarLiveSections'
+	| 'sidebarSiteNames'
 	| 'pinnedModelEfforts'
 	| 'pinnedModels'
 > & {
@@ -1025,6 +1027,7 @@ export type WritableUserPreferences = Omit<
 	pinnedModelChange: PinnedModelChange;
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
 	sidebarPinToAdd: string;
+	sidebarSiteNameChange: SidebarSiteNameChange;
 	sidebarSectionChange: SidebarSectionChange;
 	sidebarLiveSectionChange: SidebarSectionEdit;
 };

@@ -111,12 +111,13 @@ function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 	const input = useRef< HTMLInputElement >( null );
 	const [ saving, setSaving ] = useState( false );
 	const save = async () => {
-		const names = { ...siteNames };
 		const trimmed = name.trim();
-		if ( trimmed && trimmed !== original ) names[ site.id ] = trimmed;
-		else delete names[ site.id ];
+		const sidebarSiteNameChange = {
+			siteId: site.id,
+			name: trimmed && trimmed !== original ? trimmed : null,
+		};
 		setSaving( true );
-		if ( await saveAsync( { sidebarSiteNames: names } ) ) onClose();
+		if ( await saveAsync( { sidebarSiteNameChange } ) ) onClose();
 		else setSaving( false );
 	};
 	return (
@@ -170,6 +171,7 @@ function RemoveLiveSiteDialog( {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const cancel = useRef< HTMLButtonElement >( null );
+	const { saveAsync } = useSidebarPreferences();
 	const { provider, site } = remote;
 	const name = getRemoteSiteName( site );
 	const domain = getLiveSiteDomain( site );
@@ -184,7 +186,10 @@ function RemoveLiveSiteDialog( {
 		},
 		onSuccess: async () => {
 			if ( deletes ) {
-				await queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } );
+				await Promise.all( [
+					saveAsync( { sidebarSiteNameChange: { siteId: deletes, name: null } } ),
+					queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } ),
+				] );
 			} else {
 				await updateSidebarSite( queryClient, provider, site.id, false );
 			}

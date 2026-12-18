@@ -1076,6 +1076,7 @@ describe( 'Studio workspace', () => {
 			'Copy link',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
+			expect.stringMatching( /^Rename/ ),
 			'Hide from sidebar',
 		];
 

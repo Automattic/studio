@@ -31,9 +31,13 @@
 .noticeContent {
 	composes: errorShake from '@studio/ds/theme/recipes.module.css';
 	display: flex;
-	min-height: 36px;
+	min-height: var( --space-7 );
 	align-items: center;
 	gap: var( --space-3 );
+}
+
+.noticeContent > svg {
+	flex-shrink: 0;
 }
 
 .noticeContent:not( :first-child ) {

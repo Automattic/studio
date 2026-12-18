@@ -34,6 +34,11 @@
 		color: var( --muted-foreground );
 	}
 
+	/* Match the inset contributed by the trigger's transparent border. */
+	.chip[data-variant='outline']:not( :has( > .trigger ) ) {
+		--attachment-chip-padding: calc( var( --space-control-inline ) + var( --border-width ) );
+	}
+
 	.chip[data-variant='outline']:not( :has( > .trigger ) ),
 	.chip[data-variant='outline'] > .trigger[data-slot] {
 		gap: var( --space-1_5 );

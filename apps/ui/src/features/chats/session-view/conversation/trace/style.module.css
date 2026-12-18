@@ -13,15 +13,35 @@
 }
 
 .activity {
+	--activity-gap: var( --space-1_5 );
+
 	gap: 0;
+}
+
+.activity > :is( button, .activityHeading ) {
+	margin-block-start: calc( -1 * var( --space-1 ) );
+}
+
+.activity:not( :has( > .activityContent ) ) {
+	margin-block-end: calc( var( --activity-gap ) - var( --chat-turn-gap, var( --space-4 ) ) );
+}
+
+.activity > .activityHeading,
+.activityDetails {
+	padding-inline-start: var( --space-message-inline );
+}
+
+.activity > button {
+	--trace-inset: var( --space-message-inline );
 }
 
 .activity > button,
 .toolTrigger {
 	--trace-padding: var( --space-2_5 );
+	--trace-margin: calc( var( --trace-inset, 0px ) - var( --trace-padding ) );
 
-	max-width: calc( 100% + var( --trace-padding ) );
-	margin-inline-start: calc( -1 * var( --trace-padding ) );
+	max-width: calc( 100% - var( --trace-margin ) );
+	margin-inline-start: var( --trace-margin );
 	gap: var( --space-0_5 );
 	padding-inline: var( --trace-padding ) var( --space-1_5 );
 	border-radius: var( --radius-full );
@@ -58,19 +78,17 @@
 	display: flex;
 	flex-direction: column;
 	gap: var( --chat-item-gap, var( --space-1 ) );
-	padding-block-start: var( --chat-turn-gap, var( --space-3 ) );
+	padding-block-start: var( --activity-gap );
 }
 
 .activityDetails {
 	padding-block: var( --space-1 ) var( --space-0_5 );
-	padding-inline-start: 0;
 }
 
 .activityContent[data-joined-above] {
 	padding-block-start: var( --chat-item-gap, var( --space-1 ) );
 }
 
-.activityContent[data-first],
-.activityDetails[data-first] {
+.activityContent[data-first] {
 	padding-block-start: 0;
 }

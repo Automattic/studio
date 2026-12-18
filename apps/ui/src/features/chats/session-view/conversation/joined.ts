@@ -23,6 +23,13 @@ export function hasElementReference( annotation?: StudioVisualAnnotationSummary 
 	);
 }
 
+function isAgentBubble( item: TranscriptItem | undefined ) {
+	return (
+		item?.kind === 'assistant-text' ||
+		( item?.kind === 'agent-question-batch' && ! item.questions[ 0 ].confirmation )
+	);
+}
+
 export function canJoinBubbles(
 	above: TranscriptItem | undefined,
 	below: TranscriptItem | undefined
@@ -33,10 +40,5 @@ export function canJoinBubbles(
 			below.text || ( ! below.reply && ! hasElementReference( below.annotation ) );
 		return ! ( startsWithAttachments && isThumbnail( below.attachments?.[ 0 ] ) );
 	}
-	return (
-		above?.kind === 'agent-question-batch' &&
-		below?.kind === 'agent-question-batch' &&
-		! above.questions[ 0 ].confirmation &&
-		! below.questions[ 0 ].confirmation
-	);
+	return isAgentBubble( above ) && isAgentBubble( below );
 }

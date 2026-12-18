@@ -202,10 +202,8 @@ describe( 'site lifecycle and preview', () => {
 			} else if ( control === 'thumbnail' ) {
 				fireEvent.click( await screen.findByRole( 'button', { name: 'Start from preview' } ) );
 			} else if ( control === 'composer' ) {
-				const input = await screen.findByRole( 'combobox', COMPOSER );
-				fireEvent.click(
-					within( input.closest( '[role="group"]' )! ).getByRole( 'button', { name: 'Start site' } )
-				);
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Add' } ) );
+				fireEvent.click( await screen.findByRole( 'option', { name: 'Start site' } ) );
 			} else {
 				fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
 			}

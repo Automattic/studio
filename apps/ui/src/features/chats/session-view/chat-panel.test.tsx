@@ -907,11 +907,11 @@ describe( 'Chat pane context menu', () => {
 			},
 		},
 		{
-			name: 'status marker',
+			name: 'failure status marker',
 			entry: {
 				type: 'custom',
 				customType: 'studio.turn_closed',
-				data: { status: 'interrupted' },
+				data: { status: 'error' },
 			},
 		},
 	] )( 'does not open chat actions on a $name or its contents', async ( { entry } ) => {

@@ -12,7 +12,7 @@
 	position: relative;
 	display: inline-block;
 	max-width: 100%;
-	border-radius: var( --radius-md );
+	border-radius: var( --radius-attachment-thumbnail );
 }
 
 .imageFrame img {
@@ -80,13 +80,13 @@
 
 .a {
 	text-decoration: underline;
-	text-decoration-color: color-mix( in oklab, currentColor 30%, transparent );
+	text-decoration-color: currentColor;
 	text-underline-offset: 2px;
 }
 
 .a:hover,
 .a:focus-visible {
-	text-decoration-color: currentColor;
+	text-decoration-thickness: var( --space-0_5 );
 }
 
 .root strong,

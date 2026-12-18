@@ -677,7 +677,7 @@ function SessionViewContent( {
 							className={ styles.scrollToLatestButton }
 							icon={ isRunning ? <Spinner aria-hidden="true" /> : <ArrowDownIcon /> }
 							label={ __( 'Jump to latest' ) }
-							variant="outline"
+							variant="neutral"
 							shape="round"
 							data-visible={ isScrolledAway || undefined }
 							inert={ ! isScrolledAway }

@@ -189,6 +189,7 @@
 	--space-fieldset-inset: var( --space-4 );
 	--space-dialog-inset: var( --space-3 );
 	--space-composer-toolbar-inset: var( --space-1_5 );
+	--space-chat-gutter: var( --space-4 );
 	--space-message-inline: var( --space-4 );
 	--space-message-block: var( --space-3 );
 	--space-notice-inset: var( --space-3_5 );

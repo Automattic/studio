@@ -1,12 +1,11 @@
 import toolStyles from '@/features/chats/tool-link/style.module.css';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { AttachmentChip, AttachmentChipTrigger, IconButton } from '@studio/ds';
-import { MessageSquareTextIcon, AttachmentIcon, ReplyIcon, CodeIcon } from '@studio/ds/icons';
+import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
+import { MessageSquareTextIcon, AttachmentIcon, CodeIcon, ReplyIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo, type ReactNode } from 'react';
-import { MessageMenu, type MessageMenuProps } from './message-menu';
-import { CopyButton } from '@/features/chats/copy-button';
+import { MessageActions, type MessageMenuProps } from './message-menu';
 import { Markdown } from '@/features/chats/markdown';
 import { ImageGallery } from '../image-gallery';
 import {
@@ -23,56 +22,6 @@ import {
 import styles from './style.module.css';
 import type { StudioChatAttachmentSummary } from '@studio/agent/protocol/sessions/entry-types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
-
-interface MessageTimeProps {
-	timestamp?: number | null;
-	timeFormat?: Intl.DateTimeFormat;
-}
-
-function MessageActions( {
-	side,
-	timestamp,
-	timeFormat,
-	text,
-	onReply,
-	children,
-}: {
-	side: 'user' | 'assistant';
-	text?: string;
-	onReply?: () => void;
-	children?: ReactNode;
-} & MessageTimeProps ) {
-	if ( ! text && ! onReply && ! children ) return null;
-	const time = timestamp != null && timeFormat && (
-		<time className={ styles.messageTime } dateTime={ new Date( timestamp ).toISOString() }>
-			{ timeFormat.format( timestamp ) }
-		</time>
-	);
-	return (
-		<div className={ styles.messageActions }>
-			{ side === 'user' && time }
-			{ text ? (
-				<CopyButton
-					size="sm"
-					keepTooltipOpenOnCopy={ false }
-					text={ text }
-					label={ __( 'Copy message' ) }
-				/>
-			) : null }
-			{ onReply ? (
-				<IconButton
-					size="sm"
-					variant="muted-ghost"
-					icon={ <ReplyIcon className={ styles.replyIcon } /> }
-					label={ __( 'Reply' ) }
-					onClick={ onReply }
-				/>
-			) : null }
-			{ children }
-			{ side === 'assistant' && time }
-		</div>
-	);
-}
 
 function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => void ) {
 	const parts: ReactNode[] = [];
@@ -103,9 +52,66 @@ function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => voi
 	return parts;
 }
 
+function ReferenceChip( {
+	label,
+	reply,
+	onOpenReply,
+	...joined
+}: {
+	label: string;
+	reply?: ReplyReference;
+	onOpenReply?: ( reply: ReplyReference ) => void;
+} & Joined ) {
+	const content = (
+		<>
+			{ reply ? <ReplyIcon className={ styles.replyIcon } /> : <CodeIcon aria-hidden="true" /> }
+			<span className={ styles.referenceText }>{ label }</span>
+		</>
+	);
+	return (
+		<AttachmentChip
+			variant="outline"
+			className={ styles.referenceChip }
+			data-side="user"
+			font={ reply ? 'default' : 'mono' }
+			title={ reply ? undefined : label }
+			{ ...joinedAttributes( joined ) }
+		>
+			{ reply ? (
+				<AttachmentChipTrigger
+					nativeButton={ false }
+					role="link"
+					render={
+						<a
+							href={ `/sessions/${ encodeURIComponent(
+								reply.sessionId
+							) }?message=${ encodeURIComponent( reply.entryId ) }` }
+						/>
+					}
+					onClick={ ( event ) => {
+						if (
+							onOpenReply &&
+							! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+						) {
+							event.preventDefault();
+							onOpenReply( reply );
+						}
+					} }
+					title={ label }
+				>
+					{ content }
+				</AttachmentChipTrigger>
+			) : (
+				content
+			) }
+		</AttachmentChip>
+	);
+}
+
 export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
+	compactActions,
 	reply,
 	onReply,
 	onOpenReply,
@@ -114,12 +120,11 @@ export const UserTurn = memo( function UserTurn( {
 	attachments,
 	annotation,
 	checkpointError,
-	timestamp,
-	timeFormat,
 	...joined
 }: {
 	entryId?: string;
 	showActions: boolean;
+	compactActions?: boolean;
 	reply?: ReplyReference;
 	onReply?: ( entryId: string, text: string ) => void;
 
@@ -129,8 +134,14 @@ export const UserTurn = memo( function UserTurn( {
 	attachments?: StudioChatAttachmentSummary[];
 	annotation?: StudioVisualAnnotationSummary;
 	checkpointError?: string;
-} & MessageTimeProps &
-	Joined ) {
+} & Joined ) {
+	const referenceLabel = reply
+		? getMessagePreview( reply.excerpt )
+		: annotation && hasElementReference( annotation )
+		? [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
+				.filter( Boolean )
+				.join( ' · ' )
+		: undefined;
 	const attachmentList = attachments?.length ? (
 		<ul className={ styles.userAttachments }>
 			{ attachments.map( ( attachment, index ) => {
@@ -170,77 +181,24 @@ export const UserTurn = memo( function UserTurn( {
 		text || ! attachmentList
 			? Boolean( text ) || joined.joinedBelow
 			: ! isThumbnail( attachments?.[ 0 ] );
-	const annotationChip =
-		annotation && hasElementReference( annotation ) ? (
-			<AttachmentChip
-				variant="outline"
-				className={ styles.referenceChip }
-				data-side="user"
-				{ ...joinedAttributes( {
-					joinedAbove: referenceJoinedAbove || Boolean( reply ),
-					joinedBelow: referenceJoinedBelow,
-				} ) }
-				font="mono"
-				title={ [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
-					.filter( Boolean )
-					.join( ' · ' ) }
-			>
-				<CodeIcon aria-hidden="true" />
-				<span className={ styles.annotationElementTag }>
-					{ annotation.elementLabel ?? `<${ annotation.tag }>` }
-				</span>
-				{ annotation.nearbyText ? (
-					<span className={ styles.annotationElementText }>{ annotation.nearbyText }</span>
-				) : null }
-			</AttachmentChip>
-		) : null;
 	return (
 		<div
 			className={ styles.userTurn }
+			data-gallery-only={ galleryOnly || undefined }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
 		>
 			{ text && attachmentList }
-			{ reply ? (
-				<AttachmentChip
-					variant="outline"
-					className={ styles.referenceChip }
-					data-side="user"
-					{ ...joinedAttributes( {
-						joinedAbove: referenceJoinedAbove,
-						joinedBelow: referenceJoinedBelow || Boolean( annotationChip ),
-					} ) }
-				>
-					<AttachmentChipTrigger
-						nativeButton={ false }
-						role="link"
-						render={
-							<a
-								href={ `/sessions/${ encodeURIComponent(
-									reply.sessionId
-								) }?message=${ encodeURIComponent( reply.entryId ) }` }
-							/>
-						}
-						onClick={ ( event ) => {
-							if (
-								onOpenReply &&
-								! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
-							) {
-								event.preventDefault();
-								onOpenReply( reply );
-							}
-						} }
-						title={ getMessagePreview( reply.excerpt ) }
-					>
-						<ReplyIcon className={ styles.replyIcon } />
-						<span className={ styles.replyExcerptText }>
-							{ getMessagePreview( reply.excerpt ) }
-						</span>
-					</AttachmentChipTrigger>
-				</AttachmentChip>
-			) : null }
-			{ ( text || attachmentList ) && annotationChip }
+			{ referenceLabel && (
+				<ReferenceChip
+					label={ referenceLabel }
+					reply={ reply }
+					onOpenReply={ onOpenReply }
+					joinedAbove={ referenceJoinedAbove }
+					joinedBelow={ referenceJoinedBelow }
+				/>
+			) }
 			<div className={ styles.userMessageRow }>
 				{ text ? (
 					<div
@@ -249,21 +207,18 @@ export const UserTurn = memo( function UserTurn( {
 						{ ...joinedAttributes( {
 							...joined,
 							joinedAbove:
-								Boolean( reply || annotationChip ) ||
-								( joined.joinedAbove && ! thumbnailAboveText ),
+								Boolean( referenceLabel ) || ( joined.joinedAbove && ! thumbnailAboveText ),
 						} ) }
 					>
 						<div className={ styles.userTextBody }>{ renderUserText( text, onOpenChat ) }</div>
 					</div>
 				) : (
-					attachmentList ?? annotationChip
+					attachmentList
 				) }
 				{ showActions && (
 					<MessageActions
-						side="user"
-						timestamp={ timestamp }
-						timeFormat={ timeFormat }
 						text={ text }
+						compact={ compactActions }
 						onReply={
 							! galleryOnly && entryId && onReply
 								? () =>
@@ -290,7 +245,7 @@ export const UserTurn = memo( function UserTurn( {
 
 export const AssistantText = memo( function AssistantText( {
 	showActions = true,
-	actionsVisible = false,
+	compactActions,
 	entryId,
 	onBranch,
 	checkpoint,
@@ -299,12 +254,10 @@ export const AssistantText = memo( function AssistantText( {
 	messageText,
 	copyText,
 	streaming,
-	timestamp,
-	timeFormat,
 	...joined
 }: {
 	showActions?: boolean;
-	actionsVisible?: boolean;
+	compactActions?: boolean;
 	entryId?: string;
 	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
@@ -312,13 +265,11 @@ export const AssistantText = memo( function AssistantText( {
 
 	copyText?: string;
 	streaming?: boolean;
-} & MessageTimeProps &
-	MessageMenuProps &
+} & MessageMenuProps &
 	Joined ) {
 	return (
 		<div
 			className={ styles.assistantTurn }
-			data-actions-visible={ actionsVisible || undefined }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{
@@ -326,25 +277,21 @@ export const AssistantText = memo( function AssistantText( {
 				[ QUOTABLE_TEXT_ATTRIBUTE ]: true,
 			} }
 		>
-			<div className={ styles.assistantText }>
+			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (
 				<MessageActions
-					side="assistant"
-					timestamp={ timestamp }
-					timeFormat={ timeFormat }
 					text={ copyText }
+					compact={ compactActions }
+					onBranch={ onBranch }
+					checkpoint={ checkpoint }
 					onReply={
 						entryId && onReply && messageText && ! streaming && copyText
 							? () => onReply( entryId, messageText )
 							: undefined
 					}
-				>
-					{ onBranch || checkpoint ? (
-						<MessageMenu onBranch={ onBranch } checkpoint={ checkpoint } />
-					) : null }
-				</MessageActions>
+				/>
 			) }
 		</div>
 	);

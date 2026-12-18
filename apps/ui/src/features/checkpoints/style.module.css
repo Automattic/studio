@@ -5,3 +5,7 @@
 .error {
 	color: var( --destructive );
 }
+
+.title {
+	text-wrap: balance;
+}

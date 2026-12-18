@@ -112,6 +112,19 @@ const components: Components = {
 	},
 };
 
+/** Only phrasing content belongs in a question's legend. */
+export function InlineMarkdown( { children }: { children: string } ) {
+	return (
+		<ReactMarkdown
+			allowedElements={ [ 'a', 'strong', 'em', 'code' ] }
+			unwrapDisallowed
+			components={ components }
+		>
+			{ children }
+		</ReactMarkdown>
+	);
+}
+
 const remarkPlugins = [ remarkGfm ];
 
 function transformChatUrl( url: string ) {

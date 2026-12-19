@@ -8,7 +8,7 @@ import { toast } from '@/data/app-messages';
 import { SESSIONS_QUERY_KEY, useConnector } from '@/data/core';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { primeSessionQueryData } from '@/data/queries/use-sessions';
-import { useSiteConversation, useSiteConversations } from '@/data/queries/use-site-conversations';
+import { useSiteConversation } from '@/data/queries/use-site-conversations';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
 import { SessionFrame } from '@/features/chats/session-view/session-frame';
@@ -38,7 +38,6 @@ function groupMessages( messages: Message[] ) {
 	return groups;
 }
 
-// The conversation lives on the site; only WordPress.com provides a continuation path.
 export function SiteConversationView( {
 	siteId,
 	conversationId,
@@ -56,18 +55,18 @@ export function SiteConversationView( {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const router = useRouter();
-	const wpcom = site?.liveRemote?.provider === 'wpcom';
-	const summaries = useSiteConversations( site, wpcom && !! data && ! data.runtimeConversationId );
-	const listed = summaries.data?.find( ( summary ) => summary.id === conversationId );
-	const contextId = data?.runtimeConversationId ?? listed?.runtimeConversationId;
-	const canContinue = wpcom && !! data && !! contextId;
+	const agentId = site?.liveRemote?.provider === 'wpcom' ? 'site-agent' : site?.agents?.[ 0 ]?.id;
+	const canContinue = site && data && ! data.source && agentId;
 	const continuation = useMutation( {
 		mutationFn: async () => {
 			if ( ! canContinue ) return;
+			const contextId = data.id;
 			const pathname = router.state.location.pathname;
 			const existing = ( await connector.getSessions() ).find(
 				( chat ) =>
-					! chat.archived && chat.ownerSiteId === site.id && chat.siteAgentContextId === contextId
+					! chat.archived &&
+					chat.ownerSiteId === site.id &&
+					( chat.siteAgentContextId === contextId || chat.id === contextId )
 			);
 			const summary =
 				existing ??
@@ -75,10 +74,10 @@ export function SiteConversationView( {
 					id: site.id,
 					name: site.name,
 					url: site.url ?? '',
-					siteAgent: { agentId: 'site-agent' },
+					siteAgent: { agentId },
 					continuation: {
 						contextId,
-						title: data.title ?? listed?.title ?? __( 'Untitled conversation' ),
+						title: data.title ?? __( 'Untitled conversation' ),
 						messages: data.messages,
 					},
 				} ) );

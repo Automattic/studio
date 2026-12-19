@@ -359,16 +359,14 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 	account?: ProviderAccount< Config >;
 }
 
-// Everything the runtime needs to register one model with pi.
 // A conversation a remote site's agent recorded on the site, such as a Discord thread.
 export interface SiteConversationSummary {
+	// The A2A context ID, also used to continue the conversation.
 	id: string;
 	title?: string;
 	// Where it took place, such as "Discord".
 	source?: string;
 	messageCount?: number;
-	// The agent’s runtime conversation ID, which can be sent as the A2A context ID.
-	runtimeConversationId?: string;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -377,7 +375,6 @@ export interface SiteConversation {
 	id: string;
 	title?: string;
 	source?: string;
-	runtimeConversationId?: string;
 	messages: Array< {
 		id: string;
 		role: 'user' | 'assistant';

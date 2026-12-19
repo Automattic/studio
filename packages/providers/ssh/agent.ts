@@ -95,11 +95,11 @@ async function createPassword(
 	);
 }
 
-// What reaching a site's agent over HTTP takes: its origin, the endpoint its Agent Card names, and
+// What reaching a site's agent over HTTP takes: the endpoint its Agent Card names and
 // Basic auth with an agent-scoped application password for the site's WordPress user.
 interface SiteAgentAuth {
-	origin: string;
 	endpoint: string;
+	redirect: 'error';
 	headers: Record< string, string >;
 	refreshHeaders: ( signal?: AbortSignal ) => Promise< Record< string, string > >;
 }
@@ -160,8 +160,8 @@ export async function resolveSiteAgentAuth(
 	const stored = await keychain.read( name );
 	const cached = credentialsSchema.safeParse( stored && wpJson( stored ) );
 	return {
-		origin: endpoint.origin,
 		endpoint: url,
+		redirect: 'error',
 		headers: cached.success ? headers( cached.data ) : await refreshHeaders( signal ),
 		refreshHeaders,
 	};
@@ -174,12 +174,6 @@ export function connectAgent(
 	return createA2AConnection( {
 		contextId: sessionId,
 		model,
-		async resolve( signal ) {
-			const { endpoint, headers, refreshHeaders } = await resolveSiteAgentAuth( id, {
-				agentId,
-				signal,
-			} );
-			return { endpoint, headers, refreshHeaders, redirect: 'error' };
-		},
+		resolve: ( signal ) => resolveSiteAgentAuth( id, { agentId, signal } ),
 	} );
 }

@@ -694,7 +694,7 @@ export function createIpcConnector(): Connector {
 		async getSiteConversation( siteId, conversationId ) {
 			return ( await unwrapIpcError(
 				ipcApi.getSiteConversation( siteId, conversationId )
-			) ) as SiteConversation;
+			) ) as SiteConversation | null;
 		},
 
 		async updateSessionMetadata( sessionId, patch ): Promise< AiSessionSummary > {

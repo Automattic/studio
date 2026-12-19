@@ -1,9 +1,11 @@
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
+import { createRpcRequest, requestHeaders, type EndpointOptions } from './request';
 import type { AiConnection } from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
+export { getA2AConversation, listA2AConversations } from './conversations';
 export { readAgentIcon } from './icon';
 
 const agentCard = z.object( {
@@ -79,12 +81,6 @@ function rpcResult( payload: unknown ) {
 	return result;
 }
 
-function requestHeaders( headers: HeadersInit | undefined, accept: string ) {
-	const result = new Headers( headers );
-	result.set( 'Accept', accept );
-	return result;
-}
-
 async function* sseData( body: ReadableStream< Uint8Array > ) {
 	const reader = body.getReader();
 	const decoder = new TextDecoder();
@@ -133,13 +129,6 @@ function messageParts( context: TranscriptContext ) {
 		}
 		return { kind: 'file', file: { mimeType: part.mimeType, bytes } };
 	} );
-}
-
-interface EndpointOptions extends Pick< RequestInit, 'redirect' > {
-	endpoint: string;
-	headers?: HeadersInit;
-	// Refresh rejected credentials without restarting an accepted turn (e.g. during polling).
-	refreshHeaders?: ( signal?: AbortSignal ) => Promise< HeadersInit >;
 }
 
 type ConnectionOptions = { contextId: string; model?: string } & (
@@ -240,29 +229,9 @@ async function runTurn(
 ) {
 	signal?.throwIfAborted();
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
-	let requestAuth = endpoint.headers;
-	let refreshHeaders = endpoint.refreshHeaders;
+	const request = createRpcRequest( endpoint, signal );
 	const call = async ( method: string, params: object, accept: string ) => {
-		const body = JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } );
-		const send = () => {
-			const headers = requestHeaders( requestAuth, accept );
-			headers.set( 'Content-Type', 'application/json' );
-			return fetch( endpoint.endpoint, {
-				method: 'POST',
-				headers,
-				body,
-				signal,
-				redirect: endpoint.redirect,
-			} );
-		};
-		let response = await send();
-		if ( refreshHeaders && response.status === 401 ) {
-			await response.body?.cancel();
-			signal?.throwIfAborted();
-			requestAuth = await refreshHeaders( signal );
-			refreshHeaders = undefined;
-			response = await send();
-		}
+		const response = await request( method, params, accept );
 		if ( ! response.ok ) {
 			const payload: unknown = await response.json().catch( () => undefined );
 			const parsed = rpcResponse.safeParse( payload );

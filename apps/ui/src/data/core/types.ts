@@ -579,7 +579,10 @@ export interface Connector {
 	updateSessionMetadata( sessionId: string, patch: AiSessionMetadata ): Promise< AiSessionSummary >;
 	// Read-only conversations a live site's agent recorded on the site, by the live site's id.
 	listSiteConversations?( siteId: string ): Promise< SiteConversationSummary[] >;
-	getSiteConversation?( siteId: string, conversationId: string ): Promise< SiteConversation >;
+	getSiteConversation?(
+		siteId: string,
+		conversationId: string
+	): Promise< SiteConversation | null >;
 
 	// Create an empty session file so it appears immediately. When `siteId`
 	// is omitted, the session is a user chat with no owner site, unless it works on

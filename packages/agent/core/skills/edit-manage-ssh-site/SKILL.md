@@ -29,6 +29,7 @@ On a WordPress.com site, `wpcom_request` still does what only WordPress.com does
 
 - Edit a theme the user owns, or a child theme. A parent theme from WordPress.org or a vendor loses changes at its next update: add a child theme for code changes there, and say so.
 - Small site-specific code goes in a plugin of its own in `wp-content/mu-plugins/` or `wp-content/plugins/`, never in WordPress core.
+- After editing CSS or JS in a custom theme or plugin, follow the `block-content` skill's asset-version rules.
 - After changing PHP, run `wp_cli` `eval 'echo 1;'`: a fatal error there means the site is down, so fix it before anything else.
 
 ## Plugins

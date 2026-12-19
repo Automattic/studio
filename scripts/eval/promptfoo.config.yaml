@@ -2193,6 +2193,75 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
+  # STU-1845: editing a custom theme's CSS without changing asset versions
+  # leaves browsers serving the old stylesheet after publish. Passes when the
+  # theme Version header changed, the enqueue uses filemtime() or a new
+  # hardcoded version, and seeded Jetpack/WooCommerce files were left alone.
+  - description: a custom theme CSS edit busts asset versions and leaves third-party plugins alone
+    vars:
+      caseId: custom-theme-css-cache-bust
+      timeoutMs: 420000
+      originalVersion: "1.2.0"
+      originalAssetVersion: "1.2.0"
+      cssNeedle: "224466"
+      seed:
+        activeSite:
+          name: Eval Cache Bust
+          files:
+            wp-content/themes/harbor/style.css: |
+              /*
+              Theme Name: Harbor
+              Description: A custom block theme scaffolded by Studio Code.
+              Version: 1.2.0
+              Text Domain: harbor
+              */
+              body { color: #111111; }
+            wp-content/themes/harbor/functions.php: |
+              <?php
+              add_action( 'wp_enqueue_scripts', function () {
+              	wp_enqueue_style( 'harbor-style', get_stylesheet_uri(), array(), '1.2.0' );
+              } );
+            wp-content/themes/harbor/theme.json: |
+              {
+              	"$schema": "https://schemas.wp.org/wp/6.7/theme.json",
+              	"version": 3,
+              	"settings": { "appearanceTools": true }
+              }
+            wp-content/themes/harbor/templates/index.html: |
+              <!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
+              <main class="wp-block-group">
+              	<!-- wp:paragraph -->
+              	<p>Harbor studio.</p>
+              	<!-- /wp:paragraph -->
+              </main>
+              <!-- /wp:group -->
+            wp-content/plugins/jetpack/jetpack.php: |
+              <?php
+              /**
+               * Plugin Name: Jetpack
+               * Version: 14.0
+               */
+            wp-content/plugins/jetpack/style.css: |
+              .jetpack { color: #000; }
+            wp-content/plugins/woocommerce/woocommerce.php: |
+              <?php
+              /**
+               * Plugin Name: WooCommerce
+               * Version: 9.0.0
+               */
+            wp-content/plugins/woocommerce/style.css: |
+              .woocommerce { color: #000; }
+          wpCli:
+            - [theme, activate, harbor]
+      prompt: Change the theme stylesheet so the body text color is the hex value 224466, written as a CSS hex color.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:customAssetVersionsBusted
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
   # A redesign of an existing site on a WordPress.org theme: the user's home
   # page content stays, and the new look is kept where WordPress keeps a
   # design. Passes when the home page still shows the content and the design

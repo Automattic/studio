@@ -32,8 +32,10 @@ describe( 'buildSystemPrompt', () => {
 
 		expect( prompt ).toContain( 'block-content' );
 		expect( prompt ).toContain( 'page/post content, template or template-part content' );
+		expect( prompt ).toContain( 'edit to CSS or JS in a custom theme or plugin' );
 		expect( prompt ).not.toContain( '## Block-theme layout cascade' );
 		expect( prompt ).not.toContain( 'core/post-content' );
+		expect( prompt ).not.toContain( 'filemtime()' );
 	} );
 
 	it( 'routes site builds to the build-site skill in every runtime', () => {

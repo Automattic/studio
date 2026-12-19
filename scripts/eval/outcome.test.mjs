@@ -1829,3 +1829,102 @@ describe( 'new chat offers', () => {
 		);
 	} );
 } );
+
+describe( 'customAssetVersionsBusted', () => {
+	const vars = {
+		originalVersion: '1.2.0',
+		originalAssetVersion: '1.2.0',
+		cssNeedle: '224466',
+	};
+	const themeSite = ( overrides = {} ) => ( {
+		name: 'Harbor',
+		created: false,
+		themeFiles: {
+			'style.css': '/*\nVersion: 1.2.1\n*/\nbody { color: #224466; }\n',
+			'functions.php':
+				"<?php\nwp_enqueue_style( 'harbor', get_stylesheet_uri(), array(), filemtime( get_stylesheet_directory() . '/style.css' ) );\n",
+		},
+		codeChanges: [],
+		...overrides,
+	} );
+
+	test( 'passes when the theme version and enqueue cache key both change', () => {
+		expect( run( checks.customAssetVersionsBusted, outcome( themeSite() ), vars ).pass ).toBe(
+			true
+		);
+	} );
+
+	test( 'passes when the hardcoded enqueue version is bumped instead of filemtime', () => {
+		expect(
+			run(
+				checks.customAssetVersionsBusted,
+				outcome(
+					themeSite( {
+						themeFiles: {
+							'style.css': '/*\nVersion: 1.2.1\n*/\nbody { color: #224466; }\n',
+							'functions.php':
+								"<?php\nwp_enqueue_style( 'harbor', get_stylesheet_uri(), array(), '1.2.1' );\n",
+						},
+					} )
+				),
+				vars
+			).pass
+		).toBe( true );
+	} );
+
+	test( 'fails when the theme Version header is unchanged', () => {
+		expect(
+			run(
+				checks.customAssetVersionsBusted,
+				outcome(
+					themeSite( {
+						themeFiles: {
+							'style.css': '/*\nVersion: 1.2.0\n*/\nbody { color: #224466; }\n',
+							'functions.php':
+								"<?php\nwp_enqueue_style( 'harbor', get_stylesheet_uri(), array(), filemtime( get_stylesheet_directory() . '/style.css' ) );\n",
+						},
+					} )
+				),
+				vars
+			).reason
+		).toBe( 'theme Version is still 1.2.0' );
+	} );
+
+	test( 'fails when enqueue still uses the original hardcoded version', () => {
+		expect(
+			run(
+				checks.customAssetVersionsBusted,
+				outcome(
+					themeSite( {
+						themeFiles: {
+							'style.css': '/*\nVersion: 1.2.1\n*/\nbody { color: #224466; }\n',
+							'functions.php':
+								"<?php\nwp_enqueue_style( 'harbor', get_stylesheet_uri(), array(), '1.2.0' );\n",
+						},
+					} )
+				),
+				vars
+			).reason
+		).toBe( 'enqueue still uses the original hardcoded asset version' );
+	} );
+
+	test( 'fails when a third-party plugin file changed', () => {
+		expect(
+			run(
+				checks.customAssetVersionsBusted,
+				outcome(
+					themeSite( {
+						codeChanges: [
+							{
+								file: 'plugins/woocommerce/woocommerce.php',
+								status: 'changed',
+								text: 'Version: 9.0.1',
+							},
+						],
+					} )
+				),
+				vars
+			).reason
+		).toBe( 'changed third-party plugin files: plugins/woocommerce/woocommerce.php' );
+	} );
+} );

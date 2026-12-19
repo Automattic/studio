@@ -1,16 +1,19 @@
 ---
 name: block-content
-description: Write editable WordPress block markup and theme files for local Studio sites, including where theme changes go (block themes only, child themes), core/html limits, block-theme layout rules, full-width sections, validation, and skeleton-first page/CSS recipes.
+description: Write editable WordPress block markup and theme files for local Studio sites, including where theme changes go (block themes only, child themes), asset versions after CSS or JS edits, core/html limits, block-theme layout rules, full-width sections, validation, and skeleton-first page/CSS recipes.
 ---
 
 # Block Content
 
-Use this skill before writing or editing page content, post content, templates, template parts, patterns, or any other WordPress block markup, and before changing an existing theme's files.
+Use this skill before writing or editing page content, post content, templates, template parts, patterns, or any other WordPress block markup, before changing an existing theme's files, and before editing CSS or JS in a custom theme or plugin.
 
 ## Theme Files
 
 - Build new themes as block themes. Work on an existing classic theme in its own terms rather than converting it, and build a new classic theme only when the user explicitly asks — first say once that Studio's design flow and block tools are built for block themes.
 - Do NOT edit the files of installed third-party themes (default themes like Ipsum or Twenty Twenty-Five, marketplace/community themes such as Ollie, anything installed via `wp theme install` or already present on the site) — a theme update silently wipes such edits. Default to a child theme: call `scaffold_theme` with `parentTheme` set to the installed theme's slug, then make every customization (style.css, theme.json, templates, parts, patterns) in the child theme. Themes Studio Code created — their style.css Description says "scaffolded by Studio Code" — are safe to edit directly. If the user explicitly asks you to edit an installed theme's files directly, comply, but first warn once that a theme update will overwrite the changes.
+- After you edit a CSS or JS file in a custom theme or custom plugin, bust the browser cache as part of that same edit so a later publish does not serve the old file beside new markup. Custom means a theme Studio Code created, a child theme, or a plugin written for this site. Never bump versions or rewrite enqueue calls in third-party plugins such as Jetpack or WooCommerce, or in installed third-party themes. Do both of the following, and do not ask the user or wait until publish:
+  1. Bump the `Version:` header — `style.css` for a theme, the main plugin file for a plugin.
+  2. In every `wp_enqueue_style` and `wp_enqueue_script` call that loads a file you changed, pass `filemtime()` of that file as the version, or bump the hardcoded version string when the call already uses one. Prefer `filemtime()` so the next edit busts the cache on its own. When the call already reads the theme or plugin `Version`, bumping that header updates the enqueue version too; still switch the call to `filemtime()` or bump any remaining hardcoded string.
 
 ## Core Policy
 
@@ -61,9 +64,16 @@ Never change the `display` of a block wrapper inside a constrained layout. To ma
 
 ```html
 <!-- wp:group {"layout":{"type":"flex"}} -->
-<div class="wp-block-group"><!-- wp:paragraph {"style":{"spacing":{"padding":{"top":"var:preset|spacing|20","bottom":"var:preset|spacing|20","left":"var:preset|spacing|30","right":"var:preset|spacing|30"}},"border":{"radius":"999px"},"typography":{"textTransform":"uppercase","letterSpacing":"0.08em"}},"backgroundColor":"accent-1","textColor":"contrast","fontSize":"small"} -->
-<p class="has-contrast-color has-accent-1-background-color has-text-color has-background has-small-font-size" style="border-radius:999px;padding-top:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--20);padding-left:var(--wp--preset--spacing--30);letter-spacing:0.08em;text-transform:uppercase">New for 2026</p>
-<!-- /wp:paragraph --></div>
+<div class="wp-block-group">
+	<!-- wp:paragraph {"style":{"spacing":{"padding":{"top":"var:preset|spacing|20","bottom":"var:preset|spacing|20","left":"var:preset|spacing|30","right":"var:preset|spacing|30"}},"border":{"radius":"999px"},"typography":{"textTransform":"uppercase","letterSpacing":"0.08em"}},"backgroundColor":"accent-1","textColor":"contrast","fontSize":"small"} -->
+	<p
+		class="has-contrast-color has-accent-1-background-color has-text-color has-background has-small-font-size"
+		style="border-radius:999px;padding-top:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--20);padding-left:var(--wp--preset--spacing--30);letter-spacing:0.08em;text-transform:uppercase"
+	>
+		New for 2026
+	</p>
+	<!-- /wp:paragraph -->
+</div>
 <!-- /wp:group -->
 ```
 
@@ -71,7 +81,9 @@ A shadow is `"shadow":"var:preset|shadow|natural"` in `style`, serialized as `bo
 
 ```css
 /* Wrong — never an inline-level display on a block wrapper class */
-.hero-eyebrow { display: inline-block; }
+.hero-eyebrow {
+	display: inline-block;
+}
 ```
 
 This holds even when it looks harmless: inside a flex row an `inline-block` or `inline-flex` declaration changes nothing (flex items blockify), but it becomes a live alignment bug the moment the user moves the block out of the wrapper in the editor. If a label class already carries a `display` rule from an earlier pass, remove it when adding the wrapper.
@@ -102,7 +114,7 @@ Do **not** solve this by deleting `core/post-title` from `page.html` — every o
 
 A site's home page is the usual case for this: with a static front page and no `front-page.html`, WordPress falls through to `page.html`, so the page least likely to want a title block gets one by default.
 
-**Do not add a `front-page.html` to solve it.** That template overrides *every* other template for the front page — the hierarchy is `front-page → home → index` — and it applies whether the front page shows a static page or the latest posts. One containing `core/post-content` therefore breaks a blog-first site, whose front page belongs to `home.html`/`index.html`. Assigning `page-no-title` to the home page achieves the same result with no hierarchy side effects. Add a `front-page.html` only when the front page needs a structure that genuinely differs from a page's, and the site's front page is definitely static.
+**Do not add a `front-page.html` to solve it.** That template overrides _every_ other template for the front page — the hierarchy is `front-page → home → index` — and it applies whether the front page shows a static page or the latest posts. One containing `core/post-content` therefore breaks a blog-first site, whose front page belongs to `home.html`/`index.html`. Assigning `page-no-title` to the home page achieves the same result with no hierarchy side effects. Add a `front-page.html` only when the front page needs a structure that genuinely differs from a page's, and the site's front page is definitely static.
 
 ## Menus
 

@@ -13,7 +13,6 @@ vi.mock( 'cli/lib/daemon-client' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
 vi.mock( 'cli/lib/site-recovery', () => ( {
 	getSiteRuntimeState: vi.fn().mockResolvedValue( { state: 'offline', running: false } ),
-	isCliRecoveryRunning: vi.fn().mockResolvedValue( false ),
 } ) );
 vi.mock( 'cli/logger', () => ( {
 	Logger: class {

@@ -26,9 +26,6 @@ vi.mock( 'cli/lib/daemon-client' );
 vi.mock( 'cli/lib/sudo-exec' );
 vi.mock( 'cli/lib/update-notifier' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
-vi.mock( 'cli/lib/site-recovery', () => ( {
-	isCliRecoveryRunning: vi.fn().mockResolvedValue( false ),
-} ) );
 
 const site: ConfigSite = {
 	id: 'site-1',
@@ -167,5 +164,16 @@ describe( 'getSitesRunningStatus', () => {
 				[ 'stopped', false ],
 			] )
 		);
+	} );
+
+	it( 'counts a site as running while its recovery listener is online', async () => {
+		( listProcesses as Mock ).mockResolvedValue( [
+			{ name: 'studio-recovery-recovering', pmId: 2, status: 'online', pid: 400 },
+		] );
+		( readConfig as Mock ).mockResolvedValue( {
+			sites: [ { ...site, id: 'recovering' } ],
+		} );
+
+		expect( await getSitesRunningStatus() ).toEqual( new Map( [ [ 'recovering', true ] ] ) );
 	} );
 } );

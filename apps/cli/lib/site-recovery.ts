@@ -17,7 +17,7 @@ function getRecoveryProcessName( siteId: string ): string {
 	return `${ RECOVERY_PROCESS_PREFIX }${ siteId }`;
 }
 
-export async function isCliRecoveryRunning( siteId: string ): Promise< boolean > {
+async function isCliRecoveryRunning( siteId: string ): Promise< boolean > {
 	return Boolean( await isProcessRunning( getRecoveryProcessName( siteId ) ) );
 }
 

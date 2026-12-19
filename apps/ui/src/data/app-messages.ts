@@ -258,7 +258,7 @@ export function knownErrorDescription( error: unknown ): string | undefined {
 	const haystack = `${ errorCode( error ) } ${ errorMessage( error ) }`;
 	if (
 		/\bENOSPC\b/i.test( haystack ) ||
-		/disk.*full/i.test( haystack ) ||
+		/\bdisk (?:is )?full\b/i.test( haystack ) ||
 		/no space left/i.test( haystack )
 	) {
 		return __( 'Disk is full. Free up space and try again.' );
@@ -274,7 +274,9 @@ export function knownErrorDescription( error: unknown ): string | undefined {
 		/\bENOTFOUND\b/i.test( haystack ) ||
 		/\bECONNREFUSED\b/i.test( haystack ) ||
 		/\bETIMEDOUT\b/i.test( haystack ) ||
-		/network|offline|fetch failed|failed to fetch/i.test( haystack )
+		/\b(?:network ?error|network request failed|offline|fetch failed|failed to fetch)\b/i.test(
+			haystack
+		)
 	) {
 		return __( 'Couldn’t connect. Check your connection and try again.' );
 	}

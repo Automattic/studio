@@ -320,6 +320,10 @@ describe( 'friendlyErrorMessage', () => {
 			)
 		).toBe( 'Couldn’t rename the preview. Try again.' );
 		expect( knownErrorDescription( new Error( 'Rename failed' ) ) ).toBeUndefined();
+		expect( knownErrorDescription( new Error( 'Invalid name for this network' ) ) ).toBeUndefined();
+		expect(
+			knownErrorDescription( new Error( 'NetworkError when attempting to fetch resource.' ) )
+		).toBe( 'Couldn’t connect. Check your connection and try again.' );
 	} );
 } );
 

@@ -90,8 +90,7 @@ export function canCancelPull( action: string | undefined ): boolean {
 	return action === undefined || CANCELLABLE_PULL_ACTIONS.includes( action );
 }
 
-// The preview is still being built on WordPress.com until Studio saves it locally. Stopping then
-// leaves the last published preview in place, so those steps stay cancellable.
+// After upload, stopping only ends the local wait. WordPress.com may still finish the rebuild.
 const CANCELLABLE_PREVIEW_ACTIONS: string[] = [
 	PreviewCommandLoggerAction.VALIDATE,
 	PreviewCommandLoggerAction.ARCHIVE,
@@ -100,8 +99,7 @@ const CANCELLABLE_PREVIEW_ACTIONS: string[] = [
 ];
 
 /**
- * A preview create or update can be stopped until Studio starts saving the
- * finished preview. After that the local record is being written.
+ * Keep waiting for first builds so a new site is never left without a local record.
  */
 export function canCancelPreview( action: string | undefined ): boolean {
 	return action === undefined || CANCELLABLE_PREVIEW_ACTIONS.includes( action );
@@ -123,7 +121,10 @@ export function canCancelSyncActivity( activity: SyncActivity | null | undefined
 		return canCancelPush( activity.phase );
 	}
 	if ( activity.direction === 'preview' ) {
-		return canCancelPreview( activity.action );
+		return (
+			canCancelPreview( activity.action ) &&
+			( activity.action !== PreviewCommandLoggerAction.READY || !! activity.hostname )
+		);
 	}
 	return activity.direction === 'pull' && canCancelPull( activity.action );
 }

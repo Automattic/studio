@@ -670,7 +670,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			liveSite
 		): Promise< { url: string } > {
 			// A hostname means "refresh this preview"; otherwise create a new one.
-			const result = await api< { url: string; cancelled?: boolean } >(
+			const result = await api< { url: string; cancelled: false } | { cancelled: true } >(
 				`/sites/${ encodeURIComponent( siteId ) }/preview`,
 				{
 					method: 'POST',

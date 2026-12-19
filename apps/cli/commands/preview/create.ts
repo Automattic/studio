@@ -196,6 +196,7 @@ export async function runCommand(
 			onArchiveBytes: ( bytes ) => ( archiveBytes = bytes ),
 			signal,
 		} );
+		signal?.throwIfAborted();
 		blogId = Number( preview.id );
 		const link = preview.shareUrl ?? preview.url;
 		logger.reportSuccess( sprintf( __( 'Preview site available at: %s' ), link ) );
@@ -230,6 +231,8 @@ export async function runCommand(
 		logger.reportResult( { name: snapshot.name, url: snapshot.url } );
 		return snapshot;
 	} catch ( error ) {
+		// exitOnCancel reports the outcome and exits after cleaning up the archive.
+		if ( signal?.aborted ) throw error;
 		if ( siteId ) {
 			await reportSyncActivity( siteId, {
 				kind: 'error',
@@ -298,7 +301,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 			try {
 				await runCommand( argv.path, argv.name, logger, argv.liveSite, abort.signal );
 			} catch ( error ) {
-				logger.reportError( error as LoggerError );
+				if ( ! abort.signal.aborted ) logger.reportError( error as LoggerError );
 			} finally {
 				stopListeningForCancel();
 			}

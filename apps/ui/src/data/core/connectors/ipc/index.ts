@@ -523,7 +523,7 @@ export function createIpcConnector(): Connector {
 				existingHostname,
 				name,
 				liveSite
-			) ) as { url: string; cancelled?: boolean };
+			) ) as { url: string; cancelled: false } | { cancelled: true };
 			if ( result?.cancelled ) {
 				throw new SyncCancelledError();
 			}

@@ -18,18 +18,15 @@ const newSiteResponseSchema = z.object( {
 	blog_details: z.object( { blogid: z.coerce.number().int().positive() } ),
 } );
 
-const importResponseSchema = z
-	.object( {
-		importId: z.string().nullish(),
-		importStatus: z.string().optional(),
-		errorData: z
-			.object( { code: z.string().optional(), description: z.string().optional() } )
-			.nullish()
-			.catch( undefined ),
-		customData: z.object( { current_step: z.string().optional() } ).nullish().catch( undefined ),
-	} )
-	.nullable()
-	.catch( null );
+const importResponseSchema = z.object( {
+	importId: z.string().nullish(),
+	importStatus: z.string().optional(),
+	errorData: z
+		.object( { code: z.string().optional(), description: z.string().optional() } )
+		.nullish()
+		.catch( undefined ),
+	customData: z.object( { current_step: z.string().optional() } ).nullish().catch( undefined ),
+} );
 
 // `preview_sites` is left out when the user has none. `expires_at` is in seconds. `share_url` is the
 // preview link WordPress.com creates when the site's first build is done, and '' until then.
@@ -150,22 +147,24 @@ function isNewImport( latest: ImportResponse, previous?: ImportResponse | null )
 	);
 }
 
-function sleep( ms: number, signal?: AbortSignal ): Promise< void > {
-	return new Promise( ( resolve, reject ) => {
-		if ( signal?.aborted ) {
-			reject( signal.reason );
-			return;
-		}
-		const timer = setTimeout( resolve, ms );
-		signal?.addEventListener(
-			'abort',
-			() => {
-				clearTimeout( timer );
-				reject( signal.reason );
-			},
-			{ once: true }
-		);
-	} );
+// Bound the wait even when a status request never answers. The REST client cannot abort a request.
+async function waitFor< T >( request: Promise< T > | undefined, ms: number, signal?: AbortSignal ) {
+	signal?.throwIfAborted();
+	let timer: ReturnType< typeof setTimeout > | number | undefined;
+	let abort: ( () => void ) | undefined;
+	try {
+		const timeout = new Promise< undefined >( ( resolve, reject ) => {
+			timer = setTimeout( () => resolve( undefined ), ms );
+			if ( signal ) {
+				abort = () => reject( signal.reason );
+				signal.addEventListener( 'abort', abort, { once: true } );
+			}
+		} );
+		return await ( request ? Promise.race( [ request, timeout ] ) : timeout );
+	} finally {
+		clearTimeout( timer );
+		if ( abort ) signal?.removeEventListener( 'abort', abort );
+	}
 }
 
 function importLabel( latest: ImportResponse | null | undefined ) {
@@ -176,22 +175,31 @@ function importLabel( latest: ImportResponse | null | undefined ) {
 // so Studio's log and support can tell those two timeout cases apart.
 function importTimeoutMessage(
 	previous: ImportResponse | null | undefined,
-	latest: ImportResponse | null | undefined,
-	startedNewImport: boolean
+	latest: ImportResponse | undefined,
+	readStatus: boolean
 ) {
 	const previousId = previous?.importId;
-	if ( ! startedNewImport ) {
+	if ( ! readStatus ) {
+		return previousId
+			? sprintf(
+					/* translators: %s: the ID of the preview's previous import. */
+					__(
+						'WordPress.com did not return the preview import status in time (previous import %s).'
+					),
+					previousId
+			  )
+			: __( 'WordPress.com did not return the preview import status in time.' );
+	}
+	if ( ! latest ) {
 		return previousId
 			? sprintf(
 					/* translators: %s: the ID of the preview's previous WordPress.com import. */
 					__(
-						'The preview site did not become ready within the timeout. WordPress.com never started a new import (previous import %s).'
+						'The preview site did not become ready within the timeout. No new import appeared (previous import %s).'
 					),
 					previousId
 			  )
-			: __(
-					'The preview site did not become ready within the timeout. WordPress.com never started a new import.'
-			  );
+			: __( 'The preview site did not become ready within the timeout. No new import appeared.' );
 	}
 	const importId = importLabel( latest );
 	const status = latest?.importStatus || latest?.customData?.current_step || 'unknown';
@@ -223,17 +231,20 @@ async function waitForImport(
 	signal?: AbortSignal
 ) {
 	const deadline = Date.now() + IMPORT_TIMEOUT_MS;
-	let latestSeen: ImportResponse | null | undefined;
-	let startedNewImport = false;
+	let latestSeen: ImportResponse | undefined;
+	let readStatus = false;
 	while ( Date.now() < deadline ) {
 		signal?.throwIfAborted();
 		// Errors mean the site is still being set up; keep waiting.
-		const latest = await getLatestImport( token, siteId ).catch( () => null );
-		if ( latest ) {
-			latestSeen = latest;
-		}
+		const latest = await waitFor(
+			getLatestImport( token, siteId ).catch( () => null ),
+			deadline - Date.now(),
+			signal
+		);
+		signal?.throwIfAborted();
+		if ( latest ) readStatus = true;
 		if ( latest && isNewImport( latest, previous ) ) {
-			startedNewImport = true;
+			latestSeen = latest;
 			if ( latest.importStatus === 'importSuccess' ) {
 				return;
 			}
@@ -241,9 +252,14 @@ async function waitForImport(
 				throw new ImportFailedError( importFailureMessage( latest ) );
 			}
 		}
-		await sleep( IMPORT_POLL_INTERVAL_MS, signal );
+		if ( Date.now() < deadline )
+			await waitFor(
+				undefined,
+				Math.min( IMPORT_POLL_INTERVAL_MS, deadline - Date.now() ),
+				signal
+			);
 	}
-	const message = importTimeoutMessage( previous, latestSeen, startedNewImport );
+	const message = importTimeoutMessage( previous, latestSeen, readStatus );
 	console.error( message );
 	throw new RemoteSiteError( message, 'timeout' );
 }
@@ -360,7 +376,11 @@ export async function updatePreview(
 	// Without the import this rebuild replaces, a later completed import cannot be told from the
 	// one already on the site, so fail before asking WordPress.com to rebuild.
 	const previous = await step( __( 'Failed to update preview site' ), undefined, () =>
-		getLatestImport( token, siteId )
+		waitFor( getLatestImport( token, siteId ), IMPORT_TIMEOUT_MS, signal ).then( ( current ) => {
+			if ( ! current?.importId && ! hasErrorData( current ) )
+				throw new Error( 'Missing previous preview import ID' );
+			return current;
+		} )
 	);
 	signal?.throwIfAborted();
 	await step( __( 'Failed to update preview site' ), undefined, () =>

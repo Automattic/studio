@@ -9,7 +9,6 @@ import {
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 import { syncRunner } from 'src/modules/sync/lib/ipc-handlers';
 import type { Snapshot } from '@studio/common/types/snapshot';
-import type { SyncResult } from '@studio/common/sites/sync';
 
 export async function fetchSnapshots(): Promise< Snapshot[] > {
 	return fetchSnapshotsFromCli( executeCliCommand );
@@ -24,7 +23,7 @@ export async function publishPreviewSite(
 	hostname?: string,
 	name?: string,
 	liveSite?: string
-): Promise< { url: string } | SyncResult > {
+) {
 	return syncRunner.preview( siteId, siteFolder, hostname, name, liveSite );
 }
 

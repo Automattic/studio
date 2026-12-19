@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-process';
 import { snapshotSchema, type Snapshot } from '@studio/common/types/snapshot';
-import { previewSite } from './sync';
 
 /**
  * Preview-site (snapshot) operations, delegated to the Studio CLI.
@@ -9,22 +8,6 @@ import { previewSite } from './sync';
 
 // What `preview create` and `preview update` report as their result.
 const previewResultSchema = z.object( { name: z.string().optional(), url: z.string() } );
-
-/**
- * Creates a preview site (named `name`, when given), or refreshes the one at `hostname`, and
- * resolves with its URL once the CLI command finishes. The command publishes its progress as sync
- * activity.
- */
-export async function publishPreviewSite(
-	executeCliCommand: ExecuteCliCommand,
-	siteFolder: string,
-	hostname?: string,
-	name?: string,
-	liveSite?: string,
-	signal?: AbortSignal
-): Promise< { url: string } > {
-	return previewSite( executeCliCommand, siteFolder, hostname, name, liveSite, signal );
-}
 
 export async function deletePreviewSite(
 	executeCliCommand: ExecuteCliCommand,

@@ -11,6 +11,7 @@ export function PreviewTransferActions( {
 	onPull,
 	onUpdate,
 	onCancel,
+	waitingForImport,
 }: {
 	previewMayHaveChanges: boolean;
 	disabled: boolean;
@@ -19,6 +20,7 @@ export function PreviewTransferActions( {
 	updateButton: Ref< HTMLButtonElement >;
 	onPull?: () => void;
 	onUpdate: () => void;
+	waitingForImport?: boolean;
 	onCancel?: () => void;
 } ) {
 	return (
@@ -28,7 +30,11 @@ export function PreviewTransferActions( {
 					{ __( 'Pull from preview…' ) }
 				</Button>
 			) }
-			{ updating && onCancel && <Button onClick={ onCancel }>{ __( 'Cancel' ) }</Button> }
+			{ updating && onCancel && (
+				<Button onClick={ onCancel }>
+					{ waitingForImport ? __( 'Stop waiting' ) : __( 'Cancel' ) }
+				</Button>
+			) }
 			<Button
 				ref={ updateButton }
 				variant="accent"

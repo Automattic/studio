@@ -94,8 +94,12 @@ export async function runCommand(
 				direction: 'preview',
 				message,
 				progress,
-				action,
-				hostname: snapshotToUpdate.url,
+				// Moving a legacy preview creates a new site that must be saved.
+				action:
+					action === LoggerAction.READY && ! isWpcomPreview( snapshotToUpdate )
+						? 'creating'
+						: action,
+				hostname: host,
 			} );
 		};
 		signal?.throwIfAborted();
@@ -126,6 +130,7 @@ export async function runCommand(
 			signal,
 		} );
 		// A preview that moved to WordPress.com is a new site there.
+		signal?.throwIfAborted();
 		blogId = Number( built.id );
 		reportStep( LoggerAction.APPDATA, __( 'Saving preview site to Studio…' ), 95 );
 		let snapshot: Snapshot;
@@ -164,6 +169,8 @@ export async function runCommand(
 		logger.reportResult( { name: snapshot.name, url: snapshot.url } );
 		return snapshot;
 	} catch ( error ) {
+		// exitOnCancel reports the outcome and exits after cleaning up the archive.
+		if ( signal?.aborted ) throw error;
 		if ( siteId ) {
 			await reportSyncActivity( siteId, {
 				kind: 'error',
@@ -247,7 +254,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					abort.signal
 				);
 			} catch ( error ) {
-				logger.reportError( error as LoggerError );
+				if ( ! abort.signal.aborted ) logger.reportError( error as LoggerError );
 			} finally {
 				stopListeningForCancel();
 			}

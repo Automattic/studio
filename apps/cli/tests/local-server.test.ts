@@ -55,7 +55,6 @@ vi.mock( '@studio/agent/node/run-manager', () => ( {
 	} ) ),
 } ) );
 vi.mock( '@studio/common/sites/snapshots', () => ( {
-	publishPreviewSite: vi.fn(),
 	fetchSnapshots: vi.fn( async () => [] ),
 } ) );
 

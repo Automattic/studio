@@ -63,6 +63,7 @@ export function exitOnCancel( abort?: AbortController ): () => void {
 		stream.on( 'error', () => undefined );
 	}
 	const cancel = () => {
+		if ( cancelling ) return;
 		if ( ! latest ) {
 			abort?.abort();
 			cleanUpAndExit();

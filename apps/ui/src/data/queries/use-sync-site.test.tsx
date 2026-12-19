@@ -435,12 +435,18 @@ describe( 'cancelling a live sync', () => {
 		await waitFor( () =>
 			expect(
 				getVisibleToasts().find( ( notice ) => notice.id === 'preview-site-1' )?.action?.label
-			).toBe( 'Cancel' )
+			).toBe( 'Stop waiting' )
 		);
 		await getVisibleToasts()
 			.find( ( notice ) => notice.id === 'preview-site-1' )!
 			.action!.onClick();
 		expect( connector.cancelSync ).toHaveBeenCalledWith( 'site-1', 'preview' );
+		act( () =>
+			publish( { siteId: 'site-1', activity: { kind: 'cancelled', direction: 'preview' } } )
+		);
+		expect(
+			getVisibleToasts().find( ( notice ) => notice.id === 'preview-site-1' )?.description
+		).toMatch( /may still finish/ );
 	} );
 
 	it.each( [

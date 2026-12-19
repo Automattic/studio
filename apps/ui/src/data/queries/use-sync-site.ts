@@ -122,6 +122,7 @@ export function useSettleSync() {
 					canCancelSyncActivity( settled )
 				) {
 					const remoteSiteId = preview ? PREVIEW_SYNC_ID : settled.remoteSiteId!;
+					const waitingForImport = preview && settled.action === 'ready';
 					const ownsTransfer = () =>
 						queryClient.isMutating( {
 							mutationKey: preview
@@ -134,7 +135,7 @@ export function useSettleSync() {
 									| ( SyncVariables< unknown > & { existingHostname?: string } )
 									| undefined;
 								return preview
-									? variables?.siteId === siteId
+									? variables?.siteId === siteId && variables.existingHostname === settled.hostname
 									: variables?.siteId === siteId &&
 											variables.remoteSiteId === remoteSiteId &&
 											variables.provider === settled.provider;
@@ -145,10 +146,13 @@ export function useSettleSync() {
 						action = ( previous?.kind === 'pending' &&
 						previous.direction === settled.direction &&
 						previous.provider === settled.provider &&
-						( preview || previous.remoteSiteId === remoteSiteId )
+						( preview
+							? previous.hostname === settled.hostname &&
+							  ( previous.action === 'ready' ) === waitingForImport
+							: previous.remoteSiteId === remoteSiteId )
 							? visibleNotice?.action
 							: undefined ) ?? {
-							label: __( 'Cancel' ),
+							label: waitingForImport ? __( 'Stop waiting' ) : __( 'Cancel' ),
 							dismissOnSuccess: false,
 							onClick: () => {
 								const latest = getSyncActivity( siteId );
@@ -157,7 +161,10 @@ export function useSettleSync() {
 									latest?.kind === 'pending' &&
 									latest.direction === settled.direction &&
 									latest.provider === settled.provider &&
-									( preview || latest.remoteSiteId === remoteSiteId ) &&
+									( preview
+										? latest.hostname === settled.hostname &&
+										  ( latest.action === 'ready' ) === waitingForImport
+										: latest.remoteSiteId === remoteSiteId ) &&
 									canCancelSyncActivity( latest ) &&
 									ownsTransfer()
 								) {
@@ -257,14 +264,19 @@ export function useSettleSync() {
 						}
 					);
 				} else if ( settled.kind === 'cancelled' ) {
-					toast.info(
-						previous?.kind === 'pending' && previous.hostname
-							? __( 'Preview update cancelled' )
-							: __( 'Preview creation cancelled' ),
-						{
+					if ( previous?.kind === 'pending' && previous.action === 'ready' ) {
+						toast.info( __( 'Stopped waiting for the preview' ), {
 							id: noticeId,
-						}
-					);
+							description: __( 'WordPress.com may still finish updating the preview.' ),
+						} );
+					} else {
+						toast.info(
+							previous?.kind === 'pending' && previous.hostname
+								? __( 'Preview update cancelled' )
+								: __( 'Preview creation cancelled' ),
+							{ id: noticeId }
+						);
+					}
 				}
 				return;
 			}

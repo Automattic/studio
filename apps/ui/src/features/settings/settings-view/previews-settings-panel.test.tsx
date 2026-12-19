@@ -198,7 +198,8 @@ it( 'keeps a failed inline rename editable without a toast while the form is ope
 	fireEvent.change( input, { target: { value: 'New name' } } );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 	const alert = await screen.findByRole( 'alert' );
-	expect( alert ).toHaveTextContent( 'Rename failed' );
+	expect( alert ).toHaveTextContent( 'Couldn’t rename the preview. Try again.' );
+	expect( screen.queryByText( 'Rename failed' ) ).not.toBeInTheDocument();
 	expect( input ).toHaveValue( 'New name' );
 	expect( input ).toHaveAttribute( 'aria-invalid', 'true' );
 	expect( input ).toHaveAttribute( 'aria-describedby', alert.id );
@@ -224,11 +225,25 @@ it( 'reports a failed inline rename after Cancel', async () => {
 		expect( getVisibleToasts() ).toContainEqual(
 			expect.objectContaining( {
 				title: 'Couldn’t rename the preview',
-				description: 'Rename failed',
 			} )
 		)
 	);
+	expect( getVisibleToasts()[ 0 ]?.description ).toBeUndefined();
 	expect( screen.queryByText( 'Rename failed' ) ).not.toBeInTheDocument();
+} );
+
+it( 'maps a known inline preview rename failure to recovery copy', async () => {
+	const { connector } = setup();
+	connector.renameSnapshot.mockRejectedValueOnce(
+		Object.assign( new Error( 'ENOSPC: no space left on device' ), { code: 'ENOSPC' } )
+	);
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Rename preview' } ) );
+	const input = await screen.findByRole( 'textbox', { name: 'Preview name' } );
+	fireEvent.change( input, { target: { value: 'New name' } } );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+		'Disk is full. Free up space and try again.'
+	);
 } );
 
 it( 'keeps deletion pending for the same preview after reopening', async () => {

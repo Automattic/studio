@@ -2,7 +2,7 @@ import { getSnapshotExpiry } from '@studio/common/lib/snapshots';
 import { Button, Field, FieldError, FieldLabel, Input } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
 import { useId, useRef, useState } from 'react';
-import { errorMessage, toast } from '@/data/app-messages';
+import { friendlyErrorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import { useRenameSnapshot } from '@/data/queries/use-snapshots';
 import { getSnapshotHostname } from '@/data/snapshot-url';
 import styles from './style.module.css';
@@ -40,12 +40,17 @@ export function RenamePreview( { snapshot, onDone }: { snapshot: Snapshot; onDon
 					if ( form.current ) onDone();
 				},
 				( cause ) => {
-					if ( form.current )
-						setError( errorMessage( cause ) || __( 'Couldn’t rename the preview' ) );
-					else
-						toast.error( __( 'Couldn’t rename the preview' ), {
-							description: errorMessage( cause ),
-						} );
+					if ( form.current ) {
+						setError(
+							friendlyErrorMessage( cause, __( 'Couldn’t rename the preview. Try again.' ) )
+						);
+					} else {
+						const description = knownErrorDescription( cause );
+						toast.error(
+							__( 'Couldn’t rename the preview' ),
+							description ? { description } : undefined
+						);
+					}
 				}
 			);
 	};

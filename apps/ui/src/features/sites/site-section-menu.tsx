@@ -19,7 +19,7 @@ import {
 import { FolderSectionIcon, PlusIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { createContext, useContext, useId, useRef, useState, type FormEvent } from 'react';
-import { errorMessage, toast } from '@/data/app-messages';
+import { friendlyErrorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { customGroupId, getSiteGroupIds, mainSiteGroupId } from './site-section-order';
 import styles from './site-menu/style.module.css';
@@ -117,7 +117,12 @@ export function SectionDialog( {
 	const trimmedName = name.trim();
 	const duplicate = hasSidebarSectionName( sections, trimmedName, editor.section?.id );
 	const error = duplicate ? __( 'A section with this name already exists.' ) : saveError;
-	const failure = __( 'Couldn’t save the sidebar' );
+	const failure = editor.section
+		? __( 'Couldn’t rename the section. Try again.' )
+		: __( 'Couldn’t create the section. Try again.' );
+	const failureTitle = editor.section
+		? __( 'Couldn’t rename the section' )
+		: __( 'Couldn’t create the section' );
 	const dismiss = () => {
 		revision.current++;
 		onClose();
@@ -134,8 +139,11 @@ export function SectionDialog( {
 			await onSave( trimmedName );
 			if ( stillOpen() ) dismiss();
 		} catch ( cause ) {
-			if ( stillOpen() ) setSaveError( errorMessage( cause ) || failure );
-			else toast.error( failure, { description: errorMessage( cause ) } );
+			if ( stillOpen() ) setSaveError( friendlyErrorMessage( cause, failure ) );
+			else {
+				const description = knownErrorDescription( cause );
+				toast.error( failureTitle, description ? { description } : undefined );
+			}
 		} finally {
 			setSaving( false );
 		}

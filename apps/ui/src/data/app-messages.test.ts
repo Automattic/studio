@@ -13,6 +13,8 @@ import {
 	runNoticeAction,
 	showToast,
 	toast,
+	friendlyErrorMessage,
+	knownErrorDescription,
 } from './app-messages';
 
 const titles = () => getVisibleToasts().map( ( item ) => item.title );
@@ -285,6 +287,39 @@ describe( 'app-messages', () => {
 		settleExit();
 		expect( await runNoticeAction( action ) ).toBe( false );
 		expect( action.onClick ).not.toHaveBeenCalled();
+	} );
+} );
+
+describe( 'friendlyErrorMessage', () => {
+	it( 'maps known causes to short recovery copy', () => {
+		expect(
+			friendlyErrorMessage(
+				Object.assign( new Error( 'ENOSPC: no space left on device' ), { code: 'ENOSPC' } ),
+				'Couldn’t rename the site. Try again.'
+			)
+		).toBe( 'Disk is full. Free up space and try again.' );
+		expect( friendlyErrorMessage( new Error( 'Disk is full.' ), 'fallback' ) ).toBe(
+			'Disk is full. Free up space and try again.'
+		);
+		expect(
+			friendlyErrorMessage(
+				Object.assign( new Error( 'EACCES: permission denied' ), { code: 'EACCES' } ),
+				'fallback'
+			)
+		).toBe( 'Permission denied. Check folder access and try again.' );
+		expect( friendlyErrorMessage( new Error( 'Failed to fetch' ), 'fallback' ) ).toBe(
+			'Couldn’t connect. Check your connection and try again.'
+		);
+	} );
+
+	it( 'returns the fallback for unknown errors instead of the raw message', () => {
+		expect(
+			friendlyErrorMessage(
+				new Error( 'Rename failed' ),
+				'Couldn’t rename the preview. Try again.'
+			)
+		).toBe( 'Couldn’t rename the preview. Try again.' );
+		expect( knownErrorDescription( new Error( 'Rename failed' ) ) ).toBeUndefined();
 	} );
 } );
 

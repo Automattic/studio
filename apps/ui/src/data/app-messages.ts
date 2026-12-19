@@ -246,6 +246,45 @@ export function errorMessage( error: unknown ): string {
 	return error instanceof Error ? error.message : String( error );
 }
 
+function errorCode( error: unknown ): string {
+	if ( error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ) {
+		return error.code;
+	}
+	return '';
+}
+
+/** Mapped recovery copy for a known failure, or undefined when the cause is unknown. */
+export function knownErrorDescription( error: unknown ): string | undefined {
+	const haystack = `${ errorCode( error ) } ${ errorMessage( error ) }`;
+	if (
+		/\bENOSPC\b/i.test( haystack ) ||
+		/disk.*full/i.test( haystack ) ||
+		/no space left/i.test( haystack )
+	) {
+		return __( 'Disk is full. Free up space and try again.' );
+	}
+	if (
+		/\bEACCES\b/i.test( haystack ) ||
+		/\bEPERM\b/i.test( haystack ) ||
+		/permission denied/i.test( haystack )
+	) {
+		return __( 'Permission denied. Check folder access and try again.' );
+	}
+	if (
+		/\bENOTFOUND\b/i.test( haystack ) ||
+		/\bECONNREFUSED\b/i.test( haystack ) ||
+		/\bETIMEDOUT\b/i.test( haystack ) ||
+		/network|offline|fetch failed|failed to fetch/i.test( haystack )
+	) {
+		return __( 'Couldn’t connect. Check your connection and try again.' );
+	}
+	return undefined;
+}
+
+export function friendlyErrorMessage( error: unknown, fallback: string ): string {
+	return knownErrorDescription( error ) ?? fallback;
+}
+
 function setActionPending( action: ToastAction, actionPending: boolean ) {
 	if ( actionPending ) pendingActions.add( action );
 	else pendingActions.delete( action );

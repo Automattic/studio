@@ -13,7 +13,7 @@ import {
 } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { useId, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { errorMessage, toast } from '@/data/app-messages';
+import { friendlyErrorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import styles from './style.module.css';
 
 interface RenameDialogProps {
@@ -78,8 +78,12 @@ function RenameForm( {
 			await onSave( value.trim() );
 			if ( stillOpen() ) onClose();
 		} catch ( cause ) {
-			if ( stillOpen() ) setError( errorMessage( cause ) || failure );
-			else toast.error( failure );
+			if ( stillOpen() ) {
+				setError( friendlyErrorMessage( cause, `${ failure }. ${ __( 'Try again.' ) }` ) );
+			} else {
+				const description = knownErrorDescription( cause );
+				toast.error( failure, description ? { description } : undefined );
+			}
 		} finally {
 			setSaving( false );
 		}

@@ -29,11 +29,13 @@ async function openRename() {
 it( 'keeps a failed section rename editable without a toast while the dialog is open', async () => {
 	const { connector, user, input } = await openRename();
 	expect( input ).toHaveValue( 'Clients' );
-	connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Disk is full.' ) );
+	connector.setUserPreferences.mockRejectedValueOnce(
+		Object.assign( new Error( 'ENOSPC: no space left on device' ), { code: 'ENOSPC' } )
+	);
 	fireEvent.change( input, { target: { value: 'Customers' } } );
 	await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
 	const alert = await screen.findByRole( 'alert' );
-	expect( alert ).toHaveTextContent( 'Disk is full.' );
+	expect( alert ).toHaveTextContent( 'Disk is full. Free up space and try again.' );
 	expect( input ).toHaveValue( 'Customers' );
 	expect( input ).toHaveAttribute( 'aria-invalid', 'true' );
 	expect( input ).toHaveAttribute( 'aria-describedby', alert.id );
@@ -55,12 +57,49 @@ it( 'toasts a section rename failure after the dialog is dismissed', async () =>
 	await waitFor( () =>
 		expect( screen.queryByRole( 'dialog', { name: 'Rename section' } ) ).not.toBeInTheDocument()
 	);
-	await act( async () => gate.reject( new Error( 'Disk is full.' ) ) );
+	await act( async () =>
+		gate.reject(
+			Object.assign( new Error( 'ENOSPC: no space left on device' ), { code: 'ENOSPC' } )
+		)
+	);
 	await waitFor( () =>
 		expect( getVisibleToasts() ).toMatchObject( [
-			{ title: 'Couldn’t save the sidebar', description: 'Disk is full.' },
+			{
+				title: 'Couldn’t rename the section',
+				description: 'Disk is full. Free up space and try again.',
+			},
 		] )
 	);
+} );
+
+it( 'shows a short fallback when a section rename fails for an unknown reason', async () => {
+	const { connector, user, input } = await openRename();
+	connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Rename failed' ) );
+	fireEvent.change( input, { target: { value: 'Customers' } } );
+	await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+		'Couldn’t rename the section. Try again.'
+	);
+	expect( screen.queryByText( 'Rename failed' ) ).not.toBeInTheDocument();
+} );
+
+it( 'shows a short fallback when creating a section fails for an unknown reason', async () => {
+	const connector = createFakeConnector( {
+		sites: [ site ],
+		preferences: { sidebarSections: [] },
+	} );
+	const { user } = renderApp( { connector, path: '/sites/one' } );
+	const sites = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+	fireEvent.click( sites.getByRole( 'button', { name: 'Site list options' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New section' } ) );
+	const input = await screen.findByRole( 'textbox', { name: 'Section name' } );
+	connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Create failed' ) );
+	fireEvent.change( input, { target: { value: 'Clients' } } );
+	await user.click( screen.getByRole( 'button', { name: 'Create section' } ) );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+		'Couldn’t create the section. Try again.'
+	);
+	expect( screen.queryByText( 'Create failed' ) ).not.toBeInTheDocument();
 } );
 
 it( 'still reports a duplicate section name inline', async () => {

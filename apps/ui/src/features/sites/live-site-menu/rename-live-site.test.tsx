@@ -56,11 +56,13 @@ it( 'keeps a failed live site rename editable without a toast while the dialog i
 	const { connector, user, input } = await openRename();
 	expect( input ).toHaveValue( 'Bakery' );
 	expect( input ).toHaveFocus();
-	connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Disk is full.' ) );
+	connector.setUserPreferences.mockRejectedValueOnce(
+		Object.assign( new Error( 'ENOSPC: no space left on device' ), { code: 'ENOSPC' } )
+	);
 	fireEvent.change( input, { target: { value: 'Bakery draft' } } );
 	await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
 	const alert = await screen.findByRole( 'alert' );
-	expect( alert ).toHaveTextContent( 'Disk is full.' );
+	expect( alert ).toHaveTextContent( 'Disk is full. Free up space and try again.' );
 	expect( input ).toHaveValue( 'Bakery draft' );
 	expect( input ).toHaveAttribute( 'aria-invalid', 'true' );
 	expect( input ).toHaveAttribute( 'aria-describedby', alert.id );
@@ -82,10 +84,28 @@ it( 'toasts a live site rename failure after the dialog is dismissed', async () 
 	await waitFor( () =>
 		expect( screen.queryByRole( 'dialog', { name: 'Rename site' } ) ).not.toBeInTheDocument()
 	);
-	await act( async () => gate.reject( new Error( 'Disk is full.' ) ) );
+	await act( async () =>
+		gate.reject(
+			Object.assign( new Error( 'ENOSPC: no space left on device' ), { code: 'ENOSPC' } )
+		)
+	);
 	await waitFor( () =>
 		expect( getVisibleToasts() ).toMatchObject( [
-			{ title: 'Couldn’t save the sidebar', description: 'Disk is full.' },
+			{
+				title: 'Couldn’t rename the site',
+				description: 'Disk is full. Free up space and try again.',
+			},
 		] )
 	);
+} );
+
+it( 'shows a short fallback when a live site rename fails for an unknown reason', async () => {
+	const { connector, user, input } = await openRename();
+	connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Rename failed' ) );
+	fireEvent.change( input, { target: { value: 'Bakery draft' } } );
+	await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+		'Couldn’t rename the site. Try again.'
+	);
+	expect( screen.queryByText( 'Rename failed' ) ).not.toBeInTheDocument();
 } );

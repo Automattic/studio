@@ -28,7 +28,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { errorMessage, toast } from '@/data/app-messages';
+import { friendlyErrorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { deleteLivePreview } from '@/data/live-preview';
 import { getLiveSiteDomain, updateSidebarSite } from '@/data/queries/use-live-sites';
@@ -116,7 +116,8 @@ function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 	const errorId = useId();
 	const input = useRef< HTMLInputElement >( null );
 	const revision = useRef( 0 );
-	const failure = __( 'Couldn’t save the sidebar' );
+	const failure = __( 'Couldn’t rename the site. Try again.' );
+	const failureTitle = __( 'Couldn’t rename the site' );
 	const dismiss = () => {
 		revision.current++;
 		onClose();
@@ -138,8 +139,11 @@ function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 			await saveForForm( { sidebarSiteNameChange } );
 			if ( stillOpen() ) dismiss();
 		} catch ( cause ) {
-			if ( stillOpen() ) setError( errorMessage( cause ) || failure );
-			else toast.error( failure, { description: errorMessage( cause ) } );
+			if ( stillOpen() ) setError( friendlyErrorMessage( cause, failure ) );
+			else {
+				const description = knownErrorDescription( cause );
+				toast.error( failureTitle, description ? { description } : undefined );
+			}
 		} finally {
 			setSaving( false );
 		}

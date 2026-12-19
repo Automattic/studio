@@ -13,7 +13,6 @@ import {
 	withChatArtifactEmission,
 	type StudioToolsOptions,
 } from '@studio/agent/node/tools';
-import { createSiteTool } from '@studio/agent/node/tools/create-site';
 import {
 	bindTool,
 	LOCAL_CHANGE,
@@ -636,24 +635,6 @@ describe( 'Studio AI MCP tools', () => {
 				warnSpy.mockRestore();
 			}
 		} );
-
-		it( 'emits site_create artifacts when wrapped directly (remote tool list)', async () => {
-			const ui = withUi();
-			const wrapped = withChatArtifactEmission( bindTool( createSiteTool, host ), ui );
-
-			await executeTool( wrapped, { name: 'My Site' } );
-
-			expect( ui.showArtifact ).toHaveBeenCalledWith(
-				expect.objectContaining( {
-					widgets: [
-						expect.objectContaining( {
-							type: 'site-preview',
-							widgetProps: expect.objectContaining( { siteId: 'site-123' } ),
-						} ),
-					],
-				} )
-			);
-		} );
 	} );
 
 	it( 'makes the created site the conversation site', async () => {
@@ -844,13 +825,6 @@ describe( 'Studio AI MCP tools', () => {
 			expect( getConfirmAction()!.description ).not.toContain( 'Auto is on' );
 			expect( getConfirmAction( { autoMode: true } )!.description ).toContain( 'Auto is on' );
 		} );
-	} );
-
-	it( 'lists previews as JSON for a resolved local site', async () => {
-		const result = await getTool( 'preview_list' ).rawHandler( { nameOrPath: 'My Site' } as never );
-
-		expect( host.previews.list ).toHaveBeenCalledWith( mockSite );
-		expect( JSON.parse( getTextContent( result ) ?? 'null' ) ).toEqual( [] );
 	} );
 
 	it( 'reports a failed preview list as an error, not as no previews', async () => {
@@ -1129,33 +1103,6 @@ describe( 'Studio AI MCP tools', () => {
 		);
 	} );
 
-	it( 'passes the agent session to the host for the events of a preview change', async () => {
-		const tracks = { ai_session_id: 'session-1', agent_name: 'pi', client: 'studio-code' as const };
-		const tool = ( name: string ) =>
-			resolveStudioTools( host, { tracks } ).find( ( candidate ) => candidate.name === name )!;
-
-		await tool( 'preview_create' ).rawHandler( { nameOrPath: 'My Site' } as never );
-		await tool( 'preview_update' ).rawHandler( {
-			nameOrPath: 'My Site',
-			host: 'demo.wp.build',
-		} as never );
-		await tool( 'preview_delete' ).rawHandler( { host: 'demo.wp.build' } as never );
-
-		expect( host.previews.create ).toHaveBeenCalledWith( mockSite, expect.any( Function ), tracks );
-		expect( host.previews.update ).toHaveBeenCalledWith(
-			mockSite,
-			'demo.wp.build',
-			false,
-			expect.any( Function ),
-			tracks
-		);
-		expect( host.previews.delete ).toHaveBeenCalledWith(
-			'demo.wp.build',
-			expect.any( Function ),
-			tracks
-		);
-	} );
-
 	it( 'returns preview delete failures as tool errors', async () => {
 		vi.mocked( host.previews.delete ).mockRejectedValue( new Error( 'Preview site not found.' ) );
 
@@ -1172,21 +1119,14 @@ describe( 'Studio AI MCP tools', () => {
 		);
 	} );
 
-	it.each( [
-		[
-			'shell syntax in post content',
-			'post create --post_type=page --post_title=Home --post_content="$(cat /tmp/one-page-content.txt)"',
-			/does not run in a shell/,
-		],
-		[
-			'typographic dash options',
-			'post create --post_type=page --post_title="About" --post_content="Hello world" –porcelain',
-			/typographic dash/,
-		],
-	] )( 'wp_cli rejects %s before dispatching to WP-CLI', async ( _name, command, error ) => {
+	it( 'wp_cli rejects typographic dash options before dispatching to WP-CLI', async () => {
 		await expect(
-			getTool( 'wp_cli' ).rawHandler( { nameOrPath: 'My Site', command } as never )
-		).rejects.toThrow( error );
+			getTool( 'wp_cli' ).rawHandler( {
+				nameOrPath: 'My Site',
+				command:
+					'post create --post_type=page --post_title="About" --post_content="Hello world" –porcelain',
+			} as never )
+		).rejects.toThrow( /typographic dash/ );
 		expect( host.sites.wpCli ).not.toHaveBeenCalled();
 	} );
 

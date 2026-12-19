@@ -6,11 +6,11 @@ live: server
 
 # Edit and Manage a Site Over SSH
 
-You work directly on the site's server. The Active site section tells you whether the site is live or an unlaunched preview. `wp_cli` runs WordPress Studio's WP-CLI there with the site's plugins and theme loaded, and the file tools (Read, Write, Edit, Grep, Glob, Ls) work on the server's files. There is no shell. Work on a local copy only when the user asks for one (create a local site with `site_create`, then `site_pull` this site into it).
+You work directly on the site's server. The Active site section tells you whether the site is live or an unlaunched preview. `wp_cli` runs WordPress Studio's WP-CLI there with the site's plugins and theme loaded, and the file tools (Read, Write, Edit, Grep, Glob, Ls) work on the server's files. There is no shell. Work on a local copy only when the user asks for one and you have `site_create` and `site_pull`: create a local site, then pull this site into it.
 
 WordPress itself (`wp-admin/`, `wp-includes/`, and the root `wp-*.php` files, `wp-config.php` included) is read-only: updates replace those files. Change the site in `wp-content/` or through WP-CLI.
 
-On a WordPress.com site, `wpcom_request` still does what only WordPress.com does, such as its plan, domains, and hosting settings. WordPress Studio purges WordPress.com's edge cache after each of your turns that changed something, so visitors see the change.
+On a WordPress.com site, `wpcom_request`, when you have it, still does what only WordPress.com does, such as its plan, domains, and hosting settings. WordPress Studio purges WordPress.com's edge cache after each of your turns that changed something, so visitors see the change.
 
 ## Understand the Site First
 

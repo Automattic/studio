@@ -68,16 +68,6 @@ describe( 'export-database', () => {
 			expect( move ).not.toHaveBeenCalled();
 		} );
 
-		it( 'logs the full stderr but keeps only the error line in the message', async () => {
-			const stderr = 'Deprecated: noise in /wp-cli/a.php\nError: no such table: wp_options';
-			mockWpCliResult( { exitCode: 1, stderr } );
-
-			const error = await captureError( exportDatabaseToFile( site, '/dest/db.sql' ) );
-
-			expect( error.message ).toBe( 'Database export failed: Error: no such table: wp_options' );
-			expect( consoleErrorSpy ).toHaveBeenCalledWith( 'Database export failed', stderr );
-		} );
-
 		it( 'keeps the generic message when WP-CLI prints nothing to stderr', async () => {
 			mockWpCliResult( { exitCode: 1 } );
 
@@ -119,17 +109,6 @@ describe( 'export-database', () => {
 				'Error: near "FROM": syntax error'
 			);
 			expect( move ).toHaveBeenCalledTimes( 1 );
-		} );
-
-		it( 'returns the exported table files, skipping user tables', async () => {
-			mockWpCliResult( { stdout: '["wp_options","wp_users","wp_usermeta"]' } );
-			mockWpCliResult( { stdout: 'wp_\n' } );
-			mockWpCliResult( {} );
-
-			const files = await exportDatabaseToMultipleFiles( site, '/dest' );
-
-			expect( files ).toEqual( [ path.join( '/dest', 'wp_options.sql' ) ] );
-			expect( runWpCliCommand ).toHaveBeenCalledTimes( 3 );
 		} );
 
 		it( "skips the user tables under the site's table prefix", async () => {

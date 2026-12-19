@@ -16,9 +16,9 @@ Component and design-system rules live in the repository `README.md` files and `
 
    - The applicable repository `AGENTS.md` files, including nested ones for touched paths.
    - Any standards the user supplies.
-   - Each `README.md` in a touched directory and in its parents, plus the design-system and feature READMEs that own the touched surfaces. For Automattic's WordPress Studio repository, including its forks and worktrees, that typically includes `packages/ds/README.md`, `packages/ds/primitives/README.md`, `packages/ds/primitives/dialog/README.md`, `packages/ds/primitives/menu/README.md`, `packages/ds/theme/README.md`, `apps/ui/README.md`, and the feature or lib README for the changed path when those files exist.
+   - Each `README.md` in a touched directory and in its parents, plus the design-system and feature READMEs that own the touched surfaces. For Automattic's WordPress Studio repository, including its forks and worktrees, that typically includes `packages/ds/README.md`, `packages/ds/primitives/README.md`, `packages/ds/primitives/dialog/README.md`, `packages/ds/primitives/field/README.md`, `packages/ds/primitives/alert/README.md`, `packages/ds/primitives/menu/README.md`, `packages/ds/theme/README.md`, `apps/ui/README.md`, and the feature or lib README for the changed path when those files exist.
    - For WordPress Studio, also read [WordPress Studio](references/wordpress-studio.md) for review mapping and product rules that do not live in a component README.
-   - When the change touches rendered UI, user-facing strings, styles, menus, dialogs, notifications, or keyboard handling, also read [UI baseline](references/ui-baseline.md).
+   - When the change touches rendered UI, user-facing strings, styles, menus, dialogs, fields, alerts, notifications, or keyboard handling, also read [UI baseline](references/ui-baseline.md).
 
    Apply `AGENTS.md` and the touched READMEs first. Use the project reference for mapping and for rules that have no README home. Use the baseline where those sources leave a decision open. Evaluate any applicable accessibility criterion on its own terms.
 

@@ -44,7 +44,6 @@ const SITE_CREATED_NOTICE_DELAY_MS = 320;
 // component that created it, so a remounted screen would report "idle" while
 // the work is still running. Counting the mutation cache instead is the same
 // trick `useIsSiteStarting` uses.
-const COPY_SITE_MUTATION_KEY = [ 'copySite' ] as const;
 export const EXPORT_FULL_SITE_MUTATION_KEY = [ 'exportFullSite' ] as const;
 export const EXPORT_DATABASE_MUTATION_KEY = [ 'exportDatabase' ] as const;
 
@@ -133,9 +132,6 @@ export function useCopySite() {
 	const queryClient = useQueryClient();
 	const openSite = useOpenSite();
 	return useMutation( {
-		// Keyed so `useSiteOperation` can spot an in-flight copy. Duplication is
-		// the one kind no CLI command records — see `SITE_OPERATIONS`.
-		mutationKey: COPY_SITE_MUTATION_KEY,
 		mutationFn: ( sourceSiteId: string ) => connector.copySite( sourceSiteId ),
 		onMutate: ( sourceSiteId ) =>
 			toast.processing( __( 'Duplicating site…' ), {
@@ -527,17 +523,12 @@ export function useIsSiteStopping( siteId: string | undefined ): boolean {
 }
 
 /**
- * The operation currently holding the site, or null. Mostly read from the site
- * record the CLI writes, so it covers work the agent or another Studio window
- * started — not just this client's own mutations.
- *
- * Duplication is the exception: no CLI command performs it, so it's read from
- * the in-flight mutation. That only sees this window, which is enough because
- * a duplicate can't originate anywhere else.
+ * The operation currently holding the site, or null. Read from the site record
+ * the CLI writes, so it covers work the agent or another Studio window started,
+ * not just this client's own mutations.
  */
 export function useSiteOperation( site: SiteDetails | undefined ): SiteOperationKind | null {
-	const isDuplicating = useIsSiteMutating( site?.id, COPY_SITE_MUTATION_KEY );
-	return site?.operation?.kind ?? ( isDuplicating ? 'duplicate' : null );
+	return site?.operation?.kind ?? null;
 }
 
 /**

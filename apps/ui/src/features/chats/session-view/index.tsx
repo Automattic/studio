@@ -1,3 +1,4 @@
+import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { findAiModel } from '@studio/providers';
@@ -17,6 +18,7 @@ import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
+import { createPortal } from 'react-dom';
 import {
 	useCallback,
 	useEffect,
@@ -31,7 +33,11 @@ import { useConnectLiveSite } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
+import {
+	hasConnectedProvider,
+	modelSupportsImages,
+	useAiSettings,
+} from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
@@ -55,7 +61,6 @@ import {
 } from '@/data/queries/use-sites';
 import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { useSiteSelectionTime } from '@/data/use-open-site';
 import { SessionUIProvider, useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import {
@@ -85,6 +90,7 @@ import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, PendingTurn } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
+import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
 import styles from './style.module.css';
@@ -307,6 +313,18 @@ function SessionViewContent( {
 	// in state lets the scroll effects re-run when it appears; a ref can't.
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
+	const canSendImages =
+		!! siteAgent || modelSupportsImages( aiSettings, sessionProvider, currentModel ) !== false;
+	const { dock, target: gallery } = useGalleryComposer( canSendImages );
+
+	const localPhoto =
+		connector.capabilities.localMachine && effectiveEnvironment === 'local'
+			? gallery?.image
+			: undefined;
+	const editingPhoto =
+		localPhoto?.entryId &&
+		hasActiveRun &&
+		pendingGalleryEdit( data?.entries ) === localPhoto.entryId;
 	const { openMessage, revealMessage } = useMessageNavigation( {
 		messageId,
 		sessionId,
@@ -439,7 +457,6 @@ function SessionViewContent( {
 		! isSiteStopping && ( isSiteStarting || ( !! ownerSite && revealingSiteId === ownerSite.id ) );
 	const showStoppedPreview =
 		!! ownerSite && ( ! ownerSite.running || isSiteStopping ) && ! isSiteStarting;
-	const selectionTime = useSiteSelectionTime( ownerSite?.id );
 	const isSiteBusy = useIsSiteBusy( ownerSite );
 	const canAutoStart = !! ownerSite && effectiveEnvironment === 'local';
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
@@ -460,9 +477,20 @@ function SessionViewContent( {
 			}
 			const id = crypto.randomUUID();
 			prepareSend( id );
-			return sendMessage( prompt, { ...attachments, turnId: id } );
+			const payload =
+				localPhoto && attachments ? gallerySubmission( attachments, localPhoto ) : attachments;
+			return sendMessage( prompt, { ...payload, turnId: id } );
 		},
-		[ canAutoStart, isSiteBusy, ownerSite, preferences, sendMessage, startSite, prepareSend ]
+		[
+			canAutoStart,
+			isSiteBusy,
+			ownerSite,
+			preferences,
+			sendMessage,
+			startSite,
+			prepareSend,
+			localPhoto,
+		]
 	);
 	const composerPlaceholder = ownerSite
 		? sprintf(
@@ -545,16 +573,20 @@ function SessionViewContent( {
 	] );
 	const sendingQuestionReplies = useRef( new Set< string >() );
 	const replyToMessage = useCallback(
-		( entryId: string, text: string ) => {
+		( entryId: string, text: string, imageId?: string ) => {
 			if ( ! sessionId ) return;
 			const selected = window.getSelection();
 			const host =
 				selected?.anchorNode?.parentElement?.closest< HTMLElement >( '[data-message-id]' );
 			const excerpt =
 				host?.dataset.messageId === entryId && host.contains( selected?.focusNode ?? null )
-					? selected?.toString().trim() || text
-					: text;
-			composerRef.current?.setReply( { sessionId, entryId, excerpt: excerpt.slice( 0, 4000 ) } );
+					? selected?.toString().trim()
+					: undefined;
+			composerRef.current?.setReply(
+				imageId && ! excerpt
+					? { sessionId, entryId: imageId, excerpt: __( 'Sent an image' ) }
+					: { sessionId, entryId, excerpt: ( excerpt || text ).slice( 0, 4000 ) }
+			);
 		},
 		[ sessionId ]
 	);
@@ -575,6 +607,33 @@ function SessionViewContent( {
 		},
 		[ sendWithAutoStart, sessionId ]
 	);
+
+	// Direct photo sends leave the website batch and composer draft intact.
+	useEffect( () => {
+		const scope = gallery?.scope;
+		const image = gallery?.image;
+		if ( ! scope || ! image || ! sessionId ) return;
+		return subscribeAnnotationSend( scope, ( { noteIds } ) => {
+			const note = getSiteAnnotations( scope ).notes.find(
+				( item ) => noteIds?.includes( item.id )
+			);
+			if ( ! note || ! hasAnnotationContent( note ) ) return;
+			try {
+				const { prompt, options } = annotationSubmission( '', [], [ note ], image );
+				const reply =
+					image.entryId && connector.capabilities.messageReplies
+						? { sessionId, entryId: image.entryId, excerpt: __( 'Sent an image' ) }
+						: undefined;
+				return sendWithAutoStart( prompt, { ...options, reply } )
+					.then( () => removeAnnotations( scope, [ note.id ] ) )
+					.catch( () => undefined );
+			} catch ( error ) {
+				toast.error( __( 'Couldn’t send the annotations' ), {
+					description: getErrorMessage( error ),
+				} );
+			}
+		} );
+	}, [ gallery, sessionId, sendWithAutoStart, connector.capabilities.messageReplies ] );
 
 	// Notes sent from the preview land in the composer, then go out with its
 	// draft, or alone when they were sent directly. Direct sends join the queue
@@ -602,24 +661,6 @@ function SessionViewContent( {
 			}
 		} );
 	}, [ annotationSiteId, composerBusy, isChatReady, sendMessage ] );
-
-	// Fade the composer and prompts in only right after the entitlement check
-	// resolves; ordinary session loads and switches render instantly. The
-	// render-time latch has the class on from the first post-resolve frame;
-	// the timeout retires it so later remounts don't animate.
-	const [ sawQuotaLoading, setSawQuotaLoading ] = useState( false );
-	if ( isQuotaLoading && ! sawQuotaLoading ) {
-		setSawQuotaLoading( true );
-	}
-	const fadeAfterQuotaCheck = sawQuotaLoading && ! isQuotaLoading;
-	useEffect( () => {
-		if ( ! fadeAfterQuotaCheck ) {
-			return;
-		}
-		// Outlives the 180ms fade so a mid-animation re-render can't strip it.
-		const id = setTimeout( () => setSawQuotaLoading( false ), 300 );
-		return () => clearTimeout( id );
-	}, [ fadeAfterQuotaCheck ] );
 
 	// The open session can vanish out from under this view — most commonly when
 	// its site is deleted, which removes the transcript from disk. Bounce to the
@@ -674,9 +715,38 @@ function SessionViewContent( {
 		);
 	}
 
+	const showActivity = gallery ? !! editingPhoto : isScrolledAway;
+	const activity = (
+		<span className={ styles.scrollToLatestWrap }>
+			<IconButton
+				className={ styles.scrollToLatestButton }
+				icon={
+					<>
+						<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
+						<ArrowDownIcon className={ styles.jumpArrow } />
+					</>
+				}
+				label={ gallery ? __( 'Editing image…' ) : __( 'Jump to latest' ) }
+				variant="neutral"
+				shape="round"
+				tooltip={ ! gallery }
+				data-running={ !! gallery || isRunning || undefined }
+				data-visible={ showActivity || undefined }
+				inert={ !! gallery || ! showActivity }
+				onClick={ gallery ? undefined : scrollToLatest }
+			/>
+			{ gallery && (
+				<VisuallyHidden role="status">
+					{ editingPhoto ? __( 'Editing image…' ) : '' }
+				</VisuallyHidden>
+			) }
+		</span>
+	);
+
 	return (
 		<SessionFrame
 			session={ data?.summary }
+			galleryDock={ dock }
 			centered={ centered }
 			scrollRef={ setScrollNode }
 			rootRef={ setFrameNode }
@@ -691,37 +761,14 @@ function SessionViewContent( {
 				)
 			}
 			composer={
-				<div
-					inert={ !! incoming }
-					className={ clsx(
-						styles.column,
-						styles.composerColumn,
-						! showEmpty && fadeAfterQuotaCheck && styles.fadeInQuick
-					) }
-				>
-					<div className={ styles.scrollToLatestWrap }>
-						<IconButton
-							className={ styles.scrollToLatestButton }
-							icon={
-								<>
-									<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
-									<ArrowDownIcon className={ styles.jumpArrow } />
-								</>
-							}
-							label={ __( 'Jump to latest' ) }
-							variant="neutral"
-							shape="round"
-							data-running={ isRunning || undefined }
-							data-visible={ isScrolledAway || undefined }
-							inert={ ! isScrolledAway }
-							onClick={ scrollToLatest }
-						/>
-					</div>
+				<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
+					{ gallery ? createPortal( activity, gallery.node ) : activity }
 					<div className={ styles.chatActivity } role="status" aria-label={ __( 'Chat activity' ) }>
 						{ isRunning && ! isInterrupting && ! pendingQuestions.length ? __( 'Working' ) : null }
 					</div>
 					<Composer
 						ref={ composerRef }
+						contextImage={ gallery?.image }
 						confirmationCommand={ confirmationCommand }
 						savingConfirmations={ savingConfirmations }
 						resumeQueueAction={ resumeQueueAction }
@@ -847,8 +894,8 @@ function SessionViewContent( {
 							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
 						}
 						onSiteModelChange={ changeSiteModel }
-						dropTarget={ frameNode }
-						annotationSiteId={ annotationSiteId }
+						dropTarget={ gallery?.node ?? frameNode }
+						annotationSiteId={ gallery ? gallery.scope : annotationSiteId }
 						notice={ notice }
 						fallbackNotice={
 							remoteEditNotice
@@ -872,7 +919,6 @@ function SessionViewContent( {
 							showDots={ ! panelVisible }
 							active={ siteLoading && ! panelVisible }
 							showLogo={ siteLoading && ! panelVisible }
-							selectionTime={ ownerSite?.running ? undefined : selectionTime }
 						/>
 						{ showStoppedPreview ? <StoppedSitePreview site={ ownerSite } /> : null }
 					</div>

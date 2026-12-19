@@ -35,6 +35,8 @@ import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
 import {
 	applySidebarChatOrder,
 	applySidebarSectionChange,
+	applySidebarSiteNameChange,
+	sidebarSiteNameChangeSchema,
 	applySidebarSiteOrder,
 	applyWorkspaceSiteOrder,
 	sidebarSectionChangeSchema,
@@ -90,6 +92,7 @@ export interface UserPreferences extends ColorTint {
 	sidebarSiteOrder?: string[];
 	sidebarChatSort: SidebarChatSort;
 	sidebarMode: SidebarMode;
+	sidebarSiteNames?: Record< string, string >;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
@@ -136,6 +139,7 @@ const previewToolbarSchema = z
 	.array( z.enum( PREVIEW_TOOLBAR_ACTIONS ) )
 	.transform( ( actions ) => [ ...new Set( actions ) ] );
 const sidebarPinsSchema = z.array( z.string() );
+const sidebarSiteNamesSchema = z.record( z.string(), z.string() );
 const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
 const sidebarSiteSortSchema = z.enum( SIDEBAR_SITE_SORTS ).catch( 'manual' );
 
@@ -171,6 +175,7 @@ export const userPreferencesPatchSchema = z.object( {
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
 	sidebarMode: z.enum( SIDEBAR_MODES ).nullish(),
+	sidebarSiteNameChange: sidebarSiteNameChangeSchema.optional(),
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
 	confirmChatArchive: z.boolean().nullish(),
@@ -310,6 +315,10 @@ export async function readUserPreferences( {
 			sidebarSiteSort,
 			sidebarChatSort
 		),
+		sidebarSiteNames: sidebarSiteNamesSchema
+			.optional()
+			.catch( undefined )
+			.parse( config.sidebarSiteNames ),
 		sidebarChatOrder,
 		sidebarPinnedSort: z
 			.enum( SIDEBAR_PINNED_SORTS )
@@ -498,6 +507,12 @@ export async function writeUserPreferences(
 			if ( level ) efforts[ key ] = level;
 			else delete efforts[ key ];
 			stored.pinnedModelEfforts = efforts;
+		}
+		if ( patch.sidebarSiteNameChange ) {
+			stored.sidebarSiteNames = applySidebarSiteNameChange(
+				sidebarSiteNamesSchema.catch( {} ).parse( stored.sidebarSiteNames ),
+				patch.sidebarSiteNameChange
+			);
 		}
 		if ( patch.sidebarPinToAdd ) {
 			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );

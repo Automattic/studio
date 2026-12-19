@@ -15,6 +15,13 @@ export interface PreviewRequest extends SitePrompt {
 	signInError?: 'canceled' | 'failed';
 }
 
+// WordPress.com theme links still use /new. Resolve them before the sign-in check.
+export function redirectLegacyNewSiteLink() {
+	if ( location.pathname === '/new' || location.pathname === '/new/' ) {
+		history.replaceState( history.state, '', '/' + location.search + location.hash );
+	}
+}
+
 // Only the opening WordPress.com tab can supply a site name for this exact prompt.
 function requestSiteName( prompt: string ): Promise< string | undefined > {
 	const opener: Window | null = window.opener;

@@ -225,22 +225,6 @@
 	}
 }
 
-/* Composer fade-in after the entitlement check resolves. No fill mode:
-   natural opacity is 1, and the reduced-motion tokens shorten it. */
-.fadeInQuick {
-	animation: fade-in-quick var( --motion-duration-surface ) ease-out;
-}
-
-@keyframes fade-in-quick {
-	from {
-		opacity: 0;
-	}
-
-	to {
-		opacity: 1;
-	}
-}
-
 .previewActions {
 	display: flex;
 	align-items: center;

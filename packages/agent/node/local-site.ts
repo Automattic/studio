@@ -1,4 +1,4 @@
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 import type { SiteAccess } from '@studio/agent/core/site-access';
@@ -15,6 +15,7 @@ export function localSite( host: StudioAgentHost, site: HostSite ): SiteAccess {
 				await mkdir( path.dirname( resolve( file ) ), { recursive: true } );
 				await writeFile( resolve( file ), content );
 			},
+			remove: ( file ) => rm( resolve( file ), { force: true } ),
 			mkdir: async ( folder ) => void ( await mkdir( resolve( folder ), { recursive: true } ) ),
 			type: async ( file ) => {
 				const stats = await stat( resolve( file ) ).catch( () => undefined );

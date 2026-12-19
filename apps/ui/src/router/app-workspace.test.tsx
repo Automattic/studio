@@ -416,6 +416,26 @@ describe( 'Studio workspace', () => {
 		}
 	);
 
+	it( 'resumes an unfinished file attachment only in its original draft after navigation', async () => {
+		const { connector, history } = setup( {
+			signedIn: true,
+			sites: [ site(), site( { id: 'two', name: 'Other site' } ) ],
+		} );
+		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
+		await findComposer();
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+			target: { files: [ new File( [ 'notes' ], 'draft.txt', { type: 'text/plain' } ) ] },
+		} );
+		await screen.findByRole( 'button', { name: 'Cancel attaching draft.txt' } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Other site' } ) );
+		await waitFor( () =>
+			expect( composer() ).toHaveAttribute( 'aria-placeholder', 'Work with Other site' )
+		);
+		expect( screen.queryByText( 'draft.txt' ) ).not.toBeInTheDocument();
+		await act( () => history.back() );
+		expect( await screen.findByRole( 'button', { name: 'Preview draft.txt' } ) ).toBeVisible();
+	} );
+
 	it( 'preserves each site’s text and attachments without listing unsent chats', async () => {
 		const { connector } = setup( {
 			signedIn: true,
@@ -1056,6 +1076,7 @@ describe( 'Studio workspace', () => {
 			'Copy link',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
+			expect.stringMatching( /^Rename/ ),
 			'Hide from sidebar',
 		];
 

@@ -1449,6 +1449,7 @@ describe( 'preview browser menu', () => {
 			const loginUrl = new URL( onPathChange.mock.calls[ 0 ][ 0 ], SITE_URL );
 			expect( loginUrl.pathname ).toBe( '/studio-auto-login' );
 			expect( loginUrl.searchParams.get( 'redirect_to' ) ).toBe( `${ SITE_URL }${ path }` );
+			expect( loginUrl.searchParams.has( 'studio-show-admin-bar' ) ).toBe( true );
 			await waitFor( () =>
 				expect( ( before as Guest ).loadURL ).toHaveBeenCalledWith( loginUrl.toString() )
 			);

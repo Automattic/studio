@@ -277,8 +277,6 @@ describe( 'Studio workspace', () => {
 					loopbackSignIn: true,
 					localMachine: true,
 					globalSkills: true,
-					skillEditing: true,
-					remoteChats: true,
 				},
 			},
 		} );
@@ -562,18 +560,6 @@ describe( 'Studio workspace', () => {
 		expect(
 			await screen.findByRole( 'option', { name: 'Changes: Approve for me' } )
 		).toBeVisible();
-	} );
-
-	it( 'hides the chat confirmation command when the server does not support overrides', async () => {
-		setup( {
-			signedIn: true,
-			path: '/sites/one/new',
-			overrides: { capabilities: { sessionConfirmations: false } as Connector[ 'capabilities' ] },
-		} );
-		await findComposer();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		await screen.findByRole( 'option', { name: 'Add files' } );
-		expect( screen.queryByRole( 'option', { name: /^Changes: / } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'centers notices only while chat is the sole workspace pane', async () => {
@@ -866,7 +852,6 @@ describe( 'Studio workspace', () => {
 				...remote.overrides,
 				capabilities: {
 					localMachine: false,
-					remoteChats: true,
 				} as Connector[ 'capabilities' ],
 			},
 		} );
@@ -2286,8 +2271,6 @@ describe( 'Studio workspace', () => {
 					loopbackSignIn: true,
 					localMachine: true,
 					globalSkills: true,
-					skillEditing: true,
-					remoteChats: true,
 				},
 			},
 		} );

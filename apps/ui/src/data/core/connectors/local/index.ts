@@ -229,24 +229,17 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 	// preview is a cross-origin iframe, so the annotation inspector can't run.
 	const capabilities: Connector[ 'capabilities' ] = {
 		siteActivation: true,
-		messageReplies: true,
 		chatMentions: true,
-		sessionConfirmations: true,
 		sidebarSiteReorder: true,
 		sidebarSiteInsert: true,
-		sidebarSectionSort: true,
-		sidebarSiteOrder: true,
 		nativeFolderPicker: false,
 		annotatePreview: false,
 		studioLogs: false,
 		localMachine: true,
 		loopbackSignIn: true,
 		interactiveTour: true,
-		providerConnectCancellation: true,
 		globalSkills: true,
-		skillEditing: true,
 		checkpoints: true,
-		remoteChats: true,
 		staticSiteImport: true,
 	};
 
@@ -1058,7 +1051,6 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			} );
 		},
 		async cancelProviderConnect( provider, attemptId ) {
-			if ( ! capabilities.providerConnectCancellation ) return;
 			await api( `/ai-settings/providers/${ provider }/cancel`, {
 				method: 'POST',
 				body: JSON.stringify( { attemptId } ),

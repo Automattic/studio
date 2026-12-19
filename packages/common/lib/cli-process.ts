@@ -115,7 +115,7 @@ const cliErrorMessageSchema = z.object( {
  */
 const cliDoneMessageSchema = z.object( { action: z.literal( 'done' ) } );
 
-export function isCliCommandDone( message: unknown ): boolean {
+function isCliCommandDone( message: unknown ): boolean {
 	return cliDoneMessageSchema.safeParse( message ).success;
 }
 

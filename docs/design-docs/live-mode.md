@@ -53,7 +53,7 @@ A provider can also say what the user does before the agent works on one of its 
 
 ### Surfaces
 
-WordPress Studio checks the host’s `remoteChats` capability before offering direct access; the Desktop app and `studio ui` have it. The SSH form also requires local machine access.
+Every WordPress Studio app offers direct access. The SSH form also requires local machine access.
 
 ### In the browser
 

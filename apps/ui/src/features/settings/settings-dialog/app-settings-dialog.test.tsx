@@ -1466,10 +1466,8 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 					annotatePreview: false,
 					studioLogs: false,
 					loopbackSignIn: false,
-					remoteChats: false,
 					localMachine: true,
 					globalSkills: true,
-					skillEditing: true,
 				},
 			},
 		} );
@@ -1492,8 +1490,6 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 					loopbackSignIn: false,
 					localMachine: true,
 					globalSkills: true,
-					skillEditing: true,
-					remoteChats: true,
 				},
 			},
 		} );

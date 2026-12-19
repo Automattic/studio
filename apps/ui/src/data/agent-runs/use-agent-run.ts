@@ -101,7 +101,6 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			// A message held behind a run is the first sign the run may be over without saying so.
 			if ( live.runId ) void syncActiveRuns();
 			if (
-				connector.steerAgentRun &&
 				options.delivery === 'steer' &&
 				live.phase === 'running' &&
 				live.runId &&
@@ -264,11 +263,7 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			if ( sessionId ) dispatchSession( sessionId, { type: 'queue_edit_end', id } );
 		},
 		steeringAvailable:
-			!! connector.steerAgentRun &&
-			phase === 'running' &&
-			!! state.runId &&
-			! isInterrupting &&
-			! pendingQuestions.length,
+			phase === 'running' && !! state.runId && ! isInterrupting && ! pendingQuestions.length,
 		resumeQueue: () => {
 			if ( ! sessionId ) return;
 			if ( stateStore.getState()[ sessionId ]?.phase !== 'idle' ) {

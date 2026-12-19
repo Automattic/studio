@@ -1,3 +1,5 @@
+import { TooltipPortalContainer } from '@studio/ds';
+import { useScrollFade } from '@studio/ds/hooks';
 import {
 	useCallback,
 	useImperativeHandle,
@@ -7,8 +9,11 @@ import {
 	type Ref,
 } from 'react';
 import { ActiveChatShortcuts } from '@/features/chats/chat-actions';
-import { useScrollFade } from '@/lib/hooks';
-import { ScrollBlur } from '@/lib/ui';
+import {
+	GalleryComposerContext,
+	type GalleryDock,
+} from './conversation/image-gallery/composer-context';
+import { ComposerHome } from './conversation/image-gallery/gallery-composer';
 import styles from './style.module.css';
 import type { AiSessionSummary } from '@/data/core';
 
@@ -17,6 +22,8 @@ interface SessionFrameProps {
 	header?: ReactNode;
 	background?: ReactNode;
 	composer?: ReactNode;
+	galleryDock?: GalleryDock;
+	centered?: boolean;
 	scrollRef?: Ref< HTMLDivElement >;
 	rootRef?: ( node: HTMLDivElement | null ) => void;
 	children?: ReactNode;
@@ -30,12 +37,14 @@ export function SessionFrame( {
 	header,
 	background,
 	composer,
+	galleryDock,
+	centered,
 	scrollRef,
 	rootRef: onRootNode,
 	children,
 }: SessionFrameProps ) {
 	const scroller = useRef< HTMLDivElement >( null );
-	const setFadeElement = useScrollFade< HTMLDivElement >( { inset: true } );
+	const setFadeElement = useScrollFade< HTMLDivElement >();
 	const setScroller = useCallback(
 		( node: HTMLDivElement | null ) => {
 			scroller.current = node;
@@ -64,7 +73,11 @@ export function SessionFrame( {
 
 		updateChromeSize();
 
-		const resizeObserver = new ResizeObserver( updateChromeSize );
+		let frame = 0;
+		const resizeObserver = new ResizeObserver( () => {
+			cancelAnimationFrame( frame );
+			frame = requestAnimationFrame( updateChromeSize );
+		} );
 		if ( headerRef.current ) {
 			resizeObserver.observe( headerRef.current );
 		}
@@ -72,7 +85,10 @@ export function SessionFrame( {
 			resizeObserver.observe( composerRef.current );
 		}
 
-		return () => resizeObserver.disconnect();
+		return () => {
+			cancelAnimationFrame( frame );
+			resizeObserver.disconnect();
+		};
 	}, [] );
 
 	return (
@@ -84,6 +100,7 @@ export function SessionFrame( {
 					onRootNode?.( node );
 				} }
 				className={ styles.root }
+				data-centered={ centered || undefined }
 				data-chat-frame
 				onContextMenuCapture={ ( event ) => {
 					if (
@@ -103,13 +120,22 @@ export function SessionFrame( {
 				>
 					{ header }
 				</div>
-				<div ref={ setScroller } className={ styles.scroll }>
-					{ children }
+				<div ref={ setScroller } className={ styles.scroll } data-chat-viewport>
+					<div>
+						<TooltipPortalContainer.Provider value={ scroller }>
+							<GalleryComposerContext.Provider value={ galleryDock ?? null }>
+								{ children }
+							</GalleryComposerContext.Provider>
+						</TooltipPortalContainer.Provider>
+					</div>
 				</div>
-				<ScrollBlur edge="top" className={ styles.topBlur } />
 				{ composer ? (
-					<div ref={ composerRef } className={ styles.composerOuter }>
-						{ composer }
+					<div data-chat-composer ref={ composerRef } className={ styles.composerOuter }>
+						{ galleryDock ? (
+							<ComposerHome host={ galleryDock.host }>{ composer }</ComposerHome>
+						) : (
+							composer
+						) }
 					</div>
 				) : null }
 			</div>

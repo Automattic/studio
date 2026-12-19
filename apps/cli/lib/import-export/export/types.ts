@@ -10,8 +10,8 @@ export interface ExportOptions {
 	splitDatabaseDumpByTable?: boolean;
 	specificSelectionPaths?: string[];
 	ignoreFilter?: Ignore;
-	// Leave the local-only constants Studio writes out of the archived wp-config.php
-	stripStudioWpConfigConstants?: boolean;
+	// The host owns its wp-config.php, so a push must not replace it.
+	excludeWpConfig?: boolean;
 }
 
 type ExportOptionsIncludes = 'wpContent' | 'database';

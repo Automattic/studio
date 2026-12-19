@@ -1,6 +1,8 @@
+import { usePointerDrag } from '@studio/ds/hooks';
 import { isRTL } from '@wordpress/i18n';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+	CHAT_WIDTH_RESET_EVENT,
 	getInitialPanelContentWidth,
 	getPanelSplitLayout,
 	PANEL_WIDTHS_RESET_EVENT,
@@ -10,7 +12,6 @@ import {
 	PANEL_COLLAPSE_OVERSHOOT,
 	storeResizablePanelWidth,
 } from '@/data/resizable-panels';
-import { usePointerDrag } from '@/lib/hooks';
 import type { KeyboardEvent, MouseEventHandler, RefObject } from 'react';
 
 interface UsePanelSplitOptions {
@@ -87,6 +88,12 @@ export function usePanelSplit( {
 		},
 		[ setPreferred ]
 	);
+
+	useEffect( () => {
+		const reset = () => persistContentWidth( PANEL_CONTENT_DEFAULT_WIDTH );
+		window.addEventListener( CHAT_WIDTH_RESET_EVENT, reset );
+		return () => window.removeEventListener( CHAT_WIDTH_RESET_EVENT, reset );
+	}, [ persistContentWidth ] );
 
 	const ensurePreferred = useCallback( () => {
 		if ( preferredRef.current === null ) {

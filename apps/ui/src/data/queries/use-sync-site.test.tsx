@@ -1,6 +1,12 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { SYNC_CANCELLED_MESSAGE } from '@studio/common/lib/sync/cancel';
 import { QueryClientProvider } from '@tanstack/react-query';
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRouter,
+	RouterContextProvider,
+} from '@tanstack/react-router';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +21,6 @@ import {
 	runNoticeAction,
 	notifyRendererMounted,
 } from '@/data/app-messages';
-import { ConnectorProvider } from '@/data/core';
 import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { WP_VERSION_QUERY_KEY } from '@/data/queries/use-wordpress-versions';
@@ -23,6 +28,9 @@ import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { getSyncActivity, useSiteSyncActivity } from '@/data/sync-activity';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { createTestQueryClient } from '@/test/render';
+import { ConnectorProvider } from '@/data/core';
+import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
+import { PanelCommandContext } from '@/data/use-panel-command';
 import { usePublishPreviewSite } from './use-preview-site';
 import {
 	usePullSite,
@@ -57,9 +65,15 @@ function setup(
 		{},
 		{ capabilities: { nativeFolderPicker: true, annotatePreview: true, studioLogs } }
 	);
+	const router = createRouter( {
+		routeTree: createRootRoute(),
+		history: createMemoryHistory(),
+	} );
 	render(
 		<ConnectorProvider connector={ connector }>
-			<QueryClientProvider client={ queryClient }>{ ui }</QueryClientProvider>
+			<QueryClientProvider client={ queryClient }>
+				<RouterContextProvider router={ router }>{ ui }</RouterContextProvider>
+			</QueryClientProvider>
 		</ConnectorProvider>
 	);
 	const publish = ( event: SyncEvent ) => connector.emit( 'onSyncActivity', event );
@@ -106,7 +120,7 @@ it.each( [ 'push', 'pull', 'import', 'preview' ] as const )(
 		act( () => publish( { siteId: 'notice-site', activity: { kind: 'pending', direction } } ) );
 		expect( getVisibleToasts().find( ( item ) => item.id === id ) ).toMatchObject( {
 			processing: true,
-			description: 'Ocean',
+			description: undefined,
 		} );
 		act( () => {
 			dismissToast( id );
@@ -231,7 +245,16 @@ describe( 'usePullSite', () => {
 		const queryClient = createTestQueryClient();
 		queryClient.setQueryData( SITES_QUERY_KEY, [ makeSite( { name: 'Demo Site' } ) ] );
 		const { publish } = setup( <Harness />, { queryClient } );
-
+		act( () =>
+			publish( {
+				siteId: 'site-1',
+				activity: { kind: 'pending', direction: 'pull', message: 'Pulling changes…', progress: 5 },
+			} )
+		);
+		expect( latestNotice() ).toMatchObject( {
+			title: '05% · Pulling changes…',
+			description: undefined,
+		} );
 		act( () =>
 			publish( {
 				siteId: 'site-1',
@@ -245,7 +268,7 @@ describe( 'usePullSite', () => {
 		expect( latestNotice() ).toMatchObject( {
 			intent: 'success',
 			title: 'Changes pulled into Demo Site',
-			action: { label: 'View' },
+			action: { label: 'View site' },
 		} );
 	} );
 
@@ -297,8 +320,13 @@ describe( 'usePullSite', () => {
 	} );
 
 	it.each( [
-		[ 'pull', true, 'Pulling didn’t finish', "Couldn't copy the live site." ],
-		[ 'import', false, "Import didn't complete", "Couldn't import this backup." ],
+		[ 'pull', true, 'Couldn’t pull changes', undefined ],
+		[
+			'import',
+			false,
+			"Import didn't complete",
+			'Check that the backup is complete and in a supported format, then try again.',
+		],
 	] as const )(
 		'shows plain language for a failed %s (logs available: %s)',
 		async ( direction, studioLogs, title, copy ) => {
@@ -314,19 +342,44 @@ describe( 'usePullSite', () => {
 				} )
 			);
 
-			expect( screen.getByText( new RegExp( copy ) ) ).toBeVisible();
+			expect(
+				screen.getByText(
+					direction === 'import' ? /Couldn't import this backup/ : /Couldn't copy the live site/
+				)
+			).toBeVisible();
 			expect( screen.queryByText( /CliCommandError/ ) ).not.toBeInTheDocument();
 			expect( latestNotice() ).toMatchObject( {
 				intent: 'error',
 				title,
-				description: expect.stringContaining( copy ),
+				description: copy,
 			} );
-			expect( latestNotice().action?.label ).toBe( studioLogs ? 'Open logs' : undefined );
+			expect( latestNotice().action?.label ).toBe(
+				direction === 'pull' ? 'Open Publish' : undefined
+			);
 			expect( console.error ).toHaveBeenCalledWith( 'Sync activity failed:', direction, rawError );
-			await latestNotice().action?.onClick();
-			expect( connector.openStudioLogs ).toHaveBeenCalledTimes( studioLogs ? 1 : 0 );
+			expect( connector.openStudioLogs ).not.toHaveBeenCalled();
 		}
 	);
+
+	it( 'links a failed preview to the logs', async () => {
+		const { connector, publish } = setup( <Harness />, { studioLogs: true } );
+		const reason = 'The preview site could not be built from the archive: Import reference #123';
+
+		act( () =>
+			publish( { siteId: 'site-1', activity: { kind: 'pending', direction: 'preview' } } )
+		);
+		act( () =>
+			publish( {
+				siteId: 'site-1',
+				activity: { kind: 'error', direction: 'preview', message: reason },
+			} )
+		);
+
+		expect( latestNotice() ).toMatchObject( { intent: 'error', description: reason } );
+		expect( latestNotice().action?.label ).toBe( 'Open logs' );
+		await latestNotice().action?.onClick();
+		expect( connector.openStudioLogs ).toHaveBeenCalledTimes( 1 );
+	} );
 } );
 
 describe( 'cancelling a live sync', () => {
@@ -437,10 +490,69 @@ it( 'shows a preview that worked with a warning as a warning', () => {
 	);
 	expect( latestNotice() ).toMatchObject( {
 		intent: 'warning',
-		title: 'Ocean preview is ready',
-		description: 'Theme edits won’t show.',
+		title: 'Preview is missing your theme edits',
+		description: undefined,
 		action: { label: 'Copy link', dismissOnSuccess: false },
 	} );
+} );
+
+it( 'keeps an incomplete pull visible and opens recovery for its destination', async () => {
+	const request = vi.fn();
+	const unsubscribe = subscribeHeaderPanelRequest( 'incomplete-site', 'publish', request );
+	const queryClient = createTestQueryClient();
+	queryClient.setQueryData( SITES_QUERY_KEY, [
+		makeSite( { id: 'incomplete-site', name: 'Fieldwork' } ),
+	] );
+	try {
+		const { publish } = setup(
+			<PanelCommandContext.Provider
+				value={ {
+					siteId: 'incomplete-site',
+					chatHidden: false,
+					isLive: false,
+					close: () => {},
+					toggle: () => {},
+				} }
+			>
+				<SyncActivityEvents />
+			</PanelCommandContext.Provider>,
+			{ queryClient }
+		);
+		act( () =>
+			publish( {
+				siteId: 'incomplete-site',
+				activity: { kind: 'pending', direction: 'pull', provider: 'wpcom', remoteSiteId: 42 },
+			} )
+		);
+		act( () =>
+			publish( {
+				siteId: 'incomplete-site',
+				activity: {
+					kind: 'error',
+					direction: 'pull',
+					message: 'Import failed',
+					localSiteIncomplete: true,
+				},
+			} )
+		);
+		const failure = latestNotice();
+		expect( failure ).toMatchObject( {
+			title: 'Pull failed for Fieldwork',
+			description: undefined,
+			durationMs: 0,
+			action: { label: 'Open Publish', dismissOnSuccess: false },
+		} );
+		await failure.action!.onClick();
+		expect( request ).toHaveBeenCalledWith( {
+			panel: 'publish',
+			view: 'pull',
+			siteId: 'incomplete-site',
+			provider: 'wpcom',
+			remoteSiteId: 42,
+		} );
+	} finally {
+		unsubscribe();
+	}
 } );
 
 it( 'offers restarting after changes were pulled but the site could not restart', async () => {
@@ -460,7 +572,12 @@ it( 'offers restarting after changes were pulled but the site could not restart'
 		} )
 	);
 	const failure = getVisibleToasts().find( ( item ) => item.id === 'pull-restart-site' )!;
-	expect( failure ).toMatchObject( { durationMs: 0, action: { label: 'Start site' } } );
+	expect( failure ).toMatchObject( {
+		title: 'Site couldn’t restart',
+		description: 'Your changes were pulled successfully.',
+		durationMs: 0,
+		action: { label: 'Start site' },
+	} );
 	await failure.action!.onClick();
 	expect( connector.startSite ).toHaveBeenCalledWith( 'restart-site' );
 } );
@@ -493,7 +610,7 @@ it( 'keeps preview creation progress and completion visible after reopening the 
 	fireEvent.click( screen.getByRole( 'button', { name: 'Close panel' } ) );
 	expect( notice() ).toMatchObject( {
 		title: 'Creating preview link…',
-		description: 'Ocean',
+		description: undefined,
 		processing: true,
 	} );
 	const visible = notice();
@@ -505,14 +622,16 @@ it( 'keeps preview creation progress and completion visible after reopening the 
 		publish( { siteId: 'panel-notice', activity: { kind: 'success', direction: 'preview' } } )
 	);
 	expect( notice() ).toMatchObject( {
-		title: 'Preview link ready',
-		description: 'Ocean',
+		title: 'Preview ready',
+		description: undefined,
 		durationMs: 0,
 		processing: undefined,
 	} );
 } );
 
-it( 'confirms copying before starting the preview notice dismissal timer', async () => {
+it( 'allows repeated copying during and after the confirmation', async () => {
+	// The exact timings below fail when the clock also follows real time.
+	vi.useFakeTimers();
 	const queryClient = createTestQueryClient();
 	queryClient.setQueryData( SITES_QUERY_KEY, [ makeSite( { id: 'copy-notice', name: 'Ocean' } ) ] );
 	queryClient.setQueryData( SNAPSHOTS_QUERY_KEY, [
@@ -537,17 +656,24 @@ it( 'confirms copying before starting the preview notice dismissal timer', async
 	} );
 	expect( connector.copyText ).toHaveBeenCalledWith( 'https://ocean.example.com/?share=secret' );
 	expect( notice() ).toMatchObject( {
-		title: 'Preview link ready',
-		description: 'Ocean',
+		title: 'Preview ready',
+		description: undefined,
 		durationMs: 0,
 		action: { label: 'Copied' },
 	} );
-	await act( () => vi.advanceTimersByTimeAsync( 2000 ) );
-	expect( notice() ).toMatchObject( { durationMs: 4500, action: { label: 'Copy link' } } );
-	await act( () => vi.advanceTimersByTimeAsync( 4499 ) );
-	expect( notice()?.leaving ).toBeUndefined();
-	await act( () => vi.advanceTimersByTimeAsync( 1 ) );
-	expect( notice()?.leaving ).toBe( true );
+	await act( () => vi.advanceTimersByTimeAsync( 1000 ) );
+	await act( async () => {
+		await runNoticeAction( notice()!.action! );
+	} );
+	await act( () => vi.advanceTimersByTimeAsync( 1000 ) );
+	expect( notice()?.action?.label ).toBe( 'Copied' );
+	await act( () => vi.advanceTimersByTimeAsync( 1000 ) );
+	expect( notice() ).toMatchObject( { durationMs: 0, action: { label: 'Copy link' } } );
+	await act( async () => {
+		await runNoticeAction( notice()!.action! );
+	} );
+	expect( connector.copyText ).toHaveBeenCalledTimes( 3 );
+	expect( notice()?.action?.label ).toBe( 'Copied' );
 } );
 
 it.each( [
@@ -586,8 +712,7 @@ it.each( [
 		fireEvent.click( screen.getByRole( 'button', { name: 'Toggle panel' } ) );
 		expect( notice() ).toMatchObject( {
 			title,
-			description:
-				direction === 'push' || direction === 'pull' ? 'Ocean · Transferring files…' : 'Ocean',
+			description: direction === 'push' || direction === 'pull' ? 'Transferring files…' : undefined,
 			processing: true,
 		} );
 		const visible = notice();
@@ -596,8 +721,7 @@ it.each( [
 		act( () => pending( 'Finishing transfer…' ) );
 		expect( notice() ).toMatchObject( {
 			title,
-			description:
-				direction === 'push' || direction === 'pull' ? 'Ocean · Finishing transfer…' : 'Ocean',
+			description: direction === 'push' || direction === 'pull' ? 'Finishing transfer…' : undefined,
 			processing: true,
 		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Toggle panel' } ) );
@@ -692,6 +816,9 @@ it.each( [ 'preview', 'push' ] as const )(
 		act( () => publish( { siteId, activity: { kind: 'success', direction } } ) );
 		expect(
 			getVisibleToasts().find( ( notice ) => notice.id === `${ direction }-${ siteId }` )
-		).toMatchObject( { title: 'Changes published', description: 'Ocean' } );
+		).toMatchObject( {
+			title: direction === 'preview' ? 'Preview updated' : 'Changes published',
+			description: undefined,
+		} );
 	}
 );

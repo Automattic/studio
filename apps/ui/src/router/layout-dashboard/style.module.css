@@ -1,32 +1,7 @@
-@property --panel-chat-header-width {
-	syntax: '<length-percentage>';
-	inherits: true;
-	initial-value: 100%;
-}
-
-@property --panel-tabs-start {
-	syntax: '<length-percentage>';
-	inherits: true;
-	initial-value: 100%;
-}
-
-@property --layout-controls-space {
-	syntax: '<length>';
-	inherits: true;
-	initial-value: 36px;
-}
-
 .header {
-	--layout-controls-space: calc( 32px + var( --band-gap ) );
+	--layout-controls-space: calc( var( --control-size ) + var( --band-gap ) );
 	--panel-chat-header-width: calc( 100% - var( --layout-controls-space ) );
-	--panel-tabs-inset: calc(
-		( var( --band-height ) - var( --control-size-sm ) ) / 2 - var( --band-gap )
-	);
-	--panel-tabs-start: calc( 100% + var( --panel-tabs-inset ) );
-	transition:
-		--layout-controls-space var( --panel-layout-duration ) var( --motion-ease-layout ),
-		--panel-chat-header-width var( --panel-layout-duration ) var( --motion-ease-layout ),
-		--panel-tabs-start var( --panel-layout-duration ) var( --motion-ease-layout );
+	--panel-tabs-start: 100%;
 	position: relative;
 	z-index: 4;
 	-webkit-app-region: drag;
@@ -35,6 +10,7 @@
 .chatHeader {
 	position: relative;
 	width: var( --panel-chat-header-width );
+	transition: width var( --chat-close-duration, 0ms ) var( --motion-ease-layout );
 	background: transparent;
 	pointer-events: auto;
 }
@@ -42,11 +18,11 @@
 	inset-inline-end: var( --layout-controls-space );
 }
 .header[data-full-view-control] {
-	--layout-controls-space: calc( 64px + 2 * var( --band-gap ) );
+	--layout-controls-space: calc( 2 * ( var( --control-size ) + var( --band-gap ) ) );
 }
 .header[data-panel-open] {
 	--panel-chat-header-width: var( --panel-frame-content-width );
-	--panel-tabs-start: calc( var( --panel-frame-content-width ) + var( --panel-tabs-inset ) );
+	--panel-tabs-start: var( --panel-frame-content-width );
 }
 .header[data-panel-fullscreen] {
 	--panel-chat-header-width: calc( 100% - var( --layout-controls-space ) );
@@ -67,6 +43,7 @@
 	container: preview-tabs / inline-size;
 	position: absolute;
 	inset-inline-start: var( --panel-tabs-start );
+	transition: inset-inline-start var( --chat-close-duration, 0ms ) var( --motion-ease-layout );
 	inset-inline-end: calc( var( --layout-controls-space ) + var( --tabs-actions-width, 160px ) );
 	height: var( --band-height );
 	top: 0;
@@ -76,16 +53,10 @@
 	-webkit-app-region: drag;
 	pointer-events: none;
 	overflow: clip;
-	opacity: 0;
 	visibility: hidden;
-	transition:
-		opacity var( --panel-layout-duration ) var( --motion-ease-layout ),
-		visibility 0s var( --panel-layout-duration );
 }
 .header[data-panel-open] .previewTabs {
-	opacity: 1;
 	visibility: visible;
-	transition-delay: 0s;
 }
 .previewTabs > div {
 	max-width: 100%;

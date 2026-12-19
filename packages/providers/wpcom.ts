@@ -4,7 +4,7 @@ export {
 	syncOptionSchema,
 	syncSiteSchema,
 	syncSupportValues,
-	withWpcomDetails,
+	wpcomSiteDashboard,
 	type PullSyncOptions,
 	type PushSyncOptions,
 	type SyncOption,

@@ -1,16 +1,19 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
-import { getSyncType } from '@studio/common/lib/sync/sync-type';
+import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
+import { getProvider, type ProviderSites, type SitesProviderId } from '@studio/providers';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { getAccountJourney, scopeAccountJourney } from '@/data/account-analytics';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
+import { remoteSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { useCreateSite, useDeleteSite, useStartSite } from '@/data/queries/use-sites';
 import { usePullSite } from '@/data/queries/use-sync-site';
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
 import { useAddSite } from './context';
-import type { CreateSiteParams, SiteDetails, SyncSite } from '@/data/core';
+import type { CreateSiteParams, SiteDetails } from '@/data/core';
 
 type ConnectSiteStage = 'create' | 'connect' | 'pull' | 'open';
 
@@ -83,14 +86,20 @@ export async function runConnectSiteLifecycle( {
  */
 export function useConnectSite() {
 	const connector = useConnector();
+	const client = useQueryClient();
 	const navigate = useNavigate();
 	const createSite = useCreateSite();
 	const deleteSite = useDeleteSite();
 	const pullSite = usePullSite();
 	const startSite = useStartSite();
-	const { setProgress, pinNewSite } = useAddSite();
+	const { isDialogOpen, setProgress, placeNewSite } = useAddSite();
 
-	return async ( remote: SyncSite, params: CreateSiteParams ) => {
+	return async (
+		provider: SitesProviderId,
+		remote: ProviderSites[ SitesProviderId ],
+		params: CreateSiteParams
+	) => {
+		const { label } = getProvider( provider );
 		const journey = getAccountJourney( connector, 'connect_site' );
 		try {
 			await runConnectSiteLifecycle( {
@@ -100,22 +109,19 @@ export function useConnectSite() {
 						skipStart: true,
 						flowType: 'sync',
 					} );
-					pinNewSite( site.id );
+					placeNewSite( site.id );
 					return site;
 				},
 				persistConnection: async ( localSiteId ) => {
 					try {
-						await connector.connectRemoteSite( 'wpcom', localSiteId, {
-							...remote,
-							localSiteId,
-							syncSupport: 'already-connected',
-						} );
+						await connector.connectRemoteSite( provider, localSiteId, remote );
 					} catch ( error ) {
 						await connector
 							.trackEvent(
 								TRACKS_EVENTS.SYNC_CONNECT,
 								{
 									success: false,
+									...getSyncSiteTracksProps( remote, provider ),
 									failure_reason: classifySyncFailure( error, { phase: 'storage_write' } ),
 									num_of_sites: 0,
 								},
@@ -124,6 +130,7 @@ export function useConnectSite() {
 							.catch( () => undefined );
 						throw error;
 					}
+					void client.invalidateQueries( { queryKey: remoteSitesQueryKey( provider ) } );
 					scopeAccountJourney( connector, journey, `${ localSiteId }:${ remote.id }` );
 					// The local site is created by this same flow, so it always ends up
 					// with exactly this one connection.
@@ -132,14 +139,14 @@ export function useConnectSite() {
 						{
 							success: true,
 							num_of_sites: 1,
-							sync_type: getSyncType( remote ),
+							...getSyncSiteTracksProps( remote, provider ),
 						},
 						localSiteId
 					);
 				},
 				pullRemoteSite: async ( localSiteId ) => {
 					await pullSite.mutateAsync( {
-						provider: 'wpcom',
+						provider,
 						siteId: localSiteId,
 						remoteSiteId: remote.id,
 					} );
@@ -147,12 +154,13 @@ export function useConnectSite() {
 				startLocalSite: async ( localSiteId ) => {
 					await startSite.mutateAsync( localSiteId );
 				},
-				openLocalSite: ( localSiteId ) => {
+				openLocalSite: async ( localSiteId ) => {
+					if ( ! isDialogOpen() ) return;
 					requestHeaderPanel( {
 						panel: 'publish',
 						siteId: localSiteId,
-						view: 'pull',
-						provider: 'wpcom',
+						view: 'publish',
+						provider,
 						remoteSiteId: remote.id,
 					} );
 					return navigate( { to: '/sites/$siteId', params: { siteId: localSiteId } } );
@@ -163,8 +171,15 @@ export function useConnectSite() {
 				onStage: ( stage ) => {
 					const messages = {
 						create: __( 'Creating the local site…' ),
-						connect: __( 'Saving the WordPress.com connection…' ),
-						pull: __( 'Pulling the live site into WordPress Studio…' ),
+						connect: sprintf(
+							/* translators: %s: hosting provider name. */
+							__( 'Saving the %s connection…' ),
+							label
+						),
+						pull:
+							'preview' in remote && remote.preview
+								? __( 'Pulling the preview into WordPress Studio…' )
+								: __( 'Pulling the live site into WordPress Studio…' ),
 						open: __( 'Opening the local site…' ),
 					};
 					setProgress( messages[ stage ] );
@@ -174,10 +189,14 @@ export function useConnectSite() {
 			if ( ! ( error instanceof ConnectSiteLifecycleError && error.connectionPersisted ) ) {
 				throw error;
 			}
-			toast.error(
-				__( 'Setup did not finish. The local site and WordPress.com connection were kept' )
-			);
-			if ( error.localSiteId ) {
+			toast.error( __( 'Site setup didn’t finish' ), {
+				description: sprintf(
+					/* translators: %s: hosting provider name. */
+					__( 'Your local site and its %s connection were kept.' ),
+					label
+				),
+			} );
+			if ( error.localSiteId && isDialogOpen() ) {
 				await navigate( { to: '/sites/$siteId', params: { siteId: error.localSiteId } } );
 			}
 		}

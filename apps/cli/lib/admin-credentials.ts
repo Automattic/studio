@@ -1,3 +1,4 @@
+import { ADMIN_API_SECRET_HEADER, getAdminApiSecret } from '@studio/common/lib/admin-api-secret';
 import { decodeAdminPassword } from '@studio/common/lib/passwords';
 import { ServerConfig } from 'cli/lib/types/wordpress-server-ipc';
 
@@ -41,14 +42,28 @@ export async function requestSetAdminCredentials(
 		return;
 	}
 
-	const response = await fetch( `http://localhost:${ config.port }${ ADMIN_API_PATH }`, {
-		method: 'POST',
-		body: toUrlSearchParams( getSetAdminCredentialsRequestBody( config ) ),
-		signal,
-	} );
+	const response = await postSetAdminCredentials(
+		`http://localhost:${ config.port }`,
+		config,
+		signal
+	);
 	if ( ! response.ok ) {
 		throw new Error( await getAdminApiErrorMessage( response ) );
 	}
+}
+
+// Posts the configured admin credentials to the admin API of the site at `siteUrl`.
+export async function postSetAdminCredentials(
+	siteUrl: string,
+	config: AdminCredentialsConfig,
+	signal?: AbortSignal
+): Promise< Response > {
+	return fetch( new URL( ADMIN_API_PATH, siteUrl ), {
+		method: 'POST',
+		headers: { [ ADMIN_API_SECRET_HEADER ]: await getAdminApiSecret() },
+		body: toUrlSearchParams( getSetAdminCredentialsRequestBody( config ) ),
+		signal,
+	} );
 }
 
 async function getAdminApiErrorMessage( response: Response ): Promise< string > {

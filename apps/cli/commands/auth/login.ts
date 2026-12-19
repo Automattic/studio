@@ -21,7 +21,6 @@ export async function runCommand(): Promise< void > {
 		return;
 	}
 
-	logger.reportStart( LoggerAction.LOGIN, __( 'Opening browser for authentication…' ) );
 	try {
 		await signInInteractively();
 		logger.reportSuccess( __( 'Authentication completed successfully!' ) );

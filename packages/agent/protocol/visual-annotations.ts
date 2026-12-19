@@ -1,3 +1,4 @@
+import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { STUDIO_CHAT_MAX_IMAGES } from '@studio/agent/protocol/chat-images';
 
 // The body of an email the site sent, as the Email view shows it: an element
@@ -9,7 +10,7 @@ interface VisualAnnotationEmail {
 	paragraph?: number;
 }
 
-// What a note points at: an element or area on a site page, a DESIGN.md token on the
+// What a note points at: an element or area on a site page, a design token on the
 // design system page, or a part of the body of an email the site sent.
 export interface VisualAnnotationTarget {
 	kind?: 'region' | 'drawing';
@@ -30,11 +31,20 @@ export interface VisualAnnotationTarget {
 	targetKey?: string;
 }
 
+interface VisualAnnotationRegion
+	extends Pick< VisualAnnotationTarget, 'designToken' | 'nearbyText' > {
+	documentRect: NonNullable< VisualAnnotationTarget[ 'documentRect' ] >;
+	viewport: NonNullable< VisualAnnotationTarget[ 'viewport' ] >;
+	imageId: string;
+}
+
 export interface VisualAnnotation extends VisualAnnotationTarget {
 	id: string;
 	number: number;
 	comment: string;
 	images: ReadonlyArray< { id: string } >;
+	// When several areas share one comment, including the original area.
+	regions?: ReadonlyArray< VisualAnnotationRegion >;
 }
 
 export interface StudioVisualAnnotationSummary {
@@ -125,10 +135,6 @@ function truncateText( text: string, maxLength: number ): string {
 	return text.length <= maxLength ? text : `${ text.slice( 0, maxLength - 1 ) }...`;
 }
 
-function isDesignSystemAnnotation( note: VisualAnnotation ): boolean {
-	return note.path === 'DESIGN.md';
-}
-
 /**
  * The agent's view of the notes. `images` is the message's attachment order,
  * which the notes' images are numbered by.
@@ -147,9 +153,9 @@ export function formatVisualAnnotationsPrompt(
 		'When you reference an annotation for the user, identify the element by what is visible on the page rather than by selector. Use selectors and raw annotation data only for implementation.',
 		'',
 	];
-	if ( notes.some( isDesignSystemAnnotation ) ) {
+	if ( notes.some( ( note ) => note.path === 'DESIGN.md' ) ) {
 		lines.push(
-			"Annotations from the Design system page are about the site's DESIGN.md: make the change there, then update the matching presets in the active theme's theme.json so the site follows it.",
+			"For notes labeled Design system (DESIGN.md), edit the site's DESIGN.md and update the matching presets in the active theme's theme.json.",
 			''
 		);
 	}
@@ -162,7 +168,9 @@ export function formatVisualAnnotationsPrompt(
 	lines.push( '## Submitted Annotations', '' );
 
 	notes.forEach( ( note, index ) => {
-		const tag = note.designToken
+		const tag = note.regions?.length
+			? 'selected areas'
+			: note.designToken
 			? `design token \`${ note.designToken }\``
 			: note.tag
 			? `<${ note.tag }>`
@@ -173,18 +181,22 @@ export function formatVisualAnnotationsPrompt(
 			: note.kind === 'drawing'
 			? 'drawing'
 			: 'element';
-		const nearbyText = note.nearbyText?.trim()
-			? ` - "${ truncateText( note.nearbyText.trim(), 120 ) }"`
-			: '';
-		const page = isDesignSystemAnnotation( note )
-			? 'Design system (DESIGN.md)'
-			: note.email
-			? `Email "${ note.email.subject }"`
-			: note.url || note.path || '/';
+		const nearbyText =
+			! note.regions?.length && note.nearbyText?.trim()
+				? ` - "${ truncateText( note.nearbyText.trim(), 120 ) }"`
+				: '';
+		const page =
+			note.path === DESIGN_SYSTEM_PREVIEW_PATH
+				? 'Design system (WordPress Global Styles)'
+				: note.path === 'DESIGN.md'
+				? 'Design system (DESIGN.md)'
+				: note.email
+				? `Email "${ note.email.subject }"`
+				: note.url || note.path || '/';
 		const imageNumbers = note.images.map(
 			( image ) => images.findIndex( ( item ) => item.id === image.id ) + 1
 		);
-		const { images: _images, number: _number, targetKey: _key, ...data } = note;
+		const { images: _images, number: _number, targetKey: _key, regions, ...data } = note;
 
 		lines.push(
 			`### ${ index + 1 }. ${ tag }${ nearbyText }`,
@@ -202,7 +214,20 @@ export function formatVisualAnnotationsPrompt(
 		if ( imageNumbers.length ) {
 			lines.push( `- Attached images (in attachment order): ${ imageNumbers.join( ', ' ) }` );
 		}
-		lines.push( '', '```json', JSON.stringify( data, null, 2 ), '```', '' );
+		const details = regions?.map( ( { imageId, ...region } ) => {
+			const imageNumber = images.findIndex( ( image ) => image.id === imageId ) + 1;
+			return { ...region, ...( imageNumber ? { imageNumber } : {} ) };
+		} );
+		if ( details?.length ) {
+			lines.push( 'The comment refers to all selected areas listed below.' );
+		}
+		lines.push(
+			'',
+			'```json',
+			JSON.stringify( details?.length ? { ...data, regions: details } : data, null, 2 ),
+			'```',
+			''
+		);
 	} );
 
 	return lines.join( '\n' ).trimEnd();

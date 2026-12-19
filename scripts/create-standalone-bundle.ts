@@ -24,9 +24,8 @@
  * NOTE: The `cli:package:standalone` step mutates `apps/cli/node_modules`. If you need
  * a clean tree afterwards, run `npm ci` from the repo root to reset it.
  *
- * Native modules in cli/node_modules are built for the platform running this
- * script, so cross-platform bundles only get the right Node binary — CI must
- * build each platform's bundle on its own runner.
+ * Packages with prebuilt binaries per platform install the target's. Native
+ * modules built on install would be built for the platform running this script.
  *
  * Usage:
  *   node --experimental-strip-types scripts/create-standalone-bundle.ts
@@ -68,8 +67,8 @@ const outputDir = path.join( repoRoot, 'standalone-bundles' );
 const stagingDir = path.join( outputDir, `staging-${ platformArg }-${ archArg }` );
 const cliDistDir = path.join( repoRoot, 'apps', 'cli', 'dist', 'cli' );
 
-function run( cmd: string, cwd?: string ): void {
-	execSync( cmd, { cwd: cwd ?? repoRoot, stdio: 'inherit' } );
+function run( cmd: string, cwd?: string, env: NodeJS.ProcessEnv = {} ): void {
+	execSync( cmd, { cwd: cwd ?? repoRoot, stdio: 'inherit', env: { ...process.env, ...env } } );
 }
 
 function sha256( file: string ): string {
@@ -146,7 +145,11 @@ async function main(): Promise< void > {
 		recursive: true,
 		force: true,
 	} );
-	run( 'npm run cli:package:standalone' );
+	run( 'npm run cli:package:standalone', undefined, {
+		npm_config_os: platformArg,
+		npm_config_cpu: archArg,
+		...( platformArg === 'linux' && { npm_config_libc: 'glibc' } ),
+	} );
 
 	// Step 2: Assemble the bundle layout in a staging dir
 	console.log( '\n==> Step 2/4: Assembling bundle...' );

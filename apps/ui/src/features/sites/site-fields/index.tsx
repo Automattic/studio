@@ -25,12 +25,6 @@ import {
 	WP_ENVIRONMENT_TYPE_STAGING,
 } from '@studio/common/lib/wp-environment-type';
 import { SupportedPHPVersions } from '@studio/common/types/php-versions';
-import { __ } from '@wordpress/i18n';
-import { clsx } from 'clsx';
-import { WifiOffIcon } from 'lucide-react';
-import { useId, useState } from 'react';
-import { useCertificateTrust, useTrustCertificate } from '@/data/queries/use-certificate-trust';
-import { LearnHowLink } from '@/features/onboarding';
 import {
 	Button,
 	Field,
@@ -48,7 +42,17 @@ import {
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { __ } from '@wordpress/i18n';
+import { clsx } from 'clsx';
+import { useId } from 'react';
+import {
+	getCertificateTrustActionLabel,
+	getCertificateTrustHelp,
+	useCertificateTrust,
+	useTrustCertificate,
+} from '@/data/queries/use-certificate-trust';
+import { LearnHowLink } from '@/features/onboarding';
 import styles from './style.module.css';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { ComponentProps, ReactNode } from 'react';
@@ -192,9 +196,6 @@ export function getWpVersionOptions(
 	return options;
 }
 
-// macOS can't trust the certificate for the user, so the action reveals it.
-const isMacOS = /mac/i.test( navigator.platform );
-
 // Until the browser trusts Studio's certificate, how to trust it.
 export function CertificateTrustNotice() {
 	const { data: isTrusted } = useCertificateTrust();
@@ -204,48 +205,18 @@ export function CertificateTrustNotice() {
 	}
 	return (
 		<>
-			{ isMacOS
-				? __(
-						"Browsers will warn about HTTPS sites until you add WordPress Studio's certificate to Keychain Access and trust it."
-				  )
-				: __(
-						"Browsers will warn about HTTPS sites until you trust WordPress Studio's certificate."
-				  ) }{ ' ' }
-			<LearnHowLink docsLinksKey="docsSslInStudio" />
+			{ getCertificateTrustHelp() } <LearnHowLink docsLinksKey="docsSslInStudio" />
 			{ /* A span, not a div: it renders inside a paragraph. */ }
 			<span className={ styles.helpAction }>
 				<Button
 					type="button"
-					variant="outline"
 					disabled={ trustCertificate.isPending }
 					onClick={ () => trustCertificate.mutate() }
 				>
-					{ isMacOS ? __( 'Show certificate' ) : __( 'Trust certificate' ) }
+					{ getCertificateTrustActionLabel() }
 				</Button>
 			</span>
 		</>
-	);
-}
-
-/** Explains why a control is disabled in a hover tooltip, which a disabled control can't show itself. */
-function OfflineTooltip( { message, children }: { message: string; children: ReactNode } ) {
-	// Controlled by our own hover handlers: Base UI's hover detection doesn't
-	// fire over a disabled form control.
-	const [ open, setOpen ] = useState( false );
-	return (
-		<Tooltip open={ open }>
-			<TooltipTrigger
-				render={
-					<div onMouseEnter={ () => setOpen( true ) } onMouseLeave={ () => setOpen( false ) }>
-						<div style={ { pointerEvents: 'none' } }>{ children }</div>
-					</div>
-				}
-			/>
-			<TooltipContent className={ styles.offlineTooltip } align="start">
-				<WifiOffIcon />
-				{ message }
-			</TooltipContent>
-		</Tooltip>
 	);
 }
 
@@ -404,7 +375,12 @@ export function SiteSelect( {
 		</Select>
 	);
 	return disabled && disabledReason ? (
-		<OfflineTooltip message={ disabledReason }>{ select }</OfflineTooltip>
+		<Tooltip>
+			<TooltipTrigger render={ <div className={ styles.disabledSelectTrigger } tabIndex={ 0 } /> }>
+				{ select }
+			</TooltipTrigger>
+			<TooltipContent>{ disabledReason }</TooltipContent>
+		</Tooltip>
 	) : (
 		select
 	);

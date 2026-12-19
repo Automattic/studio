@@ -1,12 +1,19 @@
 import { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-instructions-length';
+import {
+	Field,
+	FieldContent,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+	Textarea,
+} from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
 	useAgentInstructions,
 	useSaveAgentInstructions,
 } from '@/data/queries/use-agent-instructions';
-import { LearnMoreLink } from '@/features/onboarding';
-import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, Textarea } from '@/lib/ui';
+import { SettingsHelpLink } from '../settings-help-link';
 import styles from './style.module.css';
 
 // Long enough that a typing burst lands as one write, short enough that the
@@ -78,14 +85,14 @@ export function InstructionsEditor() {
 		<Field>
 			<FieldContent>
 				<div className={ styles.instructionsHeader }>
-					<FieldLabel htmlFor={ id }>{ __( 'WordPress Studio instructions' ) }</FieldLabel>
+					<FieldLabel htmlFor={ id }>{ __( 'Instructions for new chats' ) }</FieldLabel>
 					<FieldDescription>
 						{ `${ content.length.toLocaleString() } / ${ GLOBAL_INSTRUCTIONS_MAX_LENGTH.toLocaleString() }` }
 					</FieldDescription>
 				</div>
 				<FieldDescription width="full">
 					{ __( 'Add your own guidance for WordPress Studio.' ) }{ ' ' }
-					<LearnMoreLink docsLinksKey="docsStudioCode" />
+					<SettingsHelpLink docsLinksKey="docsStudioCode" />
 				</FieldDescription>
 			</FieldContent>
 			<Textarea

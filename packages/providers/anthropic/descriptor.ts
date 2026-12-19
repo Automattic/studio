@@ -7,6 +7,8 @@ import type { AiModel, Provider } from '../types';
 export const ANTHROPIC_AI_MODELS = [
 	{ id: 'claude-sonnet-5-5', label: () => 'Sonnet 5.5' },
 	{ id: 'claude-opus-5-5', label: () => 'Opus 5.5' },
+	{ id: 'claude-fable-5-2', label: () => 'Fable 5.2' },
+	{ id: 'claude-haiku-5-5', label: () => 'Haiku 5.5' },
 ] as const satisfies readonly AiModel[];
 
 export const anthropicConnectInput = () =>
@@ -29,7 +31,8 @@ export const anthropicSetupTokenInput = () =>
 	z.object( {
 		token: z
 			.string()
-			.trim()
+			// A token copied from a terminal can wrap onto two lines, or pick up spaces.
+			.overwrite( ( value ) => value.replace( /\s+/g, '' ) )
 			.min( 1, __( 'Token is required' ) )
 			.startsWith(
 				SETUP_TOKEN_PREFIX,
@@ -37,7 +40,9 @@ export const anthropicSetupTokenInput = () =>
 			)
 			.meta( {
 				title: __( 'Claude subscription token' ),
-				description: __( 'Paste the token it prints. Usage counts against your Claude plan.' ),
+				description: __(
+					'The OAuth token is valid for one year. Usage counts toward your Claude subscription.'
+				),
 				examples: [ `${ SETUP_TOKEN_PREFIX }…` ],
 				writeOnly: true,
 			} ),
@@ -50,23 +55,13 @@ const mark =
 export const anthropicProvider: Provider< AnthropicConfig > = {
 	id: 'anthropic',
 	label: 'Anthropic',
-	description: () => __( 'Use an Anthropic API key or a Claude subscription token.' ),
+	description: () => __( 'Use a Claude token or an API key.' ),
 	learnMoreUrl: 'https://platform.claude.com/docs/en/get-api-key',
 	icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">${ mark }</svg>`,
 	logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 40 40"><rect x="-8" y="-8" width="40" height="40" fill="#D97757"/><g fill="#FAF9F5">${ mark }</g></svg>`,
 	account: {
 		configSchema: anthropicConfigSchema,
 		methods: [
-			{
-				id: 'api-key',
-				label: () => __( 'API key' ),
-				kind: 'form',
-				input: anthropicConnectInput,
-				instructions: () =>
-					__(
-						'Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.'
-					),
-			},
 			{
 				id: 'setup-token',
 				label: () => __( 'Claude subscription' ),
@@ -82,21 +77,37 @@ export const anthropicProvider: Provider< AnthropicConfig > = {
 						'   ```sh',
 						'   claude setup-token',
 						'   ```',
+						'',
+						__( '[Learn more](https://wordpress.studio/docs/providers/#anthropic)' ),
 					].join( '\n' ),
 			},
+			{
+				id: 'api-key',
+				label: () => __( 'API key' ),
+				kind: 'form',
+				input: anthropicConnectInput,
+				instructions: () =>
+					__(
+						'Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.'
+					),
+			},
 		],
-		describe: ( config ) =>
-			config.method === 'api-key'
-				? { method: config.method, summary: previewApiKey( config.apiKey ) }
+		describe: ( config ) => {
+			const { models } = config;
+			return config.method === 'api-key'
+				? { method: config.method, summary: previewApiKey( config.apiKey ), models }
 				: {
 						method: config.method,
 						summary: previewApiKey( config.token ),
 						note: __( 'Using Claude plan' ),
+						models,
 						links: [ { label: __( 'Manage usage' ), url: 'https://claude.ai/settings/usage' } ],
-				  },
+				  };
+		},
 	},
 	ai: {
 		models: ANTHROPIC_AI_MODELS,
 		defaultModel: 'claude-sonnet-5-5',
+		catalog: { prefixes: [ 'claude-' ] },
 	},
 };

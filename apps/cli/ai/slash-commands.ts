@@ -20,6 +20,8 @@ import {
 	fetchStudioAssistantTopUpPricing,
 	formatTopUpOptionCreditsLabel,
 } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
+import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import {
 	AI_PROVIDER_IDS,
 	findAiModel,
@@ -40,6 +42,12 @@ import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/crea
 import { runCommand as runUpdatePreviewCommand } from 'cli/commands/preview/update';
 import { runCommand as runPushCommand } from 'cli/commands/push';
 import { openBrowser } from 'cli/lib/browser';
+import {
+	readTerminalNotificationsSetting,
+	saveTerminalNotificationsSetting,
+	terminalShowsNotifications,
+	type TerminalNotificationsSetting,
+} from 'cli/lib/notify';
 import { getAppLocale } from 'cli/lib/i18n';
 import { isProviderConnected } from 'cli/lib/providers';
 import { getSnapshotLink, getSnapshotsFromConfig, isSnapshotExpired } from 'cli/lib/snapshots';
@@ -58,10 +66,13 @@ export interface SlashCommandContext {
 	connect( provider: ProviderId, options?: { force?: boolean } ): Promise< void >;
 	maybeAutoSwitchProvider(): Promise< void >;
 	persistSessionContext(): Promise< void >;
+	getSessionId(): Promise< string >;
 	// The thinking level this chat picked for the current model; undefined for the default.
 	readThinking(): Promise< ThinkingLevel | undefined >;
 	persistThinking( thinking: ThinkingSetting ): Promise< void >;
 	clearSession(): Promise< void >;
+	branchChat(): Promise< void >;
+	replyToMessage( query: string ): Promise< void >;
 }
 
 type SlashCommandHandler = (
@@ -173,7 +184,52 @@ async function pickProvider< Id extends ProviderId >(
 	return ids.find( ( id ) => getProvider( id ).label === selected );
 }
 
+// askUser() returns the chosen label, so each label must be unique.
+function getPublishSiteOptions< T extends { id: number; name: string; url: string } >(
+	sites: T[]
+): Array< { label: string; description: string; site: T } > {
+	const countBy = ( values: string[] ) => {
+		const counts = new Map< string, number >();
+		for ( const value of values ) {
+			counts.set( value, ( counts.get( value ) ?? 0 ) + 1 );
+		}
+		return counts;
+	};
+	const nameCounts = countBy( sites.map( ( s ) => s.name ) );
+	const withUrl = sites.map( ( s ) =>
+		( nameCounts.get( s.name ) ?? 0 ) > 1 ? `${ s.name } (${ s.url })` : s.name
+	);
+	const labelCounts = countBy( withUrl );
+	return sites.map( ( s, i ) => ( {
+		label:
+			( labelCounts.get( withUrl[ i ] ) ?? 0 ) > 1 ? `${ withUrl[ i ] } #${ s.id }` : withUrl[ i ],
+		description: s.url,
+		site: s,
+	} ) );
+}
+
 export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
+	{ name: 'queue', description: __( 'Queue a message or manage queued work' ) },
+	{
+		name: 'auto',
+		description: __( 'Switch between Ask and Auto for actions that delete or replace your work' ),
+		handler: async ( _prompt, ctx ) => {
+			const sessionId = await ctx.getSessionId();
+			const on = ! ( await readAgentAutoMode( sessionId ) );
+			await updateSessionMetadata( sessionId, { skipConfirmations: on } );
+			ctx.ui.setAutoMode( on );
+			ctx.ui.showInfo(
+				on
+					? __(
+							'Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.'
+					  )
+					: __(
+							'Ask is on for this chat. Studio Code asks before it deletes or replaces work you didn’t ask it to.'
+					  )
+			);
+			return 'continue';
+		},
+	},
 	{
 		name: 'browser',
 		description: __( 'Open the active site in the browser' ),
@@ -276,7 +332,12 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 		argument: '[provider]',
 		description: __( 'Connect a provider' ),
 		handler: async ( prompt, ctx ) => {
-			const provider = await pickProvider( ctx, prompt, PROVIDER_IDS, __( 'Connect a provider' ) );
+			const provider = await pickProvider(
+				ctx,
+				prompt,
+				PROVIDER_IDS.filter( ( id ) => getProvider( id ).account ),
+				__( 'Connect a provider' )
+			);
 			if ( ! provider ) {
 				return 'continue';
 			}
@@ -332,7 +393,7 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 				return 'continue';
 			}
 			// Disconnecting WordPress.com is signing out of Studio.
-			if ( getProvider( provider ).account.methods[ 0 ].kind === 'redirect' ) {
+			if ( getProvider( provider ).account?.methods[ 0 ].kind === 'redirect' ) {
 				ctx.ui.stop();
 				await runLogoutCommand();
 				ctx.ui.start();
@@ -403,6 +464,28 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 			return 'continue';
 		},
 	},
+	{
+		name: 'branch',
+		description: __( 'Branch in new chat' ),
+		handler: async ( _prompt, ctx ) => {
+			try {
+				await ctx.branchChat();
+			} catch ( error ) {
+				ctx.ui.showError( error instanceof Error ? error.message : String( error ) );
+			}
+			return 'continue';
+		},
+	},
+	{
+		name: 'reply',
+		description: __( 'Reply to an earlier message' ),
+		argument: '[search text]',
+		handler: async ( prompt, ctx ) => {
+			await ctx.replyToMessage( prompt.replace( /^\/reply\b/, '' ).trim() );
+			return 'continue';
+		},
+	},
+
 	{
 		name: 'model',
 		description: __( 'Switch the AI model' ),
@@ -540,6 +623,83 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 						/* translators: %s: a thinking level, such as Medium */
 						__( 'Thinking: %s' ),
 						options[ level ].label
+					)
+				);
+			}
+			return 'continue';
+		},
+	},
+	{
+		name: 'notifications',
+		description: __(
+			'Choose when the terminal notifies you that Studio Code is done or needs you'
+		),
+		argument: '[on|off|auto]',
+		handler: async ( prompt, ctx ) => {
+			const current = await readTerminalNotificationsSetting();
+			const labels: Record< TerminalNotificationsSetting, string > = {
+				auto: __( 'Auto' ),
+				on: __( 'On' ),
+				off: __( 'Off' ),
+			};
+			const descriptions: Record< TerminalNotificationsSetting, string > = {
+				auto: __( 'Notify in terminals known to show notifications' ),
+				on: __( 'Always notify' ),
+				off: __( 'Never notify' ),
+			};
+			const settings = Object.keys( labels ) as TerminalNotificationsSetting[];
+			const named = prompt.trim().split( /\s+/ )[ 1 ]?.toLowerCase();
+			let setting = named ? settings.find( ( id ) => id === named ) : undefined;
+			if ( named && ! setting ) {
+				ctx.ui.showError(
+					sprintf(
+						/* translators: 1: what the user typed, 2: a list of choices */
+						__( 'Unknown choice %1$s. Choose one of: %2$s.' ),
+						named,
+						settings.join( ', ' )
+					)
+				);
+				return 'continue';
+			}
+			if ( ! setting ) {
+				const labelToSetting = new Map< string, TerminalNotificationsSetting >();
+				const answer = await ctx.ui.askUser( [
+					{
+						question: __( 'When should the terminal notify you?' ),
+						options: settings.map( ( id ) => {
+							const label =
+								id === current
+									? sprintf(
+											/* translators: %s: a notification setting, such as Auto */
+											__( '%s (current)' ),
+											labels[ id ]
+									  )
+									: labels[ id ];
+							labelToSetting.set( label, id );
+							return { label, description: descriptions[ id ] };
+						} ),
+					},
+				] );
+				setting = labelToSetting.get( Object.values( answer )[ 0 ] as string );
+			}
+			if ( ! setting ) {
+				return 'continue';
+			}
+			if ( setting !== current ) {
+				await saveTerminalNotificationsSetting( setting );
+			}
+			if ( setting === 'auto' ) {
+				ctx.ui.showInfo(
+					terminalShowsNotifications()
+						? __( 'Notifications: Auto. This terminal shows them, so they are on.' )
+						: __( 'Notifications: Auto. This terminal may not show them, so they are off.' )
+				);
+			} else {
+				ctx.ui.showInfo(
+					sprintf(
+						/* translators: %s: a notification setting, such as On */
+						__( 'Notifications: %s' ),
+						labels[ setting ]
 					)
 				);
 			}
@@ -692,21 +852,36 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 				}
 
 				// Let the user pick which site to publish to.
-				const siteOptions = syncable.map( ( s ) => ( {
-					label: s.name,
-					description: s.url,
-				} ) );
+				const siteOptions = getPublishSiteOptions( syncable );
 				ctx.ui.setBusy( false );
 				const answer = await ctx.ui.askUser( [
 					{
 						question: __( 'Select a WordPress.com site to publish to' ),
-						options: siteOptions,
+						options: siteOptions.map( ( { label, description } ) => ( { label, description } ) ),
 					},
 				] );
-				const selectedName = Object.values( answer )[ 0 ] as string;
-				const remoteSite = syncable.find( ( s ) => s.name === selectedName );
+				const selectedLabel = Object.values( answer )[ 0 ] as string;
+				const remoteSite = siteOptions.find( ( option ) => option.label === selectedLabel )?.site;
 				if ( ! remoteSite ) {
 					ctx.ui.showInfo( __( 'No site selected.' ) );
+					return 'continue';
+				}
+
+				const publishLabel = __( 'Publish' );
+				const confirmation = await ctx.ui.askUser( [
+					{
+						question: sprintf(
+							__( 'Publish to %s? This replaces the content of that site.' ),
+							remoteSite.url
+						),
+						options: [
+							{ label: publishLabel, description: remoteSite.url },
+							{ label: __( 'Cancel' ), description: '' },
+						],
+					},
+				] );
+				if ( Object.values( confirmation )[ 0 ] !== publishLabel ) {
+					ctx.ui.showInfo( __( 'Publish canceled.' ) );
 					return 'continue';
 				}
 

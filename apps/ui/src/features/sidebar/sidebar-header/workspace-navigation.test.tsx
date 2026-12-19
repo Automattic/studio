@@ -15,6 +15,10 @@ const sessions = [
 		summary: makeSession( { id: 'first', title: 'First chat', ownerSiteId: 'one' } ),
 		entries: [],
 	},
+	{
+		summary: makeSession( { id: 'second', title: 'Second chat', ownerSiteId: 'two' } ),
+		entries: [],
+	},
 ];
 
 async function setup() {
@@ -53,6 +57,26 @@ describe( 'workspace navigation', () => {
 		expect( forward() ).toHaveAttribute( 'aria-disabled', 'true' );
 	} );
 
+	it( 'preserves the unfolded site across chat links and both history arrows', async () => {
+		const { history } = await setup();
+		const first = screen.getByRole( 'button', { name: 'First site' } );
+		const second = screen.getByRole( 'button', { name: 'Second site' } );
+		const expectFirstOpen = () => {
+			expect( first ).toHaveAttribute( 'aria-expanded', 'true' );
+			expect( second ).toHaveAttribute( 'aria-expanded', 'false' );
+		};
+		expectFirstOpen();
+		await visit( history, '/sessions/second' );
+		await waitFor( () => expect( second ).toHaveAttribute( 'aria-current', 'page' ) );
+		expectFirstOpen();
+		fireEvent.click( back() );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one' ) );
+		expectFirstOpen();
+		fireEvent.click( forward() );
+		await waitFor( () => expect( second ).toHaveAttribute( 'aria-current', 'page' ) );
+		expectFirstOpen();
+	} );
+
 	it( 'returns to chats and skips dismissed dialogs and repeated locations', async () => {
 		const { history } = await setup();
 		await visit( history, '/sessions/first' );
@@ -61,8 +85,8 @@ describe( 'workspace navigation', () => {
 		fireEvent.click( within( settings ).getByRole( 'button', { name: 'Close settings' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add site' } ) );
-		const addSite = await screen.findByRole( 'dialog', { name: 'Add site' } );
-		fireEvent.click( within( addSite ).getByRole( 'button', { name: 'Close Add site' } ) );
+		const addSite = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+		fireEvent.click( within( addSite ).getByRole( 'button', { name: 'Close Add a WordPress' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		await visit( history, '/sites/two' );
 		fireEvent.click( back() );
@@ -108,7 +132,9 @@ describe( 'workspace navigation', () => {
 		const { history } = await setup();
 		await visit( history, '/sites/two' );
 		const sidebar = back().closest( 'aside' )!;
-		fireEvent.click( within( sidebar ).getByRole( 'button', { name: 'Hide sidebar' } ) );
+		fireEvent.click(
+			within( screen.getByRole( 'main' ) ).getByRole( 'button', { name: 'Hide sidebar' } )
+		);
 		expect(
 			screen.queryByRole( 'group', { name: 'Workspace navigation' } )
 		).not.toBeInTheDocument();

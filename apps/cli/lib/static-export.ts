@@ -36,7 +36,7 @@ export async function exportStaticSite( {
 	destinationUrl,
 	overwrite = false,
 	onProgress,
-}: StaticExportOptions ): Promise< void > {
+}: StaticExportOptions ): Promise< { skippedUrls: string[] } > {
 	if ( isSameOrInside( outputDir, site.path ) || isSameOrInside( site.path, outputDir ) ) {
 		throw new LoggerError(
 			__( 'The output directory cannot be inside the site folder or contain it.' ),
@@ -74,6 +74,8 @@ export async function exportStaticSite( {
 		await using command = await runWpCliCommand( site, [
 			'--no-color',
 			`--require=${ path.basename( stagingDir ) }/static-export.php`,
+			// A copy the site has installed itself would redeclare the bundled one's functions.
+			'--skip-plugins=simply-static',
 			'studio-static-export',
 		] );
 
@@ -95,6 +97,13 @@ export async function exportStaticSite( {
 		await fs.promises.rm( outputDir, { recursive: true, force: true } );
 		await fs.promises.mkdir( path.dirname( outputDir ), { recursive: true } );
 		await fs.promises.cp( path.join( stagingDir, 'output' ), outputDir, { recursive: true } );
+
+		// URLs of the pages and files the driver could not export.
+		const skippedUrls: string[] = await fs.promises
+			.readFile( path.join( stagingDir, 'skipped.json' ), 'utf8' )
+			.then( JSON.parse )
+			.catch( () => [] );
+		return { skippedUrls };
 	} finally {
 		forgetStaging();
 		await removeStaging();

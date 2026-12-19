@@ -365,15 +365,15 @@ async function getAppMenu( mainWindow: BrowserWindow | null ) {
 					},
 				},
 				{
-					label: __( "What's New" ),
-					click: async () => {
+					label: __( 'What’s New' ),
+					click: () => {
 						void sendIpcEventToRenderer( 'show-whats-new' );
 					},
 				},
 				{
-					label: __( 'Getting Started' ),
+					label: __( 'Take a tour' ),
 					click: async () => {
-						void sendIpcEventToRenderer( 'show-getting-started' );
+						void sendIpcEventToRenderer( 'replay-tour' );
 					},
 				},
 				{ type: 'separator' },

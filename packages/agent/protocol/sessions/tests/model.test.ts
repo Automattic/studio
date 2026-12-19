@@ -2,6 +2,7 @@ import { PROVIDER_IDS } from '@studio/providers';
 import { describe, expect, it } from 'vitest';
 import {
 	getEffectiveSessionProvider,
+	resolveSessionModelForProvider,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
@@ -32,6 +33,28 @@ describe( 'getEffectiveSessionProvider', () => {
 			getEffectiveSessionProvider( [], settings( 'openai', [ 'wpcom', 'anthropic' ] ) )
 		).toBe( 'wpcom' );
 		expect( getEffectiveSessionProvider( [], settings( 'anthropic', [] ) ) ).toBe( 'wpcom' );
+	} );
+} );
+
+describe( 'resolveSessionModelForProvider', () => {
+	const onFast = [ { type: 'model_change', modelId: 'fast' } as SessionEntry ];
+
+	it( 'keeps the recorded model while the account offers it', () => {
+		expect( resolveSessionModelForProvider( onFast, 'wpcom' ) ).toBe( 'fast' );
+		expect(
+			resolveSessionModelForProvider( onFast, 'wpcom', {
+				account: { connected: true, models: [ { id: 'fast' }, { id: 'strong' } ] },
+			} )
+		).toBe( 'fast' );
+	} );
+
+	it( 'moves a chat off a model the account turned off', () => {
+		expect(
+			resolveSessionModelForProvider( onFast, 'wpcom', {
+				canUsePaidModels: true,
+				account: { connected: true, models: [ { id: 'balanced' }, { id: 'strong' } ] },
+			} )
+		).toBe( 'balanced' );
 	} );
 } );
 

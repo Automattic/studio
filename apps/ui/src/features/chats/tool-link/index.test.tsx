@@ -71,7 +71,7 @@ it.each( [ 'browser', 'desktop' ] )(
 			)
 		);
 		expect( history.location.pathname ).toBe( '/sessions/chat' );
-		expect( screen.getByRole( 'button', { name: 'Stop First' } ) ).toBeEnabled();
+		expect( screen.getByRole( 'button', { name: 'Actions for First' } ) ).toBeEnabled();
 		expect( link ).toBeEnabled();
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	}
@@ -83,7 +83,7 @@ it( 'reports a failed start and lets the tool link retry without opening a tab',
 	await screen.findByRole( 'button', { name: 'Site menu' } );
 	const link = await screen.findByRole( 'button', { name: 'Open Design System' } );
 	fireEvent.click( link );
-	expect( ( await screen.findAllByText( 'Port is unavailable' ) )[ 0 ] ).toBeVisible();
+	expect( ( await screen.findAllByText( 'Port is unavailable.' ) )[ 0 ] ).toBeVisible();
 	expect( screen.queryByRole( 'tab', { name: 'Design System' } ) ).not.toBeInTheDocument();
 	expect( history.location.pathname ).toBe( '/sessions/chat' );
 	await waitFor( () => expect( link ).toBeEnabled() );

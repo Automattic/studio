@@ -1,8 +1,8 @@
+import { ActionList, NotificationDot } from '@studio/ds';
+import { ChevronRightIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { getSnapshotHostname } from '@/data/snapshot-url';
-import { ChevronRightIcon } from '@/lib/icons';
-import { NotificationDot } from '@/lib/ui';
 import { DestinationRow } from './destination-row';
 import { isNewDestination } from './new-destination';
 import { ProviderLogo } from './provider-logo';
@@ -78,7 +78,7 @@ export function DestinationChooser( {
 				trailing={
 					<>
 						{ live && <span className={ styles.chooserLive }>{ __( 'Live' ) }</span> }
-						<ChevronRightIcon data-navigation-chevron />
+						<ChevronRightIcon />
 					</>
 				}
 			/>
@@ -86,12 +86,16 @@ export function DestinationChooser( {
 	};
 	return (
 		<>
-			<div className={ styles.publishRows } data-slot="share-destinations">
+			<ActionList.Root
+				aria-label={ __( 'Publish destinations' ) }
+				className={ styles.publishRows }
+				data-slot="share-destinations"
+			>
 				{ sites.map( renderTarget ) }
 				{ sites.length > 0 && previews.length > 0 && <hr className={ styles.chooserDivider } /> }
 				{ previews.map( renderTarget ) }
 				{ actionRows }
-			</div>
+			</ActionList.Root>
 			{ feedback }
 		</>
 	);

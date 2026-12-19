@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -41,6 +41,19 @@ it( 'creates an empty config on a fresh install', async () => {
 	expect( readFile() ).toMatchObject( { version: CONFIG_VERSION } );
 } );
 
+it.skipIf( process.platform === 'win32' )(
+	'keeps the config readable by the user alone',
+	async () => {
+		writeConfig( {} );
+
+		await updateConfig( ( config ) => {
+			config.sites.push( site );
+		} );
+
+		expect( statSync( getConfigPath() ).mode & 0o777 ).toBe( 0o600 );
+	}
+);
+
 it( 'writes back only the sections an update changed', async () => {
 	writeConfig( { sites: [ site ], preferences: { colorScheme: 42 }, future: { kept: true } } );
 
@@ -54,6 +67,25 @@ it( 'writes back only the sections an update changed', async () => {
 		preferences: { colorScheme: 42 },
 		future: { kept: true },
 	} );
+} );
+
+it( 'keeps each read isolated from callers and in step with the file', async () => {
+	writeConfig( { sites: [ site ] } );
+
+	const first = await readConfig();
+	first.sites[ 0 ].name = 'Changed in memory';
+	first.sites.push( { ...site, id: 'site-2' } );
+
+	expect( ( await readConfig() ).sites ).toEqual( [ { ...site, status: 'ready' } ] );
+	expect( readConfigSync().sites ).toEqual( [ { ...site, status: 'ready' } ] );
+
+	writeConfig( { sites: [ { ...site, name: 'Changed on disk' } ] } );
+	expect( ( await readConfig() ).sites[ 0 ].name ).toBe( 'Changed on disk' );
+
+	await updateConfig( ( { sites } ) => {
+		sites[ 0 ].name = 'Updated';
+	} );
+	expect( ( await readConfig() ).sites[ 0 ].name ).toBe( 'Updated' );
 } );
 
 it( 'reads a broken section as empty without losing the others', async () => {

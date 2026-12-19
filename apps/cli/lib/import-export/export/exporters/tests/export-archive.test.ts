@@ -53,9 +53,9 @@ describe( 'export archive completion', () => {
 			includes: { wpContent: true, database: false },
 			phpVersion: '8.3',
 		} as ExportOptions );
-		vi.mocked( runWpCliCommand ).mockImplementation( async () => ( {
+		vi.mocked( runWpCliCommand ).mockImplementation( async ( _site, args ) => ( {
 			response: new WpCliResponse(
-				Readable.from( [ '[]' ] ),
+				Readable.from( [ args[ 0 ] === 'eval' ? '{"plugins":[],"themes":[]}' : '[]' ] ),
 				Readable.from( [] ),
 				Promise.resolve( 0 )
 			),

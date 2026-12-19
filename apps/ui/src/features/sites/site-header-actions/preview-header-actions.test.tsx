@@ -123,7 +123,7 @@ it( 'keeps icon-only annotation available with publishing feedback', async () =>
 	expect( annotation ).toHaveAttribute( 'aria-pressed', 'true' );
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toHaveAttribute(
 		'data-variant',
-		'accent'
+		'neutral'
 	);
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toBeEnabled();
 	expect( annotation ).toHaveTextContent( /^$/ );
@@ -131,7 +131,7 @@ it( 'keeps icon-only annotation available with publishing feedback', async () =>
 	expect( annotation ).toHaveAttribute( 'aria-pressed', 'false' );
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toHaveAttribute(
 		'data-variant',
-		'accent'
+		'neutral'
 	);
 	act( () => {
 		applySyncActivity( 'annotate-site', { kind: 'pending', direction: 'preview' } );
@@ -156,7 +156,7 @@ it( 'keeps icon-only annotation available with publishing feedback', async () =>
 	expect( headerButtons( 'Send 1 annotation' ) ).toHaveLength( 0 );
 } );
 
-it( 'marks saved annotations with a dot while keeping Share accented', async () => {
+it( 'marks saved annotations with a dot while keeping Publish primary', async () => {
 	const siteId = 'header-batch-site';
 	const { user } = await renderHeader( siteId, createFakeConnector(), 1000, true, vi.fn() );
 	readyGuest();
@@ -173,7 +173,7 @@ it( 'marks saved annotations with a dot while keeping Share accented', async () 
 	expect( annotate.querySelector( '[data-slot="notification-dot"]' ) ).toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toHaveAttribute(
 		'data-variant',
-		'accent'
+		'neutral'
 	);
 	expect( annotate ).toHaveAccessibleDescription( '1 annotation ready to send' );
 	expect( screen.queryByRole( 'button', { name: 'Send 1 annotation' } ) ).not.toBeInTheDocument();
@@ -244,13 +244,27 @@ it( 'keeps the device toolbar available in browser options as the row compacts',
 	await resize( 320 );
 	expect( screen.getByRole( 'button', { name: 'Browser options' } ) ).toHaveFocus();
 	await user.keyboard( '{ArrowDown}' );
-	await waitFor( () =>
-		expect( screen.getByRole( 'menuitem', { name: 'Hide device toolbar' } ) ).toHaveFocus()
+	expect( screen.getByRole( 'menuitem', { name: 'Show admin bar' } ) ).toHaveAttribute(
+		'aria-disabled',
+		'true'
 	);
-	await user.keyboard( '{ArrowDown}' );
 	await waitFor( () =>
 		expect( screen.getByRole( 'menuitem', { name: 'Annotate' } ) ).toHaveFocus()
 	);
+	await user.keyboard( '{ArrowDown}{ArrowDown}{ArrowDown}' );
+	await waitFor( () =>
+		expect(
+			screen.getByRole( 'menuitemcheckbox', { name: 'Pin Admin bar to toolbar' } )
+		).toHaveFocus()
+	);
+	await user.keyboard( '{ArrowDown}' );
+	expect( screen.getByRole( 'menuitem', { name: 'Hide device toolbar' } ) ).toHaveFocus();
+	await user.keyboard( '{ArrowDown}' );
+	expect(
+		screen.getByRole( 'menuitemcheckbox', { name: 'Pin Device toolbar to toolbar' } )
+	).toHaveFocus();
+	await user.keyboard( '{ArrowDown}' );
+	expect( screen.getByRole( 'menuitem', { name: 'Developer tools' } ) ).toHaveFocus();
 	await user.keyboard( '{Escape}' );
 	expect( screen.getByRole( 'button', { name: 'Browser options' } ) ).toHaveFocus();
 	expect(
@@ -275,7 +289,7 @@ it( 'moves Annotate into browser options when its container narrows', async () =
 	expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBeVisible();
 } );
 
-it( 'keeps the annotation shortcut and menu action working in a narrow container', async () => {
+it( 'shows active Annotate and its exit in a narrow container', async () => {
 	const { resize, user } = await renderHeader(
 		'compact-annotation-shortcut',
 		createFakeConnector(),
@@ -292,8 +306,15 @@ it( 'keeps the annotation shortcut and menu action working in a narrow container
 		metaKey: isApple,
 		ctrlKey: ! isApple,
 	} );
-	await user.click( screen.getByRole( 'button', { name: 'Browser options' } ) );
-	await user.click( await screen.findByRole( 'menuitem', { name: 'Stop annotating' } ) );
+	const annotate = screen.getByRole( 'button', { name: 'Annotate' } );
+	expect( annotate ).toHaveAttribute( 'aria-pressed', 'true' );
+	annotate.focus();
+	await resize( 600 );
+	await resize( 390, 1000 );
+	expect( annotate ).toHaveFocus();
+	await user.click( annotate );
+	expect( screen.queryByRole( 'button', { name: 'Annotate' } ) ).not.toBeInTheDocument();
+	expect( screen.getByRole( 'button', { name: 'Browser options' } ) ).toHaveFocus();
 	expect( screen.getByRole( 'button', { name: 'Annotate', hidden: true } ) ).toHaveAttribute(
 		'aria-pressed',
 		'false'
@@ -305,7 +326,9 @@ it( 'keeps site actions in the main header without mobile browser overflow', asy
 	const browser = screen.getByRole( 'toolbar', { name: 'Preview browser controls' } );
 	const mainHeader = document.querySelector( '[data-site-header]' )!;
 	const annotate = screen.getByRole( 'button', { name: 'Annotate' } );
-	expect( screen.queryByRole( 'button', { name: 'Stop site' } ) ).not.toBeInTheDocument();
+	expect( document.querySelector( '[data-site-header-actions]' ) ).toContainElement(
+		screen.getByRole( 'button', { name: 'Stop site' } )
+	);
 	expect( screen.queryByRole( 'button', { name: 'Share' } ) ).not.toBeInTheDocument();
 	const publish = screen.getByRole( 'button', { name: /^Publish…$/ } );
 	expect( browser ).toContainElement( screen.getByRole( 'textbox', { name: 'Address' } ) );
@@ -317,7 +340,9 @@ it( 'keeps site actions in the main header without mobile browser overflow', asy
 	expect(
 		screen.queryByRole( 'button', { name: 'More preview actions' } )
 	).not.toBeInTheDocument();
-	expect( screen.queryByRole( 'button', { name: 'Stop site' } ) ).not.toBeInTheDocument();
+	expect( document.querySelector( '[data-site-header-actions]' ) ).toContainElement(
+		screen.getByRole( 'button', { name: 'Stop site' } )
+	);
 	for ( const name of [ 'Back', 'Reload', 'Browser options' ] )
 		expect( within( browser ).getByRole( 'button', { name } ) ).toBeVisible();
 	expect( screen.queryByRole( 'button', { name: 'Responsive mode' } ) ).not.toBeInTheDocument();
@@ -397,4 +422,146 @@ it( 'waits for a measurable container before compacting browser controls', async
 	expect( screen.queryByRole( 'button', { name: 'Annotate' } ) ).not.toBeInTheDocument();
 	await resize( 600 );
 	expect( screen.getByRole( 'button', { name: 'Annotate' } ) ).toBeVisible();
+} );
+
+it( 'applies toolbar pins live in both menus and keeps the commands available', async () => {
+	const connector = createFakeConnector();
+	const { user, resize } = await renderHeader( 'customize-toolbar', connector );
+	readyGuest();
+	const options = screen.getByRole( 'button', { name: 'Browser options' } );
+	const toolbarOrder = () =>
+		Array.from( document.querySelectorAll( '[data-toolbar-shortcut]:not([hidden])' ), ( element ) =>
+			element.getAttribute( 'data-toolbar-shortcut' )
+		);
+
+	fireEvent.contextMenu( options, { clientX: 700, clientY: 32 } );
+	const menu = await screen.findByRole( 'menu', { name: 'Customize toolbar' } );
+	const panel = within( menu );
+	const checkbox = ( name: string ) => panel.getByRole( 'menuitemcheckbox', { name } );
+	const rowOrder = () =>
+		panel.getAllByRole( 'menuitemcheckbox' ).map( ( item ) => item.textContent );
+	const initialRows = rowOrder();
+	expect( checkbox( 'Annotate' ) ).toHaveAttribute( 'aria-checked', 'true' );
+	await user.click( checkbox( 'Device toolbar' ) );
+	expect( checkbox( 'Device toolbar' ) ).toHaveAttribute( 'aria-checked', 'true' );
+	expect( menu ).toBeVisible();
+	expect( rowOrder() ).toEqual( initialRows );
+	expect( toolbarOrder() ).toEqual( [ 'annotate', 'device-toolbar' ] );
+	expect( screen.queryByRole( 'toolbar', { name: 'Responsive preview' } ) ).not.toBeInTheDocument();
+
+	await resize( 390 );
+	const deviceOption = checkbox( 'Device toolbar' );
+	deviceOption.focus();
+	await user.keyboard( '{Alt>}{ArrowUp}{/Alt}' );
+	expect( deviceOption ).toHaveFocus();
+	expect( panel.getByRole( 'status' ) ).toHaveTextContent(
+		'Device toolbar moved to position 1 of 2.'
+	);
+	expect( rowOrder() ).toEqual( [ 'Device toolbar', 'Admin bar', 'Annotate', 'Developer tools' ] );
+	await user.keyboard( '{Alt>}{ArrowDown}{/Alt}' );
+	expect( rowOrder() ).toEqual( initialRows );
+	checkbox( 'Annotate' ).focus();
+	await user.keyboard( ' ' );
+	expect( checkbox( 'Annotate' ) ).toHaveAttribute( 'aria-checked', 'false' );
+	expect( menu ).toBeVisible();
+	expect( rowOrder() ).toEqual( initialRows );
+	await user.keyboard( '{Escape}' );
+
+	await waitFor( () =>
+		expect( connector.state.preferences.previewToolbar ).toEqual( [ 'device-toolbar' ] )
+	);
+	await resize( 1000 );
+	expect( screen.queryByRole( 'button', { name: 'Annotate' } ) ).not.toBeInTheDocument();
+	const deviceButton = screen.getByRole( 'button', { name: 'Device toolbar' } );
+	expect( deviceButton ).toHaveAttribute( 'aria-pressed', 'false' );
+	await user.click( deviceButton );
+	expect( deviceButton ).toHaveAttribute( 'aria-pressed', 'true' );
+	await user.click( deviceButton );
+	options.focus();
+	await user.keyboard( '{ArrowDown}' );
+	expect( screen.getByRole( 'menuitem', { name: 'Annotate' } ) ).toBeVisible();
+	expect( screen.getByRole( 'menuitem', { name: 'Show device toolbar' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'menuitem', { name: 'Customize toolbar' } ) ).not.toBeInTheDocument();
+	const pinAdminBar = screen.getByRole( 'menuitemcheckbox', { name: 'Pin Admin bar to toolbar' } );
+	await user.click( pinAdminBar );
+	expect( pinAdminBar ).toBeChecked();
+	expect( toolbarOrder() ).toEqual( [ 'device-toolbar', 'admin-bar' ] );
+	expect( screen.getByRole( 'menuitem', { name: 'Show admin bar' } ) ).toBeVisible();
+	pinAdminBar.focus();
+	await user.keyboard( ' ' );
+	expect( pinAdminBar ).not.toBeChecked();
+	expect( toolbarOrder() ).toEqual( [ 'device-toolbar' ] );
+	await user.keyboard( '{Escape}' );
+	await waitFor( () =>
+		expect( screen.getByRole( 'button', { name: 'Annotate', hidden: true } ) ).toBeEnabled()
+	);
+	const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
+	fireEvent.keyDown( document, {
+		key: '.',
+		code: 'Period',
+		shiftKey: true,
+		metaKey: isApple,
+		ctrlKey: ! isApple,
+	} );
+	const activeAnnotate = screen.getByRole( 'button', { name: 'Annotate' } );
+	expect( activeAnnotate ).toHaveAttribute( 'aria-pressed', 'true' );
+	await user.click( activeAnnotate );
+	expect( screen.queryByRole( 'button', { name: 'Annotate' } ) ).not.toBeInTheDocument();
+	expect( connector.state.preferences.previewToolbar ).toEqual( [ 'device-toolbar' ] );
+
+	options.focus();
+	await user.keyboard( '{Shift>}{F10}{/Shift}' );
+	expect( await screen.findByRole( 'menu', { name: 'Customize toolbar' } ) ).toBeVisible();
+} );
+
+it( 'reorders and saves browser shortcuts by dragging them directly in the toolbar', async () => {
+	const connector = createFakeConnector( {
+		preferences: { previewToolbar: [ 'annotate', 'admin-bar', 'device-toolbar' ] },
+	} );
+	const { user } = await renderHeader( 'drag-browser-toolbar', connector );
+	const toolbar = within( screen.getByRole( 'toolbar', { name: 'Preview browser controls' } ) );
+	const device = toolbar.getByRole( 'button', { name: 'Device toolbar' } );
+	const annotate = toolbar.getByRole( 'button', { name: 'Annotate' } );
+	const adminBar = toolbar.getByRole( 'button', { name: 'Admin bar' } );
+	const slots = [ annotate, adminBar, device ].map( ( item ) =>
+		item.closest( '[data-toolbar-shortcut]' )
+	);
+	vi.mocked( HTMLElement.prototype.getBoundingClientRect ).mockImplementation( function (
+		this: HTMLElement
+	) {
+		return DOMRect.fromRect( { x: 35 * slots.indexOf( this ), width: 32, height: 32 } );
+	} );
+	const pointer = { pointerId: 1, button: 0, clientX: 86, clientY: 16 };
+	fireEvent.pointerDown( device, pointer );
+	fireEvent.pointerMove( device, { ...pointer, clientX: 85, clientY: 17 } );
+	expect( device.parentElement ).not.toHaveAttribute( 'style' );
+	fireEvent.pointerMove( device, { ...pointer, clientX: -200, clientY: 500 } );
+	expect( annotate.parentElement ).toHaveAttribute( 'data-shift', 'end' );
+	expect( adminBar.parentElement ).toHaveAttribute( 'data-shift', 'end' );
+	expect( device.parentElement ).toHaveStyle( { translate: '-70px' } );
+	fireEvent.pointerCancel( device, pointer );
+	expect( annotate.parentElement ).not.toHaveAttribute( 'data-shift' );
+	expect( connector.state.preferences.previewToolbar ).toEqual( [
+		'annotate',
+		'admin-bar',
+		'device-toolbar',
+	] );
+
+	fireEvent.pointerDown( device, pointer );
+	fireEvent.pointerMove( device, { ...pointer, clientX: -200, clientY: 500 } );
+	fireEvent.pointerUp( device, { ...pointer, clientX: -200, clientY: 500 } );
+	fireEvent.click( device, { detail: 1 } );
+	expect( toolbar.getAllByRole( 'button' ).indexOf( device ) ).toBeLessThan(
+		toolbar.getAllByRole( 'button' ).indexOf( annotate )
+	);
+	await waitFor( () =>
+		expect( connector.state.preferences.previewToolbar ).toEqual( [
+			'device-toolbar',
+			'annotate',
+			'admin-bar',
+		] )
+	);
+	expect( device ).toHaveAttribute( 'aria-pressed', 'false' );
+	await user.click( device );
+	expect( device ).toHaveAttribute( 'aria-pressed', 'true' );
 } );

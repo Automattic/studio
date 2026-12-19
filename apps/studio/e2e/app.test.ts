@@ -22,14 +22,26 @@ test.describe( 'Electron app', () => {
 			name: 'Welcome to WordPress Studio',
 		} );
 		await expect( welcome ).toBeVisible();
+		await expect( welcome.getByRole( 'button', { name: 'Log in or create account' } ) ).toHaveCSS(
+			'height',
+			'44px'
+		);
 		await welcome.getByRole( 'button', { name: 'Close', exact: true } ).click();
-		await expect( session.mainWindow.getByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
+		await expect(
+			session.mainWindow.getByRole( 'dialog', { name: 'Add a WordPress' } )
+		).toBeVisible();
 		await session.mainWindow.keyboard.press( 'Escape' );
-		await expect( session.mainWindow.getByRole( 'dialog', { name: 'Add site' } ) ).toBeHidden();
+		await expect(
+			session.mainWindow.getByRole( 'dialog', { name: 'Add a WordPress' } )
+		).toBeHidden();
 		await session.restart();
-		await expect( session.mainWindow.getByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
+		await expect(
+			session.mainWindow.getByRole( 'dialog', { name: 'Add a WordPress' } )
+		).toBeVisible();
 		await session.mainWindow.keyboard.press( 'Escape' );
-		await expect( session.mainWindow.getByRole( 'dialog', { name: 'Add site' } ) ).toBeHidden();
+		await expect(
+			session.mainWindow.getByRole( 'dialog', { name: 'Add a WordPress' } )
+		).toBeHidden();
 		expect( await session.mainWindow.evaluate( () => window.ipcApi.getOnboardingData() ) ).toBe(
 			true
 		);

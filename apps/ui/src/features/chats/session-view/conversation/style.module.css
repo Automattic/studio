@@ -1,33 +1,43 @@
-.root,
-.activityItems {
+.root {
+	--chat-turn-gap: var( --space-4 );
+	--chat-section-gap: var( --space-2 );
+	--chat-item-gap: var( --space-1 );
+	--chat-bubble-width: min( 81.66%, 100% - 4.5rem );
+
+	container-type: inline-size;
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-6 );
+	gap: var( --chat-turn-gap );
 }
 
 .speakerGroup,
 .activityItems {
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-1 );
+	gap: var( --chat-item-gap );
 }
 
-.activityItems > [data-trace-row] + :not( [data-trace-row] ),
-.activityItems > :not( [data-trace-row] ) + [data-trace-row] {
-	margin-block-start: var( --space-2 );
+:is( .speakerGroup[data-speaker='assistant'], .activityItems[data-persistent] ) {
+	gap: 0;
 }
 
-.speakerGroup + .speakerGroup:has( > [data-turn-activity]:first-child ) {
-	margin-block-start: calc( var( --space-4_5 ) - var( --space-6 ) );
+:is( .speakerGroup[data-speaker='assistant'], .activityItems[data-persistent] ) > * + * {
+	margin-block-start: var( --chat-section-gap );
+}
+
+:is( .speakerGroup[data-speaker='assistant'], .activityItems[data-persistent] )
+	> *
+	+ [data-joined-above] {
+	margin-block-start: var( --chat-item-gap );
 }
 
 /* Only speaker groups skip layout and paint: collapsible contents need their real
    height for animation measurements. The clip margin preserves focus rings. */
 @supports ( overflow-clip-margin: 4px ) {
-	.root > * {
+	.root > .speakerGroup {
 		content-visibility: auto;
 		contain-intrinsic-size: auto 80px;
-		overflow-clip-margin: 4px;
+		overflow-clip-margin: var( --space-10 );
 	}
 }
 
@@ -37,35 +47,49 @@
 	gap: var( --space-1 );
 }
 
-.mediaArtifactImage {
-	composes: imageOutline from '@/lib/theme/recipes.module.css';
-	position: relative;
-	max-width: 100%;
-	border-radius: var( --radius-lg );
-}
-
-.mediaArtifactImage img {
-	display: block;
-	width: 100%;
-	border-radius: inherit;
-}
-
 .marker {
-	display: flex;
-	align-items: center;
-	gap: var( --space-2 );
 	min-height: 16px;
-	color: var( --muted-foreground );
+	padding-inline: var( --space-message-inline );
+	color: var( --foreground );
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
 	overflow-wrap: anywhere;
 }
 
+.divider {
+	text-align: center;
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
+}
+
+.divider[data-speaker='marker'] {
+	margin-block: var( --chat-turn-gap );
+}
+
+.divider[data-speaker='marker']:has( + time.divider ) {
+	margin-block-end: var( --space-3 );
+}
+
+time.divider {
+	margin-block: calc( -1 * var( --space-1 ) );
+	user-select: none;
+}
+
+.speakerGroup + time.divider {
+	margin-block-start: var( --space-3 );
+}
+
+time.divider:first-child {
+	margin-block-start: 0;
+}
+
 .marker a {
 	text-decoration: underline;
+	text-decoration-color: color-mix( in oklab, currentColor 30%, transparent );
 	text-underline-offset: 3px;
 }
 
-.marker a:hover {
-	color: var( --foreground );
+.marker a:is( :hover, :focus-visible ) {
+	text-decoration-color: currentColor;
 }

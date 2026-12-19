@@ -13,19 +13,23 @@ function getKey( event: KeyboardEvent ) {
 	return event.code.startsWith( 'Key' ) ? event.code.slice( 3 ).toLowerCase() : event.key;
 }
 
-/**
- * Whether `event` is ⌘ (Ctrl elsewhere) plus `key`, with exactly the given
- * extra modifier. Keys pressed while an IME composes belong to the IME.
- */
-export function isShortcut( event: KeyboardEvent, key: string, modifier?: Modifier ) {
+export function matchesShortcutModifiers( event: KeyboardEvent | MouseEvent, modifier?: Modifier ) {
 	const primary = isAppleOS() ? event.metaKey && ! event.ctrlKey : event.ctrlKey && ! event.metaKey;
 	return (
 		primary &&
 		event.altKey === ( modifier === 'alt' ) &&
 		event.shiftKey === ( modifier === 'shift' ) &&
-		! event.isComposing &&
-		! event.getModifierState?.( 'AltGraph' ) &&
-		getKey( event ) === key
+		! event.getModifierState?.( 'AltGraph' )
+	);
+}
+
+/**
+ * Whether `event` is ⌘ (Ctrl elsewhere) plus `key`, with exactly the given
+ * extra modifier. Keys pressed while an IME composes belong to the IME.
+ */
+export function isShortcut( event: KeyboardEvent, key: string, modifier?: Modifier ) {
+	return (
+		! event.isComposing && matchesShortcutModifiers( event, modifier ) && getKey( event ) === key
 	);
 }
 
@@ -38,4 +42,18 @@ export function isTextEntry( target: EventTarget | null ) {
 
 export function isDialogOpen() {
 	return !! document.querySelector( '[data-slot="dialog-content"]:not([data-closed])' );
+}
+
+export function forwardCommandPaletteShortcut( iframe: HTMLIFrameElement ) {
+	iframe.blur();
+	document.dispatchEvent(
+		new KeyboardEvent( 'keydown', {
+			key: 'k',
+			code: 'KeyK',
+			metaKey: isAppleOS(),
+			ctrlKey: ! isAppleOS(),
+			bubbles: true,
+			cancelable: true,
+		} )
+	);
 }

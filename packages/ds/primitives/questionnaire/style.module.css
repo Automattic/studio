@@ -1,0 +1,63 @@
+@layer ui {
+	.questionnaire {
+		display: flex;
+		flex-direction: column;
+		gap: var( --space-2 );
+		min-inline-size: 0;
+	}
+
+	.questionnaire[data-variant='message'] {
+		padding-block-end: max( 0px, var( --space-message-inline ) - var( --space-message-block ) );
+	}
+
+	/* The legend sits above the fieldset's content rather than in its flex
+	   layout, so it spaces itself from the choices. */
+	.title {
+		margin-block-end: var( --space-2 );
+		text-wrap: pretty;
+	}
+
+	.questionnaire[data-variant='message'] > .title {
+		margin-block-end: var( --space-3 );
+		padding-inline-start: calc( var( --space-1_5 ) / 2 );
+	}
+
+	.description {
+		color: var( --muted-foreground );
+		font-size: var( --text-xs );
+		line-height: var( --text-xs--line-height );
+	}
+
+	.choices {
+		display: grid;
+		gap: var( --space-row-gap );
+	}
+
+	.choices[data-layout='grid'] {
+		grid-template-columns: repeat( auto-fit, minmax( min( 100%, 240px ), 1fr ) );
+	}
+
+	.choices[data-layout='grid'] .item[data-wide] {
+		grid-column: 1 / -1;
+	}
+
+	.item {
+		position: relative;
+		display: grid;
+		min-width: 0;
+	}
+
+	.answer {
+		padding: var( --space-control-inset ) var( --space-control-inline );
+		border-radius: var( --radius-control );
+		background-color: var( --selected );
+	}
+
+	.label {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+}

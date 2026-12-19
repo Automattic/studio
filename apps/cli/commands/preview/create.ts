@@ -18,7 +18,7 @@ import { withSiteOperation } from 'cli/lib/site-operations';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig, saveSnapshotToConfig } from 'cli/lib/snapshots';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyPreviewFailure } from 'cli/lib/utils';
 import { validateSiteSize } from 'cli/lib/validation';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
@@ -147,6 +147,7 @@ export async function runCommand(
 	let snapshot: Snapshot | undefined;
 	let step: LoggerAction | undefined;
 	let archiveBytes: number | undefined;
+	let blogId: number | undefined;
 
 	try {
 		const site = await getSiteByFolder( siteFolder );
@@ -187,6 +188,7 @@ export async function runCommand(
 			reportStep,
 			onArchiveBytes: ( bytes ) => ( archiveBytes = bytes ),
 		} );
+		blogId = Number( preview.id );
 		const link = preview.shareUrl ?? preview.url;
 		logger.reportSuccess( sprintf( __( 'Preview site available at: %s' ), link ) );
 		if ( liveSite && preview.liveSiteId === liveSite.id ) {
@@ -205,6 +207,7 @@ export async function runCommand(
 		logger.reportSuccess( __( 'Preview site saved to Studio' ) );
 		await emitCliEvent( { event: SNAPSHOT_EVENTS.CREATED, data: { snapshotUrl: snapshot.url } } );
 		await recordPreviewCreateEvent( siteFolder, snapshot, {
+			blog_id: blogId,
 			success: true,
 			time_ms: Date.now() - startedAt,
 			archive_bytes: archiveBytes,
@@ -227,6 +230,7 @@ export async function runCommand(
 			} );
 		}
 		await recordPreviewCreateEvent( siteFolder, snapshot, {
+			blog_id: blogId,
 			success: false,
 			failure_reason: classifyPreviewFailure( error, step ),
 			time_ms: Date.now() - startedAt,
@@ -244,6 +248,8 @@ async function recordPreviewCreateEvent(
 	siteFolder: string,
 	snapshot: Snapshot | undefined,
 	props: {
+		// The preview's WordPress.com site, once it was built.
+		blog_id: number | undefined;
 		success: boolean;
 		failure_reason?: string;
 		time_ms: number;
@@ -255,7 +261,6 @@ async function recordPreviewCreateEvent(
 		await recordTracksEvent( TRACKS_EVENTS.PREVIEW_SITE_CREATE, {
 			...props,
 			...( await getSiteTracksProps( { siteFolder: siteFolder }, snapshot ) ),
-			...getTracksOrigin(),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail preview creation.

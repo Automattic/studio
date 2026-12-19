@@ -1,9 +1,9 @@
 {
-	"%1$dh %2$dm": [
-		"%1$d 小時 %2$d 分鐘"
+	" Selected site: %1$s (%2$s)": [
+		" 選取的網站：%1$s (%2$s)"
 	],
-	"%1$s +%2$d": [
-		"%1$s +%2$d"
+	"%1$s can’t be added this way: %2$s.": [
+		"無法以此方式新增 %1$s：%2$s。"
 	],
 	"%1$s couldn’t install the WordPress Studio plugin: %2$s": [
 		"%1$s 無法安裝 WordPress Studio 外掛程式：%2$s"
@@ -11,41 +11,140 @@
 	"%1$s couldn’t update the WordPress Studio plugin: %2$s": [
 		"%1$s 無法更新 WordPress Studio 外掛程式：%2$s"
 	],
-	"%1$s screenshot %2$d": [
-		"「%1$s」螢幕截圖 %2$d"
+	"%1$s is now the primary domain of %2$s.": [
+		"%1$s 現在是 %2$s 的主要網域。"
+	],
+	"%1$s is outside the site’s folder (%2$s) and the drafts folder (%3$s).": [
+		"%1$s 位於網站資料夾 (%2$s) 和草稿資料夾 (%3$s) 之外。"
+	],
+	"%1$s isn’t available (%2$s).": [
+		"%1$s 無法使用 (%2$s)。"
+	],
+	"%1$s the first year, then %2$s a year": [
+		"第一年 %1$s，之後每年 %2$s"
+	],
+	"%1$s uses the nameservers %2$s, so these records take effect only once it uses WordPress.com’s: `studio domain nameservers %1$s --wpcom`.": [
+		"%1$s 使用的名稱伺服器為 %2$s，因此必須改用 WordPress.com 的名稱伺服器，這些記錄才會生效：`studio domain nameservers %1$s --wpcom`。"
+	],
+	"%1$s · %2$s": [
+		"%1$s · %2$s"
+	],
+	"%1$s · %2$s context": [
+		"%1$s · %2$s 上下文"
+	],
+	"%3$s has no %1$s record named %2$s.": [
+		"%3$s 沒有名為 %2$s 的 %1$s 記錄。"
 	],
 	"%d B": [
 		"%d B"
 	],
-	"%d annotation ready to send": [
-		"%d 個註解可供傳送"
-	],
 	"%d image": [
 		"%d 張圖片"
+	],
+	"%s (optional):": [
+		"%s (選填)："
 	],
 	"%s KB": [
 		"%s KB"
 	],
-	"%s is no longer installed. Choose another browser in Settings.": [
-		"已不再安裝 %s。請在「設定」中選擇其他瀏覽器。"
+	"%s a year": [
+		"每年 %s"
 	],
-	"%s isn’t installed on this computer.": [
-		"這台電腦未安裝 %s。"
+	"%s can’t be registered.": [
+		"無法註冊 %s。"
 	],
-	"%s preview is ready": [
-		"「%s」的預覽已準備就緒"
+	"%s can’t be transferred.": [
+		"無法轉移 %s。"
+	],
+	"%s is already registered. How do you want to add it?": [
+		"%s 已有人註冊。你想要如何新增？"
+	],
+	"%s is already registered. Transfer it to WordPress.com (--transfer), or connect it to the site and keep it at its registrar (--connect).": [
+		"%s 已有人註冊。請將其轉移至 WordPress.com (--transfer)，或將其連結至網站並保留在原註冊商 (--connect)。"
+	],
+	"%s is part of WordPress itself or its config, which Studio doesn’t change on a live site: WordPress updates replace these files.": [
+		"%s 屬於 WordPress 本身或其設定，Studio 不會在已上線的網站上變更這些檔案：WordPress 更新時會取代這些檔案。"
+	],
+	"%s is registered elsewhere and can’t be transferred to WordPress.com. Set its DNS at its registrar.": [
+		"%s 已在其他地方註冊，無法轉移至 WordPress.com。請在其註冊商處設定 DNS。"
+	],
+	"%s isn’t hosted by WordPress.com. Once you own the domain, point it at the site’s host with `studio domain dns` or `studio domain nameservers`.": [
+		"%s 並非由 WordPress.com 代管。取得網域後，請使用 `studio domain dns` 或 `studio domain nameservers` 將其指向網站的主機。"
+	],
+	"%s isn’t hosted by WordPress.com: its host sets its primary domain. Point the domain at it with `studio domain dns` or `studio domain nameservers`.": [
+		"%s 並非由 WordPress.com 代管：其主要網域由主機服務提供者設定。請使用 `studio domain dns` 或 `studio domain nameservers` 將網域指向該網站。"
+	],
+	"%s on disk": [
+		"佔用磁碟空間 %s"
+	],
+	"%s restored": [
+		"已還原 %s"
+	],
+	"%s sites can’t be pulled.": [
+		"無法提取 %s 網站。"
+	],
+	"%s · Local changes": [
+		"%s · 本機變更"
+	],
+	"%s.": [
+		"%s。"
 	],
 	"(No subject)": [
 		"(無主旨)"
 	],
+	"(set by WordPress.com)": [
+		"(由 WordPress.com 設定)"
+	],
+	"/month": [
+		"/月"
+	],
+	"30 GB of storage": [
+		"30 GB 儲存空間"
+	],
+	"6 GB of storage": [
+		"6 GB 儲存空間"
+	],
+	"A checkpoint saves the site’s files and database, so you can restore them later.": [
+		"檢查點會儲存網站的檔案和資料庫，方便你日後還原。"
+	],
+	"A domain needs at least two nameservers.": [
+		"網域至少需要兩個名稱伺服器。"
+	],
+	"A supported WordPress.com plan is required.": [
+		"需要支援的 WordPress.com 方案。"
+	],
 	"AI apps": [
 		"AI 應用程式"
+	],
+	"AI credits": [
+		"AI 點數"
+	],
+	"AI credits added": [
+		"已新增 AI 點數"
+	],
+	"AI credits earned": [
+		"已獲得的 AI 點數"
 	],
 	"API key": [
 		"API 金鑰"
 	],
+	"Accent color": [
+		"輔色顏色"
+	],
+	"Access unknown": [
+		"存取權不明"
+	],
+	"Activate": [
+		"啟用"
+	],
 	"Activate all plugins": [
 		"啟用所有外掛程式"
+	],
+	"Activate hosting features for %s?": [
+		"要為 %s 啟用主機服務功能嗎？"
+	],
+	"Activate on WordPress.com": [
+		"在 WordPress.com 啟用"
 	],
 	"Activate plugin": [
 		"啟用外掛程式"
@@ -53,86 +152,185 @@
 	"Activate theme": [
 		"啟用佈景主題"
 	],
-	"Add annotation to batch": [
-		"將註解加入批次"
+	"Activating hosting features…": [
+		"正在啟用主機服務功能…"
 	],
-	"Add or delete this annotation before starting another.": [
-		"請先新增或刪除此註解，再開始新的註解。"
+	"Add SSH host": [
+		"新增 SSH 主機"
 	],
-	"Admin bar hidden by default.": [
-		"已預設隱藏管理工具列。"
+	"Add a DNS record, such as one a host asks for": [
+		"新增 DNS 記錄，例如主機服務提供者要求新增的記錄"
 	],
-	"Admin bar shown by default.": [
-		"已預設顯示管理工具列。"
+	"Add a WordPress": [
+		"新增 WordPress"
 	],
-	"Agent apps": [
-		"代理程式應用程式"
+	"Add a domain": [
+		"新增網域"
+	],
+	"Add a new site": [
+		"新增網站"
+	],
+	"Add a payment method": [
+		"新增付款方式"
+	],
+	"Add models…": [
+		"新增模型…"
+	],
+	"Add site to %s": [
+		"將網站新增至 %s"
+	],
+	"Add skill": [
+		"新增技能"
+	],
+	"Add to %s": [
+		"新增至 %s"
+	],
+	"Added %1$s to the cart of %2$s.": [
+		"已將 %1$s 加入 %2$s 的購物車。"
+	],
+	"Added %s to your WordPress.com cart, as a domain on its own.": [
+		"已將 %s 以獨立網域的形式加入你的 WordPress.com 購物車。"
+	],
+	"Adding %s to the cart…": [
+		"正在將 %s 加入購物車…"
+	],
+	"Address to listen on": [
+		"要監聽的位址"
 	],
 	"Agents": [
 		"代理程式"
 	],
-	"Allow WordPress Studio to use your ChatGPT plan when signing in.": [
-		"登入時，請允許 WordPress Studio 使用你的 ChatGPT 方案。"
+	"All sites": [
+		"所有網站"
 	],
-	"An error occurred while updating the WordPress Studio CLI. Please try again.": [
-		"更新 WordPress Studio CLI 時發生錯誤，請再試一次。"
+	"Allow multiple sites to stay expanded": [
+		"允許多個網站保持展開"
 	],
-	"Annotation is available for design systems created by Studio Code.": [
-		"註解功能適用於 Studio Code 建立的設計系統。"
+	"Annotate changes": [
+		"為變更加上註解"
 	],
 	"Annotation tools": [
 		"註解工具"
 	],
-	"Anonymous usage statistics enabled.": [
-		"已啟用匿名使用統計資料。"
+	"Annotations will be sent one at a time.": [
+		"註解將逐一傳送。"
+	],
+	"Annotations will be sent together.": [
+		"註解將一併傳送。"
+	],
+	"Another WordPress Studio site": [
+		"另一個 WordPress Studio 網站"
+	],
+	"Answers right away, fastest": [
+		"立即回答，速度最快"
 	],
 	"Anthropic API key": [
 		"Anthropic API 金鑰"
 	],
-	"Anthropic rejected this API key. Check the key and try again.": [
-		"Anthropic 拒絕了此 API 金鑰。請檢查金鑰，然後再試一次。"
-	],
-	"Anthropic rejected this token. Run claude setup-token again.": [
-		"Anthropic 拒絕了此權杖。請重新執行 claude setup-token。"
-	],
 	"Anthropic’s AI coding agent.": [
 		"Anthropic 的 AI 程式設計代理程式。"
+	],
+	"Anyone can view your site": [
+		"任何人都可以檢視你的網站"
+	],
+	"Anyone with the link": [
+		"擁有連結的任何人"
 	],
 	"Appearance reset.": [
 		"外觀已重設。"
 	],
+	"Approve": [
+		"核准"
+	],
+	"Approve for me": [
+		"替我核准"
+	],
+	"Ask for approval": [
+		"要求核准"
+	],
+	"Ask for available names, then purchase on WordPress.com.": [
+		"詢問有哪些可用的網域名稱，然後在 WordPress.com 購買。"
+	],
+	"Ask is on for this chat. Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
+		"此聊天已開啟「詢問」模式。Studio Code 在刪除或取代你未要求處理的內容之前，會先詢問你。"
+	],
 	"Ask user": [
 		"詢問使用者"
+	],
+	"Asks before deleting or replacing work you didn’t specify or making major changes to a live site.": [
+		"在刪除或取代你未指定的內容，或對已上線的網站進行重大變更之前先詢問。"
+	],
+	"At least one option (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
+		"至少需要一個選項 (--name、--port、--domain、--https、--php、--wp、--file-access、--xdebug、--php-workers、--admin-username、--admin-password、--admin-email、--debug-log、--debug-display、--script-debug、--environment-type)。"
+	],
+	"Attaching files…": [
+		"正在附加檔案…"
+	],
+	"Attaching file…": [
+		"正在附加檔案…"
+	],
+	"Attachment": [
+		"附件"
+	],
+	"Attachment canceled": [
+		"已取消附加"
+	],
+	"Attachments ready": [
+		"附件已就緒"
 	],
 	"Audit SEO": [
 		"稽核 SEO"
 	],
+	"Audit page SEO": [
+		"稽核頁面 SEO"
+	],
 	"Audit performance": [
 		"稽核效能"
 	],
-	"Automatic sidebar collapsing disabled.": [
-		"已停用側邊欄自動收合。"
+	"Authenticated": [
+		"已驗證"
 	],
-	"Automatic sidebar collapsing enabled.": [
-		"已啟用側邊欄自動收合。"
+	"Authentication required. Run `studio auth login` in your own terminal to sign in to WordPress.com.": [
+		"需要驗證。請在你自己的終端機中執行 `studio auth login` 以登入 WordPress.com。"
 	],
-	"Automatic site start on prompt disabled.": [
-		"已停用傳送提示時自動啟動網站。"
+	"Authorization code for %s from its current registrar:": [
+		"目前的註冊商為 %s 提供的授權碼："
 	],
-	"Automatic site start on prompt enabled.": [
-		"已啟用傳送提示時自動啟動網站。"
+	"Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.": [
+		"此聊天已開啟「自動」模式。在可能洩漏機密或造成嚴重損害之前，Studio Code 仍會先詢問你。再次執行 /auto 即可切換回「詢問」模式。"
+	],
+	"Auto-detect": [
+		"自動偵測"
+	],
+	"Auto-renew": [
+		"自動續訂"
+	],
+	"Automatic downloads are paused on this connection to save data.": [
+		"為了節省數據用量，已在此連線上暫停自動下載。"
 	],
 	"Back to email list": [
 		"返回電子郵件清單"
 	],
-	"Batch notes": [
-		"批次註解"
+	"Back to settings sections": [
+		"返回設定區段"
 	],
-	"Batch notes disabled.": [
-		"已停用批次註解。"
+	"Before a chat message": [
+		"聊天訊息之前"
 	],
-	"Batch notes enabled.": [
-		"已啟用批次註解。"
+	"Before import": [
+		"匯入前"
+	],
+	"Before pull": [
+		"提取前"
+	],
+	"Before restore": [
+		"還原前"
+	],
+	"Before switching themes": [
+		"切換佈景主題之前"
+	],
+	"Beta": [
+		"測試版"
 	],
 	"Birdland": [
 		"Birdland"
@@ -146,8 +344,8 @@
 	"Blue in Green": [
 		"Blue in Green"
 	],
-	"Blueprint file…": [
-		"藍圖檔案…"
+	"Blueprint contains invalid JSON": [
+		"藍圖包含無效的 JSON"
 	],
 	"Blueprint loaded": [
 		"藍圖已載入"
@@ -155,8 +353,17 @@
 	"Blueprint preview": [
 		"藍圖預覽"
 	],
+	"Blueprints, backups, WordPress exports, and existing WordPress sites": [
+		"藍圖、備份、WordPress 匯出內容和現有 WordPress 網站"
+	],
+	"Blueprints, backups, WordPress exports, existing WordPress sites, and static HTML sites": [
+		"藍圖、備份、WordPress 匯出內容、現有 WordPress 網站和靜態 HTML 網站"
+	],
 	"Browse Blueprints": [
 		"瀏覽藍圖"
+	],
+	"Browse designs": [
+		"瀏覽設計"
 	],
 	"Browser could not load.": [
 		"無法載入瀏覽器。"
@@ -164,47 +371,122 @@
 	"Browser options": [
 		"瀏覽器選項"
 	],
-	"Browsing data cleared": [
-		"已清除瀏覽資料"
+	"Browsers block this port. Choose a different port.": [
+		"瀏覽器會封鎖此通訊埠。請選擇其他通訊埠。"
+	],
+	"Build WordPress sites locally with WordPress Studio.": [
+		"使用 WordPress Studio 在本機建置 WordPress 網站。"
+	],
+	"Build with AI, share previews, and publish.": [
+		"使用 AI 建置網站、分享預覽並發佈。"
+	],
+	"By continuing with WordPress.com, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
+		"繼續使用 WordPress.com 即表示你同意我們的<tos_link>服務條款</tos_link>，且已詳閱我們的<privacy_link>隱私權政策</privacy_link>。"
+	],
+	"Cancel attaching %s": [
+		"取消附加 %s"
+	],
+	"Cancel attachment": [
+		"取消附加"
+	],
+	"Can’t import %s files as backups": [
+		"無法將 %s 檔案匯入為備份"
+	],
+	"Capturing and importing the website… This can take a few minutes.": [
+		"正在擷取並匯入網站… 這可能需要幾分鐘的時間。"
 	],
 	"Cc": [
 		"副本"
 	],
-	"Changes pushed, but the site could not be launched. Check your plan and permissions, then publish again to retry launching.": [
-		"變更已推送，但無法啟用網站。請檢查你的方案和權限，然後再次發佈以重新嘗試啟用。"
+	"Change domain": [
+		"變更網域"
 	],
-	"Changes pushed, but the site could not be launched. Publish again to retry launching.": [
-		"變更已推送，但無法啟用網站。請再次發佈以重新嘗試啟用。"
+	"Change port…": [
+		"變更通訊埠…"
 	],
-	"Changes pushed, but the site could not be launched. Verify your email, then publish again to retry launching.": [
-		"變更已推送，但無法啟用網站。請驗證你的電子郵件，然後再次發佈以重新嘗試啟用。"
+	"Change site settings": [
+		"變更網站設定"
+	],
+	"Changelog": [
+		"變更記錄"
+	],
+	"Changes go to the live site right away.": [
+		"變更會立即套用至已上線的網站。"
+	],
+	"Changes go to this site right away.": [
+		"變更會立即套用至此網站。"
+	],
+	"Changes published": [
+		"變更已發佈"
+	],
+	"Changes: %s": [
+		"變更：%s"
+	],
+	"Chat encountered an error": [
+		"聊天發生錯誤"
+	],
+	"ChatGPT": [
+		"ChatGPT"
 	],
 	"ChatGPT plan": [
 		"ChatGPT 方案"
 	],
-	"ChatGPT plan usage is unavailable right now. Try again shortly.": [
-		"目前無法使用 ChatGPT 方案用量，請稍後再試。"
+	"Check again": [
+		"再次檢查"
 	],
-	"ChatGPT sent back an incomplete sign-in.": [
-		"ChatGPT 傳回的登入資訊不完整。"
+	"Check or change whether usage data is shared": [
+		"查看或變更是否分享使用資料"
 	],
-	"ChatGPT sign-in could not be completed. Try again.": [
-		"無法完成 ChatGPT 登入，請再試一次。"
+	"Checking %s…": [
+		"正在檢查 %s…"
 	],
-	"Check your internet connection and try again.": [
-		"請檢查網際網路連線，然後再試一次。"
+	"Checking the host": [
+		"正在檢查主機"
 	],
-	"Checking for updates…": [
-		"正在檢查更新…"
+	"Checkpoint %s deleted": [
+		"已刪除檢查點 %s"
+	],
+	"Checkpoint %s restored": [
+		"已還原檢查點 %s"
+	],
+	"Checkpoint %s saved": [
+		"已儲存檢查點 %s"
+	],
+	"Checkpoint not found.": [
+		"找不到檢查點。"
+	],
+	"Checkpoint saved": [
+		"已儲存檢查點"
+	],
+	"Checkpoints": [
+		"檢查點"
+	],
+	"Checkpoints aren’t supported for MySQL sites yet.": [
+		"檢查點尚不支援 MySQL 網站。"
+	],
+	"Checkpoints deleted": [
+		"已刪除檢查點"
+	],
+	"Checkpoints you saved yourself are deleted too. You won’t be able to restore the site to any of them.": [
+		"你自行儲存的檢查點也會一併刪除。你將無法再將網站還原至其中任何一個檢查點。"
 	],
 	"Choose a Blueprint or backup": [
 		"選擇藍圖或備份"
 	],
-	"Choose a WordPress site folder, a Blueprint JSON file or a ZIP bundle.": [
-		"選擇 WordPress 網站資料夾、藍圖 JSON 檔案或 ZIP 套件。"
+	"Choose a WordPress.com site with `--remote-site <ID or address>`, or run this in a Studio site connected to one.": [
+		"請使用 `--remote-site <ID or address>` 選擇 WordPress.com 網站，或在已連結至 WordPress.com 網站的 Studio 網站中執行此命令。"
+	],
+	"Choose a folder containing an existing WordPress site or a static HTML site.": [
+		"請選擇包含現有 WordPress 網站或靜態 HTML 網站的資料夾。"
 	],
 	"Choose a folder containing an existing WordPress site.": [
 		"選擇包含現有 WordPress 網站的資料夾。"
+	],
+	"Choose a host": [
+		"選擇主機"
+	],
+	"Choose a site": [
+		"選擇網站"
 	],
 	"Choose a site source": [
 		"選擇網站來源"
@@ -212,8 +494,23 @@
 	"Choose a topic": [
 		"選擇主題"
 	],
+	"Choose an agent": [
+		"選擇代理程式"
+	],
 	"Choose color": [
 		"選擇顏色"
+	],
+	"Choose file or folder": [
+		"選擇檔案或資料夾"
+	],
+	"Choose specific files": [
+		"選擇特定檔案"
+	],
+	"Choose when WordPress Studio asks for approval in chats.": [
+		"選擇 WordPress Studio 在聊天中要求核准的時機。"
+	],
+	"Choose where to publish or share previews.": [
+		"選擇發佈或分享預覽的位置。"
 	],
 	"Claude subscription": [
 		"Claude 訂閱"
@@ -224,26 +521,38 @@
 	"Clear browsing data": [
 		"清除瀏覽資料"
 	],
-	"Click anything on the page to leave a note": [
-		"按一下頁面上的任何內容即可留下註解"
+	"Clear reply": [
+		"清除回覆"
 	],
-	"Close %s": [
-		"關閉「%s」"
+	"Clear site filter": [
+		"清除網站篩選條件"
+	],
+	"Close Add a WordPress": [
+		"關閉「新增 WordPress」"
 	],
 	"Close all tabs": [
 		"關閉所有分頁"
 	],
-	"Close other tabs": [
+	"Close and retry": [
+		"關閉並重試"
+	],
+	"Close other tab": [
 		"關閉其他分頁"
 	],
 	"Close tab": [
 		"關閉分頁"
 	],
-	"Close tabs to the right": [
-		"關閉右側分頁"
+	"Complete the purchase at WordPress.com checkout:": [
+		"請在 WordPress.com 結帳頁面完成購買："
 	],
-	"Collect annotations and send them together instead of one at a time.": [
-		"收集註解後一次傳送，而不是逐一傳送。"
+	"Confirm before archiving chats": [
+		"封存聊天前先確認"
+	],
+	"Confirming changes": [
+		"確認變更"
+	],
+	"Confirming site changes": [
+		"確認網站變更"
 	],
 	"Connect %s first.": [
 		"請先連結 %s。"
@@ -254,17 +563,50 @@
 	"Connect Spacefast to publish sites.": [
 		"連結 Spacefast 以發佈網站。"
 	],
-	"Connect to an existing WordPress": [
-		"連結至現有的 WordPress"
+	"Connect a site": [
+		"連結網站"
 	],
-	"Connect your WordPress": [
-		"連結你的 WordPress"
+	"Connect it: keep it at its registrar and point it at the site": [
+		"連結此網域：網域保留在原註冊商，並將其指向此網站"
+	],
+	"Connect to %s": [
+		"連結至 %s"
+	],
+	"Connect to the internet to log in or create an account.": [
+		"請連線至網際網路以登入或建立帳號。"
+	],
+	"Connect to your WordPress site and make changes directly on the live site.": [
+		"連線至你的 WordPress 網站，直接在已上線的網站上進行變更。"
+	],
+	"Connect with WordPress.com": [
+		"連結 WordPress.com"
 	],
 	"Connected %s.": [
 		"已連結 %s。"
 	],
-	"Continue with GitHub": [
-		"使用 GitHub 繼續"
+	"Connecting %s needs a site hosted by WordPress.com.": [
+		"連結 %s 需要由 WordPress.com 代管的網站。"
+	],
+	"Connecting points a domain at a site hosted by WordPress.com. For a site hosted elsewhere, set the domain’s DNS at its registrar.": [
+		"連結作業會將網域指向由 WordPress.com 代管的網站。若網站代管於其他地方，請在網域註冊商處設定網域的 DNS。"
+	],
+	"Continue on “%s” in a new chat": [
+		"在新聊天中繼續處理「%s」"
+	],
+	"Continue to %s": [
+		"繼續前往 %s"
+	],
+	"Continue tour": [
+		"繼續導覽"
+	],
+	"Controls when WordPress Studio asks for approval.": [
+		"控制 WordPress Studio 要求核准的時機。"
+	],
+	"Copy from": [
+		"複製來源"
+	],
+	"Copy invite link": [
+		"複製邀請連結"
 	],
 	"Copy links": [
 		"複製連結"
@@ -272,53 +614,194 @@
 	"Cotton Tail": [
 		"Cotton Tail"
 	],
+	"Could not back up the site database.": [
+		"無法備份網站資料庫。"
+	],
+	"Could not check Spacefast team access": [
+		"無法檢查 Spacefast 團隊存取權"
+	],
+	"Could not check hosting eligibility.": [
+		"無法檢查是否符合主機服務功能的使用資格。"
+	],
 	"Could not clear browsing data": [
 		"無法清除瀏覽資料"
 	],
-	"Could not delete the old preview site. It will expire on its own.": [
-		"無法刪除舊的預覽網站，該網站會自動到期。"
+	"Could not connect to %1$s over SSH: %2$s": [
+		"無法透過 SSH 連線至 %1$s：%2$s"
 	],
-	"Could not migrate your sites": [
-		"無法遷移你的網站"
+	"Could not connect to WordPress.com": [
+		"無法連結至 WordPress.com"
+	],
+	"Could not create an agent-scoped application password. Check that application passwords are enabled for the WordPress user.": [
+		"無法建立代理程式專用的應用程式密碼。請確認已為該 WordPress 使用者啟用應用程式密碼。"
+	],
+	"Could not determine the remote site's wp-content directory, so --only cannot be used for this site. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"無法判斷遠端網站的 wp-content 目錄，因此無法將 --only 用於這個網站。遠端網站上的 WordPress 或其資料庫無法載入。請確認遠端網站運作正常，然後再試一次。"
+	],
+	"Could not determine the remote site's wp-content directory, so its files cannot be pulled. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"無法判斷遠端網站的 wp-content 目錄，因此無法提取其檔案。遠端網站上的 WordPress 或其資料庫無法載入。請確認遠端網站運作正常，然後再試一次。"
+	],
+	"Could not finish activating hosting features. Check the site on WordPress.com.": [
+		"無法完成主機服務功能的啟用作業。請在 WordPress.com 查看此網站。"
+	],
+	"Could not move %s. Another program may have a file in it open: close any editor, terminal or file browser using the site folder, then run the pull again.": [
+		"無法移動 %s。可能有其他程式開啟了其中的檔案：請關閉正在使用網站資料夾的所有編輯器、終端機或檔案瀏覽器，然後重新執行提取。"
+	],
+	"Could not open %s": [
+		"無法開啟 %s"
 	],
 	"Could not open DevTools": [
 		"無法開啟 DevTools"
 	],
-	"Could not open Spacefast": [
-		"無法開啟 Spacefast"
+	"Could not open WordPress.com": [
+		"無法開啟 WordPress.com"
+	],
+	"Could not parse information about installed plugins and themes to create meta.json file.": [
+		"無法剖析已安裝外掛程式和佈景主題的相關資訊以建立 meta.json 檔案。"
+	],
+	"Could not parse the plugins and themes list. The WP CLI output: %s": [
+		"無法剖析外掛程式和佈景主題清單。 WP CLI 輸出：%s"
 	],
 	"Could not reach Anthropic to verify the credential.": [
 		"無法連線至 Anthropic 以驗證憑證。"
 	],
-	"Could not reset appearance. Please try again.": [
-		"無法重設外觀，請再試一次。"
+	"Could not read the site: %s": [
+		"無法讀取網站：%s"
 	],
-	"Could not reset interface. Please try again.": [
-		"無法重設介面，請再試一次。"
+	"Could not read your settings": [
+		"無法讀取你的設定"
 	],
-	"Could not reset tips. Please try again.": [
-		"無法重設提示，請再試一次。"
+	"Could not recover the previous site address.": [
+		"無法復原先前的網站位址。"
+	],
+	"Could not recover the previous site address. Database backup: %s": [
+		"無法復原先前的網站位址。資料庫備份：%s"
+	],
+	"Could not restore the site database.": [
+		"無法還原網站資料庫。"
 	],
 	"Could not take screenshot": [
 		"無法擷取螢幕截圖"
 	],
-	"Could not update settings. Please try again.": [
-		"無法更新設定，請再試一次。"
-	],
-	"Could not update the admin bar setting. Please try again.": [
-		"無法更新管理工具列設定，請再試一次。"
+	"Could not update links to %s.": [
+		"無法更新指向 %s 的連結。"
 	],
 	"Could not verify the credential with Anthropic.": [
 		"無法透過 Anthropic 驗證憑證。"
 	],
-	"Couldn't load providers.": [
-		"無法載入提供者。"
+	"Couldn’t add the Blueprint": [
+		"無法新增藍圖"
+	],
+	"Couldn’t change how much the model thinks": [
+		"無法變更模型的思考程度"
+	],
+	"Couldn’t check for local sites": [
+		"無法檢查本機網站"
+	],
+	"Couldn’t check previews.": [
+		"無法檢查預覽。"
+	],
+	"Couldn’t connect %s": [
+		"無法連結 %s"
+	],
+	"Couldn’t connect to %s": [
+		"無法連結至 %s"
+	],
+	"Couldn’t load Blueprints": [
+		"無法載入藍圖"
+	],
+	"Couldn’t load WordPress.com and Pressable sites": [
+		"無法載入 WordPress.com 和 Pressable 網站"
 	],
 	"Couldn’t load apps.": [
 		"無法載入應用程式。"
 	],
-	"Couldn’t sign in to WordPress.com": [
-		"無法登入 WordPress.com"
+	"Couldn’t load publishing accounts": [
+		"無法載入發佈帳號"
+	],
+	"Couldn’t load saved SSH sites": [
+		"無法載入已儲存的 SSH 網站"
+	],
+	"Couldn’t load the Blueprint": [
+		"無法載入藍圖"
+	],
+	"Couldn’t load your account.": [
+		"無法載入你的帳號。"
+	],
+	"Couldn’t load your previews.": [
+		"無法載入你的預覽。"
+	],
+	"Couldn’t open site": [
+		"無法開啟網站"
+	],
+	"Couldn’t open the folder": [
+		"無法開啟資料夾"
+	],
+	"Couldn’t open the skill on GitHub": [
+		"無法在 GitHub 上開啟技能"
+	],
+	"Couldn’t open the source": [
+		"無法開啟來源"
+	],
+	"Couldn’t pull changes": [
+		"無法提取變更"
+	],
+	"Couldn’t pull changes into %s": [
+		"無法將變更提取至 %s"
+	],
+	"Couldn’t read the Blueprint ZIP": [
+		"無法讀取藍圖 ZIP"
+	],
+	"Couldn’t read the Blueprint file": [
+		"無法讀取藍圖檔案"
+	],
+	"Couldn’t rename the preview": [
+		"無法重新命名預覽"
+	],
+	"Couldn’t reset appearance": [
+		"無法重設外觀"
+	],
+	"Couldn’t reset interface": [
+		"無法重設介面"
+	],
+	"Couldn’t restore the checkpoint": [
+		"無法還原檢查點"
+	],
+	"Couldn’t resume the message queue": [
+		"無法繼續訊息佇列"
+	],
+	"Couldn’t save a checkpoint of the site, so it was left unchanged": [
+		"無法儲存網站的檢查點，因此網站未做任何變更"
+	],
+	"Couldn’t save the archive confirmation preference": [
+		"無法儲存封存確認偏好設定"
+	],
+	"Couldn’t save your settings": [
+		"無法儲存你的設定"
+	],
+	"Couldn’t save. Try again.": [
+		"無法儲存。請再試一次。"
+	],
+	"Couldn’t send": [
+		"無法傳送"
+	],
+	"Couldn’t send feedback": [
+		"無法傳送意見回饋"
+	],
+	"Couldn’t send the message": [
+		"無法傳送訊息"
+	],
+	"Couldn’t start a new chat": [
+		"無法開始新聊天"
+	],
+	"Couldn’t stop the response": [
+		"無法停止回應"
+	],
+	"Couldn’t update WordPress Studio": [
+		"無法更新 WordPress Studio"
+	],
+	"Couldn’t update site confirmations": [
+		"無法更新網站確認設定"
 	],
 	"Create %s": [
 		"建立%s"
@@ -326,35 +809,65 @@
 	"Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then paste it below.": [
 		"在 [Google AI Studio](https://aistudio.google.com/apikey) 中建立金鑰，然後貼到下方。"
 	],
-	"Create a key in the API keys tab of the [Meta Model API dashboard](https://dev.meta.ai), then paste it below.": [
-		"在 [Meta Model API 控制台](https://dev.meta.ai)的 API keys 分頁中建立金鑰，然後貼到下方。"
-	],
-	"Create a key in the [Claude Console](https://platform.claude.com/settings/keys), then paste it below.": [
-		"在 [Claude Console](https://platform.claude.com/settings/keys) 中建立金鑰，然後貼到下方。"
-	],
-	"Create a key in the [OpenAI Platform](https://platform.openai.com/api-keys), then paste it below.": [
-		"在 [OpenAI Platform](https://platform.openai.com/api-keys) 中建立金鑰，然後貼到下方。"
-	],
 	"Create a new WordPress": [
 		"建立新的 WordPress"
 	],
-	"Create an account or log in to connect your WordPress.com or Pressable sites.": [
-		"建立帳號或登入，以連結你的 WordPress.com 或 Pressable 網站。"
+	"Create a site": [
+		"建立網站"
 	],
-	"Create another preview": [
-		"建立另一個預覽"
+	"Create in chat instead": [
+		"改為在聊天中建立"
+	],
+	"Create local site": [
+		"建立本機網站"
+	],
+	"Create section": [
+		"建立區段"
+	],
+	"Create skill": [
+		"建立技能"
 	],
 	"Create user": [
 		"建立使用者"
 	],
+	"Creating local site": [
+		"正在建立本機網站"
+	],
+	"Credit balance unavailable.": [
+		"無法取得點數餘額。"
+	],
+	"Credits arrive after the refund period.": [
+		"點數會在退款期限結束後入帳。"
+	],
+	"Current skill": [
+		"目前的技能"
+	],
+	"Currently using WordPress %s.": [
+		"目前使用 WordPress %s。"
+	],
+	"Customize toolbar": [
+		"自訂工具列"
+	],
 	"Data Liberation could not capture the source website": [
 		"資料解放無法擷取來源網站"
+	],
+	"Database and selected files": [
+		"資料庫和所選檔案"
 	],
 	"Deactivate all plugins": [
 		"停用所有外掛程式"
 	],
 	"Deactivate plugin": [
 		"停用外掛程式"
+	],
+	"Decline": [
+		"拒絕"
+	],
+	"Default": [
+		"預設"
+	],
+	"Default apps": [
+		"預設應用程式"
 	],
 	"Default browser": [
 		"預設瀏覽器"
@@ -365,20 +878,71 @@
 	"Default hosting provider": [
 		"預設主機服務提供者"
 	],
+	"Default image provider option, short for automatic: try the current chat provider first\u0004Auto": [
+		"自動"
+	],
+	"Default site folder": [
+		"預設網站資料夾"
+	],
 	"Default terminal app": [
 		"預設終端機應用程式"
 	],
-	"Delete annotation: %s": [
-		"刪除註解：%s"
+	"Delete a checkpoint, or all of them": [
+		"刪除一個或所有檢查點"
+	],
+	"Delete a preview site": [
+		"刪除預覽網站"
+	],
+	"Delete a site": [
+		"刪除網站"
+	],
+	"Delete a site and its chats": [
+		"刪除網站及其聊天"
+	],
+	"Delete all checkpoints": [
+		"刪除所有檢查點"
+	],
+	"Delete all checkpoints of %s?": [
+		"要刪除 %s 的所有檢查點嗎？"
+	],
+	"Delete all of the site’s checkpoints, the ones you saved too": [
+		"刪除網站的所有檢查點，包括你自行儲存的檢查點"
+	],
+	"Delete all of the site’s checkpoints?": [
+		"要刪除網站的所有檢查點嗎？"
+	],
+	"Delete checkpoint": [
+		"刪除檢查點"
+	],
+	"Delete checkpoint?": [
+		"要刪除檢查點嗎？"
 	],
 	"Delete plugin": [
 		"刪除外掛程式"
 	],
+	"Delete section": [
+		"刪除區段"
+	],
+	"Delete section?": [
+		"要刪除區段嗎？"
+	],
+	"Delete the site \"%s\" and its chats, and move its files to the trash?": [
+		"要刪除網站「%s」及其聊天，並將其檔案移至垃圾桶嗎？"
+	],
 	"Delete theme": [
 		"刪除佈景主題"
 	],
+	"Delete this checkpoint?": [
+		"要刪除此檢查點嗎？"
+	],
 	"Delete user": [
 		"刪除使用者"
+	],
+	"Deleting checkpoints…": [
+		"正在刪除檢查點…"
+	],
+	"Deleting checkpoint…": [
+		"正在刪除檢查點…"
 	],
 	"Describe the change": [
 		"描述變更內容"
@@ -386,41 +950,74 @@
 	"Design system could not load.": [
 		"無法載入設計系統。"
 	],
-	"Design systems are available for block themes.": [
-		"設計系統適用於區塊佈景主題。"
-	],
-	"Disable automatic sidebar collapsing": [
-		"停用側邊欄自動收合"
-	],
-	"Disable automatic site start on prompt": [
-		"停用傳送提示時自動啟動網站"
-	],
-	"Disable batch notes": [
-		"停用批次註解"
+	"Device toolbar": [
+		"裝置工具列"
 	],
 	"Discard changes?": [
 		"要捨棄變更嗎？"
 	],
-	"Dismiss tip": [
-		"關閉提示"
+	"Dismiss credit notice": [
+		"關閉點數通知"
 	],
-	"Do more with WordPress": [
-		"使用 WordPress 完成更多工作"
+	"Docs": [
+		"文件"
 	],
-	"Domains": [
-		"網域"
+	"Domains to check, such as example.com": [
+		"要檢查的網域，例如 example.com"
+	],
+	"Done, thanks!": [
+		"完成，謝謝！"
+	],
+	"Download WordPress Studio": [
+		"下載 WordPress Studio"
+	],
+	"Download WordPress Studio %s?": [
+		"要下載 WordPress Studio %s 嗎？"
+	],
+	"Download the WordPress Studio update?": [
+		"要下載 WordPress Studio 更新嗎？"
 	],
 	"Download update": [
 		"下載更新"
 	],
-	"Drop to add site": [
-		"放開以新增網站"
+	"Download version %s": [
+		"下載版本 %s"
 	],
-	"Drop your file here": [
-		"將檔案拖放至此處"
+	"Drag to reorder, or use the Up and Down arrow keys.": [
+		"拖曳以重新排序，或使用向上鍵和向下鍵。"
 	],
-	"Edit annotation: %s": [
-		"編輯註解：%s"
+	"Drop your file or folder here": [
+		"將檔案或資料夾拖放到這裡"
+	],
+	"Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.": [
+		"朋友透過你的連結加入並在 WordPress.com 首次購買後，你即可獲得 %s 點 AI 點數。"
+	],
+	"Edit annotation %1$d: %2$s": [
+		"編輯註解 %1$d：%2$s"
+	],
+	"Edit local connection": [
+		"編輯本機連結"
+	],
+	"Edit message": [
+		"編輯訊息"
+	],
+	"Edit on your computer. Publish when you’re ready.": [
+		"在你的電腦上編輯，準備就緒後再發佈。"
+	],
+	"Edit your live site in chat": [
+		"在聊天中編輯已上線的網站"
+	],
+	"Edits apply directly to %s.": [
+		"編輯內容會直接套用至 %s。"
+	],
+	"Edits apply directly to the development site.": [
+		"編輯內容會直接套用至開發網站。"
+	],
+	"Edits apply directly to the staging site.": [
+		"編輯內容會直接套用至測試用網站。"
+	],
+	"Edits here go live immediately.": [
+		"此處的編輯內容會立即上線。"
 	],
 	"Email log": [
 		"電子郵件記錄"
@@ -428,35 +1025,80 @@
 	"Email log could not load.": [
 		"無法載入電子郵件記錄。"
 	],
-	"Enable anonymous usage statistics": [
-		"啟用匿名使用統計資料"
+	"Enable the CLI in your terminal": [
+		"在終端機中啟用 CLI"
 	],
-	"Enable automatic sidebar collapsing": [
-		"啟用側邊欄自動收合"
+	"Enter a website URL that starts with http:// or https://.": [
+		"請輸入以 http:// 或 https:// 開頭的網站 URL。"
 	],
-	"Enable automatic site start on prompt": [
-		"啟用傳送提示時自動啟動網站"
+	"Enter a whole number from 1024 to 65535.": [
+		"請輸入 1024 到 65535 之間的整數。"
 	],
-	"Enable batch notes": [
-		"啟用批次註解"
+	"Enter an existing WordPress user in the site’s connection settings.": [
+		"請在網站的連線設定中輸入現有的 WordPress 使用者。"
 	],
-	"Enter a token from claude setup-token, not an API key.": [
-		"請輸入 claude setup-token 產生的權杖，而非 API 金鑰。"
+	"Enter the folder WordPress is in, such as /var/www/html.": [
+		"輸入 WordPress 所在的資料夾，例如 /var/www/html。"
+	],
+	"Enter the path to a private key file.": [
+		"輸入私密金鑰檔案的路徑。"
+	],
+	"Everyone": [
+		"所有人"
+	],
+	"Everything changed in the site since then is undone, including changes made outside the chat, such as in the Site Editor or wp-admin. The site’s current state is saved as a checkpoint first.": [
+		"此後對網站所做的所有變更都會復原，包括在聊天以外 (例如在網站編輯器或 wp-admin 中) 所做的變更。系統會先將網站目前的狀態儲存為檢查點。"
+	],
+	"Everything changed in the site since this checkpoint will be undone. Its current state is saved as a checkpoint first. Restore it?": [
+		"自此檢查點以來對網站所做的所有變更都會復原。系統會先將網站目前的狀態儲存為檢查點。要還原嗎？"
+	],
+	"Everything you need to build WordPress sites with Studio Code.": [
+		"使用 Studio Code 建置 WordPress 網站所需的一切。"
+	],
+	"Existing site": [
+		"現有網站"
 	],
 	"Expand panel": [
 		"展開面板"
 	],
+	"Export a site": [
+		"匯出網站"
+	],
 	"Export site as static HTML files": [
 		"將網站匯出為靜態 HTML 檔案"
+	],
+	"Export the full site, just the content, just the database, or a Blueprint of the full site, users included, that opens in WordPress Studio as a copy of it. Default exports full site.": [
+		"匯出完整網站、僅匯出內容、僅匯出資料庫，或匯出完整網站 (包含使用者) 的藍圖，此藍圖可在 WordPress Studio 中以網站複本的形式開啟。預設會匯出完整網站。"
+	],
+	"Exporting Blueprint…": [
+		"正在匯出藍圖…"
 	],
 	"External AI apps": [
 		"外部 AI 應用程式"
 	],
-	"Failed after %s": [
-		"%s 後失敗"
+	"Failed to add %s to the cart": [
+		"無法將 %s 加入購物車"
+	],
+	"Failed to add the domain": [
+		"無法新增網域"
+	],
+	"Failed to add the domain to the cart": [
+		"無法將網域加入購物車"
 	],
 	"Failed to back up the remote site": [
 		"無法備份遠端網站"
+	],
+	"Failed to change the nameservers": [
+		"無法變更名稱伺服器"
+	],
+	"Failed to change the nameservers of %s": [
+		"無法變更 %s 的名稱伺服器"
+	],
+	"Failed to change the primary domain": [
+		"無法變更主要網域"
+	],
+	"Failed to check %s": [
+		"無法檢查 %s"
 	],
 	"Failed to check backup size": [
 		"無法檢查備份大小"
@@ -464,17 +1106,26 @@
 	"Failed to check backup status": [
 		"無法檢查備份狀態"
 	],
-	"Failed to check import status": [
-		"無法檢查匯入狀態"
+	"Failed to check the authorization code": [
+		"無法檢查授權碼"
 	],
-	"Failed to check the preview site": [
-		"無法檢查預覽網站"
+	"Failed to check the domain": [
+		"無法檢查網域"
 	],
 	"Failed to create the %s site": [
 		"無法建立 %s 網站"
 	],
 	"Failed to create the Space": [
 		"無法建立空間"
+	],
+	"Failed to delete the checkpoint": [
+		"無法刪除檢查點"
+	],
+	"Failed to delete the site’s checkpoints. Proceeding anyway…": [
+		"無法刪除網站的檢查點。仍要繼續…"
+	],
+	"Failed to download the site": [
+		"無法下載網站"
 	],
 	"Failed to export static site": [
 		"無法匯出靜態網站"
@@ -485,26 +1136,107 @@
 	"Failed to find existing preview site in config": [
 		"在設定中找不到現有的預覽網站"
 	],
-	"Failed to load your Spacefast Spaces": [
-		"無法載入你的 Spacefast 空間"
+	"Failed to find the WordPress.com site": [
+		"找不到 WordPress.com 網站"
+	],
+	"Failed to get site plugins and themes: %s": [
+		"無法取得網站的外掛程式和佈景主題：%s"
+	],
+	"Failed to list checkpoints": [
+		"無法列出檢查點"
+	],
+	"Failed to load DNS records": [
+		"無法載入 DNS 記錄"
+	],
+	"Failed to load domains": [
+		"無法載入網域"
+	],
+	"Failed to load the DNS records of %s": [
+		"無法載入 %s 的 DNS 記錄"
+	],
+	"Failed to load the nameservers": [
+		"無法載入名稱伺服器"
+	],
+	"Failed to load the nameservers of %s": [
+		"無法載入 %s 的名稱伺服器"
+	],
+	"Failed to load the site’s domains": [
+		"無法載入網站的網域"
+	],
+	"Failed to load your domains": [
+		"無法載入你的網域"
+	],
+	"Failed to make %s the primary domain": [
+		"無法將 %s 設為主要網域"
 	],
 	"Failed to publish to Spacefast": [
 		"無法發佈至 Spacefast"
 	],
+	"Failed to read the cart": [
+		"無法讀取購物車"
+	],
+	"Failed to restore the checkpoint": [
+		"無法還原檢查點"
+	],
 	"Failed to save connected site": [
 		"無法儲存已連結的網站"
 	],
-	"Feedback areas": [
-		"意見回饋範圍"
+	"Failed to save the checkpoint": [
+		"無法儲存檢查點"
 	],
-	"Feedback sent": [
-		"已傳送意見回饋"
+	"Failed to search for domains": [
+		"無法搜尋網域"
+	],
+	"Failed to set up WordPress": [
+		"無法設定 WordPress"
+	],
+	"Failed to update DNS records": [
+		"無法更新 DNS 記錄"
+	],
+	"Failed to update the DNS records of %s": [
+		"無法更新 %s 的 DNS 記錄"
 	],
 	"Feedback type": [
 		"意見回饋類型"
 	],
-	"First use": [
-		"首次使用"
+	"Files": [
+		"檔案"
+	],
+	"Files could not be loaded.": [
+		"無法載入檔案。"
+	],
+	"Filter sites": [
+		"篩選網站"
+	],
+	"Filter sites in %s": [
+		"篩選 %s 中的網站"
+	],
+	"Find a domain": [
+		"尋找網域"
+	],
+	"Find a domain for Midnight Trio": [
+		"幫 Midnight Trio 找一個網域"
+	],
+	"Find a domain in chat": [
+		"在聊天中尋找網域"
+	],
+	"Find a site via SSH": [
+		"透過 SSH 尋找網站"
+	],
+	"Find site": [
+		"尋找網站"
+	],
+	"Find the WordPress site on your server, then choose where to work.": [
+		"在你的伺服器上找到 WordPress 網站，然後選擇要在哪裡作業。"
+	],
+	"Find your sites": [
+		"尋找你的網站"
+	],
+	"Find, buy and manage domains on WordPress.com": [
+		"在 WordPress.com 尋找、購買及管理網域"
+	],
+	"Finishing setup on WordPress.com…": [
+		"正在 WordPress.com 完成設定…"
 	],
 	"Flush cache": [
 		"清除快取"
@@ -512,35 +1244,74 @@
 	"Flush permalinks": [
 		"重新整理永久連結"
 	],
-	"For publishing sites.": [
-		"用於發佈網站。"
+	"For this chat.": [
+		"用於此聊天。"
 	],
-	"From many, one tool.\nFind strength in community\nfor a better web.": [
-		"眾人成一器，\n社群聚力量，\n共創好網路。"
+	"Free": [
+		"免費"
+	],
+	"Free allowance": [
+		"免費額度"
+	],
+	"Free for the first year with the site’s plan": [
+		"網站方案包含第一年免費"
+	],
+	"Friends joined": [
+		"已加入的朋友"
 	],
 	"Gemini API key": [
 		"Gemini API 金鑰"
 	],
+	"Get a domain on WordPress.com, for a WordPress.com site or on its own: adds it to the cart and opens checkout": [
+		"在 WordPress.com 取得網域 (供 WordPress.com 網站使用或作為獨立網域)：將其加入購物車並開啟結帳頁面"
+	],
+	"Get free starter AI credits.": [
+		"取得免費的入門 AI 點數。"
+	],
 	"Get site info": [
 		"取得網站資訊"
+	],
+	"Getting started": [
+		"開始使用"
 	],
 	"Giant Steps": [
 		"Giant Steps"
 	],
-	"GitHub sign-in was declined.": [
-		"GitHub 登入遭拒。"
+	"Give it a moment, then try again.": [
+		"請稍候片刻，然後再試一次。"
 	],
-	"Google rejected this API key. Check the key and try again.": [
-		"Google 拒絕了此 API 金鑰。請檢查金鑰，然後再試一次。"
+	"Give the ID of a checkpoint, or --all": [
+		"請提供檢查點的 ID，或使用 --all"
+	],
+	"Go to": [
+		"前往"
+	],
+	"Google Gemini API key": [
+		"Google Gemini API 金鑰"
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
 	],
-	"Hide admin bar": [
-		"隱藏管理工具列"
+	"Grok Build": [
+		"Grok Build"
 	],
-	"Hide admin bar by default": [
-		"預設隱藏管理工具列"
+	"Grok sent back an incomplete sign-in.": [
+		"Grok 傳回的登入資訊不完整。"
+	],
+	"HTTPS certificate isn’t trusted": [
+		"HTTPS 憑證未受信任"
+	],
+	"Help improve WordPress Studio": [
+		"協助改善 WordPress Studio"
+	],
+	"Herdr": [
+		"Herdr"
+	],
+	"Hide chat": [
+		"隱藏聊天"
+	],
+	"Hide chat when a site starts": [
+		"網站啟動時隱藏聊天"
 	],
 	"Hide device toolbar": [
 		"隱藏裝置工具列"
@@ -551,11 +1322,14 @@
 	"Hide recent chats": [
 		"隱藏最近的聊天"
 	],
-	"Hide the WordPress admin bar by default on local sites. Change this for individual sites in Browser options.": [
-		"在本機網站上預設隱藏 WordPress 管理工具列。可在「瀏覽器選項」中為個別網站變更此設定。"
+	"Host": [
+		"主機"
 	],
-	"Hints": [
-		"提示"
+	"Hosting": [
+		"主機服務"
+	],
+	"Hosting features are active. WordPress.com is still finishing setup, which can take a few more minutes.": [
+		"主機服務功能已啟用。WordPress.com 仍在完成設定，可能還需要幾分鐘。"
 	],
 	"Hosting providers": [
 		"主機服務提供者"
@@ -563,32 +1337,62 @@
 	"Hostname of the preview site": [
 		"預覽網站的主機名稱"
 	],
+	"Hosts": [
+		"主機"
+	],
+	"How do I save a checkpoint?": [
+		"如何儲存檢查點？"
+	],
 	"How do you want to connect %s?": [
 		"你要如何連結 %s？"
 	],
-	"How to connect": [
-		"連結方式"
+	"How many domains to suggest": [
+		"要建議的網域數量"
+	],
+	"ID of the checkpoint, as `studio checkpoint list` shows it": [
+		"檢查點的 ID (即 `studio checkpoint list` 顯示的 ID)"
 	],
 	"Image annotation": [
 		"圖片註解"
 	],
+	"Image generation": [
+		"圖片產生"
+	],
 	"Import a blueprint or backup": [
 		"匯入藍圖或備份"
 	],
-	"Import cancelled": [
-		"已取消匯入"
+	"Import a blueprint, backup, or static site": [
+		"匯入藍圖、備份或靜態網站"
+	],
+	"Import a database into %s?": [
+		"要將資料庫匯入 %s 嗎？"
+	],
+	"Import a site": [
+		"匯入網站"
+	],
+	"Import content into %s?": [
+		"要將內容匯入 %s 嗎？"
+	],
+	"Import database": [
+		"匯入資料庫"
+	],
+	"Import from a website URL": [
+		"從網站 URL 匯入"
 	],
 	"Import site": [
 		"匯入網站"
 	],
-	"Include this chat’s transcript": [
-		"附上此聊天的記錄"
+	"Importing static site…": [
+		"正在匯入靜態網站…"
+	],
+	"Insert a new line": [
+		"插入新行"
+	],
+	"Inspect a page design": [
+		"檢查頁面設計"
 	],
 	"Inspect design": [
 		"檢查設計"
-	],
-	"Install [Claude Code](https://code.claude.com/docs/en/setup), if you don’t have it yet.": [
-		"如果你還沒有 [Claude Code](https://code.claude.com/docs/en/setup)，請先安裝。"
 	],
 	"Install plugin": [
 		"安裝外掛程式"
@@ -599,23 +1403,44 @@
 	"Install theme": [
 		"安裝佈景主題"
 	],
+	"Instruction files": [
+		"指示檔案"
+	],
+	"Instructions for new chats": [
+		"新聊天的指示"
+	],
 	"Interface reset.": [
 		"介面已重設。"
 	],
-	"Interface theme": [
-		"介面主題"
+	"Invalid export file extension. A Blueprint must be a .zip file.": [
+		"匯出檔案的副檔名無效。藍圖必須是 .zip 檔案。"
+	],
+	"Invite a friend": [
+		"邀請朋友"
+	],
+	"I’ve paid, continue": [
+		"我已付款，繼續"
+	],
+	"JSON-encoded answers to what the agent asks in this run, by question": [
+		"針對代理程式在本次執行中所提問題的回答 (JSON 編碼，依問題列出)"
 	],
 	"Kind of Blue": [
 		"Kind of Blue"
 	],
-	"Liberate": [
-		"遷移網站"
+	"Last pull failed. Pull again to start this site": [
+		"上次提取失敗。請重新提取後再啟動此網站"
+	],
+	"Latest (automatic)": [
+		"最新 (自動)"
 	],
 	"List %s": [
 		"列出%s"
 	],
 	"List connected remote sites": [
 		"列出已連結的遠端網站"
+	],
+	"List every domain of your WordPress.com account": [
+		"列出你 WordPress.com 帳號的所有網域"
 	],
 	"List menus": [
 		"列出選單"
@@ -626,26 +1451,71 @@
 	"List previews": [
 		"列出預覽"
 	],
+	"List the domains of a WordPress.com site, or of your whole account": [
+		"列出某個 WordPress.com 網站或你整個帳號的網域"
+	],
+	"List the site’s checkpoints": [
+		"列出網站的檢查點"
+	],
 	"List themes": [
 		"列出佈景主題"
 	],
 	"List users": [
 		"列出使用者"
 	],
+	"Live site status": [
+		"已上線網站的狀態"
+	],
+	"Live site. Use Alt+Shift+Left or Right Arrow to move this tab.": [
+		"已上線的網站。使用 Alt+Shift+向左鍵或向右鍵即可移動此分頁。"
+	],
 	"Load skill": [
 		"載入技能"
 	],
-	"Loading file…": [
-		"正在載入檔案…"
+	"Loading your invite link": [
+		"正在載入你的邀請連結"
+	],
+	"Local address": [
+		"本機位址"
+	],
+	"Local and preview changes": [
+		"本機與預覽變更"
+	],
+	"Local changes": [
+		"本機變更"
+	],
+	"Local port for this site": [
+		"此網站的本機通訊埠"
+	],
+	"Local site": [
+		"本機網站"
 	],
 	"Log in to WordPress.com to sync sites.": [
 		"登入 WordPress.com 以同步網站。"
 	],
+	"Log in to see your WordPress.com and Pressable sites.": [
+		"登入即可查看你的 WordPress.com 和 Pressable 網站。"
+	],
+	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
+		"用於網站代理程式聊天的登入名稱或電子郵件地址。保留空白則會使用網站唯一的管理員。"
+	],
+	"Login requires an interactive terminal. Run `studio auth login` in your own terminal.": [
+		"登入需要互動式終端機。請在你自己的終端機中執行 `studio auth login`。"
+	],
+	"Look up domains": [
+		"查詢網域"
+	],
 	"Maiden Voyage": [
 		"Maiden Voyage"
 	],
-	"Manage AI credits": [
-		"管理 AI 點數"
+	"Make a change": [
+		"進行變更"
+	],
+	"Make a domain the address a WordPress.com site shows under": [
+		"將某個網域設為 WordPress.com 網站對外顯示的位址"
+	],
+	"Manage account": [
+		"管理帳號"
 	],
 	"Manage cache": [
 		"管理快取"
@@ -653,11 +1523,20 @@
 	"Manage content": [
 		"管理內容"
 	],
+	"Manage credits": [
+		"管理點數"
+	],
+	"Manage domains": [
+		"管理網域"
+	],
 	"Manage media": [
 		"管理媒體"
 	],
 	"Manage menus": [
 		"管理選單"
+	],
+	"Manage models": [
+		"管理模型"
 	],
 	"Manage permalinks": [
 		"管理永久連結"
@@ -665,62 +1544,158 @@
 	"Manage plugins": [
 		"管理外掛程式"
 	],
-	"Manage sharing": [
-		"管理分享"
-	],
 	"Manage site options": [
 		"管理網站選項"
+	],
+	"Manage sites": [
+		"管理網站"
+	],
+	"Manage sites and run WP-CLI from your terminal.": [
+		"從終端機管理網站並執行 WP-CLI。"
 	],
 	"Manage themes": [
 		"管理佈景主題"
 	],
-	"Manage usage": [
-		"管理用量"
-	],
 	"Manage users": [
 		"管理使用者"
+	],
+	"Manual checkpoint": [
+		"手動檢查點"
+	],
+	"Measure page performance": [
+		"測量頁面效能"
+	],
+	"Message actions": [
+		"訊息動作"
 	],
 	"Meta API key": [
 		"Meta API 金鑰"
 	],
-	"Meta is limiting requests on your API key. Try again shortly, or check your limits at dev.meta.ai.": [
-		"Meta 正在限制你的 API 金鑰的要求。請稍後再試，或在 dev.meta.ai 查看你的限制。"
-	],
-	"Meta rejected this API key. Check the key and try again.": [
-		"Meta 拒絕了此 API 金鑰。請檢查金鑰，然後再試一次。"
+	"Microsoft Defender's real-time scanning may slow site creation. To speed it up, we recommend excluding files opened by WordPress Studio and its bundled PHP processes from real-time scanning.": [
+		"Microsoft Defender 的即時掃描可能會降低建立網站的速度。若要加快速度，建議將 WordPress Studio 及其隨附的 PHP 處理程序所開啟的檔案排除在即時掃描之外。"
 	],
 	"Mood Indigo": [
 		"Mood Indigo"
 	],
-	"New WordPress Studio Site": [
-		"新增 WordPress Studio 網站"
+	"More chat actions": [
+		"更多聊天動作"
+	],
+	"Move %s": [
+		"移動 %s"
+	],
+	"Move a domain you own from its current registrar": [
+		"將你擁有的網域從目前的註冊商轉移過來"
+	],
+	"Move to": [
+		"移至"
+	],
+	"Multiple sites can now stay expanded.": [
+		"現在可以讓多個網站保持展開。"
+	],
+	"Name (optional)": [
+		"名稱 (選填)"
+	],
+	"Name of the checkpoint": [
+		"檢查點的名稱"
+	],
+	"Name the site with `--remote-site %s:<site>`, its ID or URL.": [
+		"請使用 `--remote-site %s:<site>`、網站 ID 或 URL 指定網站。"
+	],
+	"Needs credits": [
+		"需要點數"
+	],
+	"New chat ready": [
+		"新聊天已就緒"
+	],
+	"New chats": [
+		"新聊天"
+	],
+	"New section": [
+		"新增區段"
 	],
 	"New site \"%s\"": [
 		"新網站「%s」"
 	],
+	"New site address: %s": [
+		"新的網站位址：%s"
+	],
+	"New site…": [
+		"新網站…"
+	],
 	"New tab": [
 		"新分頁"
 	],
-	"No design system is available for this theme.": [
-		"此佈景主題沒有可用的設計系統。"
+	"New tour dates": [
+		"新的巡演日期"
 	],
-	"No matching sites.": [
-		"沒有相符的網站。"
+	"Newest created": [
+		"最新建立"
 	],
-	"No recipient": [
-		"沒有收件者"
+	"No WordPress.com AI credits left": [
+		"沒有剩餘的 WordPress.com AI 點數"
 	],
-	"Open %s settings": [
-		"開啟「%s」設定"
+	"No WordPress.com site found matching \"%s\"": [
+		"找不到符合「%s」的 WordPress.com 網站"
 	],
-	"Open Folder…": [
-		"開啟資料夾…"
+	"No checkpoint was saved for this message.": [
+		"未替此訊息儲存檢查點。"
 	],
-	"Open Spacefast": [
-		"開啟 Spacefast"
+	"No checkpoint was saved for this prompt: %s": [
+		"未替此提示儲存檢查點：%s"
 	],
-	"Open a project page to annotate.": [
-		"開啟專案頁面以加上註解。"
+	"No checkpoints": [
+		"沒有檢查點"
+	],
+	"No domains found.": [
+		"找不到任何網域。"
+	],
+	"No models found.": [
+		"找不到模型。"
+	],
+	"No sites available to connect": [
+		"沒有可連結的網站"
+	],
+	"No skills found": [
+		"找不到技能"
+	],
+	"Not answered": [
+		"未回答"
+	],
+	"Note": [
+		"備註"
+	],
+	"Off": [
+		"關閉"
+	],
+	"Offer a new chat": [
+		"建議開啟新聊天"
+	],
+	"One of the site’s domains, such as example.com": [
+		"網站的其中一個網域，例如 example.com"
+	],
+	"Only a site with a SQLite database can be exported as a Blueprint.": [
+		"只有使用 SQLite 資料庫的網站才能匯出為藍圖。"
+	],
+	"Only ask for actions detected as potentially unsafe.": [
+		"僅在偵測到可能不安全的動作時詢問。"
+	],
+	"Only one site will stay expanded at a time.": [
+		"一次只會有一個網站保持展開。"
+	],
+	"Only these endings, comma-separated, such as com,io": [
+		"僅限這些結尾 (以半形逗號分隔)，例如 com,io"
+	],
+	"Only you": [
+		"只有你"
+	],
+	"Open Admin": [
+		"開啟管理後台"
+	],
+	"Open Publish": [
+		"開啟「發佈」"
+	],
+	"Open Settings": [
+		"開啟設定"
 	],
 	"Open a site or Blueprint": [
 		"開啟網站或藍圖"
@@ -728,29 +1703,98 @@
 	"Open annotation browser": [
 		"開啟註解瀏覽器"
 	],
+	"Open chat": [
+		"開啟聊天"
+	],
+	"Open checkout in the browser. Use --no-open to print its link only": [
+		"在瀏覽器中開啟結帳頁面。使用 --no-open 則只會輸出其連結"
+	],
 	"Open documentation": [
 		"開啟說明文件"
 	],
 	"Open email log": [
 		"開啟電子郵件記錄"
 	],
+	"Open folder": [
+		"開啟資料夾"
+	],
+	"Open in Browser": [
+		"在瀏覽器中開啟"
+	],
+	"Open link in browser": [
+		"在瀏覽器中開啟連結"
+	],
+	"Open link in new tab": [
+		"在新分頁中開啟連結"
+	],
+	"Open preview: %s": [
+		"開啟預覽：%s"
+	],
+	"Open the annotation browser": [
+		"開啟註解瀏覽器"
+	],
+	"Open the sidebar": [
+		"開啟側邊欄"
+	],
+	"Open the verification email from WordPress.com and follow its link, then come back.": [
+		"請開啟 WordPress.com 寄出的驗證電子郵件並點選其中的連結，然後返回這裡。"
+	],
+	"OpenAI API": [
+		"OpenAI API"
+	],
 	"OpenAI API key": [
 		"OpenAI API 金鑰"
-	],
-	"OpenAI rejected this API key. Check the key and try again.": [
-		"OpenAI 拒絕了此 API 金鑰。請檢查金鑰，然後再試一次。"
 	],
 	"OpenAI’s coding agent in the ChatGPT app.": [
 		"ChatGPT 應用程式中的 OpenAI 程式設計代理程式。"
 	],
+	"OpenRouter API key": [
+		"OpenRouter API 金鑰"
+	],
+	"Opens at %s.": [
+		"開啟位址：%s。"
+	],
+	"Options for %s": [
+		"%s 的選項"
+	],
+	"Options for Pinned": [
+		"「已釘選」的選項"
+	],
+	"Origin": [
+		"來源"
+	],
+	"Original chat": [
+		"原始聊天"
+	],
+	"Other agents": [
+		"其他代理程式"
+	],
+	"Other files": [
+		"其他檔案"
+	],
+	"Other models": [
+		"其他模型"
+	],
+	"Overwrite": [
+		"覆寫"
+	],
+	"Paid plan": [
+		"付費方案"
+	],
 	"Parent folder": [
 		"上層資料夾"
 	],
-	"Paste the token it prints. Usage counts against your Claude plan.": [
-		"貼上它輸出的權杖。用量會計入你的 Claude 方案。"
+	"Paste API key": [
+		"貼上 API 金鑰"
 	],
-	"Pending annotation": [
-		"待處理的註解"
+	"Paste OAuth token": [
+		"貼上 OAuth 權杖"
+	],
+	"Pause queue": [
+		"暫停佇列"
+	],
+	"Pending rewards": [
+		"待發放的獎勵"
 	],
 	"Performance audit": [
 		"效能稽核"
@@ -758,11 +1802,62 @@
 	"Pick design": [
 		"選擇設計"
 	],
+	"Pin %s": [
+		"釘選 %s"
+	],
+	"Pin %s to toolbar": [
+		"將 %s 釘選至工具列"
+	],
+	"Pinned models": [
+		"已釘選的模型"
+	],
+	"Plan": [
+		"方案"
+	],
+	"Plan ended": [
+		"方案已結束"
+	],
+	"Point a domain you own at the site, keeping it at its registrar": [
+		"將你擁有的網域指向網站，並保留在原註冊商"
+	],
+	"Points to site": [
+		"指向網站"
+	],
+	"Port %1$d is already assigned to “%2$s”.": [
+		"通訊埠 %1$d 已指派給「%2$s」。"
+	],
+	"Port %d is in use": [
+		"通訊埠 %d 使用中"
+	],
+	"Port %d is unavailable.": [
+		"通訊埠 %d 無法使用。"
+	],
+	"Posts, pages, and settings": [
+		"文章、頁面和設定"
+	],
 	"Preview browser controls": [
 		"預覽瀏覽器控制項"
 	],
-	"Preview creation cancelled": [
-		"已取消建立預覽"
+	"Preview creation is temporarily unavailable for your account.": [
+		"你的帳號暫時無法建立預覽。"
+	],
+	"Preview details": [
+		"預覽詳細資料"
+	],
+	"Preview expiration": [
+		"預覽到期日"
+	],
+	"Preview has changes": [
+		"預覽有變更"
+	],
+	"Preview is missing your theme edits": [
+		"預覽中缺少你的佈景主題編輯內容"
+	],
+	"Preview link": [
+		"預覽連結"
+	],
+	"Preview links": [
+		"預覽連結"
 	],
 	"Preview site not found": [
 		"找不到預覽網站"
@@ -770,44 +1865,83 @@
 	"Preview tabs": [
 		"預覽分頁"
 	],
+	"Preview updated": [
+		"預覽已更新"
+	],
+	"Previews": [
+		"預覽"
+	],
+	"Price": [
+		"價格"
+	],
+	"Price: %s.": [
+		"價格：%s。"
+	],
+	"Private sites and preview links": [
+		"私人網站和預覽連結"
+	],
 	"Project tools": [
 		"專案工具"
 	],
-	"Publish a static copy of your site to a Spacefast Space. Forms, comments and other features that need WordPress running won’t work in the copy.": [
-		"將你網站的靜態副本發佈至 Spacefast 空間。表單、留言和其他需要 WordPress 執行的功能，在副本中將無法運作。"
-	],
-	"Publish a static copy of your sites to a Spacefast Space.": [
-		"將你網站的靜態副本發佈至 Spacefast 空間。"
+	"Publish destinations": [
+		"發佈目的地"
 	],
 	"Publish new sites or update existing ones on WordPress.com or Pressable.": [
 		"在 WordPress.com 或 Pressable 上發佈新網站或更新現有網站。"
 	],
+	"Publish options could not be loaded.": [
+		"無法載入發佈選項。"
+	],
+	"Publish to %s again?": [
+		"要再次發佈至 %s 嗎？"
+	],
+	"Publish to %s? This replaces the content of that site.": [
+		"要發佈到 %s 嗎？這會取代該網站的內容。"
+	],
 	"Publish to Spacefast": [
 		"發佈至 Spacefast"
 	],
-	"Published sites": [
-		"已發佈的網站"
+	"Publish to WordPress.com or Pressable.": [
+		"發佈至 WordPress.com 或 Pressable。"
 	],
-	"Published to": [
-		"已發佈至"
+	"Publishing needs hosting features.": [
+		"發佈需要主機服務功能。"
 	],
-	"Publishing cancelled": [
-		"已取消發佈"
+	"Pull %1$s into \"%2$s\"": [
+		"將 %1$s 提取至「%2$s」"
 	],
-	"Publishing changes…": [
-		"正在發佈變更…"
+	"Pull %2$s into \"%1$s\"? This replaces what is in the local site.": [
+		"要將 %2$s 提取至「%1$s」嗎？這會取代本機網站中的內容。"
 	],
-	"Pull a WordPress.com or Pressable site to your local site": [
-		"將 WordPress.com 或 Pressable 網站提取至你的本機網站"
+	"Pull a site": [
+		"提取網站"
 	],
-	"Pull only the database (keeps the local files)": [
-		"僅提取資料庫 (保留本機檔案)"
+	"Pull failed for %s": [
+		"%s 提取失敗"
 	],
-	"Pull preview": [
-		"提取預覽"
+	"Pull in progress. Finish the pull to start this site": [
+		"正在提取。請完成提取後再啟動此網站"
 	],
 	"Pull site": [
 		"提取網站"
+	],
+	"Pull with Reprint": [
+		"使用 Reprint 提取"
+	],
+	"Pulling needs hosting features.": [
+		"提取需要主機服務功能。"
+	],
+	"Push \"%1$s\" to %2$s": [
+		"將「%1$s」推送至 %2$s"
+	],
+	"Push \"%1$s\" to %2$s? This replaces what is on the remote site.": [
+		"要將「%1$s」推送至 %2$s 嗎？這會取代遠端網站上的內容。"
+	],
+	"Push a site": [
+		"推送網站"
+	],
+	"Queued": [
+		"已排入佇列"
 	],
 	"Read": [
 		"讀取"
@@ -818,8 +1952,8 @@
 	"Read site title": [
 		"讀取網站標題"
 	],
-	"Recent chats": [
-		"最近的聊天"
+	"Receipts": [
+		"收據"
 	],
 	"Recent chats hidden.": [
 		"已隱藏最近的聊天。"
@@ -827,26 +1961,77 @@
 	"Recent chats shown.": [
 		"已顯示最近的聊天。"
 	],
-	"Recent pages": [
-		"最近的頁面"
+	"Reconnect to the internet to load Blueprints.": [
+		"請重新連線至網際網路以載入藍圖。"
 	],
 	"Refresh preview": [
 		"重新整理預覽"
 	],
+	"Register": [
+		"註冊"
+	],
+	"Register it": [
+		"註冊此網域"
+	],
+	"Registered": [
+		"已註冊"
+	],
 	"Remote environment: %s": [
 		"遠端環境：%s"
+	],
+	"Remove %s from the sidebar?": [
+		"要從側邊欄移除 %s 嗎？"
 	],
 	"Remove Blueprint": [
 		"移除藍圖"
 	],
+	"Remove DNS records: the one with this value, or every record of this type and name": [
+		"移除 DNS 記錄：具有此值的記錄，或此類型和名稱的所有記錄"
+	],
+	"Remove from sidebar": [
+		"從側邊欄移除"
+	],
+	"Remove reply": [
+		"移除回覆"
+	],
+	"Remove selected area": [
+		"移除所選區域"
+	],
+	"Remove the site \"%s\" and its chats from WordPress Studio? Its files stay on your computer.": [
+		"要從 WordPress Studio 移除網站「%s」及其聊天嗎？其檔案仍會保留在你的電腦上。"
+	],
+	"Rename section": [
+		"重新命名區段"
+	],
+	"Reorder %s": [
+		"重新排序 %s"
+	],
+	"Replace %s?": [
+		"要取代 %s 嗎？"
+	],
+	"Replace content on %s?": [
+		"要取代 %s 上的內容嗎？"
+	],
+	"Replace local site": [
+		"取代本機網站"
+	],
+	"Replace preview": [
+		"取代預覽"
+	],
+	"Reply to a message": [
+		"回覆訊息"
+	],
 	"Report an issue on GitHub": [
 		"在 GitHub 上回報問題"
 	],
-	"Request a feature or report a bug.": [
-		"提出功能要求或回報錯誤。"
+	"Requires internet connection.": [
+		"需要網際網路連線。"
 	],
-	"Reset tips": [
-		"重設提示"
+	"Reset filter": [
+		"重設篩選條件"
+	],
+	"Reset the theme, accent color, intensity, and contrast.": [
+		"重設佈景主題、輔色顏色、強度和對比。"
 	],
 	"Resize panel": [
 		"調整面板大小"
@@ -854,17 +2039,53 @@
 	"Resize viewport: %s": [
 		"調整檢視區大小：%s"
 	],
-	"Responsive preview": [
-		"回應式預覽"
+	"Restart to update": [
+		"重新啟動以更新"
 	],
-	"Restore the default interface theme, accent color, intensity, and contrast.": [
-		"還原預設的介面主題、輔色、強度和對比。"
+	"Restore": [
+		"還原"
 	],
-	"Rotate to landscape": [
-		"旋轉為橫向"
+	"Restore %s to before this message?": [
+		"要將 %s 還原至此訊息之前的狀態嗎？"
 	],
-	"Rotate to portrait": [
-		"旋轉為直向"
+	"Restore %s to this checkpoint?": [
+		"要將 %s 還原至此檢查點嗎？"
+	],
+	"Restore the site’s files and database to a checkpoint": [
+		"將網站的檔案和資料庫還原至某個檢查點"
+	],
+	"Restore to before this": [
+		"還原至此訊息之前"
+	],
+	"Restore with checkpoints": [
+		"使用檢查點還原"
+	],
+	"Restoring": [
+		"正在還原…"
+	],
+	"Restoring %s…": [
+		"正在還原 %s…"
+	],
+	"Restoring checkpoint…": [
+		"正在還原檢查點…"
+	],
+	"Restoring rolls back changes since the checkpoint. WordPress Studio saves your current site first.": [
+		"還原會回復自該檢查點以來的變更。WordPress Studio 會先儲存你目前的網站。"
+	],
+	"Resume queue": [
+		"繼續佇列"
+	],
+	"Retry queue": [
+		"重試佇列"
+	],
+	"Rex": [
+		"Rex"
+	],
+	"Roll back your local WordPress and database to a saved checkpoint.": [
+		"將你的本機 WordPress 和資料庫回復至已儲存的檢查點。"
+	],
+	"Rollback": [
+		"回復"
 	],
 	"Rotate viewport": [
 		"旋轉檢視區"
@@ -881,59 +2102,203 @@
 	"Run WordPress code": [
 		"執行 WordPress 程式碼"
 	],
-	"Run this in a terminal, then sign in with your Claude account:": [
-		"在終端機中執行此指令，然後使用你的 Claude 帳號登入："
+	"Run a WP-CLI command": [
+		"執行 WP-CLI 命令"
 	],
 	"SEO audit": [
 		"SEO 稽核"
 	],
+	"SSH key": [
+		"SSH 金鑰"
+	],
 	"Saturation and brightness": [
 		"飽和度和亮度"
 	],
-	"Save annotation (Enter)": [
-		"儲存註解（Enter）"
+	"Save a checkpoint now": [
+		"立即儲存檢查點"
 	],
-	"Select an email to read it.": [
-		"選取電子郵件即可閱讀。"
+	"Save a checkpoint of %s": [
+		"儲存 %s 的檢查點"
 	],
-	"Selected files, content, and settings in WordPress Studio will be overwritten. Your website stays unchanged.": [
-		"WordPress Studio 中選取的檔案、內容和設定將會遭到覆寫。你的網站會維持不變。"
+	"Save a checkpoint of the site’s files and database": [
+		"為網站的檔案和資料庫儲存檢查點"
 	],
-	"Selected files, content, and settings on your website will be overwritten.": [
-		"你網站上選取的檔案、內容和設定將會遭到覆寫。"
+	"Save and restore checkpoints of a site’s files and database": [
+		"儲存及還原網站檔案和資料庫的檢查點"
 	],
-	"Share a temporary copy of your local site with anyone. A preview site expires if it goes about a week without an update.": [
-		"與任何人分享本機網站的暫時副本。預覽網站若約一週未更新，就會到期。"
+	"Save checkpoint": [
+		"儲存檢查點"
 	],
-	"Share details (required)": [
-		"詳細說明 (必填)"
+	"Save checkpoints": [
+		"儲存檢查點"
 	],
-	"Show admin bar by default": [
-		"預設顯示管理工具列"
+	"Save checkpoints automatically": [
+		"自動儲存檢查點"
 	],
-	"Show chat beside the panel when starting a site.": [
-		"啟動網站時，在面板旁顯示聊天。"
+	"Save checkpoint…": [
+		"儲存檢查點…"
+	],
+	"Save each site before a chat message, a pull or an import, so you can go back.": [
+		"在傳送聊天訊息、提取或匯入之前儲存每個網站，方便你回到先前的狀態。"
+	],
+	"Save image": [
+		"儲存圖片"
+	],
+	"Saved by %s": [
+		"由 %s 儲存"
+	],
+	"Saved checkpoints": [
+		"已儲存的檢查點"
+	],
+	"Saves a checkpoint before chat messages, pulls, and imports. Applies to all sites.": [
+		"在傳送聊天訊息、提取和匯入之前儲存檢查點。適用於所有網站。"
+	],
+	"Saves the site’s files and database now, so you can restore it later. It’s kept until you delete it.": [
+		"立即儲存網站的檔案和資料庫，方便你日後還原。檢查點會一直保留，直到你將其刪除為止。"
+	],
+	"Saving a checkpoint of the site…": [
+		"正在儲存網站的檢查點…"
+	],
+	"Saving checkpoint…": [
+		"正在儲存檢查點…"
+	],
+	"Saving restarts the site.": [
+		"儲存後會重新啟動網站。"
+	],
+	"Saving tries to start the site again.": [
+		"儲存後會嘗試重新啟動網站。"
+	],
+	"Scaffold a theme": [
+		"建立佈景主題基本架構"
+	],
+	"Screenshot": [
+		"螢幕截圖"
+	],
+	"Search models": [
+		"搜尋模型"
+	],
+	"Search sites in %s": [
+		"在 %s 中搜尋網站"
+	],
+	"Search skills": [
+		"搜尋技能"
+	],
+	"Seconds resolvers keep the record, from 300 to 86400": [
+		"解析程式保留該記錄的秒數，範圍為 300 到 86400"
+	],
+	"Section name": [
+		"區段名稱"
+	],
+	"See your WordPress.com AI credits and preview usage.": [
+		"查看你的 WordPress.com AI 點數和預覽使用量。"
+	],
+	"Select a connected site": [
+		"選取已連結的網站"
+	],
+	"Select the files and folders to publish.": [
+		"選取要發佈的檔案和資料夾。"
+	],
+	"Selected area %d": [
+		"所選區域 %d"
+	],
+	"Selected areas": [
+		"所選區域"
+	],
+	"Send a WordPress.com request": [
+		"傳送 WordPress.com 要求"
+	],
+	"Send annotations one at a time": [
+		"逐一傳送註解"
+	],
+	"Send now": [
+		"立即傳送"
+	],
+	"Sending message": [
+		"正在傳送訊息"
+	],
+	"Server": [
+		"伺服器"
+	],
+	"Set how much the model thinks in this chat": [
+		"設定模型在此聊天中的思考程度"
+	],
+	"Set up local site": [
+		"設定本機網站"
+	],
+	"Set up your WordPress": [
+		"設定你的 WordPress"
+	],
+	"Share ideas and report problems with the WordPress Studio team.": [
+		"與 WordPress Studio 團隊分享想法並回報問題。"
+	],
+	"Share ideas or report bugs.": [
+		"分享想法或回報錯誤。"
+	],
+	"Share usage data": [
+		"分享使用資料"
+	],
+	"Show and change the DNS records of a domain on WordPress.com": [
+		"顯示及變更 WordPress.com 上某個網域的 DNS 記錄"
 	],
 	"Show device toolbar": [
 		"顯示裝置工具列"
 	],
-	"Show or hide the panel beside your chat.": [
-		"顯示或隱藏聊天旁的面板。"
+	"Show in site": [
+		"在網站中顯示"
 	],
 	"Show panel": [
 		"顯示面板"
 	],
-	"Show whether a preview site or its local site changed since they were synced": [
-		"顯示預覽網站或其本機網站在上次同步後是否有變更"
+	"Show the DNS records of a domain": [
+		"顯示網域的 DNS 記錄"
 	],
-	"Sign in with ChatGPT or use an OpenAI API key.": [
-		"使用 ChatGPT 登入，或使用 OpenAI API 金鑰。"
+	"Show the nameservers of a domain registered with WordPress.com, or point it at a host’s": [
+		"顯示在 WordPress.com 註冊的網域的名稱伺服器，或將其指向主機服務提供者的名稱伺服器"
 	],
-	"Sign in with a GitHub account that has Copilot access.": [
-		"請使用具有 Copilot 存取權的 GitHub 帳號登入。"
+	"Show the setting, or turn sharing on or off": [
+		"顯示此設定，或是開啟或關閉分享"
 	],
-	"Site annotation is not available in the browser yet": [
-		"瀏覽器中尚無法使用網站註解"
+	"Show whether domains can be registered, transferred or connected, and their price": [
+		"顯示網域是否可以註冊、轉移或連結，以及價格"
+	],
+	"Showing %1$s in %2$s.": [
+		"正在顯示「%2$s」中的「%1$s」。"
+	],
+	"Showing %s settings.": [
+		"正在顯示「%s」設定。"
+	],
+	"Sign in to create a preview link.": [
+		"登入以建立預覽連結。"
+	],
+	"Sign in with ChatGPT": [
+		"使用 ChatGPT 登入"
+	],
+	"Sign in with Grok Build": [
+		"使用 Grok Build 登入"
+	],
+	"Sign in with OpenRouter": [
+		"使用 OpenRouter 登入"
+	],
+	"Sign out": [
+		"登出"
+	],
+	"Site %1$s requires a plan with hosting features to sync. Please upgrade at https://my.wordpress.com/sites/%2$s?activate-hosting=true, then try again.": [
+		"網站 %1$s 需要使用包含主機服務功能的方案才能同步。 請前往 https://my.wordpress.com/sites/%2$s?activate-hosting=true 升級，然後再試一次。"
+	],
+	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
+		"網站 %1$s 需要啟用主機服務功能。 請造訪 https://my.wordpress.com/sites/%2$s?activate-hosting=true 以啟用這些功能，然後再試一次。"
+	],
+	"Site agent": [
+		"網站代理程式"
+	],
+	"Site confirmations": [
+		"網站確認"
+	],
+	"Site couldn’t restart": [
+		"網站無法重新啟動"
+	],
+	"Site details": [
+		"網站詳細資料"
 	],
 	"Site exported": [
 		"網站已匯出"
@@ -941,53 +2306,95 @@
 	"Site folder": [
 		"網站資料夾"
 	],
+	"Site imported, but the WordPress server failed to start: %s": [
+		"網站已匯入，但 WordPress 伺服器無法啟動：%s"
+	],
+	"Site link copied": [
+		"已複製網站連結"
+	],
+	"Site menu for %s": [
+		"%s 的網站選單"
+	],
+	"Site setup didn’t finish": [
+		"網站設定未完成"
+	],
 	"Site sources": [
 		"網站來源"
 	],
-	"Sites could not be loaded. Check your internet connection and try again.": [
-		"無法載入網站。請檢查網際網路連線，然後再試一次。"
+	"Sites in “%s” will move to Sites.": [
+		"「%s」中的網站將移至「網站」。"
 	],
-	"Sites will start with the panel expanded.": [
-		"網站啟動時會展開面板。"
+	"Skill": [
+		"技能"
 	],
-	"Skills give AI agents guidance for WordPress development. Changes here apply to all existing sites and set the defaults for new sites.": [
-		"技能可以替 AI 代理程式提供 WordPress 開發指引。此處的變更會套用至所有現有網站，並作為新網站的預設值。"
+	"Skill details": [
+		"技能詳細資料"
+	],
+	"Skill library": [
+		"技能庫"
+	],
+	"Skills list": [
+		"技能清單"
+	],
+	"Skip confirmations": [
+		"略過確認"
+	],
+	"Skip tour": [
+		"略過導覽"
+	],
+	"Slash": [
+		"斜線"
 	],
 	"Something went wrong while updating the live site.": [
 		"更新已上線的網站時發生錯誤。"
 	],
+	"Sort pinned by": [
+		"已釘選項目的排序依據"
+	],
 	"Source is a temporary preview site.": [
 		"來源是暫時的預覽網站。"
 	],
-	"Spacefast sign-in was declined.": [
-		"Spacefast 登入遭拒。"
-	],
-	"Split view": [
-		"分割畫面"
+	"Start building": [
+		"開始建置"
 	],
 	"Start building with free AI credits.": [
 		"使用免費 AI 點數開始建置。"
 	],
-	"Start here": [
-		"從這裡開始"
+	"Start chat": [
+		"開始聊天"
 	],
-	"Start signing in to Spacefast again.": [
-		"請重新開始登入 Spacefast。"
+	"Start new chat": [
+		"開始新聊天"
 	],
-	"Start signing in with ChatGPT again.": [
-		"請重新開始使用 ChatGPT 登入。"
-	],
-	"Start signing in with GitHub again.": [
-		"請重新開始使用 GitHub 登入。"
-	],
-	"Start this site.": [
-		"啟動此網站。"
+	"Start the site when you send a message": [
+		"傳送訊息時啟動網站"
 	],
 	"Static export failed: %s": [
 		"靜態匯出失敗：%s"
 	],
+	"Static site": [
+		"靜態網站"
+	],
 	"Static site exported to %s": [
 		"靜態網站已匯出至 %s"
+	],
+	"Steer": [
+		"引導"
+	],
+	"Stop a site": [
+		"停止網站"
+	],
+	"Storage": [
+		"儲存空間"
+	],
+	"Studio can’t reach %s over SSH. A WordPress.com site needs a plan with hosting features, activated in its settings.": [
+		"Studio 無法透過 SSH 連線至 %s。WordPress.com 網站需要使用包含主機服務功能的方案，並在網站設定中啟用這些功能。"
+	],
+	"Studio has no %1$s site %2$s. Connect it first.": [
+		"Studio 中沒有 %1$s 網站 %2$s。請先連結該網站。"
+	],
+	"Suggest available domains, with their prices": [
+		"建議可用的網域及其價格"
 	],
 	"Supported files: %s.": [
 		"支援的檔案：%s。"
@@ -995,92 +2402,200 @@
 	"Swing Time": [
 		"Swing Time"
 	],
+	"System default": [
+		"系統預設"
+	],
+	"System terminal": [
+		"系統終端機"
+	],
+	"TTL": [
+		"TTL"
+	],
 	"Take Five": [
 		"Take Five"
 	],
-	"Taxonomist": [
-		"分類整理"
+	"Take a screenshot": [
+		"擷取螢幕截圖"
+	],
+	"Take a tour": [
+		"開始導覽"
 	],
 	"Team": [
 		"團隊"
 	],
-	"Thanks for helping improve WordPress Studio. The reference ID for your feedback submission is <id>%s</id>.": [
-		"感謝你協助改善 WordPress Studio。你提交的意見回饋參考 ID 為 <id>%s</id>。"
+	"The DNS records of %s are set where these nameservers are. WordPress.com’s DNS records take effect only with its own nameservers.": [
+		"%s 的 DNS 記錄須在這些名稱伺服器所屬的服務商處設定。WordPress.com 的 DNS 記錄只有在使用其自有名稱伺服器時才會生效。"
 	],
-	"That file type is not supported. Choose a Blueprint, WordPress backup, or XML export file.": [
-		"不支援此檔案類型。請選擇藍圖、WordPress 備份或 XML 匯出檔案。"
+	"The WordPress.com site, by its ID or address. Defaults to the site this local site is connected to": [
+		"WordPress.com 網站 (以 ID 或位址指定)。預設為此本機網站所連結的網站"
 	],
-	"The GitHub sign-in expired. Try again.": [
-		"GitHub 登入已過期，請再試一次。"
+	"The authorization code for %s is not valid.": [
+		"%s 的授權碼無效。"
 	],
-	"The Spacefast sign-in expired. Try again.": [
-		"Spacefast 登入已過期，請再試一次。"
+	"The authorization code the current registrar gives for a transfer": [
+		"目前的註冊商為轉移提供的授權碼"
 	],
-	"The first pull of a site has to include its files. Pull the whole site once, then pull only the database.": [
-		"第一次提取網站時必須包含檔案。請先完整提取網站一次，之後再僅提取資料庫。"
+	"The domain, such as example.com": [
+		"網域，例如 example.com"
 	],
-	"The preview site could not be built from the archive.": [
-		"無法從封存檔建置預覽網站。"
+	"The local port assigned to this site.": [
+		"指派給此網站的本機通訊埠。"
+	],
+	"The name is too long.": [
+		"名稱過長。"
+	],
+	"The name: @ for the domain itself, or a subdomain such as www": [
+		"名稱：@ 代表網域本身，也可以是 www 等子網域"
+	],
+	"The nameservers to use, such as the ones a host gives": [
+		"要使用的名稱伺服器，例如主機服務提供者提供的名稱伺服器"
+	],
+	"The port used behind this site’s custom domain.": [
+		"此網站的自訂網域背後使用的通訊埠。"
+	],
+	"The preview link is invalid.": [
+		"預覽連結無效。"
 	],
 	"The preview site did not become ready within the timeout.": [
 		"預覽網站未在逾時前準備就緒。"
 	],
-	"The preview site has no preview link.": [
-		"此預覽網站沒有預覽連結。"
+	"The priority of an MX record": [
+		"MX 記錄的優先順序"
 	],
-	"The site archive exceeds the %d GB size limit.": [
-		"網站封存檔超過 %d GB 的大小限制。"
+	"The pull failed. Pull again before starting the site.": [
+		"提取失敗。請重新提取後再啟動網站。"
 	],
-	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
-		"此 GitHub 帳號沒有 Copilot 方案。請在 github.com/features/copilot 選擇方案。"
+	"The pulled WordPress core is incomplete.": [
+		"提取的 WordPress 核心程式不完整。"
 	],
-	"This ZIP could not be used. Make sure it contains a valid blueprint.json file at the top level or inside one enclosing folder, and try again.": [
-		"無法使用此 ZIP 檔案。請確認其最上層或某個外層資料夾中包含有效的 blueprint.json 檔案，然後再試一次。"
+	"The record type": [
+		"記錄類型"
 	],
-	"This email is gone.": [
-		"此電子郵件已不存在。"
+	"The requested site is unavailable.": [
+		"要求的網站無法使用。"
 	],
-	"This file took too long to load. Please try again or choose another file.": [
-		"此檔案載入時間過長。請再試一次或選擇其他檔案。"
+	"The site was created, but its chat couldn’t start.": [
+		"網站已建立，但無法開始其聊天。"
 	],
-	"This is an Anthropic key. Add it to Anthropic instead.": [
-		"這是 Anthropic 金鑰，請改為新增至 Anthropic。"
+	"The site’s agent ended the turn without a task ID.": [
+		"網站的代理程式未提供任務 ID 就結束了本回合。"
 	],
-	"This site is no longer available in WordPress Studio.": [
-		"WordPress Studio 中已無法使用此網站。"
+	"The site’s agent must accept credentials over HTTPS on the same origin as its Agent Card.": [
+		"網站的代理程式必須在與其 Agent Card 相同的來源上，透過 HTTPS 接收憑證。"
 	],
-	"This site is not ready to start. %s Re-run `studio pull` to finish the pull, or `studio delete` to remove the site.": [
-		"此網站尚未準備好啟動。%s 請重新執行 `studio pull` 以完成提取，或執行 `studio delete` 以移除網站。"
+	"The site’s agent takes images of 5 MB or smaller.": [
+		"網站的代理程式只接收 5 MB 以下的圖片。"
 	],
-	"This site is over %d GB, so publishing it back to WordPress.com may fail. Publish a smaller selection of files instead.": [
-		"此網站超過 %d GB，因此發佈回 WordPress.com 可能會失敗。請改為發佈較少的檔案。"
+	"The site’s agent takes up to 4 images per message.": [
+		"網站的代理程式每則訊息最多可接收 4 張圖片。"
 	],
-	"Tips reset.": [
-		"提示已重設。"
+	"The site’s plan pays for its first year.": [
+		"網站的方案已包含第一年的費用。"
 	],
-	"To %s": [
-		"收件者：%s"
+	"The value of the record to remove": [
+		"要移除的記錄的值"
 	],
-	"Token is required": [
-		"必須提供權杖"
+	"The value: an address, a hostname or text": [
+		"值：位址、主機名稱或文字"
 	],
-	"Try downloading the update again.": [
-		"請嘗試重新下載更新。"
+	"Themes": [
+		"佈景主題"
+	],
+	"These are WordPress.com’s: it serves the domain’s DNS records.": [
+		"這些是 WordPress.com 的名稱伺服器：此網域的 DNS 記錄由 WordPress.com 提供。"
+	],
+	"These are domains on WordPress.com. For a local site’s address, such as mysite.local, use `studio config set --domain`.": [
+		"這些是 WordPress.com 上的網域。如要設定本機網站的位址 (例如 mysite.local)，請使用 `studio config set --domain`。"
+	],
+	"These messages won’t send by themselves.": [
+		"這些訊息不會自動傳送。"
+	],
+	"Thinking: %s": [
+		"思考：%s"
+	],
+	"This can take a few minutes.": [
+		"這可能需要幾分鐘的時間。"
+	],
+	"This chat now uses “%s”": [
+		"此聊天現在使用「%s」"
+	],
+	"This destination cannot create a site from this panel yet.": [
+		"此目的地尚無法從此面板建立網站。"
+	],
+	"This hides the chat from the sidebar. You can still find it in the command palette.": [
+		"這會將聊天從側邊欄隱藏。你仍可在命令選擇區中找到。"
+	],
+	"This removes the connection to your local site. To publish to this destination again, reconnect it.": [
+		"這會移除與你本機網站的連結。如要再次發佈到此目的地，請重新連結。"
+	],
+	"This site is no longer available": [
+		"此網站已無法使用"
+	],
+	"This site is not eligible for hosting features.": [
+		"此網站不符合使用主機服務功能的資格。"
+	],
+	"This site is taking longer than expected to become ready. Check its status on WordPress.com.": [
+		"此網站準備就緒所需的時間比預期久。請在 WordPress.com 查看其狀態。"
+	],
+	"This site needs hosting features.": [
+		"此網站需要主機服務功能。"
+	],
+	"This site’s agent is unavailable. Connect the site again.": [
+		"此網站的代理程式無法使用。請重新連結網站。"
+	],
+	"Tint intensity": [
+		"色調強度"
+	],
+	"To buy one, run `%s`: it adds the domain to your cart and gives you the checkout link.": [
+		"如要購買，請執行 `%s`：此命令會將網域加入你的購物車，並提供結帳連結。"
+	],
+	"Top up your credits": [
+		"儲值點數"
+	],
+	"Tour paused": [
+		"導覽已暫停"
+	],
+	"Transfer": [
+		"轉移"
+	],
+	"Transfer it to WordPress.com from its current registrar": [
+		"將其從目前的註冊商轉移至 WordPress.com"
+	],
+	"Transferring": [
+		"轉移中"
+	],
+	"Transferring %s needs the authorization code from its current registrar (--auth-code).": [
+		"轉移 %s 需要目前註冊商提供的授權碼 (--auth-code)。"
+	],
+	"Transferring %s needs the authorization code from its registrar.": [
+		"轉移 %s 需要其註冊商提供的授權碼。"
 	],
 	"Try starting the chat again, or open your site.": [
 		"請嘗試重新開始聊天，或開啟你的網站。"
 	],
+	"Turn it off at any time with `studio telemetry off`.": [
+		"你可以隨時使用 `studio telemetry off` 將其關閉。"
+	],
 	"Unable to open this folder.": [
 		"無法開啟此資料夾。"
 	],
-	"Unable to open this source.": [
-		"無法開啟此來源。"
+	"Undo changes": [
+		"復原變更"
 	],
 	"Unexpected response from server while checking backup status": [
 		"檢查備份狀態時，伺服器傳回非預期的回應"
 	],
-	"Unsupported backup file": [
-		"不支援的備份檔案"
+	"Unpin %s": [
+		"取消釘選 %s"
+	],
+	"Unsupported visibility setting.": [
+		"不支援的可見度設定。"
+	],
+	"Update WordPress Studio": [
+		"更新 WordPress Studio"
+	],
+	"Update a preview site": [
+		"更新預覽網站"
 	],
 	"Update all plugins": [
 		"更新所有外掛程式"
@@ -1094,59 +2609,110 @@
 	"Update site title": [
 		"更新網站標題"
 	],
+	"Update the site’s Agents API to use agent-scoped application passwords.": [
+		"請更新網站的 Agents API，以使用代理程式專用的應用程式密碼。"
+	],
 	"Update user": [
 		"更新使用者"
 	],
-	"Usage is billed through your Anthropic account.": [
-		"用量將透過你的 Anthropic 帳號計費。"
+	"Usage data sharing is off.": [
+		"使用資料分享已關閉。"
 	],
-	"Usage is billed through your Google AI Studio project.": [
-		"用量將透過你的 Google AI Studio 專案計費。"
+	"Usage data sharing is on. When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"使用資料分享已開啟。當你登入 WordPress.com 時，新的使用資料會與你的帳號建立關聯。"
 	],
-	"Usage is billed through your Meta Model API account.": [
-		"用量將透過你的 Meta Model API 帳號計費。"
+	"Use %s models in chat.": [
+		"在聊天中使用 %s 模型。"
 	],
-	"Usage is billed through your OpenAI account.": [
-		"用量將透過你的 OpenAI 帳號計費。"
+	"Use ChatGPT": [
+		"使用 ChatGPT"
 	],
-	"Use Alt+Shift+Left or Right Arrow to move this tab.": [
-		"使用 Alt+Shift+向左鍵或向右鍵移動此分頁。"
+	"Use ChatGPT or an OpenAI API key.": [
+		"使用 ChatGPT 或 OpenAI API 金鑰。"
 	],
-	"Use Gemini with a Gemini API key.": [
-		"透過 Gemini API 金鑰使用 Gemini。"
+	"Use Claude with your subscription or an API key.": [
+		"透過你的訂閱或 API 金鑰使用 Claude。"
 	],
-	"Use Muse models with your Meta API key.": [
-		"透過你的 Meta API 金鑰使用 Muse 模型。"
+	"Use Grok Build or an xAI API key.": [
+		"使用 Grok Build 或 xAI API 金鑰。"
 	],
-	"Use an Anthropic API key or a Claude subscription token.": [
-		"使用 Anthropic API 金鑰或 Claude 訂閱權杖。"
+	"Use SSH…": [
+		"使用 SSH…"
 	],
-	"Using ChatGPT plan": [
-		"正在使用 ChatGPT 方案"
+	"Use WordPress.com to share previews and keep your sites in sync.": [
+		"使用 WordPress.com 分享預覽，並讓你的網站保持同步。"
 	],
-	"Using Claude plan": [
-		"正在使用 Claude 方案"
+	"Use WordPress.com’s nameservers again": [
+		"重新使用 WordPress.com 的名稱伺服器"
 	],
-	"Using Copilot plan": [
-		"正在使用 Copilot 方案"
+	"Use a Claude subscription": [
+		"使用 Claude 訂閱"
+	],
+	"Use a Claude token or an API key.": [
+		"使用 Claude 權杖或 API 金鑰。"
+	],
+	"Use a GitHub account with Copilot access.": [
+		"使用具有 Copilot 存取權的 GitHub 帳號。"
+	],
+	"Use a subscription or API key.": [
+		"使用訂閱或 API 金鑰。"
+	],
+	"Use an API key": [
+		"使用 API 金鑰"
+	],
+	"Use an OpenAI API key.": [
+		"使用 OpenAI API 金鑰。"
+	],
+	"Use an xAI API key.": [
+		"使用 xAI API 金鑰。"
+	],
+	"Use preview version": [
+		"使用預覽版本"
+	],
+	"Users aren’t published: posts by authors who aren’t users of the live site are credited to an administrator of the live site.": [
+		"使用者不會一併發佈：如果文章作者不是已上線網站的使用者，其文章會歸在已上線網站的某位管理員名下。"
 	],
 	"Validate blocks": [
 		"驗證區塊"
 	],
-	"Visit previews": [
-		"造訪預覽"
+	"Verify your email to use WordPress.com AI.": [
+		"請驗證你的電子郵件地址，以使用 WordPress.com AI。"
 	],
-	"Visual Annotations": [
-		"視覺化註解"
+	"View checkpoints": [
+		"檢視檢查點"
 	],
-	"Waiting for %s": [
-		"已等候 %s"
+	"View site": [
+		"檢視網站"
+	],
+	"Visibility settings are only available for WordPress.com sites.": [
+		"可見度設定僅適用於 WordPress.com 網站。"
+	],
+	"Wait for active chats to finish before archiving.": [
+		"請等候進行中的聊天完成後再封存。"
+	],
+	"We added %s free AI credit to your account.": [
+		"我們已在你的帳號中新增 %s 點免費 AI 點數。"
 	],
 	"What would you like to open?": [
 		"你想開啟什麼？"
 	],
+	"What’s New": [
+		"新功能"
+	],
+	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"當你登入 WordPress.com 時，新的使用資料會與你的帳號建立關聯。"
+	],
+	"Where do you want to work?": [
+		"你想在哪裡作業？"
+	],
+	"With a WordPress.com account, you can build with the agent, share previews, and publish.": [
+		"有了 WordPress.com 帳號，你就能透過代理程式建置網站、分享預覽並發佈。"
+	],
 	"WordPress Studio CLI for terminal": [
 		"適用於終端機的 WordPress Studio CLI"
+	],
+	"WordPress Studio can’t pull a multisite network over SSH.": [
+		"WordPress Studio 無法透過 SSH 提取多站台網路。"
 	],
 	"WordPress Studio could not download this backup.": [
 		"WordPress Studio 無法下載此備份。"
@@ -1154,65 +2720,173 @@
 	"WordPress Studio could not open the email folder.": [
 		"WordPress Studio 無法開啟電子郵件資料夾。"
 	],
-	"WordPress Studio could not open the folder. Please try again.": [
-		"WordPress Studio 無法開啟資料夾，請再試一次。"
-	],
 	"WordPress Studio could not open the site.": [
 		"WordPress Studio 無法開啟網站。"
+	],
+	"WordPress Studio couldn’t set up SSH access to %s.": [
+		"WordPress Studio 無法設定對 %s 的 SSH 存取權。"
 	],
 	"WordPress Studio is finishing an update": [
 		"WordPress Studio 正在完成更新"
 	],
-	"WordPress Studio team": [
-		"WordPress Studio 團隊"
+	"WordPress Studio is missing some of its files": [
+		"WordPress Studio 缺少部分檔案"
+	],
+	"WordPress Studio needs a system keychain to store this site’s agent-scoped application password.": [
+		"WordPress Studio 需要系統鑰匙圈，才能儲存此網站的代理程式專用應用程式密碼。"
+	],
+	"WordPress Studio opens sites in this browser.": [
+		"WordPress Studio 會在此瀏覽器中開啟網站。"
+	],
+	"WordPress could not connect to the database that the wp-config.php file in this folder points to. Check that the database server is running and that the settings in wp-config.php are correct, then try again, or import a backup of the site into a new site.": [
+		"WordPress 無法連線至此資料夾中 wp-config.php 檔案所指向的資料庫。請確認資料庫伺服器正在執行，且 wp-config.php 中的設定正確無誤，然後再試一次，或將網站的備份匯入新網站。"
+	],
+	"WordPress folder": [
+		"WordPress 資料夾"
+	],
+	"WordPress user": [
+		"WordPress 使用者"
+	],
+	"WordPress.com AI access": [
+		"WordPress.com AI 存取權"
+	],
+	"WordPress.com AI credits": [
+		"WordPress.com AI 點數"
 	],
 	"WordPress.com API": [
 		"WordPress.com API"
 	],
+	"WordPress.com account": [
+		"WordPress.com 帳號"
+	],
+	"WordPress.com account actions": [
+		"WordPress.com 帳號動作"
+	],
 	"WordPress.com hosting": [
 		"WordPress.com 主機服務"
 	],
-	"Worked for %s": [
-		"共處理 %s"
+	"WordPress.com hosting features are required.": [
+		"需要 WordPress.com 主機服務功能。"
 	],
-	"Working for %s": [
-		"已處理 %s"
+	"Words to base the domains on, such as the site’s name": [
+		"用來產生網域的關鍵字，例如網站名稱"
+	],
+	"Work locally": [
+		"在本機作業"
+	],
+	"Work locally on %s": [
+		"在本機的 %s 上作業"
+	],
+	"Work on development site": [
+		"在開發網站執行作業"
+	],
+	"Work on live site": [
+		"在已上線的網站執行作業"
+	],
+	"Work on staging site": [
+		"在測試用網站執行作業"
 	],
 	"Workspace navigation": [
 		"工作區導覽"
 	],
+	"Write the instructions the agent must follow.": [
+		"撰寫代理程式必須遵循的指示。"
+	],
+	"Write the steps the agent must follow.": [
+		"撰寫代理程式必須遵循的步驟。"
+	],
+	"Yes": [
+		"是"
+	],
+	"You": [
+		"你"
+	],
+	"You can add another site here anytime.": [
+		"你隨時可以在這裡新增其他網站。"
+	],
+	"You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.": [
+		"你可以重新加入此網站並接續先前的聊天。網站仍會保留在其伺服器上，發佈連結也會繼續運作。"
+	],
+	"You can attach up to %d images per message": [
+		"每則訊息最多可附加 %d 張圖片"
+	],
 	"You can close this tab and return to WordPress Studio.": [
 		"你可以關閉此分頁並返回 WordPress Studio。"
 	],
-	"You reached your ChatGPT plan’s usage limit. Manage usage at chatgpt.com/settings/usage.": [
-		"你已達到 ChatGPT 方案的用量上限。請在 chatgpt.com/settings/usage 管理用量。"
+	"You don’t have permission to manage this site.": [
+		"你沒有管理此網站的權限。"
 	],
-	"You reached your Copilot plan’s usage limit. Manage usage at github.com/settings/copilot.": [
-		"你已達到 Copilot 方案的用量上限。請在 github.com/settings/copilot 管理用量。"
+	"You must provide a valid checkpoint command": [
+		"你必須提供有效的 checkpoint 命令"
 	],
-	"You stopped after %s": [
-		"你在 %s 後停止"
+	"You must provide a valid dns command": [
+		"你必須提供有效的 dns 命令"
 	],
-	"You're not logged in to WordPress.com. Log in now?": [
-		"你尚未登入 WordPress.com。要立即登入嗎？"
+	"You must provide a valid domain command": [
+		"你必須提供有效的 domain 命令"
 	],
-	"Your ChatGPT plan can’t be used in WordPress Studio.": [
-		"你的 ChatGPT 方案無法在 WordPress Studio 中使用。"
+	"You won’t be able to restore the site to it.": [
+		"你將無法再將網站還原至此檢查點。"
 	],
-	"Your ChatGPT sign-in no longer works. Connect ChatGPT again in Settings.": [
-		"你的 ChatGPT 登入已失效。請在「設定」中重新連結 ChatGPT。"
+	"Your changes were pulled successfully.": [
+		"已成功提取你的變更。"
 	],
-	"Your Copilot plan doesn’t include this model. Pick another one, or turn it on at github.com/settings/copilot.": [
-		"你的 Copilot 方案不包含此模型。請選擇其他模型，或在 github.com/settings/copilot 開啟此模型。"
+	"Your invite link": [
+		"你的邀請連結"
 	],
-	"Your Spacefast sign-in no longer works. Connect Spacefast again.": [
-		"你的 Spacefast 登入已失效，請重新連結 Spacefast。"
+	"Your invite link couldn’t be loaded.": [
+		"無法載入你的邀請連結。"
 	],
-	"Your preview moved to WordPress.com, so its link changed. New link: %s": [
-		"你的預覽已移至 WordPress.com，因此連結已變更。新連結：%s"
+	"Your models need credits": [
+		"你的模型需要點數"
 	],
-	"Your unsaved changes will be lost.": [
-		"你尚未儲存的變更將會遺失。"
+	"Your plan has ended.": [
+		"你的方案已結束。"
+	],
+	"Your preview has changes": [
+		"你的預覽有變更"
+	],
+	"Your server’s setting": [
+		"你的伺服器設定"
+	],
+	"Your site is ready to publish": [
+		"你的網站已可發佈"
+	],
+	"Your site stays on WordPress.com. Your plan includes hosting features like SSH and SFTP, and activating them lets WordPress Studio connect to it.": [
+		"你的網站仍會保留在 WordPress.com。你的方案包含 SSH 和 SFTP 等主機服務功能，啟用後 WordPress Studio 即可連線至該網站。"
+	],
+	"Your site was created": [
+		"你的網站已建立"
+	],
+	"Your sites and Studio Code on a machine of your own, from any browser. Log in with your WordPress.com account to open your workspace.": [
+		"在你專屬的機器上執行你的網站和 Studio Code，並可透過任何瀏覽器存取。使用你的 WordPress.com 帳號登入，即可開啟工作區。"
+	],
+	"You’ll complete your purchase on WordPress.com.": [
+		"你將在 WordPress.com 完成購買。"
+	],
+	"You’ll need to log in again to use WordPress.com features in WordPress Studio.": [
+		"你必須重新登入，才能在 WordPress Studio 中使用 WordPress.com 功能。"
+	],
+	"You’re now sharing usage data": [
+		"你現在正在分享使用資料"
+	],
+	"You’re offline": [
+		"你目前為離線狀態"
+	],
+	"a checkpoint restore": [
+		"檢查點還原"
+	],
+	"cmux": [
+		"cmux"
+	],
+	"database": [
+		"資料庫"
+	],
+	"files": [
+		"檔案"
+	],
+	"files and database": [
+		"檔案和資料庫"
 	],
 	"inline content": [
 		"內嵌內容"
@@ -1222,6 +2896,9 @@
 	],
 	"media items": [
 		"媒體項目"
+	],
+	"other files": [
+		"其他檔案"
 	],
 	"page": [
 		"頁面"
@@ -1234,6 +2911,21 @@
 	],
 	"posts": [
 		"文章"
+	],
+	"themes": [
+		"佈景主題"
+	],
+	"unknown reason": [
+		"原因不明"
+	],
+	"wp-content files": [
+		"wp-content 檔案"
+	],
+	"xAI API": [
+		"xAI API"
+	],
+	"xAI API key": [
+		"xAI API 金鑰"
 	],
 	"· %d%%": [
 		"· %d%%"

@@ -5,20 +5,23 @@ import { renderApp } from '@/test/render';
 
 describe( 'the empty workspace', () => {
 	it( 'leaves Add site to the welcome, which opens it itself', async () => {
-		renderApp( { path: '/sites?welcome=true' } );
+		renderApp( {
+			connector: createFakeConnector( { onboardingCompleted: false } ),
+			path: '/sites',
+		} );
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Welcome to WordPress Studio' } )
 		).toBeVisible();
-		expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'offers Add site, then leaves for a site that appears', async () => {
 		const connector = createFakeConnector();
 		const { history, user } = renderApp( { connector, path: '/sites' } );
-		expect( await screen.findByRole( 'dialog', { name: 'Add site' } ) ).toBeVisible();
+		expect( await screen.findByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
 		await user.keyboard( '{Escape}' );
 		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: 'Add site' } ) ).not.toBeInTheDocument()
+			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument()
 		);
 
 		const toggle = screen

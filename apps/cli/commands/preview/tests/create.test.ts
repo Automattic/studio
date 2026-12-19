@@ -149,12 +149,14 @@ describe( 'Preview Create Command', () => {
 
 		expect( findEditedDefaultThemes ).toHaveBeenCalledWith( mockFolder );
 		expect( logger.reportWarning ).toHaveBeenCalledWith(
-			expect.stringContaining( 'Your changes to Twenty Twenty-Five’s files' )
+			expect.stringContaining( 'This preview uses the original theme files for Twenty Twenty-Five' )
 		);
 		expect( reportSyncActivity ).toHaveBeenLastCalledWith( 'site-123', {
 			kind: 'success',
 			direction: 'preview',
-			warning: expect.stringContaining( 'Your changes to Twenty Twenty-Five’s files' ),
+			warning: expect.stringContaining(
+				'This preview uses the original theme files for Twenty Twenty-Five'
+			),
 		} );
 	} );
 
@@ -261,12 +263,12 @@ describe( 'Preview Create Command', () => {
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.PREVIEW_SITE_CREATE,
 			expect.objectContaining( {
+				blog_id: mockAtomicSiteId,
 				success: true,
 				site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
 				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
 				time_ms: expect.any( Number ),
 				site_preview_count: 2,
-				channel: 'studio-cli',
 			} )
 		);
 	} );
@@ -283,6 +285,8 @@ describe( 'Preview Create Command', () => {
 			site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
 		} );
 		expect( props ).not.toHaveProperty( 'preview_id' );
+		// No WordPress.com site exists yet.
+		expect( props?.blog_id ).toBeUndefined();
 	} );
 
 	it( 'keeps preview context when a failure follows saving the preview', async () => {
@@ -297,6 +301,7 @@ describe( 'Preview Create Command', () => {
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.PREVIEW_SITE_CREATE,
 			expect.objectContaining( {
+				blog_id: mockAtomicSiteId,
 				success: false,
 				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
 			} )
@@ -308,7 +313,7 @@ describe( 'Preview Create Command', () => {
 		await runCommand( mockFolder );
 		expect( recordTracksEvent ).toHaveBeenCalledWith(
 			TRACKS_EVENTS.PREVIEW_SITE_CREATE,
-			expect.objectContaining( { success: true, channel: 'studio-cli' } )
+			expect.objectContaining( { success: true } )
 		);
 	} );
 
@@ -325,7 +330,6 @@ describe( 'Preview Create Command', () => {
 				success: false,
 				failure_reason: 'upload',
 				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
 			} )
 		);
 	} );

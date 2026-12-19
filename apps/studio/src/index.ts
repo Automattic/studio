@@ -1,6 +1,7 @@
 import {
 	app,
 	BrowserWindow,
+	clipboard,
 	ipcMain,
 	session,
 	type IpcMainInvokeEvent,
@@ -11,6 +12,7 @@ import {
 	shell,
 	type WebContents,
 } from 'electron';
+import fs from 'fs';
 import path from 'path';
 import * as Sentry from '@sentry/electron/main';
 import { moveAiSessionsToStudioDir } from '@studio/agent/node/sessions/root-migration';
@@ -23,11 +25,13 @@ import { getOrCreateSentryUserId, readSentryUserId } from '@studio/common/lib/in
 import { getSentryReleaseInfo } from '@studio/common/lib/sentry-release';
 import { runStartupTasks } from '@studio/common/lib/startup-tasks';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
+import { initializeTour } from '@studio/common/lib/user-settings/tour';
 import {
 	readQuitSitesBehavior,
 	writeQuitSitesBehavior,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { updateSiteMetadata } from '@studio/common/sites/metadata';
+import { closeKeptSshConnections, ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { installExtension, REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer';
 import { IPC_VOID_HANDLERS } from 'src/constants';
@@ -55,6 +59,7 @@ import {
 import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
+import { canAnnotateWebview } from 'src/lib/preview-browser';
 import { forwardPreviewShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
@@ -75,7 +80,8 @@ import { stopCliCommands } from 'src/modules/cli/lib/execute-command';
 import { autoInstallLinuxCliIfNeeded } from 'src/modules/cli/lib/linux-installation-manager';
 import { autoInstallMacOSCliIfNeeded } from 'src/modules/cli/lib/macos-installation-manager';
 import { autoInstallWindowsCliIfNeeded } from 'src/modules/cli/lib/windows-installation-manager';
-import { getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
+import { getBundledNodeBinaryPath, getCliPath, getWpCliPharPath } from 'src/storage/paths';
+import { setupMenu } from 'src/menu';
 import { getAutoUpdaterState, setupUpdates } from 'src/updates';
 import type { QuitSitesBehavior } from '@studio/common/lib/user-settings/preferences';
 // eslint-disable-next-line import-x/order
@@ -101,13 +107,110 @@ function openSitePreviewPopupUrl( contents: WebContents, url: string ) {
 	}
 }
 
-// The site preview is a single pane, so it has nowhere to open new windows.
 // Scripts like the block editor's Preview open a blank window and point it at
 // the real URL later, so those get a hidden window that is followed instead.
 function handleSitePreviewPopups( contents: WebContents ) {
+	const sendPreviewAction = (
+		request:
+			| { action: 'open-link' | 'attach-image'; url: string }
+			| { action: 'annotate'; x: number; y: number }
+	) => {
+		if ( contents.isDestroyed() ) return false;
+		const host = contents.hostWebContents;
+		if ( host && ! host.isDestroyed() ) {
+			host.send( 'preview-action', { guestId: contents.id, ...request } );
+			return true;
+		}
+		return false;
+	};
+	contents.on(
+		'context-menu',
+		(
+			_event,
+			{ linkURL, mediaType, srcURL, x, y, isEditable, editFlags, selectionText, hasImageContents }
+		) => {
+			const items: Electron.MenuItemConstructorOptions[] = [];
+			const group = ( ...actions: Electron.MenuItemConstructorOptions[] ) => {
+				if ( items.length ) items.push( { type: 'separator' } );
+				items.push( ...actions );
+			};
+			const image = mediaType === 'image' && /^(https?:\/\/|data:image\/)/i.test( srcURL );
+			const url = parseWebUrl( linkURL );
+			if ( canAnnotateWebview( contents ) )
+				items.push( {
+					label: __( 'Annotate' ),
+					click: () => sendPreviewAction( { action: 'annotate', x, y } ),
+				} );
+			if ( image )
+				group(
+					{
+						label: __( 'Attach image to chat' ),
+						click: () => sendPreviewAction( { action: 'attach-image', url: srcURL } ),
+					},
+					{ label: __( 'Save image as…' ), click: () => contents.downloadURL( srcURL ) },
+					{
+						label: __( 'Copy image' ),
+						enabled: hasImageContents,
+						click: () => contents.copyImageAt( x, y ),
+					}
+				);
+			if ( isEditable ) {
+				group(
+					{ label: __( 'Undo' ), enabled: editFlags.canUndo, click: () => contents.undo() },
+					{ label: __( 'Redo' ), enabled: editFlags.canRedo, click: () => contents.redo() }
+				);
+				group(
+					{ label: __( 'Cut' ), enabled: editFlags.canCut, click: () => contents.cut() },
+					{ label: __( 'Copy' ), enabled: editFlags.canCopy, click: () => contents.copy() },
+					{ label: __( 'Paste' ), enabled: editFlags.canPaste, click: () => contents.paste() },
+					{
+						label: __( 'Select all' ),
+						enabled: editFlags.canSelectAll,
+						click: () => contents.selectAll(),
+					}
+				);
+			} else if ( selectionText ) group( { label: __( 'Copy' ), click: () => contents.copy() } );
+			if ( url )
+				group(
+					isOtherSiteThanPreview( contents, url )
+						? {
+								label: __( 'Open link in browser' ),
+								click: () => void shell.openExternal( url ).catch( () => undefined ),
+						  }
+						: {
+								label: __( 'Open link in new tab' ),
+								click: () => sendPreviewAction( { action: 'open-link', url } ),
+						  },
+					{ label: __( 'Copy link' ), click: () => clipboard.writeText( url ) }
+				);
+			if ( ! image && ! url && ! selectionText && ! isEditable )
+				group(
+					{
+						label: __( 'Back' ),
+						enabled: contents.navigationHistory.canGoBack(),
+						click: () => contents.navigationHistory.goBack(),
+					},
+					{
+						label: __( 'Forward' ),
+						enabled: contents.navigationHistory.canGoForward(),
+						click: () => contents.navigationHistory.goForward(),
+					},
+					{ label: __( 'Reload' ), click: () => contents.reload() }
+				);
+			group( { label: __( 'Inspect' ), click: () => contents.inspectElement( x, y ) } );
+			Menu.buildFromTemplate( items ).popup();
+		}
+	);
 	contents.setWindowOpenHandler( ( details ) => {
 		const url = parseWebUrl( details.url );
 		if ( url ) {
+			if (
+				details.disposition === 'background-tab' &&
+				! details.postBody &&
+				! isOtherSiteThanPreview( contents, url ) &&
+				sendPreviewAction( { action: 'open-link', url } )
+			)
+				return { action: 'deny' };
 			openSitePreviewPopupUrl( contents, url );
 			return { action: 'deny' };
 		}
@@ -233,7 +336,12 @@ async function appBoot() {
 
 	setupLogging();
 
-	setupUpdates();
+	setupUpdates( { onUpdateReady: () => void setupMenu() } );
+
+	// The WP-CLI the SSH sites provider runs on the servers it reaches, when it connects a site here.
+	process.env.STUDIO_WP_CLI_PHAR = getWpCliPharPath();
+	// The SSH connections the chats keep between turns close when the app quits.
+	ownKeptSshConnections();
 
 	if ( process.defaultApp ) {
 		if ( process.argv.length >= 2 ) {
@@ -405,6 +513,11 @@ async function appBoot() {
 					return;
 				}
 
+				if ( isQuittingConfirmed ) {
+					relaunchAfterQuit( customProtocolParameter ? [ customProtocolParameter ] : [] );
+					return;
+				}
+
 				const mainWindow = await getMainWindow();
 				// CLI commands are likely invoked from other apps, so we need to avoid changing app focus.
 				const isCLI = argv?.find( ( arg ) => arg.startsWith( '--cli=' ) );
@@ -553,6 +666,8 @@ async function appBoot() {
 		await startCliEventsSubscriber();
 		void refreshSpotlightIndex();
 
+		await initializeTour();
+
 		await createMainWindow();
 
 		void setupSentryUserId().catch( Sentry.captureException );
@@ -616,6 +731,28 @@ async function appBoot() {
 	let shouldStopSitesOnQuit = true;
 	let isQuittingConfirmed = false;
 	let restartSitesOnLaunch = true;
+
+	// Opening Studio while it quits would show a window the quit then closes, so the new launch waits
+	// for this instance to exit. On Windows, Squirrel's launcher next to the version folders starts the
+	// newest one, which is the update when one was installed meanwhile.
+	function relaunchAfterQuit( links: string[] ) {
+		console.log( 'Studio was opened while quitting, it opens again once it has quit' );
+		const squirrelLauncher = path.resolve(
+			process.execPath,
+			'..',
+			'..',
+			path.basename( process.execPath )
+		);
+		const isSquirrelInstall =
+			process.platform === 'win32' &&
+			fs.existsSync( path.resolve( squirrelLauncher, '..', 'Update.exe' ) );
+		// A run from source passes Electron the app's path first.
+		const appPath = process.argv.slice( 1, process.defaultApp ? 2 : 1 );
+		app.relaunch( {
+			execPath: isSquirrelInstall ? squirrelLauncher : process.execPath,
+			args: [ ...appPath, ...links ],
+		} );
+	}
 
 	const applyQuitSitesBehavior = ( behavior: QuitSitesBehavior ) => {
 		shouldStopSitesOnQuit = behavior !== 'leave-running';
@@ -753,6 +890,7 @@ async function appBoot() {
 		globalShortcut.unregisterAll();
 		stopCliEventsSubscriber();
 		stopCliCommands();
+		closeKeptSshConnections();
 
 		void ( async () => {
 			try {
@@ -778,6 +916,11 @@ async function appBoot() {
 
 	app.on( 'activate', () => {
 		if ( ! finishedInitialization ) {
+			return;
+		}
+
+		if ( isQuittingConfirmed ) {
+			relaunchAfterQuit( [] );
 			return;
 		}
 

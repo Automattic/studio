@@ -1,10 +1,10 @@
 import { getMcpServerConfigJson } from '@studio/common/lib/mcp-config';
+import { CodeBlock, Field, FieldDescription } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
+import { SettingsHelpLink } from '../settings-help-link';
 import { CopyButton } from '@/features/chats';
-import { LearnMoreLink } from '@/features/onboarding';
-import { CodeBlock, Field, FieldDescription } from '@/lib/ui';
 import { AgentAppsSection } from './agent-apps-section';
-import { SettingsGroup, SettingsRow } from './rows';
+import { SettingsGroup } from './rows';
 import styles from './style.module.css';
 
 const INSTALL_COMMAND = 'npm install -g wp-studio';
@@ -20,19 +20,23 @@ function CopyableCode( {
 } ) {
 	return (
 		<CodeBlock code={ code } language={ language }>
-			<CopyButton
-				text={ code }
-				label={ label }
-				size="icon-sm"
-				className={ styles.codeBlockCopyButton }
-			/>
+			<CopyButton text={ code } label={ label } className={ styles.codeBlockCopyButton } />
 		</CodeBlock>
 	);
 }
 
 function ManualMcpSetup() {
 	return (
-		<SettingsGroup title={ __( 'Manual MCP setup' ) } settingId="mcp-server">
+		<SettingsGroup
+			title={ __( 'Manual MCP setup' ) }
+			settingId="mcp-server"
+			description={
+				<>
+					{ __( 'Connect another MCP app to your local sites.' ) }{ ' ' }
+					<SettingsHelpLink docsLinksKey="docsMcp" />
+				</>
+			}
+		>
 			<Field>
 				<FieldDescription width="full">
 					{ __( 'Install the WordPress Studio CLI.' ) }
@@ -58,19 +62,6 @@ function ManualMcpSetup() {
 export function ExternalAppsPanel() {
 	return (
 		<div className={ styles.preferencesPanel }>
-			<SettingsGroup settingId="external-ai-apps">
-				<SettingsRow
-					title={ __( 'Use WordPress Studio with your agents' ) }
-					description={
-						<>
-							{ __(
-								'Use your preferred AI agent to create sites, make changes, and check your work. Install the WordPress Studio plugin to give it access to your local sites.'
-							) }{ ' ' }
-							<LearnMoreLink docsLinksKey="docsMcp" />
-						</>
-					}
-				/>
-			</SettingsGroup>
 			<AgentAppsSection />
 			<ManualMcpSetup />
 		</div>

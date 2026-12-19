@@ -2,10 +2,13 @@ import {
 	aiSessionBelongsToSite,
 	findAiSessionOwnerSite,
 } from '@studio/agent/protocol/sessions/owner-site';
-import { useNavigate, useRouterState } from '@tanstack/react-router';
+import { Menu } from '@studio/ds';
+import { ArchiveIcon, PinIcon, EyeIcon, PencilIcon, UnpinIcon, EyeOffIcon } from '@studio/ds/icons';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useState, type ReactNode } from 'react';
+import { useArchiveConfirmation } from './archive-confirmation';
 import {
 	useSessionsBusy,
 	useSessionsNeedingInput,
@@ -19,24 +22,10 @@ import {
 	useSidebarPins,
 	useSidebarPreferences,
 } from '@/data/queries/use-sidebar-pins';
-import { useSites } from '@/data/queries/use-sites';
+import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { getSessionTitle } from '@/features/chats/session-view/session-chat-actions';
 import { useItemShortcuts } from '@/features/sites';
-import { ArchiveIcon, PinIcon, EyeIcon, PencilIcon, UnpinIcon, EyeOffIcon } from '@/lib/icons';
-import {
-	Spinner,
-	Menu,
-	Input,
-	Dialog,
-	DialogClose,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	Button,
-} from '@/lib/ui';
-import styles from './style.module.css';
+import { RenameDialog } from '@/features/dialogs';
 import type { AiSessionSummary } from '@/data/core';
 
 declare module '@tanstack/react-router' {
@@ -47,12 +36,21 @@ declare module '@tanstack/react-router' {
 
 export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 	const navigate = useNavigate();
-	const navigation = useRouterState( { select: ( state ) => state.location.state.chatNavigation } );
-	const { data: sites } = useSites();
+	const router = useRouter();
+	const sites = useWorkspaceSites();
 	const { data: sessions } = useSessions();
 	const needingInput = useSessionsNeedingInput();
 	const { pins, chatOrder, showRecentChats } = useSidebarPreferences();
-	return ( viewing: AiSessionSummary, archivedIds: string[] ) => {
+	return ( archivedChats: AiSessionSummary[] ) => {
+		const match = router.matchRoute(
+			{ to: '/sessions/$sessionId' },
+			{ includeSearch: false, pending: router.state.status === 'pending' }
+		);
+		if ( ! match ) return;
+		const viewing = archivedChats.find( ( session ) => session.id === match.sessionId );
+		if ( ! viewing ) return;
+		const archivedIds = new Set( archivedChats.map( ( session ) => session.id ) );
+		const navigation = router.state.location.state.chatNavigation;
 		if ( ( group ?? navigation ) === 'recent' && showRecentChats ) {
 			const recent = ( sessions ?? [] )
 				.filter(
@@ -69,7 +67,7 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 				const next = recent
 					.slice( index + 1 )
 					.concat( recent.slice( 0, index ) )
-					.find( ( session ) => ! archivedIds.includes( session.id ) );
+					.find( ( session ) => ! archivedIds.has( session.id ) );
 				if ( next ) {
 					void navigate( {
 						to: '/sessions/$sessionId',
@@ -79,12 +77,12 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 					return;
 				}
 			}
-			void navigate( { to: '/' } );
+			void navigate( { to: '/leave', search: true } );
 			return;
 		}
 		const site = findAiSessionOwnerSite( sites, viewing );
 		if ( ! site ) {
-			void navigate( { to: '/' } );
+			void navigate( { to: '/leave', search: true } );
 			return;
 		}
 		const chats = orderChats(
@@ -102,7 +100,7 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 		const next = chats
 			.slice( index + 1 )
 			.concat( chats.slice( 0, index ) )
-			.find( ( session ) => ! archivedIds.includes( session.id ) );
+			.find( ( session ) => ! archivedIds.has( session.id ) );
 		void navigate(
 			next
 				? { to: '/sessions/$sessionId', params: { sessionId: next.id } }
@@ -111,13 +109,11 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 	};
 }
 
-export function useChatActions(
-	session: AiSessionSummary,
-	active: boolean,
-	group?: 'recent' | 'pinned' | 'site'
-) {
+export function useChatActions( session: AiSessionSummary, group?: 'recent' | 'pinned' | 'site' ) {
 	const working = useSiteAgentActivity( [ session.id ] ) === 'working';
-	const archiveBlocked = useSessionsBusy( [ session.id ] );
+	const busy = useSessionsBusy( [ session.id ] );
+	const archiveBlocked = !! session.archived || busy;
+	const requestArchive = useArchiveConfirmation();
 	const { mutateAsync } = useUpdateSessionMetadata();
 	const leaveArchivedChat = useLeaveArchivedChat( group );
 	const [ renaming, setRenaming ] = useState( false );
@@ -132,31 +128,32 @@ export function useChatActions(
 			}
 		);
 
-	const archive = async () => {
-		if (
-			archiveBlocked ||
-			! ( await update( { archived: true }, __( 'Couldn’t archive the chat' ) ) )
-		) {
+	const archiveChat = async () => {
+		if ( ! ( await update( { archived: true }, __( 'Couldn’t archive the chat' ) ) ) ) {
 			return;
 		}
-		toast.success( __( 'Chat archived' ), {
+		toast.success( __( 'Archived chat' ), {
+			icon: 'archive',
 			durationMs: 10_000,
 			action: {
 				label: __( 'Undo' ),
 				onClick: () => mutateAsync( { sessionId: session.id, patch: { archived: false } } ),
 			},
 		} );
-		if ( active ) {
-			leaveArchivedChat( session, [ session.id ] );
-		}
+		leaveArchivedChat( [ session ] );
 	};
 
+	const archive = () => {
+		if ( ! archiveBlocked ) {
+			requestArchive( { sessionIds: [ session.id ], archive: archiveChat } );
+		}
+	};
 	const togglePinned = () => togglePin( chatPinKey( session.id ) );
 	const rename = () => setRenaming( true );
 	const shortcuts = useItemShortcuts( {
 		rename,
 		pin: togglePinned,
-		archive: archiveBlocked ? undefined : () => void archive(),
+		archive: archiveBlocked ? undefined : archive,
 	} );
 
 	return {
@@ -211,11 +208,7 @@ export function ChatActionsMenuItems( {
 				</>
 			) : null }
 			<Menu.Separator />
-			<Menu.Item
-				destructive
-				disabled={ actions.archiveBlocked }
-				onClick={ () => void actions.archive() }
-			>
+			<Menu.Item destructive disabled={ actions.archiveBlocked } onClick={ actions.archive }>
 				<ArchiveIcon />
 				{ __( 'Archive' ) }
 				<Menu.Shortcut>{ displayShortcut.primaryShift( 'a' ) }</Menu.Shortcut>
@@ -225,7 +218,7 @@ export function ChatActionsMenuItems( {
 }
 
 export function ActiveChatShortcuts( { session }: { session: AiSessionSummary } ) {
-	const actions = useChatActions( session, true );
+	const actions = useChatActions( session );
 	return (
 		<>
 			<span hidden { ...actions.shortcuts } data-item-shortcuts-active="chat" />
@@ -246,67 +239,17 @@ function RenameChatDialog( {
 	open: boolean;
 	onClose: () => void;
 } ) {
-	const updateSessionMetadata = useUpdateSessionMetadata();
-	const saving = updateSessionMetadata.isPending;
-	const save = ( title: string ) =>
-		// An empty name falls back to the chat's first prompt.
-		updateSessionMetadata.mutate(
-			{ sessionId: session.id, patch: { title: title.trim() } },
-			{
-				onSuccess: onClose,
-				onError: ( error ) =>
-					toast.error( __( 'Couldn’t rename the chat' ), { description: errorMessage( error ) } ),
-			}
-		);
+	const update = useUpdateSessionMetadata( session.id );
 	return (
-		<Dialog open={ open } onOpenChange={ ( next ) => ! next && ! saving && onClose() }>
-			<DialogContent layout="compact">
-				<RenameChatForm session={ session } saving={ saving } onSave={ save } />
-			</DialogContent>
-		</Dialog>
-	);
-}
-
-function RenameChatForm( {
-	session,
-	saving,
-	onSave,
-}: {
-	session: AiSessionSummary;
-	saving: boolean;
-	onSave: ( title: string ) => void;
-} ) {
-	const [ title, setTitle ] = useState( () => getSessionTitle( session ) );
-
-	return (
-		<form
-			className={ styles.form }
-			onSubmit={ ( event ) => {
-				event.preventDefault();
-				onSave( title );
-			} }
-		>
-			<DialogHeader>
-				<DialogTitle>{ __( 'Rename chat' ) }</DialogTitle>
-				<DialogDescription>{ __( 'Choose a name that’s easy to find later.' ) }</DialogDescription>
-			</DialogHeader>
-			<Input
-				aria-label={ __( 'Chat title' ) }
-				value={ title }
-				disabled={ saving }
-				onChange={ ( event ) => setTitle( event.target.value ) }
-				onFocus={ ( event ) => event.target.select() }
-				autoFocus
-			/>
-			<DialogFooter>
-				<DialogClose render={ <Button variant="outline" /> } disabled={ saving }>
-					{ __( 'Cancel' ) }
-				</DialogClose>
-				<Button variant="accent" type="submit" disabled={ saving }>
-					{ saving ? <Spinner aria-hidden="true" /> : null }
-					{ __( 'Save' ) }
-				</Button>
-			</DialogFooter>
-		</form>
+		<RenameDialog
+			open={ open }
+			onClose={ onClose }
+			title={ __( 'Rename chat' ) }
+			name={ getSessionTitle( session ) }
+			inputLabel={ __( 'Chat title' ) }
+			failure={ __( 'Couldn’t rename the chat' ) }
+			allowEmpty
+			onSave={ ( title ) => update.mutateAsync( { sessionId: session.id, patch: { title } } ) }
+		/>
 	);
 }

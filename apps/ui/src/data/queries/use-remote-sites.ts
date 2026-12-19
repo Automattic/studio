@@ -1,7 +1,7 @@
 import {
+	getProvider,
 	getProviderSites,
 	SITES_PROVIDER_IDS,
-	type ProviderSites,
 	type SitesProviderId,
 } from '@studio/providers';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,8 @@ import {
 	REMOTE_SITES_QUERY_KEY,
 } from '@/data/queries/user-scoped-query-keys';
 import type { Connector, RemoteSiteConnection } from '@/data/core';
+import type { AccountSite } from '@studio/common/lib/remote-sites';
+import type { AiSettings } from '@studio/common/lib/ai-settings';
 
 export const remoteSitesQueryKey = ( provider: SitesProviderId, localSiteId?: string ) =>
 	[ ...REMOTE_SITES_QUERY_KEY, provider, localSiteId ?? null ] as const;
@@ -26,69 +28,77 @@ export const publishTargetQueryKey = ( siteId: string ) => [ 'publish-target', s
 export const remotePublishTargetKey = ( provider: SitesProviderId, id: string | number ) =>
 	`${ provider }:site:${ id }`;
 
-function accountSitesQuery< Id extends SitesProviderId >( connector: Connector, provider: Id ) {
+export function accountSitesQuery< Id extends SitesProviderId >(
+	connector: Connector,
+	provider: Id
+) {
 	return {
 		queryKey: accountSitesQueryKey( provider ),
-		queryFn: async () => ( await connector.listAccountSites( provider ) ) as ProviderSites[ Id ][],
+		queryFn: async () => ( await connector.listAccountSites( provider ) ) as AccountSite< Id >[],
 		staleTime: 5 * 60 * 1000,
 	};
 }
 
-function allRemoteConnectionsQuery( connector: Connector, provider: SitesProviderId ) {
+export function allRemoteConnectionsQuery( connector: Connector, provider: SitesProviderId ) {
 	return {
 		queryKey: remoteSitesQueryKey( provider ),
 		queryFn: () => connector.getRemoteSites( provider ),
 	};
 }
 
-function excludeConnectedSites< Site extends ProviderSites[ SitesProviderId ] >(
+function pickableSites< Site extends AccountSite >(
 	sites: Site[] | undefined,
 	connections: RemoteSiteConnection< SitesProviderId >[] | undefined
 ) {
 	if ( ! sites ) return undefined;
 	const connectedIds = new Set( ( connections ?? [] ).map( ( site ) => site.id ) );
-	return sites.filter( ( site ) => ! connectedIds.has( site.id ) );
+	return sites.filter( ( site ) => ! site.preview && ! connectedIds.has( site.id ) );
 }
 
-// The providers this app publishes to, leaving out those that only make previews.
-export function usePublishProviders(): SitesProviderId[] {
-	return SITES_PROVIDER_IDS.filter( ( id ) => getProviderSites( id ).publish );
+// The providers this app publishes to or pulls from, leaving out those whose sites only the user's
+// computer connects when this app runs elsewhere.
+export function useSitesProviders( use: 'publish' | 'pull' ): SitesProviderId[] {
+	const { localMachine } = useConnector().capabilities;
+	return SITES_PROVIDER_IDS.filter( ( id ) => {
+		const sites = getProviderSites( id );
+		return ( use === 'publish' || sites.pull ) && ( localMachine || ! sites.connect?.hostOnly );
+	} );
+}
+
+// Whether the provider's account is connected: WordPress.com's is the Studio sign-in, and a
+// provider without an account has nothing to connect. Undefined while that isn't known yet.
+function isConnected(
+	provider: SitesProviderId,
+	signedIn: boolean | undefined,
+	settings: AiSettings | undefined
+): boolean | undefined {
+	if ( ! getProvider( provider ).account ) {
+		return true;
+	}
+	return provider === 'wpcom' ? signedIn : settings?.accounts[ provider ].connected;
+}
+
+export function connectedHostingProviders(
+	providers: SitesProviderId[],
+	signedIn: boolean,
+	settings: AiSettings | undefined
+) {
+	return providers.filter( ( id ) => isConnected( id, signedIn, settings ) );
 }
 
 export function useConnectedHostingProviders( providers: SitesProviderId[] ) {
 	const auth = useAuthUser();
 	const settings = useAiSettings();
 	return {
-		connected: providers.filter( ( id ) =>
-			id === 'wpcom' ? !! auth.data : settings.data?.accounts[ id ].connected
-		),
+		connected: connectedHostingProviders( providers, !! auth.data, settings.data ),
 		isPending: providers.some( ( id ) => ( id === 'wpcom' ? auth.isPending : settings.isPending ) ),
 	};
 }
 
-// Whether the provider's account is connected. WordPress.com's is the Studio sign-in.
 function useProviderConnected( provider: SitesProviderId ): boolean | undefined {
 	const { data: authUser, isSuccess } = useAuthUser();
 	const settings = useAiSettings();
-	if ( provider === 'wpcom' ) {
-		return isSuccess ? !! authUser : undefined;
-	}
-	return settings.data?.accounts[ provider ].connected;
-}
-
-// The local site's connections to the provider's sites. The connector answers for any provider;
-// what it returns is the provider's own sites.
-export function useRemoteSites< Id extends SitesProviderId >(
-	provider: Id,
-	localSiteId: string | undefined
-) {
-	const connector = useConnector();
-	return useQuery( {
-		queryKey: remoteSitesQueryKey( provider, localSiteId ?? '' ),
-		queryFn: async () =>
-			( await connector.getRemoteSites( provider, localSiteId! ) ) as RemoteSiteConnection< Id >[],
-		enabled: !! localSiteId,
-	} );
+	return isConnected( provider, isSuccess ? !! authUser : undefined, settings.data );
 }
 
 // Every site the provider's account can connect a local site to.
@@ -137,7 +147,7 @@ export function usePickableSitesByProvider( providers: SitesProviderId[] ) {
 			provider,
 			data:
 				account.isSuccess && connected.isSuccess
-					? excludeConnectedSites( account.data, connected.data ) ?? []
+					? pickableSites( account.data, connected.data ) ?? []
 					: [],
 			isLoading: account.isLoading || connected.isLoading,
 			isFetching: account.isFetching || connected.isFetching,

@@ -1,8 +1,12 @@
+import { artifactRows } from './image-gallery/rows';
+import { galleryHistory, GalleryHistoryContext } from './image-gallery/versions';
+import { galleryId, imageReplyContent } from '@/data/image-reply';
+import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
+import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
+import { BranchMarker } from './branch-marker';
 import {
-	getLocalMediaPath,
-	getMediaAltText,
-	getSafeMediaUrl,
-	isDesignSystemPreviewWidget,
+	getNewChatOffer,
+	type NewChatOffer,
 	type StudioChatArtifactWidgetDraft,
 } from '@studio/agent/protocol/chat-artifacts';
 import {
@@ -12,66 +16,63 @@ import {
 	isOutOfCreditsError,
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
+import { VisuallyHidden } from '@studio/ds';
 import { replaceEqualDeep } from '@tanstack/react-query';
-import { __ } from '@wordpress/i18n';
-import { memo, useMemo, useState, type ReactNode } from 'react';
+import { __, sprintf } from '@wordpress/i18n';
+import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { getSubmittedInputIds } from '@/data/agent-runs/store';
+import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
-import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
+import { ImageGallery } from './image-gallery';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
+import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
+import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
-import { ToolUseRow, TurnActivityLine } from '@/features/chats/session-view/conversation/trace';
 import {
+	hasStandaloneStatus,
+	StartingActivity,
+	ToolUseRow,
+	TurnActivityLine,
+} from '@/features/chats/session-view/conversation/trace';
+import {
+	appendStreamingReply,
 	entriesToTranscriptItems,
 	getProgressMessage,
 	getSender,
+	getStreamingTail,
 } from '@/features/chats/session-view/conversation/transcript-items';
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import styles from './style.module.css';
-import type { LoadedAiSession } from '@/data/core';
+import type { QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
+import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
+// Three 28px actions and their gap fit beside an 81.66% bubble at this width.
+const INLINE_ACTIONS_MIN_WIDTH = 504;
+
+type MessageReply = ( entryId: string, text: string, imageId?: string ) => void;
 const ChatArtifact = memo( function ChatArtifact( {
 	widgets,
+	artifactId,
+	onStartChat,
 }: {
 	widgets: StudioChatArtifactWidgetDraft[];
+	artifactId: string;
+	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
-	const mediaWidgets = widgets.filter( ( widget ) => ! isDesignSystemPreviewWidget( widget ) );
-	if ( ! mediaWidgets.length ) {
-		return null;
-	}
-	return (
-		<div className={ styles.mediaArtifacts }>
-			{ mediaWidgets.map( ( widget, index ) => (
-				<MediaArtifactImage key={ `${ widget.type }:${ index }` } widget={ widget } />
-			) ) }
-		</div>
-	);
+	const rows = artifactRows( widgets ).map( ( row ) => {
+		if ( 'images' in row ) {
+			const sourceId = galleryId( artifactId, row.index );
+			return <ImageGallery key={ sourceId } sourceId={ sourceId } images={ row.images } />;
+		}
+		const offer = getNewChatOffer( row.item );
+		return offer && <NewChatOfferCard key={ row.index } offer={ offer } onStart={ onStartChat } />;
+	} );
+	return <div className={ styles.mediaArtifacts }>{ rows }</div>;
 } );
-
-function MediaArtifactImage( { widget }: { widget: StudioChatArtifactWidgetDraft } ) {
-	const localPath = getLocalMediaPath( widget );
-	const safeUrl = getSafeMediaUrl( widget );
-	const localFileQuery = useLocalMediaDataUrl( localPath );
-
-	const src = localPath ? localFileQuery.data ?? null : safeUrl;
-
-	if ( src ) {
-		return (
-			<div className={ styles.mediaArtifactImage }>
-				<img src={ src } alt={ getMediaAltText( widget, __( 'Image' ) ) } />
-			</div>
-		);
-	}
-	return (
-		<div className={ styles.marker } role="status">
-			{ localFileQuery.isError || ! localPath
-				? __( 'Image could not load' )
-				: __( 'Loading image…' ) }
-		</div>
-	);
-}
 
 // In-flow marker for a turn that ended in an error. The proxy's quota
 // refusals get dedicated copy instead of the raw provider message: the
@@ -116,6 +117,139 @@ function useStableItems< T >( value: T ): T {
 	return next;
 }
 
+function useTranscriptItems( entries: SessionEntry[], running: boolean, startedAt: number | null ) {
+	const streaming = running ? getStreamingTail( entries ) : undefined;
+	const baseEntries = useStableItems( streaming ? entries.slice( 0, -1 ) : entries );
+	const baseItems = useStableItems(
+		useMemo(
+			() => entriesToTranscriptItems( baseEntries, { running, startedAt } ),
+			[ baseEntries, running, startedAt ]
+		)
+	);
+	const items = useMemo(
+		() =>
+			streaming
+				? appendStreamingReply( baseItems, streaming, baseEntries.length, startedAt )
+				: baseItems,
+		[ baseEntries.length, baseItems, startedAt, streaming ]
+	);
+	const history = useMemo( () => galleryHistory( baseItems ), [ baseItems ] );
+	return { items, baseEntries, history };
+}
+
+function getFinalReplyKey( item: TranscriptItem | undefined ) {
+	const reply = item?.kind === 'activity' && item.status !== 'running' ? item.items.at( -1 ) : item;
+	return reply?.kind === 'assistant-text' && ! reply.streaming ? reply.key : undefined;
+}
+
+function getLastMessageKey( items: TranscriptItem[] ) {
+	for ( let index = items.length - 1; index >= 0; index-- ) {
+		const item = items[ index ];
+		if ( item.kind === 'user-text' ) return item.key;
+		if ( item.kind === 'assistant-text' || item.kind === 'activity' )
+			return getFinalReplyKey( item );
+	}
+}
+
+const CHAT_BREAK_MS = 15 * 60_000;
+
+function useToday() {
+	const [ today, setToday ] = useState( () => new Date() );
+	useEffect( () => {
+		const midnight = new Date( today );
+		midnight.setHours( 24, 0, 0, 0 );
+		const timer = window.setTimeout(
+			() => setToday( new Date() ),
+			midnight.getTime() - Date.now()
+		);
+		return () => window.clearTimeout( timer );
+	}, [ today ] );
+	return today;
+}
+
+const ChatTimestamp = memo( function ChatTimestamp( {
+	timestamp,
+	today,
+	locale,
+}: {
+	timestamp: number;
+	today: Date;
+	locale?: string;
+} ) {
+	const date = new Date( timestamp );
+	const yesterday = new Date( today );
+	yesterday.setDate( today.getDate() - 1 );
+	const day =
+		date.toDateString() === today.toDateString()
+			? __( 'Today' )
+			: date.toDateString() === yesterday.toDateString()
+			? __( 'Yesterday' )
+			: date.toLocaleDateString( locale, {
+					month: 'short',
+					day: 'numeric',
+					year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+			  } );
+	return (
+		<time className={ styles.divider } dateTime={ date.toISOString() }>
+			{ /* translators: %1$s: day or date, %2$s: local time. */ }
+			{ sprintf(
+				__( '%1$s %2$s' ),
+				day,
+				date.toLocaleTimeString( locale, { timeStyle: 'short' } )
+			) }
+		</time>
+	);
+} );
+
+function SubmittedMessage( {
+	message,
+	onOpenChat,
+	onOpenReply,
+}: {
+	message: { id?: string; prompt: string } & SendMessageOptions;
+	onOpenChat?: ( sessionId: string ) => void;
+	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
+} ) {
+	const { attachments, source, previews } = imageReplyContent( {
+		text: message.prompt,
+		source: 'prompt',
+		reply: message.reply,
+		visualAnnotations: message.visualAnnotations,
+		attachments: buildChatAttachmentSummaries( message.images ?? [], message.files ?? [] ),
+	} );
+	return (
+		<UserTurn
+			onOpenChat={ onOpenChat }
+			entryId={ message.id }
+			showActions={ false }
+			text={
+				( message.displayMessage ?? message.prompt ) ||
+				message.visualAnnotations
+					?.map( ( note ) => note.comment )
+					.filter( Boolean )
+					.join( '\n' ) ||
+				''
+			}
+			attachments={ attachments }
+			replyPreview={ previews?.values().next().value ?? source }
+			reply={ message.reply }
+			onOpenReply={ onOpenReply }
+		/>
+	);
+}
+
+export function PendingTurn( {
+	onOpenChat,
+	...message
+}: { prompt: string; onOpenChat?: ( sessionId: string ) => void } & SendMessageOptions ) {
+	return (
+		<div className={ styles.root }>
+			<SubmittedMessage message={ message } onOpenChat={ onOpenChat } />
+			<StartingActivity label={ __( 'Working' ) } />
+		</div>
+	);
+}
+
 export const Conversation = memo( function Conversation( {
 	data,
 	isRunning,
@@ -123,8 +257,21 @@ export const Conversation = memo( function Conversation( {
 	pendingQuestions,
 	pendingAnswers,
 	freeFormQuestion,
+	shownQuestion,
+	onShowQuestion,
 	onAnswerQuestion,
 	onChooseFreeForm,
+	onBranch,
+	onOpenChat,
+	branchTitle,
+	revealMessage,
+	onReply,
+	onOpenReply,
+	queuedPrompts,
+	pendingSteers,
+	sendingPrompt,
+	onQuestionReply,
+	onStartChat,
 }: {
 	data: LoadedAiSession;
 	isRunning: boolean;
@@ -134,111 +281,320 @@ export const Conversation = memo( function Conversation( {
 	// Question whose "Something else" option is armed; its answer arrives from
 	// the composer rather than from an option click.
 	freeFormQuestion: string | null;
+	// Question the open batch shows, after Next or Back; null follows the first
+	// unanswered one.
+	shownQuestion: string | null;
+	onShowQuestion: ( question: string ) => void;
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onChooseFreeForm: ( question: string ) => void;
+	onBranch?: ( entryId: string ) => void;
+	onOpenChat?: ( sessionId: string ) => void;
+	branchTitle?: string;
+	revealMessage?: { entryId: string; request: number };
+	onReply?: MessageReply;
+	onOpenReply?: ( reply: { sessionId: string; entryId: string } ) => void;
+	queuedPrompts?: readonly QueuedPrompt[];
+	pendingSteers?: readonly QueuedPrompt[];
+	sendingPrompt?: QueuedPrompt;
+	onQuestionReply?: (
+		entryId: string,
+		question: string,
+		answer: string,
+		action: 'draft' | 'send'
+	) => void;
+	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
+	const [ compactActions, setCompactActions ] = useState( false );
+	const measureConversation = useCallback( ( node: HTMLDivElement | null ) => {
+		if ( ! node ) return;
+		const measure = () => {
+			const width = node.clientWidth;
+			if ( width ) setCompactActions( width < INLINE_ACTIONS_MIN_WIDTH );
+		};
+		measure();
+		const observer = new ResizeObserver( measure );
+		observer.observe( node );
+		return () => observer.disconnect();
+	}, [] );
 	const entries = data.entries;
-	const items = useStableItems(
-		useMemo(
-			() => entriesToTranscriptItems( entries, { running: isRunning, startedAt } ),
-			[ entries, isRunning, startedAt ]
-		)
-	);
-	const progressMessage = useMemo( () => getProgressMessage( entries ), [ entries ] );
-
-	const renderItems = ( rows: TranscriptItem[], visibleRows = rows ): ReactNode =>
-		rows.map( ( item ) => {
-			const index = visibleRows.indexOf( item );
-			const joined = {
-				joinedAbove: canJoinBubbles( item, visibleRows[ index - 1 ] ),
-				joinedBelow: canJoinBubbles( item, visibleRows[ index + 1 ] ),
-			};
-			switch ( item.kind ) {
-				case 'user-text':
-					return (
-						<UserTurn
-							key={ item.key }
-							text={ item.text }
-							attachments={ item.attachments }
-							annotation={ item.annotation }
-							{ ...joined }
-						/>
-					);
-				case 'assistant-text':
-					return (
-						<AssistantText
-							key={ item.key }
-							text={ item.text }
-							messageText={ item.messageText }
-							copyText={ item.copyText }
-							streaming={ item.streaming }
-							{ ...joined }
-						/>
-					);
-				case 'tool-use':
-					return (
-						<ToolUseRow
-							key={ item.key }
-							name={ item.name }
-							input={ item.input }
-							result={ item.result }
-							isRunning={ item.running ?? false }
-						/>
-					);
-				case 'agent-question-batch':
-					return (
-						<AgentQuestionBatch
-							key={ item.key }
-							questions={ item.questions }
-							pendingQuestions={ pendingQuestions }
-							pendingAnswers={ pendingAnswers }
-							freeFormQuestion={ freeFormQuestion }
-							onAnswer={ onAnswerQuestion }
-							onChooseFreeForm={ onChooseFreeForm }
-							{ ...joined }
-						/>
-					);
-				case 'chat-artifact':
-					return <ChatArtifact key={ item.key } widgets={ item.widgets } />;
-				case 'activity':
-					return (
-						<TurnActivityLine
-							key={ item.key }
-							activity={ item }
-							waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
-							progressMessage={ item.status === 'running' ? progressMessage : null }
-							renderItems={ ( activityItems, visibleItems ) => (
-								<div className={ styles.activityItems }>
-									{ renderItems( activityItems, visibleItems ) }
-								</div>
-							) }
-						/>
-					);
-				case 'error-marker':
-					return <TurnErrorMarker key={ item.key } message={ item.message } />;
+	const { items, baseEntries, history } = useTranscriptItems( entries, isRunning, startedAt );
+	const submitted = sendingPrompt ? getSubmittedInputIds( entries ) : undefined;
+	const today = useToday();
+	const locale = useUserLocale();
+	const showSendingPrompt = sendingPrompt && ! submitted?.has( sendingPrompt.id );
+	const questionReplies = useMemo( () => {
+		const answers = new Map< string, string >();
+		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
+			if ( reply?.sessionId === data.summary.id ) answers.set( reply.entryId, prompt );
+		}
+		for ( const entry of baseEntries ) {
+			if ( ! isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) continue;
+			const reply = entry.data?.reply;
+			if ( reply?.sessionId === data.summary.id && entry.data?.text ) {
+				answers.set( reply.entryId, entry.data.text );
 			}
-		} );
-	const groups: Array< { sender: ReturnType< typeof getSender >; items: TranscriptItem[] } > = [];
+		}
+		return answers;
+	}, [ baseEntries, data.summary.id, queuedPrompts ] );
+	const progressMessage = getProgressMessage( entries );
+	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
+
+	const renderItems = useCallback(
+		function renderRows(
+			rows: TranscriptItem[],
+			lastMessageKey: string | undefined,
+			visibleRows = rows
+		): ReactNode {
+			return rows.map( ( item, rowIndex ) => {
+				const index = rows === visibleRows ? rowIndex : visibleRows.indexOf( item );
+				const joined = {
+					joinedAbove: canJoinBubbles( visibleRows[ index - 1 ], item ),
+					joinedBelow: canJoinBubbles( item, visibleRows[ index + 1 ] ),
+				};
+				switch ( item.kind ) {
+					case 'branch-origin':
+						return (
+							<BranchMarker
+								key={ item.key }
+								title={ branchTitle }
+								href={ `/sessions/${ encodeURIComponent( item.sessionId ) }` }
+								onOpen={ onOpenChat ? () => onOpenChat( item.sessionId ) : undefined }
+							/>
+						);
+					case 'user-text':
+						return (
+							<UserTurn
+								onOpenChat={ onOpenChat }
+								entryId={ item.entryId }
+								showActions={ true }
+								compactActions={ compactActions }
+								reply={ item.reply }
+								onOpenReply={ onOpenReply }
+								onReply={ onReply }
+								key={ item.key }
+								text={ item.text }
+								attachments={ item.attachments }
+								replyPreview={ item.replyPreview }
+								annotation={ item.annotation }
+								checkpointError={ item.checkpointError }
+								{ ...joined }
+							/>
+						);
+					case 'assistant-text':
+						return (
+							<AssistantText
+								key={ item.key }
+								checkpoint={ isRunning ? undefined : item.checkpoint }
+								showActions={ true }
+								compactActions={ compactActions }
+								entryId={ item.entryId }
+								onBranch={
+									item.key === lastMessageKey &&
+									item.entryId &&
+									onBranch &&
+									item.copyText &&
+									! item.streaming &&
+									getCompletedTurnBoundary( baseEntries, item.entryId )
+										? () => onBranch( item.entryId! )
+										: undefined
+								}
+								onReply={ onReply }
+								text={ item.text }
+								messageText={ item.messageText }
+								copyText={ item.copyText }
+								streaming={ item.streaming }
+								{ ...joined }
+							/>
+						);
+					case 'tool-use':
+						return (
+							<ToolUseRow
+								key={ item.key }
+								name={ item.name }
+								input={ item.input }
+								result={ item.result }
+								isRunning={ item.running ?? false }
+							/>
+						);
+					case 'agent-question-batch': {
+						const [ card ] = item.questions;
+						return card.confirmation ? (
+							<ConfirmationCard
+								key={ item.key }
+								question={ card }
+								// An answered card stays read-only when a later card with the same
+								// heading waits: answers travel keyed by the heading.
+								isWaiting={
+									! card.pickedLabel &&
+									pendingQuestions.has( card.question ) &&
+									! pendingAnswers[ card.question ]
+								}
+								pickedLabel={ card.pickedLabel ?? pendingAnswers[ card.question ] }
+								onAnswer={ onAnswerQuestion }
+								{ ...joined }
+							/>
+						) : (
+							<AgentQuestionBatch
+								key={ item.key }
+								questions={ item.questions }
+								pendingQuestions={ pendingQuestions }
+								pendingAnswers={ pendingAnswers }
+								freeFormQuestion={ freeFormQuestion }
+								shownQuestion={ shownQuestion }
+								onShowQuestion={ onShowQuestion }
+								onAnswer={ onAnswerQuestion }
+								onChooseFreeForm={ onChooseFreeForm }
+								onReply={ onReply }
+								onQuestionReply={ onQuestionReply }
+								questionReplies={ questionReplies }
+								{ ...joined }
+							/>
+						);
+					}
+					case 'chat-artifact':
+						return (
+							<ChatArtifact
+								artifactId={ item.artifactId }
+								key={ item.key }
+								widgets={ item.widgets }
+								onStartChat={ onStartChat }
+							/>
+						);
+					case 'activity':
+						return (
+							<TurnActivityLine
+								key={ item.key }
+								activity={ item }
+								revealMessage={ revealMessage }
+								waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
+								progressMessage={ item.status === 'running' ? progressMessage : null }
+								renderItems={ renderRows }
+								lastMessageKey={ lastMessageKey }
+								itemsClassName={ styles.activityItems }
+							/>
+						);
+					case 'error-marker':
+						return <TurnErrorMarker key={ item.key } message={ item.message } />;
+				}
+			} );
+		},
+		[
+			baseEntries,
+			branchTitle,
+			compactActions,
+			freeFormQuestion,
+			isRunning,
+			onAnswerQuestion,
+			onBranch,
+			onChooseFreeForm,
+			onOpenChat,
+			onOpenReply,
+			onReply,
+			onQuestionReply,
+			onShowQuestion,
+			onStartChat,
+			pendingAnswers,
+			pendingQuestions,
+			progressMessage,
+			questionReplies,
+			revealMessage,
+			shownQuestion,
+		]
+	);
+	const groups: Array< {
+		sender: ReturnType< typeof getSender >;
+		items: TranscriptItem[];
+		separatorAt?: number;
+	} > = [];
+	let lastActivity: number | undefined;
 	for ( const item of items ) {
 		const sender = getSender( item );
 		const previous = groups[ groups.length - 1 ];
-		if ( previous?.sender === sender ) {
+		let separatorAt: number | undefined;
+		if ( item.kind === 'activity' ) {
+			// Measure idle time from the end of a run, even if it took a long time.
+			lastActivity = item.endedAt ?? lastActivity;
+			if ( ! item.items.length && ! hasStandaloneStatus( item.status ) ) continue;
+		} else if (
+			( item.kind === 'user-text' || item.kind === 'assistant-text' ) &&
+			item.timestamp != null
+		) {
+			const { timestamp } = item;
+			if (
+				item.kind === 'user-text' &&
+				previous &&
+				lastActivity !== undefined &&
+				timestamp - lastActivity >= CHAT_BREAK_MS
+			) {
+				separatorAt = timestamp;
+			}
+			lastActivity = timestamp;
+		}
+		if ( previous?.sender === sender && separatorAt === undefined ) {
 			previous.items.push( item );
 		} else {
-			groups.push( { sender, items: [ item ] } );
+			groups.push( { sender, items: [ item ], separatorAt } );
 		}
 	}
 	return (
-		<div className={ styles.root }>
-			{ groups.map( ( group ) => (
-				<div
-					key={ group.items[ 0 ].key }
-					className={ styles.speakerGroup }
-					data-speaker={ group.sender }
-				>
-					{ renderItems( group.items ) }
-				</div>
-			) ) }
-		</div>
+		<GalleryHistoryContext.Provider value={ history }>
+			<div
+				ref={ measureConversation }
+				className={ styles.root }
+				data-session-id={ data.summary.id }
+			>
+				{ groups.map( ( group ) => (
+					<Fragment key={ group.items[ 0 ].key }>
+						{ group.separatorAt !== undefined && (
+							<ChatTimestamp timestamp={ group.separatorAt } today={ today } locale={ locale } />
+						) }
+						<div
+							className={ group.sender === 'marker' ? styles.divider : styles.speakerGroup }
+							data-speaker={ group.sender }
+						>
+							{ renderItems( group.items, getLastMessageKey( group.items ) ) }
+						</div>
+					</Fragment>
+				) ) }
+				{ showSendingPrompt ? (
+					<SendingPrompt
+						onOpenChat={ onOpenChat }
+						sendingPrompt={ sendingPrompt }
+						onOpenReply={ onOpenReply }
+					/>
+				) : null }
+				{ pendingSteers?.map( ( item ) =>
+					submittedSteers?.has( item.id ) ? null : (
+						<SendingPrompt
+							onOpenChat={ onOpenChat }
+							key={ item.id }
+							sendingPrompt={ item }
+							onOpenReply={ onOpenReply }
+						/>
+					)
+				) }
+			</div>
+		</GalleryHistoryContext.Provider>
 	);
 } );
+
+function SendingPrompt( {
+	onOpenChat,
+	sendingPrompt,
+	onOpenReply,
+}: {
+	sendingPrompt: QueuedPrompt;
+	onOpenChat?: ( sessionId: string ) => void;
+	onOpenReply?: ( reply: import('@studio/agent/protocol/reply-reference').ReplyReference ) => void;
+} ) {
+	return (
+		<div className={ styles.speakerGroup } data-speaker="user">
+			<SubmittedMessage
+				message={ sendingPrompt }
+				onOpenChat={ onOpenChat }
+				onOpenReply={ onOpenReply }
+			/>
+			<VisuallyHidden role="status">{ __( 'Sending…' ) }</VisuallyHidden>
+		</div>
+	);
+}

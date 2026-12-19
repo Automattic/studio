@@ -1,13 +1,13 @@
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
+import { remoteSiteIdOf } from '@studio/agent/protocol/sessions/owner-site';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
 export interface ResolvedActiveSite {
 	id?: string;
 	name: string;
 	path: string;
-	remote: boolean;
+	remoteSite?: string;
 	url?: string;
-	wpcomSiteId?: number;
 }
 
 // The most recent `studio.site_selected` wins. Used by the JSON adapter to
@@ -25,11 +25,27 @@ export function resolveActiveSiteFromEntries(
 			id: data.siteId,
 			name: data.siteName,
 			path: data.sitePath,
-			remote: data.remote === true,
+			remoteSite: remoteSiteIdOf( data ),
 			url: data.url,
-			wpcomSiteId: data.wpcomSiteId,
 		};
 	}
 
 	return state;
+}
+
+// The latest choice wins: a chat keeps its agent, and its model can change.
+export function getSessionSiteAgent( entries: SessionEntry[], remoteSite: string ) {
+	let found: { siteId: string; agentId: string; model?: string } | undefined;
+	for ( const entry of entries ) {
+		if (
+			isStudioCustomEntryOfType( entry, 'studio.site_agent' ) &&
+			entry.data?.siteId === remoteSite
+		) {
+			if ( entry.data.agentId ) found = entry.data;
+			// Early WordPress.com chats recorded the site but not its only agent's id.
+			else if ( remoteSite.startsWith( 'wpcom:' ) )
+				found = { ...entry.data, agentId: 'site-agent' };
+		}
+	}
+	return found;
 }

@@ -1,0 +1,431 @@
+@layer ui {
+	/* Base UI mounts child floating surfaces in the nearest portal. */
+	.portal {
+		position: relative;
+		z-index: var( --z-dialog );
+	}
+
+	.content[hidden],
+	.overlay[hidden] {
+		display: none;
+	}
+
+	.overlay {
+		position: fixed;
+		inset: 0;
+		isolation: isolate;
+		z-index: 0;
+	}
+
+	.overlay[data-variant='dimmed'] {
+		background-color: var( --backdrop );
+		backdrop-filter: blur( 2px );
+	}
+
+	.overlay[data-variant='solid'] {
+		background-color: var( --background );
+	}
+
+	.overlay::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 auto;
+		height: var( --band-height );
+		-webkit-app-region: drag;
+	}
+
+	.overlay[data-motion='fade'] {
+		transition: opacity var( --motion-duration-quick ) var( --motion-ease-enter );
+	}
+
+	.overlay[data-motion='fade']:is( [data-starting-style], [data-ending-style] ) {
+		opacity: 0;
+	}
+
+	.overlay[data-motion='fade'][data-ending-style] {
+		transition-timing-function: ease-in-out;
+	}
+
+	@starting-style {
+		.overlay[data-motion='fade'] {
+			opacity: 0;
+		}
+	}
+
+	.content[data-slot='dialog-content'] {
+		--surface: var( --sidebar-surface );
+		--surface-shadow: var( --shadow-dialog );
+	}
+
+	.content {
+		--dialog-inset: var( --space-dialog-inset );
+		--dialog-header-offset: var( --space-2_5 );
+		--radius-dialog: calc( var( --radius-control ) + var( --dialog-inset ) );
+
+		position: fixed;
+		top: 50%;
+		left: 50%;
+		z-index: 0;
+		display: grid;
+		gap: var( --space-4 );
+		width: calc( 100% - 2rem );
+		max-width: 384px;
+		max-height: calc( 100dvh - 2rem );
+		overflow-y: auto;
+		padding: var( --dialog-inset );
+		border-radius: var( --radius-dialog );
+		font-size: var( --text-sm );
+		line-height: var( --text-sm--line-height );
+		translate: -50% -50%;
+		transition-property: opacity, scale;
+		transition-duration: var( --motion-duration-surface ), var( --motion-duration-quick );
+		transition-timing-function: var( --motion-ease-enter );
+	}
+
+	.content:is( [data-starting-style], [data-ending-style] ) {
+		opacity: 0;
+		scale: 0.97;
+	}
+
+	.content[data-ending-style] {
+		transition-duration: var( --motion-duration-feedback );
+	}
+
+	@starting-style {
+		.content {
+			opacity: 0;
+			scale: 0.97;
+		}
+	}
+
+	@media ( prefers-reduced-motion: reduce ) {
+		.content {
+			transition-property: opacity;
+			transition-duration: var( --motion-duration-feedback );
+		}
+
+		.content:is( [data-starting-style], [data-ending-style] ) {
+			scale: 1;
+		}
+
+		@starting-style {
+			.content {
+				scale: 1;
+			}
+		}
+	}
+
+	.content[data-motion='none'] {
+		transition: none;
+	}
+
+	.content[data-layout='compact'] {
+		--dialog-content-inset: calc( var( --dialog-inset ) + var( --dialog-header-offset ) );
+
+		max-width: 420px;
+		padding-inline: var( --dialog-content-inset );
+		padding-block-end: var( --dialog-content-inset );
+	}
+
+	/* Keep the header and close button on their original grid. */
+	:is( .content[data-layout='compact'], .content[data-layout='compact'] > form ) > .header {
+		margin-inline: calc( -1 * var( --dialog-header-offset ) );
+	}
+
+	.content[data-layout='compact'] .footer {
+		flex-wrap: wrap;
+	}
+
+	.content[data-layout='illustrated'] {
+		row-gap: var( --space-6 );
+		padding-block-end: var( --space-6 );
+		text-align: center;
+	}
+
+	.content[data-layout='illustrated'] .header {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 0;
+		width: 100%;
+		padding: var( --control-size ) 0 0;
+	}
+
+	.content[data-layout='illustrated'] .headerClose {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-end: 0;
+	}
+
+	.illustration {
+		width: 100%;
+	}
+
+	.content[data-layout='illustrated'] .title {
+		font-size: var( --text-xl );
+		font-weight: 550;
+		line-height: 1.4;
+		letter-spacing: -0.02em;
+	}
+
+	.content[data-layout='illustrated'] .header > .description {
+		max-width: 320px;
+		margin-block-start: var( --space-1 );
+		padding-inline-end: 0;
+		line-height: var( --leading-relaxed );
+	}
+
+	.content[data-layout='illustrated'] > .footer {
+		flex-direction: column;
+		gap: var( --space-4 );
+	}
+
+	.content:is( [data-layout='settings'], [data-layout='creation'] ) {
+		display: flex;
+		flex-direction: column;
+		inset: var( --space-4 );
+		width: auto;
+		max-width: 896px;
+		height: calc( 100dvh - 2rem );
+		max-height: 624px;
+		margin: auto;
+		overflow: hidden;
+		padding: 0;
+		translate: none;
+	}
+
+	.content[data-layout='creation'] {
+		gap: 0;
+	}
+
+	.header,
+	.panelHeader {
+		flex-shrink: 0;
+		align-items: center;
+		column-gap: var( --space-3 );
+		padding: var( --dialog-inset, var( --space-dialog-inset ) );
+	}
+
+	.header {
+		min-height: var( --control-size );
+		padding: 0;
+		display: grid;
+		grid-template-columns: minmax( 0, 1fr ) auto;
+		row-gap: var( --space-2 );
+		margin: 0;
+	}
+
+	.header > [data-slot='dialog-title'] {
+		grid-row: 1;
+		grid-column: 1;
+	}
+
+	.header > [data-slot='dialog-description'] {
+		grid-column: span 2;
+		padding-inline-end: var( --dialog-header-offset, var( --space-2_5 ) );
+	}
+
+	.headerClose {
+		align-self: start;
+		grid-row: 1;
+		grid-column: 2;
+	}
+
+	.title {
+		overflow-wrap: anywhere;
+		font-weight: 500;
+	}
+
+	[data-layout='settings'] .title {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.description {
+		color: var( --muted-foreground );
+		font-size: var( --text-sm );
+	}
+
+	.description p + p {
+		margin-top: var( --space-2 );
+	}
+
+	.description a {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.description a:hover {
+		color: var( --foreground );
+	}
+
+	.footer {
+		display: flex;
+		flex-shrink: 0;
+		gap: var( --space-1_5 );
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	.content:is( [data-layout='settings'], [data-layout='creation'] ) > .footer,
+	.panel > .footer {
+		padding: var( --dialog-inset, var( --space-dialog-inset ) );
+	}
+
+	.panelHeader {
+		display: flex;
+	}
+
+	.panelTitle {
+		display: flex;
+		align-items: center;
+		gap: var( --space-2 );
+		flex: 1;
+		min-width: 0;
+	}
+
+	.panelTitle h1 {
+		min-width: 0;
+		font-size: var( --text-sm );
+		font-weight: 500;
+		line-height: var( --text-sm--line-height );
+	}
+
+	.panelActions {
+		display: flex;
+		flex-shrink: 0;
+		gap: var( --space-1 );
+		align-items: center;
+		margin-inline-start: auto;
+	}
+
+	.panelHeader[data-title-align='center'] {
+		display: grid;
+		grid-template-columns: var( --control-size ) minmax( 0, 1fr ) var( --control-size );
+		row-gap: var( --space-2 );
+		text-align: center;
+	}
+
+	.panelHeader[data-title-align='center'] .panelTitle {
+		display: contents;
+	}
+
+	.panelHeader[data-title-align='center'] .panelTitle h1 {
+		grid-area: 1 / 2;
+		overflow-wrap: anywhere;
+	}
+
+	.panelHeader[data-title-align='center'] .panelClose {
+		grid-area: 1 / 3;
+	}
+
+	.panelHeader[data-title-align='center'] .panelActions {
+		grid-area: 2 / 2;
+		justify-content: center;
+		margin-inline-start: 0;
+	}
+
+	.panelHeader[data-title-align='center']
+		.panelActions:is( :empty, :has( > div:only-child:empty ) ) {
+		display: none;
+	}
+
+	.panelHeader[data-title-align='center'][data-actions-placement='inline'] {
+		grid-template-columns: var( --control-size ) 1fr minmax( 0, max-content ) 1fr var(
+				--control-size
+			);
+	}
+
+	.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelTitle h1 {
+		grid-column: 3;
+	}
+
+	.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelActions {
+		grid-area: 1 / 4;
+		justify-content: flex-end;
+	}
+
+	.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelClose {
+		grid-column: 5;
+	}
+
+	@container ( width < 480px ) {
+		.panelHeader[data-title-align='center'][data-actions-placement='inline'] {
+			grid-template-columns: var( --control-size ) minmax( 0, 1fr ) var( --control-size );
+		}
+
+		.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelTitle h1 {
+			grid-column: 2;
+		}
+
+		.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelActions {
+			grid-area: 2 / 1 / 3 / -1;
+		}
+
+		.panelHeader[data-title-align='center'][data-actions-placement='inline'] .panelClose {
+			grid-column: 3;
+		}
+	}
+
+	.panel {
+		--surface: inherit;
+		position: relative;
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+		container-type: inline-size;
+		background-color: var( --surface );
+	}
+
+	.panelScroll {
+		min-height: 0;
+		overflow-y: auto;
+		position: relative;
+		flex: 1;
+		container-type: inline-size;
+	}
+
+	.content[data-layout='settings'] .panelScroll {
+		scrollbar-width: thin;
+		scrollbar-gutter: stable;
+	}
+
+	.panelBody {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		min-height: 100%;
+		padding: var( --space-0_5 ) var( --dialog-inset, var( --space-dialog-inset ) )
+			var( --dialog-inset, var( --space-dialog-inset ) );
+	}
+
+	.header,
+	.panelTitle {
+		padding-inline-start: var( --dialog-header-offset, var( --space-2_5 ) );
+	}
+
+	.content[data-layout='settings'] .panelTitle {
+		padding-inline-start: var( --space-fieldset-inset );
+	}
+
+	.panelHeader .panelTitle:has( .panelBack ) {
+		padding-inline-start: 0;
+	}
+
+	.content[data-layout='settings'] .panelBody {
+		padding-inline: var( --space-5 );
+		padding-block-end: var( --space-4 );
+	}
+
+	.panelBody:has( > [data-slot='empty'] ),
+	.panelBody:has( > :only-child > [data-slot='empty'] ) {
+		padding-block-start: 0;
+		/* Balance the panel header so the empty state centers in the whole panel. */
+		padding-block-end: calc(
+			var( --control-size ) + 2 * var( --dialog-inset, var( --space-dialog-inset ) )
+		);
+	}
+}

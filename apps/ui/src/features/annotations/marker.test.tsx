@@ -25,24 +25,3 @@ it( 'cancels pending removal when annotation mode is quickly reopened', () => {
 	} );
 	expect( container.firstElementChild ).toHaveAttribute( 'data-active', 'true' );
 } );
-
-it( 'shows rejection feedback only on the edited marker and clears it', () => {
-	vi.useFakeTimers();
-	const view = ( attempt: number ) => (
-		<>
-			<AnnotationMarker number={ 1 } editing blockedNavigation={ attempt } />
-			<AnnotationMarker number={ 2 } blockedNavigation={ attempt } />
-		</>
-	);
-	const { container, rerender } = render( view( 0 ) );
-	rerender( view( 1 ) );
-	expect( container.children[ 0 ] ).toHaveAttribute( 'data-feedback', 'shake' );
-	expect( container.children[ 1 ] ).not.toHaveAttribute( 'data-feedback' );
-	act( () => {
-		vi.advanceTimersByTime( 360 );
-	} );
-	act( () => {
-		vi.advanceTimersByTime( 600 );
-	} );
-	expect( container.children[ 0 ] ).not.toHaveAttribute( 'data-feedback' );
-} );

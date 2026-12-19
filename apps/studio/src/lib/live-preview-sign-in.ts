@@ -6,7 +6,7 @@ import {
 } from '@studio/common/sites/live-preview-sign-in';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
-export const SITE_PREVIEW_PARTITION = 'persist:site-preview';
+const SITE_PREVIEW_PARTITION = 'persist:site-preview';
 
 export async function applyLivePreviewCookies( signIn: LivePreviewSignIn ) {
 	const previewSession = session.fromPartition( SITE_PREVIEW_PARTITION );

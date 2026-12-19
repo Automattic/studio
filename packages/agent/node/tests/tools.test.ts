@@ -4,7 +4,7 @@ import path from 'path';
 import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { vi } from 'vitest';
-import { validateBlocks } from '@studio/agent/node/block-validator';
+import { validateBlocks } from '@studio/agent/core/block-validator';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import {
 	resolveConversationTools,
@@ -20,17 +20,17 @@ import {
 	READ_ONLY,
 	REMOTE_READ,
 	type AnyStudioAgentTool,
-} from '@studio/agent/node/tools/define-tool';
+} from '@studio/agent/core/tools/define-tool';
 import { enrichPreviewListOutput } from '@studio/agent/node/tools/list-previews';
-import { createGenerateImagesTool } from '@studio/agent/node/tools/generate-images';
-import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screenshot';
-import { splitCommandArgs } from '@studio/agent/node/tools/wp-cli';
-import { openSite } from '@studio/agent/node/site-access';
+import { createGenerateImagesTool } from '@studio/agent/core/tools/generate-images';
+import { createTakeScreenshotTool } from '@studio/agent/core/tools/take-screenshot';
+import { splitCommandArgs } from '@studio/agent/core/tools/wp-cli';
+import { openSite } from '@studio/agent/core/site-access';
 import { createFakeHost, fakeRemoteSite, fakeSite } from './fake-host';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { LiveSiteAccess } from '@studio/providers';
 
-vi.mock( '@studio/agent/node/block-validator', () => ( {
+vi.mock( '@studio/agent/core/block-validator', () => ( {
 	validateBlocks: vi.fn(),
 } ) );
 
@@ -670,6 +670,71 @@ describe( 'Studio AI MCP tools', () => {
 		} );
 	} );
 
+	it( 'creates a site from a Blueprint in the folder and with the admin it is given', async () => {
+		vi.mocked( host.sites.resolve ).mockResolvedValue( { ...mockSite, adminUsername: 'editor' } );
+
+		const result = await getTool( 'site_create' ).rawHandler( {
+			name: 'Ipsum',
+			blueprint: 'https://example.com/ipsum.zip',
+			path: '~/Sites/ipsum',
+			fileAccess: 'site-directory',
+			domain: 'ipsum.local',
+			https: true,
+			adminUsername: 'editor',
+			adminEmail: 'editor@example.com',
+		} as never );
+
+		const sitePath = path.join( os.homedir(), 'Sites', 'ipsum' );
+		expect( host.sites.create ).toHaveBeenCalledWith( 'Ipsum', sitePath, expect.any( Function ), {
+			blueprint: 'https://example.com/ipsum.zip',
+			fileAccess: 'site-directory',
+			customDomain: 'ipsum.local',
+			enableHttps: true,
+			adminUsername: 'editor',
+			adminEmail: 'editor@example.com',
+		} );
+		expect( host.sites.resolve ).toHaveBeenCalledWith( sitePath );
+		expect( getTextContent( result ) ).toContain( '"username": "editor"' );
+	} );
+
+	it.each( [
+		[ { name: 'Ipsum', https: true }, 'HTTPS needs a custom domain' ],
+		[ { name: 'Ipsum', path: 'Sites/ipsum' }, 'must be an absolute path' ],
+	] )( 'creates no site from %o', async ( args, error ) => {
+		await expect( getTool( 'site_create' ).rawHandler( args as never ) ).rejects.toThrow( error );
+		expect( host.sites.create ).not.toHaveBeenCalled();
+	} );
+
+	it( 'changes the settings it is given and reports the site after the change', async () => {
+		vi.mocked( host.sites.resolve )
+			.mockResolvedValueOnce( mockSite )
+			.mockResolvedValueOnce( { ...mockSite, name: 'Renamed' } );
+
+		const result = await getTool( 'site_set' ).rawHandler( {
+			nameOrPath: 'My Site',
+			name: 'Renamed',
+			phpVersion: '8.3',
+			domain: '',
+			https: false,
+			debugLog: true,
+		} as never );
+
+		expect( host.sites.set ).toHaveBeenCalledWith(
+			mockSite,
+			{
+				name: 'Renamed',
+				phpVersion: '8.3',
+				customDomain: '',
+				enableHttps: false,
+				debugLog: true,
+			},
+			expect.any( Function )
+		);
+		expect( host.sites.resolve ).toHaveBeenLastCalledWith( mockSite.path );
+		expect( getTextContent( result ) ).toContain( '"name": "Renamed"' );
+		expect( getTextContent( result ) ).toContain( '"adminUsername": "admin"' );
+	} );
+
 	it( 'tells the agent when a deleted site left its files on disk', async () => {
 		vi.mocked( host.sites.delete ).mockResolvedValueOnce( {
 			warnings: [ 'The site files could not be moved to trash.' ],
@@ -682,6 +747,37 @@ describe( 'Studio AI MCP tools', () => {
 
 		expect( host.sites.delete ).toHaveBeenCalledWith( mockSite, true, expect.any( Function ) );
 		expect( getTextContent( result ) ).toContain( 'The site files could not be moved to trash.' );
+	} );
+
+	describe( 'AskUserQuestion', () => {
+		const questions = [
+			{ question: 'Which palette?', options: [ { label: 'Coral', description: 'Warm.' } ] },
+		];
+		const getAskTool = ( onShowQuestions?: () => Promise< void > ) =>
+			resolveConversationTools( host, {
+				onAskUser: vi.fn().mockResolvedValue( { 'Which palette?': 'Coral' } ),
+				onShowQuestions,
+				tracks: {} as never,
+			} ).find( ( tool ) => tool.name === 'AskUserQuestion' )!;
+
+		it( 'ends the turn once the host shows the questions in the chat', async () => {
+			const onShowQuestions = vi.fn().mockResolvedValue( undefined );
+			const result = await getAskTool( onShowQuestions ).execute( 'call', { questions } as never );
+
+			expect( onShowQuestions ).toHaveBeenCalledWith( [
+				{ ...questions[ 0 ], multiSelect: undefined, allowFreeForm: true },
+			] );
+			expect( result.terminate ).toBe( true );
+		} );
+
+		it( 'waits for the answers on a host that asks inline', async () => {
+			const result = await getAskTool().execute( 'call', { questions } as never );
+
+			expect( result.terminate ).toBeUndefined();
+			expect( result.content ).toEqual( [
+				{ type: 'text', text: JSON.stringify( { 'Which palette?': 'Coral' } ) },
+			] );
+		} );
 	} );
 
 	describe( 'confirm_action', () => {
@@ -724,6 +820,24 @@ describe( 'Studio AI MCP tools', () => {
 			);
 			onAskUser.mockResolvedValueOnce( {} );
 			expect( getTextContent( await confirm() ) ).toMatch( /^Not approved\./ );
+		} );
+
+		it( 'keeps the card, declined, and takes the questions away when nobody can answer', async () => {
+			const tools = resolveConversationTools( host, {
+				onAskUser,
+				unattended: true,
+				tracks: {} as never,
+			} );
+			expect( tools.map( ( tool ) => tool.name ) ).not.toContain( 'AskUserQuestion' );
+
+			// The card is still recorded, and what the host answers is not read as the user's words.
+			onAskUser.mockResolvedValueOnce( { [ action ]: 'Approve' } );
+			const result = await tools
+				.find( ( tool ) => tool.name === 'confirm_action' )!
+				.rawHandler( { action, details: [] } as never );
+
+			expect( onAskUser ).toHaveBeenCalled();
+			expect( getTextContent( result ) ).toMatch( /^Not approved: nobody is watching this run/ );
 		} );
 
 		it( 'asks only about grave harm in Auto', () => {
@@ -912,6 +1026,34 @@ describe( 'Studio AI MCP tools', () => {
 		expect( [ ...Value.Errors( tool.outputSchema as TSchema, result.structuredContent ) ] ).toEqual(
 			[]
 		);
+	} );
+
+	describe( 'site_export', () => {
+		it( 'exports a Blueprint to a timestamped zip by default', async () => {
+			const result = await getTool( 'site_export' ).rawHandler( {
+				nameOrPath: 'My Site',
+				mode: 'blueprint',
+			} as never );
+
+			expect( host.sites.export ).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.stringMatching( /studio-blueprint-[\d-T]+\.zip$/ ),
+				'blueprint',
+				expect.any( Function )
+			);
+			expect( getTextContent( result ) ).toContain( 'studio-blueprint-' );
+		} );
+
+		it( 'refuses a Blueprint that is not a zip', async () => {
+			await expect(
+				getTool( 'site_export' ).rawHandler( {
+					nameOrPath: 'My Site',
+					mode: 'blueprint',
+					exportFile: '/tmp/site.tar.gz',
+				} as never )
+			).rejects.toThrow( 'A Blueprint must be a .zip file.' );
+			expect( host.sites.export ).not.toHaveBeenCalled();
+		} );
 	} );
 
 	describe( 'site_list', () => {
@@ -1109,11 +1251,14 @@ describe( 'Studio AI MCP tools', () => {
 		const site = { ...mockSite, path: sitePath };
 		const uploads = path.join( sitePath, 'wp-content', 'uploads' );
 		const themeImage = path.join( sitePath, 'wp-content/themes/acme/assets/images/band.webp' );
+		const blocked = path.join( sitePath, 'blocked.webp' );
+		await mkdir( blocked );
 		const urlOf = ( name: string ) => `http://localhost:8888/wp-content/uploads/2026/09/${ name }`;
 		vi.mocked( host.sites.all ).mockResolvedValue( [ mockSite, site ] );
 		const generateImages = vi.fn().mockResolvedValue( [
 			{ ok: true, bytes: Buffer.from( 'webp' ) },
 			{ ok: false, error: 'Timed out' },
+			{ ok: true, bytes: Buffer.from( 'webp' ) },
 			{ ok: true, bytes: Buffer.from( 'webp' ) },
 		] );
 		vi.mocked( host.sites.wpCli )
@@ -1122,6 +1267,8 @@ describe( 'Studio AI MCP tools', () => {
 				stdout: JSON.stringify( [
 					{ id: 7, file: 'wp-content/uploads/2026/09/hero.webp', url: urlOf( 'hero.webp' ) },
 					{ id: 8, file: 'wp-content/uploads/2026/09/buns.webp', url: urlOf( 'buns.webp' ) },
+					{ id: 9, file: 'wp-content/uploads/2026/09/band.webp', url: urlOf( 'band.webp' ) },
+					{ id: 10, file: 'wp-content/uploads/2026/09/blocked.webp', url: urlOf( 'blocked.webp' ) },
 				] ),
 				stderr: '',
 			} )
@@ -1134,6 +1281,7 @@ describe( 'Studio AI MCP tools', () => {
 					{ path: path.join( uploads, 'hero.webp' ), subject: 'A café counter at dawn' },
 					{ path: path.join( uploads, 'buns.webp' ), subject: 'Cardamom buns on a tray' },
 					{ path: themeImage, subject: 'Pebbles on a beach' },
+					{ path: blocked, subject: 'Sand dunes' },
 				],
 			} as never );
 
@@ -1142,19 +1290,26 @@ describe( 'Studio AI MCP tools', () => {
 					'hero.webp'
 				) }`
 			);
+			expect( await result.pending ).toContain( 'Use the saved Media Library attachment ID 10' );
 			expect( await result.pending ).toContain(
 				`FAILED ${ path.join( uploads, 'buns.webp' ) }: Timed out`
 			);
 			await expect(
 				readFile( path.join( uploads, '2026', '09', 'hero.webp' ), 'utf8' )
 			).resolves.toBe( 'webp' );
+			expect( getTextContent( result ) ).toContain(
+				`- ${ themeImage }, attachment ID 9, URL ${ urlOf( 'band.webp' ) }`
+			);
+			await expect( readFile( path.join( uploads, '2026/09/band.webp' ), 'utf8' ) ).resolves.toBe(
+				'webp'
+			);
 			await expect( readFile( themeImage, 'utf8' ) ).resolves.toBe( 'webp' );
 			const finalize = vi.mocked( host.sites.wpCli ).mock.calls[ 1 ][ 1 ][ 1 ];
 			expect(
 				JSON.parse(
 					Buffer.from( finalize.match( /base64_decode\( '([^']+)' \)/ )![ 1 ], 'base64' ).toString()
 				)
-			).toEqual( { ready: [ 7 ], failed: [ 8 ] } );
+			).toEqual( { ready: [ 7, 9, 10 ], failed: [ 8 ] } );
 		} finally {
 			await rm( sitePath, { recursive: true, force: true } );
 		}
@@ -1272,10 +1427,15 @@ describe( 'Studio AI MCP tools', () => {
 			expect( files[ file ] ).toBe( '<!-- wp:separator {"opacity":"css"} /-->' );
 		} );
 
-		it( 'inspects its pages even at an address on this machine', async () => {
-			const { live } = memoryLive();
+		it( 'inspects its pages as its administrator, even at an address on this machine', async () => {
+			const { live, wpCli } = memoryLive();
+			const cookies = [ { name: 'wordpress_logged_in_x', value: 'admin|1|token|hash' } ];
+			wpCli.mockResolvedValueOnce( { exitCode: 0, stdout: JSON.stringify( cookies ), stderr: '' } );
+			const addCookies = vi.fn();
 			const page = {
 				emulateMedia: vi.fn(),
+				context: () => ( { addCookies } ),
+				addStyleTag: vi.fn(),
 				goto: vi.fn(),
 				url: () => 'about:blank',
 				route: vi.fn(),
@@ -1295,6 +1455,32 @@ describe( 'Studio AI MCP tools', () => {
 
 			expect( getTextContent( result ) ).not.toContain( 'is not a Studio site' );
 			expect( page.goto ).toHaveBeenCalledWith( 'http://localhost:64655/', expect.anything() );
+			expect( addCookies ).toHaveBeenCalledWith( [
+				{ ...cookies[ 0 ], url: 'http://localhost:64655/' },
+			] );
+		} );
+
+		it( 'screenshots its pages as its administrator, in one session for all the captures', async () => {
+			const { live, wpCli } = memoryLive();
+			const cookies = [ { name: 'wordpress_logged_in_x', value: 'admin|1|token|hash' } ];
+			wpCli.mockResolvedValueOnce( { exitCode: 0, stdout: JSON.stringify( cookies ), stderr: '' } );
+			const addCookies = vi.fn();
+			const page = () => ( {
+				...createMockPage( { buffer: Buffer.from( 'jpeg' ), documentHeight: 900 } ),
+				context: () => ( { addCookies } ),
+			} );
+			mockScreenshotBrowser( page(), page() );
+
+			await getTool( 'take_screenshot', live ).rawHandler( {
+				url: 'https://acme.test/pricing/',
+				viewport: 'all',
+			} as never );
+
+			expect( addCookies ).toHaveBeenCalledTimes( 2 );
+			expect( addCookies ).toHaveBeenCalledWith( [
+				{ ...cookies[ 0 ], url: 'https://acme.test/' },
+			] );
+			expect( wpCli ).toHaveBeenCalledTimes( 1 );
 		} );
 
 		it( 'signs its pages in with session cookies that WP-CLI makes', async () => {

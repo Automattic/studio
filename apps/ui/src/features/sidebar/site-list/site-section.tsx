@@ -14,7 +14,7 @@ import { GlobeIcon, SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
@@ -22,8 +22,9 @@ import { useIsSiteStarting, useIsSiteStopping, useSiteOperation } from '@/data/q
 import { useOpenSite } from '@/data/use-open-site';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { getStagedAnnotations } from '@/features/annotations';
-import { getComposerDraft } from '@/features/composer';
+import { hasComposerDraft } from '@/features/composer';
 import { XdebugIcon } from '@/features/sidebar/xdebug-icon';
 import { useSiteActions } from '@/features/sites';
 import { useRowPressed, useSelectableRow } from './selection';
@@ -41,13 +42,15 @@ export const SiteSection = memoRow( function SiteSection( {
 	row,
 	thumbnailPreview,
 	chats,
+	ownsActiveChat,
 	isChatActive,
 	isContextActive,
 	activeSessionId,
+	revealChatId,
 	expanded,
 	loadError,
 	reorderable,
-	onOpen,
+	onToggle,
 	onReorderChats,
 	onSiteOpen,
 	itemProps,
@@ -56,21 +59,23 @@ export const SiteSection = memoRow( function SiteSection( {
 	thumbnailPreview: ReturnType< typeof createThumbnailPreviewHandle< string > >;
 	// The site's chats listed under its row, in order.
 	chats: AiSessionSummary[];
+	ownsActiveChat: boolean;
 	isChatActive: boolean;
 	isContextActive: boolean;
 	activeSessionId?: string;
+	revealChatId?: string;
 	// Lists the site's chats under its row.
 	expanded: boolean;
 	loadError: boolean;
 	reorderable: boolean;
-	// Folds or unfolds the chats, then schedules opening another site's workspace.
-	onOpen?: ( siteId: string, openSite?: () => void ) => void;
+	onToggle?: ( siteId: string ) => void;
 	onReorderChats: ( row: SiteRow, ids: string[] ) => void | Promise< unknown >;
 	onSiteOpen?: () => void;
 	// Drag handling, when the row is in a reorderable list.
 	itemProps?: ReorderableItemProps;
 } ) {
 	const { site } = row;
+	const siteName = getSiteDisplayName( site.name );
 	const [ openMenu, setOpenMenu ] = useState< 'context' | 'actions' | null >( null );
 	const handleMenuChange = ( menu: 'context' | 'actions', open: boolean ) => {
 		if ( open ) thumbnailPreview.close();
@@ -79,7 +84,6 @@ export const SiteSection = memoRow( function SiteSection( {
 	const selectable = useSelectableRow( sitePinKey( site.id ) );
 	const pressed = useRowPressed( sitePinKey( site.id ) );
 	const navigate = useNavigate();
-	const sectionRef = useRef< HTMLLIElement >( null );
 	const isActive = isChatActive || isContextActive;
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
@@ -91,27 +95,21 @@ export const SiteSection = memoRow( function SiteSection( {
 	const highlighted =
 		( isChatActive && ( ! showChats || ( ! activeSessionId && ! pendingChat ) ) ) ||
 		isContextActive;
-	// Keep the active site visible — e.g. when launch restores a site that
-	// sits below the sidebar's fold. `nearest` no-ops when already visible.
 	const isPreview = !! itemProps?.[ 'data-reorder-preview' ];
-	useEffect( () => {
-		if ( isActive && ! isPreview ) {
-			sectionRef.current?.scrollIntoView?.( { block: 'nearest' } );
-		}
-	}, [ isActive, isPreview ] );
 	const isStarting = useIsSiteStarting( site.id );
 	const isStopping = useIsSiteStopping( site.id );
 	const operation = useSiteOperation( site );
 	const status = getSiteStatus( site, isStarting, isStopping, operation );
-	const openSite = useOpenSite( { animateSelection: ! ( onOpen && isActive && expanded ) } );
+	const openSite = useOpenSite();
 	const preview = useSessionPreviewActions();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 	const handleOpenSite = () => {
-		if ( onOpen ) {
-			onOpen( site.id, isChatActive ? undefined : () => openSite( site ) );
-			return;
+		if ( onToggle ) {
+			onToggle( site.id );
+			if ( ownsActiveChat ) return;
+		} else {
+			onSiteOpen?.();
 		}
-		onSiteOpen?.();
 		openSite( site );
 	};
 	const handleStartSite = () => {
@@ -142,19 +140,26 @@ export const SiteSection = memoRow( function SiteSection( {
 							aria-label={ site.enableXdebug ? __( 'Xdebug enabled' ) : undefined }
 						>
 							{ site.enableXdebug ? <XdebugIcon /> : <GlobeIcon /> }
-							{ status === 'running' ? <NotificationDot position="icon" /> : null }
+							{ status === 'running' && (
+								<NotificationDot
+									position="icon"
+									tone="current"
+									className={ styles.runningSiteDot }
+								/>
+							) }
 						</span>
 						<div className={ styles.siteText }>
 							<SidebarMenuLabel
 								render={ <button type="button" /> }
 								className={ status === 'transitioning' ? 'studio-shimmer' : undefined }
+								aria-description={ __( 'Local site' ) }
 								aria-current={ isChatActive ? 'page' : undefined }
 								aria-pressed={ pressed }
 								aria-expanded={
-									onOpen && ( chats.length > 0 || pendingChat ) ? showChats : undefined
+									onToggle && ( chats.length > 0 || pendingChat ) ? showChats : undefined
 								}
 							>
-								{ site.name }
+								{ siteName }
 							</SidebarMenuLabel>
 						</div>
 					</SidebarMenuButton>
@@ -178,12 +183,10 @@ export const SiteSection = memoRow( function SiteSection( {
 						</Badge>
 					) : null }
 					<SidebarIconButton
-						size="compact"
 						icon={ <SquarePenIcon /> }
-						label={ sprintf( __( 'New chat for %s' ), site.name ) }
+						label={ sprintf( __( 'New chat for %s' ), siteName ) }
 						onClick={ () => {
 							onSiteOpen?.();
-							const draft = getComposerDraft( `site:${ site.id }` );
 							const shown = preview?.current();
 							const hideChat =
 								isChatActive &&
@@ -192,8 +195,9 @@ export const SiteSection = memoRow( function SiteSection( {
 								shown?.siteId === site.id &&
 								shown.open &&
 								! shown.chatHiddenBySiteId[ site.id ] &&
-								! draft.text &&
-								draft.attachments.length === 0 &&
+								! hasComposerDraft( `site:${ site.id }` ) &&
+								! draft.failedPrompts?.length &&
+								! draft.firstSend &&
 								getStagedAnnotations( site.id ).length === 0;
 							runLayoutTransition( () => {
 								preview?.setChatHidden( hideChat, site.id );
@@ -219,11 +223,7 @@ export const SiteSection = memoRow( function SiteSection( {
 	);
 
 	return (
-		<SidebarMenuItem
-			{ ...itemProps }
-			ref={ sectionRef }
-			className={ clsx( styles.site, itemProps?.className ) }
-		>
+		<SidebarMenuItem { ...itemProps } className={ clsx( styles.site, itemProps?.className ) }>
 			{ isPreview ? (
 				siteRow
 			) : (
@@ -235,29 +235,30 @@ export const SiteSection = memoRow( function SiteSection( {
 				/>
 			) }
 			{ actions.dialogs }
-			<SiteChats
-				site={ site }
-				chats={ chats }
-				open={ showChats }
-				expanded={ expanded }
-				loadError={ loadError }
-				reorderable={ reorderable }
-				activeSessionId={ activeSessionId }
-				pendingChat={
-					pendingChat
-						? { label: draft.pendingPrompt ?? '', active: isChatActive && ! activeSessionId }
-						: undefined
-				}
-				onOpenDraft={ () => {
-					onSiteOpen?.();
-					runLayoutTransition( () => {
-						preview?.setChatHidden( false, site.id );
-						return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-					} );
-				} }
-				onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
-				onSiteOpen={ onSiteOpen }
-			/>
+			{ showChats && (
+				<SiteChats
+					site={ site }
+					chats={ chats }
+					loadError={ loadError }
+					reorderable={ reorderable }
+					activeSessionId={ activeSessionId }
+					revealChatId={ revealChatId }
+					pendingChat={
+						pendingChat
+							? { label: draft.pendingPrompt ?? '', active: isChatActive && ! activeSessionId }
+							: undefined
+					}
+					onOpenDraft={ () => {
+						onSiteOpen?.();
+						runLayoutTransition( () => {
+							preview?.setChatHidden( false, site.id );
+							return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
+						} );
+					} }
+					onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
+					onSiteOpen={ onSiteOpen }
+				/>
+			) }
 		</SidebarMenuItem>
 	);
 } );

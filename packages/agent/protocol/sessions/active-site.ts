@@ -32,3 +32,20 @@ export function resolveActiveSiteFromEntries(
 
 	return state;
 }
+
+// The latest choice wins: a chat keeps its agent, and its model can change.
+export function getSessionSiteAgent( entries: SessionEntry[], remoteSite: string ) {
+	let found: { siteId: string; agentId: string; model?: string } | undefined;
+	for ( const entry of entries ) {
+		if (
+			isStudioCustomEntryOfType( entry, 'studio.site_agent' ) &&
+			entry.data?.siteId === remoteSite
+		) {
+			if ( entry.data.agentId ) found = entry.data;
+			// Early WordPress.com chats recorded the site but not its only agent's id.
+			else if ( remoteSite.startsWith( 'wpcom:' ) )
+				found = { ...entry.data, agentId: 'site-agent' };
+		}
+	}
+	return found;
+}

@@ -1,7 +1,15 @@
 import { __ } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
 import { FALLBACKS } from './fallbacks';
-import { inSite, shellQuote, syncFolder, uploadWpCli, withSsh, type SshConnection } from './shell';
+import {
+	inSite,
+	requireSingleSite,
+	shellQuote,
+	syncFolder,
+	uploadWpCli,
+	withSsh,
+	type SshConnection,
+} from './shell';
 import type { SshTarget } from './address';
 import type { PushContent, PushStatus } from '../types';
 import type { Readable } from 'node:stream';
@@ -235,6 +243,7 @@ export async function pushOverSsh(
 	onStatus: ( status: PushStatus ) => void,
 	signal?: AbortSignal
 ): Promise< void > {
+	requireSingleSite( site );
 	if ( content.kind !== 'archive' ) {
 		throw new RemoteSiteError( __( 'Studio pushes a site over SSH as an archive.' ) );
 	}

@@ -5,19 +5,20 @@ Plugins that bring [WordPress Studio](https://wordpress.studio/) to agent apps.
 - [wp-studio](wp-studio): build, design, and manage WordPress sites from Codex in the ChatGPT app,
   from Claude Code, from Cursor, from Grok Build, and from Google Antigravity.
 
-With the Studio app, open **Settings** → **MCP** and select **Connect** next to your agent app. It
-installs the plugin for you.
+In WordPress Studio, open **Settings** → **Agents**. If your app shows **Installed**, skip the installation steps below.
+For ChatGPT, click **View plugin** and follow the prompts in [ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app).
+For other apps, click the button next to the app’s name.
 
 ## Install in Codex
 
+To install from the terminal, sign in to Codex with your ChatGPT account and run this command.
+
 ```bash
-codex plugin marketplace add Automattic/studio-plugins
-codex plugin add wp-studio@studio
+codex plugin add wp-studio@openai-curated-remote
 ```
 
 Restart the ChatGPT app afterwards. The app ships its own Codex at
-`/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`. To update, run
-`codex plugin marketplace upgrade studio`, then `codex plugin add wp-studio@studio` again.
+`/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`.
 
 ## Install in Claude Code
 
@@ -30,6 +31,10 @@ Claude Code runs the plugin with the Node.js on your `PATH`, version 22 or later
 afterwards, or run `/reload-plugins`. To update, run `claude plugin update wp-studio@studio`.
 
 ## Install in Cursor
+
+In a chat with Cursor's agent, type `/add-plugin wp-studio`, or add it from
+[Cursor's marketplace](https://cursor.com/marketplace/wordpress/wp-studio). To install it by hand
+instead:
 
 ```bash
 git clone --depth 1 https://github.com/Automattic/studio-plugins
@@ -76,8 +81,11 @@ replaces that repository's single commit, so cloning it never fetches older copi
 the CLI from the Studio release instead of carrying it. The `antigravity` branch holds the same
 plugin with Antigravity's manifest alone, for Antigravity's marketplace, which takes plugins up to
 64 MiB: unlike the other branches, it keeps a commit per release. Its README is
-`wp-studio/.antigravity-plugin/README.md`, which the marketplace shows before install. Open issues and pull requests in
-Automattic/studio.
+`wp-studio/.antigravity-plugin/README.md`, which the marketplace shows before install. Cursor's
+marketplace lists a plugin from a repository's default branch, so the same plugin with Cursor's
+manifest alone goes to [Automattic/cursor-studio-plugin](https://github.com/Automattic/cursor-studio-plugin),
+which keeps a commit per release, as a listing stays on the commit Cursor last indexed. Open issues
+and pull requests in Automattic/studio.
 
 To try your changes, add the marketplace from your checkout (`codex plugin marketplace add ./plugins`,
 `claude --plugin-dir ./plugins/wp-studio` for one Claude Code session, a copy of `plugins/wp-studio`
@@ -85,4 +93,4 @@ in `~/.cursor/plugins/local/WordPress-Studio`, as Cursor skips symlinks to folde
 `grok plugin install ./plugins/wp-studio --trust`, or `agy plugin install ./plugins/wp-studio`, after
 `agy plugin validate ./plugins/wp-studio`, whose one warning is about Codex's `.mcp.json`) and point the plugin at a Studio CLI build with
 `STUDIO_CLI_BIN`. `npm run cli:bundle:plugin` builds the plugin with the CLI inside, the plugins for
-Anthropic's directory and for Antigravity's marketplace, and the CLI download to attach to the release.
+Anthropic's directory, for Antigravity's marketplace and for Cursor's marketplace, and the CLI download to attach to the release.

@@ -7,6 +7,7 @@ import type { AiModel, Provider } from '../types';
 export const OPENAI_AI_MODELS = [
 	{ id: 'gpt-6.1-terra', label: () => 'GPT-6.1 Terra' },
 	{ id: 'gpt-6.2-sol', label: () => 'GPT-6.2 Sol' },
+	{ id: 'gpt-6.3-astra', label: () => 'GPT-6.3 Astra' },
 ] as const satisfies readonly AiModel[];
 
 export const openaiConnectInput = () =>
@@ -66,7 +67,12 @@ export const openaiProvider: Provider< OpenaiConfig > = {
 				  };
 		},
 		remember: ( config ) =>
-			config.method === 'chatgpt' ? { clientId: config.clientId } : undefined,
+			config.method === 'chatgpt'
+				? {
+						clientId: config.clientId,
+						...( config.redirectPath ? { redirectPath: config.redirectPath } : {} ),
+				  }
+				: undefined,
 	},
 	ai: {
 		models: OPENAI_AI_MODELS,

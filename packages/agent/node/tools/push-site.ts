@@ -1,9 +1,10 @@
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { defineTool, REMOTE_OVERWRITE } from './define-tool';
-import { describeRemoteSite, textResult } from './utils';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import { defineTool, REMOTE_OVERWRITE } from '@studio/agent/core/tools/define-tool';
+import { describeRemoteSite, textResult } from '@studio/agent/core/tools/utils';
+import type { StudioAgentHost } from '@studio/agent/core/host';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 // A WordPress.com production site still on the address WordPress.com gave it, which a domain of
 // its own would replace. Other providers don't report `isStaging`, so they get no note.
@@ -29,7 +30,8 @@ export const pushSiteTool = defineTool(
 		'Resolve the target first with site_connected_remote_sites: ' +
 		'with exactly one attached site, that is the target; ' +
 		"with several, ask which one (one option per site: label = site name, description = provider and URL) and pass the chosen site's `remoteSite`; " +
-		'with none, ask in plain text for the URL or ID of the WordPress.com site to push to, without AskUserQuestion, and wait for the reply.',
+		'with none, ask in plain text for the URL or ID of the WordPress.com site to push to only when the conversation points to one the user already has, without AskUserQuestion, and wait for the reply; ' +
+		'otherwise neither ask for a URL nor offer another site: say that Publish in WordPress Studio creates a site for it.',
 	{
 		nameOrPath: Type.String( { description: 'The local site name or file system path' } ),
 		remoteSite: Type.String( {
@@ -63,8 +65,9 @@ export const pushSiteTool = defineTool(
 				) + ( await domainNote( context.host, remoteSite ) )
 			);
 		} catch ( error ) {
-			throw new Error(
-				`Failed to push site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to push site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

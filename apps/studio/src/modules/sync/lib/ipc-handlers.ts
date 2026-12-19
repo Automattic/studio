@@ -3,14 +3,17 @@ import * as Sentry from '@sentry/electron/main';
 import {
 	forgetRemoteSite,
 	getRemoteSites as readRemoteSites,
+	hasSignedOutConnections as readSignedOutConnections,
 	connectPublishingSite,
 	removeRemoteSite as forgetSavedRemoteSite,
 	saveRemoteSite,
 	type RemoteSiteConnection,
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
+import { connectLiveSite as openLiveConnection } from '@studio/common/sites/live-connection';
 import { getSitePublishStatus as getPublishStatus } from '@studio/common/sites/publish-status';
 import {
+	activateRemoteSite as activateProviderSite,
 	getSiteCreationVisibility as readCreationVisibility,
 	getSiteVisibility as readVisibility,
 	setSiteVisibility as writeVisibility,
@@ -61,11 +64,28 @@ export async function getRemoteSites(
 	return readRemoteSites( parseProvider( provider ), localSiteId );
 }
 
+export async function hasSignedOutConnections(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	localSiteId: string
+): Promise< boolean > {
+	return readSignedOutConnections( parseProvider( provider ), localSiteId );
+}
+
 export async function listAccountSites(
 	_event: IpcMainInvokeEvent,
 	provider: string
 ): Promise< ProviderSites[ SitesProviderId ][] > {
 	return listProviderAccountSites( getProviderServices( parseProvider( provider ) ) );
+}
+
+export async function activateRemoteSite(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number,
+	step: unknown
+) {
+	return activateProviderSite( getProviderServices( parseProvider( provider ) ), id, step );
 }
 
 export async function connectRemoteSite(
@@ -248,6 +268,11 @@ export function getSitePublishStatus(
 	provider: SitesProviderId = 'wpcom'
 ) {
 	return getPublishStatus( executeCliCommand, siteId, remoteSiteId, provider );
+}
+
+// Opens a live site's connection before a chat's next turn, which then starts without signing in.
+export function connectLiveSite( _event: IpcMainInvokeEvent, remoteSite: string ) {
+	return openLiveConnection( executeCliCommand, remoteSite );
 }
 
 export function getSiteVisibility(

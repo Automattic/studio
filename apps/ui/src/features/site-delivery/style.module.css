@@ -11,6 +11,12 @@
 	top: var( --band-height );
 }
 
+.publishPopover,
+.publishRows {
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+}
+
 .publishPopover {
 	--publish-inset: var( --space-2 );
 	--surface: var( --surface-1 );
@@ -19,8 +25,6 @@
 	max-block-size: var( --available-height );
 	padding: var( --publish-inset );
 	border-radius: calc( var( --radius-lg ) + var( --publish-inset ) );
-	font-size: var( --text-xs );
-	line-height: var( --text-xs--line-height );
 	overflow-x: hidden;
 	overflow-y: auto;
 	transition:
@@ -46,7 +50,7 @@
 	transition: none;
 }
 
-.publishPopover :is( .accessTrigger, .destinationRowControl ) {
+:is( .publishPopover, .publishRows ) :is( .accessTrigger, .destinationRowControl ) {
 	font-size: inherit;
 	font-weight: var( --font-weight-normal );
 	line-height: inherit;
@@ -160,6 +164,14 @@
 	margin-inline-start: auto;
 }
 
+.signInMessage {
+	margin: 0;
+	padding: var( --space-1_5 ) var( --space-2 ) 0;
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+	color: var( --muted-foreground );
+}
+
 .changeStatus {
 	margin-top: var( --space-3 );
 	font-size: var( --text-sm );
@@ -225,37 +237,12 @@
 	white-space: nowrap;
 }
 
-.previewAddress {
-	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	text-align: start;
-	flex: 1;
-	min-width: 0;
-}
-
-.destinationRowTitle {
-	display: flex;
-	align-items: center;
-	align-self: flex-start;
-	gap: var( --space-1_5 );
-	max-width: 100%;
-	min-width: 0;
-}
-
-.destinationRowDescription {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-	color: var( --muted-foreground );
-	font-size: var( --text-xxs );
-	line-height: var( --text-xxs--line-height );
-}
-
 .publishTrigger {
 	position: relative;
 }
 .liveDot {
 	display: flex;
-	color: var( --success );
+	color: var( --status-running );
 }
 .changeDot {
 	display: flex;
@@ -355,13 +342,6 @@
 	--app-icon-size: 20px;
 }
 
-.addressExternalIcon {
-	display: inline-flex;
-	align-items: center;
-	gap: var( --space-1 );
-	flex-shrink: 0;
-}
-
 .publishOptionsPopover {
 	composes: padded from '@studio/ds/surface.module.css';
 	max-width: var( --available-width );
@@ -426,8 +406,4 @@
 	text-decoration-line: underline;
 	text-decoration-style: dotted;
 	text-underline-offset: 3px;
-}
-
-.linkIcon {
-	display: contents;
 }

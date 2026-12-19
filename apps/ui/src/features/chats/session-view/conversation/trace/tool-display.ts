@@ -40,6 +40,7 @@ const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
 	site_create: GlobeIcon,
 	site_list: GlobeIcon,
 	site_info: GlobeIcon,
+	site_set: GlobeIcon,
 	site_start: GlobeIcon,
 	site_stop: GlobeIcon,
 	site_delete: GlobeIcon,

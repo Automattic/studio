@@ -82,6 +82,7 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		answerQuestion: answerRunQuestion,
 		dismissUnansweredQuestions,
 		clearQuestionAnswer: clearRunQuestionAnswer,
+		syncActiveRuns,
 	} = useAgentRunStore();
 	// Per-session slices keep their identity while other sessions update, so
 	// this only re-renders when this session's state actually changes.
@@ -97,6 +98,8 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				throw new Error( 'No session selected' );
 			}
 			const live = stateStore.getState()[ sessionId ] ?? initialAgentRunState;
+			// A message held behind a run is the first sign the run may be over without saying so.
+			if ( live.runId ) void syncActiveRuns();
 			if (
 				connector.steerAgentRun &&
 				options.delivery === 'steer' &&
@@ -121,12 +124,19 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				void connector
 					.steerAgentRun( live.runId, item.id, { ...payload, prompt } )
 					.then( ( delivered ) => {
-						dispatchSession(
-							sessionId,
-							delivered
-								? { type: 'queue_remove', id: item.id }
-								: { type: 'queue_update', prompt: { ...item, pendingDelivery: false } }
-						);
+						// A transport acknowledgement can beat the ordered transcript event.
+						if (
+							! delivered &&
+							stateStore.getState()[ sessionId ]?.queuedPrompts.includes( item )
+						) {
+							toast.info(
+								__( 'The agent couldn’t take the correction. It will stay in the queue.' )
+							);
+							dispatchSession( sessionId, {
+								type: 'queue_update',
+								prompt: { ...item, pendingDelivery: false },
+							} );
+						}
 					} )
 					.catch( () => {
 						const queued = stateStore.getState()[ sessionId ]?.queuedPrompts;
@@ -172,9 +182,26 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				}
 				return;
 			}
-			await startRun( sessionId, prompt, options );
+			const id = options.turnId ?? newId();
+			try {
+				await startRun( sessionId, prompt, { ...options, turnId: id } );
+			} catch {
+				dispatchSession( sessionId, {
+					type: 'queue_restore',
+					prompt: { ...options, id, prompt },
+					index: 0,
+				} );
+			}
 		},
-		[ connector, dispatchSession, dismissUnansweredQuestions, stateStore, sessionId, startRun ]
+		[
+			connector,
+			dispatchSession,
+			dismissUnansweredQuestions,
+			stateStore,
+			sessionId,
+			startRun,
+			syncActiveRuns,
+		]
 	);
 
 	const interrupt = useCallback( async () => {
@@ -274,7 +301,12 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			)
 				return;
 			if ( live.phase === 'idle' ) {
-				if ( await reconcileQueue( sessionId ) ) await startQueuedPrompt( sessionId, item );
+				if ( await reconcileQueue( sessionId ) ) {
+					const { queuedPrompts: remaining } =
+						stateStore.getState()[ sessionId ] ?? initialAgentRunState;
+					const current = remaining.find( ( q ) => q.id === item.id );
+					if ( current ) await startQueuedPrompt( sessionId, current );
+				}
 			} else {
 				await sendMessage( item.prompt, { ...item, turnId: item.id, delivery: 'steer' } );
 			}

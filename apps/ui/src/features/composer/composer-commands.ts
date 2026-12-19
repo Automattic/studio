@@ -17,10 +17,12 @@ import {
 import { __ } from '@wordpress/i18n';
 
 import type { SkillSlashCommand } from '@studio/agent/protocol/slash-commands';
+import type { ChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import type { Command, CommandGroup } from '@studio/ds';
 import type { ComponentType } from 'react';
 
 type IconMap = Partial< Record< string, ComponentType< { className?: string } > > >;
+export type ComposerCommand = SkillSlashCommand & { icon?: Command[ 'icon' ] };
 
 const SKILL_ICONS = new Map(
 	Object.entries( {
@@ -39,7 +41,6 @@ const COMMAND_ICONS: IconMap = {
 	start: PlayIcon,
 	stop: SquareIcon,
 	annotate: SelectIcon,
-	auto: UnlockIcon,
 	panel: PanelRightIcon,
 	'connect-provider': ModelsIcon,
 	model: ModelsIcon,
@@ -48,27 +49,28 @@ const COMMAND_ICONS: IconMap = {
 };
 
 export function getSkillIcon( name: string ) {
+	if ( name.startsWith( 'chat:' ) ) return MessageSquareTextIcon;
 	return SKILL_ICONS.get( name ) ?? SkillsIcon;
 }
 
 // The composer's own actions, offered next to the skills.
 export function getComposerCommands( {
-	canAutoMode = false,
-	autoModeOn = false,
+	confirmationCommand,
 	canChooseModel,
+	canConnectProvider,
 	panelCommand,
 	siteCommand,
 	canAnnotate,
 	canStartNewChat,
 }: {
-	canAutoMode?: boolean;
-	autoModeOn?: boolean;
+	confirmationCommand?: ChatConfirmationCommand;
 	canChooseModel: boolean;
+	canConnectProvider: boolean;
 	panelCommand?: SkillSlashCommand;
 	siteCommand?: 'start' | 'stop';
 	canAnnotate?: boolean;
 	canStartNewChat?: boolean;
-} ): SkillSlashCommand[] {
+} ): ComposerCommand[] {
 	return [
 		{
 			name: 'add-files',
@@ -102,21 +104,14 @@ export function getComposerCommands( {
 					},
 			  ]
 			: [] ),
-		...( canAutoMode
+		...( confirmationCommand
 			? [
-					autoModeOn
-						? {
-								name: 'auto',
-								displayName: __( 'Turn off Auto (ask for confirmations)' ),
-								description: __( 'Ask before deleting or replacing work you didn’t ask for.' ),
-						  }
-						: {
-								name: 'auto',
-								displayName: __( 'Turn on Auto (skip confirmations)' ),
-								description: __(
-									'Act without asking, unless it could expose secrets or harm your computer.'
-								),
-						  },
+					{
+						name: 'auto',
+						displayName: confirmationCommand.label,
+						description: __( 'Site confirmations' ),
+						icon: confirmationCommand.icon,
+					},
 			  ]
 			: [] ),
 		...( panelCommand ? [ panelCommand ] : [] ),
@@ -129,11 +124,15 @@ export function getComposerCommands( {
 					},
 			  ]
 			: [] ),
-		{
-			name: 'connect-provider',
-			displayName: __( 'Add models…' ),
-			description: __( 'Use a subscription or API key.' ),
-		},
+		...( canConnectProvider
+			? [
+					{
+						name: 'connect-provider',
+						displayName: __( 'Add models…' ),
+						description: __( 'Use a subscription or API key.' ),
+					},
+			  ]
+			: [] ),
 	];
 }
 
@@ -149,13 +148,15 @@ export function getCommandGroups( {
 } ): CommandGroup[] {
 	const isSkill = ( command: SkillSlashCommand ) =>
 		skills.some( ( skill ) => skill.name === command.name );
-	const toCommand = ( command: SkillSlashCommand ): Command => {
+	const toCommand = ( command: ComposerCommand ): Command => {
 		const skill = isSkill( command );
 		return {
 			value: command.name,
 			label: command.displayName ?? command.name,
 			description: skill ? command.description : undefined,
-			icon: skill ? getSkillIcon( command.name ) : COMMAND_ICONS[ command.name ] ?? SparklesIcon,
+			icon: skill
+				? getSkillIcon( command.name )
+				: command.icon ?? COMMAND_ICONS[ command.name ] ?? SparklesIcon,
 		};
 	};
 	const actions = matches
@@ -167,8 +168,19 @@ export function getCommandGroups( {
 	const skillItems = matches.filter( isSkill ).map( toCommand );
 	return [
 		{ label: __( 'Commands' ), items: actions },
-		{ label: __( 'Skills' ), heading: __( 'Skills' ), items: skillItems },
+		{
+			label: __( 'Skills' ),
+			heading: actions.length ? __( 'Skills' ) : undefined,
+			items: skillItems,
+		},
 	];
+}
+
+export function getChatFragment( value: string, skills: SkillSlashCommand[] = [] ) {
+	const fragment = /(?:^|\s)([@/][^@/$\n]*)$/.exec( value )?.[ 1 ];
+	const skillName = fragment?.match( /^\/([\w-]+)\s/ )?.[ 1 ];
+	if ( skillName && skills.some( ( skill ) => skill.name === skillName ) ) return undefined;
+	return fragment;
 }
 
 // The draft once a command replaces the `/fragment` before the cursor, and
@@ -182,12 +194,15 @@ export function applyCommandToDraft(
 ): { text: string; cursor: number } | null {
 	const before = value.slice( 0, selectionStart );
 	const after = value.slice( selectionEnd );
-	const fragment = /(?:^|\s)([/$][\w-]*)$/.exec( before );
-	const prefix = fragment ? before.slice( 0, -fragment[ 1 ].length ) : before;
-	if ( isSkill ) {
-		const command = `${ prefix && ! /\s$/.test( prefix ) ? ' ' : '' }/${ name }${
-			/^\s/.test( after ) ? '' : ' '
-		}`;
+	const mention = name.startsWith( '@[' );
+	const fragment = mention
+		? getChatFragment( before )
+		: /(?:^|\s)([/$][\w-]*)$/.exec( before )?.[ 1 ];
+	const prefix = fragment ? before.slice( 0, -fragment.length ) : before;
+	if ( isSkill || mention ) {
+		const command = `${ prefix && ! /\s$/.test( prefix ) ? ' ' : '' }${
+			mention ? name : '/' + name
+		}${ /^\s/.test( after ) ? '' : ' ' }`;
 		return {
 			text: prefix + command + after,
 			cursor: prefix.length + command.length + ( /^\s/.test( after ) ? 1 : 0 ),

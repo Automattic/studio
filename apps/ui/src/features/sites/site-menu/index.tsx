@@ -3,9 +3,9 @@ import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { Tooltip, TooltipContent, TooltipTrigger, Menu, ToolbarButton } from '@studio/ds';
 import {
 	ChevronDownIcon,
-	ClockIcon,
 	ExportIcon,
 	ExternalLinkIcon,
+	FlagIcon,
 	SiteGlobeIcon,
 	SettingsIcon,
 	PlusIcon,
@@ -32,6 +32,7 @@ import {
 import { useOpenSettings } from '@/data/use-open-settings';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { SaveCheckpointDialog } from '@/features/checkpoints';
 import { SiteShareMenuItem } from '@/features/sharing';
 import { DeleteSiteDialog } from '@/features/sites/delete-site-dialog';
@@ -54,6 +55,7 @@ import { SiteAdminMenuItem, SiteChatMenuItems, SitePinMenuItem } from './shared-
 import { useSiteSectionMenu } from '../site-section-menu';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
+import type { SettingsSectionId } from '@/data/settings-sections';
 
 /** Why the sites can't be deleted yet, if they can't: deleting stops their chats and operations. */
 export function useDeleteBlockedReason( sites: SiteDetails[], sitesBusy: boolean ) {
@@ -92,12 +94,12 @@ export function useSiteActions(
 	const running = ( sites ?? [] ).filter( ( candidate ) => candidate.running );
 	const othersRunning = running.filter( ( candidate ) => candidate.id !== site.id );
 
-	const openSiteSettings = ( focus?: string ) => {
+	const openSiteSettings = ( section: SettingsSectionId = 'site', focus?: string ) => {
 		onOpen?.();
 		void connector.trackEvent( TRACKS_EVENTS.PANEL_OPENED, { panel: 'settings' } );
-		openSettings( 'site', site.id, focus );
+		openSettings( section, site.id, focus );
 	};
-	const rename = () => openSiteSettings( 'site-name' );
+	const rename = () => openSiteSettings( 'site', 'site-name' );
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const toggleRunning = () => {
 		if ( site.running ) {
@@ -137,6 +139,7 @@ export function useSiteActions(
 		openImport: () => importInputRef.current?.click(),
 		openDelete: () => setDeleteOpen( true ),
 		openSaveCheckpoint: () => setSaveCheckpointOpen( true ),
+		openCheckpoints: () => openSiteSettings( 'site-checkpoints' ),
 		dialogs: (
 			<>
 				<input
@@ -325,17 +328,29 @@ export function SiteMenuItems( {
 				<Menu.Shortcut>{ displayShortcut.primaryAlt( 'r' ) }</Menu.Shortcut>
 			</Menu.Item>
 			{ manageItem( manage.duplicate ) }
-			{ capabilities.checkpoints && (
-				<Menu.Item onClick={ actions.openSaveCheckpoint }>
-					<ClockIcon />
-					{ __( 'Save checkpoint…' ) }
-				</Menu.Item>
-			) }
 			<Menu.Item onClick={ actions.openSiteSettings }>
 				<SlidersVerticalIcon />
 				{ __( 'Settings' ) }
 			</Menu.Item>
 			<Menu.Separator />
+			{ capabilities.checkpoints && (
+				<Menu.SubmenuRoot>
+					<Menu.SubmenuTrigger>
+						<FlagIcon />
+						{ __( 'Checkpoints' ) }
+					</Menu.SubmenuTrigger>
+					<Menu.SubmenuPopup>
+						<Menu.Item onClick={ actions.openSaveCheckpoint }>
+							<PlusIcon />
+							{ __( 'Save checkpoint…' ) }
+						</Menu.Item>
+						<Menu.Item onClick={ actions.openCheckpoints }>
+							<FlagIcon />
+							{ __( 'View checkpoints' ) }
+						</Menu.Item>
+					</Menu.SubmenuPopup>
+				</Menu.SubmenuRoot>
+			) }
 			<SiteShareMenuItem site={ site } disabled={ busy } />
 			<SitePublishMenu site={ site } />
 			<Menu.SubmenuRoot>
@@ -360,6 +375,7 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 	const { sectionMenu, sectionDialog } = useSiteSectionMenu( site.id, actions.pinned );
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const label = __( 'Site menu' );
+	const siteName = getSiteDisplayName( site.name );
 	return (
 		<>
 			<Menu.Root key={ site.id } open={ menuOpen } onOpenChange={ setMenuOpen } modal={ false }>
@@ -380,12 +396,12 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 						}
 					>
 						<SiteGlobeIcon data-icon="inline-start" />
-						<span className={ styles.siteName }>{ site.name }</span>
+						<span className={ styles.siteName }>{ siteName }</span>
 						<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 					</Menu.Trigger>
 					<TooltipContent side="bottom">{ label }</TooltipContent>
 				</Tooltip>
-				<Menu.Popup aria-label={ site.name } { ...actions.shortcuts }>
+				<Menu.Popup aria-label={ siteName } { ...actions.shortcuts }>
 					<SiteMenuItems
 						closeMenu={ () => setMenuOpen( false ) }
 						actions={ actions }

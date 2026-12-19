@@ -2,7 +2,7 @@ import { formatProgressLabel } from '@studio/common/lib/progress-label';
 import { canCancelSyncActivity, isSyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { getAccountJourney, completeAccountJourney } from '@/data/account-analytics';
 import {
 	getVisibleToasts,
@@ -24,6 +24,7 @@ import {
 	getSyncActivityRunId,
 	type SyncActivity,
 } from '@/data/sync-activity';
+import { useOpenHeaderPanel } from '@/data/use-open-header-panel';
 import type {
 	Connector,
 	PullSyncOptions,
@@ -33,6 +34,7 @@ import type {
 } from '@/data/core';
 import type { SyncDirection } from '@studio/common/lib/sync/activity';
 import type { RemoteSite, SitesProviderId } from '@studio/providers';
+import { getSiteDisplayName } from '@/data/site-display-name';
 
 const PUSH_TO_LIVE_MUTATION_KEY = [ 'pushSite' ] as const;
 const PULL_FROM_LIVE_MUTATION_KEY = [ 'pullSite' ] as const;
@@ -61,6 +63,12 @@ export function useSyncNoticeVisibility( siteId: string, open: boolean, keepLive
 export function useSettleSync() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
+	const openHeaderPanel = useOpenHeaderPanel();
+	// A notice can outlive the route or site selection that created it.
+	const openHeaderPanelRef = useRef( openHeaderPanel );
+	useLayoutEffect( () => {
+		openHeaderPanelRef.current = openHeaderPanel;
+	}, [ openHeaderPanel ] );
 	return useCallback(
 		( siteId: string, activity: SyncActivity ) => {
 			const plainMessage =
@@ -170,11 +178,11 @@ export function useSettleSync() {
 			if ( settled.direction === 'preview' ) {
 				void queryClient.invalidateQueries( { queryKey: SNAPSHOTS_QUERY_KEY } );
 				if ( settled.kind === 'success' ) {
-					const title =
-						previous?.kind === 'pending' && previous.hostname
-							? __( 'Preview updated' )
-							: __( 'Preview ready' );
-					const description = settled.warning;
+					const title = settled.warning
+						? __( 'Preview is missing your theme edits' )
+						: previous?.kind === 'pending' && previous.hostname
+						? __( 'Preview updated' )
+						: __( 'Preview ready' );
 					const showNotice = settled.warning ? toast.warning : toast.success;
 					const copyAction: ToastAction = {
 						label: __( 'Copy link' ),
@@ -208,7 +216,6 @@ export function useSettleSync() {
 							};
 							showNotice( title, {
 								id: noticeId,
-								description,
 								durationMs: 0,
 								action: copiedAction,
 							} );
@@ -216,14 +223,13 @@ export function useSettleSync() {
 								if ( ownsNotice( copiedAction ) )
 									showNotice( title, {
 										id: noticeId,
-										description,
 										durationMs: 0,
 										action: copyAction,
 									} );
 							}, 2000 );
 						},
 					};
-					showNotice( title, { id: noticeId, description, durationMs: 0, action: copyAction } );
+					showNotice( title, { id: noticeId, durationMs: 0, action: copyAction } );
 				} else if ( settled.kind === 'error' ) {
 					toast.error(
 						siteName
@@ -286,7 +292,10 @@ export function useSettleSync() {
 				void queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 			}
 			const pulledTitle = siteName
-				? /* translators: %s: site name */ sprintf( __( 'Changes pulled into %s' ), siteName )
+				? /* translators: %s: site name */ sprintf(
+						__( 'Changes pulled into %s' ),
+						getSiteDisplayName( siteName )
+				  )
 				: __( 'Changes pulled' );
 			const isPush = settled.direction === 'push';
 			if ( settled.kind === 'success' ) {
@@ -309,28 +318,50 @@ export function useSettleSync() {
 					}
 				);
 			} else if ( settled.kind === 'error' ) {
-				const title = isPush
-					? __( 'Publishing didn’t finish' )
-					: settled.localChangesApplied
-					? pulledTitle
-					: __( 'Pulling didn’t finish' );
-				toast.error( title, {
-					id: noticeId,
-					description: isPush
-						? settled.message
-						: settled.localChangesApplied
-						? __( 'The site couldn’t restart.' )
-						: __( 'Open the Publish panel to try the pull again.' ),
-					action: settled.localChangesApplied
-						? {
-								label: __( 'Start site' ),
-								onClick: async () => {
-									await connector.startSite( siteId );
-									await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
-								},
-						  }
-						: openStudioLogsAction( connector ),
-				} );
+				if ( isPush ) {
+					toast.error( __( 'Publishing didn’t finish' ), {
+						id: noticeId,
+						description: settled.message,
+						action: openStudioLogsAction( connector ),
+					} );
+				} else if ( settled.localChangesApplied ) {
+					toast.error( __( 'Site couldn’t restart' ), {
+						id: noticeId,
+						description: __( 'Your changes were pulled successfully.' ),
+						action: {
+							label: __( 'Start site' ),
+							onClick: async () => {
+								await connector.startSite( siteId );
+								await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
+							},
+						},
+					} );
+				} else {
+					const title = siteName
+						? sprintf(
+								/* translators: %s: local site name */
+								settled.localSiteIncomplete
+									? __( 'Pull failed for %s' )
+									: __( 'Couldn’t pull changes into %s' ),
+								getSiteDisplayName( siteName )
+						  )
+						: __( 'Couldn’t pull changes' );
+					toast.error( title, {
+						id: noticeId,
+						action: {
+							label: __( 'Open Publish' ),
+							dismissOnSuccess: false,
+							onClick: () =>
+								openHeaderPanelRef.current( {
+									panel: 'publish',
+									view: settled.remoteSiteId === undefined ? 'publish' : 'pull',
+									siteId,
+									provider: settled.provider as SitesProviderId | undefined,
+									remoteSiteId: settled.remoteSiteId,
+								} ),
+						},
+					} );
+				}
 			} else if ( settled.kind === 'cancelled' ) {
 				toast.info( isPush ? __( 'Publishing cancelled' ) : __( 'Pull cancelled' ), {
 					id: noticeId,
@@ -345,11 +376,18 @@ export function useSettleSync() {
 // language instead, and the raw error goes to the logs. Push keeps the CLI's
 // message: it already names the cause (size limit, live import failure, timeout).
 function getPlainErrorMessage(
-	{ direction, localChangesApplied }: Extract< SyncActivity, { kind: 'error' } >,
+	{
+		direction,
+		localChangesApplied,
+		localSiteIncomplete,
+	}: Extract< SyncActivity, { kind: 'error' } >,
 	canOpenLogs: boolean
 ) {
 	if ( localChangesApplied ) {
 		return __( 'Couldn’t restart the site. Your changes have already been pulled.' );
+	}
+	if ( localSiteIncomplete ) {
+		return __( 'The pull failed. Pull again before starting the site.' );
 	}
 	if ( direction === 'pull' ) {
 		return canOpenLogs

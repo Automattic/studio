@@ -67,11 +67,6 @@ describe( 'getTracksOrigin', () => {
 		expect( getTracksOrigin() ).toEqual( { channel: 'studio-browser', ui_version: 'v2' } );
 	} );
 
-	it( 'resolves studio-cloud:v2, the value `studio serve` sets', () => {
-		process.env.STUDIO_TRACKS_ORIGIN = 'studio-cloud:v2';
-		expect( getTracksOrigin() ).toEqual( { channel: 'studio-cloud', ui_version: 'v2' } );
-	} );
-
 	it( 'defaults the ui_version to v1 when the origin carries no version', () => {
 		process.env.STUDIO_TRACKS_ORIGIN = 'studio-browser';
 		expect( getTracksOrigin() ).toEqual( { channel: 'studio-browser', ui_version: 'v1' } );
@@ -341,23 +336,33 @@ it( 'disables browser workspace telemetry when the telemetry build flag is off',
 	expect( mockRecord ).not.toHaveBeenCalled();
 } );
 
+// Standalone and `studio mcp` runs are linked like app-run ones: the resolver decides, from the
+// login and the usage notice alone.
 it.each( [
-	[ undefined, false ],
-	[ 'studio-cli', false ],
-	[ 'studio-mcp', false ],
-	[ 'studio-ui:v2', true ],
-	[ 'studio-browser:v2', true ],
-	[ 'studio-cloud:v2', true ],
-] )( 'links the account for origin %s: %s', async ( origin, linkAccount ) => {
+	[ undefined, 'studio-cli' ],
+	[ 'studio-cli', 'studio-cli' ],
+	[ 'studio-mcp', 'studio-mcp' ],
+	[ 'studio-ui:v2', 'studio-ui' ],
+	[ 'studio-browser:v2', 'studio-browser' ],
+] )( 'asks the identity resolver for origin %s', async ( origin, channel ) => {
 	if ( origin ) {
 		process.env.STUDIO_TRACKS_ORIGIN = origin;
 	} else {
 		delete process.env.STUDIO_TRACKS_ORIGIN;
 	}
+	mockIdentify.mockResolvedValue( {
+		identity: { type: 'wpcom:user_id', id: '12345' },
+		props: { channel },
+	} );
 
 	await recordTracksEvent( TRACKS_EVENTS.SITE_START );
 
-	expect( mockIdentify ).toHaveBeenCalledWith( expect.any( Object ), { linkAccount } );
+	expect( mockIdentify ).toHaveBeenCalledWith( expect.objectContaining( { channel } ) );
+	expect( mockRecord ).toHaveBeenCalledWith(
+		TRACKS_EVENTS.SITE_START,
+		{ type: 'wpcom:user_id', id: '12345' },
+		{ channel }
+	);
 } );
 
 it( 'sends the identity and props the identity resolver returns', async () => {
@@ -370,8 +375,7 @@ it( 'sends the identity and props the identity resolver returns', async () => {
 	await recordTracksEvent( TRACKS_EVENTS.SITE_START, { site_id: 'site-uuid' } );
 
 	expect( mockIdentify ).toHaveBeenCalledWith(
-		expect.objectContaining( { site_id: 'site-uuid', app_version: '2.3.4' } ),
-		{ linkAccount: true }
+		expect.objectContaining( { site_id: 'site-uuid', app_version: '2.3.4' } )
 	);
 	expect( mockRecord ).toHaveBeenCalledWith(
 		TRACKS_EVENTS.SITE_START,

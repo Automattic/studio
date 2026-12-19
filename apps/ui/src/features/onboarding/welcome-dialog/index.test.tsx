@@ -69,7 +69,7 @@ describe( 'Welcome dialog', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-			true,
+			false,
 			'onboarding',
 			expect.objectContaining( { account_choice: 'browser' } )
 		);

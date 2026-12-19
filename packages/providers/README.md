@@ -7,6 +7,9 @@ index.ts         @studio/providers: what surfaces read, getProvider( id )
 services.ts      @studio/providers/services: what hosts run, getProviderServices( id )
 ui.tsx           @studio/providers/ui: what the apps render, getProviderUi( id )
 wpcom.ts         @studio/providers/wpcom: the Studio sign-in URL, and WordPress.com sync's sites and options
+wpcom/browser.ts @studio/providers/wpcom/browser: what a Studio in a browser tab uses of WordPress.com,
+                 with nothing of Node's: the REST client, its AI, previews, and a site opened live over
+                 an SSH connection the app provides
 registry.ts      the provider ids, getProvider( id ), the stored ids, remote-site names
 models.ts        findAiModel( id ), servesAiModel( provider, id ), getAiModels( provider, account ),
                  getDefaultAiModel( provider, options )
@@ -46,7 +49,7 @@ Text a provider gives surfaces is plain strings, except a connect method's `inst
 
 For the methods that sign in on the provider's site, `account.start( method, context )` returns where the user goes (`url`), a `code` to approve when there is one, and a `handoff`. `account.connect( method, input )` takes a form's values, a redirect's parameters, or the handoff (with a loopback redirect's parameters), checks them and returns the config to store, or throws `ConnectError`. The same flow runs in every surface: `startProviderConnect`, then `connectProvider` in `@studio/common`.
 
-A method with `hostOnly: true` checks something only the user's computer can reach, such as a server on it, so a Studio running on another machine, as Studio Cloud does, leaves it out.
+A method with `hostOnly: true` checks something only the user's computer can reach, such as a server on it, so a Studio that doesn't run on the user's computer leaves it out.
 
 `context.hostId` stays the same on this computer, and `context.remembered` is what `account.remember( config )` kept from a config the provider rejected, so signing in again continues the same registration.
 

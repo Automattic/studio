@@ -67,7 +67,7 @@ export function useChatAvailability( provider: ProviderId ) {
 		quota: quota.data,
 		refresh: () => {
 			void settings.refetch();
-			void quota.refetch();
+			if ( user ) void quota.refetch();
 		},
 	};
 }

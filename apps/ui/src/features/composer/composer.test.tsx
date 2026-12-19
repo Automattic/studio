@@ -1,6 +1,7 @@
 import { deferred } from '@/test/deferred';
 import { undo } from '@codemirror/commands';
 import { composerEditor, composerText, setComposerText } from '@/test/composer-input';
+import { STUDIO_CHAT_MAX_IMAGE_BYTES } from '@studio/agent/protocol/chat-images';
 import { getAiSkillCommands } from '@studio/agent/protocol/slash-commands';
 import { Button } from '@studio/ds';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
@@ -157,13 +158,13 @@ describe( 'Chat composer', () => {
 		const { input } = await setup( { onSend } );
 		setComposerText( input, 'First message' );
 		upload( 'first.txt' );
-		await screen.findByText( 'first.txt' );
+		await screen.findByRole( 'button', { name: 'Preview first.txt' } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalled() );
 		expect( composerText( input ) ).toBe( '' );
 		setComposerText( input, 'New draft' );
 		upload( 'second.txt' );
-		await screen.findByText( 'second.txt' );
+		await screen.findByRole( 'button', { name: 'Preview second.txt' } );
 		await act( async () => resolve() );
 		expect( composerText( input ) ).toBe( 'New draft' );
 		expect( screen.getByText( 'second.txt' ) ).toBeVisible();
@@ -204,7 +205,7 @@ describe( 'Chat composer', () => {
 		expect( getComposerDraft( 'test' ).text ).toBe( '' );
 	} );
 
-	it( 'briefly shows error feedback and preserves draft edits when a send fails', async () => {
+	it( 'briefly highlights the composer and preserves draft edits when a send fails', async () => {
 		let rejectSend!: ( error: Error ) => void;
 		const onSend = vi.fn(
 			() =>
@@ -215,22 +216,20 @@ describe( 'Chat composer', () => {
 		const { input } = await setup( { onSend } );
 		setComposerText( input, 'First message' );
 		upload( 'first.txt' );
-		await screen.findByText( 'first.txt' );
+		await screen.findByRole( 'button', { name: 'Preview first.txt' } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalled() );
 		expect( input ).toBeEnabled();
 		setComposerText( input, 'New draft written while waiting' );
 		upload( 'second.txt' );
-		await screen.findByText( 'second.txt' );
+		await screen.findByRole( 'button', { name: 'Preview second.txt' } );
 		await act( async () => rejectSend( new Error( 'Connection lost' ) ) );
 		const send = screen.getByRole( 'button', { name: 'Send message' } );
 		expect( send ).toHaveAttribute( 'data-variant', 'destructive' );
+		expect( input.closest( '[data-slot="input-group"]' ) ).toHaveAttribute( 'data-submit-error' );
 		expect( composerText( input ) ).toBe( 'New draft written while waiting' );
 		expect( screen.getByText( 'first.txt' ) ).toBeVisible();
 		expect( screen.getByText( 'second.txt' ) ).toBeVisible();
-		await waitFor( () => expect( send ).toHaveAttribute( 'data-variant', 'accent' ), {
-			timeout: 2000,
-		} );
 	} );
 
 	it( 'takes a draft another screen hands it, on screen or shown next', async () => {
@@ -262,6 +261,16 @@ describe( 'Chat composer', () => {
 		} );
 		const attachment = await screen.findByRole( 'listitem', { name: /^pasted.txt,/ } );
 		expect( input.closest( '[data-slot="input-group"]' ) ).toContainElement( attachment );
+		expect( composerText( input ) ).toBe( 'Keep this prompt' );
+	} );
+
+	it( 'attaches a very large pasted text as a file instead of filling the draft', async () => {
+		const { input } = await setup();
+		setComposerText( input, 'Keep this prompt' );
+		fireEvent.paste( input, {
+			clipboardData: { getData: () => 'id,name\n'.repeat( 2000 ) },
+		} );
+		expect( await screen.findByRole( 'listitem', { name: /^pasted-text.txt,/ } ) ).toBeVisible();
 		expect( composerText( input ) ).toBe( 'Keep this prompt' );
 	} );
 
@@ -323,6 +332,22 @@ describe( 'Chat composer', () => {
 		expect( queue ).toBeVisible();
 	} );
 
+	it( 'keeps Add files and skills but omits provider setup from Add and slash search for guests', async () => {
+		const connector = createFakeConnector(
+			{},
+			{ capabilities: { guest: true, localMachine: false } }
+		);
+		const { input } = await setup( { environment: 'live' }, connector );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
+		expect( await screen.findByRole( 'option', { name: 'Add files' } ) ).toBeVisible();
+		expect( screen.getByRole( 'option', { name: /^SEO audit/ } ) ).toBeVisible();
+		expect( screen.queryByRole( 'option', { name: 'Add models…' } ) ).not.toBeInTheDocument();
+		fireEvent.keyDown( input, { key: 'Escape' } );
+		setComposerText( input, '/add' );
+		expect( await screen.findByRole( 'option', { name: 'Add files' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'option', { name: 'Add models…' } ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'opens provider settings from the add menu without changing or sending the draft', async () => {
 		const { input, onSend, history } = await setup();
 		setComposerText( input, 'Keep this draft' );
@@ -347,20 +372,41 @@ describe( 'Chat composer', () => {
 
 	it( 'emphasizes provider setup on submit without losing text, attachments, or focus', async () => {
 		const { input, onSend } = await setup( {
-			notice: { message: 'Connect a provider', action: { label: 'Connect', onClick: vi.fn() } },
+			notice: { message: 'Connect a provider.', action: { label: 'Connect', onClick: vi.fn() } },
 		} );
+		const alert = screen.getByRole( 'alert' );
+		expect( alert.parentElement ).toHaveAttribute( 'data-blocking' );
+		expect( within( alert ).queryByRole( 'button', { name: 'Close' } ) ).not.toBeInTheDocument();
+		expect( within( alert ).getByRole( 'button', { name: 'Connect' } ) ).toHaveAttribute(
+			'data-variant',
+			'destructive'
+		);
 		upload( 'notes.txt' );
-		await screen.findByText( 'notes.txt' );
+		await screen.findByRole( 'button', { name: 'Preview notes.txt' } );
 		const send = screen.getByRole( 'button', { name: 'Send message' } );
 		expect( send ).toBeEnabled();
+		expect( send ).toHaveAttribute( 'data-variant', 'accent' );
+		expect( input.closest( '[data-slot="input-group"]' ) ).not.toHaveAttribute(
+			'data-submit-error'
+		);
 		setComposerText( input, 'Keep this draft' );
 		input.focus();
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		fireEvent.click( send );
+		expect( alert ).toHaveAttribute( 'data-feedback', 'shake' );
+		expect( send ).toHaveAttribute( 'data-variant', 'destructive' );
+		expect( input.closest( '[data-slot="input-group"]' ) ).toHaveAttribute( 'data-submit-error' );
 		expect( input ).toHaveFocus();
 		expect( composerText( input ) ).toBe( 'Keep this draft' );
 		expect( screen.getByText( 'notes.txt' ) ).toBeVisible();
 		expect( onSend ).not.toHaveBeenCalled();
+		await waitFor( () => expect( send ).toHaveAttribute( 'data-variant', 'accent' ), {
+			timeout: 2000,
+		} );
+		expect( input.closest( '[data-slot="input-group"]' ) ).not.toHaveAttribute(
+			'data-submit-error'
+		);
+		expect( alert ).toBeVisible();
 	} );
 
 	it( 'clears provider feedback after setup and sends only on a new attempt', async () => {
@@ -378,7 +424,7 @@ describe( 'Chat composer', () => {
 						connected
 							? undefined
 							: {
-									message: 'Connect a provider',
+									message: 'Connect a provider.',
 									action: { label: 'Connect', onClick: () => setConnected( true ) },
 							  }
 					}
@@ -390,7 +436,7 @@ describe( 'Chat composer', () => {
 		setComposerText( input, 'Build a homepage' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Connect' } ) );
-		expect( screen.queryByText( 'Connect a provider' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Connect a provider.' ) ).not.toBeInTheDocument();
 		expect( composerText( input ) ).toBe( 'Build a homepage' );
 		expect( onSend ).not.toHaveBeenCalled();
 		fireEvent.keyDown( input, { key: 'Enter' } );
@@ -417,11 +463,80 @@ describe( 'Chat composer', () => {
 		}
 	);
 
+	it( 'keeps skill arguments out of the chat picker', async () => {
+		const summary = makeSession( {
+			id: 'feedback-chat',
+			title: 'Feedback on homepage',
+			ownerSiteId: SITE,
+		} );
+		const { input } = await setup(
+			{ ownerSiteId: SITE },
+			createFakeConnector( { sessions: [ { summary, entries: [] } ] } )
+		);
+		setComposerText( input, '$feedback' );
+		await screen.findByRole( 'group', { name: 'Skills' } );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( composerText( input ) ).toBe( '/feedback ' );
+		expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument();
+		setComposerText( input, '/feedback on' );
+		expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument();
+		setComposerText( input, '/feedback on @home' );
+		expect( await screen.findByRole( 'group', { name: 'Chats' } ) ).toBeVisible();
+	} );
+	it( 'omits chat references when the server lacks support', async () => {
+		const summary = makeSession( { id: 'old', title: 'Colors', ownerSiteId: SITE } );
+		const connector = createFakeConnector( { sessions: [ { summary, entries: [] } ] } );
+		connector.capabilities.chatMentions = false;
+		const { input } = await setup( { ownerSiteId: SITE }, connector );
+		setComposerText( input, '/' );
+		await screen.findByRole( 'group', { name: 'Skills' } );
+		expect( screen.queryByRole( 'group', { name: 'Chats' } ) ).not.toBeInTheDocument();
+		setComposerText( input, '@' );
+		expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument();
+	} );
+	it.each( [ '@', '/' ] )(
+		'mentions another chat on this site with %s without sending',
+		async ( trigger ) => {
+			const sessions = [ 'test', 'another', 'old', 'elsewhere' ].map( ( id ) => ( {
+				summary: makeSession( {
+					id,
+					title: 'Homepage colors',
+					ownerSiteId: id === 'elsewhere' ? 'other' : SITE,
+					archived: id === 'old',
+				} ),
+				entries: [],
+			} ) );
+			const { input, onSend } = await setup(
+				{ ownerSiteId: SITE },
+				createFakeConnector( { sessions } )
+			);
+			setComposerText( input, 'me@example.com' );
+			expect( screen.queryByRole( 'group', { name: 'Chats' } ) ).not.toBeInTheDocument();
+			setComposerText( input, 'Use /' );
+			const list = await screen.findByRole( 'listbox' );
+			expect( await within( list ).findByText( 'Chats' ) ).toBeVisible();
+			expect( within( list ).getByText( 'Skills' ) ).toBeVisible();
+			expect( within( list ).getAllByRole( 'group' ) ).toHaveLength( 3 );
+			setComposerText( input, 'Use ' + trigger + 'homePage co' );
+			const group = await screen.findByRole( 'group', { name: 'Chats' } );
+			expect( screen.queryByText( 'Chats' ) ).not.toBeInTheDocument();
+			expect( within( group ).getAllByText( 'Homepage colors' ) ).toHaveLength( 1 );
+			fireEvent.keyDown( input, { key: 'Enter' } );
+			expect( composerText( input ) ).toBe( 'Use @[Homepage colors](chat:another) ' );
+			expect( await screen.findByRole( 'button', { name: 'Homepage colors' } ) ).toBeVisible();
+			expect( onSend ).not.toHaveBeenCalled();
+			act( () => {
+				undo( composerEditor( input ) );
+			} );
+			expect( composerText( input ) ).toBe( 'Use ' + trigger + 'homePage co' );
+		}
+	);
 	it( 'opens only skills with $ and inserts the selected skill without losing undo history', async () => {
 		const { input, onSend } = await setup();
 		setComposerText( input, 'Please $' );
 		expect( await screen.findByRole( 'group', { name: 'Skills' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'group', { name: 'Commands' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Skills' ) ).not.toBeInTheDocument();
 		setComposerText( input, 'Please $SEO' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( skillEditor().state.doc.toString() ).toBe( 'Please /rank-me-up ' );
@@ -632,7 +747,7 @@ describe( 'Chat composer', () => {
 		setComposerText( input, '/ann' );
 		await screen.findByRole( 'listbox' );
 		expect( screen.getByRole( 'group', { name: 'Skills' } ) ).toBeVisible();
-		expect( screen.getByText( 'Skills' ) ).toBeVisible();
+		expect( screen.queryByText( 'Skills' ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'group', { name: 'Commands' } ) ).not.toBeInTheDocument();
 		fireEvent.keyDown( input, { key: 'Escape' } );
 		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
@@ -720,7 +835,7 @@ describe( 'Chat composer', () => {
 			fireEvent.change( fileInput, {
 				target: { files: [ new File( [ 'Notes' ], 'notes.txt', { type: 'text/plain' } ) ] },
 			} );
-			expect( await screen.findByText( 'notes.txt' ) ).toBeVisible();
+			expect( await screen.findByRole( 'button', { name: 'Preview notes.txt' } ) ).toBeVisible();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 			await waitFor( () =>
 				expect( onSend ).toHaveBeenCalledWith(
@@ -742,7 +857,7 @@ describe( 'Chat composer', () => {
 		await waitFor( () => expect( composerText( input ) ).toBe( '' ) );
 	} );
 
-	it( 'switches from Stop to Queue while drafting a follow-up and back after submission', async () => {
+	it( 'swaps Stop for the send arrow while drafting and restores it after queuing', async () => {
 		const { input, onSend } = await setup( { busy: true } );
 		expect( screen.getByRole( 'button', { name: 'Stop response' } ) ).toBeEnabled();
 		expect( screen.queryByRole( 'button', { name: 'Queue message' } ) ).not.toBeInTheDocument();
@@ -766,6 +881,36 @@ describe( 'Chat composer', () => {
 		} );
 	} );
 
+	it.each( [ 'steer', 'queue' ] as const )(
+		'uses the alternate action on Command-click with %s as the default',
+		async ( followUpBehavior ) => {
+			vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
+			const { input, onSend } = await setup( {
+				busy: true,
+				steeringAvailable: true,
+				followUpBehavior,
+			} );
+			setComposerText( input, 'Adjust the heading' );
+			const steerFirst = followUpBehavior === 'steer';
+			const defaultLabel = steerFirst ? 'Steer message' : 'Queue message';
+			const button = screen.getByRole( 'button', { name: defaultLabel } );
+			const holdCommand = () => fireEvent.keyDown( input, { key: 'Meta', metaKey: true } );
+			holdCommand();
+			expect( button ).toHaveAccessibleName( steerFirst ? 'Queue message' : 'Steer message' );
+			expect( button ).toHaveAttribute( 'aria-keyshortcuts', 'Meta+Enter' );
+			fireEvent.keyUp( input, { key: 'Meta' } );
+			expect( button ).toHaveAccessibleName( defaultLabel );
+			expect( button ).toHaveAttribute( 'aria-keyshortcuts', 'Enter' );
+			holdCommand();
+			fireEvent.click( button, { metaKey: true } );
+			expect( onSend ).toHaveBeenCalledExactlyOnceWith( 'Adjust the heading', {
+				images: [],
+				files: [],
+				...( steerFirst ? {} : { delivery: 'steer' } ),
+			} );
+		}
+	);
+
 	it( 'keeps force stop available with an empty input', async () => {
 		const { input, onSend } = await setup( { busy: true, isInterrupting: true } );
 		setComposerText( input, '   ' );
@@ -777,6 +922,25 @@ describe( 'Chat composer', () => {
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
+	it( 'uses one send arrow for steering and keeps Escape available without losing the draft', async () => {
+		const { input, onSend } = await setup( {
+			busy: true,
+			steeringAvailable: true,
+			followUpBehavior: 'steer',
+		} );
+		setComposerText( input, 'Use this now' );
+		expect(
+			screen.queryByRole( 'button', { name: /^(Stop response|Queue|Queue message|Steer)$/ } )
+		).not.toBeInTheDocument();
+		fireEvent.keyDown( input, { key: 'Escape' } );
+		expect( interrupt ).toHaveBeenCalledOnce();
+		expect( composerText( input ) ).toBe( 'Use this now' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Steer message' } ) );
+		expect( onSend ).toHaveBeenCalledWith(
+			'Use this now',
+			expect.objectContaining( { delivery: 'steer' } )
+		);
+	} );
 	it( 'answers a pending question without submitting a prompt while auto-start is on', async () => {
 		const onAnswer = vi.fn();
 		const { input, onSend } = await setup(
@@ -832,68 +996,12 @@ describe( 'Composer parity', () => {
 		}
 	);
 
-	it( 'switches to Auto from its command and back to Ask from its chip', async () => {
-		const connector = createFakeConnector();
-		const { onSend } = await setup( {}, connector );
-		expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument();
-
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		const option = await screen.findByRole( 'option', {
-			name: 'Turn on Auto (skip confirmations)',
-		} );
-		await waitFor( () => expect( option ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
-		fireEvent.click( option );
-		await screen.findByRole( 'button', { name: 'Remove Auto' } );
-		await waitFor( async () =>
-			expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( true )
-		);
-
-		fireEvent.click( screen.getByRole( 'button', { name: 'Remove Auto' } ) );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument()
-		);
-		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
-		expect( onSend ).not.toHaveBeenCalled();
-	} );
-
-	it( 'switches Auto both ways when /auto is typed and Enter pressed', async () => {
-		const connector = createFakeConnector();
-		const { input, onSend } = await setup( {}, connector );
-		setComposerText( input, '/auto' );
-		await screen.findByRole( 'option', { name: 'Turn on Auto (skip confirmations)' } );
-		expect( screen.queryByRole( 'option', { name: /^Auto-start\b/ } ) ).not.toBeInTheDocument();
-		fireEvent.keyDown( input, { key: 'Enter' } );
-		await screen.findByRole( 'button', { name: 'Remove Auto' } );
-
-		setComposerText( input, '/auto' );
-		const off = await screen.findByRole( 'option', {
-			name: 'Turn off Auto (ask for confirmations)',
-		} );
-		await waitFor( () => expect( off ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
-		fireEvent.keyDown( input, { key: 'Enter' } );
-
-		await waitFor( () =>
-			expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument()
-		);
-		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
-		expect( onSend ).not.toHaveBeenCalled();
-	} );
-
-	it( 'offers no Auto command when the server predates it', async () => {
-		await setup( {}, createFakeConnector( { preferences: { agentAutoMode: undefined } } ) );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		await screen.findByRole( 'option', { name: 'Add files' } );
-		expect(
-			screen.queryByRole( 'option', { name: 'Turn on Auto (skip confirmations)' } )
-		).not.toBeInTheDocument();
-	} );
-
 	it( 'restores text and files after a rejected send', async () => {
 		const onSend = vi.fn().mockRejectedValue( new Error( 'Disconnected' ) );
 		const { input } = await setup( { onSend } );
 		setComposerText( input, 'Please read this' );
 		upload( 'notes.txt' );
-		await screen.findByText( 'notes.txt' );
+		await screen.findByRole( 'button', { name: 'Preview notes.txt' } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalled() );
 		await waitFor( () => expect( composerText( input ) ).toBe( 'Please read this' ) );
@@ -908,7 +1016,7 @@ describe( 'Annotation attachments in the composer', () => {
 		const { onSend } = await setup( {
 			ref,
 			annotationSiteId: SITE,
-			notice: { message: 'Connect a provider' },
+			notice: { message: 'Connect a provider.' },
 		} );
 		await act( async () => {
 			await ref.current!.send();
@@ -1332,15 +1440,15 @@ describe( 'Composer model picker', () => {
 	} );
 } );
 
-describe( 'low WordPress.com credits', () => {
+describe( 'WordPress.com credit notices', () => {
 	const low = { ...OUT_OF_CREDITS, allowanceRemaining: 8 };
-	const label = '8% free left';
+	const label = '8% free left.';
 
-	it( 'opens the credit pack in Usage from the low-credit notice', async () => {
+	it( 'opens the credit pack in Usage when credits run out', async () => {
 		const connector = createFakeConnector(
 			{},
 			{
-				getStudioAssistantQuota: async () => low,
+				getStudioAssistantQuota: async () => OUT_OF_CREDITS,
 				getStudioAssistantTopUpPricing: async () => ( {
 					options: [ { credits: 100000, display: '$7.50' } ],
 				} ),
@@ -1360,8 +1468,14 @@ describe( 'low WordPress.com credits', () => {
 			{ getStudioAssistantQuota: async () => low, getStudioAssistantTopUpPricing: async () => null }
 		);
 		const { input, onSend } = await setup( {}, connector );
-		expect( await screen.findByText( label ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Add credits' } ) ).toBeEnabled();
+		const notice = ( await screen.findByText( label ) ).closest< HTMLElement >(
+			'[role="status"]'
+		)!;
+		expect( notice ).toBeVisible();
+		expect( notice ).not.toHaveAttribute( 'data-feedback' );
+		expect( within( notice ).getByRole( 'button' ) ).toHaveAccessibleName(
+			'Dismiss credit notice'
+		);
 		setComposerText( input, 'Keep going' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
@@ -1390,7 +1504,7 @@ describe( 'low WordPress.com credits', () => {
 		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
 		balance = { ...balance, allowanceRemaining: 0, purchasedRemaining: 8 };
 		await act( () => queryClient.refetchQueries( { queryKey: [ 'assistant-quota' ] } ) );
-		expect( await screen.findByText( '8 credits' ) ).toBeVisible();
+		expect( await screen.findByText( '8 credits left.' ) ).toBeVisible();
 	} );
 
 	it( 'stays quiet in a chat using another provider', async () => {
@@ -1456,7 +1570,6 @@ describe( 'Composer as a form field', () => {
 
 describe( 'Composer sending', () => {
 	it.each( [
-		{ label: 'Start site', props: { onStartSite: vi.fn() }, text: '' },
 		{ label: 'Send message', props: {}, text: 'Build a homepage' },
 		{ label: 'Stop response', props: { busy: true }, text: '' },
 	] )( 'shows the $label control’s tooltip', async ( { label, props, text } ) => {
@@ -1544,6 +1657,210 @@ describe( 'Composer sending', () => {
 } );
 
 describe( 'Composer drafts and attachments', () => {
+	it( 'keeps typing available and waits for a chosen image before sending', async () => {
+		const { input, user, onSend } = await setup( { model: 'balanced' } );
+		const pendingRead = deferred< void >();
+		const readAsDataURL = FileReader.prototype.readAsDataURL;
+		const reader = vi
+			.spyOn( FileReader.prototype, 'readAsDataURL' )
+			.mockImplementationOnce( function ( this: FileReader, blob ) {
+				void pendingRead.promise.then( () => readAsDataURL.call( this, blob ) );
+			} );
+		try {
+			fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+				target: { files: [ new File( [ 'photo' ], 'photo.png', { type: 'image/png' } ) ] },
+			} );
+			expect(
+				screen.getByText( 'Attaching file…', { selector: '[role="status"]' } )
+			).toBeInTheDocument();
+			await user.click( input );
+			await user.keyboard( 'Use this photo{Enter}' );
+			expect( composerText( input ) ).toBe( 'Use this photo' );
+			expect( screen.getByRole( 'button', { name: 'Send message' } ) ).toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
+			expect( onSend ).not.toHaveBeenCalled();
+
+			pendingRead.resolve();
+			await screen.findByRole( 'button', { name: 'Preview photo.png' } );
+			expect(
+				screen.getByText( 'Attachments ready', { selector: '[role="status"]' } )
+			).toBeInTheDocument();
+			await user.keyboard( '{Enter}' );
+			await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
+			expect( onSend.mock.calls[ 0 ][ 0 ] ).toBe( 'Use this photo' );
+			expect( onSend.mock.calls[ 0 ][ 1 ]?.images ).toEqual( [
+				expect.objectContaining( { name: 'photo.png', dataBase64: 'cGhvdG8=' } ),
+			] );
+		} finally {
+			reader.mockRestore();
+		}
+	} );
+
+	it( 'reserves each image immediately and skips only the canceled read', async () => {
+		const { onSend, user } = await setup( { model: 'balanced' } );
+		const files = [ 'first.png', 'second.png', 'third.png' ].map(
+			( name ) => new File( [ name ], name, { type: 'image/png' } )
+		);
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), { target: { files } } );
+		const list = within( screen.getByRole( 'list', { name: 'Attachments' } ) );
+		expect( list.getAllByRole( 'listitem' ) ).toHaveLength( 3 );
+		expect(
+			screen.getByText( 'Attaching files…', { selector: '[role="status"]' } )
+		).toBeInTheDocument();
+		fireEvent.click( list.getByRole( 'button', { name: 'Cancel attaching second.png' } ) );
+		expect( list.getAllByRole( 'listitem' ) ).toHaveLength( 2 );
+		await list.findByRole( 'button', { name: 'Preview third.png' } );
+		await user.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
+		expect( onSend.mock.calls[ 0 ][ 1 ]?.images?.map( ( image ) => image.name ) ).toEqual( [
+			'first.png',
+			'third.png',
+		] );
+		expect( screen.queryByText( 'Attachments ready' ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [ true, false ] )(
+		'reports partial attachment failures without announcing success (invalid first: %s)',
+		async ( invalidFirst ) => {
+			const { container, input } = await setup( { model: 'balanced' } );
+			const image = new File( [ 'image' ], 'photo.png', { type: 'image/png' } );
+			const oversized = new File(
+				[ new Uint8Array( STUDIO_CHAT_MAX_IMAGE_BYTES + 1 ) ],
+				'large.png',
+				{ type: 'image/png' }
+			);
+			fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+				target: { files: invalidFirst ? [ oversized, image ] : [ image, oversized ] },
+			} );
+			await screen.findByRole( 'button', { name: 'Preview photo.png' } );
+			const alert = await screen.findByRole( 'alert' );
+			expect( alert ).toHaveTextContent( 'Images must be 5 MB or smaller.' );
+			expect( alert ).toHaveAttribute( 'data-feedback', 'shake' );
+			expect(
+				screen.queryByRole( 'button', { name: /^Cancel attaching/ } )
+			).not.toBeInTheDocument();
+			expect(
+				container.querySelector( '[role="status"][aria-atomic="true"]' )
+			).toBeEmptyDOMElement();
+			expect( screen.queryByText( 'large.png' ) ).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole( 'button', { name: /^(Retry|Remove)$/ } )
+			).not.toBeInTheDocument();
+			expect( screen.getByRole( 'button', { name: 'Send message' } ) ).not.toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
+			fireEvent.click(
+				within( screen.getByRole( 'alert' ) ).getByRole( 'button', { name: 'Close' } )
+			);
+			expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+			expect( input ).toHaveFocus();
+			expect( screen.getByRole( 'button', { name: 'Preview photo.png' } ) ).toBeVisible();
+			expect( screen.getByRole( 'button', { name: 'Send message' } ) ).not.toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
+		}
+	);
+
+	it( 'keeps accepted images sendable and reports excess images once outside the composer', async () => {
+		const { input } = await setup( { model: 'balanced' } );
+		setComposerText( input, 'Review these' );
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+			target: {
+				files: Array.from(
+					{ length: 6 },
+					( _, i ) => new File( [ 'image' ], i + '.png', { type: 'image/png' } )
+				),
+			},
+		} );
+		await waitFor( () =>
+			expect( errorToasts() ).toEqual( [ 'You can attach up to 4 images per message' ] )
+		);
+		expect( screen.getAllByRole( 'button', { name: /^Preview .*png/ } ) ).toHaveLength( 4 );
+		expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Send message' } ) ).not.toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+	} );
+
+	it( 'closes a failed upload with one action and returns focus to the draft', async () => {
+		const connector = createFakeConnector();
+		connector.getFilePath.mockRejectedValueOnce( new Error( 'Upload failed' ) );
+		const { input, onSend } = await setup( {}, connector );
+		setComposerText( input, 'Keep' );
+		upload( 'missing.txt' );
+		const alert = await screen.findByRole( 'alert' );
+		const close = within( alert ).getByRole( 'button' );
+		expect( close ).toHaveAccessibleName( 'Close' );
+		expect( alert ).toHaveAttribute( 'data-feedback', 'shake' );
+		await waitFor( () => expect( alert ).not.toHaveAttribute( 'data-feedback', 'shake' ) );
+		setComposerText( input, 'Keep this text' );
+		expect( alert ).not.toHaveAttribute( 'data-feedback', 'shake' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		expect( alert ).toHaveAttribute( 'data-feedback', 'shake' );
+		expect( onSend ).not.toHaveBeenCalled();
+		fireEvent.click( close );
+		expect( input ).toHaveFocus();
+		expect( connector.getFilePath ).toHaveBeenCalledOnce();
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( onSend ).toHaveBeenCalledOnce();
+		expect( onSend.mock.calls[ 0 ][ 0 ] ).toBe( 'Keep this text' );
+		expect( onSend.mock.calls[ 0 ][ 1 ]?.files ).toEqual( [] );
+	} );
+
+	it( 'keeps successful attachments when a failed file is closed', async () => {
+		const connector = createFakeConnector();
+		connector.getFilePath
+			.mockRejectedValueOnce( new Error( 'Upload failed' ) )
+			.mockResolvedValueOnce( '/tmp/second.txt' );
+		const { input, onSend } = await setup( {}, connector );
+		setComposerText( input, 'Review the file' );
+		upload( 'first.txt' );
+		const alert = await screen.findByRole( 'alert' );
+		upload( 'second.txt' );
+		await screen.findByRole( 'button', { name: 'Preview second.txt' } );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( onSend ).not.toHaveBeenCalled();
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Close' } ) );
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( onSend ).toHaveBeenCalledOnce();
+		expect( onSend.mock.calls[ 0 ][ 1 ]?.files?.map( ( file ) => file.name ) ).toEqual( [
+			'second.txt',
+		] );
+	} );
+
+	it( 'cancels a pending file by keyboard and ignores a late result', async () => {
+		const connector = createFakeConnector();
+		const pendingUpload = deferred< string >();
+		connector.getFilePath.mockReturnValueOnce( pendingUpload.promise );
+		const { container, input, user, onSend } = await setup( {}, connector );
+		const status = container.querySelector( '[role="status"][aria-atomic="true"]' );
+		expect( status ).toBeEmptyDOMElement();
+		setComposerText( input, 'Keep my message' );
+		upload( 'notes.txt' );
+		expect( status ).toHaveTextContent( 'Attaching file…' );
+		const cancel = screen.getByRole( 'button', { name: 'Cancel attaching notes.txt' } );
+		act( () => cancel.focus() );
+		await user.keyboard( '{Enter}' );
+		expect( status ).toHaveTextContent( 'Attachment canceled' );
+		expect( input ).toHaveFocus();
+		expect( connector.getFilePath.mock.calls[ 0 ][ 1 ]?.aborted ).toBe( true );
+
+		await act( async () => pendingUpload.resolve( '/tmp/notes.txt' ) );
+		expect( screen.queryByRole( 'button', { name: 'Preview notes.txt' } ) ).not.toBeInTheDocument();
+		await user.keyboard( '{Enter}' );
+		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
+		expect( onSend.mock.calls[ 0 ][ 0 ] ).toBe( 'Keep my message' );
+		expect( onSend.mock.calls[ 0 ][ 1 ]?.files ).toEqual( [] );
+	} );
+
 	it.each( [ 'accepted', 'rejected' ] )(
 		'keeps a %s reply send consistent after unmounting',
 		async ( outcome ) => {
@@ -1582,12 +1899,25 @@ describe( 'Composer drafts and attachments', () => {
 		const { input, onSend } = await setup( { model: 'local-llm/qwen3:0.6b' }, connector );
 		await waitFor( () => expect( connector.getAiSettings ).toHaveBeenCalled() );
 
-		await waitFor( () => {
-			fireEvent.keyDown( input, { key: 'Enter' } );
-			expect(
-				screen.getByText( 'Choose a model that supports images before sending these attachments' )
-			).toBeVisible();
-		} );
+		const alert = await screen.findByRole( 'alert' );
+		expect( alert ).toHaveTextContent( 'This model can’t read images.' );
+		setComposerText( input, 'Describe the photo' );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( alert ).toBeVisible();
+		expect( alert.parentElement ).toHaveAttribute( 'data-blocking' );
+		expect( within( alert ).queryByRole( 'button', { name: 'Close' } ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		expect( onSend ).not.toHaveBeenCalled();
+	} );
+
+	it( 'stages a preview image URL without sending the draft', async () => {
+		const { input, onSend } = await setup( { ownerSiteId: SITE, model: 'balanced' } );
+		act( () =>
+			pendingComposerFilesSlot.set( { siteId: SITE, files: [ 'data:image/png;base64,cGhvdG8=' ] } )
+		);
+		expect( await screen.findByRole( 'button', { name: 'Preview image.png' } ) ).toBeVisible();
+		await waitFor( () => expect( input ).toHaveFocus() );
 		expect( onSend ).not.toHaveBeenCalled();
 	} );
 
@@ -1714,8 +2044,10 @@ describe( 'Composer drafts and attachments', () => {
 		const { user } = await setup();
 		upload( 'notes.txt' );
 		await screen.findByRole( 'button', { name: 'Preview notes.txt' } );
+		const status = screen.getByText( 'Attachments ready', { selector: '[role="status"]' } );
 
 		await user.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
+		expect( status ).toBeEmptyDOMElement();
 
 		expect( screen.queryByRole( 'listitem', { name: /^notes\.txt/ } ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();

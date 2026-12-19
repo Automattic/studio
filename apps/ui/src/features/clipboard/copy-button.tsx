@@ -11,17 +11,21 @@ export function CopyButton( {
 	text,
 	appLink,
 	label,
+	tooltipLabel = label,
 	className,
 	keepTooltipOpenOnCopy = true,
 	size,
+	variant = 'muted-ghost',
 	disabled,
 	ref,
 	onCopy,
 }: CopyTarget & {
 	label: string;
+	tooltipLabel?: string;
 	className?: string;
 	keepTooltipOpenOnCopy?: boolean;
 	size?: ComponentProps< typeof IconButton >[ 'size' ];
+	variant?: ComponentProps< typeof IconButton >[ 'variant' ];
 	disabled?: boolean;
 	ref?: Ref< HTMLButtonElement >;
 	onCopy?: () => void;
@@ -44,7 +48,7 @@ export function CopyButton( {
 					render={
 						<IconButton
 							ref={ ref }
-							variant="muted-ghost"
+							variant={ variant }
 							icon={ <Icon /> }
 							tooltip={ false }
 							focusableWhenDisabled={ false }
@@ -60,7 +64,7 @@ export function CopyButton( {
 						/>
 					}
 				/>
-				<TooltipContent>{ copied ? __( 'Copied' ) : label }</TooltipContent>
+				<TooltipContent>{ copied ? __( 'Copied' ) : tooltipLabel }</TooltipContent>
 			</Tooltip>
 			<VisuallyHidden role="status" aria-live="polite">
 				{ copied && <span key={ feedbackSequence }>{ __( 'Copied' ) }</span> }

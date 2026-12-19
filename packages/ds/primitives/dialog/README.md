@@ -1,6 +1,6 @@
 # Dialog guidelines
 
-Use a dialog when someone needs to complete a focused task or confirm a consequential action. Confirm before deleting or overwriting work. Archive a chat immediately and offer **Undo**. If a file cannot be used, keep the form open and put the specific reason in a [notice](../../../../apps/ui/src/features/notifications/README.md).
+Use a dialog when someone needs to complete a focused task or confirm a consequential action. Confirm before deleting or overwriting work. Confirm before archiving chats by default and offer **Undo** after archiving. If a file cannot be used, keep the form open and put the specific reason in a [notice](../../../../apps/ui/src/features/notifications/README.md).
 
 Use the shared dialog corner radius and content inset for every standard dialog. In multi-panel dialogs, apply the inset within each panel.
 
@@ -10,7 +10,7 @@ Use `layout="illustrated"` for prompts with artwork above a centered title, desc
 
 ## Actions
 
-When a step needs a primary button, follow the shared [button hierarchy](../README.md#button-hierarchy). Reserve filled **accent** buttons for creating, sending, or saving. In **Invite a friend**, use **outline** or **neutral** for **Copy link** because it copies an existing URL. Use **destructive** for a primary action that deletes, discards, or overwrites work.
+When a step needs a primary button, follow the shared [button hierarchy](../README.md#button-hierarchy). Reserve filled **accent** buttons for creating, saving, sending, logging in, and launching. In **Invite a friend**, use **outline** or **neutral** for **Copy link** because it copies an existing URL. Use **destructive** for a primary action that deletes, discards, or overwrites work.
 
 | Title                         | Primary action | Why                                                          |
 | ----------------------------- | -------------- | ------------------------------------------------------------ |

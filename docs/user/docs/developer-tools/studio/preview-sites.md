@@ -23,7 +23,7 @@ Use previews to share work with clients or team members and gather early feedbac
 
 The button shows **Creating preview** while WordPress Studio builds the preview. Your preview should be ready in about a minute. You can close the panel while you wait: a **Creating preview link…** notification shows the progress, and when the preview is ready, it changes to **Preview ready** with a **Copy link** button. Anyone with the preview link can open the preview until it expires.
 
-You can also start from the site menu: choose **Share → Create preview**. Once the site has previews, the **Share** submenu also has **Copy links** and **Visit previews**, which list the site’s previews by name.
+You can also start from the site menu: choose **Share → Create preview**. Once the site has previews, the **Share** submenu also has **Copy links** and **Visit previews**, which list the site’s previews by name. Choosing a preview under **Copy links** shows **Link copied**, and the submenu stays open so you can copy another one.
 
 ### Find a preview
 
@@ -171,7 +171,7 @@ A **Couldn’t publish preview** notification names the site and gives WordPress
 
 WordPress.com uses its own copy of the default WordPress themes, such as Twenty Twenty-Five. Changes you make to a default theme’s files, for example `parts/footer.html`, don’t show in a preview.
 
-When the active theme is a default theme with edited files, the **Preview ready** or **Preview updated** notification names the theme whose original files the preview uses. The preview is still created or updated. To see the changes in previews, make them in the Site Editor or in a child theme. The Site Editor is where you change your site’s design in WordPress. A child theme is a theme that builds on another theme.
+When the active theme is a default theme with edited files, the notification says **Preview is missing your theme edits** instead of **Preview ready** or **Preview updated**. The preview is still created or updated, and **Copy link** still copies its link. To see the changes in previews, make them in the Site Editor or in a child theme. The Site Editor is where you change your site’s design in WordPress. A child theme is a theme that builds on another theme.
 
 ### Why did my preview link change after I updated a preview?
 

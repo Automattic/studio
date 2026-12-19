@@ -237,11 +237,6 @@ describe( 'POST /api/sites/sort-order', () => {
 } );
 
 describe( '/api/onboarding-hints', () => {
-	it( 'advertises support for first-run enrollment', async () => {
-		const version = await ( await fetch( `${ server.url }/api/version` ) ).json();
-		expect( version ).toMatchObject( { features: { walkthroughEnrollment: true } } );
-	} );
-
 	it( 'initializes fresh profiles and persists walkthrough progress alongside desktop hints', async () => {
 		const initial = await ( await fetch( `${ server.url }/api/onboarding-hints` ) ).json();
 		expect( initial ).toMatchObject( { walkthroughStep: 'create' } );

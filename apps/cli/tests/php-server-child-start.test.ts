@@ -278,7 +278,7 @@ it( 'lets the Site directory jail load the files the router requires', async () 
 			);
 			expect( requiredFiles ).toContain( path.join( phpDirectory, 'missing-image-size.php' ) );
 
-			const [ , , openBasedir ] = vi.mocked( writeSiteUrlPrependFile ).mock.calls.at( -1 )!;
+			const [ , , , openBasedir ] = vi.mocked( writeSiteUrlPrependFile ).mock.calls.at( -1 )!;
 			for ( const file of [ path.join( phpDirectory, 'router.php' ), ...requiredFiles ] ) {
 				expect( openBasedir ).toContain( file );
 			}

@@ -1,16 +1,12 @@
 .popup {
+	composes: padded from '@studio/ds/surface.module.css';
 	width: max-content;
 	min-width: min( 160px, var( --annotation-popup-max-width, 160px ), calc( 100vw - 16px ) );
 	max-width: min( 320px, var( --annotation-popup-max-width, 320px ), calc( 100vw - 16px ) );
-	padding: var( --space-1_5 );
 }
 .notes {
-	max-height: min( 288px, calc( var( --available-height ) - 2 * var( --space-1_5 ) ) );
+	max-height: min( 288px, calc( var( --available-height ) - 2 * var( --popup-inset ) ) );
 	overflow-y: auto;
-}
-.row:is( :hover, :focus-within ) .number {
-	--hover: inherit;
-	--surface: var( --hover );
 }
 .label {
 	composes: truncate from '@studio/ds/theme/recipes.module.css';

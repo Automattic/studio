@@ -232,15 +232,12 @@ test.describe( 'Publish', () => {
 				)
 			)
 			.toBe( 1 );
+		// The person paid to publish, so the push starts without another click.
+		await expect.poll( async () => ( await publishCalls() ).length ).toBe( 1 );
+		await expect( page.getByRole( 'alertdialog' ) ).toHaveCount( 0 );
+		await finishPublish();
 		await page.getByRole( 'button', { name: 'Publish…', exact: true } ).click();
 		const panel = page.getByRole( 'dialog', { name: 'Publish', exact: true } );
-		await expect( panel.getByRole( 'button', { name: 'Update', exact: true } ) ).toBeEnabled();
-		expect( await publishCalls() ).toHaveLength( 0 );
-		await expect( panel.getByRole( 'button', { name: 'What to publish' } ) ).toHaveCount( 0 );
-		await expect( page.getByRole( 'alertdialog' ) ).toHaveCount( 0 );
-		await panel.getByRole( 'button', { name: 'Update', exact: true } ).click();
-		await expect.poll( async () => ( await publishCalls() ).length ).toBe( 1 );
-		await finishPublish();
 
 		await panel.getByRole( 'button', { name: 'Update…', exact: true } ).click();
 		const confirmation = page.getByRole( 'alertdialog', {

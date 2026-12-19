@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isCoreFile, serverPath } from '../live';
+import { expandBraces, isCoreFile, serverPath } from '../live';
 import { sshSites } from '../sites';
 import { HOST_PROFILES, useFakeServer } from './fake-ssh';
 import type { LiveSiteAccess } from '../../types';
@@ -33,18 +33,35 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 		async function withLive( run: ( live: LiveSiteAccess ) => Promise< void > ) {
 			write( path.join( root(), 'wp-includes/version.php' ), '<?php' );
 			write( path.join( root(), 'wp-content/themes/acme/style.css' ), 'body {}\n' );
-			const live = await sshSites.openLive!( undefined, {
+			const live = ( await sshSites.openLive!( undefined, {
 				id: `deploy@acme.test:${ root() }`,
 				name: 'Acme',
 				url: 'https://acme.test',
 				contentDir: path.join( root(), 'wp-content' ),
-			} );
+			} ) )!;
 			try {
 				await run( live );
 			} finally {
 				await live.close();
 			}
 		}
+
+		it( 'keeps its connection for the next turn, which opens with one SSH command', async () => {
+			const calls = () =>
+				readFileSync( path.join( server.dir, 'args.log' ), 'utf8' )
+					.trim()
+					.split( '\n' )
+					.map( ( call ) => /ControlMaster=yes|-O \w+/.exec( call )?.[ 0 ] ?? 'command' );
+			await withLive( async () => {} );
+			const first = calls();
+			expect( first ).toContain( 'ControlMaster=yes' );
+			expect( first ).not.toContain( '-O exit' );
+			await withLive( async ( live ) => {
+				// A check of the kept connection, then the WP-CLI check and the drafts folder in one command.
+				expect( calls().slice( first.length ) ).toEqual( [ '-O check', 'command' ] );
+				expect( existsSync( live.drafts ) ).toBe( true );
+			} );
+		} );
 
 		it( 'writes files byte for byte', async () => {
 			const css = `body { content: "it's \\"quoted\\" $HOME \`x\` %s"; }\n\n/* é 日本 🙂 */\n`;
@@ -62,10 +79,23 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				expect( readFileSync( image ) ).toEqual( bytes );
 
 				expect( readFileSync( style, 'utf8' ) ).toBe( 'again' );
-				expect( ( await live.files.read( added ) ).toString() ).toBe( '<p>new</p>' );
+				expect( new TextDecoder().decode( await live.files.read( added ) ) ).toBe( '<p>new</p>' );
 				expect( readFileSync( path.join( home(), '.studio-sync/drafts/page.html' ), 'utf8' ) ).toBe(
 					'<p>draft</p>'
 				);
+			} );
+		} );
+
+		it( 'removes staged uploads even if WordPress cannot run', async () => {
+			await withLive( async ( live ) => {
+				const file = path.join( live.drafts, '.studio-photo.tmp' );
+				await live.files.write( file, 'image' );
+				await live.files.remove( file );
+				expect( existsSync( file ) ).toBe( false );
+				await live.files.remove( file );
+				await expect(
+					live.files.remove( path.join( root(), 'wp-config.php' ) )
+				).rejects.toMatchObject( { code: 'ssh_live_core' } );
 			} );
 		} );
 
@@ -83,7 +113,9 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 					live.files.write( path.join( root(), '../elsewhere.php' ), 'x' )
 				).rejects.toMatchObject( { code: 'ssh_live_path' } );
 				expect(
-					( await live.files.read( path.join( root(), 'wp-includes/version.php' ) ) ).toString()
+					new TextDecoder().decode(
+						await live.files.read( path.join( root(), 'wp-includes/version.php' ) )
+					)
 				).toBe( '<?php' );
 				expect( existsSync( path.join( root(), 'wp-config.php' ) ) ).toBe( false );
 			} );
@@ -144,6 +176,47 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			} );
 		} );
 
+		it( 'searches with plain, brace and path globs', async () => {
+			const theme = path.join( root(), 'wp-content/themes/acme' );
+			write( path.join( theme, 'a.php' ), 'needle\n' );
+			write( path.join( theme, 'b.js' ), 'needle\n' );
+			write( path.join( theme, 'c.css' ), 'needle\n' );
+			write( path.join( theme, 'd.txt' ), 'needle\n' );
+			write( path.join( theme, 'parts/e.css' ), 'needle\n' );
+			write( path.join( root(), 'wp-content/plugins/p/f.css' ), 'needle\n' );
+			await withLive( async ( live ) => {
+				const search = async ( glob?: string ) =>
+					( await live.files.grep( { pattern: 'needle', glob, limit: 50 } ) )
+						.split( '\n' )
+						.filter( Boolean )
+						.map( ( line ) => line.split( ':' )[ 0 ].replace( 'wp-content/', '' ) )
+						.sort();
+				const t = 'themes/acme/';
+				expect( await search() ).toHaveLength( 6 );
+				expect( await search( '*.css' ) ).toEqual( [
+					'plugins/p/f.css',
+					`${ t }c.css`,
+					`${ t }parts/e.css`,
+				] );
+				const braces = await search( '*.{php,js,css}' );
+				expect( braces ).toEqual(
+					[
+						...( await search( '*.php' ) ),
+						...( await search( '*.js' ) ),
+						...( await search( '*.css' ) ),
+					].sort()
+				);
+				expect( braces ).toHaveLength( 5 );
+				expect( await search( '**/*.php' ) ).toEqual( [ `${ t }a.php` ] );
+				expect( await search( 'wp-content/themes/**/*.{css,js}' ) ).toEqual( [
+					`${ t }b.js`,
+					`${ t }c.css`,
+					`${ t }parts/e.css`,
+				] );
+				expect( await search( 'wp-content/plugins/*.css' ) ).toEqual( [] );
+			} );
+		} );
+
 		it( 'keeps WordPress Studio’s folder in WP Engine’s private folder, out of searches', async () => {
 			const studioFolder = path.join( root(), '_wpeprivate/.studio-sync' );
 			write( path.join( studioFolder, 'push-1/db.sql' ), "add_action( 'init' );\n" );
@@ -163,6 +236,16 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 		} );
 	}
 );
+
+describe( 'expandBraces', () => {
+	it( 'expands groups, nested groups and several groups', () => {
+		expect( expandBraces( '*.css' ) ).toEqual( [ '*.css' ] );
+		expect( expandBraces( '*.{php,js}' ) ).toEqual( [ '*.php', '*.js' ] );
+		expect( expandBraces( '*.{php,j{s,sx}}' ) ).toEqual( [ '*.php', '*.js', '*.jsx' ] );
+		expect( expandBraces( '{a,b}/*.{c,d}' ) ).toEqual( [ 'a/*.c', 'a/*.d', 'b/*.c', 'b/*.d' ] );
+		expect( expandBraces( '*.{php' ) ).toEqual( [ '*.{php' ] );
+	} );
+} );
 
 describe( 'live SSH site rules', () => {
 	it( 'reads paths the way the server does, also from Windows', () => {

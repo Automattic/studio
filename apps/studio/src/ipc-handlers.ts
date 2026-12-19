@@ -3,8 +3,11 @@ import {
 	createHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
+	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
+	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import { exec, execFile, ExecOptions } from 'child_process';
@@ -42,7 +45,7 @@ import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands'
 import { THINKING_SETTINGS, type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { type Blueprint } from '@studio/blueprints';
-import { openBlueprint } from '@studio/blueprints/node';
+import { readBlueprintPreview } from '@studio/blueprints/node';
 import { DEBUG_LOG_RELATIVE_PATH, PROTOCOL_PREFIX } from '@studio/common/constants';
 import {
 	createSiteSkill,
@@ -107,6 +110,7 @@ import {
 	listLocalFileTree as listSiteFileTree,
 } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { createUploadPath } from '@studio/common/lib/uploads';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
@@ -225,6 +229,7 @@ import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type {
 	AiSessionMetadata,
+	ChatQueue,
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
@@ -241,6 +246,7 @@ export {
 export {
 	getSitePublishStatus,
 	cancelSyncOperation,
+	connectLiveSite,
 	getSiteCreationVisibility,
 	getSiteVisibility,
 	setSiteVisibility,
@@ -253,7 +259,9 @@ export {
 	disconnectRemoteSite,
 	getRemoteBackupId,
 	getRemoteSites,
+	hasSignedOutConnections,
 	listAccountSites,
+	activateRemoteSite,
 	listRemoteBackupFiles,
 	pullSite,
 	pushSite,
@@ -362,6 +370,18 @@ export async function loadAiSession(
 	return loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix );
 }
 
+export async function listAiSessionQueues( _event: IpcMainInvokeEvent ): Promise< ChatQueue[] > {
+	return readChatQueues( getSessionsDirectory() );
+}
+
+export async function saveAiSessionQueue(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	queue: Omit< ChatQueue, 'sessionId' >
+): Promise< void > {
+	await writeChatQueue( getSessionsDirectory(), sessionId, queue );
+}
+
 export async function branchAiSession(
 	_event: IpcMainInvokeEvent,
 	sessionId: string,
@@ -455,6 +475,14 @@ export async function setAiSessionModel(
 		throw new Error( `Unknown AI model: ${ model }` );
 	}
 	await appendModelChangeEntry( getSessionsDirectory(), sessionId, '', model );
+}
+
+export async function setAiSessionSiteAgentModel(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	model: string
+): Promise< void > {
+	await setSessionSiteAgentModel( getSessionsDirectory(), sessionId, model );
 }
 
 export async function setAiSessionProvider(
@@ -685,6 +713,8 @@ export async function createSite(
 		// What `studio create --blueprint` accepts, or a Blueprint itself.
 		blueprint?: string | Blueprint;
 		blueprintSlug?: string;
+		// A static site folder or URL for `studio create --from`.
+		staticImportSource?: string;
 		adminUsername?: string;
 		adminPassword?: string;
 		adminEmail?: string;
@@ -699,6 +729,7 @@ export async function createSite(
 		enableHttps,
 		siteId: providedSiteId,
 		blueprint,
+		staticImportSource,
 		phpVersion,
 		fileAccess,
 		adminUsername,
@@ -730,7 +761,8 @@ export async function createSite(
 			customDomain,
 			enableHttps,
 			siteId,
-			blueprint,
+			blueprint: staticImportSource ? undefined : blueprint,
+			staticImportSource,
 			adminUsername,
 			adminPassword,
 			adminEmail,
@@ -743,6 +775,7 @@ export async function createSite(
 		const contexts: Record< string, Record< string, unknown > > = {
 			site: {
 				hasBlueprint: !! blueprint,
+				hasStaticImportSource: !! staticImportSource,
 				wpVersion,
 				phpVersion,
 				hasCustomDomain: !! customDomain,
@@ -770,6 +803,11 @@ export async function createSite(
 			contexts,
 		} );
 
+		// An expected failure's message already says what to do, and the logs only have the raw error.
+		if ( error instanceof CliCommandError && error.expected && error.lastErrorMessage ) {
+			throw new Error( error.lastErrorMessage );
+		}
+
 		// If the error message is generic, try to surface a more useful message from
 		// the process manager logs. The detailed error is often captured in stdout
 		// (e.g. Blueprint execution errors).
@@ -788,14 +826,15 @@ export async function createSite(
 export async function updateSite(
 	event: IpcMainInvokeEvent,
 	updatedSite: SiteDetails,
-	wpVersion?: string
+	wpVersion?: string,
+	port?: number
 ): Promise< void > {
 	const site = await getSite( updatedSite.id );
 	if ( ! site ) {
 		throw new Error( `Site not found: ${ updatedSite.id }` );
 	}
 
-	const options = getSiteEditOptions( site, updatedSite, wpVersion );
+	const options = getSiteEditOptions( site, updatedSite, wpVersion, port );
 	if ( Object.keys( options ).length > 2 ) {
 		await editSiteViaCli( options );
 	}
@@ -816,7 +855,7 @@ export async function startServer(
 	// otherwise the recovery error server still bound to the site's port causes EADDRINUSE.
 	await stopErrorRecovery( id );
 
-	const start = () => startSite( executeCliCommand, site.path );
+	const start = () => startSite( executeCliCommand, site.path, site.id );
 	try {
 		console.log( `Starting server for '${ site.name }'` );
 		const started = await start();
@@ -846,16 +885,24 @@ export async function startServer(
 			const errorMessage = parsePhpError( logContent );
 
 			try {
-				await startErrorRecovery( details, errorMessage, readProcessManagerLogs, start );
+				const reportRecoveryState = ( running: boolean ) =>
+					// Without the site's details, so the renderer refetches the list, where
+					// `getSites` gives the error page's URL while recovery is active.
+					sendIpcEventToRenderer( 'site-event', {
+						event: SITE_EVENTS.UPDATED,
+						siteId: id,
+						running,
+					} );
+				await startErrorRecovery(
+					details,
+					errorMessage,
+					readProcessManagerLogs,
+					start,
+					reportRecoveryState
+				);
 				console.log( `[PHP Recovery - ${ id }] Serving PHP error page on port ${ details.port }` );
 				const url = `http://localhost:${ details.port }`;
-				// Without the site's details, so the renderer refetches the list, where
-				// `getSites` gives the error page's URL.
-				void sendIpcEventToRenderer( 'site-event', {
-					event: SITE_EVENTS.UPDATED,
-					siteId: id,
-					running: true,
-				} );
+				void reportRecoveryState( true );
 				// Refresh the thumbnail so it shows the error page instead of a stale capture.
 				void captureSiteThumbnail( { id, url } );
 				return;
@@ -932,6 +979,7 @@ export interface FolderDialogResponse {
 	name: string;
 	isEmpty: boolean;
 	isWordPress: boolean;
+	isStaticSite?: boolean;
 	isNameTooLong?: boolean;
 }
 
@@ -1312,6 +1360,17 @@ export function downloadChatImage( _event: IpcMainInvokeEvent, url: string ) {
 	} );
 }
 
+// Saves a file the renderer holds only in memory (pasted text) and returns its path.
+export async function saveUploadedFile(
+	_event: IpcMainInvokeEvent,
+	name: string,
+	data: ArrayBuffer
+): Promise< string > {
+	const { path } = createUploadPath( name );
+	await fsPromises.writeFile( path, Buffer.from( data ) );
+	return path;
+}
+
 export async function readLocalMediaFile(
 	_event: IpcMainInvokeEvent,
 	path: string
@@ -1633,8 +1692,7 @@ export async function listLocalFileTree(
 
 /** Reads the Blueprint at a path or URL for the add-site preview, without keeping anything. */
 export async function readBlueprint( _event: IpcMainInvokeEvent, source: string ) {
-	await using opened = await openBlueprint( source );
-	return opened.blueprint;
+	return readBlueprintPreview( source );
 }
 
 export function setTrafficLightState(
@@ -1726,6 +1784,7 @@ export async function goToWebviewNavigationHistoryEntry(
 export { showTextContextMenu } from 'src/text-context-menu';
 
 export {
+	setWebviewAnnotationEnabled,
 	openWebviewDevTools,
 	setWebviewColorScheme,
 	clearWebviewBrowsingData,

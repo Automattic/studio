@@ -15,7 +15,7 @@ import { USER_SCOPED_QUERY_KEYS } from '@/data/queries/user-scoped-query-keys';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
 import type { TracksAuthSource } from '@studio/common/lib/record-tracks-event';
 
-const AUTH_USER_QUERY_KEY = [ 'auth-user' ] as const;
+export const AUTH_USER_QUERY_KEY = [ 'auth-user' ] as const;
 
 export function useAuthUser() {
 	const connector = useConnector();
@@ -134,10 +134,11 @@ export function useWordPressAccountAction< T extends HTMLElement = HTMLButtonEle
 	...options
 }: Omit< LoginOptions, 'signup' > ) {
 	const offline = useOffline();
-	// WordPress.com offers a login link on this page that preserves the OAuth return.
+	// Authorizing goes straight to Allow when the browser is logged in, and WordPress.com's login
+	// page offers a sign-up link that keeps the OAuth return. Its signup page asks a logged-in user to
+	// log in again.
 	const account = useLogin< T >( {
 		...options,
-		signup: true,
 		analytics: { ...analytics, account_choice: 'browser' },
 	} );
 	return {

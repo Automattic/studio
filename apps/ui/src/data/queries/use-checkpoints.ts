@@ -4,6 +4,7 @@ import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import type { SiteDetails } from '@/data/core';
+import { getSiteDisplayName } from '@/data/site-display-name';
 
 const CHECKPOINTS_QUERY_KEY = [ 'checkpoints' ] as const;
 const CHECKPOINT_STORAGE_QUERY_KEY = [ 'checkpoint-storage' ] as const;
@@ -63,12 +64,14 @@ export function useRestoreCheckpoint( site: Pick< SiteDetails, 'id' | 'name' > )
 		onMutate: () =>
 			toast.processing(
 				/* translators: %s: site name */
-				sprintf( __( 'Restoring %s…' ), site.name ),
+				sprintf( __( 'Restoring %s…' ), getSiteDisplayName( site.name ) ),
 				{ id: `restore-checkpoint-${ site.id }` }
 			),
 		onSuccess: ( _result, _checkpointId, noticeId ) => {
 			/* translators: %s: site name */
-			toast.success( sprintf( __( '%s restored' ), site.name ), { id: noticeId } );
+			toast.success( sprintf( __( '%s restored' ), getSiteDisplayName( site.name ) ), {
+				id: noticeId,
+			} );
 		},
 		onError: ( error, _checkpointId, noticeId ) => {
 			toast.error( __( 'Couldn’t restore the checkpoint' ), {

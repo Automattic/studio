@@ -29,7 +29,14 @@ import { useSites } from '@/data/queries/use-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
+import { getAppSettingLabels } from '@/data/settings-sections';
+import {
+	getSiteConfirmationOption,
+	getSiteConfirmationSettingLabel,
+} from '@/data/site-confirmations';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useSidebarView } from '@/data/use-sidebar-view';
+import { AutomaticCheckpointsRow } from '../automatic-checkpoints-row';
 import { SettingsHelpLink } from '../settings-help-link';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
@@ -160,7 +167,6 @@ function isDefaultInterface( saved: UserPreferences ) {
 	return (
 		! hasCustomPanelLayout() &&
 		! saved.sidebarGroupOrder?.length &&
-		! ( ! saved.sidebarLiveSiteSort && saved.sidebarLiveSiteOrder?.length ) &&
 		Object.entries( INTERFACE_PREFERENCE_DEFAULTS ).every( ( [ key, value ] ) => {
 			const current = saved[ key as keyof UserPreferences ] ?? value;
 			if ( Array.isArray( value ) && Array.isArray( current ) ) {
@@ -192,6 +198,10 @@ function PreferencesPanel( {
 } ) {
 	const connector = useConnector();
 	const locale = useUserLocale();
+	const confirmationLabel = getSiteConfirmationSettingLabel();
+	const labels = getAppSettingLabels();
+	const showSiteConfirmations =
+		connector.capabilities.sessionConfirmations && data.agentAutoMode !== undefined;
 	return (
 		<div className={ styles.preferencesPanel }>
 			<AccountSection />
@@ -216,21 +226,7 @@ function PreferencesPanel( {
 						onChange={ ( locale ) => onChange( { locale } ) }
 					/>
 				</SettingsRow>
-				{ connector.capabilities.checkpoints && (
-					<SettingsRow
-						settingId="checkpoints-enabled"
-						title={ __( 'Save checkpoints automatically' ) }
-						description={ __(
-							'Saves each site before a chat message, pull or import, so you can restore it. Kept for 30 days.'
-						) }
-					>
-						<SettingsToggle
-							label={ __( 'Save checkpoints automatically' ) }
-							checked={ data.checkpointsEnabled }
-							onChange={ ( checkpointsEnabled ) => onChange( { checkpointsEnabled } ) }
-						/>
-					</SettingsRow>
-				) }
+				{ connector.capabilities.checkpoints && <AutomaticCheckpointsRow /> }
 				{ connector.capabilities.localMachine && (
 					<>
 						{ data.reprintPull !== undefined && (
@@ -269,9 +265,9 @@ function PreferencesPanel( {
 			</SettingsGroup>
 			{ connector.capabilities.localMachine && (
 				<SettingsGroup title={ __( 'Default apps' ) }>
-					<SettingsRow settingId="code-editor" title={ __( 'Code editor' ) }>
+					<SettingsRow settingId="code-editor" title={ labels.codeEditor }>
 						<SettingsSelect
-							label={ __( 'Code editor' ) }
+							label={ labels.codeEditor }
 							value={ data.editor }
 							wrapLabel
 							options={ appElements(
@@ -284,9 +280,9 @@ function PreferencesPanel( {
 							onChange={ ( editor ) => onChange( { editor } ) }
 						/>
 					</SettingsRow>
-					<SettingsRow settingId="browser" title={ __( 'Browser' ) }>
+					<SettingsRow settingId="browser" title={ labels.browser }>
 						<SettingsSelect
-							label={ __( 'Browser' ) }
+							label={ labels.browser }
 							value={ data.browser }
 							wrapLabel
 							options={ [
@@ -303,9 +299,9 @@ function PreferencesPanel( {
 							onChange={ ( browser ) => onChange( { browser } ) }
 						/>
 					</SettingsRow>
-					<SettingsRow settingId="terminal" title={ __( 'Terminal' ) }>
+					<SettingsRow settingId="terminal" title={ labels.terminal }>
 						<SettingsSelect
-							label={ __( 'Terminal' ) }
+							label={ labels.terminal }
 							value={ data.terminal === DEFAULT_TERMINAL ? UNSET : data.terminal }
 							wrapLabel
 							options={ appElements(
@@ -346,9 +342,27 @@ function PreferencesPanel( {
 					</SettingsRow>
 				) }
 			</SettingsGroup>
-			<SidebarSettings />
-			<SettingsGroup title={ __( 'Interface' ) }>
+
+			<SettingsGroup title={ __( 'Chat' ) }>
+				{ connector.steerAgentRun && data.followUpBehavior !== undefined && (
+					<SettingsRow
+						settingId="follow-up-behavior"
+						title={ __( 'While the agent is working' ) }
+						description={ __( 'Queue a new task or steer the current one.' ) }
+					>
+						<SettingsSelect
+							label={ __( 'While the agent is working' ) }
+							value={ data.followUpBehavior }
+							options={ [
+								{ value: 'queue' as const, label: __( 'Queue' ) },
+								{ value: 'steer' as const, label: __( 'Steer' ) },
+							] }
+							onChange={ ( followUpBehavior ) => onChange( { followUpBehavior } ) }
+						/>
+					</SettingsRow>
+				) }
 				<SettingsRow
+					settingId="batch-notes"
 					title={ __( 'Send annotations together' ) }
 					description={ __( 'Annotations stay in the composer until you send them.' ) }
 				>
@@ -358,7 +372,42 @@ function PreferencesPanel( {
 						onChange={ ( batchAnnotations ) => onChange( { batchAnnotations } ) }
 					/>
 				</SettingsRow>
-
+				{ showSiteConfirmations && (
+					<SettingsRow
+						settingId="site-confirmations"
+						title={ confirmationLabel }
+						description={ __( 'Controls when WordPress Studio asks for approval.' ) }
+					>
+						<SettingsSelect
+							label={ confirmationLabel }
+							value={ data.agentAutoMode ? 'skip' : 'ask' }
+							options={ ( [ 'ask', 'skip' ] as const ).map( ( value ) => {
+								const {
+									label,
+									description,
+									icon: Icon,
+								} = getSiteConfirmationOption( value === 'skip' );
+								return { value, label, description, icon: <Icon /> };
+							} ) }
+							onChange={ ( value ) => onChange( { agentAutoMode: value === 'skip' } ) }
+						/>
+					</SettingsRow>
+				) }
+				{ data.confirmChatArchive !== undefined && (
+					<SettingsRow
+						settingId="confirm-chat-archive"
+						title={ __( 'Confirm before archiving chats' ) }
+					>
+						<SettingsToggle
+							label={ __( 'Confirm before archiving chats' ) }
+							checked={ data.confirmChatArchive }
+							onChange={ ( confirmChatArchive ) => onChange( { confirmChatArchive } ) }
+						/>
+					</SettingsRow>
+				) }
+			</SettingsGroup>
+			<SidebarSettings />
+			<SettingsGroup title={ __( 'Interface' ) }>
 				<SettingsRow
 					title={ __( 'Hide WordPress admin bar by default' ) }
 					description={ __( 'Change this for individual local sites in Browser options.' ) }
@@ -383,7 +432,7 @@ function PreferencesPanel( {
 			<StudioCliSection />
 			<WapuuScore />
 			<SettingsGroup title={ __( 'Help' ) }>
-				<SettingsRow title={ __( 'Documentation' ) }>
+				<SettingsRow title={ __( 'Documentation' ) } showCopyLink={ false }>
 					<Button
 						onClick={ () =>
 							void connector.openExternalUrl( getLocalizedLink( locale, 'docsStudio' ) )
@@ -393,7 +442,7 @@ function PreferencesPanel( {
 						<ExternalLinkIcon data-icon="inline-end" />
 					</Button>
 				</SettingsRow>
-				<SettingsRow title={ __( 'Report an issue on GitHub' ) }>
+				<SettingsRow title={ __( 'Report an issue on GitHub' ) } showCopyLink={ false }>
 					<Button onClick={ () => void connector.openExternalUrl( REPORT_ISSUE_URL ) }>
 						{ __( 'Report' ) }
 						<ExternalLinkIcon data-icon="inline-end" />
@@ -473,6 +522,7 @@ function usePreferencesForm() {
 export function GeneralSettings() {
 	const connector = useConnector();
 	const preview = useOptionalSessionPreviewUI();
+	const { filters, sessionSort } = useSidebarView();
 	const { data: sites } = useSites();
 	const { data: installedApps } = useInstalledApps();
 	const { saved, data, handleChange, resetInterface, saveError, loadFailed, retry } =
@@ -480,6 +530,18 @@ export function GeneralSettings() {
 	if ( ! data || ! saved ) {
 		return <SettingsLoadState loadFailed={ loadFailed } onRetry={ retry } />;
 	}
+	const hasCustomSidebar =
+		!! sessionSort ||
+		( connector.capabilities.remoteChats &&
+			( !! filters.sites ||
+				saved.sidebarSections?.some( ( section ) => !! filters[ section.id ] ) ) );
+	const hasCustomSectionSorting =
+		connector.capabilities.sidebarSectionSort &&
+		saved.sidebarSections?.some(
+			( section ) =>
+				( section.siteSort ?? saved.sidebarSiteSort ?? 'manual' ) !== 'manual' ||
+				( section.chatSort ?? saved.sidebarChatSort ?? 'updated' ) !== 'updated'
+		);
 	const hasCustomPreview =
 		preview &&
 		( sites ?? [] ).some( ( site ) => {
@@ -499,7 +561,12 @@ export function GeneralSettings() {
 			data={ data }
 			installedApps={ installedApps }
 			saveError={ saveError }
-			interfaceIsDefault={ ! hasCustomPreview && isDefaultInterface( saved ) }
+			interfaceIsDefault={
+				! hasCustomPreview &&
+				! hasCustomSidebar &&
+				! hasCustomSectionSorting &&
+				isDefaultInterface( saved )
+			}
 			onResetInterface={ resetInterface }
 			onDefaultSiteDirectorySelect={
 				connector.capabilities.nativeFolderPicker ? () => void selectDefaultDirectory() : undefined
@@ -517,6 +584,7 @@ export function AppearanceSettings() {
 		return <SettingsLoadState loadFailed={ loadFailed } onRetry={ retry } />;
 	}
 	const tint = getColorTint( saved );
+	const { resetAppearance: resetLabel } = getAppSettingLabels();
 	return (
 		<div className={ styles.preferencesPanel }>
 			{ saveError || savePreferences.isError || resetAppearance.isError ? (
@@ -535,14 +603,14 @@ export function AppearanceSettings() {
 				</SettingsRow>
 				<ColorTintSettings tint={ tint } onCommit={ savePreferences.mutateAsync } />
 				<SettingsRow
-					title={ __( 'Reset appearance' ) }
+					title={ resetLabel }
 					description={ __( 'Reset the theme, accent color, intensity, and contrast.' ) }
 				>
 					<Button
 						disabled={ isDefaultColorTint( tint ) && data.colorScheme === 'system' }
 						onClick={ resetAppearance.reset }
 					>
-						{ __( 'Reset' ) }
+						{ resetLabel }
 					</Button>
 				</SettingsRow>
 			</SettingsGroup>

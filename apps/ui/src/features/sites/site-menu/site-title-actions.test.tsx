@@ -51,7 +51,7 @@ describe( 'sidebar site menu', () => {
 		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 		fireEvent.contextMenu( screen.getByRole( 'button', { name: 'My site' } ) );
 		const sidebarItems = await menuItems();
-		expect( sidebarItems.slice( 0, 10 ) ).toEqual( [
+		expect( sidebarItems.slice( 0, 11 ) ).toEqual( [
 			'Stop',
 			'Tools',
 			'Open in',
@@ -60,8 +60,9 @@ describe( 'sidebar site menu', () => {
 			'Move to',
 			'Rename',
 			'Duplicate',
-			'Save checkpoint…',
 			'Settings',
+			'Checkpoints',
+			'Share',
 		] );
 		const popup = within( screen.getByRole( 'menu', { name: 'My site' } ) );
 		expect( popup.getByRole( 'menuitem', { name: /^Pin/ } ).nextElementSibling ).toBe(

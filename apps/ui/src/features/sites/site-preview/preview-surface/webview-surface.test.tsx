@@ -69,13 +69,17 @@ it( 'maps scaled guest annotation anchors into host coordinates', async () => {
 			Object.assign( new Event( 'console-message' ), {
 				message:
 					INSPECTOR_BRIDGE_PREFIX +
-					JSON.stringify( { type: 'anchor', id: 'note', anchor: { left: 100, top: 200 } } ),
+					JSON.stringify( {
+						type: 'anchor',
+						id: 'note',
+						anchor: { left: 100, top: 200, origin: { left: 0, top: -40 } },
+					} ),
 			} )
 		);
 	} );
 	expect( onInspectorEvent ).toHaveBeenCalledWith( {
 		type: 'anchor',
 		id: 'note',
-		anchor: { left: 350, top: 200 },
+		anchor: { left: 350, top: 200, origin: { left: 300, top: 80, scaleX: 0.5, scaleY: 0.5 } },
 	} );
 } );

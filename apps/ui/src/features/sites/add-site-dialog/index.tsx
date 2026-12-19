@@ -25,7 +25,7 @@ import {
 	TabsTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { CloudDownloadIcon, DownloadIcon, PlusIcon } from '@studio/ds/icons';
+import { CloudIcon, DownloadIcon, PlusIcon } from '@studio/ds/icons';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 
@@ -43,6 +43,7 @@ import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useBlueprints } from '@/data/queries/use-blueprints';
 import { usePathValidator } from '@/data/queries/use-create-site-helpers';
+import { useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useCreateSite, useSites } from '@/data/queries/use-sites';
 import { useSiteSyncActivity } from '@/data/sync-activity';
@@ -55,6 +56,7 @@ import { useBlueprintUpload } from '@/features/sites/blueprint-upload/use-bluepr
 import { pendingBackupSlot } from '@/features/sites/pending-backup';
 import { pendingBlueprintSlot } from '@/features/sites/pending-blueprint';
 import { pendingSiteFolderSlot } from '@/features/sites/pending-site-folder';
+import { pendingSshSiteSlot } from '@/features/sites/pending-ssh-site';
 import { getUseCases } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
 import { BlueprintGallery } from './blueprint-gallery';
@@ -62,23 +64,28 @@ import { ConnectPanel } from './connect-panel';
 import { AddSiteContext, type CreatedSetupSite, type SetupSource } from './context';
 import { CreatePanel, mapBlueprintToFormValues } from './create-panel';
 import { ImportPanel } from './import-panel';
+import { NewLiveSitePanel } from './new-live-site-panel';
+import { StaticImportPanel } from './static-import-panel';
+import { getStaticSiteName } from './static-site-source';
+import { StaticSiteUrlForm } from './static-site-url-form';
 import styles from './style.module.css';
 import { useSetupSource } from './use-setup-source';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { CreateSiteFormDraft } from '@/features/sites/create-site-form';
 import type { AddSiteSection } from '@/features/sites/use-open-add-site';
+import type { ProviderSites, SitesProviderId } from '@studio/providers';
 import type { LibraryBlueprint } from '@studio/blueprints';
 
 type View =
 	| { name: 'gallery'; useCase?: string }
 	| { name: 'details'; blueprint: LibraryBlueprint; useCase?: string }
 	| { name: 'setup'; from?: View }
-	| { name: 'connect' }
+	| { name: 'connect'; ssh?: true; resolved?: ProviderSites[ SitesProviderId ] }
 	| { name: 'import' };
 
-function getInitialView( section: AddSiteSection ): View {
+function getInitialView( section: AddSiteSection, local: boolean ): View {
 	if ( section === 'blank' ) return { name: 'setup' };
-	if ( section === 'upload' || section === 'import' ) return { name: 'import' };
+	if ( local && ( section === 'upload' || section === 'import' ) ) return { name: 'import' };
 	return { name: section === 'connect' ? 'connect' : 'gallery' };
 }
 
@@ -99,10 +106,13 @@ const getFinalFocus = () =>
 /**
  * Creates, connects or imports a site over the current screen, opened by the
  * `addSite` search param (`?addSite=connect`). `pin` pins the new site. It waits
- * for Settings to close when both are asked for.
+ * for Settings to close when both are asked for. A host without a local machine makes the new site
+ * on the user's account.
  */
 export function AddSiteDialog() {
 	const connector = useConnector();
+	const local = connector.capabilities.localMachine;
+	const canUseSsh = useSitesProviders( 'pull' ).includes( 'ssh' );
 	const { data: sites } = useSites();
 	const { generateProposedPath } = usePathValidator( sites, true );
 	const createSite = useCreateSite();
@@ -117,7 +127,10 @@ export function AddSiteDialog() {
 	const { data: tourProgress } = useTourProgress();
 	const [ openedWith, setOpenedWith ] = useState( addSite );
 	const [ chosenView, replaceView ] = useState< View | null >( null );
-	const initialView = useMemo( () => getInitialView( addSite ?? 'create' ), [ addSite ] );
+	const initialView = useMemo(
+		() => getInitialView( addSite ?? 'create', local ),
+		[ addSite, local ]
+	);
 	const view = chosenView ?? initialView;
 	const hasSidebar = view.name === 'gallery' || view.name === 'connect' || view.name === 'import';
 	const tourGallery = useSyncExternalStore(
@@ -170,6 +183,9 @@ export function AddSiteDialog() {
 	const [ isBlueprintValid, setIsBlueprintValid ] = useState( true );
 	const [ lastViewed, setLastViewed ] = useState< string >();
 	const [ setupDraft, setSetupDraft ] = useState< CreateSiteFormDraft >();
+	const [ connectQuery, setConnectQuery ] = useState( '' );
+	const [ sshDraft, setSshDraft ] = useState< Record< string, string > >();
+	const [ sshFromLink, setSshFromLink ] = useState( false );
 	const { source, setSource, adoptFolder, folderResetKey, removeFolder } = useSetupSource();
 	const briefDraftKey = useId();
 	useEffect( () => {
@@ -199,6 +215,9 @@ export function AddSiteDialog() {
 			setFollowedSite( undefined );
 			setLastViewed( undefined );
 			setSetupDraft( undefined );
+			setConnectQuery( '' );
+			setSshDraft( undefined );
+			setSshFromLink( false );
 			setIsBlueprintValid( true );
 		}
 	}
@@ -282,6 +301,13 @@ export function AddSiteDialog() {
 		},
 		[ selectSetupSource ]
 	);
+	const canImportStaticSites = connector.capabilities.staticSiteImport === true;
+	const selectStaticSite = useCallback(
+		( staticSource: string, name = getStaticSiteName( staticSource ) ) => {
+			selectSetupSource( { type: 'static', source: staticSource, name } );
+		},
+		[ selectSetupSource ]
+	);
 	const pendingBackup = useSyncExternalStore(
 		pendingBackupSlot.subscribe,
 		pendingBackupSlot.getSnapshot
@@ -291,8 +317,20 @@ export function AddSiteDialog() {
 		selectBackup( pendingBackup );
 		pendingBackupSlot.clear( pendingBackup );
 	}, [ addSite, pendingBackup, progress, selectBackup ] );
+	const pendingSshSite = useSyncExternalStore(
+		pendingSshSiteSlot.subscribe,
+		pendingSshSiteSlot.getSnapshot
+	);
+	useEffect( () => {
+		if ( ! addSite || ! pendingSshSite || progress ) return;
+		pendingSshSiteSlot.clear( pendingSshSite );
+		if ( ! canUseSsh ) return;
+		setSshDraft( pendingSshSite );
+		setSshFromLink( true );
+		setView( { name: 'connect', ssh: true } );
+	}, [ addSite, pendingSshSite, progress, canUseSsh, setView ] );
 	const upload = useBlueprintUpload( {
-		enabled: !! addSite && ! settings && ! progress,
+		enabled: local && !! addSite && ! settings && ! progress,
 		onSelect: selectBlueprint,
 		onValidityChange: setIsBlueprintValid,
 		onBackup: selectBackup,
@@ -339,17 +377,24 @@ export function AddSiteDialog() {
 				);
 				return;
 			}
+			if ( ! folder.isWordPress && folder.isStaticSite && canImportStaticSites ) {
+				selectStaticSite( folder.path, folder.name );
+				return;
+			}
+			if ( ! folder.isWordPress ) {
+				throw new Error(
+					canImportStaticSites
+						? __( 'Choose a folder containing an existing WordPress site or a static HTML site.' )
+						: __( 'Choose a folder containing an existing WordPress site.' )
+				);
+			}
 			const matches = await Promise.all(
 				( sites ?? [] ).map( ( site ) => connector.comparePaths( site.path, folder.path ) )
 			);
 			if ( request !== folderRequest.current ) return;
 			const validated = validateSelectedSitePath( folder, matches.some( Boolean ), false );
 			if ( validated.error ) throw new Error( validated.error );
-			if ( folder.isWordPress ) {
-				setSource( { type: 'folder', folder } );
-			} else {
-				throw new Error( __( 'Choose a folder containing an existing WordPress site.' ) );
-			}
+			setSource( { type: 'folder', folder } );
 			pendingSiteFolderSlot.set( folder );
 			showSetup();
 		},
@@ -362,6 +407,8 @@ export function AddSiteDialog() {
 			showSetup,
 			selectBlueprint,
 			selectBackup,
+			selectStaticSite,
+			canImportStaticSites,
 			setSource,
 		]
 	);
@@ -391,17 +438,17 @@ export function AddSiteDialog() {
 		[ connector, handleFolder, handleSiteFile, progress ]
 	);
 	const isDragging = useFileDrop(
-		addSite && ! settings ? dropTarget : null,
+		local && addSite && ! settings ? dropTarget : null,
 		onFiles,
 		canDropSiteFiles
 	);
 
-	const { customSections, pinSite, save } = useSidebarPreferences();
+	const { customSections, pinSite, saveAsync } = useSidebarPreferences();
 	const placeNewSite = ( siteId: string ) => {
 		if ( pin ) {
 			pinSite( siteId );
 		} else if ( sidebarSection && customSections ) {
-			save( {
+			return saveAsync( {
 				sidebarSectionChange: { type: 'moveSites', siteIds: [ siteId ], sectionId: sidebarSection },
 			} );
 		}
@@ -436,7 +483,7 @@ export function AddSiteDialog() {
 				path,
 				blueprint: blueprint.source,
 			} );
-			placeNewSite( site.id );
+			void placeNewSite( site.id );
 			if ( isDialogOpen() )
 				void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
 		} catch ( error ) {
@@ -524,15 +571,26 @@ export function AddSiteDialog() {
 	};
 
 	const dialogTitle = __( 'Add a WordPress' );
+	const isSsh = view.name === 'connect' && view.ssh && canUseSsh;
 	const title =
 		view.name === 'details'
 			? view.blueprint.title
 			: view.name === 'setup'
-			? __( 'Set up your WordPress' )
+			? source.type === 'connect'
+				? __( 'Set up local site' )
+				: __( 'Set up your WordPress' )
 			: view.name === 'connect'
-			? __( 'Connect to an existing WordPress' )
+			? view.resolved
+				? 'multisite' in view.resolved && view.resolved.multisite
+					? __( 'WordPress multisite' )
+					: __( 'Where do you want to work?' )
+				: isSsh
+				? __( 'Find a site via SSH' )
+				: __( 'Existing site' )
 			: view.name === 'import'
-			? __( 'Import a blueprint or backup' )
+			? canImportStaticSites
+				? __( 'Import a blueprint, backup, or static site' )
+				: __( 'Import a blueprint or backup' )
 			: view.useCase
 			? useCases.find( ( category ) => category.slug === view.useCase )?.name ?? view.useCase
 			: __( 'Create a new WordPress' );
@@ -545,8 +603,8 @@ export function AddSiteDialog() {
 			: view.name;
 	const navItems = [
 		{ value: 'create', label: __( 'New' ), icon: <PlusIcon /> },
-		{ value: 'connect', label: __( 'Connect' ), icon: <CloudDownloadIcon /> },
-		{ value: 'import', label: __( 'Import' ), icon: <DownloadIcon /> },
+		{ value: 'connect', label: __( 'Existing site' ), icon: <CloudIcon /> },
+		...( local ? [ { value: 'import', label: __( 'Import' ), icon: <DownloadIcon /> } ] : [] ),
 	];
 
 	const selectSection = ( value: string ) => {
@@ -566,7 +624,7 @@ export function AddSiteDialog() {
 		setIsBlueprintValid( true );
 		setView(
 			value === 'connect' || value === 'import'
-				? ( { name: value } as View )
+				? { name: value }
 				: {
 						name: 'gallery',
 						useCase,
@@ -616,7 +674,10 @@ export function AddSiteDialog() {
 						</div>
 					}
 					title={
-						<span className={ styles.title } title={ title }>
+						<span
+							className={ view.name === 'connect' ? styles.connectTitle : styles.title }
+							title={ title }
+						>
 							{ title }
 						</span>
 					}
@@ -660,33 +721,59 @@ export function AddSiteDialog() {
 						<BlueprintDetails
 							blueprint={ view.blueprint }
 							useCase={ view.useCase }
-							choosingBlueprint={ choosingBlueprint }
+							choosingBlueprint={ choosingBlueprint || ! local }
 							busy={ !! progress }
-							onSelect={ choosingBlueprint ? selectBlueprint : addBlueprint }
+							onSelect={ choosingBlueprint || ! local ? selectBlueprint : addBlueprint }
 						/>
 					) : null }
 					{ view.name === 'setup' ? (
-						source.type === 'import' && source.backup ? (
+						! local ? (
+							<NewLiveSitePanel />
+						) : source.type === 'import' && source.backup ? (
 							<ImportPanel backup={ source.backup } />
+						) : source.type === 'static' ? (
+							<StaticImportPanel source={ source.source } name={ source.name } />
 						) : (
 							<CreatePanel />
 						)
 					) : null }
 					{ view.name === 'connect' ? (
 						<ConnectPanel
+							ssh={ isSsh }
+							resolved={ view.resolved }
+							sshDraft={ sshDraft }
+							sshFromLink={ sshFromLink }
+							onResolved={ ( resolved, input ) => {
+								setSshDraft( input );
+								setView( { name: 'connect', ssh: true, resolved } );
+							} }
+							onUseSsh={ canUseSsh ? () => setView( { name: 'connect', ssh: true } ) : undefined }
+							placeNewSite={ placeNewSite }
+							isDialogOpen={ isDialogOpen }
+							query={ connectQuery }
+							onQueryChange={ setConnectQuery }
 							onConnect={ ( provider, remote ) => {
 								selectSetupSource( { type: 'connect', provider, remote } );
 							} }
 						/>
 					) : null }
 					{ view.name === 'import' ? (
-						<SiteFileUpload
-							onFile={ handleSiteFile }
-							onChooseSource={
-								connector.capabilities.nativeFolderPicker ? () => handleFolder() : undefined
-							}
-							disabled={ !! progress }
-						/>
+						<>
+							<SiteFileUpload
+								onFile={ handleSiteFile }
+								onChooseSource={
+									connector.capabilities.nativeFolderPicker ? () => handleFolder() : undefined
+								}
+								staticSites={ canImportStaticSites }
+								disabled={ !! progress }
+							/>
+							{ canImportStaticSites ? (
+								<StaticSiteUrlForm
+									disabled={ !! progress }
+									onSubmit={ ( url ) => selectStaticSite( url ) }
+								/>
+							) : null }
+						</>
 					) : null }
 				</AddSiteContext.Provider>
 			</div>
@@ -728,7 +815,10 @@ export function AddSiteDialog() {
 				/>
 				{ hasSidebar ? (
 					<Tabs layout="sidebar" value={ navValue } onValueChange={ selectSection }>
-						<TabsSidebar inert={ progress ? true : undefined }>
+						<TabsSidebar
+							className={ view.name === 'connect' ? styles.connectSidebar : undefined }
+							inert={ progress ? true : undefined }
+						>
 							<TabsList variant="sidebar" aria-label={ __( 'Ways to add a site' ) }>
 								{ navItems.map( ( item ) => (
 									<TabsTrigger

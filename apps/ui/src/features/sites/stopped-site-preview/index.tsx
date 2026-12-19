@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { IconButton, Menu } from '@studio/ds';
+import { IconButton, Menu, PreviewFrame, PreviewImage } from '@studio/ds';
 import { PlayIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { SiteMenuItems, useSiteActions } from '@/features/sites/site-menu';
 import { useSiteSectionMenu } from '../site-section-menu';
 import styles from './style.module.css';
@@ -46,7 +47,7 @@ function SiteActionsContextMenu( {
 		<>
 			<Menu.ContextMenuRoot disabled={ disabled } open={ menuOpen } onOpenChange={ setMenuOpen }>
 				<Menu.ContextMenuTrigger render={ children } />
-				<Menu.ContextPopup aria-label={ site.name } { ...actions.shortcuts }>
+				<Menu.ContextPopup aria-label={ getSiteDisplayName( site.name ) } { ...actions.shortcuts }>
 					<SiteMenuItems
 						closeMenu={ () => setMenuOpen( false ) }
 						actions={ actions }
@@ -92,14 +93,14 @@ export function StoppedSitePreview( {
 			disabled={ isBusy }
 			onClick={ () => startSite.mutate( site.id ) }
 		>
-			<span className={ styles.frame }>
-				<img src={ thumbnail } alt={ __( 'Saved site preview' ) } draggable={ false } />
+			<PreviewFrame className={ styles.frame }>
+				<PreviewImage src={ thumbnail } alt={ __( 'Saved site preview' ) } draggable={ false } />
 				<span className={ styles.overlay } aria-hidden="true">
 					<span className={ styles.play }>
 						<PlayIcon filled />
 					</span>
 				</span>
-			</span>
+			</PreviewFrame>
 		</button>
 	);
 }

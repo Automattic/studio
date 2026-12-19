@@ -1,4 +1,3 @@
-export { AddLiveSiteDialog, useAddableLiveProviders } from './add-live-site-dialog';
 export { AddSiteDialog } from './add-site-dialog';
 export { AppIcon } from './app-icon';
 export { createSelectedBlueprint } from './blueprint-selection';
@@ -10,6 +9,7 @@ export { pendingBackupSlot } from './pending-backup';
 export { pendingBlueprintSlot } from './pending-blueprint';
 export { pendingRemoteSiteSlot } from './pending-remote-site';
 export { pendingSiteFolderSlot } from './pending-site-folder';
+export { pendingSshSiteSlot } from './pending-ssh-site';
 export { PreviewParticles } from './preview-particles';
 export { PanelSplitFrame, type PanelSplitFramePanelProps } from './panel-split-frame';
 export {
@@ -55,4 +55,8 @@ export { PanelLayoutControls } from './panel-layout-controls';
 
 export { PreviewTabs } from './preview-tabs';
 export { LiveSiteMenu, LiveSiteMenuItems, useLiveSiteActions } from './live-site-menu';
+export { AnnotationFrame } from './design-system-view/annotations';
+export { AnnotateButton } from './site-preview/preview-header/annotate-button';
+export { useAnnotationTools } from './site-preview/use-annotation-tools';
+export { usePreviewAnnotations } from './site-preview/use-preview-annotations';
 export { useFileAccessNotice } from './file-access-notice/use-file-access-notice';

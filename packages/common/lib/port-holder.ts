@@ -12,7 +12,12 @@ const PROXY_PORTS = [ 80, 443 ];
 
 // `shortName` is the name without the script file, for a button.
 export type PortHolder = { pid: number; name: string; shortName?: string; isStudioSite?: boolean };
-export type PortConflict = { port: number; holder?: PortHolder };
+export type PortConflict = {
+	port: number;
+	holder?: PortHolder;
+	canChangeSitePort?: boolean;
+	suggestedPort?: number;
+};
 // What a host answers in place of the started site, so the UI can offer to close the holder.
 export type PortConflictResult = { error: string; portConflict: PortConflict };
 

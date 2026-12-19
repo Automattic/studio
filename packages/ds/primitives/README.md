@@ -22,6 +22,7 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 ## Which primitive
 
 - An action: `Button`. Icon only: `IconButton`, whose `label` is also its tooltip. A link inside copy: `Button variant="inline-link" size="inline"`.
+- For a short list of actions, use `ActionList.Root` with an accessible name and an `ActionList.Item` for each button. Each row has an icon, a label, an optional description and a trailing chevron. Pass `trailing={ null }` to omit the chevron. Use `compact` in narrow popovers to truncate long text and reduce the description size. Keep explanations outside the list and let the surrounding panel supply the surface.
 - A toolbar mode toggle: `ToolbarButton` or `IconButton` with `variant="accent-ghost"` and `aria-pressed`. Use `highlightOnToggle={ false }` for a panel disclosure whose resting appearance stays the same while open. Keep its ARIA state and its pointer and keyboard feedback.
 - A form row: `Field` with `FieldLabel`, `FieldDescription` and `FieldError`, grouped in a `FieldGroup`. Text: `Input` and `Textarea`, or `InputGroup` for buttons and icons inside the border.
 - Dismiss controls: `DismissButton` for the small floating close button on notifications and attachments; its `label` supplies the tooltip. `AttachmentRemoveButton` is its attachment alias.
@@ -34,9 +35,10 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 - Shortcut hints: `TooltipShortcutContent` lists action labels with right-aligned key labels and a divider between actions, as used by annotation and chat send controls.
 - Feature education: `FeaturePopover` composes `Popover` with an optional badge, dismiss action, and footer. Use `Navigation` for Next/Skip and step text. The caller owns opening, progression, dismissal, and persistence; the card supports both hover hints and controlled onboarding steps.
 - Status: `Alert`, `Empty`, `Skeleton`, `Spinner`, `Progress`, `Badge`, `NotificationDot`. Attachment labels: `AttachmentChip`, with `font="mono"` for element references. Add `AttachmentChipTrigger` to open a preview, with `AttachmentRemoveButton` as its sibling.
+- Use `Badge` without a variant for metadata. Its muted background sits one step above the surrounding surface, including on highlighted rows.
 - Sidebar groups and rows: `SidebarGroup`, `SidebarMenu`, `SidebarMenuButton`.
 - Logos: `LogoTile` frames a brand's logo, an SVG document in its colors, like an app icon `--app-icon-size` wide, or puts an icon on a muted tile when there is none.
-- Image previews: `PreviewFrame` for a 16:10 screenshot. Other image wrappers compose `imageOutline` from the theme recipes: a 1px inset overlay at 12% foreground opacity, following the wrapper's radius. Apply it to a positioned wrapper, rather than the `img`, so the line draws over the pixels. `imagePreviewFrame` adds the shared preview shadow.
+- Pair `PreviewFrame` with `PreviewImage` for a 16:10 screenshot. Keep placeholders flat with a muted fill. The frame adds its inset outline and shadow only when the image loads. For other images, compose `imageOutline` from the theme recipes on a positioned wrapper so the 1px inset overlay follows its radius and draws over the image at 12% foreground opacity. `imagePreviewFrame` adds the shared preview shadow.
 - `Trace` and its line, icon, title, details and collapsible parts present compact activity rows with aligned details. `CodeBlock variant="plain"` keeps highlighted input and diffs on that surface.
 - Also `CodeBlock`, `ResizeHandle`, `MarqueeLabel` (a long label that scrolls on hover), `CommandSheet` (slash commands), `Kbd` and `VisuallyHidden`.
 
@@ -46,7 +48,7 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 
 ## Button hierarchy
 
-- Reserve filled `accent` buttons for actions that create something, send something, or save changes. Examples include creating a site, sending a chat message or annotation, and saving a rename.
+- Reserve filled `accent` buttons for top-tier primary actions: create, save, send, log in, and launch. Examples include creating a site, saving a rename, sending a chat message or annotation, **Log in to WordPress.com**, and **Choose a plan and launch**.
 - Review each button by what clicking it does. Use `outline` or `neutral` for **Copy link**, **Continue** when it only advances a step, and **Done** when it only dismisses a dialog. This applies even when the button is the only action in the footer.
 - Use `destructive` for a primary action that deletes, discards, or overwrites work.
 - Use `outline`, the default for `Button`, for supporting actions such as **Cancel** and **Resume**. The header **Publish** menu trigger uses the filled `neutral` variant.

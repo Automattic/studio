@@ -1,5 +1,4 @@
 import { CollapsiblePanel, SidebarGroup, SidebarGroupHeader, SidebarGroupLabel } from '@studio/ds';
-import { useStoredFlag } from '@studio/ds/hooks';
 import {
 	useEffect,
 	useImperativeHandle,
@@ -8,6 +7,7 @@ import {
 	useRef,
 	type ReactNode,
 } from 'react';
+import { useStoredFlag } from '@/lib/stored-map';
 import styles from './style.module.css';
 
 // Opens a collapsed group when something is added to it, e.g. a new site.
@@ -118,7 +118,7 @@ export function SiteListGroup( {
 			aria-label={ title }
 			open={ foldable && expanded }
 		>
-			<SidebarGroupHeader ref={ headerRef } className={ styles.groupHeader }>
+			<SidebarGroupHeader data-control-size="sm" ref={ headerRef } className={ styles.groupHeader }>
 				<SidebarGroupLabel
 					reorderable={ reorderable }
 					expanded={ foldable ? expanded : undefined }

@@ -23,7 +23,6 @@ export function RenamePreviewDialog( {
 			inputLabel={ __( 'Preview name' ) }
 			name={ currentName }
 			failure={ __( 'Couldn’t rename preview' ) }
-			fieldError={ __( 'Couldn’t rename preview' ) }
 			onSave={ async ( name ) => {
 				if ( name !== currentName )
 					await rename.mutateAsync( { hostname: getSnapshotHostname( snapshot ), name } );

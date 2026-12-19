@@ -308,10 +308,18 @@ describe( 'friendlyErrorMessage', () => {
 			)
 		).toBe( 'No folder access' );
 		expect( friendlyErrorMessage( new Error( 'Failed to fetch' ), 'fallback' ) ).toBe(
-			'No internet connection'
+			'Couldn’t connect'
 		);
 	} );
 
+	it( 'distinguishes an offline device from an unreachable local server', () => {
+		expect(
+			knownErrorDescription( new Error( 'The Internet connection appears to be offline.' ) )
+		).toBe( 'No internet connection' );
+		expect( knownErrorDescription( new Error( 'connect ECONNREFUSED 127.0.0.1' ) ) ).toBe(
+			'Couldn’t connect'
+		);
+	} );
 	it( 'returns the fallback for unknown errors instead of the raw message', () => {
 		expect( friendlyErrorMessage( new Error( 'Rename failed' ), 'Couldn’t rename preview' ) ).toBe(
 			'Couldn’t rename preview'
@@ -320,7 +328,7 @@ describe( 'friendlyErrorMessage', () => {
 		expect( knownErrorDescription( new Error( 'Invalid name for this network' ) ) ).toBeUndefined();
 		expect(
 			knownErrorDescription( new Error( 'NetworkError when attempting to fetch resource.' ) )
-		).toBe( 'No internet connection' );
+		).toBe( 'Couldn’t connect' );
 	} );
 } );
 

@@ -22,7 +22,6 @@ it( 'keeps a failed rename editable and reports a later failure after dismissal'
 				inputLabel="Chat title"
 				name="Homepage"
 				failure="Couldn’t rename chat"
-				fieldError="Couldn’t rename chat"
 				onSave={ save }
 				onClose={ () => setOpen( false ) }
 			/>

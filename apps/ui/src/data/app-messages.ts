@@ -270,15 +270,16 @@ export function knownErrorDescription( error: unknown ): string | undefined {
 	) {
 		return __( 'No folder access' );
 	}
+	if ( /\boffline\b/i.test( haystack ) ) {
+		return __( 'No internet connection' );
+	}
 	if (
 		/\bENOTFOUND\b/i.test( haystack ) ||
 		/\bECONNREFUSED\b/i.test( haystack ) ||
 		/\bETIMEDOUT\b/i.test( haystack ) ||
-		/\b(?:network ?error|network request failed|offline|fetch failed|failed to fetch)\b/i.test(
-			haystack
-		)
+		/\b(?:network ?error|network request failed|fetch failed|failed to fetch)\b/i.test( haystack )
 	) {
-		return __( 'No internet connection' );
+		return __( 'Couldn’t connect' );
 	}
 	return undefined;
 }

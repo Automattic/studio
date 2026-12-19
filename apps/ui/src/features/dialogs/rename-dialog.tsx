@@ -22,7 +22,6 @@ interface RenameDialogProps {
 	inputLabel: string;
 	name: string;
 	failure: string;
-	fieldError: string;
 	allowEmpty?: boolean;
 	onClose: () => void;
 	onSave: ( name: string ) => Promise< unknown >;
@@ -54,7 +53,6 @@ function RenameForm( {
 	inputLabel,
 	name,
 	failure,
-	fieldError,
 	allowEmpty,
 	onSave,
 	onClose,
@@ -81,7 +79,7 @@ function RenameForm( {
 			if ( stillOpen() ) onClose();
 		} catch ( cause ) {
 			if ( stillOpen() ) {
-				setError( friendlyErrorMessage( cause, fieldError ) );
+				setError( friendlyErrorMessage( cause, failure ) );
 			} else {
 				const description = knownErrorDescription( cause );
 				toast.error( failure, description ? { description } : undefined );

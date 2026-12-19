@@ -248,7 +248,6 @@ function RenameChatDialog( {
 			name={ getSessionTitle( session ) }
 			inputLabel={ __( 'Chat title' ) }
 			failure={ __( 'Couldn’t rename chat' ) }
-			fieldError={ __( 'Couldn’t rename chat' ) }
 			allowEmpty
 			onSave={ ( title ) => update.mutateAsync( { sessionId: session.id, patch: { title } } ) }
 		/>

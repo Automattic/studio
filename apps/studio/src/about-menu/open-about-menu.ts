@@ -1,10 +1,44 @@
-import { BrowserWindow, app } from 'electron';
+import { BrowserWindow, app, type BrowserWindowConstructorOptions } from 'electron';
 import path from 'path';
 import { __ } from '@wordpress/i18n';
 import { ABOUT_WINDOW_HEIGHT, ABOUT_WINDOW_WIDTH } from 'src/constants';
 import { shellOpenExternalWrapper } from 'src/lib/shell-open-external-wrapper';
 
 let aboutWindow: BrowserWindow | null = null;
+
+function getAboutWindowParent(): BrowserWindow | null {
+	const focusedWindow = BrowserWindow.getFocusedWindow();
+	if ( focusedWindow && ! focusedWindow.isDestroyed() ) {
+		return focusedWindow;
+	}
+
+	return BrowserWindow.getAllWindows().find( ( window ) => ! window.isDestroyed() ) ?? null;
+}
+
+export function getAboutWindowOptions(
+	parentWindow: BrowserWindow | null = null,
+	platform: NodeJS.Platform = process.platform
+): BrowserWindowConstructorOptions {
+	const options: BrowserWindowConstructorOptions = {
+		width: ABOUT_WINDOW_WIDTH,
+		height: ABOUT_WINDOW_HEIGHT,
+		resizable: false,
+		minimizable: false,
+		maximizable: false,
+		modal: true,
+		webPreferences: {
+			contextIsolation: true,
+		},
+	};
+
+	// Linux ignores maximizable/minimizable. A parented window is typed as a
+	// dialog, so the window manager shows only the close button.
+	if ( platform === 'linux' && parentWindow && ! parentWindow.isDestroyed() ) {
+		options.parent = parentWindow;
+	}
+
+	return options;
+}
 
 function getAboutPath(): string {
 	if ( process.env.NODE_ENV === 'development' ) {
@@ -38,17 +72,7 @@ export function openAboutWindow() {
 		return;
 	}
 
-	aboutWindow = new BrowserWindow( {
-		width: ABOUT_WINDOW_WIDTH,
-		height: ABOUT_WINDOW_HEIGHT,
-		resizable: false,
-		minimizable: false,
-		maximizable: false,
-		modal: true,
-		webPreferences: {
-			contextIsolation: true,
-		},
-	} );
+	aboutWindow = new BrowserWindow( getAboutWindowOptions( getAboutWindowParent() ) );
 
 	// Open external links in the default browser
 	aboutWindow.webContents.setWindowOpenHandler( ( { url } ) => {

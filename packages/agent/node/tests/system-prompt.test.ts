@@ -102,6 +102,12 @@ describe( 'buildSystemPrompt', () => {
 		expect( textOnly ).not.toContain( 'Pair with take_screenshot' );
 	} );
 
+	it( 'names no site tool outside the tool list, since Studio Cloud has none', () => {
+		expect(
+			buildSystemPrompt( { tools: [ { name: 'wp_cli', promptSnippet: 'Run WP-CLI' } ] } )
+		).not.toMatch( /site_(list|info|create|start)/ );
+	} );
+
 	it( 'lists refresh_browser only when a Studio UI is attached', () => {
 		const ui = { showArtifact: () => {}, reloadPreview: () => {} };
 		expect( buildSystemPrompt( { tools: toolsFor( {}, { ...createFakeHost(), ui } ) } ) ).toContain(

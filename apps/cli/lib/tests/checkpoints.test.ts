@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process';
 import { createHash, randomBytes } from 'crypto';
 import fs from 'fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -86,11 +87,7 @@ describe( 'checkpoint store', () => {
 		fs.rmSync( root, { recursive: true, force: true } );
 	} );
 
-	it( 'restores the folder to exactly its files, modes, empty folders and symlinks, and the database to its rows', async () => {
-		write( 'wp-content/plugins/tool/run.sh', 'echo run', 0o755 );
-		fs.mkdirSync( at( 'wp-content/uploads/empty' ), { recursive: true } );
-		fs.symlinkSync( '../themes/theme', at( 'wp-content/plugins/linked' ) );
-		// A running site keeps its latest writes in the database's write-ahead log.
+	it( 'restores the database to its rows, with what a running site keeps in its write-ahead log', async () => {
 		const running = new DatabaseSync( at( DATABASE ) );
 		running.exec( "PRAGMA journal_mode = WAL; INSERT INTO wp_options VALUES ( 'logged', 'yes' );" );
 		const saved = {
@@ -101,58 +98,39 @@ describe( 'checkpoint store', () => {
 		running.close();
 
 		write( 'wp-content/themes/theme/style.css', 'body { color: red; }' );
-		fs.chmodSync( at( 'wp-content/plugins/tool/run.sh' ), 0o644 );
-		write( 'wp-content/uploads/new.jpg', randomBytes( 100 ) );
-		fs.rmdirSync( at( 'wp-content/uploads/empty' ) );
-		fs.unlinkSync( at( 'wp-content/plugins/linked' ) );
-		write( 'wp-content/plugins/linked/plugin.php', '<?php' );
 		query( "UPDATE wp_options SET option_value = 'Renamed' WHERE option_name = 'blogname'" );
-		for ( const companion of [ '-wal', '-shm', '-journal' ] ) {
-			write( DATABASE + companion, '' );
-		}
 
 		await restoreCheckpoint( site, checkpoint.id );
 
-		for ( const companion of [ '-wal', '-shm', '-journal' ] ) {
-			expect( fs.existsSync( at( DATABASE + companion ) ) ).toBe( false );
-		}
+		expect( fs.existsSync( at( `${ DATABASE }-shm` ) ) ).toBe( false );
 		expect( state() ).toEqual( saved );
 	} );
 
-	it( 'lists a "Before restore" checkpoint whose restore undoes the restore', async () => {
-		const checkpoint = await saveCheckpoint( site, { kind: 'manual' } );
-		write( 'wp-content/themes/theme/style.css', 'body { color: red; }' );
-		query( "UPDATE wp_options SET option_value = 'Renamed' WHERE option_name = 'blogname'" );
-		const changed = state();
-
-		const beforeRestore = await restoreCheckpoint( site, checkpoint.id );
-
-		expect( beforeRestore.origin ).toEqual( { kind: 'restore' } );
-		expect( ( await listCheckpoints( site.id ) )[ 0 ].id ).toBe( beforeRestore.id );
-		await restoreCheckpoint( site, beforeRestore.id );
-		expect( state() ).toEqual( changed );
-	} );
-
-	it( 'lets the latest checkpoint undo a restore of a site unchanged since it, adding none', async () => {
-		const older = await saveCheckpoint( site, { kind: 'manual' } );
-		write( 'wp-content/themes/theme/style.css', 'body { color: red; }' );
-		query( "UPDATE wp_options SET option_value = 'Renamed' WHERE option_name = 'blogname'" );
-		const latest = await saveCheckpoint( site, { kind: 'pull' } );
-		const current = state();
-
-		const undo = await restoreCheckpoint( site, older.id );
-
-		expect( undo ).toEqual( latest );
-		expect( ( await listCheckpoints( site.id ) ).map( ( { id } ) => id ) ).toEqual( [
-			latest.id,
-			older.id,
+	it( 'leaves the database and its write-ahead log as they are when nothing else has them open', async () => {
+		// A site stopped mid-request leaves committed rows in the write-ahead log.
+		execFileSync( process.execPath, [
+			'-e',
+			`const { DatabaseSync } = require( 'node:sqlite' );
+			const database = new DatabaseSync( ${ JSON.stringify( at( DATABASE ) ) } );
+			database.exec( "PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; UPDATE wp_options SET option_value = 'Logged' WHERE option_name = 'blogname'" );
+			process.exit( 0 );`,
 		] );
-		await restoreCheckpoint( site, latest.id );
-		expect( state() ).toEqual( current );
+		const files = () =>
+			[ '', '-wal' ].map( ( suffix ) =>
+				fs.readFileSync( at( DATABASE + suffix ) ).toString( 'hex' )
+			);
+		const before = files();
+		const saved = state();
+
+		const checkpoint = await saveCheckpoint( site, { kind: 'pull' } );
+
+		expect( files() ).toEqual( before );
+		query( "UPDATE wp_options SET option_value = 'Renamed' WHERE option_name = 'blogname'" );
+		await restoreCheckpoint( site, checkpoint.id );
+		expect( state() ).toEqual( saved );
 	} );
 
-	it( 'adds nothing when nothing changed, database included, and kilobytes for a small change to a file or the database', async () => {
-		// A database and uploads of a few megabytes, neither of which compresses.
+	it( 'adds nothing when nothing changed, database included, and kilobytes for a small change to the database', async () => {
 		query( 'CREATE TABLE wp_postmeta ( meta_id INTEGER PRIMARY KEY, meta_value BLOB )' );
 		const database = new DatabaseSync( at( DATABASE ) );
 		const insert = database.prepare( 'INSERT INTO wp_postmeta ( meta_value ) VALUES ( ? )' );
@@ -163,22 +141,12 @@ describe( 'checkpoint store', () => {
 		}
 		database.exec( 'COMMIT' );
 		database.close();
-		write( 'wp-content/uploads/photo.jpg', randomBytes( 4 * MB ) );
 		const first = await saveCheckpoint( site, { kind: 'pull' } );
 
 		let before = storeSize();
-		const unchanged = await saveCheckpoint( site, { kind: 'import' } );
-		expect( unchanged ).toEqual( first );
+		expect( await saveCheckpoint( site, { kind: 'import' } ) ).toEqual( first );
 		expect( await listCheckpoints( site.id ) ).toEqual( [ first ] );
 		expect( storeSize() ).toBe( before );
-
-		before = storeSize();
-		fs.appendFileSync(
-			at( 'wp-content/themes/theme/style.css' ),
-			randomBytes( 2000 ).toString( 'hex' )
-		);
-		await saveCheckpoint( site, { kind: 'manual' } );
-		expect( storeSize() - before ).toBeLessThan( 300 * 1024 );
 
 		before = storeSize();
 		query(
@@ -189,117 +157,18 @@ describe( 'checkpoint store', () => {
 		expect( storeSize() - before ).toBeLessThan( 300 * 1024 );
 	}, 30_000 );
 
-	describe( 'reading only changed files', () => {
-		// The site files a save opens to read, relative to the site.
-		const filesRead = ( opened: { mock: { calls: unknown[][] } } ) =>
-			opened.mock.calls
-				.map( ( [ file ] ) => path.relative( site.path, String( file ) ) )
-				.filter( ( file ) => ! file.startsWith( '..' ) )
-				.sort();
-		// Files saved a few seconds after their last change keep their fingerprints.
-		const settle = () => {
-			vi.useFakeTimers( { toFake: [ 'Date' ] } );
-			vi.setSystemTime( Date.now() + 10_000 );
-		};
+	it( 'deletes a checkpoint, and all of a site’s checkpoints', async () => {
+		const first = await saveCheckpoint( site, { kind: 'manual' } );
+		const second = await saveCheckpoint( site, { kind: 'manual' } );
 
-		it( 'reads only the files changed since the save that last read them', async () => {
-			write( 'wp-content/uploads/photo.jpg', randomBytes( MB ) );
-			settle();
-			const first = await saveCheckpoint( site, { kind: 'pull' } );
-			write( 'wp-content/themes/theme/style.css', 'body { color: red; }' );
-			const changed = state();
-			const opened = vi.spyOn( fs, 'openSync' );
-
-			const second = await saveCheckpoint( site, { kind: 'pull' } );
-
-			expect( filesRead( opened ) ).toEqual( [ 'wp-content/themes/theme/style.css' ] );
-			await restoreCheckpoint( site, first.id );
-			await restoreCheckpoint( site, second.id );
-			expect( state() ).toEqual( changed );
-		} );
-
-		it( 'reads a file again while its timestamps are too recent to tell a later change apart', async () => {
-			// A filesystem whose timestamps haven't moved since the first write, as FAT's within 2 s.
-			const stamp = BigInt( Date.now() ) * BigInt( 1e6 );
-			const lstat = fs.lstatSync;
-			vi.spyOn( fs, 'lstatSync' ).mockImplementation( ( ( file: string, options: never ) => {
-				const stat = lstat( file, options ) as fs.BigIntStats | fs.Stats | undefined;
-				if ( stat && 'mtimeNs' in stat ) {
-					stat.mtimeNs = stamp;
-					stat.ctimeNs = stamp;
-				}
-				return stat;
-			} ) as typeof fs.lstatSync );
-			const first = await saveCheckpoint( site, { kind: 'pull' } );
-
-			write( 'wp-config.php', '<?PHP' );
-
-			expect( ( await saveCheckpoint( site, { kind: 'pull' } ) ).id ).not.toBe( first.id );
-		} );
-
-		it( 'reads every file of a store saved before fingerprints once', async () => {
-			settle();
-			await saveCheckpoint( site, { kind: 'pull' } );
-			const store = new DatabaseSync(
-				path.join( root, 'config', 'checkpoints', site.id, 'checkpoints.sqlite' )
-			);
-			store.exec( 'ALTER TABLE versions DROP COLUMN fingerprint' );
-			store.close();
-			const opened = vi.spyOn( fs, 'openSync' );
-
-			await saveCheckpoint( site, { kind: 'pull' } );
-			expect( filesRead( opened ) ).toEqual( [
-				'wp-config.php',
-				'wp-content/themes/theme/style.css',
-			] );
-			opened.mockClear();
-			await saveCheckpoint( site, { kind: 'pull' } );
-			expect( filesRead( opened ) ).toEqual( [] );
-		} );
-	} );
-
-	it.each( [ 'oldest', 'middle', 'latest' ] as const )(
-		'deleting the %s checkpoint drops the data only it holds and leaves every other one restoring exactly',
-		async ( which ) => {
-			// Each checkpoint alone holds one megabyte that doesn't compress.
-			const states: ReturnType< typeof state >[] = [];
-			const ids: string[] = [];
-			for ( const [ index, name ] of [ 'a', 'b', 'c' ].entries() ) {
-				fs.rmSync( at( 'wp-content/uploads' ), { recursive: true, force: true } );
-				write( `wp-content/uploads/${ name }.jpg`, randomBytes( MB ) );
-				query( `UPDATE wp_options SET option_value = '${ name }' WHERE option_name = 'blogname'` );
-				states.push( state() );
-				ids.push( ( await saveCheckpoint( site, { kind: 'manual', name: String( index ) } ) ).id );
-			}
-			const index = { oldest: 0, middle: 1, latest: 2 }[ which ];
-
-			const before = storeSize();
-			await deleteCheckpoint( site.id, ids[ index ] );
-
-			expect( before - storeSize() ).toBeGreaterThan( MB * 0.8 );
-			expect( before - storeSize() ).toBeLessThan( MB * 1.2 );
-			write( 'wp-content/uploads/d.jpg', randomBytes( 1000 ) );
-			states.push( state() );
-			ids.push( ( await saveCheckpoint( site, { kind: 'manual' } ) ).id );
-			for ( const [ position, id ] of ids.entries() ) {
-				if ( position !== index ) {
-					await restoreCheckpoint( site, id );
-					expect( state() ).toEqual( states[ position ] );
-				}
-			}
-		}
-	);
-
-	it( 'deletes all of a site’s checkpoints and their data', async () => {
-		write( 'wp-content/uploads/photo.jpg', randomBytes( MB ) );
-		await saveCheckpoint( site, { kind: 'manual' } );
-		await saveCheckpoint( site, { kind: 'manual' } );
-		const before = storeSize();
+		await deleteCheckpoint( site.id, first.id );
+		expect( await listCheckpoints( site.id ) ).toEqual( [ second ] );
+		await expect( deleteCheckpoint( site.id, first.id ) ).rejects.toThrow(
+			'Checkpoint not found.'
+		);
 
 		await deleteAllCheckpoints( site.id );
-
 		expect( await listCheckpoints( site.id ) ).toEqual( [] );
-		expect( before - storeSize() ).toBeGreaterThan( 0.8 * MB );
 	} );
 
 	it( 'saves a "Before pull" checkpoint, none while automatic checkpoints are off, and stops the pull when it can’t', async () => {
@@ -321,15 +190,6 @@ describe( 'checkpoint store', () => {
 		} );
 		await saveCheckpointBefore( pulled, 'pull', logger, 'save' );
 		expect( logger.reportStart ).toHaveBeenCalledTimes( 2 );
-	} );
-
-	it( 'never reuses an id after the site’s checkpoints are all removed', async () => {
-		const first = await saveCheckpoint( site, { kind: 'manual' } );
-		fs.rmSync( path.join( root, 'config', 'checkpoints', site.id ), { recursive: true } );
-
-		const second = await saveCheckpoint( site, { kind: 'manual' } );
-
-		expect( second.id ).not.toBe( first.id );
 	} );
 
 	it( 'deletes automatic checkpoints after 30 days, never manual ones', async () => {

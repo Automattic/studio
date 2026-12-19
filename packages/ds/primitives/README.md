@@ -44,9 +44,11 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 
 When none fits, add one here rather than styling a `div` in a feature.
 
-See the [button guidelines](button/README.md) for `Button` and `IconButton`, and the [dialog guidelines](dialog/README.md) for titles, descriptions, actions, dismissal, and keyboard focus.
+See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions, dismissal, and keyboard focus.
 
 ## Button hierarchy
+
+See the [button guidelines](button/README.md) for accessible names, tooltips, sizing and loading states.
 
 - Reserve filled `accent` buttons for top-tier primary actions: create, save, send, log in, and launch. Examples include creating a site, saving a rename, sending a chat message or annotation, **Log in to WordPress.com**, and **Choose a plan and launch**.
 - Review each button by what clicking it does. Use `outline` or `neutral` for **Copy link**, **Continue** when it only advances a step, and **Done** when it only dismisses a dialog. This applies even when the button is the only action in the footer.

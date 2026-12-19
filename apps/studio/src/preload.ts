@@ -22,8 +22,7 @@ function ipcRendererSend< T extends keyof IpcHandlers >(
 
 const api: IpcApi = {
 	deleteSite: ( id, deleteFiles ) => ipcRendererInvoke( 'deleteSite', id, deleteFiles ),
-	copySite: ( sourceSiteId, newSiteId, siteName ) =>
-		ipcRendererInvoke( 'copySite', sourceSiteId, newSiteId, siteName ),
+	copySite: ( sourceSiteId ) => ipcRendererInvoke( 'copySite', sourceSiteId ),
 	createSite: ( path, config ) => ipcRendererInvoke( 'createSite', path, config ),
 	updateSite: ( updatedSite, wpVersion, port ) =>
 		ipcRendererInvoke( 'updateSite', updatedSite, wpVersion, port ),

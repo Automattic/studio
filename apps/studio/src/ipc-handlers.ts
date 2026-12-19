@@ -77,7 +77,6 @@ import {
 	isEmptyDir,
 	pathExists,
 	readLastLines,
-	recursiveCopyDirectory,
 } from '@studio/common/lib/fs-utils';
 import { generateNumberedName, generateSiteName } from '@studio/common/lib/generate-site-name';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
@@ -94,7 +93,6 @@ import {
 } from '@studio/common/lib/global-skills';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
-import { decodePassword } from '@studio/common/lib/passwords';
 import { isTracksEventName } from '@studio/common/lib/record-tracks-event';
 import {
 	ROOT_CA_CERT_PATH,
@@ -133,6 +131,7 @@ import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
 import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
 import {
+	copySite as copySiteViaCli,
 	deleteSite as deleteSiteViaCli,
 	PortConflictError,
 	SiteStartRefusedError,
@@ -198,7 +197,6 @@ import {
 	type TracksSiteCreateFlowType,
 	type TracksUiVersion,
 } from 'src/lib/tracks';
-import { updateSiteUrl } from 'src/lib/update-site-url';
 import { getLogsFilePath } from 'src/logging';
 import {
 	getMainWindow,
@@ -1097,45 +1095,19 @@ export async function deleteSite( event: IpcMainInvokeEvent, id: string, deleteF
 
 export async function copySite(
 	event: IpcMainInvokeEvent,
-	sourceSiteId: string,
-	newSiteId: string,
-	siteName: string
+	sourceSiteId: string
 ): Promise< SiteDetails > {
 	const sourceSite = await getSite( sourceSiteId );
 	if ( ! sourceSite ) {
 		throw new Error( 'Source site not found.' );
 	}
 
-	const defaultSiteDirectory = await getDefaultSiteDirectory();
-	const finalSitePath = nodePath.join( defaultSiteDirectory, sanitizeFolderName( siteName ) );
-
-	console.log( `Copying site '${ sourceSite.name }' to '${ siteName }'` );
-
-	await recursiveCopyDirectory( sourceSite.path, finalSitePath );
+	const site = await copySiteViaCli( executeCliCommand, sourceSite.path );
 
 	const sourceThumbnailPath = getSiteThumbnailPath( sourceSiteId );
-	const newThumbnailPath = getSiteThumbnailPath( newSiteId );
 	if ( fs.existsSync( sourceThumbnailPath ) ) {
-		await fs.promises.copyFile( sourceThumbnailPath, newThumbnailPath );
+		await fs.promises.copyFile( sourceThumbnailPath, getSiteThumbnailPath( site.id ) );
 	}
-
-	const site = await createSiteViaCli( {
-		path: finalSitePath,
-		name: siteName,
-		siteId: newSiteId,
-		phpVersion: sourceSite.phpVersion,
-		fileAccess: sourceSite.fileAccess,
-		adminUsername: sourceSite.adminUsername,
-		adminPassword: sourceSite.adminPassword
-			? decodePassword( sourceSite.adminPassword )
-			: undefined,
-		adminEmail: sourceSite.adminEmail,
-		noStart: true,
-		flowType: 'duplicate',
-	} );
-
-	// The copy keeps the source site's siteurl, so point it at the new port
-	await updateSiteUrl( site, `http://localhost:${ site.port }` );
 
 	return site;
 }

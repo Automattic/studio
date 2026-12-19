@@ -48,10 +48,10 @@ The group draws one border around the field and its addons. Clicking an addon th
 </InputGroup>
 ```
 
-A search field can use `aria-label` when it has no visible `FieldLabel`. Other grouped fields still use a visible `FieldLabel` whose `htmlFor` points at `InputGroupInput` or `InputGroupTextarea`. Follow the [input labeling rules](../input/README.md#labeling).
+A search field can use `aria-label` when it has no visible `FieldLabel`. Other grouped fields still use a visible `FieldLabel` whose `htmlFor` points at `InputGroupInput` or `InputGroupTextarea`. Follow the [input labeling rules](../input/README.md#labeling) and the [field guidelines](../field/README.md).
 
 ## Focus and invalid state
 
 - Keyboard focus on the field draws one ring around the whole group. Buttons inside the group show their own focus ring.
 - Set `aria-invalid` on `InputGroupInput` or `InputGroupTextarea`. The group border and the focused ring both use the destructive color.
-- Wire `aria-describedby` to `FieldDescription` and `FieldError` the same way as a plain input. Put the error below the group, inside the same `Field`.
+- Wire `aria-describedby` to `FieldDescription` or `FieldError` the same way as a plain input. Put the error below the group, inside the same `Field`, and show it only once.

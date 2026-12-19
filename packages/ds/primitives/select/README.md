@@ -40,6 +40,8 @@ Pass `items` on `Select` when `SelectValue` needs those labels, including for a 
 
 ## Labeling
 
+Follow the [field guidelines](../field/README.md) for labels, descriptions, `aria-invalid`, and error copy.
+
 - Pair the select with a visible `FieldLabel`. Point `htmlFor` at the `SelectTrigger` `id`.
 - Settings rows that show the name beside the control use `FieldTitle` and give `SelectTrigger` an `aria-label` that matches that visible name.
 - Use `aria-label` on `SelectTrigger` only when a visible label is genuinely absent.
@@ -47,9 +49,9 @@ Pass `items` on `Select` when `SelectValue` needs those labels, including for a 
 
 ## Invalid state
 
-- Set `aria-invalid` on `SelectTrigger` when the value fails validation.
-- Put `FieldError` directly below the select inside the same `Field` and connect it with `aria-describedby` on the trigger. Include the `FieldDescription` id when help text is also present.
-- Keep the current selection after a failed save.
+- Set `aria-invalid` on `SelectTrigger` while the error is showing.
+- Put `FieldError` directly below the select inside the same `Field`, or replace `FieldDescription` help with its `error` prop. Show the error only once, and point the trigger’s `aria-describedby` at the element that holds it.
+- Keep the current selection after a failed save. Clear the error when the person chooses a valid value.
 
 ## Placeholder and empty options
 

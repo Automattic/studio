@@ -26,6 +26,8 @@ Use `Input` for a single-line value the person types or pastes, such as a site n
 
 ## Labeling
 
+Follow the [field guidelines](../field/README.md) for labels, descriptions, `aria-invalid`, and error copy.
+
 - Pair every input with a visible `FieldLabel`. Point `htmlFor` at the input’s `id` so clicking the label focuses the field.
 - Use `aria-label` only when a visible label is genuinely absent, such as a search field whose surrounding chrome already names the task, or a one-field dialog whose title already identifies the input. See the [dialog guidelines](../dialog/README.md).
 - Keep `placeholder` for a short example of the expected value, such as `https://example.com`. Put the field name in the label and any required instruction in `FieldDescription` or `FieldError`.
@@ -40,19 +42,18 @@ Use `Input` for a single-line value the person types or pastes, such as a site n
 		placeholder="https://example.com"
 		value={ value }
 		aria-invalid={ error ? true : undefined }
-		aria-describedby={ error ? `${ descriptionId } ${ errorId }` : descriptionId }
-		onChange={ ( event ) => setValue( event.target.value ) }
+		aria-describedby={ error ? errorId : undefined }
+		onChange={ ( event ) => {
+			setValue( event.target.value );
+			setError( '' );
+		} }
 	/>
-	<FieldDescription id={ descriptionId }>
-		Enter a website URL that starts with http:// or https://.
-	</FieldDescription>
 	{ error ? <FieldError id={ errorId }>{ error }</FieldError> : null }
 </Field>
 ```
 
 ## Invalid state
 
-- Set `aria-invalid` when the value fails validation. Leave it unset while the field is valid.
-- Put `FieldError` directly below the input inside the same `Field`. Give the error an `id` and point the input’s `aria-describedby` at that `id`. Include the `FieldDescription` id in `aria-describedby` when help text is also present.
-- `FieldDescription` can show the error in place of help text with its `error` prop. Point `aria-describedby` at that description’s `id` in that case.
-- Keep the person’s input after a failed save. Focus the first invalid field when that helps recovery.
+- Set `aria-invalid` on the input while the error is showing. The border and keyboard focus ring use the destructive color.
+- Put `FieldError` directly below the input inside the same `Field`, or replace `FieldDescription` help with its `error` prop. Show the error only once, and point `aria-describedby` at the element that holds it.
+- Keep the person’s input after a failed save. Clear the error when they edit the field.

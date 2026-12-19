@@ -97,7 +97,7 @@ Prefer targeted runs: `npm run eval -- --filter-pattern "<case>"`. The full suit
 **Menus and dropdowns**: Follow the [menu guidelines](packages/ds/primitives/menu/README.md) when adding or changing a dropdown. Apply the [shared control feedback rules](packages/ds/primitives/README.md#control-feedback) to buttons, triggers, and menu rows.
 **Composer commands**: Before adding or changing a command tray row, follow the [composer command tray guidelines](apps/ui/src/features/composer/README.md).
 **Copy actions**: Before adding a clipboard button or menu item, follow the [copy action guidelines](apps/ui/src/features/clipboard/README.md).
-**Notifications**: Before adding or changing a toast or persistent notification, follow the [notification pattern](apps/ui/src/features/notifications/README.md).
+**Notifications**: Before adding or changing a toast or persistent notification, follow the [notification pattern](apps/ui/src/features/notifications/README.md). For inline field errors, follow the [field guidelines](packages/ds/primitives/field/README.md). For alerts and notices, follow the [alert guidelines](packages/ds/primitives/alert/README.md).
 **Dialogs**: Before adding or changing a dialog, follow the [dialog guidelines](packages/ds/primitives/dialog/README.md).
 **Icons**: `lucide-react`, or a custom glyph from `@studio/ds/icons`. A new generic glyph goes in `packages/ds/icons` as its own file (see its README), not as inline `<svg>`/`<path>` in feature code.
 **IPC Handlers** (`apps/studio/src/ipc-handlers.ts`): every export is registered as a handler under its name, as `handlerName(event, ...args)` | Fire-and-forget handlers (called with `ipcRenderer.send`) are listed in `IPC_VOID_HANDLERS` in `apps/studio/src/constants.ts`

@@ -5,7 +5,10 @@ import { readSite } from './site-path';
 import type { SiteDetails } from '@studio/common/lib/cli-events';
 
 // Studio's own per-site settings, kept on the site's record in the config file.
-export type SiteMetadata = Pick< SiteDetails, 'sortOrder' | 'autoStart' | 'hideFrontendAdminBar' >;
+export type SiteMetadata = Pick<
+	SiteDetails,
+	'sortOrder' | 'autoStart' | 'hideFrontendAdminBar' | 'checkpointsEnabled'
+>;
 
 /** Merge each patch into its site's settings. */
 export async function updateSiteMetadata(
@@ -31,4 +34,15 @@ export async function setSiteFrontendAdminBar(
 		throw new Error( 'Site not found.' );
 	}
 	await updateSiteMetadata( { [ siteId ]: { hideFrontendAdminBar: value ?? undefined } } );
+}
+
+export async function setSiteCheckpointsEnabled(
+	siteId: string,
+	enabled: boolean
+): Promise< void > {
+	const value = z.boolean().parse( enabled );
+	if ( ! ( await readSite( siteId ) ) ) {
+		throw new Error( 'Site not found.' );
+	}
+	await updateSiteMetadata( { [ siteId ]: { checkpointsEnabled: value ? undefined : false } } );
 }

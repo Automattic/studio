@@ -111,12 +111,16 @@ export function assertCheckpointsSupported( site: Pick< ConfigSite, 'path' > ): 
 }
 
 /**
- * Whether Studio saves checkpoints of the site before a prompt, a pull or an import: the app's
- * setting, which is on by default. Never for a MySQL site.
+ * Whether Studio saves checkpoints of the site before a prompt, a pull or an import: on unless the
+ * user switched them off for every site or for this one. Never for a MySQL site.
  */
 export async function hasAutomaticCheckpoints( site: ConfigSite ): Promise< boolean > {
 	const { preferences } = await readConfig();
-	return ( preferences.checkpointsEnabled ?? true ) && needsSqliteSetup( site.path );
+	return (
+		( preferences.checkpointsEnabled ?? true ) &&
+		site.checkpointsEnabled !== false &&
+		needsSqliteSetup( site.path )
+	);
 }
 
 /** The error for a checkpoint id the site doesn't have. */

@@ -372,6 +372,10 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setSiteFrontendAdminBar( siteId, hidden );
 		},
 
+		async setSiteCheckpointsEnabled( siteId, enabled ) {
+			await ipcApi.setSiteCheckpointsEnabled( siteId, enabled );
+		},
+
 		async getCheckpoints( siteId ) {
 			return unwrapIpcError( ipcApi.getCheckpoints( siteId ) ) as Promise< Checkpoint[] >;
 		},

@@ -84,6 +84,17 @@ time.divider:first-child {
 	margin-block-start: 0;
 }
 
+.checkpointStatus {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	align-items: baseline;
+	padding-inline: var( --space-message-inline );
+	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+}
+
 .marker a {
 	text-decoration: underline;
 	text-decoration-color: color-mix( in oklab, currentColor 30%, transparent );

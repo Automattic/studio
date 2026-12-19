@@ -8,6 +8,7 @@ import { updateConfig } from '@studio/common/lib/config/store';
 import {
 	deleteAllCheckpoints,
 	deleteCheckpoint,
+	hasAutomaticCheckpoints,
 	listCheckpoints,
 	restoreCheckpoint,
 	saveCheckpoint,
@@ -190,6 +191,14 @@ describe( 'checkpoint store', () => {
 		} );
 		await saveCheckpointBefore( pulled, 'pull', logger, 'save' );
 		expect( logger.reportStart ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it( 'skips automatic checkpoints for a site they are off for', async () => {
+		const configSite = { ...site, name: 'Site', port: 8881, phpVersion: '8.3' };
+		expect( await hasAutomaticCheckpoints( configSite ) ).toBe( true );
+		expect( await hasAutomaticCheckpoints( { ...configSite, checkpointsEnabled: false } ) ).toBe(
+			false
+		);
 	} );
 
 	it( 'deletes automatic checkpoints after 30 days, never manual ones', async () => {

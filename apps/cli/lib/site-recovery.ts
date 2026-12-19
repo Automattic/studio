@@ -13,7 +13,7 @@ const RECOVERY_CHILD_PATH = path.resolve( import.meta.dirname, 'php-error-recove
 const DESKTOP_RECOVERY_STOP_TIMEOUT_MS = 5000;
 const PORT_POLL_INTERVAL_MS = 50;
 
-export function getRecoveryProcessName( siteId: string ): string {
+function getRecoveryProcessName( siteId: string ): string {
 	return `${ RECOVERY_PROCESS_PREFIX }${ siteId }`;
 }
 
@@ -113,7 +113,7 @@ export async function startCliRecovery( site: ConfigSite, errorMessage: string )
 	}
 }
 
-export async function stopCliRecovery( siteId: string ): Promise< void > {
+async function stopCliRecovery( siteId: string ): Promise< void > {
 	if ( await isCliRecoveryRunning( siteId ) ) {
 		await stopProcess( getRecoveryProcessName( siteId ) );
 	}

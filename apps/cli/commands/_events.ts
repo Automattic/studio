@@ -35,6 +35,7 @@ import {
 import { getSiteDetails } from 'cli/lib/site-details';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { SocketServer } from 'cli/lib/socket';
+import { RECOVERY_PROCESS_PREFIX } from 'cli/lib/site-recovery';
 import { SITE_PROCESS_PREFIX } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -230,10 +231,10 @@ export async function runCommand( listener: EventsListener = 'desktop' ): Promis
 	} );
 
 	bus.on( 'process-event', ( event ) => {
-		if ( ! event.process.name.startsWith( 'studio-recovery-' ) ) {
+		if ( ! event.process.name.startsWith( RECOVERY_PROCESS_PREFIX ) ) {
 			return;
 		}
-		const siteId = event.process.name.replace( 'studio-recovery-', '' );
+		const siteId = event.process.name.replace( RECOVERY_PROCESS_PREFIX, '' );
 		void emitSiteEvent( SITE_EVENTS.UPDATED, siteId );
 	} );
 

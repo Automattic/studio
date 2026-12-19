@@ -24,7 +24,7 @@ export function useFileAccessNotice( site: SiteDetails | undefined ) {
 		};
 		toast.info( __( 'This site can run faster with All files access' ), {
 			id,
-			description: __( 'All files lets PHP read files outside the site folder.' ),
+			description: __( 'All files lets PHP access any file on your system.' ),
 			durationMs: 0,
 			action: { label: __( 'Switch to All files' ), onClick: () => save( 'all-files' ) },
 			onDismiss: () => void save( 'site-directory' )?.catch( () => undefined ),

@@ -14,7 +14,7 @@ it.each( [
 		const connector = createFakeConnector( {
 			sites: [
 				makeSite( { id: 'configured', name: 'Configured site', fileAccess: 'site-directory' } ),
-				makeSite( { id: 'legacy', name: 'Legacy site' } ),
+				makeSite( { id: 'legacy', name: 'Legacy site', fileAccess: undefined } ),
 			],
 		} );
 		const { history, user } = renderApp( { connector, path: '/sites/configured' } );
@@ -24,6 +24,9 @@ it.each( [
 		// Leaving the site clears the notice without saving a choice.
 		await act( async () => history.push( '/sites/legacy' ) );
 		expect( await screen.findByText( title ) ).toBeVisible();
+		expect(
+			screen.getByText( 'All files lets PHP access any file on your system.' )
+		).toBeVisible();
 		await act( async () => history.push( '/sites/configured' ) );
 		await waitFor( () => expect( screen.queryByText( title ) ).not.toBeInTheDocument() );
 		await act( async () => history.push( '/sites/legacy' ) );

@@ -77,7 +77,7 @@ describe( 'Conversation usage and model picker', () => {
 			await screen.findByRole( 'menu', { name: 'Other models' } );
 			if ( provider === 'wpcom' ) {
 				expect( await screen.findByRole( 'menuitemradio', { name: /Fast/ } ) ).toBeChecked();
-				for ( const name of [ /^Balanced/, /^Strong/ ] ) {
+				for ( const name of [ 'Balanced', 'Strong' ] ) {
 					const row = screen.getByRole( 'menuitemradio', { name } );
 					expect( row ).toHaveAccessibleDescription( 'Needs credits' );
 					expect( row ).toHaveTextContent( 'Needs credits' );

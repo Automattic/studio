@@ -255,8 +255,8 @@
 	min-inline-size: 0;
 }
 
-.searchableModelMenu:has( [data-locked] ) {
-	inline-size: min( 16rem, var( --available-width ) );
+.searchableModelMenu[data-has-locked-models] {
+	inline-size: min( 19.5rem, var( --available-width ) );
 }
 
 .modelResults {

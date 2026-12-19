@@ -251,7 +251,9 @@ export function ModelPicker( {
 						<span className={ styles.modelLabel }>{ item.label }</span>
 						{ item.locked && (
 							<>
-								<span className={ styles.lockedReason }>{ __( 'Needs credits' ) }</span>
+								<span className={ styles.lockedReason } aria-hidden="true">
+									{ __( 'Needs credits' ) }
+								</span>
 								<TriangleAlertIcon data-icon="inline-end" className={ styles.lockedIcon } />
 							</>
 						) }
@@ -400,6 +402,7 @@ export function ModelPicker( {
 					alignOffset={ -3 }
 					aria-label={ __( 'Other models' ) }
 					className={ showSearch ? styles.searchableModelMenu : undefined }
+					data-has-locked-models={ otherModels.some( ( item ) => item.locked ) || undefined }
 				>
 					{ otherModels.length > 0 && (
 						<>

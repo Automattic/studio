@@ -42,6 +42,7 @@ function WholeRowList( {
 						</button>
 					) : null }
 					<button type="button">{ item.label }</button>
+					<span tabIndex={ -1 }>{ item.label } details</span>
 					<span data-reorder-exclude="">
 						<button type="button">Actions for { item.label }</button>
 					</span>
@@ -132,6 +133,42 @@ describe( 'ReorderableList keyboard reordering', () => {
 		expect( onReorder ).not.toHaveBeenCalled();
 		expect( order() ).toEqual( [ 'a', 'b', 'c' ] );
 	} );
+
+	it( 'leaves arrows on a programmatically focused child alone', () => {
+		const onReorder = vi.fn();
+		render( <WholeRowList onReorder={ onReorder } /> );
+		const details = screen.getByText( 'Bravo details' );
+		details.focus();
+		expect( fireEvent.keyDown( details, { key: 'ArrowUp' } ) ).toBe( true );
+		expect( onReorder ).not.toHaveBeenCalled();
+	} );
+
+	it( 'does not pull focus back after the user moves on', async () => {
+		render( <WholeRowList /> );
+		const bravo = screen.getByRole( 'button', { name: 'Bravo' } );
+		bravo.focus();
+		fireEvent.keyDown( bravo, { key: 'ArrowDown' } );
+		const alpha = screen.getByRole( 'button', { name: 'Alpha' } );
+		alpha.focus();
+		await new Promise( requestAnimationFrame );
+		expect( alpha ).toHaveFocus();
+	} );
+
+	it.each( [ true, false ] )(
+		'leaves modified and composing arrows alone (handle %s)',
+		( withHandle ) => {
+			const onReorder = vi.fn();
+			render( <WholeRowList withHandle={ withHandle } onReorder={ onReorder } /> );
+			const button = screen.getByRole( 'button', { name: withHandle ? 'Reorder Bravo' : 'Bravo' } );
+			button.focus();
+			for ( const modifier of [ 'shiftKey', 'altKey', 'ctrlKey', 'metaKey', 'isComposing' ] ) {
+				expect( fireEvent.keyDown( button, { key: 'ArrowDown', [ modifier ]: true } ) ).toBe(
+					true
+				);
+			}
+			expect( onReorder ).not.toHaveBeenCalled();
+		}
+	);
 
 	it( 'still requires the handle when a handle selector is set', async () => {
 		const user = userEvent.setup();

@@ -173,6 +173,7 @@ describe( 'sidebar site list', () => {
 	it( 'reorders sidebar sites from the focused row with the keyboard', async () => {
 		const { user, connector } = await setup();
 		const first = await siteButton( 'My site' );
+		expect( first ).toHaveAttribute( 'aria-keyshortcuts', 'ArrowUp ArrowDown' );
 		first.focus();
 		await user.keyboard( '{ArrowDown}' );
 		await waitFor( () =>

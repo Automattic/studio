@@ -1025,6 +1025,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					updateButton={ updateButton }
 					onPull={ showPreviewPull ? () => openPreviewPull() : undefined }
 					onUpdate={ updatePreview }
+					onCancel={ preview.canCancel ? () => void preview.cancelPreview() : undefined }
 				/>
 			);
 		}

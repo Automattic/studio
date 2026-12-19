@@ -1716,6 +1716,41 @@ it( 'keeps the preview update action and acknowledges the changes dot', async ()
 	expect( share.querySelector( '[data-pulse]' ) ).not.toBeInTheDocument();
 } );
 
+it( 'cancels an in-progress preview update from the publish panel', async () => {
+	let finish!: () => void;
+	const connector = setup( {
+		getPreviewStatus: async () => ( {
+			localSiteId: null,
+			localChanged: true,
+			previewChanged: false,
+		} ),
+		publishPreviewSite: async () => {
+			await new Promise< void >( ( resolve ) => {
+				finish = resolve;
+			} );
+			return { url: 'https://inline.example.com' };
+		},
+	} );
+	connector.getSnapshots.mockResolvedValue( [
+		{
+			atomicSiteId: 123,
+			localSiteId: connector.state.sites[ 0 ].id,
+			userId: TEST_USER.id,
+			date: Date.now(),
+			url: 'inline.example.com',
+		},
+	] );
+	const actions = userEvent.setup();
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	await actions.click( await screen.findByRole( 'button', { name: 'Update' } ) );
+	expect( await screen.findByRole( 'button', { name: 'Updating…' } ) ).toBeVisible();
+	await actions.click( await screen.findByRole( 'button', { name: 'Cancel' } ) );
+	await waitFor( () =>
+		expect( connector.cancelSync ).toHaveBeenCalledWith( connector.state.sites[ 0 ].id, 'preview' )
+	);
+	await act( async () => finish() );
+} );
+
 it( 'refreshes the primary address and launch state after checkout without publishing', async () => {
 	const remote = {
 		id: 42,

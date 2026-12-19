@@ -517,14 +517,17 @@ export function createIpcConnector(): Connector {
 			liveSite
 		): Promise< { url: string } > {
 			const siteFolder = await resolveSiteFolder( siteId );
-			return ( await ipcApi.publishPreviewSite(
+			const result = ( await ipcApi.publishPreviewSite(
+				siteId,
 				siteFolder,
 				existingHostname,
 				name,
 				liveSite
-			) ) as {
-				url: string;
-			};
+			) ) as { url: string; cancelled?: boolean };
+			if ( result?.cancelled ) {
+				throw new SyncCancelledError();
+			}
+			return { url: result.url };
 		},
 
 		async deleteSnapshot( hostname ): Promise< void > {

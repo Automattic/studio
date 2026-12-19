@@ -1,4 +1,5 @@
 import { isSnapshotExpired } from '@studio/common/lib/snapshots';
+import { canCancelSyncActivity, PREVIEW_SYNC_ID } from '@studio/common/lib/sync/cancel';
 import { useOffline } from '@studio/ds/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
@@ -147,6 +148,15 @@ export function usePublishPreview(
 			queryKey: previewStatusQuery( connector, snapshot ).queryKey,
 		} );
 	};
+	const canCancel =
+		publishing &&
+		( activity?.kind !== 'pending' ||
+			activity.direction !== 'preview' ||
+			canCancelSyncActivity( activity ) );
+	const cancelPreview = async () => {
+		if ( ! canCancel ) return;
+		await connector.cancelSync( site.id, PREVIEW_SYNC_ID );
+	};
 	const updatePreview = async ( snapshot = selectedPreview ) => {
 		if ( ! canUpdate || preparingRef.current || ! snapshot ) return;
 		preparingRef.current = true;
@@ -219,6 +229,8 @@ export function usePublishPreview(
 		canPublishLive: !! user.data && ! offline && ! busy && ! updating,
 		status,
 		updatePreview,
+		cancelPreview,
+		canCancel,
 		updating,
 		pending: preparing || publishing,
 		loading: waiting,

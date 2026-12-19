@@ -22,7 +22,7 @@ import {
 	saveSnapshotToConfig,
 	updateSnapshotInConfig,
 } from 'cli/lib/snapshots';
-import { reportSyncActivity } from 'cli/lib/sync-activity';
+import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyPreviewFailure } from 'cli/lib/utils';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
@@ -62,12 +62,14 @@ export async function runCommand(
 	host: string,
 	overwrite: boolean,
 	logger: Logger< LoggerAction > = new Logger< LoggerAction >(),
-	liveSiteSelection?: string
+	liveSiteSelection?: string,
+	signal?: AbortSignal
 ): Promise< Snapshot > {
 	const archivePath = path.join(
 		os.tmpdir(),
 		`${ path.basename( siteFolder ) }-${ Date.now() }.zip`
 	);
+	const forgetArchive = onCancel( () => cleanup( archivePath ) );
 	const startedAt = Date.now();
 	let siteId: string | undefined;
 	let preview: Snapshot | undefined;
@@ -92,9 +94,11 @@ export async function runCommand(
 				direction: 'preview',
 				message,
 				progress,
+				action,
 				hostname: snapshotToUpdate.url,
 			} );
 		};
+		signal?.throwIfAborted();
 		reportStep( LoggerAction.VALIDATE, __( 'Validating…' ), 0 );
 
 		if ( isSnapshotExpired( snapshotToUpdate ) ) {
@@ -119,6 +123,7 @@ export async function runCommand(
 			logger,
 			reportStep,
 			onArchiveBytes: ( bytes ) => ( archiveBytes = bytes ),
+			signal,
 		} );
 		// A preview that moved to WordPress.com is a new site there.
 		blogId = Number( built.id );
@@ -177,6 +182,7 @@ export async function runCommand(
 			? error
 			: new LoggerError( __( 'Failed to update preview site' ), error );
 	} finally {
+		forgetArchive();
 		void cleanup( archivePath );
 	}
 }
@@ -229,10 +235,21 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 		handler: async ( argv ) => {
 			const normalizedHost = normalizeHostname( argv.host );
 			const logger = new Logger< LoggerAction >();
+			const abort = new AbortController();
+			const stopListeningForCancel = exitOnCancel( abort );
 			try {
-				await runCommand( argv.path, normalizedHost, argv.overwrite, logger, argv.liveSite );
+				await runCommand(
+					argv.path,
+					normalizedHost,
+					argv.overwrite,
+					logger,
+					argv.liveSite,
+					abort.signal
+				);
 			} catch ( error ) {
 				logger.reportError( error as LoggerError );
+			} finally {
+				stopListeningForCancel();
 			}
 		},
 	} );

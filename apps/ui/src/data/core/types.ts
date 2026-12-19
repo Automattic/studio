@@ -517,9 +517,9 @@ export interface Connector {
 	): Promise< void >;
 	// Every push, pull and preview, whoever started it, as published by the CLI.
 	onSyncActivity( listener: ( event: SyncEvent ) => void ): () => void;
-	// Stops an in-flight push or pull, rejecting the operation with a cancelled
+	// Stops an in-flight push, pull or preview, rejecting the operation with a cancelled
 	// error. A no-op once the operation is past the point where stopping is safe
-	// (`canCancelPush` / `canCancelPull`), and when nothing is running.
+	// (`canCancelPush` / `canCancelPull` / `canCancelPreview`), and when nothing is running.
 	cancelSync( siteId: string, remoteSiteId: string | number ): Promise< void >;
 	// For a selective pull: the remote site's latest backup, or `null` when it has none, and
 	// the raw entries of one of its folders, which the UI validates and maps to tree nodes.

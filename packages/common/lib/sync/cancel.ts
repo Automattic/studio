@@ -1,4 +1,8 @@
-import { PullCommandLoggerAction, SyncCommandLoggerAction } from '@studio/common/logger-actions';
+import {
+	PreviewCommandLoggerAction,
+	PullCommandLoggerAction,
+	SyncCommandLoggerAction,
+} from '@studio/common/logger-actions';
 import type { SyncActivity } from '@studio/common/lib/sync/activity';
 import type { PushPhase } from '@studio/common/types/sync';
 
@@ -86,6 +90,27 @@ export function canCancelPull( action: string | undefined ): boolean {
 	return action === undefined || CANCELLABLE_PULL_ACTIONS.includes( action );
 }
 
+// The preview is still being built on WordPress.com until Studio saves it locally. Stopping then
+// leaves the last published preview in place, so those steps stay cancellable.
+const CANCELLABLE_PREVIEW_ACTIONS: string[] = [
+	PreviewCommandLoggerAction.VALIDATE,
+	PreviewCommandLoggerAction.ARCHIVE,
+	PreviewCommandLoggerAction.UPLOAD,
+	PreviewCommandLoggerAction.READY,
+];
+
+/**
+ * A preview create or update can be stopped until Studio starts saving the
+ * finished preview. After that the local record is being written.
+ */
+export function canCancelPreview( action: string | undefined ): boolean {
+	return action === undefined || CANCELLABLE_PREVIEW_ACTIONS.includes( action );
+}
+
+// One preview create or update runs per local site, so cancel uses this key in
+// place of a remote site id.
+export const PREVIEW_SYNC_ID = 'preview';
+
 /**
  * Whether stopping the CLI now cancels this sync. A push or pull past the
  * point where stopping is safe keeps running instead.
@@ -96,6 +121,9 @@ export function canCancelSyncActivity( activity: SyncActivity | null | undefined
 	}
 	if ( activity.direction === 'push' ) {
 		return canCancelPush( activity.phase );
+	}
+	if ( activity.direction === 'preview' ) {
+		return canCancelPreview( activity.action );
 	}
 	return activity.direction === 'pull' && canCancelPull( activity.action );
 }

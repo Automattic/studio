@@ -4,11 +4,12 @@ import {
 	fetchSnapshots as fetchSnapshotsFromCli,
 	getPreviewStatus as getPreviewStatusFromCli,
 	deletePreviewSite as deletePreviewSiteViaCli,
-	publishPreviewSite as publishPreviewSiteViaCli,
 	renamePreviewSite as renamePreviewSiteViaCli,
 } from '@studio/common/sites/snapshots';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
+import { syncRunner } from 'src/modules/sync/lib/ipc-handlers';
 import type { Snapshot } from '@studio/common/types/snapshot';
+import type { SyncResult } from '@studio/common/sites/sync';
 
 export async function fetchSnapshots(): Promise< Snapshot[] > {
 	return fetchSnapshotsFromCli( executeCliCommand );
@@ -18,12 +19,13 @@ export async function fetchSnapshots(): Promise< Snapshot[] > {
 // as sync activity.
 export async function publishPreviewSite(
 	_event: IpcMainInvokeEvent,
+	siteId: string,
 	siteFolder: string,
 	hostname?: string,
 	name?: string,
 	liveSite?: string
-): Promise< { url: string } > {
-	return publishPreviewSiteViaCli( executeCliCommand, siteFolder, hostname, name, liveSite );
+): Promise< { url: string } | SyncResult > {
+	return syncRunner.preview( siteId, siteFolder, hostname, name, liveSite );
 }
 
 export async function deletePreviewSite( _event: IpcMainInvokeEvent, hostname: string ) {

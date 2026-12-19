@@ -135,7 +135,8 @@ describe( 'Preview Update Command', () => {
 			mockArchivePath,
 			{ siteId: mockAtomicSiteId },
 			{ originId: mockSnapshot.localSiteId, liveSiteId: undefined },
-			expect.any( Function )
+			expect.any( Function ),
+			undefined
 		);
 		expect( updateSnapshotInConfig ).toHaveBeenCalledWith( mockFolder, mockPreview, 'version-1' );
 		expect( mockReportSuccess ).toHaveBeenCalledWith(
@@ -169,7 +170,8 @@ describe( 'Preview Update Command', () => {
 			mockArchivePath,
 			{ name: mockSnapshot.name },
 			{ originId: mockSnapshot.localSiteId, liveSiteId: undefined },
-			expect.any( Function )
+			expect.any( Function ),
+			undefined
 		);
 		expect( updateSnapshotInConfig ).not.toHaveBeenCalled();
 		expect( saveSnapshotToConfig ).toHaveBeenCalledWith(

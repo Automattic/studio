@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-process';
 import { snapshotSchema, type Snapshot } from '@studio/common/types/snapshot';
+import { previewSite } from './sync';
 
 /**
  * Preview-site (snapshot) operations, delegated to the Studio CLI.
@@ -19,20 +20,10 @@ export async function publishPreviewSite(
 	siteFolder: string,
 	hostname?: string,
 	name?: string,
-	liveSite?: string
+	liveSite?: string,
+	signal?: AbortSignal
 ): Promise< { url: string } > {
-	const { url } = await runCliCommand(
-		executeCliCommand,
-		[
-			...( hostname
-				? [ 'preview', 'update', '--path', siteFolder, hostname ]
-				: [ 'preview', 'create', '--path', siteFolder, ...( name ? [ '--name', name ] : [] ) ] ),
-			...( liveSite !== undefined ? [ '--live-site', liveSite ] : [] ),
-		],
-		previewResultSchema,
-		{ logPrefix: 'preview' }
-	);
-	return { url };
+	return previewSite( executeCliCommand, siteFolder, hostname, name, liveSite, signal );
 }
 
 export async function deletePreviewSite(

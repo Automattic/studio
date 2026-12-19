@@ -193,6 +193,125 @@ describe( 'previews', () => {
 		} );
 	} );
 
+	it( 'fails before rebuilding when the current import cannot be read', async () => {
+		attachments( '679' );
+		get.mockRejectedValue( new Error( 'imports unavailable' ) );
+
+		await expect(
+			wpcomSites.push(
+				config,
+				{ id: siteId, name: '' },
+				content,
+				{ preview: { originId: 'local-site' } },
+				vi.fn()
+			)
+		).rejects.toThrow( 'Failed to update preview site' );
+		expect( post ).not.toHaveBeenCalled();
+	} );
+
+	it( 'says WordPress.com never started a new import when a rebuild times out unchanged', async () => {
+		attachments( '679' );
+		get.mockResolvedValue( { importId: 'old', importStatus: 'importSuccess' } );
+		const errorLog = vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		const update = wpcomSites.push(
+			config,
+			{ id: siteId, name: '' },
+			content,
+			{ preview: { originId: 'local-site' } },
+			vi.fn()
+		);
+		const assertion = expect( update ).rejects.toThrow(
+			'The preview site did not become ready within the timeout. WordPress.com never started a new import (previous import old).'
+		);
+		await vi.advanceTimersByTimeAsync( 31 * 60 * 1000 );
+		await assertion;
+		expect( errorLog ).toHaveBeenCalledWith(
+			'The preview site did not become ready within the timeout. WordPress.com never started a new import (previous import old).'
+		);
+		errorLog.mockRestore();
+	} );
+
+	it( 'says which import stalled when a rebuild starts and then times out', async () => {
+		attachments( '679' );
+		let reads = 0;
+		get.mockImplementation( () => {
+			reads += 1;
+			return Promise.resolve(
+				reads === 1
+					? { importId: 'old', importStatus: 'importSuccess' }
+					: { importId: 'new', importStatus: 'importPending' }
+			);
+		} );
+		const errorLog = vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		const update = wpcomSites.push(
+			config,
+			{ id: siteId, name: '' },
+			content,
+			{ preview: { originId: 'local-site' } },
+			vi.fn()
+		);
+		const assertion = expect( update ).rejects.toThrow(
+			'The preview site did not become ready within the timeout. Import new stalled with status importPending (previous import old).'
+		);
+		await vi.advanceTimersByTimeAsync( 31 * 60 * 1000 );
+		await assertion;
+		expect( errorLog ).toHaveBeenCalledWith(
+			'The preview site did not become ready within the timeout. Import new stalled with status importPending (previous import old).'
+		);
+		errorLog.mockRestore();
+	} );
+
+	it( 'stops a preview rebuild when the upload is cancelled', async () => {
+		const abort = vi.fn();
+		let rejectUpload: ( error: Error ) => void = () => undefined;
+		vi.mocked( createTusUpload ).mockReturnValue( {
+			promise: new Promise( ( _resolve, reject ) => {
+				rejectUpload = reject;
+			} ),
+			abort: () => {
+				abort();
+				rejectUpload( new Error( 'aborted' ) );
+			},
+		} );
+		const controller = new AbortController();
+		const update = wpcomSites.push(
+			config,
+			{ id: siteId, name: '' },
+			content,
+			{ preview: { originId: 'local-site' } },
+			vi.fn(),
+			controller.signal
+		);
+
+		controller.abort();
+		await expect( update ).rejects.toThrow();
+		expect( abort ).toHaveBeenCalled();
+		expect( post ).not.toHaveBeenCalled();
+	} );
+
+	it( 'stops waiting for a rebuild when the update is cancelled', async () => {
+		attachments( '679' );
+		get.mockResolvedValue( { importId: 'old', importStatus: 'importSuccess' } );
+		const controller = new AbortController();
+		const update = wpcomSites.push(
+			config,
+			{ id: siteId, name: '' },
+			content,
+			{ preview: { originId: 'local-site' } },
+			vi.fn(),
+			controller.signal
+		);
+
+		await vi.advanceTimersByTimeAsync( 1000 );
+		controller.abort();
+		await expect( update ).rejects.toThrow();
+		expect( post ).toHaveBeenCalledWith(
+			expect.objectContaining( { path: `/sites/${ siteId }/wow-funnel/update` } )
+		);
+	} );
+
 	it( 'does not take the error of the build a rebuild replaces for its own', async () => {
 		attachments( '679' );
 		const failed = {

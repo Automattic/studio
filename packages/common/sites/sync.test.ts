@@ -3,9 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { killChild } from '@studio/common/lib/cli-process';
 import {
 	CANCEL_SYNC_MESSAGE,
+	canCancelPreview,
 	canCancelPull,
 	canCancelPush,
 	isSyncCancelledError,
+	PREVIEW_SYNC_ID,
 } from '@studio/common/lib/sync/cancel';
 import { createSyncRunner, pullSite, pushSite } from './sync';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
@@ -163,6 +165,15 @@ describe( 'cancellable phases', () => {
 		expect( canCancelPull( 'startSite' ) ).toBe( false );
 	} );
 
+	it( 'allows stopping a preview until Studio starts saving it', () => {
+		expect( canCancelPreview( undefined ) ).toBe( true );
+		expect( canCancelPreview( 'validate' ) ).toBe( true );
+		expect( canCancelPreview( 'archive' ) ).toBe( true );
+		expect( canCancelPreview( 'upload' ) ).toBe( true );
+		expect( canCancelPreview( 'ready' ) ).toBe( true );
+		expect( canCancelPreview( 'appdata' ) ).toBe( false );
+	} );
+
 	it( 'recognises a cancelled sync through IPC and HTTP error wrapping', () => {
 		expect( isSyncCancelledError( new Error( 'STUDIO_SYNC_CANCELLED' ) ) ).toBe( true );
 		expect(
@@ -205,5 +216,20 @@ describe( 'createSyncRunner', () => {
 
 		await expect( pushing ).resolves.toEqual( { cancelled: false } );
 		await expect( pulling ).resolves.toEqual( { cancelled: true } );
+	} );
+
+	it( 'cancels an in-progress preview update', async () => {
+		const { emitter, child, execute } = fakeCli();
+		Object.assign( child, { connected: true, send: vi.fn() } );
+		const runner = createSyncRunner( execute );
+		const updating = runner.preview( 'site-1', '/sites/local', 'preview.example.com' );
+
+		runner.cancel( 'site-1', PREVIEW_SYNC_ID );
+		emitter.emit( 'failure', { error: new Error( 'exited' ) } );
+
+		await expect( updating ).resolves.toEqual( { cancelled: true } );
+		expect( ( child as unknown as { send: unknown } ).send ).toHaveBeenCalledWith(
+			CANCEL_SYNC_MESSAGE
+		);
 	} );
 } );

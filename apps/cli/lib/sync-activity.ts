@@ -56,7 +56,7 @@ export function reportSyncActivity( siteId: string, activity: SyncActivity ): Pr
  * Returns a function that stops listening for the host's message, which the command must call once
  * it's done: the listener holds the IPC channel open, so the process couldn't exit.
  */
-export function exitOnCancel(): () => void {
+export function exitOnCancel( abort?: AbortController ): () => void {
 	// A host that quits mid-sync closes our output pipes. Writing to them would crash a sync that
 	// has to finish, like a pull halfway through rewriting the local site.
 	for ( const stream of [ process.stdout, process.stderr ] ) {
@@ -64,6 +64,7 @@ export function exitOnCancel(): () => void {
 	}
 	const cancel = () => {
 		if ( ! latest ) {
+			abort?.abort();
 			cleanUpAndExit();
 			return;
 		}
@@ -71,6 +72,7 @@ export function exitOnCancel(): () => void {
 		if ( ! canCancelSyncActivity( activity ) ) {
 			return;
 		}
+		abort?.abort();
 		cleanUpAndExit(
 			reportSyncActivity( siteId, {
 				kind: 'cancelled',

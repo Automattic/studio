@@ -287,9 +287,8 @@ export interface Connector {
 	): Promise< string >;
 	// Deletes a site `createLiveSite` made that isn't launched yet.
 	removeLiveSite?( siteId: string ): Promise< void >;
-	// Signs the preview in to a live site as its administrator. A framed preview gets the address
-	// to load once; the Desktop preview gets `signed-in` after its session cookies are set. Null
-	// when the site can't be signed in to.
+	// Signs the preview in to a live site as its administrator, where the host frames the site:
+	// resolves the address to load in a frame once, or null when the site can't be signed in to.
 	signInLivePreview?( siteId: string ): Promise< string | null >;
 	// Deletes a site from Studio. When `deleteFiles` is true the site folder is
 	// also removed from disk; otherwise the files stay and only the Studio entry

@@ -784,22 +784,6 @@ describe( 'site preview controls', () => {
 		}
 	);
 
-	it( 'signs a Desktop live preview in and reloads it with the session', async () => {
-		const liveUrl = 'https://example.wpcomstaging.com';
-		const site = makeSite( { id: 'wpcom:456', name: 'Live site', running: true } );
-		const connector = createFakeConnector();
-		connector.signInLivePreview.mockResolvedValue( 'signed-in' );
-		await renderPreview( 'desktop', { liveUrl, site }, connector );
-		const webview = guest();
-		fireEvent( webview, new Event( 'dom-ready' ) );
-
-		await waitFor( () =>
-			expect( connector.signInLivePreview ).toHaveBeenCalledExactlyOnceWith( 'wpcom:456' )
-		);
-		await waitFor( () => expect( webview.reload ).toHaveBeenCalled() );
-		expect( document.querySelector( 'iframe[hidden]' ) ).not.toBeInTheDocument();
-	} );
-
 	it( 'shows a framed live site as visitors see it, then again signed in', async () => {
 		const liveUrl = 'https://example.wordpress.com';
 		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );

@@ -410,7 +410,7 @@ describe( 'Add site › blank setup', () => {
 		);
 		await createSite( dialog );
 		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
-		expect( await screen.findByText( 'No AI provider connected.' ) ).toBeVisible();
+		expect( await screen.findByText( 'No AI provider.' ) ).toBeVisible();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		act( () => {
 			connector.state.user = signedInUser;
@@ -542,7 +542,7 @@ describe( 'Add site › blank setup', () => {
 		expect(
 			await within( restored ).findByRole( 'listitem', { name: /^menu\.txt/ } )
 		).toBeVisible();
-		expect( within( restored ).queryByText( 'No AI provider connected.' ) ).not.toBeInTheDocument();
+		expect( within( restored ).queryByText( 'No AI provider.' ) ).not.toBeInTheDocument();
 		expect( within( restored ).queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
 		await createSite( restored );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );

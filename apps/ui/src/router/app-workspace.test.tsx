@@ -2236,7 +2236,7 @@ describe( 'Studio workspace', () => {
 			expect(
 				screen.queryByRole( 'button', { name: /Chat actions for/ } )
 			).not.toBeInTheDocument();
-			expect( screen.queryByText( 'No AI provider connected.' ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( 'No AI provider.' ) ).not.toBeInTheDocument();
 			const pending = screen.queryByRole( 'combobox', { name: 'Message WordPress Studio' } );
 			if ( pending ) {
 				expect( pending ).toBeDisabled();

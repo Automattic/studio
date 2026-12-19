@@ -106,7 +106,7 @@ export function useComposerNotice(
 			tourDescription: __(
 				'Sign in with your AI subscription or start with WordPress.com. Chat to make changes.'
 			),
-			message: __( 'No AI provider connected.' ),
+			message: __( 'No AI provider.' ),
 			action: { label: __( 'Connect' ), onClick: openModels },
 		};
 	}

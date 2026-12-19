@@ -648,7 +648,7 @@ describe( 'Chat target selection', () => {
 		} );
 		expect( input ).toBeEnabled();
 		const alert = await notice();
-		expect( alert ).toHaveTextContent( 'No AI provider connected.' );
+		expect( alert ).toHaveTextContent( 'No AI provider.' );
 		expect(
 			screen.queryByRole( 'button', { name: 'Connect WordPress.com' } )
 		).not.toBeInTheDocument();

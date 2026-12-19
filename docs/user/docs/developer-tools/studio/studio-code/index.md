@@ -17,7 +17,7 @@ WordPress Studio Code creates themes and plugins, edits files, runs WP-CLI comma
 2.  Type your request in the composer at the bottom of the chat, next to the site preview.
 3.  Send the message.
 
-The agent replies in the chat and makes the changes in your site. When a reply changes the site, the site preview reloads once the reply ends, so it shows the result. If you haven’t connected an AI provider yet, the composer shows “No AI provider connected.” Click **Connect** to open **Settings → Models**.
+The agent replies in the chat and makes the changes in your site. When a reply changes the site, the site preview reloads once the reply ends, so it shows the result. If you haven’t connected an AI provider yet, the composer shows “No AI provider.” Click **Connect** to open **Settings → Models**.
 
 ![The WordPress Studio window with a site selected: the sidebar, a WordPress Studio Code chat polishing the site’s home page, and the site preview beside it.](../../../../screenshots/images/workspace-chat.webp)
 
@@ -375,7 +375,7 @@ AI responses pause until you add more AI credits. Your local sites keep running,
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | “You’re offline.”                         | Reconnect to the internet, then click **Retry**.                                                                                                                  |
 | “This preview is expired.”                | Click **Launch** to choose a plan for the site. If WordPress.com hasn’t provided a launch link, click **Learn more** for details about expiration.                |
-| “No AI provider connected.”               | Click **Connect** to open **Settings → Models**, and log in with WordPress.com or connect another AI provider.                                                    |
+| “No AI provider.”                         | Click **Connect** to open **Settings → Models**, and log in with WordPress.com or connect another AI provider.                                                    |
 | “No payment method.”                      | Click **Add method** to save one for WordPress.com AI. WordPress Studio checks again when you come back to the app.                                               |
 | “Verify your WordPress.com email.”        | Open the verification email from WordPress.com and follow its link, then come back to WordPress Studio or click **Retry**.                                        |
 | “Use another AI provider.”                | Click **View models** to choose another provider in **Settings → Models**.                                                                                        |

@@ -1,3 +1,4 @@
+import { getMotionDuration } from '@studio/ds/theme';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 // Marks a transcript row that starts a turn: the user's prompts.
@@ -35,15 +36,7 @@ function getViewTop( node: HTMLElement, element: HTMLElement ) {
 	return element.getBoundingClientRect().top - node.getBoundingClientRect().top;
 }
 
-/**
- * Scrolls the transcript like a log anchored on the user's prompts. A chat
- * opens at its last prompt (or its end, when that turn fits). A new prompt
- * moves near the top, with a spacer below it so it can, and its reply streams
- * in underneath; once the reply fills the view, the view follows it. Scrolling
- * away stops the following until the user returns to the latest message.
- * An opened chat holds its last prompt in place while late layout (images,
- * highlighted code) settles above it, until the user scrolls.
- */
+// Open at the latest prompt and follow new content while the reader is at the end.
 export function useAnchoredScroll( {
 	scrollNode,
 	sessionId,
@@ -57,12 +50,21 @@ export function useAnchoredScroll( {
 	// Holds the view still, e.g. while the agent waits on an answer.
 	paused: boolean;
 } ) {
-	const spacerRef = useRef< HTMLDivElement >( null );
 	const [ isScrolledAway, setIsScrolledAway ] = useState( false );
+	const outgoing = useRef< { id: string; top: number } | null >( null );
+	const animation = useRef< Animation | null >( null );
+	const prepareSend = useCallback(
+		( id: string ) => {
+			const composer = scrollNode
+				?.closest( '[data-chat-frame]' )
+				?.querySelector( '[data-chat-composer] [contenteditable=true]' );
+			if ( composer ) outgoing.current = { id, top: composer.getBoundingClientRect().top };
+		},
+		[ scrollNode ]
+	);
 	const stateRef = useRef( {
 		sessionId: '',
 		anchors: 0,
-		pinned: false,
 		following: true,
 		jumping: false,
 		holding: false,
@@ -72,7 +74,6 @@ export function useAnchoredScroll( {
 	} );
 
 	const settle = useCallback( () => {
-		const spacer = spacerRef.current;
 		if ( ! scrollNode ) {
 			return;
 		}
@@ -83,7 +84,6 @@ export function useAnchoredScroll( {
 			state = stateRef.current = {
 				sessionId,
 				anchors: count,
-				pinned: false,
 				following: true,
 				jumping: false,
 				holding: !! last,
@@ -91,10 +91,19 @@ export function useAnchoredScroll( {
 				heldAt: 0,
 				lastTop: 0,
 			};
-			spacer?.style.removeProperty( 'height' );
 		}
-		if ( state.holding && last && count === state.anchors ) {
+		const deliberate =
+			!! outgoing.current &&
+			outgoing.current.id === last?.dataset.messageId &&
+			!! last.getClientRects().length;
+		// Let the viewport clamp to the bottom for short exchanges. As a reply
+		// grows, the anchor keeps its opening in view once it fills the chat.
+		const firstPrompt = state.anchors === 0 && count === 1;
+		state.holding = deliberate || ( state.holding && count === state.anchors );
+		state.anchors = count;
+		if ( last && ( firstPrompt || state.holding ) ) {
 			const insetTop = parseFloat( getComputedStyle( scrollNode ).paddingTop ) || 0;
+			if ( animation.current?.playState === 'running' && ! deliberate ) return;
 			const anchorTop = getViewTop( scrollNode, last ) + scrollNode.scrollTop;
 			scrollTo( scrollNode, anchorTop - insetTop - ANCHOR_PEEK_PX );
 			state.heldTop = scrollNode.scrollTop;
@@ -103,22 +112,6 @@ export function useAnchoredScroll( {
 			state.following = ! away;
 			setIsScrolledAway( away );
 			return;
-		}
-		state.holding = false;
-
-		if ( count > state.anchors ) {
-			state.pinned = true;
-			state.following = true;
-			setIsScrolledAway( false );
-		}
-		state.anchors = count;
-		if ( state.pinned && spacer && last ) {
-			const style = getComputedStyle( scrollNode );
-			const insetTop = parseFloat( style.paddingTop ) || 0;
-			const insetBottom = parseFloat( style.paddingBottom ) || 0;
-			const tail = spacer.getBoundingClientRect().top - last.getBoundingClientRect().top;
-			const room = scrollNode.clientHeight - insetTop - insetBottom - ANCHOR_PEEK_PX;
-			spacer.style.height = `${ Math.max( 0, room - tail ) }px`;
 		}
 		if ( state.following && ! paused ) {
 			scrollTo( scrollNode, scrollNode.scrollHeight );
@@ -174,7 +167,11 @@ export function useAnchoredScroll( {
 		for ( const type of [ 'wheel', 'touchmove', 'keydown', 'pointerdown' ] ) {
 			scrollNode.addEventListener(
 				type,
-				() => Object.assign( stateRef.current, { jumping: false, holding: false } ),
+				() => {
+					animation.current?.cancel();
+					outgoing.current = null;
+					Object.assign( stateRef.current, { jumping: false, holding: false } );
+				},
 				options
 			);
 		}
@@ -183,9 +180,7 @@ export function useAnchoredScroll( {
 		const observer = new ResizeObserver( () => settle() );
 		observer.observe( scrollNode );
 		for ( const child of Array.from( scrollNode.children ) ) {
-			if ( child !== spacerRef.current ) {
-				observer.observe( child );
-			}
+			observer.observe( child );
 		}
 		return () => {
 			listening.abort();
@@ -210,5 +205,34 @@ export function useAnchoredScroll( {
 		} );
 	}, [ scrollNode ] );
 
-	return { spacerRef, isScrolledAway, scrollToLatest };
+	useLayoutEffect( () => {
+		const sent = outgoing.current;
+		if ( ! sent || ! scrollNode ) return;
+		const frame = scrollNode.closest( '[data-chat-frame]' );
+		const row = frame?.querySelector< HTMLElement >(
+			'[data-queue-id="' + sent.id + '"],[data-message-id="' + sent.id + '"]'
+		);
+		if ( ! row ) return;
+		outgoing.current = null;
+		if ( row.dataset.queueId ) {
+			row.scrollIntoView?.( { block: 'nearest' } );
+			return;
+		}
+		const duration = getMotionDuration( 'layout' );
+		if (
+			! duration ||
+			! row.animate ||
+			window.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches
+		)
+			return;
+		const offset = sent.top - row.getBoundingClientRect().top;
+		animation.current = row.animate(
+			[
+				{ transform: 'translateY(' + offset + 'px) scale(.98)', opacity: 0.25 },
+				{ transform: 'none', opacity: 1 },
+			],
+			{ duration, easing: 'cubic-bezier(.2,.75,.25,1)' }
+		);
+	}, [ scrollNode, content ] );
+	return { isScrolledAway, scrollToLatest, prepareSend };
 }

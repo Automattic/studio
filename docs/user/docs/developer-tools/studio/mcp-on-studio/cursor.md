@@ -2,20 +2,30 @@
 
 Install the WordPress Studio plugin in Cursor, and Cursor’s agent can create, run, and change your local WordPress sites next to the rest of your code.
 
-The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Cursor. It carries its own WordPress Studio CLI, so you don’t need anything else. Cursor shows the plugin as WordPress-Studio, after the folder it’s installed in.
+The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Cursor. It carries its own WordPress Studio CLI, or downloads it the first time it starts, so you don’t need anything else. Cursor shows a plugin from its marketplace as WordPress Studio, and one installed another way as WordPress-Studio, after the folder it’s installed in.
 
-**Applies to:** the Cursor desktop app on macOS, Windows, or Linux. The steps match WordPress Studio 2.5.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
+**Applies to:** the Cursor desktop app on macOS, Windows, or Linux. The steps match WordPress Studio 2.7.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 
 - Cursor, installed.
-- To install from the terminal, Git and Node.js 22 or later on your `PATH`. A plugin installed from the WordPress Studio app runs with the app’s own Node.js.
+- To install from Cursor’s marketplace or from the terminal, Node.js 22 or later on your `PATH`. The terminal steps also need Git. A plugin installed from the WordPress Studio app runs with the app’s own Node.js.
+
+## Install the plugin from Cursor’s marketplace
+
+1.  In Cursor, open a chat with the agent and type `/add-plugin wp-studio`. You can also open [WordPress Studio in Cursor’s marketplace](https://cursor.com/marketplace/wordpress/wp-studio) and add it from there.
+2.  Select **Add for Myself** to use the plugin in every project, or **Add to Project** for the current one.
+3.  Click **Install**.
+
+Cursor connects the plugin right away. The first time it starts without the WordPress Studio app installed, the plugin downloads the WordPress Studio CLI, which takes a few seconds, or a minute or two on Windows.
+
+Cursor reviews each new version of a marketplace plugin, so this copy can be a release behind the WordPress Studio app.
 
 ## Install the plugin from WordPress Studio
 
 1.  In WordPress Studio, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
 2.  Select **Agents**.
-3.  Next to **Cursor**, click **Install**. WordPress Studio copies the plugin to `~/.cursor/plugins/local/WordPress-Studio` and opens the plugin’s page in Cursor.
+3.  Next to **Cursor**, click **Add to Cursor**. WordPress Studio copies the plugin to `~/.cursor/plugins/local/WordPress-Studio` and opens the plugin’s page in Cursor.
 4.  Restart Cursor, or run **Developer: Reload Window** from the Command Palette.
 
 A plugin installed this way updates itself when WordPress Studio updates.
@@ -83,7 +93,7 @@ Cursor loads a local plugin when its window loads. Restart Cursor, or run **Deve
 
 ### Why does the WordPress Studio server fail to start?
 
-A plugin installed from the terminal runs with the Node.js on your `PATH`, which must be version 22 or later. Run `node --version` to check it. Update Node.js, or install the plugin from the WordPress Studio app, which uses the app’s own Node.js.
+A plugin installed from Cursor’s marketplace or from the terminal runs with the Node.js on your `PATH`, which must be version 22 or later. Run `node --version` to check it. Update Node.js, or install the plugin from the WordPress Studio app, which uses the app’s own Node.js.
 
 ### Why doesn’t the server in my mcp.json start?
 

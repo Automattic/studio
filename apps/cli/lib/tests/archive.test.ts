@@ -1,6 +1,5 @@
 import { EventEmitter } from 'events';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { STUDIO_LOADER_MU_PLUGIN_FILENAME } from '@studio/common/lib/mu-plugins';
 import { ZipArchive } from 'archiver';
@@ -50,10 +49,15 @@ describe( 'Archive Module', () => {
 		} );
 	}
 
-	// Makes `glob` resolve to the given wp-content-relative file paths.
+	// Makes the `glob` of wp-content resolve to the given wp-content-relative file paths, and the
+	// deploy-ignore filter's find only the `.deployignore` at the site root.
 	function mockGlobResults( relativePaths: string[] ): void {
-		vi.mocked( glob as unknown as ( ...args: unknown[] ) => Promise< string[] > ).mockResolvedValue(
-			relativePaths
+		vi.mocked(
+			glob as unknown as ( pattern: unknown, options: { cwd: string } ) => Promise< string[] >
+		).mockImplementation( async ( _pattern, { cwd } ) =>
+			cwd === mockWpContentPath
+				? relativePaths
+				: [ '.deployignore' ].filter( ( file ) => fs.existsSync( path.join( cwd, file ) ) )
 		);
 	}
 
@@ -193,22 +197,34 @@ describe( 'Archive Module', () => {
 			[
 				'a Jurassic Ninja preview keeps',
 				false,
-				[ 'wp-content/plugins/akismet/akismet.php', 'wp-content/plugins/jetpack/jetpack.php' ],
+				[
+					'wp-content/mu-plugins/host-managed/host-managed.php',
+					'wp-content/plugins/akismet/akismet.php',
+					'wp-content/plugins/jetpack/jetpack.php',
+				],
 			],
 		] )(
-			"%s WordPress.com's own plugins, linked from a pull or not",
-			async ( _, onWpcomPreview, providedPlugins ) => {
-				const raw = path.join( os.homedir(), '.studio', 'pulls', 'site-id', 'raw' );
+			"%s WordPress.com's own plugins and the files a pull links from the host's managed tree",
+			async ( _, onWpcomPreview, hostFiles ) => {
+				// A pull places WordPress.com's `/wordpress` tree in the site folder.
+				const managed = path.join( mockSiteFolder, 'wordpress/plugins' );
 				vol.fromJSON( {
-					[ path.join( raw, 'wordpress/plugins/jetpack/latest/jetpack.php' ) ]: '<?php',
+					[ path.join( managed, 'jetpack/16.5/jetpack.php' ) ]: '<?php',
+					[ path.join( managed, 'host-managed/1.0/host-managed.php' ) ]: '<?php',
 					[ path.join( mockWpContentPath, 'plugins/akismet/akismet.php' ) ]: '<?php',
 					[ path.join( mockWpContentPath, 'plugins/my-plugin/my-plugin.php' ) ]: '<?php',
 				} );
 				vol.symlinkSync(
-					path.join( raw, 'wordpress/plugins/jetpack/latest' ),
+					path.join( managed, 'jetpack/16.5' ),
 					path.join( mockWpContentPath, 'plugins/jetpack' )
 				);
+				vol.mkdirSync( path.join( mockWpContentPath, 'mu-plugins' ) );
+				vol.symlinkSync(
+					path.join( managed, 'host-managed/1.0' ),
+					path.join( mockWpContentPath, 'mu-plugins/host-managed' )
+				);
 				mockGlobResults( [
+					'mu-plugins/host-managed/host-managed.php',
 					'plugins/akismet/akismet.php',
 					'plugins/jetpack/jetpack.php',
 					'plugins/my-plugin/my-plugin.php',
@@ -217,7 +233,7 @@ describe( 'Archive Module', () => {
 				await archiveSiteContent( mockSiteFolder, mockArchivePath, { onWpcom: onWpcomPreview } );
 
 				expect( archivedNames().sort() ).toEqual( [
-					...providedPlugins,
+					...hostFiles,
 					'wp-content/plugins/my-plugin/my-plugin.php',
 				] );
 			}
@@ -309,6 +325,15 @@ describe( 'Archive Module', () => {
 			await expect(
 				archiveSiteContent( mockSiteFolder, mockArchivePath, onWpcom )
 			).rejects.toThrow( 'Archive error' );
+		} );
+	} );
+
+	describe( 'createArchive output errors', () => {
+		it( 'should reject if the archive file cannot be written', async () => {
+			// The parent folder does not exist, so the output stream emits 'error'.
+			await expect(
+				archiveSiteContent( mockSiteFolder, '/missing-folder/archive.zip', onWpcom )
+			).rejects.toThrow( 'Failed to create archive' );
 		} );
 	} );
 

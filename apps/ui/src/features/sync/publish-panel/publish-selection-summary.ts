@@ -8,7 +8,8 @@ export function publishSelectionSummary(
 	if ( selection.scope === 'files' ) return __( 'Files only' );
 	if ( selection.scope === 'content' ) return __( 'Database only' );
 	const { nodes, content } = selection;
-	if ( nodes.some( ( node ) => node.indeterminate ) ) return __( 'Custom selection' );
+	const custom = content ? __( 'Database and selected files' ) : __( 'Custom selection' );
+	if ( nodes.some( ( node ) => node.indeterminate ) ) return custom;
 	const allFiles = nodes.length > 0 && nodes.every( ( node ) => node.checked );
 	if ( allFiles ) return content ? __( 'Everything' ) : __( 'Files only' );
 	const groups = [
@@ -21,7 +22,7 @@ export function publishSelectionSummary(
 			! groups.some( ( group ) => node.path.replace( /\/$/, '' ) === `wp-content/${ group.key }` )
 	);
 	if ( other.some( ( node ) => node.checked ) && ! other.every( ( node ) => node.checked ) )
-		return __( 'Custom selection' );
+		return custom;
 	const choices = [
 		{ label: __( 'Database' ), lower: __( 'database' ), checked: content },
 		...groups.map( ( group ) => ( {
@@ -58,5 +59,5 @@ export function publishSelectionSummary(
 			selected[ 1 ].lower,
 			selected[ 2 ].lower
 		);
-	return __( 'Custom selection' );
+	return custom;
 }

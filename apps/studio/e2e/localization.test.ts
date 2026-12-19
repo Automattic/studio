@@ -53,6 +53,11 @@ test.describe( 'Localization', () => {
 
 	test( 'created site language matches Studio language', async ( { page } ) => {
 		const siteName = 'Localized-Site-Test';
+		// Creating a blank site needs no entries from the remote Blueprint library.
+		await session.mainWindow.route(
+			'https://public-api.wordpress.com/wpcom/v2/studio-app/blueprints*',
+			( route ) => route.fulfill( { json: { blueprints: [] } } )
+		);
 		await changeLanguage( '日本語', 'ja' );
 
 		await new Sidebar( session.mainWindow ).ensureOpen();

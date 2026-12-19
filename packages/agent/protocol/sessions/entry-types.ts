@@ -18,7 +18,8 @@ export type StudioCustomEntryType =
 	| 'studio.session_context'
 	| 'studio.user_prompt'
 	| 'studio.message_edited'
-	| 'studio.branch_origin';
+	| 'studio.branch_origin'
+	| 'studio.site_agent';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -26,8 +27,11 @@ export interface StudioSiteSelectedData {
 	// Local site id. Optional: events written before it existed carry only the
 	// path, and consumers fall back to path resolution for those.
 	siteId?: string;
-	remote?: boolean;
+	// A remote site, as `<provider>:<id>`. Read it with `remoteSiteIdOf`, which also
+	// reads the WordPress.com sites older chats named with `remote` and `wpcomSiteId`.
+	remoteSite?: string;
 	url?: string;
+	remote?: boolean;
 	wpcomSiteId?: number;
 }
 
@@ -41,12 +45,17 @@ export interface StudioAgentQuestionData {
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	selectedLabel?: string;
+	// The question ended the turn: the user's next message answers it.
+	endsTurn?: boolean;
+	// Studio's confirmation card: `options` are approve then decline.
+	confirmation?: { details: string[] };
 }
 
 export type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
 
 export interface StudioTurnClosedData {
 	status: StudioTurnStatus;
+	galleryImportFailed?: boolean;
 	// Raw error text for `status: 'error'` turns, so the transcript can
 	// render an in-flow failure marker after reload. Absent on older entries.
 	errorMessage?: string;
@@ -92,6 +101,9 @@ export interface StudioUserPromptData {
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
+	// The checkpoint of the chat's local site saved as the prompt started, or why none could be.
+	checkpoint?: { siteId: string; id: string };
+	checkpointError?: string;
 }
 
 export interface StudioMessageEditedData {
@@ -108,6 +120,8 @@ export interface StudioCustomEntryDataMap {
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
 	'studio.branch_origin': { sessionId: string; entryId: string };
+	// The chat talks to this remote site's own agent, by its `<provider>:<id>`.
+	'studio.site_agent': { siteId: string; agentId: string; model?: string };
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

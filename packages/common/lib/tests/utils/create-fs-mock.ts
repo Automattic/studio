@@ -45,6 +45,9 @@ export function createFsMock( normalizePath: NormalizePath = identity ) {
 		),
 		mkdir: vi.fn< UntypedFn >(),
 		mkdtemp: vi.fn< UntypedFn >(),
+		open: vi.fn( ( path: string, flags: string ) =>
+			memfsFs.promises.open( normalizePath( path ), flags )
+		),
 		readdir: vi.fn(
 			(
 				path: string | Uint8Array | URL,

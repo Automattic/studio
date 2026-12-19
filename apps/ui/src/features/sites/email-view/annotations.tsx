@@ -208,8 +208,6 @@ export function useEmailAnnotations( {
 		return note ? (
 			<AnnotationMarker
 				active={ picking }
-				blockedNavigation={ annotations.blockedNavigation }
-				editing={ note.id === editingId }
 				className={ styles.annotationMarker }
 				number={ note.number }
 			/>
@@ -241,8 +239,6 @@ export function useEmailAnnotations( {
 
 	const frame: EmailFrameAnnotations = {
 		active: picking,
-		blockedNavigation: annotations.blockedNavigation,
-		editingId,
 		notes: frameNotes,
 		onEscape: () => escapeAnnotations( siteId ),
 		onPick: ( picked, anchor ) => {
@@ -264,8 +260,6 @@ export function useEmailAnnotations( {
 
 export interface EmailFrameAnnotations {
 	active: boolean;
-	blockedNavigation?: number;
-	editingId?: string | null;
 	notes: FrameNote[];
 	onEscape: () => void;
 	// The anchor is in the frame's coordinates.
@@ -295,7 +289,7 @@ export function EmailFrameAnnotationLayer( {
 	loads: number;
 	annotations: EmailFrameAnnotations;
 } ) {
-	const { active, notes, blockedNavigation, editingId } = annotations;
+	const { active, notes } = annotations;
 	const [ hover, setHover ] = useState< Box | null >( null );
 	const [ layout, setLayout ] = useState( 0 );
 	const [ markers, setMarkers ] = useState< Array< FrameNote & { at: AnnotationAnchor } > >( [] );
@@ -335,7 +329,7 @@ export function EmailFrameAnnotationLayer( {
 		const onKeyDown = ( event: KeyboardEvent ) => {
 			if ( event.key === 'Escape' ) {
 				event.preventDefault();
-				latest.current.onEscape();
+				if ( ! event.repeat && ! event.isComposing ) latest.current.onEscape();
 			}
 		};
 		document.addEventListener( 'pointermove', onMove, true );
@@ -386,8 +380,6 @@ export function EmailFrameAnnotationLayer( {
 			{ markers.map( ( marker ) => (
 				<AnnotationMarker
 					active={ active }
-					blockedNavigation={ blockedNavigation }
-					editing={ marker.id === editingId }
 					key={ marker.id }
 					className={ styles.frameMarker }
 					style={ { left: marker.at.left, top: marker.at.top } }

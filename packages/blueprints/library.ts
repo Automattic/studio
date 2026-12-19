@@ -1,13 +1,21 @@
+import { decodeHTML } from 'entities';
 import { z } from 'zod';
 import type { Blueprint } from './validate';
 
 const LIBRARY_URL = 'https://public-api.wordpress.com/wpcom/v2/studio-app/blueprints';
 
+export const displayTextSchema = z.string().transform( ( text ) => decodeHTML( text ) );
+const galleryImageSchema = z.object( {
+	url: z.string().min( 1 ),
+	alt: displayTextSchema.optional(),
+} );
+
 const libraryEntrySchema = z.object( {
 	slug: z.string(),
-	title: z.string(),
-	excerpt: z.string(),
+	title: displayTextSchema,
+	excerpt: displayTextSchema,
 	image: z.string(),
+	images: z.array( galleryImageSchema ).optional().catch( undefined ),
 	playground_url: z.string(),
 	blueprint: z.record( z.string(), z.unknown() ),
 	bundle_url: z.string().nullable().optional(),
@@ -30,10 +38,13 @@ function withoutGutenberg( slug: string, blueprint: Blueprint ): Blueprint {
 }
 
 export interface LibraryBlueprint {
+	// Studio child terms, populated by fetchStudioBlueprints.
+	categories?: { slug: string; name: string }[];
 	slug: string;
 	title: string;
 	excerpt: string;
 	image: string;
+	images?: z.infer< typeof galleryImageSchema >[];
 	playgroundUrl: string;
 	// A zip with the Blueprint and the files its steps use, when it has any.
 	bundleUrl?: string;

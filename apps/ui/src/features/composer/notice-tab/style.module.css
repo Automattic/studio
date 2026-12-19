@@ -3,28 +3,38 @@
 	composes: traySurface from '../style.module.css';
 
 	margin-block-end: calc( -1 * var( --radius-composer ) );
-	padding: var( --space-1_5 ) var( --space-2_5 )
-		calc( var( --radius-composer ) + var( --space-1_5 ) ) var( --space-4 );
+	padding: var( --composer-chat-action-inset );
+	padding-block-end: calc( var( --radius-composer ) + var( --composer-chat-action-inset ) );
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 	line-height: var( --text-xs--line-height );
 }
 
-.notice[data-feedback] {
-	background-color: var( --destructive-surface );
+.notice[data-blocking] {
+	--surface: var( --destructive-surface );
 	color: var( --destructive );
 }
 
 .noticeContent {
 	composes: errorShake from '@studio/ds/theme/recipes.module.css';
-	display: flex;
-	min-height: 36px;
+	display: grid;
+	grid-template-columns: var( --control-size ) minmax( 0, 1fr ) auto;
+	min-height: var( --control-size );
 	align-items: center;
-	gap: var( --space-3 );
 }
 
-.notice > .noticeContent:not( :first-child ) {
-	margin-block-start: var( --space-2 );
-	padding-block-start: var( --space-2 );
+.noticeContent > svg {
+	justify-self: center;
+	width: var( --space-4 );
+	height: var( --space-4 );
+}
+
+.noticeContent > button {
+	margin-inline-start: var( --space-2 );
+}
+
+.noticeContent:not( :first-child ) {
+	margin-block-start: var( --composer-chat-action-inset );
+	padding-block-start: var( --composer-chat-action-inset );
 	border-block-start: var( --border-width ) solid var( --border );
 }

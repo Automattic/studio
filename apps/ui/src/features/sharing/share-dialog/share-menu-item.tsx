@@ -3,13 +3,14 @@ import { Menu } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
 import { PlusIcon, DuplicateIcon, ExternalLinkIcon, GlobeIcon, ShareIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { usePublishPreviewSite } from '@/data/queries/use-preview-site';
 import { useSnapshotUsage, useSnapshots } from '@/data/queries/use-snapshots';
+import { trackPreviewLink } from '@/data/preview-link-tracks';
 import { getSnapshotUrl } from '@/data/snapshot-url';
 import { useSiteSyncActivity } from '@/data/sync-activity';
+import { CopyLinkMenuItem } from '@/features/clipboard';
 import type { SiteDetails, Snapshot } from '@/data/core';
 
 function PreviewLink( {
@@ -22,25 +23,28 @@ function PreviewLink( {
 	visit?: boolean;
 } ) {
 	const connector = useConnector();
+	const url = getSnapshotUrl( snapshot );
+	const label = snapshot.name || sprintf( __( 'Preview %d' ), snapshot.sequence ?? sequence );
+	if ( ! visit ) {
+		return (
+			<CopyLinkMenuItem
+				showCopyNotice
+				url={ url }
+				label={ label }
+				onCopy={ () => trackPreviewLink( connector, snapshot, 'copy', 'share_menu' ) }
+			/>
+		);
+	}
 	return (
 		<Menu.Item
 			onClick={ () => {
-				if ( visit ) {
-					void connector.openExternalUrl( getSnapshotUrl( snapshot ) );
-					return;
-				}
-				void connector.copyText( getSnapshotUrl( snapshot ) ).then(
-					() => {
-						dismissToast( 'clipboard-error' );
-						toast.success( __( 'Link copied' ) );
-					},
-					() => toast.error( __( 'Could not copy' ), { id: 'clipboard-error' } )
-				);
+				trackPreviewLink( connector, snapshot, 'open', 'share_menu' );
+				void connector.openExternalUrl( url );
 			} }
 		>
-			{ visit ? <GlobeIcon /> : <DuplicateIcon /> }
-			<span>{ snapshot.name || sprintf( __( 'Preview %d' ), snapshot.sequence ?? sequence ) }</span>
-			{ visit ? <ExternalLinkIcon data-icon="inline-end" /> : null }
+			<GlobeIcon />
+			<span>{ label }</span>
+			<ExternalLinkIcon data-icon="inline-end" />
 		</Menu.Item>
 	);
 }

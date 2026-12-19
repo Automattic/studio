@@ -1,5 +1,6 @@
 @layer ui {
 	.chip {
+		composes: chip from '../focus.module.css';
 		--muted: inherit;
 		--surface: var( --muted );
 
@@ -22,8 +23,8 @@
 
 	.chip[data-variant='outline'] {
 		--surface: inherit;
-		--attachment-chip-size: var( --control-size-lg );
-		--attachment-chip-padding: var( --space-3_5 );
+		--attachment-chip-size: var( --control-size );
+		--attachment-chip-padding: var( --space-control-inline );
 
 		height: var( --attachment-chip-size );
 		gap: 0;
@@ -33,8 +34,9 @@
 		color: var( --muted-foreground );
 	}
 
-	.chip[data-variant='outline']:has( > svg, > .trigger > svg, > .trigger img ) {
-		--attachment-chip-padding: var( --space-2_5 ) var( --space-3_5 );
+	/* Match the inset contributed by the trigger's transparent border. */
+	.chip[data-variant='outline']:not( :has( > .trigger ) ) {
+		--attachment-chip-padding: calc( var( --space-control-inline ) + var( --border-width ) );
 	}
 
 	.chip[data-variant='outline']:not( :has( > .trigger ) ),
@@ -49,14 +51,14 @@
 	}
 
 	.chip[data-variant='outline'] > [data-dismiss-variant='inset'] {
-		--button-size: calc(
-			var( --attachment-chip-size ) - 2 * ( var( --border-width ) + var( --space-1 ) )
-		);
-		margin-inline-end: var( --space-1 );
+		margin-inline-end: calc( var( --space-control-inset ) - var( --border-width ) );
 	}
 
 	.chip > [data-dismiss-variant='floating'] {
 		--attachment-remove-inset: var( --space-control-inset );
+
+		inset-block: 0;
+		margin-block: auto;
 	}
 
 	.chip > [data-dismiss-variant='floating'] > span {
@@ -64,12 +66,18 @@
 		border: var( --hairline-width ) solid var( --popover-border );
 	}
 
+	.chip:has( > [data-dismiss-variant='floating'] ) {
+		--attachment-fade-width: var( --space-12 );
+
+		min-width: calc( 2 * var( --attachment-fade-width ) );
+	}
+
 	.chip:has( > [data-dismiss-variant='floating'] )::before {
 		position: absolute;
 		z-index: 1;
 		inset-block: 0;
 		inset-inline-end: 0;
-		width: var( --space-12 );
+		width: var( --attachment-fade-width );
 		border-radius: inherit;
 		background-color: inherit;
 		mask-image: linear-gradient( to right, transparent, currentColor 50% );
@@ -119,11 +127,6 @@
 
 	.chip > .trigger[data-slot]:focus-visible {
 		outline: none;
-	}
-
-	.chip:has( > .trigger:focus-visible ) {
-		outline: var( --focus-width ) solid var( --ring );
-		outline-offset: var( --space-0_5 );
 	}
 
 	.chip[data-font='mono'] {

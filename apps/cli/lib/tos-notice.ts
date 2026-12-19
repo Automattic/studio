@@ -9,6 +9,13 @@ export const PRIVACY_POLICY_URL = 'https://automattic.com/privacy/';
 // Commands whose UI renders the notice natively (Studio Code TUI / JSON adapter).
 const TUI_COMMANDS = new Set( [ 'code', 'ai' ] );
 
+// Scans all args rather than argv[2]: yargs accepts global options before the command (e.g.
+// `studio --path /tmp code`). A positional that happens to be named "code"/"ai" only delays a
+// notice to the next run, which is harmless.
+export function isTuiCommandRun(): boolean {
+	return process.argv.slice( 2 ).some( ( arg ) => TUI_COMMANDS.has( arg ) );
+}
+
 // Read synchronously so the banner can print before any command output.
 function readTosNoticeShownAt(): number | null {
 	return readConfigSync().cli.tosNoticeShownAt ?? null;
@@ -78,11 +85,7 @@ export async function maybeShowTosNotice( render: () => void ): Promise< void > 
  * stderr, which never corrupts machine-readable stdout.
  */
 export async function setupTosNotice(): Promise< void > {
-	// Scan all args rather than argv[2]: yargs accepts global options before the
-	// command (e.g. `studio --path /tmp code`). A positional that happens to be
-	// named "code"/"ai" only delays the notice to the next run, which is harmless.
-	const isTuiCommand = process.argv.slice( 2 ).some( ( arg ) => TUI_COMMANDS.has( arg ) );
-	if ( Boolean( process.send ) || isTuiCommand || ! process.stderr.isTTY ) {
+	if ( Boolean( process.send ) || isTuiCommandRun() || ! process.stderr.isTTY ) {
 		return;
 	}
 

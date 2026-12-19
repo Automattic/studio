@@ -32,21 +32,71 @@ const emit = ( runId: string, event: AgentRunEvent[ 'event' ] ) =>
 	connector.emit( 'onAgentEvent', { sessionId: summary.id, runId, event } );
 const connector = createInMemoryConnector(
 	{
-		preferences: { colorScheme: params.get( 'scheme' ) === 'dark' ? 'dark' : 'light' },
+		preferences: {
+			followUpBehavior: params.has( 'steer' ) ? 'steer' : 'queue',
+			colorScheme: params.get( 'scheme' ) === 'dark' ? 'dark' : 'light',
+		},
 		sessions: [
 			{
 				summary,
 				entries: [
 					atNow( modelChangeEntry( 'balanced' ) ),
+					...( params.has( 'long' )
+						? Array.from( { length: 250 }, ( _, i ) => [
+								promptEntry( 'Check section ' + i ),
+								assistantTextEntry(
+									'### Section ' +
+										i +
+										'\n\n' +
+										'A **responsive** layout and a clear heading. '.repeat( 8 )
+								),
+								turnClosedEntry( 'success' ),
+						  ] ).flat()
+						: [] ),
 					atNow( promptEntry( 'Make the homepage easier to scan.' ) ),
 					atNow(
 						assistantTextEntry( 'I’ll simplify the heading and navigation, then check the layout.' )
 					),
+					...( params.has( 'gallery' )
+						? [
+								{
+									type: 'custom',
+									customType: 'studio.chat_artifact',
+									id: 'screens',
+									data: {
+										version: 1,
+										id: 'homepage',
+										widgets: [ 'Desktop', 'Mobile' ].map( ( label ) => ( {
+											type: 'media',
+											widgetProps: {
+												mediaKind: 'image',
+												alt: label + ' homepage',
+												source: { type: 'local', path: '/shots/' + label.toLowerCase() + '.png' },
+											},
+										} ) ),
+									},
+								} as SessionEntry,
+						  ]
+						: [] ),
 				],
 			},
 		],
 	},
 	{
+		capabilities: { messageReplies: true },
+		readLocalMediaFile: async ( path ) => {
+			const img = new Image();
+			img.src = 'data:image/svg+xml,' + encodeURIComponent( sampleImage( path ) );
+			await img.decode();
+			const canvas = document.createElement( 'canvas' );
+			canvas.width = path.includes( 'mobile' ) ? 390 : 960;
+			canvas.height = 700;
+			canvas.getContext( '2d' )!.drawImage( img, 0, 0, canvas.width, canvas.height );
+			const blob = await new Promise< Blob >( ( resolve ) =>
+				canvas.toBlob( ( result ) => resolve( result! ) )
+			);
+			return { name: path, mimeType: 'image/png', data: await blob.arrayBuffer() };
+		},
 		getActiveAgentRuns: async () =>
 			activeRun ? [ { sessionId: summary.id, runId: activeRun, startedAt, phase: 'running' } ] : [],
 		getOnboardingCompleted: async () => true,
@@ -131,6 +181,7 @@ function SeedQueue() {
 	useEffect( () => {
 		if ( ! run.hasActiveRun || seeded.current ) return;
 		seeded.current = true;
+		if ( params.has( 'gallery' ) ) return;
 		void ( async () => {
 			const image = new Image();
 			image.src = `data:image/svg+xml,${ encodeURIComponent( sampleImage( 'desktop' ) ) }`;
@@ -171,7 +222,7 @@ function SeedQueue() {
 			await run.sendMessage( annotated.prompt, annotated.options );
 			await run.sendMessage( 'Use sentence case for buttons.' );
 			await run.sendMessage( 'Keep the footer concise.' );
-			if ( params.has( 'paused' ) ) run.pauseQueue();
+			if ( params.has( 'paused' ) ) await run.interrupt();
 		} )();
 	}, [ run ] );
 	return null;

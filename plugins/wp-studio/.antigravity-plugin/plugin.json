@@ -3,12 +3,12 @@
 	"name": "wp-studio",
 	"displayName": "WordPress Studio",
 	"version": "0.1.1",
-	"description": "Build and manage WordPress sites on your computer with WordPress Studio: create a local site, design its block theme, preview it, and publish when ready.",
+	"description": "Build, design, and manage WordPress sites with WordPress Studio: create local sites with its design workflow, preview them, and publish to WordPress.com.",
 	"logo": "assets/logo.png",
 	"suggestedPrompts": [
-		"Build a WordPress site for my bakery on my computer.",
-		"Redesign the home page of my local Studio site.",
-		"Check the speed and SEO of my local site and tell me what to fix."
+		"Build a WordPress site for my bakery",
+		"Redesign my WordPress Studio site",
+		"Publish my site to WordPress.com"
 	],
 	"author": {
 		"name": "Automattic Inc.",

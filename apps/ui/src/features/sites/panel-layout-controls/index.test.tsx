@@ -36,9 +36,6 @@ it.each( [ true, false ] )(
 			[ 'Panel', 'panel' ],
 		] as const ) {
 			await chooseLayout( label );
-			await waitFor( () =>
-				expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument()
-			);
 			expect( trigger ).toHaveAttribute( 'data-workspace-layout', value );
 			expect( trigger ).toHaveAttribute( 'aria-pressed', String( value !== 'chat' ) );
 			await waitFor( () =>
@@ -65,7 +62,7 @@ it.each( [ true, false ] )(
 );
 
 it.each( [ 'Split view', 'Panel' ] as const )(
-	'uses the %s startup setting and preserves it on stop',
+	'uses the %s startup setting and shows chat on stop',
 	async ( layout ) => {
 		const connector = createFakeConnector(
 			{
@@ -88,11 +85,9 @@ it.each( [ 'Split view', 'Panel' ] as const )(
 		);
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
-		await waitFor( () =>
-			expect( screen.getByRole( 'button', { name: /^(Show|Hide) panel$/ } ) ).toHaveAttribute(
-				'data-workspace-layout',
-				layout === 'Panel' ? 'panel' : 'split'
-			)
+		expect( await screen.findByRole( 'button', { name: 'Show panel' } ) ).toHaveAttribute(
+			'data-workspace-layout',
+			'chat'
 		);
 	}
 );
@@ -158,6 +153,10 @@ it( 'returns to chat using the panel controls and site menu while preserving the
 	);
 	expect( screen.queryByRole( 'button', { name: 'Show chat' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'tab', { name: 'First' } ) ).not.toBeInTheDocument();
+	await user.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
+	expect( await screen.findByRole( 'menuitem', { name: 'New chat' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'menuitem', { name: 'Hide chat' } ) ).not.toBeInTheDocument();
+	await user.keyboard( '{Escape}' );
 	await user.click( screen.getByRole( 'button', { name: 'Show panel' } ) );
 	await user.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
 	expect( screen.getByRole( 'button', { name: 'Show chat' } ) ).toBeVisible();
@@ -195,10 +194,8 @@ it( 'switches full view immediately in both directions', async () => {
 	const enter = await screen.findByRole( 'button', { name: 'Expand panel' } );
 	fireEvent.click( enter );
 	expect( screen.getByRole( 'button', { name: 'Show chat' } ) ).toBeVisible();
-	expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Show chat' } ) );
 	expect( screen.getByRole( 'button', { name: 'Expand panel' } ) ).toBeVisible();
-	expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toBeVisible();
 } );
 
@@ -262,9 +259,6 @@ it.each( [ true, false ] )(
 		for ( const layout of [ 'panel', 'split', 'chat' ] as const ) {
 			act( () => connector.emit( 'onSetWorkspaceLayout', layout ) );
 			expect( trigger ).toHaveAttribute( 'data-workspace-layout', layout );
-			await waitFor( () =>
-				expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument()
-			);
 		}
 		expect( connector.startSite ).not.toHaveBeenCalled();
 		expect( connector.stopSite ).not.toHaveBeenCalled();

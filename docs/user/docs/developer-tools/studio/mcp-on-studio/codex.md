@@ -4,41 +4,34 @@ Install the WordPress Studio plugin in Codex, in the ChatGPT app or the Codex CL
 
 The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Codex. It carries its own WordPress Studio CLI. In the ChatGPT app, the plugin also adds a **WordPress** tab to the sidebar and shows design options you can click.
 
-**Applies to:** Codex in the ChatGPT desktop app or in the Codex CLI, on a ChatGPT plan that includes Codex. The steps match WordPress Studio 2.5.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
+**Applies to:** Codex in the ChatGPT desktop app or in the Codex CLI, on a ChatGPT plan that includes Codex. The WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 
 - The ChatGPT desktop app or the Codex CLI, signed in.
-- For a standalone Codex CLI install, Node.js 22 or later on your `PATH`, or an installed `studio` command. The plugin bundles the WordPress Studio CLI, but not Node.js. The ChatGPT app supplies its own Node.js; a plugin installed from the WordPress Studio app uses that app’s Node.js instead.
+- For a standalone Codex CLI install, Node.js 22 or later on your `PATH`, or an installed `studio` command. The plugin bundles the WordPress Studio CLI, but not Node.js. The ChatGPT app supplies its own Node.js.
 
-## Install the plugin from WordPress Studio
+## Install the plugin in ChatGPT
 
-1.  In WordPress Studio, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
-2.  Select **Agents**.
-3.  Next to **ChatGPT (Codex)**, click **Install**. The row shows **Installed** when the plugin is in place.
-4.  Restart the ChatGPT app, or start a new Codex CLI session.
+If WordPress Studio already shows **Installed** next to **ChatGPT** in **Settings** → **Agents**, skip to [Check that Codex is connected](#check-that-codex-is-connected). You only need one copy.
 
-A plugin installed this way updates itself when WordPress Studio updates.
+1.  Open [WordPress Studio in ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app). You can also get there from **Settings** → **Agents** in WordPress Studio by clicking **View plugin** next to **ChatGPT**.
+2.  Follow the prompts in ChatGPT to install the plugin.
+3.  Restart the ChatGPT app or start a new Codex CLI session.
+
+ChatGPT manages updates for the directory plugin. If you already have the plugin from the `studio` marketplace, WordPress Studio keeps updating it.
 
 ## Install the plugin from the terminal
 
-Run these commands in your terminal:
+Sign in to Codex with your ChatGPT account and run this command to install from ChatGPT’s plugin directory.
 
 ```bash
-codex plugin marketplace add Automattic/studio-plugins
-codex plugin add wp-studio@studio
+codex plugin add wp-studio@openai-curated-remote
 ```
 
 Then restart the ChatGPT app, or start a new Codex CLI session.
 
 On a Mac without `codex` on your `PATH`, use the Codex that the ChatGPT app ships, at `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`.
-
-To update the plugin later, run:
-
-```bash
-codex plugin marketplace upgrade studio
-codex plugin add wp-studio@studio
-```
 
 ## Add only the MCP server
 
@@ -82,15 +75,15 @@ Codex loads plugins when it starts. Restart the ChatGPT app, or start a new Code
 
 ### Why does the WordPress Studio server fail to start in the Codex CLI?
 
-The standalone Codex CLI doesn’t supply Node.js. Run `node --version` and check that it is version 22 or later, or make sure `studio --help` works in your terminal. Install Node.js or the [WordPress Studio CLI](https://wordpress.studio/docs/cli/#installation), then start a new Codex CLI session. You can also install the plugin from the WordPress Studio app to use the app’s own Node.js and CLI.
+The standalone Codex CLI doesn’t supply Node.js. Run `node --version` and check that it is version 22 or later, or make sure `studio --help` works in your terminal. Install Node.js or the [WordPress Studio CLI](https://wordpress.studio/docs/cli/#installation), then start a new Codex CLI session. If you use the ChatGPT app, restart it to use its bundled Node.js.
 
 ### Why doesn’t the WordPress tab appear in the ChatGPT app?
 
-The **WordPress** tab appears after the plugin is installed and the ChatGPT app restarts. Check that the **Agents** page shows **Installed** next to **ChatGPT (Codex)**, then restart the ChatGPT app.
+The **WordPress** tab appears after the plugin is installed and the ChatGPT app restarts. Check that the **Agents** page shows **Installed** next to **ChatGPT**, then restart the ChatGPT app.
 
 ### Why does Codex ask for approval before some WordPress Studio calls?
 
-WordPress Studio marks each tool that only reads, or only changes this computer, so Codex can run it without asking. Codex can still ask before a call that can delete or overwrite data, or that reaches outside this computer, such as running a WP-CLI command, publishing, or pulling a site.
+WordPress Studio marks each tool that only reads, or only changes this computer, so Codex can run it without asking. Codex can still ask before a call that can delete or overwrite data, or that reaches outside this computer, such as running a WP-CLI command, publishing, or pulling a site. In agent apps that can show it, WordPress Studio also asks its own question before a site is deleted, pushed, or pulled, which names the site and says what is deleted or replaced. See [What the agent gets](https://wordpress.studio/docs/mcp-on-studio/#what-the-agent-gets).
 
 ## Related
 

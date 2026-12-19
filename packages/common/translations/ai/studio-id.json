@@ -1,7 +1,13 @@
 {
+	" Selected site: %1$s (%2$s)": [
+		" Situs terpilih: %1$s (%2$s)"
+	],
 	"%1$d of %2$d site": [
 		"%1$d dari %2$d situs",
 		"%1$d dari %2$d situs"
+	],
+	"%1$s (did you mean %2$s?)": [
+		"%1$s (apakah maksud Anda %2$s?)"
 	],
 	"%1$s +%2$d": [
 		"%1$s +%2$d"
@@ -9,9 +15,8 @@
 	"%1$s Use /connect %2$s to connect it.": [
 		"%1$s Gunakan /connect %2$s untuk menghubungkannya."
 	],
-	"%1$s and %2$d other": [
-		"%1$s dan %2$d lainnya",
-		"%1$s dan %2$d lainnya"
+	"%1$s can’t be added this way: %2$s.": [
+		"%1$s tidak dapat ditambahkan dengan cara ini: %2$s."
 	],
 	"%1$s couldn’t install the WordPress Studio plugin: %2$s": [
 		"%1$s tidak dapat menginstal plugin WordPress Studio: %2$s"
@@ -19,14 +24,38 @@
 	"%1$s couldn’t update the WordPress Studio plugin: %2$s": [
 		"%1$s tidak dapat memperbarui plugin WordPress Studio: %2$s"
 	],
+	"%1$s is now the primary domain of %2$s.": [
+		"%1$s kini menjadi domain utama %2$s."
+	],
+	"%1$s is now using port %2$d. Try again.": [
+		"%1$s sekarang menggunakan port %2$d. Coba lagi."
+	],
+	"%1$s is outside the site’s folder (%2$s) and the drafts folder (%3$s).": [
+		"%1$s berada di luar folder situs (%2$s) dan folder draf (%3$s)."
+	],
+	"%1$s isn’t available (%2$s).": [
+		"%1$s tidak tersedia (%2$s)."
+	],
 	"%1$s isn’t connected. Use /connect %2$s to connect it.": [
 		"%1$s tidak terhubung. Gunakan /connect %2$s untuk menghubungkannya."
 	],
 	"%1$s screenshot %2$d": [
 		"Tangkapan layar %1$s %2$d"
 	],
+	"%1$s the first year, then %2$s a year": [
+		"%1$s untuk tahun pertama, lalu %2$s per tahun"
+	],
+	"%1$s uses the nameservers %2$s, so these records take effect only once it uses WordPress.com’s: `studio domain nameservers %1$s --wpcom`.": [
+		"%1$s menggunakan server nama %2$s, sehingga data ini baru berlaku setelah domain menggunakan server nama WordPress.com: `studio domain nameservers %1$s --wpcom`."
+	],
+	"%1$s · %2$s": [
+		"%1$s · %2$s"
+	],
 	"%1$s, %2$s, and %3$s": [
 		"%1$s, %2$s, dan %3$s"
+	],
+	"%3$s has no %1$s record named %2$s.": [
+		"%3$s tidak memiliki data %1$s bernama %2$s."
 	],
 	"%d B": [
 		"%d B"
@@ -39,9 +68,12 @@
 		"%d gambar",
 		"%d gambar"
 	],
-	"%d model": [
-		"%d model",
-		"%d model"
+	"%d queued message": [
+		"%d pesan dalam antrean",
+		"%d pesan dalam antrean"
+	],
+	"%s (optional)": [
+		"%s (opsional)"
 	],
 	"%s (optional):": [
 		"%s (opsional):"
@@ -49,20 +81,63 @@
 	"%s KB": [
 		"%s KB"
 	],
-	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
-		"%s tidak menerima kunci SSH Anda. Studio terhubung tanpa perintah interaktif: `ssh %s` harus dapat berjalan di terminal tanpa meminta kata sandi, dengan kunci berfrasa sandi dimuat di ssh-agent."
+	"%s a year": [
+		"%s per tahun"
 	],
-	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
-		"%s memerlukan waktu lebih lama dari yang diharapkan untuk diperbarui, tetapi pembaruan mungkin masih berjalan. Periksa situs aktif sebelum mendorong lagi."
+	"%s can’t be registered.": [
+		"%s tidak dapat didaftarkan."
+	],
+	"%s can’t be transferred.": [
+		"%s tidak dapat ditransfer."
+	],
+	"%s credit": [
+		"%s kredit",
+		"%s kredit"
+	],
+	"%s credit left": [
+		"%s kredit tersisa",
+		"%s kredit tersisa"
+	],
+	"%s credit remaining": [
+		"%s kredit tersisa",
+		"%s kredit tersisa"
+	],
+	"%s free credit left": [
+		"%s kredit gratis tersisa",
+		"%s kredit gratis tersisa"
+	],
+	"%s free left": [
+		"%s gratis tersisa"
+	],
+	"%s is already registered. How do you want to add it?": [
+		"%s sudah terdaftar. Bagaimana Anda ingin menambahkannya?"
+	],
+	"%s is already registered. Transfer it to WordPress.com (--transfer), or connect it to the site and keep it at its registrar (--connect).": [
+		"%s sudah terdaftar. Transfer ke WordPress.com (--transfer), atau hubungkan ke situs dan biarkan tetap di registrarnya (--connect)."
+	],
+	"%s is part of WordPress itself or its config, which Studio doesn’t change on a live site: WordPress updates replace these files.": [
+		"%s adalah bagian dari WordPress itu sendiri atau konfigurasinya, yang tidak diubah Studio pada situs aktif: pembaruan WordPress akan mengganti file tersebut."
+	],
+	"%s is registered elsewhere and can’t be transferred to WordPress.com. Set its DNS at its registrar.": [
+		"%s terdaftar di tempat lain dan tidak dapat ditransfer ke WordPress.com. Atur DNS-nya di registrarnya."
+	],
+	"%s isn’t hosted by WordPress.com. Once you own the domain, point it at the site’s host with `studio domain dns` or `studio domain nameservers`.": [
+		"%s tidak di-hosting WordPress.com. Setelah memiliki domain tersebut, arahkan ke host situs dengan `studio domain dns` atau `studio domain nameservers`."
+	],
+	"%s isn’t hosted by WordPress.com: its host sets its primary domain. Point the domain at it with `studio domain dns` or `studio domain nameservers`.": [
+		"%s tidak di-hosting WordPress.com: host-nya yang menentukan domain utamanya. Arahkan domain ke situs tersebut dengan `studio domain dns` atau `studio domain nameservers`."
 	],
 	"%s isn’t installed on this computer.": [
 		"%s tidak terinstal di komputer ini."
 	],
-	"%s preview is ready": [
-		"Pratinjau %s sudah siap"
+	"%s left": [
+		"%s tersisa"
 	],
-	"%s sites can’t be pulled.": [
-		"Situs %s tidak dapat ditarik."
+	"%s on disk": [
+		"%s di disk"
+	],
+	"%s restored": [
+		"%s dipulihkan"
 	],
 	"%s · Live site": [
 		"%s · Situs aktif"
@@ -70,8 +145,14 @@
 	"%s · Local changes": [
 		"%s · Perubahan lokal"
 	],
+	"%s.": [
+		"%s."
+	],
 	"(No subject)": [
 		"(Tanpa subjek)"
+	],
+	"(set by WordPress.com)": [
+		"(diatur oleh WordPress.com)"
 	],
 	"/month": [
 		"/bulan"
@@ -79,38 +160,62 @@
 	"A WordPress site on your own server.": [
 		"Situs WordPress di server Anda sendiri."
 	],
+	"A checkpoint saves the site’s files and database, so you can restore them later.": [
+		"Titik pemulihan menyimpan file dan basis data situs agar dapat Anda pulihkan nanti."
+	],
 	"A code editor with a built-in AI agent.": [
 		"Editor kode dengan agen AI bawaan."
+	],
+	"A domain needs at least two nameservers.": [
+		"Domain memerlukan setidaknya dua server nama."
 	],
 	"A host from your SSH config.": [
 		"Host dari konfigurasi SSH Anda."
 	],
-	"A private key. Leave empty to use your SSH agent or config.": [
-		"Kunci pribadi. Biarkan kosong untuk menggunakan agen atau konfigurasi SSH Anda."
-	],
-	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
-		"Keterampilan adalah folder berisi file SKILL.md di .agents/skills, dalam folder situs. Agen memuatnya saat permintaan cocok dengan deskripsinya."
-	],
-	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
-		"Keterampilan adalah folder berisi file SKILL.md di ~/.studio/skills. Agen memuatnya saat permintaan cocok dengan deskripsinya."
-	],
-	"A skill named “%s” already exists.": [
-		"Keterampilan bernama “%s” sudah ada."
-	],
 	"A static copy of your pages.": [
 		"Salinan statis halaman Anda."
+	],
+	"A supported WordPress.com plan is required.": [
+		"Paket WordPress.com yang didukung diperlukan."
 	],
 	"AI apps": [
 		"Aplikasi AI"
 	],
+	"AI credits": [
+		"Kredit AI"
+	],
+	"AI credits added": [
+		"Kredit AI ditambahkan"
+	],
+	"AI credits earned": [
+		"Kredit AI yang diperoleh"
+	],
 	"API key": [
 		"Kunci API"
+	],
+	"Accent color": [
+		"Warna aksen"
 	],
 	"Access unknown": [
 		"Akses tidak diketahui"
 	],
+	"Across all sites": [
+		"Di semua situs"
+	],
+	"Activate": [
+		"Aktifkan"
+	],
 	"Activate all plugins": [
 		"Aktifkan semua plugin"
+	],
+	"Activate hosting features": [
+		"Aktifkan fitur hosting"
+	],
+	"Activate hosting features for %s?": [
+		"Aktifkan fitur hosting untuk %s?"
+	],
+	"Activate on WordPress.com": [
+		"Aktifkan di WordPress.com"
 	],
 	"Activate plugin": [
 		"Aktifkan plugin"
@@ -118,26 +223,44 @@
 	"Activate theme": [
 		"Aktifkan tema"
 	],
-	"Add SSH host": [
-		"Tambah host SSH"
+	"Activating hosting features…": [
+		"Mengaktifkan fitur hosting…"
 	],
-	"Add SSH host…": [
-		"Tambah host SSH…"
+	"Add AI credits, or turn on another model in Settings.": [
+		"Tambahkan kredit AI, atau aktifkan model lain di Pengaturan."
 	],
-	"Add a description so agents know when to use it.": [
-		"Tambahkan deskripsi agar agen tahu kapan menggunakannya."
+	"Add a DNS record, such as one a host asks for": [
+		"Tambahkan data DNS, misalnya yang diminta oleh host"
 	],
-	"Add skill": [
-		"Tambah keterampilan"
+	"Add a WordPress": [
+		"Tambahkan situs WordPress"
+	],
+	"Add a payment method": [
+		"Tambahkan metode pembayaran"
+	],
+	"Add models…": [
+		"Tambahkan model…"
+	],
+	"Add site to %s": [
+		"Tambahkan situs ke %s"
+	],
+	"Add to %s": [
+		"Tambahkan ke %s"
+	],
+	"Add to queue": [
+		"Tambahkan ke antrean"
+	],
+	"Added %1$s to the cart of %2$s.": [
+		"%1$s ditambahkan ke keranjang %2$s."
+	],
+	"Added %s to your WordPress.com cart, as a domain on its own.": [
+		"%s ditambahkan ke keranjang WordPress.com Anda sebagai domain tersendiri."
+	],
+	"Adding %s to the cart…": [
+		"Menambahkan %s ke keranjang…"
 	],
 	"Address is required": [
 		"Alamat wajib diisi"
-	],
-	"Admin bar hidden by default.": [
-		"Bilah admin disembunyikan secara default."
-	],
-	"Admin bar shown by default.": [
-		"Bilah admin ditampilkan secara default."
 	],
 	"Agent apps": [
 		"Aplikasi agen"
@@ -145,23 +268,32 @@
 	"Agents": [
 		"Agen"
 	],
-	"Agents read this only when the instructions point to it.": [
-		"Agen hanya membaca ini jika instruksi mengarahkannya ke sini."
+	"Agents use these skills in any site’s chat.": [
+		"Agen menggunakan keterampilan ini di obrolan situs mana pun."
 	],
 	"All but %s": [
 		"Semua kecuali %s"
 	],
-	"All models": [
-		"Semua model"
-	],
 	"All sites": [
 		"Semua situs"
+	],
+	"Allow multiple sites to stay expanded": [
+		"Izinkan beberapa situs tetap diperluas"
 	],
 	"Annotation tools": [
 		"Alat anotasi"
 	],
-	"Anonymous usage statistics enabled.": [
-		"Statistik penggunaan anonim diaktifkan."
+	"Annotations will be sent one at a time.": [
+		"Anotasi akan dikirim satu per satu."
+	],
+	"Annotations will be sent together.": [
+		"Anotasi akan dikirim bersamaan."
+	],
+	"Another WordPress Studio site": [
+		"Situs WordPress Studio lain"
+	],
+	"Another app": [
+		"Aplikasi lain"
 	],
 	"Another operation is in progress.": [
 		"Operasi lain sedang berlangsung."
@@ -178,11 +310,14 @@
 	"Appearance reset.": [
 		"Tampilan diatur ulang."
 	],
+	"Approve": [
+		"Setujui"
+	],
+	"Approve for me": [
+		"Setujui untuk saya"
+	],
 	"Approve the code %1$s at %2$s": [
 		"Setujui kode %1$s di %2$s"
-	],
-	"Approve the code %1$s on %2$s to connect.": [
-		"Setujui kode %1$s di %2$s untuk menghubungkan."
 	],
 	"Approve the connection in your browser.": [
 		"Setujui koneksi di browser Anda."
@@ -190,20 +325,80 @@
 	"Archived": [
 		"Diarsipkan"
 	],
+	"Ask for approval": [
+		"Minta persetujuan"
+	],
+	"Ask for available names, then purchase on WordPress.com.": [
+		"Tanyakan nama yang tersedia, lalu beli di WordPress.com."
+	],
+	"Ask is on for this chat. Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
+		"Mode Tanya aktif untuk obrolan ini. Studio Code bertanya sebelum menghapus atau mengganti pekerjaan yang tidak Anda minta."
+	],
 	"Ask user": [
 		"Tanya pengguna"
+	],
+	"Asks before deleting or replacing work you didn’t specify or making major changes to a live site.": [
+		"Bertanya sebelum menghapus atau mengganti pekerjaan yang tidak Anda tentukan, atau membuat perubahan besar pada situs aktif."
+	],
+	"At least one option (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
+		"Setidaknya satu pilihan (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) diperlukan."
+	],
+	"Attaching files…": [
+		"Melampirkan file…"
+	],
+	"Attaching file…": [
+		"Melampirkan file…"
 	],
 	"Attachment": [
 		"Lampiran"
 	],
+	"Attachment canceled": [
+		"Lampiran dibatalkan"
+	],
+	"Attachments ready": [
+		"Lampiran siap"
+	],
 	"Audit SEO": [
 		"Audit SEO"
+	],
+	"Audit page SEO": [
+		"Audit SEO halaman"
 	],
 	"Audit performance": [
 		"Audit performa"
 	],
+	"Authentication required. Run `studio auth login` in your own terminal to sign in to WordPress.com.": [
+		"Autentikasi diperlukan. Jalankan `studio auth login` di terminal Anda sendiri untuk login ke WordPress.com."
+	],
+	"Authorization code for %s from its current registrar:": [
+		"Kode otorisasi untuk %s dari registrar saat ini:"
+	],
+	"Auto": [
+		"Otomatis"
+	],
+	"Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.": [
+		"Mode Otomatis aktif untuk obrolan ini. Studio Code tetap bertanya sebelum mengungkap rahasia atau mengambil risiko kerusakan serius. Jalankan /auto lagi untuk kembali ke mode Tanya."
+	],
+	"Auto-detect": [
+		"Deteksi otomatis"
+	],
+	"Auto-renew": [
+		"Perpanjangan otomatis"
+	],
+	"Automatic downloads are paused on this connection to save data.": [
+		"Unduhan otomatis dijeda pada koneksi ini untuk menghemat data."
+	],
+	"Available": [
+		"Tersedia"
+	],
+	"Available model providers": [
+		"Penyedia model yang tersedia"
+	],
 	"Back to email list": [
 		"Kembali ke daftar email"
+	],
+	"Back to settings sections": [
+		"Kembali ke bagian pengaturan"
 	],
 	"Back to skills": [
 		"Kembali ke keterampilan"
@@ -213,6 +408,24 @@
 	],
 	"Balanced": [
 		"Seimbang"
+	],
+	"Before a chat message": [
+		"Sebelum pesan obrolan"
+	],
+	"Before import": [
+		"Sebelum impor"
+	],
+	"Before pull": [
+		"Sebelum penarikan"
+	],
+	"Before restore": [
+		"Sebelum pemulihan"
+	],
+	"Before switching themes": [
+		"Sebelum mengganti tema"
+	],
+	"Before your first prompt": [
+		"Sebelum prompt pertama Anda"
 	],
 	"Beta": [
 		"Beta"
@@ -229,17 +442,14 @@
 	"Blue in Green": [
 		"Blue in Green"
 	],
-	"Branch from a completed turn": [
-		"Cabangkan dari giliran yang selesai"
+	"Blueprints, backups, WordPress exports, and existing WordPress sites": [
+		"Rancangan, cadangan, ekspor WordPress, dan situs WordPress yang sudah ada"
 	],
-	"Branch in new chat": [
-		"Cabangkan di obrolan baru"
+	"Blueprints, backups, WordPress exports, existing WordPress sites, and static HTML sites": [
+		"Rancangan, cadangan, ekspor WordPress, situs WordPress yang sudah ada, dan situs HTML statis"
 	],
 	"Branched conversation · using the same site": [
 		"Percakapan bercabang · menggunakan situs yang sama"
-	],
-	"Branched from": [
-		"Dicabangkan dari"
 	],
 	"Branched from chat %s": [
 		"Dicabangkan dari obrolan %s"
@@ -247,17 +457,59 @@
 	"Browser could not load.": [
 		"Browser tidak dapat dimuat."
 	],
+	"Browsers block this port. Choose a different port.": [
+		"Browser memblokir port ini. Pilih port lain."
+	],
+	"Build WordPress sites locally with WordPress Studio.": [
+		"Bangun situs WordPress secara lokal dengan WordPress Studio."
+	],
+	"Build with AI, share previews, and publish.": [
+		"Bangun dengan AI, bagikan pratinjau, dan publikasikan."
+	],
+	"By continuing with WordPress.com, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
+		"Dengan melanjutkan dengan WordPress.com, Anda menyetujui <tos_link>Ketentuan Layanan</tos_link> dan telah membaca <privacy_link>Kebijakan Privasi</privacy_link> kami."
+	],
+	"Cancel attaching %s": [
+		"Batalkan pelampiran %s"
+	],
+	"Cancel attachment": [
+		"Batalkan lampiran"
+	],
+	"Can’t import %s files as backups": [
+		"Tidak dapat mengimpor file %s sebagai cadangan"
+	],
 	"Can’t see screenshots": [
 		"Tidak dapat melihat tangkapan layar"
+	],
+	"Capturing and importing the website… This can take a few minutes.": [
+		"Merekam dan mengimpor situs web… Proses ini dapat memakan waktu beberapa menit."
 	],
 	"Cc": [
 		"Cc"
 	],
-	"Change defaults…": [
-		"Ubah default…"
+	"Change domain": [
+		"Ubah domain"
 	],
-	"Changes to %s": [
-		"Perubahan pada %s"
+	"Change port…": [
+		"Ubah port…"
+	],
+	"Change site settings": [
+		"Ubah pengaturan situs"
+	],
+	"Changes go to the live site right away.": [
+		"Perubahan langsung diterapkan ke situs aktif."
+	],
+	"Changes go to this site right away.": [
+		"Perubahan langsung diterapkan ke situs ini."
+	],
+	"Changes: %s": [
+		"Perubahan: %s"
+	],
+	"Chat provider": [
+		"Penyedia obrolan"
+	],
+	"ChatGPT": [
+		"ChatGPT"
 	],
 	"ChatGPT plan": [
 		"Paket ChatGPT"
@@ -268,8 +520,17 @@
 	"ChatGPT sign-in could not be completed. Try again.": [
 		"Login ChatGPT tidak dapat diselesaikan. Coba lagi."
 	],
-	"Check your internet connection and try again.": [
-		"Periksa koneksi internet Anda dan coba lagi."
+	"Check or change whether usage data is shared": [
+		"Periksa atau ubah apakah data penggunaan dibagikan"
+	],
+	"Check that you have write permission for WordPress Studio in the Applications folder.": [
+		"Pastikan Anda memiliki izin menulis untuk WordPress Studio di folder Aplikasi."
+	],
+	"Check your internet connection.": [
+		"Periksa koneksi internet Anda."
+	],
+	"Checking %s…": [
+		"Memeriksa %s…"
 	],
 	"Checking the host": [
 		"Memeriksa host"
@@ -277,11 +538,41 @@
 	"Checking…": [
 		"Memeriksa…"
 	],
+	"Checkpoint %s deleted": [
+		"Titik pemulihan %s dihapus"
+	],
+	"Checkpoint %s restored": [
+		"Titik pemulihan %s dipulihkan"
+	],
+	"Checkpoint %s saved": [
+		"Titik pemulihan %s disimpan"
+	],
+	"Checkpoint not found.": [
+		"Titik pemulihan tidak ditemukan."
+	],
+	"Checkpoint saved": [
+		"Titik pemulihan disimpan"
+	],
+	"Checkpoints": [
+		"Titik pemulihan"
+	],
+	"Checkpoints aren’t supported for MySQL sites yet.": [
+		"Titik pemulihan belum didukung untuk situs MySQL."
+	],
+	"Checkpoints deleted": [
+		"Titik pemulihan dihapus"
+	],
+	"Checkpoints you saved yourself are deleted too. You won’t be able to restore the site to any of them.": [
+		"Titik pemulihan yang Anda simpan sendiri juga dihapus. Anda tidak akan dapat memulihkan situs ke titik mana pun."
+	],
+	"Choose a WordPress.com site with `--remote-site <ID or address>`, or run this in a Studio site connected to one.": [
+		"Pilih situs WordPress.com dengan `--remote-site <ID or address>`, atau jalankan perintah ini di situs Studio yang terhubung ke situs WordPress.com."
+	],
+	"Choose a folder containing an existing WordPress site or a static HTML site.": [
+		"Pilih folder yang berisi situs WordPress yang sudah ada atau situs HTML statis."
+	],
 	"Choose a folder containing an existing WordPress site.": [
 		"Pilih folder yang berisi situs WordPress yang sudah ada."
-	],
-	"Choose a host": [
-		"Pilih host"
 	],
 	"Choose a provider": [
 		"Pilih penyedia"
@@ -295,8 +586,14 @@
 	"Choose a site with `--remote-site %s:<site>`.": [
 		"Pilih situs dengan `--remote-site %s:<site>`."
 	],
+	"Choose a supported backup file": [
+		"Pilih file cadangan yang didukung"
+	],
 	"Choose a topic": [
 		"Pilih topik"
+	],
+	"Choose an agent": [
+		"Pilih agen"
 	],
 	"Choose an empty folder to use a source. The selected folder already contains a WordPress site.": [
 		"Pilih folder kosong untuk menggunakan sumber. Folder yang dipilih sudah berisi situs WordPress."
@@ -304,11 +601,14 @@
 	"Choose color": [
 		"Pilih warna"
 	],
+	"Choose file or folder": [
+		"Pilih file atau folder"
+	],
 	"Choose specific files": [
 		"Pilih file tertentu"
 	],
-	"Choose what powers chat in WordPress Studio.": [
-		"Pilih apa yang menjalankan obrolan di WordPress Studio."
+	"Choose when WordPress Studio asks for approval in chats.": [
+		"Pilih kapan WordPress Studio meminta persetujuan dalam obrolan."
 	],
 	"Claude subscription": [
 		"Langganan Claude"
@@ -319,11 +619,23 @@
 	"Clear reply": [
 		"Hapus balasan"
 	],
+	"Clear site filter": [
+		"Hapus filter situs"
+	],
+	"Click anywhere, select an area, or draw right on the page. Add a note about what you’d like to change.": [
+		"Klik di mana saja, pilih area, atau gambar langsung di halaman. Tambahkan catatan tentang apa yang ingin Anda ubah."
+	],
 	"Close %s": [
 		"Tutup %s"
 	],
+	"Close Add a WordPress": [
+		"Tutup Tambahkan situs WordPress"
+	],
 	"Close all tabs": [
 		"Tutup semua tab"
+	],
+	"Close and retry": [
+		"Tutup dan coba lagi"
 	],
 	"Close other tab": [
 		"Tutup tab lainnya",
@@ -338,14 +650,23 @@
 	"Command:": [
 		"Perintah:"
 	],
+	"Complete the purchase at WordPress.com checkout:": [
+		"Selesaikan pembelian di halaman checkout WordPress.com:"
+	],
+	"Confirm before archiving chats": [
+		"Konfirmasi sebelum mengarsipkan obrolan"
+	],
+	"Confirming changes": [
+		"Konfirmasi perubahan"
+	],
+	"Confirming site changes": [
+		"Konfirmasi perubahan situs"
+	],
 	"Connect %s first.": [
 		"Hubungkan %s terlebih dahulu."
 	],
 	"Connect %s now?": [
 		"Hubungkan %s sekarang?"
-	],
-	"Connect AI providers": [
-		"Hubungkan penyedia AI"
 	],
 	"Connect a provider": [
 		"Hubungkan penyedia"
@@ -356,11 +677,26 @@
 	"Connect a site": [
 		"Hubungkan situs"
 	],
+	"Connect another MCP app to your local sites.": [
+		"Hubungkan aplikasi MCP lain ke situs lokal Anda."
+	],
+	"Connect it: keep it at its registrar and point it at the site": [
+		"Hubungkan: tetap di registrarnya dan arahkan ke situs"
+	],
+	"Connect providers": [
+		"Hubungkan penyedia"
+	],
 	"Connect to %s": [
 		"Hubungkan ke %s"
 	],
 	"Connect to an existing site": [
 		"Hubungkan ke situs yang sudah ada"
+	],
+	"Connect to the internet to log in or create an account.": [
+		"Sambungkan ke internet untuk login atau membuat akun."
+	],
+	"Connect to your WordPress site and make changes directly on the live site.": [
+		"Hubungkan ke situs WordPress Anda dan buat perubahan langsung di situs aktif."
 	],
 	"Connected %s.": [
 		"%s terhubung."
@@ -368,20 +704,44 @@
 	"Connecting": [
 		"Menghubungkan"
 	],
-	"Connecting to WordPress.com": [
-		"Menghubungkan ke WordPress.com"
+	"Connecting %s needs a site hosted by WordPress.com.": [
+		"Menghubungkan %s memerlukan situs yang di-hosting WordPress.com."
 	],
-	"Connecting to the %s site…": [
-		"Menghubungkan ke situs %s…"
+	"Connecting points a domain at a site hosted by WordPress.com. For a site hosted elsewhere, set the domain’s DNS at its registrar.": [
+		"Menghubungkan berarti mengarahkan domain ke situs yang di-hosting WordPress.com. Untuk situs yang di-hosting di tempat lain, atur DNS domain di registrarnya."
 	],
 	"Continue on %s": [
 		"Lanjutkan di %s"
 	],
+	"Continue on GitHub": [
+		"Lanjutkan di GitHub"
+	],
+	"Continue on Spacefast": [
+		"Lanjutkan di Spacefast"
+	],
+	"Continue on “%s” in a new chat": [
+		"Lanjutkan di “%s” dalam obrolan baru"
+	],
 	"Continue to %s": [
 		"Lanjutkan ke %s"
 	],
+	"Continue to Grok Build": [
+		"Lanjutkan ke Grok Build"
+	],
+	"Continue tour": [
+		"Lanjutkan tur"
+	],
 	"Continue with GitHub": [
 		"Lanjutkan dengan GitHub"
+	],
+	"Controls when WordPress Studio asks for approval.": [
+		"Mengatur kapan WordPress Studio meminta persetujuan."
+	],
+	"Copy from": [
+		"Salin dari"
+	],
+	"Copy invite link": [
+		"Salin tautan undangan"
 	],
 	"Copy links": [
 		"Salin tautan"
@@ -389,20 +749,35 @@
 	"Cotton Tail": [
 		"Cotton Tail"
 	],
+	"Could not back up the site database.": [
+		"Tidak dapat mencadangkan basis data situs."
+	],
 	"Could not check Spacefast team access": [
 		"Tidak dapat memeriksa akses tim Spacefast"
 	],
-	"Could not connect to %1$s over SSH: %2$s": [
-		"Tidak dapat terhubung ke %1$s melalui SSH: %2$s"
+	"Could not check hosting eligibility.": [
+		"Tidak dapat memeriksa kelayakan hosting."
 	],
 	"Could not connect to WordPress.com": [
 		"Tidak dapat terhubung ke WordPress.com"
 	],
-	"Could not connect to the %s site": [
-		"Tidak dapat terhubung ke situs %s"
+	"Could not create an agent-scoped application password. Check that application passwords are enabled for the WordPress user.": [
+		"Tidak dapat membuat kata sandi aplikasi khusus agen. Pastikan kata sandi aplikasi diaktifkan untuk pengguna WordPress tersebut."
+	],
+	"Could not determine the remote site's wp-content directory, so --only cannot be used for this site. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"Direktori wp-content situs jarak jauh tidak dapat ditentukan, sehingga --only tidak dapat digunakan untuk situs ini. WordPress atau basis datanya tidak dapat dimuat di situs jarak jauh. Pastikan situs jarak jauh berfungsi, lalu coba lagi."
+	],
+	"Could not determine the remote site's wp-content directory, so its files cannot be pulled. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"Direktori wp-content situs jarak jauh tidak dapat ditentukan, sehingga file-nya tidak dapat ditarik. WordPress atau basis datanya tidak dapat dimuat di situs jarak jauh. Pastikan situs jarak jauh berfungsi, lalu coba lagi."
+	],
+	"Could not finish activating hosting features. Check the site on WordPress.com.": [
+		"Tidak dapat menyelesaikan pengaktifan fitur hosting. Periksa situs di WordPress.com."
 	],
 	"Could not load %s sites.": [
 		"Tidak dapat memuat situs %s."
+	],
+	"Could not move %s. Another program may have a file in it open: close any editor, terminal or file browser using the site folder, then run the pull again.": [
+		"Tidak dapat memindahkan %s. Program lain mungkin sedang membuka file di dalamnya: tutup editor, terminal, atau pengelola file yang menggunakan folder situs, lalu jalankan penarikan lagi."
 	],
 	"Could not open %s": [
 		"Tidak dapat membuka %s"
@@ -410,8 +785,20 @@
 	"Could not open DevTools": [
 		"Tidak dapat membuka DevTools"
 	],
+	"Could not open WordPress.com": [
+		"Tidak dapat membuka WordPress.com"
+	],
+	"Could not parse information about installed plugins and themes to create meta.json file.": [
+		"Tidak dapat mengurai informasi plugin dan tema yang terinstal untuk membuat file meta.json."
+	],
+	"Could not parse the plugins and themes list. The WP CLI output: %s": [
+		"Tidak dapat mengurai daftar plugin dan tema. Output WP-CLI: %s"
+	],
 	"Could not read the WordPress site in %s.": [
 		"Tidak dapat membaca situs WordPress di %s."
+	],
+	"Could not read the site: %s": [
+		"Tidak dapat membaca situs: %s"
 	],
 	"Could not read the table prefix from wp-config.php": [
 		"Tidak dapat membaca prefiks tabel dari wp-config.php"
@@ -419,14 +806,14 @@
 	"Could not read your settings": [
 		"Tidak dapat membaca pengaturan Anda"
 	],
-	"Could not reset appearance. Please try again.": [
-		"Tidak dapat mengatur ulang tampilan. Coba lagi."
+	"Could not recover the previous site address.": [
+		"Tidak dapat memulihkan alamat situs sebelumnya."
 	],
-	"Could not reset interface. Please try again.": [
-		"Tidak dapat mengatur ulang antarmuka. Coba lagi."
+	"Could not recover the previous site address. Database backup: %s": [
+		"Tidak dapat memulihkan alamat situs sebelumnya. Cadangan basis data: %s"
 	],
-	"Could not search chats.": [
-		"Tidak dapat mencari obrolan."
+	"Could not restore the site database.": [
+		"Tidak dapat memulihkan basis data situs."
 	],
 	"Could not set $table_prefix to \"%s\" in wp-config.php.": [
 		"Tidak dapat mengatur $table_prefix ke \"%s\" di wp-config.php."
@@ -434,11 +821,8 @@
 	"Could not take screenshot": [
 		"Tidak dapat mengambil tangkapan layar"
 	],
-	"Could not update settings. Please try again.": [
-		"Tidak dapat memperbarui pengaturan. Coba lagi."
-	],
-	"Could not update the admin bar setting. Please try again.": [
-		"Tidak dapat memperbarui pengaturan bilah admin. Coba lagi."
+	"Could not update links to %s.": [
+		"Tidak dapat memperbarui tautan ke %s."
 	],
 	"Could not verify the credential with Anthropic.": [
 		"Tidak dapat memverifikasi kredensial dengan Anthropic."
@@ -446,14 +830,35 @@
 	"Couldn't load providers.": [
 		"Tidak dapat memuat penyedia."
 	],
+	"Couldn’t capture the selected area": [
+		"Tidak dapat menangkap area yang dipilih"
+	],
+	"Couldn’t check for local sites": [
+		"Tidak dapat memeriksa situs lokal"
+	],
 	"Couldn’t check previews.": [
 		"Tidak dapat memeriksa pratinjau."
 	],
 	"Couldn’t check who can view new sites for this team.": [
 		"Tidak dapat memeriksa siapa yang dapat melihat situs baru untuk tim ini."
 	],
+	"Couldn’t connect to %s": [
+		"Tidak dapat terhubung ke %s"
+	],
+	"Couldn’t delete the skill": [
+		"Tidak dapat menghapus keterampilan"
+	],
+	"Couldn’t load Blueprints": [
+		"Tidak dapat memuat rancangan"
+	],
+	"Couldn’t load WordPress.com and Pressable sites": [
+		"Tidak dapat memuat situs WordPress.com dan Pressable"
+	],
 	"Couldn’t load apps.": [
 		"Tidak dapat memuat aplikasi."
+	],
+	"Couldn’t load saved SSH sites": [
+		"Tidak dapat memuat situs SSH yang tersimpan"
 	],
 	"Couldn’t load your %s sites": [
 		"Tidak dapat memuat situs %s Anda"
@@ -461,17 +866,95 @@
 	"Couldn’t load your %s sites.": [
 		"Tidak dapat memuat situs %s Anda."
 	],
+	"Couldn’t load your account.": [
+		"Tidak dapat memuat akun Anda."
+	],
 	"Couldn’t load your previews.": [
 		"Tidak dapat memuat pratinjau Anda."
+	],
+	"Couldn’t open site": [
+		"Tidak dapat membuka situs"
+	],
+	"Couldn’t open the folder": [
+		"Tidak dapat membuka folder"
+	],
+	"Couldn’t open the instructions file": [
+		"Tidak dapat membuka file instruksi"
+	],
+	"Couldn’t open the new preview": [
+		"Tidak dapat membuka pratinjau baru"
+	],
+	"Couldn’t open the skill": [
+		"Tidak dapat membuka keterampilan"
+	],
+	"Couldn’t open the skill on GitHub": [
+		"Tidak dapat membuka keterampilan di GitHub"
+	],
+	"Couldn’t open the source": [
+		"Tidak dapat membuka sumber"
+	],
+	"Couldn’t pull changes": [
+		"Tidak dapat menarik perubahan"
+	],
+	"Couldn’t pull changes into %s": [
+		"Tidak dapat menarik perubahan ke %s"
+	],
+	"Couldn’t reach your provider": [
+		"Tidak dapat menjangkau penyedia Anda"
+	],
+	"Couldn’t reset appearance": [
+		"Tidak dapat mengatur ulang tampilan"
+	],
+	"Couldn’t reset interface": [
+		"Tidak dapat mengatur ulang antarmuka"
+	],
+	"Couldn’t restore the checkpoint": [
+		"Tidak dapat memulihkan titik pemulihan"
+	],
+	"Couldn’t resume the message queue": [
+		"Tidak dapat melanjutkan antrean pesan"
+	],
+	"Couldn’t save a checkpoint of the site, so it was left unchanged": [
+		"Tidak dapat menyimpan titik pemulihan situs, sehingga situs tidak diubah"
+	],
+	"Couldn’t save the archive confirmation preference": [
+		"Tidak dapat menyimpan preferensi konfirmasi pengarsipan"
+	],
+	"Couldn’t save your settings": [
+		"Tidak dapat menyimpan pengaturan Anda"
+	],
+	"Couldn’t save. Try again.": [
+		"Tidak dapat menyimpan. Coba lagi."
+	],
+	"Couldn’t send": [
+		"Tidak dapat mengirim"
+	],
+	"Couldn’t start a new chat": [
+		"Tidak dapat memulai obrolan baru"
+	],
+	"Couldn’t start the chat": [
+		"Tidak dapat memulai obrolan"
+	],
+	"Couldn’t stop the response": [
+		"Tidak dapat menghentikan respons"
+	],
+	"Couldn’t update WordPress Studio": [
+		"Tidak dapat memperbarui WordPress Studio"
+	],
+	"Couldn’t update site confirmations": [
+		"Tidak dapat memperbarui konfirmasi situs"
 	],
 	"Create %s": [
 		"Buat %s"
 	],
-	"Create an account or log in to connect your WordPress.com or Pressable sites.": [
-		"Buat akun atau login untuk menghubungkan situs WordPress.com atau Pressable Anda."
+	"Create a site": [
+		"Buat situs"
 	],
-	"Create in chat instead": [
-		"Buat di obrolan saja"
+	"Create local site": [
+		"Buat situs lokal"
+	],
+	"Create section": [
+		"Buat bagian"
 	],
 	"Create skill": [
 		"Buat keterampilan"
@@ -479,14 +962,35 @@
 	"Create user": [
 		"Buat pengguna"
 	],
+	"Creating local site": [
+		"Membuat situs lokal"
+	],
 	"Creating preview": [
 		"Membuat pratinjau"
+	],
+	"Credit balance unavailable.": [
+		"Saldo kredit tidak tersedia."
+	],
+	"Credits arrive after the refund period.": [
+		"Kredit diberikan setelah masa pengembalian dana berakhir."
+	],
+	"Current skill": [
+		"Keterampilan saat ini"
+	],
+	"Currently using WordPress %s.": [
+		"Saat ini menggunakan WordPress %s."
 	],
 	"Custom selection": [
 		"Pilihan khusus"
 	],
+	"Database and selected files": [
+		"Basis data dan file terpilih"
+	],
 	"Deactivate all plugins": [
 		"Nonaktifkan semua plugin"
+	],
+	"Decline": [
+		"Tolak"
 	],
 	"Default": [
 		"Default"
@@ -494,8 +998,14 @@
 	"Default AI provider": [
 		"Penyedia AI default"
 	],
+	"Default apps": [
+		"Aplikasi default"
+	],
 	"Default browser": [
 		"Browser default"
+	],
+	"Default chat provider": [
+		"Penyedia obrolan default"
 	],
 	"Default code editor": [
 		"Editor kode default"
@@ -503,11 +1013,17 @@
 	"Default hosting provider": [
 		"Penyedia hosting default"
 	],
+	"Default image generation provider": [
+		"Penyedia pembuatan gambar default"
+	],
 	"Default image provider": [
 		"Penyedia gambar default"
 	],
-	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+	"Default image provider option, short for automatic: try the current chat provider first\u0004Auto": [
 		"Otomatis"
+	],
+	"Default site folder": [
+		"Folder situs default"
 	],
 	"Default terminal app": [
 		"Aplikasi terminal default"
@@ -515,20 +1031,62 @@
 	"Delete %s": [
 		"Hapus %s"
 	],
+	"Delete a checkpoint, or all of them": [
+		"Hapus satu titik pemulihan, atau semuanya"
+	],
+	"Delete a preview site": [
+		"Hapus situs pratinjau"
+	],
+	"Delete a site": [
+		"Hapus situs"
+	],
+	"Delete a site and its chats": [
+		"Hapus situs beserta obrolannya"
+	],
 	"Delete a site to create a new one.": [
 		"Hapus situs untuk membuat yang baru."
 	],
-	"Delete annotation: %s": [
-		"Hapus anotasi: %s"
+	"Delete all checkpoints": [
+		"Hapus semua titik pemulihan"
+	],
+	"Delete all checkpoints of %s?": [
+		"Hapus semua titik pemulihan %s?"
+	],
+	"Delete all of the site’s checkpoints, the ones you saved too": [
+		"Hapus semua titik pemulihan situs, termasuk yang Anda simpan sendiri"
+	],
+	"Delete all of the site’s checkpoints?": [
+		"Hapus semua titik pemulihan situs?"
+	],
+	"Delete annotation %1$d: %2$s": [
+		"Hapus anotasi %1$d: %2$s"
+	],
+	"Delete checkpoint": [
+		"Hapus titik pemulihan"
+	],
+	"Delete checkpoint?": [
+		"Hapus titik pemulihan?"
 	],
 	"Delete plugin": [
 		"Hapus plugin"
 	],
-	"Delete skill": [
-		"Hapus keterampilan"
+	"Delete queued message": [
+		"Hapus pesan dalam antrean"
+	],
+	"Delete section": [
+		"Hapus bagian"
+	],
+	"Delete section?": [
+		"Hapus bagian?"
+	],
+	"Delete the site \"%s\" and its chats, and move its files to the trash?": [
+		"Hapus situs \"%s\" beserta obrolannya, dan pindahkan file-nya ke tempat sampah?"
 	],
 	"Delete theme": [
 		"Hapus tema"
+	],
+	"Delete this checkpoint?": [
+		"Hapus titik pemulihan ini?"
 	],
 	"Delete user": [
 		"Hapus pengguna"
@@ -536,11 +1094,14 @@
 	"Delete “%1$s” from %2$s?": [
 		"Hapus “%1$s” dari %2$s?"
 	],
-	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
-		"Hapus “%s” dari semua situs, dan dari ~/.agents/skills, tempat agen lain Anda menggunakannya?"
+	"Deleting checkpoints…": [
+		"Menghapus titik pemulihan…"
 	],
-	"Delete “%s” from all sites?": [
-		"Hapus “%s” dari semua situs?"
+	"Deleting checkpoint…": [
+		"Menghapus titik pemulihan…"
+	],
+	"Delivery not confirmed": [
+		"Pengiriman belum dikonfirmasi"
 	],
 	"Describe what you’d like to build or change (optional)…": [
 		"Jelaskan apa yang ingin Anda buat atau ubah (opsional)…"
@@ -557,23 +1118,83 @@
 	"Discard changes?": [
 		"Buang perubahan?"
 	],
+	"Discard this annotation?": [
+		"Buang anotasi ini?"
+	],
+	"Dismiss credit notice": [
+		"Tutup pemberitahuan kredit"
+	],
 	"Dismiss tip": [
 		"Tutup tips"
 	],
-	"Do more with WordPress": [
-		"Lakukan lebih banyak hal dengan WordPress"
+	"Docs": [
+		"Dokumentasi"
+	],
+	"Domains to check, such as example.com": [
+		"Domain yang akan diperiksa, misalnya example.com"
+	],
+	"Done, thanks!": [
+		"Selesai, terima kasih!"
+	],
+	"Don’t ask again": [
+		"Jangan tanyakan lagi"
 	],
 	"Download WordPress Studio": [
 		"Unduh WordPress Studio"
 	],
+	"Download WordPress Studio %s?": [
+		"Unduh WordPress Studio %s?"
+	],
+	"Download the WordPress Studio update?": [
+		"Unduh pembaruan WordPress Studio?"
+	],
 	"Download update": [
 		"Unduh pembaruan"
 	],
-	"Downloading site…": [
-		"Mengunduh situs…"
+	"Download version %s": [
+		"Unduh versi %s"
 	],
-	"Edit annotation: %s": [
-		"Edit anotasi: %s"
+	"Downloading version %s": [
+		"Mengunduh versi %s"
+	],
+	"Drop your file or folder here": [
+		"Letakkan file atau folder Anda di sini"
+	],
+	"Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.": [
+		"Dapatkan %s kredit AI saat teman bergabung melalui tautan Anda dan melakukan pembelian pertama di WordPress.com."
+	],
+	"Edit annotation %1$d: %2$s": [
+		"Edit anotasi %1$d: %2$s"
+	],
+	"Edit local connection": [
+		"Edit koneksi lokal"
+	],
+	"Edit message": [
+		"Edit pesan"
+	],
+	"Edit on your computer. Publish when you’re ready.": [
+		"Edit di komputer Anda. Publikasikan saat Anda siap."
+	],
+	"Edit your live site in chat": [
+		"Edit situs aktif Anda dari obrolan"
+	],
+	"Edits apply directly to %s.": [
+		"Editan langsung diterapkan ke %s."
+	],
+	"Edits apply directly to the development site.": [
+		"Editan langsung diterapkan ke situs development."
+	],
+	"Edits apply directly to the staging site.": [
+		"Editan langsung diterapkan ke situs staging."
+	],
+	"Edits here go live immediately.": [
+		"Editan di sini langsung tayang."
+	],
+	"Effort": [
+		"Upaya"
+	],
+	"Effort for %s": [
+		"Upaya untuk %s"
 	],
 	"Email log": [
 		"Log email"
@@ -581,8 +1202,8 @@
 	"Email log could not load.": [
 		"Log email tidak dapat dimuat."
 	],
-	"Enable anonymous usage statistics": [
-		"Aktifkan statistik penggunaan anonim"
+	"Enable the CLI in your terminal": [
+		"Aktifkan CLI di terminal Anda"
 	],
 	"Ends on %s": [
 		"Berakhir pada %s"
@@ -596,11 +1217,17 @@
 	"Enter a token from claude setup-token, not an API key.": [
 		"Masukkan token dari claude setup-token, bukan kunci API."
 	],
+	"Enter a website URL that starts with http:// or https://.": [
+		"Masukkan URL situs web yang diawali dengan http:// atau https://."
+	],
+	"Enter a whole number from 1024 to 65535.": [
+		"Masukkan bilangan bulat dari 1024 hingga 65535."
+	],
+	"Enter an existing WordPress user in the site’s connection settings.": [
+		"Masukkan pengguna WordPress yang sudah ada di pengaturan koneksi situs."
+	],
 	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
 		"Masukkan perintah yang menjalankan PHP, seperti php atau /opt/plesk/php/8.3/bin/php."
-	],
-	"Enter the folder WordPress is in, such as /var/www/html.": [
-		"Masukkan folder tempat WordPress berada, seperti /var/www/html."
 	],
 	"Enter the folder’s full path.": [
 		"Masukkan jalur lengkap folder."
@@ -620,11 +1247,29 @@
 	"Everything": [
 		"Semuanya"
 	],
+	"Everything changed in the site since then is undone, including changes made outside the chat, such as in the Site Editor or wp-admin. The site’s current state is saved as a checkpoint first.": [
+		"Semua perubahan pada situs sejak saat itu dibatalkan, termasuk perubahan yang dibuat di luar obrolan, misalnya di Editor Situs atau wp-admin. Kondisi situs saat ini disimpan dahulu sebagai titik pemulihan."
+	],
+	"Everything changed in the site since this checkpoint will be undone. Its current state is saved as a checkpoint first. Restore it?": [
+		"Semua perubahan pada situs sejak titik pemulihan ini akan dibatalkan. Kondisi situs saat ini disimpan dahulu sebagai titik pemulihan. Pulihkan?"
+	],
 	"Existing WordPress site": [
 		"Situs WordPress yang sudah ada"
 	],
+	"Existing site": [
+		"Situs yang sudah ada"
+	],
+	"Export a site": [
+		"Ekspor situs"
+	],
 	"Export site as static HTML files": [
 		"Ekspor situs sebagai file HTML statis"
+	],
+	"Export the full site, just the content, just the database, or a Blueprint of the full site, users included, that opens in WordPress Studio as a copy of it. Default exports full site.": [
+		"Ekspor seluruh situs, hanya konten, hanya basis data, atau rancangan seluruh situs, termasuk pengguna, yang terbuka di WordPress Studio sebagai salinannya. Secara default, seluruh situs diekspor."
+	],
+	"Exporting Blueprint…": [
+		"Mengekspor rancangan…"
 	],
 	"External AI apps": [
 		"Aplikasi AI eksternal"
@@ -632,14 +1277,41 @@
 	"Failed after %s": [
 		"Gagal setelah %s"
 	],
+	"Failed to add %s to the cart": [
+		"Gagal menambahkan %s ke keranjang"
+	],
+	"Failed to add the domain": [
+		"Gagal menambahkan domain"
+	],
+	"Failed to add the domain to the cart": [
+		"Gagal menambahkan domain ke keranjang"
+	],
 	"Failed to back up the remote site": [
 		"Gagal mencadangkan situs jarak jauh"
+	],
+	"Failed to change the nameservers": [
+		"Gagal mengubah server nama"
+	],
+	"Failed to change the nameservers of %s": [
+		"Gagal mengubah server nama %s"
+	],
+	"Failed to change the primary domain": [
+		"Gagal mengubah domain utama"
+	],
+	"Failed to check %s": [
+		"Gagal memeriksa %s"
 	],
 	"Failed to check backup size": [
 		"Gagal memeriksa ukuran cadangan"
 	],
 	"Failed to check backup status": [
 		"Gagal memeriksa status cadangan"
+	],
+	"Failed to check the authorization code": [
+		"Gagal memeriksa kode otorisasi"
+	],
+	"Failed to check the domain": [
+		"Gagal memeriksa domain"
 	],
 	"Failed to check the preview site": [
 		"Gagal memeriksa situs pratinjau"
@@ -650,6 +1322,12 @@
 	"Failed to create the Space": [
 		"Gagal membuat Space"
 	],
+	"Failed to delete the checkpoint": [
+		"Gagal menghapus titik pemulihan"
+	],
+	"Failed to delete the site’s checkpoints. Proceeding anyway…": [
+		"Gagal menghapus titik pemulihan situs. Tetap melanjutkan…"
+	],
 	"Failed to download the site": [
 		"Gagal mengunduh situs"
 	],
@@ -659,11 +1337,38 @@
 	"Failed to find existing preview site in config": [
 		"Gagal menemukan situs pratinjau yang ada di konfigurasi"
 	],
+	"Failed to find the WordPress.com site": [
+		"Gagal menemukan situs WordPress.com"
+	],
 	"Failed to find the preview site’s launch link": [
 		"Gagal menemukan tautan peluncuran situs pratinjau"
 	],
+	"Failed to get site plugins and themes: %s": [
+		"Gagal mengambil plugin dan tema situs: %s"
+	],
 	"Failed to initiate backup": [
 		"Gagal memulai pencadangan"
+	],
+	"Failed to list checkpoints": [
+		"Gagal menampilkan daftar titik pemulihan"
+	],
+	"Failed to load DNS records": [
+		"Gagal memuat data DNS"
+	],
+	"Failed to load domains": [
+		"Gagal memuat domain"
+	],
+	"Failed to load the DNS records of %s": [
+		"Gagal memuat data DNS %s"
+	],
+	"Failed to load the nameservers": [
+		"Gagal memuat server nama"
+	],
+	"Failed to load the nameservers of %s": [
+		"Gagal memuat server nama %s"
+	],
+	"Failed to load the site’s domains": [
+		"Gagal memuat domain situs"
 	],
 	"Failed to load your %s sites": [
 		"Gagal memuat situs %s Anda"
@@ -671,8 +1376,32 @@
 	"Failed to load your Spacefast teams": [
 		"Gagal memuat tim Spacefast Anda"
 	],
+	"Failed to load your domains": [
+		"Gagal memuat domain Anda"
+	],
+	"Failed to make %s the primary domain": [
+		"Gagal menjadikan %s sebagai domain utama"
+	],
+	"Failed to read the cart": [
+		"Gagal membaca keranjang"
+	],
+	"Failed to restore the checkpoint": [
+		"Gagal memulihkan titik pemulihan"
+	],
+	"Failed to save the checkpoint": [
+		"Gagal menyimpan titik pemulihan"
+	],
+	"Failed to search for domains": [
+		"Gagal mencari domain"
+	],
 	"Failed to set up WordPress": [
 		"Gagal menyiapkan WordPress"
+	],
+	"Failed to update DNS records": [
+		"Gagal memperbarui data DNS"
+	],
+	"Failed to update the DNS records of %s": [
+		"Gagal memperbarui data DNS %s"
 	],
 	"Feedback areas": [
 		"Area feedback"
@@ -692,20 +1421,50 @@
 	"File…": [
 		"File…"
 	],
-	"Finish activating hosting on WordPress.com before publishing.": [
-		"Selesaikan aktivasi hosting di WordPress.com sebelum menerbitkan."
+	"Filter sites": [
+		"Filter situs"
 	],
-	"Finish queued messages before branching.": [
-		"Selesaikan pesan dalam antrean sebelum membuat cabang."
+	"Filter sites in %s": [
+		"Filter situs di %s"
 	],
-	"First use": [
-		"Penggunaan pertama"
+	"Find a domain for Midnight Trio": [
+		"Carikan domain untuk Midnight Trio"
 	],
-	"For working on sites.": [
-		"Untuk mengerjakan situs."
+	"Find a domain in chat": [
+		"Cari domain dari obrolan"
+	],
+	"Find a site via SSH": [
+		"Temukan situs melalui SSH"
+	],
+	"Find site": [
+		"Temukan situs"
+	],
+	"Find the WordPress site on your server, then choose where to work.": [
+		"Temukan situs WordPress di server Anda, lalu pilih tempat bekerja."
+	],
+	"Find your sites": [
+		"Temukan situs Anda"
+	],
+	"Find, buy and manage domains on WordPress.com": [
+		"Cari, beli, dan kelola domain di WordPress.com"
+	],
+	"Finishing setup on WordPress.com…": [
+		"Menyelesaikan penyiapan di WordPress.com…"
+	],
+	"For this chat.": [
+		"Untuk obrolan ini."
 	],
 	"Free": [
 		"Gratis"
+	],
+	"Free for the first year with the site’s plan": [
+		"Gratis untuk tahun pertama dengan paket situs"
+	],
+	"Free up disk space to export this site": [
+		"Kosongkan ruang disk untuk mengekspor situs ini"
+	],
+	"Friends joined": [
+		"Teman yang bergabung"
 	],
 	"Gemini API key": [
 		"Kunci API Gemini"
@@ -716,17 +1475,41 @@
 	"Generating static site…": [
 		"Membuat situs statis…"
 	],
+	"Get a domain on WordPress.com, for a WordPress.com site or on its own: adds it to the cart and opens checkout": [
+		"Dapatkan domain di WordPress.com, untuk situs WordPress.com atau tersendiri: menambahkannya ke keranjang dan membuka checkout"
+	],
+	"Get free starter AI credits.": [
+		"Dapatkan kredit AI awal gratis."
+	],
+	"Get ready to chat": [
+		"Bersiaplah untuk mengobrol"
+	],
+	"Getting started": [
+		"Memulai"
+	],
 	"Giant Steps": [
 		"Giant Steps"
 	],
 	"GitHub sign-in was declined.": [
 		"Login GitHub ditolak."
 	],
-	"Give the skill a name with letters or numbers.": [
-		"Beri nama keterampilan menggunakan huruf atau angka."
+	"Give it a moment, then try again.": [
+		"Tunggu sebentar, lalu coba lagi."
+	],
+	"Give the ID of a checkpoint, or --all": [
+		"Berikan ID titik pemulihan, atau --all"
+	],
+	"Go to": [
+		"Buka"
+	],
+	"Google Gemini API key": [
+		"Kunci API Google Gemini"
 	],
 	"Green Dolphin Street": [
 		"Green Dolphin Street"
+	],
+	"Grok Build": [
+		"Grok Build"
 	],
 	"Grok sign-in could not be started. Try again.": [
 		"Login Grok tidak dapat dimulai. Coba lagi."
@@ -734,17 +1517,29 @@
 	"Grok sign-in was declined.": [
 		"Login Grok ditolak."
 	],
+	"Group sites by client or project.": [
+		"Kelompokkan situs berdasarkan klien atau proyek."
+	],
+	"HTTPS certificate isn’t trusted": [
+		"Sertifikat HTTPS tidak dipercaya"
+	],
+	"Help improve WordPress Studio": [
+		"Bantu tingkatkan WordPress Studio"
+	],
+	"Herdr": [
+		"Herdr"
+	],
+	"Hide WordPress admin bar by default": [
+		"Sembunyikan bilah admin WordPress secara default"
+	],
 	"Hide admin bar": [
 		"Sembunyikan bilah admin"
-	],
-	"Hide admin bar by default": [
-		"Sembunyikan bilah admin secara default"
 	],
 	"Hide chat": [
 		"Sembunyikan obrolan"
 	],
-	"Hide chat when starting sites": [
-		"Sembunyikan obrolan saat memulai situs"
+	"Hide chat when a site starts": [
+		"Sembunyikan obrolan saat situs dimulai"
 	],
 	"Hide panel": [
 		"Sembunyikan panel"
@@ -755,11 +1550,14 @@
 	"High": [
 		"Tinggi"
 	],
-	"Hints": [
-		"Petunjuk"
-	],
 	"Host": [
 		"Host"
+	],
+	"Hosting": [
+		"Hosting"
+	],
+	"Hosting features are active. WordPress.com is still finishing setup, which can take a few more minutes.": [
+		"Fitur hosting sudah aktif. WordPress.com masih menyelesaikan penyiapan, yang dapat memakan waktu beberapa menit lagi."
 	],
 	"Hosting providers": [
 		"Penyedia hosting"
@@ -767,17 +1565,41 @@
 	"Hostname of the preview site": [
 		"Nama host situs pratinjau"
 	],
-	"How to connect": [
-		"Cara menghubungkan"
+	"Hosts": [
+		"Host"
 	],
-	"How to run PHP on the server, when it isn’t php.": [
-		"Cara menjalankan PHP di server, jika bukan php."
+	"How do I save a checkpoint?": [
+		"Bagaimana cara menyimpan titik pemulihan?"
+	],
+	"How many domains to suggest": [
+		"Jumlah domain yang disarankan"
+	],
+	"ID": [
+		"ID"
+	],
+	"ID of the checkpoint, as `studio checkpoint list` shows it": [
+		"ID titik pemulihan, seperti yang ditampilkan `studio checkpoint list`"
 	],
 	"Image annotation": [
 		"Anotasi gambar"
 	],
+	"Image generation": [
+		"Pembuatan gambar"
+	],
+	"Image generation provider": [
+		"Penyedia pembuatan gambar"
+	],
+	"Import a blueprint, backup, or static site": [
+		"Impor rancangan, cadangan, atau situs statis"
+	],
+	"Import a site": [
+		"Impor situs"
+	],
 	"Import cancelled": [
 		"Impor dibatalkan"
+	],
+	"Import from a website URL": [
+		"Impor dari URL situs web"
 	],
 	"Import media": [
 		"Impor media"
@@ -785,8 +1607,17 @@
 	"Import site": [
 		"Impor situs"
 	],
+	"Importing static site…": [
+		"Mengimpor situs statis…"
+	],
 	"Include this chat’s transcript": [
 		"Sertakan transkrip obrolan ini"
+	],
+	"Insert a new line": [
+		"Sisipkan baris baru"
+	],
+	"Inspect a page design": [
+		"Periksa desain halaman"
 	],
 	"Inspect design": [
 		"Periksa desain"
@@ -800,14 +1631,29 @@
 	"Install theme": [
 		"Instal tema"
 	],
+	"Instruction files": [
+		"File instruksi"
+	],
 	"Interface reset.": [
 		"Antarmuka diatur ulang."
 	],
 	"Interface theme": [
 		"Tema antarmuka"
 	],
+	"Invalid export file extension. A Blueprint must be a .zip file.": [
+		"Ekstensi file ekspor tidak valid. Rancangan harus berupa file .zip."
+	],
+	"Invite a friend": [
+		"Undang teman"
+	],
+	"JSON-encoded answers to what the agent asks in this run, by question": [
+		"Jawaban berformat JSON untuk pertanyaan agen dalam proses ini, per pertanyaan"
+	],
 	"Kind of Blue": [
 		"Kind of Blue"
+	],
+	"Last pull failed. Pull again to start this site": [
+		"Penarikan terakhir gagal. Tarik lagi untuk memulai situs ini"
 	],
 	"Last updated %s": [
 		"Terakhir diperbarui %s"
@@ -815,26 +1661,35 @@
 	"Last updated on %s": [
 		"Terakhir diperbarui pada %s"
 	],
+	"Latest (automatic)": [
+		"Terbaru (otomatis)"
+	],
 	"Launch a public site with a paid plan.": [
 		"Luncurkan situs publik dengan paket berbayar."
 	],
 	"Launch on %s": [
 		"Luncurkan di %s"
 	],
-	"Lay out a seasonal lookbook post with the gallery pattern.": [
-		"Susun tata letak pos lookbook musiman dengan pola galeri."
-	],
-	"Learn about %s": [
-		"Pelajari tentang %s"
-	],
-	"Leave empty for 22.": [
-		"Biarkan kosong untuk 22."
+	"Less than %s": [
+		"Kurang dari %s"
 	],
 	"Lightweight": [
 		"Ringan"
 	],
-	"Linked from ~/.agents/skills": [
-		"Ditautkan dari ~/.agents/skills"
+	"List every domain of your WordPress.com account": [
+		"Tampilkan daftar semua domain di akun WordPress.com Anda"
+	],
+	"List the domains of a WordPress.com site, or of your whole account": [
+		"Tampilkan daftar domain suatu situs WordPress.com, atau seluruh akun Anda"
+	],
+	"List the site’s checkpoints": [
+		"Tampilkan daftar titik pemulihan situs"
+	],
+	"Live site status": [
+		"Status situs aktif"
+	],
+	"Live site. Use Alt+Shift+Left or Right Arrow to move this tab.": [
+		"Situs aktif. Gunakan Alt+Shift+Panah Kiri atau Kanan untuk memindahkan tab ini."
 	],
 	"Load skill": [
 		"Muat keterampilan"
@@ -845,8 +1700,20 @@
 	"Loading apps…": [
 		"Memuat aplikasi…"
 	],
+	"Loading your invite link": [
+		"Memuat tautan undangan Anda"
+	],
+	"Local address": [
+		"Alamat lokal"
+	],
 	"Local changes": [
 		"Perubahan lokal"
+	],
+	"Local port for this site": [
+		"Port lokal untuk situs ini"
+	],
+	"Local site": [
+		"Situs lokal"
 	],
 	"Log in or create account": [
 		"Login atau buat akun"
@@ -854,8 +1721,17 @@
 	"Log in to WordPress.com to sync sites.": [
 		"Login ke WordPress.com untuk menyinkronkan situs."
 	],
-	"Lookbook post": [
-		"Pos lookbook"
+	"Log in to see your WordPress.com and Pressable sites.": [
+		"Login untuk melihat situs WordPress.com dan Pressable Anda."
+	],
+	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
+		"Nama pengguna atau email untuk obrolan dengan agen situs. Biarkan kosong untuk menggunakan satu-satunya administrator situs."
+	],
+	"Login requires an interactive terminal. Run `studio auth login` in your own terminal.": [
+		"Login memerlukan terminal interaktif. Jalankan `studio auth login` di terminal Anda sendiri."
+	],
+	"Look up domains": [
+		"Cari domain"
 	],
 	"Low": [
 		"Rendah"
@@ -863,8 +1739,11 @@
 	"Maiden Voyage": [
 		"Maiden Voyage"
 	],
-	"Manage AI credits": [
-		"Kelola kredit AI"
+	"Make a domain the address a WordPress.com site shows under": [
+		"Jadikan suatu domain sebagai alamat tampilan situs WordPress.com"
+	],
+	"Manage account": [
+		"Kelola akun"
 	],
 	"Manage cache": [
 		"Kelola cache"
@@ -884,6 +1763,9 @@
 	"Manage menus": [
 		"Kelola menu"
 	],
+	"Manage models": [
+		"Kelola model"
+	],
 	"Manage on Spacefast": [
 		"Kelola di Spacefast"
 	],
@@ -895,6 +1777,9 @@
 	],
 	"Manage plugins": [
 		"Kelola plugin"
+	],
+	"Manage sites": [
+		"Kelola situs"
 	],
 	"Manage terms": [
 		"Kelola istilah"
@@ -911,14 +1796,35 @@
 	"Manage visibility on Spacefast.": [
 		"Kelola visibilitas di Spacefast."
 	],
+	"Manage your provider connections and choose which models to pin.": [
+		"Kelola koneksi penyedia Anda dan pilih model yang akan disematkan."
+	],
 	"Manual MCP setup": [
 		"Penyiapan MCP manual"
+	],
+	"Manual checkpoint": [
+		"Titik pemulihan manual"
+	],
+	"Mark up a page in your browser.": [
+		"Tandai halaman di browser Anda."
+	],
+	"Measure page performance": [
+		"Ukur performa halaman"
 	],
 	"Medium": [
 		"Sedang"
 	],
+	"Message actions": [
+		"Tindakan pesan"
+	],
 	"Meta API key": [
 		"Kunci API Meta"
+	],
+	"Microsoft Defender's real-time scanning may slow site creation. To speed it up, we recommend excluding files opened by WordPress Studio and its bundled PHP processes from real-time scanning.": [
+		"Pemindaian real-time Microsoft Defender dapat memperlambat pembuatan situs. Untuk mempercepatnya, sebaiknya kecualikan file yang dibuka oleh WordPress Studio dan proses PHP bawaannya dari pemindaian real-time."
+	],
+	"Model providers": [
+		"Penyedia model"
 	],
 	"Monthly": [
 		"Bulanan"
@@ -929,14 +1835,50 @@
 	"More chat actions": [
 		"Tindakan obrolan lainnya"
 	],
-	"More matches found. Refine your search to see them.": [
-		"Lebih banyak hasil cocok ditemukan. Persempit pencarian Anda untuk melihatnya."
+	"Move %s": [
+		"Pindahkan %s"
+	],
+	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
+		"Pindahkan WordPress Studio ke folder Aplikasi untuk mengaktifkan pembaruan otomatis."
+	],
+	"Move a domain you own from its current registrar": [
+		"Pindahkan domain milik Anda dari registrar saat ini"
+	],
+	"Move down": [
+		"Pindahkan ke bawah"
+	],
+	"Move up": [
+		"Pindahkan ke atas"
+	],
+	"Multiple sites can now stay expanded.": [
+		"Beberapa situs sekarang dapat tetap diperluas."
+	],
+	"Name (optional)": [
+		"Nama (opsional)"
+	],
+	"Name of the checkpoint": [
+		"Nama titik pemulihan"
+	],
+	"Name the site with `--remote-site %s:<site>`, its ID or URL.": [
+		"Sebutkan situs dengan `--remote-site %s:<site>`, ID, atau URL-nya."
 	],
 	"New WordPress Studio Site": [
 		"Situs WordPress Studio Baru"
 	],
+	"New chat in %s": [
+		"Obrolan baru di %s"
+	],
+	"New chats": [
+		"Obrolan baru"
+	],
+	"New section": [
+		"Bagian baru"
+	],
 	"New site \"%s\"": [
 		"Situs baru \"%s\""
+	],
+	"New site address: %s": [
+		"Alamat situs baru: %s"
 	],
 	"New skill": [
 		"Keterampilan baru"
@@ -944,11 +1886,32 @@
 	"New tab": [
 		"Tab baru"
 	],
-	"No completed turns to branch from yet.": [
-		"Belum ada giliran selesai untuk dicabangkan."
+	"New tour dates": [
+		"Jadwal tur baru"
+	],
+	"Newest created": [
+		"Terbaru dibuat"
+	],
+	"No": [
+		"Tidak"
+	],
+	"No WordPress.com site found matching \"%s\"": [
+		"Tidak ditemukan situs WordPress.com yang cocok dengan \"%s\""
+	],
+	"No checkpoint was saved for this message.": [
+		"Tidak ada titik pemulihan yang disimpan untuk pesan ini."
+	],
+	"No checkpoint was saved for this prompt: %s": [
+		"Tidak ada titik pemulihan yang disimpan untuk prompt ini: %s"
+	],
+	"No checkpoints": [
+		"Tidak ada titik pemulihan"
 	],
 	"No design system is available for this theme.": [
 		"Tidak ada sistem desain yang tersedia untuk tema ini."
+	],
+	"No domains found.": [
+		"Domain tidak ditemukan."
 	],
 	"No matching sites.": [
 		"Tidak ada situs yang cocok."
@@ -962,6 +1925,9 @@
 	"No providers": [
 		"Tidak ada penyedia"
 	],
+	"No sites available to connect": [
+		"Tidak ada situs yang dapat dihubungkan"
+	],
 	"No skills for all sites yet": [
 		"Belum ada keterampilan untuk semua situs"
 	],
@@ -974,29 +1940,59 @@
 	"No skills on this site yet": [
 		"Belum ada keterampilan di situs ini"
 	],
+	"Note": [
+		"Catatan"
+	],
 	"Off": [
 		"Nonaktif"
+	],
+	"Offer a new chat": [
+		"Tawarkan obrolan baru"
 	],
 	"One more step": [
 		"Satu langkah lagi"
 	],
+	"One of the site’s domains, such as example.com": [
+		"Salah satu domain situs, misalnya example.com"
+	],
+	"Only a site with a SQLite database can be exported as a Blueprint.": [
+		"Hanya situs dengan basis data SQLite yang dapat diekspor sebagai rancangan."
+	],
+	"Only ask for actions detected as potentially unsafe.": [
+		"Hanya bertanya untuk tindakan yang terdeteksi berpotensi tidak aman."
+	],
+	"Only one site will stay expanded at a time.": [
+		"Hanya satu situs yang tetap diperluas dalam satu waktu."
+	],
+	"Only these endings, comma-separated, such as com,io": [
+		"Hanya akhiran ini, dipisahkan koma, misalnya com,io"
+	],
 	"Only you": [
 		"Hanya Anda"
 	],
-	"Open %s settings": [
-		"Buka pengaturan %s"
+	"Open Admin": [
+		"Buka WP Admin"
 	],
-	"Open Spacefast": [
-		"Buka Spacefast"
+	"Open Publish": [
+		"Buka panel Publikasikan"
 	],
 	"Open annotation browser": [
 		"Buka browser anotasi"
+	],
+	"Open chat": [
+		"Buka obrolan"
+	],
+	"Open checkout in the browser. Use --no-open to print its link only": [
+		"Buka checkout di browser. Gunakan --no-open untuk hanya menampilkan tautannya"
 	],
 	"Open documentation": [
 		"Buka dokumentasi"
 	],
 	"Open email log": [
 		"Buka log email"
+	],
+	"Open folder": [
+		"Buka folder"
 	],
 	"Open link in browser": [
 		"Buka tautan di browser"
@@ -1013,8 +2009,14 @@
 	"Open the WordPress Studio app to add an existing WordPress folder.": [
 		"Buka aplikasi WordPress Studio untuk menambahkan folder WordPress yang sudah ada."
 	],
+	"Open the annotation browser": [
+		"Buka browser anotasi"
+	],
 	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
 		"Buka halaman login di browser Anda. Pastikan kode cocok, lalu setujui koneksi."
+	],
+	"Open the verification email from WordPress.com and follow its link, then come back.": [
+		"Buka email verifikasi dari WordPress.com dan ikuti tautannya, lalu kembali ke sini."
 	],
 	"OpenAI API key": [
 		"Kunci API OpenAI"
@@ -1028,23 +2030,44 @@
 	"Opening %s": [
 		"Membuka %s"
 	],
+	"Opens at %s.": [
+		"Terbuka di %s."
+	],
+	"Options for %s": [
+		"Pilihan untuk %s"
+	],
+	"Options for Pinned": [
+		"Pilihan untuk Disematkan"
+	],
+	"Origin": [
+		"Asal"
+	],
 	"Original chat": [
 		"Obrolan asli"
 	],
 	"Other files": [
 		"File lainnya"
 	],
+	"Other models": [
+		"Model lainnya"
+	],
+	"Overwrite": [
+		"Timpa"
+	],
 	"PHP command": [
 		"Perintah PHP"
-	],
-	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
-		"PHP tidak ditemukan di %s. Instal PHP, atau atur perintah yang menjalankannya saat Anda menghubungkan situs."
 	],
 	"Paid plan": [
 		"Paket berbayar"
 	],
 	"Parent folder": [
 		"Folder induk"
+	],
+	"Pause queue": [
+		"Jeda antrean"
+	],
+	"Pending rewards": [
+		"Hadiah tertunda"
 	],
 	"Performance audit": [
 		"Audit performa"
@@ -1055,26 +2078,47 @@
 	"Pick design": [
 		"Pilih desain"
 	],
+	"Pin %s": [
+		"Sematkan %s"
+	],
+	"Pinned models": [
+		"Model yang disematkan"
+	],
 	"Plan": [
 		"Paket"
 	],
 	"Plan ended": [
 		"Paket berakhir"
 	],
+	"Point a domain you own at the site, keeping it at its registrar": [
+		"Arahkan domain milik Anda ke situs, dengan tetap menyimpannya di registrarnya"
+	],
 	"Point or draw to suggest a change.": [
 		"Tunjuk atau gambar untuk menyarankan perubahan."
+	],
+	"Point out a change on the preview.": [
+		"Tunjukkan perubahan pada pratinjau."
 	],
 	"Point to something you’d like to change.": [
 		"Tunjuk sesuatu yang ingin Anda ubah."
 	],
+	"Points to site": [
+		"Mengarah ke situs"
+	],
 	"Port": [
 		"Port"
 	],
+	"Port %1$d is already assigned to “%2$s”.": [
+		"Port %1$d sudah ditetapkan untuk “%2$s”."
+	],
+	"Port %d is in use": [
+		"Port %d sedang digunakan"
+	],
+	"Port %d is unavailable.": [
+		"Port %d tidak tersedia."
+	],
 	"Posts, pages, and settings": [
 		"Pos, halaman, dan pengaturan"
-	],
-	"Powerful": [
-		"Bertenaga"
 	],
 	"Present design options": [
 		"Tampilkan pilihan desain"
@@ -1088,17 +2132,41 @@
 	"Preview details": [
 		"Detail pratinjau"
 	],
+	"Preview is missing your theme edits": [
+		"Pratinjau tidak memuat editan tema Anda"
+	],
 	"Preview of %s": [
 		"Pratinjau %s"
 	],
 	"Preview site not found": [
 		"Situs pratinjau tidak ditemukan"
 	],
+	"Preview updated": [
+		"Pratinjau diperbarui"
+	],
+	"Previews": [
+		"Pratinjau"
+	],
+	"Price": [
+		"Harga"
+	],
+	"Price: %s.": [
+		"Harga: %s."
+	],
+	"Primary": [
+		"Utama"
+	],
 	"Project tools": [
 		"Alat proyek"
 	],
-	"Publish over SSH": [
-		"Terbitkan melalui SSH"
+	"Publish destinations": [
+		"Tujuan publikasi"
+	],
+	"Publish to %s again?": [
+		"Publikasikan ke %s lagi?"
+	],
+	"Publish to %s? This replaces the content of that site.": [
+		"Publikasikan ke %s? Tindakan ini mengganti konten situs tersebut."
 	],
 	"Publish to a new site and choose a domain, or use an existing site on WordPress.com or Pressable.": [
 		"Terbitkan ke situs baru dan pilih domain, atau gunakan situs yang sudah ada di WordPress.com atau Pressable."
@@ -1106,20 +2174,38 @@
 	"Publishing cancelled": [
 		"Penerbitan dibatalkan"
 	],
-	"Pull preview": [
-		"Tarik pratinjau"
+	"Publishing needs hosting features.": [
+		"Publikasi memerlukan fitur hosting."
+	],
+	"Pull %2$s into \"%1$s\"? This replaces what is in the local site.": [
+		"Tarik %2$s ke \"%1$s\"? Tindakan ini mengganti isi situs lokal."
+	],
+	"Pull a site": [
+		"Tarik situs"
+	],
+	"Pull failed for %s": [
+		"Penarikan gagal untuk %s"
+	],
+	"Pull in progress. Finish the pull to start this site": [
+		"Penarikan sedang berlangsung. Selesaikan penarikan untuk memulai situs ini"
 	],
 	"Pull site": [
 		"Tarik situs"
 	],
-	"Pulling the preview replaces the changes made here.": [
-		"Menarik pratinjau akan menggantikan perubahan yang dibuat di sini."
+	"Pulling needs hosting features.": [
+		"Penarikan memerlukan fitur hosting."
 	],
-	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
-		"Dorong ke dan tarik dari situs WordPress di server mana pun yang Anda akses melalui SSH menggunakan kunci dan menjalankan PHP. Studio menggunakan pengaturan SSH Anda dan tidak pernah menyimpan kata sandi."
+	"Purchased credits": [
+		"Kredit yang dibeli"
 	],
-	"Push to and pull from a WordPress site on any server you reach over SSH.": [
-		"Dorong ke dan tarik dari situs WordPress di server mana pun yang Anda akses melalui SSH."
+	"Push \"%1$s\" to %2$s? This replaces what is on the remote site.": [
+		"Dorong \"%1$s\" ke %2$s? Tindakan ini mengganti isi situs jarak jauh."
+	],
+	"Push a site": [
+		"Dorong situs"
+	],
+	"Queued message %d": [
+		"Pesan dalam antrean %d"
 	],
 	"Read": [
 		"Baca"
@@ -1130,9 +2216,6 @@
 	"Read site title": [
 		"Baca judul situs"
 	],
-	"Recent chats": [
-		"Obrolan terbaru"
-	],
 	"Recent chats hidden.": [
 		"Obrolan terbaru disembunyikan."
 	],
@@ -1142,11 +2225,17 @@
 	"Recent pages": [
 		"Halaman terbaru"
 	],
-	"Recommended": [
-		"Disarankan"
+	"Reconnect to the internet to load Blueprints.": [
+		"Sambungkan kembali ke internet untuk memuat rancangan."
 	],
 	"Refresh preview": [
 		"Segarkan pratinjau"
+	],
+	"Register it": [
+		"Daftarkan"
+	],
+	"Registered": [
+		"Terdaftar"
 	],
 	"Remote backup failed": [
 		"Pencadangan jarak jauh gagal"
@@ -1154,17 +2243,32 @@
 	"Remote environment: %s": [
 		"Lingkungan jarak jauh: %s"
 	],
-	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
-		"URL atau ID situs jarak jauh, atau `<provider>[:<site>]` untuk situs di penyedia lain, seperti `spacefast` untuk menerbitkan salinan statis ke Spacefast, atau `ssh:<user@host:/path>` untuk situs WordPress di server yang Anda akses melalui SSH"
+	"Remove %s from the sidebar?": [
+		"Hapus %s dari bilah sisi?"
+	],
+	"Remove DNS records: the one with this value, or every record of this type and name": [
+		"Hapus data DNS: data dengan nilai ini, atau semua data dengan jenis dan nama ini"
+	],
+	"Remove from sidebar": [
+		"Hapus dari bilah sisi"
 	],
 	"Remove reply": [
 		"Hapus balasan"
 	],
+	"Remove selected area": [
+		"Hapus area terpilih"
+	],
+	"Remove the site \"%s\" and its chats from WordPress Studio? Its files stay on your computer.": [
+		"Hapus situs \"%s\" beserta obrolannya dari WordPress Studio? File-nya tetap ada di komputer Anda."
+	],
 	"Renew your plan": [
 		"Perpanjang paket Anda"
 	],
-	"Reopen sign-in page": [
-		"Buka ulang halaman login"
+	"Replace %s?": [
+		"Ganti %s?"
+	],
+	"Replace content on %s?": [
+		"Ganti konten di %s?"
 	],
 	"Replace local site": [
 		"Ganti situs lokal"
@@ -1172,11 +2276,14 @@
 	"Replace preview": [
 		"Ganti pratinjau"
 	],
-	"Replace preview changes?": [
-		"Ganti perubahan pratinjau?"
-	],
 	"Replace the contents of a non-empty output directory": [
 		"Ganti isi direktori output yang tidak kosong"
+	],
+	"Replaces in the local site: %s": [
+		"Mengganti di situs lokal: %s"
+	],
+	"Replaces on the remote site: %s": [
+		"Mengganti di situs jarak jauh: %s"
 	],
 	"Reply": [
 		"Balas"
@@ -1190,23 +2297,56 @@
 	"Replying to: %s": [
 		"Membalas: %s"
 	],
-	"Request a feature or report a bug.": [
-		"Minta fitur atau laporkan bug."
-	],
-	"Requires internet connection.": [
-		"Memerlukan koneksi internet."
-	],
-	"Reset tips": [
-		"Atur ulang tips"
-	],
 	"Responsive preview": [
 		"Pratinjau responsif"
 	],
-	"Restart WordPress Studio to finish updating.": [
-		"Mulai ulang WordPress Studio untuk menyelesaikan pembaruan."
+	"Restart": [
+		"Mulai ulang"
+	],
+	"Restore": [
+		"Pulihkan"
+	],
+	"Restore %s to before this message?": [
+		"Pulihkan %s ke kondisi sebelum pesan ini?"
+	],
+	"Restore %s to this checkpoint?": [
+		"Pulihkan %s ke titik pemulihan ini?"
+	],
+	"Restore the site’s files and database to a checkpoint": [
+		"Pulihkan file dan basis data situs ke suatu titik pemulihan"
+	],
+	"Restore to before this": [
+		"Pulihkan ke sebelum ini"
+	],
+	"Restore with checkpoints": [
+		"Pulihkan dengan titik pemulihan"
+	],
+	"Restoring": [
+		"Memulihkan"
+	],
+	"Restoring %s…": [
+		"Memulihkan %s…"
+	],
+	"Restoring checkpoint…": [
+		"Memulihkan titik pemulihan…"
+	],
+	"Restoring rolls back changes since the checkpoint. WordPress Studio saves your current site first.": [
+		"Pemulihan membatalkan perubahan sejak titik pemulihan. WordPress Studio menyimpan situs Anda saat ini terlebih dahulu."
+	],
+	"Resume queue": [
+		"Lanjutkan antrean"
 	],
 	"Review the advanced settings to finish creating your site.": [
 		"Tinjau pengaturan lanjutan untuk menyelesaikan pembuatan situs Anda."
+	],
+	"Rex": [
+		"Rex"
+	],
+	"Roll back your local WordPress and database to a saved checkpoint.": [
+		"Kembalikan WordPress lokal dan basis data Anda ke titik pemulihan yang tersimpan."
+	],
+	"Rollback": [
+		"Rollback"
 	],
 	"Round Midnight": [
 		"Round Midnight"
@@ -1220,8 +2360,14 @@
 	"Run WordPress command": [
 		"Jalankan perintah WordPress"
 	],
+	"Run a WP-CLI command": [
+		"Jalankan perintah WP-CLI"
+	],
 	"Run task": [
 		"Jalankan tugas"
+	],
+	"Runtime": [
+		"Runtime"
 	],
 	"SEO audit": [
 		"Audit SEO"
@@ -1229,20 +2375,71 @@
 	"Saturation and brightness": [
 		"Saturasi dan kecerahan"
 	],
+	"Save a checkpoint now": [
+		"Simpan titik pemulihan sekarang"
+	],
+	"Save a checkpoint of %s": [
+		"Simpan titik pemulihan %s"
+	],
+	"Save a checkpoint of the site’s files and database": [
+		"Simpan titik pemulihan file dan basis data situs"
+	],
+	"Save and restore checkpoints of a site’s files and database": [
+		"Simpan dan pulihkan titik pemulihan file dan basis data situs"
+	],
 	"Save annotation (Enter)": [
 		"Simpan anotasi (Enter)"
 	],
 	"Save changes": [
 		"Simpan perubahan"
 	],
-	"Saved in the folder of %s. It works on this site only.": [
-		"Disimpan di folder %s. Hanya berfungsi di situs ini."
+	"Save checkpoint": [
+		"Simpan titik pemulihan"
 	],
-	"Saving the %s connection…": [
-		"Menyimpan koneksi %s…"
+	"Save checkpoints": [
+		"Simpan titik pemulihan"
 	],
-	"Say when agents should use the skill.": [
-		"Jelaskan kapan agen harus menggunakan keterampilan ini."
+	"Save checkpoints automatically": [
+		"Simpan titik pemulihan secara otomatis"
+	],
+	"Save checkpoint…": [
+		"Simpan titik pemulihan…"
+	],
+	"Save each site before a chat message, a pull or an import, so you can go back.": [
+		"Menyimpan setiap situs sebelum pesan obrolan, penarikan, atau impor, agar Anda dapat kembali."
+	],
+	"Save image": [
+		"Simpan gambar"
+	],
+	"Save steps for a recurring task.": [
+		"Simpan langkah-langkah untuk tugas berulang."
+	],
+	"Saved by %s": [
+		"Disimpan oleh %s"
+	],
+	"Saved checkpoints": [
+		"Titik pemulihan tersimpan"
+	],
+	"Saves a checkpoint before chat messages, pulls, and imports. Applies to all sites.": [
+		"Menyimpan titik pemulihan sebelum pesan obrolan, penarikan, dan impor. Berlaku untuk semua situs."
+	],
+	"Saves the site’s files and database now, so you can restore it later. It’s kept until you delete it.": [
+		"Menyimpan file dan basis data situs sekarang agar dapat Anda pulihkan nanti. Titik pemulihan disimpan hingga Anda menghapusnya."
+	],
+	"Saving a checkpoint of the site…": [
+		"Menyimpan titik pemulihan situs…"
+	],
+	"Saving checkpoint…": [
+		"Menyimpan titik pemulihan…"
+	],
+	"Saving restarts the site.": [
+		"Menyimpan akan memulai ulang situs."
+	],
+	"Saving tries to start the site again.": [
+		"Menyimpan akan mencoba memulai situs lagi."
+	],
+	"Scaffold a theme": [
+		"Buat kerangka tema"
 	],
 	"Screenshots are available in the desktop app.": [
 		"Tangkapan layar tersedia di aplikasi desktop."
@@ -1250,18 +2447,51 @@
 	"Search models": [
 		"Cari model"
 	],
+	"Search sites in %s": [
+		"Cari situs di %s"
+	],
 	"Search skills": [
 		"Cari keterampilan"
 	],
-	"Searching chats…": [
-		"Mencari obrolan…"
+	"Seconds resolvers keep the record, from 300 to 86400": [
+		"Lama resolver menyimpan data dalam detik, dari 300 hingga 86400"
 	],
-	"Select at least one file or folder.": [
-		"Pilih setidaknya satu file atau folder."
+	"Section name": [
+		"Nama bagian"
+	],
+	"See your WordPress.com AI credits and preview usage.": [
+		"Lihat kredit AI WordPress.com dan penggunaan pratinjau Anda."
+	],
+	"Select a connected site": [
+		"Pilih situs yang terhubung"
+	],
+	"Selected area %d": [
+		"Area terpilih %d"
+	],
+	"Selected areas": [
+		"Area terpilih"
 	],
 	"Send %d annotation": [
 		"Kirim %d anotasi",
 		"Kirim %d anotasi"
+	],
+	"Send a WordPress.com request": [
+		"Kirim permintaan ke WordPress.com"
+	],
+	"Send annotations one at a time": [
+		"Kirim anotasi satu per satu"
+	],
+	"Send now": [
+		"Kirim sekarang"
+	],
+	"Send your note": [
+		"Kirim catatan Anda"
+	],
+	"Sending message": [
+		"Mengirim pesan"
+	],
+	"Sending…": [
+		"Mengirim…"
 	],
 	"Server": [
 		"Server"
@@ -1269,50 +2499,80 @@
 	"Server address": [
 		"Alamat server"
 	],
-	"Setup did not finish. The local site and %s connection were kept": [
-		"Penyiapan tidak selesai. Situs lokal dan koneksi %s tetap disimpan"
+	"Set up local site": [
+		"Siapkan situs lokal"
+	],
+	"Set up your WordPress": [
+		"Siapkan situs WordPress Anda"
 	],
 	"Share a temporary preview link.": [
 		"Bagikan tautan pratinjau sementara."
 	],
+	"Share ideas and report problems with the WordPress Studio team.": [
+		"Bagikan ide dan laporkan masalah kepada tim WordPress Studio."
+	],
+	"Share ideas or report bugs.": [
+		"Bagikan ide atau laporkan bug."
+	],
+	"Share on X": [
+		"Bagikan di X"
+	],
+	"Share usage data": [
+		"Bagikan data penggunaan"
+	],
+	"Share usage statistics": [
+		"Bagikan statistik penggunaan"
+	],
+	"Show WordPress admin bar by default": [
+		"Tampilkan bilah admin WordPress secara default"
+	],
 	"Show admin bar": [
 		"Tampilkan bilah admin"
 	],
-	"Show admin bar by default": [
-		"Tampilkan bilah admin secara default"
+	"Show and change the DNS records of a domain on WordPress.com": [
+		"Tampilkan dan ubah data DNS suatu domain di WordPress.com"
 	],
-	"Show chat beside the panel when starting a site.": [
-		"Tampilkan obrolan di samping panel saat memulai situs."
+	"Show chat when a site starts": [
+		"Tampilkan obrolan saat situs dimulai"
+	],
+	"Show fewer": [
+		"Tampilkan lebih sedikit"
 	],
 	"Show in site": [
 		"Tampilkan di situs"
 	],
+	"Show or hide the side panel.": [
+		"Tampilkan atau sembunyikan panel samping."
+	],
 	"Show panel": [
 		"Tampilkan panel"
+	],
+	"Show the DNS records of a domain": [
+		"Tampilkan data DNS suatu domain"
+	],
+	"Show the nameservers of a domain registered with WordPress.com, or point it at a host’s": [
+		"Tampilkan server nama domain yang terdaftar di WordPress.com, atau arahkan domain ke server nama milik host"
+	],
+	"Show the setting, or turn sharing on or off": [
+		"Tampilkan pengaturan, atau aktifkan atau nonaktifkan fitur berbagi"
+	],
+	"Show whether domains can be registered, transferred or connected, and their price": [
+		"Tampilkan apakah domain dapat didaftarkan, ditransfer, atau dihubungkan, beserta harganya"
+	],
+	"Showing %1$s in %2$s.": [
+		"Menampilkan %1$s di %2$s."
+	],
+	"Showing %s settings.": [
+		"Menampilkan pengaturan %s."
 	],
 	"Sign in at %s": [
 		"Login di %s"
 	],
-	"Sign in to ChatGPT in your browser, then return to Studio.": [
-		"Login ke ChatGPT di browser Anda, lalu kembali ke Studio."
-	],
 	"Sign in to create a preview link.": [
 		"Login untuk membuat tautan pratinjau."
 	],
-	"Sign in with ChatGPT or use an OpenAI API key.": [
-		"Login dengan ChatGPT atau gunakan kunci API OpenAI."
-	],
-	"Sign in with Grok": [
-		"Login dengan Grok"
-	],
 	"Sign in with OpenRouter": [
 		"Login dengan OpenRouter"
-	],
-	"Sign in with a GitHub account that has Copilot access.": [
-		"Login dengan akun GitHub yang memiliki akses Copilot."
-	],
-	"Sign in with an eligible Grok account or use an xAI API key.": [
-		"Login dengan akun Grok yang memenuhi syarat atau gunakan kunci API xAI."
 	],
 	"Sign out": [
 		"Keluar"
@@ -1320,8 +2580,26 @@
 	"Signing in took too long. Try again.": [
 		"Proses login terlalu lama. Coba lagi."
 	],
+	"Site %1$s requires a plan with hosting features to sync. Please upgrade at https://my.wordpress.com/sites/%2$s?activate-hosting=true, then try again.": [
+		"Situs %1$s membutuhkan paket dengan fitur hosting untuk disinkronkan. Silakan upgrade di https://my.wordpress.com/sites/%2$s?activate-hosting=true, lalu coba lagi."
+	],
+	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
+		"Situs %1$s mengharuskan fitur hosting diaktifkan. Silakan kunjungi https://my.wordpress.com/sites/%2$s?activate-hosting=true untuk mengaktifkannya, lalu coba lagi."
+	],
+	"Site agent": [
+		"Agen situs"
+	],
 	"Site annotation is not available in the browser yet": [
 		"Anotasi situs belum tersedia di browser"
+	],
+	"Site confirmations": [
+		"Konfirmasi situs"
+	],
+	"Site couldn’t restart": [
+		"Situs tidak dapat dimulai ulang"
+	],
+	"Site details": [
+		"Detail situs"
 	],
 	"Site exported": [
 		"Situs diekspor"
@@ -1329,14 +2607,14 @@
 	"Site folder": [
 		"Folder situs"
 	],
+	"Site menu for %s": [
+		"Menu situs untuk %s"
+	],
 	"Site sources": [
 		"Sumber situs"
 	],
-	"Site start cancelled": [
-		"Mulai situs dibatalkan"
-	],
-	"Sites could not be loaded. Check your internet connection and try again.": [
-		"Situs tidak dapat dimuat. Periksa koneksi internet Anda dan coba lagi."
+	"Sites in “%s” will move to Sites.": [
+		"Situs di “%s” akan dipindahkan ke Situs."
 	],
 	"Sites will start with chat.": [
 		"Situs akan dimulai dengan obrolan."
@@ -1344,29 +2622,35 @@
 	"Skill": [
 		"Keterampilan"
 	],
+	"Skill details": [
+		"Detail keterampilan"
+	],
+	"Skill library": [
+		"Pustaka keterampilan"
+	],
 	"Skills for all sites": [
 		"Keterampilan untuk semua situs"
 	],
 	"Skills for this site": [
 		"Keterampilan untuk situs ini"
 	],
-	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
-		"Keterampilan di ~/.agents/skills, folder yang digunakan agen lain Anda. Aktifkan salah satu untuk menambahkannya ke Studio."
+	"Skills list": [
+		"Daftar keterampilan"
 	],
-	"Skills saved in the folder of %s. They work on this site only.": [
-		"Keterampilan disimpan di folder %s. Keterampilan ini hanya berfungsi di situs ini."
+	"Skip confirmations": [
+		"Lewati konfirmasi"
 	],
-	"Skills that work on every site.": [
-		"Keterampilan yang berfungsi di setiap situs."
+	"Skip tour": [
+		"Lewati tur"
 	],
-	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
-		"Keterampilan yang berfungsi di setiap situs. Agen memuatnya saat permintaan cocok dengan deskripsinya, atau saat Anda mengetik perintahnya."
-	],
-	"Skills your other agents save in ~/.agents/skills show here.": [
-		"Keterampilan yang disimpan agen lain Anda di ~/.agents/skills ditampilkan di sini."
+	"Slash": [
+		"Garis miring"
 	],
 	"Some destinations could not be loaded": [
 		"Beberapa tujuan tidak dapat dimuat"
+	],
+	"Sort pinned by": [
+		"Urutkan yang disematkan berdasarkan"
 	],
 	"Spacefast is still applying the visibility change. Check access on Spacefast.": [
 		"Spacefast masih menerapkan perubahan visibilitas. Periksa akses di Spacefast."
@@ -1374,8 +2658,20 @@
 	"Spacefast sign-in was declined.": [
 		"Login Spacefast ditolak."
 	],
+	"Start a new chat with %s?": [
+		"Mulai obrolan baru dengan %s?"
+	],
+	"Start chat": [
+		"Mulai obrolan"
+	],
 	"Start from": [
 		"Mulai dari"
+	],
+	"Start from scratch": [
+		"Mulai dari awal"
+	],
+	"Start new chat": [
+		"Mulai obrolan baru"
 	],
 	"Start signing in again.": [
 		"Mulai login lagi."
@@ -1398,8 +2694,17 @@
 	"Start sites with chat": [
 		"Mulai situs dengan obrolan"
 	],
-	"Start this site.": [
-		"Mulai situs ini."
+	"Start with this design, then tell WordPress Studio what you’d like to change.": [
+		"Mulai dengan desain ini, lalu beri tahu WordPress Studio apa yang ingin Anda ubah."
+	],
+	"Start with this site": [
+		"Mulai dengan situs ini"
+	],
+	"Start your model server with at least one model, then enter its address.": [
+		"Mulai server model Anda dengan setidaknya satu model, lalu masukkan alamatnya."
+	],
+	"Starting and stopping sites": [
+		"Memulai dan menghentikan situs"
 	],
 	"Starting chat…": [
 		"Memulai obrolan…"
@@ -1407,8 +2712,14 @@
 	"Static export failed: %s": [
 		"Ekspor statis gagal: %s"
 	],
+	"Static site": [
+		"Situs statis"
+	],
 	"Static site exported to %s": [
 		"Situs statis diekspor ke %s"
+	],
+	"Stop a site": [
+		"Hentikan situs"
 	],
 	"Stop a site to start another.": [
 		"Hentikan situs untuk memulai situs lain."
@@ -1422,35 +2733,14 @@
 	"Studio Cloud": [
 		"Studio Cloud"
 	],
-	"Studio already has a skill named “%s”.": [
-		"Studio sudah memiliki keterampilan bernama “%s”."
+	"Studio can’t reach %s over SSH. A WordPress.com site needs a plan with hosting features, activated in its settings.": [
+		"Studio tidak dapat menjangkau %s melalui SSH. Situs WordPress.com memerlukan paket dengan fitur hosting yang diaktifkan di pengaturannya."
 	],
-	"Studio can’t push to or pull from a multisite network yet.": [
-		"Studio belum dapat mendorong ke atau menarik dari jaringan multisitus."
+	"Studio has no %1$s site %2$s. Connect it first.": [
+		"Studio tidak memiliki situs %1$s %2$s. Hubungkan terlebih dahulu."
 	],
-	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
-		"Studio memeriksa host, lalu menyimpannya ke konfigurasi SSH Anda agar berfungsi dari terminal juga."
-	],
-	"Studio doesn’t know how to reach this site. Connect it again.": [
-		"Studio tidak mengetahui cara mengakses situs ini. Hubungkan kembali."
-	],
-	"Studio has its own skill named “%s”. Use another name.": [
-		"Studio memiliki keterampilan sendiri bernama “%s”. Gunakan nama lain."
-	],
-	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
-		"Studio kehilangan pelacakan pembaruan untuk %s, tetapi pembaruan mungkin masih berjalan. Periksa situs aktif sebelum mendorong lagi."
-	],
-	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
-		"Studio memerlukan klien OpenSSH. Tambahkan di Pengaturan → Sistem → Fitur opsional, lalu coba lagi."
-	],
-	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
-		"Studio memerlukan perintah ssh. Instal klien OpenSSH, lalu coba lagi."
-	],
-	"Studio pushes a site over SSH as an archive.": [
-		"Studio mendorong situs melalui SSH sebagai arsip."
-	],
-	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
-		"Studio menjalankan WP-CLI di server dengan PHP, tetapi %2$s tidak memiliki perintah %1$s. Instal PHP di sana, atau atur perintah yang menjalankannya saat Anda menghubungkan situs."
+	"Suggest available domains, with their prices": [
+		"Sarankan domain yang tersedia beserta harganya"
 	],
 	"Supported files: %s.": [
 		"File yang didukung: %s."
@@ -1458,50 +2748,77 @@
 	"Swing Time": [
 		"Swing Time"
 	],
+	"Switch providers": [
+		"Ganti penyedia"
+	],
 	"Sync is finishing": [
 		"Sinkronisasi sedang diselesaikan"
+	],
+	"System default": [
+		"Default sistem"
+	],
+	"System terminal": [
+		"Terminal sistem"
+	],
+	"TTL": [
+		"TTL"
 	],
 	"Take Five": [
 		"Take Five"
 	],
+	"Take a screenshot": [
+		"Ambil tangkapan layar"
+	],
+	"Take a tour": [
+		"Ikuti tur"
+	],
 	"Taking screenshot…": [
 		"Mengambil tangkapan layar…"
-	],
-	"Teach agents a task to do the same way each time.": [
-		"Ajari agen suatu tugas untuk dilakukan dengan cara yang sama setiap kali."
 	],
 	"Team": [
 		"Tim"
 	],
+	"The DNS records of %s are set where these nameservers are. WordPress.com’s DNS records take effect only with its own nameservers.": [
+		"Data DNS %s diatur di tempat server nama ini berada. Data DNS WordPress.com hanya berlaku dengan server namanya sendiri."
+	],
 	"The Grok sign-in expired. Try again.": [
 		"Login Grok kedaluwarsa. Coba lagi."
-	],
-	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
-		"Kunci host SSH untuk %1$s telah berubah. Jika server disiapkan ulang, hapus kunci lamanya dengan `ssh-keygen -R '%1$s'`, lalu hubungkan situs kembali."
 	],
 	"The SSH user and server.": [
 		"Pengguna dan server SSH."
 	],
-	"The command on the server failed.": [
-		"Perintah di server gagal."
+	"The WordPress.com site, by its ID or address. Defaults to the site this local site is connected to": [
+		"Situs WordPress.com, berdasarkan ID atau alamatnya. Secara default, situs yang terhubung dengan situs lokal ini"
 	],
-	"The default browser for your sites.": [
-		"Browser default untuk situs Anda."
+	"The affected chats are still selected. Try updating them again.": [
+		"Obrolan yang terdampak masih dipilih. Coba perbarui lagi."
+	],
+	"The authorization code for %s is not valid.": [
+		"Kode otorisasi untuk %s tidak valid."
+	],
+	"The authorization code the current registrar gives for a transfer": [
+		"Kode otorisasi yang diberikan registrar saat ini untuk transfer"
 	],
 	"The description is too long.": [
 		"Deskripsi terlalu panjang."
 	],
-	"The folder with wp-config.php on the server.": [
-		"Folder berisi wp-config.php di server."
+	"The domain, such as example.com": [
+		"Domain, misalnya example.com"
 	],
 	"The full WordPress, with a domain.": [
 		"WordPress lengkap, dengan domain."
 	],
+	"The importer did not write a receipt.": [
+		"Pengimpor tidak menulis tanda terima."
+	],
 	"The instructions are too long.": [
 		"Instruksi terlalu panjang."
 	],
-	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
-		"Situs aktif sedang disinkronkan dengan situs staging-nya. Tunggu hingga selesai lalu coba lagi."
+	"The local port assigned to this site.": [
+		"Port lokal yang ditetapkan untuk situs ini."
+	],
+	"The models you turned on need credits.": [
+		"Model yang Anda aktifkan memerlukan kredit."
 	],
 	"The name is too long.": [
 		"Nama terlalu panjang."
@@ -1509,11 +2826,26 @@
 	"The name, the description and the instructions.": [
 		"Nama, deskripsi, dan instruksi."
 	],
+	"The name: @ for the domain itself, or a subdomain such as www": [
+		"Nama: @ untuk domain itu sendiri, atau subdomain seperti www"
+	],
+	"The nameservers to use, such as the ones a host gives": [
+		"Server nama yang akan digunakan, misalnya yang diberikan oleh host"
+	],
 	"The output directory %s is not empty.": [
 		"Direktori output %s tidak kosong."
 	],
+	"The port used behind this site’s custom domain.": [
+		"Port yang digunakan di balik domain khusus situs ini."
+	],
+	"The preview link is invalid.": [
+		"Tautan pratinjau tidak valid."
+	],
 	"The preview site could not be built from the archive.": [
 		"Situs pratinjau tidak dapat dibuat dari arsip."
+	],
+	"The preview site could not be built from the archive: %s": [
+		"Situs pratinjau tidak dapat dibuat dari arsip: %s"
 	],
 	"The preview site did not become ready within the timeout.": [
 		"Situs pratinjau belum siap dalam batas waktu yang ditentukan."
@@ -1521,8 +2853,44 @@
 	"The preview site has no preview link.": [
 		"Situs pratinjau tidak memiliki tautan pratinjau."
 	],
+	"The priority of an MX record": [
+		"Prioritas data MX"
+	],
+	"The pull failed. Pull again before starting the site.": [
+		"Penarikan gagal. Tarik lagi sebelum memulai situs."
+	],
+	"The pulled WordPress core is incomplete.": [
+		"Inti WordPress yang ditarik tidak lengkap."
+	],
+	"The record type": [
+		"Jenis data DNS"
+	],
 	"The requested site is unavailable.": [
 		"Situs yang diminta tidak tersedia."
+	],
+	"The selected changes will be visible on the live site.": [
+		"Perubahan yang dipilih akan terlihat di situs aktif."
+	],
+	"The site’s agent ended the turn without a task ID.": [
+		"Agen situs mengakhiri gilirannya tanpa ID tugas."
+	],
+	"The site’s agent must accept credentials over HTTPS on the same origin as its Agent Card.": [
+		"Agen situs harus menerima kredensial melalui HTTPS pada origin yang sama dengan Agent Card-nya."
+	],
+	"The site’s agent takes images of 5 MB or smaller.": [
+		"Agen situs menerima gambar berukuran 5 MB atau lebih kecil."
+	],
+	"The site’s agent takes up to 4 images per message.": [
+		"Agen situs menerima hingga 4 gambar per pesan."
+	],
+	"The site’s plan pays for its first year.": [
+		"Biaya tahun pertamanya sudah termasuk dalam paket situs."
+	],
+	"The value of the record to remove": [
+		"Nilai data yang akan dihapus"
+	],
+	"The value: an address, a hostname or text": [
+		"Nilai: alamat, nama host, atau teks"
 	],
 	"The visibility change could not be applied. Check access on Spacefast.": [
 		"Perubahan visibilitas tidak dapat diterapkan. Periksa akses di Spacefast."
@@ -1536,6 +2904,18 @@
 	"There’s no SSH key at %s.": [
 		"Tidak ada kunci SSH di %s."
 	],
+	"These are WordPress.com’s: it serves the domain’s DNS records.": [
+		"Ini adalah server nama WordPress.com: WordPress.com yang menyajikan data DNS domain."
+	],
+	"These are domains on WordPress.com. For a local site’s address, such as mysite.local, use `studio config set --domain`.": [
+		"Ini adalah domain di WordPress.com. Untuk alamat situs lokal, misalnya mysite.local, gunakan `studio config set --domain`."
+	],
+	"These messages won’t send by themselves.": [
+		"Pesan ini tidak akan terkirim dengan sendirinya."
+	],
+	"These skills are available only on this site.": [
+		"Keterampilan ini hanya tersedia di situs ini."
+	],
 	"Thinks before answering": [
 		"Berpikir sebelum menjawab"
 	],
@@ -1548,56 +2928,87 @@
 	"This GitHub account has no Copilot plan. Pick a plan on github.com/features/copilot.": [
 		"Akun GitHub ini tidak memiliki paket Copilot. Pilih paket di github.com/features/copilot."
 	],
-	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
-		"Komputer ini belum mengenali kunci host SSH untuk %s. Hubungkan situs kembali."
+	"This chat now uses “%s”": [
+		"Obrolan ini sekarang menggunakan “%s”"
 	],
-	"This file took too long to load. Please try again or choose another file.": [
-		"File ini terlalu lama dimuat. Coba lagi atau pilih file lain."
+	"This hides the chat from the sidebar. You can still find it in the command palette.": [
+		"Tindakan ini menyembunyikan obrolan dari bilah sisi. Anda tetap dapat menemukannya di palet perintah.",
+		"Tindakan ini menyembunyikan obrolan dari bilah sisi. Anda tetap dapat menemukannya di palet perintah."
 	],
 	"This provider doesn’t make previews.": [
 		"Penyedia ini tidak membuat pratinjau."
 	],
-	"This removes the skill’s folder and all its files. You can’t undo this.": [
-		"Tindakan ini menghapus folder keterampilan beserta semua filenya. Anda tidak dapat mengurungkannya."
+	"This removes the connection to your local site. To publish to this destination again, reconnect it.": [
+		"Tindakan ini menghapus koneksi ke situs lokal Anda. Untuk memublikasikan lagi ke tujuan ini, hubungkan kembali."
 	],
-	"This sign-in is no longer active.": [
-		"Login ini tidak lagi aktif."
-	],
-	"This site has changes its preview doesn't": [
-		"Situs ini memiliki perubahan yang tidak ada di pratinjaunya"
+	"This site is no longer available": [
+		"Situs ini sudah tidak tersedia"
 	],
 	"This site is no longer available in WordPress Studio.": [
 		"Situs ini tidak lagi tersedia di WordPress Studio."
 	],
+	"This site is not eligible for hosting features.": [
+		"Situs ini tidak memenuhi syarat untuk fitur hosting."
+	],
+	"This site is taking longer than expected to become ready. Check its status on WordPress.com.": [
+		"Situs ini memerlukan waktu lebih lama dari perkiraan untuk siap. Periksa statusnya di WordPress.com."
+	],
+	"This site needs hosting features.": [
+		"Situs ini memerlukan fitur hosting."
+	],
+	"This site will use PHP %s.": [
+		"Situs ini akan menggunakan PHP %s."
+	],
+	"This site’s agent is unavailable. Connect the site again.": [
+		"Agen situs ini tidak tersedia. Hubungkan lagi situs."
+	],
 	"This website has been deleted. Choose another website.": [
 		"Situs ini telah dihapus. Pilih situs lain."
 	],
-	"Tips reset.": [
-		"Tips diatur ulang."
+	"Tidy up post categories.": [
+		"Rapikan kategori pos."
 	],
 	"To %s": [
 		"Kepada %s"
 	],
+	"To buy one, run `%s`: it adds the domain to your cart and gives you the checkout link.": [
+		"Untuk membelinya, jalankan `%s`: perintah ini menambahkan domain ke keranjang dan memberi Anda tautan checkout."
+	],
+	"Top up your credits": [
+		"Isi ulang kredit Anda"
+	],
+	"Tour paused": [
+		"Tur dijeda"
+	],
+	"Transfer": [
+		"Transfer"
+	],
+	"Transfer it to WordPress.com from its current registrar": [
+		"Transfer ke WordPress.com dari registrar saat ini"
+	],
+	"Transferring": [
+		"Sedang ditransfer"
+	],
+	"Transferring %s needs the authorization code from its current registrar (--auth-code).": [
+		"Transfer %s memerlukan kode otorisasi dari registrar saat ini (--auth-code)."
+	],
+	"Transferring %s needs the authorization code from its registrar.": [
+		"Transfer %s memerlukan kode otorisasi dari registrarnya."
+	],
 	"Try another search.": [
 		"Coba pencarian lain."
-	],
-	"Try downloading the update again.": [
-		"Coba unduh pembaruan lagi."
 	],
 	"Try starting the chat again, or open your site.": [
 		"Coba mulai obrolan lagi, atau buka situs Anda."
 	],
-	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
-		"URL atau ID WordPress.com dari situs jarak jauh untuk ditarik, atau `ssh:<address>` untuk situs di server yang Anda akses melalui SSH"
+	"Turn it off at any time with `studio telemetry off`.": [
+		"Nonaktifkan kapan saja dengan `studio telemetry off`."
 	],
 	"Unable to open this folder.": [
 		"Tidak dapat membuka folder ini."
 	],
-	"Unable to open this source.": [
-		"Tidak dapat membuka sumber ini."
-	],
-	"Unsupported backup file": [
-		"File cadangan tidak didukung"
+	"Undo changes": [
+		"Batalkan perubahan"
 	],
 	"Unsupported visibility setting.": [
 		"Pengaturan visibilitas tidak didukung."
@@ -1611,11 +3022,11 @@
 	"Update WordPress Studio.": [
 		"Perbarui WordPress Studio."
 	],
+	"Update a preview site": [
+		"Perbarui situs pratinjau"
+	],
 	"Update all plugins": [
 		"Perbarui semua plugin"
-	],
-	"Update local site from %s?": [
-		"Perbarui situs lokal dari %s?"
 	],
 	"Update plugin": [
 		"Perbarui plugin"
@@ -1626,11 +3037,23 @@
 	"Update the Studio CLI with `%s`.": [
 		"Perbarui Studio CLI dengan `%s`."
 	],
+	"Update the site’s Agents API to use agent-scoped application passwords.": [
+		"Perbarui Agents API situs untuk menggunakan kata sandi aplikasi khusus agen."
+	],
 	"Update todo list": [
 		"Perbarui daftar tugas"
 	],
 	"Uploading files…": [
 		"Mengunggah file…"
+	],
+	"Usage data and your account": [
+		"Data penggunaan dan akun Anda"
+	],
+	"Usage data sharing is off.": [
+		"Berbagi data penggunaan nonaktif."
+	],
+	"Usage data sharing is on. When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"Berbagi data penggunaan aktif. Saat Anda login ke WordPress.com, data penggunaan baru ditautkan ke akun Anda."
 	],
 	"Usage is billed through your Meta Model API account.": [
 		"Penggunaan ditagih melalui akun Meta Model API Anda."
@@ -1644,23 +3067,71 @@
 	"Use /connect %1$s to connect %2$s again.": [
 		"Gunakan /connect %1$s untuk menghubungkan %2$s lagi."
 	],
+	"Use Alt and the up or down arrow key to move this shortcut.": [
+		"Gunakan Alt dan tombol panah atas atau bawah untuk memindahkan pintasan ini."
+	],
 	"Use Alt+Shift+Left or Right Arrow to move this tab.": [
 		"Gunakan Alt+Shift+Panah Kiri atau Kanan untuk memindahkan tab ini."
 	],
-	"Use Gemini with a Gemini API key.": [
-		"Gunakan Gemini dengan kunci API Gemini."
+	"Use ChatGPT": [
+		"Gunakan ChatGPT"
+	],
+	"Use Claude with your subscription or an API key.": [
+		"Gunakan Claude dengan langganan Anda atau kunci API."
+	],
+	"Use Grok Build or an xAI API key.": [
+		"Gunakan Grok Build atau kunci API xAI."
 	],
 	"Use Muse models with your Meta API key.": [
 		"Gunakan model Muse dengan kunci API Meta Anda."
 	],
+	"Use SSH…": [
+		"Gunakan SSH…"
+	],
 	"Use WordPress Studio with your agents": [
 		"Gunakan WordPress Studio dengan agen Anda"
 	],
-	"Use an Anthropic API key or a Claude subscription token.": [
-		"Gunakan kunci API Anthropic atau token langganan Claude."
+	"Use WordPress.com to share previews and keep your sites in sync.": [
+		"Gunakan WordPress.com untuk membagikan pratinjau dan menjaga situs Anda tetap sinkron."
+	],
+	"Use WordPress.com’s nameservers again": [
+		"Gunakan lagi server nama WordPress.com"
+	],
+	"Use a Claude subscription": [
+		"Gunakan langganan Claude"
+	],
+	"Use a GitHub account with Copilot access.": [
+		"Gunakan akun GitHub dengan akses Copilot."
+	],
+	"Use an API key": [
+		"Gunakan kunci API"
+	],
+	"Use an OpenAI API key.": [
+		"Gunakan kunci API OpenAI."
+	],
+	"Use an xAI API key.": [
+		"Gunakan kunci API xAI."
+	],
+	"Use custom instructions": [
+		"Gunakan instruksi khusus"
 	],
 	"Use letters, numbers, dots, dashes and underscores.": [
 		"Gunakan huruf, angka, titik, tanda hubung, dan garis bawah."
+	],
+	"Use preview version": [
+		"Gunakan versi pratinjau"
+	],
+	"Use your Gemini API key.": [
+		"Gunakan kunci API Gemini Anda."
+	],
+	"Use your Grok Build subscription.": [
+		"Gunakan langganan Grok Build Anda."
+	],
+	"Use your OpenRouter credits.": [
+		"Gunakan kredit OpenRouter Anda."
+	],
+	"Users aren’t published: posts by authors who aren’t users of the live site are credited to an administrator of the live site.": [
+		"Pengguna tidak dipublikasikan: pos oleh penulis yang bukan pengguna situs aktif akan diatribusikan ke administrator situs aktif."
 	],
 	"Using ChatGPT plan": [
 		"Menggunakan paket ChatGPT"
@@ -1671,14 +3142,26 @@
 	"Using Copilot plan": [
 		"Menggunakan paket Copilot"
 	],
-	"Using Grok plan": [
-		"Menggunakan paket Grok"
+	"Using Grok Build": [
+		"Menggunakan Grok Build"
 	],
 	"Validate blocks": [
 		"Validasi blok"
 	],
+	"Value": [
+		"Nilai"
+	],
+	"Verify your email": [
+		"Verifikasi email Anda"
+	],
+	"Verify your email to use WordPress.com AI.": [
+		"Verifikasi email Anda untuk menggunakan AI WordPress.com."
+	],
 	"Versatile": [
 		"Serbaguna"
+	],
+	"View checkpoints": [
+		"Lihat titik pemulihan"
 	],
 	"View versions": [
 		"Lihat versi"
@@ -1695,14 +3178,18 @@
 	"Visual Annotations": [
 		"Anotasi Visual"
 	],
+	"Wait for active chats to finish before archiving.": [
+		"Tunggu hingga obrolan aktif selesai sebelum mengarsipkan."
+	],
 	"Waiting for %s": [
 		"Menunggu selama %s"
 	],
-	"Waiting for another update to the live site to finish…": [
-		"Menunggu pembaruan lain pada situs aktif selesai…"
-	],
 	"Waiting for approval…": [
 		"Menunggu persetujuan…"
+	],
+	"We added %s free AI credit to your account.": [
+		"Kami menambahkan %s kredit AI gratis ke akun Anda.",
+		"Kami menambahkan %s kredit AI gratis ke akun Anda."
 	],
 	"What to replace": [
 		"Yang akan diganti"
@@ -1713,17 +3200,23 @@
 	"When should agents use it?": [
 		"Kapan agen harus menggunakannya?"
 	],
-	"Where skills are kept": [
-		"Tempat penyimpanan keterampilan"
+	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"Saat Anda login ke WordPress.com, data penggunaan baru ditautkan ke akun Anda."
 	],
-	"Where the site is hosted": [
-		"Tempat situs dihosting"
+	"Where do you want to work?": [
+		"Di mana Anda ingin bekerja?"
 	],
 	"Who can view": [
 		"Siapa yang dapat melihat"
 	],
+	"With a WordPress.com account, you can build with the agent, share previews, and publish.": [
+		"Dengan akun WordPress.com, Anda dapat membangun dengan agen, membagikan pratinjau, dan memublikasikan."
+	],
 	"WordPress Studio CLI for terminal": [
 		"WordPress Studio CLI untuk terminal"
+	],
+	"WordPress Studio can’t pull a multisite network over SSH.": [
+		"WordPress Studio tidak dapat menarik jaringan multisitus melalui SSH."
 	],
 	"WordPress Studio could not download this backup.": [
 		"WordPress Studio tidak dapat mengunduh cadangan ini."
@@ -1731,29 +3224,29 @@
 	"WordPress Studio could not open the email folder.": [
 		"WordPress Studio tidak dapat membuka folder email."
 	],
-	"WordPress Studio could not open the folder. Please try again.": [
-		"WordPress Studio tidak dapat membuka folder. Coba lagi."
-	],
 	"WordPress Studio could not open the site.": [
 		"WordPress Studio tidak dapat membuka situs."
+	],
+	"WordPress Studio couldn’t set up SSH access to %s.": [
+		"WordPress Studio tidak dapat menyiapkan akses SSH ke %s."
 	],
 	"WordPress Studio is finishing an update": [
 		"WordPress Studio sedang menyelesaikan pembaruan"
 	],
-	"WordPress Studio team": [
-		"Tim WordPress Studio"
+	"WordPress Studio needs a system keychain to store this site’s agent-scoped application password.": [
+		"WordPress Studio memerlukan keychain sistem untuk menyimpan kata sandi aplikasi khusus agen milik situs ini."
 	],
-	"WordPress Studio will create a local copy of this site in an empty folder.": [
-		"WordPress Studio akan membuat salinan lokal situs ini di folder kosong."
+	"WordPress Studio opens sites in this browser.": [
+		"WordPress Studio membuka situs di browser ini."
 	],
-	"WordPress Studio will create a site in an empty folder and import this WordPress export.": [
-		"WordPress Studio akan membuat situs di folder kosong dan mengimpor ekspor WordPress ini."
+	"WordPress admin bar hidden by default.": [
+		"Bilah admin WordPress disembunyikan secara default."
 	],
-	"WordPress Studio will restore this backup into an empty folder.": [
-		"WordPress Studio akan memulihkan cadangan ini ke folder kosong."
+	"WordPress admin bar shown by default.": [
+		"Bilah admin WordPress ditampilkan secara default."
 	],
-	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
-		"Salinan WP-CLI milik WordPress Studio tidak ditemukan. Instal ulang WordPress Studio."
+	"WordPress could not connect to the database that the wp-config.php file in this folder points to. Check that the database server is running and that the settings in wp-config.php are correct, then try again, or import a backup of the site into a new site.": [
+		"WordPress tidak dapat terhubung ke basis data yang ditunjuk file wp-config.php di folder ini. Pastikan server basis data berjalan dan pengaturan di wp-config.php sudah benar, lalu coba lagi, atau impor cadangan situs ke situs baru."
 	],
 	"WordPress export": [
 		"Ekspor WordPress"
@@ -1761,20 +3254,56 @@
 	"WordPress folder": [
 		"Folder WordPress"
 	],
+	"WordPress multisite": [
+		"Multisitus WordPress"
+	],
+	"WordPress user": [
+		"Pengguna WordPress"
+	],
+	"WordPress.com AI access": [
+		"Akses WordPress.com AI"
+	],
+	"WordPress.com AI credits": [
+		"Kredit AI WordPress.com"
+	],
 	"WordPress.com API": [
 		"API WordPress.com"
+	],
+	"WordPress.com account": [
+		"Akun WordPress.com"
+	],
+	"WordPress.com account actions": [
+		"Tindakan akun WordPress.com"
 	],
 	"WordPress.com hosting": [
 		"Hosting WordPress.com"
 	],
-	"Works on every site.": [
-		"Berfungsi di setiap situs."
+	"WordPress.com hosting actions": [
+		"Tindakan hosting WordPress.com"
+	],
+	"WordPress.com hosting features are required.": [
+		"Fitur hosting WordPress.com diperlukan."
+	],
+	"Words to base the domains on, such as the site’s name": [
+		"Kata yang menjadi dasar saran domain, misalnya nama situs"
+	],
+	"Work locally": [
+		"Bekerja secara lokal"
+	],
+	"Work locally on %s": [
+		"Bekerja secara lokal di %s"
+	],
+	"Work on development site": [
+		"Bekerja di situs development"
+	],
+	"Work on live site": [
+		"Bekerja di situs aktif"
+	],
+	"Work on staging site": [
+		"Bekerja di situs staging"
 	],
 	"Write": [
 		"Tulis"
-	],
-	"Write the instructions the agent must follow.": [
-		"Tulis instruksi yang harus diikuti agen."
 	],
 	"Write the steps the agent must follow.": [
 		"Tulis langkah-langkah yang harus diikuti agen."
@@ -1782,11 +3311,38 @@
 	"Yearly, save 20%": [
 		"Tahunan, hemat 20%"
 	],
+	"Yes": [
+		"Ya"
+	],
+	"You can add another site here anytime.": [
+		"Anda dapat menambahkan situs lain di sini kapan saja."
+	],
+	"You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.": [
+		"Anda dapat menambahkan kembali situs ini dan melanjutkan obrolan Anda. Situs tetap berada di servernya, dan koneksi publikasi tetap berfungsi."
+	],
+	"You can attach up to %d images per message": [
+		"Anda dapat melampirkan hingga %d gambar per pesan"
+	],
 	"You can close this tab and return to WordPress Studio.": [
 		"Anda dapat menutup tab ini dan kembali ke WordPress Studio."
 	],
+	"You don’t have permission to manage this site.": [
+		"Anda tidak memiliki izin untuk mengelola situs ini."
+	],
+	"You must provide a valid checkpoint command": [
+		"Anda harus memberikan perintah checkpoint yang valid"
+	],
+	"You must provide a valid dns command": [
+		"Anda harus memberikan perintah dns yang valid"
+	],
+	"You must provide a valid domain command": [
+		"Anda harus memberikan perintah domain yang valid"
+	],
 	"You need administrator access to publish or pull changes.": [
 		"Anda memerlukan akses administrator untuk menerbitkan atau menarik perubahan."
+	],
+	"You won’t be able to restore the site to it.": [
+		"Anda tidak akan dapat memulihkan situs ke titik ini lagi."
 	],
 	"You're not logged in to WordPress.com. Log in now?": [
 		"Anda belum login ke WordPress.com. Login sekarang?"
@@ -1797,20 +3353,50 @@
 	"Your Grok or X plan can’t be used in WordPress Studio.": [
 		"Paket Grok atau X Anda tidak dapat digunakan di WordPress Studio."
 	],
-	"Your SSH config already has a host named %s.": [
-		"Konfigurasi SSH Anda sudah memiliki host bernama %s."
-	],
 	"Your Studio, in the cloud.": [
 		"Studio Anda, di cloud."
+	],
+	"Your changes were pulled successfully.": [
+		"Perubahan Anda berhasil ditarik."
+	],
+	"Your invite link": [
+		"Tautan undangan Anda"
+	],
+	"Your invite link couldn’t be loaded.": [
+		"Tautan undangan Anda tidak dapat dimuat."
 	],
 	"Your local server refused the request: %s.": [
 		"Server lokal Anda menolak permintaan: %s."
 	],
+	"Your models need credits": [
+		"Model Anda memerlukan kredit"
+	],
+	"Your preview has changes": [
+		"Pratinjau Anda memiliki perubahan"
+	],
 	"Your server’s setting": [
 		"Pengaturan server Anda"
 	],
+	"Your site stays on WordPress.com. Your plan includes hosting features like SSH and SFTP, and activating them lets WordPress Studio connect to it.": [
+		"Situs Anda tetap berada di WordPress.com. Paket Anda mencakup fitur hosting seperti SSH dan SFTP, dan mengaktifkannya memungkinkan WordPress Studio terhubung ke situs tersebut."
+	],
+	"Your site was created": [
+		"Situs Anda telah dibuat"
+	],
 	"Your site was created, but the AI chat could not start.": [
 		"Situs Anda telah dibuat, tetapi obrolan AI tidak dapat dimulai."
+	],
+	"Your sites and Studio Code on a machine of your own, from any browser. Log in with your WordPress.com account to open your workspace.": [
+		"Situs Anda dan Studio Code di mesin milik Anda sendiri, dari browser mana pun. Login dengan akun WordPress.com untuk membuka workspace Anda."
+	],
+	"You’ll need to log in again to use WordPress.com features in WordPress Studio.": [
+		"Anda perlu login lagi untuk menggunakan fitur WordPress.com di WordPress Studio."
+	],
+	"a checkpoint restore": [
+		"pemulihan ke titik pemulihan"
+	],
+	"cmux": [
+		"cmux"
 	],
 	"inline content": [
 		"konten sebaris"
@@ -1838,6 +3424,9 @@
 	],
 	"products": [
 		"produk"
+	],
+	"unknown reason": [
+		"alasan tidak diketahui"
 	],
 	"uploads": [
 		"unggahan"

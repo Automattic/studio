@@ -24,7 +24,6 @@ function createSession( overrides: Partial< AiSessionSummary > = {} ): AiSession
 		ownerSiteId: 'site-1',
 		ownerSitePath: '/Users/example/Studio/site-one',
 		ownerSiteName: 'Site One',
-		activeEnvironment: 'local',
 		eventCount: 1,
 		firstPrompt: 'Existing message',
 		...overrides,
@@ -34,18 +33,35 @@ function createSession( overrides: Partial< AiSessionSummary > = {} ): AiSession
 async function runBeforeLoad(
 	sites: SiteDetails[] | Error,
 	sessions: AiSessionSummary[],
-	search: Record< string, string > = {}
+	search: Record< string, string > = {},
+	connected = false,
+	inSidebar = true
 ) {
 	const context = {
 		queryClient: {
-			fetchQuery: ( { queryFn }: { queryFn: () => unknown } ) => queryFn(),
+			fetchQuery: async ( { queryFn }: { queryFn: () => unknown } ) => queryFn(),
 		},
 		connector: {
+			capabilities: { remoteChats: true },
 			getSites: async () => {
 				if ( sites instanceof Error ) throw sites;
 				return sites;
 			},
 			getSessions: async () => sessions,
+			getAuthUser: async () => ( connected ? { id: 1 } : null ),
+			getAiSettings: async () => undefined,
+			listAccountSites: async ( provider: string ) =>
+				connected && provider === 'wpcom'
+					? [
+							{
+								id: 42,
+								inSidebar,
+								name: 'Live',
+								url: 'https://live.example',
+								syncSupport: 'syncable',
+							},
+					  ]
+					: [],
 		},
 	};
 	try {
@@ -160,5 +176,41 @@ describe( 'indexRoute.beforeLoad', () => {
 		);
 		expect( redirect.to ).toBe( '/sites/$siteId/new' );
 		expect( redirect.params ).toEqual( { siteId: 'site-2' } );
+	} );
+
+	it( 'does not open an account site until it has been added, even after a previous visit', async () => {
+		rememberVisit( 'wpcom:42' );
+		expect( await runBeforeLoad( [], [], {}, true, false ) ).toMatchObject( { to: '/sites' } );
+	} );
+
+	it( 'returns to the live site last visited', async () => {
+		rememberVisit( 'wpcom:42', 'live-chat' );
+		const redirect = await runBeforeLoad(
+			[ createSite() ],
+			[ createSession( { id: 'live-chat', ownerSiteId: 'wpcom:42', ownerSitePath: undefined } ) ],
+			{},
+			true
+		);
+		expect( redirect ).toMatchObject( {
+			to: '/sessions/$sessionId',
+			params: { sessionId: 'live-chat' },
+		} );
+	} );
+
+	it( 'opens a live site when it is the only available site', async () => {
+		const redirect = await runBeforeLoad( [], [], {}, true );
+		expect( redirect ).toMatchObject( {
+			to: '/sites/$siteId/new',
+			params: { siteId: 'wpcom:42' },
+		} );
+	} );
+
+	it( 'falls back to local sites when the last live site is unavailable', async () => {
+		rememberVisit( 'wpcom:42', 'live-chat' );
+		const redirect = await runBeforeLoad( [ createSite() ], [ createSession() ] );
+		expect( redirect ).toMatchObject( {
+			to: '/sessions/$sessionId',
+			params: { sessionId: 'session-1' },
+		} );
 	} );
 } );

@@ -1,4 +1,4 @@
-import { CircleHelpIcon, EarthIcon, LockIcon, UserIcon } from '@studio/ds/icons';
+import { CircleHelpIcon, EarthIcon, LockIcon } from '@studio/ds/icons';
 import type { SiteVisibility } from '@studio/providers';
 
 export type AccessValue = SiteVisibility | 'link';
@@ -6,7 +6,7 @@ export type AccessValue = SiteVisibility | 'link';
 const accessIcons = {
 	link: LockIcon,
 	private: LockIcon,
-	'coming-soon': UserIcon,
+	'coming-soon': LockIcon,
 	public: EarthIcon,
 } satisfies Record< AccessValue, typeof LockIcon >;
 

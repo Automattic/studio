@@ -1,3 +1,6 @@
+import { displayChatMentions } from '@/lib/chat-mention';
+import { toImageDataUrl } from '@studio/agent/protocol/chat-images';
+import { ImageGallery } from '../conversation/image-gallery';
 import { getMessagePreview } from '@studio/agent/protocol/reply-reference';
 import {
 	AttachmentChip,
@@ -18,7 +21,6 @@ import {
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { AnnotationInlineThumbnails } from '@/features/annotations';
-import { NoticeTabRow } from '@/features/composer';
 import styles from './style.module.css';
 import type { QueuedPrompt, QueuePauseReason } from '@/data/agent-runs/use-agent-run';
 
@@ -26,11 +28,11 @@ interface QueuedPromptsProps {
 	prompts: QueuedPrompt[];
 	onRemove: ( id: string ) => void;
 	pauseReason: QueuePauseReason | null;
+	hasPendingDelivery: boolean;
 	busy: boolean;
 	steeringAvailable: boolean;
-	onResume: () => void;
-	onPause: () => void;
 	editingId?: string;
+	locked?: boolean;
 	onEdit: ( prompt: QueuedPrompt ) => void;
 	onReorder: ( ids: string[] ) => void;
 	onSend: ( prompt: QueuedPrompt ) => void;
@@ -47,7 +49,7 @@ function getQueuedPromptLabel( item: QueuedPrompt ) {
 		if ( comments.size ) return Array.from( comments.values() ).join( ' · ' );
 	}
 	return (
-		( item.displayMessage ?? item.prompt ) ||
+		displayChatMentions( item.displayMessage ?? item.prompt ) ||
 		[ ...( item.images ?? [] ), ...( item.files ?? [] ) ]
 			.map( ( file ) => file.name )
 			.join( ', ' ) ||
@@ -59,51 +61,33 @@ export function QueuedPrompts( {
 	prompts,
 	onRemove,
 	pauseReason,
+	hasPendingDelivery,
 	busy,
 	steeringAvailable,
-	onResume,
-	onPause,
 	editingId,
+	locked = false,
 	onEdit,
 	onReorder,
 	onSend,
 }: QueuedPromptsProps ) {
-	const reorderable = prompts.length > 1 && prompts.every( ( item ) => ! item.pendingDelivery );
 	if ( ! prompts.length ) return null;
+
+	const reorderable = ! locked && prompts.length > 1 && ! hasPendingDelivery;
 	return (
 		<section className={ styles.root } aria-label={ __( 'Queued messages' ) }>
 			<VisuallyHidden role="status">
+				{ pauseReason && __( 'Queue paused.' ) }{ ' ' }
 				{ sprintf(
 					_n( '%d queued message', '%d queued messages', prompts.length ),
 					prompts.length
 				) }
 			</VisuallyHidden>
-			<NoticeTabRow
-				message={
-					pauseReason === 'error'
-						? __( 'Waiting after an error' )
-						: pauseReason
-						? __( 'Queue paused' )
-						: __( 'Queued' )
-				}
-				action={ {
-					onClick: pauseReason ? onResume : onPause,
-					label:
-						pauseReason === 'error' ? __( 'Retry' ) : pauseReason ? __( 'Resume' ) : __( 'Pause' ),
-					ariaLabel:
-						pauseReason === 'error'
-							? __( 'Retry queue' )
-							: pauseReason
-							? __( 'Resume queue' )
-							: __( 'Pause queue' ),
-				} }
-			/>
 			<div className={ styles.scroll }>
 				<ReorderableList
 					items={ prompts }
 					getItemId={ ( item ) => item.id }
 					getItemLabel={ getQueuedPromptLabel }
-					onReorder={ onReorder }
+					onReorder={ ( ids ) => onReorder( ids ) }
 					className={ styles.list }
 					previewClassName={ styles.dragPreview }
 					handleSelector="[data-queue-reorder-handle]"
@@ -116,6 +100,7 @@ export function QueuedPrompts( {
 						return (
 							<li
 								key={ item.id }
+								data-queue-id={ item.id }
 								{ ...itemProps }
 								className={ clsx( styles.item, itemProps.className ) }
 							>
@@ -147,7 +132,18 @@ export function QueuedPrompts( {
 									) }
 
 									<div className={ styles.message }>
-										<AnnotationInlineThumbnails images={ item.images } interactive />
+										{ item.images && item.images.length > 1 ? (
+											<ImageGallery
+												inline
+												images={ item.images.map( ( image ) => ( {
+													name: image.name,
+													label: image.name,
+													src: toImageDataUrl( image.mimeType, image.dataBase64 ),
+												} ) ) }
+											/>
+										) : (
+											<AnnotationInlineThumbnails images={ item.images } interactive />
+										) }
 										<span
 											className={ styles.text }
 											title={ label }
@@ -155,13 +151,28 @@ export function QueuedPrompts( {
 										>
 											{ label }
 										</span>
+										{ item.reply ? (
+											<span
+												className={ styles.reference }
+												title={ getMessagePreview( item.reply.excerpt ) }
+											>
+												<ReplyIcon />
+												{ getMessagePreview( item.reply.excerpt ) }
+											</span>
+										) : null }
 									</div>
 									<div className={ styles.actions }>
-										{ ! item.pendingDelivery &&
+										{ item.pendingDelivery && (
+											<span className={ styles.delivery }>
+												{ pauseReason === 'error' ? __( 'Unconfirmed' ) : __( 'Steering…' ) }
+											</span>
+										) }
+										{ ! locked &&
+										! item.pendingDelivery &&
 										editingId !== item.id &&
 										( ! busy || steeringAvailable ) ? (
 											<Button variant="muted-ghost" onClick={ () => onSend( item ) }>
-												<ReplyIcon className={ styles.steerIcon } />
+												<ReplyIcon data-icon="inline-start" className={ styles.steerIcon } />
 												{ __( 'Steer' ) }
 											</Button>
 										) : null }
@@ -170,7 +181,7 @@ export function QueuedPrompts( {
 											label={ __( 'Edit queued message' ) }
 											tooltipLabel={ __( 'Edit' ) }
 											icon={ <PencilIcon /> }
-											disabled={ item.pendingDelivery || editingId === item.id }
+											disabled={ locked || item.pendingDelivery || editingId === item.id }
 											onClick={ () => onEdit( item ) }
 										/>
 
@@ -179,18 +190,12 @@ export function QueuedPrompts( {
 											label={ __( 'Delete queued message' ) }
 											tooltipLabel={ __( 'Delete' ) }
 											icon={ <TrashIcon /> }
-											disabled={ item.pendingDelivery || editingId === item.id }
+											disabled={ locked || item.pendingDelivery || editingId === item.id }
 											onClick={ () => onRemove( item.id ) }
 										/>
 									</div>
 								</div>
 								<div className={ styles.details }>
-									{ item.reply ? (
-										<div className={ styles.reference }>
-											<ReplyIcon />
-											{ getMessagePreview( item.reply.excerpt ) }
-										</div>
-									) : null }
 									{ item.files?.length ? (
 										<div className={ styles.attachments }>
 											{ item.files?.map( ( file ) => (

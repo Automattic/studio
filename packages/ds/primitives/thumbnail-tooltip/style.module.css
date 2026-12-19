@@ -1,3 +1,7 @@
+.positioner {
+	z-index: var( --z-popover );
+}
+
 .siteThumbnail {
 	box-sizing: border-box;
 	width: min( 240px, var( --available-width ) );

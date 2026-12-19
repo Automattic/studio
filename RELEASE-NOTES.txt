@@ -1,6 +1,67 @@
 Unreleased
 ==========
 
+2.7.0
+=====
+* Live sites: Work on WordPress.com, Pressable, and SSH sites from the same sidebar as local sites, sorted and filtered together, with one site menu for both #6362, #6675, #6635, #6593
+* Live sites: Let Studio Code change a live site over SSH with WP-CLI and file tools on the server, on SSH sites and on WordPress.com sites with hosting features, and start each turn faster by keeping the connection open #6578, #6686, #6560, #6761, #6775, #6783
+* Live sites: Chat with a site's own agents and pick the models they run on, over A2A #6626, #6641, #6661, #6683, #6694
+* Live sites: Manage a hosted site from the Live flyout, activate WordPress.com hosting features from WordPress Studio, and navigate and annotate the live preview #6636, #6664, #6633, #6673
+* Checkpoints: Save a checkpoint of a local site's files and database before each chat message, pull, and import, and restore one from the chat or from Settings #6571, #6677
+* Domains: Find, buy, and point domains on WordPress.com with `studio domain` and from Studio Code #6642
+* Workspace: See what's new after an update, share your invite link, confirm before archiving chats, and act on selected site chats #6766, #6347, #6722, #6663
+* Workspace: Put the current site's actions first in the command palette, create sections from the Pinned menu, and decide where to work when adding an existing site #6549, #6554, #6719, #6550, #6730
+* Workspace: Close a site's preview when it stops, keep auto-start in Settings, and reopen workspaces, switch sites, and open Settings faster #6555, #6551, #6553, #6582, #6614, #6615
+* Workspace: Rounded workspace corners, a narrower default sidebar, simpler site setup and account prompts, and consistent menus, dialogs, and settings controls #6713, #6665, #6634, #6676, #6631, #6546, #6552, #6624, #6659, #6720, #6756, #6772, #6742, #6743, #6710
+* Studio Code: Choose whether the agent asks before changing a site, with a per-chat override #6678
+* Studio Code: Pick from design variations rendered on your own site, annotate several regions in one note, and drag an image from a browser into the composer #6721, #6706, #6745, #6703, #6534
+* Studio Code: Keep queued messages and composer drafts when the app closes, wait for attachments before sending, and reload the preview after the agent edits the site #6662, #6723, #6650, #6735
+* Studio Code: Let the agent create sites on a chosen WordPress and PHP version or from a Blueprint, change site settings, and start a new chat on a site it creates for a separate project #6622, #6740, #6638, #6623
+* Studio Code: Scaffold themes for WordPress 7.2, and style eyebrows, badges, gradient text, text shadows, and form fields with block settings #6585, #6588, #6587, #6586, #6605
+* Studio Code: Refine composer actions, chat questions, and the model picker, hide unavailable commands, keep the system prompt stable between turns, and cap the image history per image #6637, #6590, #6575, #6576, #6668, #6595, #6762, #6782
+* Publish & Pull: Publish to WordPress.com over SSH instead of a Jetpack Backup import, align SSH push and pull with WordPress.com, and write pulled WordPress.com sites straight into the site folder #6579, #6508, #6610, #6692
+* Publish & Pull: Show the database in the publish file picker, the exact publish time, clearer pull and preview notifications, and staging sites labeled as staging #6750, #6608, #6729, #6577, #6718, #6544
+* SSH: Connect to multisite networks without push or pull, keep WordPress Studio's files in WP Engine's private folder, and fix Publish over SSH failing on Windows with many files #6698, #6617, #6707
+* Sites: Import a static site from a folder or URL, change a local site's port, and get a warning when an HTTPS site runs on an untrusted certificate #6728, #6670, #6736
+* Sites: Keep extra PHP workers through short pauses, stop requests waiting behind a busy worker, retry failed downloads during site creation, and explain database connection failures #6758, #6753, #6717, #6687, #6733, #6691, #6712
+* Sites: Refresh the Blueprint picker order, add Rex to the terminal picker, add Copy link to the preview's link menu, and include bundled PHP in the Windows Defender exclusions #6625, #6592, #6606, #6657, #6619
+* Accounts & Providers: Keep the WordPress.com token and provider keys in the system keychain, ask unverified accounts to verify their email, retry a pending sign-in, and add GPT-6.3 Astra #6558, #6621, #6648, #6755, #6754
+* CLI: Run WP-CLI on a live site with `studio wp --remote-site`, export a whole site as a Blueprint with `studio export`, and reuse compiled PHP across `studio wp` calls #6705, #6752, #6466, #6685
+* CLI: Decline the agent's questions in headless Studio Code runs, and link standalone CLI usage to the WordPress.com account after a one-time notice #6573, #6583
+* MCP: Ask before a tool deletes a site, pushes, or pulls, stop site starts, WP-CLI, pushes, and pulls when a tool call is cancelled, and hand WordPress.com login back to the user #6565, #6561, #6566, #5774, #6632
+* MCP: Send tool progress and titles to agent apps, give `site_list` and `site_info` typed results, and publish the WordPress Studio plugin to Cursor's marketplace #6559, #6563, #6564, #6562, #6567, #6568, #6570, #6293, #6700, #6699
+* Updates: Offer Restart once an update is downloaded, ask before downloading on a network that saves data, and retry Windows update checks that fail #6607, #6618, #6432
+* Security: Run the annotation browser's editor in its own script world, key the `/publish` site picker by site id, and limit `scaffold_theme` names to plain text #6316, #6307, #6308
+* Fixed previews, push, and pull on sites with very large integers in the database, dismissing centered notifications, the app quitting when its console output closes, a CPU core spinning on idle Windows sites, undecoded site names, and falling back to English on a malformed system locale #6647, #6589, #6603, #6679, #6666, #6627, #6715, #6704, #6656, #6672, #6646, #6113, #6667, #6689, #6747, #6760
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.6.0...v2.7.0
+
+2.6.0
+=====
+* Workspace: Group sites into sidebar sections of your own, drag sites between sections, and see where an item will land before you drop it #6303, #6398, #6422, #6479
+* Workspace: Take an interactive tour after you create your first site, and start a chat for the current site from Recent #5766, #6385
+* Workspace: A refreshed look, with stronger accent highlights, consistent control sizes and keyboard focus rings, redesigned dialogs and notifications, and reorganized settings #6465, #6468, #6485, #6455, #6456, #6484, #6512, #6531, #6533, #6538
+* Preview: Customize the preview toolbar by pinning and reordering its tools, open sites in the cmux and Herdr terminals, and keep site colors out of the toolbar #6331, #6384, #6349, #6350, #6541
+* Studio Code: Queue messages while the agent is working, then edit, reorder, delete, or steer them into the reply in progress #6270, #6393, #6483
+* Studio Code: Ask for confirmation before the agent runs destructive actions #6433, #6536
+* Studio Code: Open chat links to Studio sites in the preview, save images from the chat, answer the question on screen by typing, and pick commands and models from the composer #6532, #6500, #6503, #6501, #6377
+* Studio Code: Limit the agent's browser to web pages and Studio sites, sign it in when a page needs a login, and wait out browser-check pages #6309, #6527, #6498
+* Annotations: Simplify the annotation note composer, drafting, and review #6403, #6425
+* AI credits: Show remaining WordPress.com credits in the composer and Usage settings, separate the free allowance from purchased credits, and buy credits from Usage settings #6467, #6511, #6513, #6421
+* Providers: Strip line breaks and spaces from pasted Claude subscription tokens, and list the Claude subscription before the API key #6304, #6361
+* Previews: Explain why a preview couldn't be published with a link to the logs, and discard a preview whose first build failed #6415, #6083, #6334
+* Push & Pull: Stop a push early when the site has no Jetpack Backup, leave `wp-config.php` out of push archives, say that users aren't published, and stop syncs gracefully on Windows #6343, #6528, #6499, #6287
+* SSH: Fix SSH sites on hosts that rewrite commands (WP Engine) or use zsh, and fix localhost links after pushing a site over SSH #6402, #6525
+* Import: Upgrade an imported database to the bundled WordPress, import mysqldump `_binary` and `BIT` values, report the database error when an import fails, and turn sideways photos upright when making missing image sizes #6581, #6530, #6490, #6515
+* Sites: Use Blueprint Library categories and screenshots in the Add site gallery, create sites from Blueprints faster with a local plugin cache, and keep an existing WordPress folder's core files and version #6388, #6344, #6338
+* Sites: Name the app that holds a port and offer to force close it, release idle PHP workers so unused sites hold little memory, and run WP-CLI 3.0.1 without a memory limit #6526, #6414, #6412
+* Security: Require a Studio secret for the site admin API, give each loopback sign-in its own callback path, and check the Host header in the native PHP router #6310, #6311, #6312
+* CLI: Confirm before `studio push` or `studio pull` overwrites a site, add `--dry-run`, stop a push when an `--include-only` path is not in `wp-content`, and compose the Data Liberation and Static Site Importer CLIs in `studio create --from` #6496, #6492, #6345
+* CLI: Exit as soon as a command finishes, show the token prompt in `studio auth login`, keep stdout parseable in CI, grant ports 80 and 443 for custom domains on Linux, and keep older CLIs from downgrading a site's SQLite driver #6389, #5913, #6405, #6486, #6370, #6376, #6337, #6336
+* Usage data: Link usage statistics to the WordPress.com account going forward, after a one-time notice #5938, #6444, #6156
+* Fixed a crash in the existing-site list, the error when Studio Code deletes the site its chat belongs to, intermittent plugin and theme install failures from Blueprints, image drops in Add site, nested scrollbars in the advanced settings, the macOS window buttons in fullscreen, and starting the MCP server when the image provider's credential can't be renewed #6373, #6520, #6523, #6395, #6335, #6369, #6401
+* @ofri-peretz made their first contribution in https://github.com/Automattic/studio/pull/6516
+**Full Changelog**: https://github.com/Automattic/studio/compare/v2.5.0...v2.6.0
+
 2.5.0
 =====
 * SSH Hosting (Beta): Push and pull WordPress sites on any server over SSH — including WordPress.com and Pressable — with automatic retries on network errors and clearer server error reporting #6119, #6285, #6210, #6208, #6355

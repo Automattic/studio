@@ -1,37 +1,46 @@
 import { IconButton, Tooltip, TooltipShortcutContent, TooltipTrigger } from '@studio/ds';
-import { ArrowUpIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
+import { ArrowUpIcon, CheckIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { displayShortcut } from '@wordpress/keycodes';
+import { ariaKeyShortcut, displayShortcut } from '@wordpress/keycodes';
+import { usePrimaryModifier } from '@/lib/keyboard';
 import styles from './style.module.css';
-import type { SubmitFeedback } from '@studio/ds/hooks';
 
 export function SendButton( {
 	label,
 	tooltipLabel = label,
 	canSend,
-	steeringAvailable = false,
-	feedback,
+	hasError,
+	steeringAvailable,
+	steerFirst,
 	onSend,
 }: {
 	label: string;
 	tooltipLabel?: string;
 	canSend: boolean;
-	steeringAvailable?: boolean;
-	feedback: SubmitFeedback;
-	onSend: () => void;
+	hasError: boolean;
+	steeringAvailable: boolean;
+	steerFirst: boolean;
+	onSend: ( event: MouseEvent ) => void;
 } ) {
+	const modifierHeld = usePrimaryModifier();
+	const alternate = steeringAvailable && modifierHeld;
+	const actionLabel = alternate
+		? steerFirst
+			? __( 'Queue message' )
+			: __( 'Steer message' )
+		: label;
 	return (
 		<Tooltip>
 			<TooltipTrigger
 				render={
 					<IconButton
-						variant={ feedback ? 'destructive' : 'accent' }
-						shape="round"
-						onClick={ onSend }
+						data-composer-send
+						variant={ hasError ? 'destructive' : 'accent' }
+						onClick={ ( event ) => onSend( event.nativeEvent ) }
 						disabled={ ! canSend }
-						label={ label }
-						shortcut={ { ariaKeyShortcut: 'Enter', displayShortcut: '↵' } }
-						icon={ <ArrowUpIcon /> }
+						label={ actionLabel }
+						aria-keyshortcuts={ alternate ? ariaKeyShortcut.primary( 'Enter' ) : 'Enter' }
+						icon={ steerFirst && alternate ? <CheckIcon /> : <ArrowUpIcon /> }
 						tooltip={ false }
 					/>
 				}
@@ -40,7 +49,12 @@ export function SendButton( {
 				shortcuts={ [
 					{ label: tooltipLabel, shortcut: '↵' },
 					...( steeringAvailable
-						? [ { label: __( 'Steer' ), shortcut: displayShortcut.primary( '↵' ) } ]
+						? [
+								{
+									label: steerFirst ? __( 'Queue' ) : __( 'Steer' ),
+									shortcut: displayShortcut.primary( '↵' ),
+								},
+						  ]
 						: [] ),
 				] }
 			/>
@@ -48,46 +62,30 @@ export function SendButton( {
 	);
 }
 
-export function StartButton( {
-	disabled,
-	isStarting,
-	onStart,
-}: {
-	disabled: boolean;
-	isStarting: boolean;
-	onStart: () => void;
-} ) {
-	return (
-		<IconButton
-			variant="accent"
-			shape="round"
-			label={ isStarting ? __( 'Starting site' ) : __( 'Start site' ) }
-			icon={ <PlayIcon filled /> }
-			loading={ isStarting }
-			loadingMode="replace"
-			disabled={ disabled }
-			onClick={ onStart }
-		/>
-	);
+export interface ResumeQueueAction {
+	label: string;
+	onClick: () => void;
 }
 
-export function StopButton( {
+export function RunButton( {
 	isInterrupting,
 	onStop,
-	variant = 'accent',
+	resumeQueueAction,
+	secondary,
 }: {
 	isInterrupting: boolean;
 	onStop: () => void;
-	variant?: 'accent' | 'ghost';
+	resumeQueueAction?: ResumeQueueAction;
+	secondary: boolean;
 } ) {
+	const stopLabel = isInterrupting ? __( 'Force stop' ) : __( 'Stop response' );
 	return (
 		<IconButton
-			variant={ variant }
-			shape="round"
+			variant={ secondary ? 'muted-ghost' : 'accent' }
 			className={ styles.stopButton }
-			onClick={ onStop }
-			label={ isInterrupting ? __( 'Force stop' ) : __( 'Stop response' ) }
-			icon={ <SquareIcon fill="currentColor" /> }
+			onClick={ resumeQueueAction?.onClick ?? onStop }
+			label={ resumeQueueAction?.label ?? stopLabel }
+			icon={ resumeQueueAction ? <PlayIcon filled /> : <SquareIcon fill="currentColor" /> }
 			aria-busy={ isInterrupting }
 		/>
 	);

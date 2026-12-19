@@ -50,7 +50,7 @@ function AnnotationInlineThumbnail( {
 				>
 					<img src={ src } alt="" />
 				</Popover.Trigger>
-				<Popover.Popup side="right" align="start" className={ styles.preview }>
+				<Popover.Popup side="top" sideOffset={ 8 } className={ styles.preview }>
 					<img src={ src } alt={ name } />
 				</Popover.Popup>
 			</Popover.Root>

@@ -1,12 +1,7 @@
-import {
-	CollapsiblePanel,
-	SidebarMenu,
-	SidebarMenuButton,
-	SidebarMenuItem,
-	SidebarMenuLabel,
-} from '@studio/ds';
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuLabel } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { getSessionTitle } from '@/features/chats';
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { mergeVisibleOrder } from './sidebar-collections';
@@ -23,11 +18,10 @@ const CHATS_PAGE_SIZE = 10;
 export function SiteChats( {
 	site,
 	chats,
-	open,
-	expanded,
 	loadError,
 	reorderable,
 	activeSessionId,
+	revealChatId,
 	pendingChat,
 	onOpenDraft,
 	onReorderChats,
@@ -35,47 +29,26 @@ export function SiteChats( {
 }: {
 	site: SiteDetails;
 	chats: AiSessionSummary[];
-	open: boolean;
-	// Folding the site resets Show more.
-	expanded: boolean;
 	loadError: boolean;
 	reorderable: boolean;
 	activeSessionId?: string;
+	revealChatId?: string;
 	pendingChat?: { label: string; active: boolean };
 	onOpenDraft: () => void;
-	onReorderChats: ( ids: string[] ) => void;
+	onReorderChats: ( ids: string[] ) => void | Promise< unknown >;
 	onSiteOpen?: () => void;
 } ) {
-	const [ chatCount, setChatCount ] = useState( CHATS_INITIAL_COUNT );
-	const visibleCount = Math.max(
-		chatCount,
-		chats.findIndex( ( chat ) => chat.id === activeSessionId ) + 1
+	// Include the active chat when unfolding. Only Show more or Show in site
+	// should change the list's height after that.
+	const countThrough = ( id?: string ) => chats.findIndex( ( chat ) => chat.id === id ) + 1;
+	const [ visibleCount, setVisibleCount ] = useState( () =>
+		Math.max( CHATS_INITIAL_COUNT, countThrough( activeSessionId ) )
 	);
+	if ( revealChatId ) {
+		const count = countThrough( revealChatId );
+		if ( count > visibleCount ) setVisibleCount( count );
+	}
 	const visibleChats = chats.slice( 0, visibleCount );
-	const panelRef = useRef< HTMLDivElement >( null );
-	const previousHeight = useRef< number | undefined >( undefined );
-	const expansion = useRef< Animation | undefined >( undefined );
-	useLayoutEffect( () => {
-		const panel = panelRef.current;
-		const from = previousHeight.current;
-		previousHeight.current = undefined;
-		expansion.current?.cancel();
-		if ( ! panel || from === undefined || ! open || ! panel.animate ) return;
-		const style = getComputedStyle( panel );
-		const value = style.transitionDuration;
-		const duration = parseFloat( value ) * ( value.endsWith( 'ms' ) ? 1 : 1000 );
-		if ( ! duration ) return;
-		expansion.current = panel.animate(
-			[ { height: `${ from }px` }, { height: `${ panel.scrollHeight }px` } ],
-			{ duration, easing: style.transitionTimingFunction }
-		);
-		return () => expansion.current?.cancel();
-	}, [ chatCount, open ] );
-	useEffect( () => {
-		if ( ! expanded ) {
-			setChatCount( CHATS_INITIAL_COUNT );
-		}
-	}, [ expanded ] );
 	const renderChat = ( session: AiSessionSummary, itemProps?: ReorderableItemProps ) => (
 		<ChatRow
 			key={ session.id }
@@ -92,10 +65,7 @@ export function SiteChats( {
 				<SidebarMenuButton
 					muted
 					inset
-					onClick={ () => {
-						previousHeight.current = panelRef.current?.getBoundingClientRect().height;
-						setChatCount( visibleCount + CHATS_PAGE_SIZE );
-					} }
+					onClick={ () => setVisibleCount( visibleCount + CHATS_PAGE_SIZE ) }
 				>
 					<SidebarMenuLabel>{ __( 'Show more' ) }</SidebarMenuLabel>
 				</SidebarMenuButton>
@@ -103,61 +73,60 @@ export function SiteChats( {
 		) : null;
 
 	return (
-		<CollapsiblePanel ref={ panelRef } open={ open } className={ styles.chatsPanel }>
-			<div
-				role="group"
-				aria-label={ sprintf(
-					/* translators: %s: site name. */
-					__( '%s chats' ),
-					site.name
-				) }
-				className={ styles.chats }
-			>
-				{ pendingChat ? (
-					<SidebarMenu>
-						<SidebarMenuItem>
-							<SidebarMenuButton
-								inset
-								active={ pendingChat.active }
-								aria-current={ pendingChat.active ? 'page' : undefined }
-								onClick={ onOpenDraft }
-							>
-								<SidebarMenuLabel className="studio-shimmer">
-									{ pendingChat.label.trim() || __( 'New chat' ) }
-								</SidebarMenuLabel>
-							</SidebarMenuButton>
-						</SidebarMenuItem>
-					</SidebarMenu>
-				) : null }
-				{ loadError ? (
-					<SidebarMenu>
-						<RetryLoadingChats />
-					</SidebarMenu>
-				) : null }
-				{ reorderable ? (
-					<SidebarReorderableList
-						items={ visibleChats }
-						getItemId={ ( session ) => session.id }
-						getItemLabel={ getSessionTitle }
-						renderItem={ renderChat }
-						onReorder={ ( ids ) =>
-							onReorderChats(
-								mergeVisibleOrder(
-									chats.map( ( session ) => session.id ),
-									ids
-								)
+		<div
+			role="group"
+			aria-label={ sprintf(
+				/* translators: %s: site name. */
+				__( '%s chats' ),
+				getSiteDisplayName( site.name )
+			) }
+			className={ styles.chats }
+		>
+			{ pendingChat ? (
+				<SidebarMenu>
+					<SidebarMenuItem>
+						<SidebarMenuButton
+							inset
+							active={ pendingChat.active }
+							aria-current={ pendingChat.active ? 'page' : undefined }
+							onClick={ onOpenDraft }
+						>
+							<SidebarMenuLabel className="studio-shimmer">
+								{ pendingChat.label.trim() || __( 'New chat' ) }
+							</SidebarMenuLabel>
+						</SidebarMenuButton>
+					</SidebarMenuItem>
+				</SidebarMenu>
+			) : null }
+			{ loadError ? (
+				<SidebarMenu>
+					<RetryLoadingChats />
+				</SidebarMenu>
+			) : null }
+			{ reorderable ? (
+				<SidebarReorderableList
+					reorderOnDrag
+					items={ visibleChats }
+					getItemId={ ( session ) => session.id }
+					getItemLabel={ getSessionTitle }
+					renderItem={ renderChat }
+					onReorder={ ( ids ) =>
+						onReorderChats(
+							mergeVisibleOrder(
+								chats.map( ( session ) => session.id ),
+								ids
 							)
-						}
-					>
-						{ showMore }
-					</SidebarReorderableList>
-				) : (
-					<SidebarMenu>
-						{ visibleChats.map( ( session ) => renderChat( session ) ) }
-						{ showMore }
-					</SidebarMenu>
-				) }
-			</div>
-		</CollapsiblePanel>
+						)
+					}
+				>
+					{ showMore }
+				</SidebarReorderableList>
+			) : (
+				<SidebarMenu>
+					{ visibleChats.map( ( session ) => renderChat( session ) ) }
+					{ showMore }
+				</SidebarMenu>
+			) }
+		</div>
 	);
 }

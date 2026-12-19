@@ -11,13 +11,14 @@ import {
 	AttachmentChipTrigger,
 	AttachmentRemoveButton,
 	Popover,
+	Spinner,
 } from '@studio/ds';
 import { AttachmentIcon, StickerIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useLayoutEffect, useRef } from 'react';
 import { AnnotationReviewChip } from '@/features/annotations';
 import styles from './style.module.css';
-import type { ComposerAttachment } from '@/data/use-composer-attachments';
+import type { ComposerAttachment, PendingAttachment } from '@/data/use-composer-attachments';
 
 function AttachmentTextPreview( { text }: { text: string } ) {
 	const viewportRef = useRef< HTMLDivElement | null >( null );
@@ -45,13 +46,15 @@ function renderAttachmentVisual( attachment: ComposerAttachment ) {
 	return textPreview ? <AttachmentTextPreview text={ textPreview } /> : null;
 }
 
-function AttachmentChip( {
+export function ComposerAttachmentChip( {
 	attachment,
-	isAnnotations,
+	isAnnotations = false,
+	disabled,
 	onRemove,
 }: {
 	attachment: ComposerAttachment;
-	isAnnotations: boolean;
+	isAnnotations?: boolean;
+	disabled?: boolean;
 	onRemove: () => void;
 } ) {
 	const imageSrc = attachment.kind === 'image' ? getComposerAttachmentImageSrc( attachment ) : null;
@@ -115,6 +118,7 @@ function AttachmentChip( {
 			<AttachmentRemoveButton
 				variant={ isAnnotations ? 'inset' : undefined }
 				label={ __( 'Remove attachment' ) }
+				disabled={ disabled }
 				onClick={ onRemove }
 			/>
 		</>
@@ -134,14 +138,75 @@ function AttachmentChip( {
 	);
 }
 
+function PendingAttachmentChip( {
+	item,
+	onReturnFocus,
+}: {
+	item: PendingAttachment;
+	onReturnFocus: () => void;
+} ) {
+	const chipRef = useRef< HTMLLIElement >( null );
+	useLayoutEffect( () => {
+		const chip = chipRef.current;
+		return () => {
+			if ( chip?.contains( document.activeElement ) ) onReturnFocus();
+		};
+	}, [ onReturnFocus ] );
+
+	const cancelLabel = item.label
+		? sprintf(
+				/* translators: %s: file name. */
+				__( 'Cancel attaching %s' ),
+				item.label
+		  )
+		: __( 'Cancel attachment' );
+	const cancel = (
+		<AttachmentRemoveButton
+			label={ cancelLabel }
+			onClick={ () => {
+				onReturnFocus();
+				item.cancel();
+			} }
+		/>
+	);
+	return item.kind === 'image' ? (
+		<li ref={ chipRef } className={ styles.attachment } data-pending>
+			<Spinner aria-hidden="true" />
+			{ cancel }
+		</li>
+	) : (
+		<AttachmentChipSurface render={ <li ref={ chipRef } /> }>
+			<Spinner aria-hidden="true" />
+			<span className={ styles.attachmentName }>{ item.label }</span>
+			{ cancel }
+		</AttachmentChipSurface>
+	);
+}
+
+export function PendingAttachments( {
+	items,
+	onReturnFocus,
+}: {
+	items: PendingAttachment[];
+	onReturnFocus: () => void;
+} ) {
+	return items.map( ( item ) => (
+		<PendingAttachmentChip key={ item.id } item={ item } onReturnFocus={ onReturnFocus } />
+	) );
+}
+
 export function AttachmentChips( {
 	attachments,
+	pendingAttachments,
+	onReturnFocus,
 	annotationsAttachment,
 	annotationSiteId,
 	onRemove,
 }: {
 	annotationSiteId?: string;
 	attachments: ComposerAttachment[];
+	pendingAttachments: PendingAttachment[];
+	onReturnFocus: () => void;
 	annotationsAttachment: ComposerAttachment | null;
 	onRemove: ( attachment: ComposerAttachment ) => void;
 } ) {
@@ -161,7 +226,7 @@ export function AttachmentChips( {
 						onRemove={ () => onRemove( attachment ) }
 					/>
 				) : (
-					<AttachmentChip
+					<ComposerAttachmentChip
 						key={ attachment.id }
 						attachment={ attachment }
 						isAnnotations={ attachment === annotationsAttachment }
@@ -169,6 +234,7 @@ export function AttachmentChips( {
 					/>
 				)
 			) }
+			<PendingAttachments items={ pendingAttachments } onReturnFocus={ onReturnFocus } />
 		</ul>
 	);
 }

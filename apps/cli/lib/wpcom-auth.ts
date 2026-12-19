@@ -10,19 +10,25 @@ import {
 import { AUTH_EVENTS } from '@studio/common/lib/cli-events';
 import { getProviderServices } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
+import {
+	AUTH_CALLBACK_PORT,
+	startAuthCallbackServer,
+	type AuthCallbackServer,
+} from 'cli/lib/auth-callback-server';
 import { openBrowser } from 'cli/lib/browser';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import { getAppLocale } from 'cli/lib/i18n';
 import { confirm, input } from 'cli/lib/prompts';
 import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { maybeShowUsageNotice, writeUsageNoticeBanner } from 'cli/lib/usage-notice';
 import { LoggerError } from 'cli/logger';
 
 const CLI_REDIRECT_URI = `https://developer.wordpress.com/copy-oauth-token`;
 
-// The authorization page shows the token for the user to copy back.
-export async function getCliAuthenticationUrl(): Promise< string > {
-	return getSignInUrl( { redirectUri: CLI_REDIRECT_URI, locale: await getAppLocale() } );
+// The authorization page shows the token for the user to copy back. `ref` says which prompt asked.
+export async function getCliAuthenticationUrl( ref?: string ): Promise< string > {
+	return getSignInUrl( { redirectUri: CLI_REDIRECT_URI, locale: await getAppLocale(), ref } );
 }
 
 // Checks a pasted token against WordPress.com and stores it. Throws a
@@ -67,9 +73,22 @@ export async function storeAuthToken( accessToken: string, attempt?: AuthAttempt
 	return authToken;
 }
 
+// What the user pastes when the browser can't reach this computer: the address the browser
+// landed on, with the token in its fragment, or the token on its own.
+function readPastedToken( pasted: string ): string {
+	const text = pasted.trim();
+	const fragment = text.includes( '#' ) ? text.slice( text.indexOf( '#' ) + 1 ) : text;
+	if ( fragment.includes( 'access_token=' ) ) {
+		return new URLSearchParams( fragment ).get( 'access_token' )?.trim() ?? '';
+	}
+	return text;
+}
+
 /**
- * Signs in through the browser: opens the authorization page, shows its URL for headless machines,
- * and stores the token the user pastes back. Throws a user-facing LoggerError when it fails.
+ * Signs in through the browser: opens the authorization page and shows its URL for other devices.
+ * WordPress.com sends the browser back to a page this computer serves, which hands the token to
+ * the CLI. In a terminal, the user can paste the address the browser landed on instead, for when
+ * the browser runs on another device. Throws a user-facing LoggerError when it fails.
  */
 export async function signInInteractively(
 	analytics: AuthAnalytics = { placement: 'cli', intent: 'account' }
@@ -77,7 +96,35 @@ export async function signInInteractively(
 	const attempt = createAuthAttempt( 'cli', false, analytics );
 	const props = { ...getAuthTracksProps( attempt ), account_type: undefined };
 	void recordTracksEvent( TRACKS_EVENTS.WPCOM_AUTH_STARTED, props ).catch( () => undefined );
-	const authUrl = await getCliAuthenticationUrl();
+	// Before the login, so the login itself is linked to the account.
+	await maybeShowUsageNotice( writeUsageNoticeBanner, { beforeLogin: true } );
+
+	let callback: AuthCallbackServer< StoredAuthToken > | undefined;
+	try {
+		callback = await startAuthCallbackServer( attempt.auth_attempt_id, ( token ) =>
+			storeAuthToken( token, attempt )
+		);
+	} catch {
+		console.log( '' );
+		console.log(
+			sprintf(
+				/* translators: %d: port number */
+				__(
+					'Port %d is in use, for example by `studio ui`, so the login falls back to pasting a token.'
+				),
+				AUTH_CALLBACK_PORT
+			)
+		);
+	}
+	const interactive = !! ( process.stdin.isTTY && process.stdout.isTTY );
+	if ( ! callback && ! interactive ) {
+		throw authRequiredError();
+	}
+
+	const locale = await getAppLocale();
+	const authUrl = callback
+		? getSignInUrl( { redirectUri: callback.redirectUri, locale, state: attempt.auth_attempt_id } )
+		: await getCliAuthenticationUrl();
 	try {
 		await openBrowser( authUrl );
 	} catch {
@@ -88,21 +135,54 @@ export async function signInInteractively(
 	}
 
 	console.log( '' );
-	console.log( __( 'To authenticate, open this URL in a browser on any device:' ) );
+	console.log( __( 'To log in, open this URL in a browser and approve access:' ) );
 	console.log( authUrl );
 	console.log( '' );
-	console.log( __( 'After approving access, copy the generated token and paste it here.' ) );
-	console.log( '' );
+	if ( callback ) {
+		console.log( __( 'Waiting for you to approve access in the browser…' ) );
+		if ( interactive ) {
+			console.log(
+				__( 'If the browser runs on another device, paste the address it shows after you approve.' )
+			);
+		}
+		console.log( '' );
+	} else {
+		console.log( __( 'After approving access, copy the generated token and paste it here.' ) );
+		console.log( '' );
+	}
 
+	const pasting = new AbortController();
 	try {
-		const accessToken = await input( { message: __( 'Authentication token:' ) } );
-		return await storeAuthToken( accessToken, attempt );
+		const paste = async () => {
+			const pasted = await input(
+				{ message: callback ? __( 'Address or token:' ) : __( 'Authentication token:' ) },
+				{ signal: pasting.signal }
+			);
+			return storeAuthToken( readPastedToken( pasted ), attempt );
+		};
+		if ( ! callback ) {
+			return await paste();
+		}
+		return await Promise.race( [ callback.result, ...( interactive ? [ paste() ] : [] ) ] );
 	} catch ( error ) {
 		if ( error instanceof Error && error.name === 'ExitPromptError' ) {
 			void recordTracksEvent( TRACKS_EVENTS.WPCOM_AUTH_CANCELLED, props ).catch( () => undefined );
 		}
 		throw error;
+	} finally {
+		pasting.abort();
+		callback?.close();
 	}
+}
+
+export function authRequiredError( failureCode = 'auth_required' ): LoggerError {
+	return new LoggerError(
+		__(
+			'Authentication required. Run `studio auth login` in your own terminal to sign in to WordPress.com.'
+		),
+		undefined,
+		failureCode
+	);
 }
 
 /**
@@ -134,9 +214,5 @@ export async function requireAuthToken(
 			return signInInteractively( analytics );
 		}
 	}
-	throw new LoggerError(
-		__( 'Authentication required. Please log in with `studio auth login`.' ),
-		undefined,
-		failureCode
-	);
+	throw authRequiredError( failureCode );
 }

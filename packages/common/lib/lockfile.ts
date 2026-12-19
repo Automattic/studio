@@ -20,7 +20,9 @@ export async function lockFileAsync( lockPath: string, { wait }: { wait: number 
 		fs: lockFs,
 		stale: STALE_TIME,
 		// `retry` reads a `maxRetryTime` of 0 as no limit.
-		retries: wait > 0 ? { forever: true, factor: 1, minTimeout: 100, maxRetryTime: wait } : 0,
+		// Each try is one `mkdir`. Processes that start together (the app's first CLI commands)
+		// queue on the same lock, so a waiter tries often rather than sleeping past the release.
+		retries: wait > 0 ? { forever: true, factor: 1, minTimeout: 10, maxRetryTime: wait } : 0,
 		onCompromised: captureException,
 	} );
 }

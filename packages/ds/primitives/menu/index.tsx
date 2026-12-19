@@ -4,6 +4,8 @@ import { clsx } from 'clsx';
 
 import { createContext, forwardRef, useContext } from 'react';
 import { CheckIcon, ChevronDownIcon } from '../../icons';
+import { Button } from '../button';
+import { submenuPlacement } from '../surface/placement';
 import surface from '../surface/style.module.css';
 import styles from './style.module.css';
 import type { ComponentPropsWithoutRef, ElementRef, ReactNode } from 'react';
@@ -63,7 +65,7 @@ type ContextPopupProps = Omit<
 
 type PopupProps = ContextPopupProps & {
 	container?: ComponentPropsWithoutRef< typeof BaseMenu.Portal >[ 'container' ];
-	/** Side relative to the trigger. Defaults to `top` (opens upward). */
+	/** Side relative to the trigger. Defaults to `bottom`. */
 	side?: ComponentPropsWithoutRef< typeof BaseMenu.Positioner >[ 'side' ];
 	anchor?: ComponentPropsWithoutRef< typeof BaseMenu.Positioner >[ 'anchor' ];
 	align?: 'start' | 'center' | 'end';
@@ -80,7 +82,7 @@ type PopupProps = ContextPopupProps & {
 export function Popup( {
 	children,
 	container,
-	side = 'top',
+	side = 'bottom',
 	anchor,
 	align = 'start',
 	sideOffset = 4,
@@ -126,7 +128,7 @@ export function Popup( {
 
 /** A submenu's popup, opening outward with its first item level with the trigger. */
 export function SubmenuPopup( props: Omit< PopupProps, 'side' | 'align' > ) {
-	return <Popup side="inline-end" align="start" sideOffset={ 2 } alignOffset={ -6 } { ...props } />;
+	return <Popup { ...submenuPlacement } { ...props } />;
 }
 
 /** Popup for context menus, anchored at the pointer and opening to its right. */
@@ -175,13 +177,25 @@ export const Item = forwardRef< ElementRef< typeof BaseMenu.Item >, ItemProps >(
 	return (
 		<BaseMenu.Item
 			ref={ ref }
-			className={ clsx( surface.item, styles.item, destructive && styles.destructive, className ) }
+			className={ clsx( surface.item, destructive && styles.destructive, className ) }
 			{ ...props }
 		>
 			{ children }
 		</BaseMenu.Item>
 	);
 } );
+
+/** A primary action at the bottom of a menu, included in arrow-key navigation. */
+export function ActionButton( props: Pick< ItemProps, 'onClick' | 'children' > ) {
+	return (
+		<BaseMenu.Item
+			nativeButton
+			render={ <Button variant="accent" /> }
+			className={ styles.actionButton }
+			{ ...props }
+		/>
+	);
+}
 
 type SubmenuTriggerProps = ComponentPropsWithoutRef< typeof BaseMenu.SubmenuTrigger >;
 
@@ -192,7 +206,7 @@ export const SubmenuTrigger = forwardRef<
 	return (
 		<BaseMenu.SubmenuTrigger ref={ ref } className={ clsx( surface.item, className ) } { ...props }>
 			{ children }
-			<ChevronDownIcon className={ styles.submenuChevron } />
+			<ChevronDownIcon data-icon="inline-end" className={ styles.submenuChevron } />
 		</BaseMenu.SubmenuTrigger>
 	);
 } );
@@ -221,7 +235,7 @@ export const RadioItem = forwardRef<
 			{ ...props }
 		>
 			{ children }
-			<BaseMenu.RadioItemIndicator className={ styles.checkIndicator }>
+			<BaseMenu.RadioItemIndicator data-icon="inline-end" className={ styles.checkIndicator }>
 				<CheckIcon />
 			</BaseMenu.RadioItemIndicator>
 		</BaseMenu.RadioItem>
@@ -240,7 +254,11 @@ export const CheckboxItem = forwardRef<
 		>
 			{ children }
 			{ showIndicator ? (
-				<BaseMenu.CheckboxItemIndicator keepMounted className={ styles.checkIndicator }>
+				<BaseMenu.CheckboxItemIndicator
+					keepMounted
+					data-icon="inline-end"
+					className={ styles.checkIndicator }
+				>
 					<CheckIcon />
 				</BaseMenu.CheckboxItemIndicator>
 			) : null }

@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { rememberAccountJourney } from '@/data/account-analytics';
+import { getVisibleToasts } from '@/data/app-messages';
 import { createLocalConnector } from '@/data/core/connectors/local';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
@@ -18,6 +19,11 @@ import {
 	type FakeConnector,
 } from '@/test/fake-connector';
 import { createTestQueryClient, renderWithProviders } from '@/test/render';
+import {
+	assistantTextEntry,
+	turnClosedEntry,
+	visualAnnotationsEntry,
+} from '@/test/session-entries';
 import { useAgentRun, useSiteAgentActivity } from './use-agent-run';
 import type { AgentRunEvent, Connector, LoadedAiSession, SessionEntry } from '@/data/core';
 import type { QueryClient } from '@tanstack/react-query';
@@ -224,6 +230,7 @@ describe( 'useAgentRun queued handoff', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		const invalidate = vi.spyOn( queryClient, 'invalidateQueries' );
+		connector.getActiveAgentRuns.mockResolvedValue( [] );
 		await act( async () => connector.emit( 'onConnectionRestored' ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 		expect( invalidate ).toHaveBeenCalledWith(
@@ -281,6 +288,59 @@ describe( 'useAgentRun queued handoff', () => {
 		expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
 	} );
 
+	it( 'returns to idle when Stop is followed by a failed start', async () => {
+		const { connector, queryClient } = await setup();
+		queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, 'session-1' ], session() );
+		const start = deferred< void >();
+		connector.continueSession.mockImplementationOnce( async () => {
+			await start.promise;
+			throw new Error( 'Failed to start' );
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Stop' } ) );
+		await act( async () => start.resolve() );
+		await waitFor( () => expect( phase() ).toHaveTextContent( 'idle' ) );
+		expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' );
+		expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' );
+		expect(
+			queryClient.getQueryData< LoadedAiSession >( [ ...SESSIONS_QUERY_KEY, 'session-1' ] )?.entries
+		).toEqual( [] );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Resume' } ) );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
+		expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
+	} );
+
+	it( 'restores the waiting batch and holds the message when it cannot dismiss the questions', async () => {
+		const { connector } = await setup();
+		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Disconnected' ) );
+		act( () => {
+			connector.emit( 'onAgentEvent', started( 'waiting-run' ) );
+			connector.emit(
+				'onAgentEvent',
+				event( 'waiting-run', {
+					type: 'question.asked',
+					timestamp: new Date().toISOString(),
+					questions: [ { question: 'Q1', options: [ { label: 'A1', description: '' } ] } ],
+				} )
+			);
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+		await waitFor( () =>
+			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'waiting-run', {
+				Q1: SKIPPED_QUESTION,
+			} )
+		);
+		await waitFor( () =>
+			expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' )
+		);
+		expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' );
+		expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'pending-question' );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'waiting-run', { Q1: 'A1' } );
+	} );
+
 	it( 'recovers questions asked during a lost connection', async () => {
 		const { connector } = await setup();
 		connector.getActiveAgentRuns.mockResolvedValue( [
@@ -302,15 +362,29 @@ describe( 'useAgentRun queued handoff', () => {
 		);
 	} );
 
-	it( 'does not invalidate the session cache between an old run ending and a queued prompt starting', async () => {
+	it( 'restores a saved annotation reply before sending a queued follow-up', async () => {
+		const annotation = visualAnnotationsEntry( [ { comment: 'Reduce the space here' } ] );
+		const current = { ...session(), entries: [ annotation ] };
+		const savedReply = assistantTextEntry( 'I reduced the space.' );
+		const saved = deferred< LoadedAiSession >();
 		const queryClient = createTestQueryClient();
-		queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, 'session-1' ], session() );
-		const invalidateSpy = vi.spyOn( queryClient, 'invalidateQueries' );
-		const { connector } = await setup( { queryClient } );
+		const key = [ ...SESSIONS_QUERY_KEY, 'session-1' ];
+		queryClient.setQueryData( key, current );
+		const connector = createFakeConnector( { sessions: [ current ] } );
+		connector.getSession.mockReturnValue( saved.promise );
+		await setup( { connector, queryClient } );
 		act( () => connector.emit( 'onAgentEvent', started( 'run-old', '2026-06-24T12:00:00.000Z' ) ) );
 		await waitFor( () => expect( phase() ).toHaveTextContent( 'active' ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
 		act( () => connector.emit( 'onAgentEvent', exited( 'run-old' ) ) );
+		await waitFor( () => expect( connector.getSession ).toHaveBeenCalledWith( 'session-1' ) );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		await act( async () =>
+			saved.resolve( {
+				...current,
+				entries: [ annotation, savedReply, turnClosedEntry( 'success' ) ],
+			} )
+		);
 		await waitFor( () =>
 			expect( connector.continueSession ).toHaveBeenCalledWith(
 				'session-1',
@@ -318,21 +392,12 @@ describe( 'useAgentRun queued handoff', () => {
 				expect.objectContaining( { displayMessage: 'Queued follow-up' } )
 			)
 		);
-		expect( invalidateSpy ).not.toHaveBeenCalledWith(
-			expect.objectContaining( { queryKey: SESSIONS_QUERY_KEY } ),
-			expect.anything()
-		);
-		expect( invalidateSpy ).toHaveBeenCalledWith( { queryKey: ASSISTANT_QUOTA_QUERY_KEY } );
-		expect(
-			queryClient
-				.getQueryData< LoadedAiSession >( [ ...SESSIONS_QUERY_KEY, 'session-1' ] )
-				?.entries.some( ( entry ) => {
-					if ( entry.type !== 'custom' || entry.customType !== 'studio.user_prompt' ) {
-						return false;
-					}
-					return ( entry.data as { text?: string } ).text === 'Queued follow-up';
-				} )
-		).toBe( true );
+		const entries = queryClient.getQueryData< LoadedAiSession >( key )!.entries;
+		expect( entries[ 1 ] ).toEqual( savedReply );
+		expect( entries.at( -1 ) ).toMatchObject( {
+			customType: 'studio.user_prompt',
+			data: { text: 'Queued follow-up' },
+		} );
 	} );
 
 	it.each( [ 'wpcom', 'anthropic' ] as const )(
@@ -486,9 +551,13 @@ describe( 'useAgentRun queued handoff', () => {
 			connector.emit( 'onAgentEvent', exited( 'run-old' ) );
 		} );
 		expect( invalidateSpy ).toHaveBeenCalledWith(
-			{ queryKey: SESSIONS_QUERY_KEY },
+			{ queryKey: SESSIONS_QUERY_KEY, exact: true },
 			{ cancelRefetch: false }
 		);
+		expect( invalidateSpy ).toHaveBeenCalledWith( {
+			queryKey: [ ...SESSIONS_QUERY_KEY, 'session-1' ],
+			exact: true,
+		} );
 		expect( invalidateSpy ).toHaveBeenCalledWith( { queryKey: ASSISTANT_QUOTA_QUERY_KEY } );
 		// The run may have saved a skill: the `/` menu and Settings read them again.
 		expect( invalidateSpy ).toHaveBeenCalledWith( { queryKey: GLOBAL_SKILLS_QUERY_KEY } );
@@ -640,6 +709,10 @@ describe( 'useAgentRun queued handoff', () => {
 		await waitFor( () =>
 			expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'pending-question' )
 		);
+		expect( getVisibleToasts().at( -1 ) ).toMatchObject( {
+			title: 'Couldn’t send the answers',
+			description: 'lost',
+		} );
 	} );
 
 	it( 'streams a reply into one entry, holding back tool calls until it ends', async () => {

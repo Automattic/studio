@@ -3,26 +3,7 @@ import { clsx } from 'clsx';
 import { createContext, Fragment, useContext } from 'react';
 import { Kbd } from '../kbd';
 import styles from './style.module.css';
-import type { ComponentProps, CSSProperties, PropsWithChildren, ReactNode } from 'react';
-
-type TooltipAppearance = {
-	className?: string;
-	style?: CSSProperties;
-	colorScheme?: 'light' | 'dark';
-};
-
-const TooltipAppearanceContext = createContext< TooltipAppearance | undefined >( undefined );
-
-export function TooltipAppearanceProvider( {
-	children,
-	value,
-}: PropsWithChildren< { value?: TooltipAppearance } > ) {
-	return (
-		<TooltipAppearanceContext.Provider value={ value }>
-			{ children }
-		</TooltipAppearanceContext.Provider>
-	);
-}
+import type { ComponentProps, ReactNode } from 'react';
 
 export const TooltipPortalContainer =
 	createContext< ComponentProps< typeof BaseTooltip.Portal >[ 'container' ] >( undefined );
@@ -42,10 +23,9 @@ type PositionerProps = ComponentProps< typeof BaseTooltip.Positioner >;
 
 export function TooltipContent( {
 	className,
-	style,
 	motion = 'tooltip',
 	side = 'top',
-	sideOffset = 2,
+	sideOffset = 4,
 	align = 'center',
 	alignOffset = 0,
 	...props
@@ -53,7 +33,6 @@ export function TooltipContent( {
 	Pick< PositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset' > & {
 		motion?: 'tooltip' | 'popover';
 	} ) {
-	const appearance = useContext( TooltipAppearanceContext );
 	const container = useContext( TooltipPortalContainer );
 	return (
 		<BaseTooltip.Portal container={ container }>
@@ -66,20 +45,11 @@ export function TooltipContent( {
 			>
 				<BaseTooltip.Popup
 					data-slot="tooltip-content"
-					data-color-scheme={ appearance?.colorScheme }
 					className={ clsx(
 						styles.content,
 						motion === 'popover' ? styles.popoverMotion : styles.tooltipMotion,
-						appearance?.className,
 						className
 					) }
-					style={
-						appearance?.style
-							? typeof style === 'function'
-								? ( state ) => ( { ...appearance.style, ...style( state ) } )
-								: { ...appearance.style, ...style }
-							: style
-					}
 					{ ...props }
 				/>
 			</BaseTooltip.Positioner>

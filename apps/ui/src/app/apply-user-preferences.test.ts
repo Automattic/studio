@@ -1,3 +1,4 @@
+import { defaultI18n } from '@wordpress/i18n';
 import { afterEach, expect, it } from 'vitest';
 import { queryClient } from '@/data/core';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
@@ -8,8 +9,21 @@ const root = document.documentElement;
 
 afterEach( () => {
 	root.removeAttribute( 'style' );
+	root.lang = 'en';
+	root.dir = 'ltr';
+	defaultI18n.resetLocaleData();
 	delete root.dataset.colorScheme;
 	queryClient.clear();
+} );
+
+it( 'loads the saved language and text direction before rendering the workspace', async () => {
+	await applyUserPreferences( {
+		getUserPreferences: () => Promise.resolve( { locale: 'ar' } ),
+	} as unknown as Connector );
+
+	expect( root.lang ).toBe( 'ar' );
+	expect( root.dir ).toBe( 'rtl' );
+	expect( defaultI18n.__( 'Settings' ) ).not.toBe( 'Settings' );
 } );
 
 it( 'applies the saved theme and tint before the first render, and seeds the preferences', async () => {

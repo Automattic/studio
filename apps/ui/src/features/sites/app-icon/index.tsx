@@ -17,18 +17,19 @@ import firefox from './assets/firefox.png';
 import gemini from './assets/gemini.png';
 import ghostty from './assets/ghostty.png';
 import github from './assets/github.png';
-import grok from './assets/grok.svg';
+import grok from '@/lib/icons/grok.svg';
 import herdr from './assets/herdr.png';
 import librewolf from './assets/librewolf.png';
 import opera from './assets/opera.png';
 import phpmyadmin from './assets/phpmyadmin.png';
+import rex from './assets/rex.png';
 import safari from './assets/safari.png';
 import spacefast from './assets/spacefast.png';
 import terminal from './assets/terminal.png';
 import vivaldi from './assets/vivaldi.png';
 import vscode from './assets/vscode.png';
 import warp from './assets/warp.png';
-import wordpressCom from './assets/wordpress-com.png';
+import { wordpressComIcon as wordpressCom } from '@/features/model-presentation';
 import xai from './assets/xai.svg';
 import zen from './assets/zen.png';
 import styles from './style.module.css';
@@ -59,8 +60,10 @@ const icons: Record< string, string > = {
 	openai: chatgpt,
 	opera,
 	phpmyadmin,
+	rex,
 	safari,
 	spacefast,
+	ssh: terminal,
 	terminal,
 	vivaldi,
 	vscode,
@@ -70,7 +73,7 @@ const icons: Record< string, string > = {
 	zen,
 };
 
-const tileIcons = new Set( [ gemini, spacefast, wordpressCom, xai ] );
+const tileIcons = new Set( [ gemini, grok, spacefast, wordpressCom, xai ] );
 
 /** An app's bundled logo, or `fallback` when there is none or it fails to load. */
 export function AppIcon( { app, fallback }: { app?: string; fallback: ReactNode } ) {

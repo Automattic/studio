@@ -1,18 +1,18 @@
 import { useSyncExternalStore } from 'react';
+import { createStoredMap, createStoredValue } from '@/lib/stored-map';
 import type { PreviewColorScheme } from './preview-surface/webview';
 
 const STORAGE_KEY = 'studio-preview-appearance';
 export const PREVIEW_HISTORY_CLEARED_EVENT = 'studio-preview-history-cleared';
-const RECENT_LOCATIONS_PREFIX = 'studio-preview-recent-locations:';
+const storedColorScheme = createStoredValue< PreviewColorScheme >( STORAGE_KEY );
+// Each site's recent preview locations, by site id.
+export const recentPreviewLocations = createStoredMap< unknown >(
+	'studio-preview-recent-locations:'
+);
 
 function readColorScheme(): PreviewColorScheme {
-	try {
-		const saved = localStorage.getItem( STORAGE_KEY );
-		if ( saved === 'light' || saved === 'dark' ) return saved;
-	} catch {
-		// Appearance remains usable when storage is unavailable.
-	}
-	return 'system';
+	const saved = storedColorScheme.get();
+	return saved === 'light' || saved === 'dark' ? saved : 'system';
 }
 
 const listeners = new Set< () => void >();
@@ -20,11 +20,7 @@ let colorScheme = readColorScheme();
 
 export function setPreviewColorScheme( value: PreviewColorScheme ) {
 	colorScheme = value;
-	try {
-		localStorage.setItem( STORAGE_KEY, value );
-	} catch {
-		// Keep the preference for this window when storage is unavailable.
-	}
+	storedColorScheme.set( value );
 	listeners.forEach( ( listener ) => listener() );
 }
 
@@ -49,8 +45,6 @@ export function usePreviewColorScheme() {
 }
 
 export function clearPreviewRecentLocations() {
-	for ( const key of Object.keys( localStorage ) ) {
-		if ( key.startsWith( RECENT_LOCATIONS_PREFIX ) ) localStorage.removeItem( key );
-	}
+	recentPreviewLocations.clear();
 	window.dispatchEvent( new Event( PREVIEW_HISTORY_CLEARED_EVENT ) );
 }

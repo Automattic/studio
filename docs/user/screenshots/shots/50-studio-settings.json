@@ -1,7 +1,7 @@
 {
 	"$schema": "../../../../tools/capture-harness/schemas/script.schema.json",
 	"name": "studio-settings",
-	"description": "The Settings dialog, App scope: General, Providers, Agents, Skills and Keyboard",
+	"description": "The Settings dialog, App scope: General, Models, Agents, Skills and Keyboard",
 	"scene": "moire",
 	"look": "docs",
 	"capture": {
@@ -57,7 +57,7 @@
 		},
 		{
 			"name": "settings-studio-cli",
-			"description": "Settings → General → Studio CLI for terminal",
+			"description": "Settings → General → Enable the CLI in your terminal",
 			"desktopOnly": true,
 			"meta": { "pages": [ "cli.md" ], "replaces": [ "2025/05/app-settings-account.png" ] },
 			"steps": [
@@ -68,7 +68,7 @@
 							"name": "General",
 							"exact": true
 						},
-						"text": "WordPress Studio CLI for terminal",
+						"text": "Enable the CLI in your terminal",
 						"exact": true
 					},
 					"offset": 120
@@ -77,7 +77,7 @@
 		},
 		{
 			"name": "settings-ai-providers",
-			"description": "Settings → Providers (WordPress.com and Anthropic)",
+			"description": "Settings → Models (WordPress.com and Anthropic)",
 			"meta": {
 				"pages": [ "studio-code/index.md" ],
 				"replaces": [ "2026/04/app-settings-ai.png" ]
@@ -90,14 +90,14 @@
 							"name": "Settings sections"
 						},
 						"role": "tab",
-						"name": "Providers",
+						"name": "Models",
 						"exact": true
 					}
 				},
 				{
 					"waitFor": {
 						"role": "tabpanel",
-						"name": "Providers",
+						"name": "Models",
 						"exact": true
 					}
 				}
@@ -105,7 +105,7 @@
 		},
 		{
 			"name": "settings-skills",
-			"description": "Settings → Skills: Skills for all sites, Studio and Global tabs, and Add skill",
+			"description": "Settings → Skills: Skills for all sites, WordPress Studio and Other agents tabs, and Add skill",
 			"meta": {
 				"pages": [ "agent-skills-wordpress-studio.md" ],
 				"replaces": [ "2026/04/app-settings-skills.png" ]
@@ -151,7 +151,8 @@
 						"role": "tabpanel",
 						"pattern": "^(MCP|Agents)$"
 					}
-				}
+				},
+				{ "waitFor": { "text": "Claude Code", "exact": true } }
 			]
 		},
 		{

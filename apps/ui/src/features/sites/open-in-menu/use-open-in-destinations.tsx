@@ -21,13 +21,7 @@ import { getFileManager } from './get-file-manager';
 import type { SiteDetails } from '@/data/core';
 import type { ReactElement } from 'react';
 
-export type OpenInDestination =
-	| 'browser'
-	| 'wp-admin'
-	| 'files'
-	| 'editor'
-	| 'terminal'
-	| 'phpmyadmin';
+type OpenInDestination = 'browser' | 'wp-admin' | 'files' | 'editor' | 'terminal' | 'phpmyadmin';
 
 interface OpenInDestinationEntry {
 	id: OpenInDestination;

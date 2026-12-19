@@ -1,6 +1,7 @@
 import { getEffectiveSessionProvider } from '@studio/agent/protocol/sessions/model';
 import { useEffect, useSyncExternalStore } from 'react';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
+import { useChatAvailability } from '@/data/queries/use-chat-availability';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { useSession } from '@/data/queries/use-sessions';
 import { useAgentRunStore } from './context';
@@ -29,16 +30,20 @@ function QueueDispatcher( { sessionId }: { sessionId: string } ) {
 		stateStore.subscribe,
 		() => stateStore.getState()[ sessionId ] ?? initialAgentRunState
 	);
-	const { data: session } = useSession( sessionId );
-	const { data: aiSettings, isPending: isAiSettingsPending } = useAiSettings();
+	const { data: session, isFetching: isTranscriptFetching } = useSession( sessionId );
+	const { data: aiSettings } = useAiSettings();
+	const provider = getEffectiveSessionProvider( session?.entries ?? [], aiSettings );
+	const { reason } = useChatAvailability( provider );
 	const isOutOfCredits = useIsOutOfAiCredits();
 	// Holding rather than clearing: a balance spent mid-run leaves the queued
 	// prompt visible and it dispatches on its own once a top-up refreshes the
 	// quota, instead of being silently dropped or sent to a certain rejection.
 	const held =
 		! session ||
-		isAiSettingsPending ||
-		( isOutOfCredits && getEffectiveSessionProvider( session.entries, aiSettings ) === 'wpcom' );
+		// Starting a follow-up would cancel the previous turn's transcript refresh.
+		isTranscriptFetching ||
+		!! reason ||
+		( isOutOfCredits && provider === 'wpcom' );
 	const pendingIds = state.queuedPrompts
 		.filter( ( item ) => item.pendingDelivery )
 		.map( ( item ) => item.id )

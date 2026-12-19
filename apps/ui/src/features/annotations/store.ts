@@ -14,6 +14,7 @@ export interface PreviewAnnotation extends VisualAnnotation {
 	drawing?: AnnotationDrawing;
 	images: ComposerImageAttachment[];
 	capturedImageId?: string;
+	regionMarker?: { left: number; top: number };
 	// Saved to the chat draft, so the composer sends it with the next message.
 	staged?: boolean;
 	batched?: boolean;
@@ -23,7 +24,7 @@ export interface SiteAnnotations {
 	active: boolean;
 	notes: PreviewAnnotation[];
 	editingId: string | null;
-	blockedNavigation?: number;
+	confirmingDiscard?: { escapeAt?: number };
 	// A send is on its way to the chat.
 	sending?: boolean;
 	// Images dropped or pasted into a note are still being read.
@@ -41,7 +42,14 @@ const pendingReview = createPendingSlot< { siteId: string; noteId: string } >();
 
 export function hasAnnotationContent( note: PreviewAnnotation ) {
 	return Boolean(
-		note.comment.trim() || note.images.some( ( image ) => image.id !== note.capturedImageId )
+		note.comment.trim() || note.images.some( ( image ) => ! isAnnotationCapture( note, image.id ) )
+	);
+}
+
+export function isAnnotationCapture( note: PreviewAnnotation, imageId: string ) {
+	return (
+		note.capturedImageId === imageId ||
+		!! note.regions?.some( ( region ) => region.imageId === imageId )
 	);
 }
 
@@ -92,6 +100,7 @@ export function setAnnotating( siteId: string, active: boolean ) {
 			: {
 					...current,
 					active,
+					confirmingDiscard: active ? current.confirmingDiscard : undefined,
 					notes: active ? current.notes : withoutEmpty( current.notes ),
 					editingId: active
 						? current.editingId ??
@@ -111,7 +120,7 @@ export function discardAnnotations( siteId: string ) {
 		active: false,
 		notes: [],
 		editingId: null,
-		blockedNavigation: undefined,
+		confirmingDiscard: undefined,
 	} ) );
 }
 
@@ -121,27 +130,32 @@ export function setAnnotationsPreparing( siteId: string, preparing: boolean ) {
 	);
 }
 
-function blockDraftNavigation( siteId: string, nextId?: string ) {
+function confirmDraftDiscard( siteId: string, nextId?: string, escapeAt?: number ) {
 	const current = getSiteAnnotations( siteId );
 	const draft =
 		current.notes.find(
 			( note ) => note.id === current.editingId && ! note.staged && hasAnnotationContent( note )
 		) ?? current.notes.find( ( note ) => ! note.staged && hasAnnotationContent( note ) );
-	if ( ! draft || draft.id === nextId || draft.staged || ! hasAnnotationContent( draft ) )
-		return false;
+	if ( ! draft || draft.id === nextId ) return false;
 	update( siteId, ( current ) => ( {
 		...current,
 		editingId: draft.id,
-		blockedNavigation: ( current.blockedNavigation ?? 0 ) + 1,
+		confirmingDiscard: { escapeAt },
 	} ) );
 	return true;
 }
 
+export function cancelAnnotationDiscard( siteId: string ) {
+	update( siteId, ( current ) =>
+		current.confirmingDiscard ? { ...current, confirmingDiscard: undefined } : current
+	);
+}
+
 export function canPickAnnotation( siteId: string ) {
 	const current = getSiteAnnotations( siteId );
-	if ( isAnnotationsBusy( current ) || blockDraftNavigation( siteId ) ) return false;
+	if ( isAnnotationsBusy( current ) || confirmDraftDiscard( siteId ) ) return false;
 	if ( current.notes.filter( hasAnnotationContent ).length >= MAX_VISUAL_ANNOTATIONS ) {
-		toast.info( __( 'Send or delete some annotations before adding more' ), {
+		toast.info( __( 'Send or remove an annotation to add another' ), {
 			id: `annotation-limit-${ siteId }`,
 		} );
 		return false;
@@ -186,19 +200,39 @@ export function pickAnnotation(
 				},
 			],
 			editingId: id,
+			confirmingDiscard: undefined,
 		};
 	} );
 	return id;
 }
 
 export function editAnnotation( siteId: string, id: string ) {
-	if ( blockDraftNavigation( siteId, id ) ) return false;
+	if ( confirmDraftDiscard( siteId, id ) ) return false;
 	update( siteId, ( current ) => ( {
 		...current,
 		notes: withoutEmpty( current.notes, id ),
 		editingId: id,
+		confirmingDiscard: current.editingId === id ? current.confirmingDiscard : undefined,
 	} ) );
 	return true;
+}
+
+// Moving the marker is a layout update, so a batched note stays staged.
+export function setRegionMarker(
+	siteId: string,
+	id: string,
+	regionMarker: PreviewAnnotation[ 'regionMarker' ]
+) {
+	update( siteId, ( current ) => {
+		if ( current.editingId !== id ) return current;
+		const previous = current.notes.find( ( note ) => note.id === id )?.regionMarker;
+		if ( previous?.left === regionMarker?.left && previous?.top === regionMarker?.top )
+			return current;
+		return {
+			...current,
+			notes: current.notes.map( ( note ) => ( note.id === id ? { ...note, regionMarker } : note ) ),
+		};
+	} );
 }
 
 export function changeAnnotation(
@@ -207,7 +241,7 @@ export function changeAnnotation(
 	patch: Partial<
 		Pick<
 			PreviewAnnotation,
-			'comment' | 'images' | 'capturedImageId' | 'drawing' | 'documentRect' | 'viewport'
+			'comment' | 'images' | 'capturedImageId' | 'drawing' | 'documentRect' | 'viewport' | 'regions'
 		>
 	>
 ) {
@@ -219,6 +253,7 @@ export function changeAnnotation(
 				( patch.comment !== undefined && patch.comment !== note.comment ) ||
 				( patch.capturedImageId !== undefined && patch.capturedImageId !== note.capturedImageId ) ||
 				( patch.drawing !== undefined && patch.drawing !== note.drawing ) ||
+				( 'regions' in patch && patch.regions !== note.regions ) ||
 				( patch.images !== undefined &&
 					( patch.images.length !== note.images.length ||
 						patch.images.some( ( image, index ) => image.id !== note.images[ index ]?.id ) ) );
@@ -230,18 +265,33 @@ export function changeAnnotation(
 export function closeAnnotationEditor( siteId: string ) {
 	update( siteId, ( current ) =>
 		current.editingId
-			? { ...current, notes: withoutEmpty( current.notes ), editingId: null }
+			? {
+					...current,
+					notes: withoutEmpty( current.notes ),
+					editingId: null,
+					confirmingDiscard: undefined,
+			  }
 			: current
 	);
 }
 
-// Empty selections can be dismissed; unfinished notes must be added or deleted.
 export function escapeAnnotations( siteId: string ) {
 	const current = getSiteAnnotations( siteId );
-	if ( isAnnotationsBusy( current ) || blockDraftNavigation( siteId ) ) {
-		return;
-	}
-	setAnnotating( siteId, false );
+	const now = performance.now();
+	if ( current.confirmingDiscard ) {
+		const { escapeAt } = current.confirmingDiscard;
+		if (
+			escapeAt !== undefined &&
+			now - escapeAt <= 1000 &&
+			current.editingId &&
+			! isAnnotationsBusy( current )
+		) {
+			removeAnnotations( siteId, [ current.editingId ] );
+		} else {
+			cancelAnnotationDiscard( siteId );
+		}
+	} else if ( ! isAnnotationsBusy( current ) && ! confirmDraftDiscard( siteId, undefined, now ) )
+		setAnnotating( siteId, false );
 }
 
 export function stageAnnotations( siteId: string, ids?: string[], batch = false ) {
@@ -261,7 +311,9 @@ export function removeAnnotations( siteId: string, ids: string[] ) {
 	update( siteId, ( current ) => ( {
 		...current,
 		notes: current.notes.filter( ( note ) => ! ids.includes( note.id ) ),
-		editingId: current.editingId && ids.includes( current.editingId ) ? null : current.editingId,
+		...( current.editingId && ids.includes( current.editingId )
+			? { editingId: null, confirmingDiscard: undefined }
+			: {} ),
 	} ) );
 }
 

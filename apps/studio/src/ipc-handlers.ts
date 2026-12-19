@@ -3,10 +3,11 @@ import {
 	createHydratedAiSession,
 	listHydratedAiSessions,
 	loadHydratedAiSession,
-	reconcileSessionEnvironment,
+	readChatQueues,
 	searchSessionMessages,
-	setSessionEnvironment,
+	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
+	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import { exec, execFile, ExecOptions } from 'child_process';
@@ -34,13 +35,17 @@ import {
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
-import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
+import {
+	STUDIO_CHAT_IMAGE_MIME_TYPES,
+	STUDIO_CHAT_MAX_IMAGE_BYTES,
+	validateStudioChatImages,
+} from '@studio/agent/protocol/chat-images';
 import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
 import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands';
 import { THINKING_SETTINGS, type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { type Blueprint } from '@studio/blueprints';
-import { openBlueprint } from '@studio/blueprints/node';
+import { readBlueprintPreview } from '@studio/blueprints/node';
 import { DEBUG_LOG_RELATIVE_PATH, PROTOCOL_PREFIX } from '@studio/common/constants';
 import {
 	createSiteSkill,
@@ -62,6 +67,7 @@ import {
 } from '@studio/common/lib/auth-tracks';
 import { SITE_EVENTS, type SiteListItem } from '@studio/common/lib/cli-events';
 import { CliCommandError } from '@studio/common/lib/cli-process';
+import { downloadImage } from '@studio/common/lib/download-image';
 import { stripIpcErrorPrefix } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, type StudioFeedback } from '@studio/common/lib/feedback';
 import {
@@ -104,13 +110,20 @@ import {
 	listLocalFileTree as listSiteFileTree,
 } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { createUploadPath } from '@studio/common/lib/uploads';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
 import { supportedEditorConfig, SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import {
 	readOnboardingCompleted,
+	readUsageNoticePending,
 	writeOnboardingCompleted,
+	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
+import {
+	closePortHolder as closePortHolderProcess,
+	type PortConflictResult,
+} from '@studio/common/lib/port-holder';
 import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-terminal';
 import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
@@ -121,6 +134,7 @@ import { getSiteEditOptions } from '@studio/common/sites/edit';
 import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
 import {
 	deleteSite as deleteSiteViaCli,
+	PortConflictError,
 	SiteStartRefusedError,
 	startSite,
 	stopSite,
@@ -215,8 +229,10 @@ import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type {
 	AiSessionMetadata,
+	ChatQueue,
 	AiSessionSummary,
 	LoadedAiSession,
+	RemoteSessionSite,
 } from '@studio/agent/protocol/sessions/types';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
@@ -230,21 +246,35 @@ export {
 export {
 	getSitePublishStatus,
 	cancelSyncOperation,
+	connectLiveSite,
 	getSiteCreationVisibility,
 	getSiteVisibility,
 	setSiteVisibility,
+	addRemoteSite,
 	connectRemoteSite,
+	removeRemoteSite,
 	resolveRemoteSite,
 	runSitesAction,
 	createRemoteSite,
 	disconnectRemoteSite,
 	getRemoteBackupId,
 	getRemoteSites,
+	hasSignedOutConnections,
 	listAccountSites,
+	activateRemoteSite,
 	listRemoteBackupFiles,
 	pullSite,
 	pushSite,
 } from 'src/modules/sync/lib/ipc-handlers';
+
+export {
+	createCheckpoint,
+	deleteAllCheckpoints,
+	deleteCheckpoint,
+	getCheckpoints,
+	getCheckpointStorage,
+	restoreCheckpoint,
+} from 'src/modules/checkpoints/lib/ipc-handlers';
 
 export {
 	deleteAllSnapshots,
@@ -340,6 +370,18 @@ export async function loadAiSession(
 	return loadHydratedAiSession( getSessionsDirectory(), sessionIdOrPrefix );
 }
 
+export async function listAiSessionQueues( _event: IpcMainInvokeEvent ): Promise< ChatQueue[] > {
+	return readChatQueues( getSessionsDirectory() );
+}
+
+export async function saveAiSessionQueue(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	queue: Omit< ChatQueue, 'sessionId' >
+): Promise< void > {
+	await writeChatQueue( getSessionsDirectory(), sessionId, queue );
+}
+
 export async function branchAiSession(
 	_event: IpcMainInvokeEvent,
 	sessionId: string,
@@ -350,7 +392,8 @@ export async function branchAiSession(
 
 export async function createAiSession(
 	_event: IpcMainInvokeEvent,
-	siteId?: string
+	siteId?: string,
+	remoteSite?: RemoteSessionSite
 ): Promise< AiSessionSummary > {
 	const sessionsRoot = getSessionsDirectory();
 	const site = siteId ? await readSite( siteId ) : undefined;
@@ -360,13 +403,14 @@ export async function createAiSession(
 
 	const summary = await createHydratedAiSession( sessionsRoot, {
 		site: site ? { id: site.id, name: site.name, path: site.path } : undefined,
+		remoteSite,
 	} );
 
 	// Fires from Main, not the CLI: sessions are created in-process.
 	// `studio ui` emits the same event from its own session route.
 	await recordTracksEvent( TRACKS_EVENTS.CODE_SESSION_CREATED, {
 		...getAiTracksIdentity( summary.id ),
-		has_site: Boolean( site ),
+		has_site: Boolean( site || remoteSite ),
 	} );
 
 	return summary;
@@ -393,7 +437,6 @@ export async function continueAiSession(
 		visualAnnotations?: unknown;
 	} = {}
 ): Promise< { runId: string } > {
-	await reconcileSessionEnvironment( getSessionsDirectory(), sessionId );
 	const images = validateStudioChatImages( options.images );
 	const files = validateStudioChatFiles( options.files );
 	const visualAnnotations = validateStudioVisualAnnotations( options.visualAnnotations, images );
@@ -434,11 +477,20 @@ export async function setAiSessionModel(
 	await appendModelChangeEntry( getSessionsDirectory(), sessionId, '', model );
 }
 
+export async function setAiSessionSiteAgentModel(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	model: string
+): Promise< void > {
+	await setSessionSiteAgentModel( getSessionsDirectory(), sessionId, model );
+}
+
 export async function setAiSessionProvider(
 	_event: IpcMainInvokeEvent,
 	sessionId: string,
 	requested: string,
-	model: string
+	model: string,
+	thinking?: ThinkingSetting
 ): Promise< void > {
 	const provider = normalizeProviderId( requested );
 	if ( ! provider ) {
@@ -447,9 +499,13 @@ export async function setAiSessionProvider(
 	if ( ! servesAiModel( provider, model ) ) {
 		throw new Error( `Model ${ model } is not served by provider ${ provider }` );
 	}
+	if ( thinking !== undefined && ! THINKING_SETTINGS.includes( thinking ) ) {
+		throw new Error( `Unknown thinking level: ${ thinking }` );
+	}
 	await appendStudioEntry( getSessionsDirectory(), sessionId, 'studio.session_context', {
 		provider: toStoredProviderId( provider ),
 		model,
+		thinking,
 	} );
 }
 
@@ -469,14 +525,6 @@ export async function setAiSessionThinking(
 		model,
 		thinking,
 	} );
-}
-
-export async function setAiSessionEnvironment(
-	_event: IpcMainInvokeEvent,
-	sessionId: string,
-	environment: 'local' | 'live'
-): Promise< void > {
-	await setSessionEnvironment( getSessionsDirectory(), sessionId, environment );
 }
 
 export async function steerAiAgentRun(
@@ -665,6 +713,8 @@ export async function createSite(
 		// What `studio create --blueprint` accepts, or a Blueprint itself.
 		blueprint?: string | Blueprint;
 		blueprintSlug?: string;
+		// A static site folder or URL for `studio create --from`.
+		staticImportSource?: string;
 		adminUsername?: string;
 		adminPassword?: string;
 		adminEmail?: string;
@@ -679,6 +729,7 @@ export async function createSite(
 		enableHttps,
 		siteId: providedSiteId,
 		blueprint,
+		staticImportSource,
 		phpVersion,
 		fileAccess,
 		adminUsername,
@@ -710,7 +761,8 @@ export async function createSite(
 			customDomain,
 			enableHttps,
 			siteId,
-			blueprint,
+			blueprint: staticImportSource ? undefined : blueprint,
+			staticImportSource,
 			adminUsername,
 			adminPassword,
 			adminEmail,
@@ -723,6 +775,7 @@ export async function createSite(
 		const contexts: Record< string, Record< string, unknown > > = {
 			site: {
 				hasBlueprint: !! blueprint,
+				hasStaticImportSource: !! staticImportSource,
 				wpVersion,
 				phpVersion,
 				hasCustomDomain: !! customDomain,
@@ -750,6 +803,11 @@ export async function createSite(
 			contexts,
 		} );
 
+		// An expected failure's message already says what to do, and the logs only have the raw error.
+		if ( error instanceof CliCommandError && error.expected && error.lastErrorMessage ) {
+			throw new Error( error.lastErrorMessage );
+		}
+
 		// If the error message is generic, try to surface a more useful message from
 		// the process manager logs. The detailed error is often captured in stdout
 		// (e.g. Blueprint execution errors).
@@ -768,14 +826,15 @@ export async function createSite(
 export async function updateSite(
 	event: IpcMainInvokeEvent,
 	updatedSite: SiteDetails,
-	wpVersion?: string
+	wpVersion?: string,
+	port?: number
 ): Promise< void > {
 	const site = await getSite( updatedSite.id );
 	if ( ! site ) {
 		throw new Error( `Site not found: ${ updatedSite.id }` );
 	}
 
-	const options = getSiteEditOptions( site, updatedSite, wpVersion );
+	const options = getSiteEditOptions( site, updatedSite, wpVersion, port );
 	if ( Object.keys( options ).length > 2 ) {
 		await editSiteViaCli( options );
 	}
@@ -785,7 +844,7 @@ export async function updateSite(
 export async function startServer(
 	event: IpcMainInvokeEvent,
 	id: string
-): Promise< SiteListItem | undefined > {
+): Promise< SiteListItem | PortConflictResult | undefined > {
 	// Starting only needs the path, which the config file has; the CLI's full details wait for a failure.
 	const site = await readSite( id );
 	if ( ! site ) {
@@ -796,7 +855,7 @@ export async function startServer(
 	// otherwise the recovery error server still bound to the site's port causes EADDRINUSE.
 	await stopErrorRecovery( id );
 
-	const start = () => startSite( executeCliCommand, site.path );
+	const start = () => startSite( executeCliCommand, site.path, site.id );
 	try {
 		console.log( `Starting server for '${ site.name }'` );
 		const started = await start();
@@ -805,6 +864,9 @@ export async function startServer(
 	} catch ( error ) {
 		// Too many running sites, a WordPress update or another operation on the site: expected, not a
 		// bug, and not the user's PHP either — skip Sentry and the error page
+		if ( error instanceof PortConflictError ) {
+			return error.result;
+		}
 		if ( error instanceof SiteStartRefusedError ) {
 			throw error;
 		}
@@ -823,16 +885,24 @@ export async function startServer(
 			const errorMessage = parsePhpError( logContent );
 
 			try {
-				await startErrorRecovery( details, errorMessage, readProcessManagerLogs, start );
+				const reportRecoveryState = ( running: boolean ) =>
+					// Without the site's details, so the renderer refetches the list, where
+					// `getSites` gives the error page's URL while recovery is active.
+					sendIpcEventToRenderer( 'site-event', {
+						event: SITE_EVENTS.UPDATED,
+						siteId: id,
+						running,
+					} );
+				await startErrorRecovery(
+					details,
+					errorMessage,
+					readProcessManagerLogs,
+					start,
+					reportRecoveryState
+				);
 				console.log( `[PHP Recovery - ${ id }] Serving PHP error page on port ${ details.port }` );
 				const url = `http://localhost:${ details.port }`;
-				// Without the site's details, so the renderer refetches the list, where
-				// `getSites` gives the error page's URL.
-				void sendIpcEventToRenderer( 'site-event', {
-					event: SITE_EVENTS.UPDATED,
-					siteId: id,
-					running: true,
-				} );
+				void reportRecoveryState( true );
 				// Refresh the thumbnail so it shows the error page instead of a stale capture.
 				void captureSiteThumbnail( { id, url } );
 				return;
@@ -876,6 +946,14 @@ export async function startServer(
 	}
 }
 
+export async function closePortHolder(
+	_event: IpcMainInvokeEvent,
+	port: number,
+	pid: number
+): Promise< void > {
+	await closePortHolderProcess( port, pid );
+}
+
 export async function stopServer(
 	event: IpcMainInvokeEvent,
 	id: string
@@ -901,6 +979,7 @@ export interface FolderDialogResponse {
 	name: string;
 	isEmpty: boolean;
 	isWordPress: boolean;
+	isStaticSite?: boolean;
 	isNameTooLong?: boolean;
 }
 
@@ -1274,6 +1353,24 @@ export async function openStudioLogs( _event: IpcMainInvokeEvent ) {
 	await shell.openPath( getLogsFilePath() );
 }
 
+export function downloadChatImage( _event: IpcMainInvokeEvent, url: string ) {
+	return downloadImage( url, {
+		mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+		maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+	} );
+}
+
+// Saves a file the renderer holds only in memory (pasted text) and returns its path.
+export async function saveUploadedFile(
+	_event: IpcMainInvokeEvent,
+	name: string,
+	data: ArrayBuffer
+): Promise< string > {
+	const { path } = createUploadPath( name );
+	await fsPromises.writeFile( path, Buffer.from( data ) );
+	return path;
+}
+
 export async function readLocalMediaFile(
 	_event: IpcMainInvokeEvent,
 	path: string
@@ -1311,6 +1408,14 @@ export async function saveOnboarding(
 			...onboardingAnalyticsSchema.safeParse( analytics ).data,
 		} );
 	}
+}
+
+export async function getUsageNoticePending( _event: IpcMainInvokeEvent ): Promise< boolean > {
+	return readUsageNoticePending();
+}
+
+export async function saveUsageNoticeSeen( _event: IpcMainInvokeEvent ): Promise< void > {
+	await writeUsageNoticeSeen();
 }
 
 export { getAppUpdateStatus, checkForAppUpdates, installAppUpdate } from 'src/updates';
@@ -1587,8 +1692,7 @@ export async function listLocalFileTree(
 
 /** Reads the Blueprint at a path or URL for the add-site preview, without keeping anything. */
 export async function readBlueprint( _event: IpcMainInvokeEvent, source: string ) {
-	await using opened = await openBlueprint( source );
-	return opened.blueprint;
+	return readBlueprintPreview( source );
 }
 
 export function setTrafficLightState(
@@ -1680,6 +1784,7 @@ export async function goToWebviewNavigationHistoryEntry(
 export { showTextContextMenu } from 'src/text-context-menu';
 
 export {
+	setWebviewAnnotationEnabled,
 	openWebviewDevTools,
 	setWebviewColorScheme,
 	clearWebviewBrowsingData,

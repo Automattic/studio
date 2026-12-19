@@ -35,6 +35,10 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		gap: inherit;
+	}
+
+	.shortcutRow:not( :only-child ) {
 		gap: var( --space-4 );
 	}
 
@@ -44,7 +48,10 @@
 	}
 
 	.content:has( [data-slot='kbd'] ) {
+		--keycap-inset: calc( var( --space-1_5 ) - var( --space-0_5 ) );
+
 		padding-inline-end: var( --space-1_5 );
+		border-radius: calc( var( --radius-sm ) + var( --keycap-inset ) );
 	}
 
 	.tooltipMotion:is( [data-starting-style], [data-ending-style] ) {

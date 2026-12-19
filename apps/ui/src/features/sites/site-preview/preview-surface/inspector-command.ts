@@ -10,6 +10,10 @@ function dispatchCommand( detail: unknown ): string {
 	) }, { detail: ${ JSON.stringify( detail ) } }));`;
 }
 
+export function buildPickAtScript( x: number, y: number ) {
+	return dispatchCommand( { pickAt: { x, y } } );
+}
+
 // The page script that mirrors the notes into the page, in the theme's accent
 // as `element` resolves it.
 export function buildInspectorCommandScript(
@@ -36,12 +40,23 @@ export function getInspectorCommand(
 		tool,
 		areaSelection: true,
 		busy: !! ( annotations.preparing || annotations.sending ),
-		blockedNavigation: annotations.blockedNavigation ?? 0,
 		editingId: notes.some( ( note ) => note.id === annotations.editingId )
 			? annotations.editingId
 			: null,
 		notes: notes.map(
-			( { id, number, selector, url, documentRect, point, staged, kind, drawing } ) => ( {
+			( {
+				id,
+				number,
+				selector,
+				url,
+				documentRect,
+				point,
+				staged,
+				kind,
+				drawing,
+				regions,
+				regionMarker,
+			} ) => ( {
 				id,
 				kind,
 				drawing,
@@ -49,6 +64,8 @@ export function getInspectorCommand(
 				selector,
 				url,
 				documentRect,
+				regionMarker,
+				regions: regions?.map( ( { documentRect } ) => ( { documentRect } ) ),
 				point,
 				pending: ! staged,
 			} )
@@ -61,8 +78,6 @@ export function getInspectorCommand(
 			theme.getPropertyValue( '--accent-solid' ).trim() ||
 			theme.getPropertyValue( '--accent' ).trim(),
 		onAccent: theme.getPropertyValue( '--accent-foreground' ).trim(),
-		destructive: theme.getPropertyValue( '--destructive' ).trim(),
-		onDestructive: theme.getPropertyValue( '--destructive-foreground' ).trim(),
 		motionDuration: theme.getPropertyValue( '--motion-duration-surface' ).trim(),
 		motionEasing: theme.getPropertyValue( '--motion-ease-enter' ).trim(),
 	};

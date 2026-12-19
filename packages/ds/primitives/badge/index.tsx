@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 
 export function Badge( {
 	className,
-	variant = 'default',
+	variant = 'muted',
 	size = 'default',
 	...props
 }: ComponentProps< 'span' > & {

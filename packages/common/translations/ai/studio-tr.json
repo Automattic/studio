@@ -1,15 +1,45 @@
 {
+	" Selected site: %1$s (%2$s)": [
+		" Seçilen site: %1$s (%2$s)"
+	],
 	"%1$dh %2$dm": [
 		"%1$d sa. %2$d dk."
+	],
+	"%1$s (did you mean %2$s?)": [
+		"%1$s (şunu mu demek istediniz: %2$s?)"
 	],
 	"%1$s +%2$d": [
 		"%1$s +%2$d"
 	],
+	"%1$s can’t be added this way: %2$s.": [
+		"%1$s bu yöntemle eklenemez: %2$s."
+	],
+	"%1$s is now the primary domain of %2$s.": [
+		"%1$s artık %2$s sitesinin birincil alan adı."
+	],
+	"%1$s is outside the site’s folder (%2$s) and the drafts folder (%3$s).": [
+		"%1$s, site klasörünün (%2$s) ve taslaklar klasörünün (%3$s) dışında."
+	],
+	"%1$s isn’t available (%2$s).": [
+		"%1$s kullanılamıyor (%2$s)."
+	],
 	"%1$s screenshot %2$d": [
 		"%1$s ekran görüntüsü %2$d"
 	],
+	"%1$s the first year, then %2$s a year": [
+		"İlk yıl %1$s, sonrasında yıllık %2$s"
+	],
+	"%1$s uses the nameservers %2$s, so these records take effect only once it uses WordPress.com’s: `studio domain nameservers %1$s --wpcom`.": [
+		"%1$s şu ad sunucularını kullanıyor: %2$s. Bu nedenle bu kayıtlar ancak alan adı WordPress.com'un ad sunucularını kullandığında geçerli olur: `studio domain nameservers %1$s --wpcom`."
+	],
+	"%1$s · %2$s": [
+		"%1$s · %2$s"
+	],
 	"%1$s, %2$s, and %3$s": [
 		"%1$s, %2$s ve %3$s"
+	],
+	"%3$s has no %1$s record named %2$s.": [
+		"%3$s alan adında %2$s adlı bir %1$s kaydı yok."
 	],
 	"%d B": [
 		"%d B"
@@ -22,9 +52,8 @@
 		"%d görsel",
 		"%d görsel"
 	],
-	"%d model": [
-		"%d model",
-		"%d model"
+	"%s (optional)": [
+		"%s (isteğe bağlı)"
 	],
 	"%s (optional):": [
 		"%s (isteğe bağlı):"
@@ -32,17 +61,60 @@
 	"%s KB": [
 		"%s KB"
 	],
-	"%s didn’t accept your SSH key. Studio connects without prompts: `ssh %s` needs to work in a terminal without asking for a password, with a passphrase-protected key loaded in ssh-agent.": [
-		"%s, SSH anahtarınızı kabul etmedi. Studio istem göstermeden bağlanır: `ssh %s` komutunun, parolalı anahtar ssh-agent'a yüklenmiş olarak terminalde parola sormadan çalışması gerekir."
+	"%s a year": [
+		"Yıllık %s"
 	],
-	"%s is taking longer than expected to update, but the update may still be running. Check the live site before pushing again.": [
-		"%s güncellemesi beklenenden uzun sürüyor ancak güncelleme hâlâ çalışıyor olabilir. Tekrar göndermeden önce canlı siteyi kontrol edin."
+	"%s can’t be registered.": [
+		"%s kaydedilemiyor."
+	],
+	"%s can’t be transferred.": [
+		"%s aktarılamıyor."
+	],
+	"%s credit": [
+		"%s kredi",
+		"%s kredi"
+	],
+	"%s credit left": [
+		"%s kredi kaldı",
+		"%s kredi kaldı"
+	],
+	"%s credit remaining": [
+		"%s kredi kaldı",
+		"%s kredi kaldı"
+	],
+	"%s free credit left": [
+		"%s ücretsiz kredi kaldı",
+		"%s ücretsiz kredi kaldı"
+	],
+	"%s is already registered. How do you want to add it?": [
+		"%s zaten kayıtlı. Nasıl eklemek istersiniz?"
+	],
+	"%s is already registered. Transfer it to WordPress.com (--transfer), or connect it to the site and keep it at its registrar (--connect).": [
+		"%s zaten kayıtlı. WordPress.com'a aktarın (--transfer) veya kayıt şirketinde bırakıp siteye bağlayın (--connect)."
+	],
+	"%s is part of WordPress itself or its config, which Studio doesn’t change on a live site: WordPress updates replace these files.": [
+		"%s, WordPress'in kendisinin veya yapılandırmasının bir parçasıdır ve Studio canlı bir sitede bunları değiştirmez: WordPress güncellemeleri bu dosyaların üzerine yazar."
+	],
+	"%s is registered elsewhere and can’t be transferred to WordPress.com. Set its DNS at its registrar.": [
+		"%s başka bir yerde kayıtlı ve WordPress.com'a aktarılamıyor. DNS ayarlarını kayıt şirketinde yapın."
+	],
+	"%s isn’t hosted by WordPress.com. Once you own the domain, point it at the site’s host with `studio domain dns` or `studio domain nameservers`.": [
+		"%s, WordPress.com'da barındırılmıyor. Alan adına sahip olduktan sonra `studio domain dns` veya `studio domain nameservers` komutuyla sitenin barındırma sağlayıcısına yönlendirin."
+	],
+	"%s isn’t hosted by WordPress.com: its host sets its primary domain. Point the domain at it with `studio domain dns` or `studio domain nameservers`.": [
+		"%s, WordPress.com'da barındırılmıyor: birincil alan adını barındırma sağlayıcısı belirler. Alan adını `studio domain dns` veya `studio domain nameservers` komutuyla siteye yönlendirin."
 	],
 	"%s isn’t installed on this computer.": [
 		"%s bu bilgisayarda yüklü değil."
 	],
-	"%s sites can’t be pulled.": [
-		"%s siteleri çekilemez."
+	"%s left": [
+		"%s kaldı"
+	],
+	"%s on disk": [
+		"Diskte %s"
+	],
+	"%s restored": [
+		"%s geri yüklendi"
 	],
 	"%s · Live site": [
 		"%s · Canlı site"
@@ -50,62 +122,116 @@
 	"%s · Local changes": [
 		"%s · Yerel değişiklikler"
 	],
+	"%s.": [
+		"%s."
+	],
+	"(set by WordPress.com)": [
+		"(WordPress.com tarafından ayarlandı)"
+	],
 	"/month": [
 		"/ay"
+	],
+	"/queue manage": [
+		"/queue yönet"
 	],
 	"6 GB of storage": [
 		"6 GB depolama alanı"
 	],
-	"A WordPress site on your own server.": [
-		"Kendi sunucunuzda bulunan bir WordPress sitesi."
+	"A checkpoint saves the site’s files and database, so you can restore them later.": [
+		"Kontrol noktası, daha sonra geri yükleyebilmeniz için sitenin dosyalarını ve veritabanını kaydeder."
 	],
 	"A coding agent that runs in your terminal.": [
 		"Terminalinizde çalışan bir kodlama aracısı."
 	],
-	"A host from your SSH config.": [
-		"SSH yapılandırmanızdaki bir ana bilgisayar."
+	"A domain needs at least two nameservers.": [
+		"Bir alan adı için en az iki ad sunucusu gerekir."
 	],
-	"A private key. Leave empty to use your SSH agent or config.": [
-		"Özel anahtar. SSH aracınızı veya yapılandırmanızı kullanmak için boş bırakın."
-	],
-	"A skill is a folder with a SKILL.md file in .agents/skills, in the site’s folder. Agents load it when a request matches its description.": [
-		"Beceri, sitenin klasöründeki .agents/skills içinde yer alan ve SKILL.md dosyası içeren bir klasördür. Aracılar, bir istek açıklamasıyla eşleştiğinde bunu yükler."
-	],
-	"A skill is a folder with a SKILL.md file in ~/.studio/skills. Agents load it when a request matches its description.": [
-		"Beceri, ~/.studio/skills içinde yer alan ve SKILL.md dosyası içeren bir klasördür. Aracılar, bir istek açıklamasıyla eşleştiğinde bunu yükler."
-	],
-	"A skill named “%s” already exists.": [
-		"“%s” adlı bir beceri zaten var."
+	"A section with this name already exists.": [
+		"Bu adda bir bölüm zaten var."
 	],
 	"A static copy of your pages.": [
 		"Sayfalarınızın statik bir kopyası."
 	],
+	"A supported WordPress.com plan is required.": [
+		"Desteklenen bir WordPress.com paketi gerekir."
+	],
+	"AI credits added": [
+		"Yapay zeka kredileri eklendi"
+	],
+	"AI credits earned": [
+		"Kazanılan yapay zeka kredileri"
+	],
+	"AI is unavailable right now": [
+		"Yapay zeka şu anda kullanılamıyor"
+	],
 	"API key": [
 		"API anahtarı"
+	],
+	"API key ending in %s": [
+		"%s ile biten API anahtarı"
+	],
+	"Accent color": [
+		"Vurgu rengi"
 	],
 	"Access unknown": [
 		"Erişim bilinmiyor"
 	],
+	"Across all sites": [
+		"Tüm sitelerde"
+	],
+	"Activate": [
+		"Etkinleştir"
+	],
 	"Activate all plugins": [
 		"Tüm eklentileri etkinleştir"
+	],
+	"Activate hosting features for %s?": [
+		"%s için barındırma özellikleri etkinleştirilsin mi?"
+	],
+	"Activate on WordPress.com": [
+		"WordPress.com'da etkinleştir"
 	],
 	"Activate plugin": [
 		"Eklentiyi etkinleştir"
 	],
-	"Add SSH host": [
-		"SSH ana bilgisayarı ekle"
+	"Activating hosting features…": [
+		"Barındırma özellikleri etkinleştiriliyor…"
 	],
-	"Add SSH host…": [
-		"SSH ana bilgisayarı ekle…"
+	"Add a DNS record, such as one a host asks for": [
+		"Barındırma sağlayıcısının istediği gibi bir DNS kaydı ekle"
+	],
+	"Add a WordPress": [
+		"Bir WordPress ekle"
 	],
 	"Add a description so agents know when to use it.": [
 		"Aracıların ne zaman kullanacağını bilmesi için bir açıklama ekleyin."
 	],
+	"Add models…": [
+		"Model ekle…"
+	],
 	"Add skill": [
 		"Beceri ekle"
 	],
+	"Add to %s": [
+		"Şuraya ekle: %s"
+	],
+	"Add to queue": [
+		"Kuyruğa ekle"
+	],
+	"Added %1$s to the cart of %2$s.": [
+		"%1$s, %2$s sitesinin sepetine eklendi."
+	],
+	"Added %s to your WordPress.com cart, as a domain on its own.": [
+		"%s, tek başına bir alan adı olarak WordPress.com sepetinize eklendi."
+	],
+	"Adding %s to the cart…": [
+		"%s sepete ekleniyor…"
+	],
 	"Address to listen on": [
 		"Dinlenecek adres"
+	],
+	"Admin bar": [
+		"Yönetim çubuğu"
 	],
 	"Agent apps": [
 		"Aracı uygulamaları"
@@ -113,14 +239,14 @@
 	"Agents": [
 		"Aracılar"
 	],
-	"Agents read this only when the instructions point to it.": [
-		"Aracılar bunu yalnızca talimatlar işaret ettiğinde okur."
-	],
-	"All models": [
-		"Tüm modeller"
+	"Agents use these skills in any site’s chat.": [
+		"Aracılar bu becerileri herhangi bir sitenin sohbetinde kullanır."
 	],
 	"All sites": [
 		"Tüm siteler"
+	],
+	"Allow multiple sites to stay expanded": [
+		"Birden çok sitenin genişletilmiş kalmasına izin ver"
 	],
 	"Alt": [
 		"Alt"
@@ -128,8 +254,17 @@
 	"Annotation tools": [
 		"Ek açıklama araçları"
 	],
-	"Anonymous usage statistics enabled.": [
-		"Anonim kullanım istatistikleri etkinleştirildi."
+	"Annotations will be sent one at a time.": [
+		"Ek açıklamalar tek tek gönderilecek."
+	],
+	"Annotations will be sent together.": [
+		"Ek açıklamalar birlikte gönderilecek."
+	],
+	"Another WordPress Studio site": [
+		"Başka bir WordPress Studio sitesi"
+	],
+	"Another app": [
+		"Başka bir uygulama"
 	],
 	"Anthropic API key": [
 		"Anthropic API anahtarı"
@@ -146,17 +281,80 @@
 	"Appearance reset.": [
 		"Görünüm sıfırlandı."
 	],
+	"Approve": [
+		"Onayla"
+	],
+	"Approve for me": [
+		"Benim yerime onayla"
+	],
 	"Approve the connection in your browser.": [
 		"Bağlantıyı tarayıcınızda onaylayın."
+	],
+	"Ask for available names, then purchase on WordPress.com.": [
+		"Kullanılabilir adları sorun, ardından WordPress.com'dan satın alın."
+	],
+	"Ask is on for this chat. Studio Code asks before it deletes or replaces work you didn’t ask it to.": [
+		"Bu sohbet için Sor modu açık. Studio Code, sizin istemediğiniz çalışmaları silmeden veya değiştirmeden önce sorar."
 	],
 	"Ask user": [
 		"Kullanıcıya sor"
 	],
+	"Asks before deleting or replacing work you didn’t specify or making major changes to a live site.": [
+		"Belirtmediğiniz çalışmaları silmeden veya değiştirmeden ya da canlı bir sitede büyük değişiklikler yapmadan önce sorar."
+	],
+	"At least one option (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.": [
+		"En az bir seçenek (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) gerekir."
+	],
+	"Attaching files…": [
+		"Dosyalar ekleniyor…"
+	],
+	"Attaching file…": [
+		"Dosya ekleniyor…"
+	],
 	"Attachment": [
 		"Ek"
 	],
+	"Attachment canceled": [
+		"Dosya ekleme iptal edildi"
+	],
+	"Attachments ready": [
+		"Dosya ekleri hazır"
+	],
+	"Audit page SEO": [
+		"Sayfa SEO'sunu denetle"
+	],
+	"Authenticated": [
+		"Kimlik doğrulandı"
+	],
+	"Authentication required. Run `studio auth login` in your own terminal to sign in to WordPress.com.": [
+		"Kimlik doğrulama gerekli. WordPress.com'da oturum açmak için kendi terminalinizde `studio auth login` komutunu çalıştırın."
+	],
+	"Authorization code for %s from its current registrar:": [
+		"%s için mevcut kayıt şirketinden alınan yetkilendirme kodu:"
+	],
+	"Auto": [
+		"Otomatik"
+	],
+	"Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.": [
+		"Bu sohbet için Otomatik modu açık. Studio Code, gizli bilgileri açığa çıkarmadan veya ciddi zarar riski doğurmadan önce yine de sorar. Sor moduna dönmek için /auto komutunu tekrar çalıştırın."
+	],
+	"Auto-detect": [
+		"Otomatik algıla"
+	],
+	"Auto-renew": [
+		"Otomatik yenileme"
+	],
+	"Automatic downloads are paused on this connection to save data.": [
+		"Veri tasarrufu için bu bağlantıda otomatik indirmeler duraklatıldı."
+	],
+	"Available model providers": [
+		"Kullanılabilir model sağlayıcıları"
+	],
 	"Back to email list": [
 		"E-posta listesine dön"
+	],
+	"Back to settings sections": [
+		"Ayar bölümlerine dön"
 	],
 	"Back to skills": [
 		"Becerilere dön"
@@ -164,11 +362,29 @@
 	"Balanced": [
 		"Dengeli"
 	],
+	"Before a chat message": [
+		"Sohbet mesajından önce"
+	],
+	"Before import": [
+		"İçe aktarmadan önce"
+	],
+	"Before pull": [
+		"Çekmeden önce"
+	],
+	"Before restore": [
+		"Geri yüklemeden önce"
+	],
+	"Before switching themes": [
+		"Tema değiştirmeden önce"
+	],
+	"Before your first prompt": [
+		"İlk isteminizden önce"
+	],
 	"Beta": [
 		"Beta"
 	],
-	"Billed yearly, renews on %s": [
-		"Yıllık faturalandırılır, %s tarihinde yenilenir"
+	"Blueprint contains invalid JSON": [
+		"Model geçersiz JSON içeriyor"
 	],
 	"Blueprint file…": [
 		"Model dosyası…"
@@ -179,20 +395,17 @@
 	"Blueprint preview": [
 		"Model önizlemesi"
 	],
-	"Branch from a completed turn": [
-		"Tamamlanmış bir turdan dallandırın"
+	"Blueprint took too long to load": [
+		"Modelin yüklenmesi çok uzun sürdü"
 	],
-	"Branch in new chat": [
-		"Yeni sohbette dallandır"
+	"Blueprints, backups, WordPress exports, and existing WordPress sites": [
+		"Site modelleri, yedeklemeler, WordPress dışa aktarımları ve mevcut WordPress siteleri"
 	],
-	"Branched conversation · using the same site": [
-		"Dallandırılmış sohbet · aynı site kullanılıyor"
+	"Blueprints, backups, WordPress exports, existing WordPress sites, and static HTML sites": [
+		"Site modelleri, yedeklemeler, WordPress dışa aktarımları, mevcut WordPress siteleri ve statik HTML siteleri"
 	],
-	"Branched from": [
-		"Dallandırıldığı yer"
-	],
-	"Branched from chat %s": [
-		"%s sohbetinden dallandırıldı"
+	"Browse designs": [
+		"Tasarımlara göz atın"
 	],
 	"Browser could not load.": [
 		"Tarayıcı yüklenemedi."
@@ -200,14 +413,53 @@
 	"Browser options": [
 		"Tarayıcı seçenekleri"
 	],
+	"Browsers block this port. Choose a different port.": [
+		"Tarayıcılar bu bağlantı noktasını engelliyor. Farklı bir bağlantı noktası seçin."
+	],
 	"Browsing data cleared": [
 		"Tarama verileri temizlendi"
 	],
-	"Change defaults…": [
-		"Varsayılanları değiştir…"
+	"Build WordPress sites locally with WordPress Studio.": [
+		"WordPress Studio ile WordPress sitelerini yerel olarak oluşturun."
+	],
+	"Build with AI, share previews, and publish.": [
+		"Yapay zeka ile oluşturun, önizlemeler paylaşın ve yayımlayın."
+	],
+	"By continuing with WordPress.com, you agree to our <tos_link>Terms of Service</tos_link> and have read our <privacy_link>Privacy Policy</privacy_link>.": [
+		"WordPress.com ile devam ederek <tos_link>Hizmet Şartlarımızı</tos_link> kabul etmiş ve <privacy_link>Gizlilik Politikamızı</privacy_link> okumuş olursunuz."
+	],
+	"Cancel attaching %s": [
+		"%s dosyasını eklemeyi iptal et"
+	],
+	"Cancel attachment": [
+		"Dosya eklemeyi iptal et"
+	],
+	"Capturing and importing the website… This can take a few minutes.": [
+		"Web sitesi yakalanıyor ve içe aktarılıyor… Bu işlem birkaç dakika sürebilir."
+	],
+	"Change port…": [
+		"Bağlantı noktasını değiştir…"
+	],
+	"Change site settings": [
+		"Site ayarlarını değiştir"
+	],
+	"Changes go to the live site right away.": [
+		"Değişiklikler hemen canlı siteye uygulanır."
+	],
+	"Changes go to this site right away.": [
+		"Değişiklikler hemen bu siteye uygulanır."
 	],
 	"Changes published": [
 		"Değişiklikler yayımlandı"
+	],
+	"Changes: %s": [
+		"Değişiklikler: %s"
+	],
+	"Chat provider": [
+		"Sohbet sağlayıcısı"
+	],
+	"ChatGPT": [
+		"ChatGPT"
 	],
 	"ChatGPT plan": [
 		"ChatGPT paketi"
@@ -215,14 +467,44 @@
 	"ChatGPT sign-in could not be completed. Try again.": [
 		"ChatGPT oturum açma işlemi tamamlanamadı. Tekrar deneyin."
 	],
-	"Check your internet connection and try again.": [
-		"İnternet bağlantınızı kontrol edip tekrar deneyin."
+	"Check or change whether usage data is shared": [
+		"Kullanım verilerinin paylaşılıp paylaşılmadığını kontrol et veya değiştir"
 	],
-	"Checking the host": [
-		"Ana bilgisayar denetleniyor"
+	"Check your internet connection.": [
+		"İnternet bağlantınızı kontrol edin."
+	],
+	"Checking %s…": [
+		"%s kontrol ediliyor…"
 	],
 	"Checking…": [
 		"Kontrol ediliyor…"
+	],
+	"Checkpoint %s deleted": [
+		"%s kontrol noktası silindi"
+	],
+	"Checkpoint %s restored": [
+		"%s kontrol noktası geri yüklendi"
+	],
+	"Checkpoint %s saved": [
+		"%s kontrol noktası kaydedildi"
+	],
+	"Checkpoint not found.": [
+		"Kontrol noktası bulunamadı."
+	],
+	"Checkpoint saved": [
+		"Kontrol noktası kaydedildi"
+	],
+	"Checkpoints": [
+		"Kontrol noktaları"
+	],
+	"Checkpoints aren’t supported for MySQL sites yet.": [
+		"Kontrol noktaları MySQL siteleri için henüz desteklenmiyor."
+	],
+	"Checkpoints deleted": [
+		"Kontrol noktaları silindi"
+	],
+	"Checkpoints you saved yourself are deleted too. You won’t be able to restore the site to any of them.": [
+		"Kendi kaydettiğiniz kontrol noktaları da silinir. Siteyi bunların hiçbirine geri yükleyemezsiniz."
 	],
 	"Choose a Blueprint or backup": [
 		"Bir Model veya yedekleme seçin"
@@ -230,8 +512,11 @@
 	"Choose a WordPress site folder, a Blueprint JSON file or a ZIP bundle.": [
 		"Bir WordPress site klasörü, bir Model JSON dosyası veya bir ZIP paketi seçin."
 	],
-	"Choose a host": [
-		"Bir ana bilgisayar seçin"
+	"Choose a WordPress.com site with `--remote-site <ID or address>`, or run this in a Studio site connected to one.": [
+		"`--remote-site <ID or address>` ile bir WordPress.com sitesi seçin veya bu komutu bir WordPress.com sitesine bağlı bir Studio sitesinde çalıştırın."
+	],
+	"Choose a folder containing an existing WordPress site or a static HTML site.": [
+		"Mevcut bir WordPress sitesi veya statik bir HTML sitesi içeren bir klasör seçin."
 	],
 	"Choose a provider": [
 		"Bir sağlayıcı seçin"
@@ -242,14 +527,20 @@
 	"Choose a site source": [
 		"Bir site kaynağı seçin"
 	],
-	"Choose a site with `--remote-site %s:<site>`.": [
-		"`--remote-site %s:<site>` ile bir site seçin."
-	],
 	"Choose a topic": [
 		"Bir konu seçin"
 	],
+	"Choose an agent": [
+		"Bir aracı seçin"
+	],
 	"Choose color": [
 		"Renk seç"
+	],
+	"Choose file or folder": [
+		"Dosya veya klasör seç"
+	],
+	"Choose when WordPress Studio asks for approval in chats.": [
+		"WordPress Studio'nun sohbetlerde ne zaman onay isteyeceğini seçin."
 	],
 	"Claude subscription": [
 		"Claude aboneliği"
@@ -257,11 +548,14 @@
 	"Claude subscription token": [
 		"Claude abonelik belirteci"
 	],
-	"Clear reply": [
-		"Yanıtı temizle"
+	"Clear site filter": [
+		"Site filtresini temizle"
 	],
 	"Close %s": [
 		"Kapat: %s"
+	],
+	"Close Add a WordPress": [
+		"Bir WordPress ekle penceresini kapat"
 	],
 	"Close all tabs": [
 		"Tüm sekmeleri kapat"
@@ -279,29 +573,77 @@
 	"Command:": [
 		"Komut:"
 	],
+	"Complete the purchase at WordPress.com checkout:": [
+		"Satın alma işlemini WordPress.com ödeme sayfasında tamamlayın:"
+	],
+	"Confirm before archiving chats": [
+		"Sohbetleri arşivlemeden önce onay iste"
+	],
+	"Confirming changes": [
+		"Değişiklikleri onaylama"
+	],
+	"Confirming site changes": [
+		"Site değişikliklerini onaylama"
+	],
 	"Connect %s now?": [
 		"%s şimdi bağlansın mı?"
 	],
 	"Connect a site": [
 		"Bir site bağla"
 	],
+	"Connect another MCP app to your local sites.": [
+		"Yerel sitelerinize başka bir MCP uygulaması bağlayın."
+	],
+	"Connect it: keep it at its registrar and point it at the site": [
+		"Bağla: kayıt şirketinde bırak ve siteye yönlendir"
+	],
 	"Connect to share previews": [
 		"Önizlemeleri paylaşmak için bağlanın"
 	],
-	"Connecting to WordPress.com": [
-		"WordPress.com'a bağlanılıyor"
+	"Connect to the internet to log in or create an account.": [
+		"Oturum açmak veya hesap oluşturmak için internete bağlanın."
 	],
-	"Connecting to the %s site…": [
-		"%s sitesine bağlanılıyor…"
+	"Connect to your WordPress site and make changes directly on the live site.": [
+		"WordPress sitenize bağlanın ve değişiklikleri doğrudan canlı sitede yapın."
+	],
+	"Connect to your own model server.": [
+		"Kendi model sunucunuza bağlanın."
+	],
+	"Connect your account to use its AI models in chat.": [
+		"Yapay zeka modellerini sohbette kullanmak için hesabınızı bağlayın."
+	],
+	"Connecting %s needs a site hosted by WordPress.com.": [
+		"%s alan adını bağlamak için WordPress.com'da barındırılan bir site gerekir."
+	],
+	"Connecting points a domain at a site hosted by WordPress.com. For a site hosted elsewhere, set the domain’s DNS at its registrar.": [
+		"Bağlama işlemi, bir alan adını WordPress.com'da barındırılan bir siteye yönlendirir. Başka yerde barındırılan bir site için alan adının DNS ayarlarını kayıt şirketinde yapın."
+	],
+	"Continue on “%s” in a new chat": [
+		"“%s” üzerinde yeni bir sohbette devam et"
+	],
+	"Continue to Grok Build": [
+		"Grok Build'e devam et"
 	],
 	"Continue with GitHub": [
 		"GitHub ile devam et"
 	],
+	"Controls when WordPress Studio asks for approval.": [
+		"WordPress Studio'nun ne zaman onay isteyeceğini belirler."
+	],
+	"Copy from": [
+		"Şuradan kopyala"
+	],
+	"Copy invite link": [
+		"Davet bağlantısını kopyala"
+	],
 	"Copy links": [
 		"Bağlantıları kopyala"
 	],
-	"Could not connect to %1$s over SSH: %2$s": [
-		"%1$s hedefine SSH üzerinden bağlanılamadı: %2$s"
+	"Could not back up the site database.": [
+		"Site veritabanı yedeklenemedi."
+	],
+	"Could not check hosting eligibility.": [
+		"Barındırma uygunluğu kontrol edilemedi."
 	],
 	"Could not connect to WordPress.com": [
 		"WordPress.com'a bağlanılamadı"
@@ -309,56 +651,77 @@
 	"Could not connect to the %s site": [
 		"%s sitesine bağlanılamadı"
 	],
+	"Could not create an agent-scoped application password. Check that application passwords are enabled for the WordPress user.": [
+		"Aracıya özel uygulama şifresi oluşturulamadı. WordPress kullanıcısı için uygulama şifrelerinin etkin olduğunu kontrol edin."
+	],
+	"Could not determine the remote site's wp-content directory, so --only cannot be used for this site. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"Uzak sitenin wp-content dizini belirlenemediği için bu sitede --only kullanılamıyor. Uzak sitede WordPress veya veritabanı yüklenemedi. Uzak sitenin çalıştığını kontrol edin, ardından tekrar deneyin."
+	],
+	"Could not determine the remote site's wp-content directory, so its files cannot be pulled. WordPress or its database could not be loaded on the remote site. Check that the remote site works, then try again.": [
+		"Uzak sitenin wp-content dizini belirlenemediği için dosyaları çekilemiyor. Uzak sitede WordPress veya veritabanı yüklenemedi. Uzak sitenin çalıştığını kontrol edin, ardından tekrar deneyin."
+	],
+	"Could not finish activating hosting features. Check the site on WordPress.com.": [
+		"Barındırma özelliklerinin etkinleştirilmesi tamamlanamadı. Siteyi WordPress.com'da kontrol edin."
+	],
 	"Could not load %s sites.": [
 		"%s siteleri yüklenemedi."
 	],
-	"Could not open %s": [
-		"%s açılamadı"
+	"Could not move %s. Another program may have a file in it open: close any editor, terminal or file browser using the site folder, then run the pull again.": [
+		"%s taşınamadı. Başka bir program içindeki bir dosyayı açık tutuyor olabilir: site klasörünü kullanan tüm düzenleyicileri, terminalleri veya dosya gezginlerini kapatın, ardından çekme işlemini yeniden çalıştırın."
 	],
-	"Could not open the new preview. Please try again.": [
-		"Yeni önizleme açılamadı. Lütfen tekrar deneyin."
+	"Could not open WordPress.com": [
+		"WordPress.com açılamadı"
 	],
 	"Could not open the setup page. Please try again.": [
 		"Kurulum sayfası açılamadı. Lütfen tekrar deneyin."
 	],
+	"Could not parse information about installed plugins and themes to create meta.json file.": [
+		"meta.json dosyasını oluşturmak için yüklü eklentiler ve temalarla ilgili bilgiler ayrıştırılamadı."
+	],
+	"Could not parse the plugins and themes list. The WP CLI output: %s": [
+		"Eklenti ve tema listesi ayrıştırılamadı. WP-CLI çıktısı: %s"
+	],
 	"Could not publish. Please try again.": [
 		"Yayımlanamadı. Lütfen tekrar deneyin."
 	],
-	"Could not read the WordPress site in %s.": [
-		"%s konumundaki WordPress sitesi okunamadı."
+	"Could not read the site: %s": [
+		"Site okunamadı: %s"
 	],
 	"Could not read your settings": [
 		"Ayarlarınız okunamadı"
 	],
-	"Could not reset appearance. Please try again.": [
-		"Görünüm sıfırlanamadı. Lütfen tekrar deneyin."
+	"Could not recover the previous site address.": [
+		"Önceki site adresi kurtarılamadı."
 	],
-	"Could not reset interface. Please try again.": [
-		"Arayüz sıfırlanamadı. Lütfen tekrar deneyin."
+	"Could not recover the previous site address. Database backup: %s": [
+		"Önceki site adresi kurtarılamadı. Veritabanı yedeği: %s"
 	],
-	"Could not reset tips. Please try again.": [
-		"İpuçları sıfırlanamadı. Lütfen tekrar deneyin."
+	"Could not restore the site database.": [
+		"Site veritabanı geri yüklenemedi."
 	],
-	"Could not search chats.": [
-		"Sohbetlerde arama yapılamadı."
+	"Could not start the tour. Please try again.": [
+		"Tur başlatılamadı. Lütfen tekrar deneyin."
 	],
 	"Could not take screenshot": [
 		"Ekran görüntüsü alınamadı"
 	],
-	"Could not update settings. Please try again.": [
-		"Ayarlar güncellenemedi. Lütfen tekrar deneyin."
-	],
-	"Could not update the admin bar setting. Please try again.": [
-		"Yönetim çubuğu ayarı güncellenemedi. Lütfen tekrar deneyin."
+	"Could not update links to %s.": [
+		"%s adresine giden bağlantılar güncellenemedi."
 	],
 	"Could not update your local site from this preview. Please try again.": [
 		"Yerel siteniz bu önizlemeden güncellenemedi. Lütfen tekrar deneyin."
 	],
-	"Could not watch for your new site. Please try again.": [
-		"Yeni siteniz izlenemedi. Lütfen tekrar deneyin."
-	],
 	"Couldn't load providers.": [
 		"Sağlayıcılar yüklenemedi."
+	],
+	"Couldn’t add the Blueprint": [
+		"Model eklenemedi"
+	],
+	"Couldn’t branch the chat": [
+		"Sohbet dallandırılamadı"
+	],
+	"Couldn’t check for local sites": [
+		"Yerel siteler kontrol edilemedi"
 	],
 	"Couldn’t check for preview edits": [
 		"Önizleme düzenlemeleri kontrol edilemedi"
@@ -366,23 +729,137 @@
 	"Couldn’t check previews.": [
 		"Önizlemeler kontrol edilemedi."
 	],
+	"Couldn’t connect %s": [
+		"%s bağlanamadı"
+	],
+	"Couldn’t delete the skill": [
+		"Beceri silinemedi"
+	],
+	"Couldn’t disconnect the site": [
+		"Sitenin bağlantısı kesilemedi"
+	],
+	"Couldn’t load Blueprints": [
+		"Site modelleri yüklenemedi"
+	],
+	"Couldn’t load WordPress.com and Pressable sites": [
+		"WordPress.com ve Pressable siteleri yüklenemedi"
+	],
 	"Couldn’t load apps.": [
 		"Uygulamalar yüklenemedi."
 	],
 	"Couldn’t load publishing accounts": [
 		"Yayımlama hesapları yüklenemedi"
 	],
+	"Couldn’t load saved SSH sites": [
+		"Kaydedilen SSH siteleri yüklenemedi"
+	],
+	"Couldn’t load the Blueprint": [
+		"Model yüklenemedi"
+	],
 	"Couldn’t load your %s sites": [
 		"%s siteleriniz yüklenemedi"
+	],
+	"Couldn’t load your account.": [
+		"Hesabınız yüklenemedi."
 	],
 	"Couldn’t load your previews.": [
 		"Önizlemeleriniz yüklenemedi."
 	],
-	"Create an account or log in to connect your WordPress.com or Pressable sites.": [
-		"WordPress.com veya Pressable sitelerinizi bağlamak için bir hesap oluşturun veya oturum açın."
+	"Couldn’t open site": [
+		"Site açılamadı"
 	],
-	"Create in chat instead": [
-		"Bunun yerine sohbette oluştur"
+	"Couldn’t open the folder": [
+		"Klasör açılamadı"
+	],
+	"Couldn’t open the new preview": [
+		"Yeni önizleme açılamadı"
+	],
+	"Couldn’t open the skill": [
+		"Beceri açılamadı"
+	],
+	"Couldn’t open the source": [
+		"Kaynak açılamadı"
+	],
+	"Couldn’t publish the preview": [
+		"Önizleme yayımlanamadı"
+	],
+	"Couldn’t pull changes": [
+		"Değişiklikler çekilemedi"
+	],
+	"Couldn’t pull changes into %s": [
+		"Değişiklikler şuraya çekilemedi: %s"
+	],
+	"Couldn’t reach your provider": [
+		"Sağlayıcınıza ulaşılamadı"
+	],
+	"Couldn’t read the Blueprint file": [
+		"Model dosyası okunamadı"
+	],
+	"Couldn’t rename the preview": [
+		"Önizleme yeniden adlandırılamadı"
+	],
+	"Couldn’t reset appearance": [
+		"Görünüm sıfırlanamadı"
+	],
+	"Couldn’t reset interface": [
+		"Arayüz sıfırlanamadı"
+	],
+	"Couldn’t restore the checkpoint": [
+		"Kontrol noktası geri yüklenemedi"
+	],
+	"Couldn’t save a checkpoint of the site, so it was left unchanged": [
+		"Sitenin kontrol noktası kaydedilemediği için site değiştirilmedi"
+	],
+	"Couldn’t save the archive confirmation preference": [
+		"Arşivleme onayı tercihi kaydedilemedi"
+	],
+	"Couldn’t save your settings": [
+		"Ayarlarınız kaydedilemedi"
+	],
+	"Couldn’t save. Try again.": [
+		"Kaydedilemedi. Tekrar deneyin."
+	],
+	"Couldn’t send": [
+		"Gönderilemedi"
+	],
+	"Couldn’t send feedback": [
+		"Geri bildirim gönderilemedi"
+	],
+	"Couldn’t send the annotations": [
+		"Ek açıklamalar gönderilemedi"
+	],
+	"Couldn’t send the answers": [
+		"Yanıtlar gönderilemedi"
+	],
+	"Couldn’t send the message": [
+		"Mesaj gönderilemedi"
+	],
+	"Couldn’t send the queued message": [
+		"Kuyruğa alınmış mesaj gönderilemedi"
+	],
+	"Couldn’t start a new chat": [
+		"Yeni sohbet başlatılamadı"
+	],
+	"Couldn’t start the chat": [
+		"Sohbet başlatılamadı"
+	],
+	"Couldn’t stop the response": [
+		"Yanıt durdurulamadı"
+	],
+	"Couldn’t update WordPress Studio": [
+		"WordPress Studio güncellenemedi"
+	],
+	"Couldn’t update site confirmations": [
+		"Site onayları güncellenemedi"
+	],
+	"Couldn’t watch for your new site": [
+		"Yeni siteniz izlenemedi"
+	],
+	"Create local site": [
+		"Yerel site oluştur"
+	],
+	"Create section": [
+		"Bölüm oluştur"
 	],
 	"Create skill": [
 		"Beceri oluştur"
@@ -390,14 +867,32 @@
 	"Create user": [
 		"Kullanıcı oluştur"
 	],
+	"Creating local site": [
+		"Yerel site oluşturuluyor"
+	],
 	"Creating preview link…": [
 		"Önizleme bağlantısı oluşturuluyor…"
+	],
+	"Credit balance unavailable.": [
+		"Kredi bakiyesi kullanılamıyor."
+	],
+	"Credits arrive after the refund period.": [
+		"Krediler iade süresi dolduktan sonra hesabınıza eklenir."
+	],
+	"Currently using WordPress %s.": [
+		"Şu anda WordPress %s kullanılıyor."
 	],
 	"Custom selection": [
 		"Özel seçim"
 	],
+	"Customize toolbar": [
+		"Araç çubuğunu özelleştir"
+	],
 	"Data Liberation could not capture the source website": [
 		"Data Liberation kaynak web sitesini yakalayamadı"
+	],
+	"Database and selected files": [
+		"Veritabanı ve seçilen dosyalar"
 	],
 	"Database only": [
 		"Yalnızca veritabanı"
@@ -408,47 +903,95 @@
 	"Deactivate plugin": [
 		"Eklentiyi devre dışı bırak"
 	],
+	"Decline": [
+		"Reddet"
+	],
 	"Default": [
 		"Varsayılan"
+	],
+	"Default apps": [
+		"Varsayılan uygulamalar"
 	],
 	"Default browser": [
 		"Varsayılan tarayıcı"
 	],
+	"Default chat provider": [
+		"Varsayılan sohbet sağlayıcısı"
+	],
 	"Default hosting provider": [
 		"Varsayılan barındırma sağlayıcısı"
+	],
+	"Default image generation provider": [
+		"Varsayılan görsel oluşturma sağlayıcısı"
 	],
 	"Default image provider": [
 		"Varsayılan görsel sağlayıcısı"
 	],
-	"Default image provider option, short for automatic: use the AI provider when it can generate images, otherwise WordPress.com\u0004Auto": [
+	"Default image provider option, short for automatic: try the current chat provider first\u0004Auto": [
 		"Otomatik"
+	],
+	"Default site folder": [
+		"Varsayılan site klasörü"
 	],
 	"Default terminal app": [
 		"Varsayılan terminal uygulaması"
 	],
-	"Delete annotation: %s": [
-		"Ek açıklamayı sil: %s"
+	"Delete a checkpoint, or all of them": [
+		"Bir kontrol noktasını veya tümünü sil"
+	],
+	"Delete a preview site": [
+		"Önizleme sitesini sil"
+	],
+	"Delete a site and its chats": [
+		"Bir siteyi ve sohbetlerini sil"
+	],
+	"Delete all checkpoints": [
+		"Tüm kontrol noktalarını sil"
+	],
+	"Delete all checkpoints of %s?": [
+		"%s sitesinin tüm kontrol noktaları silinsin mi?"
+	],
+	"Delete all of the site’s checkpoints, the ones you saved too": [
+		"Kendi kaydettikleriniz de dahil, sitenin tüm kontrol noktalarını sil"
+	],
+	"Delete all of the site’s checkpoints?": [
+		"Sitenin tüm kontrol noktaları silinsin mi?"
+	],
+	"Delete checkpoint": [
+		"Kontrol noktasını sil"
+	],
+	"Delete checkpoint?": [
+		"Kontrol noktası silinsin mi?"
 	],
 	"Delete plugin": [
 		"Eklentiyi sil"
 	],
-	"Delete skill": [
-		"Beceri sil"
+	"Delete queued message": [
+		"Kuyruğa alınmış mesajı sil"
+	],
+	"Delete section": [
+		"Bölümü sil"
+	],
+	"Delete section?": [
+		"Bölüm silinsin mi?"
+	],
+	"Delete the site \"%s\" and its chats, and move its files to the trash?": [
+		"\"%s\" sitesi ve sohbetleri silinsin, dosyaları da çöp kutusuna taşınsın mı?"
 	],
 	"Delete theme": [
 		"Temayı sil"
 	],
+	"Delete this checkpoint?": [
+		"Bu kontrol noktası silinsin mi?"
+	],
 	"Delete user": [
 		"Kullanıcıyı sil"
 	],
-	"Delete “%1$s” from %2$s?": [
-		"“%1$s” becerisi %2$s konumundan silinsin mi?"
+	"Deleting checkpoints…": [
+		"Kontrol noktaları siliniyor…"
 	],
-	"Delete “%s” from all sites, and from ~/.agents/skills, where your other agents use it?": [
-		"“%s” tüm sitelerden ve diğer aracılarınızın kullandığı ~/.agents/skills konumundan silinsin mi?"
-	],
-	"Delete “%s” from all sites?": [
-		"“%s” tüm sitelerden silinsin mi?"
+	"Deleting checkpoint…": [
+		"Kontrol noktası siliniyor…"
 	],
 	"Describe the change": [
 		"Değişikliği açıklayın"
@@ -459,23 +1002,47 @@
 	"Destination": [
 		"Hedef"
 	],
+	"Device toolbar": [
+		"Cihaz araç çubuğu"
+	],
 	"Directory to write the static site to": [
 		"Statik sitenin yazılacağı dizin"
 	],
-	"Disconnect site": [
-		"Sitenin bağlantısını kes"
+	"Discard this annotation?": [
+		"Bu ek açıklama silinsin mi?"
+	],
+	"Dismiss credit notice": [
+		"Kredi bildirimini kapat"
 	],
 	"Dismiss tip": [
 		"İpucunu kapat"
 	],
-	"Do more with WordPress": [
-		"WordPress ile daha fazlasını yapın"
+	"Domains to check, such as example.com": [
+		"Kontrol edilecek alan adları (ör. example.com)"
+	],
+	"Done, thanks!": [
+		"Tamam, teşekkürler!"
+	],
+	"Don’t ask again": [
+		"Tekrar sorma"
+	],
+	"Download WordPress Studio %s?": [
+		"WordPress Studio %s indirilsin mi?"
+	],
+	"Download the WordPress Studio update?": [
+		"WordPress Studio güncellemesi indirilsin mi?"
 	],
 	"Download update": [
 		"Güncellemeyi indir"
 	],
+	"Download version %s": [
+		"%s sürümünü indir"
+	],
 	"Downloading site…": [
 		"Site indiriliyor…"
+	],
+	"Downloading version %s": [
+		"%s sürümü indiriliyor"
 	],
 	"Drop to add site": [
 		"Site eklemek için bırakın"
@@ -483,23 +1050,53 @@
 	"Drop your file here": [
 		"Dosyanızı buraya bırakın"
 	],
-	"Edit annotation: %s": [
-		"Ek açıklamayı düzenle: %s"
+	"Drop your file or folder here": [
+		"Dosyanızı veya klasörünüzü buraya bırakın"
+	],
+	"Earn %s AI credits when a friend joins via your link and makes a first WordPress.com purchase.": [
+		"Bir arkadaşınız bağlantınız üzerinden katılıp WordPress.com'da ilk satın alma işlemini yaptığında %s yapay zeka kredisi kazanın."
+	],
+	"Edit local connection": [
+		"Yerel bağlantıyı düzenle"
+	],
+	"Edit message": [
+		"Mesajı düzenle"
+	],
+	"Edit on your computer. Publish when you’re ready.": [
+		"Bilgisayarınızda düzenleyin. Hazır olduğunuzda yayımlayın."
+	],
+	"Edit your live site in chat": [
+		"Canlı sitenizi sohbette düzenleyin"
+	],
+	"Edits apply directly to %s.": [
+		"Düzenlemeler doğrudan %s adresine uygulanır."
+	],
+	"Edits apply directly to the development site.": [
+		"Düzenlemeler doğrudan geliştirme sitesine uygulanır."
+	],
+	"Edits apply directly to the staging site.": [
+		"Düzenlemeler doğrudan hazırlık sitesine uygulanır."
+	],
+	"Edits here go live immediately.": [
+		"Buradaki düzenlemeler hemen yayına girer."
 	],
 	"Email log": [
 		"E-posta günlüğü"
 	],
-	"Enable anonymous usage statistics": [
-		"Anonim kullanım istatistiklerini etkinleştir"
-	],
-	"Enter a host from your SSH config, or user@server.": [
-		"SSH yapılandırmanızdan bir ana bilgisayar ya da user@server girin."
+	"Enable the CLI in your terminal": [
+		"Terminalinizde CLI'yı etkinleştirin"
 	],
 	"Enter a port number.": [
 		"Bir bağlantı noktası numarası girin."
 	],
-	"Enter the command that runs PHP, such as php or /opt/plesk/php/8.3/bin/php.": [
-		"php veya /opt/plesk/php/8.3/bin/php gibi PHP'yi çalıştıran komutu girin."
+	"Enter a website URL that starts with http:// or https://.": [
+		"http:// veya https:// ile başlayan bir web sitesi URL'si girin."
+	],
+	"Enter a whole number from 1024 to 65535.": [
+		"1024 ile 65535 arasında bir tam sayı girin."
+	],
+	"Enter an existing WordPress user in the site’s connection settings.": [
+		"Sitenin bağlantı ayarlarına mevcut bir WordPress kullanıcısı girin."
 	],
 	"Enter the folder WordPress is in, such as /var/www/html.": [
 		"/var/www/html gibi WordPress'in bulunduğu klasörü girin."
@@ -510,9 +1107,6 @@
 	"Enter the path to a private key file.": [
 		"Özel anahtar dosyasının yolunu girin."
 	],
-	"Enter the user and server, such as deploy@example.com.": [
-		"deploy@example.com gibi kullanıcı ve sunucu bilgisini girin."
-	],
 	"Esc": [
 		"Esc"
 	],
@@ -522,17 +1116,56 @@
 	"Everything": [
 		"Her şey"
 	],
+	"Everything changed in the site since then is undone, including changes made outside the chat, such as in the Site Editor or wp-admin. The site’s current state is saved as a checkpoint first.": [
+		"O zamandan beri sitede yapılan tüm değişiklikler, Site Düzenleyici veya wp-admin gibi sohbet dışında yapılanlar da dahil, geri alınır. Önce sitenin mevcut durumu bir kontrol noktası olarak kaydedilir."
+	],
+	"Everything changed in the site since this checkpoint will be undone. Its current state is saved as a checkpoint first. Restore it?": [
+		"Bu kontrol noktasından sonra sitede yapılan tüm değişiklikler geri alınacak. Önce sitenin mevcut durumu bir kontrol noktası olarak kaydedilir. Geri yüklensin mi?"
+	],
 	"Everything you need to build WordPress sites with Studio Code.": [
 		"Studio Code ile WordPress siteleri oluşturmak için ihtiyacınız olan her şey."
 	],
 	"Existing WordPress site": [
 		"Mevcut WordPress sitesi"
 	],
+	"Existing site": [
+		"Mevcut site"
+	],
 	"Expand panel": [
 		"Paneli genişlet"
 	],
+	"Export a site": [
+		"Site dışa aktar"
+	],
+	"Export the full site, just the content, just the database, or a Blueprint of the full site, users included, that opens in WordPress Studio as a copy of it. Default exports full site.": [
+		"Sitenin tamamını, yalnızca içeriği, yalnızca veritabanını veya sitenin tamamının, kullanıcılar dahil, WordPress Studio'da kopyası olarak açılan bir modelini dışa aktarın. Varsayılan olarak sitenin tamamı dışa aktarılır."
+	],
+	"Exporting Blueprint…": [
+		"Model dışa aktarılıyor…"
+	],
+	"Failed to add %s to the cart": [
+		"%s sepete eklenemedi"
+	],
+	"Failed to add the domain": [
+		"Alan adı eklenemedi"
+	],
+	"Failed to add the domain to the cart": [
+		"Alan adı sepete eklenemedi"
+	],
 	"Failed to back up the remote site": [
 		"Uzak site yedeklenemedi"
+	],
+	"Failed to change the nameservers": [
+		"Ad sunucuları değiştirilemedi"
+	],
+	"Failed to change the nameservers of %s": [
+		"%s alan adının ad sunucuları değiştirilemedi"
+	],
+	"Failed to change the primary domain": [
+		"Birincil alan adı değiştirilemedi"
+	],
+	"Failed to check %s": [
+		"%s kontrol edilemedi"
 	],
 	"Failed to check backup size": [
 		"Yedekleme boyutu kontrol edilemedi"
@@ -540,11 +1173,23 @@
 	"Failed to check backup status": [
 		"Yedekleme durumu kontrol edilemedi"
 	],
+	"Failed to check the authorization code": [
+		"Yetkilendirme kodu kontrol edilemedi"
+	],
+	"Failed to check the domain": [
+		"Alan adı kontrol edilemedi"
+	],
 	"Failed to check the preview site": [
 		"Önizleme sitesi kontrol edilemedi"
 	],
 	"Failed to create the %s site": [
 		"%s sitesi oluşturulamadı"
+	],
+	"Failed to delete the checkpoint": [
+		"Kontrol noktası silinemedi"
+	],
+	"Failed to delete the site’s checkpoints. Proceeding anyway…": [
+		"Sitenin kontrol noktaları silinemedi. Yine de devam ediliyor…"
 	],
 	"Failed to download the site": [
 		"Site indirilemedi"
@@ -555,14 +1200,62 @@
 	"Failed to find existing preview site in config": [
 		"Yapılandırmada mevcut önizleme sitesi bulunamadı"
 	],
+	"Failed to find the WordPress.com site": [
+		"WordPress.com sitesi bulunamadı"
+	],
+	"Failed to get site plugins and themes: %s": [
+		"Sitenin eklentileri ve temaları alınamadı: %s"
+	],
 	"Failed to initiate backup": [
 		"Yedekleme başlatılamadı"
 	],
-	"Failed to load your Spacefast teams": [
-		"Spacefast ekipleriniz yüklenemedi"
+	"Failed to list checkpoints": [
+		"Kontrol noktaları listelenemedi"
+	],
+	"Failed to load DNS records": [
+		"DNS kayıtları yüklenemedi"
+	],
+	"Failed to load domains": [
+		"Alan adları yüklenemedi"
+	],
+	"Failed to load the DNS records of %s": [
+		"%s alan adının DNS kayıtları yüklenemedi"
+	],
+	"Failed to load the nameservers": [
+		"Ad sunucuları yüklenemedi"
+	],
+	"Failed to load the nameservers of %s": [
+		"%s alan adının ad sunucuları yüklenemedi"
+	],
+	"Failed to load the site’s domains": [
+		"Sitenin alan adları yüklenemedi"
+	],
+	"Failed to load your domains": [
+		"Alan adlarınız yüklenemedi"
+	],
+	"Failed to make %s the primary domain": [
+		"%s birincil alan adı yapılamadı"
+	],
+	"Failed to read the cart": [
+		"Sepet okunamadı"
+	],
+	"Failed to restore the checkpoint": [
+		"Kontrol noktası geri yüklenemedi"
 	],
 	"Failed to save connected site": [
 		"Bağlı site kaydedilemedi"
+	],
+	"Failed to save the checkpoint": [
+		"Kontrol noktası kaydedilemedi"
+	],
+	"Failed to search for domains": [
+		"Alan adları aranamadı"
+	],
+	"Failed to update DNS records": [
+		"DNS kayıtları güncellenemedi"
+	],
+	"Failed to update the DNS records of %s": [
+		"%s alan adının DNS kayıtları güncellenemedi"
 	],
 	"Feedback sent": [
 		"Geri bildirim gönderildi"
@@ -579,11 +1272,35 @@
 	"File…": [
 		"Dosya…"
 	],
-	"Finish queued messages before branching.": [
-		"Dallandırmadan önce kuyruğa alınmış mesajları tamamlayın."
+	"Filter sites": [
+		"Siteleri filtrele"
 	],
-	"First use": [
-		"İlk kullanım"
+	"Filter sites in %s": [
+		"%s içindeki siteleri filtrele"
+	],
+	"Find a domain for Midnight Trio": [
+		"Midnight Trio için bir alan adı bul"
+	],
+	"Find a domain in chat": [
+		"Sohbette alan adı bulun"
+	],
+	"Find a site via SSH": [
+		"SSH ile site bul"
+	],
+	"Find site": [
+		"Siteyi bul"
+	],
+	"Find the WordPress site on your server, then choose where to work.": [
+		"Sunucunuzdaki WordPress sitesini bulun, ardından nerede çalışacağınızı seçin."
+	],
+	"Find your sites": [
+		"Sitelerinizi bulun"
+	],
+	"Find, buy and manage domains on WordPress.com": [
+		"WordPress.com'da alan adı bul, satın al ve yönet"
+	],
+	"Finishing setup on WordPress.com…": [
+		"WordPress.com'da kurulum tamamlanıyor…"
 	],
 	"Flush cache": [
 		"Önbelleği temizle"
@@ -591,11 +1308,17 @@
 	"Flush permalinks": [
 		"Kalıcı bağlantıları yenile"
 	],
-	"For publishing sites.": [
-		"Siteleri yayımlamak için."
+	"For this chat.": [
+		"Bu sohbet için."
 	],
 	"Free": [
 		"Ücretsiz"
+	],
+	"Free for the first year with the site’s plan": [
+		"Sitenin paketiyle ilk yıl ücretsiz"
+	],
+	"Friends joined": [
+		"Katılan arkadaşlar"
 	],
 	"Gemini API key": [
 		"Gemini API anahtarı"
@@ -606,23 +1329,56 @@
 	"Generating static site…": [
 		"Statik site oluşturuluyor…"
 	],
+	"Get a domain on WordPress.com, for a WordPress.com site or on its own: adds it to the cart and opens checkout": [
+		"Bir WordPress.com sitesi için veya tek başına, WordPress.com'dan alan adı al: alan adını sepete ekler ve ödeme sayfasını açar"
+	],
+	"Get free starter AI credits.": [
+		"Ücretsiz başlangıç yapay zeka kredileri alın."
+	],
+	"Get ready to chat": [
+		"Sohbete hazırlanın"
+	],
 	"Get site info": [
 		"Site bilgilerini al"
+	],
+	"Getting started": [
+		"Başlarken"
 	],
 	"Getting your sign-in code…": [
 		"Oturum açma kodunuz alınıyor…"
 	],
-	"Give the skill a name with letters or numbers.": [
-		"Beceriye harf veya rakamlardan oluşan bir ad verin."
+	"Give the ID of a checkpoint, or --all": [
+		"Bir kontrol noktasının kimliğini veya --all seçeneğini belirtin"
+	],
+	"Google Gemini API key": [
+		"Google Gemini API anahtarı"
 	],
 	"Google rejected this API key. Check the key and try again.": [
 		"Google bu API anahtarını reddetti. Anahtarı kontrol edip tekrar deneyin."
+	],
+	"Got it": [
+		"Anladım"
+	],
+	"Grok Build": [
+		"Grok Build"
+	],
+	"HTTPS certificate isn’t trusted": [
+		"HTTPS sertifikasına güvenilmiyor"
+	],
+	"Help improve WordPress Studio": [
+		"WordPress Studio'nun geliştirilmesine yardımcı olun"
+	],
+	"Herdr": [
+		"Herdr"
 	],
 	"Hide admin bar": [
 		"Yönetim çubuğunu gizle"
 	],
 	"Hide chat": [
 		"Sohbeti gizle"
+	],
+	"Hide chat when a site starts": [
+		"Site başladığında sohbeti gizle"
 	],
 	"Hide device toolbar": [
 		"Cihaz araç çubuğunu gizle"
@@ -636,26 +1392,62 @@
 	"High": [
 		"Yüksek"
 	],
-	"Hints": [
-		"İpuçları"
+	"Hosting features are active. WordPress.com is still finishing setup, which can take a few more minutes.": [
+		"Barındırma özellikleri etkin. WordPress.com kurulumu hâlâ tamamlıyor, bu birkaç dakika daha sürebilir."
 	],
 	"Hosting providers": [
 		"Barındırma sağlayıcıları"
 	],
-	"How to run PHP on the server, when it isn’t php.": [
-		"php olmadığında sunucuda PHP'nin nasıl çalıştırılacağı."
+	"How do I save a checkpoint?": [
+		"Kontrol noktasını nasıl kaydederim?"
+	],
+	"How many domains to suggest": [
+		"Önerilecek alan adı sayısı"
+	],
+	"ID": [
+		"Kimlik"
+	],
+	"ID of the checkpoint, as `studio checkpoint list` shows it": [
+		"Kontrol noktasının `studio checkpoint list` çıktısında gösterilen kimliği"
 	],
 	"Image annotation": [
 		"Görsel ek açıklaması"
 	],
+	"Image generation": [
+		"Görsel oluşturma"
+	],
+	"Image generation provider": [
+		"Görsel oluşturma sağlayıcısı"
+	],
 	"Import a blueprint or backup": [
 		"Bir model veya yedekleme içe aktar"
+	],
+	"Import a blueprint, backup, or static site": [
+		"Bir model, yedekleme veya statik site içe aktar"
+	],
+	"Import a site": [
+		"Site içe aktar"
 	],
 	"Import cancelled": [
 		"İçe aktarma iptal edildi"
 	],
+	"Import database": [
+		"Veritabanını içe aktar"
+	],
+	"Import from a website URL": [
+		"Bir web sitesi URL'sinden içe aktar"
+	],
 	"Import site": [
 		"Siteyi içe aktar"
+	],
+	"Importing static site…": [
+		"Statik site içe aktarılıyor…"
+	],
+	"Insert a new line": [
+		"Yeni satır ekle"
+	],
+	"Inspect a page design": [
+		"Sayfa tasarımını incele"
 	],
 	"Inspect design": [
 		"Tasarımı incele"
@@ -663,11 +1455,23 @@
 	"Install the WordPress Studio CLI.": [
 		"WordPress Studio CLI'yi yükleyin."
 	],
+	"Instruction files": [
+		"Talimat dosyaları"
+	],
+	"Instructions for new chats": [
+		"Yeni sohbetler için talimatlar"
+	],
 	"Interface reset.": [
 		"Arayüz sıfırlandı."
 	],
 	"Interface theme": [
 		"Arayüz teması"
+	],
+	"Invalid export file extension. A Blueprint must be a .zip file.": [
+		"Geçersiz dışa aktarma dosyası uzantısı. Model bir .zip dosyası olmalıdır."
+	],
+	"Invite a friend": [
+		"Arkadaşını davet et"
 	],
 	"Invited people": [
 		"Davet edilen kişiler"
@@ -675,11 +1479,20 @@
 	"I’ve paid, continue": [
 		"Ödedim, devam et"
 	],
-	"Lay out a seasonal lookbook post with the gallery pattern.": [
-		"Galeri deseniyle sezonluk bir lookbook yazısı tasarlayın."
+	"JSON-encoded answers to what the agent asks in this run, by question": [
+		"Aracının bu çalıştırmada sorduğu sorulara, soru bazında JSON olarak kodlanmış yanıtlar"
 	],
-	"Learn about %s": [
-		"%s hakkında bilgi edinin"
+	"Keep creating": [
+		"Oluşturmaya devam edin"
+	],
+	"Last pull failed. Pull again to start this site": [
+		"Son çekme başarısız oldu. Bu siteyi başlatmak için yeniden çekin"
+	],
+	"Latest (automatic)": [
+		"En son (otomatik)"
+	],
+	"Learn more about SSH": [
+		"SSH hakkında daha fazla bilgi edinin"
 	],
 	"Leave empty for 22.": [
 		"22 için boş bırakın."
@@ -687,14 +1500,14 @@
 	"Lightweight": [
 		"Hafif"
 	],
-	"Linked from ~/.agents/skills": [
-		"~/.agents/skills konumundan bağlandı"
-	],
 	"List %s": [
 		"Listele: %s"
 	],
 	"List connected remote sites": [
 		"Bağlı uzak siteleri listele"
+	],
+	"List every domain of your WordPress.com account": [
+		"WordPress.com hesabınızdaki tüm alan adlarını listele"
 	],
 	"List plugins": [
 		"Eklentileri listele"
@@ -705,11 +1518,26 @@
 	"List terms": [
 		"Terimleri listele"
 	],
+	"List the domains of a WordPress.com site, or of your whole account": [
+		"Bir WordPress.com sitesinin veya tüm hesabınızın alan adlarını listele"
+	],
+	"List the site’s checkpoints": [
+		"Sitenin kontrol noktalarını listele"
+	],
 	"List users": [
 		"Kullanıcıları listele"
 	],
+	"Live site status": [
+		"Canlı site durumu"
+	],
+	"Live site. Use Alt+Shift+Left or Right Arrow to move this tab.": [
+		"Canlı site. Bu sekmeyi taşımak için Alt+Shift+Sol veya Sağ Ok tuşlarını kullanın."
+	],
 	"Load skill": [
 		"Beceri yükle"
+	],
+	"Loading AI credit balance…": [
+		"Yapay zeka kredi bakiyesi yükleniyor…"
 	],
 	"Loading Blueprint…": [
 		"Model yükleniyor…"
@@ -726,8 +1554,20 @@
 	"Loading file…": [
 		"Dosya yükleniyor…"
 	],
+	"Loading your invite link": [
+		"Davet bağlantınız yükleniyor"
+	],
+	"Local address": [
+		"Yerel adres"
+	],
 	"Local changes": [
 		"Yerel değişiklikler"
+	],
+	"Local port for this site": [
+		"Bu sitenin yerel bağlantı noktası"
+	],
+	"Local site": [
+		"Yerel site"
 	],
 	"Log in or create account": [
 		"Oturum açın veya hesap oluşturun"
@@ -735,11 +1575,26 @@
 	"Log in to WordPress.com to sync sites.": [
 		"Siteleri senkronize etmek için WordPress.com'da oturum açın."
 	],
-	"Lookbook post": [
-		"Lookbook yazısı"
+	"Log in to see your WordPress.com and Pressable sites.": [
+		"WordPress.com ve Pressable sitelerinizi görmek için oturum açın."
+	],
+	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
+		"Site aracısıyla sohbet için kullanıcı adı veya e-posta. Sitenin tek yöneticisini kullanmak için boş bırakın."
+	],
+	"Login requires an interactive terminal. Run `studio auth login` in your own terminal.": [
+		"Oturum açmak için etkileşimli bir terminal gerekir. Kendi terminalinizde `studio auth login` komutunu çalıştırın."
+	],
+	"Look up domains": [
+		"Alan adlarını ara"
 	],
 	"Low": [
 		"Düşük"
+	],
+	"Make a domain the address a WordPress.com site shows under": [
+		"Bir alan adını, WordPress.com sitesinin görüntülendiği adres yap"
+	],
+	"Manage account": [
+		"Hesabı yönet"
 	],
 	"Manage cache": [
 		"Önbelleği yönet"
@@ -758,6 +1613,9 @@
 	],
 	"Manage menus": [
 		"Menüleri yönet"
+	],
+	"Manage models": [
+		"Modelleri yönet"
 	],
 	"Manage permalinks": [
 		"Kalıcı bağlantıları yönet"
@@ -783,6 +1641,15 @@
 	"Manual MCP setup": [
 		"Manuel MCP kurulumu"
 	],
+	"Manual checkpoint": [
+		"Manuel kontrol noktası"
+	],
+	"Mark up a page in your browser.": [
+		"Tarayıcınızda bir sayfayı işaretleyin."
+	],
+	"Measure page performance": [
+		"Sayfa performansını ölç"
+	],
 	"Medium": [
 		"Orta"
 	],
@@ -792,17 +1659,56 @@
 	"Meta rejected this API key. Check the key and try again.": [
 		"Meta bu API anahtarını reddetti. Anahtarı kontrol edip tekrar deneyin."
 	],
+	"Microsoft Defender's real-time scanning may slow site creation. To speed it up, we recommend excluding files opened by WordPress Studio and its bundled PHP processes from real-time scanning.": [
+		"Microsoft Defender'ın gerçek zamanlı taraması site oluşturmayı yavaşlatabilir. Hızlandırmak için WordPress Studio'nun ve birlikte gelen PHP işlemlerinin açtığı dosyaları gerçek zamanlı taramanın dışında tutmanızı öneririz."
+	],
+	"Migrate a site to WordPress.": [
+		"Bir siteyi WordPress'e taşıyın."
+	],
+	"Model providers": [
+		"Model sağlayıcıları"
+	],
 	"Monthly": [
 		"Aylık"
 	],
-	"More chat actions": [
-		"Diğer sohbet eylemleri"
+	"Move %s": [
+		"%s modelini taşı"
 	],
-	"More matches found. Refine your search to see them.": [
-		"Daha fazla eşleşme bulundu. Bunları görmek için aramanızı daraltın."
+	"Move WordPress Studio to the Applications folder to enable automatic updates.": [
+		"Otomatik güncellemeleri etkinleştirmek için WordPress Studio'yu Uygulamalar klasörüne taşıyın."
+	],
+	"Move a domain you own from its current registrar": [
+		"Sahip olduğunuz bir alan adını mevcut kayıt şirketinden taşı"
+	],
+	"Multiple sites can now stay expanded.": [
+		"Artık birden çok site genişletilmiş kalabilir."
+	],
+	"Name of the checkpoint": [
+		"Kontrol noktasının adı"
+	],
+	"Name the site with `--remote-site %s:<site>`, its ID or URL.": [
+		"Siteyi `--remote-site %s:<site>` ile, kimliğiyle veya URL'siyle belirtin."
+	],
+	"Needs credits": [
+		"Kredi gerekiyor"
 	],
 	"New WordPress Studio Site": [
 		"Yeni WordPress Studio Sitesi"
+	],
+	"New chat ready": [
+		"Yeni sohbet hazır"
+	],
+	"New chats": [
+		"Yeni sohbetler"
+	],
+	"New section": [
+		"Yeni bölüm"
+	],
+	"New site address: %s": [
+		"Yeni site adresi: %s"
+	],
+	"New site…": [
+		"Yeni site…"
 	],
 	"New skill": [
 		"Yeni beceri"
@@ -810,8 +1716,29 @@
 	"New tab": [
 		"Yeni sekme"
 	],
-	"No completed turns to branch from yet.": [
-		"Henüz dallandırılacak tamamlanmış bir tur yok."
+	"New tour dates": [
+		"Yeni turne tarihleri"
+	],
+	"Newest created": [
+		"En son oluşturulan"
+	],
+	"No": [
+		"Hayır"
+	],
+	"No WordPress.com site found matching \"%s\"": [
+		"\"%s\" ile eşleşen bir WordPress.com sitesi bulunamadı"
+	],
+	"No checkpoint was saved for this message.": [
+		"Bu mesaj için kontrol noktası kaydedilmedi."
+	],
+	"No checkpoint was saved for this prompt: %s": [
+		"Bu istem için kontrol noktası kaydedilmedi: %s"
+	],
+	"No checkpoints": [
+		"Kontrol noktası yok"
+	],
+	"No domains found.": [
+		"Alan adı bulunamadı."
 	],
 	"No matching sites.": [
 		"Eşleşen site yok."
@@ -822,29 +1749,56 @@
 	"No recipient": [
 		"Alıcı yok"
 	],
+	"No sites available to connect": [
+		"Bağlanabilecek site yok"
+	],
 	"No skills for all sites yet": [
 		"Henüz tüm siteler için beceri yok"
 	],
 	"No skills found": [
 		"Beceri bulunamadı"
 	],
-	"No skills found on this computer": [
-		"Bu bilgisayarda beceri bulunamadı"
+	"Not answered": [
+		"Yanıtlanmadı"
 	],
-	"No skills on this site yet": [
-		"Bu sitede henüz beceri yok"
+	"Note": [
+		"Not"
+	],
+	"Nothing found.": [
+		"Hiçbir şey bulunamadı."
 	],
 	"Off": [
 		"Kapalı"
 	],
+	"Offer a new chat": [
+		"Yeni sohbet öner"
+	],
 	"One more step": [
 		"Bir adım daha"
+	],
+	"One of the site’s domains, such as example.com": [
+		"Sitenin alan adlarından biri (ör. example.com)"
+	],
+	"Only a site with a SQLite database can be exported as a Blueprint.": [
+		"Yalnızca SQLite veritabanı kullanan bir site model olarak dışa aktarılabilir."
+	],
+	"Only ask for actions detected as potentially unsafe.": [
+		"Yalnızca güvenli olmayabileceği tespit edilen işlemler için sor."
+	],
+	"Only one site will stay expanded at a time.": [
+		"Aynı anda yalnızca bir site genişletilmiş kalır."
+	],
+	"Only these endings, comma-separated, such as com,io": [
+		"Yalnızca virgülle ayrılmış şu uzantılar (ör. com,io)"
 	],
 	"Only you and people you invite can view.": [
 		"Yalnızca siz ve davet ettiğiniz kişiler görüntüleyebilir."
 	],
-	"Open Spacefast": [
-		"Spacefast'i aç"
+	"Open Admin": [
+		"WP Yöneticisi'ni aç"
+	],
+	"Open Publish": [
+		"Yayımla panelini aç"
 	],
 	"Open a project page to annotate.": [
 		"Ek açıklama eklemek için bir proje sayfası açın."
@@ -855,11 +1809,23 @@
 	"Open annotation browser": [
 		"Ek açıklama tarayıcısını aç"
 	],
+	"Open chat": [
+		"Sohbeti aç"
+	],
+	"Open checkout in the browser. Use --no-open to print its link only": [
+		"Ödeme sayfasını tarayıcıda aç. Yalnızca bağlantısını yazdırmak için --no-open kullanın"
+	],
 	"Open documentation": [
 		"Belgeleri aç"
 	],
 	"Open email log": [
 		"E-posta günlüğünü aç"
+	],
+	"Open folder": [
+		"Klasörü aç"
+	],
+	"Open in Browser": [
+		"Tarayıcıda aç"
 	],
 	"Open link in browser": [
 		"Bağlantıyı tarayıcıda aç"
@@ -873,8 +1839,14 @@
 	"Open the WordPress Studio app to add an existing WordPress folder.": [
 		"Mevcut bir WordPress klasörü eklemek için WordPress Studio uygulamasını açın."
 	],
-	"Open the sign-in page in your browser. Make sure the codes match, then approve the connection.": [
-		"Tarayıcınızda oturum açma sayfasını açın. Kodların eşleştiğinden emin olun, ardından bağlantıyı onaylayın."
+	"Open the annotation browser": [
+		"Ek açıklama tarayıcısını aç"
+	],
+	"Open the verification email from WordPress.com and follow its link, then come back.": [
+		"WordPress.com'dan gelen doğrulama e-postasını açıp içindeki bağlantıya tıklayın, ardından buraya geri dönün."
+	],
+	"OpenAI API": [
+		"OpenAI API"
 	],
 	"OpenAI API key": [
 		"OpenAI API anahtarı"
@@ -894,17 +1866,29 @@
 	"Opening %s": [
 		"%s açılıyor"
 	],
+	"Opens at %s.": [
+		"%s adresinde açılır."
+	],
+	"Options for Pinned": [
+		"Sabitlenmiş için seçenekler"
+	],
 	"Original chat": [
 		"Orijinal sohbet"
+	],
+	"Other agents": [
+		"Diğer aracılar"
 	],
 	"Other files": [
 		"Diğer dosyalar"
 	],
+	"Other models": [
+		"Diğer modeller"
+	],
+	"Overwrite": [
+		"Üzerine yaz"
+	],
 	"PHP command": [
 		"PHP komutu"
-	],
-	"PHP wasn’t found on %s. Install it, or set the command that runs it when you connect the site.": [
-		"%s üzerinde PHP bulunamadı. PHP'yi yükleyin veya siteyi bağlarken PHP'yi çalıştıran komutu ayarlayın."
 	],
 	"Paid plan": [
 		"Ücretli paket"
@@ -915,6 +1899,9 @@
 	"Pending annotation": [
 		"Bekleyen ek açıklama"
 	],
+	"Pending rewards": [
+		"Bekleyen ödüller"
+	],
 	"Performance audit": [
 		"Performans denetimi"
 	],
@@ -924,11 +1911,29 @@
 	"Pick at least one model.": [
 		"En az bir model seçin."
 	],
+	"Pinned models": [
+		"Sabitlenmiş modeller"
+	],
 	"Plan": [
 		"Paket"
 	],
 	"Plan ended": [
 		"Paket sona erdi"
+	],
+	"Point a domain you own at the site, keeping it at its registrar": [
+		"Sahip olduğunuz bir alan adını kayıt şirketinde bırakarak siteye yönlendir"
+	],
+	"Points to site": [
+		"Siteye yönlendiriyor"
+	],
+	"Port %1$d is already assigned to “%2$s”.": [
+		"%1$d numaralı bağlantı noktası zaten “%2$s” sitesine atanmış."
+	],
+	"Port %d is in use": [
+		"%d numaralı bağlantı noktası kullanımda"
+	],
+	"Port %d is unavailable.": [
+		"%d numaralı bağlantı noktası kullanılamıyor."
 	],
 	"Posts, pages, and settings": [
 		"Yazılar, sayfalar ve ayarlar"
@@ -945,17 +1950,35 @@
 	"Preview has changes": [
 		"Önizlemede değişiklikler var"
 	],
+	"Preview is missing your theme edits": [
+		"Önizlemede tema düzenlemeleriniz eksik"
+	],
 	"Preview limit reached": [
 		"Önizleme sınırına ulaşıldı"
-	],
-	"Preview link ready": [
-		"Önizleme bağlantısı hazır"
 	],
 	"Preview of %s": [
 		"%s önizlemesi"
 	],
+	"Preview ready": [
+		"Önizleme hazır"
+	],
 	"Preview site not found": [
 		"Önizleme sitesi bulunamadı"
+	],
+	"Preview updated": [
+		"Önizleme güncellendi"
+	],
+	"Previews": [
+		"Önizlemeler"
+	],
+	"Price": [
+		"Fiyat"
+	],
+	"Price: %s.": [
+		"Fiyat: %s."
+	],
+	"Primary": [
+		"Birincil"
 	],
 	"Private sites and preview links": [
 		"Özel siteler ve önizleme bağlantıları"
@@ -963,8 +1986,11 @@
 	"Project tools": [
 		"Proje araçları"
 	],
-	"Publish again?": [
-		"Tekrar yayımlansın mı?"
+	"Publish a static copy of your WordPress site.": [
+		"WordPress sitenizin statik bir kopyasını yayımlayın."
+	],
+	"Publish destinations": [
+		"Yayımlama hedefleri"
 	],
 	"Publish options could not be loaded.": [
 		"Yayımlama seçenekleri yüklenemedi."
@@ -975,17 +2001,53 @@
 	"Publish somewhere else": [
 		"Başka bir yerde yayımla"
 	],
+	"Publish to %s? This replaces the content of that site.": [
+		"%s sitesinde yayımlansın mı? Bu işlem o sitenin içeriğini değiştirir."
+	],
+	"Publish to WordPress.com or Pressable.": [
+		"WordPress.com veya Pressable'da yayımlayın."
+	],
 	"Publishing cancelled": [
 		"Yayımlama iptal edildi"
 	],
 	"Publishing changes…": [
 		"Değişiklikler yayımlanıyor…"
 	],
-	"Push to and pull from a WordPress site on any server you reach over SSH with a key and that runs PHP. Studio uses your SSH setup and never stores a password.": [
-		"Anahtarla SSH üzerinden eriştiğiniz ve PHP çalıştıran herhangi bir sunucudaki WordPress sitesine gönderin ve siteden çekin. Studio, SSH kurulumunuzu kullanır ve asla parola saklamaz."
+	"Publishing needs hosting features.": [
+		"Yayımlama için barındırma özellikleri gerekir."
 	],
-	"Push to and pull from a WordPress site on any server you reach over SSH.": [
-		"SSH üzerinden eriştiğiniz herhangi bir sunucudaki WordPress sitesine gönderin ve siteden çekin."
+	"Pull %2$s into \"%1$s\"? This replaces what is in the local site.": [
+		"%2$s, \"%1$s\" sitesine çekilsin mi? Bu işlem yerel sitedeki içeriği değiştirir."
+	],
+	"Pull a site": [
+		"Site çek"
+	],
+	"Pull failed for %s": [
+		"%s için çekme başarısız oldu"
+	],
+	"Pull in progress. Finish the pull to start this site": [
+		"Çekme devam ediyor. Bu siteyi başlatmak için çekme işlemini tamamlayın"
+	],
+	"Pull with Reprint": [
+		"Reprint ile çek"
+	],
+	"Pulling needs hosting features.": [
+		"Çekme işlemi için barındırma özellikleri gerekir."
+	],
+	"Purchased credits": [
+		"Satın alınan krediler"
+	],
+	"Push \"%1$s\" to %2$s? This replaces what is on the remote site.": [
+		"\"%1$s\" sitesi şuraya gönderilsin mi: %2$s? Bu işlem uzak sitedeki içeriği değiştirir."
+	],
+	"Push a site": [
+		"Site gönder"
+	],
+	"Queue paused · /queue to manage": [
+		"Kuyruk duraklatıldı · yönetmek için /queue"
+	],
+	"Queued message %d": [
+		"Kuyruğa alınmış mesaj %d"
 	],
 	"Read": [
 		"Oku"
@@ -1002,9 +2064,6 @@
 	"Receipts": [
 		"Makbuzlar"
 	],
-	"Recent chats": [
-		"Son sohbetler"
-	],
 	"Recent chats hidden.": [
 		"Son sohbetler gizlendi."
 	],
@@ -1014,23 +2073,44 @@
 	"Recent pages": [
 		"Son sayfalar"
 	],
-	"Recommended": [
-		"Önerilen"
+	"Reconnect to the internet to load Blueprints.": [
+		"Site modellerini yüklemek için internete yeniden bağlanın."
 	],
 	"Refresh preview": [
 		"Önizlemeyi yenile"
 	],
+	"Register it": [
+		"Kaydet"
+	],
+	"Registered": [
+		"Kayıtlı"
+	],
 	"Remote environment: %s": [
 		"Uzak ortam: %s"
 	],
-	"Remote site URL or ID, or `<provider>[:<site>]` for a site on another provider, such as `spacefast` to publish a static copy to Spacefast, or `ssh:<user@host:/path>` for a WordPress site on a server you reach over SSH": [
-		"Uzak site URL'si veya kimliği ya da başka bir sağlayıcıdaki site için `<provider>[:<site>]` (örneğin Spacefast'e statik bir kopya yayımlamak için `spacefast`, veya SSH üzerinden eriştiğiniz bir sunucudaki WordPress sitesi için `ssh:<user@host:/path>`)"
+	"Remove %s from the sidebar?": [
+		"%s kenar çubuğundan kaldırılsın mı?"
 	],
 	"Remove Blueprint": [
 		"Modeli kaldır"
 	],
+	"Remove DNS records: the one with this value, or every record of this type and name": [
+		"DNS kayıtlarını kaldır: bu değere sahip olanı veya bu tür ve addaki tüm kayıtları"
+	],
+	"Remove from sidebar": [
+		"Kenar çubuğundan kaldır"
+	],
 	"Remove reply": [
 		"Yanıtı kaldır"
+	],
+	"Remove selected area": [
+		"Seçilen alanı kaldır"
+	],
+	"Remove the site \"%s\" and its chats from WordPress Studio? Its files stay on your computer.": [
+		"\"%s\" sitesi ve sohbetleri WordPress Studio'dan kaldırılsın mı? Dosyaları bilgisayarınızda kalır."
+	],
+	"Rename section": [
+		"Bölümü yeniden adlandır"
 	],
 	"Renew": [
 		"Yenile"
@@ -1038,8 +2118,11 @@
 	"Renew your plan": [
 		"Paketinizi yenileyin"
 	],
-	"Reopen sign-in page": [
-		"Oturum açma sayfasını yeniden aç"
+	"Reorder %s": [
+		"Yeniden sırala: %s"
+	],
+	"Replace %s?": [
+		"%s değiştirilsin mi?"
 	],
 	"Replace local site": [
 		"Yerel siteyi değiştir"
@@ -1047,35 +2130,62 @@
 	"Replace preview": [
 		"Önizlemeyi değiştir"
 	],
-	"Replace preview contents?": [
-		"Önizleme içeriği değiştirilsin mi?"
-	],
-	"Reply to a message": [
-		"Bir mesajı yanıtlayın"
-	],
-	"Reply to an earlier message": [
-		"Önceki bir mesajı yanıtlayın"
-	],
-	"Replying to: %s": [
-		"Yanıtlanan: %s"
-	],
 	"Requires internet connection.": [
 		"İnternet bağlantısı gerektirir."
+	],
+	"Reset filter": [
+		"Filtreyi sıfırla"
 	],
 	"Reset folder name to match site name": [
 		"Klasör adını site adıyla eşleşecek şekilde sıfırla"
 	],
-	"Reset tips": [
-		"İpuçlarını sıfırla"
-	],
 	"Resize viewport: %s": [
 		"Görüntü alanını yeniden boyutlandır: %s"
 	],
-	"Restart WordPress Studio to finish updating.": [
-		"Güncellemeyi tamamlamak için WordPress Studio'yu yeniden başlatın."
+	"Restart to update": [
+		"Güncellemek için yeniden başlatın"
+	],
+	"Restore": [
+		"Geri yükle"
+	],
+	"Restore %s to before this message?": [
+		"%s bu mesajdan önceki durumuna geri yüklensin mi?"
+	],
+	"Restore %s to this checkpoint?": [
+		"%s bu kontrol noktasına geri yüklensin mi?"
+	],
+	"Restore the site’s files and database to a checkpoint": [
+		"Sitenin dosyalarını ve veritabanını bir kontrol noktasına geri yükle"
+	],
+	"Restore to before this": [
+		"Bundan öncesine geri yükle"
+	],
+	"Restore with checkpoints": [
+		"Kontrol noktalarıyla geri yükleyin"
+	],
+	"Restoring": [
+		"Geri yükleniyor"
+	],
+	"Restoring %s…": [
+		"%s geri yükleniyor…"
+	],
+	"Restoring checkpoint…": [
+		"Kontrol noktası geri yükleniyor…"
+	],
+	"Restoring rolls back changes since the checkpoint. WordPress Studio saves your current site first.": [
+		"Geri yükleme, kontrol noktasından sonraki değişiklikleri geri alır. WordPress Studio önce mevcut sitenizi kaydeder."
 	],
 	"Restricted": [
 		"Kısıtlı"
+	],
+	"Rex": [
+		"Rex"
+	],
+	"Roll back your local WordPress and database to a saved checkpoint.": [
+		"Yerel WordPress'inizi ve veritabanınızı kaydedilmiş bir kontrol noktasına geri döndürün."
+	],
+	"Rollback": [
+		"Geri alma"
 	],
 	"Rotate viewport": [
 		"Görüntü alanını döndür"
@@ -1083,8 +2193,14 @@
 	"Run": [
 		"Çalıştır"
 	],
+	"Run a WP-CLI command": [
+		"WP-CLI komutu çalıştır"
+	],
 	"Run this in a terminal, then sign in with your Claude account:": [
 		"Bunu bir terminalde çalıştırın, ardından Claude hesabınızla oturum açın:"
+	],
+	"Runtime": [
+		"Çalışma zamanı"
 	],
 	"SEO audit": [
 		"SEO denetimi"
@@ -1095,32 +2211,113 @@
 	"Saturation and brightness": [
 		"Doygunluk ve parlaklık"
 	],
+	"Save a checkpoint now": [
+		"Şimdi bir kontrol noktası kaydet"
+	],
+	"Save a checkpoint of %s": [
+		"%s için kontrol noktası kaydet"
+	],
+	"Save a checkpoint of the site’s files and database": [
+		"Sitenin dosyalarının ve veritabanının kontrol noktasını kaydet"
+	],
+	"Save and restore checkpoints of a site’s files and database": [
+		"Bir sitenin dosyalarının ve veritabanının kontrol noktalarını kaydet ve geri yükle"
+	],
 	"Save annotation (Enter)": [
 		"Ek açıklamayı kaydet (Enter)"
 	],
 	"Save changes": [
 		"Değişiklikleri kaydet"
 	],
-	"Saved in the folder of %s. It works on this site only.": [
-		"%s klasörüne kaydedildi. Yalnızca bu sitede çalışır."
+	"Save checkpoint": [
+		"Kontrol noktası kaydet"
+	],
+	"Save checkpoints": [
+		"Kontrol noktalarını kaydet"
+	],
+	"Save checkpoints automatically": [
+		"Kontrol noktalarını otomatik kaydet"
+	],
+	"Save checkpoint…": [
+		"Kontrol noktası kaydet…"
+	],
+	"Save each site before a chat message, a pull or an import, so you can go back.": [
+		"Geri dönebilmeniz için her siteyi sohbet mesajından, çekmeden veya içe aktarmadan önce kaydeder."
+	],
+	"Save image": [
+		"Görseli kaydet"
+	],
+	"Saved by %s": [
+		"Kaydeden: %s"
+	],
+	"Saved checkpoints": [
+		"Kaydedilen kontrol noktaları"
+	],
+	"Saves a checkpoint before chat messages, pulls, and imports. Applies to all sites.": [
+		"Sohbet mesajlarından, çekme ve içe aktarma işlemlerinden önce bir kontrol noktası kaydeder. Tüm siteler için geçerlidir."
+	],
+	"Saves the site’s files and database now, so you can restore it later. It’s kept until you delete it.": [
+		"Daha sonra geri yükleyebilmeniz için sitenin dosyalarını ve veritabanını şimdi kaydeder. Siz silene kadar saklanır."
+	],
+	"Saving a checkpoint of the site…": [
+		"Sitenin kontrol noktası kaydediliyor…"
+	],
+	"Saving checkpoint…": [
+		"Kontrol noktası kaydediliyor…"
+	],
+	"Saving restarts the site.": [
+		"Kaydettiğinizde site yeniden başlatılır."
 	],
 	"Saving the %s connection…": [
 		"%s bağlantısı kaydediliyor…"
 	],
-	"Say when agents should use the skill.": [
-		"Aracıların bu beceriyi ne zaman kullanması gerektiğini belirtin."
+	"Saving tries to start the site again.": [
+		"Kaydettiğinizde site yeniden başlatılmaya çalışılır."
 	],
-	"Search skills": [
-		"Becerilerde ara"
+	"Scaffold a theme": [
+		"Tema iskeleti oluştur"
+	],
+	"Search sites in %s": [
+		"%s içindeki sitelerde ara"
 	],
 	"Searching chats…": [
 		"Sohbetler aranıyor…"
 	],
+	"Seconds resolvers keep the record, from 300 to 86400": [
+		"Çözümleyicilerin kaydı sakladığı süre (saniye), 300 ile 86400 arasında"
+	],
+	"Section name": [
+		"Bölüm adı"
+	],
+	"See your WordPress.com AI credits and preview usage.": [
+		"WordPress.com yapay zeka kredilerinizi ve önizleme kullanımınızı görün."
+	],
+	"Select a connected site": [
+		"Bağlı bir site seçin"
+	],
 	"Select an email to read it.": [
 		"Okumak için bir e-posta seçin."
 	],
-	"Select at least one file or folder.": [
-		"En az bir dosya veya klasör seçin."
+	"Selected area %d": [
+		"Seçilen alan %d"
+	],
+	"Selected areas": [
+		"Seçilen alanlar"
+	],
+	"Send a WordPress.com request": [
+		"WordPress.com isteği gönder"
+	],
+	"Send annotations one at a time": [
+		"Ek açıklamaları tek tek gönder"
+	],
+	"Send now": [
+		"Şimdi gönder"
+	],
+	"Send your note": [
+		"Notunuzu gönderin"
+	],
+	"Sending message": [
+		"Mesaj gönderiliyor"
 	],
 	"Server": [
 		"Sunucu"
@@ -1128,35 +2325,89 @@
 	"Server address": [
 		"Sunucu adresi"
 	],
-	"Setup did not finish. The local site and %s connection were kept": [
-		"Kurulum tamamlanmadı. Yerel site ve %s bağlantısı korundu"
+	"Set up local site": [
+		"Yerel siteyi ayarla"
 	],
-	"Share ideas and report problems directly to the Studio team.": [
-		"Fikirlerinizi paylaşın ve sorunları doğrudan Studio ekibine bildirin."
+	"Set up your WordPress": [
+		"WordPress'inizi ayarlayın"
+	],
+	"Share a preview to get feedback, or publish your site so anyone can discover it.": [
+		"Geri bildirim almak için bir önizleme paylaşın veya herkesin keşfedebilmesi için sitenizi yayımlayın."
+	],
+	"Share ideas and report problems with the WordPress Studio team.": [
+		"WordPress Studio ekibiyle fikirlerinizi paylaşın ve sorunları bildirin."
+	],
+	"Share ideas or report bugs.": [
+		"Fikirlerinizi paylaşın veya hataları bildirin."
+	],
+	"Share usage statistics": [
+		"Kullanım istatistiklerini paylaş"
+	],
+	"Show WordPress admin bar by default": [
+		"Varsayılan olarak WordPress yönetim çubuğunu göster"
 	],
 	"Show admin bar": [
 		"Yönetim çubuğunu göster"
 	],
+	"Show and change the DNS records of a domain on WordPress.com": [
+		"WordPress.com'daki bir alan adının DNS kayıtlarını göster ve değiştir"
+	],
+	"Show chat when a site starts": [
+		"Bir site başladığında sohbeti göster"
+	],
 	"Show device toolbar": [
 		"Cihaz araç çubuğunu göster"
+	],
+	"Show fewer": [
+		"Daha az göster"
 	],
 	"Show in site": [
 		"Sitede göster"
 	],
-	"Show or hide the panel beside your chat.": [
-		"Sohbetinizin yanındaki paneli gösterin veya gizleyin."
-	],
 	"Show panel": [
 		"Paneli göster"
 	],
-	"Sign in to ChatGPT in your browser, then return to Studio.": [
-		"Tarayıcınızda ChatGPT'de oturum açın, ardından Studio'ya dönün."
+	"Show the DNS records of a domain": [
+		"Bir alan adının DNS kayıtlarını göster"
+	],
+	"Show the nameservers of a domain registered with WordPress.com, or point it at a host’s": [
+		"WordPress.com'da kayıtlı bir alan adının ad sunucularını göster veya alan adını bir barındırma sağlayıcısının ad sunucularına yönlendir"
+	],
+	"Show the setting, or turn sharing on or off": [
+		"Ayarı göster veya paylaşımı aç ya da kapat"
+	],
+	"Show whether domains can be registered, transferred or connected, and their price": [
+		"Alan adlarının kaydedilip kaydedilemeyeceğini, aktarılıp aktarılamayacağını veya bağlanıp bağlanamayacağını ve fiyatlarını göster"
+	],
+	"Showing %1$s in %2$s.": [
+		"%2$s bölümünde %1$s gösteriliyor."
+	],
+	"Showing %s settings.": [
+		"%s ayarları gösteriliyor."
 	],
 	"Sign in with OpenRouter": [
 		"OpenRouter ile oturum açın"
 	],
-	"Sign in with an eligible Grok account or use an xAI API key.": [
-		"Uygun bir Grok hesabıyla oturum açın veya bir xAI API anahtarı kullanın."
+	"Sign in with your AI subscription or start with WordPress.com. Chat to make changes.": [
+		"Yapay zeka aboneliğinizle oturum açın veya WordPress.com ile başlayın. Değişiklik yapmak için sohbet edin."
+	],
+	"Site %1$s requires a plan with hosting features to sync. Please upgrade at https://my.wordpress.com/sites/%2$s?activate-hosting=true, then try again.": [
+		"%1$s sitesinin senkronize edilmesi için barındırma özelliklerine sahip bir paket gerekir. Lütfen https://my.wordpress.com/sites/%2$s?activate-hosting=true adresinden yükseltip tekrar deneyin."
+	],
+	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
+		"%1$s sitesi barındırma özelliklerinin etkinleştirilmesini gerektirir. Lütfen bunları etkinleştirmek için https://my.wordpress.com/sites/%2$s?activate-hosting=true adresini ziyaret edin, ardından tekrar deneyin."
+	],
+	"Site agent": [
+		"Site aracısı"
+	],
+	"Site confirmations": [
+		"Site onayları"
+	],
+	"Site couldn’t restart": [
+		"Site yeniden başlatılamadı"
+	],
+	"Site details": [
+		"Site ayrıntıları"
 	],
 	"Site exported": [
 		"Site dışa aktarıldı"
@@ -1164,14 +2415,17 @@
 	"Site folder": [
 		"Site klasörü"
 	],
+	"Site menu for %s": [
+		"%s için site menüsü"
+	],
+	"Site setup didn’t finish": [
+		"Site kurulumu tamamlanmadı"
+	],
 	"Site sources": [
 		"Site kaynakları"
 	],
-	"Site start cancelled": [
-		"Site başlatma iptal edildi"
-	],
-	"Sites could not be loaded. Check your internet connection and try again.": [
-		"Siteler yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin."
+	"Sites in “%s” will move to Sites.": [
+		"“%s” bölümündeki siteler Siteler bölümüne taşınacak."
 	],
 	"Sites will start with chat.": [
 		"Siteler sohbetle başlayacak."
@@ -1179,29 +2433,23 @@
 	"Skill": [
 		"Beceri"
 	],
-	"Skills for all sites": [
-		"Tüm siteler için beceriler"
+	"Skill details": [
+		"Beceri ayrıntıları"
 	],
-	"Skills for this site": [
-		"Bu site için beceriler"
+	"Skills list": [
+		"Beceri listesi"
 	],
-	"Skills in ~/.agents/skills, the folder your other agents use. Switch one on to add it to Studio.": [
-		"Diğer aracılarınızın kullandığı ~/.agents/skills klasöründeki beceriler. Studio'ya eklemek için birini açın."
+	"Skip confirmations": [
+		"Onayları atla"
 	],
-	"Skills saved in the folder of %s. They work on this site only.": [
-		"Beceriler %s klasörüne kaydedilir. Yalnızca bu sitede çalışırlar."
-	],
-	"Skills that work on every site.": [
-		"Her sitede çalışan beceriler."
-	],
-	"Skills that work on every site. Agents load one when a request matches its description, or when you type its command.": [
-		"Her sitede çalışan beceriler. Aracılar, bir istek açıklamasıyla eşleştiğinde veya komutunu yazdığınızda ilgili beceriyi yükler."
-	],
-	"Skills your other agents save in ~/.agents/skills show here.": [
-		"Diğer aracılarınızın ~/.agents/skills konumuna kaydettiği beceriler burada görünür."
+	"Slash": [
+		"Eğik çizgi"
 	],
 	"Some destinations could not be loaded": [
 		"Bazı hedefler yüklenemedi"
+	],
+	"Sort pinned by": [
+		"Sabitlenenleri şuna göre sırala"
 	],
 	"Source is a temporary preview site.": [
 		"Kaynak, geçici bir önizleme sitesidir."
@@ -1209,11 +2457,38 @@
 	"Split view": [
 		"Bölünmüş görünüm"
 	],
-	"Start this site.": [
-		"Bu siteyi başlatın."
+	"Start building": [
+		"Oluşturmaya başlayın"
+	],
+	"Start chat": [
+		"Sohbeti başlat"
+	],
+	"Start new chat": [
+		"Yeni sohbet başlat"
+	],
+	"Start with a blueprint": [
+		"Bir modelle başlayın"
+	],
+	"Start with this site": [
+		"Bu siteyle başlayın"
+	],
+	"Start your model server with at least one model, then enter its address.": [
+		"Model sunucunuzu en az bir modelle başlatın, ardından adresini girin."
+	],
+	"Starting and stopping sites": [
+		"Siteleri başlatma ve durdurma"
 	],
 	"Starting chat…": [
 		"Sohbet başlatılıyor…"
+	],
+	"Static site": [
+		"Statik site"
+	],
+	"Steer": [
+		"Yönlendir"
+	],
+	"Stop a site": [
+		"Site durdur"
 	],
 	"Stop annotating": [
 		"Ek açıklamayı durdur"
@@ -1227,35 +2502,14 @@
 	"Studio Cloud": [
 		"Studio Cloud"
 	],
-	"Studio already has a skill named “%s”.": [
-		"Studio'da “%s” adlı bir beceri zaten var."
+	"Studio can’t reach %s over SSH. A WordPress.com site needs a plan with hosting features, activated in its settings.": [
+		"Studio, %s sitesine SSH üzerinden ulaşamıyor. Bir WordPress.com sitesi için, ayarlarından etkinleştirilmiş barındırma özelliklerine sahip bir paket gerekir."
 	],
-	"Studio can’t push to or pull from a multisite network yet.": [
-		"Studio henüz bir çoklu site ağına gönderme veya ağdan çekme işlemini desteklemiyor."
+	"Studio has no %1$s site %2$s. Connect it first.": [
+		"Studio'da %2$s adlı bir %1$s sitesi yok. Önce bu siteyi bağlayın."
 	],
-	"Studio checks the host, then saves it to your SSH config, so it works from your terminal too.": [
-		"Studio ana bilgisayarı denetler, ardından terminalinizden de çalışması için SSH yapılandırmanıza kaydeder."
-	],
-	"Studio doesn’t know how to reach this site. Connect it again.": [
-		"Studio bu siteye nasıl ulaşacağını bilmiyor. Siteyi yeniden bağlayın."
-	],
-	"Studio has its own skill named “%s”. Use another name.": [
-		"Studio'nun “%s” adlı kendi becerisi var. Başka bir ad kullanın."
-	],
-	"Studio lost track of the update to %s, but the update may still be running. Check the live site before pushing again.": [
-		"Studio %s güncellemesinin izini kaybetti ancak güncelleme hâlâ çalışıyor olabilir. Tekrar göndermeden önce canlı siteyi kontrol edin."
-	],
-	"Studio needs the OpenSSH client. Add it in Settings → System → Optional features, then try again.": [
-		"Studio için OpenSSH istemcisi gereklidir. Ayarlar → Sistem → İsteğe bağlı özellikler bölümünden ekleyip tekrar deneyin."
-	],
-	"Studio needs the ssh command. Install an OpenSSH client, then try again.": [
-		"Studio için ssh komutu gereklidir. Bir OpenSSH istemcisi yükleyip tekrar deneyin."
-	],
-	"Studio pushes a site over SSH as an archive.": [
-		"Studio, bir siteyi SSH üzerinden arşiv olarak gönderir."
-	],
-	"Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.": [
-		"Studio sunucuda WP-CLI'yi PHP ile çalıştırır ancak %2$s üzerinde %1$s komutu yok. Oraya PHP yükleyin veya siteyi bağlarken çalıştıran komutu ayarlayın."
+	"Suggest available domains, with their prices": [
+		"Kullanılabilir alan adlarını fiyatlarıyla birlikte öner"
 	],
 	"Supported files: %s.": [
 		"Desteklenen dosyalar: %s."
@@ -1263,38 +2517,56 @@
 	"Sync is finishing": [
 		"Senkronizasyon tamamlanıyor"
 	],
+	"Sync your site with your own server.": [
+		"Sitenizi kendi sunucunuzla senkronize edin."
+	],
+	"System default": [
+		"Sistem varsayılanı"
+	],
+	"System terminal": [
+		"Sistem terminali"
+	],
+	"TTL": [
+		"TTL"
+	],
+	"Take a screenshot": [
+		"Ekran görüntüsü al"
+	],
 	"Taking screenshot…": [
 		"Ekran görüntüsü alınıyor…"
-	],
-	"Teach agents a task to do the same way each time.": [
-		"Aracılara her seferinde aynı şekilde yapılacak bir görev öğretin."
 	],
 	"Team": [
 		"Ekip"
 	],
-	"The SSH host key of %1$s changed. If the server was set up again, remove its old key with `ssh-keygen -R '%1$s'`, then connect the site again.": [
-		"%1$s için SSH ana bilgisayar anahtarı değişti. Sunucu yeniden kurulduysa `ssh-keygen -R '%1$s'` komutuyla eski anahtarı kaldırın, ardından siteyi yeniden bağlayın."
+	"The DNS records of %s are set where these nameservers are. WordPress.com’s DNS records take effect only with its own nameservers.": [
+		"%s alan adının DNS kayıtları bu ad sunucularının bulunduğu yerde ayarlanır. WordPress.com'un DNS kayıtları yalnızca kendi ad sunucularıyla geçerli olur."
 	],
 	"The SSH user and server.": [
 		"SSH kullanıcısı ve sunucusu."
 	],
+	"The WordPress.com site, by its ID or address. Defaults to the site this local site is connected to": [
+		"Kimliği veya adresiyle belirtilen WordPress.com sitesi. Varsayılan olarak bu yerel sitenin bağlı olduğu site kullanılır"
+	],
+	"The authorization code for %s is not valid.": [
+		"%s için yetkilendirme kodu geçerli değil."
+	],
+	"The authorization code the current registrar gives for a transfer": [
+		"Mevcut kayıt şirketinin aktarım için verdiği yetkilendirme kodu"
+	],
 	"The command on the server failed.": [
 		"Sunucudaki komut başarısız oldu."
-	],
-	"The default browser for your sites.": [
-		"Siteleriniz için varsayılan tarayıcı."
 	],
 	"The description is too long.": [
 		"Açıklama çok uzun."
 	],
-	"The folder with wp-config.php on the server.": [
-		"Sunucuda wp-config.php dosyasının bulunduğu klasör."
+	"The domain, such as example.com": [
+		"Alan adı (ör. example.com)"
 	],
 	"The instructions are too long.": [
 		"Talimatlar çok uzun."
 	],
-	"The live site is syncing with its staging site. Wait for that to finish and try again.": [
-		"Canlı site hazırlık sitesiyle senkronize ediliyor. Bunun bitmesini bekleyin ve tekrar deneyin."
+	"The local port assigned to this site.": [
+		"Bu siteye atanan yerel bağlantı noktası."
 	],
 	"The name is too long.": [
 		"Ad çok uzun."
@@ -1302,14 +2574,62 @@
 	"The name, the description and the instructions.": [
 		"Ad, açıklama ve talimatlar."
 	],
+	"The name: @ for the domain itself, or a subdomain such as www": [
+		"Ad: alan adının kendisi için @ veya www gibi bir alt alan adı"
+	],
+	"The nameservers to use, such as the ones a host gives": [
+		"Kullanılacak ad sunucuları (ör. barındırma sağlayıcısının verdikleri)"
+	],
 	"The output directory cannot be inside the site folder or contain it.": [
 		"Çıktı dizini site klasörünün içinde olamaz veya onu içeremez."
+	],
+	"The port used behind this site’s custom domain.": [
+		"Bu sitenin özel alan adının arkasında kullanılan bağlantı noktası."
+	],
+	"The preview link is invalid.": [
+		"Önizleme bağlantısı geçersiz."
 	],
 	"The preview site could not be built from the archive.": [
 		"Önizleme sitesi arşivden oluşturulamadı."
 	],
+	"The preview site could not be built from the archive: %s": [
+		"Önizleme sitesi arşivden oluşturulamadı: %s"
+	],
+	"The priority of an MX record": [
+		"Bir MX kaydının önceliği"
+	],
+	"The pull failed. Pull again before starting the site.": [
+		"Çekme başarısız oldu. Siteyi başlatmadan önce yeniden çekin."
+	],
+	"The pulled WordPress core is incomplete.": [
+		"Çekilen WordPress çekirdeği eksik."
+	],
+	"The record type": [
+		"Kayıt türü"
+	],
 	"The requested site is unavailable.": [
 		"İstenen site kullanılamıyor."
+	],
+	"The site’s agent ended the turn without a task ID.": [
+		"Sitenin aracısı sırasını bir görev kimliği vermeden tamamladı."
+	],
+	"The site’s agent must accept credentials over HTTPS on the same origin as its Agent Card.": [
+		"Sitenin aracısı, kimlik bilgilerini Agent Card'ıyla aynı kaynakta HTTPS üzerinden kabul etmelidir."
+	],
+	"The site’s agent takes images of 5 MB or smaller.": [
+		"Sitenin aracısı 5 MB veya daha küçük görselleri kabul eder."
+	],
+	"The site’s agent takes up to 4 images per message.": [
+		"Sitenin aracısı mesaj başına en fazla 4 görsel kabul eder."
+	],
+	"The site’s plan pays for its first year.": [
+		"İlk yılın ücreti sitenin paketine dahildir."
+	],
+	"The value of the record to remove": [
+		"Kaldırılacak kaydın değeri"
+	],
+	"The value: an address, a hostname or text": [
+		"Değer: bir adres, ana bilgisayar adı veya metin"
 	],
 	"Themes": [
 		"Temalar"
@@ -1317,8 +2637,17 @@
 	"Then add this configuration to your app.": [
 		"Ardından bu yapılandırmayı uygulamanıza ekleyin."
 	],
-	"There’s no SSH key at %s.": [
-		"%s konumunda SSH anahtarı yok."
+	"These are WordPress.com’s: it serves the domain’s DNS records.": [
+		"Bunlar WordPress.com'un ad sunucularıdır: alan adının DNS kayıtlarını WordPress.com sunar."
+	],
+	"These are domains on WordPress.com. For a local site’s address, such as mysite.local, use `studio config set --domain`.": [
+		"Bunlar WordPress.com'daki alan adlarıdır. Yerel bir sitenin adresi için (ör. sitem.local) `studio config set --domain` komutunu kullanın."
+	],
+	"These messages won’t send by themselves.": [
+		"Bu mesajlar kendiliğinden gönderilmez."
+	],
+	"These skills are available only on this site.": [
+		"Bu beceriler yalnızca bu sitede kullanılabilir."
 	],
 	"Thinks before answering": [
 		"Yanıtlamadan önce düşünür"
@@ -1326,29 +2655,54 @@
 	"Thinks briefly": [
 		"Kısaca düşünür"
 	],
+	"This SQL file can overwrite data in the site’s database.": [
+		"Bu SQL dosyası sitenin veritabanındaki verilerin üzerine yazabilir."
+	],
 	"This ZIP could not be read. Check that it is a valid zip file.": [
 		"Bu ZIP okunamadı. Geçerli bir zip dosyası olduğunu kontrol edin."
 	],
-	"This computer doesn’t know the SSH host key of %s yet. Connect the site again.": [
-		"Bu bilgisayar %s için SSH ana bilgisayar anahtarını henüz tanımıyor. Siteyi yeniden bağlayın."
+	"This can take a few minutes.": [
+		"Bu işlem birkaç dakika sürebilir."
 	],
-	"This file took too long to load. Please try again or choose another file.": [
-		"Bu dosyanın yüklenmesi çok uzun sürdü. Lütfen tekrar deneyin veya başka bir dosya seçin."
+	"This chat now uses “%s”": [
+		"Bu sohbet artık “%s” seçeneğini kullanıyor"
+	],
+	"This hides the chat from the sidebar. You can still find it in the command palette.": [
+		"Bu işlem sohbeti kenar çubuğundan gizler. Sohbeti komut paletinde bulmaya devam edebilirsiniz.",
+		"Bu işlem sohbetleri kenar çubuğundan gizler. Sohbetleri komut paletinde bulmaya devam edebilirsiniz."
 	],
 	"This is an Anthropic key. Add it to Anthropic instead.": [
 		"Bu bir Anthropic anahtarı. Bunun yerine Anthropic'e ekleyin."
 	],
-	"This removes the skill’s folder and all its files. You can’t undo this.": [
-		"Bu işlem beceri klasörünü ve içindeki tüm dosyaları kaldırır. Bu işlemi geri alamazsınız."
+	"This removes the connection to your local site. To publish to this destination again, reconnect it.": [
+		"Bu işlem yerel sitenizle olan bağlantıyı kaldırır. Bu hedefe tekrar yayımlamak için yeniden bağlayın."
 	],
-	"This sign-in is no longer active.": [
-		"Bu oturum açma işlemi artık etkin değil."
+	"This removes the expired preview from your list.": [
+		"Bu işlem, süresi dolan önizlemeyi listenizden kaldırır."
+	],
+	"This site is no longer available": [
+		"Bu site artık kullanılamıyor"
 	],
 	"This site is no longer available in WordPress Studio.": [
 		"Bu site artık WordPress Studio'da kullanılamıyor."
 	],
+	"This site is no longer available.": [
+		"Bu site artık kullanılamıyor."
+	],
+	"This site is not eligible for hosting features.": [
+		"Bu site barındırma özellikleri için uygun değil."
+	],
+	"This site is taking longer than expected to become ready. Check its status on WordPress.com.": [
+		"Bu sitenin hazır olması beklenenden uzun sürüyor. Durumunu WordPress.com'da kontrol edin."
+	],
 	"This site isn't one of your WordPress.com or Pressable sites.": [
 		"Bu site, WordPress.com veya Pressable sitelerinizden biri değil."
+	],
+	"This site needs hosting features.": [
+		"Bu site için barındırma özellikleri gerekir."
+	],
+	"This site’s agent is unavailable. Connect the site again.": [
+		"Bu sitenin aracısı kullanılamıyor. Siteyi yeniden bağlayın."
 	],
 	"This website has been deleted. Choose another website.": [
 		"Bu web sitesi silindi. Başka bir web sitesi seçin."
@@ -1356,17 +2710,41 @@
 	"This website needs a hosting plan that supports pulling into WordPress Studio.": [
 		"Bu web sitesinin WordPress Studio'ya çekmeyi destekleyen bir barındırma paketine ihtiyacı var."
 	],
-	"Tips reset.": [
-		"İpuçları sıfırlandı."
+	"Tint intensity": [
+		"Renk tonu yoğunluğu"
+	],
+	"To buy one, run `%s`: it adds the domain to your cart and gives you the checkout link.": [
+		"Satın almak için `%s` komutunu çalıştırın: alan adını sepetinize ekler ve size ödeme bağlantısını verir."
+	],
+	"Tour paused": [
+		"Tur duraklatıldı"
+	],
+	"Transfer": [
+		"Aktar"
+	],
+	"Transfer it to WordPress.com from its current registrar": [
+		"Mevcut kayıt şirketinden WordPress.com'a aktar"
+	],
+	"Transferring": [
+		"Aktarılıyor"
+	],
+	"Transferring %s needs the authorization code from its current registrar (--auth-code).": [
+		"%s alan adını aktarmak için mevcut kayıt şirketinden alınan yetkilendirme kodu gerekir (--auth-code)."
+	],
+	"Transferring %s needs the authorization code from its registrar.": [
+		"%s alan adını aktarmak için kayıt şirketinden alınan yetkilendirme kodu gerekir."
+	],
+	"Try it": [
+		"Deneyin"
 	],
 	"Try starting the chat again, or open your site.": [
 		"Sohbeti yeniden başlatmayı deneyin veya sitenizi açın."
 	],
-	"URL or WordPress.com ID of the remote site to pull from, or `ssh:<address>` for a site on a server you reach over SSH": [
-		"Çekilecek uzak sitenin URL'si veya WordPress.com kimliği ya da SSH üzerinden eriştiğiniz bir sunucudaki site için `ssh:<address>`"
+	"Turn it off at any time with `studio telemetry off`.": [
+		"`studio telemetry off` komutuyla istediğiniz zaman kapatabilirsiniz."
 	],
-	"Unsupported backup file": [
-		"Desteklenmeyen yedekleme dosyası"
+	"Undo changes": [
+		"Değişiklikleri geri al"
 	],
 	"Unsupported visibility setting.": [
 		"Desteklenmeyen görünürlük ayarı."
@@ -1374,8 +2752,14 @@
 	"Update %s": [
 		"%s güncelle"
 	],
+	"Update a preview site": [
+		"Önizleme sitesini güncelle"
+	],
 	"Update all plugins": [
 		"Tüm eklentileri güncelle"
+	],
+	"Update the site’s Agents API to use agent-scoped application passwords.": [
+		"Aracıya özel uygulama şifrelerini kullanmak için sitenin Agents API'sini güncelleyin."
 	],
 	"Update todo list": [
 		"Yapılacaklar listesini güncelle"
@@ -1389,20 +2773,80 @@
 	"Uploads": [
 		"Yüklemeler"
 	],
+	"Usage data and your account": [
+		"Kullanım verileri ve hesabınız"
+	],
+	"Usage data sharing is off.": [
+		"Kullanım verisi paylaşımı kapalı."
+	],
+	"Usage data sharing is on. When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"Kullanım verisi paylaşımı açık. WordPress.com'da oturum açtığınızda yeni kullanım verileri hesabınızla ilişkilendirilir."
+	],
 	"Use Alt+Shift+Left or Right Arrow to move this tab.": [
 		"Bu sekmeyi taşımak için Alt+Shift+Sol veya Sağ Ok tuşlarını kullanın."
 	],
-	"Use letters, numbers, dots, dashes and underscores.": [
-		"Harfler, rakamlar, noktalar, tireler ve alt çizgiler kullanın."
+	"Use SSH…": [
+		"SSH kullan…"
+	],
+	"Use WordPress.com to share previews and keep your sites in sync.": [
+		"Önizlemeler paylaşmak ve sitelerinizi senkronize tutmak için WordPress.com'u kullanın."
+	],
+	"Use WordPress.com’s nameservers again": [
+		"Yeniden WordPress.com'un ad sunucularını kullan"
+	],
+	"Use a Claude subscription": [
+		"Claude aboneliği kullan"
+	],
+	"Use a Claude token or an API key.": [
+		"Bir Claude belirteci veya API anahtarı kullanın."
+	],
+	"Use a subscription or API key.": [
+		"Bir abonelik veya API anahtarı kullanın."
+	],
+	"Use an OpenAI API key.": [
+		"Bir OpenAI API anahtarı kullanın."
+	],
+	"Use an xAI API key.": [
+		"Bir xAI API anahtarı kullanın."
+	],
+	"Use preview version": [
+		"Önizleme sürümünü kullan"
+	],
+	"Use your ChatGPT plan.": [
+		"ChatGPT paketinizi kullanın."
+	],
+	"Use your Gemini API key.": [
+		"Gemini API anahtarınızı kullanın."
+	],
+	"Use your Grok Build subscription.": [
+		"Grok Build aboneliğinizi kullanın."
+	],
+	"Use your OpenRouter credits.": [
+		"OpenRouter kredilerinizi kullanın."
+	],
+	"Users aren’t published: posts by authors who aren’t users of the live site are credited to an administrator of the live site.": [
+		"Kullanıcılar yayımlanmaz: canlı sitenin kullanıcısı olmayan yazarların yazıları canlı sitenin bir yöneticisine atanır."
 	],
 	"Validate blocks": [
 		"Blokları doğrula"
+	],
+	"Value": [
+		"Değer"
+	],
+	"Verify your email to use WordPress.com AI.": [
+		"WordPress.com yapay zekasını kullanmak için e-postanızı doğrulayın."
 	],
 	"Versatile": [
 		"Çok yönlü"
 	],
 	"View backups": [
 		"Yedeklemeleri görüntüle"
+	],
+	"View checkpoints": [
+		"Kontrol noktalarını görüntüle"
+	],
+	"View site": [
+		"Siteyi görüntüle"
 	],
 	"View versions": [
 		"Sürümleri görüntüle"
@@ -1413,26 +2857,39 @@
 	"Visual Annotations": [
 		"Görsel Ek Açıklamalar"
 	],
-	"Waiting for another update to the live site to finish…": [
-		"Canlı sitedeki başka bir güncellemenin bitmesi bekleniyor…"
+	"Wait for active chats to finish before archiving.": [
+		"Arşivlemeden önce etkin sohbetlerin bitmesini bekleyin."
 	],
 	"Waiting for approval…": [
 		"Onay bekleniyor…"
 	],
+	"We added %s free AI credit to your account.": [
+		"Hesabınıza %s ücretsiz yapay zeka kredisi ekledik.",
+		"Hesabınıza %s ücretsiz yapay zeka kredisi ekledik."
+	],
 	"What would you like to open?": [
 		"Ne açmak istersiniz?"
+	],
+	"What’s New": [
+		"Yenilikler"
 	],
 	"When should agents use it?": [
 		"Aracılar bunu ne zaman kullanmalı?"
 	],
-	"Where skills are kept": [
-		"Becerilerin saklandığı yer"
+	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
+		"WordPress.com'da oturum açtığınızda yeni kullanım verileri hesabınızla ilişkilendirilir."
 	],
-	"Where the site is hosted": [
-		"Sitenin barındırıldığı yer"
+	"Where do you want to work?": [
+		"Nerede çalışmak istiyorsunuz?"
+	],
+	"With a WordPress.com account, you can build with the agent, share previews, and publish.": [
+		"WordPress.com hesabıyla aracıyla site oluşturabilir, önizlemeler paylaşabilir ve yayımlayabilirsiniz."
 	],
 	"WordPress Studio CLI for terminal": [
 		"Terminal için WordPress Studio CLI"
+	],
+	"WordPress Studio can’t pull a multisite network over SSH.": [
+		"WordPress Studio, çoklu site ağını SSH üzerinden çekemez."
 	],
 	"WordPress Studio could not download this backup.": [
 		"WordPress Studio bu yedeklemeyi indiremedi."
@@ -1440,20 +2897,35 @@
 	"WordPress Studio could not open the email folder.": [
 		"WordPress Studio e-posta klasörünü açamadı."
 	],
-	"WordPress Studio could not open the folder. Please try again.": [
-		"WordPress Studio klasörü açamadı. Lütfen tekrar deneyin."
-	],
 	"WordPress Studio could not open the site.": [
 		"WordPress Studio siteyi açamadı."
 	],
-	"WordPress Studio team": [
-		"WordPress Studio ekibi"
+	"WordPress Studio couldn’t set up SSH access to %s.": [
+		"WordPress Studio, %s sitesine SSH erişimini ayarlayamadı."
+	],
+	"WordPress Studio needs a system keychain to store this site’s agent-scoped application password.": [
+		"WordPress Studio'nun bu sitenin aracıya özel uygulama şifresini saklaması için bir sistem anahtar zinciri gerekir."
 	],
 	"WordPress Studio’s copy of WP-CLI is missing. Install WordPress Studio again.": [
 		"WordPress Studio'nun WP-CLI kopyası eksik. WordPress Studio'yu yeniden yükleyin."
 	],
+	"WordPress could not connect to the database that the wp-config.php file in this folder points to. Check that the database server is running and that the settings in wp-config.php are correct, then try again, or import a backup of the site into a new site.": [
+		"WordPress, bu klasördeki wp-config.php dosyasının işaret ettiği veritabanına bağlanamadı. Veritabanı sunucusunun çalıştığını ve wp-config.php dosyasındaki ayarların doğru olduğunu kontrol edip tekrar deneyin veya sitenin bir yedeğini yeni bir siteye içe aktarın."
+	],
 	"WordPress folder": [
 		"WordPress klasörü"
+	],
+	"WordPress user": [
+		"WordPress kullanıcısı"
+	],
+	"WordPress.com AI credits": [
+		"WordPress.com yapay zeka kredileri"
+	],
+	"WordPress.com account": [
+		"WordPress.com hesabı"
+	],
+	"WordPress.com account actions": [
+		"WordPress.com hesap işlemleri"
 	],
 	"WordPress.com hasn’t confirmed the visibility change yet. Please try again.": [
 		"WordPress.com görünürlük değişikliğini henüz onaylamadı. Lütfen tekrar deneyin."
@@ -1461,20 +2933,65 @@
 	"WordPress.com hosting": [
 		"WordPress.com barındırma"
 	],
+	"WordPress.com hosting actions": [
+		"WordPress.com barındırma işlemleri"
+	],
+	"WordPress.com hosting features are required.": [
+		"WordPress.com barındırma özellikleri gerekir."
+	],
+	"Words to base the domains on, such as the site’s name": [
+		"Alan adlarının temel alınacağı kelimeler (ör. sitenin adı)"
+	],
+	"Work locally": [
+		"Yerel olarak çalışın"
+	],
+	"Work locally on %s": [
+		"%s üzerinde yerel olarak çalışın"
+	],
+	"Work on development site": [
+		"Geliştirme sitesinde çalışın"
+	],
+	"Work on staging site": [
+		"Hazırlık sitesinde çalışın"
+	],
+	"Work with your WordPress": [
+		"WordPress'inizle çalışın"
+	],
 	"Works on every site.": [
 		"Her sitede çalışır."
 	],
-	"Write the instructions the agent must follow.": [
-		"Aracının izlemesi gereken talimatları yazın."
-	],
-	"Write the steps the agent must follow.": [
-		"Aracının izlemesi gereken adımları yazın."
+	"Yes": [
+		"Evet"
 	],
 	"You": [
 		"Siz"
 	],
+	"You can add another site here anytime.": [
+		"İstediğiniz zaman buradan başka bir site ekleyebilirsiniz."
+	],
+	"You can add this site back and pick up your chats. The site stays on its server, and publishing connections keep working.": [
+		"Bu siteyi yeniden ekleyip sohbetlerinize kaldığınız yerden devam edebilirsiniz. Site kendi sunucusunda kalır ve yayımlama bağlantıları çalışmaya devam eder."
+	],
+	"You can attach up to %d images per message": [
+		"Mesaj başına en fazla %d görsel ekleyebilirsiniz"
+	],
 	"You can close this tab and return to WordPress Studio.": [
 		"Bu sekmeyi kapatıp WordPress Studio'ya dönebilirsiniz."
+	],
+	"You don’t have permission to manage this site.": [
+		"Bu siteyi yönetme izniniz yok."
+	],
+	"You must provide a valid checkpoint command": [
+		"Geçerli bir checkpoint komutu belirtmelisiniz"
+	],
+	"You must provide a valid dns command": [
+		"Geçerli bir dns komutu belirtmelisiniz"
+	],
+	"You must provide a valid domain command": [
+		"Geçerli bir domain komutu belirtmelisiniz"
+	],
+	"You won’t be able to restore the site to it.": [
+		"Siteyi artık bu noktaya geri yükleyemezsiniz."
 	],
 	"Your ChatGPT plan can’t be used in WordPress Studio.": [
 		"ChatGPT paketiniz WordPress Studio'da kullanılamaz."
@@ -1482,20 +2999,32 @@
 	"Your Grok or X plan can’t be used in WordPress Studio.": [
 		"Grok veya X paketiniz WordPress Studio'da kullanılamaz."
 	],
-	"Your SSH config already has a host named %s.": [
-		"SSH yapılandırmanızda %s adlı bir ana bilgisayar zaten var."
-	],
 	"Your WordPress exceeds the %s GB publishing limit.": [
 		"WordPress'iniz %s GB yayımlama sınırını aşıyor."
 	],
-	"Your WordPress is public": [
-		"WordPress'iniz herkese açık"
+	"Your changes were pulled successfully.": [
+		"Değişiklikleriniz başarıyla çekildi."
+	],
+	"Your invite link": [
+		"Davet bağlantınız"
+	],
+	"Your invite link couldn’t be loaded.": [
+		"Davet bağlantınız yüklenemedi."
 	],
 	"Your local server refused the request: %s.": [
 		"Yerel sunucunuz isteği reddetti: %s."
 	],
+	"Your local site and its %s connection were kept.": [
+		"Yerel siteniz ve %s bağlantısı korundu."
+	],
+	"Your local site has unpublished changes": [
+		"Yerel sitenizde yayımlanmamış değişiklikler var"
+	],
 	"Your plan has ended.": [
 		"Paketiniz sona erdi."
+	],
+	"Your preview has changes": [
+		"Önizlemenizde değişiklikler var"
 	],
 	"Your server’s setting": [
 		"Sunucunuzun ayarı"
@@ -1503,11 +3032,44 @@
 	"Your site is ready to publish": [
 		"Siteniz yayımlanmaya hazır"
 	],
+	"Your site stays on WordPress.com. Your plan includes hosting features like SSH and SFTP, and activating them lets WordPress Studio connect to it.": [
+		"Siteniz WordPress.com'da kalır. Paketiniz SSH ve SFTP gibi barındırma özelliklerini içerir; bunları etkinleştirmek WordPress Studio'nun siteye bağlanmasını sağlar."
+	],
+	"Your site was created": [
+		"Siteniz oluşturuldu"
+	],
+	"Your sites and Studio Code on a machine of your own, from any browser. Log in with your WordPress.com account to open your workspace.": [
+		"Siteleriniz ve Studio Code, size ait bir makinede ve her tarayıcıdan erişilebilir. Çalışma alanınızı açmak için WordPress.com hesabınızla oturum açın."
+	],
 	"Your team and people you give access to": [
 		"Ekibiniz ve erişim verdiğiniz kişiler"
 	],
 	"Your unsaved changes will be lost.": [
 		"Kaydedilmemiş değişiklikleriniz kaybolacak."
+	],
+	"You’ll complete your purchase on WordPress.com.": [
+		"Satın alma işleminizi WordPress.com'da tamamlayacaksınız."
+	],
+	"You’ll need to log in again to use WordPress.com features in WordPress Studio.": [
+		"WordPress Studio'da WordPress.com özelliklerini kullanmak için yeniden oturum açmanız gerekir."
+	],
+	"You’re now sharing usage data": [
+		"Artık kullanım verilerini paylaşıyorsunuz"
+	],
+	"You’re offline": [
+		"Çevrimdışısınız"
+	],
+	"a checkpoint restore": [
+		"kontrol noktası geri yükleme"
+	],
+	"cmux": [
+		"cmux"
+	],
+	"ctrl+enter steer": [
+		"ctrl+enter yönlendir"
+	],
+	"files and database": [
+		"dosyalar ve veritabanı"
 	],
 	"inline content": [
 		"satır içi içerik"
@@ -1529,6 +3091,15 @@
 	],
 	"products": [
 		"ürünler"
+	],
+	"unknown reason": [
+		"bilinmeyen neden"
+	],
+	"wp-content files": [
+		"wp-content dosyaları"
+	],
+	"xAI API": [
+		"xAI API"
 	],
 	"xAI rejected this API key. Check the key and try again.": [
 		"xAI bu API anahtarını reddetti. Anahtarı kontrol edip tekrar deneyin."

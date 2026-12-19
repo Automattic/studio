@@ -1,8 +1,6 @@
-import { IconButton, Menu } from '@studio/ds';
+import { SidebarIconButton, Menu } from '@studio/ds';
 import { ChatIcon, EllipsisVerticalIcon, GlobeIcon, PlusIcon, SortIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { useContext } from 'react';
-import { SiteSectionContext } from './custom-sections';
 import styles from './style.module.css';
 import type { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import type { ReactNode } from 'react';
@@ -12,19 +10,18 @@ type Preferences = ReturnType< typeof useSidebarPreferences >;
 function SortMenu( {
 	label,
 	children,
-	icon = <SortIcon />,
+	onCreateSection,
 }: {
 	label: string;
 	children: ReactNode;
-	icon?: ReactNode;
+	onCreateSection?: () => void;
 } ) {
 	return (
 		<Menu.Root>
 			<Menu.Trigger
 				render={
-					<IconButton
-						variant="muted-ghost"
-						icon={ icon }
+					<SidebarIconButton
+						icon={ <EllipsisVerticalIcon /> }
 						label={ label }
 						className={ styles.groupHoverAction }
 					/>
@@ -32,37 +29,62 @@ function SortMenu( {
 			/>
 			<Menu.Popup side="bottom" align="start">
 				{ children }
+				{ onCreateSection && (
+					<>
+						<Menu.Separator />
+						<Menu.Item onClick={ onCreateSection }>
+							<PlusIcon />
+							{ __( 'New section' ) }
+						</Menu.Item>
+					</>
+				) }
 			</Menu.Popup>
 		</Menu.Root>
 	);
 }
 
-export function PinnedSortMenu( { pinnedSort, save }: Pick< Preferences, 'pinnedSort' | 'save' > ) {
+export function PinnedSortMenu( {
+	pinnedSort,
+	save,
+	onCreateSection,
+}: Pick< Preferences, 'pinnedSort' | 'save' > & { onCreateSection?: () => void } ) {
+	const sortLabel = __( 'Sort pinned by' );
 	return (
-		<SortMenu label={ __( 'Sort by' ) }>
-			<Menu.RadioGroup
-				aria-label={ __( 'Sort pinned items by' ) }
-				value={ pinnedSort }
-				onValueChange={ ( sidebarPinnedSort ) => save( { sidebarPinnedSort } ) }
-			>
-				<Menu.RadioItem value="type">{ __( 'Type' ) }</Menu.RadioItem>
-				<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
-			</Menu.RadioGroup>
+		<SortMenu
+			label={ onCreateSection ? __( 'Options for Pinned' ) : __( 'Sort by' ) }
+			onCreateSection={ onCreateSection }
+		>
+			<Menu.SubmenuRoot>
+				<Menu.SubmenuTrigger>
+					<SortIcon />
+					{ sortLabel }
+				</Menu.SubmenuTrigger>
+				<Menu.SubmenuPopup>
+					<Menu.RadioGroup
+						aria-label={ sortLabel }
+						value={ pinnedSort }
+						onValueChange={ ( sidebarPinnedSort ) => save( { sidebarPinnedSort } ) }
+					>
+						<Menu.RadioItem value="type">{ __( 'Type' ) }</Menu.RadioItem>
+						<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
+					</Menu.RadioGroup>
+				</Menu.SubmenuPopup>
+			</Menu.SubmenuRoot>
 		</SortMenu>
 	);
 }
 
-export function SitesSortMenu( {
+export function SiteSortMenuItems( {
 	siteSort,
 	chatSort,
-	save,
-}: Pick< Preferences, 'siteSort' | 'chatSort' | 'save' > ) {
-	const context = useContext( SiteSectionContext );
+	onSiteSort,
+	onChatSort,
+}: Pick< Preferences, 'siteSort' | 'chatSort' > & {
+	onSiteSort: ( sort: Preferences[ 'siteSort' ] ) => void;
+	onChatSort: ( sort: Preferences[ 'chatSort' ] ) => void;
+} ) {
 	return (
-		<SortMenu
-			label={ context ? __( 'Options for Sites' ) : __( 'Sort by' ) }
-			icon={ context ? <EllipsisVerticalIcon /> : undefined }
-		>
+		<>
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger>
 					<GlobeIcon />
@@ -72,8 +94,12 @@ export function SitesSortMenu( {
 					<Menu.RadioGroup
 						aria-label={ __( 'Sort sites by' ) }
 						value={ siteSort }
-						onValueChange={ ( sidebarSiteSort ) => save( { sidebarSiteSort } ) }
+						onValueChange={ onSiteSort }
 					>
+						<Menu.RadioItem value="name">{ __( 'Name' ) }</Menu.RadioItem>
+						<Menu.RadioItem value="type">{ __( 'Type' ) }</Menu.RadioItem>
+						<Menu.RadioItem value="domain">{ __( 'Domain' ) }</Menu.RadioItem>
+						<Menu.RadioItem value="created">{ __( 'Newest created' ) }</Menu.RadioItem>
 						<Menu.RadioItem value="status">{ __( 'Status' ) }</Menu.RadioItem>
 						<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
 					</Menu.RadioGroup>
@@ -88,22 +114,13 @@ export function SitesSortMenu( {
 					<Menu.RadioGroup
 						aria-label={ __( 'Sort chats by' ) }
 						value={ chatSort }
-						onValueChange={ ( sidebarChatSort ) => save( { sidebarChatSort } ) }
+						onValueChange={ onChatSort }
 					>
 						<Menu.RadioItem value="updated">{ __( 'Last updated' ) }</Menu.RadioItem>
 						<Menu.RadioItem value="manual">{ __( 'Manual order' ) }</Menu.RadioItem>
 					</Menu.RadioGroup>
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
-			{ context && (
-				<>
-					<Menu.Separator />
-					<Menu.Item onClick={ () => context.create() }>
-						<PlusIcon />
-						{ __( 'New section' ) }
-					</Menu.Item>
-				</>
-			) }
-		</SortMenu>
+		</>
 	);
 }

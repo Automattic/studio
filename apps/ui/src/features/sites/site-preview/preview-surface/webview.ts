@@ -29,10 +29,6 @@ export interface WebviewPageTitleUpdatedEvent extends Event {
 	title?: string;
 }
 
-export interface WebviewThemeColorEvent extends Event {
-	themeColor: string | null;
-}
-
 export interface WebviewFailLoadEvent extends Event {
 	errorCode: number;
 	isMainFrame: boolean;
@@ -56,16 +52,19 @@ export const isElectron = (): boolean => {
 
 export type PreviewColorScheme = 'system' | 'light' | 'dark';
 
-type PreviewOpenLink = { guestId: number; url: string };
+type PreviewAction =
+	| { guestId: number; action: 'open-link' | 'attach-image'; url: string }
+	| { guestId: number; action: 'annotate'; x: number; y: number };
 
 interface PreviewWindow extends Window {
 	ipcListener?: {
 		subscribe: (
-			channel: 'preview-open-link',
-			listener: ( event: unknown, request: PreviewOpenLink ) => void
+			channel: 'preview-action',
+			listener: ( event: unknown, request: PreviewAction ) => void
 		) => () => void;
 	};
 	ipcApi?: {
+		setWebviewAnnotationEnabled?: ( id: number, enabled: boolean ) => Promise< void >;
 		openWebviewDevTools?: ( webContentsId: number ) => Promise< void >;
 		setWebviewColorScheme?: (
 			webContentsId: number,
@@ -85,10 +84,10 @@ export function getPreviewIpc() {
 	return ( window as PreviewWindow ).ipcApi;
 }
 
-export function subscribePreviewOpenLink(
-	listener: ( event: unknown, request: PreviewOpenLink ) => void
+export function subscribePreviewAction(
+	listener: ( event: unknown, request: PreviewAction ) => void
 ) {
-	return ( window as PreviewWindow ).ipcListener?.subscribe( 'preview-open-link', listener );
+	return ( window as PreviewWindow ).ipcListener?.subscribe( 'preview-action', listener );
 }
 
 export function getWebviewContentsId( webview: WebviewTag ): number {

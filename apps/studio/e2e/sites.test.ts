@@ -193,7 +193,7 @@ test.describe( 'Sites', () => {
 				},
 				{
 					id: guestId,
-					modifier: process.platform === 'darwin' ? 'meta' : 'control',
+					modifier: ( process.platform === 'darwin' ? 'meta' : 'control' ) as 'meta' | 'control',
 				}
 			);
 		};

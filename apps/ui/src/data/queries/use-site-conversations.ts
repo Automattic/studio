@@ -17,12 +17,12 @@ function useHasSiteConversations( site: SiteDetails | undefined ): boolean {
 	);
 }
 
-export function useSiteConversations( site: SiteDetails, enabled = true ) {
+export function useSiteConversations( site: SiteDetails | undefined, enabled = true ) {
 	const connector = useConnector();
 	const supported = useHasSiteConversations( site );
 	return useQuery( {
-		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ],
-		queryFn: () => connector.listSiteConversations!( site.id ),
+		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id ],
+		queryFn: () => connector.listSiteConversations!( site!.id ),
 		enabled: supported && enabled,
 		staleTime: STALE_TIME,
 		retry: false,

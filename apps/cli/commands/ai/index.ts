@@ -57,6 +57,7 @@ import {
 } from '@studio/common/lib/studio-assistant-quota';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
+import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import {
 	AI_PROVIDER_IDS,
@@ -663,11 +664,14 @@ export async function runCommand( options: {
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
 		const siteAgent = remoteSite && getSessionSiteAgent( sm.getEntries(), remoteSite );
+		const metadata = siteAgent ? await readSessionMetadata( sessionId ) : undefined;
+		const contextId =
+			metadata?.placement?.siteId === remoteSite ? metadata?.siteAgentContextId : undefined;
 		const ai =
 			remoteSite && siteAgent
 				? await resolveSiteAgent( remoteSite, {
 						agentId: siteAgent.agentId,
-						sessionId,
+						sessionId: contextId ?? sessionId,
 						model: siteAgent.model,
 				  } )
 				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );

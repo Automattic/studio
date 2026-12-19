@@ -5,6 +5,8 @@ export type TurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
 
 export interface AiSessionMetadata {
 	archived?: boolean;
+	// A continued site-agent chat uses the site's existing context instead of its own ID.
+	siteAgentContextId?: string;
 	skipConfirmations?: boolean;
 	title?: string;
 	unread?: boolean;
@@ -40,6 +42,17 @@ export interface RemoteSessionSite {
 	name: string;
 	url: string;
 	siteAgent?: SiteAgentSelection;
+	continuation?: {
+		contextId: string;
+		title: string;
+		messages: SiteConversationMessage[];
+	};
+}
+
+export interface SiteConversationMessage {
+	role: 'user' | 'assistant';
+	content: string;
+	createdAt?: string;
 }
 
 export interface SiteAgentSelection {

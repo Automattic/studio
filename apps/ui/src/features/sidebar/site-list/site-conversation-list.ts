@@ -1,11 +1,29 @@
 import type { AiSessionSummary, SiteConversationSummary } from '@/data/core';
 
+// WordPress.com derives its runtime session ID from the account and the A2A context ID.
+export async function wpcomRuntimeConversationIds( userId: number, chatIds: string[] ) {
+	return Promise.all(
+		chatIds.map( async ( id ) => {
+			const digest = await crypto.subtle.digest( 'SHA-256', new TextEncoder().encode( id ) );
+			const prefix = Array.from( new Uint8Array( digest, 0, 16 ), ( byte ) =>
+				byte.toString( 16 ).padStart( 2, '0' )
+			).join( '' );
+			return `u${ userId }-${ prefix }`;
+		} )
+	);
+}
+
 // Include pinned chats in this check: they already have a row elsewhere in the sidebar.
 export function withoutListedChats(
 	conversations: SiteConversationSummary[],
-	chats: Pick< AiSessionSummary, 'id' >[]
+	chats: Pick< AiSessionSummary, 'id' | 'siteAgentContextId' >[],
+	wpcomIds: readonly string[] = []
 ): SiteConversationSummary[] {
-	const chatIds = new Set( chats.map( ( chat ) => chat.id ) );
+	const chatIds = new Set( wpcomIds );
+	for ( const { id, siteAgentContextId } of chats ) {
+		chatIds.add( id );
+		if ( siteAgentContextId ) chatIds.add( siteAgentContextId );
+	}
 	return conversations.filter(
 		( { runtimeConversationId } ) =>
 			! runtimeConversationId || ! chatIds.has( runtimeConversationId )

@@ -7,8 +7,6 @@ function getSiteConversationTitle( conversation: { title?: string } ): string {
 	return conversation.title || __( 'Untitled conversation' );
 }
 
-// A conversation the site's agent recorded on the site, such as a Discord thread, which opens
-// read-only.
 export function SiteConversationRow( {
 	siteId,
 	conversation,

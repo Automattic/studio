@@ -1,9 +1,14 @@
 import { Alert, AlertActions, AlertDescription, Button } from '@studio/ds';
 import { CircleInfoIcon } from '@studio/ds/icons';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
+import { toast } from '@/data/app-messages';
+import { SESSIONS_QUERY_KEY, useConnector } from '@/data/core';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
-import { useSiteConversation } from '@/data/queries/use-site-conversations';
+import { primeSessionQueryData } from '@/data/queries/use-sessions';
+import { useSiteConversation, useSiteConversations } from '@/data/queries/use-site-conversations';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
 import { SessionFrame } from '@/features/chats/session-view/session-frame';
@@ -33,7 +38,7 @@ function groupMessages( messages: Message[] ) {
 	return groups;
 }
 
-// A conversation the site's agent recorded on the site, such as a Discord thread, shown read-only.
+// The conversation lives on the site; only WordPress.com provides a continuation path.
 export function SiteConversationView( {
 	siteId,
 	conversationId,
@@ -48,6 +53,48 @@ export function SiteConversationView( {
 		siteId,
 		conversationId
 	);
+	const connector = useConnector();
+	const queryClient = useQueryClient();
+	const router = useRouter();
+	const wpcom = site?.liveRemote?.provider === 'wpcom';
+	const summaries = useSiteConversations( site, wpcom && !! data && ! data.runtimeConversationId );
+	const listed = summaries.data?.find( ( summary ) => summary.id === conversationId );
+	const contextId = data?.runtimeConversationId ?? listed?.runtimeConversationId;
+	const canContinue = wpcom && !! data && !! contextId;
+	const continuation = useMutation( {
+		mutationFn: async () => {
+			if ( ! canContinue ) return;
+			const pathname = router.state.location.pathname;
+			const existing = ( await connector.getSessions() ).find(
+				( chat ) =>
+					! chat.archived && chat.ownerSiteId === site.id && chat.siteAgentContextId === contextId
+			);
+			const summary =
+				existing ??
+				( await connector.createSession( undefined, {
+					id: site.id,
+					name: site.name,
+					url: site.url ?? '',
+					siteAgent: { agentId: 'site-agent' },
+					continuation: {
+						contextId,
+						title: data.title ?? listed?.title ?? __( 'Untitled conversation' ),
+						messages: data.messages,
+					},
+				} ) );
+			const chat = await connector.getSession( summary.id );
+			primeSessionQueryData( queryClient, chat.summary );
+			queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, summary.id ], chat );
+			void queryClient.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY, exact: true } );
+			if ( router.state.location.pathname === pathname ) {
+				await router.navigate( { to: '/sessions/$sessionId', params: { sessionId: summary.id } } );
+			}
+		},
+		onError: ( error ) =>
+			toast.error( __( 'Couldn’t continue the conversation' ), {
+				description: error.message,
+			} ),
+	} );
 	const header = <SessionHeader start={ headerStart } site={ site } live />;
 
 	return (
@@ -57,19 +104,30 @@ export function SiteConversationView( {
 				className={ clsx( sessionStyles.column, sessionStyles.conversationSpacing ) }
 			>
 				<Alert variant="info" role="note" className={ styles.notice }>
-					<CircleInfoIcon />
-					<AlertDescription>
-						{ data?.source
-							? sprintf(
-									/* translators: %s: where the conversation took place, such as Discord. */
-									__(
-										'A read-only conversation from %s, stored on the site by its agent. Reply where it took place.'
-									),
-									data.source
-							  )
-							: __( 'A read-only conversation, stored on the site by its agent.' ) }
-					</AlertDescription>
+					{ ! canContinue && <CircleInfoIcon /> }
+					{ ! canContinue && (
+						<AlertDescription>
+							{ data?.source
+								? sprintf(
+										/* translators: %s: where the conversation took place, such as Discord. */
+										__(
+											'A read-only conversation from %s, stored on the site by its agent. Reply where it took place.'
+										),
+										data.source
+								  )
+								: __( 'A read-only conversation, stored on the site by its agent.' ) }
+						</AlertDescription>
+					) }
 					<AlertActions>
+						{ canContinue && (
+							<Button
+								variant="accent"
+								loading={ continuation.isPending }
+								onClick={ () => continuation.mutate() }
+							>
+								{ __( 'Continue in WordPress Studio' ) }
+							</Button>
+						) }
 						<Button variant="outline" loading={ isFetching } onClick={ () => void refetch() }>
 							{ __( 'Refresh' ) }
 						</Button>

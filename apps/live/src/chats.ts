@@ -199,11 +199,11 @@ export class LiveChats {
 		return { summary: await this.summaryOf( chat, chat.entries ), entries: chat.entries };
 	}
 
-	async create( site?: ChatSite ): Promise< AiSessionSummary > {
+	async create( site?: ChatSite, metadata: AiSessionMetadata = {} ): Promise< AiSessionSummary > {
 		const record: ChatRecord = {
 			id: crypto.randomUUID(),
 			createdAt: new Date().toISOString(),
-			metadata: {},
+			metadata,
 			site,
 			entryCount: 0,
 			lastEntryId: null,

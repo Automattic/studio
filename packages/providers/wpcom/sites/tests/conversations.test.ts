@@ -6,6 +6,8 @@ import { getSiteConversation, listSiteConversations } from '../../browser';
 const auth = { token: 'wpcom-token', blogId: 123 };
 const list = () => listSiteConversations( auth );
 const read = () => getSiteConversation( auth, 'thread/1' );
+const runtimeId = 'u7-b1208c172e2d8f4cf2683de3771068f3';
+const context = '<studio-context>\nHidden site context\n</studio-context>';
 const listPath = '?limit=50&offset=0';
 const readPath = '/thread%2F1?cursor=0&limit=100';
 
@@ -13,7 +15,7 @@ afterEach( () => vi.unstubAllGlobals() );
 
 it.each( [
 	{
-		name: 'maps summaries and preserves the runtime chat ID',
+		name: 'maps summaries with the runtime conversation ID and cleans their titles',
 		request: list,
 		path: listPath,
 		body: {
@@ -23,7 +25,16 @@ it.each( [
 					message_count: 2,
 					created_at: '2026-12-12 13:39:34',
 					last_activity_at: '2026-12-12 13:59:45',
-					metadata: { title: 'Planning', platform: 'slack', runtime_conversation: 'studio-chat' },
+					title: `${ context }\n\nPlanning`,
+					metadata: {
+						platform: 'slack',
+						runtime_conversation: 'legacy-id',
+						wp_coding_agents_runtime: { conversation: runtimeId },
+					},
+				},
+				{
+					session_id: 'no-prompt',
+					metadata: { title: context },
 				},
 			],
 		},
@@ -33,9 +44,15 @@ it.each( [
 				title: 'Planning',
 				source: 'Slack',
 				messageCount: 2,
-				runtimeConversationId: 'studio-chat',
+				runtimeConversationId: runtimeId,
 				createdAt: '2026-12-12T13:39:34.000Z',
 				updatedAt: '2026-12-12T13:59:45.000Z',
+			},
+			{
+				id: 'no-prompt',
+				title: 'Untitled conversation',
+				createdAt: '1970-01-01T00:00:00.000Z',
+				updatedAt: '1970-01-01T00:00:00.000Z',
 			},
 		],
 	},
@@ -45,8 +62,8 @@ it.each( [
 		path: readPath,
 		body: {
 			session: {
-				title: 'Planning',
-				metadata: { platform: 'slack' },
+				title: `${ context }\nPlanning`,
+				metadata: { platform: 'slack', wp_coding_agents_runtime: { conversation: runtimeId } },
 				messages: [
 					{
 						id: 'msg-1',
@@ -62,6 +79,7 @@ it.each( [
 			id: 'thread/1',
 			title: 'Planning',
 			source: 'Slack',
+			runtimeConversationId: runtimeId,
 			messages: [
 				{
 					id: 'msg-1',

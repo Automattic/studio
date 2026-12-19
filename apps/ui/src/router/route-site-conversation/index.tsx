@@ -15,7 +15,7 @@ function SiteConversationDetail() {
 	);
 }
 
-// A conversation a live site's agent recorded on the site, read-only.
+// A conversation a live site's agent recorded on the site.
 export const siteConversationRoute = createRoute( {
 	getParentRoute: () => dashboardLayoutRoute,
 	path: '/sites/$siteId/conversations/$conversationId',

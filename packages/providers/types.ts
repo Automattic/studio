@@ -360,15 +360,14 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 }
 
 // Everything the runtime needs to register one model with pi.
-// A conversation a remote site's agent recorded on the site, such as a Discord thread. Studio
-// only reads it.
+// A conversation a remote site's agent recorded on the site, such as a Discord thread.
 export interface SiteConversationSummary {
 	id: string;
 	title?: string;
 	// Where it took place, such as "Discord".
 	source?: string;
 	messageCount?: number;
-	// The agent’s A2A context ID, which equals the WordPress Studio chat ID for chats it started.
+	// The agent’s runtime conversation ID, which can be sent as the A2A context ID.
 	runtimeConversationId?: string;
 	createdAt: string;
 	updatedAt: string;
@@ -378,6 +377,7 @@ export interface SiteConversation {
 	id: string;
 	title?: string;
 	source?: string;
+	runtimeConversationId?: string;
 	messages: Array< {
 		id: string;
 		role: 'user' | 'assistant';

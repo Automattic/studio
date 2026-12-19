@@ -11,6 +11,7 @@ import {
 	type createThumbnailPreviewHandle,
 } from '@studio/ds';
 import { EllipsisVerticalIcon, SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
+import { useQuery } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useState, type MouseEvent, type PointerEvent } from 'react';
@@ -18,6 +19,7 @@ import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { describePreviewExpiry } from '@/data/live-preview';
 import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
+import { useAuthUser } from '@/data/queries/use-auth-user';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useSiteConversations } from '@/data/queries/use-site-conversations';
@@ -27,7 +29,7 @@ import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/fea
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
 import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats } from './site-chats';
-import { withoutListedChats } from './site-conversation-list';
+import { withoutListedChats, wpcomRuntimeConversationIds } from './site-conversation-list';
 import styles from './style.module.css';
 import type { SiteRow } from './sidebar-collections';
 import type { AiSessionSummary } from '@/data/core';
@@ -89,9 +91,21 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	const pendingChat =
 		draft.pendingPrompt !== undefined && ! chats.some( ( chat ) => chat.id === draft.sessionId );
 	const conversations = useSiteConversations( site, expanded );
-	const conversationItems = conversations.data
-		? withoutListedChats( conversations.data, row.chats )
-		: [];
+	const { data: user } = useAuthUser();
+	const userId = site.liveRemote?.provider === 'wpcom' ? user?.id : undefined;
+	const chatIds = row.chats.map( ( chat ) => chat.id ).sort();
+	const runtimeIds = useQuery( {
+		queryKey: [ 'wpcom-runtime-conversation-ids', userId, chatIds ],
+		queryFn: () => wpcomRuntimeConversationIds( userId!, chatIds ),
+		enabled: expanded && userId !== undefined && !! chatIds.length && !! conversations.data?.length,
+		staleTime: Infinity,
+		retry: false,
+		meta: { persist: false },
+	} );
+	const conversationItems =
+		conversations.data && ! runtimeIds.isLoading
+			? withoutListedChats( conversations.data, row.chats, runtimeIds.data )
+			: [];
 	const conversationsError = conversations.error?.message;
 	const hasChats = chats.length > 0 || pendingChat || conversationItems.length > 0;
 	const showChats = expanded && ( hasChats || loadError || !! conversationsError );

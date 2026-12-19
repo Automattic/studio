@@ -54,6 +54,7 @@ export function hydrateAiSessionSummary(
 		{
 			...summary,
 			archived: metadata?.archived,
+			siteAgentContextId: metadata?.siteAgentContextId,
 			skipConfirmations: metadata?.skipConfirmations,
 			title: metadata?.title,
 			unread: metadata?.unread,
@@ -187,7 +188,7 @@ export async function createHydratedAiSession(
 
 async function createRemoteAiSession(
 	rootDirectory: string,
-	{ id, name, url, siteAgent }: RemoteSessionSite
+	{ id, name, url, siteAgent, continuation }: RemoteSessionSite
 ): Promise< AiSessionSummary > {
 	if (
 		! parseRemoteSite( String( id ) ).identifier ||
@@ -207,8 +208,27 @@ async function createRemoteAiSession(
 		} );
 	}
 	const placement: SessionPlacement = { kind: 'remote', siteId: id, siteName: name, url };
-	await updateSessionMetadata( created.id, { placement } );
-	return hydrateAiSessionSummary( created, { placement } );
+	if ( continuation ) {
+		for ( const message of continuation.messages ) {
+			await appendStudioEntry(
+				rootDirectory,
+				created.id,
+				'studio.site_conversation_message',
+				message
+			);
+		}
+	}
+	const metadata = await updateSessionMetadata( created.id, {
+		placement,
+		...( continuation && {
+			siteAgentContextId: continuation.contextId,
+			title: continuation.title,
+		} ),
+	} );
+	const summary = continuation
+		? ( await loadAiSession( rootDirectory, created.id ) ).summary
+		: created;
+	return hydrateAiSessionSummary( summary, metadata );
 }
 
 // Switch the model a chat's site agent uses from its next turn. The agent itself stays.

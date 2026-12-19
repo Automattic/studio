@@ -872,6 +872,11 @@ export async function startServer(
 		}
 
 		const details = await getSite( id ).catch( () => undefined );
+		// The CLI now owns recovery for a failed WordPress bootstrap. If it already
+		// left a recovery listener on the site port, don't bind a second one.
+		if ( details?.state === 'recovery' ) {
+			return details;
+		}
 
 		// A fatal error in the user's own PHP (theme/plugin) code stops WordPress from booting.
 		// Rather than failing the start, serve the parsed PHP error on the site's port and watch for

@@ -17,10 +17,16 @@ type SiteRef = { id: string; path: string };
 /** The user's sites as the CLI reports them. */
 export async function getSites(): Promise< SiteListItem[] > {
 	const sites = await listSites( executeCliCommand );
-	// A site serving a PHP-error page counts as running even though the CLI reports it stopped.
+	// A site serving a PHP-error page counts as running. The CLI reports recovery
+	// itself; desktop recovery remains a fallback for older start failures.
 	return sites.map( ( site ) =>
-		isInErrorRecovery( site.id )
-			? { ...site, running: true, url: `http://localhost:${ site.port }` }
+		isInErrorRecovery( site.id ) || site.state === 'recovery'
+			? {
+					...site,
+					running: true,
+					state: 'recovery',
+					url: `http://localhost:${ site.port }`,
+			  }
 			: site
 	);
 }

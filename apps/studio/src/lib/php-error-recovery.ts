@@ -1,6 +1,7 @@
 import http from 'http';
 import { setTimeout as delay } from 'timers/promises';
 import { PROXY_PROCESS_NAME } from '@studio/common/constants';
+import { updateConfig } from '@studio/common/lib/config/store';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { watch as watchPaths, FSWatcher } from 'chokidar';
 
@@ -258,6 +259,13 @@ async function serveErrorRecovery(
 	} );
 
 	activeRecoveries.set( id, { errorServer, watcher } );
+	await updateConfig( ( config ) => {
+		const site = config.sites.find( ( candidate ) => candidate.id === id );
+		if ( site ) {
+			site.recoveryError = errorMessage;
+			site.recoveryOwner = 'desktop';
+		}
+	} ).catch( () => undefined );
 }
 
 /**
@@ -289,6 +297,13 @@ async function closeRecovery( siteId: string ): Promise< void > {
 		await recovery.watcher.close();
 	} finally {
 		await new Promise< void >( ( resolve ) => recovery.errorServer.close( () => resolve() ) );
+		await updateConfig( ( config ) => {
+			const site = config.sites.find( ( candidate ) => candidate.id === siteId );
+			if ( site?.recoveryOwner === 'desktop' ) {
+				delete site.recoveryError;
+				delete site.recoveryOwner;
+			}
+		} ).catch( () => undefined );
 	}
 }
 

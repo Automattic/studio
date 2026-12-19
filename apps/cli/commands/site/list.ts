@@ -7,6 +7,7 @@ import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { getSiteDetails } from 'cli/lib/site-details';
 import { pickPublicSiteFields } from 'cli/lib/site-public-fields';
+import { getSiteRuntimeState } from 'cli/lib/site-recovery';
 import { getSitesRunningStatus } from 'cli/lib/site-utils';
 import { getColumnWidths, getPrettyPath } from 'cli/lib/utils';
 import { Logger, LoggerError } from 'cli/logger';
@@ -24,6 +25,8 @@ interface SiteListTableEntry {
 
 interface SiteListJsonEntry extends SiteDetails {
 	running: boolean;
+	state: 'online' | 'offline' | 'recovery';
+	recoveryError?: string;
 }
 
 async function getSiteListData( sites: ConfigSite[] ): Promise< {
@@ -36,8 +39,17 @@ async function getSiteListData( sites: ConfigSite[] ): Promise< {
 	const runningStatus = await getSitesRunningStatus();
 	for ( const site of sites ) {
 		const running = runningStatus.get( site.id ) ?? false;
+		const runtime = running
+			? await getSiteRuntimeState( site )
+			: { state: 'offline' as const, running: false };
+		const state = runtime.state === 'recovery' ? 'recovery' : running ? 'online' : 'offline';
 		const url = getSiteUrl( site );
-		const status = running ? `🟢 ${ __( 'Online' ) }` : `🔴 ${ __( 'Offline' ) }`;
+		const status =
+			state === 'recovery'
+				? `🟠 ${ __( 'Recovery' ) }`
+				: running
+				? `🟢 ${ __( 'Online' ) }`
+				: `🔴 ${ __( 'Offline' ) }`;
 
 		tableEntries.push( {
 			id: site.id,
@@ -47,7 +59,12 @@ async function getSiteListData( sites: ConfigSite[] ): Promise< {
 			url,
 		} );
 
-		jsonEntries.push( { ...getSiteDetails( site ), running } );
+		jsonEntries.push( {
+			...getSiteDetails( site ),
+			running,
+			state,
+			...( runtime.recoveryError ? { recoveryError: runtime.recoveryError } : {} ),
+		} );
 	}
 
 	return { tableEntries, jsonEntries };

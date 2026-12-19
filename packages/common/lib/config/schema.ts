@@ -115,6 +115,9 @@ export const configSiteSchema = siteDetailsSchema
 		url: z.string().optional(),
 		tracksId: z.string().optional(),
 		latestCliPid: z.number().optional(),
+		// Set while a recovery listener owns the site port after WordPress failed to boot.
+		recoveryError: z.string().optional(),
+		recoveryOwner: z.enum( [ 'cli', 'desktop' ] ).optional(),
 		// True once a full reprint pull has completed at least once.
 		importComplete: z.boolean().optional(),
 		status: siteStatusSchema.default( 'ready' ).optional(),

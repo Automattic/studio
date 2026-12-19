@@ -142,6 +142,7 @@ export async function runCommand( listener: EventsListener = 'desktop' ): Promis
 				case SITE_EVENTS.UPDATED:
 				case SITE_EVENTS.DELETED:
 				case SITE_EVENTS.OPERATIONS_CHANGED:
+				case SITE_EVENTS.RECOVERY_STOP:
 					void emitSiteEvent( parsed.event, parsed.data.siteId );
 					break;
 
@@ -226,6 +227,14 @@ export async function runCommand( listener: EventsListener = 'desktop' ): Promis
 			const siteId = event.process.name.replace( SITE_PROCESS_PREFIX, '' );
 			void emitSiteEvent( SITE_EVENTS.UPDATED, siteId, false );
 		}
+	} );
+
+	bus.on( 'process-event', ( event ) => {
+		if ( ! event.process.name.startsWith( 'studio-recovery-' ) ) {
+			return;
+		}
+		const siteId = event.process.name.replace( 'studio-recovery-', '' );
+		void emitSiteEvent( SITE_EVENTS.UPDATED, siteId );
 	} );
 
 	bus.on( 'daemon-kill', () => {

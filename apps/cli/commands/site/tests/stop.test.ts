@@ -40,6 +40,9 @@ vi.mock( 'cli/lib/site-operations', async ( importOriginal ) => ( {
 } ) );
 vi.mock( 'cli/lib/site-utils' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
+vi.mock( 'cli/lib/site-recovery', () => ( {
+	stopSiteRecovery: vi.fn().mockResolvedValue( false ),
+} ) );
 vi.mock( 'cli/lib/tracks', async ( importActual ) => {
 	const actual = await importActual< typeof import('cli/lib/tracks') >();
 	return { ...actual, recordTracksEvent: vi.fn() };

@@ -26,6 +26,10 @@ vi.mock( 'cli/lib/site-operations', async ( importOriginal ) => ( {
 vi.mock( 'cli/lib/site-utils' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
 vi.mock( 'cli/lib/sqlite-integration' );
+vi.mock( 'cli/lib/site-recovery', () => ( {
+	reconcileSiteRecovery: vi.fn(),
+	startCliRecovery: vi.fn(),
+} ) );
 
 describe( 'CLI: studio site start', () => {
 	// Simple test data
@@ -88,7 +92,7 @@ describe( 'CLI: studio site start', () => {
 			vi.mocked( startWordPressServer ).mockRejectedValue( new Error( 'Server start failed' ) );
 
 			await expect( runCommand( '/test/site' ) ).rejects.toThrow(
-				'Failed to start WordPress server'
+				'WordPress failed to start: Server start failed The site is in recovery on port 8080.'
 			);
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );

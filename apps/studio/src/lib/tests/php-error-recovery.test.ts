@@ -14,6 +14,10 @@ import {
 	stopErrorRecovery,
 } from 'src/lib/php-error-recovery';
 
+vi.mock( '@studio/common/lib/config/store', () => ( {
+	updateConfig: vi.fn( async () => undefined ),
+} ) );
+
 function getFreePort(): Promise< number > {
 	return new Promise( ( resolve, reject ) => {
 		const srv = http.createServer();

@@ -12,6 +12,8 @@ import { getSiteDetails } from 'cli/lib/site-details';
 import { SiteStartCancelled, withSiteStart } from 'cli/lib/site-operations';
 import { logSiteDetails, openSiteInBrowser, setupCustomDomain } from 'cli/lib/site-utils';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
+import { getRecoveryErrorMessage, isRecoverableStartError } from 'cli/lib/php-error-recovery';
+import { reconcileSiteRecovery, startCliRecovery } from 'cli/lib/site-recovery';
 import { isServerRunning, startWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { builder } from 'cli/commands/site/start.command';
@@ -75,6 +77,7 @@ async function startSite(
 		}
 
 		await recoverSitePortChange( site );
+		await reconcileSiteRecovery( site );
 		const runningProcess = await isServerRunning( site.id );
 		signal.throwIfAborted();
 		if ( runningProcess ) {
@@ -140,10 +143,29 @@ async function startSite(
 				throw externalDatabaseError;
 			}
 			const conflict = await findPortConflict( String( error ) );
-			throw new LoggerError(
-				conflict ? getPortConflictMessage( conflict ) : __( 'Failed to start WordPress server' ),
-				error
-			);
+			if ( conflict ) {
+				throw new LoggerError( getPortConflictMessage( conflict ), error );
+			}
+
+			if ( isRecoverableStartError( error ) ) {
+				const recoveryError = getRecoveryErrorMessage( error );
+				try {
+					await startCliRecovery( site, recoveryError );
+				} catch ( recoveryStartError ) {
+					throw new LoggerError( __( 'Failed to start WordPress server' ), recoveryStartError );
+				}
+				throw new LoggerError(
+					sprintf(
+						// translators: 1: WordPress bootstrap or PHP error. 2: site port number.
+						__( 'WordPress failed to start: %1$s The site is in recovery on port %2$d.' ),
+						recoveryError,
+						site.port
+					),
+					error
+				);
+			}
+
+			throw new LoggerError( __( 'Failed to start WordPress server' ), error );
 		}
 	} finally {
 		await disconnectFromDaemon();

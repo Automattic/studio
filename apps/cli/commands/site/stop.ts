@@ -11,6 +11,7 @@ import { getSiteDetails } from 'cli/lib/site-details';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { stopSiteRecovery } from 'cli/lib/site-recovery';
 import {
 	getRunningSiteCount,
 	isServerRunning,
@@ -77,8 +78,13 @@ async function stopSites(
 			const site = await getSiteByFolder( siteFolder );
 
 			const runningProcess = await isServerRunning( site.id );
+			const stoppedRecovery = await stopSiteRecovery( site );
 			if ( ! runningProcess ) {
-				logger.reportSuccess( __( 'WordPress server is not running' ) );
+				logger.reportSuccess(
+					stoppedRecovery
+						? __( 'WordPress recovery listener stopped' )
+						: __( 'WordPress server is not running' )
+				);
 				return;
 			}
 
@@ -99,8 +105,9 @@ async function stopSites(
 
 			for ( const site of cliConfig.sites ) {
 				const runningProcess = await isServerRunning( site.id );
+				const stoppedRecovery = await stopSiteRecovery( site );
 
-				if ( runningProcess ) {
+				if ( runningProcess || stoppedRecovery ) {
 					runningSites.push( site );
 				}
 			}

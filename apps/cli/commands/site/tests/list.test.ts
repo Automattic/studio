@@ -11,6 +11,10 @@ import type { Config, ConfigSite } from '@studio/common/lib/config/schema';
 vi.mock( '@studio/common/lib/config/store' );
 vi.mock( 'cli/lib/daemon-client' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
+vi.mock( 'cli/lib/site-recovery', () => ( {
+	getSiteRuntimeState: vi.fn().mockResolvedValue( { state: 'offline', running: false } ),
+	isCliRecoveryRunning: vi.fn().mockResolvedValue( false ),
+} ) );
 vi.mock( 'cli/logger', () => ( {
 	Logger: class {
 		reportStart = vi.fn();
@@ -78,6 +82,7 @@ describe( 'CLI: studio site list', () => {
 					emailPath: getSiteEmailDirectory( 'site-1' ),
 					phpMyAdminSupported: true,
 					running: false,
+					state: 'offline',
 				},
 				{
 					id: 'site-2',
@@ -90,6 +95,7 @@ describe( 'CLI: studio site list', () => {
 					emailPath: getSiteEmailDirectory( 'site-2' ),
 					phpMyAdminSupported: true,
 					running: false,
+					state: 'offline',
 				},
 			];
 			expect( consoleSpy ).toHaveBeenCalledWith( JSON.stringify( publicSites ) );

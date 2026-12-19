@@ -10,6 +10,8 @@ export function getSiteDetails( {
 	connections: _connections,
 	runtimeStat: _runtimeStat,
 	pendingPortChange: _pendingPortChange,
+	recoveryOwner: _recoveryOwner,
+	recoveryError: _recoveryError,
 	...site
 }: ConfigSite ) {
 	return {

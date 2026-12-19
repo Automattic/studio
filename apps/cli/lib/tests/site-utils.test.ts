@@ -26,6 +26,9 @@ vi.mock( 'cli/lib/daemon-client' );
 vi.mock( 'cli/lib/sudo-exec' );
 vi.mock( 'cli/lib/update-notifier' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
+vi.mock( 'cli/lib/site-recovery', () => ( {
+	isCliRecoveryRunning: vi.fn().mockResolvedValue( false ),
+} ) );
 
 const site: ConfigSite = {
 	id: 'site-1',

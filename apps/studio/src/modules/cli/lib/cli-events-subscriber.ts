@@ -11,7 +11,7 @@ import { sequential } from '@studio/common/lib/sequential';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { trackSyncActivity } from 'src/lib/active-sync-operations';
 import { captureSiteThumbnail } from 'src/lib/capture-site-thumbnail';
-import { isInErrorRecovery } from 'src/lib/php-error-recovery';
+import { isInErrorRecovery, stopErrorRecovery } from 'src/lib/php-error-recovery';
 import { forgetSite, getSites } from 'src/lib/sites';
 import { refreshSpotlightIndex } from 'src/lib/spotlight';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
@@ -31,6 +31,11 @@ const handleSiteEvent = sequential( async ( event: SiteEvent ): Promise< void > 
 		lastRunning.delete( siteId );
 		void sendIpcEventToRenderer( 'site-event', event );
 		await forgetSite( siteId );
+		return;
+	}
+
+	if ( eventType === SITE_EVENTS.RECOVERY_STOP ) {
+		await stopErrorRecovery( siteId );
 		return;
 	}
 

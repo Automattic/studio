@@ -176,6 +176,7 @@ export function SiteList( {
 		autoCollapseSites,
 		save,
 		saveAsync,
+		saveForForm,
 	} = useSidebarPreferences();
 	const { filters, setFilters, sessionSort, setSessionSort } = useSidebarView();
 	const siteSort = sessionSort ?? savedSiteSort;
@@ -1013,19 +1014,15 @@ export function SiteList( {
 						onClose={ () => setEditor( null ) }
 						onSave={ async ( name ) => {
 							if ( editor.section ) {
-								await saveAsync(
-									{
-										sidebarSectionChange: {
-											type: 'rename',
-											sectionId: editor.section.id,
-											name,
-										},
+								await saveForForm( {
+									sidebarSectionChange: {
+										type: 'rename',
+										sectionId: editor.section.id,
+										name,
 									},
-									undefined,
-									false
-								);
+								} );
 							} else {
-								await saveNewSiteSection( saveAsync, editor, name, ids, mainGroupId );
+								await saveNewSiteSection( saveForForm, editor, name, ids, mainGroupId );
 							}
 						} }
 					/>

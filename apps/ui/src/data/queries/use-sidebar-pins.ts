@@ -45,17 +45,10 @@ export function useSidebarPreferences() {
 	const preferences = useUserPreferences().data;
 
 	const saveAsync = useCallback(
-		(
-			patch: SidebarPreferences,
-			failure: string = __( 'Couldn’t save the sidebar' ),
-			notify = true
-		) => {
+		( patch: SidebarPreferences, failure: string = __( 'Couldn’t save the sidebar' ) ) => {
 			return mutateAsync( patch ).then(
 				() => true,
 				( error ) => {
-					if ( ! notify ) {
-						throw error;
-					}
 					toast.error( failure, { description: errorMessage( error ) } );
 					return false;
 				}
@@ -68,6 +61,7 @@ export function useSidebarPreferences() {
 	};
 
 	return {
+		saveForForm: ( patch: SidebarPreferences ) => mutateAsync( patch ),
 		saveAsync,
 		moveSitesToSection: ( siteIds: string[], sectionId?: string ) =>
 			save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),

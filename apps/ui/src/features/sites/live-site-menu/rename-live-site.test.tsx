@@ -84,8 +84,8 @@ it( 'toasts a live site rename failure after the dialog is dismissed', async () 
 	);
 	await act( async () => gate.reject( new Error( 'Disk is full.' ) ) );
 	await waitFor( () =>
-		expect( getVisibleToasts().map( ( message ) => message.title ) ).toEqual( [
-			'Couldn’t save the sidebar',
+		expect( getVisibleToasts() ).toMatchObject( [
+			{ title: 'Couldn’t save the sidebar', description: 'Disk is full.' },
 		] )
 	);
 } );

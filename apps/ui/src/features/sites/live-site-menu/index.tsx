@@ -108,7 +108,7 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 }
 
 function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: () => void } ) {
-	const { siteNames, saveAsync } = useSidebarPreferences();
+	const { siteNames, saveForForm } = useSidebarPreferences();
 	const original = getRemoteSiteName( site.liveRemote?.site ?? site );
 	const [ name, setName ] = useState( siteNames?.[ site.id ] ?? original );
 	const [ saving, setSaving ] = useState( false );
@@ -135,11 +135,11 @@ function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 		setError( '' );
 		setSaving( true );
 		try {
-			await saveAsync( { sidebarSiteNameChange }, failure, false );
+			await saveForForm( { sidebarSiteNameChange } );
 			if ( stillOpen() ) dismiss();
 		} catch ( cause ) {
 			if ( stillOpen() ) setError( errorMessage( cause ) || failure );
-			else toast.error( failure );
+			else toast.error( failure, { description: errorMessage( cause ) } );
 		} finally {
 			setSaving( false );
 		}

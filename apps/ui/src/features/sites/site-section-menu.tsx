@@ -135,7 +135,7 @@ export function SectionDialog( {
 			if ( stillOpen() ) dismiss();
 		} catch ( cause ) {
 			if ( stillOpen() ) setSaveError( errorMessage( cause ) || failure );
-			else toast.error( failure );
+			else toast.error( failure, { description: errorMessage( cause ) } );
 		} finally {
 			setSaving( false );
 		}
@@ -194,7 +194,7 @@ export function SectionDialog( {
 }
 
 export function saveNewSiteSection(
-	saveAsync: ReturnType< typeof useSidebarPreferences >[ 'saveAsync' ],
+	saveForForm: ReturnType< typeof useSidebarPreferences >[ 'saveForForm' ],
 	editor: Extract< SectionEditor, { section?: undefined } >,
 	name: string,
 	groupIds: string[],
@@ -202,23 +202,19 @@ export function saveNewSiteSection(
 ) {
 	const sectionId = crypto.randomUUID();
 	const afterGroupId = groupIds.includes( editor.afterGroupId ) ? editor.afterGroupId : mainGroupId;
-	return saveAsync(
-		{
-			sidebarSectionChange: { type: 'create', sectionId, name, siteIds: editor.siteIds },
-			sidebarGroupOrder: groupIds.flatMap( ( id ) =>
-				id === afterGroupId ? [ id, customGroupId( sectionId ) ] : [ id ]
-			),
-		},
-		undefined,
-		false
-	);
+	return saveForForm( {
+		sidebarSectionChange: { type: 'create', sectionId, name, siteIds: editor.siteIds },
+		sidebarGroupOrder: groupIds.flatMap( ( id ) =>
+			id === afterGroupId ? [ id, customGroupId( sectionId ) ] : [ id ]
+		),
+	} );
 }
 
 export function useSiteSectionMenu( siteId: string, pinned: boolean ) {
 	const {
 		customSections = EMPTY_SECTIONS,
 		groupOrder,
-		saveAsync,
+		saveForForm,
 		moveSitesToSection,
 	} = useSidebarPreferences();
 	const [ editor, setEditor ] = useState< { siteId: string; afterGroupId: string } | null >( null );
@@ -262,7 +258,7 @@ export function useSiteSectionMenu( siteId: string, pinned: boolean ) {
 						groupOrder
 					);
 					await saveNewSiteSection(
-						saveAsync,
+						saveForForm,
 						{ ...editor, siteIds: [ siteId ] },
 						name,
 						groupIds,

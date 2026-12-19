@@ -24,7 +24,6 @@ import {
 } from 'electron';
 import fs from 'fs';
 import fsPromises from 'fs/promises';
-import os from 'os';
 import nodePath from 'path';
 import * as Sentry from '@sentry/electron/main';
 import { recordAnnotationSubmitted } from '@studio/agent/node/annotation-tracks';
@@ -126,7 +125,7 @@ import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-t
 import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
-import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
 import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
@@ -652,8 +651,6 @@ export async function setGlobalInstructionsEnabled(
 }
 
 const DEBUG_LOG_MAX_LINES = 50;
-const PROCESS_MANAGER_HOME =
-	process.env.STUDIO_PROCESS_MANAGER_HOME ?? nodePath.join( os.homedir(), '.studio', 'daemon' );
 
 function readWordPressDebugLog( sitePath: string ): string[] | undefined {
 	const debugLogPath = nodePath.join( sitePath, DEBUG_LOG_RELATIVE_PATH );
@@ -674,7 +671,7 @@ function findMostRecentLog( logsDir: string, prefix: string, suffix: string ): s
 }
 
 function readProcessManagerLogs( siteId: string ): { stdout?: string[]; stderr?: string[] } {
-	const logsDir = nodePath.join( PROCESS_MANAGER_HOME, 'logs' );
+	const logsDir = nodePath.join( getProcessManagerHome(), 'logs' );
 	const prefix = `studio-site-${ siteId }`;
 	const stdoutPath = findMostRecentLog( logsDir, `${ prefix }-out-`, '.log' );
 	const stderrPath = findMostRecentLog( logsDir, `${ prefix }-error-`, '.log' );

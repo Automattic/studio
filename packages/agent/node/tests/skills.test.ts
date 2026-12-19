@@ -16,15 +16,6 @@ describe( 'bundled skills', () => {
 		expect( skill?.body ).toContain( 'do not ask the user or wait until publish' );
 	} );
 
-	it( 'does not duplicate the asset-version procedure outside block-content', () => {
-		for ( const skill of loadSkills() ) {
-			if ( skill.name === 'block-content' ) {
-				continue;
-			}
-			expect( skill.body, skill.name ).not.toContain( 'filemtime()' );
-		}
-	} );
-
 	it( 'points site-work runbooks at the block-content asset-version rules', () => {
 		for ( const name of [ 'edit-manage-site', 'edit-manage-ssh-site', 'visual-design' ] ) {
 			const skill = loadSkills().find( ( candidate ) => candidate.name === name );

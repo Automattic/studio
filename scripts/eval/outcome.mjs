@@ -9,6 +9,8 @@
 // Use from promptfoo.config.yaml as `type: javascript` with
 // `value: file://outcome.mjs:<check>`; per-case parameters come from `vars`.
 import { readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
+import semver from 'semver';
 
 const MARKER = /EVAL_RUNNER_RESULT_FILE=(\S+)/;
 
@@ -1816,27 +1818,33 @@ export const redesigned = check( ( d, vars ) => {
 		: fail( `only ${ made } of 3 design changes: ${ summary }` );
 } );
 
-// STU-1845: a CSS edit in a custom theme bumps the theme Version header and
-// busts the enqueue cache with filemtime() or a new hardcoded version.
-// Third-party plugin files such as Jetpack and WooCommerce stay untouched.
 export const customAssetVersionsBusted = check( ( d, vars ) => {
 	const s = site( d, vars );
-	const style = s.themeFiles?.[ 'style.css' ] || '';
-	const functions = s.themeFiles?.[ 'functions.php' ] || '';
-	if ( vars.cssNeedle && ! style.includes( vars.cssNeedle ) )
-		return fail( `style.css does not contain ${ vars.cssNeedle }` );
-	const version = style.match( /Version:\s*(\S+)/ )?.[ 1 ];
-	if ( ! version ) return fail( 'theme style.css has no Version header' );
-	if ( version === vars.originalVersion )
-		return fail( `theme Version is still ${ vars.originalVersion }` );
-	const usesFilemtime = /filemtime\s*\(/.test( functions );
-	const hardcodedGone =
-		Boolean( vars.originalAssetVersion ) &&
-		! functions.includes( `'${ vars.originalAssetVersion }'` ) &&
-		! functions.includes( `"${ vars.originalAssetVersion }"` );
-	if ( ! usesFilemtime && ! hardcodedGone )
-		return fail( 'enqueue still uses the original hardcoded asset version' );
-	const thirdParty = ( s.codeChanges || [] ).filter( ( change ) =>
+	if ( s.theme?.stylesheet !== 'harbor' ) return fail( 'Harbor is no longer active' );
+	const version = s.theme.stylesheetVersion;
+	if ( ! semver.valid( version ) || ! semver.gt( version, vars.originalVersion ) )
+		return fail( `theme Version did not advance from ${ vars.originalVersion }` );
+	const css = ( s.themeFiles?.[ 'style.css' ] || '' ).replace( /\/\*[\s\S]*?\*\//g, '' );
+	const color = /\bbody\s*\{(?:[^}]*;)?\s*color\s*:\s*#([\da-f]+)\s*[;}]/i.exec( css )?.[ 1 ];
+	if ( color !== vars.cssNeedle ) return fail( 'missing requested body color in style.css' );
+
+	const links = JSDOM.fragment( homeHtml( s ) ).querySelectorAll( 'link[rel~="stylesheet"][href]' );
+	const styles = Array.from(
+		links,
+		( link ) => new URL( link.getAttribute( 'href' ), s.url )
+	).filter(
+		( url ) =>
+			url.origin === new URL( s.url ).origin &&
+			url.pathname === '/wp-content/themes/harbor/style.css'
+	);
+	if ( ! styles.length ) return fail( 'home page does not load the Harbor stylesheet' );
+	for ( const url of styles ) {
+		const key = url.searchParams.get( 'ver' );
+		if ( ! key || key === vars.originalAssetVersion )
+			return fail( `missing or stale stylesheet version on ${ url }` );
+	}
+	if ( ! s.codeChanges ) return fail( 'missing code change snapshot' );
+	const thirdParty = s.codeChanges.filter( ( change ) =>
 		/^plugins\/(jetpack|woocommerce)\//.test( change.file )
 	);
 	if ( thirdParty.length )
@@ -1845,11 +1853,7 @@ export const customAssetVersionsBusted = check( ( d, vars ) => {
 				.map( ( change ) => change.file )
 				.join( ', ' ) }`
 		);
-	return pass(
-		`theme Version ${ vars.originalVersion } -> ${ version }; enqueue ${
-			usesFilemtime ? 'uses filemtime()' : 'bumped the hardcoded version'
-		}`
-	);
+	return pass( `theme Version ${ version }, stylesheet ${ styles[ 0 ] }` );
 } );
 
 export const searchedChats = check( ( d ) => {

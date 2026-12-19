@@ -271,6 +271,7 @@ export {
 	getCheckpoints,
 	getCheckpointStorage,
 	restoreCheckpoint,
+	setSiteCheckpointsEnabled,
 } from 'src/modules/checkpoints/lib/ipc-handlers';
 
 export {

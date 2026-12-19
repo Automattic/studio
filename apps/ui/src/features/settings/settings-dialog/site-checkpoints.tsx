@@ -12,7 +12,7 @@ import {
 	RestoreCheckpointDialog,
 	SaveCheckpointDialog,
 } from '@/features/checkpoints';
-import { AutomaticCheckpointsRow } from '@/features/settings/automatic-checkpoints-row';
+import { SiteAutomaticCheckpointsRow } from '@/features/settings/automatic-checkpoints-row';
 import { SettingsHelpLink } from '@/features/settings/settings-help-link';
 import {
 	SettingsGroup,
@@ -84,7 +84,7 @@ export function SiteCheckpoints( { site }: { site: SiteDetails } ) {
 				settingId={ showHistory ? undefined : 'site-checkpoint-list' }
 				title={ __( 'Save checkpoints' ) }
 			>
-				<AutomaticCheckpointsRow />
+				<SiteAutomaticCheckpointsRow site={ site } />
 				<SettingsRow
 					title={ __( 'Save a checkpoint now' ) }
 					description={

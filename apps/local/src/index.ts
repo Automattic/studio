@@ -197,7 +197,11 @@ import {
 	getCheckpointStorage,
 	restoreCheckpoint,
 } from '@studio/common/sites/checkpoints';
-import { setSiteFrontendAdminBar, updateSiteMetadata } from '@studio/common/sites/metadata';
+import {
+	setSiteCheckpointsEnabled,
+	setSiteFrontendAdminBar,
+	updateSiteMetadata,
+} from '@studio/common/sites/metadata';
 import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
 	getSiteCreationVisibility,
@@ -350,6 +354,7 @@ function toSiteDetails( site: SiteListItem ) {
 		sortOrder: site.sortOrder,
 		autoStart: site.autoStart,
 		hideFrontendAdminBar: site.hideFrontendAdminBar,
+		checkpointsEnabled: site.checkpointsEnabled,
 	};
 }
 
@@ -994,6 +999,23 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	// --- Checkpoints ---------------------------------------------------------
+	api.patch(
+		'/sites/:id/checkpoints-enabled',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const parsed = z.object( { enabled: z.boolean() } ).safeParse( req.body );
+			if ( ! parsed.success ) {
+				res.status( 400 ).json( { error: 'enabled must be a boolean' } );
+				return;
+			}
+			if ( ! ( await readSite( req.params.id ) ) ) {
+				res.status( 404 ).json( { error: 'Site not found.' } );
+				return;
+			}
+			await setSiteCheckpointsEnabled( req.params.id, parsed.data.enabled );
+			res.sendStatus( 204 );
+		} )
+	);
+
 	api.get(
 		'/sites/:id/checkpoints',
 		asyncHandler( async ( req: Request, res: Response ) => {

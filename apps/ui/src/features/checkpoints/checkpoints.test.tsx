@@ -234,9 +234,13 @@ describe( 'Restore from a response', () => {
 			'Saving a checkpoint of this site is taking a while. You can turn automatic checkpoints off for this site.';
 		await act( () => vi.advanceTimersByTimeAsync( 9_000 ) );
 		expect( screen.queryByText( slow ) ).not.toBeInTheDocument();
+		expect( screen.getAllByRole( 'status' ).some( ( status ) => status.textContent === '' ) ).toBe(
+			true
+		);
 
 		await act( () => vi.advanceTimersByTimeAsync( 1_000 ) );
 		expect( await screen.findByText( slow ) ).toBeVisible();
+		expect( screen.getByText( slow ).closest( '[role="status"]' ) ).toHaveTextContent( slow );
 		emit( null );
 		await waitFor( () => expect( screen.queryByText( slow ) ).not.toBeInTheDocument() );
 	} );
@@ -250,7 +254,7 @@ describe( 'Restore from a response', () => {
 				'Saving the first checkpoint of this site. The first one takes a while; later ones only save what changed.'
 			)
 		).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Checkpoint settings' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Open checkpoint settings' } ) );
 		const panel = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
 		const toggle = await within( panel ).findByRole( 'switch', {
 			name: 'Save checkpoints automatically',

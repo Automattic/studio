@@ -14,27 +14,31 @@ export function SavingCheckpoint( { siteId, first }: { siteId: string; first: bo
 		const timer = setTimeout( () => setSlow( true ), SLOW_SAVE_MS );
 		return () => clearTimeout( timer );
 	}, [] );
-	if ( ! slow ) {
-		return null;
-	}
 	return (
-		<div className={ styles.checkpointStatus } role="status">
-			<span>
-				{ first
-					? __(
-							'Saving the first checkpoint of this site. The first one takes a while; later ones only save what changed.'
-					  )
-					: __(
-							'Saving a checkpoint of this site is taking a while. You can turn automatic checkpoints off for this site.'
-					  ) }
-			</span>
-			<Button
-				variant="inline-link"
-				size="inline"
-				onClick={ () => openSettings( 'site-checkpoints', siteId, 'site-checkpoints-enabled' ) }
-			>
-				{ __( 'Checkpoint settings' ) }
-			</Button>
+		<div
+			className={ slow ? styles.checkpointStatus : styles.checkpointStatusPending }
+			role="status"
+		>
+			{ slow ? (
+				<>
+					<span>
+						{ first
+							? __(
+									'Saving the first checkpoint of this site. The first one takes a while; later ones only save what changed.'
+							  )
+							: __(
+									'Saving a checkpoint of this site is taking a while. You can turn automatic checkpoints off for this site.'
+							  ) }
+					</span>
+					<Button
+						variant="inline-accent"
+						size="inline"
+						onClick={ () => openSettings( 'site-checkpoints', siteId, 'site-checkpoints-enabled' ) }
+					>
+						{ __( 'Open checkpoint settings' ) }
+					</Button>
+				</>
+			) : null }
 		</div>
 	);
 }

@@ -32,11 +32,7 @@ export function AutomaticCheckpointsRow() {
 			description={ __(
 				'Saves a checkpoint before chat messages, pulls, and imports. Applies to all sites.'
 			) }
-			error={
-				save.isError
-					? __( 'An error occurred while saving settings. Please try again.' )
-					: undefined
-			}
+			error={ save.isError ? __( 'Couldn’t save setting' ) : undefined }
 		>
 			<SettingsToggle
 				label={ label }
@@ -71,11 +67,7 @@ export function SiteAutomaticCheckpointsRow( { site }: { site: SiteDetails } ) {
 					? __( 'Saves this site before chat messages, pulls, and imports.' )
 					: __( 'Turned off for all sites in app settings.' )
 			}
-			error={
-				save.isError
-					? __( 'An error occurred while saving settings. Please try again.' )
-					: undefined
-			}
+			error={ save.isError ? __( 'Couldn’t save setting' ) : undefined }
 		>
 			<SettingsToggle
 				label={ label }

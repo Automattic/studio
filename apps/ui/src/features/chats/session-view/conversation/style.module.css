@@ -84,10 +84,20 @@ time.divider:first-child {
 	margin-block-start: 0;
 }
 
+.checkpointStatusPending {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset( 50% );
+	white-space: nowrap;
+}
+
 .checkpointStatus {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px 12px;
+	gap: var( --space-1 ) var( --space-3 );
 	align-items: baseline;
 	padding-inline: var( --space-message-inline );
 	color: var( --muted-foreground );

@@ -250,18 +250,16 @@ export function ModelPicker( {
 						<ModelProviderIcon provider={ item.provider } method={ item.method } />
 						<span className={ styles.modelLabel }>{ item.label }</span>
 						{ item.locked && (
-							<TriangleAlertIcon data-icon="inline-end" className={ styles.lockedIcon } />
+							<>
+								<span className={ styles.lockedReason }>{ __( 'Needs credits' ) }</span>
+								<TriangleAlertIcon data-icon="inline-end" className={ styles.lockedIcon } />
+							</>
 						) }
 					</Menu.RadioItem>
 				);
 				// A locked model can't be used, so its row explains why in place of the pin.
 				if ( item.locked ) {
-					return (
-						<Tooltip key={ item.key }>
-							<TooltipTrigger render={ row } />
-							<TooltipContent side="inline-end">{ __( 'Needs credits' ) }</TooltipContent>
-						</Tooltip>
-					);
+					return row;
 				}
 				const action = row;
 				if ( ! preferences?.pinnedModels ) return action;

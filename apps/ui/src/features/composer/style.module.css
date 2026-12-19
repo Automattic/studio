@@ -246,9 +246,17 @@
 	min-width: min( 12.5rem, var( --available-width ) );
 }
 
+.modelMenu:has( [data-locked] ) {
+	min-width: min( 16rem, var( --available-width ) );
+}
+
 .searchableModelMenu {
 	inline-size: min( 12.5rem, var( --available-width ) );
 	min-inline-size: 0;
+}
+
+.searchableModelMenu:has( [data-locked] ) {
+	inline-size: min( 16rem, var( --available-width ) );
 }
 
 .modelResults {
@@ -271,8 +279,16 @@
 	color: var( --muted-foreground );
 }
 
-.lockedIcon {
+.lockedReason {
 	margin-inline-start: auto;
+	flex-shrink: 0;
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	white-space: nowrap;
+}
+
+.lockedIcon {
+	flex-shrink: 0;
 	color: var( --destructive );
 }
 

@@ -78,9 +78,10 @@ describe( 'Conversation usage and model picker', () => {
 			if ( provider === 'wpcom' ) {
 				expect( await screen.findByRole( 'menuitemradio', { name: /Fast/ } ) ).toBeChecked();
 				for ( const name of [ /^Balanced/, /^Strong/ ] ) {
-					expect( screen.getByRole( 'menuitemradio', { name } ) ).toHaveAccessibleDescription(
-						'Needs credits'
-					);
+					const row = screen.getByRole( 'menuitemradio', { name } );
+					expect( row ).toHaveAccessibleDescription( 'Needs credits' );
+					expect( row ).toHaveTextContent( 'Needs credits' );
+					expect( row ).toBeVisible();
 				}
 			}
 			expect( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) ).toBeVisible();

@@ -47,6 +47,10 @@ const DATABASE_COMPANIONS = [ '-wal', '-shm', '-journal' ].map(
 // pages would spill every chunk into partly used overflow pages.
 const CHUNK_SIZE = 16 * 1024 - 64;
 const STORAGE_CAP = 5 * 1024 ** 3;
+// A file changed this close to a save, by its timestamps, could change again within the same
+// timestamp (FAT keeps them to 2 s, Linux to a clock tick), so its fingerprint isn't kept and the
+// next save reads it again.
+const SETTLED_AFTER_NS = BigInt( 2e9 );
 // Automatic checkpoints are deleted this long after they were saved or last served a save.
 const RETENTION_DAYS = 30;
 // How long a save, a delete or a restore waits for another one on the same site.
@@ -71,6 +75,9 @@ const SCHEMA = `
 		mode INTEGER NOT NULL,
 		target TEXT,
 		hash BLOB,
+		-- The file's ino, size, mtime and ctime when it last had this content, so a save that finds
+		-- them unchanged doesn't read it. Null when it wasn't settled.
+		fingerprint TEXT,
 		held_from INTEGER NOT NULL,
 		held_until INTEGER
 	);
@@ -99,6 +106,9 @@ interface Entry {
 	target?: string;
 	// Where a file's content is read from: the file, or the database's copy.
 	source?: string;
+	// The file's fingerprint, but the database's, which a save always reads from its copy.
+	fingerprint?: string;
+	settled?: boolean;
 }
 
 interface Version {
@@ -108,6 +118,7 @@ interface Version {
 	mode: number;
 	target: string | null;
 	hash: Uint8Array | null;
+	fingerprint: string | null;
 	held_until: number | null;
 }
 
@@ -133,11 +144,27 @@ async function openStore( siteId: string ): Promise< DatabaseSync > {
 	try {
 		db.exec( SCHEMA );
 		db.exec( 'PRAGMA foreign_keys = ON' );
+		await addFingerprintColumn( db );
 	} catch ( error ) {
 		db.close();
 		throw error;
 	}
 	return db;
+}
+
+// Stores saved before fingerprints have versions without them, which a save reads in full.
+async function addFingerprintColumn( db: DatabaseSync ): Promise< void > {
+	const hasColumn = () =>
+		db
+			.prepare( 'SELECT 1 FROM pragma_table_info( ? ) WHERE name = ?' )
+			.get( 'versions', 'fingerprint' ) !== undefined;
+	if ( ! hasColumn() ) {
+		await inTransaction( db, () => {
+			if ( ! hasColumn() ) {
+				db.exec( 'ALTER TABLE versions ADD COLUMN fingerprint TEXT' );
+			}
+		} );
+	}
 }
 
 /** Runs `fn` with the site's store, or returns `empty` without creating one when it has none. */
@@ -195,12 +222,13 @@ export async function hasAutomaticCheckpoints( site: ConfigSite ): Promise< bool
 }
 
 function listFolder( root: string, databaseCopy: string | undefined ): Entry[] {
+	const settledBefore = BigInt( Date.now() ) * BigInt( 1e6 ) - SETTLED_AFTER_NS;
 	const entries: Entry[] = [];
 	const visit = ( folder: string ) => {
 		for ( const name of fs.readdirSync( path.join( root, folder ) ) ) {
 			const relativePath = folder ? `${ folder }/${ name }` : name;
 			const absolutePath = path.join( root, relativePath );
-			const stat = fs.lstatSync( absolutePath );
+			const stat = fs.lstatSync( absolutePath, { bigint: true } );
 			if ( stat.isSymbolicLink() ) {
 				entries.push( {
 					path: relativePath,
@@ -209,14 +237,19 @@ function listFolder( root: string, databaseCopy: string | undefined ): Entry[] {
 					target: fs.readlinkSync( absolutePath ),
 				} );
 			} else if ( stat.isDirectory() ) {
-				entries.push( { path: relativePath, kind: 'folder', mode: stat.mode & 0o7777 } );
+				entries.push( { path: relativePath, kind: 'folder', mode: Number( stat.mode ) & 0o7777 } );
 				visit( relativePath );
 			} else if ( stat.isFile() && ! DATABASE_COMPANIONS.includes( relativePath ) ) {
+				const isDatabase = relativePath === DATABASE_PATH;
 				entries.push( {
 					path: relativePath,
 					kind: 'file',
-					mode: stat.mode & 0o7777,
-					source: relativePath === DATABASE_PATH ? databaseCopy : absolutePath,
+					mode: Number( stat.mode ) & 0o7777,
+					source: isDatabase ? databaseCopy : absolutePath,
+					...( ! isDatabase && {
+						fingerprint: `${ stat.ino }:${ stat.size }:${ stat.mtimeNs }:${ stat.ctimeNs }`,
+						settled: stat.mtimeNs < settledBefore && stat.ctimeNs < settledBefore,
+					} ),
 				} );
 			}
 		}
@@ -253,7 +286,7 @@ function isSameVersion( entry: Entry, hash: Buffer | null, version: Version ): b
 function versionsHeldBy( db: DatabaseSync, seq: number ): Map< string, Version > {
 	const rows = db
 		.prepare(
-			`SELECT id, path, kind, mode, target, hash, held_until FROM versions
+			`SELECT id, path, kind, mode, target, hash, fingerprint, held_until FROM versions
 			WHERE held_from <= ? AND ( held_until IS NULL OR held_until > ? )`
 		)
 		.all( seq, seq ) as unknown as Version[];
@@ -288,7 +321,8 @@ async function copyDatabase( sitePath: string, destination: string ): Promise< b
 
 interface FileContent {
 	hash: Buffer;
-	chunkIds: number[];
+	// Unset for a file whose fingerprint matched, which wasn't read.
+	chunkIds?: number[];
 }
 
 /**
@@ -338,12 +372,35 @@ async function addCheckpoint(
 	try {
 		const hasDatabase = await copyDatabase( site.path, databaseCopy );
 		const entries = listFolder( site.path, hasDatabase ? databaseCopy : undefined );
-		const storeChunks = chunkStore( db );
-		const contents = entries.map( ( entry ) =>
-			entry.kind === 'file' ? storeChunks( entry ) : null
-		);
 		const previous = latestSeq( db );
-		const held = previous === undefined ? new Map() : versionsHeldBy( db, previous );
+		const held: Map< string, Version > =
+			previous === undefined ? new Map() : versionsHeldBy( db, previous );
+		const storeChunks = chunkStore( db );
+		const keepFingerprint = db.prepare( 'UPDATE versions SET fingerprint = ? WHERE id = ?' );
+		const contents = entries.map( ( entry ): FileContent | null => {
+			if ( entry.kind !== 'file' ) {
+				return null;
+			}
+			const version = held.get( entry.path );
+			if (
+				entry.fingerprint !== undefined &&
+				version?.fingerprint === entry.fingerprint &&
+				version.kind === 'file' &&
+				version.mode === entry.mode
+			) {
+				return { hash: Buffer.from( version.hash! ) };
+			}
+			const content = storeChunks( entry );
+			if (
+				entry.settled &&
+				version &&
+				version.fingerprint !== entry.fingerprint &&
+				isSameVersion( entry, content.hash, version )
+			) {
+				keepFingerprint.run( entry.fingerprint!, version.id );
+			}
+			return content;
+		} );
 
 		const unchanged =
 			origin.kind !== 'manual' &&
@@ -376,8 +433,8 @@ async function addCheckpoint(
 		const endVersion = db.prepare( 'UPDATE versions SET held_until = ? WHERE id = ?' );
 		const keepVersion = db.prepare( 'UPDATE versions SET held_until = NULL WHERE id = ?' );
 		const insertVersion = db.prepare(
-			`INSERT INTO versions ( path, kind, mode, target, hash, held_from )
-			VALUES ( ?, ?, ?, ?, ?, ? ) RETURNING id`
+			`INSERT INTO versions ( path, kind, mode, target, hash, fingerprint, held_from )
+			VALUES ( ?, ?, ?, ?, ?, ?, ? ) RETURNING id`
 		);
 		const insertVersionChunk = db.prepare(
 			'INSERT INTO version_chunks ( version_id, position, chunk_id ) VALUES ( ?, ?, ? )'
@@ -403,9 +460,10 @@ async function addCheckpoint(
 				entry.mode,
 				entry.target ?? null,
 				hash,
+				entry.settled ? entry.fingerprint! : null,
 				seq
 			) as { id: number };
-			for ( const [ position, chunkId ] of content?.chunkIds.entries() ?? [] ) {
+			for ( const [ position, chunkId ] of content?.chunkIds?.entries() ?? [] ) {
 				insertVersionChunk.run( id, position, chunkId );
 			}
 		}

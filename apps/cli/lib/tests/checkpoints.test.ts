@@ -81,6 +81,7 @@ describe( 'checkpoint store', () => {
 
 	afterEach( () => {
 		vi.unstubAllEnvs();
+		vi.restoreAllMocks();
 		vi.useRealTimers();
 		fs.rmSync( root, { recursive: true, force: true } );
 	} );
@@ -187,6 +188,75 @@ describe( 'checkpoint store', () => {
 		await saveCheckpoint( site, { kind: 'manual' } );
 		expect( storeSize() - before ).toBeLessThan( 300 * 1024 );
 	}, 30_000 );
+
+	describe( 'reading only changed files', () => {
+		// The site files a save opens to read, relative to the site.
+		const filesRead = ( opened: { mock: { calls: unknown[][] } } ) =>
+			opened.mock.calls
+				.map( ( [ file ] ) => path.relative( site.path, String( file ) ) )
+				.filter( ( file ) => ! file.startsWith( '..' ) )
+				.sort();
+		// Files saved a few seconds after their last change keep their fingerprints.
+		const settle = () => {
+			vi.useFakeTimers( { toFake: [ 'Date' ] } );
+			vi.setSystemTime( Date.now() + 10_000 );
+		};
+
+		it( 'reads only the files changed since the save that last read them', async () => {
+			write( 'wp-content/uploads/photo.jpg', randomBytes( MB ) );
+			settle();
+			const first = await saveCheckpoint( site, { kind: 'pull' } );
+			write( 'wp-content/themes/theme/style.css', 'body { color: red; }' );
+			const changed = state();
+			const opened = vi.spyOn( fs, 'openSync' );
+
+			const second = await saveCheckpoint( site, { kind: 'pull' } );
+
+			expect( filesRead( opened ) ).toEqual( [ 'wp-content/themes/theme/style.css' ] );
+			await restoreCheckpoint( site, first.id );
+			await restoreCheckpoint( site, second.id );
+			expect( state() ).toEqual( changed );
+		} );
+
+		it( 'reads a file again while its timestamps are too recent to tell a later change apart', async () => {
+			// A filesystem whose timestamps haven't moved since the first write, as FAT's within 2 s.
+			const stamp = BigInt( Date.now() ) * BigInt( 1e6 );
+			const lstat = fs.lstatSync;
+			vi.spyOn( fs, 'lstatSync' ).mockImplementation( ( ( file: string, options: never ) => {
+				const stat = lstat( file, options ) as fs.BigIntStats | fs.Stats | undefined;
+				if ( stat && 'mtimeNs' in stat ) {
+					stat.mtimeNs = stamp;
+					stat.ctimeNs = stamp;
+				}
+				return stat;
+			} ) as typeof fs.lstatSync );
+			const first = await saveCheckpoint( site, { kind: 'pull' } );
+
+			write( 'wp-config.php', '<?PHP' );
+
+			expect( ( await saveCheckpoint( site, { kind: 'pull' } ) ).id ).not.toBe( first.id );
+		} );
+
+		it( 'reads every file of a store saved before fingerprints once', async () => {
+			settle();
+			await saveCheckpoint( site, { kind: 'pull' } );
+			const store = new DatabaseSync(
+				path.join( root, 'config', 'checkpoints', site.id, 'checkpoints.sqlite' )
+			);
+			store.exec( 'ALTER TABLE versions DROP COLUMN fingerprint' );
+			store.close();
+			const opened = vi.spyOn( fs, 'openSync' );
+
+			await saveCheckpoint( site, { kind: 'pull' } );
+			expect( filesRead( opened ) ).toEqual( [
+				'wp-config.php',
+				'wp-content/themes/theme/style.css',
+			] );
+			opened.mockClear();
+			await saveCheckpoint( site, { kind: 'pull' } );
+			expect( filesRead( opened ) ).toEqual( [] );
+		} );
+	} );
 
 	it.each( [ 'oldest', 'middle', 'latest' ] as const )(
 		'deleting the %s checkpoint drops the data only it holds and leaves every other one restoring exactly',

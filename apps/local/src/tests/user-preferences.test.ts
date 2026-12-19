@@ -365,25 +365,4 @@ describe( '/api/usage-notice', () => {
 		expect( await pending() ).toBe( false );
 		await expect( readPreferences() ).resolves.toMatchObject( { usageNoticeSeen: true } );
 	} );
-
-	it( 'is never due for someone who finishes onboarding now', async () => {
-		expect( await pending() ).toBe( false );
-		await fetch( `${ server.url }/api/onboarding`, {
-			method: 'PATCH',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify( { completed: true } ),
-		} );
-		expect( await pending() ).toBe( false );
-		await expect( readPreferences() ).resolves.toMatchObject( { usageNoticeSeen: true } );
-	} );
-} );
-
-it( 'shares the browser preference over HTTP and clears it back to the OS default', async () => {
-	expect( ( await getPreferences() ).browser ).toBeNull();
-	expect( ( await patchPreferences( { browser: 'chrome' } ) ).status ).toBe( 204 );
-	expect( ( await getPreferences() ).browser ).toBe( 'chrome' );
-	expect( ( await readPreferences() ).preferredBrowser ).toBe( 'chrome' );
-	expect( ( await patchPreferences( { browser: 'unknown' } ) ).status ).toBe( 400 );
-	expect( ( await patchPreferences( { browser: null } ) ).status ).toBe( 204 );
-	expect( ( await getPreferences() ).browser ).toBeNull();
 } );

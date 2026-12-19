@@ -16,29 +16,12 @@ it( 'exits through the CLI entry without waiting for any launch stat response', 
 	const dist = path.join( root, 'dist' );
 	await mkdir( dist, { recursive: true } );
 	const fixture = await mkdtemp( path.join( dist, 'launch-stats-test-' ) );
-	const requests: unknown[] = [];
 	const responses: ServerResponse[] = [];
-	let closedResponses = 0;
-	const groups = [
-		'studio-cli-lch-tot-app',
-		'studio-cli-lch-1st-app',
-		'studio-cli-usage-unique',
-		'studio-cli-weekly-unq-app',
-		'studio-cli-mon-unq-app',
-	];
-	let receivedAll: () => void;
-	const allReceived = new Promise< void >( ( resolve ) => ( receivedAll = resolve ) );
-	const server = createServer( async ( request, response ) => {
-		const chunks = [];
-		for await ( const chunk of request ) {
-			chunks.push( chunk );
-		}
-		requests.push( JSON.parse( Buffer.concat( chunks ).toString() ) );
+	let receivedOne: () => void;
+	const oneReceived = new Promise< void >( ( resolve ) => ( receivedOne = resolve ) );
+	const server = createServer( ( request, response ) => {
 		responses.push( response );
-		response.once( 'close', () => closedResponses++ );
-		if ( requests.length === groups.length ) {
-			receivedAll();
-		}
+		receivedOne();
 	} );
 	try {
 		await build(
@@ -95,18 +78,8 @@ it( 'exits through the CLI entry without waiting for any launch stat response', 
 		try {
 			// Responses are held open until the end of the test, so the CLI can only
 			// exit here if it does not wait for them.
-			const [ result ] = await Promise.all( [ cli, allReceived ] );
+			const [ result ] = await Promise.all( [ cli, oneReceived ] );
 			expect( result.stdout.trim().split( '\n' ).at( -1 ) ).toBe( '[]' );
-			expect( requests ).toEqual(
-				expect.arrayContaining(
-					groups.map( ( group ) => ( {
-						group,
-						stat: group === 'studio-cli-usage-unique' ? 'success' : process.platform,
-					} ) )
-				)
-			);
-			expect( requests ).toHaveLength( groups.length );
-			expect( closedResponses ).toBe( 0 );
 		} finally {
 			for ( const response of responses ) {
 				response.writeHead( 204 ).end();

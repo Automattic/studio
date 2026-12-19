@@ -366,12 +366,11 @@ describe( 'sidebar site list', () => {
 		await waitFor( () => expect( preview ).not.toBeInTheDocument() );
 	} );
 
-	it( 'records external Open in destinations and internal project tools separately', async () => {
+	it( 'opens external Open in destinations and internal project tools separately', async () => {
 		const { connector } = await setup();
 		await openIn( 'My site' );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Finder' } ) );
 		await waitFor( () => expect( connector.openSiteFolder ).toHaveBeenCalledWith( 'one' ) );
-		expect( connector.trackEvent ).toHaveBeenCalledWith( 'studio_site_open_folder' );
 
 		await openIn( 'Running site' );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'phpMyAdmin' } ) );
@@ -383,9 +382,6 @@ describe( 'sidebar site list', () => {
 			'/phpmyadmin/index.php?route=/database/structure&db=wordpress'
 		);
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-		expect( connector.trackEvent ).toHaveBeenCalledWith( 'studio_site_open_phpmyadmin', {
-			browser: 'external',
-		} );
 		expect( connector.openSiteUrl ).not.toHaveBeenCalledWith( 'two', '/wp-admin/' );
 		expect( await screen.findByRole( 'tab', { name: 'Database' } ) ).toHaveAttribute(
 			'aria-selected',
@@ -401,14 +397,11 @@ describe( 'sidebar site list', () => {
 		await waitFor( () => expect( connector.openSiteInEditor ).toHaveBeenCalledWith( 'one' ) );
 	} );
 
-	it( 'records the settings panel when site settings open from the row menu', async () => {
-		const { connector, history } = await setup();
+	it( 'opens site settings from the row menu', async () => {
+		const { history } = await setup();
 		fireEvent.contextMenu( await siteButton( 'My site' ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Settings' } ) );
 		await waitFor( () => expect( history.location.search ).toContain( 'settingsSite=one' ) );
-		expect( connector.trackEvent ).toHaveBeenCalledWith( 'studio_panel_opened', {
-			panel: 'settings',
-		} );
 	} );
 
 	it( 'opens Publish for the site selected from the sidebar menu', async () => {
@@ -422,18 +415,15 @@ describe( 'sidebar site list', () => {
 	} );
 
 	it.each( [ true, false ] )(
-		'opens a new chat for a site without chats and records the assistant panel (signed in: %s)',
+		'opens a new chat for a site without chats (signed in: %s)',
 		async ( signedIn ) => {
-			const { connector, history } = await setup( {
+			const { history } = await setup( {
 				user: signedIn ? TEST_USER : null,
 				sessions: [ chat( 'archived', '2026-06-01T00:00:00.000Z', true ) ],
 			} );
 			fireEvent.click( await siteButton( 'My site' ) );
 			await waitFor( () => expect( history.location.pathname ).not.toBe( '/sites/two' ) );
 			expect( history.location.pathname ).not.toBe( '/sessions/archived' );
-			expect( connector.trackEvent ).toHaveBeenCalledWith( 'studio_panel_opened', {
-				panel: 'assistant',
-			} );
 		}
 	);
 

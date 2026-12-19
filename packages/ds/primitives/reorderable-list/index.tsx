@@ -127,6 +127,38 @@ function prefersReducedMotion() {
 	return window.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches ?? false;
 }
 
+const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+const OVERLAY_SELECTOR =
+	'[role="menu"], [role="menuitem"], [role="dialog"], [role="alertdialog"], [role="listbox"]';
+const ROW_CONTROL_SELECTOR = 'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
+
+function canReorderWholeRow(
+	event: KeyboardEvent< HTMLUListElement >,
+	target: Element,
+	row: Element,
+	excludeSelector?: string
+) {
+	if (
+		event.defaultPrevented ||
+		event.shiftKey ||
+		event.metaKey ||
+		event.ctrlKey ||
+		event.altKey ||
+		! event.currentTarget.contains( target ) ||
+		target.closest( EDITABLE_SELECTOR ) ||
+		target.closest( OVERLAY_SELECTOR ) ||
+		( excludeSelector && target.closest( excludeSelector ) )
+	) {
+		return false;
+	}
+	const control = target.closest( ROW_CONTROL_SELECTOR );
+	if ( ! control || ! row.contains( control ) ) {
+		return true;
+	}
+	const primary = row.querySelector( ROW_CONTROL_SELECTOR );
+	return ! primary || control === primary || primary.contains( control );
+}
+
 /** Props for the list item a row renders: its drag state, or the drag preview's placement. */
 export type ReorderableItemProps = {
 	className: string;
@@ -147,7 +179,7 @@ export type ReorderableListProps< T > = {
 	className?: string;
 	itemClassName?: string;
 	previewClassName?: string;
-	/** Pointer-downs inside a match of this selector never start a drag. */
+	/** Pointer-downs and keyboard reordering inside a match of this selector are ignored. */
 	excludeSelector?: string;
 	/** Restricts dragging and keyboard reordering to this handle. */
 	handleSelector?: string;
@@ -690,16 +722,19 @@ export function ReorderableList< T >( {
 		};
 	};
 	const handleKeyDown = ( event: KeyboardEvent< HTMLUListElement > ) => {
-		if (
-			disabled ||
-			activeDragRef.current ||
-			! dragHandle ||
-			! ( event.target as Element ).closest( dragHandle ) ||
-			! [ 'ArrowUp', 'ArrowDown' ].includes( event.key )
-		)
+		if ( disabled || activeDragRef.current || ! [ 'ArrowUp', 'ArrowDown' ].includes( event.key ) ) {
 			return;
-		const row = ( event.target as Element ).closest( '[data-reorder-id]' );
-		if ( row?.parentElement !== event.currentTarget ) return;
+		}
+		const focused = event.target;
+		if ( ! ( focused instanceof Element ) ) return;
+		if ( dragHandle ) {
+			if ( ! focused.closest( dragHandle ) ) return;
+		}
+		const row = focused.closest( '[data-reorder-id]' );
+		if ( ! row || row.parentElement !== event.currentTarget ) return;
+		if ( ! dragHandle && ! canReorderWholeRow( event, focused, row, excludeSelector ) ) {
+			return;
+		}
 		event.preventDefault();
 		event.stopPropagation();
 		const id = row.getAttribute( 'data-reorder-id' )!;

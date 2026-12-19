@@ -261,14 +261,14 @@ export function knownErrorDescription( error: unknown ): string | undefined {
 		/\bdisk (?:is )?full\b/i.test( haystack ) ||
 		/no space left/i.test( haystack )
 	) {
-		return __( 'Disk is full. Free up space and try again.' );
+		return __( 'Not enough disk space' );
 	}
 	if (
 		/\bEACCES\b/i.test( haystack ) ||
 		/\bEPERM\b/i.test( haystack ) ||
 		/permission denied/i.test( haystack )
 	) {
-		return __( 'Permission denied. Check folder access and try again.' );
+		return __( 'No folder access' );
 	}
 	if (
 		/\bENOTFOUND\b/i.test( haystack ) ||
@@ -278,7 +278,7 @@ export function knownErrorDescription( error: unknown ): string | undefined {
 			haystack
 		)
 	) {
-		return __( 'Couldn’t connect. Check your connection and try again.' );
+		return __( 'No internet connection' );
 	}
 	return undefined;
 }

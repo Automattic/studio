@@ -116,8 +116,7 @@ function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 	const errorId = useId();
 	const input = useRef< HTMLInputElement >( null );
 	const revision = useRef( 0 );
-	const failure = __( 'Couldn’t rename the site. Try again.' );
-	const failureTitle = __( 'Couldn’t rename the site' );
+	const failure = __( 'Couldn’t rename site' );
 	const dismiss = () => {
 		revision.current++;
 		onClose();
@@ -142,7 +141,7 @@ function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 			if ( stillOpen() ) setError( friendlyErrorMessage( cause, failure ) );
 			else {
 				const description = knownErrorDescription( cause );
-				toast.error( failureTitle, description ? { description } : undefined );
+				toast.error( failure, description ? { description } : undefined );
 			}
 		} finally {
 			setSaving( false );

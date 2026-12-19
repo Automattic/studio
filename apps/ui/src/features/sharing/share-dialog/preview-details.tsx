@@ -41,13 +41,11 @@ export function RenamePreview( { snapshot, onDone }: { snapshot: Snapshot; onDon
 				},
 				( cause ) => {
 					if ( form.current ) {
-						setError(
-							friendlyErrorMessage( cause, __( 'Couldn’t rename the preview. Try again.' ) )
-						);
+						setError( friendlyErrorMessage( cause, __( 'Couldn’t rename preview' ) ) );
 					} else {
 						const description = knownErrorDescription( cause );
 						toast.error(
-							__( 'Couldn’t rename the preview' ),
+							__( 'Couldn’t rename preview' ),
 							description ? { description } : undefined
 						);
 					}

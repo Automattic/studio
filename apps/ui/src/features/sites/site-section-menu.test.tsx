@@ -35,7 +35,7 @@ it( 'keeps a failed section rename editable without a toast while the dialog is 
 	fireEvent.change( input, { target: { value: 'Customers' } } );
 	await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
 	const alert = await screen.findByRole( 'alert' );
-	expect( alert ).toHaveTextContent( 'Disk is full. Free up space and try again.' );
+	expect( alert ).toHaveTextContent( 'Not enough disk space' );
 	expect( input ).toHaveValue( 'Customers' );
 	expect( input ).toHaveAttribute( 'aria-invalid', 'true' );
 	expect( input ).toHaveAttribute( 'aria-describedby', alert.id );
@@ -65,8 +65,8 @@ it( 'toasts a section rename failure after the dialog is dismissed', async () =>
 	await waitFor( () =>
 		expect( getVisibleToasts() ).toMatchObject( [
 			{
-				title: 'Couldn’t rename the section',
-				description: 'Disk is full. Free up space and try again.',
+				title: 'Couldn’t rename section',
+				description: 'Not enough disk space',
 			},
 		] )
 	);
@@ -77,9 +77,7 @@ it( 'shows a short fallback when a section rename fails for an unknown reason', 
 	connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Rename failed' ) );
 	fireEvent.change( input, { target: { value: 'Customers' } } );
 	await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
-	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
-		'Couldn’t rename the section. Try again.'
-	);
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Couldn’t rename section' );
 	expect( screen.queryByText( 'Rename failed' ) ).not.toBeInTheDocument();
 } );
 
@@ -96,9 +94,7 @@ it( 'shows a short fallback when creating a section fails for an unknown reason'
 	connector.setUserPreferences.mockRejectedValueOnce( new Error( 'Create failed' ) );
 	fireEvent.change( input, { target: { value: 'Clients' } } );
 	await user.click( screen.getByRole( 'button', { name: 'Create section' } ) );
-	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
-		'Couldn’t create the section. Try again.'
-	);
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Couldn’t create section' );
 	expect( screen.queryByText( 'Create failed' ) ).not.toBeInTheDocument();
 } );
 

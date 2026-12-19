@@ -118,11 +118,8 @@ export function SectionDialog( {
 	const duplicate = hasSidebarSectionName( sections, trimmedName, editor.section?.id );
 	const error = duplicate ? __( 'A section with this name already exists.' ) : saveError;
 	const failure = editor.section
-		? __( 'Couldn’t rename the section. Try again.' )
-		: __( 'Couldn’t create the section. Try again.' );
-	const failureTitle = editor.section
-		? __( 'Couldn’t rename the section' )
-		: __( 'Couldn’t create the section' );
+		? __( 'Couldn’t rename section' )
+		: __( 'Couldn’t create section' );
 	const dismiss = () => {
 		revision.current++;
 		onClose();
@@ -142,7 +139,7 @@ export function SectionDialog( {
 			if ( stillOpen() ) setSaveError( friendlyErrorMessage( cause, failure ) );
 			else {
 				const description = knownErrorDescription( cause );
-				toast.error( failureTitle, description ? { description } : undefined );
+				toast.error( failure, description ? { description } : undefined );
 			}
 		} finally {
 			setSaving( false );

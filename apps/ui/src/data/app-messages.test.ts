@@ -295,35 +295,32 @@ describe( 'friendlyErrorMessage', () => {
 		expect(
 			friendlyErrorMessage(
 				Object.assign( new Error( 'ENOSPC: no space left on device' ), { code: 'ENOSPC' } ),
-				'Couldn’t rename the site. Try again.'
+				'Couldn’t rename site'
 			)
-		).toBe( 'Disk is full. Free up space and try again.' );
+		).toBe( 'Not enough disk space' );
 		expect( friendlyErrorMessage( new Error( 'Disk is full.' ), 'fallback' ) ).toBe(
-			'Disk is full. Free up space and try again.'
+			'Not enough disk space'
 		);
 		expect(
 			friendlyErrorMessage(
 				Object.assign( new Error( 'EACCES: permission denied' ), { code: 'EACCES' } ),
 				'fallback'
 			)
-		).toBe( 'Permission denied. Check folder access and try again.' );
+		).toBe( 'No folder access' );
 		expect( friendlyErrorMessage( new Error( 'Failed to fetch' ), 'fallback' ) ).toBe(
-			'Couldn’t connect. Check your connection and try again.'
+			'No internet connection'
 		);
 	} );
 
 	it( 'returns the fallback for unknown errors instead of the raw message', () => {
-		expect(
-			friendlyErrorMessage(
-				new Error( 'Rename failed' ),
-				'Couldn’t rename the preview. Try again.'
-			)
-		).toBe( 'Couldn’t rename the preview. Try again.' );
+		expect( friendlyErrorMessage( new Error( 'Rename failed' ), 'Couldn’t rename preview' ) ).toBe(
+			'Couldn’t rename preview'
+		);
 		expect( knownErrorDescription( new Error( 'Rename failed' ) ) ).toBeUndefined();
 		expect( knownErrorDescription( new Error( 'Invalid name for this network' ) ) ).toBeUndefined();
 		expect(
 			knownErrorDescription( new Error( 'NetworkError when attempting to fetch resource.' ) )
-		).toBe( 'Couldn’t connect. Check your connection and try again.' );
+		).toBe( 'No internet connection' );
 	} );
 } );
 

@@ -198,7 +198,7 @@ it( 'keeps a failed inline rename editable without a toast while the form is ope
 	fireEvent.change( input, { target: { value: 'New name' } } );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 	const alert = await screen.findByRole( 'alert' );
-	expect( alert ).toHaveTextContent( 'Couldn’t rename the preview. Try again.' );
+	expect( alert ).toHaveTextContent( 'Couldn’t rename preview' );
 	expect( screen.queryByText( 'Rename failed' ) ).not.toBeInTheDocument();
 	expect( input ).toHaveValue( 'New name' );
 	expect( input ).toHaveAttribute( 'aria-invalid', 'true' );
@@ -224,7 +224,7 @@ it( 'reports a failed inline rename after Cancel', async () => {
 	await waitFor( () =>
 		expect( getVisibleToasts() ).toContainEqual(
 			expect.objectContaining( {
-				title: 'Couldn’t rename the preview',
+				title: 'Couldn’t rename preview',
 			} )
 		)
 	);
@@ -241,9 +241,7 @@ it( 'maps a known inline preview rename failure to recovery copy', async () => {
 	const input = await screen.findByRole( 'textbox', { name: 'Preview name' } );
 	fireEvent.change( input, { target: { value: 'New name' } } );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
-	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
-		'Disk is full. Free up space and try again.'
-	);
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Not enough disk space' );
 } );
 
 it( 'keeps deletion pending for the same preview after reopening', async () => {

@@ -176,8 +176,37 @@ test.describe( 'Sites', () => {
 		await page.keyboard.press( 'Escape' );
 		await expect( find ).toBeHidden();
 
-		await page.locator( 'webview' ).click();
-		await page.keyboard.press( findShortcut );
+		const openFindInGuest = async () => {
+			await page.locator( 'webview' ).click();
+			const guestId = await page
+				.locator( 'webview' )
+				.evaluate( ( element ) =>
+					( element as HTMLElement & { getWebContentsId: () => number } ).getWebContentsId()
+				);
+			await session.electronApp.evaluate(
+				( { webContents }, { id, modifier } ) => {
+					webContents.fromId( id )?.sendInputEvent( {
+						type: 'keyDown',
+						keyCode: 'F',
+						modifiers: [ modifier ],
+					} );
+				},
+				{
+					id: guestId,
+					modifier: process.platform === 'darwin' ? 'meta' : 'control',
+				}
+			);
+		};
+		await openFindInGuest();
+		await expect( find ).toBeVisible();
+		await page.keyboard.press( 'Escape' );
+		await expect( find ).toBeHidden();
+
+		const siteUrl = await session.getSiteUrl( siteName );
+		await page.getByRole( 'textbox', { name: 'Address' } ).fill( `${ siteUrl }/wp-admin/` );
+		await page.getByRole( 'textbox', { name: 'Address' } ).press( 'Enter' );
+		await expect.poll( () => session.previewText() ).toContain( 'Dashboard' );
+		await openFindInGuest();
 		await expect( find ).toBeVisible();
 		await page.keyboard.press( 'Escape' );
 		await expect( find ).toBeHidden();

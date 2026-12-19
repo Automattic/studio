@@ -1,4 +1,4 @@
-import { useIsSiteBusy, useSiteOperation } from '@/data/queries/use-sites';
+import { isSiteIncomplete, useIsSiteBusy, useSiteOperation } from '@/data/queries/use-sites';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import type { SiteDetails } from '@/data/core';
 
@@ -11,6 +11,8 @@ export function useSiteLifecycleState(
 	const activity = useSiteSyncActivity( site.id );
 	const isSyncPending = activity?.kind === 'pending' && activity.direction !== 'preview';
 	const operation = useSiteOperation( site );
+	const exportingPreview =
+		operation === 'export' && activity?.kind === 'pending' && activity.direction === 'preview';
 	const starting = operation === 'start' || ( isStarting && ! operation );
 	const stoppingStart = starting && ( isStopping || site.operation?.cancelRequested === true );
 	const canStopStart =
@@ -19,7 +21,10 @@ export function useSiteLifecycleState(
 		! isSyncPending &&
 		( isStarting || site.operation?.cancelRequested === false );
 	const visuallyStopped = ( ! stoppingStart && isStopping ) || operation === 'stop';
+	// A running site can still be stopped; a stopped one can't start until a pull finishes it.
+	const startBlocked = isSiteIncomplete( site ) && ! site.running && ! starting;
 	return {
+		startBlocked,
 		activity,
 		isSyncPending,
 		operation,
@@ -27,8 +32,8 @@ export function useSiteLifecycleState(
 		stoppingStart,
 		canStopStart,
 		visuallyStopped,
-		visualBusy: isSyncPending || ( siteBusy && ! visuallyStopped ),
+		visualBusy: isSyncPending || ( siteBusy && ! visuallyStopped && ! exportingPreview ),
 		visualRunning: !! site.running && ! visuallyStopped,
-		disabled: ( siteBusy || isSyncPending ) && ! canStopStart,
+		disabled: ( ( siteBusy || isSyncPending ) && ! canStopStart ) || startBlocked,
 	};
 }

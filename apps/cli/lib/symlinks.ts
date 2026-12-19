@@ -35,8 +35,10 @@ export function isIgnoredScanPath( entryPath: string ): boolean {
 	);
 }
 
+type ClosableWatcher = Pick< FSWatcher, 'close' >;
+
 export class SymlinkWatcher extends EventEmitter< SymlinkWatcherEvents > {
-	private watcher: FSWatcher | null = null;
+	private watcher: ClosableWatcher | null = null;
 	private watchPath: string | null = null;
 	private depth: number = 2;
 	private restartTimestamps: number[] = [];
@@ -78,20 +80,6 @@ export class SymlinkWatcher extends EventEmitter< SymlinkWatcherEvents > {
 			return;
 		}
 
-		const watcher = watchPaths( this.watchPath, {
-			// Deep watchers can easily lead to performance issues. That's why we default to a depth of 2.
-			depth: this.depth,
-			ignoreInitial: true,
-			followSymlinks: false,
-			// `persistent: true` is required so chokidar wires an 'error' listener on the
-			// underlying native FSWatcher (see chokidar handler.js setFsWatchListener)
-			persistent: true,
-			ignorePermissionErrors: true,
-			// Skip directories that produce noise and never host plugin/theme symlinks.
-			// chokidar v4+ no longer accepts globs by default — match against the path.
-			ignored: isIgnoredScanPath,
-		} );
-
 		const onMaybeSymlink = async ( entryPath: string ) => {
 			try {
 				const lst = await fs.promises.lstat( entryPath );
@@ -111,17 +99,78 @@ export class SymlinkWatcher extends EventEmitter< SymlinkWatcherEvents > {
 			this.emit( 'symlink', target, entryPath );
 		};
 
-		watcher.on( 'add', onMaybeSymlink );
-		watcher.on( 'addDir', onMaybeSymlink );
-		watcher.on( 'error', ( error ) => {
+		const onError = ( error: unknown ) => {
 			// Surface the error so the caller can log it, then try to recover. The
 			// most common trigger on Windows is a transient EPERM during heavy
 			// directory churn (e.g. blueprint apply extracting plugins/themes).
 			this.emit( 'error', error );
 			this.scheduleRestart();
+		};
+
+		this.watcher =
+			process.platform === 'win32'
+				? this.watchRecursively( this.watchPath, onMaybeSymlink, onError )
+				: this.watchWithChokidar( this.watchPath, onMaybeSymlink, onError );
+	}
+
+	// On Windows, a native watch on a folder that is then deleted spins a CPU core until it is
+	// closed, and chokidar keeps one per folder without closing it. Rebuilding a plugin deletes
+	// its folder, so Windows watches the whole tree with one native recursive watch instead.
+	private watchRecursively(
+		watchPath: string,
+		onMaybeSymlink: ( entryPath: string ) => Promise< void >,
+		onError: ( error: unknown ) => void
+	): ClosableWatcher {
+		let watcher: fs.FSWatcher;
+		try {
+			watcher = fs.watch( watchPath, { recursive: true }, ( eventType, filename ) => {
+				if ( eventType !== 'rename' || ! filename ) {
+					return;
+				}
+				const segments = filename.split( path.win32.sep );
+				if (
+					segments.length <= this.depth + 1 &&
+					! isIgnoredScanPath( segments.join( path.posix.sep ) )
+				) {
+					void onMaybeSymlink( path.join( watchPath, filename ) );
+				}
+			} );
+		} catch ( error ) {
+			// Like chokidar, a missing wp-content just reports nothing.
+			if ( ( error as NodeJS.ErrnoException ).code !== 'ENOENT' ) {
+				onError( error );
+			}
+			return { close: async () => {} };
+		}
+		watcher.on( 'error', onError );
+		return {
+			close: async () => watcher.close(),
+		};
+	}
+
+	private watchWithChokidar(
+		watchPath: string,
+		onMaybeSymlink: ( entryPath: string ) => Promise< void >,
+		onError: ( error: unknown ) => void
+	): ClosableWatcher {
+		const watcher = watchPaths( watchPath, {
+			// Deep watchers can easily lead to performance issues. That's why we default to a depth of 2.
+			depth: this.depth,
+			ignoreInitial: true,
+			followSymlinks: false,
+			// `persistent: true` is required so chokidar wires an 'error' listener on the
+			// underlying native FSWatcher (see chokidar handler.js setFsWatchListener)
+			persistent: true,
+			ignorePermissionErrors: true,
+			// Skip directories that produce noise and never host plugin/theme symlinks.
+			// chokidar v4+ no longer accepts globs by default — match against the path.
+			ignored: isIgnoredScanPath,
 		} );
 
-		this.watcher = watcher;
+		watcher.on( 'add', onMaybeSymlink );
+		watcher.on( 'addDir', onMaybeSymlink );
+		watcher.on( 'error', onError );
+		return watcher;
 	}
 
 	private scheduleRestart(): void {

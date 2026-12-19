@@ -9,6 +9,7 @@ The WordPress Studio CLI lets you:
 - Create, run, and manage local WordPress sites from the terminal.
 - Run WP-CLI commands.
 - Import and export site backups.
+- Save checkpoints of a site’s files and database, and restore them.
 - Pull from and push to WordPress.com sites.
 - Publish ephemeral preview sites to share (requires WordPress.com login).
 - Build WordPress sites in WordPress Studio Code with an interactive AI agent specialized in WordPress, backed by the full power of the WordPress Studio CLI.
@@ -28,6 +29,7 @@ The WordPress Studio CLI lets you:
 - [Usage](#usage)
 - [WordPress Studio Code](#wordpress-studio-code)
 - [Import and export](#import-and-export)
+- [Checkpoints](#checkpoints)
 - [Sync with WordPress.com and Pressable](#sync-with-wordpresscom-and-pressable)
 - [Preview sites](#preview-sites)
 
@@ -122,6 +124,16 @@ To host a site on a static host, export it as static HTML files with [Simply Sta
 ```bash
 studio export-static ~/Sites/my-site-static --path ~/Studio/my-site
 studio export-static ~/Sites/my-site-static --path ~/Studio/my-site --base-url https://example.com
+```
+
+## Checkpoints
+
+A checkpoint saves a site’s files and database together, outside the site’s folder. WordPress Studio saves one at the start of each WordPress Studio Code prompt and before `studio import` or `studio pull` changes the site, and you can save your own. Restoring one first saves the site as it is, so the restore can be undone. For more details, see the [documentation](https://wordpress.studio/docs/cli/#save-and-restore-checkpoints).
+
+```bash
+studio checkpoint create --name "Before redesign" --path ~/Studio/my-site
+studio checkpoint list --path ~/Studio/my-site
+studio checkpoint restore <id> --path ~/Studio/my-site
 ```
 
 ## Sync with WordPress.com and Pressable

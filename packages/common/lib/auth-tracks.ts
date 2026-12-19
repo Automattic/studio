@@ -45,6 +45,7 @@ export const authAnalyticsSchema = z.object( {
 	] ),
 	journey_id: z.string().uuid().optional(),
 	journey_started_at: z.number().int().nonnegative().max( Number.MAX_SAFE_INTEGER ).optional(),
+	account_choice: z.literal( 'browser' ).optional(),
 } );
 
 export type AuthAnalytics = z.infer< typeof authAnalyticsSchema >;
@@ -72,11 +73,12 @@ export function createAuthAttempt(
 }
 
 export function getAuthTracksProps( attempt?: AuthAttempt ): TracksProps {
-	// Publish offers signup and login from one action, so the account choice is unknown.
+	// A browser choice leaves the account type unknown.
 	return attempt
 		? {
 				source: attempt.source,
-				...( attempt.analytics?.placement === 'share'
+				...( attempt.analytics?.placement === 'share' ||
+				attempt.analytics?.account_choice === 'browser'
 					? {}
 					: { account_type: attempt.account_type } ),
 				auth_flow: attempt.auth_flow,
@@ -87,22 +89,19 @@ export function getAuthTracksProps( attempt?: AuthAttempt ): TracksProps {
 }
 
 // Callback state is opaque. Never attribute a return to the last tab somebody opened.
+// Attempts don't expire: a sign-in by email link can take far longer than any timeout we'd pick.
 export function createAuthAttemptStore() {
-	const pending = new Map< string, { attempt: AuthAttempt; startedAt: number } >();
-	const ttl = 15 * 60 * 1000;
+	const pending = new Map< string, AuthAttempt >();
 	return {
 		add( attempt: AuthAttempt ) {
-			for ( const [ id, context ] of pending ) {
-				if ( Date.now() - context.startedAt > ttl ) pending.delete( id );
-			}
 			if ( pending.size >= 100 ) pending.delete( pending.keys().next().value! );
-			pending.set( attempt.auth_attempt_id, { attempt, startedAt: Date.now() } );
+			pending.set( attempt.auth_attempt_id, attempt );
 		},
 		take( id?: string ): AuthAttempt | undefined {
 			if ( ! id ) return;
-			const context = pending.get( id );
+			const attempt = pending.get( id );
 			pending.delete( id );
-			return context && Date.now() - context.startedAt <= ttl ? context.attempt : undefined;
+			return attempt;
 		},
 		clear() {
 			pending.clear();

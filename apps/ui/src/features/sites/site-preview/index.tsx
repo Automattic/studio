@@ -1,10 +1,10 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
-import { TooltipAppearanceProvider, VisuallyHidden } from '@studio/ds';
+import { VisuallyHidden } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useConnector } from '@/data/core';
+import { getWpcomFrameUrl, getWpcomPageUrl } from '@/data/live-preview';
 import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
 import { useFrontendAdminBar } from '@/data/queries/use-frontend-admin-bar';
 import { useSiteDesign } from '@/data/queries/use-site-design';
@@ -18,6 +18,7 @@ import { useResponsivePreview, updateResponsivePreview } from '@/data/responsive
 import { useIsSiteRestarting } from '@/data/site-restarts';
 import {
 	AnnotationOverlay,
+	AnnotationTools,
 	discardAnnotations,
 	isBatchedAnnotation,
 	getSiteAnnotations,
@@ -28,11 +29,11 @@ import {
 	setAnnotating,
 	useSiteAnnotations,
 } from '@/features/annotations';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { DesignSystemView } from '@/features/sites/design-system-view';
 import { EmailView } from '@/features/sites/email-view';
 import { getSiteUrl } from '@/features/sites/get-site-url';
 import { PreviewParticles } from '@/features/sites/preview-particles';
-import { useSiteHeader } from '@/features/sites/site-header-actions';
 import { SiteToolLauncher, useSiteToolActions } from '@/features/sites/site-tools';
 import { SiteContextMenu } from '@/features/sites/stopped-site-preview';
 import {
@@ -42,10 +43,13 @@ import {
 	getRealmNavigationPath,
 	isWordPressAuthPath,
 } from './address-bar';
-import { EMPTY_BROWSER_STATE, type BrowserNavigationState } from './browser-state';
+import {
+	EMPTY_BROWSER_STATE,
+	getPreviewWebUrl,
+	resolvePreviewUrl,
+	type BrowserNavigationState,
+} from './browser-state';
 import { PreviewHeader } from './preview-header';
-import { AnnotateButton } from './preview-header/annotate-button';
-import { AnnotationTools } from './preview-header/annotation-tools';
 import {
 	FrameSurface,
 	isElectron,
@@ -55,11 +59,9 @@ import {
 } from './preview-surface';
 import {
 	getWebviewContentsId,
-	subscribePreviewOpenLink,
+	subscribePreviewAction,
 	type WebviewTag,
 } from './preview-surface/webview';
-import { getPreviewThemeStyle } from './preview-theme';
-import themeStyles from './preview-theme.module.css';
 import { getFitScale } from './responsive-preview/settings';
 import { ResponsiveToolbar } from './responsive-preview/toolbar';
 import styles from './style.module.css';
@@ -73,6 +75,7 @@ import { usePreviewCapture } from './use-preview-capture';
 import { usePreviewOpenTracks } from './use-preview-open-tracks';
 import { usePreviewScreenshot } from './use-preview-screenshot';
 import { useTabThumbnail } from './use-tab-thumbnail';
+import { useLivePreviewSignIn } from './use-live-preview-sign-in';
 import { usePreviewSurfaces } from './use-preview-surfaces';
 import type { SiteDetails } from '@/data/core';
 import type { InspectorEvent } from '@studio/agent/protocol/inspector/page-script';
@@ -81,9 +84,7 @@ interface SitePreviewProps {
 	site: SiteDetails;
 	// The connected remote to show instead, for a chat switched to Live.
 	liveUrl?: string;
-	// Path to display within the previewed site, controlled by the parent so
-	// it can be updated by chat artifact events even when the panel was
-	// previously collapsed.
+	// The preview location controlled by the parent, including the committed URL for Live pages.
 	path: string;
 	// Bumped by the parent to force a webview reload.
 	reloadNonce: number;
@@ -91,7 +92,7 @@ interface SitePreviewProps {
 	// or only `noteIds`, straight away.
 	onSendAnnotations?: ( siteId: string, noteIds?: string[] ) => void;
 	onStartAnnotating?: () => boolean;
-	onAttachScreenshot?: ( siteId: string, file: File ) => void;
+	onAttachPreviewImage?: ( siteId: string, file: File | string ) => void;
 	// Called when the user navigates within the preview (link clicks,
 	// back/forward) so the parent can keep its `path` in sync without
 	// forcing a reload.
@@ -113,7 +114,7 @@ function SitePreviewContent( {
 	reloadNonce,
 	onSendAnnotations,
 	onStartAnnotating,
-	onAttachScreenshot,
+	onAttachPreviewImage,
 	onPathChange,
 	collapsed = false,
 	inactive = false,
@@ -124,14 +125,13 @@ function SitePreviewContent( {
 }: SitePreviewProps ) {
 	const connector = useConnector();
 	const trackOpen = usePreviewOpenTracks();
-	const { annotationSpace } = useSiteHeader();
 	const startSite = useStartSite();
 	const operation = useSiteOperation( site );
 	const startPending = useIsSiteStarting( site.id );
 	const stopPending = useIsSiteStopping( site.id );
 	const live = !! liveUrl;
 	// This window's own start or stop lands before the CLI records it.
-	const isRestarting = useIsSiteRestarting( site.id ) && ! live;
+	const isRestarting = useIsSiteRestarting( site ) && ! live;
 	const isStarting = ! live && ( isRestarting || startPending || operation === 'start' );
 	const isStopping = ! live && ! isRestarting && ( stopPending || operation === 'stop' );
 	const siteUrl = liveUrl ?? getSiteUrl( site );
@@ -154,6 +154,7 @@ function SitePreviewContent( {
 	} = usePreviewSurfaces( {
 		siteId: site.id,
 		siteUrl,
+		live,
 		path: safePath,
 		reloadNonce,
 		onPathChange,
@@ -175,6 +176,13 @@ function SitePreviewContent( {
 		rendered: rendered || blank,
 		publish: ! inactive && ! blank,
 	} );
+	// A live site's front end shows at once, as its visitors see it, and again signed in; WP Admin
+	// has nothing to show before that.
+	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn(
+		site.id,
+		live && ! canUseWebview
+	);
+	const awaitingSignIn = signingIn && activeRealm === 'admin';
 	const [ restartReveal, setRestartReveal ] = useState( false );
 	useEffect( () => {
 		if ( isRestarting ) setRestartReveal( true );
@@ -208,6 +216,7 @@ function SitePreviewContent( {
 	const canAnnotate =
 		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
 	const viewportRef = useRef< HTMLDivElement | null >( null );
+	const annotationToolsRef = useRef< HTMLDivElement | null >( null );
 	useTabThumbnail(
 		viewportRef,
 		safePath,
@@ -225,7 +234,7 @@ function SitePreviewContent( {
 	const previewBrowser = usePreviewBrowser( viewportRef );
 	const screenshot = usePreviewScreenshot(
 		viewportRef,
-		onAttachScreenshot ? ( file ) => onAttachScreenshot( site.id, file ) : undefined
+		onAttachPreviewImage ? ( file ) => onAttachPreviewImage( site.id, file ) : undefined
 	);
 	const browserActions = canUseWebview && ! rendered && ! blank ? previewBrowser : undefined;
 	const reloadFrontend = useCallback(
@@ -248,12 +257,11 @@ function SitePreviewContent( {
 			return;
 		}
 		const currentPath = activeSurface?.path ?? safePath;
-		const loginPath = currentPath.startsWith( '/studio-auto-login' )
-			? currentPath
-			: getPathFromPreviewUrl( getSiteBrowserUrl( { url: siteUrl }, currentPath ), siteUrl );
+		const login = new URL( getSiteBrowserUrl( { url: siteUrl }, currentPath ) );
+		login.searchParams.set( 'studio-show-admin-bar', '' );
+		const loginPath = getPathFromPreviewUrl( login.toString(), siteUrl );
 		if ( ! loginPath ) return;
-		if ( currentPath === loginPath ) sendSurfaceCommand( 'site', 'reload' );
-		else patchSurface( 'site', { path: loginPath, requestedPath: loginPath } );
+		patchSurface( 'site', { path: loginPath, requestedPath: loginPath } );
 		onPathChange?.( loginPath );
 	}, [
 		activeSurface?.path,
@@ -364,14 +372,15 @@ function SitePreviewContent( {
 	const handleAnnotationToolEvent = annotationTools.handleEvent;
 	const discard = useCallback( () => discardAnnotations( site.id ), [ site.id ] );
 	const capturePage = usePreviewCapture( site.id, siteUrl, viewportRef );
+	const captureReloadVersion = `${ surfaces.site?.reloadNonce }:${ surfaces.site?.reloadCommandId }`;
 	const handleSurfaceLoad = useCallback(
 		( key: PreviewSurfaceKey, url: string, guestId?: number ) => {
 			reveal();
 			if ( key === 'site' && ! live && ! inactive ) {
-				capturePage( url, guestId );
+				capturePage( url, captureReloadVersion, guestId );
 			}
 		},
-		[ capturePage, live, reveal, inactive ]
+		[ capturePage, captureReloadVersion, live, reveal, inactive ]
 	);
 	const handleSurfaceBrowserState = useCallback(
 		( key: PreviewSurfaceKey, browser: BrowserNavigationState ) => {
@@ -411,7 +420,7 @@ function SitePreviewContent( {
 	const openExternal = live
 		? () => {
 				trackOpen( safePath, 'external' );
-				void connector.openExternalUrl( `${ siteUrl }${ safePath }` );
+				void connector.openExternalUrl( resolvePreviewUrl( siteUrl, safePath, true ) );
 		  }
 		: rendered
 		? undefined
@@ -443,6 +452,7 @@ function SitePreviewContent( {
 		return true;
 	};
 	const batchNotes = annotations.notes.filter( isBatchedAnnotation );
+	const showLoading = ! blank && ! collapsed && ( loadingStage || awaitingSignIn );
 	const showBrowserBar =
 		canPreview && ! blank && ( ! loadingStage || isRestarting || restartReveal );
 
@@ -460,6 +470,7 @@ function SitePreviewContent( {
 	const annotate = showAnnotate
 		? {
 				annotationCount: batchNotes.length,
+				pageTools: pageTools && canAnnotate,
 				active: annotations.active,
 				disabled:
 					! canAnnotateSurface ||
@@ -481,21 +492,9 @@ function SitePreviewContent( {
 		  }
 		: undefined;
 
-	const themeStyle =
-		! responsiveEnabled && ! blank && canPreview && ! rendered && ! browserState.failed
-			? getPreviewThemeStyle( activeSurface?.themeColor ?? null )
-			: undefined;
-	const tooltipAppearance = themeStyle
-		? {
-				className: themeStyles.popup,
-				style: themeStyle,
-				colorScheme: themeStyle[ '--preview-theme-color-scheme' ],
-		  }
-		: undefined;
 	const header = (
 		<PreviewHeader
 			inactive={ inactive }
-			themeStyle={ themeStyle }
 			site={ site }
 			siteUrl={ siteUrl }
 			path={ safePath }
@@ -516,7 +515,7 @@ function SitePreviewContent( {
 			responsive={ responsive }
 			annotation={ inactive ? undefined : annotate }
 			screenshot={
-				! rendered && ! blank && onAttachScreenshot
+				! rendered && ! blank && onAttachPreviewImage
 					? {
 							disabled: ! canUseWebview || navigating || browserState.failed,
 							disabledReason: ! canUseWebview
@@ -534,39 +533,29 @@ function SitePreviewContent( {
 		<aside
 			className={ styles.root }
 			data-browser-bar={ showBrowserBar || undefined }
-			style={ themeStyle }
 			aria-label={ __( 'Panel' ) }
 		>
-			{ ! inactive && annotate && annotationSpace
-				? createPortal(
-						<TooltipAppearanceProvider value={ tooltipAppearance }>
-							<AnnotateButton
-								{ ...annotate }
-								annotationCount={ batchNotes.length }
-								pageTools={ pageTools && canAnnotate }
-							/>
-						</TooltipAppearanceProvider>,
-						annotationSpace
-				  )
-				: null }
-			<div className={ styles.chrome } data-preview-theme={ !! themeStyle || undefined }>
-				<TooltipAppearanceProvider value={ tooltipAppearance }>
-					{ showBrowserBar && activeSurfaceKey !== 'email' ? header : null }
-				</TooltipAppearanceProvider>
-				{ showBrowserBar && responsiveEnabled ? (
-					<ResponsiveToolbar
-						siteId={ site.id }
-						settings={ responsiveSettings }
-						fitScale={ fitScale }
-						active={ responsiveActive }
-					/>
-				) : null }
-			</div>
+			{ showBrowserBar && activeSurfaceKey !== 'email' ? header : null }
+			{ showBrowserBar && responsiveEnabled ? (
+				<ResponsiveToolbar
+					siteId={ site.id }
+					settings={ responsiveSettings }
+					fitScale={ fitScale }
+					active={ responsiveActive }
+				/>
+			) : null }
 			<div className={ styles.body }>
 				<div
 					ref={ viewportRef }
 					className={ styles.previewViewport }
-					onScrollCapture={ () => setAnnotationAnchor( null ) }
+					onScrollCapture={ ( event ) => {
+						if (
+							event.target instanceof Element &&
+							event.target.closest( '[data-annotation-overlay]' )
+						)
+							return;
+						setAnnotationAnchor( null );
+					} }
 				>
 					{ ! blank &&
 						canPreview &&
@@ -576,7 +565,6 @@ function SitePreviewContent( {
 								return null;
 							}
 							const active = key === activeSurfaceKey;
-							const surfaceUrl = `${ siteUrl }${ surface.path }`;
 							if ( key === 'design' ) {
 								return (
 									<SurfaceLayer key={ key } active={ active } design>
@@ -618,6 +606,38 @@ function SitePreviewContent( {
 								);
 							}
 							const frameKey = getFrameKey( siteUrl, surface );
+							const requestedUrl = resolvePreviewUrl(
+								siteUrl,
+								canUseWebview ? surface.path : surface.requestedPath,
+								live
+							);
+							const wpcom = site.liveRemote?.provider === 'wpcom';
+							const shareUrl = site.liveRemote?.site.preview?.shareUrl;
+							const frameSrc =
+								wpcom &&
+								getPathFromPreviewUrl( requestedUrl, siteUrl ) &&
+								getPreviewRealm( requestedUrl ) === 'frontend' &&
+								! isWordPressAuthPath( requestedUrl )
+									? getWpcomFrameUrl( requestedUrl, shareUrl )
+									: requestedUrl;
+							const pageUrl = ( url: string ) => {
+								if ( url === frameSrc ) return requestedUrl;
+								return wpcom && getPathFromPreviewUrl( url, siteUrl )
+									? getWpcomPageUrl( url, shareUrl )
+									: url;
+							};
+							const navigate = ( url: string ) => handleSurfaceNavigation( key, pageUrl( url ) );
+							const publishBrowserState = ( state: BrowserNavigationState ) => {
+								if ( ! wpcom ) return handleSurfaceBrowserState( key, state );
+								handleSurfaceBrowserState( key, {
+									...state,
+									url: state.url && pageUrl( state.url ),
+									historyEntries: state.historyEntries.map( ( entry ) => ( {
+										...entry,
+										url: pageUrl( entry.url ),
+									} ) ),
+								} );
+							};
 							const inspectorProps = {
 								annotations: key === 'site' && ! inactive ? annotations : undefined,
 								onInspectorReady: ( inspectorReady: boolean ) => {
@@ -640,25 +660,36 @@ function SitePreviewContent( {
 											  }
 											: undefined
 									}
-									loading={ loadingStage }
+									loading={ loadingStage || ( key === 'site' && awaitingSignIn ) }
 									failed={ surface.browser.failed }
 								>
 									{ canUseWebview ? (
 										<WebviewSurface
 											key={ `${ site.id }-${ key }` }
-											url={ surfaceUrl }
+											url={ frameSrc }
+											followRedirects={ live }
 											colorScheme={ previewBrowser.colorScheme }
 											reloadNonce={ surface.reloadNonce }
 											// phpMyAdmin isn't an annotation target, so the
 											// inspector never goes near it.
 											inspector={ key === 'site' && ! inactive }
+											onAnnotate={
+												active &&
+												! inactive &&
+												! collapsed &&
+												canAnnotate &&
+												annotate &&
+												! annotate.disabled &&
+												! annotations.editingId
+													? beginAnnotating
+													: undefined
+											}
 											{ ...inspectorProps }
 											annotationTool={ annotationTools.tool }
 											clearSelection={ annotationTools.clearSelection }
 											browserCommand={ surface.browserCommand }
-											onThemeColorChange={ ( themeColor ) => patchSurface( key, { themeColor } ) }
-											onBrowserStateChange={ ( state ) => handleSurfaceBrowserState( key, state ) }
-											onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
+											onBrowserStateChange={ publishBrowserState }
+											onNavigate={ navigate }
 											onAdminBarVisibilityChange={
 												key === 'site' && ! live
 													? ( adminBarVisible ) => patchSurface( key, { adminBarVisible } )
@@ -666,36 +697,36 @@ function SitePreviewContent( {
 											}
 											onLoad={ ( url, guestId ) => handleSurfaceLoad( key, url, guestId ) }
 										/>
-									) : (
+									) : key === 'site' && awaitingSignIn ? null : (
 										<FrameSurface
 											onOpenLinkInTab={
 												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
 											}
-											key={ frameKey }
-											src={ `${ siteUrl }${ surface.requestedPath }` }
-											title={ site.name }
+											key={ `${ frameKey }#${ signedIn }` }
+											src={ frameSrc }
+											title={ getSiteDisplayName( site.name ) }
 											browserCommand={ surface.browserCommand }
-											themeColorActive={ active && ! inactive && ! collapsed }
-											onThemeColorChange={ ( themeColor ) => patchSurface( key, { themeColor } ) }
 											onCommandHandled={ () => patchSurface( key, { browserCommand: null } ) }
 											onAdminBarVisibilityChange={
 												key === 'site' && ! live
 													? ( adminBarVisible ) => patchSurface( key, { adminBarVisible } )
 													: undefined
 											}
-											onNavigate={ ( url ) => handleSurfaceNavigation( key, url ) }
+											onNavigate={ navigate }
 											onLoadingChange={ ( loading ) => {
 												patchSurface( key, { browser: { ...surface.browser, loading } } );
 											} }
 											onLoad={ () => {
 												setLoadedFrames( ( frames ) => ( { ...frames, [ key ]: frameKey } ) );
 											} }
-											onSettle={ ( src, title, failed ) => {
+											onSettle={ ( committed, title, failed ) => {
+												const url = committed && pageUrl( committed );
 												if ( ! failed ) {
-													handleSurfaceLoad( key, src );
+													handleSurfaceLoad( key, url ?? requestedUrl );
 												}
 												handleSurfaceBrowserState( key, {
 													...EMPTY_BROWSER_STATE,
+													url: live && ! failed ? url : null,
 													title,
 													failed,
 												} );
@@ -708,14 +739,13 @@ function SitePreviewContent( {
 								</SurfaceLayer>
 							);
 						} ) }
+					{ signInFrame }
 					<SiteContextMenu site={ site } disabled={ canPreview }>
 						<div className={ styles.empty }>
 							<PreviewParticles
-								showDots={
-									blank || showStoppedPreview || ( ! blank && loadingStage && ! collapsed )
-								}
-								active={ ! blank && loadingStage && ! collapsed }
-								showLogo={ ! blank && loadingStage && ! collapsed }
+								showDots={ blank || showStoppedPreview || showLoading }
+								active={ showLoading }
+								showLogo={ showLoading }
 							/>
 							{ ! blank && ( loadingStage || navigating ) ? (
 								<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
@@ -733,6 +763,7 @@ function SitePreviewContent( {
 						</div>
 					</SiteContextMenu>
 					<AnnotationTools
+						ref={ annotationToolsRef }
 						{ ...annotationTools.controls }
 						visible={
 							! inactive && ! collapsed && annotations.active && canAnnotate && !! annotate
@@ -743,6 +774,7 @@ function SitePreviewContent( {
 					/>
 					{ ! inactive && ! blank && canAnnotateSurface ? (
 						<AnnotationOverlay
+							toolsRef={ annotationToolsRef }
 							siteId={ site.id }
 							anchor={ annotationAnchor }
 							onSend={ sendAnnotations }
@@ -756,6 +788,7 @@ function SitePreviewContent( {
 }
 
 export function SitePreview( props: SitePreviewProps ) {
+	const { onAttachPreviewImage } = props;
 	const { mutate: startReviewSite } = useStartSite();
 	const reviewStarting = useIsSiteStarting( props.site.id );
 	const {
@@ -784,17 +817,22 @@ export function SitePreview( props: SitePreviewProps ) {
 		forwarded: string | null;
 	} >( { host: hostPath, selectedId: workspace.selectedId, forwarded: null } );
 	const root = useRef< HTMLDivElement >( null );
-	const siteUrl = props.liveUrl ?? getSiteUrl( props.site );
+	const live = !! props.liveUrl;
+	const siteUrl = props.liveUrl
+		? getPreviewWebUrl( selected.path ?? '' )?.origin ?? props.liveUrl
+		: getSiteUrl( props.site );
 	const openLinkInTab = useCallback(
 		( url: string ) => {
 			const path = getPathFromPreviewUrl( url, siteUrl );
-			if ( path ) add( path, { background: true } );
+			if ( path ) add( live ? url : path, { background: true } );
 		},
-		[ add, siteUrl ]
+		[ add, live, siteUrl ]
 	);
 	useEffect(
 		() =>
-			subscribePreviewOpenLink( ( _event, { guestId, url } ) => {
+			subscribePreviewAction( ( _event, request ) => {
+				if ( request.action === 'annotate' ) return;
+				const { guestId, action, url } = request;
 				if ( props.collapsed ) return;
 				const views = root.current?.querySelectorAll< WebviewTag >(
 					'[data-active-tab]:not([inert]) webview'
@@ -806,9 +844,11 @@ export function SitePreview( props: SitePreviewProps ) {
 						return false;
 					}
 				} );
-				if ( guest ) openLinkInTab( url );
+				if ( ! guest ) return;
+				if ( action === 'attach-image' ) onAttachPreviewImage?.( props.site.id, url );
+				else openLinkInTab( url );
 			} ),
-		[ openLinkInTab, props.collapsed ]
+		[ openLinkInTab, props.collapsed, onAttachPreviewImage, props.site.id ]
 	);
 	const lastFocusRequest = useRef( workspace.focusRequest );
 	const externalNavigation =

@@ -105,6 +105,25 @@ describe( 'isInstalled', () => {
 			mockPaths = [ '/Applications/PhpStorm.app' ];
 			expect( isInstalled( 'phpstorm' ) ).toBe( true );
 		} );
+
+		it( 'detects cmux installed', () => {
+			mockPaths = [ '/Applications/cmux.app' ];
+			expect( isInstalled( 'cmux' ) ).toBe( true );
+		} );
+
+		it.each( [
+			[ 'herdr', '/Applications/Herdr.app' ],
+			[ 'rex', '/Applications/Rex.app' ],
+			[ 'rex', '/mock/home/path/Applications/Rex.app' ],
+		] as const )( 'detects %s installed at %s', ( app, appPath ) => {
+			mockPaths = [ appPath ];
+			expect( isInstalled( app ) ).toBe( true );
+		} );
+
+		it( 'returns false when cmux is not installed', () => {
+			mockPaths = [];
+			expect( isInstalled( 'cmux' ) ).toBe( false );
+		} );
 	} );
 
 	describe( 'on Windows (win32)', () => {

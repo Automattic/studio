@@ -1,70 +1,62 @@
 import { isStudioChatImageMimeType } from '@studio/agent/protocol/chat-images';
 import { getComposerAttachmentImageSrc } from '@studio/agent/protocol/composer-attachment-preview';
-import { placeOutsideTarget } from '@studio/agent/protocol/inspector/page-script';
+import { getComposerClipboardFiles } from '@studio/agent/protocol/composer-attachments';
 import {
+	AttachmentRemoveButton,
+	Button,
 	DropOverlay,
 	FieldError,
-	AttachmentRemoveButton,
 	IconButton,
-	Kbd,
 	Textarea,
 	Tooltip,
-	TooltipContent,
+	TooltipShortcutContent,
 	TooltipTrigger,
 	VisuallyHidden,
 } from '@studio/ds';
-import { PaperclipIcon, ArrowUpIcon, TrashIcon } from '@studio/ds/icons';
-import { __ } from '@wordpress/i18n';
+import { ArrowUpIcon, CheckIcon } from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useComposerAttachments, useFileDrop } from '@/data/use-composer-attachments';
-import { isImeComposing, isShortcut } from '@/lib/keyboard';
+import { isImeComposing, matchesShortcutModifiers, usePrimaryModifier } from '@/lib/keyboard';
 import {
+	closestRegionCorner,
+	getRegionBounds,
+	regionEditorPosition,
+	REGION_EDITOR_HEIGHT,
+} from './region-position';
+import {
+	cancelAnnotationDiscard,
 	changeAnnotation,
 	closeAnnotationEditor,
 	escapeAnnotations,
 	getSiteAnnotations,
 	hasAnnotationContent,
+	isAnnotationCapture,
 	isAnnotationsBusy,
-	setAnnotationsPreparing,
 	removeAnnotations,
+	setAnnotationsPreparing,
+	setRegionMarker,
 	stageAnnotations,
 	useSiteAnnotations,
 	type PreviewAnnotation,
+	type SiteAnnotations,
 } from './store';
 import styles from './style.module.css';
-import { ANNOTATION_SHAKE_MS, useAnnotationFeedback } from './use-annotation-feedback';
 import type { ComposerImageAttachment } from '@studio/agent/protocol/composer-attachments';
-import type { InspectorAnchor } from '@studio/agent/protocol/inspector/page-script';
-import type { CSSProperties } from 'react';
 
-export type AnnotationAnchor = InspectorAnchor;
-
-export function isSameAnnotationAnchor( a: AnnotationAnchor | null, b: AnnotationAnchor | null ) {
-	if ( ! a || ! b ) return a === b;
-	return (
-		a.left === b.left &&
-		a.top === b.top &&
-		a.rect?.left === b.rect?.left &&
-		a.rect?.top === b.rect?.top &&
-		a.rect?.width === b.rect?.width &&
-		a.rect?.height === b.rect?.height
-	);
-}
-
-interface EditorPosition {
+export interface AnnotationAnchor {
 	left: number;
 	top: number;
-	maxHeight: number;
-}
-
-interface Size {
-	width: number;
-	height: number;
+	origin?: { left: number; top: number; scaleX?: number; scaleY?: number };
 }
 
 interface AnnotationOverlayProps {
+	directSendOnly?: boolean;
+	reservedImage?: ComposerImageAttachment;
+	sendDisabled?: boolean;
+	toolsRef?: RefObject< HTMLDivElement | null >;
 	siteId: string;
 	// Where the open note's editor hangs, in the overlay's coordinates.
 	anchor: AnnotationAnchor | null;
@@ -75,50 +67,19 @@ interface AnnotationOverlayProps {
 
 const EDGE = 8;
 const CORNER_OFFSET = 8;
-
-/**
- * Hangs the editor off the marker, on the side away from the annotated target.
- * A marker that sits on its target gets a spot just outside it instead. With
- * no room on that side, the editor flips to the other one.
- */
-export function placeAnnotationEditor(
-	anchor: AnnotationAnchor,
-	editor: Size,
-	container: Size
-): EditorPosition {
-	const { rect } = anchor;
-	const at = rect
-		? placeOutsideTarget( anchor, rect, container, 0, {
-				width: editor.width + CORNER_OFFSET + EDGE,
-				height: editor.height + CORNER_OFFSET + EDGE,
-		  } )
-		: anchor;
-	const leftOfTarget = !! rect && at.left <= rect.left;
-	const aboveTarget = !! rect && at.top <= rect.top;
-
-	const toLeft = at.left - CORNER_OFFSET - editor.width;
-	const toRight = at.left + CORNER_OFFSET;
-	const goLeft = leftOfTarget ? toLeft >= EDGE : toRight + editor.width > container.width - EDGE;
-	const desiredLeft = goLeft ? toLeft : toRight;
-	const left = Math.max( EDGE, Math.min( desiredLeft, container.width - editor.width - EDGE ) );
-	const markerOffset = left === desiredLeft ? CORNER_OFFSET : 22;
-
-	const below = Math.max( 0, container.height - EDGE - at.top - markerOffset );
-	const above = Math.max( 0, at.top - markerOffset - EDGE );
-	const [ wanted, other ] = aboveTarget ? [ above, below ] : [ below, above ];
-	const goBelow =
-		( editor.height <= wanted || ( editor.height > other && wanted >= other ) ) !== aboveTarget;
-	const maxHeight = goBelow ? below : above;
-	const top = goBelow
-		? at.top + markerOffset
-		: at.top - markerOffset - Math.min( editor.height, maxHeight );
-	return { left, top, maxHeight };
-}
-
 /** The note editor drawn over an annotated preview. */
-export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: AnnotationOverlayProps ) {
+export function AnnotationOverlay( {
+	directSendOnly = false,
+	reservedImage,
+	sendDisabled = false,
+	siteId,
+	anchor,
+	toolsRef,
+	onSend,
+	onEscape,
+}: AnnotationOverlayProps ) {
 	const annotations = useSiteAnnotations( siteId );
-	const { active, notes, editingId, blockedNavigation } = annotations;
+	const { active, notes, editingId, confirmingDiscard } = annotations;
 	const busy = isAnnotationsBusy( annotations );
 	const note = notes.find( ( item ) => item.id === editingId );
 
@@ -133,7 +94,10 @@ export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: Annotat
 				return;
 			}
 			event.preventDefault();
-			if ( ! onEscape?.() ) escapeAnnotations( siteId );
+			if ( event.repeat || event.isComposing ) return;
+			if ( getSiteAnnotations( siteId ).confirmingDiscard || ! onEscape?.() ) {
+				escapeAnnotations( siteId );
+			}
 		};
 		document.addEventListener( 'keydown', onKeyDown );
 		return () => document.removeEventListener( 'keydown', onKeyDown );
@@ -144,11 +108,15 @@ export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: Annotat
 			{ active && note && anchor ? (
 				<NoteEditor
 					key={ note.id }
+					directSendOnly={ directSendOnly }
+					reservedImage={ reservedImage }
+					sendDisabled={ sendDisabled }
+					toolsRef={ toolsRef }
 					siteId={ siteId }
 					note={ note }
 					anchor={ anchor }
 					busy={ busy }
-					blockedNavigation={ blockedNavigation }
+					confirmingDiscard={ confirmingDiscard }
 					onSend={ onSend }
 				/>
 			) : null }
@@ -157,27 +125,54 @@ export function AnnotationOverlay( { siteId, anchor, onSend, onEscape }: Annotat
 }
 
 function NoteEditor( {
+	reservedImage,
+	sendDisabled,
+	directSendOnly,
+	toolsRef,
 	siteId,
 	note,
 	anchor,
 	busy,
-	blockedNavigation,
+	confirmingDiscard,
 	onSend,
 }: {
+	directSendOnly: boolean;
+	reservedImage?: ComposerImageAttachment;
+	sendDisabled: boolean;
 	siteId: string;
+	toolsRef?: AnnotationOverlayProps[ 'toolsRef' ];
 	note: PreviewAnnotation;
 	anchor: AnnotationAnchor;
 	busy: boolean;
-	blockedNavigation?: number;
+	confirmingDiscard?: SiteAnnotations[ 'confirmingDiscard' ];
 	onSend: ( noteIds?: string[] ) => void;
 } ) {
-	const editorRef = useRef< HTMLDivElement | null >( null );
 	const [ editorNode, setEditorNode ] = useState< HTMLDivElement | null >( null );
-	const fileInputRef = useRef< HTMLInputElement | null >( null );
-	const feedback = useAnnotationFeedback( blockedNavigation, true );
+	const textareaRef = useRef< HTMLTextAreaElement | null >( null );
+	const [ queuedImages, setQueuedImages ] = useState< File[] >( [] );
+	const editorBusy = busy || queuedImages.length > 0;
+	const isRegion = note.kind === 'region';
+	const areaCount = note.regions?.length ?? 1;
+	const shake = useCallback( () => {
+		if ( ! editorNode ) return;
+		editorNode.setAttribute( 'data-feedback', 'shake' );
+		for ( const animation of editorNode.getAnimations?.() ?? [] ) {
+			if ( animation instanceof CSSAnimation ) animation.currentTime = 0;
+		}
+	}, [ editorNode ] );
 	useEffect( () => {
-		if ( feedback === 'shake' ) editorRef.current?.querySelector( 'textarea' )?.focus();
-	}, [ feedback, blockedNavigation ] );
+		if ( confirmingDiscard ) shake();
+	}, [ confirmingDiscard, shake ] );
+	const isConfirmingDiscard = Boolean( confirmingDiscard );
+	useLayoutEffect( () => {
+		textareaRef.current?.focus( { preventScroll: true } );
+	}, [ isConfirmingDiscard, areaCount ] );
+	useLayoutEffect( () => {
+		const textarea = textareaRef.current;
+		if ( ! textarea ) return;
+		const end = textarea.value.length;
+		textarea.setSelectionRange( end, end );
+	}, [] );
 	const [ position, setPosition ] = useState< { left: number; top: number; maxHeight?: number } >( {
 		left: EDGE,
 		top: EDGE,
@@ -186,12 +181,19 @@ function NoteEditor( {
 		attachments,
 		addFiles,
 		removeAttachment,
-		pasteHandlers,
 		error: attachmentError,
 		setError: setAttachmentError,
-	} = useComposerAttachments( note.images );
-	// Drawing annotations keep their captured page image first.
-	const visibleAttachments = note.kind === 'drawing' ? attachments.slice( 1 ) : attachments;
+	} = useComposerAttachments(
+		isRegion
+			? note.images.filter( ( image ) => ! isAnnotationCapture( note, image.id ) )
+			: note.images,
+		{ onError: shake }
+	);
+	const regionCaptures = isRegion
+		? note.images.filter( ( image ) => isAnnotationCapture( note, image.id ) )
+		: [];
+	const visibleAttachments =
+		note.kind === 'drawing' ? attachments.slice( 1 ) : [ ...regionCaptures, ...attachments ];
 	const addImages = useCallback(
 		( files: FileList | File[] ) => {
 			const list = Array.from( files );
@@ -199,30 +201,101 @@ function NoteEditor( {
 				setAttachmentError( __( 'Only PNG, JPEG, GIF, and WebP images can be attached' ) );
 				return;
 			}
-			const otherImages = getSiteAnnotations( siteId )
-				.notes.filter( ( item ) => item.id !== note.id )
-				.flatMap( ( item ) => item.images );
-			setAnnotationsPreparing( siteId, true );
-			void addFiles( list, otherImages ).finally( () => setAnnotationsPreparing( siteId, false ) );
+			if ( list.length ) setQueuedImages( ( queued ) => [ ...queued, ...list ] );
 		},
-		[ addFiles, note.id, siteId, setAttachmentError ]
+		[ setAttachmentError ]
 	);
 	const isDragging = useFileDrop( editorNode, addImages );
 
 	useEffect( () => {
-		changeAnnotation( siteId, note.id, { images: attachments as ComposerImageAttachment[] } );
-	}, [ attachments, note.id, siteId ] );
+		const current = getSiteAnnotations( siteId ).notes.find( ( item ) => item.id === note.id );
+		if ( ! current ) return;
+		const captures = isRegion
+			? current.images.filter( ( image ) => isAnnotationCapture( current, image.id ) )
+			: [];
+		const references = current.images.filter(
+			( image ) => ! isRegion || ! isAnnotationCapture( current, image.id )
+		);
+		if (
+			references.length === attachments.length &&
+			references.every( ( image, index ) => image.id === attachments[ index ].id )
+		)
+			return;
+		changeAnnotation( siteId, note.id, {
+			images: [ ...captures, ...( attachments as ComposerImageAttachment[] ) ],
+		} );
+	}, [ attachments, isRegion, note.id, siteId ] );
 
+	useEffect( () => {
+		if ( busy || ! queuedImages.length ) return;
+		const current = getSiteAnnotations( siteId );
+		if ( isAnnotationsBusy( current ) ) return;
+		const otherImages = current.notes.flatMap( ( item ) =>
+			item.id === note.id
+				? item.images.filter( ( image ) => isRegion && isAnnotationCapture( item, image.id ) )
+				: item.images
+		);
+		if ( reservedImage ) otherImages.push( reservedImage );
+		setAnnotationsPreparing( siteId, true );
+		setQueuedImages( ( queued ) => queued.slice( queuedImages.length ) );
+		void addFiles( queuedImages, otherImages ).finally( () =>
+			setAnnotationsPreparing( siteId, false )
+		);
+	}, [ addFiles, busy, isRegion, note.id, queuedImages, siteId, reservedImage ] );
+
+	const removeImage = ( id: string ) => {
+		if ( ! isRegion || ! isAnnotationCapture( note, id ) ) {
+			removeAttachment( id );
+			return;
+		}
+		const regions = note.regions?.filter( ( region ) => region.imageId !== id );
+		changeAnnotation( siteId, note.id, {
+			regions: regions && regions.length > 1 ? regions : undefined,
+			images: note.images.filter( ( image ) => image.id !== id ),
+		} );
+	};
+
+	const needsFullEditor = Boolean( attachmentError || confirmingDiscard );
 	useLayoutEffect( () => {
-		const editor = editorRef.current;
+		const editor = editorNode;
 		const container = editor?.parentElement;
 		if ( ! editor || ! container ) return;
-		const measure = () => {
-			const { left, top, maxHeight } = placeAnnotationEditor(
-				anchor,
-				{ width: editor.offsetWidth, height: Math.max( editor.offsetHeight, editor.scrollHeight ) },
-				{ width: container.clientWidth, height: container.clientHeight }
+		const tools = isRegion ? toolsRef?.current : null;
+		const regions = isRegion
+			? getRegionBounds( anchor.origin, note.documentRect, note.regions )
+			: [];
+		const markerPosition = () => {
+			const desiredLeft =
+				anchor.left + CORNER_OFFSET + editor.offsetWidth <= container.clientWidth - EDGE
+					? anchor.left + CORNER_OFFSET
+					: anchor.left - CORNER_OFFSET - editor.offsetWidth;
+			const left = Math.max(
+				EDGE,
+				Math.min( desiredLeft, container.clientWidth - editor.offsetWidth - EDGE )
 			);
+			const markerOffset = left === desiredLeft ? CORNER_OFFSET : 22;
+			const height = Math.max( editor.offsetHeight, editor.scrollHeight );
+			const below = Math.max( 0, container.clientHeight - EDGE - anchor.top - markerOffset );
+			const above = Math.max( 0, anchor.top - markerOffset - EDGE );
+			const placeBelow = height <= below || ( height > above && below >= above );
+			const maxHeight = placeBelow ? below : above;
+			const top = placeBelow
+				? anchor.top + markerOffset
+				: anchor.top - markerOffset - Math.min( height, maxHeight );
+			return { left, top, maxHeight };
+		};
+		const measure = () => {
+			const layout =
+				regionEditorPosition( anchor, regions, editor, container, tools, needsFullEditor ) ??
+				markerPosition();
+			if ( isRegion ) {
+				setRegionMarker(
+					siteId,
+					note.id,
+					closestRegionCorner( anchor.origin, regions, layout, editor, container )
+				);
+			}
+			const { left, top, maxHeight } = layout;
 			setPosition( ( old ) =>
 				old.left === left && old.top === top && old.maxHeight === maxHeight
 					? old
@@ -233,136 +306,165 @@ function NoteEditor( {
 		const observer = new ResizeObserver( measure );
 		observer.observe( container );
 		observer.observe( editor );
-		return () => observer.disconnect();
-	}, [ anchor ] );
+		if ( tools ) {
+			observer.observe( tools );
+			tools.addEventListener( 'transitionend', measure );
+		}
+		return () => {
+			observer.disconnect();
+			tools?.removeEventListener( 'transitionend', measure );
+		};
+	}, [
+		anchor,
+		editorNode,
+		isRegion,
+		note.id,
+		note.documentRect,
+		note.regions,
+		siteId,
+		toolsRef,
+		needsFullEditor,
+	] );
 
 	const hasContent = hasAnnotationContent( note );
 	const { data: preferences } = useUserPreferences();
-	const batchNotes = preferences?.batchAnnotations ?? true;
-	const submit = ( sendImmediately = false ) => {
-		if ( ! hasContent || busy ) return;
-		if ( batchNotes && ! sendImmediately ) stageAnnotations( siteId, [ note.id ], true );
+	const batchByDefault = preferences?.batchAnnotations ?? true;
+	const shouldBatch = ( modified: boolean ) => ! directSendOnly && batchByDefault !== modified;
+	const batchNotes = shouldBatch( usePrimaryModifier() );
+	const submit = ( event: KeyboardEvent | MouseEvent ) => {
+		if ( sendDisabled || ! hasContent || editorBusy || confirmingDiscard ) return;
+		if ( shouldBatch( matchesShortcutModifiers( event ) ) )
+			stageAnnotations( siteId, [ note.id ], true );
 		else onSend( [ note.id ] );
 		closeAnnotationEditor( siteId );
 	};
 
 	return (
 		<div
-			ref={ ( node ) => {
-				editorRef.current = node;
-				setEditorNode( node );
-			} }
+			ref={ setEditorNode }
+			data-annotation-editor
+			data-compact={
+				( isRegion &&
+					! needsFullEditor &&
+					position.maxHeight !== undefined &&
+					position.maxHeight < REGION_EDITOR_HEIGHT ) ||
+				undefined
+			}
 			role="group"
 			aria-label={ __( 'Annotation' ) }
 			className={ styles.editor }
-			data-feedback={ feedback ?? undefined }
-			style={
-				{ ...position, '--error-shake-duration': `${ ANNOTATION_SHAKE_MS }ms` } as CSSProperties
-			}
+			onAnimationEnd={ ( event ) => {
+				if ( event.target === event.currentTarget ) delete event.currentTarget.dataset.feedback;
+			} }
+			style={ position }
 		>
-			{ feedback && (
-				<VisuallyHidden role="alert">
-					{ __( 'Add or delete this annotation before starting another.' ) }
-				</VisuallyHidden>
+			{ confirmingDiscard && (
+				<VisuallyHidden role="alert">{ __( 'Discard this annotation?' ) }</VisuallyHidden>
 			) }
 			{ isDragging ? <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay> : null }
 			{ visibleAttachments.length ? (
 				<ul className={ styles.images } aria-label={ __( 'Attachments' ) }>
-					{ visibleAttachments.map( ( attachment ) => (
+					{ visibleAttachments.map( ( attachment, index ) => (
 						<li key={ attachment.id } className={ styles.image }>
 							<img
 								src={ getComposerAttachmentImageSrc( attachment ) ?? undefined }
-								alt={ attachment.name }
+								alt={
+									note.regions && index < regionCaptures.length
+										? sprintf(
+												/* translators: %d: the selected area's number in the annotation. */
+												__( 'Selected area %d' ),
+												index + 1
+										  )
+										: attachment.name
+								}
 							/>
-							{ note.kind !== 'region' || attachment.id !== note.images[ 0 ]?.id ? (
+							{ ! isRegion || attachment.id !== note.capturedImageId ? (
 								<AttachmentRemoveButton
-									label={ __( 'Remove attachment' ) }
-									onClick={ () => removeAttachment( attachment.id ) }
+									label={
+										isRegion && isAnnotationCapture( note, attachment.id )
+											? __( 'Remove selected area' )
+											: __( 'Remove attachment' )
+									}
+									disabled={ editorBusy }
+									onClick={ () => removeImage( attachment.id ) }
 								/>
 							) : null }
 						</li>
 					) ) }
 				</ul>
 			) : null }
-			<Textarea
-				className={ styles.input }
-				autoFocus
-				rows={ 1 }
-				maxLength={ 10000 }
-				variant="group"
-				aria-label={ __( 'Describe the change' ) }
-				placeholder={ __( 'Describe the change' ) }
-				value={ note.comment }
-				onChange={ ( event ) =>
-					changeAnnotation( siteId, note.id, { comment: event.target.value } )
-				}
-				onPaste={ pasteHandlers.onPaste }
-				onKeyDown={ ( event ) => {
-					if ( isImeComposing( event ) || event.key !== 'Enter' || event.shiftKey ) return;
-					event.preventDefault();
-					submit( isShortcut( event.nativeEvent, 'Enter' ) );
-				} }
-			/>
-			{ attachmentError ? <FieldError role="alert">{ attachmentError }</FieldError> : null }
-			<div className={ styles.toolbar }>
-				<IconButton
-					shape="round"
-					icon={ <PaperclipIcon /> }
-					label={ __( 'Attach image' ) }
-					onClick={ () => fileInputRef.current?.click() }
-				/>
-				<IconButton
-					shape="round"
-					destructive
-					icon={ <TrashIcon /> }
-					label={ __( 'Delete annotation' ) }
-					disabled={ busy }
-					onClick={ () => removeAnnotations( siteId, [ note.id ] ) }
-				/>
-
-				<input
-					ref={ fileInputRef }
-					type="file"
-					accept="image/png,image/jpeg,image/gif,image/webp"
-					multiple
-					hidden
-					onChange={ ( event ) => {
-						if ( event.target.files ) addImages( event.target.files );
-						event.target.value = '';
+			{ attachmentError && <FieldError className={ styles.error }>{ attachmentError }</FieldError> }
+			<div className={ styles.composer }>
+				<Textarea
+					className={ styles.input }
+					ref={ textareaRef }
+					rows={ 1 }
+					maxLength={ 10000 }
+					variant="group"
+					aria-label={ __( 'Describe the change' ) }
+					placeholder={ __( 'Describe the change' ) }
+					value={ note.comment }
+					onChange={ ( event ) =>
+						changeAnnotation( siteId, note.id, { comment: event.target.value } )
+					}
+					onPaste={ ( event ) => {
+						const files = getComposerClipboardFiles( event.clipboardData );
+						if ( files.length ) {
+							event.preventDefault();
+							addImages( files );
+						}
+					} }
+					onKeyDown={ ( event ) => {
+						if ( isImeComposing( event ) || event.key !== 'Enter' || event.shiftKey ) return;
+						event.preventDefault();
+						submit( event.nativeEvent );
 					} }
 				/>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<IconButton
-								variant="accent"
-								icon={ <ArrowUpIcon /> }
-								tooltip={ false }
-								focusableWhenDisabled={ false }
-								shape="round"
-								className={ styles.save }
-								label={ batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' ) }
-								disabled={ ! hasContent || busy }
-								onClick={ () => submit() }
-							/>
-						}
-					/>
-					<TooltipContent className={ styles.submitTooltip }>
-						<span className={ styles.shortcutRow }>
-							{ batchNotes ? __( 'Add' ) : __( 'Send' ) }
-							<Kbd>{ '↵' }</Kbd>
-						</span>
-						{ batchNotes && (
-							<>
-								<span className={ styles.submitSeparator } aria-hidden="true" />
-								<span className={ styles.shortcutRow }>
-									{ __( 'Send' ) }
-									<Kbd>{ displayShortcut.primary( '↵' ) }</Kbd>
-								</span>
-							</>
-						) }
-					</TooltipContent>
-				</Tooltip>
+				{ confirmingDiscard ? (
+					<div className={ styles.discardActions }>
+						<Button shape="round" onClick={ () => cancelAnnotationDiscard( siteId ) }>
+							{ __( 'Cancel' ) }
+						</Button>
+						<Button
+							shape="round"
+							variant="destructive"
+							disabled={ editorBusy }
+							onClick={ () => removeAnnotations( siteId, [ note.id ] ) }
+						>
+							{ __( 'Discard' ) }
+						</Button>
+					</div>
+				) : (
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<IconButton
+									variant="accent"
+									icon={ batchNotes ? <CheckIcon /> : <ArrowUpIcon /> }
+									tooltip={ false }
+									focusableWhenDisabled={ false }
+									shape="round"
+									label={ batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' ) }
+									disabled={ sendDisabled || ! hasContent || editorBusy }
+									onClick={ ( event ) => submit( event.nativeEvent ) }
+								/>
+							}
+						/>
+						<TooltipShortcutContent
+							shortcuts={
+								directSendOnly
+									? [ { label: __( 'Send' ), shortcut: '↵' } ]
+									: [
+											{ label: batchByDefault ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
+											{
+												label: batchByDefault ? __( 'Send' ) : __( 'Add' ),
+												shortcut: displayShortcut.primary( '↵' ),
+											},
+									  ]
+							}
+						/>
+					</Tooltip>
+				) }
 			</div>
 		</div>
 	);

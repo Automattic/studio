@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
+import { readAgentIcon } from '../../a2a/icon';
 import { wpcomClient } from '../api';
 import {
 	sitesEndpointResponseSchema,
@@ -27,6 +28,12 @@ const SITE_FIELDS = [
 	'is_a8c',
 	'hosting_provider_guess',
 	'environment_type',
+	'is_wpcom_staging_site',
+	'site_agent',
+	'site_agent_name',
+	'site_agent_icon',
+	'site_agent_models',
+	'site_agent_default_model',
 ].join( ',' );
 
 export async function fetchSyncableSites(
@@ -43,13 +50,27 @@ export async function fetchSyncableSites(
 		{
 			fields: SITE_FIELDS,
 			filter: 'atomic,wpcom',
-			options: 'created_at,wpcom_staging_blog_ids',
+			options: 'created_at',
 			site_activity: 'active',
 		}
 	);
 
 	const parsed = sitesEndpointResponseSchema.parse( rawResponse );
-	return transformSitesResponse( parsed.sites, options );
+	return Promise.all( transformSitesResponse( parsed.sites, options ).map( withAgentIcons ) );
+}
+
+// Swaps each site agent's avatar URL for the image itself, or drops an avatar that can't be read.
+async function withAgentIcons( site: SyncSite ): Promise< SyncSite > {
+	if ( ! site.agents?.some( ( agent ) => agent.icon ) ) {
+		return site;
+	}
+	const agents = await Promise.all(
+		site.agents.map( async ( { icon, ...agent } ) => {
+			const image = icon ? await readAgentIcon( icon ) : undefined;
+			return image ? { ...agent, icon: image } : agent;
+		} )
+	);
+	return { ...site, agents };
 }
 
 export async function initiateBackup(
@@ -141,6 +162,69 @@ export async function launchSite( token: string, remoteSiteId: number ): Promise
 	} );
 }
 
+const hostingEligibilitySchema = z.object( {
+	is_eligible: z.boolean(),
+	errors: z.array( z.object( { code: z.string(), message: z.string() } ) ),
+	warnings: z.record(
+		z.string(),
+		z.array(
+			z.object( {
+				name: z.string().optional(),
+				description: z.string(),
+				domain_names: z.object( { current: z.string(), new: z.string() } ).optional(),
+			} )
+		)
+	),
+} );
+
+const hostingTransferStatusSchema = z.object( {
+	status: z.string(),
+	is_stuck: z.boolean(),
+	created_at: z.string(),
+} );
+
+const hostingTransferInitiationSchema = z.object( { success: z.literal( true ) } );
+
+export async function fetchHostingEligibility( token: string, siteId: number ) {
+	return hostingEligibilitySchema.parse(
+		await wpcomClient( token ).req.get( {
+			path: `/sites/${ siteId }/automated-transfers/eligibility`,
+			apiVersion: '1.1',
+		} )
+	);
+}
+
+export async function initiateHostingTransfer( token: string, siteId: number ): Promise< void > {
+	hostingTransferInitiationSchema.parse(
+		await wpcomClient( token ).req.post( {
+			path: `/sites/${ siteId }/automated-transfers/initiate`,
+			apiVersion: '1.1',
+			body: { context: 'hosting' },
+		} )
+	);
+}
+
+export async function fetchLatestHostingTransfer( token: string, siteId: number ) {
+	try {
+		return hostingTransferStatusSchema.parse(
+			await wpcomClient( token ).req.get( {
+				path: `/sites/${ siteId }/atomic/transfers/latest`,
+				apiNamespace: 'wpcom/v2',
+			} )
+		);
+	} catch ( error ) {
+		if (
+			error &&
+			typeof error === 'object' &&
+			'error' in error &&
+			error.error === 'no_transfer_record'
+		) {
+			return null;
+		}
+		throw error;
+	}
+}
+
 export async function pollImportStatus(
 	token: string,
 	remoteSiteId: number
@@ -184,6 +268,19 @@ export async function fetchLatestRewindId(
 	}
 
 	return parsed.rewind_id;
+}
+
+// Jetpack gives these reasons when the site has no plan that includes Backup, or VaultPress has
+// never set the site up.
+export async function lacksJetpackBackup(
+	token: string,
+	remoteSiteId: number
+): Promise< boolean > {
+	const rawResponse = await wpcomClient( token ).req.get( `/sites/${ remoteSiteId }/rewind`, {
+		apiNamespace: 'wpcom/v2',
+	} );
+	const { reason } = z.object( { reason: z.string().optional() } ).parse( rawResponse );
+	return reason === 'missing_plan' || reason === 'no_site_found';
 }
 
 /** Raw contents of a remote backup directory (rewind backup `ls`), keyed by entry name. */

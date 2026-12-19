@@ -1,0 +1,11 @@
+.form {
+	display: contents;
+}
+
+.error {
+	color: var( --destructive );
+}
+
+.title {
+	text-wrap: balance;
+}

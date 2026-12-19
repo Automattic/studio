@@ -3,6 +3,7 @@ import { ExportEvents } from '@studio/common/lib/import-export-events';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { vi } from 'vitest';
 import yargs from 'yargs';
+import { exportBlueprint } from 'cli/lib/blueprint-export';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
@@ -30,6 +31,7 @@ function getYargsArgvMock() {
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	getSiteByFolder: vi.fn(),
 } ) );
+vi.mock( 'cli/lib/blueprint-export' );
 vi.mock( 'cli/lib/daemon-client' );
 vi.mock( 'cli/lib/sqlite-integration' );
 vi.mock( import( 'cli/lib/import-export/export/export-manager' ), () => ( {
@@ -188,7 +190,6 @@ describe( 'CLI: studio export', () => {
 				success: true,
 				export_type: 'full',
 				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
 				site_id: siteTracksId,
 			} )
 		);
@@ -276,6 +277,38 @@ describe( 'CLI: studio export', () => {
 			expect.objectContaining( {
 				message:
 					'Invalid export file extension. Must be .zip or .tar.gz when exporting the full site.',
+			} )
+		);
+	} );
+
+	it( 'exports a Blueprint with --mode blueprint', async () => {
+		const argv = getYargsArgvMock();
+		registerCommand( argv );
+
+		await argv.parse( [ 'export', 'site.zip', '--path', testSitePath, '--mode', 'blueprint' ] );
+
+		expect( exportBlueprint ).toHaveBeenCalledWith(
+			expect.objectContaining( { path: testSitePath } ),
+			expect.stringContaining( 'site.zip' )
+		);
+		expect( getExporter ).not.toHaveBeenCalled();
+		expect( recordTracksEvent ).toHaveBeenCalledWith(
+			TRACKS_EVENTS.SITE_EXPORT,
+			expect.objectContaining( { success: true, export_type: 'blueprint' } )
+		);
+	} );
+
+	it( 'rejects .tar.gz exports with --mode blueprint', async () => {
+		const reportErrorSpy = vi.spyOn( Logger.prototype, 'reportError' );
+		const argv = getYargsArgvMock();
+		registerCommand( argv );
+
+		await argv.parse( [ 'export', 'site.tar.gz', '--path', testSitePath, '--mode', 'blueprint' ] );
+
+		expect( exportBlueprint ).not.toHaveBeenCalled();
+		expect( reportErrorSpy ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				message: 'Invalid export file extension. A Blueprint must be a .zip file.',
 			} )
 		);
 	} );

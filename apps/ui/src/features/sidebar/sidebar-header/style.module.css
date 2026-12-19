@@ -1,19 +1,14 @@
 .root {
-	--header-inset: var( --traffic-light-space );
 	display: flex;
 	align-items: center;
 	gap: var( --band-gap );
-	height: var( --band-height );
+	min-height: var( --band-height );
+	flex-wrap: wrap;
 	flex-shrink: 0;
-	padding-inline: var( --header-inset ) var( --space-3 );
+	padding-inline: calc( var( --sidebar-toggle-start ) + var( --control-size ) + var( --band-gap ) )
+		var( --band-inset );
 	-webkit-app-region: drag;
 	z-index: 2;
-}
-
-/* No traffic lights to clear: non-macOS, the browser (`studio ui`), or macOS
-   fullscreen (which hides them). */
-.flush {
-	--header-inset: var( --band-inset );
 }
 
 .action {

@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError } from '../../errors';
 import { wpcomClient } from '../api';
@@ -20,8 +20,13 @@ const newSiteResponseSchema = z.object( {
 
 const importResponseSchema = z
 	.object( {
-		importId: z.string().optional(),
+		importId: z.string().nullish(),
 		importStatus: z.string().optional(),
+		errorData: z
+			.object( { code: z.string().optional(), description: z.string().optional() } )
+			.nullish()
+			.catch( undefined ),
+		customData: z.object( { current_step: z.string().optional() } ).nullish().catch( undefined ),
 	} )
 	.nullable()
 	.catch( null );
@@ -104,19 +109,59 @@ async function getLatestImport( token: string, siteId: number ) {
 	);
 }
 
-// Waits for the site's archive import to finish. `previousImportId` is the import a rebuild
-// replaces, which reads as finished until the new one starts.
-async function waitForImport( token: string, siteId: number, previousImportId?: string ) {
+type ImportResponse = NonNullable< z.infer< typeof importResponseSchema > >;
+
+// WordPress.com finished the import and it failed: the site will never be built from this archive.
+class ImportFailedError extends RemoteSiteError {}
+
+// The importer's reason, such as "An error occurred while importing your content. Import reference
+// #123 (ssh_exec_failed, download_archive)": the reference finds the import in WordPress.com's logs.
+function importFailureMessage( latest: ImportResponse ) {
+	const reason = [ latest.errorData?.code, latest.customData?.current_step ]
+		.filter( Boolean )
+		.join( ', ' );
+	const detail = [ latest.errorData?.description, reason && `(${ reason })` ]
+		.filter( Boolean )
+		.join( ' ' );
+	return detail
+		? sprintf(
+				/* translators: %s: why WordPress.com couldn't import the archive, with its import reference. */
+				__( 'The preview site could not be built from the archive: %s' ),
+				detail
+		  )
+		: __( 'The preview site could not be built from the archive.' );
+}
+
+// WordPress.com can report a failed import with `errorData` alone, while the import has no ID and
+// its status reads `?`.
+function hasErrorData( response: ImportResponse | null | undefined ) {
+	return Boolean( response?.errorData?.code || response?.errorData?.description );
+}
+
+// Whether the response is about the import this build started rather than `previous`, the import a
+// rebuild replaces, which reads as finished until the new one starts.
+function isNewImport( latest: ImportResponse, previous?: ImportResponse | null ) {
+	if ( latest.importId ) {
+		return latest.importId !== previous?.importId;
+	}
+	return (
+		hasErrorData( latest ) &&
+		JSON.stringify( latest.errorData ) !== JSON.stringify( previous?.errorData )
+	);
+}
+
+// Waits for the site's archive import to finish.
+async function waitForImport( token: string, siteId: number, previous?: ImportResponse | null ) {
 	const deadline = Date.now() + IMPORT_TIMEOUT_MS;
 	while ( Date.now() < deadline ) {
 		// Errors mean the site is still being set up; keep waiting.
 		const latest = await getLatestImport( token, siteId ).catch( () => null );
-		if ( latest?.importId && latest.importId !== previousImportId ) {
+		if ( latest && isNewImport( latest, previous ) ) {
 			if ( latest.importStatus === 'importSuccess' ) {
 				return;
 			}
-			if ( latest.importStatus === 'importFailure' ) {
-				throw new RemoteSiteError( __( 'The preview site could not be built from the archive.' ) );
+			if ( latest.importStatus === 'importFailure' || hasErrorData( latest ) ) {
+				throw new ImportFailedError( importFailureMessage( latest ) );
 			}
 		}
 		await new Promise( ( resolve ) => setTimeout( resolve, IMPORT_POLL_INTERVAL_MS ) );
@@ -148,16 +193,9 @@ export async function listPreviews( token: string ): Promise< PreviewSite[] > {
 	} );
 }
 
-export async function createPreview(
-	token: string,
-	content: PushContent,
-	{ name, ...options }: PreviewOptions & { name: string },
-	onStatus: ( status: PushStatus ) => void,
-	signal?: AbortSignal
-): Promise< PreviewSite > {
-	const attachmentId = await uploadArchive( token, 0, content, onStatus, signal );
-	onStatus( { phase: 'applyingChanges' } );
-	const siteId = await step( __( 'Failed to create preview site' ), undefined, async () => {
+// Makes the unlaunched site a preview is, with what the funnel does with it.
+function newPreviewSite( token: string, name: string, args: Record< string, unknown > ) {
+	return step( __( 'Failed to create preview site' ), undefined, async () => {
 		const response = newSiteResponseSchema.parse(
 			await wpcomClient( token ).req.post( {
 				apiNamespace: 'rest/v1.1',
@@ -170,7 +208,7 @@ export async function createPreview(
 					find_available_url: true,
 					options: {
 						wow_funnel: PREVIEW_FUNNEL,
-						wow_funnel_args: funnelArgs( attachmentId, options ),
+						wow_funnel_args: args,
 						// Use a ready-made site when one is available, so the preview comes up faster.
 						from_wfm: true,
 					},
@@ -179,7 +217,46 @@ export async function createPreview(
 		);
 		return response.blog_details.blogid;
 	} );
-	await waitForImport( token, siteId );
+}
+
+/**
+ * Makes a preview with nothing built into it, a new WordPress site, and returns its ID.
+ * `temporarySsh` asks for a server the app can reach over SSH before the site is launched.
+ */
+export function createBlankPreview(
+	token: string,
+	{ name, originId, temporarySsh }: { name: string; originId?: string; temporarySsh?: boolean }
+): Promise< number > {
+	return newPreviewSite( token, name, {
+		source: 'blank',
+		// A site with nothing built into it takes its title from here.
+		title: name,
+		...( originId && { origin_id: originId } ),
+		...( temporarySsh && { temporary_ssh: true } ),
+	} );
+}
+
+export async function createPreview(
+	token: string,
+	content: PushContent,
+	{ name, ...options }: PreviewOptions & { name: string },
+	onStatus: ( status: PushStatus ) => void,
+	signal?: AbortSignal
+): Promise< PreviewSite > {
+	const attachmentId = await uploadArchive( token, 0, content, onStatus, signal );
+	onStatus( { phase: 'applyingChanges' } );
+	const siteId = await newPreviewSite( token, name, funnelArgs( attachmentId, options ) );
+	try {
+		await waitForImport( token, siteId );
+	} catch ( error ) {
+		// A site whose first build failed still counts toward the account's preview limit, and
+		// Studio never saved it, so the user couldn't find it to delete it. Discard it. A timeout
+		// keeps the site, since its import may still finish.
+		if ( error instanceof ImportFailedError ) {
+			await deletePreview( token, siteId ).catch( () => undefined );
+		}
+		throw error;
+	}
 	onStatus( { phase: 'finishing' } );
 	// WordPress.com creates the preview link once the site's first build is done.
 	const preview = ( await listPreviews( token ) ).find( ( item ) => item.id === siteId );
@@ -199,7 +276,7 @@ export async function updatePreview(
 ): Promise< void > {
 	const attachmentId = await uploadArchive( token, siteId, content, onStatus, signal );
 	onStatus( { phase: 'applyingChanges' } );
-	const previousImportId = ( await getLatestImport( token, siteId ).catch( () => null ) )?.importId;
+	const previous = await getLatestImport( token, siteId ).catch( () => null );
 	await step( __( 'Failed to update preview site' ), undefined, () =>
 		wpcomClient( token ).req.post( {
 			apiNamespace: 'wpcom/v2',
@@ -207,7 +284,7 @@ export async function updatePreview(
 			body: { args: funnelArgs( attachmentId, options ) },
 		} )
 	);
-	await waitForImport( token, siteId, previousImportId );
+	await waitForImport( token, siteId, previous );
 }
 
 export async function deletePreview( token: string, siteId: number ): Promise< void > {

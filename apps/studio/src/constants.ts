@@ -30,6 +30,7 @@ export const IPC_VOID_HANDLERS = [
 	'openStudioLogs',
 	'openURL',
 	'popupAppMenu',
+	'prefetchBlueprintPackages',
 	'readyForDeeplinks',
 	'showErrorMessageBox',
 ] as const;

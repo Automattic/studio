@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -45,7 +45,8 @@ it( 'branches through a completed response and links back to the original chat',
 		'aria-expanded',
 		'false'
 	);
-	await user.click( screen.getAllByRole( 'button', { name: 'Branch in new chat' } )[ 0 ] );
+	await user.click( screen.getAllByRole( 'button', { name: 'Message actions' } )[ 0 ] );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Branch in new chat' } ) );
 	await waitFor( () =>
 		expect( connector.branchSession ).toHaveBeenCalledWith( 'source', first.id )
 	);
@@ -66,7 +67,10 @@ it( 'branches through a completed response and links back to the original chat',
 it( 'keeps Copy directly available on a host that does not support branching', async () => {
 	const { user, connector } = setup( false );
 	await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-	expect( screen.queryByRole( 'button', { name: 'Branch in new chat' } ) ).not.toBeInTheDocument();
-	await user.click( screen.getAllByRole( 'button', { name: 'Copy message' } )[ 1 ] );
+	expect( screen.queryByRole( 'button', { name: 'Message actions' } ) ).not.toBeInTheDocument();
+	const response = screen
+		.getByText( 'Good food. Familiar faces.' )
+		.closest< HTMLElement >( '[data-message-id]' )!;
+	await user.click( within( response ).getByRole( 'button', { name: 'Copy message' } ) );
 	expect( connector.copyText ).toHaveBeenCalledWith( 'Good food. Familiar faces.' );
 } );

@@ -22,6 +22,14 @@ const resultsFiles = [
 		file: 'memory.summary.json',
 		metricsPrefix: '',
 	},
+	{
+		file: 'blueprint.summary.json',
+		metricsPrefix: '',
+	},
+	{
+		file: 'navigation.summary.json',
+		metricsPrefix: '',
+	},
 ];
 
 const performanceResults = resultsFiles.map( ( { file } ) => {

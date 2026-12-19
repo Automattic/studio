@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	clampResizablePanelWidth,
+	LIVE_SITE_PAGE_SIZE,
+	readLiveSiteCount,
+	storeLiveSiteCount,
 	SITE_CHAT_HIDDEN_STORAGE_KEY,
 	LEGACY_PANEL_OPEN_STORAGE_KEY,
 	hasCustomPanelLayout,
@@ -100,4 +103,13 @@ it( 'ignores obsolete panel visibility when checking for a custom layout', () =>
 	expect( hasCustomPanelLayout() ).toBe( false );
 	resetPanelLayout();
 	expect( localStorage.length ).toBe( 0 );
+} );
+
+it( 'enables interface reset for an expanded Live site list and restores its first page', () => {
+	localStorage.clear();
+	storeLiveSiteCount( LIVE_SITE_PAGE_SIZE * 2 );
+	expect( hasCustomPanelLayout() ).toBe( true );
+	resetPanelLayout();
+	expect( readLiveSiteCount() ).toBe( LIVE_SITE_PAGE_SIZE );
+	expect( hasCustomPanelLayout() ).toBe( false );
 } );

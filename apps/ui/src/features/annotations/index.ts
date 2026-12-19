@@ -1,5 +1,6 @@
+export { AnnotationTools } from './annotation-tools';
 export { AnnotationMarker } from './marker';
-export { type AnnotationAnchor, AnnotationOverlay, isSameAnnotationAnchor } from './overlay';
+export { type AnnotationAnchor, AnnotationOverlay } from './overlay';
 export {
 	canPickAnnotation,
 	closeAnnotationEditor,
@@ -11,6 +12,7 @@ export {
 	getSiteAnnotations,
 	getStagedAnnotations,
 	hasAnnotationContent,
+	isAnnotationCapture,
 	isAnnotationsBusy,
 	isStagedAnnotation,
 	isBatchedAnnotation,
@@ -26,5 +28,10 @@ export {
 	subscribeAnnotationSend,
 	useSiteAnnotations,
 } from './store';
-export { annotationSubmission, getAnnotationsAttachment } from './submission';
+export {
+	annotationSubmission,
+	buildAnnotationSubmission,
+	getAnnotationsAttachment,
+} from './submission';
 export { AnnotationReviewChip } from './review-chip';
+export { AnnotationInlineThumbnails } from './inline-thumbnail';

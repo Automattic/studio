@@ -1,8 +1,8 @@
+import { App } from '@modelcontextprotocol/ext-apps';
 import type { HostState, LocalSite, ToolResult, UserMessage, WpcomAccount } from './types';
 
-// The MCP Apps bridge: JSON-RPC over postMessage with the host that frames the
-// page, and through it the `studio mcp` tools the page calls.
-const PROTOCOL_VERSION = '2026-01-26';
+// What the page asks of the host that frames it, and through it of the `studio mcp` tools,
+// over the MCP Apps protocol.
 const LOAD_FAILED = 'Your sites could not load. Try again.';
 
 type JsonRecord = Record< string, unknown >;
@@ -52,17 +52,14 @@ function localSitesFrom( value: unknown ): LocalSite[] {
 	return localSites.filter( ( site ) => text( record( site ).id ) );
 }
 
-interface Pending {
-	resolve: ( value: unknown ) => void;
-	reject: ( error: Error ) => void;
-	timer: ReturnType< typeof setTimeout >;
-}
-
-const host = window.parent;
-const pending = new Map< number, Pending >();
+const app = new App(
+	{ name: 'WordPress', version: '1.0.0' },
+	{ availableDisplayModes: [ 'inline', 'fullscreen' ] },
+	// The page reports its own height (`useAutoResize`).
+	{ autoResize: false }
+);
 const hostListeners = new Set< () => void >();
 const resultListeners = new Set< ( read: () => LocalSite[] ) => void >();
-let requestId = 0;
 let state: HostState = { status: 'starting', capabilities: {}, context: {} };
 let captures: Promise< unknown > = Promise.resolve();
 let lastResult: ( () => LocalSite[] ) | undefined;
@@ -71,82 +68,27 @@ const setState = ( update: Partial< HostState > ) => {
 	state = { ...state, ...update };
 	hostListeners.forEach( ( listener ) => listener() );
 };
-const mergeContext = ( context: unknown ) =>
-	setState( { context: { ...state.context, ...record( context ) } } );
 
-const send = ( message: JsonRecord ) => host.postMessage( message, '*' );
-const notify = ( method: string, params: JsonRecord = {} ) =>
-	send( { jsonrpc: '2.0', method, params } );
-const request = ( method: string, params: JsonRecord = {}, timeout = 60000 ) =>
-	new Promise< unknown >( ( resolve, reject ) => {
-		const id = ++requestId;
-		const timer = setTimeout( () => {
-			pending.delete( id );
-			reject( new Error( 'The host did not respond. Try again.' ) );
-		}, timeout );
-		pending.set( id, { resolve, reject, timer } );
-		send( { jsonrpc: '2.0', id, method, params } );
-	} );
 const callTool = ( name: string, args: JsonRecord = {}, timeout?: number ) =>
-	request( 'tools/call', { name, arguments: args }, timeout );
+	app.callServerTool( { name, arguments: args }, { timeout } );
 
-window.addEventListener( 'message', ( event ) => {
-	if ( event.source !== host ) {
-		return;
-	}
-	const message = record( event.data );
-	if ( message.jsonrpc !== '2.0' ) {
-		return;
-	}
-	const waiting = pending.get( message.id as number );
-	if ( waiting && ( owns( message, 'result' ) || owns( message, 'error' ) ) ) {
-		pending.delete( message.id as number );
-		clearTimeout( waiting.timer );
-		if ( message.error ) {
-			waiting.reject(
-				new Error( text( record( message.error ).message ) || 'The host request failed.' )
-			);
-		} else {
-			waiting.resolve( message.result );
-		}
-		return;
-	}
-	if ( message.id !== undefined && typeof message.method === 'string' ) {
-		const known = message.method === 'ui/resource-teardown' || message.method === 'ping';
-		send(
-			known
-				? { jsonrpc: '2.0', id: message.id, result: {} }
-				: {
-						jsonrpc: '2.0',
-						id: message.id,
-						error: { code: -32601, message: 'Unsupported method.' },
-				  }
-		);
-		return;
-	}
-	if ( message.method === 'ui/notifications/host-context-changed' ) {
-		mergeContext( message.params );
-	} else if ( message.method === 'ui/notifications/tool-result' ) {
-		const read = () => localSitesFrom( message.params );
-		lastResult = read;
-		resultListeners.forEach( ( listener ) => listener( read ) );
-	}
-} );
+app.onhostcontextchanged = ( context ) =>
+	setState( { context: { ...state.context, ...record( context ) } } );
+app.ontoolresult = ( result ) => {
+	const read = () => localSitesFrom( result );
+	lastResult = read;
+	resultListeners.forEach( ( listener ) => listener( read ) );
+};
+app.onteardown = () => ( {} );
 
-export async function initialize() {
+// Connects to the host that frames the page, unless given another transport.
+export async function initialize( transport?: Parameters< App[ 'connect' ] >[ 0 ] ) {
 	try {
-		const result = record(
-			await request( 'ui/initialize', {
-				appInfo: { name: 'WordPress', version: '1.0.0' },
-				appCapabilities: { availableDisplayModes: [ 'inline', 'fullscreen' ] },
-				protocolVersion: PROTOCOL_VERSION,
-			} )
-		);
-		notify( 'ui/notifications/initialized' );
+		await app.connect( transport );
 		setState( {
 			status: 'ready',
-			capabilities: record( result.hostCapabilities ),
-			context: { ...state.context, ...record( result.hostContext ) },
+			capabilities: record( app.getHostCapabilities() ),
+			context: { ...state.context, ...record( app.getHostContext() ) },
 		} );
 	} catch {
 		setState( { status: 'failed' } );
@@ -241,7 +183,7 @@ export async function setSiteRunning( sitePath: string, running: boolean ) {
 }
 
 export async function sendMessage( message: UserMessage ) {
-	await request( 'ui/message', {
+	await app.sendMessage( {
 		role: 'user',
 		content: [ { type: 'text', text: message.text } ],
 		...( message.openaiTarget ? { _meta: { 'openai/message': message.openaiTarget } } : {} ),
@@ -249,19 +191,18 @@ export async function sendMessage( message: UserMessage ) {
 }
 
 export async function updateModelContext( content: string, title: string ) {
-	await request( 'ui/update-model-context', {
+	await app.updateModelContext( {
 		content: [ { type: 'text', text: content, _meta: { 'openai/title': title } } ],
 	} );
 }
 
 export async function openLink( url: string ) {
-	try {
-		await request( 'ui/open-link', { url } );
-	} catch {
+	const opened = await app.openLink( { url } ).catch( () => ( { isError: true } ) );
+	if ( opened.isError ) {
 		window.open( url, '_blank', 'noopener' );
 	}
 }
 
 export function notifySize( height: number ) {
-	notify( 'ui/notifications/size-changed', { width: window.innerWidth, height } );
+	void app.sendSizeChanged( { width: window.innerWidth, height } );
 }

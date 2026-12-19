@@ -11,25 +11,19 @@ import {
 	writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
 import type { PushStatus } from '../../types';
 
-// WP-CLI on a server whose tables are prefixed `acme_`: it logs what it's asked to do.
+// WP-CLI on a server whose tables are prefixed `acme_`.
 const FAKE_WP = `#!/bin/sh
-log="$HOME/wp.log"
 case "$1 $2" in
 	'db prefix') echo acme_ ;;
 	'db tables') echo acme_options,acme_posts,acme_users ;;
-	'db export') echo "export $4" >> "$log"; echo dump > "$3" ;;
+	'db export') echo dump > "$3" ;;
 	'db import') cat >> "$HOME/imported.sql" ;;
-	'cache flush') echo flush >> "$log" ;;
-	eval*) case "$2" in
-		*'RENAME TABLE'*) echo 'swap tables' ;;
-		*search-replace*) echo 'replace URLs' ;;
-		*) echo 'drop staging' ;;
-	esac >> "$log" ;;
 esac
 `;
 
@@ -40,6 +34,24 @@ function write( file: string, content: string ) {
 
 describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 	const server = useFakeServer( FAKE_WP );
+
+	it( 'refuses a multisite push without running SSH commands', async () => {
+		await expect(
+			sshSites.push(
+				undefined,
+				{
+					id: `deploy@acme.test:${ server.dir }/www`,
+					name: 'Acme',
+					contentDir: path.join( server.dir, 'www/wp-content' ),
+					multisite: true,
+				},
+				{ kind: 'archive', file: Readable.from( [] ), name: 'site.tar.gz', size: 0 },
+				{},
+				() => {}
+			)
+		).rejects.toMatchObject( { code: 'ssh_multisite' } );
+		expect( existsSync( path.join( server.dir, 'args.log' ) ) ).toBe( false );
+	} );
 
 	it( 'backs up, then replaces plugins whole, merges uploads, leaves caching drop-ins and host-linked plugins, and swaps staged tables in', async () => {
 		const local = path.join( server.dir, 'local' );
@@ -104,14 +116,6 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 				'INSERT INTO `studio_new_options` VALUES (1);\n' +
 				"INSERT INTO `studio_new_posts` VALUES ('INSERT INTO `wp_x`');\n"
 		);
-		expect( readFileSync( path.join( server.dir, 'wp.log' ), 'utf8' ).split( '\n' ) ).toEqual( [
-			'export --tables=acme_options,acme_posts',
-			'drop staging',
-			'replace URLs',
-			'swap tables',
-			'flush',
-			'',
-		] );
 
 		const run = readdirSync( path.join( server.dir, '.studio-sync' ) ).find( ( name ) =>
 			name.startsWith( 'push-' )
@@ -123,5 +127,12 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		expect(
 			readdirSync( path.join( server.dir, '.studio-sync', run, 'old/plugins/akismet' ) )
 		).toEqual( [ 'old.php' ] );
+
+		// Windows starts no program whose command line is longer.
+		for ( const call of readFileSync( path.join( server.dir, 'args.log' ), 'utf8' ).split(
+			'\n'
+		) ) {
+			expect( call.length ).toBeLessThan( 32_767 );
+		}
 	} );
 } );

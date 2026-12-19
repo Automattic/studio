@@ -639,6 +639,7 @@
 				"packages/providers/connection.ts",
 				"packages/providers/api-key.ts",
 				"packages/providers/picked-models.ts",
+				"packages/providers/secret.ts",
 				"packages/providers/*/descriptor.ts",
 				"packages/providers/*/config.ts",
 				"packages/providers/wpcom/sites/site.ts",
@@ -660,6 +661,7 @@
 									"packages/providers/connection.ts",
 									"packages/providers/api-key.ts",
 									"packages/providers/picked-models.ts",
+									"packages/providers/secret.ts",
 									"packages/providers/*/descriptor.ts",
 									"packages/providers/*/config.ts",
 									"packages/providers/wpcom/sites/site.ts",
@@ -678,6 +680,7 @@
 									"packages/providers/connection.ts",
 									"packages/providers/api-key.ts",
 									"packages/providers/picked-models.ts",
+									"packages/providers/secret.ts",
 									"packages/providers/*/descriptor.ts",
 									"packages/providers/*/config.ts",
 									"packages/providers/wpcom/sites/site.ts",
@@ -778,6 +781,55 @@
 									"!@studio/providers/ui"
 								],
 								"message": "Surfaces read @studio/providers; its services run in the backends and the agent."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": [
+				"packages/agent/core/**/*.ts",
+				"packages/agent/browser/**/*.ts",
+				"apps/live/src/**/*.ts"
+			],
+			"excludeFiles": [
+				"packages/agent/**/tests/**",
+				"apps/live/src/**/*.test.ts"
+			],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"group": [
+									"node:*",
+									"fs",
+									"fs/**",
+									"path",
+									"os",
+									"url",
+									"child_process",
+									"crypto"
+								],
+								"message": "This code runs in a browser; reach Node through the platform (core/platform.ts)."
+							},
+							{
+								"group": [
+									"@studio/agent/node",
+									"@studio/agent/node/**"
+								],
+								"message": "This code runs in a browser; the Node runtime stays in node/."
+							},
+							{
+								"group": [
+									"playwright",
+									"@earendil-works/pi-coding-agent",
+									"@earendil-works/pi-coding-agent/**"
+								],
+								"allowTypeImports": true,
+								"message": "This code runs in a browser; only types come from Playwright and pi's coding agent."
 							}
 						]
 					}

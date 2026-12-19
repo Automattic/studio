@@ -119,7 +119,7 @@ Shots live in `screenshots/shots/*.json`, one file per feature (a *suite*), with
 
 | Suite | Launches with | Shows |
 | --- | --- | --- |
-| `10-first-run.json` | An empty profile | The welcome dialog, Add site, creating a site, the orientation guide |
+| `10-first-run.json` | An empty profile | The welcome dialog, Add site, and the site setup form |
 | `20`–`50` | The scene's sites: "Moire", running and selected, then the blank "Bistro Lune" and "Ada Portfolio" | The workspace, site menu, site settings and app settings |
 | `60-signed-in.json` | Signed in (`"signedIn": true`) | The account menu, Annotate, the Publish panel, the model menu, account settings and providers |
 | `61-signed-in-previews.json` | Signed in, with made-up preview sites (`"previewSites": true`) | The Publish panel’s previews, a preview’s details and actions |
@@ -153,7 +153,7 @@ The shot scripts follow the UI of the WordPress Studio in the same checkout, so 
 - **Wait for the container, not one of its items.** Wait for the menu, dialog or tab panel a step opens (`{ "role": "menu", "name": "Site menu" }`), not for an item inside it that may be renamed.
 - **Match a label that is changing with `pattern`.** `{ "role": "menuitem", "pattern": "^Delete( site)?$" }` finds the item under either name.
 - **Open things the way both drivers can.** A keyboard shortcut that Studio Desktop handles from its application menu (such as ⌘, for Settings) does nothing when a script presses it there; click through the UI instead (the account menu, then **Settings**).
-- **Leave the app as the next shot expects it.** Use `after` to close what a shot opened and to remove what it left behind, such as notes staged in the chat box, so a failure in one shot doesn't cascade.
+- **Leave the app as the next shot expects it.** Use `after` to close what a shot opened and to remove what it left behind, such as notes staged in the composer, so a failure in one shot doesn't cascade.
 - **Run the Desktop-only shots too.** The browser driver skips shots marked `desktopOnly`, so they go stale unnoticed. Capture them with `--driver electron`, which also runs on Linux under a virtual display.
 - **Recapture only what a reader would notice.** A change smaller than 1% of an image's pixels is reported as `minor` and keeps the committed image, since most are restyled icons, borders or spacing and each rewritten image grows the repo. A label the page quotes or a new control can be that small too, so read the `minor` list (`--check --diff-dir <dir>` draws each difference) and recapture those shots with `--only <names>`.
 - **Repair as you go.** When a run fails, or a shot shows something that's broken or no longer matches its page, fix the script in the same change rather than leaving it for the next release: a failed shot stops the rest of its suite, so one stale step hides every shot after it. Check the whole set (`npm run screenshots -- --check`, then the Desktop-only shots with `--driver electron`) until nothing fails or is "not run", and update the shot's `description` when its screen changes.

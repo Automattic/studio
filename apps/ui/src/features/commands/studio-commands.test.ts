@@ -1,12 +1,14 @@
+import { CloudIcon, GlobeIcon } from '@studio/ds/icons';
 import { describe, expect, it, vi } from 'vitest';
 import { makeSession, makeSite } from '@/test/fake-connector';
-import { matchCommands } from './command-search';
+import { groupCommands, matchCommands } from './command-search';
 import { getSiteCommands } from './site-commands';
 import {
 	getAppCommands,
 	getChatCommands,
 	getPaletteChats,
 	getSettingCommands,
+	getSiteNavigationCommands,
 	type PaletteCommand,
 } from './studio-commands';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
@@ -24,10 +26,21 @@ const appCommands = ( overrides: Partial< Parameters< typeof getAppCommands >[ 0
 		openChat: vi.fn(),
 		savePreferences: vi.fn(),
 		toggleSidebar: vi.fn(),
-		openWhatsNew: vi.fn(),
 		openFeedback: vi.fn(),
 		...overrides,
 	} );
+
+it( 'only offers account access and site creation to guests', () => {
+	const guestLogin = vi.fn();
+	const openAddSite = vi.fn();
+	const commands = appCommands( { guestLogin, openAddSite } );
+	expect( commands.map( ( { id } ) => id ) ).toEqual( [ 'login', 'create-account', 'new-site' ] );
+	expect( matchCommands( commands, 'sign up' ) ).toHaveLength( 1 );
+	commands.forEach( ( command ) => command.run() );
+	expect( guestLogin.mock.calls ).toEqual( [ [ false ], [ true ] ] );
+	expect( groupCommands( commands )[ 0 ].heading ).toBeUndefined();
+	expect( openAddSite ).toHaveBeenCalledOnce();
+} );
 
 const studioSettings = ( signedIn = true ) =>
 	getSettingCommands( { scope: 'studio', signedIn, toggles: {}, openSettings: vi.fn() } );
@@ -56,6 +69,7 @@ const siteCommands = (
 		settingCommands: [],
 		openSettings: vi.fn(),
 		openHeaderPanel: vi.fn(),
+		publishNeedsInput: true,
 		newChat: vi.fn(),
 		reloadPreview: vi.fn(),
 		annotate: vi.fn(),
@@ -66,6 +80,34 @@ const siteCommands = (
 const site = ( id: string ) => ( { id, name: id, path: `/sites/${ id }` } ) as SiteDetails;
 const chat = ( id: string, ownerSitePath: string, updatedAt: string, extra = {} ) =>
 	( { id, title: id, ownerSitePath, updatedAt, ...extra } ) as unknown as AiSessionSummary;
+
+it( 'uses a globe for local sites and previews and a cloud for live sites', () => {
+	const remote = {
+		id: 42,
+		localSiteId: '',
+		lastPullTimestamp: null,
+		lastPushTimestamp: null,
+		name: 'Bakery',
+		url: 'https://bakery.wpcomstaging.com',
+		isStaging: false,
+		isPressable: false,
+		syncSupport: 'syncable',
+	} as const;
+	const sites = [
+		makeSite(),
+		makeSite( {
+			id: 'wpcom:41',
+			liveRemote: { provider: 'wpcom', site: { ...remote, id: 41, preview: { expired: false } } },
+		} ),
+		makeSite( { id: 'wpcom:42', liveRemote: { provider: 'wpcom', site: remote } } ),
+	];
+	const commands = getSiteNavigationCommands( sites, vi.fn() );
+	expect( commands.map( ( command ) => command.icon ) ).toEqual( [
+		GlobeIcon,
+		GlobeIcon,
+		CloudIcon,
+	] );
+} );
 
 describe( 'getAppCommands', () => {
 	const sites = [ site( 'pine' ), site( 'oak' ) ];
@@ -110,7 +152,7 @@ it( 'derives labels and availability from active context', () => {
 	const forSite = siteCommands( current, sites, {}, { pinned: true } );
 	const chatCommands = getChatCommands( makeSession( { id: 'chat', title: 'Current chat' } ), {
 		pinned: true,
-		working: true,
+		archiveBlocked: true,
 	} as unknown as Parameters< typeof getChatCommands >[ 1 ] );
 	const byId = ( id: string ) =>
 		[ ...app, ...forSite, ...chatCommands ].find( ( command ) => command.id === id );
@@ -140,7 +182,9 @@ it( 'finds the Publish command for sharing and previews', () => {
 			matchCommands( commands, query ).filter( ( command ) => command.id === 'publish' )
 		).toHaveLength( 1 );
 	}
-	commands.find( ( command ) => command.id === 'publish' )!.run();
+	const publish = commands.find( ( command ) => command.id === 'publish' )!;
+	expect( publish.group ).toBe( 'commands' );
+	publish.run();
 	expect( openHeaderPanel ).toHaveBeenCalledExactlyOnceWith( {
 		panel: 'publish',
 		siteId: 'one',
@@ -194,9 +238,9 @@ describe( 'getSettingCommands', () => {
 		const byLabel = ( label: string ) => commands.find( ( command ) => command.label === label )!;
 
 		expect( byLabel( 'Turn off “Show recent chats”' ).run ).toBe( toggle.run );
-		byLabel( 'Default terminal app' ).run();
+		byLabel( 'Terminal' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'general', undefined, 'terminal' );
-		byLabel( 'WordPress Studio CLI for terminal' ).run();
+		byLabel( 'Enable the CLI in your terminal' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'general', undefined, 'studio-cli' );
 		byLabel( 'Instructions' ).run();
 		expect( openSettings ).toHaveBeenCalledWith( 'instructions', undefined, 'agent-instructions' );
@@ -241,8 +285,8 @@ describe( 'getSettingCommands', () => {
 
 	it.each( [
 		[ 'shortcuts', 'settings-keyboard' ],
-		[ 'connect', 'settings-providers-ai-providers' ],
-		[ 'connect provider', 'settings-providers-ai-providers' ],
+		[ 'connect', 'settings-providers' ],
+		[ 'connect provider', 'settings-providers' ],
 		[ 'credit balance', 'settings-usage' ],
 		[ 'snapshots', 'settings-sharing' ],
 	] )( 'finds “%s” first by another name for a setting', ( query, id ) => {
@@ -271,13 +315,13 @@ describe( 'command search', () => {
 			{
 				...base,
 				id: 'prose',
-				group: 'settings',
+				group: 'go-to',
 				label: 'Choose editor',
 				keywords: [ 'Default IDE application' ],
 			},
-			{ ...base, id: 'keyword', group: 'settings', label: 'Code editor', keywords: [ 'IDE' ] },
-			{ ...base, id: 'words', group: 'settings', label: 'Choose IDE' },
-			{ ...base, id: 'exact', group: 'settings', label: 'IDE' },
+			{ ...base, id: 'keyword', group: 'go-to', label: 'Code editor', keywords: [ 'IDE' ] },
+			{ ...base, id: 'words', group: 'go-to', label: 'Choose IDE' },
+			{ ...base, id: 'exact', group: 'go-to', label: 'IDE' },
 		];
 		expect( ids( 'IDE', entries ).slice( 0, 2 ) ).toEqual( [ 'exact', 'words' ] );
 		expect( ids( 'IDE code', entries ) ).toEqual( [ 'keyword' ] );

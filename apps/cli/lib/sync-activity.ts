@@ -1,6 +1,7 @@
 import { SYNC_EVENTS } from '@studio/common/lib/cli-events';
-import { canCancelSyncActivity } from '@studio/common/lib/sync/cancel';
+import { canCancelSyncActivity, isCancelSyncMessage } from '@studio/common/lib/sync/cancel';
 import { emitCliEvent } from 'cli/lib/daemon-client';
+import { killAllLivePhpProcesses } from 'cli/lib/native-php/php-process';
 import type { SyncActivity, SyncEvent } from '@studio/common/lib/sync/activity';
 
 let latest: SyncEvent | undefined;
@@ -13,29 +14,55 @@ export function onCancel( cleanup: () => Promise< unknown > ): () => void {
 	return () => cancelCleanups.delete( cleanup );
 }
 
+let cancelling = false;
+
+/**
+ * Whether the sync is being cancelled. The command keeps running until the process exits, so a
+ * step failing because its PHP process was killed must not report or record that failure.
+ */
+export function isCancellingSync(): boolean {
+	return cancelling;
+}
+
 function cleanUpAndExit( reported?: Promise< void > ) {
+	cancelling = true;
+	// First, so nothing keeps writing while the cleanups undo what it wrote, or holds files they
+	// remove. Again before exiting, for a step the command started in between.
+	killAllLivePhpProcesses();
 	void Promise.allSettled( [
 		reported,
 		...[ ...cancelCleanups ].map( ( cleanup ) => cleanup() ),
-	] ).finally( () => process.exit( 1 ) );
+	] ).finally( () => {
+		killAllLivePhpProcesses();
+		process.exit( 1 );
+	} );
 }
 
 export function reportSyncActivity( siteId: string, activity: SyncActivity ): Promise< void > {
+	// The command keeps running until the process exits, but the cancel is the outcome: a later
+	// report would show the sync as running again, or failed.
+	if ( cancelling ) {
+		return Promise.resolve();
+	}
 	latest = { siteId, activity };
 	return emitCliEvent( { event: SYNC_EVENTS.ACTIVITY, data: latest } );
 }
 
 /**
- * Hosts cancel a sync by terminating the CLI process running it. Other SIGTERM listeners suppress
- * Node's default exit, so exit here, unless the sync is past the point where stopping is safe.
+ * Hosts cancel a sync with `CANCEL_SYNC_MESSAGE`, or by terminating the CLI process running it.
+ * Other SIGTERM listeners suppress Node's default exit, so exit here, unless the sync is past the
+ * point where stopping is safe.
+ *
+ * Returns a function that stops listening for the host's message, which the command must call once
+ * it's done: the listener holds the IPC channel open, so the process couldn't exit.
  */
-export function exitOnCancel(): void {
+export function exitOnCancel(): () => void {
 	// A host that quits mid-sync closes our output pipes. Writing to them would crash a sync that
 	// has to finish, like a pull halfway through rewriting the local site.
 	for ( const stream of [ process.stdout, process.stderr ] ) {
 		stream.on( 'error', () => undefined );
 	}
-	process.on( 'SIGTERM', () => {
+	const cancel = () => {
 		if ( ! latest ) {
 			cleanUpAndExit();
 			return;
@@ -51,5 +78,15 @@ export function exitOnCancel(): void {
 				provider: activity.provider,
 			} )
 		);
-	} );
+	};
+	process.on( 'SIGTERM', cancel );
+	const onMessage = ( message: unknown ) => {
+		if ( isCancelSyncMessage( message ) ) {
+			cancel();
+		}
+	};
+	process.on( 'message', onMessage );
+	return () => {
+		process.off( 'message', onMessage );
+	};
 }

@@ -2,9 +2,29 @@
    `composes: <name> from './recipes.module.css'`. They sit in the
    `ui` layer with the primitives, so a component's own rules override them. */
 @layer ui {
+	.commandRow {
+		display: flex;
+		align-items: center;
+		height: var( --control-size );
+		border-radius: var( --radius-command-row, var( --radius-menu-row ) );
+		font-size: var( --text-xs );
+		font-weight: var( --font-weight-medium );
+	}
+
 	.dismissIcon svg:not( [data-size] ) {
 		width: 11px;
 		height: 11px;
+	}
+
+	.navigationLabel,
+	[data-variant='sidebar'] > .navigationTab {
+		font-size: var( --text-sm );
+		line-height: var( --text-sm--line-height );
+	}
+
+	.siteHeaderTitle {
+		composes: navigationLabel;
+		font-weight: var( --font-weight-normal );
 	}
 
 	/* One line of text, cut with an ellipsis. */
@@ -14,8 +34,24 @@
 		white-space: nowrap;
 	}
 
+	.floatingShadow {
+		--surface-shadow: var( --shadow-floating );
+		box-shadow:
+			0 0 0 var( --hairline-width ) var( --popover-border ),
+			var( --surface-shadow );
+	}
+
 	.bandEdge {
 		box-shadow: inset 0 -1px 0 var( --border );
+	}
+
+	.resizeHighlight {
+		--resize-highlight: linear-gradient(
+			to bottom,
+			transparent,
+			var( --muted-foreground ) 42% 58%,
+			transparent
+		);
 	}
 
 	.headerFade {
@@ -27,23 +63,33 @@
 		);
 	}
 
+	.headerFadeMask {
+		--header-mask: linear-gradient(
+			to bottom,
+			transparent var( --header-clip, 0px ),
+			rgb( 0 0 0 / 0.65 ) calc( var( --header-clip, 0px ) + var( --header-fade, 0px ) * 0.35 ),
+			#000 calc( var( --header-clip, 0px ) + var( --header-fade, 0px ) )
+		);
+	}
+
+	.headerScrollFade {
+		composes: headerFadeMask;
+		mask-image: var( --header-mask );
+	}
+
 	.scrollFade {
-		mask-image: linear-gradient( to bottom, var( --surface-header-fade-stops ) ),
-			linear-gradient( #000, #000 ), linear-gradient( to top, var( --surface-fade-stops ) );
-		mask-size:
-			100% max( 0px, calc( var( --scroll-fade-top, 0px ) - var( --scroll-fade-top-inset, 0px ) ) ),
-			100%
-				max( 0px, calc( 100% - var( --scroll-fade-top, 0px ) - var( --scroll-fade-bottom, 0px ) ) ),
-			100%
-				max(
-					0px,
-					calc( var( --scroll-fade-bottom, 0px ) - var( --scroll-fade-bottom-inset, 0px ) )
-				);
-		mask-position:
-			left 0 top var( --scroll-fade-top-inset, 0px ),
-			left 0 top var( --scroll-fade-top, 0px ),
-			left 0 bottom var( --scroll-fade-bottom-inset, 0px );
-		mask-repeat: no-repeat;
+		composes: headerScrollFade;
+		--header-fade: var( --scroll-fade-top, 0px );
+		mask-image: var( --header-mask ),
+			linear-gradient(
+				to top,
+				transparent,
+				rgb( 0 0 0 / var( --surface-fade-low ) ) calc( var( --scroll-fade-bottom, 0px ) * 0.25 ),
+				rgb( 0 0 0 / var( --surface-fade-mid ) ) calc( var( --scroll-fade-bottom, 0px ) * 0.5 ),
+				rgb( 0 0 0 / var( --surface-fade-high ) ) calc( var( --scroll-fade-bottom, 0px ) * 0.75 ),
+				#000 var( --scroll-fade-bottom, 0px )
+			);
+		mask-composite: intersect;
 	}
 
 	.surfaceFade::before {
@@ -57,6 +103,12 @@
 	}
 
 	/* A hairline drawn inside an image's frame, so the image keeps its full size. */
+	.logoTileShape {
+		width: calc( var( --app-icon-size, 16px ) * 0.8 );
+		height: calc( var( --app-icon-size, 16px ) * 0.8 );
+		border-radius: 22.5%;
+	}
+
 	.imageOutline::after {
 		position: absolute;
 		inset: 0;
@@ -77,6 +129,20 @@
 		border-radius: var( --radius-attachment-thumbnail );
 		background-color: var( --muted );
 		color: var( --foreground );
+	}
+
+	@container ( max-width: 400px ) {
+		.attachmentThumbnail {
+			--attachment-remove-inset: 0px;
+
+			width: 48px;
+			height: 48px;
+		}
+
+		.attachmentThumbnail > [data-slot='spinner'] {
+			width: var( --space-3 );
+			height: var( --space-3 );
+		}
 	}
 
 	.attachmentThumbnailImage {
@@ -155,21 +221,23 @@
 
 @layer ui {
 	.errorShake[data-feedback='shake'] {
+		--error-shake-distance: var( --space-0_5 );
+
 		animation: errorShake var( --error-shake-duration, var( --motion-duration-quick ) )
 			cubic-bezier( 0.645, 0.045, 0.355, 1 );
 	}
 	@keyframes errorShake {
 		20% {
-			transform: translateX( calc( var( --error-shake-distance, 6px ) * -1 ) );
+			transform: translateX( calc( var( --error-shake-distance ) * -1 ) );
 		}
 		40% {
-			transform: translateX( calc( var( --error-shake-distance, 6px ) * 5 / 6 ) );
+			transform: translateX( calc( var( --error-shake-distance ) * 5 / 6 ) );
 		}
 		60% {
-			transform: translateX( calc( var( --error-shake-distance, 6px ) * -0.5 ) );
+			transform: translateX( calc( var( --error-shake-distance ) * -0.5 ) );
 		}
 		80% {
-			transform: translateX( calc( var( --error-shake-distance, 6px ) / 6 ) );
+			transform: translateX( calc( var( --error-shake-distance ) / 6 ) );
 		}
 	}
 	@media ( prefers-reduced-motion: reduce ) {

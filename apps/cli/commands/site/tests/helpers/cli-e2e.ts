@@ -17,7 +17,7 @@ import { SocketRequestClient } from 'cli/lib/socket';
 import cliPackageJson from '../../../../package.json';
 
 // `dist/cli/main.mjs` relative to this file (apps/cli/commands/site/tests/helpers).
-const CLI_MAIN = path.resolve( import.meta.dirname, '../../../../dist/cli/main.mjs' );
+export const CLI_MAIN = path.resolve( import.meta.dirname, '../../../../dist/cli/main.mjs' );
 
 // The real bundled WordPress that ships with Studio. `getServerFilesPath()`
 // derives from the config directory, so the harness symlinks this into the
@@ -129,6 +129,26 @@ const OFFLINE_ENV = {
 };
 
 /**
+ * The environment the CLI runs with: the isolated config, sites and daemon of `env`.
+ */
+export function getCliProcessEnv(
+	env: CliEnv,
+	{ offline = false }: { offline?: boolean } = {}
+): NodeJS.ProcessEnv {
+	return {
+		...process.env,
+		DEV_CONFIG_DIR: env.configDir,
+		STUDIO_PROCESS_MANAGER_HOME: env.daemonHome,
+		// Isolate the legacy Electron appdata dir too, which ignores DEV_CONFIG_DIR:
+		// the config import would otherwise read a real appdata-v1.json.
+		E2E: '1',
+		E2E_APP_DATA_PATH: env.root,
+		...( env.basePort ? { STUDIO_BASE_PORT: String( env.basePort ) } : {} ),
+		...( offline ? OFFLINE_ENV : {} ),
+	};
+}
+
+/**
  * Runs the built CLI, or the one at `cliMain`, with the given arguments against the isolated
  * environment. Resolves with the exit code and captured output once the process exits.
  */
@@ -141,17 +161,7 @@ export function runCli(
 		const child = spawn( process.execPath, [ cliMain, ...args ], {
 			// Non-TTY stdio so the CLI runs fully non-interactively.
 			stdio: [ 'ignore', 'pipe', 'pipe' ],
-			env: {
-				...process.env,
-				DEV_CONFIG_DIR: env.configDir,
-				STUDIO_PROCESS_MANAGER_HOME: env.daemonHome,
-				// Isolate the legacy Electron appdata dir too, which ignores DEV_CONFIG_DIR:
-				// the config import would otherwise read a real appdata-v1.json.
-				E2E: '1',
-				E2E_APP_DATA_PATH: env.root,
-				...( env.basePort ? { STUDIO_BASE_PORT: String( env.basePort ) } : {} ),
-				...( offline ? OFFLINE_ENV : {} ),
-			},
+			env: getCliProcessEnv( env, { offline } ),
 		} );
 
 		let stdout = '';

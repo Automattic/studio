@@ -1,8 +1,17 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { useCallback } from 'react';
+import { createContext, useCallback } from 'react';
 import { setProviderIntent } from '@/data/account-analytics';
 import { useConnector } from '@/data/core';
 import type { SettingsSectionId } from '@/data/settings-sections';
+
+export const KEYBOARD_SETTINGS_SHORTCUT_KEY = '/';
+export const OpenSettingsContext = createContext< ReturnType< typeof useOpenSettings > | null >(
+	null
+);
+
+type OpenSettingsOptions =
+	| { intent: 'build' | 'annotate'; scope?: string }
+	| { portRecovery: number | true };
 
 // Opens the settings dialog over the current screen, focusing the control of
 // the setting titled `focus` when given. While it is open, it moves the open
@@ -16,11 +25,13 @@ export function useOpenSettings() {
 			section: SettingsSectionId = 'general',
 			siteId?: string,
 			focus?: string,
-			accountIntent?: { intent: 'build' | 'annotate'; scope?: string }
+			options?: OpenSettingsOptions
 		) => {
 			setProviderIntent(
 				connector,
-				section === 'ai' || section === 'providers' ? accountIntent : undefined
+				options && 'intent' in options && ( section === 'ai' || section === 'providers' )
+					? options
+					: undefined
 			);
 			const search = router.state.location.search as { settings?: unknown };
 			void navigate( {
@@ -32,6 +43,8 @@ export function useOpenSettings() {
 					settings: section,
 					settingsSite: siteId,
 					settingsFocus: focus,
+					settingsPortRecovery:
+						options && 'portRecovery' in options ? options.portRecovery : undefined,
 				} ),
 			} );
 		},

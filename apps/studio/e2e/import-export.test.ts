@@ -23,10 +23,18 @@ test.describe( 'Import / Export', () => {
 	} );
 
 	test( 'reports a failed import of an invalid SQL file', async () => {
-		await new Sidebar( session.mainWindow ).importBackup(
+		await new Sidebar( session.mainWindow ).selectImportFile(
 			siteName,
 			path.join( __dirname, 'fixtures', 'sql', 'invalid-database.sql' )
 		);
+		const dialog = session.mainWindow.getByRole( 'alertdialog', {
+			name: `Import a database into ${ siteName }?`,
+			exact: true,
+		} );
+		await expect( dialog ).toHaveAccessibleDescription(
+			'This SQL file can overwrite data in the site’s database.'
+		);
+		await dialog.getByRole( 'button', { name: 'Import database', exact: true } ).click();
 
 		await expect( session.mainWindow.getByText( "Import didn't complete" ) ).toBeVisible( {
 			timeout: 120_000,

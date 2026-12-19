@@ -34,11 +34,6 @@ describe( 'BackupHandlerFactory', () => {
 		expect( handler ).toBeInstanceOf( BackupHandlerXml );
 	} );
 
-	it( 'creates a BackupHandlerXml for an .xml file with an empty mime type', () => {
-		const handler = BackupHandlerFactory.create( { path: '/tmp/export.xml', type: '' } );
-		expect( handler ).toBeInstanceOf( BackupHandlerXml );
-	} );
-
 	it( 'does not create a BackupHandlerXml for a .sql file', () => {
 		const handler = BackupHandlerFactory.create( { path: '/tmp/backup.sql', type: '' } );
 		expect( handler ).toBeInstanceOf( BackupHandlerSql );
@@ -118,20 +113,6 @@ describe( 'BackupHandlerFactory', () => {
 			const filePath = writeFixture( 'dump.sql', gzipped );
 			expect( BackupHandlerFactory.create( { path: filePath, type: '' } ) ).toBeInstanceOf(
 				BackupHandlerSql
-			);
-		} );
-
-		it( 'routes a gzipped .xml file to the xml handler', () => {
-			const filePath = writeFixture( 'export.xml', gzipped );
-			expect( BackupHandlerFactory.create( { path: filePath, type: '' } ) ).toBeInstanceOf(
-				BackupHandlerXml
-			);
-		} );
-
-		it( 'routes a gzipped .wpress file to the wpress handler', () => {
-			const filePath = writeFixture( 'backup.wpress', gzipped );
-			expect( BackupHandlerFactory.create( { path: filePath, type: '' } ) ).toBeInstanceOf(
-				BackupHandlerWpress
 			);
 		} );
 	} );

@@ -49,6 +49,7 @@ import {
 	getStreamingTail,
 } from '@/features/chats/session-view/conversation/transcript-items';
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
+import { SavingCheckpoint } from './saving-checkpoint';
 import styles from './style.module.css';
 import type { QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
@@ -500,6 +501,10 @@ export const Conversation = memo( function Conversation( {
 						);
 					case 'error-marker':
 						return <TurnErrorMarker key={ item.key } message={ item.message } />;
+					case 'checkpoint-saving':
+						return (
+							<SavingCheckpoint key={ item.key } siteId={ item.siteId } first={ item.first } />
+						);
 				}
 			} );
 		},

@@ -24,7 +24,6 @@ import {
 } from 'electron';
 import fs from 'fs';
 import fsPromises from 'fs/promises';
-import os from 'os';
 import nodePath from 'path';
 import * as Sentry from '@sentry/electron/main';
 import { recordAnnotationSubmitted } from '@studio/agent/node/annotation-tracks';
@@ -45,7 +44,7 @@ import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands'
 import { THINKING_SETTINGS, type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { type Blueprint } from '@studio/blueprints';
-import { openBlueprint } from '@studio/blueprints/node';
+import { readBlueprintPreview } from '@studio/blueprints/node';
 import { DEBUG_LOG_RELATIVE_PATH, PROTOCOL_PREFIX } from '@studio/common/constants';
 import {
 	createSiteSkill,
@@ -77,7 +76,6 @@ import {
 	isEmptyDir,
 	pathExists,
 	readLastLines,
-	recursiveCopyDirectory,
 } from '@studio/common/lib/fs-utils';
 import { generateNumberedName, generateSiteName } from '@studio/common/lib/generate-site-name';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
@@ -94,7 +92,6 @@ import {
 } from '@studio/common/lib/global-skills';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
-import { decodePassword } from '@studio/common/lib/passwords';
 import { isTracksEventName } from '@studio/common/lib/record-tracks-event';
 import {
 	ROOT_CA_CERT_PATH,
@@ -128,11 +125,12 @@ import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-t
 import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
-import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
 import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
 import {
+	copySite as copySiteViaCli,
 	deleteSite as deleteSiteViaCli,
 	PortConflictError,
 	SiteStartRefusedError,
@@ -198,7 +196,6 @@ import {
 	type TracksSiteCreateFlowType,
 	type TracksUiVersion,
 } from 'src/lib/tracks';
-import { updateSiteUrl } from 'src/lib/update-site-url';
 import { getLogsFilePath } from 'src/logging';
 import {
 	getMainWindow,
@@ -274,6 +271,7 @@ export {
 	getCheckpoints,
 	getCheckpointStorage,
 	restoreCheckpoint,
+	setSiteCheckpointsEnabled,
 } from 'src/modules/checkpoints/lib/ipc-handlers';
 
 export {
@@ -654,8 +652,6 @@ export async function setGlobalInstructionsEnabled(
 }
 
 const DEBUG_LOG_MAX_LINES = 50;
-const PROCESS_MANAGER_HOME =
-	process.env.STUDIO_PROCESS_MANAGER_HOME ?? nodePath.join( os.homedir(), '.studio', 'daemon' );
 
 function readWordPressDebugLog( sitePath: string ): string[] | undefined {
 	const debugLogPath = nodePath.join( sitePath, DEBUG_LOG_RELATIVE_PATH );
@@ -676,7 +672,7 @@ function findMostRecentLog( logsDir: string, prefix: string, suffix: string ): s
 }
 
 function readProcessManagerLogs( siteId: string ): { stdout?: string[]; stderr?: string[] } {
-	const logsDir = nodePath.join( PROCESS_MANAGER_HOME, 'logs' );
+	const logsDir = nodePath.join( getProcessManagerHome(), 'logs' );
 	const prefix = `studio-site-${ siteId }`;
 	const stdoutPath = findMostRecentLog( logsDir, `${ prefix }-out-`, '.log' );
 	const stderrPath = findMostRecentLog( logsDir, `${ prefix }-error-`, '.log' );
@@ -1098,45 +1094,19 @@ export async function deleteSite( event: IpcMainInvokeEvent, id: string, deleteF
 
 export async function copySite(
 	event: IpcMainInvokeEvent,
-	sourceSiteId: string,
-	newSiteId: string,
-	siteName: string
+	sourceSiteId: string
 ): Promise< SiteDetails > {
 	const sourceSite = await getSite( sourceSiteId );
 	if ( ! sourceSite ) {
 		throw new Error( 'Source site not found.' );
 	}
 
-	const defaultSiteDirectory = await getDefaultSiteDirectory();
-	const finalSitePath = nodePath.join( defaultSiteDirectory, sanitizeFolderName( siteName ) );
-
-	console.log( `Copying site '${ sourceSite.name }' to '${ siteName }'` );
-
-	await recursiveCopyDirectory( sourceSite.path, finalSitePath );
+	const site = await copySiteViaCli( executeCliCommand, sourceSite.path );
 
 	const sourceThumbnailPath = getSiteThumbnailPath( sourceSiteId );
-	const newThumbnailPath = getSiteThumbnailPath( newSiteId );
 	if ( fs.existsSync( sourceThumbnailPath ) ) {
-		await fs.promises.copyFile( sourceThumbnailPath, newThumbnailPath );
+		await fs.promises.copyFile( sourceThumbnailPath, getSiteThumbnailPath( site.id ) );
 	}
-
-	const site = await createSiteViaCli( {
-		path: finalSitePath,
-		name: siteName,
-		siteId: newSiteId,
-		phpVersion: sourceSite.phpVersion,
-		fileAccess: sourceSite.fileAccess,
-		adminUsername: sourceSite.adminUsername,
-		adminPassword: sourceSite.adminPassword
-			? decodePassword( sourceSite.adminPassword )
-			: undefined,
-		adminEmail: sourceSite.adminEmail,
-		noStart: true,
-		flowType: 'duplicate',
-	} );
-
-	// The copy keeps the source site's siteurl, so point it at the new port
-	await updateSiteUrl( site, `http://localhost:${ site.port }` );
 
 	return site;
 }
@@ -1692,8 +1662,7 @@ export async function listLocalFileTree(
 
 /** Reads the Blueprint at a path or URL for the add-site preview, without keeping anything. */
 export async function readBlueprint( _event: IpcMainInvokeEvent, source: string ) {
-	await using opened = await openBlueprint( source );
-	return opened.blueprint;
+	return readBlueprintPreview( source );
 }
 
 export function setTrafficLightState(

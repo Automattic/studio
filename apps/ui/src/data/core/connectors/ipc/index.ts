@@ -262,19 +262,7 @@ export function createIpcConnector(): Connector {
 		},
 
 		async copySite( sourceSiteId ): Promise< SiteDetails > {
-			const sites = ( await ipcApi.getSiteDetails() ) as SiteDetails[];
-			const sourceSite = sites.find( ( site ) => site.id === sourceSiteId );
-			if ( ! sourceSite ) {
-				throw new Error( 'Source site not found.' );
-			}
-			// The helper bumps the suffix (`Copy 2`, `Copy 3`…) when earlier
-			// copies already exist.
-			const baseName = `${ sourceSite.name } Copy`;
-			const newName = ( await ipcApi.generateNumberedNameFromList( baseName, sites ) ) as string;
-			const newSiteId = crypto.randomUUID();
-			return ( await unwrapIpcError(
-				ipcApi.copySite( sourceSiteId, newSiteId, newName )
-			) ) as SiteDetails;
+			return ( await unwrapIpcError( ipcApi.copySite( sourceSiteId ) ) ) as SiteDetails;
 		},
 
 		async generateProposedSiteName( usedSites ): Promise< string > {
@@ -301,15 +289,14 @@ export function createIpcConnector(): Connector {
 		},
 
 		async selectSiteFolder( defaultPath, options ): Promise< SelectedSiteFolder | null > {
-			const response = ( await ipcApi.showOpenFolderDialog(
-				options?.allowSiteFiles
-					? __( 'Choose a site source' )
-					: options?.allowBlueprints
-					? __( 'Open a site or Blueprint' )
-					: __( 'Choose folder for site' ),
-				defaultPath,
-				options
-			) ) as SelectedSiteFolder | null;
+			const title = options?.allowSiteFiles
+				? __( 'Choose a site source' )
+				: options?.allowBlueprints
+				? __( 'Open a site or Blueprint' )
+				: __( 'Choose folder for site' );
+			const response = await unwrapIpcError< SelectedSiteFolder | null >(
+				ipcApi.showOpenFolderDialog( title, defaultPath, options )
+			);
 			return response ?? null;
 		},
 
@@ -342,9 +329,9 @@ export function createIpcConnector(): Connector {
 		},
 
 		async readBlueprint( source ) {
-			return unwrapIpcError(
+			return unwrapIpcError< Blueprint | null >(
 				ipcApi.readBlueprint( source instanceof File ? getBlueprintFilePath( source ) : source )
-			) as Promise< Blueprint >;
+			);
 		},
 
 		async importSiteFromBackup( siteId, backupPath, options ): Promise< void > {
@@ -383,6 +370,10 @@ export function createIpcConnector(): Connector {
 
 		async setSiteFrontendAdminBar( siteId, hidden ) {
 			await ipcApi.setSiteFrontendAdminBar( siteId, hidden );
+		},
+
+		async setSiteCheckpointsEnabled( siteId, enabled ) {
+			await ipcApi.setSiteCheckpointsEnabled( siteId, enabled );
 		},
 
 		async getCheckpoints( siteId ) {

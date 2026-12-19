@@ -20,6 +20,21 @@ import {
 } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
 
+it( 'reports a failed gallery import without marking the edit as failed', () => {
+	const items = entriesToTranscriptItems( [
+		promptEntry( 'Edit the photo' ),
+		{
+			...turnClosedEntry( 'success' ),
+			data: { status: 'success', galleryImportFailed: true },
+		} as SessionEntry,
+	] );
+	expect( items ).toMatchObject( [
+		{ kind: 'user-text' },
+		{ kind: 'activity', status: 'success' },
+		{ kind: 'error-marker', message: expect.stringContaining( 'saved in chat' ) },
+	] );
+} );
+
 it.each( [ '', 'A partial reply' ] )(
 	'reuses completed conversation items while streaming %j',
 	( text ) => {

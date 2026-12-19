@@ -8,6 +8,7 @@ import {
 	restoreCheckpoint as restoreCheckpointViaCli,
 	type Checkpoint,
 } from '@studio/common/sites/checkpoints';
+import { setSiteCheckpointsEnabled as writeSiteCheckpointsEnabled } from '@studio/common/sites/metadata';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
 export async function getCheckpoints(
@@ -53,4 +54,12 @@ export async function getCheckpointStorage(
 	siteId: string
 ): Promise< number > {
 	return measureCheckpointStorage( siteId );
+}
+
+export async function setSiteCheckpointsEnabled(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	enabled: boolean
+): Promise< void > {
+	await writeSiteCheckpointsEnabled( siteId, enabled );
 }

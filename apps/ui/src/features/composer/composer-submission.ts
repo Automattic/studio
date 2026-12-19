@@ -43,6 +43,7 @@ export function toComposerDraftAttachments( {
 				mimeType: image.mimeType,
 				size: image.size,
 				dataBase64: image.dataBase64,
+				...( image.annotationCapture && { annotationCapture: true } ),
 			} )
 		),
 		...files.map(

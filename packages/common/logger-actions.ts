@@ -37,6 +37,7 @@ export enum SiteCommandLoggerAction {
 	ASSIGN_PORT = 'assignPort',
 	SETUP_WORDPRESS = 'setupWordPress',
 	SAVE_SITE = 'saveSite',
+	COPY_SITE = 'copySite',
 	APPLY_BLUEPRINT = 'applyBlueprint',
 	EXTRACT_BACKUP = 'extractBackup',
 	IMPORT_SITE = 'importSite',

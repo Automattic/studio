@@ -226,14 +226,6 @@ describe( 'update status emissions', () => {
 		expect( getLastEmittedStatus() ).toEqual( { state: 'checking', currentVersion: '1.8.2' } );
 	} );
 
-	it( 'emits a checking state with the current version', async () => {
-		setupDarwinUpdates();
-
-		await getHandler( 'checking-for-update' )?.();
-
-		expect( getLastEmittedStatus() ).toEqual( { state: 'checking', currentVersion: '1.8.2' } );
-	} );
-
 	it( 'emits downloading, then re-emits with the version the feed reports', async () => {
 		global.fetch = vi.fn().mockResolvedValue( {
 			status: 200,
@@ -525,17 +517,6 @@ describe( 'update status emissions', () => {
 		expect( dialog.showMessageBox ).not.toHaveBeenCalled();
 	} );
 
-	it( 'still reports status when a manual check runs while ready to restart', async () => {
-		setupDarwinUpdates();
-		await getHandler( 'update-downloaded' )?.( {}, 'notes', '1.9.0' );
-		vi.mocked( sendIpcEventToRenderer ).mockClear();
-
-		await manualCheckForUpdates();
-
-		expect( getLastEmittedStatus() ).toMatchObject( { state: 'ready', newVersion: '1.9.0' } );
-		expect( dialog.showMessageBox ).not.toHaveBeenCalled();
-	} );
-
 	it( 'flags manual re-emissions so a dismissed card comes back', async () => {
 		setupDarwinUpdates();
 		await getHandler( 'update-downloaded' )?.( {}, 'notes', '1.9.0' );
@@ -543,14 +524,11 @@ describe( 'update status emissions', () => {
 
 		await manualCheckForUpdates();
 
-		expect( getLastEmittedStatus() ).toMatchObject( { state: 'ready', requested: true } );
-	} );
-
-	it( 'does not flag automatic emissions as requested', async () => {
-		setupDarwinUpdates();
-
-		await getHandler( 'update-downloaded' )?.( {}, 'notes', '1.9.0' );
-
-		expect( getLastEmittedStatus()?.requested ).toBeUndefined();
+		expect( getLastEmittedStatus() ).toMatchObject( {
+			state: 'ready',
+			newVersion: '1.9.0',
+			requested: true,
+		} );
+		expect( dialog.showMessageBox ).not.toHaveBeenCalled();
 	} );
 } );

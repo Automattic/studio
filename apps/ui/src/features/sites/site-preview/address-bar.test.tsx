@@ -8,7 +8,6 @@ import {
 	getPathFromPreviewUrl,
 	getPreviewRealm,
 	getRealmNavigationPath,
-	getRealmOpenEvent,
 	isWordPressAuthPath,
 	parseOmniboxInput,
 	PreviewAddressBar,
@@ -148,14 +147,6 @@ describe( 'preview realms', () => {
 		expect( getPreviewRealm( '/wp-admin-guide/' ) ).toBe( 'frontend' );
 		expect( getPreviewRealm( '/phpmyadmin-notes/' ) ).toBe( 'frontend' );
 		expect( getPreviewRealm( EMAIL_PREVIEW_PATH ) ).toBe( 'email' );
-	} );
-
-	it( 'maps realms to open events', () => {
-		expect( getRealmOpenEvent( 'frontend' ) ).toBe( 'studio_site_open_in_browser' );
-		expect( getRealmOpenEvent( 'admin' ) ).toBe( 'studio_site_open_wp_admin' );
-		expect( getRealmOpenEvent( 'database' ) ).toBe( 'studio_site_open_phpmyadmin' );
-		expect( getRealmOpenEvent( 'email' ) ).toBe( 'studio_site_open_email' );
-		expect( getRealmOpenEvent( 'design' ) ).toBe( 'studio_site_open_design_system' );
 	} );
 
 	it( 'routes admin paths through auto-login', () => {

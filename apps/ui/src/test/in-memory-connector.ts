@@ -11,6 +11,7 @@ import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	applySidebarSiteOrder,
+	applySidebarSiteNameChange,
 	applySidebarChatOrder,
 	withSidebarSectionSorts,
 	applyWorkspaceSiteOrder,
@@ -302,6 +303,8 @@ export function createInMemoryConnector(
 		updateSite: async ( site ) => updateSite( site.id, site ),
 		setSiteFrontendAdminBar: async ( siteId, hidden ) =>
 			updateSite( siteId, { hideFrontendAdminBar: hidden ?? undefined } ),
+		setSiteCheckpointsEnabled: async ( siteId, enabled ) =>
+			updateSite( siteId, { checkpointsEnabled: enabled ? undefined : false } ),
 		getCheckpoints: async ( siteId ) => state.checkpoints[ siteId ] ?? [],
 		createCheckpoint: async ( siteId, name ) => {
 			const checkpoint = makeCheckpoint( {
@@ -514,6 +517,7 @@ export function createInMemoryConnector(
 			sidebarSectionChange,
 			sidebarLiveSectionChange,
 			sidebarPinToAdd,
+			sidebarSiteNameChange,
 			pinnedModelChange,
 			pinnedEffortChange,
 			...partial
@@ -544,6 +548,11 @@ export function createInMemoryConnector(
 					preferences.pinnedModelEfforts[ pinnedEffortChange.key ] = pinnedEffortChange.level;
 				else delete preferences.pinnedModelEfforts[ pinnedEffortChange.key ];
 			}
+			if ( sidebarSiteNameChange )
+				preferences.sidebarSiteNames = applySidebarSiteNameChange(
+					preferences.sidebarSiteNames,
+					sidebarSiteNameChange
+				);
 			if ( sidebarPinToAdd )
 				preferences.sidebarPins = [
 					...new Set( [ ...( state.preferences.sidebarPins ?? [] ), sidebarPinToAdd ] ),

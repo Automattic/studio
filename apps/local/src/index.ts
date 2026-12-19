@@ -37,7 +37,7 @@ import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-name
 import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands';
 import { THINKING_SETTINGS } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
-import { openBlueprint } from '@studio/blueprints/node';
+import { readBlueprintPreview } from '@studio/blueprints/node';
 import type { Blueprint } from '@studio/blueprints';
 import { DEBUG_LOG_RELATIVE_PATH } from '@studio/common/constants';
 import { isAgentAppId } from '@studio/common/lib/agent-apps';
@@ -99,7 +99,6 @@ import {
 	confineToRoot,
 	isEmptyDir,
 	isWordPressDirectory,
-	recursiveCopyDirectory,
 } from '@studio/common/lib/fs-utils';
 import { generateNumberedName, generateSiteName } from '@studio/common/lib/generate-site-name';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
@@ -116,7 +115,6 @@ import {
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
 import { isSupportedLocale } from '@studio/common/lib/locale';
-import { decodePassword } from '@studio/common/lib/passwords';
 import { closePortHolder } from '@studio/common/lib/port-holder';
 import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
 import {
@@ -183,7 +181,13 @@ import { connectLiveSite } from '@studio/common/sites/live-connection';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
-import { deleteSite, PortConflictError, startSite, stopSite } from '@studio/common/sites/lifecycle';
+import {
+	copySite,
+	deleteSite,
+	PortConflictError,
+	startSite,
+	stopSite,
+} from '@studio/common/sites/lifecycle';
 import { listSites } from '@studio/common/sites/list';
 import {
 	createCheckpoint,
@@ -193,7 +197,11 @@ import {
 	getCheckpointStorage,
 	restoreCheckpoint,
 } from '@studio/common/sites/checkpoints';
-import { setSiteFrontendAdminBar, updateSiteMetadata } from '@studio/common/sites/metadata';
+import {
+	setSiteCheckpointsEnabled,
+	setSiteFrontendAdminBar,
+	updateSiteMetadata,
+} from '@studio/common/sites/metadata';
 import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
 	getSiteCreationVisibility,
@@ -347,6 +355,7 @@ function toSiteDetails( site: SiteListItem ) {
 		sortOrder: site.sortOrder,
 		autoStart: site.autoStart,
 		hideFrontendAdminBar: site.hideFrontendAdminBar,
+		checkpointsEnabled: site.checkpointsEnabled,
 	};
 }
 
@@ -991,6 +1000,23 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	// --- Checkpoints ---------------------------------------------------------
+	api.patch(
+		'/sites/:id/checkpoints-enabled',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const parsed = z.object( { enabled: z.boolean() } ).safeParse( req.body );
+			if ( ! parsed.success ) {
+				res.status( 400 ).json( { error: 'enabled must be a boolean' } );
+				return;
+			}
+			if ( ! ( await readSite( req.params.id ) ) ) {
+				res.status( 404 ).json( { error: 'Site not found.' } );
+				return;
+			}
+			await setSiteCheckpointsEnabled( req.params.id, parsed.data.enabled );
+			res.sendStatus( 204 );
+		} )
+	);
+
 	api.get(
 		'/sites/:id/checkpoints',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -1533,59 +1559,12 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sites/:id/copy',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const sites = await listSites( execute );
-			const source = sites.find( ( s ) => s.id === req.params.id );
+			const source = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
 			if ( ! source ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
-			// `<name> Copy`, bumped to `Copy 2`, `Copy 3`… — mirrors the desktop.
-			const siteDirectory = await readDefaultSiteDirectory( sitesRoot );
-			const newName = await generateNumberedName(
-				`${ source.name } Copy`,
-				sites.map( ( s ) => s.name ),
-				siteDirectory
-			);
-			const newPath = path.join( siteDirectory, sanitizeFolderName( newName ) );
-			const newId = crypto.randomUUID();
-			await recursiveCopyDirectory( source.path, newPath );
-
-			// Build the copy's create args with the same shared helper createSite
-			// uses (no blueprint here, so there's nothing to clean up).
-			const { args } = buildSiteCreateArgs( {
-				path: newPath,
-				name: newName,
-				siteId: newId,
-				phpVersion: source.phpVersion,
-				adminUsername: source.adminUsername || undefined,
-				adminPassword: source.adminPassword ? decodePassword( source.adminPassword ) : undefined,
-				adminEmail: source.adminEmail || undefined,
-				flowType: 'duplicate',
-			} );
-			const created = await runCliCommand( execute, args, siteListItemSchema );
-			// The copied database still points at the source site's URL, so the copy
-			// would 301-redirect back to the source. Rewrite the URL across the DB to
-			// the copy's own — the same search-replace the desktop's updateSiteUrl does.
-			if ( created.url && source.url && created.url !== source.url ) {
-				await new Promise< void >( ( resolve, reject ) => {
-					const [ emitter ] = execute(
-						[
-							'wp',
-							'--path',
-							newPath,
-							'search-replace',
-							source.url,
-							created.url,
-							'--skip-columns=guid',
-						],
-						{ output: 'capture' }
-					);
-					emitter.on( 'success', () => resolve() );
-					emitter.on( 'failure', ( { error } ) => reject( error ) );
-					emitter.on( 'error', ( { error } ) => reject( error ) );
-				} );
-			}
-			res.json( toSiteDetails( created ) );
+			res.json( toSiteDetails( await copySite( execute, source.path ) ) );
 		} )
 	);
 
@@ -1680,8 +1659,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			}
 			uploads.delete( upload.path );
 			try {
-				await using opened = await openBlueprint( upload.path );
-				res.json( opened.blueprint );
+				res.json( await readBlueprintPreview( upload.path ) );
 			} finally {
 				rm( upload.directory, { recursive: true, force: true }, () => undefined );
 			}

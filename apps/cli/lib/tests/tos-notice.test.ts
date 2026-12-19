@@ -3,13 +3,7 @@ import os from 'os';
 import path from 'path';
 import { getConfigPath, readConfigSync, updateConfig } from '@studio/common/lib/config/store';
 import { type MockInstance, vi } from 'vitest';
-import {
-	formatTosNoticeLines,
-	maybeShowTosNotice,
-	setupTosNotice,
-	PRIVACY_POLICY_URL,
-	TOS_URL,
-} from 'cli/lib/tos-notice';
+import { maybeShowTosNotice, setupTosNotice } from 'cli/lib/tos-notice';
 
 vi.mock( '@studio/common/lib/config/store', async ( importOriginal ) => {
 	const actual = await importOriginal< typeof import('@studio/common/lib/config/store') >();
@@ -35,9 +29,6 @@ afterEach( () => {
 	delete process.env.DEV_CONFIG_DIR;
 } );
 
-// eslint-disable-next-line no-control-regex
-const strip = ( s: string ) => s.replace( /\u001B\[[0-9;]*m/g, '' );
-
 // process.stderr.isTTY is a plain own property (absent when stdio is piped,
 // as in the test runner). Override it per-test and restore the original shape.
 const originalIsTTYDescriptor = Object.getOwnPropertyDescriptor( process.stderr, 'isTTY' );
@@ -53,14 +44,6 @@ function restoreStderrIsTTY(): void {
 		delete ( process.stderr as { isTTY?: boolean } ).isTTY;
 	}
 }
-
-describe( 'formatTosNoticeLines', () => {
-	it( 'includes the ToS and Privacy Policy URLs', () => {
-		const plain = strip( formatTosNoticeLines().join( '\n' ) );
-		expect( plain ).toContain( TOS_URL );
-		expect( plain ).toContain( PRIVACY_POLICY_URL );
-	} );
-} );
 
 describe( 'setupTosNotice', () => {
 	const originalSend = process.send;

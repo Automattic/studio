@@ -5,6 +5,7 @@ import { getImageFilename, SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-im
 
 export type GalleryImage = {
 	entryId?: string;
+	annotationCapture?: boolean;
 	parent?: string;
 	origin?: number;
 	label: string;

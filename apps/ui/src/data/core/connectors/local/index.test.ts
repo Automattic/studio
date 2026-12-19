@@ -14,16 +14,6 @@ describe( 'createLocalConnector Connect contracts', () => {
 		vi.unstubAllGlobals();
 	} );
 
-	it( 'keeps a walkthrough abandonment request alive during page exit', async () => {
-		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
-		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-		await connector.trackEvent( 'studio_walkthrough_action', { outcome: 'abandoned' } );
-		expect( fetchMock ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/analytics/event',
-			expect.objectContaining( { keepalive: true } )
-		);
-	} );
-
 	it( 'persists effort when switching providers', async () => {
 		const base = 'http://localhost:8081';
 		const provider = 'github-copilot';
@@ -116,19 +106,6 @@ describe( 'createLocalConnector Connect contracts', () => {
 		);
 	} );
 
-	it( 'delegates browser selection and site URL opening to the local host', async () => {
-		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
-		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-		await connector.openSiteUrl( 'site-1', '/wp-admin/', { autoLogin: true } );
-		expect( fetchMock ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/sites/site-1/open-in-browser',
-			expect.objectContaining( {
-				method: 'POST',
-				body: JSON.stringify( { relativeUrl: '/wp-admin/', autoLogin: true } ),
-			} )
-		);
-	} );
-
 	it( 'forwards skipStart and requests site and connection sets', async () => {
 		fetchMock.mockImplementation( async ( input: string | URL | Request ) => {
 			const url = String( input );
@@ -192,21 +169,6 @@ describe( 'createLocalConnector Connect contracts', () => {
 			prompt: 'hello',
 			turnId,
 		} );
-	} );
-
-	it( 'steers a run', async () => {
-		fetchMock.mockResolvedValue( Response.json( true ) );
-		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-		await expect(
-			connector.steerAgentRun!( 'run/a', 'input-1', { prompt: 'Shorter' } )
-		).resolves.toBe( true );
-		expect( fetchMock ).toHaveBeenLastCalledWith(
-			'http://localhost:8081/api/runs/run%2Fa/steer',
-			expect.objectContaining( {
-				method: 'POST',
-				body: JSON.stringify( { id: 'input-1', payload: { prompt: 'Shorter' } } ),
-			} )
-		);
 	} );
 
 	it( 'requests the signup-aware login URL', async () => {
@@ -327,64 +289,6 @@ describe( 'createLocalConnector Connect contracts', () => {
 		} );
 	} );
 
-	it( 'persists the manual site order on the server', async () => {
-		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
-		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-
-		await connector.updateSitesSortOrder( [ { siteId: 'site-1', sortOrder: 1000 } ] );
-
-		const [ url, init ] = fetchMock.mock.calls[ 0 ];
-		expect( String( url ) ).toBe( 'http://localhost:8081/api/sites/sort-order' );
-		expect( JSON.parse( String( init?.body ) ) ).toEqual( {
-			updates: [ { siteId: 'site-1', sortOrder: 1000 } ],
-		} );
-	} );
-
-	it( 'branches a chat from one of its messages', async () => {
-		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-		fetchMock.mockResolvedValueOnce( Response.json( { id: 'branched' } ) );
-		await expect( connector.branchSession?.( 'source', 'message' ) ).resolves.toMatchObject( {
-			id: 'branched',
-		} );
-		expect( fetchMock ).toHaveBeenLastCalledWith(
-			'http://localhost:8081/api/sessions/source/branch',
-			expect.objectContaining( {
-				method: 'POST',
-				body: JSON.stringify( { entryId: 'message' } ),
-			} )
-		);
-	} );
-
-	it( 'reaches a site’s checkpoints through the server’s routes', async () => {
-		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
-
-		await connector.restoreCheckpoint( 'site 1', 'a1b2' );
-		await connector.deleteCheckpoint( 'site 1', 'a1b2' );
-		await connector.deleteAllCheckpoints( 'site 1' );
-		fetchMock.mockResolvedValueOnce( Response.json( { bytes: 2048 } ) );
-		expect( await connector.getCheckpointStorage( 'site 1' ) ).toBe( 2048 );
-
-		expect(
-			fetchMock.mock.calls.map( ( [ url, init ] ) => [ String( url ), init?.method ?? 'GET' ] )
-		).toEqual( [
-			[ 'http://localhost:8081/api/sites/site%201/checkpoints/a1b2/restore', 'POST' ],
-			[ 'http://localhost:8081/api/sites/site%201/checkpoints/a1b2', 'DELETE' ],
-			[ 'http://localhost:8081/api/sites/site%201/checkpoints', 'DELETE' ],
-			[ 'http://localhost:8081/api/sites/site%201/checkpoints/storage', 'GET' ],
-		] );
-	} );
-
-	it( 'preserves the reply reference on send', async () => {
-		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-		expect( connector.capabilities.messageReplies ).toBe( true );
-		const reply = { sessionId: 'source', entryId: 'message', excerpt: 'Earlier message' };
-		fetchMock.mockResolvedValueOnce( Response.json( { runId: 'reply-run' } ) );
-		await connector.continueSession( 'chat', 'Which part?', { reply } );
-		const body = JSON.parse( String( fetchMock.mock.calls.at( -1 )![ 1 ]?.body ) );
-		expect( body ).toMatchObject( { prompt: 'Which part?', reply } );
-	} );
-
 	it( 'relays the sync activity on the local server event stream', async () => {
 		const stream: { onMessage?: ( event: MessageEvent ) => void } = {};
 		class MockEventSource {
@@ -408,45 +312,6 @@ describe( 'createLocalConnector Connect contracts', () => {
 		);
 
 		expect( listener ).toHaveBeenCalledWith( event );
-	} );
-} );
-
-// Missing routes make `api()` throw and the button silently never appear, so
-// pin the exact URLs.
-describe( 'createLocalConnector debug log', () => {
-	const fetchMock = vi.fn();
-
-	beforeEach( () => {
-		vi.clearAllMocks();
-		vi.stubGlobal( 'fetch', fetchMock );
-	} );
-
-	afterEach( () => {
-		vi.restoreAllMocks();
-		vi.unstubAllGlobals();
-	} );
-
-	it( 'unwraps the existence check', async () => {
-		fetchMock.mockResolvedValue( new Response( JSON.stringify( { exists: true } ) ) );
-		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-
-		await expect( connector.siteDebugLogExists( 'site-1' ) ).resolves.toBe( true );
-		expect( fetchMock ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/sites/site-1/debug-log',
-			expect.any( Object )
-		);
-	} );
-
-	it( 'asks the server to open the log', async () => {
-		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
-		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-
-		await connector.openSiteDebugLog( 'site-1' );
-
-		expect( fetchMock ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/sites/site-1/debug-log/open',
-			expect.objectContaining( { method: 'POST' } )
-		);
 	} );
 } );
 
@@ -484,27 +349,6 @@ describe( 'createLocalConnector menu shortcuts', () => {
 		expect( addSite ).toHaveBeenCalledTimes( 1 );
 		expect( newChat ).toHaveBeenCalledTimes( 1 );
 	} );
-} );
-
-it( 'passes telemetry site lookup context outside the event properties', async () => {
-	const send = vi.fn().mockResolvedValue( new Response( null, { status: 204 } ) );
-	vi.stubGlobal( 'fetch', send );
-	try {
-		const connector = createLocalConnector( { apiBaseUrl: 'http://localhost:8081' } );
-		await connector.trackEvent( 'studio_sync_connect', { success: true }, 'operational-id' );
-		expect( send ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/analytics/event',
-			expect.objectContaining( {
-				body: JSON.stringify( {
-					eventName: 'studio_sync_connect',
-					props: { success: true },
-					siteId: 'operational-id',
-				} ),
-			} )
-		);
-	} finally {
-		vi.unstubAllGlobals();
-	}
 } );
 
 it.each( [

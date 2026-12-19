@@ -43,7 +43,7 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 
 /* A dragged site folds its chats at once, so the rows below settle before
    they are measured for the drop. */
-.dragWrapper[data-drag-source] .chatsPanel {
+.dragWrapper[data-drag-source] .chats {
 	display: none;
 }
 
@@ -53,13 +53,11 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	border-radius: var( --radius-control );
 }
 
-.groupPanel,
-.chatsPanel {
+.groupPanel {
 	overflow: clip;
 }
 
-.groupPanel:has( [data-drag-source] ),
-.chatsPanel:has( [data-drag-source] ) {
+.groupPanel:has( [data-drag-source] ) {
 	overflow: visible;
 }
 
@@ -261,8 +259,7 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 @media ( prefers-reduced-motion: reduce ) {
-	.groupPanel,
-	.chatsPanel {
+	.groupPanel {
 		transition-duration: 0s;
 	}
 }

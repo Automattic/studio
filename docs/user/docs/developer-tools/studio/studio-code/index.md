@@ -89,6 +89,8 @@ The agent can also make images for your site. See [Image generation in WordPress
 - <span id="uploads"></span>**Desktop:** drag files into the chat, paste them, or click **+** in the composer and choose **Add files**. You can also drag an image from a web page in your browser into the chat. To attach a screenshot of the site preview, choose **Take screenshot** from **Browser options** above the preview.
 - **Terminal:** drag files into the chat, or point to a local file or folder.
 
+When you send images in a site’s chat, WordPress Studio adds them to that site’s **Media Library**. This includes screenshots and reference images you attach. On a live site, anyone with the image URL may be able to view it.
+
 In the desktop app, you can keep typing while a file loads. If you send before it’s ready, the message goes out once every attachment has finished loading. To drop a file that’s still loading, click the close button on its chip.
 
 The Fast tier reads text only. To send an image, choose Balanced or Strong, or another provider’s model, first.

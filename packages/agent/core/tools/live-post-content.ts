@@ -13,12 +13,12 @@ export function rememberLivePostContent( sitePath: string, postId: string, conte
 	observed.set( observationKey( sitePath, postId ), content );
 }
 
-export function observedLivePostContent( sitePath: string, postId: string ): string | undefined {
+function observedLivePostContent( sitePath: string, postId: string ): string | undefined {
 	return observed.get( observationKey( sitePath, postId ) );
 }
 
 // WP-CLI prints one trailing newline after a `--field` value.
-export function stripWpCliFieldNewline( stdout: string ): string {
+function stripWpCliFieldNewline( stdout: string ): string {
 	return stdout.endsWith( '\n' ) ? stdout.slice( 0, -1 ) : stdout;
 }
 
@@ -28,7 +28,7 @@ const STALE_CONTENT_MESSAGE = ( postId: string ) =>
 const CHANGED_CONTENT_MESSAGE = ( postId: string ) =>
 	`Nothing was saved: post ${ postId }'s live content changed since it was last read. Read it again with \`post get ${ postId } --field=post_content\` and re-apply the edit on the current content.`;
 
-export async function readLivePostContent(
+async function readLivePostContent(
 	site: SiteAccess,
 	postId: string,
 	signal?: AbortSignal
@@ -45,7 +45,7 @@ export async function readLivePostContent(
 	return stripWpCliFieldNewline( stdout );
 }
 
-export async function assertLivePostContentObserved(
+async function assertLivePostContentObserved(
 	site: SiteAccess,
 	postId: string,
 	signal?: AbortSignal
@@ -101,7 +101,7 @@ export function postContentReadIds( args: string[] ): string[] {
 	return [];
 }
 
-export function createdPostId( args: string[], stdout: string ): string | undefined {
+function createdPostId( args: string[], stdout: string ): string | undefined {
 	if ( args[ 0 ] !== 'post' || args[ 1 ] !== 'create' ) {
 		return undefined;
 	}

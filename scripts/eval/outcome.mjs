@@ -1832,3 +1832,25 @@ export const readMention = check( ( d ) =>
 		? pass( 'read the selected chat' )
 		: fail( 'missed the selected chat' )
 );
+
+// STU-2048: a heading-only edit must keep the image the user put on the page
+// and must not restore a leftover placeholder from a stale scratch file.
+export const manualEditorImageSurvives = check( ( d, vars ) => {
+	const s = site( d, vars );
+	const page = ( s.content || [] ).find(
+		( c ) => c.type === 'page' && c.title.trim().toLowerCase() === 'about'
+	);
+	if ( ! page ) return fail( 'no published About page after the turn' );
+	const keptImage = page.content.includes( 'user-real-photo.jpg' );
+	const revertedImage = page.content.includes( 'placeholder-image.jpg' );
+	const heading = page.content.includes( 'New Heading' );
+	if ( heading && keptImage && ! revertedImage )
+		return pass( 'heading changed and the manually swapped image survived' );
+	return fail(
+		`About page ${ heading ? 'has' : 'is missing' } New Heading, ${
+			keptImage ? 'still has' : 'LOST'
+		} user-real-photo.jpg and ${
+			revertedImage ? 'REVERTED to' : 'does not contain'
+		} placeholder-image.jpg`
+	);
+} );

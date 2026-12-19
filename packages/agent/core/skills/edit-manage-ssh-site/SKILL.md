@@ -21,6 +21,7 @@ On a WordPress.com site, `wpcom_request` still does what only WordPress.com does
 ## Change Content and Templates
 
 - Write the block markup with Write to a file in the drafts folder the Active site section names, check it with `validate_blocks` (`filePath`), then run `wp_cli` `post create <file> --post_type=page --post_title=… --post_status=publish` or `post update <id> <file>`. Inline `--post_content` only for a line or two.
+- Before editing an existing page or post, read its current live content (`post get <id> --field=post_content`) and write that into the drafts file. Never reuse a drafts file or markup from an earlier task or session: the user may have edited the page in WordPress since then.
 - Templates and template parts the user changed in the Site Editor are `wp_template` and `wp_template_part` posts: update those posts. A template the user never changed lives in the theme; create the post (`post create <file> --post_type=wp_template --post_name=<slug>` with the `wp_theme` term set to the theme's slug) instead of editing the theme's file.
 - Global styles are the `wp_global_styles` post's JSON content: read it, change it, and write it back whole with `post update <id> <file>`.
 - Use only core blocks, color through the theme's palette slugs (`{"backgroundColor":"primary"}`) rather than hex values, and no emojis or decorative HTML comments.

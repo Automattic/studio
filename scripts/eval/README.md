@@ -87,6 +87,7 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **jetpack-catchall-slideshow** — Jetpack is active and the front page uses a `jetpack/*` block.
 - **woocommerce-shop-setup** — WooCommerce is active with published products.
 - **child-theme-for-installed-theme** — Regression for STU-2017. The active theme is a child of Ollie, Ollie still matches its WordPress.org release file for file, and headings have a font family.
+- **stale-content-hydration** — Regression for STU-2048. The live About page already has the photo the user set in the editor, and a leftover scratch file still has the placeholder. A heading-only edit keeps the user's photo.
 - **section-uses-theme-palette** — The site keeps WordPress's default theme (`WP_DEFAULT_THEME` of its version), and what the turn added (pages, saved templates, custom CSS, theme files changed from the release) uses palette colors with no hardcoded hex.
 - **inline-block-constrained-alignment** — No CSS rule gives a block wrapper class an inline-level `display`, which escapes the constrained layout's centering.
 - **repeated-treatment-uses-block-style** — A registered block style variation is applied at least twice, no raw font size repeats three or more times, and some front-page block is styled through a block setting with a preset value.

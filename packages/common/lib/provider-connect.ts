@@ -33,7 +33,12 @@ const CALLBACK_PATH = '/auth/callback';
 // The redirect each provider's loopback sign-in waits for; starting again replaces it.
 const listeners = new Map<
 	ProviderId,
-	{ id: string; redirect: Promise< URL >; deliver( url: URL ): void; close(): void }
+	{
+		id: string;
+		redirect: Promise< URL >;
+		deliver( url: URL ): void;
+		close(): void;
+	}
 >();
 
 async function listenForRedirect( provider: ProviderId, attemptId: string ): Promise< string > {
@@ -77,8 +82,10 @@ async function listenForRedirect( provider: ProviderId, attemptId: string ): Pro
 		close();
 		assertProviderConnectAttempt( provider, attemptId );
 	}
-	listeners.set( provider, { id, redirect, deliver, close } );
+	// Providers that register a client for Studio bind it to this address, so it stays the same
+	// across sign-ins but for the port, which loopback redirects may change (RFC 8252).
 	const { port } = server.address() as { port: number };
+	listeners.set( provider, { id, redirect, deliver, close } );
 	return `http://127.0.0.1:${ port }${ CALLBACK_PATH }`;
 }
 
@@ -131,13 +138,16 @@ export async function receiveRedirect(
 			listener.redirect,
 			...( pasteUrl ? [ pasteUrl().then( ( pasted ) => new URL( pasted.trim() ) ) ] : [] ),
 		] );
+		if ( url.pathname !== CALLBACK_PATH ) {
+			throw new ConnectError( __( 'That sign-in was for another attempt. Try again.' ) );
+		}
 		if ( url.searchParams.get( 'error' ) ) {
 			throw new ConnectError( __( 'Signing in was declined.' ), 'denied' );
 		}
 		if ( handoff.state && url.searchParams.get( 'state' ) !== handoff.state ) {
 			throw new ConnectError( __( 'That sign-in was for another attempt. Try again.' ) );
 		}
-		return { ...handoff, ...Object.fromEntries( url.searchParams ) };
+		return { ...Object.fromEntries( url.searchParams ), ...handoff };
 	} finally {
 		listener.close();
 	}

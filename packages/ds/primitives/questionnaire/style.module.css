@@ -6,14 +6,20 @@
 		min-inline-size: 0;
 	}
 
+	.questionnaire[data-variant='message'] {
+		padding-block-end: max( 0px, var( --space-message-inline ) - var( --space-message-block ) );
+	}
+
 	/* The legend sits above the fieldset's content rather than in its flex
 	   layout, so it spaces itself from the choices. */
 	.title {
-		padding: var( --space-2 ) var( --space-1_5 );
-		color: var( --foreground );
-		font-weight: inherit;
-		line-height: inherit;
+		margin-block-end: var( --space-2 );
 		text-wrap: pretty;
+	}
+
+	.questionnaire[data-variant='message'] > .title {
+		margin-block-end: var( --space-3 );
+		padding-inline-start: calc( var( --space-1_5 ) / 2 );
 	}
 
 	.description {
@@ -22,13 +28,9 @@
 		line-height: var( --text-xs--line-height );
 	}
 
-	.questionnaire > .description {
-		padding-inline: var( --space-1_5 );
-	}
-
 	.choices {
 		display: grid;
-		gap: var( --space-0_5 );
+		gap: var( --space-row-gap );
 	}
 
 	.choices[data-layout='grid'] {
@@ -41,65 +43,14 @@
 
 	.item {
 		position: relative;
+		display: grid;
 		min-width: 0;
 	}
 
-	.input {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset( 50% );
-		white-space: nowrap;
-		opacity: 0;
-	}
-
-	.choice {
-		display: flex;
-		align-items: center;
-		gap: var( --space-2_5 );
-		width: 100%;
-		padding: var( --space-1_5 );
-		border-radius: var( --radius-lg );
-		color: var( --foreground );
-		text-align: start;
-		cursor: pointer;
-	}
-
-	.choice:hover:not( :has( > .input:disabled ) ) {
-		background-color: var( --hover );
-	}
-
-	@media ( prefers-reduced-motion: no-preference ) {
-		.choice,
-		.letter {
-			transition-property: color, background-color;
-			transition-duration: var( --motion-duration-feedback );
-			transition-timing-function: ease;
-		}
-	}
-
-	.choice:has( > .input:focus-visible ) {
-		box-shadow: inset 0 0 0 1px var( --input-ring );
-	}
-
-	.questionnaire:not( :disabled ) .choice:has( > .input:disabled:not( :checked ) ) {
-		opacity: 0.5;
-		cursor: default;
-	}
-
-	.choice:has( > .input:disabled ) {
-		cursor: default;
-	}
-
-	.questionnaire:disabled :is( .title, .choice, .letter ) {
-		color: var( --muted-foreground );
-	}
-
-	.choice[data-media] {
-		flex-wrap: wrap;
-		align-content: flex-start;
-		height: 100%;
+	.answer {
+		padding: var( --space-control-inset ) var( --space-control-inline );
+		border-radius: var( --radius-control );
+		background-color: var( --selected );
 	}
 
 	.label {
@@ -107,46 +58,6 @@
 		flex: 1;
 		flex-direction: column;
 		min-width: 0;
-		line-height: var( --leading-snug );
-	}
-
-	.choice[data-muted] .label > :first-child {
-		color: var( --muted-foreground );
-	}
-
-	.letter {
-		display: inline-flex;
-		flex: none;
-		align-items: center;
-		justify-content: center;
-		width: 24px;
-		height: 24px;
-		border-radius: var( --radius-sm );
-		background-color: var( --border );
-		color: var( --foreground );
-		font-size: var( --text-xxs );
-		font-weight: var( --font-weight-medium );
-		line-height: var( --leading-none );
-	}
-
-	.item[data-checked] .letter,
-	.answer .letter {
-		background-color: var( --accent );
-		color: var( --accent-foreground );
-	}
-
-	.answer {
-		display: flex;
-		align-items: center;
-		gap: var( --space-2_5 );
-		padding: var( --space-1_5 );
-		border-radius: var( --radius-lg );
-		color: var( --foreground );
-	}
-
-	.answerLabel {
-		flex: 1;
-		min-width: 0;
-		line-height: var( --leading-snug );
+		overflow-wrap: anywhere;
 	}
 }

@@ -27,9 +27,6 @@ vi.mock( 'cli/lib/sqlite-collations', () => ( {
 	),
 	replaceMysql8OnlyCollations: vi.fn().mockResolvedValue( undefined ),
 } ) );
-vi.mock( 'cli/lib/sqlite-journal-mode', () => ( {
-	resetSqliteJournalModeToRollback: vi.fn().mockResolvedValue( undefined ),
-} ) );
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	updateSiteLatestCliPid: vi.fn(),
 } ) );
@@ -315,7 +312,6 @@ describe( 'WordPress Server Manager', () => {
 
 			const [ , props ] = vi.mocked( recordTracksEvent ).mock.calls[ 0 ];
 			expect( props ).toEqual( {
-				channel: 'studio-cli',
 				command: 'start',
 				success: false,
 				cpu_count: expect.any( Number ),

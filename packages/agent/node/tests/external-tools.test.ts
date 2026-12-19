@@ -3,7 +3,7 @@ import os, { tmpdir } from 'os';
 import path from 'path';
 import { setGlobalSkillEnabled } from '@studio/common/lib/global-skills';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadSkills } from '@studio/agent/node/skills';
+import { loadSkills } from '@studio/agent/core/skills';
 import { resolveExternalTools } from '@studio/agent/node/tools';
 import { createFakeHost, fakeSite } from './fake-host';
 
@@ -12,6 +12,7 @@ describe( 'resolveExternalTools', () => {
 		const names = resolveExternalTools( createFakeHost() ).map( ( tool ) => tool.name );
 		expect( names[ 0 ] ).toBe( 'studio_instructions' );
 		expect( names ).toContain( 'present_design_options' );
+		expect( names ).not.toContain( 'confirm_action' );
 	} );
 
 	it( 'adds the declared settings of the core blocks a result shows, from the site the call names, once', async () => {

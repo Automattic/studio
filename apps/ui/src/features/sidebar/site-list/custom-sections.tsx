@@ -1,116 +1,38 @@
 import {
-	hasSidebarSectionName,
-	type SidebarSection,
-} from '@studio/common/lib/user-settings/sidebar-sections';
-import {
 	AlertDialog,
 	Button,
-	Dialog,
-	DialogClose,
 	DialogContent,
 	DialogFooter,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-	Field,
-	FieldError,
-	IconButton,
-	Input,
+	SidebarIconButton,
 	Menu,
 } from '@studio/ds';
-import {
-	EllipsisVerticalIcon,
-	FolderOpenIcon,
-	GlobeIcon,
-	PencilIcon,
-	PlusIcon,
-	TrashIcon,
-} from '@studio/ds/icons';
+import { EllipsisVerticalIcon, PencilIcon, PlusIcon, TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { createContext, useContext, useId, useRef, useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
+import type { SiteFilter } from '@/data/use-sidebar-view';
+import { SiteFilterMenu } from './site-filters';
+import { SiteSortMenuItems } from './sort-menu';
 import styles from './style.module.css';
 
-export type SectionEditor = { siteIds?: string[]; section?: SidebarSection };
-export const SiteSectionContext = createContext<
-	| {
-			sections: SidebarSection[];
-			move: ( siteIds: string[], sectionId?: string ) => void;
-			create: ( siteIds?: string[] ) => void;
-	  }
-	| undefined
->( undefined );
-
-export function SiteSectionSubmenu( {
-	siteIds,
-	pinned,
-	onChoose,
-}: {
-	siteIds: string[];
-	pinned: boolean;
-	onChoose?: () => void;
-} ) {
-	const context = useContext( SiteSectionContext );
-	if ( ! context ) return null;
-	const selected = new Set( siteIds );
-	const groups = context.sections.filter( ( section ) =>
-		section.siteIds.some( ( id ) => selected.has( id ) )
-	);
-	const current =
-		! pinned && groups.length === 1 && siteIds.every( ( id ) => groups[ 0 ].siteIds.includes( id ) )
-			? groups[ 0 ].id
-			: '';
-	const move = ( sectionId?: string ) => {
-		context.move( siteIds, sectionId );
-		onChoose?.();
-	};
-
-	return (
-		<Menu.SubmenuRoot>
-			<Menu.SubmenuTrigger>
-				<FolderOpenIcon closed />
-				{ __( 'Section' ) }
-			</Menu.SubmenuTrigger>
-			<Menu.SubmenuPopup>
-				{ ( groups.length > 0 || pinned ) && (
-					<Menu.Item onClick={ () => move() }>
-						<GlobeIcon />
-						{ __( 'Move to Sites' ) }
-					</Menu.Item>
-				) }
-				{ context.sections.length > 0 && (
-					<Menu.RadioGroup value={ current } onValueChange={ move }>
-						{ context.sections.map( ( section ) => (
-							<Menu.RadioItem key={ section.id } value={ section.id }>
-								{ section.name }
-							</Menu.RadioItem>
-						) ) }
-					</Menu.RadioGroup>
-				) }
-				{ ( context.sections.length > 0 || pinned ) && <Menu.Separator /> }
-				<Menu.Item
-					onClick={ () => {
-						context.create( siteIds );
-						onChoose?.();
-					} }
-				>
-					<PlusIcon />
-					{ __( 'New section' ) }
-				</Menu.Item>
-			</Menu.SubmenuPopup>
-		</Menu.SubmenuRoot>
-	);
-}
-
-export function SectionActions( {
-	section,
+export function SiteGroupMenu( {
+	name,
+	sorts,
 	onRename,
 	onCreate,
 	onRemove,
+	filter,
+	onFilter,
 }: {
-	section: SidebarSection;
-	onRename: () => void;
-	onCreate: () => void;
-	onRemove: () => void;
+	name?: string;
+	sorts?: ComponentProps< typeof SiteSortMenuItems >;
+	onRename?: () => void;
+	onCreate?: () => void;
+	onRemove?: () => void;
+	filter: SiteFilter;
+	onFilter?: ( filter: SiteFilter ) => void;
 } ) {
 	const [ confirming, setConfirming ] = useState( false );
 	const cancelRef = useRef< HTMLButtonElement >( null );
@@ -119,119 +41,66 @@ export function SectionActions( {
 			<Menu.Root>
 				<Menu.Trigger
 					render={
-						<IconButton
-							variant="muted-ghost"
+						<SidebarIconButton
 							className={ styles.groupHoverAction }
 							icon={ <EllipsisVerticalIcon /> }
-							label={ sprintf( __( 'Options for %s' ), section.name ) }
+							label={ name ? sprintf( __( 'Options for %s' ), name ) : __( 'Site list options' ) }
 						/>
 					}
 				/>
 				<Menu.Popup side="bottom" align="start">
-					<Menu.Item onClick={ onRename }>
-						<PencilIcon />
-						{ __( 'Rename' ) }
-					</Menu.Item>
-					<Menu.Item onClick={ onCreate }>
-						<PlusIcon />
-						{ __( 'New section' ) }
-					</Menu.Item>
-					<Menu.Separator />
-					<Menu.Item destructive onClick={ () => setConfirming( true ) }>
-						<TrashIcon />
-						{ __( 'Delete section' ) }
-					</Menu.Item>
+					{ sorts && <SiteSortMenuItems { ...sorts } /> }
+					{ onFilter && <SiteFilterMenu filter={ filter } onChange={ onFilter } /> }
+					{ ( sorts || onFilter ) && ( onCreate || onRename ) && <Menu.Separator /> }
+					{ onCreate && (
+						<Menu.Item onClick={ onCreate }>
+							<PlusIcon />
+							{ __( 'New section' ) }
+						</Menu.Item>
+					) }
+					{ onRename && (
+						<Menu.Item onClick={ onRename }>
+							<PencilIcon />
+							{ __( 'Rename' ) }
+						</Menu.Item>
+					) }
+					{ name && onRemove && (
+						<>
+							<Menu.Separator />
+							<Menu.Item destructive onClick={ () => setConfirming( true ) }>
+								<TrashIcon />
+								{ __( 'Delete section' ) }
+							</Menu.Item>
+						</>
+					) }
 				</Menu.Popup>
 			</Menu.Root>
-			<AlertDialog open={ confirming } onOpenChange={ setConfirming }>
-				<DialogContent layout="confirmation" initialFocus={ cancelRef }>
-					<DialogHeader>
-						<DialogTitle>{ __( 'Delete section?' ) }</DialogTitle>
-						<DialogDescription>
-							{ sprintf(
-								__( '“%s” will be removed. The sites in this section are kept.' ),
-								section.name
-							) }
-						</DialogDescription>
-					</DialogHeader>
-					<DialogFooter>
-						<Button ref={ cancelRef } onClick={ () => setConfirming( false ) }>
-							{ __( 'Cancel' ) }
-						</Button>
-						<Button
-							variant="destructive"
-							onClick={ () => {
-								setConfirming( false );
-								onRemove();
-							} }
-						>
-							{ __( 'Delete' ) }
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</AlertDialog>
-		</>
-	);
-}
-
-export function SectionDialog( {
-	editor,
-	onClose,
-	onSave,
-}: {
-	editor: SectionEditor;
-	onClose: () => void;
-	onSave: ( name: string ) => void;
-} ) {
-	const [ name, setName ] = useState( editor.section?.name ?? '' );
-	const sections = useContext( SiteSectionContext )?.sections ?? [];
-	const errorId = useId();
-	const trimmedName = name.trim();
-	const duplicate = hasSidebarSectionName( sections, trimmedName, editor.section?.id );
-	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
-			<DialogContent layout="compact">
-				<form
-					className={ styles.sectionForm }
-					onSubmit={ ( event ) => {
-						event.preventDefault();
-						if ( trimmedName && ! duplicate ) onSave( trimmedName );
-					} }
-				>
-					<DialogHeader>
-						<DialogTitle>
-							{ editor.section ? __( 'Rename section' ) : __( 'New section' ) }
-						</DialogTitle>
-						{ ! editor.section && (
+			{ name && onRemove && (
+				<AlertDialog open={ confirming } onOpenChange={ setConfirming }>
+					<DialogContent layout="compact" initialFocus={ cancelRef }>
+						<DialogHeader>
+							<DialogTitle>{ __( 'Delete section?' ) }</DialogTitle>
 							<DialogDescription>
-								{ __( 'Group related sites in your sidebar.' ) }
+								{ sprintf( __( 'Sites in “%s” will move to Sites.' ), name ) }
 							</DialogDescription>
-						) }
-					</DialogHeader>
-					<Field>
-						<Input
-							autoFocus
-							aria-label={ __( 'Section name' ) }
-							aria-describedby={ duplicate ? errorId : undefined }
-							aria-invalid={ duplicate || undefined }
-							placeholder={ __( 'Section name' ) }
-							value={ name }
-							onChange={ ( event ) => setName( event.target.value ) }
-						/>
-						{ duplicate && (
-							<FieldError id={ errorId }>
-								{ __( 'A section with this name already exists.' ) }
-							</FieldError>
-						) }
-					</Field>
-					<DialogFooter>
-						<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
-						<Button variant="accent" type="submit" disabled={ ! trimmedName || duplicate }>
-							{ editor.section ? __( 'Save' ) : __( 'Create section' ) }
-						</Button>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+						</DialogHeader>
+						<DialogFooter>
+							<Button ref={ cancelRef } onClick={ () => setConfirming( false ) }>
+								{ __( 'Cancel' ) }
+							</Button>
+							<Button
+								variant="destructive"
+								onClick={ () => {
+									setConfirming( false );
+									onRemove();
+								} }
+							>
+								{ __( 'Delete' ) }
+							</Button>
+						</DialogFooter>
+					</DialogContent>
+				</AlertDialog>
+			) }
+		</>
 	);
 }

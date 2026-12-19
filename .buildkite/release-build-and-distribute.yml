@@ -118,6 +118,7 @@ steps:
 
           # `--maxsockets 1` works around npm/cli#4652 (ECONNRESETs on Linux);
           # see install-node-dependencies.sh for the original rationale.
+          export STUDIO_DOWNLOAD_CACHE_DIR="$$PWD/vendor/studio-downloads"
           npm ci --unsafe-perm --no-audit --no-progress --maxsockets 1
 
           echo "--- :node: Building DEB"

@@ -9,7 +9,7 @@ import {
 } from 'react';
 import {
 	useComposerAttachments,
-	useFileDrop,
+	useComposerDrop,
 	type ComposerAttachment,
 } from '@/data/use-composer-attachments';
 import {
@@ -18,32 +18,48 @@ import {
 	removeAnnotations,
 	useSiteAnnotations,
 } from '@/features/annotations';
+import { usePendingDraftAttachments } from './draft-store';
 import { pendingComposerFilesSlot } from './pending-files';
 
 // File/image attachments (attach button, drop and paste). Images ride as
 // base64 content blocks; other files are referenced by disk path. The site's
 // staged annotations show first, as one file.
 export function useDraftAttachments( {
+	draftKey,
 	initialAttachments,
+	editing,
 	siteId,
 	annotationSiteId,
 	dropTarget,
 	textareaRef,
 }: {
+	draftKey?: string;
 	initialAttachments: ComposerAttachment[];
+	editing: boolean;
 	siteId?: string;
 	annotationSiteId?: string;
 	dropTarget: HTMLElement | null;
 	textareaRef: RefObject< { focus(): void } | null >;
 } ) {
+	// A read can finish while the user edits a queued message. Keep each
+	// draft's uploads and failures with the draft that owns them.
+	const draft = useComposerAttachments( initialAttachments, { retainFailures: true } );
+	usePendingDraftAttachments( draftKey, draft );
+	const edit = useComposerAttachments( [], { retainFailures: true } );
 	const {
 		error: attachmentError,
+		errorKind: attachmentErrorKind,
+		dismissError: dismissAttachmentError,
 		attachments,
 		addFiles,
+		addDroppedImage,
+		hasFailedAttachment,
+		pendingAttachments,
+		attachmentStatus,
 		removeAttachment,
 		restore: restoreAttachments,
 		pasteHandlers,
-	} = useComposerAttachments( initialAttachments );
+	} = editing ? edit : draft;
 	const pendingFiles = useSyncExternalStore(
 		pendingComposerFilesSlot.subscribe,
 		pendingComposerFilesSlot.getSnapshot
@@ -64,14 +80,12 @@ export function useDraftAttachments( {
 	const shownAttachments = annotationsAttachment
 		? [ annotationsAttachment, ...attachments ]
 		: attachments;
-	const dropFiles = useCallback(
-		( files: FileList ) => {
-			void addFiles( files );
-			textareaRef.current?.focus();
-		},
-		[ addFiles, textareaRef ]
-	);
-	const isDraggingFiles = useFileDrop( dropTarget, dropFiles );
+	const focusComposer = useCallback( () => textareaRef.current?.focus(), [ textareaRef ] );
+	const isDraggingFiles = useComposerDrop( dropTarget, {
+		addFiles,
+		addDroppedImage,
+		onDrop: focusComposer,
+	} );
 
 	useEffect( () => {
 		return watchComposerFilePaste( ( files ) => {
@@ -99,8 +113,20 @@ export function useDraftAttachments( {
 			  )
 			: removeAttachment( attachment.id );
 
+	const { pendingAttachments: editPending, restore: restoreEdit } = edit;
 	return {
+		draftAttachments: draft.attachments,
+		resetEditAttachments: useCallback(
+			( next: ComposerAttachment[] ) => {
+				for ( const pending of editPending ) pending.cancel();
+				restoreEdit( next );
+			},
+			[ editPending, restoreEdit ]
+		),
+		addFiles,
 		attachmentError,
+		attachmentErrorKind,
+		dismissAttachmentError,
 		attachments,
 		restoreAttachments,
 		pasteHandlers,
@@ -109,6 +135,10 @@ export function useDraftAttachments( {
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
+		hasFailedAttachment,
+		pendingAttachments,
+		attachmentStatus,
+		focusComposer,
 		onFileInputChange,
 	};
 }

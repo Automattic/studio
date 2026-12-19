@@ -1,4 +1,5 @@
 import { designInspectorPlugin } from './design-inspector-plugin';
+import { liveAssetsPlugin } from './live-assets-plugin';
 import { skillDescriptionsPlugin } from './skill-descriptions-plugin';
 import { createRequire } from 'module';
 import { resolve } from 'path';
@@ -52,13 +53,12 @@ const browserDevEntryPlugin: Plugin = {
 // same-origin, as it does when that server serves the built app.
 const studioUiServer = process.env.STUDIO_UI_SERVER ?? 'http://localhost:8081';
 
-// Studio Cloud's control plane, a separate service, which serves `/cloud/*` next to the page.
-const studioCloudControl = process.env.STUDIO_CLOUD_CONTROL ?? 'http://localhost:3460';
+// The service Studio Cloud's browser app is served with (`npm run dev:live` in studio-cloud).
+const studioLiveService = process.env.STUDIO_LIVE_SERVICE ?? 'http://localhost:3461';
 
-// The browser targets build the app on their own entry, output and port, so the
+// A browser target builds the app on its own entry, output and port, so the
 // default Electron-renderer build (`dist/`, port 5200) stays byte-for-byte
-// unchanged. Both are wired to the HTTP/SSE `local` connector: `local` is served
-// by `studio ui`, `cloud` by Studio Cloud next to its control plane.
+// unchanged. `local` is wired to the HTTP/SSE `local` connector and served by `studio ui`.
 const TARGETS: Partial<
 	Record<
 		string,
@@ -79,22 +79,23 @@ const TARGETS: Partial<
 			'/auth/callback': { target: studioUiServer, changeOrigin: true },
 		},
 	},
-	// Studio Cloud: the page and its control plane on one origin, the user's machine on another.
-	cloud: {
-		entry: 'index.cloud.html',
-		outDir: 'dist-cloud',
+	// Studio Cloud in the browser alone: the page, with its service (sign-in, chats, the SSH client)
+	// on the same origin.
+	live: {
+		entry: 'index.live.html',
+		outDir: 'dist-live',
 		port: 3456,
-		proxy: {
-			'/cloud': { target: studioCloudControl, changeOrigin: true },
-			'/auth/callback': { target: studioCloudControl, changeOrigin: true },
-		},
+		proxy: Object.fromEntries(
+			[ '/api', '/auth', '/ssh' ].map( ( prefix ) => [ prefix, { target: studioLiveService } ] )
+		),
 	},
 };
 const target = TARGETS[ process.env.STUDIO_TARGET ?? '' ];
+const isLive = process.env.STUDIO_TARGET === 'live';
 
 // Release builds upload source maps under the app's release. The Electron renderer reports through
-// the desktop app's Sentry client; the browser builds (`studio ui`, Studio Cloud) report on their own,
-// and don't serve their maps.
+// the desktop app's Sentry client; the browser build (`studio ui`) reports on its own, and doesn't
+// serve its maps.
 const { sentryRelease, isDevEnvironment } = getSentryReleaseInfo(
 	createRequire( import.meta.url )( '../studio/package.json' ).version
 );
@@ -111,6 +112,7 @@ export default defineConfig( {
 		skillDescriptionsPlugin(),
 		react(),
 		...( devEntry ? [ browserDevEntryPlugin ] : [] ),
+		...( isLive ? [ liveAssetsPlugin() ] : [] ),
 		// Sentry must be the last plugin
 		uploadSourceMaps &&
 			sentryVitePlugin( {
@@ -133,6 +135,9 @@ export default defineConfig( {
 	resolve: {
 		alias: {
 			'@': resolve( __dirname, 'src' ),
+			// The agent's browser runtime and the core it shares with Node aren't in the package's
+			// `exports`, which names what an app may import; the browser app's backend runs them.
+			...( isLive ? { '@studio/agent': resolve( __dirname, '../../packages/agent' ) } : {} ),
 			// `@wp-playground/blueprints` ships the schema validator as a sibling
 			// module that isn't listed in the package's `exports` map. Shared
 			// helpers in @studio/blueprints (validate.ts) import it via

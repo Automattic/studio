@@ -7,6 +7,7 @@ import type { AiModel, Provider } from '../types';
 export const OPENAI_AI_MODELS = [
 	{ id: 'gpt-6.1-terra', label: () => 'GPT-6.1 Terra' },
 	{ id: 'gpt-6.2-sol', label: () => 'GPT-6.2 Sol' },
+	{ id: 'gpt-6.3-astra', label: () => 'GPT-6.3 Astra' },
 ] as const satisfies readonly AiModel[];
 
 export const openaiConnectInput = () =>
@@ -34,7 +35,7 @@ const mark =
 export const openaiProvider: Provider< OpenaiConfig > = {
 	id: 'openai',
 	label: 'OpenAI',
-	description: () => __( 'Sign in with ChatGPT or use an OpenAI API key.' ),
+	description: () => __( 'Use ChatGPT or an OpenAI API key.' ),
 	learnMoreUrl: 'https://platform.openai.com/api-keys',
 	icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">${ mark }</svg>`,
 	logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 36 36"><rect x="-6" y="-6" width="36" height="36" fill="#FFF"/><g fill="#000">${ mark }</g></svg>`,
@@ -66,7 +67,12 @@ export const openaiProvider: Provider< OpenaiConfig > = {
 				  };
 		},
 		remember: ( config ) =>
-			config.method === 'chatgpt' ? { clientId: config.clientId } : undefined,
+			config.method === 'chatgpt'
+				? {
+						clientId: config.clientId,
+						...( config.redirectPath ? { redirectPath: config.redirectPath } : {} ),
+				  }
+				: undefined,
 	},
 	ai: {
 		models: OPENAI_AI_MODELS,

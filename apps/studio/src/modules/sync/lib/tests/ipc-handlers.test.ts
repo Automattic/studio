@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/electron/main';
 import { CliCommandError } from '@studio/common/lib/cli-process';
+import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import { readSitePath } from '@studio/common/sites/site-path';
 import { vi } from 'vitest';
 import { pullSite, pushSite } from 'src/modules/sync/lib/ipc-handlers';
@@ -8,6 +9,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 const { pull, push } = vi.hoisted( () => ( { pull: vi.fn(), push: vi.fn() } ) );
 
 vi.mock( '@sentry/electron/main', () => ( { captureException: vi.fn() } ) );
+vi.mock( '@studio/common/lib/sync/reprint-pull', () => ( { isReprintPullEnabled: vi.fn() } ) );
 vi.mock( '@studio/common/sites/site-path', () => ( { readSitePath: vi.fn() } ) );
 vi.mock( '@studio/common/sites/sync', () => ( {
 	createSyncRunner: () => ( { pull, push, cancel: vi.fn() } ),
@@ -20,7 +22,6 @@ describe( 'sync failure reporting', () => {
 	beforeEach( () => {
 		vi.mocked( readSitePath ).mockResolvedValue( '/sites/test' );
 	} );
-	afterEach( () => vi.unstubAllEnvs() );
 
 	it.each( [
 		{
@@ -28,7 +29,7 @@ describe( 'sync failure reporting', () => {
 			provider: 'wpcom',
 			run: pullSite,
 			runner: pull,
-			flag: '1',
+			reprint: true,
 			engine: 'reprint',
 		},
 		{
@@ -36,7 +37,7 @@ describe( 'sync failure reporting', () => {
 			provider: 'wpcom',
 			run: pullSite,
 			runner: pull,
-			flag: undefined,
+			reprint: false,
 			engine: 'backup',
 		},
 		{
@@ -44,7 +45,7 @@ describe( 'sync failure reporting', () => {
 			provider: 'spacefast',
 			run: pullSite,
 			runner: pull,
-			flag: '1',
+			reprint: true,
 			engine: undefined,
 		},
 		{
@@ -52,13 +53,13 @@ describe( 'sync failure reporting', () => {
 			provider: 'wpcom',
 			run: pushSite,
 			runner: push,
-			flag: '1',
+			reprint: true,
 			engine: undefined,
 		},
 	] )(
 		'reports a failed $provider $direction (engine $engine) and rethrows it',
-		async ( { direction, provider, run, runner, flag, engine } ) => {
-			vi.stubEnv( 'STUDIO_ENABLE_PULL_REPRINT', flag );
+		async ( { direction, provider, run, runner, reprint, engine } ) => {
+			vi.mocked( isReprintPullEnabled ).mockReturnValue( reprint );
 			const error = new CliCommandError( {
 				lastErrorMessage: 'Failed to pull site: preflight_failed',
 				cliCommandResult: undefined,

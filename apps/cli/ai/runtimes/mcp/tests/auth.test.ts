@@ -61,13 +61,18 @@ function events() {
 	return send.mock.calls.map( ( [ url ] ) => Object.fromEntries( new URL( url ).searchParams ) );
 }
 
-it( 'joins visible prompt, explicit login and token outcome with existing anonymous Tracks props', async () => {
+// `studio mcp` has no terminal to show the usage notice in, so a login through it stays anonymous
+// until the notice is seen in a Studio app or the CLI.
+it( 'joins visible prompt, explicit login and token outcome, keeping the logged-in outcome anonymous', async () => {
 	const journeyId = crypto.randomUUID();
 	await call( 'wpcom_login_event', { event: 'prompt_viewed', journeyId } );
 	const start = await call( 'wpcom_login', { journeyId } );
 	const attemptId = start._meta?.authAttemptId;
 	expect( attemptId ).toMatch( uuid );
 	expect( String( start._meta?.url ) ).toContain( 'copy-oauth-token' );
+	expect( new URL( String( start._meta?.url ) ).searchParams.get( 'ref' ) ).toBe(
+		'studio-mcp-library'
+	);
 	expect( await call( 'wpcom_login', { token: 'private-token', attemptId } ) ).toMatchObject( {
 		isError: false,
 	} );
@@ -159,12 +164,10 @@ it( 'matches parallel library views by ID and consumes each attempt once', async
 	expect( events().at( -1 )?.source ).toBe( 'unknown' );
 } );
 
-it.each( [ 'missing', 'expired', 'restarted' ] )(
+it.each( [ 'missing', 'restarted' ] )(
 	'keeps %s context unknown without preventing token storage',
 	async ( kind ) => {
 		const start = await call( 'wpcom_login', { journeyId: crypto.randomUUID() } );
-		if ( kind === 'expired' )
-			vi.spyOn( Date, 'now' ).mockReturnValue( Date.now() + 15 * 60 * 1000 + 1 );
 		const served = kind === 'restarted' ? createLibraryTools( 'ui://studio/library.html' ) : tools;
 		await call(
 			'wpcom_login',

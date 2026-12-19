@@ -10,7 +10,11 @@ import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'fs/prom
 import path from 'path';
 import { syncMuPluginSettings } from './mu-plugin-settings.ts';
 import { PREVIEW_SHORTCUTS_SCRIPT } from './preview-shortcuts-script.ts';
-import { getMuPluginsPath, getMuPluginSettingsPath } from './well-known-paths.ts';
+import {
+	getAdminApiSecretPath,
+	getMuPluginsPath,
+	getMuPluginSettingsPath,
+} from './well-known-paths.ts';
 
 export interface MuPlugin {
 	filename: string;
@@ -194,6 +198,10 @@ STUDIO_PREVIEW_SHORTCUTS;
 		}
 		if ( isset( $_GET['studio-hide-adminbar'] ) || $studio_hide_admin_bar ) {
 			add_filter( 'show_admin_bar', '__return_false', PHP_INT_MAX );
+		} elseif ( isset( $_COOKIE['studio_show_admin_bar'] ) ) {
+			// Studio's browser asked to show the admin bar, which overrides the
+			// profile's "Show Toolbar when viewing site" and themes that hide it.
+			add_filter( 'show_admin_bar', 'is_user_logged_in', PHP_INT_MAX );
 		}
 		`,
 	} );
@@ -411,6 +419,23 @@ STUDIO_PREVIEW_SHORTCUTS;
 			exit;
 		}
 
+		// The user's browser is local too, so any page they open could post here.
+		// Only Studio knows the secret, and a cross-site form can't send a header.
+		$studio_admin_api_secret = trim( (string) @file_get_contents( '${ escapePhpSingleQuotedString(
+			getAdminApiSecretPath()
+		) }' ) );
+		$studio_admin_api_given = $_SERVER['HTTP_X_STUDIO_ADMIN_SECRET'] ?? '';
+		if (
+			'' === $studio_admin_api_secret ||
+			! is_string( $studio_admin_api_given ) ||
+			! hash_equals( $studio_admin_api_secret, $studio_admin_api_given )
+		) {
+			status_header( 403 );
+			header( 'Content-Type: application/json' );
+			echo json_encode( [ 'error' => 'Missing or wrong admin API secret' ] );
+			exit;
+		}
+
 		// The API needs only WordPress core, so the site's plugins are not loaded for it.
 		add_filter( 'option_active_plugins', '__return_empty_array' );
 		add_filter( 'site_option_active_sitewide_plugins', '__return_empty_array' );
@@ -559,26 +584,6 @@ STUDIO_PREVIEW_SHORTCUTS;
 		`,
 	} );
 
-	// A hosted `studio serve` serves its sites to itself with a certificate from its own
-	// authority, which WordPress's bundled certificates don't include.
-	if ( process.env.STUDIO_CA_BUNDLE ) {
-		muPlugins.push( {
-			filename: '0-machine-ca-bundle.php',
-			content: `<?php
-			$studio_ca_bundle = getenv( 'STUDIO_CA_BUNDLE' );
-			if ( $studio_ca_bundle && is_readable( $studio_ca_bundle ) ) {
-				add_filter( 'http_request_args', function ( $args ) use ( $studio_ca_bundle ) {
-					$args['sslcertificates'] = $studio_ca_bundle;
-					return $args;
-				} );
-			}
-			`,
-		} );
-	}
-
-	// Studio Cloud's gate lets only the signed-in owner reach a site, from wherever they are.
-	const autoLoginGatedElsewhere = Boolean( process.env.STUDIO_SITE_URL_TEMPLATE );
-
 	// Auto-login functionality via dedicated endpoint
 	muPlugins.push( {
 		filename: '0-auto-login.php',
@@ -599,8 +604,17 @@ STUDIO_PREVIEW_SHORTCUTS;
 				return;
 			}
 
-			if ( ! ${ autoLoginGatedElsewhere ? 'true' : 'studio_request_is_local()' } ) {
+			if ( ! studio_request_is_local() ) {
 				wp_die( 'Auto-login works only from this computer.', '', array( 'response' => 403 ) );
+			}
+
+			if ( isset( $_GET['studio-show-admin-bar'] ) ) {
+				setcookie( 'studio_show_admin_bar', '1', array(
+					'expires'  => time() + YEAR_IN_SECONDS,
+					'path'     => COOKIEPATH,
+					'httponly' => true,
+					'samesite' => 'Lax',
+				) );
 			}
 
 			if ( is_user_logged_in() ) {

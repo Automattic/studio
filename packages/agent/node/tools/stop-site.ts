@@ -1,6 +1,8 @@
+import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { defineTool, LOCAL_CHANGE } from './define-tool';
-import { textResult } from './utils';
+import { defineTool, LOCAL_CHANGE } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 export const stopSiteTool = defineTool(
 	'site_stop',
@@ -14,10 +16,15 @@ export const stopSiteTool = defineTool(
 			await context.host.sites.stop( site, context.onProgress );
 			return textResult( `Site "${ site.name }" stopped.` );
 		} catch ( error ) {
-			throw new Error(
-				`Failed to stop site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to stop site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},
-	{ promptSnippet: 'Stop a running site', annotations: LOCAL_CHANGE }
+	{
+		promptSnippet: 'Stop a running site',
+		title: () => __( 'Stop a site' ),
+		annotations: LOCAL_CHANGE,
+	}
 );

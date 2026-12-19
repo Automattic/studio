@@ -171,7 +171,8 @@ export const HELPERS: Record< ( typeof HELPER_NAMES )[ number ], Helper > = {
 	async openAddSite( { w } ) {
 		const tabs = w.getByRole( 'tablist', { name: 'Ways to add a site' } );
 		await tabs.waitFor( { timeout: 10_000 } ).catch( async () => {
-			await w.getByRole( 'button', { name: 'Add site' } ).first().click();
+			const trigger = w.getByRole( 'button', { name: 'Add site', exact: true } ).first();
+			await trigger.click();
 			await tabs.waitFor();
 		} );
 	},
@@ -196,7 +197,8 @@ export const HELPERS: Record< ( typeof HELPER_NAMES )[ number ], Helper > = {
 		await glideTo( ctx, button );
 		await button.click();
 		// The menu itself, not one of its items: items are renamed and regrouped between releases.
-		await ctx.w.getByRole( 'menu', { name: 'Site menu', exact: true } ).waitFor();
+		// It is named after the site, so it is found by role alone.
+		await ctx.w.getByRole( 'menu' ).first().waitFor();
 	},
 
 	/**

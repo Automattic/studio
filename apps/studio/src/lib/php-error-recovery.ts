@@ -1,10 +1,27 @@
 import fs from 'fs';
 import http from 'http';
 import nodePath from 'path';
+import { setTimeout as delay } from 'timers/promises';
 import { PROXY_PROCESS_NAME } from '@studio/common/constants';
+import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { watch as watchPaths } from 'chokidar';
 
 const WATCH_POLL_INTERVAL_MS = 2000;
+const REBIND_ATTEMPTS = 5;
+const REBIND_DELAY_MS = 300;
+
+type RecoverySite = { id: string; port: number; path: string };
+type ReadPm2Logs = ( siteId: string ) => { stdout?: string[]; stderr?: string[] };
+type StartSite = () => Promise< unknown >;
+type OnRecoveryStateChange = ( running: boolean ) => void | Promise< void >;
+
+type PendingRetry = {
+	controller: AbortController;
+	closing: Promise< void >;
+	binding?: Promise< void >;
+};
+
+const pendingRetries = new Map< string, PendingRetry >();
 
 interface PhpWatcher {
 	close: () => Promise< void >;
@@ -309,17 +326,113 @@ function generateErrorPageHtml( errorMessage: string ): string {
 /**
  * Start error recovery for a site with a PHP error.
  * Serves an error page on the site's port and watches for PHP file changes.
- * On file change, retries starting the site.
+ * On file change, retries starting the site and reports whether recovery resumed if PHP still fails.
  */
 export async function startErrorRecovery(
-	site: { id: string; port: number; path: string },
+	site: RecoverySite,
 	errorMessage: string,
-	readPm2Logs: ( siteId: string ) => { stdout?: string[]; stderr?: string[] },
-	startSite: () => Promise< unknown >
+	readPm2Logs: ReadPm2Logs,
+	startSite: StartSite,
+	onRecoveryStateChange?: OnRecoveryStateChange
+): Promise< void > {
+	await stopErrorRecovery( site.id );
+	await serveErrorRecovery( site, errorMessage, readPm2Logs, startSite, onRecoveryStateChange );
+}
+
+async function rebindErrorRecovery(
+	site: RecoverySite,
+	serve: () => Promise< void >,
+	signal: AbortSignal
+): Promise< void > {
+	for ( let attempt = 1; ; attempt++ ) {
+		signal.throwIfAborted();
+		try {
+			await serve();
+			return;
+		} catch ( error ) {
+			if (
+				! isErrnoException( error ) ||
+				error.code !== 'EADDRINUSE' ||
+				attempt === REBIND_ATTEMPTS
+			) {
+				throw error;
+			}
+			console.log(
+				`[PHP Recovery - ${ site.id }] Port ${ site.port } still in use; retrying recovery bind`
+			);
+			await delay( REBIND_DELAY_MS, undefined, { signal } );
+		}
+	}
+}
+
+async function retrySite(
+	site: RecoverySite,
+	readPm2Logs: ReadPm2Logs,
+	startSite: StartSite,
+	onRecoveryStateChange?: OnRecoveryStateChange
+): Promise< void > {
+	const { id, port } = site;
+	const controller = new AbortController();
+	const retry: PendingRetry = {
+		controller,
+		closing: closeRecovery( id ),
+	};
+	pendingRetries.set( id, retry );
+	try {
+		console.log( `[PHP Recovery - ${ id }] PHP file change detected, retrying...` );
+		await retry.closing;
+		if ( controller.signal.aborted ) {
+			return;
+		}
+		try {
+			await startSite();
+			console.log( `[PHP Recovery - ${ id }] Site recovered successfully` );
+			return;
+		} catch {
+			// PHP still fails; restore the error page and watcher unless recovery was stopped.
+		}
+		if ( controller.signal.aborted ) {
+			return;
+		}
+
+		let running = false;
+		try {
+			const { stdout = [], stderr = [] } = readPm2Logs( id );
+			const errorMessage = parsePhpError( [ ...stdout, ...stderr ].join( '\n' ) );
+			retry.binding = rebindErrorRecovery(
+				site,
+				() =>
+					serveErrorRecovery( site, errorMessage, readPm2Logs, startSite, onRecoveryStateChange ),
+				controller.signal
+			);
+			await retry.binding;
+			running = true;
+		} catch ( error ) {
+			if ( ! controller.signal.aborted ) {
+				console.error(
+					`[PHP Recovery - ${ id }] Failed to restart recovery on port ${ port }:`,
+					error
+				);
+			}
+		}
+		if ( ! controller.signal.aborted ) {
+			await onRecoveryStateChange?.( running );
+		}
+	} finally {
+		if ( pendingRetries.get( id ) === retry ) {
+			pendingRetries.delete( id );
+		}
+	}
+}
+
+async function serveErrorRecovery(
+	site: RecoverySite,
+	errorMessage: string,
+	readPm2Logs: ReadPm2Logs,
+	startSite: StartSite,
+	onRecoveryStateChange?: OnRecoveryStateChange
 ): Promise< void > {
 	const { id, port, path } = site;
-
-	await stopErrorRecovery( id );
 
 	const errorServer = http.createServer( ( _req, res ) => {
 		// Serve 200, not 500: this is Studio's own status page (the error is in the content), and the
@@ -337,9 +450,8 @@ export async function startErrorRecovery(
 	const closeErrorServer = () =>
 		new Promise< void >( ( resolve ) => errorServer.close( () => resolve() ) );
 
-	let retrying = false;
 	const onPhpChange = () => {
-		if ( retrying || isStopped() ) {
+		if ( isStopped() ) {
 			return;
 		}
 
@@ -348,27 +460,9 @@ export async function startErrorRecovery(
 		}
 
 		recovery.debounceTimer = setTimeout( () => {
-			void ( async () => {
-				retrying = true;
-				console.log( `[PHP Recovery - ${ id }] PHP file change detected, retrying...` );
-				// Tear down this recovery (frees the port, closes this watcher) before
-				// attempting the real start.
-				await stopErrorRecovery( id );
-				try {
-					await startSite();
-					console.log( `[PHP Recovery - ${ id }] Site recovered successfully` );
-				} catch {
-					// Still failing - re-serve the error page with the latest error and keep watching.
-					console.log( `[PHP Recovery - ${ id }] Retry failed, still watching...` );
-					const pm2Logs = readPm2Logs( id );
-					const logContent = [ ...( pm2Logs.stdout ?? [] ), ...( pm2Logs.stderr ?? [] ) ].join(
-						'\n'
-					);
-					await startErrorRecovery( site, parsePhpError( logContent ), readPm2Logs, startSite );
-				} finally {
-					retrying = false;
-				}
-			} )();
+			void retrySite( site, readPm2Logs, startSite, onRecoveryStateChange ).catch( ( error ) =>
+				console.error( `[PHP Recovery - ${ id }] File-change retry failed:`, error )
+			);
 		}, 500 );
 	};
 
@@ -405,6 +499,17 @@ export async function startErrorRecovery(
  * server close so the site's port is released before returning.
  */
 export async function stopErrorRecovery( siteId: string ): Promise< void > {
+	const retry = pendingRetries.get( siteId );
+	if ( retry ) {
+		retry.controller.abort();
+		await retry.closing;
+		// A bind already in flight may succeed. Wait for it before closing the server.
+		await retry.binding?.catch( () => {} );
+	}
+	await closeRecovery( siteId );
+}
+
+async function closeRecovery( siteId: string ): Promise< void > {
 	const recovery = activeRecoveries.get( siteId );
 	if ( ! recovery ) {
 		return;
@@ -414,8 +519,11 @@ export async function stopErrorRecovery( siteId: string ): Promise< void > {
 	if ( recovery.debounceTimer ) {
 		clearTimeout( recovery.debounceTimer );
 	}
-	await recovery.watcher?.close();
-	await new Promise< void >( ( resolve ) => recovery.errorServer.close( () => resolve() ) );
+	try {
+		await recovery.watcher?.close();
+	} finally {
+		await new Promise< void >( ( resolve ) => recovery.errorServer.close( () => resolve() ) );
+	}
 }
 
 /**

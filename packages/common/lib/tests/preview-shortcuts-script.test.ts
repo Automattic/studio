@@ -153,6 +153,7 @@ describe( 'browser preview shortcut bridge', () => {
 		expect( loginUrl.origin ).toBe( 'http://localhost:9010' );
 		expect( loginUrl.pathname ).toBe( '/studio-auto-login' );
 		expect( loginUrl.searchParams.get( 'redirect_to' ) ).toBe( page.location.href );
+		expect( loginUrl.searchParams.has( 'studio-show-admin-bar' ) ).toBe( true );
 	} );
 
 	it( 'only accepts sign-in requests from its initialized parent origin', () => {

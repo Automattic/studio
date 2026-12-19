@@ -13,7 +13,7 @@ type DetailsView = {
 	kind: 'details';
 	targetKey: string;
 	previewSiteId?: number;
-	returnTo?: ShareDestinationView;
+	returnTo?: ChooserView;
 };
 type ShareDestinationView = ChooserView | DetailsView;
 

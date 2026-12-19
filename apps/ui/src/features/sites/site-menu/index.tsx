@@ -1,39 +1,39 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { Tooltip, TooltipContent, TooltipTrigger, Menu, Button } from '@studio/ds';
+import { Tooltip, TooltipContent, TooltipTrigger, Menu, ToolbarButton } from '@studio/ds';
 import {
 	ChevronDownIcon,
 	ExportIcon,
 	ExternalLinkIcon,
-	ChatIcon,
-	ChatOffIcon,
-	GlobeIcon,
+	FlagIcon,
+	SiteGlobeIcon,
 	SettingsIcon,
-	SquarePenIcon,
-	PinIcon,
 	PlusIcon,
 	PencilIcon,
 	SlidersVerticalIcon,
 	PlayIcon,
 	CircleStopIcon,
 	SquareIcon,
-	UnpinIcon,
 } from '@studio/ds/icons';
-import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
-import { useContext, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useSessionsBusy } from '@/data/agent-runs/use-agent-run';
 import { useConnector } from '@/data/core';
 import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
 import { useSessions } from '@/data/queries/use-sessions';
 import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
-import { useIsSiteBusy, useSites, useStopSite, useRestartSite } from '@/data/queries/use-sites';
+import {
+	useIsSiteBusy,
+	useSites,
+	useStopSiteAction,
+	useRestartSite,
+} from '@/data/queries/use-sites';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { PanelCommandContext } from '@/data/use-panel-command';
-import { useSessionPreviewUI } from '@/data/use-session-ui';
+import { useOpenNewChat } from '@/data/use-open-site';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
-import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
+import { getSiteDisplayName } from '@/data/site-display-name';
+import { SaveCheckpointDialog } from '@/features/checkpoints';
 import { SiteShareMenuItem } from '@/features/sharing';
 import { DeleteSiteDialog } from '@/features/sites/delete-site-dialog';
 import {
@@ -51,8 +51,11 @@ import {
 	type SiteManagementActionId,
 } from '@/features/sites/use-site-management-actions';
 import { SitePublishMenu } from '@/features/sync';
+import { SiteAdminMenuItem, SiteChatMenuItems, SitePinMenuItem } from './shared-items';
+import { useSiteSectionMenu } from '../site-section-menu';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
+import type { SettingsSectionId } from '@/data/settings-sections';
 
 /** Why the sites can't be deleted yet, if they can't: deleting stops their chats and operations. */
 export function useDeleteBlockedReason( sites: SiteDetails[], sitesBusy: boolean ) {
@@ -76,31 +79,31 @@ export function useSiteActions(
 	{ onOpen, onStart }: { onOpen?: () => void; onStart?: () => void } = {}
 ) {
 	const connector = useConnector();
-	const navigate = useNavigate();
+	const openNewChat = useOpenNewChat();
 	const openSettings = useOpenSettings();
-	const preview = useSessionPreviewUI();
 	const { data: sites } = useSites();
 	const startSite = useStartSiteWithChat();
-	const stopSite = useStopSite();
+	const stopSite = useStopSiteAction();
 	const restartSite = useRestartSite();
 	const busy = useIsSiteBusy( site );
 	const { isPinned, togglePin } = useSidebarPins();
 	const [ deleteOpen, setDeleteOpen ] = useState( false );
+	const [ saveCheckpointOpen, setSaveCheckpointOpen ] = useState( false );
 	const importInputRef = useRef< HTMLInputElement >( null );
 	const backupImport = useSiteBackupImport( site );
 	const running = ( sites ?? [] ).filter( ( candidate ) => candidate.running );
 	const othersRunning = running.filter( ( candidate ) => candidate.id !== site.id );
 
-	const openSiteSettings = ( focus?: string ) => {
+	const openSiteSettings = ( section: SettingsSectionId = 'site', focus?: string ) => {
 		onOpen?.();
 		void connector.trackEvent( TRACKS_EVENTS.PANEL_OPENED, { panel: 'settings' } );
-		openSettings( 'site', site.id, focus );
+		openSettings( section, site.id, focus );
 	};
-	const rename = () => openSiteSettings( 'site-name' );
+	const rename = () => openSiteSettings( 'site', 'site-name' );
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const toggleRunning = () => {
 		if ( site.running ) {
-			stopSite.mutate( site.id );
+			stopSite( site.id );
 			return;
 		}
 		startSite.mutate( site.id );
@@ -113,7 +116,6 @@ export function useSiteActions(
 	} );
 
 	const toolActions = useSiteToolActions( site );
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
 
 	return {
 		site,
@@ -123,10 +125,7 @@ export function useSiteActions(
 		shortcuts,
 		newChat: () => {
 			onOpen?.();
-			runLayoutTransition( () => {
-				preview.setChatHidden( false, site.id );
-				return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-			} );
+			openNewChat( site.id );
 		},
 		openSiteSettings: () => openSiteSettings(),
 		rename,
@@ -134,11 +133,13 @@ export function useSiteActions(
 		togglePin: togglePinned,
 		toggleRunning,
 		stop: ( stopping: SiteDetails[] ) =>
-			stopping.forEach( ( candidate ) => stopSite.mutate( candidate.id ) ),
+			stopping.forEach( ( candidate ) => stopSite( candidate.id ) ),
 		restart: () => restartSite.mutate( site.id ),
 		...toolActions,
 		openImport: () => importInputRef.current?.click(),
 		openDelete: () => setDeleteOpen( true ),
+		openSaveCheckpoint: () => setSaveCheckpointOpen( true ),
+		openCheckpoints: () => openSiteSettings( 'site-checkpoints' ),
 		dialogs: (
 			<>
 				<input
@@ -155,14 +156,17 @@ export function useSiteActions(
 				/>
 				<ImportSiteDialog
 					site={ site }
-					validationError={ backupImport.validationError }
-					onClearValidationError={ backupImport.clearValidationError }
 					file={ backupImport.file }
 					open={ backupImport.isConfirming }
 					onCancel={ backupImport.cancel }
 					onConfirm={ () => void backupImport.confirm() }
 				/>
 				<DeleteSiteDialog sites={ [ site ] } open={ deleteOpen } onOpenChange={ setDeleteOpen } />
+				<SaveCheckpointDialog
+					site={ site }
+					open={ saveCheckpointOpen }
+					onOpenChange={ setSaveCheckpointOpen }
+				/>
 			</>
 		),
 	};
@@ -190,8 +194,6 @@ export function SiteMenuItems( {
 	const stopLabel = useRef< HTMLSpanElement >( null );
 	const { data: aiSettings } = useAiSettings();
 	const providerConnected = hasConnectedProvider( aiSettings );
-	const panel = useContext( PanelCommandContext );
-	const chatPanel = panel?.siteId === site.id ? panel : undefined;
 	const destinations = useOpenInDestinations( site );
 	const admin = destinations.find( ( destination ) => destination.id === 'wp-admin' )!;
 	const databaseReason = getPhpMyAdminUnavailableReason( site );
@@ -220,74 +222,56 @@ export function SiteMenuItems( {
 
 	return (
 		<div className={ styles.items }>
-			{ ! inSidebar && providerConnected ? (
-				<>
-					<Menu.Item onClick={ actions.newChat }>
-						<SquarePenIcon />
-						{ __( 'New chat' ) }
-					</Menu.Item>
-					{ chatPanel?.toggleChat && (
-						<Menu.Item onClick={ chatPanel.toggleChat }>
-							{ chatPanel.chatHidden ? <ChatIcon /> : <ChatOffIcon /> }
-							{ chatPanel.chatHidden ? __( 'Show chat' ) : __( 'Hide chat' ) }
-						</Menu.Item>
-					) }
-					<Menu.Separator />
-				</>
-			) : null }
-			{ site.running ? null : (
+			<SiteChatMenuItems
+				siteId={ site.id }
+				newChat={ ! inSidebar && providerConnected ? actions.newChat : undefined }
+			/>
+			{ ! site.running ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
 					<PlayIcon />
 					{ __( 'Start' ) }
 					{ lifecycleShortcut }
 				</Menu.Item>
-			) }
-			{ site.running && running.length <= 1 ? (
+			) : running.length <= 1 ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
-					<SquareIcon />
+					<SquareIcon fill="currentColor" />
 					{ __( 'Stop' ) }
 					{ lifecycleShortcut }
 				</Menu.Item>
-			) : running.length > 1 ? (
+			) : (
 				<Menu.SubmenuRoot>
 					<Menu.SubmenuTrigger
 						disabled={ busy }
 						onClick={ ( event ) => {
-							if ( site.running && event.target === stopLabel.current ) {
+							if ( event.target === stopLabel.current ) {
 								event.preventBaseUIHandler();
 								closeMenu();
 								actions.toggleRunning();
 							}
 						} }
 					>
-						<SquareIcon />
-						<span ref={ stopLabel } className={ site.running ? styles.stopLabel : undefined }>
+						<SquareIcon fill="currentColor" />
+						<span ref={ stopLabel } className={ styles.stopLabel }>
 							{ __( 'Stop' ) }
 						</span>
 					</Menu.SubmenuTrigger>
 					<Menu.SubmenuPopup { ...actions.shortcuts }>
-						{ site.running ? (
-							<Menu.Item onClick={ actions.toggleRunning }>
-								<SquareIcon />
-								{ __( 'Stop site' ) }
-								{ lifecycleShortcut }
-							</Menu.Item>
-						) : null }
-						{ site.running && othersRunning.length ? (
-							<Menu.Item onClick={ () => actions.stop( othersRunning ) }>
-								<CircleStopIcon />
-								{ __( 'Stop other sites' ) }
-							</Menu.Item>
-						) : null }
-						{ running.length > 1 ? (
-							<Menu.Item onClick={ () => actions.stop( running ) }>
-								<CircleStopIcon />
-								{ __( 'Stop all sites' ) }
-							</Menu.Item>
-						) : null }
+						<Menu.Item onClick={ actions.toggleRunning }>
+							<SquareIcon fill="currentColor" />
+							{ __( 'Stop site' ) }
+							{ lifecycleShortcut }
+						</Menu.Item>
+						<Menu.Item onClick={ () => actions.stop( othersRunning ) }>
+							<CircleStopIcon />
+							{ __( 'Stop other sites' ) }
+						</Menu.Item>
+						<Menu.Item onClick={ () => actions.stop( running ) }>
+							<CircleStopIcon />
+							{ __( 'Stop all sites' ) }
+						</Menu.Item>
 					</Menu.SubmenuPopup>
 				</Menu.SubmenuRoot>
-			) : null }
+			) }
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger disabled={ busy }>
 					<PlusIcon />
@@ -334,17 +318,10 @@ export function SiteMenuItems( {
 					) }
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
-			<Menu.Item disabled={ admin.disabled } onClick={ admin.open }>
-				{ admin.logo }
-				{ admin.label }
-				<ExternalLinkIcon data-icon="inline-end" className={ styles.externalIndicator } />
-			</Menu.Item>
+			<SiteAdminMenuItem open={ admin.open } disabled={ admin.disabled } />
 			<Menu.Separator />
-			<Menu.Item onClick={ actions.togglePin }>
-				{ actions.pinned ? <UnpinIcon /> : <PinIcon /> }
-				{ actions.pinned ? __( 'Unpin' ) : __( 'Pin' ) }
-				<Menu.Shortcut>{ displayShortcut.primaryAlt( 'p' ) }</Menu.Shortcut>
-			</Menu.Item>
+			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
+			{ sectionMenu }
 			<Menu.Item onClick={ actions.rename }>
 				<PencilIcon />
 				{ __( 'Rename' ) }
@@ -355,10 +332,27 @@ export function SiteMenuItems( {
 				<SlidersVerticalIcon />
 				{ __( 'Settings' ) }
 			</Menu.Item>
-			{ sectionMenu }
 			<Menu.Separator />
+			{ capabilities.checkpoints && (
+				<Menu.SubmenuRoot>
+					<Menu.SubmenuTrigger>
+						<FlagIcon />
+						{ __( 'Checkpoints' ) }
+					</Menu.SubmenuTrigger>
+					<Menu.SubmenuPopup>
+						<Menu.Item onClick={ actions.openSaveCheckpoint }>
+							<PlusIcon />
+							{ __( 'Save checkpoint…' ) }
+						</Menu.Item>
+						<Menu.Item onClick={ actions.openCheckpoints }>
+							<FlagIcon />
+							{ __( 'View checkpoints' ) }
+						</Menu.Item>
+					</Menu.SubmenuPopup>
+				</Menu.SubmenuRoot>
+			) }
 			<SiteShareMenuItem site={ site } disabled={ busy } />
-			{ ! inSidebar && <SitePublishMenu site={ site } /> }
+			<SitePublishMenu site={ site } />
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger disabled={ manage.export.disabled && manage[ 'export-db' ].disabled }>
 					<ExportIcon />
@@ -378,8 +372,10 @@ export function SiteMenuItems( {
 // The site's control in the top band.
 export function SiteMenu( { site }: { site: SiteDetails } ) {
 	const actions = useSiteActions( site );
+	const { sectionMenu, sectionDialog } = useSiteSectionMenu( site.id, actions.pinned );
 	const [ menuOpen, setMenuOpen ] = useState( false );
 	const label = __( 'Site menu' );
+	const siteName = getSiteDisplayName( site.name );
 	return (
 		<>
 			<Menu.Root key={ site.id } open={ menuOpen } onOpenChange={ setMenuOpen } modal={ false }>
@@ -388,8 +384,7 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 						render={
 							<TooltipTrigger
 								render={
-									<Button
-										variant="ghost"
+									<ToolbarButton
 										aria-label={ label }
 										aria-busy={ actions.busy || undefined }
 										className={ styles.trigger }
@@ -400,17 +395,23 @@ export function SiteMenu( { site }: { site: SiteDetails } ) {
 							/>
 						}
 					>
-						<GlobeIcon data-icon="inline-start" />
-						<span className={ styles.siteName }>{ site.name }</span>
+						<SiteGlobeIcon data-icon="inline-start" />
+						<span className={ styles.siteName }>{ siteName }</span>
 						<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 					</Menu.Trigger>
 					<TooltipContent side="bottom">{ label }</TooltipContent>
 				</Tooltip>
-				<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
-					<SiteMenuItems closeMenu={ () => setMenuOpen( false ) } actions={ actions } current />
+				<Menu.Popup aria-label={ siteName } { ...actions.shortcuts }>
+					<SiteMenuItems
+						closeMenu={ () => setMenuOpen( false ) }
+						actions={ actions }
+						current
+						sectionMenu={ sectionMenu }
+					/>
 				</Menu.Popup>
 			</Menu.Root>
 			{ actions.dialogs }
+			{ sectionDialog }
 		</>
 	);
 }

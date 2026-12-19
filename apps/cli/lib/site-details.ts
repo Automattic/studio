@@ -1,4 +1,4 @@
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { isPhpMyAdminSupported } from 'cli/lib/native-php/phpmyadmin';
 import { getLiveSiteOperation } from 'cli/lib/site-operations';
@@ -9,6 +9,7 @@ import type { ConfigSite } from '@studio/common/lib/config/schema';
 export function getSiteDetails( {
 	connections: _connections,
 	runtimeStat: _runtimeStat,
+	pendingPortChange: _pendingPortChange,
 	...site
 }: ConfigSite ) {
 	return {

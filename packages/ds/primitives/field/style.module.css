@@ -8,13 +8,18 @@
 
 	.legend {
 		margin-block-end: var( --space-4 );
-		padding: 0 var( --space-5 );
+		padding: 0 var( --space-fieldset-inset );
 		font-size: var( --text-base );
 		font-weight: var( --font-weight-medium );
 	}
 
+	.legend:has( + .group[data-variant='settings'] ) {
+		margin-block-end: var( --space-2_5 );
+	}
+
 	.legend[data-variant='label'] {
-		font-size: var( --text-sm );
+		color: var( --muted-foreground );
+		font-size: var( --text-xs );
 	}
 
 	.legend[data-variant='hidden'] {
@@ -48,25 +53,25 @@
 		--muted: inherit;
 		--surface: var( --muted );
 		gap: 0;
-		padding: var( --space-4 ) var( --space-5 );
+		padding: var( --space-fieldset-inset );
 		border-radius: var( --radius-xl );
 		background-color: var( --surface );
 		color: var( --foreground );
 	}
 
 	.group[data-variant='settings'] > .field {
-		padding-block: var( --space-4 );
+		padding-block: var( --space-fieldset-inset );
 	}
 
 	.group[data-variant='settings'] > .field + .field {
 		border-top: 1px solid var( --border );
 	}
 
-	.group[data-variant='settings'] > .field:first-child {
+	.group[data-variant='settings']:has( > .field:first-child ) {
 		padding-top: 0;
 	}
 
-	.group[data-variant='settings'] > .field:last-child {
+	.group[data-variant='settings']:has( > .field:last-child ) {
 		padding-bottom: 0;
 	}
 

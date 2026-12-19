@@ -4,7 +4,7 @@ import { Kbd } from '../kbd';
 import { Spinner } from '../spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip';
 import styles from './style.module.css';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 
 export type ButtonVariant =
 	| 'neutral'
@@ -29,8 +29,8 @@ export type ButtonProps = ComponentProps< typeof BaseButton > & {
 	disabledAppearance?: 'icon' | 'outline';
 	/** Whether an expanded or pressed ARIA state keeps the button highlighted. */
 	highlightOnToggle?: boolean;
-	/** Uses a destructive foreground on hover, press, and keyboard focus. */
-	destructive?: boolean;
+	/** Uses a destructive foreground on interaction, or at rest as well with 'always'. */
+	destructive?: boolean | 'always';
 	/** Disables the button and leads its label with a spinner. */
 	loading?: boolean;
 	/** Replaces the visible label with a centered spinner while preserving its width. */
@@ -88,10 +88,78 @@ export function Button( {
 	);
 }
 
+/** A shortcut row can trigger an action or label a native choice. */
+export function ShortcutButton( {
+	children,
+	shortcut,
+	...props
+}: {
+	children: ReactNode;
+	shortcut?: string;
+} & (
+	| { input: ReactElement< ComponentProps< 'input' > >; media?: ReactNode }
+	| Pick< ButtonProps, 'onClick' | 'aria-describedby' | 'disabled' >
+) ) {
+	const content = (
+		<>
+			{ children }
+			{ shortcut && <Kbd variant="inset">{ shortcut }</Kbd> }
+		</>
+	);
+	if ( 'input' in props ) {
+		return (
+			<label
+				className={ clsx( styles.button, styles.choiceButton ) }
+				data-variant="muted"
+				data-layout="inline"
+				data-disabled={ props.input.props.disabled || undefined }
+				data-media={ props.media ? true : undefined }
+			>
+				{ props.input }
+				{ props.media }
+				{ content }
+			</label>
+		);
+	}
+	return (
+		<Button variant="muted" layout="inline" aria-keyshortcuts={ shortcut } { ...props }>
+			{ content }
+		</Button>
+	);
+}
+
+/** A native radio choice with the outline button's interaction states. */
+export function RadioButton( {
+	children,
+	className,
+	size,
+	...props
+}: Omit< ComponentProps< 'input' >, 'type' | 'size' > & {
+	children: ReactNode;
+	size?: Extract< ButtonProps[ 'size' ], 'xl' >;
+} ) {
+	return (
+		<label
+			className={ clsx( styles.button, styles.choiceButton, className ) }
+			data-variant="outline"
+			data-size={ size }
+		>
+			<input type="radio" { ...props } />
+			{ children }
+		</label>
+	);
+}
+
+export function ToolbarButton( { className, ...props }: ButtonProps ) {
+	return (
+		<Button variant="ghost" className={ clsx( styles.toolbarButton, className ) } { ...props } />
+	);
+}
+
 type Shortcut = { displayShortcut: string; ariaKeyShortcut: string };
 
 type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {
-	size?: 'compact';
+	size?: 'compact' | 'sm';
 	icon: ReactNode;
 	/** The accessible name, also shown in the tooltip. */
 	label: string;

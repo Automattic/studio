@@ -46,7 +46,7 @@ describe( 'sessions resume — active site hydration (JSON mode)', () => {
 				activeSite: expect.objectContaining( {
 					name: 'My Site',
 					path: '/sites/my-site',
-					remote: false,
+					remoteSite: undefined,
 				} ),
 			} )
 		);

@@ -2,7 +2,7 @@ import path from 'path';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { arePathsEqual, isWordPressDirectory } from '@studio/common/lib/fs-utils';
 import { __ } from '@wordpress/i18n';
-import { LoggerError } from 'cli/logger';
+import { LoggerError } from 'cli/lib/logger-error';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 export async function getSiteByFolder( siteFolder: string ): Promise< ConfigSite > {
@@ -54,13 +54,6 @@ export function getSiteUrl( site: ConfigSite ): string {
 	if ( site.customDomain ) {
 		const protocol = site.enableHttps ? 'https' : 'http';
 		return `${ protocol }://${ site.customDomain }`;
-	}
-
-	// Set by `studio serve` when the sites are reached at public addresses, such as on a cloud
-	// machine, where `{id}` names the site.
-	const template = process.env.STUDIO_SITE_URL_TEMPLATE;
-	if ( template ) {
-		return template.replace( '{id}', site.id );
 	}
 
 	return `http://localhost:${ site.port }`;

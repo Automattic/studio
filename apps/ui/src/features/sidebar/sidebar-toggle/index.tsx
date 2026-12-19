@@ -42,7 +42,11 @@ export function HeaderSidebarToggle() {
 	const collapsed = useSidebarCollapsed();
 	const action = useContext( SidebarHeaderActionContext );
 	return (
-		<span className={ styles.headerSlot } data-sidebar-header-slot>
+		<span
+			className={ styles.headerSlot }
+			data-sidebar-header-slot
+			data-collapsed={ collapsed || undefined }
+		>
 			<SidebarToggle />
 			{ collapsed ? action : null }
 		</span>

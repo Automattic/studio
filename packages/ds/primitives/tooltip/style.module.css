@@ -21,13 +21,37 @@
 		composes: motion from '../surface/style.module.css';
 	}
 
+	.shortcutList {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.shortcutSeparator {
+		height: 1px;
+		background-color: var( --border );
+	}
+
+	.shortcutRow {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: inherit;
+	}
+
+	.shortcutRow:not( :only-child ) {
+		gap: var( --space-4 );
+	}
+
 	.tooltipMotion {
 		transform-origin: var( --transform-origin );
 		transition: opacity var( --motion-duration-feedback ) var( --motion-ease-enter );
 	}
 
 	.content:has( [data-slot='kbd'] ) {
+		--keycap-inset: calc( var( --space-1_5 ) - var( --space-0_5 ) );
+
 		padding-inline-end: var( --space-1_5 );
+		border-radius: calc( var( --radius-sm ) + var( --keycap-inset ) );
 	}
 
 	.tooltipMotion:is( [data-starting-style], [data-ending-style] ) {

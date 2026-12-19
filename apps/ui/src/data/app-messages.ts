@@ -1,9 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { useSyncExternalStore } from 'react';
+import type { ProviderId } from '@studio/providers';
 import type { Connector } from '@/data/core';
-
-// Session-only dismissals for persistent sidebar cards.
-export const DISMISSED_MESSAGES_QUERY_KEY = [ 'dismissed-messages' ] as const;
 
 type ToastIntent = 'success' | 'info' | 'warning' | 'error';
 
@@ -20,23 +18,29 @@ type ToastInput = {
 	// user can spam, like "Copied".
 	id?: string;
 	intent?: ToastIntent;
+	icon?: 'archive' | 'database' | 'map' | { provider: ProviderId; method?: string };
 	title: string;
 	description?: string;
 	action?: ToastAction;
+	// Delays adding the notice to the visible stack or its queue.
+	delayMs?: number;
 	// Zero keeps the notice visible until it is dismissed or replaced.
 	durationMs?: number;
 	dismissible?: boolean;
+	onDismiss?: () => void;
 	processing?: boolean;
 };
 
 export type ToastMessage = {
 	id: string;
 	intent: ToastIntent;
+	icon?: ToastInput[ 'icon' ];
 	title: string;
 	description?: string;
 	action?: ToastAction;
 	durationMs: number;
 	dismissible?: boolean;
+	onDismiss?: () => void;
 	processing?: boolean;
 	// The renderer removes the toast and promotes the queue after its exit.
 	leaving?: boolean;
@@ -48,8 +52,11 @@ export type NoticeIntent = ToastIntent;
 
 export type Notice = Pick<
 	ToastMessage,
-	'intent' | 'title' | 'description' | 'action' | 'actionPending' | 'processing'
-> & { source?: 'studio' };
+	'intent' | 'icon' | 'title' | 'description' | 'actionPending' | 'processing'
+> & {
+	source?: 'studio';
+	action?: Pick< ToastAction, 'label' | 'onClick' >;
+};
 
 const DEFAULT_TOAST_TTL_MS = 4_500;
 const MAX_VISIBLE_TOASTS = 3;
@@ -65,6 +72,7 @@ const dismissedProcessingNotices = new Set< string >();
 const pendingActions = new Set< ToastAction >();
 
 const timers = new Map< string, ReturnType< typeof setTimeout > >();
+const delayedToasts = new Map< string, ReturnType< typeof setTimeout > >();
 const listeners = new Set< () => void >();
 
 let snapshot: readonly ToastMessage[] = visible;
@@ -82,6 +90,11 @@ function clearExpiryTimer( id: string ) {
 		clearTimeout( timer );
 		timers.delete( id );
 	}
+}
+
+function cancelDelayedToast( id: string ) {
+	clearTimeout( delayedToasts.get( id ) );
+	delayedToasts.delete( id );
 }
 
 // Expiry timers live in the store (not the component) so queue promotion is
@@ -164,14 +177,23 @@ export function showToast( input: ToastInput ): string {
 						item.description === input.description
 			  )
 			: undefined;
+	const id = input.id ?? duplicate?.id ?? `toast-${ nextId++ }`;
+	cancelDelayedToast( id );
+	if ( input.delayMs ) {
+		const timer = setTimeout( () => showToast( { ...input, id, delayMs: 0 } ), input.delayMs );
+		delayedToasts.set( id, timer );
+		return id;
+	}
 	const toastMessage: ToastMessage = {
-		id: input.id ?? duplicate?.id ?? `toast-${ nextId++ }`,
+		id,
 		intent,
+		icon: input.icon,
 		title: input.title,
 		description: input.description,
 		action: input.action,
 		actionPending: input.action && pendingActions.has( input.action ) ? true : undefined,
 		dismissible: input.dismissible,
+		onDismiss: input.onDismiss,
 		processing: input.processing,
 		durationMs:
 			input.durationMs ?? ( intent === 'error' || intent === 'warning' ? 0 : DEFAULT_TOAST_TTL_MS ),
@@ -207,12 +229,15 @@ export function showToast( input: ToastInput ): string {
 export function dismissToast( id: string ): void {
 	const target = [ ...visible, ...queued ].find( ( toast ) => toast.id === id );
 	if ( target?.dismissible === false ) return;
+	cancelDelayedToast( id );
 	if ( target?.processing ) dismissedProcessingNotices.add( id );
 	beginToastExit( id );
+	if ( target && ! target.leaving ) target.onDismiss?.();
 }
 
 // Programmatic completion also releases a dismissed operation for its next run.
 export function clearToast( id: string ): void {
+	cancelDelayedToast( id );
 	dismissedProcessingNotices.delete( id );
 	beginToastExit( id );
 }
@@ -369,16 +394,15 @@ export function getQueuedToastCount(): number {
 }
 
 const EMPTY_TOASTS: readonly ToastMessage[] = [];
-// Title plus the full description, for the clipboard.
-export function noticeToText( notice: Pick< Notice, 'title' | 'description' > ): string {
-	return notice.description ? `${ notice.title }\n${ notice.description }` : notice.title;
-}
-
 export function resetAppMessagesForTests(): void {
 	for ( const timer of timers.values() ) {
 		clearTimeout( timer );
 	}
 	timers.clear();
+	for ( const timer of delayedToasts.values() ) {
+		clearTimeout( timer );
+	}
+	delayedToasts.clear();
 	visible = [];
 	queued = [];
 	nextId = 1;

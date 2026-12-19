@@ -10,7 +10,7 @@
 import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import PostalMime, { type Address } from 'postal-mime';
-import { getConfigDirectory } from '../lib/well-known-paths';
+import { getSiteEmailDirectory, resolveEmailEntry } from './site-email-path';
 
 export interface SiteEmailAddress {
 	name: string;
@@ -46,29 +46,6 @@ export interface SiteEmail extends SiteEmailSummary {
 // sendmail.php writes under a dot-prefixed name and renames once complete, so a
 // leading dot is a message still being written.
 const EMAIL_FILE = /^[\w-][\w.-]*\.eml$/;
-
-// The path of `name` as an entry directly in `directory`, or null when `name` is
-// empty, `.`, `..` or has more than one segment. CodeQL takes this `startsWith`
-// check on the resolved path as a path-injection barrier, which `confineToRoot`'s
-// `=== root ||` form is not.
-function resolveEntry( directory: string, name: string ): string | null {
-	const entry = path.resolve( directory, name );
-	if ( ! entry.startsWith( directory + path.sep ) || path.dirname( entry ) !== directory ) {
-		return null;
-	}
-	return entry;
-}
-
-// Under Studio's own directory rather than the site's, so a site's email is never
-// committed, pushed or synced with its files.
-export function getSiteEmailDirectory( siteId: string ): string {
-	// Deleting a site removes this folder, so it must be one site's, not the root or elsewhere.
-	const directory = resolveEntry( path.resolve( getConfigDirectory(), 'email' ), siteId );
-	if ( ! directory ) {
-		throw new Error( `Invalid site ID: ${ siteId }` );
-	}
-	return directory;
-}
 
 /** The site's email folder, made first if the site hasn't sent any email, so it can be opened. */
 export async function ensureSiteEmailDirectory( siteId: string ): Promise< string > {
@@ -136,7 +113,7 @@ export async function readSiteEmail(
 	emailId: string
 ): Promise< SiteEmail | null > {
 	const filePath = EMAIL_FILE.test( emailId )
-		? resolveEntry( getSiteEmailDirectory( siteId ), emailId )
+		? resolveEmailEntry( getSiteEmailDirectory( siteId ), emailId )
 		: null;
 	if ( ! filePath ) {
 		return null;

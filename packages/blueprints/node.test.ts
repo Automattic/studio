@@ -1,8 +1,9 @@
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openBlueprint } from './node';
+import { openBlueprint, readBlueprintPreview } from './node';
 
 // formwork/blueprint.json ({ "landingPage": "/formwork" }) and formwork/content.xml.
 const BUNDLE = Buffer.from(
@@ -69,6 +70,29 @@ describe( 'openBlueprint', () => {
 		await expectBundle( zipPath );
 	} );
 
+	it( 'previews a nested Blueprint without unpacking its bundled files', async () => {
+		const zipPath = path.join( directory, 'formwork.zip' );
+		await fs.writeFile( zipPath, BUNDLE );
+		await using opened = await openBlueprint( zipPath, { blueprintOnly: true } );
+		expect( opened.blueprint ).toEqual( { landingPage: '/formwork' } );
+		expect( await fs.readdir( path.dirname( opened.path ) ) ).toEqual( [ 'blueprint.json' ] );
+	} );
+
+	it( 'follows the volume’s case sensitivity for both preview and creation', async () => {
+		const zipPath = path.join( directory, 'formwork.zip' );
+		const mixedCase = BUNDLE.toString( 'latin1' ).replace( /blueprint\.json/g, 'Blueprint.json' );
+		await fs.writeFile( zipPath, mixedCase, 'latin1' );
+
+		const preview = await readBlueprintPreview( zipPath );
+		if ( existsSync( path.join( directory, 'FORMWORK.ZIP' ) ) ) {
+			await using opened = await openBlueprint( zipPath );
+			expect( preview ).toEqual( opened.blueprint );
+		} else {
+			expect( preview ).toBeNull();
+			await expect( openBlueprint( zipPath ) ).rejects.toThrow( 'No blueprint.json' );
+		}
+	} );
+
 	it( 'opens a Blueprint or a bundle from a URL', async () => {
 		serve( '{"landingPage":"/shop"}' );
 		{
@@ -78,6 +102,45 @@ describe( 'openBlueprint', () => {
 		}
 		serve( BUNDLE );
 		await expectBundle( 'https://example.com/formwork.zip' );
+	} );
+
+	it( 'downloads a bundle the server names once, and again when its release changes', async () => {
+		const cacheDirectory = path.join( directory, 'cache' );
+		const url = 'https://example.com/?blueprint=7';
+		let release = { name: 'formwork-v1.zip', body: BUNDLE };
+		// A download the cache makes unnecessary is cancelled once its name is known.
+		let cancelled = 0;
+		vi.spyOn( globalThis, 'fetch' ).mockImplementation( async () => {
+			const { name, body } = release;
+			const stream = new ReadableStream( {
+				start( controller ) {
+					controller.enqueue( new Uint8Array( body ) );
+					controller.close();
+				},
+				cancel() {
+					cancelled++;
+				},
+			} );
+			return new Response( stream, {
+				headers: {
+					'content-disposition': `attachment; filename="${ name }"`,
+					'content-length': String( body.length ),
+				},
+			} );
+		} );
+		const open = async () => {
+			await using opened = await openBlueprint( url, { cacheDirectory } );
+			return opened.blueprint;
+		};
+
+		expect( await open() ).toEqual( { landingPage: '/formwork' } );
+		expect( cancelled ).toBe( 0 );
+		expect( await open() ).toEqual( { landingPage: '/formwork' } );
+		expect( cancelled ).toBe( 1 );
+
+		release = { name: 'formwork-v2.zip', body: Buffer.from( '{"landingPage":"/v2"}' ) };
+		expect( await open() ).toEqual( { landingPage: '/v2' } );
+		expect( cancelled ).toBe( 1 );
 	} );
 
 	it( 'opens a Library slug or entry, preferring its bundle', async () => {

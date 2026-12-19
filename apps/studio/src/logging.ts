@@ -49,6 +49,11 @@ export function setupLogging( {
 			originalLogger( ...args );
 		};
 
+	// The terminal or launcher that started the app can close these pipes while the app runs.
+	// Without a listener each console call then throws, and logging that exception throws again.
+	process.stdout.on( 'error', () => undefined );
+	process.stderr.on( 'error', () => undefined );
+
 	console.log = makeLogger( 'info', console.log.bind( console ) );
 	console.warn = makeLogger( 'warn', console.warn.bind( console ) );
 	console.error = makeLogger( 'erro', console.error.bind( console ) );

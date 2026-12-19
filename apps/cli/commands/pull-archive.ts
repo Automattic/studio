@@ -1,7 +1,8 @@
 /**
- * The archive engine behind `studio pull`: it imports a WordPress.com site's Jetpack Backup, unless
- * `STUDIO_ENABLE_PULL_REPRINT` selects the Reprint pull in `./pull`, and the archive a provider
- * that sends the site writes (`pullArchive`), such as a site over SSH.
+ * The archive engine behind `studio pull`: it imports a WordPress.com site's Jetpack Backup unless
+ * the Reprint pull in `./pull` is enabled (`STUDIO_ENABLE_PULL_REPRINT` and the `reprintPull`
+ * preference), and the archive a provider that sends the site writes (`pullArchive`), such as a
+ * site over SSH.
  */
 import fs from 'fs';
 import os from 'os';
@@ -28,12 +29,14 @@ import {
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { __, sprintf } from '@wordpress/i18n';
+import { saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { clearSiteLatestCliPid, getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { DEFAULT_IMPORTER_OPTIONS, getImporter } from 'cli/lib/import-export/import/import-manager';
 import { confirm } from 'cli/lib/prompts';
-import { withSiteOperation } from 'cli/lib/site-operations';
+import { markSiteRestarting, withSiteOperation } from 'cli/lib/site-operations';
 import { getSiteVersion } from 'cli/lib/site-versions';
+import { syncedSite } from '@studio/common/lib/sync/synced-site';
 import { exitOnCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import {
 	backupRemoteSite,
@@ -47,7 +50,13 @@ import {
 	pickSyncSite,
 	resolveFormConnectedSite,
 } from 'cli/lib/sync-site-picker';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import {
+	describeSyncOptions,
+	describeTransfer,
+	reviewInTerminal,
+	type ReviewTransfer,
+} from 'cli/lib/sync-review';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { findFailureCode } from 'cli/lib/utils';
 import {
 	isServerRunning,
@@ -157,7 +166,8 @@ export async function runCommand(
 	syncIncludePathList?: string[],
 	logger: Logger< LoggerAction > = defaultLogger,
 	confirmLargeBackup?: () => Promise< boolean >,
-	specificSelectionPaths?: string[]
+	specificSelectionPaths?: string[],
+	{ dryRun = false, review }: { dryRun?: boolean; review?: ReviewTransfer } = {}
 ): Promise< PulledSite | undefined > {
 	const { provider, identifier } = parseRemoteSite( siteIdentifier );
 	let pullError: unknown;
@@ -182,8 +192,11 @@ export async function runCommand(
 		logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
 		const site = await getSiteByFolder( siteFolder );
 		logger.reportSuccess( __( 'Site loaded' ) );
-		siteId = site.id;
-		stopReportingProgress = reportPullProgress( site.id, provider, logger, () => remoteSite?.id );
+		if ( ! dryRun ) {
+			siteId = site.id;
+			stopReportingProgress = reportPullProgress( site.id, provider, logger, () => remoteSite?.id );
+		}
+		let picked = false;
 
 		let optionsToSync: SyncOption[] = syncOptions ?? [ 'all' ];
 		let includePathList = syncIncludePathList;
@@ -195,8 +208,10 @@ export async function runCommand(
 					sprintf( __( '%s sites can’t be pulled.' ), getProvider( provider ).label )
 				);
 			}
-			const connected = await resolveFormConnectedSite( provider, site.id, identifier, logger );
+			const resolved = await resolveFormConnectedSite( provider, site.id, identifier, logger );
+			const connected = resolved.site;
 			remoteSite = connected;
+			picked = resolved.picked;
 			fetchArchive = ( folder ) =>
 				pullProviderArchive(
 					provider,
@@ -218,6 +233,7 @@ export async function runCommand(
 				return;
 			}
 			remoteSite = wpcomSite;
+			picked = ! identifier;
 
 			if ( ! syncOptions ) {
 				logger.reportStart( LoggerAction.FETCH_REMOTE_SITES, __( 'Fetching file tree…' ) );
@@ -247,6 +263,21 @@ export async function runCommand(
 		}
 
 		selectionProps ??= classifySyncSelection( { optionsToSync, specificSelectionPaths } );
+
+		const summary = describeTransfer( {
+			direction: 'pull',
+			provider,
+			localSiteName: site.name,
+			remoteSite,
+			items: describeSyncOptions( optionsToSync, specificSelectionPaths ),
+		} );
+		if ( dryRun ) {
+			console.log( summary );
+			return;
+		}
+		if ( review && ! ( await review( summary, { picked } ) ) ) {
+			return;
+		}
 		const fullPull =
 			optionsToSync.includes( 'all' ) &&
 			! includePathList?.length &&
@@ -262,11 +293,13 @@ export async function runCommand(
 			failurePhase = 'local_import';
 
 			await withSiteOperation( site.path, 'import', async () => {
+				await saveCheckpointBefore( site, 'pull', logger, LoggerAction.SAVE_CHECKPOINT );
 				const wasServerRunning = !! ( await isServerRunning( site.id ) );
 				let imported = false;
 				try {
 					if ( wasServerRunning ) {
 						logger.reportStart( LoggerAction.STOP_SITE, __( 'Stopping WordPress server…' ) );
+						await markSiteRestarting( site.id );
 						await stopWordPressServer( site.id );
 						await clearSiteLatestCliPid( site.id );
 						logger.reportSuccess( __( 'WordPress server stopped' ) );
@@ -336,6 +369,13 @@ export async function runCommand(
 		await disconnectFromDaemon();
 	}
 
+	if ( dryRun ) {
+		if ( pullError !== undefined ) {
+			throw pullError;
+		}
+		return undefined;
+	}
+
 	const failure = pullError ?? restartSiteError;
 	if ( siteId ) {
 		await reportSyncActivity(
@@ -357,15 +397,18 @@ export async function runCommand(
 	// size warning returns early without setting either flag, and emits nothing — cancels aren't
 	// failures.
 	if ( pullCompleted || pullError !== undefined ) {
-		await recordSyncPullEvent(
-			buildSyncEventProps( {
+		await recordSyncPullEvent( {
+			...buildSyncEventProps( {
 				startedAt,
+				provider,
 				site: remoteSite,
 				selection: selectionProps,
 				error: pullError,
 				hint: { code: findFailureCode( pullError ), phase: failurePhase },
-			} )
-		);
+			} ),
+			// A WordPress.com site is imported from its Jetpack Backup; other providers send an archive.
+			pull_engine: provider === 'wpcom' ? 'backup' : 'archive',
+		} );
 	}
 
 	// Attach the restart error only when the pull error has no cause of its own — overwriting an
@@ -416,17 +459,19 @@ function reportPullProgress(
 	} );
 }
 
-async function recordSyncPullEvent( props: SyncEventProps ): Promise< void > {
+async function recordSyncPullEvent(
+	props: SyncEventProps & { pull_engine: 'backup' | 'archive' }
+): Promise< void > {
 	try {
-		await recordTracksEvent( TRACKS_EVENTS.SYNC_PULL, { ...props, ...getTracksOrigin() } );
+		await recordTracksEvent( TRACKS_EVENTS.SYNC_PULL, props );
 	} catch {
 		// Best-effort telemetry — never block or fail the pull.
 	}
 }
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {
-	exitOnCancel();
+	const stopListeningForCancel = exitOnCancel();
 	try {
-		await runCommand(
+		const remoteSite = await runCommand(
 			argv.path,
 			argv.options as SyncOption[] | undefined,
 			argv.remoteSite,
@@ -444,8 +489,10 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 							default: true,
 						} )
 				: undefined,
-			argv.only
+			argv.only,
+			{ dryRun: argv.dryRun, review: reviewInTerminal }
 		);
+		defaultLogger.reportResult( remoteSite && syncedSite( remoteSite ) );
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {
 			defaultLogger.reportError( error );
@@ -453,5 +500,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			const loggerError = new LoggerError( __( 'Pull failed' ), error );
 			defaultLogger.reportError( loggerError );
 		}
+	} finally {
+		stopListeningForCancel();
 	}
 }

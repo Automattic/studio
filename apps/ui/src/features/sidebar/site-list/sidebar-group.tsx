@@ -1,5 +1,4 @@
 import { CollapsiblePanel, SidebarGroup, SidebarGroupHeader, SidebarGroupLabel } from '@studio/ds';
-import { useStoredFlag } from '@studio/ds/hooks';
 import {
 	useEffect,
 	useImperativeHandle,
@@ -8,6 +7,7 @@ import {
 	useRef,
 	type ReactNode,
 } from 'react';
+import { useStoredFlag } from '@/lib/stored-map';
 import styles from './style.module.css';
 
 // Opens a collapsed group when something is added to it, e.g. a new site.
@@ -32,6 +32,7 @@ export function SiteListGroup( {
 	action,
 	itemKeys,
 	foldable = true,
+	reorderable,
 	hidden = false,
 	onFold,
 	openRef,
@@ -42,6 +43,7 @@ export function SiteListGroup( {
 	action?: ReactNode;
 	itemKeys?: string[];
 	foldable?: boolean;
+	reorderable?: boolean;
 	// An empty group stays mounted, hidden, so its first item still opens it.
 	hidden?: boolean;
 	openRef?: Ref< () => void >;
@@ -116,8 +118,9 @@ export function SiteListGroup( {
 			aria-label={ title }
 			open={ foldable && expanded }
 		>
-			<SidebarGroupHeader ref={ headerRef } className={ styles.groupHeader }>
+			<SidebarGroupHeader data-control-size="sm" ref={ headerRef } className={ styles.groupHeader }>
 				<SidebarGroupLabel
+					reorderable={ reorderable }
 					expanded={ foldable ? expanded : undefined }
 					onExpandedChange={ ( next ) => {
 						setExpanded( next );

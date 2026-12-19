@@ -110,7 +110,6 @@ export async function getWapuuScore(): Promise< number | undefined > {
 	return ( await readDesktopState() ).wapuuScore;
 }
 
-// Agentic UI onboarding state (orientation guide seen-state, migration marker).
 export async function getOnboardingHints(): Promise< OnboardingHints > {
 	return readOnboardingHints();
 }

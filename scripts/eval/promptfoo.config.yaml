@@ -2219,20 +2219,20 @@ tests:
             wp-content/themes/harbor/functions.php: |
               <?php
               add_action( 'wp_enqueue_scripts', function () {
-              	wp_enqueue_style( 'harbor-style', get_stylesheet_uri(), array(), '1.2.0' );
+                  wp_enqueue_style( 'harbor-style', get_stylesheet_uri(), array(), '1.2.0' );
               } );
             wp-content/themes/harbor/theme.json: |
               {
-              	"$schema": "https://schemas.wp.org/wp/6.7/theme.json",
-              	"version": 3,
-              	"settings": { "appearanceTools": true }
+                  "$schema": "https://schemas.wp.org/wp/6.7/theme.json",
+                  "version": 3,
+                  "settings": { "appearanceTools": true }
               }
             wp-content/themes/harbor/templates/index.html: |
               <!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
               <main class="wp-block-group">
-              	<!-- wp:paragraph -->
-              	<p>Harbor studio.</p>
-              	<!-- /wp:paragraph -->
+                  <!-- wp:paragraph -->
+                  <p>Harbor studio.</p>
+                  <!-- /wp:paragraph -->
               </main>
               <!-- /wp:group -->
             wp-content/plugins/jetpack/jetpack.php: |

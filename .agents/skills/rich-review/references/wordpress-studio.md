@@ -44,9 +44,7 @@ Also read a `README.md` in the touched folder or its parents when one exists. Ci
 
 ## Errors, alerts, and notifications
 
-Read the [field guidelines](../../../../packages/ds/primitives/field/README.md), [alert guidelines](../../../../packages/ds/primitives/alert/README.md), and [notification guidelines](../../../../apps/ui/src/features/notifications/README.md). Trace the caller through `apps/ui/src/data/app-messages.ts` and the rendered surface. Include operation changes that affect when a notice fires, even if the card itself is untouched.
-
-Check that changed error copy uses plain mapped text, with no raw `error.message` as a title, field error, alert body, or unmapped description. Keep `FieldError` to one short phrase on a single line, typically 3–6 words. Flag multi-sentence `FieldError` copy, **Try again** boilerplate inside open forms, and raw `error.message` strings. Use a short **Couldn’t [verb] [thing]** title for a failed action.
+Read the [field guidelines](../../../../packages/ds/primitives/field/README.md), [alert guidelines](../../../../packages/ds/primitives/alert/README.md), and [notification guidelines](../../../../apps/ui/src/features/notifications/README.md). Check changed copy against the README for its surface. Flag multi-sentence field errors, redundant **Try again** instructions beside a submit button, and raw `error.message` strings shown to users. For notifications, trace the caller through `apps/ui/src/data/app-messages.ts` and the rendered surface. Include operation changes that affect when a notice fires, even if the card itself is untouched.
 
 Check what the person already sees where they took the action. Keep feedback in that surface when it can communicate the outcome clearly, and flag global toasts that repeat it. Keep routine background checks quiet. Use a toast for an outcome or recovery step the person could otherwise miss. Review the notice with its details collapsed: the visible notice needs to identify what failed and keep any required recovery control reachable without expansion.
 

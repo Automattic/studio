@@ -5,9 +5,9 @@ Use `Alert` for a message that belongs to a form, dialog, or panel as a whole. A
 ```tsx
 <Alert variant="destructive">
 	<AlertTitle>{ __( 'Couldn’t create site' ) }</AlertTitle>
-	<AlertDescription>{ __( 'Folder isn’t writable. Choose another location.' ) }</AlertDescription>
+	<AlertDescription>{ __( 'WordPress Studio can’t write to this folder.' ) }</AlertDescription>
 	<AlertActions>
-		<Button>{ __( 'Choose folder' ) }</Button>
+		<Button type="button" onClick={ chooseFolder }>{ __( 'Choose folder' ) }</Button>
 	</AlertActions>
 </Alert>
 ```
@@ -17,18 +17,18 @@ Use `Alert` for a message that belongs to a form, dialog, or panel as a whole. A
 
 ## Choosing a surface
 
-- One input: `FieldError` next to that control. See the [field guidelines](../field/README.md).
-- The form, dialog, or panel as a whole: an inline `Alert`. Keep it visible while that surface is open. A toast is never the sole feedback while the form or dialog is open.
-- After the person leaves, or for a background operation: a [notification](../../../../apps/ui/src/features/notifications/README.md).
+- Use `FieldError` next to the control for a problem with one input. See the [field guidelines](../field/README.md).
+- Use an inline `Alert` for a problem with the form, dialog, or panel as a whole. Clear it when the problem is resolved. A toast is never the sole feedback while the form or dialog is open.
+- Use a [notification](../../../../apps/ui/src/features/notifications/README.md) after the person leaves or for a background operation.
 
 ## Error copy
 
 Keep the title and description short. A single phrase or title has no trailing period.
 
 - Start with a short title, such as **Couldn’t create site**.
-- Add at most one brief sentence, and only when the title still needs a cause or next step, such as **Folder isn’t writable. Choose another location.**
+- Add at most one brief sentence, and only when the title still needs a cause or next step, such as **WordPress Studio can’t write to this folder.**
 - Offer at most one action, such as **Choose folder**. Drop **Try again** when a Save or retry button is already visible right below.
-- Use **Couldn’t [verb] [thing]** with a curly apostrophe. Don’t use `Could not`, `Failed to`, `Unable to`, `Action failed`, or `An error occurred`.
+- When the cause is unknown, use **Couldn’t [verb] [thing]** with a curly apostrophe. Don’t use `Could not`, `Failed to`, `Unable to`, `Action failed`, or `An error occurred`.
 - Map known causes to plain copy. Don’t show raw `error.message` as the title or body. Keep technical details and stack traces for logs.
 - Avoid `Please`, `Sorry`, `Error:`, `Invalid`, `Unknown`, and `An error occurred`.
 - Use sentence case.

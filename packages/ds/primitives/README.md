@@ -44,7 +44,7 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 
 When none fits, add one here rather than styling a `div` in a feature.
 
-See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions, dismissal, and keyboard focus.
+See the [button guidelines](button/README.md) for `Button` and `IconButton`, and the [dialog guidelines](dialog/README.md) for titles, descriptions, actions, dismissal, and keyboard focus.
 
 ## Button hierarchy
 

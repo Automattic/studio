@@ -193,8 +193,7 @@ export function NoticeCard( {
 					className={ styles.close }
 					size="compact"
 					icon={ <XIcon width={ 12 } height={ 12 } /> }
-					label={ __( 'Dismiss' ) }
-					aria-label={ sprintf(
+					label={ sprintf(
 						/* translators: %s: notification title. */
 						__( 'Dismiss %s' ),
 						notice.title

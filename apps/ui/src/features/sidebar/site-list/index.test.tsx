@@ -276,7 +276,7 @@ describe( 'sidebar site list', () => {
 				screen.getByRole( 'button', { name: 'New chat for Running site' } ),
 				'New chat for Running site',
 			],
-			[ menu, 'Site menu' ],
+			[ menu, 'Actions for Running site' ],
 		] as const ) {
 			await user.hover( button );
 			expect(

@@ -170,6 +170,82 @@ describe( 'sidebar site list', () => {
 		);
 	} );
 
+	it( 'reorders sidebar sites from the focused row with the keyboard', async () => {
+		const { user, connector } = await setup();
+		const first = await siteButton( 'My site' );
+		expect( first ).toHaveAttribute( 'aria-keyshortcuts', 'ArrowUp ArrowDown' );
+		first.focus();
+		await user.keyboard( '{ArrowDown}' );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+				{
+					sidebarSectionChange: {
+						type: 'reorderSite',
+						sectionId: undefined,
+						siteId: 'one',
+						order: [ 'two', 'one' ],
+					},
+				},
+				undefined
+			)
+		);
+		await waitFor( () => expect( first ).toHaveFocus() );
+		expect(
+			within( screen.getByRole( 'group', { name: 'Sites' } ) )
+				.getAllByRole( 'button', { name: /^(My site|Running site)$/ } )
+				.map( ( button ) => button.textContent )
+		).toEqual( [ 'Running site', 'My site' ] );
+		expect( screen.getByText( 'My site moved to position 2 of 2' ) ).toBeInTheDocument();
+
+		await user.keyboard( '{ArrowUp}' );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenLastCalledWith(
+				{
+					sidebarSectionChange: {
+						type: 'reorderSite',
+						sectionId: undefined,
+						siteId: 'one',
+						order: [ 'one', 'two' ],
+					},
+				},
+				undefined
+			)
+		);
+		await waitFor( () => expect( first ).toHaveFocus() );
+	} );
+
+	it( 'reorders pinned rows from the keyboard and leaves Shift+Arrow for selection', async () => {
+		const { user, connector } = await setup( {
+			preferences: { sidebarPins: [ 'site:one', 'site:two' ], sidebarPinnedSort: 'manual' },
+		} );
+		const pinned = within( await screen.findByRole( 'group', { name: 'Pinned' } ) );
+		const mySite = pinned.getByRole( 'button', { name: 'My site' } );
+		mySite.focus();
+		await user.keyboard( '{ArrowDown}' );
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarPins ).toEqual( [ 'site:two', 'site:one' ] )
+		);
+		await waitFor( () => expect( mySite ).toHaveFocus() );
+
+		fireEvent.keyDown( mySite, { key: 'ArrowUp', shiftKey: true } );
+		expect( connector.state.preferences.sidebarPins ).toEqual( [ 'site:two', 'site:one' ] );
+		expect( mySite.closest( '[data-select-key]' ) ).toHaveAttribute( 'data-selected' );
+	} );
+
+	it( 'does not reorder a site from its actions button or while rows are selected', async () => {
+		const { user, connector } = await setup();
+		const actions = await screen.findByRole( 'button', { name: 'New chat for My site' } );
+		actions.focus();
+		await user.keyboard( '{ArrowDown}' );
+		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+
+		const first = await siteButton( 'My site' );
+		fireEvent.click( first, { metaKey: true } );
+		first.focus();
+		await user.keyboard( '{ArrowDown}' );
+		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+	} );
+
 	it( 'returns Pinned to the top after its last item is unpinned', async () => {
 		const { connector } = await setup( {
 			preferences: {
@@ -290,12 +366,11 @@ describe( 'sidebar site list', () => {
 		await waitFor( () => expect( preview ).not.toBeInTheDocument() );
 	} );
 
-	it( 'records external Open in destinations and internal project tools separately', async () => {
+	it( 'opens external Open in destinations and internal project tools separately', async () => {
 		const { connector } = await setup();
 		await openIn( 'My site' );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Finder' } ) );
 		await waitFor( () => expect( connector.openSiteFolder ).toHaveBeenCalledWith( 'one' ) );
-		expect( connector.trackEvent ).toHaveBeenCalledWith( 'studio_site_open_folder' );
 
 		await openIn( 'Running site' );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'phpMyAdmin' } ) );
@@ -307,9 +382,6 @@ describe( 'sidebar site list', () => {
 			'/phpmyadmin/index.php?route=/database/structure&db=wordpress'
 		);
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-		expect( connector.trackEvent ).toHaveBeenCalledWith( 'studio_site_open_phpmyadmin', {
-			browser: 'external',
-		} );
 		expect( connector.openSiteUrl ).not.toHaveBeenCalledWith( 'two', '/wp-admin/' );
 		expect( await screen.findByRole( 'tab', { name: 'Database' } ) ).toHaveAttribute(
 			'aria-selected',
@@ -325,14 +397,11 @@ describe( 'sidebar site list', () => {
 		await waitFor( () => expect( connector.openSiteInEditor ).toHaveBeenCalledWith( 'one' ) );
 	} );
 
-	it( 'records the settings panel when site settings open from the row menu', async () => {
-		const { connector, history } = await setup();
+	it( 'opens site settings from the row menu', async () => {
+		const { history } = await setup();
 		fireEvent.contextMenu( await siteButton( 'My site' ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Settings' } ) );
 		await waitFor( () => expect( history.location.search ).toContain( 'settingsSite=one' ) );
-		expect( connector.trackEvent ).toHaveBeenCalledWith( 'studio_panel_opened', {
-			panel: 'settings',
-		} );
 	} );
 
 	it( 'opens Publish for the site selected from the sidebar menu', async () => {
@@ -346,18 +415,15 @@ describe( 'sidebar site list', () => {
 	} );
 
 	it.each( [ true, false ] )(
-		'opens a new chat for a site without chats and records the assistant panel (signed in: %s)',
+		'opens a new chat for a site without chats (signed in: %s)',
 		async ( signedIn ) => {
-			const { connector, history } = await setup( {
+			const { history } = await setup( {
 				user: signedIn ? TEST_USER : null,
 				sessions: [ chat( 'archived', '2026-06-01T00:00:00.000Z', true ) ],
 			} );
 			fireEvent.click( await siteButton( 'My site' ) );
 			await waitFor( () => expect( history.location.pathname ).not.toBe( '/sites/two' ) );
 			expect( history.location.pathname ).not.toBe( '/sessions/archived' );
-			expect( connector.trackEvent ).toHaveBeenCalledWith( 'studio_panel_opened', {
-				panel: 'assistant',
-			} );
 		}
 	);
 

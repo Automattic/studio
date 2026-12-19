@@ -303,6 +303,8 @@ export function createInMemoryConnector(
 		updateSite: async ( site ) => updateSite( site.id, site ),
 		setSiteFrontendAdminBar: async ( siteId, hidden ) =>
 			updateSite( siteId, { hideFrontendAdminBar: hidden ?? undefined } ),
+		setSiteCheckpointsEnabled: async ( siteId, enabled ) =>
+			updateSite( siteId, { checkpointsEnabled: enabled ? undefined : false } ),
 		getCheckpoints: async ( siteId ) => state.checkpoints[ siteId ] ?? [],
 		createCheckpoint: async ( siteId, name ) => {
 			const checkpoint = makeCheckpoint( {

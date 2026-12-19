@@ -143,6 +143,7 @@ export function getCliProcessEnv(
 		// the config import would otherwise read a real appdata-v1.json.
 		E2E: '1',
 		E2E_APP_DATA_PATH: env.root,
+		E2E_SITES_ROOT: env.sitesDir,
 		...( env.basePort ? { STUDIO_BASE_PORT: String( env.basePort ) } : {} ),
 		...( offline ? OFFLINE_ENV : {} ),
 	};

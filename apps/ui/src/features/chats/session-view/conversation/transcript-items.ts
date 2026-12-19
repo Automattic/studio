@@ -84,6 +84,7 @@ type RenderItem =
 			widgets: StudioChatArtifactWidgetDraft[];
 	  }
 	| { kind: 'progress'; key: string; text: string }
+	| { kind: 'checkpoint-saving'; key: string; siteId: string; first: boolean }
 	| { kind: 'error-marker'; key: string; message: string };
 
 // A turn’s collapsible activity and elapsed time.
@@ -385,6 +386,19 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 					key: `${ entryIndex }:chat-artifact`,
 					artifactId: data.id,
 					widgets,
+				} );
+			}
+			continue;
+		}
+
+		if ( isStudioCustomEntryOfType( entry, 'studio.checkpoint_saving' ) ) {
+			const data = ( entry as StudioCustomEntry< 'studio.checkpoint_saving' > ).data;
+			if ( data?.siteId ) {
+				items.push( {
+					kind: 'checkpoint-saving',
+					key: `${ entryIndex }:checkpoint`,
+					siteId: data.siteId,
+					first: data.first,
 				} );
 			}
 			continue;

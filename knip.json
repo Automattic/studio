@@ -74,6 +74,9 @@
 		"packages/blueprints": {
 			"project": "**/*.ts"
 		},
+		"packages/snapshots": {
+			"project": "**/*.ts"
+		},
 		"packages/ds": {
 			"project": "**/*.{ts,tsx}"
 		},

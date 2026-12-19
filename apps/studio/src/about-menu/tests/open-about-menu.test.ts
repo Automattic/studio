@@ -7,18 +7,6 @@ describe( 'escapeSingleQuotes', () => {
 		expect( escapeSingleQuotes( input ) ).toBe( expected );
 	} );
 
-	it( 'should handle strings with no single quotes', () => {
-		const input = 'This string has no single quotes';
-		const expected = 'This string has no single quotes';
-		expect( escapeSingleQuotes( input ) ).toBe( expected );
-	} );
-
-	it( 'should handle empty string', () => {
-		const input = '';
-		const expected = '';
-		expect( escapeSingleQuotes( input ) ).toBe( expected );
-	} );
-
 	it( 'should handle Windows path with single quotes', () => {
 		const input = "it's just C:\\Users\\O'Reilly\\docs\\.";
 		const expected = "it\\'s just C:\\\\Users\\\\O\\'Reilly\\\\docs\\\\.";

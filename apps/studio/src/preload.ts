@@ -22,8 +22,7 @@ function ipcRendererSend< T extends keyof IpcHandlers >(
 
 const api: IpcApi = {
 	deleteSite: ( id, deleteFiles ) => ipcRendererInvoke( 'deleteSite', id, deleteFiles ),
-	copySite: ( sourceSiteId, newSiteId, siteName ) =>
-		ipcRendererInvoke( 'copySite', sourceSiteId, newSiteId, siteName ),
+	copySite: ( sourceSiteId ) => ipcRendererInvoke( 'copySite', sourceSiteId ),
 	createSite: ( path, config ) => ipcRendererInvoke( 'createSite', path, config ),
 	updateSite: ( updatedSite, wpVersion, port ) =>
 		ipcRendererInvoke( 'updateSite', updatedSite, wpVersion, port ),
@@ -46,6 +45,8 @@ const api: IpcApi = {
 	setSiteFrontendAdminBar: ( siteId, hidden ) =>
 		ipcRendererInvoke( 'setSiteFrontendAdminBar', siteId, hidden ),
 	getCheckpoints: ( siteId ) => ipcRendererInvoke( 'getCheckpoints', siteId ),
+	setSiteCheckpointsEnabled: ( siteId, enabled ) =>
+		ipcRendererInvoke( 'setSiteCheckpointsEnabled', siteId, enabled ),
 	createCheckpoint: ( siteId, name ) => ipcRendererInvoke( 'createCheckpoint', siteId, name ),
 	restoreCheckpoint: ( siteId, checkpointId ) =>
 		ipcRendererInvoke( 'restoreCheckpoint', siteId, checkpointId ),

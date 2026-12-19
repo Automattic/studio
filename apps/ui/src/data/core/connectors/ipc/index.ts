@@ -262,19 +262,7 @@ export function createIpcConnector(): Connector {
 		},
 
 		async copySite( sourceSiteId ): Promise< SiteDetails > {
-			const sites = ( await ipcApi.getSiteDetails() ) as SiteDetails[];
-			const sourceSite = sites.find( ( site ) => site.id === sourceSiteId );
-			if ( ! sourceSite ) {
-				throw new Error( 'Source site not found.' );
-			}
-			// The helper bumps the suffix (`Copy 2`, `Copy 3`…) when earlier
-			// copies already exist.
-			const baseName = `${ sourceSite.name } Copy`;
-			const newName = ( await ipcApi.generateNumberedNameFromList( baseName, sites ) ) as string;
-			const newSiteId = crypto.randomUUID();
-			return ( await unwrapIpcError(
-				ipcApi.copySite( sourceSiteId, newSiteId, newName )
-			) ) as SiteDetails;
+			return ( await unwrapIpcError( ipcApi.copySite( sourceSiteId ) ) ) as SiteDetails;
 		},
 
 		async generateProposedSiteName( usedSites ): Promise< string > {
@@ -382,6 +370,10 @@ export function createIpcConnector(): Connector {
 
 		async setSiteFrontendAdminBar( siteId, hidden ) {
 			await ipcApi.setSiteFrontendAdminBar( siteId, hidden );
+		},
+
+		async setSiteCheckpointsEnabled( siteId, enabled ) {
+			await ipcApi.setSiteCheckpointsEnabled( siteId, enabled );
 		},
 
 		async getCheckpoints( siteId ) {

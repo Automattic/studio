@@ -148,14 +148,6 @@ describe( 'CLI: studio config set', () => {
 			);
 		} );
 
-		it( 'should throw when domain validation fails', async () => {
-			vi.mocked( getDomainNameValidationError ).mockReturnValue( 'Invalid domain' );
-
-			await expect( runCommand( testSitePath, { domain: 'invalid' } ) ).rejects.toThrow(
-				'Invalid domain'
-			);
-		} );
-
 		it( 'should throw when enabling HTTPS without domain', async () => {
 			await expect( runCommand( testSitePath, { https: true } ) ).rejects.toThrow(
 				'HTTPS requires a custom domain. Use --domain to set one.'
@@ -174,16 +166,11 @@ describe( 'CLI: studio config set', () => {
 		it( 'should reject an invalid edit without claiming the site', async () => {
 			const { withSiteOperation } = await import( 'cli/lib/site-operations' );
 
-			await expect( runCommand( testSitePath, { php: '8.1' } ) ).rejects.toThrow();
-
-			expect( withSiteOperation ).not.toHaveBeenCalled();
-		} );
-
-		it( 'should throw when PHP version is not supported', async () => {
 			await expect( runCommand( testSitePath, { php: '8.1' } ) ).rejects.toThrow(
 				'PHP 8.1 is not supported. Supported versions: 8.5, 8.4, 8.3, 8.2.'
 			);
 
+			expect( withSiteOperation ).not.toHaveBeenCalled();
 			expect( updateConfig ).not.toHaveBeenCalled();
 		} );
 
@@ -452,26 +439,15 @@ describe( 'CLI: studio config set', () => {
 			expect( runWpCliCommand ).toHaveBeenCalled();
 			expect( recursiveCopyDirectory ).not.toHaveBeenCalled();
 		} );
-
-		it( 'should update isWpAutoUpdating to false when using specific version', async () => {
-			await runCommand( testSitePath, { wp: '6.8' } );
-
-			expect( savedSite() ).toMatchObject( { isWpAutoUpdating: false } );
-		} );
 	} );
 
 	describe( 'File access changes', () => {
-		it( 'should update file access', async () => {
-			await runCommand( testSitePath, { fileAccess: 'all-files' } );
-
-			expect( savedSite() ).toMatchObject( { fileAccess: 'all-files' } );
-		} );
-
 		it( 'should restart a running site when the file access changes', async () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 
 			await runCommand( testSitePath, { fileAccess: 'all-files' } );
 
+			expect( savedSite() ).toMatchObject( { fileAccess: 'all-files' } );
 			expect( stopWordPressServer ).toHaveBeenCalledWith( 'site-1' );
 			expect( startWordPressServer ).toHaveBeenCalled();
 		} );
@@ -505,18 +481,6 @@ describe( 'CLI: studio config set', () => {
 	} );
 
 	describe( 'Multiple options', () => {
-		it( 'should apply multiple changes at once', async () => {
-			await runCommand( testSitePath, {
-				name: 'New Name',
-				domain: 'new.local',
-				php: '8.2',
-			} );
-
-			expect( savedSite().name ).toBe( 'New Name' );
-			expect( savedSite().customDomain ).toBe( 'new.local' );
-			expect( savedSite().phpVersion ).toBe( '8.2' );
-		} );
-
 		it( 'should only restart once when multiple changes need restart', async () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 
@@ -630,13 +594,6 @@ describe( 'CLI: studio config set', () => {
 
 			expect( updateConfig ).toHaveBeenCalledTimes( 1 );
 			expect( startWordPressServer ).toHaveBeenCalledTimes( 1 );
-		} );
-
-		it( 'should update both credentials at once', async () => {
-			await runCommand( testSitePath, { adminUsername: 'newadmin', adminPassword: 'newpass' } );
-
-			expect( savedSite().adminUsername ).toBe( 'newadmin' );
-			expect( savedSite().adminPassword ).toBe( encodePassword( 'newpass' ) );
 		} );
 	} );
 

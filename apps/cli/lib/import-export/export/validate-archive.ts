@@ -1,3 +1,7 @@
+import { createReadStream } from 'node:fs';
+import { Writable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createGunzip } from 'node:zlib';
 import { promisify } from 'util';
 import { __ } from '@wordpress/i18n';
 import { buf as crc32 } from 'crc-32';
@@ -37,11 +41,27 @@ async function validateZip( filePath: string ): Promise< void > {
 	}
 }
 
+async function validateGzip( filePath: string ): Promise< void > {
+	// tar 8 lists a gzip archive whose footer is missing, so CRC and size are checked here.
+	await pipeline(
+		createReadStream( filePath ),
+		createGunzip(),
+		new Writable( {
+			write( _chunk, _encoding, callback ) {
+				callback();
+			},
+		} )
+	);
+}
+
 export async function validateExportArchive( filePath: string ): Promise< void > {
 	try {
 		if ( filePath.endsWith( '.zip' ) ) {
 			await validateZip( filePath );
 		} else {
+			if ( filePath.endsWith( '.tar.gz' ) || filePath.endsWith( '.tgz' ) ) {
+				await validateGzip( filePath );
+			}
 			await tar.t( { file: filePath, strict: true } );
 		}
 	} catch ( error ) {

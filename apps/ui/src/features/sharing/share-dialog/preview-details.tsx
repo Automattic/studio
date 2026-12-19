@@ -1,5 +1,5 @@
 import { getSnapshotExpiry } from '@studio/common/lib/snapshots';
-import { Button, Field, FieldLabel, Input } from '@studio/ds';
+import { Button, Field, FieldError, FieldLabel, Input } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
 import { useId, useRef, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
@@ -22,24 +22,29 @@ export function previewExpiry(
 
 export function RenamePreview( { snapshot, onDone }: { snapshot: Snapshot; onDone: () => void } ) {
 	const id = useId();
+	const errorId = useId();
 	const form = useRef< HTMLFormElement >( null );
 	const rename = useRenameSnapshot();
 	const [ name, setName ] = useState( snapshot.name ?? '' );
+	const [ error, setError ] = useState( '' );
 	const save = () => {
 		if ( ! name.trim() || name.trim() === snapshot.name ) {
 			onDone();
 			return;
 		}
+		setError( '' );
 		void rename
 			.mutateAsync( { hostname: getSnapshotHostname( snapshot ), name: name.trim() } )
 			.then(
 				() => {
 					if ( form.current ) onDone();
 				},
-				( error ) => {
-					if ( ! form.current )
+				( cause ) => {
+					if ( form.current )
+						setError( errorMessage( cause ) || __( 'Couldn’t rename the preview' ) );
+					else
 						toast.error( __( 'Couldn’t rename the preview' ), {
-							description: errorMessage( error ),
+							description: errorMessage( cause ),
 						} );
 				}
 			);
@@ -60,7 +65,12 @@ export function RenamePreview( { snapshot, onDone }: { snapshot: Snapshot; onDon
 					value={ name }
 					autoFocus
 					disabled={ rename.isPending }
-					onChange={ ( event ) => setName( event.target.value ) }
+					aria-invalid={ !! error || undefined }
+					aria-describedby={ error ? errorId : undefined }
+					onChange={ ( event ) => {
+						setName( event.target.value );
+						setError( '' );
+					} }
 					onKeyDown={ ( event ) => {
 						if ( event.key === 'Escape' ) {
 							event.stopPropagation();
@@ -68,12 +78,8 @@ export function RenamePreview( { snapshot, onDone }: { snapshot: Snapshot; onDon
 						}
 					} }
 				/>
+				{ error && <FieldError id={ errorId }>{ error }</FieldError> }
 			</Field>
-			{ rename.error ? (
-				<p className={ styles.error } role="alert">
-					{ rename.error.message }
-				</p>
-			) : null }
 			<div className={ styles.confirmActions }>
 				<Button variant="ghost" onClick={ onDone }>
 					{ __( 'Cancel' ) }

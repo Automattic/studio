@@ -8,6 +8,8 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
+	Field,
+	FieldError,
 	Input,
 	Menu,
 	ToolbarButton,
@@ -25,7 +27,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { deleteLivePreview } from '@/data/live-preview';
 import { getLiveSiteDomain, updateSidebarSite } from '@/data/queries/use-live-sites';
@@ -108,28 +111,43 @@ function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 	const { siteNames, saveAsync } = useSidebarPreferences();
 	const original = getRemoteSiteName( site.liveRemote?.site ?? site );
 	const [ name, setName ] = useState( siteNames?.[ site.id ] ?? original );
-	const input = useRef< HTMLInputElement >( null );
 	const [ saving, setSaving ] = useState( false );
-	const save = async () => {
+	const [ error, setError ] = useState( '' );
+	const errorId = useId();
+	const input = useRef< HTMLInputElement >( null );
+	const revision = useRef( 0 );
+	const failure = __( 'Couldn’t save the sidebar' );
+	const dismiss = () => {
+		revision.current++;
+		onClose();
+	};
+	const save = async ( event: FormEvent< HTMLFormElement > ) => {
+		event.preventDefault();
+		if ( saving ) return;
+		const form = event.currentTarget;
+		const started = revision.current;
+		const stillOpen = () => form.isConnected && revision.current === started;
 		const trimmed = name.trim();
 		const sidebarSiteNameChange = {
 			siteId: site.id,
 			name: trimmed && trimmed !== original ? trimmed : null,
 		};
+		setError( '' );
 		setSaving( true );
-		if ( await saveAsync( { sidebarSiteNameChange } ) ) onClose();
-		else setSaving( false );
+		try {
+			await saveAsync( { sidebarSiteNameChange }, failure, false );
+			if ( stillOpen() ) dismiss();
+		} catch ( cause ) {
+			if ( stillOpen() ) setError( errorMessage( cause ) || failure );
+			else toast.error( failure );
+		} finally {
+			setSaving( false );
+		}
 	};
 	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
+		<Dialog open onOpenChange={ ( open ) => ! open && dismiss() }>
 			<DialogContent layout="compact" initialFocus={ input }>
-				<form
-					className={ styles.sectionForm }
-					onSubmit={ ( event ) => {
-						event.preventDefault();
-						if ( ! saving ) void save();
-					} }
-				>
+				<form className={ styles.sectionForm } onSubmit={ save }>
 					<DialogHeader>
 						<DialogTitle>{ __( 'Rename site' ) }</DialogTitle>
 						<DialogDescription>
@@ -138,17 +156,28 @@ function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 							) }
 						</DialogDescription>
 					</DialogHeader>
-					<Input
-						ref={ input }
-						aria-label={ __( 'Site name' ) }
-						placeholder={ original }
-						value={ name }
-						onFocus={ ( event ) => event.target.select() }
-						onChange={ ( event ) => setName( event.target.value ) }
-					/>
+					<Field>
+						<Input
+							ref={ input }
+							aria-label={ __( 'Site name' ) }
+							aria-invalid={ !! error || undefined }
+							aria-describedby={ error ? errorId : undefined }
+							placeholder={ original }
+							value={ name }
+							disabled={ saving }
+							onFocus={ ( event ) => event.target.select() }
+							onChange={ ( event ) => {
+								setName( event.target.value );
+								setError( '' );
+							} }
+						/>
+						{ error && <FieldError id={ errorId }>{ error }</FieldError> }
+					</Field>
 					<DialogFooter>
-						<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
-						<Button variant="accent" type="submit" disabled={ saving }>
+						<DialogClose render={ <Button variant="outline" /> } disabled={ saving }>
+							{ __( 'Cancel' ) }
+						</DialogClose>
+						<Button variant="accent" type="submit" loadingMode="replace" loading={ saving }>
 							{ __( 'Save' ) }
 						</Button>
 					</DialogFooter>

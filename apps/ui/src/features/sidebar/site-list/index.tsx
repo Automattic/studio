@@ -1011,15 +1011,22 @@ export function SiteList( {
 						sections={ customSections }
 						editor={ editor }
 						onClose={ () => setEditor( null ) }
-						onSave={ ( name ) => {
+						onSave={ async ( name ) => {
 							if ( editor.section ) {
-								save( {
-									sidebarSectionChange: { type: 'rename', sectionId: editor.section.id, name },
-								} );
+								await saveAsync(
+									{
+										sidebarSectionChange: {
+											type: 'rename',
+											sectionId: editor.section.id,
+											name,
+										},
+									},
+									undefined,
+									false
+								);
 							} else {
-								saveNewSiteSection( save, editor, name, ids, mainGroupId );
+								await saveNewSiteSection( saveAsync, editor, name, ids, mainGroupId );
 							}
-							setEditor( null );
 						} }
 					/>
 				) }

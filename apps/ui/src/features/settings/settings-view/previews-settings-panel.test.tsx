@@ -190,6 +190,24 @@ it( 'confirms individual preview deletion before calling the backend', async () 
 	expect( connector.deleteSnapshot ).toHaveBeenCalledTimes( 1 );
 } );
 
+it( 'keeps a failed inline rename editable without a toast while the form is open', async () => {
+	const { connector } = setup();
+	connector.renameSnapshot.mockRejectedValueOnce( new Error( 'Rename failed' ) );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Rename preview' } ) );
+	const input = await screen.findByRole( 'textbox', { name: 'Preview name' } );
+	fireEvent.change( input, { target: { value: 'New name' } } );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	const alert = await screen.findByRole( 'alert' );
+	expect( alert ).toHaveTextContent( 'Rename failed' );
+	expect( input ).toHaveValue( 'New name' );
+	expect( input ).toHaveAttribute( 'aria-invalid', 'true' );
+	expect( input ).toHaveAttribute( 'aria-describedby', alert.id );
+	expect( getVisibleToasts() ).toHaveLength( 0 );
+	fireEvent.change( input, { target: { value: 'Newer name' } } );
+	expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+	expect( input ).not.toHaveAttribute( 'aria-invalid' );
+} );
+
 it( 'reports a failed inline rename after Cancel', async () => {
 	const { connector } = setup();
 	const gate = deferred< void >();

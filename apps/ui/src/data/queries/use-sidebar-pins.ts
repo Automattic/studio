@@ -45,10 +45,17 @@ export function useSidebarPreferences() {
 	const preferences = useUserPreferences().data;
 
 	const saveAsync = useCallback(
-		( patch: SidebarPreferences, failure: string = __( 'Couldn’t save the sidebar' ) ) => {
+		(
+			patch: SidebarPreferences,
+			failure: string = __( 'Couldn’t save the sidebar' ),
+			notify = true
+		) => {
 			return mutateAsync( patch ).then(
 				() => true,
 				( error ) => {
+					if ( ! notify ) {
+						throw error;
+					}
 					toast.error( failure, { description: errorMessage( error ) } );
 					return false;
 				}

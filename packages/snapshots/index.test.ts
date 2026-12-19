@@ -54,7 +54,9 @@ describe( 'snapshot store', () => {
 	// The folder's files a save opens to read, relative to the folder.
 	const filesRead = ( opened: { mock: { calls: unknown[][] } } ) =>
 		opened.mock.calls
-			.map( ( [ opened ] ) => path.relative( source.folder, String( opened ) ) )
+			.map( ( [ opened ] ) =>
+				path.relative( source.folder, String( opened ) ).split( path.sep ).join( '/' )
+			)
 			.filter( ( relativePath ) => ! relativePath.startsWith( '..' ) )
 			.sort();
 	// Files saved a few seconds after their last change keep their fingerprints.

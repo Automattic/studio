@@ -24,10 +24,10 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 - An action: `Button`. Icon only: `IconButton`, whose `label` is also its tooltip. A link inside copy: `Button variant="inline-link" size="inline"`.
 - For a short list of actions, use `ActionList.Root` with an accessible name and an `ActionList.Item` for each button. Each row has an icon, a label, an optional description and a trailing chevron. Pass `trailing={ null }` to omit the chevron. Use `compact` in narrow popovers to truncate long text and reduce the description size. Keep explanations outside the list and let the surrounding panel supply the surface.
 - A toolbar mode toggle: `ToolbarButton` or `IconButton` with `variant="accent-ghost"` and `aria-pressed`. Use `highlightOnToggle={ false }` for a panel disclosure whose resting appearance stays the same while open. Keep its ARIA state and its pointer and keyboard feedback.
-- A form row: `Field` with `FieldLabel`, `FieldDescription` and `FieldError`, grouped in a `FieldGroup`. Text: `Input` and `Textarea`, or `InputGroup` for buttons and icons inside the border.
+- A form row: `Field` with `FieldLabel`, `FieldDescription` and `FieldError`, grouped in a `FieldGroup`. Text: `Input` and `Textarea` ([input guidelines](input/README.md)), or `InputGroup` for buttons and icons inside the border ([input group guidelines](input-group/README.md)).
 - Dismiss controls: `DismissButton` for the small floating close button on notifications and attachments; its `label` supplies the tooltip. `AttachmentRemoveButton` is its attachment alias.
 - File drops: `DropOverlay` for drag feedback, with a translated action label as its children; `DropZone` for a file picker's resting placeholder, with an icon, title, description, and file-selection controls. `<DropZone compact>` uses text-xs and tighter caption spacing for compact areas. Feature code owns file handling.
-- A choice: `Select`, `Combobox` to check several items in a long, searchable list, `Switch` for on/off, `Checkbox` in forms, `Tabs` for sections or a scope switch, `Slider`. A question with options: `Questionnaire`.
+- A choice: `Select` ([select guidelines](select/README.md)), `Combobox` to check several items in a long, searchable list, `Switch` for on/off, `Checkbox` in forms, `Tabs` for sections or a scope switch, `Slider`. A question with options: `Questionnaire`.
 - A color: `ColorPicker`, with a controlled six-digit hex `value`, `onValueChange` for live previews and `onValueCommitted` for saves. Its editable hex field opens a saturation/brightness and hue popover.
 - A modal: `Dialog` with `DialogContent`. All dialogs share the settings dialog’s popover surface, popover-border outline, small shadow, and rounding. Dialog sidebars use the same background as their content. Settings field groups share the same muted fill in both color schemes. Use `layout="compact"` for small forms and messages. Use the same layout with `AlertDialog` when the confirmation warrants an interruption. Two panes: `DialogPanel`. Its optional `footer` accepts a `DialogFooter` outside the scrolling body, using the standard dialog inset.
 - Dropdowns and context menus follow the [menu guidelines](menu/README.md).
@@ -44,7 +44,7 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 
 When none fits, add one here rather than styling a `div` in a feature.
 
-See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions, dismissal, and keyboard focus.
+See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions, dismissal, and keyboard focus. See the [input guidelines](input/README.md), [input group guidelines](input-group/README.md), and [select guidelines](select/README.md) for field labeling, grouped inputs, and choosing a value.
 
 ## Button hierarchy
 

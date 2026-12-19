@@ -1721,6 +1721,7 @@ it.each( [ false, true ] )(
 	async ( previewChanged ) => {
 		let finish!: () => void;
 		const connector = setup( {
+			listAccountSites: async () => [ pullablePreview( 123 ) ],
 			getPreviewStatus: async () => ( {
 				localSiteId: null,
 				localChanged: true,
@@ -1748,7 +1749,24 @@ it.each( [ false, true ] )(
 		if ( previewChanged )
 			await actions.click( await screen.findByRole( 'button', { name: 'Replace preview' } ) );
 		expect( await screen.findByRole( 'button', { name: 'Updating…' } ) ).toBeVisible();
-		await actions.click( await screen.findByRole( 'button', { name: 'Cancel' } ) );
+		const cancel = await screen.findByRole( 'button', { name: 'Cancel' } );
+		expect( screen.queryByRole( 'button', { name: 'Expires' } ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'group', { name: 'Preview actions' } ) ).not.toContainElement(
+			cancel
+		);
+		if ( previewChanged ) {
+			expect( screen.getByRole( 'button', { name: 'Pull from preview…' } ) ).toBeDisabled();
+			await act( () =>
+				applySyncActivity( connector.state.sites[ 0 ].id, {
+					kind: 'pending',
+					direction: 'preview',
+					hostname: 'inline.example.com',
+					action: 'ready',
+				} )
+			);
+			expect( cancel ).toHaveAccessibleName( 'Stop waiting' );
+		}
+		await actions.click( cancel );
 		await waitFor( () =>
 			expect( connector.cancelSync ).toHaveBeenCalledWith(
 				connector.state.sites[ 0 ].id,
@@ -1756,6 +1774,7 @@ it.each( [ false, true ] )(
 			)
 		);
 		await act( async () => finish() );
+		expect( await screen.findByRole( 'button', { name: 'Expires' } ) ).toBeVisible();
 	}
 );
 

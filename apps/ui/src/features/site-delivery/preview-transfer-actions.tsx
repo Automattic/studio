@@ -10,8 +10,6 @@ export function PreviewTransferActions( {
 	updateButton,
 	onPull,
 	onUpdate,
-	onCancel,
-	waitingForImport,
 }: {
 	previewMayHaveChanges: boolean;
 	disabled: boolean;
@@ -20,19 +18,12 @@ export function PreviewTransferActions( {
 	updateButton: Ref< HTMLButtonElement >;
 	onPull?: () => void;
 	onUpdate: () => void;
-	waitingForImport?: boolean;
-	onCancel?: () => void;
 } ) {
 	return (
 		<>
-			{ onPull && ! updating && (
+			{ onPull && (
 				<Button ref={ pullButton } disabled={ disabled } onClick={ onPull }>
 					{ __( 'Pull from preview…' ) }
-				</Button>
-			) }
-			{ updating && onCancel && (
-				<Button onClick={ onCancel }>
-					{ waitingForImport ? __( 'Stop waiting' ) : __( 'Cancel' ) }
 				</Button>
 			) }
 			<Button

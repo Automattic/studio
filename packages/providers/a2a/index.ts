@@ -51,6 +51,7 @@ const artifact = z.object( { artifactId: z.string(), parts } );
 const task = z.object( {
 	kind: z.literal( 'task' ),
 	id: z.string(),
+	contextId: z.string().optional(),
 	status,
 	artifacts: z.array( artifact ).optional(),
 } );
@@ -59,6 +60,7 @@ const streamResult = z.discriminatedUnion( 'kind', [
 	z.object( {
 		kind: z.literal( 'artifact-update' ),
 		taskId: z.string(),
+		contextId: z.string().optional(),
 		artifact,
 		append: z.boolean().optional(),
 		lastChunk: z.boolean().optional(),
@@ -66,6 +68,7 @@ const streamResult = z.discriminatedUnion( 'kind', [
 	z.object( {
 		kind: z.literal( 'status-update' ),
 		taskId: z.string(),
+		contextId: z.string().optional(),
 		status,
 		final: z.boolean(),
 	} ),
@@ -131,10 +134,11 @@ function messageParts( context: TranscriptContext ) {
 	} );
 }
 
-type ConnectionOptions = { contextId: string; model?: string } & (
-	| EndpointOptions
-	| { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > }
-);
+type ConnectionOptions = {
+	contextId: string;
+	model?: string;
+	onContextId?: ( contextId: string ) => void;
+} & ( EndpointOptions | { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > } );
 
 const PROVIDER = 'a2a';
 
@@ -298,10 +302,18 @@ async function runTurn(
 		},
 		'text/event-stream'
 	);
+	let reportedContextId = false;
+	const reportContextId = ( contextId?: string ) => {
+		if ( ! reportedContextId && contextId && contextId !== connection.contextId ) {
+			reportedContextId = true;
+			connection.onContextId?.( contextId );
+		}
+	};
 	let taskId: string | undefined;
 	if ( response.body ) {
 		for await ( const data of sseData( response.body ) ) {
 			const result = streamResult.parse( rpcResult( JSON.parse( data ) ) );
+			reportContextId( result.contextId );
 			taskId = result.kind === 'task' ? result.id : result.taskId;
 			if ( result.kind === 'artifact-update' ) {
 				updateArtifact( result.artifact, result.append, result.lastChunk );
@@ -332,6 +344,7 @@ async function runTurn(
 		} );
 		const poll = await call( 'tasks/get', { id: taskId }, 'application/json' );
 		const snapshot = task.parse( rpcResult( await poll.json() ) );
+		reportContextId( snapshot.contextId );
 		if (
 			[ 'completed', 'failed', 'canceled', 'rejected', 'input-required' ].includes(
 				snapshot.status.state

@@ -477,6 +477,13 @@ export interface RemoteSite {
 	agents?: SiteAgent[];
 }
 
+export interface SiteAgentConnectionOptions {
+	agentId: SiteAgent[ 'id' ];
+	sessionId: string;
+	model?: string;
+	onContextId?: ( contextId: string ) => void;
+}
+
 // An agent a site runs, with its own tools, memory and conversations.
 export interface SiteAgent {
 	id: string;
@@ -683,7 +690,7 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	agent?(
 		config: Config | undefined,
 		id: Site[ 'id' ],
-		options: { agentId: SiteAgent[ 'id' ]; sessionId: string; model?: string }
+		options: SiteAgentConnectionOptions
 	): AiConnection;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).

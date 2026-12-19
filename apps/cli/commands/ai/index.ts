@@ -57,7 +57,7 @@ import {
 } from '@studio/common/lib/studio-assistant-quota';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
-import { readSessionMetadata } from '@studio/common/lib/session-metadata';
+import { readSessionMetadata, updateSessionMetadata } from '@studio/common/lib/session-metadata';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import {
 	AI_PROVIDER_IDS,
@@ -667,12 +667,14 @@ export async function runCommand( options: {
 		const metadata = siteAgent ? await readSessionMetadata( sessionId ) : undefined;
 		const contextId =
 			metadata?.placement?.siteId === remoteSite ? metadata?.siteAgentContextId : undefined;
+		let siteAgentContextId: string | undefined;
 		const ai =
 			remoteSite && siteAgent
 				? await resolveSiteAgent( remoteSite, {
 						agentId: siteAgent.agentId,
 						sessionId: contextId ?? sessionId,
 						model: siteAgent.model,
+						onContextId: ( id ) => ( siteAgentContextId = id ),
 				  } )
 				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
 
@@ -911,6 +913,11 @@ export async function runCommand( options: {
 						: {} ),
 				} )
 			);
+			if ( siteAgentContextId ) {
+				await updateSessionMetadata( sessionId, { siteAgentContextId } ).catch( () => {
+					console.warn( 'Could not save the site agent context ID.' );
+				} );
+			}
 			// A terminal chat stays open, so it keeps its session.
 			if ( isJsonMode ) {
 				await releaseSession();

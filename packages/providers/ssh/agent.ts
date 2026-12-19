@@ -6,7 +6,7 @@ import { RemoteSiteError } from '../errors';
 import { connection } from './connection';
 import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
 import type { SshSite } from './descriptor';
-import type { AiConnection } from '../types';
+import type { AiConnection, SiteAgentConnectionOptions } from '../types';
 
 interface SshAgentHost {
 	findSite( id: string ): Promise< SshSite | undefined >;
@@ -169,11 +169,12 @@ export async function resolveSiteAgentAuth(
 
 export function connectAgent(
 	id: string,
-	{ agentId, sessionId, model }: { agentId: string; sessionId: string; model?: string }
+	{ agentId, sessionId, model, onContextId }: SiteAgentConnectionOptions
 ): AiConnection {
 	return createA2AConnection( {
 		contextId: sessionId,
 		model,
+		onContextId,
 		resolve: ( signal ) => resolveSiteAgentAuth( id, { agentId, signal } ),
 	} );
 }

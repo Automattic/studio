@@ -257,6 +257,7 @@ export class LiveAgentRuns {
 		this.emit( run, { type: 'turn.started', timestamp: nowIso() } );
 		let status: TurnStatus = 'success';
 		let errorMessage: string | undefined;
+		let siteAgentContextId: string | undefined;
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
@@ -323,6 +324,7 @@ export class LiveAgentRuns {
 								sessionId:
 									( remoteSite === chat.site?.id && chat.metadata.siteAgentContextId ) || sessionId,
 								model: siteAgent.model,
+								onContextId: ( id ) => ( siteAgentContextId = id ),
 							}
 					  )
 					: await wpcomAi.model( signIn, model, { sessionId } ),
@@ -388,6 +390,11 @@ export class LiveAgentRuns {
 					...( status === 'error' && errorMessage ? { errorMessage } : {} ),
 				} )
 				.catch( () => undefined );
+			if ( siteAgentContextId ) {
+				await chats.updateMetadata( sessionId, { siteAgentContextId } ).catch( () => {
+					console.warn( 'Could not save the site agent context ID.' );
+				} );
+			}
 			await chats.releaseLease( sessionId );
 			this.emit( run, {
 				type: 'turn.completed',

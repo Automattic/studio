@@ -4,10 +4,8 @@ Use `Alert` for a message that belongs to a form, dialog, or panel as a whole. A
 
 ```tsx
 <Alert variant="destructive">
-	<AlertTitle>{ __( 'Couldn’t create the site' ) }</AlertTitle>
-	<AlertDescription>
-		{ __( 'The folder isn’t writable. Choose another location.' ) }
-	</AlertDescription>
+	<AlertTitle>{ __( 'Couldn’t create site' ) }</AlertTitle>
+	<AlertDescription>{ __( 'Folder isn’t writable. Choose another location.' ) }</AlertDescription>
 	<AlertActions>
 		<Button>{ __( 'Choose folder' ) }</Button>
 	</AlertActions>
@@ -25,12 +23,12 @@ Use `Alert` for a message that belongs to a form, dialog, or panel as a whole. A
 
 ## Error copy
 
-Keep it short. Say what happened in plain language plus a concrete next step when one exists. Never write a multi-sentence paragraph or a three-sentence error.
+Keep the title and description short. A single phrase or title has no trailing period.
 
-- Start with a short title that names what happened, such as **Couldn’t create the site**.
-- Add a description only when the title doesn’t already give the cause and recovery step. Keep it to one or two short sentences, such as **The folder isn’t writable. Choose another location.**
-- Offer at most one action, such as **Choose folder** or **Try again**.
+- Start with a short title, such as **Couldn’t create site**.
+- Add at most one brief sentence, and only when the title still needs a cause or next step, such as **Folder isn’t writable. Choose another location.**
+- Offer at most one action, such as **Choose folder**. Drop **Try again** when a Save or retry button is already visible right below.
 - Use **Couldn’t [verb] [thing]** with a curly apostrophe. Don’t use `Could not`, `Failed to`, `Unable to`, `Action failed`, or `An error occurred`.
-- Map known causes such as a full disk, a permission error, or being offline to plain copy with a recovery step. Don’t show raw `error.message` as the title or body. Keep technical details and stack traces for logs.
+- Map known causes to plain copy. Don’t show raw `error.message` as the title or body. Keep technical details and stack traces for logs.
 - Avoid `Please`, `Sorry`, `Error:`, `Invalid`, `Unknown`, and `An error occurred`.
-- Use sentence case. A single phrase or title has no trailing period. Two short sentences do.
+- Use sentence case.

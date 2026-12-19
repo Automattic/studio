@@ -26,13 +26,14 @@ Use `Field` with `FieldLabel`, `FieldDescription`, and `FieldError` for a form r
 
 ## Error copy
 
-Keep it short. Keep `FieldError` to one short line: at most two short sentences, never three. Say what happened in plain language plus a concrete next step when one exists. Never write a multi-sentence paragraph.
+Keep `FieldError` to one short phrase on a single line, typically 3–6 words. A single phrase has no trailing period. Drop **Try again** when the form’s Save or submit button is already right below the error.
 
-- Validation errors state how to fix the input, such as **Enter a site name** or **A section with this name already exists.**
-- If a save fails and the cause is known inside a titled dialog or form, state the cause and the fix without repeating the dialog title: **Disk is full. Free up space and try again.** If the cause is unknown, name what failed and the next step: **Couldn’t rename the preview. Try again.**
+- Validation: **Enter a site name**, **Section name already exists**
+- Known cause: **Not enough disk space**, **No folder access**, **No internet connection**
+- Unknown cause: **Couldn’t rename site**, **Couldn’t rename section**, **Couldn’t rename preview**
 - Use **Couldn’t [verb] [thing]** with a curly apostrophe. Don’t use `Could not`, `Failed to`, `Unable to`, `Action failed`, or `An error occurred`.
-- Map known causes such as a full disk, a permission error, or being offline to plain copy with a recovery step. Don’t show raw `error.message`. Keep technical details and stack traces for logs.
+- Map known causes to plain copy. Don’t show raw `error.message`. Keep technical details and stack traces for logs.
 - Avoid `Please`, `Sorry`, `Error:`, `Invalid`, `Unknown`, and `An error occurred`.
-- Use sentence case. A single phrase or title has no trailing period. Two short sentences do.
+- Use sentence case.
 
 A problem that belongs to the form as a whole uses an [alert](../alert/README.md). A toast is never the sole feedback while the form or dialog is open. See the [notification guidelines](../../../../apps/ui/src/features/notifications/README.md).

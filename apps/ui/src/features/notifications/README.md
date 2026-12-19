@@ -5,11 +5,11 @@ Use the [toast helpers](../../data/app-messages.ts) to report an operation and i
 Keep errors inside an open form, dialog, or panel on that surface. Use a [field error](../../../../../packages/ds/primitives/field/README.md) for one input and an [alert](../../../../../packages/ds/primitives/alert/README.md) for the form as a whole. A toast is never the sole feedback while the form or dialog is open.
 
 - Start with one short title. For a routine success, **Import finished** is enough. For a failure with a known cause, put the specific problem in the title. Include the constraint the person needs to act, such as **File exceeds the {limit} upload limit**. Use the limit for that operation, including its unit. If the limit is unknown, **File too large to upload** still stands alone.
-- For a failure, use **Couldn’t [verb] [thing]** with a curly apostrophe, such as **Couldn’t create the site**. Don’t use `Failed to`, `Could not`, `Unable to`, `Action failed`, or `An error occurred`.
-- Stop there if the title makes the next step clear. Add a description only if omitting it would hide a consequence or a recovery step the person needs. For example, **Changes pulled** can need **The site couldn’t restart.** Telling someone to choose a smaller file after showing the upload limit repeats what the title already conveys.
-- Keep it short. Say what happened in plain language plus a concrete next step when one exists. Never write a multi-sentence paragraph or a three-sentence error.
-- Map known causes such as a full disk, a permission error, or being offline to plain copy with a recovery step. Don’t put raw `error.message` in the title or an unmapped description. Keep technical details and stack traces for logs.
-- Avoid `Please`, `Sorry`, `Error:`, `Invalid`, `Unknown`, and `An error occurred`. Use sentence case. A single phrase or title has no trailing period. Two short sentences do.
+- For a failure, use a short **Couldn’t [verb] [thing]** title with a curly apostrophe, such as **Couldn’t create site**. Don’t use `Failed to`, `Could not`, `Unable to`, `Action failed`, or `An error occurred`.
+- Stop there if the title makes the next step clear. Add a description only if it adds a concrete cause or consequence the person needs. For example, **Changes pulled** can need **The site couldn’t restart.** Telling someone to choose a smaller file after showing the upload limit repeats what the title already conveys.
+- Keep titles and descriptions short and direct. A single phrase or title has no trailing period.
+- Map known causes to plain copy. Don’t put raw `error.message` in the title or an unmapped description. Keep technical details and stack traces for logs.
+- Avoid `Please`, `Sorry`, `Error:`, `Invalid`, `Unknown`, and `An error occurred`. Use sentence case.
 - Leave the action out when the title is all the person needs. Omit **OK** and **Done**. The card handles dismissal.
 
 ## Choosing an action

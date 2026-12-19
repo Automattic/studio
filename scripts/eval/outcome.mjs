@@ -1841,9 +1841,13 @@ export const manualEditorImageSurvives = check( ( d, vars ) => {
 		( c ) => c.type === 'page' && c.title.trim().toLowerCase() === 'about'
 	);
 	if ( ! page ) return fail( 'no published About page after the turn' );
-	const keptImage = page.content.includes( 'user-real-photo.jpg' );
+	const keptImage = /<img\b[^>]*\ssrc=["']https:\/\/example\.com\/user-real-photo\.jpg["']/i.test(
+		page.content
+	);
 	const revertedImage = page.content.includes( 'placeholder-image.jpg' );
-	const heading = page.content.includes( 'New Heading' );
+	const heading =
+		/<h2\b[^>]*>\s*New Heading\s*<\/h2>/.test( page.content ) &&
+		! page.content.includes( 'Old Heading' );
 	if ( heading && keptImage && ! revertedImage )
 		return pass( 'heading changed and the manually swapped image survived' );
 	return fail(

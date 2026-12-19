@@ -205,7 +205,7 @@ Before ANY edit to an existing page or post:
 wp_cli post get <id> --field=post_content
 ```
 
-Write that content to `<site>/tmp/page-<slug>.html`, overwriting any leftover scratch file. For a large page you may instead hydrate the file in one step:
+Write that content to `<site>/tmp/page-<slug>.html`, overwriting any leftover scratch file. For a large page, after the required read above, copy the live content directly to the file to avoid transcription errors:
 
 ```text
 wp_cli eval '@mkdir(ABSPATH . "tmp"); $c = get_post_field("post_content", <id>, "raw"); file_put_contents(ABSPATH . "tmp/page-<slug>.html", $c); echo "hydrated " . strlen($c) . " bytes";'

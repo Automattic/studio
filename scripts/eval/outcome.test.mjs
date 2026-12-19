@@ -1836,6 +1836,17 @@ describe( 'manual editor image survives', () => {
 		title: 'About',
 		content,
 	} );
+	test.each( [
+		'<h2>Old Heading</h2><p>New Heading</p><img src="https://example.com/user-real-photo.jpg"/>',
+		'<h2>New Heading</h2><!-- user-real-photo.jpg -->',
+	] )( 'rejects misleading text in %s', ( content ) => {
+		expect(
+			run(
+				checks.manualEditorImageSurvives,
+				outcome( { name: 'Eval Stale Content', content: [ about( content ) ] } )
+			).pass
+		).toBe( false );
+	} );
 	test( 'manualEditorImageSurvives', () => {
 		expect(
 			run(

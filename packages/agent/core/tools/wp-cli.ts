@@ -147,6 +147,7 @@ function getUnsupportedWpCliOptionMessage( args: string[] ): string | null {
 
 // Runs the command as literal arguments, and reports its output, or throws it when it failed.
 async function runCommand(
+	observed: Map< string, string >,
 	command: string,
 	site: SiteAccess,
 	signal?: AbortSignal
@@ -162,7 +163,7 @@ async function runCommand(
 			throw new Error( unsupportedPostContentMessage );
 		}
 
-		await guardWpCliPostContentWrite( site, wpCliArgs, signal );
+		await guardWpCliPostContentWrite( observed, site, wpCliArgs, signal );
 		const { exitCode, stdout, stderr } = await site.wpCli( wpCliArgs, signal );
 
 		let output = '';
@@ -176,7 +177,7 @@ async function runCommand(
 			output += `\nExit code: ${ exitCode }`;
 			throw new Error( output || `WP-CLI exited with code ${ exitCode }` );
 		}
-		await rememberWpCliPostContent( site, wpCliArgs, stdout, signal );
+		rememberWpCliPostContent( observed, site, wpCliArgs, stdout );
 		return output || 'Command completed with no output.';
 	} catch ( error ) {
 		throw new ToolError(
@@ -224,8 +225,9 @@ const liveDescription = ( drafts: string ) =>
 	'The site runs MySQL or MariaDB.';
 
 // On a live site, the command runs on its server.
-export const createWpCliTool = ( live?: Pick< LiveSiteAccess, 'drafts' > ) =>
-	defineTool(
+export const createWpCliTool = ( live?: Pick< LiveSiteAccess, 'drafts' > ) => {
+	const observed = new Map< string, string >();
+	return defineTool(
 		'wp_cli',
 		live ? liveDescription( live.drafts ) : LOCAL_DESCRIPTION,
 		{
@@ -234,7 +236,7 @@ export const createWpCliTool = ( live?: Pick< LiveSiteAccess, 'drafts' > ) =>
 		},
 		async ( args, context ) => {
 			const site = await openSite( context, args.nameOrPath );
-			const text = await runCommand( args.command, site, context.signal );
+			const text = await runCommand( observed, args.command, site, context.signal );
 			return { content: [ { type: 'text' as const, text } ] };
 		},
 		{
@@ -251,5 +253,5 @@ export const createWpCliTool = ( live?: Pick< LiveSiteAccess, 'drafts' > ) =>
 					.some( ( word ) => READING_VERBS.has( word ) ),
 		}
 	);
-
+};
 export const runWpCliTool = createWpCliTool();

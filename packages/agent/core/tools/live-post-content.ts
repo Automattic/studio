@@ -1,21 +1,14 @@
 import type { SiteAccess } from '@studio/agent/core/site-access';
 
-// Last live post_content the agent observed or wrote, keyed by site path and post ID.
-const observed = new Map< string, string >();
-
-const observationKey = ( sitePath: string, postId: string ) => `${ sitePath }\0${ postId }`;
-
-export function resetLivePostContentObservations(): void {
-	observed.clear();
+// On multisite, different sites can have the same numeric post ID.
+function siteOptions( args: string[] ) {
+	return args.filter( ( arg ) => /^--(?:url|path|blog)=/.test( arg ) );
 }
-
-export function rememberLivePostContent( sitePath: string, postId: string, content: string ): void {
-	observed.set( observationKey( sitePath, postId ), content );
+function commandArgs( args: string[] ) {
+	return args.slice( args.findIndex( ( arg ) => ! arg.startsWith( '--' ) ) );
 }
-
-function observedLivePostContent( sitePath: string, postId: string ): string | undefined {
-	return observed.get( observationKey( sitePath, postId ) );
-}
+const observationKey = ( site: SiteAccess, postId: string, options: string[] ) =>
+	JSON.stringify( [ site.url, site.path, postId, ...options ] );
 
 // WP-CLI prints one trailing newline after a `--field` value.
 function stripWpCliFieldNewline( stdout: string ): string {
@@ -31,10 +24,11 @@ const CHANGED_CONTENT_MESSAGE = ( postId: string ) =>
 async function readLivePostContent(
 	site: SiteAccess,
 	postId: string,
+	options: string[],
 	signal?: AbortSignal
 ): Promise< string > {
 	const { exitCode, stdout, stderr } = await site.wpCli(
-		[ 'post', 'get', postId, '--field=post_content' ],
+		[ 'post', 'get', postId, '--field=post_content', ...options ],
 		signal
 	);
 	if ( exitCode !== 0 ) {
@@ -46,16 +40,19 @@ async function readLivePostContent(
 }
 
 async function assertLivePostContentObserved(
+	observed: Map< string, string >,
 	site: SiteAccess,
 	postId: string,
+	options: string[],
 	signal?: AbortSignal
 ): Promise< void > {
-	const live = await readLivePostContent( site, postId, signal );
-	const seen = observedLivePostContent( site.path, postId );
+	const key = observationKey( site, postId, options );
+	const seen = observed.get( key );
 	if ( seen === undefined ) {
 		throw new Error( STALE_CONTENT_MESSAGE( postId ) );
 	}
-	if ( seen !== live ) {
+	const live = await readLivePostContent( site, postId, options, signal );
+	if ( seen !== live || observed.get( key ) !== seen ) {
 		throw new Error( CHANGED_CONTENT_MESSAGE( postId ) );
 	}
 }
@@ -121,35 +118,29 @@ export function evalWritesPostContent( args: string[] ): boolean {
 	return Boolean( php && /wp_(?:update|insert)_post/.test( php ) && /post_content/.test( php ) );
 }
 
-export function evalReadsPostContent( args: string[] ): boolean {
-	const php = evalPhp( args );
-	return Boolean(
-		php &&
-			( /get_post_field\s*\(\s*['"]post_content['"]/.test( php ) ||
-				/--field=post_content/.test( php ) )
-	);
-}
-
 export function evalPostId( args: string[] ): string | undefined {
 	const php = evalPhp( args );
 	if ( ! php ) {
 		return undefined;
 	}
-	return (
-		php.match( /['"]ID['"]\s*=>\s*(\d+)/ )?.[ 1 ] ??
-		php.match( /get_post_field\s*\(\s*['"]post_content['"]\s*,\s*(\d+)/ )?.[ 1 ] ??
-		php.match( /get_post(?:_field)?\s*\(\s*(\d+)/ )?.[ 1 ]
-	);
+	const matches = [ ...php.matchAll( /['"]ID['"]\s*=>\s*['"]?(\d+)['"]?\s*(?=[,)\]])/g ) ];
+	return matches.length === 1 ? matches[ 0 ][ 1 ] : undefined;
 }
 
 export async function guardWpCliPostContentWrite(
+	observed: Map< string, string >,
 	site: SiteAccess,
 	args: string[],
 	signal?: AbortSignal
 ): Promise< void > {
-	const ids = postContentWriteIds( args );
-	if ( evalWritesPostContent( args ) ) {
-		const id = evalPostId( args );
+	const command = commandArgs( args );
+	const ids = postContentWriteIds( command );
+	if ( evalWritesPostContent( command ) ) {
+		const php = command.slice( 1 ).join( ' ' );
+		if ( /wp_insert_post\s*\(/.test( php ) && ! /wp_update_post|['"]ID['"]/.test( php ) ) {
+			return;
+		}
+		const id = evalPostId( command );
 		if ( ! id ) {
 			throw new Error(
 				'Nothing was saved: updating post content with `eval` needs a numeric post ID, and the live content must be read first. Use `post get <id> --field=post_content`, then `post update <id> <file>`.'
@@ -159,55 +150,44 @@ export async function guardWpCliPostContentWrite(
 	}
 
 	for ( const id of ids ) {
-		await assertLivePostContentObserved( site, id, signal );
+		await assertLivePostContentObserved( observed, site, id, siteOptions( args ), signal );
 	}
 }
 
-export async function rememberWpCliPostContent(
+export function rememberWpCliPostContent(
+	observed: Map< string, string >,
 	site: SiteAccess,
 	args: string[],
-	stdout: string,
-	signal?: AbortSignal
-): Promise< void > {
-	const createdId = createdPostId( args, stdout );
+	stdout: string
+): void {
+	const command = commandArgs( args );
+	const createdId = createdPostId( command, stdout );
 	if ( createdId ) {
-		rememberLivePostContent(
-			site.path,
-			createdId,
-			await readLivePostContent( site, createdId, signal )
+		observed.set(
+			observationKey( site, createdId, siteOptions( args ) ),
+			flagValue( command, 'post_content' ) ?? ''
 		);
 		return;
 	}
 
-	const readIds = postContentReadIds( args );
-	if ( readIds.length === 1 && flagValue( args, 'field' ) === 'post_content' ) {
-		rememberLivePostContent( site.path, readIds[ 0 ], stripWpCliFieldNewline( stdout ) );
+	// Only remember content returned to this chat. A second lookup could see an
+	// intervening editor save that the agent never received.
+	const ids = postContentReadIds( command );
+	if ( ids.length !== 1 ) {
 		return;
 	}
-	if ( readIds.length ) {
-		for ( const id of readIds ) {
-			rememberLivePostContent( site.path, id, await readLivePostContent( site, id, signal ) );
+	const key = observationKey( site, ids[ 0 ], siteOptions( args ) );
+	if ( flagValue( command, 'field' ) === 'post_content' ) {
+		observed.set( key, stripWpCliFieldNewline( stdout ) );
+	} else if ( flagValue( command, 'format' ) === 'json' && ! flagValue( command, 'field' ) ) {
+		try {
+			const post = JSON.parse( stdout );
+			if ( typeof post?.post_content === 'string' ) {
+				observed.set( key, post.post_content );
+			}
+		} catch {
+			// Warnings can make WP-CLI output invalid JSON.
 		}
-		return;
-	}
-
-	if ( evalReadsPostContent( args ) ) {
-		const id = evalPostId( args );
-		if ( id ) {
-			rememberLivePostContent( site.path, id, await readLivePostContent( site, id, signal ) );
-		}
-		return;
-	}
-
-	const writtenIds = postContentWriteIds( args );
-	if ( evalWritesPostContent( args ) ) {
-		const id = evalPostId( args );
-		if ( id ) {
-			writtenIds.push( id );
-		}
-	}
-	for ( const id of writtenIds ) {
-		rememberLivePostContent( site.path, id, await readLivePostContent( site, id, signal ) );
 	}
 }
 
@@ -215,7 +195,8 @@ const WPCOM_CONTENT_PATH =
 	/^\/(?:posts|pages|blocks|navigation)\/(\d+)\/?$|^\/(?:templates|template-parts)\/(.+)$/;
 
 export function wpcomContentTarget( path: string ): { key: string; id: string } | undefined {
-	const relative = path.startsWith( '/' ) ? path : `/${ path }`;
+	const [ pathname ] = path.split( /[?#]/, 1 );
+	const relative = pathname.startsWith( '/' ) ? pathname : `/${ pathname }`;
 	const match = relative.match( WPCOM_CONTENT_PATH );
 	if ( ! match ) {
 		return undefined;
@@ -243,16 +224,11 @@ export function wpcomBodyWritesContent( body: Record< string, unknown > | undefi
 	return Boolean( body && Object.prototype.hasOwnProperty.call( body, 'content' ) );
 }
 
-export function wpcomSiteKey( siteId: number ): string {
-	return `wpcom:${ siteId }`;
-}
-
 export function assertWpcomContentObserved(
-	siteId: number,
+	seen: string | undefined,
 	targetKey: string,
 	live: string
 ): void {
-	const seen = observedLivePostContent( wpcomSiteKey( siteId ), targetKey );
 	if ( seen === undefined ) {
 		throw new Error(
 			`Nothing was saved: the live content of ${ targetKey } must be read before it is overwritten. Fetch it with GET ${ targetKey }?context=edit, base the update on that response, then write.`

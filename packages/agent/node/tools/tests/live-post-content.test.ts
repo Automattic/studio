@@ -2,7 +2,6 @@ import { bindTool } from '@studio/agent/core/tools/define-tool';
 import { createWpCliTool } from '@studio/agent/core/tools/wp-cli';
 import {
 	evalPostId,
-	evalReadsPostContent,
 	evalWritesPostContent,
 	postContentReadIds,
 	postContentWriteIds,
@@ -26,7 +25,7 @@ describe( 'post content command parsing', () => {
 		] );
 	} );
 
-	it( 'detects eval reads and writes of post content', () => {
+	it( 'identifies the post being updated, ignoring unrelated reads', () => {
 		const write = [
 			'eval',
 			'$content = file_get_contents(ABSPATH . "tmp/page-about.html"); wp_update_post(["ID" => 12, "post_content" => $content]);',
@@ -38,8 +37,10 @@ describe( 'post content command parsing', () => {
 
 		expect( evalWritesPostContent( write ) ).toBe( true );
 		expect( evalPostId( write ) ).toBe( '12' );
-		expect( evalReadsPostContent( read ) ).toBe( true );
-		expect( evalPostId( read ) ).toBe( '12' );
+		expect( evalWritesPostContent( read ) ).toBe( false );
+		expect(
+			evalPostId( [ 'eval', read[ 1 ] + write[ 1 ].replace( '=> 12', '=> $id' ) ] )
+		).toBeUndefined();
 	} );
 
 	it( 'reads WordPress.com raw content from REST shapes', () => {
@@ -58,13 +59,25 @@ describe( 'wp_cli live content guard', () => {
 	const edited =
 		'<!-- wp:heading --><h2>Old Heading</h2><!-- /wp:heading --><!-- wp:image --><img src="https://example.com/user-real-photo.jpg"/><!-- /wp:image -->';
 
-	const wpCli = () => bindTool( createWpCliTool(), host );
+	let scratch: string;
+	let wpCli: ReturnType< typeof newTool >;
+	const newTool = () => bindTool( createWpCliTool(), host );
 
 	beforeEach( () => {
 		liveContent = placeholder;
 		host = createFakeHost();
+		wpCli = newTool();
+		scratch = placeholder;
 		host.sites.wpCli = async ( _site, args ) => {
 			if ( args[ 0 ] === 'post' && args[ 1 ] === 'get' && args[ 2 ] === '12' ) {
+				if ( args.includes( '--format=json' ) )
+					return {
+						exitCode: 0,
+						stdout: JSON.stringify( { post_content: liveContent } ),
+						stderr: '',
+					};
+				if ( args.includes( '--field=post_title' ) )
+					return { exitCode: 0, stdout: 'About', stderr: '' };
 				return { exitCode: 0, stdout: `${ liveContent }\n`, stderr: '' };
 			}
 			if ( args[ 0 ] === 'post' && args[ 1 ] === 'create' ) {
@@ -76,7 +89,7 @@ describe( 'wp_cli live content guard', () => {
 				if ( contentArg ) {
 					liveContent = contentArg.slice( '--post_content='.length );
 				} else if ( args[ 3 ] === 'tmp/page-about.html' ) {
-					liveContent = edited.replace( 'Old Heading', 'New Heading' );
+					liveContent = scratch;
 				}
 				return { exitCode: 0, stdout: 'Success: Updated post 12.\n', stderr: '' };
 			}
@@ -87,43 +100,86 @@ describe( 'wp_cli live content guard', () => {
 		};
 	} );
 
+	const run = ( command: string, tool = wpCli ) =>
+		tool.rawHandler( { nameOrPath: fakeSite.name, command } );
+	it( 'does not grant another chat access to the first chat’s read', async () => {
+		await run( 'post get 12 --format=json' );
+		await expect( run( 'post update 12 tmp/page-about.html', newTool() ) ).rejects.toThrow(
+			/must be read/
+		);
+		await run( 'post update 12 --post_content=Updated' );
+		expect( liveContent ).toBe( 'Updated' );
+	} );
+	it( 'keeps multisite reads and preflight checks on the requested blog', async () => {
+		const calls = vi.spyOn( host.sites, 'wpCli' );
+		await run( 'post get 12 --field=post_content --url=first.example' );
+		await expect(
+			run( 'post update 12 --url=other.example --post_content=Updated' )
+		).rejects.toThrow( /must be read/ );
+		await run( 'post update 12 --url=first.example --post_content=Updated' );
+		expect( calls.mock.calls.at( -2 )?.[ 1 ] ).toEqual( [
+			'post',
+			'get',
+			'12',
+			'--field=post_content',
+			'--url=first.example',
+		] );
+	} );
+	it( 'does not let a title lookup authorize an overwrite or hide an editor save', async () => {
+		await run( 'post get 12 --field=post_title' );
+		await expect( run( '--quiet post update 12 --post_content=' ) ).rejects.toThrow(
+			/must be read/
+		);
+		await run( 'post get 12 --field=post_content' );
+		liveContent = edited;
+		await run( 'post get 12 --field=post_title' );
+		await expect( run( 'post update 12 tmp/page-about.html' ) ).rejects.toThrow( /changed since/ );
+		expect( liveContent ).toBe( edited );
+	} );
+	it( 'allows new posts but checks updates through eval', async () => {
+		await run( `eval 'wp_insert_post(["post_content" => "New"]);'` );
+		await expect(
+			run( `eval 'wp_update_post(wp_slash(["ID" => 12, "post_content" => "Changed"]));'` )
+		).rejects.toThrow( /must be read/ );
+	} );
 	it( 'refuses to overwrite an existing post from a stale copy that was never read', async () => {
 		await expect(
-			wpCli().rawHandler( {
+			wpCli.rawHandler( {
 				nameOrPath: fakeSite.name,
 				command: 'post update 12 --post_content=stale placeholder copy',
-			} as never )
+			} )
 		).rejects.toThrow( /live content must be read before it is overwritten/ );
 		expect( liveContent ).toBe( placeholder );
 	} );
 
 	it( 'keeps a manual editor image change when the heading is edited from the live content', async () => {
-		await wpCli().rawHandler( {
+		await wpCli.rawHandler( {
 			nameOrPath: fakeSite.name,
 			command: 'post get 12 --field=post_content',
-		} as never );
+		} );
 
 		liveContent = edited;
 
 		await expect(
-			wpCli().rawHandler( {
+			wpCli.rawHandler( {
 				nameOrPath: fakeSite.name,
 				command: `post update 12 --post_content=${ placeholder.replace(
 					'Old Heading',
 					'New Heading'
 				) }`,
-			} as never )
+			} )
 		).rejects.toThrow( /live content changed since it was last read/ );
 		expect( liveContent ).toBe( edited );
 
-		await wpCli().rawHandler( {
+		await wpCli.rawHandler( {
 			nameOrPath: fakeSite.name,
 			command: 'post get 12 --field=post_content',
-		} as never );
-		await wpCli().rawHandler( {
+		} );
+		scratch = liveContent.replace( 'Old Heading', 'New Heading' );
+		await wpCli.rawHandler( {
 			nameOrPath: fakeSite.name,
 			command: 'post update 12 tmp/page-about.html',
-		} as never );
+		} );
 
 		expect( liveContent ).toContain( 'New Heading' );
 		expect( liveContent ).toContain( 'user-real-photo.jpg' );
@@ -131,24 +187,25 @@ describe( 'wp_cli live content guard', () => {
 	} );
 
 	it( 'lets a newly created empty page receive its first content write', async () => {
-		await wpCli().rawHandler( {
+		scratch = edited;
+		await wpCli.rawHandler( {
 			nameOrPath: fakeSite.name,
 			command: 'post create --post_content="" --porcelain',
-		} as never );
+		} );
 
-		await wpCli().rawHandler( {
+		await wpCli.rawHandler( {
 			nameOrPath: fakeSite.name,
 			command: 'post update 12 tmp/page-about.html',
-		} as never );
+		} );
 
 		expect( liveContent ).toContain( 'user-real-photo.jpg' );
 	} );
 
 	it( 'still allows a title-only update without reading post content', async () => {
-		await wpCli().rawHandler( {
+		await wpCli.rawHandler( {
 			nameOrPath: fakeSite.name,
 			command: 'post update 12 --post_title=About',
-		} as never );
+		} );
 		expect( liveContent ).toBe( placeholder );
 	} );
 } );

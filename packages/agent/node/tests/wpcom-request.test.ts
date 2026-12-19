@@ -114,6 +114,29 @@ describe( 'wpcom_request', () => {
 		expect( site.plan.product_slug ).toBe( 'free_plan' );
 	} );
 
+	it( 'checks the actual site on absolute paths and refuses changed content', async () => {
+		const request = vi.mocked( host.wpcom.request );
+		request
+			.mockResolvedValueOnce( { content: { raw: 'first' } } )
+			.mockResolvedValue( { content: { raw: 'edited' } } );
+		await wpcomRequest.rawHandler( { siteId: 123, method: 'GET', path: 'pages/4?context=edit' } );
+		const update = {
+			siteId: 987,
+			method: 'PUT' as const,
+			path: '!/sites/123/pages/4/?context=edit',
+			body: { content: 'old' },
+		};
+		await expect( wpcomRequest.rawHandler( update ) ).rejects.toThrow( /changed since/ );
+		const other = bindTool( createWpcomRequestTool( payloadsDir ), host );
+		await expect( other.rawHandler( update ) ).rejects.toThrow( /must be read/ );
+		expect( request.mock.calls.map( ( [ method ] ) => method ) ).toEqual( [ 'GET', 'GET', 'GET' ] );
+		expect( request ).toHaveBeenLastCalledWith(
+			'GET',
+			'/sites/123/pages/4',
+			{ apiNamespace: 'wp/v2', context: 'edit' },
+			undefined
+		);
+	} );
 	it( 'refuses to overwrite page content that was not read from the live site first', async () => {
 		vi.mocked( host.wpcom.request ).mockResolvedValue( {
 			id: 4,

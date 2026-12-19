@@ -7,11 +7,9 @@ import { ToolError } from './tool-error';
 import { textResult } from './utils';
 import {
 	assertWpcomContentObserved,
-	rememberLivePostContent,
 	wpcomBodyWritesContent,
 	wpcomContentTarget,
 	wpcomRawContent,
-	wpcomSiteKey,
 } from './live-post-content';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 
@@ -178,6 +176,7 @@ export const WPCOM_REQUEST_TOOL_NAME = 'wpcom_request';
  * endpoints based on its knowledge of the WordPress.com REST API.
  */
 export function createWpcomRequestTool( payloadsDirectory: string ) {
+	const observed = new Map< string, string >();
 	return defineTool(
 		WPCOM_REQUEST_TOOL_NAME,
 		'Makes a request to the WordPress REST API (wp/v2) or WordPress.com REST API (v1.1) for the WordPress.com site `siteId`. ' +
@@ -254,26 +253,25 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 				const requestBody = hasBody
 					? await resolveRequestBody( host, args.body, args.bodyFile, args.bodyFiles )
 					: undefined;
-				const relativePath = args.path.startsWith( '!' )
-					? args.path.slice( 1 )
-					: args.path.startsWith( '/' )
-					? args.path
-					: `/${ args.path }`;
-				const contentTarget = wpcomContentTarget( relativePath );
-				if ( hasBody && contentTarget && wpcomBodyWritesContent( requestBody ) ) {
-					const live: ApiResponse = await host.wpcom.request(
+				const match = fullPath.match( /^\/sites\/([^/?#]+)(\/[^?#]*)/ );
+				const target = match && wpcomContentTarget( match[ 2 ] );
+				const resource = target && match ? `/sites/${ match[ 1 ] }${ target.key }` : undefined;
+				const key = JSON.stringify( [ apiNamespace, resource ] );
+				const writesContent = hasBody && wpcomBodyWritesContent( requestBody );
+				if ( resource && target && writesContent ) {
+					const live = await host.wpcom.request(
 						'GET',
-						`/sites/${ args.siteId }${ contentTarget.key }`,
-						{ apiNamespace: apiNamespace || 'wp/v2', context: 'edit' },
+						resource,
+						{ ...( apiNamespace ? { apiNamespace } : {} ), context: 'edit' },
 						undefined
 					);
 					const liveContent = wpcomRawContent( live );
 					if ( liveContent === undefined ) {
 						throw new Error(
-							`Could not read the current content of ${ contentTarget.key }. Fetch GET ${ contentTarget.key }?context=edit first.`
+							`Could not read the current content of ${ target.key }. Fetch GET ${ target.key } with context=edit first.`
 						);
 					}
-					assertWpcomContentObserved( args.siteId, contentTarget.key, liveContent );
+					assertWpcomContentObserved( observed.get( key ), target.key, liveContent );
 				}
 				const result: ApiResponse = await host.wpcom.request(
 					method,
@@ -281,32 +279,24 @@ export function createWpcomRequestTool( payloadsDirectory: string ) {
 					queryParams,
 					requestBody
 				);
-
-				if ( method === 'GET' && contentTarget ) {
-					const raw = wpcomRawContent( result );
-					if ( raw !== undefined ) {
-						rememberLivePostContent( wpcomSiteKey( args.siteId ), contentTarget.key, raw );
-					}
-				} else if ( hasBody && contentTarget && wpcomBodyWritesContent( requestBody ) ) {
-					const written = wpcomRawContent( result );
-					rememberLivePostContent(
-						wpcomSiteKey( args.siteId ),
-						contentTarget.key,
-						written ?? String( requestBody?.content ?? '' )
+				const raw = wpcomRawContent( result );
+				if ( resource && ( method === 'GET' || writesContent ) && raw !== undefined ) {
+					observed.set( key, raw );
+				} else if (
+					method === 'POST' &&
+					match &&
+					/^\/(?:posts|pages)\/?$/.test( match[ 2 ] ) &&
+					raw !== undefined &&
+					/^\d+$/.test( String( result?.id ) )
+				) {
+					const collection = match[ 2 ].replace( /\/$/, '' );
+					observed.set(
+						JSON.stringify( [
+							apiNamespace,
+							`/sites/${ match[ 1 ] }${ collection }/${ result.id }`,
+						] ),
+						raw
 					);
-				} else if ( method === 'POST' && /^\/(?:posts|pages)\/?$/.test( relativePath ) ) {
-					const createdId =
-						result && typeof result === 'object' && 'id' in result
-							? String( ( result as { id: unknown } ).id )
-							: undefined;
-					const raw = wpcomRawContent( result );
-					if ( createdId && /^\d+$/.test( createdId ) && raw !== undefined ) {
-						rememberLivePostContent(
-							wpcomSiteKey( args.siteId ),
-							`${ relativePath.replace( /\/$/, '' ) }/${ createdId }`,
-							raw
-						);
-					}
 				}
 
 				const compacted = stripOversizedFields( result );

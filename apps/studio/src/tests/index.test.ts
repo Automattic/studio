@@ -8,7 +8,7 @@ import { vi, beforeAll, afterAll } from 'vitest';
 import { createMainWindow, getMainWindow } from 'src/main-window';
 
 vi.mock( 'fs' );
-vi.mock( 'file-stream-rotator' );
+vi.mock( 'src/logging' );
 vi.mock( '@studio/providers/ssh-owner' );
 vi.mock( 'src/main-window' );
 vi.mock( 'src/updates' );

@@ -48,7 +48,7 @@ See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions,
 
 ## Button hierarchy
 
-- Reserve filled `accent` buttons for actions that create something, send something, or save changes. Examples include creating a site, sending a chat message or annotation, and saving a rename.
+- Reserve filled `accent` buttons for top-tier primary actions: create, save, send, log in, and launch. Examples include creating a site, saving a rename, sending a chat message or annotation, **Log in to WordPress.com**, and **Choose a plan and launch**.
 - Review each button by what clicking it does. Use `outline` or `neutral` for **Copy link**, **Continue** when it only advances a step, and **Done** when it only dismisses a dialog. This applies even when the button is the only action in the footer.
 - Use `destructive` for a primary action that deletes, discards, or overwrites work.
 - Use `outline`, the default for `Button`, for supporting actions such as **Cancel** and **Resume**. The header **Publish** menu trigger uses the filled `neutral` variant.

@@ -1,14 +1,16 @@
 # UI baseline
 
-Apply these rules to changed UI where the project leaves the decision open. Follow project conventions for design choices and assess applicable accessibility criteria separately. Each priority is a starting point. Adjust it to the task impact and cite the rule ID in findings. Check that the changed code can reach the affected state.
+Apply these rules to changed UI where the project leaves the decision open. Follow project conventions, `AGENTS.md`, and the touched component or design-system `README.md` files for design choices, and assess applicable accessibility criteria separately. Each priority is a starting point. Adjust it to the task impact and cite the rule ID in findings. Check that the changed code can reach the affected state.
+
+When a project README or `AGENTS.md` states a more specific rule, follow that rule and cite it. Keep this baseline for cross-cutting review, accessibility, and mapping checks that do not live in any single README.
 
 ## Buttons and actions
 
 - **BTN-1** (P3) Give a group of competing actions at most one high-emphasis action. Use lower emphasis for supporting actions.
-- **BTN-2** (P3) Name the action with a specific verb. Add the object when context leaves it ambiguous. For consequential actions, name the outcome directly.
+- **BTN-2** (P3) Name the action with a specific verb. Add the object when context leaves it ambiguous, as in **Delete** or **Delete site**. For consequential actions, name the outcome directly.
 - **BTN-3** (P2) Use the destructive variant for a destructive confirmation. The destructive button can be the primary action visually. Make **Cancel** or another safe action the initial focus and default keyboard action.
 - **BTN-4** (P2) Keep submission available when validation can explain what the person needs to fix. Respect genuine prerequisites such as permission or data that is still loading. When a request starts, keep the action label, show progress, and prevent repeat submission.
-- **BTN-5** (P3) Use the shared primitive, variants, and sizes where they cover the role. Keep feature-specific styles focused on placement and layout.
+- **BTN-5** (P3) Use the shared primitive, variants, and sizes where they cover the role. Follow the project's button README for which variant belongs to the action. Keep feature-specific styles focused on placement and layout.
 - **BTN-6** (P2) Use a link to navigate and a button to perform an action.
 - **BTN-7** (P2) Make the whole visible control clickable. Check the pointer hit area against the 24-by-24 CSS pixel minimum and the criterion's spacing and other exceptions. [WCAG 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)
 
@@ -37,9 +39,9 @@ Apply these rules to changed UI where the project leaves the decision open. Foll
 - **DLG-2** (P2) Give each dialog an accessible name, usually its visible title. [WAI-ARIA modal dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
 - **DLG-3** (P3) Use the wording of the opening action in the dialog title where it clearly names the task. Omit its command ellipsis and use a direct question for a confirmation when appropriate.
 - **DLG-4** (P2) Prefer undo for routine actions with reliable recovery. Use confirmation for irreversible, bulk, or high-cost actions when an accidental activation would matter. A needless confirmation on a routine reversible action is typically P3.
-- **DLG-5** (P3) A confirmation should identify what will be affected and what will happen. Name the action on the button, and add the object when the surrounding content leaves it ambiguous.
+- **DLG-5** (P3) A confirmation should identify what will be affected and what will happen. Name the action on the button, and add the object when the surrounding content leaves it ambiguous, as in **Delete** or **Delete site**.
 - **DLG-6** (P2) In a destructive confirmation, set initial focus to **Cancel** or the safe action. [WAI-ARIA modal dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
-- **DLG-7** (P3) Place **Cancel** and the primary action in the project's established order.
+- **DLG-7** (P3) Place **Cancel** and the primary action in the order established by the project's dialog README or equivalent guidance.
 - **DLG-8** (P2) Warn before a close or navigation action would discard meaningful unsaved input.
 
 ## Focus and keyboard

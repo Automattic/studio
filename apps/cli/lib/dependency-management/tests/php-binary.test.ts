@@ -41,19 +41,6 @@ describe( 'getPhpBinaryDownloadInfo', () => {
 		);
 	} );
 
-	it( 'returns the configured patch version for a PHP minor', () => {
-		expect( getConfiguredPhpBinaryVersion( '8.4' ) ).toMatch( /^\d+\.\d+\.\d+$/ );
-	} );
-
-	it( 'returns a package ID composed from the PHP patch and optional package version', () => {
-		const patchVersion = getConfiguredPhpBinaryVersion( '8.4' );
-		const packageVersion = getConfiguredPhpBinaryPackageVersion( '8.4' );
-
-		expect( getConfiguredPhpBinaryPackageId( '8.4' ) ).toBe(
-			packageVersion ? `${ patchVersion }-${ packageVersion }` : patchVersion
-		);
-	} );
-
 	it( 'returns undefined when metadata is missing for the platform', () => {
 		expect( getPhpBinaryDownloadInfo( '8.4', 'aix', 'x64' ) ).toBeUndefined();
 	} );

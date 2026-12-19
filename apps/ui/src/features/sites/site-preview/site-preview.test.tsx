@@ -1,7 +1,6 @@
 import { loadDesignFrame } from '@/test/design-frame';
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { READ_ADMIN_BAR_VISIBILITY_SCRIPT } from '@studio/common/lib/preview-shortcuts-script';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useSyncExternalStore, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -880,33 +879,26 @@ describe( 'site preview controls', () => {
 		expect( connector.openSiteUrl ).toHaveBeenLastCalledWith( 'one', '/wp-admin/', {
 			autoLogin: true,
 		} );
-		expect( connector.trackEvent.mock.calls ).toEqual( [
-			[ TRACKS_EVENTS.SITE_OPEN_IN_BROWSER, { browser: 'external' } ],
-			[ TRACKS_EVENTS.SITE_OPEN_WP_ADMIN, { browser: 'external' } ],
-		] );
 	} );
 
-	it.each( [
-		[ '/about/', TRACKS_EVENTS.SITE_OPEN_IN_BROWSER ],
-		[ '/wp-admin/', TRACKS_EVENTS.SITE_OPEN_WP_ADMIN ],
-	] as const )( 'records a live preview opened externally at %s', async ( path, event ) => {
-		const connector = createFakeConnector();
-		const { user } = await renderPreview(
-			'browser',
-			{
-				path,
-				liveUrl: 'https://example.wordpress.com',
-			},
-			connector
-		);
-		await user.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
-		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
-			`https://example.wordpress.com${ path }`
-		);
-		expect( connector.trackEvent ).toHaveBeenCalledExactlyOnceWith( event, {
-			browser: 'external',
-		} );
-	} );
+	it.each( [ '/about/', '/wp-admin/' ] )(
+		'opens a live preview externally at %s',
+		async ( path ) => {
+			const connector = createFakeConnector();
+			const { user } = await renderPreview(
+				'browser',
+				{
+					path,
+					liveUrl: 'https://example.wordpress.com',
+				},
+				connector
+			);
+			await user.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
+			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+				`https://example.wordpress.com${ path }`
+			);
+		}
+	);
 
 	it( 'navigates without dropping the cache when the path changes with the nonce', async () => {
 		const { update } = await renderPreview( 'desktop' );

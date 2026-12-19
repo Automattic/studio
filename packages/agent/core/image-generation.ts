@@ -73,7 +73,7 @@ function estimateTokens( text: string ): number {
 
 // Trim from the end on word boundaries; the subject leads the prompt, so this
 // sheds trailing context first and preserves the subject.
-export function fitToTokens( text: string, maxTokens: number ): string {
+function fitToTokens( text: string, maxTokens: number ): string {
 	if ( estimateTokens( text ) <= maxTokens ) {
 		return text;
 	}

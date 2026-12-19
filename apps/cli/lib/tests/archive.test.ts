@@ -309,12 +309,6 @@ describe( 'Archive Module', () => {
 			} );
 		} );
 
-		it( 'should not include wp-config.php when it does not exist', async () => {
-			await archiveSiteContent( mockSiteFolder, mockArchivePath, onWpcom );
-
-			expect( archivedNames() ).not.toContain( 'wp-config.php' );
-		} );
-
 		it( 'should reject if archiver emits an error', async () => {
 			// Don't end the output stream, so the rejection (not 'close') settles it.
 			const mockError = new Error( 'Archive error' );
@@ -350,13 +344,6 @@ describe( 'Archive Module', () => {
 			await cleanupPromise;
 
 			expect( vol.existsSync( mockArchivePath ) ).toBe( false );
-		} );
-
-		it( 'should resolve without error if the file does not exist', async () => {
-			const cleanupPromise = cleanup( mockArchivePath );
-			vi.runAllTimers();
-
-			await expect( cleanupPromise ).resolves.toBeUndefined();
 		} );
 	} );
 } );

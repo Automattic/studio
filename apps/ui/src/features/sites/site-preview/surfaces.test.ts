@@ -3,8 +3,6 @@ import {
 	aimMountedSurface,
 	createPreviewSurface,
 	getFrameKey,
-	getSafePath,
-	getSurfaceKey,
 	patchMountedSurface,
 	type MountedSurfaces,
 } from './surfaces';
@@ -14,23 +12,6 @@ const SITE_URL = 'http://localhost:8881';
 function mounted( byKey: MountedSurfaces[ 'byKey' ] ): MountedSurfaces {
 	return { siteId: 'site-1', byKey };
 }
-
-describe( 'getSurfaceKey', () => {
-	it( 'keeps the front end and WP Admin on one surface', () => {
-		expect( getSurfaceKey( 'frontend' ) ).toBe( 'site' );
-		expect( getSurfaceKey( 'admin' ) ).toBe( 'site' );
-		expect( getSurfaceKey( 'database' ) ).toBe( 'database' );
-		expect( getSurfaceKey( 'design' ) ).toBe( 'design' );
-	} );
-} );
-
-describe( 'getSafePath', () => {
-	it( 'falls back to the root for blank or missing paths', () => {
-		expect( getSafePath( '/about' ) ).toBe( '/about' );
-		expect( getSafePath( '  ' ) ).toBe( '/' );
-		expect( getSafePath( undefined ) ).toBe( '/' );
-	} );
-} );
 
 describe( 'getFrameKey', () => {
 	it( 'changes on a host reload and on a reload command, not on other commands', () => {

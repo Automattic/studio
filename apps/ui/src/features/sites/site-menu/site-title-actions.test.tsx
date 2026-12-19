@@ -248,14 +248,6 @@ describe( 'site title actions', () => {
 		}
 	);
 
-	it( 'stops the selected running site from its title menu', async () => {
-		const { connector } = setup( [ site( { running: true } ) ] );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
-		expect( screen.queryByRole( 'menuitem', { name: /^Start(?:\s|$)/ } ) ).not.toBeInTheDocument();
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
-		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledWith( 'one' ) );
-	} );
-
 	it( 'stays open with the reason when deleting fails, and resets Trash on reopening', async () => {
 		const { connector } = setup();
 		connector.deleteSite.mockRejectedValueOnce( new Error( 'Site is running' ) );

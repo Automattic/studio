@@ -1668,6 +1668,31 @@ describe( 'Studio workspace', () => {
 		}
 	);
 
+	it.each( [ 'slash', 'palette' ] )(
+		'shows and hides the panel instantly through %s without changing preferences',
+		async ( source ) => {
+			const { connector } = setup( {
+				path: '/sites/one/new',
+				sites: [ site( { running: true } ) ],
+			} );
+			await findLayoutControl( 'split' );
+			for ( const layout of [ 'chat', 'split' ] as const ) {
+				if ( source === 'palette' ) {
+					await paletteCommand( 'Toggle panel' );
+				} else {
+					setComposerText( await findComposer(), 'Keep this draft /panel' );
+					fireEvent.click( await screen.findByRole( 'option', { name: 'Toggle panel' } ) );
+				}
+				await findLayoutControl( layout );
+				if ( source === 'slash' ) {
+					expect( composerText( composer() ) ).toBe( 'Keep this draft ' );
+				}
+			}
+			expect( connector.continueSession ).not.toHaveBeenCalled();
+			expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+		}
+	);
+
 	it( 'toggles a running preview between split and full screen from the header while preserving its chat', async () => {
 		const { connector } = setup( {
 			signedIn: true,

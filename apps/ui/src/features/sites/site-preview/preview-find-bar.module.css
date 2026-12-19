@@ -1,0 +1,35 @@
+.bar {
+	position: absolute;
+	top: var( --space-2 );
+	inset-inline-end: var( --space-2 );
+	z-index: var( --z-overlay );
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	max-width: calc( 100% - var( --space-4 ) );
+	padding: var( --space-1 );
+	border: 1px solid var( --border );
+	border-radius: var( --radius-popup );
+	background-color: var( --popover );
+	box-shadow: var( --shadow-floating );
+	color: var( --foreground );
+}
+
+.field {
+	width: min( 220px, 42vw );
+	min-width: 0;
+}
+
+.status {
+	flex-shrink: 0;
+	min-width: 4.5em;
+	padding-inline: var( --space-1 );
+	color: var( --muted-foreground );
+	font-size: var( --text-2xs );
+	text-align: end;
+	white-space: nowrap;
+}
+
+.status[data-empty] {
+	color: var( --muted-foreground );
+}

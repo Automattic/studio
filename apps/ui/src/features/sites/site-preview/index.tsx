@@ -49,6 +49,7 @@ import {
 	resolvePreviewUrl,
 	type BrowserNavigationState,
 } from './browser-state';
+import { PreviewFindBar } from './preview-find-bar';
 import { PreviewHeader } from './preview-header';
 import {
 	FrameSurface,
@@ -76,6 +77,7 @@ import { usePreviewOpenTracks } from './use-preview-open-tracks';
 import { usePreviewScreenshot } from './use-preview-screenshot';
 import { useTabThumbnail } from './use-tab-thumbnail';
 import { useLivePreviewSignIn } from './use-live-preview-sign-in';
+import { usePreviewFind } from './use-preview-find';
 import { usePreviewSurfaces } from './use-preview-surfaces';
 import type { SiteDetails } from '@/data/core';
 import type { InspectorEvent } from '@studio/agent/protocol/inspector/page-script';
@@ -215,6 +217,7 @@ function SitePreviewContent( {
 		( connector.capabilities.annotatePreview || rendered );
 	const canAnnotate =
 		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
+	const previewRootRef = useRef< HTMLElement | null >( null );
 	const viewportRef = useRef< HTMLDivElement | null >( null );
 	const annotationToolsRef = useRef< HTMLDivElement | null >( null );
 	useTabThumbnail(
@@ -413,6 +416,19 @@ function SitePreviewContent( {
 		canPreview && ! isStarting && ! isStopping && ! collapsed,
 		sendBrowserCommand
 	);
+	const previewFind = usePreviewFind( {
+		enabled:
+			canUseWebview &&
+			canPreview &&
+			! blank &&
+			! rendered &&
+			! collapsed &&
+			! inactive &&
+			! isStarting &&
+			! isStopping,
+		rootRef: previewRootRef,
+		viewportRef,
+	} );
 
 	// Matches the realm on screen (front end / WP Admin / phpMyAdmin) rather
 	// than always the front end. Admin screens go through /studio-auto-login so
@@ -531,6 +547,7 @@ function SitePreviewContent( {
 
 	return (
 		<aside
+			ref={ previewRootRef }
 			className={ styles.root }
 			data-browser-bar={ showBrowserBar || undefined }
 			aria-label={ __( 'Panel' ) }
@@ -779,6 +796,18 @@ function SitePreviewContent( {
 							anchor={ annotationAnchor }
 							onSend={ sendAnnotations }
 							onEscape={ annotationTools.escapeDraft }
+						/>
+					) : null }
+					{ previewFind.open ? (
+						<PreviewFindBar
+							query={ previewFind.query }
+							matches={ previewFind.matches }
+							activeMatch={ previewFind.activeMatch }
+							focusNonce={ previewFind.focusNonce }
+							onQueryChange={ previewFind.updateQuery }
+							onNext={ previewFind.findNext }
+							onPrevious={ previewFind.findPrevious }
+							onClose={ previewFind.closeFind }
 						/>
 					) : null }
 				</div>
